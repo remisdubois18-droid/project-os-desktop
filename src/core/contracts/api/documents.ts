@@ -477,6 +477,17 @@ export interface DocumentVersion {
   createdBy: string;
   /** Faux si le fichier de la version a disparu ou a été altéré sur le disque. */
   intact: boolean;
+  /**
+   * D-288 (Doc-F, ajout) — fichier d'origine gardé d'une version importée par conversion (`.doc`, `.xls`, `.ppt`… converti par
+   * LibreOffice, D-305) : nom et taille. Absent pour toute autre version (et pour une version importée avant Doc-F).
+   */
+  original?: VersionOriginal;
+}
+
+/** D-288 (Doc-F, ajout) — fichier d'origine d'une version importée par conversion, gardé tel quel à côté de la version. */
+export interface VersionOriginal {
+  fileName: string;
+  size: number;
 }
 
 /** État de la copie de travail (fichier ouvert dans l'éditeur du poste). */
@@ -771,6 +782,53 @@ export interface NativeDocument {
  * (relance 1) d'un auteur, d'une date ou d'un identifiant (au-delà : « … »).
  */
 export const NATIVE_REVIEW_LIMITS = { items: 2000, text: 2000, passage: 300, name: 200 } as const;
+
+/**
+ * D-288 (Doc-F, ajout) — relevé de préservation : état d'une partie d'un paquet Office (DOCX, XLSX, PPTX) entre une version et la
+ * précédente. Comparaison des octets décompressés de chaque partie ; aucun contenu n'est rendu.
+ */
+export type PackagePartStatus = 'identical' | 'modified' | 'added' | 'removed';
+
+/** D-288 (Doc-F, ajout) — familles de parties d'un paquet Office, dans l'ordre du relevé. */
+export const PACKAGE_CATEGORIES = ['text', 'styles', 'headersFooters', 'comments', 'media', 'properties', 'structure'] as const;
+export type PackageCategory = (typeof PACKAGE_CATEGORIES)[number];
+
+/**
+ * D-288 (Doc-F, ajout) — une famille du relevé : `status` (`absent` : aucune partie de cette famille dans les deux versions),
+ * nombre de parties par état, et les parties **non identiques** (nom de partie et état ; au plus `PACKAGE_DIFF_LIMITS.names`,
+ * `omitted` dit le reste). Aucun texte, aucune donnée du document.
+ */
+export interface PackageCategoryChange {
+  category: PackageCategory;
+  status: PackagePartStatus | 'absent';
+  counts: Record<PackagePartStatus, number>;
+  parts: Array<{ name: string; status: Exclude<PackagePartStatus, 'identical'> }>;
+  omitted: number;
+}
+
+/**
+ * D-288 (Doc-F, ajout) — réponse de `documents.versionChanges`. `previousVersion` : numéro de la version comparée (`null` pour la
+ * première version). `available` faux : relevé impossible, `reason` le dit (première version, autre format, fichier trop gros ou
+ * hostile, version altérée) ; `categories` est alors vide. `original` : fichier d'origine gardé de cette version, s'il y en a un.
+ */
+export interface VersionChanges {
+  documentId: string;
+  versionId: string;
+  version: number;
+  previousVersion: number | null;
+  format: 'docx' | 'xlsx' | 'pptx' | null;
+  available: boolean;
+  reason: string | null;
+  categories: PackageCategoryChange[];
+  original: VersionOriginal | null;
+}
+
+/**
+ * D-288 (Doc-F, ajout) — bornes du relevé (paquet hostile : refus nommé, jamais de gel) : taille de chaque fichier (celle de
+ * l'éditeur natif, Doc-I), total décompressé de chaque paquet, nombre de parties, noms de parties listés par famille, longueur d'un
+ * nom de partie montré, durée de lecture des deux paquets (millisecondes).
+ */
+export const PACKAGE_DIFF_LIMITS = { fileBytes: NATIVE_LIMITS.fileBytes, expandedBytes: 64 * 1024 * 1024, parts: 5000, names: 100, name: 200, millis: 4000 } as const;
 
 /** D-288 (Doc-I, ajout) — commentaire de relecture d'un document Word, lu par `documents.readNative`. */
 export interface NativeComment {
@@ -1192,6 +1250,21 @@ export const documentsParams = {
    */
   'documents.readNative': z.strictObject({ documentId: idSchema, versionId: idSchema.optional() }),
   /**
+   * D-288 (Doc-F, ajout) — **relevé de préservation** d'une version d'un DOCX, XLSX ou PPTX : partie par partie du paquet (texte,
+   * styles, en-têtes et pieds, commentaires, médias, propriétés, structure), « identique », « modifiée », « ajoutée » ou « retirée »
+   * depuis la version précédente. Octets des deux versions relus et contrôlés (empreinte) ; lecture bornée (`PACKAGE_DIFF_LIMITS`) :
+   * un paquet hors bornes ou illisible rend `available: false` avec le motif. Aucun contenu rendu, rien n'est écrit. Rend aussi le
+   * fichier d'origine gardé de la version (`original`). Lecture seule, non captée.
+   */
+  'documents.versionChanges': z.strictObject({ documentId: idSchema, versionId: idSchema }),
+  /**
+   * D-288 (Doc-F, ajout) — **exporte à l'identique le fichier d'origine** d'une version importée par conversion (`.doc`, `.xls`,
+   * `.ppt`…, D-305) : octets relus et comparés à l'empreinte gardée à l'import. Destination : mêmes refus que
+   * `documents.exportNative` (jamais dans l'espace, remplacement seulement confirmé par `overwrite`, venu de `shell.chooseSaveTarget`) ;
+   * elle doit porter l'extension du fichier d'origine. Version sans original : `NOT_FOUND`. Lecture seule, non rejouée, non captée.
+   */
+  'documents.exportOriginal': z.strictObject({ documentId: idSchema, versionId: idSchema, targetPath: pathParam, overwrite: z.boolean().optional() }),
+  /**
    * D-288 (Doc-A, ajout) — **enregistre une nouvelle version** d'un document Word modifié dans Project OS. Modèle de
    * `documents.saveDiagramVersion` : `baseVersion` (dernière version que l'écran a vue) est **exigée** ; si une version plus récente
    * existe, rien n'est écrit (`CONFLICT`, `details.latestVersion`). `sourceVersion` (facultatif, défaut `baseVersion`) : version d'où
@@ -1608,6 +1681,9 @@ export interface DocumentsResults extends DocumentsExportsResults {
   'documents.readDiagram': { documentId: string; versionId: string; version: number; latestVersion: number; title: string; content: AnyDiagramModel; outline: string };
   /** D-288 (Doc-A) : version lue en blocs ; le document avec sa nouvelle version ; fichier exporté (`engine` : « Project OS »). */
   'documents.readNative': NativeDocument;
+  /** D-288 (Doc-F, ajout) : relevé de préservation d'une version ; fichier d'origine écrit (`identical` : toujours vrai). */
+  'documents.versionChanges': VersionChanges;
+  'documents.exportOriginal': { path: string; version: number; fileName: string; sha256: string; size: number; replaced: boolean; identical: true };
   'documents.saveNativeVersion': DocumentDetail;
   /**
    * D-288 (Doc-C, ajout) : `identical` (copies `docx` et `original`) — vrai si les octets écrits sont ceux de la version (empreinte
