@@ -14,6 +14,8 @@ import { searchFold } from '../../../core/domain/search-text';
 import { paidOverrunAlertLabel } from '../../../core/finance/budget-export';
 import { formatAmount } from '../../../core/finance/format';
 import { Button, formatDateTime } from '../../components/ui';
+import { useQuery } from '../../api/hooks';
+import { permissionFor, type Permission } from '../../components/permissions';
 import { NotApplicable, Rules, SourceLink, useOpenProject } from './shared';
 import { plural } from '../../components/text';
 import { ProgressChart } from './ProgressChart';
@@ -290,6 +292,33 @@ function DetailRow({ row, weather }: { row: PortfolioProjectRow; weather: Portfo
   );
 }
 
+/* ------------------------------------------------------------------ Éditions des points non lues (tranche suites-libelles) */
+
+/**
+ * Suite de l3-5c (mandat D-288, tranche suites-libelles ; D-291 Q26) : le service du portefeuille ne retire les éditions diffusées des
+ * points de l'« Avancement global » et de l'avancement d'un projet que si le compte lit les points du projet (`report.list`) ; sinon
+ * rien n'est retiré. L'écran le dit au lieu d'un nombre trompeur : projets retenus dont le compte ne lit **certainement** pas les points
+ * (`no` ; lecture des droits sans trace, aucun appel « pour voir »). Hors équipe, tout est lu : aucune phrase.
+ */
+export async function unreadReportProjects(rows: readonly Pick<PortfolioProjectRow, 'projectId'>[], decide: (method: string, projectId: string) => Promise<Permission> = permissionFor): Promise<string[]> {
+  const out: string[] = [];
+  for (const r of rows) {
+    try {
+      if ((await decide('report.list', r.projectId)) === 'no') out.push(r.projectId);
+    } catch {
+      out.push(r.projectId);
+    }
+  }
+  return out;
+}
+
+/** Phrase sous les synthèses, ou `null` quand toutes les éditions sont lues. */
+export function editionsUnreadText(names: readonly string[]): string | null {
+  if (names.length === 0) return null;
+  const which = names.length === 1 ? 'de ce projet' : 'de ces projets';
+  return `Les éditions diffusées des points ne sont pas lues pour ${names.join(', ')} : si un point y a été diffusé, son édition est comptée dans l’« Avancement global » et dans l’avancement ${which}.`;
+}
+
 export function IndicatorsPanel({
   data,
   initialQuery = '',
@@ -314,8 +343,12 @@ export function IndicatorsPanel({
   }, [shownKey, onShownChange]);
   // BAO-7, étape 3 (CH-259, ajout) : météo des projets affichés, lue par `callIfAllowed` (aucun refus inscrit).
   const weather = usePortfolioWeather(shown.map((r) => r.projectId));
+  // Tranche suites-libelles : projets retenus dont les éditions des points ne sont pas lues (droits seulement, sans trace).
+  const rowsKey = data.rows.map((r) => r.projectId).join(',');
+  const unreadQuery = useQuery(() => unreadReportProjects(data.rows), [rowsKey], () => false);
   const filtering = query.trim() !== '' || filters.size > 0;
   const nameOf = (id: string) => data.rows.find((r) => r.projectId === id)?.name ?? id;
+  const unreadText = editionsUnreadText((Array.isArray(unreadQuery.data) ? unreadQuery.data : []).map((id) => nameOf(id)));
   const toggle = (key: PriorityFilter) =>
     setFilters((s) => {
       const next = new Set(s);
@@ -447,6 +480,11 @@ export function IndicatorsPanel({
             </div>
           ))}
         </div>
+        {unreadText && (
+          <p className="small" role="note" data-portfolio="editions-non-lues">
+            {unreadText}
+          </p>
+        )}
       </section>
       {data.excluded.count > 0 && (
         <p className="muted small">
