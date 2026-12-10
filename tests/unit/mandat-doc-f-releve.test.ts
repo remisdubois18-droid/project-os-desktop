@@ -131,7 +131,7 @@ describe('Relevé sur des paires de paquets « façon Word »', () => {
 });
 
 describe('Paquet hostile : refus nommé, jamais de gel', () => {
-  const refusal = (path: string, deadline = Date.now() + PACKAGE_DIFF_LIMITS.millis, limits = PACKAGE_DIFF_LIMITS) => {
+  const refusal = (path: string, deadline = Date.now() + PACKAGE_DIFF_LIMITS.millis, limits: { fileBytes: number; expandedBytes: number; parts: number } = PACKAGE_DIFF_LIMITS) => {
     try {
       packageDigests(path, limits, deadline);
     } catch (e) {
@@ -176,10 +176,10 @@ describe('Paquet hostile : refus nommé, jamais de gel', () => {
     const path = zip('crc.docx', [['[Content_Types].xml', '<Types/>'], ['word/document.xml', 'abcdef']]);
     const bytes = readFileSync(path);
     const at = bytes.indexOf(Buffer.from('abcdef'));
-    if (at >= 0) bytes[at] = 0x7a;
-    else bytes[bytes.length - 60] ^= 0xff;
+    expect(at).toBeGreaterThan(0);
+    bytes[at] = 0x7a;
     writeFileSync(path, bytes);
-    expect(refusal(path)).toMatch(/word\/document\.xml est illisible|pas un paquet Office lisible/);
+    expect(refusal(path)).toMatch(/word\/document\.xml est illisible \(somme de contrôle incorrecte/);
   });
 
   it('échéance dépassée : refus « durée allouée », sans lire au-delà', () => {
