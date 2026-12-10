@@ -41,6 +41,15 @@ describe('suites-libelles, point 3 — « réserves suivies » du PV de mise en 
     expect(shape(listOf(propose(services_2_2_0).bindings))).toBe('@a_remplir:all:ref=redaction.texte,statut=redaction.texte,titre=redaction.texte');
   });
 
+  it('relance 1, R2 — une colonne ne se relie pas au type réserve (champ « Statut » en double) : tableau à remplir, aucun arrêt', () => {
+    const def = structuredClone(services_2_3_0) as MethodDefinition;
+    def.objectTypes.find((t) => t.key === 'reserve')!.fields.push({ key: 'statut', label: 'Statut', type: 'text' });
+    const r = propose(def);
+    expect(shape(listOf(r.bindings))).toBe('@a_remplir:all:ref=redaction.texte,statut=redaction.texte,titre=redaction.texte');
+    expect(r.redacted).toContain('reserves_suivies');
+    expect(r.remaining).toEqual([]);
+  });
+
   it('correspondance déjà posée par la personne : gardée telle quelle', () => {
     const mine: ListBinding = { slot: 'reserves_suivies', kind: 'list', typeKey: 'incident', label: 'Incidents', filter: 'open', columns: [] };
     const r = propose(services_2_3_0, [mine]);
