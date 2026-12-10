@@ -356,6 +356,15 @@ export function proposeDeliverableBindings(
   }
   // Listes : le type par son libellé pluriel (ou sa clé), puis chaque colonne, par la même règle de liaison par le nom.
   const listOptions = catalog.lists.filter((o) => o.typeKey !== FILL_LIST).map((o) => ({ source: o.typeKey, label: o.label }));
+  // Tableau à remplir pour une liste (repli « à rédiger » : chaque colonne « À rédiger dans le document ») ; une seule écriture (relance 2, m4).
+  const fillTable = (s: TemplateSlot): Binding => ({
+    slot: s.slot,
+    kind: 'list',
+    typeKey: fill!.typeKey,
+    label: fill!.label,
+    filter: 'all',
+    columns: s.columns.map((c) => ({ column: c, source: redaction!.source, label: redaction!.label })),
+  });
   for (const s of slots) {
     if (s.kind !== 'list' || existing.some((b) => b.slot === s.slot)) continue;
     // Alias (suites-libelles) : le type que la méthode désigne pour cette liste, s'il est proposé ; sinon la liaison par le nom.
@@ -364,7 +373,7 @@ export function proposeDeliverableBindings(
     const byName = alias ? { linked: [{ source: alias }], remaining: [] as string[] } : autoBind([{ slot: s.slot, kind: 'scalar' }], [], listOptions);
     // Aucun type de même nom (jamais une ambiguïté) : tableau à remplir dans le document, chaque colonne « à rédiger ».
     if (fill && redaction && byName.remaining.includes(s.slot)) {
-      bindings.push({ slot: s.slot, kind: 'list', typeKey: fill.typeKey, label: fill.label, filter: 'all', columns: s.columns.map((c) => ({ column: c, source: redaction.source, label: redaction.label })) });
+      bindings.push(fillTable(s));
       redacted.push(s.slot);
       continue;
     }
@@ -383,7 +392,7 @@ export function proposeDeliverableBindings(
     if (cols.linked.length !== s.columns.length) {
       // Relance 1 (R2) : l'alias ne relie pas toutes les colonnes → tableau à remplir, comme sans alias (jamais un arrêt de plus).
       if (alias && fill && redaction) {
-        bindings.push({ slot: s.slot, kind: 'list', typeKey: fill.typeKey, label: fill.label, filter: 'all', columns: s.columns.map((c) => ({ column: c, source: redaction.source, label: redaction.label })) });
+        bindings.push(fillTable(s));
         redacted.push(s.slot);
         continue;
       }
