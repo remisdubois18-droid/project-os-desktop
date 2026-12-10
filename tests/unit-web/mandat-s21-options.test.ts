@@ -157,6 +157,9 @@ describe('décision lue de la transition existante', () => {
     const r3 = computeChangeImpacts(DEF, CONFIG, half).rows;
     const h3 = renderToStaticMarkup(createElement(S.OptionsCompareSection, { ctx: ctx(half), rows: r3, affects: AFFECTS, initial: ['c1', 'c2'] }));
     expect(text(h3)).toContain('C2 n’est pas retenue mais reste « En instruction » : rejetez-la sur sa fiche pour garder la trace « non retenue ».');
+    // Le geste reste offert pour rejeter C2 sur sa fiche ; plus aucun pour C1, retenue.
+    expect(h3).toContain('aria-label="Ouvrir C2 pour décider"');
+    expect(h3).not.toContain('aria-label="Ouvrir C1 pour décider"');
   });
 });
 

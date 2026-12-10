@@ -411,18 +411,29 @@ export function OptionsCompareView({
   const refOfOption = (id: string) => comparison.options.find((o) => o.id === id)?.ref ?? id;
   const summary =
     d.kind === 'open' ? COMPARE_OPEN : d.kind === 'both' ? COMPARE_BOTH : d.kind === 'neither' ? COMPARE_NEITHER : compareRetained(refOfOption(d.retained), refOfOption(d.other), d.otherTraced, stateOf(d.other));
+  const openButton = (o: OptionComparison) => (
+    <>
+      {' '}
+      <Button size="sm" variant="secondary" onClick={() => onOpen(o.id)} aria-label={`Ouvrir ${o.ref} pour décider`}>
+        Ouvrir {o.ref} pour décider
+      </Button>
+    </>
+  );
   const decisionCell = (o: OptionComparison) => {
     const label = approveLabel(o.id);
     if (o.decision === 'retained') return <>Retenue (« {stateOf(o.id)} ») : son report suit « Aperçu du report » et « Aperçu du report au budget » ci-dessous.</>;
     if (o.decision === 'not_retained')
-      return o.status === 'excluded' ? <>Non retenue (« {stateOf(o.id)} »).</> : <>Non retenue, encore « {stateOf(o.id)} » : rejetez-la sur sa fiche pour garder la trace.</>;
+      return o.status === 'excluded' ? (
+        <>Non retenue (« {stateOf(o.id)} »).</>
+      ) : (
+        <>
+          Non retenue, encore « {stateOf(o.id)} » : rejetez-la sur sa fiche pour garder la trace.{openButton(o)}
+        </>
+      );
     if (o.decision === 'unknown') return <>Statut inconnu du workflow : à vérifier sur sa fiche.</>;
     return (
       <>
-        À décider (« {stateOf(o.id)} »){label ? <> : transition « {label} » sur sa fiche</> : null}.{' '}
-        <Button size="sm" variant="secondary" onClick={() => onOpen(o.id)} aria-label={`Ouvrir ${o.ref} pour décider`}>
-          Ouvrir {o.ref} pour décider
-        </Button>
+        À décider (« {stateOf(o.id)} »){label ? <> : transition « {label} » sur sa fiche</> : null}.{openButton(o)}
       </>
     );
   };
