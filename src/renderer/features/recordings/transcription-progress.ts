@@ -52,3 +52,13 @@ export function partialView(t: Pick<TranscriptSummary, 'partialUntilMs' | 'repla
       : `Transcription interrompue : seuls les passages reçus avant l’arrêt sont là (${until}). Relancez la transcription pour obtenir le texte complet ; elle remplacera celle-ci.`,
   };
 }
+
+/**
+ * Mandat D-288, rd-4g (relance 1) : phrase de l'étape « Transcrire » après une annulation ou un échec, quand une partielle a été
+ * gardée par ce lancement (version au-delà de `versionBefore`, non remplacée) ; `null` sinon.
+ */
+export function keptPartialSentence(transcripts: readonly Pick<TranscriptSummary, 'version' | 'partialUntilMs' | 'replacedBy'>[], versionBefore: number): string | null {
+  const t = [...transcripts].reverse().find((x) => x.version > versionBefore && x.partialUntilMs !== null && x.partialUntilMs !== undefined && !x.replacedBy);
+  if (!t) return null;
+  return `Les passages reçus avant l’arrêt sont gardés comme transcription partielle n° ${t.version} (${partialUntilLabel(t.partialUntilMs!)}). Relancez la transcription pour obtenir le texte complet.`;
+}

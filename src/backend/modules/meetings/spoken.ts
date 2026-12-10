@@ -35,6 +35,11 @@ export interface SpokenTranscript {
   characters: number;
   textSha256: string;
   segments: SpokenSegment[];
+  /**
+   * Mandat D-288, rd-4g : fin du dernier passage reçu d'une transcription **partielle** (moteur annulé ou arrêté) ; `null` ou
+   * absent : complète (ou colonne absente, espace ancien).
+   */
+  partialUntilMs?: number | null;
 }
 
 const hasTable = (db: Db, name: string) => !!db.get(`SELECT 1 AS x FROM sqlite_master WHERE type = 'table' AND name = ?`, name);
@@ -81,6 +86,7 @@ interface Row {
   id: string;
   version: number;
   corrected_from: number | null;
+  partial_until_ms: number | null;
   characters: number;
   text_sha256: string;
   segments: string;
@@ -93,8 +99,10 @@ interface Row {
 export function readSpokenTranscripts(db: Db, meetingId: string, withSegments = true): SpokenTranscript[] {
   try {
     if (isTeamSpace(db) || !hasTable(db, 'recordings') || !hasTable(db, 'recording_transcripts')) return [];
+    // rd-4g : lecture tolérante de la colonne de la partielle (absente avant `recordings.0012_partial`).
+    const partial = !!db.get(`SELECT 1 AS x FROM pragma_table_info('recording_transcripts') WHERE name = 'partial_until_ms'`);
     const rows = db.all<Row>(
-      `SELECT r.id AS rid, r.file_name AS file_name, r.created_at AS rec_at, t.id AS id, t.version AS version, t.corrected_from AS corrected_from,
+      `SELECT r.id AS rid, r.file_name AS file_name, r.created_at AS rec_at, t.id AS id, t.version AS version, t.corrected_from AS corrected_from, ${partial ? 't.partial_until_ms' : 'NULL'} AS partial_until_ms,
               t.characters AS characters, t.text_sha256 AS text_sha256, ${withSegments ? 't.segments' : "'[]'"} AS segments
          FROM recordings r JOIN recording_transcripts t ON t.recording_id = r.id
         WHERE r.meeting_id = ? AND t.meeting_id = ? AND t.deleted_at IS NULL
@@ -111,6 +119,7 @@ export function readSpokenTranscripts(db: Db, meetingId: string, withSegments = 
       transcriptId: r.id,
       version: Number(r.version),
       correctedFrom: r.corrected_from === null ? null : Number(r.corrected_from),
+      partialUntilMs: r.partial_until_ms === null || r.partial_until_ms === undefined ? null : Number(r.partial_until_ms),
       characters: Number(r.characters),
       textSha256: r.text_sha256,
       segments: parseSegments(r.segments),

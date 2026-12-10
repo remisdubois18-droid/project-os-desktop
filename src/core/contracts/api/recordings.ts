@@ -616,3 +616,13 @@ export function partialUntilLabel(ms: number): string {
   if (m < 60) return `jusqu’à ${m} min`;
   return `jusqu’à ${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min`;
 }
+
+/**
+ * Mandat D-288, rd-4g (relance 1) : phrase portée par le compte rendu préparé depuis une transcription partielle (à la fin du
+ * texte reçu) et par la copie partagée d'une partielle (en tête) : « Transcription partielle (jusqu’à 12 min) : la suite de la
+ * réunion n’a pas été transcrite. »
+ */
+export function partialSpokenSentence(untilMs: number): string {
+  const until = partialUntilLabel(untilMs);
+  return `Transcription partielle (${until}) : la suite de la réunion n’a pas été transcrite.`;
+}

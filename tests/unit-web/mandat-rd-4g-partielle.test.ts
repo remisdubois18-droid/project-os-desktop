@@ -1,9 +1,17 @@
 /**
  * Mandat D-288, tranche rd-4g (RD-4g) : libellés d'une transcription partielle (fonctions pures, sans écran).
  */
-import { describe, expect, it } from 'vitest';
-import { partialUntilLabel } from '../../src/core/contracts/api/recordings';
-import { partialView } from '../../src/renderer/features/recordings/transcription-progress';
+import { createElement as h } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it, vi } from 'vitest';
+import { partialSpokenSentence, partialUntilLabel, type TranscriptSummary } from '../../src/core/contracts/api/recordings';
+
+vi.mock('../../src/renderer/api/client', async () => (await import('../helpers/client-pin-mock')).withPinned({ ApiError: class extends Error {}, toApiError: (e: unknown) => e, call: vi.fn(async () => undefined), onAppEvent: () => () => undefined }));
+vi.mock('../../src/renderer/api/hooks', () => ({ useQuery: () => ({ data: undefined, error: null, loading: false, reload: () => undefined }) }));
+const { keptPartialSentence, partialView } = await import('../../src/renderer/features/recordings/transcription-progress');
+const { TranscribeView } = await import('../../src/renderer/features/recordings/TranscribeStep');
+const model = await import('../../src/renderer/features/recordings/transcription-model');
+const text = await import('../../src/renderer/features/recordings/transcription-text');
 
 describe('RD-4g — fin d’une partielle', () => {
   it('minutes entières reçues, secondes sous la minute, heures au-delà', () => {
@@ -30,5 +38,43 @@ describe('RD-4g — signalement à l’écran', () => {
   });
   it('partielle remplacée : nomme la version complète', () => {
     expect(partialView({ partialUntilMs: 60_000, replacedBy: 3 })!.sentence).toBe('Transcription partielle, remplacée par la transcription complète n° 3.');
+  });
+});
+
+describe('RD-4g relance 1 — étape « Transcrire »', () => {
+  const t = (version: number, partialUntilMs: number | null, replacedBy: number | null = null) => ({ version, partialUntilMs, replacedBy }) as unknown as TranscriptSummary;
+  it('phrase gardée : seulement pour une partielle créée depuis le lancement et non remplacée', () => {
+    expect(keptPartialSentence([t(1, null)], 1)).toBeNull();
+    expect(keptPartialSentence([t(1, 12 * 60_000)], 1)).toBeNull();
+    expect(keptPartialSentence([t(1, null), t(2, 6 * 60_000, 3)], 1)).toBeNull();
+    expect(keptPartialSentence([t(1, null), t(2, 12 * 60_000)], 1)).toBe('Les passages reçus avant l’arrêt sont gardés comme transcription partielle n° 2 (jusqu’à 12 min). Relancez la transcription pour obtenir le texte complet.');
+  });
+  it('confirmation de l’annulation : les passages reçus sont gardés', () => {
+    expect(text.CANCEL_CONFIRM.question).toBe('Annuler la transcription ? Les passages déjà reçus seront gardés comme transcription partielle.');
+  });
+  const noop = () => undefined;
+  const view = (over: Record<string, unknown>) =>
+    renderToStaticMarkup(
+      h(TranscribeView, {
+        fileName: 'comite.wav', access: 'ok', canWrite: true, showEngine: false, engine: model.engineView({ state: 'ready', detail: '', configId: 'c' }, true),
+        choices: [{ id: 'local', label: 'Sur ce poste', embedded: true }], choiceId: 'local', language: 'fr', duration: model.durationNote(null, null),
+        phase: 'idle', progress: null, confirmCancel: false, cancelRequested: false, failure: null, online: null, busy: false, localUsable: true,
+        onChoice: noop, onLanguage: noop, onTranscribe: noop, onPreview: noop, onChecked: noop, onAskCancel: noop, onConfirmCancel: noop, onKeepGoing: noop,
+        dropAudio: false, onDropAudio: noop, ...over,
+      } as Parameters<typeof TranscribeView>[0]),
+    );
+  it('annulée avec une partielle gardée : jamais « rien n’a été conservé »', () => {
+    const html = view({ phase: 'cancelled', keptPartial: 'Les passages reçus avant l’arrêt sont gardés comme transcription partielle n° 1 (jusqu’à 12 min).' });
+    expect(html).toContain('Transcription annulée : les passages reçus avant l’arrêt sont gardés comme transcription partielle n° 1');
+    expect(html).not.toContain('rien n’a été conservé');
+    expect(view({ phase: 'cancelled' })).toContain('rien n’a été conservé');
+  });
+  it('échec avec une partielle gardée : la phrase suit l’échec', () => {
+    const html = view({ phase: 'failed', failure: model.failureOf({ code: 'CONFLICT', details: { kind: 'crashed' } }), keptPartial: 'Les passages reçus avant l’arrêt sont gardés comme transcription partielle n° 1 (jusqu’à 6 min).' });
+    expect(html).toContain('data-kept-partial');
+    expect(html).toContain('jusqu’à 6 min');
+  });
+  it('phrase du compte rendu et du partage', () => {
+    expect(partialSpokenSentence(6 * 60_000)).toBe('Transcription partielle (jusqu’à 6 min) : la suite de la réunion n’a pas été transcrite.');
   });
 });
