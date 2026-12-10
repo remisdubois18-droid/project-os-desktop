@@ -473,23 +473,40 @@ export const coreParams = {
     person: shortText(200).nullable(),
     accountId: idSchema.nullable().optional(),
     /**
-     * Absence datée du titulaire (mandat D-288, j4a ; D-297), ajout seul. `{ from, to, holder, delegates }` la déclare (dates
-     * `AAAA-MM-JJ`, bornes comprises) : `holder` et `delegates` sont le titulaire et les délégataires prévus **tels que l'appelant les
-     * voit** (`delegatesAt`, règle unique) ; le poste d'origine les contrôle (jamais un délégataire choisi), puis ils voyagent avec
-     * l'opération (relance 1, C1 à C3). `{ withdraw }` la marque retirée. L'appel n'écrit que l'absence : `person` est le titulaire actuel.
+     * Absence datée du titulaire (mandat D-288, j4a ; D-297), ajout seul. `{ from, to }` la déclare (dates `AAAA-MM-JJ`, bornes
+     * comprises) ; `{ withdraw }` la marque retirée. L'appel n'écrit que l'absence : `person` est le titulaire actuel. Depuis
+     * jalons-suites, c'est `absenceRecord` (calculé au poste d'origine) qui fait foi : `holder` et `delegates`, facultatifs, sont ce que
+     * l'appelant voit, seulement comparés (différents : refus) ; une opération d'avant, qui ne porte qu'eux, est rejouée avec eux.
      */
     absence: z
       .union([
         z.strictObject({
           from: z.string().max(10),
           to: z.string().max(10),
-          holder: z.strictObject({ person: shortText(200), accountId: idSchema.nullable().optional() }),
+          // Facultatifs depuis jalons-suites (mandat D-288) : le relevé est calculé au poste d'origine (`absenceRecord`) ; envoyés, ils
+          // sont comparés à ce relevé (différents : refus), comme avant.
+          holder: z.strictObject({ person: shortText(200), accountId: idSchema.nullable().optional() }).optional(),
           delegates: z
             .array(z.strictObject({ roleKey: z.string().min(1).max(64), label: shortText(200), person: shortText(200).nullable(), accountId: idSchema.nullable().optional() }))
-            .max(50),
+            .max(50)
+            .optional(),
         }),
         z.strictObject({ withdraw: idSchema }),
       ])
+      .optional(),
+    /**
+     * Relevé d'une absence déclarée (mandat D-288, jalons-suites ; ajout seul) : titulaire et délégataires prévus **calculés au poste
+     * d'origine** par la règle unique (`delegatesAt`) et ajoutés par le noyau aux paramètres journalisés de l'opération
+     * (`JOURNAL_ADDABLE_KEYS`) ; le point et le rejeu reçu l'écrivent tel quel, jamais recalculé. Envoyé par un appelant, il est
+     * seulement comparé au relevé calculé (différent : `CONFLICT`).
+     */
+    absenceRecord: z
+      .strictObject({
+        holder: z.strictObject({ person: shortText(200), accountId: idSchema.nullable() }),
+        delegates: z
+          .array(z.strictObject({ roleKey: z.string().min(1).max(64), label: shortText(200), person: shortText(200).nullable(), accountId: idSchema.nullable() }))
+          .max(50),
+      })
       .optional(),
   }),
   /** Retour arrière d'une migration, possible tant que rien n'a été modifié depuis. */
