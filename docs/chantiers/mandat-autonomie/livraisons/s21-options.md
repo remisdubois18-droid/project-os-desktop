@@ -5,6 +5,8 @@
 - Lignes couvertes : **S21** (situation 21) ; UC-15, UC-16.
 - Décisions suivies : D-288 (développement et vérification, données fictives), D-290 Q10 (l'effet d'une économie reste choisi après la
   décision, x-d2), D-292 (une tranche = une conversation). Rien n'est écrit avant la décision d'une personne.
+- Relance 1 (moment C, consigne `consignes/s21-options-relance1.md`, verdict de la coordination « prête avec corrections ») : traitée,
+  voir « Relance 1 » plus bas. Extension d'attribution : `src/core/stakeholders/recommended.ts`, fonction `recommendedRaci` seulement.
 - Statut : **livré sur la branche, non intégré**. « Terminé » attend l'intégration et la vérification sur le produit assemblé par la
   coordination.
 
@@ -25,17 +27,19 @@ jalon « Mise en service » du 20/10/2031), B « Renfort externe » (+8 000 €,
 | Jalons repoussés | D-1 au 31/10/2031 (+9 jours de travail). | Aucun. |
 | Fin du projet | 20/10/2031 → 31/10/2031 (+9 jours de travail). | Inchangée : 20/10/2031. |
 | Effet sur le budget | Aucun effet sur le budget. | +8 000 € : ligne nouvelle « Changement C-2 : Renfort externe ». |
-| Écart au budget | Aucun écart. | Prévu du projet : +8 000 €. Enveloppe : 50 000 € → 58 000 € |
+| Prévu et enveloppe | Aucun écart. | Prévu du projet : +8 000 €. Enveloppe : 50 000 € → 58 000 € |
 | Qui approuve | Marie Martin (« A » de la matrice RACI) | Marie Martin (« A » de la matrice RACI) |
 | Ce qui manque pour décider | Rien : l'option peut être décidée. | Rien : l'option peut être décidée. |
 
 Au-dessus du tableau, une phrase (zone `role="status"`) dit l'état de la décision, lu du statut des deux demandes :
 - les deux en attente : « Rien n’est écrit tant qu’aucune option n’est approuvée. Décidez sur la fiche de la demande ; l’option approuvée
   suit ensuite le report existant. » ;
-- A approuvée, B encore en instruction : « C-1 retenue. C-2 n’est pas retenue mais reste « En instruction » : rejetez-la sur sa fiche pour
-  garder la trace « non retenue ». » (le bouton **Ouvrir C-2 pour décider** reste offert) ;
+- A approuvée, B encore en instruction (relance 1, au conditionnel) : « C-1 est approuvée ; C-2 reste « En instruction ». Si C-2 était une
+  autre option de la même demande, rejetez-la sur sa fiche pour garder la trace « non retenue ». » (le bouton **Ouvrir C-2 pour décider**
+  reste offert) ;
 - A approuvée, B rejetée : « C-1 retenue ; C-2 non retenue (trace : son statut « Rejetée »). » ;
-- les deux approuvées : « Les deux options sont approuvées : vérifiez la décision sur leurs fiches ; rien n’est choisi à votre place. » ;
+- les deux approuvées : « Les deux demandes sont approuvées. Si elles étaient deux options de la même demande, vérifiez la décision sur
+  leurs fiches ; rien n’est choisi à votre place. » ;
 - les deux rejetées ou annulées : « Aucune option retenue : les deux demandes sont rejetées ou annulées. ».
 
 Ce qui manque est dit en mots : impact sur le délai ou sur le coût non chiffré ou non réglé pour ce type, impact décimal (« à donner en
@@ -111,7 +115,7 @@ coût (sécurité, formation : restent des champs de la méthode, montrés sur l
 - Historique : `git fetch --unshallow origin` ; `git cat-file -e 990da057^{commit}` réussit.
 - **Rouges sur la base** (dossier jetable `git worktree add` sur `5e40bbc29`, essais neufs seuls copiés) : unitaire 12 échecs sur 12
   (`compareOptions is not a function`) ; unit-web 7 sur 7 (composant absent) ; intégration 4 sur 4 (`R.loadApproverLinks is not a function`).
-- **Verts sur la branche** (après les suites de la relecture) : unitaire 16/16, unit-web 9/9, intégration 4/4 (fichiers `mandat-s21-options`).
+- **Verts sur la branche** (après les suites de la relecture) : unitaire 15/15, unit-web 9/9, intégration 4/4 (fichiers `mandat-s21-options`).
 - Voisins (`changements-*`, `mandat-x-d*`, `changes*`, et les miens), après les suites de la relecture : unitaire 7 fichiers, 82 essais ;
   unit-web 6 fichiers, 63 essais ; intégration 8 fichiers, 46 essais — tous verts.
 - `npx vitest run tests/unit-web/` : 521 fichiers, 5 282 essais ; un seul échec, mon fichier, lancé avant un dernier ajustement de l'essai
@@ -178,6 +182,40 @@ Non retenu, avec la raison :
 - `756dc75a40c6291cadbe37e6efe94776a1498457` — suites de la relecture indépendante.
 - Le commit qui porte cette note complète suit.
 
+## Relance 1 (moment C, CH-367)
+
+Fusion de `origin/claude/mandat-autonomie-cp` (commit de fusion `d25cccbc6`), puis un commit par point :
+
+- **R1** (`79b19c33f`, `2dacf12a0`) : `recommendedRaci` met aussi les types du trait `change` dans les lignes de l'exemple (même borne de 20) ;
+  aucune lettre posée. Appliqué à « Méthode par phases » : `activityTypes` = `livrable`, `action`, `changement` ; la phrase des ajouts dit
+  « matrice RACI sur « Livrables », « Actions », « Demandes de changement » » (unitaire). L'intégration et l'unit-web prennent l'exemple
+  tel quel. **e2e : la lettre « A » est posée par l'écran de la matrice RACI** (onglet Parties prenantes, Matrice RACI), plus par l'API.
+  Une méthode dont la matrice est déjà réglée garde ses lignes (l'exemple ne la remplace pas) : il faut alors y ajouter le type de demande
+  dans le bloc (le Studio n'a pas d'éditeur guidé des lignes RACI) ; limite écrite.
+  Essais existants : aucune attente nommée ne change (`bao12-recommande`, `bao12-raci` utilisent une méthode d'essai sans type de demande).
+- **R2** (`790045fc9`, `9a26576e0`) : une demande en attente face à une demande approuvée n'est plus « non retenue » par déduction
+  (décision `other_approved`) ; phrase, cellule (« « En instruction » : si c’est une autre option de la même demande que C-1, rejetez-la sur
+  sa fiche pour garder la trace « non retenue ». ») et cas des deux approuvées au conditionnel ; guide 05 à jour. « Non retenue » n'est dit
+  qu'après le rejet par la personne.
+- **R3** (`9a26576e0`) : rangée renommée **Prévu et enveloppe** (C3) ; `loading` attend aussi les traces du report et les jours des
+  personnes (C4) ; projet non modifiable : « Ce projet n’est pas modifiable : aucune décision n’est offerte. » au lieu du bouton, et
+  enveloppe sans droit : « L’enveloppe ne serait pas relevée pour votre compte : il ne peut pas modifier la fiche du projet. » (C6) ;
+  lecture en échec : le bandeau d'erreur commun (`ErrorBanner`), plus de roue sans fin (C7) ; `useMemo` sur la paire et les données lues
+  (C8) ; la règle dit que la paire n'est pas gardée.
+- **R4** (`2dacf12a0`) : guide 05 — comment faire apparaître qui approuve (« Partir de l’exemple recommandé », puis lettre « A » dans la
+  matrice du projet) ; limites (deux options en attente comptées dans le cumul « En attente » jusqu'au rejet de l'une ; demande d'origine
+  reliée à aucune option). Les sections d'autres tranches du guide 05 ne sont pas touchées.
+
+Rejoués après la relance :
+- fichiers `mandat-s21-options` : unitaire 16/16, unit-web 14/14, intégration 4/4 ;
+- voisins et essais touchés par R1 (`changements-*`, `mandat-x-d*`, `changes*`, `*recommand*`, `*module-blocks*`, `bao12*`) : unitaire 13
+  fichiers, 154 essais ; unit-web 7 fichiers, 76 essais ; intégration 14 fichiers, 81 essais — tous verts ;
+- `tests/unit/` complet : RESULTAT_UNIT2 ;
+- produit reconstruit, e2e `mandat-s21-options`, `changements-report-planning`, `changements-report-budget`, `mandat-x-d2-economie`,
+  `bao12-raci` : 7 réussis ;
+- `npm run typecheck` sans erreur ; `npm run lint:boundaries` conforme ; `npm run lint:overlaps` (statique) : aucun chevauchement ;
+  guide : `pil-guide-constat`, `cal-mots-depart` 11/11.
+
 ## Choix de la session, à confirmer
 
 1. **Rôle qui approuve = lettre « A » de la matrice RACI de la demande.** Aucune règle n'attribue aujourd'hui un rôle approbateur à une
@@ -206,6 +244,10 @@ planning »).
 
 ## Questions pour le propriétaire
 
+Réponses de la coordination (relance 1, choix réversibles) : Q-S21-a, la lettre « A » de la matrice RACI reste le rôle qui approuve ;
+Q-S21-b, la trace « non retenue » est le statut « Rejetée » et son motif, posés par la personne ; aucun lien nouveau. Les questions
+ci-dessous restent pour le propriétaire.
+
 - Q-S21-a : « Qui approuve une demande de changement : la personne marquée « A » dans la matrice RACI de la demande (choix retenu), le
   décideur du jalon de l'étape en cours, ou un rôle que la méthode désigne pour les demandes de changement ? » Choix prudent appliqué : la
   matrice RACI, sans rien imposer.
@@ -217,6 +259,9 @@ planning »).
 - Q12 : aucun poste Windows ni fichier Office réel joué ; essais sous Linux.
 - Deux options à la fois ; impacts comparés : délai et coût seulement (les autres impacts restent des champs de la fiche).
 - La section n'impose pas que les deux demandes soient des variantes d'une même demande : elle compare deux demandes quelconques du projet.
+- Deux options en attente comptent toutes deux dans le cumul « En attente » (`core/changes/impacts.ts`) jusqu'au rejet de l'une ; la
+  demande d'origine n'est reliée à aucune option.
+- Une méthode dont la matrice RACI est déjà réglée ne reçoit pas les demandes de changement par l'exemple recommandé.
 - Calendrier propre d'une personne : couvert en unitaire (samedi travaillé), non joué en intégration ni en e2e.
 - La comparaison ne reprend pas les éléments que l'aperçu seul refuserait d'écrire au moment de confirmer (élément changé ou introuvable).
 - Deux postes peuvent décider différemment avant synchronisation ; la comparaison lit l'état du poste.
