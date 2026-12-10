@@ -46,6 +46,71 @@ export interface PrintDocument {
    * dans l'ordre après le sous-titre et avant `tables`. Absent ou vide : document inchangé à l'octet.
    */
   body?: PrintBodyBlock[];
+  /**
+   * D-288 (Doc-I, ajout) : en-tête et pied de page répétés sur **chaque page** (boîtes de marge `@page` de la feuille d'impression),
+   * une ligne par entrée ; numéro de page et nombre de pages par les compteurs du moteur d'impression. Absent ou vide : document
+   * inchangé à l'octet.
+   */
+  running?: { header?: PrintRunningLine[]; footer?: PrintRunningLine[] };
+}
+
+/** D-288 (Doc-I, ajout) : morceau d'une ligne d'en-tête ou de pied imprimée. */
+export type PrintRunningPiece = { kind: 'text'; text: string } | { kind: 'page' } | { kind: 'pages' };
+export type PrintRunningLine = PrintRunningPiece[];
+
+/** D-288 (Doc-I, ajout) : bornes d'un en-tête ou d'un pied imprimé (choix réversibles) ; au-delà, refus expliqué. */
+export const PRINT_RUNNING_LIMITS = { lines: 10, chars: 1000 } as const;
+
+const runningRefusal = (why: string) => new PosError('VALIDATION', `Impression impossible : en-tête ou pied de page ${why}. Rien n’a été imprimé.`);
+
+/**
+ * Chaîne CSS sûre : seuls lettres ASCII, chiffres et espaces restent en clair ; tout autre caractère devient une séquence
+ * hexadécimale (`\2014 `), caractères de contrôle retirés, tabulation écrite en quatre espaces. Aucun guillemet, barre oblique
+ * inverse, accolade ni chevron ne peut sortir de la chaîne ni de la feuille de style.
+ */
+function cssString(text: string): string {
+  let out = '"';
+  for (const ch of text.replace(/\t/g, '    ').replace(/[\u0000-\u001f\u007f]/g, '')) {
+    out += /^[A-Za-z0-9 ]$/.test(ch) ? ch : `\\${ch.codePointAt(0)!.toString(16)} `;
+  }
+  return `${out}"`;
+}
+
+/** Valeur `content` d'une boîte de marge : lignes séparées par un saut de ligne CSS, compteurs de page. Forme vérifiée ici. */
+function runningContent(lines: unknown): string | null {
+  if (lines === undefined) return null;
+  if (!Array.isArray(lines)) throw runningRefusal('mal formé');
+  if (lines.length > PRINT_RUNNING_LIMITS.lines) throw runningRefusal(`de plus de ${PRINT_RUNNING_LIMITS.lines} lignes`);
+  const out: string[] = [];
+  for (const line of lines) {
+    if (!Array.isArray(line)) throw runningRefusal('mal formé');
+    const parts: string[] = [];
+    let chars = 0;
+    for (const piece of line as unknown[]) {
+      const kind = typeof piece === 'object' && piece !== null ? (piece as { kind?: unknown }).kind : undefined;
+      if (kind === 'page') parts.push('counter(page)');
+      else if (kind === 'pages') parts.push('counter(pages)');
+      else if (kind === 'text' && typeof (piece as { text?: unknown }).text === 'string') {
+        const text = (piece as { text: string }).text;
+        chars += text.length;
+        if (chars > PRINT_RUNNING_LIMITS.chars) throw runningRefusal(`dont une ligne dépasse ${PRINT_RUNNING_LIMITS.chars.toLocaleString('fr-FR')} caractères`);
+        parts.push(cssString(text));
+      } else throw runningRefusal('mal formé (morceau inconnu)');
+    }
+    if (parts.length > 0) out.push(parts.join(' '));
+  }
+  return out.length > 0 ? out.join(' "\\A " ') : null;
+}
+
+/** Règle `@page` des en-têtes et pieds répétés (marges agrandies pour leur faire place), ou vide si le document n'en a pas. */
+function runningStyle(running: PrintDocument['running']): string {
+  if (running === undefined) return '';
+  if (typeof running !== 'object' || running === null) throw runningRefusal('mal formé');
+  const header = runningContent(running.header);
+  const footer = runningContent(running.footer);
+  if (header === null && footer === null) return '';
+  const box = (where: string, content: string) => ` @${where} { content: ${content}; white-space: pre; font-family: "Segoe UI", "Liberation Sans", Arial, sans-serif; font-size: 8pt; color: #333; }`;
+  return `@page { margin-top: ${header !== null ? '22mm' : '14mm'}; margin-bottom: ${footer !== null ? '20mm' : '14mm'};${header !== null ? box('top-center', header) : ''}${footer !== null ? box('bottom-center', footer) : ''} }\n`;
 }
 
 /** Passage d'un paragraphe imprimé : texte, mis en forme ou non. */
@@ -154,7 +219,8 @@ export function printHtml(doc: PrintDocument): string {
   const cspPart = parts.length;
   let figureWithImage = false;
   push(`<meta http-equiv="Content-Security-Policy" content="${escapeXml(PRINT_CSP)}">`);
-  push(`<title>${cell(doc.title)}</title><style>${STYLE(orientation)}</style></head>`);
+  // D-288 (Doc-I, ajout) : en-tête et pied répétés par page, après la règle `@page` de base (même spécificité : elle la complète).
+  push(`<title>${cell(doc.title)}</title><style>${STYLE(orientation)}${runningStyle(doc.running)}</style></head>`);
   push(`<body><h1>${cell(doc.title)}</h1>${doc.subtitle ? `<p class="sub">${cell(doc.subtitle)}</p>` : ''}`);
   // D-288 (Doc-A, ajout) : corps rédigé, dans l'ordre ; tout texte échappé, mise en forme en liste blanche.
   if (doc.body !== undefined && !Array.isArray(doc.body)) throw new PosError('VALIDATION', 'Impression impossible : le corps du document est une liste de blocs. Rien n’a été imprimé.');
@@ -290,7 +356,7 @@ export function printedBy(at: Date): string {
  * s'il est un titre, devient le titre imprimé ; sinon le titre du document. Un bloc verrouillé n'est jamais imprimé ici (l'appelant
  * refuse l'impression avant). Portrait, comme le document Word.
  */
-export function nativePrintDocument(documentTitle: string, blocks: readonly NativeBlock[], footer: string): PrintDocument {
+export function nativePrintDocument(documentTitle: string, blocks: readonly NativeBlock[], footer: string, running?: PrintDocument['running']): PrintDocument {
   const first = blocks[0];
   const title = first?.kind === 'title' && first.text.trim() ? first.text : documentTitle;
   const rest = first?.kind === 'title' ? blocks.slice(1) : blocks;
@@ -302,5 +368,7 @@ export function nativePrintDocument(documentTitle: string, blocks: readonly Nati
     else if (b.kind === 'table') body.push({ kind: 'table', columns: b.columns, rows: b.rows.map((r) => r.cells) });
     else throw new PosError('UNSUPPORTED', 'Impression impossible : un passage verrouillé ne s’imprime pas sans convertisseur.');
   }
-  return { title, tables: [], body, footer, orientation: 'portrait' };
+  // D-288 (Doc-I, ajout) : en-tête et pied du document Word, répétés sur chaque page ; absents : document inchangé.
+  const repeated = running && ((running.header?.length ?? 0) > 0 || (running.footer?.length ?? 0) > 0) ? { running } : {};
+  return { title, tables: [], body, footer, orientation: 'portrait', ...repeated };
 }

@@ -4356,7 +4356,16 @@ export class DocumentService {
     if (locked && locked.parsed.kind === 'locked') {
       throw new PosError('UNSUPPORTED', `Export en PDF sans convertisseur : la version ${src.file.version} contient un passage que Project OS n’imprime pas fidèlement (${locked.parsed.reason}). Utilisez « Exporter en PDF… » (LibreOffice), ou ouvrez le document dans l’éditeur du poste.`);
     }
-    return { path: src.file.path, version: src.file.version, fileName: src.file.fileName, sha256: '', print: nativePrintDocument(c.item.title, nativeApiBlocks(src.package.body), printedBy(new Date())) };
+    // D-288 (Doc-I) : en-tête et pied du document répétés sur chaque page du PDF ; partie reliée illisible : refus dit.
+    let running: ReturnType<DocumentService['nativeWordExtras']>;
+    try {
+      running = this.nativeWordExtras(src.package, 'running');
+    } catch (e) {
+      if (!PosError.is(e)) throw e;
+      throw new PosError('UNSUPPORTED', `Export en PDF sans convertisseur : l’en-tête ou le pied de page de la version ${src.file.version} est illisible (${e.message}).`);
+    }
+    const repeated = running.header || running.footer ? { ...(running.header ? { header: running.header.lines } : {}), ...(running.footer ? { footer: running.footer.lines } : {}) } : undefined;
+    return { path: src.file.path, version: src.file.version, fileName: src.file.fileName, sha256: '', print: nativePrintDocument(c.item.title, nativeApiBlocks(src.package.body), printedBy(new Date()), repeated) };
   }
 
   /**
