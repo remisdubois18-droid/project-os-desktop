@@ -150,14 +150,19 @@ function ClosedLessons({ methodKey }: { methodKey: string }) {
     };
   }, [methodKey]);
   const open = async (l: ClosedLesson) => {
+    if (!nav) return;
+    // Dernière version, lue seulement avec le droit (aucun refus inscrit) ; sans elle, l'onglet « Documents » s'ouvre sans document choisi.
+    let versionId: string | null = null;
     try {
-      const d = await call('documents.get', { documentId: l.documentId });
-      const v = d.versions.find((x) => x.version === d.currentVersion) ?? d.versions.at(-1);
-      if (v) requestDocument(l.projectId, l.documentId, v.id);
+      const d = await callIfAllowed('documents.get', { documentId: l.documentId }, l.projectId);
+      versionId = (d?.versions.find((x) => x.version === d.currentVersion) ?? d?.versions.at(-1))?.id ?? null;
     } catch {
-      // Version illisible : l'onglet « Documents » du projet s'ouvre quand même, sans document choisi.
+      versionId = null;
     }
-    nav?.navigate({ kind: 'project', projectId: l.projectId, tab: 'tab:documents' });
+    // Même demande que la recherche globale (`requestDocument`, consommée une fois par l'onglet « Documents » de ce projet) ;
+    // `requestOpening` de la recherche n'est pas importable ici (frontière des modules d'interface).
+    if (versionId) requestDocument(l.projectId, l.documentId, versionId);
+    nav.navigate({ kind: 'project', projectId: l.projectId, tab: 'tab:documents' });
   };
   return <ClosedLessonsView lessons={state.key === methodKey ? state.lessons : null} failed={state.key === methodKey && state.failed} onOpen={nav ? (l) => void open(l) : undefined} />;
 }

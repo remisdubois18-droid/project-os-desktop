@@ -6,6 +6,7 @@
  */
 import type { DocumentSummary } from '../../../core/contracts/api/documents';
 import type { ProjectSummary } from '../../../core/contracts/entities';
+import { foldText } from '../../../core/domain/text';
 
 /** Enseignement d'un projet clos : un document (bilan, retour d'expérience) qui a au moins une version. */
 export interface ClosedLesson {
@@ -23,7 +24,8 @@ export interface LessonReads {
   documents(projectId: string): Promise<DocumentSummary[] | null>;
 }
 
-const plain = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[’']/g, ' ');
+/** Pliage du noyau (`foldText` : accents et casse), apostrophes lues comme une espace. */
+const plain = (t: string) => foldText(t).replace(/[’'`ʼ]/g, ' ');
 /**
  * Document d'enseignements : titre ou modèle qui dit « bilan », « REX », « retour d'expérience » ou « enseignement » (choix de la
  * session, à confirmer : aucun type ni modèle imposé, la règle se lit sur les mots).

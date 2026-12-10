@@ -19,17 +19,18 @@ import { DocumentView } from './DocumentView';
 import { ExampleModelCard } from './ExampleModelCard';
 import { GenerateDialog } from './GenerateDialog';
 
-/** Phrase de l'état vide : exacte sur ce que la visionneuse fait sans LibreOffice (A2-METHODES-DOCUMENT). */
 /**
  * x-e (EXT-E3) : après la génération du dossier d'exploitation, le geste de remise au support. L'accusé est un visa reçu daté (D-301)
- * sur la version remise, par l'encart « Visas » existant ; aucun nouveau type de visa (mots des boutons de `visa-model.ts`).
+ * sur la version remise, par l'encart « Visas » existant ; aucun nouveau type de visa. Mots des boutons de `visa-model.ts`, recopiés
+ * (« documents » n'importe pas « docreviews », frontière des modules) et comparés par l'essai `mandat-x-e-remise`.
  */
 export const HANDOVER_HINT =
-  'Une fois le dossier complété, remettez-le au support, puis inscrivez son accusé comme visa reçu daté : « Fiche et statut », encart « Visas », « Ouvrir un circuit de visa » sur la version remise avec la personne du support comme relecteur, puis « Inscrire le visa reçu de … » avec la date du visa reçu et sa source.';
+  `Une fois le dossier complété, remettez-le au support, puis inscrivez son accusé comme visa reçu daté : « Fiche et statut », encart « Visas », « Ouvrir un circuit de visa » sur la version remise avec la personne du support comme relecteur, puis « Inscrire le visa reçu de … » avec la date du visa reçu et sa source.`;
 
 /** Le livrable proposé sous ce libellé est-il le dossier d'exploitation ? */
 export const isHandoverTitle = (title: string): boolean => PROJECT_DELIVERABLES.find((d) => d.label === title)?.key === HANDOVER_DELIVERABLE;
 
+/** Phrase de l'état vide : exacte sur ce que la visionneuse fait sans LibreOffice (A2-METHODES-DOCUMENT). */
 const EMPTY_TEXT =
   'Ici, vous rangez les fichiers du projet (PDF, images, Word, Excel, PowerPoint) et vous préparez des documents remplis avec les données du projet. Chaque nouvelle version est gardée. « Voir » affiche tout de suite un PDF ou une image ; pour un fichier Word, Excel ou PowerPoint, il faut que LibreOffice soit installé, sinon ouvrez-le dans l’éditeur de votre poste.';
 
