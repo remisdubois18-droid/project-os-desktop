@@ -121,7 +121,7 @@ test('transcription annulée puis coupée : partielles signalées, relance compl
       [2, 360000, 3],
       [3, null, null],
     ]);
-    await replaced.evaluate((d) => ((d as HTMLDetailsElement).open = true));
+    await replaced.evaluate((d) => d.setAttribute('open', ''));
     await expect(replaced).toContainText('remplacée par la transcription complète n° 3');
     await card.scrollIntoViewIfNeeded();
     await shot(page, 'rd-4g-03-complete');
