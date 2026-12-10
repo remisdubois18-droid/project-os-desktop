@@ -395,8 +395,8 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     source: limite('source d’un visa reçu (« courriel du 3 mars »), texte libre : noms connus et adresses remplacés ; un nom inconnu reste'),
     inscribed: ETAT,
     given_at: DATE,
-    // j4b (D-298, D-301) : rôle tenu au moment du visa, et date déclarée d'un visa reçu.
-    given_as: limite('relevé JSON du rôle au moment du visa (D-298) : libellés de rôles, nom du titulaire absent et dates d’absence ; noms connus remplacés par le passage général ; un nom de titulaire écrit seulement dans les rôles du projet (role_assignments, non relevés) resterait'),
+    // j4b (D-298, D-301) : date déclarée d'un visa reçu. Le rôle tenu au moment du visa (`given_as`) est traité par l'aide depuis
+    // anon-v2 (CH-362) : `PERSON_NAME_JSON_COLUMNS`, titulaire absent nommé dans `delegations[].holder`.
     received_on: DATE,
   },
   survey_responses: {
@@ -592,7 +592,21 @@ describe('inventaire fermé de l’export anonymisé (R5)', () => {
     // importé) relevés comme noms ; le remplacement général les remplace aussi dans les brouillons et les versions publiées.
     // Cas d'essai : `tests/integration/mandat-anon-intervenants.test.ts`.
     expect(treated('recording_transcripts', 'segments')).toEqual(['noms de personnes dans un JSON']);
-    expect(PERSON_NAME_JSON_COLUMNS).toEqual({ recording_transcripts: { segments: 'speaker' } });
+    // Mandat D-288, anon-v2 (CH-362) : les mêmes intervenants, gardés avec le brouillon et les versions publiées du compte rendu
+    // (migration `meetings.0009`), restent relevés après la conservation. Cas d'essai : `tests/integration/mandat-anon-v2.test.ts`.
+    expect(treated('meeting_minutes_drafts', 'speakers')).toEqual(['noms de personnes dans un JSON']);
+    expect(treated('meeting_minutes', 'speakers')).toEqual(['noms de personnes dans un JSON']);
+    // Anon-v2, étape 2 : noms rangés dans les JSON des rôles du projet (titulaires ; titulaire et délégataires relevés dans une
+    // absence, j4a) et du rôle au moment d'un visa (titulaire absent, j4b, D-298) ; `given_as` quitte les limites écrites.
+    expect(treated('projects', 'role_assignments')).toEqual(['noms de personnes dans un JSON']);
+    expect(treated('doc_review_reviewers', 'given_as')).toEqual(['noms de personnes dans un JSON']);
+    expect(PERSON_NAME_JSON_COLUMNS).toEqual({
+      recording_transcripts: { segments: ['[].speaker'] },
+      meeting_minutes_drafts: { speakers: ['[].speaker'] },
+      meeting_minutes: { speakers: ['[].speaker'] },
+      projects: { role_assignments: ['*.person', '*.absences[].holder.person', '*.absences[].delegates[].person'] },
+      doc_review_reviewers: { given_as: ['delegations[].holder'] },
+    });
     expect(treated('doc_review_reviewers', 'reviewer_account_id')).toEqual(['identifiant de compte']);
     expect(treated('doc_review_circuits', 'created_by_actor_id')).toEqual(['identifiant de compte']);
     expect(treated('survey_responses', 'respondent_account_id')).toEqual(['identifiant de compte']);
