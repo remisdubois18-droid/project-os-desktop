@@ -213,6 +213,9 @@ describe('relance 1 : projet non modifiable, lecture en échec, lectures en cour
     expect(view).not.toMatch(/Décidez|transition « Approuver »|rejetez|À décider/);
     expect(view.split(S.COMPARE_READONLY).length - 1).toBe(1);
     expect(text(cell(html, 'decision', 'C1'))).toBe('« En instruction ».');
+    // Relance 3 (R1) : jamais « l’option peut être décidée » à côté de « aucune décision n’est offerte ».
+    expect(view).not.toContain('peut être décidée');
+    expect(text(cell(html, 'manque', 'C2'))).toBe(S.NOTHING_MISSING_READONLY);
     // Une option approuvée, l'autre en attente : ni « rejetez-la », ni « Si C2 était… ».
     const half = ITEMS.map((i) => (i.id === 'c1' ? { ...i, state: 'approuvee' } : i));
     const h2 = renderToStaticMarkup(
