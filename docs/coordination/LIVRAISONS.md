@@ -54,13 +54,13 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 | MANDAT-AUTONOMIE (vague 7 bis) — r3-avant | `session_01FeHsbkRgf7YhPCV8RqkkpZ` | `claude/mandat-r3-avant` | lancée le 2026-12-09 à 16:11:58Z depuis `559b783e3` (CH-358 ; LIV-20261209-LANCE-V7B) ; relance 1 le 2026-12-09 à 18:03:17Z (LIV-20261209-V7B-RELANCES) ; relance 2 le 2026-12-09 à 19:25:32Z (LIV-20261209-V7B-RELANCES2) ; intégrée et vérifiée le 2026-12-09 (LIV-20261209-V7B-INTEG) |
 | MANDAT-AUTONOMIE (vague 7 bis) — s36a2 | `session_01FeHsbi3FjApjLeLqDsVyZr` | `claude/mandat-s36a2` | lancée le 2026-12-09 à 16:12:00Z depuis `559b783e3` (CH-359 ; LIV-20261209-LANCE-V7B) ; relance 1 le 2026-12-09 à 18:03:18Z (LIV-20261209-V7B-RELANCES) ; relance 2 le 2026-12-09 à 19:25:34Z (LIV-20261209-V7B-RELANCES2) ; intégrée et vérifiée le 2026-12-09 (LIV-20261209-V7B-INTEG) |
 | MANDAT-AUTONOMIE (vague 7 bis) — anon-intervenants | `session_01FeHsbi1xqNgyyCHYYTxjrF` | `claude/mandat-anon-intervenants` | lancée le 2026-12-09 à 16:12:03Z depuis `559b783e3` (CH-360 ; LIV-20261209-LANCE-V7B) ; relance 1 le 2026-12-09 à 18:03:20Z (LIV-20261209-V7B-RELANCES) ; relance 2 le 2026-12-09 à 19:25:35Z (LIV-20261209-V7B-RELANCES2) ; intégrée et vérifiée le 2026-12-09 (LIV-20261209-V7B-INTEG) |
-| MANDAT-AUTONOMIE (vague 8) — anon-v2 | `session_01FeHsbku2UC8yjHitZaK3Kz` | `claude/mandat-anon-v2` | lancée le 2026-12-10 à 09:39:14Z depuis `5e40bbc29` (CH-362 ; LIV-20261210-LANCE-V8) |
-| MANDAT-AUTONOMIE (vague 8) — kanban-focus | `session_01FeHsbkxsPWcbPs9DmTXibU` | `claude/mandat-kanban-focus` | lancée le 2026-12-10 à 09:39:16Z depuis `5e40bbc29` (CH-363 ; LIV-20261210-LANCE-V8) |
-| MANDAT-AUTONOMIE (vague 8) — jalons-suites | `session_01FeHsbmA46Haew8ZGRN9FUo` | `claude/mandat-jalons-suites` | lancée le 2026-12-10 à 09:39:19Z depuis `5e40bbc29` (CH-364 ; LIV-20261210-LANCE-V8) |
-| MANDAT-AUTONOMIE (vague 8) — doc-i | `session_01FeHsbhy1jmTYKPv99v13kH` | `claude/mandat-doc-i` | lancée le 2026-12-10 à 09:39:21Z depuis `5e40bbc29` (CH-365 ; LIV-20261210-LANCE-V8) |
-| MANDAT-AUTONOMIE (vague 8) — suites-libelles | `session_01FeHsbjD3cjQLRP1YL7QcDT` | `claude/mandat-suites-libelles` | lancée le 2026-12-10 à 09:39:23Z depuis `5e40bbc29` (CH-366 ; LIV-20261210-LANCE-V8) |
-| MANDAT-AUTONOMIE (vague 8) — s21-options | `session_01FeHsbhy8CBxeB6fuVXpiji` | `claude/mandat-s21-options` | lancée le 2026-12-10 à 09:39:26Z depuis `5e40bbc29` (CH-367 ; LIV-20261210-LANCE-V8) |
-| MANDAT-AUTONOMIE (vague 8) — seance-points | `session_01FeHsbjdKNiB1TVcuGqu18G` | `claude/mandat-seance-points` | lancée le 2026-12-10 à 09:39:28Z depuis `5e40bbc29` (CH-368 ; LIV-20261210-LANCE-V8) |
+| MANDAT-AUTONOMIE (vague 8) — anon-v2 | `session_01FeHsbku2UC8yjHitZaK3Kz` | `claude/mandat-anon-v2` | lancée le 2026-12-10 à 09:39:14Z depuis `5e40bbc29` (CH-362 ; LIV-20261210-LANCE-V8) ; relance 1 le 2026-12-10 à 11:16:21Z (LIV-20261210-V8-RELANCES) |
+| MANDAT-AUTONOMIE (vague 8) — kanban-focus | `session_01FeHsbkxsPWcbPs9DmTXibU` | `claude/mandat-kanban-focus` | lancée le 2026-12-10 à 09:39:16Z depuis `5e40bbc29` (CH-363 ; LIV-20261210-LANCE-V8) ; relance 1 le 2026-12-10 à 11:16:23Z (LIV-20261210-V8-RELANCES) |
+| MANDAT-AUTONOMIE (vague 8) — jalons-suites | `session_01FeHsbmA46Haew8ZGRN9FUo` | `claude/mandat-jalons-suites` | lancée le 2026-12-10 à 09:39:19Z depuis `5e40bbc29` (CH-364 ; LIV-20261210-LANCE-V8) ; relance 1 le 2026-12-10 à 11:16:24Z (LIV-20261210-V8-RELANCES) |
+| MANDAT-AUTONOMIE (vague 8) — doc-i | `session_01FeHsbhy1jmTYKPv99v13kH` | `claude/mandat-doc-i` | lancée le 2026-12-10 à 09:39:21Z depuis `5e40bbc29` (CH-365 ; LIV-20261210-LANCE-V8) ; relance 1 le 2026-12-10 à 11:16:26Z (LIV-20261210-V8-RELANCES) |
+| MANDAT-AUTONOMIE (vague 8) — suites-libelles | `session_01FeHsbjD3cjQLRP1YL7QcDT` | `claude/mandat-suites-libelles` | lancée le 2026-12-10 à 09:39:23Z depuis `5e40bbc29` (CH-366 ; LIV-20261210-LANCE-V8) ; relance 1 le 2026-12-10 à 11:16:27Z (LIV-20261210-V8-RELANCES) |
+| MANDAT-AUTONOMIE (vague 8) — s21-options | `session_01FeHsbhy8CBxeB6fuVXpiji` | `claude/mandat-s21-options` | lancée le 2026-12-10 à 09:39:26Z depuis `5e40bbc29` (CH-367 ; LIV-20261210-LANCE-V8) ; relance 1 le 2026-12-10 à 11:16:29Z (LIV-20261210-V8-RELANCES) |
+| MANDAT-AUTONOMIE (vague 8) — seance-points | `session_01FeHsbjdKNiB1TVcuGqu18G` | `claude/mandat-seance-points` | lancée le 2026-12-10 à 09:39:28Z depuis `5e40bbc29` (CH-368 ; LIV-20261210-LANCE-V8) ; relance 1 le 2026-12-10 à 11:16:30Z (LIV-20261210-V8-RELANCES) |
 
 ## Registre
 
@@ -2530,3 +2530,20 @@ projet, et la garde, jouée par `npm test`, refuse tout écart. Preuve : garde 9
 - Preuve : sessions créées de 09:39:14Z à 09:39:28Z (`session_01FeHsbku2UC8yjHitZaK3Kz`, `session_01FeHsbkxsPWcbPs9DmTXibU`,
   `session_01FeHsbmA46Haew8ZGRN9FUo`, `session_01FeHsbhy1jmTYKPv99v13kH`, `session_01FeHsbjD3cjQLRP1YL7QcDT`,
   `session_01FeHsbhy8CBxeB6fuVXpiji`, `session_01FeHsbjdKNiB1TVcuGqu18G`), étiquettes `mandat-d288`, `vague-8`. Aucun incident.
+
+2026-12-10 — **LIV-20261210-V8-RELANCES — Mandat D-288 : moment C de la vague 8, sept relances 1**.
+- Relectures indépendantes (lecture seule, un sous-agent par tranche) : les sept « prêtes avec corrections », aucun bloquant.
+  Points forts : trois parcours quadratiques sur un DOCX hostile dans le processus principal (doc-i) ; copie prête du PV reprise pour
+  une autre version de méthode (suites-libelles) ; réunion en double proposée par défaut à la relance (seance-points) ; rôle
+  approbateur jamais visible avec les méthodes fournies (s21-options) ; deux chemins de réplication sans essai (jalons-suites).
+  Rapports : `relecture-v8-<tranche>.md` du bloc-notes de la session de coordination (non versionnés).
+- Premier passage sur l'assemblage `integ-v10` (`f961e898c`) : unitaire 1 échec attendu (`migrations-frozen`, empreinte de
+  `meetings.0009_minutes_speakers`, passage de la coordination) ; unit-web vert ; intégration en cours au moment de l'envoi.
+- Consignes : `consignes/{anon-v2,kanban-focus,jalons-suites,doc-i,suites-libelles,s21-options,seance-points}-relance1.md`
+  (`a072a5b71`) ; extensions d'attribution aux lignes CH-362 à CH-368 ; contrôle statique des chevauchements : aucun.
+- Choix de la coordination, réversibles : verrou du tableau gardé, touche ignorée annoncée (kanban-focus) ; liste des intervenants
+  retirée du dossier S36-a, gardée au fichier du projet (anon-v2) ; RACI « A » et statut « Rejetée » avec motif (s21-options, Q-S21-a
+  et b) ; provenance du compte rendu sans empreinte (seance-points) ; lecture de `projects.closureOverview` pour une décision de
+  clôture reliée (suites-libelles). Tranches à venir : P-1 du PV (liée à Q-L2.3-c) ; « Joindre un schéma au dossier ».
+- Déclencheurs liés aux sessions, tirés une fois puis supprimés, `ROUTINE_RUN_STATUS_SUCCEEDED` : de 11:16:21Z à 11:16:30Z.
+  Aucun incident.
