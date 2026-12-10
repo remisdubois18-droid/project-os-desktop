@@ -10,7 +10,7 @@
 - Données fictives dans tous les essais (Claire Martin, Marie Martin, « Messagerie fictive », « Paie fictive »).
 - **Statut : partiel, livré sur la branche, non intégré** (relance 1 faite, consigne `consignes/suites-libelles-relance1.md`,
   révision `a072a5b71` ; relance 2 faite, consigne `consignes/suites-libelles-relance2.md`, révision `c2b323dbd` ; toutes deux
-  fusionnées dans la branche). Les sept points sont traités. Restent ouverts : au point 3, l'action, son responsable
+  fusionnées dans la branche ; relance 3 faite, consigne `consignes/suites-libelles-relance3.md`, révision `d3107fb08`). Les sept points sont traités. Restent ouverts : au point 3, l'action, son responsable
   et son échéance dans le PV (P-1, tranche à venir inscrite par la coordination, liée à Q-L2.3-c) ; au point 5, l'annexe illisible, que
   le port des éditions ne distingue pas d'une absence d'édition. « Terminé » attend l'intégration et la vérification sur le produit
   assemblé.
@@ -58,7 +58,7 @@ UC : UC-14 (réserves suivies et actions), UC-16 (fiche d'un élément), UC-22 (
 | « … : closez-le ou retirez-le avant d’en ouvrir un autre. » | « … : utilisez « Clore le circuit » ou « Retirer le circuit » avant d’en ouvrir un autre. » | « closez » n'est pas une forme correcte ; les mots des boutons guident le geste. |
 | Droits : « Exporter un document sans programme tiers (DOCX, PDF) » ; « Dériver le PDF d’une présentation jointe » | voir point 2 | Libellés faux sur ce que fait la méthode. |
 | PV de mise en production créé par « Créer ce livrable » sur une méthode à type réserve : « Réserves suivies » vide (« Aucun élément », à remplir) | une ligne par réserve du projet, avec son statut | L2.3-c. Les PV déjà créés gardent leurs correspondances (aucun changement silencieux). |
-| « Créer ce livrable » reprenait toujours la première copie prête de la même méthode | Les copies prêtes sont essayées dans l'ordre ; la première dont les correspondances valent pour la version de méthode du projet est reprise, sans arrêt. Aucune ne vaut (exemple : copie prête en 2.3.0, liste reliée aux réserves, projet en 2.2.0) : arrêt nommé « … est déjà prêt pour la version 2.3.0 de la méthode, et ses correspondances ne valent pas pour la version 2.2.0 de ce projet : … Rien n’a été écrit ni généré. Version publiée : ses liens sont figés. Importez une nouvelle version pour les modifier. Dans « Modèles de documents », importez une nouvelle version de « … » (« Récupérer le fichier… », puis « Nouvelle version »), reliez ces champs, publiez-la, puis relancez « Créer ce livrable ». » ; un compte sans droit d'écrire les modèles lit « … demandez-le à un administrateur. » (avant la tranche : tableau à remplir, sans arrêt). Sens inverse : une copie valable pour la version du projet est reprise sans arrêt ; une copie préparée avant cette version de Project OS (tableau à remplir, valable pour toute version) est reprise et garde le tableau à remplir : les projets à type réserve n'y voient pas leurs réserves. | R1 des relances 1 et 2, m6, m7. |
+| « Créer ce livrable » reprenait toujours la première copie prête de la même méthode | Les copies prêtes sont essayées dans l'ordre ; la première dont les correspondances valent pour la version de méthode du projet est reprise, sans arrêt. Aucune ne vaut (exemple : copie prête en 2.3.0, liste reliée aux réserves, projet en 2.2.0) : arrêt nommé « … est déjà prêt pour la version 2.3.0 de la méthode, et ses correspondances ne valent pas pour la version 2.2.0 de ce projet : … Rien n’a été écrit ni généré. Version publiée : ses liens sont figés. Importez une nouvelle version pour les modifier. Dans « Modèles de documents », sur « … » : « Récupérer le fichier… », puis « Nouvelle version » ; reliez ces champs, publiez-la, puis relancez « Créer ce livrable ». » (« importez une nouvelle version » une seule fois) ; un compte sans droit d'écrire les modèles lit, après « Rien n’a été écrit ni généré. », seulement « Seul un compte qui peut modifier les modèles de documents peut en préparer une nouvelle version : demandez-le à un administrateur. » (relance 3 : ni liens figés, ni invitation à importer) (avant la tranche : tableau à remplir, sans arrêt). Sens inverse : une copie valable pour la version du projet est reprise sans arrêt ; une copie préparée avant cette version de Project OS (tableau à remplir, valable pour toute version) est reprise et garde le tableau à remplir : les projets à type réserve n'y voient pas leurs réserves. | R1 des relances 1 et 2, m6, m7. |
 | Fiche : aucun élément relié montré | section « Éléments reliés » quand il y en a, aussi sur les fiches du RAID et de la Recette (réserves, actions qui les lèvent) | A8, suite de ch-rd. |
 | Portefeuille : rien sur les éditions non lues | phrase du service sous les synthèses (droit refusé, vérification en échec, module des points absent) ; la même phrase paraît aussi dans l'export PDF et Excel du portefeuille, tableau « Règles » (`portfolio-print.ts` l. 100, qui reprend `rules`) | suite de l3-5c ; R5. |
 | Journal : « 14 valeurs absentes signalées » | « 1 valeur absente signalée, 13 sections à rédiger » (note de cadrage, Services 2.2.0) | doc-b3. |
@@ -140,6 +140,15 @@ portefeuille unit-web −1, de 3 à 2) et +1 hors de la tranche, dans un fichier
 `origin/claude/mandat-autonomie-cp` ; essais de la tranche : 21 → 30 → 31, comptés fichier par fichier). Relance 2 :
 +1 (m6 ; le cas m7 est ajouté dans un essai existant).
 
+### Relance 3
+
+| Commande | Résultat |
+|---|---|
+| `git merge origin/claude/mandat-autonomie-cp` | fusion sans conflit |
+| Rouge sur l'ancienne tête `307ba9f7b` (arbre jetable, essai copié) | PV intég. : 1 échec sur 6 (« Importez une nouvelle version » lu par le compte sans droit) |
+| `npx vitest run` essais `mandat-suites-libelles*` (unit, intégration, unit-web) | 9 fichiers, 31 essais verts |
+| `npm run lint:boundaries` ; typecheck Node et web | « conformes » ; 0 erreur |
+
 Environnement : `build/access` absent (seuls `build/one` et, après `node scripts/build.mjs`, `build/sheetjs`) ; aucun parcours de la tranche
 n'emploie Access.
 
@@ -161,6 +170,7 @@ React dans la configuration Node. Corrigé (mots écrits en clair, égalité vé
 | M9 (R2) repli de l'alias retiré | 1 sur 7 (PV unit) |
 | M10 (R3) décisions de `projects.closureOverview` ignorées | 2 sur 2 (clôture unit-web) |
 | M11 (R5) droit refusé non noté | 1 sur 4 (portefeuille intég.) |
+| M13 (relance 3) code de la relance 2 (« Importez une nouvelle version » pour tout compte, deux fois pour celui qui a le droit) | 1 sur 6 (PV intég.) |
 | M12 (relance 2, R1 et m6) code d'avant (ancienne tête : message « Reliez ces champs sur… », première copie seule) | 2 sur 6 (PV intég.) |
 
 ## Commits
@@ -185,6 +195,7 @@ React dans la configuration Node. Corrigé (mots écrits en clair, égalité vé
 - `f43fbb87f68bea80b73c4b32b34198b99fd29ca7` relance 2, R1 et m6
 - `68234458022b11df906a0ec03c44d72e8305ac4a` relance 2, m3
 - `43e1c8b0aadcdf4850528c5ef94f587b564c1099` relance 2, m4
+- `33a64dc58522b4b2db2bef9546cc1cbe911e51c9` relance 3, R1 (liens figés seulement pour un compte qui peut écrire les modèles)
 - commits de cette note : voir la tête de la branche
 
 ## Reprise après relecture indépendante
