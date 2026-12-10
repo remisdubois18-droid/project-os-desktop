@@ -1083,6 +1083,13 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
       ref={wrapRef}
       data-filter-frame=""
       {...filterKeys.frameProps}
+      onFocus={(e) => {
+        // kanban-focus (CH-363) : la personne place le focus sur une autre carte ; le focus en attente du geste précédent est abandonné,
+        // sinon le prochain rendu le rendrait à l'ancienne carte et la touche suivante partirait d'elle.
+        const pending = pendingFocus.current;
+        const target = (e.target as HTMLElement).closest<HTMLElement>('.kanban-card');
+        if (pending && target && target.dataset.itemId !== pending.id) pendingFocus.current = null;
+      }}
       onKeyDown={(e) => {
         // Les touches « f » et « x » du filtre (TL3) restent servies : mon gestionnaire s'ajoute au sien, il ne le remplace pas.
         filterKeys.frameProps.onKeyDown(e);
