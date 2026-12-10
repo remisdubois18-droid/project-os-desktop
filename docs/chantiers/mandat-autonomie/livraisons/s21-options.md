@@ -245,7 +245,12 @@ Fusion de `origin/claude/mandat-autonomie-cp`, puis un commit par point (essai r
 M4', M5, M6, M7, plus M8 (`other_approved` remplacé par « non retenue » : 3 rouges), M9 (`recommendedRaci` sans le trait `change` : 1
 rouge), M10 (invitation gardée sur projet non modifiable : 1 rouge) — toutes rougissent.
 
-Rejoués après la relance 2 : fichiers `mandat-s21-options` unitaire 16/16, unit-web 14/14, intégration 4/4 ; RESULTATS_R2.
+Rejoués après la relance 2 : fichiers `mandat-s21-options` unitaire 16/16, unit-web 14/14, intégration 4/4 ; voisins (`changements-*`, `mandat-x-d*`, `changes*`, `*recommand*`, `*module-blocks*`, `bao12*`) unit-web 7 fichiers,
+76 essais, intégration 14 fichiers, 81 essais ; `tests/unit/` complet : 789 fichiers réussis, 2 ignorés (11 651 essais réussis, 49
+ignorés) ; produit reconstruit, e2e `mandat-s21-options`, `changements`, `changements-fins`, `changements-report-budget`,
+`changements-report-planning`, `bao12-raci`, `bao12-registre-carte` : 9 réussis ; `npm run typecheck` sans erreur ;
+`npm run lint:boundaries` conforme ; `npm run lint:overlaps` (statique) : aucun chevauchement ; guide : `pil-guide-constat`,
+`cal-mots-depart` 11/11.
 
 ## Choix de la session, à confirmer
 
