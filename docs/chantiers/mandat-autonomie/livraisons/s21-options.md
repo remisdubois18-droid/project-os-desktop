@@ -252,6 +252,17 @@ ignorés) ; produit reconstruit, e2e `mandat-s21-options`, `changements`, `chang
 `npm run lint:boundaries` conforme ; `npm run lint:overlaps` (statique) : aucun chevauchement ; guide : `pil-guide-constat`,
 `cal-mots-depart` 11/11.
 
+## Relance 3 (contrôle de la relance 2, CH-367)
+
+Fusion de `origin/claude/mandat-autonomie-cp`, puis :
+
+- **R1** (`309554efb`) : sur un projet non modifiable, la rangée « Ce qui manque pour décider » dit « Rien ne manque. » au lieu de « Rien :
+  l’option peut être décidée. », qui contredisait « aucune décision n’est offerte ». Essai unit-web (absence de « peut être décidée » et
+  texte exact) rouge d'abord ; mutation (texte d'origine remis) : 1 rouge.
+
+Rejoués : `mandat-s21-options` unitaire 16/16, unit-web 14/14, intégration 4/4 ; produit reconstruit, e2e `mandat-s21-options` réussi ;
+`npm run typecheck` sans erreur ; `npm run lint:boundaries` conforme.
+
 ## Choix de la session, à confirmer
 
 1. **Rôle qui approuve = lettre « A » de la matrice RACI de la demande.** Aucune règle n'attribue aujourd'hui un rôle approbateur à une
