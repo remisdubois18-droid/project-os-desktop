@@ -1511,8 +1511,6 @@ export class MeetingService {
       sectionItems: this.linkedItemsBySection(c, meetingType),
       mode: state.effective.mode,
       spoken: state.effective.mode === 'transcription' ? (state.source ?? undefined) : undefined,
-      // Mandat D-288, ti-invitation (TI-5) : séance tenue dans l'outil d'un tiers → mention « sans source orale » sans texte parlé.
-      ...(this.details(meetingId)?.modality === 'remote' ? { withoutSpokenSource: true } : {}),
     };
   }
 
