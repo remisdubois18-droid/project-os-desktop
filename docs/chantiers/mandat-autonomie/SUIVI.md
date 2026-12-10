@@ -498,6 +498,33 @@ L'essai du tableau qui avait échoué une fois à la vague 7 bis (`mandat-l3-6-k
 - Comparaison d'options : deux options en attente comptées toutes deux dans le cumul « en attente » ; paire choisie non gardée.
 - Windows (Q12) non joué ; Word réel non joué.
 
+### Vague 9 : inscrite le 2026-12-10 (CH-369 à CH-376)
+
+Reprise de l'orchestration dans un fil du projet (« Reprendre l'orchestration après la vague 8 »). Contrôle de départ : les sept branches
+de la vague 8 sont toutes dans `claude/mandat-autonomie-cp` (`62eb13a89`, aucun commit absent) ; typecheck 0, frontières conformes,
+chevauchements (statique) : aucun. Les tranches sont menées chacune dans **un fil du projet** (D-292 ; `consignes/COMMUN.md` § 6 :
+base, branche désignée par la session, préparation de l'environnement éprouvée).
+
+| Tranche | Geste du chef de projet | Taille |
+|---|---|---|
+| r1-panne | Lire « Enregistrement interrompu » à la salle quand le micro tombe en panne | S |
+| rd-4g | Retrouver les passages déjà transcrits après une transcription annulée ou coupée | M |
+| ti-invitation | Créer la réunion depuis l'invitation `.ics` d'un partenaire ; demander à l'hôte son compte rendu | M |
+| doc-f | Voir ce qui a changé partie par partie d'une version à l'autre ; retrouver l'original d'un `.doc` importé | M |
+| deck-doc-g | Corriger dans Project OS le diaporama diffusé d'un point | S |
+| x-e | Remettre au support le dossier d'exploitation et inscrire son accusé ; retrouver les enseignements des projets clos | M |
+| x-b4 | Rejouer le diagnostic des pièces après le retour du partage ; lire la date de sauvegarde à demander | M |
+| atelier | Proposer une action depuis la conclusion d'un sondage d'atelier | S |
+
+**Choix de la coordination (réversibles)** : EXT-E3 et EXT-E4 ne dépendent pas de Q11 ; le rejeu du diagnostic (EXT-B4) ne dépend pas
+de Q9 ; un seul responsable par contrat (rd-4g `recordings.ts`, ti-invitation `meetings.ts`, doc-f `documents.ts`, x-b4 `backup.ts`) et
+par guide (ti-invitation 09, doc-f 08, x-e 04, x-b4 02).
+
+**Vagues suivantes prévues** (ordre imposé par les fichiers communs) : **vague 10** : x-t-essais, s06-versions (après doc-f), doc-h2
+(après doc-f), rd-0e (après rd-4g et r1-panne), envois et relais SMTP seul (D-306), b3-diaporama partie 1 (après deck-doc-g) ;
+**vague 11** : heures (après ti-invitation et envois), r4-propositions (après rd-0e), b3-diaporama partie 2, x-c-connecteurs (après
+envois), tablettes-e2e (en dernier). Bloqués par décision ou matériel : voir les inventaires (§ 6 à 8) et Q12.
+
 ### Questions au propriétaire (arbitrages indispensables)
 
 **Réponses du 2026-12-07 (D-289)** : Q1 « Modifs ciblées » ; Q3 « Refus et nommer » ; Q6 « Oui, si partagé » ; Q4 : « il faut que tout soit possible depuis le poste, l'outil est que pour le chef de projet dans sa V1 donc pas de serveur ou autre tout doit être intégré et disponible depuis un poste windows » → V1 sur un seul poste Windows, sans serveur ; salle à distance avec invités par Internet et exigences d'équipe : hors V1. Q2, Q5, Q7 à Q12 : ouvertes.
