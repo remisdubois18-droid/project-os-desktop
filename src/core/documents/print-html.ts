@@ -380,3 +380,16 @@ export function nativePrintDocument(documentTitle: string, blocks: readonly Nati
   const repeated = running && ((running.header?.length ?? 0) > 0 || (running.footer?.length ?? 0) > 0) ? { running } : {};
   return { title, tables: [], body, footer, orientation: 'portrait', ...repeated };
 }
+
+/**
+ * D-288 (Doc-I, relance 2, R3) — règle unique de refus du PDF natif d'une version Word, employée par le service (`nativeExport`) et par
+ * l'écran (refus dit d'avance) : un passage verrouillé (il ne serait pas imprimé fidèlement), puis une révision non acceptée dans
+ * l'en-tête ou le pied de page (l'état accepté serait imprimé). `why` complète « la version N … » ; `null` : rien n'empêche l'impression.
+ */
+export type NativePdfObstacle = { kind: 'locked'; reason: string; why: string } | { kind: 'running-revision'; why: string };
+export function nativePdfObstacle(blocks: readonly NativeBlock[], runningRevised: boolean): NativePdfObstacle | null {
+  const locked = blocks.find((b): b is Extract<NativeBlock, { kind: 'locked' }> => b.kind === 'locked');
+  if (locked) return { kind: 'locked', reason: locked.reason, why: `contient un passage que Project OS n’imprime pas fidèlement (${locked.reason})` };
+  if (runningRevised) return { kind: 'running-revision', why: 'porte une révision non acceptée dans son en-tête ou son pied de page, que Project OS n’imprime pas fidèlement' };
+  return null;
+}
