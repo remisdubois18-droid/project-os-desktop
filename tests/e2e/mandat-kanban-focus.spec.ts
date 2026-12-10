@@ -2,14 +2,18 @@
  * Tranche kanban-focus (mandat D-288, CH-363) — « au clavier, changer le statut d'une carte juste après en avoir rangé une autre ».
  * Application construite, `PROJECT_OS_REQUIRE_ACCESS=1`, données fictives (Claire). Chaque `launch` est suivi de `applyHostedDisplay`.
  *
- * (1) Le geste de `mandat-l3-6-kanban-statuts` (l. 146 à 157) seul, pour le répéter sous charge (`--repeat-each`).
- * (2) La cause, sans dépendre du hasard : après Alt + ↑ sur T-4, Claire place le focus sur T-2 ; un rendu du tableau survient
- *     (ici : une fiche modifiée ailleurs, comme le fait un rechargement tardif sous charge) dans les 2,5 s du focus en attente de T-4.
- *     Le focus doit rester sur T-2, et Alt + → doit faire passer T-2, pas T-4.
- * (3) Panne : même enchaînement, mais le passage de T-2 est refusé par la méthode (« Bloquée » → « Terminée ») : la carte reste,
- *     le refus nomme T-2, le focus reste sur T-2 et T-4 n'a pas bougé.
+ * (1) Le geste de `mandat-l3-6-kanban-statuts` (l. 146 à 159) seul, pour le répéter sous charge (`--repeat-each`).
+ * (2) La cause, voie 1, sans dépendre du hasard : après Alt + ↑ sur T-4, Claire place le focus sur T-2 ; un rendu du tableau survient
+ *     (ici : une fiche modifiée ailleurs, comme un rechargement tardif sous charge) dans les 2,5 s du focus en attente de T-4. Le focus
+ *     reste sur T-2 et Alt + → fait passer T-2, pas T-4. Même essai, seconde partie, la panne : le passage de T-2 est refusé par la
+ *     méthode (« Bloquée » → « Terminée ») ; la carte reste, le refus nomme T-2, le focus reste sur T-2 et T-4 n'a pas bougé.
+ * (3) La cause, voie 2 : Alt + → sur T-4, écriture retenue (`hold`), focus sur T-2 avant son retour ; au retour, le focus n'est pas
+ *     repris par T-4.
+ * (4) Touche Alt + flèche pendant le rechargement (verrou des touches) : elle est annoncée, la carte ne bouge pas, rien n'est rejoué.
+ * (5) Archivage retenu, focus sur une autre carte avant le retour : la voisine de la carte archivée ne reprend pas le focus ;
+ * (6) sans autre choix, la voisine le reçoit toujours.
  */
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import { IPC_INVOKE_CHANNEL, type ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { MethodDefinition } from '../../src/core/contracts/method';
@@ -73,6 +77,26 @@ async function rerender(page: Page, item: { id: string; ref: string }, title: st
   await expect(page.locator(`.kanban-card[data-item-ref="${item.ref}"]`)).toContainText(title);
 }
 
+/**
+ * Retient les appels `method` sur le canal du pont, côté processus principal (même procédé que `mandat-l3-5-point`), jusqu'à l'appel
+ * de la fonction rendue : le retour de l'écriture arrive alors après le geste suivant de Claire, comme sous charge.
+ */
+async function hold(app: ElectronApplication, method: string): Promise<() => Promise<void>> {
+  await app.evaluate(({ ipcMain }, { channel, method }) => {
+    const handlers = (ipcMain as unknown as { _invokeHandlers: Map<string, (...a: unknown[]) => unknown> })._invokeHandlers;
+    const original = handlers.get(channel);
+    if (!original) throw new Error('canal du pont introuvable');
+    const g = globalThis as unknown as { __release?: () => void };
+    const gate = new Promise<void>((resolve) => (g.__release = resolve));
+    ipcMain.removeHandler(channel);
+    ipcMain.handle(channel, async (event, payload: { method?: string }) => {
+      if (payload?.method === method) await gate;
+      return original(event, payload);
+    });
+  }, { channel: IPC_INVOKE_CHANNEL, method });
+  return () => app.evaluate(() => (globalThis as unknown as { __release: () => void }).__release());
+}
+
 test('le geste : Alt + ↑ sur T-4, puis Alt + → sur T-2 fait passer T-2 et lui laisse le focus', async () => {
   test.setTimeout(180_000);
   const { app, page, t2, t4 } = await prepare(sandbox());
@@ -133,25 +157,13 @@ test('la cause : un rendu pendant le focus en attente de T-4 ne reprend pas le f
 test('changement de colonne : Claire choisit une autre carte avant le retour de l’écriture ; le focus reste sur son choix', async () => {
   test.setTimeout(180_000);
   const { app, page, t2, t3, t4 } = await prepare(sandbox());
-  // L'écriture du passage est retenue sur le canal du pont, côté processus principal : son retour arrive après le choix d'une autre carte,
-  // comme sous charge (même procédé que `mandat-l3-5-point`).
-  await app.evaluate(({ ipcMain }, channel) => {
-    const handlers = (ipcMain as unknown as { _invokeHandlers: Map<string, (...a: unknown[]) => unknown> })._invokeHandlers;
-    const original = handlers.get(channel);
-    if (!original) throw new Error('canal du pont introuvable');
-    const g = globalThis as unknown as { __release?: () => void };
-    const gate = new Promise<void>((resolve) => (g.__release = resolve));
-    ipcMain.removeHandler(channel);
-    ipcMain.handle(channel, async (event, payload: { method?: string }) => {
-      if (payload?.method === 'items.transition') await gate;
-      return original(event, payload);
-    });
-  }, IPC_INVOKE_CHANNEL);
+  // L'écriture du passage est retenue : son retour arrive après le choix d'une autre carte, comme sous charge.
+  const release = await hold(app, 'items.transition');
   await card(page, 'T-4').focus();
   await page.keyboard.press('Alt+ArrowRight');
   await card(page, 'T-2').focus();
   expect(await stateOf(page, t4.id)).toBe('a_faire');
-  await app.evaluate(() => (globalThis as unknown as { __release: () => void }).__release());
+  await release();
   await expect.poll(() => stateOf(page, t4.id)).toBe('en_cours');
   await expect.poll(() => cardsIn(page, 'En cours')).toEqual(['T-4']);
   await expect(live(page)).toHaveText(/T-4 passe à « En cours »/);
@@ -165,3 +177,27 @@ test('changement de colonne : Claire choisit une autre carte avant le retour de 
   await expect(card(page, 'T-2')).toBeFocused();
   await app.close();
 });
+
+test('touche pendant le rechargement : elle est annoncée, la carte ne bouge pas, rien n’est rejoué', async () => {
+  test.setTimeout(180_000);
+  const { app, page, t2, t4 } = await prepare(sandbox());
+  // Le rangement de T-4 est retenu : la liste n'est pas rechargée, le verrou des touches est actif (2 s au plus).
+  const release = await hold(app, 'items.reorder');
+  await card(page, 'T-4').focus();
+  await page.keyboard.press('Alt+ArrowUp');
+  await card(page, 'T-2').focus();
+  await page.keyboard.press('Alt+ArrowRight');
+  await expect(live(page)).toHaveText('Déplacement en cours : réessayez dans un instant.');
+  expect(await stateOf(page, t2.id)).toBe('a_faire');
+  await release();
+  await expect.poll(() => cardsIn(page, 'À faire')).toEqual(['T-1', 'T-2', 'T-4', 'T-3']);
+  // La touche ignorée n'est pas rejouée : T-2 est toujours « À faire » ; une nouvelle touche, elle, fait le passage.
+  expect(await stateOf(page, t2.id)).toBe('a_faire');
+  expect(await stateOf(page, t4.id)).toBe('a_faire');
+  await card(page, 'T-2').focus();
+  await page.keyboard.press('Alt+ArrowRight');
+  await expect.poll(async () => [await stateOf(page, t2.id), await stateOf(page, t4.id)]).toEqual(['en_cours', 'a_faire']);
+  await expect(live(page)).toHaveText(/T-2 passe à « En cours »/);
+  await app.close();
+});
+
