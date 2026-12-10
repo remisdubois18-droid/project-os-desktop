@@ -637,7 +637,8 @@ PowerPoint est « partiellement pris en charge » (valeurs des cellules sans for
 des notes). « Diffuser » est pour l’instant le bouton « Exporter une
 copie… » de la ligne de la version, sur la page du document (par exemple « Exporter une copie (.xlsx)… ») : une copie à
 l’identique de la version, à l’emplacement choisi, sans envoi par messagerie. Dans un document Word, les commentaires et les
-révisions sont montrés verrouillés avec leur motif ; ils ne sont ni acceptés ni refusés dans Project OS. Cet écran et la
+révisions sont listés en lecture seule (auteur, date, texte) et les passages qui en portent sont montrés verrouillés avec leur
+motif ; ils ne sont ni acceptés ni refusés dans Project OS. Cet écran et la
 matrice `docs/formats/MATRICE.md` font foi.
 
 ![Formats pris en charge](images/l02-formats.webp)
