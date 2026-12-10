@@ -207,7 +207,11 @@ export interface OptionEnd {
 }
 
 /** Décision d'une option, lue du statut de la demande (transition existante) : jamais prise ici. */
-export type OptionDecision = 'open' | 'retained' | 'not_retained' | 'unknown';
+/**
+ * `other_approved` : demande encore en attente alors que l'autre option est approuvée. La paire n'étant pas gardée, rien ne prouve qu'elles
+ * soient deux options d'une même demande : la page le dit au conditionnel, jamais « non retenue » (relance 1, R2).
+ */
+export type OptionDecision = 'open' | 'retained' | 'not_retained' | 'other_approved' | 'unknown';
 
 export interface OptionComparison {
   id: string;
@@ -296,7 +300,7 @@ function optionsDecision(a: OptionInput, b: OptionInput): OptionsDecision {
 function optionDecision(o: OptionInput, all: OptionsDecision): OptionDecision {
   if (o.status === 'approved') return 'retained';
   if (o.status === 'excluded') return 'not_retained';
-  if (all.kind === 'retained' && all.other === o.id) return 'not_retained';
+  if (all.kind === 'retained' && all.other === o.id) return 'other_approved';
   return o.status === 'unknown' ? 'unknown' : 'open';
 }
 
