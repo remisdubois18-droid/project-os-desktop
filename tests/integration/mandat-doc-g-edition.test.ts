@@ -191,11 +191,13 @@ describe('matrice des formats et réponse d’un document Word', () => {
   it('document Word : réponse de readNative identique, champ par champ, à celle de la base (j2b lit cette réponse)', async () => {
     const { documentId, v1 } = await importRecu('Courrier', join(CORPUS_DIR, 'texte', 'note.docx'));
     const doc = await app.call('documents.readNative', { documentId });
-    expect(Object.keys(doc)).toEqual(['documentId', 'versionId', 'version', 'latestVersion', 'fileName', 'title', 'editable', 'refusal', 'blocks']);
+    expect(Object.keys(doc)).toEqual(['documentId', 'versionId', 'version', 'latestVersion', 'fileName', 'title', 'editable', 'refusal', 'blocks', 'header']);
     expect(doc.documentId).toBe(documentId);
     expect(doc.versionId).toBe(v1.id);
-    const { documentId: _d, versionId: _v, ...rest } = doc;
-    // Réponse complète obtenue sur la base d8e89efb (avant la tranche Doc-G), même fichier du corpus, figée ici mot pour mot.
+    const { documentId: _d, versionId: _v, header, ...rest } = doc;
+    expect(header).toEqual({ part: 'word/header1.xml', lines: [[{ kind: 'text', text: 'Référence {{reference}}' }]] });
+    // Réponse complète obtenue sur la base d8e89efb (avant la tranche Doc-G), même fichier du corpus, figée ici mot pour mot ; identique
+    // hors `header` (doc-i : l'en-tête de `note.docx` est lu).
     expect(rest).toEqual({
       "version": 1,
       "latestVersion": 1,
