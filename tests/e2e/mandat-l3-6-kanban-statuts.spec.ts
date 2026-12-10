@@ -151,8 +151,11 @@ test('« Oui » : glisser et clavier changent le statut comme la fiche ; refus, 
   await expect.poll(() => cardsIn(page, 'À faire')).toEqual(['T-4', 'T-2']);
   expect(await stateOf(page, t4.id)).toBe('a_faire');
   await page.locator('.kanban-card[data-item-ref="T-2"] .kanban-card-open').focus();
+  // kanban-focus (CH-363) : le focus choisi reste sur T-2 (le focus en attente de T-4 est abandonné), et la touche part de T-2, pas de T-4.
+  await expect(page.locator('.kanban-card[data-item-ref="T-2"] .kanban-card-open')).toBeFocused();
   await page.keyboard.press('Alt+ArrowRight');
-  await expect.poll(() => stateOf(page, t2.id)).toBe('en_cours');
+  // Une seule attente sur les deux cartes : si la touche partait de T-4, le message le dirait (« en_cours » pour T-4).
+  await expect.poll(async () => [await stateOf(page, t2.id), await stateOf(page, t4.id)]).toEqual(['en_cours', 'a_faire']);
   await expect(live(page)).toHaveText(/T-2 passe à « En cours »/);
   await expect(page.locator('.kanban-card[data-item-ref="T-2"] .kanban-card-open')).toBeFocused();
   // Refus au clavier (« Terminée » → « Annulée » n'est pas prévu) : la carte reste et garde le focus ; « Fermer » rend le focus à la carte.
