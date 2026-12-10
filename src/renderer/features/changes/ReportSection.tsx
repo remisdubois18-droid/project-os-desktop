@@ -403,9 +403,15 @@ export function gapText(o: OptionComparison, currency: string): string {
 }
 
 /** Phrase de la décision, lue du statut des deux demandes. */
-export function decisionSummary(comparison: OptionsComparison, stateOf: (id: string) => string): string {
+export function decisionSummary(comparison: OptionsComparison, stateOf: (id: string) => string, writable = true): string {
   const d = comparison.decision;
   const refOfOption = (id: string) => comparison.options.find((o) => o.id === id)?.ref ?? id;
+  // Projet non modifiable (relance 2, R1) : aucune invitation à décider ni à rejeter ; une seule phrase dit pourquoi.
+  if (!writable) {
+    if (d.kind === 'open') return COMPARE_READONLY;
+    if (d.kind === 'both') return `Les deux demandes sont approuvées. ${COMPARE_READONLY}`;
+    if (d.kind === 'retained' && !d.otherTraced) return `${refOfOption(d.retained)} est approuvée ; ${refOfOption(d.other)} reste « ${stateOf(d.other)} ». ${COMPARE_READONLY}`;
+  }
   if (d.kind === 'open') return COMPARE_OPEN;
   if (d.kind === 'both') return COMPARE_BOTH;
   if (d.kind === 'neither') return COMPARE_NEITHER;
@@ -436,11 +442,9 @@ export function OptionsCompareView({
 }) {
   const [a, b] = comparison.options;
   const d = comparison.decision;
-  const summary = decisionSummary(comparison, stateOf);
+  const summary = decisionSummary(comparison, stateOf, writable);
   const openButton = (o: OptionComparison) =>
-    !writable ? (
-      <> {COMPARE_READONLY}</>
-    ) : (
+    !writable ? null : (
     <>
       {' '}
       <Button size="sm" variant="secondary" onClick={() => onOpen(o.id)} aria-label={`Ouvrir ${o.ref} pour décider`}>
@@ -450,6 +454,12 @@ export function OptionsCompareView({
     );
   const decisionCell = (o: OptionComparison) => {
     const label = approveLabel(o.id);
+    if (!writable) {
+      // Projet non modifiable : le statut seul ; la phrase du haut dit pourquoi aucune décision n'est offerte.
+      if (o.decision === 'retained') return <>Retenue (« {stateOf(o.id)} »).</>;
+      if (o.decision === 'not_retained') return <>Non retenue (« {stateOf(o.id)} »).</>;
+      return <>« {stateOf(o.id)} ».</>;
+    }
     if (o.decision === 'retained') return <>Retenue (« {stateOf(o.id)} ») : son report suit « Aperçu du report » et « Aperçu du report au budget » ci-dessous.</>;
     if (o.decision === 'not_retained') return <>Non retenue (« {stateOf(o.id)} »).</>;
     if (o.decision === 'other_approved') {
@@ -615,7 +625,8 @@ export function OptionsCompareSection({
     if (!ra || !rb) return { node: <p className="small muted">{COMPARE_PICK}</p>, status: COMPARE_PICK };
     if (ra.id === rb.id) return { node: <p className="small text-warning">{COMPARE_SAME}</p>, status: COMPARE_SAME };
     if (affects === null) return { node: <p className="small muted">{COMPARE_LINKS_UNREAD}</p>, status: COMPARE_LINKS_UNREAD };
-    if (failed) return { node: <ErrorBanner error={failed} />, status: failed.message };
+    // L'échec est annoncé par le bandeau (zone d'alerte) seulement, pas une seconde fois par la zone d'état (relance 2, R3).
+    if (failed) return { node: <ErrorBanner error={failed} />, status: '' };
     if (loading || !comparison) return { node: <Spinner />, status: '' };
     const view = (
       <OptionsCompareView
@@ -632,7 +643,7 @@ export function OptionsCompareSection({
         })}
       />
     );
-    return { node: view, status: decisionSummary(comparison, stateOf) };
+    return { node: view, status: decisionSummary(comparison, stateOf, projectWritable(ctx.project)) };
   })();
   return (
     <section className="card" aria-labelledby="changes-options-title" data-changes="options">
