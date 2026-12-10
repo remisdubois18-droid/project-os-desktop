@@ -26,7 +26,7 @@ import { loadTeamCalendar } from '../projects/views/use-plan-days';
 import type { ProjectContext } from '../types';
 import { days } from './format';
 import { loadDependencyLinks, loadReportedLinks, loadReportRights } from './load';
-import { budgetReportSetup, envelopePreviewSentence, loadBudgetReportRights, money, planningTraces } from './report-budget';
+import { budgetReportSetup, budgetTraces, envelopePreviewSentence, loadBudgetReportRights, money, planningTraces } from './report-budget';
 import { applyReport, approveLabelOf, compareOf, loadApproverLinks, reportPlanOf, reportRowDays, reportWrites, undoReport, type ReportCall, type ReportData, type ReportUndo, type ReportUndoResult, type ReportWrite } from './report';
 
 export const REPORT_RULE_NOTE =
@@ -342,11 +342,16 @@ export const MISSING_TEXT: Record<OptionMissing, string> = {
   delay_not_integer: 'impact sur le délai à donner en jours de travail entiers',
   no_affected: 'éléments concernés à lier à la demande',
   no_calendar: 'jours de travail de l’équipe non lus',
+  plan_refused: 'planning non calculé (dépendances en boucle ou trop d’éléments à repousser)',
   cost_unset: 'impact sur le coût non réglé pour ce type',
   cost_unrated: 'impact sur le coût non chiffré',
   no_line_type: 'le budget de la méthode ne suit pas le prévu',
   approver: 'personne qui approuve non désignée (« A » de la matrice RACI)',
+  approver_unread: 'matrice RACI non lue pour votre compte : qui approuve n’est pas connu',
 };
+export const BUDGET_NOT_PLANNED = 'le budget de la méthode ne suit pas le prévu, rien ne serait reporté.';
+export const COMPARE_REPORTED = (refs: readonly string[]) => `Déjà reportée au planning (${refs.join(', ')}) : la comparaison ne recalcule pas ce report.`;
+export const COMPARE_BUDGET_REPORTED = (refs: readonly string[]) => `Déjà reportée au budget (${refs.join(', ')}) : la comparaison ne recalcule pas ce report.`;
 export const NOTHING_MISSING = 'Rien : l’option peut être décidée.';
 
 export function approverText(a: OptionApprover): string {
@@ -359,7 +364,8 @@ export function approverText(a: OptionApprover): string {
 export function endText(e: OptionEnd): string {
   if (e.before === null) return 'Inconnue : aucun élément daté.';
   if (e.after === null || e.days === null) return `${formatDateFr(e.before)} aujourd’hui ; après l’option : non calculée.`;
-  if (e.days === 0) return `Inchangée : ${formatDateFr(e.before)}.`;
+  if (e.after === e.before) return `Inchangée : ${formatDateFr(e.before)}.`;
+  if (e.days === 0) return `${formatDateFr(e.before)} → ${formatDateFr(e.after)} (jours hors du calendrier de l’équipe).`;
   return `${formatDateFr(e.before)} → ${formatDateFr(e.after)} (+${days(e.days)}).`;
 }
 
@@ -373,6 +379,7 @@ export function planText(o: OptionComparison, refOf: (id: string) => string): st
 
 export function budgetText(o: OptionComparison, currency: string): string {
   const b = o.budget;
+  if (b.kind === 'raise' && b.lineTypes === 0) return `+${money(b.amount, currency)} : ${BUDGET_NOT_PLANNED}`;
   if (b.kind === 'raise') {
     const type = b.lineTypes > 1 ? ' (type de ligne à choisir à l’aperçu)' : '';
     return `+${money(b.amount, currency)} : ligne nouvelle « ${budgetLineTitle(o)} »${type}.`;
@@ -385,9 +392,20 @@ export function budgetText(o: OptionComparison, currency: string): string {
 
 export function gapText(o: OptionComparison, currency: string): string {
   const b = o.budget;
+  if (b.kind === 'raise' && b.lineTypes === 0) return 'Aucun écart : rien ne serait reporté.';
   if (b.kind === 'raise') return `Prévu du projet : +${money(b.amount, currency)}. ${envelopePreviewSentence(b.envelope, currency)}`.trim();
   if (b.kind === 'saving') return 'Prévu et enveloppe inchangés tant que l’effet de l’économie n’est pas choisi.';
   return 'Aucun écart.';
+}
+
+/** Phrase de la décision, lue du statut des deux demandes. */
+export function decisionSummary(comparison: OptionsComparison, stateOf: (id: string) => string): string {
+  const d = comparison.decision;
+  const refOfOption = (id: string) => comparison.options.find((o) => o.id === id)?.ref ?? id;
+  if (d.kind === 'open') return COMPARE_OPEN;
+  if (d.kind === 'both') return COMPARE_BOTH;
+  if (d.kind === 'neither') return COMPARE_NEITHER;
+  return compareRetained(refOfOption(d.retained), refOfOption(d.other), d.otherTraced, stateOf(d.other));
 }
 
 /** Vue côte à côte de deux options (pure) : un tableau, une colonne par option, une rangée par question ; texte seul, jamais une couleur seule. */
@@ -398,8 +416,11 @@ export function OptionsCompareView({
   stateOf,
   approveLabel,
   onOpen,
+  reported = () => ({ planning: [], budget: [] }),
 }: {
   comparison: OptionsComparison;
+  /** Traces d'un report déjà posé (références des éléments) : planning et budget ne sont alors pas recalculés. */
+  reported?: (id: string) => { planning: readonly string[]; budget: readonly string[] };
   currency: string;
   refOf: (id: string) => string;
   stateOf: (id: string) => string;
@@ -408,9 +429,7 @@ export function OptionsCompareView({
 }) {
   const [a, b] = comparison.options;
   const d = comparison.decision;
-  const refOfOption = (id: string) => comparison.options.find((o) => o.id === id)?.ref ?? id;
-  const summary =
-    d.kind === 'open' ? COMPARE_OPEN : d.kind === 'both' ? COMPARE_BOTH : d.kind === 'neither' ? COMPARE_NEITHER : compareRetained(refOfOption(d.retained), refOfOption(d.other), d.otherTraced, stateOf(d.other));
+  const summary = decisionSummary(comparison, stateOf);
   const openButton = (o: OptionComparison) => (
     <>
       {' '}
@@ -439,15 +458,15 @@ export function OptionsCompareView({
   };
   const rowsOf: { key: string; label: string; cell: (o: OptionComparison) => ReactNode }[] = [
     { key: 'decision', label: 'Décision', cell: decisionCell },
-    { key: 'planning', label: 'Effet sur le planning', cell: (o) => planText(o, refOf) },
+    { key: 'planning', label: 'Effet sur le planning', cell: (o) => (reported(o.id).planning.length > 0 ? COMPARE_REPORTED(reported(o.id).planning) : planText(o, refOf)) },
     {
       key: 'jalons',
       label: 'Jalons repoussés',
-      cell: (o) => (o.milestones.length === 0 ? 'Aucun.' : `${o.milestones.map((m) => `${refOf(m.id)} au ${formatDateFr(m.end)} (+${days(m.days)})`).join(', ')}.`),
+      cell: (o) => (reported(o.id).planning.length > 0 ? '—' : o.milestones.length === 0 ? 'Aucun.' : `${o.milestones.map((m) => `${refOf(m.id)} au ${formatDateFr(m.end)} (+${days(m.days)})`).join(', ')}.`),
     },
-    { key: 'fin', label: 'Fin du projet', cell: (o) => endText(o.end) },
-    { key: 'budget', label: 'Effet sur le budget', cell: (o) => budgetText(o, currency) },
-    { key: 'ecart', label: 'Écart au budget', cell: (o) => gapText(o, currency) },
+    { key: 'fin', label: 'Fin du projet', cell: (o) => (reported(o.id).planning.length > 0 ? '—' : endText(o.end)) },
+    { key: 'budget', label: 'Effet sur le budget', cell: (o) => (reported(o.id).budget.length > 0 ? COMPARE_BUDGET_REPORTED(reported(o.id).budget) : budgetText(o, currency)) },
+    { key: 'ecart', label: 'Écart au budget', cell: (o) => (reported(o.id).budget.length > 0 ? '—' : gapText(o, currency)) },
     { key: 'approuve', label: 'Qui approuve', cell: (o) => approverText(o.approver) },
     {
       key: 'manque',
@@ -466,9 +485,7 @@ export function OptionsCompareView({
   ];
   return (
     <div data-changes="options-comparaison">
-      <p role="status" aria-live="polite" data-options-decision={d.kind}>
-        {summary}
-      </p>
+      <p data-options-decision={d.kind}>{summary}</p>
       <div className="table-wrap">
         <table className="table">
           <caption className="sr-only">
@@ -524,6 +541,7 @@ export function OptionsCompareSection({
   const access = (n: { entityKind: string }[]) => n.some((x) => x.entityKind.startsWith('access') || x.entityKind === 'workspace');
   const deps = useQuery(() => loadDependencyLinks(projectId), [projectId, 'options'], concerns);
   const approvers = useQuery(() => loadApproverLinks(projectId), [projectId, 'options'], concerns);
+  const reportedLinks = useQuery(() => loadReportedLinks(projectId), [projectId, 'options'], concerns);
   const budgetRights = useQuery(() => loadBudgetReportRights(projectId), [projectId, 'options'], access);
   const team = useQuery(
     () => loadTeamCalendar(projectId),
@@ -539,7 +557,7 @@ export function OptionsCompareSection({
     dueDaysRefresh(projectId),
   );
   const [pick, setPick] = useState<[string, string]>(initial ? [initial[0], initial[1]] : ['', '']);
-  const currency = budgetReportSetup(def).currency;
+  const { currency, lineTypeKeys: budgetKeys } = budgetReportSetup(def);
   const byId = new Map<string, Item>(ctx.items.map((i) => [i.id, i]));
   const rowById = new Map(rows.map((r) => [r.id, r]));
   const refOf = (id: string) => byId.get(id)?.ref ?? G.OTHER_PROJECT_END;
@@ -551,11 +569,11 @@ export function OptionsCompareSection({
   const ra = rowById.get(pick[0]);
   const rb = rowById.get(pick[1]);
   const body = (() => {
-    if (rows.length < 2) return <p className="muted">{COMPARE_TOO_FEW}</p>;
-    if (!ra || !rb) return <p className="small muted">{COMPARE_PICK}</p>;
-    if (ra.id === rb.id) return <p className="small text-warning" role="note">{COMPARE_SAME}</p>;
-    if (affects === null) return <p className="small muted" role="note">{COMPARE_LINKS_UNREAD}</p>;
-    if (loading) return <Spinner />;
+    if (rows.length < 2) return { node: <p className="muted">{COMPARE_TOO_FEW}</p>, status: COMPARE_TOO_FEW };
+    if (!ra || !rb) return { node: <p className="small muted">{COMPARE_PICK}</p>, status: COMPARE_PICK };
+    if (ra.id === rb.id) return { node: <p className="small text-warning">{COMPARE_SAME}</p>, status: COMPARE_SAME };
+    if (affects === null) return { node: <p className="small muted">{COMPARE_LINKS_UNREAD}</p>, status: COMPARE_LINKS_UNREAD };
+    if (loading) return { node: <Spinner />, status: '' };
     const comparison = compareOf(
       {
         def,
@@ -570,7 +588,7 @@ export function OptionsCompareSection({
       [ra, rb],
       affects ?? [],
     );
-    return (
+    const view = (
       <OptionsCompareView
         comparison={comparison}
         currency={currency}
@@ -578,8 +596,13 @@ export function OptionsCompareSection({
         stateOf={stateOf}
         approveLabel={(id) => approveLabelOf(def, rowById.get(id)?.typeKey ?? '')}
         onOpen={(id) => ctx.openItem(id)}
+        reported={(id) => ({
+          planning: planningTraces(reportedLinks.data, id, ctx.items, budgetKeys).map(refOf),
+          budget: budgetTraces(reportedLinks.data, id, ctx.items, budgetKeys).map(refOf),
+        })}
       />
     );
+    return { node: view, status: decisionSummary(comparison, stateOf) };
   })();
   return (
     <section className="card" aria-labelledby="changes-options-title" data-changes="options">
@@ -606,7 +629,15 @@ export function OptionsCompareSection({
           ))}
         </div>
       )}
-      {body}
+      {deps.data === null && ra && rb && ra.id !== rb.id && (
+        <p className="small text-warning" role="note" data-changes="options-dependances">
+          {REPORT_DEPS_UNREAD}
+        </p>
+      )}
+      {body.node}
+      <p className="sr-only" role="status" aria-live="polite" data-changes="options-etat">
+        {body.status}
+      </p>
     </section>
   );
 }
