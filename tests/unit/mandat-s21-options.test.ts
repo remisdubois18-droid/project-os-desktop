@@ -150,6 +150,11 @@ describe('décision : lue de la décision existante (statut de la demande), jama
     expect(c.decision).toEqual({ kind: 'retained', retained: 'c1', other: 'c2', otherTraced: true });
     expect(c.options.map((o) => o.decision)).toEqual(['retained', 'not_retained']);
   });
+  it('A approuvée, B encore en attente : A retenue, B non retenue mais pas encore tracée', () => {
+    const c = both('approved', 'pending');
+    expect(c.decision).toEqual({ kind: 'retained', retained: 'c1', other: 'c2', otherTraced: false });
+    expect(c.options.map((o) => o.decision)).toEqual(['retained', 'not_retained']);
+  });
   it('B approuvée, A encore en attente : B retenue, A non retenue mais pas encore tracée', () => {
     const c = both('pending', 'approved');
     expect(c.decision).toEqual({ kind: 'retained', retained: 'c2', other: 'c1', otherTraced: false });
