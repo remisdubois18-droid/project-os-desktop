@@ -10,7 +10,8 @@
  * Marges de temps (relance 3) : 4 s pour C1 et C2, 2 s pour B1 et B1', 1 s pour C3 ; mesures dans la note de livraison (avant correction :
  * plusieurs secondes à plusieurs minutes).
  * - B1' (relance 3) : environ 250 révisions imbriquées autour d'un `w:t` de très nombreux enfants, ou d'entités longues à zéros : coût
- *   borné (enfants et caractères bruts comptés) ; la mémoire par cible est une borne (une cible lue une fois).
+ *   borné (enfants et caractères bruts comptés, travail vérifié) ; la mémoire par cible est une économie (une cible lue une fois).
+ * - N1 (relance 4) : un `w:t` d'en-tête ou d'une plage de commentaire ouverte n'est décodé que sur un préfixe borné.
  */
 import { describe, expect, it } from 'vitest';
 import { NATIVE_REVIEW_LIMITS } from '../../src/core/contracts/api/documents';
@@ -77,6 +78,8 @@ describe('Coûts linéaires sur un DOCX hostile (R1)', () => {
     const open = Array.from({ length: depth }, (_, i) => `<w:ins w:id="${i}" w:author="A" w:date="2026-01-01T00:00:00Z">`).join('');
     const body = readNativeBody(parseXml(documentXml(`<w:p>${open}<w:r><w:t>${'<!---->'.repeat(1_990_000)}fin</w:t></w:r>${'</w:ins>'.repeat(depth)}</w:p>`)));
     const { value, ms } = timed(() => readDocxReview(body, null));
+    // Relance 4 (R3) : garde par le travail fait, avant celle du temps (au plus 2 × max × 10 par lecture, une lecture par cible).
+    expect(value.work).toBeLessThanOrEqual(depth * 2 * (NATIVE_REVIEW_LIMITS.text + 1) * 10);
     expect(ms).toBeLessThan(B1_BUDGET_MS);
     expect(value.revisions).toHaveLength(depth);
   });
@@ -87,16 +90,37 @@ describe('Coûts linéaires sur un DOCX hostile (R1)', () => {
     const entity = `&#${'0'.repeat(20_100)}65;`;
     const body = readNativeBody(parseXml(documentXml(`<w:p>${open}<w:r><w:t>${`${entity}<!---->`.repeat(1000)}</w:t></w:r>${'</w:ins>'.repeat(depth)}</w:p>`)));
     const { value, ms } = timed(() => readDocxReview(body, null));
+    // Relance 4 (R3) : garde par le travail fait, avant celle du temps (au plus 2 × max × 10 par lecture, une lecture par cible).
+    expect(value.work).toBeLessThanOrEqual(depth * 2 * (NATIVE_REVIEW_LIMITS.text + 1) * 10);
     expect(ms).toBeLessThan(B1_BUDGET_MS);
     expect(value.revisions).toHaveLength(depth);
   });
 
-  it('A1 (relance 3) — la mémoire par cible est une borne : 2 000 révisions visant le même paragraphe, une seule lecture de son texte', () => {
+  it('A1 (relances 3 et 4) — mémoire par cible, une économie : 2 000 révisions visant le même paragraphe, une seule lecture de son texte', () => {
     const changes = '<w:pPrChange w:id="1" w:author="A" w:date="2026-01-01T00:00:00Z"><w:pPr/></w:pPrChange>'.repeat(2000);
     const body = readNativeBody(parseXml(documentXml(`<w:p><w:pPr>${changes}</w:pPr><w:r><w:t>${'<!---->'.repeat(100_000)}texte</w:t></w:r></w:p>`)));
     const value = readDocxReview(body, null);
     expect(value.revisions).toHaveLength(2000);
     expect(value.textReads).toBe(1);
+  });
+
+  it('N1 (relance 4) — en-tête : w:t de 20 Mo de tabulations écrites en entités, préfixe seul décodé, « … » gardé', () => {
+    const doc = parseXml(`<w:hdr ${NS}><w:p><w:r><w:t>Réf. ${'&#9;'.repeat(5_000_000)}</w:t></w:r></w:p></w:hdr>`);
+    const { value, ms } = timed(() => readRunningText(doc));
+    expect(ms).toBeLessThan(BUDGET_MS);
+    const text = (value[0]![0] as { text: string }).text;
+    expect(text.startsWith('Réf. \t')).toBe(true);
+    expect(text.endsWith('…')).toBe(true);
+    expect(runningTextWeight(text)).toBeLessThanOrEqual(RUNNING_LIMITS.chars);
+  });
+
+  it('N1 (relance 4) — passage d’un commentaire : plage ouverte sur un w:t de 20 Mo d’entités, préfixe seul décodé', () => {
+    const body = readNativeBody(parseXml(documentXml(`<w:p><w:commentRangeStart w:id="0"/><w:r><w:t>${'&#9;'.repeat(5_000_000)}</w:t></w:r><w:commentRangeEnd w:id="0"/></w:p>`)));
+    const comments = parseXml(commentsXml([{ id: '0', author: 'A', date: '2026-01-01T00:00:00Z', paragraphs: ['x'] }]));
+    const { value, ms } = timed(() => readDocxReview(body, comments));
+    expect(value.work).toBeLessThanOrEqual(NATIVE_REVIEW_LIMITS.passage * 4 * 10 * 2);
+    expect(ms).toBeLessThan(BUDGET_MS);
+    expect(value.comments[0]!.passage.length).toBeLessThanOrEqual(NATIVE_REVIEW_LIMITS.passage + 1);
   });
 
   it('C3 — 100 000 champs imbriqués dans un en-tête : refus nommé, en moins d’une seconde ; 100 000 champs à la suite : lecture bornée', () => {
