@@ -3,6 +3,10 @@
  * PowerPoint neutre **généré par le produit**, sans modèle importé. Diapositives de titre, de texte à puces et de tableau ;
  * polices du système (Arial) ; aucun lien externe, aucune macro, aucune métadonnée (`docProps` absent), aucun
  * repère FMT-PPTX (la présentation n'est pas remplie depuis un modèle : rien à relire). Logique pure.
+ * Tranche deck-doc-g (D-288, vague 9) : un caractère de repère venu d'une donnée (valeur collée depuis une présentation
+ * repérée) est retiré de tout texte écrit (`clip`) ; sinon l'éditeur Doc-G verrouillerait ce paragraphe (« valeur repérée »),
+ * alors qu'un diaporama produit par Project OS se corrige comme un fichier reçu simple. Ces caractères sont invisibles :
+ * rien ne change à l'écran ni dans PowerPoint.
  *
  * Briques du mandat D-288, tranche B-2 (L2bis-B3, B4 à B6, B8 à B10) :
  * - `kpi` : une valeur, son unité, **sa date de mesure** (jamais sans date : « date de mesure à compléter » si elle manque) et
@@ -24,6 +28,7 @@
 import { PosError } from '../contracts/errors';
 import { inspectWhiteboardImage, WHITEBOARD_IMAGE_LIMITS } from '../diagrams/whiteboard-image';
 import { formatDateFr } from '../domain/dates';
+import { stripMarkers } from '../documents/pptx-divergence';
 import { escapeXml } from '../documents/xml';
 
 /** Décision reliée à son objet (L2bis-B9) : valeurs relues au moment de l'export, jamais saisies à part. */
@@ -100,8 +105,9 @@ const W = 12192000;
 const H = 6858000;
 const MARGIN = 457200;
 
+/** Repères FMT-PPTX (entiers ou abîmés) retirés par la règle unique (`stripMarkers`) : jamais écrits par l'écrivain du produit. */
 const clip = (t: string) => {
-  const one = t.replace(/\s+/g, ' ').trim();
+  const one = stripMarkers(t).replace(/\s+/g, ' ').trim();
   return one.length > DECK_TEXT_MAX ? `${one.slice(0, DECK_TEXT_MAX - 1)}…` : one;
 };
 const rPr = (size: number, bold = false) => `<a:rPr lang="fr-FR" sz="${size}"${bold ? ' b="1"' : ''} dirty="0"><a:latin typeface="${FONT}"/><a:cs typeface="${FONT}"/></a:rPr>`;
