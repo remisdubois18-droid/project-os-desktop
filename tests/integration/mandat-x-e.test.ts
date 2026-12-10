@@ -49,7 +49,8 @@ describe('x-e-run — dossier d’exploitation remis au support, accusé inscrit
     expect(v1).toContain('Dossier d’exploitation — Messagerie fictive');
     expect(v1).toContain('Messagerie des agents');
     expect(v1).toMatch(/RS-1[\s\S]*Sauvegarde non vérifiée[\s\S]*Ouverte/);
-    expect(v1).toMatch(/A-1[\s\S]*Lever la réserve : Sauvegarde non vérifiée[\s\S]*Marie Martin[\s\S]*18\/12\/2026[\s\S]*À faire/);
+    // Relance 1 : sur la ligne de la réserve, l'action reliée, son responsable et son échéance.
+    expect(v1).toMatch(/RS-1[\s\S]*Sauvegarde non vérifiée[\s\S]*Ouverte[\s\S]*Lever la réserve : Sauvegarde non vérifiée[\s\S]*Marie Martin[\s\S]*18\/12\/2026/);
     expect(v1).toContain('À rédiger — contacts');
 
     // Remise au support : circuit sur la version remise, puis l'accusé, reçu le 17/12 et inscrit le 19/12.
@@ -67,6 +68,40 @@ describe('x-e-run — dossier d’exploitation remis au support, accusé inscrit
     const after = (await app.call('docReview.list', { documentId: doc.item.id })).circuits[0]!;
     expect(after.version).toBe(version.version);
     expect(after.reviewers[0]).toMatchObject({ name: 'Support applicatif', verdict: 'favorable', inscribed: true, source: 'courriel du support du 17/12', receivedOn: '2026-12-17' });
+  });
+});
+
+describe('x-e, relance 1 — action reliée lue sous les droits du compte', () => {
+  it('espace d’équipe : Lou lit les réserves, pas les actions : génération permise, cellules vides et dites, ni le titre ni le responsable de l’action ; aucun refus', async () => {
+    await app.call('methods.importDefinition', { definition: services_2_3_0 });
+    const projectId = (await app.call('projects.create', { name: 'Messagerie fictive', code: 'SVC', methodKey: services_2_3_0.key, methodVersion: services_2_3_0.version })).id;
+    const rs = await app.call('items.create', { projectId, typeKey: 'reserve', title: 'Sauvegarde non vérifiée' });
+    const a = await app.call('items.create', { projectId, typeKey: 'action', title: 'CACHE-XE levée secrète', fields: { responsable: 'Zoé Secret', echeance: '2026-12-18' } });
+    await app.call('links.create', { projectId, fromId: rs.id, toId: a.id, kind: 'relates' });
+    const r = await createDeliverable(stepCall, { libraryKey: 'generique.dossier_exploitation', def: services_2_3_0, docTypeKey: 'document', writeRefusal: null });
+    if (!r.ok) throw new Error('dossier non préparé');
+    await app.call('access.enableTeam', { confirm: true });
+    const WS = { kind: 'workspace' } as const;
+    const readType = (typeKey: string): AccessPermission => ({ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'type', typeKey } });
+    const perms: AccessPermission[] = [{ grant: { kind: 'capability', method: 'projects.get' }, scope: WS }, readType('document'), readType('reserve'), { grant: { kind: 'nature', nature: 'write' }, scope: WS }];
+    const acc = await app.call('access.createAccount', { name: 'Lou' });
+    const role = await app.call('access.createRole', { name: 'Réserves sans actions', permissions: perms });
+    await app.call('access.assign', { accountId: acc.id, roleId: role.id, scope: WS });
+    await app.call('access.selectAccount', { accountId: acc.id });
+    const denials = () => app.requireSession().db.get<{ n: number }>("SELECT COUNT(*) AS n FROM events WHERE entity_kind = 'access_denial'")!.n;
+    const before = denials();
+    const g = await app.call('documents.generate', { projectId, templateId: r.templateId, title: 'Dossier de Lou' });
+    const missing = g.report.missing.filter((m) => m.slot === 'reserves_suivies');
+    expect(missing.map((m) => [m.rowKey, m.column, m.reason])).toEqual([
+      ['RS-1', 'action', 'Élément « Action » relié non lu par votre compte'],
+      ['RS-1', 'responsable', 'Élément « Action » relié non lu par votre compte'],
+      ['RS-1', 'echeance', 'Élément « Action » relié non lu par votre compte'],
+    ]);
+    const v = await text(g.document.item.id);
+    expect(v).toContain('Sauvegarde non vérifiée');
+    for (const mot of ['CACHE-XE', 'Zoé Secret', '18/12/2026']) expect(v).not.toContain(mot);
+    expect(JSON.stringify(g)).not.toContain('CACHE-XE');
+    expect(denials()).toBe(before);
   });
 });
 

@@ -4,13 +4,15 @@
  */
 import { describe, expect, it } from 'vitest';
 import { PROJECT_DELIVERABLES } from '../../src/core/documents/library-deliverables';
-import { HANDOVER_HINT, isHandoverTitle } from '../../src/renderer/features/documents/DocumentsTab';
+import { HANDOVER_HINT, isHandover } from '../../src/renderer/features/documents/DocumentsTab';
 import { VISAS_OPEN, VISAS_TITLE, visaFormTitle } from '../../src/renderer/features/docreviews/visa-model';
 
 describe('x-e-run — remise au support', () => {
   it('phrase seulement pour le dossier d’exploitation', () => {
-    expect(PROJECT_DELIVERABLES.filter((d) => isHandoverTitle(d.label)).map((d) => d.key)).toEqual(['generique.dossier_exploitation']);
-    expect(isHandoverTitle('Dossier d’exploitation modifié')).toBe(false);
+    // Relance 1 (P-2) : reconnu par la clé du livrable, jamais par son libellé.
+    expect(PROJECT_DELIVERABLES.filter((d) => isHandover(d.key)).map((d) => d.key)).toEqual(['generique.dossier_exploitation']);
+    expect(isHandover('Dossier d’exploitation')).toBe(false);
+    expect(isHandover(undefined)).toBe(false);
   });
   it('mots des boutons de l’encart « Visas » ; visa reçu daté ; ni « (s) » ni signature', () => {
     expect(HANDOVER_HINT).toContain(`« ${VISAS_OPEN} »`);

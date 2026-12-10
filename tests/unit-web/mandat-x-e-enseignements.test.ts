@@ -24,9 +24,10 @@ const doc = (id: string, ref: string, title: string, extra: Partial<DocumentSumm
 
 describe('x-e-rex — règle de lecture des enseignements', () => {
   it('mots reconnus dans le titre ou le modèle, accents et casse ignorés ; les autres documents écartés', () => {
-    for (const t of ['Bilan de projet', 'REX bascule', 'Retour d’expérience', "Retour d'experience atelier", 'Enseignements du lot 2'])
+    for (const t of ['Bilan de projet', 'REX bascule', 'Retour d’expérience', "Retour d'experience atelier"])
       expect([t, isLessonDocument(doc('d', 'DOC-1', t))]).toEqual([t, true]);
-    for (const t of ['Cahier des charges', 'Bilanciel', 'Rexpédition']) expect([t, isLessonDocument(doc('d', 'DOC-1', t))]).toEqual([t, false]);
+    // Relance 1 (Q-x-e-2, réponse du propriétaire du 2026-12-10) : bilans et REX seulement.
+    for (const t of ['Cahier des charges', 'Bilanciel', 'Rexpédition', 'Enseignements du lot 2', 'Registre des enseignements']) expect([t, isLessonDocument(doc('d', 'DOC-1', t))]).toEqual([t, false]);
     expect(isLessonDocument(doc('d', 'DOC-1', 'Synthèse', { templateName: 'Bilan de projet (modèle générique)' }))).toBe(true);
   });
 

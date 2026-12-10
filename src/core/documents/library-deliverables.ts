@@ -47,19 +47,22 @@
  * modèle neutre ajouté à la fin, proposé par « Créer ce livrable » (`PROJECT_DELIVERABLES`, `HANDOVER_DELIVERABLE`). Il n'emploie
  * que les liaisons existantes : liaison par le nom (service, responsable du service, chef de projet, date de mise en service quand
  * la méthode les a), alias `reserves_suivies` (type réserve, D-294), repli « à rédiger » de Doc-B3 (contacts, exploitation,
- * sauvegardes, reprise, remise ; pièces à remettre en tableau à remplir). Liste `actions_en_cours` (Réf., Intitulé, Responsable,
- * Échéance, Statut) : alias vers le type d'action que « Suivre ces réserves » emploie (`followTypes`, règle unique), filtre
- * « ouverts » (choix de la session, à confirmer) ; les actions qui lèvent une réserve y figurent (« Lever la réserve : … »), avec
- * leur responsable et leur échéance. Méthode sans réserve suivie, ou colonne qui ne se relie pas : tableau à remplir. L'accusé du
- * support n'est pas un emplacement : c'est un visa reçu daté (D-301) inscrit sur la version remise (« Fiche et statut », « Visas »).
+ * sauvegardes, reprise, remise ; pièces à remettre en tableau à remplir). Relance 1 (réponse du propriétaire à Q-x-e-1, passage
+ * P-1) : chaque réserve porte sur sa ligne l'action qui la lève, son responsable et son échéance (`RESERVE_ACTION_COLUMNS`) :
+ * colonnes d'élément relié (`lien.<action>.…`, sources.ts) vers le type d'action que « Suivre ces réserves » emploie
+ * (`followTypes`, règle unique) et ses rôles « responsable » et « échéance » (`COLUMN_ALIASES`). Le tableau séparé des actions en
+ * cours de la première livraison est retiré. Méthode sans réserve suivie, ou colonne qui ne se relie pas : tableau à remplir.
+ * L'accusé du support n'est pas un emplacement : c'est un visa reçu daté (D-301) inscrit sur la version remise (« Fiche et
+ * statut », « Visas »).
  */
-import type { Binding, ListColumnBinding, ListFilter, TemplateSlot } from '../contracts/api/documents';
+import type { Binding, ListColumnBinding, TemplateSlot } from '../contracts/api/documents';
 import type { MethodDefinition, ObjectTypeDef } from '../contracts/method';
+import { roleField } from '../domain/method-model';
 import { resolveQualityConfig } from '../quality/config';
 import { followTypes } from '../quality/reserve-follow';
 import { autoBind } from './auto-bindings';
 import type { LibraryTemplate } from './library';
-import { FILL_LIST, isRedactionSource, itemColumnOptions, redactionLabel, sourceCatalog } from './sources';
+import { FILL_LIST, isRedactionSource, itemColumnOptions, redactionLabel, relatedColumnOptions, RELATED_PREFIX, sourceCatalog } from './sources';
 
 const ELEMENT_COLUMNS = [
   { header: 'Réf.', column: 'ref' },
@@ -96,6 +99,13 @@ const SHORT_COLUMNS = [
   { header: 'Réf.', column: 'ref' },
   { header: 'Intitulé', column: 'titre' },
   { header: 'Statut', column: 'statut' },
+];
+/** x-e, relance 1 : réserves du dossier d'exploitation, avec l'action reliée, son responsable et son échéance sur la ligne. */
+const RESERVE_ACTION_COLUMNS = [
+  ...SHORT_COLUMNS,
+  { header: 'Action', column: 'action' },
+  { header: 'Responsable', column: 'responsable' },
+  { header: 'Échéance', column: 'echeance' },
 ];
 
 export const DELIVERABLE_TEMPLATES: readonly LibraryTemplate[] = [
@@ -273,7 +283,7 @@ export const DELIVERABLE_TEMPLATES: readonly LibraryTemplate[] = [
     key: 'generique.dossier_exploitation',
     version: 1,
     name: 'Dossier d’exploitation (modèle générique)',
-    description: 'Dossier remis au support : service remis, contacts, exploitation courante, réserves suivies, actions en cours avec leur responsable et leur échéance, pièces à remettre. L’accusé du support s’inscrit comme visa reçu daté sur la version remise.',
+    description: 'Dossier remis au support : service remis, contacts, exploitation courante, réserves suivies avec l’action qui les lève, son responsable et son échéance, pièces à remettre. L’accusé du support s’inscrit comme visa reçu daté sur la version remise.',
     blocks: [
       { kind: 'title', text: 'Dossier d’exploitation — {{nom}}' },
       { kind: 'field', label: 'Code', text: '{{code}}' },
@@ -290,10 +300,8 @@ export const DELIVERABLE_TEMPLATES: readonly LibraryTemplate[] = [
       { kind: 'field', label: 'Supervision', text: '{{supervision}}' },
       { kind: 'field', label: 'Sauvegardes', text: '{{sauvegardes}}' },
       { kind: 'field', label: 'Reprise après incident', text: '{{reprise}}' },
-      { kind: 'heading', text: 'Réserves suivies' },
-      { kind: 'table', list: 'reserves_suivies', columns: SHORT_COLUMNS },
-      { kind: 'heading', text: 'Actions en cours, dont la levée des réserves' },
-      { kind: 'table', list: 'actions_en_cours', columns: ELEMENT_COLUMNS },
+      { kind: 'heading', text: 'Réserves suivies et action qui les lève' },
+      { kind: 'table', list: 'reserves_suivies', columns: RESERVE_ACTION_COLUMNS },
       { kind: 'heading', text: 'Pièces à remettre' },
       { kind: 'table', list: 'pieces_a_remettre', columns: [{ header: 'Pièce', column: 'piece' }, { header: 'Emplacement', column: 'emplacement' }, { header: 'Remarque', column: 'remarque' }] },
       { kind: 'heading', text: 'Remise au support' },
@@ -315,7 +323,7 @@ export const PROJECT_DELIVERABLES: readonly { key: string; label: string; summar
   { key: 'generique.releve_decisions', label: 'Relevé de décisions', summary: 'Toutes les décisions du projet : référence, intitulé, décideur, date et statut.' },
   { key: 'generique.pv_mep', label: 'Procès-verbal de mise en production', summary: 'Fenêtre, mises en production et changements, retour arrière, réserves ; décision go/no-go, date et signataires saisis par une personne.' },
   // x-e (EXT-E3) : à la fin, les trois premiers inchangés.
-  { key: 'generique.dossier_exploitation', label: 'Dossier d’exploitation', summary: 'Remis au support : service, contacts, exploitation courante, réserves suivies, actions en cours avec responsable et échéance, pièces à remettre ; accusé inscrit comme visa reçu daté.' },
+  { key: 'generique.dossier_exploitation', label: 'Dossier d’exploitation', summary: 'Remis au support : service, contacts, exploitation courante, réserves suivies avec l’action qui les lève, son responsable et son échéance, pièces à remettre ; accusé inscrit comme visa reçu daté.' },
 ];
 
 /** Dossier d'exploitation (x-e) : livrable dont l'accusé du support s'inscrit comme visa reçu daté (D-301) sur la version remise. */
@@ -333,15 +341,32 @@ export const HUMAN_SLOTS: readonly string[] = ['decision', 'date_decision', 'sig
  */
 const LIST_ALIASES: Readonly<Record<string, (def: MethodDefinition) => string | undefined>> = {
   reserves_suivies: (def) => resolveQualityConfig(def).config?.reserves?.typeKey,
-  // x-e : type d'action de « Suivre ces réserves » (règle unique `followTypes`), seulement si la méthode suit des réserves.
-  actions_en_cours: (def) => {
-    const f = followTypes(def);
-    return f.ok ? f.actionTypes[0]?.key : undefined;
-  },
 };
 
-/** Filtre d'une liste proposée (x-e) : « ouverts » pour les actions en cours ; « tous » pour les autres, comme avant. */
-const LIST_FILTERS: Readonly<Record<string, ListFilter>> = { actions_en_cours: 'open' };
+/**
+ * Colonnes reliées par leur fonction (x-e, relance 1) : sur une liste du type réserve suivie, `action`, `responsable` et
+ * `echeance` → titre, champ du rôle « responsable » (`assignee`) et champ du rôle « échéance » (`due`) de l'action reliée, du type
+ * que « Suivre ces réserves » emploie (`followTypes`, premier type d'action, règle unique). Sources prises dans le catalogue des
+ * colonnes reliées (`relatedColumnOptions`), jamais écrites à la main. Colonne sans alias : liaison par le nom, comme avant.
+ */
+function columnAliases(def: MethodDefinition, listType: ObjectTypeDef): Readonly<Record<string, { source: string; label: string }>> {
+  const f = followTypes(def);
+  if (!f.ok || f.reserveType.key !== listType.key) return {};
+  const action = f.actionTypes[0]!;
+  const options = relatedColumnOptions(def, listType);
+  const pick = (inner: string | undefined) => (inner ? options.find((o) => o.source === `${RELATED_PREFIX}.${action.key}.${inner}`) : undefined);
+  const out: Record<string, { source: string; label: string }> = {};
+  const entries: [string, string | undefined][] = [
+    ['action', 'title'],
+    ['responsable', roleField(action, 'assignee') && `fields.${roleField(action, 'assignee')!.key}`],
+    ['echeance', roleField(action, 'due') && `fields.${roleField(action, 'due')!.key}`],
+  ];
+  for (const [column, inner] of entries) {
+    const o = pick(inner);
+    if (o) out[column] = { source: o.source, label: o.label };
+  }
+  return out;
+}
 
 export interface DeliverableProposal {
   /** Correspondances existantes (inchangées), puis les liens proposés. */
@@ -441,11 +466,13 @@ export function proposeDeliverableBindings(
       remaining.push(s.slot);
       continue;
     }
-    const cols = autoBind(
-      s.columns.map((c) => ({ slot: c, kind: 'scalar' })),
+    const aliases = columnAliases(def, typeDef);
+    const byNameCols = autoBind(
+      s.columns.filter((c) => !aliases[c]).map((c) => ({ slot: c, kind: 'scalar' })),
       [],
       itemColumnOptions(typeDef),
     );
+    const cols = { linked: [...byNameCols.linked, ...Object.entries(aliases).filter(([c]) => s.columns.includes(c)).map(([slot, a]) => ({ slot, ...a }))] };
     if (cols.linked.length !== s.columns.length) {
       // Relance 1 (R2) : l'alias ne relie pas toutes les colonnes → tableau à remplir, comme sans alias (jamais un arrêt de plus).
       if (alias && fill && redaction) {
@@ -460,7 +487,7 @@ export function proposeDeliverableBindings(
       const found = cols.linked.find((x) => x.slot === c)!;
       return { column: c, source: found.source, label: found.label };
     });
-    bindings.push({ slot: s.slot, kind: 'list', typeKey: option.typeKey, label: option.label, filter: LIST_FILTERS[s.slot] ?? 'all', columns });
+    bindings.push({ slot: s.slot, kind: 'list', typeKey: option.typeKey, label: option.label, filter: 'all', columns });
     linked.push(s.slot);
   }
   // Ordre de lecture du modèle (le service rend les emplacements par ordre alphabétique) ; sinon l'ordre reçu.

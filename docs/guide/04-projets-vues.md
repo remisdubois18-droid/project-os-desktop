@@ -1847,8 +1847,8 @@ intégré au produit assemblé ; Windows non vérifié.*
 Quand vous créez un projet (**Nouveau projet**), l’encart **« Enseignements des projets clos de cette méthode »** apparaît sous le
 choix de la méthode, puis sous les informations du projet. Il liste les **bilans** et **retours d’expérience** des projets **clos ou
 archivés** qui suivent la **même méthode** (toutes versions), les plus récents d’abord, dix au plus : le nom du projet, la référence
-et le titre du document, et sa version. Un document y figure quand son titre ou son modèle contient « bilan », « REX », « retour
-d’expérience » ou « enseignement », et qu’il a au moins une version.
+et le titre du document, et sa version. Un document y figure quand son titre ou son modèle contient « bilan », « REX » ou « retour
+d’expérience », et qu’il a au moins une version. Seuls les bilans et les retours d’expérience sont listés.
 
 **Ouvrir** mène à l’onglet **Documents** du projet clos, sur ce document et sa dernière version. Si vous aviez commencé à remplir le
 nouveau projet, Project OS vous demande d’abord si vous gardez votre saisie. Rien n’est recopié dans le nouveau projet : l’encart
@@ -1861,5 +1861,6 @@ clos de cette méthode que vous pouvez lire. »
 
 - En équipe, un projet clos que votre compte ne lit pas, ou dont il ne peut pas lister les documents, n’apparaît pas ; aucun refus
   n’est inscrit au Journal.
-- Les éléments d’un registre des enseignements (type « Enseignement » de certaines méthodes) ne sont pas listés : seuls les documents.
+- Les éléments d’un registre des enseignements (type « Enseignement » de certaines méthodes) ne sont pas listés, ni un document dont
+  le titre ne dit que « enseignements » : seuls les bilans et les retours d’expérience.
 - Un document archivé n’est pas listé.

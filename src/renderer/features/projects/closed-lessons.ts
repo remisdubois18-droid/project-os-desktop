@@ -27,11 +27,12 @@ export interface LessonReads {
 /** Pliage du noyau (`foldText` : accents et casse), apostrophes lues comme une espace. */
 const plain = (t: string) => foldText(t).replace(/[’'`ʼ]/g, ' ');
 /**
- * Document d'enseignements : titre ou modèle qui dit « bilan », « REX », « retour d'expérience » ou « enseignement » (choix de la
- * session, à confirmer : aucun type ni modèle imposé, la règle se lit sur les mots).
+ * Document d'enseignements : titre ou modèle qui dit « bilan », « REX » ou « retour d'expérience ». Bilans et REX seulement
+ * (réponse du propriétaire à Q-x-e-2, 2026-12-10) : ni les éléments d'un registre « Enseignement », ni un document qui ne dit
+ * que « enseignement ». Aucun type ni modèle imposé, la règle se lit sur les mots.
  */
 export function isLessonDocument(d: Pick<DocumentSummary, 'item' | 'templateName'>): boolean {
-  return [d.item.title, d.templateName ?? ''].some((t) => /\bbilan\b|\brex\b|retour d ?experience|\benseignements?\b/.test(plain(t)));
+  return [d.item.title, d.templateName ?? ''].some((t) => /\bbilan\b|\brex\b|retour d ?experience/.test(plain(t)));
 }
 
 /** Nombre d'enseignements montrés au plus (projets clos les plus récents d'abord). */
