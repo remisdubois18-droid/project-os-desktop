@@ -1,6 +1,8 @@
 /**
  * Proposer une action ou une décision depuis une note de réunion (source = la réunion, extrait = la note).
  * Les alertes de doublon ou de contradiction sont affichées pendant la saisie, sans bloquer.
+ * Mandat D-288, atelier (S16), ajout : `origin` (facultatif) pour une source autre qu'une note, comme la synthèse d'un sondage de
+ * la réunion : libellé de l'extrait et natures proposables restreintes. Absent : rendu et comportement inchangés.
  */
 import { useEffect, useState, type FormEvent } from 'react';
 import type { ProposalAlert } from '../../../core/contracts/api/meetings';
@@ -19,6 +21,7 @@ export function ProposalDialog({
   agendaId,
   sourceLabel,
   excerpt,
+  origin,
   onClose,
 }: {
   ctx: ProjectContext;
@@ -26,9 +29,11 @@ export function ProposalDialog({
   agendaId?: string | undefined;
   sourceLabel: string;
   excerpt: string;
+  /** Source autre qu'une note de réunion : libellé de l'extrait, natures proposées (traits `action` ou `decision`). */
+  origin?: { excerptLabel: string; traits: readonly ('action' | 'decision')[] } | undefined;
   onClose: () => void;
 }) {
-  const types = proposableTypes(ctx.method.definition);
+  const types = proposableTypes(ctx.method.definition).filter((t) => !origin || t.traits.some((trait) => (origin.traits as readonly string[]).includes(trait)));
   const [typeKey, setTypeKey] = useState(types[0]?.key ?? '');
   const [title, setTitle] = useState('');
   const [values, setValues] = useState<Record<string, FieldValue>>({});
@@ -127,7 +132,7 @@ export function ProposalDialog({
             ))}
           </div>
         )}
-        <FormField label="Extrait source (note de réunion)" htmlFor="meetings-prop-excerpt" hint="Conservé avec la proposition pour vérifier son origine.">
+        <FormField label={origin?.excerptLabel ?? 'Extrait source (note de réunion)'} htmlFor="meetings-prop-excerpt" hint="Conservé avec la proposition pour vérifier son origine.">
           <textarea id="meetings-prop-excerpt" rows={3} value={source} onChange={(e) => setSource(e.target.value)} />
         </FormField>
       </form>

@@ -11,6 +11,10 @@
  * - « Ajouter la synthèse au compte rendu » : par un geste, pour un sondage clos, avec l'aperçu du texte exact et un
  *   avertissement ; le texte entre dans la section réservée « Sondages » du brouillon par `meetings.saveMinutesDraft` et reste
  *   corrigeable. Aucune proposition, aucune décision n'est écrite.
+ * - Mandat D-288, atelier (S16) : « Proposer une action depuis la synthèse », pour un sondage clos, si l'écran de la réunion offre
+ *   le geste (`propose` de son contexte : compte qui peut proposer, réunion modifiable). La synthèse s'ouvre ; une réponse ou une
+ *   conclusion choisie ouvre la fenêtre « Proposer » des réunions, préremplie de l'extrait et du point d'origine (sondage,
+ *   question) ; rien n'est écrit avant sa confirmation, et le panneau n'écrit toujours rien lui-même.
  *
  * Droits : toute lecture passe par `callIfAllowed` (jamais un appel « pour voir », qui inscrirait un refus au Journal).
  */
@@ -36,6 +40,7 @@ import { useToast } from '../../components/toast';
 import { Badge, Button, ErrorBanner, Modal, Spinner } from '../../components/ui';
 import { NavigationContext } from '../../shell/navigation';
 import type { MeetingPanelContext } from '../types';
+import { SummaryView, summaryExcerpt, type SummaryPick } from './SummaryView';
 import { EntryForm, NewSurveyDialog } from './SurveysTab';
 
 export const TAB_NOTE = 'Régler le questionnaire, ouvrir, clore et lire la synthèse d’un sondage se font dans l’onglet « Sondages » du projet.';
@@ -43,6 +48,8 @@ export const ANONYMOUS_NOTE = 'Sondage anonyme : aucun nom n’est montré ici, 
 export const NO_DRAFT_NOTE = 'Pour ajouter la synthèse de ce sondage au compte rendu, générez d’abord le brouillon du compte rendu de cette réunion.';
 export const NO_PRESENT_NOTE = 'Aucun participant n’est noté présent à cette réunion : la saisie d’une réponse reste possible sous un nom libre.';
 export const UNREADABLE_NOTE = 'La synthèse de ce sondage ne vous est pas lisible : rien n’est ajouté.';
+export const UNREADABLE_PROPOSE_NOTE = 'La synthèse de ce sondage ne vous est pas lisible : rien n’est proposé.';
+export const PROPOSE_NOTE = 'Choisissez une réponse ou une conclusion : la fenêtre « Proposer » s’ouvre avec l’extrait et son origine. Rien n’est enregistré avant votre confirmation, et la proposition attend ensuite son examen.';
 
 /**
  * Avertissement de l'aperçu : où part le compte rendu et ce que le texte emporte. Réponse du propriétaire (D-272) : « Rien avant
@@ -93,6 +100,39 @@ export async function sendWithOneReload<T>(send: () => Promise<T>): Promise<T> {
   return send();
 }
 
+/* ------------------------------------------------------------------ proposer depuis la synthèse (atelier, S16) */
+
+/**
+ * Source d'une proposition remise par l'écran de la réunion (`propose`). Même forme que celle que la coordination ajoute à
+ * `MeetingPanelContext` (passage demandé par la tranche atelier) ; tant qu'elle n'y est pas, le geste n'apparaît pas.
+ */
+export interface SurveyProposalSource {
+  label: string;
+  excerpt: string;
+  excerptLabel: string;
+  traits: readonly ('action' | 'decision')[];
+}
+type ProposeFn = (source: SurveyProposalSource) => void;
+
+/** Libellé de l'extrait dans la fenêtre « Proposer ». */
+export const SUMMARY_EXCERPT_LABEL = 'Extrait source (synthèse du sondage)';
+
+/**
+ * Source remise à la fenêtre : sondage et question (point d'origine), extrait de la synthèse. Une action seulement : un vote n'est
+ * pas une décision (`VOTE_NOT_DECISION`).
+ */
+export function proposalSource(surveyTitle: string, pick: SummaryPick): SurveyProposalSource {
+  return { label: `Sondage « ${surveyTitle} » — « ${pick.question} »`, excerpt: summaryExcerpt(surveyTitle, pick), excerptLabel: SUMMARY_EXCERPT_LABEL, traits: ['action'] };
+}
+
+/** Le geste existe-t-il ? Sondage **clos**, et geste offert par l'écran de la réunion (droit de proposer, réunion modifiable). */
+export function proposeGate(input: { survey: Pick<SurveyListEntry, 'state'>; offered: boolean }): boolean {
+  return input.offered && input.survey.state === 'closed';
+}
+
+/** Geste offert par l'écran de la réunion, s'il l'est. */
+const offeredPropose = (ctx: MeetingPanelContext): ProposeFn | undefined => (ctx as MeetingPanelContext & { propose?: ProposeFn }).propose;
+
 /* ------------------------------------------------------------------ carte d'un sondage */
 
 export function MeetingSurveyCard({
@@ -103,6 +143,7 @@ export function MeetingSurveyCard({
   minutes,
   onEnter,
   onAdd,
+  onPropose,
 }: {
   survey: SurveyListEntry;
   /** Présents rapprochés des réponses ; `null` : non lus. Ignorés pour un sondage anonyme. */
@@ -112,6 +153,8 @@ export function MeetingSurveyCard({
   minutes: MinutesGate;
   onEnter: (present: PresentRespondent | null) => void;
   onAdd: () => void;
+  /** Atelier (S16) : ouvre la synthèse pour proposer une action ; absent, pas de bouton. */
+  onPropose?: (() => void) | undefined;
 }) {
   const named = survey.mode === 'named';
   // Garde de l'écran, en plus de celle de l'appelant : jamais une liste de présents pour un sondage anonyme, ni sans le droit
@@ -161,6 +204,11 @@ export function MeetingSurveyCard({
             Ajouter la synthèse au compte rendu
           </Button>
         )}
+        {onPropose && (
+          <Button data-survey-propose-from={survey.id} onClick={onPropose}>
+            Proposer une action depuis la synthèse
+          </Button>
+        )}
       </p>
       {minutes === 'no-draft' && (
         <p className="small muted" role="note" data-survey="sans-brouillon">
@@ -181,6 +229,7 @@ function LoadedCard({
   minutes,
   onEnter,
   onAdd,
+  onPropose,
 }: {
   survey: SurveyListEntry;
   projectId: string;
@@ -190,6 +239,7 @@ function LoadedCard({
   minutes: MinutesGate;
   onEnter: (present: PresentRespondent | null) => void;
   onAdd: () => void;
+  onPropose?: (() => void) | undefined;
 }) {
   const wanted = survey.mode === 'named' && canReadResponses && survey.state !== 'draft';
   const responses = useQuery<SurveyResponse[] | null>(
@@ -197,7 +247,7 @@ function LoadedCard({
     [survey.id, survey.rev, wanted],
   );
   const presents = wanted && participants && responses.data ? presentRespondents(participants, responses.data) : null;
-  return <MeetingSurveyCard survey={survey} presents={presents} canWrite={canWrite} canReadResponses={canReadResponses} minutes={minutes} onEnter={onEnter} onAdd={onAdd} />;
+  return <MeetingSurveyCard survey={survey} presents={presents} canWrite={canWrite} canReadResponses={canReadResponses} minutes={minutes} onEnter={onEnter} onAdd={onAdd} onPropose={onPropose} />;
 }
 
 /* ------------------------------------------------------------------ fenêtres */
@@ -312,9 +362,37 @@ function AddToMinutesDialog({ projectId, meetingId, surveyId, onClose }: { proje
   );
 }
 
+/**
+ * Synthèse du sondage, lue à l'ouverture ; une réponse ou une conclusion choisie ferme cette fenêtre et ouvre celle des réunions.
+ * Rien n'est écrit ici.
+ */
+function ProposeFromSummaryDialog({ projectId, survey, onPick, onClose }: { projectId: string; survey: SurveyListEntry; onPick: (pick: SummaryPick) => void; onClose: () => void }) {
+  const loaded = useQuery(() => callIfAllowed('survey.results', { id: survey.id }, projectId), [survey.id, survey.rev], () => false);
+  const summary = loaded.data ?? null;
+  return (
+    <Modal title={`Proposer une action depuis « ${survey.title} »`} onClose={onClose} wide footer={<Button onClick={onClose}>Ne rien proposer</Button>}>
+      {loaded.loading && loaded.data === undefined ? (
+        <Spinner />
+      ) : !summary ? (
+        <p className="small muted" role="note">
+          {UNREADABLE_PROPOSE_NOTE}
+        </p>
+      ) : (
+        <>
+          <p className="small muted" role="note">
+            {PROPOSE_NOTE}
+          </p>
+          <SummaryView summary={summary} onPropose={onPick} />
+        </>
+      )}
+      <ErrorBanner error={loaded.error} />
+    </Modal>
+  );
+}
+
 /* ------------------------------------------------------------------ panneau */
 
-type Dialog = { kind: 'new' } | { kind: 'entry'; surveyId: string; present: PresentRespondent | null } | { kind: 'add'; surveyId: string } | null;
+type Dialog = { kind: 'new' } | { kind: 'entry'; surveyId: string; present: PresentRespondent | null } | { kind: 'add'; surveyId: string } | { kind: 'propose'; survey: SurveyListEntry } | null;
 
 export function MeetingSurveysPanel({ ctx }: { ctx: MeetingPanelContext }) {
   const projectId = ctx.project.project.id;
@@ -341,6 +419,7 @@ export function MeetingSurveysPanel({ ctx }: { ctx: MeetingPanelContext }) {
   const canSaveDraft = rights.data?.saveDraft === true;
   const detail = meeting.data ?? null;
   const hasDraft = !!detail?.minutesDraft;
+  const propose = offeredPropose(ctx);
 
   return (
     <section className="card survey-meeting" aria-label="Sondages de la réunion" data-survey="reunion">
@@ -360,6 +439,7 @@ export function MeetingSurveysPanel({ ctx }: { ctx: MeetingPanelContext }) {
               minutes={minutesGate({ survey: s, hasDraft, canSaveDraft, canReadResponses, editable: ctx.editable })}
               onEnter={(present) => setDialog({ kind: 'entry', surveyId: s.id, present })}
               onAdd={() => setDialog({ kind: 'add', surveyId: s.id })}
+              onPropose={propose && proposeGate({ survey: s, offered: ctx.editable }) ? () => setDialog({ kind: 'propose', survey: s }) : undefined}
             />
           ))}
         </ul>
@@ -389,6 +469,18 @@ export function MeetingSurveysPanel({ ctx }: { ctx: MeetingPanelContext }) {
         />
       )}
       {dialog?.kind === 'entry' && <MeetingEntryDialog projectId={projectId} surveyId={dialog.surveyId} present={dialog.present} onClose={() => setDialog(null)} />}
+      {dialog?.kind === 'propose' && propose && (
+        <ProposeFromSummaryDialog
+          projectId={projectId}
+          survey={dialog.survey}
+          onClose={() => setDialog(null)}
+          onPick={(pick) => {
+            const title = dialog.survey.title;
+            setDialog(null);
+            propose(proposalSource(title, pick));
+          }}
+        />
+      )}
       {dialog?.kind === 'add' && <AddToMinutesDialog projectId={projectId} meetingId={meetingId} surveyId={dialog.surveyId} onClose={() => setDialog(null)} />}
     </section>
   );
