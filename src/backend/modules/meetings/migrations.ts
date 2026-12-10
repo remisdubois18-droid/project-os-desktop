@@ -230,4 +230,19 @@ export const meetingsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'meetings.0009_minutes_speakers',
+    description: 'Mandat D-288, anon-v2 : intervenants du texte parlé gardés avec le brouillon et les versions publiées du compte rendu (export anonymisé)',
+    up(db) {
+      // Ajout seul. Liste JSON `[{ "speaker": "…" }]` des intervenants distincts des passages repris par le texte parlé (union
+      // à chaque régénération), recopiée à la publication : l'export anonymisé relève ces noms même après la suppression de la
+      // transcription par la conservation. NULL : aucun texte parlé, ou brouillon et version d'avant cette étape (le déclencheur
+      // de `meeting_minutes` refuse toute mise à jour : une version déjà publiée garde NULL). Tables répliquées : la valeur est
+      // écrite par le service du poste qui génère ; un rejeu reçu ne la recalcule jamais.
+      db.exec(`
+        ALTER TABLE meeting_minutes_drafts ADD COLUMN speakers TEXT;
+        ALTER TABLE meeting_minutes ADD COLUMN speakers TEXT;
+      `);
+    },
+  },
 ];
