@@ -177,7 +177,7 @@ Non retenu, avec la raison :
 
 ## Choix de la session, à confirmer
 
-1. **Original rangé à côté de la version** (fichier + manifeste JSON), sans migration ni opération rejouée : il **reste sur le poste
+1. (**Confirmé par le propriétaire le 2026-12-10, Q-doc-f-1.**) **Original rangé à côté de la version** (fichier + manifeste JSON), sans migration ni opération rejouée : il **reste sur le poste
    d'import** (ni envoyé au point d'équipe, ni dans le fichier de projet F1A). Conforme à D-289 (V1 poste seul) ; en équipe, les autres
    postes voient la version convertie sans original. Réversible : une colonne ou une pièce rejouée plus tard.
 2. Borne du relevé = 16 Mio par fichier (borne de l'éditeur natif), 64 Mio décompressés, 5 000 parties, 4 s : au-delà, relevé
@@ -214,9 +214,10 @@ Aucune (seul le guide 08 est touché, par la tranche).
 ## Questions pour le propriétaire
 
 - Q-doc-f-1 : l'original d'un `.doc`/`.xls`/`.ppt` doit-il aussi partir vers les autres postes de l'équipe et dans le fichier de projet ?
-  Choix prudent retenu : non (poste d'import seulement, réversible).
-- Q-doc-f-2 (constat, à trancher avec Q12) : un vrai document Word, dont les runs portent souvent `w:lang`, peut être presque
-  entièrement verrouillé dans l'éditeur natif. Faut-il ouvrir une tranche pour le rendre modifiable ? Aucun changement fait ici.
+  **Tranché par le propriétaire le 2026-12-10 : on laisse comme ça** — l'original reste sur le poste d'import (choix 1 confirmé).
+- Q-doc-f-2 (constat) : un vrai document Word, dont les runs portent souvent `w:lang`, peut être presque entièrement verrouillé dans
+  l'éditeur natif. **Tranché par le propriétaire le 2026-12-10 : une tranche de correction est lancée** (fil à part, par la coordination) ;
+  aucun changement fait dans doc-f.
 
 ## Limites
 
