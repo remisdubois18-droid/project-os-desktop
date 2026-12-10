@@ -1,0 +1,185 @@
+# Livraison s21-options — comparer côte à côte deux options d'une demande urgente, sans rien écrire avant la décision (mandat D-288, vague 8)
+
+- Branche `claude/mandat-s21-options`, base `5e40bbc290206923873307c606a75af15d54bc79` (branche `claude/mandat-autonomie-cp`), consigne
+  `docs/chantiers/mandat-autonomie/consignes/s21-options.md`, passage au registre CH-367.
+- Lignes couvertes : **S21** (situation 21) ; UC-15, UC-16.
+- Décisions suivies : D-288 (développement et vérification, données fictives), D-290 Q10 (l'effet d'une économie reste choisi après la
+  décision, x-d2), D-292 (une tranche = une conversation). Rien n'est écrit avant la décision d'une personne.
+- Statut : **livré sur la branche, non intégré**. « Terminé » attend l'intégration et la vérification sur le produit assemblé par la
+  coordination.
+
+## Ce que le chef de projet peut faire
+
+Dans **Impacts et fins réelles**, la section nouvelle **Comparer deux options** : Claire choisit **Option A** et **Option B** parmi les
+demandes de changement du projet et lit côte à côte, comme si chacune était approuvée, ce que chaque option repousse, ce qu'elle coûte,
+qui l'approuve et ce qui manque pour décider. Rien n'est écrit ; la décision reste la transition de la demande sur sa fiche, et l'option
+approuvée suit ensuite le report existant.
+
+Situation 21 jouée (e2e) : A « Décaler la recette de deux semaines » (+10 jours de travail, liée à la recette du 13 au 17/10/2031, suivie du
+jalon « Mise en service » du 20/10/2031), B « Renfort externe » (+8 000 €, enveloppe 50 000 €) :
+
+| Question | Option A : C-1 | Option B : C-2 |
+|---|---|---|
+| Décision | À décider (« En instruction ») : transition « Approuver » sur sa fiche. **Ouvrir C-1 pour décider** | idem pour C-2 |
+| Effet sur le planning | 2 éléments repoussés : A-1 (+ 10 j), D-1 (+ 9 j). | Impact sur le délai nul : rien ne bouge. |
+| Jalons repoussés | D-1 au 31/10/2031 (+9 jours de travail). | Aucun. |
+| Fin du projet | 20/10/2031 → 31/10/2031 (+9 jours de travail). | Inchangée : 20/10/2031. |
+| Effet sur le budget | Aucun effet sur le budget. | +8 000 € : ligne nouvelle « Changement C-2 : Renfort externe ». |
+| Écart au budget | Aucun écart. | Prévu du projet : +8 000 €. Enveloppe : 50 000 € → 58 000 € |
+| Qui approuve | Marie Martin (« A » de la matrice RACI) | Marie Martin (« A » de la matrice RACI) |
+| Ce qui manque pour décider | Rien : l'option peut être décidée. | Rien : l'option peut être décidée. |
+
+Au-dessus du tableau, une phrase (zone `role="status"`) dit l'état de la décision, lu du statut des deux demandes :
+- les deux en attente : « Rien n’est écrit tant qu’aucune option n’est approuvée. Décidez sur la fiche de la demande ; l’option approuvée
+  suit ensuite le report existant. » ;
+- A approuvée, B encore en instruction : « C-1 retenue. C-2 n’est pas retenue mais reste « En instruction » : rejetez-la sur sa fiche pour
+  garder la trace « non retenue ». » (le bouton **Ouvrir C-2 pour décider** reste offert) ;
+- A approuvée, B rejetée : « C-1 retenue ; C-2 non retenue (trace : son statut « Rejetée »). » ;
+- les deux approuvées : « Les deux options sont approuvées : vérifiez la décision sur leurs fiches ; rien n’est choisi à votre place. » ;
+- les deux rejetées ou annulées : « Aucune option retenue : les deux demandes sont rejetées ou annulées. ».
+
+Ce qui manque est dit en mots : impact sur le délai ou sur le coût non chiffré ou non réglé pour ce type, impact décimal (« à donner en
+jours de travail entiers »), éléments concernés à lier, jours de l'équipe non lus, budget qui ne suit pas le prévu, personne qui approuve
+non désignée. Sans lecture des éléments concernés : « Les éléments concernés ne sont pas lus pour votre compte : les options ne sont pas
+comparées. ». Même demande choisie deux fois : « Choisissez deux demandes différentes. ». Moins de deux demandes : « Il faut au moins deux
+demandes de changement pour comparer des options. ».
+
+## Règles (une seule implémentation chacune, CH-12)
+
+- **Règle pure** `compareOptions` (`src/core/changes/report-plan.ts`) : pour chaque option, **comme si elle était approuvée**, le plan du
+  report par `planChangeReport` tel quel ; l'effet au budget par `budgetReportAmount`, `envelopeRaiseOf` (hausse) et `savingAmount`
+  (économie, jamais une ligne) tels quels ; les jalons repoussés (pas du plan dont l'élément est un jalon) ; la fin du projet (fin la plus
+  tardive des éléments datés non annulés) avant et après, l'écart compté en jours de travail de l'équipe (`countWorkdays`) ; ce qui manque ;
+  la décision lue du statut (catégorie `done` : retenue ; `cancelled` : non retenue et tracée ; l'autre option d'une option retenue : non
+  retenue, tracée seulement quand sa demande est rejetée ou annulée). Aucune décision n'est prise ici.
+- **Même entrée que l'aperçu seul** : `planInputOf` (`report.ts`) sert désormais à `reportPlanOf` (aperçu seul, inchangé) et à `compareOf`
+  (comparaison) : éléments et dépendances du modèle du Gantt, jours de chaque personne, jours de l'équipe. Le budget suit `budgetReportSetup`
+  et `envelopeValueOf`, comme l'aperçu du report au budget.
+- **Rôle qui approuve** : la lettre « A » (« Approuve et rend compte ») de la matrice RACI de la demande, lue par `computeRaciMatrix`
+  (BAO-12) sans recopie. Liens lus par `loadApproverLinks` (`callIfAllowed`, sans trace : sans le droit, rien n'est appelé, aucun refus
+  inscrit). Voir « Choix de la session, à confirmer ».
+- **Lecture seule** : la section n'a aucun appel d'écriture ; son seul geste ouvre la fiche de la demande (`ctx.openItem`), où se fait la
+  décision existante (**Approuver**, **Rejeter**, commentaire exigé par la méthode).
+
+## Lignes couvertes et preuves
+
+| Exigence de la consigne | Preuve |
+|---|---|
+| Deux options : planning et budget | unitaire `mandat-s21-options` (« A décale la recette… ; B coûte 8 000 € ») ; intégration « aucune écriture… chiffres de la situation 21 » ; e2e |
+| Option sans effet | unitaire « impacts nuls : aucun élément repoussé, fin inchangée, aucun montant » |
+| Données manquantes dites | unitaire (neuf manques, jours non lus, aucun élément daté) ; unit-web « données manquantes dites », « matrice RACI non lue » ; e2e (option C « à chiffrer ») |
+| Mêmes chiffres que l'aperçu seul (essai croisé) | unitaire « essai croisé » (`planChangeReport`, `envelopeRaiseOf`) ; intégration : plan de la comparaison = `reportPlanOf` après approbation, puis écrit par `applyReport` ; budget : = `budgetPreviewOf` après approbation de B ; e2e : dates de l'aperçu existant = dates de la comparaison |
+| Montants en euros, jours de travail du calendrier | unit-web et e2e (« +8 000 € », « +9 jours de travail », calendrier du lundi au vendredi) |
+| Rôle approbateur par la règle existante | unit-web, intégration, e2e (Marie Martin, « A ») ; mutation M3 |
+| Vue côte à côte, clavier, aucune couleur seule | unit-web (listes étiquetées, boutons natifs nommés, tableau avec légende et en-têtes, décision en toutes lettres, aucune classe de couleur) ; e2e (fiche ouverte au clavier, touche Entrée) |
+| Aucune écriture avant le choix | intégration (méthodes reçues par le pont : lectures seules ; historique et `rev` inchangés) ; unit-web (aucun appel, aucun appel d'écriture dans la section) ; e2e (éléments, historique et liens relus inchangés) |
+| Choix → chemin existant | intégration et e2e : A approuvée sur sa fiche, aperçu du report puis confirmation, dates écrites = dates comparées |
+| Option non retenue tracée | intégration et e2e : B rejetée avec son motif, statut « Rejetée » et motif dans l'historique ; comparaison « C-2 non retenue » |
+| Panne | e2e : option C sans impact ni « A » (donnée manquante) ; intégration : compte sans `links.list` (accès limité) |
+| Accès limité (espace d'équipe simulé, D-291 Q25) | intégration : compte « Lou » sans `links.list` : ni éléments concernés ni matrice lus, aucun appel, aucun refus au Journal ; unit-web : section sans comparaison |
+
+Non couvert : aucun poste Windows ni fichier Office réel joué (Q12) ; la comparaison de plus de deux options ; les impacts autres que délai et
+coût (sécurité, formation : restent des champs de la méthode, montrés sur la fiche).
+
+## Changements visibles (justifiés, testés)
+
+- Section nouvelle **Comparer deux options** dans **Impacts et fins réelles**, entre la liste des demandes et **Report au planning**,
+  seulement quand les impacts sont réglés pour la méthode (comme les sections de report). Aucun autre texte existant ne change ; l'aperçu
+  seul et le report au budget sont inchangés (essais voisins verts).
+- Aucun comportement d'un projet existant ne change : la section ne lit que, et ne garde pas les options choisies.
+
+## Contrat, migration, droit
+
+- Aucun contrat, aucune migration, aucun droit. Les options sont des demandes de changement existantes ; la paire choisie n'est pas gardée
+  (état de l'écran). Aucune ligne à proposer pour `docs/CONTRACTS.md` § 8.
+- Aucune feuille de style touchée ni créée (classes existantes : `card`, `table`, `table-wrap`, `changes-link-form`, `changes-affects`).
+
+## Fichiers modifiés
+
+- `src/core/changes/report-plan.ts` (ajout en fin : `compareOptions` et ses types ; imports).
+- `src/renderer/features/changes/report.ts` (`planInputOf` extrait de `reportPlanOf` sans changement de résultat ; `APPROVER_LINK`,
+  `loadApproverLinks`, `approverOf`, `approveLabelOf`, `CompareData`, `compareOf`).
+- `src/renderer/features/changes/ReportSection.tsx` (ajout en fin : textes, `OptionsCompareView`, `OptionsCompareSection`).
+- `src/renderer/features/changes/ChangesTab.tsx` (une ligne : la section est rendue).
+- `docs/guide/05-phases-jalons.md` (un paragraphe « Comparer deux options », partie « Impacts, report et dates réelles »).
+- Essais neufs : `tests/unit/mandat-s21-options.test.ts`, `tests/unit-web/mandat-s21-options.test.ts`,
+  `tests/integration/mandat-s21-options.test.ts`, `tests/e2e/mandat-s21-options.spec.ts`.
+- Cette note.
+
+## Commandes exécutées (Linux) et résultats
+
+- Historique : `git fetch --unshallow origin` ; `git cat-file -e 990da057^{commit}` réussit.
+- **Rouges sur la base** (dossier jetable `git worktree add` sur `5e40bbc29`, essais neufs seuls copiés) : unitaire 12 échecs sur 12
+  (`compareOptions is not a function`) ; unit-web 7 sur 7 (composant absent) ; intégration 4 sur 4 (`R.loadApproverLinks is not a function`).
+- **Verts sur la branche** : unitaire 13/13, unit-web 7/7, intégration 4/4 (fichiers `mandat-s21-options`).
+- Voisins (`changements-*`, `mandat-x-d*`, `changes*`, et les miens) : unitaire 7 fichiers, 79 essais ; unit-web 6 fichiers, 61 essais ;
+  intégration 8 fichiers, 46 essais — tous verts.
+- `npx vitest run tests/unit-web/` : 521 fichiers, 5 282 essais ; un seul échec, mon fichier, lancé avant un dernier ajustement de l'essai
+  (rejoué ensuite : 7/7).
+- `npx vitest run tests/unit/` : RESULTAT_UNIT.
+- Guide : `pil-guide-constat`, `cal-mots-depart` : 11/11.
+- `npm run typecheck` : sans erreur. `npm run lint:boundaries` : « Frontières d’architecture : conformes. ». `npm run lint:overlaps`
+  (statique) : « aucun chevauchement trouvé ».
+- e2e : `node scripts/build.mjs && PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/mandat-s21-options.spec.ts --trace off` :
+  1 réussi (premier essai rouge sur mon libellé de liste, « (Demandée) » au lieu de « (En instruction) », corrigé dans l'essai). Captures
+  `s21-options-01-cote-a-cote`, `s21-options-02-decision`.
+
+## Mutations (une à la fois, restaurée par `git checkout` du fichier)
+
+| Mutation | Essais rouges |
+|---|---|
+| M1a : un appel `items.update` dans la section (écriture avant le choix) | unit-web 1 |
+| M1b : une écriture `projects.update` dans le chargeur des liens « A » | intégration 1 |
+| M2a : enveloppe calculée sur montant + 1 (chiffre différent de l'aperçu seul) | unitaire + intégration : 4 |
+| M2b : plan calculé avec le statut réel au lieu de « si approuvée » | unitaire + intégration : 8 |
+| M3 : lettre « R » au lieu de « A » pour qui approuve | unit-web + intégration : 2 |
+| M4 : trace « non retenue » toujours vraie (première branche) | survivait ; essai unitaire « A approuvée, B encore en attente » ajouté ; puis unitaire + unit-web : 2 |
+| M4' : idem, seconde branche | unitaire + intégration : 2 |
+| M5 : un élément annulé compté dans la fin du projet | unitaire 4 |
+
+## Relecture indépendante
+
+RELECTURE
+
+## Commits
+
+COMMITS
+
+## Choix de la session, à confirmer
+
+1. **Rôle qui approuve = lettre « A » de la matrice RACI de la demande.** Aucune règle n'attribue aujourd'hui un rôle approbateur à une
+   demande de changement (les transitions n'ont pas de rôle ; `deciderRole` n'existe que pour les jalons). La lettre « A » (« Approuve et
+   rend compte ») est la seule règle existante qui désigne, par élément, qui approuve ; elle est lue sans recopie. Sans matrice couvrant les
+   demandes, la page le dit et le compte dans « ce qui manque ». Choix prudent et réversible (aucune donnée nouvelle).
+2. **Options = deux demandes de changement existantes**, choisies à l'écran ; la paire n'est pas gardée (aucun contrat, aucune écriture
+   avant décision). À rechoisir après une relance.
+3. **Trace « non retenue » = la décision existante** (transition « Rejeter » avec son motif, gardée au statut et à l'historique). La
+   comparaison ne rejette jamais elle-même l'autre option : elle le demande et offre d'ouvrir sa fiche.
+4. **Fin du projet** = fin la plus tardive des éléments datés non annulés (terminés compris) ; les jalons d'étape ne comptent pas (ils ne
+   bougent jamais). Écart en jours de travail de l'équipe.
+5. Une option déjà approuvée et déjà reportée est comparée sur les dates actuelles (déjà repoussées) : la comparaison sert avant la
+   décision ; après, la section du report dit « Déjà reportée ».
+
+## Passages demandés à la coordination
+
+Aucun : tous les fichiers touchés sont attribués à la tranche.
+
+## Phrases du guide pour la coordination
+
+Aucune : le seul guide touché est le guide 05, attribué à la tranche (paragraphe « Comparer deux options », placé avant « Report au
+planning »).
+
+## Questions pour le propriétaire
+
+- Q-S21-a : « Qui approuve une demande de changement : la personne marquée « A » dans la matrice RACI de la demande (choix retenu), le
+  décideur du jalon de l'étape en cours, ou un rôle que la méthode désigne pour les demandes de changement ? » Choix prudent appliqué : la
+  matrice RACI, sans rien imposer.
+- Q-S21-b : « Faut-il garder la paire d'options comparées (et la trace « non retenue ») comme un lien entre les deux demandes, ou le statut
+  « Rejetée » avec son motif suffit-il ? » Choix prudent appliqué : le statut et son motif, aucune donnée nouvelle.
+
+## Limites
+
+- Q12 : aucun poste Windows ni fichier Office réel joué ; essais sous Linux.
+- Deux options à la fois ; impacts comparés : délai et coût seulement (les autres impacts restent des champs de la fiche).
+- La section n'impose pas que les deux demandes soient des variantes d'une même demande : elle compare deux demandes quelconques du projet.
+- Deux postes peuvent décider différemment avant synchronisation ; la comparaison lit l'état du poste.
