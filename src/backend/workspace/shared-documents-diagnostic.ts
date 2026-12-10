@@ -9,12 +9,16 @@
  * 3. manquantes ou différentes : `missing` (absence prouvée), `altered` (autre taille ou autre contenu), `unverified` (lecture
  *    impossible, lien ou jonction en chemin).
  *
+ * Rejeu sur l'espace ouvert (tranche x-b4, EXT-B4 partie sans Q9) : `replayDocumentsDiagnostic`, même calcul, entrée = base de
+ * la session, dossier rattaché par l'ouverture ; pièces du partage = `sharedFolderPieces` (règle de la sauvegarde). Date de la
+ * sauvegarde du partage à demander : `requestFrom`, création de la plus récente pièce introuvable ou d'un autre contenu.
+ *
  * Informatif seulement : il ne refuse rien et ne change rien à ce qui est restauré. Une lecture impossible ne fait jamais
  * échouer la restauration ; seule l'annulation (`checkAborted`) interrompt le calcul. Hors des modules backend (aucun
  * import de `src/backend/modules/**`) : progression et annulation sont passées en fonctions.
  */
 import { join } from 'node:path';
-import type { RestoredDocumentsDiagnostic, SharedDocumentProblem, SharedDocumentState } from '../../core/contracts/api/backup';
+import type { DocumentsReplayFolder, RestoredDocumentsDiagnostic, SharedDocumentProblem, SharedDocumentState } from '../../core/contracts/api/backup';
 import type { Db } from '../db/sqlite';
 import { lstatOrNull } from '../util/ancestry';
 import { sha256File } from '../util/hash';
@@ -98,6 +102,44 @@ function labels(db: Db, tables: ReadonlySet<string>): Map<string, Label> {
   return out;
 }
 
+/**
+ * Date de création (`created_at`) des versions, par chemin relatif, pour la date de la sauvegarde du partage à demander
+ * (x-b4). Une table sans cette colonne (base ancienne ou réduite) ne donne aucune date : jamais un échec.
+ */
+function creationDates(db: Db, tables: ReadonlySet<string>): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const table of PIECE_TABLES) {
+    if (!tables.has(table)) continue;
+    try {
+      for (const r of db.all<{ path: string; at: string | null }>(`SELECT relative_path AS path, created_at AS at FROM ${table}`)) {
+        if (typeof r.at === 'string' && r.at !== '') out.set(r.path, r.at);
+      }
+    } catch {
+      // Colonne absente : pas de date pour cette table.
+    }
+  }
+  return out;
+}
+
+/** Racine du dossier partagé lisible : `lstatOrNull` rend une entrée (absente ou illisible : `false`, jamais une exception). */
+export function folderReadable(folder: string): boolean {
+  try {
+    return lstatOrNull(folder) !== null;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Pièces rangées dans le dossier partagé rattaché à `db` : chemins sous `files/documents/` des tables de documents, triés et
+ * sans doublon. Même règle que la liste notée par la sauvegarde (`createArchive`, `documents_hors_sauvegarde`) ; aucun dossier
+ * rattaché : aucune.
+ */
+export function sharedFolderPieces(db: Db): string[] {
+  if (documentsFolderOf(db) === null) return [];
+  return [...new Set(requiredFiles(db).filter((f) => f.path.startsWith(DOCUMENTS_FILES_PREFIX) && f.table.startsWith('document_')).map((f) => f.path))].sort();
+}
+
 const collator = new Intl.Collator('fr', { sensitivity: 'base', numeric: true });
 /** Tri : projet (modèles de l'espace en dernier), document (référence puis titre), version. */
 export function compareProblems(a: SharedDocumentProblem, b: SharedDocumentProblem): number {
@@ -130,16 +172,14 @@ export async function diagnoseSharedDocuments(db: Db, workspaceDir: string, excl
   if (shared.length > 0) ctl.onProgress?.(0, totalBytes);
   // Racine du dossier partagé absente ou illisible (lecteur réseau déconnecté, accès refusé) : rien n'est prouvé absent, toutes
   // les pièces sont « non vérifiées » (jamais « introuvables » à tort).
-  let rootReadable = false;
-  if (folder !== null) {
-    try {
-      rootReadable = lstatOrNull(folder) !== null;
-    } catch {
-      rootReadable = false;
-    }
-  }
+  const rootReadable = folder !== null && folderReadable(folder);
+  const dates = creationDates(db, new Set(shared.map((f) => f.table)));
+  let requestFrom: string | null = null;
+  // Rattachement le temps du calcul, seulement s'il diffère : sur l'espace ouvert (rejeu), celui de la session n'est jamais
+  // touché, même si le dossier est changé pendant le calcul.
   const before = documentsFolderOf(db);
-  attachDocumentsFolder(db, folder);
+  const swap = before !== folder;
+  if (swap) attachDocumentsFolder(db, folder);
   try {
     for (const [i, file] of shared.entries()) {
       if (i > 0 && i % DIAGNOSTIC_PAUSE_EVERY === 0) await ctl.pause?.();
@@ -167,13 +207,17 @@ export async function diagnoseSharedDocuments(db: Db, workspaceDir: string, excl
         present++;
         continue;
       }
+      // Date à demander (x-b4) : pièce à faire revenir par la DSI (introuvable ou autre contenu) ; une pièce non vérifiée est
+      // peut-être intacte et ne déplace pas la date.
+      const at = dates.get(file.path);
+      if (state !== 'unverified' && at !== undefined && (requestFrom === null || at > requestFrom)) requestFrom = at;
       const label = names.get(file.path) ?? (file.table === 'document_template_versions'
         ? { kind: 'template' as const, project: null, reference: null, title: 'Modèle sans titre', version: 0 }
         : { kind: 'document' as const, project: null, reference: null, title: 'Document sans titre', version: 0 });
       problems.push({ ...label, state });
     }
   } finally {
-    attachDocumentsFolder(db, before);
+    if (swap) attachDocumentsFolder(db, before);
   }
   ctl.checkAborted?.();
   problems.sort(compareProblems);
@@ -187,5 +231,24 @@ export async function diagnoseSharedDocuments(db: Db, workspaceDir: string, excl
     unverified: count('unverified'),
     list: problems.slice(0, DIAGNOSTIC_LIST_MAX),
     total: problems.length,
+    ...(requestFrom !== null ? { requestFrom } : {}),
   };
+}
+
+/**
+ * Rejeu du diagnostic sur l'espace ouvert (x-b4) : base de la session `db`, dossier rattaché à l'ouverture (`documentsFolderOf`).
+ * - aucun dossier rattaché : `none`, toutes les pièces sont dans l'espace (classe 1), rien n'est lu ;
+ * - dossier rattaché mais injoignable : `unreachable`, rien d'autre (aucune pièce lue, aucune liste) ;
+ * - sinon `reachable` : les pièces de `sharedFolderPieces` sont contrôlées par `diagnoseSharedDocuments`.
+ * Lecture seule : ni la base, ni le dossier partagé, ni le rattachement ne changent.
+ */
+export async function replayDocumentsDiagnostic(
+  db: Db,
+  workspaceDir: string,
+  ctl: DiagnosticControl = {},
+): Promise<{ folder: DocumentsReplayFolder; documents: RestoredDocumentsDiagnostic | null }> {
+  const folder = documentsFolderOf(db);
+  if (folder === null) return { folder: 'none', documents: await diagnoseSharedDocuments(db, workspaceDir, [], null, ctl) };
+  if (!folderReadable(folder)) return { folder: 'unreachable', documents: null };
+  return { folder: 'reachable', documents: await diagnoseSharedDocuments(db, workspaceDir, sharedFolderPieces(db), folder, ctl) };
 }

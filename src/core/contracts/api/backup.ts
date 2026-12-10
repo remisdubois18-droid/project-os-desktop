@@ -136,6 +136,14 @@ export const backupParams = {
     })
     .refine((p) => (p.output === undefined) === (p.destination === undefined), 'Indiquez à la fois la forme de la copie et son emplacement, ou ni l’un ni l’autre.')
     .refine((p) => p.overwrite === undefined || p.output === 'zip', 'Le remplacement ne vaut que pour une archive .zip.'),
+  /**
+   * Rejouer le diagnostic des pièces sur l'espace ouvert (mandat D-288, tranche x-b4, EXT-B4 partie sans Q9), par exemple
+   * après la restauration du « Dossier des documents » partagé par la DSI. **Lecture seule** : rien n'est écrit dans le dossier
+   * partagé, ni dans la base, ni au Journal. Même calcul qu'à la restauration (x-b1) ; pièces du partage = celles que la
+   * sauvegarde y range. Dossier partagé injoignable : `folder: 'unreachable'`, rien d'autre. Exige le droit de sauvegarder
+   * l'espace (`backup.create`, contrôlé par le gestionnaire). Opération longue du genre `inspect` (progression, annulation).
+   */
+  'backup.diagnoseDocuments': noParams,
   /** Sauvegardes automatiques créées avant migration dans l'espace ouvert (plus récentes d'abord). */
   'backup.listAutomatic': noParams,
   /**
@@ -292,6 +300,28 @@ export interface RestoredDocumentsDiagnostic {
   list: SharedDocumentProblem[];
   /** Nombre total de lignes (égal à `problems`) ; au-delà de `list.length`, l'écran dit « … et N autres ». */
   total: number;
+  /**
+   * Date de la sauvegarde du partage à demander (x-b4) : date ISO de création de la plus récente des pièces introuvables ou
+   * d'un autre contenu ; une sauvegarde du partage faite après elle couvre toutes ces pièces. Absente : aucune telle pièce.
+   */
+  requestFrom?: string;
+  /**
+   * Même PC (x-b4) : ce poste a déjà réglé un « Dossier des documents » partagé pour cet espace, alors que la sauvegarde
+   * contient ses documents ; à l'ouverture, les pièces sont lues dans ce dossier, pas dans l'espace restauré. Absent : non.
+   */
+  stationFolder?: true;
+}
+
+/** Dossier partagé vu par le rejeu : `none` aucun dossier réglé ; `unreachable` réglé mais injoignable ; `reachable` lu. */
+export type DocumentsReplayFolder = 'none' | 'unreachable' | 'reachable';
+
+/** Réponse de `backup.diagnoseDocuments` (x-b4). */
+export interface DocumentsReplay {
+  folder: DocumentsReplayFolder;
+  /** Moment du rejeu (ISO). */
+  checkedAt: string;
+  /** Diagnostic ; `null` quand le dossier partagé est injoignable (rien d'autre n'est dit). */
+  documents: RestoredDocumentsDiagnostic | null;
 }
 
 export interface RestoreResult {
@@ -532,6 +562,7 @@ export interface BackupResults {
   'backup.exportData': ExportResult;
   'backup.exportProjectDossier': ProjectDossierResult;
   'backup.verifyProjectDossier': ProjectDossierCheck;
+  'backup.diagnoseDocuments': DocumentsReplay;
   'backup.listAutomatic': AutomaticBackup[];
   'backup.checkDirectory': DirectoryCheck;
   'backup.progress': BackupProgress | null;
