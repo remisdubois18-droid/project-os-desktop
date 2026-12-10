@@ -127,13 +127,13 @@ describe('atelier — choix d’une réponse : extrait et point d’origine', ()
     expect(view.summaryPicks(texts).map((p) => p.answer)).toContain('« REPERE-ANONYME »');
   });
 
-  it('la source remise à la fenêtre : action seulement, libellé de l’extrait de la synthèse', () => {
+  it('la source remise à la fenêtre : action ou exigence (jamais une décision), libellé de l’extrait de la synthèse', () => {
     const source = panel.proposalSource('Atelier', view.summaryPicks(choice)[0]!);
     expect(source).toEqual({
       label: 'Sondage « Atelier » — « Option retenue »',
       excerpt: 'Sondage « Atelier », question « Option retenue » : « Atelier en mars » : 4 réponses sur 6 (67 %)',
       excerptLabel: 'Extrait source (synthèse du sondage)',
-      traits: ['action'],
+      natures: ['action', 'requirement'],
     });
   });
 });
@@ -204,7 +204,7 @@ describe('atelier — fenêtre des réunions réemployée (`ProposalDialog`, pro
   });
 
   it('avec `origin` : actions seulement, libellé de la synthèse, extrait prérempli', () => {
-    const html = render({ origin: { excerptLabel: 'Extrait source (synthèse du sondage)', traits: ['action'] } });
+    const html = render({ origin: { excerptLabel: 'Extrait source (synthèse du sondage)', natures: ['action', 'requirement'] } });
     expect(html).toContain('Extrait source (synthèse du sondage)');
     expect(html).not.toContain('note de réunion');
     expect(html).toMatch(/<option value="action"[^>]*>Action<\/option>/);
