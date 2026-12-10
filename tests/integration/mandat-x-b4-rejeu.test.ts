@@ -195,6 +195,18 @@ describe('x-b4 — rejouer le diagnostic des pièces depuis l’espace ouvert', 
     const e = await failure(app.call('backup.diagnoseDocuments'));
     expect(e?.code).toBe('FORBIDDEN');
     expect(hooks.hashed).toEqual([]);
+    // Même accordée nommément, la méthode exige encore le droit de sauvegarder l'espace (contrôle du gestionnaire).
+    await app.call('access.selectAccount', { accountId: owner.id });
+    const eve = await app.call('access.createAccount', { name: 'Ève' });
+    const only = await app.call('access.createRole', {
+      name: 'Rejeu seul',
+      permissions: [{ grant: { kind: 'capability', method: 'backup.diagnoseDocuments' }, scope: { kind: 'workspace' } }],
+    });
+    await app.call('access.assign', { accountId: eve.id, roleId: only.id, scope: { kind: 'workspace' } });
+    await app.call('access.selectAccount', { accountId: eve.id });
+    const e2 = await failure(app.call('backup.diagnoseDocuments'));
+    expect(e2?.code).toBe('FORBIDDEN');
+    expect(hooks.hashed).toEqual([]);
     await app.call('access.selectAccount', { accountId: owner.id });
     expect((await app.call('backup.diagnoseDocuments')).folder).toBe('reachable');
   });

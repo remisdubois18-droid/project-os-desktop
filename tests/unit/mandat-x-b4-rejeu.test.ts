@@ -155,6 +155,20 @@ describe('x-b4 — rejeu du diagnostic sur l’espace ouvert', () => {
     expect(documentsFolderOf(db)).toBe(folder);
   });
 
+  it('dossier changé pendant le rejeu (réglage du poste) : le rejeu ne remet pas l’ancien rattachement', async () => {
+    version({ id: 'pv', title: 'PV de recette', v: 1, at: '2026-11-02T09:00:00.000Z' });
+    attachDocumentsFolder(db, folder);
+    const other = join(root, 'nouveau-partage');
+    const { sha256File } = await import('../../src/backend/util/hash');
+    await replayDocumentsDiagnostic(db, workspace, {
+      hashFile: async (p) => {
+        attachDocumentsFolder(db, other);
+        return sha256File(p);
+      },
+    });
+    expect(documentsFolderOf(db)).toBe(other);
+  });
+
   it('annulation : le rejeu s’arrête, le rattachement reste celui de l’espace', async () => {
     for (let i = 0; i < 5; i++) version({ id: `d${i}`, title: `Pièce ${i}`, v: 1, at: '2026-12-01T10:00:00.000Z' });
     attachDocumentsFolder(db, folder);
