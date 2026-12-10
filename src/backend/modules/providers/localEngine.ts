@@ -7,8 +7,9 @@
  * ignorées dans l'application installée, où seul le moteur livré est admis (SEC-A-2).
  */
 import { fork, type ChildProcess } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { appendFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { LOCAL_STT_PASSAGES_SUFFIX } from '../../../core/contracts/api/recordings';
 import { LOCAL_STT_DEFAULT_TIMEOUT_MS, LOCAL_STT_MODEL_FILES, LOCAL_STT_VAD_FILE } from '../../../core/providers/localStt';
 import { appIsPackaged } from '../../app/packaged';
 
@@ -112,6 +113,22 @@ function workerEnv(job: Record<string, unknown>): NodeJS.ProcessEnv {
   return env;
 }
 
+/**
+ * Mandat D-288, rd-4g (RD-4g) : chaque passage rendu par le moteur (`{passage:{…}}`) est ajouté au relevé posé à côté du
+ * fichier de travail (`<son>` + `LOCAL_STT_PASSAGES_SUFFIX`), que `recordings.transcribe` lit si la transcription est annulée
+ * ou coupée, puis efface avec le fichier de travail. Une écriture impossible ne gêne jamais la transcription (rien de gardé).
+ */
+function keepPassage(job: Record<string, unknown>, p: unknown): void {
+  if (job.mode !== 'transcribe' || typeof job.wavPath !== 'string' || typeof p !== 'object' || p === null) return;
+  const { startMs, endMs, text } = p as Record<string, unknown>;
+  if (typeof startMs !== 'number' || typeof endMs !== 'number' || typeof text !== 'string' || !text.trim()) return;
+  try {
+    appendFileSync(job.wavPath + LOCAL_STT_PASSAGES_SUFFIX, `${JSON.stringify({ startMs, endMs, text })}\n`);
+  } catch {
+    /* relevé impossible : la transcription continue, aucune partielle ne sera gardée */
+  }
+}
+
 /** Lance le processus de travail et lit son protocole JSON sur la sortie standard. */
 function spawnWorker(job: Record<string, unknown>, timeoutMs: number, hooks: LocalSttHooks = {}): Promise<{ line: Record<string, unknown>; child: ChildProcess }> {
   return new Promise((resolve, reject) => {
@@ -145,6 +162,7 @@ function spawnWorker(job: Record<string, unknown>, timeoutMs: number, hooks: Loc
         try {
           const j = JSON.parse(line) as Record<string, unknown>;
           lastLine = j;
+          if (j.passage !== undefined) keepPassage(job, j.passage);
           const p = j.progress as { phase?: string; done?: number; of?: number } | undefined;
           if (p && hooks.progress && typeof p.done === 'number' && typeof p.of === 'number') {
             const phase = p.phase === 'loading' || p.phase === 'vad' || p.phase === 'transcribing' ? p.phase : null;
