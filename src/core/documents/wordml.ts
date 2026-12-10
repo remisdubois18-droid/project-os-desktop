@@ -1450,22 +1450,68 @@ function decodePrefix(raw: string, want: number, look: number): string {
 }
 
 /**
+ * Relance 4 (R1) : texte d'un `w:t` (ou `w:delText`) décodé sur au plus `want` caractères, par la même règle que `plainText` : enfants et
+ * caractères bruts examinés comptés (`want × 10` chacun). `cut` : il reste du texte non lu (l'appelant le dit par « … ») ; `work` :
+ * travail fait (enfants et caractères bruts examinés). Sortie identique à `innerText` quand le texte tient dans `want`.
+ */
+export function boundedElementText(t: XmlElement, want: number): { text: string; cut: boolean; work: number } {
+  let s = '';
+  let nodes = want * 10;
+  let raw = want * 10;
+  let work = 0;
+  let cut = false;
+  for (const n of t.children) {
+    if (s.length >= want || nodes <= 0 || raw <= 0) {
+      cut = true;
+      break;
+    }
+    nodes--;
+    work++;
+    if (n.type === 'text') {
+      const look = Math.min(n.raw.length, (want - s.length) * 10, raw);
+      raw -= look;
+      work += look;
+      if (look < n.raw.length) cut = true;
+      s += decodePrefix(n.raw, want - s.length, look);
+    } else if (n.type === 'raw' && n.raw.startsWith('<![CDATA[')) {
+      const body = n.raw.slice(9, -3);
+      const look = Math.min(body.length, want - s.length, raw);
+      raw -= look;
+      work += look;
+      if (look < body.length) cut = true;
+      s += body.slice(0, look);
+    }
+  }
+  if (s.length > want) {
+    s = s.slice(0, want);
+    cut = true;
+  }
+  return { text: s, cut, work };
+}
+
+/**
  * Texte d'un élément : `w:t` (et `w:delText` si demandé), tabulations en espace, paragraphes séparés par une espace. Bornes (relances 1,
  * 2 et 3) : chaque nœud parcouru, enfants d'un `w:t` compris, compte dans un budget de `max × 10` nœuds ; chaque caractère brut examiné
  * compte dans un budget de `max × 10` caractères ; arrêt dès `max` caractères lus ou l'un des budgets épuisé. Coût borné par appel,
  * quelle que soit la taille de l'élément ; l'appelant mémorise le résultat par cible (`readDocxReview`).
  */
-function plainText(e: XmlElement, deleted: boolean, max: number = NATIVE_REVIEW_LIMITS.text + 1): string {
+function plainText(e: XmlElement, deleted: boolean, max: number = NATIVE_REVIEW_LIMITS.text + 1, stats?: { work: number }): string {
   let s = '';
+  // Relance 4 (R3) : travail fait (nœuds parcourus, caractères bruts examinés), compté pour l'essai seulement.
+  const count = (n: number) => {
+    if (stats) stats.work += n;
+  };
   let budget = max * 10;
   let raw = max * 10;
   const spent = () => s.length >= max || budget < 0 || raw <= 0;
   const take = (t: XmlElement) => {
     for (const n of t.children) {
       if (s.length >= max || --budget < 0 || raw <= 0) return;
+      count(1);
       if (n.type === 'text') {
         const look = Math.min(n.raw.length, (max - s.length) * 10, raw);
         raw -= look;
+        count(look);
         s += decodePrefix(n.raw, max - s.length, look);
       } else if (n.type === 'raw' && n.raw.startsWith('<![CDATA[')) {
         const look = Math.min(n.raw.length, max - s.length + 12, raw);
@@ -1477,6 +1523,7 @@ function plainText(e: XmlElement, deleted: boolean, max: number = NATIVE_REVIEW_
   const visit = (x: XmlElement) => {
     for (const c of x.children) {
       if (spent() || --budget < 0) return;
+      count(1);
       if (c.type !== 'element') continue;
       if (c.name === 'w:t' || (deleted && c.name === 'w:delText')) take(c);
       else if (c.name === 'w:tab') s += ' ';
@@ -1496,8 +1543,10 @@ export interface DocxReview {
   comments: NativeComment[];
   revisions: NativeRevision[];
   omitted: { comments: number; revisions: number };
-  /** Relance 3 (A1) : nombre de lectures du texte d'une cible ; la mémoire par cible en fait une borne (une cible lue une fois). */
+  /** Relance 3 : nombre de lectures du texte d'une cible (une cible lue une fois : la mémoire est une économie). Pour les essais. */
   textReads: number;
+  /** Relance 4 (R3) : travail fait (nœuds parcourus et caractères bruts examinés par les lectures de texte). Pour les essais. */
+  work: number;
 }
 
 /**
@@ -1510,16 +1559,17 @@ export function readDocxReview(body: NativeBody, comments: XmlDocument | null): 
   const revisions: NativeRevision[] = [];
   let omittedRevisions = 0;
   const firstBlock = new Map<string, number>();
-  // Relances 2 et 3 : texte mémorisé par cible. C'est une borne, pas une économie : des milliers de révisions visant une même cible
-  // (2 000 `w:pPrChange` sur un paragraphe) ne la relisent pas ; chaque lecture reste, elle, bornée par `plainText`.
+  // Relances 2 à 4 : texte mémorisé par cible. C'est une économie, pas une borne : chaque lecture est bornée par `plainText` (relance 3) ;
+  // la mémoire évite seulement de relire une cible visée par des milliers de révisions (2 000 `w:pPrChange` sur un paragraphe).
   let textReads = 0;
+  const stats = { work: 0 };
   const memo = [new Map<XmlElement, string>(), new Map<XmlElement, string>()] as const;
   const textOf = (target: XmlElement, deleted: boolean): string => {
     const m = memo[deleted ? 1 : 0];
     let t = m.get(target);
     if (t === undefined) {
       textReads++;
-      t = oneLine(plainText(target, deleted));
+      t = oneLine(plainText(target, deleted, undefined, stats));
       m.set(target, t);
     }
     return t;
@@ -1564,7 +1614,12 @@ export function readDocxReview(body: NativeBody, comments: XmlDocument | null): 
         opened--;
       }
     }
-    else if (opened > 0 && (e.name === 'w:t' || e.name === 'w:delText')) append(innerText(e));
+    else if (opened > 0 && (e.name === 'w:t' || e.name === 'w:delText')) {
+      // Relance 4 (R1) : préfixe borné (un passage n'en garde que `passage × 4` caractères) ; « … » si le texte a été coupé.
+      const read = boundedElementText(e, NATIVE_REVIEW_LIMITS.passage * 4);
+      stats.work += read.work;
+      append(read.cut ? `${read.text}…` : read.text);
+    }
     else if (opened > 0 && e.name === 'w:tab') append(' ');
     // Contenu de remplacement (`mc:Fallback`) : même zone de texte écrite une seconde fois par Word ; lu une seule fois.
     for (const c of elements(e)) if (c.name !== 'mc:Fallback') visit(c, e, parent, block);
@@ -1611,7 +1666,7 @@ export function readDocxReview(body: NativeBody, comments: XmlDocument | null): 
       }
     }
   }
-  return { comments: listed, revisions, omitted: { comments: omittedComments, revisions: omittedRevisions }, textReads };
+  return { comments: listed, revisions, omitted: { comments: omittedComments, revisions: omittedRevisions }, textReads, work: stats.work };
 }
 
 /**
@@ -1670,7 +1725,8 @@ function fieldPiece(instr: string): NativeRunningPiece | null {
 /**
  * Lignes d'un en-tête ou d'un pied de page (`w:hdr`, `w:ftr`) : une par paragraphe non vide (tableaux compris), texte des valeurs
  * rendues (contrôles de contenu), champs de numéro de page lus comme tels (résultat en cache ignoré), autres champs par leur
- * résultat ; texte supprimé en révision, images et objets ignorés. Fonction pure, bornée (`RUNNING_LIMITS`).
+ * résultat ; texte supprimé en révision, images et objets ignorés. Fonction pure, bornée en taille (`RUNNING_LIMITS`) et en coût
+ * (relance 4 : chaque `w:t` décodé sur un préfixe borné, `boundedElementText`).
  */
 export function readRunningText(doc: XmlDocument): NativeRunningPiece[][] {
   const root = rootElement(doc);
@@ -1681,12 +1737,12 @@ export function readRunningText(doc: XmlDocument): NativeRunningPiece[][] {
     const line: NativeRunningPiece[] = [];
     // Caractères de la ligne : texte, plus un par numéro de page (une suite de champs reste bornée).
     let chars = 0;
-    const text = (t: string) => {
-      if (t === '' || chars >= RUNNING_LIMITS.chars) return;
+    const text = (t: string, cut = false) => {
+      if ((t === '' && !cut) || chars >= RUNNING_LIMITS.chars) return;
       const room = RUNNING_LIMITS.chars - chars;
       // Coupe dite par « … », comptée dans la borne (tabulation pour quatre) : la ligne tient dans `RUNNING_LIMITS.chars`, l'impression
       // ne la recoupe pas.
-      const kept = runningTextWeight(t) > room ? `${runningPrefix(t, room - 1)}…` : t;
+      const kept = cut || runningTextWeight(t) > room ? `${runningPrefix(t, room - 1)}…` : t;
       chars += runningTextWeight(kept);
       const last = line[line.length - 1];
       if (last && last.kind === 'text') last.text += kept;
@@ -1734,7 +1790,11 @@ export function readRunningText(doc: XmlDocument): NativeRunningPiece[][] {
           const f = fields[fields.length - 1];
           if (f && f.phase === 'instr' && f.instr.length < 1000) f.instr += innerText(c);
         } else if (c.name === 'w:t') {
-          if (hiding === 0) text(innerText(c));
+          if (hiding === 0 && chars < RUNNING_LIMITS.chars) {
+            // Relance 4 (R1) : préfixe borné (de quoi remplir la ligne, plus un pour savoir s'il faut couper) ; « … » si coupé.
+            const read = boundedElementText(c, RUNNING_LIMITS.chars - chars + 1);
+            text(read.text, read.cut);
+          }
         } else if (c.name === 'w:br' || c.name === 'w:cr') {
           if (hiding === 0) text(' ');
         } else if (c.name === 'w:tab' || c.name === 'w:ptab') {
