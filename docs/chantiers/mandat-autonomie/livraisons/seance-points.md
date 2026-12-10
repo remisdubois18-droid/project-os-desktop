@@ -90,6 +90,14 @@ touché. Aucune bibliothèque nouvelle. Aucune feuille de style touchée.
   `mandat-l3-4-situation-31`, `mandat-l3-4b-edition-diffusee`, `bao-7-diaporama`, `bao-7-meteo`, `b1-visionneuse` : **29 réussis,
   1 ignoré** (`b1-visionneuse` « LibreOffice absent », à lancer avec sa variable, branche existante).
 - `npm run typecheck` vert ; `npm run lint:boundaries` « conformes » ; `npm run lint:overlaps` « aucun chevauchement trouvé ».
+- **Relance 1, rejoué sur la tête de code `a3edf1a7f737f2eaf2febab30337ec091d577c70`** (après fusion de `origin/claude/mandat-autonomie-cp`) :
+  - unit-web `mandat-seance-points` **19/19** ;
+  - voisins unit et unit-web (mêmes familles, plus `mandat-seance-points`) : 44 fichiers, **472/472** ; essais unit-web citant les
+    guides : 12 fichiers, **163/163** ;
+  - **tout `tests/unit/`** : 788 fichiers réussis, 2 ignorés ; **11 635 essais réussis, 49 ignorés, aucun échec** ;
+  - intégration voisine : 13 fichiers, **95/95** ;
+  - e2e (application reconstruite, mêmes 14 fichiers que ci-dessus) : **29 réussis, 1 ignoré** (le même cas « LibreOffice absent ») ;
+  - `npm run typecheck` vert ; `lint:boundaries` « conformes » ; `lint:overlaps` « aucun chevauchement trouvé ».
 
 ## Mutations (une à la fois, essai rouge, puis restauration)
 
@@ -113,9 +121,9 @@ touché. Aucune bibliothèque nouvelle. Aucune feuille de style touchée.
 - `912095c55935c94e46e1e3f2d278834d8c792be1` — étape 3 (E1, e2e, guide).
 - `6ecdaf0b3b160f89354cdf4916cb6f82c8567a9c` — note de livraison.
 - `81fd130f51ccc51e3287d42f71a36b2f2cc03f40` — reprise après relecture indépendante.
-- Relance 1 : `b3e4548dc` (fusion de `origin/claude/mandat-autonomie-cp`, hash complet ci-dessous) ;
+- Relance 1 : `b3e4548dc5f2694551e07884b1295532b4d47b53` (fusion de `origin/claude/mandat-autonomie-cp`) ;
   `fad2562109b8ab8b905227eef9bdb86d9b3c8af6` — R1 ; `8d181fe824d559b1db0823424b7572a171bfcee2` — R3 et R2 (guide) ;
-  `a3edf1a7f737f2eaf2febab30337ec091d577c70` — R4 ; puis le commit de cette note (tête donnée dans le message de fin).
+  `a3edf1a7f737f2eaf2febab30337ec091d577c70` — R4 ; `6e4a825702b66dc682d49a377f25ae5caafd0b75` puis le commit final de cette note (tête donnée dans le message de fin).
 
 ## Reprise après relecture indépendante (agent en lecture seule, sans mes conclusions)
 
