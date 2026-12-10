@@ -766,8 +766,11 @@ export interface NativeDocument {
   footer?: NativeRunningText;
 }
 
-/** D-288 (Doc-I, ajout) — bornes de la lecture des annotations : éléments listés par sorte, caractères d'un texte (au-delà : « … »). */
-export const NATIVE_REVIEW_LIMITS = { items: 2000, text: 2000, passage: 300 } as const;
+/**
+ * D-288 (Doc-I, ajout) — bornes de la lecture des annotations : éléments listés par sorte, caractères d'un texte, d'un passage et
+ * (relance 1) d'un auteur, d'une date ou d'un identifiant (au-delà : « … »).
+ */
+export const NATIVE_REVIEW_LIMITS = { items: 2000, text: 2000, passage: 300, name: 200 } as const;
 
 /** D-288 (Doc-I, ajout) — commentaire de relecture d'un document Word, lu par `documents.readNative`. */
 export interface NativeComment {
