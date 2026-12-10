@@ -8,7 +8,6 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { phasesMethod } from '../../src/core/methods/builtin';
-import { VISAS_CLOSE, VISAS_WITHDRAW } from '../../src/renderer/features/docreviews/visa-model';
 import { p, writeDocx } from '../fixtures/documents/docx-builder';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
@@ -25,6 +24,9 @@ beforeEach(async () => {
 afterEach(() => env.cleanup());
 
 const KEY = 'user.suites_libelles';
+/** Boutons de l'écran (`VISAS_CLOSE`, `VISAS_WITHDRAW` de `visa-model.ts`), écrits ici en clair : l'essai d'intégration n'importe pas l'écran. */
+const VISAS_CLOSE = 'Clore le circuit';
+const VISAS_WITHDRAW = 'Retirer le circuit';
 const refus = (x: Promise<unknown>): Promise<Refus> => x.then(() => { throw new Error('appel accepté'); }, (e: Refus) => e);
 
 function methode(): MethodDefinition {
