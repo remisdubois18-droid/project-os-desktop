@@ -473,10 +473,10 @@ export const coreParams = {
     person: shortText(200).nullable(),
     accountId: idSchema.nullable().optional(),
     /**
-     * Absence datée du titulaire (mandat D-288, j4a ; D-297), ajout seul. `{ from, to, holder, delegates }` la déclare (dates
-     * `AAAA-MM-JJ`, bornes comprises) : `holder` et `delegates` sont le titulaire et les délégataires prévus **tels que l'appelant les
-     * voit** (`delegatesAt`, règle unique) ; le poste d'origine les contrôle (jamais un délégataire choisi), puis ils voyagent avec
-     * l'opération (relance 1, C1 à C3). `{ withdraw }` la marque retirée. L'appel n'écrit que l'absence : `person` est le titulaire actuel.
+     * Absence datée du titulaire (mandat D-288, j4a ; D-297), ajout seul. `{ from, to }` la déclare (dates `AAAA-MM-JJ`, bornes
+     * comprises) ; `{ withdraw }` la marque retirée. L'appel n'écrit que l'absence : `person` est le titulaire actuel. Depuis
+     * jalons-suites, c'est `absenceRecord` (calculé au poste d'origine) qui fait foi : `holder` et `delegates`, facultatifs, sont ce que
+     * l'appelant voit, seulement comparés (différents : refus) ; une opération d'avant, qui ne porte qu'eux, est rejouée avec eux.
      */
     absence: z
       .union([
