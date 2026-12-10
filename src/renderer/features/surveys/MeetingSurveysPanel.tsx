@@ -125,9 +125,12 @@ export function proposalSource(surveyTitle: string, pick: SummaryPick): SurveyPr
   return { label: `Sondage « ${surveyTitle} » — « ${pick.question} »`, excerpt: summaryExcerpt(surveyTitle, pick), excerptLabel: SUMMARY_EXCERPT_LABEL, traits: ['action'] };
 }
 
-/** Le geste existe-t-il ? Sondage **clos**, et geste offert par l'écran de la réunion (droit de proposer, réunion modifiable). */
-export function proposeGate(input: { survey: Pick<SurveyListEntry, 'state'>; offered: boolean }): boolean {
-  return input.offered && input.survey.state === 'closed';
+/**
+ * Le geste existe-t-il ? Sondage **clos**, synthèse lisible par le compte, et geste offert par l'écran de la réunion (droit de
+ * proposer, réunion modifiable).
+ */
+export function proposeGate(input: { survey: Pick<SurveyListEntry, 'state'>; offered: boolean; canReadResults: boolean }): boolean {
+  return input.offered && input.canReadResults && input.survey.state === 'closed';
 }
 
 /** Geste offert par l'écran de la réunion, s'il l'est. */
@@ -405,6 +408,7 @@ export function MeetingSurveysPanel({ ctx }: { ctx: MeetingPanelContext }) {
       write: (await permissionFor('survey.create', projectId)) === 'yes',
       responses: (await permissionFor('survey.responses', projectId)) === 'yes',
       saveDraft: (await permissionFor('meetings.saveMinutesDraft', projectId)) === 'yes',
+      results: (await permissionFor('survey.results', projectId)) === 'yes',
     }),
     [projectId],
   );
@@ -439,7 +443,7 @@ export function MeetingSurveysPanel({ ctx }: { ctx: MeetingPanelContext }) {
               minutes={minutesGate({ survey: s, hasDraft, canSaveDraft, canReadResponses, editable: ctx.editable })}
               onEnter={(present) => setDialog({ kind: 'entry', surveyId: s.id, present })}
               onAdd={() => setDialog({ kind: 'add', surveyId: s.id })}
-              onPropose={propose && proposeGate({ survey: s, offered: ctx.editable }) ? () => setDialog({ kind: 'propose', survey: s }) : undefined}
+              onPropose={propose && proposeGate({ survey: s, offered: ctx.editable, canReadResults: rights.data?.results === true }) ? () => setDialog({ kind: 'propose', survey: s }) : undefined}
             />
           ))}
         </ul>
