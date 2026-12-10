@@ -74,9 +74,12 @@ describe('Commentaires et révisions d’un DOCX reçu, à l’écran', () => {
   it('relance 1 (m2, m6) : refus de l’export PDF dit d’avance (passage verrouillé, en-tête révisé) ; section étiquetée', () => {
     const header = { part: 'word/header1.xml', lines: [[{ kind: 'text' as const, text: 'Portail agents' }]] };
     const locked = visible(renderToStaticMarkup(createElement(NativeReviewNotes, { doc: { header, blocks: [{ kind: 'locked', reason: 'commentaire de relecture', preview: '' }] } })));
-    expect(locked).toContain('L’export PDF de Project OS est refusé pour cette version : un passage est verrouillé (commentaire de relecture).');
+    expect(locked).toContain('L’export PDF de Project OS est refusé : cette version contient un passage que Project OS n’imprime pas fidèlement (commentaire de relecture).');
     expect(locked).not.toContain('Imprimés sur chaque page');
-    expect(pdfRefusal({ header: { ...header, revised: true } })).toMatch(/l’en-tête ou le pied de page porte une révision non acceptée/);
+    expect(pdfRefusal({ header: { ...header, revised: true } })).toMatch(/cette version porte une révision non acceptée dans son en-tête ou son pied de page/);
+    // Relance 2 (R3) : même règle que le service (`nativePdfObstacle`), aucune seconde copie dans l'écran.
+    expect(reviewSource).toContain('nativePdfObstacle(doc.blocks ?? [],');
+    expect(reviewSource).not.toMatch(/b\.kind === 'locked'/);
     expect(pdfRefusal({ header, blocks: [{ kind: 'title', text: 'T', links: [] }] })).toBeNull();
     expect(html(annotated)).toMatch(/^<section [^>]*aria-label="Commentaires, révisions, en-tête et pied de page du fichier"/);
   });
@@ -93,6 +96,16 @@ describe('Commentaires et révisions d’un DOCX reçu, à l’écran', () => {
     // Branchement : version montrée, intacte, .docx seulement ; lecture par la seule `documents.readNative`.
     expect(documentViewSource).toContain('{version && version.intact && /\\.docx$/i.test(version.fileName) && <NativeReviewSection documentId={documentId} versionId={version.id}');
     expect(reviewSource.match(/call\('documents\.[a-zA-Z]+'/g)).toEqual(["call('documents.readNative'"]);
+  });
+
+  it('relance 2 (R3) : bouton du PDF nommé selon l’endroit — éditeur, ou ligne de la version sur la page', () => {
+    const header = { part: 'word/header1.xml', lines: [[{ kind: 'text' as const, text: 'Portail agents' }]] };
+    const editor = visible(renderToStaticMarkup(createElement(NativeReviewNotes, { doc: { header } })));
+    expect(editor).toContain('Imprimés sur chaque page par l’export PDF de Project OS (« Exporter en PDF… » dans cet éditeur, ou « PDF sans LibreOffice… » sur la ligne d’une version).');
+    const base: NativeDocument = { documentId: 'd', versionId: 'v', version: 2, latestVersion: 2, fileName: 'n.docx', title: 'N', editable: true, refusal: null, blocks: [], header };
+    const pageText = visible(renderToStaticMarkup(createElement(NativeReviewResult, { doc: base })));
+    expect(pageText).toContain('Imprimés sur chaque page par l’export PDF de Project OS (« PDF sans LibreOffice… » sur la ligne de la version).');
+    expect(pageText).not.toContain('dans cet éditeur');
   });
 
   it('l’éditeur montre la liste pour un document Word lisible, en lecture comme en saisie (pas pour une présentation ni un classeur)', () => {
