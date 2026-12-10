@@ -13,7 +13,7 @@
 import { describe, expect, it } from 'vitest';
 import { NATIVE_REVIEW_LIMITS } from '../../src/core/contracts/api/documents';
 import { nativePrintDocument, printHtml } from '../../src/core/documents/print-html';
-import { readDocxReview, readNativeBody, readRunningText, RUNNING_LIMITS } from '../../src/core/documents/wordml';
+import { readDocxReview, readNativeBody, readRunningText, RUNNING_LIMITS, runningTextWeight } from '../../src/core/documents/wordml';
 import { parseXml } from '../../src/core/documents/xml';
 import { commentsXml, documentXml } from '../fixtures/documents/docx-builder';
 
@@ -93,6 +93,25 @@ describe('Bornes de l’en-tête alignées entre lecture et impression (R2)', ()
     expect(piece).toEqual({ kind: 'text', text: `${'a'.repeat(199)}…` });
     const html = printHtml(nativePrintDocument('Note', [], 'f', { header: lines }));
     expect(html).toContain(`"${'a'.repeat(199)}…"`);
+  });
+
+  it('relance 2 (A1) : « Projet », tabulation, 300 caractères : tabulation comptée pour quatre, « … » gardé à l’impression', () => {
+    const lines = readRunningText(parseXml(`<w:hdr ${NS}><w:p><w:r><w:t>Projet</w:t><w:tab/><w:t>${'b'.repeat(300)}</w:t></w:r></w:p></w:hdr>`));
+    const text = (lines[0]![0] as { text: string }).text;
+    expect(runningTextWeight(text)).toBe(RUNNING_LIMITS.chars);
+    expect(text.endsWith('b…')).toBe(true);
+    const html = printHtml(nativePrintDocument('Note', [], 'f', { header: lines }));
+    expect(html).toContain(`"Projet    ${'b'.repeat(189)}…"`);
+  });
+
+  it('relance 2 (A2) : six lignes dont la 5ᵉ fait 199 caractères : place du « … » réservée, l’impression ne refuse pas', () => {
+    const para = (t: string) => `<w:p><w:r><w:t>${t}</w:t></w:r></w:p>`;
+    const lines = readRunningText(parseXml(`<w:hdr ${NS}>${['L1', 'L2', 'L3', 'L4', 'c'.repeat(199), 'L6'].map(para).join('')}</w:hdr>`));
+    expect(lines).toHaveLength(RUNNING_LIMITS.lines);
+    const fifth = (lines[4]![0] as { text: string }).text;
+    expect(fifth).toBe(`${'c'.repeat(198)} …`);
+    expect(runningTextWeight(fifth)).toBeLessThanOrEqual(RUNNING_LIMITS.chars);
+    expect(() => printHtml(nativePrintDocument('Note', [], 'f', { header: lines }))).not.toThrow();
   });
 
   it('morceau de plus de 200 caractères à l’impression : refus dit, jamais coupé en silence', () => {
