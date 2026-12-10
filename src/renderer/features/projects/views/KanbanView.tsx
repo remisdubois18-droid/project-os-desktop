@@ -120,6 +120,14 @@ const FOLDED_TRACK = '48px';
 /** Colonne du tableau avec les cartes terminées du tableau (elles ne comptent pas dans la limite, D3). */
 type DoneColumn = ViewColumn & { done: ReadonlySet<string> };
 
+/** kanban-focus (CH-363) : annonce d'une touche Alt + flèche ignorée tant que le geste précédent n'est pas revenu dans la liste. */
+const KEY_BUSY = 'Déplacement en cours : réessayez dans un instant.';
+
+/** Identifiant de la carte qui contient cet élément (`null` hors carte). */
+function cardIdOf(el: EventTarget | Element | null): string | null {
+  return el instanceof HTMLElement ? (el.closest<HTMLElement>('.kanban-card')?.dataset.itemId ?? null) : null;
+}
+
 export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) {
   const def = ctx.method.definition;
   // Copie partielle (L5-3b), projet clôturé ou archivé : lecture seule — ni glisser-déposer, ni clavier, ni ajout, pas d'appel
@@ -291,9 +299,9 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
    * kanban-focus (CH-363) : au retour d'une écriture, le focus en attente n'est reposé sur la carte du geste que si la personne n'a pas
    * choisi une autre carte entre-temps (sinon le prochain rendu lui reprendrait ce choix, et la touche suivante partirait de l'ancienne carte).
    */
-  const claimFocus = (id: string) => {
-    const chosen = document.activeElement instanceof HTMLElement ? document.activeElement.closest<HTMLElement>('.kanban-card') : null;
-    if (chosen && chosen.dataset.itemId !== id) {
+  const claimFocus = (id: string, from: string = id) => {
+    const chosen = cardIdOf(document.activeElement);
+    if (chosen !== null && chosen !== id && chosen !== from) {
       if (pendingFocus.current?.id === id) pendingFocus.current = null;
       return;
     }
@@ -610,7 +618,11 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     if (!direction) return;
     e.preventDefault();
     byKeyboard.current = true;
-    if (keyLock.current && keyLock.current.items === ctx.items && Date.now() < keyLock.current.until) return;
+    if (keyLock.current && keyLock.current.items === ctx.items && Date.now() < keyLock.current.until) {
+      // kanban-focus R2 : la touche reste ignorée (elle partirait de l'ancien ordre), mais elle n'est plus perdue en silence.
+      setLive(KEY_BUSY);
+      return;
+    }
     const label = columns.find((c) => c.cards.some((x) => x.id === item.id))?.label ?? '';
     try {
       const openColumns = shownColumns.filter((c) => !foldedNow.has(c.key));
@@ -1099,8 +1111,8 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
         // kanban-focus (CH-363) : la personne place le focus sur une autre carte ; le focus en attente du geste précédent est abandonné,
         // sinon le prochain rendu le rendrait à l'ancienne carte et la touche suivante partirait d'elle.
         const pending = pendingFocus.current;
-        const target = (e.target as HTMLElement).closest<HTMLElement>('.kanban-card');
-        if (pending && target && target.dataset.itemId !== pending.id) pendingFocus.current = null;
+        const target = cardIdOf(e.target);
+        if (pending && target !== null && target !== pending.id) pendingFocus.current = null;
       }}
       onKeyDown={(e) => {
         // Les touches « f » et « x » du filtre (TL3) restent servies : mon gestionnaire s'ajoute au sien, il ne le remplace pas.
