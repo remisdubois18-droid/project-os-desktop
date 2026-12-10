@@ -736,7 +736,7 @@ export class PhaseService {
     if (!sent && call.operationId !== null && !(call.depth === 0 && call.method === 'phases.assignRole')) {
       throw new PosError('VALIDATION', 'Titulaire et délégataires de l’absence à fournir pour un appel interne : rien n’a été appliqué.');
     }
-    // Lectures sans phrase propre : un refus du service ici (projet ou méthode introuvable) est laissée à la transaction, qui refuse après le
+    // Lectures sans phrase propre : un refus du service ici (projet ou méthode introuvable) est laissé à la transaction, qui refuse après le
     // contrôle des droits avec ses phrases d'avant.
     let expected: AbsenceRecord;
     try {
@@ -849,7 +849,10 @@ export class PhaseService {
         const staleDelegates = [sentRecord?.delegates, absence.delegates].some(
           (sent) => sent !== undefined && !sameDelegates(sent.map((d) => ({ ...d, person: d.person ?? null, accountId: d.accountId ?? null })), delegates),
         );
-        if (staleHolder || staleDelegates) {
+        if (staleHolder) {
+          throw new PosError('CONFLICT', `Le titulaire du rôle « ${methodLabel} » a changé depuis l’ouverture de la fenêtre (${holder.person}) : rouvrez-la pour voir la personne à jour.`);
+        }
+        if (staleDelegates) {
           throw new PosError('CONFLICT', 'Les délégataires prévus ont changé depuis l’ouverture de la fenêtre : rouvrez-la pour voir les personnes à jour.');
         }
         const twin = list.find((a) => !a.withdrawnAt && a.from === absence.from && a.to === absence.to && a.holder.person === holder.person && (a.holder.accountId ?? null) === holder.accountId);
