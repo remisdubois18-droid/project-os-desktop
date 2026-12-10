@@ -17,8 +17,10 @@
  * - les jalons d'étape (`phases.overview`) ne sont pas des éléments : jamais déplacés (question 3 au propriétaire).
  */
 import { planSuccessorShift, shifted, SHIFT_MAX, type KeptReason, type ShiftLink, type ShiftTask } from '../domain/successor-shift';
-import type { WorkCalendar } from '../domain/workdays';
-import type { ImpactValue } from './impacts';
+import type { FieldValue } from '../contracts/entities';
+import { countWorkdays, type WorkCalendar } from '../domain/workdays';
+import type { ChangeStatus, ImpactValue } from './impacts';
+import { budgetReportAmount, envelopeRaiseOf, savingAmount, type EnvelopeRaise } from './report-budget';
 
 export { SHIFT_MAX as REPORT_MAX };
 
@@ -144,4 +146,191 @@ export function planChangeReport(a: ReportInput): ReportPlan {
   // 3. Borne sur le total du report.
   if (steps.size > max) return { status: 'too_many', max };
   return { status: 'ok', days: n.days, steps: [...steps.values()], kept: kept.filter((k) => !steps.has(k.id)) };
+}
+
+/* ------------------------------------------------ Comparer deux options d'une demande urgente (mandat D-288, tranche s21-options : S21 ; UC-15, UC-16) */
+
+/**
+ * Rôle qui approuve une option, tel que l'écran l'a lu par la **règle existante** (matrice RACI, lettre « A » : `computeRaciMatrix`, jamais recopiée
+ * ici) : `named` (personnes nommées), `none` (aucun « A » pour cette demande), `not_covered` (la matrice ne couvre pas ce type de demande),
+ * `unread` (liens non lus pour ce compte).
+ */
+export type OptionApprover = { kind: 'named'; names: string[] } | { kind: 'none' } | { kind: 'not_covered' } | { kind: 'unread' };
+
+/** Une option : une demande de changement du projet (ses impacts, ses éléments concernés, son statut lu de la décision existante). */
+export interface OptionInput {
+  id: string;
+  ref: string;
+  title: string;
+  status: ChangeStatus;
+  delay: ImpactValue;
+  cost: ImpactValue;
+  /** Éléments concernés (liens `changes.affects`). */
+  affected: readonly string[];
+  approver: OptionApprover;
+}
+
+export interface CompareInput extends Omit<ReportInput, 'approved' | 'delay' | 'affected'> {
+  options: readonly [OptionInput, OptionInput];
+  /**
+   * Budget, comme l'aperçu du report au budget le lit : nombre de types de ligne qui suivent le prévu, champ d'enveloppe et sa valeur (fiche du
+   * projet déjà chargée, jamais `finance.budget`, D-267), droit `projects.update` lu.
+   */
+  budget: { lineTypes: number; envelopeField: string | null; envelopeValue: FieldValue | undefined; canRaise: boolean };
+}
+
+/** Ce qui manque pour décider d'une option, dans l'ordre : délai, coût, rôle qui approuve. */
+export type OptionMissing =
+  | 'delay_unset'
+  | 'delay_unrated'
+  | 'delay_not_integer'
+  | 'no_affected'
+  | 'no_calendar'
+  | 'plan_refused'
+  | 'cost_unset'
+  | 'cost_unrated'
+  | 'no_line_type'
+  | 'approver'
+  | 'approver_unread';
+
+/** Effet au budget d'une option si elle était approuvée : hausse (ligne nouvelle, enveloppe), économie (jamais une ligne), ou rien. */
+export type OptionBudget =
+  | { kind: 'raise'; amount: number; lineTypes: number; envelope: EnvelopeRaise }
+  | { kind: 'saving'; amount: number }
+  | { kind: 'none'; status: 'unset' | 'unrated' | 'zero' };
+
+/** Fin du projet (fin la plus tardive des éléments datés non annulés) avant et après l'option ; `days` en jours de travail de l'équipe. */
+export interface OptionEnd {
+  before: string | null;
+  after: string | null;
+  days: number | null;
+}
+
+/** Décision d'une option, lue du statut de la demande (transition existante) : jamais prise ici. */
+/**
+ * `other_approved` : demande encore en attente alors que l'autre option est approuvée. La paire n'étant pas gardée, rien ne prouve qu'elles
+ * soient deux options d'une même demande : la page le dit au conditionnel, jamais « non retenue » (relance 1, R2).
+ */
+export type OptionDecision = 'open' | 'retained' | 'not_retained' | 'other_approved' | 'unknown';
+
+export interface OptionComparison {
+  id: string;
+  ref: string;
+  title: string;
+  status: ChangeStatus;
+  decision: OptionDecision;
+  /** Plan du report si l'option était approuvée : `planChangeReport` tel quel (mêmes chiffres que l'aperçu seul). */
+  plan: ReportPlan;
+  /** Jalons repoussés (éléments jalons du plan). */
+  milestones: ReportStep[];
+  end: OptionEnd;
+  budget: OptionBudget;
+  approver: OptionApprover;
+  missing: OptionMissing[];
+}
+
+export type OptionsDecision =
+  | { kind: 'open' }
+  | { kind: 'retained'; retained: string; other: string; otherTraced: boolean }
+  | { kind: 'both' }
+  | { kind: 'neither' };
+
+export interface OptionsComparison {
+  options: [OptionComparison, OptionComparison];
+  decision: OptionsDecision;
+}
+
+/** Fin la plus tardive des éléments datés non annulés, les dates de `moved` remplaçant les leurs. */
+function projectEnd(tasks: readonly ShiftTask[], moved: ReadonlyMap<string, string>): string | null {
+  let end: string | null = null;
+  for (const t of tasks) {
+    if (t.category === 'cancelled' || !dated(t)) continue;
+    const e = moved.get(t.id) ?? (t.start <= t.end ? t.end : t.start);
+    if (end === null || e > end) end = e;
+  }
+  return end;
+}
+
+function optionEnd(tasks: readonly ShiftTask[], plan: ReportPlan, cal: WorkCalendar | null): OptionEnd {
+  const before = projectEnd(tasks, new Map());
+  if (before === null) return { before, after: null, days: null };
+  if (plan.status === 'zero' || plan.status === 'negative') return { before, after: before, days: 0 };
+  if (plan.status !== 'ok' || cal === null) return { before, after: null, days: null };
+  const after = projectEnd(tasks, new Map(plan.steps.map((s) => [s.id, s.end])));
+  if (after === null || after <= before) return { before, after: before, days: 0 };
+  // Un élément repoussé sur un jour travaillé de sa personne seule (samedi) déplace la fin sans jour de l'équipe : la date est dite quand même.
+  return { before, after, days: countWorkdays(cal, before, after) - countWorkdays(cal, before, before) };
+}
+
+function optionBudget(cost: ImpactValue, b: CompareInput['budget']): OptionBudget {
+  const a = budgetReportAmount(true, cost);
+  // Budget qui ne suit pas le prévu : l'aperçu seul ne propose rien (`budgetPreviewOf` rend `null`), l'enveloppe ne bouge pas.
+  if (a.ok) return { kind: 'raise', amount: a.amount, lineTypes: b.lineTypes, envelope: b.lineTypes === 0 ? { kind: 'nothing' } : envelopeRaiseOf(b.envelopeField, b.envelopeValue, a.amount, b.canRaise) };
+  const saving = savingAmount(true, cost);
+  if (saving !== null) return { kind: 'saving', amount: saving };
+  return { kind: 'none', status: a.status === 'unset' || a.status === 'unrated' ? a.status : 'zero' };
+}
+
+function optionMissing(o: OptionInput, plan: ReportPlan, budget: OptionBudget): OptionMissing[] {
+  const out: OptionMissing[] = [];
+  if (plan.status === 'unset') out.push('delay_unset');
+  else if (plan.status === 'unrated') out.push('delay_unrated');
+  else if (plan.status === 'not_integer') out.push('delay_not_integer');
+  else if (plan.status === 'no_affected') out.push('no_affected');
+  else if (plan.status === 'no_calendar') out.push('no_calendar');
+  else if (plan.status === 'cycle' || plan.status === 'too_many') out.push('plan_refused');
+  if (budget.kind === 'none' && budget.status === 'unset') out.push('cost_unset');
+  else if (budget.kind === 'none' && budget.status === 'unrated') out.push('cost_unrated');
+  else if (budget.kind === 'raise' && budget.lineTypes === 0) out.push('no_line_type');
+  if (o.approver.kind === 'unread') out.push('approver_unread');
+  else if (o.approver.kind !== 'named') out.push('approver');
+  return out;
+}
+
+function optionsDecision(a: OptionInput, b: OptionInput): OptionsDecision {
+  const ra = a.status === 'approved';
+  const rb = b.status === 'approved';
+  if (ra && rb) return { kind: 'both' };
+  if (ra) return { kind: 'retained', retained: a.id, other: b.id, otherTraced: b.status === 'excluded' };
+  if (rb) return { kind: 'retained', retained: b.id, other: a.id, otherTraced: a.status === 'excluded' };
+  if (a.status === 'excluded' && b.status === 'excluded') return { kind: 'neither' };
+  return { kind: 'open' };
+}
+
+function optionDecision(o: OptionInput, all: OptionsDecision): OptionDecision {
+  if (o.status === 'approved') return 'retained';
+  if (o.status === 'excluded') return 'not_retained';
+  if (all.kind === 'retained' && all.other === o.id) return 'other_approved';
+  return o.status === 'unknown' ? 'unknown' : 'open';
+}
+
+/**
+ * Deux options côte à côte, **sans rien écrire** : pour chacune, le plan du report et l'effet au budget **comme si elle était approuvée** (les
+ * calculs de l'aperçu d'une option seule, réemployés : `planChangeReport`, `budgetReportAmount`, `envelopeRaiseOf`, `savingAmount` ; CH-12), les
+ * jalons repoussés, la fin du projet avant et après (jours de travail de l'équipe), le rôle qui approuve (reçu) et ce qui manque pour décider.
+ * La décision est lue du statut des demandes (transition existante) : une option approuvée est « retenue », l'autre « non retenue », tracée
+ * quand sa demande est rejetée ou annulée. Pur.
+ */
+export function compareOptions(input: CompareInput): OptionsComparison {
+  const { options, budget, ...rest } = input;
+  const decision = optionsDecision(options[0], options[1]);
+  const one = (o: OptionInput): OptionComparison => {
+    const plan = planChangeReport({ ...rest, approved: true, delay: o.delay, affected: o.affected });
+    const milestoneIds = new Set(input.tasks.filter((t) => t.milestone).map((t) => t.id));
+    const b = optionBudget(o.cost, budget);
+    return {
+      id: o.id,
+      ref: o.ref,
+      title: o.title,
+      status: o.status,
+      decision: optionDecision(o, decision),
+      plan,
+      milestones: plan.status === 'ok' ? plan.steps.filter((s) => milestoneIds.has(s.id)) : [],
+      end: optionEnd(input.tasks, plan, input.calendar),
+      budget: b,
+      approver: o.approver,
+      missing: optionMissing(o, plan, b),
+    };
+  };
+  return { options: [one(options[0]), one(options[1])], decision };
 }
