@@ -74,7 +74,8 @@ async function setup() {
   const draft = await app.call('methods.createDraft', { from: { key: phasesMethod.key, version: phasesMethod.version }, key: 'test.mandat_s21', name: 'Options' });
   const base = withRecommendedStakeholders(withRecommendedFinance(draft.definition));
   const modules = { ...(base.modules ?? {}) } as Record<string, unknown>;
-  modules.stakeholders = { ...(modules.stakeholders as object), raci: { activityTypes: ['action', 'changement'] } };
+  // Relance 1 (R1) : l'exemple recommandé met lui-même les demandes de changement dans la matrice RACI.
+  expect((modules.stakeholders as { raci: { activityTypes: string[] } }).raci.activityTypes).toEqual(['livrable', 'action', 'changement']);
   modules.changes = CHANGES;
   const def: MethodDefinition = { ...base, modules };
   await app.call('methods.updateDraft', { key: draft.key, version: draft.version, definition: def });
@@ -182,6 +183,8 @@ describe('comparer deux options', () => {
     await app.call('items.transition', { id: b.id, rev: (await app.call('items.get', { id: b.id })).rev, to: 'approuvee', comment: 'Option B retenue' });
     const after = await compare(app, def, projectId, [a.id, b.id]);
     expect(after.comparison.decision).toEqual({ kind: 'retained', retained: b.id, other: a.id, otherTraced: false });
+    // A n'est pas dite « non retenue » tant que la personne ne l'a pas rejetée (relance 1, R2).
+    expect(after.comparison.options.map((o) => o.decision)).toEqual(['other_approved', 'retained']);
     const rowB = after.rows.find((r) => r.id === b.id)!;
     const project = (await app.call('projects.get', { id: projectId })).project;
     const single = (B.budgetPreviewOf as AnyFn)(def as never, rowB as never, { value: project.fields.enveloppe_budgetaire, rev: project.rev, canRaise: true } as never) as { amount: number; envelope: unknown };

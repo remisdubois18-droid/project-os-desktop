@@ -440,14 +440,22 @@ jamais un verdict de recette, ne lève jamais une réserve et ne signe jamais un
   choisissez **Option A** et **Option B** : Project OS les montre côte à côte, **comme si chacune était approuvée**, avec
   les mêmes calculs que **Aperçu du report** et **Aperçu du report au budget** : éléments et jalons repoussés, fin du
   projet avant et après (en jours de travail de l’équipe), montant, ligne budgétaire nouvelle et enveloppe, **qui
-  approuve** (la lettre « A » de la matrice RACI de la demande, onglet **Parties prenantes**) et **ce qui manque pour
+  approuve** (la lettre « A » de la matrice RACI de la demande) et **ce qui manque pour
   décider** (impact non chiffré, élément concerné à lier, personne qui approuve non désignée…). **Rien n’est écrit** :
   la comparaison ne fait que lire. La décision reste la transition de la demande, sur sa fiche (**Ouvrir C-1 pour
   décider**, puis **Approuver** ou **Rejeter** avec le motif). Une fois une option approuvée, la comparaison dit
-  « C-1 retenue » ; l’autre est « non retenue » et la page vous invite à la **rejeter** sur sa fiche pour en garder la
-  trace (son statut et son motif restent dans l’historique). L’option retenue suit ensuite le chemin habituel ci-dessous
-  (aperçu, confirmation, **Annuler**). Les deux options choisies ne sont pas gardées : rechoisissez-les après une
-  relance. Si votre compte ne lit pas les éléments concernés, les options ne sont pas comparées et la page le dit ; si
+  « C-1 est approuvée ; C-2 reste « En instruction ». Si C-2 était une autre option de la même demande, rejetez-la sur sa
+  fiche pour garder la trace « non retenue ». » : Project OS ne sait pas si les deux demandes sont deux options d’une même
+  demande, il ne la déclare donc jamais « non retenue » de lui-même. Une fois C-2 rejetée, la comparaison dit « C-2 non
+  retenue » (son statut et son motif restent dans l’historique). L’option retenue suit ensuite le chemin habituel
+  ci-dessous (aperçu, confirmation, **Annuler**). Les deux options choisies ne sont pas gardées : rechoisissez-les après
+  un changement d’onglet ou une relance.
+- **Faire apparaître qui approuve** : au Studio, dans la partie des parties prenantes, **Partir de l’exemple recommandé**
+  (il met les demandes de changement dans les lignes de la matrice RACI, sans poser de lettre), publiez, puis dans
+  l’onglet **Parties prenantes** du projet, **Matrice RACI**, posez la lettre « A » à la personne qui approuve chaque
+  demande. Sans cela, la comparaison dit « La matrice RACI ne couvre pas ce type de demande » ou « Aucun « A » ».
+- Limites de la comparaison : tant que l’une n’est pas rejetée, les deux options en attente comptent toutes deux dans le
+  cumul « En attente » ; la demande d’origine n’est reliée à aucune option (décrivez-la dans leur justification). Si votre compte ne lit pas les éléments concernés, les options ne sont pas comparées et la page le dit ; si
   la matrice RACI ne couvre pas les demandes de changement, la page dit que personne n’est désigné pour approuver.
 - **Report au planning** : section **Report au planning** de la même page. Pour une demande **approuvée** dont l’impact
   sur le délai est un nombre entier positif, **Aperçu du report** montre, sans rien écrire, chaque élément concerné
