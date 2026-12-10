@@ -4,9 +4,13 @@
  * passages qui en portent restent verrouillés (motif dit dans le bloc). En-tête et pied de page lus, imprimés sur chaque page du PDF.
  * Aucune couleur seule : chaque révision est nommée (« Insertion », « Suppression »…).
  */
+import { useState } from 'react';
 import type { NativeComment, NativeDocument, NativeRevision, NativeRunningText } from '../../../core/contracts/api/documents';
+import { call } from '../../api/client';
+import { useQuery } from '../../api/hooks';
 import { plural } from '../../components/text';
-import { formatDateTime } from '../../components/ui';
+import { Button, ErrorBanner, formatDateTime, Spinner } from '../../components/ui';
+import { concernsDocuments } from './common';
 
 /** Nom de chaque sorte de révision (jamais une couleur seule). */
 export const REVISION_LABEL: Record<NativeRevision['kind'], string> = {
@@ -99,6 +103,59 @@ export function NativeReviewNotes({ doc }: { doc: Pick<NativeDocument, 'comments
             <>Imprimés sur chaque page par l’export PDF de Project OS (« Exporter en PDF… » dans cet éditeur, « PDF sans LibreOffice… » sur la ligne d’une version).</>
           )}
         </p>
+      )}
+    </section>
+  );
+}
+
+/**
+ * Relance 1 (R5) — résultat de la lecture d'une version pour la page du document : refus dit (version non lisible en blocs), rien à
+ * lire, ou la liste (`NativeReviewNotes`). Pur : la lecture est faite par `NativeReviewSection`.
+ */
+export function NativeReviewResult({ doc }: { doc: NativeDocument }) {
+  if (!doc.editable) {
+    return (
+      <p className="banner banner-warning small" role="status" data-native-review-refusal="true">
+        Commentaires et révisions non lus : {doc.refusal}
+      </p>
+    );
+  }
+  if (!doc.comments && !doc.revisions && !doc.header && !doc.footer) {
+    return (
+      <p className="muted" data-native-review-empty="true">
+        Aucun commentaire ni aucune révision dans ce fichier, ni en-tête ou pied de page.
+      </p>
+    );
+  }
+  return <NativeReviewNotes doc={doc} />;
+}
+
+function NativeReviewLoaded({ documentId, versionId, projectId }: { documentId: string; versionId: string; projectId: string }) {
+  const read = useQuery(() => call('documents.readNative', { documentId, versionId }), [documentId, versionId], concernsDocuments(projectId));
+  if (read.error) return <ErrorBanner error={read.error} />;
+  if (!read.data) return <Spinner />;
+  return <NativeReviewResult doc={read.data} />;
+}
+
+/**
+ * Relance 1 (R5) — section « Commentaires et révisions » de la page d'un document, pour la version montrée (`.docx` seulement, choisi
+ * par l'appelant) : la version n'est lue (`documents.readNative`, même lecture que l'éditeur, aucune seconde lecture du XML) que
+ * lorsque la personne ouvre la section.
+ */
+export function NativeReviewSection({ documentId, versionId, version, projectId }: { documentId: string; versionId: string; version: number; projectId: string }) {
+  // Ouverte pour une version : passer à une autre version referme la section (rien n'est lu d'avance).
+  const [openFor, setOpenFor] = useState<string | null>(null);
+  const open = openFor === versionId;
+  const titleId = `documents-review-${versionId}`;
+  return (
+    <section className="documents-block" aria-labelledby={titleId} data-testid="document-review" data-review-version={version}>
+      <h3 id={titleId}>Commentaires et révisions (version {version})</h3>
+      {open ? (
+        <NativeReviewLoaded documentId={documentId} versionId={versionId} projectId={projectId} />
+      ) : (
+        <Button size="sm" onClick={() => setOpenFor(versionId)} data-testid="document-review-open">
+          Lire les commentaires et révisions de la version {version}
+        </Button>
       )}
     </section>
   );

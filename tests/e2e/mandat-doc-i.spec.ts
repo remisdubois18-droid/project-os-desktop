@@ -110,6 +110,14 @@ test('DOCX reçu : commentaires et révisions lus ; livrable exporté en PDF ave
   await editor.getByRole('button', { name: /^Fermer/ }).click();
   expect(sha(cr.versions[0]!.absolutePath)).toBe(v1Sha);
   expect((await api<Detail>(page, 'documents.get', { documentId: cr.item.id })).versions).toHaveLength(1);
+  // Relance 1 (R5) : la page du document liste aussi, à l'ouverture de sa section.
+  const pageReview = docView.getByTestId('document-review');
+  await expect(pageReview).toContainText('Commentaires et révisions (version 1)');
+  await pageReview.getByTestId('document-review-open').click();
+  await expect(pageReview.getByTestId('native-review')).toContainText('2 commentaires');
+  await expect(pageReview.getByTestId('native-review')).toContainText('3 révisions non acceptées');
+  await pageReview.scrollIntoViewIfNeeded();
+  await shot(page, 'doc-i-04-page-document');
 
   // 2. Panne (refus) : PDF natif refusé pour un passage annoté ; rien d'écrit.
   await docView.getByTestId('document-native').click();
@@ -131,6 +139,9 @@ test('DOCX reçu : commentaires et révisions lus ; livrable exporté en PDF ave
   await expect(page.getByTestId('native-review')).toHaveCount(0);
   await shot(page, 'doc-i-02-panne');
   await page.getByTestId('native-editor').getByRole('button', { name: 'Fermer', exact: true }).click();
+  const badReview = page.locator(`.documents-document[data-document-ref="${bad.item.ref}"]`).getByTestId('document-review');
+  await badReview.getByTestId('document-review-open').click();
+  await expect(badReview.locator('[data-native-review-refusal]')).toContainText('Commentaires et révisions non lus : Ce fichier ne peut pas être lu en blocs : partie des commentaires (word/comments.xml) illisible');
   expect(sha(bad.versions[0]!.absolutePath)).toBe(badSha);
 
   // 4. Livrable produit par Project OS depuis un modèle à en-tête et pied ; export PDF ; chaque page les porte.
