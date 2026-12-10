@@ -420,9 +420,8 @@ tous attendus. Vérification complète sur `5219a2524` : typecheck 0 ; frontièr
 réussis (49 sautés) ; unit-web 5 275 ; intégration 10 427 réussis (2 échecs attendus, 81 sautés) ; e2e 635 réussis, 1 échec, 3
 sautés, sur les 63 fichiers `mandat-*` et 225 voisins. L'échec (`mandat-l3-6-kanban-statuts`, l. 155, carte déplacée au clavier par Alt+Flèche droite, attendue « En cours ») : 8 sur 8 rejoué seul (quatre répétitions) ; la vague 7 bis ne touche pas ce chemin (hors un argument passé à `ClosureDialog` par le menu du tableau) ; instabilité sous charge, cause non établie, suite ouverte.
 
-**Lecture de la coordination (réversible)** : le lien d'accès d'une réunion est retiré du dossier exporté (lu par des tiers) et de
-l'export anonymisé, et gardé dans le fichier du projet (travail partagé) ; D-303 dit « même règle que le fichier du projet » pour les
-tables : l'exception porte sur une colonne qui peut porter un code. À confirmer par le propriétaire s'il préfère une seule règle.
+**Lien d'accès d'une réunion** : retiré du dossier exporté (lu par des tiers) et de l'export anonymisé, gardé dans le fichier du projet ;
+confirmé par le propriétaire le 2026-12-10 (**D-308**).
 
 **Suites ouvertes de la vague 7 bis** : intervenants d'une transcription en clair dans le compte rendu de l'export anonymisé après la
 conservation (P1 d'anon-intervenants : garder `speakers` avec le brouillon et la version publiée, migration du module des réunions ;
@@ -453,6 +452,11 @@ Seules branches distantes non intégrées : `equipe-droits-s3a-2a` et `etude-d27
 **Suivantes (a)** : r1-panne, rd-4g, x-t-essais, ti-invitation, x-b4-diagnostic, x-e-run, x-e-rex, s06-versions, doc-f puis doc-h2,
 deck-doc-g, atelier, tablettes-e2e, r4-propositions, rd-0e (preuve réelle : Windows). **Bloquées par décision** : voir les inventaires
 (§ 6 et § 7).
+
+**Réponses du 2026-12-10** : **D-305** (Q2 : LibreOffice accepté pour les fichiers Office reçus ; T-MOTEURS close pour la V1) ;
+**D-306** (Q7 : « tous » — relais SMTP avec invitation .ics, Microsoft 365 et Exchange sur site, dans cet ordre, chacun prouvé avec
+son serveur ou son compte de recette) ; **D-307** (Q8 : signature électronique hors V1, le visa reçu daté suffit ; logiciel de finances
+toujours ouvert) ; **D-308** (lien d'accès : hors du dossier, gardé au fichier du projet).
 
 ### Questions au propriétaire (arbitrages indispensables)
 
