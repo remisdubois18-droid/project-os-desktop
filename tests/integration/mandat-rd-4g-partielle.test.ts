@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import type { AccessPermission } from '../../src/core/contracts/api/access';
+import { authorizationSinces, decodeRecordingShareEnvelope } from '../../src/core/contracts/api/recordingShares';
 import { LOCAL_STT_SAMPLE_RATE } from '../../src/core/providers/localStt';
 import { encodeWavPcm16Mono } from '../../src/core/recordings/wav';
 
@@ -290,5 +291,54 @@ describe('RD-4g — relance complète, correction, droits', () => {
     await app.call('access.selectAccount', { accountId: owner.id });
     expect(await transcripts(rec.id)).toHaveLength(1);
     void engine;
+  }, 30000);
+});
+
+describe('RD-4g relance 1 — le compte rendu et le partage disent la partielle', () => {
+  const draftText = async () => JSON.stringify((await app.call('meetings.generateMinutes', { meetingId })).sections);
+  it('compte rendu préparé depuis une partielle seule : il le dit, à la fin du texte reçu ; plus rien après la relance complète', async () => {
+    const { rec, engine } = await setup();
+    await app.call('meetings.addAgendaPoint', { meetingId, title: 'Budget' });
+    stub({ passages: 10, stopAfter: 2, stop: 'crash' });
+    await settle(start(rec, engine));
+    await app.call('meetings.setMinutesMode', { meetingId, mode: 'transcription' });
+    const partial = await draftText();
+    expect(partial).toContain('Passage 2 : Claire présente le point 2.');
+    expect(partial).toContain('Transcription partielle (jusqu’à 6 min) : la suite de la réunion n’a pas été transcrite.');
+    expect(partial.indexOf('Transcription partielle')).toBeGreaterThan(partial.indexOf('Passage 2 :'));
+    stub({ passages: 10 });
+    await start(rec, engine);
+    const full = await draftText();
+    expect(full).toContain('Passage 10 :');
+    expect(full).not.toContain('Transcription partielle');
+  }, 30000);
+
+  it('partage d’une partielle (espace d’équipe simulé) : l’aperçu le dit, la copie partagée aussi', async () => {
+    await app.call('access.enableTeam', { confirm: true });
+    const { rec, engine } = await setup();
+    stub({ passages: 10, stopAfter: 4, stop: 'crash' });
+    await settle(start(rec, engine));
+    const current = await app.call('recordingShares.authorization');
+    await app.call('recordingShares.setAuthorization', { future: true, past: true, ...authorizationSinces(current, { future: true, past: true }, new Date().toISOString()) });
+    const pv = await app.call('recordingShares.preview', { recordingId: rec.id, kind: 'transcript' });
+    expect(pv.allowed, String(pv.refusal)).toBe(true);
+    expect(pv.version).toBe(1);
+    expect(pv.limits.join(' ')).toContain('Transcription partielle (jusqu’à 12 min)');
+    const share = await app.call('recordingShares.publish', {
+      recordingId: rec.id,
+      projectId: pv.projectId,
+      kind: 'transcript',
+      version: pv.version!,
+      sizeBytes: pv.sizeBytes!,
+      contentSha256: pv.contentSha256!,
+      coveringScope: pv.coveringScope!,
+      authorizationRef: pv.authorizationRef!,
+      authorAccountId: app.requireSession().actor.id,
+      retention: { durationDays: null, justification: '', dueAt: null, automatic: false },
+    });
+    const content = app.requireSession().db.get<{ content: Uint8Array }>("SELECT content FROM recording_share_contents WHERE share_id = ? AND direction = 'published'", share.id)!;
+    const env = decodeRecordingShareEnvelope(content.content) as { text: string };
+    expect(env.text.startsWith('Transcription partielle (jusqu’à 12 min) : la suite de la réunion n’a pas été transcrite.')).toBe(true);
+    expect(env.text).toContain('Passage 4 :');
   }, 30000);
 });
