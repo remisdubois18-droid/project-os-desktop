@@ -234,9 +234,13 @@ export const PERSON_NAME_TABLE_COLUMNS: Readonly<Record<string, ReadonlySet<stri
  * lettres ou libellé générique d'un outil de réunion (`speakerLabel`). Mandat D-288, anon-intervenants (CH-360) : intervenant d'un passage de transcription
  * (`segments[].speaker`, balise `<v Nom>` d'un VTT importé), souvent ni un compte ni un participant (« Paul Durand » d'un
  * COPIL d'un partenaire) ; il est aussi recopié dans les brouillons et les versions publiées (« Nom : » du texte parlé).
+ * Mandat D-288, anon-v2 (CH-362) : les mêmes intervenants, gardés avec le brouillon et les versions publiées (`speakers`,
+ * migration `meetings.0009`), restent relevés quand la conservation a vidé la transcription.
  */
 export const PERSON_NAME_JSON_COLUMNS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   recording_transcripts: { segments: 'speaker' },
+  meeting_minutes_drafts: { speakers: 'speaker' },
+  meeting_minutes: { speakers: 'speaker' },
 };
 
 /**
