@@ -99,7 +99,9 @@ describe('relance 1, R1 — copie prête reprise seulement si elle vaut pour la 
     expect(again.message).toContain('Rien n’a été écrit ni généré.');
     // Relance 2 (R1) : la copie publiée a ses liens figés ; le geste qui marche est une nouvelle version du modèle.
     expect(again.message).toContain('Version publiée : ses liens sont figés. Importez une nouvelle version pour les modifier.');
-    expect(again.message).toContain('Dans « Modèles de documents », importez une nouvelle version de « Procès-verbal de mise en production (modèle générique) » (« Récupérer le fichier… », puis « Nouvelle version »), reliez ces champs, publiez-la, puis relancez « Créer ce livrable ».');
+    expect(again.message).toContain('Dans « Modèles de documents », sur « Procès-verbal de mise en production (modèle générique) » : « Récupérer le fichier… », puis « Nouvelle version » ; reliez ces champs, publiez-la, puis relancez « Créer ce livrable ».');
+    // Relance 3 : « importez une nouvelle version » une seule fois.
+    expect(again.message.match(/importez une nouvelle version/gi)?.length).toBe(1);
     expect(again.message).not.toContain('Reliez ces champs sur');
     // m7 : un compte sans droit d'écrire les modèles n'est pas invité à relier.
     const refus = 'Votre compte ne peut pas modifier les modèles de documents.';
@@ -107,7 +109,9 @@ describe('relance 1, R1 — copie prête reprise seulement si elle vaut pour la 
     expect(sansDroit.ok).toBe(false);
     if (!sansDroit.ok) {
       expect(sansDroit.message).toContain('demandez-le à un administrateur');
-      expect(sansDroit.message).not.toContain('importez une nouvelle version de');
+      // Relance 3 : aucune invitation à importer pour ce compte (casse ignorée), ni les liens figés.
+      expect(sansDroit.message).not.toMatch(/importez une nouvelle version/i);
+      expect(sansDroit.message).toContain('Rien n’a été écrit ni généré.');
     }
     expect(count()).toBe(before);
     // La copie reste prête pour les projets 2.3.0.

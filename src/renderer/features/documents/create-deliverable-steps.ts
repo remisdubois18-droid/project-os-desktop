@@ -76,19 +76,19 @@ export function remainingMessage(name: string, remaining: readonly string[], inM
 }
 
 /**
- * Arrêt de la reprise d'une copie prête pour une autre version de la méthode (relance 1, R1) : ce qui ne vaut pas, rien d'écrit, le
- * geste qui existe (relier la copie dans « Modèles de documents »).
+ * Arrêt de la reprise d'une copie prête pour une autre version de la méthode (relances 1 à 3, R1) : ce qui ne vaut pas, rien d'écrit,
+ * puis, pour un compte qui peut écrire les modèles, le geste qui marche (la version publiée a ses liens figés, `MOTS.liensFiges` :
+ * nouvelle version du modèle par « Récupérer le fichier… » et « Nouvelle version », relier, publier) ; pour un compte qui ne le peut
+ * pas, qui peut le faire (m7), sans l'inviter à importer.
  */
 export function otherVersionMessage(name: string, readyFor: string | null, projectVersion: string, issues: readonly string[], canWrite = true): string {
   const forWhat = readyFor ? `pour la version ${readyFor} de la méthode` : 'pour une autre version de la méthode';
-  // Relance 2 (R1) : la copie est publiée, ses liens sont figés (mots de l'écran, `MOTS.liensFiges`) ; le geste qui marche est une
-  // nouvelle version du modèle. Un compte sans droit d'écrire les modèles n'est pas invité à le faire (m7).
   const how = canWrite
-    ? `Dans « Modèles de documents », importez une nouvelle version de « ${name} » (« Récupérer le fichier… », puis « Nouvelle version »), reliez ces champs, publiez-la, puis relancez « Créer ce livrable ».`
+    ? `${MOTS.liensFiges} Dans « Modèles de documents », sur « ${name} » : « Récupérer le fichier… », puis « Nouvelle version » ; reliez ces champs, publiez-la, puis relancez « Créer ce livrable ».`
     : 'Seul un compte qui peut modifier les modèles de documents peut en préparer une nouvelle version : demandez-le à un administrateur.';
   return (
     `« ${name} » est déjà prêt ${forWhat}, et ses correspondances ne valent pas pour la version ${projectVersion} de ce projet : ${issues.join(' ')} ` +
-    `Rien n’a été écrit ni généré. ${MOTS.liensFiges} ${how}`
+    `Rien n’a été écrit ni généré. ${how}`
   );
 }
 
