@@ -9,7 +9,8 @@
   touchée.
 - Données fictives dans tous les essais (Claire Martin, Marie Martin, « Messagerie fictive », « Paie fictive »).
 - **Statut : partiel, livré sur la branche, non intégré** (relance 1 faite, consigne `consignes/suites-libelles-relance1.md`,
-  révision `a072a5b71`, fusionnée dans la branche). Les sept points sont traités. Restent ouverts : au point 3, l'action, son responsable
+  révision `a072a5b71` ; relance 2 faite, consigne `consignes/suites-libelles-relance2.md`, révision `c2b323dbd` ; toutes deux
+  fusionnées dans la branche). Les sept points sont traités. Restent ouverts : au point 3, l'action, son responsable
   et son échéance dans le PV (P-1, tranche à venir inscrite par la coordination, liée à Q-L2.3-c) ; au point 5, l'annexe illisible, que
   le port des éditions ne distingue pas d'une absence d'édition. « Terminé » attend l'intégration et la vérification sur le produit
   assemblé.
@@ -57,9 +58,9 @@ UC : UC-14 (réserves suivies et actions), UC-16 (fiche d'un élément), UC-22 (
 | « … : closez-le ou retirez-le avant d’en ouvrir un autre. » | « … : utilisez « Clore le circuit » ou « Retirer le circuit » avant d’en ouvrir un autre. » | « closez » n'est pas une forme correcte ; les mots des boutons guident le geste. |
 | Droits : « Exporter un document sans programme tiers (DOCX, PDF) » ; « Dériver le PDF d’une présentation jointe » | voir point 2 | Libellés faux sur ce que fait la méthode. |
 | PV de mise en production créé par « Créer ce livrable » sur une méthode à type réserve : « Réserves suivies » vide (« Aucun élément », à remplir) | une ligne par réserve du projet, avec son statut | L2.3-c. Les PV déjà créés gardent leurs correspondances (aucun changement silencieux). |
-| « Créer ce livrable » reprenait toujours la copie prête de la même méthode | Copie prête en 2.3.0 (liste reliée aux réserves), projet en 2.2.0 : arrêt nommé « … est déjà prêt pour la version 2.3.0 de la méthode, et ses correspondances ne valent pas pour la version 2.2.0 de ce projet : … Rien n’a été écrit ni généré. Reliez ces champs … dans « Modèles de documents », puis relancez « Créer ce livrable ». » (avant la tranche : tableau à remplir, sans arrêt ; avec l'alias sans R1 : tableau vide et bandeau « Correspondances à revoir »). Sens inverse : copie prête en 2.2.0 (tableau à remplir) reprise telle quelle par un projet 2.3.0, qui garde le tableau à remplir. | R1, relance 1. |
+| « Créer ce livrable » reprenait toujours la première copie prête de la même méthode | Les copies prêtes sont essayées dans l'ordre ; la première dont les correspondances valent pour la version de méthode du projet est reprise, sans arrêt. Aucune ne vaut (exemple : copie prête en 2.3.0, liste reliée aux réserves, projet en 2.2.0) : arrêt nommé « … est déjà prêt pour la version 2.3.0 de la méthode, et ses correspondances ne valent pas pour la version 2.2.0 de ce projet : … Rien n’a été écrit ni généré. Version publiée : ses liens sont figés. Importez une nouvelle version pour les modifier. Dans « Modèles de documents », importez une nouvelle version de « … » (« Récupérer le fichier… », puis « Nouvelle version »), reliez ces champs, publiez-la, puis relancez « Créer ce livrable ». » ; un compte sans droit d'écrire les modèles lit « … demandez-le à un administrateur. » (avant la tranche : tableau à remplir, sans arrêt). Sens inverse : une copie valable pour la version du projet est reprise sans arrêt ; une copie préparée avant cette version de Project OS (tableau à remplir, valable pour toute version) est reprise et garde le tableau à remplir : les projets à type réserve n'y voient pas leurs réserves. | R1 des relances 1 et 2, m6, m7. |
 | Fiche : aucun élément relié montré | section « Éléments reliés » quand il y en a, aussi sur les fiches du RAID et de la Recette (réserves, actions qui les lèvent) | A8, suite de ch-rd. |
-| Portefeuille : rien sur les éditions non lues | phrase du service sous les synthèses (droit refusé, vérification en échec, module des points absent) | suite de l3-5c ; R5. |
+| Portefeuille : rien sur les éditions non lues | phrase du service sous les synthèses (droit refusé, vérification en échec, module des points absent) ; la même phrase paraît aussi dans l'export PDF et Excel du portefeuille, tableau « Règles » (`portfolio-print.ts` l. 100, qui reprend `rules`) | suite de l3-5c ; R5. |
 | Journal : « 14 valeurs absentes signalées » | « 1 valeur absente signalée, 13 sections à rédiger » (note de cadrage, Services 2.2.0) | doc-b3. |
 
 ## Contrat et migration
@@ -72,13 +73,13 @@ Aucun contrat (`src/core/contracts/**` intouché), aucune migration, aucun droit
 - `src/backend/modules/docreviews/service.ts` (l. 314, message seul) — point 1.
 - `src/core/access/catalog.ts` (l. 357 et 466, libellés seuls) — point 2.
 - `src/core/documents/library-deliverables.ts` (en-tête, `LIST_ALIASES`, boucle des listes de `proposeDeliverableBindings`, repli R2) — point 3.
-- `src/renderer/features/documents/create-deliverable-steps.ts` (reprise d'une copie prête seulement, `otherVersionMessage`) — R1
-  (extension d'attribution).
+- `src/renderer/features/documents/create-deliverable-steps.ts` (reprise d'une copie prête seulement, `otherVersionMessage`, import de
+  `MOTS`) — R1 des relances 1 et 2, m6, m7 (extension d'attribution).
 - `src/renderer/features/projects/ItemEditor.tsx` (section « Éléments reliés » : `relatedOf`, `RelatedItemsView`, `RelatedItemsSection`,
   propriété facultative `onShowDecisions(closure)`, lecture de `projects.closureOverview`) — point 4, R3.
 - `src/renderer/features/projects/ProjectPage.tsx` (rendu de `<ItemEditor …>`, propriété `onShowDecisions` seulement) — R4 (extension).
 - `src/backend/modules/portfolio/service.ts` (l. 604-637 : `readsReports` et les phrases `editionNotes` ; plus la ligne `rules` du
-  retour, l. 664, indispensable pour poser la phrase « dans `rules` » demandée) — R5 (extension).
+  retour, l. 664 ; relance 2 : `plural` ajouté à l'import existant de `core/domain/text`, l. 28, indispensable pour poser la phrase « dans `rules` » demandée) — R5 (extension).
 - `src/renderer/features/portfolio/IndicatorsPanel.tsx` (`EDITIONS_NOTE_PREFIX`, `editionNotesOf`, phrases sous les synthèses) — point 5, R5.
 - `docs/guide/07-portefeuille.md` (une phrase après « …avec l’explication. ») — R8.
 - `docs/guide/04-projets-vues.md` (trois phrases, liens) — point 6.
@@ -122,6 +123,23 @@ Aucun essai existant modifié : aucun ne citait les textes changés (recherche `
 | `node docs/guide/verifier-guide.mjs` (sans `test-results/screens` local, qui ne contient que les captures jouées ici) | rc 0, aucun « lien introuvable » |
 | `node scripts/build.mjs && PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs` sur `mandat-suites-libelles`, `bao14-recette`, `mandat-ch-rd-m-methodes`, `mandat-ch-rd-reserves`, `mandat-x-q-chaines`, `raid-decisions`, `raid-rappels`, `raid-revue`, `raid`, `sm30-recette-principale`, `mandat-doc-b3-livrables`, `mandat-l3-5c-portefeuille`, `bao21-visa` (`--trace off`) | 49 réussis sur 49 |
 
+### Relance 2
+
+| Commande | Résultat |
+|---|---|
+| `git merge origin/claude/mandat-autonomie-cp` | fusion sans conflit |
+| Rouge sur l'ancienne tête `83f371924` (arbre jetable, essai copié) | PV intég. : 2 échecs sur 6 (message de l'arrêt ; deux copies prêtes, m6) |
+| `npx vitest run` voisins § 5 et essais de la tranche | 137 fichiers, 1 318 essais verts (essais de la tranche : 9 fichiers, 31 essais) |
+| `npx vitest run tests/unit/` | 790 fichiers verts, 2 sautés ; 11 640 essais verts, 53 sautés, 0 échec |
+| `npm run typecheck` ; `npm run lint:boundaries` | rc 0 ; « conformes » |
+| `node scripts/build.mjs && PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/mandat-suites-libelles.spec.ts tests/e2e/mandat-doc-b3-livrables.spec.ts --trace off` | 7 réussis sur 7 |
+
+Compte exact des essais des voisins § 5 : 1 307 (tête `530276d55`) → 1 317 (relance 1) → 1 318 (relance 2). Les +10 de la relance 1 se
+décomposent en +9 essais de la tranche (PV intég. +3 : R6 et deux R1 ; PV unit +1 : R2 ; clôture unit-web +2 ; portefeuille intég. +4 ;
+portefeuille unit-web −1, de 3 à 2) et +1 hors de la tranche, dans un fichier voisin non identifié (vraisemblablement venu de la fusion de
+`origin/claude/mandat-autonomie-cp` ; essais de la tranche : 21 → 30 → 31, comptés fichier par fichier). Relance 2 :
++1 (m6 ; le cas m7 est ajouté dans un essai existant).
+
 Environnement : `build/access` absent (seuls `build/one` et, après `node scripts/build.mjs`, `build/sheetjs`) ; aucun parcours de la tranche
 n'emploie Access.
 
@@ -143,6 +161,7 @@ React dans la configuration Node. Corrigé (mots écrits en clair, égalité vé
 | M9 (R2) repli de l'alias retiré | 1 sur 7 (PV unit) |
 | M10 (R3) décisions de `projects.closureOverview` ignorées | 2 sur 2 (clôture unit-web) |
 | M11 (R5) droit refusé non noté | 1 sur 4 (portefeuille intég.) |
+| M12 (relance 2, R1 et m6) code d'avant (ancienne tête : message « Reliez ces champs sur… », première copie seule) | 2 sur 6 (PV intég.) |
 
 ## Commits
 
@@ -163,6 +182,9 @@ React dans la configuration Node. Corrigé (mots écrits en clair, égalité vé
 - `e2daa3adde8fca40270a6481e0db9cb50e6716aa` R4 (lien vers l'historique des décisions)
 - `ba9da1cd9301c366fb37804eceb7920d201b0c23` R5 (service du portefeuille)
 - `96b3d332afc734a0f8f993dca3da677cde8180e4` R8 (guide 07)
+- `f43fbb87f68bea80b73c4b32b34198b99fd29ca7` relance 2, R1 et m6
+- `68234458022b11df906a0ec03c44d72e8305ac4a` relance 2, m3
+- `43e1c8b0aadcdf4850528c5ef94f587b564c1099` relance 2, m4
 - commits de cette note : voir la tête de la branche
 
 ## Reprise après relecture indépendante
@@ -200,8 +222,10 @@ Non retenu, avec la raison :
    panneau de clôture, `ProjectSheet.tsx`).
 4. **Point 5** : les phrases du service sont repérées par l'écran à leur début (`EDITIONS_NOTE_PREFIX`, figé des deux côtés par les
    essais) faute de champ de contrat ; un champ additif serait plus sûr (décision de la coordination).
-5. **R1** : copie prête pour une autre version : arrêt (pas de seconde copie faite d'office pour l'autre version), le geste existant de
-   « Modèles de documents » relie la copie ; une copie reliée pour l'une des versions ne vaut alors plus pour l'autre.
+5. **R1** : aucune copie prête valable pour la version du projet : arrêt (pas de seconde copie faite d'office pour l'autre version) ; le
+   geste existant est une nouvelle version du modèle dans « Modèles de documents » (la version publiée a ses liens figés). Une nouvelle
+   version reliée aux réserves ne vaut alors plus pour une version de méthode sans type réserve. Si la copie est reliée au tableau à
+   remplir, elle vaut pour toutes les versions, mais les projets récents (à type réserve) perdent la liste de leurs réserves.
 
 ## Passages demandés à la coordination
 
@@ -213,28 +237,17 @@ Non retenu, avec la raison :
   dire. Proposition : `editionIdsOf` rend aussi le nombre d'annexes illisibles (ajout au port, hors contrat d'API), et le service du
   portefeuille ajoute alors « … n’ont pas pu être lues pour X ». Port, droit refusé et décision en échec : faits (R5).
 - P-2 (lien vers la décision) : fait à la relance 1 (R4). P-4 retiré : la notification de « Générer » sépare déjà les sections à rédiger.
+- **P-3, reste exact après la relance 2** : seule l'annexe illisible n'est pas dite. Elle demande de changer le port du module des points
+  (`src/core/reports/edition-port.ts`, interface `ReportEditions`) et sa lecture (`editionDocumentIdsOf`, `src/backend/modules/reports/service.ts`
+  l. 228-232, qui rend une liste vide pour une annexe illisible comme pour un point sans édition). Suite inscrite par la coordination.
 
 ## Phrases du guide pour la coordination
 
-- **Guide 05** (`docs/guide/05-phases-jalons.md`, tenu par s21-options), l. 179-180, remplacer « La liste « réserves suivies » du PV de mise
-  en production n’est pas reliée d’office à ce type : elle reste « à remplir ». » par : « Le PV de mise en production créé par **Créer ce
-  livrable** reprend ces réserves dans sa liste « réserves suivies » (référence, intitulé, statut ; l'action qui lève chaque réserve et son
-  responsable ne le sont pas encore). Un PV créé avant garde son tableau à remplir. Si le modèle a déjà été préparé pour une autre version
-  de la méthode, **Créer ce livrable** s'arrête sans rien écrire et dit de relier le modèle dans **Modèles de documents**. »
-- **Guide 05** (même fichier, section « Suivre les réserves une à une », après le paragraphe sur les actions créées), ajouter : « La fiche
-  d'une action née d'une réserve montre la section **Éléments reliés** : la réserve, avec un lien vers sa fiche, et la décision « Validé avec
-  réserves » dont elle vient — décision d'une étape, d'un point ou de la clôture ; un clic sur la décision ouvre son historique (**Étapes et
-  jalons**, ou **Fiche projet** pour la clôture). La fiche de la réserve montre l'action en retour. »
-- **Guide 08** (`docs/guide/08-documents-modeles.md`, tenu par doc-i) :
-  - l. 537, remplacer « Pour la faire viser, closez le circuit » (jusqu'à la fin de la phrase) par : « Pour la faire viser, cliquez **Clore
-    le circuit** (ou **Retirer le circuit**), puis ouvrez un circuit sur la nouvelle version. » ;
-  - à la suite de « …à part des valeurs vraiment absentes » : « ; la notification de **Générer** et le Journal du document les comptent
-    aussi à part (« 2 valeurs absentes signalées, 13 sections à rédiger ») » ;
-  - au paragraphe de **Créer ce livrable** (Doc-B3), ajouter l'exception du PV de mise en production : « Exception : la liste « réserves
-    suivies » du procès-verbal de mise en production reprend les réserves suivies du projet quand la méthode a un type réserve (l'action et
-    son responsable pas encore) ; un modèle déjà prêt pour une autre version de la méthode n'est pas repris : **Créer ce livrable** le dit,
-    sans rien écrire. »
-- **Guide 07** : posé (R8), après « …avec l’explication. ».
+- **Guides 05 et 08** : posés par la coordination sur l'assemblage, corrigés par sa relecture (sens inverse : une copie valable pour la
+  version du projet est reprise sans arrêt ; une copie préparée avant cette version de Project OS garde le tableau à remplir). Rien à
+  écrire dans cette branche. Après la relance 2, la phrase du guide 08 sur l'arrêt peut reprendre le geste exact : nouvelle version du
+  modèle (« Récupérer le fichier… », puis « Nouvelle version »), relier, publier.
+- **Guide 07** : posé dans cette branche (relance 1, R8), après « …avec l’explication. ».
 
 ## Questions pour le propriétaire
 
