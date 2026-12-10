@@ -402,3 +402,33 @@ Commits de la relance 3 :
 - `825be2fe5180ac1b3c19add6f4c7022f7dc00dc8` — R1 à R3 (mêmes fonctions, même fichier d'essai : un commit) ;
 - `96407972a4e4d6f51addb697300a6a1d48b9d41f` — R4 ;
 - `4e17bb33e02b148239483eff449e9be8902e7999` puis le commit final — R5, note.
+
+## Relance 4 (relecture de conformité, CH-365, verdict « conforme avec réserves »)
+
+Consigne : `docs/chantiers/mandat-autonomie/consignes/doc-i-relance4.md` (`00af1f893`). Fusion de `origin/claude/mandat-autonomie-cp`
+d'abord (sans conflit).
+
+| Point | Fait | Preuve |
+|---|---|---|
+| R1 (N1) | `boundedElementText` (même règle que `plainText` : enfants et caractères bruts comptés, `want × 10` chacun) : un `w:t` d'en-tête n'est décodé que sur 201 caractères au plus, un `w:t` de plage de commentaire ouverte sur 1 200 ; « … » quand le texte est coupé ; sortie identique sinon. Le commentaire « bornée » de `readRunningText` vaut aussi pour le coût | `mandat-doc-i-couts` N1 : en-tête et passage sur un `w:t` de 20 Mo d'entités `&#9;` (16 ms pour l'en-tête ; `readDocxReview` sous 1 s, l'analyse et `lockedPreview` hors mesure) ; mutations M15 (en-tête décodé en entier : 1,5 s) et M16 (passage décodé en entier : 1,3 s) rouges, budget 1 s |
+| R2 (N2) | la mémoire par cible est une **économie**, pas une borne : commentaire de `wordml.ts`, titre de l'essai A1 et note corrigés ; mémoire et essai gardés | essai A1, M12 rouge |
+| R2 (N3) | libellé « aucun texte imprimable : la partie porte une révision suivie sans texte lisible » (texte supprimé, marque de paragraphe, mise en forme, image…) ; refus de l'export inchangé ; commentaire du contrat aligné | unit-web |
+| R2 (N4) | ligne du § 8 de la note : auteur, date et identifiant coupés à 200 (commentaires et révisions), texte à 2 000, passage à 300 ; règle commune `nativePdfObstacle` | — |
+| R3 | `DocxReview.work` (travail fait : nœuds parcourus et caractères bruts examinés, pour les essais) ; les essais B1′ vérifient le travail avant le temps | M13 rouge par le travail (497 532 625 contre 10 005 000 au plus) ; M14 rouge par le travail (5 003 031 625) |
+| Hors tranche | `lockedPreview` (doc-a) et une borne des références de caractères par partie dans `parsePart` : écrits dans les limites | — |
+
+**Vérifications de la relance 4** (code de la tête `5eafdab43` ; les commits suivants ne touchent que cette note) :
+
+| Commande | Résultat |
+|---|---|
+| essais doc-i (unitaires `lecture`, `impression`, `couts` ; unit-web `revue` ; intégration `mandat-doc-i`) | **53 réussis** |
+| intégration voisine rejouée : `mandat-doc-i`, `mandat-doc-g-edition`, `documents-natif` | 28 réussis |
+| M12 à M16 | toutes rouges (M12 par le compte de lectures ; M13 et M14 par le travail ; M15 et M16 par le temps) |
+| `tests/unit/` entier | **791 fichiers réussis, 2 ignorés ; 11 668 essais réussis, 49 ignorés** |
+| `npm run typecheck` ; `npm run lint:boundaries` | sans erreur ; « conformes » |
+
+Commits de la relance 4 :
+- `a49a9dbfa9c02ca38d571f0d0c235f583971d502` — fusion ;
+- `193ee54f582ace8888a476af8db9a4b0587a1618` — R2 (N3) ;
+- `5eafdab43e438490381b8201cd2cc952e67d9110` — R1 et R3, avec le commentaire de N2 (même fichier) ;
+- `c8a99a4db4bb677872baf8796855ff32bf2fbb3b` puis le commit final — note (N2, N4, limites, cette section).
