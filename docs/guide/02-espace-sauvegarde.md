@@ -292,7 +292,10 @@ Les deux formes suivent la même règle sur les autres comptes :
   un participant, et qu’aucun autre brouillon ni aucune autre version ne garde, reste alors écrit en clair dans ce texte.
   Les noms écrits dans les rôles du projet sont aussi remplacés partout où ils sont écrits : le titulaire de chaque rôle, le
   titulaire et les délégataires relevés dans une absence, et le titulaire absent nommé par le rôle tenu au moment d’un visa
-  (« par délégation de … »). Les libellés des rôles (« Responsable du budget ») et les dates des absences restent.
+  (« par délégation de … »). Les libellés des rôles (« Responsable du budget ») et les dates des absences restent. Un
+  titulaire écrit comme un mot courant ou un nom de service (« DSI », « Direction ») est remplacé partout où ce mot est écrit
+  (« Validation DSI » devient « Validation Personne N ») ; un titulaire fait d’un petit mot gardé (« Ma », « Le », « De »)
+  reste écrit en clair. Préférez le nom de la personne.
   Le titre d’une « partie prenante » est traité comme un nom, y compris dans une proposition (en attente ou refusée) et
   dans l’historique. Règle : le titre est remplacé **partout où il est écrit**, quelle que soit sa forme (« Octave
   Lemarchand », « Durand », « Durand (riverain) », « Jean de La Fontaine », « Dupont, Jean », « jean dupont »), sous le
@@ -389,7 +392,8 @@ fichier ordinaire, hors de l’index, avec le logiciel du poste du tiers.
 **Ce qui n’est pas dans le dossier** (l’index le compte, section « Ce qui n’est pas dans ce dossier ») : le son des
 réunions, les transcriptions, les brouillons de compte rendu qui reprennent du texte parlé, la messagerie du projet, les
 modèles de documents (seul leur nom est cité), les liens vers d’autres projets, le **lien d’accès d’une réunion** (il
-peut porter un code) et toutes les données propres à ce PC. Les pièces jointes des cartes et des réunions sont
+peut porter un code) et toutes les données propres à ce PC. La liste des intervenants du texte parlé, gardée avec le
+compte rendu pour l’export anonymisé et jamais affichée, n’y est pas non plus (elle n’est pas comptée). Les pièces jointes des cartes et des réunions sont
 copiées, rangées dans `cartes/` et `reunions/`, avec leur empreinte et leur état, comme les versions.
 
 **Pièce en panne.** Une pièce introuvable, d’une autre taille, illisible ou remplacée par un lien n’est pas copiée ;
