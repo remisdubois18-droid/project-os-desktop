@@ -94,6 +94,8 @@ import { isToolCapacityError, MAX_DOCUMENT_BYTES, previewTooLarge, READ_TOOL_MAX
 import { checkMainType, encodeLike, invalidPackage, packageBytes, parsePart as parsePackagePart, readEntries as readPackageEntries, type Entry } from './package';
 import { applyNativeEdits, nativeApiBlocks, nativeDocumentXml, readNativeBody, type NativeBody } from '../../../core/documents/wordml';
 import { nativePrintDocument, printedBy, type PrintDocument } from '../../../core/documents/print-html';
+// D-288 (Doc-I, relance 2) : règle unique de refus du PDF natif.
+import { nativePdfObstacle, type NativePdfObstacle } from '../../../core/documents/print-html';
 import type { XmlDocument } from '../../../core/documents/xml';
 import { NATIVE_LIMITS, type NativeDocument, type NativeEditBlock } from '../../../core/contracts/api/documents';
 
@@ -4370,10 +4372,12 @@ export class DocumentService {
     }
     const src = this.nativeSource(documentId, versionId);
     if (!src.package) throw new PosError('UNSUPPORTED', `Export en PDF sans convertisseur : ${src.refusal ?? 'version illisible.'}`);
-    const locked = src.package.body.blocks.find((b) => b.parsed.kind === 'locked');
-    if (locked && locked.parsed.kind === 'locked') {
-      throw new PosError('UNSUPPORTED', `Export en PDF sans convertisseur : la version ${src.file.version} contient un passage que Project OS n’imprime pas fidèlement (${locked.parsed.reason}). Utilisez « Exporter en PDF… » (LibreOffice), ou ouvrez le document dans l’éditeur du poste.`);
-    }
+    // D-288 (Doc-I, relance 2) : règle unique `nativePdfObstacle`, partagée avec l'écran qui dit le refus d'avance.
+    const blocks = nativeApiBlocks(src.package.body);
+    const refuse = (o: NativePdfObstacle | null) => {
+      if (o) throw new PosError('UNSUPPORTED', `Export en PDF sans convertisseur : la version ${src.file.version} ${o.why}. Utilisez « Exporter en PDF… » (LibreOffice), ou ouvrez le document dans l’éditeur du poste.`);
+    };
+    refuse(nativePdfObstacle(blocks, false));
     // D-288 (Doc-I) : en-tête et pied du document répétés sur chaque page du PDF ; partie reliée illisible : refus dit.
     let running: ReturnType<DocumentService['nativeWordExtras']>;
     try {
@@ -4382,11 +4386,9 @@ export class DocumentService {
       if (!PosError.is(e)) throw e;
       throw new PosError('UNSUPPORTED', `Export en PDF sans convertisseur : la version ${src.file.version} a une partie illisible (${e.message}).`);
     }
-    if (running.runningRevision) {
-      throw new PosError('UNSUPPORTED', `Export en PDF sans convertisseur : l’en-tête ou le pied de page de la version ${src.file.version} porte une révision non acceptée, que Project OS n’imprime pas fidèlement. Utilisez « Exporter en PDF… » (LibreOffice), ou ouvrez le document dans l’éditeur du poste.`);
-    }
+    refuse(nativePdfObstacle(blocks, !!running.runningRevision));
     const repeated = running.header || running.footer ? { ...(running.header ? { header: running.header.lines } : {}), ...(running.footer ? { footer: running.footer.lines } : {}) } : undefined;
-    return { path: src.file.path, version: src.file.version, fileName: src.file.fileName, sha256: '', print: nativePrintDocument(c.item.title, nativeApiBlocks(src.package.body), printedBy(new Date()), repeated) };
+    return { path: src.file.path, version: src.file.version, fileName: src.file.fileName, sha256: '', print: nativePrintDocument(c.item.title, blocks, printedBy(new Date()), repeated) };
   }
 
   /**
