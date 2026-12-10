@@ -34,6 +34,8 @@ import { useToast } from '../../components/toast';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Spinner } from '../../components/ui';
 import { ViewerContentView, ViewerFrame } from '../../components/viewer/DocumentViewer';
 import { isPresentationName } from '../../components/viewer/viewer-text';
+import { typesWithTrait } from '../../../core/domain/method-model';
+import { projectWritable } from '../../../core/domain/project-writable';
 import type { ProjectContext } from '../types';
 import { concernsReports, permittedSections, useReportRights, type ReportRights } from './data';
 import { carrierAllowed, DiffuseDialog } from './DiffuseDialog';
@@ -401,6 +403,26 @@ function ReportForm({
   );
 }
 
+/** Tranche seance-points (L2bis-A1) : ouvre « Réunions » pour préparer la réunion de comité depuis ce point. */
+export function prepareMeetingFromPoint(ctx: Pick<ProjectContext, 'showTab'>, reportId: string): void {
+  ctx.showTab('meetings', { reportId });
+}
+
+/**
+ * Bouton « Préparer la réunion de comité… » d'un point : offert seulement si la méthode a un type de réunion et que le projet est
+ * modifiable (la réunion peut devoir être créée). Les droits fins restent contrôlés par l'onglet « Réunions » et le serveur.
+ */
+export function PrepareMeetingAction({ ctx, reportId, reportDate }: { ctx: ProjectContext; reportId: string; reportDate: string }) {
+  // Méthode inconnue (contexte partiel) : aucun bouton plutôt qu'une supposition.
+  const def = ctx.method?.definition;
+  if (!def || typesWithTrait(def, 'meeting').length === 0 || !projectWritable(ctx.project)) return null;
+  return (
+    <Button size="sm" variant="ghost" onClick={() => prepareMeetingFromPoint(ctx, reportId)} aria-label={`Préparer la réunion de comité du point du ${formatDateFr(reportDate)}`}>
+      Préparer la réunion de comité…
+    </Button>
+  );
+}
+
 export function ReportsTab({ ctx }: { ctx: ProjectContext }) {
   const projectId = ctx.project.id;
   const toast = useToast();
@@ -511,6 +533,7 @@ export function ReportsTab({ ctx }: { ctx: ProjectContext }) {
                     >
                       Préparer le rapport
                     </Button>
+                    <PrepareMeetingAction ctx={ctx} reportId={r.id} reportDate={r.reportDate} />
                     <Button size="sm" variant="ghost" onClick={() => void exportFile(r, 'word')} aria-label={`Exporter en Word le rapport du point du ${formatDateFr(r.reportDate)}`}>
                       Exporter en Word
                     </Button>

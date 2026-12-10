@@ -2,6 +2,11 @@
  * Onglet « Réunions » d'un projet : réunions à venir et passées, planification, réunion sélectionnée. Mandat D-288, L1-B2 :
  * « Planifier une réunion » propose aussi les réunions de départ de la méthode que le projet n'a pas encore (assistant fermé
  * sur un échec, ou réunion décochée), chacune dans son étape prévue, et ne la crée jamais deux fois.
+ *
+ * Mandat D-288, tranche seance-points (L2bis-A1) : ouvert par « Préparer la réunion de comité… » d'un point (paramètre
+ * d'ouverture `{ reportId }`), l'onglet propose la prochaine réunion ouverte à venir (de comité d'abord, `proposedMeeting`), ou une nouvelle, puis préremplit son
+ * dossier de séance par les règles de B-4 (`prefillFromReport`) et l'ouvre, son Dossier de séance positionné sur ce point. La personne
+ * choisit la réunion et confirme : rien n'est créé sans son clic.
  */
 import { useRef, useState, type FormEvent } from 'react';
 import type { MeetingModality, MeetingSummary } from '../../../core/contracts/api/meetings';
@@ -9,6 +14,7 @@ import type { FieldValue } from '../../../core/contracts/entities';
 import type { MethodDefinition, StarterItemDef } from '../../../core/contracts/method';
 import { toIsoDate, formatDateFr } from '../../../core/domain/dates';
 import { isEmpty } from '../../../core/domain/fields';
+import { foldText } from '../../../core/domain/text';
 import { findWorkflow, typesWithTrait } from '../../../core/domain/method-model';
 import { findStarterMeeting, isStarterMeeting, plannedStarterMeetings, starterFieldsToAsk, starterItems, starterRequest } from '../../../core/studio/starter-items';
 import { call } from '../../api/client';
@@ -23,6 +29,174 @@ import { takeRequestedMeeting } from '../../shell/menu/meeting-request';
 import { plural } from '../../components/text';
 import { projectWritable } from '../../../core/domain/project-writable';
 import { AccessFields, accessLinkProblem } from './BeforeSession';
+import { prefillFromReport, prefillSentence, requestSeanceReport } from './PreparationPanel';
+
+/* ------------------------------------------------------------------ Réunion de comité depuis un point (seance-points) */
+
+/**
+ * Type de réunion de comité de la configuration : le premier dont la clé ou le libellé dit « comité » (accents et casse ignorés).
+ * Simple proposition par défaut dans la fenêtre : la personne choisit. `null` : aucun type de ce nom.
+ */
+export function committeeMeetingType(types: ReadonlyArray<{ key: string; label: string }>): string | null {
+  return types.find((t) => foldText(t.key).includes('comit') || foldText(t.label).includes('comit'))?.key ?? null;
+}
+
+/** Réunion qui peut encore être préparée : ni terminée ni annulée (catégorie de son état de workflow). */
+export const stillOpen = (m: Pick<MeetingSummary, 'category'>): boolean => m.category !== 'done' && m.category !== 'cancelled';
+
+/** Réunions ouvertes à venir (aujourd'hui compris), les datées d'abord par date, puis celles sans date (ordre de la liste). */
+export function openUpcoming(meetings: readonly MeetingSummary[], today: string): MeetingSummary[] {
+  const open = meetings.filter((m) => stillOpen(m) && (m.date === null || m.date >= today));
+  const dated = open.filter((m) => m.date !== null).sort((a, b) => a.date!.localeCompare(b.date!));
+  return [...dated, ...open.filter((m) => m.date === null)];
+}
+
+/**
+ * Prochaine réunion ouverte à venir du type de comité (datées d'abord, puis sans date) ; `null` sans type ou sans réunion.
+ */
+export function nextCommitteeMeeting(meetings: readonly MeetingSummary[], committeeKey: string | null, today: string): MeetingSummary | null {
+  if (!committeeKey) return null;
+  return openUpcoming(meetings, today).find((m) => m.meetingType === committeeKey) ?? null;
+}
+
+/**
+ * Réunion proposée par défaut (relance 1, R1) : la prochaine réunion de comité ouverte à venir ; à défaut (aucun type « comité »,
+ * cas des méthodes intégrées, ou aucune réunion de ce type), la prochaine réunion ouverte à venir du type par défaut, puis toute
+ * réunion ouverte à venir. Une seconde préparation depuis un point retrouve ainsi la réunion déjà créée au lieu d'en créer une autre.
+ */
+export function proposedMeeting(meetings: readonly MeetingSummary[], committeeKey: string | null, defaultKey: string | null, today: string): MeetingSummary | null {
+  const open = openUpcoming(meetings, today);
+  return nextCommitteeMeeting(meetings, committeeKey, today) ?? (defaultKey ? open.find((m) => m.meetingType === defaultKey) : undefined) ?? open[0] ?? null;
+}
+
+const NEW_MEETING = '__nouvelle__';
+
+function PrepareFromReportDialog({
+  ctx,
+  reportId,
+  meetings,
+  meetingsLoaded,
+  onClose,
+  onPrepared,
+}: {
+  ctx: ProjectContext;
+  reportId: string;
+  meetings: readonly MeetingSummary[];
+  /** Liste des réunions lue : la proposition par défaut en dépend (aucun clic avant). */
+  meetingsLoaded: boolean;
+  onClose: () => void;
+  onPrepared: (meetingId: string) => void;
+}) {
+  const def = ctx.method.definition;
+  const objectType = typesWithTrait(def, 'meeting')[0];
+  const today = toIsoDate(new Date());
+  const report = useQuery(() => call('report.get', { id: reportId }), [reportId]);
+  const config = useQuery(() => call('meetings.config', { projectId: ctx.project.id }), [ctx.project.id]);
+  const types = config.data?.config.meetingTypes ?? [];
+  const committee = committeeMeetingType(types);
+  const upcoming = openUpcoming(meetings, today);
+  const proposed = proposedMeeting(meetings, committee, types[0]?.key ?? null, today);
+  const [choice, setChoice] = useState<string | null>(null);
+  const chosen = choice ?? proposed?.item.id ?? NEW_MEETING;
+  const [title, setTitle] = useState<string | null>(null);
+  const [date, setDate] = useState(today);
+  const [meetingType, setMeetingType] = useState<string | null>(null);
+  const typeKey = meetingType ?? committee ?? types[0]?.key ?? '';
+  const pointDate = report.data ? formatDateFr(report.data.reportDate) : '';
+  const titleValue = title ?? (pointDate ? `Comité — point du ${pointDate}` : '');
+  // Réunion déjà créée par un essai précédent : un nouvel essai la reprend, jamais une seconde.
+  const made = useRef<string | null>(null);
+  const [madeRef, setMadeRef] = useState<string | null>(null);
+  const { run, error, busy } = useRunner();
+  const dateKey = objectType?.roles?.date;
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    const r = report.data;
+    if (!r || !objectType) return;
+    const result = await run(async () => {
+      // Garde défensive (relance 1, m7) : un point d'un autre projet n'est jamais repris ici.
+      if (r.projectId !== ctx.project.id) throw new Error('Ce point d’avancement n’appartient pas à ce projet : rien n’a été préparé.');
+      let meetingId = chosen === NEW_MEETING ? made.current : chosen;
+      if (!meetingId) {
+        const scheduled = await call('meetings.schedule', {
+          projectId: ctx.project.id,
+          typeKey: objectType.key,
+          title: titleValue,
+          ...(dateKey && date ? { date } : {}),
+          ...(typeKey && typeKey !== types[0]?.key ? { meetingType: typeKey } : {}),
+        });
+        meetingId = scheduled.meeting.id;
+        made.current = meetingId;
+        setMadeRef(scheduled.meeting.ref);
+      }
+      const detail = await call('meetings.get', { meetingId });
+      const prefill = await prefillFromReport(meetingId, r, detail);
+      requestSeanceReport(meetingId, r.id);
+      return { meetingId, ref: detail.meeting.ref, prefill };
+    }, (x) => `${x.ref} préparée depuis le point du ${pointDate} : ${prefillSentence(x.prefill)}`);
+    if (result) onPrepared(result.meetingId);
+  };
+
+  return (
+    <Modal
+      title="Préparer la réunion de comité"
+      onClose={onClose}
+      footer={
+        <>
+          <Button onClick={onClose}>Annuler</Button>
+          <Button variant="primary" type="submit" form="meetings-prepare-from-report" disabled={busy || !meetingsLoaded || !report.data || !config.data || !objectType || (chosen === NEW_MEETING && !titleValue.trim())}>
+            Préparer la réunion
+          </Button>
+        </>
+      }
+    >
+      <ErrorBanner error={error ?? report.error} />
+      {!objectType ? (
+        <p className="small">La méthode du projet n’a pas de type de réunion.</p>
+      ) : (
+        <form id="meetings-prepare-from-report" onSubmit={submit} data-prepare-from-report>
+          <p className="small">
+            {pointDate ? `Depuis le point d’avancement du ${pointDate} : ` : ''}les décisions attendues du point sont ajoutées à l’ordre du jour, et les pièces du
+            point sont jointes au dossier de séance, à leur version du point. Vous complétez ensuite le dossier à l’étape « Préparation ».
+            {madeRef ? ` La réunion ${madeRef} a déjà été créée par l’essai précédent : elle est reprise telle quelle.` : ''}
+          </p>
+          <FormField label="Réunion" htmlFor="meetings-prepare-target" hint={proposed ? undefined : 'Aucune réunion ouverte à venir : une nouvelle réunion est proposée.'}>
+            <select id="meetings-prepare-target" value={chosen} onChange={(e) => setChoice(e.target.value)}>
+              {upcoming.map((m) => (
+                <option key={m.item.id} value={m.item.id}>
+                  {m.item.ref} {m.item.title} — {m.date ? formatDateFr(m.date) : 'sans date'} · {m.meetingTypeLabel}
+                </option>
+              ))}
+              <option value={NEW_MEETING}>Nouvelle réunion</option>
+            </select>
+          </FormField>
+          {chosen === NEW_MEETING && (
+            <>
+              <FormField label={objectType.titleLabel ?? 'Titre'} htmlFor="meetings-prepare-title" required>
+                <input id="meetings-prepare-title" value={titleValue} disabled={!!madeRef} onChange={(e) => setTitle(e.target.value)} maxLength={500} required />
+              </FormField>
+              {dateKey && (
+                <FormField label="Date de la réunion" htmlFor="meetings-prepare-date">
+                  <input id="meetings-prepare-date" type="date" value={date} disabled={!!madeRef} onChange={(e) => setDate(e.target.value)} />
+                </FormField>
+              )}
+              <FormField label="Type de réunion" htmlFor="meetings-prepare-type" hint="Détermine les sections du compte rendu.">
+                <select id="meetings-prepare-type" value={typeKey} disabled={!!madeRef} onChange={(e) => setMeetingType(e.target.value)}>
+                  {types.map((t) => (
+                    <option key={t.key} value={t.key}>
+                      {t.label}
+                    </option>
+                  ))}
+                </select>
+              </FormField>
+            </>
+          )}
+        </form>
+      )}
+    </Modal>
+  );
+}
 
 /**
  * Planifie la réunion de départ `starter` dans le projet (L1-B2), au nom de la personne : les réunions du projet sont
@@ -242,6 +416,10 @@ export function MeetingsTab({ ctx }: { ctx: ProjectContext }) {
   // Réunion demandée par la rubrique « Réunions » (lot U5), une seule fois.
   const [selected, setSelected] = useState<string | null>(() => takeRequestedMeeting(ctx.project.id));
   const [scheduling, setScheduling] = useState(false);
+  // Tranche seance-points : point remis par « Préparer la réunion de comité… » (l'onglet est remonté à chaque ouverture).
+  const [preparing, setPreparing] = useState<string | null>(ctx.opening?.reportId ?? null);
+  // Remonte la réunion ouverte après une préparation : son dossier de séance relit le point remis.
+  const [prepared, setPrepared] = useState(0);
   const today = toIsoDate(new Date());
   const meetings = list.data ?? [];
   const upcoming = meetings.filter((m) => !m.date || m.date >= today);
@@ -283,7 +461,7 @@ export function MeetingsTab({ ctx }: { ctx: ProjectContext }) {
         </nav>
         <section className="meetings-detail" aria-label="Réunion sélectionnée">
           {current ? (
-            <MeetingView key={current} meetingId={current} ctx={ctx} />
+            <MeetingView key={`${current}:${prepared}`} meetingId={current} ctx={ctx} />
           ) : (
             <EmptyState title={meetings.length ? 'Sélectionnez une réunion' : 'Aucune réunion pour l’instant'}>
               Planifiez une réunion pour préparer son ordre du jour à partir des actions et décisions du projet, prendre des notes et
@@ -292,6 +470,21 @@ export function MeetingsTab({ ctx }: { ctx: ProjectContext }) {
           )}
         </section>
       </div>
+      {preparing && (
+        <PrepareFromReportDialog
+          ctx={ctx}
+          reportId={preparing}
+          meetings={meetings}
+          meetingsLoaded={list.data !== undefined}
+          onClose={() => setPreparing(null)}
+          onPrepared={(id) => {
+            setPreparing(null);
+            setSelected(id);
+            setPrepared((n) => n + 1);
+            list.reload();
+          }}
+        />
+      )}
       {scheduling && (
         <ScheduleDialog
           ctx={ctx}
