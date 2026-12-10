@@ -3,13 +3,12 @@
  * - « Avant la séance » : plateforme reconnue d'après le lien, capacités « à qualifier » ou « sans source », message à copier
  *   pour l'hôte (sans le lien ni son code) ; bloc absent pour une réunion en salle sans lien (comportement existant inchangé) ;
  * - dialogue « Planifier une réunion » : lecture du fichier choisi (taille contrôlée avant lecture, refus nommé), résumé de
- *   l'invitation ; aucun « (s) », « Project OS » en deux mots.
+ *   l'invitation ; aucun « (s) ».
  */
 import { createElement as h } from 'react';
 import { renderToStaticMarkup as renderBare } from 'react-dom/server';
 import type { ReactElement } from 'react';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import teamsIcs from '../fixtures/mandat-ti-invitation/teams.ics?raw';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../src/renderer/api/client', async () =>
@@ -77,7 +76,7 @@ describe('« Avant la séance » : plateforme et compte rendu de l’hôte (TI-A
 
 describe('dialogue « Planifier une réunion » : invitation (TI-0)', () => {
   it('fichier Teams lu ; résumé dit', async () => {
-    const r = await readInvitationFile(file(readFileSync(join(__dirname, '..', 'fixtures', 'mandat-ti-invitation', 'teams.ics'), 'utf8')));
+    const r = await readInvitationFile(file(teamsIcs));
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(invitationSummary(r.invitation)).toBe(
