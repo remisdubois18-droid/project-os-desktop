@@ -30,8 +30,9 @@
  * - L2bis-D4 : les **schémas natifs** du projet (`documents.listDiagrams`, mêmes droits) sont proposés sous « Schémas du projet » ;
  *   la version rangée est relue (`documents.readDiagram`), dessinée par le SVG **du noyau** (`diagramSvg`, le même que l'export
  *   PNG de `features/diagrams/png-export.ts`) et ouverte comme une image par la visionneuse de séance (`DeckSession.openImage`).
- * - L2bis-E1 : la pièce présentée garde aussi son nom et son empreinte (`presentedPiece`) pour la provenance d'un élément saisi
- *   pendant la projection (« Saisir un élément… », note écrite par `pieceText` de `ReviewPanel.tsx`) ; `presentedNow` garde la forme envoyée à « Proposer… ».
+ * - L2bis-E1 : la pièce présentée garde aussi son nom (`presentedPiece`) pour la provenance d'un élément saisi pendant la
+ *   projection (« Saisir un élément… », note écrite par `pieceText` de `ReviewPanel.tsx`, sans empreinte) ; `presentedNow` garde
+ *   la forme envoyée à « Proposer… ».
  */
 import { useEffect, useRef, useState } from 'react';
 import type { Attachment } from '../../../core/contracts/api/meetings';
@@ -70,10 +71,9 @@ export interface PresentedNow {
   slide: number;
 }
 
-/** Pièce présentée avec son nom et son empreinte (seance-points, provenance d'un élément saisi pendant la projection). */
+/** Pièce présentée avec son nom (seance-points, provenance d'un élément saisi pendant la projection). */
 export interface PresentedPiece extends PresentedNow {
   fileName: string;
-  sha256: string;
 }
 
 const presentedByMeeting = new Map<string, PresentedPiece>();
@@ -87,18 +87,17 @@ export function presentedNow(meetingId: string): PresentedNow | null {
   return p ? { attachmentId: p.attachmentId, slide: p.slide } : null;
 }
 
-/** Même lecture que `presentedNow`, avec le nom et l'empreinte de la pièce (seance-points, L2bis-E1). */
+/** Même lecture que `presentedNow`, avec le nom de la pièce (seance-points, L2bis-E1). */
 export function presentedPiece(meetingId: string): PresentedPiece | null {
   const p = presentedByMeeting.get(meetingId);
   return p ? { ...p } : null;
 }
 
 /** Tient à jour la pièce projetée (ou l'oublie) pour la réunion : seule écriture de `presentedNow` et `presentedPiece`. */
-export function rememberPresented(meetingId: string, shown: { id: string; fileName?: string; sha256?: string } | null, slide: number): void {
-  if (shown) presentedByMeeting.set(meetingId, { attachmentId: shown.id, slide, fileName: shown.fileName ?? '', sha256: shown.sha256 ?? '' });
+export function rememberPresented(meetingId: string, shown: { id: string; fileName?: string } | null, slide: number): void {
+  if (shown) presentedByMeeting.set(meetingId, { attachmentId: shown.id, slide, fileName: shown.fileName ?? '' });
   else presentedByMeeting.delete(meetingId);
 }
-
 
 /** Libellés des effets non restitués (L2bis-D10). */
 const EFFECT_LABELS: Record<SlideEffectKind, string> = { transition: 'transition', animation: 'animation', video: 'vidéo', audio: 'son' };

@@ -230,7 +230,8 @@ export function takeSeanceReport(meetingId: string): string | null {
 /** Phrase du préremplissage, dite à la personne (aucun « (s) »). */
 export function prefillSentence(r: PrefillResult): string {
   const parts = [
-    r.decisions ? `${plural(r.decisions, 'décision attendue ajoutée', 'décisions attendues ajoutées')} à l’ordre du jour` : 'aucune décision attendue à ajouter',
+    // Décisions toutes refusées : seule la phrase « … non ajoutée » les dit (relance 2, R2).
+    r.decisions ? `${plural(r.decisions, 'décision attendue ajoutée', 'décisions attendues ajoutées')} à l’ordre du jour` : r.notAdded?.length ? null : 'aucune décision attendue à ajouter',
     r.joined.length ? `${plural(r.joined.length, 'pièce jointe', 'pièces jointes')} (${r.joined.join(', ')})` : 'aucune pièce jointe',
   ];
   const skipped = [
@@ -239,7 +240,7 @@ export function prefillSentence(r: PrefillResult): string {
     ...(r.olderEditions ? [`${plural(r.olderEditions, 'édition diffusée plus ancienne laissée', 'éditions diffusées plus anciennes laissées')} de côté`] : []),
   ];
   const refused = (r.refused ?? []).map((x) => x.charAt(0).toUpperCase() + x.slice(1));
-  return `${parts.join(' ; ')}.${skipped.length ? ` ${skipped.join(' ; ')}.` : ''}${refused.length ? ` ${refused.join('. ')}.` : ''}`;
+  return `${parts.filter((x): x is string => x !== null).join(' ; ')}.${skipped.length ? ` ${skipped.join(' ; ')}.` : ''}${refused.length ? ` ${refused.join('. ')}.` : ''}`;
 }
 
 /* ------------------------------------------------------------------ Dossier de séance */

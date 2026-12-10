@@ -60,16 +60,18 @@ n’est forcée ; les noms des onglets eux-mêmes sont inchangés.
    motif d’un échec), puis **Essayer l’écran de projection** sur l’écran choisi parmi ceux du poste.
 
 **Depuis un point d’avancement.** Dans l’onglet « Points d’avancement », **Préparer la réunion de comité…** sur un point
-ouvre l’onglet « Réunions » : la prochaine réunion ouverte à venir est proposée (une réunion de comité d’abord, si la méthode
-en a un type ; une réunion terminée ou annulée ne l’est jamais), sinon une **Nouvelle réunion**, dont vous réglez l’objet, la
+ouvre l’onglet « Réunions » : si la méthode a un type de réunion de comité, la prochaine réunion de comité ouverte à venir est
+proposée ; sinon, la prochaine réunion ouverte à venir (une réunion terminée ou annulée ne l’est jamais). À défaut, une
+**Nouvelle réunion**, dont vous réglez l’objet, la
 date et le type. **Préparer la réunion** ajoute les décisions attendues du point à l’ordre du jour et joint ses pièces au
 dossier de séance, chacune à sa version du jour du point ; d’un document diffusé plusieurs fois, seule la dernière édition
 diffusée est jointe. Une pièce altérée, sans version ou déjà jointe est dite et laissée de côté (les pièces que votre compte ne
 lit pas ne vous sont pas montrées dans le point). La réunion s’ouvre, le point déjà choisi dans son Dossier de séance
 (**Joindre le diaporama du point** reste un geste de votre part). En Tenue, la liste **Présentation** propose aussi les
 **Schémas du projet** (version enregistrée, projetée comme une image). Quand vous **Saisissez un élément…** pendant la
-projection d’une pièce de la réunion, la pièce (son nom porte sa version, « v2-… ») et la diapositive affichées à l’ouverture du
-formulaire sont notées sur le point de l’élément (« Saisi pendant « v2-… », diapositive n. ») ; comme toute note de point, cette
+projection d’une pièce de la réunion, la pièce et la diapositive affichées à l’ouverture du formulaire sont notées sur le point
+de l’élément (« Saisi pendant « v2-… », diapositive n. ») ; le nom d’une version jointe depuis Documents porte son numéro
+(« v2-… »), celui du diaporama du point n’en porte pas ; comme toute note de point, cette
 phrase est reprise par le compte rendu, et vous pouvez la modifier ou l’effacer dans la Tenue. Rien n’est noté pendant la
 projection d’un document ou d’un schéma du projet : seules les pièces de la réunion le sont.
 
@@ -659,8 +661,8 @@ sondage, il revient en brouillon sur ce poste. Deux limites :
   existent encore dans le questionnaire de l’équipe, même si leur libellé ou leurs choix ont changé entre-temps : relisez
   les réponses saisies avant la synchronisation ;
 - si ce poste a **ouvert puis clos** le sondage de son côté avant de se synchroniser, pendant qu’un autre poste l’ouvrait,
-  sa clôture vaut pour l’équipe, mais ce poste montre encore le sondage **ouvert** après la synchronisation : closez-le de
-  nouveau sur ce poste (cette seconde clôture est refusée par le point, sans effet pour l’équipe).
+  sa clôture vaut pour l’équipe, mais ce poste montre encore le sondage **ouvert** après la synchronisation : cliquez de
+  nouveau **Clore le sondage** sur ce poste (cette seconde clôture est refusée par le point, sans effet pour l’équipe).
 
 **Clôture ou retrait faits sur une autre version.** Une clôture ou un retrait ne valent que pour le sondage tel que ce
 poste le montrait : l’écran envoie, avec le geste, le questionnaire, le mode et le seuil affichés, et le point les compare
