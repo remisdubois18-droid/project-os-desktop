@@ -546,10 +546,17 @@ export function dossierAttachmentsHtml(attachments: readonly DossierAttachment[]
 
 /**
  * Colonnes **jamais** reprises dans un dossier (ni `dossier.json`, ni l'index), par table. Le lien d'accès d'une réunion peut
- * porter un code (règle croisée du cadrage des réunions, tranche r3-avant, qui ajoute la colonne). Une colonne absente de la base
- * est ignorée, sans erreur.
+ * porter un code (règle croisée du cadrage des réunions, tranche r3-avant, qui ajoute la colonne). Mandat D-288, anon-v2 (R1) :
+ * la liste cachée des intervenants du texte parlé (`speakers`, gardée pour l'export anonymisé) ne sert à rien au lecteur du
+ * dossier (D-308) ; elle est retenue pour les versions publiées et, par prudence, pour un brouillon (un brouillon repris au
+ * dossier ne la porte pas : elle n'est gardée que pour un brouillon protégé comme texte parlé, qui ne voyage pas). Une colonne
+ * absente de la base est ignorée, sans erreur.
  */
-export const DOSSIER_WITHHELD_COLUMNS: Readonly<Record<string, readonly string[]>> = { meeting_details: ['access_link'] };
+export const DOSSIER_WITHHELD_COLUMNS: Readonly<Record<string, readonly string[]>> = {
+  meeting_details: ['access_link'],
+  meeting_minutes: ['speakers'],
+  meeting_minutes_drafts: ['speakers'],
+};
 /** Clé de `notCarried` : nombre de valeurs retenues (non vides) des colonnes de `DOSSIER_WITHHELD_COLUMNS`. */
 export const WITHHELD_NOT_CARRIED_KEY = 'meeting_access_links';
 

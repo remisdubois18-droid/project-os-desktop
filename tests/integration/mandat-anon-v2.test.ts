@@ -10,6 +10,7 @@
  * comme délégataire, et un visa garde « par délégation de Marie Martin » (`given_as`) : aucun de ces noms ne sort en clair ; les
  * libellés des rôles restent.
  */
+import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -226,6 +227,32 @@ describe('anon-v2, étape 1 — intervenants gardés avec le compte rendu', () =
     const carried = readFileSync(file).toString('utf8');
     expect(carried).toContain('COPIL du partenaire'); // témoin : fichier en clair, lisible
     expect(carried).not.toContain('Paul Durand');
+  });
+
+  it('relance 1, R1 : le dossier du projet (lu par des tiers) ne reprend pas la liste des intervenants ; le compte des liens d’accès reste celui des liens', async () => {
+    const m = await reunion();
+    await importer(m, vttFile('copil.vtt', VTT_COPIL));
+    await app.call('meetings.generateMinutes', { meetingId: m.meetingId });
+    await app.call('meetings.publishMinutes', { meetingId: m.meetingId });
+    await call('meetings.setAccess', { meetingId: m.meetingId, modality: 'remote', accessLink: 'https://visio.exemple/salle?code=4242' });
+    const db = app.requireSession().db;
+    expect(db.get<{ s: string | null }>('SELECT speakers AS s FROM meeting_minutes')!.s).toContain('Paul Durand');
+    const projectId = db.get<{ id: string }>("SELECT id FROM projects WHERE name = 'Partenariat'")!.id;
+    const zip = (await call('backup.exportProjectDossier', { projectId, destination: join(env.root, 'dossier.zip'), plain: true })).path as string;
+    // Lecteur indépendant (Python `zipfile`) : entrées décompressées qui portent la liste, et `dossier.json`.
+    const script = [
+      'import json, sys, zipfile',
+      'z = zipfile.ZipFile(sys.argv[1])',
+      'hits = [i.filename for i in z.infolist() if b\'"speaker"\' in z.read(i.filename) or b\'speakers\' in z.read(i.filename)]',
+      'print(json.dumps({"names": z.namelist(), "hits": hits, "data": json.loads(z.read("dossier.json"))}))',
+    ].join('\n');
+    const z = JSON.parse(execFileSync('python3', ['-I', '-c', script, zip], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 })) as { names: string[]; hits: string[]; data: Json };
+    expect(z.names).toEqual(expect.arrayContaining(['dossier.json', 'index.html']));
+    expect(z.hits).toEqual([]);
+    const minutes = (z.data.tables as Json[]).find((t) => t.name === 'meeting_minutes')!;
+    expect(minutes.rows.length).toBe(1);
+    expect(minutes.columns).not.toContain('speakers');
+    expect(z.data.notCarried).toMatchObject({ meeting_access_links: 1 });
   });
 
   it('compte rendu sans texte parlé (mode « notes ») : aucune liste d’intervenants (colonne vide)', async () => {
