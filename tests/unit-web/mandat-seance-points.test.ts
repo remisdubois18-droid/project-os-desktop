@@ -78,9 +78,27 @@ describe('L2bis-A1 : depuis le point d’avancement', () => {
     expect(meetingsTab.nextCommitteeMeeting(list, 'revue', '2026-12-10')?.item.id).toBe('autre');
     expect(meetingsTab.nextCommitteeMeeting([m('passee', '2026-12-01', 'comite')], 'comite', '2026-12-10')).toBeNull();
     expect(meetingsTab.nextCommitteeMeeting(list, null, '2026-12-10')).toBeNull();
+    // Comité sans date : après les comités datés, mais proposé faute de mieux.
+    expect(meetingsTab.nextCommitteeMeeting([m('sansdate', null, 'comite')], 'comite', '2026-12-10')?.item.id).toBe('sansdate');
     const annulee = { ...m('annulee', '2026-12-12', 'comite'), category: 'cancelled' } as MeetingSummary;
     const tenue = { ...m('tenue', '2026-12-11', 'comite'), category: 'done' } as MeetingSummary;
     expect(meetingsTab.nextCommitteeMeeting([annulee, tenue, ...list], 'comite', '2026-12-10')?.item.id).toBe('proche');
+  });
+
+  it('seconde préparation (méthodes intégrées : aucun type « comité ») : la réunion déjà créée est proposée, pas une nouvelle', () => {
+    const m = (id: string, date: string | null, type: string, category: string | null = 'todo') => ({ item: { id }, date, meetingType: type, category }) as unknown as MeetingSummary;
+    const types = [{ key: 'generique', label: 'Réunion' }];
+    const committee = meetingsTab.committeeMeetingType(types);
+    expect(committee).toBeNull();
+    // Première préparation : aucune réunion → rien de proposé (« Nouvelle réunion »).
+    expect(meetingsTab.proposedMeeting([], committee, 'generique', '2026-12-10')).toBeNull();
+    // Seconde préparation : R-1 créée par la première est proposée.
+    expect(meetingsTab.proposedMeeting([m('r1', '2026-12-10', 'generique')], committee, 'generique', '2026-12-10')?.item.id).toBe('r1');
+    // Datée avant sans date ; type par défaut avant un autre type ; à défaut, toute réunion ouverte ; terminée ou passée : jamais.
+    const list = [m('sans', null, 'generique'), m('autre', '2026-12-11', 'revue'), m('date', '2026-12-30', 'generique'), m('finie', '2026-12-12', 'generique', 'done'), m('passee', '2026-12-01', 'generique')];
+    expect(meetingsTab.proposedMeeting(list, committee, 'generique', '2026-12-10')?.item.id).toBe('date');
+    expect(meetingsTab.proposedMeeting([m('autre', '2026-12-11', 'revue'), m('passee', '2026-12-01', 'generique')], committee, 'generique', '2026-12-10')?.item.id).toBe('autre');
+    expect(meetingsTab.proposedMeeting([m('finie', '2026-12-12', 'generique', 'done')], committee, 'generique', '2026-12-10')).toBeNull();
   });
 
   const version = (documentId: string, n: number, sha: string, intact = true): DocumentVersion =>
