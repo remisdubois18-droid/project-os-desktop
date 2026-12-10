@@ -170,7 +170,34 @@ describe('L2bis-A1 : depuis le point d’avancement', () => {
       log,
     );
     const r = await prep.prefillFromReport('m1', { frozen: { pendingDecisions: [], pieces: [{ id: 'x', ref: 'X', title: 'Secret', version: 1 }] } } as unknown as ProgressReport, { agenda: [], attachments: [] }, ask as never);
-    expect(r).toEqual({ decisions: 0, joined: [], skipped: [{ title: 'Secret', reason: 'Accès refusé.' }] });
+    expect(r).toEqual({ decisions: 0, joined: [], skipped: [{ title: 'Secret', reason: 'accès refusé' }] });
+    expect(prep.prefillSentence(r)).toBe('aucune décision attendue à ajouter ; aucune pièce jointe. « Secret » non jointe : accès refusé.');
+  });
+
+  it('une décision refusée n’arrête pas les autres ; d’un document diffusé plusieurs fois, seule la dernière édition est jointe', async () => {
+    const log: Array<[string, unknown]> = [];
+    const dec = (id: string) => ({ id, ref: id.toUpperCase(), title: `Décision ${id}`, typeLabel: 'Décision', stateLabel: null, date: null });
+    const ed = (v: number) => ({ documentId: 'doc-e', versionId: `doc-e-v${v}`, version: v, fileName: `v${v}-Comite.pptx`, sha256: String(v).repeat(64), size: 1, at: '' });
+    const rep = { frozen: { pendingDecisions: [dec('d1'), dec('d2'), dec('d3')], pieces: [] }, annex: { editions: [ed(1), ed(3), ed(2)], addedPieces: [] } } as unknown as ProgressReport;
+    expect(prep.reportPieces(rep)).toEqual([{ documentId: 'doc-e', title: 'v3-Comite.pptx', version: 3, versionId: 'doc-e-v3' }]);
+    expect(prep.olderEditions(rep)).toBe(2);
+    const ask = fakeAsk(
+      {
+        'meetings.addAgendaPoint': (p: { itemId: string }) => {
+          if (p.itemId === 'd2') throw new Error('Élément supprimé.');
+          return {};
+        },
+        'documents.get': () => ({ versions: [version('doc-e', 3, '3'.repeat(64))] }),
+        'meetings.addAttachment': () => ({ id: 'a', fileName: 'v3.pdf', sha256: '3'.repeat(64) }),
+      },
+      log,
+    );
+    const r = await prep.prefillFromReport('m1', rep, { agenda: [], attachments: [] }, ask as never);
+    expect(log.filter(([m]) => m === 'meetings.addAgendaPoint')).toHaveLength(3);
+    expect(r.decisions).toBe(2);
+    expect(r.notAdded).toEqual([{ title: 'D2 « Décision d2 »', reason: 'élément supprimé' }]);
+    expect(prep.prefillSentence(r)).toBe('2 décisions attendues ajoutées à l’ordre du jour ; 1 pièce jointe (v3.pdf). D2 « Décision d2 » non ajoutée : élément supprimé ; 2 éditions diffusées plus anciennes laissées de côté.');
+    expect(prep.reasonText(new Error('PDF illisible.'))).toBe('PDF illisible');
   });
 
   it('sans droit sur l’ordre du jour ni sur le dossier : rien n’est appelé, et c’est dit', async () => {

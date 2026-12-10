@@ -108,8 +108,27 @@ export function reportPieces(report: Pick<ProgressReport, 'frozen' | 'annex'>): 
     out.push(p);
   };
   for (const p of [...(report.frozen?.pieces ?? []), ...(report.annex?.addedPieces ?? [])]) push({ documentId: p.id, title: p.title, version: p.version });
-  for (const e of report.annex?.editions ?? []) push({ documentId: e.documentId, title: e.fileName, version: e.version, versionId: e.versionId });
+  for (const e of latestEditions(report)) push({ documentId: e.documentId, title: e.fileName, version: e.version, versionId: e.versionId });
   return out;
+}
+
+/** Éditions diffusées gardées : la dernière (plus haute version) de chaque document, dans l'ordre de la photographie (relance 1, m4). */
+function latestEditions(report: Pick<ProgressReport, 'annex'>) {
+  const all = report.annex?.editions ?? [];
+  const best = new Map<string, number>();
+  for (const e of all) best.set(e.documentId, Math.max(best.get(e.documentId) ?? -1, e.version));
+  return all.filter((e) => best.get(e.documentId) === e.version);
+}
+
+/** Éditions diffusées plus anciennes d'un document déjà diffusé depuis : laissées de côté, comptées pour le dire. */
+export function olderEditions(report: Pick<ProgressReport, 'annex'>): number {
+  return (report.annex?.editions?.length ?? 0) - latestEditions(report).length;
+}
+
+/** Motif d'un refus du serveur, intégré à une phrase : sans point final, initiale en minuscule (sauf sigle). */
+export function reasonText(e: unknown): string {
+  const raw = (e instanceof Error ? e.message : String(e)).trim().replace(/[.\s]+$/u, '');
+  return /^\p{Lu}\p{Ll}/u.test(raw) ? raw.charAt(0).toLocaleLowerCase('fr') + raw.slice(1) : raw;
 }
 
 /** Résultat du préremplissage : décisions ajoutées, pièces jointes (noms des fichiers), pièces non jointes et leur motif. */
@@ -117,6 +136,10 @@ export interface PrefillResult {
   decisions: number;
   joined: string[];
   skipped: Array<{ title: string; reason: string }>;
+  /** Décisions attendues que le serveur a refusé d'ajouter (les autres le sont quand même). */
+  notAdded?: Array<{ title: string; reason: string }>;
+  /** Éditions diffusées plus anciennes laissées de côté (la dernière de chaque document est jointe). */
+  olderEditions?: number;
   /** Reprises impossibles faute de droit sur la réunion (dites telles quelles). */
   refused?: string[];
 }
@@ -139,10 +162,22 @@ export async function prefillFromReport(
   const refused: string[] = [];
   const pending = editable.agenda ? decisionsToAdd(report, current.agenda.map((p) => p.itemId).filter((x): x is string => !!x)) : [];
   if (!editable.agenda && decisionsToAdd(report, []).length > 0) refused.push('l’ordre du jour de cette réunion ne peut pas être modifié : aucune décision attendue ajoutée');
-  for (const itemId of pending) await ask('meetings.addAgendaPoint', { meetingId, itemId });
+  // Une garde par décision (relance 1, m3) : un refus n'arrête pas les autres.
+  const label = new Map((report.frozen?.pendingDecisions ?? []).map((d) => [d.id, `${d.ref} « ${d.title} »`]));
+  const notAdded: NonNullable<PrefillResult['notAdded']> = [];
+  let added = 0;
+  for (const itemId of pending) {
+    try {
+      await ask('meetings.addAgendaPoint', { meetingId, itemId });
+      added += 1;
+    } catch (e) {
+      notAdded.push({ title: label.get(itemId) ?? itemId, reason: reasonText(e) });
+    }
+  }
+  const extra = { ...(notAdded.length ? { notAdded } : {}), ...(olderEditions(report) ? { olderEditions: olderEditions(report) } : {}) };
   if (!editable.content) {
     if (reportPieces(report).length > 0) refused.push('le dossier de cette réunion ne peut pas être modifié : aucune pièce jointe');
-    return { decisions: pending.length, joined: [], skipped: [], ...(refused.length ? { refused } : {}) };
+    return { decisions: added, joined: [], skipped: [], ...extra, ...(refused.length ? { refused } : {}) };
   }
   const attached = new Set(current.attachments.map((a) => a.sha256));
   const joined: string[] = [];
@@ -166,10 +201,10 @@ export async function prefillFromReport(
         }
       }
     } catch (e) {
-      skipped.push({ title: piece.title, reason: e instanceof Error ? e.message : String(e) });
+      skipped.push({ title: piece.title, reason: reasonText(e) });
     }
   }
-  return { decisions: pending.length, joined, skipped, ...(refused.length ? { refused } : {}) };
+  return { decisions: added, joined, skipped, ...extra, ...(refused.length ? { refused } : {}) };
 }
 
 /** Point remis au dossier de séance d'une réunion préparée depuis l'onglet « Points d'avancement » (mémoire de la fenêtre). */
@@ -198,7 +233,11 @@ export function prefillSentence(r: PrefillResult): string {
     r.decisions ? `${plural(r.decisions, 'décision attendue ajoutée', 'décisions attendues ajoutées')} à l’ordre du jour` : 'aucune décision attendue à ajouter',
     r.joined.length ? `${plural(r.joined.length, 'pièce jointe', 'pièces jointes')} (${r.joined.join(', ')})` : 'aucune pièce jointe',
   ];
-  const skipped = r.skipped.map((s) => `« ${s.title} » non jointe : ${s.reason}`);
+  const skipped = [
+    ...(r.notAdded ?? []).map((s) => `${s.title} non ajoutée : ${s.reason}`),
+    ...r.skipped.map((s) => `« ${s.title} » non jointe : ${s.reason}`),
+    ...(r.olderEditions ? [`${plural(r.olderEditions, 'édition diffusée plus ancienne laissée', 'éditions diffusées plus anciennes laissées')} de côté`] : []),
+  ];
   const refused = (r.refused ?? []).map((x) => x.charAt(0).toUpperCase() + x.slice(1));
   return `${parts.join(' ; ')}.${skipped.length ? ` ${skipped.join(' ; ')}.` : ''}${refused.length ? ` ${refused.join('. ')}.` : ''}`;
 }

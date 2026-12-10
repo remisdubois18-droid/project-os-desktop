@@ -14,6 +14,7 @@ import type { FieldValue } from '../../../core/contracts/entities';
 import type { MethodDefinition, StarterItemDef } from '../../../core/contracts/method';
 import { toIsoDate, formatDateFr } from '../../../core/domain/dates';
 import { isEmpty } from '../../../core/domain/fields';
+import { foldText } from '../../../core/domain/text';
 import { findWorkflow, typesWithTrait } from '../../../core/domain/method-model';
 import { findStarterMeeting, isStarterMeeting, plannedStarterMeetings, starterFieldsToAsk, starterItems, starterRequest } from '../../../core/studio/starter-items';
 import { call } from '../../api/client';
@@ -32,14 +33,12 @@ import { prefillFromReport, prefillSentence, requestSeanceReport } from './Prepa
 
 /* ------------------------------------------------------------------ Réunion de comité depuis un point (seance-points) */
 
-const folded = (s: string): string => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('fr');
-
 /**
  * Type de réunion de comité de la configuration : le premier dont la clé ou le libellé dit « comité » (accents et casse ignorés).
  * Simple proposition par défaut dans la fenêtre : la personne choisit. `null` : aucun type de ce nom.
  */
 export function committeeMeetingType(types: ReadonlyArray<{ key: string; label: string }>): string | null {
-  return types.find((t) => folded(t.key).includes('comit') || folded(t.label).includes('comit'))?.key ?? null;
+  return types.find((t) => foldText(t.key).includes('comit') || foldText(t.label).includes('comit'))?.key ?? null;
 }
 
 /** Réunion qui peut encore être préparée : ni terminée ni annulée (catégorie de son état de workflow). */
@@ -116,6 +115,8 @@ function PrepareFromReportDialog({
     const r = report.data;
     if (!r || !objectType) return;
     const result = await run(async () => {
+      // Garde défensive (relance 1, m7) : un point d'un autre projet n'est jamais repris ici.
+      if (r.projectId !== ctx.project.id) throw new Error('Ce point d’avancement n’appartient pas à ce projet : rien n’a été préparé.');
       let meetingId = chosen === NEW_MEETING ? made.current : chosen;
       if (!meetingId) {
         const scheduled = await call('meetings.schedule', {
