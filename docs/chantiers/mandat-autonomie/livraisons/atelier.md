@@ -259,9 +259,10 @@ Et, dans « Limites » de la même section :
 
 1. **Proposer une exigence depuis un sondage** : la consigne le demande, mais une proposition de réunion ne vise aujourd'hui qu'une action
    ou une décision (règle de la partie locale `src/backend`, sur le poste ; aucun serveur). Faut-il l'ouvrir aux exigences (tranche à part sur cette partie locale) ? Choix prudent retenu : actions seulement.
-2. **Commentaire anonyme dans l'extrait** : la proposition le garde, lisible par qui lit les propositions de la réunion (périmètre plus
-   large que la synthèse d'un sondage, comme le compte rendu publié). Faut-il le limiter ? Choix prudent retenu : l'avertir dans le guide,
-   extrait modifiable avant l'enregistrement.
+2. ~~Commentaire anonyme dans l'extrait~~ — **tranché par le propriétaire le 2026-12-10 (fil de la tranche)** : « on reste comme ça ».
+   L'extrait reprend le commentaire tel quel, reste modifiable avant l'enregistrement, et le guide l'avertit. Motif : en V1 (D-289), seul
+   le chef de projet lit les propositions ; la question sera reposée quand un mode équipe arrivera.
+1 bis. La tranche « exigence » a été demandée par le propriétaire le 2026-12-10 ; elle est transmise à la coordination pour un fil à part.
 
 ## Limites
 
