@@ -54,8 +54,9 @@ demandes de changement pour comparer des options. ».
   report par `planChangeReport` tel quel ; l'effet au budget par `budgetReportAmount`, `envelopeRaiseOf` (hausse) et `savingAmount`
   (économie, jamais une ligne) tels quels ; les jalons repoussés (pas du plan dont l'élément est un jalon) ; la fin du projet (fin la plus
   tardive des éléments datés non annulés) avant et après, l'écart compté en jours de travail de l'équipe (`countWorkdays`) ; ce qui manque ;
-  la décision lue du statut (catégorie `done` : retenue ; `cancelled` : non retenue et tracée ; l'autre option d'une option retenue : non
-  retenue, tracée seulement quand sa demande est rejetée ou annulée). Aucune décision n'est prise ici.
+  la décision lue du statut, jamais déduite (catégorie `done` : retenue ; `cancelled` : non retenue, tracée par ce statut et son motif ;
+  une demande encore en attente face à une option approuvée : `other_approved`, dite au conditionnel, jamais « non retenue »). Aucune
+  décision n'est prise ici.
 - **Même entrée que l'aperçu seul** : `planInputOf` (`report.ts`) sert désormais à `reportPlanOf` (aperçu seul, inchangé) et à `compareOf`
   (comparaison) : éléments et dépendances du modèle du Gantt, jours de chaque personne, jours de l'équipe. Le budget suit `budgetReportSetup`
   et `envelopeValueOf`, comme l'aperçu du report au budget.
@@ -88,9 +89,13 @@ coût (sécurité, formation : restent des champs de la méthode, montrés sur l
 ## Changements visibles (justifiés, testés)
 
 - Section nouvelle **Comparer deux options** dans **Impacts et fins réelles**, entre la liste des demandes et **Report au planning**,
-  seulement quand les impacts sont réglés pour la méthode (comme les sections de report). Aucun autre texte existant ne change ; l'aperçu
-  seul et le report au budget sont inchangés (essais voisins verts).
-- Aucun comportement d'un projet existant ne change : la section ne lit que, et ne garde pas les options choisies.
+  seulement quand les impacts sont réglés pour la méthode (comme les sections de report). L'aperçu seul et le report au budget sont
+  inchangés (essais voisins verts) ; la section ne lit que, et ne garde pas les options choisies.
+- **Changement existant (relance 1, R1)** : au Studio, « Partir de l’exemple recommandé » des parties prenantes met aussi les types de
+  demande de changement dans les lignes de la matrice RACI (aucune lettre posée). Visible : la phrase des ajouts (« matrice RACI sur
+  « Livrables », « Actions », « Demandes de changement » » pour la méthode par phases) et, sur un projet qui suit une méthode ainsi
+  complétée, des lignes de demandes dans la matrice. Une méthode déjà publiée et les projets qui la suivent ne changent pas ; une matrice
+  déjà réglée garde ses lignes. Testé (unitaire, intégration, e2e `bao12-raci` vert).
 
 ## Contrat, migration, droit
 
@@ -170,7 +175,7 @@ Non retenu, avec la raison :
    comparaison, qui dit le plan ; l'aperçu seul le dit au moment d'écrire. Limite écrite.
 10. `projectEnd` du portefeuille (`core/portfolio/workload-scenario.ts`) : autre entrée (scénario de charge), hors de mes fichiers attribués ;
     rapprocher les deux est un passage possible pour la coordination (voir « Passages »).
-11. « Écart au budget » montre la hausse du prévu et de l'enveloppe ; l'écart à la référence initiale reste dans « Écarts au budget et
+11. La rangée « Écart au budget » (renommée « Prévu et enveloppe » à la relance 1) montre la hausse du prévu et de l'enveloppe ; l'écart à la référence initiale reste dans « Écarts au budget et
     décisions » (x-d, x-d2), non recalculé ici.
 
 ## Commits
@@ -192,7 +197,9 @@ Fusion de `origin/claude/mandat-autonomie-cp` (commit de fusion `d25cccbc6`), pu
   tel quel. **e2e : la lettre « A » est posée par l'écran de la matrice RACI** (onglet Parties prenantes, Matrice RACI), plus par l'API.
   Une méthode dont la matrice est déjà réglée garde ses lignes (l'exemple ne la remplace pas) : il faut alors y ajouter le type de demande
   dans le bloc (le Studio n'a pas d'éditeur guidé des lignes RACI) ; limite écrite.
-  Essais existants : aucune attente nommée ne change (`bao12-recommande`, `bao12-raci` utilisent une méthode d'essai sans type de demande).
+  Essais existants : aucune attente nommée ne change. `bao12-recommande` compare la phrase des ajouts sur la Méthode simple 1.3.0, sans
+  type de demande, et n'emploie « Cinq temps » (qui en a un) que pour la garde du type `partie_prenante`, sans lire les lignes de la
+  matrice ; `bao12-raci` emploie une méthode d'essai sans type de demande.
 - **R2** (`790045fc9`, `9a26576e0`) : une demande en attente face à une demande approuvée n'est plus « non retenue » par déduction
   (décision `other_approved`) ; phrase, cellule (« « En instruction » : si c’est une autre option de la même demande que C-1, rejetez-la sur
   sa fiche pour garder la trace « non retenue ». ») et cas des deux approuvées au conditionnel ; guide 05 à jour. « Non retenue » n'est dit
@@ -215,6 +222,30 @@ Rejoués après la relance :
   `bao12-raci` : 7 réussis ;
 - `npm run typecheck` sans erreur ; `npm run lint:boundaries` conforme ; `npm run lint:overlaps` (statique) : aucun chevauchement ;
   guide : `pil-guide-constat`, `cal-mots-depart` 11/11.
+
+## Relance 2 (relecture de conformité, CH-367)
+
+Fusion de `origin/claude/mandat-autonomie-cp`, puis un commit par point (essai rouge d'abord pour R1) :
+
+- **R1** (`4f5822ba3`) : projet non modifiable — aucune invitation à décider ni à rejeter, ni dans la phrase du haut ni dans les cellules ;
+  une seule phrase, « Ce projet n’est pas modifiable : aucune décision n’est offerte. », dit pourquoi (seule, ou après « C-1 est approuvée ;
+  C-2 reste « En instruction ». » / « Les deux demandes sont approuvées. ») ; les cellules disent le statut seul. Essai unit-web sur les
+  textes (rouge avant le code). Aussi : un échec de lecture n'est plus annoncé deux fois (bandeau seul, zone d'état vide).
+- **R2** (`47c6b0815`) : guide 05 — le vrai chemin : copier la méthode fournie (**Méthodes**, **Copier**), « Partir de l’exemple
+  recommandé » au Studio, publier ; pour un projet déjà créé, **Changer pour une copie de cette méthode** dans la Fiche projet (guide 03) ;
+  puis la lettre « A » dans la matrice du projet. Tant que ces gestes ne sont pas faits, la comparaison dit « ne couvre pas ». Limite : une
+  matrice déjà réglée garde ses lignes.
+- **R3** (`fffe1fcf6`, puis cette note) : commentaire de `compareOptions` à jour ; l'essai « aucune lettre posée » vérifie
+  désormais la matrice réelle (`computeRaciMatrix` après l'exemple : une ligne pour la demande, aucune lettre ; `approverOf` dit « Aucun
+  « A » ») ; phrases périmées de cette note corrigées (décision déduite, « aucun texte existant ne change », « Écart au budget »,
+  `bao12-recommande`).
+- Les phrases d'autres tranches posées par la coordination au guide 05 ne sont pas touchées.
+
+**Mutations rejouées sur la tête de la relance 2** (une à la fois, restaurées par `git checkout` du fichier) : M1a, M1b, M2a, M2b, M3, M4,
+M4', M5, M6, M7, plus M8 (`other_approved` remplacé par « non retenue » : 3 rouges), M9 (`recommendedRaci` sans le trait `change` : 1
+rouge), M10 (invitation gardée sur projet non modifiable : 1 rouge) — toutes rougissent.
+
+Rejoués après la relance 2 : fichiers `mandat-s21-options` unitaire 16/16, unit-web 14/14, intégration 4/4 ; RESULTATS_R2.
 
 ## Choix de la session, à confirmer
 
@@ -244,15 +275,9 @@ planning »).
 
 ## Questions pour le propriétaire
 
-Réponses de la coordination (relance 1, choix réversibles) : Q-S21-a, la lettre « A » de la matrice RACI reste le rôle qui approuve ;
-Q-S21-b, la trace « non retenue » est le statut « Rejetée » et son motif, posés par la personne ; aucun lien nouveau. Les questions
-ci-dessous restent pour le propriétaire.
-
-- Q-S21-a : « Qui approuve une demande de changement : la personne marquée « A » dans la matrice RACI de la demande (choix retenu), le
-  décideur du jalon de l'étape en cours, ou un rôle que la méthode désigne pour les demandes de changement ? » Choix prudent appliqué : la
-  matrice RACI, sans rien imposer.
-- Q-S21-b : « Faut-il garder la paire d'options comparées (et la trace « non retenue ») comme un lien entre les deux demandes, ou le statut
-  « Rejetée » avec son motif suffit-il ? » Choix prudent appliqué : le statut et son motif, aucune donnée nouvelle.
+Aucune. Q-S21-a (qui approuve : la lettre « A » de la matrice RACI) et Q-S21-b (trace « non retenue » : le statut « Rejetée » et son
+motif, posés par la personne ; aucun lien nouveau) ont été tranchées par la coordination (relance 1, choix réversibles) et, selon la
+relance 2, ne vont pas au propriétaire. Les choix 1 à 3 ci-dessus sont donc confirmés par la coordination.
 
 ## Limites
 
