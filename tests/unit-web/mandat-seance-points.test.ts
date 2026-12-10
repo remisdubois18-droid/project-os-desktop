@@ -101,6 +101,15 @@ describe('L2bis-A1 : depuis le point d’avancement', () => {
     expect(meetingsTab.proposedMeeting([m('finie', '2026-12-12', 'generique', 'done')], committee, 'generique', '2026-12-10')).toBeNull();
   });
 
+  it('méthode avec un type « comité » sans comité à venir : aucune autre réunion proposée (« Nouvelle réunion », de type comité)', () => {
+    const m = (id: string, date: string | null, type: string) => ({ item: { id }, date, meetingType: type, category: 'todo' }) as unknown as MeetingSummary;
+    const committee = meetingsTab.committeeMeetingType([{ key: 'equipe', label: 'Réunion d’équipe' }, { key: 'copil', label: 'Comité de pilotage' }]);
+    expect(committee).toBe('copil');
+    const list = [m('equipe1', '2026-12-11', 'equipe'), m('sans', null, 'equipe')];
+    expect(meetingsTab.proposedMeeting(list, committee, 'equipe', '2026-12-10')).toBeNull();
+    expect(meetingsTab.proposedMeeting([...list, m('copil1', null, 'copil')], committee, 'equipe', '2026-12-10')?.item.id).toBe('copil1');
+  });
+
   const version = (documentId: string, n: number, sha: string, intact = true): DocumentVersion =>
     ({ id: `${documentId}-v${n}`, documentId, version: n, fileName: `v${n}-${documentId}.pdf`, absolutePath: `/espace/${documentId}/v${n}.pdf`, sha256: sha, intact }) as DocumentVersion;
   const report = {
@@ -198,6 +207,8 @@ describe('L2bis-A1 : depuis le point d’avancement', () => {
     expect(r.notAdded).toEqual([{ title: 'D2 « Décision d2 »', reason: 'élément supprimé' }]);
     expect(prep.prefillSentence(r)).toBe('2 décisions attendues ajoutées à l’ordre du jour ; 1 pièce jointe (v3.pdf). D2 « Décision d2 » non ajoutée : élément supprimé ; 2 éditions diffusées plus anciennes laissées de côté.');
     expect(prep.reasonText(new Error('PDF illisible.'))).toBe('PDF illisible');
+    // Toutes les décisions refusées : une seule phrase juste (relance 2, R2).
+    expect(prep.prefillSentence({ decisions: 0, joined: [], skipped: [], notAdded: [{ title: 'D1 « Valider »', reason: 'élément supprimé' }] })).toBe('aucune pièce jointe. D1 « Valider » non ajoutée : élément supprimé.');
   });
 
   it('sans droit sur l’ordre du jour ni sur le dossier : rien n’est appelé, et c’est dit', async () => {
@@ -253,13 +264,13 @@ describe('L2bis-E1 : élément saisi pendant une projection', () => {
   it('la pièce et la diapositive présentées sont tenues ; presentedNow reste la forme envoyée à « Proposer… »', () => {
     slides.rememberPresented('m9', piece, 3);
     expect(slides.presentedNow('m9')).toEqual({ attachmentId: 'att1', slide: 3 });
-    expect(slides.presentedPiece('m9')).toEqual({ attachmentId: 'att1', slide: 3, fileName: 'v2-support.pdf', sha256: piece.sha256 });
+    expect(slides.presentedPiece('m9')).toEqual({ attachmentId: 'att1', slide: 3, fileName: 'v2-support.pdf' });
     slides.rememberPresented('m9', null, 0);
     expect(slides.presentedPiece('m9')).toBeNull();
   });
 
   it('phrase de provenance : règle pieceText, pièce (sa version dans son nom) et diapositive, sans empreinte (elle entre au compte rendu)', () => {
-    expect(quick.presentedNote({ attachmentId: 'att1', slide: 3, fileName: 'v2-support.pdf', sha256: piece.sha256 })).toBe('Saisi pendant « v2-support.pdf », diapositive 3.');
+    expect(quick.presentedNote({ attachmentId: 'att1', slide: 3, fileName: 'v2-support.pdf' })).toBe('Saisi pendant « v2-support.pdf », diapositive 3.');
   });
 
   it('élément créé, inscrit à l’ordre du jour, puis sa provenance posée sur son point ; sans projection : aucune note', async () => {
@@ -272,7 +283,7 @@ describe('L2bis-E1 : élément saisi pendant une projection', () => {
       },
       log,
     );
-    const presented = { attachmentId: 'att1', slide: 2, fileName: 'v2-support.pdf', sha256: piece.sha256 };
+    const presented = { attachmentId: 'att1', slide: 2, fileName: 'v2-support.pdf' };
     const progress = {};
     const out = await quick.createQuickObject({ projectId: 'p1', meetingId: 'm1', typeKey: 'action', title: 'Tester', fields: {}, presented }, progress, ask as never);
     expect(out.item.ref).toBe('A-3');
@@ -297,7 +308,7 @@ describe('L2bis-E1 : élément saisi pendant une projection', () => {
       },
       log,
     );
-    const presented = { attachmentId: 'att1', slide: 2, fileName: 'f.pdf', sha256: piece.sha256 };
+    const presented = { attachmentId: 'att1', slide: 2, fileName: 'f.pdf' };
     const progress = {};
     const input = { projectId: 'p1', meetingId: 'm1', typeKey: 'action', title: 'Tester', fields: {}, presented };
     await expect(quick.createQuickObject(input, progress, ask as never)).rejects.toThrow('coupure');
