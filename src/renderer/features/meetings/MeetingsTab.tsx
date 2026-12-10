@@ -42,10 +42,16 @@ export function committeeMeetingType(types: ReadonlyArray<{ key: string; label: 
   return types.find((t) => folded(t.key).includes('comit') || folded(t.label).includes('comit'))?.key ?? null;
 }
 
-/** Prochaine réunion datée à venir (aujourd'hui compris) du type de comité, la plus proche ; `null` sans type ou sans réunion. */
+/** Réunion qui peut encore être préparée : ni terminée ni annulée (catégorie de son état de workflow). */
+export const stillOpen = (m: Pick<MeetingSummary, 'category'>): boolean => m.category !== 'done' && m.category !== 'cancelled';
+
+/**
+ * Prochaine réunion datée à venir (aujourd'hui compris), ni terminée ni annulée, du type de comité, la plus proche ; `null` sans
+ * type ou sans réunion.
+ */
 export function nextCommitteeMeeting(meetings: readonly MeetingSummary[], committeeKey: string | null, today: string): MeetingSummary | null {
   if (!committeeKey) return null;
-  const upcoming = meetings.filter((m) => m.meetingType === committeeKey && m.date !== null && m.date >= today);
+  const upcoming = meetings.filter((m) => stillOpen(m) && m.meetingType === committeeKey && m.date !== null && m.date >= today);
   return [...upcoming].sort((a, b) => a.date!.localeCompare(b.date!))[0] ?? null;
 }
 
@@ -71,7 +77,7 @@ function PrepareFromReportDialog({
   const config = useQuery(() => call('meetings.config', { projectId: ctx.project.id }), [ctx.project.id]);
   const types = config.data?.config.meetingTypes ?? [];
   const committee = committeeMeetingType(types);
-  const upcoming = meetings.filter((m) => !m.date || m.date >= today);
+  const upcoming = meetings.filter((m) => stillOpen(m) && (!m.date || m.date >= today));
   const proposed = nextCommitteeMeeting(meetings, committee, today);
   const [choice, setChoice] = useState<string | null>(null);
   const chosen = choice ?? proposed?.item.id ?? NEW_MEETING;
@@ -83,6 +89,7 @@ function PrepareFromReportDialog({
   const titleValue = title ?? (pointDate ? `Comité — point du ${pointDate}` : '');
   // Réunion déjà créée par un essai précédent : un nouvel essai la reprend, jamais une seconde.
   const made = useRef<string | null>(null);
+  const [madeRef, setMadeRef] = useState<string | null>(null);
   const { run, error, busy } = useRunner();
   const dateKey = objectType?.roles?.date;
 
@@ -102,6 +109,7 @@ function PrepareFromReportDialog({
         });
         meetingId = scheduled.meeting.id;
         made.current = meetingId;
+        setMadeRef(scheduled.meeting.ref);
       }
       const detail = await call('meetings.get', { meetingId });
       const prefill = await prefillFromReport(meetingId, r, detail);
@@ -118,7 +126,7 @@ function PrepareFromReportDialog({
       footer={
         <>
           <Button onClick={onClose}>Annuler</Button>
-          <Button variant="primary" type="submit" form="meetings-prepare-from-report" disabled={busy || !report.data || !objectType || (chosen === NEW_MEETING && !titleValue.trim())}>
+          <Button variant="primary" type="submit" form="meetings-prepare-from-report" disabled={busy || !report.data || !config.data || !objectType || (chosen === NEW_MEETING && !titleValue.trim())}>
             Préparer la réunion
           </Button>
         </>
@@ -130,8 +138,9 @@ function PrepareFromReportDialog({
       ) : (
         <form id="meetings-prepare-from-report" onSubmit={submit} data-prepare-from-report>
           <p className="small">
-            {pointDate ? `Depuis le point d’avancement du ${pointDate} : ` : ''}les décisions attendues du point sont ajoutées à l’ordre du jour et ses pièces
-            jointes au dossier de séance, à leur version du point. Vous complétez ensuite le dossier à l’étape « Préparation ».
+            {pointDate ? `Depuis le point d’avancement du ${pointDate} : ` : ''}les décisions attendues du point sont ajoutées à l’ordre du jour, et les pièces du
+            point sont jointes au dossier de séance, à leur version du point. Vous complétez ensuite le dossier à l’étape « Préparation ».
+            {madeRef ? ` La réunion ${madeRef} a déjà été créée par l’essai précédent : elle est reprise telle quelle.` : ''}
           </p>
           <FormField label="Réunion" htmlFor="meetings-prepare-target" hint={proposed ? undefined : 'Aucune réunion de comité à venir : une nouvelle réunion est proposée.'}>
             <select id="meetings-prepare-target" value={chosen} onChange={(e) => setChoice(e.target.value)}>
@@ -146,15 +155,15 @@ function PrepareFromReportDialog({
           {chosen === NEW_MEETING && (
             <>
               <FormField label={objectType.titleLabel ?? 'Titre'} htmlFor="meetings-prepare-title" required>
-                <input id="meetings-prepare-title" value={titleValue} onChange={(e) => setTitle(e.target.value)} maxLength={500} required />
+                <input id="meetings-prepare-title" value={titleValue} disabled={!!madeRef} onChange={(e) => setTitle(e.target.value)} maxLength={500} required />
               </FormField>
               {dateKey && (
                 <FormField label="Date de la réunion" htmlFor="meetings-prepare-date">
-                  <input id="meetings-prepare-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+                  <input id="meetings-prepare-date" type="date" value={date} disabled={!!madeRef} onChange={(e) => setDate(e.target.value)} />
                 </FormField>
               )}
               <FormField label="Type de réunion" htmlFor="meetings-prepare-type" hint="Détermine les sections du compte rendu.">
-                <select id="meetings-prepare-type" value={typeKey} onChange={(e) => setMeetingType(e.target.value)}>
+                <select id="meetings-prepare-type" value={typeKey} disabled={!!madeRef} onChange={(e) => setMeetingType(e.target.value)}>
                   {types.map((t) => (
                     <option key={t.key} value={t.key}>
                       {t.label}

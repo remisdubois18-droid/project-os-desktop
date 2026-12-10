@@ -117,22 +117,33 @@ export interface PrefillResult {
   decisions: number;
   joined: string[];
   skipped: Array<{ title: string; reason: string }>;
+  /** Reprises impossibles faute de droit sur la réunion (dites telles quelles). */
+  refused?: string[];
 }
 
 /**
- * Prérempli le dossier de séance depuis un point : décisions attendues absentes de l'ordre du jour (`decisionsToAdd`), puis chaque
+ * Préremplit le dossier de séance depuis un point : décisions attendues absentes de l'ordre du jour (`decisionsToAdd`), puis chaque
  * pièce du point jointe **à sa version du point** (`attachDocumentVersion`, même contrôle d'empreinte que B-4). Une pièce sans
  * version, illisible pour le compte, dont la version a disparu ou est altérée, ou déjà jointe (même empreinte) est dite et passée :
  * les autres sont jointes quand même. Rien n'est décidé : seules des reprises de ce que le point porte déjà.
+ * Droits de la réunion lus d'abord (mêmes garde que les boutons de B-4) : sans droit sur l'ordre du jour, aucune décision n'est
+ * ajoutée ; sans droit sur le contenu, aucune pièce n'est jointe ; chaque cas est dit (`refused`).
  */
 export async function prefillFromReport(
   meetingId: string,
   report: Pick<ProgressReport, 'frozen' | 'annex'>,
-  current: { agenda: ReadonlyArray<{ itemId: string | null }>; attachments: ReadonlyArray<Pick<Attachment, 'sha256'>> },
+  current: { agenda: ReadonlyArray<{ itemId: string | null }>; attachments: ReadonlyArray<Pick<Attachment, 'sha256'>>; editable?: { agenda: boolean; content: boolean } },
   ask: typeof call = call,
 ): Promise<PrefillResult> {
-  const pending = decisionsToAdd(report, current.agenda.map((p) => p.itemId).filter((x): x is string => !!x));
+  const editable = current.editable ?? { agenda: true, content: true };
+  const refused: string[] = [];
+  const pending = editable.agenda ? decisionsToAdd(report, current.agenda.map((p) => p.itemId).filter((x): x is string => !!x)) : [];
+  if (!editable.agenda && decisionsToAdd(report, []).length > 0) refused.push('l’ordre du jour de cette réunion ne peut pas être modifié : aucune décision attendue ajoutée');
   for (const itemId of pending) await ask('meetings.addAgendaPoint', { meetingId, itemId });
+  if (!editable.content) {
+    if (reportPieces(report).length > 0) refused.push('le dossier de cette réunion ne peut pas être modifié : aucune pièce jointe');
+    return { decisions: pending.length, joined: [], skipped: [], ...(refused.length ? { refused } : {}) };
+  }
   const attached = new Set(current.attachments.map((a) => a.sha256));
   const joined: string[] = [];
   const skipped: PrefillResult['skipped'] = [];
@@ -158,7 +169,7 @@ export async function prefillFromReport(
       skipped.push({ title: piece.title, reason: e instanceof Error ? e.message : String(e) });
     }
   }
-  return { decisions: pending.length, joined, skipped };
+  return { decisions: pending.length, joined, skipped, ...(refused.length ? { refused } : {}) };
 }
 
 /** Point remis au dossier de séance d'une réunion préparée depuis l'onglet « Points d'avancement » (mémoire de la fenêtre). */
@@ -188,7 +199,8 @@ export function prefillSentence(r: PrefillResult): string {
     r.joined.length ? `${plural(r.joined.length, 'pièce jointe', 'pièces jointes')} (${r.joined.join(', ')})` : 'aucune pièce jointe',
   ];
   const skipped = r.skipped.map((s) => `« ${s.title} » non jointe : ${s.reason}`);
-  return `${parts.join(' ; ')}.${skipped.length ? ` ${skipped.join(' ; ')}.` : ''}`;
+  const refused = (r.refused ?? []).map((x) => x.charAt(0).toUpperCase() + x.slice(1));
+  return `${parts.join(' ; ')}.${skipped.length ? ` ${skipped.join(' ; ')}.` : ''}${refused.length ? ` ${refused.join('. ')}.` : ''}`;
 }
 
 /* ------------------------------------------------------------------ Dossier de séance */

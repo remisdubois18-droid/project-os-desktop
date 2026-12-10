@@ -71,7 +71,8 @@ touché. Aucune bibliothèque nouvelle. Aucune feuille de style touchée.
 - Historique : `git fetch --unshallow origin` ; `git cat-file -e 990da057^{commit}` réussi.
 - Rouge sur la base (essais seuls) : unit-web `mandat-seance-points` **16 échecs sur 16** ; e2e `mandat-seance-points.spec.ts`
   sur une copie de la base construite (`git worktree add`, `node scripts/build.mjs`) **2 échecs sur 2** (bouton absent).
-- Vert sur la branche : unit-web `mandat-seance-points` 16/16 ; e2e `mandat-seance-points.spec.ts` 2/2.
+- Vert sur la branche : unit-web `mandat-seance-points` 17/17 (après reprise) ; e2e `mandat-seance-points.spec.ts` 2/2 (rejoué après
+  reprise avec `mandat-b4-dossier-seance` et `bao-7-meteo` : 5/5).
 - Voisins unitaires et unit-web (`mandat-b1*`, `mandat-b4*`, `mandat-l3-4*`, `meetings*`, `bao-7*`, `reports*`, visionneuse, schémas) :
   44 fichiers, **469/469**. Un premier passage a montré 2 échecs dans `tests/unit-web/bao-7-meteo-ecrans.test.ts` (contexte d'essai sans
   méthode) : corrigé dans le bouton (absent quand la méthode n'est pas connue), puis vert.
@@ -92,13 +93,30 @@ touché. Aucune bibliothèque nouvelle. Aucune feuille de style touchée.
 | M3 schémas non proposés (`diagrams: []`) | unit-web 1 échec |
 | M4 doublon joint (empreinte déjà jointe ignorée) | unit-web 1 échec |
 | M5 nom de la pièce perdu dans la mémoire de projection | unit-web 1 échec |
+| M6 réunion annulée ou terminée proposée (reprise R4) | unit-web 1 échec |
+| M7 droits de la réunion ignorés (reprise R3) | unit-web 1 échec |
 
 ## Commits
 
 - `faa7dfd79b674b6a02a414d926c216d1a07d29ff` — étape 1 (A1).
 - `a6e11e37f1ad980679bc04b053cee3e678dabf1c` — étape 2 (D4, table des touches).
 - `912095c55935c94e46e1e3f2d278834d8c792be1` — étape 3 (E1, e2e, guide).
-- Reprise après relecture et note : voir l'historique de la branche (dernier commit).
+- Note de livraison, puis reprise après relecture : voir l'historique de la branche (deux derniers commits).
+
+## Reprise après relecture indépendante (agent en lecture seule, sans mes conclusions)
+
+| Réserve | Verdict | Suite |
+|---|---|---|
+| R1 note de livraison absente | Juste au moment de la relecture | Note écrite et poussée (`seance-points.md`) |
+| R2 la provenance entre dans le compte rendu sans être dite | Juste | Dit dans le guide 09 et ci-dessous (choix 3) ; conservé : la trace « version présentée » a sa place dans le compte rendu, et la note reste modifiable |
+| R3 droits de la réunion ignorés (`editable`) | Juste | `prefillFromReport` lit `editable` : sans droit sur l'ordre du jour, aucune décision ; sans droit sur le contenu, aucune pièce ; chaque cas dit (`refused`) ; essai et mutation M7 |
+| R4 réunion annulée ou terminée proposée | Juste | `stillOpen` (catégorie ni `done` ni `cancelled`) pour la proposition et la liste ; essai et mutation M6 |
+| R5 clic avant le chargement des types | Juste | « Préparer la réunion » désactivé tant que `meetings.config` n'a pas répondu |
+| R6 nouvel essai : objet, date, type changés ignorés | Juste | Après création, les champs sont figés et la fenêtre dit « La réunion R-n a déjà été créée par l'essai précédent : elle est reprise telle quelle. » |
+| R7 guide : « s'ouvre à l'étape Préparation » non garanti (réunion tenue) | Juste | Phrase du guide corrigée (« La réunion s'ouvre, le point déjà choisi dans son Dossier de séance ») |
+| R8 bouton visible pour un compte sans droit sur les réunions | Partiellement | Non retenu : en V1 (D-289) un seul compte ; le bouton suit le modèle de « Préparer le rapport » (sans contrôle fin), le serveur refuse et la fenêtre le dit |
+| R9 textes (« ses pièces jointes » ambigu, « Prérempli ») | Juste | Corrigés |
+| R10 nouvel essai de la fenêtre et réunion existante proposée non couverts de bout en bout | Juste en partie | La réunion existante est choisie dans l'e2e de panne (seconde préparation, aucun doublon) ; le nouvel essai après échec partiel de la fenêtre reste couvert par lecture seulement (limite) |
 
 ## Choix de la session, à confirmer
 
@@ -111,7 +129,8 @@ touché. Aucune bibliothèque nouvelle. Aucune feuille de style touchée.
 3. **Provenance d'un élément saisi = note de son point** (API existantes, aucun contrat) : pas d'événement du journal ni de vérification
    par le service, à la différence des propositions (b4, `meetings.proposal_presented`). Gardée dans la réunion (lue par ses lecteurs,
    qui voient déjà ses pièces) plutôt qu'en commentaire de l'élément (un lecteur de l'élément qui ne lit pas la réunion aurait reçu le
-   nom d'une pièce de la réunion). La note est modifiable par la personne.
+   nom d'une pièce de la réunion). La note est modifiable par la personne. **Elle est reprise par le compte rendu** (comme toute note
+   de point, `src/core/meetings/minutes.ts`) : changement visible du compte rendu d'une réunion où l'on saisit pendant une projection.
 4. **Pièce gardée = celle de l'ouverture du formulaire** (dite dans la fenêtre), et non celle au moment d'« Enregistrer » ; « Proposer… »
    (hors tranche) lit, lui, au moment de l'envoi.
 5. **Schéma ou document du projet projeté** : aucune provenance (choix 1 de b4 conservé) ; joindre d'abord la version au dossier.
@@ -154,3 +173,5 @@ Guide 04 (`docs/guide/04-*.md`, § « Points d'avancement », tenu par suites-li
   peut être peu lisible à l'écran public (le PDF du schéma reste possible en pièce jointe).
 - Accès limité : aucune lecture nouvelle ; aucun parcours d'équipe à deux comptes joué pour cette tranche.
 - La note de provenance est du texte du point : elle peut être modifiée ou effacée par la personne.
+- Nouvel essai de la fenêtre « Préparer la réunion de comité » après un échec partiel (réunion créée, préremplissage coupé) : non joué
+  en essai (lecture du code et relecture seulement).
