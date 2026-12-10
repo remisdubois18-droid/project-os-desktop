@@ -4,7 +4,11 @@
  */
 import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { DEROGATE_BUTTON, DEROGATION_HINT, SUBMIT_COMMENT, SUBMIT_DEROGATION, commentLabel, derogationLabel } from './status-texts';
-import type { FieldValue, HistoryEvent, Item, MethodVersionRecord, TransitionOption } from '../../../core/contracts/entities';
+import type { FieldValue, HistoryEvent, Item, Link, MethodVersionRecord, MilestoneDecision, TransitionOption } from '../../../core/contracts/entities';
+import type { MethodDefinition } from '../../../core/contracts/method';
+import { resolveQualityConfig } from '../../../core/quality/config';
+import { decisionPlace, FOLLOWED_KIND, followedFrom, RESERVES_DECISION_LABEL } from '../../../core/quality/reserve-follow';
+import { CHAIN_LINK_KIND } from '../../../core/raid/treatments';
 import { applyFormulas } from '../../../core/domain/expressions';
 import { findState, findType, findWorkflow, formSections } from '../../../core/domain/method-model';
 import { evaluateRules } from '../../../core/domain/rules';
@@ -37,6 +41,110 @@ import { DeletedItemBanner, useRestoreItem } from '../../components/restore-item
 import { askConfirm } from '../../components/confirm-dialog';
 import { itemFieldMarks } from '../registry';
 
+/* ------------------------------------------------------------------ Éléments reliés (tranche suites-libelles) */
+
+/**
+ * Section « Éléments reliés » de la fiche (mandat D-288, tranche suites-libelles, suite de ch-rd) : les éléments reliés par le lien
+ * simple (`CHAIN_LINK_KIND`, `relates`, dans les deux sens), chacun avec un lien vers sa fiche ; puis, pour une réserve suivie (la fiche
+ * elle-même ou un élément relié), la décision « Validé avec réserves » dont elle vient (règle unique `followedFrom`). Seuls les éléments
+ * déjà lus par la fiche sont montrés (un élément relié hors de la vue du compte n'est jamais nommé). Rien n'est écrit.
+ */
+export const RELATED_TITLE = 'Éléments reliés';
+export const RELATED_UNREAD = 'Les éléments reliés n’ont pas pu être lus. Rouvrez la fiche pour réessayer.';
+export const RELATED_DECISION_HINT = 'onglet « Étapes », historique des décisions';
+
+export interface RelatedEntry {
+  item: Item;
+  typeLabel: string;
+  stateLabel: string | null;
+}
+export interface RelatedDecision {
+  id: string;
+  text: string;
+}
+
+const two = (n: number) => String(n).padStart(2, '0');
+const dateFr = (iso: string) => {
+  const d = new Date(iso);
+  return `${two(d.getDate())}/${two(d.getMonth() + 1)}/${d.getFullYear()}`;
+};
+
+/** Éléments reliés et décisions d'origine des réserves concernées, par référence ; fonction pure. */
+export function relatedOf(item: Item, links: readonly Link[], items: readonly Item[], def: MethodDefinition, decisions: readonly MilestoneDecision[]): { entries: RelatedEntry[]; decisions: RelatedDecision[] } {
+  const ids = new Set<string>();
+  for (const l of links) {
+    if (l.kind !== CHAIN_LINK_KIND) continue;
+    if (l.fromId === item.id) ids.add(l.toId);
+    else if (l.toId === item.id) ids.add(l.fromId);
+  }
+  ids.delete(item.id);
+  const entries = items
+    .filter((i) => ids.has(i.id) && !i.deletedAt)
+    .sort((a, b) => a.ref.localeCompare(b.ref, 'fr', { numeric: true }))
+    .map((i) => ({ item: i, typeLabel: findType(def, i.typeKey)?.label ?? i.typeKey, stateLabel: i.state ? (findState(findWorkflow(def, i.typeKey), i.state)?.label ?? null) : null }));
+  const reserveKey = resolveQualityConfig(def).config?.reserves?.typeKey;
+  const reserves = new Set([item, ...entries.map((e) => e.item)].filter((i) => reserveKey && i.typeKey === reserveKey).map((i) => i.id));
+  const found = reserves.size === 0
+    ? []
+    : decisions
+        .filter((d) => d.kind === FOLLOWED_KIND && followedFrom(def, d, items).some((f) => reserves.has(f.item.id)))
+        .map((d) => ({ id: d.id, text: `« ${RESERVES_DECISION_LABEL} » du ${dateFr(d.decidedAt)} (${d.decidedBy}), ${decisionPlace(def, d)}` }));
+  return { entries, decisions: found };
+}
+
+/** Rendu de la section ; rien quand il n'y a ni élément relié ni décision, la phrase de panne quand la lecture a échoué. */
+export function RelatedItemsView(p: { entries: RelatedEntry[]; decisions: RelatedDecision[]; failed: boolean; onOpen?: ((id: string) => void) | undefined; onShowDecisions?: (() => void) | undefined }) {
+  if (!p.failed && p.entries.length === 0 && p.decisions.length === 0) return null;
+  return (
+    <section data-testid="related-items" aria-label={RELATED_TITLE}>
+      <h3>{RELATED_TITLE}</h3>
+      {p.failed ? (
+        <p className="small muted" role="status">{RELATED_UNREAD}</p>
+      ) : (
+        <ul className="small">
+          {p.entries.map((e) => (
+            <li key={e.item.id}>
+              {e.typeLabel} :{' '}
+              {p.onOpen ? (
+                <button type="button" className="link-button" onClick={() => p.onOpen!(e.item.id)}>
+                  {e.item.ref} « {e.item.title} »
+                </button>
+              ) : (
+                `${e.item.ref} « ${e.item.title} »`
+              )}
+              {e.stateLabel ? ` (${e.stateLabel})` : ''}
+            </li>
+          ))}
+          {p.decisions.map((d) => (
+            <li key={d.id}>
+              Décision :{' '}
+              {p.onShowDecisions ? (
+                <button type="button" className="link-button" onClick={p.onShowDecisions}>
+                  {d.text}
+                </button>
+              ) : (
+                <>
+                  {d.text} ({RELATED_DECISION_HINT})
+                </>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+/** Section branchée : liens lus sans trace (droit acquis d'abord), décisions lues seulement si une réserve suivie est en jeu. */
+function RelatedItemsSection({ item, def, projectId, items, onOpenItem, onShowDecisions }: { item: Item; def: MethodDefinition; projectId: string; items: Item[]; onOpenItem?: ((id: string) => void) | undefined; onShowDecisions?: (() => void) | undefined }) {
+  const links = useQuery(() => callIfAllowed('links.list', { projectId, itemId: item.id, kind: CHAIN_LINK_KIND }, projectId), [projectId, item.id]);
+  const reserveKey = resolveQualityConfig(def).config?.reserves?.typeKey;
+  const involved = !!reserveKey && (item.typeKey === reserveKey || (links.data ?? []).some((l) => items.some((i) => i.typeKey === reserveKey && (i.id === l.fromId || i.id === l.toId) && i.id !== item.id)));
+  const overview = useQuery(() => (involved && def.phases.length > 0 ? callIfAllowed('phases.overview', { projectId }, projectId) : Promise.resolve(null)), [projectId, involved]);
+  const related = relatedOf(item, links.data ?? [], items, def, overview.data?.decisions ?? []);
+  return <RelatedItemsView entries={related.entries} decisions={related.decisions} failed={!!links.error} onOpen={onOpenItem} onShowDecisions={onShowDecisions} />;
+}
+
 export type EditorTarget = { mode: 'create'; typeKey: string; preset?: { title?: string; fields?: Record<string, unknown> } } | { mode: 'edit'; itemId: string };
 
 /**
@@ -63,6 +171,7 @@ export function ItemEditor({
   onClose,
   onSaved,
   onOpenItem,
+  onShowDecisions,
 }: {
   target: EditorTarget;
   method: MethodVersionRecord;
@@ -72,6 +181,8 @@ export function ItemEditor({
   onSaved?: (item: Item) => void;
   /** Ouvre la fiche d'un autre objet du projet (ex. la réunion d'origine). */
   onOpenItem?: (id: string) => void;
+  /** Ouvre l'historique des décisions (onglet « Étapes ») ; absent : la décision reliée est nommée, sans lien (suites-libelles). */
+  onShowDecisions?: () => void;
 }) {
   const toast = useToast();
   const existing = useQuery(
@@ -497,6 +608,7 @@ export function ItemEditor({
             {type.traits.includes('action') && <ChecklistPanel key={item.id} itemId={item.id} projectId={projectId} deleted={!!item.deletedAt} convert={{ item, def: method.definition, items, onOpenItem }} />}
             <CardReuse item={item} def={method.definition} projectId={projectId} items={items} dirty={dirty} onOpenItem={onOpenItem} />
             <WbsSection item={item} def={method.definition} projectId={projectId} items={items} onOpenItem={onOpenItem} />
+            <RelatedItemsSection key={`related:${item.id}`} item={item} def={method.definition} projectId={projectId} items={items} onOpenItem={onOpenItem} onShowDecisions={onShowDecisions} />
             <CardAutomations key={`${projectId}:${item.id}`} item={item} def={method.definition} projectId={projectId} />
             <StatusRepeatSection key={`status-repeat:${projectId}:${item.id}`} item={item} def={method.definition} projectId={projectId} />
             <CardComments itemId={item.id} projectId={projectId} deleted={!!item.deletedAt} />
