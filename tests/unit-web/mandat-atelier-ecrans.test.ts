@@ -62,6 +62,14 @@ describe('atelier — synthèse : un bouton par réponse ou conclusion, seulemen
     expect(withheld).not.toContain('data-survey-propose');
     // Le nom accessible dit d'où part la proposition.
     expect(html).toContain('aria-label="Proposer une action depuis « Atelier en mars »"');
+    // Options et dates : boutons hors des cellules du tableau (en-têtes de ligne inchangés).
+    expect(html).toMatch(/<th scope="row">Atelier en mars<span class="badge badge-info survey-top-badge">le plus choisi<\/span><\/th>/);
+    expect(html).toContain('<th scope="row">12/03/2027</th>');
+  });
+
+  it('option ou date que personne n’a choisie : aucun bouton', () => {
+    const zero = { ...summary.questions[0]!, options: [{ key: 'c1', label: 'Atelier en mars', count: 4, share: 1 }, { key: 'c3', label: 'Jamais', count: 0, share: 0 }] } as SurveySummary['questions'][number];
+    expect(view.summaryPicks(zero).map((p) => p.name)).toEqual(['Atelier en mars']);
   });
 
   it('synthèse absente (sous le seuil) : la phrase seule, aucun bouton', () => {
@@ -151,11 +159,15 @@ describe('atelier — carte d’un sondage de la réunion', () => {
     );
 
   it('garde : sondage clos et geste offert par l’écran de la réunion ; sinon rien', () => {
-    expect(panel.proposeGate({ survey: entry({}), offered: true })).toBe(true);
-    expect(panel.proposeGate({ survey: entry({ mode: 'named' }), offered: true })).toBe(true);
-    for (const state of ['draft', 'open'] as const) expect(panel.proposeGate({ survey: entry({ state }), offered: true }), state).toBe(false);
-    // Compte sans droit de créer une proposition, réunion non modifiable : l'hôte n'offre pas le geste.
-    expect(panel.proposeGate({ survey: entry({}), offered: false })).toBe(false);
+    const gate = (over: Partial<Parameters<typeof panel.proposeGate>[0]>) => panel.proposeGate({ survey: entry({}), offered: true, canReadResults: true, ...over });
+    expect(gate({})).toBe(true);
+    expect(gate({ survey: entry({ mode: 'named' }) })).toBe(true);
+    for (const state of ['draft', 'open'] as const) expect(gate({ survey: entry({ state }) }), state).toBe(false);
+    // Geste non offert par l'écran de la réunion (le passage n'offre `propose` qu'avec le droit de proposer, sur une réunion
+    // modifiable) : rien. La garde du droit elle-même est dans le passage ; elle est essayée par l'e2e une fois intégrée.
+    expect(gate({ offered: false })).toBe(false);
+    // Synthèse non lisible par le compte : pas de geste mort.
+    expect(gate({ canReadResults: false })).toBe(false);
   });
 
   it('le bouton n’apparaît que si la carte reçoit `onPropose`', () => {
