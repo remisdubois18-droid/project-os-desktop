@@ -6,7 +6,7 @@
  */
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Button } from '../ui';
-import { DeckSession } from './deck-session';
+import { DeckSession, pageAfter, slideKeyCommand } from './deck-session';
 import { clampPage, evictExcept, renderWidthFor, THUMB_WIDTH, thumbWindow, viewerWindow } from './deck-window';
 import { ImageView, PageNav, THUMB_ROW, ThumbnailStrip } from './PageParts';
 import { bytesFromBase64, pageNoun, pdfErrorMessage } from './viewer-text';
@@ -146,10 +146,10 @@ export function PagesView({ pdf, presentation, notes, onError }: { pdf: Uint8Arr
   const go = (n: number) => setPage(clampPage(n, count));
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
     if ((e.target as HTMLElement).tagName === 'INPUT') return;
-    const keys: Record<string, number> = { ArrowLeft: page - 1, PageUp: page - 1, ArrowRight: page + 1, PageDown: page + 1, Home: 1, End: count };
-    if (!(e.key in keys)) return;
+    const to = viewerKeyPage(e.key, page, count);
+    if (to === null) return;
     e.preventDefault();
-    go(keys[e.key]!);
+    go(to);
   };
   const onThumbScroll = (el: HTMLElement) => {
     const first = Math.floor(el.scrollTop / THUMB_ROW) + 1;
@@ -176,6 +176,16 @@ export function PagesView({ pdf, presentation, notes, onError }: { pdf: Uint8Arr
       </div>
     </div>
   );
+}
+
+/**
+ * Page visée par une touche dans la visionneuse (tranche seance-points, suite de B-1) : **même table** que la séance
+ * (`slideKeyCommand`, `pageAfter` de `deck-session.ts`), aucune seconde liste de touches. La touche d'écran noir n'y tourne
+ * aucune page (`null`).
+ */
+export function viewerKeyPage(key: string, page: number, count: number): number | null {
+  const command = slideKeyCommand(key);
+  return command ? pageAfter(command, page, count) : null;
 }
 
 /** Contenu d'une vue prête : pages d'un PDF ou image. */
