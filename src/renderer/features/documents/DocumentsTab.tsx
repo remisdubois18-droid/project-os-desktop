@@ -1,6 +1,7 @@
 /** Onglet « Documents » d'un projet (UC-25 à UC-28) : recherche, génération, document sélectionné. */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DocumentSummary, SearchHit } from '../../../core/contracts/api/documents';
+import { HANDOVER_DELIVERABLE, PROJECT_DELIVERABLES } from '../../../core/documents/library-deliverables';
 import { findWorkflow, typesWithTrait } from '../../../core/domain/method-model';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -19,6 +20,16 @@ import { ExampleModelCard } from './ExampleModelCard';
 import { GenerateDialog } from './GenerateDialog';
 
 /** Phrase de l'état vide : exacte sur ce que la visionneuse fait sans LibreOffice (A2-METHODES-DOCUMENT). */
+/**
+ * x-e (EXT-E3) : après la génération du dossier d'exploitation, le geste de remise au support. L'accusé est un visa reçu daté (D-301)
+ * sur la version remise, par l'encart « Visas » existant ; aucun nouveau type de visa (mots des boutons de `visa-model.ts`).
+ */
+export const HANDOVER_HINT =
+  'Une fois le dossier complété, remettez-le au support, puis inscrivez son accusé comme visa reçu daté : « Fiche et statut », encart « Visas », « Ouvrir un circuit de visa » sur la version remise avec la personne du support comme relecteur, puis « Inscrire le visa reçu de … » avec la date du visa reçu et sa source.';
+
+/** Le livrable proposé sous ce libellé est-il le dossier d'exploitation ? */
+export const isHandoverTitle = (title: string): boolean => PROJECT_DELIVERABLES.find((d) => d.label === title)?.key === HANDOVER_DELIVERABLE;
+
 const EMPTY_TEXT =
   'Ici, vous rangez les fichiers du projet (PDF, images, Word, Excel, PowerPoint) et vous préparez des documents remplis avec les données du projet. Chaque nouvelle version est gardée. « Voir » affiche tout de suite un PDF ou une image ; pour un fichier Word, Excel ou PowerPoint, il faut que LibreOffice soit installé, sinon ouvrez-le dans l’éditeur de votre poste.';
 
@@ -165,6 +176,11 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
               {deliverable?.step === 'generated' && deliverable.documentId === current && (
                 <p className="banner banner-info small" role="status" data-deliverable-generated>
                   « {deliverable.title} » est généré et ouvert ci-dessous dans Project OS. Pour rédiger les sections « À rédiger — … » et compléter les valeurs signalées « [Valeur absente : …] », cliquez « Modifier dans Project OS » dans l’éditeur ci-dessous, juste au-dessus du texte du document, puis enregistrez une nouvelle version.
+                </p>
+              )}
+              {deliverable?.step === 'generated' && deliverable.documentId === current && isHandoverTitle(deliverable.title) && (
+                <p className="banner banner-info small" data-handover-hint>
+                  {HANDOVER_HINT}
                 </p>
               )}
               <DocumentView key={current} documentId={current} ctx={ctx} openNative={deliverable?.step === 'generated' && deliverable.documentId === current} initialVersionId={current === requested?.documentId ? requested.versionId : undefined} />
