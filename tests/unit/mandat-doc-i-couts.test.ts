@@ -2,7 +2,7 @@
  * D-288, tranche Doc-I, relance 1 (R1, R2) — coûts linéaires sur un DOCX hostile (lecture dans le processus principal : un parcours
  * quadratique gèlerait l'application) et bornes alignées entre lecture et impression :
  * - C1 : 100 000 plages de commentaire jamais fermées et 100 000 runs : passages lus en temps borné ;
- * - C2 : révisions imbriquées autour de très nombreux runs : texte de chaque révision coupé tôt, temps borné ;
+ * - C2 : révisions imbriquées (cibles distinctes) autour d'un million de runs : texte de chaque révision coupé tôt, temps borné ;
  * - C3 : champs complexes imbriqués sans fin dans un en-tête : refus nommé au-delà de la profondeur admise, temps borné ; champs à la
  *   suite : lecture bornée ;
  * - R2 : une ligne d'en-tête de 250 caractères est lue coupée à 200 avec « … » et s'imprime sans coupe silencieuse ; un morceau de plus
@@ -43,10 +43,10 @@ describe('Coûts linéaires sur un DOCX hostile (R1)', () => {
     expect(value.comments[0]!.passage.startsWith('mot mot')).toBe(true);
   });
 
-  it('C2 — 200 révisions imbriquées autour de 100 000 runs : texte coupé tôt, en moins d’une seconde', () => {
+  it('C2 — 200 révisions imbriquées autour de 1 000 000 runs : texte coupé tôt, en moins d’une seconde', () => {
     const depth = 200;
     const open = Array.from({ length: depth }, (_, i) => `<w:ins w:id="${i}" w:author="A" w:date="2026-01-01T00:00:00Z">`).join('');
-    const body = readNativeBody(parseXml(documentXml(`<w:p>${open}${'<w:r><w:t>mot </w:t></w:r>'.repeat(100_000)}${'</w:ins>'.repeat(depth)}</w:p>`)));
+    const body = readNativeBody(parseXml(documentXml(`<w:p>${open}${'<w:r><w:t>mot </w:t></w:r>'.repeat(1_000_000)}${'</w:ins>'.repeat(depth)}</w:p>`)));
     const { value, ms } = timed(() => readDocxReview(body, null));
     expect(ms).toBeLessThan(BUDGET_MS);
     expect(value.revisions).toHaveLength(depth);
