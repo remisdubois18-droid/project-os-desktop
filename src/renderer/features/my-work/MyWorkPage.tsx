@@ -34,6 +34,7 @@ import {
   currentPerson,
   exitCoverage,
   exitMeta,
+  exitReservation,
   hasDeciding,
   hasMine,
   hasWatching,
@@ -298,6 +299,11 @@ export function MyWorkPage() {
                     {x.label}
                   </button>
                   <span className="small muted">{exitMeta(p, x)}</span>
+                  {exitReservation(x) && (
+                    <span className="small" data-stage-exit-absence={x.phaseKey}>
+                      {exitReservation(x)}
+                    </span>
+                  )}
                 </li>
               ))}
               {rows.slice(0, 12).map(({ p, e }) => (

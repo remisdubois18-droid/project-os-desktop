@@ -414,7 +414,7 @@ export const PROFILE_EDIT_METHODS: Readonly<Record<string, string | null>> = {
   'communications.update': 'communications/service.ts l. 99-130 : change le titre, l’objet, le corps d’une communication ; avant et après gardés à l’historique.',
   'label.update': 'labels/service.ts l. 123-144 : renomme ou recolore une étiquette du projet ; ses poses restent.',
   'mailsend.setProjectPhrase': 'mailsend/service.ts l. 51-99 : règle ou vide la phrase d’envoi du projet (vider une valeur, c’est changer) ; l’ancienne reste à l’historique.',
-  'phases.assignRole': 'noyau des jalons, l. 396-443 : attribue un rôle de projet à une personne, ou le lui retire (`person: null`), et l’absence datée du titulaire (j4a, mandat D-288) ; une part d’affectation, un détail.',
+  'phases.assignRole': 'noyau des jalons, l. 637-892 : attribue un rôle de projet à une personne, ou le lui retire (`person: null`), et l’absence datée du titulaire (j4a, mandat D-288), dont le titulaire et les délégataires sont calculés par le noyau au poste d’origine (jalons-suites) ; une part d’affectation, un détail.',
   'phases.decide': 'noyau des jalons, l. 570-656 : ajoute une décision de jalon et fait avancer les étapes ; table des décisions en ajout seul, aucune étape rouverte.',
   'phases.plan': 'noyau des jalons, l. 488-522 : pose ou vide la date prévue d’un jalon.',
   'projects.update': 'core/projects.ts l. 368-417 : change le nom, le code, la description, les champs du projet ; n’écrit ni `deleted_at` ni l’état du projet.',

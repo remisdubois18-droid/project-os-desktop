@@ -482,8 +482,17 @@ export interface ProjectRoleView {
   /** Compte de l'espace d'équipe associé (facultatif, information). */
   accountId: string | null;
   inMethod: boolean;
-  /** Phases pilotées (`owner`) et jalons décidés (`decider`) par ce rôle. */
-  phases: { key: string; label: string; as: 'owner' | 'decider' }[];
+  /**
+   * Phases pilotées (`owner`) et jalons décidés (`decider`) par ce rôle. `reserved` (mandat D-288, jalons-suites, ajout seul) : présent,
+   * à `true`, seulement pour la sortie d'un jalon à approbation réservée ; absent sinon (forme d'avant).
+   */
+  phases: { key: string; label: string; as: 'owner' | 'decider'; reserved?: true }[];
+  /**
+   * Points de validation et clôture que ce rôle décide (mandat D-288, jalons-suites, EXT-A-10 ; ajout seul), dans l'ordre de la méthode,
+   * avec leur approbation (`reserved`). Absent si le rôle n'en décide aucun : la vue d'avant ne change pas. Les sorties d'étape restent
+   * dans `phases`.
+   */
+  decides?: { kind: 'point' | 'closure'; phaseKey: string | null; pointKey: string | null; label: string; reserved: boolean }[];
   /**
    * Absences datées du titulaire (mandat D-288, j4a, S04-b ; D-297), triées par début puis identifiant ; retirées comprises (D-64).
    * Absent si le rôle n'en a jamais eu : la vue d'avant ne change pas.

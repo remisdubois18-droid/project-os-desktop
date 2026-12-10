@@ -46,6 +46,8 @@ const JOURNAL_ADDABLE_KEYS: Readonly<Record<string, readonly string[]>> = {
   'docReview.giveVisa': ['givenAs'],
   'docReview.inscribeVisa': ['givenAs'],
   'docReview.changeVisa': ['givenAs'],
+  // Mandat D-288, jalons-suites (suite de j4a et j4b) : relevé d'une absence (titulaire, délégataires prévus), calculé par le poste d'origine.
+  'phases.assignRole': ['absenceRecord'],
 };
 
 /** Égalité profonde de valeurs JSON (objets simples, tableaux, scalaires). */
