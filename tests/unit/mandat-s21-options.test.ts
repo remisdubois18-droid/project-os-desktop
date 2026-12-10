@@ -166,19 +166,31 @@ describe('décision : lue de la décision existante (statut de la demande), jama
     expect(c.decision).toEqual({ kind: 'retained', retained: 'c1', other: 'c2', otherTraced: true });
     expect(c.options.map((o) => o.decision)).toEqual(['retained', 'not_retained']);
   });
-  it('A approuvée, B encore en attente : A retenue, B non retenue mais pas encore tracée', () => {
+  it('A approuvée, B encore en attente : A retenue ; B jamais dite « non retenue » (la paire n’est pas gardée), seulement « l’autre est approuvée »', () => {
     const c = both('approved', 'pending');
     expect(c.decision).toEqual({ kind: 'retained', retained: 'c1', other: 'c2', otherTraced: false });
-    expect(c.options.map((o) => o.decision)).toEqual(['retained', 'not_retained']);
+    expect(c.options.map((o) => o.decision)).toEqual(['retained', 'other_approved']);
   });
-  it('B approuvée, A encore en attente : B retenue, A non retenue mais pas encore tracée', () => {
+  it('B approuvée, A encore en attente : B retenue, A « l’autre est approuvée »', () => {
     const c = both('pending', 'approved');
     expect(c.decision).toEqual({ kind: 'retained', retained: 'c2', other: 'c1', otherTraced: false });
-    expect(c.options.map((o) => o.decision)).toEqual(['not_retained', 'retained']);
+    expect(c.options.map((o) => o.decision)).toEqual(['other_approved', 'retained']);
   });
   it('les deux approuvées : dit, rien n’est choisi à la place de la personne ; les deux rejetées : aucune retenue', () => {
     expect(both('approved', 'approved').decision).toEqual({ kind: 'both' });
     expect(both('excluded', 'excluded').decision).toEqual({ kind: 'neither' });
     expect(both('unknown', 'pending').options[0].decision).toBe('unknown');
+  });
+});
+
+describe('relance 1 (R1) : l’exemple recommandé des parties prenantes couvre les demandes de changement', () => {
+  it('« Méthode par phases » : la matrice RACI a une ligne pour les demandes de changement ; la phrase des ajouts le dit ; aucune lettre posée', async () => {
+    const { phasesMethod } = await import('../../src/core/methods/builtin');
+    const { withRecommendedStakeholders, recommendedStakeholderAdditions, resolveStakeholdersConfig } = await import('../../src/core/stakeholders');
+    const after = withRecommendedStakeholders(phasesMethod);
+    expect(resolveStakeholdersConfig(after).config!.raci).toEqual({ activityTypes: ['livrable', 'action', 'changement'] });
+    expect(recommendedStakeholderAdditions(phasesMethod)).toContain('matrice RACI sur « Livrables », « Actions », « Demandes de changement »');
+    // L'exemple ne règle que les lignes : aucune lettre, aucun approbateur inventé.
+    expect(JSON.stringify(after.modules)).not.toContain('raci_a');
   });
 });
