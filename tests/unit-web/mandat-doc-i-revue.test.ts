@@ -1,0 +1,75 @@
+/**
+ * D-288, tranche Doc-I (S14-a, partie DOCX ; L2.3-k) — écran, preuves unitaires (rendu statique) : liste des commentaires (auteur,
+ * date, passage visé, texte) et des révisions (nommées, jamais par une couleur seule) d'un DOCX reçu ; lecture seule dite (ni
+ * acceptées ni refusées) ; paragraphe verrouillé qui le dit ; en-tête et pied montrés ; rien pour un document sans annotation ;
+ * aucun « (s) ». Le geste réel se prouve à l'e2e (`tests/e2e/mandat-doc-i.spec.ts`).
+ */
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import type { NativeDocument } from '../../src/core/contracts/api/documents';
+import { formatDateTime } from '../../src/renderer/components/ui';
+import nativeEditorSource from '../../src/renderer/features/documents/NativeEditor.tsx?raw';
+import { DraftBlockEditor } from '../../src/renderer/features/documents/NativeEditor';
+import { NativeReviewNotes, runningLabel } from '../../src/renderer/features/documents/NativeReviewNotes';
+
+/** Réponse de `documents.readNative` pour `writeAnnotatedDocx` (extrait ; la lecture est prouvée par l'intégration). */
+const annotated: Pick<NativeDocument, 'comments' | 'revisions' | 'reviewOmitted' | 'header' | 'footer'> = {
+  comments: [
+    { id: '0', author: 'Marie Martin', date: '2026-11-03T09:15:00Z', text: 'Préciser la date de fin.', passage: 'délai de six semaines', block: 1 },
+    { id: '1', author: 'Paul Durand', date: '2026-11-04T16:40:00Z', text: 'Qui valide ce point ?\nVoir avec Claire.', passage: '', block: 4 },
+  ],
+  revisions: [
+    { kind: 'insertion', author: 'Marie Martin', date: '2026-11-03T09:20:00Z', text: 'après la recette', block: 2 },
+    { kind: 'deletion', author: 'Paul Durand', date: '2026-11-04T16:45:00Z', text: 'en janvier', block: 2 },
+    { kind: 'insertion', author: '', date: null, text: '', block: 3 },
+  ],
+};
+const html = (doc: typeof annotated) => renderToStaticMarkup(createElement(NativeReviewNotes, { doc }));
+const visible = (markup: string) => markup.replace(/<[^>]+>/g, '').replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+
+describe('Commentaires et révisions d’un DOCX reçu, à l’écran', () => {
+  it('liste les commentaires : auteur, date, passage visé, texte', () => {
+    const text = visible(html(annotated));
+    expect(text).toContain('2 commentaires');
+    expect(text).toContain(`Commentaire de Marie Martin, ${formatDateTime('2026-11-03T09:15:00Z')} sur « délai de six semaines » — bloc 2, verrouillé :Préciser la date de fin.`);
+    expect(text).toContain(`Commentaire de Paul Durand, ${formatDateTime('2026-11-04T16:40:00Z')} (posé sur un point) — bloc 5, verrouillé :Qui valide ce point ?\nVoir avec Claire.`);
+  });
+
+  it('liste les révisions, nommées (jamais une couleur seule) ; lecture seule dite', () => {
+    const text = visible(html(annotated));
+    expect(text).toContain('3 révisions non acceptées');
+    expect(text).toContain(`Insertion de Marie Martin, ${formatDateTime('2026-11-03T09:20:00Z')} : « après la recette » — bloc 3, verrouillé`);
+    expect(text).toContain(`Suppression de Paul Durand, ${formatDateTime('2026-11-04T16:45:00Z')} : « en janvier » — bloc 3, verrouillé`);
+    expect(text).toContain('Insertion de auteur inconnu : marque de paragraphe ou de ligne, sans texte — bloc 4, verrouillé');
+    expect(text).toContain('Project OS ne les accepte, ne les refuse ni ne les retire');
+    expect(text).toContain('Les passages qui en portent restent verrouillés');
+    expect(text).not.toMatch(/\(s\)/);
+  });
+
+  it('au-delà de la borne, le reste est compté', () => {
+    const text = visible(html({ ...annotated, reviewOmitted: { comments: 0, revisions: 3 } }));
+    expect(text).toContain('Et 3 autres révisions non listées.');
+    expect(text).not.toContain('autre commentaire');
+  });
+
+  it('un paragraphe verrouillé par une révision le dit', () => {
+    const markup = renderToStaticMarkup(
+      createElement(DraftBlockEditor, { d: { key: 'b2', from: 2, block: { kind: 'locked', reason: 'révisions (suivi des modifications)', preview: 'La mise en service est prévue après la recette.' }, marks: null, dirty: false }, index: 2, onText: () => undefined, onMarks: () => undefined, onCell: () => undefined, onAddRow: () => undefined, onRemoveRow: () => undefined }),
+    );
+    expect(visible(markup)).toContain('Passage verrouillé (révisions (suivi des modifications)) : gardé tel quel.');
+  });
+
+  it('en-tête et pied montrés, numéros de page nommés ; rien pour un document sans annotation ni en-tête', () => {
+    const running = { header: { part: 'word/header1.xml', lines: [[{ kind: 'text' as const, text: 'Portail agents — Réf. DOC-3' }]] }, footer: { part: 'word/footer1.xml', lines: [[{ kind: 'text' as const, text: 'Page ' }, { kind: 'page' as const }, { kind: 'text' as const, text: ' sur ' }, { kind: 'pages' as const }]] } };
+    expect(runningLabel(running.footer)).toBe('Page [n° de page] sur [nombre de pages]');
+    const text = visible(html(running));
+    expect(text).toContain('En-tête : « Portail agents — Réf. DOC-3 ». Pied de page : « Page [n° de page] sur [nombre de pages] ». Imprimés sur chaque page');
+    expect(text).not.toContain('Commentaires et révisions');
+    expect(html({})).toBe('');
+  });
+
+  it('l’éditeur montre la liste pour un document Word lisible, en lecture comme en saisie (pas pour une présentation ni un classeur)', () => {
+    expect(nativeEditorSource).toContain('{doc.editable && !office && <NativeReviewNotes doc={doc} />}');
+  });
+});
