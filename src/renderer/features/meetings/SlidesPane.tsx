@@ -342,7 +342,7 @@ export function SlidesPane({
       setEffects(effectsOf);
       setState({ kind: 'ready' });
     } catch (e) {
-      if (session.current.isCurrent(g)) setState({ kind: 'error', message: messageOf(e), source, help: helpOf(e, source.kind === 'attachment' ? 'presentation' : source.kind === 'diagram' ? 'drawing' : 'text') });
+      if (session.current.isCurrent(g)) setState({ kind: 'error', message: messageOf(e), source, ...(source.kind === 'diagram' ? {} : { help: helpOf(e, source.kind === 'attachment' ? 'presentation' : 'text') }) });
     }
   };
 
