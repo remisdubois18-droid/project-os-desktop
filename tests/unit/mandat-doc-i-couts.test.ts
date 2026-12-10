@@ -1,14 +1,16 @@
 /**
  * D-288, tranche Doc-I, relance 1 (R1, R2) — coûts linéaires sur un DOCX hostile (lecture dans le processus principal : un parcours
  * quadratique gèlerait l'application) et bornes alignées entre lecture et impression :
- * - C1 : 100 000 plages de commentaire jamais fermées et 100 000 runs : passages lus en temps borné ;
+ * - C1 : 100 000 plages de commentaire jamais fermées et 100 000 runs : passages lus en temps borné (budget 4 s) ;
  * - C2 : révisions imbriquées (cibles distinctes) autour d'un million de runs : texte de chaque révision coupé tôt, temps borné ;
  * - C3 : champs complexes imbriqués sans fin dans un en-tête : refus nommé au-delà de la profondeur admise, temps borné ; champs à la
  *   suite : lecture bornée ;
  * - R2 : une ligne d'en-tête de 250 caractères est lue coupée à 200 avec « … » et s'imprime sans coupe silencieuse ; un morceau de plus
  *   de 200 caractères est refusé à l'impression, jamais coupé en silence.
- * Marge de temps choisie : 1 seconde par lecture sur ce poste (mesuré : quelques dizaines de millisecondes après correction ; avant,
+ * Marges de temps (relance 3) : 4 s pour C1 et C2, 2 s pour B1 et B1', 1 s pour C3 ; mesures dans la note de livraison (avant correction :
  * plusieurs secondes à plusieurs minutes).
+ * - B1' (relance 3) : environ 250 révisions imbriquées autour d'un `w:t` de très nombreux enfants, ou d'entités longues à zéros : coût
+ *   borné (enfants et caractères bruts comptés) ; la mémoire par cible est une borne (une cible lue une fois).
  */
 import { describe, expect, it } from 'vitest';
 import { NATIVE_REVIEW_LIMITS } from '../../src/core/contracts/api/documents';
@@ -19,7 +21,7 @@ import { commentsXml, documentXml } from '../fixtures/documents/docx-builder';
 
 const NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
 const BUDGET_MS = 1000;
-/** Relance 2 (R3) : C1 mesure environ 0,5 s ; budget porté à 4 s pour laisser de la marge (la mutation M7 reste rouge : non terminée). */
+/** Relances 2 et 3 : C1 et C2 mesurent 0,2 à 0,8 s selon la charge ; budget de 4 s (les mutations M7, M8 et M11 restent rouges). */
 const C1_BUDGET_MS = 4000;
 /** Relance 2 (R1) : chemins a et b du texte d'une révision (lecture d'environ 20 Mo de XML) ; budget mesuré, voir la note. */
 const B1_BUDGET_MS = 2000;
@@ -30,7 +32,7 @@ const timed = <T>(f: () => T): { value: T; ms: number } => {
 };
 
 describe('Coûts linéaires sur un DOCX hostile (R1)', () => {
-  it('C1 — 100 000 plages ouvertes, 100 000 runs : passages lus en moins d’une seconde, bornés', () => {
+  it('C1 — 100 000 plages ouvertes, 100 000 runs : passages lus en moins de 4 secondes, bornés', () => {
     const N = 100_000;
     const starts = Array.from({ length: N }, (_, i) => `<w:commentRangeStart w:id="${i}"/>`).join('');
     const runs = Array.from({ length: N }, () => '<w:r><w:t>mot </w:t></w:r>').join('');
@@ -43,12 +45,12 @@ describe('Coûts linéaires sur un DOCX hostile (R1)', () => {
     expect(value.comments[0]!.passage.startsWith('mot mot')).toBe(true);
   });
 
-  it('C2 — 200 révisions imbriquées autour de 1 000 000 runs : texte coupé tôt, en moins d’une seconde', () => {
+  it('C2 — 200 révisions imbriquées autour de 1 000 000 runs : texte coupé tôt, en moins de 4 secondes', () => {
     const depth = 200;
     const open = Array.from({ length: depth }, (_, i) => `<w:ins w:id="${i}" w:author="A" w:date="2026-01-01T00:00:00Z">`).join('');
     const body = readNativeBody(parseXml(documentXml(`<w:p>${open}${'<w:r><w:t>mot </w:t></w:r>'.repeat(1_000_000)}${'</w:ins>'.repeat(depth)}</w:p>`)));
     const { value, ms } = timed(() => readDocxReview(body, null));
-    expect(ms).toBeLessThan(BUDGET_MS);
+    expect(ms).toBeLessThan(C1_BUDGET_MS);
     expect(value.revisions).toHaveLength(depth);
     for (const r of value.revisions) expect(r.text.length).toBeLessThanOrEqual(NATIVE_REVIEW_LIMITS.text + 1);
   });
@@ -68,6 +70,33 @@ describe('Coûts linéaires sur un DOCX hostile (R1)', () => {
     const { value, ms } = timed(() => readDocxReview(body, null));
     expect(ms).toBeLessThan(B1_BUDGET_MS);
     expect(value.revisions).toHaveLength(2000);
+  });
+
+  it('B1′ (relance 3) — 250 révisions imbriquées autour d’un w:t de 1 990 000 enfants sans texte : enfants comptés, coût borné', () => {
+    const depth = 250;
+    const open = Array.from({ length: depth }, (_, i) => `<w:ins w:id="${i}" w:author="A" w:date="2026-01-01T00:00:00Z">`).join('');
+    const body = readNativeBody(parseXml(documentXml(`<w:p>${open}<w:r><w:t>${'<!---->'.repeat(1_990_000)}fin</w:t></w:r>${'</w:ins>'.repeat(depth)}</w:p>`)));
+    const { value, ms } = timed(() => readDocxReview(body, null));
+    expect(ms).toBeLessThan(B1_BUDGET_MS);
+    expect(value.revisions).toHaveLength(depth);
+  });
+
+  it('B1′ (relance 3) — 250 révisions imbriquées autour de 1 000 entités longues à zéros : caractères bruts comptés, coût borné', () => {
+    const depth = 250;
+    const open = Array.from({ length: depth }, (_, i) => `<w:ins w:id="${i}" w:author="A" w:date="2026-01-01T00:00:00Z">`).join('');
+    const entity = `&#${'0'.repeat(20_100)}65;`;
+    const body = readNativeBody(parseXml(documentXml(`<w:p>${open}<w:r><w:t>${`${entity}<!---->`.repeat(1000)}</w:t></w:r>${'</w:ins>'.repeat(depth)}</w:p>`)));
+    const { value, ms } = timed(() => readDocxReview(body, null));
+    expect(ms).toBeLessThan(B1_BUDGET_MS);
+    expect(value.revisions).toHaveLength(depth);
+  });
+
+  it('A1 (relance 3) — la mémoire par cible est une borne : 2 000 révisions visant le même paragraphe, une seule lecture de son texte', () => {
+    const changes = '<w:pPrChange w:id="1" w:author="A" w:date="2026-01-01T00:00:00Z"><w:pPr/></w:pPrChange>'.repeat(2000);
+    const body = readNativeBody(parseXml(documentXml(`<w:p><w:pPr>${changes}</w:pPr><w:r><w:t>${'<!---->'.repeat(100_000)}texte</w:t></w:r></w:p>`)));
+    const value = readDocxReview(body, null);
+    expect(value.revisions).toHaveLength(2000);
+    expect(value.textReads).toBe(1);
   });
 
   it('C3 — 100 000 champs imbriqués dans un en-tête : refus nommé, en moins d’une seconde ; 100 000 champs à la suite : lecture bornée', () => {

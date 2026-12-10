@@ -4258,7 +4258,9 @@ export class DocumentService {
       });
       // Une révision dans l'en-tête ou le pied ferait imprimer un état non accepté : l'export refuse, l'écran le dit d'avance.
       if (read.revised) out.runningRevision = true;
-      if (read.lines.length > 0) out[key] = { part: found.name, lines: read.lines, ...(read.revised ? { revised: true as const } : {}) };
+      // Relance 3 (R4) : une partie qui porte une révision est rendue même sans texte imprimable (texte supprimé seulement) : l'écran dit
+      // alors le refus de l'export par la même règle (`nativePdfObstacle`).
+      if (read.lines.length > 0 || read.revised) out[key] = { part: found.name, lines: read.lines, ...(read.revised ? { revised: true as const } : {}) };
     }
     return out;
   }

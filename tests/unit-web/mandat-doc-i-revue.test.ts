@@ -108,6 +108,15 @@ describe('Commentaires et révisions d’un DOCX reçu, à l’écran', () => {
     expect(pageText).not.toContain('dans cet éditeur');
   });
 
+  it('relance 3 (R4) : en-tête fait de texte supprimé seulement — dit, et le refus de l’export annoncé au lieu de « Imprimés »', () => {
+    const header = { part: 'word/header1.xml', lines: [], revised: true as const };
+    const footer = { part: 'word/footer1.xml', lines: [[{ kind: 'text' as const, text: 'Version 1' }]] };
+    const text = visible(renderToStaticMarkup(createElement(NativeReviewNotes, { doc: { header, footer } })));
+    expect(text).toContain('En-tête : « aucun texte imprimable : texte supprimé en révision non acceptée ».');
+    expect(text).toContain('L’export PDF de Project OS est refusé : cette version porte une révision non acceptée dans son en-tête ou son pied de page');
+    expect(text).not.toContain('Imprimés sur chaque page');
+  });
+
   it('l’éditeur montre la liste pour un document Word lisible, en lecture comme en saisie (pas pour une présentation ni un classeur)', () => {
     expect(nativeEditorSource).toContain('{doc.editable && !office && <NativeReviewNotes doc={doc} />}');
   });
