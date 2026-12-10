@@ -111,7 +111,8 @@ describe('x-e-rex — enseignements des projets clos de la même méthode, filtr
     const role = await app.call('access.createRole', { name: 'Lecture d’un projet', permissions: [readAll] });
     await app.call('access.assign', { accountId: acc.id, roleId: role.id, scope: { kind: 'project', projectId: paie } });
     await app.call('access.selectAccount', { accountId: acc.id });
-    const denials = async () => (await app.call('history.list', { limit: 1000 }).catch(() => [])).filter((e) => e.entityKind === 'access_denial').length;
+    // Refus comptés en base (relecture : `history.list` est refusé à Lou, un compte nul ne prouverait rien).
+    const denials = async () => app.requireSession().db.get<{ n: number }>("SELECT COUNT(*) AS n FROM events WHERE entity_kind = 'access_denial'")!.n;
     const before = await denials();
     const permission = async (m: string, projectId: string) => {
       const d = (await app.call('access.myPermissions', { projectId })).capabilities.find((c) => c.method === m)?.decision;
@@ -122,5 +123,28 @@ describe('x-e-rex — enseignements des projets clos de la même méthode, filtr
     expect(JSON.stringify(lessons)).not.toContain(archives);
     expect(JSON.stringify(lessons)).not.toContain('Archives fictives');
     expect(await denials()).toBe(before);
+  });
+
+  it('espace d’équipe : Noé voit les projets clos mais ne peut pas lister leurs documents : aucun enseignement, aucun refus inscrit', async () => {
+    await seed();
+    await app.call('access.enableTeam', { confirm: true });
+    const WS = { kind: 'workspace' } as const;
+    const readProject: AccessPermission = { grant: { kind: 'capability', method: 'projects.get' }, scope: WS };
+    const acc = await app.call('access.createAccount', { name: 'Noé' });
+    const role = await app.call('access.createRole', { name: 'Lecture des fiches', permissions: [readProject] });
+    await app.call('access.assign', { accountId: acc.id, roleId: role.id, scope: WS });
+    await app.call('access.selectAccount', { accountId: acc.id });
+    const denials = () => app.requireSession().db.get<{ n: number }>("SELECT COUNT(*) AS n FROM events WHERE entity_kind = 'access_denial'")!.n;
+    const before = denials();
+    const asked: string[] = [];
+    const permission = async (m: string, projectId: string) => {
+      asked.push(projectId);
+      const d = (await app.call('access.myPermissions', { projectId })).capabilities.find((c) => c.method === m)?.decision;
+      return d === 'always' || d === 'granted';
+    };
+    expect((await app.call('projects.list', { status: ['closed', 'archived'] })).map((x) => x.name).sort()).toEqual(['Archives fictives', 'Paie fictive']);
+    expect(await readClosedLessons('builtin.simple', reads(permission))).toEqual([]);
+    expect(asked).toHaveLength(2);
+    expect(denials()).toBe(before);
   });
 });
