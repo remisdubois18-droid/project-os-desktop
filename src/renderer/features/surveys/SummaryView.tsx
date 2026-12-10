@@ -2,13 +2,66 @@
  * Synthèse d'un sondage à l'écran (chantier SONDAGES, D-258) : un tableau par question, avec des barres en CSS simple. Chaque
  * barre est doublée d'un texte (nombre et part) : rien n'est dit par la seule couleur ou la seule longueur. L'écran ne
  * recalcule rien : il montre la synthèse rendue par le serveur.
+ *
+ * Mandat D-288, atelier (S16), ajout : avec `onPropose` (panneau « Sondages de la réunion »), chaque réponse ou conclusion de la
+ * synthèse porte un bouton « Proposer une action ». Le choix est remis à l'appelant tel que la synthèse le montre (question et
+ * réponse) : aucun nom n'y entre, la synthèse n'en porte pas. Sans `onPropose` (onglet « Sondages »), rendu inchangé.
  */
+import type { ReactNode } from 'react';
 import { displayValue } from '../../../core/domain/fields';
 import type { QuestionSummary, SurveySummary } from '../../../core/surveys';
+import { plural } from '../../components/text';
+import { Button } from '../../components/ui';
 import { VOTE_NOT_DECISION } from './messages';
 
 const fr = (n: number | null): string => (n === null ? '—' : String(n).replace('.', ','));
 const pct = (share: number): string => `${Math.round(share * 100)} %`;
+
+/** Réponse ou conclusion choisie dans la synthèse : la question et la réponse, telles que la synthèse les montre. */
+export interface SummaryPick {
+  questionKey: string;
+  question: string;
+  answer: string;
+}
+
+/** Taille maximale de l'extrait d'une proposition (contrat `meetings.createProposal`, `excerpt`). */
+const EXCERPT_MAX = 10_000;
+
+const dateFr = (q: QuestionSummary, value: string): string => displayValue({ key: q.key, label: q.label, type: 'date' }, value);
+
+/** Réponses ou conclusions d'une question qui peuvent servir d'extrait, dans l'ordre de l'écran ; rien sous le seuil. */
+export function summaryPicks(q: QuestionSummary): SummaryPick[] {
+  const pick = (answer: string): SummaryPick => ({ questionKey: q.key, question: q.label, answer });
+  switch (q.kind) {
+    case 'choice':
+      return q.options.map((o) => pick(`« ${o.label} » : ${plural(o.count, 'réponse', 'réponses')} sur ${q.answered} (${pct(o.share)})`));
+    case 'number':
+      return q.answered === 0 ? [] : [pick(`moyenne ${fr(q.mean)} ; médiane ${fr(q.median)} ; minimum ${fr(q.min)} ; maximum ${fr(q.max)} (${plural(q.answered, 'réponse', 'réponses')})`)];
+    case 'dates':
+      return q.values.map((d) => pick(`« ${dateFr(q, d.value)} » : ${plural(d.count, 'réponse', 'réponses')}`));
+    case 'texts':
+      return q.texts.map((t) => pick(`« ${t} »`));
+    default:
+      return [];
+  }
+}
+
+/** Extrait d'une proposition : sondage, question, réponse (point d'origine), borné à la taille du contrat. */
+export function summaryExcerpt(surveyTitle: string, pick: SummaryPick): string {
+  const text = `Sondage « ${surveyTitle} », question « ${pick.question} » : ${pick.answer}`;
+  return text.length <= EXCERPT_MAX ? text : `${text.slice(0, EXCERPT_MAX - 1)}…`;
+}
+
+/** Libellé court d'une réponse pour le nom accessible du bouton. */
+const shortLabel = (label: string): string => (label.length > 80 ? `${label.slice(0, 79)}…` : label);
+
+function ProposeButton({ name, pick, onPropose }: { name: string; pick: SummaryPick; onPropose: (pick: SummaryPick) => void }): ReactNode {
+  return (
+    <Button size="sm" variant="ghost" data-survey-propose={pick.questionKey} aria-label={`Proposer une action depuis « ${shortLabel(name)} »`} onClick={() => onPropose(pick)}>
+      Proposer une action
+    </Button>
+  );
+}
 
 function Bar({ share }: { share: number }) {
   return (
@@ -18,7 +71,7 @@ function Bar({ share }: { share: number }) {
   );
 }
 
-function Question({ q }: { q: QuestionSummary }) {
+function Question({ q, onPropose }: { q: QuestionSummary; onPropose?: ((pick: SummaryPick) => void) | undefined }) {
   if (q.kind === 'withheld') {
     return (
       <section className="survey-result" data-survey-result={q.key} data-survey-withheld="true">
@@ -29,6 +82,7 @@ function Question({ q }: { q: QuestionSummary }) {
       </section>
     );
   }
+  const picks = onPropose ? summaryPicks(q) : [];
   return (
     <section className="survey-result" data-survey-result={q.key}>
       <h4>{q.label}</h4>
@@ -46,11 +100,17 @@ function Question({ q }: { q: QuestionSummary }) {
             </tr>
           </thead>
           <tbody>
-            {q.options.map((o) => (
+            {q.options.map((o, i) => (
               <tr key={o.key} data-survey-option={o.key} className={q.top.includes(o.key) ? 'survey-top' : undefined}>
                 <th scope="row">
                   {o.label}
                   {q.top.includes(o.key) && <span className="badge badge-info survey-top-badge">le plus choisi</span>}
+                  {onPropose && (
+                    <>
+                      {' '}
+                      <ProposeButton name={o.label} pick={picks[i]!} onPropose={onPropose} />
+                    </>
+                  )}
                 </th>
                 <td>{o.count}</td>
                 <td>{pct(o.share)}</td>
@@ -66,6 +126,12 @@ function Question({ q }: { q: QuestionSummary }) {
         <>
           <p data-survey-stats={q.key}>
             Moyenne : <strong>{fr(q.mean)}</strong> · Médiane : <strong>{fr(q.median)}</strong> · Minimum : <strong>{fr(q.min)}</strong> · Maximum : <strong>{fr(q.max)}</strong>
+            {onPropose && picks[0] && (
+              <>
+                {' '}
+                <ProposeButton name={`moyenne ${fr(q.mean)}`} pick={picks[0]} onPropose={onPropose} />
+              </>
+            )}
           </p>
           <table className="survey-table">
             <thead>
@@ -103,9 +169,17 @@ function Question({ q }: { q: QuestionSummary }) {
             </tr>
           </thead>
           <tbody>
-            {q.values.map((d) => (
+            {q.values.map((d, i) => (
               <tr key={d.value}>
-                <th scope="row">{displayValue({ key: q.key, label: q.label, type: 'date' }, d.value)}</th>
+                <th scope="row">
+                  {dateFr(q, d.value)}
+                  {onPropose && (
+                    <>
+                      {' '}
+                      <ProposeButton name={dateFr(q, d.value)} pick={picks[i]!} onPropose={onPropose} />
+                    </>
+                  )}
+                </th>
                 <td>{d.count}</td>
               </tr>
             ))}
@@ -118,7 +192,15 @@ function Question({ q }: { q: QuestionSummary }) {
         ) : (
           <ul className="survey-texts" data-survey-texts={q.key}>
             {q.texts.map((t, i) => (
-              <li key={i}>{t}</li>
+              <li key={i}>
+                {t}
+                {onPropose && (
+                  <>
+                    {' '}
+                    <ProposeButton name={t} pick={picks[i]!} onPropose={onPropose} />
+                  </>
+                )}
+              </li>
             ))}
           </ul>
         ))}
@@ -126,7 +208,7 @@ function Question({ q }: { q: QuestionSummary }) {
   );
 }
 
-export function SummaryView({ summary }: { summary: SurveySummary }) {
+export function SummaryView({ summary, onPropose }: { summary: SurveySummary; onPropose?: ((pick: SummaryPick) => void) | undefined }) {
   if (summary.status !== 'ok') {
     return (
       <p className="banner banner-info" role="note" data-survey="synthese-absente" data-survey-status={summary.status}>
@@ -140,7 +222,7 @@ export function SummaryView({ summary }: { summary: SurveySummary }) {
         <strong>{summary.responses}</strong> réponse{(summary.responses ?? 0) > 1 ? 's' : ''} au sondage
       </p>
       {summary.questions.map((q) => (
-        <Question key={q.key} q={q} />
+        <Question key={q.key} q={q} onPropose={onPropose} />
       ))}
       <p className="small muted" role="note">
         {VOTE_NOT_DECISION}
