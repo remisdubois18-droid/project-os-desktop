@@ -55,6 +55,7 @@ export function partCategory(name: string): PackageCategory {
   if (/(^|\/)_rels\//.test(n) || n === '[content_types].xml') return 'structure';
   if (/^docprops\//.test(n) || /^customxml\//.test(n)) return 'properties';
   if (/^word\/(header|footer)\d*\.xml$/.test(n)) return 'headersFooters';
+  if (/^xl\/drawings\/vmldrawing\d*\.vml$/.test(n)) return 'comments'; // formes des commentaires Excel
   if (/^word\/(comments[a-z]*|people)\.xml$/.test(n) || /^xl\/(comments\d*\.xml|threadedcomments\/|persons\/)/.test(n) || /^ppt\/(comments\/|commentauthors\.xml|authors\.xml)/.test(n)) return 'comments';
   if (/^(word|xl|ppt)\/(media|embeddings|charts|drawings|diagrams|activex)\//.test(n)) return 'media';
   if (/^word\/(styles|styleswitheffects|numbering|fonttable)\.xml$/.test(n) || /^(word|xl|ppt)\/theme\//.test(n) || /^word\/fonts\//.test(n) || n === 'xl/styles.xml') return 'styles';
@@ -71,14 +72,15 @@ export function partCategory(name: string): PackageCategory {
  * le sont, « ajoutée » ou « retirée » si toutes le sont, « modifiée » sinon ; « absente » si aucune version n'en a.
  */
 export function packageDiff(previous: readonly PartDigest[], current: readonly PartDigest[]): PackageCategoryChange[] {
-  const before = new Map(previous.map((p) => [asciiLower(p.name), p]));
-  const after = new Map(current.map((p) => [asciiLower(p.name), p]));
+  const key = (name: string) => asciiLower(name.replace(/^\/+/, ''));
+  const before = new Map(previous.map((p) => [key(p.name), p]));
+  const after = new Map(current.map((p) => [key(p.name), p]));
   const rows: Array<{ name: string; status: PackagePartStatus }> = [];
-  for (const [key, part] of after) {
-    const old = before.get(key);
+  for (const [k, part] of after) {
+    const old = before.get(k);
     rows.push({ name: part.name, status: !old ? 'added' : old.size === part.size && old.digest === part.digest ? 'identical' : 'modified' });
   }
-  for (const [key, part] of before) if (!after.has(key)) rows.push({ name: part.name, status: 'removed' });
+  for (const [k, part] of before) if (!after.has(k)) rows.push({ name: part.name, status: 'removed' });
   rows.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
   return PACKAGE_CATEGORIES.map((category): PackageCategoryChange => {
     const mine = rows.filter((r) => partCategory(r.name) === category);

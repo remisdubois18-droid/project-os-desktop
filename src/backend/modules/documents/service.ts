@@ -4707,16 +4707,14 @@ export class DocumentService {
     }
   }
 
-  /**
-   * Fichier d'une version de document (dernière par défaut), contrôlé par son empreinte, pour un export dérivé (PDF,
-   * mission 4 de L) : lecture seule, jamais la copie de travail.
-   */
   /* ---------------------------------------------------------------- D-288 (Doc-F, ajout) : relevé, original gardé */
 
   /** Dossier des originaux gardés d'un document ; manifeste et fichier d'une version (identifiant immuable). */
   private originalPaths(documentId: string, versionId: string): { dir: string; manifest: string; file: (name: string) => string } {
     const dir = `files/documents/${documentId}/originals`;
-    return { dir, manifest: `${dir}/${versionId}.json`, file: (name) => `${dir}/${versionId}/${name}` };
+    // Nom sur le disque court et sûr (`original.<ext>`, extension bornée) : le nom d'origine n'est gardé que dans le manifeste
+    // (relecture, point 6 : chemin trop long sous Windows, nom portant « \ »).
+    return { dir, manifest: `${dir}/${versionId}.json`, file: (name) => `${dir}/${versionId}/original${/^\.[a-z0-9]{1,8}$/i.test(extname(name)) ? extname(name).toLowerCase() : ''}` };
   }
 
   /**
@@ -4765,7 +4763,7 @@ export class DocumentService {
       return null;
     }
     const { fileName, size, sha256: digest } = (m ?? {}) as { fileName?: unknown; size?: unknown; sha256?: unknown };
-    if (typeof fileName !== 'string' || fileName !== basename(fileName) || !fileName || typeof size !== 'number' || typeof digest !== 'string' || !/^[0-9a-f]{64}$/.test(digest)) return null;
+    if (typeof fileName !== 'string' || !fileName || fileName.length > 255 || /[\\/\u0000]/.test(fileName) || typeof size !== 'number' || typeof digest !== 'string' || !/^[0-9a-f]{64}$/.test(digest)) return null;
     const relative = at.file(fileName);
     if (this.copyLink(dirname(relative)) !== null) return null;
     const path = this.abs(relative);
@@ -4776,7 +4774,13 @@ export class DocumentService {
 
   /** Champ `original` d'une version (affichage) : présent seulement si un original est gardé. */
   private originalField(documentId: string, versionId: string): { original?: VersionOriginal } {
-    const kept = this.keptOriginal(documentId, versionId);
+    let kept: ReturnType<DocumentService['keptOriginal']>;
+    try {
+      kept = this.keptOriginal(documentId, versionId);
+    } catch {
+      // Champ d'affichage seulement : un relevé du disque qui échoue (droits, partage injoignable) ne fait pas échouer la fiche.
+      return {};
+    }
     return kept ? { original: { fileName: kept.fileName, size: kept.size } } : {};
   }
 
@@ -4799,6 +4803,11 @@ export class DocumentService {
     if (!format) return refused('Le relevé partie par partie ne porte que sur un document Word (.docx), un classeur Excel (.xlsx) ou une présentation PowerPoint (.pptx).');
     if (!previous) return refused('Première version : il n’y a pas de version précédente à comparer.');
     if (packageFormatOf(previous.file_name) !== format) return refused(`La version ${previous.version} n’est pas du même format : rien à comparer partie par partie.`);
+    // Taille enregistrée relevée d'abord (relecture, point 1) : un fichier hors borne n'est ni relu ni haché (D-SD-5 : aucune
+    // limite d'un document ; la borne est celle du relevé).
+    for (const r of [previous, row]) {
+      if (Number(r.size) > PACKAGE_DIFF_LIMITS.fileBytes) return refused(`Relevé impossible : version ${r.version} : le fichier dépasse ${PACKAGE_DIFF_LIMITS.fileBytes / 1024 / 1024} Mio, borne du relevé. Rien n’a été lu ; le document est intact.`);
+    }
     const deadline = now() + PACKAGE_DIFF_LIMITS.millis;
     const digestsOf = (r: VersionRow) => {
       let file: { path: string };
@@ -4836,6 +4845,10 @@ export class DocumentService {
     return { path: kept.path, version: Number(row.version), fileName: kept.fileName, sha256: kept.sha256 };
   }
 
+  /**
+   * Fichier d'une version de document (dernière par défaut), contrôlé par son empreinte, pour un export dérivé (PDF,
+   * mission 4 de L) : lecture seule, jamais la copie de travail.
+   */
   versionFile(documentId: string, versionId?: string): { path: string; version: number; fileName: string; sha256: string } {
     const rows = this.versionRows(documentId);
     this.docContext(documentId);

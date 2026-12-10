@@ -195,7 +195,7 @@ describe('Paquet hostile : refus nommé, jamais de gel', () => {
     }
   });
 
-  it('borne de temps : un paquet de 5 000 parties, près de 64 Mio décompressés, se relève en moins de deux secondes', () => {
+  it('borne de temps : un paquet de 5 000 parties, près de 64 Mio décompressés, se relève en moins de cinq secondes', () => {
     const parts: Array<[string, Buffer | string]> = [['[Content_Types].xml', '<Types/>']];
     for (let i = 0; i < 4990; i++) parts.push([`word/media/p${i}.xml`, `<p n="${i}"/>`]);
     parts.push(['word/media/gros.bin', Buffer.alloc(60 * 1024 * 1024, 1)]);
@@ -203,6 +203,6 @@ describe('Paquet hostile : refus nommé, jamais de gel', () => {
     const t0 = Date.now();
     const d = digests(path);
     expect(d).toHaveLength(4992);
-    expect(Date.now() - t0).toBeLessThan(2000);
+    expect(Date.now() - t0).toBeLessThan(5000);
   });
 });

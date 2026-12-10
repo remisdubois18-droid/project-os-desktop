@@ -52,7 +52,8 @@ Excel, PowerPoint, texte…) :
   l’espace ; l’extension doit rester celle de l’original). C’est vrai pour la version 1 comme pour une version importée ensuite
   par **Importer une version…**. Si le fichier gardé a été altéré sur le disque, l’export est refusé et rien n’est écrit. Une
   version ajoutée avant cette fonction n’a pas d’original gardé. Essayé avec des `.doc` écrits par LibreOffice, pas encore avec
-  des fichiers écrits par Word, Excel ou PowerPoint.
+  des fichiers écrits par Word, Excel ou PowerPoint. Le fichier d’origine reste sur le poste qui l’a ajouté : il ne part pas
+  vers les autres postes d’une équipe.
 - Un fichier **programme ou script** (`.exe`, `.bat`, `.cmd`, `.ps1`, `.js`, `.lnk`, `.sh`, `.app`…) est **refusé à l’ajout**,
   par la fenêtre comme par l’assistant « Importer des documents… » et par l’interface de programmation : l’ouvrir le
   lancerait. Il n’est jamais ouvert non plus par l’application.
@@ -492,7 +493,7 @@ dans Project OS ou un fichier renvoyé par un partenaire, que les styles, en-tê
 - Un fichier trop gros (plus de 16 Mio), anormal ou fabriqué (contenu décompressé démesuré, trop de parties, partie en double ou
   illisible) n’est pas relevé : la fenêtre dit « Relevé impossible » et pourquoi, aussitôt, sans bloquer l’application. Une
   première version, ou un autre format, le dit aussi.
-- Le relevé suit les droits du document : un compte qui ne lit pas le document ne l’obtient pas.
+- Dans un espace d’équipe, un compte qui ne lit pas le document n’obtient ni le relevé ni le fichier d’origine.
 
 ## Statut, recherche, versions à examiner
 

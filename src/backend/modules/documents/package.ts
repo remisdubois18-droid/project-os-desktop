@@ -739,7 +739,7 @@ export function packageDigests(
     const out: Array<{ name: string; size: number; digest: string }> = [];
     for (const entry of zip.entries) {
       if (entry.name.endsWith('/')) continue; // dossier : aucune partie
-      const key = asciiLower(entry.name);
+      const key = asciiLower(entry.name.replace(/^\/+/, ''));
       if (seen.has(key)) throw new PackageDigestRefusal(`la partie ${entry.name.slice(0, 200)} figure deux fois (paquet anormal)`);
       seen.add(key);
       if (now() > deadline) throw new PackageDigestRefusal('la lecture dépasse la durée allouée au relevé');
