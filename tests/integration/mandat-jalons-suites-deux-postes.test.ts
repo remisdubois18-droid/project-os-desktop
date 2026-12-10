@@ -185,4 +185,31 @@ describe('jalons-suites — relevé de l’absence calculé à l’origine, port
     expect(await s.b.call('sync.syncNow')).toMatchObject({ ok: true, received: 1, receivedFailed: 0 });
     identical(s.p, s.a, s.b);
   });
+
+  for (const order of ['A-puis-B', 'B-puis-A'] as const) {
+    it(`opération d’avant cette tranche (j4a : relevé dans \`absence\`, sans \`absenceRecord\`) rejouée telle quelle, Suppléant changé sur B (${order})`, async () => {
+      const s = await chain();
+      const period = { from: addDays(today(), 1), to: addDays(today(), 4) };
+      await declare(s.a, s.gamma, { ...period, ...releve(s) });
+      // Journal ramené à la forme qu'écrivait j4a : relevé dans `absence`, aucune clé `absenceRecord`.
+      const db = s.a.requireSession().db;
+      const row = db.get<{ id: string; params: string }>(`SELECT id, params FROM sync_ops WHERE method = 'phases.assignRole' AND params LIKE '%absenceRecord%'`)!;
+      const { absenceRecord: _r, ...j4a } = JSON.parse(row.params) as Json;
+      expect(j4a.absence).toEqual({ ...period, ...releve(s) });
+      db.run('UPDATE sync_ops SET params = ? WHERE id = ?', JSON.stringify(j4a), row.id);
+      expect(journaled(s.a)[0]!.absenceRecord).toBeUndefined();
+      await s.b.call('phases.assignRole', { projectId: s.gamma, roleKey: 'suppleant', person: 'Paul Durand' });
+      const [x, y] = order === 'A-puis-B' ? [s.a, s.b] : [s.b, s.a];
+      expect(await x.call('sync.syncNow')).toMatchObject({ ok: true, refused: 0 });
+      expect(await y.call('sync.syncNow')).toMatchObject({ ok: true, refused: 0, receivedFailed: 0 });
+      await x.call('sync.syncNow');
+      identical(s.p, s.a, s.b);
+      expect(new Set([s.p, s.a, s.b].map((z) => rolesText(z, s.gamma))).size).toBe(1);
+      for (const z of [s.p, s.a, s.b]) {
+        const list = await absences(z, s.gamma);
+        expect(list).toHaveLength(1);
+        expect(list[0]).toMatchObject({ ...period, holder: { person: 'Marie Martin', accountId: s.marie.id }, delegates: [{ roleKey: 'suppleant', label: 'Suppléant', person: 'Luc Petit', accountId: s.lou.id }] });
+      }
+    });
+  }
 });
