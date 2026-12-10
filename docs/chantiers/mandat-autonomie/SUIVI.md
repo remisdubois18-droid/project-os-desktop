@@ -79,6 +79,13 @@ Electron) · **W** installation Windows · **H** recette humaine. États : `ouve
 | V7b-r3-avant | RD-1a, RD-1b, RD-2g ; D-299 | Planifier une réunion à distance avec son lien ; tout vérifier dans « Avant la séance » ; garder des notes privées | Réunions → « Planifier une réunion » ; Préparation → « Avant la séance » ; Tenue → « Notes privées » | aucune | Lien jugé par une règle, ouvert après confirmation, jamais au compte rendu ni à l'export ; note privée jamais dans un compte rendu, un export, le Journal ni la réplication | U, unit-web, I, E (`mandat-r3-avant*`, `mandat-r3-notes-privees*`) | intégré et vérifié (Linux, 2026-12-09, `5219a2524`) |
 | V7b-s36a2 | S36-a (suite) | Ouvrir et vérifier un dossier exporté sur un autre poste ; pièces jointes ; raccourci de la fiche du projet | Accueil → « Autres façons de commencer » ; Sauvegarde → « Ouvrir un dossier exporté… » ; fiche du projet | aucune | « N conformes, M altérées, K manquantes » ; mot de passe faux : rien d'écrit ; borne de taille et place libre avant toute écriture ; entrées hostiles refusées | U, unit-web, I, E (`mandat-s36a2-*`), essai croisé | intégré et vérifié (Linux, 2026-12-09, `5219a2524`) |
 | V7b-anon-intervenants | export anonymisé (r1-sources, r2-seance) | Ne plus voir les noms des intervenants d'une transcription dans l'export anonymisé | Sauvegarde → « Exporter les données (anonymisé) » | aucune | « Paul Durand » remplacé partout ; libellés (« 1 », « Salle », « Speaker 2 ») gardés | I, E (`mandat-anon-intervenants`) | intégré et vérifié (Linux, 2026-12-09, `5219a2524`) ; limite : après la conservation des transcriptions (tranche à venir) |
+| V8-anon-v2 | V7b (suite P1) ; D-303, D-308 | Exporter anonymisé un projet sans qu'un nom d'intervenant (transcription effacée) ni de titulaire de rôle reste en clair | Sauvegarde → « Exporter les données (anonymisé) » | aucune | Intervenants gardés avec le compte rendu (migration `meetings.0009`) et relevés ; titulaires, absences, délégataires et rôle au moment du visa remplacés ; libellés gardés ; liste des intervenants retirée du dossier exporté | U, I, E (`mandat-anon-v2`) | intégré et vérifié (Linux, 2026-12-10, `71ee3ea6d`) ; limite : titulaire écrit comme un mot courant remplacé partout, mot gardé laissé en clair |
+| V8-kanban-focus | V7b (échec isolé de l3-6) | Changer au clavier le statut d'une carte juste après en avoir rangé une autre, sans perte de focus | Tableau Kanban (Alt + flèches) | aucune | Le focus mis sur une autre carte n'est plus repris ; touche pendant le rechargement annoncée ; archivage sans vol de focus | U, E (`mandat-kanban-focus`, `mandat-l3-6-kanban-statuts`) | intégré et vérifié (Linux, 2026-12-10, `71ee3ea6d`) ; cause du rouge isolé de la vague 7 bis : probable, non prouvée |
+| V8-jalons-suites | EXT-A-4, EXT-A-6, EXT-A-10 ; D-297 | Être averti au Studio d'un jalon réservé sans délégataire ; lire dans « Mon travail » et « Rôles du projet » ce que décide un rôle | Studio (essai) ; Mon travail → Décisions à prendre ; Étapes et jalons → Rôles du projet | aucune | Avertissement jamais bloquant ; « réservée à « … » » et délégataire pendant l'absence ; relevé de l'absence calculé au poste d'origine, jamais recalculé au rejeu (forme d'avant comprise), titulaire faux refusé | U, I, E (`mandat-jalons-suites`) | intégré et vérifié (Linux, 2026-12-10, `71ee3ea6d`) ; limite : poste d'une version antérieure (R-ANCIEN) |
+| V8-doc-i | S14-a (DOCX), L2.3-k ; D-305 | Lire dans Project OS les commentaires et révisions d'un DOCX reçu ; exporter un document Word en PDF avec en-tête et pied sans programme tiers | Documents → page du document, éditeur natif ; « PDF sans LibreOffice… » | aucune | Liste en lecture seule, passages à révision verrouillés ; en-tête et pied sur chaque page (lus par Poppler) ; DOCX hostile lu en temps borné | U, I, E (`mandat-doc-i`) | intégré et vérifié (Linux, 2026-12-10, `71ee3ea6d`) ; limites : Word réel et Windows (Q12) ; lecture XML commune sans borne des références de caractères (suite transverse) |
+| V8-suites-libelles | J2b, BAO-21, x-d ; Q-L2.3-c ouverte | Lire des messages justes ; trouver les réserves suivies dans le PV de mise en production ; voir les éléments reliés sur une fiche | Documents → Créer ce livrable ; fiche d'un élément ; portefeuille | aucune | Réserves du bon projet seulement ; copie prête d'une autre version de méthode : arrêt sans écriture, geste juste ; décision liée (étape, point, clôture) ouverte | U, I, E (`mandat-suites-libelles`) | intégré et vérifié (Linux, 2026-12-10, `71ee3ea6d`) ; ouvert : action, responsable et échéance du PV (Q-L2.3-c) ; annexe illisible non dite au portefeuille |
+| V8-s21-options | S21 | Comparer côte à côte deux options d'une demande urgente, sans rien écrire avant la décision | Projet → Changements → comparer | aucune | Planning, budget, approbateur (« A » de la matrice RACI) et manques par option ; textes au conditionnel ; projet non modifiable sans invitation à décider | U, E (`mandat-s21-options`) | intégré et vérifié (Linux, 2026-12-10, `71ee3ea6d`) ; limites : deux options en attente comptées toutes deux ; paire non gardée |
+| V8-seance-points | L2bis-A1, L2bis-D4, L2bis-E1 | Préparer la réunion de comité depuis un point ; projeter un schéma ; garder la pièce présentée en saisissant un élément | Points d'avancement → « Préparer la réunion de comité… » ; séance → diaporama | aucune | Comité à venir proposé, jamais de doublon ; décisions et pièces jointes à leur version ; note « Saisi pendant la présentation de … » sans empreinte | U, E (`mandat-seance-points`) | intégré et vérifié (Linux, 2026-12-10, `71ee3ea6d`) ; L2bis-D4 partiel (schéma projeté, pas pièce du dossier) |
 
 ### Vague 1 : suites ouvertes et choix à confirmer (intégration du 2026-12-07, CH-328, CH-329)
 
@@ -457,6 +464,39 @@ deck-doc-g, atelier, tablettes-e2e, r4-propositions, rd-0e (preuve réelle : Win
 **D-306** (Q7 : « tous » — relais SMTP avec invitation .ics, Microsoft 365 et Exchange sur site, dans cet ordre, chacun prouvé avec
 son serveur ou son compte de recette) ; **D-307** (Q8 : signature électronique hors V1, le visa reçu daté suffit ; logiciel de finances
 toujours ouvert) ; **D-308** (lien d'accès : hors du dossier, gardé au fichier du projet).
+
+**Intégration de la vague 8** (2026-12-10, `71ee3ea6d`, sur la branche du mandat) : sept sessions (D-292) ; moment C (une relecture
+indépendante par tranche : toutes « prêtes avec corrections ») ; relances 1 à 7 tranches ; relectures de conformité ; relances 2 (sept),
+3 (doc-i, suites-libelles, s21-options, jalons-suites) et 4 (doc-i). doc-i a été repris trois fois pour des lectures d'un DOCX hostile
+qui gelaient le processus principal (jusqu'à 30 s ; après correction, au plus quelques centaines de millisecondes mesurées). Assemblages
+`integ-v10b` (relances 1) puis `integ-v10c` (relances 2 à 4), sans conflit. Passages de la coordination : empreinte
+`meetings.0009_minutes_speakers` ; essai EXT-D4 (`mandat-extd`) rendu sûr face aux identifiants tirés au hasard ; deux lignes de
+`CONTRACTS.md` § 8 (doc-i, jalons-suites) ; `docs/formats/DOSSIER.md` et commentaire de `WITHHELD_NOT_CARRIED_KEY` ; phrases des guides
+04, 05, 08 et 15. Vérification : `integ-v10b` (`51ba574ae`) : unitaire 11 688, unit-web 5 332, intégration 10 479 (2 échecs attendus),
+e2e 654 réussis, 3 sautés, aucun échec ; `integ-v10c` (`fc36450d0`) : unitaire 11 697, unit-web 5 335, intégration 10 482 (2 échecs
+attendus ; une erreur non gérée d'un essai de synchronisation, voir ci-dessous), e2e 654 réussis, 3 sautés, aucun échec, sur les 70
+fichiers `mandat-*` et 227 voisins ; après la relance 4 de doc-i (`71ee3ea6d`) : typecheck 0, frontières conformes, 40 fichiers d'essai
+des documents verts (766 essais), puis unitaire complet 11 699, intégration et unit-web des documents 169 (18 fichiers), e2e des
+documents et voisins 33 réussis (12 fichiers), tous verts (voir LIV-20261210-V8-INTEG). Chevauchements : aucun.
+L'essai du tableau qui avait échoué une fois à la vague 7 bis (`mandat-l3-6-kanban-statuts`) passe dans les deux passages complets.
+
+**Suites ouvertes de la vague 8** :
+- PV de mise en production : action qui lève chaque réserve, responsable et échéance (P-1 de suites-libelles) : tranche à venir, liée
+  à **Q-L2.3-c** (contenu minimal du PV), ouverte.
+- Portefeuille : une annexe d'édition illisible n'est pas dite (P-3 réduit) : port `src/core/reports/edition-port.ts` et
+  `editionDocumentIdsOf` du module des points.
+- « Joindre un schéma au dossier de séance » (L2bis-D4 complet) : pièce image projetable avec provenance, par l'export image existant.
+- Trace durable vérifiée par le service de la pièce présentée en séance (méthode et droits nouveaux) : suite possible ; la note du
+  compte rendu cite la pièce, sa version et la diapositive, sans empreinte (choix de la coordination).
+- Lecture XML des documents : borne commune du nombre de références de caractères par partie (`parsePart`, `package.ts`), qui
+  couvrirait `lockedPreview` (doc-a), le code d'un champ d'en-tête (`w:instrText`, `w:fldSimple`) et le texte d'un commentaire : une
+  partie hostile de 100 Mo (moins de 0,1 Mo compressé) les fait encore lire en une passe de 7 à 12 s.
+- Essai de synchronisation `sync-flux` (« 413 avec corps laissé ouvert ») : erreur non gérée ECONNRESET après l'essai, 1 fois sur 8 sur
+  `main` (`c08da9a7e`) comme sur l'assemblage : instabilité antérieure au mandat, à corriger (essai ou client).
+- Tableau : une touche pendant le rechargement est annoncée mais n'est pas rejouée ; cause du rouge isolé de la vague 7 bis probable,
+  non prouvée.
+- Comparaison d'options : deux options en attente comptées toutes deux dans le cumul « en attente » ; paire choisie non gardée.
+- Windows (Q12) non joué ; Word réel non joué.
 
 ### Questions au propriétaire (arbitrages indispensables)
 
