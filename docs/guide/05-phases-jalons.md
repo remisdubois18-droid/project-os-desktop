@@ -165,6 +165,9 @@ avec réserves l’offre aussi. La réserve est retrouvée par la phrase de prov
 n’est plus rattachée à la décision. La méthode doit avoir un type de réserve avec un champ de description (Studio, « Recette et
 qualité ») et un type d’action affiché au tableau ; sinon un avis dit pourquoi et les réserves restent en texte. Les actions
 créées comptent comme les autres, par exemple dans le prérequis de clôture « Aucune action ne reste ouverte ».
+La fiche d’une action née d’une réserve montre la section **Éléments reliés** : la réserve, avec un lien vers sa fiche, et la
+décision « Validé avec réserves » dont elle vient (décision d’une étape, d’un point ou de la clôture) ; un clic sur la décision
+ouvre son historique (**Étapes et jalons**, ou **Fiche projet** pour la clôture). La fiche de la réserve montre l’action en retour.
 
 **Méthodes fournies** (D-294). La **Méthode par phases** fournie avec Project OS porte un type **Réserve** depuis sa version
 1.4.0 : un projet neuf l’a d’office. Les méthodes prêtes à l’emploi le portent dans leurs versions 2.3.0 (Étapes contrôlées,
@@ -181,8 +184,11 @@ dans l’**avancement** (tableau de bord, portefeuille, points d’avancement, d
 affiche dans « Fiche projet » « La version 1.4.0 existe… » et le bouton **Examiner la migration vers 1.4.0** ; rien ne change
 tant que personne ne migre. Une copie de la Méthode par phases faite au Studio part désormais de la 1.4.0, avec le type
 « Réserve » et le rôle « réserves ». La personne et l’échéance se
-règlent sur l’action qui lève la réserve. La liste « réserves suivies » du PV de mise en production n’est pas reliée d’office
-à ce type : elle reste « à remplir ».
+règlent sur l’action qui lève la réserve. Le PV de mise en production créé par **Créer ce livrable** reprend ces réserves dans sa liste « réserves
+suivies » (référence, intitulé, statut ; l’action qui lève chaque réserve, son responsable et son échéance n’y sont pas encore). Si
+ce modèle était déjà prêt dans l’espace, il est repris tel quel quand ses liens valent pour la version de la méthode du projet : un
+modèle préparé avant cette version de Project OS, ou pour une version de la méthode sans type « Réserve », garde sa liste « à
+remplir ». Sinon **Créer ce livrable** s’arrête sans rien écrire et dit quoi faire dans **Modèles de documents**.
 
 Une **clôture** avec réserves ne crée rien : le projet clôturé est en lecture, et la fiche dit « Projet clôturé : ces réserves
 restent en texte. Rouvrez le projet pour les suivre une à une. » Après réouverture, **Suivre ces réserves…** est offert sous la

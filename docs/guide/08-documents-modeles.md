@@ -235,7 +235,8 @@ Depuis le projet, onglet **Documents**, **Créer un livrable…** puis **Créer 
 décisions, procès-verbal de mise en production) : la copie du modèle fourni est ajoutée à vos modèles si elle manque,
 associée au type Document, reliée **par le nom** (valeurs simples, puis liste et colonnes) sans jamais remplacer un lien déjà
 choisi, publiée, puis générée ; le document généré est sélectionné et **Modifier dans Project OS** permet de le compléter et
-d’enregistrer la version 2.
+d’enregistrer la version 2. Une copie déjà prête dans vos modèles est reprise telle quelle si ses liens valent pour la version de
+la méthode du projet ; sinon **Créer ce livrable** s’arrête, sans rien écrire, et dit quoi faire dans **Modèles de documents**.
 
 *Paragraphe du mandat D-288, tranche Doc-B3 (L2.3-a, L2.3-l) : livré sur sa branche et vérifié sous Linux ; pas encore
 intégré au produit assemblé ; Windows et Word réel non vérifiés.*
@@ -245,8 +246,11 @@ Les trois livrables aboutissent sur les méthodes fournies. Un emplacement **san
 responsable d’une méthode sans champ « chef de projet »…) est relié à **À rédiger dans le document** : il reste toujours
 vide à la génération, marqué au nom de sa section (« [Valeur absente : À rédiger — contexte] »), n’est jamais rempli par une
 donnée du projet et n’est jamais comparé aux données (aucun écart) ; le compte rendu de génération nomme les **sections à
-rédiger** à part des valeurs vraiment absentes. Une liste sans type de même nom devient un **Tableau à remplir dans le
-document** : les colonnes du modèle, sans aucune ligne (« Aucun élément »). La décision, sa date, les signataires et les
+rédiger** à part des valeurs vraiment absentes ; la notification de **Générer** et le Journal du document les comptent aussi à
+part (« 2 valeurs absentes signalées, 13 sections à rédiger »). Une liste sans type de même nom devient un **Tableau à remplir dans le
+document** : les colonnes du modèle, sans aucune ligne (« Aucun élément »). Exception : la liste « réserves suivies » du
+procès-verbal de mise en production reprend les réserves suivies du projet (référence, intitulé, statut) quand la méthode a un
+type « Réserve » ; l’action qui lève chaque réserve, son responsable et son échéance n’y sont pas encore. La décision, sa date, les signataires et les
 réserves restent saisis par une personne : un champ du document s’il existe, sinon « à rédiger ». Après **Générer**, le
 document s’ouvre **d’office** dans Project OS (le même éditeur que **Modifier dans Project OS**) : cliquez **Modifier dans
 Project OS** en tête de cet éditeur (le bouton de même nom de la barre du document revient quand l’éditeur est fermé),
@@ -536,8 +540,8 @@ décision. Une demande de visa et les visas posés sur vos demandes apparaissent
 Limites connues :
 
 - **Nouvelle version** : un visa porte sur la version numérotée du circuit. Une version plus récente ne reprend pas les visas ;
-  l’encart le dit (« Ces visas portent sur la version 2 ; la version 3 n’est pas visée »). Pour la faire viser, closez le circuit
-  et ouvrez-en un sur la nouvelle version.
+  l’encart le dit (« Ces visas portent sur la version 2 ; la version 3 n’est pas visée »). Pour la faire viser, cliquez **Clore le circuit**
+  (ou **Retirer le circuit**), puis ouvrez un circuit sur la nouvelle version.
 - **Droits** : poser un visa, en inscrire un, clore ou retirer un circuit demande le droit de **modifier les documents** du
   projet. Un relecteur qui n’a que la lecture (rôles « Valideur » et « Observateur ») lit la demande mais ne peut pas poser son
   visa ; un compte qui ne lit qu’un seul document du projet ne peut pas ouvrir sa fiche. Ces deux points attendent le réglage
