@@ -963,7 +963,8 @@ const NATIVE_REASONS: Record<string, string> = {
   'w:permStart': 'zone de permission',
   'w:permEnd': 'zone de permission',
 };
-const reasonOf = (name: string) => NATIVE_REASONS[name] ?? `contenu non pris en charge (${name})`;
+// Relance 2 de Doc-I : propriété propre seulement (un élément nommé `constructor` ou `__proto__` n'atteint jamais le prototype).
+const reasonOf = (name: string) => (Object.hasOwn(NATIVE_REASONS, name) ? NATIVE_REASONS[name]! : `contenu non pris en charge (${name})`);
 const offValue = (e: XmlElement) => ['0', 'false', 'off'].includes(attr(e, 'w:val') ?? '');
 /**
  * Propriétés de caractère que l'écrivain natif sait réécrire (`nativeSegmentsXml`, `nativeBlockXml`) : toute autre (langue,
@@ -1418,7 +1419,7 @@ const REVISION_KINDS: Record<string, NativeRevision['kind']> = {
   'w:cellMerge': 'format',
   'w:numberingChange': 'format',
 };
-const revisionKind = (name: string): NativeRevision['kind'] | undefined => REVISION_KINDS[name] ?? (/^w:[A-Za-z]+Change$/.test(name) ? 'format' : undefined);
+const revisionKind = (name: string): NativeRevision['kind'] | undefined => (Object.hasOwn(REVISION_KINDS, name) ? REVISION_KINDS[name] : /^w:[A-Za-z]+Change$/.test(name) ? 'format' : undefined);
 
 /** Vrai si l'élément porte une révision suivie, à n'importe quelle profondeur. */
 function hasRevision(e: XmlElement): boolean {
@@ -1434,17 +1435,37 @@ function hasRevision(e: XmlElement): boolean {
 const clip = (s: string, max: number) => (s.length > max ? `${s.slice(0, max)}…` : s);
 const oneLine = (s: string) => s.replace(/\s+/g, ' ').trim();
 
+/** Décode au plus `want` caractères d'un texte brut : seul un préfixe borné est lu (une entité fait au plus 10 caractères bruts). */
+function decodePrefix(raw: string, want: number): string {
+  if (want <= 0) return '';
+  let head = raw.length > want * 10 ? raw.slice(0, want * 10) : raw;
+  // Entité coupée en fin de préfixe : retirée (elle n'est pas décodée à moitié).
+  const amp = head.lastIndexOf('&');
+  if (head !== raw && amp > head.lastIndexOf(';')) head = head.slice(0, amp);
+  const text = decodeXml(head);
+  return text.length > want ? text.slice(0, want) : text;
+}
+
 /**
- * Texte d'un élément : `w:t` (et `w:delText` si demandé), tabulations en espace, paragraphes séparés par une espace. Relance 1 (R1, C2) :
- * arrêté dès `max` caractères lus ou `max × 10` éléments parcourus (une révision qui couvre un tableau entier ne le recopie plus).
+ * Texte d'un élément : `w:t` (et `w:delText` si demandé), tabulations en espace, paragraphes séparés par une espace. Relance 1 (R1, C2)
+ * et relance 2 (R1, B1) : parcours des enfants sans filtrage préalable, arrêté dès `max` caractères lus ou `max × 10` nœuds parcourus ;
+ * seul un préfixe borné d'un texte brut est décodé. Coût borné quelle que soit la taille de l'élément.
  */
 function plainText(e: XmlElement, deleted: boolean, max: number = NATIVE_REVIEW_LIMITS.text + 1): string {
   let s = '';
   let budget = max * 10;
+  const take = (t: XmlElement) => {
+    for (const n of t.children) {
+      if (s.length >= max) return;
+      if (n.type === 'text') s += decodePrefix(n.raw, max - s.length);
+      else if (n.type === 'raw' && n.raw.startsWith('<![CDATA[')) s += n.raw.slice(9, Math.min(n.raw.length - 3, 9 + max - s.length));
+    }
+  };
   const visit = (x: XmlElement) => {
-    for (const c of elements(x)) {
+    for (const c of x.children) {
       if (s.length >= max || --budget < 0) return;
-      if (c.name === 'w:t' || (deleted && c.name === 'w:delText')) s += innerText(c);
+      if (c.type !== 'element') continue;
+      if (c.name === 'w:t' || (deleted && c.name === 'w:delText')) take(c);
       else if (c.name === 'w:tab') s += ' ';
       else if (c.name === 'w:instrText' || (!deleted && c.name === 'w:delText')) continue;
       else {
@@ -1474,12 +1495,25 @@ export function readDocxReview(body: NativeBody, comments: XmlDocument | null): 
   const revisions: NativeRevision[] = [];
   let omittedRevisions = 0;
   const firstBlock = new Map<string, number>();
+  // Relance 2 (R1, B1) : texte mémorisé par cible ; une cible visée par des milliers de révisions n'est lue qu'une fois.
+  const memo = [new Map<XmlElement, string>(), new Map<XmlElement, string>()] as const;
+  const textOf = (target: XmlElement, deleted: boolean): string => {
+    const m = memo[deleted ? 1 : 0];
+    let t = m.get(target);
+    if (t === undefined) {
+      t = oneLine(plainText(target, deleted));
+      m.set(target, t);
+    }
+    return t;
+  };
   // Relance 1 (R1, C1) : un seul tampon du texte du corps ; chaque plage n'en retient que ses rangs de début et de fin (coût linéaire,
   // quel que soit le nombre de plages ouvertes). Le passage est découpé à la fin, pour les seuls commentaires listés.
   const chunks: string[] = [];
   let length = 0;
   const rangeStart = new Map<string, number>();
   const rangeEnd = new Map<string, number>();
+  // Relance 2 : le texte n'est retenu (et décodé) que pendant qu'une plage est ouverte ; les rangs sont pris dans ce seul tampon.
+  let opened = 0;
   const append = (t: string) => {
     chunks.push(t);
     length += t.length;
@@ -1493,7 +1527,7 @@ export function readDocxReview(body: NativeBody, comments: XmlDocument | null): 
         // de paragraphe insérée ou supprimée, sans texte propre. Mise en forme modifiée : texte de l'élément remis en forme.
         const mark = parent !== null && /Pr$/.test(parent.name);
         const target = kind === 'format' ? grand : mark && (parent!.name === 'w:trPr' || parent!.name === 'w:tcPr') ? grand : mark ? null : e;
-        const text = target ? oneLine(plainText(target, kind === 'deletion' || kind === 'moveFrom')) : '';
+        const text = target ? textOf(target, kind === 'deletion' || kind === 'moveFrom') : '';
         const date = attr(e, 'w:date');
         revisions.push({ kind, author: clip(attr(e, 'w:author') ?? '', NATIVE_REVIEW_LIMITS.name), date: date === undefined ? null : clip(date, NATIVE_REVIEW_LIMITS.name), text: clip(text, NATIVE_REVIEW_LIMITS.text), block });
       }
@@ -1501,16 +1535,22 @@ export function readDocxReview(body: NativeBody, comments: XmlDocument | null): 
     if (e.name === 'w:commentRangeStart' || e.name === 'w:commentReference') {
       const id = attr(e, 'w:id') ?? '';
       if (!firstBlock.has(id) && block !== null) firstBlock.set(id, block);
-      if (e.name === 'w:commentRangeStart' && !rangeStart.has(id)) rangeStart.set(id, length);
+      if (e.name === 'w:commentRangeStart' && !rangeStart.has(id)) {
+        rangeStart.set(id, length);
+        opened++;
+      }
     } else if (e.name === 'w:commentRangeEnd') {
       const id = attr(e, 'w:id') ?? '';
-      if (rangeStart.has(id) && !rangeEnd.has(id)) rangeEnd.set(id, length);
+      if (rangeStart.has(id) && !rangeEnd.has(id)) {
+        rangeEnd.set(id, length);
+        opened--;
+      }
     }
-    else if (e.name === 'w:t' || e.name === 'w:delText') append(innerText(e));
-    else if (e.name === 'w:tab') append(' ');
+    else if (opened > 0 && (e.name === 'w:t' || e.name === 'w:delText')) append(innerText(e));
+    else if (opened > 0 && e.name === 'w:tab') append(' ');
     // Contenu de remplacement (`mc:Fallback`) : même zone de texte écrite une seconde fois par Word ; lu une seule fois.
     for (const c of elements(e)) if (c.name !== 'mc:Fallback') visit(c, e, parent, block);
-    if (e.name === 'w:p') append(' ');
+    if (opened > 0 && e.name === 'w:p') append(' ');
   };
   body.blocks.forEach((b, i) => {
     for (const n of b.nodes) if (n.type === 'element') visit(n, null, null, i);

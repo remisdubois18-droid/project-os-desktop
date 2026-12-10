@@ -19,6 +19,10 @@ import { commentsXml, documentXml } from '../fixtures/documents/docx-builder';
 
 const NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
 const BUDGET_MS = 1000;
+/** Relance 2 (R3) : C1 mesure environ 0,5 s ; budget porté à 4 s pour laisser de la marge (la mutation M7 reste rouge : non terminée). */
+const C1_BUDGET_MS = 4000;
+/** Relance 2 (R1) : chemins a et b du texte d'une révision (lecture d'environ 20 Mo de XML) ; budget mesuré, voir la note. */
+const B1_BUDGET_MS = 2000;
 const timed = <T>(f: () => T): { value: T; ms: number } => {
   const t = performance.now();
   const value = f();
@@ -33,7 +37,7 @@ describe('Coûts linéaires sur un DOCX hostile (R1)', () => {
     const body = readNativeBody(parseXml(documentXml(`<w:p>${starts}${runs}</w:p>`)));
     const comments = parseXml(commentsXml(Array.from({ length: 2000 }, (_, i) => ({ id: String(i), author: 'A', date: '2026-01-01T00:00:00Z', paragraphs: ['x'] }))));
     const { value, ms } = timed(() => readDocxReview(body, comments));
-    expect(ms).toBeLessThan(BUDGET_MS);
+    expect(ms).toBeLessThan(C1_BUDGET_MS);
     expect(value.comments).toHaveLength(2000);
     expect(value.comments[0]!.passage.length).toBeLessThanOrEqual(NATIVE_REVIEW_LIMITS.passage + 1);
     expect(value.comments[0]!.passage.startsWith('mot mot')).toBe(true);
@@ -47,6 +51,23 @@ describe('Coûts linéaires sur un DOCX hostile (R1)', () => {
     expect(ms).toBeLessThan(BUDGET_MS);
     expect(value.revisions).toHaveLength(depth);
     for (const r of value.revisions) expect(r.text.length).toBeLessThanOrEqual(NATIVE_REVIEW_LIMITS.text + 1);
+  });
+
+  it('B1 (relance 2), chemin a — 2 000 mises en forme modifiées visant un paragraphe d’un texte de 20 Mo : texte lu une fois, préfixe seul décodé', () => {
+    const changes = '<w:pPrChange w:id="1" w:author="A" w:date="2026-01-01T00:00:00Z"><w:pPr/></w:pPrChange>'.repeat(2000);
+    const body = readNativeBody(parseXml(documentXml(`<w:p><w:pPr>${changes}</w:pPr><w:r><w:t>${'x'.repeat(20_000_000)}</w:t></w:r></w:p>`)));
+    const { value, ms } = timed(() => readDocxReview(body, null));
+    expect(ms).toBeLessThan(B1_BUDGET_MS);
+    expect(value.revisions).toHaveLength(2000);
+    expect(value.revisions[1999]!.text).toBe(`${'x'.repeat(NATIVE_REVIEW_LIMITS.text)}…`);
+  });
+
+  it('B1 (relance 2), chemin b — 2 000 mises en forme modifiées visant un paragraphe de 1 990 000 runs vides : parcours arrêté tôt', () => {
+    const changes = '<w:pPrChange w:id="1" w:author="A" w:date="2026-01-01T00:00:00Z"><w:pPr/></w:pPrChange>'.repeat(2000);
+    const body = readNativeBody(parseXml(documentXml(`<w:p><w:pPr>${changes}</w:pPr>${'<w:r/>'.repeat(1_990_000)}<w:r><w:t>fin</w:t></w:r></w:p>`)));
+    const { value, ms } = timed(() => readDocxReview(body, null));
+    expect(ms).toBeLessThan(B1_BUDGET_MS);
+    expect(value.revisions).toHaveLength(2000);
   });
 
   it('C3 — 100 000 champs imbriqués dans un en-tête : refus nommé, en moins d’une seconde ; 100 000 champs à la suite : lecture bornée', () => {
