@@ -135,6 +135,10 @@ export const PERSON_NAME_JSON_COLUMNS = {
 | `npm run lint:boundaries` | « Frontières d'architecture : conformes. » |
 | `npm run lint:overlaps` (mode statique) | « aucun chevauchement trouvé » |
 | `node scripts/build.mjs && PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/mandat-anon-v2.spec.ts tests/e2e/mandat-anon-intervenants.spec.ts --trace off` | 2/2 verts |
+| Relance 1 : `npx vitest run tests/unit/` | 790 fichiers : 11634 verts, 49 sautés, **1 rouge attendu** (complétude de `migrations-frozen`, non touché, comme demandé) |
+| Relance 1 : les fichiers qui emploient `anonymizeOthers` (`grep -rl anonymizeOthers tests` en rend **51** sur cette branche, et non 52 : l'écart vient sans doute d'une autre branche de l'assemblage), plus le § 5 (`mandat-anon-intervenants`, `mandat-r1-sources`, `mandat-r2-seance`, `mandat-j4a-*`, `mandat-j4b-*`, `f1a-*`), `mandat-croise-s36a2-r3-avant`, `mandat-s36a2-*` et les 51 fichiers des comptes rendus | 113 fichiers : 1258 verts, 1 sauté |
+| Relance 1 : `npm run typecheck`, `npm run lint:boundaries`, `npm run lint:overlaps` | sans erreur ; conformes ; aucun chevauchement |
+| Relance 1 : reconstruction, puis e2e `mandat-anon-v2`, `mandat-anon-intervenants`, `mandat-s36a1-dossier-projet`, `mandat-s36a2-dossier-relu` | 4/4 verts |
 
 ## Mutations
 
