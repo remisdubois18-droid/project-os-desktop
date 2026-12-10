@@ -242,7 +242,9 @@ export function SessionPanel({ detail, ctx, onRefresh }: { detail: MeetingDetail
   const priv: PrivateState = { notes: privQ.data, reload: privQ.reload };
   // Tranche atelier-exigence : le nom du bouton suit les natures offertes par la méthode (« une action ou une décision », ou avec
   // « une exigence » quand le rôle « Exigences » est déclaré).
-  const proposeWords = naturesPhrase(offeredNatures(ctx.method.definition, PROPOSAL_NATURES)) || 'un élément';
+  // Contexte partiel (rendus d'essai sans méthode) : libellé générique, la fenêtre lit la méthode à l'ouverture.
+  const def = (ctx.method as ProjectContext['method'] | undefined)?.definition;
+  const proposeWords = (def && naturesPhrase(offeredNatures(def, PROPOSAL_NATURES))) || 'un élément';
   const blocking = detail.category === 'done' ? null : unqualifiedAttendanceReason(unqualifiedAttendees(detail.participants));
   return (
     <div className="meetings-session">
