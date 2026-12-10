@@ -35,8 +35,7 @@ describe('PDF natif : en-tête et pied de page sur chaque page', () => {
     expect(rules).toMatch(/@bottom-center \{ content: .*counter\(page\).*counter\(pages\)/);
     // Le texte est écrit en chaîne CSS échappée : lettres et chiffres en clair, le reste en séquences hexadécimales.
     expect(rules).toContain('Portail agents ');
-    expect(rules).toContain('\\2014 ');
-    expect(rules).toContain('POR\\2d 12');
+    expect(rules).toContain('"Portail agents — Réf. POR-12"');
     // Le corps reste imprimé, la mention de production aussi.
     expect(html).toContain('<p style="margin: 0 0 2mm; white-space: pre-wrap;">Un paragraphe.</p>');
     expect(html).toContain('<footer>Produit par Project OS</footer>');
@@ -53,10 +52,10 @@ describe('PDF natif : en-tête et pied de page sur chaque page', () => {
     const evil = '"; } body { display: none } </style><script>alert(1)</script> \\';
     const html = printHtml(nativePrintDocument('Note', BLOCKS, 'f', { header: [[{ kind: 'text', text: evil }]] }));
     expect(html).not.toContain('</style><script>');
-    expect(html).not.toContain('display: none');
     expect(html.match(/<\/style>/g)).toHaveLength(1);
     const rules = pageRules(html);
-    expect(rules).toMatch(/^[\x20-\x7e\n]*$/);
+    // Guillemet, barre oblique inverse et chevrons échappés en séquences hexadécimales : la chaîne ne se ferme jamais avant sa fin.
+    expect(rules).toContain('\\22 ; } body { display: none } \\3c /style\\3e \\3c script\\3e alert(1)\\3c /script\\3e  \\5c "');
   });
 
   it('bornes et forme vérifiées à l’impression : pièce inconnue refusée, ligne trop longue refusée', () => {

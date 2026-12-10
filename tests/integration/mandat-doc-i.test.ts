@@ -176,7 +176,7 @@ describe('PDF natif avec en-tête et pied de page (L2.3-k)', () => {
     expect(printer.calls).toHaveLength(1);
     const html = printer.calls[0]!.html;
     expect(html).toContain('@top-center');
-    expect(html).toMatch(/@bottom-center \{ content: "Version 1 \\2014  Page " counter\(page\) " sur " counter\(pages\)/);
+    expect(html).toContain('@bottom-center { content: "Version 1 — Page " counter(page) " sur " counter(pages)');
 
     const pdfPath = realPdf(html, out);
     expect(pdfPath, 'impression réelle par Electron (xvfb-run sous Linux sans affichage)').not.toBeNull();
@@ -189,6 +189,15 @@ describe('PDF natif avec en-tête et pied de page (L2.3-k)', () => {
       expect(text, `page ${i}`).toContain(`Version 1 — Page ${i} sur ${pages}`);
     }
   }, 120_000);
+
+  it('en-tête qui porte une révision non acceptée : PDF natif refusé (état non accepté jamais imprimé), rien d’imprimé', async () => {
+    const NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
+    const header = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:hdr ${NS}><w:p><w:r><w:t xml:space="preserve">Portail agents </w:t></w:r><w:ins w:id="3" w:author="Marie Martin" w:date="2026-11-03T09:20:00Z"><w:r><w:t>(projet)</w:t></w:r></w:ins></w:p></w:hdr>`;
+    mkdirSync(env.root, { recursive: true });
+    const { documentId } = await importDocx('Note', writeRunningTemplate(join(env.root, 'note-revisee.docx'), { body: p('Un paragraphe.') + '<w:sectPr><w:headerReference w:type="default" r:id="rIdH1"/></w:sectPr>', header }));
+    await expect(app.call('documents.exportNative', { documentId, format: 'pdf', targetPath: join(env.root, 'note.pdf') })).rejects.toMatchObject({ code: 'UNSUPPORTED', message: expect.stringContaining('porte une révision non acceptée') });
+    expect(printer.calls).toHaveLength(0);
+  });
 
   it('version qui porte une révision : PDF natif refusé (passage non imprimé fidèlement), rien d’imprimé', async () => {
     mkdirSync(env.root, { recursive: true });
