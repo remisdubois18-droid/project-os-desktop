@@ -10,8 +10,9 @@
   jouée, plus le complément de la coordination (ONE en wasm, `bubblewrap`) ; `prepare-access.mjs` a d'abord reçu un HTTP 429, réussi au
   nouvel essai. Aucune feuille `.css` touchée.
 - **Statut : livré sur la branche**, vérifié sous Linux sur l'application construite ; pas encore intégré au produit assemblé ; Windows
-  et Word réel non joués (Q12). Le critère « responsable et échéance de l'action de chaque réserve » est couvert par un tableau des actions
-  en cours **à côté** de celui des réserves, pas sur la même ligne (voir « Choix 1 » et « Passages »).
+  et Word réel non joués (Q12). **Relance 1** (section en fin de note) : le responsable et l'échéance de l'action sont **sur la ligne de
+  chaque réserve** (P-1), le tableau séparé des actions en cours est retiré ; le dossier est reconnu par sa clé (P-2) ; le panneau des
+  projets clos ne montre que bilans et REX (Q2). Les sections plus haut décrivent la première livraison quand elles en diffèrent.
 
 ## Ce que le chef de projet peut faire
 
@@ -129,17 +130,18 @@ Agent en lecture seule, diff et consigne, sans mes conclusions : aucun bloquant,
 
 ## Choix de la session, à confirmer
 
-1. **Responsable et échéance de l'action** : un tableau « Actions en cours, dont la levée des réserves » à côté des réserves, le lien
+1. *(Remplacé par la relance 1 : colonnes d'élément relié sur la ligne de chaque réserve.)* **Responsable et échéance de l'action** : un tableau « Actions en cours, dont la levée des réserves » à côté des réserves, le lien
    se lisant par le titre « Lever la réserve : … » ; le lien `relates` réserve → action n'est pas lu par la génération (la source des
    documents n'a aucune colonne d'élément relié).
-2. Actions : **premier** type d'action de `followTypes` (celui proposé d'abord par « Suivre ces réserves ») ; filtre **« ouverts »**.
-3. Enseignements : documents dont le titre ou le modèle dit « bilan », « REX », « retour d'expérience » ou « enseignement » ; projets
+2. *(Filtre « ouverts » retiré par la relance 1.)* Actions : **premier** type d'action de `followTypes` (celui proposé d'abord par « Suivre ces réserves ») ; filtre **« ouverts »**.
+3. *(« enseignement » retiré par la relance 1, décision du propriétaire.)* Enseignements : documents dont le titre ou le modèle dit « bilan », « REX », « retour d'expérience » ou « enseignement » ; projets
    **clos et archivés** ; **toutes versions** de la méthode ; 10 au plus ; pas les éléments d'un type « Enseignement ».
 4. Encart aux étapes 1 **et** 2 ; « Ouvrir » passe par la garde de sortie existante.
 5. Accusé : aucun champ du dossier ; la phrase renvoie à l'encart « Visas » (D-301, D-307).
 
 ## Passages demandés à la coordination
 
+- *(P-1 et P-2 attribués et faits à la relance 1.)*
 - **P-1** (`src/core/documents/sources.ts`, `src/backend/modules/documents/service.ts`, non attribués) : colonnes d'**élément relié**
   pour une liste (par exemple `lien.<type>.fields.responsable`, `lien.<type>.fields.echeance`), lues sur les liens `relates` sous les
   droits du compte, pour montrer sur la ligne de chaque réserve le responsable et l'échéance de son action (remplacerait le choix 1).
@@ -150,8 +152,9 @@ Agent en lecture seule, diff et consigne, sans mes conclusions : aucun bloquant,
 
 - Guide 08 (`docs/guide/08-documents-modeles.md`), après le paragraphe de Doc-B3 (« Créer ce livrable ») : « *Dossier
   d'exploitation (tranche x-e, livré sur la branche, non intégré).* « Créer ce livrable » propose aussi le **dossier d'exploitation**,
-  à remettre au support : service remis, contacts, exploitation courante, réserves suivies, actions en cours avec leur responsable et
-  leur échéance (dont celles qui lèvent une réserve), pièces à remettre. Ce qui n'a pas de donnée dans le projet est « à rédiger ».
+  à remettre au support : service remis, contacts, exploitation courante, réserves suivies avec, sur la ligne de chaque réserve,
+  l'action qui la lève, son responsable et son échéance, pièces à remettre. Une action que votre compte ne lit pas n'est pas reprise :
+  la cellule reste vide et le compte rendu dit « Élément « Action » relié non lu par votre compte ». Ce qui n'a pas de donnée dans le projet est « à rédiger ».
   Une fois le dossier complété et enregistré, remettez-le au support, puis inscrivez son accusé comme **visa reçu daté** sur la version
   remise : « Fiche et statut », encart « Visas », « Ouvrir un circuit de visa » avec la personne du support comme relecteur, puis
   « Inscrire le visa reçu de … », avec la date du visa reçu (jamais dans le futur) et sa source. »
@@ -174,3 +177,86 @@ sans attribution). Q-x-e-2 « tes propositions et recommandation » — la recom
 - Q12 : aucun poste Windows ni fichier Office réel joué.
 - Suite e2e complète non rejouée ; suites d'intégration et unit-web complètes non rejouées (voisins seulement).
 - Méthodes du Studio à plusieurs types d'action : seules les actions du premier type figurent au dossier.
+
+## Relance 1 (2026-12-10)
+
+Base `8a397b7b9`. Consigne de la coordination : P-1 et P-2 attribués ; Q2 tranchée par le propriétaire.
+
+### Décisions appliquées
+
+- **Q-x-e-1 (propriétaire, « oui »)** : chaque réserve du dossier porte sur sa ligne l'action qui la lève, son responsable et son
+  échéance. Remplace le choix 1 : le tableau « Actions en cours, dont la levée des réserves » est **retiré** du modèle (v1, non publié
+  ailleurs ; rien n'est en usage).
+- **Q-x-e-2 (propriétaire, « tes propositions et recommandation »)** : le panneau des projets clos ne montre que les **bilans et
+  retours d'expérience** (documents dont le titre ou le modèle dit « bilan », « REX » ou « retour d'expérience »). Le mot
+  « enseignement » ne suffit plus ; les éléments d'un registre « Enseignement » restent exclus. Guide 04 mis à jour.
+
+### Ce qui change
+
+- **P-1, `src/core/documents/sources.ts`** : colonne d'**élément relié** `lien.<type>.<colonne>` (`title`, `ref`, `state`,
+  `fields.<champ>`) pour toute liste ; `parseRelatedColumn` (séparé de `parseColumn`, inchangé) ; options ajoutées **à la fin** des
+  colonnes de chaque liste du catalogue (`relatedColumnOptions` : pour chaque autre type d'action, titre, champ du rôle responsable,
+  champ du rôle échéance ; groupe « Lié : <type> ») ; contrôle (`checkRelatedColumn` : type relié absent ou champ supprimé = erreur qui
+  cite la source) ; `DataContext.related` (facultatif) ; résolution : valeurs des éléments reliés lisibles jointes par « ; », sinon
+  cellule vide et motif « Aucun élément « <type> » relié » ou « Élément « <type> » relié non lu par votre compte ». Une cellule
+  reliée n'entre **jamais** dans les valeurs de référence (aucun écart proposé vers l'action, aucune écriture vers elle).
+- **P-1, `src/backend/modules/documents/service.ts`**, limité à `dataContext` : `related` lit les liens `relates` du projet (deux
+  sens, une fois par génération), garde les éléments vivants du type demandé, et décide la lecture **à blanc** sous les droits du
+  compte (même règle que les nombres : type entier, sinon élément par élément). Les éléments non lus sont comptés, jamais repris ; aucun
+  refus inscrit. `importedContent`, `importVersion` et la méthode de doc-f non touchés. `assertReadsEveryUsedItem` et la détection des
+  écarts ignorent les colonnes reliées (`parseColumn` rend `null`) : une action illisible n'empêche pas la génération.
+- **`library-deliverables.ts`** : colonnes de la liste `reserves_suivies` du dossier : Réf., Intitulé, Statut, **Action**,
+  **Responsable**, **Échéance** ; alias de colonnes (`columnAliases`) vers le premier type d'action de `followTypes` et ses rôles
+  `assignee` et `due`, sources prises dans le catalogue. Méthode sans réserve suivie ou sans ces rôles : tableau à remplir (règle R2).
+  Alias de liste `actions_en_cours` et `LIST_FILTERS` retirés. Le procès-verbal de mise en production (mêmes réserves, colonnes
+  courtes) n'est pas changé.
+- **P-2** : `CreateDeliverableDialog` appelle `onReady(templateId, title, key)` ; `DocumentsTab` garde la clé et montre la phrase de
+  remise si `isHandover(key)` (remplace `isHandoverTitle`, comparaison du libellé).
+- **Q2** : `closed-lessons.ts`, règle des mots sans « enseignement » ; `docs/guide/04-projets-vues.md`.
+
+### Essais (rouges d'abord, sur `8a397b7b9`)
+
+| Essai | Rouge avant | Vert après |
+|---|---|---|
+| U `tests/unit/mandat-x-e-dossier.test.ts` (7) : colonnes de la ligne de réserve, plus de tableau des actions, rendu (RS-1 avec action, Marie Martin, 18/12/2026 ; RS-2 « aucun » ; RS-3 non lue, ni titre ni nom), aucune valeur de référence reliée, contrôle de `lien.inconnu.title`, catalogue | 3 rouges | 7/7 |
+| I `tests/integration/mandat-x-e.test.ts` (5) : nouveau cas d'équipe, Lou lit document et réserves, pas les actions : génération permise, trois cellules vides et dites, ni « CACHE-XE » ni « Zoé Secret » ni « 18/12/2026 », aucun refus inscrit (compte SQL) ; parcours principal : la ligne RS-1 porte l'action | 1 rouge | 5/5 |
+| unit-web `mandat-x-e-enseignements` (5) : « Enseignements du lot 2 », « Registre des enseignements » non retenus | 1 rouge | 5/5 |
+| unit-web `mandat-x-e-remise` (2) : `isHandover(clé)`, jamais le libellé | 1 rouge | 2/2 |
+| e2e `tests/e2e/mandat-x-e.spec.ts` (a) : la ligne RS-1 du premier tableau porte action, Marie Martin, 18/12/2026 (lien posé action → réserve) ; plus de « Actions en cours » | — | vert |
+
+Les motifs des cellules vides sont génériques (libellé du type), sans accord deviné : « Aucun élément « Action » relié »,
+« Élément « Action » relié non lu par votre compte ».
+
+### Commandes et résultats (Linux, 2026-12-10)
+
+- `npm run typecheck` : 0 erreur. `npm run lint:boundaries` : conformes. `npm run lint:overlaps` : aucun chevauchement.
+- `npx vitest run tests/unit` : 1 326 fichiers, **17 049 réussis**, 49 ignorés, 0 échec.
+- `npx vitest run tests/unit-web tests/integration/{documents*,mandat-doc-b*,mandat-x-e*,mandat-suites-libelles*,bao13*,bao14*}` :
+  564 fichiers, **5 685 réussis**, 0 échec.
+- `npx vitest run tests/unit/guide*` : 65 réussis.
+- `node scripts/build.mjs && PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/mandat-x-e.spec.ts
+  tests/e2e/mandat-doc-b3-livrables.spec.ts tests/e2e/mandat-suites-libelles.spec.ts tests/e2e/documents.spec.ts
+  tests/e2e/bao13-modeles-livrables.spec.ts --trace off` : **14 réussis**.
+- Essais recalés de la première livraison (10 modèles, 4 livrables) : inchangés par la relance, toujours verts ; à valider à
+  l'intégration.
+
+### Mutations (une à la fois, fichier restauré)
+
+| # | Mutation | Essai rouge |
+|---|---|---|
+| M9 | éléments reliés repris sans décision de lecture | I mandat-x-e (1) |
+| M10 | lien lu dans un seul sens | I mandat-x-e (1) |
+| M11 | cellule reliée comptée comme valeur de référence | U dossier (1) |
+| M12 | motif « non lu » remplacé par « aucun » | U dossier (1) |
+| M13 | colonne reliée jamais contrôlée | U dossier (1) |
+| M14 | aucun alias de colonne | U dossier (2) |
+| M15 | « enseignement » remis dans la règle | unit-web enseignements (1) |
+| M16 | dossier reconnu aussi par son libellé | unit-web remise (1) |
+
+### Limites et points ouverts
+
+- Plusieurs actions reliées lisibles à une même réserve : leurs valeurs sont jointes par « ; » dans chaque cellule (choix de la
+  session, réversible). Si certaines seulement sont lisibles, seules celles-là sont reprises, sans le dire dans la cellule.
+- Seul le premier type d'action de `followTypes` est relié (inchangé). Les colonnes reliées sont proposées dans l'éditeur de
+  correspondances pour toute liste, mais seulement vers les types d'action (titre, responsable, échéance).
+- Aucun contrat ni migration ; aucune feuille `.css` touchée.
