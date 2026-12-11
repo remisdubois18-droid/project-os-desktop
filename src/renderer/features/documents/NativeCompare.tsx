@@ -1,0 +1,172 @@
+/**
+ * Vues de lecture d'un document Word lu en blocs, partagées par l'éditeur natif (`NativeEditor.tsx`) et la page du document
+ * (`NativeMergePanel.tsx`, `DocumentView.tsx`) — D-288, tranche natif-vues (CH-389) : une seule implémentation, au lieu des deux
+ * copies de Doc-H et de doc-h2.
+ *
+ * - `NativeReadView` : une version entière (lecture dans l'éditeur, version arrivée) ; titres en titres, paragraphe vide omis.
+ * - `NativeBlockView` : un bloc seul, au milieu d'une comparaison ou d'une fusion ; titre et intertitre en gras, sans balise de titre
+ *   (le plan des titres de l'écran reste le sien), paragraphe vide dit tel.
+ * - `NativeVersionsCompare` : comparaison en lecture seule de deux versions (règle `compareNativeVersions`), « Comparer avec la
+ *   version N-1 » de l'éditeur et « deux versions quelconques » de la page. Rien n'est fusionné ni écrit.
+ */
+import { useMemo } from 'react';
+import type { NativeBlock, NativeDocument, NativeLink } from '../../../core/contracts/api/documents';
+import { compareNativeVersions, type NativeCompareRow } from '../../../core/documents/native-merge';
+import { plural } from '../../components/text';
+import { Button } from '../../components/ui';
+
+/** Valeur absente : marqueur encore en place (dit par le service), montré comme un champ vide à compléter par une personne. */
+export const isMarker = (b: { text: string; links: readonly Pick<NativeLink, 'text' | 'missing'>[] }) => b.links.length === 1 && b.links[0]!.missing && b.links[0]!.text === b.text;
+
+type LockedBlockData = Extract<NativeBlock, { kind: 'locked' }>;
+type TableBlock = Extract<NativeBlock, { kind: 'table' }>;
+
+/** Passage hors du sous-ensemble modifiable : son motif, gardé tel quel (lecture, saisie, comparaison et fusion). */
+export function LockedBlock({ block }: { block: LockedBlockData }) {
+  return (
+    <div className="banner banner-info small" role="note" data-native-locked="true">
+      <strong>Passage verrouillé</strong> ({block.reason}) : gardé tel quel. Pour le modifier, ouvrez le document dans l’éditeur du poste.
+      {block.preview && <div className="muted">« {block.preview} »</div>}
+    </div>
+  );
+}
+
+/** Rendu d'un bloc : `whole` vrai dans une version entière, faux pour un bloc seul (voir l'en-tête du fichier). */
+function blockView(b: NativeBlock, whole: boolean, key?: number) {
+  switch (b.kind) {
+    case 'title':
+    case 'heading':
+      if (whole) return b.kind === 'title' ? <h3 key={key}>{b.text}</h3> : <h4 key={key}>{b.text}</h4>;
+      return <p key={key} className={b.kind === 'title' ? 'native-block-title' : 'native-block-heading'}><strong>{b.text}</strong></p>;
+    case 'field':
+      return <p key={key}><strong>{b.label} :</strong> {isMarker(b) ? <span className="muted">(à compléter)</span> : b.text}</p>;
+    case 'text':
+      // Paragraphe vide : omis dans une version entière (ligne vide du document), dit tel quand il est montré seul.
+      if (!b.text) return whole ? null : <p key={key}><span className="muted">(paragraphe vide)</span></p>;
+      return (
+        <p key={key} style={{ whiteSpace: 'pre-wrap' }}>
+          {b.spans.map((s, n) => (s.kind === 'strong' ? <strong key={n}>{s.text}</strong> : s.kind === 'em' ? <em key={n}>{s.text}</em> : s.kind === 'u' ? <u key={n}>{s.text}</u> : <span key={n}>{s.text}</span>))}
+        </p>
+      );
+    case 'table':
+      return (
+        <div className="table-wrap" key={key}>
+          <table className="table">
+            <thead><tr>{b.columns.map((c, n) => <th key={n} scope="col">{c}</th>)}</tr></thead>
+            <tbody>{b.rows.map((r, n) => <tr key={n}>{r.cells.map((c, m) => <td key={m}>{c}</td>)}</tr>)}</tbody>
+          </table>
+        </div>
+      );
+    case 'locked':
+      return <LockedBlock key={key} block={b} />;
+  }
+}
+
+/** Lecture seule d'une version entière en blocs (retrouver une version, aperçu sans LibreOffice). */
+export function NativeReadView({ blocks }: { blocks: readonly NativeBlock[] }) {
+  return (
+    <div className="native-read" data-testid="native-read">
+      {blocks.map((b, i) => blockView(b, true, i))}
+    </div>
+  );
+}
+
+/** Un bloc seul, au milieu d'une comparaison ou d'une fusion. */
+export function NativeBlockView({ block }: { block: NativeBlock }) {
+  return blockView(block, false);
+}
+
+const COMPARE_LABEL = { same: 'Identique', changed: 'Modifié', added: 'Ajouté', removed: 'Retiré' } as const;
+
+export interface NativeVersionsCompareProps {
+  /** Version la plus ancienne (« avant »). */
+  before: NativeDocument;
+  after: NativeDocument;
+  onClose: () => void;
+  /** Repère de l'écran (`data-testid` de la section, `<testId>-summary` du résumé) : éditeur `native-compare`, page du document par défaut. */
+  testId?: string;
+}
+
+/**
+ * Comparaison **en lecture seule** de deux versions : seuls les blocs qui diffèrent sont montrés (avant, après), un tableau modifié
+ * ligne par ligne ; les blocs identiques sont seulement comptés. Une version illisible en blocs : refus dit, aucune comparaison.
+ */
+export function NativeVersionsCompare({ before, after, onClose, testId = 'native-versions-compare' }: NativeVersionsCompareProps) {
+  const unreadable = [before, after].find((d) => !d.editable);
+  const cmp = useMemo(() => (unreadable ? null : compareNativeVersions(before.blocks, after.blocks)), [before, after, unreadable]);
+  const headingId = `${testId}-${after.documentId}`;
+  return (
+    <section className="documents-block" aria-labelledby={headingId} data-testid={testId} data-compare-before={before.version} data-compare-after={after.version}>
+      <h4 id={headingId}>Comparer la version {before.version} et la version {after.version} (lecture seule)</h4>
+      {unreadable && (
+        <p className="banner banner-warning" role="alert" data-native-compare-refusal="true">
+          La version {unreadable.version} ne peut pas être lue en blocs : {unreadable.refusal} Comparez les deux versions dans l’éditeur du poste.
+        </p>
+      )}
+      {cmp && (
+        <>
+          <p className="small" role="status" data-testid={`${testId}-summary`}>
+            {plural(cmp.counts.changed, 'modifié', 'modifiés')} · {plural(cmp.counts.added, 'ajouté', 'ajoutés')} · {plural(cmp.counts.removed, 'retiré', 'retirés')} · {plural(cmp.counts.same, 'identique', 'identiques')} ({cmp.counts.same > 1 ? 'non montrés' : 'non montré'})
+          </p>
+          {cmp.counts.same === cmp.pieces.length && <p className="muted small">Aucune différence entre les deux versions.</p>}
+          <ol style={{ listStyle: 'none', padding: 0 }}>
+            {cmp.pieces.map((p, i) =>
+              p.status === 'same' ? null : (
+                <li key={i} data-compare-status={p.status} style={{ margin: '0 0 12px' }}>
+                  <strong>{COMPARE_LABEL[p.status]}</strong>
+                  <span className="muted small"> {p.status === 'removed' ? `dans la version ${after.version} (était dans la version ${before.version})` : `dans la version ${after.version}`}</span>
+                  {p.status === 'changed' && p.rows ? (
+                    <CompareRows columns={(after.blocks[p.after] as TableBlock).columns} rows={p.rows} beforeVersion={before.version} afterVersion={after.version} />
+                  ) : p.status === 'changed' ? (
+                    <div className="native-compare-sides">
+                      <div data-compare-side="before"><span className="small muted">Version {before.version} (avant)</span><NativeBlockView block={before.blocks[p.before]!} /></div>
+                      <div data-compare-side="after"><span className="small muted">Version {after.version} (après)</span><NativeBlockView block={after.blocks[p.after]!} /></div>
+                    </div>
+                  ) : (
+                    <NativeBlockView block={p.status === 'added' ? after.blocks[p.after]! : before.blocks[p.before]!} />
+                  )}
+                </li>
+              ),
+            )}
+          </ol>
+        </>
+      )}
+      <div className="documents-actions">
+        <Button size="sm" variant="ghost" onClick={onClose}>Fermer la comparaison</Button>
+      </div>
+    </section>
+  );
+}
+
+/** Tableau modifié, ligne par ligne : une ligne modifiée montre ses cellules avant et après. */
+function CompareRows({ columns, rows, beforeVersion, afterVersion }: { columns: readonly string[]; rows: readonly NativeCompareRow[]; beforeVersion: number; afterVersion: number }) {
+  return (
+    <div className="table-wrap">
+      <table className="table">
+        <thead>
+          <tr>
+            <th scope="col">État</th>
+            {columns.map((c, n) => <th key={n} scope="col">{c}</th>)}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r, n) => (
+            <tr key={n} data-compare-row={r.status}>
+              <td>{COMPARE_LABEL[r.status]}</td>
+              {(r.after ?? r.before ?? []).map((_, m) => {
+                const was = r.before?.[m];
+                const now = r.after?.[m];
+                if (r.status !== 'changed' || was === now) return <td key={m}>{now ?? was}</td>;
+                return (
+                  <td key={m}>
+                    <del title={`Version ${beforeVersion}`}>{was}</del> <ins title={`Version ${afterVersion}`}>{now}</ins>
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
