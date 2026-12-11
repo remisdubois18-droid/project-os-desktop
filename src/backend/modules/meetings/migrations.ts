@@ -258,4 +258,19 @@ export const meetingsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'meetings.0011_participant_email_day_items',
+    description: 'Mandat D-288, suites-cr : adresse facultative d’un participant ; état des éléments liés au jour de la réunion, gardé avec la version 1 du compte rendu',
+    up(db) {
+      // Ajout seul. `meeting_participants.email` : adresse facultative (D-310 Q6), NULL sans adresse ; donnée personnelle retirée
+      // de l'export anonymisé (`WITHHELD_COLUMNS`). `meeting_minutes.day_items` : JSON `[{ "key", "body" }]` des sections
+      // « éléments » telles que générées, relevé à la publication de la version 1 seulement (D-310 Q8) : une correction garde
+      // cet état. NULL sur les autres versions et sur les versions d'avant cette étape. Tables répliquées : la valeur est lue du
+      // brouillon répliqué (texte de la dernière génération), jamais recalculée au rejeu.
+      db.exec(`
+        ALTER TABLE meeting_participants ADD COLUMN email TEXT CHECK (email IS NULL OR length(email) BETWEEN 3 AND 254);
+        ALTER TABLE meeting_minutes ADD COLUMN day_items TEXT;
+      `);
+    },
+  },
 ];

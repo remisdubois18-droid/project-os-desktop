@@ -336,6 +336,15 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
   resources_known_people: {
     person_id: PERSONNE,
   },
+  // Mandat D-288, suites-cr (D-310 Q6) : table entrée à l'inventaire avec l'adresse facultative d'un participant, retirée de
+  // l'export anonymisé (`WITHHELD_COLUMNS`) ; le nom est traité par `PERSON_NAME_TABLE_COLUMNS`.
+  meeting_participants: {
+    id: ID,
+    meeting_id: ID,
+    position: NOMBRE,
+    role: libre('rôle du participant dans la réunion, saisi'),
+    attendance: technique('présence du participant : présent, excusé, absent ou non renseignée'),
+  },
   // r3-avant (RD-1a) : `access_link` est retiré de l'export anonymisé (`WITHHELD_COLUMNS`), sans entrée ici.
   meeting_details: {
     meeting_id: ID,
@@ -619,6 +628,8 @@ describe('inventaire fermé de l’export anonymisé (R5)', () => {
     expect(treated('resources_rates', 'amount')).toEqual(['retirée de l’export anonymisé']);
     expect(treated('resources_known_people', 'name_key')).toEqual(['retirée de l’export anonymisé']);
     expect(treated('sync_ops', 'params')).toEqual(['retirée de l’export anonymisé']);
+    // Mandat D-288, suites-cr (D-310 Q6) : adresse facultative d'un participant de réunion.
+    expect(treated('meeting_participants', 'email')).toEqual(['retirée de l’export anonymisé']);
     expect(treated('sync_ops', 'account_id')).toEqual(['identifiant de compte']);
     expect(treated('sync_ops', 'account_name')).toEqual(['nom de personne']);
     for (const t of ['timesheets_entries', 'timesheets_remaining', 'resources_rates', 'resources_assignments', 'progress_reports', 'survey_defs', 'analyses', 'portfolio_criteria', 'portfolio_scores', 'mailsend_phrases']) {
