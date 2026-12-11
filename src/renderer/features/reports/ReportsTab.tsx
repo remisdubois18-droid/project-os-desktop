@@ -603,7 +603,7 @@ let nextImageId = 1;
  * Choix du diaporama d'un point (tranche b3-notes) : notes par diapositive, provenance, frise des jalons, images. Tout est facultatif ;
  * les choix sont gardés avec le point à la fermeture du panneau (tranche b3-editeur).
  */
-function DeckChoices({ projectId, draft, update, onClose }: { projectId: string; draft: DeckDraft; update(change: (d: DeckDraft) => DeckDraft): void; onClose(): void }) {
+function DeckChoices({ projectId, notKept = false, draft, update, onClose }: { projectId: string; notKept?: boolean; draft: DeckDraft; update(change: (d: DeckDraft) => DeckDraft): void; onClose(): void }) {
   // Mises à jour fonctionnelles : une image ajoutée après son encodage ne reprend pas un brouillon ancien (saisie gardée).
   const onChange = (d: Partial<DeckDraft>) => update((prev) => ({ ...prev, ...d }));
   const id = useId();
@@ -648,7 +648,13 @@ function DeckChoices({ projectId, draft, update, onClose }: { projectId: string;
   return (
     <div className="card report-deck-choices" data-testid="report-deck-choices" role="group" aria-label="Notes et images du diaporama">
       <h3>Notes et images du diaporama</h3>
-      <p className="small muted">Facultatif. Ces choix sont gardés avec le point (à la fermeture de ce panneau) ; ils servent à « Exporter le diaporama » et au diaporama de « Diffuser… » de ce point. Sans choix, le diaporama reste celui d’avant.</p>
+      {notKept ? (
+        <p className="small" role="note" data-deck-not-kept="">
+          Votre compte ne lit pas tout le projet et son budget : les notes et images gardées avec ce point ne vous sont pas montrées, et ces choix-ci ne sont pas gardés. Ils servent à « Exporter le diaporama » et au diaporama de « Diffuser… » tant que cet onglet reste ouvert.
+        </p>
+      ) : (
+        <p className="small muted">Facultatif. Ces choix sont gardés avec le point (à la fermeture de ce panneau) ; ils servent à « Exporter le diaporama » et au diaporama de « Diffuser… » de ce point. Sans choix, le diaporama reste celui d’avant.</p>
+      )}
       <fieldset>
         <legend>Notes de l’orateur</legend>
         <p className="small muted">Les notes voyagent avec le fichier diffusé ; elles ne sont pas montrées sur les diapositives.</p>
@@ -825,6 +831,8 @@ export function ReportsTab({ ctx }: { ctx: ProjectContext }) {
   // Tranche b3-editeur : choix gardés avec chaque point (forme comparée) et points diffusés en diaporama (choix figés).
   const [savedDecks, setSavedDecks] = useState<Readonly<Record<string, string | null>>>({});
   const [frozenDecks, setFrozenDecks] = useState<Readonly<Record<string, boolean>>>({});
+  // Relance 1 (C2) : points dont les choix gardés ne sont pas lus par ce compte (ils ne sont alors ni montrés ni remplacés).
+  const [hiddenDecks, setHiddenDecks] = useState<Readonly<Record<string, boolean>>>({});
   const [deckError, setDeckError] = useState<ApiError | null>(null);
 
   /**
@@ -845,6 +853,7 @@ export function ReportsTab({ ctx }: { ctx: ProjectContext }) {
         setDecks((prev) => ({ ...prev, [r.id]: prev[r.id] ?? deckDraftOf(got.deck) }));
         setSavedDecks((prev) => ({ ...prev, [r.id]: got.deck ? JSON.stringify(got.deck) : null }));
         setFrozenDecks((prev) => ({ ...prev, [r.id]: got.deckFrozen === true }));
+        setHiddenDecks((prev) => ({ ...prev, [r.id]: got.deckHidden === true }));
       } catch (e) {
         setDeckError(e as ApiError);
         return;
@@ -867,7 +876,7 @@ export function ReportsTab({ ctx }: { ctx: ProjectContext }) {
    */
   const persistDeck = async (r: ProgressReportSummary): Promise<boolean> => {
     const draft = decks[r.id];
-    if (draft === undefined || frozenDecks[r.id]) return true;
+    if (draft === undefined || frozenDecks[r.id] || hiddenDecks[r.id]) return true;
     const key = deckKey(draft);
     if (key === (savedDecks[r.id] ?? null)) return true;
     try {
@@ -1039,7 +1048,7 @@ export function ReportsTab({ ctx }: { ctx: ProjectContext }) {
                     (frozenDecks[r.id] ? (
                       <FrozenDeckChoices draft={decks[r.id] ?? EMPTY_DECK} onClose={() => setDeckOpen(null)} />
                     ) : (
-                      <DeckChoices projectId={projectId} draft={decks[r.id] ?? EMPTY_DECK} update={(change) => setDecks((prev) => ({ ...prev, [r.id]: change(prev[r.id] ?? EMPTY_DECK) }))} onClose={() => void toggleDeck(r)} />
+                      <DeckChoices projectId={projectId} notKept={hiddenDecks[r.id] === true} draft={decks[r.id] ?? EMPTY_DECK} update={(change) => setDecks((prev) => ({ ...prev, [r.id]: change(prev[r.id] ?? EMPTY_DECK) }))} onClose={() => void toggleDeck(r)} />
                     ))}
                   {deckOpen !== r.id && deckSummary(decks[r.id]) && (
                     <p className="small muted" data-deck-summary="">

@@ -355,6 +355,11 @@ export interface ProgressReport extends ProgressReportSummary {
   deck?: ReportDeckOptions;
   /** Tranche b3-editeur (ajout) : le point a été diffusé en diaporama ; ses choix sont ceux de cette diffusion et ne changent plus. */
   deckFrozen?: true;
+  /**
+   * Tranche b3-editeur, relance 1 (ajout) : le compte ne lit pas tout le projet et son budget ; les choix gardés ne lui sont pas rendus
+   * et il ne peut pas les remplacer (`report.update`, `deck` : `VALIDATION`). Ses choix servent alors à l'export sans être gardés.
+   */
+  deckHidden?: true;
 }
 
 /** Sections facultatives d'un rapport : l'écran n'envoie que celles qu'il a le droit de lire (`permissionFor`). */
