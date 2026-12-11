@@ -68,7 +68,7 @@ en cause.
 
 ![Formule protégée](images/ec30-02-formule.webp)
 
-Les objets créés par la synchronisation indiquent leur provenance (connexion, fichier, ligne). Chaque synchronisation
+Les objets créés par la synchronisation indiquent leur provenance (connexion, fichier, ligne). La fiche dit « Repris de <connexion ou outil> le <date> » et l'issue de la dernière synchronisation de la connexion. Après un échec, l'historique de la connexion dit la cause en mots (connexion à l'outil, accès refusé, format, limite, modification faite en même temps ailleurs, ou cause non reconnue) et si elle est temporaire (« réessayez plus tard ») ou demande une action. Une lecture impossible de l'outil au moment d'appliquer y est aussi inscrite. Chaque synchronisation
 est inscrite à l’historique du projet et au détail de la connexion.
 
 ![Après redémarrage](images/j04-apres-redemarrage.webp)

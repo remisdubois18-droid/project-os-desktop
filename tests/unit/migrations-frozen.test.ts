@@ -309,6 +309,8 @@ const INTEGRATED: Record<string, string> = {
   'communications.0001_init': '96384e19d8a889c4e832b129a0e8af9b01ee8de3e36f0d171bee172f0c3dfee2',
   // P4a (2026-10-25) : correspondances d'import enregistrées par nom de colonne (table `import_mappings`, additive).
   'imports.0002_saved_mappings': '203bb1ecbc152eb99111b47852d383de255cf8fc8bc83ad739e58a712f232fab',
+  // Mandat D-288, vague 11 (CH-388, x-c-connecteurs) : numéro de la ligne retenu (deux colonnes de `import_rows`, ajout seul).
+  'imports.0003_numero_de_la_ligne': 'bb858f682b263115cc1a09b227f2bfefa0eb21ff922fbe430ba833015d7a4b2b',
   // P3b (2026-10-25) : table répliquée `checklist_items` (liste à cocher libre d'une action), règle 11.
   'checklists.0001_init': 'cb28144e53c15b2a25615ee5edbf68171cbadca875ecf5e349f16697a6da281c',
   // DOC-1a (2026-10-27) : projet des versions de document (fichiers gérés) rempli sous déclencheur levé puis recréé, et base de
@@ -380,6 +382,8 @@ const INTEGRATED: Record<string, string> = {
   'meetings.0007_session_log': '7e0c6abcb82299aaeec7696e552a72fe6982d8f63a71b3d58f1a1030390114d6',
   'meetings.0008_access_private_notes': '47d31d16b1b5ec79c12db8983f98d635ff3a018389fff3ff7f59c4773b57f869',
   'meetings.0009_minutes_speakers': '727e98533afa604c9b9301143bc7bd72d9035c6b73e768dcfb850089e855b4d5',
+  // Mandat D-288, vague 11 (CH-385, heures) : heures de début, de fin et fuseau (ajout seul, colonnes avec CHECK).
+  'meetings.0010_hours': '4dbca06c583e4fd8352d28c188e179b0d131f2cc6edbec2fce23db100eee0428',
   // Mandat D-288, vague 9 (CH-370, rd-4g) : colonne `partial_until_ms` (ajout seul), recalée par la coordination à l'intégration.
   'recordings.0012_partial': 'd8251dea73394acba4c64580c4890c19c7c57ce6076b2e0ed599cfd9d51eccab',
   // BAO-4 (2026-11-19, D-259) : temps passés et reste à faire réestimé, deux tables propres au poste créées vides (DDL seul).
@@ -461,6 +465,7 @@ const INTEGRATED_SOURCES: Record<string, string> = {
   'access.0004_manager': '306c933c0f0a1f20fc468e697973cec82950c255a255be74fc8d8ab8e136fed3',
   // P4a (2026-10-25) : table des correspondances d'import enregistrées.
   'imports.0002_saved_mappings': '3983d68d4d2f69379dc97da8bc6f9993b1c7e18165671a6361aff3c81f529ec4',
+  'imports.0003_numero_de_la_ligne': 'f9efafe947b59eba1080bbeb8aed9aa16aad522477e26397c384466758554273',
   // D1A (2026-10-28) : remplissage du rang, boucle sur les lignes lues.
   'core.0012_item_rank': 'f18a19e5c19f01e0bd9a4465aaef4a111bb13c2c16c3942fbaaf60e9c49f6691',
   // K-LIBRE (2026-10-29) : boucles sur les projets, les vues, les cartes et les limites lus.

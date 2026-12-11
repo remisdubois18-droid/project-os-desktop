@@ -5,6 +5,7 @@ Cas d’usage : UC-29 à UC-35. [Retour au sommaire](README.md)
 | Fonction | État (source : `STATUS.md`, commit `a7e7ec32`) |
 |---|---|
 | Préparer une réunion (ordre du jour, dossier) — UC-29 | Vérifié sous Linux (e2e `meetings.spec.ts`) |
+| Heures de réunion reprises par l’agenda exporté — L2bis-A4 | Vérifié sous Linux (e2e `mandat-heures.spec.ts`, fichier ICS) ; CalDAV sur serveur simulé seulement ; aucun vrai Outlook ni Exchange essayé |
 | Tenir la réunion : participants, notes, pièces jointes — UC-30 | Vérifié sous Linux, sans audio (e2e `meetings.spec.ts`) |
 | Accord d’enregistrement, notice, import d’un fichier audio — UC-30 | Intégré sous Linux (`STATUS.md` : « vérifié (Linux) sans audio ; enregistrement … intégrés ») ; e2e `recordings.spec.ts` avec un fichier audio fabriqué pour le test |
 | Son du poste mêlé au micro (visio tenue dans l’outil d’un autre) — UC-30 | **Simulé seulement** (tranche rd-0e) : garde, choix de la source, refus et mélange essayés sous Linux avec un son du poste simulé (e2e `mandat-rd-0e.spec.ts`) ; le vrai son du poste (Windows ; macOS à vérifier) n’a jamais été capté |
@@ -50,6 +51,10 @@ n’est forcée ; les noms des onglets eux-mêmes sont inchangés.
    Seules les adresses `https://` et `http://` sont acceptées ; un autre lien est refusé avant l’envoi et **Planifier**
    reste grisé. **Planifier** : la réunion reçoit une référence (R-1). Une réunion planifiée sans modalité dit « Non
    précisé ».
+   Vous pouvez donner une **heure de début** et une **heure de fin** à la réunion (facultatives : sans elles, la réunion
+   dure la journée entière). Une fin qui n’est pas après le début est refusée. L’heure se change ensuite dans **Avant la
+   séance**, bloc **Horaire**, et apparaît dans la liste des réunions. Une réunion ne peut pas passer minuit : l’heure de fin
+   est celle du même jour, après l’heure de début. Pour une séance qui se prolonge au-delà de minuit, planifiez deux réunions.
    **Invitation d’un partenaire.** Si vous avez reçu l’invitation d’un partenaire (Teams, Zoom, Meet ou autre),
    enregistrez-la depuis votre messagerie (fichier `.ics`), puis **Importer une invitation (.ics)…** : l’objet, la date, la
    modalité « À distance » et le lien d’accès sont repris dans le dialogue, avec la plateforme reconnue d’après le lien

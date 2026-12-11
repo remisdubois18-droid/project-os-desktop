@@ -162,6 +162,7 @@ export const EXCEPTIONS: readonly Exception[] = [
   { fichier: 'tests/e2e/mandat-r2-source.spec.ts', motif: 'Propositions', nombre: 1, raison: 'Réunion : étape « Propositions » de la barre de la réunion ouverte (`r1`, `MeetingView.tsx`), pas la barre du projet ; s’y lit la source d’une proposition (mandat D-288, r2-source, CH-357).' },
   { fichier: 'tests/e2e/mandat-atelier-exigence.spec.ts', motif: 'Propositions', nombre: 1, raison: 'Réunion : étape « Propositions » de la barre de la réunion ouverte (`MeetingView.tsx`), pas la barre du projet ; s’y accepte la proposition d’exigence (mandat D-288, atelier-exigence, CH-377).' },
   { fichier: 'tests/e2e/mandat-x-t-atelier.spec.ts', motif: 'Propositions', nombre: 1, raison: 'Réunion : étape « Propositions » de la barre de la réunion ouverte (`MeetingView.tsx`), pas la barre du projet ; la proposition de l’atelier y est acceptée (mandat D-288, x-t-essais, CH-379).' },
+  { fichier: 'tests/e2e/mandat-r4-propositions.spec.ts', motif: 'Propositions', nombre: 1, raison: 'Réunion : étape « Propositions » de la barre de la réunion ouverte (`r1`, `MeetingView.tsx`), pas la barre du projet ; s’y lisent les propositions par point (mandat D-288, r4-propositions, CH-386).' },
 ];
 
 /**
