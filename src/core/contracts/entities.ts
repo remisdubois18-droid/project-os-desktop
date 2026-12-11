@@ -367,7 +367,7 @@ export type Provenance =
    */
   /**
    * `tool` (facultatif, S35-a, mandat D-288 x-c-connecteurs) : nom court de l'outil d'origine (« GLPI », « Redmine »), quand
-   * l'import passe par un profil d'outil ; absent d'un import sans profil ou d'un élément créé avant. La fiche dit alors
+   * l'import passe par un profil d'outil et que la ligne porte un numéro de ticket ; absent sinon, ou d'un élément créé avant. La fiche dit alors
    * « Repris de <outil> le <date de création> ».
    */
   | { kind: 'import'; importId: Id; sourceLabel: string; externalKey?: string; externalSource?: string; tool?: string }
