@@ -24,6 +24,7 @@ import { deferQuitForSecret, SecretClipboard } from './secret-clipboard';
 import { devUrlOk, IPC_PARAMS_MAX_BYTES, isTrustedSender as trustedUrl, measureIpcBytes, weakeningSwitchesPresent } from './trust';
 import { choosePublicDisplay, describeDisplays, isMainWindowSender, parseDisplayRequest, parsePublicState, planDisplayChange, PUBLIC_KEY_EVENT, PUBLIC_SCREEN_METHODS, PUBLIC_STATE_CHANNEL, PublicScreenRelay, publicScreenMode, publicWindowKey, type DisplayChoice, type PublicPlacement } from './public-screen';
 import { toIsoDate } from '../core/domain/dates';
+import { useBundledDictionaries } from './spellcheck';
 
 const APP_NAME = 'Project OS';
 // En mode empaqueté, aucune variable d'environnement n'aiguille la page chargée ni les dossiers de données
@@ -472,6 +473,12 @@ if (!app.requestSingleInstanceLock()) {
     });
     // Périphériques (USB, série, HID, Bluetooth…) et téléchargements : jamais depuis l'interface (SEC-A-4).
     session.defaultSession.setDevicePermissionHandler(() => false);
+    // Correcteur orthographique sans réseau (SEC-03) : dictionnaires livrés (`resources/dictionaries`), jamais téléchargés.
+    useBundledDictionaries(
+      session.defaultSession,
+      app.isPackaged ? join(process.resourcesPath, 'dictionaries') : join(__dirname, '..', '..', 'resources', 'dictionaries'),
+      app.getPath('userData'),
+    );
     session.defaultSession.on('will-download', (event) => event.preventDefault());
     // SEC-D-5 (CH-102) : durcissement NTFS du dossier des réglages du poste **avant** la construction du
     // backend — `secrets.json`, `*.posvault`, `vault.json`, jetons et l'état initial des points héritent les
