@@ -422,8 +422,9 @@ export class ReportService {
    * Choix du diaporama gardés (tranche b3-editeur), rendus seulement au lecteur qui lit tout le projet et ses totaux de budget (les
    * images peuvent porter le graphique du budget, les notes du chef de projet citer n'importe quel élément) ; autrement : rien.
    */
-  private deckOf(r: Row): { deck?: ReportDeckOptions } {
-    const deck = this.readsWholeDeck(r.project_id) ? storedDeck(r) : null;
+  private deckOf(r: Row): { deck?: ReportDeckOptions; deckHidden?: true } {
+    if (!this.readsWholeDeck(r.project_id)) return { deckHidden: true };
+    const deck = storedDeck(r);
     return deck ? { deck } : {};
   }
 
@@ -972,6 +973,11 @@ export class ReportService {
       // Tranche b3-editeur : choix du diaporama (absent : inchangés). L'événement dit seulement qu'ils ont changé (ni notes ni images).
       const deck = extra.deck === undefined ? before.deck : deckJson(extra.deck);
       if (deck !== before.deck) {
+        // Relance 1 (C2) : un compte qui ne lit pas tout le projet et son budget ne voit pas les choix gardés ; il ne les remplace pas.
+        if (!this.readsWholeDeck(before.project_id)) {
+          const message = 'Votre compte ne lit pas tout le projet et son budget : il ne voit pas les notes et images gardées avec ce point et ne peut pas les remplacer. Rien n’a été enregistré.';
+          throw new PosError('VALIDATION', message, [{ path: 'deck', message }]);
+        }
         if (deckDiffused(before)) {
           const message = 'Ce point a été diffusé en diaporama : ses notes et images sont celles de cette diffusion et ne changent plus. Corrigez le diaporama diffusé dans « Documents », « Modifier dans Project OS ». Rien n’a été enregistré.';
           throw new PosError('VALIDATION', message, [{ path: 'deck', message }]);
