@@ -172,9 +172,10 @@ salle : « Enregistrement en cours », « Enregistrement suspendu » (pause) ou 
 coupée par une fermeture ou un arrêt brutal, en attente de **Conserver la partie enregistrée** ou **Supprimer**). Rien
 d’autre n’y figure : ni nom, ni heure, ni titre de réunion. La console indique ce que la salle lit (« La salle voit :
 Enregistrement en cours »). **Écran noir** masque aussi ce bandeau. Le bandeau couvre le bas de la diapositive
-projetée. Il suit l’état enregistré par l’application, pas le micro lui-même : un micro coupé ou débranché pendant la
-capture s’affiche « suspendu », et si cet arrêt n’a pas pu être enregistré, la salle peut encore lire « Enregistrement
-en cours » alors que rien n’enregistre. Les invités à distance ne voient rien.
+projetée. Il suit l’état enregistré par l’application, pas le micro lui-même : un micro coupé ou débranché pendant la capture s’affiche
+« Enregistrement interrompu » ; une nouvelle capture remet « Enregistrement en cours ». Si le micro tombe pendant une pause, la salle lit
+encore « Enregistrement suspendu ». Si l’arrêt n’a pas pu être enregistré, la salle peut encore lire « Enregistrement en cours » alors que
+rien n’enregistre. Les invités à distance ne voient rien.
 
 **Diapositives.** Si une présentation (`.pptx`, `.ppt`, `.odp`…) est jointe à la réunion, le volet « Diapositives » de la
 console (étape « Tenue ») la propose : **Afficher les diapositives** montre la diapositive courante et la suivante, avec
@@ -600,11 +601,17 @@ Un service de transcription en ligne, s’il est activé, garde l’aperçu des 
 
 ### Annuler
 
-Pendant la transcription, **Annuler la transcription** demande confirmation dans la ligne (« Annuler la transcription ? Le travail
-déjà fait sera perdu. », **Oui, annuler** ou **Continuer**). L’annulation arrête le moteur et **ne conserve rien** ; l’écran dit
-« Transcription annulée : rien n’a été conservé. Vous pouvez recommencer quand vous voulez. ». Un service en ligne ne peut pas
-être arrêté une fois l’envoi parti. Si vous quittez la réunion pendant une transcription, elle continue : au retour, le panneau
-se rattache et la barre reprend.
+Pendant la transcription, **Annuler la transcription** demande confirmation dans la ligne (« Annuler la transcription ? Les passages déjà
+reçus, s’il y en a, seront gardés comme transcription partielle. », **Oui, annuler** ou **Continuer**). L’annulation arrête le moteur. Les
+passages déjà reçus ne sont pas perdus : ils forment une transcription **partielle**, signalée « Partielle (jusqu’à 12 min) », que vous relisez et
+corrigez comme les autres ; l’écran dit « Transcription annulée : les passages reçus avant l’arrêt sont gardés comme transcription partielle n° 1
+(jusqu’à 12 min). Relancez la transcription pour obtenir le texte complet. ». Si aucun passage n’a été reçu, rien n’est conservé et l’écran dit
+« Transcription annulée : rien n’a été conservé. Vous pouvez recommencer quand vous voulez. ». Une panne du moteur garde de même les passages
+reçus. Une nouvelle partielle ne remplace la précédente que si elle va au moins aussi loin ; sinon la précédente reste la dernière et l’écran
+le dit. Un compte rendu préparé depuis une partielle le dit, et une copie partagée le dit en tête ; « Préparer le compte rendu » propose alors
+de relancer la transcription. Relancez la transcription pour obtenir le texte complet : elle remplace la partielle, qui reste consultable,
+repliée. Une transcription complète déjà enregistrée n’est jamais remplacée par une partielle. Un service en ligne ne peut pas être arrêté une
+fois l’envoi parti. Si vous quittez la réunion pendant une transcription, elle continue : au retour, le panneau se rattache et la barre reprend.
 
 ### Les réunions longues
 
@@ -889,6 +896,12 @@ le compte rendu. Il n’apparaît qu’à qui peut lire les sondages du projet.
    fenêtre montre le **texte exact** qui sera ajouté, avec un avertissement ; rien n’est écrit tant que vous n’avez pas
    confirmé. Le texte entre dans une section **Sondages**, à la fin du brouillon ; vous le corrigez ensuite comme toute autre
    section, avant de publier.
+5. **Sondage clos** : **Proposer une action depuis la synthèse** (**Proposer une action ou une exigence depuis la synthèse** si la
+   méthode du projet déclare un type d'exigence). La synthèse s'ouvre ; chaque réponse choisie porte un bouton du même nom. Il ouvre
+   la fenêtre **Proposer** de la réunion, avec l'extrait déjà rempli : le sondage, la question et la réponse choisie, sans le nom
+   des répondants. Rien n'est enregistré tant que vous n'avez pas cliqué **Enregistrer la proposition** ; la proposition attend ensuite
+   son examen dans l'onglet « Propositions ». Le bouton n'existe que si vous pouvez proposer depuis cette réunion. Une décision ne peut
+   pas être proposée ainsi : un résultat de sondage n'est pas une décision.
 
 Ce que le texte contient :
 
@@ -912,6 +925,8 @@ personne.
 
 Limites :
 
+- un commentaire repris dans l’extrait d’une proposition est lisible par qui lit les propositions de la réunion, même sans lire les
+  sondages ; raccourcissez l’extrait dans la fenêtre si besoin ;
 - **le compte rendu sort plus loin que l’onglet « Sondages »**. Tant que la section « Sondages » est dans le brouillon, les
   invités de la réunion ne reçoivent pas le brouillon ; ils reçoivent le compte rendu une fois publié, qui sort aussi en Word,
   en page web, par courriel et avec le fichier du projet. Les textes des commentaires en font partie — avec le nom de leur
