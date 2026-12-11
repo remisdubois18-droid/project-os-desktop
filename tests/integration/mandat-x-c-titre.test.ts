@@ -89,7 +89,7 @@ describe('x-c-titre — outil connecté remplacé (Redmine puis OpenProject)', (
     const row = (title: string) => a.rows.find((r) => r.title.toLowerCase() === title.toLowerCase())!;
     const badges = before.find((i) => i.title === 'Commander les badges')!;
     const monte = before.find((i) => i.title === 'Réserver le monte-charge')!;
-    expect(row('Commander les badges')).toMatchObject({ kind: 'matched', itemId: badges.id, status: 'update' });
+    expect(row('Commander les badges')).toMatchObject({ kind: 'matched', itemId: badges.id, status: 'update', decision: 'link', allowed: ['link', 'create'] });
     expect(row('Commander les badges').warnings[0]).toMatch(new RegExp(`^Première synchronisation : ligne rapprochée de ${badges.ref} \\(« Commander les badges ».*\\) par son titre\\.$`));
     // Casse et accents ignorés, comme l'import : le titre de l'outil devient celui de l'élément (la source est maître).
     expect(row('Réserver le monte-charge')).toMatchObject({ kind: 'matched', itemId: monte.id, status: 'update' });
@@ -150,23 +150,57 @@ describe('x-c-titre — outil connecté remplacé (Redmine puis OpenProject)', (
     expect(a.rows.some((r) => r.itemId === badges.id && r.kind === 'matched')).toBe(false);
   }, 60_000);
 
-  it('après le premier échange, plus de rapprochement par titre : un enregistrement du titre d’un élément repris ailleurs est signalé et ignoré par défaut', async () => {
+  it('après le premier échange, comme avant la tranche : un enregistrement nouveau est une création ordinaire, sans rapprochement ni avertissement de titre', async () => {
     await redmineThenReplaced();
     op.workPackages.push(pkg(1001, 'Commander les badges'));
     const o = await openProjectSource();
     await apply(o);
-    op.workPackages.push(pkg(1002, 'Réserver le monte-charge'));
+    op.workPackages.push(pkg(1002, 'Réserver le monte-charge'), pkg(1003, 'Réunion de suivi'));
     const a = await analyse(o);
-    const monte = (await actions()).find((i) => i.title === 'Réserver le monte-charge')!;
-    const r = a.rows.find((x) => x.title === 'Réserver le monte-charge')!;
-    expect(r).toMatchObject({ kind: 'new_in_file', itemId: null, status: 'skip' });
-    expect(r.warnings.join(' ')).toContain(`${monte.ref}, repris d’un autre outil, porte déjà ce titre : le rapprochement par titre n’a lieu qu’au premier échange de la connexion.`);
-    // Sur choix, Claire peut le créer : c'est alors un autre élément.
-    await apply(o, { rows: { [r.id]: 'create' } });
-    expect((await actions()).filter((i) => i.title === 'Réserver le monte-charge')).toHaveLength(2);
-    // Un enregistrement nouveau d'un titre jamais vu reste une création ordinaire.
-    op.workPackages.push(pkg(1003, 'Prévenir l’accueil'));
-    expect((await analyse(o)).rows.find((x) => x.title === 'Prévenir l’accueil')).toMatchObject({ kind: 'new_in_file', status: 'create' });
+    for (const title of ['Réserver le monte-charge', 'Réunion de suivi']) {
+      const r = a.rows.find((x) => x.title === title)!;
+      expect(r).toMatchObject({ kind: 'new_in_file', itemId: null, status: 'create', allowed: ['create', 'skip'] });
+      expect(r.warnings.join(' ')).not.toMatch(/titre/);
+    }
+  }, 60_000);
+
+  it('élément relié à cette connexion dont l’enregistrement disparaît puis revient sous un nouveau numéro : jamais repris par titre (signalé disparu, nouveau créé)', async () => {
+    await redmineThenReplaced();
+    op.workPackages.push(pkg(1001, 'Commander les badges'));
+    const o = await openProjectSource();
+    await apply(o);
+    const badges = (await actions()).find((i) => i.title === 'Commander les badges')!;
+    op.workPackages.length = 0;
+    op.workPackages.push(pkg(1005, 'Commander les badges'));
+    const a = await analyse(o);
+    expect(a.rows.find((r) => r.itemId === badges.id)).toMatchObject({ kind: 'missing_in_file', status: 'signal' });
+    expect(a.rows.find((r) => r.kind === 'new_in_file')).toMatchObject({ title: 'Commander les badges', status: 'create', itemId: null });
+    expect(a.rows.some((r) => r.kind === 'matched')).toBe(false);
+  }, 60_000);
+
+  it('rapprochement refusé ligne par ligne : « Créer l’objet dans Project OS » crée l’enregistrement à part, l’élément repris reste tel quel', async () => {
+    await redmineThenReplaced();
+    const before = await actions();
+    const badges = before.find((i) => i.title === 'Commander les badges')!;
+    op.workPackages.push(pkg(1001, 'Commander les badges', OP_DONE), pkg(1002, 'Réserver le monte-charge'));
+    const o = await openProjectSource();
+    const a = await analyse(o);
+    const row = a.rows.find((r) => r.itemId === badges.id)!;
+    expect(row).toMatchObject({ kind: 'matched', decision: 'link', allowed: ['link', 'create'] });
+    expect(row.id).toMatch(/^line:/);
+    const refused = await analyse(o, { rows: { [row.id]: 'create' } });
+    const fresh = refused.rows.find((r) => r.id === row.id)!;
+    expect(fresh).toMatchObject({ kind: 'new_in_file', itemId: null, status: 'create', decision: 'create', allowed: ['link', 'create', 'skip'] });
+    expect(fresh.warnings[0]).toBe(`Créée à part par votre choix : non rapprochée de ${badges.ref} (« Commander les badges »), qui porte le même titre.`);
+    // Revenir sur le choix : « Relier » rétablit le rapprochement.
+    expect((await analyse(o, { rows: { [row.id]: 'link' } } as never)).rows.find((r) => r.id === row.id)).toMatchObject({ kind: 'matched', itemId: badges.id });
+    await apply(o, { rows: { [row.id]: 'create' } });
+    const after = await actions();
+    expect(after).toHaveLength(5);
+    expect(after.find((i) => i.id === badges.id)).toMatchObject({ state: badges.state, rev: badges.rev });
+    expect(after.filter((i) => i.title === 'Commander les badges')).toHaveLength(2);
+    // L'élément créé à part est suivi par OpenProject ; l'autre lot (rapproché) aussi ; rejeu sans doublon.
+    expect((await analyse(o)).nothingToDo).toBe(true);
   }, 60_000);
 
   it('un élément supprimé n’est jamais rapproché par son titre', async () => {
@@ -199,8 +233,27 @@ describe('x-c-titre — limites du rapprochement', () => {
     const a = await analyse(o);
     const row = a.rows.find((x) => x.title === 'Commander les badges')!;
     expect(row).toMatchObject({ kind: 'new_in_file', itemId: null, status: 'create' });
-    expect(row.warnings.join(' ')).toContain(`${badges.ref} porte déjà ce titre mais reste suivi par la connexion « Demandes Redmine » : aucun rapprochement proposé.`);
+    expect(row.warnings.join(' ')).toContain(`${badges.ref} porte déjà ce titre et reste suivi par la connexion « Demandes Redmine » : aucun rapprochement proposé.`);
     await g.app.call('connectors.archive', { id: r, rev: (await g.app.call('connectors.get', { id: r })).rev, reason: 'Passage à OpenProject' });
     expect((await analyse(o)).rows.find((x) => x.title === 'Commander les badges')).toMatchObject({ kind: 'matched', itemId: badges.id });
+  }, 60_000);
+
+  it('ancienne connexion encore active : le contrôle vaut aussi pour un titre ambigu et pour un titre en double (création proposée, jamais ignorée)', async () => {
+    redmine.issues.push(issue(41, 'Commander les badges'), issue(43, 'Réunion de suivi'), issue(44, 'Réunion de suivi'));
+    await apply(await redmineSource());
+    const list = await actions();
+    const reunions = list.filter((i) => i.title === 'Réunion de suivi').map((i) => i.ref).join(', ');
+    const badges = list.find((i) => i.title === 'Commander les badges')!;
+    op.workPackages.push(pkg(1001, 'Réunion de suivi'), pkg(1002, 'Commander les badges'), pkg(1003, 'Commander les badges'));
+    const a = await analyse(await openProjectSource());
+    const amb = a.rows.find((r) => r.title === 'Réunion de suivi')!;
+    expect(amb).toMatchObject({ kind: 'new_in_file', status: 'create' });
+    expect(amb.warnings.join(' ')).toContain(`${reunions} portent déjà ce titre et restent suivis par la connexion « Demandes Redmine » : aucun rapprochement proposé.`);
+    const doubles = a.rows.filter((r) => r.title === 'Commander les badges');
+    expect(doubles).toHaveLength(2);
+    for (const r of doubles) {
+      expect(r).toMatchObject({ kind: 'new_in_file', status: 'create' });
+      expect(r.warnings.join(' ')).toContain(`${badges.ref} porte déjà ce titre et reste suivi par la connexion « Demandes Redmine » : aucun rapprochement proposé.`);
+    }
   }, 60_000);
 });

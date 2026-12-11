@@ -350,7 +350,7 @@ export function planSheetSync(input: SheetInput): SheetPlan {
     problems.push('Clé de comparaison absente : les liens de cette connexion sont gardés en empreinte.');
   if (input.mode === 'incoming' && config.fields.some((f) => f.master !== 'file')) problems.push('Source entrante : la source est maître de tous les champs associés.');
   if (incoming && Object.values(choices.conflicts ?? {}).some((choice) => choice === 'project')) problems.push(`${what} : prenez la valeur ${calendarIncoming ? 'du fichier' : 'de la source'} ou ignorez le conflit ; ${calendarIncoming ? 'le fichier' : 'la source'} ne peut pas être réécrit${calendarIncoming ? '' : 'e'}.`);
-  if (incoming && Object.values(choices.rows ?? {}).some((choice) => !['create', 'skip', 'keep'].includes(choice))) problems.push(`${what} : aucune écriture ${calendarIncoming ? 'du fichier' : 'de la source'} ni suppression d’objet n’est permise.`);
+  if (incoming && Object.values(choices.rows ?? {}).some((choice) => !['create', 'skip', 'keep', ...(input.mode === 'incoming' && first ? ['link'] : [])].includes(choice))) problems.push(`${what} : aucune écriture ${calendarIncoming ? 'du fichier' : 'de la source'} ni suppression d’objet n’est permise.`);
   const warnings: string[] = [];
   if (!input.projectWritable) problems.push('Ce projet est clôturé ou archivé : il est consultable mais plus modifiable, la synchronisation est impossible.');
 
@@ -465,16 +465,17 @@ export function planSheetSync(input: SheetInput): SheetPlan {
         if (at) at.push(l);
         else liveByKey.set(k, [l]);
       }
-      // Outil connecté remplacé (D-310 Q9, mandat D-288 x-c-titre) : au premier échange d'une source entrante, un
-      // enregistrement sans lien est rapproché par son titre d'un élément déjà repris d'un outil (import ou autre connexion),
-      // comme l'import et les tableurs (règle `byTitle` de `buildPlan` : titre normalisé, objets du type non supprimés).
-      // Jamais au hasard : un titre porté par plusieurs éléments, ou par plusieurs enregistrements, et, après le premier
-      // échange, tout élément repris d'un autre outil sous ce titre, ne sont rapprochés de rien ; la ligne le dit et est
-      // ignorée par défaut (créée seulement sur choix). Un élément encore suivi par une autre connexion active n'est pas
-      // rapproché non plus (sources en parallèle) : la ligne le dit, la création reste proposée. Appliqué à la
-      // confirmation seulement (première synchronisation, catégorie `first_synchronisation`) ; le lien posé garde ensuite
-      // le numéro du nouvel outil (`incomingUids`).
-      const sourceTitles = input.mode === 'incoming' && (colIdx.get('title') ?? -1) >= 0;
+      // Outil connecté remplacé (D-310 Q9, mandat D-288 x-c-titre) : au premier échange d'une source entrante, et à lui
+      // seul, un enregistrement sans lien est rapproché par son titre d'un élément déjà repris d'un outil (import ou autre
+      // connexion), comme l'import et les tableurs (règle `byTitle` de `buildPlan` : titre normalisé, objets du type non
+      // supprimés). Chaque rapprochement se refuse ligne par ligne (« Créer l'objet dans Project OS » : créé à part).
+      // Jamais au hasard : un titre porté par plusieurs éléments, ou par plusieurs enregistrements, n'est rapproché de rien ;
+      // la ligne le dit et est ignorée par défaut (créée seulement sur choix). Un titre dont un élément est encore suivi par
+      // une autre connexion active (sources en parallèle, pas un remplacement) n'est rapproché de rien non plus : la ligne le
+      // dit, la création reste proposée. Après le premier échange, rien de tout cela : un enregistrement nouveau est une
+      // création ordinaire. Appliqué à la confirmation seulement (première synchronisation, catégorie
+      // `first_synchronisation`) ; le lien posé garde ensuite le numéro du nouvel outil (`incomingUids`).
+      const sourceTitles = input.mode === 'incoming' && first && (colIdx.get('title') ?? -1) >= 0;
       const unlinkedSource: number[] = [];
       const unlinkedByRef = new Map(typeItems.filter((it) => !it.deletedAt && !linkByItem.has(it.id)).map((it) => [it.ref.toUpperCase(), it]));
       for (const [k, lines] of linesByKey) {
@@ -532,7 +533,8 @@ export function planSheetSync(input: SheetInput): SheetPlan {
         const byTitle = new Map<string, Item[]>();
         for (const it of typeItems) {
           // Éléments déjà repris d'un outil (import ou connexion) seulement : un élément saisi dans Project OS reste à part
-          // (R-8 des sources, `connectors-rest.test.ts`).
+          // (R-8 des sources, `connectors-rest.test.ts`). Un élément déjà relié à cette connexion n'est jamais repris par
+          // titre (garde : au premier échange, aucun lien n'existe encore).
           if (it.deletedAt || paired.has(it.id) || linkByItem.has(it.id) || (it.origin.kind !== 'import' && it.origin.kind !== 'connector')) continue;
           const k = normalizeLabel(it.title);
           byTitle.set(k, [...(byTitle.get(k) ?? []), it]);
@@ -546,18 +548,16 @@ export function planSheetSync(input: SheetInput): SheetPlan {
           const same = byTitle.get(k) ?? [];
           if (same.length === 0) continue;
           const refs = same.map((it) => it.ref).join(', ');
-          const elsewhere = same.map((it) => input.followedElsewhere?.get(it.id)).find((label) => label !== undefined);
-          // Élément suivi par une autre connexion active : deux sources en parallèle, pas un remplacement ; création
-          // proposée comme avant, avec l'avertissement.
+          const elsewhere = [...new Set(same.map((it) => input.followedElsewhere?.get(it.id)).filter((label): label is string => label !== undefined))];
           let skip = true;
           let why: string | null = null;
-          if (same.length > 1) why = `${same.length} objets repris d’un outil portent déjà ce titre (${refs}) : aucun rapprochement proposé.`;
-          else if (lines.length > 1) why = `${lines.length} enregistrements de la source portent le titre de ${refs} : aucun rapprochement proposé.`;
-          else if (elsewhere !== undefined) {
+          if (elsewhere.length) {
+            // Contrôle d'abord, pour un titre unique, ambigu ou en double : deux sources en parallèle, pas un remplacement.
             skip = false;
-            why = `${refs} porte déjà ce titre mais reste suivi par la connexion « ${elsewhere} » : aucun rapprochement proposé. Si cette connexion remplace « ${elsewhere} », retirez « ${elsewhere} » puis analysez à nouveau ; sinon, l’enregistrement est créé à part.`;
-          }
-          else if (!first) why = `${refs}, repris d’un autre outil, porte déjà ce titre : le rapprochement par titre n’a lieu qu’au premier échange de la connexion.`;
+            const names = elsewhere.map((l) => `« ${l} »`).join(', ');
+            why = `${refs} ${same.length > 1 ? 'portent' : 'porte'} déjà ce titre et ${elsewhere.length > 1 || same.length > 1 ? 'restent suivis' : 'reste suivi'} par la connexion ${names} : aucun rapprochement proposé. Si cette connexion remplace ${names}, retirez ${names} puis analysez à nouveau ; sinon, l’enregistrement est créé à part.`;
+          } else if (same.length > 1) why = `${same.length} objets repris d’un outil portent déjà ce titre (${refs}) : aucun rapprochement proposé.`;
+          else if (lines.length > 1) why = `${lines.length} enregistrements de la source portent le titre de ${refs} : aucun rapprochement proposé.`;
           if (why) {
             for (const i of lines) {
               const n = note(i);
@@ -608,6 +608,28 @@ export function planSheetSync(input: SheetInput): SheetPlan {
         const pair = pairs.get(i);
         if (!pair) return;
         const n = rowNotes.get(i);
+        if (pair.by === 'title' && input.mode === 'incoming') {
+          // Source entrante, premier échange (D-310 Q9) : rapprochement par titre refusable ligne par ligne, sous l'identifiant
+          // de la ligne (`line:<n>`), le même que la création à part.
+          const titled: ConnectorRowDecision[] = ['link', 'create'];
+          const decision = chosen(titled, 'link', choices.rows?.[`line:${r.line}`]);
+          if (decision === 'create') {
+            const fresh = newFileRow(ctx, input, r.line, i, cellsOf(i), idIdx, colIdx, n);
+            fresh.warnings.unshift(`Créée à part par votre choix : non rapprochée de ${pair.item.ref} (« ${pair.item.title} »), qui porte le même titre.`);
+            if (fresh.allowed.length) fresh.allowed = ['link', ...fresh.allowed];
+            rows.push(fresh);
+            return;
+          }
+          const matched = compareRow(ctx, input, pair.item, r.line, i, cellsOf(i), idIdx, colIdx, null, pair.by, n);
+          if (matched.status !== 'error') {
+            matched.id = `line:${r.line}`;
+            matched.allowed = titled;
+            matched.decision = 'link';
+            matched.warnings.push('Ce n’est pas le même élément ? Choisissez « Créer l’objet dans Project OS » : l’enregistrement sera créé à part.');
+          }
+          rows.push(matched);
+          return;
+        }
         const planned = cancelled(i) ? cancelledRow(i, pair.item) : pair.item.deletedAt
           ? deletedRow(pair.item, r.line, i, n?.warnings ?? [], choices, incoming, calendarIncoming)
           : compareRow(ctx, input, pair.item, r.line, i, cellsOf(i), idIdx, colIdx, linkByItem.get(pair.item.id) ?? null, pair.by, n);
