@@ -73,7 +73,7 @@ test('versions d’un PV importées comme un seul document : ordre, conflit de d
   await listFolder();
   const versions = page.getByTestId('imports-docs-versions');
   const pv = versions.locator('[data-version-group="PV recette"]');
-  const order = (title: string) => page.getByRole('list', { name: `Versions de « ${title} »` }).locator('li[data-version-file]');
+  const order = (title: string) => page.getByRole('list', { name: `Versions de « ${title} » (.docx)` }).locator('li[data-version-file]');
   await expect(order('PV recette')).toHaveCount(3);
   expect(await order('PV recette').evaluateAll((li) => li.map((x) => x.getAttribute('data-version-file')))).toEqual(['PV recette v1.docx', 'PV recette v2.docx', 'PV recette final.docx']);
   await expect(pv.getByTestId('imports-docs-version-notes')).toContainText('« PV recette v2.docx » (modifié le 03/03/2026 à 09:00) est plus ancien que « PV recette v1.docx »');
