@@ -80,6 +80,39 @@ projet a un type de document (les méthodes fournies en ont un depuis leurs vers
 
 ![Documents importés, tracés à l’historique](images/h07-documents.webp)
 
+### Plusieurs versions d’un même document dans le dossier
+
+Quand le dossier contient par exemple `PV recette v1.docx`, `PV recette v2.docx` et `PV recette final.docx`, l’écran les
+propose, sous **Versions d’un même document**, comme les trois versions d’un seul document « PV recette ». Sont reconnues en
+fin de nom, après un espace, un tiret, un point ou un souligné, les marques `v1`, `V2`, `ver 2`, `version 3`, `v1.2` (entre
+parenthèses ou crochets ou non) et `final`, `finale`, `définitif`, `définitive`, `VF`.
+Seuls des fichiers de **même nom** (à la marque près, sans tenir compte des majuscules ni des accents) et de **même
+extension** sont proposés ensemble : un `.doc` et un `.docx`, ou un `.docx` et un `.pdf`, restent des documents séparés.
+
+- **Ordre** : d’après la marque du nom (fichier sans marque d’abord, puis les numéros, puis la version finale), puis la date
+  du fichier. Un fichier plus ancien qu’une version qui le précède est signalé (« … est plus ancien que … : vérifiez l’ordre
+  des versions »), comme un fichier sans numéro ou deux fichiers de même marque.
+- **Corriger** : **Monter** et **Descendre** changent l’ordre ; **Séparer** fait d’un fichier un document à part (titré
+  d’après son nom) ; **Rétablir les groupes proposés** revient à la proposition. Rien n’est regroupé sans être montré.
+- **Import** : le premier fichier **coché** du groupe crée le document (un fichier décoché est simplement sauté : le suivant
+  devient la version 1), les suivants lui sont ajoutés comme versions 2, 3…, chacune avec la note « Importé du dossier … :
+  fichier … ». Si un fichier du groupe est en erreur, les versions suivantes de ce groupe ne sont pas importées (« la version
+  précédente de ce document n’a pas pu être importée ») ; un refus de droit arrête, lui, tout l’import. Si un document du
+  titre du groupe est apparu depuis la lecture du dossier, le groupe n’est pas importé. Un `.doc` converti garde son
+  fichier d’origine pour chaque version (voir le [chapitre 8](08-documents-modeles.md)).
+- En équipe, un compte sans la permission « Importer une version de document » ne peut pas importer un groupe : l’import
+  est refusé avant toute écriture ; séparez les fichiers pour les importer comme documents distincts.
+- Un groupe dont le titre est déjà celui d’un document du projet est montré, mais ses fichiers ne sont pas cochés : l’import
+  n’ajoute jamais de version à un document qui existait avant lui. Si vous les cochez quand même, un **nouveau** document de
+  ce titre est créé avec ces versions ; le document existant ne change pas.
+- **Annuler le lot** : un lot d’import de documents s’annule depuis la liste des imports ; chaque document créé est retiré
+  (il passe dans l’onglet **Éléments supprimés**, d’où il se restaure avec ses versions). L’annulation est refusée si un document a été modifié ou a reçu une
+  nouvelle version depuis l’import, pour un lot ancien dont les documents ne portent pas la provenance du lot, et en équipe
+  avec un point de partage (l’annulation ne serait pas partagée : supprimez les documents depuis l’onglet **Documents**).
+
+Limite : essayé sur des fichiers fabriqués et des `.doc` écrits par LibreOffice, pas sur un poste Windows ni sur des
+fichiers Word réels.
+
 ## Réutiliser une correspondance (export mensuel)
 
 À l’étape **Correspondances** d’un projet existant, **Enregistrer sous…** mémorise la destination de chaque colonne par
