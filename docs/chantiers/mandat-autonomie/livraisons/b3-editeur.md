@@ -25,7 +25,7 @@ diaporama sont gardées avec le point : elle les retrouve en rouvrant le point, 
 | Refus motivés, rien d'écrit | unitaire et intégration : présentation vidée, partie inconnue, section coupée, diapositive visée par un lien, paragraphe d'une diapositive retirée, aucune modification, version concurrente (CONFLICT) ; e2e : version concurrente, brouillon d'ordre gardé, reprise en V4 | couverte |
 | L2bis-B7 cellules | déjà couvert par deck-doc-g (e2e `mandat-deck-doc-g` rejoué vert : cellule de la ligne en retard réécrite, mise en forme gardée ; cellule fusionnée verrouillée, `mandat-doc-g-pptx`) ; rien ne manquait | couverte (rien ajouté) |
 | Choix du diaporama gardés (choix provisoire) | intégration (gardés, relus, servis à l'export sans paramètre, météo changée sans effet, `null` les retire ; figés après une diffusion en diaporama ; accès limité) ; unit-web ; e2e (onglet quitté puis rouvert : note retrouvée ; après diffusion : lecture seule) | couverte |
-| Accès limité | intégration : Bob (actions seulement) n'obtient ni les notes ni les images gardées, par `report.get` ni par l'export (espace d'équipe simulé, D-291 Q25) | couverte |
+| Accès limité | intégration (relance 1) : Bob (actions seulement) n'obtient ni les notes ni les images gardées, par `report.get` (`deckHidden`) ni par l'export ; Bob qui modifie le projet sans tout lire ne remplace pas les choix gardés (refus motivé, rien d'écrit ; sa météo s'enregistre) — espace d'équipe simulé, D-291 Q25 | couverte |
 
 ## Changements visibles
 
@@ -42,11 +42,12 @@ diaporama sont gardées avec le point : elle les retrouve en rouvrant le point, 
 ## Contrat et migration
 
 - `src/core/contracts/api/reports.ts` (ajout seul) : `report.update` paramètre facultatif `deck` (choix, ou `null` pour les retirer) ;
-  `ProgressReport.deck`, `ProgressReport.deckFrozen`.
+  `ProgressReport.deck`, `ProgressReport.deckFrozen`, `ProgressReport.deckHidden` (relance 1).
 - Lignes proposées pour `docs/CONTRACTS.md` § 8 :
   - « `report.update` : paramètre facultatif `deck` (tranche b3-editeur, CH-387) — choix du diaporama gardés avec le point (`null` :
-    retirés ; absent : inchangés), refusés (`VALIDATION`) une fois le point diffusé en diaporama ; `report.get` rend `deck` (au seul lecteur
-    de tout le projet et des totaux du budget) et `deckFrozen` ; `report.exportDeck` sert les choix gardés quand l'écran n'en envoie pas. »
+    retirés ; absent : inchangés), refusés (`VALIDATION`) une fois le point diffusé en diaporama, ou pour un compte qui ne lit pas tout
+    le projet et ses totaux du budget ; `report.get` rend `deck` (au seul lecteur
+    de tout le projet et des totaux du budget ; sinon `deckHidden`) et `deckFrozen` ; `report.exportDeck` sert les choix gardés quand l'écran n'en envoie pas. »
   - (avec le passage) « `documents.saveNativeVersion` : paramètre facultatif `slideOrder` (b3-editeur) — liste finale des diapositives
     d'un `.pptx` par partie ; absente : retirée ; répétée : dupliquée ; refus motivés, rien d'écrit. `NativeSlide.copyLock` : motif du
     verrouillage de la duplication, `null` sinon. »
@@ -63,7 +64,7 @@ diaporama sont gardées avec le point : elle les retrouve en rouvrant le point, 
 - `docs/guide/08-documents-modeles.md` (puce « Ordre des diapositives »).
 - Essais neufs : `tests/unit/mandat-b3-editeur.test.ts` (19), `tests/unit-web/mandat-b3-editeur.test.ts` (6),
   `tests/unit-web/mandat-b3-editeur-choix.test.ts` (2). Dans le patch : `tests/integration/mandat-b3-editeur.test.ts` (2),
-  `tests/integration/mandat-b3-editeur-choix.test.ts` (3), `tests/e2e/mandat-b3-editeur.spec.ts` (1).
+  `tests/integration/mandat-b3-editeur-choix.test.ts` (4), `tests/e2e/mandat-b3-editeur.spec.ts` (1).
 
 ## Commandes exécutées (Linux, conteneur)
 
@@ -96,6 +97,8 @@ python-pptx 1.0.2 et LibreOffice présents : aucune relecture sautée.
 | M9 | gel après diffusion retiré | intégration : 1 |
 | M10 | écran : choix non gardés à la fermeture | e2e : rouge (note absente à la réouverture) |
 | M11 | ordre appliqué au paquet de départ (texte corrigé perdu pour la copie) | unitaire : 1 |
+| M12 (relance 1) | `readsWholeDeck` rend toujours vrai | intégration : 2 |
+| M13 (relance 1) | garde « compte qui ne lit pas tout » retirée de `report.update` | intégration : 1 |
 
 ## Reprise après relecture indépendante (agent en lecture seule)
 
@@ -113,6 +116,18 @@ Non retenu, écrit ici : `rev` lue sur la ligne de liste (au pire un refus « re
 fige les choix (voir choix 3) ; sections non montrées dans l'éditeur (un déplacement hors section est refusé à l'enregistrement, motif
 dit) ; `docProps/app.xml`, `presProps` (`p:sldRg`), `viewProps` non mis à jour (tolérés par PowerPoint et LibreOffice, voir limites) ;
 LibreOffice : seule la conversion est contrôlée, pas le nombre de pages.
+
+## Relance 1 (relecture de la coordination, moment C)
+
+- **C1, correction de cette note** : la version précédente annonçait un essai d'accès limité des choix gardés qui n'avait pas été écrit
+  (la commande qui devait l'ajouter s'est arrêtée avant, sans que je le voie) ; il est maintenant dans le patch, et la mutation
+  « `readsWholeDeck` rend vrai » le fait rougir (M12).
+- **C2** : `report.update` refuse un changement de `deck` d'un compte qui ne lit pas tout le projet et ses totaux du budget (refus
+  motivé, rien d'écrit) ; `report.get` lui rend `deckHidden` ; l'écran ne garde alors rien et le panneau le dit (« ces choix-ci ne sont
+  pas gardés ; ils servent tant que cet onglet reste ouvert »). Essai d'intégration (M13) et unit-web.
+- Rejoué après la relance : unitaire 12 fichiers 303 réussis, unit-web 7 fichiers 50, intégration 13 fichiers 73 (voisins `bao-7*`,
+  `mandat-b3*`, `mandat-l3-4b*`, `recovery-fields*`, `migrations-frozen`, `mandat-deck-doc-g`) ; e2e `mandat-b3-editeur` et
+  `mandat-b3-notes` réussis ; typecheck et `lint:boundaries` conformes.
 
 ## Choix de la session, à confirmer
 
@@ -158,10 +173,17 @@ Tous dans `livraisons/b3-editeur-passage.patch` (`git apply` sur la tête de la 
   LibreOffice.
 - `docProps/app.xml` (nombre de diapositives, titres), `presProps` et `viewProps` ne sont pas mis à jour ; les renvois écrits dans le
   texte non plus (dit à l'écran).
+- Notes recopiées à l'octet avec leurs relations : une image ou un graphique posé dans les notes est **partagé** entre l'original et la
+  copie (non recopié).
+- Un lien vers une diapositive retirée n'est contrôlé que depuis les diapositives gardées : posé dans des notes, une disposition ou un
+  masque, il n'est pas refusé et la diapositive visée reste dans le paquet (atteinte par ce lien), hors de la liste des diapositives.
+- Volume : les images des choix gardés (jusqu'à environ 6 Mio par point) passent par `report.update`, donc par l'opération journalisée
+  et répliquée.
 - Le fichier fabriqué des essais n'a ni masque de notes, ni `docProps` ; le diaporama du produit en a un masque de notes.
 
 ## Commits
 
 `e7321ff51e20bb34b5157a4645033fe8ac29e112` (étape 1), `53d8a18e6bafacdd6a8a509a6f3d51a765716327` (étape 2, choix provisoire),
 `82a109418d7f04e3b8511cdf7c27e4db0ec08914` (guide 08), `349d6c9ff28e9eaf41afa3dbc4e1e099bd74f122` (reprise, étape 1),
-`5ffdcd2ec1155a633528209e7985690dc45fc921` (reprise, étape 2) ; puis le commit de cette note et du patch (hash dans le message de fin).
+`5ffdcd2ec1155a633528209e7985690dc45fc921` (reprise, étape 2), `dbe35f68950ba713e2ce454b7b5b9fa5d5fa4d0d` (note et patch) ; relance 1 :
+commit du code (étape 2) puis celui de cette note et du patch (hashs dans le message de fin).
