@@ -122,6 +122,7 @@ import {
 } from './files';
 import type { ServiceWriteTarget } from '../types';
 import { plural } from '../../../core/domain/text';
+import { meetingHoursOfRow, type MeetingHours, type MeetingHoursColumns } from '../../../core/contracts/api/meetings';
 
 /**
  * Tableur rendu : octets, changement d'encodage (CSV) ; classeur (XLSX) : cellules calculées bloquantes, lignes à retirer
@@ -1534,6 +1535,15 @@ export class ConnectorService {
         items,
         phases: def.phases.length ? this.s.phases.overview(project.id).phases : [],
         previous,
+        // Mandat D-288, heures : heures des réunions (table du module réunions, lue en SQL, sans import inter-modules).
+        meetingHours: new Map(
+          this.s.db
+            .all<MeetingHoursColumns & { meeting_id: string }>('SELECT meeting_id, start_time, end_time, time_zone FROM meeting_details WHERE project_id = ? AND start_time IS NOT NULL', project.id)
+            .flatMap((r): [string, MeetingHours][] => {
+              const h = meetingHoursOfRow(r);
+              return h ? [[r.meeting_id, h]] : [];
+            }),
+        ),
       });
       const warnings: string[] = [];
       const changedOutside = !!(bytes && (lastApplied ? lastApplied.file_after !== fileSha : true));
