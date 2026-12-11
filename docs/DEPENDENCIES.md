@@ -112,6 +112,7 @@ et de transcription conservent leurs ressources et notices propres décrites ci-
 | Composant | Version | Licence | Rôle | Revue |
 |---|---|---|---|---|
 | Electron (Chromium + Node) | 44.10.2 | MIT (+ licences Chromium fournies dans `LICENSES.chromium.html`) | Shell desktop — épinglé exactement (politique « versions fixées exactement ») ; montée 44.4.5 → 44.7.0 pour les backports de correctifs amont (SEC-H-4, décision propriétaire actée) ; 44.7.0 → 44.10.2 (même majeure) le 2026-11-04 pour GHSA-jr5w-w6x2-84p9 (certificats intermédiaires eMudhra, faille haute), chantier MAJ-DEPENDANCES-SECURITE (D-144) | 2026-11-04 |
+| Dictionnaires Hunspell du correcteur (`fr-FR-3-0.bdic`, `en-US-10-1.bdic`, archive `hunspell_dictionaries.zip` d'Electron v44.10.2) | Electron 44.10.2 | fr-FR : MPL-2.0 (Dicollecte/Grammalecte) ; en-US : licence SCOWL (permissive) ; textes de l'archive livrés (`LICENSES-hunspell_dictionaries.txt`) | **Données distribuées** dans `resources/dictionaries` (SEC-03, audit du 2026-12-11) : le correcteur ne télécharge plus rien chez Google ; fichiers non modifiés, empreintes dans `resources/dictionaries/NOTICE.txt` ; copyleft MPL limité aux fichiers eux-mêmes | 2026-12-11 |
 | React, React DOM, scheduler | 19.3 / 0.28 | MIT | Interface | 2026-09-26 |
 | zod | 4.6.7 | MIT | Validation des contrats ; 4.6.5 → 4.6.7 le 2026-11-04 (GHSA-mrhx-c7xc-m3w5, mémoire sur collections bornées surdimensionnées, faille haute) | 2026-11-04 |
 | SQLite (via `node:sqlite` d'Electron) | 3.53 | Domaine public | Base locale | 2026-09-26 |
