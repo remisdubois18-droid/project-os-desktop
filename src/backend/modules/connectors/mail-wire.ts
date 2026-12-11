@@ -588,7 +588,7 @@ async function smtpAuth(w: Wire, s: MailServer, password: string, ehlo: readonly
     try {
       await fn();
     } catch (e) {
-      if (PosError.is(e) && /^Identification : refusé par le serveur SMTP \(5/.test(e.message)) throw new PosError('CONFLICT', e.message.replace(/\. Rien n’a été envoyé\.$/, `. ${AUTH_REFUSED} Rien n’a été envoyé.`));
+      if (PosError.is(e) && /^Identification : refusé par le serveur SMTP \(535\)/.test(e.message)) throw new PosError('CONFLICT', e.message.replace(/\. Rien n’a été envoyé\.$/, `. ${AUTH_REFUSED} Rien n’a été envoyé.`));
       throw e;
     }
   };
@@ -616,7 +616,9 @@ async function smtpRecipient(w: Wire, to: string): Promise<void> {
   try {
     await smtpExpect(w, `RCPT TO:<${to}>`, [250, 251], `Destinataire « ${to} »`);
   } catch (e) {
-    if (PosError.is(e) && /: refusé par le serveur SMTP \(5\d\d/.test(e.message) && RELAY_REFUSAL.test(e.message)) {
+    // Cause cherchée dans la seule réponse du serveur, jamais dans l'adresse (« relais@… »).
+    const said = PosError.is(e) ? (/ : refusé par le serveur SMTP (\(5\d\d[\s\S]*)$/.exec(e.message)?.[1] ?? '') : '';
+    if (PosError.is(e) && said && RELAY_REFUSAL.test(said)) {
       throw new PosError(
         'CONFLICT',
         e.message

@@ -62,6 +62,8 @@ function Invite({ ctx, account }: { ctx: MeetingPanelContext; account: M365Accou
     setPreview(null);
     setConsent(false);
   };
+  // Mandat D-288, tranche envois (L2bis-E5) : « Reprendre ces destinataires » remplit aussi les invités.
+  useRecipientsTarget(ctx.meetingId, 'Outlook (invitation)', (r) => edit(setAttendees)(r.join(', ')));
   return (
     <fieldset className="connectors-fieldset" data-m365-invite>
       <legend>Inviter par Outlook</legend>

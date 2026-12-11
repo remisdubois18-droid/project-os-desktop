@@ -73,6 +73,19 @@ describe('envois de la réunion : la trace SMTP garde la réunion', () => {
     expect(failed).toMatchObject({ outcome: 'failed', meetingId, recipients: ['claire@exemple.test', 'marie.martin@exemple.test'] });
   });
 
+  it('l’accord couvre la réunion rattachée : aperçu sans réunion, envoi pour la réunion, refusé', async () => {
+    const input = { id: boxId, to: ['claire@exemple.test'], subject: 'Rappel', body: 'Bonjour.' };
+    const p = await app.call('connectors.mailPreviewSend', input);
+    await expect(app.call('connectors.mailSend', { ...input, meetingId, fingerprint: p.fingerprint, consent: true })).rejects.toMatchObject({ code: 'CONFLICT' });
+    expect(sim.received).toHaveLength(0);
+  });
+
+  it('le Journal de l’envoi nomme la réunion, même sans pièce', async () => {
+    await send({ meetingId, subject: 'Rappel — Comité' });
+    const events = (await app.call('history.list', {})) as unknown as { action: string; data: Record<string, unknown> }[];
+    expect(events.find((x) => x.action === 'sent')!.data.meetingId).toBe(meetingId);
+  });
+
   it('réunion d’un autre projet : refus avant tout envoi, aucune trace', async () => {
     const other = (await app.call('projects.create', { name: 'Autre', methodKey: 'builtin.simple' })).id;
     const foreign = (await app.call('meetings.schedule', { projectId: other, title: 'Ailleurs', date: '2026-11-18' })).meeting.id;

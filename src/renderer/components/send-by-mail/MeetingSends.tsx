@@ -65,24 +65,24 @@ export function MeetingSendsList({ meetingId, rows }: { meetingId: string; rows:
       <h3 id={`envois-${meetingId}`}>Envois ({rows.length})</h3>
       <p className="small muted">Messagerie du projet et Outlook. Les traces gardent les destinataires et l’objet, jamais le texte.</p>
       <ul className="small">
-        {rows.map((s) => (
-          <li key={`${s.route}-${s.id}`} data-meeting-send={s.outcome} data-send-route={s.route}>
-            <strong>{formatDateTime(s.at)}</strong> — {s.via}, {s.kind === 'invitation' ? 'invitation' : 'courriel'} « {s.subject} » par {s.by}{' '}
-            <Badge tone={s.outcome === 'sent' ? 'success' : 'warning'}>{s.outcome === 'sent' ? 'Envoyé' : (s.error ?? '').startsWith(OUTCOME_UNKNOWN) ? 'Issue inconnue' : 'Échec'}</Badge>
+        {rows.map((send) => (
+          <li key={`${send.route}-${send.id}`} data-meeting-send={send.outcome} data-send-route={send.route}>
+            <strong>{formatDateTime(send.at)}</strong> — {send.via}, {send.kind === 'invitation' ? 'invitation' : 'courriel'} « {send.subject} » par {send.by}{' '}
+            <Badge tone={send.outcome === 'sent' ? 'success' : 'warning'}>{send.outcome === 'sent' ? 'Envoyé' : (send.error ?? '').startsWith(OUTCOME_UNKNOWN) ? 'Issue inconnue' : 'Échec'}</Badge>
             <div className="small" data-send-recipients>
-              {s.recipients.length > 1 ? 'Destinataires' : 'Destinataire'} : {s.recipients.join(', ')}
+              {send.recipients.length > 1 ? 'Destinataires' : 'Destinataire'} : {send.recipients.join(', ')}
             </div>
             <div className="small" data-send-minutes>
-              {s.minutesVersion !== null ? `${s.outcome === 'sent' ? 'Compte rendu envoyé' : 'Compte rendu joint'} : version ${s.minutesVersion} (${s.attachment})` : s.attachment ? `Pièce jointe : ${s.attachment}` : 'Sans compte rendu joint'}
+              {send.minutesVersion !== null ? `${send.outcome === 'sent' ? 'Compte rendu envoyé' : 'Compte rendu joint'} : version ${send.minutesVersion} (${send.attachment})` : send.attachment ? `Pièce jointe : ${send.attachment}` : 'Sans compte rendu joint'}
             </div>
-            {s.outcome === 'failed' && (
+            {send.outcome === 'failed' && (
               <div className="small" data-send-outcome>
-                {sendOutcomeLabel(s)}
+                {sendOutcomeLabel(send)}
               </div>
             )}
             {targets !== '' && (
               <div>
-                <Button size="sm" onClick={() => reuse(s)}>
+                <Button size="sm" onClick={() => reuse(send)}>
                   Reprendre ces destinataires
                 </Button>
               </div>

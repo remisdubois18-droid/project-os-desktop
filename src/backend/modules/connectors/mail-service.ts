@@ -36,6 +36,7 @@ import type { WorkspaceSession } from '../../workspace/session';
 import { requireRev } from '../core/errors';
 import { OUTCOME_UNKNOWN, buildMessage, buildMessageWithAttachment, imapList, imapProbe, mailServerProblems, secretForms, smtpProbe, smtpSend, validAddress, type MailServer, type OutgoingMail } from './mail-wire';
 import { plural } from '../../../core/domain/text';
+import { mailNeedsSecret } from '../../../core/connectors/send-choice';
 import { MINUTES_CONTENT_TYPES, minutesPiece, type MinutesPiecePorts, type Piece } from './minutes-piece';
 
 export const MAIL_ENTITY = 'mail_account';
@@ -262,7 +263,7 @@ export class MailService {
     try {
       const secret = this.secretOf(r);
       // Envoi seul vers un relais ouvert (identifiant vide) : aucun mot de passe demandé (tranche envois).
-      if (secret === null && (imap || smtp?.username)) throw new PosError('VALIDATION', 'Aucun mot de passe enregistré dans le coffre du poste pour ce compte.');
+      if (secret === null && mailNeedsSecret({ imap, smtp })) throw new PosError('VALIDATION', 'Aucun mot de passe enregistré dans le coffre du poste pour ce compte.');
       if (imap) {
         const { count } = await imapProbe(imap, secret!, imap.mailbox);
         steps.push({ label: 'IMAP', ok: true, detail: `Boîte « ${imap.mailbox} » ouverte en lecture seule (${plural(count, 'message', 'messages')}) ; aucun message lu.` });
@@ -480,7 +481,9 @@ export class MailService {
       this.record(r, 'sent', `Message « ${mail.subject} » envoyé à ${mail.to.join(', ')} par ${smtp.host} (accord explicite ; texte non conservé)`, {
         sendId: id,
         // BAO-9, étape 2 : la pièce jointe (nom, version, format, empreinte) et sa réunion ; jamais son contenu.
-        ...(piece ? { meetingId: p.meetingId ?? null, attachment: { fileName: piece.info.fileName, version: piece.info.version, format: piece.info.format, sha256: piece.info.sha256 } } : {}),
+        // Tranche envois : la réunion de l'envoi, avec ou sans pièce (comme la trace).
+        ...(p.meetingId ? { meetingId: p.meetingId } : piece ? { meetingId: null } : {}),
+        ...(piece ? { attachment: { fileName: piece.info.fileName, version: piece.info.version, format: piece.info.format, sha256: piece.info.sha256 } } : {}),
       });
     });
     return this.sends(r.id).find((x) => x.id === id)!;

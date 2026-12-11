@@ -35,6 +35,8 @@ beforeEach(async () => {
   relay.open = false;
   relay.relayDenied = [];
   relay.cutOnAuth = false;
+  relay.echoAuthOnMail = false;
+  relay.unknown = [];
   relay.log.length = 0;
   relay.authLines.length = 0;
   relay.received.length = 0;
@@ -145,6 +147,26 @@ describe('refus nommés', () => {
     await expect(sendVia(box.id, ['claire@exemple.test', 'externe@autre.test'])).rejects.toMatchObject({
       message: expect.stringMatching(/Destinataire « externe@autre\.test » : relais refusé par le serveur SMTP \(550 « 5\.7\.1 Relaying denied »\)\..*Rien n’a été envoyé/),
     });
+    expect(relay.received).toHaveLength(0);
+  });
+
+  it('adresse qui contient « relais » refusée pour une autre cause : pas nommée « relais refusé »', async () => {
+    relay.unknown = ['relais@exemple.test'];
+    const box = await sendOnly();
+    const e = (await sendVia(box.id, ['relais@exemple.test']).catch((x: Error) => x)) as Error;
+    expect(e.message).toMatch(/Destinataire « relais@exemple\.test » : refusé par le serveur SMTP \(550 « 5\.1\.1 boîte inconnue »\)/);
+    expect(e.message).not.toMatch(/relais refusé/);
+  });
+
+  it('serveur qui recite la ligne AUTH LOGIN (mot de passe en base64) : masquée dans l’erreur, la trace et le Journal', async () => {
+    relay.echoAuthOnMail = true;
+    const box = await sendOnly();
+    const b64 = Buffer.from(relay.password).toString('base64');
+    const e = (await sendVia(box.id).catch((x: Error) => x)) as Error;
+    expect(e.message).toMatch(/^Expéditeur : refusé par le serveur SMTP \(550/);
+    expect(e.message).not.toContain(b64);
+    expect(JSON.stringify(await app.call('connectors.mailSends', { id: box.id }))).not.toContain(b64);
+    expect(await journal()).not.toContain(b64);
     expect(relay.received).toHaveLength(0);
   });
 
