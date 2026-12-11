@@ -113,6 +113,17 @@ quand « Monter » devient désactivé (mineur, noté en limite).
 - `7985c5b3ff9df6fad9d54fb5281b2d2ef9f698ad` — corrections de la relecture indépendante.
 - Commit de cette note : voir la tête de la branche.
 
+## Relance 1 (relecture de l'orchestration, moment C)
+
+- Guide 10 : cocher quand même un groupe dont le titre existe crée un **nouveau** document de ce titre (aucune version ajoutée à
+  l'existant), comme le fait le code.
+- `versionOrderNotes` : la remarque d'un fichier sans numéro ne dit plus « placé en premier » (faux après un déplacement) mais
+  « vérifiez sa place dans l'ordre des versions ».
+- Essai d'intégration « le lot entier s'annule » complété : le document retiré se restaure (`items.restore`) avec ses trois versions
+  et sa copie de travail, identique à la version 3 (ce que le guide affirme).
+- Vérifié : `npx vitest run tests/unit/mandat-s06-versions.test.ts tests/integration/mandat-s06-versions.test.ts` 28/28 ;
+  `npm run typecheck` vert.
+
 ## Choix de la session, à confirmer
 
 1. **Annulation d'un lot de documents** : la consigne dit « le lot entier reste annulable comme aujourd'hui », alors qu'à la base un lot

@@ -103,7 +103,8 @@ extension** sont proposés ensemble : un `.doc` et un `.docx`, ou un `.docx` et 
 - En équipe, un compte sans la permission « Importer une version de document » ne peut pas importer un groupe : l’import
   est refusé avant toute écriture ; séparez les fichiers pour les importer comme documents distincts.
 - Un groupe dont le titre est déjà celui d’un document du projet est montré, mais ses fichiers ne sont pas cochés : l’import
-  n’ajoute jamais de version à un document qui existait avant lui.
+  n’ajoute jamais de version à un document qui existait avant lui. Si vous les cochez quand même, un **nouveau** document de
+  ce titre est créé avec ces versions ; le document existant ne change pas.
 - **Annuler le lot** : un lot d’import de documents s’annule depuis la liste des imports ; chaque document créé est retiré
   (il passe dans l’onglet **Éléments supprimés**, d’où il se restaure avec ses versions). L’annulation est refusée si un document a été modifié ou a reçu une
   nouvelle version depuis l’import, pour un lot ancien dont les documents ne portent pas la provenance du lot, et en équipe
