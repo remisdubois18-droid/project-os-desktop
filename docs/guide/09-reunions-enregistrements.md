@@ -259,6 +259,12 @@ correction** obligatoire ; la version 1 reste intacte et consultable (toutes les
 listées sous « Versions publiées »). L’application indique quelles sections changeront avant la publication, et refuse de
 publier s’il n’y a aucune différence.
 
+Une fois la version 1 publiée, le compte rendu **garde l’état des éléments liés relevé ce jour-là** : corriger une coquille ne
+change pas les réserves qu’il dit ouvertes, et la version 2 se publie sans régénérer. Si l’état a changé depuis, un encadré
+vous le dit. Pour reprendre l’état d’aujourd’hui, cochez **Reprendre l’état d’aujourd’hui des éléments liés** en régénérant ;
+l’encadré dit alors « repris à votre demande le … ». Quand une réserve inscrite à l’ordre du jour est levée pendant la
+réunion, le brouillon propose une ligne « Réserve … levée le … » sous le point : gardez-la, corrigez-la ou supprimez-la.
+
 ![Compte rendu publié et figé](images/c05-compte-rendu-publie.webp)
 
 ### Choisir comment préparer le compte rendu
@@ -399,6 +405,8 @@ message, après aperçu exact et accord ; il ne paraît que si une messagerie es
 envoyer par elle. Le panneau **Outlook** fait de même depuis votre compte Microsoft 365. Voir le chapitre des connecteurs.
 Dans les deux panneaux, le texte du message est prérempli d’une phrase type, modifiable avant l’aperçu (« Reprendre la
 phrase type » la rétablit).
+Vous pouvez noter l’**adresse d’un participant** (facultative) dans la liste des participants. À l’envoi, **Ajouter les
+participants** reprend les adresses connues et vous dit qui n’en a pas.
 La phrase préremplie est celle réglée pour le projet (onglet Communications), sinon pour l’espace (page Connecteurs),
 sinon celle du produit ; sans pièce jointe, la phrase du produit sans pièce jointe.
 
