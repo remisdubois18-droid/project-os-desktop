@@ -61,8 +61,8 @@ export interface CaptureMediaDeps<S extends CaptureStream> {
   getUserMedia(): Promise<S>;
   /** Demande d'écran avec son : le processus principal n'accorde que le son du poste et la seule fenêtre de Project OS. */
   getDisplayMedia(): Promise<CaptureStream>;
-  /** Mélange des pistes audio en une seule piste. */
-  mix(tracks: CaptureTrack[]): { stream: S; close(): void };
+  /** Mélange des pistes audio en une seule piste ; refusé si le mélange ne démarre pas (sinon, du silence sans le dire). */
+  mix(tracks: CaptureTrack[]): Promise<{ stream: S; close(): void }> | { stream: S; close(): void };
 }
 export interface CaptureStreamEvents {
   /** Micro coupé pendant une capture mêlée (le flux mêlé, lui, ne s'arrête pas de lui-même) : traité comme une panne. */
@@ -124,7 +124,7 @@ export async function openCaptureStream<S extends CaptureStream>(source: Capture
   const micTracks = mic.getAudioTracks();
   let mixer: { stream: S; close(): void };
   try {
-    mixer = deps.mix([...micTracks, ...system]);
+    mixer = await deps.mix([...micTracks, ...system]);
   } catch (e) {
     stopAll(mic);
     stopAll(display);
@@ -156,7 +156,7 @@ export async function openCaptureStream<S extends CaptureStream>(source: Capture
 }
 
 /** Mélange par Web Audio (navigateur) : chaque piste devient une source reliée à une seule sortie. */
-export function webAudioMixer(tracks: CaptureTrack[]): { stream: MediaStream; close(): void } {
+export async function webAudioMixer(tracks: CaptureTrack[]): Promise<{ stream: MediaStream; close(): void }> {
   const ctx = new AudioContext();
   const out = ctx.createMediaStreamDestination();
   const nodes = tracks.map((t) => {
@@ -164,14 +164,17 @@ export function webAudioMixer(tracks: CaptureTrack[]): { stream: MediaStream; cl
     node.connect(out);
     return node;
   });
-  void ctx.resume().catch(() => undefined);
-  return {
-    stream: out.stream,
-    close: () => {
-      nodes.forEach((n) => n.disconnect());
-      void ctx.close().catch(() => undefined);
-    },
+  const close = () => {
+    nodes.forEach((n) => n.disconnect());
+    out.stream.getTracks().forEach((t) => t.stop());
+    void ctx.close().catch(() => undefined);
   };
+  await ctx.resume().catch(() => undefined);
+  if (ctx.state !== 'running') {
+    close();
+    throw new Error('le mélange du son ne démarre pas');
+  }
+  return { stream: out.stream, close };
 }
 
 /**

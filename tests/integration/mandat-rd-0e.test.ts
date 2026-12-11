@@ -84,6 +84,7 @@ describe('source du son choisie au démarrage', () => {
     const c = await app.call('recordings.startCapture', { meetingId, mimeType: 'audio/webm', audioSource: 'microphone+system' });
     expect(c.audioSource).toBe('microphone+system');
     expect(app.microphone.allows('media', [])).toBe(true);
+    expect(app.microphone.allows('media', [])).toBe(false); // une seule demande d'écran par capture
     expect(app.microphone.allows('media', ['audio'])).toBe(true);
     expect(app.microphone.allows('media', ['video'])).toBe(false);
     await app.call('recordings.appendCapture', { captureId: c.id, seq: 0, chunk: webm(200) });

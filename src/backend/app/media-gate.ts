@@ -10,6 +10,13 @@
  * demande d'écran (`getDisplayMedia`, qu'Electron présente au gestionnaire de permissions comme `media` sans type), dont
  * le gestionnaire du processus principal n'accorde que le son `loopback` (`displayMediaGrant`). L'armement porte la
  * source : chaque renouvellement la redit ; la pause, l'arrêt ou un incident la retirent avec le micro.
+ *
+ * Une seule demande d'écran par capture (relecture de rd-0e) : Electron présente aussi un `getUserMedia` de source
+ * `desktop` comme `media` sans type, et celui-ci ne passe jamais par le gestionnaire de demande d'écran. La permission
+ * sans type est donc **à usage unique** pour une capture donnée (ni le renouvellement, ni la reprise après une pause ne la
+ * rendent) : l'interface la consomme aussitôt après le démarrage ; une seconde demande, de quelque voie que ce soit, est
+ * refusée. Reste connu : une demande qui devancerait celle de l'interface dans cet instant ferait échouer, visiblement, la
+ * demande de l'interface (capture abandonnée).
  */
 import { PosError } from '../../core/contracts/errors';
 
@@ -31,6 +38,8 @@ export interface MediaGate {
 
 export class MicrophoneGate implements MediaGate {
   private armed: { captureId: string; until: number; systemAudio: boolean } | null = null;
+  /** Captures dont la demande d'écran (usage unique) a déjà été accordée. */
+  private readonly displayUsed = new Set<string>();
 
   constructor(private readonly now: () => number = Date.now) {}
 
@@ -67,12 +76,16 @@ export class MicrophoneGate implements MediaGate {
   /**
    * Décision des gestionnaires de permissions du processus principal : `media` avec l'audio seul (aucune vidéo),
    * pendant une capture armée ; `media` sans type (demande d'écran, rd-0e) pendant une capture armée avec le son du
-   * poste seulement, le gestionnaire de demande d'écran n'accordant ensuite que le son. Toute autre permission reste
+   * poste seulement, **une fois par capture**, le gestionnaire de demande d'écran n'accordant ensuite que le son. Toute autre permission reste
    * refusée.
    */
   allows(permission: string, mediaTypes: readonly string[] | undefined): boolean {
     if (permission !== 'media' || !mediaTypes) return false;
-    if (mediaTypes.length === 0) return this.isSystemAudioArmed();
+    if (mediaTypes.length === 0) {
+      if (!this.isSystemAudioArmed() || !this.armed || this.displayUsed.has(this.armed.captureId)) return false;
+      this.displayUsed.add(this.armed.captureId);
+      return true;
+    }
     if (mediaTypes.some((t) => t !== 'audio')) return false;
     return this.isMicrophoneArmed();
   }
