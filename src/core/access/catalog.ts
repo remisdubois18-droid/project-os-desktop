@@ -303,6 +303,8 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'backup.verifyProjectDossier': r('Ouvrir et vérifier un dossier exporté', 'backup', WS, { sources: ['path'] }),
   'backup.scheduleGet': a('Consulter la sauvegarde programmée', 'backup'),
   'backup.freshness': a('Voir la fraîcheur de la dernière sauvegarde', 'backup'),
+  // Mandat D-288, x-b4 (EXT-B4 sans Q9) : lecture seule des pièces du partage ; droit de sauvegarde contrôlé aussi par le gestionnaire.
+  'backup.diagnoseDocuments': a('Rejouer le diagnostic des pièces des documents', 'backup'),
   'backup.scheduleSet': a('Régler la sauvegarde programmée', 'backup'),
   'backup.scheduleClear': a('Désactiver la sauvegarde programmée', 'backup'),
   'backup.scheduleRunNow': a('Lancer la sauvegarde programmée maintenant', 'backup'),

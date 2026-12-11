@@ -29,7 +29,7 @@ export function useScheduleAccess(method: 'backup.scheduleGet' | 'backup.freshne
  * montré. Ce n'est pas une protection : le noyau contrôle chaque appel. « Vérifier » (`backup.inspect`, une lecture) n'en
  * dépend pas : elle reste montrée, et un refus éventuel est dit par le bandeau d'erreur de l'écran.
  */
-export function useBackupAccess(method: 'backup.scheduleGet' | 'backup.freshness' | 'backup.create' | 'backup.restore' | 'backup.exportData'): { known: boolean; allowed: boolean; account: AccountPin } {
+export function useBackupAccess(method: 'backup.scheduleGet' | 'backup.freshness' | 'backup.create' | 'backup.restore' | 'backup.exportData' | 'backup.diagnoseDocuments'): { known: boolean; allowed: boolean; account: AccountPin } {
   const access = useQuery(() => decisionFor(method), [method], (n) => n.some((x) => x.entityKind.startsWith('access_') || x.entityKind === 'workspace'));
   const d = access.data;
   return { known: !!d, allowed: d?.permission === 'yes', account: d?.account };
