@@ -114,7 +114,7 @@ import { entryByPartName } from './package';
 // D-288 (Doc-F, ajout) : relevé de préservation (empreintes des parties, règle pure du noyau) et original gardé.
 import { PackageDigestRefusal, packageDigests } from './package';
 import { packageDiff, packageFormatOf } from '../../../core/documents/package-diff';
-import { PACKAGE_DIFF_LIMITS, type VersionChanges, type VersionOriginal } from '../../../core/contracts/api/documents';
+import { PACKAGE_DIFF_LIMITS, type VersionChanges, type VersionMerge, type VersionOriginal } from '../../../core/contracts/api/documents';
 /** D-288 (Doc-G) : extensions modifiées dans Project OS par réécriture ciblée (le DOCX garde l'éditeur par blocs de Doc-A). */
 const NATIVE_OFFICE = new Set(['.pptx', '.xlsx']);
 /** Variantes qui ne se modifient pas dans Project OS : macros jamais touchées, modèles et diaporamas gardés pour leur usage. */
@@ -3102,6 +3102,8 @@ export class DocumentService {
       intact: this.checkFile(path, r, true) === 'same',
       // D-288 (Doc-F, ajout) : fichier d'origine gardé d'une version importée par conversion.
       ...this.originalField(r.document_id, r.id),
+      // D-288 (doc-h2, ajout) : provenance d'une version fusionnée (deux versions de départ, version commune).
+      ...this.mergeField(r.document_id, r.id),
     };
   }
 
@@ -4344,7 +4346,7 @@ export class DocumentService {
    * `CONFLICT`, à réessayer). Le fichier est le paquet de la version de départ dont seule la partie principale est réécrite
    * (`applyNativeEdits`) ; texte de recherche lu par l'adaptateur DOCX.
    */
-  saveNativeVersion(p: { documentId: string; baseVersion: number; sourceVersion?: number | undefined; blocks: NativeEditBlock[]; note?: string | undefined; slides?: { part: string; paragraph: number; text: string }[] | undefined; cells?: { sheet: string; ref: string; value: string }[] | undefined }): DocumentDetail {
+  saveNativeVersion(p: { documentId: string; baseVersion: number; sourceVersion?: number | undefined; blocks: NativeEditBlock[]; note?: string | undefined; slides?: { part: string; paragraph: number; text: string }[] | undefined; cells?: { sheet: string; ref: string; value: string }[] | undefined; merge?: { other: number; common: number } | undefined }): DocumentDetail {
     const written: string[] = [];
     try {
       // Copie de travail relue (refus si elle est illisible, verrouillée par un éditeur) : elle sera remplacée par la version.
@@ -4380,6 +4382,8 @@ export class DocumentService {
         if (sourceNumber > latest) throw new PosError('VALIDATION', `La version de départ ${sourceNumber} n’existe pas : rien n’a été enregistré.`);
         const sourceRow = this.versionRows(c.item.id).find((r) => Number(r.version) === sourceNumber);
         if (!sourceRow) throw new PosError('NOT_FOUND', `La version ${sourceNumber} est introuvable : rien n’a été enregistré.`);
+        // D-288 (doc-h2) : provenance d'une fusion de deux versions enregistrées, contrôlée avant toute écriture.
+        const merged = p.merge ? this.mergeProvenance(c.item.id, ext, sourceNumber, latest, p.merge) : null;
         let content: Buffer;
         if (ext === '.docx') {
           const src = this.nativeSource(c.item.id, sourceRow.id);
@@ -4396,18 +4400,61 @@ export class DocumentService {
           content = packageBytes(edited, ['[Content_Types].xml']);
         }
         const text = this.nativeText(content, ext);
-        const origin = sourceNumber === latest ? 'Modifiée dans Project OS' : `Modifiée dans Project OS à partir de la version ${sourceNumber}`;
+        const origin = merged
+          ? `Fusion dans Project OS des versions ${merged.versions[0]} et ${merged.versions[1]} (version commune ${merged.common})`
+          : sourceNumber === latest
+            ? 'Modifiée dans Project OS'
+            : `Modifiée dans Project OS à partir de la version ${sourceNumber}`;
         const plans: VersionPlan[] = [this.planFileVersion(c.item, c.details, content, 'imported', text, [origin, p.note].filter(Boolean).join(' — '), next)];
         this.declareVersions(c.project.id, c.item.id, plans);
         for (const plan of plans) this.writeVersion(plan, c.details, written);
         // Action d'historique existante (comme `saveDiagramVersion`) : connue du filtrage des lecteurs partiels (relecture R6).
-        this.record(c.project.id, DOCUMENT_ENTITY, c.item.id, 'version_imported', `Version ${next} modifiée dans Project OS`, { ref: c.item.ref, version: next, from: sourceNumber });
+        // doc-h2 : la provenance d'une fusion est portée par cet événement (ajout seul, aucune migration), relue par `mergeField`.
+        this.record(c.project.id, DOCUMENT_ENTITY, c.item.id, 'version_imported', merged ? `Version ${next} : ${origin.charAt(0).toLowerCase()}${origin.slice(1)}` : `Version ${next} modifiée dans Project OS`, {
+          ref: c.item.ref,
+          version: next,
+          from: sourceNumber,
+          ...(merged ? { merge: { versionId: plans[0]!.id, ...merged } } : {}),
+        });
       });
       return this.get(p.documentId);
     } catch (e) {
       for (const f of written) removeQuietly(f);
       throw e;
     }
+  }
+
+  /**
+   * D-288 (doc-h2) : provenance d'une fusion de deux versions enregistrées (`documents.saveNativeVersion`, `merge`). La version de
+   * départ (`source`, gardée à l'octet) et `other` sont deux versions distinctes existantes ; `common` est plus ancienne que les deux ;
+   * document Word seulement. Sinon `VALIDATION`, rien n'est écrit.
+   */
+  private mergeProvenance(documentId: string, ext: string, source: number, latest: number, m: { other: number; common: number }): VersionMerge {
+    const refuse = (why: string) => new PosError('VALIDATION', `Fusion impossible : ${why} Rien n’a été enregistré.`, { merge: m });
+    if (ext !== '.docx') throw refuse('seules deux versions d’un document Word (.docx) se fusionnent dans Project OS.');
+    if (m.other === source) throw refuse(`la version ${source} ne se fusionne pas avec elle-même.`);
+    if (m.other > latest) throw refuse(`la version ${m.other} n’existe pas (dernière version : ${latest}).`);
+    if (m.common >= Math.min(source, m.other)) throw refuse(`la version commune ${m.common} doit être plus ancienne que les versions ${Math.min(source, m.other)} et ${Math.max(source, m.other)}.`);
+    const numbers = new Set(this.versionRows(documentId).map((r) => Number(r.version)));
+    for (const n of [m.other, m.common]) if (!numbers.has(n)) throw new PosError('NOT_FOUND', `La version ${n} est introuvable : rien n’a été enregistré.`);
+    return { versions: [Math.min(source, m.other), Math.max(source, m.other)], common: m.common };
+  }
+
+  /** D-288 (doc-h2) : champ `merged` d'une version (affichage) : provenance lue dans l'événement qui l'a créée, sinon rien. */
+  private mergeField(documentId: string, versionId: string): { merged?: VersionMerge } {
+    const rows = this.s.db.all<{ data: string | null }>(
+      `SELECT data FROM events WHERE entity_id = ? AND action = 'documents.version_imported' AND data LIKE ? ORDER BY seq`,
+      documentId,
+      `%"versionId":"${versionId}"%`,
+    );
+    for (const r of rows) {
+      const m = parseJson<{ merge?: { versionId?: unknown; versions?: unknown; common?: unknown } } | null>(r.data, null)?.merge;
+      if (!m || m.versionId !== versionId) continue;
+      const ok = (n: unknown): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 1;
+      if (!Array.isArray(m.versions) || m.versions.length !== 2 || !m.versions.every(ok) || !ok(m.common)) return {};
+      return { merged: { versions: [m.versions[0]!, m.versions[1]!], common: m.common } };
+    }
+    return {};
   }
 
   /**

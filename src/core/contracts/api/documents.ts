@@ -482,6 +482,17 @@ export interface DocumentVersion {
    * LibreOffice, D-305) : nom et taille. Absent pour toute autre version (et pour une version importée avant Doc-F).
    */
   original?: VersionOriginal;
+  /**
+   * D-288 (doc-h2, ajout) — version née de la fusion de deux versions enregistrées : leurs numéros (ordre croissant) et celui de
+   * leur version commune. Absent pour toute autre version (une fusion depuis un brouillon refusé ne le porte pas : sa note le dit).
+   */
+  merged?: VersionMerge;
+}
+
+/** D-288 (doc-h2, ajout) — provenance d'une version fusionnée : les deux versions de départ et leur version commune. */
+export interface VersionMerge {
+  versions: [number, number];
+  common: number;
 }
 
 /** D-288 (Doc-F, ajout) — fichier d'origine d'une version importée par conversion, gardé tel quel à côté de la version. */
@@ -1297,6 +1308,14 @@ export const documentsParams = {
       .array(z.strictObject({ sheet: z.string().min(1).max(100), ref: z.string().regex(/^[A-Z]{1,3}[1-9]\d{0,6}$/, 'Référence de cellule illisible.'), value: z.string().max(NATIVE_LIMITS.text, `Une cellule dépasse ${NATIVE_LIMITS.text.toLocaleString('fr-FR')} caractères.`) }))
       .max(NATIVE_LIMITS.cells, `Au plus ${NATIVE_LIMITS.cells.toLocaleString('fr-FR')} cellules par enregistrement.`)
       .optional(),
+    /**
+     * D-288 (doc-h2, ajout) — fusion de deux versions **déjà enregistrées** (document Word seulement) : la version de départ
+     * (`sourceVersion`, gardée à l'octet) et la version `other`, comparées depuis leur version commune `common`. Provenance gardée
+     * avec la nouvelle version (`DocumentVersion.merged`) et note « Fusion dans Project OS des versions A et B (version commune
+     * C) ». `other` différente de la version de départ, `common` plus ancienne que les deux, toutes existantes : sinon
+     * `VALIDATION`, rien d'écrit. Le résultat (`blocks`) est calculé à l'écran par `core/documents/native-merge.ts`.
+     */
+    merge: z.strictObject({ other: z.number().int().min(1), common: z.number().int().min(1) }).optional(),
   }),
   /**
    * D-288 (Doc-A, ajout) — **exporte** une version d'un document Word sans programme tiers : `docx`, copie à l'identique du fichier
