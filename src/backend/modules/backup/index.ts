@@ -22,10 +22,11 @@ import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, BeforeMigrateInput, Handlers, ModuleContext } from '../types';
 import { LEGACY_CREATE_TEMP_PREFIX, createArchive, inspectArchive, readMeta, restoreArchive, toInfo } from './archive';
 import { peekPosencHeader } from './crypto';
-import { OperationTracker, cleanStaleTemps } from './operation';
+import { OperationTracker, cleanStaleTemps, throwIfAborted, yieldToLoop } from './operation';
 import { AuditService } from './audit';
 import { exportData, writePosencExport } from './export';
 import { exportProjectDossier, verifyProjectDossier } from './project-dossier';
+import { DIAGNOSTIC_PHASE, replayDocumentsDiagnostic } from '../../workspace/shared-documents-diagnostic';
 import { DOSSIER_CHECK_PHASES, DOSSIER_PHASES, hasEncryptedExtension } from '../../../core/backup/dossier';
 import { ScheduleRunner, attachSchedule } from './schedule';
 import { detectSyncedFolder, suggestLocalAlternative } from './synced-folder';
@@ -402,7 +403,11 @@ export const backupModule: BackendModule = {
           const offered = p.documentsFolderPath === undefined ? null : await checkNewStationFolder(p.documentsFolderPath, directory);
           const r = await restoreArchive(resolve(p.path), directory, knownMigrations(ctx), ctx.app.modules, ctl, copy, decrypt(p.password), (id) => offered ?? ctx.app.settings.get().documentsFolders[id] ?? null);
           if (offered !== null && rangesDocumentsInSharedFolder(r.directory)) storeStationFolder(ctx.app.settings, r.workspace.id, offered);
-          return { directory: r.directory, workspace: r.workspace, summary: r.manifest.summary, copiedFrom: r.copiedFrom, documents: r.documents };
+          // Même PC (x-b4) : sauvegarde qui contient ses documents, restaurée à l'identique sur un poste qui a réglé un dossier
+          // partagé pour cet espace ; l'ouverture y lira les pièces (`workspace/manager.ts`) : l'écran le dit.
+          const d = r.documents;
+          const stationFolder = !r.copiedFrom && d.present + d.problems === 0 && d.restored > 0 && (ctx.app.settings.get().documentsFolders[r.workspace.id] ?? null) !== null;
+          return { directory: r.directory, workspace: r.workspace, summary: r.manifest.summary, copiedFrom: r.copiedFrom, documents: stationFolder ? { ...d, stationFolder: true as const } : d };
         }),
       'backup.exportData': (p) =>
         ops.run('export', 'Export des données', async (ctl) => {
@@ -508,6 +513,30 @@ export const backupModule: BackendModule = {
             ctl,
           }),
         ),
+      // Mandat D-288, x-b4 (EXT-B4 sans Q9) : rejouer le diagnostic des pièces sur l'espace ouvert, en lecture seule.
+      'backup.diagnoseDocuments': async () => {
+        const s = ctx.requireSession();
+        // Droit de sauvegarder l'espace (comme l'annulation d'un passage programmé) : un compte qui ne l'a pas n'obtient rien.
+        await ctx.app.checkAccess('backup.create', { destination: s.info.directory });
+        return ops.run('inspect', DIAGNOSTIC_PHASE, async (ctl) => {
+          // Espace fermé ou autre espace ouvert pendant le rejeu : le diagnostic ne vaudrait plus pour l'espace ouvert.
+          const stillOpen = () => {
+            if (ctx.app.currentSession !== s || s.isClosed) {
+              throw new PosError('CONFLICT', 'L’espace a été fermé pendant le contrôle des pièces : ouvrez-le et rejouez le diagnostic.');
+            }
+          };
+          const r = await replayDocumentsDiagnostic(s.db, s.info.directory, {
+            onProgress: (doneBytes, totalBytes) => ctl.onProgress?.({ phase: DIAGNOSTIC_PHASE, doneBytes, totalBytes, currentEntry: null }),
+            checkAborted: () => {
+              throwIfAborted(ctl);
+              stillOpen();
+            },
+            pause: yieldToLoop,
+          });
+          stillOpen();
+          return { folder: r.folder, checkedAt: s.now(), documents: r.documents };
+        });
+      },
       'backup.listAutomatic': () => listAutomatic(ctx.requireSession(), ctx),
       // SAV-6b : dossier d'un espace sous un service de nuage ? Dit seulement (jamais un refus), sans espace ouvert comme avec.
       'backup.checkDirectory': (p) => checkDirectory(p.path, p.name),
