@@ -122,6 +122,8 @@ ou est illisible sur ce poste (coffre des secrets remplacé, autre session, post
 peut choisir **Réinitialiser la comparaison de cette connexion…** puis confirmer : aucun lien n’est supprimé ni aucun objet
 modifié, et les champs dont la valeur diffère entre l’outil et le projet sont rendus en conflit, à arbitrer.
 
+**Changer d’outil** : retirez l’ancienne connexion, puis créez la nouvelle. À son premier échange, les éléments déjà repris sont retrouvés par leur titre (ligne « rapprochée … par son titre ») : ni doublon ni perte ; ils sont ensuite suivis par le numéro du nouvel outil, et leur fiche dit « suivi aujourd’hui par <outil>, numéro … ». Ce n’est pas le même élément ? Choisissez « Créer l’objet dans Project OS » sur la ligne. Un titre porté par plusieurs éléments ou enregistrements n’est rapproché de rien : la ligne le dit et est ignorée, sauf si vous choisissez de créer l’élément. Si l’ancienne connexion n’est pas retirée, rien n’est rapproché. Ce rapprochement n’a lieu qu’au premier échange. État : **testé sur outils simulés** (Redmine puis OpenProject).
+
 ## GitLab (auto-hébergé) — simulé seulement
 
 **GitLab** (Community ou Enterprise, installé chez vous) se lit par connexion directe (« Depuis un outil »), en **lecture seule** : les
