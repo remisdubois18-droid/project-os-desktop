@@ -103,6 +103,8 @@ export interface NativeSegment {
   marker: boolean;
   /** Identifiant du contrôle de contenu (`w:id`, posé par la génération) : recopié tel quel à la réécriture (relecture R2). */
   id?: string;
+  /** Langue notée dans les propriétés du contrôle (`w:sdtPr/w:rPr/w:lang`, sérialisée), recopiée telle quelle (tranche word-langue). */
+  controlLang?: string;
 }
 
 /** Passage d'un paragraphe libre mis en forme (une seule mise en forme par passage). */
@@ -112,14 +114,25 @@ export interface NativeRun {
 }
 
 /**
+ * Langue notée par Word sur un paragraphe (D-288, tranche word-langue) : élément `w:lang` de son texte (le même sur chaque run et
+ * chaque contrôle) et de sa marque de paragraphe, chacun recopié tel quel (sérialisation de l'élément lu, `null` s'il n'y en a pas).
+ * Réécrit à sa place : la langue n'est jamais perdue ni devinée.
+ */
+export interface NativeLang {
+  text: string | null;
+  mark: string | null;
+}
+
+/**
  * Bloc écrit par l'éditeur natif : le sous-ensemble WordprocessingML de `documentXmlOf` (titre, intertitre, champ, paragraphe,
  * tableau), avec ses valeurs reliées. `rich` : paragraphe libre mis en forme. Les lignes d'un tableau sont des cellules de morceaux.
+ * `lang` : langue du paragraphe à réécrire (absente pour un paragraphe ajouté : langue du document).
  */
 export type NativeWriteBlock =
-  | { kind: 'title' | 'heading'; segments: NativeSegment[] }
-  | { kind: 'field'; label: string; segments: NativeSegment[] }
-  | { kind: 'text'; segments: NativeSegment[] }
-  | { kind: 'rich'; runs: NativeRun[] }
+  | { kind: 'title' | 'heading'; segments: NativeSegment[]; lang?: NativeLang }
+  | { kind: 'field'; label: string; segments: NativeSegment[]; lang?: NativeLang }
+  | { kind: 'text'; segments: NativeSegment[]; lang?: NativeLang }
+  | { kind: 'rich'; runs: NativeRun[]; lang?: NativeLang }
   | { kind: 'table'; columns: string[]; rows: NativeSegment[][][] };
 
 const HIGHLIGHT = '<w:highlight w:val="yellow"/>';
@@ -147,23 +160,33 @@ function withHighlight(rPr: string): string {
   return u < 0 ? rPr + HIGHLIGHT : rPr.slice(0, u) + HIGHLIGHT + rPr.slice(u);
 }
 
-/** Morceaux d'un paragraphe : texte fixe en runs, valeur reliée dans son contrôle de contenu (même forme que la génération). */
-export function nativeSegmentsXml(segments: readonly NativeSegment[], rPr: string): string {
+/**
+ * Morceaux d'un paragraphe : texte fixe en runs, valeur reliée dans son contrôle de contenu (même forme que la génération).
+ * `lang` : élément `w:lang` ajouté en fin des propriétés de chaque run (sa place dans l'ordre du schéma, après la taille, le
+ * surlignage et le soulignement) ; un contrôle garde la sienne (`controlLang`), Word ne la tenant pas toujours à jour.
+ */
+export function nativeSegmentsXml(segments: readonly NativeSegment[], rPr: string, lang: string | null = null): string {
+  const l = lang ?? '';
   return segments
     .map((s) => {
-      if (s.tag === null) return s.text ? textRuns(s.text, rPr) : '';
-      const props = s.marker ? withHighlight(rPr) : rPr;
-      const sdtPr = `${rPr ? `<w:rPr>${rPr}</w:rPr>` : ''}${s.alias !== null ? `<w:alias w:val="${escapeXml(s.alias.slice(0, 250))}"/>` : ''}<w:tag w:val="${escapeXml(s.tag)}"/>${s.id !== undefined ? `<w:id w:val="${escapeXml(s.id)}"/>` : ''}`;
+      if (s.tag === null) return s.text ? textRuns(s.text, rPr + l) : '';
+      const props = (s.marker ? withHighlight(rPr) : rPr) + l;
+      const ctl = rPr + (s.controlLang ?? '');
+      const sdtPr = `${ctl ? `<w:rPr>${ctl}</w:rPr>` : ''}${s.alias !== null ? `<w:alias w:val="${escapeXml(s.alias.slice(0, 250))}"/>` : ''}<w:tag w:val="${escapeXml(s.tag)}"/>${s.id !== undefined ? `<w:id w:val="${escapeXml(s.id)}"/>` : ''}`;
       return `<w:sdt><w:sdtPr>${sdtPr}</w:sdtPr><w:sdtContent>${textRuns(s.text, props)}</w:sdtContent></w:sdt>`;
     })
     .join('');
 }
 
-const spacingXml = (s: { before?: string; after?: string }) => `<w:pPr>${spacingProps(s)}</w:pPr>`;
+/** Propriétés d'un paragraphe : espacement éventuel, puis langue de la marque de paragraphe (ordre du schéma) ; rien si aucune. */
+const paragraphProps = (spacing: { before?: string; after?: string } | null, lang: NativeLang | undefined) => {
+  const inner = `${spacing ? spacingProps(spacing) : ''}${lang?.mark ? `<w:rPr>${lang.mark}</w:rPr>` : ''}`;
+  return inner ? `<w:pPr>${inner}</w:pPr>` : '';
+};
 
-/** Paragraphe d'une cellule (en-tête en gras, cellule de données sans mise en forme). */
-export function nativeCellParagraphXml(segments: readonly NativeSegment[], header: boolean): string {
-  return `<w:p>${nativeSegmentsXml(segments, header ? NATIVE_RUN_PROPS.label : NATIVE_RUN_PROPS.plain)}</w:p>`;
+/** Paragraphe d'une cellule (en-tête en gras, cellule de données sans mise en forme), avec sa langue. */
+export function nativeCellParagraphXml(segments: readonly NativeSegment[], header: boolean, lang?: NativeLang): string {
+  return `<w:p>${paragraphProps(null, lang)}${nativeSegmentsXml(segments, header ? NATIVE_RUN_PROPS.label : NATIVE_RUN_PROPS.plain, lang?.text ?? null)}</w:p>`;
 }
 
 /**
@@ -171,17 +194,19 @@ export function nativeCellParagraphXml(segments: readonly NativeSegment[], heade
  * bibliothèque (même mise en forme directe, même espacement, mêmes bordures de tableau).
  */
 export function nativeBlockXml(b: NativeWriteBlock): string {
+  const lang = b.kind === 'table' ? null : (b.lang?.text ?? null);
+  const l = lang ?? '';
   switch (b.kind) {
     case 'title':
-      return `<w:p>${spacingXml(NATIVE_SPACING.title)}${nativeSegmentsXml(b.segments, NATIVE_RUN_PROPS.title)}</w:p>`;
+      return `<w:p>${paragraphProps(NATIVE_SPACING.title, b.lang)}${nativeSegmentsXml(b.segments, NATIVE_RUN_PROPS.title, lang)}</w:p>`;
     case 'heading':
-      return `<w:p>${spacingXml(NATIVE_SPACING.heading)}${nativeSegmentsXml(b.segments, NATIVE_RUN_PROPS.heading)}</w:p>`;
+      return `<w:p>${paragraphProps(NATIVE_SPACING.heading, b.lang)}${nativeSegmentsXml(b.segments, NATIVE_RUN_PROPS.heading, lang)}</w:p>`;
     case 'field':
-      return `<w:p>${textRuns(`${b.label} : `, NATIVE_RUN_PROPS.label)}${b.segments.length ? nativeSegmentsXml(b.segments, NATIVE_RUN_PROPS.plain) : textRuns('', '')}</w:p>`;
+      return `<w:p>${paragraphProps(null, b.lang)}${textRuns(`${b.label} : `, NATIVE_RUN_PROPS.label + l)}${b.segments.length ? nativeSegmentsXml(b.segments, NATIVE_RUN_PROPS.plain, lang) : textRuns('', l)}</w:p>`;
     case 'text':
-      return `<w:p>${nativeSegmentsXml(b.segments, NATIVE_RUN_PROPS.plain)}</w:p>`;
+      return `<w:p>${paragraphProps(null, b.lang)}${nativeSegmentsXml(b.segments, NATIVE_RUN_PROPS.plain, lang)}</w:p>`;
     case 'rich':
-      return `<w:p>${b.runs.map((r) => (r.text ? textRuns(r.text, RUN_FORMAT[r.kind]) : '')).join('')}</w:p>`;
+      return `<w:p>${paragraphProps(null, b.lang)}${b.runs.map((r) => (r.text ? textRuns(r.text, RUN_FORMAT[r.kind] + l) : '')).join('')}</w:p>`;
     case 'table': {
       const plainCell = (text: string): NativeSegment[] => [{ text, tag: null, alias: null, marker: false }];
       return tableXml(b.columns.length, [b.columns.map((c) => nativeCellParagraphXml(plainCell(c), true)), ...b.rows.map((r) => b.columns.map((_, i) => nativeCellParagraphXml(r[i] ?? [], false)))]);
