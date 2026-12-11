@@ -50,6 +50,13 @@ export const CAPTURE_MAX_SECONDS = 4 * 60 * 60;
 /** Types produits par l'enregistreur du navigateur, acceptés pour une capture. */
 export const CAPTURE_MIME_TYPES = ['audio/webm', 'audio/ogg'] as const;
 export type CaptureMimeType = (typeof CAPTURE_MIME_TYPES)[number];
+/**
+ * Source du son d'une capture (mandat D-288, tranche rd-0e ; RD-0e), choisie avant le démarrage : le micro seul, ou le
+ * micro et le son du poste (voix entendues dans le casque pendant une visio tenue dans l'outil d'un autre), mêlés en une
+ * seule piste. Le son du poste n'existe que sous Windows et macOS 14.2 et plus.
+ */
+export const CAPTURE_AUDIO_SOURCES = ['microphone', 'microphone+system'] as const;
+export type CaptureAudioSource = (typeof CAPTURE_AUDIO_SOURCES)[number];
 export const CAPTURE_STATUSES = ['active', 'paused', 'finished', 'aborted', 'interrupted', 'discarded', 'recovered'] as const;
 export type CaptureStatus = (typeof CAPTURE_STATUSES)[number];
 
@@ -224,7 +231,12 @@ export const recordingsParams = {
    * Capture du micro (R-31 ; D3-6) : démarrage seulement avec l'accord d'enregistrement en vigueur ; arme le micro pour
    * cette capture (renouvelé à chaque morceau) ; fichier écrit en flux, synchronisé morceau par morceau.
    */
-  'recordings.startCapture': z.strictObject({ meetingId: idSchema, mimeType: z.enum(CAPTURE_MIME_TYPES) }),
+  'recordings.startCapture': z.strictObject({
+    meetingId: idSchema,
+    mimeType: z.enum(CAPTURE_MIME_TYPES),
+    /** rd-0e : source du son ; absente, le micro seul (comportement d'avant). Le son du poste n'est armé que pour cette capture. */
+    audioSource: z.enum(CAPTURE_AUDIO_SOURCES).optional(),
+  }),
   /**
    * Morceau suivant (ordre strict `seq`, octets bruts, au plus `CAPTURE_CHUNK_MAX_BYTES`) ; accord relu à chaque morceau.
    * Capture en cours : micro réarmé avant l'écriture. Capture en pause : morceau livré en retard par l'enregistreur (audio
@@ -475,6 +487,11 @@ export interface CaptureSummary {
   keepable: boolean;
   /** Intervalles non recueillis mesurés (RD-4f) ; `null` : capture ancienne sans relevé. */
   gaps?: CollectionGap[] | null;
+  /**
+   * rd-0e : source du son d'une capture ouverte pendant cette session de l'application ; absente pour une capture d'une
+   * session précédente (la source n'est pas gardée en base : le journal la dit, au démarrage et à la conservation).
+   */
+  audioSource?: CaptureAudioSource;
 }
 
 export interface CaptureStarted extends CaptureSummary {
