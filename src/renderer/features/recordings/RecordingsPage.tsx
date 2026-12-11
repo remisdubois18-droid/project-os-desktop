@@ -17,6 +17,7 @@ import { DEFAULT_NOTICE, placeholdersSentence } from './NoticeStep';
 import { rubriqueLabel } from './transcription-rubrique';
 import { takeFreshResult, TranscribeStep, type Access } from './TranscribeStep';
 import { EMPTY_RESULT, REVIEW_SENTENCE } from './transcription-text';
+import { partialView } from './transcription-progress';
 import { plural } from '../../components/text';
 import { DATA_KIND_LABELS, type DataKind } from '../../../core/providers/consent';
 import { gapSentences } from '../../../core/recordings/collection-gaps';
@@ -264,12 +265,25 @@ export function TranscriptPanel({ transcriptId, projectId, recordingId, afterTex
   if (!t) return <Spinner />;
   const readOnly = projectReadOnly(project.data?.project.status);
   const input = { transcriptId, configId: configId || assistants[0]?.id || '', targetTypeKey: typeKey || types[0]?.key || '' };
+  // Mandat D-288, rd-4g (RD-4g) : une transcription partielle est toujours signalée, avec sa fin.
+  const partial = partialView(t);
   return (
-    <div className="recordings-transcript" data-transcript={t.version}>
+    <div className="recordings-transcript" data-transcript={t.version} {...(partial ? { 'data-partial': t.partialUntilMs } : {})}>
       <p className="small" data-transcript-header>
         Transcription n° {t.version} — {t.characters} caractères — {formatDateTime(t.createdAt)} par {t.createdBy}
         {t.deletedAt ? ' — supprimée (conservation)' : ''}
+        {partial && (
+          <>
+            {' '}
+            <Badge tone="warning">{partial.badge}</Badge>
+          </>
+        )}
       </p>
+      {partial && (
+        <p className="small" role="note" data-partial-sentence>
+          {partial.sentence}
+        </p>
+      )}
       <details className="small">
         <summary>Détails techniques</summary>
         <p className="transcription-technical">
@@ -483,9 +497,22 @@ export function RecordingCard({
         </ul>
       )}
       {!imported && !rec.audioDeletedAt && <TranscribeStep rec={rec} access={access ?? own} canWrite={canWrite ?? true} captureSeconds={captureSeconds ?? null} showEngine={!compact} onChanged={onChanged} />}
-      {rec.transcripts.map((t) => (
-        <TranscriptPanel key={t.id} transcriptId={t.id} projectId={rec.projectId} recordingId={rec.id} />
-      ))}
+      {rec.transcripts
+        .filter((t) => !t.replacedBy)
+        .map((t) => (
+          <TranscriptPanel key={t.id} transcriptId={t.id} projectId={rec.projectId} recordingId={rec.id} />
+        ))}
+      {/* Mandat D-288, rd-4g : une partielle remplacée par une transcription complète reste lisible, repliée (aucun doublon affiché). */}
+      {rec.transcripts.some((t) => t.replacedBy) && (
+        <details className="small" data-replaced-partials>
+          <summary>{plural(rec.transcripts.filter((t) => t.replacedBy).length, 'transcription partielle remplacée', 'transcriptions partielles remplacées')}</summary>
+          {rec.transcripts
+            .filter((t) => t.replacedBy)
+            .map((t) => (
+              <TranscriptPanel key={t.id} transcriptId={t.id} projectId={rec.projectId} recordingId={rec.id} />
+            ))}
+        </details>
+      )}
       {!compact && <ShareBlock rec={rec} />}
     </li>
   );
