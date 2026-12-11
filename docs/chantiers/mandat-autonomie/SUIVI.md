@@ -580,6 +580,13 @@ appliqué, à confirmer à l'occasion.
 
 **Réponses du propriétaire (2026-12-11, D-310)** : questions 1 à 5 confirmées telles qu'appliquées ; questions 6 à 9 (adresse facultative d'un participant, ligne « réserve levée » au compte rendu, correction d'un compte rendu passé à l'état du jour, rapprochement par titre en changeant d'outil connecté) acceptées, à construire dans une tranche de suite.
 
+### Vague 12 : inscrite le 2026-12-11 (CH-392, CH-393 ; D-310, lancée à la demande du propriétaire)
+
+| Tranche | Geste du chef de projet | Taille |
+|---|---|---|
+| suites-cr | Noter l'adresse d'un participant et l'ajouter aux destinataires ; lire au compte rendu qu'une réserve a été levée ; corriger un compte rendu passé sans changer l'état de ce jour-là | M |
+| x-c-titre | Remplacer un outil connecté sans doublon : premier échange rapproché par le titre | S |
+
 ### Vague 11 : inscrite le 2026-12-11 (CH-385 à CH-391)
 
 | Tranche | Geste du chef de projet | Taille |

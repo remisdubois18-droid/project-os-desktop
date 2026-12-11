@@ -133,6 +133,9 @@
   - **natif-vues** : `NativeEditor.tsx`, `NativeMergePanel.tsx`, `NativeCompare.tsx` (nouveau, `features/documents/`).
   - **jalon-ferme** : `milestone-marks.ts`, `MilestoneWord.tsx`, `TimelineView.tsx`, `tests/e2e/mandat-x-t-s07.spec.ts`.
   - **tablettes-e2e** : `tests/e2e/mandat-l2bis-tablettes.spec.ts`, `recette-tablettes.md` ; aucun fichier de code.
+- **Vague 12 (D-292 ; D-310 Q6 à Q9 ; CH-392, CH-393)** — même règle, partie de la tête du mandat `c265657f6` (PR #15) :
+  - **suites-cr** : contrat `meetings.ts` (ajout seul), migrations réunions, `meetings/service.ts`, `core/meetings/minutes.ts`, `Participants.tsx`, `MinutesPanel.tsx`, `MinutesRegenerateConflicts.tsx`, `send-by-mail/SendByMail.tsx` et `MeetingSends.tsx`, `mandat-l2bis-tablettes.spec.ts` (B1, B2).
+  - **x-c-titre** : `core/connectors/spreadsheet.ts`, `connectors/service.ts`, `core/imports/plan.ts` (ajout seul), `mandat-x-c-connecteurs.test.ts` (S36-b).
 - `docs/CONTRACTS.md` § 8 : écrit par la coordination à chaque changement de contrat.
 
 ## Journal
