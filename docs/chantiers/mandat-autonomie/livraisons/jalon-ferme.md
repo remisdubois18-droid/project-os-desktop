@@ -137,9 +137,14 @@ Non retenu, avec la raison :
 
 ## Passages demandés à la coordination
 
-1. `src/renderer/features/projects/views/use-plan-days.ts`, commentaire d'en-tête, phrase « Pas de lecture hors de l'échelle « par jour »
-   (le composant n'active la lecture que là) » → « Hors de l'échelle « par jour », la lecture n'est demandée que pour le signal des jalons
-   ponctuels, sur la fenêtre de ces jalons (jalon-ferme, CH-390). » Raison : le commentaire est devenu inexact.
+1. `src/renderer/features/projects/views/use-plan-days.ts`, deux commentaires devenus inexacts hors de l'échelle « par jour » :
+   - en-tête, phrase « Pas de lecture hors de l'échelle « par jour » (le composant n'active la lecture que là) ni pour une fenêtre de plus
+     de 1 200 jours. » → « Hors de l'échelle « par jour », le composant ne demande la lecture que pour le signal des jalons ponctuels, sur la
+     fenêtre du premier au dernier jalon dessiné (jalon-ferme, CH-390) ; jamais pour une fenêtre de plus de 1 200 jours. » ;
+   - commentaire de `usePlanDays`, « Jours lus pour la fenêtre dessinée ; `null` tant qu'ils ne sont pas lus, et quand la lecture n'est pas
+     demandée (`enabled` faux). » → « Jours lus pour la fenêtre demandée par le composant (la fenêtre dessinée à l'échelle « par jour », celle
+     des jalons ponctuels dessinés aux autres échelles) ; `null` tant qu'ils ne sont pas lus, et quand la lecture n'est pas demandée
+     (`enabled` faux). »
 2. `src/renderer/features/projects/gantt/GanttView.tsx` (facultatif, décision de la coordination) : signaler le losange d'un jalon posé un
    jour non travaillé avec `!isWorkday(calOf(id), date)` (calendrier déjà résolu de la ligne) et les mots de `milestone-marks.ts`
    (`MILESTONE_OFF_WORD`, suffixe « , jour non travaillé »). Raison : critère 2, la règle y est déjà atteignable sans nouveau calcul.
@@ -155,7 +160,7 @@ Non retenu, avec la raison :
   responsable, sinon ceux de l'équipe : week-end, fermeture, férié — porte le mot « Jour non travaillé » devant son titre, à toutes les
   échelles ; son infobulle le dit aussi (« jalon le 3 mars 2027, jour non travaillé »). C'est la même règle que « Mon travail » (« tombe un
   jour non travaillé ») ; un jour où l'on travaille une demi-journée n'est pas signalé. La date n'est jamais déplacée. Si les jours de
-  travail ne se lisent pas depuis ce poste, rien n'est signalé. »
+  travail ne se lisent pas depuis ce poste, ou si les jalons s'étalent sur plus de 1 200 jours, rien n'est signalé. »
 
 ## Questions pour le propriétaire
 
@@ -165,5 +170,7 @@ décrit ci-dessus.
 ## Limites
 
 - Q12 : aucun poste Windows ni fichier Office réel joué ; vérifié sous Linux (Electron, xvfb).
+- Aux échelles « par semaine » et « par mois », si les jalons dessinés s'étalent sur plus de 1 200 jours (du premier au dernier), la lecture
+  n'est pas demandée (`TimelineView.tsx`, `enabled` faux) : aucun jalon n'est signalé et rien ne le dit.
 - Feuille de route du portefeuille, Gantt et frise imprimée : signal non posé (voir « Autres vues »).
 - Calendrier par lieu (écart 3 de x-t-essais) : hors de cette tranche ; le site fermé est joué comme fermeture de l'équipe.
