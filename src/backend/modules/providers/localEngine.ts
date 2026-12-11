@@ -187,9 +187,15 @@ function spawnWorker(job: Record<string, unknown>, timeoutMs: number, hooks: Loc
       process.removeListener('exit', killOnExit);
       reject(new LocalSttError('spawn_failed', scrubPaths(`Le moteur de transcription n’a pas pu démarrer : ${e.message}`)));
     });
-    // Relance 2 : issue tranchée à la fermeture des flux (`close`, après la dernière ligne lue), pas à la fin du processus
-    // (`exit`, qui peut précéder les dernières lignes) : aucun passage reçu n'est perdu.
-    child.on('close', (code) => {
+    // Relance 2 : issue tranchée une fois la sortie lue en entier : à la fermeture des flux (`close`, après la dernière
+    // ligne), pas à la seule fin du processus (`exit`, qui peut précéder les dernières lignes) ; aucun passage reçu n'est
+    // perdu. `exit` ne tranche que si la sortie est déjà finie (ou n'est pas un flux, comme un enfant simulé).
+    child.on('exit', (code) => {
+      if ((child.stdout as { readableEnded?: boolean } | null)?.readableEnded !== false) finish(code);
+    });
+    child.on('close', (code) => finish(code));
+    function finish(code: number | null) {
+      if (settled) return;
       settled = true;
       clearTimeout(timer);
       process.removeListener('exit', killOnExit);
@@ -199,7 +205,7 @@ function spawnWorker(job: Record<string, unknown>, timeoutMs: number, hooks: Loc
         const err = lastLine.error as { kind?: string; message?: string } | undefined;
         reject(new LocalSttError(err?.kind ?? 'failed', scrubPaths(err?.message ?? 'Transcription locale échouée.')));
       } else reject(new LocalSttError('crashed', scrubPaths(`Le moteur de transcription s’est arrêté sans résultat (code ${code}). ${stderr.join('').slice(-400)}`.trim())));
-    });
+    }
   });
 }
 
