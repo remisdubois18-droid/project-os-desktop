@@ -35,7 +35,7 @@ async function setup() {
   const app = env.makeApp();
   await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'Espace' });
   await app.call('methods.importDefinition', { definition: method() });
-  const p = await app.call('projects.create', { name: 'Refonte', code: 'REF-1', description: 'Le projet modèle', methodKey: 'test.bao18', fields: { objectif: 'Livrer', date_debut: '2026-01-05' } });
+  const p = await app.call('projects.create', { name: 'Refonte', code: 'REF-1', description: 'Le projet modèle', methodKey: 'test.bao18', fields: { objectifs: 'Livrer', date_debut: '2026-01-05' } });
   const projectId = p.id;
   await app.call('phases.plan', { projectId, phaseKey: 'cadrage', plannedEnd: '2026-02-27' });
   const make = (typeKey: string, title: string, extra: Record<string, unknown> = {}) => app.call('items.create', { projectId, typeKey, title, ...extra } as never) as Promise<Item>;
@@ -89,7 +89,7 @@ describe('BAO-18 B : dupliquer un projet géré par une méthode', () => {
     const copy = (await t.app.call('projects.get', { id: r.project!.id })).project;
     const source = (await t.app.call('projects.get', { id: t.projectId })).project;
     expect(copy).toMatchObject({ name: 'Copie de Refonte', code: null, description: 'Le projet modèle', methodKey: 'test.bao18', methodVersion: source.methodVersion, status: 'active' });
-    expect(copy.fields).toMatchObject({ objectif: 'Livrer', date_debut: '2026-01-05' });
+    expect(copy.fields).toMatchObject({ objectifs: 'Livrer', date_debut: '2026-01-05' });
     const items = await t.app.call('items.list', { projectId: copy.id });
     const by = (title: string) => items.find((i) => i.title === title)!;
     expect(items.map((i) => i.title).sort()).toEqual(['Arbitrer', 'Note de cadrage', 'Recenser', 'Rédiger']);

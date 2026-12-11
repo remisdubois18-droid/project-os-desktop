@@ -259,7 +259,8 @@ describe.each(ONZE)('%s : %s → %s', (key, vAvant, vNouv) => {
   it('projet neuf : « Validé avec réserves », réserve et action créées par le déroulé, liées, provenance retrouvée', async () => {
     current = app;
     resetExpectedAccount();
-    const p = await app.call('projects.create', { name: 'Projet neuf', methodKey: key, ...(bibliotheque ? { methodVersion: vNouv } : {}) });
+    // builtin.phases : la version courante est la 1.5.0 depuis l'audit du 2026-12-11 ; l'essai vise la 1.4.0 de ce lot.
+    const p = await app.call('projects.create', { name: 'Projet neuf', methodKey: key, methodVersion: vNouv });
     expect(p.methodVersion).toBe(vNouv); // `builtin.phases` sans version : la plus récente, d'office
     const def = (await app.call('methods.get', { key, version: vNouv })).definition;
     const types = followTypes(def);
@@ -333,13 +334,15 @@ describe.each(ONZE)('%s : %s → %s', (key, vAvant, vNouv) => {
         // Espace créé par une installation d'avant cette tranche : le catalogue des méthodes fournies n'a pas encore la 1.4.0
         // (retirée du catalogue le temps de la création, puis remise ; une version publiée ne se supprime pas de la base).
         const catalogue = BUILTIN_METHODS as MethodDefinition[];
-        const at = catalogue.findIndex((d) => d.key === key && d.version === vNouv);
-        const [retiree] = catalogue.splice(at, 1);
+        // Audit FUN-01 (D-312) : les versions plus récentes que la 1.4.0 (1.5.0) sont retirées de même, puis remises.
+        const plusRecentes = (d: MethodDefinition) => d.key === key && d.version.localeCompare(vNouv, undefined, { numeric: true }) >= 0;
+        const retirees = catalogue.map((d, i) => [d, i] as const).filter(([d]) => plusRecentes(d));
+        for (const [, i] of [...retirees].reverse()) catalogue.splice(i, 1);
         let a = e2.makeApp();
         try {
           await a.call('workspace.create', { directory: join(e2.workspacesDir, 'ws'), name: 'Espace d’avant' });
         } finally {
-          catalogue.splice(at, 0, retiree!);
+          for (const [d, i] of retirees) catalogue.splice(i, 0, d);
         }
         const liste = async () => (await a.call('methods.list')).map((m) => `${m.key}@${m.version}`);
         expect(await liste()).not.toContain(`${key}@${vNouv}`);
@@ -377,7 +380,7 @@ describe('D-295 : une réserve ouverte ne change ni le tableau de bord ni le por
 
   it('même pourcentage avant et après la réserve, au tableau de bord et au portefeuille', async () => {
     const TODAY = '2026-12-08';
-    const p = await app.call('projects.create', { name: 'Avancement fictif', methodKey: 'builtin.phases' });
+    const p = await app.call('projects.create', { name: 'Avancement fictif', methodKey: 'builtin.phases', methodVersion: '1.4.0' });
     expect(p.methodVersion).toBe('1.4.0');
     const def = (await app.call('methods.get', { key: 'builtin.phases', version: '1.4.0' })).definition;
     const a1 = await app.call('items.create', { projectId: p.id, typeKey: 'action', title: 'Action faite' });

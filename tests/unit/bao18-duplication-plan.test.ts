@@ -31,7 +31,7 @@ function input(over: Partial<ProjectCopyInput> = {}): ProjectCopyInput {
   return {
     description: 'Description',
     projectFields: def.projectFields,
-    projectValues: { objectif: 'Livrer', date_debut: '2026-01-05', pilote: 'a1' },
+    projectValues: { objectifs: 'Livrer', date_debut: '2026-01-05', pilote: 'a1' },
     types,
     phases: [
       { key: 'cadrage', plannedEnd: '2026-02-27' },
@@ -127,7 +127,7 @@ describe('dates', () => {
 describe('plan', () => {
   it('fiche : champs saisis, ni calculés ni `reference` (vidés et comptés) ; description reprise', () => {
     const plan = ok(input());
-    expect(plan.projectFields).toEqual({ objectif: 'Livrer', date_debut: '2026-01-05' });
+    expect(plan.projectFields).toEqual({ objectifs: 'Livrer', date_debut: '2026-01-05' });
     expect(plan.skipped.projectRefsCleared).toBe(1);
     expect(plan.description).toBe('Description');
   });

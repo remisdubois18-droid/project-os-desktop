@@ -1,0 +1,65 @@
+/**
+ * Audit du 2026-12-11, FUN-01 et FUN-04, dans l'application assemblée : un projet neuf de la Méthode simple et un de la
+ * Méthode par phases ont un onglet « Risques » (registre et cotation par les échelles d'exemple) ; le projet « par phases »
+ * propose les champs de cadrage qui remplissent la note de cadrage.
+ */
+import { expect, test, type Page } from '@playwright/test';
+import { join } from 'node:path';
+import { launch, sandbox } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
+
+async function nouveauProjet(page: Page, methode: RegExp, nom: string): Promise<void> {
+  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await page.getByRole('radio', { name: methode }).check();
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.getByLabel('Nom du projet').fill(nom);
+  await page.getByRole('button', { name: 'Créer le projet' }).click();
+  await expect(page.getByRole('heading', { name: new RegExp(nom) })).toBeVisible();
+}
+
+async function coterUnRisque(page: Page, titre: string): Promise<void> {
+  await ongletProjet(page, 'Risques', { exact: true });
+  const registre = page.locator('[data-risks="registre"]');
+  await expect(registre).toContainText('Aucun risque');
+  const dialog = page.getByRole('dialog');
+  await page.getByRole('button', { name: 'Nouvel élément : Risque' }).click();
+  await dialog.getByLabel('Titre').fill(titre);
+  await dialog.getByLabel('Probabilité').selectOption({ label: 'Probable' });
+  await dialog.getByLabel('Impact', { exact: true }).selectOption({ label: 'Fort' });
+  await dialog.getByRole('button', { name: 'Créer' }).click();
+  await expect(dialog).toBeHidden();
+  const ligne = registre.locator('tbody tr').first();
+  await expect(ligne).toContainText(titre);
+  await expect(ligne).toContainText('9'); // 3 × 3
+  await expect(ligne).toContainText('Élevé');
+}
+
+test('méthodes fournies : onglet Risques dans les deux méthodes, champs de cadrage dans la Méthode par phases', async () => {
+  const s = sandbox();
+  const { app, page } = await launch(s);
+  try {
+    await page.getByLabel('Nom de l’espace').fill('Audit');
+    await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Audit'));
+    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+
+    await nouveauProjet(page, /Méthode simple/, 'Projet simple');
+    await coterUnRisque(page, 'Retard du prestataire');
+
+    await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
+    await nouveauProjet(page, /Méthode par phases/, 'Projet par phases');
+    await coterUnRisque(page, 'Départ d’un expert');
+
+    // FUN-04 : les champs de cadrage existent sur le projet (ils alimentent la note de cadrage).
+    const champs = await page.evaluate(async () => {
+      const b = (globalThis as unknown as { projectOs: { invoke(m: string, p: unknown): Promise<{ ok: boolean; data: unknown }> } }).projectOs;
+      const projets = (await b.invoke('projects.list', {})).data as { id: string; name: string; methodKey: string; methodVersion: string }[];
+      const p = projets.find((x) => x.name === 'Projet par phases')!;
+      const m = (await b.invoke('methods.get', { key: p.methodKey, version: p.methodVersion })).data as { definition: { projectFields: { key: string }[] } };
+      return m.definition.projectFields.map((f) => f.key);
+    });
+    for (const k of ['contexte', 'besoin', 'objectifs', 'perimetre', 'exclusions', 'parties_prenantes', 'contraintes', 'hypotheses', 'jalons', 'moyens', 'organisation', 'decisions_attendues', 'criteres_reussite'])
+      expect(champs).toContain(k);
+  } finally {
+    await app.close();
+  }
+});
