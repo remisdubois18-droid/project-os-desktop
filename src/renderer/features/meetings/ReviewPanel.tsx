@@ -6,6 +6,11 @@
  * l'enregistrement (jamais inventé : avant la capture, dans une pause, après une interruption, c'est dit tel quel), point, pièce
  * projetée, diapositive et version (empreinte) ; « Lire le passage » ouvre le texte parlé au passage autour de l'instant. Action
  * extraite par l'assistant : la citation retrouvée dans la version citée, sinon « passage non retrouvé ». Lecture seule.
+ *
+ * Mandat D-288, tranche r4-propositions (RD-3b, RD-3d) : les propositions de l'assistant rattachées à la réunion sont rangées
+ * point par point, avec leur nature (action, décision, réserve, question) et la mention « à confirmer » ; Claire accepte, corrige
+ * puis accepte, ou écarte chacune (`proposals.accept`, `proposals.reject`). Une proposition « à confirmer » ne s'accepte qu'après
+ * un second geste qui le confirme. Rien n'entre au registre sans ce geste.
  */
 import { useState, type FormEvent } from 'react';
 import type { MeetingDetail, MeetingProposal, SessionCaptureTiming, SessionLogEntry } from '../../../core/contracts/api/meetings';
@@ -13,15 +18,18 @@ import { findQuote, passageAround, pieceAt, pieceAtMs, proposalInstant, type Cap
 import { durationClock, gapSentence, localClock } from '../../../core/recordings/collection-gaps';
 import { callIfAllowed } from '../../components/permissions';
 import { useQuery } from '../../api/hooks';
-import type { FieldValue } from '../../../core/contracts/entities';
+import type { FieldValue, Item, Proposal } from '../../../core/contracts/entities';
+import { CONFIRM_REASON_LABELS, ASSISTANT_NATURE_LABELS, readAssistantHeader } from '../../../core/providers/assistants';
 import { displayValue } from '../../../core/domain/fields';
 import { findType, findWorkflow } from '../../../core/domain/method-model';
 import { call } from '../../api/client';
 import { FieldInput } from '../../components/FieldInput';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Modal, formatDateTime } from '../../components/ui';
+import type { ProposalAlert } from '../../../core/contracts/api/meetings';
 import { StateBadge } from '../projects/StateBadge';
 import type { ProjectContext } from '../types';
 import { AlertList } from '../projects/AlertList';
+import { proposalAlerts } from '../../../core/meetings/similarity';
 import { useRunner } from './common';
 import { plural } from '../../components/text';
 import { projectWritable } from '../../../core/domain/project-writable';
@@ -140,13 +148,27 @@ export function ProposalSourceLine({ view, onReadPassage }: { view: SourceView; 
   );
 }
 
-function AcceptDialog({ mp, ctx, onClose }: { mp: MeetingProposal; ctx: ProjectContext; onClose: () => void }) {
-  const p = mp.proposal;
+/** Acceptation avec modification : proposition de la réunion (`meetings.acceptProposal`) ou de l'assistant (`proposals.accept`). */
+function AcceptDialog({
+  proposal: p,
+  alerts,
+  ctx,
+  heading,
+  accept,
+  onClose,
+}: {
+  proposal: Proposal;
+  alerts: ProposalAlert[];
+  ctx: ProjectContext;
+  heading: string;
+  accept: (params: { id: string; overrides: { title?: string; fields: Record<string, FieldValue> }; note?: string }) => Promise<{ item: Pick<Item, 'ref'> }>;
+  onClose: () => void;
+}) {
   const type = findType(ctx.method.definition, p.targetTypeKey);
   const [title, setTitle] = useState(p.payload.title);
   const [values, setValues] = useState<Record<string, FieldValue>>(p.payload.fields);
   const [note, setNote] = useState('');
-  const [checked, setChecked] = useState(mp.alerts.length === 0);
+  const [checked, setChecked] = useState(alerts.length === 0);
   const { run, error, busy } = useRunner();
   const issues = new Map((error?.issues ?? []).map((i) => [i.path, i.message]));
 
@@ -160,7 +182,7 @@ function AcceptDialog({ mp, ctx, onClose }: { mp: MeetingProposal; ctx: ProjectC
     }
     const r = await run(
       () =>
-        call('meetings.acceptProposal', {
+        accept({
           id: p.id,
           overrides: { ...(title.trim() !== p.payload.title ? { title } : {}), fields },
           ...(note.trim() ? { note } : {}),
@@ -172,7 +194,7 @@ function AcceptDialog({ mp, ctx, onClose }: { mp: MeetingProposal; ctx: ProjectC
 
   return (
     <Modal
-      title={`Modifier puis accepter — ${type?.label ?? p.targetTypeKey}`}
+      title={`${heading} — ${type?.label ?? p.targetTypeKey}`}
       onClose={onClose}
       wide
       footer={
@@ -185,8 +207,8 @@ function AcceptDialog({ mp, ctx, onClose }: { mp: MeetingProposal; ctx: ProjectC
       }
     >
       <ErrorBanner error={error} />
-      <AlertList alerts={mp.alerts} ctx={ctx} />
-      {mp.alerts.length > 0 && (
+      <AlertList alerts={alerts} ctx={ctx} />
+      {alerts.length > 0 && (
         <label className="checkbox">
           <input type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} />
           J’ai vérifié les alertes ci-dessus
@@ -315,7 +337,9 @@ function PendingCard({ mp, detail, ctx, source, onReadPassage }: { mp: MeetingPr
           </Button>
         </form>
       )}
-      {editing && <AcceptDialog mp={mp} ctx={ctx} onClose={() => setEditing(false)} />}
+      {editing && (
+        <AcceptDialog proposal={p} alerts={mp.alerts} ctx={ctx} heading="Modifier puis accepter" accept={(x) => call('meetings.acceptProposal', x)} onClose={() => setEditing(false)} />
+      )}
     </li>
   );
 }
@@ -323,6 +347,192 @@ function PendingCard({ mp, detail, ctx, source, onReadPassage }: { mp: MeetingPr
 function sourceLine(mp: MeetingProposal, detail: MeetingDetail, source: SourceData | null, onReadPassage?: (recordingId: string, range: PassageRange) => void) {
   const view = source ? proposalSourceView(mp, detail, source) : null;
   return view ? <ProposalSourceLine view={view} {...(onReadPassage ? { onReadPassage } : {})} /> : null;
+}
+
+/* ------------------------------------------------------------- Propositions de l'assistant, point par point (r4) */
+
+/** Groupe de propositions d'un point de l'ordre du jour (ou hors ordre du jour, `title: null`). */
+export interface AssistantGroup {
+  title: string | null;
+  proposals: Proposal[];
+}
+
+/**
+ * Rangement pur des propositions d'assistant de la réunion : un groupe par point de l'ordre du jour (ordre de la réunion), puis
+ * les points nommés qui n'y sont plus (renommés ou retirés depuis), puis « hors ordre du jour ». Ordre de création à l'intérieur.
+ */
+export function groupByPoint(proposals: readonly Proposal[], agenda: readonly { title: string }[]): AssistantGroup[] {
+  const byPoint = new Map<string | null, Proposal[]>();
+  for (const p of [...proposals].sort((a, b) => a.createdAt.localeCompare(b.createdAt))) {
+    const point = readAssistantHeader(p)?.point ?? null;
+    byPoint.set(point, [...(byPoint.get(point) ?? []), p]);
+  }
+  const order = [...agenda.map((a) => a.title), ...[...byPoint.keys()].filter((k): k is string => k !== null && !agenda.some((a) => a.title === k)), null];
+  return [...new Set(order)].filter((t) => byPoint.has(t)).map((title) => ({ title, proposals: byPoint.get(title)! }));
+}
+
+export function AssistantCard({ p, ctx, pending }: { p: Proposal; ctx: ProjectContext; pending: Proposal[] }) {
+  const h = readAssistantHeader(p);
+  // Doublons et contradictions : même règle du noyau que la réunion et l'onglet « Assistants » (propositions en attente de toute origine).
+  const alerts =
+    p.status === 'pending'
+      ? proposalAlerts({ method: ctx.method.definition, targetTypeKey: p.targetTypeKey, title: p.payload.title, items: ctx.items, pendingProposals: pending, selfProposalId: p.id })
+      : [];
+  const reason = h?.confirm ? `${CONFIRM_REASON_LABELS[h.confirm]}${h.keptDate ? `, date retenue « ${h.keptDate} »` : ''}` : null;
+  const type = findType(ctx.method.definition, p.targetTypeKey);
+  const [editing, setEditing] = useState(false);
+  const [rejecting, setRejecting] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [motif, setMotif] = useState('');
+  const { run, error, busy } = useRunner();
+  const writable = projectWritable(ctx.project);
+  const fields = (type?.fields ?? []).filter((f) => p.payload.fields[f.key] !== undefined && p.payload.fields[f.key] !== null);
+  const nature = h ? ASSISTANT_NATURE_LABELS[h.nature] : (type?.label ?? p.targetTypeKey);
+  const accept = async (note?: string) => {
+    const r = await run(() => call('proposals.accept', { id: p.id, ...(note ? { note } : {}) }), (x) => `Proposition acceptée : ${x.item.ref}`);
+    if (r) setConfirming(false);
+  };
+  const result = p.resultItemId ? ctx.items.find((i) => i.id === p.resultItemId) : undefined;
+  return (
+    <li className="meetings-proposal" data-assistant-proposal={p.payload.title} data-confirm={h?.confirm ? 'oui' : 'non'}>
+      <div className="meetings-proposal-head">
+        <Badge tone="info">{nature}</Badge>
+        {reason && p.status === 'pending' && <Badge tone="warning">À confirmer : {reason}</Badge>}
+        {p.status === 'accepted' && <Badge tone="success">Acceptée</Badge>}
+        {p.status === 'rejected' && <Badge tone="warning">Écartée</Badge>}
+        <strong>{p.payload.title}</strong>
+        {result && (
+          <button type="button" className="link-button" onClick={() => ctx.openItem(result.id)}>
+            {result.ref}
+          </button>
+        )}
+      </div>
+      {fields.length > 0 && (
+        <dl className="meetings-fields small">
+          {fields.map((f) => (
+            <div key={f.key}>
+              <dt>{f.label}</dt>
+              <dd>{displayValue(f, p.payload.fields[f.key])}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {h?.nature === 'question' && <p className="small muted">Une question acceptée devient {type ? `un élément « ${type.label} »` : 'un élément'} : y répondre.</p>}
+      {(h ? h.rest : p.sourceExcerpt) && (
+        <blockquote className="meetings-excerpt">
+          <span className="sr-only">Extrait source : </span>
+          {h ? h.rest : p.sourceExcerpt}
+        </blockquote>
+      )}
+      {p.status !== 'pending' && (
+        <div className="small muted">
+          {p.status === 'accepted' ? 'Acceptée' : 'Écartée'} par {p.decidedBy ?? '?'}
+          {p.decidedAt ? ` le ${formatDateTime(p.decidedAt)}` : ''}
+          {p.decisionNote ? ` — ${p.decisionNote}` : ''}
+        </div>
+      )}
+      {p.status === 'pending' && <AlertList alerts={alerts} ctx={ctx} />}
+      <ErrorBanner error={error} />
+      {writable && p.status === 'pending' && !rejecting && !confirming && (
+        <div className="meetings-proposal-tools">
+          <Button variant="primary" size="sm" disabled={busy} onClick={() => (reason || alerts.length > 0 ? setConfirming(true) : void accept())}>
+            Accepter
+          </Button>
+          <Button size="sm" disabled={busy} onClick={() => setEditing(true)}>
+            Corriger puis accepter
+          </Button>
+          <Button size="sm" variant="danger" disabled={busy} onClick={() => setRejecting(true)}>
+            Écarter
+          </Button>
+        </div>
+      )}
+      {confirming && (reason || alerts.length > 0) && p.status === 'pending' && (
+        <div className="comment-box" role="group" aria-label={reason ? 'Confirmation d’un point non décidé' : 'Confirmation de l’acceptation'}>
+          {reason && <p className="small">Ce point n’a pas été arrêté en séance ({reason}). Acceptez-le seulement si vous le confirmez.</p>}
+          {alerts.length > 0 && (
+            <p className="small">
+              {plural(alerts.length, 'alerte signalée', 'alertes signalées')} ci-dessus. L’acceptation créera l’élément officiel : confirmez que vous les avez vérifiées.
+            </p>
+          )}
+          <Button
+            size="sm"
+            variant="primary"
+            disabled={busy}
+            onClick={() =>
+              void accept(
+                [reason ? `Confirmé après la séance (${reason})` : null, alerts.length ? `Acceptée après vérification de ${plural(alerts.length, 'alerte', 'alertes')}` : null].filter(Boolean).join(' ; '),
+              )
+            }
+          >
+            {reason ? 'Je confirme : accepter' : 'J’ai vérifié : accepter'}
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => setConfirming(false)}>
+            Annuler
+          </Button>
+        </div>
+      )}
+      {rejecting && p.status === 'pending' && (
+        <form
+          className="comment-box"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void run(() => call('proposals.reject', { id: p.id, ...(motif.trim() ? { note: motif } : {}) }), 'Proposition écartée').then((r) => r && setRejecting(false));
+          }}
+        >
+          <FormField label="Motif (facultatif)" htmlFor={`meetings-ecart-${p.id}`}>
+            <textarea id={`meetings-ecart-${p.id}`} rows={2} value={motif} onChange={(e) => setMotif(e.target.value)} maxLength={2000} />
+          </FormField>
+          <Button size="sm" variant="danger" type="submit" disabled={busy}>
+            Confirmer l’écart
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => setRejecting(false)}>
+            Annuler
+          </Button>
+        </form>
+      )}
+      {editing && (
+        <AcceptDialog
+          proposal={p}
+          alerts={alerts}
+          ctx={ctx}
+          heading="Corriger puis accepter"
+          accept={(x) => call('proposals.accept', { id: x.id, overrides: x.overrides, ...(x.note ? { note: x.note } : { note: reason ? `Corrigée et confirmée après la séance (${reason})` : 'Corrigée avant acceptation' }) })}
+          onClose={() => setEditing(false)}
+        />
+      )}
+    </li>
+  );
+}
+
+/** Propositions de l'assistant rattachées à la réunion (source « assistant »), lues avec les droits du compte. */
+function AssistantProposals({ detail, ctx }: { detail: MeetingDetail; ctx: ProjectContext }) {
+  const q = useQuery(() => callIfAllowed('proposals.list', { projectId: ctx.project.id, sourceKind: 'ai', sourceId: detail.meeting.id }, ctx.project.id), [detail.meeting.id, ctx.project.id]);
+  // Toutes les propositions en attente du projet (doublons de toute origine, comme l'onglet « Assistants »).
+  const pendingAll = useQuery(() => callIfAllowed('proposals.list', { projectId: ctx.project.id, status: ['pending'] }, ctx.project.id), [ctx.project.id]);
+  const all = q.data ?? [];
+  if (!all.length) return null;
+  const pending = all.filter((p) => p.status === 'pending').length;
+  const confirm = all.filter((p) => p.status === 'pending' && readAssistantHeader(p)?.confirm).length;
+  return (
+    <section className="meetings-block" aria-labelledby="meetings-assistant-h" data-assistant-proposals>
+      <h3 id="meetings-assistant-h">Propositions de l’assistant, point par point ({pending})</h3>
+      <p className="small muted">
+        Chaque proposition garde son extrait et son point. {confirm > 0
+          ? `${plural(confirm, 'proposition à confirmer', 'propositions à confirmer')} : en attente de votre geste, ${confirm > 1 ? 'elles figurent' : 'elle figure'} au compte rendu dans la section des points à confirmer, ou à défaut parmi les propositions en attente avec la mention « à confirmer ».`
+          : ''}
+      </p>
+      {groupByPoint(all, detail.agenda).map((g) => (
+        <div key={g.title ?? ''} className="meetings-block" data-assistant-point={g.title ?? 'hors'}>
+          <h4>{g.title ? `Point « ${g.title} »` : 'Hors ordre du jour'}</h4>
+          <ul className="meetings-proposals">
+            {g.proposals.map((p) => (
+              <AssistantCard key={p.id} p={p} ctx={ctx} pending={pendingAll.data ?? []} />
+            ))}
+          </ul>
+        </div>
+      ))}
+    </section>
+  );
 }
 
 export function ReviewPanel({ detail, ctx, onReadPassage }: { detail: MeetingDetail; ctx: ProjectContext; onReadPassage?: (recordingId: string, range: PassageRange) => void }) {
@@ -344,6 +554,8 @@ export function ReviewPanel({ detail, ctx, onReadPassage }: { detail: MeetingDet
           </ul>
         )}
       </section>
+
+      <AssistantProposals detail={detail} ctx={ctx} />
 
       {processed.length > 0 && (
         <section className="meetings-block" aria-labelledby="meetings-processed-h">

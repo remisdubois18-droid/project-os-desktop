@@ -7,8 +7,9 @@
  * l'utilisateur. Les données envoyées sont exactement ce texte et les consignes ci-dessous, montrés avant l'envoi.
  */
 import { isIsoDate } from '../domain/dates';
-import type { FieldValues } from '../contracts/entities';
-import type { ObjectTypeDef } from '../contracts/method';
+import type { FieldValues, Proposal } from '../contracts/entities';
+import type { MethodDefinition, ObjectTypeDef } from '../contracts/method';
+import { resolveQualityConfig } from '../quality/config';
 import type { AssistantRequest } from './protocols';
 
 export const ASSISTANT_KINDS = ['meeting-actions'] as const;
@@ -28,7 +29,8 @@ export const ASSISTANTS: readonly AssistantDefinition[] = [
   {
     kind: 'meeting-actions',
     label: 'Réunion — actions',
-    description: 'Propose des actions à partir d’un compte rendu : chaque action est une proposition à valider ou rejeter, rien n’est créé sans vous.',
+    description:
+      'Propose, point par point, des actions, décisions, réserves et questions à partir d’un compte rendu : chacune est une proposition à valider, corriger ou écarter ; ce qui n’a pas été décidé arrive « à confirmer » ; rien n’est créé sans vous.',
     dataSent: [
       'le texte du compte rendu que vous saisissez ou collez, ou la transcription que vous choisissez',
       'des consignes fixes (ci-dessous), sans aucune autre donnée du projet',
@@ -89,7 +91,7 @@ export function mergeActions(parts: ParsedActions[]): ParsedActions {
     warnings.push(...p.warnings);
     coded.push(...p.warnings.map((_, j) => p.coded?.[j] ?? GENERIC_WARNING));
     for (const a of p.actions) {
-      const key = a.title.toLowerCase().replace(/\s+/g, ' ').trim();
+      const key = `${a.nature ?? 'action'}|${normalize(a.point ?? '')}|${normalize(a.title)}`;
       if (seen.has(key)) {
         dropped++;
         continue;
@@ -131,6 +133,8 @@ export const ASSISTANT_WARNING_CODES = [
   'etiquette-inconnue',
   'valeurs-non-reprises',
   'refus',
+  'nature-sans-type',
+  'date-retenue',
   'generique',
 ] as const;
 export type AssistantWarningCode = (typeof ASSISTANT_WARNING_CODES)[number];
@@ -179,6 +183,10 @@ export function codedWarningText(w: CodedWarning, parts = 1): string {
       return `${element} : responsable non repris (le type ne déclare pas de champ de responsable) ; titre et valeur montrés à l’envoi seulement, non conservés.`;
     case 'element-sans-titre':
       return `${element} ignoré : aucun titre.`;
+    case 'date-retenue':
+      return `${element} : date remplacée dans le texte, échéance proposée par l’assistant à vérifier ; titre et dates montrés à l’envoi seulement, non conservés.`;
+    case 'nature-sans-type':
+      return `${element} non repris : la méthode du projet ne déclare pas de type pour sa nature ; titre montré à l’envoi seulement, non conservé.`;
     case 'plafond-propositions':
       return w.item ? `${element} ignoré : ${ASSISTANT_MAX_PROPOSALS} propositions au plus par envoi.` : `Une action${of} ignorée : ${ASSISTANT_MAX_PROPOSALS} propositions au plus par envoi ; ${NOT_KEPT_TITLE}`;
     case 'doublons':
@@ -218,11 +226,114 @@ export function padWarningCodes<P extends Pick<ParsedActions, 'warnings' | 'code
 /** Nombre maximal de propositions tirées d'une réponse. */
 export const ASSISTANT_MAX_PROPOSALS = 50;
 
+/* ------------------------------------------- Propositions typées point par point (mandat D-288, r4-propositions) */
+
+/**
+ * Natures des propositions rendues par l'assistant (RD-3b) : action, décision, réserve, question. Chacune devient une
+ * proposition d'un type de la méthode (`natureTypes`) ; rien n'est créé au registre sans le geste d'une personne.
+ */
+export const ASSISTANT_NATURES = ['action', 'decision', 'reserve', 'question'] as const;
+export type AssistantNature = (typeof ASSISTANT_NATURES)[number];
+export const ASSISTANT_NATURE_LABELS: Record<AssistantNature, string> = { action: 'Action', decision: 'Décision', reserve: 'Réserve', question: 'Question' };
+const NATURE_WORDS: Record<AssistantNature, string> = { action: 'action', decision: 'décision', reserve: 'réserve', question: 'question' };
+
+/**
+ * Raison d'une proposition « à confirmer » (RD-3d) : négation, hypothèse ou date remplacée relevées **localement** dans le
+ * texte ; question restée ouverte ; ou signalée par l'assistant lui-même (il peut ajouter de la prudence, jamais en retirer).
+ */
+export const CONFIRM_REASONS = ['negation', 'non-tranche', 'hypothese', 'date-remplacee', 'question', 'citation', 'assistant'] as const;
+export type ConfirmReason = (typeof CONFIRM_REASONS)[number];
+export const CONFIRM_REASON_LABELS: Record<ConfirmReason, string> = {
+  negation: 'négation',
+  'non-tranche': 'non tranché',
+  hypothese: 'hypothèse',
+  'date-remplacee': 'date remplacée',
+  question: 'question ouverte',
+  citation: 'citation non vérifiée',
+  assistant: 'signalé par l’assistant',
+};
+
+/** Minuscules, espaces réduits, apostrophes unifiées. */
+const normalize = (t: string): string => t.toLowerCase().replace(/[’']/g, '’').replace(/\s+/g, ' ').trim();
+
+const L = '(?<!\\p{L})';
+const R = '(?!\\p{L})';
+const DECIDED = '(?:(?:validé|décidé|retenu|arrêté|confirmé|acté|accepté|tranché|approuvé|arbitré)e?s?|prise?s?)';
+const NEGATION = [
+  new RegExp(`${L}(?:non|pas|jamais|plus)\\s+(?:encore\\s+|du\\s+tout\\s+)?(?:été\\s+)?${DECIDED}${R}`, 'iu'),
+  new RegExp(`${L}rien\\s+n[’'](?:est|a\\s+été)\\s+(?:encore\\s+)?${DECIDED}${R}`, 'iu'),
+  new RegExp(`${L}(?:aucune|pas\\s+de)\\s+décision${R}`, 'iu'),
+];
+const HYPOTHESIS = new RegExp(
+  `${L}(?:si|s[’']ils?|sous\\s+réserve|à\\s+condition|au\\s+cas\\s+où|en\\s+cas\\s+d[e’']|éventuellement|peut-être|selon\\s+que|à\\s+supposer|sauf)${R}`,
+  'iu',
+);
+const DAY = '(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)';
+const MONTH = '(?:janvier|février|mars|avril|mai|juin|juillet|août|septembre|octobre|novembre|décembre)';
+const DATE_TOKEN = new RegExp(`${L}(?:${DAY}(?:\\s+\\d{1,2}(?:\\s+${MONTH})?)?|\\d{4}-\\d{2}-\\d{2}|\\d{1,2}/\\d{1,2}(?:/\\d{2,4})?|\\d{1,2}(?:er)?\\s+${MONTH})${R}`, 'giu');
+const PENDING = new RegExp(`${L}(?:en\\s+suspens|à\\s+(?:valider|confirmer|trancher|décider|arbitrer|revoir)|reste\\s+à\\s+(?:valider|confirmer|trancher|décider|arbitrer))${R}`, 'iu');
+const POSTPONED = new RegExp(`${L}(?:reportée?s?|décalée?s?|repoussée?s?|ajournée?s?)\\s+(?:au|à|à\\s+la|jusqu[’']au)${R}`, 'iu');
+const REPLACED = new RegExp(`${L}(?:finalement|plutôt|au\\s+lieu\\s+d[eu’']|remplacée?s?|reportée?s?|décalée?s?|repoussée?s?|avancée?s?|en\\s+fait|non\\s+plus)${R}`, 'iu');
+
+/** Dates citées dans le texte, dans l'ordre. */
+const dateMentions = (text: string): string[] => [...text.matchAll(DATE_TOKEN)].map((m) => m[0]);
+
+const NON = new RegExp(`${L}non${R}`, 'iu');
+/** « Mardi ? Non, jeudi » : un « non » entre deux dates citées remplace la première. */
+function refusedBetweenDates(text: string): boolean {
+  const at = [...text.matchAll(DATE_TOKEN)].map((m) => ({ start: m.index, end: m.index + m[0].length }));
+  return at.slice(1).some((d, i) => NON.test(text.slice(at[i]!.end, d.start)));
+}
+
+/**
+ * Ce qui n'a pas été décidé (RD-3d, règle locale, pure) : `negation` (« lundi non validé »), `non-tranche` (« en suspens »,
+ * « reste à valider », « à revoir »), `hypothese` (« si le budget suit », « sauf avis contraire »), `date-remplacee` (deux dates
+ * au moins et un mot de remplacement ou un « non » entre elles : « mardi, finalement jeudi », « Mardi ? Non, jeudi » ; ou un
+ * report vers une date : « reporté à jeudi »), sinon `null`. Négation : aussi « pas prise », « pas encore arbitré ».
+ * Règle prudente : un faux « à confirmer » se corrige d'un geste ; une décision ferme à tort ne doit pas passer. Qualité réelle
+ * sur des comptes rendus français à qualifier (Q12).
+ */
+export function undecidedReason(text: string): 'negation' | 'non-tranche' | 'hypothese' | 'date-remplacee' | null {
+  if (NEGATION.some((re) => re.test(text))) return 'negation';
+  if (PENDING.test(text)) return 'non-tranche';
+  if (HYPOTHESIS.test(text)) return 'hypothese';
+  const dates = dateMentions(text).length;
+  if ((dates >= 2 && (REPLACED.test(text) || refusedBetweenDates(text))) || (dates >= 1 && POSTPONED.test(text))) return 'date-remplacee';
+  return null;
+}
+
+/** Date remplacée : la dernière date citée (« mardi, finalement jeudi » → « jeudi »), `null` sans remplacement. */
+export function replacedDateKept(text: string): string | null {
+  if (undecidedReason(text) !== 'date-remplacee') return null;
+  return dateMentions(text).at(-1) ?? null;
+}
+
+/** Type de la méthode pour chaque nature (`null` : aucune, la proposition n'est pas créée). */
+export type NatureTypes = Record<AssistantNature, ObjectTypeDef | null>;
+
+/**
+ * Types de la méthode par nature : action et question → type choisi pour les actions (`actionTypeKey`) ; décision → premier
+ * type au trait `decision` ; réserve → type déclaré dans le rôle « Réserves » de « Recette et qualité » (aucun nom codé ici).
+ * Une question devient une action « à confirmer » (y répondre) : choix de la session, réversible.
+ */
+export function natureTypes(def: MethodDefinition, actionTypeKey: string): NatureTypes {
+  const action = def.objectTypes.find((t) => t.key === actionTypeKey) ?? null;
+  const reserveKey = resolveQualityConfig(def).config?.reserves?.typeKey;
+  return {
+    action,
+    decision: def.objectTypes.find((t) => t.traits.includes('decision')) ?? null,
+    reserve: (reserveKey ? def.objectTypes.find((t) => t.key === reserveKey && !t.traits.includes('meeting')) : undefined) ?? null,
+    question: action,
+  };
+}
+
 export const MEETING_ACTIONS_SYSTEM = [
-  'Tu aides à préparer le suivi d’une réunion. À partir du compte rendu fourni, liste les actions à mener.',
+  'Tu aides à préparer le suivi d’une réunion. À partir du compte rendu fourni, relève, point d’ordre du jour par point, les propositions de quatre natures :',
+  'action (tâche à mener), decision (choix arrêté), reserve (réserve ou point bloquant émis), question (question restée ouverte).',
   'Réponds uniquement par un objet JSON de la forme :',
-  '{"actions":[{"title":"…","assignee":"… ou null","due":"AAAA-MM-JJ ou null","excerpt":"passage du compte rendu qui justifie l’action"}]}',
-  'N’invente ni responsable ni échéance absents du texte : mets null. Si aucune action n’apparaît, réponds {"actions":[]}.',
+  '{"points":[{"point":"intitulé du point tel qu’il figure dans le texte, ou null","propositions":[{"nature":"action|decision|reserve|question","title":"…","assignee":"… ou null","due":"AAAA-MM-JJ ou null","excerpt":"passage exact du texte qui la justifie","a_confirmer":false}]}]}',
+  'Mets "a_confirmer": true pour tout ce qui n’a pas été arrêté : une négation (« non validé »), une hypothèse (« si le budget suit »), une date remplacée (« mardi, finalement jeudi » : retiens la dernière date).',
+  'N’invente ni responsable ni échéance absents du texte : mets null. Si rien n’apparaît, réponds {"points":[]}.',
 ].join('\n');
 
 export function meetingActionsRequest(text: string, maxTokens: number): AssistantRequest {
@@ -235,6 +346,20 @@ export interface ProposedAction {
   excerpt: string | null;
   /** Position UTF-16 dans la partie réellement envoyée, calculée localement, jamais crue sur parole. */
   citation?: { part: number; start: number; end: number };
+  /**
+   * Champs de r4-propositions, toujours remplis par `parseMeetingActions` ; facultatifs pour les lectures construites ailleurs
+   * (absents : action ferme, sans point, du type de l'extraction).
+   * Nature rendue par l'assistant (ancien format `actions` : `action`).
+   */
+  nature?: AssistantNature;
+  /** Type de la méthode visé par la proposition. */
+  typeKey?: string;
+  /** Intitulé du point tel que rendu par l'assistant (à ranger localement, `pointOf`), `null` s'il n'en donne pas. */
+  point?: string | null;
+  /** « À confirmer » et sa raison, `null` si ferme. */
+  confirm?: ConfirmReason | null;
+  /** Date remplacée : la date retenue, relevée localement dans le texte (« jeudi »), jamais crue de l'assistant. */
+  keptDate?: string | null;
 }
 
 export interface ParsedActions {
@@ -267,16 +392,60 @@ export function extractJsonObject(text: string): unknown {
 }
 
 const str = (v: unknown, max: number): string | null => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null);
+const isRecord = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+const isNullableString = (v: unknown) => v === undefined || v === null || typeof v === 'string';
+const POINT_KEYS = new Set(['point', 'propositions']);
+const PROPOSAL_KEYS = new Set(['nature', 'title', 'assignee', 'due', 'excerpt', 'a_confirmer']);
+
+interface RawProposal {
+  entry: Record<string, unknown>;
+  nature: AssistantNature;
+  point: string | null;
+  flagged: boolean;
+}
 
 /**
- * Propositions tirées de la réponse, pour le type d'objet visé : titre ; échéance (rôle `due`, champ date) et
- * responsable (rôle `assignee`, champ texte ou personne) seulement si le type les déclare et si la valeur est valide.
- * `null` si la réponse n'est pas exploitable.
+ * Lecture stricte du format par points : toute entorse (clé inconnue, nature hors liste, point non textuel, `a_confirmer` non
+ * booléen, élément qui n'est pas un objet) rend `null` — la réponse entière est refusée, rien n'est lu (relecture : une
+ * réponse hors format ne s'interprète pas à moitié).
  */
-export function parseMeetingActions(text: string, type: ObjectTypeDef, source?: { text: string; part: number }): ParsedActions | null {
+function rawFromPoints(points: unknown): RawProposal[] | null {
+  if (!Array.isArray(points)) return null;
+  const out: RawProposal[] = [];
+  for (const p of points) {
+    if (!isRecord(p) || Object.keys(p).some((k) => !POINT_KEYS.has(k)) || !Array.isArray(p.propositions) || !isNullableString(p.point)) return null;
+    const point = str(p.point, 500)?.replace(/\s+/g, ' ') ?? null;
+    for (const e of p.propositions) {
+      if (!isRecord(e) || Object.keys(e).some((k) => !PROPOSAL_KEYS.has(k))) return null;
+      if (!(ASSISTANT_NATURES as readonly unknown[]).includes(e.nature)) return null;
+      if (e.a_confirmer !== undefined && typeof e.a_confirmer !== 'boolean') return null;
+      if (!isNullableString(e.title) || !isNullableString(e.assignee) || !isNullableString(e.due) || !isNullableString(e.excerpt)) return null;
+      out.push({ entry: e, nature: e.nature as AssistantNature, point, flagged: e.a_confirmer === true });
+    }
+  }
+  return out;
+}
+
+/**
+ * Propositions tirées de la réponse : format par points (`{"points":[…]}`, RD-3b), ou ancien format `{"actions":[…]}` (toutes
+ * des actions, sans point). Pour chaque élément : type de la méthode selon sa nature (`types`, ou un seul type pour toutes les
+ * natures) ; échéance (rôle `due`, champ date) et responsable (rôle `assignee`, champ texte ou personne) seulement si ce type
+ * les déclare et si la valeur est valide ; « à confirmer » par les règles locales (`undecidedReason`, sur la citation et le
+ * titre), par la nature question ou par l'assistant. `null` si la réponse n'est pas exploitable (rien n'est lu).
+ */
+export function parseMeetingActions(text: string, types: ObjectTypeDef | NatureTypes, source?: { text: string; part: number }): ParsedActions | null {
   const json = extractJsonObject(text);
-  if (!json || typeof json !== 'object' || !Array.isArray((json as { actions?: unknown }).actions)) return null;
-  const raw = (json as { actions: unknown[] }).actions;
+  if (!isRecord(json)) return null;
+  let raw: RawProposal[] | null;
+  const pointsFormat = 'points' in json;
+  if (pointsFormat) {
+    if (Object.keys(json).length !== 1) return null;
+    raw = rawFromPoints(json.points);
+  } else if (Array.isArray(json.actions)) {
+    raw = json.actions.map((e) => ({ entry: isRecord(e) ? e : {}, nature: 'action' as const, point: null, flagged: false }));
+  } else raw = null;
+  if (!raw) return null;
+  const typeFor = (n: AssistantNature): ObjectTypeDef | null => ('fields' in types ? (types as ObjectTypeDef) : (types as NatureTypes)[n]);
   const warnings: string[] = [];
   const coded: CodedWarning[] = [];
   /** Texte (réponse de l'appel) et forme codée (trace), toujours ensemble. */
@@ -285,20 +454,24 @@ export function parseMeetingActions(text: string, type: ObjectTypeDef, source?: 
     coded.push(form);
   };
   const part = source?.part;
-  const dueField = type.roles?.due ? type.fields.find((f) => f.key === type.roles!.due && f.type === 'date') : undefined;
-  const assigneeField = type.roles?.assignee ? type.fields.find((f) => f.key === type.roles!.assignee && (f.type === 'text' || f.type === 'person')) : undefined;
   const actions: ProposedAction[] = [];
-  raw.forEach((entry, i) => {
-    const e = entry && typeof entry === 'object' ? (entry as Record<string, unknown>) : {};
+  raw.forEach(({ entry: e, nature, point, flagged }, i) => {
     const title = str(e.title, 500);
     if (!title) {
       warn(`Élément ${i + 1} ignoré : aucun titre.`, { code: 'element-sans-titre', part, item: i + 1 });
+      return;
+    }
+    const type = typeFor(nature);
+    if (!type) {
+      warn(`« ${title} » : ${NATURE_WORDS[nature]} non reprise : la méthode du projet ne déclare pas de type de ${NATURE_WORDS[nature]}.`, { code: 'nature-sans-type', part, item: i + 1 });
       return;
     }
     if (actions.length >= ASSISTANT_MAX_PROPOSALS) {
       warn(`Élément ${i + 1} ignoré : ${ASSISTANT_MAX_PROPOSALS} propositions au plus par envoi.`, { code: 'plafond-propositions', part, item: i + 1 });
       return;
     }
+    const dueField = type.roles?.due ? type.fields.find((f) => f.key === type.roles!.due && f.type === 'date') : undefined;
+    const assigneeField = type.roles?.assignee ? type.fields.find((f) => f.key === type.roles!.assignee && (f.type === 'text' || f.type === 'person')) : undefined;
     const fields: FieldValues = {};
     const due = str(e.due, 10);
     if (due) {
@@ -312,6 +485,7 @@ export function parseMeetingActions(text: string, type: ObjectTypeDef, source?: 
       else fields[assigneeField.key] = assignee;
     }
     let excerpt = str(e.excerpt, 2000);
+    const claimed = excerpt;
     let citation: ProposedAction['citation'];
     if (source) {
       const start = excerpt ? source.text.indexOf(excerpt) : -1;
@@ -322,7 +496,98 @@ export function parseMeetingActions(text: string, type: ObjectTypeDef, source?: 
         citation = { part: source.part, start, end: start + excerpt!.length };
       }
     }
-    actions.push({ title, fields, excerpt, ...(citation ? { citation } : {}) });
+    // Règles locales sur les lignes entières du texte envoyé qui portent la citation (une citation tronquée par l'assistant ne
+    // masque pas « non validée » plus loin sur la ligne), sur la citation annoncée et sur le titre ; l'assistant ne retire jamais
+    // un « à confirmer ». Format par points : une décision ou une réserve sans citation vérifiée est « à confirmer ».
+    const lines = citation && source ? linesAround(source.text, citation.start, citation.end) : '';
+    const local = undecidedReason(`${lines}\n${claimed ?? ''}\n${title}`);
+    const unverified = pointsFormat && !!source && !citation && (nature === 'decision' || nature === 'reserve');
+    const confirm: ConfirmReason | null = local ?? (nature === 'question' ? 'question' : unverified ? 'citation' : flagged ? 'assistant' : null);
+    // Date remplacée : la date retenue est relevée dans le texte (ligne de la citation, sinon citation annoncée, sinon titre) ;
+    // une échéance rendue par l'assistant n'est pas vérifiable contre elle : elle est signalée, à revoir avant d'accepter.
+    const keptDate = confirm === 'date-remplacee' ? (replacedDateKept(lines) ?? replacedDateKept(claimed ?? '') ?? replacedDateKept(title)) : null;
+    if (keptDate && due && Object.values(fields).includes(due) && due !== keptDate) {
+      warn(`« ${title} » : date remplacée dans le texte, date retenue « ${keptDate} » ; échéance « ${due} » proposée par l’assistant, à vérifier avant d’accepter.`, { code: 'date-retenue', part, item: i + 1 });
+    }
+    // Ancien format : aucune nature, aucun point, type de l'extraction (champs absents, lus par défaut) ; « à confirmer » s'il y a lieu.
+    const extra = keptDate ? { keptDate } : {};
+    const typed = pointsFormat ? { nature, typeKey: type.key, point, confirm, ...extra } : confirm ? { confirm, ...extra } : {};
+    actions.push({ title, fields, excerpt, ...(citation ? { citation } : {}), ...typed });
   });
   return { actions, warnings, coded };
+}
+
+/** Lignes entières du texte qui contiennent `start..end`. */
+function linesAround(text: string, start: number, end: number): string {
+  const from = text.lastIndexOf('\n', start - 1) + 1;
+  const to = text.indexOf('\n', end);
+  return text.slice(from, to < 0 ? text.length : to);
+}
+
+/** Intitulé sans numérotation ni préfixe « Point n » (« 2. Budget », « Point 3 : Formation » → « budget », « formation »). */
+const bareTitle = (t: string): string => normalize(t.replace(/^\s*(?:point\s+)?\d+\s*[.):\-–—]?\s*/iu, '').replace(/^[«"“\s]+|[»"”\s]+$/gu, ''));
+
+/**
+ * Point d'origine d'une proposition (règle locale, pure ; aucun intitulé de l'ordre du jour n'est envoyé à l'assistant) :
+ * l'intitulé rendu par l'assistant s'il désigne un point de la réunion (numérotation et casse ignorées) ; sinon le dernier point
+ * dont l'intitulé ouvre une ligne du texte envoyé avant la citation ; sinon `null` (hors ordre du jour).
+ */
+export function pointOf(label: string | null, agenda: readonly string[], sourceText: string, citationStart: number): string | null {
+  if (label) {
+    const wanted = bareTitle(label);
+    const hit = agenda.find((t) => bareTitle(t) === wanted);
+    if (hit) return hit;
+  }
+  if (citationStart < 0) return null;
+  let best: { title: string; at: number } | null = null;
+  const before = sourceText.slice(0, citationStart);
+  let offset = 0;
+  for (const line of before.split('\n')) {
+    const wanted = bareTitle(line);
+    const hit = wanted ? agenda.find((t) => bareTitle(t) === wanted) : undefined;
+    if (hit && (!best || offset >= best.at)) best = { title: hit, at: offset };
+    offset += line.length + 1;
+  }
+  return best?.title ?? null;
+}
+
+/**
+ * Ligne de provenance gardée en tête de l'extrait source de la proposition, écrite par Project OS seul (jamais par
+ * l'assistant) : « Point « Budget » · Décision · à confirmer (négation) », « Hors ordre du jour · Question · … ». `null` pour
+ * une action ferme sans point (extrait inchangé, comme avant la tranche).
+ */
+export function assistantHeader(h: {
+  nature?: AssistantNature | undefined;
+  point?: string | null | undefined;
+  confirm?: ConfirmReason | null | undefined;
+  keptDate?: string | null | undefined;
+}): string | null {
+  const nature = h.nature ?? 'action';
+  if (nature === 'action' && !h.point && !h.confirm) return null;
+  const where = h.point ? `Point « ${h.point.replace(/\s+/g, ' ').trim()} »` : 'Hors ordre du jour';
+  const kept = h.confirm === 'date-remplacee' && h.keptDate ? ` · date retenue « ${h.keptDate} »` : '';
+  return `${where} · ${ASSISTANT_NATURE_LABELS[nature]}${h.confirm ? ` · à confirmer (${CONFIRM_REASON_LABELS[h.confirm]})` : ''}${kept}`;
+}
+
+const HEADER = new RegExp(
+  `^(?:Point « (.+) »|Hors ordre du jour) · (${Object.values(ASSISTANT_NATURE_LABELS).join('|')})(?: · à confirmer \\((${Object.values(CONFIRM_REASON_LABELS).join('|')})\\))?(?: · date retenue « ([^«»\\n]{1,40}) »)?$`,
+  'u',
+);
+
+/**
+ * Provenance relue d'une proposition d'assistant (source `ai` seulement : une note de réunion qui l'imite n'est pas lue). Garantie
+ * limitée : `proposals.create` accepte une source libre, un appel direct de l'interface avec la source `ai` serait relu ;
+ * l'assistant lui-même ne peut pas forger la ligne (point tiré de l'ordre du jour local, extrait après le premier saut de ligne).
+ */
+export function readAssistantHeader(
+  p: Pick<Proposal, 'sourceKind' | 'sourceExcerpt'>,
+): { nature: AssistantNature; point: string | null; confirm: ConfirmReason | null; keptDate: string | null; rest: string } | null {
+  if (p.sourceKind !== 'ai' || !p.sourceExcerpt) return null;
+  const nl = p.sourceExcerpt.indexOf('\n');
+  const first = nl < 0 ? p.sourceExcerpt : p.sourceExcerpt.slice(0, nl);
+  const m = HEADER.exec(first);
+  if (!m) return null;
+  const nature = (Object.keys(ASSISTANT_NATURE_LABELS) as AssistantNature[]).find((k) => ASSISTANT_NATURE_LABELS[k] === m[2])!;
+  const confirm = m[3] ? (Object.keys(CONFIRM_REASON_LABELS) as ConfirmReason[]).find((k) => CONFIRM_REASON_LABELS[k] === m[3])! : null;
+  return { nature, point: m[1] ?? null, confirm, keptDate: confirm === 'date-remplacee' ? (m[4] ?? null) : null, rest: nl < 0 ? '' : p.sourceExcerpt.slice(nl + 1) };
 }

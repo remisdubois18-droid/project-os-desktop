@@ -10,6 +10,7 @@ import type { MethodDefinition } from '../contracts/method';
 import { formatDateFr, isIsoDate } from '../domain/dates';
 import { displayValue } from '../domain/fields';
 import { findState, findType, findWorkflow, roleField, roleValue } from '../domain/method-model';
+import { CONFIRM_REASON_LABELS, ASSISTANT_NATURE_LABELS, readAssistantHeader } from '../providers/assistants';
 import {
   AI_SUMMARY_SECTION_KEY,
   AI_SUMMARY_SECTION_TITLE,
@@ -61,6 +62,23 @@ export const NO_SPOKEN_SOURCE_MENTION =
 /** Mention des propositions faites par un assistant : jamais la citation technique qui les accompagne. */
 const ASSISTANT_MENTION = 'proposée par un assistant';
 const byAssistant = (p: Proposal) => p.sourceKind === 'ai';
+
+/**
+ * Mandat D-288, r4-propositions (RD-3d) : proposition d'assistant en attente marquée « à confirmer » (négation, hypothèse, date
+ * remplacée, question ouverte) : elle va dans la section des points à confirmer quand le type de réunion en a une, jamais
+ * parmi les propositions fermes. Acceptée ou écartée par une personne, elle suit le sort commun.
+ */
+const toConfirm = (p: Proposal) => p.status === 'pending' && !!readAssistantHeader(p)?.confirm;
+
+/** « — à confirmer (négation), point « Budget » » pour une proposition d'assistant à confirmer ; vide sinon. */
+function confirmMention(p: Proposal): string {
+  const h = readAssistantHeader(p);
+  if (!h?.confirm) return '';
+  return ` — à confirmer (${CONFIRM_REASON_LABELS[h.confirm]}${h.keptDate ? `, date retenue « ${h.keptDate} »` : ''})${h.point ? `, point « ${h.point} »` : ''}`;
+}
+
+/** Libellé entre crochets : celui du type de la méthode, sauf une question (elle vise un type d'action : « Question »). */
+const labelOf = (p: Proposal, typeLabel: (key: string) => string): string => (readAssistantHeader(p)?.nature === 'question' ? ASSISTANT_NATURE_LABELS.question : typeLabel(p.targetTypeKey));
 
 /** Classement du texte parlé de l'entrée, ou `null` sans texte parlé. */
 export function spokenClassification(input: MinutesInput): ClassifiedSpoken | null {
@@ -190,8 +208,11 @@ function sectionBody(section: MinutesSectionConfig, input: MinutesInput): string
         .join('\n');
     case 'pending':
       return input.proposals
-        .filter((p) => p.status === 'pending')
-        .map((p) => `- [${typeLabel(p.targetTypeKey)}] ${p.payload.title}${keyFacts(method, p.targetTypeKey, p.payload.fields)}${byAssistant(p) ? ` — ${ASSISTANT_MENTION}, à vérifier` : p.sourceExcerpt ? `\n  Extrait : « ${p.sourceExcerpt.trim()} »` : ''}`)
+        .filter((p) => p.status === 'pending' && !(hasUncertain && toConfirm(p)))
+        .map(
+          (p) =>
+            `- [${labelOf(p, typeLabel)}] ${p.payload.title}${keyFacts(method, p.targetTypeKey, p.payload.fields)}${confirmMention(p)}${byAssistant(p) ? ` — ${ASSISTANT_MENTION}${toConfirm(p) ? '' : ', à vérifier'}` : p.sourceExcerpt ? `\n  Extrait : « ${p.sourceExcerpt.trim()} »` : ''}`,
+        )
         .join('\n');
     case 'rejected':
       return input.proposals
@@ -200,10 +221,11 @@ function sectionBody(section: MinutesSectionConfig, input: MinutesInput): string
         .join('\n');
     case 'uncertain': {
       const spoken = spokenClassification(input);
-      return agenda
+      const points = agenda
         .filter((p) => p.uncertain)
-        .map((p) => `- ${p.title}${p.notes.trim() ? `\n${indent(p.notes)}` : ''}${spoken?.byPoint.has(p.id) ? `\n${indent(spokenBlock(spoken.byPoint.get(p.id)!))}` : ''}`)
-        .join('\n');
+        .map((p) => `- ${p.title}${p.notes.trim() ? `\n${indent(p.notes)}` : ''}${spoken?.byPoint.has(p.id) ? `\n${indent(spokenBlock(spoken.byPoint.get(p.id)!))}` : ''}`);
+      const proposed = input.proposals.filter(toConfirm).map((p) => `- [${labelOf(p, typeLabel)}] ${p.payload.title}${keyFacts(method, p.targetTypeKey, p.payload.fields)}${confirmMention(p)} — ${ASSISTANT_MENTION}`);
+      return [...points, ...proposed].join('\n');
     }
     case 'free':
       return '';

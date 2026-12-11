@@ -20,6 +20,7 @@ import { consentAssistants } from '../../../core/providers/consent';
 import { ProjectAssistantPanel } from './ProjectAssistantPanel';
 import { plural } from '../../components/text';
 import { localFirst } from '../../../core/providers/local-first';
+import { CONFIRM_REASON_LABELS, readAssistantHeader } from '../../../core/providers/assistants';
 
 /** Alertes de doublon et de contradiction du noyau (même fonction que l'écran de la réunion), sans rien écrire. */
 export function assistantProposalAlerts(p: Proposal, ctx: ProjectContext, pending: Proposal[]): ProposalAlert[] {
@@ -61,9 +62,13 @@ export function MeetingActionsConnections({ configs }: { configs: readonly Provi
   );
 }
 
-/** « Valider » en un clic sans alerte ; avec alerte, il faut confirmer « J'ai vérifié : accepter » (comme la réunion). */
+/**
+ * « Valider » en un clic sans alerte ; avec alerte, il faut confirmer « J'ai vérifié : accepter » (comme la réunion). Mandat D-288,
+ * r4-propositions : une proposition « à confirmer » (`toConfirm`, sa raison) demande toujours le second geste « Je confirme : accepter ».
+ */
 export function ValidationControls({
   alerts,
+  toConfirm,
   confirming,
   busy,
   onValidate,
@@ -72,6 +77,8 @@ export function ValidationControls({
   onReject,
 }: {
   alerts: number;
+  /** Raison « à confirmer » de la proposition (r4-propositions), absente si elle est ferme. */
+  toConfirm?: string | null | undefined;
   confirming: boolean;
   busy: boolean;
   onValidate: () => void;
@@ -82,11 +89,14 @@ export function ValidationControls({
   if (confirming) {
     return (
       <div className="providers-actions" role="group" aria-label="Confirmation de la validation">
-        <p className="small">
-          {alerts} {alerts > 1 ? 'alertes signalées' : 'alerte signalée'} ci-dessus. La validation créera l’élément officiel : confirmez que vous les avez vérifiées.
-        </p>
+        {toConfirm && <p className="small">Ce point n’a pas été arrêté en séance ({toConfirm}). Validez-le seulement si vous le confirmez.</p>}
+        {alerts > 0 && (
+          <p className="small">
+            {alerts} {alerts > 1 ? 'alertes signalées' : 'alerte signalée'} ci-dessus. La validation créera l’élément officiel : confirmez que vous les avez vérifiées.
+          </p>
+        )}
         <Button size="sm" variant="primary" disabled={busy} onClick={onConfirm}>
-          J’ai vérifié : accepter
+          {toConfirm ? 'Je confirme : accepter' : 'J’ai vérifié : accepter'}
         </Button>
         <Button size="sm" onClick={onCancel}>
           Annuler
@@ -96,7 +106,7 @@ export function ValidationControls({
   }
   return (
     <div className="providers-actions">
-      <Button size="sm" variant="primary" disabled={busy} onClick={alerts > 0 ? onValidate : onConfirm}>
+      <Button size="sm" variant="primary" disabled={busy} onClick={alerts > 0 || toConfirm ? onValidate : onConfirm}>
         Valider
       </Button>
       <Button size="sm" disabled={busy} onClick={onReject}>
@@ -110,6 +120,8 @@ export function ProposalCard({ p, ctx, onDone, pending = [] }: { p: Proposal; ct
   const [error, setError] = useState<ApiError | null>(null);
   const [confirming, setConfirming] = useState(false);
   const alerts = assistantProposalAlerts(p, ctx, pending);
+  const header = readAssistantHeader(p);
+  const toConfirm = header?.confirm ? `${CONFIRM_REASON_LABELS[header.confirm]}${header.keptDate ? `, date retenue « ${header.keptDate} »` : ''}` : null;
   const type = ctx.method.definition.objectTypes.find((t) => t.key === p.targetTypeKey);
   const fields = Object.entries(p.payload.fields).filter(([, v]) => v !== null && v !== '');
   const act = async (fn: () => Promise<unknown>) => {
@@ -124,7 +136,7 @@ export function ProposalCard({ p, ctx, onDone, pending = [] }: { p: Proposal; ct
   return (
     <li className="providers-proposal" data-proposal={p.payload.title}>
       <div>
-        <strong>{p.payload.title}</strong> <Badge tone="warning">À valider</Badge>
+        <strong>{p.payload.title}</strong> <Badge tone="warning">{toConfirm ? `À confirmer : ${toConfirm}` : 'À valider'}</Badge>
         <div className="small muted">
           {type?.label ?? p.targetTypeKey}
           {fields.map(([k, v]) => ` · ${type?.fields.find((f) => f.key === k)?.label ?? k} : ${Array.isArray(v) ? v.join(', ') : String(v)}`)}
@@ -135,11 +147,15 @@ export function ProposalCard({ p, ctx, onDone, pending = [] }: { p: Proposal; ct
       <ErrorBanner error={error} />
       <ValidationControls
         alerts={alerts.length}
+        toConfirm={toConfirm}
         confirming={confirming}
         busy={false}
         onValidate={() => setConfirming(true)}
         onConfirm={() =>
-          act(() => call('proposals.accept', { id: p.id, ...(alerts.length > 0 ? { note: `Acceptée après vérification de ${plural(alerts.length, 'alerte', 'alertes')}` } : {}) }))
+          act(() => {
+            const note = [toConfirm ? `Confirmé après la séance (${toConfirm})` : null, alerts.length > 0 ? `Acceptée après vérification de ${plural(alerts.length, 'alerte', 'alertes')}` : null].filter(Boolean).join(' ; ');
+            return call('proposals.accept', { id: p.id, ...(note ? { note } : {}) });
+          })
         }
         onCancel={() => setConfirming(false)}
         onReject={() => act(() => call('proposals.reject', { id: p.id, note: 'Rejetée depuis l’onglet Assistants' }))}
