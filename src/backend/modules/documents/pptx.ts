@@ -20,7 +20,7 @@ import { DrawingRenderer, drawingParagraphTexts, inspectDrawingPart } from '../.
 import { readPresentationMarkers, stripMarkers, stripPartMarkers } from '../../../core/documents/pptx-divergence';
 import type { ReadControl } from '../../../core/documents/wordml';
 import type { DocumentFormatAdapter } from './adapters';
-import { anonymizedCopy, checkMainType, entryByPartName, ooxmlMetadataParts, encodeLike, identifyingOf, invalidPackage, ooxmlXmlParts, packageParts, packageRemarks, parsePart as parseEntry, readEntries as readPackage, replaceInPart, unreadableParts, writeEntries as writePackage, type Entry } from './package';
+import { anonymizedCopy, checkMainType, decodeXmlPart, encodeXmlPart, PACKAGE_EXPANDED_MAX_BYTES, entryByPartName, ooxmlMetadataParts, encodeLike, identifyingOf, invalidPackage, ooxmlXmlParts, packageParts, packageRemarks, parsePart as parseEntry, readEntries as readPackage, replaceInPart, unreadableParts, writeEntries as writePackage, type Entry } from './package';
 
 const CONTENT_TYPES = '[Content_Types].xml';
 const PRESENTATION = 'ppt/presentation.xml';
@@ -520,6 +520,18 @@ function orderPlan(entries: Entry[], order: readonly string[]): SlideOrderPlan {
   }
 }
 
+/**
+ * Diapositive recopiée à l'octet, sauf son identifiant de création PowerPoint (`p14:creationId`, s'il existe), tiré de nouveau : deux
+ * diapositives ne portent pas le même.
+ */
+function freshCreationId(e: Entry): Buffer {
+  const d = decodeXmlPart(e.data);
+  if ('error' in d || !/<p14:creationId\b/.test(d.text)) return e.data;
+  // Remplacement dans le texte (et non par réécriture du XML analysé) : tout le reste de la diapositive reste à l'octet.
+  const text = d.text.replace(/(<p14:creationId\b[^>]*?\bval=")\d*(")/g, (_m, a: string, b: string) => `${a}${randomBytes(4).readUInt32BE(0) || 1}${b}`);
+  return encodeXmlPart(text, d.encoding, d.bom);
+}
+
 /** Parties atteintes depuis la racine du paquet par les relations internes (règle de l'OPC). */
 function reachableParts(entries: Entry[]): Set<string> {
   const seen = new Set<string>();
@@ -567,9 +579,10 @@ function restructureSlides(entries: Entry[], plan: SlideOrderPlan): Entry[] {
   }
   const out = new Map(entries.map((e) => [e.name, e]));
   const lower = new Set(entries.map((e) => e.name.toLowerCase()));
+  // Nom neuf : ni la partie ni une partie `_rels` (même orpheline) de ce nom n'existent.
   const fresh = (prefix: string) => {
     let n = 1;
-    while (lower.has(`${prefix}${n}.xml`.toLowerCase())) n++;
+    while (lower.has(`${prefix}${n}.xml`.toLowerCase()) || lower.has(relsNameOf(`${prefix}${n}.xml`).toLowerCase())) n++;
     lower.add(`${prefix}${n}.xml`.toLowerCase());
     return `${prefix}${n}.xml`;
   };
@@ -611,16 +624,23 @@ function restructureSlides(entries: Entry[], plan: SlideOrderPlan): Entry[] {
       finalIds.push(original);
       continue;
     }
-    const slideName = fresh('ppt/slides/slide');
+    // La copie est rangée dans le dossier de son original : ses relations recopiées (cibles relatives) restent justes.
     const src = slides.find((s) => s.part === o.part)!;
-    out.set(slideName, { name: slideName, data: src.entry.data });
+    const slideName = fresh(`${o.part.slice(0, o.part.lastIndexOf('/') + 1)}slide`);
+    out.set(slideName, { name: slideName, data: freshCreationId(src.entry) });
     declare(slideName, o.part, SLIDE_TYPE);
     const srcRels = entryByPartName(entries, relsNameOf(o.part));
     if (srcRels) {
       const rels = parsePart(srcRels);
-      for (const r of elements(rootElement(rels), 'Relationship')) {
-        if (!/\/notesSlide$/.test(attr(r, 'Type') ?? '') || !src.notes) continue;
-        const notesName = fresh('ppt/notesSlides/notesSlide');
+      const relsRoot = rootElement(rels);
+      for (const r of elements(relsRoot, 'Relationship')) {
+        if (!/\/notesSlide$/.test(attr(r, 'Type') ?? '')) continue;
+        // Relation de notes sans partie : la copie ne la garde pas (elle viserait les notes d'une autre diapositive).
+        if (!src.notes) {
+          relsRoot.children = relsRoot.children.filter((c) => c !== r);
+          continue;
+        }
+        const notesName = fresh(`${src.notes.name.slice(0, src.notes.name.lastIndexOf('/') + 1)}notesSlide`);
         out.set(notesName, { name: notesName, data: src.notes.data });
         declare(notesName, src.notes.name, NOTES_TYPE);
         const notesRelsEntry = entryByPartName(entries, relsNameOf(src.notes.name));
@@ -686,8 +706,11 @@ function restructureSlides(entries: Entry[], plan: SlideOrderPlan): Entry[] {
   const after = reachableParts(list);
   const dropped = new Set([...before].filter((p) => !after.has(p)));
   const droppedRels = new Set([...dropped].map(relsNameOf));
-  typesRoot.children = typesRoot.children.filter((c) => !(c.type === 'element' && c.name === 'Override' && dropped.has((attr(c, 'PartName') ?? '').replace(/^\//, ''))));
+  const droppedLower = new Set([...dropped].map((p) => p.toLowerCase()));
+  typesRoot.children = typesRoot.children.filter((c) => !(c.type === 'element' && c.name === 'Override' && droppedLower.has((attr(c, 'PartName') ?? '').replace(/^\//, '').toLowerCase())));
   list = list.filter((e) => !dropped.has(e.name) && !droppedRels.has(e.name));
+  // Paquet produit borné comme un paquet lu (une copie répétée d'une grosse diapositive ne passe pas).
+  if (list.reduce((n, e) => n + e.data.length, 0) > PACKAGE_EXPANDED_MAX_BYTES) throw refuse('la présentation obtenue dépasserait la taille admise');
   const typesEntry = entryByPartName(entries, CONTENT_TYPES)!;
   return list.map((e) => (e.name === CONTENT_TYPES ? { name: e.name, data: encodeLike(typesEntry, serializeXml(types)) } : e));
 }
