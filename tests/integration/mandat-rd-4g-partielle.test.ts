@@ -14,6 +14,7 @@ import type { AccessPermission } from '../../src/core/contracts/api/access';
 import { authorizationSinces, decodeRecordingShareEnvelope } from '../../src/core/contracts/api/recordingShares';
 import { LOCAL_STT_SAMPLE_RATE } from '../../src/core/providers/localStt';
 import { encodeWavPcm16Mono } from '../../src/core/recordings/wav';
+import { startSimulatedAssistantServer } from '../helpers/simulated/assistant-server';
 
 let root: string;
 let app: BackendApp;
@@ -288,9 +289,62 @@ describe('RD-4g — relance complète, correction, droits', () => {
     expect(p).toMatchObject({ partialUntilMs: 6 * MIN });
     const d = await app.call('recordings.transcript', { id: p!.id });
     await expect(app.call('recordings.correctTranscript', { transcriptId: p!.id, segments: d.segments.map((s, index) => ({ index, text: s.text })) })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    // Relance 2 : une transcription lancée par Claire ne s'annule pas depuis le compte de Marie Martin ; seule Claire l'arrête.
     await app.call('access.selectAccount', { accountId: owner.id });
-    expect(await transcripts(rec.id)).toHaveLength(1);
-    void engine;
+    stub({ passages: 10, stopAfter: 3, stop: 'hang' });
+    const run = settle(start(rec, engine));
+    await waitPassages(rec.id, 3, 10);
+    await app.call('access.selectAccount', { accountId: reader.id });
+    await expect(app.call('recordings.cancelTranscription', { recordingId: rec.id })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await app.call('access.selectAccount', { accountId: owner.id });
+    expect(await app.call('recordings.cancelTranscription', { recordingId: rec.id })).toEqual({ cancelled: true });
+    const r = await run;
+    expect(r.ok ? null : r.e.details).toMatchObject({ partialVersion: 2, partialUntilMs: 9 * MIN });
+    expect((await transcripts(rec.id)).map((t) => [t.version, t.replacedBy ?? null])).toEqual([
+      [1, 2],
+      [2, null],
+    ]);
+  }, 30000);
+});
+
+describe('RD-4g relance 2 — deux annulations successives', () => {
+  it('la seconde va moins loin : rien de nouveau n’est gardé, la première reste seule et le message le dit', async () => {
+    const { rec, engine } = await setup();
+    stub({ passages: 10, stopAfter: 4, stop: 'crash' });
+    await settle(start(rec, engine));
+    stub({ passages: 10, stopAfter: 2, stop: 'hang' });
+    const run = settle(start(rec, engine));
+    await waitPassages(rec.id, 2, 10);
+    await app.call('recordings.cancelTranscription', { recordingId: rec.id });
+    const r = await run;
+    expect(r.ok).toBe(false);
+    if (!r.ok) {
+      expect(r.e.code).toBe('CANCELLED');
+      expect(r.e.details?.partialTranscriptId).toBeUndefined();
+      expect(r.e.message).toBe('Transcription annulée : la transcription partielle n° 1, qui va plus loin (jusqu’à 12 min), reste gardée ; les passages reçus cette fois ne le sont pas.');
+    }
+    expect((await transcripts(rec.id)).map((t) => [t.version, t.partialUntilMs ?? null, t.replacedBy ?? null])).toEqual([[1, 12 * MIN, null]]);
+    expect(workFiles()).toEqual([]);
+  }, 30000);
+
+  it('la seconde va au moins aussi loin : elle remplace la première (repliée), le compte rendu la lit', async () => {
+    const { rec, engine } = await setup();
+    stub({ passages: 10, stopAfter: 2, stop: 'crash' });
+    await settle(start(rec, engine));
+    stub({ passages: 10, stopAfter: 4, stop: 'hang' });
+    const run = settle(start(rec, engine));
+    await waitPassages(rec.id, 4, 10);
+    await app.call('recordings.cancelTranscription', { recordingId: rec.id });
+    expect((await run).ok).toBe(false);
+    const list = await transcripts(rec.id);
+    expect(list.map((t) => [t.version, t.partialUntilMs ?? null, t.replacedBy ?? null, t.replacedByPartial ?? false])).toEqual([
+      [1, 6 * MIN, 2, true],
+      [2, 12 * MIN, null, false],
+    ]);
+    await app.call('meetings.setMinutesMode', { meetingId, mode: 'transcription' });
+    const draft = JSON.stringify((await app.call('meetings.generateMinutes', { meetingId })).sections);
+    expect(draft).toContain('Transcription partielle (jusqu’à 12 min)');
+    expect(draft).toContain('Passage 4 :');
   }, 30000);
 });
 
@@ -311,6 +365,30 @@ describe('RD-4g relance 1 — le compte rendu et le partage disent la partielle'
     const full = await draftText();
     expect(full).toContain('Passage 10 :');
     expect(full).not.toContain('Transcription partielle');
+  }, 30000);
+
+  it('compte rendu « résumé par une IA » d’une partielle : il le dit dans ses notes, jamais dans le texte transmis à l’IA', async () => {
+    const { rec, engine } = await setup();
+    stub({ passages: 10, stopAfter: 2, stop: 'crash' });
+    await settle(start(rec, engine));
+    await app.call('meetings.setMinutesMode', { meetingId, mode: 'ia' });
+    const draft = await draftText();
+    expect(draft).toContain('Transcription partielle (jusqu’à 6 min) : la suite de la réunion n’a pas été transcrite.');
+    // Ce que l'IA recevrait (assistant simulé, aperçu exact de la demande) : la transcription retenue, telle quelle.
+    const KEY = 'sk-rd4g-SIMULEE-0001';
+    const server = await startSimulatedAssistantServer({ key: KEY });
+    try {
+      let c = await app.call('providers.create', { providerId: 'openai', baseUrl: server.base.openai, model: 'modele-simule-a' });
+      c = await app.call('providers.setKey', { id: c.id, key: KEY });
+      expect((await app.call('providers.test', { id: c.id })).ok).toBe(true);
+      c = await app.call('providers.get', { id: c.id });
+      const ia = await app.call('providers.enable', { id: c.id, rev: c.rev, consent: true, assistants: ['meeting-summary'] });
+      const preview = await app.call('providers.askPreview', { configId: ia.id, assistant: 'meeting-summary', task: 'meeting.summary', projectId, meetingId });
+      expect(preview.request.body).toContain('Passage 2 :');
+      expect(preview.request.body).not.toContain('Transcription partielle');
+    } finally {
+      server.close();
+    }
   }, 30000);
 
   it('partage d’une partielle (espace d’équipe simulé) : l’aperçu le dit, la copie partagée aussi', async () => {

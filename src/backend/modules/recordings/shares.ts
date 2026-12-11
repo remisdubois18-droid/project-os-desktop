@@ -407,7 +407,7 @@ export class RecordingShareService {
 
   /** Contenu à partager (origine) : enveloppe de la version de transcription, titre et date lus dans la réunion. */
   private async envelopeOf(rec: LocalRecording, version: number): Promise<Uint8Array> {
-    const t = this.s.db.get<{ text: string; deleted_at: string | null; partial_until_ms?: number | null }>('SELECT * FROM recording_transcripts WHERE recording_id = ? AND version = ?', rec.id, version);
+    const t = this.s.db.get<{ text: string; deleted_at: string | null; partial_until_ms: number | null }>('SELECT text, deleted_at, partial_until_ms FROM recording_transcripts WHERE recording_id = ? AND version = ?', rec.id, version);
     if (!t) throw new PosError('NOT_FOUND', 'Version de transcription introuvable.');
     if (t.deleted_at || !t.text) throw new PosError('CONFLICT', 'Cette transcription a été supprimée (conservation) : rien n’est partagé.');
     const m = await this.call('meetings.get', { meetingId: rec.meeting_id });
@@ -419,7 +419,7 @@ export class RecordingShareService {
       meetingTitle: title || null,
       meetingDate: m.date && /^\d{4}-\d{2}-\d{2}$/.test(m.date) ? m.date : null,
       // Mandat D-288, rd-4g : la copie partagée d'une transcription partielle le dit en tête.
-      text: t.partial_until_ms === null || t.partial_until_ms === undefined ? t.text : `${partialSpokenSentence(Number(t.partial_until_ms))}\n\n${t.text}`,
+      text: t.partial_until_ms === null ? t.text : `${partialSpokenSentence(Number(t.partial_until_ms))}\n\n${t.text}`,
     });
   }
 
@@ -475,7 +475,7 @@ export class RecordingShareService {
 
   /** Mandat D-288, rd-4g : fin d'une version partielle de transcription, `null` pour une complète. */
   private partialUntilOf(recordingId: string, version: number): number | null {
-    const v = this.s.db.get<{ partial_until_ms?: number | null }>('SELECT * FROM recording_transcripts WHERE recording_id = ? AND version = ?', recordingId, version)?.partial_until_ms;
+    const v = this.s.db.get<{ partial_until_ms: number | null }>('SELECT partial_until_ms FROM recording_transcripts WHERE recording_id = ? AND version = ?', recordingId, version)?.partial_until_ms;
     return v === null || v === undefined ? null : Number(v);
   }
 
