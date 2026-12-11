@@ -6,7 +6,8 @@
  *     l'appel part par `callFor` sous le compte décidé. **« Oui » seulement : appel.** « Selon l'élément » vaut « non » pour cette méthode à cible projet (comme
  *     `callIfAllowed`, `readDueRights` et le pilotage) : aucun appel, donc aucun refus inscrit au Journal à chaque affichage, aucune hachure, une phrase le dit.
  * L'écran ne calcule jamais les jours d'une personne : les hachures viennent de la seule réponse du serveur. Un échec ne lève jamais.
- * Pas de lecture hors de l'échelle « par jour » (le composant n'active la lecture que là) ni pour une fenêtre de plus de 1 200 jours.
+ * Hors de l'échelle « par jour », le composant ne demande la lecture que pour le signal des jalons ponctuels, sur la fenêtre du premier
+ * au dernier jalon dessiné (jalon-ferme, CH-390) ; jamais pour une fenêtre de plus de 1 200 jours.
  */
 import type { PlanningDays } from '../../../../core/contracts/api/planning';
 import { dayNumber, isIsoDate } from '../../../../core/domain/dates';
@@ -77,7 +78,10 @@ export const planRefresh =
   (notices: readonly { action: string; entityKind: string; projectId: string | null }[]): boolean =>
     notices.some((n) => n.action.startsWith('workcal.') || n.entityKind.startsWith('access') || n.projectId === projectId);
 
-/** Jours lus pour la fenêtre dessinée ; `null` tant qu'ils ne sont pas lus, et quand la lecture n'est pas demandée (`enabled` faux). */
+/**
+ * Jours lus pour la fenêtre demandée par le composant (la fenêtre dessinée à l'échelle « par jour », celle des jalons ponctuels dessinés
+ * aux autres échelles) ; `null` tant qu'ils ne sont pas lus, et quand la lecture n'est pas demandée (`enabled` faux).
+ */
 export function usePlanDays(a: PlanDaysArgs & { enabled: boolean }): PlanDays | null {
   const q = useQuery(() => (a.enabled ? loadPlanDays(a) : Promise.resolve(null)), [a.enabled, a.projectId, a.viewKey, a.from, a.to], planRefresh(a.projectId));
   return a.enabled ? (q.data ?? null) : null;

@@ -151,7 +151,7 @@ describe('C2 — étape « Transcrire »', () => {
     expect(html).toContain('Temps écoulé : 1 min 05 s');
     expect(html).toContain('Annuler la transcription');
     const ask = view({ phase: 'running', progress: progressView(prog()), confirmCancel: true });
-    expect(ask).toContain('Annuler la transcription ? Le travail déjà fait sera perdu.');
+    expect(ask).toContain('Annuler la transcription ? Les passages déjà reçus, s’il y en a, seront gardés comme transcription partielle.');
     expect(ask).toContain('Oui, annuler');
     expect(ask).toContain('Continuer');
   });

@@ -21,21 +21,36 @@ const THIRTEEN = [
 ];
 
 /** Tête de S2b (`b657b2932` et le point 2 : `people.merge` passe de « people-list » à « workspace »). */
-const TOTAL = 676;
+// 677 et « toujours-permise » 96 : `backup.checkDirectory` (SAV-FINALISATION T-B, SAV-6b ; passage P-6 annoncé à EQUIPE-DROITS, CH-313).
+// 678 et « administration » 117 : `connectors.rekeyLinks` (CF-FINALISATION T1, ligne `a(...)`, passage P-6 annoncé, CH-309 ; attente
+// recalée par la coordination à l'intégration, CH-316).
+// 681, « read » 203 et « rubrique documents » 17 : `documents.readNative`, `documents.exportNative` (lectures) et
+// `documents.saveNativeVersion` (rubrique documents) (MANDAT-AUTONOMIE, Doc-A, D-288 ; attente recalée par la coordination, CH-328).
+// 682 et « rubrique pilotage » 60 : l3-6 : `board.setStatusChoice` (MANDAT-AUTONOMIE, D-293 Q28 ; attente recalée par la coordination, CH-341).
+// 683 et « rubrique reunions » 38 : r1-sources : `recordings.importTranscript` (MANDAT-AUTONOMIE, vague 6 ; attente recalée par la coordination, CH-345).
+// 686, « administration » 118 et « rubrique reunions » 40 : vague 7 : s36a1 `backup.exportProjectDossier` (administration),
+// r2-seance `meetings.logSession` et r3-micro `recordings.testMicrophone` (rubrique reunions) (MANDAT-AUTONOMIE ; attente
+// recalée par la coordination, CH-350, CH-353, CH-354).
+// 690, « read » 205 et « rubrique reunions » 42 : vague 7 bis : r3-avant `meetings.setAccess`, `meetings.savePrivateNotes`
+// (rubrique reunions) et `meetings.privateNotes` (lecture), s36a2 `backup.verifyProjectDossier` (lecture) (MANDAT-AUTONOMIE ;
+// attente recalée par la coordination, CH-358, CH-359).
+// 693, « read » 207 et « administration » 119 : vague 9 : doc-f `documents.versionChanges`, `documents.exportOriginal` (lecture),
+// x-b4 `backup.diagnoseDocuments` (administration) (MANDAT-AUTONOMIE ; attente recalée par la coordination, CH-372, CH-375).
+const TOTAL = 693;
 const EXPECTED: Record<string, number> = {
-  read: 201,
+  read: 207,
   'people-names': 1,
-  'rubrique pilotage': 59,
-  'rubrique reunions': 37,
-  'rubrique documents': 16,
+  'rubrique pilotage': 60,
+  'rubrique reunions': 42,
+  'rubrique documents': 17,
   'rubrique temps': 8,
   element: 37,
   'all-elements': 41,
   'own-time': 2,
   'people-list': 6,
   workspace: 28,
-  'hors rubriques (administration)': 116,
-  'hors rubriques (toujours-permise)': 95,
+  'hors rubriques (administration)': 119,
+  'hors rubriques (toujours-permise)': 96,
   'hors rubriques (projet-entier)': 9,
   'hors rubriques (tout-compte)': 3,
   'hors rubriques (a-confirmer)': 17,

@@ -23,7 +23,8 @@
  * juste avant l'envoi**, après les lectures asynchrones du contexte et sans attente entre cette relecture et l'appel du
  * registre (un réglage différent de celui du contexte, ou un accord qui ne le couvre plus : refus, rien ne part) ; ils
  * sont relus encore après la réponse (sinon trace seule). La trace d'échec nomme les classes jointes à l'envoi (noms de
- * classe seulement, jamais une valeur). Sans réglage : aucune classe, le minimum seul.
+ * classe seulement, jamais une valeur). Sans réglage : aucune classe, le minimum seul. La trace d'un envoi réussi garde
+ * les clés des classes parties (`AskRun.classes`, AP-FIN-B2) ; `null` pour les autres assistants et les échecs.
  */
 import type { ApiMethod, ApiParams, ApiResult } from '../../../core/contracts/api';
 import type { AskInput, AskPreview, AskResult, AskRun, AskSendInput } from '../../../core/contracts/api/providers';
@@ -41,11 +42,9 @@ import type { FailedRunBase, LedgerConnection, LedgerRequest, RunLedger } from '
 import { AnswerStore, ANSWER_NOT_KEPT, ANSWERS_PICK_ACCOUNT } from './answers';
 import { maskIfOutside, type MaskedForSend } from './anonymize';
 import { retentionNotice } from '../../../core/providers/retention';
-import { classNouns, sameClasses, type DataClassKey } from '../../../core/providers/data-classes';
+import { classNouns, DATA_CLASS_KEYS, sameClasses, type DataClassKey } from '../../../core/providers/data-classes';
 import { DATA_CLASS_ASSISTANT, DataClassStore, SETTING_CHANGED_DURING_SEND, type AccordTarget } from './data-classes';
 
-/** Message du bouchon de la tranche T0 : plus levé depuis T2 (les deux assistants répondent) ; conservé pour les essais qui le citent. */
-export const ASK_UNAVAILABLE = 'Les assistants « Projet » et « Administration » ne sont pas encore disponibles dans cette version : rien n’a été lu ni envoyé.';
 export const ASK_PICK_ACCOUNT = ANSWERS_PICK_ACCOUNT;
 export const ASK_IN_FLIGHT = 'Une demande est déjà en cours.';
 const CHANGED_SINCE_PREVIEW = 'Les données à envoyer ou le réglage ont changé depuis l’aperçu : rien n’a été envoyé. Revoyez l’aperçu puis confirmez.';
@@ -79,6 +78,25 @@ interface AskRunRow {
   error_kind: string | null;
   sent_chars: number;
   warnings: string;
+  /** Classes parties (`providers.0008_runs_classes`) : JSON de clés ; `NULL` sans objet ou pour une trace d'avant. */
+  classes: string | null;
+}
+
+/**
+ * Classes lues de la trace (AP-FIN-B2). Une valeur que Project OS n'a pas pu écrire (texte illisible, forme inattendue,
+ * clé inconnue de cette version) donne `null` (« on ne sait pas ») : jamais une liste réduite qui dirait moins que ce
+ * qui est parti, jamais la valeur elle-même. Ordre fixe, sans doublon.
+ */
+function runClasses(stored: string | null): DataClassKey[] | null {
+  if (stored === null) return null;
+  let value: unknown;
+  try {
+    value = JSON.parse(stored);
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(value) || !value.every((k) => typeof k === 'string' && (DATA_CLASS_KEYS as readonly string[]).includes(k))) return null;
+  return DATA_CLASS_KEYS.filter((k) => (value as string[]).includes(k));
 }
 
 /** Fin du résumé d'historique d'un envoi de l'assistant Projet : classes du réglage jointes (noms seulement, aucune valeur). */
@@ -172,11 +190,7 @@ export class AskService {
     return { preview, conn, built, context, masked, token: context.text.match(/<donnees-([0-9A-Za-z]+)>/)?.[1] ?? '' };
   }
 
-  askPreview(_p: AskInput): Promise<AskPreview> {
-    return this.#askPreview(_p);
-  }
-
-  async #askPreview(p: AskInput): Promise<AskPreview> {
+  async askPreview(p: AskInput): Promise<AskPreview> {
     const actor = await this.#actor();
     const prepared = await this.#prepare(p, 'preview');
     this.#remember(prepared.preview.fingerprint, prepared.token, actor);
@@ -292,7 +306,7 @@ export class AskService {
 
     const summary = p.assistant === 'meeting-summary';
     // Réponse retraduite sur le poste avant toute lecture (IA-ANON) : la réponse rendue et la réponse gardée portent les vraies valeurs.
-    const read = readAnswer(masked ? masked.restore(reply.text) : reply.text, { entries: context.entries, partialNotice: context.partialNotice, ...(summary ? { plain: true } : {}) });
+    const read = readAnswer(masked ? masked.restore(reply.text) : reply.text, { entries: context.entries, partialNotice: context.partialNotice, assistant: p.assistant, ...(summary ? { plain: true } : {}) });
     if (!read.ok) return fail(read.error, usage);
     const { answer } = read;
     // Réponse gardée pour son seul auteur, après l'envoi réussi : si l'écriture échoue, la réponse est rendue avec
@@ -322,15 +336,20 @@ export class AskService {
       warnings.push(ANSWER_NOT_KEPT);
     }
     try {
-      this.ledger.insertRun({
-        ...base,
-        at,
-        outcome: 'answered',
-        error: null,
-        error_kind: null,
-        proposal_ids: '[]',
-        warnings: JSON.stringify(warnings),
-        usage,
+      // Trace et classes parties en une transaction (AP-FIN-B2) : pour l'assistant Projet, les clés des classes du
+      // réglage jointes à cet envoi (`[]` : le minimum seul), jamais une valeur ; `NULL` pour les autres assistants.
+      this.session.db.transaction(() => {
+        this.ledger.insertRun({
+          ...base,
+          at,
+          outcome: 'answered',
+          error: null,
+          error_kind: null,
+          proposal_ids: '[]',
+          warnings: JSON.stringify(warnings),
+          usage,
+        });
+        if (p.assistant === DATA_CLASS_ASSISTANT) this.session.db.run('UPDATE provider_runs SET classes = ? WHERE id = ?', JSON.stringify(DATA_CLASS_KEYS.filter((k) => applied.includes(k))), runId);
       });
     } catch (e) {
       // Pas de réponse gardée orpheline d'une trace qui n'a pas pu être écrite.
@@ -369,7 +388,7 @@ export class AskService {
       args.push(p.projectId);
     }
     const rows = this.session.db.all<AskRunRow>(
-      `SELECT r.id, r.config_id, c.label AS config_label, r.project_id, r.assistant, r.task, r.at, r.outcome, r.error_kind, r.sent_chars, r.warnings
+      `SELECT r.id, r.config_id, c.label AS config_label, r.project_id, r.assistant, r.task, r.at, r.outcome, r.error_kind, r.sent_chars, r.warnings, r.classes
        FROM provider_runs r LEFT JOIN provider_configs c ON c.id = r.config_id
        WHERE ${where.join(' AND ')} ORDER BY r.at DESC, r.rowid DESC`,
       ...args,
@@ -400,7 +419,7 @@ export class AskService {
 
   #runById(id: string): AskRun {
     const row = this.session.db.get<AskRunRow>(
-      `SELECT r.id, r.config_id, c.label AS config_label, r.project_id, r.assistant, r.task, r.at, r.outcome, r.error_kind, r.sent_chars, r.warnings
+      `SELECT r.id, r.config_id, c.label AS config_label, r.project_id, r.assistant, r.task, r.at, r.outcome, r.error_kind, r.sent_chars, r.warnings, r.classes
        FROM provider_runs r LEFT JOIN provider_configs c ON c.id = r.config_id WHERE r.id = ?`,
       id,
     );
@@ -427,6 +446,7 @@ export class AskService {
       outcome: row.outcome,
       errorKind: row.error_kind as AskRun['errorKind'],
       counts: { sentChars: row.sent_chars, warnings, proposals: 0 },
+      classes: runClasses(row.classes),
     };
   }
 

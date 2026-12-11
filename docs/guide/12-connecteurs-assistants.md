@@ -8,6 +8,7 @@ Cas d’usage : UC-39, UC-40, UC-41. [Retour au sommaire](README.md)
 | Connecteur par fichier : agenda ICS sortant | Vérifié sous Linux (e2e `connectors.spec.ts`) |
 | Connexion directe en lecture seule : Redmine | **Simulé seulement** : testé sur serveur simulé, aucun Redmine réel essayé (e2e `connectors-sources.spec.ts`, `STATUS.md` UC-39) |
 | Connexion directe en lecture seule : GitLab auto-hébergé, OpenProject | **Simulé seulement** : tests d’intégration sur serveur simulé (`connectors-gitlab.test.ts`, `connectors-openproject.test.ts`), sans e2e ; aucune instance réelle essayée |
+| Connexion directe en lecture seule : GitHub (github.com et GitHub Enterprise Server), tickets d’un dépôt | **Simulé seulement** : testé sur serveur simulé (test d’intégration `connectors-github.test.ts`, e2e `conn-github.spec.ts`), demandes de fusion écartées ; aucun GitHub réel essayé |
 | Connexion directe en lecture seule : Azure DevOps Server (sur site) | **Simulé seulement** : test d’intégration sur serveur simulé écrit d’après les clients publics de Microsoft (`connectors-azure-devops-server.test.ts`), sans e2e ; aucun serveur réel essayé |
 | Connexion directe en lecture seule : Jira Cloud | **Simulé seulement** : testé sur serveur simulé, aucun Jira réel essayé (e2e `conn-jt-jira.spec.ts`, section « Jira et Trello ») |
 | Connexion directe : Trello | **Non réalisée** : conçue seulement (authentification à trancher) |
@@ -67,7 +68,7 @@ en cause.
 
 ![Formule protégée](images/ec30-02-formule.webp)
 
-Les objets créés par la synchronisation indiquent leur provenance (connexion, fichier, ligne). Chaque synchronisation
+Les objets créés par la synchronisation indiquent leur provenance (connexion, fichier, ligne). La fiche dit « Repris de <connexion ou outil> le <date> » et l'issue de la dernière synchronisation de la connexion. Après un échec, l'historique de la connexion dit la cause en mots (connexion à l'outil, accès refusé, format, limite, modification faite en même temps ailleurs, ou cause non reconnue) et si elle est temporaire (« réessayez plus tard ») ou demande une action. Une lecture impossible de l'outil au moment d'appliquer y est aussi inscrite. Chaque synchronisation
 est inscrite à l’historique du projet et au détail de la connexion.
 
 ![Après redémarrage](images/j04-apres-redemarrage.webp)
@@ -76,6 +77,14 @@ est inscrite à l’historique du projet et au détail de la connexion.
 
 **Nouvelle connexion**, **Agenda (ICS)**, choisissez le fichier et le **Nom de l’agenda**. Les échéances et réunions
 du projet sont écrites dans un fichier `.ics` que votre agenda peut lire (sens unique : du projet vers le fichier).
+
+**Heures des réunions.** Une réunion qui a une heure de début et de fin (dialogue **Planifier une réunion**, ou bloc
+**Horaire** d’**Avant la séance**) est écrite de son début à sa fin, dans le fuseau horaire du poste où les heures ont été
+posées (par exemple Europe/Paris) ; une réunion sans heures, une échéance et un jalon restent en **journée entière**. Quand
+vous déplacez une réunion (autre jour ou autres heures), le prochain export garde le même événement et en monte le numéro
+de révision : l’agenda qui relit le fichier, ou la collection CalDAV, remplace l’ancienne entrée, sans doublon. Vérifié sous
+Linux sur fichier ICS (e2e `mandat-heures.spec.ts`) et sur serveur CalDAV simulé ; aucun import dans un vrai Outlook,
+Exchange ou Google Agenda n’a été joué.
 
 ![Agenda ICS](images/j03-agenda.webp)
 
@@ -108,7 +117,12 @@ serveur simulé** — aucun Redmine réel n’a été essayé.
 
 Un compte qui ne voit pas tous les objets du projet ne crée rien par une synchronisation (garde « compte partiel »). Un refus
 (clé inconnue ou API non activée) est rendu comme « accès refusé par l’outil (401 ou 403) » : vérifiez la clé, puis le réglage
-de l’API sur l’instance.
+de l’API sur l’instance. Si l’analyse d’une connexion « Depuis un outil » est refusée parce que sa **clé de comparaison** manque
+ou est illisible sur ce poste (coffre des secrets remplacé, autre session, poste restauré), une personne qui administre l’espace
+peut choisir **Réinitialiser la comparaison de cette connexion…** puis confirmer : aucun lien n’est supprimé ni aucun objet
+modifié, et les champs dont la valeur diffère entre l’outil et le projet sont rendus en conflit, à arbitrer.
+
+**Changer d’outil** : retirez l’ancienne connexion, puis créez la nouvelle. À son premier échange, les éléments déjà repris sont retrouvés par leur titre (ligne « rapprochée … par son titre ») : ni doublon ni perte ; ils sont ensuite suivis par le numéro du nouvel outil, et leur fiche dit « suivi aujourd’hui par <outil>, numéro … ». Ce n’est pas le même élément ? Choisissez « Créer l’objet dans Project OS » sur la ligne. Un titre porté par plusieurs éléments ou enregistrements n’est rapproché de rien : la ligne le dit et est ignorée, sauf si vous choisissez de créer l’élément. Si l’ancienne connexion n’est pas retirée, rien n’est rapproché. Ce rapprochement n’a lieu qu’au premier échange. État : **testé sur outils simulés** (Redmine puis OpenProject).
 
 ## GitLab (auto-hébergé) — simulé seulement
 
@@ -308,6 +322,17 @@ l’application refuse de l’enregistrer et le dit, et **Tester** l’indique a
 
 ![Compte de messagerie : coffre indisponible, test refusé](images/m09-messagerie.webp)
 
+**Messagerie d’envoi seul (mandat D-288, tranche envois).** Pour envoyer par le relais de messagerie de votre organisation,
+sans boîte à lire, cochez **Envoi seul (relais de l’organisation, sans boîte à lire)** : les champs IMAP disparaissent ;
+indiquez le serveur, le port et la sécurité SMTP, l’adresse d’expéditeur et, si le relais en demande un, l’identifiant.
+Laissez l’identifiant vide pour un relais ouvert à ce poste : aucun mot de passe n’est alors demandé. **Tester** ne joint
+que le relais ; **Lire les derniers messages** n’est pas proposé. L’identification se fait en `AUTH PLAIN` quand le
+serveur la propose, sinon en `AUTH LOGIN` (relais qui n’offre que lui) ; un serveur qui ne propose ni l’une ni l’autre est
+refusé avec la liste de ce qu’il annonce. Les refus sont nommés : certificat du serveur non reconnu, identifiant ou mot de
+passe refusé, relais refusé pour une adresse (le serveur n’accepte pas d’acheminer le message : à voir avec le service
+informatique) ; dans tous ces cas, rien n’est remis. Essayé contre un relais simulé seulement, jamais contre un relais
+réel.
+
 Lire des messages pour en tirer des propositions est prouvé seulement par des tests d’intégration. Envoyer un message
 après accord est prouvé par des tests d’intégration et par des parcours à l’écran dans l’application assemblée, toujours
 contre un serveur simulé : ces écrans ne sont pas montrés ici.
@@ -323,6 +348,15 @@ La réunion doit être une réunion du projet de la messagerie. Limites : la lis
 la pièce (le Journal du projet, lui, garde son nom, sa version, son format et son empreinte, jamais son contenu) ; le même
 texte renvoyé dans la minute aux mêmes destinataires est refusé, même avec une autre pièce ; essayé contre un serveur
 simulé seulement.
+
+**Envois de la réunion (mandat D-288, tranche envois).** Sous les panneaux d’envoi, le bloc **Envois** de l’écran d’une
+réunion réunit en une seule liste tous les envois rattachés à la réunion, par la messagerie du projet comme par Outlook
+(courriels et invitations), du plus récent au plus ancien : date, voie, objet, auteur, destinataires, version du compte
+rendu jointe, et issue (**Envoyé**, **Échec** avec sa cause, ou **Issue inconnue** quand le message a pu être remis). Le
+panneau **Outlook** n’a plus sa propre liste. **Reprendre ces destinataires** recopie les destinataires d’un envoi dans
+les formulaires d’envoi ouverts de la réunion ; rien ne part sans l’aperçu exact et votre accord, et aucune adresse n’est
+gardée ailleurs que dans la trace de l’envoi (ni sur la fiche d’une personne, ni dans l’écran). Un envoi fait avant cette
+version par la messagerie du projet n’est pas rattaché à sa réunion et ne paraît pas dans ce bloc.
 
 **Texte prérempli (relance D-264, étape R-1).** Dans ce panneau comme dans le panneau **Outlook**, le champ **Texte**
 est prérempli d’une **phrase type, modifiable** : « Bonjour, Vous trouverez ci-joint le compte rendu de la réunion « … »

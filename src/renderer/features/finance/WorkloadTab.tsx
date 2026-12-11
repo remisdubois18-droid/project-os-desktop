@@ -6,10 +6,10 @@
  * d'information la capacité partagée du portefeuille de la même ressource (même unité et période), jamais appliquée ici.
  */
 import { useId, useState, type FormEvent } from 'react';
-import type { WorkloadResource, WorkloadSummary } from '../../../core/contracts/api/finance';
+import type { WorkloadContribution, WorkloadResource, WorkloadSummary } from '../../../core/contracts/api/finance';
 import type { SharedCapacity } from '../../../core/contracts/api/portfolio';
 import type { ChangeNotice } from '../../../core/contracts/entities';
-import { formatAmount } from '../../../core/finance/format';
+import { formatAmount, roundAmount } from '../../../core/finance/format';
 import { workloadCapacityLabel, workloadDaysLabel } from '../../../core/finance/workload';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -20,6 +20,7 @@ import { NotConfigured } from './BudgetTab';
 import { NoRightNote, usePilotRights } from '../../components/pilot-rights';
 import { projectWritable } from '../../../core/domain/project-writable';
 import { MergeProposals, usePeopleChanged } from '../../components/people-context';
+import { callIfAllowed } from '../../components/permissions';
 
 function useSaveCapacity(projectId: string) {
   const toast = useToast();
@@ -120,11 +121,12 @@ function CapacityInput({ r, unit, period, disabled, onSave }: { r: WorkloadResou
 
 /**
  * Capacité partagée (portefeuille) de chaque ressource, dans l'unité et la période de la méthode du projet ; lue à
- * titre d'information seulement. Illisible (module absent, erreur) : rien n'est affiché, la charge reste juste.
+ * titre d'information seulement. Illisible (module absent, erreur, droit non acquis) : rien n'est affiché, la charge reste juste.
  */
 function useSharedCapacities(w: WorkloadSummary): Map<string, number> {
-  const q = useQuery<SharedCapacity[]>(
-    () => call('portfolio.capacities'),
+  // Mandat D-288, tranche l4-1b : lue seulement si le droit est acquis (`callIfAllowed`) — un compte qui ne lit que ce projet n'inscrit plus de refus.
+  const q = useQuery<SharedCapacity[] | null>(
+    () => callIfAllowed('portfolio.capacities', undefined),
     [],
     (n) => n.some((x) => x.entityKind === 'portfolio_capacity'),
   );
@@ -226,7 +228,15 @@ function Grid({ w, ctx, writable, canEdit }: { w: WorkloadSummary; ctx: ProjectC
                       )}
                     </td>
                   ))}
-                  <td className="finance-num">{r.unscheduled ? `${formatAmount(r.unscheduled)} ${w.unit}` : <span className="muted">—</span>}</td>
+                  <td className="finance-num">
+                    {r.unscheduled ? `${formatAmount(r.unscheduled)} ${w.unit}` : <span className="muted">—</span>}
+                    {/* Mandat D-288, tranche l4-1b (EXT-C-a) : part en retard rendue par le serveur (`late`), à replanifier ; le reste est sans date. */}
+                    {r.late !== undefined && r.late > 0 && (
+                      <span className="finance-late muted small" data-finance="dont-retard" style={{ display: 'block' }}>
+                        dont {formatAmount(r.late)} {w.unit} en retard
+                      </span>
+                    )}
+                  </td>
                   <td className="finance-num">
                     {formatAmount(r.total)} {w.unit}
                   </td>
@@ -297,6 +307,112 @@ function NewCapacity({ onSave, busy, unit, period }: { onSave: (r: string, v: nu
   );
 }
 
+/* ------------------------------------------------------------------ Non planifiée : en retard ou sans date */
+
+/**
+ * Mandat D-288, tranche l4-1b (EXT-C-a) — la liste « non planifiée » de l'onglet sépare le reste **en retard** (fin passée, à replanifier) de la
+ * charge **sans date**, comme la charge partagée. L'écran ne juge aucun retard : il lit ce que le serveur rend.
+ * Tranche suites-v2 : la marque vient de la charge du projet elle-même (`WorkloadContribution.late`, rendue par `finance.workload`, recalculée
+ * pour un lecteur partiel sur ses seuls éléments) ; l'onglet ne lit **jamais** la charge partagée du portefeuille.
+ * - `WorkloadResource.late` : part en retard du non planifié de chaque ressource ;
+ * - la marque n'est retenue que si sa somme redonne le retard rendu par ressource (règle de somme gardée) ; sinon, une seule liste « en retard
+ *   ou sans date », qui dit la part en retard, jamais un titre faux.
+ */
+export type UnscheduledLists = { split: true; late: WorkloadContribution[]; undated: WorkloadContribution[] } | { split: false; all: WorkloadContribution[]; late: number };
+
+/** Retard total rendu par le serveur pour le projet (somme des `late` des ressources), au centième. */
+function lateTotalOf(w: Pick<WorkloadSummary, 'resources'>): number {
+  return roundAmount(w.resources.reduce((acc, r) => acc + (r.late ?? 0), 0));
+}
+
+/** Tout le non planifié de chaque ressource est en retard (les totaux du serveur suffisent). */
+function allLate(w: Pick<WorkloadSummary, 'resources'>): boolean {
+  return w.resources.every((r) => (r.late ?? 0) === r.unscheduled);
+}
+
+/** Partage de la liste « non planifiée » (pure) ; voir ci-dessus. */
+export function splitUnscheduled(w: Pick<WorkloadSummary, 'resources' | 'unscheduled'>): UnscheduledLists {
+  const late = lateTotalOf(w);
+  const marked = w.unscheduled.filter((u) => u.late === true);
+  // Somme au centième ; une marge d'un demi-centième par ressource couvre les arrondis par ressource du serveur.
+  const sum = roundAmount(marked.reduce((acc, u) => acc + u.load, 0));
+  if (Math.abs(sum - late) <= 0.005 * Math.max(1, w.resources.length) + 1e-9) return { split: true, late: marked, undated: w.unscheduled.filter((u) => u.late !== true) };
+  // Aucune marque rendue (réponse sans le champ) et tout le non planifié en retard : les totaux suffisent.
+  if (marked.length === 0 && late > 0 && allLate(w)) return { split: true, late: [...w.unscheduled], undated: [] };
+  return { split: false, all: [...w.unscheduled], late };
+}
+
+const OPEN_REPLAN = 'Ouvrir « À replanifier » (onglet « Temps »)';
+
+/** Bouton qui mène à l'onglet « Temps » du projet, où la section « À replanifier » propose des dates (rien ne change sans accord). */
+function OpenReplan({ ctx }: { ctx: ProjectContext }) {
+  return (
+    <Button size="sm" onClick={() => ctx.showTab('timesheets')} data-finance="ouvrir-a-replanifier">
+      {OPEN_REPLAN}
+    </Button>
+  );
+}
+
+function UnscheduledList({ items, unit, ctx, late }: { items: WorkloadContribution[]; unit: string; ctx: ProjectContext; late: boolean }) {
+  return (
+    <ul className="finance-explain">
+      {items.map((u, i) => (
+        // Un élément partagé entre deux personnes paraît une fois par part : la clé tient compte du rang.
+        <li key={`${u.itemId}:${i}`}>
+          {late ? (
+            <button type="button" className="link-button" onClick={() => ctx.showTab('timesheets')} aria-label={`${u.ref} ${u.title} : ${formatAmount(u.load)} ${unit} en retard — ouvrir « À replanifier » (onglet « Temps »)`}>
+              <span className="ref">{u.ref}</span> {u.title}
+            </button>
+          ) : (
+            <button type="button" className="link-button" onClick={() => ctx.openItem(u.itemId)}>
+              <span className="ref">{u.ref}</span> {u.title}
+            </button>
+          )}{' '}
+          : {formatAmount(u.load)} {unit}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Unscheduled({ w, ctx }: { w: WorkloadSummary; ctx: ProjectContext }) {
+  const lists = splitUnscheduled(w);
+  if (!lists.split) {
+    return (
+      <section className="finance-block" aria-labelledby="finance-unscheduled-title" data-finance="non-planifiee-melee">
+        <h2 id="finance-unscheduled-title">Charge non planifiée (en retard ou sans date)</h2>
+        <p className="muted small" data-finance="non-planifiee-melee-phrase">
+          {lists.late > 0 ? `dont ${formatAmount(lists.late)} ${w.unit} en retard (fin passée), à replanifier ; le reste n’a pas de date. ` : ''}
+          Les éléments en retard ne sont pas distingués ici : ils sont listés dans l’onglet « Temps », section « À replanifier ».
+        </p>
+        <UnscheduledList items={lists.all} unit={w.unit} ctx={ctx} late={false} />
+        <OpenReplan ctx={ctx} />
+      </section>
+    );
+  }
+  return (
+    <>
+      {lists.late.length > 0 && (
+        <section className="finance-block" aria-labelledby="finance-late-title" data-finance="a-replanifier">
+          <h2 id="finance-late-title">En retard, à replanifier</h2>
+          <p className="muted small">
+            Leur fin (ou leur seule date) est passée : leur reste est compté « non planifié », il n’est reporté sur aucune période. Il attend un arbitrage
+            dans l’onglet « Temps », section « À replanifier » ; rien ne change sans votre accord.
+          </p>
+          <UnscheduledList items={lists.late} unit={w.unit} ctx={ctx} late />
+          <OpenReplan ctx={ctx} />
+        </section>
+      )}
+      {lists.undated.length > 0 && (
+        <section className="finance-block" aria-labelledby="finance-unscheduled-title" data-finance="non-planifiee">
+          <h2 id="finance-unscheduled-title">Charge non planifiée (sans date)</h2>
+          <UnscheduledList items={lists.undated} unit={w.unit} ctx={ctx} late={false} />
+        </section>
+      )}
+    </>
+  );
+}
+
 export function WorkloadTab({ ctx }: { ctx: ProjectContext }) {
   // Saisie des capacités absente quand le refus est certain (PIL-B, D-UC08-3) ; aucune saisie tant que les droits ne sont pas lus.
   const can = usePilotRights(ctx.project);
@@ -331,21 +447,7 @@ export function WorkloadTab({ ctx }: { ctx: ProjectContext }) {
       {/* RES-PERS : écritures voisines parmi les ressources — fusion proposée, jamais faite sans confirmation. */}
       <MergeProposals names={w.resources.flatMap((r) => (r.resource === null ? [] : [r.resource]))} />
       <Grid w={w} ctx={ctx} writable={writable} canEdit={allowed} />
-      {w.unscheduled.length > 0 && (
-        <section className="finance-block" aria-labelledby="finance-unscheduled-title" data-finance="non-planifiee">
-          <h2 id="finance-unscheduled-title">Charge non planifiée (éléments sans date)</h2>
-          <ul className="finance-explain">
-            {w.unscheduled.map((u) => (
-              <li key={u.itemId}>
-                <button type="button" className="link-button" onClick={() => ctx.openItem(u.itemId)}>
-                  <span className="ref">{u.ref}</span> {u.title}
-                </button>{' '}
-                : {formatAmount(u.load)} {w.unit}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      {w.unscheduled.length > 0 && <Unscheduled w={w} ctx={ctx} />}
       <section className="finance-block" aria-labelledby="finance-wexplain-title" data-finance="explications-charge">
         <h2 id="finance-wexplain-title">Comment la charge est calculée</h2>
         <ul className="finance-explain">

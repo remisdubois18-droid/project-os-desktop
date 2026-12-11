@@ -11,11 +11,18 @@
  *
  * Les autres lignes ne sont jamais changées : le report crée une ligne ordinaire, comptée par `finance.budget` comme toute autre.
  * Ce fichier ne lit jamais le budget (D-267) : seulement la demande (lue par le compte), la méthode et la valeur du champ d'enveloppe reçue.
+ *
+ * Mandat D-288, tranche x-d2 (EXT-D2 ; décision D-290, Q10 « au choix de la personne ») : effet d'une **économie** approuvée, trois issues
+ * choisies par la personne — libérer (baisse de l'enveloppe ; la baisse du prévu de la ligne choisie, qui porte la trace, est facultative et
+ * décochée par défaut : choix de la session, à confirmer), réaffecter (d'une ligne vers une autre ligne existante), constater plus tard
+ * (défaut : aucun montant changé). Règles pures ici : montant de l'économie (même règle du signe que le report), enveloppe libérée et ses cas prudents,
+ * lignes qui peuvent porter ou recevoir l'économie, prévu changé ; jamais de montant négatif (EXT-D3), jamais de ligne de recette.
  */
 import type { FinanceConfigState } from '../contracts/api/finance';
-import type { FieldValue, FieldValues } from '../contracts/entities';
+import type { FieldValue, FieldValues, Item } from '../contracts/entities';
 import type { FieldDef, MethodDefinition } from '../contracts/method';
 import { isEmpty } from '../domain/fields';
+import { stateCategory } from '../domain/method-model';
 import type { ImpactValue } from './impacts';
 
 /** Raisons pour lesquelles rien n'est reporté au budget. */
@@ -95,8 +102,260 @@ export type EnvelopeRaise =
 
 export function envelopeRaiseOf(field: string | null | undefined, value: FieldValue | undefined, amount: number, canUpdate: boolean): EnvelopeRaise {
   if (!(Number.isFinite(amount) && amount > 0)) return { kind: 'nothing' };
+  const e = envelopeOrCaution(field, value, canUpdate);
+  if (e.kind !== 'ok') return e;
+  return { kind: 'raise', field: e.field, before: e.before, after: roundCents(e.before + amount) };
+}
+
+/** Arrondi au centime (règle unique des montants écrits par le report et par l'effet d'une économie). */
+const roundCents = (n: number) => Math.round(n * 100) / 100;
+
+/**
+ * Cas prudents communs à la hausse (report) et à la baisse (économie libérée) de l'enveloppe : budget sans `envelopeField`, champ vide ou non
+ * numérique (jamais 0 ± montant), compte sans `projects.update` ; sinon le champ et sa valeur.
+ */
+function envelopeOrCaution(
+  field: string | null | undefined,
+  value: FieldValue | undefined,
+  canUpdate: boolean,
+): { kind: 'no_field' } | { kind: 'empty' } | { kind: 'no_right' } | { kind: 'ok'; field: string; before: number } {
   if (!field) return { kind: 'no_field' };
   if (typeof value !== 'number' || !Number.isFinite(value)) return { kind: 'empty' };
   if (!canUpdate) return { kind: 'no_right' };
-  return { kind: 'raise', field, before: value, after: Math.round((value + amount) * 100) / 100 };
+  return { kind: 'ok', field, before: value };
+}
+
+/* ------------------------------------------------ Effet d'une économie approuvée (mandat D-288, tranche x-d2 : EXT-D2 ; D-290, Q10) */
+
+/**
+ * Montant d'une économie approuvée : l'impact négatif, en valeur positive (500 pour −500), lu par la même règle que le report
+ * (`budgetReportAmount`, statut `negative`) ; sinon `null` (hausse, impact nul, non chiffré, non réglé, demande non approuvée).
+ */
+export function savingAmount(approved: boolean, cost: ImpactValue): number | null {
+  const a = budgetReportAmount(approved, cost);
+  if (a.ok || a.status !== 'negative' || cost.kind !== 'value') return null;
+  return -cost.value;
+}
+
+/**
+ * Enveloppe libérée par une économie (D-290, « libérer » : baisse de l'enveloppe) : `release` (avant, après = avant − montant, arrondi au
+ * centime), sinon le cas prudent : `no_field`, `empty` (jamais 0 − montant), `no_right` (les trois cas de la hausse, même aide),
+ * `insufficient` (l'enveloppe est inférieure à l'économie : refusé, jamais de montant négatif), `nothing` (montant nul ou négatif).
+ */
+export type EnvelopeRelease =
+  | { kind: 'release'; field: string; before: number; after: number }
+  | { kind: 'no_field' }
+  | { kind: 'empty' }
+  | { kind: 'no_right' }
+  | { kind: 'insufficient'; field: string; before: number }
+  | { kind: 'nothing' };
+
+export function envelopeReleaseOf(field: string | null | undefined, value: FieldValue | undefined, amount: number, canUpdate: boolean): EnvelopeRelease {
+  if (!(Number.isFinite(amount) && amount > 0)) return { kind: 'nothing' };
+  const e = envelopeOrCaution(field, value, canUpdate);
+  if (e.kind !== 'ok') return e;
+  const after = roundCents(e.before - amount);
+  if (after < 0) return { kind: 'insufficient', field: e.field, before: e.before };
+  return { kind: 'release', field: e.field, before: e.before, after };
+}
+
+/** Ligne du budget qui peut porter (source) ou recevoir (cible) une économie, avec son prévu et le `rev` lu. */
+export interface SavingLine {
+  id: string;
+  ref: string;
+  title: string;
+  typeKey: string;
+  plannedField: string;
+  planned: number;
+  rev: number;
+  /** Peut porter l'économie : prévu ≥ montant (la baisse ne rend jamais le prévu négatif). */
+  canGive: boolean;
+}
+
+/**
+ * Lignes qui peuvent porter ou recevoir une économie, dans l'ordre reçu : lignes des types budgétaires qui suivent le prévu (`setup.types`,
+ * préparés par l'appelant avec `budgetLineTypes`), non supprimées, dont le prévu est un nombre saisi (ni vide, ni calculé par une formule) et
+ * dont l'état n'est pas de catégorie « annulé » (la règle d'exclusion des totaux du budget). Pur : seulement les éléments reçus (lus par le compte).
+ */
+export function savingLineCandidates(
+  def: MethodDefinition,
+  setup: { types: readonly BudgetLineType[] },
+  items: readonly Pick<Item, 'id' | 'ref' | 'title' | 'typeKey' | 'state' | 'fields' | 'rev' | 'deletedAt'>[],
+  amount: number,
+): SavingLine[] {
+  const out: SavingLine[] = [];
+  for (const i of items) {
+    if (i.deletedAt) continue;
+    const t = setup.types.find((x) => x.typeKey === i.typeKey);
+    if (!t) continue;
+    const field = def.objectTypes.find((o) => o.key === t.typeKey)?.fields.find((f) => f.key === t.plannedField);
+    if (!field || field.formula) continue;
+    const planned = i.fields[t.plannedField];
+    if (typeof planned !== 'number' || !Number.isFinite(planned)) continue;
+    if (stateCategory(def, i.typeKey, i.state) === 'cancelled') continue;
+    out.push({ id: i.id, ref: i.ref, title: i.title, typeKey: i.typeKey, plannedField: t.plannedField, planned, rev: i.rev, canGive: planned >= amount });
+  }
+  return out;
+}
+
+/** Prévu d'une ligne changé de `delta` (arrondi au centime) ; refusé si le prévu deviendrait négatif. */
+export function plannedChangeOf(line: { planned: number }, delta: number): { ok: true; before: number; after: number } | { ok: false; before: number } {
+  const after = roundCents(line.planned + delta);
+  if (after < 0) return { ok: false, before: line.planned };
+  return { ok: true, before: line.planned, after };
+}
+
+/* ------------------------------------------------ Écarts au budget et décisions (mandat D-288, tranche x-d : EXT-D5, EXT-D3, S19) */
+
+/**
+ * Effet au budget d'une demande approuvée, **tel qu'il est posé** (rien n'est décidé ici) : `reported`, hausse reportée (lignes tracées, date de la
+ * première trace) ; `not_reported`, hausse approuvée pas encore reportée ; `saving`, économie approuvée sans effet posé : **aucun effet au
+ * budget, à constater plus tard** (le défaut de D-290) ; `released`, économie libérée : enveloppe baissée (ligne ancre de la trace, date de la
+ * première trace), `planned` vrai si le prévu de cette ligne a aussi baissé ; `reallocated`, économie réaffectée (lignes source et cible ; une
+ * cible absente dit une réaffectation interrompue, la source seule baissée) ; `no_amount`, impact nul, non chiffré ou non réglé.
+ */
+export type BudgetDecisionEffect =
+  | { kind: 'reported'; refs: string[]; at: string | null }
+  | { kind: 'not_reported' }
+  | { kind: 'saving' }
+  | { kind: 'released'; refs: string[]; at: string | null; planned: boolean }
+  | { kind: 'reallocated'; from: string[]; to: string[]; at: string | null }
+  | { kind: 'no_amount'; status: 'unset' | 'unrated' | 'zero' };
+
+export interface BudgetDecision {
+  id: string;
+  ref: string;
+  title: string;
+  /** Impact sur le coût signé, tel que saisi ; `null` sans montant. */
+  amount: number | null;
+  effect: BudgetDecisionEffect;
+}
+
+/** Trace d'un report au budget : référence de la ligne (ou « élément non lu ») et date de la trace (`Link.createdAt`). */
+export interface BudgetTrace {
+  ref: string;
+  at: string;
+}
+
+/**
+ * Traces de l'effet d'une économie, une par écriture : `released` (enveloppe baissée ; la ligne choisie en est l'ancre), `releasedPlanned` (prévu
+ * de cette ligne baissé), `reallocated` (prévu de la source baissé), `reallocatedTo` (prévu de la cible monté).
+ */
+export interface SavingTraces {
+  released: readonly BudgetTrace[];
+  releasedPlanned: readonly BudgetTrace[];
+  reallocated: readonly BudgetTrace[];
+  reallocatedTo: readonly BudgetTrace[];
+}
+
+/** Date de la première trace datée, sinon `null`. */
+const firstAt = (traces: readonly BudgetTrace[]) => traces.map((t) => t.at).filter((d) => d !== '').sort()[0] ?? null;
+
+/**
+ * Décisions approuvées et leur effet posé, dans l'ordre reçu. Une même règle que le report (`budgetReportAmount`) : une économie n'est jamais
+ * reportée (EXT-D3 : aucun montant négatif écrit) ; une trace existante l'emporte (prudence : ce qui est posé est dit) : d'abord celle du report
+ * (`tracesOf`), puis celles de l'effet d'une économie (`savingTracesOf`, facultatif : libérée, puis réaffectée), enfin la règle du montant.
+ */
+export function budgetDecisions(
+  rows: readonly { id: string; ref: string; title: string; cost: ImpactValue }[],
+  tracesOf: (changeId: string) => readonly BudgetTrace[],
+  savingTracesOf?: (changeId: string) => SavingTraces,
+): BudgetDecision[] {
+  return rows.map((r) => {
+    const amount = r.cost.kind === 'value' ? r.cost.value : null;
+    const traces = tracesOf(r.id);
+    const base = { id: r.id, ref: r.ref, title: r.title, amount };
+    if (traces.length > 0) {
+      return { ...base, effect: { kind: 'reported', refs: traces.map((t) => t.ref), at: firstAt(traces) } };
+    }
+    const s = savingTracesOf?.(r.id);
+    if (s && s.released.length + s.releasedPlanned.length > 0) {
+      const all = [...s.released, ...s.releasedPlanned];
+      return { ...base, effect: { kind: 'released', refs: [...new Set(all.map((t) => t.ref))], at: firstAt(all), planned: s.releasedPlanned.length > 0 } };
+    }
+    if (s && s.reallocated.length + s.reallocatedTo.length > 0) {
+      return { ...base, effect: { kind: 'reallocated', from: s.reallocated.map((t) => t.ref), to: s.reallocatedTo.map((t) => t.ref), at: firstAt([...s.reallocated, ...s.reallocatedTo]) } };
+    }
+    const a = budgetReportAmount(true, r.cost);
+    if (a.ok) return { ...base, effect: { kind: 'not_reported' } };
+    if (a.status === 'negative') return { ...base, effect: { kind: 'saving' } };
+    return { ...base, effect: { kind: 'no_amount', status: a.status === 'not_approved' ? 'unset' : a.status } };
+  });
+}
+
+export type BudgetVarianceMeasure = 'planned' | 'envelope' | 'committed' | 'actual';
+
+/**
+ * Rangée « initial, révisé, écart » d'une mesure du budget : `initial` (référence choisie), `revised` (aujourd'hui), `delta` (révisé − initial ;
+ * `null` si un montant manque ou si la devise a changé) ; pour le prévu seulement, `byDecisions` = somme des hausses **reportées après la
+ * référence** (chaque report crée une ligne dont le prévu égale l'impact) + effet au prévu des économies **posées après la référence** (lu
+ * des traces, une par écriture : libérée avec le prévu, − montant ; libérée sur l'enveloppe seule, 0 ; réaffectée, 0 ; réaffectation
+ * interrompue, source seule baissée, − montant) et `unexplained` = écart − cette somme (modifications à la main, lignes créées sans décision) ;
+ * `null` ailleurs : l'enveloppe peut ne pas avoir été relevée (droit, champ vide) et rien ne le prouve ici.
+ */
+export interface BudgetVarianceRow {
+  measure: BudgetVarianceMeasure;
+  label: string;
+  initial: number | null;
+  revised: number | null;
+  delta: number | null;
+  byDecisions: number | null;
+  unexplained: number | null;
+}
+
+export const BUDGET_VARIANCE_LABELS: Record<BudgetVarianceMeasure, string> = {
+  planned: 'Prévu',
+  envelope: 'Enveloppe',
+  committed: 'Engagé',
+  actual: 'Réalisé',
+};
+
+const cents = (n: number) => Math.round(n * 100);
+
+/**
+ * Écarts entre une référence (montants initiaux) et aujourd'hui (montants révisés et réalisés), expliqués par les hausses reportées et les
+ * économies libérées après la référence. Une mesure absente des deux côtés n'a pas de rangée. Pur : reçoit la comparaison de `baselines.compare` (même calcul que l'onglet des
+ * références) et les décisions.
+ */
+export function budgetVariances(
+  cmp: { baseline: BudgetSnapshotLike | null; current: BudgetSnapshotLike | null; currencyChanged: boolean },
+  capturedAt: string,
+  decisions: readonly BudgetDecision[],
+): BudgetVarianceRow[] {
+  const raisedAfter = decisions.reduce((sum, d) => (d.effect.kind === 'reported' && d.amount !== null && d.amount > 0 && d.effect.at !== null && d.effect.at > capturedAt ? sum + cents(d.amount) : sum), 0);
+  const savingAfter = decisions.reduce((sum, d) => (d.amount !== null && d.amount < 0 && savingAt(d.effect) > capturedAt ? sum + savingPlannedCents(d.effect, cents(-d.amount)) : sum), 0);
+  const byPlanned = raisedAfter + savingAfter;
+  const valueOf = (s: BudgetSnapshotLike | null, m: BudgetVarianceMeasure) => (s === null ? null : m === 'envelope' ? (s.envelope?.value ?? null) : s[m]);
+  const out: BudgetVarianceRow[] = [];
+  for (const m of ['planned', 'envelope', 'committed', 'actual'] as const) {
+    const initial = valueOf(cmp.baseline, m);
+    const revised = valueOf(cmp.current, m);
+    if (initial === null && revised === null) continue;
+    const delta = initial !== null && revised !== null && !cmp.currencyChanged ? (cents(revised) - cents(initial)) / 100 : null;
+    const byDecisions = m === 'planned' && delta !== null ? byPlanned / 100 : null;
+    const unexplained = byDecisions !== null && delta !== null ? (cents(delta) - byPlanned) / 100 : null;
+    out.push({ measure: m, label: BUDGET_VARIANCE_LABELS[m], initial, revised, delta, byDecisions, unexplained });
+  }
+  return out;
+}
+
+/** Date de l'effet posé d'une économie (vide sans effet daté). */
+const savingAt = (e: BudgetDecisionEffect) => ((e.kind === 'released' || e.kind === 'reallocated') && e.at !== null ? e.at : '');
+
+/**
+ * Effet au prévu d'une économie posée, en centimes, lu de ses traces (une par écriture) : libérée avec le prévu, −montant ; libérée sur
+ * l'enveloppe seule, 0 ; réaffectée, −montant (source) + montant (cible), donc 0 ; interrompue (source seule), −montant.
+ */
+function savingPlannedCents(e: BudgetDecisionEffect, amount: number): number {
+  if (e.kind === 'released') return e.planned ? -amount : 0;
+  if (e.kind === 'reallocated') return (e.to.length > 0 ? amount : 0) - (e.from.length > 0 ? amount : 0);
+  return 0;
+}
+
+/** Forme lue d'un budget capturé (`BaselineBudgetSnapshot`) : seuls les montants servent ici. */
+export interface BudgetSnapshotLike {
+  planned: number | null;
+  committed: number | null;
+  actual: number | null;
+  envelope: { value: number | null } | null;
 }

@@ -33,6 +33,7 @@ import {
   PERSON_ID_COLUMN,
   PERSON_ID_TABLE_COLUMNS,
   PERSON_NAME_COLUMNS,
+  PERSON_NAME_JSON_COLUMNS,
   PERSON_NAME_TABLE_COLUMNS,
   WITHHELD_COLUMNS,
 } from '../../src/backend/modules/backup/anonymize';
@@ -48,13 +49,13 @@ const TABLES_FIGEES = [
   'actors', 'automation_buttons', 'automation_card_repeats', 'automation_due_occurrences', 'automation_due_repeats', 'automation_rules',
   'automation_runs', 'automation_settings', 'board_archived_cards', 'board_archived_columns', 'board_card_template_entries',
   'board_card_template_labels', 'board_card_templates', 'board_columns', 'board_display', 'board_done', 'board_intake', 'board_limits', 'board_models',
-  'board_placements', 'card_comments', 'card_files', 'checklist_items', 'checklist_lists', 'communications', 'connector_connections', 'connector_links',
+  'board_placements', 'board_status_choice', 'card_comments', 'card_files', 'checklist_items', 'checklist_lists', 'communications', 'connector_connections', 'connector_links',
   'connector_m365_accounts', 'connector_m365_sends', 'connector_mail_accounts', 'connector_mail_proposals', 'connector_mail_sends', 'connector_syncs',
   'doc_review_circuits', 'doc_review_reviewers', 'document_details', 'document_template_links', 'document_template_versions', 'document_templates', 'document_versions', 'document_working_copies',
   'events', 'extension_calls', 'extension_contributions', 'extension_grants', 'extension_policy', 'extension_runs', 'extension_schedule_state',
   'extension_versions', 'extensions', 'finance_capacities', 'hosting_local_point', 'import_batches', 'import_mappings', 'import_rows', 'items',
   'label_assignments', 'labels', 'link_ends', 'links', 'meeting_agenda', 'meeting_attachments', 'meeting_details', 'meeting_minutes',
-  'meeting_minutes_choice', 'meeting_minutes_drafts', 'meeting_participants', 'meeting_proposals', 'meeting_spoken_marks', 'method_draft_archive',
+  'meeting_minutes_choice', 'meeting_minutes_drafts', 'meeting_participants', 'meeting_proposals', 'meeting_private_notes', 'meeting_session_log', 'meeting_session_mark_refusals', 'meeting_spoken_marks', 'method_draft_archive',
   'method_versions', 'migration_resolutions', 'milestone_decisions', 'packs_versions', 'people', 'people_aliases', 'people_distinct',
   'portfolio_capacities', 'project_baselines', 'project_migrations', 'project_phases', 'project_relays', 'project_signers', 'projects', 'proposals',
   'provider_answers', 'provider_configs', 'provider_data_consents', 'provider_data_settings', 'provider_fills', 'provider_formula_runs',
@@ -86,6 +87,7 @@ const HORS_EXPORT: Record<string, string> = {
   survey_ballot_answers: 'réponses brutes d’un sondage anonyme encore ouvert (SONDAGES D2 ; réponse du propriétaire D-260 : « Garder et prévenir »)',
   survey_ballot_counts: 'nombre de bulletins d’un sondage anonyme encore ouvert (SONDAGES D2)',
   workcal_leave_requests: 'demandes de congé, dates sans motif (BAO-27 D1 ; réponse du propriétaire D-260 : « Garder et le dire »)',
+  meeting_private_notes: 'notes privées de l’animateur, propres au poste (r3-avant, D-299) ; la sauvegarde complète les garde',
 };
 
 type Manual = { libre: string } | { technique: string } | { limite: string };
@@ -109,6 +111,18 @@ const PERSONNE = technique('identifiant d’une personne de la liste des personn
  * serait classée deux fois : l'essai le refuse).
  */
 const INVENTAIRE: Record<string, Record<string, Manual>> = {
+  // Journal de séance de la console (r2-seance, mandat D-288, CH-353) : table propre au poste.
+  meeting_session_log: {
+    seq: technique('numéro d’ordre de la ligne'),
+    meeting_id: ID,
+    at: DATE,
+    kind: ETAT,
+    agenda_id: ID,
+    attachment_id: ID,
+    file_name: limite('nom de la pièce projetée, relu de la pièce de la réunion : gardé (un nom de personne dans le nom du fichier reste, sauf s’il est connu de l’espace)'),
+    sha256: SHA,
+    slide: NOMBRE,
+  },
   connector_m365_accounts: {
     // `id` : ligne du compte Microsoft 365. Reprise par `connector_m365_sends.account_id`, elle reçoit le numéro de la personne Microsoft
     // (adresse et nom du même compte) ; classée ici car aucune constante ne la désigne dans sa propre table.
@@ -206,6 +220,7 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     attachment_name: libre('nom du fichier joint (porte la référence de la réunion)'),
     attachment_size: SHA,
     attachment_sha256: SHA,
+    meeting_id: ID,
   },
   people: {
     id: ID,
@@ -302,9 +317,11 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     report_date: DATE,
     weather: ETAT,
     weather_note: libre('note de météo saisie (BAO-7 D2) : noms connus et adresses remplacés (essai sav-anon-vague) ; un nom inconnu de l’espace reste'),
-    snapshot: libre('JSON du cliché (BAO-7 D2) : références, titres, états et échéances des éléments — titres traités comme ceux des éléments'),
+    snapshot: libre('JSON du cliché (BAO-7 D2) : références, titres, états et échéances des éléments — titres traités comme ceux des éléments ; valeurs figées : nom du responsable de chaque retard (MANDAT-AUTONOMIE l3-5, D-290 Q13), remplacé comme un nom de personne, même saisi à la main puis remplacé dans l’élément (MANDAT-AUTONOMIE v4-suites F)'),
     baseline_id: ID,
     budget: libre('JSON des totaux du budget au jour du point (devise, montants) : contenu du projet, gardé comme les montants des éléments'),
+    deck: limite('JSON des choix du diaporama du point (MANDAT-AUTONOMIE b3-editeur, CH-387) : notes de l’orateur, textes de remplacement et légendes saisis (noms connus et adresses remplacés par le passage général) ; photo ou schéma choisis gardés tels quels : une personne visible sur une photo reste (écrit au guide 02)'),
+    annex: libre('JSON de l’annexe du point (MANDAT-AUTONOMIE l3-4b) : éditions diffusées (document, version, nom de fichier, empreinte, taille, date) et pièces ajoutées (références, titres et versions de documents) — titres traités comme ceux des éléments ; aucun nom de personne'),
     created_at: DATE,
     updated_at: DATE,
     rev: REV,
@@ -318,6 +335,27 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
   },
   resources_known_people: {
     person_id: PERSONNE,
+  },
+  // Mandat D-288, suites-cr (D-310 Q6) : table entrée à l'inventaire avec l'adresse facultative d'un participant, retirée de
+  // l'export anonymisé (`WITHHELD_COLUMNS`) ; le nom est traité par `PERSON_NAME_TABLE_COLUMNS`.
+  meeting_participants: {
+    id: ID,
+    meeting_id: ID,
+    position: NOMBRE,
+    role: libre('rôle du participant dans la réunion, saisi'),
+    attendance: technique('présence du participant : présent, excusé, absent ou non renseignée'),
+  },
+  // r3-avant (RD-1a) : `access_link` est retiré de l'export anonymisé (`WITHHELD_COLUMNS`), sans entrée ici.
+  meeting_details: {
+    meeting_id: ID,
+    project_id: ID,
+    meeting_type: technique('type de la réunion, clé de la méthode'),
+    general_notes: libre('notes générales de la réunion, saisies'),
+    updated_at: DATE,
+    modality: technique('modalité de la réunion : en salle, à distance ou hybride'),
+    start_time: technique('heure de début de la réunion (hh:mm ; MANDAT-AUTONOMIE heures, CH-385)'),
+    end_time: technique('heure de fin de la réunion (hh:mm ; MANDAT-AUTONOMIE heures, CH-385)'),
+    time_zone: technique('fuseau horaire des heures de la réunion (MANDAT-AUTONOMIE heures, CH-385), nom IANA'),
   },
   resources_rates: {
     person_id: PERSONNE,
@@ -371,6 +409,9 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     source: limite('source d’un visa reçu (« courriel du 3 mars »), texte libre : noms connus et adresses remplacés ; un nom inconnu reste'),
     inscribed: ETAT,
     given_at: DATE,
+    // j4b (D-298, D-301) : date déclarée d'un visa reçu. Le rôle tenu au moment du visa (`given_as`) est traité par l'aide depuis
+    // anon-v2 (CH-362) : `PERSON_NAME_JSON_COLUMNS`, titulaire absent nommé dans `delegations[].holder`.
+    received_on: DATE,
   },
   survey_responses: {
     id: ID,
@@ -453,6 +494,7 @@ function treated(table: string, column: string): string[] {
   const out: string[] = [];
   if (PERSON_ID_COLUMN.test(column) || PERSON_ID_TABLE_COLUMNS[table]?.has(column)) out.push('identifiant de compte');
   if (PERSON_NAME_COLUMNS.has(column) || PERSON_NAME_TABLE_COLUMNS[table]?.has(column)) out.push('nom de personne');
+  if (PERSON_NAME_JSON_COLUMNS[table]?.[column]) out.push('noms de personnes dans un JSON');
   if (ADDRESS_COLUMNS[table]?.has(column)) out.push('adresse');
   if (ADDRESS_LIST_COLUMNS[table]?.has(column)) out.push('liste JSON d’adresses');
   if (JSON_IDENTIFIER_COLUMNS[table]?.[column]) out.push('JSON à identifiants');
@@ -522,6 +564,7 @@ describe('inventaire fermé de l’export anonymisé (R5)', () => {
       for (const [table, cols] of Object.entries(constant)) for (const c of cols) declared.push([name, table, c]);
     }
     for (const [table, cols] of Object.entries(JSON_IDENTIFIER_COLUMNS)) for (const c of Object.keys(cols)) declared.push(['JSON_IDENTIFIER_COLUMNS', table, c]);
+    for (const [table, cols] of Object.entries(PERSON_NAME_JSON_COLUMNS)) for (const c of Object.keys(cols)) declared.push(['PERSON_NAME_JSON_COLUMNS', table, c]);
     const dead = declared.filter(([, table, c]) => !columns.get(table)?.includes(c)).map(([name, table, c]) => `${name} de ${AIDE} désigne ${table}.${c}, qui n’existe pas : corrigez ou retirez.`);
     expect(dead.join('\n'), dead.join('\n')).toBe('');
   });
@@ -557,6 +600,27 @@ describe('inventaire fermé de l’export anonymisé (R5)', () => {
   it('classement attendu des colonnes des vagues D-258 et D-259 (lu dans l’aide)', () => {
     expect(treated('survey_responses', 'respondent_name')).toEqual(['nom de personne']);
     expect(treated('doc_review_reviewers', 'reviewer_name')).toEqual(['nom de personne']);
+    // Mandat D-288, r1-sources (CH-345) : qui a autorisé la collecte d'une transcription importée (nom saisi).
+    expect(treated('recordings', 'authorized_by')).toEqual(['nom de personne']);
+    // Mandat D-288, anon-intervenants (CH-360) : intervenants d'une transcription (`segments[].speaker`, balise `<v Nom>` d'un VTT
+    // importé) relevés comme noms ; le remplacement général les remplace aussi dans les brouillons et les versions publiées.
+    // Cas d'essai : `tests/integration/mandat-anon-intervenants.test.ts`.
+    expect(treated('recording_transcripts', 'segments')).toEqual(['noms de personnes dans un JSON']);
+    // Mandat D-288, anon-v2 (CH-362) : les mêmes intervenants, gardés avec le brouillon et les versions publiées du compte rendu
+    // (migration `meetings.0009`), restent relevés après la conservation. Cas d'essai : `tests/integration/mandat-anon-v2.test.ts`.
+    expect(treated('meeting_minutes_drafts', 'speakers')).toEqual(['noms de personnes dans un JSON']);
+    expect(treated('meeting_minutes', 'speakers')).toEqual(['noms de personnes dans un JSON']);
+    // Anon-v2, étape 2 : noms rangés dans les JSON des rôles du projet (titulaires ; titulaire et délégataires relevés dans une
+    // absence, j4a) et du rôle au moment d'un visa (titulaire absent, j4b, D-298) ; `given_as` quitte les limites écrites.
+    expect(treated('projects', 'role_assignments')).toEqual(['noms de personnes dans un JSON']);
+    expect(treated('doc_review_reviewers', 'given_as')).toEqual(['noms de personnes dans un JSON']);
+    expect(PERSON_NAME_JSON_COLUMNS).toEqual({
+      recording_transcripts: { segments: ['[].speaker'] },
+      meeting_minutes_drafts: { speakers: ['[].speaker'] },
+      meeting_minutes: { speakers: ['[].speaker'] },
+      projects: { role_assignments: ['*.person', '*.absences[].holder.person', '*.absences[].delegates[].person'] },
+      doc_review_reviewers: { given_as: ['delegations[].holder'] },
+    });
     expect(treated('doc_review_reviewers', 'reviewer_account_id')).toEqual(['identifiant de compte']);
     expect(treated('doc_review_circuits', 'created_by_actor_id')).toEqual(['identifiant de compte']);
     expect(treated('survey_responses', 'respondent_account_id')).toEqual(['identifiant de compte']);
@@ -564,6 +628,8 @@ describe('inventaire fermé de l’export anonymisé (R5)', () => {
     expect(treated('resources_rates', 'amount')).toEqual(['retirée de l’export anonymisé']);
     expect(treated('resources_known_people', 'name_key')).toEqual(['retirée de l’export anonymisé']);
     expect(treated('sync_ops', 'params')).toEqual(['retirée de l’export anonymisé']);
+    // Mandat D-288, suites-cr (D-310 Q6) : adresse facultative d'un participant de réunion.
+    expect(treated('meeting_participants', 'email')).toEqual(['retirée de l’export anonymisé']);
     expect(treated('sync_ops', 'account_id')).toEqual(['identifiant de compte']);
     expect(treated('sync_ops', 'account_name')).toEqual(['nom de personne']);
     for (const t of ['timesheets_entries', 'timesheets_remaining', 'resources_rates', 'resources_assignments', 'progress_reports', 'survey_defs', 'analyses', 'portfolio_criteria', 'portfolio_scores', 'mailsend_phrases']) {

@@ -133,8 +133,17 @@ export type ConnectorTransport = (typeof CONNECTOR_TRANSPORTS)[number];
  * Authentification WebDAV : aucune, mot de passe d'application (Basic), jeton (Bearer) ; le secret est dans le coffre.
  * `key-token` (CONN-JT2) : clé d'API et jeton, deux secrets d'une source REST gardés ensemble au coffre et envoyés dans un
  * en-tête ; la clé d'API se nomme `apiKey` dans `connectors.setSecret` (règle de nommage des secrets, `capture.ts`).
+ *
+ * CF-FINALISATION E7-0 (correction 10 de la relecture de la conception de T7) : deux noms **génériques** (aucun nom
+ * d'outil), les mêmes que l'énumération du descripteur (`DESCRIPTOR_AUTHS` de `descriptor.ts` = cette liste sans `none`) :
+ * - `session-key` : clé d'accès personnelle échangée contre un jeton de session à chaque lecture (bloc `session` du
+ *   descripteur) ; le jeton de session n'est jamais rangé ;
+ * - `oauth2` : connexion par la page de l'outil dans le navigateur, octroi par code d'autorisation seul (bloc `oauth`,
+ *   D-285).
+ * Réservés à une source REST dont la voie les offre ; refusés par la règle d'usage tant que le moteur ne les traite pas
+ * (E7-1, E7-2). Ajoutés en fin de liste : les genres existants et leur ordre sont inchangés.
  */
-export const WEBDAV_AUTHS = ['none', 'basic', 'bearer', 'key-token'] as const;
+export const WEBDAV_AUTHS = ['none', 'basic', 'bearer', 'key-token', 'session-key', 'oauth2'] as const;
 export type WebdavAuth = (typeof WEBDAV_AUTHS)[number];
 
 /**
@@ -179,6 +188,11 @@ export const remoteConfigSchema = z.strictObject({
       version: z.number().int().min(1),
       params: sourceValues,
       filters: sourceValues.optional(),
+      /**
+       * Voie choisie (CF-FINALISATION E7-0, écart E10) : clé d'une des voies (`variants`) d'un descripteur à deux voies ;
+       * absente pour un descripteur plat. Jamais un secret. Contrôlée par la règle d'usage (`descriptorForSource`).
+       */
+      variant: sourceKey.optional(),
     })
     .optional(),
 });
@@ -230,7 +244,7 @@ const mailSendInput = {
   subject: z.string().trim().min(1).max(500),
   body: z.string().min(1).max(200_000),
 };
-/** Formats du compte rendu publié qui se joint à un courriel : ceux de `meetings.exportMinutes` (Word, page web). */
+/** Formats du compte rendu publié qui se joint à un courriel : Word et page web, ceux de l'export simple de `meetings.exportMinutes` (sans modèle ; les formats par modèle ODT et PDF ne se joignent pas). */
 export const M365_MINUTES_FORMATS = ['docx', 'html'] as const;
 /**
  * Taille maximale de la pièce jointe à un courriel Microsoft 365 (octets) : au-delà, refus net, aucun envoi en morceaux.
@@ -276,7 +290,17 @@ const m365InviteInput = {
 
 export const connectorsParams = {
   /** Connexions de l'espace, ou d'un projet ; retirées comprises sur demande. */
-  'connectors.list': z.strictObject({ projectId: idSchema.optional(), includeArchived: z.boolean().optional() }).optional(),
+  'connectors.list': z
+    .strictObject({
+      projectId: idSchema.optional(),
+      includeArchived: z.boolean().optional(),
+      /**
+       * Ajout (mandat D-288 x-c-titre, D-310 Q9) : seulement les sources entrantes actives qui suivent cet élément (lien
+       * posé), chacune avec `following` (outil et numéro de l'élément dans l'outil). Pour la fiche d'un élément.
+       */
+      followingItemId: idSchema.optional(),
+    })
+    .optional(),
   /** Détail d'une connexion : configuration, état (dernière synchronisation, erreurs, conflits en attente). */
   'connectors.get': z.strictObject({ id: idSchema }),
   /**
@@ -335,6 +359,15 @@ export const connectorsParams = {
   /** Politique d'écriture de la connexion (révision optimiste) ; `confirm` rétablit la confirmation de chaque synchronisation. */
   'connectors.setPolicy': z.strictObject({ id: idSchema, rev: revSchema, policy: connectorPolicySchema }),
   /**
+   * Réinitialiser la comparaison d'une source entrante (CF-FINALISATION T1 = CF-Tb, fiche `connecteurs-familles` §2.20
+   * point 5 ; révision optimiste ; administration) : sortie d'une clé de comparaison absente, indéchiffrable sur ce poste ou
+   * d'un autre identifiant que les liens. L'entrée illisible est effacée du coffre, chaque base des liens est marquée
+   * `rekeyed` (liens gardés, aucun objet touché) ; aucune clé n'est tirée (l'analyse suivante le fait) ; un champ dont les
+   * deux valeurs diffèrent devient un conflit à arbitrer. Refus : clé présente et lisible (`details.linkKeyPresent`), rien à
+   * réinitialiser (`details.nothingToReset`), coffre verrouillé ou hors service, connexion qui n'est pas une source.
+   */
+  'connectors.rekeyLinks': z.strictObject({ id: idSchema, rev: revSchema }),
+  /**
    * Application **par politique** : analyse, puis application sans confirmation si rien n'est sensible ni hors du
    * périmètre accordé ; sinon rien n'est écrit et les raisons sont rendues (à confirmer par l'analyse habituelle).
    */
@@ -349,7 +382,11 @@ export const connectorsParams = {
   'connectors.mailCreate': z.strictObject({
     projectId: idSchema,
     label: z.string().trim().min(1).max(200),
-    imap: mailServerSchema.extend({ mailbox: z.string().trim().min(1).max(200) }),
+    /**
+     * Boîte lue (IMAP). Mandat D-288, tranche envois (L2bis-A7) : **absente = messagerie d'envoi seul** (relais SMTP de
+     * l'organisation, sans boîte) ; `smtp` est alors exigé par le service.
+     */
+    imap: mailServerSchema.extend({ mailbox: z.string().trim().min(1).max(200) }).optional(),
     smtp: mailServerSchema.extend({ from: z.string().trim().min(3).max(320) }).optional(),
   }),
   'connectors.mailArchive': z.strictObject({ id: idSchema, rev: revSchema }),
@@ -456,6 +493,20 @@ export interface ConnectorSyncCounts {
 /** Ce qu'une synchronisation a fait du fichier : laissé intact, réécrit ou créé (même en cas d'échec, NOUVEAU-J3-1). */
 export type ConnectorFileOutcome = 'intact' | 'rewritten' | 'created';
 
+/**
+ * Genre de la cause d'un échec de synchronisation (S35-c, mandat D-288 x-c-connecteurs) : connexion à l'outil, droits ou
+ * identifiants, format ou contenu, limite (taille, quota, espace), modification concurrente, ou cause non reconnue. Classé
+ * par une fonction pure (`src/core/connectors/failure-cause.ts`) sur le texte de l'erreur, jamais deviné.
+ */
+export const SYNC_FAILURE_KINDS = ['connection', 'rights', 'format', 'limit', 'concurrent', 'unknown'] as const;
+export type SyncFailureKind = (typeof SYNC_FAILURE_KINDS)[number];
+
+/** Cause classée d'un échec : `transient` vrai = réessayer plus tard suffit ; faux = une action est nécessaire ; `null` = inconnu. */
+export interface SyncFailureCause {
+  kind: SyncFailureKind;
+  transient: boolean | null;
+}
+
 export interface ConnectorLastSync {
   id: string;
   at: string;
@@ -464,6 +515,8 @@ export interface ConnectorLastSync {
   fileOutcome: ConnectorFileOutcome;
   error: string | null;
   counts: ConnectorSyncCounts;
+  /** Cause classée d'un échec (S35-c) ; absente d'une synchronisation appliquée. */
+  cause?: SyncFailureCause;
 }
 
 /** Politique d'écriture en vigueur, avec son auteur ; `current` : le périmètre de la connexion n'a pas changé depuis. */
@@ -508,6 +561,8 @@ export interface ConnectorSummary {
   linked: number;
   /** Conflits laissés « ignorés » à la dernière synchronisation réussie : ils réapparaîtront à la prochaine analyse. */
   pendingConflicts: number;
+  /** Ajout (x-c-titre) : rendu seulement par `connectors.list` avec `followingItemId` : outil et numéro de l'élément. */
+  following?: { tool: string; key: string };
 }
 
 /** Changement d'une valeur entre le dernier état synchronisé, Project OS et le fichier. */
@@ -650,6 +705,8 @@ export interface ConnectorSync {
   fileOutcome: ConnectorFileOutcome;
   /** Cause lisible d'un échec ; le projet n'est jamais modifié par un échec, le fichier selon `fileOutcome`. */
   error: string | null;
+  /** Cause classée d'un échec (S35-c) ; absente d'une synchronisation appliquée. */
+  cause?: SyncFailureCause;
   fileName: string;
   /** Empreintes du fichier lu et du fichier écrit (`null` : absent ou inchangé). */
   fileBefore: string | null;
@@ -708,12 +765,23 @@ export interface ConnectorPolicyRun {
   sync: ConnectorSyncDetail | null;
 }
 
+/**
+ * Résultat de `connectors.rekeyLinks` (CF-Tb) : révision de la connexion après, nombre de liens remis à comparer. Jamais un
+ * `ConnectorSummary` : aucune dernière synchronisation, donc aucune cause d'échec à neutraliser ; l'écran relit la connexion.
+ */
+export interface ConnectorComparisonReset {
+  id: string;
+  rev: number;
+  reset: number;
+}
+
 export interface ConnectorsResults {
   'connectors.catalog': ConnectorCatalogEntry[];
   'connectors.setSecret': ConnectorSummary;
   'connectors.clearSecret': ConnectorSummary;
   'connectors.testRemote': ConnectorRemoteTest;
   'connectors.setPolicy': ConnectorSummary;
+  'connectors.rekeyLinks': ConnectorComparisonReset;
   'connectors.run': ConnectorPolicyRun;
   'connectors.list': ConnectorSummary[];
   'connectors.get': ConnectorSummary;
@@ -761,7 +829,8 @@ export interface MailAccount {
   id: string;
   projectId: string;
   label: string;
-  imap: MailServerSummary & { mailbox: string };
+  /** Boîte lue ; `null` : messagerie d'envoi seul (mandat D-288, tranche envois, L2bis-A7). */
+  imap: (MailServerSummary & { mailbox: string }) | null;
   smtp: (MailServerSummary & { from: string }) | null;
   hasSecret: boolean;
   rev: number;
@@ -827,6 +896,12 @@ export interface MailSendTrace {
    * `M365SendTrace` l'exige.
    */
   attachment?: { fileName: string; size: number; sha256: string } | null;
+  /**
+   * Mandat D-288, tranche envois (L2bis-E7) : réunion de l'envoi (`meetingId` de l'aperçu et de l'envoi), réussi ou en
+   * échec ; `null` sans réunion et pour les envois d'avant `connectors.0011`. Facultatif dans la forme ; `M365SendTrace`
+   * l'exige.
+   */
+  meetingId?: string | null;
 }
 
 /* ------------------------------------------------------------------ Microsoft 365 (CONN-M365) */

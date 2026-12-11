@@ -3,6 +3,9 @@
  * - fins de ligne CRLF ; lignes repliées à 75 octets (UTF-8) par CRLF + espace, sans couper un caractère ;
  * - texte échappé : `\` → `\\`, `;` → `\;`, `,` → `\,`, retour à la ligne → `\n` ;
  * - événements « journée entière » : `DTSTART;VALUE=DATE` et `DTEND;VALUE=DATE` (lendemain, borne exclusive) ;
+ * - événements à heures (mandat D-288, heures) : `DTSTART;TZID=<fuseau>` et `DTEND;TZID=<fuseau>` en heure locale du fuseau,
+ *   avec un `VTIMEZONE` par fuseau employé, dont les changements d'heure sont lus dans la base des fuseaux du poste (`Intl`),
+ *   jamais calculés à la main ; fuseau `UTC` : valeurs en `Z`, sans `VTIMEZONE` ;
  * - identifiant stable (`UID`) et numéro de révision (`SEQUENCE`) : une mise à jour du fichier remplace l'événement
  *   dans l'agenda qui l'a importé ou qui s'y abonne, au lieu de le dupliquer.
  */
@@ -18,6 +21,111 @@ export interface CalendarEvent {
   sequence: number;
   /** Horodatage ISO de la dernière modification de l'objet source, s'il est connu. */
   lastModified: string | null;
+  /** Mandat D-288, heures : heures locales (`HH:MM`) et fuseau IANA ; absent : « journée entière ». */
+  hours?: { start: string; end: string; timeZone: string };
+}
+
+/* ------------------------------------------------------------------------------------------------------------------ */
+/* Fuseaux horaires (mandat D-288, heures) : décalages lus dans la base des fuseaux du poste (`Intl`), jamais supposés.   */
+/* ------------------------------------------------------------------------------------------------------------------ */
+
+const zoneFormats = new Map<string, Intl.DateTimeFormat>();
+
+function zoneFormat(zone: string): Intl.DateTimeFormat {
+  let f = zoneFormats.get(zone);
+  if (!f) {
+    f = new Intl.DateTimeFormat('en-US', { timeZone: zone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' });
+    zoneFormats.set(zone, f);
+  }
+  return f;
+}
+
+/** Vrai si le fuseau IANA est connu de ce poste. */
+export function isKnownTimeZone(zone: string): boolean {
+  try {
+    zoneFormat(zone);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Décalage (minutes, positif à l'est) du fuseau à un instant donné. */
+export function zoneOffsetMinutes(zone: string, epochMs: number): number {
+  const at = Math.floor(epochMs / 1000) * 1000;
+  const parts: Record<string, number> = {};
+  for (const p of zoneFormat(zone).formatToParts(new Date(at))) if (p.type !== 'literal') parts[p.type] = Number(p.value);
+  const wall = Date.UTC(parts.year!, parts.month! - 1, parts.day!, parts.hour! % 24, parts.minute!, parts.second!);
+  return Math.round((wall - at) / 60_000);
+}
+
+/** Changements d'heure du fuseau dans `[from, to[` (instant du changement, décalages avant et après). */
+export function zoneTransitions(zone: string, from: number, to: number): { at: number; from: number; to: number }[] {
+  const step = 6 * 3_600_000;
+  const out: { at: number; from: number; to: number }[] = [];
+  let t = from;
+  let off = zoneOffsetMinutes(zone, t);
+  while (t < to) {
+    const next = Math.min(t + step, to);
+    const offNext = zoneOffsetMinutes(zone, next);
+    if (offNext !== off) {
+      let lo = t;
+      let hi = next;
+      while (hi - lo > 60_000) {
+        const mid = lo + Math.floor((hi - lo) / 120_000) * 60_000;
+        if (zoneOffsetMinutes(zone, mid) === off) lo = mid;
+        else hi = mid;
+      }
+      if (hi < to) out.push({ at: hi, from: off, to: offNext });
+    }
+    t = next;
+    off = offNext;
+  }
+  return out;
+}
+
+const pad2 = (n: number) => String(n).padStart(2, '0');
+
+function offsetText(minutes: number): string {
+  const a = Math.abs(minutes);
+  return `${minutes < 0 ? '-' : '+'}${pad2(Math.floor(a / 60))}${pad2(a % 60)}`;
+}
+
+/** Heure locale (`AAAAMMJJTHHMMSS`) d'un instant vu avec un décalage donné. */
+function localStamp(epochMs: number, offsetMinutes: number): string {
+  const d = new Date(epochMs + offsetMinutes * 60_000);
+  return `${d.getUTCFullYear()}${pad2(d.getUTCMonth() + 1)}${pad2(d.getUTCDate())}T${pad2(d.getUTCHours())}${pad2(d.getUTCMinutes())}${pad2(d.getUTCSeconds())}`;
+}
+
+/**
+ * Composant `VTIMEZONE` d'un fuseau pour les années données : une observance au 1er janvier de la première année, puis une
+ * par changement d'heure jusqu'à la fin de la dernière (`DAYLIGHT` quand le décalage dépasse le plus petit de la période).
+ * Lu dans la base des fuseaux du poste ; aucune règle d'heure d'été écrite à la main.
+ */
+export function vtimezoneLines(zone: string, years: number[]): string[] {
+  const first = Math.min(...years);
+  const last = Math.max(...years);
+  const startGuess = Date.UTC(first, 0, 1);
+  const startOff = zoneOffsetMinutes(zone, startGuess);
+  const start = startGuess - startOff * 60_000; // 1er janvier, 00:00 locale
+  const end = Date.UTC(last + 1, 0, 1);
+  const changes = zoneTransitions(zone, start, end);
+  const lowest = Math.min(zoneOffsetMinutes(zone, start), ...changes.map((c) => c.to));
+  const observance = (at: number, from: number, to: number) => {
+    const kind = to > lowest ? 'DAYLIGHT' : 'STANDARD';
+    return [`BEGIN:${kind}`, `DTSTART:${localStamp(at, from)}`, `TZOFFSETFROM:${offsetText(from)}`, `TZOFFSETTO:${offsetText(to)}`, `END:${kind}`];
+  };
+  const initial = zoneOffsetMinutes(zone, start);
+  return ['BEGIN:VTIMEZONE', `TZID:${zone}`, ...observance(start, initial, initial), ...changes.flatMap((c) => observance(c.at, c.from, c.to)), 'END:VTIMEZONE'];
+}
+
+/**
+ * Mise en forme d'un début ou d'une fin d'événement à heures (règle unique, mandat D-288, heures) : heure locale du fuseau,
+ * sans conversion (`DTSTART;TZID=Europe/Paris:20261215T140000`), ou en `Z` pour le fuseau `UTC`.
+ */
+export function icsZonedProperty(name: 'DTSTART' | 'DTEND', date: string, time: string, zone: string): string {
+  const value = `${icsDate(date)}T${time.replace(':', '')}00`;
+  return zone === 'UTC' || zone === 'Etc/UTC' ? `${name}:${value}Z` : `${name};TZID=${zone}:${value}`;
 }
 
 /**
@@ -80,19 +188,30 @@ export function buildIcs(p: { calendarName: string; events: CalendarEvent[]; sta
     `NAME:${escapeText(p.calendarName)}`,
     `X-WR-CALNAME:${escapeText(p.calendarName)}`,
   ];
+  const zoneYears = new Map<string, Set<number>>();
   for (const e of p.events) {
+    if (!e.hours || e.hours.timeZone === 'UTC' || e.hours.timeZone === 'Etc/UTC') continue;
+    const years = zoneYears.get(e.hours.timeZone) ?? new Set<number>();
+    years.add(Number(e.date.slice(0, 4)));
+    zoneYears.set(e.hours.timeZone, years);
+  }
+  for (const [zone, years] of [...zoneYears].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))) lines.push(...vtimezoneLines(zone, [...years]));
+  for (const e of p.events) {
+    const h = e.hours;
     lines.push(
       'BEGIN:VEVENT',
       `UID:${e.uid}`,
       `DTSTAMP:${icsTimestamp(p.stamp)}`,
       ...(e.lastModified ? [`LAST-MODIFIED:${icsTimestamp(e.lastModified)}`] : []),
       `SEQUENCE:${e.sequence}`,
-      `DTSTART;VALUE=DATE:${icsDate(e.date)}`,
-      `DTEND;VALUE=DATE:${icsDate(addDays(e.date, 1))}`,
+      ...(h
+        ? [icsZonedProperty('DTSTART', e.date, h.start, h.timeZone), icsZonedProperty('DTEND', e.date, h.end, h.timeZone)]
+        : [`DTSTART;VALUE=DATE:${icsDate(e.date)}`, `DTEND;VALUE=DATE:${icsDate(addDays(e.date, 1))}`]),
       `SUMMARY:${escapeText(e.summary)}`,
       ...(e.description ? [`DESCRIPTION:${escapeText(e.description)}`] : []),
       ...(e.categories.length ? [`CATEGORIES:${e.categories.map(escapeText).join(',')}`] : []),
-      'TRANSP:TRANSPARENT',
+      // Une réunion à heures occupe le créneau ; une échéance ou une journée entière le laisse libre.
+      h ? 'TRANSP:OPAQUE' : 'TRANSP:TRANSPARENT',
       'END:VEVENT',
     );
   }
@@ -134,6 +253,20 @@ export interface ParsedEvent {
   lastModified: string | null;
   /** Règle de récurrence présente : seule la première occurrence est lue (limite écrite). */
   recurring: boolean;
+  /**
+   * Champs de lien d'une invitation (mandat D-288, ti-invitation, TI-0 : ajout seul), présents seulement s'ils sont écrits :
+   * `URL` (adresse brute, non jugée), `LOCATION` (texte déséchappé), `CONFERENCE` (adresses, RFC 7986, dans l'ordre),
+   * `X-MICROSOFT-SKYPETEAMSMEETINGURL` (lien Teams d'Outlook). Aucun n'est jamais suivi ni ouvert par le lecteur : le jugement
+   * du lien revient à la règle unique des liens (`meetingAccessLink`).
+   */
+  url?: string;
+  location?: string;
+  conference?: string[];
+  teamsMeetingUrl?: string;
+  /** `X-GOOGLE-CONFERENCE` (lien Meet de Google Agenda), relance 1 de ti-invitation : présent seulement s'il est écrit. */
+  googleConference?: string;
+  /** `RECURRENCE-ID` (exception d'une série), relance 1 de ti-invitation : présent seulement s'il est écrit. */
+  recurrenceId?: string;
 }
 
 export interface IcsParseResult {
@@ -333,11 +466,29 @@ export function parseIcs(text: string): IcsParseResult {
       case 'LAST-MODIFIED':
         cur.lastModified = parseStamp(l.value);
         break;
+      case 'URL':
+        cur.url = l.value.trim();
+        break;
+      case 'LOCATION':
+        cur.location = unescapeText(l.value).trim();
+        break;
+      case 'CONFERENCE':
+        cur.conference = [...(cur.conference ?? []), l.value.trim()];
+        break;
+      case 'X-MICROSOFT-SKYPETEAMSMEETINGURL':
+        cur.teamsMeetingUrl = l.value.trim();
+        break;
+      case 'X-GOOGLE-CONFERENCE':
+        cur.googleConference = l.value.trim();
+        break;
+      case 'RECURRENCE-ID':
+        cur.recurrenceId = l.value.trim();
+        cur.recurring = true;
+        break;
       case 'RRULE':
       case 'RDATE':
       case 'EXRULE':
       case 'EXDATE':
-      case 'RECURRENCE-ID':
         cur.recurring = true;
         break;
       default:
@@ -347,27 +498,34 @@ export function parseIcs(text: string): IcsParseResult {
   if (!sawCalendar) problems.unshift('Le fichier ne contient pas d’agenda iCalendar (BEGIN:VCALENDAR absent).');
   else if (stack.length) problems.push('Fichier incomplet : un composant n’est pas fermé (END manquant).');
   if (events.some((e) => e.recurring)) problems.push('Événements récurrents : seule la première occurrence est lue.');
-  const seen = new Set<string>();
-  const unique = events.filter((e) => {
-    if (seen.has(e.uid)) {
-      problems.push(`Identifiant « ${e.uid} » en double : seule la première occurrence est gardée.`);
-      return false;
+  // Un même UID : la première occurrence est gardée, sauf si c'est une exception (`RECURRENCE-ID`) et qu'un événement principal
+  // de la série suit (relance 1 de ti-invitation) : l'événement principal prend sa place, à la même position.
+  const kept = new Map<string, number>();
+  const unique: ParsedEvent[] = [];
+  for (const e of events) {
+    const at = kept.get(e.uid);
+    if (at === undefined) {
+      kept.set(e.uid, unique.length);
+      unique.push(e);
+      continue;
     }
-    seen.add(e.uid);
-    return true;
-  });
+    if (unique[at]!.recurrenceId !== undefined && e.recurrenceId === undefined) {
+      unique[at] = e;
+      problems.push(`Identifiant « ${e.uid} » en double : seul l’événement principal de la série est gardé.`);
+    } else problems.push(`Identifiant « ${e.uid} » en double : seule la première occurrence est gardée.`);
+  }
   return { calendarName, events: unique, problems };
 }
 
 /**
  * État d'un agenda réduit à ce qui compte pour Project OS (CalDAV, mission 4) : événements dont l'UID se termine par
- * `suffix`, champs publiés (date, titre, description, catégories, révision), triés par UID. Deux agendas qui ne diffèrent
+ * `suffix`, champs publiés (date, heures et fuseau, titre, description, catégories, révision), triés par UID. Deux agendas qui ne diffèrent
  * que par l'horodatage d'export, le repli des lignes, l'ordre ou des événements d'autres sources ont le même état.
  */
 export function calendarStateKey(text: string, suffix = '@project-os'): string {
   const events = parseIcs(text)
     .events.filter((e) => e.uid.endsWith(suffix))
-    .map((e) => [e.uid, e.date, e.summary, e.description, e.categories, e.sequence] as const)
+    .map((e) => [e.uid, e.date, e.time, e.timeZone, e.endDate, e.endTime, e.endTimeZone, e.summary, e.description, e.categories, e.sequence] as const)
     .sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
   return JSON.stringify(events);
 }

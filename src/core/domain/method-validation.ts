@@ -3,7 +3,7 @@
  * Utilisée à la publication (UC-13), à l'import de pack et par le Studio (UC-12).
  */
 import type { Issue } from '../contracts/errors';
-import { RESERVED_FIELD_KEYS, type FieldDef, type FormLayoutDef, type MethodDefinition, type ObjectTypeDef } from '../contracts/method';
+import { RESERVED_FIELD_KEYS, type FieldDef, type FormLayoutDef, type MethodDefinition, type MilestoneDef, type ObjectTypeDef } from '../contracts/method';
 import type { MethodRuleCondition } from '../contracts/method-v2';
 import { conditionFields } from './conditions';
 import { COMPUTABLE_TYPES, expressionFields, formulaOrder } from './expressions';
@@ -191,6 +191,30 @@ function checkFormLayout(form: FormLayoutDef, fields: FieldDef[], path: string, 
       else if (seen.has(k)) issues.push({ path: `${path}.sections[${j}].fields`, message: `Le champ « ${k} » figure dans plusieurs sections du formulaire.` });
       seen.add(k);
     }
+  });
+}
+
+/**
+ * Approbation réservée d'un jalon (sortie, point ou clôture ; mandat D-288, EXT-A-4 et EXT-A-7) : contrôles additifs, sans effet sur
+ * un jalon qui ne porte ni `approval` ni `delegateRoles` (toute méthode d'avant). Chemins du contrat (`….approval`,
+ * `….delegateRoles[k]`) : une erreur mène au réglage fautif du Studio.
+ */
+function approvalIssues(m: MilestoneDef, path: string, name: string, roleKeys: ReadonlySet<string>, issues: Issue[]): void {
+  const reserved = m.approval === 'reserved';
+  if (reserved && !m.deciderRole) {
+    issues.push({ path: `${path}.approval`, message: `${name} réserve l’approbation au rôle décideur sans en désigner : choisissez le rôle qui décide, ou revenez au rôle indicatif.` });
+  }
+  const delegates = m.delegateRoles ?? [];
+  if (delegates.length > 0 && !reserved) {
+    issues.push({ path: `${path}.delegateRoles`, message: `${name} prévoit des délégataires sans approbation réservée : réservez l’approbation au rôle décideur, ou retirez les délégataires.` });
+  }
+  const seen = new Set<string>();
+  delegates.forEach((key, k) => {
+    const at = `${path}.delegateRoles[${k}]`;
+    if (!roleKeys.has(key)) issues.push({ path: at, message: `${name} cite un délégataire qui n’est pas un rôle de projet de la méthode : ${key}.` });
+    else if (key === m.deciderRole) issues.push({ path: at, message: `${name} cite son rôle décideur parmi ses délégataires : un délégataire est un autre rôle.` });
+    else if (seen.has(key)) issues.push({ path: at, message: `${name} cite deux fois le même délégataire : ${key}.` });
+    seen.add(key);
   });
 }
 
@@ -402,10 +426,12 @@ function crossCheck(def: MethodDefinition, options: ValidationOptions): Issue[] 
     if (ph.ownerRole && !roleKeys.has(ph.ownerRole)) issues.push({ path: `phases[${i}].ownerRole`, message: `L’étape « ${ph.label} » cite un rôle de projet inconnu : ${ph.ownerRole}.` });
     const decider = ph.exit?.deciderRole;
     if (decider && !roleKeys.has(decider)) issues.push({ path: `phases[${i}].exit.deciderRole`, message: `Le jalon de « ${ph.label} » cite un rôle de projet inconnu : ${decider}.` });
+    if (ph.exit) approvalIssues(ph.exit, `phases[${i}].exit`, `Le jalon de « ${ph.label} »`, roleKeys, issues);
   });
   if (def.closure?.deciderRole && !roleKeys.has(def.closure.deciderRole)) {
     issues.push({ path: 'closure.deciderRole', message: `Le jalon de clôture cite un rôle de projet inconnu : ${def.closure.deciderRole}.` });
   }
+  if (def.closure) approvalIssues(def.closure, 'closure', 'Le jalon de clôture', roleKeys, issues);
   for (const d of duplicates(def.views.map((v) => v.key))) issues.push({ path: 'views', message: `Vue en double : ${d}.` });
 
   checkFields(def.projectFields, 'projectFields', typeKeys, issues);
@@ -589,6 +615,7 @@ function crossCheckV2(def: MethodDefinition): Issue[] {
       if (pt.deciderRole && !roleKeys.has(pt.deciderRole)) {
         issues.push({ path: `phases[${i}].points[${j}].deciderRole`, message: `Le point de validation « ${pt.label} » cite un rôle de projet absent de la méthode.` });
       }
+      approvalIssues(pt, `phases[${i}].points[${j}]`, `Le point de validation « ${pt.label} »`, roleKeys, issues);
     });
   });
   if (def.closure) {
@@ -647,6 +674,27 @@ function crossCheckV2(def: MethodDefinition): Issue[] {
       const workflow = kind.workflow ? def.workflows.find((w) => w.key === kind.workflow) : undefined;
       if (!workflow?.states.some((st) => st.category === 'done')) {
         issues.push({ path: `${p}.typeKey`, message: `Le document « ${d.label} » ${be}, mais la sorte d’élément « ${kind.label} » n’a aucun statut « fait » : il ne pourrait jamais être fourni.` });
+      }
+    }
+    // Preuve exigée au jalon (mandat D-288, L2.4-a) : membre facultatif ; absent, rien n'est contrôlé ici (comportement d'avant).
+    const ev = d.evidence;
+    if (ev) {
+      const ep = `${p}.evidence`;
+      // Une pièce, une version ou un visa ne se déposent que sur une sorte de trait « document » (module Documents).
+      if (ev.level !== 'state' && kind && !kind.traits.includes('document')) {
+        issues.push({ path: `${ep}.level`, message: `Le document « ${d.label} » exige un fichier déposé, mais la sorte d’élément « ${kind.label} » ne porte pas de fichier : choisissez une sorte de document ou la déclaration simple.` });
+      }
+      const roles = ev.visaRoles ?? [];
+      if (ev.level === 'visa') {
+        if (roles.length === 0) issues.push({ path: `${ep}.visaRoles`, message: `Le document « ${d.label} » exige des visas : nommez au moins un rôle de projet qui doit viser.` });
+        if (roles.some((r) => !roleKeys.has(r))) issues.push({ path: `${ep}.visaRoles`, message: `Le document « ${d.label} » attend le visa d’un rôle de projet absent de la méthode.` });
+        if (new Set(roles).size !== roles.length) issues.push({ path: `${ep}.visaRoles`, message: `Le document « ${d.label} » cite deux fois le même rôle de visa.` });
+      } else if (ev.visaRoles !== undefined || ev.visaOf !== undefined) {
+        issues.push({ path: `${ep}.level`, message: `Le document « ${d.label} » nomme des visas sans exiger de visa : choisissez le niveau « visas nominatifs » ou retirez les rôles.` });
+      }
+      // Mandat D-288, j2b (D-291, Q14) : le réglage du visa avec réserves ne vaut qu'au niveau « visas nominatifs ».
+      if (ev.level !== 'visa' && ev.reserves !== undefined) {
+        issues.push({ path: `${ep}.reserves`, message: `Le document « ${d.label} » règle le visa « Favorable avec réserves » sans exiger de visa : choisissez le niveau « visas nominatifs » ou retirez ce réglage.` });
       }
     }
   });

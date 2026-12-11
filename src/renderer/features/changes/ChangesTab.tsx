@@ -21,7 +21,7 @@ import { Button, ErrorBanner, Spinner } from '../../components/ui';
 import type { ProjectContext } from '../types';
 import { ActualEndsSection } from './ActualEndsSection';
 import { BudgetReportSection } from './BudgetReportSection';
-import { ReportSection } from './ReportSection';
+import { OptionsCompareSection, ReportSection } from './ReportSection';
 import { days, signed } from './format';
 import { AFFECTS_LINK, loadAffectsLinks, loadChangeRights } from './load';
 import { budgetReportSetup, money as moneyIn } from './report-budget';
@@ -243,6 +243,7 @@ export function ChangesTab({ ctx }: { ctx: ProjectContext }) {
           </div>
         )}
       </section>
+      {state.config && <OptionsCompareSection ctx={ctx} rows={impacts.rows} affects={links.data} />}
       {state.config && <ReportSection ctx={ctx} rows={impacts.rows} affects={links.data} />}
       {state.config && <BudgetReportSection ctx={ctx} rows={impacts.rows} />}
       <ActualEndsSection ctx={ctx} />

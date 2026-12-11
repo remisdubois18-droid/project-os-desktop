@@ -16,6 +16,7 @@ import type { Item } from '../contracts/entities';
 import { KEY_PATTERN, type MethodDefinition } from '../contracts/method';
 import { findType } from '../domain/method-model';
 import { campaignMembership } from './campaigns';
+import { pvRefusalNote } from './chains';
 import type { QualityConfig } from './config';
 
 /** Clé du procès-verbal générique de la bibliothèque (BAO-13). */
@@ -102,7 +103,17 @@ export function pvDialogProps(p: {
   docTypes: readonly string[];
   bindings: readonly Binding[] | null;
   listBindings?: readonly Binding[] | null;
+  /**
+   * Réserves bloquantes ouvertes de la campagne (mandat D-288, X-Q ; `pvBlockingReserves` de `chains.ts`), passées seulement par le
+   * geste « procès-verbal de refus ou d'ajournement » : leur phrase vient en tête des notes. Absentes ou vides : sortie identique.
+   */
+  blocking?: readonly Pick<Item, 'ref'>[] | undefined;
 }): { templateId: string | null; restrictLists: ListRestriction[]; restrictNotes: string[] } {
+  const out = pvDialogBase(p);
+  return p.blocking && p.blocking.length > 0 ? { ...out, restrictNotes: [pvRefusalNote(p.blocking), ...out.restrictNotes] } : out;
+}
+
+function pvDialogBase(p: Parameters<typeof pvDialogProps>[0]): { templateId: string | null; restrictLists: ListRestriction[]; restrictNotes: string[] } {
   const templateId = pvTemplateChoice(p.templates, p.docTypes);
   const typeKey = p.templates.find((t) => t.id === templateId)?.typeKey ?? null;
   const warning = templateId && typeKey && p.bindings ? signatairesWarning(p.def, typeKey, p.bindings) : null;

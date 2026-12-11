@@ -423,6 +423,12 @@ export interface WorkloadContribution {
   ref: string;
   title: string;
   load: number;
+  /**
+   * Mandat D-288, tranche suites-v2 (EXT-C-a ; ajout) : l'élément est un reste **en retard** (fin, ou seule date, passée au jour du serveur ; même
+   * règle que `WorkloadResource.late`). Posé **seulement** dans `WorkloadSummary.unscheduled`, jamais dans les contributions d'une période ;
+   * absent sinon (jamais `false`). La somme, par ressource, des éléments marqués redonne `WorkloadResource.late`.
+   */
+  late?: true;
 }
 
 /**
@@ -446,6 +452,11 @@ export interface WorkloadCell {
    * jours fériés). **Absente tant que la période est pleine** (rien à dire) ; la surcharge se juge sur elle quand elle est présente. Jamais une date.
    */
   capacity?: number;
+  /**
+   * Mandat D-288, tranche l4-1 (L4.9-e ; ajout) : disponible de la période = capacité jugée (celle de la période, sinon la capacité saisie) moins la
+   * charge, au centième (`periodAvailable`) ; négatif = surcharge. Absent sans capacité.
+   */
+  available?: number;
 }
 
 export interface WorkloadResource {
@@ -458,6 +469,11 @@ export interface WorkloadResource {
   total: number;
   /** Charge des objets sans date (non répartie). */
   unscheduled: number;
+  /**
+   * Mandat D-288, tranche l4-1 (EXT-C-a ; ajout) : part de `unscheduled` qui est un reste **en retard** (fin passée au jour du serveur, à
+   * replanifier) ; le reste de `unscheduled` est la charge sans date. Absent si nul.
+   */
+  late?: number;
   overloadedPeriods: number;
   /**
    * Origine des jours de travail comptés pour cette ressource (CAL-g). Absente pour un compte qui ne lit aucun élément de la ressource (une ressource à

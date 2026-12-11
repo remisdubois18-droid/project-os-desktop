@@ -3,6 +3,9 @@
  * aussitôt les étapes, les points de validation, les documents, les réunions, les obligations et ce qui bloquerait le passage ;
  * deux scénarios se comparent côte à côte. Aucun appel d'API, aucun stockage : tout se calcule en mémoire (`core/studio/trial.ts`,
  * qui lit `domain/obligations.ts`), fermer la fenêtre fait tout disparaître.
+ *
+ * Tranche l3-2 du mandat D-288 : sous chaque point, le rôle qui décide (L3.5-b) ; une section « Indicateurs de ce projet » (L3.5-c), une
+ * seule, car ils dépendent de la méthode et non des réponses (`scenarioIndicators`, qui lit la règle du portefeuille).
  */
 import { useMemo, useState } from 'react';
 import type { FieldValue } from '../../../core/contracts/entities';
@@ -10,7 +13,20 @@ import type { MethodDefinition } from '../../../core/contracts/method';
 import { newScenario, setScenarioAnswer, setScenarioTitle, type ScenarioItem, type ScenarioStep, type TrialScenario } from '../../../core/studio/trial';
 import { FieldInput } from '../../components/FieldInput';
 import { Button } from '../../components/ui';
-import { presenceWord, SCENARIO_INTRO, SCENARIO_MAX, SCENARIO_NO_STEPS, SCENARIO_NOT_SHOWN, scenarioColumns, scenarioDiffs, whereWords } from './trial-view';
+import {
+  deciderWords,
+  presenceWord,
+  SCENARIO_INDICATORS_NOTE,
+  SCENARIO_INDICATORS_TITLE,
+  SCENARIO_INTRO,
+  SCENARIO_MAX,
+  SCENARIO_NO_STEPS,
+  SCENARIO_NOT_SHOWN,
+  scenarioColumns,
+  scenarioDiffs,
+  scenarioIndicatorsView,
+  whereWords,
+} from './trial-view';
 import './scenario-compare.css';
 
 export interface ScenarioActions {
@@ -61,7 +77,10 @@ function Step({ step }: { step: ScenarioStep }) {
             {step.points.map((p) => (
               <li key={p.key}>
                 <strong className={p.presence === 'required' ? 'scenario-required' : undefined}>{p.label}</strong> <span>{p.presence === 'required' ? 'obligatoire' : 'pour information'}</span>
-                {p.addedByRule && <span className="muted small"> — ajouté par une règle de la méthode</span>}
+                {p.addedByRule && <span className="muted small"> — ajouté par une règle de la méthode</span>}{' '}
+                <span className="muted small" data-decider={p.decider ? 'role' : 'none'}>
+                  {deciderWords(p.decider)}
+                </span>
               </li>
             ))}
           </ul>
@@ -107,6 +126,7 @@ export function ScenarioCompare({ def, scenarios, actions }: { def: MethodDefini
   // Recalcul synchrone à chaque réponse : un calcul pur de quelques millisecondes, aucune attente, aucune écriture.
   const columns = useMemo(() => scenarioColumns(def, scenarios), [def, scenarios]);
   const diffs = useMemo(() => scenarioDiffs(columns), [columns]);
+  const indicators = useMemo(() => scenarioIndicatorsView(def, scenarios), [def, scenarios]);
   return (
     <div className="scenario">
       <p className="muted">{SCENARIO_INTRO}</p>
@@ -180,6 +200,23 @@ export function ScenarioCompare({ def, scenarios, actions }: { def: MethodDefini
               )}
             </div>
           ))}
+        </section>
+      )}
+      {indicators && (
+        <section className="scenario-indicators" aria-label={SCENARIO_INDICATORS_TITLE}>
+          <h4>{SCENARIO_INDICATORS_TITLE}</h4>
+          <p className="muted small">{SCENARIO_INDICATORS_NOTE}</p>
+          <ul>
+            {indicators.indicators.map((t) => (
+              <li key={t}>{t}</li>
+            ))}
+          </ul>
+          <h5>{indicators.dashboardTitle}</h5>
+          <ul>
+            {indicators.dashboard.map((t, i) => (
+              <li key={`${i}-${t}`}>{t}</li>
+            ))}
+          </ul>
         </section>
       )}
       <section aria-label="Ce que cet essai ne montre pas">

@@ -72,9 +72,10 @@ describe('stu-T7 : création des éléments de départ', () => {
     expect((req.params as { fields?: Record<string, unknown> }).fields?.[dateKey]).toBeUndefined();
   });
 
-  it('réunion avec phase : la phase suit par `thenPhase` (meetings.schedule n’en a pas) ; sans phase : rien', () => {
-    expect(starterRequest(def, item('revue'), 'p1')).toMatchObject({ method: 'meetings.schedule', thenPhase: 'cadrage' });
-    expect('thenPhase' in starterRequest(def, item('lancement'), 'p1')).toBe(false);
+  it('réunion avec phase : l’étape part avec `meetings.schedule` (`phase`, un seul appel, MANDAT-AUTONOMIE L1-B) ; sans phase : rien', () => {
+    expect(starterRequest(def, item('revue'), 'p1')).toMatchObject({ method: 'meetings.schedule', params: { phase: 'cadrage' } });
+    expect('phase' in starterRequest(def, item('lancement'), 'p1').params).toBe(false);
+    expect('thenPhase' in starterRequest(def, item('revue'), 'p1')).toBe(false);
   });
 
   it('éditeur du Studio : modification sur place, élément illisible et propriétés futures conservés (règle d’évolution)', () => {

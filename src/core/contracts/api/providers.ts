@@ -16,9 +16,8 @@
  *   ne crée que des **propositions** (D-08), validées ou rejetées par un humain avec `proposals.accept`/`reject` ;
  * - aucun appel réseau sans action explicite (test, liste des modèles, envoi) ; aucun modèle figé ; coûts et limites
  *   jamais inventés (« inconnu » sauf saisie) ;
- * - assistants « Projet » et « Administration » (UC-41, fiche `assistants-projet-admin` v8, tranche T0 de la
- *   coordination) : `providers.askPreview`, `providers.ask`, `providers.askRuns` (contrat seulement ; les moteurs
- *   viennent avec T1 et T2, d'ici là `UNSUPPORTED`). Le serveur assemble le contexte : l'écran ne donne que la question
+ * - assistants « Projet » et « Administration » (UC-41, fiche `assistants-projet-admin`) : `providers.askPreview`,
+ *   `providers.ask`, `providers.askRuns` (moteurs : `backend/modules/providers/ask-service.ts`). Le serveur assemble le contexte : l'écran ne donne que la question
  *   et le périmètre ; une demande porte sur un seul projet ou sur l'espace, jamais les deux. Les traces de ces demandes
  *   (`askRuns`) ne portent ni question, ni réponse, ni référence, ni identifiant de proposition, ni avertissement libre.
  */
@@ -28,6 +27,7 @@ import type { ProviderStatus } from '../../providers/status';
 import type { AssistantDefinition, AssistantKind } from '../../providers/assistants';
 import type { AskAssistantDefinition, AskAssistantKind, AskTaskKey } from '../../providers/ask';
 import type { DataKind } from '../../providers/consent';
+import type { DataClassKey } from '../../providers/data-classes';
 import type { AssistantErrorKind, AssistantUsage, CapabilitySource, ModelCapabilityKey } from '../../providers/protocols';
 import { ASSISTANT_KINDS } from '../../providers/assistants';
 import { ADMIN_ASK_TASKS, ASK_ASSISTANT_KINDS, ASK_PERIMETER_TYPES_MAX, ASK_QUESTION_MAX, MEETING_SUMMARY_TASKS, PROJECT_ASK_TASKS } from '../../providers/ask';
@@ -445,6 +445,12 @@ export interface AskRun {
   outcome: 'answered' | 'failed';
   errorKind: AssistantErrorKind | null;
   counts: { sentChars: number; warnings: number; proposals: number };
+  /**
+   * Classes de données du réglage parties avec un envoi réussi de l'assistant Projet (AP-FIN-B2 ; D10 d'AP-T15) : clés
+   * seulement, jamais une valeur ; `[]` : le minimum seul. `null` : sans objet (Administration, résumé de réunion, échec,
+   * trace d'avant `providers.0008_runs_classes`).
+   */
+  classes: DataClassKey[] | null;
 }
 
 /** Source citée par une réponse : `verified` si sa référence figure exactement dans le contexte envoyé. */

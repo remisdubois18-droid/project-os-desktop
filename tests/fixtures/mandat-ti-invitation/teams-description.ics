@@ -1,0 +1,15 @@
+BEGIN:VCALENDAR
+PRODID:-//Fictif//Teams web//FR
+VERSION:2.0
+METHOD:REQUEST
+BEGIN:VEVENT
+UID:teams-web-fictif-1@partenaire.example.invalid
+SUMMARY:Comité technique
+DTSTART:20270114T233000Z
+DTEND:20270115T003000Z
+LOCATION:Réunion Microsoft Teams
+URL:https://agenda.partenaire.example.invalid/evenement/7
+DESCRIPTION:Bonjour\,\nVoir l’aide : https://aide.partenaire.example.invalid/teams.\n___\nRéunion Microsoft Teams\nRejoindre :
+  <https://teams.microsoft.com/l/meetup-join/19%3ameeting_COTECHFICTIF%40thread.v2/0?context=fictif>\nID de réunion : 000 000 000
+END:VEVENT
+END:VCALENDAR

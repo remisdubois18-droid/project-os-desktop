@@ -166,4 +166,112 @@ export const meetingsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'meetings.0006_minutes_generated_base',
+    description: 'Mandat D-288, r1-regen : texte de la dernière génération du brouillon de compte rendu (base de la régénération qui garde les corrections)',
+    up(db) {
+      db.exec(`
+        -- Texte de la dernière génération, écrit dans la même transaction que le brouillon, avant toute correction ;
+        -- NULL : brouillon ancien, régénéré comme avant (tout est remplacé). Table répliquée : la valeur voyage avec
+        -- l'opération (paramètres transportés). Les versions publiées (meeting_minutes) ne sont pas touchées.
+        ALTER TABLE meeting_minutes_drafts ADD COLUMN generated_sections TEXT;
+      `);
+    },
+  },
+  {
+    id: 'meetings.0007_session_log',
+    description: 'Mandat D-288, r2-seance : journal de séance et repères de séance retirés — tables propres au poste',
+    up(db) {
+      // Tables **propres au poste** (`stationTables`), ajout seul. Journal : heure, point, pièce de la réunion projetée (nom et
+      // empreinte relus par le service), diapositive ; ni note, ni titre, ni image, aucune donnée vocale. Pas de REFERENCES :
+      // liaisons contrôlées par le service (même règle que `meeting_spoken_marks`). Aucune colonne « transcrire à la clôture » (D-300).
+      db.exec(`
+        CREATE TABLE meeting_session_log (
+          seq INTEGER PRIMARY KEY,
+          meeting_id TEXT NOT NULL,
+          at TEXT NOT NULL,
+          kind TEXT NOT NULL CHECK (kind IN ('point', 'slide', 'slides_closed')),
+          agenda_id TEXT,
+          attachment_id TEXT,
+          file_name TEXT,
+          sha256 TEXT,
+          slide INTEGER CHECK (slide IS NULL OR slide >= 1)
+        );
+        CREATE INDEX meeting_session_log_meeting ON meeting_session_log (meeting_id, seq);
+        CREATE TABLE meeting_session_mark_refusals (
+          meeting_id TEXT NOT NULL,
+          agenda_id TEXT NOT NULL,
+          recording_id TEXT NOT NULL,
+          refused_at TEXT NOT NULL,
+          PRIMARY KEY (agenda_id, recording_id)
+        );
+        CREATE INDEX meeting_session_mark_refusals_meeting ON meeting_session_mark_refusals (meeting_id, recording_id);
+      `);
+    },
+  },
+  {
+    id: 'meetings.0008_access_private_notes',
+    description: 'Mandat D-288, r3-avant : modalité et lien d’accès d’une réunion ; notes privées de l’animateur — table propre au poste',
+    up(db) {
+      // Ajout seul. `meeting_details` est répliquée : la modalité et le lien voyagent avec la réunion (fichier du projet compris ;
+      // le lien est retiré de l'export anonymisé). `meeting_private_notes` est **propre au poste** (`stationTables`, D-299) :
+      // jamais répliquée, jamais exportée (`STATION_ONLY_TABLES`), gardée par la sauvegarde complète. `agenda_id` vide : note
+      // générale. Pas de REFERENCES : liaisons contrôlées par le service (même règle que `meeting_spoken_marks`).
+      db.exec(`
+        ALTER TABLE meeting_details ADD COLUMN modality TEXT CHECK (modality IS NULL OR modality IN ('room', 'remote', 'hybrid'));
+        ALTER TABLE meeting_details ADD COLUMN access_link TEXT;
+        CREATE TABLE meeting_private_notes (
+          meeting_id TEXT NOT NULL,
+          agenda_id TEXT NOT NULL DEFAULT '',
+          text TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          PRIMARY KEY (meeting_id, agenda_id)
+        );
+      `);
+    },
+  },
+  {
+    id: 'meetings.0009_minutes_speakers',
+    description: 'Mandat D-288, anon-v2 : intervenants du texte parlé gardés avec le brouillon et les versions publiées du compte rendu (export anonymisé)',
+    up(db) {
+      // Ajout seul. Liste JSON `[{ "speaker": "…" }]` des intervenants distincts des passages repris par le texte parlé (union
+      // à chaque régénération), recopiée à la publication : l'export anonymisé relève ces noms même après la suppression de la
+      // transcription par la conservation. NULL : aucun texte parlé, ou brouillon et version d'avant cette étape (le déclencheur
+      // de `meeting_minutes` refuse toute mise à jour : une version déjà publiée garde NULL). Tables répliquées : la valeur est
+      // écrite par le service du poste qui génère ; un rejeu reçu ne la recalcule jamais.
+      db.exec(`
+        ALTER TABLE meeting_minutes_drafts ADD COLUMN speakers TEXT;
+        ALTER TABLE meeting_minutes ADD COLUMN speakers TEXT;
+      `);
+    },
+  },
+  {
+    id: 'meetings.0010_hours',
+    description: 'Mandat D-288, heures : heures de début et de fin d’une réunion, avec le fuseau du poste qui les a posées',
+    up(db) {
+      // Ajout seul. Les trois colonnes sont posées ensemble ou toutes NULL (journée entière, comme avant). `HH:MM` sur 24 heures,
+      // fin après le début (même jour). `meeting_details` est répliquée : les heures voyagent avec la réunion.
+      db.exec(`
+        ALTER TABLE meeting_details ADD COLUMN start_time TEXT CHECK (start_time IS NULL OR (length(start_time) = 5 AND start_time GLOB '[0-2][0-9]:[0-5][0-9]' AND start_time <= '23:59'));
+        ALTER TABLE meeting_details ADD COLUMN end_time TEXT CHECK (end_time IS NULL OR (length(end_time) = 5 AND end_time GLOB '[0-2][0-9]:[0-5][0-9]' AND end_time <= '23:59' AND start_time IS NOT NULL AND end_time > start_time));
+        ALTER TABLE meeting_details ADD COLUMN time_zone TEXT CHECK ((time_zone IS NULL AND start_time IS NULL AND end_time IS NULL) OR (time_zone IS NOT NULL AND start_time IS NOT NULL AND end_time IS NOT NULL AND length(time_zone) BETWEEN 1 AND 64));
+      `);
+    },
+  },
+  {
+    id: 'meetings.0011_participant_email_day_items',
+    description: 'Mandat D-288, suites-cr : adresse facultative d’un participant ; état des éléments liés au jour de la réunion, gardé par le brouillon du compte rendu',
+    up(db) {
+      // Ajout seul. `meeting_participants.email` : adresse facultative (D-310 Q6), NULL sans adresse ; donnée personnelle retirée
+      // de l'export anonymisé (`WITHHELD_COLUMNS`). `meeting_minutes_drafts.day_items` : JSON `[{ "key", "body" }]` des sections
+      // « éléments » gardées par le compte rendu (D-310 Q8), relevées à la publication de la version 1, puis seulement quand la
+      // personne choisit « Reprendre l'état d'aujourd'hui » en régénérant ; `day_items_at` : moment de ce relevé. NULL avant la
+      // première publication. Table répliquée : la valeur est lue du texte de la génération (transporté), jamais recalculée au rejeu.
+      db.exec(`
+        ALTER TABLE meeting_participants ADD COLUMN email TEXT CHECK (email IS NULL OR length(email) BETWEEN 3 AND 254);
+        ALTER TABLE meeting_minutes_drafts ADD COLUMN day_items TEXT;
+        ALTER TABLE meeting_minutes_drafts ADD COLUMN day_items_at TEXT CHECK ((day_items IS NULL) = (day_items_at IS NULL));
+      `);
+    },
+  },
 ];

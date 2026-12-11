@@ -45,6 +45,7 @@ import {
   assignHierarchy,
   buildPlan,
   countStatuses,
+  groupDocumentVersions,
   dateStyles,
   decodeBytes,
   hasNulBytes,
@@ -75,6 +76,7 @@ import { parseJson } from '../../util/json';
 import { workspacePaths } from '../../workspace/layout';
 import type { WorkspaceSession } from '../../workspace/session';
 import { icsTable } from '../../../core/imports/ics';
+import { toolNameOf } from '../../../core/imports/plan';
 import { isMpx, parseMpx, PLANNING_LIMITS } from '../../../core/imports/mpx';
 import { isMspdi, mspdiResourceTable, mspdiTaskTable, parseMspdi } from '../../../core/imports/mspdi';
 import { type AccessResult } from '../../../core/imports/access';
@@ -138,6 +140,9 @@ interface RowRecord {
   title: string;
   message: string | null;
   before: string | null;
+  /** Numéro de ticket et outil de la ligne appliquée (S28, x-c-connecteurs) ; `null` sans numéro, ou au rejeu d'un lot reçu. */
+  external_key?: string | null;
+  external_source?: string | null;
 }
 
 /** État d'un objet avant sa mise à jour par un import (pour l'annulation du lot). */
@@ -679,7 +684,7 @@ export class ImportService {
     const account = project ? this.partialAccount(project.id, def) : null;
     const partial = !!account?.partial;
     const existing = partial ? all.filter((i) => account!.reads.row(i)) : all;
-    const planInput: PlanInput = { table, def, type, existing, currentPhase: project?.currentPhase ?? def.phases[0]?.key ?? null, settings, fileName };
+    const planInput: PlanInput = { table, def, type, existing, currentPhase: project?.currentPhase ?? def.phases[0]?.key ?? null, settings, fileName, retainedKeys: project ? this.retainedKeys(project.id) : [] };
     const plan = partial ? planForPartialAccount(planInput) : buildPlan(planInput);
 
     if (database) {
@@ -936,6 +941,8 @@ export class ImportService {
           importId: batchId,
           sourceLabel: w.sourceLabel,
           ...(w.externalKey ? { externalKey: w.externalKey, ...(w.externalSource ? { externalSource: w.externalSource } : {}) } : {}),
+          // S35-a : nom court de l'outil du profil, lu par la fiche (« Repris de GLPI le … »).
+          ...(w.externalKey && toolNameOf(w.externalSource) ? { tool: toolNameOf(w.externalSource)! } : {}),
         },
         correlationId: batchId,
       });
@@ -1050,7 +1057,7 @@ export class ImportService {
     try {
       // Détail de l'historique propre au poste importateur (diagnostics du lecteur de base) : ne voyage pas.
       const extra = source.access ? { access: source.access } : source.odb ? { odb: source.odb } : undefined;
-      this.s.atInstant(at, () => this.asImport(batchId, () => this.s.tx(() => this.applyBatch(params, relativePath, extra, a.context))));
+      this.s.atInstant(at, () => this.asImport(batchId, () => this.s.tx(() => this.applyBatch(params, relativePath, extra, a.context, planKeysOf(a.plan)))));
     } catch (e) {
       removeQuietly(join(absolute, '..'));
       throw e;
@@ -1202,7 +1209,14 @@ export class ImportService {
    * autres postes (`apply`) : mêmes écritures, donc mêmes identifiants imposés dans le même ordre. `storedPath` : fichier
    * source conservé sur le poste importateur seulement.
    */
-  private applyBatch(p: ImportApplyParams, storedPath: string | null, extra?: { access?: unknown; odb?: unknown }, known?: Analysis['context']): void {
+  private applyBatch(
+    p: ImportApplyParams,
+    storedPath: string | null,
+    extra?: { access?: unknown; odb?: unknown },
+    known?: Analysis['context'],
+    /** Exécution locale (S28) : numéro de ticket et outil de chaque ligne du plan, inchangées comprises ; au rejeu, ceux des écritures. */
+    planKeys?: ReadonlyMap<number, { key: string; source: string | null }>,
+  ): void {
     const batchId = p.batchId;
     if (this.s.db.get('SELECT 1 FROM import_batches WHERE id = ?', batchId)) throw new PosError('CONFLICT', 'Ce lot d’import est déjà enregistré.');
     const context = known ?? this.targetContext(p.target, p.typeKey);
@@ -1279,6 +1293,7 @@ export class ImportService {
         title: applied?.item.title ?? row.title,
         message: refused ? [`Non appliquée : ${refused}`, row.message].filter(Boolean).join(' ') : row.message,
         before: applied?.before ? JSON.stringify(applied.before) : null,
+        ...(!refused ? keyOfRow(planKeys?.get(row.index), row.write) : {}),
       };
     });
     const counts = this.countOutcomes(outcomes.map((o) => o.outcome));
@@ -1396,9 +1411,27 @@ export class ImportService {
     return `${plural(c.created, 'créé', 'créés')}, ${plural(c.updated, 'mis à jour', 'mis à jour')}, ${plural(c.unchanged, 'inchangé', 'inchangés')}, ${plural(c.skipped, 'ignoré', 'ignorés')}, ${plural(c.error, 'en erreur', 'en erreur')}`;
   }
 
+  /**
+   * Numéros retenus (S28, x-c-connecteurs) : numéro de ticket et outil de chaque ligne appliquée par un lot non annulé
+   * (créée, mise à jour ou inchangée), du plus ancien au plus récent. Un élément rapproché par son titre est ainsi retrouvé
+   * par son numéro au lot suivant, même renommé dans l'outil. Lot reçu d'un autre poste : seules ses lignes créées ou mises à
+   * jour portent leur numéro (celui de l'écriture transportée) ; une ligne inchangée n'en transporte pas (limite écrite).
+   */
+  private retainedKeys(projectId: string): { itemId: string; key: string; source: string | null }[] {
+    return this.s.db
+      .all<{ item_id: string; external_key: string; external_source: string | null }>(
+        `SELECT r.item_id, r.external_key, r.external_source FROM import_rows r JOIN import_batches b ON b.id = r.batch_id
+          WHERE b.project_id = ? AND b.reverted_at IS NULL AND r.item_id IS NOT NULL AND r.external_key IS NOT NULL
+            AND r.outcome IN ('created', 'updated', 'unchanged')
+          ORDER BY b.created_at, r.row_index`,
+        projectId,
+      )
+      .map((r) => ({ itemId: r.item_id, key: r.external_key, source: r.external_source }));
+  }
+
   private insertRow(o: RowRecord): void {
     this.s.db.run(
-      `INSERT INTO import_rows (batch_id, row_index, line, outcome, item_id, item_ref, item_rev, title, message, before) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO import_rows (batch_id, row_index, line, outcome, item_id, item_ref, item_rev, title, message, before, external_key, external_source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       o.batch_id,
       o.row_index,
       o.line,
@@ -1409,6 +1442,8 @@ export class ImportService {
       o.title,
       o.message,
       o.before,
+      o.external_key ?? null,
+      o.external_source ?? null,
     );
   }
 
@@ -1416,7 +1451,7 @@ export class ImportService {
 
   private batchRow(id: string): BatchRow {
     const row = this.s.db.get<BatchRow>('SELECT * FROM import_batches WHERE id = ?', id);
-    if (!row) throw new PosError('NOT_FOUND', `Lot d’import introuvable : ${id}`);
+    if (!row) throw this.unknownBatch(id);
     return row;
   }
 
@@ -1440,13 +1475,41 @@ export class ImportService {
   private revertBlockers(b: BatchRow, rows: RowRecord[]): string[] {
     const lot = this.lotBlockers(b);
     if (lot.length) return lot;
-    return [...this.projectBlockers(b), ...rows.flatMap((r) => this.rowBlockers(b, r))];
+    return [...this.projectBlockers(b), ...rows.flatMap((r) => this.rowBlockers(b, r, rows))];
+  }
+
+  /**
+   * S06 : chaque ligne « créé » du lot de documents désigne, une seule fois, un objet dont la provenance est ce lot
+   * (`origin.importId`, posée par `documents.importFile` à la création) ; lu sans filtre de droits, comme `rowBlockers`.
+   */
+  private documentsFromLot(b: BatchRow): boolean {
+    const created = this.s.db.all<{ item_id: string | null }>(`SELECT item_id FROM import_rows WHERE batch_id = ? AND outcome = 'created'`, b.id).map((r) => r.item_id);
+    if (created.some((id) => !id) || new Set(created).size !== created.length) return false;
+    return created.every((id) => {
+      const row = this.s.db.get<{ origin: string | null }>('SELECT origin FROM items WHERE id = ?', id);
+      const origin = parseJson<{ kind?: string; importId?: string } | null>(row?.origin ?? 'null', null);
+      return origin?.kind === 'import' && origin.importId === b.id;
+    });
+  }
+
+  /** Nombre de versions rangées d'un document (S06 : annulation d'un lot de documents). */
+  private versionCount(documentId: string): number {
+    return Number(this.s.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM document_versions WHERE document_id = ?', documentId)?.n ?? 0);
   }
 
   /** Motifs qui concernent tout le lot et dispensent d'examiner les lignes (déjà annulé, documents). */
   private lotBlockers(b: BatchRow): string[] {
     if (b.reverted_at) return [`Ce lot a déjà été annulé le ${b.reverted_at.slice(0, 10)} par ${b.reverted_by}.`];
-    if (b.kind === 'documents') return ['L’annulation d’un import de documents n’est pas prise en charge : chaque document garde ses versions (supprimez-les depuis l’onglet Documents si nécessaire).'];
+    // S06 (s06-versions) : un lot de documents s'annule comme un lot d'objets — chaque document créé par le lot est retiré
+    // (suppression logique, ses versions restent rangées) s'il n'a changé ni reçu de version depuis (`rowBlockers`). Deux
+    // exceptions, refusées avant toute écriture : en équipe avec un point, le lot de documents n'est enregistré que sur son
+    // poste (`imports.recordDocuments` n'est pas partagé) — son annulation, rejouée ailleurs, ferait diverger les postes ;
+    // et un lot dont une ligne « créé » désigne un document qui ne porte pas la provenance de ce lot (lot enregistré sans
+    // identifiant réservé, ou d'avant la réservation) : rien ne prouve que le lot l'a créé.
+    if (b.kind === 'documents') {
+      if (this.isJournaled()) return ['En équipe, l’annulation d’un import de documents n’est pas partagée avec les autres postes : supprimez les documents depuis l’onglet Documents.'];
+      if (!this.documentsFromLot(b)) return ['Ce lot ne prouve pas avoir créé ses documents (lot ancien ou sans provenance d’import) : supprimez-les depuis l’onglet Documents si nécessaire.'];
+    }
     return [];
   }
 
@@ -1455,13 +1518,19 @@ export class ImportService {
   }
 
   /** Motifs qui empêchent d'annuler la seule ligne `r` (vide : possible). */
-  private rowBlockers(b: BatchRow, r: RowRecord): string[] {
+  private rowBlockers(b: BatchRow, r: RowRecord, rows?: readonly RowRecord[]): string[] {
     if (r.outcome !== 'created' && r.outcome !== 'updated') return [];
+    // S06 : une version ajoutée suit la création du même document dans le lot ; la ligne de création porte les motifs.
+    if (b.kind === 'documents' && r.outcome === 'updated') return [];
     const reasons: string[] = [];
     const current = r.item_id ? this.s.db.get<{ rev: number; deleted_at: string | null; ref: string }>('SELECT rev, deleted_at, ref FROM items WHERE id = ?', r.item_id) : undefined;
     if (!current) return [`L’élément de la ligne ${r.line} est introuvable.`];
     if (current.deleted_at) reasons.push(`${current.ref} a été supprimé depuis l’import.`);
     else if (Number(current.rev) !== Number(r.item_rev)) reasons.push(`${current.ref} a été modifié depuis l’import.`);
+    else if (b.kind === 'documents' && rows && this.versionCount(r.item_id!) > rows.filter((x) => x.item_id === r.item_id && (x.outcome === 'created' || x.outcome === 'updated')).length) {
+      // Une version ajoutée ne change pas la révision de l'objet : le nombre de versions est comparé à celui du lot.
+      reasons.push(`${current.ref} a reçu une nouvelle version depuis l’import.`);
+    }
     const before = r.outcome === 'updated' ? parseJson<BeforeSnapshot | null>(r.before ?? 'null', null) : null;
     if (before?.stateChanged) {
       reasons.push(`L’import a changé le statut de ${current.ref} : ce changement ne s’annule que depuis la fiche de l’élément.`);
@@ -1512,6 +1581,47 @@ export class ImportService {
     };
   }
 
+  /**
+   * SEC-4A (Q1 de la coordination, D-267 au plus strict) : le compte de l'appel lit-il tout le projet, sans condition ?
+   * Fiche du projet et tout élément (décision (a) : `reads.project && reads.allItems`, cibles « projet » seulement) : ni
+   * invitation, ni copie détenue (jamais de cible d'espace, voir `reads.ts`), ni portées « type » couvrantes. Mode
+   * individuel : toujours vrai. Décision qui échoue : non (côté prudent ; le lot est caché et répond comme un identifiant
+   * inconnu, jamais par une erreur qui lui serait propre).
+   */
+  private readsWholeProject(projectId: string): boolean {
+    try {
+      const reads = readDecider(this.s, 'import', this.guests);
+      return reads.project(projectId) && reads.allItems(projectId);
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Lots du projet tels que l'API les montre (`imports.list`, SEC-4A) : aucun pour un compte qui ne lit pas tout le
+   * projet (nom du fichier, nombres, auteur et motif d'annulation sont des données du projet entier).
+   */
+  listShown(projectId: string): ImportBatch[] {
+    this.s.projects.get(projectId);
+    return this.readsWholeProject(projectId) ? this.list(projectId) : [];
+  }
+
+  /**
+   * Le lot existe-t-il sans être montré au compte de l'appel (`imports.get`, `imports.exportReport`, SEC-4A) ? Lot
+   * introuvable : faux (la lecture répond « introuvable »). La garde vit ici et dans les gestionnaires, jamais dans
+   * `get()` : la lecture interne sert de réponse à l'import, à l'annulation et à l'enregistrement de documents, dont
+   * l'écriture est déjà validée.
+   */
+  hidden(id: string): boolean {
+    const row = this.s.db.get<{ project_id: string }>('SELECT project_id FROM import_batches WHERE id = ?', id);
+    return !!row && !this.readsWholeProject(row.project_id);
+  }
+
+  /** Refus d'un identifiant de lot inconnu (texte unique du module). */
+  unknownBatch(id: string): PosError {
+    return new PosError('NOT_FOUND', `Lot d’import introuvable : ${id}`);
+  }
+
   list(projectId: string): ImportBatch[] {
     this.s.projects.get(projectId);
     return this.s.db
@@ -1557,7 +1667,7 @@ export class ImportService {
       const batchReasons = [...this.lotBlockers(b), ...this.projectBlockers(b)];
       const kept = new Map<number, string[]>();
       for (const r of this.lotBlockers(b).length ? [] : rows) {
-        const why = this.rowBlockers(b, r);
+        const why = this.rowBlockers(b, r, rows);
         if (why.length) kept.set(Number(r.row_index), why);
       }
       const blockers = [...batchReasons, ...(replayed ? [] : [...kept.values()].flat())];
@@ -1631,7 +1741,12 @@ export class ImportService {
     }
   }
 
-  exportReport(id: string, targetPath: string, overwrite?: boolean | undefined): { path: string; replaced: boolean } {
+  /**
+   * Compte rendu CSV d'un lot. SEC-4A (R1) : le détail est lu par l'appelant, par l'appel filtré (`imports.get` en appel
+   * imbriqué : contrôles, garde « lit tout le projet » et filtre des droits ; aucune seconde règle ici), après le
+   * contrôle de la destination ; jamais par la lecture interne `get()`.
+   */
+  async exportReport(read: () => Promise<ImportBatchDetail>, targetPath: string, overwrite?: boolean | undefined): Promise<{ path: string; replaced: boolean }> {
     // Destination contrôlée par l'aide commune des exports (R-41) : jamais dans l'espace (un compte rendu ne remplace
     // ni la base ni un fichier d'un projet, R3-K-2) ; remplacement atomique seulement s'il a été confirmé.
     const target = prepareExportTarget(targetPath, {
@@ -1640,7 +1755,7 @@ export class ImportService {
       what: 'Le compte rendu d’import',
       example: 'C:\\Users\\vous\\Documents\\compte-rendu.csv',
     });
-    const text = reportCsv(this.get(id));
+    const text = reportCsv(await read());
     const bom = '﻿';
     // Écriture commune des exports : un fichier de l'utilisateur voisin de la cible n'est jamais touché.
     const written = writeExportFile(target, bom + text, 'Le compte rendu n’a pas pu être écrit à cet emplacement.');
@@ -1684,7 +1799,8 @@ export class ImportService {
     const byTitle = new Map(existing.map((i) => [normalizeLabel(i.title), i]));
     const files = entries.map((name) => {
       const path = join(p.directory, name);
-      const size = statSync(path).size;
+      const stat = statSync(path);
+      const size = stat.size;
       const extension = extname(name).toLowerCase();
       const title = (extension ? name.slice(0, -extension.length) : name).trim() || name;
       const same = byTitle.get(normalizeLabel(title));
@@ -1693,9 +1809,16 @@ export class ImportService {
       else if (size === 0) problem = 'Fichier vide : non importé.';
       else if (account.partial) problem = same ? attachedDocument(same) : PARTIAL_DOCUMENT_REFUSAL;
       else if (untraceable) problem = NO_BATCH_DOCUMENT_REFUSAL;
-      return { fileName: name, path, size, extension, title: title.slice(0, 500), match: same ? { itemId: same.id, ref: same.ref, title: same.title } : null, problem };
+      return { fileName: name, path, size, extension, title: title.slice(0, 500), match: same ? { itemId: same.id, ref: same.ref, title: same.title } : null, problem, modifiedAt: stat.mtime.toISOString() };
     });
-    return { batchId: newId(), directory: p.directory, types: types.map((t) => ({ key: t.key, label: t.label })), typeKey: type.key, files };
+    // S06 (s06-versions) : versions d'un même document proposées parmi les seuls fichiers importables (règle pure du plan
+    // d'import) ; rapprochement du titre proposé sur les mêmes documents lus que les fichiers. Un compte partiel ou sans lot
+    // n'a aucun fichier importable, donc aucun groupe (rien ne dit qu'un document caché porte ce titre).
+    const versionGroups = groupDocumentVersions(files.filter((f) => f.problem === null)).map((g) => {
+      const same = byTitle.get(normalizeLabel(g.title));
+      return { ...g, title: g.title.slice(0, 500), match: same ? { itemId: same.id, ref: same.ref, title: same.title } : null };
+    });
+    return { batchId: newId(), directory: p.directory, types: types.map((t) => ({ key: t.key, label: t.label })), typeKey: type.key, files, versionGroups };
   }
 
   /**
@@ -1718,7 +1841,7 @@ export class ImportService {
     directory: string;
     typeKey: string;
     batchId?: string | undefined;
-    results: { fileName: string; outcome: 'created' | 'skipped' | 'error'; itemId?: string | undefined; message?: string | undefined }[];
+    results: { fileName: string; outcome: 'created' | 'updated' | 'skipped' | 'error'; itemId?: string | undefined; message?: string | undefined }[];
   }): ImportBatchDetail {
     const batchId = p.batchId ?? newId();
     if (this.s.db.get('SELECT 1 FROM import_batches WHERE id = ?', batchId)) throw new PosError('CONFLICT', 'Ce lot d’import est déjà enregistré.');
@@ -1733,9 +1856,11 @@ export class ImportService {
       // Non partiel : un objet qu'il ne lit pas (autre projet) donne le refus d'un identifiant introuvable (celui
       // d'`items.get`) ; sa référence n'est jamais rendue.
       const account = this.partialAccount(project.id, def);
+      /** S06 : documents créés plus haut dans ce lot, seuls à pouvoir recevoir une version ajoutée (`updated`). */
+      const createdHere = new Set<string>();
       const rows: RowRecord[] = p.results.map((r, index) => {
         let item: Item | null = null;
-        if (r.outcome === 'created') {
+        if (r.outcome === 'created' || r.outcome === 'updated') {
           if (account.partial) throw new PosError('VALIDATION', `Ligne ${index + 1} : ${PARTIAL_DOCUMENT_REFUSAL}`);
           if (!r.itemId) throw new PosError('VALIDATION', `Ligne ${index + 1} : élément créé non indiqué.`);
           item = this.s.items.get(r.itemId);
@@ -1744,6 +1869,13 @@ export class ImportService {
           if (p.batchId && (item.origin.kind !== 'import' || item.origin.importId !== p.batchId)) {
             throw new PosError('VALIDATION', `${item.ref} ne porte pas la provenance de ce lot d’import.`);
           }
+          if (r.outcome === 'created' && createdHere.has(item.id)) {
+            throw new PosError('VALIDATION', `Ligne ${index + 1} : ${item.ref} est déjà créé plus haut dans ce lot.`);
+          }
+          if (r.outcome === 'updated' && !createdHere.has(item.id)) {
+            throw new PosError('VALIDATION', `Ligne ${index + 1} : ${item.ref} n’a pas été créé plus haut dans ce lot : une version ne s’ajoute qu’au document créé par le même lot.`);
+          }
+          createdHere.add(item.id);
         }
         return {
           batch_id: batchId,
@@ -1754,7 +1886,7 @@ export class ImportService {
           item_ref: item?.ref ?? null,
           item_rev: item?.rev ?? null,
           title: item?.title ?? r.fileName,
-          message: r.outcome === 'created' ? `Fichier : ${r.fileName}` : r.message ?? null,
+          message: r.outcome === 'created' ? `Fichier : ${r.fileName}` : r.outcome === 'updated' ? `Fichier : ${r.fileName}, ajouté comme nouvelle version de ${item!.ref}` : r.message ?? null,
           before: null,
         };
       });
@@ -1778,7 +1910,12 @@ export class ImportService {
         entityKind: IMPORT_ENTITY,
         entityId: batchId,
         action: 'created',
-        data: { ref: 'Import', title: folder, summary: `Import de documents du dossier « ${folder} » (${type.label}) : ${plural(counts.created, 'document importé', 'documents importés')}, ${plural(counts.skipped, 'ignoré', 'ignorés')}, ${plural(counts.error, 'en erreur', 'en erreur')}`, counts },
+        data: {
+          ref: 'Import',
+          title: folder,
+          summary: `Import de documents du dossier « ${folder} » (${type.label}) : ${plural(counts.created, 'document importé', 'documents importés')}, ${counts.updated ? `${plural(counts.updated, 'version ajoutée', 'versions ajoutées')}, ` : ''}${plural(counts.skipped, 'ignoré', 'ignorés')}, ${plural(counts.error, 'en erreur', 'en erreur')}`,
+          counts,
+        },
         correlationId: batchId,
       });
     });
@@ -1872,3 +2009,16 @@ function removeQuietly(path: string): void {
   }
 }
 
+/** Numéro de ticket et outil de chaque ligne du plan qui en porte un (S28, x-c-connecteurs), par indice de ligne. */
+function planKeysOf(plan: readonly PlannedRow[]): Map<number, { key: string; source: string | null }> {
+  return new Map(plan.filter((r) => r.externalKey).map((r) => [r.index, { key: r.externalKey!, source: r.externalSource }]));
+}
+
+/** Numéro et outil rangés avec le résultat d'une ligne : ceux du plan (exécution locale), sinon ceux de l'écriture transportée. */
+function keyOfRow(
+  planned: { key: string; source: string | null } | undefined,
+  write: { externalKey: string | null; externalSource: string | null } | null | undefined,
+): { external_key?: string; external_source?: string | null } {
+  if (planned) return { external_key: planned.key, external_source: planned.source };
+  return write?.externalKey ? { external_key: write.externalKey, external_source: write.externalSource } : {};
+}

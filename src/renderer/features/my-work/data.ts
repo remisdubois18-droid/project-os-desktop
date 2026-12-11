@@ -12,16 +12,40 @@
  * reconnu par son compte), nom du profil hors équipe (participant reconnu par son nom). Calculé sur les données déjà lues ;
  * les participants sont lus par `meetings.get` (droit vérifié sans trace) pour les réunions de la semaine et les réunions
  * sources des propositions, sans changer les lectures « sautées » ni le mode « Tous mes projets ».
+ *
+ * Extension F du mandat D-288 (tranche X-F1) : « qu'est-ce qui attend une décision, et qui doit agir ».
+ * - Chaque ligne de décision dit son décideur (rôle `assignee` du type) et sa date attendue (`rowMeta`, EXT-F-2a).
+ * - La fin de l'étape courante d'un projet à étapes est une décision à prendre (EXT-F-1) : une ligne par projet, lue de
+ *   `phases.overview` (libellé du jalon, date prévue, décideur attendu, points obligatoires restants), seulement pour l'écran
+ *   (`stageExits`) et seulement si le droit est acquis ; refus ou échec dits (`exitsUnread`), jamais comptés comme lecture du
+ *   contenu sautée.
+ * - Choix de la session, à confirmer (EXT-F-2b, D-PIL-3) : en « Ce qui me concerne », les décisions et fins d'étape dont la personne
+ *   est le décideur s'ajoutent à l'encart « Décisions à prendre » seulement (`deciding`, `exits`) ; `designatedOn` (droits) et
+ *   `mine.itemIds` ne changent pas. Affichage seulement.
+ *
+ * Extension F, tranche X-F2 : « quel jalon risque de glisser ». Encart « Jalons à surveiller » (`MY_WORK_MILESTONES`) : jalons dépassés ou
+ * proches et sortie de l'étape courante dépassée ou proche (lignes du centre de rappels), puis jalons menacés par un prédécesseur en retard
+ * (conflits de `portfolio.dependencies`, règle du Gantt) — un seul calcul, `computeMilestoneWatch` du noyau. Lu seulement par l'écran
+ * (`milestones`) ; dépendances lues seulement si un projet a un jalon et si le droit est acquis (sans trace) ; jours de travail lus comme
+ * le centre de rappels. Choix de la session, à confirmer : en « Ce qui me concerne », un jalon dont la personne est responsable (nom exact)
+ * ou une sortie d'étape dont elle est le décideur attendu. Affichage seulement.
  */
 import type { MeetingSummary } from '../../../core/contracts/api/meetings';
 import { designatedOn } from '../../../core/access/designation';
 import { MY_WORK_ENCARTS } from '../../../core/ui/templates';
-import type { ProjectSummary, Proposal } from '../../../core/contracts/entities';
+import type { DependencyEdge } from '../../../core/contracts/api/portfolio';
+import type { Item, PhaseOverview, ProjectSummary, Proposal } from '../../../core/contracts/entities';
+import type { MethodDefinition } from '../../../core/contracts/method';
 import { computeCockpit, type CockpitEntry } from '../../../core/domain/cockpit';
 import { addDays, formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { dueThisWeek } from '../../../core/domain/my-work-week';
 import { searchFold } from '../../../core/domain/search-text';
+import { holderAbsenceText } from '../../../core/domain/role-absence';
+import { calendarOfPersons, computeMilestoneWatch, hasItemTrait, type CalendarOfPerson, type MilestoneWatchLine } from '../../../core/reminders/compute';
+import { lineDueLabel } from '../../../core/reminders/due-label';
 import { call, callFor } from '../../api/client';
+import { loadCalendarsByProject, type CalendarsByProject } from '../../api/workcal';
+import { plural } from '../../components/text';
 import { loadGenerations, readProjectRights, SupersededLoadError, type ProjectRights } from '../../components/permissions';
 
 /**
@@ -30,15 +54,53 @@ import { loadGenerations, readProjectRights, SupersededLoadError, type ProjectRi
  */
 export const MY_WORK_WEEK = 'this-week';
 
-/** Tous les encarts connus de l'écran : ceux du modèle, puis « À faire cette semaine ». */
+/**
+ * Encart « Jalons à surveiller » (X-F2, EXT-F-3) : clé ajoutée ici comme `MY_WORK_WEEK`, sans toucher au modèle ; une disposition enregistrée
+ * sans cette clé la reçoit juste après « Décisions à prendre » (`orderedEncarts` de l'écran).
+ */
+export const MY_WORK_MILESTONES = 'milestones-watch';
+
+/** Tous les encarts connus de l'écran : ceux du modèle, puis « À faire cette semaine », puis « Jalons à surveiller ». */
 export function myWorkEncarts(): readonly string[] {
-  return [...MY_WORK_ENCARTS, MY_WORK_WEEK];
+  return [...MY_WORK_ENCARTS, MY_WORK_WEEK, MY_WORK_MILESTONES];
 }
 
 /** Lectures faites par projet. */
 const READS = ['projects.get', 'items.list', 'meetings.list', 'proposals.list'] as const;
 /** Droits lus : les lectures, plus `meetings.get` (participants, PIL-M), qui n'entre jamais dans les lectures sautées. */
 const RIGHTS = [...READS, 'meetings.get'] as const;
+/** Lecture des étapes (X-F1, fin d'étape à décider) : jamais dans les lectures sautées ; son refus ou son échec est dit à part. */
+const EXITS_READ = 'phases.overview';
+/** Lecture des dépendances (X-F2, jalons menacés) : jamais dans les lectures sautées ; son refus ou son échec est dit dans l'encart. */
+const DEPS_READ = 'portfolio.dependencies';
+
+/** Ligne de « Jalons à surveiller » (X-F2) : celle du noyau, et `mine` — la personne de l'écran est responsable du jalon ou décideur de la sortie. */
+export interface WatchLine extends MilestoneWatchLine {
+  mine: boolean;
+}
+
+/**
+ * Fin de l'étape courante à décider (EXT-F-1), telle que `phases.overview` la décrit : aucun calcul de plus. `decider` : rôle décideur
+ * du jalon (ADR-R7, information) et personne attribuée (`null` : non attribuée) ; `null` si la méthode ne nomme aucun rôle décideur.
+ * `mine` : la personne de l'écran est ce décideur attendu (EXT-F-2b, affichage seulement).
+ */
+export interface StageExit {
+  phaseKey: string;
+  /** Libellé du jalon de sortie (`milestoneLabel` du noyau). */
+  label: string;
+  phaseLabel: string;
+  /** Date prévue du jalon (AAAA-MM-JJ) ; `null` : non planifiée. */
+  plannedEnd: string | null;
+  decider: { role: string; person: string | null } | null;
+  /** Points de validation obligatoires encore à décider avant le passage (SM-14), en nombre. */
+  missingPoints: number;
+  mine: boolean;
+  /**
+   * Approbation réservée du jalon (mandat D-288, jalons-suites, EXT-A-6), lue de `phases.overview().approval` : rôle à qui elle est
+   * réservée, et, pendant une absence datée du titulaire, la phrase unique de j4a (`holderAbsenceText`) ; absent pour un jalon indicatif.
+   */
+  reserved?: { role: string; absence: string | null };
+}
 
 /** Personne de l'écran : compte courant (équipe) ou nom du profil (individuel) ; `null` si aucun compte n'est choisi. */
 export interface Me {
@@ -58,8 +120,21 @@ export interface ProjectWork {
   skipped: string[];
   /** Méthodes dont l'appel a échoué (erreur, pas un refus de droit). */
   failed: string[];
-  /** Ce qui me concerne (PIL-M) : éléments désignés et réunions où je suis participant, parmi ce qui est lu ; absent = rien. */
-  mine?: { itemIds: string[]; meetingIds: string[]; meetingsUnread?: boolean };
+  /**
+   * Ce qui me concerne (PIL-M) : éléments désignés et réunions où je suis participant, parmi ce qui est lu ; absent = rien.
+   * `decidingIds` (X-F1, EXT-F-2b) : décisions ouvertes dont la personne est le décideur (affichage seulement, hors `itemIds`).
+   */
+  mine?: { itemIds: string[]; meetingIds: string[]; meetingsUnread?: boolean; decidingIds?: string[] };
+  /** Fin de l'étape courante à décider (X-F1) : au plus une ligne ; absent = étapes non demandées par l'appelant. */
+  exits?: StageExit[];
+  /** Étapes non lues pour un projet à étapes : droit absent (`rights`) ou lecture en échec (`error`) ; absent = lues ou sans objet. */
+  exitsUnread?: 'rights' | 'error';
+  /** Vue « Ce qui me concerne » seulement (`scopeWork`) : décisions dont la personne est le décideur, hors décisions désignées. */
+  deciding?: CockpitEntry[];
+  /** Jalons à surveiller (X-F2) ; absent = non demandés par l'appelant. */
+  watch?: WatchLine[];
+  /** Jalons menacés non vérifiés : dépendances non lues faute de droit (`rights`) ou en échec (`error`) ; absent = lues ou sans jalon. */
+  watchUnread?: 'rights' | 'error';
 }
 
 export interface MyWork {
@@ -72,6 +147,8 @@ export interface MyWork {
   otherCount?: number;
   /** Personne de l'écran (PIL-M) ; absente ou `null` : rien ne la concerne. */
   me?: Me | null;
+  /** Jalons à surveiller (X-F2) : jours de travail non lus, la proximité est comptée en jours du calendrier (dit dans l'encart). */
+  workdaysUnread?: boolean;
 }
 
 export type MyWorkScope = 'mine' | 'all';
@@ -92,10 +169,14 @@ export function scopeWork(w: MyWork, scope: MyWorkScope): MyWork {
     projects: w.projects.map((p) => {
       const items = new Set(p.mine?.itemIds ?? []);
       const meetings = new Set(p.mine?.meetingIds ?? []);
+      const deciding = new Set(p.mine?.decidingIds ?? []);
       return {
         ...p,
         overdue: p.overdue.filter((e) => items.has(e.id)),
         decisions: p.decisions.filter((e) => items.has(e.id)),
+        deciding: p.decisions.filter((e) => deciding.has(e.id) && !items.has(e.id)),
+        ...(p.exits ? { exits: p.exits.filter((x) => x.mine) } : {}),
+        ...(p.watch ? { watch: p.watch.filter((l) => l.mine) } : {}),
         week: (p.week ?? []).filter((e) => items.has(e.id)),
         meetings: p.meetings.filter((m) => meetings.has(m.item.id)),
         proposals: p.proposals.filter((x) => proposalIsMine(p, x)),
@@ -121,14 +202,33 @@ export function hasMine(w: MyWork, encarts: readonly string[] = myWorkEncarts())
 }
 
 /**
+ * Vrai si l'encart « Décisions à prendre » est affiché et qu'une décision ou une fin d'étape a pour décideur la personne de l'écran
+ * (X-F1, EXT-F-2b ; choix de la session, à confirmer). Distinct de `hasMine` (désignation, D-PIL-3), qui ne change pas.
+ */
+export function hasDeciding(w: MyWork, encarts: readonly string[] = myWorkEncarts()): boolean {
+  if (!encarts.includes('decisions')) return false;
+  return scopeWork(w, 'mine').projects.some((p) => (p.deciding ?? []).length > 0 || (p.exits ?? []).length > 0);
+}
+
+/**
+ * Vrai si l'encart « Jalons à surveiller » est affiché et qu'un jalon à surveiller concerne la personne de l'écran (responsable du jalon,
+ * décideur attendu de la sortie d'étape ; X-F2, choix de la session, à confirmer). Distinct de `hasMine` (désignation), qui ne change pas.
+ */
+export function hasWatching(w: MyWork, encarts: readonly string[] = myWorkEncarts()): boolean {
+  if (!encarts.includes(MY_WORK_MILESTONES)) return false;
+  return w.projects.some((p) => (p.watch ?? []).some((l) => l.mine));
+}
+
+/**
  * Pourquoi « Ce qui me concerne » peut être incomplet (G6) : `rights` — lecture sautée faute de droit, ou participants des réunions
- * illisibles (`meetings.get` refusé) ; `errors` — lecture en échec (erreur, pas un droit). L'écran le dit au lieu d'affirmer que rien
+ * illisibles (`meetings.get` refusé), ou étapes non lues faute de droit (X-F1) ; `errors` — lecture en échec (erreur, pas un droit),
+ * lecture des étapes comprise (X-F1). L'écran le dit au lieu d'affirmer que rien
  * ne concerne la personne.
  */
 export function mineCoverage(w: MyWork): { rights: boolean; errors: boolean } {
   return {
-    rights: w.projects.some((p) => p.skipped.length > 0 || p.mine?.meetingsUnread === true),
-    errors: w.projects.some((p) => p.failed.length > 0),
+    rights: w.projects.some((p) => p.skipped.length > 0 || p.mine?.meetingsUnread === true || p.exitsUnread === 'rights' || p.watchUnread === 'rights'),
+    errors: w.projects.some((p) => p.failed.length > 0 || p.exitsUnread === 'error' || p.watchUnread === 'error'),
   };
 }
 
@@ -148,9 +248,13 @@ export function personKeyOf(w: MyWork): string | null {
   return w.me ? `${w.me.accountId ?? ''}|${w.me.name}` : null;
 }
 
-/** Mode par défaut selon les données : tout si rien de ce qui est affiché ne concerne la personne, sinon ce qui la concerne. */
+/**
+ * Mode par défaut selon les données : tout si rien de ce qui est affiché ne concerne la personne, sinon ce qui la concerne ; le
+ * décideur d'une décision ou d'une fin d'étape affichée arrive aussi sur ce qui le concerne (X-F1, EXT-F-2b), comme le responsable d'un
+ * jalon à surveiller (X-F2).
+ */
 export function defaultScope(w: MyWork, encarts: readonly string[]): MyWorkScope {
-  return w.activeCount > 0 && !hasMine(w, encarts) ? 'all' : 'mine';
+  return w.activeCount > 0 && !hasMine(w, encarts) && !hasDeciding(w, encarts) && !hasWatching(w, encarts) ? 'all' : 'mine';
 }
 
 /**
@@ -197,9 +301,13 @@ export const MY_WORK_LIST_READS: Record<MyWorkListKind, readonly string[]> = {
   week: ['projects.get', 'items.list'],
 };
 
-/** Tous les éléments d'une catégorie, dans le même ordre que l'encart (projets puis ordre du noyau), sans limite. */
+/**
+ * Tous les éléments d'une catégorie, dans le même ordre que l'encart (projets puis ordre du noyau), sans limite. « Décisions » en
+ * « Ce qui me concerne » : les décisions désignées, puis celles dont la personne est le décideur (X-F1), dans l'encart comme dans la
+ * liste complète.
+ */
 export function workRows(w: MyWork | undefined, kind: MyWorkListKind): MyWorkRow[] {
-  return (w?.projects ?? []).flatMap((p) => (p[kind] ?? []).map((e) => ({ p, e })));
+  return (w?.projects ?? []).flatMap((p) => [...(p[kind] ?? []), ...(kind === 'decisions' ? (p.deciding ?? []) : [])].map((e) => ({ p, e })));
 }
 
 /**
@@ -222,10 +330,112 @@ export function listCoverage(w: MyWork, kind: MyWorkListKind): { partial: number
   };
 }
 
-/** Ligne secondaire d'un élément (projet, puis assignée et échéance ou état) — identique dans l'encart et la liste. */
+/**
+ * Ligne secondaire d'un élément — identique dans l'encart et la liste. Retards et semaine : projet, personne, échéance. Décisions
+ * (X-F1, EXT-F-2a) : projet, état, décideur (dit « non renseigné » s'il manque) et date attendue.
+ */
 export function rowMeta(kind: MyWorkListKind, { p, e }: MyWorkRow): string {
-  const parts = kind === 'overdue' || kind === 'week' ? [p.project.name, e.assignee, e.date ? `échéance ${formatDateFr(e.date)}` : null] : [p.project.name, e.stateLabel];
+  const parts =
+    kind === 'overdue' || kind === 'week'
+      ? [p.project.name, e.assignee, e.date ? `échéance ${formatDateFr(e.date)}` : null]
+      : [p.project.name, e.stateLabel, e.assignee ? `décideur : ${e.assignee}` : 'décideur non renseigné', e.date ? `attendue le ${formatDateFr(e.date)}` : null];
   return parts.filter(Boolean).join(' · ');
+}
+
+/** Ligne secondaire d'une fin d'étape à décider (X-F1) : projet, nature, décideur attendu, date prévue, points obligatoires restants. */
+export function exitMeta(p: ProjectWork, x: StageExit): string {
+  const decider = !x.decider ? 'décideur non désigné par la méthode' : x.decider.person ? `décideur : ${x.decider.person} (${x.decider.role})` : `décideur : ${x.decider.role}, non attribué`;
+  return [
+    p.project.name,
+    'fin d’étape à décider',
+    decider,
+    x.reserved ? `réservée à « ${x.reserved.role} »` : null,
+    x.plannedEnd ? `attendue le ${formatDateFr(x.plannedEnd)}` : 'date non planifiée',
+    x.missingPoints > 0 ? `${plural(x.missingPoints, 'point obligatoire', 'points obligatoires')} à décider avant` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+/**
+ * Phrase d'une absence datée du titulaire pendant laquelle un délégataire peut décider la fin d'étape réservée (jalons-suites,
+ * EXT-A-6) : « Absence de Marie Martin du 10/12 au 20/12 : Luc Petit peut décider à sa place. » ; `null` sans absence ou sans réserve.
+ */
+export function exitReservation(x: StageExit): string | null {
+  return x.reserved?.absence ?? null;
+}
+
+/** Projets à étapes dont les étapes n'ont pas été lues : droit absent ou lecture en échec (X-F1) — l'encart le dit. */
+export function exitCoverage(w: MyWork): { rights: number; errors: number } {
+  return { rights: w.projects.filter((p) => p.exitsUnread === 'rights').length, errors: w.projects.filter((p) => p.exitsUnread === 'error').length };
+}
+
+/** Jalons à surveiller de tous les projets, dans l'ordre du noyau (date, puis référence ; sans date à la fin). */
+export function watchRows(w: MyWork | undefined): { p: ProjectWork; l: WatchLine }[] {
+  const rows = (w?.projects ?? []).flatMap((p) => (p.watch ?? []).map((l) => ({ p, l })));
+  return rows.sort((a, b) => (a.l.date === b.l.date ? 0 : (a.l.date ?? '9999') < (b.l.date ?? '9999') ? -1 : 1));
+}
+
+/** Mots de la raison d'un jalon à surveiller (X-F2) : la raison est décidée par le noyau (`computeMilestoneWatch`), jamais ici. */
+const WATCH_REASON: Record<WatchLine['reason'], string> = { overdue: 'dépassé', soon: 'proche', threatened: 'menacé par un prédécesseur en retard' };
+
+/**
+ * Ligne secondaire d'un jalon à surveiller (X-F2) : projet, responsable (dit « non renseigné » s'il manque) ou « sortie d'étape », raison
+ * (dépassé, proche, menacé) et date prévue (« date non planifiée » sinon).
+ */
+export function watchMeta(l: WatchLine): string {
+  return [
+    l.projectName,
+    l.itemId === null ? 'sortie d’étape' : l.assignee ? `responsable : ${l.assignee}` : 'responsable non renseigné',
+    WATCH_REASON[l.reason],
+    l.date ? `prévu le ${formatDateFr(l.date)}` : 'date non planifiée',
+  ].join(' · ');
+}
+
+/**
+ * Échéance d'un jalon à surveiller en toutes lettres (mandat D-288, tranche suites-v2, EXT-F-3) : « dans 3 jours de travail », « en retard de
+ * 2 jours de travail », « demain »… — la règle du centre de rappels (`lineDueLabel`, noyau), sur le compte que `computeMilestoneWatch` a fait
+ * avec les jours de la personne responsable (sinon de l'équipe). Jours de travail non lus : jours du calendrier (l'encart le dit). `null` pour
+ * une ligne sans date (elle dit déjà « date non planifiée »).
+ */
+export function watchDue(l: WatchLine): string | null {
+  return l.date === null ? null : lineDueLabel(l);
+}
+
+/** Ce que l'encart « Jalons à surveiller » n'a pas pu vérifier (X-F2) : dépendances et étapes non lues, par projet ; jours de travail. */
+export function watchCoverage(w: MyWork): { dependencies: { rights: number; errors: number }; workdays: boolean } {
+  return {
+    dependencies: { rights: w.projects.filter((p) => p.watchUnread === 'rights').length, errors: w.projects.filter((p) => p.watchUnread === 'error').length },
+    workdays: w.workdaysUnread === true,
+  };
+}
+
+/**
+ * Fin de l'étape courante à décider, d'après la vue du noyau (`phases.overview`) : étape courante encore active ; libellé du jalon,
+ * date prévue et points obligatoires tels que le noyau les rend ; décideur attendu = rôle `deciderRole` de la méthode et sa personne
+ * attribuée (même lecture que l'onglet « Étapes et jalons »). La personne de l'écran est ce décideur si le rôle porte son compte (en
+ * équipe), sinon si le nom attribué est exactement le sien (comparaison de `designatedOn`, sans normalisation).
+ */
+export function stageExitOf(def: MethodDefinition, o: PhaseOverview, me: Me | null): StageExit | null {
+  const current = o.phases.find((ph) => ph.key === o.current && ph.status === 'active');
+  if (!current) return null;
+  const roleKey = def.phases.find((ph) => ph.key === current.key)?.exit?.deciderRole;
+  const role = roleKey ? o.roles?.find((r) => r.key === roleKey) : undefined;
+  const mine =
+    !!me &&
+    !!role?.person &&
+    (me.accountId && role.accountId ? role.accountId === me.accountId : me.name !== '' && role.person === me.name);
+  return {
+    phaseKey: current.key,
+    label: o.milestoneLabel ?? current.label,
+    phaseLabel: current.label,
+    plannedEnd: current.plannedEnd,
+    decider: role ? { role: role.label, person: role.person } : null,
+    missingPoints: o.missingPoints?.length ?? 0,
+    mine,
+    // Jalon réservé (jalons-suites) : rôle et absence lus de la vue du noyau, sans calcul de plus.
+    ...(o.approval ? { reserved: { role: o.approval.role.label, absence: o.approval.holderAbsence ? holderAbsenceText(o.approval.holderAbsence) : null } } : {}),
+  };
 }
 
 /** Un seul chargement actif : une relecture plus récente, ou l'écran quitté, arrête le précédent (LIV-20261006-0735-U). */
@@ -238,23 +448,55 @@ export const cancelMyWork = (): void => generations.cancel();
  * `resolveMe` (PIL-M) : lecture de la personne de l'écran, faite **après** le début du chargement (un écran quitté n'appelle plus
  * rien) ; absente, aucune lecture d'identité et rien ne « concerne » (suite d'appels inchangée pour les autres appelants).
  */
-export async function loadMyWork(resolveMe?: () => Promise<Me | null>): Promise<MyWork> {
+export async function loadMyWork(resolveMe?: () => Promise<Me | null>, opts: { stageExits?: boolean; milestones?: boolean } = {}): Promise<MyWork> {
   const isLatest = generations.start();
   const today = toIsoDate(new Date());
   const weekEnd = addDays(today, 6);
-  const rights = await readProjectRights(resolveMe ? RIGHTS : READS, isLatest);
+  // `stageExits` (X-F1) et `milestones` (X-F2) : seul l'écran lit les étapes, les dépendances et les jours de travail ; les autres
+  // appelants gardent leur suite d'appels.
+  const exits = opts.stageExits === true;
+  const watch = opts.milestones === true;
+  const rights = await readProjectRights([...(resolveMe ? RIGHTS : READS), ...(exits || watch ? [EXITS_READ] : []), ...(watch ? [DEPS_READ] : [])], isLatest);
   // Écran quitté ou chargement dépassé : pas de lecture d'identité (G4).
   rights.ensureCurrent();
   const me = resolveMe ? await resolveMe() : null;
   rights.ensureCurrent();
   // F3D (D-136, Q3) : une copie rendue sort de « Mon travail » ; elle reste dans la liste des projets.
   const projects = (await callFor(rights.account, 'projects.list', { status: ['active'] })).filter((p) => p.handedBack === undefined);
+  // Jalons à surveiller (X-F2) : jours de travail lus une fois, comme le centre de rappels (`workcal.get`, toujours permise) ; en échec, la
+  // proximité reste comptée en jours du calendrier et l'encart le dit.
+  let calendars: CalendarsByProject | null = null;
+  let workdaysUnread = false;
+  if (watch && projects.length > 0) {
+    rights.ensureCurrent();
+    try {
+      calendars = await loadCalendarsByProject(rights.account);
+    } catch (e) {
+      if (e instanceof SupersededLoadError) throw e;
+      workdaysUnread = true;
+    }
+  }
+  const watchCtx: WatchContext | null = watch ? { today, calendars, common: calendars ? calendarOfPersons(calendars.common, today) : null } : null;
   // Projets lus en parallèle (chargement court : moins de temps exposé à un changement de compte, mesuré,
   // LIV-20261006-0735-U) ; aucun appel d'un chargement dépassé.
-  const rows = await Promise.all(projects.map((project) => loadProject(project, rights, today, weekEnd, me)));
+  const rows = await Promise.all(projects.map((project) => loadProject(project, rights, today, weekEnd, me, exits, watchCtx)));
   // Aucun projet actif : dire s'il en existe de clôturés ou d'archivés (la personne ne doit pas croire avoir perdu son projet).
   const otherCount = projects.length === 0 ? (await callFor(rights.account, 'projects.list', { status: ['closed', 'archived'] })).filter((p) => p.handedBack === undefined).length : 0;
-  return { today, weekEnd, projects: rows, activeCount: projects.length, otherCount, me };
+  return { today, weekEnd, projects: rows, activeCount: projects.length, otherCount, me, ...(workdaysUnread ? { workdaysUnread } : {}) };
+}
+
+/** Jours de travail du chargement (X-F2) : communs, et ceux portés par le prêt d'un projet (`null` : jours portés illisibles). */
+interface WatchContext {
+  today: string;
+  calendars: CalendarsByProject | null;
+  common: CalendarOfPerson | null;
+}
+
+/** Calendrier propre d'un projet tenu par un prêt (CAL-i) : absent, les jours communs ; `null`, jours portés illisibles. */
+function projectCalendar(ctx: WatchContext, projectId: string): { calendarOf?: CalendarOfPerson | null } {
+  if (!ctx.calendars?.byProject.has(projectId)) return {};
+  const cals = ctx.calendars.byProject.get(projectId) ?? null;
+  return { calendarOf: cals ? calendarOfPersons(cals, ctx.today) : null };
 }
 
 /**
@@ -272,7 +514,7 @@ export async function currentPerson(): Promise<Me | null> {
   }
 }
 
-async function loadProject(project: ProjectSummary, rights: ProjectRights, today: string, weekEnd: string, me: Me | null): Promise<ProjectWork> {
+async function loadProject(project: ProjectSummary, rights: ProjectRights, today: string, weekEnd: string, me: Me | null, withExits: boolean, watchCtx: WatchContext | null): Promise<ProjectWork> {
   let can: (method: string) => boolean;
   try {
     can = await rights.forProject(project.id, project.copy === true);
@@ -323,15 +565,85 @@ async function loadProject(project: ProjectSummary, rights: ProjectRights, today
       }
     }
   }
+  // Décisions dont je suis le décideur (X-F1, EXT-F-2b) : rôle `assignee` du type, au nom exact (même comparaison que la désignation).
+  const decisions = cockpit?.pendingDecisions ?? [];
+  const decidingIds = me && me.name !== '' ? decisions.filter((e) => e.assignee === me.name).map((e) => e.id) : [];
+  // Fin de l'étape courante (X-F1, EXT-F-1) : projet à étapes seulement ; droit absent ou échec dits, jamais une lecture sautée. Même
+  // lecture pour la sortie d'étape des jalons à surveiller (X-F2) : un seul appel.
+  const phased = (withExits || watchCtx !== null) && !!def && def.phases.length > 0;
+  let exits: StageExit[] | undefined = withExits ? [] : undefined;
+  let exitsUnread: 'rights' | 'error' | undefined;
+  let overview: PhaseOverview | null = null;
+  if (phased && !project.copy) {
+    if (!can(EXITS_READ)) exitsUnread = 'rights';
+    else {
+      rights.ensureCurrent();
+      try {
+        overview = await callFor(rights.account, 'phases.overview', { projectId: project.id });
+        const x = stageExitOf(def, overview, me);
+        if (withExits) exits = x ? [x] : [];
+      } catch (e) {
+        if (e instanceof SupersededLoadError) throw e;
+        exitsUnread = 'error';
+      }
+    }
+  }
+  const watched = watchCtx && def ? await watchOf(project, def, items, overview, me, can, rights, watchCtx) : null;
   return {
     project,
     overdue: cockpit?.overdue ?? [],
     week: detail ? dueThisWeek(detail.method.definition, items, today, weekEnd) : [],
-    decisions: cockpit?.pendingDecisions ?? [],
+    decisions,
     meetings: week,
     proposals,
     skipped,
     failed,
-    mine: { itemIds, meetingIds, meetingsUnread },
+    mine: { itemIds, meetingIds, meetingsUnread, decidingIds },
+    ...(exits ? { exits } : {}),
+    ...(exitsUnread ? { exitsUnread } : {}),
+    ...(watchCtx ? { watch: watched?.lines ?? [] } : {}),
+    ...(watched?.unread ? { watchUnread: watched.unread } : {}),
   };
+}
+
+/**
+ * Jalons à surveiller d'un projet (X-F2, EXT-F-3) : `computeMilestoneWatch` du noyau sur les données déjà lues, plus les arêtes de
+ * `portfolio.dependencies` — lues seulement si le projet a un jalon (type de trait « jalon ») et si le droit est acquis (sans trace) ; refus
+ * ou échec dits (`unread`), jamais une lecture sautée. Copie partielle : rien (comme les rappels), aucun appel.
+ */
+async function watchOf(
+  project: ProjectSummary,
+  def: MethodDefinition,
+  items: Item[],
+  overview: PhaseOverview | null,
+  me: Me | null,
+  can: (method: string) => boolean,
+  rights: ProjectRights,
+  ctx: WatchContext,
+): Promise<{ lines: WatchLine[]; unread?: 'rights' | 'error' }> {
+  if (project.copy) return { lines: [] };
+  const hasMilestone = items.some((i) => !i.deletedAt && hasItemTrait(def, i, 'milestone'));
+  let edges: DependencyEdge[] = [];
+  let unread: 'rights' | 'error' | undefined;
+  if (hasMilestone) {
+    if (!can(DEPS_READ)) unread = 'rights';
+    else {
+      rights.ensureCurrent();
+      try {
+        edges = (await callFor(rights.account, 'portfolio.dependencies', { today: ctx.today, projectId: project.id })).edges;
+      } catch (e) {
+        if (e instanceof SupersededLoadError) throw e;
+        unread = 'error';
+      }
+    }
+  }
+  const exit = overview ? stageExitOf(def, overview, me) : null;
+  const phases = overview ? { current: overview.current, phases: overview.phases } : null;
+  const lines = computeMilestoneWatch(
+    [{ id: project.id, name: project.name, definition: def, items, phases, canRead: can, ...projectCalendar(ctx, project.id) }],
+    ctx.today,
+    ctx.common,
+    edges,
+  ).map((l) => ({ ...l, mine: l.itemId === null ? !!exit?.mine && exit.phaseKey === l.phaseKey : !!me && me.name !== '' && l.assignee === me.name }));
+  return { lines, ...(unread ? { unread } : {}) };
 }

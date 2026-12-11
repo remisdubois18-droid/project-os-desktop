@@ -16,6 +16,7 @@ import type { BackendApp } from '../../src/backend/app/backend-app';
 import { checksumOf } from '../../src/backend/util/hash';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { construireEspace, NOM_ARCHIVE, NOM_CONTENU, NOM_ESPACE, type ContenuEspace } from '../fixtures/espace-reference/construire';
+import { methodesAttendues } from '../helpers/fournies-depuis-archive';
 
 const DOSSIER = join(__dirname, '..', 'fixtures', 'espace-reference');
 const ARCHIVE = join(DOSSIER, NOM_ARCHIVE);
@@ -88,7 +89,8 @@ if (ecrire !== undefined && ecrire !== '') {
           methodes.push({ cle: m.key, version: m.version, statut: m.status, origine: m.origin, empreinte: checksumOf(rec.definition) });
         }
         methodes.sort((a, b) => `${a.cle}@${a.version}`.localeCompare(`${b.cle}@${b.version}`));
-        expect(methodes).toEqual(c.methodes);
+        // Versions fournies d'office ajoutées depuis l'archive, installées à l'ouverture : `fournies-depuis-archive` (CH-342).
+        expect(methodes).toEqual(methodesAttendues(c));
         await app.call('workspace.close');
       }
     });

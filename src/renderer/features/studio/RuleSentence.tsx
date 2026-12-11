@@ -1,5 +1,5 @@
 /**
- * Une règle de la méthode en phrase (SM-22, §18) : SI [question] [est / au moins] [valeur] ALORS [élément] [devient obligatoire…].
+ * Une règle de la méthode en phrase (SM-22, §18) : SI [question] [est / au moins / est inférieur à…] [valeur] ALORS [élément] [devient obligatoire…].
  * Sans syntaxe : des listes à choisir, « et » ou « ou » seulement après « Ajouter une condition ». Un point lu par une condition ne
  * se propose jamais comme élément visé (ARB-I-07) ; un refus est écrit à l'écran, rien n'est enregistré. Aucune clé technique.
  */
@@ -9,16 +9,21 @@ import type { ConditionalRule, ObligationEffect, ObligationEffectKind } from '..
 import {
   EFFECT_LABELS,
   POINT_STATE_LABELS,
+  comparisonChoices,
+  comparisonLabel,
   fromFlat,
+  numberRefusal,
   newFlatCondition,
   pointStateChoices,
   questionChoices,
   readablePointChoices,
+  ruleNotes,
   ruleProblems,
   ruleSentence,
   targetChoices,
   toFlat,
   updateRule,
+  type AnswerOp,
   type FlatCondition,
   type FlatRule,
   type TargetChoice,
@@ -39,16 +44,24 @@ const targetValue = (t: { kind: string; id: string }): string => `${t.kind}:${t.
 export function RuleSentence({ def, rule, canEdit, onChange, onDuplicate, onRemove }: RuleSentenceProps) {
   // Dernier refus de l'écran : il disparaît à l'action suivante.
   const [refusal, setRefusal] = useState<string | null>(null);
+  // Texte tapé dans un champ nombre, gardé tant que la personne écrit : « 0,0 » ne doit pas se relire « 0 » avant « 0,05 ».
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
   const name = rule.label?.trim() || 'sans nom';
   const suffix = `de la règle de la méthode « ${name} »`;
   const sentence = ruleSentence(def, rule);
   const problems = ruleProblems(def, rule);
+  const notes = ruleNotes(def, rule);
 
   if (!canEdit) {
     return (
       <div className="studio-rule small" data-rule>
         <strong>{name}</strong>
         <p>En clair : {sentence.inClear}</p>
+        {notes.map((n) => (
+          <p key={n} className="muted">
+            {n}
+          </p>
+        ))}
         {problems.map((p) => (
           <p key={p} className="muted">
             {p}
@@ -93,26 +106,63 @@ export function RuleSentence({ def, rule, canEdit, onChange, onDuplicate, onRemo
   const answerRow = (c: Extract<FlatCondition, { kind: 'answer' }>, i: number) => {
     const field = questions.find((f) => f.key === c.field);
     const options = field?.type === 'enum' ? (field.options ?? []) : null;
+    const offeredOps = comparisonChoices(field);
+    // Une comparaison déjà enregistrée qui ne vaut plus pour ce type de question reste affichée ; `ruleProblems` le dit sous la règle.
+    const ops = offeredOps.some((o) => o.value === c.op) ? offeredOps : [...offeredOps, { value: c.op, label: comparisonLabel(field, c.op) }];
+    const valueLabel = `Valeur de la condition ${i + 1} ${suffix}`;
+    const draftKey = `${i}:${c.field}`;
+    // Texte du champ nombre (refus du noyau dit à côté) ; `null` pour une autre question.
+    const numberText = field?.type === 'number' ? (drafts[draftKey] ?? c.value) : null;
+    const setValue = (value: string) => setRow(i, { ...c, value });
     return (
       <>
         <select
           aria-label={`Comparaison de la condition ${i + 1} ${suffix}`}
           value={c.op}
-          onChange={(e) => setRow(i, { ...c, op: e.target.value === 'at_least' ? 'at_least' : 'eq' })}
+          onChange={(e) => {
+            const next = ops.find((o) => o.value === e.target.value);
+            if (next) setRow(i, { ...c, op: next.value as AnswerOp });
+          }}
         >
-          <option value="eq">est</option>
-          {options && <option value="at_least">au moins</option>}
+          {ops.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
         </select>
         {options ? (
-          <select aria-label={`Valeur de la condition ${i + 1} ${suffix}`} value={c.value} onChange={(e) => setRow(i, { ...c, value: e.target.value })}>
+          <select aria-label={valueLabel} value={c.value} onChange={(e) => setValue(e.target.value)}>
             {options.map((o) => (
               <option key={o.key} value={o.key}>
                 {o.label}
               </option>
             ))}
           </select>
+        ) : field?.type === 'number' ? (
+          <input
+            aria-label={valueLabel}
+            inputMode="decimal"
+            value={numberText ?? ''}
+            maxLength={40}
+            onChange={(e) => {
+              setDrafts({ ...drafts, [draftKey]: e.target.value });
+              setValue(e.target.value);
+            }}
+            onBlur={() => {
+              const { [draftKey]: _done, ...rest } = drafts;
+              setDrafts(rest);
+            }}
+          />
+        ) : field?.type === 'date' ? (
+          <input aria-label={valueLabel} type="date" value={c.value} onChange={(e) => setValue(e.target.value)} />
         ) : (
-          <input aria-label={`Valeur de la condition ${i + 1} ${suffix}`} value={c.value} maxLength={200} onChange={(e) => setRow(i, { ...c, value: e.target.value })} />
+          <input aria-label={valueLabel} value={c.value} maxLength={200} onChange={(e) => setValue(e.target.value)} />
+        )}
+        {numberText !== null && numberRefusal(numberText) && (
+          <span className="muted small" data-number-refusal>
+            {' '}
+            {numberRefusal(numberText)}
+          </span>
         )}
       </>
     );
@@ -168,7 +218,7 @@ export function RuleSentence({ def, rule, canEdit, onChange, onDuplicate, onRemo
                 answerRow(c, i)
               )}
               {flat.conditions.length > 1 && (
-                <Button size="sm" aria-label={`Retirer la condition ${i + 1} ${suffix}`} onClick={() => setFlat({ ...flat, conditions: flat.conditions.filter((_, k) => k !== i) })}>
+                <Button size="sm" aria-label={`Retirer la condition ${i + 1} ${suffix}`} onClick={() => { setDrafts({}); setFlat({ ...flat, conditions: flat.conditions.filter((_, k) => k !== i) }); }}>
                   Retirer la condition
                 </Button>
               )}
@@ -229,6 +279,11 @@ export function RuleSentence({ def, rule, canEdit, onChange, onDuplicate, onRemo
       <p className="small" data-rule-in-clear>
         En clair : {sentence.inClear}
       </p>
+      {notes.map((n) => (
+        <p key={n} className="muted small">
+          {n}
+        </p>
+      ))}
       {problems.map((p) => (
         <p key={p} className="small banner banner-warning">
           {p}

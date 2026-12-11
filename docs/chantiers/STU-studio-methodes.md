@@ -603,7 +603,7 @@ Verdict : « approuvable après corrections », aucun bloquant, 3 majeurs et 8 m
 | M3 éditeur qui perd un élément ou une propriété d'une version future | modification sur place (`starterRows`, `withStarterItems` dans `core/studio/starter-items.ts`) : élément illisible conservé (retirable), propriétés inconnues du bloc et des éléments gardées ; essai unitaire |
 | m1 le noyau publie un bloc invalide ; guide trop affirmatif | limite assumée (STU-16) ; guide : « au Studio », import par fichier non contrôlé |
 | m2 propriété future : publication bloquée sans correction possible | bouton « Retirer ces propriétés » sur l'élément (clé gardée) |
-| m3 réunion avec phase rattachée à la phase courante | `thenPhase` : phase donnée par `items.update` après `meetings.schedule` ; essai d'intégration |
+| m3 réunion avec phase rattachée à la phase courante | `thenPhase` : phase donnée par `items.update` après `meetings.schedule` ; essai d'intégration *(remplacé le 2026-12-07 par `meetings.schedule` avec `phase`, un seul appel : MANDAT-AUTONOMIE L1-B, CH-325)* |
 | m4 élément « hors phase » indistinct | option « Hors phase (transverse) » au Studio ; « hors phase » dans l'assistant |
 | m5 écritures parasites | `checked` absent quand coché ; liste vide retirée (un « non » explicite d'une case oui/non reste une valeur) |
 | m6 définition relue pendant l'étape 3 | définition figée au moment de `projects.create` |

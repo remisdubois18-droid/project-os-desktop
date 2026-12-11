@@ -23,6 +23,7 @@ import type { TranscriptionRequest, TranscriptionSegment } from '../../providers
 import type { AssistantPreview, AssistantRunResult } from './providers';
 import type { FieldValues } from '../entities';
 import { idSchema, noParams, type ModuleApi } from './common';
+import { isIsoDate } from '../../domain/dates';
 
 /** Taille maximale d'un fichier audio importé (octets), affichée avant l'import. */
 export const RECORDING_MAX_BYTES = 500 * 1024 * 1024;
@@ -49,6 +50,13 @@ export const CAPTURE_MAX_SECONDS = 4 * 60 * 60;
 /** Types produits par l'enregistreur du navigateur, acceptés pour une capture. */
 export const CAPTURE_MIME_TYPES = ['audio/webm', 'audio/ogg'] as const;
 export type CaptureMimeType = (typeof CAPTURE_MIME_TYPES)[number];
+/**
+ * Source du son d'une capture (mandat D-288, tranche rd-0e ; RD-0e), choisie avant le démarrage : le micro seul, ou le
+ * micro et le son du poste (voix entendues dans le casque pendant une visio tenue dans l'outil d'un autre), mêlés en une
+ * seule piste. Le son du poste n'existe que sous Windows ; macOS à vérifier.
+ */
+export const CAPTURE_AUDIO_SOURCES = ['microphone', 'microphone+system'] as const;
+export type CaptureAudioSource = (typeof CAPTURE_AUDIO_SOURCES)[number];
 export const CAPTURE_STATUSES = ['active', 'paused', 'finished', 'aborted', 'interrupted', 'discarded', 'recovered'] as const;
 export type CaptureStatus = (typeof CAPTURE_STATUSES)[number];
 
@@ -124,6 +132,23 @@ export const recordingsParams = {
   }),
   /** Import d'un fichier audio existant (pas de capture dans ce lot) : exige un accord d'enregistrement en vigueur. */
   'recordings.importAudio': z.strictObject({ meetingId: idSchema, sourcePath: z.string().min(1).max(4096) }),
+  /**
+   * Import d'une transcription fournie par un tiers (mandat D-288, point 1 ; RD-1e) : `.vtt`, `.srt` ou `.txt`, lue par
+   * `core/recordings/transcript-import.ts`. Exige l'accord d'enregistrement en vigueur de la réunion **et** la provenance
+   * saisie (plateforme, qui a autorisé la collecte, date facultative). Aucune copie du fichier : son nom, sa taille et son
+   * empreinte seulement ; une ligne `recordings` sans son (`source: 'transcript'`) et sa transcription version 1.
+   */
+  'recordings.importTranscript': z.strictObject({
+    meetingId: idSchema,
+    sourcePath: z.string().min(1).max(4096),
+    /** Plateforme de la séance : Teams, Zoom, Meet ou autre (texte court saisi). */
+    platform: z.string().trim().min(1, 'Indiquez la plateforme de la séance.').max(60),
+    /** Qui a autorisé la collecte (nom saisi). */
+    authorizedBy: z.string().trim().min(1, 'Indiquez qui a autorisé la collecte.').max(200),
+    /** Date de l'autorisation (AAAA-MM-JJ), facultative. */
+    authorizedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date attendue au format AAAA-MM-JJ.').refine(isIsoDate, 'Cette date n’existe pas au calendrier.').nullable().optional(),
+    language: z.string().trim().regex(/^[a-z]{2}$/).optional(),
+  }),
   /** Enregistrements (d'un projet, d'une réunion). */
   'recordings.list': z.strictObject({ projectId: idSchema.optional(), meetingId: idSchema.optional() }).optional(),
   /** Données exactes qui seraient envoyées au moteur de transcription (aucun envoi) ; empreinte. */
@@ -146,6 +171,12 @@ export const recordingsParams = {
     decodedWav: z.instanceof(Uint8Array).optional(),
     /** Durée de la préparation du son par l'écran (millisecondes) : sert au seul mode de mesure ; bornée, jamais le son. */
     decodeMs: z.number().int().min(0).max(24 * 60 * 60 * 1000).optional(),
+    /**
+     * Son non gardé (mandat D-288, point 4 ; RD-4d) : le son est supprimé **après** l'enregistrement de la transcription
+     * réussie (jamais après un échec, une annulation ou un résultat non conservé). Refusé avant l'envoi si le son de cet
+     * enregistrement est partagé.
+     */
+    dropAudio: z.literal(true).optional(),
   }),
   /**
    * Avancement de la transcription du poste en cours **pour ce compte et cet enregistrement** (`null` si rien ne tourne
@@ -200,7 +231,12 @@ export const recordingsParams = {
    * Capture du micro (R-31 ; D3-6) : démarrage seulement avec l'accord d'enregistrement en vigueur ; arme le micro pour
    * cette capture (renouvelé à chaque morceau) ; fichier écrit en flux, synchronisé morceau par morceau.
    */
-  'recordings.startCapture': z.strictObject({ meetingId: idSchema, mimeType: z.enum(CAPTURE_MIME_TYPES) }),
+  'recordings.startCapture': z.strictObject({
+    meetingId: idSchema,
+    mimeType: z.enum(CAPTURE_MIME_TYPES),
+    /** rd-0e : source du son ; absente, le micro seul (comportement d'avant). Le son du poste n'est armé que pour cette capture. */
+    audioSource: z.enum(CAPTURE_AUDIO_SOURCES).optional(),
+  }),
   /**
    * Morceau suivant (ordre strict `seq`, octets bruts, au plus `CAPTURE_CHUNK_MAX_BYTES`) ; accord relu à chaque morceau.
    * Capture en cours : micro réarmé avant l'écriture. Capture en pause : morceau livré en retard par l'enregistreur (audio
@@ -212,8 +248,11 @@ export const recordingsParams = {
     seq: z.number().int().min(0).max(10_000_000),
     chunk: z.instanceof(Uint8Array).refine((b) => b.byteLength > 0 && b.byteLength <= CAPTURE_CHUNK_MAX_BYTES, 'Morceau vide ou trop grand.'),
   }),
-  /** Pause (micro désarmé) et reprise (accord relu, micro réarmé). */
-  'recordings.pauseCapture': z.strictObject({ captureId: idSchema }),
+  /**
+   * Pause (micro désarmé) et reprise (accord relu, micro réarmé). `cause: 'device'` : arrêt du périphérique, l'intervalle
+   * non recueilli est marqué « panne » (RD-4f).
+   */
+  'recordings.pauseCapture': z.strictObject({ captureId: idSchema, cause: z.literal('device').optional() }),
   'recordings.resumeCapture': z.strictObject({ captureId: idSchema }),
   /** Arrêt : fichier publié (jamais remplacé), enregistrement créé si l'accord de départ est toujours en vigueur. */
   'recordings.stopCapture': z.strictObject({ captureId: idSchema }),
@@ -221,6 +260,15 @@ export const recordingsParams = {
   'recordings.abortCapture': z.strictObject({ captureId: idSchema }),
   /** Captures d'une réunion (en cours, interrompues, terminées). */
   'recordings.captures': z.strictObject({ meetingId: idSchema }),
+  /**
+   * Test du micro avant la séance (mandat D-288, tranche r3-micro ; RD-1b ; décision D-304 du propriétaire) : **sans
+   * accord d'enregistrement**, car rien n'est enregistré ni envoyé. `start` arme le micro du poste pour un test neuf,
+   * `MICROPHONE_TEST_MAX_MS` au plus, **jamais renouvelé** (un départ avec `testId`, ou pendant un test en cours, est
+   * refusé) ; refusé pendant une capture (en cours ou en pause) et dans un projet clôturé ou archivé. `stop` (avec le
+   * `testId` rendu au départ) le désarme ; l'échéance le désarme seule. Aucune ligne, aucun fichier, aucun événement du
+   * Journal, aucune opération de réplication (méthode non captée). Seul le niveau du son est montré, par l'écran.
+   */
+  'recordings.testMicrophone': z.strictObject({ meetingId: idSchema, action: z.enum(['start', 'stop']), testId: idSchema.optional() }),
   /**
    * Capture interrompue (arrêt brutal, fermeture) : `keep` publie ce qui a été synchronisé comme enregistrement partiel
    * (accord de départ toujours en vigueur), sinon le fichier partiel est supprimé.
@@ -304,6 +352,30 @@ export interface TranscriptSummary {
   correctedFrom: number | null;
   /** Extractions déjà faites pour cette version du texte. */
   extractions: RecordingExtractionInfo[];
+  /**
+   * Mandat D-288, rd-4g (RD-4g) : transcription **partielle** (moteur du poste annulé ou arrêté) ; fin du dernier passage
+   * reçu, en millisecondes depuis le début du son. `null` ou absent : transcription complète. Une correction à la main
+   * d'une partielle reste partielle.
+   */
+  partialUntilMs?: number | null;
+  /** RD-4g : numéro de la version complète, plus récente, qui remplace cette partielle ; `null` sinon. */
+  replacedBy?: number | null;
+  /** RD-4g (relance 2) : vrai si la remplaçante est elle-même une partielle qui va au moins aussi loin. */
+  replacedByPartial?: boolean;
+}
+
+/** Genre d'un intervalle non recueilli mesuré par Project OS (RD-4f). */
+export type CollectionGapKind = 'pause' | 'panne' | 'interruption';
+
+/**
+ * Intervalle non recueilli d'une capture (RD-4f, partie collecte) : `from` heure de début (ISO) ou `null` si elle n'est
+ * pas connue ; `to` heure de fin ou `null` (intervalle resté ouvert) ; `atMs` durée déjà enregistrée à son début.
+ */
+export interface CollectionGap {
+  kind: CollectionGapKind;
+  from: string | null;
+  to: string | null;
+  atMs: number;
 }
 
 export interface RecordingSummary {
@@ -322,6 +394,14 @@ export interface RecordingSummary {
   /** Retrait logique effectué, suppression physique restant à réessayer sur ce poste. */
   audioPurgePending?: boolean;
   transcripts: TranscriptSummary[];
+  /** `audio` : un son (import ou capture) ; `transcript` : transcription importée, sans son (RD-1e). */
+  source?: 'audio' | 'transcript';
+  /** Provenance saisie d'une transcription importée ; `null` pour un son. */
+  provenance?: { platform: string; authorizedBy: string; authorizedOn: string | null } | null;
+  /** Intervalles non recueillis de la capture qui a produit l'enregistrement ; `null` : aucun relevé. */
+  gaps?: CollectionGap[] | null;
+  /** Cause de la suppression du son : règle de conservation, ou choix de la personne après la transcription (RD-4d). */
+  audioDeletedBy?: 'retention' | 'after_transcription' | null;
 }
 
 export interface MeetingRecordingState {
@@ -405,10 +485,26 @@ export interface CaptureSummary {
    * vide (M3-M-1, M3-M-5). Sinon, seule la suppression est proposée.
    */
   keepable: boolean;
+  /** Intervalles non recueillis mesurés (RD-4f) ; `null` : capture ancienne sans relevé. */
+  gaps?: CollectionGap[] | null;
+  /**
+   * rd-0e : source du son d'une capture ouverte pendant cette session de l'application ; absente pour une capture d'une
+   * session précédente (la source n'est pas gardée en base : le journal la dit, au démarrage et à la conservation).
+   */
+  audioSource?: CaptureAudioSource;
 }
 
 export interface CaptureStarted extends CaptureSummary {
   limits: { chunkMaxBytes: number; maxBytes: number; maxSeconds: number; armMs: number };
+}
+
+/** Durée maximale d'un test du micro avant la séance (D-304) : 30 secondes, non renouvelée. */
+export const MICROPHONE_TEST_MAX_MS = 30_000;
+
+/** Test du micro (r3-micro) : identifiant et échéance (ISO) ; à l'arrêt, `until` est l'heure de l'arrêt. */
+export interface MicrophoneTestState {
+  testId: string;
+  until: string;
 }
 
 export interface RetentionPreview {
@@ -487,6 +583,7 @@ export interface RecordingsResults {
   'recordings.meeting': MeetingRecordingState;
   'recordings.recordConsent': MeetingRecordingState;
   'recordings.importAudio': RecordingSummary;
+  'recordings.importTranscript': RecordingSummary;
   'recordings.list': RecordingSummary[];
   'recordings.previewSend': SendPreview;
   'recordings.audioData': RecordingAudioData;
@@ -503,6 +600,7 @@ export interface RecordingsResults {
   'recordings.stopCapture': RecordingSummary;
   'recordings.abortCapture': CaptureSummary;
   'recordings.captures': CaptureSummary[];
+  'recordings.testMicrophone': MicrophoneTestState;
   'recordings.recoverCapture': CaptureSummary;
   'recordings.sendAllowed': { allowed: boolean; reason: string | null };
   'recordings.transcript': TranscriptDetail;
@@ -512,3 +610,38 @@ export interface RecordingsResults {
 }
 
 export type RecordingsApi = ModuleApi<typeof recordingsParams, RecordingsResults>;
+
+/**
+ * Mandat D-288, rd-4g (RD-4g) : détail ajouté à l'erreur de `recordings.transcribe` (code inchangé : `CANCELLED` ou
+ * `CONFLICT`, genre `kind` du moteur gardé) quand les passages reçus avant l'arrêt ont été gardés comme transcription partielle.
+ */
+export interface PartialTranscriptKept {
+  partialTranscriptId: string;
+  partialVersion: number;
+  partialUntilMs: number;
+}
+
+/**
+ * RD-4g : suffixe du relevé des passages reçus du moteur du poste, écrit à côté du fichier de travail (`<son>.wav` + suffixe)
+ * pendant la transcription, lu par `recordings.transcribe` à l'arrêt, puis effacé avec le fichier de travail.
+ */
+export const LOCAL_STT_PASSAGES_SUFFIX = '.passages.jsonl';
+
+/** RD-4g : « jusqu’à 12 min » (minutes entières reçues), « jusqu’à 45 s » sous la minute, « jusqu’à 1 h 05 min » au-delà d'une heure. */
+export function partialUntilLabel(ms: number): string {
+  const s = Math.max(0, Math.floor((Number.isFinite(ms) ? ms : 0) / 1000));
+  if (s < 60) return `jusqu’à ${s} s`;
+  const m = Math.floor(s / 60);
+  if (m < 60) return `jusqu’à ${m} min`;
+  return `jusqu’à ${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min`;
+}
+
+/**
+ * Mandat D-288, rd-4g (relance 1) : phrase portée par le compte rendu préparé depuis une transcription partielle (à la fin du
+ * texte reçu) et par la copie partagée d'une partielle (en tête) : « Transcription partielle (jusqu’à 12 min) : la suite de la
+ * réunion n’a pas été transcrite. »
+ */
+export function partialSpokenSentence(untilMs: number): string {
+  const until = partialUntilLabel(untilMs);
+  return `Transcription partielle (${until}) : la suite de la réunion n’a pas été transcrite.`;
+}

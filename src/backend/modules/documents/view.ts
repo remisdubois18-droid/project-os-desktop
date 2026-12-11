@@ -126,18 +126,34 @@ export async function viewVersion(d: DocumentService, p: ApiParams<'documents.vi
     const notes = notesOf(v);
     return { ...base, kind: 'pdf', converted: true, converter: d2.converter, dataBase64: d2.pdf.toString('base64'), ...(notes ? { notes } : {}) };
   }
-  const bytes = readVerifiedBytes(v.path, v.sha256, v.fileName);
+  const checked = verifiedPdfOrImage(v.path, v.sha256, v.fileName, kind, (d) => `Cette image est trop grande pour être affichée (plus de 100 millions de pixels : ${d.width} × ${d.height}). Le document est conservé en entier ; ouvrez-le dans l’éditeur du poste.`);
+  if (checked.kind === 'pdf') return { ...base, kind: 'pdf', converted: false, dataBase64: checked.bytes.toString('base64') };
+  return { ...base, kind: 'image', imageType: checked.imageType, converted: false, dataBase64: checked.bytes.toString('base64') };
+}
+
+/**
+ * Octets **vérifiés** d'un PDF ou d'une image du poste, sans convertisseur : empreinte relue sur les octets (`readVerifiedBytes`),
+ * en-tête `%PDF-` pour un PDF ; pour une image, type annoncé par l'extension et lu sur les octets (identiques), puis plafond de pixels
+ * (`tooLarge` dit le refus dans les mots de l'écran appelant). Une seule règle pour la visionneuse des documents et la projection d'une
+ * pièce de réunion (mandat D-288, tranche B-4 ; mise en commun par la coordination à l'intégration, CH-12).
+ */
+export function verifiedPdfOrImage(
+  path: string,
+  sha256: string,
+  fileName: string,
+  kind: 'pdf' | 'image',
+  tooLarge: (dims: { width: number; height: number }) => string,
+): { kind: 'pdf'; bytes: Buffer } | { kind: 'image'; bytes: Buffer; imageType: ImageType } {
+  const bytes = readVerifiedBytes(path, sha256, fileName);
   if (kind === 'pdf') {
-    if (!isPdfHeader(bytes)) throw new PosError('VALIDATION', UNREADABLE, { fileName: v.fileName });
-    return { ...base, kind: 'pdf', converted: false, dataBase64: bytes.toString('base64') };
+    if (!isPdfHeader(bytes)) throw new PosError('VALIDATION', UNREADABLE, { fileName });
+    return { kind: 'pdf', bytes };
   }
-  const announced = IMAGE_BY_EXTENSION[extname(v.fileName).toLowerCase()];
-  if (!announced || sniffImage(bytes) !== announced) throw new PosError('VALIDATION', UNREADABLE, { fileName: v.fileName });
+  const announced = IMAGE_BY_EXTENSION[extname(fileName).toLowerCase()];
+  if (!announced || sniffImage(bytes) !== announced) throw new PosError('VALIDATION', UNREADABLE, { fileName });
   const dims = imageDimensions(bytes);
-  if (dims && dims.width * dims.height > IMAGE_MAX_PIXELS) {
-    throw new PosError('UNSUPPORTED', `Cette image est trop grande pour être affichée (plus de 100 millions de pixels : ${dims.width} × ${dims.height}). Le document est conservé en entier ; ouvrez-le dans l’éditeur du poste.`, { fileName: v.fileName, ...dims });
-  }
-  return { ...base, kind: 'image', imageType: announced, converted: false, dataBase64: bytes.toString('base64') };
+  if (dims && dims.width * dims.height > IMAGE_MAX_PIXELS) throw new PosError('UNSUPPORTED', tooLarge(dims), { fileName, ...dims });
+  return { kind: 'image', bytes, imageType: announced };
 }
 
 function size(path: string): number {

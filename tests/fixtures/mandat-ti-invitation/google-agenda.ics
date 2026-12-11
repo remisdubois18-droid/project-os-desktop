@@ -1,0 +1,20 @@
+BEGIN:VCALENDAR
+PRODID:-//Google Inc//Google Calendar 70.9054//EN
+VERSION:2.0
+CALSCALE:GREGORIAN
+METHOD:REQUEST
+BEGIN:VEVENT
+DTSTART:20270118T090000Z
+DTEND:20270118T100000Z
+DTSTAMP:20261210T120000Z
+ORGANIZER;CN=Marie Martin:mailto:marie.martin@partenaire.example.invalid
+UID:google-fictif-1@google.com
+X-GOOGLE-CONFERENCE:https://meet.google.com/xyz-abcd-efg
+DESCRIPTION:-::~:~::~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~::~:~::-\nRejoindre Google Meet : https://meet.google.com/xyz-abcd-efg\n\nEn savoir plus sur Meet : https://support.google.com/a/users/answer/9282720\n-::~:~::~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~:~::~:~::-
+LOCATION:
+SEQUENCE:0
+STATUS:CONFIRMED
+SUMMARY:Point d’étape du lot 3
+TRANSP:OPAQUE
+END:VEVENT
+END:VCALENDAR

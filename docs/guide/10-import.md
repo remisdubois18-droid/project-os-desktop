@@ -11,7 +11,7 @@ Cas d’usage : UC-06. [Retour au sommaire](README.md)
 | Import de documents existants d’un dossier | Vérifié sous Linux |
 | Décisions importées comme prises, confirmation distincte | Vérifié sous Linux |
 | Limites de taille (EC-57, EC-58, relances de R) | CSV lu en temps linéaire ; tableau de plus de 500 colonnes ou de 5 000 000 de cellules, ou texte de plus de 100 000 caractères : import refusé avec un message ; depuis le moment C MC18, CSV de plus de 5 000 lignes refusé avant le plan (un CSV de 5 millions de lignes est refusé en 0,25 s au lieu de figer l’application) ; depuis le moment C MC19, le classeur XLSX est lu de façon bornée (1,1 million de lignes refusé en 0,6 s) ; depuis le moment C MC21 (limite MC19-R-1 levée), un classeur ou un CSV suivi seulement de lignes vides est lu comme complet ; une valeur placée après la coupe fait refuser le fichier avec un message exact, jamais perdue en silence |
-| Menu Profil d’outil (Jira, Microsoft Project, Smartsheet, Asana, monday.com, Redmine, OpenProject, GitLab, Azure DevOps Server) et numéro de ticket — UC-06 | `STATUS.md`, UC-06 (2026-10-26) : e2e `imports-profils.spec.ts` (Jira, Asana, Redmine, numéro de ticket) réussi sous Linux sur **fichiers fabriqués** ; les autres profils par essais unitaires seulement ; colonnes lues dans le code pour Redmine, OpenProject et GitLab, **non lues à la source ([N])** pour les six autres ; recette sur export réel à faire par le propriétaire |
+| Menu Profil d’outil (Jira, Microsoft Project, Smartsheet, Asana, monday.com, Redmine, OpenProject, GitLab, Azure DevOps Server, GLPI) et numéro de ticket — UC-06 | `STATUS.md`, UC-06 (2026-10-26) : e2e `imports-profils.spec.ts` (Jira, Asana, Redmine, numéro de ticket) réussi sous Linux sur **fichiers fabriqués** ; les autres profils par essais unitaires seulement ; colonnes lues dans le code pour Redmine, OpenProject et GitLab, **non lues à la source ([N])** pour les six autres ; recette sur export réel à faire par le propriétaire. GLPI (2026-12-05, D-284) : e2e `imports-glpi.spec.ts` réussi sous Linux, **essayé sur fichier fabriqué** d'après le code de GLPI 9.5, 10 et 11 ; recette sur un vrai export GLPI à faire par le propriétaire (version installée inconnue, D-284) |
 | Import en équipe (réplication entre postes) — UC-06, UC-42 | `STATUS.md`, UC-06 et UC-42 (2026-10-26) : **essais d’intégration seulement** (`imports-replication-deux-postes.test.ts`, `imports-replication-durcissement.test.ts`), ni e2e ni deux postes réels ; fichier source jamais partagé ; lot de plus de 4 Mio refusé en équipe ; ligne périmée ignorée et comptée |
 | Contacts `.vcf`, planifications `.mpx`, XML de projet (MSPDI) — lot R6 du chantier R | `STATUS.md` : « `.vcf`, `.mpx`, XML de projet, Access `.mdb`/`.accdb` et ODB (Linux Debian 13 seulement) intégrés » ; e2e `imports-formats-extra.spec.ts` pour le MPX seulement, les autres par des tests |
 
@@ -43,7 +43,9 @@ parcours e2e ni sur un `.mpp` réel ; les autres formats s'importent à plat.
 ![Aperçu](images/h02-apercu.webp)
 
 6. **Importer N lignes** (« Importer 1 ligne » s’il n’y en a qu’une) : tout est écrit en une fois. Le compte rendu peut être enregistré (**Exporter le compte
-   rendu…**).
+   rendu…**). En équipe, cet export demande de **lire tout le projet** : un compte qui n’en lit qu’une partie voit le
+   résultat de son import à l’écran, mais l’export du compte rendu lui répond comme pour un lot qui n’existe pas
+   (« Lot d’import introuvable », ou un refus d’accès si son rôle est limité à certains projets).
 
 ![Compte rendu](images/h03-compte-rendu.webp)
 
@@ -63,6 +65,11 @@ Une décision importée avec un statut « prise » est signalée ; l’import de
 Onglet **Imports** du projet : chaque lot est listé avec son auteur. **Annuler ce lot…** (motif obligatoire) défait
 les créations et mises à jour du lot.
 
+En équipe, les lots ne sont montrés qu’à un compte qui **lit tout le projet** (sa fiche et tous ses éléments, sans
+condition). Un compte qui n’en lit qu’une partie garde l’onglet **Imports**, mais sa liste reste vide, même pour un
+lot qu’il a lancé lui-même : il ne peut donc ni le revoir, ni l’annuler à l’écran, ni en exporter le compte rendu.
+Demandez-le à une personne qui lit tout le projet.
+
 ![Après annulation du lot](images/h06-annulation.webp)
 
 ## Importer des documents existants
@@ -72,6 +79,39 @@ projet a un type de document (les méthodes fournies en ont un depuis leurs vers
 `~$…docx`) sont écartés. Les documents importés gardent leur provenance « import ».
 
 ![Documents importés, tracés à l’historique](images/h07-documents.webp)
+
+### Plusieurs versions d’un même document dans le dossier
+
+Quand le dossier contient par exemple `PV recette v1.docx`, `PV recette v2.docx` et `PV recette final.docx`, l’écran les
+propose, sous **Versions d’un même document**, comme les trois versions d’un seul document « PV recette ». Sont reconnues en
+fin de nom, après un espace, un tiret, un point ou un souligné, les marques `v1`, `V2`, `ver 2`, `version 3`, `v1.2` (entre
+parenthèses ou crochets ou non) et `final`, `finale`, `définitif`, `définitive`, `VF`.
+Seuls des fichiers de **même nom** (à la marque près, sans tenir compte des majuscules ni des accents) et de **même
+extension** sont proposés ensemble : un `.doc` et un `.docx`, ou un `.docx` et un `.pdf`, restent des documents séparés.
+
+- **Ordre** : d’après la marque du nom (fichier sans marque d’abord, puis les numéros, puis la version finale), puis la date
+  du fichier. Un fichier plus ancien qu’une version qui le précède est signalé (« … est plus ancien que … : vérifiez l’ordre
+  des versions »), comme un fichier sans numéro ou deux fichiers de même marque.
+- **Corriger** : **Monter** et **Descendre** changent l’ordre ; **Séparer** fait d’un fichier un document à part (titré
+  d’après son nom) ; **Rétablir les groupes proposés** revient à la proposition. Rien n’est regroupé sans être montré.
+- **Import** : le premier fichier **coché** du groupe crée le document (un fichier décoché est simplement sauté : le suivant
+  devient la version 1), les suivants lui sont ajoutés comme versions 2, 3…, chacune avec la note « Importé du dossier … :
+  fichier … ». Si un fichier du groupe est en erreur, les versions suivantes de ce groupe ne sont pas importées (« la version
+  précédente de ce document n’a pas pu être importée ») ; un refus de droit arrête, lui, tout l’import. Si un document du
+  titre du groupe est apparu depuis la lecture du dossier, le groupe n’est pas importé. Un `.doc` converti garde son
+  fichier d’origine pour chaque version (voir le [chapitre 8](08-documents-modeles.md)).
+- En équipe, un compte sans la permission « Importer une version de document » ne peut pas importer un groupe : l’import
+  est refusé avant toute écriture ; séparez les fichiers pour les importer comme documents distincts.
+- Un groupe dont le titre est déjà celui d’un document du projet est montré, mais ses fichiers ne sont pas cochés : l’import
+  n’ajoute jamais de version à un document qui existait avant lui. Si vous les cochez quand même, un **nouveau** document de
+  ce titre est créé avec ces versions ; le document existant ne change pas.
+- **Annuler le lot** : un lot d’import de documents s’annule depuis la liste des imports ; chaque document créé est retiré
+  (il passe dans l’onglet **Éléments supprimés**, d’où il se restaure avec ses versions). L’annulation est refusée si un document a été modifié ou a reçu une
+  nouvelle version depuis l’import, pour un lot ancien dont les documents ne portent pas la provenance du lot, et en équipe
+  avec un point de partage (l’annulation ne serait pas partagée : supprimez les documents depuis l’onglet **Documents**).
+
+Limite : essayé sur des fichiers fabriqués et des `.doc` écrits par LibreOffice, pas sur un poste Windows ni sur des
+fichiers Word réels.
 
 ## Réutiliser une correspondance (export mensuel)
 
@@ -117,7 +157,7 @@ fichier les donne), dans l'ordre de la colonne **Prédécesseurs** : associez-le
 À l'étape **Correspondances**, le menu **Profil d’outil** pré-remplit les destinations des colonnes d'après l'export de
 Jira (Cloud ou Data Center, même export), Microsoft Project (export CSV ou Excel de la liste des tâches ; les fichiers
 XML et MPX sont déjà lus), Smartsheet, Asana ou monday.com, ou d'après l'export d'un outil **sur site** : Redmine,
-OpenProject, GitLab auto-hébergé ou Azure DevOps Server (Jira Data Center et Microsoft Project Server produisent les
+OpenProject, GitLab auto-hébergé, Azure DevOps Server ou GLPI (export CSV de la liste des tickets) (Jira Data Center et Microsoft Project Server produisent les
 mêmes exports que Jira et Microsoft Project : utilisez ces profils). **Appliquer le profil** remplit aussi la correspondance des
 statuts de l'outil (« To Do », « In Progress », « Done »… vers les états de la méthode du projet) lorsqu'un état de la
 méthode porte un libellé équivalent ; sinon la valeur reste à choisir à la main.
@@ -136,6 +176,15 @@ méthode porte un libellé équivalent ; sinon la valeur reste à choisir à la 
   ticket (colonne « URL »), unique sur l'instance : deux projets GitLab peuvent donc être importés dans un même projet
   ProjectOS sans confusion. Si l'export n'a plus de colonne « URL », ou si un projet GitLab est renommé ou déplacé
   (son adresse change), les tickets déjà importés ne sont plus retrouvés par la clé et le rapprochement se fait par titre.
+  Pour GLPI, le format a été lu dans le code de GLPI 9.5, 10 et 11 (le 2026-12-05) : en-têtes en français ou en anglais,
+  séparateur de la préférence de l'utilisateur (« ; » par défaut), numéro « ID » en clé externe, statuts « Nouveau »,
+  « En cours (Attribué) », « En cours (Planifié) », « En attente », « Résolu » et « Clos » rattachés (« Validation » de
+  GLPI 11 reste à choisir). Le numéro est gardé tel que GLPI l'écrit (« 1 234 » avec le format de nombre par défaut) :
+  gardez le même format de nombre d'un export à l'autre. **Essayé sur fichier fabriqué ; recette sur un vrai export
+  GLPI à faire par le propriétaire (version installée inconnue, D-284).**
+- **Données personnelles (GLPI).** Par prudence, le profil GLPI ne reprend aucune colonne de personne, de compte ou de
+  groupe (demandeur, observateur, technicien, groupes, rédacteur…) ni de texte libre (description, suivis, solution) :
+  elles apparaissent sous « Colonnes non reconnues » et ne sont importées que si vous leur choisissez une destination.
 - **Essayé sur fichier fabriqué.** Les noms de colonnes viennent de la mémoire de la documentation des outils, sans
   page lue à la source : ils sont à confirmer sur un export réel lors d'une recette. Les formats de date propres à un
   outil (par exemple « 30/Sep/26 »), s'ils diffèrent de ceux que l'import lit, apparaissent comme lignes en erreur dans
@@ -145,7 +194,10 @@ méthode porte un libellé équivalent ; sinon la valeur reste à choisir à la 
   puis par la référence ProjectOS (colonne « Référence ProjectOS » ajoutée à l'export), puis par le titre. Le numéro est
   gardé dans la provenance de chaque élément **créé** par l'import : à la réimportation, un ticket dont le titre a
   changé est retrouvé et mis à jour, sans doublon. L'aperçu et le compte rendu disent « retrouvé par le numéro de
-  ticket de l'outil ». Un numéro n'est comparé qu'aux éléments importés par le même profil.
+  ticket de l'outil ». Un numéro n'est comparé qu'aux éléments importés par le même profil. Un élément rapproché par son
+  titre ou sa référence garde aussi le numéro du ticket : au lot suivant du même outil, il est retrouvé par ce numéro, même
+  si le ticket a été renommé. Annuler le lot oublie ce numéro. La fiche d'un élément créé par l'import dit « Repris de
+  <outil> le <date> », avec son numéro.
 - **Limites du numéro de ticket.** Un élément créé avant, ou à la main, n'a pas de numéro : il reste rapproché par la
   référence ou le titre (un titre modifié crée alors un doublon, annulable par lot), et l'import ne lui ajoute pas le
   numéro. Deux éléments portant le même numéro ne sont jamais rapprochés par numéro. Un numéro en double dans le fichier

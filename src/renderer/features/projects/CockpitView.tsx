@@ -3,10 +3,27 @@
  * prochaine réunion et prochain jalon, calculés à partir des données réelles (computeCockpit). Une méthode peut
  * composer son tableau de bord (UC-08, écart EC-13 : encarts choisis et ordonnés, listes de vues) ; sinon, disposition
  * par défaut.
+ *
+ * Mandat D-288, tranche l3-4 (L3.7-b, S31) : sous les quatre mesures de l'encart « Avancement », « Unité, date d'arrêté, exclusions et
+ * sources » montre chaque mesure en indicateur de comité (`committeeIndicators`, la fonction unique du noyau, la même que la
+ * photographie d'un point), sous le titre « Aujourd'hui » : le pilotage du jour, distinct de la photographie gardée par un point.
+ *
+ * Mandat D-288, tranche l3-5 (D-291 Q26) : les éditions diffusées des points qui ne portent aucun document attendu par la méthode sont
+ * retirées de l'encart « Avancement » et des indicateurs (`editionsOutOfProgress`), et une phrase le dit ; encart masqué : ni
+ * `report.list` ni `timesheets.summary` ne sont lus.
  */
 import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import type { DashboardBuiltinCard, DashboardCardDef } from '../../../core/contracts/method';
-import { computeCockpit, viewCardEntries, type CockpitEntry } from '../../../core/domain/cockpit';
+import {
+  computeCockpit,
+  computeProgressMeasures,
+  MEASURE_DISTINCT_TEXT,
+  viewCardEntries,
+  type CockpitEntry,
+  type ProgressMeasures,
+} from '../../../core/domain/cockpit';
+import { resolveFinanceConfig } from '../../../core/finance/config';
+import { formatAmount } from '../../../core/finance/format';
 import { DEFAULT_VIEW_CARD_LIMIT, projectDefaultDashboard } from '../../../core/domain/dashboard';
 import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { call } from '../../api/client';
@@ -22,10 +39,16 @@ import { describeProjectEvent, PROPOSAL_SOURCE_LABELS } from './history-text';
 import { plural } from '../../components/text';
 import { PARTIAL_READ_DASHBOARD_NOTE } from '../../../core/finance/earned-value';
 import { useReadsEachItem } from './reads-each-item';
+import { committeeIndicators } from '../../../core/reports/report-values';
+import { EDITIONS_UNREAD_TEXT, editionIdsOf, editionsExcludedText, editionsOutOfProgress } from '../../../core/reports/edition-progress';
+import type { CommitteeIndicators } from '../../../core/contracts/api/reports';
 import { callIfAllowed } from '../../components/permissions';
 import { BoardSpreadSection } from './BoardSpreadSection';
 import { DashboardExportButton } from '../../components/print/DashboardExportButton';
 import { PrintButton, PrintHeading } from '../../components/print/PrintButton';
+
+/** Identifiant de l'encart « Avancement » (composition et surcouche personnelle). */
+const PROGRESS_CARD_ID = 'builtin:avancement';
 
 function EntryLine({ e, ctx, dateLabel }: { e: CockpitEntry; ctx: ProjectContext; dateLabel?: string }) {
   return (
@@ -70,6 +93,101 @@ function ViewListCard({ card, index, ctx }: { card: Extract<DashboardCardDef, { 
         Ouvrir la vue « {view.label} »
       </button>
     </DashboardCard>
+  );
+}
+
+/**
+ * Quatre mesures distinctes de l'avancement (mandat D-288, lot 3, point 7) : éléments terminés en nombre, part de la charge prévue
+ * portée par les éléments terminés, charge réalisée (temps saisis), reste à faire. Calculées par `computeProgressMeasures` ; chaque
+ * mesure non calculable dit pourquoi, et les données absentes ou d'une autre unité sont dites sous la liste. `timesLoading` : le
+ * tableau « Temps » est en cours de lecture.
+ */
+/**
+ * Tranche l3-4 (L3.7-b, S31) : les mesures du jour en indicateurs de comité — unité, date d'arrêté, règle, exclusions et sources que
+ * le compte lit. Aucun calcul ici : `committeeIndicators` (noyau) met en forme les mesures déjà calculées.
+ */
+function TodayIndicators({ set }: { set: CommitteeIndicators }) {
+  return (
+    <details className="cockpit-indicators" data-testid="indicateurs-comite">
+      <summary>Unité, date d’arrêté, exclusions et sources</summary>
+      <p className="small muted" data-indicators-title="">
+        Aujourd’hui, arrêté au {formatDateFr(set.asOf)} : pilotage du jour. Un point d’avancement garde sa propre photographie (onglet « Points d’avancement »).
+      </p>
+      {/* Liste, et non `dl` : les quatre libellés des mesures (`.cockpit-measures dt`) restent les seuls de l'encart. */}
+      <ul className="small" data-indicators-list="">
+        {set.indicators.map((i) => (
+          <li key={i.key} data-indicator={i.key}>
+            <strong>{i.label}</strong> — Unité : {i.unit} · Arrêté au {formatDateFr(i.asOf)} · Règle : {i.rule} · Exclusions :{' '}
+            {i.exclusions.length > 0 ? i.exclusions.join(', ') : 'aucune'} · Sources : {i.sources.join(', ')}
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
+function ProgressMeasuresList({ m, timesLoading, indicators }: { m: ProgressMeasures; timesLoading: boolean; indicators: CommitteeIndicators | null }) {
+  const pct = (r: number) => `${Math.round(r * 100)} %`;
+  const qty = (n: number) => `${formatAmount(n)} ${m.unit ?? ''}`.trim();
+  const reading = <span className="muted">Lecture des temps saisis…</span>;
+  return (
+    <div className="cockpit-measures" data-testid="mesures-avancement" style={{ marginTop: 12 }}>
+      <dl className="cockpit-figures">
+        <div>
+          <dt>Éléments terminés (en nombre)</dt>
+          <dd data-measure="termines">
+            {m.done.map((p) => `${p.label} : ${p.done} sur ${p.total - p.cancelled}${p.ratio === null ? '' : ` (${pct(p.ratio)})`}`).join(' · ')}
+          </dd>
+        </div>
+        {m.unit !== null && (
+          <>
+            <div>
+              <dt>Part de la charge prévue portée par les {m.scope === 'actions' ? 'actions terminées' : 'éléments terminés'}</dt>
+              <dd data-measure="part-charge">
+                {m.loadShare.status === 'ok' ? (
+                  <>
+                    {pct(m.loadShare.ratio)} <span className="small muted">({qty(m.loadShare.doneLoad)} sur {qty(m.loadShare.plannedLoad)} prévus)</span>
+                  </>
+                ) : (
+                  <span className="small muted">{m.loadShare.reason}</span>
+                )}
+              </dd>
+            </div>
+            <div>
+              <dt>Charge réalisée (temps saisis)</dt>
+              <dd data-measure="charge-realisee">
+                {timesLoading ? reading : m.actual.status === 'ok' ? (m.actual.noTimes ? 'Aucun temps saisi' : qty(m.actual.value)) : <span className="small muted">{m.actual.reason}</span>}
+              </dd>
+            </div>
+            <div>
+              <dt>Reste à faire</dt>
+              <dd data-measure="reste">
+                {timesLoading ? reading : m.remaining.status === 'ok' ? qty(m.remaining.value) : <span className="small muted">{m.remaining.reason}</span>}
+              </dd>
+            </div>
+          </>
+        )}
+      </dl>
+      {m.unit === null ? (
+        <p className="small muted" data-measure="sans-charge">
+          {m.loadShare.status === 'na' ? m.loadShare.reason : null}
+        </p>
+      ) : (
+        <>
+          {!timesLoading && m.notes.length > 0 && (
+            <ul className="small muted" data-measure="notes">
+              {m.notes.map((n) => (
+                <li key={n}>{n}</li>
+              ))}
+            </ul>
+          )}
+          <p className="small muted" data-measure="distinctes">
+            {MEASURE_DISTINCT_TEXT}
+          </p>
+        </>
+      )}
+      {!timesLoading && indicators && <TodayIndicators set={indicators} />}
+    </div>
   );
 }
 
@@ -263,8 +381,18 @@ function DashboardPersonalization({
 function CockpitBody({ ctx }: { ctx: ProjectContext }) {
   const prefs = usePrefs();
   const today = toIsoDate(new Date());
-  const cockpit = useMemo(() => computeCockpit(ctx.method.definition, ctx.items, today), [ctx.method.definition, ctx.items, today]);
   const concerns = (n: { projectId: string | null }[]) => n.some((x) => x.projectId === ctx.project.id);
+  // Tranche l3-5 : l'encart « Avancement » est-il affiché (composition de la méthode, puis surcouche personnelle) ? Masqué : ni les
+  // éditions des points ni le tableau « Temps » ne sont lus.
+  const composedIds = ctx.method.definition.dashboard ? composedCardIds(ctx.method.definition.dashboard.cards) : null;
+  const progressShown = (!composedIds || composedIds.includes(PROGRESS_CARD_ID)) && !(prefs?.dashboard(ctx.method.key)?.hidden.includes(PROGRESS_CARD_ID) ?? false);
+  // Tranche l3-5 (D-291 Q26) : éditions diffusées des points (`report.list`, réduit par le serveur aux documents lus, lecture permise
+  // seulement), retirées de l'avancement si elles ne portent aucun document attendu par la méthode (règle unique `editionsOutOfProgress`).
+  // Lecture en échec : rien n'est retiré, et l'encart le dit (choix de la session, à confirmer).
+  const reports = useQuery(() => (progressShown ? callIfAllowed('report.list', { projectId: ctx.project.id }, ctx.project.id) : Promise.resolve(null)), [ctx.project.id, progressShown], concerns);
+  const editionIds = reports.error ? '' : [...editionIdsOf(reports.data ?? [])].sort().join('\n');
+  const excluded = useMemo(() => editionsOutOfProgress(ctx.method.definition, ctx.items, editionIds ? editionIds.split('\n') : []), [ctx.method.definition, ctx.items, editionIds]);
+  const cockpit = useMemo(() => computeCockpit(ctx.method.definition, ctx.items, today, excluded), [ctx.method.definition, ctx.items, today, excluded]);
   // Lectures facultatives : appelées seulement si le droit est acquis (lecture sans trace, MC69-U-2).
   const pending = useQuery(() => callIfAllowed('proposals.list', { projectId: ctx.project.id, status: ['pending'] }, ctx.project.id), [ctx.project.id], concerns);
   const recent = useQuery(() => callIfAllowed('history.list', { projectId: ctx.project.id, limit: 8 }, ctx.project.id), [ctx.project.id], concerns);
@@ -275,6 +403,25 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
   const moduleCards = cockpitCards().filter((c) => c.isAvailable(ctx));
   const milestoneDate = phases.data?.phases.find((p) => p.key === phases.data?.current)?.plannedEnd ?? null;
   const milestoneLate = !!milestoneDate && milestoneDate < today && ctx.project.status === 'active';
+  // Mandat D-288, lot 3, point 7 : le tableau « Temps » (prévu, réalisé, reste) n'est lu que si la méthode suit la charge. Le service ne
+  // rend que les éléments que le compte lit, avec un réalisé cumulé par élément. Lecture non permise (`null`) ou en échec (`times.error`,
+  // y compris après une lecture réussie : l'ancien tableau n'est plus montré) : non lu, et dit ; jamais lu comme un zéro ni « en cours ».
+  const tracksLoad = !!resolveFinanceConfig(ctx.method.definition).config?.workload;
+  const times = useQuery(
+    () => (tracksLoad && progressShown ? callIfAllowed('timesheets.summary', { projectId: ctx.project.id }, ctx.project.id) : Promise.resolve(null)),
+    [ctx.project.id, tracksLoad, progressShown],
+    concerns,
+  );
+  const timesRead = times.error ? null : (times.data ?? null);
+  const timesLoading = tracksLoad && !times.error && times.data === undefined;
+  const measures = useMemo(() => computeProgressMeasures(ctx.method.definition, ctx.items, timesRead, excluded), [ctx.method.definition, ctx.items, timesRead, excluded]);
+  // Tranche l3-4 : mêmes mesures en indicateurs de comité du jour ; sources « que votre compte lit » s'il ne lit pas chaque élément
+  // (aide commune `useReadsEachItem`, la même que la phrase sous le titre du tableau de bord).
+  const readsEach = useReadsEachItem(ctx.project);
+  const indicators = useMemo(
+    () => (readsEach === null ? null : committeeIndicators({ asOf: today, progress: measures.done, measures, readerPartial: !readsEach })),
+    [today, measures, readsEach],
+  );
 
   const builtin: Record<DashboardBuiltinCard, () => ReactNode> = {
     avancement: () => (
@@ -302,6 +449,17 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
             })}
           </ul>
         )}
+        {excluded.size > 0 && (
+          <p className="muted small" role="note" data-testid="avancement-editions">
+            {editionsExcludedText(excluded.size)}
+          </p>
+        )}
+        {reports.error && (
+          <p className="muted small" role="note" data-testid="avancement-editions-non-lues">
+            {EDITIONS_UNREAD_TEXT}
+          </p>
+        )}
+        {cockpit.progress.length > 0 && <ProgressMeasuresList m={measures} timesLoading={timesLoading} indicators={indicators} />}
       </DashboardCard>
     ),
     'prochaine-action': () => (

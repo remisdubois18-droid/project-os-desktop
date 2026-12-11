@@ -5,6 +5,11 @@
  * ajouté depuis) ; il garde cochés les assistants déjà accordés et demande une confirmation avant d'en retirer un.
  * Une connexion de transcription n'a aucune case d'assistant (son accord porte sur l'audio envoyé).
  *
+ * « Modifier l'accord » (AP-FIN-E, Q3 (1) de la coordination, à confirmer par le propriétaire) : sur une connexion
+ * activée dont l'accord est à jour, rouvre les mêmes cases, cochées comme l'accord en cours. Tout ajout redemande
+ * l'accord (D6) : une étape nomme l'ajout et ses données, et rien ne change avant que la personne le donne. Un retrait
+ * seul s'applique tout de suite, sans étape. Décocher tout est refusé (« Désactiver » reste le geste pour tout retirer).
+ *
  * Limite écrite à l'écran (D-48) : la connexion et sa clé sont celles de ce poste ; T19 (réglages et clés de l'espace)
  * n'est pas engagée.
  */
@@ -90,6 +95,33 @@ export function removedAssistants(config: Pick<ProviderConfig, 'consent'>, check
   return consentAssistants(config.consent).filter((a) => INTEGRATED_ASSISTANTS.includes(a) && !checked.has(a));
 }
 
+/** Vrai si « Modifier l'accord » s'offre : connexion d'assistant activée, avec un accord à jour (sinon « Renouveler »). */
+export function canModifyConsent(config: Pick<ProviderConfig, 'capability' | 'enabled' | 'consent'>): boolean {
+  return usesAssistantChoices(config) && config.enabled && config.consent !== null && !needsRenewal(config);
+}
+
+/** Cases cochées à l'ouverture de « Modifier l'accord » : l'accord en cours (même règle que le renouvellement). */
+export function modifyDefault(config: Pick<ProviderConfig, 'consent'>): Set<string> {
+  return renewalDefault(config);
+}
+
+/** Assistants cochés qui ne sont pas dans l'accord en cours : leur ajout redemande l'accord (D6). */
+export function addedAssistants(config: Pick<ProviderConfig, 'consent'>, checked: ReadonlySet<string>): string[] {
+  const granted = new Set(consentAssistants(config.consent));
+  return [...checked].filter((a) => !granted.has(a)).sort((a, b) => orderOf(a) - orderOf(b));
+}
+
+/**
+ * Suite d'un « Enregistrer » de « Modifier l'accord » : `refused` (aucune case), `unchanged` (aucun appel),
+ * `confirm-addition` (un ajout, avec ou sans retrait : l'accord est redemandé avant tout appel), `remove-now` (retrait
+ * seul : appliqué tout de suite).
+ */
+export function modificationStep(config: Pick<ProviderConfig, 'consent'>, checked: ReadonlySet<string>): 'refused' | 'unchanged' | 'confirm-addition' | 'remove-now' {
+  if (enableRefusal(checked)) return 'refused';
+  if (addedAssistants(config, checked).length > 0) return 'confirm-addition';
+  return removedAssistants(config, checked).length > 0 ? 'remove-now' : 'unchanged';
+}
+
 /** Groupe de cases, une par assistant ; étiquette et description reliées à chaque case (clavier, lecteur d'écran). */
 export function AssistantConsentChoices({
   choices,
@@ -129,14 +161,19 @@ export function AssistantConsentChoices({
   );
 }
 
-/** Dialogue d'accord d'une connexion d'assistant (activation et renouvellement). */
-function AccordDialog({ config, renewal, onClose, onDone }: { config: ProviderConfig; renewal: boolean; onClose: () => void; onDone: () => void }) {
+type AccordMode = 'enable' | 'renewal' | 'modify';
+
+/** Dialogue d'accord d'une connexion d'assistant (activation, renouvellement, modification). */
+function AccordDialog({ config, mode, onClose, onDone }: { config: ProviderConfig; mode: AccordMode; onClose: () => void; onDone: () => void }) {
+  const renewal = mode === 'renewal';
+  const modify = mode === 'modify';
   const uid = useId();
   const catalog = useQuery(() => call('providers.catalog'), []);
   const choices = catalog.data ? consentChoices(catalog.data) : [];
-  const [checked, setChecked] = useState<Set<string>>(() => (renewal ? renewalDefault(config) : new Set()));
+  const [checked, setChecked] = useState<Set<string>>(() => (renewal ? renewalDefault(config) : modify ? modifyDefault(config) : new Set()));
   const [refusal, setRefusal] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<string[] | null>(null);
+  const [adding, setAdding] = useState<string[] | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const labelOf = (kind: string) => choices.find((c) => c.kind === kind)?.label ?? kind;
 
@@ -149,8 +186,30 @@ function AccordDialog({ config, renewal, onClose, onDone }: { config: ProviderCo
     });
     setRefusal(null);
     setConfirming(null);
+    setAdding(null);
+  };
+  const send = async () => {
+    try {
+      await call('providers.enable', enableArguments(config, checked));
+      onDone();
+    } catch (e) {
+      setError(toApiError(e));
+    }
+  };
+  /** « Modifier l'accord » : un ajout attend l'accord (`confirmed`), un retrait seul part tout de suite. */
+  const submitModify = async (confirmed: boolean) => {
+    const step = modificationStep(config, checked);
+    setRefusal(step === 'refused' ? `${enableRefusal(checked)} Pour tout retirer, désactivez la connexion.` : null);
+    if (step === 'refused') return;
+    if (step === 'unchanged') return onClose();
+    if (step === 'confirm-addition' && !confirmed) {
+      setAdding(addedAssistants(config, checked));
+      return;
+    }
+    await send();
   };
   const submit = async (confirmed: boolean) => {
+    if (modify) return submitModify(confirmed);
     const refused = enableRefusal(checked);
     setRefusal(refused);
     if (refused) return;
@@ -159,23 +218,18 @@ function AccordDialog({ config, renewal, onClose, onDone }: { config: ProviderCo
       setConfirming(removed);
       return;
     }
-    try {
-      await call('providers.enable', enableArguments(config, checked));
-      onDone();
-    } catch (e) {
-      setError(toApiError(e));
-    }
+    await send();
   };
 
   return (
     <Modal
-      title={renewal ? `Renouveler l’accord de « ${config.label} »` : `Activer « ${config.label} »`}
+      title={renewal ? `Renouveler l’accord de « ${config.label} »` : modify ? `Modifier l’accord de « ${config.label} »` : `Activer « ${config.label} »`}
       onClose={onClose}
       footer={
         <>
           <Button onClick={onClose}>Annuler</Button>
           <Button variant="primary" onClick={() => void submit(false)}>
-            {renewal ? 'Renouveler l’accord' : 'Activer'}
+            {renewal ? 'Renouveler l’accord' : modify ? 'Enregistrer' : 'Activer'}
           </Button>
         </>
       }
@@ -184,6 +238,7 @@ function AccordDialog({ config, renewal, onClose, onDone }: { config: ProviderCo
       <p>
         Destination des données : <strong>{config.destination}</strong> ({config.providerLabel}, modèle « {config.model} »).
       </p>
+      {modify && <p className="small">Les assistants accordés sont cochés. Un retrait s’applique dès l’enregistrement ; un ajout vous redemande votre accord avant tout changement.</p>}
       {renewal && <p className="small">Un type de données a été ajouté depuis votre accord. Les assistants déjà accordés restent cochés ; vérifiez-les puis confirmez.</p>}
       <p className="small muted">Chaque envoi est précédé de son aperçu. Un court message fixe est envoyé lors du test de connexion.</p>
       <AssistantConsentChoices choices={choices} checked={checked} onToggle={toggle} idPrefix={`${uid}-assistant`} />
@@ -202,6 +257,26 @@ function AccordDialog({ config, renewal, onClose, onDone }: { config: ProviderCo
           </Button>
         </div>
       )}
+      {adding && (
+        <div role="alert" className="banner banner-warning">
+          <p>
+            Vous ajoutez à l’accord : <strong>{adding.map(labelOf).join(', ')}</strong>. Rien n’est changé tant que vous n’avez pas donné votre accord.
+          </p>
+          {adding.map((kind) => (
+            <div key={kind}>
+              <p>Données envoyées par « {labelOf(kind)} », seulement sur votre demande, vers {config.destination} :</p>
+              <ul>
+                {(choices.find((c) => c.kind === kind)?.dataSent ?? []).map((d) => (
+                  <li key={d}>{d}</li>
+                ))}
+              </ul>
+            </div>
+          ))}
+          <Button size="sm" variant="primary" onClick={() => void submit(true)}>
+            Je donne mon accord pour cet ajout
+          </Button>
+        </div>
+      )}
       {!config.embedded && <p className="small muted">Coûts et limites : {config.options.costNote ?? 'inconnus (aucune information saisie)'}.</p>}
       <p className="small muted">La connexion et sa clé sont celles de ce poste : sur un autre poste de l’équipe, elles sont à régler de nouveau. L’accord ne vaut que pour ce poste.</p>
     </Modal>
@@ -210,7 +285,7 @@ function AccordDialog({ config, renewal, onClose, onDone }: { config: ProviderCo
 
 /** Dialogue d'activation d'une connexion d'assistant : une case par assistant, aucune cochée d'avance. */
 export function AssistantEnableDialog({ config, onClose, onDone }: { config: ProviderConfig; onClose: () => void; onDone: () => void }) {
-  return <AccordDialog config={config} renewal={false} onClose={onClose} onDone={onDone} />;
+  return <AccordDialog config={config} mode="enable" onClose={onClose} onDone={onDone} />;
 }
 
 /** Bouton « Renouveler l'accord » d'une connexion activée, rendu seulement si un genre manque à son accord. */
@@ -225,7 +300,31 @@ export function AssistantConsentRenewal({ config, onDone }: { config: ProviderCo
       {open && (
         <AccordDialog
           config={config}
-          renewal
+          mode="renewal"
+          onClose={() => setOpen(false)}
+          onDone={() => {
+            setOpen(false);
+            onDone();
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+/** Bouton « Modifier l'accord » d'une connexion d'assistant activée dont l'accord est à jour (AP-FIN-E). */
+export function AssistantConsentModify({ config, onDone }: { config: ProviderConfig; onDone: () => void }) {
+  const [open, setOpen] = useState(false);
+  if (!canModifyConsent(config)) return null;
+  return (
+    <>
+      <Button size="sm" onClick={() => setOpen(true)}>
+        Modifier l’accord
+      </Button>
+      {open && (
+        <AccordDialog
+          config={config}
+          mode="modify"
           onClose={() => setOpen(false)}
           onDone={() => {
             setOpen(false);

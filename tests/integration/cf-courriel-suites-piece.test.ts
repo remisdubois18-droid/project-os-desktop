@@ -55,7 +55,7 @@ describe('migration connectors.0010_mail_piece_jointe', () => {
   };
 
   it('est la dixième du module, juste après `connectors.0009_m365_piece_jointe`', () => {
-    expect(connectorIds.slice(8)).toEqual(['connectors.0009_m365_piece_jointe', 'connectors.0010_mail_piece_jointe']);
+    expect(connectorIds.slice(8, 10)).toEqual(['connectors.0009_m365_piece_jointe', 'connectors.0010_mail_piece_jointe']);
   });
 
   it('installation neuve : trois colonnes facultatives, déclencheurs « ni modification ni suppression » en place', () => {
@@ -86,7 +86,7 @@ describe('migration connectors.0010_mail_piece_jointe', () => {
 
     migrate(db, modules(), '0.0.0-test', AT);
     const after = db.all<Record<string, unknown>>('SELECT * FROM connector_mail_sends ORDER BY id');
-    expect(after).toEqual(before.map((r) => ({ ...r, attachment_name: null, attachment_size: null, attachment_sha256: null })));
+    expect(after).toEqual(before.map((r) => ({ ...r, attachment_name: null, attachment_size: null, attachment_sha256: null, meeting_id: null })));
     // Toujours en ajout seul : ni modification (pas même pour remplir la pièce après coup) ni suppression.
     expect(triggersOf(db)).toEqual(['connector_mail_sends_no_delete', 'connector_mail_sends_no_update']);
     expect(() => db.run("UPDATE connector_mail_sends SET attachment_name = 'x.docx' WHERE id = 's1'")).toThrow(/IMMUTABLE/);

@@ -1,6 +1,6 @@
 /** Document sélectionné : statut, ouverture, versions, compte rendu de génération, divergences. */
-import { useState, type FormEvent } from 'react';
-import type { Divergence, DocumentDetail, DocumentVersion } from '../../../core/contracts/api/documents';
+import { useMemo, useState, type FormEvent } from 'react';
+import type { Divergence, DocumentDetail, DocumentVersion, NativeBlock, NativeDocument, NativeEditBlock } from '../../../core/contracts/api/documents';
 import { findState, findWorkflow } from '../../../core/domain/method-model';
 import { call } from '../../api/client';
 import { plural } from '../../components/text';
@@ -9,7 +9,7 @@ import { Badge, Button, ErrorBanner, FormField, Modal, Spinner, formatDateTime }
 import { StateBadge } from '../projects/StateBadge';
 import type { ProjectContext } from '../types';
 import { acknowledgeMacros, concernsDocuments, DIVERGENCE_LABELS, formatSize, MACRO_FILE, macroAcknowledged, SOURCE_LABELS, useRunner } from './common';
-import { ExportOfficeAction } from './ExportOfficeAction';
+import { ExportCopyAction, ExportOfficeAction } from './ExportOfficeAction';
 import { ExportPdfAction } from './ExportPdfAction';
 import { ExportPlanningPdfAction, ExportProjectXmlAction, isPlanningFile } from './ExportProjectXmlAction';
 import { PreviewFileAction } from './PreviewFileAction';
@@ -18,6 +18,22 @@ import { DocumentViewerPanel } from './DocumentViewerPanel';
 // SCHEMAS (ajout) : un schéma s'ouvre dans l'onglet « Schémas », pas dans un programme du poste.
 import { isDiagramFileName } from '../../../core/diagrams';
 import { requestOpenDiagram } from '../../components/diagram/open-request';
+// D-288 (Doc-A, ajout) : point d'entrée de l'éditeur natif d'un document Word (le reste est dans NativeEditor.tsx).
+import { draftEdit, initialDraft, NativeEditor, type DraftBlock } from './NativeEditor';
+// D-288 (doc-h2, ajout) : comparer deux versions quelconques, fusionner deux versions enregistrées (règle du noyau, même écran de fusion).
+import { mergeSavedVersions, type NativeMergeMine } from '../../../core/documents/native-merge';
+import { permissionFor } from '../../components/permissions';
+import { NativeBlockView, NativeMergePanel, NativeVersionsCompare } from './NativeMergePanel';
+// D-288 (Doc-I, relance 1, R5) : commentaires et révisions de la version montrée, lus à l'ouverture de la section (.docx seulement).
+import { NativeReviewSection } from './NativeReviewNotes';
+/** D-288 (Doc-A, Doc-G) : fichiers lus et modifiés dans Project OS (document Word, présentation, classeur). */
+const NATIVE_EDITABLE = /\.(docx|pptx|xlsx)$/i;
+import { isRedactionMissing } from '../../../core/documents/sources';
+// D-288 (Doc-C, ajout) : fil de commentaires de la fiche, affiché sur la page du document (même stockage).
+import { CardComments, versionTopic } from '../projects/CardComments';
+// D-288 (Doc-F, ajout) : relevé de préservation sur la ligne d'une version, original gardé d'un ancien format converti.
+import { ExportOriginalAction, VersionChangesAction } from './VersionPreservation';
+import { packageFormatOf } from '../../../core/documents/package-diff';
 
 function ImportVersionDialog({ doc, onClose }: { doc: DocumentDetail; onClose: () => void }) {
   const [path, setPath] = useState('');
@@ -190,14 +206,183 @@ export function workingCopyNotice(d: Pick<DocumentDetail, 'workingCopyBase' | 'c
     : `Le fichier a été modifié hors de l’application depuis la version ${d.currentVersion}.`;
 }
 
-export function DocumentView({ documentId, ctx }: { documentId: string; ctx: ProjectContext }) {
+/** Version d'un document Word lisible dans Project OS (candidate à la comparaison et à la fusion, doc-h2). */
+const isNativeWord = (v: DocumentVersion) => v.intact && /\.docx$/i.test(v.fileName);
+
+/**
+ * D-288, tranche doc-h2 (S15-b, reste) : sur la page d'un livrable, choisir **deux versions quelconques** (pas seulement une version
+ * et la précédente) pour voir leurs différences, ou les **fusionner** en une nouvelle version à partir d'une version commune choisie
+ * (par défaut celle qui précède la plus ancienne des deux). Les versions sont relues en blocs (`documents.readNative`) ; règle :
+ * `mergeSavedVersions` du noyau ; écran de fusion : `NativeMergePanel` (mêmes choix que la fusion d'un brouillon) ; enregistrement
+ * par `documents.saveNativeVersion` avec la provenance (`merge`).
+ */
+function VersionsCompareMerge({ d, projectId, writable, onSaved }: { d: DocumentDetail; projectId: string; writable: boolean; onSaved: (versionId: string | undefined) => void }) {
+  const candidates = d.versions.filter(isNativeWord);
+  const [firstId, setFirstId] = useState<string>(candidates.at(-2)?.id ?? '');
+  const [secondId, setSecondId] = useState<string>(candidates.at(-1)?.id ?? '');
+  const [commonChoice, setCommonChoice] = useState<number | null>(null);
+  const [shown, setShown] = useState<{ kind: 'compare'; before: NativeDocument; after: NativeDocument } | { kind: 'merge'; common: NativeDocument; first: NativeDocument; second: NativeDocument; latest: number } | null>(null);
+  const { run, error, busy } = useRunner();
+  const permission = useQuery(() => permissionFor('documents.saveNativeVersion', projectId), [projectId], (n) => n.some((x) => x.entityKind.startsWith('access'))).data;
+  const canSave = writable && (permission === 'yes' || permission === 'partial');
+  const first = candidates.find((v) => v.id === firstId);
+  const second = candidates.find((v) => v.id === secondId);
+  const older = first && second ? Math.min(first.version, second.version) : 0;
+  // Version commune : une version plus ancienne que les deux, lisible en blocs ; par défaut celle qui précède la plus ancienne.
+  const commons = candidates.filter((v) => v.version < older);
+  const common = commons.find((v) => v.version === commonChoice) ?? commons.at(-1);
+  // Dernière version vue à l'ouverture de la fusion : épinglée (une version arrivée entre-temps fait refuser l'enregistrement, jamais
+  // reprise en silence), mise à jour seulement par « Relire les versions ».
+  const latest = d.versions.at(-1)?.version ?? 0;
+  const read = (v: DocumentVersion) => call('documents.readNative', { documentId: d.item.id, versionId: v.id });
+
+  const plan = useMemo(() => {
+    if (shown?.kind !== 'merge') return null;
+    // Une version illisible en blocs (autre format, trop grosse) : motif dit, aucune fusion calculée sur des blocs absents.
+    const unreadable = [shown.common, shown.first, shown.second].find((x) => !x.editable);
+    if (unreadable) return { refusal: `La version ${unreadable.version} ne peut pas être lue en blocs : ${unreadable.refusal ?? 'format non pris en charge.'} Aucune fusion n’est possible ici ; fusionnez ces versions dans l’éditeur du poste.` };
+    const r = mergeSavedVersions(shown.common, shown.first, shown.second);
+    if ('refusal' in r) return r;
+    const kept = r.kept === 'first' ? shown.first : shown.second;
+    const other = r.kept === 'first' ? shown.second : shown.first;
+    return { ...r, kept, other, mineEdit: savedMergeEdit(other, r.mine) };
+  }, [shown]);
+
+  if (candidates.length < 2) return null;
+  const same = !first || !second || first.id === second.id;
+  const option = (v: DocumentVersion) => (
+    <option key={v.id} value={v.id}>
+      Version {v.version} — {formatDateTime(v.createdAt)} · {v.createdBy}
+    </option>
+  );
+  return (
+    <section className="documents-block" aria-labelledby="documents-two-versions" data-testid="documents-two-versions">
+      <h3 id="documents-two-versions">Comparer ou fusionner deux versions</h3>
+      <p className="small muted">Choisissez deux versions du document Word, consécutives ou non. La comparaison ne change rien ; la fusion crée une nouvelle version, les versions existantes restent telles quelles.</p>
+      <div className="input-row" style={{ flexWrap: 'wrap', gap: 8 }}>
+        <label>
+          Première version{' '}
+          <select value={firstId} onChange={(e) => { setFirstId(e.target.value); setShown(null); }} data-testid="two-versions-first" disabled={busy}>
+            {candidates.map(option)}
+          </select>
+        </label>
+        <label>
+          Seconde version{' '}
+          <select value={secondId} onChange={(e) => { setSecondId(e.target.value); setShown(null); }} data-testid="two-versions-second" disabled={busy}>
+            {candidates.map(option)}
+          </select>
+        </label>
+        <Button
+          disabled={busy || same}
+          data-testid="two-versions-compare"
+          onClick={async () => {
+            const [a, b] = [first!, second!].sort((x, y) => x.version - y.version);
+            const docs = await run(() => Promise.all([read(a!), read(b!)]));
+            if (docs) setShown({ kind: 'compare', before: docs[0], after: docs[1] });
+          }}
+        >
+          Comparer
+        </Button>
+      </div>
+      {same && <p className="small muted" role="note">Choisissez deux versions différentes.</p>}
+      {canSave && !same && (
+        <div className="input-row" style={{ flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
+          <label>
+            Version commune{' '}
+            <select value={common?.version ?? ''} onChange={(e) => { setCommonChoice(Number(e.target.value)); setShown(null); }} data-testid="two-versions-common" disabled={busy || commons.length === 0}>
+              {commons.map((v) => (
+                <option key={v.id} value={v.version}>
+                  Version {v.version}
+                </option>
+              ))}
+            </select>
+          </label>
+          <Button
+            disabled={busy || !common}
+            data-testid="two-versions-merge"
+            onClick={async () => {
+              const docs = await run(() => Promise.all([read(common!), read(first!), read(second!)]));
+              if (docs) setShown({ kind: 'merge', common: docs[0], first: docs[1], second: docs[2], latest });
+            }}
+          >
+            Fusionner ces deux versions…
+          </Button>
+          {commons.length === 0 && <span className="small muted">Aucune version plus ancienne que les deux : rien à fusionner depuis une version commune (comparez-les).</span>}
+        </div>
+      )}
+      <ErrorBanner error={error} />
+      {shown?.kind === 'compare' && <NativeVersionsCompare before={shown.before} after={shown.after} onClose={() => setShown(null)} />}
+      {plan && 'refusal' in plan && (
+        <p className="banner banner-warning" role="alert" data-testid="two-versions-refusal">
+          {plan.refusal}
+        </p>
+      )}
+      {plan && !('refusal' in plan) && shown?.kind === 'merge' && (
+        <NativeMergePanel
+          key={`${shown.common.versionId}:${plan.kept.versionId}:${plan.other.versionId}`}
+          base={shown.common}
+          mine={plan.mine}
+          theirs={plan.kept}
+          mineEdit={plan.mineEdit}
+          note=""
+          writable={canSave}
+          renderBlock={(b) => <NativeBlockView block={b} />}
+          saved={{ other: plan.other.version, latest: shown.latest }}
+          onSaved={(saved) => {
+            setShown(null);
+            onSaved(saved.versions.at(-1)?.id);
+          }}
+          onCompareAgain={(arrived) => {
+            setShown((x) => (x?.kind === 'merge' ? { ...x, latest: Math.max(x.latest, arrived) } : x));
+            onSaved(undefined);
+          }}
+          onCancel={() => setShown(null)}
+        />
+      )}
+    </section>
+  );
+}
+
+/**
+ * Demande d'un bloc de la version reprise (doc-h2), par le même passage que la fusion d'un brouillon (`initialDraft` puis `draftEdit`
+ * de l'éditeur : marques d'un paragraphe mis en forme comprises) : chaque bloc à son rang dans la version commune, chaque ligne de
+ * tableau à son rang dans le tableau commun (lien des valeurs reliées gardé quand la version gardée a ce bloc inchangé). Un passage
+ * verrouillé n'est jamais réécrit depuis la version reprise (`mergeSavedVersions` garde la version qui en touche un) : erreur.
+ */
+export function savedMergeEdit(doc: NativeDocument, mine: readonly NativeMergeMine[]): (i: number, at: number | null) => NativeEditBlock {
+  const drafts = savedDrafts(doc, mine);
+  return (i, at) => {
+    const d = drafts[i]!;
+    if (d.block.kind === 'locked') throw new Error(`Passage verrouillé de la version ${doc.version} : jamais recopié d’un fichier à l’autre.`);
+    return draftEdit(d, at);
+  };
+}
+
+function savedDrafts(doc: NativeDocument, mine: readonly NativeMergeMine[]): DraftBlock[] {
+  return initialDraft(doc).map((dr, i): DraftBlock => {
+    const m = mine[i]!;
+    const b = dr.block;
+    const at = (n: number) => m.rowsFrom?.[n] ?? null;
+    const block: NativeBlock = b.kind === 'table' ? { ...b, rows: b.rows.map((r, n) => ({ cells: r.cells, links: r.links, ...(at(n) === null ? {} : { from: at(n)! }) })) } : b;
+    return { ...dr, from: m.from, block, dirty: true };
+  });
+}
+
+/**
+ * `openNative` (Doc-B3, facultative) : l'éditeur natif de la page est ouvert d'office au montage (livrable tout juste généré
+ * par « Créer ce livrable »), avec la même garde que « Modifier dans Project OS » ; toujours le seul `NativeEditor`.
+ */
+export function DocumentView({ documentId, ctx, openNative, initialVersionId }: { documentId: string; ctx: ProjectContext; openNative?: boolean; initialVersionId?: string | undefined }) {
   const detail = useQuery(() => call('documents.get', { documentId }), [documentId], concernsDocuments(ctx.project.id));
   const access = useQuery(() => call('access.status'), [], () => false);
   const [macroAsk, setMacroAsk] = useState<{ version: DocumentVersion; versionId?: string } | null>(null);
-  const [selectedVersion, setSelectedVersion] = useState<string | null>(null);
+  // `initialVersionId` (mandat D-288, X-S, passage PI-3) : version trouvée par la recherche globale, choisie et ouverte dans la
+  // visionneuse à l'arrivée ; une version qui n'existe plus retombe sur la dernière (rien n'est restauré).
+  const [selectedVersion, setSelectedVersion] = useState<string | null>(initialVersionId ?? null);
   const [regenerate, setRegenerate] = useState(false);
   const [importing, setImporting] = useState(false);
-  const [viewing, setViewing] = useState<{ documentId: string; versionId: string } | null>(null);
+  const [viewing, setViewing] = useState<{ documentId: string; versionId: string } | null>(initialVersionId ? { documentId, versionId: initialVersionId } : null);
+  const [native, setNative] = useState<{ documentId: string; versionId?: string; auto?: true } | null>(openNative ? { documentId, auto: true } : null);
   const runner = useRunner();
   const { run, error, busy } = runner;
 
@@ -209,6 +394,10 @@ export function DocumentView({ documentId, ctx }: { documentId: string; ctx: Pro
   const latest = d.versions.at(-1);
   const version = d.versions.find((v) => v.id === selectedVersion) ?? latest;
   const lastGenerated = [...d.versions].reverse().find((v) => v.report && v.version <= (version?.version ?? 0));
+  // Garde de l'éditeur natif : celle du bouton, et celle de l'ouverture d'office (Doc-B3).
+  // D-288 (Doc-G) : aussi une présentation (.pptx) ou un classeur (.xlsx) reçus, modifiés par réécriture ciblée.
+  // L'ouverture d'office (Doc-B3, livrable tout juste généré) reste réservée au document Word (relecture de Doc-G).
+  const nativeAllowed = !!latest?.intact && NATIVE_EDITABLE.test(latest.fileName);
 
   const openNow = async (versionId?: string) => {
     const target = await run(() => call('documents.pathToOpen', { documentId, ...(versionId ? { versionId } : {}) }));
@@ -258,6 +447,13 @@ export function DocumentView({ documentId, ctx }: { documentId: string; ctx: Pro
           {latest?.intact && (
             <Button disabled={busy} onClick={() => setViewing({ documentId, versionId: latest.id })}>
               Voir dans l’application
+            </Button>
+          )}
+          {/* Relecture R3 (Doc-B3) : pendant l'ouverture d'office, l'éditeur affiche déjà la dernière version ; ce bouton n'y
+              ferait rien (même clé, mode lecture gardé) : seul « Modifier dans Project OS » de l'éditeur est proposé. */}
+          {nativeAllowed && !(native?.auto && native.documentId === documentId && /\.docx$/i.test(latest?.fileName ?? '')) && (
+            <Button disabled={busy} onClick={() => setNative({ documentId })} data-testid="document-native">
+              {writable ? 'Modifier dans Project OS' : 'Lire dans Project OS'}
             </Button>
           )}
           <Button onClick={() => ctx.openItem(d.item.id)} title="Champs, statut documentaire et historique">
@@ -358,6 +554,9 @@ export function DocumentView({ documentId, ctx }: { documentId: string; ctx: Pro
         </div>
       )}
 
+      {native && native.documentId === documentId && (!native.auto || (nativeAllowed && /\.docx$/i.test(latest?.fileName ?? ''))) && (
+        <NativeEditor key={native.versionId ?? 'derniere'} documentId={documentId} versionId={native.versionId} projectId={ctx.project.id} title={d.item.title} writable={writable} onClose={() => setNative(null)} onOpenExternal={() => void open(native.versionId)} />
+      )}
       {viewing && viewing.documentId === documentId && (() => {
         const shown = d.versions.find((v) => v.id === viewing.versionId);
         return shown ? (
@@ -417,6 +616,14 @@ export function DocumentView({ documentId, ctx }: { documentId: string; ctx: Pro
                     <td>
                       {SOURCE_LABELS[v.source]}
                       {v.note && <div className="muted small">{v.note}</div>}
+                      {v.merged && (
+                        <div className="small" data-testid="version-merged">
+                          <Badge tone="info" title={`Née de la fusion des versions ${v.merged.versions[0]} et ${v.merged.versions[1]}, comparées à partir de la version ${v.merged.common}`}>
+                            Fusion des versions {v.merged.versions[0]} et {v.merged.versions[1]}
+                          </Badge>
+                        </div>
+                      )}
+                      {v.original && <div className="muted small" data-testid="version-original">Fichier d’origine gardé : « {v.original.fileName} » ({formatSize(v.original.size)})</div>}
                     </td>
                     <td className="small">
                       <span className="documents-when">{formatDateTime(v.createdAt)}</span>
@@ -425,7 +632,10 @@ export function DocumentView({ documentId, ctx }: { documentId: string; ctx: Pro
                       </div>
                     </td>
                     <td>{v.stateAtCreation ? (findState(wf, v.stateAtCreation)?.label ?? v.stateAtCreation) : '—'}</td>
-                    <td>{v.report ? v.report.missing.length : '—'}</td>
+                    <td>
+                      {v.report ? v.report.missing.filter((m) => !isRedactionMissing(m)).length : '—'}
+                      {v.report?.missing.some(isRedactionMissing) && <span className="muted small"> (+{v.report.missing.filter(isRedactionMissing).length} à rédiger)</span>}
+                    </td>
                     <td className="documents-version-actions">
                       <Button size="sm" disabled={!v.intact} onClick={() => setViewing({ documentId, versionId: v.id })} aria-label={`Voir la version ${v.version} dans l’application`}>
                         Voir
@@ -436,7 +646,15 @@ export function DocumentView({ documentId, ctx }: { documentId: string; ctx: Pro
                       <Button size="sm" disabled={v.id === version?.id} onClick={() => setSelectedVersion(v.id)} aria-label={`Voir les écarts avec les données (version ${v.version})`}>
                         Voir les écarts avec les données
                       </Button>
+                      {v.intact && NATIVE_EDITABLE.test(v.fileName) && (
+                        <Button size="sm" onClick={() => setNative({ documentId, versionId: v.id })} aria-label={`Lire la version ${v.version} dans Project OS`}>
+                          Lire dans Project OS
+                        </Button>
+                      )}
+                      {v.intact && v.version > 1 && packageFormatOf(v.fileName) && <VersionChangesAction documentId={documentId} versionId={v.id} version={v.version} />}
+                      {v.original && <ExportOriginalAction documentId={documentId} versionId={v.id} version={v.version} original={v.original} title={d.item.title} runner={runner} />}
                       {v.intact && <PreviewFileAction documentId={documentId} versionId={v.id} version={v.version} />}
+                      {v.intact && <ExportCopyAction documentId={documentId} versionId={v.id} version={v.version} fileName={v.fileName} title={d.item.title} runner={runner} />}
                       {v.intact && <ExportOfficeAction documentId={documentId} versionId={v.id} version={v.version} fileName={v.fileName} title={d.item.title} runner={runner} />}
                       {v.intact && <ExportPdfAction documentId={documentId} versionId={v.id} version={v.version} fileName={v.fileName} title={d.item.title} runner={runner} />}
                       {v.intact && isPlanningFile(v.fileName) && <ExportProjectXmlAction documentId={documentId} versionId={v.id} version={v.version} title={d.item.title} runner={runner} />}
@@ -450,6 +668,23 @@ export function DocumentView({ documentId, ctx }: { documentId: string; ctx: Pro
         )}
       </section>
 
+      {d.versions.filter(isNativeWord).length > 1 && (
+        <VersionsCompareMerge
+          key={d.item.id}
+          d={d}
+          projectId={ctx.project.id}
+          writable={writable}
+          onSaved={(versionId) => {
+            detail.reload();
+            if (versionId) setNative({ documentId, versionId });
+          }}
+        />
+      )}
+
+      {version && version.intact && /\.docx$/i.test(version.fileName) && <NativeReviewSection documentId={documentId} versionId={version.id} version={version.version} projectId={ctx.project.id} />}
+
+      <CardComments itemId={d.item.id} projectId={ctx.project.id} deleted={!!d.item.deletedAt} idScope="document" topics={[...d.versions].reverse().map((v) => versionTopic(v.version))} />
+
       {lastGenerated?.report && (
         <section className="documents-block" aria-labelledby="documents-report-title">
           <h3 id="documents-report-title">Compte rendu de génération (version {lastGenerated.version})</h3>
@@ -458,20 +693,34 @@ export function DocumentView({ documentId, ctx }: { documentId: string; ctx: Pro
             {plural(lastGenerated.report.filled.length, 'emplacement rempli', 'emplacements remplis')}
             {lastGenerated.report.lists.map((l) => ` · ${l.label} : ${plural(l.rows, 'ligne', 'lignes')}`).join('')}
           </p>
-          {lastGenerated.report.missing.length === 0 ? (
-            <p className="documents-ok">Toutes les valeurs étaient renseignées.</p>
-          ) : (
-            <>
-              <p>{plural(lastGenerated.report.missing.length, 'valeur absente signalée', 'valeurs absentes signalées')} dans le document par un marqueur surligné :</p>
-              <ul className="documents-missing">
-                {lastGenerated.report.missing.map((m, i) => (
-                  <li key={i}>
-                    <strong>{m.label}</strong> — {m.reason}
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
+          {(() => {
+            // Relecture R2 (Doc-B3) : les sections « à rédiger » sont nommées à part, jamais comptées comme données manquantes.
+            const toWrite = lastGenerated.report.missing.filter(isRedactionMissing);
+            const absent = lastGenerated.report.missing.filter((m) => !isRedactionMissing(m));
+            return (
+              <>
+                {toWrite.length > 0 && (
+                  <p data-testid="documents-to-write">
+                    {plural(toWrite.length, 'section à rédiger', 'sections à rédiger')} dans le document (marqueur surligné « À rédiger ») : {toWrite.map((m) => m.slot).join(', ')}.
+                  </p>
+                )}
+                {absent.length === 0 ? (
+                  <p className="documents-ok">{toWrite.length > 0 ? 'Toutes les valeurs reliées à une donnée étaient renseignées.' : 'Toutes les valeurs étaient renseignées.'}</p>
+                ) : (
+                  <>
+                    <p>{plural(absent.length, 'valeur absente signalée', 'valeurs absentes signalées')} dans le document par un marqueur surligné :</p>
+                    <ul className="documents-missing">
+                      {absent.map((m, i) => (
+                        <li key={i}>
+                          <strong>{m.label}</strong> — {m.reason}
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+              </>
+            );
+          })()}
           {(lastGenerated.report.notices ?? []).map((n, i) => (
             <p key={`notice-${i}`} className="banner banner-info small" role="note" data-generation-notice="true">
               {n}

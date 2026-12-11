@@ -1,6 +1,6 @@
 /**
  * Édition des règles de la méthode « Si… alors… » dans le Studio (SM-22, §18, §19, ARB-I-07) : fonctions pures sur la définition,
- * sans React ni appel au noyau. Une règle se lit en phrase : SI [question] [est / au moins] [valeur] ALORS [document, réunion,
+ * sans React ni appel au noyau. Une règle se lit en phrase : SI [question] [est / au moins / est inférieur à…] [valeur] ALORS [document, réunion,
  * question ou point] [devient obligatoire, devient facultatif, est ajouté, est retiré]. À l'écran : « règle de la méthode », jamais
  * « règle » seul. Aucune clé technique ne se montre.
  *
@@ -11,7 +11,9 @@
 import type { FieldDef, MethodDefinition } from '../contracts/method';
 import type { ConditionalRule, MethodRuleCondition, ObligationEffect, ObligationEffectKind, PointState } from '../contracts/method-v2';
 import { coerceAnswer, conditionReads, contradictionText, foldEffects } from '../domain/obligations';
+import { displayValue } from '../domain/fields';
 import { METHOD_WRITE_LIMITS } from '../domain/method-validation';
+import { parseNumber } from '../domain/values';
 import { methodElementIds, newMethodElementId } from './ids';
 
 export type { ConditionalRule, MethodRuleCondition, ObligationEffect, ObligationEffectKind, PointState };
@@ -19,7 +21,7 @@ export type Refusal = { refused: string };
 export type RuleTargetKind = 'deliverable' | 'meeting' | 'projectField' | 'point';
 
 const LABEL_MAX = 120;
-const spaced = (n: number): string => n.toLocaleString('fr-FR').replace(/[  ]/g, ' ');
+const spaced = (n: number): string => n.toLocaleString('fr-FR').replace(/[\u00a0\u202f]/g, ' ');
 
 export const EFFECT_LABELS: Record<ObligationEffectKind, string> = {
   require: 'devient obligatoire',
@@ -100,13 +102,38 @@ const quoted = (t: string | null, missing: string): string => (t === null ? miss
 const MISSING_QUESTION = 'une question qui n’existe plus';
 const SIMPLE_OPS: Record<string, string> = { eq: 'est', neq: 'n’est pas', gt: 'est supérieur à', gte: 'est supérieur ou égal à', lt: 'est inférieur à', lte: 'est inférieur ou égal à' };
 
+/** Comparaisons d'une question date, avec leurs mots (la date s'écrit JJ/MM/AAAA). */
+const DATE_OPS: Record<string, string> = { eq: 'est', lt: 'est avant le', lte: 'est au plus tard le', gt: 'est après le', gte: 'est au plus tôt le' };
+
+/**
+ * Un nombre saisi dans une règle de la méthode (« 40 000 », « 40 000 € », « 12,5 », « 1.234,5 ») : lu par la règle unique du noyau
+ * (`parseNumber`) ; `null` sur un refus (« 4 0000 », texte). Le moteur, `coerceAnswer`, ne lit que « 40000 » : la valeur est enregistrée
+ * comme nombre ici.
+ */
+export function numberFromText(text: string): number | null {
+  const r = parseNumber(text);
+  return r.ok ? r.value : null;
+}
+/** Phrase de refus du noyau pour un nombre saisi illisible, dite sous le champ ; `null` : lisible ou vide. */
+export function numberRefusal(text: string): string | null {
+  if (text.trim() === '') return null;
+  const r = parseNumber(text);
+  return r.ok ? null : r.error;
+}
+
+/** Un nombre écrit à la française (« 40 000 », « 12,5 »), sans arrondi : la phrase dit la valeur enregistrée (« 0,0005 »). */
+const exactNumber = (n: number): string => n.toLocaleString('fr-FR', { maximumFractionDigits: 20 }).replace(/[\u00a0\u202f]/g, ' ');
+
 function valueText(f: FieldDef | undefined, value: unknown): string {
   if (value === null || value === undefined) return 'vide';
   const option = f?.options?.find((o) => o.key === value);
   if (option) return `« ${option.label} »`;
   if (typeof value === 'boolean') return value ? '« Oui »' : '« Non »';
+  if (typeof value === 'number') return `« ${exactNumber(value)} »`;
+  if (f?.type === 'date' && typeof value === 'string') return `« ${displayValue(f, value)} »`;
   return `« ${String(value)} »`;
 }
+const opText = (f: FieldDef | undefined, op: string): string => (f?.type === 'date' && DATE_OPS[op] ? DATE_OPS[op]! : SIMPLE_OPS[op]!);
 
 function conditionText(def: MethodDefinition, c: MethodRuleCondition, nested = false): string {
   const field = (key: string): FieldDef | undefined => def.projectFields.find((f) => f.key === key);
@@ -128,7 +155,7 @@ function conditionText(def: MethodDefinition, c: MethodRuleCondition, nested = f
     case 'point':
       return `${quoted(readablePoints(def).find((p) => p.id === c.point)?.label ?? null, 'un point qui n’existe plus')} ${POINT_STATE_LABELS[c.is]}`;
     default:
-      return 'otherField' in c ? `${q(c.field)} ${SIMPLE_OPS[c.op]} ${q(c.otherField)}` : `${q(c.field)} ${SIMPLE_OPS[c.op]} ${valueText(field(c.field), c.value)}`;
+      return 'otherField' in c ? `${q(c.field)} ${SIMPLE_OPS[c.op]} ${q(c.otherField)}` : `${q(c.field)} ${opText(field(c.field), c.op)} ${valueText(field(c.field), c.value)}`;
   }
 }
 
@@ -140,17 +167,47 @@ export function ruleSentence(def: MethodDefinition, rule: ConditionalRule): { wh
   return { when, then, inClear: `Si ${when}, alors ${effects}.` };
 }
 
+/** Comparaisons d'une condition « à plat » : « est », « au moins » (liste), et « inférieur », « supérieur »… (nombre ou date). */
+export type AnswerOp = 'eq' | 'at_least' | 'lt' | 'lte' | 'gt' | 'gte';
+const ORDER_OPS = ['lt', 'lte', 'gt', 'gte'] as const;
+type OrderOp = (typeof ORDER_OPS)[number];
+const isOrderOp = (op: string): op is OrderOp => (ORDER_OPS as readonly string[]).includes(op);
+/** Une comparaison à une valeur (« est », « est inférieur à »…), pas entre deux questions. */
+type ValueLeaf = { op: 'eq' | OrderOp; field: string; value: string | number | boolean | null };
+const valueLeaf = (c: MethodRuleCondition): c is MethodRuleCondition & ValueLeaf => (c.op === 'eq' || isOrderOp(c.op)) && 'value' in c && !('otherField' in c);
+const orderLeaf = (c: MethodRuleCondition): c is MethodRuleCondition & ValueLeaf & { op: OrderOp } => valueLeaf(c) && isOrderOp(c.op);
+
 /** Une condition simple en trois parties (question, comparaison, valeur) ou « décision d'un point » ; `null` : condition avancée, lisible mais non modifiable ici. */
-export type FlatCondition = { kind: 'answer'; field: string; op: 'eq' | 'at_least'; value: string } | { kind: 'point'; point: string; is: PointState };
+export type FlatCondition = { kind: 'answer'; field: string; op: AnswerOp; value: string } | { kind: 'point'; point: string; is: PointState };
 export interface FlatRule {
   combinator: 'all' | 'any';
   conditions: FlatCondition[];
 }
+
+/**
+ * Comparaisons proposées pour une question, selon son type : nombre → « est », « est inférieur à », « est inférieur ou égal à », « est
+ * supérieur à », « est supérieur ou égal à » ; date → « est », « est avant le », « est au plus tard le », « est après le », « est au plus
+ * tôt le » ; liste → « est », « au moins » ; toute autre question → « est ». Sans réponse, une comparaison est fausse (moteur).
+ */
+export function comparisonChoices(f: FieldDef | undefined): { value: AnswerOp; label: string }[] {
+  if (f?.type === 'number') return (['eq', ...ORDER_OPS] as AnswerOp[]).map((value) => ({ value, label: SIMPLE_OPS[value]! }));
+  if (f?.type === 'date') return (['eq', ...ORDER_OPS] as AnswerOp[]).map((value) => ({ value, label: DATE_OPS[value]! }));
+  if (f?.type === 'enum') return [{ value: 'eq', label: 'est' }, { value: 'at_least', label: 'au moins' }];
+  return [{ value: 'eq', label: 'est' }];
+}
+
+/** Mots d'une comparaison pour cette question (« au moins », « est inférieur à », « est avant le »…). */
+export const comparisonLabel = (f: FieldDef | undefined, op: AnswerOp): string => (op === 'at_least' ? 'au moins' : opText(f, op));
+
 const isScalar = (v: unknown): v is string | number | boolean => typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean';
+/** Valeur écrite dans le champ : un nombre avec la virgule décimale (« 12,5 »), sans espace (le champ se relit pendant la saisie). */
+const inputText = (v: string | number | boolean): string => (typeof v === 'number' ? String(v).replace('.', ',') : String(v));
 const flatOf = (c: MethodRuleCondition): FlatCondition | null => {
   if (c.op === 'point') return { kind: 'point', point: c.point, is: c.is };
   if (c.op === 'at_least') return { kind: 'answer', field: c.field, op: 'at_least', value: c.value };
-  if (c.op === 'eq' && !('otherField' in c) && isScalar(c.value)) return { kind: 'answer', field: c.field, op: 'eq', value: String(c.value) };
+  // Une comparaison d'ordre sans valeur (date vidée) reste modifiable : le champ est vide.
+  if (orderLeaf(c) && c.value === null) return { kind: 'answer', field: c.field, op: c.op, value: '' };
+  if (valueLeaf(c) && isScalar(c.value)) return { kind: 'answer', field: c.field, op: c.op, value: inputText(c.value) };
   return null;
 };
 /** La condition « à plat » (une ligne par condition, ET ou OU) quand elle tient dans cette forme ; `null` sinon. */
@@ -161,10 +218,24 @@ export function toFlat(c: MethodRuleCondition): FlatRule | null {
   const rows = c.conditions.map(flatOf);
   return rows.every((r): r is FlatCondition => r !== null) ? { combinator: c.op, conditions: rows } : null;
 }
-/** Avec la méthode, la valeur saisie est enregistrée au type de la question (nombre, case à cocher) ; sans elle, en texte (le moteur la lit alors au type de la question). */
+/**
+ * Avec la méthode, la valeur saisie est enregistrée au type de la question : un nombre (« 40 000 » ou « 12,5 » lus ici, `numberFromText`),
+ * une case à cocher ; une valeur illisible reste un texte, signalé par `ruleProblems`. Sans la méthode, en texte (le moteur la lit alors
+ * au type de la question).
+ */
 export function fromFlat(flat: FlatRule, def?: MethodDefinition): MethodRuleCondition {
-  const typed = (field: string, value: string): string | number | boolean => coerceAnswer(def?.projectFields.find((f) => f.key === field), value) as string | number | boolean;
-  const rows: MethodRuleCondition[] = flat.conditions.map((r): MethodRuleCondition => (r.kind === 'point' ? { op: 'point', point: r.point, is: r.is } : r.op === 'at_least' ? { op: 'at_least', field: r.field, value: r.value } : { op: 'eq', field: r.field, value: typed(r.field, r.value) }));
+  const typed = (field: string, value: string, op: AnswerOp): string | number | boolean | null => {
+    const f = def?.projectFields.find((x) => x.key === field);
+    if (f?.type === 'number') return numberFromText(value) ?? value;
+    // Une date vidée n'est jamais comparée au texte vide (toute date serait « après ») : sans valeur, la comparaison est fausse.
+    if (f?.type === 'date' && value.trim() === '' && isOrderOp(op)) return null;
+    return coerceAnswer(f, value) as string | number | boolean;
+  };
+  const rows: MethodRuleCondition[] = flat.conditions.map((r): MethodRuleCondition => {
+    if (r.kind === 'point') return { op: 'point', point: r.point, is: r.is };
+    if (r.op === 'at_least') return { op: 'at_least', field: r.field, value: r.value };
+    return { op: r.op, field: r.field, value: typed(r.field, r.value, r.op) } as MethodRuleCondition;
+  });
   return rows.length === 1 ? rows[0]! : { op: flat.combinator, conditions: rows };
 }
 /**
@@ -176,7 +247,7 @@ export function newFlatCondition(def: MethodDefinition): FlatCondition | null {
   const q = def.projectFields.find((f) => f.type === 'enum' && (f.options ?? []).length > 0);
   if (q) return { kind: 'answer', field: q.key, op: 'eq', value: q.options![0]!.key };
   const other = def.projectFields[0];
-  if (other) return { kind: 'answer', field: other.key, op: 'eq', value: other.type === 'boolean' ? 'true' : other.type === 'number' ? '0' : 'à préciser' };
+  if (other) return { kind: 'answer', field: other.key, op: 'eq', value: other.type === 'boolean' ? 'true' : other.type === 'number' ? '0' : other.type === 'date' ? '' : 'à préciser' };
   const p = readablePoints(def)[0];
   return p ? { kind: 'point', point: p.id, is: 'refused' } : null;
 }
@@ -201,6 +272,18 @@ export function ruleProblems(def: MethodDefinition, rule: ConditionalRule): stri
     if (f.type !== 'enum') out.push(`« ${f.label} » n’est pas une liste à choix : « au moins » ne s’applique pas.`);
     else if (!(f.options ?? []).some((o) => o.key === a.value)) out.push(`« ${f.label} » n’a pas de choix « ${a.value} ».`);
   }
+  // Une comparaison « inférieur », « supérieur »… ne vaut que pour un nombre ou une date (la question a pu changer de type après coup).
+  const ordered: { field: string; op: string }[] = [];
+  const order = (c: MethodRuleCondition): void => {
+    if (c.op === 'all' || c.op === 'any') c.conditions.forEach(order);
+    else if (c.op === 'not') order(c.condition);
+    else if (orderLeaf(c)) ordered.push({ field: c.field, op: c.op });
+  };
+  order(rule.when);
+  for (const o of ordered) {
+    const f = def.projectFields.find((x) => x.key === o.field);
+    if (f && f.type !== 'number' && f.type !== 'date') out.push(`« ${f.label} » n’est ni un nombre ni une date : « ${SIMPLE_OPS[o.op]} » ne s’applique pas.`);
+  }
   const leaves: { field: string; value: unknown }[] = [];
   const collect = (c: MethodRuleCondition): void => {
     if (c.op === 'all' || c.op === 'any') c.conditions.forEach(collect);
@@ -212,6 +295,10 @@ export function ruleProblems(def: MethodDefinition, rule: ConditionalRule): stri
   for (const l of leaves) {
     const f = def.projectFields.find((x) => x.key === l.field);
     if (!f) continue;
+    if (l.value === null && f.type === 'date') {
+      out.push(`« ${f.label} » : choisissez une date.`);
+      continue;
+    }
     const v = coerceAnswer(f, l.value);
     if (f.type === 'number' && typeof v !== 'number') out.push(`« ${f.label} » est un nombre : la valeur « ${String(l.value)} » n’en est pas un.`);
     else if (f.type === 'boolean' && typeof v !== 'boolean') out.push(`« ${f.label} » est une case à cocher : la valeur « ${String(l.value)} » n’est ni Oui ni Non.`);
@@ -222,6 +309,21 @@ export function ruleProblems(def: MethodDefinition, rule: ConditionalRule): stri
   if (rule.then.some((e) => labelOfTarget(def, e.target.kind, e.target.id) === null)) out.push('Un élément visé par cette règle de la méthode n’existe plus.');
   if (rule.then.length === 0) out.push('Cette règle de la méthode n’a aucun effet.');
   return out;
+}
+
+/** Ce qu'il faut savoir d'une comparaison (non bloquant) : sans réponse à la question, elle est fausse. Écrit sous la phrase. */
+export function ruleNotes(def: MethodDefinition, rule: ConditionalRule): string[] {
+  const out: string[] = [];
+  const walk = (c: MethodRuleCondition): void => {
+    if (c.op === 'all' || c.op === 'any') c.conditions.forEach(walk);
+    // Sous « ce n’est pas vrai que », la phrase serait trompeuse : rien n'est dit.
+    else if (orderLeaf(c)) {
+      const f = def.projectFields.find((x) => x.key === c.field);
+      if (f && (f.type === 'number' || f.type === 'date')) out.push(`Sans réponse à « ${f.label} », la comparaison « ${opText(f, c.op)} » est fausse.`);
+    }
+  };
+  walk(rule.when);
+  return [...new Set(out)];
 }
 
 /* ------------------------------------------------------------------ Écriture */

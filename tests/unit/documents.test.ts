@@ -203,7 +203,8 @@ describe('sources de données et correspondances', () => {
   it('catalogue : champs du projet, de l’objet document, génération et listes des autres types', () => {
     const cat = sourceCatalog(def, note);
     expect(cat.scalars.map((s) => s.source)).toEqual(expect.arrayContaining(['project.name', 'project.fields.objectif', 'doc.ref', 'doc.fields.redacteur', 'generation.date']));
-    expect(cat.lists.map((l) => l.typeKey)).toEqual(['action', 'decision', 'reunion']);
+    // Doc-B3 : « Tableau à remplir dans le document » proposé à la fin.
+    expect(cat.lists.map((l) => l.typeKey)).toEqual(['action', 'decision', 'reunion', '@a_remplir']);
     expect(cat.lists[0]!.columns.map((c) => c.source)).toContain('fields.echeance');
   });
 
@@ -332,5 +333,198 @@ describe('bibliothèque générique et anonymisation (logique pure)', () => {
     const a2 = anonymizePart('docProps/app.xml', appXml)!;
     expect(a2).toContain('<Pages>1</Pages>');
     expect(a2).not.toContain('cmartin');
+  });
+});
+
+/**
+ * Doc-B1 (mandat D-288, L2.3-b et L2.3-c) — relevé de décisions et procès-verbal de mise en production : deux modèles neutres
+ * de la bibliothèque. Valeurs attendues écrites à la main. Le relevé porte sur toutes les décisions du projet (choix de la
+ * session, à confirmer) ; décision go/no-go, date et signataires du procès-verbal sont saisis par une personne, jamais
+ * préremplis ni reliés seuls par le nom.
+ */
+describe('Doc-B1 — relevé de décisions et procès-verbal de mise en production (L2.3-b, L2.3-c)', () => {
+  const RELEVE = 'generique.releve_decisions';
+  const PV_MEP = 'generique.pv_mep';
+  const SAISIS = ['decision', 'date_decision', 'signataires'];
+
+  const modele = async (key: string) => {
+    const lib = await import('../../src/core/documents/library');
+    const t = lib.libraryTemplate(key);
+    if (!t) throw new Error(`modèle absent de la bibliothèque : ${key}`);
+    return { t, lib };
+  };
+
+  it('deux modèles en version 1, ajoutés après les livrables existants, retrouvés par leur clé', async () => {
+    const { LIBRARY } = await import('../../src/core/documents/library');
+    // x-e (mandat D-288) : le dossier d'exploitation suit ces deux modèles (essai recalé, dit dans la note x-e).
+    expect(LIBRARY.slice(-3, -1).map((t) => `${t.key} v${t.version}`)).toEqual([`${RELEVE} v1`, `${PV_MEP} v1`]);
+    expect(LIBRARY.slice(-3, -1).map((t) => t.name)).toEqual(['Relevé de décisions (modèle générique)', 'Procès-verbal de mise en production (modèle générique)']);
+    // Les sept modèles d'avant gardent leur clé, leur version et leur place.
+    expect(LIBRARY.slice(0, 7).map((t) => `${t.key} v${t.version}`)).toEqual([
+      'generique.note v1', 'generique.compte_rendu v1', 'generique.suivi v1', 'generique.note_cadrage v1', 'generique.fiche_projet v1', 'generique.pv_recette v2', 'generique.bilan_projet v2',
+    ]);
+  });
+
+  it('relevé : emplacements, colonnes et intitulés attendus', async () => {
+    const { t, lib } = await modele(RELEVE);
+    const pv = lib.previewLibrary(t);
+    expect(pv.problems).toEqual([]);
+    expect(pv.slots).toEqual([
+      { slot: 'chef_projet', kind: 'scalar', columns: [], occurrences: 1 },
+      { slot: 'code', kind: 'scalar', columns: [], occurrences: 1 },
+      { slot: 'date', kind: 'scalar', columns: [], occurrences: 1 },
+      { slot: 'decisions', kind: 'list', columns: ['date_decision', 'decideur', 'ref', 'statut', 'titre'], occurrences: 5 },
+      { slot: 'nom', kind: 'scalar', columns: [], occurrences: 1 },
+    ]);
+    expect(pv.paragraphs).toEqual(expect.arrayContaining(['Relevé de décisions — ‹nom›', 'Date du relevé : ‹date›', 'Décisions du projet', 'Réf.', 'Intitulé', 'Décideur', 'Date', 'Statut']));
+  });
+
+  it('procès-verbal de mise en production : emplacements attendus ; décision, date et signataires laissés à une personne', async () => {
+    const { t, lib } = await modele(PV_MEP);
+    const pv = lib.previewLibrary(t);
+    expect(pv.problems).toEqual([]);
+    expect(pv.slots.map((s) => `${s.slot}:${s.kind}${s.columns.length ? `(${s.columns.join(',')})` : ''}`)).toEqual([
+      'date_decision:scalar', 'decision:scalar', 'fenetre:scalar', 'mises_en_production:list(changement,debut,fin,ref,statut,titre)', 'nom:scalar', 'objet:scalar', 'participants:scalar',
+      'reserves:scalar', 'reserves_suivies:list(ref,statut,titre)', 'retour_arriere:scalar', 'signataires:scalar', 'version_livree:scalar',
+    ]);
+    expect(pv.paragraphs).toEqual(expect.arrayContaining([
+      'Fenêtre de mise en production : ‹fenetre›', 'Mises en production et changements', 'Retour arrière prévu', 'Réserves', 'Décision', 'Visas',
+      'Décision (go / no-go) : ‹decision›', 'Date de la décision : ‹date_decision›', 'Signataires : ‹signataires›', 'Nom, fonction, date, visa : ',
+    ]));
+    // Trois lignes de visa vides, comme le procès-verbal de recette, et rien après elles.
+    expect(pv.paragraphs.slice(pv.paragraphs.lastIndexOf('Visas') + 1)).toEqual(['Nom, fonction, date, visa : ', 'Nom, fonction, date, visa : ', 'Nom, fonction, date, visa : ']);
+    // Texte d'aide : les formulations sont proposées, jamais choisies ; chaque emplacement saisi est seul dans son paragraphe.
+    expect(pv.paragraphs.join('\n')).toContain('À compléter par une personne habilitée. Formulations possibles : « go », « go avec réserves », « no-go ».');
+    for (const slot of SAISIS) {
+      const blocs = t.blocks.filter((b) => 'text' in b && b.text.includes(`{{${slot}}}`));
+      expect(blocs.map((b) => ('text' in b ? b.text : '')), slot).toEqual([`{{${slot}}}`]);
+    }
+  });
+
+  it('liaison par le nom sur chaque méthode fournie : la décision, sa date et les signataires ne sont jamais reliés seuls', async () => {
+    const { previewLibrary } = await import('../../src/core/documents/library');
+    const { autoBind } = await import('../../src/core/documents/auto-bindings');
+    const { METHOD_LIBRARY } = await import('../../src/core/methods/library');
+    const { typesWithTrait } = await import('../../src/core/domain/method-model');
+    const pv = await modele(PV_MEP);
+    const releve = await modele(RELEVE);
+    // Emplacements des lignes « Décision », « Date de la décision », « Signataires », retrouvés par leur libellé (pas par leur nom).
+    const saisis = pv.t.blocks.flatMap((b) => (b.kind === 'field' && ['Décision (go / no-go)', 'Date de la décision', 'Signataires'].includes(b.label) ? [...b.text.matchAll(/\{\{([^}]+)\}\}/g)].map((m) => m[1]!) : []));
+    let essais = 0;
+    for (const { definition: def } of METHOD_LIBRARY) {
+      for (const docType of typesWithTrait(def, 'document')) {
+        const { scalars } = sourceCatalog(def, docType);
+        const lies = autoBind(previewLibrary(pv.t).slots, [], scalars).linked.map((l) => l.slot);
+        expect(lies.filter((s) => saisis.includes(s)), `${def.key} ${def.version}`).toEqual([]);
+        // Le relevé : seules des données du projet ou de la génération se relient seules ; jamais la liste des décisions.
+        const r = autoBind(previewLibrary(releve.t).slots, [], scalars);
+        expect(r.lists).toEqual(['decisions']);
+        for (const l of r.linked) expect(l.source, `${def.key} ${def.version} ${l.slot}`).toMatch(/^(project|generation)\./);
+        essais++;
+      }
+    }
+    expect(essais).toBeGreaterThan(10);
+    expect(saisis).toEqual(SAISIS);
+  });
+
+  /** Projet fictif sur la méthode fournie « Services et changements » 2.2.0 (décisions, mises en production, documents). */
+  const contexte = async () => {
+    const { services_2_2_0: def } = await import('../../src/core/methods/library/services-2.2.0');
+    const docType = def.objectTypes.find((t) => t.key === 'document')!;
+    const project: Project = {
+      id: 'p1', code: 'SVC', name: 'Messagerie fictive', description: '', methodKey: def.key, methodVersion: def.version, status: 'active', currentPhase: null,
+      fields: { chef_projet: 'Camille Exemple' }, createdAt: '', createdBy: '', updatedAt: '', updatedBy: '', rev: 1,
+    };
+    const item = (id: string, typeKey: string, ref: string, title: string, state: string, fields = {}, deletedAt: string | null = null): Item => ({
+      id, projectId: 'p1', typeKey, ref, title, state, fields, origin: { kind: 'manual' }, phase: null, createdAt: '', createdBy: '', updatedAt: '', updatedBy: '', rev: 1, deletedAt,
+    });
+    const doc = item('doc1', 'document', 'DOC-1', 'Relevé', 'brouillon');
+    const items = [
+      doc,
+      item('d2', 'decision', 'D-2', 'Choisir l’hébergement', 'prise', { decideur: 'Dominique Exemple', date_decision: '2026-11-04' }),
+      item('d1', 'decision', 'D-1', 'Lancer le projet', 'prise', { decideur: 'Alex Exemple', date_decision: '2026-10-01' }),
+      item('d3', 'decision', 'D-3', 'Reporter la bascule', 'abandonnee', { decideur: 'Alex Exemple', date_decision: '2026-11-20' }),
+      item('d10', 'decision', 'D-10', 'Arbitrer la formation', 'a_instruire'),
+      item('d4', 'decision', 'D-4', 'Décision supprimée', 'prise', { decideur: 'Alex Exemple', date_decision: '2026-11-21' }, '2026-11-22T00:00:00Z'),
+      item('m1', 'mise_en_production', 'MEP-1', 'Bascule de la messagerie', 'planifiee', { debut: '2026-12-12', fin: '2026-12-13' }),
+    ];
+    const ctx: DataContext = { def, project, methodName: def.name, doc, docType, items, generation: { date: '2026-12-07', author: 'Camille Exemple', version: 1 } };
+    return { def, ctx };
+  };
+  const LISTE_DECISIONS: Binding = {
+    slot: 'decisions', kind: 'list', typeKey: 'decision', label: 'Décisions', filter: 'all',
+    columns: [
+      { column: 'ref', source: 'ref', label: 'Réf.' }, { column: 'titre', source: 'title', label: 'Titre' }, { column: 'decideur', source: 'fields.decideur', label: 'Décideur' },
+      { column: 'date_decision', source: 'fields.date_decision', label: 'Date de décision' }, { column: 'statut', source: 'state', label: 'Statut' },
+    ],
+  };
+
+  it('relevé rendu : toutes les décisions du projet (à instruire, prises, abandonnées), décideur et date ; décideur absent signalé', async () => {
+    const { t, lib } = await modele(RELEVE);
+    const { ctx } = await contexte();
+    const bindings: Binding[] = [
+      LISTE_DECISIONS,
+      { slot: 'nom', kind: 'scalar', source: 'project.name', label: 'Projet — Nom' },
+      { slot: 'code', kind: 'scalar', source: 'project.code', label: 'Projet — Code' },
+      { slot: 'chef_projet', kind: 'scalar', source: 'project.fields.chef_projet', label: 'Projet — Chef de projet' },
+      { slot: 'date', kind: 'scalar', source: 'generation.date', label: 'Date de génération' },
+    ];
+    const built = buildRenderModel(bindings, ctx);
+    // Toutes les décisions vivantes, dans l'ordre des numéros ; la décision supprimée n'y est pas.
+    expect(built.rows.decisions).toEqual(['D-1', 'D-2', 'D-3', 'D-10']);
+    const doc = parseXml(lib.libraryDocumentXml(t));
+    const r = new Renderer(built.model);
+    r.renderPart(doc);
+    expect(r.report.leftover).toEqual([]);
+    expect(r.report.unbound).toEqual([]);
+    const lignes = extractText(doc);
+    expect(lignes).toContain('Relevé de décisions — Messagerie fictive');
+    expect(lignes).toContain('Responsable : Camille Exemple');
+    expect(lignes).toMatch(/D-1\s*Lancer le projet\s*Alex Exemple\s*01\/10\/2026\s*Prise/);
+    expect(lignes).toMatch(/D-3\s*Reporter la bascule\s*Alex Exemple\s*20\/11\/2026\s*Abandonnée/);
+    expect(lignes).toMatch(/D-10\s*Arbitrer la formation\s*\[Valeur absente : D-10 — Décideur\]\s*\[Valeur absente : D-10 — Date de décision\]\s*À instruire/);
+    expect(lignes).not.toContain('Décision supprimée');
+    expect(built.missing.map((m) => `${m.slot}[${m.rowKey}].${m.column}`)).toEqual(['decisions[D-10].decideur', 'decisions[D-10].date_decision']);
+  });
+
+  it('procès-verbal rendu sans saisie : décision, date et signataires signalés absents, aucune formulation choisie', async () => {
+    const { t, lib } = await modele(PV_MEP);
+    const { ctx } = await contexte();
+    const bindings: Binding[] = [
+      { slot: 'nom', kind: 'scalar', source: 'project.name', label: 'Projet — Nom' },
+      ...SAISIS.map((slot) => ({ slot, kind: 'scalar', source: 'doc.fields.description', label: 'Document — Description' }) as Binding),
+      {
+        slot: 'mises_en_production', kind: 'list', typeKey: 'mise_en_production', label: 'Mises en production', filter: 'all',
+        columns: [['ref', 'ref'], ['titre', 'title'], ['changement', 'fields.changement'], ['debut', 'fields.debut'], ['fin', 'fields.fin'], ['statut', 'state']].map(([column, source]) => ({ column: column!, source: source!, label: column! })),
+      },
+    ];
+    const built = buildRenderModel(bindings, ctx);
+    const doc = parseXml(lib.libraryDocumentXml(t));
+    const r = new Renderer(built.model);
+    r.renderPart(doc);
+    const texte = extractText(doc);
+    expect(texte).toMatch(/MEP-1\s*Bascule de la messagerie\s*\[Valeur absente : MEP-1 — changement\]\s*12\/12\/2026\s*13\/12\/2026\s*Planifiée/);
+    expect(texte).toContain('Décision (go / no-go) : [Valeur absente : Document — Description]');
+    expect(built.missing.filter((m) => m.rowKey === null).map((m) => m.slot)).toEqual(SAISIS);
+    // Les autres emplacements sans correspondance restent signalés, jamais remplis.
+    expect(r.report.unbound.sort()).toEqual(['fenetre', 'objet', 'participants', 'reserves', 'reserves_suivies', 'retour_arriere', 'version_livree']);
+    const controles = Object.fromEntries(readControls(doc).map((c) => [c.tag, c.text]));
+    for (const slot of SAISIS) expect(controles[`pos:${slot}`], slot).toBeNull();
+  });
+
+  it('UC-24 : décideur renommé dans une nouvelle version de la méthode, la correction est proposée', async () => {
+    const { t, lib } = await modele(RELEVE);
+    const { def } = await contexte();
+    const renomme = structuredClone(def);
+    const decision = renomme.objectTypes.find((x) => x.key === 'decision')!;
+    decision.fields = decision.fields.map((f) => (f.key === 'decideur' ? { ...f, key: 'arbitre' } : f));
+    decision.roles = { ...decision.roles, assignee: 'arbitre' };
+    const slots = lib.previewLibrary(t).slots;
+    const scalaires: Binding[] = ['nom', 'code', 'chef_projet', 'date'].map((slot) => ({ slot, kind: 'scalar', source: 'project.name', label: 'Projet — Nom' }) as Binding);
+    expect(validateBindings([LISTE_DECISIONS, ...scalaires], slots, { def, docTypeKey: 'document' })).toEqual([]);
+    const issues = validateBindings([LISTE_DECISIONS, ...scalaires], slots, { def: renomme, docTypeKey: 'document' });
+    expect(issues).toEqual([
+      expect.objectContaining({ slot: 'decisions', severity: 'error', message: expect.stringContaining('il semble avoir été renommé en « arbitre »'), suggestion: { column: 'decideur', source: 'fields.arbitre', label: 'Décideur' } }),
+    ]);
   });
 });

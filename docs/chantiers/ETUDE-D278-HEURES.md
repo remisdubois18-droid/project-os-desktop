@@ -53,3 +53,23 @@ et coût, questions au propriétaire, commandes et sorties réelles, limites. *(
 
 ### Journal de ETUDE-D278-HEURES
 
+
+- 2026-12-04 — **Lancement** : une première session (22:49Z, `session_01FeHsbmWjYfZ477KWhyBSvK`) n'a jamais démarré (référence de
+  commit fausse donnée par la coordination) ; relancée à 23:36Z (`session_01FeHsbh8rnw78ifmry6T9HK`, base `34d96f6f1`, niveau 3, Fable
+  5.2), après la fin de « tout le reste » (D-281). *(Orchestrateur, D-281.)*
+
+- **2026-12-05 — Moment C** : relecture indépendante (niveau 3, Fable 5.2) « conforme avec réserves », aucune ne change un verdict :
+  3 fichiers, tous attribués, rien dans `src/` ; 8 essais rejoués verts ; constats M1 à M14 relus avec leurs attentes ; hypothèses
+  séparées. Réserves reprises par la coordination : (R1) au réalignement, la ligne `resources.assign` d'Alpha garde ses paramètres
+  (élément, personne, pourcentage) au journal de synchronisation du poste de Paul : écart de plus, porté au volet (3) avec M7, à SD ;
+  (R2) « 0,4 s » et « 1 200 € » sont **observé** et **déduit**, pas mesurés par une attente ; (R3) montage ambigu (9 j des deux
+  côtés) : à lever à la première tranche ; (R4) « D-278 (1) vraie par construction avec a1 » se lit « attendu, à vérifier au
+  lancement » ; (R5) la proposition c ne part qu'après la réponse à Q5 ; (R6) l'option d'abord recommandée pour Q5 retirait quelque
+  chose du dossier de récupération sans le choix de la personne, contre D-SD-9 A : remplacée par « mis de côté chez Paul, avec un
+  message » ; (R7) Q2 est déjà décidée (D-265, question 16). *(Orchestrateur, moment C, D-281.)*
+- **Tranchées par la coordination, au plus prudent (D-267)** : **Q2** : la note suit les heures dans le projet, lue par Paul et le
+  responsable seulement (D-265) ; **Q4** : au retrait, le responsable choisit d'un seul geste la personne qui reprend tout, annulable,
+  ou plus tard ; tant que personne n'est choisi, Alpha affiche « à réattribuer » ; **Q6** : au retour de Paul, ses heures faites sont là,
+  les tâches restent à qui les a reprises ; rien d'automatique. **Posées au propriétaire** : Q1 (qui voit les heures de Paul en
+  équipe) et Q5 fusionnée avec Q3 (heures saisies hors ligne et pas encore reçues quand l'accès est retiré). *(Orchestrateur, D-281.)*
+

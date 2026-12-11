@@ -1,9 +1,19 @@
 /**
  * Texte parlé d'une réunion (C1, UC-32) : enregistrement retenu, repères de point, correction à la main. Chaque
  * correction crée une nouvelle version du texte : l'original est gardé. Aucun texte ne quitte le poste.
+ *
+ * Mandat D-288, tranche r2-seance (RD-2c) : un repère posé par la séance (journal de la console) dit son origine et l'heure
+ * du passage au point ; **Retirer le repère** le retire pour de bon (jamais reproposé). Un enregistrement importé n'a pas de
+ * repère de séance, et la phrase le dit.
+ *
+ * Mandat D-288, tranche r2-source (RD-3c) : « Lire le passage » d'une proposition ouvre le texte à la page du passage, le
+ * passage marqué et le focus posé dessus (`requestPassage`, demande d'un seul usage).
  */
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import type { PassageRange } from '../../../core/meetings/proposal-source';
 import type { AgendaPoint, MeetingDetail, MinutesSourceInfo } from '../../../core/contracts/api/meetings';
+import { sessionMarkTimes } from '../../../core/meetings/session-log';
+import { localClock } from '../../../core/recordings/collection-gaps';
 import type { TranscriptionSegment } from '../../../core/providers/catalog';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -17,11 +27,33 @@ export const PASSAGES_PER_PAGE = 100;
 /** Instant dans l'enregistrement, « 2:05 » ou « 1:02:05 ». */
 export const markTime = (startMs: number): string => formatElapsed(Math.floor(startMs / 1000));
 
-/** « 2 points sur 4 ont un repère » ; sans repère : la consigne complète. */
-export function marksSummary(marked: number, total: number): string {
+/** « 2 points sur 4 ont un repère », « (1 posé par la séance) » s'il y en a ; sans repère : la consigne complète. */
+export function marksSummary(marked: number, total: number, bySession = 0): string {
   if (total === 0) return 'Cette réunion n’a pas de point à l’ordre du jour : tout le texte est repris en un seul bloc non classé.';
   if (marked === 0) return 'Aucun repère de point : le texte est repris en un seul bloc non classé. Indiquez où chaque point commence.';
-  return `${marked} ${marked === 1 ? 'point sur' : 'points sur'} ${total} ${marked === 1 ? 'a' : 'ont'} un repère.`;
+  const session = bySession > 0 ? ` (${plural(bySession, 'posé par la séance', 'posés par la séance')})` : '';
+  return `${marked} ${marked === 1 ? 'point sur' : 'points sur'} ${total} ${marked === 1 ? 'a' : 'ont'} un repère${session}.`;
+}
+
+export const IMPORTED_NO_SESSION_MARKS = 'Aucun repère de séance pour un enregistrement importé : posez les repères à la main.';
+
+/** Repère affiché : point, instant, origine et, pour un repère de séance, l'heure qui l'a posé. */
+export interface MarkLine {
+  agendaId: string;
+  label: string;
+  startMs: number;
+  origin: 'manual' | 'session';
+  /** Heure de l'entrée du journal qui pose le repère ; `atStart` : point en cours au début de l'enregistrement. */
+  session: { at: string; atStart: boolean } | null;
+}
+
+/** « posé par la séance (passage au point à 10:14) » ; repère manuel : rien. */
+export function markOrigin(m: MarkLine): string {
+  if (m.origin !== 'session') return '';
+  if (!m.session) return 'posé par la séance';
+  return m.session.atStart
+    ? `posé par la séance (point en cours au début de l’enregistrement, ${localClock(m.session.at)})`
+    : `posé par la séance (passage au point à ${localClock(m.session.at)})`;
 }
 
 /** Passages de la page demandée (numérotée depuis 0), avec leur rang dans le texte entier. */
@@ -31,19 +63,59 @@ export function pageOfPassages<T>(list: T[], page: number): { rank: number; pass
 
 export const pagesOf = (count: number): number => Math.max(1, Math.ceil(count / PASSAGES_PER_PAGE));
 
-/** Repères posés, dans l'ordre du jour, avec le titre du point. */
-export function marksList(agenda: AgendaPoint[], marks: MinutesSourceInfo['marks']): { agendaId: string; label: string; startMs: number }[] {
+/** Repères posés, dans l'ordre du jour, avec le titre du point et leur origine (règle du journal : `sessionMarkTimes`). */
+export function marksList(agenda: AgendaPoint[], marks: MinutesSourceInfo['marks'], session?: MinutesSourceInfo['session']): MarkLine[] {
+  const times = session?.capture ? sessionMarkTimes(session.entries, session.capture) : new Map<string, { at: string; atStart: boolean }>();
   return agenda.flatMap((p, i) => {
     const m = marks.find((x) => x.agendaId === p.id);
-    return m ? [{ agendaId: p.id, label: `${i + 1}. ${p.title}`, startMs: m.startMs }] : [];
+    if (!m) return [];
+    const origin = m.origin === 'session' ? 'session' : 'manual';
+    return [{ agendaId: p.id, label: `${i + 1}. ${p.title}`, startMs: m.startMs, origin, session: origin === 'session' ? (times.get(p.id) ?? null) : null }];
   });
 }
+
+/** Passage demandé par « Lire le passage » (onglet Propositions), pris une seule fois par le texte parlé de la réunion. */
+const passageRequests = new Map<string, { recordingId: string; range: PassageRange }>();
+
+/** Demande l'ouverture du texte parlé de la réunion au passage `range` de l'enregistrement `recordingId`. */
+export function requestPassage(meetingId: string, recordingId: string, range: PassageRange): void {
+  passageRequests.set(meetingId, { recordingId, range });
+}
+
+/** Demande de la réunion si elle vise cet enregistrement, sans la consommer (rendu, y compris rendu double de StrictMode). */
+export function peekPassageRequest(meetingId: string, recordingId: string): PassageRange | null {
+  const r = passageRequests.get(meetingId);
+  return r && r.recordingId === recordingId ? r.range : null;
+}
+
+/** Oublie la demande de la réunion (après le montage du texte qui l'a lue). */
+export function clearPassageRequest(meetingId: string): void {
+  passageRequests.delete(meetingId);
+}
+
+/** Prend la demande de la réunion si elle vise cet enregistrement (sinon elle est oubliée). */
+export function takePassageRequest(meetingId: string, recordingId: string): PassageRange | null {
+  const r = peekPassageRequest(meetingId, recordingId);
+  clearPassageRequest(meetingId);
+  return r;
+}
+
+/** Page (numérotée depuis 0) qui montre le premier passage demandé. */
+export const pageOfRank = (rank: number): number => Math.max(0, Math.floor(rank / PASSAGES_PER_PAGE));
 
 export const CONSERVATION_NOTE = 'Le texte repris dans le compte rendu fait partie du compte rendu : la durée de conservation des transcriptions ne l’efface pas.';
 
 function Passages({ detail, source, segments, transcriptId, onChanged }: { detail: MeetingDetail; source: MinutesSourceInfo; segments: TranscriptionSegment[]; transcriptId: string; onChanged: () => void }) {
   const { run, error, busy } = useRunner();
-  const [page, setPage] = useState(0);
+  const [focus] = useState(() => peekPassageRequest(detail.meeting.id, source.selectedRecordingId!));
+  useEffect(() => clearPassageRequest(detail.meeting.id), [detail.meeting.id]);
+  const [page, setPage] = useState(() => (focus ? pageOfRank(focus.first) : 0));
+  const focusRef = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    if (!focus || !focusRef.current) return;
+    focusRef.current.scrollIntoView?.({ block: 'center' });
+    focusRef.current.focus();
+  }, [focus]);
   const [edits, setEdits] = useState<Record<number, string>>({});
   const [editing, setEditing] = useState<number | null>(null);
   const [markFor, setMarkFor] = useState<number | null>(null);
@@ -70,8 +142,15 @@ function Passages({ detail, source, segments, transcriptId, onChanged }: { detai
       <ol className="meetings-spoken-list" start={page * PASSAGES_PER_PAGE + 1}>
         {pageOfPassages(segments, page).map(({ rank, passage }) => {
           const text = edits[rank] ?? passage.text;
+          const fromSource = !!focus && rank >= focus.first && rank <= focus.last;
           return (
-            <li key={rank} className="meetings-spoken-passage" data-passage={rank}>
+            <li
+              key={rank}
+              className={fromSource ? 'meetings-spoken-passage meetings-passage-source' : 'meetings-spoken-passage'}
+              data-passage={rank}
+              {...(fromSource ? { 'data-passage-source': true, tabIndex: -1, 'aria-label': `Passage ${rank + 1}, source de la proposition` } : {})}
+              ref={fromSource && rank === focus.first ? focusRef : undefined}
+            >
               <span className="meetings-spoken-time">{segments.length > 1 || passage.endMs > passage.startMs ? markTime(passage.startMs) : '—'}</span>
               {editing === rank ? (
                 <textarea aria-label={`Texte du passage ${rank + 1}`} rows={Math.min(8, Math.max(2, text.split('\n').length + 1))} value={text} onChange={(e) => setEdits({ ...edits, [rank]: e.target.value })} />
@@ -130,7 +209,8 @@ export function SpokenText({ detail, source, onChanged }: { detail: MeetingDetai
   const transcript = useQuery(() => (selected ? call('recordings.transcript', { id: selected.transcriptId }) : Promise.resolve(null)), [selected?.transcriptId ?? '']);
   if (!selected) return null;
   const marked = detail.agenda.filter((p) => source.marks.some((m) => m.agendaId === p.id)).length;
-  const marks = marksList(detail.agenda, source.marks);
+  const marks = marksList(detail.agenda, source.marks, source.session);
+  const bySession = marks.filter((m) => m.origin === 'session').length;
   const choose = (recordingId: string) => run(() => call('meetings.setMinutesMode', { meetingId: detail.meeting.id, mode: source.chosenMode ?? 'transcription', recordingId })).then((r) => r && onChanged());
   return (
     <div className="meetings-spoken" data-spoken>
@@ -158,13 +238,18 @@ export function SpokenText({ detail, source, onChanged }: { detail: MeetingDetai
         {selected.hasTimings ? '' : 'Ce texte ne porte aucun repère de temps : il ne peut pas être classé par point. '}
       </p>
       <p className="small" role="status" data-marks-summary>
-        {marksSummary(marked, detail.agenda.length)}
+        {marksSummary(marked, detail.agenda.length, bySession)}
       </p>
+      {source.session && source.session.capture === null && (
+        <p className="small muted" data-no-session-marks>
+          {IMPORTED_NO_SESSION_MARKS}
+        </p>
+      )}
       {marks.length > 0 && (
         <ul className="small meetings-spoken-marks">
           {marks.map((m) => (
-            <li key={m.agendaId}>
-              {m.label} — commence à {markTime(m.startMs)}{' '}
+            <li key={m.agendaId} data-mark-origin={m.origin}>
+              {`${m.label} — commence à ${markTime(m.startMs)}${m.origin === 'session' ? ` — ${markOrigin(m)}` : ''}`}{' '}
               {detail.editable.content && (
                 <Button size="sm" variant="ghost" disabled={busy} onClick={() => void run(() => call('meetings.setSpokenMark', { meetingId: detail.meeting.id, agendaId: m.agendaId, recordingId: selected.recordingId, startMs: null })).then((r) => r && onChanged())}>
                   Retirer le repère

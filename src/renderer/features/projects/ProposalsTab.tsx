@@ -19,6 +19,7 @@ import { useToast } from '../../components/toast';
 import type { ProjectContext } from '../types';
 import { PROPOSAL_SOURCE_LABELS } from './history-text';
 import { projectWritable } from '../../../core/domain/project-writable';
+import { CONFIRM_REASON_LABELS, readAssistantHeader } from '../../../core/providers/assistants';
 
 /** Sources dont les propositions de **création** se valident dans un écran dédié (alertes de doublon, contexte). */
 const OWN_SCREEN: Record<string, string> = {
@@ -139,6 +140,10 @@ function ProposalRow({ p, ctx, onDone }: { p: Proposal; ctx: ProjectContext; onD
   const target = p.targetItemId ? ctx.items.find((i) => i.id === p.targetItemId) : undefined;
   const heading = p.kind === 'create' ? p.payload.title : itemLabel(target, p.payload.title);
   const own = p.kind === 'create' ? OWN_SCREEN[p.sourceKind] : undefined;
+  // Mandat D-288, r4-propositions : une proposition d'assistant « à confirmer » ne s'accepte qu'après un second geste.
+  const header = readAssistantHeader(p);
+  const toConfirm = header?.confirm ? `${CONFIRM_REASON_LABELS[header.confirm]}${header.keptDate ? `, date retenue « ${header.keptDate} »` : ''}` : null;
+  const [confirming, setConfirming] = useState(false);
   const editable = projectWritable(ctx.project);
   const noteRequired = !!check?.commentRequired;
   const blocked = check && !check.allowed ? check.reasons : [];
@@ -184,11 +189,16 @@ function ProposalRow({ p, ctx, onDone }: { p: Proposal; ctx: ProjectContext; onD
               variant="primary"
               aria-label={`Accepter la proposition — ${heading}`}
               disabled={busy || blocked.length > 0 || (noteRequired && !note.trim())}
-              onClick={() => void act(() => call('proposals.accept', { id: p.id, ...(note.trim() ? { note: note.trim() } : {}) }), 'Proposition acceptée')}
+              onClick={() =>
+                toConfirm && !confirming
+                  ? setConfirming(true)
+                  : void act(() => call('proposals.accept', { id: p.id, ...(note.trim() || toConfirm ? { note: note.trim() || `Confirmé après la séance (${toConfirm})` } : {}) }), 'Proposition acceptée')
+              }
             >
-              Accepter
+              {toConfirm && confirming ? 'Je confirme : accepter' : 'Accepter'}
             </Button>
           )}
+          {toConfirm && confirming && <span className="small">Ce point n’a pas été arrêté en séance ({toConfirm}) : acceptez-le seulement si vous le confirmez.</span>}
           <Button
             size="sm"
             aria-label={`Rejeter la proposition — ${heading}`}

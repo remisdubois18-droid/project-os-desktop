@@ -189,13 +189,51 @@ carte les remet d’accord.
 
 Le tableau Kanban est un **outil de rangement, facultatif**. Sur tous les projets, quelle que soit leur méthode, vous
 **créez, renommez, déplacez et archivez** les colonnes comme vous voulez, pour ce projet seulement et pour toutes les
-personnes qui y travaillent. **Déposer une carte dans une colonne ne change ni son étape, ni l’avancement du projet, ni le
-tableau de bord, ni les rappels, ni les retards** : une colonne nommée « Terminée » n’est qu’une colonne, la carte qui s’y
-trouve n’est pas terminée. Au-dessus des colonnes, une ligne « Vos colonnes : à votre idée. » le rappelle, avec un bouton
-**Pourquoi ?** et le **Menu du tableau** (voir « Menus du tableau et de la colonne »).
+personnes qui y travaillent. **Sauf choix contraire du chef de projet (paragraphe suivant), déposer une carte dans une colonne
+ne change ni son étape, ni l’avancement du projet, ni le tableau de bord, ni les rappels, ni les retards** : une colonne nommée
+« Terminée » n’est qu’une colonne, la carte qui s’y trouve n’est pas terminée. Au-dessus des colonnes, une ligne « Vos
+colonnes : à votre idée. » le rappelle, avec un bouton **Pourquoi ?** et le **Menu du tableau** (voir « Menus du tableau et de
+la colonne »).
+
+**Le statut peut suivre la colonne : au choix du chef de projet, pour son projet.** La première fois que le chef de projet
+(ou un compte qui règle le projet) ouvre un tableau dont les cartes ont des statuts, un bandeau lui demande : « Déplacer une
+carte doit-il changer le statut de l’action et l’avancement du projet ? ». Trois réponses : **Oui, le statut suit la
+colonne**, **Non, le tableau reste un rangement**, **Plus tard** (rien n’est enregistré ; la question revient quand vous
+ouvrez ensuite le tableau d’un autre projet puis celui-ci, ou au prochain lancement de l’application). Le bandeau ne bloque rien : tant que personne n’a répondu, le tableau reste un rangement. Il montre
+les cartes qui changeraient de colonne avec « Oui » (« 3 cartes rejoindront la colonne de leur statut : A-1, A-4, A-7. ») :
+rien ne change en silence. La réponse vaut pour **tout le projet** et se change ensuite avec **Changer…**, sur la ligne du
+tableau, qui dit le mode (« Déplacer une carte change son statut (choix du chef de projet) » ou l’inverse) ; en revenant à
+« Non », la fenêtre dit quelles cartes reviennent dans la colonne où elles sont rangées. Un compte qui ne règle pas le projet
+(Contributeur, Observateur) ne voit pas la question ; la ligne lui dit le mode choisi.
+
+Avec **Oui**, les **colonnes de départ** (celles qui portent le nom d’un statut de la méthode, créées avec le projet ou à la
+mise à jour) suivent ce statut : une carte s’y affiche dans la colonne de son statut, et la **déposer** (ou **Alt + ←/→**) dans
+la colonne d’un autre statut **change son statut**, exactement comme le volet **Statut** de la fiche — mêmes droits, mêmes
+conditions, commentaire demandé si la méthode l’exige, **Exception justifiée…** avec un motif quand la méthode la permet. Un
+passage que la méthode ne prévoit pas, ou refusé, laisse la carte à sa place et dit pourquoi. Le statut changé se voit
+partout : fiche, liste, tableau de bord (dont la répartition des cartes par colonne), Planning regroupé par colonne, chiffres du
+point d’avancement, rappels, historique. Une **règle automatique** « carte arrivée dans une colonne » part de la même façon,
+que le dépôt change le statut ou ne fasse que ranger. Changer le statut dans la fiche
+déplace aussi la carte dans la colonne de son statut. Une **colonne que vous avez ajoutée** ne fait que ranger : une carte
+qui y est rangée y reste, quel que soit son statut. **Alt + ↑/↓** ne fait que réordonner. Les **gestes groupés** (« Déplacer
+toutes les cartes », « Choisir des cartes », tri, copie de carte ou de colonne, règles et automatisations, restauration) ne
+changent **jamais** un statut : une carte qui garde son statut reste affichée dans la colonne de son statut. En « Oui », on
+ne crée pas de carte dans la colonne d’un statut autre que le statut de départ (une carte naît au statut de départ). Une
+colonne-statut archivée ne reçoit plus de cartes par statut ; une carte **rangée** dans une colonne que l’on archive est masquée
+avec elle, même si elle s’affichait dans la colonne de son statut (restaurez la colonne pour la retrouver). Le Kanban ne décide jamais d’une étape ni d’un jalon du projet,
+et la case « Terminé » des cartes sans statuts reste un simple repère. Le choix n’est pas recopié quand on duplique un projet
+(la question est reposée) ; il est gardé quand le projet est clôturé puis rouvert.
+
+**Limites du choix.** Aucune colonne ne suit un statut quand les colonnes ont été créées par **Commencer avec les statuts de
+la méthode**, quand le tableau avait déjà ses propres colonnes avant que les colonnes deviennent libres, ou pour un statut
+ajouté par une nouvelle version de la méthode : le « Pourquoi ? » le dit, et aucune question n’est posée. **En équipe**,
+mettez **tous les postes et le point à jour avant de répondre « Oui »** : un poste plus ancien ignore le choix et garde un
+tableau de rangement (les statuts changés depuis un poste à jour lui arrivent quand même) ; un espace mis à jour ne se rouvre
+plus avec une version plus ancienne, et une version plus ancienne refuse tout fichier de projet fabriqué par cette version, que
+le projet porte ce choix ou non.
 
 **Changer le statut d’une carte.** Ouvrez la carte (clic ou Entrée), puis le volet **Statut** de la fiche : un bouton par statut
-permis, les raisons d’un refus, **Exception justifiée…** quand la méthode le permet. La carte garde sa colonne et sa place ; son statut
+permis, les raisons d’un refus, **Exception justifiée…** quand la méthode le permet. En « Non » ou sans réponse, la carte garde sa colonne et sa place (en « Oui », elle rejoint la colonne de son nouveau statut) ; son statut
 est écrit en texte sur la carte (« Statut « En cours » »), pour que la colonne ne soit pas prise pour le statut.
 
 **Régler les colonnes.** L’entrée **Colonnes…** du **Menu du tableau** ouvre une fenêtre : **Renommer**, **Monter**, **Descendre** (boutons, sans
@@ -203,7 +241,7 @@ glisser) et **Archiver la colonne** ; **+ Ajouter une colonne** est au bout du t
 ni caractère de contrôle ; deux colonnes peuvent porter le même nom (un lecteur d’écran dit alors « 2 sur 5 »). Un tableau
 compte 30 colonnes au plus, **colonnes archivées comprises**. La colonne qui reçoit les cartes nouvelles créées hors du tableau
 (fiche, import, réunion, connecteur, proposition) est, sans réglage, la **première colonne** ; vous pouvez en choisir une autre
-(voir « Archiver une colonne… ») ; elle ne s’archive pas, quelle que soit l’étape de la carte. **Il n’y a plus de « Retirer »** :
+(voir « Archiver une colonne… ») ; elle ne s’archive pas, quelle que soit l’étape de la carte. Une action née d’une réserve apparaît dans la colonne des cartes nouvelles, ou dans la colonne de son statut si le projet l’a choisi. **Il n’y a plus de « Retirer »** :
 « Archiver la colonne » range la colonne **avec ses cartes**, sans rien perdre — son nom, sa place et sa limite de cartes
 restent — et on peut toujours la **restaurer** ; aucune suppression définitive.
 
@@ -552,7 +590,7 @@ Dans la fiche d'une carte, la description s'écrit **mise en forme, comme dans u
 
 - **La barre.** Tab y entre et en sort en une fois ; les flèches gauche et droite passent d'un bouton à l'autre ; un bouton enfoncé dit que la mise en forme est en place sous le curseur. **Tab ne décale jamais le texte** : il sort de la zone. Ctrl+Z annule.
 - **Une seule mise en forme par passage.** Un mot est gras, ou italique, ou souligné, ou un lien : poser l'une retire les autres. Les listes n'ont qu'un niveau ; un titre et un élément de liste tiennent sur une ligne.
-- **Le souligné porte sur des mots entiers.** Souligner une partie d'un mot (« union » dans « réunion »), ou un passage collé à une lettre, un chiffre ou un signe `+`, ne souligne rien : l'éditeur retire aussitôt le souligné, car il ne se relirait pas. Les espaces au bord d'un passage souligné restent hors du souligné. Un lien écrit juste après un point d'exclamation en est séparé par une espace (`![…](…)` s'écrirait comme une image, qui reste du texte).
+- **Le souligné porte sur des mots entiers.** Souligner une partie d'un mot (« union » dans « réunion »), ou un passage collé à une lettre, un chiffre ou un signe `+`, ne souligne rien : l'éditeur retire aussitôt le souligné, car il ne se relirait pas. Les espaces au bord d'un passage souligné restent hors du souligné. Un lien écrit juste après un point d'exclamation en est séparé par une espace : collé au `!`, le texte entre crochets suivi de son adresse entre parenthèses s'écrirait comme une image, qui reste du texte.
 - **Rien n'est enregistré tant que vous n'avez rien changé.** Ouvrir puis fermer une fiche n'écrit rien. À votre première modification, le texte est remis au propre : plusieurs lignes vides n'en font qu'une, une ligne vide sépare un titre ou une liste du texte qui suit, une liste numérotée repart de 1, l'adresse d'un lien est écrite sous sa forme complète.
 
 **Coller un texte.** Seul le **texte** est repris : couleurs, tailles, tableaux, images et liens de la page d'origine ne sont **jamais** gardés, non plus qu'un texte glissé dans la zone ou une correction proposée par le correcteur. Si le texte collé porte les marques ci-dessus (`**gras**`, `- puce`…), elles sont reconnues. **Copier** depuis la zone donne le texte avec ses marques.
@@ -560,7 +598,7 @@ Dans la fiche d'une carte, la description s'écrit **mise en forme, comme dans u
 **Liens.** Choisissez un texte, puis **Lien** (ou Ctrl+K) : une petite fenêtre demande le texte et l'adresse.
 
 - **Adresses permises** : `https://…`, `http://…` et `mailto:nom@domaine.fr`. Toute autre adresse est refusée, et la fenêtre le dit : « Seules les adresses https://, http:// et mailto: sont permises. » Une adresse avec un identifiant devant le nom du site (`https://banque.fr@autre.fr`) est refusée aussi.
-- **Une adresse écrite seule reste du texte** (`https://exemple.fr`) : aucun lien n'est créé tout seul. Une image écrite à la façon `![…](…)` reste du texte.
+- **Une adresse écrite seule reste du texte** (`https://exemple.fr`) : aucun lien n'est créé tout seul. Une image écrite à la façon d'un lien précédé d'un `!` reste du texte.
 - **Dans la zone de saisie, cliquer un lien n'ouvre rien** : le clic place le curseur. Ctrl+K sur un lien permet de le changer, de le **retirer** (son texte reste) ou de l'**ouvrir** (« Ouvrir le lien actuel », avec la confirmation décrite ci-dessous).
 - **Ouvrir un lien.** Là où la description est seulement affichée (carte supprimée, bouton « Voir la mise en forme »), un lien est un bouton. Un clic, ou Entrée, fait apparaître une **confirmation du poste**, « Ouvrir exemple.fr ? », qui montre le **nom réel du site** et, dessous, l'**adresse complète** : lisez-la, car le texte d'un lien peut dire autre chose que son adresse. **« Ne pas ouvrir » est le choix par défaut**, et celui de la touche Échap. Pour une adresse `http://`, la confirmation ajoute « Adresse non chiffrée ». Pour un `mailto:`, elle dit « Écrire à … ? » et ouvre votre messagerie. Rien ne s'ouvre sans « Ouvrir » ; une seule confirmation à la fois.
 
@@ -569,7 +607,7 @@ Dans la fiche d'une carte, la description s'écrit **mise en forme, comme dans u
 - **Rien d'exécutable.** Ni image, ni HTML : une balise écrite (`<b>x</b>`) s'affiche telle quelle.
 - **Une marque non fermée reste du texte** (`**ouvert`, `++ouvert`). Les marques ne s'imbriquent pas. `C++` et `i++` restent du texte : `++` ne souligne que s'il entoure un passage, sans lettre ni chiffre collé devant ou derrière.
 - **Pas d'échappement.** Un texte tapé comme `**a**`, `++a++` ou `- a` en début de ligne **redeviendra** du gras, du souligné ou une puce à la prochaine ouverture de la fiche. Deux passages mis en forme collés l'un à l'autre, sans espace, peuvent se relire autrement : séparez-les d'une espace. Le texte d'un lien ne peut pas contenir de crochet fermant `]`.
-- **Les marques ne sont pas retirées** : elles restent visibles dans le fichier du projet, dans les exports de la Liste et dans les documents produits, où **un lien n'est pas cliquable** (on y lit `[texte](adresse)`). Un texte reçu d'un autre poste ou importé s'affiche avec la même mise en forme.
+- **Les marques ne sont pas retirées** : elles restent visibles dans le fichier du projet, dans les exports de la Liste et dans les documents produits, où **un lien n'est pas cliquable** (on y lit le texte entre crochets, suivi de l'adresse entre parenthèses). Un texte reçu d'un autre poste ou importé s'affiche avec la même mise en forme.
 - **Export.** Une description qui commence par `- ` ou par `++` reçoit une apostrophe en CSV (protection contre les formules des tableurs). En classeur et en PDF, une cellule est coupée à 32 767 signes alors que la description peut en compter 100 000.
 - **Recherche.** La description d'une carte est cherchée **sans ses marques**, dans la recherche globale comme dans le filtre du tableau : l'extrait montre le texte sans `**` ni `++`, d'un lien seulement son texte ; un mot coupé par une marque (`**ré**union`, gras sur « ré ») se trouve sous « réunion » ; **l'adresse d'un lien ne se cherche pas** (cherchez son texte). Le nom, le code et la description d'un projet sont cherchés tels qu'ils sont écrits. *(FINITIONS-D280, demande EDITEUR-D4.)*
 - **Export anonymisé.** Un nom entièrement souligné ou porté par un lien est remplacé comme ailleurs. **Limites connues** : un nom coupé par une marque (`++Jean++ Dupont`) n'est pas reconnu, et l'adresse de courriel d'un lien `mailto:` reste en clair. Relisez l'export avant de le transmettre.
@@ -948,7 +986,7 @@ Une **règle automatique** fait toute seule, à votre place, un petit geste que 
 
 **Ce qu'une règle ne fait jamais.** Elle ne change **ni l'échéance, ni le responsable, ni l'étape** d'une carte, et elle ne touche **jamais une carte à étapes** (la ligne « n'a pas pu agir : la carte a des étapes » le dit au Journal). Elle ne change donc rien à l'avancement, aux rappels, au tableau de bord ni au portefeuille : seule la place, les étiquettes, la case « Terminé », les commentaires et l'archive de la carte bougent.
 
-**Ce que fait une règle ne réveille pas une autre règle.** Seul **votre geste** réveille les règles d'événement (les règles d'échéance, elles, agissent à l'ouverture de l'application) : ranger une carte (glisser-déposer, Alt+flèches), en ajouter une par l'ajout rapide, poser une étiquette (depuis la fiche ou la fenêtre des étiquettes), cocher « Terminé ». Une règle qui range une carte dans une colonne n'en réveille donc aucune autre, et une règle qui pose l'étiquette qui la réveille n'agit qu'une fois.
+**Ce que fait une règle ne réveille pas une autre règle.** Seul **votre geste** réveille les règles d'événement (les règles d'échéance, elles, agissent à l'ouverture de l'application) : ranger une carte (glisser-déposer, Alt+flèches, y compris quand le chef de projet a choisi que le statut suit la colonne et que le dépôt change le statut : une seule fois par dépôt), en ajouter une par l'ajout rapide, poser une étiquette (depuis la fiche ou la fenêtre des étiquettes), cocher « Terminé ». Une règle qui range une carte dans une colonne n'en réveille donc aucune autre, et une règle qui pose l'étiquette qui la réveille n'agit qu'une fois.
 
 **Ce qui ne réveille aucune règle** : choisir plusieurs cartes et les déplacer ou les étiqueter d'un coup, copier une carte ou une colonne, coller des lignes, restaurer une carte archivée ou supprimée, trier une colonne et annuler le tri, appuyer sur un bouton, et ce que votre poste reçoit d'un autre poste. Une règle n'agit que **sur ce poste, au moment où vous faites le geste** (ou, pour une règle d'échéance, quand vous ouvrez l'application) : rien ne tourne quand l'application est fermée, et rien ne part de l'ordinateur.
 
@@ -1062,11 +1100,13 @@ Ces nouveautés ne changent que ce que vous voyez : rien n'est écrit dans le pr
 
 **Calendrier : mois ou semaine.** Deux boutons, « Mois » et « Semaine », choisissent l'affichage. La semaine va du lundi au dimanche. Les boutons ‹ et › avancent ou reculent d'un mois ou d'une semaine selon l'affichage ; « Aujourd'hui » revient au jour courant. Quand vous passez du mois à la semaine et retour, le jour que vous regardiez est gardé. Quand un jour compte plus d'éléments que la grille n'en montre, « +N autres » est un bouton : il ouvre une petite fenêtre « Jeudi 5 novembre : 7 éléments » qui liste tous les éléments de ce jour que le filtre retient ; un clic sur l'un d'eux ouvre sa fiche, Échap ferme la fenêtre et vous revenez où vous étiez. Le filtre commun agit en mois, en semaine et dans la fenêtre. Changer de mois, de semaine ou ouvrir la fenêtre ne change pas ce que l'export « seulement ce qui est affiché » contient.
 
-**Planning : échelle du temps et regroupement.** Deux séries de boutons radio sous le filtre. « Échelle du temps » : « Automatique » (le choix de départ, identique à ce que le Planning faisait déjà), « Par jour », « Par semaine », « Par mois ». Quand la durée à montrer est très longue, les échelles trop fines sont inactives et le disent. La date qui se trouve au bord gauche y reste quand vous changez d'échelle. « Regrouper par » : « Aucun regroupement », « Responsable », « Étiquette », « Colonne ». Chaque groupe porte un titre avec son nombre d'éléments (« Responsable : Marie · 4 éléments ») ; « Sans responsable », « Sans étiquette » ou « Dans aucune colonne » viennent en dernier ; un groupe sans élément n'existe pas. Un élément qui porte plusieurs étiquettes apparaît dans chacun de ses groupes ; l'export et le nombre d'éléments de la vue le comptent une seule fois. « Colonne » n'est proposé que si le projet a un seul tableau pour ces éléments ; sinon l'entrée est inactive et dit pourquoi. « Non planifiés » reste une liste unique en bas. **Jours non travaillés.** À l'échelle « Par jour » (celle d'« Automatique » pour une durée courte), l'**en-tête** et les **colonnes** grisent les jours non travaillés de l'**équipe**, tels que l'administrateur les a réglés ; sans réglage, l'équipe compte lundi à vendredi hors fériés, jours de départ : le samedi et le dimanche sont donc grisés. Les jours fériés et les fermetures de l'équipe sont grisés aussi ; une demi-journée est grisée sur une moitié de la case. Sur chaque **barre**, les jours non travaillés de la **personne responsable** de l'élément sont **hachurés**, pendant la période de l'élément seulement (en dehors, ce sont les colonnes de l'équipe) ; sans responsable, ou pour un nom dont aucun jour n'est noté, ce sont ceux de l'équipe. Le titre et l'étiquette de la barre disent d'où viennent les jours (« jours de Claire », « jours de l'équipe », « lundi à vendredi hors fériés, jours de départ ») et listent les plages. Ce qui est vu : un compte qui **lit le projet** voit les hachures de ses éléments (c'est l'exception accordée par le propriétaire pour ces seules dates, voir le guide « Comptes et équipe ») ; un compte qui n'a que des capacités nommées voit les barres **sans hachure**, avec une phrase qui le dit, et ne provoque aucun refus au Journal. Un compte dont le droit dépend de l'élément (limité à un type, ou par une règle) n'a **pas de Planning** pour ce projet : la page du projet lui dit « Votre compte ne lit qu’une partie de ce projet. La vue partielle n’est pas encore disponible sur ce poste. » Si les jours de travail ne se lisent pas depuis ce poste, rien n'est grisé et la phrase le dit. À l'échelle « Par semaine » ou « Par mois », rien n'est grisé.
+**Planning : échelle du temps et regroupement.** Deux séries de boutons radio sous le filtre. « Échelle du temps » : « Automatique » (le choix de départ, identique à ce que le Planning faisait déjà), « Par jour », « Par semaine », « Par mois ». Quand la durée à montrer est très longue, les échelles trop fines sont inactives et le disent. La date qui se trouve au bord gauche y reste quand vous changez d'échelle. « Regrouper par » : « Aucun regroupement », « Responsable », « Étiquette », « Colonne ». Chaque groupe porte un titre avec son nombre d'éléments (« Responsable : Marie · 4 éléments ») ; « Sans responsable », « Sans étiquette » ou « Dans aucune colonne » viennent en dernier ; un groupe sans élément n'existe pas. Un élément qui porte plusieurs étiquettes apparaît dans chacun de ses groupes ; l'export et le nombre d'éléments de la vue le comptent une seule fois. « Colonne » n'est proposé que si le projet a un seul tableau pour ces éléments ; sinon l'entrée est inactive et dit pourquoi. « Non planifiés » reste une liste unique en bas. **Jours non travaillés.** À l'échelle « Par jour » (celle d'« Automatique » pour une durée courte), l'**en-tête** et les **colonnes** grisent les jours non travaillés de l'**équipe**, tels que l'administrateur les a réglés ; sans réglage, l'équipe compte lundi à vendredi hors fériés, jours de départ : le samedi et le dimanche sont donc grisés. Les jours fériés et les fermetures de l'équipe sont grisés aussi ; une demi-journée est grisée sur une moitié de la case. Sur chaque **barre**, les jours non travaillés de la **personne responsable** de l'élément sont **hachurés**, pendant la période de l'élément seulement (en dehors, ce sont les colonnes de l'équipe) ; sans responsable, ou pour un nom dont aucun jour n'est noté, ce sont ceux de l'équipe. Le titre et l'étiquette de la barre disent d'où viennent les jours (« jours de Claire », « jours de l'équipe », « lundi à vendredi hors fériés, jours de départ ») et listent les plages. Ce qui est vu : un compte qui **lit le projet** voit les hachures de ses éléments (c'est l'exception accordée par le propriétaire pour ces seules dates, voir le guide « Comptes et équipe ») ; un compte qui n'a que des capacités nommées voit les barres **sans hachure**, avec une phrase qui le dit, et ne provoque aucun refus au Journal. Un compte dont le droit dépend de l'élément (limité à un type, ou par une règle) n'a **pas de Planning** pour ce projet : la page du projet lui dit « Votre compte ne lit qu’une partie de ce projet. La vue partielle n’est pas encore disponible sur ce poste. » Si les jours de travail ne se lisent pas depuis ce poste, rien n'est grisé et la phrase le dit. À l'échelle « Par semaine » ou « Par mois », rien n'est grisé. **Jalon posé un jour non travaillé.** Un jalon (losange) dont la date tombe un jour où l'on ne travaille pas — jours de la personne responsable, sinon ceux de l'équipe : week-end, fermeture, férié — porte le mot « Jour non travaillé » devant son titre, à toutes les échelles ; son infobulle le dit aussi (« jalon le 3 mars 2027, jour non travaillé »). C'est la même règle que « Mon travail » (« tombe un jour non travaillé ») ; un jour où l'on travaille une demi-journée n'est pas signalé. La date n'est jamais déplacée. Si les jours de travail ne se lisent pas depuis ce poste, ou si les jalons s'étalent sur plus de 1 200 jours, rien n'est signalé.
 
 **Liste : étiquettes.** Une colonne « Étiquettes » s'ajoute après les colonnes de la méthode, à l'écran seulement : on ne peut pas trier dessus et le fichier exporté de la Liste n'a pas cette colonne. Elle n'apparaît que si un élément affiché porte une étiquette. Un compte qui ne lit pas les étiquettes voit une phrase à la place.
 
 **Tableau de bord : répartition des cartes du tableau.** Sous les encarts, une section (un bloc par tableau Kanban de la méthode ; rien si la méthode n'en a pas) compte les cartes du tableau par colonne, par responsable et par étiquette. Ces nombres sont propres au tableau : ils ne changent ni l'avancement, ni les rappels, ni les nombres du projet, et aucun nombre des encarts n'est modifié. Pour un compte qui lit l'archive, les cartes archivées ne sont pas comptées ; un compte qui ne la lit pas les voit comptées et une phrase le dit. Le filtre commun des vues ne restreint pas cette section. Une carte à plusieurs étiquettes compte dans chacune. Un compte qui ne lit pas les colonnes ou les étiquettes voit une phrase à leur place, sans aucun nom. La section est **repliée** quand vous ouvrez le tableau de bord, et ne lit rien tant qu'elle l'est : le bouton « Afficher la répartition des cartes du tableau » la déplie, « Replier la répartition des cartes » la replie.
+
+**Tableau de bord : quatre mesures de l'encart « Avancement ».** Quand la méthode suit la charge, l'encart donne sous quatre libellés distincts les **éléments terminés (en nombre)**, la **part de la charge prévue portée par les actions terminées** (deux actions prévues à 1 j et 9 j, la première terminée : 50 % des actions, 10 % de la charge ; ce n'est pas la valeur acquise en euros du budget ; une action découpée compte pour ses sous-actions chargées, ou pour sa propre charge si aucune ne l'est), la **charge réalisée** (somme des temps saisis dans l'onglet « Temps », qui ne fait jamais avancer le projet) et le **reste à faire** ; un élément sans charge prévue, un reste inconnu, un temps d'une autre unité ou une méthode qui ne suit pas la charge sont dits par une phrase, jamais comptés comme un zéro ; une phrase dit aussi quand la part ne se compte pas sur le même prévu que l'onglet « Temps », d'où vient le reste à faire. Vérifié sous Linux seulement (e2e `mandat-l3-3-kpi.spec.ts`) ; **Windows non vérifié**.
 
 **Ce qui est gardé.** Le mode et le jour du Calendrier, l'échelle et le regroupement du Planning, le repli de la section sont gardés tant que l'application reste ouverte et que vous restez dans ce projet (changer de vue puis revenir les retrouve). Changer de projet ou de compte les remet à zéro ; ils ne sont jamais écrits sur le disque ni partagés.
 
@@ -1203,13 +1243,78 @@ s’il n’y a rien de comparable, ou si vous ne lisez aucun élément du projet
 Faire ou modifier un point demande le droit de modifier le projet ; un projet clos ne reçoit plus de point, mais ses
 points se lisent. En équipe, un point fait sur un poste arrive sur les autres avec son cliché, tel qu’il a été pris.
 
-Le point le plus récent propose **Préparer le rapport** (onglet « Communications », voir le [chapitre 15](15-communications.md),
-qui reprend toujours le dernier point) ; chaque point propose **Exporter en Word** et **Exporter le diaporama**. Le diaporama est une présentation PowerPoint neutre produite par le
+Chaque point propose **Préparer le rapport** : l’onglet « Communications » (voir le [chapitre 15](15-communications.md)) s’ouvre
+sur ce point et en reprend seulement les valeurs, avec le bandeau « Rapport du point du JJ/MM/AAAA » et le texte « Rapport d’avancement
+ou de comité » déjà choisi (ou prêt à ajouter) ; ouvert directement, il reprend le dernier point. Les retards, éléments bloqués, décisions attendues, risques ouverts et écarts à la référence
+(en jours de travail de l’équipe, comme l’onglet « Références ») sont gardés au jour du point et ne changent plus ; un point plus
+ancien qui ne les a pas porte la mention **Historique incomplet** et ces parties restent « à compléter », jamais remplies avec les
+données du jour. Un point fait par une personne qui ne lisait pas tout le projet laisse de même « à compléter » les parties qu’elle
+ne pouvait pas voir entières, pour tout lecteur, et le rapport le dit. Le point garde un seul nom : celui de la **personne
+responsable de chaque élément en retard**, tel qu’il est écrit dans l’élément le jour du point (une personne de l’équipe ou un nom
+saisi, sans compte). Le Word et le PDF disent « responsable : Marie Martin », le tableau « Retards » du diaporama a sa colonne
+« Responsable », et « Préparer le rapport » propose la relance de cette personne. Si l’action est réaffectée après le point, le point
+garde le nom du jour du point. Aucun autre nom n’est gardé (ni pour les blocages ni pour les décisions). Un point fait avant cette
+règle n’a pas ces noms : son diaporama n’a pas de colonne « Responsable » et les retards d’un responsable y restent « à compléter ».
+Vous ne voyez que le nom des éléments que vous lisez. Dans un export anonymisé, ce nom prend le même pseudonyme que dans
+l’élément ; limite : un nom saisi à la main (qui n’est pas une personne de l’équipe) puis remplacé dans l’élément reste en clair
+dans l’export anonymisé, comme il le reste déjà dans l’historique de l’élément. Chaque point propose aussi **Exporter en Word** et **Exporter le diaporama**. Le diaporama est une présentation PowerPoint neutre produite par le
 logiciel, avec les mêmes données que le rapport, une diapositive par partie : titre et météo, fait depuis le dernier point,
 avancement, retards (tableau), éléments bloqués, écarts, risques ouverts, décisions attendues, prochaines échéances. Il
 n’utilise pas le modèle PowerPoint de votre organisation : pour cela, la génération de documents depuis un modèle reste
 disponible (onglet « Documents »). Le fichier est enregistré à l’endroit choisi, hors du dossier de l’espace ; il ne contient
-ni image, ni lien, ni macro.
+ni lien ni macro, et des images seulement si vous en ajoutez (ci-dessous). L’avancement y est une tuile datée : « Arrêté au » jour du point (valeur de ce jour-là), avec sa
+source.
+
+**Notes et images du diaporama…** prépare le diaporama de ce point : vos notes de l’orateur, diapositive par diapositive (et, si vous
+le cochez, la provenance des données), la frise des jalons du point, le graphique du budget, une photo ou un schéma du projet. Chaque
+image demande un texte de remplacement, lu par un lecteur d’écran. Ces choix servent à « Exporter le diaporama » et à « Diffuser… »
+en diaporama (voir ci-dessous). Une photo de plus de 1 Mio, ou un fichier qui n’est pas une image PNG ou JPEG, est refusé.
+Sans ces choix, le diaporama est celui d’avant, sans notes d’orateur. Ces choix sont gardés avec le point : vous les retrouvez en
+rouvrant « Notes et images du diaporama… ». Une fois le point diffusé en diaporama, ils sont ceux de la diffusion et se lisent
+seulement ; corrigez alors le diaporama diffusé dans « Documents », « Modifier dans Project OS » (ordre des diapositives, notes, texte).
+Un compte qui ne lit pas tout le projet et ses totaux du budget ne voit pas ces choix et ne peut pas les changer.
+
+**Préparer la réunion de comité…** ouvre l’onglet « Réunions » sur ce point : la prochaine réunion ouverte à venir est proposée (choisissez-en
+une autre, ou une nouvelle réunion). Les décisions attendues du point sont ajoutées à l’ordre du jour, et ses pièces sont jointes au
+dossier de séance à leur version du point (d’un document diffusé plusieurs fois, la dernière édition diffusée, à sa version). Voir le
+[chapitre 9](09-reunions-enregistrements.md).
+
+En faisant le point, vous pouvez cocher des **pièces** (documents du projet que vous lisez) : le point garde un lien vers chacune et
+le numéro de sa version, sans copier son contenu. **Voir la photographie** montre, datés du jour du point et sans plus changer, ses
+indicateurs de comité (valeur, unité, date d’arrêté, règle, exclusions et sources que votre compte lit) et ses pièces, repris à la
+fin du Word et du PDF et dans le diaporama ; le tableau de bord, lui, montre le pilotage du jour (« Aujourd’hui »). Une pièce
+supprimée après le point y est dite « supprimée depuis le point », sans son titre ; un document coché qui disparaît pendant que
+vous remplissez le point reste affiché avec ce qui lui arrive : décochez-le pour enregistrer.
+
+**Diffuser…**, sur chaque point (si votre compte peut changer le point et ranger des documents dans le projet), garde l’**édition
+diffusée** avec le point : choisissez le format (PDF par défaut, Word ou diaporama) et l’emplacement du fichier ; Project OS écrit
+l’export, le range comme document du projet (le premier type « document » de la méthode ; une nouvelle diffusion du même point
+**dans le même format** en fait une nouvelle version du même document, sauf s’il est archivé ; dans un autre format, c’est un nouveau
+document, la fenêtre le dit), vérifie que le fichier rangé a la même empreinte que le fichier écrit, puis le rattache au point. Ce
+n’est pas une approbation : aucun état, aucun visa ni aucune décision n’est posé. Le document rangé est un document ordinaire,
+créé à l’état initial de son type (« En rédaction » dans les méthodes de la bibliothèque), mais ce n’est **pas un document prévu par
+la méthode** : il **ne compte pas** dans l’**avancement** : ni dans l’encart « Avancement », à l’écran et dans l’export du tableau de
+bord, ni dans les valeurs figées des points suivants (s’il a une échéance dépassée, le tableau de bord le compte encore parmi les retards) ; la fenêtre le rappelle, et sous « Avancement » une phrase le dit (« 1 édition
+diffusée d’un point n’est pas comptée : ce n’est pas un document prévu par la méthode ») ; le fichier exporté du tableau de bord (PDF ou classeur) reprend cette phrase sous le tableau « Avancement », ou, si la lecture des points a échoué, la phrase de l’écran pour ce cas. Si le projet a un document prévu par la méthode qui a déjà un fichier du format choisi (par exemple « Rapport de comité » en Word), la
+fenêtre propose une case « Ranger comme nouvelle version de « Rapport de comité » (document prévu par la méthode) », décochée par
+défaut. Cochée, elle prévient avant d’écrire : la nouvelle version fait apparaître le document dans « Documents à examiner » s’il était
+validé, et si la méthode exige le visa de la version courante, le jalon attendra le visa de cette version. L’édition devient alors la
+nouvelle version de ce document : elle compte dans l’avancement, et aucun document n’est ajouté. Un document prévu par la méthode qui
+n’a pas encore de fichier, ou un fichier d’un autre format, est dit « non proposé ». Si vous diffusez de nouveau le même point dans le
+même format, la fenêtre reprend ce document, case cochée et grisée (« Rangée comme nouvelle version de « Rapport de comité » (déjà
+choisi pour ce point) »), avec le même avertissement ; si votre compte ne peut plus y ranger une version, la fenêtre le dit et range le
+fichier comme nouveau document. Si le document est archivé ou supprimé entre-temps, ou si son fichier a été modifié hors de Project OS
+(ouvert dans Word, par exemple), la diffusion est refusée avant que le fichier ne soit écrit. Si la lecture des points du projet échoue, rien n’est retiré et
+l’encart le dit. Un point fait avant cette règle garde ses comptes tels qu’ils étaient. L’« Avancement global » du **portefeuille** (et la
+ligne du projet) et les nombres d’éléments terminés et ouverts repris à la **génération des documents** appliquent la même règle : ils
+donnent le même nombre que l’encart « Avancement » du projet. Si un point est supprimé, ses éditions
+redeviennent des documents ordinaires et comptent de nouveau. Ne changez l’état de l’édition que si c’est votre décision ; une fois validé, une nouvelle diffusion le fait apparaître dans « Documents à examiner ». Si le rattachement échoue (point modifié entre-temps,
+par exemple), le fichier reste rangé et **Réessayer le rattachement** le rattache sans exporter ni ranger de nouveau. Dans **Voir la
+photographie**, la partie « Éditions diffusées » donne chaque version (fichier, date, début de l’empreinte) et **Consulter** l’ouvre
+dans la visionneuse. **Ajouter des pièces…** lie au point, après coup, d’autres documents du projet : ce sont les « Pièces ajoutées
+après le point », à part des pièces cochées en faisant le point, reprises à la fin du Word et du PDF et dans le diaporama. Vous ne
+voyez que les éditions et pièces des documents que vous lisez ; une édition dont le document a été supprimé est dite « 1 édition
+supprimée » au seul compte qui lit tout le projet, sans son titre.
 
 ### Exporter ou imprimer le tableau de bord
 
@@ -1229,7 +1334,10 @@ masqués par « Personnaliser le tableau de bord », avec « À vérifier », le
 dernières modifications (huit au plus, comme l’écran) et les documents à examiner (tous, l’écran n’en montre que cinq).
 Le graphique du budget est dans le PDF, après les tableaux, suivi de son tableau de valeurs ; dans le classeur Excel, ses
 valeurs sont un tableau (sans image ni formule) ; si votre compte ne lit pas le budget, ni le graphique ni ses valeurs ne
-sont dans le fichier. Limite : la section « Répartition des cartes du tableau », sous les encarts, n’est pas dans le fichier. Le fichier est enregistré hors du dossier de l’espace ; un fichier
+sont dans le fichier. Si la méthode suit la charge, le tableau « Avancement » est suivi des **quatre mesures** de l’encart
+(éléments terminés, part de la charge prévue portée par les éléments terminés, charge réalisée, reste à faire), chacune avec sa
+valeur, son unité, sa date d’arrêté (jour de l’export), sa règle, ses exclusions et ses sources, puis des remarques de l’encart ;
+si les temps saisis ne se lisent pas, la charge réalisée et le reste à faire sont dits non lus, jamais 0. Limite : la section « Répartition des cartes du tableau », sous les encarts, n’est pas dans le fichier. Le fichier est enregistré hors du dossier de l’espace ; un fichier
 existant n’est remplacé que si vous l’avez confirmé. Le bouton n’apparaît que si votre compte peut exporter.
 
 **Imprimer**, à côté, imprime l’écran du tableau de bord par la fenêtre d’impression de votre système (choix de
@@ -1679,6 +1787,23 @@ projets actifs lisibles. Chaque ligne donne la référence, le titre, le projet,
 Au-delà de douze lignes, **Voir les N éléments** ouvre la liste complète. L’encart se masque, se déplace ou se remet en place
 par **Personnaliser** comme les autres ; une disposition enregistrée avant son arrivée le reçoit en dernière position.
 
+Dans **Décisions à prendre**, chaque décision dit son **décideur** et sa **date attendue** ; un projet à étapes y ajoute une ligne
+**fin d’étape à décider** (jalon de l’étape en cours, décideur attendu, date prévue), qui ouvre « Étapes et jalons ». « Ce qui me
+concerne » y montre aussi les décisions dont vous êtes le décideur : c’est un affichage, il ne change aucun droit.
+
+L’encart **Jalons à surveiller**, placé juste après « Décisions à prendre », dit quel jalon risque de glisser : jalon **dépassé**, jalon
+**proche** (mêmes jours que le centre « Rappels »), fin d’étape dépassée ou proche, et jalon **menacé par un prédécesseur en retard**
+(même conflit que l’onglet « Dépendances ») ; chaque ligne donne le projet et le responsable, et le prédécesseur s’ouvre depuis la ligne.
+Un objet que votre compte ne lit pas n’y apparaît jamais ; si votre compte ne lit pas les dépendances, l’encart le dit.
+Chaque ligne dit aussi l’échéance en toutes lettres, comme le centre « Rappels » : « dans 3 jours de travail », « demain », « au prochain
+jour de travail », « en retard de 2 jours de travail »… Ce sont les jours de travail de la personne responsable du jalon, sinon ceux de
+l’équipe ; si votre compte ne les lit pas, l’échéance est comptée en jours du calendrier, et l’encart le dit.
+
+Une fiche ouverte depuis « Mon travail » (une ligne d’un encart, la liste complète ou un panneau) vous y ramène quand vous la fermez ; si
+des modifications ne sont pas enregistrées, « Quitter sans enregistrer ? » est posée une seule fois. Si vous passez de cette fiche à une
+autre, ou si vous ouvrez une fiche depuis le projet, vous restez sur le projet. Une fin d’étape ouvre « Étapes et jalons » du projet, sans
+retour.
+
 ## Dupliquer un projet
 
 Sur la page **Projets**, le bouton **Dupliquer un projet…** crée un projet neuf à partir d’un projet existant, de **la même méthode
@@ -1721,3 +1846,29 @@ dépendances non reprises). **Ouvrir le projet** ouvre le projet neuf.
 - En équipe, il faut pouvoir créer un projet et **lire tout** le projet d’origine (éléments, étapes, liens, étiquettes, listes à
   cocher, cartes archivées). Un compte qui n’en lit qu’une partie ne le duplique pas : rien n’est créé et aucun refus n’est inscrit au Journal.
 - Les liens d’un autre genre qu’une dépendance ne sont pas repris ; le bilan les compte.
+
+## Enseignements des projets clos, à la création d’un projet
+
+*État : livré sur la branche de la tranche x-e (mandat D-288, EXT-E4), vérifié sous Linux (e2e `mandat-x-e.spec.ts`) ; pas encore
+intégré au produit assemblé ; Windows non vérifié.*
+
+Quand vous créez un projet (**Nouveau projet**), l’encart **« Enseignements des projets clos de cette méthode »** apparaît sous le
+choix de la méthode, puis sous les informations du projet. Il liste les **bilans** et **retours d’expérience** des projets **clos ou
+archivés** qui suivent la **même méthode** (toutes versions), les plus récents d’abord, dix au plus : le nom du projet, la référence
+et le titre du document, et sa version. Un document y figure quand son titre ou son modèle contient « bilan », « REX » ou « retour
+d’expérience », et qu’il a au moins une version. Seuls les bilans et les retours d’expérience sont listés.
+
+**Ouvrir** mène à l’onglet **Documents** du projet clos, sur ce document et sa dernière version. Si vous aviez commencé à remplir le
+nouveau projet, Project OS vous demande d’abord si vous gardez votre saisie. Rien n’est recopié dans le nouveau projet : l’encart
+sert à lire avant de démarrer.
+
+Sans projet clos de cette méthode, ou sans bilan lisible, l’encart le dit : « Aucun bilan ni retour d’expérience dans les projets
+clos de cette méthode que vous pouvez lire. »
+
+### Limites à connaître
+
+- En équipe, un projet clos que votre compte ne lit pas, ou dont il ne peut pas lister les documents, n’apparaît pas ; aucun refus
+  n’est inscrit au Journal.
+- Les éléments d’un registre des enseignements (type « Enseignement » de certaines méthodes) ne sont pas listés, ni un document dont
+  le titre ne dit que « enseignements » : seuls les bilans et les retours d’expérience.
+- Un document archivé n’est pas listé.

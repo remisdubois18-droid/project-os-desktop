@@ -1,0 +1,610 @@
+{
+  "cle": "pret.agilepm",
+  "version": "1.3.0",
+  "nom": "Agile à échéance fixe (inspirée d’AgilePM®)",
+  "origine": "library",
+  "pur": {
+    "empreinte": "66f827dbdd2b5d6c9789510e0e6fef35f89579d85cc1c4d4f503dc45b986ff6f",
+    "validation": {
+      "ok": true,
+      "problemes": []
+    },
+    "simulation": [
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[5]",
+        "message": "Les éléments de type « Risque » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[6]",
+        "message": "Les éléments de type « Ligne budgétaire » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[9]",
+        "message": "Les éléments de type « Réserve » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      }
+    ],
+    "comptes": {
+      "typesObjet": 10,
+      "workflows": 10,
+      "etapes": 6,
+      "vues": 11,
+      "champsProjet": 8,
+      "reglesDeType": 2,
+      "rolesProjet": 4,
+      "prerequisEtapes": 7,
+      "prerequisCloture": 2
+    },
+    "etapes": [
+      {
+        "position": 0,
+        "key": "avant_projet",
+        "label": "Avant le projet",
+        "livrablesAttendus": [
+          "document",
+          "decision"
+        ],
+        "dureeIndicativeJours": 5,
+        "roleResponsable": "sponsor",
+        "jalon": {
+          "label": "Projet lancé",
+          "derogable": true,
+          "deciderRole": "sponsor",
+          "prerequis": [
+            {
+              "kind": "project",
+              "message": "Le besoin métier est écrit.",
+              "conditionCanonique": "{\"field\":\"besoin\",\"op\":\"filled\"}"
+            },
+            {
+              "kind": "project",
+              "message": "Le sponsor métier est nommé.",
+              "conditionCanonique": "{\"field\":\"sponsor\",\"op\":\"filled\"}"
+            }
+          ]
+        },
+        "evaluationProjetVide": [
+          {
+            "message": "Le besoin métier est écrit.",
+            "ok": false,
+            "detail": "Le champ « Besoin métier » doit être renseigné.",
+            "failing": []
+          },
+          {
+            "message": "Le sponsor métier est nommé.",
+            "ok": false,
+            "detail": "Le champ « Sponsor métier » doit être renseigné.",
+            "failing": []
+          }
+        ],
+        "dateSuggereeProjetCreeLe": {
+          "creation": "2026-01-05",
+          "suggestedEnd": "2026-01-10",
+          "suggestionBasis": "5 jours après la création du projet (05/01/2026)"
+        }
+      },
+      {
+        "position": 1,
+        "key": "faisabilite",
+        "label": "Faisabilité",
+        "livrablesAttendus": [
+          "document",
+          "risque"
+        ],
+        "dureeIndicativeJours": 10,
+        "roleResponsable": "chef_projet",
+        "jalon": {
+          "label": "Faisabilité validée",
+          "derogable": true,
+          "deciderRole": "sponsor",
+          "prerequis": [
+            {
+              "kind": "project",
+              "message": "L’échéance à tenir est fixée.",
+              "conditionCanonique": "{\"field\":\"date_echeance\",\"op\":\"filled\"}"
+            }
+          ]
+        },
+        "evaluationProjetVide": [
+          {
+            "message": "L’échéance à tenir est fixée.",
+            "ok": false,
+            "detail": "Le champ « Échéance à tenir » doit être renseigné.",
+            "failing": []
+          }
+        ],
+        "dateSuggereeProjetCreeLe": {
+          "creation": "2026-01-05",
+          "suggestedEnd": "2026-01-20",
+          "suggestionBasis": "10 jours après la date suggérée du jalon précédent (10/01/2026)"
+        }
+      },
+      {
+        "position": 2,
+        "key": "fondations",
+        "label": "Fondations",
+        "livrablesAttendus": [
+          "document",
+          "exigence"
+        ],
+        "dureeIndicativeJours": 15,
+        "roleResponsable": "chef_projet",
+        "jalon": {
+          "label": "Fondations posées",
+          "derogable": true,
+          "deciderRole": "sponsor",
+          "prerequis": [
+            {
+              "kind": "project",
+              "message": "La durée d’une période de développement est fixée.",
+              "conditionCanonique": "{\"field\":\"duree_periode\",\"op\":\"filled\"}"
+            },
+            {
+              "kind": "project",
+              "message": "L’enveloppe budgétaire est renseignée.",
+              "conditionCanonique": "{\"field\":\"enveloppe_budgetaire\",\"op\":\"filled\"}"
+            }
+          ]
+        },
+        "evaluationProjetVide": [
+          {
+            "message": "La durée d’une période de développement est fixée.",
+            "ok": false,
+            "detail": "Le champ « Durée d’une période de développement (jours) » doit être renseigné.",
+            "failing": []
+          },
+          {
+            "message": "L’enveloppe budgétaire est renseignée.",
+            "ok": false,
+            "detail": "Le champ « Enveloppe budgétaire » doit être renseigné.",
+            "failing": []
+          }
+        ],
+        "dateSuggereeProjetCreeLe": {
+          "creation": "2026-01-05",
+          "suggestedEnd": "2026-02-04",
+          "suggestionBasis": "15 jours après la date suggérée du jalon précédent (20/01/2026)"
+        }
+      },
+      {
+        "position": 3,
+        "key": "developpement",
+        "label": "Développement par périodes",
+        "livrablesAttendus": [
+          "periode",
+          "tache",
+          "exigence"
+        ],
+        "dureeIndicativeJours": null,
+        "roleResponsable": "equipe",
+        "jalon": {
+          "label": "Contenu suffisant pour la mise en service",
+          "derogable": true,
+          "deciderRole": "sponsor",
+          "prerequis": [
+            {
+              "kind": "all_items",
+              "typeKeys": [
+                "periode"
+              ],
+              "scope": "project",
+              "message": "Aucune période ne reste en cours ou planifiée.",
+              "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
+            }
+          ]
+        },
+        "evaluationProjetVide": [
+          {
+            "message": "Aucune période ne reste en cours ou planifiée.",
+            "ok": true,
+            "detail": "Aucun élément concerné.",
+            "failing": []
+          }
+        ],
+        "dateSuggereeProjetCreeLe": {
+          "creation": "2026-01-05",
+          "suggestedEnd": null,
+          "suggestionBasis": null
+        }
+      },
+      {
+        "position": 4,
+        "key": "mise_en_service",
+        "label": "Mise en service",
+        "livrablesAttendus": [
+          "livraison",
+          "document"
+        ],
+        "dureeIndicativeJours": 10,
+        "roleResponsable": "chef_projet",
+        "jalon": {
+          "label": "Solution en service",
+          "derogable": true,
+          "deciderRole": "ambassadeur",
+          "prerequis": [
+            {
+              "kind": "min_items",
+              "typeKeys": [
+                "livraison"
+              ],
+              "scope": "project",
+              "min": 1,
+              "message": "Au moins une livraison est en service.",
+              "conditionCanonique": "{\"field\":\"category\",\"op\":\"eq\",\"value\":\"done\"}"
+            }
+          ]
+        },
+        "evaluationProjetVide": [
+          {
+            "message": "Au moins une livraison est en service.",
+            "ok": false,
+            "detail": "0 élément pour 1 attendu.",
+            "failing": []
+          }
+        ],
+        "dateSuggereeProjetCreeLe": {
+          "creation": "2026-01-05",
+          "suggestedEnd": null,
+          "suggestionBasis": null
+        }
+      },
+      {
+        "position": 5,
+        "key": "apres_projet",
+        "label": "Après le projet",
+        "livrablesAttendus": [
+          "document"
+        ],
+        "dureeIndicativeJours": 10,
+        "roleResponsable": "sponsor",
+        "jalon": {
+          "label": "Bénéfices relus",
+          "derogable": null,
+          "deciderRole": "sponsor",
+          "prerequis": []
+        },
+        "evaluationProjetVide": [],
+        "dateSuggereeProjetCreeLe": {
+          "creation": "2026-01-05",
+          "suggestedEnd": null,
+          "suggestionBasis": null
+        }
+      }
+    ],
+    "cloture": {
+      "jalon": {
+        "label": null,
+        "derogable": true,
+        "deciderRole": "sponsor",
+        "prerequis": [
+          {
+            "kind": "all_items",
+            "typeKeys": [
+              "tache"
+            ],
+            "scope": "project",
+            "message": "Aucune tâche ne reste ouverte.",
+            "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
+          },
+          {
+            "kind": "all_items",
+            "typeKeys": [
+              "decision"
+            ],
+            "scope": "project",
+            "message": "Aucune décision ne reste à instruire.",
+            "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
+          }
+        ]
+      },
+      "evaluationProjetVide": [
+        {
+          "message": "Aucune tâche ne reste ouverte.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "failing": []
+        },
+        {
+          "message": "Aucune décision ne reste à instruire.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "failing": []
+        }
+      ]
+    },
+    "livrables": [
+      "exigence"
+    ],
+    "documents": [
+      "document"
+    ],
+    "reunions": {
+      "types": [
+        "reunion"
+      ],
+      "configuration": {
+        "config": {
+          "meetingTypes": [
+            {
+              "key": "atelier",
+              "label": "Atelier",
+              "description": "Exemple : travailler à plusieurs, métier et équipe, sur les exigences ou la solution. À adapter librement.",
+              "sections": [
+                {
+                  "key": "participants",
+                  "kind": "participants",
+                  "title": "Participants"
+                },
+                {
+                  "key": "faits",
+                  "kind": "facts",
+                  "title": "Constats"
+                },
+                {
+                  "key": "valide",
+                  "kind": "validated",
+                  "title": "Décisions validées"
+                },
+                {
+                  "key": "en_attente",
+                  "kind": "pending",
+                  "title": "Propositions en attente"
+                }
+              ],
+              "agenda": [
+                "Objectif de l’atelier",
+                "Travail en commun",
+                "Suites"
+              ]
+            },
+            {
+              "key": "planification",
+              "label": "Lancement de période",
+              "description": "Exemple : choisir ce qui entre dans la période. À adapter librement.",
+              "sections": [
+                {
+                  "key": "participants",
+                  "kind": "participants",
+                  "title": "Participants"
+                },
+                {
+                  "key": "objectif",
+                  "kind": "facts",
+                  "title": "Objectif et exigences"
+                },
+                {
+                  "key": "valide",
+                  "kind": "validated",
+                  "title": "Tâches et décisions validées"
+                },
+                {
+                  "key": "en_attente",
+                  "kind": "pending",
+                  "title": "Propositions en attente"
+                }
+              ],
+              "agenda": [
+                "Objectif",
+                "Exigences retenues",
+                "Tâches"
+              ]
+            },
+            {
+              "key": "revue",
+              "label": "Revue de fin de période",
+              "description": "Exemple : montrer le résultat au métier et recueillir ses retours. À adapter librement.",
+              "sections": [
+                {
+                  "key": "participants",
+                  "kind": "participants",
+                  "title": "Participants"
+                },
+                {
+                  "key": "retours",
+                  "kind": "facts",
+                  "title": "Retours"
+                },
+                {
+                  "key": "valide",
+                  "kind": "validated",
+                  "title": "Décisions validées"
+                },
+                {
+                  "key": "en_attente",
+                  "kind": "pending",
+                  "title": "Propositions en attente"
+                }
+              ],
+              "agenda": [
+                "Démonstration",
+                "Retours du métier",
+                "Liste des exigences"
+              ]
+            },
+            {
+              "key": "retrospective",
+              "label": "Rétrospective",
+              "description": "Exemple : améliorer la façon de travailler de l’équipe. À adapter librement.",
+              "sections": [
+                {
+                  "key": "participants",
+                  "kind": "participants",
+                  "title": "Participants"
+                },
+                {
+                  "key": "constats",
+                  "kind": "facts",
+                  "title": "Constats"
+                },
+                {
+                  "key": "valide",
+                  "kind": "validated",
+                  "title": "Améliorations retenues"
+                }
+              ],
+              "agenda": [
+                "Ce qui a bien marché",
+                "Ce qui peut s’améliorer",
+                "Amélioration retenue"
+              ]
+            }
+          ]
+        },
+        "source": "method",
+        "issues": []
+      }
+    },
+    "elementsDeDepart": {
+      "nombre": 5,
+      "elements": [
+        {
+          "key": "argumentaire",
+          "typeKey": "document",
+          "title": "Écrire l’argumentaire du projet",
+          "phase": "avant_projet",
+          "fields": {
+            "nature": "argumentaire"
+          }
+        },
+        {
+          "key": "faisabilite",
+          "typeKey": "document",
+          "title": "Écrire l’étude de faisabilité",
+          "phase": "faisabilite",
+          "fields": {
+            "nature": "faisabilite"
+          }
+        },
+        {
+          "key": "premiere_exigence",
+          "typeKey": "exigence",
+          "title": "Première exigence (à réécrire)",
+          "phase": "fondations",
+          "fields": {
+            "description": "Ce que la solution doit permettre.",
+            "importance": "indispensable"
+          },
+          "checked": false
+        },
+        {
+          "key": "premiere_livraison",
+          "typeKey": "livraison",
+          "title": "Première mise en service",
+          "phase": "mise_en_service"
+        },
+        {
+          "key": "atelier",
+          "typeKey": "reunion",
+          "title": "Atelier des exigences",
+          "meetingType": "atelier"
+        }
+      ],
+      "problemesPublication": []
+    },
+    "champsCriticite": [
+      "projet.criticite",
+      "risque.criticite"
+    ]
+  },
+  "projet": {
+    "etapes": [
+      {
+        "key": "avant_projet",
+        "label": "Avant le projet",
+        "statut": "active"
+      },
+      {
+        "key": "faisabilite",
+        "label": "Faisabilité",
+        "statut": "pending"
+      },
+      {
+        "key": "fondations",
+        "label": "Fondations",
+        "statut": "pending"
+      },
+      {
+        "key": "developpement",
+        "label": "Développement par périodes",
+        "statut": "pending"
+      },
+      {
+        "key": "mise_en_service",
+        "label": "Mise en service",
+        "statut": "pending"
+      },
+      {
+        "key": "apres_projet",
+        "label": "Après le projet",
+        "statut": "pending"
+      }
+    ],
+    "courante": "avant_projet",
+    "jalonCourant": "Projet lancé",
+    "verificationsCourantes": [
+      {
+        "message": "Le besoin métier est écrit.",
+        "ok": false,
+        "detail": "Le champ « Besoin métier » doit être renseigné.",
+        "enDefaut": 0
+      },
+      {
+        "message": "Le sponsor métier est nommé.",
+        "ok": false,
+        "detail": "Le champ « Sponsor métier » doit être renseigné.",
+        "enDefaut": 0
+      },
+      {
+        "message": "Documents obligatoires fournis",
+        "ok": false,
+        "detail": "0 sur 1 fourni. Manquant : « Argumentaire du projet ».",
+        "enDefaut": 0
+      }
+    ],
+    "peutValider": false,
+    "derogable": true,
+    "roles": [
+      {
+        "key": "sponsor",
+        "label": "Sponsor métier"
+      },
+      {
+        "key": "chef_projet",
+        "label": "Chef de projet"
+      },
+      {
+        "key": "ambassadeur",
+        "label": "Ambassadeur du métier"
+      },
+      {
+        "key": "equipe",
+        "label": "Équipe de développement"
+      }
+    ],
+    "cloture": {
+      "statut": "active",
+      "etapesToutesPassees": false,
+      "verifications": [
+        {
+          "message": "Aucune tâche ne reste ouverte.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "enDefaut": 0
+        },
+        {
+          "message": "Aucune décision ne reste à instruire.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "enDefaut": 0
+        }
+      ],
+      "peutCloturer": false,
+      "derogable": true
+    }
+  }
+}

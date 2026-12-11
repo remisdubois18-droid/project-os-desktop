@@ -6,13 +6,16 @@
  *
  * 1.0.0 : phases, livrables, jalons, clôture ; demandes de changement et références (UC-19).
  * 1.3.0 : le type « Document » (fichiers rangés, documents générés) avec un suivi à deux états, sans cycle imposé.
+ * 1.4.0 : le type « Réserve » et le rôle « réserves » du module « Recette et qualité » (décision D-294, suite de D-293 Q27) :
+ *         « Suivre ces réserves… » s'ouvre après un « Validé avec réserves » sans passer par le Studio.
  *
  * Versions 1.1.0 et 1.2.0 : proposées (risques, budget, charge et type « Document » d'exemple) puis RETIRÉES AVANT
  * TOUTE DIFFUSION, en attente d'une décision humaine (registre de décisions). Numéros réservés (contrôlé par
  * tests/unit/builtin-frozen.test.ts) : la version suivante de celle-ci sera au moins 1.4.0.
  *
- * Version courante : 1.3.0 (définition autonome dans `phases-1.3.0.ts`) ; la 1.0.0 reste figée dans `phases-1.0.0.ts`.
+ * Version courante : 1.4.0 (définition autonome dans `phases-1.4.0.ts`) ; la 1.0.0 et la 1.3.0 restent figées dans
+ * `phases-1.0.0.ts` et `phases-1.3.0.ts`.
  */
-import { phasesMethod_1_3_0 } from './phases-1.3.0';
+import { phasesMethod_1_4_0 } from './phases-1.4.0';
 
-export const phasesMethod = phasesMethod_1_3_0;
+export const phasesMethod = phasesMethod_1_4_0;
