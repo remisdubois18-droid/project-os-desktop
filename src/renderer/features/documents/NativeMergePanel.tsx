@@ -8,13 +8,12 @@
  *
  * D-288, tranche doc-h2 (S15-b, reste) : le même écran fusionne aussi **deux versions déjà enregistrées** (`saved`), choisies sur la
  * page du document avec leur version commune : l'une est gardée à l'octet (`theirs`), l'autre reprise bloc par bloc (`mine`) ;
- * l'enregistrement porte la provenance (`merge`). `NativeVersionsCompare` compare en lecture seule deux versions quelconques.
+ * l'enregistrement porte la provenance (`merge`). La comparaison en lecture seule de deux versions quelconques est
+ * `NativeVersionsCompare` (`NativeCompare.tsx`, partagée avec l'éditeur : tranche natif-vues).
  */
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { plural } from '../../components/text';
 import type { DocumentDetail, NativeBlock, NativeDocument, NativeEditBlock } from '../../../core/contracts/api/documents';
 import {
-  compareNativeVersions,
   mergeNativeVersions,
   missingChoices,
   nativeMergeEdits,
@@ -25,11 +24,15 @@ import {
   type NativeMergeSide,
   type NativeMergeStatus,
   type NativeMergeTaken,
-  type NativeCompareRow,
 } from '../../../core/documents/native-merge';
 import { call, type ApiError } from '../../api/client';
 import { Badge, Button, ErrorBanner } from '../../components/ui';
 import { useRunner } from './common';
+import { NativeBlockView } from './NativeCompare';
+
+// D-288, tranche natif-vues (CH-389) : la lecture d'un bloc et la comparaison de deux versions sont celles de l'éditeur
+// (`NativeCompare.tsx`, une seule vue) ; la page du document (`DocumentView.tsx`) les lit encore ici.
+export { NativeBlockView, NativeVersionsCompare } from './NativeCompare';
 
 export interface NativeMergePanelProps {
   /** Version d'où part le brouillon (lue en blocs). */
@@ -44,8 +47,8 @@ export interface NativeMergePanelProps {
   note: string;
   /** Faux : comparaison seule (aucun enregistrement proposé). */
   writable: boolean;
-  /** Rendu en lecture d'un bloc (celui de l'éditeur). */
-  renderBlock: (block: NativeBlock) => ReactNode;
+  /** Rendu en lecture d'un bloc ; par défaut `NativeBlockView`, la vue partagée de l'éditeur et de la page du document. */
+  renderBlock?: (block: NativeBlock) => ReactNode;
   onSaved: (detail: DocumentDetail) => void;
   /**
    * Une version plus récente est arrivée pendant la fusion : la relire et comparer de nouveau (brouillon) ; deux versions
@@ -96,9 +99,11 @@ export function savedMergeRefusal(e: { code: string; details?: unknown }): { tex
   return { text: 'La copie de travail de ce document vient d’être modifiée hors de Project OS (éditeur du poste) : rien n’a été enregistré. Vos choix de fusion sont gardés à l’écran : enregistrez de nouveau ; la modification faite hors de Project OS sera d’abord enregistrée comme version à part.', latest: null };
 }
 
+const defaultBlock = (block: NativeBlock): ReactNode => <NativeBlockView block={block} />;
+
 const STATUS_TONE: Record<NativeMergeStatus, 'neutral' | 'info' | 'success' | 'warning'> = { same: 'neutral', mine: 'info', theirs: 'info', merged: 'success', locked: 'warning' };
 
-export function NativeMergePanel({ base, mine, theirs, mineEdit, note, writable, renderBlock, onSaved, onCompareAgain, onCancel, saved }: NativeMergePanelProps) {
+export function NativeMergePanel({ base, mine, theirs, mineEdit, note, writable, renderBlock = defaultBlock, onSaved, onCompareAgain, onCancel, saved }: NativeMergePanelProps) {
   const { run, busy, error } = useRunner();
   const [choices, setChoices] = useState<NativeMergeChoices>({});
   const [newer, setNewer] = useState<{ message: string; latest: number } | null>(null);
@@ -137,19 +142,23 @@ export function NativeMergePanel({ base, mine, theirs, mineEdit, note, writable,
   }, [merge]);
 
   const save = async () => {
-    if (!merge) return;
-    const result = nativeMergeEdits(merge, choices, mineEdit);
-    if ('missing' in result) return;
+    if (!merge || missing.length > 0) return;
     setNewer(null);
     setCopyRefusal(null);
     const fullNote = `Fusion d’un brouillon (à partir de la version ${base.version}) et de la version ${v}${note.trim() ? ` — ${note.trim()}` : ''}`.slice(0, 2000);
     // doc-h2 : la note de provenance est écrite par le service (« Fusion dans Project OS des versions A et B… ») ; seule la note
     // saisie est envoyée.
-    const request = saved
-      ? { documentId: theirs.documentId, baseVersion: saved.latest, sourceVersion: v, blocks: result.edits, merge: { other: saved.other, common: base.version }, ...(savedNote.trim() ? { note: savedNote.trim() } : {}) }
-      : { documentId: theirs.documentId, baseVersion: v, blocks: result.edits, note: fullNote };
     const done = await run(
-      () => call('documents.saveNativeVersion', request),
+      () => {
+        // natif-vues (CH-389) : la demande est construite dans `run` ; un bloc refusé par la demande (passage verrouillé sans rang,
+        // `draftEdit` ou `savedMergeEdit`) est dit à l'écran au lieu d'un rejet muet, et rien n'est écrit.
+        const result = nativeMergeEdits(merge, choices, mineEdit);
+        if ('missing' in result) throw new Error(`Reste ${result.missing.length} choix à faire : rien n’est choisi à votre place.`);
+        const request = saved
+          ? { documentId: theirs.documentId, baseVersion: saved.latest, sourceVersion: v, blocks: result.edits, merge: { other: saved.other, common: base.version }, ...(savedNote.trim() ? { note: savedNote.trim() } : {}) }
+          : { documentId: theirs.documentId, baseVersion: v, blocks: result.edits, note: fullNote };
+        return call('documents.saveNativeVersion', request);
+      },
       (r) =>
         saved
           ? `Version ${r.currentVersion} enregistrée : fusion des versions ${Math.min(v, saved.other)} et ${Math.max(v, saved.other)} (les versions précédentes sont conservées)`
@@ -359,120 +368,5 @@ function MergedTable({ p, words, theirs, choices, choose }: { p: Extract<NativeM
         </table>
       </div>
     </>
-  );
-}
-
-/* ------------------------------------------------------------------ doc-h2 : comparer deux versions quelconques */
-
-const COMPARE_LABEL = { same: 'Identique', changed: 'Modifié', added: 'Ajouté', removed: 'Retiré' } as const;
-
-/** Valeur absente : marqueur encore en place, montré « (à compléter) » (même règle que la lecture de l'éditeur, `NativeEditor.tsx`). */
-const isMarker = (b: { text: string; links: readonly { text: string; missing: boolean }[] }) => b.links.length === 1 && b.links[0]!.missing && b.links[0]!.text === b.text;
-
-/** Lecture d'un bloc (comparaison de deux versions de la page du document) : texte, mise en forme, tableau, passage verrouillé. */
-export function NativeBlockView({ block: b }: { block: NativeBlock }) {
-  // Titre et intertitre en gras, sans balise de titre : le plan des titres de la page reste celui de la page.
-  if (b.kind === 'title' || b.kind === 'heading') return <p className={b.kind === 'title' ? 'native-block-title' : 'native-block-heading'}><strong>{b.text}</strong></p>;
-  if (b.kind === 'field') return <p><strong>{b.label} :</strong> {isMarker(b) ? <span className="muted">(à compléter)</span> : b.text}</p>;
-  if (b.kind === 'text') return <p style={{ whiteSpace: 'pre-wrap' }}>{b.spans.length ? b.spans.map((s, n) => (s.kind === 'strong' ? <strong key={n}>{s.text}</strong> : s.kind === 'em' ? <em key={n}>{s.text}</em> : s.kind === 'u' ? <u key={n}>{s.text}</u> : <span key={n}>{s.text}</span>)) : <span className="muted">(paragraphe vide)</span>}</p>;
-  if (b.kind === 'table') {
-    return (
-      <div className="table-wrap">
-        <table className="table">
-          <thead><tr>{b.columns.map((c, n) => <th key={n} scope="col">{c}</th>)}</tr></thead>
-          <tbody>{b.rows.map((r, n) => <tr key={n}>{r.cells.map((c, m) => <td key={m}>{c}</td>)}</tr>)}</tbody>
-        </table>
-      </div>
-    );
-  }
-  if (b.kind !== 'locked') return null;
-  return (
-    <p className="muted small" data-locked="true">
-      <Badge tone="warning">Passage verrouillé</Badge> {b.reason} : {b.preview}
-    </p>
-  );
-}
-
-/**
- * doc-h2 : comparaison **en lecture seule** de deux versions quelconques d'un livrable (règle `compareNativeVersions`, la même que
- * « Comparer avec la version N-1 » de l'éditeur) : la plus ancienne est l'« avant ». Seuls les blocs qui diffèrent sont montrés ; un
- * tableau modifié l'est ligne par ligne. Rien n'est fusionné ni écrit.
- */
-export function NativeVersionsCompare({ before, after, onClose }: { before: NativeDocument; after: NativeDocument; onClose: () => void }) {
-  const unreadable = [before, after].find((d) => !d.editable);
-  const cmp = useMemo(() => (unreadable ? null : compareNativeVersions(before.blocks, after.blocks)), [before, after, unreadable]);
-  const headingId = `native-versions-compare-${after.documentId}`;
-  return (
-    <section className="documents-block" aria-labelledby={headingId} data-testid="native-versions-compare" data-compare-before={before.version} data-compare-after={after.version}>
-      <h4 id={headingId}>Comparer la version {before.version} et la version {after.version} (lecture seule)</h4>
-      {unreadable && (
-        <p className="banner banner-warning" role="alert" data-native-compare-refusal="true">
-          La version {unreadable.version} ne peut pas être lue en blocs : {unreadable.refusal} Comparez les deux versions dans l’éditeur du poste.
-        </p>
-      )}
-      {cmp && (
-        <>
-          <p className="small" role="status" data-testid="native-versions-compare-summary">
-            {plural(cmp.counts.changed, 'modifié', 'modifiés')} · {plural(cmp.counts.added, 'ajouté', 'ajoutés')} · {plural(cmp.counts.removed, 'retiré', 'retirés')} · {plural(cmp.counts.same, 'identique', 'identiques')} (non montrés)
-          </p>
-          {cmp.counts.same === cmp.pieces.length && <p className="muted small">Aucune différence entre les deux versions.</p>}
-          <ol style={{ listStyle: 'none', padding: 0 }}>
-            {cmp.pieces.map((p, i) =>
-              p.status === 'same' ? null : (
-                <li key={i} data-compare-status={p.status} style={{ margin: '0 0 12px' }}>
-                  <strong>{COMPARE_LABEL[p.status]}</strong>
-                  <span className="muted small"> {p.status === 'removed' ? `dans la version ${after.version} (était dans la version ${before.version})` : `dans la version ${after.version}`}</span>
-                  {p.status === 'changed' && p.rows ? (
-                    <VersionsCompareRows columns={(after.blocks[p.after] as Extract<NativeBlock, { kind: 'table' }>).columns} rows={p.rows} beforeVersion={before.version} afterVersion={after.version} />
-                  ) : p.status === 'changed' ? (
-                    <div className="native-compare-sides">
-                      <div data-compare-side="before"><span className="small muted">Version {before.version} (avant)</span><NativeBlockView block={before.blocks[p.before]!} /></div>
-                      <div data-compare-side="after"><span className="small muted">Version {after.version} (après)</span><NativeBlockView block={after.blocks[p.after]!} /></div>
-                    </div>
-                  ) : (
-                    <NativeBlockView block={p.status === 'added' ? after.blocks[p.after]! : before.blocks[p.before]!} />
-                  )}
-                </li>
-              ),
-            )}
-          </ol>
-        </>
-      )}
-      <div className="documents-actions">
-        <Button size="sm" variant="ghost" onClick={onClose}>Fermer la comparaison</Button>
-      </div>
-    </section>
-  );
-}
-
-function VersionsCompareRows({ columns, rows, beforeVersion, afterVersion }: { columns: readonly string[]; rows: readonly NativeCompareRow[]; beforeVersion: number; afterVersion: number }) {
-  return (
-    <div className="table-wrap">
-      <table className="table">
-        <thead>
-          <tr>
-            <th scope="col">État</th>
-            {columns.map((c, n) => <th key={n} scope="col">{c}</th>)}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r, n) => (
-            <tr key={n} data-compare-row={r.status}>
-              <td>{COMPARE_LABEL[r.status]}</td>
-              {(r.after ?? r.before ?? []).map((_, m) => {
-                const was = r.before?.[m];
-                const now = r.after?.[m];
-                if (r.status !== 'changed' || was === now) return <td key={m}>{now ?? was}</td>;
-                return (
-                  <td key={m}>
-                    <del title={`Version ${beforeVersion}`}>{was}</del> <ins title={`Version ${afterVersion}`}>{now}</ins>
-                  </td>
-                );
-              })}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
   );
 }
