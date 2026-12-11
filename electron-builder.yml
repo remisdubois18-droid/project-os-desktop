@@ -71,6 +71,14 @@ extraResources:
       - probes/firebird.odb
   - from: scripts/odb/project_os_odb.py
     to: odb/project_os_odb.py
+  # Dictionnaires du correcteur (SEC-03) : livrés pour qu'aucun ne soit téléchargé depuis Google (provenance : NOTICE.txt).
+  - from: resources/dictionaries
+    to: dictionaries
+    filter:
+      - fr-FR-3-0.bdic
+      - en-US-10-1.bdic
+      - NOTICE.txt
+      - LICENSES-hunspell_dictionaries.txt
 # Aucune publication ni fichier de mise à jour (latest.yml) : pas de mise à jour automatique (aucune dépendance à un
 # serveur). La construction ne dépend donc plus des métadonnées git (copie de travail liée, archive ZIP des sources).
 publish: null

@@ -1,0 +1,17 @@
+Project OS — dictionnaires du correcteur orthographique (resources/dictionaries)
+
+Embarqués pour que le correcteur fonctionne sans aucune connexion sortante (constat d'audit SEC-03 du 2026-12-11) :
+sans eux, Chromium télécharge les dictionnaires depuis redirector.gvt1.com (Google) au premier lancement.
+
+Provenance : archive officielle « hunspell_dictionaries.zip » publiée avec Electron v44.10.2
+  https://github.com/electron/electron/releases/download/v44.10.2/hunspell_dictionaries.zip
+  sha256 de l'archive : 4c212661fd031c1da343427739aef15df8a6ea404ed4f1c9362a703fa6d466bc
+Fichiers repris sans modification :
+  fr-FR-3-0.bdic  sha256 6cffc13b549c33d44180a3a7b13943fe0eadfbe80bcdbccc76f67c55c2012968
+  en-US-10-1.bdic sha256 a075b01d9b015c616511a9e87da77da3d9881621db32f584e4606ddabf1c1100
+Ce sont les dictionnaires Hunspell de Chromium (dépôt chromium/deps/hunspell_dictionaries) convertis au format .bdic :
+  - fr-FR : dictionnaire français de Dicollecte (Grammalecte) — MPL-2.0 ;
+  - en-US : dictionnaire anglais américain issu de SCOWL — licence permissive SCOWL (type BSD/MIT).
+Textes des licences de l'archive : LICENSES-hunspell_dictionaries.txt (copie du fichier LICENSE de l'archive).
+Les fichiers sont redistribués tels quels ; la MPL-2.0 n'impose rien au reste de l'application (copyleft limité aux
+fichiers couverts). Détail et revue : docs/DEPENDENCIES.md, section « Dictionnaires du correcteur ».
