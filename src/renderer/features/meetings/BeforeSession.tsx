@@ -1,6 +1,8 @@
 /**
  * « Avant la séance » (mandat D-288, tranche r3-avant ; RD-1a, RD-1b ; UC-29) : préparer la séance à un seul endroit.
  *
+ * - **Horaire** (mandat D-288, heures, L2bis-A4) : heure de début et de fin, facultatives (sans elles : journée entière) ; une fin
+ *   qui n'est pas après le début est refusée par l'écran, en le disant, avant tout envoi. Le fuseau est celui du poste.
  * - **Modalité et lien d'accès** (RD-1a) : En salle, À distance, Hybride ; lien Teams, Zoom ou Meet collé, jugé par la règle unique
  *   des liens (`meetingAccessLink` → `safeRichLink`). **Ouvrir le lien** passe par `shell.openExternal` : le processus principal
  *   rejuge l'adresse et demande confirmation. **Copier le lien** passe par le processus principal (`shell.copySecret` : le moteur de
@@ -18,6 +20,9 @@
 import { Fragment, useState, type FormEvent, type ReactNode } from 'react';
 import {
   MEETING_ACCESS_LINK_REFUSAL,
+  MEETING_HOURS_ORDER_REFUSAL,
+  meetingHoursLabel,
+  type MeetingHours,
   MEETING_MODALITIES,
   MEETING_MODALITY_LABELS,
   meetingAccessLink,
@@ -197,6 +202,103 @@ function AccessEditor({ detail }: { detail: MeetingDetail }) {
   );
 }
 
+/* ------------------------------------------------------------------ Horaire (mandat D-288, heures, L2bis-A4) */
+
+export const HOURS_TEXTS = {
+  title: 'Horaire',
+  allDay: 'Journée entière : aucune heure de début ni de fin.',
+  edit: 'Modifier l’horaire',
+  saved: 'Horaire enregistré',
+  both: 'Indiquez l’heure de début et l’heure de fin, ou aucune des deux (journée entière).',
+  hint: 'Facultatif. L’agenda exporté reprend ces heures, dans le fuseau de ce poste.',
+} as const;
+
+/** Fuseau du poste, lu par le système (jamais supposé) ; sert seulement à dire qu'une réunion a été réglée dans un autre fuseau. */
+export function stationZone(): string {
+  return Intl.DateTimeFormat().resolvedOptions().timeZone;
+}
+
+/** Heures saisies : aucune → `null` ; une seule → demandée ; fin pas après le début → refusée (même texte que la partie locale). */
+export function hoursProblem(start: string, end: string): string | null {
+  if (!start && !end) return null;
+  if (!start || !end) return HOURS_TEXTS.both;
+  return end > start ? null : MEETING_HOURS_ORDER_REFUSAL;
+}
+
+/** Heures à envoyer (`null` : journée entière), ou `undefined` si la saisie est refusée. */
+export function hoursToSend(start: string, end: string): { start: string; end: string } | null | undefined {
+  if (hoursProblem(start, end)) return undefined;
+  return start && end ? { start, end } : null;
+}
+
+/** Libellé de l'horaire d'une réunion (« 14 h 00 – 15 h 30 », ou « Journée entière »). */
+export function hoursText(h: MeetingHours | null | undefined): string {
+  return meetingHoursLabel(h, stationZone());
+}
+
+/** Champs « Début » et « Fin » (dialogue « Planifier une réunion » et « Avant la séance »). */
+export function HoursFields({ idPrefix, start, end, onStart, onEnd, problem }: { idPrefix: string; start: string; end: string; onStart: (v: string) => void; onEnd: (v: string) => void; problem: string | null }) {
+  return (
+    <div className="form-field" data-hours-fields>
+      <span className="before-session-row">
+        <label htmlFor={`${idPrefix}-start`}>Heure de début</label>
+        <input id={`${idPrefix}-start`} type="time" value={start} onChange={(e) => onStart(e.target.value)} aria-invalid={problem ? true : undefined} aria-describedby={`${idPrefix}-hours-hint`} />
+        <label htmlFor={`${idPrefix}-end`}>Heure de fin</label>
+        <input id={`${idPrefix}-end`} type="time" value={end} onChange={(e) => onEnd(e.target.value)} aria-invalid={problem ? true : undefined} aria-describedby={`${idPrefix}-hours-hint`} />
+      </span>
+      <p id={`${idPrefix}-hours-hint`} className={problem ? 'small before-session-problem' : 'small muted'} role={problem ? 'alert' : undefined} data-hours-problem={problem ? true : undefined}>
+        {problem ?? HOURS_TEXTS.hint}
+      </p>
+    </div>
+  );
+}
+
+function HoursEditor({ detail }: { detail: MeetingDetail }) {
+  const [editing, setEditing] = useState(false);
+  const [start, setStart] = useState(detail.hours?.start ?? '');
+  const [end, setEnd] = useState(detail.hours?.end ?? '');
+  const { run, error, busy } = useRunner();
+  const problem = hoursProblem(start, end);
+  const begin = () => {
+    setStart(detail.hours?.start ?? '');
+    setEnd(detail.hours?.end ?? '');
+    setEditing(true);
+  };
+  const save = async (e: FormEvent) => {
+    e.preventDefault();
+    const hours = hoursToSend(start, end);
+    if (hours === undefined) return;
+    const done = await run(() => call('meetings.setAccess', { meetingId: detail.meeting.id, modality: detail.modality ?? null, accessLink: detail.accessLink ?? null, hours }), HOURS_TEXTS.saved);
+    if (done) setEditing(false);
+  };
+  return (
+    <div data-before-hours={detail.hours ? `${detail.hours.start}-${detail.hours.end}` : 'all-day'}>
+      <p className="small" data-hours-line>
+        {detail.hours ? hoursText(detail.hours) : HOURS_TEXTS.allDay}
+      </p>
+      {detail.editable.content &&
+        (editing ? (
+          <form onSubmit={save} data-before-hours-form>
+            <HoursFields idPrefix={`before-${detail.meeting.id}`} start={start} end={end} onStart={setStart} onEnd={setEnd} problem={problem} />
+            <ErrorBanner error={error} />
+            <div className="before-session-row">
+              <Button size="sm" variant="primary" type="submit" disabled={busy || !!problem}>
+                Enregistrer
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>
+                Annuler
+              </Button>
+            </div>
+          </form>
+        ) : (
+          <Button size="sm" onClick={begin} data-before-hours-edit>
+            {HOURS_TEXTS.edit}
+          </Button>
+        ))}
+    </div>
+  );
+}
+
 /* ------------------------------------------------------------------ Plateforme de l'hôte (mandat D-288, ti-invitation ; TI-Autre, TI-5) */
 
 export const HOST_TEXTS = {
@@ -346,6 +448,9 @@ export function BeforeSessionView({ detail, source, panels }: { detail: MeetingD
     <section className="meetings-block before-session" aria-labelledby={`before-${detail.meeting.id}-h`} data-before-session>
       <h3 id={`before-${detail.meeting.id}-h`}>{BEFORE_SESSION_TEXTS.title}</h3>
       <p className="small muted">{BEFORE_SESSION_TEXTS.intro}</p>
+
+      <h4>{HOURS_TEXTS.title}</h4>
+      <HoursEditor key={detail.hours ? `${detail.hours.start}|${detail.hours.end}|${detail.hours.timeZone}` : 'all-day'} detail={detail} />
 
       <h4>Modalité et lien d’accès</h4>
       <AccessEditor key={`${detail.modality ?? ''}|${detail.accessLink ?? ''}`} detail={detail} />
