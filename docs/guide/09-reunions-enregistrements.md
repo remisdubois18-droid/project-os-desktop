@@ -53,10 +53,14 @@ n’est forcée ; les noms des onglets eux-mêmes sont inchangés.
    enregistrez-la depuis votre messagerie (fichier `.ics`), puis **Importer une invitation (.ics)…** : l’objet, la date, la
    modalité « À distance » et le lien d’accès sont repris dans le dialogue, avec la plateforme reconnue d’après le lien
    (« Plateforme reconnue d’après le lien : Microsoft Teams. »). Vérifiez, puis **Planifier**. L’heure de l’invitation est
-   reprise dans la description de la réunion (« Heure de l’invitation : 14:00 (fuseau …). »). Un fichier qui n’est pas une
+   reprise dans la description de la réunion (« Heure de l’invitation : 14:00 (fuseau …). ») ; une heure écrite en temps
+   universel (UTC) est convertie à l’heure de votre poste, et la date suit (une réunion à 23 h 30 UTC passe au lendemain à
+   Paris) ; une heure écrite avec un fuseau nommé est reprise telle quelle. Le lien est cherché dans les champs prévus pour
+   lui, puis dans le texte de l’invitation, où seul un lien de Teams, Zoom, Meet ou Webex est pris (jamais un lien d’aide).
+   Un fichier qui n’est pas une
    invitation, trop gros (plus de 512 Kio), qui annule la réunion ou qui en contient plusieurs est refusé, et rien n’est
    repris ; un lien autre que `https://` ou `http://` est écarté. Une réunion récurrente : seule la première date est
-   reprise. Project OS n’écrit rien chez le partenaire.
+   reprise (l’invitation de la série, pas celle d’une séance déplacée). Project OS n’écrit rien chez le partenaire.
 3. L’application propose des éléments réels du projet : actions ouvertes, en retard ou à échéance proche, décisions à
    instruire, suites de la réunion précédente. Le bouton **Ajouter à l’ordre du jour**, en face d’un élément (par exemple A-1), le reprend.
 4. Ajoutez vos propres points avec **Nouveau point** puis **Ajouter le point** ; réordonnez-les avec les boutons

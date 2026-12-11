@@ -28,6 +28,7 @@ import { BUILTIN_METHODS } from '../../src/core/methods/builtin';
 
 const fixture = (name: string) => readFileSync(join(__dirname, '..', 'fixtures', 'mandat-ti-invitation', name), 'utf8');
 const TEAMS = 'https://teams.microsoft.com/l/meetup-join/19%3ameeting_COPILFICTIF%40thread.v2/0?context=fictif';
+const PARIS = { timeZone: 'Europe/Paris' };
 
 describe('lecteur iCalendar : champs de lien (ajout seul)', () => {
   it('lit X-MICROSOFT-SKYPETEAMSMEETINGURL, LOCATION, URL et CONFERENCE ; les autres champs inchangés', () => {
@@ -97,8 +98,8 @@ describe('invitation lue (TI-0, partie .ics)', () => {
   });
 
   it('Zoom par LOCATION, Meet par CONFERENCE (préféré à URL), autre plateforme par URL, journée entière', () => {
-    const zoom = readInvitation(fixture('zoom.ics'));
-    expect(zoom.ok && [zoom.invitation.platform, zoom.invitation.time, zoom.invitation.timeZone]).toEqual(['zoom', '09:00', 'UTC']);
+    const zoom = readInvitation(fixture('zoom.ics'), undefined, PARIS);
+    expect(zoom.ok && [zoom.invitation.platform, zoom.invitation.date, zoom.invitation.time, zoom.invitation.timeZone, zoom.invitation.fromUtc]).toEqual(['zoom', '2027-01-15', '10:00', null, true]);
     const meet = readInvitation(fixture('meet.ics'));
     expect(meet.ok && [meet.invitation.accessLink, meet.invitation.platform]).toEqual(['https://meet.google.com/abc-defg-hij', 'meet']);
     const other = readInvitation(fixture('autre.ics'));
@@ -147,6 +148,51 @@ describe('invitation lue (TI-0, partie .ics)', () => {
     expect(r.ok && r.invitation.problems).toEqual([INVITATION_REFUSALS.titleCut, INVITATION_REFUSALS.recurring]);
     const c = readInvitation('BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:c\r\nSUMMARY:CO\u0007PIL\\n suite\r\nDTSTART:20270112T140000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n');
     expect(c.ok && c.invitation.title).toBe('COPIL suite');
+  });
+});
+
+describe('relance 1 : heure UTC, exceptions de récurrence, liens dans DESCRIPTION et X-GOOGLE-CONFERENCE', () => {
+  it('heure UTC convertie vers l’heure du poste, y compris près de minuit (jour suivant)', () => {
+    const r = readInvitation(fixture('teams-description.ics'), undefined, PARIS);
+    expect(r.ok && [r.invitation.date, r.invitation.time, r.invitation.timeZone, r.invitation.fromUtc]).toEqual(['2027-01-15', '00:30', null, true]);
+    expect(r.ok && invitationTimeSentence(r.invitation)).toBe('Heure de l’invitation : 00:30 (heure du poste, convertie depuis UTC).');
+    const ny = readInvitation(fixture('teams-description.ics'), undefined, { timeZone: 'America/New_York' });
+    expect(ny.ok && [ny.invitation.date, ny.invitation.time]).toEqual(['2027-01-14', '18:30']);
+    // Heure avec fuseau nommé : gardée telle qu'écrite (aucune conversion).
+    const t = readInvitation(fixture('teams.ics'), undefined, { timeZone: 'America/New_York' });
+    expect(t.ok && [t.invitation.date, t.invitation.time, t.invitation.fromUtc]).toEqual(['2027-01-12', '14:00', false]);
+  });
+
+  it('série avec une exception (même UID, RECURRENCE-ID écrit avant) : l’événement principal est repris', () => {
+    const r = readInvitation(fixture('serie-exception.ics'), undefined, PARIS);
+    expect(r.ok && [r.invitation.title, r.invitation.date, r.invitation.time, r.invitation.platform]).toEqual(['Point hebdomadaire', '2027-02-02', '10:00', 'teams']);
+    expect(r.ok && r.invitation.problems).toEqual([INVITATION_REFUSALS.recurring]);
+    const parsed = parseIcs(fixture('serie-exception.ics')).events;
+    expect(parsed.map((e) => [e.summary, e.recurrenceId ?? null])).toEqual([['Point hebdomadaire', null]]);
+  });
+
+  it('lien Teams écrit seulement dans DESCRIPTION : repris, de préférence à URL et à un lien d’aide', () => {
+    const r = readInvitation(fixture('teams-description.ics'), undefined, PARIS);
+    expect(r.ok && [r.invitation.accessLink, r.invitation.platform]).toEqual(['https://teams.microsoft.com/l/meetup-join/19%3ameeting_COTECHFICTIF%40thread.v2/0?context=fictif', 'teams']);
+  });
+
+  it('Google Agenda : X-GOOGLE-CONFERENCE lu ; le lien d’aide de la description n’est pas pris', () => {
+    expect(parseIcs(fixture('google-agenda.ics')).events[0]!.googleConference).toBe('https://meet.google.com/xyz-abcd-efg');
+    const r = readInvitation(fixture('google-agenda.ics'), undefined, PARIS);
+    expect(r.ok && [r.invitation.title, r.invitation.accessLink, r.invitation.platform, r.invitation.time]).toEqual(['Point d’étape du lot 3', 'https://meet.google.com/xyz-abcd-efg', 'meet', '10:00']);
+    // Lien écrit seulement en X-GOOGLE-CONFERENCE (description sans lien) : repris.
+    const only = readInvitation(fixture('google-agenda.ics').replace(/^DESCRIPTION:.*\r\n/m, ''), undefined, PARIS);
+    expect(only.ok && only.invitation.accessLink).toBe('https://meet.google.com/xyz-abcd-efg');
+  });
+
+  it('DESCRIPTION : seuls les liens d’une plateforme reconnue (domaine exact) sont pris', () => {
+    const ev = (desc: string) => `BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:d\r\nSUMMARY:Revue\r\nDTSTART;VALUE=DATE:20270125\r\nDESCRIPTION:${desc}\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n`;
+    const other = readInvitation(ev('Lien : https://visio.partenaire.example.invalid/salle'));
+    expect(other.ok && [other.invitation.accessLink, other.invitation.problems]).toEqual([null, []]);
+    const trap = readInvitation(ev('Lien : https://teams.microsoft.com.piege.example.invalid/x'));
+    expect(trap.ok && trap.invitation.accessLink).toBeNull();
+    const zoom = readInvitation(ev('Rejoindre Zoom : https://partenaire.zoom.us/j/0000000000.'));
+    expect(zoom.ok && [zoom.invitation.accessLink, zoom.invitation.platform]).toEqual(['https://partenaire.zoom.us/j/0000000000', 'zoom']);
   });
 });
 

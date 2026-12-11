@@ -105,12 +105,14 @@ export const INVITATION_REFUSALS = {
 
 export interface MeetingInvitation {
   title: string;
-  /** Jour de début (AAAA-MM-JJ) tel qu'écrit. */
+  /** Jour de début (AAAA-MM-JJ) : tel qu'écrit, ou jour du poste pour une heure écrite en UTC (`fromUtc`). */
   date: string;
-  /** Heure de début (HH:MM) telle qu'écrite ; `null` pour une journée entière. */
+  /** Heure de début (HH:MM) : telle qu'écrite, ou heure du poste pour une heure en UTC ; `null` pour une journée entière. */
   time: string | null;
-  /** Fuseau écrit (`TZID`, `UTC`), `null` pour une heure flottante. */
+  /** Fuseau écrit (`TZID`) ; `null` pour une heure flottante ou convertie depuis UTC. */
   timeZone: string | null;
+  /** Vrai si l'heure était écrite en UTC (`…Z`) et a été convertie vers l'heure du poste (relance 1). */
+  fromUtc: boolean;
   /** Lien d'accès gardé (forme normalisée de la règle unique), `null` sans lien permis. */
   accessLink: string | null;
   platform: MeetingPlatform | null;
@@ -123,18 +125,44 @@ export type InvitationRead = { ok: true; invitation: MeetingInvitation } | { ok:
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/g;
 const URL_IN_TEXT = /https?:\/\/[^\s<>"]+/i;
 
-/** Liens candidats, dans l'ordre de préférence : Teams d'Outlook, CONFERENCE, URL, puis une adresse écrite dans LOCATION. */
+const trimPunctuation = (u: string) => u.replace(/[.,;:!?)\]}'’»]+$/, '');
+const recognized = (link: string) => {
+  const p = meetingPlatform(link);
+  return p !== null && p !== 'other';
+};
+
+/**
+ * Liens candidats, dans l'ordre de préférence : Teams d'Outlook, `CONFERENCE`, `X-GOOGLE-CONFERENCE`, `URL`, une adresse écrite dans
+ * `LOCATION` ; puis, dans `DESCRIPTION` (Teams hors Outlook, Google Agenda), **seulement** les adresses d'une plateforme reconnue
+ * (domaine exact) : un lien d'aide ou de désinscription du texte n'est jamais pris.
+ */
 function candidates(e: ParsedEvent): string[] {
   // Ponctuation de fin retirée (« https://…/123, Salle B ») : elle appartient à la phrase, pas au lien.
-  const fromLocation = e.location ? URL_IN_TEXT.exec(e.location)?.[0]?.replace(/[.,;:!?)\]}'’»]+$/, '') : undefined;
-  return [e.teamsMeetingUrl, ...(e.conference ?? []), e.url, fromLocation].filter((x): x is string => !!x && x.trim() !== '');
+  const fromLocation = e.location ? URL_IN_TEXT.exec(e.location)?.[0] : undefined;
+  const fromDescription = [...e.description.matchAll(new RegExp(URL_IN_TEXT.source, 'gi'))].map((m) => trimPunctuation(m[0])).filter(recognized);
+  return [e.teamsMeetingUrl, ...(e.conference ?? []), e.googleConference, e.url, fromLocation && trimPunctuation(fromLocation), ...fromDescription].filter(
+    (x): x is string => !!x && x.trim() !== '',
+  );
+}
+
+/** Jour et heure du poste (ou du fuseau donné, essais) d'une heure écrite en UTC. */
+function utcToLocal(date: string, time: string, timeZone: string | undefined): { date: string; time: string } {
+  const [y, mo, d] = date.split('-').map(Number) as [number, number, number];
+  const [h, mi, sec] = time.split(':').map(Number) as [number, number, number?];
+  const at = new Date(Date.UTC(y, mo - 1, d, h, mi, sec ?? 0));
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-GB', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+      .formatToParts(at)
+      .map((p) => [p.type, p.value]),
+  ) as Record<string, string>;
+  return { date: `${parts.year}-${parts.month}-${parts.day}`, time: `${parts.hour}:${parts.minute}` };
 }
 
 /**
  * Invitation `.ics` d'une seule réunion. `byteLength` : taille du fichier quand elle est connue avant lecture (sinon, celle du
  * texte en UTF-8). Aucune adresse n'est suivie.
  */
-export function readInvitation(text: string, byteLength?: number): InvitationRead {
+export function readInvitation(text: string, byteLength?: number, options: { timeZone?: string } = {}): InvitationRead {
   const size = byteLength ?? new TextEncoder().encode(text).length;
   if (size > INVITATION_MAX_BYTES) return { ok: false, refusal: INVITATION_REFUSALS.tooLarge };
   const first = text.replace(/^\uFEFF/, '').slice(0, ICS_MAX_LINE).split(/\r?\n/).find((l) => l.trim() !== '') ?? '';
@@ -154,25 +182,29 @@ export function readInvitation(text: string, byteLength?: number): InvitationRea
     title = title.slice(0, INVITATION_TITLE_MAX).trimEnd();
     problems.push(INVITATION_REFUSALS.titleCut);
   }
-  let accessLink: string | null = null;
+  // Liens jugés par la règle unique ; le premier d'une plateforme reconnue l'emporte, sinon le premier gardé.
+  const accepted: string[] = [];
   let dropped = false;
   for (const raw of candidates(e)) {
     const judged = meetingAccessLink(raw.trim());
-    if (judged) {
-      accessLink = judged.href;
-      break;
-    }
-    dropped = true;
+    if (judged) accepted.push(judged.href);
+    else dropped = true;
   }
+  const accessLink = accepted.find(recognized) ?? accepted[0] ?? null;
   if (dropped && !accessLink) problems.push(INVITATION_REFUSALS.linkDropped);
   if (e.recurring) problems.push(INVITATION_REFUSALS.recurring);
-  return { ok: true, invitation: { title, date: e.date, time: e.time ? e.time.slice(0, 5) : null, timeZone: e.timeZone, accessLink, platform: meetingPlatform(accessLink), problems } };
+  const fromUtc = e.timeZone === 'UTC' && e.time !== null;
+  const when = fromUtc ? utcToLocal(e.date, e.time!, options.timeZone) : { date: e.date, time: e.time ? e.time.slice(0, 5) : null };
+  return {
+    ok: true,
+    invitation: { title, date: when.date, time: when.time, timeZone: fromUtc ? null : e.timeZone, fromUtc, accessLink, platform: meetingPlatform(accessLink), problems },
+  };
 }
 
 /** Phrase reprise dans la description de la réunion (aucun champ d'heure dans la fiche) ; `null` pour une journée entière. */
-export function invitationTimeSentence(inv: Pick<MeetingInvitation, 'time' | 'timeZone'>): string | null {
+export function invitationTimeSentence(inv: Pick<MeetingInvitation, 'time' | 'timeZone' | 'fromUtc'>): string | null {
   if (!inv.time) return null;
-  return `Heure de l’invitation : ${inv.time}${inv.timeZone ? ` (fuseau ${inv.timeZone})` : ''}.`;
+  return `Heure de l’invitation : ${inv.time}${inv.fromUtc ? ' (heure du poste, convertie depuis UTC)' : inv.timeZone ? ` (fuseau ${inv.timeZone})` : ''}.`;
 }
 
 /* ------------------------------------------------------------------ Message à copier pour l'hôte (TI-5) */

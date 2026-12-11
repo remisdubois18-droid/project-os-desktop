@@ -22,6 +22,8 @@ const itemSource = (i: ItemLike) => ({ id: i.id, ref: i.ref, typeKey: i.typeKey,
 export function minutesSourceSnapshot(input: MinutesInput): unknown {
   return {
     ...(input.mode && input.mode !== 'notes' ? { minutesMode: input.mode } : {}),
+    // Mandat D-288, ti-invitation (TI-5) : écrit seulement s'il est vrai (les empreintes des autres réunions ne changent pas).
+    ...(input.withoutSpokenSource ? { withoutSpokenSource: true } : {}),
     ...(input.mode === 'transcription' && input.spoken
       ? {
           spoken: {
