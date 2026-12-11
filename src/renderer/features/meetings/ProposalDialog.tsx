@@ -1,10 +1,15 @@
 /**
- * Proposer une action ou une décision depuis une note de réunion (source = la réunion, extrait = la note).
+ * Proposer une action, une décision ou une exigence (rôle « Exigences » déclaré par la méthode) depuis une note de réunion
+ * (source = la réunion, extrait = la note).
  * Les alertes de doublon ou de contradiction sont affichées pendant la saisie, sans bloquer.
+ * Mandat D-288, atelier (S16), ajout : `origin` (facultatif) pour une source autre qu'une note, comme la synthèse d'un sondage de
+ * la réunion : libellé de l'extrait et natures proposables restreintes. Absent : rendu et comportement inchangés.
+ * Tranche atelier-exigence : `origin.natures` (action, décision, exigence) remplace `origin.traits`.
  */
 import { useEffect, useState, type FormEvent } from 'react';
 import type { ProposalAlert } from '../../../core/contracts/api/meetings';
 import type { FieldValue } from '../../../core/contracts/entities';
+import type { ProposalNature } from '../../../core/meetings/proposable';
 import { call } from '../../api/client';
 import { FieldInput } from '../../components/FieldInput';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
@@ -19,6 +24,7 @@ export function ProposalDialog({
   agendaId,
   sourceLabel,
   excerpt,
+  origin,
   onClose,
 }: {
   ctx: ProjectContext;
@@ -26,9 +32,11 @@ export function ProposalDialog({
   agendaId?: string | undefined;
   sourceLabel: string;
   excerpt: string;
+  /** Source autre qu'une note de réunion : libellé de l'extrait, natures proposées (action, décision, exigence). */
+  origin?: { excerptLabel: string; natures: readonly ProposalNature[] } | undefined;
   onClose: () => void;
 }) {
-  const types = proposableTypes(ctx.method.definition);
+  const types = proposableTypes(ctx.method.definition, origin?.natures);
   const [typeKey, setTypeKey] = useState(types[0]?.key ?? '');
   const [title, setTitle] = useState('');
   const [values, setValues] = useState<Record<string, FieldValue>>({});
@@ -127,7 +135,7 @@ export function ProposalDialog({
             ))}
           </div>
         )}
-        <FormField label="Extrait source (note de réunion)" htmlFor="meetings-prop-excerpt" hint="Conservé avec la proposition pour vérifier son origine.">
+        <FormField label={origin?.excerptLabel ?? 'Extrait source (note de réunion)'} htmlFor="meetings-prop-excerpt" hint="Conservé avec la proposition pour vérifier son origine.">
           <textarea id="meetings-prop-excerpt" rows={3} value={source} onChange={(e) => setSource(e.target.value)} />
         </FormField>
       </form>

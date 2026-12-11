@@ -67,10 +67,10 @@ const FROZEN: Record<string, string> = {
   'pret.cinq_temps@2.3.0': 'd4a8f4d7f143c0796b35bf08c27db3478fa9750f7d280bf6558832f90e414597',
   'pret.iterations_courtes@2.3.0': '6306b718b66f53fc934ccfefeb4109718fa3f802a43a1cd845ddacb55f3604e8',
   'pret.flux@2.3.0': '89f0af8cb5860d3ac278e2d1cccebfea3762ab1f8d06cfc1c82487c943c597bb',
-  'pret.cycle_v@2.3.0': 'dda28bdda9a757e3b987292b8abb4f562c3a989eb3c0d8c59294a3cde24689f2',
+  'pret.cycle_v@2.3.0': '5ffd30b2c894b6a28b09b20d794b2d430b3768d1d9cb4bbf8a3c7db7305645c5',
   'pret.services@2.3.0': '4a4b87403cdabdca532aded4504661aaf308d23021589e85115d733441899d5b',
   'pret.agile@1.3.0': 'ed28945bc83206489a5db7270b336761c9b10be3200628d49fd6793b922cc6fa',
-  'pret.agilepm@1.3.0': 'bdff708bcc54e2d62e96d39a2731e1d33f16c36ffbc4aeac8ee388b3e38be0b2',
+  'pret.agilepm@1.3.0': '66f827dbdd2b5d6c9789510e0e6fef35f89579d85cc1c4d4f503dc45b986ff6f',
   'pret.safe@1.3.0': '6ef7aa9871e498a9aaf282b0e6fcc0605d2f54219ae96e8a890af9875ce273d9',
   'pret.hybride@1.3.0': '345421afbaaa0ee5cd14f6c292b41f4362cb338089fb544f2e6780ab05bff930',
 };

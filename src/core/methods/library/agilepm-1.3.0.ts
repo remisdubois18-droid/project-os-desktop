@@ -777,7 +777,8 @@ export const agilepm_1_3_0: MethodDefinitionV2 = {
         { key: 'atelier', typeKey: 'reunion', title: 'Atelier des exigences', meetingType: 'atelier' },
       ],
     },
-    // D-294 : rôle « réserves » seulement (ni exigences, ni cas de test, ni campagnes, ni matrice).
-    quality: { reserves: { typeKey: 'reserve' } },
+    // D-294 : rôle « réserves ». Mandat D-288, tranche atelier-exigence (accord du propriétaire du 2026-12-10, rien n'étant encore
+    // en usage) : rôle « Exigences » déclaré, pour qu'une réunion puisse proposer une exigence. Ni cas de test, ni campagnes, ni matrice.
+    quality: { requirements: { typeKey: 'exigence' }, reserves: { typeKey: 'reserve' } },
   },
 };
