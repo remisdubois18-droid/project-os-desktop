@@ -587,6 +587,8 @@ appliqué, à confirmer à l'occasion.
 | suites-cr | Noter l'adresse d'un participant et l'ajouter aux destinataires ; lire au compte rendu qu'une réserve a été levée ; corriger un compte rendu passé sans changer l'état de ce jour-là | M |
 | x-c-titre | Remplacer un outil connecté sans doublon : premier échange rapproché par le titre | S |
 
+**Intégration de la vague 12** (2026-12-11) : deux fils partis de `8d48dfaa6`. x-c-titre : moment C « prête avec corrections », relance 1 (premier échange seul, refus ligne par ligne, fiche « suivi aujourd'hui par … », D-311 Q10). suites-cr : moment C « prête avec corrections », relance 1 (levée rattachée à sa réunion, « Reprendre l'état d'aujourd'hui », V3, export anonymisé réel) ; relance 2 après D-311 Q11 (état reconstitué au jour de la réunion depuis l'historique, trous dits en mots), relue « prête avec corrections » ; relance 3 (titre, champs et suppression reconstitués, éléments créés en séance, essais de l'ordre et des bornes). Empreinte `meetings.0011_participant_email_day_items` posée ; CONTRACTS § 8 (meetings, connectors) ; guides 09 et 12.
+
 ### Vague 11 : inscrite le 2026-12-11 (CH-385 à CH-391)
 
 | Tranche | Geste du chef de projet | Taille |
