@@ -16,8 +16,10 @@ test('dictionnaires livrés en place, langues fixées, faute française reconnue
   const s = sandbox();
   const { app, page } = await launch(s);
   try {
-    expect(existsSync(join(s.userData, 'Dictionaries', 'fr-FR-3-0.bdic'))).toBe(true);
-    expect(existsSync(join(s.userData, 'Dictionaries', 'en-US-10-1.bdic'))).toBe(true);
+    // Dossier des réglages réel (en empaqueté, celui du profil simulé, CH-88).
+    const userData = await app.evaluate(({ app: a }) => a.getPath('userData'));
+    expect(existsSync(join(userData, 'Dictionaries', 'fr-FR-3-0.bdic'))).toBe(true);
+    expect(existsSync(join(userData, 'Dictionaries', 'en-US-10-1.bdic'))).toBe(true);
     const languages = await app.evaluate(({ session }) => session.defaultSession.getSpellCheckerLanguages());
     expect(languages).toEqual(['fr', 'en-US']);
 
@@ -30,10 +32,12 @@ test('dictionnaires livrés en place, langues fixées, faute française reconnue
       });
     });
     await page.evaluate(() => {
-      const area = document.createElement('textarea');
+      type El = { id: string; style: { cssText: string } };
+      const doc = (globalThis as unknown as { document: { createElement(t: string): El; body: { appendChild(e: El): void } } }).document;
+      const area = doc.createElement('textarea');
       area.id = 'pos-spell-probe';
       area.style.cssText = 'position:fixed;top:10px;left:10px;width:400px;height:80px;z-index:99999';
-      document.body.appendChild(area);
+      doc.body.appendChild(area);
     });
     const area = page.locator('#pos-spell-probe');
     await area.click();

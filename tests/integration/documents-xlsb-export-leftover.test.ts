@@ -58,13 +58,13 @@ import * as xlsb from '../../src/backend/modules/documents/xlsb';
 import { exportXlsbValues, XLSB_WARNINGS, type XlsbPort } from '../../src/backend/modules/documents/xlsb';
 import * as exportTarget from '../../src/backend/util/export-target';
 import { removeTreeSync } from '../../src/backend/util/files';
-import { runExternal } from '../../src/backend/util/external-process';
+import { runNodeModule } from '../../src/backend/util/node-process';
 import { PosError } from '../../src/core/contracts/errors';
 import { NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 const root = mkdtempSync(join(tmpdir(), 'xlsb-export-leftover-')), component = join(root, 'component');
-const port: XlsbPort = { componentDirectory: component, executable: process.execPath, run: runExternal, tempRoot: root };
+const port: XlsbPort = { componentDirectory: component, run: (options) => runNodeModule(options), tempRoot: root };
 const leftovers = () => readdirSync(root).filter((name) => name.startsWith('project-os-xlsb-'));
 const LEFTOVER = 'Le dossier de travail temporaire n’a pas pu être supprimé : il contient une copie du classeur, supprimez-le (';
 beforeAll(() => { execFileSync(process.execPath, ['scripts/sheetjs/prepare.mjs', component]); });
