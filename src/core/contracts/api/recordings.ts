@@ -348,6 +348,8 @@ export interface TranscriptSummary {
   partialUntilMs?: number | null;
   /** RD-4g : numéro de la version complète, plus récente, qui remplace cette partielle ; `null` sinon. */
   replacedBy?: number | null;
+  /** RD-4g (relance 2) : vrai si la remplaçante est elle-même une partielle qui va au moins aussi loin. */
+  replacedByPartial?: boolean;
 }
 
 /** Genre d'un intervalle non recueilli mesuré par Project OS (RD-4f). */

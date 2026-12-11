@@ -187,7 +187,9 @@ function spawnWorker(job: Record<string, unknown>, timeoutMs: number, hooks: Loc
       process.removeListener('exit', killOnExit);
       reject(new LocalSttError('spawn_failed', scrubPaths(`Le moteur de transcription n’a pas pu démarrer : ${e.message}`)));
     });
-    child.on('exit', (code) => {
+    // Relance 2 : issue tranchée à la fermeture des flux (`close`, après la dernière ligne lue), pas à la fin du processus
+    // (`exit`, qui peut précéder les dernières lignes) : aucun passage reçu n'est perdu.
+    child.on('close', (code) => {
       settled = true;
       clearTimeout(timer);
       process.removeListener('exit', killOnExit);

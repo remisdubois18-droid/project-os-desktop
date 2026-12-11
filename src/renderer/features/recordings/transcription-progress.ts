@@ -42,13 +42,15 @@ export function progressView(p: TranscriptionProgress): ProgressView {
  * transcription complète. `badge` : « Partielle (jusqu’à 12 min) » ; `sentence` : ce qu'elle contient et comment obtenir le
  * texte complet, ou par quelle version elle est remplacée.
  */
-export function partialView(t: Pick<TranscriptSummary, 'partialUntilMs' | 'replacedBy'>): { badge: string; sentence: string } | null {
+export function partialView(t: Pick<TranscriptSummary, 'partialUntilMs' | 'replacedBy' | 'replacedByPartial'>): { badge: string; sentence: string } | null {
   if (t.partialUntilMs === null || t.partialUntilMs === undefined) return null;
   const until = partialUntilLabel(t.partialUntilMs);
   return {
     badge: `Partielle (${until})`,
     sentence: t.replacedBy
-      ? `Transcription partielle, remplacée par la transcription complète n° ${t.replacedBy}.`
+      ? t.replacedByPartial
+        ? `Transcription partielle, remplacée par la transcription partielle n° ${t.replacedBy}, qui va au moins aussi loin.`
+        : `Transcription partielle, remplacée par la transcription complète n° ${t.replacedBy}.`
       : `Transcription interrompue : seuls les passages reçus avant l’arrêt sont là (${until}). Relancez la transcription pour obtenir le texte complet ; elle remplacera celle-ci.`,
   };
 }

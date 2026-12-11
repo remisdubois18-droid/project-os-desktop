@@ -83,7 +83,7 @@ test('transcription annulée puis coupée : partielles signalées, relance compl
     await expect(bar).toBeVisible({ timeout: 15_000 });
     await expect.poll(async () => Number(await bar.getAttribute('value')), { timeout: 20_000 }).toBeGreaterThanOrEqual(43);
     await card.getByRole('button', { name: 'Annuler la transcription' }).click();
-    await expect(card).toContainText('Annuler la transcription ? Les passages déjà reçus seront gardés comme transcription partielle.');
+    await expect(card).toContainText('Annuler la transcription ? Les passages déjà reçus, s’il y en a, seront gardés comme transcription partielle.');
     await card.getByRole('button', { name: 'Oui, annuler' }).click();
     const v1 = card.locator('[data-transcript="1"]');
     await expect(v1).toBeVisible({ timeout: 15_000 });
