@@ -27,6 +27,9 @@ const NATIVE_EDITABLE = /\.(docx|pptx|xlsx)$/i;
 import { isRedactionMissing } from '../../../core/documents/sources';
 // D-288 (Doc-C, ajout) : fil de commentaires de la fiche, affiché sur la page du document (même stockage).
 import { CardComments, versionTopic } from '../projects/CardComments';
+// D-288 (Doc-F, ajout) : relevé de préservation sur la ligne d'une version, original gardé d'un ancien format converti.
+import { ExportOriginalAction, VersionChangesAction } from './VersionPreservation';
+import { packageFormatOf } from '../../../core/documents/package-diff';
 
 function ImportVersionDialog({ doc, onClose }: { doc: DocumentDetail; onClose: () => void }) {
   const [path, setPath] = useState('');
@@ -447,6 +450,7 @@ export function DocumentView({ documentId, ctx, openNative, initialVersionId }: 
                     <td>
                       {SOURCE_LABELS[v.source]}
                       {v.note && <div className="muted small">{v.note}</div>}
+                      {v.original && <div className="muted small" data-testid="version-original">Fichier d’origine gardé : « {v.original.fileName} » ({formatSize(v.original.size)})</div>}
                     </td>
                     <td className="small">
                       <span className="documents-when">{formatDateTime(v.createdAt)}</span>
@@ -474,6 +478,8 @@ export function DocumentView({ documentId, ctx, openNative, initialVersionId }: 
                           Lire dans Project OS
                         </Button>
                       )}
+                      {v.intact && v.version > 1 && packageFormatOf(v.fileName) && <VersionChangesAction documentId={documentId} versionId={v.id} version={v.version} />}
+                      {v.original && <ExportOriginalAction documentId={documentId} versionId={v.id} version={v.version} original={v.original} title={d.item.title} runner={runner} />}
                       {v.intact && <PreviewFileAction documentId={documentId} versionId={v.id} version={v.version} />}
                       {v.intact && <ExportCopyAction documentId={documentId} versionId={v.id} version={v.version} fileName={v.fileName} title={d.item.title} runner={runner} />}
                       {v.intact && <ExportOfficeAction documentId={documentId} versionId={v.id} version={v.version} fileName={v.fileName} title={d.item.title} runner={runner} />}

@@ -191,6 +191,27 @@ async function exportNative(ctx: ModuleContext, documents: DocumentService, p: A
 }
 
 /**
+ * D-288 (Doc-F, ajout) — `documents.exportOriginal` : copie à l'identique du fichier d'origine gardé d'une version importée par
+ * conversion. Destination d'abord (R-41, aide commune : jamais dans l'espace, remplacement seulement confirmé) ; elle doit porter
+ * l'extension de l'original ; octets relus et comparés à l'empreinte gardée à l'import (`identicalVersionCopy`, une seule règle de
+ * copie). Aucun programme tiers.
+ */
+async function exportOriginal(ctx: ModuleContext, documents: DocumentService, p: ApiParsedParams<'documents.exportOriginal'>) {
+  const session = ctx.requireSession();
+  const what = 'Le fichier d’origine';
+  const target = prepareExportTarget(p.targetPath, { workspaceDir: session.info.directory, overwrite: p.overwrite, what, example: 'C:\\Users\\vous\\Documents\\document.doc', refuseTypedDirectory: true });
+  checkFileName(target.path);
+  const v = documents.originalFile(p.documentId, p.versionId);
+  const extension = extname(v.fileName).toLowerCase();
+  if (extname(target.path).toLowerCase() !== extension) {
+    throw new PosError('VALIDATION', `Le fichier de destination doit porter l’extension ${extension || '(aucune)'}, celle du fichier d’origine « ${v.fileName} » : rien n’a été écrit.`);
+  }
+  const copy = await identicalVersionCopy(v, 'Fichier d’origine');
+  const w = writeExportFile(target, copy.bytes, `${what} n’a pas pu être écrit à cet emplacement.`);
+  return { path: w.path, version: v.version, fileName: v.fileName, sha256: w.sha256, size: w.size, replaced: w.replaced, identical: true as const };
+}
+
+/**
  * D-SD-15 B : dans un espace partagé avec l'équipe (équipe + point configuré), le geste attend la connexion au point — essai
  * de connexion (`sync.test`), sans écriture. Hors équipe, ou pendant un rejeu : rien n'est exigé. Message en français clair,
  * sans identifiant technique ; rien n'est modifié quand le geste est refusé.
@@ -271,6 +292,9 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsAp
       })();
     },
     'documents.exportNative': (p) => exportNative(ctx, d(), p),
+    // D-288 (Doc-F, ajout) : relevé de préservation (lecture seule) et export à l'identique du fichier d'origine gardé.
+    'documents.versionChanges': (p) => d().versionChanges(p),
+    'documents.exportOriginal': (p) => exportOriginal(ctx, d(), p),
     'documents.listDiagrams': (p) => listDiagrams(ctx, p),
     'documents.exportDiagram': (p) => exportDiagram(ctx, d(), p),
     'documents.exportDiagramPng': (p) => exportDiagramPng(ctx, d(), p),
@@ -343,7 +367,8 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsAp
           return documents.importFile(p, read.content);
         })();
       }
-      const chain = (source: string) => withImportableSource(source, (sourcePath, c) => withPublisherText(sourcePath, (snapshot, read) => documents.importFile({ ...p, sourcePath: snapshot, ...(c ? { conversionNote: conversionNote(c) } : {}) }, read)));
+      // D-288 (Doc-F, ajout) : un ancien format converti garde son fichier d'origine (`original`, la source avant conversion).
+      const chain = (source: string) => withImportableSource(source, (sourcePath, c) => withPublisherText(sourcePath, (snapshot, read) => documents.importFile({ ...p, sourcePath: snapshot, ...(c ? { conversionNote: conversionNote(c), original: source } : {}) }, read)));
       // D234-IMPORT-DOCUMENT-SANS-LIEN : un ancien format et une publication sont lus par leur chemin avant le service ; sous le dossier
       // des documents ou celui de l'espace, toute la chaîne part d'une copie contrôlée. Les autres formats : contrôle au service.
       return LEGACY_FORMATS[ext] !== undefined || ext === '.pub' ? documents.withChosenSourceCopy(p.sourcePath, chain) : chain(p.sourcePath);
@@ -374,7 +399,8 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsAp
           return documents.importVersion(p, read.content);
         })();
       }
-      const chain = (source: string) => withImportableSource(source, (sourcePath, c) => withPublisherText(sourcePath, (snapshot, read) => documents.importVersion({ ...p, sourcePath: snapshot, ...(c ? { note: [p.note, conversionNote(c)].filter(Boolean).join('\n') } : {}) }, read)));
+      // D-288 (Doc-F, ajout) : même chose pour une nouvelle version (original gardé avec elle).
+      const chain = (source: string) => withImportableSource(source, (sourcePath, c) => withPublisherText(sourcePath, (snapshot, read) => documents.importVersion({ ...p, sourcePath: snapshot, ...(c ? { note: [p.note, conversionNote(c)].filter(Boolean).join('\n'), original: source } : {}) }, read)));
       // D234-IMPORT-DOCUMENT-SANS-LIEN : ancien format ou publication sous une racine, la chaîne part d'une copie contrôlée.
       return LEGACY_FORMATS[ext] !== undefined || ext === '.pub' ? documents.withChosenSourceCopy(p.sourcePath, chain) : chain(p.sourcePath);
     },
