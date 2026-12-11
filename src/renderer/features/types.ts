@@ -7,6 +7,7 @@ import type { ReactNode } from 'react';
 import type { Item, MethodVersionRecord, Project } from '../../core/contracts/entities';
 import type { MethodDefinition, ObjectTypeDef, StateCategory, ViewDef } from '../../core/contracts/method';
 import type { ViewTableOptions } from '../../core/domain/view-table';
+import type { ProposalNature } from '../../core/meetings/proposable';
 
 export interface WorkspaceSection {
   key: string;
@@ -157,6 +158,18 @@ export interface ViewAction {
   render(ctx: ViewActionContext): ReactNode;
 }
 
+/** Mandat D-288, atelier (S16), ajout : source d'une proposition faite depuis un panneau de réunion (synthèse d'un sondage). */
+export interface MeetingProposalSource {
+  /** Point d'origine montré dans le titre de la fenêtre. */
+  label: string;
+  /** Extrait prérempli, conservé avec la proposition (`meetings.createProposal`, `excerpt`). */
+  excerpt: string;
+  /** Libellé du champ de l'extrait. */
+  excerptLabel: string;
+  /** Natures proposées (action, décision, exigence : `core/meetings/proposable.ts`). */
+  natures: readonly ProposalNature[];
+}
+
 /**
  * Contexte d'un panneau de module dans l'écran d'une réunion (pré-câblage P3-3, D3-6 b ; enregistrement, chantier M) :
  * la réunion affichée, la catégorie de son état et si son contenu est modifiable (réunion non annulée).
@@ -166,6 +179,11 @@ export interface MeetingPanelContext {
   meetingId: string;
   category: StateCategory | null;
   editable: boolean;
+  /**
+   * Mandat D-288, atelier (S16), ajout facultatif : ouvre la fenêtre « Proposer » des réunions (`ProposalDialog`) avec cette source.
+   * Absent quand le compte ne peut pas proposer ou que la réunion n'est pas modifiable : le module cache alors son geste.
+   */
+  propose?(source: MeetingProposalSource): void;
 }
 
 /** Panneau ajouté par un module sous l'en-tête d'une réunion (ex. enregistrement du micro, propositions d'IA). */
