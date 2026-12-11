@@ -189,7 +189,8 @@ Base : `claude/mandat-autonomie-cp` à be3ad3ee1 (fusionnée). **Aucune migratio
    réserve levée le 2 → « RS-1 … état : Ouverte » dans la V1, brouillon non périmé, changement dit en mots ; levée le soir même →
    comptée ; historique absent, troué (deux formes) → état actuel et phrases exactes. **Mutations**, chacune rouge : borne de fin du
    jour ignorée (2 rouges) ; contrôle « le changement part de l'état connu » retiré (1) ; contrôle « aboutit à l'état actuel » retiré
-   (1) ; élément sans création deviné (1).
+   (1) ; élément sans création deviné (1). *(Corrigé en relance 3 : l'ordre `at` puis rang, la branche « créé après le jour »
+   et le contrôle « jour pas encore fini » n'avaient pas d'essai ; ils en ont un désormais.)*
 
 Recette : intégration `mandat-suites-cr` 14/14 ; groupe voisin vitest (146 fichiers réunions, compte rendu, anonymisation, envois,
 heures, migrations) **1 529 essais verts** (migrations-frozen vert désormais) ; e2e `mandat-suites-cr` et `mandat-l2bis-tablettes`
@@ -200,4 +201,33 @@ Fichiers : `src/backend/modules/meetings/service.ts`, `src/core/contracts/api/me
 (hors attribution, phrase écrite par la coordination à l'intégration), cette note. Limite : l'encadré `data-day-gaps` n'a pas d'e2e
 (un élément sans historique ne se fabrique pas par l'interface) ; il est couvert par l'essai d'intégration. `docs/DECISIONS.md` (D-311)
 laissé à la coordination.
+
+## Relance 3 (relecture indépendante de la relance 2, 2026-12-11)
+
+Base : `claude/mandat-autonomie-cp` à 20ba51b06 (fusionnée). **Aucune migration modifiée** ; le contenu JSON de
+`meeting_minutes_drafts.day_items` devient `{ sections: [{ key, body }], gaps }` (rien n'est en usage).
+
+1. **Titre et champs aussi** (`itemAtDayEnd`, remplace `stateAtDayEnd`) : titre, état, chaque champ et suppression sont rejoués depuis
+   l'événement de création, dans l'ordre `at` puis rang. Une donnée dont un changement ne part pas de la valeur connue, ou dont la
+   chaîne n'aboutit pas à la valeur actuelle, garde sa valeur actuelle ; l'encadré le dit pour ce que la ligne affiche (titre, état,
+   champs à rôle et champs choisis par la section : « le champ « Acteur » »).
+2. **Supprimés** : les sections lisent aussi les éléments liés supprimés ; supprimé après la fin du jour → gardé dans le compte rendu ;
+   supprimé avant → absent ; illisible et supprimé → absent, avec la phrase « … a été supprimé et son historique ne permet pas de
+   retrouver son état au jour de la réunion : il n'est pas repris. »
+3. **Éléments créés par une proposition** (`resultItems`) : reconstitués de la même façon une fois le jour passé (avant comme après la
+   V1) ; une modification le lendemain ne périme plus le brouillon. Un tel élément créé après le jour (validation tardive) n'est pas
+   signalé : c'est attendu.
+4. **Essais ajoutés** (`tests/integration/mandat-suites-cr.test.ts`, 20 au total) : titre et champ « Acteur » au jour de la réunion,
+   champ troué ; supprimé le lendemain / le soir même / illisible ; proposition renommée le lendemain ; ordre des heures d'origine
+   (changement reçu plus tard, daté du jour de la réunion) ; créé après le jour ; réunion du jour avec un élément sans historique ;
+   élément lié après la V1. **Mutations, toutes rouges** (11) : ordre par rang seul (1), branche « créé après » retirée (1), contrôle
+   « jour pas fini » retiré (1), propositions non reconstituées (1), trous recalculés après la V1 (2), champs non suivis (1),
+   supprimés non lus (1), borne de fin du jour ignorée (6), « part de la valeur connue » retiré (1), « aboutit à la valeur actuelle »
+   retiré (2), élément sans création deviné (2).
+5. **Trous après la V1** : relevés à la publication de la V1 avec le texte gardé (`day_items.gaps`), jamais recalculés sur les liens
+   d'aujourd'hui ; un élément lié après la V1 n'est plus annoncé « gardé lors de la rédaction de la version 1 ».
+
+Recette : intégration `mandat-suites-cr` 20/20 ; groupe voisin vitest 146 fichiers, **1 535 essais verts** ; e2e `mandat-suites-cr`,
+`mandat-l2bis-tablettes` et 11 voisins (24 essais) **verts** ; `typecheck` vert, `lint:boundaries` conformes, `lint:overlaps` aucun
+chevauchement. Fichiers : `service.ts`, `tests/integration/mandat-suites-cr.test.ts`, guide 09 (phrase), cette note.
 

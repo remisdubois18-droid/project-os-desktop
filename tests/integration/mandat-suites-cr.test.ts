@@ -414,7 +414,7 @@ describe('Q8 — correction d’un compte rendu passé : état du jour de la ré
     expect(section(v3.sections, 'reserves')).toBe(section(v1.sections, 'reserves'));
     // L'état gardé est celui relevé à la version 1, jamais réécrit par une version suivante.
     const kept = app.requireSession().db.get<{ day_items: string; day_items_at: string }>('SELECT day_items, day_items_at FROM meeting_minutes_drafts WHERE meeting_id = ?', c1.meeting.id)!;
-    expect([JSON.parse(kept.day_items), kept.day_items_at]).toEqual([[{ key: 'reserves', body: '- RS-1 Test hors ligne non fait (Acteur : Marie Martin) — état : Ouverte' }], v1.publishedAt]);
+    expect([JSON.parse(kept.day_items).sections, kept.day_items_at]).toEqual([[{ key: 'reserves', body: '- RS-1 Test hors ligne non fait (Acteur : Marie Martin) — état : Ouverte' }], v1.publishedAt]);
     const shown = (await app.call('meetings.get', { meetingId: c1.meeting.id })).minutesDraft!.dayState!;
     expect([shown.since, shown.retaken]).toEqual([v1.publishedAt, false]);
 
@@ -565,5 +565,123 @@ describe('D-311 — état du jour de la réunion reconstitué depuis l’histori
     await app.call('meetings.publishMinutes', { meetingId: c1.meeting.id });
     const kept = (await app.call('meetings.get', { meetingId: c1.meeting.id })).minutesDraft!;
     expect(kept.dayGaps![2]).toBe('RS-9 « Ancienne réserve » : son historique ne permet pas de retrouver son état au jour de la réunion ; le compte rendu garde l’état connu lors de la rédaction de la version 1.');
+  });
+  /** Élément présent en base sans aucun événement (base reprise d'avant le journal), copié d'un modèle ; `deleted` : supprimé. */
+  const withoutHistory = (modelId: string, ref: string, title: string, deleted = false): string => {
+    const db = app.requireSession().db;
+    const cols = db.all<{ name: string }>('PRAGMA table_info(items)').map((c) => c.name);
+    const id = `${modelId.slice(0, -2)}${ref.replace(/\D/g, '').padStart(2, '0').slice(-2)}`;
+    const seq = ref.replace(/\D/g, '');
+    const pick = (c: string) => (c === 'id' ? '?' : c === 'ref' ? `'${ref}'` : c === 'seq' ? seq : c === 'title' ? `'${title}'` : c === 'deleted_at' ? (deleted ? "'2026-12-01T00:00:00.000Z'" : 'NULL') : c);
+    db.run(`INSERT INTO items (${cols.join(', ')}) SELECT ${cols.map(pick).join(', ')} FROM items WHERE id = ?`, id, modelId);
+    return id;
+  };
+  const point = (meetingId: string, itemId: string) => app.call('meetings.addAgendaPoint', { meetingId, itemId });
+  const reserves = async (meetingId: string) => section((await app.call('meetings.generateMinutes', { meetingId })).sections, 'reserves');
+  const gapsOf = async (meetingId: string) => (await app.call('meetings.get', { meetingId })).minutesDraft!.dayGaps;
+
+  it('titre et champs affichés aussi au jour de la réunion ; champ troué : valeur actuelle, dite', async () => {
+    const rs = await newReserve('Test hors ligne non fait');
+    const rs2 = await newReserve('Clés du local');
+    const c1 = await schedule('Comité', '2026-12-01');
+    at(1, 10);
+    await point(c1.meeting.id, rs.id);
+    await point(c1.meeting.id, rs2.id);
+    at(2);
+    const r = await app.call('items.get', { id: rs.id });
+    await app.call('items.update', { id: rs.id, rev: r.rev, title: 'Test hors ligne refait', fields: { acteur: 'Paul' } });
+    // Trou sur un champ : la valeur a changé sans que l'historique le dise.
+    app.requireSession().db.run(`UPDATE items SET fields = json_set(fields, '$.acteur', 'Jeanne') WHERE id = ?`, rs2.id);
+    at(4);
+    expect(await reserves(c1.meeting.id)).toBe(
+      ['- RS-1 Test hors ligne non fait (Acteur : Marie Martin) — état : Ouverte', '- RS-2 Clés du local (Acteur : Jeanne) — état : Ouverte'].join('\n'),
+    );
+    expect(await gapsOf(c1.meeting.id)).toEqual(['RS-2 « Clés du local » : son historique ne permet pas de retrouver le champ « Acteur » au jour de la réunion ; la valeur actuelle est reprise.']);
+  });
+
+  it('élément supprimé après la réunion : il reste dans le compte rendu ; supprimé le jour même : absent ; illisible : dit', async () => {
+    const tard = await newReserve('Supprimée le lendemain');
+    const jour = await newReserve('Supprimée le soir même');
+    const c1 = await schedule('Comité', '2026-12-01');
+    at(1, 10);
+    await point(c1.meeting.id, tard.id);
+    await point(c1.meeting.id, jour.id);
+    const illisible = withoutHistory(tard.id, 'RS-9', 'Ancienne supprimée');
+    await point(c1.meeting.id, illisible);
+    // Supprimée sans trace au journal (base reprise) : rien ne permet de la relire au jour de la réunion.
+    app.requireSession().db.run("UPDATE items SET deleted_at = '2026-12-02T09:00:00.000Z' WHERE id = ?", illisible);
+    at(1, 22);
+    await app.call('items.delete', { id: jour.id, rev: (await app.call('items.get', { id: jour.id })).rev });
+    at(2);
+    await app.call('items.delete', { id: tard.id, rev: (await app.call('items.get', { id: tard.id })).rev });
+    at(4);
+    expect(await reserves(c1.meeting.id)).toBe('- RS-1 Supprimée le lendemain (Acteur : Marie Martin) — état : Ouverte');
+    expect(await gapsOf(c1.meeting.id)).toEqual(['RS-9 « Ancienne supprimée » a été supprimé et son historique ne permet pas de retrouver son état au jour de la réunion : il n’est pas repris.']);
+  });
+
+  it('élément créé par une proposition de la réunion, renommé le lendemain : le brouillon reste à jour', async () => {
+    const c1 = await schedule('Comité', '2026-12-01');
+    at(1, 10);
+    const { proposal } = await app.call('meetings.createProposal', { meetingId: c1.meeting.id, targetTypeKey: 'action', title: 'Action née en séance' });
+    const { item } = (await app.call('meetings.acceptProposal', { id: proposal.id })) as { item: { id: string } };
+    at(1, 12);
+    await close(c1.meeting.id);
+    expect((await app.call('meetings.get', { meetingId: c1.meeting.id })).minutesDraft!.sourceChanged).toBe(false);
+    at(2);
+    await app.call('items.update', { id: item.id, rev: (await app.call('items.get', { id: item.id })).rev, title: 'Action renommée' });
+    at(4);
+    expect((await app.call('meetings.get', { meetingId: c1.meeting.id })).minutesDraft!.sourceChanged).toBe(false);
+  });
+
+  it('ordre des heures d’origine, pas du rang local : un changement reçu plus tard mais daté du jour de la réunion compte', async () => {
+    const rs = await newReserve('Titre A');
+    const c1 = await schedule('Comité', '2026-12-01');
+    at(1, 10);
+    await point(c1.meeting.id, rs.id);
+    const db = app.requireSession().db;
+    at(2);
+    // Le poste avait reçu le titre B (changement du 1er, à 15 h) ; il ne l'inscrit au journal qu'après le changement local du 2.
+    db.run("UPDATE items SET title = 'Titre B' WHERE id = ?", rs.id);
+    await app.call('items.update', { id: rs.id, rev: (await app.call('items.get', { id: rs.id })).rev, title: 'Titre C' });
+    db.run(
+      "INSERT INTO events (id, at, actor_id, actor_name, project_id, entity_kind, entity_id, action, changes, data, correlation_id) VALUES (?, ?, NULL, 'Autre poste', ?, 'item', ?, 'updated', ?, NULL, NULL)",
+      `${rs.id}-recu`,
+      new Date(2026, 11, 1, 15, 0, 0).toISOString(),
+      projectId,
+      rs.id,
+      JSON.stringify([{ field: 'title', before: 'Titre A', after: 'Titre B' }]),
+    );
+    at(4);
+    expect(await reserves(c1.meeting.id)).toBe('- RS-1 Titre B (Acteur : Marie Martin) — état : Ouverte');
+    expect(await gapsOf(c1.meeting.id)).toBeUndefined();
+  });
+
+  it('créé après le jour de la réunion : état actuel, dit ; jour de la réunion pas fini : état actuel, rien à dire', async () => {
+    const c1 = await schedule('Comité', '2026-12-01');
+    at(2);
+    const tard = await newReserve('Notée le lendemain');
+    await point(c1.meeting.id, tard.id);
+    at(4);
+    expect(await reserves(c1.meeting.id)).toBe('- RS-1 Notée le lendemain (Acteur : Marie Martin) — état : Ouverte');
+    expect(await gapsOf(c1.meeting.id)).toEqual(['RS-1 « Notée le lendemain » a été créé après le jour de la réunion ; son état actuel est repris (Ouverte).']);
+    // Réunion du jour (4 décembre, 10 h) : rien à reconstituer, même pour un élément sans historique.
+    const c2 = await schedule('Comité du jour', '2026-12-04');
+    await point(c2.meeting.id, withoutHistory(tard.id, 'RS-8', 'Sans historique'));
+    expect(await reserves(c2.meeting.id)).toBe('- RS-8 Sans historique (Acteur : Marie Martin) — état : Ouverte');
+    expect(await gapsOf(c2.meeting.id)).toBeUndefined();
+  });
+
+  it('après la version 1, les trous viennent de ce qui a été gardé, pas des liens d’aujourd’hui', async () => {
+    const rs = await newReserve('Réserve suivie');
+    const c1 = await schedule('Comité', '2026-12-01');
+    at(1, 10);
+    await point(c1.meeting.id, rs.id);
+    at(4);
+    await app.call('meetings.generateMinutes', { meetingId: c1.meeting.id });
+    await app.call('meetings.publishMinutes', { meetingId: c1.meeting.id });
+    expect(await gapsOf(c1.meeting.id)).toBeUndefined();
+    // Élément lié après la V1 : il n'est pas dans le texte gardé, aucune phrase ne dit qu'il l'est.
+    await point(c1.meeting.id, withoutHistory(rs.id, 'RS-7', 'Liée après la V1'));
+    expect(await gapsOf(c1.meeting.id)).toBeUndefined();
   });
 });
