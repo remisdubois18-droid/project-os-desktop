@@ -53,7 +53,7 @@ afterEach(() => {
 });
 
 describe('S35-b — reprise coupée en cours, rejeu sans doublon', () => {
-  it('coupure au milieu d’un « Appliquer », rejeu, rejeu à l’identique, réinitialisation puis rejeu : un seul objet par ligne', async () => {
+  it('coupure au milieu d’un « Appliquer », rejeu, rejeu à l’identique, fichier disparu : un seul objet par ligne', async () => {
     const before = fileText();
     const a1 = await app.call('connectors.analyse', { id: connId });
     expect(a1.counts.toProject).toBe(3);
@@ -88,7 +88,9 @@ describe('S35-b — reprise coupée en cours, rejeu sans doublon', () => {
     // 4. Panne de donnée : le fichier a disparu (partage débranché). Analyse impossible, rien d'écrit ; fichier revenu : rien à faire.
     const saved = readFileSync(sheet);
     unlinkSync(sheet);
-    await expect(app.call('connectors.analyse', { id: connId }).then((a) => a.problems)).resolves.not.toEqual([]);
+    const gone = await app.call('connectors.analyse', { id: connId });
+    expect(gone.problems.join(' ')).toMatch(/suivi-prestataire\.csv|introuvable|n’existe/);
+    expect(await titles()).toHaveLength(3);
     writeFileSync(sheet, saved);
     const a4 = await app.call('connectors.analyse', { id: connId });
     expect(a4.nothingToDo).toBe(true);
