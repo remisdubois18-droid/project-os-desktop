@@ -145,6 +145,11 @@ export interface SheetInput {
   unreadable?: boolean;
   /** Objets du projet, supprimés compris. */
   items: Item[];
+  /**
+   * Source entrante (D-310 Q9) : objets reliés à une **autre** connexion active du projet → nom de cette connexion. Un tel
+   * objet n'est jamais rapproché par son titre (il serait suivi par deux sources). Absent : aucun.
+   */
+  followedElsewhere?: ReadonlyMap<string, string>;
   links: SheetLink[];
   /**
    * Liens du projet (table des liens), pour les conditions de transition `linked` par genre de lien. Absents : une
@@ -461,12 +466,15 @@ export function planSheetSync(input: SheetInput): SheetPlan {
         else liveByKey.set(k, [l]);
       }
       // Outil connecté remplacé (D-310 Q9, mandat D-288 x-c-titre) : au premier échange d'une source entrante, un
-      // enregistrement sans lien est rapproché par son titre d'un élément déjà repris d'un outil, comme l'import et les
-      // tableurs (règle `byTitle` de `buildPlan` : titre normalisé, objets du type non supprimés). Jamais au hasard : un titre porté par plusieurs
-      // objets, ou par plusieurs enregistrements de la source, n'est rapproché de rien et le plan le dit sur la ligne.
-      // Appliqué à la confirmation seulement (première synchronisation, catégorie `first_synchronisation`) ; le lien posé
-      // garde ensuite le numéro du nouvel outil (`incomingUids`).
-      const sourceTitleMatch = input.mode === 'incoming' && first && (colIdx.get('title') ?? -1) >= 0;
+      // enregistrement sans lien est rapproché par son titre d'un élément déjà repris d'un outil (import ou autre connexion),
+      // comme l'import et les tableurs (règle `byTitle` de `buildPlan` : titre normalisé, objets du type non supprimés).
+      // Jamais au hasard : un titre porté par plusieurs éléments, ou par plusieurs enregistrements, et, après le premier
+      // échange, tout élément repris d'un autre outil sous ce titre, ne sont rapprochés de rien ; la ligne le dit et est
+      // ignorée par défaut (créée seulement sur choix). Un élément encore suivi par une autre connexion active n'est pas
+      // rapproché non plus (sources en parallèle) : la ligne le dit, la création reste proposée. Appliqué à la
+      // confirmation seulement (première synchronisation, catégorie `first_synchronisation`) ; le lien posé garde ensuite
+      // le numéro du nouvel outil (`incomingUids`).
+      const sourceTitles = input.mode === 'incoming' && (colIdx.get('title') ?? -1) >= 0;
       const unlinkedSource: number[] = [];
       const unlinkedByRef = new Map(typeItems.filter((it) => !it.deletedAt && !linkByItem.has(it.id)).map((it) => [it.ref.toUpperCase(), it]));
       for (const [k, lines] of linesByKey) {
@@ -508,7 +516,7 @@ export function planSheetSync(input: SheetInput): SheetPlan {
           continue;
         }
         if (incoming) {
-          if (sourceTitleMatch) unlinkedSource.push(i);
+          if (sourceTitles) unlinkedSource.push(i);
           continue;
         }
         // CF-E1a (R3 d) : une référence de la forme des références Project OS de ce type, qu'aucun objet disponible
@@ -538,11 +546,24 @@ export function planSheetSync(input: SheetInput): SheetPlan {
           const same = byTitle.get(k) ?? [];
           if (same.length === 0) continue;
           const refs = same.map((it) => it.ref).join(', ');
-          if (same.length > 1 || lines.length > 1) {
-            const why = same.length > 1
-              ? `${same.length} objets portent déjà ce titre (${refs}) : aucun rapprochement proposé.`
-              : `${lines.length} enregistrements de la source portent le titre de ${refs} : aucun rapprochement proposé.`;
-            for (const i of lines) note(i).warnings.push(`${why} Créer l’objet en ferait un doublon ; ignorez la ligne si l’objet existe déjà.`);
+          const elsewhere = same.map((it) => input.followedElsewhere?.get(it.id)).find((label) => label !== undefined);
+          // Élément suivi par une autre connexion active : deux sources en parallèle, pas un remplacement ; création
+          // proposée comme avant, avec l'avertissement.
+          let skip = true;
+          let why: string | null = null;
+          if (same.length > 1) why = `${same.length} objets repris d’un outil portent déjà ce titre (${refs}) : aucun rapprochement proposé.`;
+          else if (lines.length > 1) why = `${lines.length} enregistrements de la source portent le titre de ${refs} : aucun rapprochement proposé.`;
+          else if (elsewhere !== undefined) {
+            skip = false;
+            why = `${refs} porte déjà ce titre mais reste suivi par la connexion « ${elsewhere} » : aucun rapprochement proposé. Si cette connexion remplace « ${elsewhere} », retirez « ${elsewhere} » puis analysez à nouveau ; sinon, l’enregistrement est créé à part.`;
+          }
+          else if (!first) why = `${refs}, repris d’un autre outil, porte déjà ce titre : le rapprochement par titre n’a lieu qu’au premier échange de la connexion.`;
+          if (why) {
+            for (const i of lines) {
+              const n = note(i);
+              n.proposeSkip ||= skip;
+              n.warnings.push(skip ? `${why} Ignorée par défaut : créez l’objet seulement s’il s’agit d’un autre élément.` : why);
+            }
             continue;
           }
           pairs.set(lines[0]!, { item: same[0]!, by: 'title' });

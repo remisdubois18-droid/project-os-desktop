@@ -2,7 +2,8 @@
  * Mandat D-288, tranche x-c-titre (CH-393 ; D-310 Q9) — parcours court dans l'application assemblée, deux outils simulés
  * locaux (Redmine puis OpenProject ; aucun outil réel, données fictives) : Redmine a repris trois demandes, dont deux du même
  * titre, puis la connexion est retirée. Claire analyse la nouvelle connexion OpenProject : l'écran dit, sur chaque ligne,
- * le rapprochement par le titre ou le titre ambigu ; elle applique ; ni doublon ni perte, et l'état vient d'OpenProject.
+ * le rapprochement par le titre ou le titre ambigu (ignoré par défaut) ; elle applique ; ni doublon ni perte, et l'état vient
+ * d'OpenProject.
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
@@ -72,7 +73,7 @@ test('outil connecté remplacé : rapprochement par le titre montré puis appliq
     await expect(page.getByRole('heading', { name: 'Connexion « Lots OpenProject »' })).toBeVisible();
     await page.getByRole('button', { name: 'Analyser la synchronisation' }).click();
     await expect(page.getByText(new RegExp(`ligne rapprochée de ${badges.ref} \\(« Commander les badges ».*\\) par son titre`))).toBeVisible();
-    await expect(page.getByText(/2 objets portent déjà ce titre \(A-\d, A-\d\) : aucun rapprochement proposé/)).toBeVisible();
+    await expect(page.getByText(/2 objets repris d’un outil portent déjà ce titre \(A-\d, A-\d\) : aucun rapprochement proposé/)).toBeVisible();
     await shot(page, 'x-c-titre-01-premier-echange');
     await page.getByRole('button', { name: 'Appliquer la synchronisation' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'appliquée' })).toBeVisible();
@@ -80,8 +81,9 @@ test('outil connecté remplacé : rapprochement par le titre montré puis appliq
     // Ni perte : l'élément repris de Redmine est le même, son état vient d'OpenProject ; ni doublon pour lui.
     const after = await actions();
     expect(after.filter((i) => i.title === 'Commander les badges')).toEqual([expect.objectContaining({ id: badges.id, state: 'terminee' })]);
-    // Titre ambigu : rien n'a été rapproché au hasard ; la création proposée (comme l'import) a été appliquée.
-    expect(after.filter((i) => i.title === 'Réunion de suivi')).toHaveLength(3);
+    // Titre ambigu : rien n'a été rapproché au hasard ni créé (ligne ignorée par défaut).
+    expect(after.filter((i) => i.title === 'Réunion de suivi')).toHaveLength(2);
+    expect(after).toHaveLength(3);
     expect(new Set([...redmine.log, ...op.log].map((l) => l.method))).toEqual(new Set(['GET']));
   } finally {
     await app.close();

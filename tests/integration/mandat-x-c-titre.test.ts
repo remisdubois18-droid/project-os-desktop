@@ -93,11 +93,11 @@ describe('x-c-titre — outil connecté remplacé (Redmine puis OpenProject)', (
     expect(row('Commander les badges').warnings[0]).toMatch(new RegExp(`^Première synchronisation : ligne rapprochée de ${badges.ref} \\(« Commander les badges ».*\\) par son titre\\.$`));
     // Casse et accents ignorés, comme l'import : le titre de l'outil devient celui de l'élément (la source est maître).
     expect(row('Réserver le monte-charge')).toMatchObject({ kind: 'matched', itemId: monte.id, status: 'update' });
-    // Titre ambigu : deux éléments le portent ; aucun rapprochement, la ligne le dit (création proposée, comme l'import).
+    // Titre ambigu : deux éléments le portent ; aucun rapprochement, la ligne le dit et est ignorée par défaut (créée sur choix).
     const reunions = before.filter((i) => i.title === 'Réunion de suivi').map((i) => i.ref);
     const amb = row('Réunion de suivi');
-    expect(amb).toMatchObject({ kind: 'new_in_file', itemId: null, status: 'create', allowed: ['create', 'skip'] });
-    expect(amb.warnings.join(' ')).toContain(`2 objets portent déjà ce titre (${reunions.join(', ')}) : aucun rapprochement proposé.`);
+    expect(amb).toMatchObject({ kind: 'new_in_file', itemId: null, status: 'skip', decision: 'skip', allowed: ['create', 'skip'] });
+    expect(amb.warnings.join(' ')).toContain(`2 objets repris d’un outil portent déjà ce titre (${reunions.join(', ')}) : aucun rapprochement proposé.`);
     expect(row('Prévenir l’accueil')).toMatchObject({ kind: 'new_in_file', status: 'create' });
     expect(row('Prévenir l’accueil').warnings.join(' ')).not.toContain('rapproch');
 
@@ -105,8 +105,8 @@ describe('x-c-titre — outil connecté remplacé (Redmine puis OpenProject)', (
     expect(await actions()).toEqual(before);
     expect((await analyse(o)).rows.map((r) => [r.kind, r.itemId])).toEqual(a.rows.map((r) => [r.kind, r.itemId]));
 
-    // Claire ignore la ligne ambiguë (les réunions existent déjà) puis applique.
-    await apply(o, { rows: { [amb.id]: 'skip' } });
+    // Claire applique le plan proposé : la ligne ambiguë reste ignorée (les réunions existent déjà).
+    await apply(o);
     const after = await actions();
     expect(after).toHaveLength(5);
     expect(after.find((i) => i.id === badges.id)).toMatchObject({ title: 'Commander les badges', state: 'terminee' });
@@ -143,18 +143,30 @@ describe('x-c-titre — outil connecté remplacé (Redmine puis OpenProject)', (
     const a = await analyse(await openProjectSource());
     const rows = a.rows.filter((r) => r.title === 'Commander les badges' && r.kind === 'new_in_file');
     expect(rows).toHaveLength(2);
-    for (const r of rows) expect(r.warnings.join(' ')).toContain(`2 enregistrements de la source portent le titre de ${badges.ref} : aucun rapprochement proposé.`);
+    for (const r of rows) {
+      expect(r.status).toBe('skip');
+      expect(r.warnings.join(' ')).toContain(`2 enregistrements de la source portent le titre de ${badges.ref} : aucun rapprochement proposé.`);
+    }
     expect(a.rows.some((r) => r.itemId === badges.id && r.kind === 'matched')).toBe(false);
   }, 60_000);
 
-  it('après le premier échange, un enregistrement nouveau n’est plus rapproché par son titre (seul le lien compte)', async () => {
+  it('après le premier échange, plus de rapprochement par titre : un enregistrement du titre d’un élément repris ailleurs est signalé et ignoré par défaut', async () => {
     await redmineThenReplaced();
     op.workPackages.push(pkg(1001, 'Commander les badges'));
     const o = await openProjectSource();
     await apply(o);
     op.workPackages.push(pkg(1002, 'Réserver le monte-charge'));
     const a = await analyse(o);
-    expect(a.rows.find((r) => r.title === 'Réserver le monte-charge')).toMatchObject({ kind: 'new_in_file', itemId: null, status: 'create' });
+    const monte = (await actions()).find((i) => i.title === 'Réserver le monte-charge')!;
+    const r = a.rows.find((x) => x.title === 'Réserver le monte-charge')!;
+    expect(r).toMatchObject({ kind: 'new_in_file', itemId: null, status: 'skip' });
+    expect(r.warnings.join(' ')).toContain(`${monte.ref}, repris d’un autre outil, porte déjà ce titre : le rapprochement par titre n’a lieu qu’au premier échange de la connexion.`);
+    // Sur choix, Claire peut le créer : c'est alors un autre élément.
+    await apply(o, { rows: { [r.id]: 'create' } });
+    expect((await actions()).filter((i) => i.title === 'Réserver le monte-charge')).toHaveLength(2);
+    // Un enregistrement nouveau d'un titre jamais vu reste une création ordinaire.
+    op.workPackages.push(pkg(1003, 'Prévenir l’accueil'));
+    expect((await analyse(o)).rows.find((x) => x.title === 'Prévenir l’accueil')).toMatchObject({ kind: 'new_in_file', status: 'create' });
   }, 60_000);
 
   it('un élément supprimé n’est jamais rapproché par son titre', async () => {
@@ -175,5 +187,20 @@ describe('x-c-titre — limites du rapprochement', () => {
     const a = await analyse(await openProjectSource());
     expect(a.rows.find((r) => r.title === 'Prévenir l’accueil')).toMatchObject({ kind: 'new_in_file', itemId: null, status: 'create' });
     expect(a.rows.some((r) => r.itemId === manual.id)).toBe(false);
+  }, 60_000);
+
+  it('ancienne connexion encore active (sources en parallèle) : l’élément qu’elle suit n’est pas rapproché, création proposée ; une fois retirée, il l’est', async () => {
+    redmine.issues.push(issue(41, 'Commander les badges'));
+    const r = await redmineSource();
+    await apply(r);
+    const badges = (await actions())[0]!;
+    op.workPackages.push(pkg(1001, 'Commander les badges'));
+    const o = await openProjectSource();
+    const a = await analyse(o);
+    const row = a.rows.find((x) => x.title === 'Commander les badges')!;
+    expect(row).toMatchObject({ kind: 'new_in_file', itemId: null, status: 'create' });
+    expect(row.warnings.join(' ')).toContain(`${badges.ref} porte déjà ce titre mais reste suivi par la connexion « Demandes Redmine » : aucun rapprochement proposé.`);
+    await g.app.call('connectors.archive', { id: r, rev: (await g.app.call('connectors.get', { id: r })).rev, reason: 'Passage à OpenProject' });
+    expect((await analyse(o)).rows.find((x) => x.title === 'Commander les badges')).toMatchObject({ kind: 'matched', itemId: badges.id });
   }, 60_000);
 });

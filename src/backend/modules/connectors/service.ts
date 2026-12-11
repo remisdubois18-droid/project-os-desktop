@@ -428,6 +428,19 @@ export class ConnectorService {
     private readonly usage: UsageContext = usageContextFor(s),
   ) {}
 
+  /** Objets reliés à une autre connexion active du même projet → nom de cette connexion (D-310 Q9, mandat D-288 x-c-titre). */
+  private followedElsewhere(r: ConnectionRow): Map<string, string> {
+    const rows = this.s.db.all<{ item_id: string; label: string }>(
+      `SELECT l.item_id, c.label FROM connector_links l JOIN connector_connections c ON c.id = l.connection_id
+       WHERE c.project_id = ? AND c.id <> ? AND c.archived_at IS NULL AND l.item_id IS NOT NULL ORDER BY c.created_at, c.id`,
+      r.project_id,
+      r.id,
+    );
+    const out = new Map<string, string>();
+    for (const x of rows) if (!out.has(x.item_id)) out.set(x.item_id, x.label);
+    return out;
+  }
+
   /** Libellé d'une source : celui de son descripteur, sinon l'hôte de l'outil. */
   private sourceLabel(r: ConnectionRow): string {
     const remote = this.remoteOf(r);
@@ -1376,6 +1389,8 @@ export class ConnectorService {
         unreadable: problems.length > 0,
         items,
         links: links.map((l) => ({ itemId: l.item_id!, rowKey: l.row_key ?? '', base: parseJson<SheetLink['base']>(l.base, {}) })),
+        // Outil connecté remplacé (D-310 Q9) : un objet encore suivi par une autre connexion active n'est pas rapproché par titre.
+        ...(isSrc ? { followedElsewhere: this.followedElsewhere(conn) } : {}),
         projectLinks: this.s.links.list({ projectId: project.id }),
         first,
         choices,
