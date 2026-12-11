@@ -93,9 +93,9 @@ describe('x-e, relance 1 — action reliée lue sous les droits du compte', () =
     const g = await app.call('documents.generate', { projectId, templateId: r.templateId, title: 'Dossier de Lou' });
     const missing = g.report.missing.filter((m) => m.slot === 'reserves_suivies');
     expect(missing.map((m) => [m.rowKey, m.column, m.reason])).toEqual([
-      ['RS-1', 'action', 'Élément « Action » relié non lu par votre compte'],
-      ['RS-1', 'responsable', 'Élément « Action » relié non lu par votre compte'],
-      ['RS-1', 'echeance', 'Élément « Action » relié non lu par votre compte'],
+      ['RS-1', 'action', 'Aucun élément « Action » relié à reprendre'],
+      ['RS-1', 'responsable', 'Aucun élément « Action » relié à reprendre'],
+      ['RS-1', 'echeance', 'Aucun élément « Action » relié à reprendre'],
     ]);
     const v = await text(g.document.item.id);
     expect(v).toContain('Sauvegarde non vérifiée');

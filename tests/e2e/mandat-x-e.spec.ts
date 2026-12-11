@@ -153,7 +153,19 @@ test('(b) nouveau projet : enseignements des projets clos de la méthode, ouvert
   await page.getByRole('radio', { name: /Services et changements/ }).first().check();
   await expect(encart).toContainText('Aucun bilan ni retour d’expérience dans les projets clos de cette méthode que vous pouvez lire.');
   await page.getByRole('radio', { name: /Méthode simple/ }).check();
-  await encart.getByRole('button', { name: 'Ouvrir « Bilan de projet » du projet Paie fictive' }).click();
+  // Relance 2 : garde de sortie prouvée. Saisie commencée (étape 2) : « Ouvrir » demande d'abord ; « Continuer la saisie » garde tout.
+  const assistant = page.getByRole('dialog', { name: /Nouveau projet/ });
+  await assistant.getByRole('button', { name: 'Continuer', exact: true }).click();
+  await assistant.getByLabel('Nom du projet').fill('Nouvelle paie fictive');
+  const ouvrir = page.getByTestId('closed-lessons').getByRole('button', { name: 'Ouvrir « Bilan de projet » du projet Paie fictive' });
+  await ouvrir.click();
+  const garde = page.getByRole('dialog', { name: 'Quitter sans enregistrer ?' });
+  await expect(garde).toBeVisible();
+  await garde.getByRole('button', { name: 'Continuer la saisie' }).click();
+  await expect(garde).toBeHidden();
+  await expect(assistant.getByLabel('Nom du projet')).toHaveValue('Nouvelle paie fictive');
+  await ouvrir.click();
+  await page.getByRole('dialog', { name: 'Quitter sans enregistrer ?' }).getByRole('button', { name: 'Quitter sans enregistrer' }).click();
   await expect(page.getByRole('dialog', { name: /Nouveau projet/ })).toBeHidden();
   await expect(page.locator('.documents-row[aria-current="true"]')).toHaveAttribute('data-item-ref', 'DOC-2');
   await expect(page.locator('.documents-document[data-document-ref="DOC-2"]')).toBeVisible();

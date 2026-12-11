@@ -199,15 +199,34 @@ export const RELATED_PREFIX = 'lien';
  * Options « élément relié » d'une liste, ajoutées **à la fin** de ses colonnes : pour chaque autre type d'action (trait
  * `action`) de la méthode, son titre, sa personne responsable et son échéance (rôles `assignee` et `due`, s'il les a).
  */
+/**
+ * Type relié admis pour une liste (relance 2, règle unique du catalogue et du contrôle) : un autre type, de trait `action`.
+ */
+function relatableType(def: MethodDefinition, listTypeKey: string, typeKey: string): ObjectTypeDef | undefined {
+  const a = findType(def, typeKey);
+  return a && a.key !== listTypeKey && a.traits.includes('action') ? a : undefined;
+}
+
+/**
+ * Colonne d'un élément relié admise (relance 2) : `title`, `ref`, `state`, ou un champ qui n'est pas une **référence** (le texte
+ * d'une référence nommerait un autre élément, peut-être illisible pour le compte).
+ */
+function relatableColumn(type: ObjectTypeDef, column: ParsedColumn): boolean {
+  if (!('field' in column)) return true;
+  const f = type.fields.find((x) => x.key === column.field);
+  return !!f && f.type !== 'reference';
+}
+
 export function relatedColumnOptions(def: MethodDefinition, type: ObjectTypeDef): SourceOption[] {
   const out: SourceOption[] = [];
-  for (const a of def.objectTypes) {
-    if (a.key === type.key || !a.traits.includes('action')) continue;
+  for (const t of def.objectTypes) {
+    const a = relatableType(def, type.key, t.key);
+    if (!a) continue;
     const group = `Lié : ${a.label}`;
     out.push({ source: `${RELATED_PREFIX}.${a.key}.title`, label: `${group} — ${itemAttrLabel(a, 'title')}`, group });
     for (const role of ['assignee', 'due'] as const) {
       const f = roleField(a, role);
-      if (f) out.push({ source: `${RELATED_PREFIX}.${a.key}.fields.${f.key}`, label: `${group} — ${f.label}`, group });
+      if (f && relatableColumn(a, { field: f.key })) out.push({ source: `${RELATED_PREFIX}.${a.key}.fields.${f.key}`, label: `${group} — ${f.label}`, group });
     }
   }
   return out;
@@ -376,10 +395,13 @@ function checkReservedColumns(b: ListBinding, slot: TemplateSlot | undefined, kn
   return issues;
 }
 
-/** Colonne d'élément relié (x-e) : type relié présent dans la méthode, et son champ ; `null` si elle est valide. */
+/**
+ * Colonne d'élément relié (x-e) : type relié admis par le catalogue (autre type, trait `action`), champ présent et non
+ * « référence » (relance 2) ; `null` si elle est valide.
+ */
 function checkRelatedColumn(b: ListBinding, c: ListBinding['columns'][number], def: MethodDefinition): BindingIssue | null {
   const r = parseRelatedColumn(c.source);
-  const type = r ? findType(def, r.typeKey) : undefined;
+  const type = r ? relatableType(def, b.typeKey, r.typeKey) : undefined;
   if (!r || !type) return { slot: b.slot, severity: 'error', message: `« ${b.slot}.${c.column} » : colonne inconnue (${c.source}).` };
   if ('field' in r.column && !type.fields.some((f) => 'field' in r.column && f.key === r.column.field)) {
     return {
@@ -387,6 +409,9 @@ function checkRelatedColumn(b: ListBinding, c: ListBinding['columns'][number], d
       severity: 'error',
       message: `« ${b.slot}.${c.column} » : le champ « ${c.label} » (${r.column.field}) du type relié « ${type.label} » a été supprimé ou renommé dans la méthode ${def.key} ${def.version} (${c.source}).`,
     };
+  }
+  if (!relatableColumn(type, r.column)) {
+    return { slot: b.slot, severity: 'error', message: `« ${b.slot}.${c.column} » : un champ « référence » d’un élément relié ne peut pas être repris (${c.source}).` };
   }
   return null;
 }
@@ -663,21 +688,22 @@ export function resolveScalar(source: SourcePath, ctx: DataContext): ResolvedVal
   return present(stateText(ctx.def, doc), doc.state, `${label} du document ${docLabel}`, doc.id);
 }
 
-/** Motifs d'une cellule d'élément relié vide (x-e) : aucun lien, ou lien vers un élément que le compte ne lit pas. */
-export const relatedNoneReason = (typeLabel: string): string => `Aucun élément « ${typeLabel} » relié`;
-export const relatedUnreadReason = (typeLabel: string): string => `Élément « ${typeLabel} » relié non lu par votre compte`;
-const RELATED_UNAVAILABLE = 'Éléments reliés non lus ici';
+/**
+ * Motif d'une cellule d'élément relié vide (x-e) : **un seul motif neutre** (relance 2, choix de la coordination, comme D-267 pour
+ * le budget) : aucun élément relié, ou aucun que le compte lit ; le document ne dit rien des droits.
+ */
+export const relatedNoneReason = (typeLabel: string): string => `Aucun élément « ${typeLabel} » relié à reprendre`;
 
 function resolveRelated(r: RelatedColumn, source: SourcePath, item: Item, ctx: DataContext): ResolvedValue {
   const where = `${item.ref} « ${item.title} »`;
   const type = findType(ctx.def, r.typeKey);
   if (!type) return absent(`Type « ${r.typeKey} » absent de la méthode ${ctx.def.key} ${ctx.def.version}`, `${source} de ${where}`, item.id);
   const prov = `« ${type.label} » relié à ${where}`;
-  if (!ctx.related) return absent(RELATED_UNAVAILABLE, prov, item.id);
+  if (!ctx.related || !relatableColumn(type, r.column)) return absent(relatedNoneReason(type.label), prov, item.id);
   const seq = (ref: string) => Number(ref.slice(ref.lastIndexOf('-') + 1)) || 0;
-  const { items, unread } = ctx.related(item.id, r.typeKey);
+  const { items } = ctx.related(item.id, r.typeKey);
   const linked = items.filter((x) => x.typeKey === r.typeKey && !x.deletedAt).sort((a, z) => seq(a.ref) - seq(z.ref));
-  if (linked.length === 0) return absent(unread > 0 ? relatedUnreadReason(type.label) : relatedNoneReason(type.label), prov, item.id);
+  if (linked.length === 0) return absent(relatedNoneReason(type.label), prov, item.id);
   const texts = linked.map((x) => resolveColumn(r.inner, x, type, ctx).text).filter((t): t is string => t !== null);
   const text = texts.length > 0 ? texts.join(' ; ') : null;
   return present(text, text, prov, item.id);
