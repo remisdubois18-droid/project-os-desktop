@@ -253,7 +253,7 @@ export const INVITATION_TEXTS = {
 
 /** Résumé d'une invitation lue, dit dans le dialogue. */
 export function invitationSummary(inv: MeetingInvitation): string {
-  const when = [formatDateFr(inv.date), inv.time ? `à ${inv.time}${inv.timeZone ? ` (fuseau ${inv.timeZone})` : ''}` : 'journée entière'].join(' ');
+  const when = [formatDateFr(inv.date), inv.time ? `à ${inv.time}${inv.fromUtc ? ' (heure du poste)' : inv.timeZone ? ` (fuseau ${inv.timeZone})` : ''}` : 'journée entière'].join(' ');
   const where = inv.platform ? `plateforme : ${MEETING_PLATFORM_LABELS[inv.platform]}` : 'aucun lien d’accès';
   return `Invitation lue : « ${inv.title || 'sans titre'} », le ${when} ; ${where}. Vérifiez puis cliquez sur « Planifier ».`;
 }
