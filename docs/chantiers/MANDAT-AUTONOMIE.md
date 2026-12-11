@@ -125,6 +125,14 @@
   - **rd-0e** : `media-gate.ts`, `main.ts` (médias), `MeetingRecordingPanel.tsx`, `capture-lifecycle.ts`, `MeetingPreparationChecks.tsx`, contrat `recordings.ts` (ajout seul), `recordings/service.ts` (capture), guide 09.
   - **envois** : contrat `connectors.ts` (ajout seul), `mail-service.ts`, `mail-wire.ts`, `connectors/migrations.ts`, `MinutesMailPanel.tsx`, `MicrosoftMeetingPanel.tsx`, `MailPanel.tsx`, `ConnectionForm.tsx`, `send-by-mail/`, `send-choice.ts`, `MeetingView.tsx` (insertion), guide 12.
   - **b3-notes** : `deck-build.ts`, `drawingml.ts`, `core/reports/deck.ts`, `reports/service.ts`, contrat `reports.ts` (ajout seul), `ReportsTab.tsx`.
+- **Vague 11 (D-292 ; CH-385 à CH-391)** — même règle, partie de la tête du mandat après l'intégration de la vague 10 ; tablettes-e2e après les autres :
+  - **heures** : contrat `meetings.ts` (ajout seul), `meetings/service.ts`, migrations réunions, `ics.ts`, `calendar.ts`, `caldav.ts`, `MeetingsTab.tsx`, `BeforeSession.tsx`, guide 12.
+  - **r4-propositions** : `assistants.ts`, `providers/service.ts`, contrat `recordings.ts` (ajout seul), `core/meetings/minutes.ts`, `ReviewPanel.tsx`, `ProposalDialog.tsx`, guide 09.
+  - **b3-editeur** : `core/presentations/`, `documents/pptx.ts`, `SlideTextEditor.tsx`, `reports/service.ts`, migrations rapports, contrat `reports.ts` (ajout seul), `ReportsTab.tsx`, guide 08.
+  - **x-c-connecteurs** : contrat `connectors.ts` (ajout seul), `entities.ts` (provenance), `connectors/service.ts`, `imports/service.ts`, `core/imports/plan.ts`, `SyncHistory.tsx`, `SyncPanel.tsx`, `ItemEditor.tsx`, essais `mandat-x-t-s28*`.
+  - **natif-vues** : `NativeEditor.tsx`, `NativeMergePanel.tsx`, composant partagé de `features/documents/`.
+  - **jalon-ferme** : `milestone-marks.ts`, `MilestoneWord.tsx`, `TimelineView.tsx`, `tests/e2e/mandat-x-t-s07.spec.ts`.
+  - **tablettes-e2e** : `tests/e2e/mandat-l2bis-tablettes.spec.ts`, `recette-tablettes.md` ; aucun fichier de code.
 - `docs/CONTRACTS.md` § 8 : écrit par la coordination à chaque changement de contrat.
 
 ## Journal
