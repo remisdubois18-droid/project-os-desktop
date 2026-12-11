@@ -116,6 +116,12 @@ export interface Participant {
   member: boolean;
   /** Compte de l'équipe relié (`access_accounts.id`) ; `null` pour un nom libre. `member` vrai ⇒ non nul. */
   accountId: string | null;
+  /**
+   * Mandat D-288, suites-cr (D-310 Q6), ajout : adresse électronique **facultative** du participant, reprise par le geste
+   * « Ajouter les participants » de l'envoi du compte rendu. `null` ou absent : aucune adresse (le participant reste valable partout).
+   * Donnée personnelle : jamais au journal, retirée de l'export anonymisé, jamais remise à un invité.
+   */
+  email?: string | null | undefined;
 }
 
 /**
@@ -527,6 +533,17 @@ export interface SessionCaptureTiming {
 /* ------------------------------------------------------------------ Paramètres */
 
 const text = (max: number) => z.string().trim().max(max);
+
+/**
+ * Mandat D-288, suites-cr (D-310 Q6) : adresse électronique d'un participant, même forme que celle exigée par l'envoi
+ * (`mail-wire.ts`, `validAddress`). `null` retire l'adresse ; absent : inchangée.
+ */
+export const PARTICIPANT_EMAIL_MAX = 254;
+export const participantEmailSchema = z
+  .string()
+  .trim()
+  .max(PARTICIPANT_EMAIL_MAX)
+  .regex(/^[^\s<>@"(),;:\\]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$|^[^\s<>@"(),;:\\]+@(localhost|127\.0\.0\.1)$/, 'Adresse électronique invalide (exemple : prenom.nom@exemple.fr).');
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date attendue au format AAAA-MM-JJ.');
 
 /**
@@ -630,6 +647,8 @@ export const meetingsParams = {
     role: text(200).optional(),
     attendance: z.enum(ATTENDANCES).optional(),
     ...addParticipantAccountSchema.shape,
+    /** Mandat D-288, suites-cr (D-310 Q6), ajout : adresse facultative. */
+    email: participantEmailSchema.nullable().optional(),
   }),
   'meetings.updateParticipant': z.strictObject({
     id: idSchema,
@@ -638,6 +657,8 @@ export const meetingsParams = {
     attendance: z.enum(ATTENDANCES).optional(),
     /** Liaison au compte (R-48, L4.2) : compte actif = inviter/relier ; `null` = délier (retrait de l'invitation) ; absent = inchangé. */
     accountId: idSchema.nullable().optional(),
+    /** Mandat D-288, suites-cr (D-310 Q6), ajout : adresse facultative ; `null` = la retirer ; absent = inchangée. */
+    email: participantEmailSchema.nullable().optional(),
   }),
   'meetings.removeParticipant': z.strictObject({ id: idSchema }),
 
