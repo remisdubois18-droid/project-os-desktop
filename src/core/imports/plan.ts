@@ -46,6 +46,11 @@ export interface PlanInput {
   currentPhase: string | null;
   settings: ImportSettings;
   fileName: string;
+  /**
+   * Numéros retenus par les lots précédents (S28, mandat D-288 x-c-connecteurs) : élément, numéro de ticket et outil d'une
+   * ligne déjà appliquée, y compris rapprochée par son titre. Ils rapprochent comme la clé externe de la provenance.
+   */
+  retainedKeys?: readonly { itemId: string; key: string; source: string | null }[];
 }
 
 /** Ligne planifiée : aperçu + ce que l'exécution doit écrire. */
@@ -190,15 +195,22 @@ export function buildPlan(input: PlanInput): Plan {
   }
   // Clé externe (D-41) : seuls les objets de ce type, déjà lus par le compte (`existing`), qui en portent une. Une clé
   // d'un autre outil (profil différent, quand les deux sont connus) ne rapproche rien.
+  // Numéros connus de chaque élément (S28) : celui de sa provenance, puis ceux retenus par les lots précédents ; un numéro
+  // d'un autre outil (profil différent, quand les deux sont connus) ne compte pas.
+  const sameTool = (source: string | null | undefined) => !(settings.externalSource && source && source !== settings.externalSource);
+  const keysOf = new Map<string, Set<string>>();
+  const addKey = (itemId: string, key: string) => keysOf.set(itemId, (keysOf.get(itemId) ?? new Set()).add(normalizeKey(key)));
+  for (const it of typeItems) if (it.origin.kind === 'import' && it.origin.externalKey && sameTool(it.origin.externalSource)) addKey(it.id, it.origin.externalKey);
+  const typeIds = new Set(typeItems.map((i) => i.id));
+  for (const r of input.retainedKeys ?? []) if (typeIds.has(r.itemId) && sameTool(r.source)) addKey(r.itemId, r.key);
   const byExternal = new Map<string, Item[]>();
   for (const it of typeItems) {
-    if (it.origin.kind !== 'import' || !it.origin.externalKey) continue;
-    if (settings.externalSource && it.origin.externalSource && it.origin.externalSource !== settings.externalSource) continue;
-    const k = normalizeKey(it.origin.externalKey);
-    byExternal.set(k, [...(byExternal.get(k) ?? []), it]);
+    for (const k of keysOf.get(it.id) ?? []) byExternal.set(k, [...(byExternal.get(k) ?? []), it]);
   }
-  const hasOtherKey = (it: Item, key: string): boolean =>
-    it.origin.kind === 'import' && !!it.origin.externalKey && normalizeKey(it.origin.externalKey) !== normalizeKey(key) && !(settings.externalSource && it.origin.externalSource && it.origin.externalSource !== settings.externalSource);
+  const hasOtherKey = (it: Item, key: string): boolean => {
+    const known = keysOf.get(it.id);
+    return !!known && known.size > 0 && !known.has(normalizeKey(key));
+  };
   const lookupRef = (ref: string) => {
     const it = byRef.get(ref.trim().toUpperCase());
     return it ? { id: it.id, typeKey: it.typeKey } : null;
