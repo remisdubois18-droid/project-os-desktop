@@ -36,9 +36,24 @@ méthode codée dans le noyau).
 la plus propre ». Cycle en V 2.3.0 et AgilePM 1.3.0 (les deux seules méthodes fournies dont la dernière version a un type Exigence)
 déclarent donc `quality.requirements = { typeKey: 'exigence' }`, sans nouvelle version. Empreintes réépinglées
 (`stu-bibliotheque`, `mandat-ch-rd-m-methodes`), référence du Studio régénérée par `scripts/fixtures/regenerer-reference-studio.mjs`
-avec deux lignes dans `ECARTS.md` (seule l'empreinte change dans les deux fichiers de référence). **À confirmer par la coordination** :
-cette modification en place s'écarte de l'habitude « une version figée ne change pas » (en-tête des fichiers) ; elle repose sur la
-phrase du propriétaire. Si la coordination préfère une version nouvelle (2.4.0 et 1.4.0), seul le bloc change.
+avec deux lignes dans `ECARTS.md` (seule l'empreinte change dans les deux fichiers de référence). **Acceptée par la coordination**
+(relance 1 : ces versions ne sont ni sur `main` ni étiquetées ; la décision est inscrite par elle dans `DECISIONS.md`). L'en-tête des
+deux fichiers le dit : la règle « figée » vaut à partir de la première livraison de la version.
+
+### Méthodes modifiées en place : effets sur un espace de recette qui avait déjà ces versions
+
+Effets relevés par la relecture de la coordination (non rejoués dans cette tranche) pour un espace créé avant ce changement, où
+Cycle en V 2.3.0 ou AgilePM 1.3.0 a déjà été ajouté depuis la bibliothèque :
+
+- l'espace garde la définition enregistrée à l'ajout, **sans** le rôle « Exigences » : `meetings.createProposal` d'une exigence y est
+  refusé avec le message générique (« Une réunion ne peut proposer que des actions, des décisions ou des exigences… »), sans dire
+  que la méthode de l'espace est l'ancienne définition ;
+- **aucune migration** : le numéro de version est le même, la migration de version ne se propose pas ;
+- **réimport** de la nouvelle définition sous la même clé et la même version : refusé (`CONFLICT`, `key_taken`) ;
+- un fichier `.posprojet` exporté d'un espace à jour est refusé par un espace ancien avec « mettez à jour ».
+
+**Consigne : recréer ces espaces de recette** (nouvel espace, puis « Ajouter à l'espace » de la méthode). Aucun espace de
+production n'existe (rien n'était en usage au 2026-12-10, phrase du propriétaire).
 
 ## Lignes couvertes et preuves
 
@@ -192,6 +207,25 @@ Les phrases du guide 09 proposées par la tranche atelier (section « Sondage d'
   couvert par les essais existants (`session-console`, e2e des réunions), restés verts.
 - Studio : déclarer un autre rôle de « Recette et qualité » réécrit tout le bloc (défaut antérieur, voir la relecture).
 - Accès limité non joué (V1 sans comptes, garde dans le passage).
+
+## Relance 1 (coordination, moment C : « prête avec corrections »)
+
+Base `e87b1b15d`. Corrections :
+
+1. En-tête de `cycle-v-2.3.0.ts` et `agilepm-1.3.0.ts` : modification en place du 2026-12-10, accord du propriétaire, règle « figée »
+   à partir de la première livraison (commentaire seul : empreintes inchangées, essais des méthodes verts).
+2. Note : effets sur un espace de recette existant et consigne de recréation (section ci-dessus).
+3. `SessionPanel.tsx` : conversion de type de `ctx.method` retirée ; l'essai `meetings-pieces-indisponibles` reçoit un contexte complet
+   (`method: { definition: simpleMethod }`).
+4. e2e `mandat-atelier-exigence`, étape 5 : acceptation par l'onglet « Propositions » de la réunion (bouton « Accepter » de la carte ;
+   la fenêtre des réunions n'a pas de bouton « Valider »), ligne « Acceptée EX-… » vérifiée, puis l'exigence relue par l'API.
+5. `proposalSource` : « Sondage : Bilan de l'atelier — question : Un commentaire ? » (essais unit-web et e2e alignés).
+
+Vérifications de la relance : `npm run typecheck` → 0 ; `lint:boundaries` → « conformes » ; `lint:overlaps` → « aucun chevauchement
+trouvé » ; `tests/unit-web/` complet → **531 fichiers, 5 365 réussis** ; voisins unit et intégration (`mandat-atelier-exigence`,
+`mandat-ch-rd-m-methodes`, `stu-bibliotheque`, `mandat-j2b-preuve`, `proposals-kinds`, `sm02-reference`) → **335 réussis** ; e2e
+`mandat-atelier-exigence`, `mandat-atelier`, `mandat-r2-seance`, `mandat-r2-source`, `meetings`, `proposals`, `sondages-reunion`,
+`sondages-synthese` → **14 réussis sur 14**.
 
 ## Questions pour le propriétaire
 
