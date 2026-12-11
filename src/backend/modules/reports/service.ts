@@ -51,6 +51,7 @@ import {
   type ReportFrozenGaps,
   type ReportFrozenRisk,
   reportAnnexSchema,
+  reportDeckOptionsSchema,
   type ProgressReport,
   type ProgressReportSummary,
   type ReportAnnex,
@@ -132,6 +133,8 @@ interface Row {
   budget: string | null;
   /** Tranche l3-4b : annexe JSON (éditions diffusées, pièces ajoutées), ou `NULL`. */
   annex: string | null;
+  /** Tranche b3-editeur : choix du diaporama gardés avec le point (JSON), ou `NULL`. */
+  deck: string | null;
   created_at: string;
   created_by: string;
   updated_at: string;
@@ -219,7 +222,29 @@ function storedAnnex(r: Pick<Row, 'annex'>): ReportAnnex | null {
   }
 }
 
+/**
+ * Choix du diaporama gardés avec un point (tranche b3-editeur) : `null` sans choix ; une ligne illisible (base abîmée) donne aussi
+ * `null` (le diaporama d'avant), jamais une exception.
+ */
+function storedDeck(r: Pick<Row, 'deck'>): ReportDeckOptions | null {
+  if (r.deck === null || r.deck === undefined) return null;
+  try {
+    const parsed = reportDeckOptionsSchema.unwrap().safeParse(JSON.parse(r.deck));
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Le point a-t-il été diffusé en diaporama (édition `.pptx` dans son annexe) ? Ses choix sont alors ceux de cette diffusion. */
+const deckDiffused = (r: Pick<Row, 'annex'>) => (storedAnnex(r)?.editions ?? []).some((e) => /\.pptx$/i.test(e.fileName));
+
+/** Choix gardés dans leur forme canonique (même JSON pour les mêmes choix). */
+const deckJson = (d: ReportDeckOptions | null) => (d === null ? null : JSON.stringify(reportDeckOptionsSchema.unwrap().parse(d)));
+
 const ORDER = 'ORDER BY report_date DESC, created_at DESC, id DESC';
+/** Colonnes d'une liste de points : toutes sauf les choix du diaporama (`deck`, rendue `NULL`). */
+const LIST_COLUMNS = 'id, project_id, report_date, weather, weather_note, snapshot, baseline_id, budget, annex, NULL AS deck, created_at, created_by, updated_at, updated_by, rev';
 
 /**
  * Documents des éditions diffusées de tous les points du projet, lus dans les annexes (tranche l3-5) : une annexe illisible n'en donne
@@ -362,7 +387,8 @@ export class ReportService {
   }
 
   private rows(projectId: string): Row[] {
-    return this.s.db.all<Row>(`SELECT * FROM progress_reports WHERE project_id = ? ${ORDER}`, projectId);
+    // Tranche b3-editeur : les choix du diaporama (images comprises, plusieurs Mio) ne sont lus que pour un point (`row`), jamais en liste.
+    return this.s.db.all<Row>(`SELECT ${LIST_COLUMNS} FROM progress_reports WHERE project_id = ? ${ORDER}`, projectId);
   }
 
   private async full(r: Row): Promise<ProgressReport> {
@@ -377,6 +403,9 @@ export class ReportService {
       budget: this.readsStoredBudget(r.project_id) ? storedBudget(r) : null,
       ...(await this.pointValues(project, r, { ids: readable, scope: reader.scope })),
       ...this.annexOf(r, readable),
+      // Tranche b3-editeur : choix du diaporama gardés, et figés par une diffusion en diaporama.
+      ...this.deckOf(r),
+      ...(deckDiffused(r) ? { deckFrozen: true as const } : {}),
     };
   }
 
@@ -387,6 +416,20 @@ export class ReportService {
   private annexOf(r: Row, readable: ReadonlySet<string>): { annex?: ReportAnnex } {
     const stored = storedAnnex(r);
     return stored ? { annex: readableAnnex(stored, readable, this.readsEachItem(r.project_id, true)) } : {};
+  }
+
+  /**
+   * Choix du diaporama gardés (tranche b3-editeur), rendus seulement au lecteur qui lit tout le projet et ses totaux de budget (les
+   * images peuvent porter le graphique du budget, les notes du chef de projet citer n'importe quel élément) ; autrement : rien.
+   */
+  private deckOf(r: Row): { deck?: ReportDeckOptions; deckHidden?: true } {
+    if (!this.readsWholeDeck(r.project_id)) return { deckHidden: true };
+    const deck = storedDeck(r);
+    return deck ? { deck } : {};
+  }
+
+  private readsWholeDeck(projectId: string): boolean {
+    return this.readsEachItem(projectId, true) && this.readsStoredBudget(projectId);
   }
 
   /** Sections du rapport que le compte de l'appel lit (décisions à blanc, sans trace) : celles que l'écran enverrait. */
@@ -668,7 +711,9 @@ export class ReportService {
     // Relecture R5 et tranche l3-4 : aucun nom gardé (pas de colonne « Responsable ») ; retards inconnus ou limités : « à compléter » ;
     // décisions figées du point reliées à leurs objets (L2bis-B9) ; indicateurs de comité et pièces du point.
     // Tranche b3-notes : notes de l'orateur, frise des jalons du cliché (réduit au lecteur) et images ; tout refus avant l'écriture.
-    const slides = reportDeckSlides({ projectLabel, reportDate: r.report_date, context, ...pointDeckInput(frozen, snapshot, indicators, annex), ...deckChoices(p.deck, () => pointMilestones(this.s.projects.methodOf(project), snapshot)) });
+    // Tranche b3-editeur : sans choix envoyés, ceux gardés avec le point (aucun : le diaporama d'avant).
+    const choices = p.deck ?? (this.readsWholeDeck(project.id) ? storedDeck(r) : null) ?? undefined;
+    const slides = reportDeckSlides({ projectLabel, reportDate: r.report_date, context, ...pointDeckInput(frozen, snapshot, indicators, annex), ...deckChoices(choices, () => pointMilestones(this.s.projects.methodOf(project), snapshot)) });
     return this.written(target, packageBytes(buildDeckParts(slides)), 'Le diaporama n’a pas pu être écrit à cet emplacement.');
   }
 
@@ -892,7 +937,7 @@ export class ReportService {
    * création est refusée ; une version ou une pièce déjà rattachée ne change rien : rejouée sans autre changement, la demande rend le
    * point tel quel, sans contrôle de la révision (reprise d'un rattachement dont la réponse a été perdue).
    */
-  async update(id: string, weather: WeatherLevel, weatherNote: string, rev: number, extra: { edition?: { documentId: string; versionId: string } | undefined; addedPieces?: readonly string[] | undefined } = {}): Promise<ProgressReportSummary> {
+  async update(id: string, weather: WeatherLevel, weatherNote: string, rev: number, extra: { edition?: { documentId: string; versionId: string } | undefined; addedPieces?: readonly string[] | undefined; deck?: ReportDeckOptions | null | undefined } = {}): Promise<ProgressReportSummary> {
     const annexWanted = !!extra.edition || (extra.addedPieces?.length ?? 0) > 0;
     let edition: ReportEdition | null = null;
     let added: ReportFrozenPiece[] = [];
@@ -925,6 +970,20 @@ export class ReportService {
         ...(editions.length !== old.editions.length ? [{ field: 'editions', before: old.editions.length, after: editions.length }] : []),
         ...(addedPieces.length !== old.addedPieces.length ? [{ field: 'addedPieces', before: old.addedPieces.length, after: addedPieces.length }] : []),
       ];
+      // Tranche b3-editeur : choix du diaporama (absent : inchangés). L'événement dit seulement qu'ils ont changé (ni notes ni images).
+      const deck = extra.deck === undefined ? before.deck : deckJson(extra.deck);
+      if (deck !== before.deck) {
+        // Relance 1 (C2) : un compte qui ne lit pas tout le projet et son budget ne voit pas les choix gardés ; il ne les remplace pas.
+        if (!this.readsWholeDeck(before.project_id)) {
+          const message = 'Votre compte ne lit pas tout le projet et son budget : il ne voit pas les notes et images gardées avec ce point et ne peut pas les remplacer. Rien n’a été enregistré.';
+          throw new PosError('VALIDATION', message, [{ path: 'deck', message }]);
+        }
+        if (deckDiffused(before)) {
+          const message = 'Ce point a été diffusé en diaporama : ses notes et images sont celles de cette diffusion et ne changent plus. Corrigez le diaporama diffusé dans « Documents », « Modifier dans Project OS ». Rien n’a été enregistré.';
+          throw new PosError('VALIDATION', message, [{ path: 'deck', message }]);
+        }
+        changes.push({ field: 'deck', before: before.deck === null ? 'aucun choix' : 'choix gardés', after: deck === null ? 'aucun choix' : 'choix gardés' });
+      }
       // Tranche l3-4b : édition ou pièces déjà rattachées et rien d'autre à changer — reprise sans effet, sans contrôle de révision.
       if (annexWanted && changes.length === 0) return toSummary(before);
       if (rev !== Number(before.rev)) {
@@ -942,10 +1001,11 @@ export class ReportService {
       }
       const annex = editions !== old.editions || addedPieces.length !== old.addedPieces.length ? JSON.stringify(reportAnnexSchema.parse({ editions, addedPieces })) : before.annex;
       this.s.db.run(
-        'UPDATE progress_reports SET weather = ?, weather_note = ?, annex = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?',
+        'UPDATE progress_reports SET weather = ?, weather_note = ?, annex = ?, deck = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?',
         after.weather,
         after.weatherNote,
         annex,
+        deck,
         this.s.now(),
         this.s.actor.name,
         id,
@@ -956,7 +1016,11 @@ export class ReportService {
           ? `édition diffusée rattachée (version ${editions[editions.length - 1]!.version})`
           : addedPieces.length !== old.addedPieces.length
             ? `${addedPieces.length - old.addedPieces.length === 1 ? 'pièce ajoutée' : 'pièces ajoutées'} après le point`
-            : `météo « ${WEATHER_DISPLAY[after.weather].label} »`;
+            : changes.length === 1 && changes[0]!.field === 'deck'
+              ? deck === null
+                ? 'choix du diaporama retirés'
+                : 'choix du diaporama enregistrés'
+              : `météo « ${WEATHER_DISPLAY[after.weather].label} »`;
       this.s.record({
         projectId: before.project_id,
         entityKind: ENTITY,
