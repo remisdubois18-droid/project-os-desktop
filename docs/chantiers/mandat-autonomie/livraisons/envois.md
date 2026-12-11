@@ -6,8 +6,8 @@
   reprendre les destinataires d'un envoi précédent), **L2bis-A7** (relais SMTP d'envoi seul, `AUTH LOGIN`). Décision D-306 (voie SMTP,
   serveurs simulés).
 - Données fictives dans tous les essais (Claire, Marie Martin).
-- Statut : **livré sur la branche, en attente de trois passages de la coordination** (empreinte de migration et deux essais d'autres
-  chantiers, voir plus bas). « Terminé » attend ces passages, l'intégration et la vérification sur le produit assemblé.
+- Statut : **livré sur la branche (relance 1 faite), en attente de cinq passages de la coordination** (empreinte de migration,
+  essais d'autres chantiers, inventaire de l'anonymisation, ligne de `docs/CONTRACTS.md` ; voir plus bas). « Terminé » attend ces passages, l'intégration et la vérification sur le produit assemblé.
 
 ## Ce que le chef de projet peut faire
 
@@ -135,6 +135,19 @@ Non retenu, avec raison :
   (aujourd'hui seul l'export simple se joint).
 - Liste Outlook relue par l'avis `m365_send` : l'e2e `conn-m365-ecrans` (ligne remplacée localement) montre l'envoi Outlook dans le bloc.
 
+## Relance 1 (moment C de la coordination)
+
+- **STARTTLS (port 587).** Le relais simulé sait maintenant n'annoncer `STARTTLS` qu'en clair, puis `AUTH LOGIN` seulement après le
+  passage en TLS (`AUTH` en clair refusé en 538). Essai `mandat-envois-smtp-seul` : test et envoi aboutis, `AUTH LOGIN` après
+  `STARTTLS` ; le certificat d'essai est déclaré autorité reconnue le temps de ce seul bloc (`setDefaultCACertificates`, rétabli après),
+  comme le prévoit le LISEZMOI du dossier `tls`. Mutation témoin « ne pas relire la présentation (EHLO) après TLS » : rouge, séparément
+  pour l'envoi (`smtpSend`) et pour le test (`smtpProbe`).
+- **Mot de passe masqué pour un relais ouvert.** Page Connecteurs : le champ **Mot de passe (d'application)** et **Enregistrer dans le
+  coffre** ne paraissent pas quand le compte n'en a pas besoin (`mailNeedsSecret`). e2e `mandat-envois` : relais ouvert créé, badge
+  « Sans identification », aucun champ de mot de passe, test « sans identification » ; mutation (champ toujours montré) : e2e rouge.
+- Commandes : `mandat-envois-smtp-seul` 13 sur 13 ; six fichiers voisins (dont `connectors-mail`, `ui-plural-unique`) 71 sur 71 ;
+  `npm run typecheck` et `npm run lint:boundaries` verts ; e2e `mandat-envois` vert.
+
 ## Choix de la session, à confirmer
 
 1. Un envoi fait avant cette version par la messagerie du projet n'a pas de réunion et n'apparaît pas dans le bloc (aucune déduction
@@ -156,8 +169,50 @@ Non retenu, avec raison :
      (vérifié vert localement) ;
    - `tests/unit-web/restes-d281-panneau-m365.test.ts` l. 113 à 115 (témoin positif) : le panneau ne lit plus `connectors.m365Sends` ;
      retirer `sends` de la déstructuration et l'attente `sends.map(…)`, ou faire porter le témoin sur `loadMeetingSends` du bloc
-     (`components/send-by-mail/MeetingSends.tsx`), qui lit les envois par `callIfAllowed`.
+     (`components/send-by-mail/MeetingSends.tsx`), qui lit les envois par `callIfAllowed`. Deuxième option retenue par la coordination
+     (moment C) ; changement exact, joué vert localement (2 sur 2) puis retiré de ma branche :
+
+```diff
+diff --git a/tests/unit-web/restes-d281-panneau-m365.test.ts b/tests/unit-web/restes-d281-panneau-m365.test.ts
+index c4cc5772f..f3a3ae345 100644
+--- a/tests/unit-web/restes-d281-panneau-m365.test.ts
++++ b/tests/unit-web/restes-d281-panneau-m365.test.ts
+@@ -43,6 +43,7 @@ vi.mock('../../src/renderer/api/hooks', async (importOriginal) => ({
+   },
+ }));
+ const { MicrosoftMeetingPanel } = await import('../../src/renderer/features/connectors/microsoft/MicrosoftMeetingPanel');
++const { loadMeetingSends } = await import('../../src/renderer/components/send-by-mail/MeetingSends');
+ 
+ let sim: Sim;
+ let env: TestEnv;
+@@ -105,14 +106,19 @@ describe('panneau Microsoft 365 de la réunion — lectures facultatives', () =>
+     const pending = await app.call('connectors.m365Connect', { id: a.id });
+     expect((await sim.approve(pending.pending!.authorizationUrl)).status).toBe(200);
+     for (let i = 0; i < 200 && (await app.call('connectors.m365Accounts')).find((x) => x.id === a.id)!.state === 'pending'; i++) await new Promise((r) => setTimeout(r, 10));
+-    const mail = { id: a.id, projectId, to: ['alice@exemple.test'], subject: 'Point du projet', body: 'Bonjour.' };
++    const meetingId = (await app.call('meetings.schedule', { projectId, title: 'Comité', date: '2026-12-15' })).meeting.id;
++    const mail = { id: a.id, projectId, meetingId, to: ['alice@exemple.test'], subject: 'Point du projet', body: 'Bonjour.' };
+     const preview = await app.call('connectors.m365MailPreview', mail);
+     await app.call('connectors.m365MailSend', { ...mail, fingerprint: preview.fingerprint, consent: true });
+     const out = await openPanel();
+     expect(out.refusals).toBe(0);
+-    const [accounts, sends] = out.reads as [Array<{ mine: boolean; state: string }>, Array<{ kind: string }>];
++    const [accounts] = out.reads as [Array<{ mine: boolean; state: string }>];
+     expect(accounts.some((x) => x.mine && x.state === 'connected')).toBe(true);
+-    expect(sends.map((s) => s.kind)).toContain('mail');
++    // Mandat D-288, tranche envois : les envois de la réunion sont lus par le bloc « Envois » (lecture sans trace), plus par le panneau.
++    const before = denials();
++    const sends = await loadMeetingSends(projectId, meetingId);
++    expect(denials() - before).toBe(0);
++    expect(sends.map((s) => [s.route, s.kind, s.subject])).toEqual([['outlook', 'mail', 'Point du projet']]);
+     expect(out.markup).toContain('data-m365-meeting="reunion-1"');
+   });
+ });
+```
+
 4. `docs/CONTRACTS.md` § 8 : ligne proposée plus haut.
+5. `tests/integration/sav-anon-inventaire.test.ts` (relevé par la relecture de la coordination) : classer la colonne nouvelle
+   `connector_mail_sends.meeting_id` comme identifiant (`meeting_id: ID`). Raison : colonne ajoutée par `connectors.0011`.
 
 ## Phrases du guide pour la coordination
 

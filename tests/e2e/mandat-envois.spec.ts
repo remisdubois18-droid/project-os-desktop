@@ -76,6 +76,17 @@ test('messagerie d’envoi seul (AUTH LOGIN) ; envois de la réunion ; relais re
     expect(relay.log).toContain('AUTH LOGIN');
     expect(relay.received).toHaveLength(0);
     await shot(page, 'mandat-envois-01-envoi-seul', { hideNotifications: true });
+    // Relais ouvert à ce poste, sans identifiant : aucun mot de passe demandé, le test joint le relais sans identification.
+    relay.open = true;
+    await api(page, 'connectors.mailCreate', { projectId: project.id, label: 'Relais ouvert', smtp: { host: '127.0.0.1', port: relay.port, security: 'none', username: '', from: 'projet@exemple.test' } });
+    const open = section.locator('[data-mail-account="Relais ouvert"]');
+    await expect(open).toContainText('Sans identification');
+    await expect(open.getByLabel('Mot de passe (d’application)')).toHaveCount(0);
+    await expect(open.getByRole('button', { name: 'Enregistrer dans le coffre' })).toHaveCount(0);
+    await open.getByRole('button', { name: 'Tester' }).click();
+    await expect(open.locator('[data-mail-test="oui"]')).toContainText('sans identification (relais ouvert à ce poste)');
+    relay.open = false;
+    await api(page, 'connectors.mailArchive', { id: (await api<{ id: string; label: string; rev: number }[]>(page, 'connectors.mailAccounts', { projectId: project.id })).find((x) => x.label === 'Relais ouvert')!.id, rev: 1 });
 
     // 2. Dans la réunion : envoi du compte rendu par ce relais.
     await page.locator('.sidebar-sub').getByRole('button', { name: 'Intranet' }).click();
