@@ -10,8 +10,8 @@
  *    version 2 » : V2 porte les corrections ; V1, l'édition rattachée au point, est intacte à l'octet (empreinte du fichier diffusé).
  * Panne : pendant une seconde correction, Marie enregistre une version 3 (autre poste) : refus dit, brouillon gardé, reprise en
  * version 4, faite depuis la version 2 de Claire (la version 3 de Marie reste dans l'historique, non fusionnée).
- * Limite (dite dans la note) : le diaporama d'un point est écrit sans notes d'orateur (`speakerNotes` non demandé par l'export) ; les
- * notes d'un diaporama produit ne sont donc corrigées ici que dans l'essai unitaire `mandat-deck-doc-g.test.ts`.
+ * Depuis b3-notes (CH-384), le titre de chaque diapositive est un espace réservé « titre » : l'éditeur le nomme « Titre de la
+ * diapositive N » et numérote les paragraphes hors titre.
  */
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { createHash } from 'node:crypto';
@@ -112,9 +112,9 @@ test('diaporama d’un point diffusé puis corrigé dans Project OS : V2, origin
   expect(n).toBeDefined();
 
   // 3. Titre, puce du commentaire (valeur collée), cellule « Titre » de la ligne en retard ; « Enregistrer comme version 2 ».
-  await expect(editor.getByLabel('Diapositive 2, paragraphe 3')).toHaveValue('Comité de juin');
-  await editor.getByLabel('Diapositive 1, paragraphe 1').fill('Tablettes — Comité de juin');
-  await editor.getByLabel('Diapositive 2, paragraphe 3').fill('Comité de juin : livraison confirmée');
+  await expect(editor.getByLabel('Diapositive 2, paragraphe 2', { exact: true })).toHaveValue('Comité de juin');
+  await editor.getByLabel('Titre de la diapositive 1', { exact: true }).fill('Tablettes — Comité de juin');
+  await editor.getByLabel('Diapositive 2, paragraphe 2', { exact: true }).fill('Comité de juin : livraison confirmée');
   await editor.getByLabel(`Tableau 1 de la diapositive ${n}, ligne 2, colonne 2`).fill('Relancer le fournisseur (fait le 16/06)');
   await shot(page, 'mandat-deck-doc-g-01-saisie', { hideNotifications: true });
   await editor.getByTestId('native-save').click();
@@ -129,12 +129,12 @@ test('diaporama d’un point diffusé puis corrigé dans Project OS : V2, origin
 
   // Panne : seconde correction de Claire ; Marie enregistre une version 3 (autre poste, simulé par l'API) pendant la saisie.
   await editor.getByTestId('native-start').click();
-  await editor.getByLabel('Diapositive 1, paragraphe 2').fill('Point du 15/06/2027 · Météo : à surveiller · relu');
+  await editor.getByLabel('Diapositive 1, paragraphe 1', { exact: true }).fill('Point du 15/06/2027 · Météo : à surveiller · relu');
   await api(page, 'documents.saveNativeVersion', { documentId: edition.documentId, baseVersion: 2, blocks: [], slides: [{ part: `ppt/slides/slide${n}.xml`, paragraph: 0, text: 'Retards (version de Marie)' }] });
   await editor.getByTestId('native-save').click();
   const conflict = editor.locator('[data-native-conflict="3"]');
   await expect(conflict).toContainText('est plus récente que la version 2 que vous modifiez : rien n’a été enregistré.');
-  await expect(editor.getByLabel('Diapositive 1, paragraphe 2')).toHaveValue('Point du 15/06/2027 · Météo : à surveiller · relu');
+  await expect(editor.getByLabel('Diapositive 1, paragraphe 1', { exact: true })).toHaveValue('Point du 15/06/2027 · Météo : à surveiller · relu');
   await shot(page, 'mandat-deck-doc-g-02-version-concurrente', { hideNotifications: true });
   await conflict.getByRole('button', { name: 'Enregistrer mon brouillon comme version 4' }).click();
   await expect(editor).toHaveAttribute('data-native-version', '4');

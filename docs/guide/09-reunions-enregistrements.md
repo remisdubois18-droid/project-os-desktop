@@ -97,7 +97,7 @@ n’enregistre rien.
   **Ouvrir le lien** demande d’abord votre confirmation (Project OS montre l’adresse exacte) ; **Copier le lien** le
   copie, puis vide le presse-papiers au bout d’une minute (le lien peut porter le code de la réunion) : collez-le
   aussitôt. **Modifier la modalité et le lien** puis **Enregistrer**. À distance ou en hybride : « La séance se tient dans
-  l’outil du lien ; Project OS capte le micro de ce poste. » Le lien n’est jamais repris au compte rendu ni montré à
+  l’outil du lien ; Project OS capte le micro de ce poste, et aussi le son du poste si vous choisissez « Micro et son du poste ». » Le lien n’est jamais repris au compte rendu ni montré à
   l’écran public ; le Journal dit seulement que le lien a été posé, changé ou retiré, jamais son texte.
 - **Plateforme et compte rendu de l’hôte** (à distance, en hybride ou avec un lien) : la plateforme reconnue d’après le
   lien (Microsoft Teams, Zoom, Google Meet, Webex, ou « Autre plateforme ») et ce qu’on peut espérer en obtenir
