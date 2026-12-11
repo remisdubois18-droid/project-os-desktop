@@ -6,9 +6,9 @@
 - Décisions respectées : D-289 Q4 (poste seul, rien n'est écrit chez le tiers), D-299, D-308 (lien d'accès hors du dossier exporté),
   Q5 ouverte (aucune plateforme privilégiée, aucun service tiers), Q7 (message à copier, pas d'envoi direct).
 - Données fictives dans tous les essais (Claire, Marie Martin ; liens Teams, Zoom, Meet fictifs ; domaines `*.example.invalid`).
-- **Statut : partiel.** TI-0 (.ics), TI-Autre et S18 sont livrés sur la branche ; la mention « séance sans source orale » de TI-5 est
-  écrite et essayée dans `minutes.ts` mais **inerte** tant que le passage n° 1 (une ligne de `minutesInput`) n'est pas posé par la
-  coordination. Non intégré : « terminé » attend l'intégration et la vérification sur le produit assemblé.
+- **Statut : livré sur la branche après la relance 1** (TI-0 partie .ics, TI-Autre, TI-5 dont la mention « séance sans source
+  orale », S18). Non intégré : « terminé » attend l'intégration et la vérification sur le produit assemblé. La version initiale
+  (« partiel ») est gardée ci-dessous ; la section « Relance 1 » dit ce qui a changé.
 
 ## Ce que le chef de projet peut faire
 
@@ -153,3 +153,43 @@ description) ?
   fuseau Windows (« Romance Standard Time ») est montré tel quel.
 - Le message copié passe par `shell.copySecret` (presse-papiers vidé ensuite) : c'est le seul accès au presse-papiers du moteur de rendu.
 - Lien de Google Meet écrit seulement en `X-GOOGLE-CONFERENCE` ou dans `DESCRIPTION` : non lu (hors consigne).
+
+## Relance 1 (moment C : « prête avec corrections »)
+
+Base de la relance : `2060d2438038ca02598a26ab8623fbbef51e0295`. Commit : `49be6921c191efed360582fb34c80df227d2e174` (puis le commit de
+cette section).
+
+| Point | Fait | Preuve |
+| --- | --- | --- |
+| 1. Passages n° 1 et 2 attribués | `service.ts` : la seule ligne de `minutesInput` (`withoutSpokenSource` pour la modalité « À distance ») ; rien d'autre dans ce fichier. `fingerprint.ts` : `withoutSpokenSource` dans `minutesSourceSnapshot`, écrit seulement s'il est vrai. Assertion e2e « Séance sans source orale » rétablie ; guide 09 : la phrase sur la section « Source du compte rendu » est désormais vraie | intégration : « À distance » → mention ; en salle, **hybride**, sans modalité → aucune ; modalité changée après la génération → brouillon « données modifiées » ; e2e `mandat-ti-invitation` (export HTML : mention, sans le code du lien) |
+| 2. Heure en UTC | Convertie vers l'heure du poste (`Intl.DateTimeFormat`, fuseau du poste ; un fuseau peut être donné pour les essais) ; la date suit ; `fromUtc` ; phrase « (heure du poste, convertie depuis UTC) ». Heure avec `TZID` : gardée telle qu'écrite | unit : 23:30Z → 15/01 00:30 à Paris, 14/01 18:30 à New York ; `TZID` inchangé ailleurs |
+| 3. Série avec exception | `parseIcs` lit `RECURRENCE-ID` (champ facultatif `recurrenceId`) ; à UID égal, l'événement principal remplace une exception gardée en premier (problème dit) ; sinon, première occurrence comme avant | unit : fichier `serie-exception.ics` (exception écrite avant la série) → « Point hebdomadaire », 02/02/2027 10:00, Teams, récurrence dite |
+| 4. Liens dans `DESCRIPTION` et `X-GOOGLE-CONFERENCE` | `X-GOOGLE-CONFERENCE` lu (`googleConference`) et placé après `CONFERENCE` ; dans `DESCRIPTION`, seules les adresses d'une plateforme reconnue (domaine exact) sont candidates ; parmi les liens permis, le premier d'une plateforme reconnue l'emporte sur un lien « autre » (page d'agenda en `URL`) | unit : `teams-description.ics` (Teams hors Outlook, lien d'aide et `URL` d'agenda écartés), `google-agenda.ics` (lien d'aide Google écarté ; `X-GOOGLE-CONFERENCE` seul suffit), description à lien « autre » ou piégé → aucun lien |
+| 5. Copie simple | Aucune méthode de copie simple n'existe (`shell.ts` n'a que `shell.copySecret`) : gardé, remarque maintenue dans « Limites » | — |
+
+**Changements visibles ajoutés.** Résumé de l'invitation : « à HH:MM (heure du poste) » pour une heure en UTC. Une réunion « À distance »
+existante dont le brouillon a été généré avant cette tranche est signalée « données modifiées » (empreinte) et reçoit la mention à la
+régénération ; les autres réunions gardent leur empreinte. `parseIcs` : à UID égal, l'événement principal d'une série remplace une
+exception écrite avant lui (import `.ics` et CalDAV : mêmes UID, aucun essai voisin rouge).
+
+**Commandes et résultats.**
+- Rouge d'abord, sur `2060d2438` avec les seuls essais et fichiers fictifs neufs : **8 rouges / 34** (UTC, exception, DESCRIPTION,
+  Google, mention en intégration, empreinte, et l'ancienne attente UTC de `zoom.ics`).
+- Après : fichiers de la tranche **39 / 39 verts** (unit 31, intégration 3, unit-web 5) ; voisins
+  (`mandat-r3-avant*`, `ics*`, `caldav*`, `meetings*`, `mandat-s36a*`, `imports-*`, `mandat-r1*`, `mandat-r2*`, `mandat-r4*`, `scr-seance*`,
+  `cr-modele*`) : **74 fichiers, 817 verts, 25 ignorés** ; tout fichier qui cite `fingerprint`, `generateMinutes` ou `parseIcs` :
+  **259 fichiers, 3 167 verts** (1 échec attendu, 40 ignorés, inchangés) ; `typecheck` vert ; `lint:boundaries` conformes ;
+  `lint:overlaps` aucun chevauchement ; e2e `mandat-ti-invitation`, `mandat-r3-avant-seance`, `meetings` (3), `mandat-s36a1`,
+  `mandat-s36a2` : **7 / 7 verts**.
+
+**Mutations de la relance** (une à la fois, restaurée) : ligne de `minutesInput` neutralisée → 2 rouges ; empreinte sans le drapeau →
+1 rouge ; UTC non converti → 3 rouges ; exception gardée → 1 rouge ; tout lien de la description pris → 1 rouge ; `X-GOOGLE-CONFERENCE`
+ignoré → d'abord vert (le lien était aussi dans la description), essai ajouté (description retirée), puis 1 rouge ; préférence au lien
+reconnu retirée → 1 rouge ; description ignorée → 2 rouges.
+
+**Choix de la session, à confirmer.** Conversion vers le fuseau **du poste** (pas d'un fuseau du projet) ; un `TZID` (même Windows,
+« Romance Standard Time ») n'est pas converti, puisque le lecteur ne lit pas les règles `VTIMEZONE` : l'heure écrite est reprise.
+
+**Passages demandés à la coordination.** Aucun (n° 1 et 2 posés par la tranche, sur attribution de la relance).
+
+**Limites.** Inchangées, sauf : l'heure en UTC est convertie ; un fuseau `TZID` reste montré tel qu'écrit.
