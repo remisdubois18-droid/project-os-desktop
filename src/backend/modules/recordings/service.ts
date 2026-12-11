@@ -147,6 +147,8 @@ interface TranscriptRow {
   created_by: string;
   deleted_at: string | null;
   corrected_from?: number | null;
+  /** Mandat D-288, rd-4g : fin du dernier passage reçu d'une transcription partielle ; NULL : complète. */
+  partial_until_ms?: number | null;
 }
 
 /** Durée d'un armement du micro, renouvelé à chaque morceau reçu (le client en envoie un par seconde environ). */
@@ -240,6 +242,9 @@ const SEND_CAUSES = new Set([
 /** Cause vraie d'un son supprimé : règle de conservation (ligne de conservation) ou choix de la personne (RD-4d). */
 const goneBy = (r: { retention_run_id?: string | null }) =>
   r.retention_run_id ? { cause: 'audio supprimé (conservation)', words: '(conservation)' } : { cause: 'audio supprimé après la transcription', words: 'après la transcription, au choix de la personne' };
+/** Mandat D-288, rd-4g : borne du nombre de passages repris d'un relevé (comme la lecture du texte parlé au compte rendu). */
+const PARTIAL_MAX_PASSAGES = 20_000;
+
 const GENERIC_SEND_CAUSE = 'échec de l’envoi ou du moteur';
 
 /** Cause d'arrêt d'un envoi (libellé neutre « reçu après l'arrêt de l'envoi », M2R3-M-5). */
@@ -668,6 +673,7 @@ export class RecordingService {
       deletedAt: t.deleted_at,
       correctedFrom: t.corrected_from === null || t.corrected_from === undefined ? null : Number(t.corrected_from),
       extractions,
+      ...this.partialOf(t),
     };
   }
 
@@ -1521,22 +1527,48 @@ export class RecordingService {
       const cause = typeof details?.cause === 'string' && SEND_CAUSES.has(details.cause) ? details.cause : GENERIC_SEND_CAUSE;
       // Annulation demandée par la personne : tracée comme telle (`cancelled`), pas comme un échec.
       const cancelled = e instanceof PosError && e.code === 'CANCELLED';
-      this.s.tx(() =>
-        cancelled
-          ? this.record(r.project_id, RECORDING_TRANSCRIPT_ENTITY, consentId, 'cancelled', `Transcription de « ${r.file_name} » annulée à la demande, rien n’a été enregistré`, { recordingId: r.id, cause: 'annulée' })
-          : this.record(r.project_id, RECORDING_TRANSCRIPT_ENTITY, consentId, 'failed', `Transcription de « ${r.file_name} » échouée, rien n’a été enregistré : ${text}`, { recordingId: r.id, cause }),
-      );
+      // Mandat D-288, rd-4g (RD-4g) : passages déjà reçus du moteur du poste gardés comme transcription partielle, dans la
+      // même transaction que la trace de l'arrêt ; rien sans passage reçu, ni si l'envoi a été arrêté entre-temps.
+      const passages = wavPath ? this.receivedPassages(wavPath) : [];
+      let longerPartial: { version: number; untilMs: number } | null = null;
+      const kept = this.s.tx(() => {
+        // Une transcription complète déjà là (non supprimée) n'est jamais devancée par une partielle : rien n'est gardé.
+        const complete = this.s.db.get('SELECT 1 AS x FROM recording_transcripts WHERE recording_id = ? AND partial_until_ms IS NULL AND deleted_at IS NULL LIMIT 1', r.id);
+        // Relance 2 : une partielle précédente qui va plus loin reste la seule gardée ; la nouvelle ne la remplace que si elle va au moins aussi loin.
+        const previous = this.s.db.get<{ version: number; partial_until_ms: number | null }>('SELECT version, partial_until_ms FROM recording_transcripts WHERE recording_id = ? AND deleted_at IS NULL ORDER BY version DESC LIMIT 1', r.id);
+        const newUntil = passages.reduce((m, x) => Math.max(m, x.endMs), 0);
+        const longer = previous && previous.partial_until_ms !== null && Number(previous.partial_until_ms) > newUntil ? { version: Number(previous.version), untilMs: Number(previous.partial_until_ms) } : null;
+        const partial = passages.length && !complete && !longer && !this.stoppedDuringSend(r.id, r.meeting_id, consentId) ? this.insertPartial(r, consentId, title, passages, { providerLabel: preview.config.providerLabel, model: preview.config.model, destination: preview.config.destination, language: preview.language }) : null;
+        if (!partial && passages.length && longer) longerPartial = longer;
+        const keptWords = partial
+          ? `passages reçus gardés comme transcription partielle v${partial.version} (${partialUntilLabel(partial.untilMs)})`
+          : passages.length && longer
+            ? `passages reçus non gardés : la transcription partielle v${longer.version} va plus loin (${partialUntilLabel(longer.untilMs)})`
+            : 'rien n’a été enregistré';
+        if (cancelled) this.record(r.project_id, RECORDING_TRANSCRIPT_ENTITY, consentId, 'cancelled', `Transcription de « ${r.file_name} » annulée à la demande, ${keptWords}`, { recordingId: r.id, cause: 'annulée' });
+        else this.record(r.project_id, RECORDING_TRANSCRIPT_ENTITY, consentId, 'failed', `Transcription de « ${r.file_name} » échouée, ${keptWords} : ${text}`, { recordingId: r.id, cause });
+        return partial;
+      });
+      const longerKept = longerPartial as { version: number; untilMs: number } | null;
+      if (!kept && longerKept) {
+        const words = `la transcription partielle n° ${longerKept.version}, qui va plus loin (${partialUntilLabel(longerKept.untilMs)}), reste gardée ; les passages reçus cette fois ne le sont pas.`;
+        const base = e instanceof PosError ? e : null;
+        throw new PosError(base?.code ?? 'CONFLICT', cancelled ? `Transcription annulée : ${words}` : `${text} ${words.charAt(0).toUpperCase()}${words.slice(1)}`, (base?.details as Record<string, unknown> | undefined) ?? { kind: 'failed' });
+      }
+      if (kept) {
+        const extra: PartialTranscriptKept = { partialTranscriptId: kept.id, partialVersion: kept.version, partialUntilMs: kept.untilMs };
+        const words = `les passages reçus sont gardés comme transcription partielle n° ${kept.version} (${partialUntilLabel(kept.untilMs)}). Relancez la transcription pour obtenir le texte complet.`;
+        const message = cancelled ? `Transcription annulée : ${words}` : `${text} Avant l’arrêt, ${words}`;
+        const base = e instanceof PosError ? e : null;
+        throw new PosError(base?.code ?? 'CONFLICT', message, { ...((base?.details as Record<string, unknown> | undefined) ?? { kind: 'failed' }), ...extra });
+      }
       throw e;
     }
     engineMs = Date.now() - engineStart;
     produced = { text: out.result.text, passages: out.result.segments.length };
     // Envoi arrêté avant la réception (retrait, refus, audio supprimé par la conservation) : résultat non conservé,
     // tracé avec sa cause (M2R1-M-2, M2R2-M-2, décision M2R3-M-4).
-    const after = this.row(r.id);
-    const audioDeletedAt = after.audio_deleted_at;
-    const late: SendStop | null = audioDeletedAt
-      ? { cause: goneBy(after).cause, message: `L’audio a été supprimé ${goneBy(after).words} le ${audioDeletedAt.slice(0, 16).replace('T', ' ')} pendant sa transcription.` }
-      : (this.sendRefusal(r.meeting_id) ?? this.withdrawnSince(r.meeting_id, consentId));
+    const late = this.stoppedDuringSend(r.id, r.meeting_id, consentId);
     if (late) {
       this.s.tx(() => this.record(r.project_id, RECORDING_TRANSCRIPT_ENTITY, consentId, 'discarded', `Transcription de « ${r.file_name} » reçue après l’arrêt de l’envoi (${late.cause}) : non conservée`, { recordingId: r.id, cause: late.cause }));
       throw new PosError('CONFLICT', `${late.message} Reçu après l’arrêt de l’envoi : non conservé.`);
@@ -1601,8 +1633,12 @@ export class RecordingService {
       failure = e;
       throw e;
     } finally {
-      // Fichier de travail du moteur embarqué : toujours effacé (succès, refus, panne), jamais laissé dans l'espace.
-      if (wavPath) rmSync(wavPath, { force: true });
+      // Fichier de travail du moteur embarqué : toujours effacé (succès, refus, panne), jamais laissé dans l'espace ;
+      // le relevé des passages reçus (rd-4g) avec lui.
+      if (wavPath) {
+        rmSync(wavPath, { force: true });
+        rmSync(wavPath + LOCAL_STT_PASSAGES_SUFFIX, { force: true });
+      }
       const failed = failure !== null;
       const kind = failed ? ((failure as { code?: string; details?: { kind?: unknown } }).code === 'CANCELLED' ? 'cancelled' : (failure as { details?: { kind?: unknown } }).details?.kind) : null;
       this.recordMeasure({
@@ -1618,6 +1654,94 @@ export class RecordingService {
         errorKind: typeof kind === 'string' ? kind : null,
       });
     }
+  }
+
+  /**
+   * Arrêt de l'envoi survenu pendant la transcription (audio supprimé, accord refusé ou retiré depuis l'accord d'envoi) :
+   * **une seule règle** pour le résultat complet et pour la partielle (rd-4g) ; `null` si rien ne l'arrête.
+   */
+  private stoppedDuringSend(recordingId: string, meetingId: string, consentId: string): SendStop | null {
+    const after = this.row(recordingId);
+    const audioDeletedAt = after.audio_deleted_at;
+    return audioDeletedAt
+      ? { cause: goneBy(after).cause, message: `L’audio a été supprimé ${goneBy(after).words} le ${audioDeletedAt.slice(0, 16).replace('T', ' ')} pendant sa transcription.` }
+      : (this.sendRefusal(meetingId) ?? this.withdrawnSince(meetingId, consentId));
+  }
+
+  /**
+   * Mandat D-288, rd-4g : passages reçus du moteur du poste avant l'arrêt (relevé écrit par `localEngine.ts`), contrôlés
+   * champ par champ, dans l'ordre et sans doublon d'instant ; une ligne mal formée (écriture coupée) est écartée.
+   */
+  private receivedPassages(wavPath: string): TranscriptionSegment[] {
+    let raw: string;
+    try {
+      raw = readFileSync(wavPath + LOCAL_STT_PASSAGES_SUFFIX, 'utf8');
+    } catch {
+      return [];
+    }
+    const out: TranscriptionSegment[] = [];
+    for (const line of raw.split('\n').slice(0, PARTIAL_MAX_PASSAGES)) {
+      if (!line.trim()) continue;
+      let x: unknown;
+      try {
+        x = JSON.parse(line);
+      } catch {
+        continue;
+      }
+      if (!x || typeof x !== 'object') continue;
+      const { startMs, endMs, text } = x as Record<string, unknown>;
+      if (typeof text !== 'string' || !text.trim() || typeof startMs !== 'number' || typeof endMs !== 'number' || !Number.isFinite(startMs) || !Number.isFinite(endMs) || startMs < 0 || endMs < startMs) continue;
+      // Dans l'ordre du son, sans doublon : un passage qui ne commence pas après le précédent est écarté.
+      if (out.length && startMs <= out[out.length - 1]!.startMs) continue;
+      out.push({ startMs, endMs, text: text.trim(), speaker: null });
+    }
+    return out;
+  }
+
+  /** Mandat D-288, rd-4g : écrit la transcription partielle (nouvelle version), dans la transaction de l'appelant. */
+  private insertPartial(r: RecordingRow, consentId: string, title: string, segments: TranscriptionSegment[], engine: { providerLabel: string; model: string; destination: string; language: string | null }): { id: string; version: number; untilMs: number } {
+    const id = newId();
+    const text = segments.map((x) => x.text).join(' ');
+    const untilMs = Math.round(segments.reduce((m, x) => Math.max(m, x.endMs), 0));
+    const version = (this.s.db.get<{ n: number }>('SELECT COALESCE(MAX(version), 0) AS n FROM recording_transcripts WHERE recording_id = ?', r.id)?.n ?? 0) + 1;
+    this.s.db.run(
+      `INSERT INTO recording_transcripts (id, recording_id, meeting_id, project_id, version, text, segments, language, provider_label, model, destination, send_consent_id, text_sha256, characters, created_at, created_by, created_by_account_id, partial_until_ms)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      id,
+      r.id,
+      r.meeting_id,
+      r.project_id,
+      version,
+      text,
+      JSON.stringify(segments),
+      engine.language,
+      engine.providerLabel,
+      engine.model,
+      engine.destination,
+      consentId,
+      sha256(text),
+      text.length,
+      this.s.now(),
+      this.s.actor.name,
+      this.s.actor.id,
+      untilMs,
+    );
+    this.record(r.project_id, RECORDING_TRANSCRIPT_ENTITY, id, 'partial', `Transcription partielle v${version} de « ${r.file_name} » (réunion « ${title} ») gardée, ${partialUntilLabel(untilMs)} : ${plural(segments.length, 'passage reçu', 'passages reçus')}, ${text.length} caractères`, { recordingId: r.id });
+    return { id, version, untilMs };
+  }
+
+  /** Mandat D-288, rd-4g : fin de la partielle et version complète plus récente qui la remplace (aucune pour une complète). */
+  private partialOf(t: TranscriptRow): { partialUntilMs: number | null; replacedBy: number | null; replacedByPartial: boolean } {
+    if (t.partial_until_ms === null || t.partial_until_ms === undefined) return { partialUntilMs: null, replacedBy: null, replacedByPartial: false };
+    // Remplaçante : la première version plus récente, non supprimée, rendue par le moteur (pas une correction), complète ou
+    // partielle allant au moins aussi loin (relance 2).
+    const next = this.s.db.get<{ version: number; partial_until_ms: number | null }>(
+      'SELECT version, partial_until_ms FROM recording_transcripts WHERE recording_id = ? AND version > ? AND deleted_at IS NULL AND corrected_from IS NULL AND (partial_until_ms IS NULL OR partial_until_ms >= ?) ORDER BY version LIMIT 1',
+      t.recording_id,
+      t.version,
+      t.partial_until_ms,
+    );
+    return { partialUntilMs: Number(t.partial_until_ms), replacedBy: next ? Number(next.version) : null, replacedByPartial: !!next && next.partial_until_ms !== null };
   }
 
   /** Avancement de la transcription du poste en cours pour ce compte et cet enregistrement (`null` sinon). */
@@ -1767,6 +1891,9 @@ export class RecordingService {
     if (!t) throw new PosError('NOT_FOUND', `Transcription introuvable : ${p.transcriptId}`);
     if (t.deleted_at) throw new PosError('IMMUTABLE', 'Ce texte a été supprimé par la durée de conservation : il ne peut plus être corrigé.');
     this.assertProjectWritable(t.project_id);
+    // Mandat D-288, rd-4g : une partielle remplacée par une transcription complète ne se corrige plus (sa correction passerait devant la complète).
+    const { replacedBy, replacedByPartial } = this.partialOf(t);
+    if (replacedBy) throw new PosError('VALIDATION', `Cette transcription partielle est remplacée par la transcription ${replacedByPartial ? 'partielle' : 'complète'} n° ${replacedBy} : corrigez celle-ci. Rien n’a été enregistré.`);
     const original = parseJson<TranscriptionSegment[]>(t.segments, []);
     const indexes = new Set(p.segments.map((x) => x.index));
     if (p.segments.length !== original.length || indexes.size !== original.length || original.some((_, i) => !indexes.has(i))) {
@@ -1781,8 +1908,8 @@ export class RecordingService {
     this.s.tx(() => {
       const version = (this.s.db.get<{ n: number }>('SELECT COALESCE(MAX(version), 0) AS n FROM recording_transcripts WHERE recording_id = ?', t.recording_id)?.n ?? 0) + 1;
       this.s.db.run(
-        `INSERT INTO recording_transcripts (id, recording_id, meeting_id, project_id, version, text, segments, language, provider_label, model, destination, send_consent_id, text_sha256, characters, created_at, created_by, created_by_account_id, corrected_from)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO recording_transcripts (id, recording_id, meeting_id, project_id, version, text, segments, language, provider_label, model, destination, send_consent_id, text_sha256, characters, created_at, created_by, created_by_account_id, corrected_from, partial_until_ms)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         id,
         t.recording_id,
         t.meeting_id,
@@ -1801,6 +1928,8 @@ export class RecordingService {
         this.s.actor.name,
         this.s.actor.id,
         t.version,
+        // Mandat D-288, rd-4g : la correction d'une partielle reste partielle (mêmes passages, même fin).
+        t.partial_until_ms ?? null,
       );
       this.record(t.project_id, RECORDING_TRANSCRIPT_ENTITY, id, 'created', `Transcription v${version} de « ${fileName} » (réunion « ${title} ») corrigée à la main, à partir de la v${t.version} : ${text.length} caractères`, { recordingId: t.recording_id, correctedFrom: t.version });
     });
@@ -1953,7 +2082,8 @@ export function resolveRecordingSharesAccessTarget(params: unknown, session: Wor
   return undefined;
 }
 import { activeTranscriptionRun, cancelTranscriptionRun, readTranscriptionRun } from '../../util/transcription-run';
-import type { TranscriptionMeasure, TranscriptionMeasures, TranscriptionProgress } from '../../../core/contracts/api/recordings';
+import type { PartialTranscriptKept, TranscriptionMeasure, TranscriptionMeasures, TranscriptionProgress } from '../../../core/contracts/api/recordings';
+import { LOCAL_STT_PASSAGES_SUFFIX, partialUntilLabel } from '../../../core/contracts/api/recordings';
 import { MEASURE_MAX_ROWS, appendMeasure, buildMeasure, measureOutcome, medianRatio, type MeasureInput } from '../../../core/recordings/transcription-measure';
 import { cpus, platform, release, totalmem } from 'node:os';
 import { NOTICE_FIELD_LABELS, noticePlaceholders } from '../../../core/recordings/notice-default';

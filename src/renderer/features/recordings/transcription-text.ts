@@ -33,7 +33,7 @@ export const PREPARING_SOUND = 'Préparation du son';
 
 export const ASK_ADMIN = 'Demandez à un responsable de préparer la transcription.';
 
-export const CANCEL_CONFIRM = { question: 'Annuler la transcription ? Le travail déjà fait sera perdu.', yes: 'Oui, annuler', no: 'Continuer' } as const;
+export const CANCEL_CONFIRM = { question: 'Annuler la transcription ? Les passages déjà reçus, s’il y en a, seront gardés comme transcription partielle.', yes: 'Oui, annuler', no: 'Continuer' } as const;
 
 export const CANCELLED_SENTENCE = 'Transcription annulée : rien n’a été conservé. Vous pouvez recommencer quand vous voulez.';
 

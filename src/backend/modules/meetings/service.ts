@@ -64,6 +64,7 @@ import { assertAcceptance } from '../core/proposals';
 import type { FilesPort } from '../types';
 import type { WorkspaceSession } from '../../workspace/session';
 import { isTeamSpace, readCaptureTiming, readSpokenTranscripts, type SpokenTranscript } from './spoken';
+import { partialSpokenSentence } from '../../../core/contracts/api/recordings';
 import { entriesForCapture, SESSION_LOG_MAX_ENTRIES, sameAsLast, sessionMarks, type SessionCaptureTiming, type SessionLogEntry, type SessionLogKind } from '../../../core/meetings/session-log';
 import { assertPathId, copyFailureReason, fileStateOf, ioCode } from '../../util/managed-file';
 import { removeQuietly } from '../../util/files';
@@ -1511,6 +1512,11 @@ export class MeetingService {
       sectionItems: this.linkedItemsBySection(c, meetingType),
       mode: state.effective.mode,
       spoken: state.effective.mode === 'transcription' ? (state.source ?? undefined) : undefined,
+      // Mandat D-288, rd-4g (relance 2) : résumé par une IA d'une transcription partielle : le compte rendu le dit dans ses notes,
+      // hors du texte transmis à l'IA (l'IA ne reçoit que la transcription).
+      ...(state.effective.mode === 'ia' && state.selected?.partialUntilMs !== null && state.selected?.partialUntilMs !== undefined
+        ? { generalNotes: [generalNotes.trim(), partialSpokenSentence(state.selected.partialUntilMs)].filter(Boolean).join('\n\n') }
+        : {}),
     };
   }
 
@@ -1578,7 +1584,8 @@ export class MeetingService {
           transcriptId: selected.transcriptId,
           version: selected.version,
           textSha256: selected.textSha256,
-          segments: selected.segments,
+          // Mandat D-288, rd-4g : un compte rendu préparé depuis une transcription partielle le dit, à la fin du texte reçu.
+          segments: partialSource(selected),
           marks: marks.map((m) => ({ agendaId: m.agendaId, startMs: m.startMs })),
           // Mandat D-288, r2-seance (RD-4f) : intervalles de la capture, seulement s'il y en a.
           ...(session?.capture?.gaps?.length ? { gaps: session.capture.gaps } : {}),
@@ -2348,4 +2355,14 @@ export class MeetingService {
     if (found.doc === null) throw new PosError('INTERNAL', `Une copie de réunion reçue est illisible sur ce poste (${meetingId}).`, { meetingId });
     return found.doc;
   }
+}
+
+/**
+ * Mandat D-288, rd-4g : passages d'une transcription partielle suivis de la phrase qui le dit (`partialSpokenSentence`), placée à
+ * la fin du texte reçu ; une transcription complète est rendue telle quelle.
+ */
+function partialSource(t: SpokenTranscript): SpokenTranscript['segments'] {
+  if (t.partialUntilMs === null || t.partialUntilMs === undefined) return t.segments;
+  const at = Math.max(t.partialUntilMs, t.segments.reduce((m, x) => Math.max(m, x.endMs), 0));
+  return [...t.segments, { startMs: at, endMs: at, text: partialSpokenSentence(t.partialUntilMs) }];
 }

@@ -16,7 +16,7 @@
  */
 import { useEffect, useRef, useState, useSyncExternalStore, type Ref } from 'react';
 import type { MeetingDetail, MinutesSourceInfo } from '../../../core/contracts/api/meetings';
-import type { MeetingRecordingState, RecordingSummary } from '../../../core/contracts/api/recordings';
+import { partialUntilLabel, type MeetingRecordingState, type RecordingSummary } from '../../../core/contracts/api/recordings';
 import { localClock } from '../../../core/recordings/collection-gaps';
 import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -246,7 +246,8 @@ export const INTERRUPTED_TEXT = 'interrompue : l’application a été fermée a
 
 export interface ProcessingInput {
   recording: { fileName: string; seconds: number | null; audioDeleted: boolean; transcriptOnly: boolean };
-  transcript: { version: number } | null;
+  /** Dernière transcription gardée ; `partialUntilMs` (mandat D-288, rd-4g) : transcription partielle, fin du texte reçu. */
+  transcript: { version: number; partialUntilMs?: number | null } | null;
   chain: ChainState;
   /** Avancement de la transcription du poste (0 à 100), lu sur le service ; `null` si rien ne tourne. */
   progress: number | null;
@@ -291,10 +292,14 @@ export function processingView(i: ProcessingInput): ProcessingView {
       ? { text: 'son supprimé', state: 'done' as StepState }
       : { text: `conservé${duration(i.recording.seconds)}`, state: 'done' as StepState };
 
+  // Mandat D-288, rd-4g : une transcription partielle n'est pas « faite » ; la relance complète est proposée.
+  const partialUntil = i.transcript && i.transcript.partialUntilMs !== null && i.transcript.partialUntilMs !== undefined ? i.transcript.partialUntilMs : null;
+  const complete = i.transcript !== null && partialUntil === null;
   let transcription: { text: string; state: StepState };
   if (running === 'transcribing') transcription = { text: `en cours${i.progress !== null ? ` : ${Math.round(i.progress)} %` : ''}`, state: 'running' };
   else if (stoppedAt === 'transcribing' && c.phase === 'interrupted') transcription = { text: INTERRUPTED_TEXT, state: 'interrupted' };
   else if (stoppedAt === 'transcribing' && c.phase === 'failed') transcription = { text: `échec : ${c.message}${c.advice ? ` ${c.advice}` : ''}`, state: 'failed' };
+  else if (i.transcript && partialUntil !== null) transcription = { text: `partielle (${partialUntilLabel(partialUntil)}, version ${i.transcript.version}) : relancez la transcription pour obtenir le texte complet`, state: 'todo' };
   else if (i.transcript) transcription = { text: `faite (version ${i.transcript.version})`, state: 'done' };
   else if (c.phase === 'cancelled') transcription = { text: 'annulée : rien n’a été conservé', state: 'todo' };
   else transcription = { text: 'à faire', state: 'todo' };
@@ -324,16 +329,16 @@ export function processingView(i: ProcessingInput): ProcessingView {
   if (running) return { steps, primary: null, cancel: running === 'transcribing', note: null };
   const canTranscribe = i.engine === 'local' && !i.recording.audioDeleted && !i.recording.transcriptOnly;
   if (c.phase === 'interrupted' || c.phase === 'failed' || c.phase === 'unsaved' || c.phase === 'cancelled') {
-    const needsTranscript = !i.transcript;
+    const needsTranscript = !complete;
     if (needsTranscript && !canTranscribe) return { steps, primary: null, cancel: false, note: engineNote(i) };
     // Annulée trop tard, texte gardé : seul le brouillon reste à préparer.
-    if (c.phase === 'cancelled' && i.transcript) return { steps, primary: { action: 'draft', label: DRAFT_ONLY_LABEL }, cancel: false, note: null };
+    if (c.phase === 'cancelled' && complete) return { steps, primary: { action: 'draft', label: DRAFT_ONLY_LABEL }, cancel: false, note: null };
     return { steps, primary: { action: 'restart', label: c.phase === 'failed' ? 'Réessayer' : c.phase === 'cancelled' ? START_LABEL : 'Relancer' }, cancel: false, note: null };
   }
   if (c.phase === 'done') return { steps, primary: null, cancel: false, note: c.note ?? null };
   if (c.phase === 'conflict' || c.phase === 'old_draft') return { steps, primary: null, cancel: false, note: null };
   // Brouillon ancien et texte déjà là : la chaîne ne régénérerait rien ; « Régénérer à partir de la réunion » reste le geste.
-  if (i.transcript) return i.draft?.spoken || oldDraft ? { steps, primary: null, cancel: false, note: null } : { steps, primary: { action: 'draft', label: DRAFT_ONLY_LABEL }, cancel: false, note: null };
+  if (complete) return i.draft?.spoken || oldDraft ? { steps, primary: null, cancel: false, note: null } : { steps, primary: { action: 'draft', label: DRAFT_ONLY_LABEL }, cancel: false, note: null };
   if (canTranscribe) return { steps, primary: { action: 'start', label: START_LABEL }, cancel: false, note: startNote(i.switchesChoice === true) };
   return { steps, primary: null, cancel: false, note: engineNote(i) };
 }
@@ -428,7 +433,7 @@ export function processingInput(
     recording: rec,
     input: {
       recording: { fileName: rec.fileName, seconds: capture ? capture.seconds : null, audioDeleted: !!rec.audioDeletedAt, transcriptOnly: rec.source === 'transcript' },
-      transcript: live.length ? { version: Math.max(...live.map((t) => t.version)) } : null,
+      transcript: live.length ? (({ version, partialUntilMs }) => ({ version, partialUntilMs: partialUntilMs ?? null }))(live.reduce((a, b) => (b.version > a.version ? b : a))) : null,
       chain,
       progress,
       marks: marks ? { marked: marks.length, total: detail.agenda.length, bySession: marks.filter((m) => m.origin === 'session').length } : null,
@@ -510,7 +515,8 @@ export function MinutesProcessing({ detail }: { detail: MeetingDetail }) {
     heading.current?.focus();
     setBusy(true);
     try {
-      await startClosure(detail, built.recording, built.input.transcript !== null);
+      // rd-4g : une partielle se relance (transcription complète), jamais prise pour un texte complet.
+      await startClosure(detail, built.recording, built.input.transcript !== null && (built.input.transcript.partialUntilMs ?? null) === null);
     } finally {
       setBusy(false);
     }
