@@ -43,6 +43,8 @@ function DraftEditor({ detail, draft }: { detail: MeetingDetail; draft: MinutesD
   const [bodies, setBodiesState] = useState<Record<string, string>>({});
   const [recovered, setRecovered] = useState(() => recoveredBodies(localKey, draft));
   const [confirmRegen, setConfirmRegen] = useState(false);
+  // Mandat D-288, suites-cr (relance 1) : reprendre l'état d'aujourd'hui des éléments liés en régénérant (choix explicite).
+  const [todayState, setTodayState] = useState(false);
   // Mandat D-288, r1-regen : conflits de la régénération à trancher, phrase d'état du dernier succès, retour du focus.
   const [conflicts, setConflicts] = useState<{ rev: number; sections: MinutesRegenerationConflictDetail[] } | null>(null);
   const [regenStatus, setRegenStatus] = useState<string | null>(() => regenerationSummaryFor(meetingId, draft.rev));
@@ -94,7 +96,7 @@ function DraftEditor({ detail, draft }: { detail: MeetingDetail; draft: MinutesD
     const expectedRev = conflicts?.rev ?? draft.rev;
     const r = await run(async () => {
       try {
-        return await call('meetings.generateMinutes', { meetingId, expectedRev, ...(resolutions ? { resolutions } : {}) });
+        return await call('meetings.generateMinutes', { meetingId, expectedRev, ...(resolutions ? { resolutions } : {}), ...(todayState && draft.dayState ? { todayState: true as const } : {}) });
       } catch (e) {
         const d = e instanceof ApiError && e.code === 'CONFLICT' ? (e.details as { rev?: unknown; sections?: unknown } | undefined) : undefined;
         if (d && typeof d.rev === 'number' && Array.isArray(d.sections) && d.sections.length > 0) {
@@ -143,6 +145,26 @@ function DraftEditor({ detail, draft }: { detail: MeetingDetail; draft: MinutesD
           {last ? ` ; la version ${last.version} publiée reste conservée` : ''}.
         </div>
       )}
+      {/* Mandat D-288, suites-cr (D-310 Q8) : une correction garde l'état du jour de la réunion ; ce qui a changé depuis est dit. */}
+      {draft.dayState && (
+        <div className="small meetings-day-state" role="note" data-day-state={draft.dayState.changes.length > 0 ? 'changed' : 'same'}>
+          {draft.dayState.retaken
+            ? `Ce compte rendu garde l’état des éléments liés repris à votre demande le ${formatDateTime(draft.dayState.since)} : une correction ne le change pas.`
+            : `Ce compte rendu garde l’état des éléments liés au jour de la réunion (relevé à la publication de la version 1, le ${formatDateTime(draft.dayState.since)}) : une correction ne le change pas.`}{' '}
+          {draft.dayState.changes.length === 0 ? (
+            'Rien n’a changé depuis.'
+          ) : (
+            <>
+              Depuis, l’état a changé ; ces changements ne sont pas repris d’office (corrigez le texte, ou régénérez en cochant « Reprendre l’état d’aujourd’hui ») :
+              <ul>
+                {draft.dayState.changes.map((c) => (
+                  <li key={c}>{c}</li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
+      )}
       {recovered && editable && (
         <RecoveredBanner
           what={`corrections du compte rendu (${plural(Object.keys(recovered.bodies).length, 'section', 'sections')})`}
@@ -187,8 +209,12 @@ function DraftEditor({ detail, draft }: { detail: MeetingDetail; draft: MinutesD
                 setConfirmRegen(true);
               }}
               onConfirm={() => void regenerate()}
-              onCancel={() => setConfirmRegen(false)}
+              onCancel={() => {
+                setConfirmRegen(false);
+                setTodayState(false);
+              }}
               buttonRef={regenButton}
+              today={draft.dayState ? { checked: todayState, onChange: setTodayState } : undefined}
             />
             {changed.length > 0 && <span className="small meetings-dirty">Corrections non enregistrées</span>}
           </div>
