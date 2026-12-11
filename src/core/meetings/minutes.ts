@@ -77,11 +77,8 @@ function confirmMention(p: Proposal): string {
   return ` — à confirmer (${CONFIRM_REASON_LABELS[h.confirm]})${h.point ? `, point « ${h.point} »` : ''}`;
 }
 
-/** Libellé entre crochets : la nature rendue par l'assistant quand il l'a donnée (une question vise un type d'action). */
-const labelOf = (p: Proposal, typeLabel: (key: string) => string): string => {
-  const h = readAssistantHeader(p);
-  return h ? NATURE_LABELS[h.nature] : typeLabel(p.targetTypeKey);
-};
+/** Libellé entre crochets : celui du type de la méthode, sauf une question (elle vise un type d'action : « Question »). */
+const labelOf = (p: Proposal, typeLabel: (key: string) => string): string => (readAssistantHeader(p)?.nature === 'question' ? NATURE_LABELS.question : typeLabel(p.targetTypeKey));
 
 /** Classement du texte parlé de l'entrée, ou `null` sans texte parlé. */
 export function spokenClassification(input: MinutesInput): ClassifiedSpoken | null {

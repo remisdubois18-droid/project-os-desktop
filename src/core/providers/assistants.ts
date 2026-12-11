@@ -238,13 +238,15 @@ const NATURE_WORDS: Record<AssistantNature, string> = { action: 'action', decisi
  * Raison d'une proposition « à confirmer » (RD-3d) : négation, hypothèse ou date remplacée relevées **localement** dans le
  * texte ; question restée ouverte ; ou signalée par l'assistant lui-même (il peut ajouter de la prudence, jamais en retirer).
  */
-export const CONFIRM_REASONS = ['negation', 'hypothese', 'date-remplacee', 'question', 'assistant'] as const;
+export const CONFIRM_REASONS = ['negation', 'non-tranche', 'hypothese', 'date-remplacee', 'question', 'citation', 'assistant'] as const;
 export type ConfirmReason = (typeof CONFIRM_REASONS)[number];
 export const CONFIRM_REASON_LABELS: Record<ConfirmReason, string> = {
   negation: 'négation',
+  'non-tranche': 'non tranché',
   hypothese: 'hypothèse',
   'date-remplacee': 'date remplacée',
   question: 'question ouverte',
+  citation: 'citation non vérifiée',
   assistant: 'signalé par l’assistant',
 };
 
@@ -266,21 +268,26 @@ const HYPOTHESIS = new RegExp(
 const DAY = '(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)';
 const MONTH = '(?:janvier|février|mars|avril|mai|juin|juillet|août|septembre|octobre|novembre|décembre)';
 const DATE_TOKEN = new RegExp(`${L}(?:${DAY}(?:\\s+\\d{1,2}(?:\\s+${MONTH})?)?|\\d{4}-\\d{2}-\\d{2}|\\d{1,2}/\\d{1,2}(?:/\\d{2,4})?|\\d{1,2}(?:er)?\\s+${MONTH})${R}`, 'giu');
+const PENDING = new RegExp(`${L}(?:en\\s+suspens|à\\s+(?:valider|confirmer|trancher|décider|arbitrer)|reste\\s+à\\s+(?:valider|confirmer|trancher|décider|arbitrer))${R}`, 'iu');
+const POSTPONED = new RegExp(`${L}(?:reportée?s?|décalée?s?|repoussée?s?|ajournée?s?)\\s+(?:au|à|à\\s+la|jusqu[’']au)${R}`, 'iu');
 const REPLACED = new RegExp(`${L}(?:finalement|plutôt|au\\s+lieu\\s+d[eu’']|remplacée?s?|reportée?s?|décalée?s?|repoussée?s?|avancée?s?|en\\s+fait|non\\s+plus)${R}`, 'iu');
 
 /** Dates citées dans le texte, dans l'ordre. */
 const dateMentions = (text: string): string[] => [...text.matchAll(DATE_TOKEN)].map((m) => m[0]);
 
 /**
- * Ce qui n'a pas été décidé (RD-3d, règle locale, pure) : `negation` (« lundi non validé »), `hypothese` (« si le budget
- * suit »), `date-remplacee` (deux dates au moins et un mot de remplacement : « mardi, finalement jeudi »), sinon `null`.
+ * Ce qui n'a pas été décidé (RD-3d, règle locale, pure) : `negation` (« lundi non validé »), `non-tranche` (« en suspens »,
+ * « reste à valider »), `hypothese` (« si le budget suit »), `date-remplacee` (deux dates au moins et un mot de remplacement :
+ * « mardi, finalement jeudi » ; ou un report vers une date : « reporté à jeudi »), sinon `null`.
  * Règle prudente : un faux « à confirmer » se corrige d'un geste ; une décision ferme à tort ne doit pas passer. Qualité réelle
  * sur des comptes rendus français à qualifier (Q12).
  */
-export function undecidedReason(text: string): 'negation' | 'hypothese' | 'date-remplacee' | null {
+export function undecidedReason(text: string): 'negation' | 'non-tranche' | 'hypothese' | 'date-remplacee' | null {
   if (NEGATION.some((re) => re.test(text))) return 'negation';
+  if (PENDING.test(text)) return 'non-tranche';
   if (HYPOTHESIS.test(text)) return 'hypothese';
-  if (dateMentions(text).length >= 2 && REPLACED.test(text)) return 'date-remplacee';
+  const dates = dateMentions(text).length;
+  if ((dates >= 2 && REPLACED.test(text)) || (dates >= 1 && POSTPONED.test(text))) return 'date-remplacee';
   return null;
 }
 
@@ -476,14 +483,25 @@ export function parseMeetingActions(text: string, types: ObjectTypeDef | NatureT
         citation = { part: source.part, start, end: start + excerpt!.length };
       }
     }
-    // Règles locales sur la citation (même non retrouvée : prudence) et le titre ; l'assistant ne retire jamais un « à confirmer ».
-    const local = undecidedReason(`${claimed ?? ''}\n${title}`);
-    const confirm: ConfirmReason | null = local ?? (nature === 'question' ? 'question' : flagged ? 'assistant' : null);
+    // Règles locales sur les lignes entières du texte envoyé qui portent la citation (une citation tronquée par l'assistant ne
+    // masque pas « non validée » plus loin sur la ligne), sur la citation annoncée et sur le titre ; l'assistant ne retire jamais
+    // un « à confirmer ». Format par points : une décision ou une réserve sans citation vérifiée est « à confirmer ».
+    const lines = citation && source ? linesAround(source.text, citation.start, citation.end) : '';
+    const local = undecidedReason(`${lines}\n${claimed ?? ''}\n${title}`);
+    const unverified = pointsFormat && !!source && !citation && (nature === 'decision' || nature === 'reserve');
+    const confirm: ConfirmReason | null = local ?? (nature === 'question' ? 'question' : unverified ? 'citation' : flagged ? 'assistant' : null);
     // Ancien format : aucune nature, aucun point, type de l'extraction (champs absents, lus par défaut) ; « à confirmer » s'il y a lieu.
     const typed = pointsFormat ? { nature, typeKey: type.key, point, confirm } : confirm ? { confirm } : {};
     actions.push({ title, fields, excerpt, ...(citation ? { citation } : {}), ...typed });
   });
   return { actions, warnings, coded };
+}
+
+/** Lignes entières du texte qui contiennent `start..end`. */
+function linesAround(text: string, start: number, end: number): string {
+  const from = text.lastIndexOf('\n', start - 1) + 1;
+  const to = text.indexOf('\n', end);
+  return text.slice(from, to < 0 ? text.length : to);
 }
 
 /** Intitulé sans numérotation ni préfixe « Point n » (« 2. Budget », « Point 3 : Formation » → « budget », « formation »). */
@@ -530,7 +548,11 @@ const HEADER = new RegExp(
   'u',
 );
 
-/** Provenance relue d'une proposition d'assistant (source `ai` seulement : une note saisie qui l'imite n'est jamais lue). */
+/**
+ * Provenance relue d'une proposition d'assistant (source `ai` seulement : une note de réunion qui l'imite n'est pas lue). Garantie
+ * limitée : `proposals.create` accepte une source libre, un appel direct de l'interface avec la source `ai` serait relu ;
+ * l'assistant lui-même ne peut pas forger la ligne (point tiré de l'ordre du jour local, extrait après le premier saut de ligne).
+ */
 export function readAssistantHeader(p: Pick<Proposal, 'sourceKind' | 'sourceExcerpt'>): { nature: AssistantNature; point: string | null; confirm: ConfirmReason | null; rest: string } | null {
   if (p.sourceKind !== 'ai' || !p.sourceExcerpt) return null;
   const nl = p.sourceExcerpt.indexOf('\n');
