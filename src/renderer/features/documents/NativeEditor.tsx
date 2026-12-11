@@ -32,7 +32,7 @@ import { NativeMergePanel } from './NativeMergePanel';
 import { isMarker, LockedBlock, NativeReadView, NativeVersionsCompare } from './NativeCompare';
 // D-288 (Doc-G, ajout) : présentation et classeur reçus, modifiés par réécriture ciblée (même enregistrement, refus et reprise).
 import { cellEdits, SheetCellEditor } from './SheetCellEditor';
-import { slideEdits, SlideTextEditor } from './SlideTextEditor';
+import { slideEdits, slideOrderChange, SlideTextEditor } from './SlideTextEditor';
 import './native-office.css';
 // D-288 (Doc-I, ajout) : commentaires et révisions d'un document Word reçu, en-tête et pied, lus en lecture seule.
 import { NativeReviewNotes } from './NativeReviewNotes';
@@ -157,8 +157,8 @@ function NativeLosses({ losses }: { losses: readonly string[] }) {
 }
 
 /** Doc-G : présentation ou classeur, en lecture (`editing` faux) ou en saisie. */
-function OfficeView({ doc, slideDraft, cellDraft, editing, onSlide, onCell }: { doc: NativeDocument; slideDraft: Record<string, string>; cellDraft: Record<string, string>; editing: boolean; onSlide: (key: string, text: string) => void; onCell: (key: string, value: string) => void }) {
-  if (doc.slides) return <SlideTextEditor slides={doc.slides} draft={slideDraft} editing={editing} onChange={onSlide} />;
+function OfficeView({ doc, slideDraft, cellDraft, editing, onSlide, onCell, slideOrder, onSlideOrder }: { doc: NativeDocument; slideDraft: Record<string, string>; cellDraft: Record<string, string>; editing: boolean; onSlide: (key: string, text: string) => void; onCell: (key: string, value: string) => void; slideOrder?: string[] | null; onSlideOrder?: (order: string[]) => void }) {
+  if (doc.slides) return <SlideTextEditor slides={doc.slides} draft={slideDraft} editing={editing} onChange={onSlide} order={slideOrder} onOrder={onSlideOrder} />;
   if (doc.sheets) return <SheetCellEditor sheets={doc.sheets} draft={cellDraft} editing={editing} onChange={onCell} />;
   return null;
 }
@@ -213,9 +213,12 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
   /** Doc-G : présentation ou classeur reçus (sinon document Word, éditeur par blocs). */
   const office = doc.slides ? 'pptx' : doc.sheets ? 'xlsx' : null;
   const [slideDraft, setSlideDraft] = useState<Record<string, string>>({});
+  /** b3-editeur : ordre des diapositives en cours (liste finale des parties), ou rien tant qu'il n'a pas changé. */
+  const [slideOrder, setSlideOrder] = useState<string[] | null>(null);
   const [cellDraft, setCellDraft] = useState<Record<string, string>>({});
-  const officeEdits = useMemo(() => (doc.slides ? slideEdits(doc.slides, slideDraft) : doc.sheets ? cellEdits(doc.sheets, cellDraft) : []), [doc.slides, doc.sheets, slideDraft, cellDraft]);
-  const dirty = useMemo(() => (office ? officeEdits.length > 0 : draft.some((b) => b.dirty || b.from === null) || draft.length !== doc.blocks.length), [office, officeEdits, draft, doc.blocks.length]);
+  const officeEdits = useMemo(() => (doc.slides ? slideEdits(doc.slides, slideDraft, slideOrder) : doc.sheets ? cellEdits(doc.sheets, cellDraft) : []), [doc.slides, doc.sheets, slideDraft, slideOrder, cellDraft]);
+  const orderChange = useMemo(() => (doc.slides ? slideOrderChange(doc.slides, slideOrder) : undefined), [doc.slides, slideOrder]);
+  const dirty = useMemo(() => (office ? officeEdits.length > 0 || orderChange !== undefined : draft.some((b) => b.dirty || b.from === null) || draft.length !== doc.blocks.length), [office, officeEdits, orderChange, draft, doc.blocks.length]);
   const canEdit = writable && doc.editable && doc.version === doc.latestVersion;
   const canResume = writable && doc.editable;
 
@@ -243,7 +246,7 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
     setConflict(null);
     const sourceVersion = doc.version !== baseVersion ? { sourceVersion: doc.version } : {};
     // Doc-G : seuls les paragraphes ou cellules modifiés sont envoyés ; `blocks` vide.
-    const content = doc.slides ? { blocks: [], slides: slideEdits(doc.slides, slideDraft) } : doc.sheets ? { blocks: [], cells: cellEdits(doc.sheets, cellDraft) } : { blocks: nativeEdits(draft) };
+    const content = doc.slides ? { blocks: [], slides: slideEdits(doc.slides, slideDraft, slideOrder), ...(orderChange ? { slideOrder: orderChange } : {}) } : doc.sheets ? { blocks: [], cells: cellEdits(doc.sheets, cellDraft) } : { blocks: nativeEdits(draft) };
     const saved = await run(
       () => call('documents.saveNativeVersion', { documentId: doc.documentId, baseVersion, ...sourceVersion, ...content, ...(note.trim() ? { note: note.trim() } : {}) }),
       (r) => `Version ${r.currentVersion} enregistrée (les versions précédentes sont conservées)`,
@@ -370,7 +373,7 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
             <Button size="sm" variant="primary" disabled={busy || !canResume} onClick={() => void save(conflict.latest)}>
               Enregistrer mon brouillon comme version {conflict.latest + 1}
             </Button>
-            <Button size="sm" variant="ghost" disabled={busy} onClick={() => { setConflict(null); setMerging(null); setEditing(false); setDraft(initialDraft(doc)); setSlideDraft({}); setCellDraft({}); }}>
+            <Button size="sm" variant="ghost" disabled={busy} onClick={() => { setConflict(null); setMerging(null); setEditing(false); setDraft(initialDraft(doc)); setSlideDraft({}); setSlideOrder(null); setCellDraft({}); }}>
               Abandonner mon brouillon
             </Button>
           </div>
@@ -437,7 +440,7 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
 
       {editing && (
         <div className="native-edit" data-testid="native-edit">
-          {office && <OfficeView doc={doc} slideDraft={slideDraft} cellDraft={cellDraft} editing onSlide={(k, t) => setSlideDraft((x) => ({ ...x, [k]: t }))} onCell={(k, v) => setCellDraft((x) => ({ ...x, [k]: v }))} />}
+          {office && <OfficeView doc={doc} slideDraft={slideDraft} cellDraft={cellDraft} editing onSlide={(k, t) => setSlideDraft((x) => ({ ...x, [k]: t }))} onCell={(k, v) => setCellDraft((x) => ({ ...x, [k]: v }))} slideOrder={slideOrder} onSlideOrder={setSlideOrder} />}
           {!office && draft.map((d, index) => (
             <div key={d.key} className="native-block" data-native-kind={d.block.kind} style={{ margin: '0 0 12px' }}>
               <DraftBlockEditor d={d} index={index} onText={(t) => setText(d.key, t)} onMarks={(m) => update(d.key, (b) => ({ ...b, marks: m }))} onCell={(r, c, t) => setCell(d.key, r, c, t)} onAddRow={() => addRow(d.key)} onRemoveRow={(r) => removeRow(d.key, r)} />

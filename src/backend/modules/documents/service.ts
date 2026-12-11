@@ -4346,7 +4346,7 @@ export class DocumentService {
    * `CONFLICT`, à réessayer). Le fichier est le paquet de la version de départ dont seule la partie principale est réécrite
    * (`applyNativeEdits`) ; texte de recherche lu par l'adaptateur DOCX.
    */
-  saveNativeVersion(p: { documentId: string; baseVersion: number; sourceVersion?: number | undefined; blocks: NativeEditBlock[]; note?: string | undefined; slides?: { part: string; paragraph: number; text: string }[] | undefined; cells?: { sheet: string; ref: string; value: string }[] | undefined; merge?: { other: number; common: number } | undefined }): DocumentDetail {
+  saveNativeVersion(p: { documentId: string; baseVersion: number; sourceVersion?: number | undefined; blocks: NativeEditBlock[]; note?: string | undefined; slides?: { part: string; paragraph: number; text: string }[] | undefined; slideOrder?: string[] | undefined; cells?: { sheet: string; ref: string; value: string }[] | undefined; merge?: { other: number; common: number } | undefined }): DocumentDetail {
     const written: string[] = [];
     try {
       // Copie de travail relue (refus si elle est illisible, verrouillée par un éditeur) : elle sera remplacée par la version.
@@ -4360,7 +4360,7 @@ export class DocumentService {
           throw new PosError('VALIDATION', 'Ce document n’est ni un document Word (.docx), ni une présentation PowerPoint (.pptx), ni un classeur Excel (.xlsx) : il ne se modifie pas dans Project OS.');
         }
         // D-288 (Doc-G) : une seule forme de demande par format ; rien n'est écrit sinon.
-        if (ext === '.docx' ? p.slides !== undefined || p.cells !== undefined : p.blocks.length > 0 || (ext === '.pptx' ? p.cells !== undefined : p.slides !== undefined)) {
+        if (ext === '.docx' ? p.slides !== undefined || p.slideOrder !== undefined || p.cells !== undefined : p.blocks.length > 0 || (ext === '.pptx' ? p.cells !== undefined : p.slides !== undefined || p.slideOrder !== undefined)) {
           throw new PosError('VALIDATION', `Demande incohérente pour ce ${ext === '.docx' ? 'document Word' : ext === '.pptx' ? 'fichier de présentation' : 'classeur'} : rien n’a été enregistré.`);
         }
         if (releve) {
@@ -4396,7 +4396,7 @@ export class DocumentService {
           if (extname(sourceRow.file_name).toLowerCase() !== ext) throw new PosError('VALIDATION', `La version ${sourceNumber} n’est pas un fichier ${ext} : rien n’a été enregistré.`);
           const src = this.nativeOffice(c.item.id, sourceRow.id);
           if (!src.entries) throw new PosError('VALIDATION', `${src.refusal ?? 'Cette version ne se modifie pas dans Project OS.'} Rien n’a été enregistré.`);
-          const edited = ext === '.pptx' ? editNativeSlides(src.entries, p.slides ?? []) : editNativeWorkbook(src.entries, p.cells ?? []);
+          const edited = ext === '.pptx' ? editNativeSlides(src.entries, p.slides ?? [], p.slideOrder) : editNativeWorkbook(src.entries, p.cells ?? []);
           content = packageBytes(edited, ['[Content_Types].xml']);
         }
         const text = this.nativeText(content, ext);

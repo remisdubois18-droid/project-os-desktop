@@ -420,7 +420,7 @@ export const PROFILE_EDIT_METHODS: Readonly<Record<string, string | null>> = {
   'projects.update': 'core/projects.ts l. 368-417 : change le nom, le code, la description, les champs du projet ; n’écrit ni `deleted_at` ni l’état du projet.',
   'report.create': 'reports/service.ts l. 462-489 : ajoute un point d’avancement.',
   'report.record': 'REJEU, reports/service.ts l. 519-559 : ajoute le point d’avancement reçu ; rien n’est effacé.',
-  'report.update': 'reports/service.ts l. 562-595 : change la météo et sa note d’un point d’avancement ; le cliché n’est pas touché.',
+  'report.update': 'reports/service.ts l. 562-595 : change la météo et sa note d’un point d’avancement, et ses choix du diaporama gardés (refusés à un compte qui ne lit pas tout le projet et ses totaux du budget) ; le cliché n’est pas touché.',
   'rule.create': 'rules/service.ts l. 188-214 : crée une règle (actions qui archivent : `ruleActionsNeedDelete`).',
   'rule.setCap': 'rules/service.ts l. 259-274 : règle le plafond d’actions de règles par heure.',
   'rule.update': 'rules/service.ts l. 216-242 : change le nom ou les actions d’une règle, l’active ou la désactive ; elle reste dans la liste, `archived_at` n’est pas touché.',

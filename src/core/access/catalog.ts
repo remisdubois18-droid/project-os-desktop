@@ -1260,7 +1260,7 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'report.get': r('Lire un point d’avancement', 'projects', moduleEntity()),
   'report.latest': r('Lire la météo du projet (dernier point d’avancement)', 'projects', project()),
   'report.create': w('Poser la météo du projet (nouveau point d’avancement)', 'projects', project()),
-  'report.update': w('Changer la météo d’un point d’avancement', 'projects', moduleEntity()),
+  'report.update': w('Changer la météo d’un point d’avancement et ses choix du diaporama', 'projects', moduleEntity()),
   'report.remove': w('Supprimer un point d’avancement', 'projects', moduleEntity()),
   'report.record': w('Enregistrer un point d’avancement reçu d’un autre poste (rejeu de la synchronisation)', 'projects', project(), { equivalentTo: 'report.create' }),
   // Fichier écrit hors de l'espace au chemin choisi (R-41) : rien n'est écrit dans l'espace, même droit que la lecture du projet.

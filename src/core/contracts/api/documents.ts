@@ -912,6 +912,11 @@ export interface NativeSlide {
   paragraphs: NativeSlideParagraph[];
   /** Notes de l'orateur (cadre « corps »), trouvées par la relation de la diapositive. */
   notes: NativeSlideParagraph[];
+  /**
+   * D-288 (b3-editeur, ajout) — motif pour lequel la diapositive ne se duplique pas dans Project OS (média lié, contrôle,
+   * graphique, partie inconnue…) ; `null` : elle se duplique. Elle se déplace et se retire dans tous les cas.
+   */
+  copyLock?: string | null;
 }
 
 /** D-288 (Doc-G, ajout) — cellule d'une feuille : texte affiché à la française, nature, motif de verrouillage. */
@@ -1300,6 +1305,14 @@ export const documentsParams = {
       .array(z.strictObject({ part: z.string().min(1).max(200), paragraph: z.number().int().min(0).max(1_000_000), text: z.string().max(NATIVE_LIMITS.text, `Un paragraphe dépasse ${NATIVE_LIMITS.text.toLocaleString('fr-FR')} caractères.`) }))
       .max(NATIVE_LIMITS.paragraphs, `Au plus ${NATIVE_LIMITS.paragraphs} paragraphes par enregistrement.`)
       .optional(),
+    /**
+     * D-288 (b3-editeur, ajout) — présentation PowerPoint (`.pptx`) : **liste finale** des diapositives, chacune nommée par sa
+     * partie lue par `readNative` (`NativeSlide.part`). Une partie absente est retirée, une partie répétée est dupliquée (copie
+     * placée à ce rang, notes comprises) ; appliquée après `slides`. Partie inconnue, liste vide, duplication d'une diapositive
+     * verrouillée (`copyLock`), section coupée, diapositive retirée encore visée par un lien ou paragraphe modifié d'une diapositive
+     * retirée : `VALIDATION`, rien d'écrit.
+     */
+    slideOrder: z.array(z.string().min(1).max(200)).min(1, 'Une présentation garde au moins une diapositive.').max(500, 'Au plus 500 diapositives.').optional(),
     /**
      * D-288 (Doc-G, ajout) — classeur Excel (`.xlsx`) : valeurs de cellules (feuille, référence, texte saisi à la française).
      * `blocks` est alors vide. Une cellule calculée ou verrouillée : `VALIDATION`, rien d'écrit.
