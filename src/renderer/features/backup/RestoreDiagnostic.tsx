@@ -52,9 +52,12 @@ export function diagnosticAdvice(d: RestoredDocumentsDiagnostic): string[] {
   return out;
 }
 
-/** Date de la sauvegarde du partage à demander (x-b4) : une sauvegarde faite après la plus récente pièce à faire revenir. */
+/**
+ * Date de la sauvegarde du partage à demander (x-b4) : condition nécessaire, pas suffisante. Une sauvegarde plus ancienne ne peut
+ * pas contenir toutes ces pièces ; une plus récente ne le garantit pas.
+ */
 export const requestFromText = (iso: string): string =>
-  `Demandez à la DSI une restauration du dossier partagé depuis une sauvegarde faite après le ${formatDateTime(nextMinute(iso))} : c’est la date de la plus récente des pièces manquantes ou différentes.`;
+  `Demandez à la DSI une restauration du dossier partagé depuis une sauvegarde faite après le ${formatDateTime(nextMinute(iso))} : c’est la date de création de la plus récente de ces pièces, arrondie à la minute suivante. Une sauvegarde plus ancienne ne peut pas toutes les contenir.`;
 
 /** Minute affichée arrondie au-dessus : une sauvegarde faite dans la même minute que la pièce pourrait ne pas la contenir. */
 export function nextMinute(iso: string): string {
@@ -157,8 +160,8 @@ export function DocumentsReplayCard({ busy }: { busy: boolean }) {
     <section className="card backup-card" aria-labelledby="backup-documents-replay" data-testid="backup-documents-replay">
       <h2 id="backup-documents-replay">Pièces des documents</h2>
       <p className="muted">
-        Après une restauration, ou quand la DSI a rétabli le dossier partagé, contrôle de nouveau chaque pièce rangée dans le dossier
-        partagé contre son empreinte, sans rien changer à l’espace ni au dossier partagé.
+        Après une restauration, ou quand la DSI a rétabli le dossier partagé, compare de nouveau chaque pièce rangée dans le dossier
+        partagé à son empreinte enregistrée, sans rien changer à l’espace ni au dossier partagé.
       </p>
       <Button disabled={busy || running} onClick={() => void replay()}>
         Rejouer le diagnostic des pièces

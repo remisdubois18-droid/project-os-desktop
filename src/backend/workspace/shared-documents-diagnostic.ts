@@ -180,6 +180,7 @@ export async function diagnoseSharedDocuments(db: Db, workspaceDir: string, excl
   const rootReadable = folder !== null && folderReadable(folder);
   const dates = creationDates(db, new Set(shared.map((f) => f.table)));
   let requestFrom: string | null = null;
+  let requestFromTime = Number.NEGATIVE_INFINITY;
   // Rattachement le temps du calcul, seulement s'il diffère : sur l'espace ouvert (rejeu), celui de la session n'est jamais
   // touché, même si le dossier est changé pendant le calcul.
   const before = documentsFolderOf(db);
@@ -215,7 +216,13 @@ export async function diagnoseSharedDocuments(db: Db, workspaceDir: string, excl
       // Date à demander (x-b4) : pièce à faire revenir par la DSI (introuvable ou autre contenu) ; une pièce non vérifiée est
       // peut-être intacte et ne déplace pas la date.
       const at = dates.get(file.path);
-      if (state !== 'unverified' && at !== undefined && (requestFrom === null || at > requestFrom)) requestFrom = at;
+      // Comparaison par l'instant (`Date.parse`), jamais par le texte : deux décalages horaires se comparent juste ; une date
+      // illisible est ignorée.
+      const time = at === undefined ? Number.NaN : Date.parse(at);
+      if (state !== 'unverified' && !Number.isNaN(time) && time > requestFromTime) {
+        requestFromTime = time;
+        requestFrom = at!;
+      }
       const label = names.get(file.path) ?? (file.table === 'document_template_versions'
         ? { kind: 'template' as const, project: null, reference: null, title: 'Modèle sans titre', version: 0 }
         : { kind: 'document' as const, project: null, reference: null, title: 'Document sans titre', version: 0 });
