@@ -43,7 +43,7 @@ import { callIfAllowed, permissionFor } from '../../components/permissions';
 import { useToast } from '../../components/toast';
 import { Badge, Button, ErrorBanner, Modal, Spinner } from '../../components/ui';
 import { NavigationContext } from '../../shell/navigation';
-import type { MeetingPanelContext } from '../types';
+import type { MeetingPanelContext, MeetingProposalSource } from '../types';
 import { SummaryView, summaryExcerpt, type SummaryPick } from './SummaryView';
 import { EntryForm, NewSurveyDialog } from './SurveysTab';
 
@@ -106,18 +106,6 @@ export async function sendWithOneReload<T>(send: () => Promise<T>): Promise<T> {
 
 /* ------------------------------------------------------------------ proposer depuis la synthèse (atelier, S16) */
 
-/**
- * Source d'une proposition remise par l'écran de la réunion (`propose`). Même forme que celle que la coordination ajoute à
- * `MeetingPanelContext` (passage demandé par la tranche atelier) ; tant qu'elle n'y est pas, le geste n'apparaît pas.
- */
-export interface SurveyProposalSource {
-  label: string;
-  excerpt: string;
-  excerptLabel: string;
-  natures: readonly ProposalNature[];
-}
-type ProposeFn = (source: SurveyProposalSource) => void;
-
 /** Libellé de l'extrait dans la fenêtre « Proposer ». */
 export const SUMMARY_EXCERPT_LABEL = 'Extrait source (synthèse du sondage)';
 
@@ -132,21 +120,22 @@ export function surveyNatures(def: MethodDefinition): ProposalNature[] {
   return offeredNatures(def, SURVEY_NATURES);
 }
 
-/** Source remise à la fenêtre : sondage et question (point d'origine), extrait de la synthèse. */
-export function proposalSource(surveyTitle: string, pick: SummaryPick): SurveyProposalSource {
-  return { label: `Sondage « ${surveyTitle} » — « ${pick.question} »`, excerpt: summaryExcerpt(surveyTitle, pick), excerptLabel: SUMMARY_EXCERPT_LABEL, natures: [...SURVEY_NATURES] };
+/**
+ * Source remise à l'écran de la réunion (`MeetingPanelContext.propose`) : sondage et question (point d'origine, sans guillemets
+ * imbriqués dans le titre « Proposer depuis « … » »), extrait de la synthèse.
+ */
+export function proposalSource(surveyTitle: string, pick: SummaryPick): MeetingProposalSource {
+  return { label: `Sondage ${surveyTitle} — question ${pick.question}`, excerpt: summaryExcerpt(surveyTitle, pick), excerptLabel: SUMMARY_EXCERPT_LABEL, natures: [...SURVEY_NATURES] };
 }
 
 /**
- * Le geste existe-t-il ? Sondage **clos**, synthèse lisible par le compte, et geste offert par l'écran de la réunion (droit de
- * proposer, réunion modifiable).
+ * Le geste existe-t-il ? Sondage **clos**, synthèse lisible par le compte, et geste offert par l'écran de la réunion (`propose`
+ * présent : droit de proposer, réunion modifiable, type proposable).
  */
 export function proposeGate(input: { survey: Pick<SurveyListEntry, 'state'>; offered: boolean; canReadResults: boolean }): boolean {
   return input.offered && input.canReadResults && input.survey.state === 'closed';
 }
 
-/** Geste offert par l'écran de la réunion, s'il l'est. */
-const offeredPropose = (ctx: MeetingPanelContext): ProposeFn | undefined => (ctx as MeetingPanelContext & { propose?: ProposeFn }).propose;
 
 /* ------------------------------------------------------------------ carte d'un sondage */
 
@@ -455,7 +444,7 @@ export function MeetingSurveysPanel({ ctx }: { ctx: MeetingPanelContext }) {
   // Natures offertes par la méthode du projet (action ; exigence si le rôle « Exigences » est déclaré) : aucune, aucun geste.
   const natures = surveyNatures(ctx.project.method.definition);
   const proposeWords = naturesPhrase(natures);
-  const propose = natures.length > 0 ? offeredPropose(ctx) : undefined;
+  const propose = natures.length > 0 ? ctx.propose : undefined;
 
   return (
     <section className="card survey-meeting" aria-label="Sondages de la réunion" data-survey="reunion">
@@ -476,7 +465,7 @@ export function MeetingSurveysPanel({ ctx }: { ctx: MeetingPanelContext }) {
               onEnter={(present) => setDialog({ kind: 'entry', surveyId: s.id, present })}
               onAdd={() => setDialog({ kind: 'add', surveyId: s.id })}
               proposeWords={proposeWords}
-              onPropose={propose && proposeGate({ survey: s, offered: ctx.editable, canReadResults: rights.data?.results === true }) ? () => setDialog({ kind: 'propose', survey: s }) : undefined}
+              onPropose={proposeGate({ survey: s, offered: !!propose, canReadResults: rights.data?.results === true }) ? () => setDialog({ kind: 'propose', survey: s }) : undefined}
             />
           ))}
         </ul>

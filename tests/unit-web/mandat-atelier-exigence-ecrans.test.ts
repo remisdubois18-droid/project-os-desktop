@@ -130,6 +130,6 @@ describe('atelier-exigence — synthèse d’un sondage', () => {
     vide.modules = { ...vide.modules, quality: { reserves: { typeKey: 'reserve' } } };
     expect(panel.surveyNatures(vide)).toEqual([]);
     // Le panneau relie ces natures au geste : aucune nature, aucun `propose` (relu dans le source, le rendu du panneau demande l'API).
-    expect(stripComments(panelSource)).toMatch(/const natures = surveyNatures\(ctx\.project\.method\.definition\);[\s\S]*const propose = natures\.length > 0 \? offeredPropose\(ctx\) : undefined;/);
+    expect(stripComments(panelSource)).toMatch(/const natures = surveyNatures\(ctx\.project\.method\.definition\);[\s\S]*const propose = natures\.length > 0 \? ctx\.propose : undefined;[\s\S]*offered: !!propose/);
   });
 });
