@@ -3,8 +3,8 @@
 - Mandat D-288, vague 9, passage CH-370. Consigne : `consignes/rd-4g.md` (avec `consignes/COMMUN.md` § 6).
 - Base : `6a8f3df1860e73a21479901aa3460b4e06a32912` (`claude/mandat-autonomie-cp`).
 - Branche : `claude/project-thread-2t9h9g` (branche désignée par la session du fil, COMMUN § 6).
-- **Statut : livré après la relance 1** (sur branche ; vérifié avec le moteur factice). Avant la relance : partiel. Restent à la
-  coordination trois essais existants à mettre à jour et la phrase du guide 09 (section « Relance 1 »).
+- **Statut : livré après la relance 2** (sur branche ; vérifié avec le moteur factice). Restent à la coordination l'empreinte figée de
+  `recordings.0012_partial` et la phrase du guide 09 (section « Relance 2 », qui remplace les phrases proposées plus haut).
 
 ## Ce que le chef de projet peut faire
 
@@ -230,3 +230,96 @@ la réunion pendant une transcription, elle continue : au retour, le panneau se 
 8. La phrase du compte rendu est un passage ajouté à l'instant de fin de la partielle : elle suit le dernier passage dans le même paragraphe
    (règle de paragraphe de `classifySpoken` non modifiée).
 9. La copie partagée porte la phrase en tête du texte (aucun champ nouveau dans l'enveloppe ni dans le contrat des partages).
+
+## Relance 2 (coordination, 2026-12-11)
+
+Base de la relance : `9fa83371a`. Les huit points de la relance sont traités ; l'empreinte figée reste à la coordination.
+
+**Ce que le chef de projet voit en plus.**
+- Deux annulations (ou pannes) successives : la nouvelle partielle ne remplace la précédente que si elle va **au moins aussi loin**.
+  Sinon rien de nouveau n'est gardé et le message le dit : « Transcription annulée : la transcription partielle n° 1, qui va plus loin
+  (jusqu’à 12 min), reste gardée ; les passages reçus cette fois ne le sont pas. ». L'étape « Transcrire » dit alors « Rien de nouveau
+  n’est gardé ; la transcription partielle n° 1 (jusqu’à 12 min) reste la dernière. Relancez la transcription pour obtenir le texte complet. »
+  (jamais « rien n’a été conservé » au-dessus d'une partielle). Une partielle remplacée par une autre le dit, repliée : « Transcription
+  partielle, remplacée par la transcription partielle n° 2, qui va au moins aussi loin. ».
+- « Préparer le compte rendu » (réunion tenue) : l'étape dit « Transcription : partielle (jusqu’à 15 min, version 2) : relancez la
+  transcription pour obtenir le texte complet » (à faire, jamais « faite ») ; le bouton reste « Transcrire et préparer le brouillon », qui relance
+  la transcription complète (il ne prépare pas le brouillon depuis la partielle).
+- Compte rendu « résumé par une IA » d'une partielle : la phrase de la partielle est ajoutée aux notes générales du brouillon, hors du texte
+  transmis à l'IA (vérifié avec l'assistant simulé : le corps envoyé ne la contient pas, le brouillon la contient).
+- Confirmation : « Annuler la transcription ? Les passages déjà reçus, s’il y en a, seront gardés comme transcription partielle. ».
+
+**Fonctions touchées au-delà de `transcribe` (point 8).**
+- `recordings/service.ts` : `correctTranscript` (refus de corriger une partielle remplacée, message « partielle » ou « complète » selon la
+  remplaçante ; porte `partial_until_ms` dans la version corrigée, depuis l'origine) ; `toTranscriptSummary` et `partialOf` (remplaçante :
+  première version plus récente, non supprimée, rendue par le moteur — pas une correction —, complète ou partielle allant au moins aussi loin ;
+  `replacedByPartial`) ; `transcribe` (règle « au moins aussi loin » et message).
+- `recordings/shares.ts` : `envelopeOf` et `partialUntilOf` listent leurs colonnes (`text, deleted_at, partial_until_ms` ;
+  `partial_until_ms`) au lieu de `SELECT *`.
+- `meetings/service.ts` : `minutesInput` (mode « ia » : phrase dans `generalNotes`), en plus de `spokenState`/`partialSource` (relance 1).
+- `providers/localEngine.ts` : `spawnWorker` (issue tranchée à `close`).
+- `src/renderer/features/meetings/MinutesProcessing.tsx` : `processingView`, `processingInput`, le bouton du bloc (`startClosure`).
+- `src/renderer/features/recordings/transcription-progress.ts` : `partialView`, `keptPartialSentence` ; `transcription-text.ts` : `CANCEL_CONFIRM`.
+- Contrat `recordings.ts` (ajout seul) : `TranscriptSummary.replacedByPartial?`. Le contrat `meetings.ts` n'est pas touché.
+
+**Moteur local, `close` au lieu de `exit` (point 5).** L'issue est tranchée une fois la sortie lue en entier : à `close`. `exit` ne tranche que
+si la sortie du processus est déjà finie (`readableEnded`) ou n'est pas un flux : l'enfant simulé de `tests/unit/packaged-env.test.ts`
+(non attribué) n'émet que `exit` et restait sinon bloqué (2 rouges vus aux voisins, corrigés sans toucher ce test).
+
+**Essais existants mis à jour (point 3).** `tests/unit-web/c2-panneau-etats.test.ts:154`, `tests/e2e/c2-transcription.spec.ts:189` et `:193` :
+nouvelle confirmation. L'e2e `mandat-rd-4g-partielle` suit désormais : annulation (12 min) → panne à 6 min (rien de nouveau, la n° 1 reste)
+→ panne à 15 min (n° 2 remplace la n° 1) → réunion tenue, « Préparer le compte rendu » dit la partielle et relance → complète n° 3.
+
+**Commandes et résultats.**
+- Rouges sur `9fa83371a` avec les seuls essais mis à jour : 8 rouges (confirmation ×2, bloc de préparation, phrase « remplacée par la
+  partielle », annulation refusée à un autre compte, deux annulations successives ×2, compte rendu par IA), 50 verts.
+- `mandat-rd-4g-partielle` intégration + unit-web : 31/31 ; `c2-panneau-etats` vert.
+- Voisins (157 fichiers : tout essai d'intégration ou unitaire citant les enregistrements, la transcription, le moteur local, le compte rendu
+  ou les partages, plus `migrations-frozen`) : 1 982 verts, 2 sautés, **2 rouges attendus** : `migrations-frozen` (empreinte, à la
+  coordination) et `tests/unit-web/c2-procedure.test.ts` (le guide 09 cite l'ancienne confirmation : phrase ci-dessous). Après le correctif
+  `close`/`exit`, `packaged-env` et les essais du moteur local rejoués : 67/67.
+- `npm run typecheck` vert ; `lint:boundaries` et `lint:overlaps` sans écart.
+- e2e après construction : `mandat-rd-4g-partielle`, `c2-transcription` (2), `mandat-r2-source` (3) : 6/6 verts.
+
+**Mutations (relance 2, une à la fois).**
+
+| Mutation | Résultat |
+|---|---|
+| M1 règle « au moins aussi loin » retirée | 1 rouge |
+| M2 `>` remplacé par `>=` (même longueur refusée) | 1 rouge |
+| M3 `partialOf` compte une correction comme remplaçante | 1 rouge |
+| M4 `partialOf` compte une partielle plus courte | 1 rouge |
+| M5 `replacedByPartial` toujours faux | 1 rouge |
+| M6 compte rendu par IA sans la phrase dans les notes | 1 rouge |
+| M7 bloc de préparation : partielle prise pour complète | 1 rouge |
+| M8 étape « partielle » marquée faite / texte « faite » | 1 rouge chacune |
+| M9 `processingInput` perd `partialUntilMs` | e2e rouge |
+| M10 bouton du bloc : partielle prise pour complète (pas de relance) | e2e rouge |
+| M12 `keptPartialSentence` ne nomme jamais la partielle restée la dernière | 1 rouge |
+| M13 … compte une version supprimée | 1 rouge |
+| M14 … nomme une complète | 1 rouge |
+
+Non couvert par mutation : `close` contre `exit` (une course entre la fin du processus et la dernière ligne lue, non reproductible de façon
+sûre) ; le choix est expliqué dans le code.
+
+**Phrase du guide 09 (remplace celles proposées plus haut, § « Annuler », l. ~581-585).**
+
+« Pendant la transcription, **Annuler la transcription** demande confirmation dans la ligne (« Annuler la transcription ? Les passages déjà
+reçus, s’il y en a, seront gardés comme transcription partielle. », **Oui, annuler** ou **Continuer**). L’annulation arrête le moteur. Les
+passages déjà reçus ne sont pas perdus : ils forment une transcription **partielle**, signalée « Partielle (jusqu’à 12 min) », que vous relisez et
+corrigez comme les autres ; l’écran dit « Transcription annulée : les passages reçus avant l’arrêt sont gardés comme transcription partielle n° 1
+(jusqu’à 12 min). Relancez la transcription pour obtenir le texte complet. ». Si aucun passage n’a été reçu, rien n’est conservé et l’écran dit
+« Transcription annulée : rien n’a été conservé. Vous pouvez recommencer quand vous voulez. ». Une panne du moteur garde de même les passages
+reçus. Une nouvelle partielle ne remplace la précédente que si elle va au moins aussi loin ; sinon la précédente reste la dernière et l’écran
+le dit. Un compte rendu préparé depuis une partielle le dit, et une copie partagée le dit en tête ; « Préparer le compte rendu » propose alors
+de relancer la transcription. Relancez la transcription pour obtenir le texte complet : elle remplace la partielle, qui reste consultable,
+repliée. Une transcription complète déjà enregistrée n’est jamais remplacée par une partielle. Un service en ligne ne peut pas être arrêté une
+fois l’envoi parti. Si vous quittez la réunion pendant une transcription, elle continue : au retour, le panneau se rattache et la barre reprend. »
+
+**Choix de la session, à confirmer (relance 2).**
+10. « Au moins aussi loin » se mesure à la fin du dernier passage reçu (`partial_until_ms`) ; à égalité, la plus récente remplace.
+11. Une partielle plus longue supprimée par la conservation ne compte plus : la suivante, plus courte, est gardée (sans la « remplacer »).
+12. L'étape « Transcrire » nomme la partielle restée la dernière quand rien de nouveau n'est gardé (phrase ajoutée par la session, pour ne
+    jamais dire « rien n’a été conservé » au-dessus d'une partielle).
+
+**Commits (relance 2).** `5f8ba239f`, `35f5afe15`, `b364ad2e0`, `d225bbcea`, puis la note.
