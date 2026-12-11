@@ -154,7 +154,8 @@ test('mandat-doc-h2 — deux versions quelconques comparées, puis V2 et V3 fusi
   await api(page, 'documents.saveNativeVersion', { documentId, baseVersion: 4, blocks: v4.blocks.map((_, i) => ({ kind: 'keep', from: i })), note: 'Arrivée pendant la fusion' });
   await save.click();
   const newer = panel.locator('[data-native-merge-newer="5"]');
-  await expect(newer).toContainText('rien n’a été enregistré');
+  await expect(newer).toContainText('La version 5 est arrivée pendant la fusion : rien n’a été enregistré.');
+  await expect(newer).not.toContainText('brouillon');
   expect((await api<{ versions: Version[] }>(page, 'documents.get', { documentId })).versions).toHaveLength(5);
   await newer.getByRole('button', { name: 'Relire les versions (vos choix sont gardés)' }).click();
   await expect(newer).toHaveCount(0);
@@ -164,6 +165,8 @@ test('mandat-doc-h2 — deux versions quelconques comparées, puis V2 et V3 fusi
   await expect(page.getByText('Version 6 enregistrée : fusion des versions 2 et 3 (les versions précédentes sont conservées)')).toBeVisible();
   const row6 = docView.locator('tr[data-version="6"]');
   await expect(row6).toContainText('Fusion dans Project OS des versions 2 et 3 (version commune 1) — Fusion relue avec Marie');
+  await expect(row6.getByTestId('version-merged')).toHaveText('Fusion des versions 2 et 3');
+  await expect(docView.getByTestId('version-merged')).toHaveCount(1);
 
   const detail = await api<{ versions: Version[] }>(page, 'documents.get', { documentId });
   expect(detail.versions.map((v) => v.version)).toEqual([1, 2, 3, 4, 5, 6]);
