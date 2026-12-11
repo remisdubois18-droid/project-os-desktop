@@ -4,7 +4,7 @@
  * - TI-0 (partie .ics) : elle importe l'invitation Teams fictive d'un partenaire dans « Planifier une réunion » : titre, date,
  *   modalité « À distance », lien et plateforme reconnue repris ; l'heure va dans la description ; rien au Journal du lien ;
  * - TI-Autre, TI-5 : « Avant la séance » dit la plateforme, les capacités « à qualifier » et propose le message pour l'hôte,
- *   copié par le processus principal ; le compte rendu publié et exporté ne porte pas le lien. Une seconde invitation sans lien
+ *   copié par le processus principal ; le compte rendu publié et exporté porte « séance sans source orale », jamais le lien. Une seconde invitation sans lien
  *   permis ne laisse ni le lien ni la modalité de la première.
  */
 import { expect, test, type Page } from '@playwright/test';
@@ -37,7 +37,7 @@ async function createSpace(page: Page, name: string, dir: string): Promise<void>
   if (await page.getByRole('button', { name: 'Choisir « Complet »' }).isVisible()) await page.getByRole('button', { name: 'Choisir « Complet »' }).click();
 }
 
-test('S18 : invitation Teams d’un partenaire importée, plateforme et message pour l’hôte ; fichier illisible refusé ; compte rendu exporté sans le lien', async () => {
+test('S18 : invitation Teams d’un partenaire importée, plateforme et message pour l’hôte ; fichier illisible refusé ; compte rendu « sans source orale » exporté sans le lien', async () => {
   const s = sandbox();
   const { app, page } = await launch(s);
   try {
@@ -108,12 +108,13 @@ test('S18 : invitation Teams d’un partenaire importée, plateforme et message 
     await host.scrollIntoViewIfNeeded();
     await shot(page, 'ti-invitation-02-avant-la-seance-hote');
 
-    // Compte rendu publié et exporté : le lien (et son code) n'y est pas. La mention « sans source orale » attend un passage.
+    // Compte rendu d'une séance sans source orale : la mention est dite ; le lien (et son code) n'est pas exporté.
     await api(page, 'meetings.updateNotes', { meetingId: copil.id, generalNotes: 'Lot 2 validé par Marie Martin.' });
     await api(page, 'meetings.generateMinutes', { meetingId: copil.id });
     const v = await api<{ version: number }>(page, 'meetings.publishMinutes', { meetingId: copil.id });
     const html = await api<{ attachment: { absolutePath: string } }>(page, 'meetings.exportMinutes', { meetingId: copil.id, version: v.version, format: 'html' });
     const exported = readFileSync(html.attachment.absolutePath, 'utf8');
+    expect(exported).toContain('Séance sans source orale');
     expect(exported).toContain('Lot 2 validé par Marie Martin.');
     expect(exported).not.toContain(CODE);
   } finally {
