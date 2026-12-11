@@ -387,17 +387,25 @@ function allSlides(entries: Entry[]): { part: string; entry: Entry; hidden: bool
   return out;
 }
 
+/**
+ * Diapositive lue avec le motif du verrouillage de sa duplication (b3-editeur ; `null` : se duplique). Champ demandé en ajout au
+ * contrat `NativeSlide` (`documents.ts`, passage de la coordination) ; d'ici là, porté tel quel par la réponse de `readNative`.
+ */
+export type EditableSlide = NativeSlide & { copyLock: string | null };
+
 const nativeParagraphs = (part: string, doc: XmlDocument, kind: 'slide' | 'notes'): NativeSlideParagraph[] => readSlideText(doc, kind).map((p) => ({ part, ...p }));
 
 /**
  * Diapositives d'une présentation reçue (texte modifiable ou verrouillé avec motif, notes de l'orateur) et pertes dites avant
  * toute saisie : règles communes (`SLIDE_LOSSES`), puis ce que cette présentation contient et qui est gardé tel quel.
  */
-export function readNativeSlides(entries: Entry[]): { slides: NativeSlide[]; losses: string[] } {
-  const slides = allSlides(entries).map((s, i): NativeSlide => ({
+export function readNativeSlides(entries: Entry[]): { slides: EditableSlide[]; losses: string[] } {
+  const locks = slideCopyLocks(entries);
+  const slides = allSlides(entries).map((s, i): EditableSlide => ({
     number: i + 1,
     part: s.part,
     hidden: s.hidden,
+    copyLock: locks.get(s.part) ?? null,
     paragraphs: nativeParagraphs(s.part, parsePart(s.entry), 'slide'),
     notes: s.notes ? nativeParagraphs(s.notes.name, parsePart(s.notes), 'notes') : [],
   }));
@@ -411,6 +419,8 @@ export function readNativeSlides(entries: Entry[]): { slides: NativeSlide[]; los
   const losses = [...SLIDE_LOSSES];
   if (kept.length) losses.push(`Gardés tels quels, non modifiables ici : ${kept.join(', ')}.`);
   if (hidden) losses.push(`${plural(hidden, 'diapositive masquée', 'diapositives masquées')} : ${hidden > 1 ? 'comprises et signalées' : 'comprise et signalée'}.`);
+  const uncopyable = slides.filter((s) => s.copyLock !== null).length;
+  if (uncopyable) losses.push(`${plural(uncopyable, 'diapositive ne se duplique pas', 'diapositives ne se dupliquent pas')} ici (motif sur chacune) ; ${uncopyable > 1 ? 'elles se déplacent et se retirent' : 'elle se déplace et se retire'} comme les autres.`);
   if (locked) losses.push(`${plural(locked, 'paragraphe verrouillé', 'paragraphes verrouillés')} (mise en forme différente selon les passages, champ, fusion…) : ${locked > 1 ? 'montrés et gardés' : 'montré et gardé'} tel${locked > 1 ? 's' : ''} quel${locked > 1 ? 's' : ''}.`);
   return { slides, losses };
 }
@@ -421,9 +431,17 @@ export function readNativeSlides(entries: Entry[]): { slides: NativeSlide[]; los
  * médias, `presentation.xml`). Partie hors des diapositives et de leurs notes, paragraphe inconnu, verrouillé ou visé deux fois,
  * demande vide : `VALIDATION`, rien n'est écrit.
  */
-export function editNativeSlides(entries: Entry[], edits: readonly { part: string; paragraph: number; text: string }[]): Entry[] {
+export function editNativeSlides(entries: Entry[], edits: readonly { part: string; paragraph: number; text: string }[], order?: readonly string[]): Entry[] {
   const refuse = (why: string) => new PosError('VALIDATION', `${why} : rien n’a été enregistré.`);
-  if (edits.length === 0) throw new PosError('VALIDATION', 'Aucune modification à enregistrer.');
+  if (edits.length === 0 && order === undefined) throw new PosError('VALIDATION', 'Aucune modification à enregistrer.');
+  // b3-editeur : l'ordre est contrôlé avant toute écriture (refus motivé, rien d'écrit) ; il s'applique après les textes, pour
+  // qu'une copie emporte le texte corrigé de son original.
+  const plan = order === undefined ? null : orderPlan(entries, order);
+  if (plan) {
+    const gone = new Set(allSlides(entries).filter((s) => plan.removed.includes(s.part)).flatMap((s) => [s.part, ...(s.notes ? [s.notes.name] : [])]));
+    const removedEdit = edits.find((e) => gone.has(e.part));
+    if (removedEdit) throw refuse(`Un paragraphe modifié (partie ${removedEdit.part}) appartient à une diapositive retirée`);
+  }
   const kinds = new Map<string, 'slide' | 'notes'>();
   const labels = new Map<string, string>();
   allSlides(entries).forEach((s, i) => {
@@ -450,12 +468,233 @@ export function editNativeSlides(entries: Entry[], edits: readonly { part: strin
       throw err;
     }
   }
-  if (rewritten.size === 0) throw new PosError('VALIDATION', 'Aucune modification à enregistrer : les textes envoyés sont ceux de la version de départ.');
-  return entries.map((e) => (rewritten.has(e.name) ? { name: e.name, data: rewritten.get(e.name)! } : e));
+  const texted = entries.map((e) => (rewritten.has(e.name) ? { name: e.name, data: rewritten.get(e.name)! } : e));
+  if (rewritten.size === 0 && (!plan || plan.unchanged)) throw new PosError('VALIDATION', 'Aucune modification à enregistrer : les textes et l’ordre envoyés sont ceux de la version de départ.');
+  return plan && !plan.unchanged ? restructureSlides(texted, plan) : texted;
+}
+
+/* ============================================================ Ordre des diapositives : réordonner, dupliquer, retirer (b3-editeur) */
+
+const REL_SLIDE = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide';
+const SLIDE_TYPE = 'application/vnd.openxmlformats-officedocument.presentationml.slide+xml';
+const NOTES_TYPE = 'application/vnd.openxmlformats-officedocument.presentationml.notesSlide+xml';
+
+/** Partie `_rels` d'une partie (`''` : racine du paquet). */
+const relsNameOf = (part: string) => (part === '' ? '_rels/.rels' : `${part.slice(0, part.lastIndexOf('/') + 1)}_rels/${part.slice(part.lastIndexOf('/') + 1)}.rels`);
+
+/** Chemin relatif d'une partie vue depuis le dossier d'une autre (`ppt/slides/slide1.xml` → `../notesSlides/notesSlide3.xml`). */
+function relativeTarget(from: string, to: string): string {
+  const a = from.split('/').slice(0, -1);
+  const b = to.split('/');
+  let i = 0;
+  while (i < a.length && i < b.length - 1 && a[i] === b[i]) i++;
+  return [...a.slice(i).map(() => '..'), ...b.slice(i)].join('/');
+}
+
+function setAttr(e: XmlElement, name: string, value: string): void {
+  const raw = escapeXml(value);
+  const a = e.attrs.find((x) => x.name === name);
+  if (a) a.raw = raw;
+  else e.attrs.push({ name, raw });
+}
+
+/** Motif du verrouillage de la duplication de chaque diapositive (relations internes et externes, règle `slideCopyLock`). */
+export function slideCopyLocks(entries: Entry[]): Map<string, string | null> {
+  return new Map(
+    allSlides(entries).map((s) => {
+      const rels = entryByPartName(entries, relsNameOf(s.part));
+      const list = rels ? elements(rootElement(parsePart(rels)), 'Relationship').map((r) => ({ type: attr(r, 'Type') ?? '', external: attr(r, 'TargetMode') === 'External' })) : [];
+      return [s.part, slideCopyLock(list)];
+    }),
+  );
+}
+
+function orderPlan(entries: Entry[], order: readonly string[]): SlideOrderPlan {
+  const locks = slideCopyLocks(entries);
+  const current = allSlides(entries).map((s, i) => ({ part: s.part, label: `diapositive ${i + 1}`, copyLock: locks.get(s.part) ?? null }));
+  try {
+    return planSlideOrder(current, order);
+  } catch (err) {
+    if (err instanceof SlideOrderError) throw new PosError('VALIDATION', `Ordre des diapositives refusé : ${err.message}. Rien n’a été enregistré.`);
+    throw err;
+  }
+}
+
+/** Parties atteintes depuis la racine du paquet par les relations internes (règle de l'OPC). */
+function reachableParts(entries: Entry[]): Set<string> {
+  const seen = new Set<string>();
+  const todo = [''];
+  while (todo.length > 0) {
+    const part = todo.pop()!;
+    const rels = entryByPartName(entries, relsNameOf(part));
+    if (!rels) continue;
+    for (const r of elements(rootElement(parsePart(rels)), 'Relationship')) {
+      if (attr(r, 'TargetMode') === 'External') continue;
+      const target = entryByPartName(entries, relatedPart(part, attr(r, 'Target') ?? ''));
+      if (target && !seen.has(target.name)) {
+        seen.add(target.name);
+        todo.push(target.name);
+      }
+    }
+  }
+  return seen;
+}
+
+/**
+ * Applique un ordre contrôlé (`planSlideOrder`) au paquet. Toutes les relations suivent :
+ * - `presentation.xml` : `sldIdLst` dans l'ordre final ; une copie reçoit un identifiant neuf (plus grand que tous) et une relation
+ *   neuve ; un diaporama personnalisé (`custShowLst`) perd les diapositives retirées ; les sections (`p14:sectionLst`) perdent les
+ *   diapositives retirées et reçoivent chaque copie après son original — un ordre qui couperait une section est refusé ;
+ * - une copie est la diapositive à l'octet et ses relations (disposition, images partagées) ; ses notes de l'orateur sont recopiées
+ *   et renvoient à la copie ; `[Content_Types].xml` déclare les parties neuves ;
+ * - une partie qui n'est plus atteinte depuis la racine (diapositive retirée, ses notes, une image qu'elle seule portait) est retirée
+ *   avec ses relations et sa déclaration ; une partie déjà orpheline dans la version de départ est gardée telle quelle ;
+ * - une diapositive retirée encore visée par un lien d'une diapositive gardée est refusée (le lien deviendrait cassé).
+ * Toute autre partie est rendue à l'octet.
+ */
+function restructureSlides(entries: Entry[], plan: SlideOrderPlan): Entry[] {
+  const refuse = (why: string) => new PosError('VALIDATION', `Ordre des diapositives refusé : ${why}. Rien n’a été enregistré.`);
+  const slides = allSlides(entries);
+  const rank = new Map(slides.map((s, i) => [s.part, i + 1]));
+  const gone = new Set(plan.removed);
+  // Lien d'une diapositive gardée vers une diapositive retirée : refus.
+  for (const s of slides) {
+    if (gone.has(s.part)) continue;
+    for (const r of relationshipsOf(entries, s.part)) {
+      const to = relatedPart(s.part, r.target);
+      if (/\/slide$/.test(r.type) && gone.has(to)) throw refuse(`la diapositive ${rank.get(to)} est la cible d’un lien de la diapositive ${rank.get(s.part)}`);
+    }
+  }
+  const out = new Map(entries.map((e) => [e.name, e]));
+  const lower = new Set(entries.map((e) => e.name.toLowerCase()));
+  const fresh = (prefix: string) => {
+    let n = 1;
+    while (lower.has(`${prefix}${n}.xml`.toLowerCase())) n++;
+    lower.add(`${prefix}${n}.xml`.toLowerCase());
+    return `${prefix}${n}.xml`;
+  };
+  const types = parsePart(out.get(CONTENT_TYPES)!);
+  const typesRoot = rootElement(types);
+  const overrideOf = (part: string) => elements(typesRoot, 'Override').find((o) => (attr(o, 'PartName') ?? '').toLowerCase() === `/${part}`.toLowerCase());
+  const declare = (part: string, like: string, fallback: string) => typesRoot.children.push(el('Override', { PartName: `/${part}`, ContentType: (overrideOf(like) && attr(overrideOf(like)!, 'ContentType')) || fallback }));
+
+  const presEntry = entryByPartName(entries, PRESENTATION)!;
+  const pres = parsePart(presEntry);
+  const presRoot = rootElement(pres);
+  const sldIdLst = firstElement(presRoot, 'p:sldIdLst')!;
+  const presRelsEntry = entryByPartName(entries, relsNameOf(PRESENTATION))!;
+  const presRels = parsePart(presRelsEntry);
+  const presRelsRoot = rootElement(presRels);
+  const relIds = new Set(elements(presRelsRoot, 'Relationship').map((r) => attr(r, 'Id') ?? ''));
+  const freshRelId = () => {
+    let n = 1;
+    while (relIds.has(`rId${n}`)) n++;
+    relIds.add(`rId${n}`);
+    return `rId${n}`;
+  };
+  // Élément `p:sldId` de chaque diapositive (relation de présentation → partie).
+  const idElement = new Map<string, XmlElement>();
+  for (const sld of elements(sldIdLst, 'p:sldId')) {
+    const rel = elements(presRelsRoot, 'Relationship').find((r) => attr(r, 'Id') === attr(sld, 'r:id') && /\/slide$/.test(attr(r, 'Type') ?? ''));
+    const part = rel ? entryByPartName(entries, relatedPart(PRESENTATION, attr(rel, 'Target') ?? ''))?.name : undefined;
+    if (part) idElement.set(part, sld);
+  }
+  let nextId = Math.max(255, ...elements(sldIdLst, 'p:sldId').map((s) => Number(attr(s, 'id') ?? 0))) + 1;
+  if (nextId + plan.order.length >= 2147483648) throw refuse('identifiants de diapositive épuisés');
+
+  // Copies : diapositive à l'octet, relations recopiées (notes recopiées et renvoyées vers la copie).
+  const finalIds: XmlElement[] = [];
+  const copyOf = new Map<string, string[]>(); // identifiant d'origine → identifiants des copies, dans l'ordre
+  for (const o of plan.order) {
+    const original = idElement.get(o.part)!;
+    if (o.copy === 0) {
+      finalIds.push(original);
+      continue;
+    }
+    const slideName = fresh('ppt/slides/slide');
+    const src = slides.find((s) => s.part === o.part)!;
+    out.set(slideName, { name: slideName, data: src.entry.data });
+    declare(slideName, o.part, SLIDE_TYPE);
+    const srcRels = entryByPartName(entries, relsNameOf(o.part));
+    if (srcRels) {
+      const rels = parsePart(srcRels);
+      for (const r of elements(rootElement(rels), 'Relationship')) {
+        if (!/\/notesSlide$/.test(attr(r, 'Type') ?? '') || !src.notes) continue;
+        const notesName = fresh('ppt/notesSlides/notesSlide');
+        out.set(notesName, { name: notesName, data: src.notes.data });
+        declare(notesName, src.notes.name, NOTES_TYPE);
+        const notesRelsEntry = entryByPartName(entries, relsNameOf(src.notes.name));
+        if (notesRelsEntry) {
+          const nr = parsePart(notesRelsEntry);
+          for (const back of elements(rootElement(nr), 'Relationship')) if (/\/slide$/.test(attr(back, 'Type') ?? '')) setAttr(back, 'Target', relativeTarget(notesName, slideName));
+          out.set(relsNameOf(notesName), { name: relsNameOf(notesName), data: encodeLike(notesRelsEntry, serializeXml(nr)) });
+        }
+        setAttr(r, 'Target', relativeTarget(o.part, notesName));
+      }
+      out.set(relsNameOf(slideName), { name: relsNameOf(slideName), data: encodeLike(srcRels, serializeXml(rels)) });
+    }
+    const relId = freshRelId();
+    presRelsRoot.children.push(el('Relationship', { Id: relId, Type: REL_SLIDE, Target: relativeTarget(PRESENTATION, slideName) }));
+    const id = String(nextId++);
+    finalIds.push(el('p:sldId', { id, 'r:id': relId }));
+    const originalId = attr(original, 'id') ?? '';
+    copyOf.set(originalId, [...(copyOf.get(originalId) ?? []), id]);
+  }
+
+  // Retraits : relation de présentation et entrées des diaporamas personnalisés.
+  const removedRelIds = new Set(plan.removed.map((p) => attr(idElement.get(p)!, 'r:id') ?? ''));
+  const removedIds = new Set(plan.removed.map((p) => attr(idElement.get(p)!, 'id') ?? ''));
+  presRelsRoot.children = presRelsRoot.children.filter((c) => !(c.type === 'element' && c.name === 'Relationship' && removedRelIds.has(attr(c, 'Id') ?? '')));
+  walk(presRoot, (e) => {
+    if (e.name === 'p:sldLst') e.children = e.children.filter((c) => !(c.type === 'element' && c.name === 'p:sld' && removedRelIds.has(attr(c, 'r:id') ?? '')));
+  });
+  // Ordre final (les autres enfants éventuels de `sldIdLst` restent après).
+  sldIdLst.children = [...finalIds, ...sldIdLst.children.filter((c) => !(c.type === 'element' && c.name === 'p:sldId'))];
+
+  // Sections : retraits, copies après leur original, puis contrôle de l'ordre (une section reste d'un seul tenant).
+  const finalOrder = finalIds.map((e) => attr(e, 'id') ?? '');
+  const sections: { name: string; list: XmlElement }[] = [];
+  walk(presRoot, (e) => {
+    if (e.name === 'p14:section') {
+      const list = firstElement(e, 'p14:sldIdLst');
+      if (list) sections.push({ name: attr(e, 'name') ?? '', list });
+      return false;
+    }
+  });
+  if (sections.length > 0) {
+    const position = new Map(finalOrder.map((id, i) => [id, i]));
+    for (const { list } of sections) {
+      const ids = elements(list, 'p14:sldId')
+        .map((x) => attr(x, 'id') ?? '')
+        .filter((id) => !removedIds.has(id))
+        .flatMap((id) => [id, ...(copyOf.get(id) ?? [])])
+        .sort((a, b) => (position.get(a) ?? 0) - (position.get(b) ?? 0));
+      list.children = ids.map((id) => el('p14:sldId', { id }));
+    }
+    const flat = sections.flatMap((s) => elements(s.list, 'p14:sldId').map((x) => attr(x, 'id') ?? ''));
+    if (flat.join(',') !== finalOrder.filter((id) => flat.includes(id)).join(',')) {
+      throw refuse('la présentation est rangée en sections ; une diapositive se déplace à l’intérieur de sa section');
+    }
+  }
+
+  out.set(presEntry.name, { name: presEntry.name, data: encodeLike(presEntry, serializeXml(pres)) });
+  out.set(presRelsEntry.name, { name: presRelsEntry.name, data: encodeLike(presRelsEntry, serializeXml(presRels)) });
+
+  // Parties qui ne sont plus atteintes (atteintes dans la version de départ) : retirées avec leurs relations et leur déclaration.
+  const before = reachableParts(entries);
+  let list = [...out.values()];
+  const after = reachableParts(list);
+  const dropped = new Set([...before].filter((p) => !after.has(p)));
+  const droppedRels = new Set([...dropped].map(relsNameOf));
+  typesRoot.children = typesRoot.children.filter((c) => !(c.type === 'element' && c.name === 'Override' && dropped.has((attr(c, 'PartName') ?? '').replace(/^\//, ''))));
+  list = list.filter((e) => !dropped.has(e.name) && !droppedRels.has(e.name));
+  const typesEntry = entryByPartName(entries, CONTENT_TYPES)!;
+  return list.map((e) => (e.name === CONTENT_TYPES ? { name: e.name, data: encodeLike(typesEntry, serializeXml(types)) } : e));
 }
 
 import { PosError } from '../../../core/contracts/errors';
 import type { NativeSlide, NativeSlideParagraph } from '../../../core/contracts/api/documents';
 import { plural } from '../../../core/domain/text';
 import { readSlideText, rewriteSlideText, SLIDE_LOSSES, SlideTextError } from '../../../core/presentations/slide-text';
-import { attr, el, elements, firstElement, rootElement, walk } from '../../../core/documents/xml';
+import { attr, el, elements, escapeXml, firstElement, rootElement, walk, type XmlElement } from '../../../core/documents/xml';
+import { planSlideOrder, slideCopyLock, SlideOrderError, type SlideOrderPlan } from '../../../core/presentations/slide-order';
