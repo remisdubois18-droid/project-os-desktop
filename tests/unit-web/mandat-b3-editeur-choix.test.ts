@@ -22,5 +22,8 @@ describe('choix du diaporama gardés avec le point', () => {
     expect(reportsTabSource).toContain("if (kind === 'deck' && !(await persistDeck(r))) return;");
     expect(reportsTabSource).toContain('void persistDeck(r).then((ok) => ok && setDiffusing(r))');
     expect(reportsTabSource).toContain('<FrozenDeckChoices');
+    // Relance 1 (C2) : compte qui ne lit pas tout : rien n'est gardé, le panneau le dit.
+    expect(reportsTabSource).toContain('if (draft === undefined || frozenDecks[r.id] || hiddenDecks[r.id]) return true;');
+    expect(reportsTabSource).toContain('data-deck-not-kept=""');
   });
 });
