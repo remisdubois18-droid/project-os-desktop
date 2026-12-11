@@ -54,7 +54,8 @@ import { projectWriteRefusal } from '../../../core/domain/project-trash';
 import type { MethodDefinition, ObjectTypeDef, StateCategory } from '../../../core/contracts/method';
 import { toIsoDate } from '../../../core/domain/dates';
 import { portableFileName } from '../../../core/domain/archive-paths';
-import { findType, findWorkflow, stateCategory, typesWithTrait } from '../../../core/domain/method-model';
+import { findType, findWorkflow, roleField, stateCategory, typesWithTrait } from '../../../core/domain/method-model';
+import { jsonEqual } from '../../../core/domain/canonical';
 import { isDerogableTransition, unqualifiedAttendanceReason, unqualifiedAttendees } from '../../../core/meetings/closure';
 import { buildGuestDocument } from '../../../core/meetings/guest';
 import { mergeMinutesSections, mergeRegeneratedSections } from '../../../core/meetings/merge';
@@ -208,6 +209,31 @@ const toDraft = (r: DraftRow): MinutesDraft => ({
 });
 
 /** Paramètres de `meetings.generateMinutes` (mandat D-288, r1-regen ; `mergedSections`/`generatedSections` écrits par le service seul). */
+/**
+ * Mandat D-288, suites-cr (relances 2 et 3, D-311) : ce qui n'a pas pu être reconstitué d'un élément au jour de la réunion.
+ * `history` : historique absent, ou seul l'état troué ; `parts` : titre, état ou champs affichés troués ; `after` : créé après ce
+ * jour ; `deleted` : supprimé, et impossible à relire au jour de la réunion.
+ */
+interface DayGap {
+  ref: string;
+  title: string;
+  why: 'history' | 'parts' | 'after' | 'deleted';
+  stateLabel: string;
+  parts?: string[];
+}
+
+const joinFr = (parts: string[]) => (parts.length <= 1 ? (parts[0] ?? '') : `${parts.slice(0, -1).join(', ')} et ${parts.at(-1)}`);
+
+/** Phrase de l'encadré pour un trou ; `kept` : après la version 1 (le texte gardé est celui de sa rédaction). */
+function dayGapSentence(g: DayGap, kept: boolean): string {
+  const who = `${g.ref} « ${g.title} »`;
+  if (g.why === 'deleted') return `${who} a été supprimé et son historique ne permet pas de retrouver son état au jour de la réunion : il n’est pas repris.`;
+  const head = g.why === 'after' ? `${who} a été créé après le jour de la réunion` : g.why === 'history' ? `${who} : son historique ne permet pas de retrouver son état au jour de la réunion` : `${who} : son historique ne permet pas de retrouver ${joinFr(g.parts ?? [])} au jour de la réunion`;
+  if (kept) return `${head} ; le compte rendu garde ${g.why === 'parts' ? 'ce qui était connu' : 'l’état connu'} lors de la rédaction de la version 1.`;
+  if (g.why === 'parts') return `${head} ; ${(g.parts?.length ?? 0) > 1 ? 'les valeurs actuelles sont reprises' : 'la valeur actuelle est reprise'}.`;
+  return `${head} ; son état actuel est repris (${g.stateLabel}).`;
+}
+
 type MinutesGenerateResolution = { key: string; choice: 'mine' | 'theirs' | 'remove' | 'text'; body?: string | undefined };
 interface MinutesGenerateParams {
   meetingId: string;
@@ -1559,7 +1585,7 @@ export class MeetingService {
    * Objets reliés à la réunion pour chaque section `items` (lien réunion → objet, genre configuré ou
    * `AGENDA_LINK_KIND`), lus par les opérations publiques avec les droits du compte.
    */
-  private linkedItemsBySection(c: { project: Project; meeting: Item }, meetingType: MeetingTypeConfig): Map<string, Item[]> {
+  private linkedItemsBySection(c: { project: Project; meeting: Item }, meetingType: MeetingTypeConfig, includeDeleted = false): Map<string, Item[]> {
     const out = new Map<string, Item[]>();
     const links = new Map<string, Set<string>>();
     for (const sec of meetingType.sections) {
@@ -1570,7 +1596,7 @@ export class MeetingService {
         links.set(kind, new Set(ids));
       }
       const ids = [...links.get(kind)!];
-      out.set(sec.key, ids.length ? this.s.items.list({ projectId: c.project.id, ids, typeKeys: [sec.items.typeKey] }) : []);
+      out.set(sec.key, ids.length ? this.s.items.list({ projectId: c.project.id, ids, typeKeys: [sec.items.typeKey], includeDeleted }) : []);
     }
     return out;
   }
@@ -1656,89 +1682,175 @@ export class MeetingService {
   }
 
   /**
-   * Mandat D-288, suites-cr (relance 2, D-311) : état d'un élément à la fin du jour de la réunion, reconstitué depuis son
-   * historique (état de création, puis chaque changement d'état, dans l'ordre des heures d'origine). Rien n'est deviné :
-   * historique absent (élément antérieur à l'historique), trou (un changement ne part pas de l'état connu, ou la chaîne
-   * n'aboutit pas à l'état actuel) ou élément créé après ce jour → `gap`, l'appelant garde l'état actuel et le dit.
+   * Mandat D-288, suites-cr (relances 2 et 3, D-311) : un élément tel qu'il était à la fin du jour de la réunion (`end`),
+   * reconstitué depuis son historique : titre, état, chaque champ et suppression, en partant de l'événement de création puis en
+   * appliquant chaque changement dans l'ordre des heures d'origine (`at`, puis le rang à heure égale). Rien n'est deviné : une
+   * donnée dont un changement ne part pas de la valeur connue, ou dont la chaîne n'aboutit pas à la valeur actuelle, garde sa
+   * valeur actuelle ; sans événement de création, ou créé après ce jour, tout l'élément garde son état actuel. `item: null` :
+   * l'élément n'existait pas (ou plus) à la fin du jour. `gap` : ce qui n'a pas pu être reconstitué, parmi ce que le compte
+   * rendu affiche (`shown` : clés de champs affichées).
    */
-  private stateAtDayEnd(item: Item, end: string): { state: string | null } | { gap: 'history' | 'after' } {
+  private itemAtDayEnd(c: MeetingContext, item: Item, end: string, shown: ReadonlySet<string>): { item: Item | null; gap: DayGap | null } {
+    const label = findWorkflow(c.def, item.typeKey)?.states.find((st) => st.key === item.state)?.label ?? item.state ?? 'sans état';
+    const gap = (why: DayGap['why'], parts?: string[]): DayGap => ({ ref: item.ref, title: item.title, why, stateLabel: label, ...(parts ? { parts } : {}) });
     const events = this.s.db.all<{ at: string; action: string; changes: string; data: string | null }>('SELECT at, action, changes, data FROM events WHERE entity_id = ? ORDER BY at, seq', item.id);
     const created = events.find((e) => e.action === 'created');
-    if (!created) return { gap: 'history' };
-    if (created.at >= end) return { gap: 'after' };
-    const initial = parseJson<{ state?: unknown }>(created.data ?? '{}', {}).state;
-    let running: string | null = typeof initial === 'string' ? initial : null;
-    let atEnd = running;
+    if (!created) return item.deletedAt ? { item: null, gap: gap('deleted') } : { item, gap: gap('history') };
+    if (created.at >= end) return item.deletedAt ? { item: null, gap: null } : { item, gap: gap('after') };
+    const data = parseJson<{ title?: unknown; state?: unknown; fields?: Record<string, unknown> }>(created.data ?? '{}', {});
+    const running = new Map<string, unknown>([
+      ['title', data.title ?? null],
+      ['state', data.state ?? null],
+      ['deleted', false],
+    ]);
+    for (const [k, v] of Object.entries(data.fields ?? {})) running.set(`fields.${k}`, v ?? null);
+    const atEnd = new Map(running);
+    const broken = new Set<string>();
+    const tracked = (f: string) => f === 'title' || f === 'state' || f.startsWith('fields.');
     for (const e of events) {
       if (e === created) continue;
-      const change = parseJson<{ field: string; before?: unknown; after?: unknown }[]>(e.changes, []).find((ch) => ch.field === 'state');
-      if (!change) continue;
-      if ((change.before ?? null) !== running || e.at < created.at) return { gap: 'history' };
-      running = typeof change.after === 'string' ? change.after : null;
-      if (e.at < end) atEnd = running;
+      const set = (k: string, v: unknown) => {
+        running.set(k, v);
+        if (e.at < end) atEnd.set(k, v);
+      };
+      if (e.action === 'deleted' || e.action === 'restored') {
+        if ((running.get('deleted') === true) === (e.action === 'deleted')) broken.add('deleted');
+        set('deleted', e.action === 'deleted');
+        continue;
+      }
+      for (const ch of parseJson<{ field: string; before?: unknown; after?: unknown }[]>(e.changes, [])) {
+        if (!tracked(ch.field)) continue;
+        if (!jsonEqual(ch.before ?? null, running.get(ch.field) ?? null)) broken.add(ch.field);
+        set(ch.field, ch.after ?? null);
+      }
     }
-    if (running !== item.state) return { gap: 'history' };
-    return { state: atEnd };
+    const current = new Map<string, unknown>([
+      ['title', item.title],
+      ['state', item.state],
+      ['deleted', !!item.deletedAt],
+    ]);
+    for (const [k, v] of Object.entries(item.fields)) current.set(`fields.${k}`, v ?? null);
+    const keys = new Set([...running.keys(), ...current.keys()]);
+    for (const k of keys) if (!jsonEqual(running.get(k) ?? null, current.get(k) ?? null)) broken.add(k);
+    const value = (k: string) => (broken.has(k) ? (current.get(k) ?? null) : (atEnd.get(k) ?? null));
+    if (value('deleted') === true) return { item: null, gap: broken.has('deleted') ? gap('deleted') : null };
+    const type = findType(c.def, item.typeKey);
+    const parts = [
+      ...(broken.has('title') ? ['son titre'] : []),
+      ...(broken.has('state') ? ['son état'] : []),
+      ...[...broken].filter((k) => k.startsWith('fields.') && shown.has(k.slice(7))).map((k) => `le champ « ${type?.fields.find((f) => f.key === k.slice(7))?.label ?? k.slice(7)} »`),
+    ];
+    const out: Item = { ...item, fields: { ...item.fields }, deletedAt: null };
+    let same = !item.deletedAt;
+    for (const k of keys) {
+      if (k === 'deleted') continue;
+      const v = value(k);
+      if (jsonEqual(v, current.get(k) ?? null)) continue;
+      same = false;
+      if (k === 'title') out.title = typeof v === 'string' ? v : item.title;
+      else if (k === 'state') out.state = typeof v === 'string' ? v : null;
+      else out.fields[k.slice(7)] = v as Item['fields'][string];
+    }
+    return { item: same ? item : out, gap: parts.length ? gap(parts.length === 1 && parts[0] === 'son état' ? 'history' : 'parts', parts) : null };
+  }
+
+  /** Clés des champs qu'une ligne du compte rendu affiche pour un type (champs à rôle et champs choisis par la section). */
+  private shownFields(c: MeetingContext, typeKey: string, chosen: string[] | undefined): Set<string> {
+    const type = findType(c.def, typeKey);
+    const roles = (['assignee', 'due', 'date'] as const).flatMap((r) => (roleField(type, r) ? [roleField(type, r)!.key] : []));
+    return new Set([...roles, ...(chosen ?? [])]);
   }
 
   /**
-   * Mandat D-288, suites-cr (relance 2, D-311) : objets des sections « éléments » avec leur état au jour de la réunion, une
-   * fois ce jour passé, et les éléments dont l'historique ne permet pas de le retrouver (état actuel gardé) ; `null` sans
-   * reconstitution (pas de date, jour en cours ou à venir).
+   * Mandat D-288, suites-cr (relances 2 et 3, D-311) : objets des sections « éléments » (supprimés compris) et éléments créés par
+   * une proposition de la réunion, tels qu'au jour de la réunion une fois ce jour passé, et ce qui n'a pas pu être reconstitué ;
+   * `null` sans reconstitution (pas de date, jour en cours ou à venir).
    */
-  private itemsAtMeetingDay(c: MeetingContext, live: Map<string, Item[]>): { sectionItems: Map<string, Item[]>; gaps: { item: Item; why: 'history' | 'after' }[] } | null {
+  private itemsAtMeetingDay(
+    c: MeetingContext,
+    meetingType: MeetingTypeConfig,
+    live: Map<string, Item[]>,
+    resultItems: Map<string, Item>,
+  ): { sectionItems: Map<string, Item[]>; resultItems: Map<string, Item>; gaps: DayGap[]; resultGaps: DayGap[] } | null {
     const end = this.meetingDayEnd(c);
     if (!end) return null;
-    const gaps = new Map<string, { item: Item; why: 'history' | 'after' }>();
+    const gaps = new Map<string, DayGap>();
     const sectionItems = new Map<string, Item[]>();
     for (const [key, items] of live) {
-      sectionItems.set(
-        key,
-        items.map((item) => {
-          const at = this.stateAtDayEnd(item, end);
-          if ('gap' in at) {
-            gaps.set(item.id, { item, why: at.gap });
-            return item;
-          }
-          return at.state === item.state ? item : { ...item, state: at.state };
-        }),
-      );
+      const chosen = meetingType.sections.find((x) => x.key === key)?.items?.fields;
+      const kept: Item[] = [];
+      for (const item of items) {
+        const r = this.itemAtDayEnd(c, item, end, this.shownFields(c, item.typeKey, chosen));
+        if (r.gap) gaps.set(item.id, r.gap);
+        if (r.item) kept.push(r.item);
+      }
+      sectionItems.set(key, kept);
     }
-    return { sectionItems, gaps: [...gaps.values()].sort((a, b) => a.item.ref.localeCompare(b.item.ref, 'fr', { numeric: true })) };
+    const rebuiltResults = new Map<string, Item>();
+    const resultGaps: DayGap[] = [];
+    for (const [id, item] of resultItems) {
+      const r = this.itemAtDayEnd(c, item, end, this.shownFields(c, item.typeKey, undefined));
+      // Un élément créé par la validation d'une proposition après la réunion est attendu : rien à dire.
+      if (r.gap && r.gap.why !== 'after' && !gaps.has(id)) resultGaps.push(r.gap);
+      rebuiltResults.set(id, r.item ?? item);
+    }
+    const byRef = (a: DayGap, b: DayGap) => a.ref.localeCompare(b.ref, 'fr', { numeric: true });
+    return { sectionItems, resultItems: rebuiltResults, gaps: [...gaps.values()].sort(byRef), resultGaps: resultGaps.sort(byRef) };
   }
 
   /**
    * Mandat D-288, suites-cr (D-310 Q8) : texte des sections « éléments » gardé par le compte rendu, par clé (relevé à la
    * version 1, ou repris à la demande en régénérant) ; `null` avant la première publication.
    */
-  private dayItems(meetingId: string): Map<string, string> | null {
+  private dayItems(meetingId: string): { sections: Map<string, string>; gaps: DayGap[] } | null {
     const raw = this.s.db.get<{ day_items: string | null }>('SELECT day_items FROM meeting_minutes_drafts WHERE meeting_id = ?', meetingId)?.day_items;
     if (!raw) return null;
-    return new Map(parseJson<{ key: string; body: string }[]>(raw, []).map((x) => [x.key, x.body]));
+    // Relance 3 : `{ sections: [{ key, body }], gaps }` — les trous relevés à la version 1 sont gardés avec le texte.
+    const kept = parseJson<{ sections?: { key: string; body: string }[]; gaps?: DayGap[] }>(raw, {});
+    return { sections: new Map((kept.sections ?? []).map((x) => [x.key, x.body])), gaps: kept.gaps ?? [] };
+  }
+
+  /** Éléments créés par les propositions de la réunion (tels qu'aujourd'hui). */
+  private resultItemsOf(proposals: { resultItemId?: string | null }[]): Map<string, Item> {
+    const out = new Map<string, Item>();
+    for (const p of proposals) {
+      const item = p.resultItemId ? this.safeItem(p.resultItemId) : null;
+      if (item) out.set(item.id, item);
+    }
+    return out;
+  }
+
+  /** Propositions de la réunion, et celles qu'un assistant a rattachées à elle. */
+  private minutesProposals(c: MeetingContext) {
+    return [
+      ...this.s.proposals.list({ projectId: c.project.id, sourceKind: MEETING_SOURCE_KIND, sourceId: c.meeting.id }),
+      ...this.s.proposals.list({ projectId: c.project.id, sourceKind: ASSISTANT_SOURCE_KIND, sourceId: c.meeting.id }),
+    ];
+  }
+
+  /** Reconstitution au jour de la réunion des éléments liés et des éléments créés par ses propositions (voir `itemsAtMeetingDay`). */
+  private rebuiltAtMeetingDay(c: MeetingContext) {
+    const meetingType = this.meetingTypeFor(c);
+    return this.itemsAtMeetingDay(c, meetingType, this.linkedItemsBySection(c, meetingType, true), this.resultItemsOf(this.minutesProposals(c)));
   }
 
   /** Données de la réunion dont le brouillon est tiré : source unique de la génération et de l'empreinte. */
   private minutesInput(c: MeetingContext, meetingType: MeetingTypeConfig, generalNotes: string): MinutesInput {
     const meetingId = c.meeting.id;
     // Propositions de la réunion, et celles qu'un assistant a rattachées à elle (source `ai`, espace individuel).
-    const proposals = [
-      ...this.s.proposals.list({ projectId: c.project.id, sourceKind: MEETING_SOURCE_KIND, sourceId: meetingId }),
-      ...this.s.proposals.list({ projectId: c.project.id, sourceKind: ASSISTANT_SOURCE_KIND, sourceId: meetingId }),
-    ];
+    const proposals = this.minutesProposals(c);
     // Les passages ne sont lus que si le texte parlé est repris (mode effectif « transcription »).
     let state = this.spokenState(meetingId);
     if (state.effective.mode === 'transcription') state = this.spokenState(meetingId, true);
-    const resultItems = new Map<string, Item>();
-    for (const p of proposals) {
-      const item = p.resultItemId ? this.safeItem(p.resultItemId) : null;
-      if (item) resultItems.set(item.id, item);
-    }
+    const resultItems = this.resultItemsOf(proposals);
     const lifts = this.agendaLifts(c);
-    const dayItems = this.dayItems(meetingId);
-    // Mandat D-288, suites-cr (relance 2, D-311) : avant la version 1, les sections « éléments » lisent l'état reconstitué au
-    // jour de la réunion (jamais celui du moment de la publication) ; après, l'état gardé (`dayItems`) les remplace.
-    const live = this.linkedItemsBySection(c, meetingType);
-    const sectionItems = dayItems ? live : (this.itemsAtMeetingDay(c, live)?.sectionItems ?? live);
+    const dayItems = this.dayItems(meetingId)?.sections ?? null;
+    // Mandat D-288, suites-cr (relances 2 et 3, D-311) : avant la version 1, les sections « éléments » lisent les éléments tels
+    // qu'au jour de la réunion (titre, état, champs ; supprimés depuis compris), jamais tels qu'au moment de la publication ;
+    // après, le texte gardé (`dayItems`) les remplace. Les éléments créés par une proposition de la réunion sont toujours lus au
+    // jour de la réunion (une levée le lendemain ne périme pas le brouillon).
+    const rebuilt = this.itemsAtMeetingDay(c, meetingType, dayItems ? new Map() : this.linkedItemsBySection(c, meetingType, true), resultItems);
+    const sectionItems = dayItems || !rebuilt ? this.linkedItemsBySection(c, meetingType) : rebuilt.sectionItems;
     return {
       method: c.def,
       meetingType,
@@ -1747,7 +1859,7 @@ export class MeetingService {
       participants: this.participants(meetingId),
       generalNotes,
       proposals,
-      resultItems,
+      resultItems: rebuilt?.resultItems ?? resultItems,
       sectionItems,
       mode: state.effective.mode,
       spoken: state.effective.mode === 'transcription' ? (state.source ?? undefined) : undefined,
@@ -2032,7 +2144,7 @@ export class MeetingService {
     const draft = this.draft(meetingId);
     if (!draft) return null;
     const dayState = this.dayState(c, meetingId);
-    const dayGaps = dayState?.retaken ? [] : this.dayGaps(c, !!dayState);
+    const dayGaps = this.dayGaps(c, meetingId, dayState);
     return { ...draft, sourceChanged: this.draftSourceChanged(c, draft), ...(dayState ? { dayState } : {}), ...(dayGaps.length ? { dayGaps } : {}) };
   }
 
@@ -2040,15 +2152,14 @@ export class MeetingService {
    * Mandat D-288, suites-cr (relance 2, D-311) : éléments dont l'état au jour de la réunion n'a pas pu être reconstitué, en
    * phrases (rien n'est deviné : l'état actuel est repris, ou celui gardé à la version 1).
    */
-  private dayGaps(c: MeetingContext, kept: boolean): string[] {
-    const rebuilt = this.itemsAtMeetingDay(c, this.linkedItemsBySection(c, this.meetingTypeFor(c)));
-    if (!rebuilt) return [];
-    return rebuilt.gaps.map(({ item, why }) => {
-      const label = findWorkflow(c.def, item.typeKey)?.states.find((st) => st.key === item.state)?.label ?? item.state ?? 'sans état';
-      const head = why === 'after' ? `${item.ref} « ${item.title} » a été créé après le jour de la réunion` : `${item.ref} « ${item.title} » : son historique ne permet pas de retrouver son état au jour de la réunion`;
-      return `${head} ; ${kept ? 'le compte rendu garde l’état connu lors de la rédaction de la version 1' : `son état actuel est repris (${label})`}.`;
-    });
+  private dayGaps(c: MeetingContext, meetingId: string, dayState: MinutesDayState | null): string[] {
+    if (dayState?.retaken) return [];
+    const rebuilt = this.rebuiltAtMeetingDay(c);
+    // Après la version 1 : les trous relevés ce jour-là (texte gardé), jamais recalculés sur les liens d'aujourd'hui.
+    const kept = dayState ? (this.dayItems(meetingId)?.gaps ?? []) : null;
+    return [...(kept ? kept.map((g) => dayGapSentence(g, true)) : (rebuilt?.gaps ?? []).map((g) => dayGapSentence(g, false))), ...(rebuilt?.resultGaps ?? []).map((g) => dayGapSentence(g, false))];
   }
+
 
   /**
    * Mandat D-288, suites-cr (D-310 Q8) : état des éléments liés gardé depuis la version 1, et ce qui a changé depuis, en mots.
@@ -2211,8 +2322,8 @@ export class MeetingService {
 
   /** « Reprendre l'état d'aujourd'hui » : l'état gardé devient celui de la génération qui vient d'être écrite (base transportée). */
   private retakeDayItems(c: MeetingContext, meetingId: string): void {
-    const dayItems = this.dayItemsOfDraft(meetingId, this.draft(meetingId)!);
-    if (dayItems) this.keepDayItems(c, meetingId, dayItems, this.s.now());
+    const sections = this.dayItemsOfDraft(meetingId, this.draft(meetingId)!);
+    if (sections) this.keepDayItems(c, meetingId, JSON.stringify({ sections, gaps: [] }), this.s.now());
   }
 
   /**
@@ -2526,7 +2637,9 @@ export class MeetingService {
       const speakers = this.s.db.get<{ speakers: string | null }>('SELECT speakers FROM meeting_minutes_drafts WHERE meeting_id = ?', meetingId)?.speakers ?? null;
       // Mandat D-288, suites-cr (D-310 Q8) : à la version 1, l'état du jour des sections « éléments » est relevé du texte de la
       // dernière génération (brouillon répliqué, jamais recalculé au rejeu ; le brouillon est à jour : contrôle ci-dessus).
-      const dayItems = version === 1 ? this.dayItemsOfDraft(meetingId, draft) : null;
+      const daySections = version === 1 ? this.dayItemsOfDraft(meetingId, draft) : null;
+      // Relance 3 : les trous de la reconstitution sont relevés avec le texte (l'encadré ne les recalcule plus après la V1).
+      const dayItems = daySections ? JSON.stringify({ sections: daySections, gaps: this.rebuiltAtMeetingDay(c)?.gaps ?? [] }) : null;
       const publishedAt = this.s.now();
       this.s.db.run(
         'INSERT INTO meeting_minutes (id, meeting_id, version, meeting_type, sections, published_at, published_by, reason, checksum, speakers) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
@@ -2562,10 +2675,10 @@ export class MeetingService {
    * Sections « éléments » du brouillon telles que générées (texte de la dernière génération, sinon texte du brouillon pour un
    * brouillon ancien), en JSON `[{ key, body }]` ; `null` si le type de réunion n'en a pas.
    */
-  private dayItemsOfDraft(meetingId: string, draft: MinutesDraft): string | null {
+  private dayItemsOfDraft(meetingId: string, draft: MinutesDraft): { key: string; body: string }[] | null {
     const generated = this.generatedBase(meetingId) ?? draft.sections;
     const items = generated.filter((x) => x.kind === 'items').map((x) => ({ key: x.key, body: x.body }));
-    return items.length ? JSON.stringify(items) : null;
+    return items.length ? items : null;
   }
 
   /* ------------------------------------------------------------ Invités et copies (R-48, lot L4) */
