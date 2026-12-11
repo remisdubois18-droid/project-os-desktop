@@ -525,7 +525,7 @@ export function parseIcs(text: string): IcsParseResult {
 export function calendarStateKey(text: string, suffix = '@project-os'): string {
   const events = parseIcs(text)
     .events.filter((e) => e.uid.endsWith(suffix))
-    .map((e) => [e.uid, e.date, e.time, e.timeZone, e.endDate, e.endTime, e.summary, e.description, e.categories, e.sequence] as const)
+    .map((e) => [e.uid, e.date, e.time, e.timeZone, e.endDate, e.endTime, e.endTimeZone, e.summary, e.description, e.categories, e.sequence] as const)
     .sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
   return JSON.stringify(events);
 }

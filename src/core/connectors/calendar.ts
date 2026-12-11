@@ -16,7 +16,7 @@ import type { MethodDefinition } from '../contracts/method';
 import { canonicalJson } from '../domain/canonical';
 import { formatDateFr } from '../domain/dates';
 import { findState, findType, findWorkflow, roleDate } from '../domain/method-model';
-import type { MeetingHours } from '../contracts/api/meetings';
+import { meetingHoursLabel, type MeetingHours } from '../contracts/api/meetings';
 import { isKnownTimeZone, type CalendarEvent } from './ics';
 
 /** Dernier état exporté d'un événement. */
@@ -65,7 +65,7 @@ interface Draft {
 /** Horaire gardé dans le dernier état exporté et comparé d'un export à l'autre. */
 const hoursKey = (h: MeetingHours | null): string | null => (h ? `${h.start}-${h.end} ${h.timeZone}` : null);
 /** Libellé d'une date, avec son horaire s'il existe (lignes de l'analyse, description de l'événement). */
-const whenLabel = (date: string, h: MeetingHours | null): string => (h ? `${formatDateFr(date)}, ${h.start.replace(':', ' h ')} – ${h.end.replace(':', ' h ')} (${h.timeZone})` : formatDateFr(date));
+const whenLabel = (date: string, h: MeetingHours | null): string => (h ? `${formatDateFr(date)}, ${meetingHoursLabel(h)} (${h.timeZone})` : formatDateFr(date));
 const whenOfBase = (b: CalendarLinkBase): string => {
   const m = b.hours ? /^(\d\d:\d\d)-(\d\d:\d\d) (.+)$/.exec(b.hours) : null;
   return whenLabel(b.date, m ? { start: m[1]!, end: m[2]!, timeZone: m[3]! } : null);

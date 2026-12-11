@@ -134,7 +134,7 @@ describe('heures dans le contrat', () => {
   it('libellé lisible ; fuseau nommé seulement s’il diffère de celui du poste ; ligne incomplète = journée entière', () => {
     const h: MeetingHours = { start: '14:00', end: '15:30', timeZone: PARIS };
     expect(meetingHoursLabel(h, PARIS)).toBe('14 h 00 – 15 h 30');
-    expect(meetingHoursLabel(h, 'America/New_York')).toBe('14 h 00 – 15 h 30 (heure de Europe/Paris)');
+    expect(meetingHoursLabel(h, 'America/New_York')).toBe('14 h 00 – 15 h 30 (fuseau Europe/Paris)');
     expect(meetingHoursLabel(null)).toBe('Journée entière');
     expect(meetingHoursOfRow({ start_time: '14:00', end_time: null, time_zone: PARIS })).toBeNull();
     expect(meetingHoursOfRow({ start_time: '14:00', end_time: '15:30', time_zone: PARIS })).toEqual(h);

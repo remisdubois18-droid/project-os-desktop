@@ -326,7 +326,6 @@ export function parsePresentedEvent(data: string | null): { proposalId: string; 
 /** Notes privées en espace d'équipe (hors V1, D-289 Q4). */
 const PRIVATE_NOTES_TEAM = 'Les notes privées ne sont disponibles que dans un espace individuel : en espace d’équipe, d’autres comptes pourraient les lire sur ce poste.';
 
-/** Lien d'accès gardé : forme normalisée de la règle unique, `null` si vide ; refusé → `VALIDATION`, rien d'écrit. */
 /**
  * Fuseau du poste (mandat D-288, heures) : lu dans les réglages du système par `Intl`, jamais supposé. Un fuseau illisible
  * refuse l'enregistrement des heures, en le disant.
@@ -345,6 +344,7 @@ function judgedHours(h: { start: string; end: string } | null): MeetingHours | n
   return { start: h.start, end: h.end, timeZone: stationTimeZone() };
 }
 
+/** Lien d'accès gardé : forme normalisée de la règle unique, `null` si vide ; refusé → `VALIDATION`, rien d'écrit. */
 function judgedAccessLink(raw: string | null): string | null {
   if (raw === null || raw.trim() === '') return null;
   const link = meetingAccessLink(raw.trim());
