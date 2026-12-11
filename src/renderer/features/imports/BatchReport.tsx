@@ -13,7 +13,7 @@ const OUTCOME_TONES: Record<ImportOutcome, string> = { created: 'success', updat
 export function countsText(b: ImportBatch): string {
   const c = b.counts;
   return b.kind === 'documents'
-    ? `${plural(c.created, 'document importé', 'documents importés')}, ${plural(c.skipped, 'ignoré', 'ignorés')}, ${plural(c.error, 'en erreur', 'en erreur')}`
+    ? `${plural(c.created, 'document importé', 'documents importés')}, ${c.updated > 0 ? `${plural(c.updated, 'version ajoutée', 'versions ajoutées')}, ` : ''}${plural(c.skipped, 'ignoré', 'ignorés')}, ${plural(c.error, 'en erreur', 'en erreur')}`
     : `${plural(c.created, 'créé', 'créés')}, ${plural(c.updated, 'mis à jour', 'mis à jour')}, ${plural(c.unchanged, 'inchangé', 'inchangés')}, ${plural(c.skipped, 'ignoré', 'ignorés')}, ${plural(c.error, 'en erreur', 'en erreur')}`;
 }
 
@@ -63,7 +63,8 @@ export function BatchReport({ batch }: { batch: ImportBatchDetail }) {
               <tr key={r.index} data-line={r.line} data-outcome={r.outcome}>
                 <td>{r.line}</td>
                 <td>
-                  <Badge tone={OUTCOME_TONES[r.outcome]}>{OUTCOME_LABELS[r.outcome]}</Badge>
+                  {/* S06 : dans un lot de documents, « mis à jour » est une version ajoutée au document créé plus haut. */}
+                  <Badge tone={OUTCOME_TONES[r.outcome]}>{batch.kind === 'documents' && r.outcome === 'updated' ? 'Version ajoutée' : OUTCOME_LABELS[r.outcome]}</Badge>
                 </td>
                 <td>
                   {r.ref && <span className="ref">{r.ref}</span>} {r.title}
@@ -119,14 +120,15 @@ export function BatchEntry({ batch, writable }: { batch: ImportBatch; writable: 
           <Button size="sm" onClick={() => void toggle()} aria-expanded={open}>
             {open ? 'Masquer le détail' : 'Voir le détail'}
           </Button>
-          {writable && !batch.revertedAt && batch.kind === 'items' && (
+          {/* S06 : un lot de documents s'annule aussi (documents créés retirés). */}
+          {writable && !batch.revertedAt && (
             <Button size="sm" variant="danger" disabled={!batch.revertible.ok} onClick={() => setReverting(true)}>
               Annuler ce lot…
             </Button>
           )}
         </div>
       </div>
-      {!batch.revertedAt && !batch.revertible.ok && batch.kind === 'items' && writable && (
+      {!batch.revertedAt && !batch.revertible.ok && writable && (
         <details className="small imports-revert-reasons">
           <summary>Pourquoi ce lot ne peut-il plus être annulé ?</summary>
           <ul>
@@ -183,11 +185,18 @@ function RevertDialog({ batch, onClose, onDone }: { batch: ImportBatch; onClose:
         </>
       }
     >
-      <p>
-        {plural(batch.counts.created, 'élément créé par ce lot sera supprimé', 'éléments créés par ce lot seront supprimés')} (suppression logique : la trace reste dans l’historique) ;{' '}
-        {plural(batch.counts.updated, 'élément mis à jour retrouvera ses valeurs d’avant l’import', 'éléments mis à jour retrouveront leurs valeurs d’avant l’import')}. L’annulation est
-        tracée dans l’historique.
-      </p>
+      {batch.kind === 'documents' ? (
+        <p>
+          {plural(batch.counts.created, 'document créé par ce lot sera supprimé avec ses versions', 'documents créés par ce lot seront supprimés avec leurs versions')} (suppression logique : ils
+          passent dans l’onglet Éléments supprimés, la trace reste dans l’historique). L’annulation est tracée dans l’historique.
+        </p>
+      ) : (
+        <p>
+          {plural(batch.counts.created, 'élément créé par ce lot sera supprimé', 'éléments créés par ce lot seront supprimés')} (suppression logique : la trace reste dans l’historique) ;{' '}
+          {plural(batch.counts.updated, 'élément mis à jour retrouvera ses valeurs d’avant l’import', 'éléments mis à jour retrouveront leurs valeurs d’avant l’import')}. L’annulation est
+          tracée dans l’historique.
+        </p>
+      )}
       <ErrorBanner error={error} />
       <FormField label="Motif de l’annulation" htmlFor="imports-revert-reason" required>
         <textarea id="imports-revert-reason" value={reason} onChange={(e) => setReason(e.target.value)} rows={3} maxLength={2000} />

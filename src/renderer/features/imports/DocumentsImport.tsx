@@ -41,6 +41,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import type { DocumentCandidate, DocumentScan, ImportBatchDetail } from '../../../core/contracts/api/imports';
+import { versionOrderNotes } from '../../../core/imports/plan';
 import { ApiError, call, isAccountChanged, toApiError } from '../../api/client';
 import { capabilitiesFor, loadGenerations, permissionFor, type Permission } from '../../components/permissions';
 import { plural } from '../../components/text';
@@ -51,7 +52,8 @@ import { BatchReport } from './BatchReport';
 /** Ligne du lot telle que l'écran la transmet à `imports.recordDocuments`. */
 export interface FolderRow {
   fileName: string;
-  outcome: 'created' | 'skipped' | 'error';
+  /** `updated` (S06) : fichier ajouté comme nouvelle version du document créé plus haut dans le lot. */
+  outcome: 'created' | 'updated' | 'skipped' | 'error';
   itemId?: string;
   message?: string;
 }
@@ -117,6 +119,8 @@ const READ_REFUSAL = `Import refusé : les droits de votre compte n’ont pas pu
 const changedRefusal = (fileName: string, problem: string) =>
   `Import refusé : depuis la lecture du dossier, « ${fileName} » ne peut plus être importé (${problem}). ${NOTHING} Relisez le dossier.`;
 const NEXT = 'les fichiers suivants n’ont pas été importés.';
+/** S06 : la création ou une version précédente du document a échoué ; les versions suivantes ne sont pas ajoutées ailleurs. */
+export const VERSION_SKIP = 'Non importé : la version précédente de ce document n’a pas pu être importée.';
 const ACCOUNT_STOP = `Import arrêté : le compte de ce poste a changé pendant l’import ; ${NEXT}`;
 const LEFT_STOP = `Import arrêté : l’écran d’import a été quitté ; ${NEXT}`;
 const RECORD_STOP = `Import arrêté : votre compte n’a plus la permission « Enregistrer des documents importés » sur ce projet ; ${NEXT}`;
@@ -152,9 +156,58 @@ export async function folderImportAllowed(projectId: string): Promise<boolean> {
   return record === 'yes' && create !== 'no';
 }
 
-/** Sélection par défaut de l'écran : fichiers sans motif et sans document de même titre (jamais un doublon coché). */
+/**
+ * Sélection par défaut de l'écran : fichiers sans motif et sans document de même titre (jamais un doublon coché) ; S06 : les
+ * fichiers d'un groupe de versions dont le titre proposé est déjà celui d'un document ne sont pas cochés non plus.
+ */
 export function defaultSelection(scan: DocumentScan): Set<string> {
-  return new Set(scan.files.filter((f) => !f.problem && !f.match).map((f) => f.fileName));
+  const matched = new Set((scan.versionGroups ?? []).filter((g) => g.match).flatMap((g) => g.files));
+  return new Set(scan.files.filter((f) => !f.problem && !f.match && !matched.has(f.fileName)).map((f) => f.fileName));
+}
+
+/**
+ * S06 (s06-versions) : fichiers retenus comme versions d'un seul document, dans l'ordre des versions, avec le titre du
+ * document. Proposés par l'examen du dossier (`scan.versionGroups`), corrigés par Claire (ordre, séparation) ; seuls ceux-là
+ * sont importés comme versions (aucune fusion que l'écran n'a pas montrée).
+ */
+export interface VersionChoice {
+  title: string;
+  files: string[];
+}
+
+/** Groupes proposés par l'examen du dossier, tels quels. */
+export function defaultGroups(scan: DocumentScan): VersionChoice[] {
+  return (scan.versionGroups ?? []).map((g) => ({ title: g.title, files: [...g.files] }));
+}
+
+/** Claire sépare un fichier : il devient un document à part ; un groupe réduit à un fichier disparaît. */
+export function separateFile(groups: readonly VersionChoice[], fileName: string): VersionChoice[] {
+  return groups.map((g) => ({ ...g, files: g.files.filter((f) => f !== fileName) })).filter((g) => g.files.length >= 2);
+}
+
+/** Claire déplace un fichier d'un rang dans l'ordre des versions de son groupe (sans effet au bord). */
+export function moveFile(groups: readonly VersionChoice[], fileName: string, delta: -1 | 1): VersionChoice[] {
+  return groups.map((g) => {
+    const i = g.files.indexOf(fileName);
+    const j = i + delta;
+    if (i < 0 || j < 0 || j >= g.files.length) return g;
+    const files = [...g.files];
+    [files[i], files[j]] = [files[j]!, files[i]!];
+    return { ...g, files };
+  });
+}
+
+/** Remarques sur l'ordre actuel d'un groupe (conflit de date, nom ambigu) : règle du plan d'import, rejouée sur l'ordre choisi. */
+export function groupNotes(scan: DocumentScan, group: VersionChoice): string[] {
+  const byName = new Map(scan.files.map((f) => [f.fileName, f]));
+  return versionOrderNotes(group.files.flatMap((name) => (byName.has(name) ? [{ fileName: name, modifiedAt: byName.get(name)!.modifiedAt }] : [])));
+}
+
+/** Documents et versions ajoutées que donnerait la sélection : le premier fichier coché d'un groupe crée le document. */
+export function selectionCounts(selected: ReadonlySet<string>, groups: readonly VersionChoice[]): { documents: number; versions: number } {
+  let versions = 0;
+  for (const g of groups) versions += Math.max(0, g.files.filter((f) => selected.has(f)).length - 1);
+  return { documents: selected.size - versions, versions };
 }
 
 /**
@@ -215,7 +268,10 @@ function gainedOf(current: Fresh, file: DocumentCandidate, createdIds: ReadonlyS
  *    absent, une lecture en échec ou un fichier coché qui porte désormais un motif → refus, aucun appel d'écriture. Un
  *    fichier coché qui a gagné depuis la lecture un document de même titre n'est pas importé (ligne « ignoré »).
  * 2. Chaque fichier coché sans motif (un fichier à motif n'est jamais importé, même coché) part par
- *    `documents.importFile` avec la provenance du lot. Avant chaque fichier suivant : écran toujours ouvert
+ *    `documents.importFile` avec la provenance du lot. S06 : les fichiers d'un groupe de versions (`groups`, montré à l'écran)
+ *    se suivent dans l'ordre choisi ; le premier coché crée le document, sous le titre du groupe, les suivants lui sont
+ *    ajoutés par `documents.importVersion` (ligne « version ajoutée » du lot). Un échec dans le groupe arrête le groupe : les
+ *    versions suivantes sont « ignorées », jamais rangées ailleurs ni dans un autre ordre. Avant chaque fichier suivant : écran toujours ouvert
  *    (`isCurrent`), même compte, deux droits, motif et correspondance du fichier relus ; sinon arrêt, fichiers suivants
  *    « ignorés ». Un refus `FORBIDDEN` ou `account_changed` sur un fichier arrête aussi l'import.
  * 3. Le lot : jamais si le compte a changé (il serait enregistré au nom d'un autre compte) ni si les droits n'ont pas pu
@@ -230,6 +286,7 @@ export async function importFolder(
   selected: ReadonlySet<string>,
   onProgress: (text: string) => void = () => undefined,
   isCurrent: () => boolean = () => true,
+  groups: readonly VersionChoice[] = [],
 ): Promise<FolderImportReport> {
   const report: FolderImportReport = { refused: null, rows: [], created: [], interrupted: null, batch: null, batchError: null, accountId: null, matches: [] };
   const start = await situation(projectId);
@@ -276,9 +333,27 @@ export async function importFolder(
     return match ? { skip: match } : null;
   };
 
+  // S06 : ordre de passage — celui du dossier, chaque groupe de versions placé d'un bloc, à son premier fichier.
+  const groupOf = new Map<string, VersionChoice>();
+  for (const g of groups) for (const name of g.files) groupOf.set(name, g);
+  const byName = new Map(scan.files.map((f) => [f.fileName, f]));
+  const sequence: DocumentCandidate[] = [];
+  const placed = new Set<string>();
+  for (const f of scan.files) {
+    for (const name of groupOf.get(f.fileName)?.files ?? [f.fileName]) {
+      const c = byName.get(name);
+      if (c && !placed.has(name)) {
+        placed.add(name);
+        sequence.push(c);
+      }
+    }
+  }
+  /** Document créé par le premier fichier importé de chaque groupe, ou échec qui arrête le groupe. */
+  const docOf = new Map<VersionChoice, { itemId: string } | 'failed'>();
+
   let stop: { text: string; account?: true; skipped: string } | null = null;
   let index = 0;
-  for (const f of scan.files) {
+  for (const f of sequence) {
     if (!selected.has(f.fileName) || f.problem) {
       report.rows.push({ fileName: f.fileName, outcome: 'skipped', message: f.problem ?? (f.match ? ALREADY_PRESENT : 'Non sélectionné') });
       if (!f.problem && f.match) report.matches.push({ fileName: f.fileName, ref: f.match.ref, title: f.match.title, gained: false });
@@ -303,21 +378,34 @@ export async function importFolder(
       report.rows.push({ fileName: f.fileName, outcome: 'skipped', message: stop.skipped });
       continue;
     }
+    const group = groupOf.get(f.fileName);
+    const target = group ? docOf.get(group) : undefined;
+    if (target === 'failed') {
+      report.rows.push({ fileName: f.fileName, outcome: 'skipped', message: VERSION_SKIP });
+      continue;
+    }
     index++;
     onProgress(`Import du fichier ${index} sur ${files.length} : ${f.fileName}`);
     try {
+      if (target) {
+        await call('documents.importVersion', { documentId: target.itemId, sourcePath: f.path, note: `Importé du dossier « ${folderName(scan.directory)} » : fichier « ${f.fileName} ».` });
+        report.rows.push({ fileName: f.fileName, outcome: 'updated', itemId: target.itemId });
+        continue;
+      }
       const doc = await call('documents.importFile', {
         projectId,
         typeKey,
         sourcePath: f.path,
-        title: f.title,
+        title: group ? group.title : f.title,
         origin: { kind: 'import', importId: scan.batchId, sourceLabel: `${f.fileName} (dossier « ${folderName(scan.directory)} »)` },
       });
       createdIds.add(doc.item.id);
+      if (group) docOf.set(group, { itemId: doc.item.id });
       report.rows.push({ fileName: f.fileName, outcome: 'created', itemId: doc.item.id });
       report.created.push({ fileName: f.fileName, itemId: doc.item.id, ref: doc.item.ref, title: doc.item.title });
     } catch (e) {
       const err = toApiError(e);
+      if (group) docOf.set(group, 'failed');
       report.rows.push({ fileName: f.fileName, outcome: 'error', message: err.message });
       // Refus `account_changed` : arrêt ; le lot ne sera enregistré que si le compte relu à la fin est celui du clic.
       if (isAccountChanged(err)) stop = { text: ACCOUNT_STOP, skipped: 'Non importé : import arrêté.' };
@@ -366,6 +454,8 @@ export function DocumentsImport({ ctx, onFinished }: { ctx: ProjectContext; onFi
   const [scan, setScan] = useState<DocumentScan | null>(null);
   const [typeKey, setTypeKey] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  /** S06 : versions d'un même document retenues (proposées à la lecture du dossier, corrigées par Claire). */
+  const [groups, setGroups] = useState<VersionChoice[]>([]);
   const [progress, setProgress] = useState<string | null>(null);
   const [result, setResult] = useState<ImportBatchDetail | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
@@ -407,6 +497,7 @@ export function DocumentsImport({ ctx, onFinished }: { ctx: ProjectContext; onFi
       setScan(s);
       setTypeKey(s.typeKey);
       setSelected(defaultSelection(s));
+      setGroups(defaultGroups(s));
       setIncomplete(null);
     } catch (e) {
       setError(toApiError(e));
@@ -431,7 +522,7 @@ export function DocumentsImport({ ctx, onFinished }: { ctx: ProjectContext; onFi
     setError(null);
     setProgress('Vérification des droits…');
     try {
-      const report = await importFolder(ctx.project.id, scan, typeKey, selected, setProgress, isCurrent);
+      const report = await importFolder(ctx.project.id, scan, typeKey, selected, setProgress, isCurrent, groups);
       if (!isCurrent()) {
         // Écran quitté : des documents créés sans lot seraient muets ; ils sont rappelés à la réouverture.
         rememberUnrecorded(ctx.project.id, report);
@@ -456,7 +547,8 @@ export function DocumentsImport({ ctx, onFinished }: { ctx: ProjectContext; onFi
       <section className="imports-card" aria-labelledby="imports-docs-done">
         <h2 id="imports-docs-done">Compte rendu de l’import de documents</h2>
         <p role="status">
-          {plural(result.counts.created, 'document importé', 'documents importés')}, {plural(result.counts.skipped, 'ignoré', 'ignorés')}, {plural(result.counts.error, 'en erreur', 'en erreur')}.
+          {plural(result.counts.created, 'document importé', 'documents importés')}, {result.counts.updated > 0 && `${plural(result.counts.updated, 'version ajoutée', 'versions ajoutées')}, `}
+          {plural(result.counts.skipped, 'ignoré', 'ignorés')}, {plural(result.counts.error, 'en erreur', 'en erreur')}.
         </p>
         {interrupted && <ErrorBanner error={{ message: interrupted }} />}
         <MatchesNote matches={matches} />
@@ -543,7 +635,7 @@ export function DocumentsImport({ ctx, onFinished }: { ctx: ProjectContext; onFi
                       </td>
                       <td>{f.fileName}</td>
                       <td className="nowrap">{formatSize(f.size)}</td>
-                      <td>{f.title}</td>
+                      <td>{versionLabel(groups, f.fileName) ?? f.title}</td>
                       <td className="small">
                         {f.problem ?? (f.match ? `Un document porte déjà ce titre : ${f.match.ref} (non coché par défaut)` : '')}
                       </td>
@@ -553,9 +645,19 @@ export function DocumentsImport({ ctx, onFinished }: { ctx: ProjectContext; onFi
               </table>
             </div>
           )}
+          {(groups.length > 0 || (scan.versionGroups ?? []).length > 0) && (
+            <VersionGroups
+              scan={scan}
+              groups={groups}
+              disabled={!!progress}
+              onMove={(fileName, delta) => setGroups(moveFile(groups, fileName, delta))}
+              onSeparate={(fileName) => setGroups(separateFile(groups, fileName))}
+              onReset={() => setGroups(defaultGroups(scan))}
+            />
+          )}
           <div className="imports-actions">
             <Button variant="primary" disabled={selected.size === 0 || !!progress || !!incomplete} onClick={() => void run()}>
-              {`Importer ${plural(selected.size, 'document', 'documents')}`}
+              {importLabel(selectionCounts(selected, groups))}
             </Button>
             {/* Pendant l'import, « Annuler » est désactivé (R4) : l'écran ne se ferme pas sur un import en cours. */}
             <Button onClick={onFinished} disabled={!!progress}>
@@ -565,6 +667,90 @@ export function DocumentsImport({ ctx, onFinished }: { ctx: ProjectContext; onFi
           </div>
         </>
       )}
+    </section>
+  );
+}
+
+/** Libellé du bouton : documents créés, et versions ajoutées s'il y en a (sans elles, libellé d'avant S06). */
+function importLabel(c: { documents: number; versions: number }): string {
+  const docs = `Importer ${plural(c.documents, 'document', 'documents')}`;
+  return c.versions > 0 ? `${docs} et ${plural(c.versions, 'version ajoutée', 'versions ajoutées')}` : docs;
+}
+
+/** Colonne « Titre proposé » d'un fichier d'un groupe : « Version N de « titre » ». */
+function versionLabel(groups: readonly VersionChoice[], fileName: string): string | null {
+  for (const g of groups) {
+    const i = g.files.indexOf(fileName);
+    if (i >= 0) return `Version ${i + 1} de « ${g.title} »`;
+  }
+  return null;
+}
+
+/**
+ * S06 : versions d'un même document proposées. Chaque groupe montre son titre, l'ordre des versions, les remarques (conflit de
+ * date, nom ambigu, document de même titre) ; Claire monte, descend ou sépare un fichier, ou rétablit les groupes proposés.
+ */
+function VersionGroups({
+  scan,
+  groups,
+  disabled,
+  onMove,
+  onSeparate,
+  onReset,
+}: {
+  scan: DocumentScan;
+  groups: readonly VersionChoice[];
+  disabled: boolean;
+  onMove: (fileName: string, delta: -1 | 1) => void;
+  onSeparate: (fileName: string) => void;
+  onReset: () => void;
+}) {
+  return (
+    <section aria-labelledby="imports-docs-versions" data-testid="imports-docs-versions">
+      <h3 id="imports-docs-versions">Versions d’un même document</h3>
+      <p className="small muted">
+        Ces fichiers portent le même nom, à la marque de version près : chaque groupe devient un seul document, dont ils sont les versions dans l’ordre ci-dessous (nom, puis date du fichier).
+        Vérifiez l’ordre ; séparez un fichier pour en faire un document à part.
+      </p>
+      {groups.length === 0 && <p className="small">Tous les fichiers ont été séparés : chacun deviendra un document.</p>}
+      {groups.map((g) => {
+        const match = (scan.versionGroups ?? []).find((x) => x.title === g.title)?.match ?? null;
+        const notes = groupNotes(scan, g);
+        return (
+          <div key={g.title} className="imports-card" data-version-group={g.title}>
+            <strong>Document « {g.title} »</strong>
+            {match && <p className="small">Un document porte déjà ce titre : {match.ref} (fichiers non cochés par défaut).</p>}
+            {notes.length > 0 && (
+              <div className="banner banner-warning" role="note" data-testid="imports-docs-version-notes">
+                <ul>
+                  {notes.map((n) => (
+                    <li key={n}>{n}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            <ol aria-label={`Versions de « ${g.title} »`}>
+              {g.files.map((name, i) => (
+                <li key={name} data-version-file={name}>
+                  {name}{' '}
+                  <Button size="sm" disabled={disabled || i === 0} onClick={() => onMove(name, -1)} aria-label={`Monter ${name}`}>
+                    Monter
+                  </Button>{' '}
+                  <Button size="sm" disabled={disabled || i === g.files.length - 1} onClick={() => onMove(name, 1)} aria-label={`Descendre ${name}`}>
+                    Descendre
+                  </Button>{' '}
+                  <Button size="sm" disabled={disabled} onClick={() => onSeparate(name)} aria-label={`Séparer ${name}`}>
+                    Séparer
+                  </Button>
+                </li>
+              ))}
+            </ol>
+          </div>
+        );
+      })}
+      <Button size="sm" disabled={disabled} onClick={onReset}>
+        Rétablir les groupes proposés
+      </Button>
     </section>
   );
 }

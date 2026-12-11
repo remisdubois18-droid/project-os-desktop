@@ -229,7 +229,11 @@ export const importsParams = {
       .array(
         z.strictObject({
           fileName: z.string().min(1).max(500),
-          outcome: z.enum(['created', 'skipped', 'error']),
+          /**
+           * `updated` (S06, ajout) : fichier importé comme nouvelle version du document créé plus haut dans le même lot (même
+           * `itemId`, provenance de ce lot) ; jamais un document qui existait avant le lot.
+           */
+          outcome: z.enum(['created', 'updated', 'skipped', 'error']),
           itemId: idSchema.optional(),
           message: z.string().max(2000).optional(),
         }),
@@ -523,6 +527,23 @@ export interface DocumentCandidate {
   match: { itemId: string; ref: string; title: string } | null;
   /** Motif si le fichier ne peut pas être importé (taille, fichier temporaire…). */
   problem: string | null;
+  /** S06 (ajout) : date de modification du fichier (ISO), qui range les versions d'un même document. */
+  modifiedAt: string;
+}
+
+/**
+ * S06 (ajout) : fichiers proposés comme versions d'un seul document (même nom une fois la marque de version retirée, même
+ * extension ; règle `groupDocumentVersions` de `src/core/imports/plan.ts`). Seulement des fichiers sans motif.
+ */
+export interface DocumentVersionGroup {
+  /** Titre proposé du document : nom commun, sans la marque de version. */
+  title: string;
+  /** Noms des fichiers, dans l'ordre proposé des versions (marque du nom, puis date du fichier). */
+  files: string[];
+  /** Conflit de date et noms ambigus, à vérifier avant l'import. */
+  notes: string[];
+  /** Document existant de ce titre (normalisé) dans le projet. */
+  match: { itemId: string; ref: string; title: string } | null;
 }
 
 export interface DocumentScan {
@@ -532,6 +553,11 @@ export interface DocumentScan {
   types: { key: string; label: string }[];
   typeKey: string | null;
   files: DocumentCandidate[];
+  /**
+   * S06 (ajout) : versions d'un même document proposées ; l'écran les montre, Claire corrige l'ordre ou sépare. Toujours
+   * rendu par `imports.scanDocuments` ; facultatif pour un examen construit ailleurs (absent : aucun groupe).
+   */
+  versionGroups?: DocumentVersionGroup[];
 }
 
 export interface ImportSavedMapping {
