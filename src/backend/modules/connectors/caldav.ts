@@ -13,12 +13,14 @@
  *   conditions), puis l'erreur est rendue : rien n'est modifié, ou la cause de la remise en état incomplète est dite.
  * - Serveur sans ETag : refusé (une écriture non conditionnelle pourrait écraser une modification) — limite écrite.
  * - Redirections jamais suivies, délai sur chaque échange, causes lisibles (transport borné unique, CH-36).
+ * - Heures (mandat D-288, heures) : l'en-tête de l'agenda (`VTIMEZONE` des fuseaux employés) est repris dans chaque ressource ;
+ *   un changement d'heure ou de fuseau seul suffit à réécrire l'événement (`If-Match`), même `UID`, `SEQUENCE` montée.
  * - Limite écrite : la collection doit être réservée à la connexion ; un événement d'une autre connexion de Project OS
  *   (autre espace) dans la même collection serait retiré s'il ne fait plus partie de l'export.
  */
 import { PosError } from '../../../core/contracts/errors';
 import { CONNECTOR_MAX_BYTES, type RemoteConfig } from '../../../core/contracts/api/connectors';
-import { ICS_MAX_EVENTS, parseIcs } from '../../../core/connectors/ics';
+import { ICS_MAX_EVENTS, parseIcs, type ParsedEvent } from '../../../core/connectors/ics';
 import { hostOf } from '../../../core/providers/endpoint';
 import type { RemoteSnapshot } from './remote';
 import { plural } from '../../../core/domain/text';
@@ -212,8 +214,21 @@ export async function caldavPut(remote: RemoteConfig, send: DavSend, problem: Da
   const byUid = new Map(expected.caldav.resources.filter((r) => r.uid?.endsWith(OWN_UID_SUFFIX)).map((r) => [r.uid!, r]));
   const wanted = parseIcs(decoder.decode(content)).events;
   const current = new Map(parseIcs(decoder.decode(assemble([...byUid.values()]) ?? new Uint8Array())).events.map((e) => [e.uid, e]));
-  const same = (a: { date: string; summary: string; description: string; categories: string[]; sequence: number } | undefined, b: typeof a) =>
-    !!a && !!b && a.date === b.date && a.summary === b.summary && a.description === b.description && a.sequence === b.sequence && a.categories.join('\u0000') === b.categories.join('\u0000');
+  // Mandat D-288, heures : l'horaire et le fuseau comptent (début et fin) ; une réunion déplacée d'une heure est réécrite.
+  type Compared = Pick<ParsedEvent, 'date' | 'time' | 'timeZone' | 'endDate' | 'endTime' | 'endTimeZone' | 'summary' | 'description' | 'categories' | 'sequence'>;
+  const same = (a: Compared | undefined, b: Compared | undefined) =>
+    !!a &&
+    !!b &&
+    a.date === b.date &&
+    a.time === b.time &&
+    a.timeZone === b.timeZone &&
+    a.endDate === b.endDate &&
+    a.endTime === b.endTime &&
+    a.endTimeZone === b.endTimeZone &&
+    a.summary === b.summary &&
+    a.description === b.description &&
+    a.sequence === b.sequence &&
+    a.categories.join('\u0000') === b.categories.join('\u0000');
   const ops: Op[] = [];
   try {
     for (const e of wanted) {

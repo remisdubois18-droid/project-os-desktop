@@ -281,6 +281,8 @@ export interface MeetingSummary {
   agendaCount: number;
   pendingProposals: number;
   minutesVersion: number | null;
+  /** Mandat D-288, heures (ajout) : heures de la réunion ; `null` ou absent : journée entière. */
+  hours?: MeetingHours | null;
 }
 
 export interface MeetingDetail {
@@ -305,6 +307,8 @@ export interface MeetingDetail {
    */
   modality?: MeetingModality | null;
   accessLink?: string | null;
+  /** Mandat D-288, heures (ajout) : heures de la réunion ; `null` ou absent : journée entière. */
+  hours?: MeetingHours | null;
 }
 
 export const PREPARATION_SECTION_KEYS = [
@@ -372,6 +376,57 @@ export function meetingAccessLink(raw: string): SafeRichLink | null {
 export interface MeetingAccess {
   modality: MeetingModality | null;
   accessLink: string | null;
+  /** Mandat D-288, heures (ajout) : heures gardées ; absentes : journée entière. */
+  hours?: MeetingHours;
+}
+
+/* ------------------------------------------------------------------ Heures de la réunion (mandat D-288, heures, L2bis-A4) */
+
+/** Heure d'une réunion, `HH:MM` sur 24 heures (00:00 à 23:59). */
+export const MEETING_TIME_PATTERN = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+/** Refus d'une fin qui n'est pas après le début, dit en clair (écran et partie locale : même texte). */
+export const MEETING_HOURS_ORDER_REFUSAL = 'L’heure de fin doit être après l’heure de début.';
+
+/**
+ * Heures de début et de fin d'une réunion, dans le fuseau du poste qui les a posées (`timeZone`, nom IANA lu sur le poste au
+ * moment de l'enregistrement, jamais supposé). Fin le même jour, après le début. Absentes (`null`) : réunion « journée entière »,
+ * comme avant cette tranche. L'agenda exporté (ICS, CalDAV) les reprend en `DTSTART`/`DTEND` avec ce fuseau.
+ */
+export interface MeetingHours {
+  start: string;
+  end: string;
+  timeZone: string;
+}
+
+/**
+ * Heures envoyées par l'écran, **avec le fuseau du poste d'origine** (lu par l'écran dans les réglages du système, `Intl`) : le
+ * fuseau voyage avec l'opération, il est jugé connu au poste d'origine seulement et repris tel quel au rejeu sur un autre poste.
+ */
+export const meetingHoursSchema = z
+  .strictObject({
+    start: z.string().regex(MEETING_TIME_PATTERN, 'Heure de début attendue au format HH:MM.'),
+    end: z.string().regex(MEETING_TIME_PATTERN, 'Heure de fin attendue au format HH:MM.'),
+    timeZone: z.string().trim().min(1).max(64),
+  })
+  .refine((h) => h.end > h.start, { message: MEETING_HOURS_ORDER_REFUSAL, path: ['end'] });
+
+/** Colonnes des heures dans `meeting_details` (migration `meetings.0010_hours`), lues aussi par l'agenda exporté. */
+export interface MeetingHoursColumns {
+  start_time?: string | null;
+  end_time?: string | null;
+  time_zone?: string | null;
+}
+
+/** Heures gardées d'une réunion ; `null` si l'une des trois valeurs manque (journée entière). */
+export function meetingHoursOfRow(row: MeetingHoursColumns | undefined): MeetingHours | null {
+  return row?.start_time && row.end_time && row.time_zone ? { start: row.start_time, end: row.end_time, timeZone: row.time_zone } : null;
+}
+
+/** Mise en forme lisible, sans conversion : « 14 h 00 – 15 h 30 ». Le fuseau est nommé seulement s'il diffère de `stationZone`. */
+export function meetingHoursLabel(h: MeetingHours | null | undefined, stationZone?: string): string {
+  if (!h) return 'Journée entière';
+  const f = (t: string) => t.replace(':', ' h ');
+  return `${f(h.start)} – ${f(h.end)}${stationZone !== undefined && stationZone !== h.timeZone ? ` (fuseau ${h.timeZone})` : ''}`;
 }
 
 /* ------------------------------------------------------------------ Notes privées (mandat D-288, r3-avant, RD-2g, D-299) */
@@ -519,6 +574,8 @@ export const meetingsParams = {
      */
     modality: z.enum(MEETING_MODALITIES).optional(),
     accessLink: z.string().trim().max(RICH_LINK_MAX).optional(),
+    /** Mandat D-288, heures (ajout facultatif) : heures de début et de fin, fuseau du poste d'origine ; absentes : journée entière. */
+    hours: meetingHoursSchema.optional(),
   }),
   'meetings.setMeetingType': z.strictObject({ meetingId: idSchema, meetingType: z.string().min(1).max(64) }),
   'meetings.updateNotes': z.strictObject({ meetingId: idSchema, generalNotes: text(100_000) }),
@@ -526,8 +583,18 @@ export const meetingsParams = {
    * Mandat D-288, r3-avant (RD-1a), ajout : modalité et lien d'accès de la réunion (`null` : non précisé, ou retiré). Lien jugé
    * par `meetingAccessLink` ; refusé → `VALIDATION`, rien d'écrit. Au Journal : la modalité seulement, jamais le lien (il peut
    * porter un code de réunion). Rien d'écrit si rien ne change. Rend `MeetingAccess` (jamais le détail complet).
+   *
+   * Mandat D-288, heures (ajouts facultatifs) : `hours` — absent : inchangées ; `null` : retirées (journée entière) ; sinon début et
+   * fin `HH:MM`, fin après le début, fuseau du poste d'origine (`VALIDATION` sinon, rien d'écrit). `modality` et `accessLink`
+   * deviennent facultatifs : absents, inchangés (l'écran de l'horaire n'envoie que `hours`). Au Journal : l'horaire. L'agenda
+   * exporté monte la `SEQUENCE` de l'événement au prochain export (même `UID`).
    */
-  'meetings.setAccess': z.strictObject({ meetingId: idSchema, modality: z.enum(MEETING_MODALITIES).nullable(), accessLink: z.string().trim().max(RICH_LINK_MAX).nullable() }),
+  'meetings.setAccess': z.strictObject({
+    meetingId: idSchema,
+    modality: z.enum(MEETING_MODALITIES).nullable().optional(),
+    accessLink: z.string().trim().max(RICH_LINK_MAX).nullable().optional(),
+    hours: meetingHoursSchema.nullable().optional(),
+  }),
   /**
    * Mandat D-288, r3-avant (RD-2g, D-299), ajout : note privée de l'animateur (`agendaId` nul : note générale ; texte vide : note
    * retirée). Propre au poste, **non captée**, aucun événement du Journal. Refusée dans un projet clôturé, pour une réunion annulée,
