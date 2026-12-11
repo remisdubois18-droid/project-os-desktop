@@ -50,14 +50,19 @@ Comptées sur le parcours de l'essai (poste seul) :
 | # | Nature | Geste | Cause | Ce qui la lèverait |
 |---|---|---|---|---|
 | S1 | **Sortie imposée** (Outlook ou autre messagerie) | Diffuser le support (diaporama du point ou présentation V2) avec le CR, en V1 puis en V2 | Le panneau d'envoi de la réunion ne joint qu'une version publiée du CR (`MinutesMailPanel.tsx`, une seule pièce) | Tranche B-6 du SUIVI (L2bis-E4, envoi d'un dossier à plusieurs pièces), après D-306 |
+| S2 | **Sortie conditionnelle** (LibreOffice absent) | Projeter la présentation reçue corrigée (V2) | La projection d'un `.pptx` passe par une conversion en PDF ; sans LibreOffice, la section « Diapositives » montre l'aide « Installer LibreOffice » (`SlidesPane.tsx` l. 487, `LibreOfficeHelp`) et rien n'est projeté. Le PV PDF, lui, se projette sans convertisseur. Absente dans le conteneur (LibreOffice présent) | Q2 (moteur de rendu) ; à défaut, exiger LibreOffice sur le poste (installation) |
+| S3 | **Sortie imposée hors du parcours de l'essai** (Outlook ou autre messagerie) | Recevoir la présentation du partenaire et le PV par courriel, puis les enregistrer sur le disque pour « Ajouter un document… » | La messagerie du projet ne lit pas les pièces jointes reçues (S13 : un courriel lu devient une proposition, sans import de pièce). L'essai part de fichiers déjà sur le disque | S13 (« Importer la pièce » depuis un message lu), Q7 |
 | R1 | Ressaisie | Adresses des référents tapées dans le formulaire d'envoi alors qu'ils sont déjà participants | Un participant de réunion n'a pas d'adresse (`meetings.addParticipant` : nom, rôle, présence, compte) ; « Reprendre ces destinataires » ne vaut qu'après un premier envoi | Question au propriétaire Q-TAB-1 ci-dessous |
 | R2 | Ressaisie | Écrire en note du point de R-2 que la réserve est levée | La levée faite depuis la liste n'apparaît pas au CR de R-2 : la section « Réserves ouvertes » ne liste que les réserves ouvertes, et un changement d'état d'un élément de l'ordre du jour n'est pas repris au brouillon | Constat B1, question Q-TAB-2 |
+| R3 | Ressaisie (liée à la méthode, pas au produit) | Taper « Marie Martin » dans le champ « Acteur » de RS-1 alors qu'elle est participante | Le champ « Acteur » de la méthode d'essai est un texte libre (repris de `scr-seance-compte-rendu`) | Contenu de méthode : un champ de type `person` pourrait proposer les noms connus (non vérifié ici ; en V1 le noyau le décrit comme « nom libre », `src/core/contracts/method.ts` l. 56) ; aucune tranche ni question |
 
 Services de fond, consignés à part : LibreOffice convertit la présentation V2 pour la projection (présent dans le conteneur,
 `/usr/bin/soffice`) ; le PV PDF se projette sans convertisseur. Exports volontaires : aucun. Comportement des destinataires : non
 observable ici (relais simulé).
 
-Aucune autre sortie : support daté, correction du PPTX, PV, projection, noir, réserve, CR, envoi et renvoi se font dans Project OS.
+Aucune autre sortie : support daté, correction du PPTX, PV, projection (LibreOffice présent), noir, réserve, CR, envoi et renvoi se
+font dans Project OS. Total : 1 sortie imposée dans le parcours (S1), 1 sortie conditionnelle (S2), 1 sortie imposée en amont du
+parcours (S3) ; 2 ressaisies dues au produit (R1, R2) et 1 due à la méthode d'essai (R3).
 
 ## Constats sur le produit (classe b, non corrigés ici)
 
@@ -69,9 +74,11 @@ Aucune autre sortie : support daté, correction du PPTX, PV, projection, noir, r
 - **B3 — fuseau horaire dans la préparation.** « Autres éléments créés depuis le … » compare la date UTC de création
   (`createdAt.slice(0, 10)`) à la date locale de la réunion précédente (`src/core/meetings/preparation.ts` l. 131). Sur un poste à
   Paris, une réserve saisie entre minuit et 1 h (2 h en été) tomberait « la veille » et ne serait pas proposée. Sans effet dans le
-  conteneur (UTC) ; à vérifier au geste 16 du protocole.
+  conteneur (UTC). Le protocole prévoit un relevé facultatif (heure de saisie de RS-1 au geste 13, résultat au geste 16) ; hors de la
+  plage 0 h – 1 h ou 2 h, B3 n'est pas vérifiable par ce parcours et doit être écrit « non vérifié ».
 - **B4 — date répétée sur la première diapositive du diaporama du point** : « Point du 11/12/2026 · Météo : ⛅ À surveiller (point du
-  11/12/2026) » (`src/core/reports/deck.ts` l. 258 et libellé de météo). Cosmétique.
+  11/12/2026) ». Le sous-titre (`src/core/reports/deck.ts` l. 258) ajoute « Point du <date> » devant la valeur de météo, qui porte déjà
+  « (point du <date>) » (`src/core/reports/report-values.ts` l. 168). Cosmétique.
 
 ## Changements visibles
 
@@ -127,10 +134,24 @@ de la levée et des envois circonscrits ; publication V2 désactivée avant rég
 
 Non retenu : aucun. Le risque de fuseau horaire (B3) est écrit ici et reporté dans le protocole, sans changer le produit.
 
+## Relance 1 (moment C de la coordination)
+
+Note et protocole seulement, aucun changement de l'essai :
+- B3 : relevé facultatif ajouté aux gestes 13 et 16 du protocole, avec le cas « non vérifié » ;
+- S2 (LibreOffice absent) comptée comme sortie conditionnelle ; geste 11 : quoi noter si l'aide « Installer LibreOffice » s'affiche ;
+- protocole § 1 : comment obtenir un type Document (Cycle en V de la bibliothèque, ou assistant de création) et ce qu'il faut ajouter
+  au Studio (liste « Réserves », section « Réserves ouvertes ») ;
+- gestes 8 et 11 : libellés réels (section « Diapositives », liste « Présentation », « Afficher les diapositives », groupe « Écran
+  public », « Projeter ») ; geste 10 : état attendu après chacune des quatre actions ;
+- B4 : origine citée (`report-values.ts` l. 168) ;
+- R3 (« Acteur » retapé) comptée, cause : champ texte de la méthode d'essai ; S3 (réception des fichiers par la messagerie) comptée hors
+  du parcours.
+
 ## Commits
 
 - `eaec6966c7086b0431102b4be64e22b0d7a53b31` — essai e2e des deux comités et protocole physique.
-- Le commit de cette note suit.
+- `a6227f521f6d23121f08ce4fa9932711da251f24` — note de livraison.
+- Le commit de la relance 1 (note et protocole) suit.
 
 ## Choix de la session, à confirmer
 
