@@ -58,10 +58,16 @@ export function minutesSourceSnapshot(input: MinutesInput): unknown {
       resultItemId: p.resultItemId,
     })),
     resultItems: sortedBy([...input.resultItems.values()], (i) => i.id).map(itemSource),
-    sectionItems: sortedBy([...(input.sectionItems ?? new Map<string, ItemLike[]>()).entries()], ([k]) => k).map(([key, items]) => ({
+    // Mandat D-288, suites-cr (D-310 Q8) : une section dont l'état du jour est gardé ne dépend plus de l'état actuel des objets.
+    sectionItems: sortedBy([...(input.sectionItems ?? new Map<string, ItemLike[]>()).entries()].filter(([k]) => !input.dayItems?.has(k)), ([k]) => k).map(([key, items]) => ({
       key,
       items: sortedBy(items, (i) => i.id).map(itemSource),
     })),
+    // Mandat D-288, suites-cr : écrits seulement s'ils existent (les empreintes des autres brouillons ne changent pas).
+    ...(input.dayItems?.size ? { dayItems: sortedBy([...input.dayItems.entries()], ([k]) => k).map(([key, body]) => ({ key, body })) } : {}),
+    ...(input.lifts?.length
+      ? { lifts: sortedBy(input.lifts, (l) => `${l.agendaId}\u0000${l.itemId}`).map((l) => ({ agendaId: l.agendaId, itemId: l.itemId, ref: l.ref, title: l.title, state: l.state, stateLabel: l.stateLabel, typeLabel: l.typeLabel, on: l.on })) }
+      : {}),
   };
 }
 

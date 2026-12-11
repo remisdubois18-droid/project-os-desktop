@@ -143,6 +143,25 @@ function DraftEditor({ detail, draft }: { detail: MeetingDetail; draft: MinutesD
           {last ? ` ; la version ${last.version} publiée reste conservée` : ''}.
         </div>
       )}
+      {/* Mandat D-288, suites-cr (D-310 Q8) : une correction garde l'état du jour de la réunion ; ce qui a changé depuis est dit. */}
+      {draft.dayState && (
+        <div className="small meetings-day-state" role="note" data-day-state={draft.dayState.changes.length > 0 ? 'changed' : 'same'}>
+          Ce compte rendu garde l’état des éléments liés au jour de la réunion (relevé à la publication de la version 1, le {formatDateTime(draft.dayState.since)}) : une
+          correction ne le change pas.{' '}
+          {draft.dayState.changes.length === 0 ? (
+            'Rien n’a changé depuis.'
+          ) : (
+            <>
+              Depuis, l’état a changé ; ces changements ne sont pas repris d’office, corrigez le texte vous-même si vous voulez les dire :
+              <ul>
+                {draft.dayState.changes.map((c) => (
+                  <li key={c}>{c}</li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
+      )}
       {recovered && editable && (
         <RecoveredBanner
           what={`corrections du compte rendu (${plural(Object.keys(recovered.bodies).length, 'section', 'sections')})`}

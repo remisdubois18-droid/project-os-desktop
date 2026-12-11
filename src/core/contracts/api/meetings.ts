@@ -227,6 +227,20 @@ export interface MinutesDraft {
    * section reprise de la réunion ; `added` : section nouvelle ; `removed` : section retirée.
    */
   regeneration?: MinutesRegeneration | undefined;
+  /**
+   * Mandat D-288, suites-cr (D-310 Q8), ajout : présent dès qu'une version est publiée. Le compte rendu garde l'état des
+   * éléments liés (sections « éléments ») **du jour de la réunion**, relevé à la publication de la version 1 ; une
+   * correction ne le change pas. `changes` dit en mots ce qui a changé depuis (vide : rien).
+   */
+  dayState?: MinutesDayState | undefined;
+}
+
+/** Mandat D-288, suites-cr (D-310 Q8) : état des éléments liés gardé par le compte rendu, et ce qui a changé depuis. */
+export interface MinutesDayState {
+  /** Publication de la version 1, moment où l'état a été relevé. */
+  since: Timestamp;
+  /** Phrases, une par élément dont la ligne aurait changé aujourd'hui (section, référence, état actuel). */
+  changes: string[];
 }
 
 /** Mandat D-288, r1-regen : bilan d'une régénération fusionnée (clés de section). */
