@@ -43,6 +43,7 @@ import type {
   ConnectorSummary,
   ConnectorSync,
   ConnectorSyncCounts,
+  SyncFailureCause,
   ConnectorSyncDetail,
   ConnectorSyncRow,
   RemoteConfig,
@@ -89,6 +90,7 @@ import { usageContextFor } from './descriptor-source';
 import { sourceOf, type SourceReadContext, type SourceReading } from './sources/index';
 import { SOURCE_CELL_MAX, SOURCE_ID_COLUMN, descriptorHeaders } from '../../../core/connectors/descriptor';
 import { comparisonText } from '../../../core/connectors/values';
+import { failureCause } from '../../../core/connectors/failure-cause';
 import { jsonEqual } from '../../../core/domain/canonical';
 import { findType, findWorkflow } from '../../../core/domain/method-model';
 import { importTargets, suggestMapping } from '../../../core/imports';
@@ -310,6 +312,13 @@ interface SyncRow {
   decision_confirmation: string | null;
   mode: 'confirmed' | 'policy';
   policy: string | null;
+}
+
+/** Cause classée d'un échec (S35-c) : celle inscrite à l'échec (code d'origine compris), sinon le texte classé. */
+function causeOf(r: Pick<SyncRow, 'outcome' | 'error' | 'details'>): SyncFailureCause | undefined {
+  if (r.outcome !== 'failed') return undefined;
+  const stored = parseJson<{ cause?: SyncFailureCause }>(r.details, {}).cause;
+  return stored ?? failureCause(r.error);
 }
 
 type Config = { spreadsheet: SpreadsheetConfig } | { calendar: CalendarConfig };
@@ -838,6 +847,8 @@ export class ConnectorService {
     const stored = this.storedPolicy(r);
     const snap = await this.snapshot(r);
     const account = this.policyAccount(stored);
+    // S35-c : lecture impossible lors d'une application par politique : inscrite à l'historique (une fois par cause).
+    if (stored?.mode === 'policy' && account && snap && 'error' in snap) this.recordReadFailure(r, snap.error, 'policy');
     const full = this.analyseFull(id, {}, snap, account ?? undefined);
     const analysis = full.public;
     if (stored && !account) return { applied: false, reasons: [POLICY_WITHOUT_ACCOUNT], analysis, sync: null };
@@ -921,7 +932,7 @@ export class ConnectorService {
       archivedAt: r.archived_at,
       archivedBy: r.archived_by,
       archiveReason: r.archive_reason,
-      lastSync: last ? { id: last.id, at: last.at, by: last.by_name, outcome: last.outcome, fileOutcome: fileOutcomeOf(last), error: last.error, counts: parseJson(last.counts, EMPTY_COUNTS) } : null,
+      lastSync: last ? { id: last.id, at: last.at, by: last.by_name, outcome: last.outcome, fileOutcome: fileOutcomeOf(last), error: last.error, counts: parseJson(last.counts, EMPTY_COUNTS), ...(last.outcome === 'failed' ? { cause: causeOf(last)! } : {}) } : null,
       lastAppliedAt: applied?.at ?? null,
       linked: Number(linked),
       pendingConflicts: applied ? Number(applied.pending_conflicts) : 0,
@@ -1637,6 +1648,8 @@ export class ConnectorService {
       const remote = this.remoteOf(conn)!;
       const secret = this.secretOf(conn);
       const snap = await this.snapshot(conn);
+      // S35-c : la lecture de l'outil a échoué au moment d'appliquer : l'échec est inscrit à l'historique, avec sa cause.
+      if (snap && 'error' in snap) this.recordReadFailure(conn, snap.error, mode);
       let dry: DryRun | null = null;
       try {
         this.applyCore(p, { mode, snapshot: snap!, dryRun: true });
@@ -1657,7 +1670,7 @@ export class ConnectorService {
           writtenEtag = await remotePut(remote, secret, dry.content, snap);
         } catch (e) {
           // Rien n'a été écrit sur le serveur ni dans le projet : l'échec est tracé avec sa cause.
-          this.recordFailure(dry.analysis, newId(), errorMessages(e).join(' ; '), null, this.howOf(conn, mode));
+          this.recordFailure(dry.analysis, newId(), errorMessages(e).join(' ; '), null, this.howOf(conn, mode), e);
           throw e;
         }
       }
@@ -1674,7 +1687,7 @@ export class ConnectorService {
         const why = dry.content ? await remoteRestore(remote, secret, snap, dry.content, writtenEtag) : null;
         if (!why) {
           if (previousCopy) rmSync(dirname(previousCopy), { recursive: true, force: true });
-          this.recordFailure(analysis, syncId, cause, null, this.howOf(conn, mode));
+          this.recordFailure(analysis, syncId, cause, null, this.howOf(conn, mode), error);
           throw PosError.is(error) ? error : new PosError('INTERNAL', `La synchronisation a échoué : ${cause}. Rien n’a été modifié.`);
         }
         const message = `La synchronisation a échoué après l’écriture du fichier distant : ${cause}. Project OS n’a pas été modifié, mais le fichier « ${fileNameOf(conn.file_path)} » ${'bytes' in snap && snap.bytes ? 'a été réécrit' : 'a été créé'} sur le serveur et ${why}${previousCopy ? ` ; la version précédente est conservée dans l’espace : ${this.relativeCopy(previousCopy)}` : ''}.`;
@@ -1821,10 +1834,10 @@ export class ConnectorService {
         // Le fichier a été réécrit et n'a pas pu être remis en place (NOUVEAU-J2-3) : le dire exactement, et tracer
         // l'empreinte écrite et la copie de la version précédente.
         const message = `La synchronisation a échoué après l’écriture du fichier : ${cause}. Project OS n’a pas été modifié, mais le fichier « ${fileNameOf(a.conn.file_path)} » ${w.previousCopy ? 'a été réécrit' : 'a été créé'} et ${restoreError}.`;
-        this.recordFailure(a, syncId, message, { fileAfter: w.sha256, previousCopy: w.previousCopy ? this.relativeCopy(w.previousCopy) : null }, this.howOf(a.conn, io.mode));
+        this.recordFailure(a, syncId, message, { fileAfter: w.sha256, previousCopy: w.previousCopy ? this.relativeCopy(w.previousCopy) : null }, this.howOf(a.conn, io.mode), e);
         throw new PosError('INTERNAL', message);
       }
-      this.recordFailure(a, syncId, cause, null, this.howOf(a.conn, io.mode));
+      this.recordFailure(a, syncId, cause, null, this.howOf(a.conn, io.mode), e);
       if (PosError.is(e)) throw e;
       throw new PosError('INTERNAL', `La synchronisation a échoué : ${cause}. Rien n’a été modifié.`);
     }
@@ -1847,7 +1860,9 @@ export class ConnectorService {
     for (const row of sheet!.rows) {
       if (!row.op) continue;
       try {
-        this.writeSheetRow(conn, a.project, sheet!.type, row, syncId, created);
+        // S35-a : identifiant de l'enregistrement dans l'outil, gardé dans la provenance d'un élément créé par une source.
+        const uid = this.isSource(conn) && sheet!.incomingUids && row.fileIndex !== null ? sheet!.incomingUids[row.fileIndex] : undefined;
+        this.writeSheetRow(conn, a.project, sheet!.type, row, syncId, created, uid);
       } catch (e) {
         const where = `${row.line ? `Ligne ${row.line}` : row.ref ?? row.title}${row.ref ? ` (${row.ref})` : ''}`;
         // Un refus de la décision d'accès garde son code (P31-15) : il n'est pas un conflit de données.
@@ -1910,7 +1925,7 @@ export class ConnectorService {
   }
 
   /** Écritures du noyau d'une ligne (création, mise à jour, transitions, suppression). */
-  private writeSheetRow(conn: ConnectionRow, project: Project, type: ObjectTypeDef, row: PlannedSheetRow, syncId: string, created: Map<string, Item>): void {
+  private writeSheetRow(conn: ConnectionRow, project: Project, type: ObjectTypeDef, row: PlannedSheetRow, syncId: string, created: Map<string, Item>, externalKey?: string): void {
     const op = row.op!;
     const label = conn.label;
     const fileName = fileNameOf(conn.file_path);
@@ -1921,7 +1936,8 @@ export class ConnectorService {
         title: op.title,
         fields: op.fields,
         ...(op.phase !== undefined ? { phase: op.phase } : {}),
-        origin: { kind: 'connector', connectionId: conn.id, syncId, sourceLabel: `connexion « ${label} », ${op.sourceLabel}` },
+        // S35-a : outil nommé dans la provenance (libellé du descripteur d'une source, sinon nom de la connexion).
+        origin: { kind: 'connector', connectionId: conn.id, syncId, sourceLabel: `connexion « ${label} », ${op.sourceLabel}`, tool: this.isSource(conn) ? this.sourceLabel(conn) : label, ...(externalKey ? { externalKey } : {}) },
         correlationId: syncId,
       });
       for (const to of op.path) item = this.s.items.transition({ id: item.id, rev: item.rev, to, comment: `Synchronisation confirmée de « ${label} » : statut repris de « ${fileName} »`, correlationId: syncId });
@@ -2059,6 +2075,22 @@ export class ConnectorService {
     );
   }
 
+  /**
+   * Lecture de l'outil impossible au moment d'appliquer (S35-c) : échec inscrit avec sa cause, rien n'est modifié. Une même
+   * cause répétée sans succès entre deux (application par politique relancée) n'est inscrite qu'une fois.
+   */
+  private recordReadFailure(conn: ConnectionRow, error: string, mode: 'confirmed' | 'policy'): void {
+    const last = this.lastSync(conn.id);
+    if (mode === 'policy' && last?.outcome === 'failed' && last.error === error) return;
+    let analysis: Analysis;
+    try {
+      analysis = this.analyseFull(conn.id, {}, { error });
+    } catch {
+      return; // connexion retirée ou projet illisible : le refus est rendu par l'application elle-même
+    }
+    this.recordFailure(analysis, newId(), error, null, this.howOf(conn, mode));
+  }
+
   /** Trace d'une application échouée (rien n'a été modifié), avec sa cause. */
   private relativeCopy(path: string): string {
     return relative(this.s.info.directory, path).split('\\').join('/');
@@ -2070,8 +2102,11 @@ export class ConnectorService {
     cause: string,
     file: { fileAfter: string; previousCopy: string | null } | null = null,
     how: { mode: 'confirmed' | 'policy'; policy: { configuredBy: string; configuredAt: string } | null } = { mode: 'confirmed', policy: null },
+    /** Erreur d'origine (S35-c) : son code classe un refus de la décision d'accès ; le texte classe le reste. */
+    origin?: unknown,
   ): void {
     cause = this.scrub(a.conn.id, cause);
+    const classified = failureCause(cause, PosError.is(origin) ? origin.code : null);
     try {
       this.s.tx(() => {
         this.insertSync({
@@ -2090,8 +2125,8 @@ export class ConnectorService {
           pending_conflicts: 0,
           details: JSON.stringify(
             a.sheet?.incomingKind === 'source'
-              ? { rows: this.withheldRows(a.public.rows, a), warnings: a.public.warnings, valuesWithheld: true }
-              : { rows: a.public.rows, warnings: a.public.warnings },
+              ? { rows: this.withheldRows(a.public.rows, a), warnings: a.public.warnings, valuesWithheld: true, cause: classified }
+              : { rows: a.public.rows, warnings: a.public.warnings, cause: classified },
           ),
           decision_confirmation: null,
           mode: how.mode,
@@ -2104,7 +2139,7 @@ export class ConnectorService {
           action: 'created',
           data: { ref: 'Connecteur', title: a.conn.label, summary: (file
               ? `Synchronisation « ${a.conn.label} » échouée : Project OS inchangé, mais le fichier « ${fileNameOf(a.conn.file_path)} » ${file.previousCopy ? 'réécrit' : 'créé'} n’a pas pu être remis en état — ${cause}`
-              : `Synchronisation « ${a.conn.label} » échouée, rien n’a été modifié : ${cause}`) + (how.policy ? ` — application par la politique configurée par ${how.policy.configuredBy} le ${how.policy.configuredAt.slice(0, 10)}` : ''), connectionId: a.conn.id, error: cause, mode: how.mode },
+              : `Synchronisation « ${a.conn.label} » échouée, rien n’a été modifié : ${cause}`) + (how.policy ? ` — application par la politique configurée par ${how.policy.configuredBy} le ${how.policy.configuredAt.slice(0, 10)}` : ''), connectionId: a.conn.id, error: cause, cause: classified, mode: how.mode },
           correlationId: syncId,
         });
       });
@@ -2125,6 +2160,7 @@ export class ConnectorService {
       by: r.by_name,
       outcome: r.outcome,
       error: r.error,
+      ...(r.outcome === 'failed' ? { cause: causeOf(r)! } : {}),
       fileName: r.file_name,
       fileBefore: r.file_before,
       fileAfter: r.file_after,
