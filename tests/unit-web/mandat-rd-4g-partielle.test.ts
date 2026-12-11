@@ -103,6 +103,7 @@ describe('RD-4g relance 2 — bloc de clôture de la réunion', () => {
     const step = partial.steps.find((s) => s.key === 'transcription')!;
     expect(step.text).toBe('partielle (jusqu’à 12 min, version 2) : relancez la transcription pour obtenir le texte complet');
     expect(step.text).not.toContain('faite');
+    expect(step.state).toBe('todo');
     expect(partial.primary).toEqual({ action: 'start', label: START_LABEL });
     const full = processingView({ ...base, transcript: { version: 3, partialUntilMs: null } });
     expect(full.steps.find((s) => s.key === 'transcription')!.text).toBe('faite (version 3)');
