@@ -125,7 +125,7 @@ export function surveyNatures(def: MethodDefinition): ProposalNature[] {
  * imbriqués dans le titre « Proposer depuis « … » »), extrait de la synthèse.
  */
 export function proposalSource(surveyTitle: string, pick: SummaryPick): MeetingProposalSource {
-  return { label: `Sondage ${surveyTitle} — question ${pick.question}`, excerpt: summaryExcerpt(surveyTitle, pick), excerptLabel: SUMMARY_EXCERPT_LABEL, natures: [...SURVEY_NATURES] };
+  return { label: `Sondage : ${surveyTitle} — question : ${pick.question}`, excerpt: summaryExcerpt(surveyTitle, pick), excerptLabel: SUMMARY_EXCERPT_LABEL, natures: [...SURVEY_NATURES] };
 }
 
 /**
