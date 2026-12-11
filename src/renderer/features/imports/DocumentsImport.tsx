@@ -41,6 +41,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import type { DocumentCandidate, DocumentScan, ImportBatchDetail } from '../../../core/contracts/api/imports';
+import { normalizeLabel } from '../../../core/imports/convert';
 import { versionOrderNotes } from '../../../core/imports/plan';
 import { ApiError, call, isAccountChanged, toApiError } from '../../api/client';
 import { capabilitiesFor, loadGenerations, permissionFor, type Permission } from '../../components/permissions';
@@ -112,6 +113,7 @@ const CREATE_METHOD = 'documents.importFile';
 const SCAN_METHOD = 'imports.scanDocuments';
 const NOTHING = 'Aucun document n’a été créé.';
 const RECORD_REFUSAL = `Import refusé : votre compte n’a pas la permission « Enregistrer des documents importés » sur ce projet, le lot ne pourrait pas être tracé. ${NOTHING}`;
+const VERSION_METHOD = 'documents.importVersion';
 const CREATE_REFUSAL = `Import refusé : votre compte n’a pas la permission « Importer un document » sur ce projet. ${NOTHING}`;
 const SCAN_REFUSAL = `Import refusé : le dossier n’a pas pu être relu avant l’import. ${NOTHING}`;
 const LEFT_REFUSAL = `Import non commencé : l’écran d’import a été quitté. ${NOTHING}`;
@@ -120,6 +122,8 @@ const changedRefusal = (fileName: string, problem: string) =>
   `Import refusé : depuis la lecture du dossier, « ${fileName} » ne peut plus être importé (${problem}). ${NOTHING} Relisez le dossier.`;
 const NEXT = 'les fichiers suivants n’ont pas été importés.';
 /** S06 : la création ou une version précédente du document a échoué ; les versions suivantes ne sont pas ajoutées ailleurs. */
+const VERSION_REFUSAL = `Import refusé : votre compte n’a pas la permission « Importer une version de document » sur ce projet, les versions proposées ne pourraient pas être ajoutées. Séparez-les ou décochez-les. ${NOTHING}`;
+const VERSION_STOP = `Import arrêté : votre compte n’a plus la permission « Importer une version de document » sur ce projet ; ${NEXT}`;
 export const VERSION_SKIP = 'Non importé : la version précédente de ce document n’a pas pu être importée.';
 const ACCOUNT_STOP = `Import arrêté : le compte de ce poste a changé pendant l’import ; ${NEXT}`;
 const LEFT_STOP = `Import arrêté : l’écran d’import a été quitté ; ${NEXT}`;
@@ -171,13 +175,15 @@ export function defaultSelection(scan: DocumentScan): Set<string> {
  * sont importés comme versions (aucune fusion que l'écran n'a pas montrée).
  */
 export interface VersionChoice {
+  /** Identifiant stable du groupe à l'écran : premier fichier proposé (deux groupes peuvent porter le même titre). */
+  id: string;
   title: string;
   files: string[];
 }
 
 /** Groupes proposés par l'examen du dossier, tels quels. */
 export function defaultGroups(scan: DocumentScan): VersionChoice[] {
-  return (scan.versionGroups ?? []).map((g) => ({ title: g.title, files: [...g.files] }));
+  return (scan.versionGroups ?? []).map((g) => ({ id: g.files[0]!, title: g.title, files: [...g.files] }));
 }
 
 /** Claire sépare un fichier : il devient un document à part ; un groupe réduit à un fichier disparaît. */
@@ -219,30 +225,36 @@ interface Situation {
   record: Permission;
   create: Permission;
   scan: Permission;
+  /** S06 : ajouter une version à un document (`documents.importVersion`), utile si un groupe a deux fichiers cochés. */
+  version: Permission;
 }
 
 async function situation(projectId: string): Promise<Situation | null> {
   try {
     const status = await call('access.status');
-    if (!status.team) return { accountId: undefined, record: 'yes', create: 'yes', scan: 'yes' };
+    if (!status.team) return { accountId: undefined, record: 'yes', create: 'yes', scan: 'yes', version: 'yes' };
     const mine = { capabilities: await capabilitiesFor(status.currentAccount?.id ?? null, projectId) };
     const of = (method: string): Permission => {
       const decision = mine.capabilities.find((c) => c.method === method)?.decision;
       return decision === 'always' || decision === 'granted' ? 'yes' : decision === 'partial' ? 'partial' : 'no';
     };
-    return { accountId: status.currentAccount?.id ?? null, record: of(RECORD_METHOD), create: of(CREATE_METHOD), scan: of(SCAN_METHOD) };
+    return { accountId: status.currentAccount?.id ?? null, record: of(RECORD_METHOD), create: of(CREATE_METHOD), scan: of(SCAN_METHOD), version: of(VERSION_METHOD) };
   } catch {
     return null;
   }
 }
 
-type Fresh = Map<string, Pick<DocumentCandidate, 'problem' | 'match'>>;
+type DocMatch = { itemId: string; ref: string; title: string };
+/** Motifs et correspondances des fichiers ; S06 : `groups`, correspondance actuelle du titre de chaque groupe proposé. */
+type Fresh = Map<string, Pick<DocumentCandidate, 'problem' | 'match'>> & { groups?: Map<string, DocMatch | null> };
 
 /** Motifs et correspondances actuels des fichiers du dossier (relecture sans trace) ; `null` si la relecture échoue. */
 async function motives(projectId: string, scan: DocumentScan, typeKey: string): Promise<Fresh | null> {
   try {
     const fresh = await call('imports.scanDocuments', { projectId, directory: scan.directory, typeKey });
-    return new Map(fresh.files.map((f) => [f.fileName, { problem: f.problem, match: f.match }]));
+    const files: Fresh = new Map(fresh.files.map((f) => [f.fileName, { problem: f.problem, match: f.match }]));
+    files.groups = new Map((fresh.versionGroups ?? []).map((g) => [normalizeLabel(g.title), g.match]));
+    return files;
   } catch {
     return null;
   }
@@ -260,6 +272,17 @@ function motiveOf(current: Fresh, fileName: string): string | null {
 function gainedOf(current: Fresh, file: DocumentCandidate, createdIds: ReadonlySet<string>) {
   const match = current.get(file.fileName)?.match ?? null;
   return !file.match && match && !createdIds.has(match.itemId) ? match : null;
+}
+
+/**
+ * S06 : document du titre d'un groupe apparu depuis la lecture du dossier (le document serait créé sous ce titre, pas sous
+ * celui du fichier) ; même règle que `gainedOf`.
+ */
+function groupGainedOf(current: Fresh, scan: DocumentScan, group: VersionChoice, createdIds: ReadonlySet<string>): DocMatch | null {
+  const key = normalizeLabel(group.title);
+  const was = (scan.versionGroups ?? []).find((g) => normalizeLabel(g.title) === key)?.match ?? null;
+  const now = current.groups?.get(key) ?? null;
+  return !was && now && !createdIds.has(now.itemId) ? now : null;
 }
 
 /**
@@ -295,29 +318,41 @@ export async function importFolder(
   if (start.record !== 'yes') return { ...report, refused: RECORD_REFUSAL };
   if (start.create === 'no') return { ...report, refused: CREATE_REFUSAL };
   if (start.scan === 'no') return { ...report, refused: SCAN_REFUSAL };
+  // S06 : un groupe dont deux fichiers sont cochés ajoutera des versions ; sans ce droit, refus avant toute écriture.
+  const importable = (name: string) => selected.has(name) && !scan.files.find((f) => f.fileName === name)?.problem;
+  const needsVersion = groups.some((g) => g.files.filter(importable).length > 1);
+  if (needsVersion && start.version === 'no') return { ...report, refused: VERSION_REFUSAL };
   const first = await motives(projectId, scan, typeKey);
   if (!first) return { ...report, refused: SCAN_REFUSAL };
   const createdIds = new Set<string>();
   /** Fichiers cochés qui ont gagné un document de même titre depuis la lecture : non importés (détail pour l'écran). */
   const gained = new Map<string, { ref: string; title: string }>();
+  /** S06 : premier fichier importable de chaque groupe, celui qui crée le document sous le titre du groupe. */
+  const creators = new Map<string, VersionChoice>();
+  for (const g of groups) {
+    const c = g.files.find(importable);
+    if (c) creators.set(c, g);
+  }
   for (const f of scan.files) {
     if (!selected.has(f.fileName) || f.problem) continue;
     const problem = motiveOf(first, f.fileName);
     if (problem) return { ...report, refused: changedRefusal(f.fileName, problem) };
-    const match = gainedOf(first, f, createdIds);
+    const creatorOf = creators.get(f.fileName);
+    const match = creatorOf ? (groupGainedOf(first, scan, creatorOf, createdIds) ?? gainedOf(first, f, createdIds)) : gainedOf(first, f, createdIds);
     if (match) gained.set(f.fileName, match);
   }
   const files = scan.files.filter((f) => selected.has(f.fileName) && !f.problem && !gained.has(f.fileName));
   if (!isCurrent()) return { ...report, refused: LEFT_REFUSAL };
 
   /** Avant un fichier suivant : la raison d'arrêter, celle de ne pas importer ce seul fichier, ou `null`. */
-  const recheck = async (file: DocumentCandidate): Promise<{ text: string; account?: true } | { skip: { ref: string; title: string } } | null> => {
+  const recheck = async (file: DocumentCandidate, creating: VersionChoice | null, adding: boolean): Promise<{ text: string; account?: true } | { skip: { ref: string; title: string } } | null> => {
     if (!isCurrent()) return { text: LEFT_STOP };
     const now = await situation(projectId);
     if (!now) return { text: READ_STOP };
     if (now.accountId !== start.accountId) return { text: ACCOUNT_STOP, account: true };
     if (now.record !== 'yes') return { text: RECORD_STOP };
     if (now.create === 'no') return { text: CREATE_STOP };
+    if (adding && now.version === 'no') return { text: VERSION_STOP };
     let match: { ref: string; title: string } | null = null;
     if (now.accountId !== undefined) {
       // Mode équipe : le motif peut changer avec les droits (compte devenu partiel, SEC-4).
@@ -326,7 +361,8 @@ export async function importFolder(
       if (!current) return { text: SCAN_STOP };
       const problem = motiveOf(current, file.fileName);
       if (problem) return { text: motiveStop(file.fileName, problem) };
-      match = gainedOf(current, file, createdIds);
+      // Version ajoutée au document de ce lot : aucun titre n'est créé, pas de correspondance à chercher.
+      if (!adding) match = (creating ? groupGainedOf(current, scan, creating, createdIds) : null) ?? gainedOf(current, file, createdIds);
     }
     // Dernier contrôle juste avant l'appel : l'écran a pu être quitté pendant ces lectures (compte choisi dans « Membres »).
     if (!isCurrent()) return { text: LEFT_STOP };
@@ -349,7 +385,7 @@ export async function importFolder(
     }
   }
   /** Document créé par le premier fichier importé de chaque groupe, ou échec qui arrête le groupe. */
-  const docOf = new Map<VersionChoice, { itemId: string } | 'failed'>();
+  const docOf = new Map<VersionChoice, { itemId: string } | 'failed' | 'gained'>();
 
   let stop: { text: string; account?: true; skipped: string } | null = null;
   let index = 0;
@@ -359,15 +395,24 @@ export async function importFolder(
       if (!f.problem && f.match) report.matches.push({ fileName: f.fileName, ref: f.match.ref, title: f.match.title, gained: false });
       continue;
     }
+    const group = groupOf.get(f.fileName);
+    const target = group ? docOf.get(group) : undefined;
+    if (target === 'failed' || target === 'gained') {
+      report.rows.push({ fileName: f.fileName, outcome: 'skipped', message: target === 'failed' ? VERSION_SKIP : GAINED_SKIP });
+      continue;
+    }
     const won = gained.get(f.fileName);
     if (won) {
+      // S06 : le document du groupe n'est pas créé ; ses autres fichiers ne deviennent pas un second document de ce titre.
+      if (group) docOf.set(group, 'gained');
       report.rows.push({ fileName: f.fileName, outcome: 'skipped', message: GAINED_SKIP });
       report.matches.push({ fileName: f.fileName, ref: won.ref, title: won.title, gained: true });
       continue;
     }
     if (!stop && index > 0) {
-      const reason = await recheck(f);
+      const reason = await recheck(f, group && !target ? group : null, !!target);
       if (reason && 'skip' in reason) {
+        if (group) docOf.set(group, 'gained');
         report.rows.push({ fileName: f.fileName, outcome: 'skipped', message: GAINED_SKIP });
         report.matches.push({ fileName: f.fileName, ref: reason.skip.ref, title: reason.skip.title, gained: true });
         continue;
@@ -376,12 +421,6 @@ export async function importFolder(
     }
     if (stop) {
       report.rows.push({ fileName: f.fileName, outcome: 'skipped', message: stop.skipped });
-      continue;
-    }
-    const group = groupOf.get(f.fileName);
-    const target = group ? docOf.get(group) : undefined;
-    if (target === 'failed') {
-      report.rows.push({ fileName: f.fileName, outcome: 'skipped', message: VERSION_SKIP });
       continue;
     }
     index++;
@@ -671,6 +710,11 @@ export function DocumentsImport({ ctx, onFinished }: { ctx: ProjectContext; onFi
   );
 }
 
+function extensionOf(fileName: string): string {
+  const dot = fileName.lastIndexOf('.');
+  return dot > 0 ? fileName.slice(dot).toLowerCase() : 'sans extension';
+}
+
 /** Libellé du bouton : documents créés, et versions ajoutées s'il y en a (sans elles, libellé d'avant S06). */
 function importLabel(c: { documents: number; versions: number }): string {
   const docs = `Importer ${plural(c.documents, 'document', 'documents')}`;
@@ -714,11 +758,13 @@ function VersionGroups({
       </p>
       {groups.length === 0 && <p className="small">Tous les fichiers ont été séparés : chacun deviendra un document.</p>}
       {groups.map((g) => {
-        const match = (scan.versionGroups ?? []).find((x) => x.title === g.title)?.match ?? null;
+        const match = (scan.versionGroups ?? []).find((x) => x.files[0] === g.id)?.match ?? null;
         const notes = groupNotes(scan, g);
+        // Deux groupes peuvent porter le même titre (extensions différentes) : l'extension les distingue.
+        const label = `« ${g.title} » (${extensionOf(g.id)})`;
         return (
-          <div key={g.title} className="imports-card" data-version-group={g.title}>
-            <strong>Document « {g.title} »</strong>
+          <div key={g.id} className="imports-card" data-version-group={g.title}>
+            <strong>Document {label}</strong>
             {match && <p className="small">Un document porte déjà ce titre : {match.ref} (fichiers non cochés par défaut).</p>}
             {notes.length > 0 && (
               <div className="banner banner-warning" role="note" data-testid="imports-docs-version-notes">
@@ -729,7 +775,7 @@ function VersionGroups({
                 </ul>
               </div>
             )}
-            <ol aria-label={`Versions de « ${g.title} »`}>
+            <ol aria-label={`Versions de ${label}`}>
               {g.files.map((name, i) => (
                 <li key={name} data-version-file={name}>
                   {name}{' '}

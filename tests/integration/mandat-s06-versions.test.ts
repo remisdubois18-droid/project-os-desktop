@@ -29,6 +29,7 @@ import { exigerLibreOffice } from '../helpers/exigence-composants.mjs';
 /* Code de l'écran chargé à l'exécution (comme `sec2b-ecran-import-dossier`) : signatures recopiées de `DocumentsImport.tsx`. */
 const RUNTIME = { client: '../../src/renderer/api/client', screen: '../../src/renderer/features/imports/DocumentsImport' };
 interface VersionChoice {
+  id: string;
   title: string;
   files: string[];
 }
@@ -157,7 +158,7 @@ describe('S06 — trois versions d’un PV importées comme un seul document', (
     const dir = folder({ 'PV recette v1.docx': { day: 5 }, 'PV recette v2.docx': { day: 3 } });
     const scan = await app.call('imports.scanDocuments', { projectId, directory: dir });
     const groups = moveFile(defaultGroups(scan), 'PV recette v2.docx', -1);
-    expect(groups).toEqual([{ title: 'PV recette', files: ['PV recette v2.docx', 'PV recette v1.docx'] }]);
+    expect(groups).toEqual([{ id: 'PV recette v1.docx', title: 'PV recette', files: ['PV recette v2.docx', 'PV recette v1.docx'] }]);
     const report = await importFolder(projectId, scan, scan.typeKey!, defaultSelection(scan), undefined, undefined, groups);
     const doc = report.created[0]!;
     expect(doc.fileName).toBe('PV recette v2.docx');
@@ -169,7 +170,7 @@ describe('S06 — trois versions d’un PV importées comme un seul document', (
     const dir = folder({ 'PV recette v1.docx': { day: 1 }, 'PV recette v2.docx': { day: 2 }, 'PV recette v3.docx': { day: 3 } });
     const scan = await app.call('imports.scanDocuments', { projectId, directory: dir });
     const groups = separateFile(defaultGroups(scan), 'PV recette v3.docx');
-    expect(groups).toEqual([{ title: 'PV recette', files: ['PV recette v1.docx', 'PV recette v2.docx'] }]);
+    expect(groups).toEqual([{ id: 'PV recette v1.docx', title: 'PV recette', files: ['PV recette v1.docx', 'PV recette v2.docx'] }]);
     expect(separateFile(groups, 'PV recette v1.docx')).toEqual([]);
     await importFolder(projectId, scan, scan.typeKey!, defaultSelection(scan), undefined, undefined, groups);
     const titles = (await app.call('items.list', { projectId })).map((i) => i.title).sort();
@@ -259,6 +260,92 @@ describe('S06 — annulation du lot', () => {
       app.call('imports.recordDocuments', { projectId, batchId: scan.batchId, directory: dir, typeKey: scan.typeKey!, results: [{ fileName: 'A v2.docx', outcome: 'updated', itemId: doc.item.id }] }),
     ).rejects.toMatchObject({ code: 'VALIDATION', message: `Ligne 1 : ${doc.item.ref} n’a pas été créé plus haut dans ce lot : une version ne s’ajoute qu’au document créé par le même lot.` });
     expect(await app.call('imports.list', { projectId })).toEqual([]);
+  });
+});
+
+describe('S06 — relecture indépendante : lots non prouvés, équipe, titre apparu, droit de version', () => {
+  it('un lot dont un document « créé » n’a pas la provenance du lot ne s’annule pas ; une création en double est refusée', async () => {
+    const dir = folder({ 'A v1.docx': { day: 1 } });
+    const doc = await app.call('documents.importFile', { projectId, typeKey: 'document', sourcePath: join(dir, 'A v1.docx'), title: 'Document de Claire' });
+    const lot = await app.call('imports.recordDocuments', { projectId, directory: dir, typeKey: 'document', results: [{ fileName: 'A v1.docx', outcome: 'created', itemId: doc.item.id }] });
+    expect(lot.revertible).toEqual({ ok: false, reasons: ['Ce lot ne prouve pas avoir créé ses documents (lot ancien ou sans provenance d’import) : supprimez-les depuis l’onglet Documents si nécessaire.'] });
+    await expect(app.call('imports.revert', { id: lot.id, reason: 'essai' })).rejects.toMatchObject({ code: 'CONFLICT' });
+    expect(await app.call('items.list', { projectId })).toHaveLength(1);
+    const scan = await app.call('imports.scanDocuments', { projectId, directory: dir });
+    const mine = await app.call('documents.importFile', { projectId, typeKey: 'document', sourcePath: join(dir, 'A v1.docx'), title: 'A', origin: { kind: 'import', importId: scan.batchId, sourceLabel: 'A v1.docx' } });
+    await expect(
+      app.call('imports.recordDocuments', {
+        projectId,
+        batchId: scan.batchId,
+        directory: dir,
+        typeKey: 'document',
+        results: [
+          { fileName: 'A v1.docx', outcome: 'created', itemId: mine.item.id },
+          { fileName: 'A v1.docx', outcome: 'created', itemId: mine.item.id },
+        ],
+      }),
+    ).rejects.toMatchObject({ code: 'VALIDATION', message: `Ligne 2 : ${mine.item.ref} est déjà créé plus haut dans ce lot.` });
+  });
+
+  it('en équipe avec un point, l’annulation d’un lot de documents est refusée (elle ne serait pas partagée)', async () => {
+    const dir = folder({ 'PV recette v1.docx': { day: 1 }, 'PV recette v2.docx': { day: 2 } });
+    const scan = await app.call('imports.scanDocuments', { projectId, directory: dir });
+    const report = await importFolder(projectId, scan, scan.typeKey!, defaultSelection(scan), undefined, undefined, defaultGroups(scan));
+    await app.call('access.enableTeam', { confirm: true });
+    app.requireSession().db.run(`INSERT INTO sync_point (id, url, profile, updated_at, updated_by) VALUES ('point', 'http://192.0.2.2:9', 'serveur-local', '2026-09-28T00:00:00Z', 'x')`);
+    const batch = await app.call('imports.get', { id: report.batch!.id });
+    expect(batch.revertible).toEqual({ ok: false, reasons: ['En équipe, l’annulation d’un import de documents n’est pas partagée avec les autres postes : supprimez les documents depuis l’onglet Documents.'] });
+    await expect(app.call('imports.revert', { id: batch.id, reason: 'essai' })).rejects.toMatchObject({ code: 'CONFLICT' });
+    expect(await app.call('items.list', { projectId })).toHaveLength(1);
+  });
+
+  it('un document du titre du groupe apparu depuis la lecture : le groupe n’est pas importé, aucun doublon', async () => {
+    const dir = folder({ 'PV recette v1.docx': { day: 1 }, 'PV recette v2.docx': { day: 2 }, 'Note.docx': { day: 1 } });
+    const scan = await app.call('imports.scanDocuments', { projectId, directory: dir });
+    await app.call('documents.importFile', { projectId, typeKey: 'document', sourcePath: writeWordLikeDocx(join(env.root, 'pv.docx')), title: 'PV recette' });
+    const report = await importFolder(projectId, scan, scan.typeKey!, defaultSelection(scan), undefined, undefined, defaultGroups(scan));
+    expect(report.batch!.rows.map((r) => [r.outcome, r.message])).toEqual([
+      ['created', 'Fichier : Note.docx'],
+      ['skipped', 'Non importé : le dossier ou le projet a changé depuis la lecture ; relisez le dossier.'],
+      ['skipped', 'Non importé : le dossier ou le projet a changé depuis la lecture ; relisez le dossier.'],
+    ]);
+    expect((await app.call('items.list', { projectId })).map((i) => i.title).sort()).toEqual(['Note', 'PV recette']);
+  });
+
+  it('premier fichier du groupe décoché : le suivant crée le document (version 1), le reste suit', async () => {
+    const dir = folder({ 'PV recette v1.docx': { day: 1 }, 'PV recette v2.docx': { day: 2 }, 'PV recette v3.docx': { day: 3 } });
+    const scan = await app.call('imports.scanDocuments', { projectId, directory: dir });
+    const report = await importFolder(projectId, scan, scan.typeKey!, new Set(['PV recette v2.docx', 'PV recette v3.docx']), undefined, undefined, defaultGroups(scan));
+    expect(report.batch!.rows.map((r) => r.outcome)).toEqual(['skipped', 'created', 'updated']);
+    expect(report.created[0]).toMatchObject({ fileName: 'PV recette v2.docx', title: 'PV recette' });
+  });
+
+  it('équipe : sans le droit « Importer une version de document », un groupe coché est refusé avant toute écriture', async () => {
+    const WS = { kind: 'workspace' } as const;
+    const ownerId = (await app.call('access.enableTeam', { confirm: true })).currentAccount!.id;
+    const acc = await app.call('access.createAccount', { name: 'Marie Martin' });
+    const role = await app.call('access.createRole', {
+      name: 'Rôle de Marie',
+      permissions: [
+        { grant: { kind: 'nature', nature: 'read' }, scope: WS },
+        ...['imports.scanDocuments', 'imports.recordDocuments', 'documents.importFile'].map((method) => ({ grant: { kind: 'capability' as const, method }, scope: WS })),
+      ],
+    });
+    await app.call('access.assign', { accountId: acc.id, roleId: role.id, scope: WS });
+    const dir = folder({ 'PV recette v1.docx': { day: 1 }, 'PV recette v2.docx': { day: 2 } });
+    await app.call('access.selectAccount', { accountId: acc.id });
+    const { resetExpectedAccount } = (await import(RUNTIME.client)) as { resetExpectedAccount: () => void };
+    resetExpectedAccount();
+    const scan = await app.call('imports.scanDocuments', { projectId, directory: dir });
+    const report = await importFolder(projectId, scan, scan.typeKey!, defaultSelection(scan), undefined, undefined, defaultGroups(scan));
+    expect(report.refused).toBe(
+      'Import refusé : votre compte n’a pas la permission « Importer une version de document » sur ce projet, les versions proposées ne pourraient pas être ajoutées. Séparez-les ou décochez-les. Aucun document n’a été créé.',
+    );
+    // Groupe séparé : chaque fichier devient un document, sans version ajoutée.
+    const separated = await importFolder(projectId, scan, scan.typeKey!, defaultSelection(scan), undefined, undefined, separateFile(defaultGroups(scan), 'PV recette v2.docx'));
+    expect(separated.batch!.rows.map((r) => r.outcome)).toEqual(['created', 'created']);
+    await app.call('access.selectAccount', { accountId: ownerId });
+    resetExpectedAccount();
   });
 });
 

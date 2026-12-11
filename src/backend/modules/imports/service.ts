@@ -1444,6 +1444,20 @@ export class ImportService {
     return [...this.projectBlockers(b), ...rows.flatMap((r) => this.rowBlockers(b, r, rows))];
   }
 
+  /**
+   * S06 : chaque ligne « créé » du lot de documents désigne, une seule fois, un objet dont la provenance est ce lot
+   * (`origin.importId`, posée par `documents.importFile` à la création) ; lu sans filtre de droits, comme `rowBlockers`.
+   */
+  private documentsFromLot(b: BatchRow): boolean {
+    const created = this.s.db.all<{ item_id: string | null }>(`SELECT item_id FROM import_rows WHERE batch_id = ? AND outcome = 'created'`, b.id).map((r) => r.item_id);
+    if (created.some((id) => !id) || new Set(created).size !== created.length) return false;
+    return created.every((id) => {
+      const row = this.s.db.get<{ origin: string | null }>('SELECT origin FROM items WHERE id = ?', id);
+      const origin = parseJson<{ kind?: string; importId?: string } | null>(row?.origin ?? 'null', null);
+      return origin?.kind === 'import' && origin.importId === b.id;
+    });
+  }
+
   /** Nombre de versions rangées d'un document (S06 : annulation d'un lot de documents). */
   private versionCount(documentId: string): number {
     return Number(this.s.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM document_versions WHERE document_id = ?', documentId)?.n ?? 0);
@@ -1453,7 +1467,15 @@ export class ImportService {
   private lotBlockers(b: BatchRow): string[] {
     if (b.reverted_at) return [`Ce lot a déjà été annulé le ${b.reverted_at.slice(0, 10)} par ${b.reverted_by}.`];
     // S06 (s06-versions) : un lot de documents s'annule comme un lot d'objets — chaque document créé par le lot est retiré
-    // (suppression logique, ses versions restent rangées) s'il n'a changé ni reçu de version depuis (`rowBlockers`).
+    // (suppression logique, ses versions restent rangées) s'il n'a changé ni reçu de version depuis (`rowBlockers`). Deux
+    // exceptions, refusées avant toute écriture : en équipe avec un point, le lot de documents n'est enregistré que sur son
+    // poste (`imports.recordDocuments` n'est pas partagé) — son annulation, rejouée ailleurs, ferait diverger les postes ;
+    // et un lot dont une ligne « créé » désigne un document qui ne porte pas la provenance de ce lot (lot enregistré sans
+    // identifiant réservé, ou d'avant la réservation) : rien ne prouve que le lot l'a créé.
+    if (b.kind === 'documents') {
+      if (this.isJournaled()) return ['En équipe, l’annulation d’un import de documents n’est pas partagée avec les autres postes : supprimez les documents depuis l’onglet Documents.'];
+      if (!this.documentsFromLot(b)) return ['Ce lot ne prouve pas avoir créé ses documents (lot ancien ou sans provenance d’import) : supprimez-les depuis l’onglet Documents si nécessaire.'];
+    }
     return [];
   }
 
@@ -1812,6 +1834,9 @@ export class ImportService {
           if (item.projectId !== project.id || item.typeKey !== type.key) throw new PosError('VALIDATION', `${item.ref} n’est pas un document de ce projet.`);
           if (p.batchId && (item.origin.kind !== 'import' || item.origin.importId !== p.batchId)) {
             throw new PosError('VALIDATION', `${item.ref} ne porte pas la provenance de ce lot d’import.`);
+          }
+          if (r.outcome === 'created' && createdHere.has(item.id)) {
+            throw new PosError('VALIDATION', `Ligne ${index + 1} : ${item.ref} est déjà créé plus haut dans ce lot.`);
           }
           if (r.outcome === 'updated' && !createdHere.has(item.id)) {
             throw new PosError('VALIDATION', `Ligne ${index + 1} : ${item.ref} n’a pas été créé plus haut dans ce lot : une version ne s’ajoute qu’au document créé par le même lot.`);
