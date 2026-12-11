@@ -598,7 +598,13 @@ compte qui ne les lit pas). Fusion sans conflit ; patch de passage de b3-editeur
 coordination : empreintes `meetings.0010_hours`, `imports.0003_numero_de_la_ligne` (SQL et texte), `reports.0003_deck_choices` ;
 garde des onglets (`mandat-r4-propositions`) ; libellés de `report.update` (`catalog.ts`, `profiles.ts`) ; commentaires de
 `use-plan-days.ts` et `invitation.ts` ; guides 04, 09, 10 et 12 ; trois lignes de `CONTRACTS.md` § 8 (dont la lecture de
-`meeting_details` par les connecteurs, déclarée) ; registre en chemins complets. Vérification : voir la fin de cette section.
+`meeting_details` par les connecteurs, déclarée) ; registre en chemins complets. Vérification complète de la tête `382375867` (vagues 10 et 11 assemblées) : typecheck 0, frontières et chevauchements
+conformes, unitaire 11 979 réussis (49 sautés), unit-web 5 462, intégration 10 628 réussis (2 échecs attendus, 81 sautés) et
+**1 échec** (`sav-anon-inventaire` : colonnes nouvelles `meeting_details.start_time`, `end_time`, `time_zone` et
+`progress_reports.deck` non classées), construction, e2e **1 016 réussis, 9 sautés, aucun échec** (1,4 h). Correctif `6a24e0383` :
+colonnes classées (heures : technique ; choix du diaporama : limite écrite au guide 02, une photo ajoutée au diaporama reste telle
+quelle) ; rejoué : `sav-anon*` 128 sur 128, 30 fichiers d'essai qui lisent les guides (404 essais) verts. Vague 10 : e2e sur
+`b5ab4550c` arrêté à 677 réussis sans échec, couvert ensuite par le passage complet ci-dessus.
 
 **Suites ouvertes de la vague 11** :
 - jalon-ferme : Gantt, feuille de route et frise imprimée non signalés ; aux échelles « semaine » et « mois », rien n'est dit quand les
