@@ -28,7 +28,7 @@ import { MeetingView } from './MeetingView';
 import { takeRequestedMeeting } from '../../shell/menu/meeting-request';
 import { plural } from '../../components/text';
 import { projectWritable } from '../../../core/domain/project-writable';
-import { AccessFields, accessLinkProblem, PlatformLine } from './BeforeSession';
+import { AccessFields, accessLinkProblem, HoursFields, hoursProblem, hoursText, hoursToSend, PlatformLine } from './BeforeSession';
 import { INVITATION_MAX_BYTES, INVITATION_REFUSALS, invitationTimeSentence, MEETING_PLATFORM_LABELS, readInvitation, type MeetingInvitation } from '../../../core/meetings/invitation';
 import { prefillFromReport, prefillSentence, requestSeanceReport } from './PreparationPanel';
 
@@ -329,6 +329,11 @@ function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectC
   const [accessLink, setAccessLink] = useState('');
   const linkProblem = accessLinkProblem(accessLink);
   const access = { ...(modality ? { modality } : {}), ...(accessLink.trim() ? { accessLink: accessLink.trim() } : {}) };
+  /** Mandat D-288, heures (L2bis-A4) : heures de début et de fin, facultatives ; une fin avant le début est refusée, dite. */
+  const [startTime, setStartTime] = useState('');
+  const [endTime, setEndTime] = useState('');
+  const hoursRefusal = hoursProblem(startTime, endTime);
+  const hours = hoursToSend(startTime, endTime);
   /** Mandat D-288, ti-invitation (TI-0) : invitation lue (titre, date, heure, lien, plateforme), ou refus dit. */
   const [invitation, setInvitation] = useState<MeetingInvitation | null>(null);
   const [invitationRefusal, setInvitationRefusal] = useState<string | null>(null);
@@ -390,7 +395,7 @@ function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectC
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (sending.current || linkProblem) return;
+    if (sending.current || linkProblem || hoursRefusal) return;
     if (!starter) {
       sending.current = true;
       const r = await run(
@@ -402,6 +407,7 @@ function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectC
             ...(objectType?.roles?.date && date ? { date } : {}),
             ...(meetingType ? { meetingType } : {}),
             ...access,
+            ...(hours ? { hours } : {}),
             ...invitationFields,
           }),
         (d) => `Réunion planifiée : ${d.meeting.ref}`,
@@ -433,7 +439,7 @@ function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectC
       footer={
         <>
           <Button onClick={onClose}>Annuler</Button>
-          <Button variant="primary" type="submit" form="meetings-schedule" disabled={busy || !title.trim() || !!linkProblem}>
+          <Button variant="primary" type="submit" form="meetings-schedule" disabled={busy || !title.trim() || !!linkProblem || !!hoursRefusal}>
             Planifier
           </Button>
         </>
@@ -487,6 +493,7 @@ function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectC
             <input id="meetings-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
           </FormField>
         )}
+        {!starter && <HoursFields idPrefix="meetings-schedule" start={startTime} end={endTime} onStart={setStartTime} onEnd={setEndTime} problem={hoursRefusal} />}
         <FormField label="Type de réunion" htmlFor="meetings-meeting-type" hint="Détermine les sections du compte rendu.">
           <select id="meetings-meeting-type" value={types[0]?.key === meetingType ? '' : meetingType} disabled={!!starter} onChange={(e) => setMeetingType(e.target.value)}>
             {types.map((t, i) => (
@@ -516,7 +523,8 @@ function MeetingRow({ m, ctx, selected, onSelect }: { m: MeetingSummary; ctx: Pr
           <span className="ref">{m.item.ref}</span> {m.item.title}
         </span>
         <span className="meetings-row-meta small">
-          {m.date ? formatDateFr(m.date) : 'Sans date'} · {m.meetingTypeLabel}
+          {m.date ? formatDateFr(m.date) : 'Sans date'}
+          {m.hours && <span data-meeting-hours>{`, ${hoursText(m.hours)}`}</span>} · {m.meetingTypeLabel}
           {m.pendingProposals > 0 && ` · ${plural(m.pendingProposals, 'proposition en attente', 'propositions en attente')}`}
           {m.minutesVersion !== null && ` · compte rendu v${m.minutesVersion}`}
         </span>
