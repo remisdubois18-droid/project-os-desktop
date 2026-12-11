@@ -39,7 +39,16 @@ Les deux copies différaient ; la vue unique retient une règle par contexte :
    verrouillé (motif) : gardé tel quel. Pour le modifier, ouvrez le document dans l'éditeur du poste. « aperçu » ») au lieu d'un badge
    suivi de « motif : aperçu ».
 3. **Résumé** de la page : « 1 identique (non montré) » au singulier (la page écrivait toujours « non montrés »).
-4. **Refus** dans l'éditeur : nomme la version réellement illisible (avant : toujours la plus ancienne). Deux versions sans aucun bloc :
+4. **Enveloppe `native-read`** : elle n'est plus imbriquée dans la comparaison ni dans l'écran de fusion de l'éditeur (chaque bloc y
+   passait par `NativeReadView` à un bloc) ; elle n'entoure plus que la lecture d'une version entière et la version arrivée. Effet de
+   bord utile : `editor.getByTestId('native-read')` ne trouve plus plusieurs éléments quand une comparaison ou une fusion est ouverte.
+5. **Repère du passage verrouillé** sur la page du document : `data-locked="true"` (paragraphe) devient `data-native-locked="true"`
+   (bandeau `role="note"`), celui de l'éditeur. Aucun essai ne lisait `data-locked`.
+6. **Paragraphe vide décidé sur son texte** (`NativeCompare.tsx`, `blockView`, cas `text`) : un paragraphe dont le texte est vide est
+   omis (version entière) ou dit « (paragraphe vide) » (bloc seul) ; un paragraphe qui a un texte est rendu par ses passages. La page
+   du document décidait sur les passages (`spans`) : un paragraphe à texte mais sans passages y était dit « (paragraphe vide) », il
+   est maintenant un paragraphe sans contenu affiché, comme dans l'éditeur.
+7. **Refus** dans l'éditeur : nomme la version réellement illisible (avant : toujours la plus ancienne). Deux versions sans aucun bloc :
    « Aucune différence entre les deux versions. » dans l'éditeur aussi.
 
 ## Contrat et migration
@@ -66,7 +75,13 @@ Aucun changement du noyau, du contrat, de la partie locale ni de migration.
 - `npx vitest run tests/unit-web/` : 541 fichiers, **5 443 essais verts** (après les corrections).
 - `npx vitest run tests/unit/` : 806 fichiers (2 sautés), **11 856 verts**, 49 sautés (sur le premier commit ; seule l'interface a
   changé ensuite).
-- `npm run typecheck` : sans erreur. `npm run lint:boundaries` : conformes. `npm run lint:overlaps` : aucun chevauchement.
+- `npm run typecheck` : sans erreur. `npm run lint:boundaries` : conformes. `npm run lint:overlaps` (mode statique, arbre de
+  travail de la branche) : aucun chevauchement.
+- Relance 1 : `node scripts/controle/check-overlaps.mjs --chantier MANDAT-AUTONOMIE --base b5ab4550c --branche
+  MANDAT-AUTONOMIE=claude/project-thread-gr6pwg` (branche poussée, tête `57125aff8`) : **3 HORS_ATTRIBUTION**, tous dus à
+  l'inscription (fichiers nouveaux de la tranche, pas encore listés au registre) :
+  `docs/chantiers/mandat-autonomie/livraisons/natif-vues.md`, `src/renderer/features/documents/NativeCompare.tsx`,
+  `tests/unit-web/mandat-natif-vues.test.ts`. Aucun chevauchement avec une autre tranche. La coordination les inscrit.
 - `node scripts/build.mjs && PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs <spec> --trace off`, un par un, après les corrections :
   `mandat-doc-h-fusion` 3, `mandat-doc-h2-fusion` 1, `documents-natif-pv` 2, `mandat-word-langue` 1, `mandat-doc-b3-livrables` 4 ;
   avant les corrections, en plus : `mandat-doc-i` 1, `mandat-x-e` 2, `mandat-suites-libelles` 3. Tous verts.
