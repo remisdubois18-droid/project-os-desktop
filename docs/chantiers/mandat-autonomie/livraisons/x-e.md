@@ -60,22 +60,29 @@ Aucun contrat (`src/core/contracts/**` intouché), aucune migration, aucun droit
 
 ## Fichiers
 
-- `src/core/documents/library-deliverables.ts` : modèle, entrée de `PROJECT_DELIVERABLES`, `HANDOVER_DELIVERABLE`, alias
-  `actions_en_cours`, `LIST_FILTERS`.
-- `src/renderer/features/documents/DocumentsTab.tsx` : `HANDOVER_HINT`, `isHandoverTitle`, phrase sous le dossier généré.
+État après la relance 2 :
+
+- `src/core/documents/library-deliverables.ts` : modèle (réserves avec action, responsable, échéance), entrée de
+  `PROJECT_DELIVERABLES`, `HANDOVER_DELIVERABLE`, `columnAliases` (relance 1 ; l'alias `actions_en_cours` et `LIST_FILTERS` de la
+  première livraison sont retirés).
+- `src/core/documents/sources.ts` (P-1, relances 1 et 2) : colonnes d'élément relié (`RELATED_PREFIX`, `relatedColumnOptions`,
+  `parseRelatedColumn`, `checkRelatedColumn`, `relatedNoneReason`, `DataContext.related`, résolution).
+- `src/backend/modules/documents/service.ts` (P-1, relance 1) : `related` dans `dataContext` seulement.
+- `src/renderer/features/documents/CreateDeliverableDialog.tsx` (P-2) : `onReady(templateId, title, key)`.
+- `src/renderer/features/documents/DocumentsTab.tsx` : `HANDOVER_HINT`, `isHandover(clé)` (relance 1), phrase sous le dossier généré.
 - `src/renderer/features/projects/NewProjectWizard.tsx` (insertions) : `ClosedLessonsView`, `ClosedLessons`, deux points d'insertion.
 - **Nouveau, hors liste attribuée** : `src/renderer/features/projects/closed-lessons.ts` — règle pure (`readClosedLessons`,
   `isLessonDocument`). Raison : l'essai d'intégration (projet `tsconfig.node.json`, sans DOM) ne peut pas importer
   `NewProjectWizard.tsx` sans faire échouer `npm run typecheck` (164 erreurs) ; aucune autre tranche n'a de fichier à ce nom.
 - `docs/guide/04-projets-vues.md` : section « Enseignements des projets clos, à la création d'un projet ».
-- Essais nouveaux : `tests/unit/mandat-x-e-dossier.test.ts` (6), `tests/unit-web/mandat-x-e-remise.test.ts` (2),
-  `tests/unit-web/mandat-x-e-enseignements.test.ts` (5), `tests/integration/mandat-x-e.test.ts` (4), `tests/e2e/mandat-x-e.spec.ts` (2).
+- Essais nouveaux : `tests/unit/mandat-x-e-dossier.test.ts` (9), `tests/unit-web/mandat-x-e-remise.test.ts` (2),
+  `tests/unit-web/mandat-x-e-enseignements.test.ts` (5), `tests/integration/mandat-x-e.test.ts` (5), `tests/e2e/mandat-x-e.spec.ts` (2).
 - **Essais recalés** (attentes de décompte rendues fausses par l'ajout du modèle à la fin ; rien d'autre changé, commentaire posé) :
   `tests/unit/bao13-gardes.test.ts` (9 → 10 modèles), `tests/unit/bao13-liaison.test.ts` (entrée du dossier, valeurs calculées sur
   hybride 1.0.0), `tests/unit/documents.test.ts` (`slice(-3, -1)`), `tests/unit/mandat-doc-b2-livrables.test.ts` et
   `tests/unit/mandat-doc-b3-livrables.test.ts` (quatre livrables), `tests/integration/bao13-bibliotheque.test.ts` et
-  `tests/integration/documents.test.ts` (clé ajoutée), `tests/e2e/bao13-modeles-livrables.spec.ts` et `tests/e2e/documents.spec.ts`
-  (10 cartes). À valider par la coordination (COMMUN § 2 ne les attribue pas ; aucune n'est à une tranche de la vague 9).
+  `tests/integration/documents.test.ts` (clé ajoutée), `tests/e2e/bao13-modeles-livrables.spec.ts` (10 cartes ; titre et en-tête
+  « dix modèles » à la relance 2) et `tests/e2e/documents.spec.ts` (10 cartes). À valider par la coordination (COMMUN § 2 ne les attribue pas ; aucune n'est à une tranche de la vague 9).
 
 ## Commandes et résultats (Linux, 2026-12-10)
 
@@ -154,7 +161,7 @@ Agent en lecture seule, diff et consigne, sans mes conclusions : aucun bloquant,
   d'exploitation (tranche x-e, livré sur la branche, non intégré).* « Créer ce livrable » propose aussi le **dossier d'exploitation**,
   à remettre au support : service remis, contacts, exploitation courante, réserves suivies avec, sur la ligne de chaque réserve,
   l'action qui la lève, son responsable et son échéance, pièces à remettre. Une action que votre compte ne lit pas n'est pas reprise :
-  la cellule reste vide et le compte rendu dit « Élément « Action » relié non lu par votre compte ». Ce qui n'a pas de donnée dans le projet est « à rédiger ».
+  la cellule reste vide et le compte rendu dit « Aucun élément « Action » relié à reprendre », sans rien dire des droits. Ce qui n'a pas de donnée dans le projet est « à rédiger ».
   Une fois le dossier complété et enregistré, remettez-le au support, puis inscrivez son accusé comme **visa reçu daté** sur la version
   remise : « Fiche et statut », encart « Visas », « Ouvrir un circuit de visa » avec la personne du support comme relecteur, puis
   « Inscrire le visa reçu de … », avec la date du visa reçu (jamais dans le futur) et sa source. »
@@ -198,7 +205,7 @@ Base `8a397b7b9`. Consigne de la coordination : P-1 et P-2 attribués ; Q2 tranc
   colonnes de chaque liste du catalogue (`relatedColumnOptions` : pour chaque autre type d'action, titre, champ du rôle responsable,
   champ du rôle échéance ; groupe « Lié : <type> ») ; contrôle (`checkRelatedColumn` : type relié absent ou champ supprimé = erreur qui
   cite la source) ; `DataContext.related` (facultatif) ; résolution : valeurs des éléments reliés lisibles jointes par « ; », sinon
-  cellule vide et motif « Aucun élément « <type> » relié » ou « Élément « <type> » relié non lu par votre compte ». Une cellule
+  cellule vide et motif « Aucun élément « <type> » relié » ou « Élément « <type> » relié non lu par votre compte » (un seul motif neutre depuis la relance 2). Une cellule
   reliée n'entre **jamais** dans les valeurs de référence (aucun écart proposé vers l'action, aucune écriture vers elle).
 - **P-1, `src/backend/modules/documents/service.ts`**, limité à `dataContext` : `related` lit les liens `relates` du projet (deux
   sens, une fois par génération), garde les éléments vivants du type demandé, et décide la lecture **à blanc** sous les droits du
@@ -224,7 +231,7 @@ Base `8a397b7b9`. Consigne de la coordination : P-1 et P-2 attribués ; Q2 tranc
 | unit-web `mandat-x-e-remise` (2) : `isHandover(clé)`, jamais le libellé | 1 rouge | 2/2 |
 | e2e `tests/e2e/mandat-x-e.spec.ts` (a) : la ligne RS-1 du premier tableau porte action, Marie Martin, 18/12/2026 (lien posé action → réserve) ; plus de « Actions en cours » | — | vert |
 
-Les motifs des cellules vides sont génériques (libellé du type), sans accord deviné : « Aucun élément « Action » relié »,
+Les motifs des cellules vides sont génériques (libellé du type), sans accord deviné : « Aucun élément « Action » relié », *(Remplacés à la relance 2 par un seul motif neutre.)*
 « Élément « Action » relié non lu par votre compte ».
 
 ### Commandes et résultats (Linux, 2026-12-10)
@@ -260,3 +267,42 @@ Les motifs des cellules vides sont génériques (libellé du type), sans accord 
 - Seul le premier type d'action de `followTypes` est relié (inchangé). Les colonnes reliées sont proposées dans l'éditeur de
   correspondances pour toute liste, mais seulement vers les types d'action (titre, responsable, échéance).
 - Aucun contrat ni migration ; aucune feuille `.css` touchée.
+
+## Relance 2 (2026-12-11)
+
+Base `250b0291e`. Relecture de la coordination (moment C, « prête avec corrections », aucun bloquant).
+
+| # | Demande | Fait | Preuve |
+|---|---|---|---|
+| 1 | colonne reliée vers un champ « référence » : texte « réf. — titre » d'un élément peut-être illisible | colonnes reliées limitées à `title`, `ref`, `state` et aux champs non « référence » : absentes du catalogue (`relatableColumn`), refusées au contrôle, jamais résolues (cellule vide) | U « colonne reliée : jamais un champ « référence » » (rouge avant) ; M17 |
+| 2 | un seul motif neutre (comme D-267) | « Aucun élément « <type> » relié à reprendre » pour aucun lien comme pour un élément non lu ; plus de motif sur les droits ; essai de Lou et phrase du guide 08 ajustés | U génération (rouge avant), I Lou (rouge avant) ; M19 |
+| 3 | cas mixte, une action lisible et une non lue | seule la lisible est reprise, aucune absence signalée, rien de l'autre | U « cas mixte » : **vert dès l'écriture** (comportement déjà juste depuis la relance 1) ; M20 (filtre des droits retiré au service) rouge en intégration |
+| 4 | validation de `lien.<type>` alignée sur le catalogue | règle unique `relatableType` (autre type, trait `action`) pour le catalogue et le contrôle | U : `lien.decision.title` et `lien.reserve.title` refusés (rouge avant) ; M18 |
+| 5 | guide 04, garde de sortie | prouvée par l'e2e (b) : saisie commencée, « Ouvrir » → « Quitter sans enregistrer ? » ; « Continuer la saisie » garde le nom ; « Quitter sans enregistrer » ouvre le bilan. Phrase du guide inchangée | e2e `mandat-x-e` (b) |
+| 6 | cosmétique | titre et en-tête de `bao13-modeles-livrables.spec.ts` (« dix modèles ») ; section « Fichiers » à jour | — |
+
+`DataContext.related` rend toujours `unread` (compté par le service), mais il n'est plus montré ni employé pour un motif.
+
+### Commandes et résultats (Linux, 2026-12-11)
+
+- `npm run typecheck` : 0 erreur ; `lint:boundaries` : conformes ; `lint:overlaps` : aucun chevauchement.
+- Voisins : `npx vitest run tests/unit/{documents*,mandat-doc-b*,mandat-x-e*,mandat-suites-libelles*,bao13*,bao14*,guide*}
+  tests/unit-web tests/integration/{documents*,mandat-doc-b*,mandat-x-e*,mandat-suites-libelles*,bao13*,bao14*}` : 589 fichiers,
+  **6 001 réussis**, 0 échec.
+- `node scripts/build.mjs && PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/mandat-x-e.spec.ts
+  tests/e2e/bao13-modeles-livrables.spec.ts tests/e2e/mandat-doc-b3-livrables.spec.ts --trace off` : **8 réussis**.
+
+### Mutations (une à la fois, fichier restauré)
+
+| # | Mutation | Essai rouge |
+|---|---|---|
+| M17 | champ « référence » admis comme colonne reliée | U dossier (1) |
+| M18 | type relié sans trait « action » admis | U dossier (1) |
+| M19 | motif distinct quand l'élément relié n'est pas lu | U dossier (1), I Lou (1) |
+| M20 | éléments reliés non lus repris (cas mixte au service) | I Lou (1) |
+
+### Limites ajoutées
+
+- Lecture **successive** des projets clos dans le panneau des enseignements (un appel `documents.list` après l'autre) : avec beaucoup
+  de projets clos de la même méthode, l'encart peut mettre du temps à s'afficher.
+- Cas mixte : la cellule ne dit pas qu'une autre action reliée existe (choix neutre, point 2).
