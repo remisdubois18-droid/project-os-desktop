@@ -213,7 +213,9 @@ bloquante encore ouverte) dépendent de la méthode : voir [Conditions sur les �
 ## Proposer des actions et des décisions
 
 Sur un point, **Proposer une action ou une décision** ouvre un dialogue : nature (action ou décision), **Intitulé**,
-**Responsable**, **Échéance**. L’**Extrait source** reprend la note du point. Si l’intitulé ressemble à un élément
+**Responsable**, **Échéance**. Si la méthode du projet déclare un type d’exigence (rôle « exigences » de « Recette et
+qualité », d’office dans Cycle en V 2.3.0 et Agile à échéance fixe 1.3.0), le bouton devient **Proposer une action, une
+décision ou une exigence** et la nature **Exigence** s’ajoute, avec les champs de ce type. L’**Extrait source** reprend la note du point. Si l’intitulé ressemble à un élément
 existant, une alerte de doublon s’affiche (sans bloquer). **Enregistrer la proposition**.
 
 ![Dialogue de proposition](images/c02-proposition.webp)
