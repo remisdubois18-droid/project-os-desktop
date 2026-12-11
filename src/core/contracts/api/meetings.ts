@@ -419,7 +419,7 @@ export function meetingHoursOfRow(row: MeetingHoursColumns | undefined): Meeting
 export function meetingHoursLabel(h: MeetingHours | null | undefined, stationZone?: string): string {
   if (!h) return 'Journée entière';
   const f = (t: string) => t.replace(':', ' h ');
-  return `${f(h.start)} – ${f(h.end)}${stationZone !== undefined && stationZone !== h.timeZone ? ` (heure de ${h.timeZone})` : ''}`;
+  return `${f(h.start)} – ${f(h.end)}${stationZone !== undefined && stationZone !== h.timeZone ? ` (fuseau ${h.timeZone})` : ''}`;
 }
 
 /* ------------------------------------------------------------------ Notes privées (mandat D-288, r3-avant, RD-2g, D-299) */
