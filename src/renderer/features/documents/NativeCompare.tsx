@@ -41,10 +41,11 @@ function blockView(b: NativeBlock, whole: boolean, key?: number) {
     case 'field':
       return <p key={key}><strong>{b.label} :</strong> {isMarker(b) ? <span className="muted">(à compléter)</span> : b.text}</p>;
     case 'text':
-      if (!b.text && whole) return null;
+      // Paragraphe vide : omis dans une version entière (ligne vide du document), dit tel quand il est montré seul.
+      if (!b.text) return whole ? null : <p key={key}><span className="muted">(paragraphe vide)</span></p>;
       return (
         <p key={key} style={{ whiteSpace: 'pre-wrap' }}>
-          {b.spans.length ? b.spans.map((s, n) => (s.kind === 'strong' ? <strong key={n}>{s.text}</strong> : s.kind === 'em' ? <em key={n}>{s.text}</em> : s.kind === 'u' ? <u key={n}>{s.text}</u> : <span key={n}>{s.text}</span>)) : <span className="muted">(paragraphe vide)</span>}
+          {b.spans.map((s, n) => (s.kind === 'strong' ? <strong key={n}>{s.text}</strong> : s.kind === 'em' ? <em key={n}>{s.text}</em> : s.kind === 'u' ? <u key={n}>{s.text}</u> : <span key={n}>{s.text}</span>))}
         </p>
       );
     case 'table':

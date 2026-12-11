@@ -142,19 +142,23 @@ export function NativeMergePanel({ base, mine, theirs, mineEdit, note, writable,
   }, [merge]);
 
   const save = async () => {
-    if (!merge) return;
-    const result = nativeMergeEdits(merge, choices, mineEdit);
-    if ('missing' in result) return;
+    if (!merge || missing.length > 0) return;
     setNewer(null);
     setCopyRefusal(null);
     const fullNote = `Fusion d’un brouillon (à partir de la version ${base.version}) et de la version ${v}${note.trim() ? ` — ${note.trim()}` : ''}`.slice(0, 2000);
     // doc-h2 : la note de provenance est écrite par le service (« Fusion dans Project OS des versions A et B… ») ; seule la note
     // saisie est envoyée.
-    const request = saved
-      ? { documentId: theirs.documentId, baseVersion: saved.latest, sourceVersion: v, blocks: result.edits, merge: { other: saved.other, common: base.version }, ...(savedNote.trim() ? { note: savedNote.trim() } : {}) }
-      : { documentId: theirs.documentId, baseVersion: v, blocks: result.edits, note: fullNote };
     const done = await run(
-      () => call('documents.saveNativeVersion', request),
+      () => {
+        // natif-vues (CH-389) : la demande est construite dans `run` ; un bloc refusé par la demande (passage verrouillé sans rang,
+        // `draftEdit` ou `savedMergeEdit`) est dit à l'écran au lieu d'un rejet muet, et rien n'est écrit.
+        const result = nativeMergeEdits(merge, choices, mineEdit);
+        if ('missing' in result) throw new Error(`Reste ${result.missing.length} choix à faire : rien n’est choisi à votre place.`);
+        const request = saved
+          ? { documentId: theirs.documentId, baseVersion: saved.latest, sourceVersion: v, blocks: result.edits, merge: { other: saved.other, common: base.version }, ...(savedNote.trim() ? { note: savedNote.trim() } : {}) }
+          : { documentId: theirs.documentId, baseVersion: v, blocks: result.edits, note: fullNote };
+        return call('documents.saveNativeVersion', request);
+      },
       (r) =>
         saved
           ? `Version ${r.currentVersion} enregistrée : fusion des versions ${Math.min(v, saved.other)} et ${Math.max(v, saved.other)} (les versions précédentes sont conservées)`

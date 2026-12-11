@@ -14,6 +14,7 @@ import { describe, expect, it } from 'vitest';
 import type { NativeBlock, NativeDocument } from '../../src/core/contracts/api/documents';
 import { NativeBlockView, NativeReadView, NativeVersionsCompare } from '../../src/renderer/features/documents/NativeCompare';
 import { draftEdit, type DraftBlock } from '../../src/renderer/features/documents/NativeEditor';
+import { ToastProvider } from '../../src/renderer/components/toast';
 import * as mergePanel from '../../src/renderer/features/documents/NativeMergePanel';
 // Sources lues en texte par Vite (`?raw`) : le projet TypeScript de l'interface n'a pas les types de Node.
 import editorSource from '../../src/renderer/features/documents/NativeEditor.tsx?raw';
@@ -42,6 +43,25 @@ describe('natif-vues — une seule implémentation des vues de lecture et de com
       expect(text).not.toContain('compareNativeVersions');
       expect(text).toMatch(/from '\.\/NativeCompare'/);
     }
+  });
+
+  it('fusion : la demande est construite dans l’exécution gardée (`run`), un bloc refusé est dit à l’écran, jamais un rejet muet', () => {
+    const save = panelSource.slice(panelSource.indexOf('const save = async'), panelSource.indexOf('const headingId'));
+    expect(save.indexOf('nativeMergeEdits(')).toBeGreaterThan(save.indexOf('await run('));
+    expect(save.indexOf('await run(')).toBeGreaterThan(-1);
+  });
+
+  it('écran de fusion, sans rendu fourni : le bloc est lu par la vue partagée (titre en gras, passage verrouillé dit)', () => {
+    const base = doc(1, [{ kind: 'title', text: 'Procès-verbal de recette', links: [] }, para('Introduction.'), locked]);
+    const theirs = doc(2, [{ kind: 'title', text: 'Procès-verbal de recette', links: [] }, para('Introduction relue.'), locked]);
+    const mine = base.blocks.map((block, i) => ({ from: i, block }));
+    const panel = createElement(mergePanel.NativeMergePanel, { base, mine, theirs, mineEdit: () => ({ kind: 'keep' as const, from: 0 }), note: '', writable: false, onSaved: () => undefined, onCompareAgain: () => undefined, onCancel: () => undefined });
+    const html = renderToStaticMarkup(createElement(ToastProvider, null, panel));
+    expect(html).toContain('data-testid="native-merge"');
+    expect(html).toContain('<strong>Procès-verbal de recette</strong>');
+    expect(html).not.toMatch(/<h3/);
+    expect(html).toContain('Introduction relue.');
+    expect(html).toContain('Passage verrouillé</strong> (image ou objet) : gardé tel quel.');
   });
 
   it('la page du document lit encore les vues partagées par `NativeMergePanel` (même composant, pas une copie)', () => {
