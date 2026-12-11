@@ -220,6 +220,12 @@ function slotsOf(baseLength: number, mineFrom: readonly (number | null)[], their
   return out;
 }
 
+/** Rang de chaque ligne de `t` dans le tableau `b` (`null` : ligne ajoutée) : plus longue suite commune, puis proximité. */
+function alignRows(b: Extract<NativeBlock, { kind: 'table' }>, t: Extract<NativeBlock, { kind: 'table' }>): (number | null)[] {
+  const bodies = (x: typeof b) => x.rows.map((r) => JSON.stringify(r.cells));
+  return alignToBase(bodies(b), bodies(t), () => 'row', (side, i) => (side === 0 ? b.rows[i]! : t.rows[i]!).cells.join('\t'));
+}
+
 /** Fusion d'un tableau modifié des deux côtés : colonnes, puis lignes (ajouts, suppressions), puis cellules. */
 function mergeTable(
   id: string,
@@ -241,7 +247,7 @@ function mergeTable(
   const rowBody = (cells: readonly string[]) => JSON.stringify(cells);
   const bBodies = b.rows.map((r) => rowBody(r.cells));
   const tBodies = t.rows.map((r) => rowBody(r.cells));
-  const theirsFrom = alignToBase(bBodies, tBodies, () => 'row', (side, i) => (side === 0 ? b.rows[i]! : t.rows[i]!).cells.join('\t'));
+  const theirsFrom = alignRows(b, t);
   const rows: NativeMergeRow[] = [];
   const local: string[] = [];
   const mineRow = (i: number): NativeMergeRowChoice => ({ cells: [...m.rows[i]!.cells], theirs: null });
@@ -457,7 +463,7 @@ function compareRows(b: Extract<NativeBlock, { kind: 'table' }>, t: Extract<Nati
   const bodies = (x: typeof b) => x.rows.map((r) => JSON.stringify(r.cells));
   const bBodies = bodies(b);
   const tBodies = bodies(t);
-  const from = alignToBase(bBodies, tBodies, () => 'row', (side, i) => (side === 0 ? b.rows[i]! : t.rows[i]!).cells.join('\t'));
+  const from = alignRows(b, t);
   const rows: NativeCompareRow[] = [];
   for (const slot of slotsOf(b.rows.length, b.rows.map((_, i) => i), from)) {
     if (slot.gap) {
@@ -525,4 +531,58 @@ export function nativeMergeEdits(merge: NativeMerge, choices: NativeMergeChoices
     }
   }
   return { edits };
+}
+
+/**
+ * D-288, tranche doc-h2 (S15-b, reste) : une version **enregistrée** vue comme un côté de la fusion, à la place d'un brouillon.
+ * Chaque bloc est repéré dans la version commune par le même repérage que la version arrivée (`alignToBase`) ; les lignes d'un
+ * tableau apparié, dans le tableau commun (`alignRows`) ; un tableau ajouté n'a aucune ligne repérée.
+ */
+export function alignSavedVersion(common: readonly NativeBlock[], version: readonly NativeBlock[]): NativeMergeMine[] {
+  const from = alignToBase(common.map(bodyOf), version.map(bodyOf), (side, i) => familyOf(side === 0 ? common[i]! : version[i]!), (side, i) => textOf(side === 0 ? common[i]! : version[i]!));
+  return version.map((block, i): NativeMergeMine => {
+    const f = from[i]!;
+    if (block.kind !== 'table') return { from: f, block };
+    const c = f === null ? null : common[f]!;
+    return { from: f, block, rowsFrom: c?.kind === 'table' ? alignRows(c, block) : block.rows.map(() => null) };
+  });
+}
+
+/** Version lue en blocs, avec son numéro. */
+export interface NativeSavedSide {
+  version: number;
+  blocks: readonly NativeBlock[];
+}
+
+/**
+ * Fusion de deux versions enregistrées (doc-h2) : `kept` dit laquelle est gardée à l'octet (côté « version arrivée » de la règle,
+ * version de départ de l'enregistrement), `mine` l'autre, repérée dans la version commune ; `merge` : la règle unique
+ * (`mergeNativeVersions`). La plus récente est gardée ; si seule la plus ancienne ajoute, remplace ou retire un passage verrouillé
+ * (que Project OS ne sait pas recopier d'un fichier à l'autre), c'est elle qui est gardée. Les deux en touchent : `refusal` (rien
+ * n'est perdu ni deviné, la fusion se fait dans l'éditeur du poste).
+ */
+export type NativeSavedMerge = { kept: 'first' | 'second'; mine: NativeMergeMine[]; merge: NativeMerge } | { refusal: string };
+
+export function mergeSavedVersions(common: NativeSavedSide, first: NativeSavedSide, second: NativeSavedSide): NativeSavedMerge {
+  const a = alignSavedVersion(common.blocks, first.blocks);
+  const b = alignSavedVersion(common.blocks, second.blocks);
+  // Passage verrouillé ajouté, remplacé ou retiré par une version : seul le fichier de cette version porte ce changement (Project OS
+  // ne recopie jamais un passage verrouillé d'un fichier à l'autre) ; elle doit donc être celle gardée à l'octet.
+  const touchesLocked = (side: readonly NativeMergeMine[]) => {
+    if (side.some((m) => m.block.kind === 'locked' && (m.from === null || bodyOf(m.block) !== bodyOf(common.blocks[m.from]!)))) return true;
+    const kept = new Set(side.map((m) => m.from));
+    return common.blocks.some((c, i) => c.kind === 'locked' && !kept.has(i));
+  };
+  const [older, newer] = first.version <= second.version ? (['first', 'second'] as const) : (['second', 'first'] as const);
+  const sides = { first: a, second: b };
+  if (touchesLocked(a) && touchesLocked(b)) {
+    const [x, y] = [first.version, second.version].sort((m, n) => m - n);
+    return {
+      refusal: `Les versions ${x} et ${y} ajoutent, changent ou retirent chacune un passage que Project OS ne sait pas recopier d’un fichier à l’autre (image, mise en forme particulière, révision) : aucune fusion n’est proposée ici, pour que rien ne soit perdu en silence. Fusionnez ces deux versions dans l’éditeur du poste.`,
+    };
+  }
+  const kept = touchesLocked(sides[older]) ? older : newer;
+  const other = kept === 'first' ? 'second' : 'first';
+  const theirs = kept === 'first' ? first : second;
+  return { kept, mine: sides[other], merge: mergeNativeVersions(common.blocks, sides[other], theirs.blocks) };
 }
