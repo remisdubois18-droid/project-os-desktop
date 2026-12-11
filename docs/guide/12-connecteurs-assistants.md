@@ -312,6 +312,17 @@ l’application refuse de l’enregistrer et le dit, et **Tester** l’indique a
 
 ![Compte de messagerie : coffre indisponible, test refusé](images/m09-messagerie.webp)
 
+**Messagerie d’envoi seul (mandat D-288, tranche envois).** Pour envoyer par le relais de messagerie de votre organisation,
+sans boîte à lire, cochez **Envoi seul (relais de l’organisation, sans boîte à lire)** : les champs IMAP disparaissent ;
+indiquez le serveur, le port et la sécurité SMTP, l’adresse d’expéditeur et, si le relais en demande un, l’identifiant.
+Laissez l’identifiant vide pour un relais ouvert à ce poste : aucun mot de passe n’est alors demandé. **Tester** ne joint
+que le relais ; **Lire les derniers messages** n’est pas proposé. L’identification se fait en `AUTH PLAIN` quand le
+serveur la propose, sinon en `AUTH LOGIN` (relais qui n’offre que lui) ; un serveur qui ne propose ni l’une ni l’autre est
+refusé avec la liste de ce qu’il annonce. Les refus sont nommés : certificat du serveur non reconnu, identifiant ou mot de
+passe refusé, relais refusé pour une adresse (le serveur n’accepte pas d’acheminer le message : à voir avec le service
+informatique) ; dans tous ces cas, rien n’est remis. Essayé contre un relais simulé seulement, jamais contre un relais
+réel.
+
 Lire des messages pour en tirer des propositions est prouvé seulement par des tests d’intégration. Envoyer un message
 après accord est prouvé par des tests d’intégration et par des parcours à l’écran dans l’application assemblée, toujours
 contre un serveur simulé : ces écrans ne sont pas montrés ici.
@@ -327,6 +338,15 @@ La réunion doit être une réunion du projet de la messagerie. Limites : la lis
 la pièce (le Journal du projet, lui, garde son nom, sa version, son format et son empreinte, jamais son contenu) ; le même
 texte renvoyé dans la minute aux mêmes destinataires est refusé, même avec une autre pièce ; essayé contre un serveur
 simulé seulement.
+
+**Envois de la réunion (mandat D-288, tranche envois).** Sous les panneaux d’envoi, le bloc **Envois** de l’écran d’une
+réunion réunit en une seule liste tous les envois rattachés à la réunion, par la messagerie du projet comme par Outlook
+(courriels et invitations), du plus récent au plus ancien : date, voie, objet, auteur, destinataires, version du compte
+rendu jointe, et issue (**Envoyé**, **Échec** avec sa cause, ou **Issue inconnue** quand le message a pu être remis). Le
+panneau **Outlook** n’a plus sa propre liste. **Reprendre ces destinataires** recopie les destinataires d’un envoi dans
+les formulaires d’envoi ouverts de la réunion ; rien ne part sans l’aperçu exact et votre accord, et aucune adresse n’est
+gardée ailleurs que dans la trace de l’envoi (ni sur la fiche d’une personne, ni dans l’écran). Un envoi fait avant cette
+version par la messagerie du projet n’est pas rattaché à sa réunion et ne paraît pas dans ce bloc.
 
 **Texte prérempli (relance D-264, étape R-1).** Dans ce panneau comme dans le panneau **Outlook**, le champ **Texte**
 est prérempli d’une **phrase type, modifiable** : « Bonjour, Vous trouverez ci-joint le compte rendu de la réunion « … »

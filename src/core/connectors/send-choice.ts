@@ -9,7 +9,7 @@
 import { buildCommunicationContext } from '../communications/context';
 import { COMMUNICATION_VARIABLE_NAMES, type CommunicationContext, type CommunicationTemplate } from '../communications/model';
 import { renderCommunication, usedVariables } from '../communications/render';
-import type { M365Account, M365_MINUTES_FORMATS, MailAccount } from '../contracts/api/connectors';
+import type { M365Account, M365SendTrace, M365_MINUTES_FORMATS, MailAccount, MailSendTrace } from '../contracts/api/connectors';
 import { toIsoDate } from '../domain/dates';
 
 export type SendRouteKind = 'smtp' | 'outlook';
@@ -35,7 +35,16 @@ export const MAIL_RECIPIENTS_MAX = 50;
  * (`MailAccount`, mêmes conditions que le service de messagerie).
  */
 export function usableMailAccounts(accounts: readonly MailAccount[], projectId: string): MailAccount[] {
-  return accounts.filter((a) => a.projectId === projectId && a.archivedAt === null && a.smtp !== null && a.hasSecret);
+  return accounts.filter((a) => a.projectId === projectId && a.archivedAt === null && a.smtp !== null && (a.hasSecret || !mailNeedsSecret(a)));
+}
+
+/**
+ * Mandat D-288, tranche envois (L2bis-A7) : un compte a besoin d'un mot de passe au coffre s'il lit une boîte (IMAP) ou
+ * si son serveur d'envoi demande un identifiant. Seule une messagerie d'envoi seul vers un relais ouvert à ce poste
+ * (identifiant vide) s'en passe, comme l'envoi du service (`smtp.username ? secret : null`).
+ */
+export function mailNeedsSecret(a: { imap: object | null; smtp: { username: string } | null }): boolean {
+  return a.imap !== null || (a.smtp?.username ?? '') !== '';
 }
 
 /** Comptes Outlook utilisables : ceux du compte actif, connectés, ouverts au courriel (même filtre que le panneau « Outlook »). */
@@ -297,4 +306,64 @@ export function readableMessage(message: string): { subject: string | null; body
   const part = /(?:^|\r\n)Content-Type: text\/plain; charset=utf-8\r\nContent-Transfer-Encoding: base64\r\n(?:X-Mailer: [^\r\n]*\r\n)?\r\n([A-Za-z0-9+/=\r\n]*?)(?:\r\n)?(?:--|$)/.exec(message);
   const text = part ? decodeBase64Utf8(part[1]!) : null;
   return { subject, body: text === null ? null : text.replace(/\r\n/g, '\n') };
+}
+
+/* ------------------------------------------------------------------ Envois de la réunion (mandat D-288, tranche envois) */
+
+/**
+ * Préfixe des échecs dont l'issue est inconnue (le texte est parti, la réponse finale manque) : **seule copie**, reprise
+ * par le client SMTP (`backend/modules/connectors/mail-wire.ts`) et lue par la liste des envois.
+ */
+export const OUTCOME_UNKNOWN = 'Issue inconnue';
+
+/** Un envoi de la réunion, quelle que soit la voie (L2bis-E7) : jamais le texte, seulement ce que gardent les traces. */
+export interface MeetingSend {
+  id: string;
+  route: SendRouteKind;
+  kind: 'mail' | 'invitation';
+  at: string;
+  by: string;
+  /** Voie lisible : « Messagerie du projet — <compte> » ou « Outlook ». */
+  via: string;
+  recipients: string[];
+  subject: string;
+  outcome: 'sent' | 'failed';
+  error: string | null;
+  /** Nom de la pièce jointe, `null` sans pièce. */
+  attachment: string | null;
+  /** Version du compte rendu envoyée (lue dans le nom de la pièce), `null` sans pièce. */
+  minutesVersion: number | null;
+}
+
+/**
+ * Version du compte rendu d'une pièce jointe, lue dans son nom : `CR-<référence>-v<n>.<ext>` (export simple, seul joint
+ * aujourd'hui) ou `CR-<référence>-v<n>-<modèle>-m<k>-<empreinte>.<ext>` (avec un modèle), noms fixés par
+ * `meetings.exportMinutes` (`minutes-export.ts`). Les traces ne gardent pas la version à part ; `null` si le nom ne suit
+ * pas cette forme.
+ */
+export function minutesVersionOf(fileName: string | null | undefined): number | null {
+  // Export simple d'abord (version juste avant l'extension), puis le nom avec un modèle (version avant le nom du modèle ;
+  // limite : une référence qui contient elle-même `-v<n>-` serait mal lue sous cette forme).
+  const m = fileName ? (/^CR-.+-v(\d+)\.[A-Za-z0-9]+$/.exec(fileName) ?? /^CR-.+?-v(\d+)-.+-m\d+-[^-]+\.[A-Za-z0-9]+$/.exec(fileName)) : null;
+  return m ? Number(m[1]) : null;
+}
+
+/**
+ * Liste unique des envois d'une réunion : traces de la messagerie du projet (par compte) et d'Outlook, de la plus récente
+ * à la plus ancienne (identifiant décroissant à heure égale). Seules les traces rattachées à `meetingId` sont gardées.
+ */
+export function meetingSends(meetingId: string, mail: readonly { account: { id: string; label: string }; sends: readonly MailSendTrace[] }[], outlook: readonly M365SendTrace[]): MeetingSend[] {
+  const common = (t: MailSendTrace) => ({ id: t.id, at: t.at, by: t.by, recipients: [...t.recipients], subject: t.subject, outcome: t.outcome, error: t.error, attachment: t.attachment?.fileName ?? null, minutesVersion: minutesVersionOf(t.attachment?.fileName) });
+  const rows: MeetingSend[] = [
+    ...mail.flatMap(({ account, sends }) => sends.filter((t) => t.meetingId === meetingId).map((t): MeetingSend => ({ ...common(t), route: 'smtp', kind: 'mail', via: `Messagerie du projet — ${account.label}` }))),
+    ...outlook.filter((t) => t.meetingId === meetingId).map((t): MeetingSend => ({ ...common(t), route: 'outlook', kind: t.kind, via: 'Outlook' })),
+  ];
+  return rows.sort((x, y) => (x.at === y.at ? (x.id < y.id ? 1 : x.id > y.id ? -1 : 0) : x.at < y.at ? 1 : -1));
+}
+
+/** Issue lisible d'un envoi : « envoyé », « échec : <cause> », ou issue inconnue (le message a pu être remis). */
+export function sendOutcomeLabel(s: Pick<MeetingSend, 'outcome' | 'error'>): string {
+  if (s.outcome === 'sent') return 'envoyé';
+  if ((s.error ?? '').startsWith(OUTCOME_UNKNOWN)) return `issue inconnue (le message a pu être remis) : ${s.error}`;
+  return `échec : ${s.error ?? 'cause non gardée'}`;
 }
