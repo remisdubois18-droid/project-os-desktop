@@ -233,11 +233,16 @@ export interface MinutesDraft {
    * correction ne le change pas. `changes` dit en mots ce qui a changé depuis (vide : rien).
    */
   dayState?: MinutesDayState | undefined;
+  /**
+   * Mandat D-288, suites-cr (relance 2, D-311) : éléments liés dont l'état au jour de la réunion n'a pas pu être reconstitué
+   * depuis leur historique (historique absent ou incomplet, élément créé après ce jour), en phrases ; absent s'il n'y en a pas.
+   */
+  dayGaps?: string[] | undefined;
 }
 
 /** Mandat D-288, suites-cr (D-310 Q8) : état des éléments liés gardé par le compte rendu, et ce qui a changé depuis. */
 export interface MinutesDayState {
-  /** Moment où l'état a été relevé : publication de la version 1, ou reprise à la demande (`retaken`). */
+  /** Moment où l'état a été fixé : publication de la version 1 (état reconstitué au jour de la réunion), ou reprise à la demande (`retaken`). */
   since: Timestamp;
   /** Vrai si la personne a repris l'état d'aujourd'hui en régénérant, après la version 1. */
   retaken: boolean;

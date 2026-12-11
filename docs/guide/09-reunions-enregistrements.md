@@ -259,9 +259,11 @@ correction** obligatoire ; la version 1 reste intacte et consultable (toutes les
 listées sous « Versions publiées »). L’application indique quelles sections changeront avant la publication, et refuse de
 publier s’il n’y a aucune différence.
 
-Une fois la version 1 publiée, le compte rendu **garde l’état des éléments liés relevé ce jour-là** : corriger une coquille ne
-change pas les réserves qu’il dit ouvertes, et la version 2 se publie sans régénérer. Si l’état a changé depuis, un encadré
-vous le dit. Pour reprendre l’état d’aujourd’hui, cochez **Reprendre l’état d’aujourd’hui des éléments liés** en régénérant ;
+Le compte rendu dit **l’état des éléments liés au jour de la réunion**, retrouvé dans leur historique : publié trois jours
+plus tard, il dit encore ouverte une réserve levée le lendemain. Si l’historique d’un élément ne permet pas de retrouver cet
+état (élément plus ancien que l’historique, ou créé après la réunion), rien n’est deviné : son état actuel est repris et un
+encadré le dit. Une fois la version 1 publiée, cet état est gardé : corriger une coquille ne change pas les réserves qu’il
+dit ouvertes, et la version 2 se publie sans régénérer. Si l’état a changé depuis la réunion, un encadré vous le dit. Pour reprendre l’état d’aujourd’hui, cochez **Reprendre l’état d’aujourd’hui des éléments liés** en régénérant ;
 l’encadré dit alors « repris à votre demande le … ». Quand une réserve inscrite à l’ordre du jour est levée pendant la
 réunion, le brouillon propose une ligne « Réserve … levée le … » sous le point : gardez-la, corrigez-la ou supprimez-la.
 

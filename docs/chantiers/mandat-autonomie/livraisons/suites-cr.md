@@ -38,11 +38,10 @@
   tenue sur ce poste à ce moment-là, le même jour (journal de séance, `meeting_session_log`, propre au poste) ; sinon **aucune ligne**
   (« dans le doute »). Ordre lu sur l'heure d'origine des événements (`at`, puis le rang à heure
   égale), jamais le rang local seul (relecture, point 4). Lu de l'historique (`events`), rien de stocké.
-- **« Jour de la réunion » (Q8)** : l'état relevé est celui de la **publication de la version 1** (ou de la reprise demandée) (texte de la dernière génération,
-  à jour par construction puisque la publication refuse un brouillon périmé). **Limite** : un compte rendu publié pour la première fois
-  après une levée faite à une réunion suivante reprend l'état de ce jour-là, pas celui de la réunion (relecture, point 3). Reconstituer
-  l'état à la date de la réunion depuis l'historique serait possible (titres, champs et états), plus lourd ; non fait. Question
-  Q-SCR-1 posée au propriétaire par la coordination ; choix actuel gardé en attendant.
+- **« Jour de la réunion » (Q8, D-311)** : décision du propriétaire (Q-SCR-1, carte Q11, « Reconstitué au jour de la réunion »),
+  appliquée en relance 2 : tant que la version 1 n'est pas publiée, les sections « éléments » lisent l'état de chaque élément à la
+  **fin du jour de la réunion** (minuit suivant, fuseau du poste), reconstitué depuis son historique ; la version 1 fixe ce texte.
+  Rien n'est deviné : historique absent, trou ou élément créé après ce jour → état actuel, dit en mots dans l'encadré.
 - Après la version 1, l'empreinte de la source n'inclut plus l'état des objets des sections « éléments » ni les levées proposées
   (renommer ou supprimer l'élément levé ne force pas à régénérer). Les autres données (notes, participants, propositions, titres des
   points) rendent toujours le brouillon périmé, comme avant.
@@ -151,8 +150,7 @@ hors attribution ; lecteur aux droits limités ; contrôle de l'export réel de 
 
 ## Points ouverts
 
-- Q-SCR-1 (limite) : faut-il reconstituer l'état « du jour de la réunion » depuis l'historique quand le compte rendu est publié pour la
-  première fois après des changements ? Recommandation : non pour la V1 (publication rapide après la réunion, cas courant).
+- Q-SCR-1 : tranchée par le propriétaire (D-311, « Reconstitué au jour de la réunion ») ; faite en relance 2.
 
 ## Relance 1 (moment C de la coordination, 2026-12-11)
 
@@ -163,7 +161,7 @@ hors attribution ; lecteur aux droits limités ; contrôle de l'export réel de 
 3. **V3** : essai (V3 garde l'état de la V1 ; l'état gardé et son moment ne changent pas).
 4. **Export anonymisé réel** : essai `backup.exportData` en clair puis anonymisé.
 5. `AddParticipants.tsx` : `setTimeout` retiré ; zone d'annonce permanente gardée.
-6. Q-SCR-1 : non reposée ; choix actuel gardé.
+6. Q-SCR-1 : non reposée ; choix actuel gardé (puis tranchée, voir relance 2).
 
 Recette rejouée après la relance : intégration et unitaires voisins (`mandat-envois*`, `mandat-heures*`, `mandat-r1-*`, `meetings*`,
 `sav-anon*`, `mandat-suites-cr`, `essai-seance-reserve`, `scr-a3-minutes-items`, `mandat-r2-*`, `mandat-anon-v2`,
@@ -171,3 +169,35 @@ Recette rejouée après la relance : intégration et unitaires voisins (`mandat-
 `mandat-r1-regen-ecrans`, `minutes-motif`) : **52 fichiers verts, 636 essais** ; un seul rouge attendu, `migrations-frozen`
 (complétude, empreinte ci-dessus). e2e un par un : `mandat-suites-cr` 1, `mandat-l2bis-tablettes` 1 et les 11 voisins (22 essais) :
 **tous verts**. `npm run typecheck` vert, `lint:boundaries` conformes, `lint:overlaps` aucun chevauchement.
+
+## Relance 2 (D-311, 2026-12-11)
+
+Base : `claude/mandat-autonomie-cp` à be3ad3ee1 (fusionnée). **Aucune migration modifiée** (empreinte meetings.0011 inchangée).
+
+1. **État reconstitué au jour de la réunion** (`service.ts` : `meetingDayEnd`, `stateAtDayEnd`, `itemsAtMeetingDay`, appelés par
+   `minutesInput`) : une fois le jour de la réunion passé et tant qu'aucun état n'est gardé, chaque élément lié prend l'état où le
+   mène son historique (état de création de l'événement `created`, puis chaque changement d'état, ordre `at` puis rang) à la fin de
+   ce jour. Réunion sans date, ou jour pas encore fini : état actuel (identique). Le brouillon reste à jour quand le jour passe
+   (empreinte calculée sur l'état reconstitué) ; une levée le lendemain ne force pas la régénération.
+2. **Rien n'est deviné** : pas d'événement de création, changement qui ne part pas de l'état connu, chaîne qui n'aboutit pas à l'état
+   actuel, ou élément créé après ce jour → état actuel gardé, et `MinutesDraft.dayGaps` (phrases) affiché dans un encadré
+   (`data-day-gaps`, `MinutesPanel.tsx`). Après la version 1, la phrase dit « le compte rendu garde l'état connu lors de la rédaction
+   de la version 1 » ; rien après une reprise demandée.
+3. Inchangé : case « Reprendre l'état d'aujourd'hui », V2 publiable sans régénérer, encadré des changements (texte : « reconstitué
+   depuis leur historique, fixé à la publication de la version 1 le … »). Guide 09 mis à jour (paragraphe du compte rendu).
+4. **Essais** (`tests/integration/mandat-suites-cr.test.ts`, 3 nouveaux, horloge simulée) : V1 publiée le 4 pour une réunion du 1er,
+   réserve levée le 2 → « RS-1 … état : Ouverte » dans la V1, brouillon non périmé, changement dit en mots ; levée le soir même →
+   comptée ; historique absent, troué (deux formes) → état actuel et phrases exactes. **Mutations**, chacune rouge : borne de fin du
+   jour ignorée (2 rouges) ; contrôle « le changement part de l'état connu » retiré (1) ; contrôle « aboutit à l'état actuel » retiré
+   (1) ; élément sans création deviné (1).
+
+Recette : intégration `mandat-suites-cr` 14/14 ; groupe voisin vitest (146 fichiers réunions, compte rendu, anonymisation, envois,
+heures, migrations) **1 529 essais verts** (migrations-frozen vert désormais) ; e2e `mandat-suites-cr` et `mandat-l2bis-tablettes`
+verts, 11 e2e voisins (22 essais) verts ; `typecheck` vert, `lint:boundaries` conformes, `lint:overlaps` aucun chevauchement.
+
+Fichiers : `src/backend/modules/meetings/service.ts`, `src/core/contracts/api/meetings.ts` (champ facultatif `dayGaps`),
+`src/renderer/features/meetings/MinutesPanel.tsx`, `tests/integration/mandat-suites-cr.test.ts`, `docs/guide/09-reunions-enregistrements.md`
+(hors attribution, phrase écrite par la coordination à l'intégration), cette note. Limite : l'encadré `data-day-gaps` n'a pas d'e2e
+(un élément sans historique ne se fabrique pas par l'interface) ; il est couvert par l'essai d'intégration. `docs/DECISIONS.md` (D-311)
+laissé à la coordination.
+

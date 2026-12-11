@@ -1644,6 +1644,70 @@ export class MeetingService {
   }
 
   /**
+   * Mandat D-288, suites-cr (relance 2, D-311) : fin du jour de la réunion (minuit suivant, fuseau du poste), si ce jour est
+   * passé ; `null` sans date ou tant que le jour n'est pas fini (l'état actuel est alors celui du jour).
+   */
+  private meetingDayEnd(c: MeetingContext): string | null {
+    const day = meetingDate(c.def, c.meeting)?.slice(0, 10);
+    const m = day ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(day) : null;
+    if (!m) return null;
+    const end = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + 1).toISOString();
+    return end <= this.s.now() ? end : null;
+  }
+
+  /**
+   * Mandat D-288, suites-cr (relance 2, D-311) : état d'un élément à la fin du jour de la réunion, reconstitué depuis son
+   * historique (état de création, puis chaque changement d'état, dans l'ordre des heures d'origine). Rien n'est deviné :
+   * historique absent (élément antérieur à l'historique), trou (un changement ne part pas de l'état connu, ou la chaîne
+   * n'aboutit pas à l'état actuel) ou élément créé après ce jour → `gap`, l'appelant garde l'état actuel et le dit.
+   */
+  private stateAtDayEnd(item: Item, end: string): { state: string | null } | { gap: 'history' | 'after' } {
+    const events = this.s.db.all<{ at: string; action: string; changes: string; data: string | null }>('SELECT at, action, changes, data FROM events WHERE entity_id = ? ORDER BY at, seq', item.id);
+    const created = events.find((e) => e.action === 'created');
+    if (!created) return { gap: 'history' };
+    if (created.at >= end) return { gap: 'after' };
+    const initial = parseJson<{ state?: unknown }>(created.data ?? '{}', {}).state;
+    let running: string | null = typeof initial === 'string' ? initial : null;
+    let atEnd = running;
+    for (const e of events) {
+      if (e === created) continue;
+      const change = parseJson<{ field: string; before?: unknown; after?: unknown }[]>(e.changes, []).find((ch) => ch.field === 'state');
+      if (!change) continue;
+      if ((change.before ?? null) !== running || e.at < created.at) return { gap: 'history' };
+      running = typeof change.after === 'string' ? change.after : null;
+      if (e.at < end) atEnd = running;
+    }
+    if (running !== item.state) return { gap: 'history' };
+    return { state: atEnd };
+  }
+
+  /**
+   * Mandat D-288, suites-cr (relance 2, D-311) : objets des sections « éléments » avec leur état au jour de la réunion, une
+   * fois ce jour passé, et les éléments dont l'historique ne permet pas de le retrouver (état actuel gardé) ; `null` sans
+   * reconstitution (pas de date, jour en cours ou à venir).
+   */
+  private itemsAtMeetingDay(c: MeetingContext, live: Map<string, Item[]>): { sectionItems: Map<string, Item[]>; gaps: { item: Item; why: 'history' | 'after' }[] } | null {
+    const end = this.meetingDayEnd(c);
+    if (!end) return null;
+    const gaps = new Map<string, { item: Item; why: 'history' | 'after' }>();
+    const sectionItems = new Map<string, Item[]>();
+    for (const [key, items] of live) {
+      sectionItems.set(
+        key,
+        items.map((item) => {
+          const at = this.stateAtDayEnd(item, end);
+          if ('gap' in at) {
+            gaps.set(item.id, { item, why: at.gap });
+            return item;
+          }
+          return at.state === item.state ? item : { ...item, state: at.state };
+        }),
+      );
+    }
+    return { sectionItems, gaps: [...gaps.values()].sort((a, b) => a.item.ref.localeCompare(b.item.ref, 'fr', { numeric: true })) };
+  }
+
+  /**
    * Mandat D-288, suites-cr (D-310 Q8) : texte des sections « éléments » gardé par le compte rendu, par clé (relevé à la
    * version 1, ou repris à la demande en régénérant) ; `null` avant la première publication.
    */
@@ -1671,6 +1735,10 @@ export class MeetingService {
     }
     const lifts = this.agendaLifts(c);
     const dayItems = this.dayItems(meetingId);
+    // Mandat D-288, suites-cr (relance 2, D-311) : avant la version 1, les sections « éléments » lisent l'état reconstitué au
+    // jour de la réunion (jamais celui du moment de la publication) ; après, l'état gardé (`dayItems`) les remplace.
+    const live = this.linkedItemsBySection(c, meetingType);
+    const sectionItems = dayItems ? live : (this.itemsAtMeetingDay(c, live)?.sectionItems ?? live);
     return {
       method: c.def,
       meetingType,
@@ -1680,7 +1748,7 @@ export class MeetingService {
       generalNotes,
       proposals,
       resultItems,
-      sectionItems: this.linkedItemsBySection(c, meetingType),
+      sectionItems,
       mode: state.effective.mode,
       spoken: state.effective.mode === 'transcription' ? (state.source ?? undefined) : undefined,
       // Mandat D-288, rd-4g (relance 2) : résumé par une IA d'une transcription partielle : le compte rendu le dit dans ses notes,
@@ -1964,7 +2032,22 @@ export class MeetingService {
     const draft = this.draft(meetingId);
     if (!draft) return null;
     const dayState = this.dayState(c, meetingId);
-    return { ...draft, sourceChanged: this.draftSourceChanged(c, draft), ...(dayState ? { dayState } : {}) };
+    const dayGaps = dayState?.retaken ? [] : this.dayGaps(c, !!dayState);
+    return { ...draft, sourceChanged: this.draftSourceChanged(c, draft), ...(dayState ? { dayState } : {}), ...(dayGaps.length ? { dayGaps } : {}) };
+  }
+
+  /**
+   * Mandat D-288, suites-cr (relance 2, D-311) : éléments dont l'état au jour de la réunion n'a pas pu être reconstitué, en
+   * phrases (rien n'est deviné : l'état actuel est repris, ou celui gardé à la version 1).
+   */
+  private dayGaps(c: MeetingContext, kept: boolean): string[] {
+    const rebuilt = this.itemsAtMeetingDay(c, this.linkedItemsBySection(c, this.meetingTypeFor(c)));
+    if (!rebuilt) return [];
+    return rebuilt.gaps.map(({ item, why }) => {
+      const label = findWorkflow(c.def, item.typeKey)?.states.find((st) => st.key === item.state)?.label ?? item.state ?? 'sans état';
+      const head = why === 'after' ? `${item.ref} « ${item.title} » a été créé après le jour de la réunion` : `${item.ref} « ${item.title} » : son historique ne permet pas de retrouver son état au jour de la réunion`;
+      return `${head} ; ${kept ? 'le compte rendu garde l’état connu lors de la rédaction de la version 1' : `son état actuel est repris (${label})`}.`;
+    });
   }
 
   /**

@@ -150,7 +150,7 @@ function DraftEditor({ detail, draft }: { detail: MeetingDetail; draft: MinutesD
         <div className="small meetings-day-state" role="note" data-day-state={draft.dayState.changes.length > 0 ? 'changed' : 'same'}>
           {draft.dayState.retaken
             ? `Ce compte rendu garde l’état des éléments liés repris à votre demande le ${formatDateTime(draft.dayState.since)} : une correction ne le change pas.`
-            : `Ce compte rendu garde l’état des éléments liés au jour de la réunion (relevé à la publication de la version 1, le ${formatDateTime(draft.dayState.since)}) : une correction ne le change pas.`}{' '}
+            : `Ce compte rendu garde l’état des éléments liés au jour de la réunion (reconstitué depuis leur historique, fixé à la publication de la version 1 le ${formatDateTime(draft.dayState.since)}) : une correction ne le change pas.`}{' '}
           {draft.dayState.changes.length === 0 ? (
             'Rien n’a changé depuis.'
           ) : (
@@ -163,6 +163,17 @@ function DraftEditor({ detail, draft }: { detail: MeetingDetail; draft: MinutesD
               </ul>
             </>
           )}
+        </div>
+      )}
+      {/* Mandat D-288, suites-cr (relance 2, D-311) : rien n'est deviné ; un élément dont l'état du jour n'a pas pu être reconstitué est dit. */}
+      {draft.dayGaps && draft.dayGaps.length > 0 && (
+        <div className="small meetings-day-state" role="note" data-day-gaps>
+          L’état de ces éléments liés au jour de la réunion n’a pas pu être reconstitué :
+          <ul>
+            {draft.dayGaps.map((g) => (
+              <li key={g}>{g}</li>
+            ))}
+          </ul>
         </div>
       )}
       {recovered && editable && (
