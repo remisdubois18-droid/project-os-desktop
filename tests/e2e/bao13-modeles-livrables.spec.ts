@@ -1,5 +1,5 @@
 /**
- * BAO-13 — parcours réel sur le produit construit : les neuf modèles fournis (deux ajoutés par MANDAT-AUTONOMIE Doc-B1) sont visibles, l'aperçu de la note de
+ * BAO-13 — parcours réel sur le produit construit : les dix modèles fournis (deux ajoutés par MANDAT-AUTONOMIE Doc-B1, un par x-e) sont visibles, l'aperçu de la note de
  * cadrage, « Ajouter à mes modèles », « Choisir la méthode » sur une méthode fournie qui a le type Document (cycle hybride
  * 1.1.0, vue « Registre des documents » : demande 3 de METHODES-BIBLIOTHEQUE-REGISTRE-DOCUMENTS), « Relier automatiquement
  * les champs de même nom » (liaison par le nom, par l'écran), génération dans un projet : version 1 et compte rendu qui
@@ -26,7 +26,7 @@ async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   );
 }
 
-test('modèles de livrables : neuf modèles, aperçu, ajout, méthode, génération avec valeurs absentes signalées', async () => {
+test('modèles de livrables : dix modèles, aperçu, ajout, méthode, génération avec valeurs absentes signalées', async () => {
   const s = sandbox();
   const { app, page } = await launch(s);
   await page.getByLabel('Nom de l’espace').fill('Espace livrables');
