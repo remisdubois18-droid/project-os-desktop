@@ -53,7 +53,7 @@ export type CaptureMimeType = (typeof CAPTURE_MIME_TYPES)[number];
 /**
  * Source du son d'une capture (mandat D-288, tranche rd-0e ; RD-0e), choisie avant le démarrage : le micro seul, ou le
  * micro et le son du poste (voix entendues dans le casque pendant une visio tenue dans l'outil d'un autre), mêlés en une
- * seule piste. Le son du poste n'existe que sous Windows et macOS 14.2 et plus.
+ * seule piste. Le son du poste n'existe que sous Windows ; macOS à vérifier.
  */
 export const CAPTURE_AUDIO_SOURCES = ['microphone', 'microphone+system'] as const;
 export type CaptureAudioSource = (typeof CAPTURE_AUDIO_SOURCES)[number];
