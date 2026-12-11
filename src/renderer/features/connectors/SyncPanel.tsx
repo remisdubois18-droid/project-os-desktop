@@ -31,6 +31,7 @@ import { Badge, Button, ErrorBanner, Spinner } from '../../components/ui';
 import { SOURCE_MASTER_LABEL, SOURCE_RESOLUTION_LABELS, SYNC_DECISION_LABELS, SYNC_DIRECTION_LABELS, SYNC_MASTER_LABELS, SOURCE_ROW_KIND_LABELS, SYNC_RESOLUTION_LABELS, SYNC_ROW_KIND_LABELS, SYNC_STATUS_LABELS, SYNC_STATUS_TONES } from './labels';
 import { nothingToDoMessage } from './pending-rows';
 import { CountsList } from './SyncHistory';
+import { failureCause, failureCauseText } from '../../../core/connectors/failure-cause';
 import { TeamNotice } from './TeamNotice';
 import { plural } from '../../components/text';
 
@@ -225,6 +226,7 @@ export function SyncPanel({ connection, onClose }: { connection: ConnectorSummar
             </label>
           )}
           <ErrorBanner error={applyError} title="La synchronisation n’a pas été appliquée" />
+          {applyError && <ApplyCause error={applyError} />}
           <div className="connectors-actions">
             <Button variant="primary" disabled={blocked || loading} onClick={() => void apply()}>
               Appliquer la synchronisation
@@ -588,5 +590,22 @@ function ValueMappingsEditor({ analysis, onSaved, onError }: { analysis: Connect
         </table>
       )}
     </fieldset>
+  );
+}
+
+/**
+ * Cause classée d'un « Appliquer » refusé (S35-c, mandat D-288 x-c-connecteurs) : en mots, temporaire ou non ; rien n'est
+ * dit d'une erreur non reconnue (le bandeau d'erreur montre déjà son texte exact).
+ */
+function ApplyCause({ error }: { error: ApiError }) {
+  // Chaque problème est classé à part ; la cause n'est dite que si tous les problèmes reconnus en donnent une seule.
+  const issues = Array.isArray(error.details) ? (error.details as { message?: unknown }[]).map((i) => (typeof i?.message === 'string' ? i.message : '')).filter(Boolean) : [];
+  const causes = (issues.length ? issues : [error.message]).map((m) => failureCause(m, error.code)).filter((c) => c.kind !== 'unknown');
+  const cause = causes[0];
+  if (!cause || causes.some((c) => c.kind !== cause.kind || c.transient !== cause.transient)) return null;
+  return (
+    <p className="connectors-error" data-testid="apply-cause">
+      {failureCauseText(cause)}
+    </p>
   );
 }

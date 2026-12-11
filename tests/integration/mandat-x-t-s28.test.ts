@@ -5,12 +5,13 @@
  * Situation : une réserve RS-1 est suivie par une action A-1 (lien simple, comme « Suivre ces réserves »). Le support ouvre dans GLPI
  * le ticket 312 sous le même titre. Le chef de projet importe l'export CSV de la recherche de tickets :
  * 1. premier export : le ticket 312 est rapproché de A-1 (même titre), son statut est repris ; aucun doublon ; le lien reste ;
- * 2. second export : le ticket a été renommé dans GLPI puis résolu. Attendu par la situation : retrouvé par son numéro, sans doublon.
- *    Constaté : non reconnu, un second élément est créé ; l'essai épingle ce comportement (écart constaté, classe b, question 1 de la
- *    note x-t-essais). Un ticket créé par l'import, lui, est retrouvé par son numéro ;
+ * 2. second export : le ticket a été renommé dans GLPI puis résolu : retrouvé par son numéro, sans doublon (numéro retenu au
+ *    rapprochement par titre, x-c-connecteurs CH-388 ; écart 1 de x-t-essais). Un ticket créé par l'import est retrouvé de même ;
  * 3. panne (donnée manquante) : un export sans le ticket 312 ne supprime ni ne change A-1, le lien reste.
  */
-import { join } from 'node:path';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { isAbsolute, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { ImportPreview } from '../../src/core/contracts/api/imports';
@@ -41,7 +42,7 @@ afterEach(() => env.cleanup());
 
 /** Import par le profil GLPI, comme l'assistant : aperçu, profil appliqué aux en-têtes, aperçu, exécution confirmée. */
 async function importGlpi(file: string): Promise<ImportPreview> {
-  const sourcePath = join(FIX, file);
+  const sourcePath = isAbsolute(file) ? file : join(FIX, file);
   const first = await app.call('imports.preview', { target: { projectId }, sourcePath, typeKey: 'action' });
   const applied = applyToolProfile(GLPI, first.columns.map((c) => c.header), first.targets);
   const settings = { mapping: applied.mapping, valueMappings: applied.valueMappings, externalSource: applied.source };
@@ -49,6 +50,14 @@ async function importGlpi(file: string): Promise<ImportPreview> {
   expect(preview.problems).toEqual([]);
   await app.call('imports.execute', { target: { projectId }, sourcePath, typeKey: 'action', settings, fingerprint: preview.fingerprint });
   return preview;
+}
+
+/** Aperçu seul (rien n'est importé), avec le profil GLPI. */
+async function previewGlpi(file: string): Promise<ImportPreview> {
+  const sourcePath = join(FIX, file);
+  const first = await app.call('imports.preview', { target: { projectId }, sourcePath, typeKey: 'action' });
+  const applied = applyToolProfile(GLPI, first.columns.map((c) => c.header), first.targets);
+  return app.call('imports.preview', { target: { projectId }, sourcePath, typeKey: 'action', settings: { mapping: applied.mapping, valueMappings: applied.valueMappings, externalSource: applied.source } });
 }
 
 const actions = async () => (await app.call('items.list', { projectId, typeKeys: ['action'] })).filter((i) => !i.deletedAt);
@@ -66,21 +75,35 @@ describe('S28 — réserve suivie par un ticket GLPI repris en CSV', () => {
     expect(await linkedToReserve()).toEqual([action.id]);
   });
 
-  // ÉCART CONSTATÉ (classe b, à décider) : le rapprochement par titre (premier export) n'inscrit pas le numéro du ticket sur l'action
-  // créée à la main : seule une provenance `import` porte une clé externe (`entities.ts`, limite écrite de CONN-S1b, point ouvert 2) ;
-  // `plan.ts` ne cherche les numéros que là. Renommé dans GLPI, le ticket n'est plus reconnu : un second élément est créé. L'essai
-  // épingle le comportement d'aujourd'hui ; il changera avec la décision (note x-t-essais, « Passages » et « Questions »).
-  it('second export, ticket renommé dans GLPI puis résolu : aujourd’hui, non reconnu, un doublon est créé (écart constaté)', async () => {
+  // Écart 1 de x-t-essais, corrigé par x-c-connecteurs (CH-388) selon le choix provisoire de la coordination : après un
+  // rapprochement par le titre, Project OS retient le numéro du ticket (résultat de la ligne du lot) ; renommé dans GLPI, le
+  // ticket est retrouvé par son numéro, sans doublon ; son statut est repris, le titre suit celui de l'outil.
+  it('second export, ticket renommé dans GLPI puis résolu : retrouvé par son numéro, sans doublon', async () => {
     await importGlpi('glpi-s28-1.csv');
     const preview = await importGlpi('glpi-s28-2.csv');
     const r312 = preview.rows.find((r) => r.line === 2)!;
-    expect(r312.status).toBe('create');
-    expect(r312.match).toBeNull();
+    expect(r312.match).toMatchObject({ itemId: action.id, by: 'external' });
+    expect(r312.status).toBe('update');
     const list = await actions();
-    expect(list).toHaveLength(3);
-    expect(list.find((i) => i.id === action.id)).toMatchObject({ state: 'en_cours', title: 'Raccorder l’imprimante du hall' });
-    expect(list.filter((i) => i.origin.kind === 'import' && i.origin.externalKey === '312')).toHaveLength(1);
+    expect(list).toHaveLength(2);
+    expect(list.find((i) => i.id === action.id)).toMatchObject({ title: "Raccorder l'imprimante du hall (bâtiment B)", origin: { kind: 'manual' } });
+    expect(list.find((i) => i.id === action.id)!.state).not.toBe('en_cours');
+    expect(list.filter((i) => i.origin.kind === 'import' && i.origin.externalKey === '312')).toHaveLength(0);
     expect(await linkedToReserve()).toEqual([action.id]);
+  });
+
+  // Le numéro est retenu même quand la ligne rapprochée ne change rien (« inchangée ») ; il est oublié avec le lot annulé.
+  it('rapprochement par titre sans changement : numéro retenu ; lot annulé : numéro oublié avec lui', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 's28-'));
+    const same = join(dir, 'glpi-s28-1-nouveau.csv');
+    writeFileSync(same, readFileSync(join(FIX, 'glpi-s28-1.csv'), 'utf8').replace('"En cours (Attribué)"', '"Nouveau"'));
+    const p1 = await importGlpi(same);
+    expect(p1.rows.find((r) => r.line === 2)).toMatchObject({ status: 'unchanged', match: { itemId: action.id, by: 'title' } });
+    const again = await previewGlpi('glpi-s28-2.csv');
+    expect(again.rows.find((r) => r.line === 2)!.match).toMatchObject({ itemId: action.id, by: 'external' });
+    const [batch] = await app.call('imports.list', { projectId });
+    await app.call('imports.revert', { id: batch!.id, reason: 'Export erroné' });
+    expect((await previewGlpi('glpi-s28-2.csv')).rows.find((r) => r.line === 2)!.match).toBeNull();
   });
 
   it('ticket créé par l’import (313), puis changé dans GLPI : retrouvé par son numéro, sans doublon', async () => {

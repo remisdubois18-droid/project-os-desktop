@@ -365,9 +365,19 @@ export type Provenance =
    * `externalKey` / `externalSource` (facultatifs, D-41) : numéro de ticket de l'outil d'origine et clé de son profil ; absents
    * d'un élément créé avant, ou à la main. Le poste importateur seul les garde (un lot d'import n'est pas répliqué).
    */
-  | { kind: 'import'; importId: Id; sourceLabel: string; externalKey?: string; externalSource?: string }
-  /** Synchronisation confirmée d'une connexion (UC-39) : connexion, synchronisation et source lisible (fichier, ligne). */
-  | { kind: 'connector'; connectionId: Id; syncId: Id; sourceLabel: string };
+  /**
+   * `tool` (facultatif, S35-a, mandat D-288 x-c-connecteurs) : nom court de l'outil d'origine (« GLPI », « Redmine »), quand
+   * l'import passe par un profil d'outil et que la ligne porte un numéro de ticket ; absent sinon, ou d'un élément créé avant. La fiche dit alors
+   * « Repris de <outil> le <date de création> ».
+   */
+  | { kind: 'import'; importId: Id; sourceLabel: string; externalKey?: string; externalSource?: string; tool?: string }
+  /**
+   * Synchronisation confirmée d'une connexion (UC-39) : connexion, synchronisation et source lisible (fichier, ligne).
+   * `tool` et `externalKey` (facultatifs, S35-a, mandat D-288 x-c-connecteurs) : nom de l'outil au moment de la reprise
+   * (libellé du descripteur d'une source, sinon nom de la connexion) et identifiant de l'enregistrement dans l'outil (source
+   * d'enregistrements seulement) ; absents d'un élément créé avant.
+   */
+  | { kind: 'connector'; connectionId: Id; syncId: Id; sourceLabel: string; tool?: string; externalKey?: string };
 
 export interface Item {
   id: Id;

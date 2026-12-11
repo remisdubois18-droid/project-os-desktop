@@ -483,6 +483,20 @@ export interface ConnectorSyncCounts {
 /** Ce qu'une synchronisation a fait du fichier : laissé intact, réécrit ou créé (même en cas d'échec, NOUVEAU-J3-1). */
 export type ConnectorFileOutcome = 'intact' | 'rewritten' | 'created';
 
+/**
+ * Genre de la cause d'un échec de synchronisation (S35-c, mandat D-288 x-c-connecteurs) : connexion à l'outil, droits ou
+ * identifiants, format ou contenu, limite (taille, quota, espace), modification concurrente, ou cause non reconnue. Classé
+ * par une fonction pure (`src/core/connectors/failure-cause.ts`) sur le texte de l'erreur, jamais deviné.
+ */
+export const SYNC_FAILURE_KINDS = ['connection', 'rights', 'format', 'limit', 'concurrent', 'unknown'] as const;
+export type SyncFailureKind = (typeof SYNC_FAILURE_KINDS)[number];
+
+/** Cause classée d'un échec : `transient` vrai = réessayer plus tard suffit ; faux = une action est nécessaire ; `null` = inconnu. */
+export interface SyncFailureCause {
+  kind: SyncFailureKind;
+  transient: boolean | null;
+}
+
 export interface ConnectorLastSync {
   id: string;
   at: string;
@@ -491,6 +505,8 @@ export interface ConnectorLastSync {
   fileOutcome: ConnectorFileOutcome;
   error: string | null;
   counts: ConnectorSyncCounts;
+  /** Cause classée d'un échec (S35-c) ; absente d'une synchronisation appliquée. */
+  cause?: SyncFailureCause;
 }
 
 /** Politique d'écriture en vigueur, avec son auteur ; `current` : le périmètre de la connexion n'a pas changé depuis. */
@@ -677,6 +693,8 @@ export interface ConnectorSync {
   fileOutcome: ConnectorFileOutcome;
   /** Cause lisible d'un échec ; le projet n'est jamais modifié par un échec, le fichier selon `fileOutcome`. */
   error: string | null;
+  /** Cause classée d'un échec (S35-c) ; absente d'une synchronisation appliquée. */
+  cause?: SyncFailureCause;
   fileName: string;
   /** Empreintes du fichier lu et du fichier écrit (`null` : absent ou inchangé). */
   fileBefore: string | null;
