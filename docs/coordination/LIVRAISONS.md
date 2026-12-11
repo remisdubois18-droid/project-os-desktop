@@ -77,6 +77,13 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 | MANDAT-AUTONOMIE (vague 10) — rd-0e | `session_01FeHsbmbpt6y6YFFWWVmHPP` | `claude/project-thread-ghf06e` | lancée le 2026-12-11 depuis `d72e199c8` (CH-382) ; relue (moment C), relance 1 ; intégrée à `4b50e8bb3` le 2026-12-11 (LIV-20261211-V10-INTEG) |
 | MANDAT-AUTONOMIE (vague 10) — envois | `session_01FeHsbimUEMGFjZoFCqHA4V` | `claude/project-thread-uevsfu` | lancée le 2026-12-11 depuis `d72e199c8` (CH-383) ; relue (moment C), relance 1 ; intégrée à `419fb06dd` le 2026-12-11 (LIV-20261211-V10-INTEG) |
 | MANDAT-AUTONOMIE (vague 10) — b3-notes | `session_01FeHsbmBgKumqWnTDZBBPvD` | `claude/project-thread-c8grhg` | lancée le 2026-12-11 depuis `d72e199c8` (CH-384) ; relue (moment C), relance 1 ; intégrée à `25c911324` le 2026-12-11 (LIV-20261211-V10-INTEG) |
+| MANDAT-AUTONOMIE (vague 11) — heures | `session_01FeHsbjjf8AG8R7NmcJFaXk` | `claude/project-thread-56i6ke` | lancée le 2026-12-11 depuis `b5ab4550c` (CH-385) ; relue (moment C), relance 1 ; intégrée à `64b3472d0` le 2026-12-11 (LIV-20261211-V11-INTEG) |
+| MANDAT-AUTONOMIE (vague 11) — r4-propositions | `session_01FeHsbjdNbsNx71eQjVDQPv` | `claude/project-thread-jkzuj4` | lancée le 2026-12-11 depuis `b5ab4550c` (CH-386) ; relue (moment C), relance 1 ; intégrée à `887f78ff5` le 2026-12-11 (LIV-20261211-V11-INTEG) |
+| MANDAT-AUTONOMIE (vague 11) — b3-editeur | `session_01FeHsbj2qx6ygdy1jdg8mE4` | `claude/project-thread-2r2p7g` | lancée le 2026-12-11 depuis `b5ab4550c` (CH-387) ; relue (moment C), relance 1 ; intégrée à `4f9dd03f7` le 2026-12-11 (LIV-20261211-V11-INTEG) |
+| MANDAT-AUTONOMIE (vague 11) — x-c-connecteurs | `session_01FeHsbmf37HkNuHmytqE8ZF` | `claude/project-thread-6v1kj0` | lancée le 2026-12-11 depuis `b5ab4550c` (CH-388) ; relue (moment C), relance 1 ; intégrée à `e38bda244` le 2026-12-11 (LIV-20261211-V11-INTEG) |
+| MANDAT-AUTONOMIE (vague 11) — natif-vues | `session_01FeHsbjqkyhugFXweiVefYq` | `claude/project-thread-gr6pwg` | lancée le 2026-12-11 depuis `b5ab4550c` (CH-389) ; relue (moment C), relance 1 ; intégrée à `835fc598c` le 2026-12-11 (LIV-20261211-V11-INTEG) |
+| MANDAT-AUTONOMIE (vague 11) — jalon-ferme | `session_01FeHsbhmHJMn1xj9D7hts8M` | `claude/project-thread-x4yxv7` | lancée le 2026-12-11 depuis `b5ab4550c` (CH-390) ; relue (moment C), relance 1 ; intégrée à `06d686fc7` le 2026-12-11 (LIV-20261211-V11-INTEG) |
+| MANDAT-AUTONOMIE (vague 11) — tablettes-e2e | `session_01FeHsbhA4V12onfWZEpFZfV` | `claude/project-thread-kqrw8g` | lancée le 2026-12-11 depuis `910f1b2fd` (CH-391) ; relue (moment C), relance 1 ; intégrée à `bc01bfc75` le 2026-12-11 (LIV-20261211-V11-INTEG) |
 
 ## Registre
 
@@ -2625,3 +2632,11 @@ projet, et la garde, jouée par `npm test`, refuse tout écart. Preuve : garde 9
 - Assemblage `integ-v10` sans conflit, passages de la coordination (voir SUIVI) ; tête `b5ab4550c` poussée sur la branche du mandat
   après typecheck, frontières, chevauchements et essais ciblés verts ; vérification complète en cours.
 - Vague 11 : sept consignes et inscription ; six fils lancés depuis `b5ab4550c` (tablettes-e2e après leur intégration).
+
+2026-12-11 — **LIV-20261211-V11-INTEG — Mandat D-288 : vague 11 intégrée (CH-385 à CH-391), dernière vague du mandat**.
+- Six fils lancés depuis `b5ab4550c`, tablettes-e2e depuis `910f1b2fd` ; moment C : sept relectures « prêtes avec corrections » ;
+  relances 1 faites ; élargissements accordés : heures (appel `planCalendar` de `connectors/service.ts`), r4-propositions
+  (`AssistantsTab.tsx`, `ProposalsTab.tsx`), x-c-connecteurs (`imports/migrations.ts`, `failure-cause.ts`), b3-editeur (patch de passage).
+- Assemblage `integ-v11` sans conflit ; `910f1b2fd` poussé après typecheck et essais ciblés ; tablettes-e2e fusionnée ensuite.
+- Vague 10 : e2e complet sur `b5ab4550c` arrêté à 677 réussis, aucun échec, au profit de la vérification complète de la tête finale,
+  qui couvre aussi la vague 10.
