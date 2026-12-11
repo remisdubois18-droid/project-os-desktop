@@ -67,7 +67,7 @@ export function failureCause(message: string | null | undefined, code?: string |
 /** Mots de chaque genre de cause, montrés dans l'historique des synchronisations. */
 export const FAILURE_KIND_LABELS: Record<SyncFailureKind, string> = {
   connection: 'Connexion à l’outil impossible',
-  rights: 'Droits ou identifiants refusés',
+  rights: 'Accès refusé (droits, identifiants ou fichier protégé)',
   format: 'Format ou contenu non accepté',
   limit: 'Limite atteinte (taille, quota ou espace)',
   concurrent: 'Modification faite en même temps ailleurs',
