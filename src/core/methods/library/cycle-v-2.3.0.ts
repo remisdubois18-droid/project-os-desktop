@@ -5,6 +5,10 @@
  * sans trait), son jeu de statuts libres `reserve` (Ouverte, Bloquante, Levée ; aucune transition) et le bloc
  * `modules.quality = { reserves: { typeKey: 'reserve' } }`. Ainsi « Suivre ces réserves… » s'ouvre sans passer par le Studio.
  * Rien d'autre : ni vue, ni point, ni contrôle de clôture ; la personne et l'échéance sont portées par l'action qui lève la réserve.
+ * Modifiée une fois en place avant toute livraison (mandat D-288, tranche atelier-exigence ; accord du propriétaire du 2026-12-10 :
+ * rien n'était encore en usage, version ni sur `main` ni étiquetée) : le bloc déclare aussi le rôle « Exigences »
+ * (`requirements: { typeKey: 'exigence' }`), pour qu'une réunion puisse proposer une exigence. La règle « figée » vaut à partir de
+ * la première livraison de cette version ; tout changement ultérieur passe par une version nouvelle.
  * En-tête de la 2.2.0 :
  *   Méthode prête à l'emploi « Cycle en V », version 2.2.0 — FIGÉE une fois livrée (empreinte épinglée).
  *   Recopiée de la 2.1.0 (`cycle-v-2.1.0.ts`, restée intacte) à `version` et cinq textes du budget près (D-271 ; chantier
