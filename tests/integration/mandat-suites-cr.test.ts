@@ -97,7 +97,7 @@ beforeEach(async () => {
 });
 afterEach(() => env.cleanup());
 
-const schedule = (title: string, date = '2026-12-01') => app.call('meetings.schedule', { projectId, title, date });
+const schedule = (title: string, date = toIsoDate(new Date())) => app.call('meetings.schedule', { projectId, title, date });
 const close = async (meetingId: string) => {
   const m = await app.call('items.get', { id: meetingId });
   await app.call('items.transition', {
@@ -267,6 +267,27 @@ describe('Q7 — réserve levée pendant la réunion : ligne proposée au brouil
     expect(section(after.sections, 'faits')).toBe(`1. RS-1 — Accès au bâtiment\n   Réserve RS-1 « Accès au bâtiment » levée le ${today()}`);
   });
 
+  it('levée un autre jour que celui de la réunion (préparation, réunion encore planifiée) : aucune ligne', async () => {
+    const rs = await newReserve('Levée en préparation');
+    const m = await schedule('Comité de la semaine prochaine', '2099-01-15');
+    await app.call('meetings.addAgendaPoint', { meetingId: m.meeting.id, itemId: rs.id });
+    await lift(rs.id);
+    const draft = await app.call('meetings.generateMinutes', { meetingId: m.meeting.id });
+    expect(section(draft.sections, 'faits')).not.toContain('levée le');
+  });
+
+  it('après la version 1, l’élément levé renommé ne force pas la régénération', async () => {
+    const rs = await newReserve('Badge perdu');
+    const m = await schedule('Comité');
+    await app.call('meetings.addAgendaPoint', { meetingId: m.meeting.id, itemId: rs.id });
+    await lift(rs.id);
+    await close(m.meeting.id);
+    await app.call('meetings.publishMinutes', { meetingId: m.meeting.id });
+    const r = await app.call('items.get', { id: rs.id });
+    await app.call('items.update', { id: rs.id, rev: r.rev, title: 'Badge perdu puis retrouvé' });
+    expect((await app.call('meetings.get', { meetingId: m.meeting.id })).minutesDraft!.sourceChanged).toBe(false);
+  });
+
   it('levée avant l’inscription au point, ou après la clôture : aucune ligne', async () => {
     const early = await newReserve('Levée avant la réunion');
     await lift(early.id);
@@ -309,7 +330,7 @@ describe('Q8 — correction d’un compte rendu passé : état du jour de la ré
     expect(d1.dayState).toEqual({ since: v1.publishedAt, changes: [] });
 
     // Comité 2 : la réserve est inscrite puis levée.
-    const c2 = await schedule('Comité de direction', '2026-12-08');
+    const c2 = await schedule('Comité de direction');
     await app.call('meetings.addAgendaPoint', {
       meetingId: c2.meeting.id,
       itemId: rs.id,
