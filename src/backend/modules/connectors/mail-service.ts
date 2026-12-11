@@ -17,6 +17,11 @@
  *   son contenu ; réussi ou en échec, comme la trace Microsoft 365.
  * - Mot de passe (d'application) commun aux deux serveurs, dans le coffre du poste, lié aux serveurs et à
  *   l'identifiant ; jamais dans l'espace ni dans un message d'erreur.
+ * - **Envoi seul** (mandat D-288, tranche envois, L2bis-A7) : un compte sans boîte IMAP (relais SMTP de l'organisation) ;
+ *   colonne `imap` à la valeur JSON `null`. Le test ne joint que le relais ; la lecture et la proposition de messages
+ *   sont refusées. Sans identifiant d'envoi (relais ouvert à ce poste), aucun mot de passe n'est demandé.
+ * - **Réunion de l'envoi** (tranche envois, L2bis-E7) : la trace garde la réunion de l'envoi (`meeting_id`,
+ *   `connectors.0011`), réussi ou en échec, avec ou sans pièce.
  */
 import type { MailAccount, MailListing, MailProposalResult, MailSendPreview, MailSendTrace, ConnectorRemoteTest } from '../../../core/contracts/api/connectors';
 import { PosError, errorMessages } from '../../../core/contracts/errors';
@@ -29,7 +34,7 @@ import { checksumOf, sha256 } from '../../util/hash';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 import { requireRev } from '../core/errors';
-import { OUTCOME_UNKNOWN, buildMessage, buildMessageWithAttachment, imapList, imapProbe, mailServerProblems, smtpProbe, smtpSend, validAddress, type MailServer, type OutgoingMail } from './mail-wire';
+import { OUTCOME_UNKNOWN, buildMessage, buildMessageWithAttachment, imapList, imapProbe, mailServerProblems, secretForms, smtpProbe, smtpSend, validAddress, type MailServer, type OutgoingMail } from './mail-wire';
 import { plural } from '../../../core/domain/text';
 import { MINUTES_CONTENT_TYPES, minutesPiece, type MinutesPiecePorts, type Piece } from './minutes-piece';
 
@@ -80,9 +85,15 @@ interface SendRow {
   attachment_name: string | null;
   attachment_size: number | null;
   attachment_sha256: string | null;
+  /** Réunion de l'envoi (tranche envois, `connectors.0011`) : `NULL` sans réunion et pour les lignes d'avant. */
+  meeting_id: string | null;
 }
 
-const originOf = (imap: ImapConfig, smtp: SmtpConfig | null) => `mail:${imap.host}:${imap.port}|${smtp ? `${smtp.host}:${smtp.port}` : '-'}`;
+/** Origine à laquelle le mot de passe est lié ; `-` pour le serveur absent (boîte d'un compte d'envoi seul, ou envoi). */
+const originOf = (imap: ImapConfig | null, smtp: SmtpConfig | null) => `mail:${imap ? `${imap.host}:${imap.port}` : '-'}|${smtp ? `${smtp.host}:${smtp.port}` : '-'}`;
+/** Identifiant auquel le mot de passe est lié : celui de la boîte, sinon (envoi seul) celui du serveur d'envoi. */
+const identityOf = (imap: ImapConfig | null, smtp: SmtpConfig | null) => imap?.username ?? smtp?.username ?? '';
+const SEND_ONLY = 'Ce compte est une messagerie d’envoi seul : il n’a aucune boîte à lire.';
 
 export class MailService {
   constructor(
@@ -98,8 +109,22 @@ export class MailService {
     return r;
   }
 
-  private imapOf(r: AccountRow): ImapConfig {
-    return parseJson<ImapConfig>(r.imap, { host: '', port: 0, security: 'tls', username: '', mailbox: 'INBOX' });
+  /** Boîte lue ; `null` : messagerie d'envoi seul (valeur JSON `null` dans la colonne). */
+  private imapOf(r: AccountRow): ImapConfig | null {
+    return parseJson<ImapConfig | null>(r.imap, null);
+  }
+
+  /** Boîte d'un compte qui en a une ; refus nommé pour une messagerie d'envoi seul. */
+  private mailboxOf(r: AccountRow): ImapConfig {
+    const imap = this.imapOf(r);
+    if (!imap) throw new PosError('VALIDATION', SEND_ONLY);
+    return imap;
+  }
+
+  private bound(r: AccountRow) {
+    const imap = this.imapOf(r);
+    const smtp = this.smtpOf(r);
+    return readBoundSecret(this.stored(r.id), originOf(imap, smtp), identityOf(imap, smtp));
   }
 
   private smtpOf(r: AccountRow): SmtpConfig | null {
@@ -115,20 +140,19 @@ export class MailService {
   }
 
   private secretOf(r: AccountRow): string | null {
-    const b = readBoundSecret(this.stored(r.id), originOf(this.imapOf(r), this.smtpOf(r)), this.imapOf(r).username);
+    const b = this.bound(r);
     if (b.state === 'other-address') throw new PosError('VALIDATION', SECRET_OTHER_ADDRESS);
     // Mot de passe trop court pour être masqué sans défigurer les messages (MC17-M-2) : jamais utilisé.
     if (b.secret !== null && b.secret.length < MAIL_SECRET_MIN) throw new PosError('VALIDATION', SHORT_SECRET);
     return b.secret;
   }
 
-  /** Message sans le mot de passe, ni sa forme `AUTH PLAIN` (base64 de `\0identifiant\0mot de passe`, MC11-M-2). */
+  /** Message sans le mot de passe, ni ses formes `AUTH PLAIN` et `AUTH LOGIN` (base64, MC11-M-2 ; tranche envois). */
   private scrub(id: string, text: string): string {
     const raw = rawSecret(this.stored(id));
     const r = this.s.db.get<AccountRow>('SELECT * FROM connector_mail_accounts WHERE id = ?', id);
-    const users = r ? [this.imapOf(r).username, this.smtpOf(r)?.username ?? ''] : [];
-    const plain = raw ? users.map((u) => Buffer.from(`\0${u}\0${raw}`, 'utf8').toString('base64')) : [];
-    return scrubSecrets(text, [raw, ...plain]);
+    const users = r ? [this.imapOf(r)?.username ?? '', this.smtpOf(r)?.username ?? ''] : [''];
+    return scrubSecrets(text, raw ? users.flatMap((u) => secretForms(u, raw)) : [raw]);
   }
 
   private toAccount(r: AccountRow): MailAccount {
@@ -139,9 +163,9 @@ export class MailService {
       id: r.id,
       projectId: r.project_id,
       label: r.label,
-      imap: { ...server(i), mailbox: i.mailbox },
+      imap: i ? { ...server(i), mailbox: i.mailbox } : null,
       smtp: sm ? { ...server(sm), from: sm.from } : null,
-      hasSecret: readBoundSecret(this.stored(r.id), originOf(i, sm), i.username).state === 'ok',
+      hasSecret: this.bound(r).state === 'ok',
       rev: Number(r.rev),
       createdAt: r.created_at,
       createdBy: r.created_by,
@@ -160,11 +184,13 @@ export class MailService {
     return rows.map((r) => this.toAccount(r));
   }
 
-  create(p: { projectId: string; label: string; imap: ImapConfig; smtp?: SmtpConfig | undefined }): MailAccount {
-    const imap: ImapConfig = { ...p.imap, host: p.imap.host.trim(), username: p.imap.username.trim(), mailbox: p.imap.mailbox.trim() };
+  create(p: { projectId: string; label: string; imap?: ImapConfig | undefined; smtp?: SmtpConfig | undefined }): MailAccount {
+    const imap: ImapConfig | null = p.imap ? { ...p.imap, host: p.imap.host.trim(), username: p.imap.username.trim(), mailbox: p.imap.mailbox.trim() } : null;
     const smtp: SmtpConfig | null = p.smtp ? { ...p.smtp, host: p.smtp.host.trim(), username: p.smtp.username.trim(), from: p.smtp.from.trim() } : null;
-    const issues = [...mailServerProblems(imap, 'IMAP'), ...(smtp ? mailServerProblems(smtp, 'SMTP') : [])];
-    if (/[\r\n"]/.test(imap.mailbox)) issues.push('IMAP : nom de boîte invalide.');
+    // Envoi seul (tranche envois) : sans boîte, le serveur d'envoi est exigé.
+    if (!imap && !smtp) throw new PosError('VALIDATION', 'Messagerie d’envoi seul : indiquez le serveur d’envoi (SMTP). Rien n’a été enregistré.');
+    const issues = [...(imap ? mailServerProblems(imap, 'IMAP') : []), ...(smtp ? mailServerProblems(smtp, 'SMTP') : [])];
+    if (imap && /[\r\n"]/.test(imap.mailbox)) issues.push('IMAP : nom de boîte invalide.');
     if (smtp && !validAddress(smtp.from)) issues.push('SMTP : adresse d’expéditeur invalide.');
     if (issues.length) throw new PosError('VALIDATION', 'Le compte de messagerie est incomplet ou invalide.', issues.map((message) => ({ message })));
     const id = newId();
@@ -184,7 +210,13 @@ export class MailService {
         now,
         this.s.actor.name,
       );
-      this.record(this.row(id), 'created', `Compte de messagerie « ${p.label.trim()} » (${imap.host}, boîte « ${imap.mailbox} »${smtp ? `, envoi par ${smtp.host}` : ''}) : lecture seule, aucun message lu`);
+      this.record(
+        this.row(id),
+        'created',
+        imap
+          ? `Compte de messagerie « ${p.label.trim()} » (${imap.host}, boîte « ${imap.mailbox} »${smtp ? `, envoi par ${smtp.host}` : ''}) : lecture seule, aucun message lu`
+          : `Messagerie d’envoi seul « ${p.label.trim()} » (envoi par ${smtp!.host}, aucune boîte lue)`,
+      );
     });
     return this.toAccount(this.row(id));
   }
@@ -210,7 +242,7 @@ export class MailService {
     if (r.archived_at) throw new PosError('IMMUTABLE', 'Ce compte de messagerie est retiré.');
     if (p.secret.length < MAIL_SECRET_MIN) throw new PosError('VALIDATION', SHORT_SECRET);
     // Refus explicite si le poste ne chiffre pas : jamais écrit en clair ; lié aux serveurs et à l'identifiant.
-    this.secrets.set(secretKey(r.id), bindSecret(p.secret, originOf(this.imapOf(r), this.smtpOf(r)), this.imapOf(r).username));
+    this.secrets.set(secretKey(r.id), bindSecret(p.secret, originOf(this.imapOf(r), this.smtpOf(r)), identityOf(this.imapOf(r), this.smtpOf(r))));
     this.s.tx(() => this.record(r, 'secret_set', `Mot de passe du compte « ${r.label} » enregistré dans le coffre du poste (jamais dans l’espace)`));
     return this.toAccount(r);
   }
@@ -229,15 +261,18 @@ export class MailService {
     const smtp = this.smtpOf(r);
     try {
       const secret = this.secretOf(r);
-      if (secret === null) throw new PosError('VALIDATION', 'Aucun mot de passe enregistré dans le coffre du poste pour ce compte.');
-      const { count } = await imapProbe(imap, secret, imap.mailbox);
-      steps.push({ label: 'IMAP', ok: true, detail: `Boîte « ${imap.mailbox} » ouverte en lecture seule (${plural(count, 'message', 'messages')}) ; aucun message lu.` });
+      // Envoi seul vers un relais ouvert (identifiant vide) : aucun mot de passe demandé (tranche envois).
+      if (secret === null && (imap || smtp?.username)) throw new PosError('VALIDATION', 'Aucun mot de passe enregistré dans le coffre du poste pour ce compte.');
+      if (imap) {
+        const { count } = await imapProbe(imap, secret!, imap.mailbox);
+        steps.push({ label: 'IMAP', ok: true, detail: `Boîte « ${imap.mailbox} » ouverte en lecture seule (${plural(count, 'message', 'messages')}) ; aucun message lu.` });
+      }
       if (smtp) {
         await smtpProbe(smtp, smtp.username ? secret : null);
-        steps.push({ label: 'SMTP', ok: true, detail: 'Serveur d’envoi joint et identification acceptée ; aucun message envoyé.' });
+        steps.push({ label: 'SMTP', ok: true, detail: smtp.username ? 'Serveur d’envoi joint et identification acceptée ; aucun message envoyé.' : 'Serveur d’envoi joint, sans identification (relais ouvert à ce poste) ; aucun message envoyé.' });
       }
     } catch (e) {
-      steps.push({ label: steps.length ? 'SMTP' : 'IMAP', ok: false, detail: this.scrub(r.id, errorMessages(e).join(' ')) });
+      steps.push({ label: steps.length || !imap ? 'SMTP' : 'IMAP', ok: false, detail: this.scrub(r.id, errorMessages(e).join(' ')) });
     }
     const failed = steps.find((x) => !x.ok);
     return { ok: !failed, at, steps, error: failed ? failed.detail : null };
@@ -245,7 +280,7 @@ export class MailService {
 
   async messages(p: { id: string; limit?: number | undefined }): Promise<MailListing> {
     const r = this.active(p.id);
-    const imap = this.imapOf(r);
+    const imap = this.mailboxOf(r);
     const secret = this.secretOf(r);
     if (secret === null) throw new PosError('VALIDATION', 'Aucun mot de passe enregistré dans le coffre du poste pour ce compte.');
     let listed;
@@ -354,6 +389,8 @@ export class MailService {
         smtp,
         message,
         ...(piece ? { meeting: p.meetingId ?? null, minutes: { version: piece.info.version, latest: piece.info.latestVersion, format: piece.info.format, sha256: piece.info.sha256 } } : {}),
+        // Tranche envois : sans pièce, la réunion rattachée à la trace est aussi couverte par l'accord.
+        ...(!piece && p.meetingId ? { meeting: p.meetingId } : {}),
       }),
       attachment: piece?.info ?? null,
     };
@@ -424,9 +461,10 @@ export class MailService {
     const id = newId();
     const base = { id, account_id: r.id, at: this.s.now(), by_name: this.s.actor.name, recipients: JSON.stringify(mail.to), subject: mail.subject, body_sha256: sha256(new TextEncoder().encode(p.body)), size: preview.size };
     // Pièce de l'envoi (BAO-9-D11) : nom, taille et empreinte du fichier joint, jamais son contenu ; `NULL` sans pièce.
-    const joined = { attachment_name: piece?.info.fileName ?? null, attachment_size: piece?.info.size ?? null, attachment_sha256: piece?.info.sha256 ?? null };
+    // Réunion de l'envoi (tranche envois, L2bis-E7) : contrôlée par `prepared` (réunion du projet du compte), avec ou sans pièce.
+    const joined = { attachment_name: piece?.info.fileName ?? null, attachment_size: piece?.info.size ?? null, attachment_sha256: piece?.info.sha256 ?? null, meeting_id: p.meetingId ?? null };
     const INSERT_SEND =
-      'INSERT INTO connector_mail_sends (id, account_id, at, by_name, recipients, subject, body_sha256, size, outcome, error, attachment_name, attachment_size, attachment_sha256) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)';
+      'INSERT INTO connector_mail_sends (id, account_id, at, by_name, recipients, subject, body_sha256, size, outcome, error, attachment_name, attachment_size, attachment_sha256, meeting_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)';
     try {
       await smtpSend(smtp, secret, mail);
     } catch (e) {
@@ -452,6 +490,6 @@ export class MailService {
     this.row(id);
     return this.s.db
       .all<SendRow>('SELECT * FROM connector_mail_sends WHERE account_id = ? ORDER BY at DESC, id DESC', id)
-      .map((x) => ({ id: x.id, accountId: x.account_id, at: x.at, by: x.by_name, recipients: parseJson<string[]>(x.recipients, []), subject: x.subject, bodySha256: x.body_sha256, size: Number(x.size), outcome: x.outcome, error: x.error, attachment: x.attachment_name ? { fileName: x.attachment_name, size: Number(x.attachment_size ?? 0), sha256: x.attachment_sha256 ?? '' } : null }));
+      .map((x) => ({ id: x.id, accountId: x.account_id, at: x.at, by: x.by_name, recipients: parseJson<string[]>(x.recipients, []), subject: x.subject, bodySha256: x.body_sha256, size: Number(x.size), outcome: x.outcome, error: x.error, attachment: x.attachment_name ? { fileName: x.attachment_name, size: Number(x.attachment_size ?? 0), sha256: x.attachment_sha256 ?? '' } : null, meetingId: x.meeting_id ?? null }));
   }
 }
