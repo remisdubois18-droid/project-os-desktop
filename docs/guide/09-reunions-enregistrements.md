@@ -604,8 +604,8 @@ Un service de transcription en ligne, s’il est activé, garde l’aperçu des 
 Pendant la transcription, **Annuler la transcription** demande confirmation dans la ligne (« Annuler la transcription ? Les passages déjà
 reçus, s’il y en a, seront gardés comme transcription partielle. », **Oui, annuler** ou **Continuer**). L’annulation arrête le moteur. Les
 passages déjà reçus ne sont pas perdus : ils forment une transcription **partielle**, signalée « Partielle (jusqu’à 12 min) », que vous relisez et
-corrigez comme les autres ; l’écran dit « Transcription annulée : les passages reçus avant l’arrêt sont gardés comme transcription partielle n° 1
-(jusqu’à 12 min). Relancez la transcription pour obtenir le texte complet. ». Si aucun passage n’a été reçu, rien n’est conservé et l’écran dit
+corrigez comme les autres ; l’écran le dit (« Les passages reçus avant l’arrêt sont gardés comme transcription partielle », avec
+son numéro et sa durée) et propose de relancer la transcription. Si aucun passage n’a été reçu, rien n’est conservé et l’écran dit
 « Transcription annulée : rien n’a été conservé. Vous pouvez recommencer quand vous voulez. ». Une panne du moteur garde de même les passages
 reçus. Une nouvelle partielle ne remplace la précédente que si elle va au moins aussi loin ; sinon la précédente reste la dernière et l’écran
 le dit. Un compte rendu préparé depuis une partielle le dit, et une copie partagée le dit en tête ; « Préparer le compte rendu » propose alors
