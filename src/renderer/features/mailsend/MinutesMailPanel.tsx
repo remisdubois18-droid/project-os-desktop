@@ -27,6 +27,7 @@ import { onAppEvent, toApiError, type AccountPin, type ApiError } from '../../ap
 import { useQuery } from '../../api/hooks';
 import { callIfAllowed } from '../../components/permissions';
 import { afterInput, afterNotices, askPreview, attemptSend, consentOf, inputKeyOf, NOTHING, previewOf, withConsent, type SendInput, type SendState } from '../../components/send-by-mail/consent';
+import { AddParticipants } from '../../components/send-by-mail/AddParticipants';
 import { ExactPreview, sentNotice } from '../../components/send-by-mail/ExactPreview';
 import { PhraseRestore, usePhraseBody } from '../../components/send-by-mail/phrase';
 import { useRecipientsTarget } from '../../components/send-by-mail/recipients-reuse';
@@ -88,6 +89,8 @@ function MinutesMailCard(props: { projectId: string; projectName: string; projec
 
 /** Contenu du panneau, une fois les voies et les versions lues. Exporté pour les essais de rendu. */
 export function MinutesMailForm(props: {
+  /** Mandat D-288, suites-cr (D-310 Q6) : projet de la réunion, pour lire ses participants (« Ajouter les participants »). */
+  projectId?: string | undefined;
   meetingId: string;
   meetingTitle: string;
   projectName: string;
@@ -209,6 +212,8 @@ export function MinutesMailForm(props: {
               <FormField label="Destinataires" htmlFor={`${uid}-to`} hint="Adresses complètes, séparées par des virgules.">
                 <input id={`${uid}-to`} value={toText} autoComplete="off" onChange={(e) => setToText(e.target.value)} />
               </FormField>
+              {/* Mandat D-288, suites-cr (D-310 Q6) : adresses connues des participants. */}
+              {props.projectId && <AddParticipants projectId={props.projectId} meetingId={props.meetingId} value={toText} onChange={setToText} disabled={busy} />}
               <FormField label="Objet" htmlFor={`${uid}-subject`}>
                 <input id={`${uid}-subject`} value={subject} onChange={(e) => setSubject(e.target.value)} />
               </FormField>

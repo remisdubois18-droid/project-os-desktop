@@ -116,6 +116,12 @@ export interface Participant {
   member: boolean;
   /** Compte de l'équipe relié (`access_accounts.id`) ; `null` pour un nom libre. `member` vrai ⇒ non nul. */
   accountId: string | null;
+  /**
+   * Mandat D-288, suites-cr (D-310 Q6), ajout : adresse électronique **facultative** du participant, reprise par le geste
+   * « Ajouter les participants » de l'envoi du compte rendu. `null` ou absent : aucune adresse (le participant reste valable partout).
+   * Donnée personnelle : jamais au journal, retirée de l'export anonymisé, jamais remise à un invité.
+   */
+  email?: string | null | undefined;
 }
 
 /**
@@ -221,6 +227,22 @@ export interface MinutesDraft {
    * section reprise de la réunion ; `added` : section nouvelle ; `removed` : section retirée.
    */
   regeneration?: MinutesRegeneration | undefined;
+  /**
+   * Mandat D-288, suites-cr (D-310 Q8), ajout : présent dès qu'une version est publiée. Le compte rendu garde l'état des
+   * éléments liés (sections « éléments ») **du jour de la réunion**, relevé à la publication de la version 1 ; une
+   * correction ne le change pas. `changes` dit en mots ce qui a changé depuis (vide : rien).
+   */
+  dayState?: MinutesDayState | undefined;
+}
+
+/** Mandat D-288, suites-cr (D-310 Q8) : état des éléments liés gardé par le compte rendu, et ce qui a changé depuis. */
+export interface MinutesDayState {
+  /** Moment où l'état a été relevé : publication de la version 1, ou reprise à la demande (`retaken`). */
+  since: Timestamp;
+  /** Vrai si la personne a repris l'état d'aujourd'hui en régénérant, après la version 1. */
+  retaken: boolean;
+  /** Phrases, une par élément dont la ligne aurait changé aujourd'hui (section, référence, état actuel). */
+  changes: string[];
 }
 
 /** Mandat D-288, r1-regen : bilan d'une régénération fusionnée (clés de section). */
@@ -527,6 +549,17 @@ export interface SessionCaptureTiming {
 /* ------------------------------------------------------------------ Paramètres */
 
 const text = (max: number) => z.string().trim().max(max);
+
+/**
+ * Mandat D-288, suites-cr (D-310 Q6) : adresse électronique d'un participant, même forme que celle exigée par l'envoi
+ * (`mail-wire.ts`, `validAddress`). `null` retire l'adresse ; absent : inchangée.
+ */
+export const PARTICIPANT_EMAIL_MAX = 254;
+export const participantEmailSchema = z
+  .string()
+  .trim()
+  .max(PARTICIPANT_EMAIL_MAX)
+  .regex(/^[^\s<>@"(),;:\\]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$|^[^\s<>@"(),;:\\]+@(localhost|127\.0\.0\.1)$/, 'Adresse électronique invalide (exemple : prenom.nom@exemple.fr).');
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date attendue au format AAAA-MM-JJ.');
 
 /**
@@ -630,6 +663,8 @@ export const meetingsParams = {
     role: text(200).optional(),
     attendance: z.enum(ATTENDANCES).optional(),
     ...addParticipantAccountSchema.shape,
+    /** Mandat D-288, suites-cr (D-310 Q6), ajout : adresse facultative. */
+    email: participantEmailSchema.nullable().optional(),
   }),
   'meetings.updateParticipant': z.strictObject({
     id: idSchema,
@@ -638,6 +673,8 @@ export const meetingsParams = {
     attendance: z.enum(ATTENDANCES).optional(),
     /** Liaison au compte (R-48, L4.2) : compte actif = inviter/relier ; `null` = délier (retrait de l'invitation) ; absent = inchangé. */
     accountId: idSchema.nullable().optional(),
+    /** Mandat D-288, suites-cr (D-310 Q6), ajout : adresse facultative ; `null` = la retirer ; absent = inchangée. */
+    email: participantEmailSchema.nullable().optional(),
   }),
   'meetings.removeParticipant': z.strictObject({ id: idSchema }),
 
@@ -741,6 +778,11 @@ export const meetingsParams = {
       .optional(),
     mergedSections: z.array(z.strictObject({ key: z.string().min(1).max(64), kind: z.enum(MINUTES_SECTION_KINDS), title: z.string().max(500), body: z.string().max(MINUTES_SECTION_BODY_MAX) })).max(MINUTES_TRANSPORT_MAX_SECTIONS).optional(),
     generatedSections: z.array(z.strictObject({ key: z.string().min(1).max(64), kind: z.enum(MINUTES_SECTION_KINDS), title: z.string().max(500), body: z.string().max(MINUTES_SECTION_BODY_MAX) })).max(MINUTES_TRANSPORT_MAX_SECTIONS).optional(),
+    /**
+     * Mandat D-288, suites-cr (relance 1), ajout : après la première publication, `true` reprend l'état **d'aujourd'hui** des
+     * éléments liés (sections « éléments »), qui devient l'état gardé par le compte rendu ; absent : l'état gardé est conservé.
+     */
+    todayState: z.literal(true).optional(),
   }),
   /**
    * Enregistre le brouillon (R-48, lot L4.6, MA48-9) : `rev` = révision attendue ; `baseRev` = révision lue au début
