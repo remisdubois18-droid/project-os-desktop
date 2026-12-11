@@ -99,6 +99,18 @@ describe('ouverture des flux selon la source', () => {
   });
 });
 
+describe('mélange qui ne démarre pas', () => {
+  it('refus dit, tout est rendu (jamais du silence enregistré sans le dire)', async () => {
+    const micTrack = track('audio', 'micro');
+    const video = track('video');
+    const system = track('audio', 'poste');
+    const { d } = deps({ mic: stream(micTrack), display: stream(video, system) });
+    d.mix.mockImplementationOnce(() => Promise.reject(new Error('le mélange du son ne démarre pas')) as never);
+    await expect(openCaptureStream('microphone+system', d as never, events())).rejects.toThrow(/n’a pas pu être mêlé au micro : le mélange du son ne démarre pas.*« Micro seul »/);
+    for (const t of [micTrack, video, system]) expect(t.stop).toHaveBeenCalled();
+  });
+});
+
 describe('pannes pendant une capture mêlée', () => {
   it('micro coupé : signal de panne ; son du poste coupé : avertissement seul ; rien après la fin', async () => {
     const micTrack = track('audio', 'micro');

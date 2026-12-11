@@ -67,7 +67,15 @@ describe('son du poste (rd-0e)', () => {
     const gate = new MicrophoneGate(() => now);
     gate.armMicrophone('c1', 10_000, { systemAudio: true });
     expect(gate.allows('media', ['audio'])).toBe(true);
+    expect(gate.allows('media', ['video'])).toBe(false);
     expect(gate.allows('media', [])).toBe(true);
+    // Usage unique par capture : seconde demande refusée, même après renouvellement ou retrait puis réarmement.
+    expect(gate.allows('media', [])).toBe(false);
+    gate.armMicrophone('c1', 10_000, { systemAudio: true });
+    expect(gate.allows('media', [])).toBe(false);
+    gate.disarmMicrophone('c1');
+    gate.armMicrophone('c1', 10_000, { systemAudio: true });
+    expect(gate.allows('media', [])).toBe(false);
     expect(gate.isSystemAudioArmed()).toBe(true);
     expect(gate.allows('media', ['video'])).toBe(false);
     expect(gate.allows('media', ['audio', 'video'])).toBe(false);
@@ -83,6 +91,13 @@ describe('son du poste (rd-0e)', () => {
     gate.armMicrophone('c1', 10_000, { systemAudio: true });
     gate.disarmMicrophone('c1');
     expect(gate.allows('media', [])).toBe(false);
+    // Une nouvelle capture a sa propre demande ; expirée ou retirée, elle n'en a plus.
+    now = 20_000;
+    gate.armMicrophone('c2', 10_000, { systemAudio: true });
+    gate.disarmMicrophone('c2');
+    expect(gate.allows('media', [])).toBe(false);
+    gate.armMicrophone('c3', 10_000, { systemAudio: true });
+    expect(gate.allows('media', [])).toBe(true);
   });
 
   it('décision du gestionnaire de demande d’écran : son `loopback` seulement, image de la seule fenêtre de Project OS', () => {
