@@ -3,10 +3,13 @@
  * (`savedMergeEdit` de `DocumentView.tsx`, qui passe par `initialDraft` et `draftEdit` de l'éditeur) : rangs des blocs et des lignes de
  * tableau dans la version commune, marques d'un paragraphe mis en forme, passage verrouillé jamais réécrit.
  */
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { NativeBlock, NativeDocument } from '../../src/core/contracts/api/documents';
 import { mergeSavedVersions, nativeMergeEdits } from '../../src/core/documents/native-merge';
 import { savedMergeEdit } from '../../src/renderer/features/documents/DocumentView';
+import { NativeBlockView, savedMergeRefusal } from '../../src/renderer/features/documents/NativeMergePanel';
 
 const para = (text: string): NativeBlock => ({ kind: 'text', text, links: [], spans: [{ kind: 'text', text }] });
 const table = (rows: string[][]): NativeBlock => ({ kind: 'table', columns: ['Réf.', 'Intitulé'], rows: rows.map((cells) => ({ cells, links: cells.map(() => []) })) });
@@ -39,5 +42,28 @@ describe('doc-h2 — demande d’un bloc de la version reprise, par le passage d
     const edit = savedMergeEdit(v2, plan.mine);
     expect(edit(2, null)).toEqual({ kind: 'table', columns: ['Réf.', 'Intitulé'], rows: [{ cells: ['R1', 'Bulletin corrigé'] }, { cells: ['R2', 'Export à vérifier'] }, { cells: ['R3', 'Virement en retard'] }] });
     expect(() => edit(3, null)).toThrow(/jamais recopié/);
+  });
+});
+
+describe('doc-h2 (relance 1) — rendu d’un champ à compléter, refus dits sans brouillon', () => {
+  it('champ dont la valeur reliée est absente : « (à compléter) », jamais le marqueur brut', () => {
+    const marker = '[Valeur absente : signataires]';
+    const html = renderToStaticMarkup(createElement(NativeBlockView, { block: { kind: 'field', label: 'Signataires', text: marker, links: [{ key: 'signataires', text: marker, missing: true }] } }));
+    expect(html).toContain('(à compléter)');
+    expect(html).not.toContain(marker);
+    const filled = renderToStaticMarkup(createElement(NativeBlockView, { block: { kind: 'field', label: 'Signataires', text: 'Marie Martin', links: [{ key: 'signataires', text: 'Marie Martin', missing: false }] } }));
+    expect(filled).toContain('Marie Martin');
+  });
+
+  it('refus de l’enregistrement d’une fusion : version arrivée, copie relevée comme version, copie changée sans numéro ; jamais « brouillon »', () => {
+    const arrived = savedMergeRefusal({ code: 'CONFLICT', details: { baseVersion: 4, latestVersion: 5 } });
+    expect(arrived).toEqual({ latest: 5, text: expect.stringContaining('La version 5 est arrivée pendant la fusion : rien n’a été enregistré.') });
+    const external = savedMergeRefusal({ code: 'CONFLICT', details: { baseVersion: 4, latestVersion: 5, external: true } });
+    expect(external).toEqual({ latest: 5, text: expect.stringContaining('elle vient d’être enregistrée comme version 5') });
+    // Copie de travail changée hors de Project OS pendant l'enregistrement (service, sans `latestVersion`).
+    const copy = savedMergeRefusal({ code: 'CONFLICT', details: { baseVersion: 4 } });
+    expect(copy).toEqual({ latest: null, text: expect.stringContaining('modifiée hors de Project OS (éditeur du poste) : rien n’a été enregistré') });
+    for (const r of [arrived, external, copy]) expect(r!.text).not.toMatch(/brouillon/i);
+    expect(savedMergeRefusal({ code: 'FORBIDDEN', details: {} })).toBeNull();
   });
 });
