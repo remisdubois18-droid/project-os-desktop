@@ -142,7 +142,9 @@ describe('accord, aperçu et contenu envoyé', () => {
     expect(preview.dataKinds.map((k) => k.key)).toEqual(['instructions.fixed', 'methods.published']);
     expect(preview.sent.length).toBeGreaterThan(0);
     expect(preview.sent.every((s) => s.count === 1)).toBe(true);
-    expect(preview.notSent).toEqual([]);
+    // Audit FUN-01 (D-312) : avec les méthodes fournies du jour, les plus longues versions dépassent les bornes et sont dites
+    // « non envoyées » (coupure par version entière, la plus longue d'abord) ; aucune n'est tronquée.
+    expect(preview.notSent.every((n) => n.reason === 'limit' && n.count === 1)).toBe(true);
     expect(preview.notices).toContain(ADMIN_RAW_TEXT_NOTICE);
     expect(preview.request.body).toContain('builtin.simple');
     expect(preview.request.headers.authorization ?? '').not.toContain(KEY);

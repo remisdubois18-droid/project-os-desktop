@@ -26,11 +26,13 @@ beforeEach(async () => {
 afterEach(() => env.cleanup());
 
 const CASES = [
-  { key: 'builtin.simple', from: '1.3.0', to: '1.6.0' },
+  { key: 'builtin.simple', from: '1.3.0', to: '1.7.0', current: '1.7.0' },
   // ch-rd-m (D-294) : la dernière version de la méthode par phases est la 1.4.0 (type « Réserve ») ; la 1.3.0 reste installée
   // (`methods.test`) ; passage de la coordination, CH-342.
-  { key: 'builtin.phases', from: '1.0.0', to: '1.4.0' },
-  { key: 'builtin.blank', from: '1.0.0', to: '1.1.0' },
+  // Audit FUN-04 (D-312) : la 1.5.0 renomme « objectif » et « responsable » (champs de la note de cadrage) ; son passage, qui
+  // annonce ces deux pertes, est essayé par `audit-fun04-migration.test.ts`. Ici, le passage sans perte vers la 1.4.0.
+  { key: 'builtin.phases', from: '1.0.0', to: '1.4.0', current: '1.5.0' },
+  { key: 'builtin.blank', from: '1.0.0', to: '1.1.0', current: '1.1.0' },
 ] as const;
 
 describe('A2 — versions installées dans un espace neuf', () => {
@@ -43,9 +45,9 @@ describe('A2 — versions installées dans un espace neuf', () => {
     for (const id of ['builtin.simple@1.4.0', 'builtin.simple@1.5.0', 'builtin.phases@1.1.0', 'builtin.phases@1.2.0']) expect(ids).not.toContain(id);
   });
 
-  it.each(CASES)('un projet $key créé sans version prend $to et accepte un fichier', async (c) => {
+  it.each(CASES)('un projet $key créé sans version prend $current et accepte un fichier', async (c) => {
     const p = await app.call('projects.create', { name: 'Neuf', methodKey: c.key });
-    expect(p.methodVersion).toBe(c.to);
+    expect(p.methodVersion).toBe(c.current);
     const d = await app.call('documents.importFile', { projectId: p.id, typeKey: 'document', sourcePath: pdf, title: 'Plan' });
     expect(d.item.title).toBe('Plan');
     expect((await app.call('documents.list', { projectId: p.id })).length).toBe(1);
