@@ -1517,6 +1517,8 @@ export class MeetingService {
       ...(state.effective.mode === 'ia' && state.selected?.partialUntilMs !== null && state.selected?.partialUntilMs !== undefined
         ? { generalNotes: [generalNotes.trim(), partialSpokenSentence(state.selected.partialUntilMs)].filter(Boolean).join('\n\n') }
         : {}),
+      // Mandat D-288, ti-invitation (TI-5) : séance tenue dans l'outil d'un tiers → mention « sans source orale » sans texte parlé.
+      ...(this.details(meetingId)?.modality === 'remote' ? { withoutSpokenSource: true } : {}),
     };
   }
 

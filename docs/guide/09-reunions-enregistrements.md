@@ -49,6 +49,18 @@ n’est forcée ; les noms des onglets eux-mêmes sont inchangés.
    Seules les adresses `https://` et `http://` sont acceptées ; un autre lien est refusé avant l’envoi et **Planifier**
    reste grisé. **Planifier** : la réunion reçoit une référence (R-1). Une réunion planifiée sans modalité dit « Non
    précisé ».
+   **Invitation d’un partenaire.** Si vous avez reçu l’invitation d’un partenaire (Teams, Zoom, Meet ou autre),
+   enregistrez-la depuis votre messagerie (fichier `.ics`), puis **Importer une invitation (.ics)…** : l’objet, la date, la
+   modalité « À distance » et le lien d’accès sont repris dans le dialogue, avec la plateforme reconnue d’après le lien
+   (« Plateforme reconnue d’après le lien : Microsoft Teams. »). Vérifiez, puis **Planifier**. L’heure de l’invitation est
+   reprise dans la description de la réunion (« Heure de l’invitation : 14:00 (fuseau …). ») ; une heure écrite en temps
+   universel (UTC) est convertie à l’heure de votre poste, et la date suit (une réunion à 23 h 30 UTC passe au lendemain à
+   Paris) ; une heure écrite avec un fuseau nommé est reprise telle quelle. Le lien est cherché dans les champs prévus pour
+   lui, puis dans le texte de l’invitation, où seul un lien de Teams, Zoom, Meet ou Webex est pris (jamais un lien d’aide).
+   Un fichier qui n’est pas une
+   invitation, trop gros (plus de 512 Kio), qui annule la réunion ou qui en contient plusieurs est refusé, et rien n’est
+   repris ; un lien autre que `https://` ou `http://` est écarté. Une réunion récurrente : seule la première date est
+   reprise (l’invitation de la série, pas celle d’une séance déplacée). Project OS n’écrit rien chez le partenaire.
 3. L’application propose des éléments réels du projet : actions ouvertes, en retard ou à échéance proche, décisions à
    instruire, suites de la réunion précédente. Le bouton **Ajouter à l’ordre du jour**, en face d’un élément (par exemple A-1), le reprend.
 4. Ajoutez vos propres points avec **Nouveau point** puis **Ajouter le point** ; réordonnez-les avec les boutons
@@ -86,6 +98,14 @@ n’enregistre rien.
   aussitôt. **Modifier la modalité et le lien** puis **Enregistrer**. À distance ou en hybride : « La séance se tient dans
   l’outil du lien ; Project OS capte le micro de ce poste. » Le lien n’est jamais repris au compte rendu ni montré à
   l’écran public ; le Journal dit seulement que le lien a été posé, changé ou retiré, jamais son texte.
+- **Plateforme et compte rendu de l’hôte** (à distance, en hybride ou avec un lien) : la plateforme reconnue d’après le
+  lien (Microsoft Teams, Zoom, Google Meet, Webex, ou « Autre plateforme ») et ce qu’on peut espérer en obtenir
+  (enregistrement, transcription, compte rendu de l’hôte) : « à qualifier » pour une plateforme reconnue, tant qu’aucun
+  fichier réel de cette plateforme n’a été essayé avec Project OS, « sans source » sinon. Un **message pour demander le
+  compte rendu à l’hôte** est prêt (objet, titre, date et plateforme, jamais le lien) : **Copier le message**, puis
+  envoyez-le depuis votre messagerie (le presse-papiers est vidé ensuite). Si la séance « À distance » n’a ni
+  enregistrement ni transcription repris, le compte rendu porte une section **Source du compte rendu** : « Séance sans
+  source orale : … établi d’après les notes prises pendant la séance. »
 - **Rôles** : les participants inscrits et leur rôle. Pour reprendre ceux de la réunion précédente, utilisez
   **Reprendre les participants et leurs rôles** dans le Dossier de séance.
 - **Micro et son** : **Tester le micro** (le même test que dans le panneau Transcription : rien n’est enregistré, 30

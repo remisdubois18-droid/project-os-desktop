@@ -1,0 +1,12 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Fictif//Zoom//FR
+BEGIN:VEVENT
+UID:zoom-fictif-1@partenaire.example.invalid
+SUMMARY:Atelier données
+DTSTART:20270115T090000Z
+DTEND:20270115T100000Z
+LOCATION:https://partenaire.zoom.us/j/0000000000?pwd=Fictif
+DESCRIPTION:Atelier fictif
+END:VEVENT
+END:VCALENDAR

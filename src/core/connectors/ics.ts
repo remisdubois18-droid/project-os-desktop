@@ -134,6 +134,20 @@ export interface ParsedEvent {
   lastModified: string | null;
   /** Règle de récurrence présente : seule la première occurrence est lue (limite écrite). */
   recurring: boolean;
+  /**
+   * Champs de lien d'une invitation (mandat D-288, ti-invitation, TI-0 : ajout seul), présents seulement s'ils sont écrits :
+   * `URL` (adresse brute, non jugée), `LOCATION` (texte déséchappé), `CONFERENCE` (adresses, RFC 7986, dans l'ordre),
+   * `X-MICROSOFT-SKYPETEAMSMEETINGURL` (lien Teams d'Outlook). Aucun n'est jamais suivi ni ouvert par le lecteur : le jugement
+   * du lien revient à la règle unique des liens (`meetingAccessLink`).
+   */
+  url?: string;
+  location?: string;
+  conference?: string[];
+  teamsMeetingUrl?: string;
+  /** `X-GOOGLE-CONFERENCE` (lien Meet de Google Agenda), relance 1 de ti-invitation : présent seulement s'il est écrit. */
+  googleConference?: string;
+  /** `RECURRENCE-ID` (exception d'une série), relance 1 de ti-invitation : présent seulement s'il est écrit. */
+  recurrenceId?: string;
 }
 
 export interface IcsParseResult {
@@ -333,11 +347,29 @@ export function parseIcs(text: string): IcsParseResult {
       case 'LAST-MODIFIED':
         cur.lastModified = parseStamp(l.value);
         break;
+      case 'URL':
+        cur.url = l.value.trim();
+        break;
+      case 'LOCATION':
+        cur.location = unescapeText(l.value).trim();
+        break;
+      case 'CONFERENCE':
+        cur.conference = [...(cur.conference ?? []), l.value.trim()];
+        break;
+      case 'X-MICROSOFT-SKYPETEAMSMEETINGURL':
+        cur.teamsMeetingUrl = l.value.trim();
+        break;
+      case 'X-GOOGLE-CONFERENCE':
+        cur.googleConference = l.value.trim();
+        break;
+      case 'RECURRENCE-ID':
+        cur.recurrenceId = l.value.trim();
+        cur.recurring = true;
+        break;
       case 'RRULE':
       case 'RDATE':
       case 'EXRULE':
       case 'EXDATE':
-      case 'RECURRENCE-ID':
         cur.recurring = true;
         break;
       default:
@@ -347,15 +379,22 @@ export function parseIcs(text: string): IcsParseResult {
   if (!sawCalendar) problems.unshift('Le fichier ne contient pas d’agenda iCalendar (BEGIN:VCALENDAR absent).');
   else if (stack.length) problems.push('Fichier incomplet : un composant n’est pas fermé (END manquant).');
   if (events.some((e) => e.recurring)) problems.push('Événements récurrents : seule la première occurrence est lue.');
-  const seen = new Set<string>();
-  const unique = events.filter((e) => {
-    if (seen.has(e.uid)) {
-      problems.push(`Identifiant « ${e.uid} » en double : seule la première occurrence est gardée.`);
-      return false;
+  // Un même UID : la première occurrence est gardée, sauf si c'est une exception (`RECURRENCE-ID`) et qu'un événement principal
+  // de la série suit (relance 1 de ti-invitation) : l'événement principal prend sa place, à la même position.
+  const kept = new Map<string, number>();
+  const unique: ParsedEvent[] = [];
+  for (const e of events) {
+    const at = kept.get(e.uid);
+    if (at === undefined) {
+      kept.set(e.uid, unique.length);
+      unique.push(e);
+      continue;
     }
-    seen.add(e.uid);
-    return true;
-  });
+    if (unique[at]!.recurrenceId !== undefined && e.recurrenceId === undefined) {
+      unique[at] = e;
+      problems.push(`Identifiant « ${e.uid} » en double : seul l’événement principal de la série est gardé.`);
+    } else problems.push(`Identifiant « ${e.uid} » en double : seule la première occurrence est gardée.`);
+  }
   return { calendarName, events: unique, problems };
 }
 

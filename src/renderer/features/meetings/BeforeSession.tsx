@@ -38,6 +38,7 @@ import { useRunner } from './common';
 import { ReadyLine, ReadyList } from '../../components/ready-line';
 import { MODE_LABELS } from './MinutesMode';
 import './before-session.css';
+import { CAPABILITY_NOTE, CAPABILITY_STATE_LABELS, hostRequestMessage, MEETING_PLATFORM_LABELS, meetingPlatform, platformCapabilities, type MeetingPlatform } from '../../../core/meetings/invitation';
 
 /* ------------------------------------------------------------------ Textes (essais) */
 
@@ -196,6 +197,90 @@ function AccessEditor({ detail }: { detail: MeetingDetail }) {
   );
 }
 
+/* ------------------------------------------------------------------ Plateforme de l'hôte (mandat D-288, ti-invitation ; TI-Autre, TI-5) */
+
+export const HOST_TEXTS = {
+  title: 'Plateforme et compte rendu de l’hôte',
+  noWrite: 'Project OS n’écrit rien chez l’hôte : envoyez ce message depuis votre messagerie.',
+  copy: 'Copier le message',
+  messageLabel: 'Message pour demander le compte rendu à l’hôte',
+} as const;
+
+/** Plateforme dite d'après le lien. */
+export function platformSentence(platform: MeetingPlatform | null): string {
+  if (!platform) return 'Plateforme inconnue : aucun lien d’accès.';
+  if (platform === 'other') return 'Plateforme non reconnue d’après le lien : Autre plateforme.';
+  return `Plateforme reconnue d’après le lien : ${MEETING_PLATFORM_LABELS[platform]}.`;
+}
+
+export function PlatformLine({ link }: { link: string | null | undefined }) {
+  const platform = meetingPlatform(link);
+  return (
+    <p className="small" data-platform={platform ?? 'none'}>
+      {platformSentence(platform)}
+    </p>
+  );
+}
+
+export const messageCopiedSentence = (seconds: number): string => `Message copié. Le presse-papiers sera vidé dans ${plural(seconds, 'seconde', 'secondes')}.`;
+
+/** Plateforme, ce qu'on peut en obtenir (capacités), et message à copier pour demander le compte rendu à l'hôte. */
+export function HostPlatform({ detail }: { detail: MeetingDetail }) {
+  const platform = meetingPlatform(detail.accessLink);
+  const caps = platformCapabilities(platform);
+  const message = hostRequestMessage({ title: detail.meeting.title, date: detail.date, platform });
+  const [said, setSaid] = useState<string | null>(null);
+  const { run, error } = useRunner();
+  const copy = () =>
+    void run(async () => {
+      setSaid(null);
+      const r = await call('shell.copySecret', { secret: message });
+      setSaid(messageCopiedSentence(r.clearAfterSeconds));
+    });
+  return (
+    <div data-host-platform={platform ?? 'none'}>
+      <PlatformLine link={detail.accessLink} />
+      <table className="small" data-host-capabilities>
+        <thead>
+          <tr>
+            <th scope="col">Ce qu’on peut obtenir</th>
+            <th scope="col">État</th>
+            <th scope="col">Précision</th>
+          </tr>
+        </thead>
+        <tbody>
+          {caps.map((c) => (
+            <tr key={c.key} data-capability={c.key} data-capability-state={c.state}>
+              <td>{c.label}</td>
+              <td>
+                <Badge tone={c.state === 'proven' ? 'success' : c.state === 'to_qualify' ? 'warning' : 'neutral'}>{CAPABILITY_STATE_LABELS[c.state]}</Badge>
+              </td>
+              <td>{c.detail}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="small muted">{CAPABILITY_NOTE}</p>
+      <label htmlFor={`host-message-${detail.meeting.id}`} className="small">
+        {HOST_TEXTS.messageLabel}
+      </label>
+      <textarea id={`host-message-${detail.meeting.id}`} readOnly rows={8} value={message} data-host-message />
+      <p className="before-session-row">
+        <Button size="sm" onClick={copy} data-host-copy>
+          {HOST_TEXTS.copy}
+        </Button>
+        <span className="small muted">{HOST_TEXTS.noWrite}</span>
+      </p>
+      {said && (
+        <p className="small" role="status" data-host-copied>
+          {said}
+        </p>
+      )}
+      <ErrorBanner error={error} />
+    </div>
+  );
+}
+
 /* ------------------------------------------------------------------ Son d'essai */
 
 /** Durée du son d'essai, et borne au-delà de laquelle le son est tenu pour non joué (poste sans sortie son : `onended` jamais reçu). */
@@ -264,6 +349,13 @@ export function BeforeSessionView({ detail, source, panels }: { detail: MeetingD
 
       <h4>Modalité et lien d’accès</h4>
       <AccessEditor key={`${detail.modality ?? ''}|${detail.accessLink ?? ''}`} detail={detail} />
+
+      {(detail.modality === 'remote' || detail.modality === 'hybrid' || !!detail.accessLink) && (
+        <>
+          <h4>{HOST_TEXTS.title}</h4>
+          <HostPlatform detail={detail} />
+        </>
+      )}
 
       <h4>Rôles</h4>
       <div data-before-roles>
