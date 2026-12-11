@@ -20,13 +20,15 @@ avec le motif « plusieurs langues dans le paragraphe », et il est gardé tel q
 `src/core/documents/wordml.ts` (lecture, `readNativeParagraph`, `readNativeTable`, `applyNativeEdits`) et
 `src/core/documents/wordml-build.ts` (écriture, `nativeBlockXml`, `nativeSegmentsXml`, `nativeCellParagraphXml`), règle « sans perte ou
 verrouillé » inchangée :
-- **langue du texte** : la même sur tous les runs du paragraphe (ceux des valeurs reliées compris), ou aucune ; elle est réécrite à la fin
-  des propriétés de chaque run (ordre du schéma : après taille, surlignage, soulignement) ;
+- **langue du texte** : la même sur tous les runs qui portent du texte (ceux des valeurs reliées compris), ou aucune ; elle est réécrite
+  à la fin des propriétés de chaque run (ordre du schéma : après taille, surlignage, soulignement). Un run vide ne compte pas (la
+  réécriture ne le garde pas, sa langue ne porte sur aucun caractère). Deux `w:lang` égaux à l'ordre des attributs près sont une seule
+  langue (comparaison sur les attributs triés, valeurs décodées) ; la première lue est réécrite ;
 - **langue de la marque de paragraphe** (`w:pPr/w:rPr/w:lang`, seule propriété admise dans la marque) : gardée à part, réécrite à sa
   place (après l'espacement) ; elle peut différer de celle du texte ;
 - **langue propre au contrôle d'une valeur reliée** (`w:sdtPr/w:rPr/w:lang`) : gardée à part, telle quelle (Word ne la tient pas
   toujours à jour quand le texte change de langue) ;
-- **ligne vide** (aucun run) : le texte saisi prend la langue de la marque, comme dans Word ;
+- **ligne vide** (aucun run de texte) : le texte saisi prend la langue de la marque, comme dans Word ;
 - **tableau** : chaque cellule garde la sienne ; une ligne ajoutée prend celles de la ligne qu'elle copie (la dernière ; l'en-tête s'il
   n'y a aucune ligne de données) ;
 - **éditeur riche** (texte à marques, plusieurs paragraphes produits) : chacun prend la langue du paragraphe d'origine ;
@@ -41,7 +43,7 @@ verrouillé » inchangée :
 
 | Ce qui est couvert | Preuve |
 |---|---|
-| Paragraphe, titre, intertitre, champ, paragraphe mis en forme, ligne vide, valeur reliée (avec et sans langue de contrôle, marqueur surligné), tableau (cellule modifiée, ligne ajoutée), paragraphe ajouté ; réécriture sans changement identique à l’octet | unitaire `mandat-word-langue` (11) |
+| Paragraphe, titre, intertitre, champ, paragraphe mis en forme, ligne vide, valeur reliée (avec et sans langue de contrôle, marqueur surligné), tableau (cellule modifiée, ligne ajoutée), run vide avec langue, même langue aux attributs dans un autre ordre, paragraphe ajouté ; réécriture sans changement identique à l’octet | unitaire `mandat-word-langue` (13) |
 | Ce qui reste verrouillé : deux langues, passage sans langue, valeur reliée d'une autre langue, `w:lang` en double ou avec contenu, police, marque mise en forme ; tableau à deux langues ; attributs gardés | unitaire `mandat-word-langue` (4) |
 | API réelle : DOCX en anglais importé, tout modifiable sauf le paragraphe à deux langues ; V2 avec langue sur chaque run, paragraphe à deux langues à l'octet, V1 intacte, V2 relue modifiable ; panne : réécrire ou retirer le passage verrouillé refusé (`VALIDATION`), rien d'écrit ; panne : version concurrente (`CONFLICT`), version arrivée intacte | intégration `mandat-word-langue` (4) |
 | Geste réel (application construite) : **Ajouter un document…**, **Modifier dans Project OS**, saisie du titre, du responsable, d'un paragraphe, d'une cellule, **Enregistrer comme version 2** ; fichier relu : langue partout ; panne : version 3 arrivée pendant la saisie, rien d'écrit, brouillon gardé, **Enregistrer mon brouillon comme version 4** | e2e `mandat-word-langue` ; captures `word-langue-01-edition`, `word-langue-02-concurrente` |
@@ -93,16 +95,20 @@ Environnement : COMMUN § 6 complet (dont Rust 1.90.0, lecteur ONE natif et wasm
 | Commande | Résultat |
 |---|---|
 | Rouges sur la base `63b46342` (worktree jetable, essais et fixture seuls) | **15 en échec sur 18** (unitaire 12/14, intégration 3/4 ; les 3 verts : police verrouillée, `w:lang` à contenu verrouillé, panne de refus déjà vraie avant) |
-| `npx vitest run tests/unit/mandat-word-langue.test.ts tests/integration/mandat-word-langue.test.ts` | **19 réussis** sur 19 (unitaire 15, intégration 4) |
-| Voisins unitaires `documents*`, `mandat-doc-*`, `formats*` et apparentés (151 fichiers + le nouveau) | **152 fichiers, 2 501 réussis, 1 ignoré** |
-| Voisins intégration `documents*`, `mandat-doc-*`, `formats*`, `mandat-j2b*`, `mandat-x-s*` (51 fichiers + le nouveau) | **51 fichiers réussis, 1 ignoré ; 537 essais réussis, 2 ignorés** |
+| `npx vitest run tests/unit/mandat-word-langue.test.ts tests/integration/mandat-word-langue.test.ts` | **19 réussis** sur 19 (unitaire 15, intégration 4) ; après les suites de la coordination : **21 sur 21** (unitaire 17) |
+| Suites de la coordination : les 2 essais nouveaux joués sur `e9b4ce532` | **2 en échec** (run vide, ordre des attributs), 15 réussis |
+| Voisins unitaires `documents*`, `mandat-doc-*`, `formats*` et apparentés (151 fichiers + le nouveau), après les suites | **152 fichiers, 2 503 réussis, 1 ignoré** |
+| Voisins intégration `documents*`, `mandat-doc-*`, `formats*`, `mandat-j2b*`, `mandat-x-s*` (51 fichiers + le nouveau), après les suites | **51 fichiers réussis, 1 ignoré ; 537 essais réussis, 2 ignorés** |
 | `tests/unit/` entier (premier commit) | **796 fichiers réussis, 2 ignorés ; 11 713 essais réussis, 49 ignorés** |
 | `npm run typecheck` | sans erreur |
 | `npm run lint:boundaries` | « Frontières d’architecture : conformes. » |
 | `npm run lint:overlaps` (statique) | « Verdict : aucun chevauchement trouvé » |
-| `node scripts/build.mjs && PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/mandat-word-langue.spec.ts tests/e2e/documents-natif-pv.spec.ts tests/e2e/mandat-doc-i.spec.ts tests/e2e/mandat-doc-h-fusion.spec.ts --trace off` | **7 réussis** sur 7 (après la reprise) |
+| `node scripts/build.mjs && PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs tests/e2e/mandat-word-langue.spec.ts tests/e2e/documents-natif-pv.spec.ts tests/e2e/mandat-doc-i.spec.ts tests/e2e/mandat-doc-h-fusion.spec.ts --trace off` | **7 réussis** sur 7 (après la reprise) ; après les suites, `mandat-word-langue` et `documents-natif-pv` : **3 sur 3** |
 
 ## Mutations (une à la fois, essai rouge constaté, fichier restauré par `git checkout`)
+
+Rejouées toutes après les suites de la coordination (21 essais) : chacune rougit encore (M1 : 14, M3 : 6, M5 : 14, M12 : 2 ; autres
+inchangées).
 
 | Mutation | Essais rougis (unitaire + intégration, 19) |
 |---|---|
@@ -118,6 +124,8 @@ Environnement : COMMUN § 6 complet (dont Rust 1.90.0, lecteur ONE natif et wasm
 | M10 — langue du contrôle ignorée | 2 |
 | M11 — ligne vide : langue de la marque non reprise | 1 |
 | M12 — langue du contrôle comptée avec celle du texte | 1 |
+| M13 — run vide compté (suites) | 1 (sur 21) |
+| M14 — attributs comparés sans tri (suites) | 1 (sur 21) |
 
 ## Relecture indépendante (agent en lecture seule, code et consigne, sans mes conclusions)
 
@@ -136,7 +144,10 @@ la coordination (« Questions »).
 
 - `365bf56f267903587465de3b76440caa903771d4` — règle, essais unitaires, intégration, e2e.
 - `47756dbab0e709838efba236481f5492f905ed3c` — reprise après relecture indépendante.
-- Ce commit — note de livraison.
+- `e9b4ce53200d5b2c53207fcbb0eecbde3a20991e` — note de livraison.
+- `01bc26f8e7ac1e119ad5e9339f71cb5cab4ac0e5` — suites de la relecture de la coordination : run vide sans effet, ordre des attributs,
+  titre de l'essai R2 (« langue » retiré, `tests/integration/documents-natif.test.ts`).
+- Ce commit — note mise à jour.
 
 ## Choix de la session, à confirmer
 
@@ -155,6 +166,14 @@ Guide `docs/guide/08-documents-modeles.md`, paragraphe « Pour un document Word 
 fusionnée…) est montré « verrouillé »… » : retirer « langue, » de la parenthèse, puis ajouter après cette phrase :
 « La langue notée par Word (un texte en anglais, par exemple) n’empêche pas la modification : chaque passage la garde à l’enregistrement ;
 seul un paragraphe qui mélange deux langues reste verrouillé. »
+
+## Proposition de tranche suivante (pour la coordination)
+
+**word-mise-en-forme** : sur un vrai document Word, d'autres marques fréquentes gardent des paragraphes verrouillés même quand leur
+langue ne le fait plus : `w:szCs` à côté de `w:sz` (taille du texte « complexe »), `w:rFonts` (police), style de paragraphe (`w:pStyle`,
+titres de Word), marque de paragraphe mise en forme comme son texte, `w:tblLook` d'un tableau, appel de note (`w:rStyle`). Même méthode
+que cette tranche : propriété gardée telle quelle à la réécriture quand elle est la même sur tout le paragraphe, verrouillage sinon. À
+qualifier d'abord sur des fichiers réellement enregistrés par Word (Q12), pour savoir lesquelles comptent.
 
 ## Questions pour le propriétaire
 
