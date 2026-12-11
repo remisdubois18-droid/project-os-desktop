@@ -32,12 +32,12 @@ afterEach(() => {
 });
 
 const schedule = (extra: Record<string, unknown> = {}) => app.call('meetings.schedule', { projectId, title: 'Comité de pilotage', date: '2026-10-20', ...extra });
-const setHours = (meetingId: string, hours: { start: string; end: string } | null) => app.call('meetings.setAccess', { meetingId, modality: null, accessLink: null, hours });
+const setHours = (meetingId: string, hours: { start: string; end: string } | null) => app.call('meetings.setAccess', { meetingId, hours: hours && { ...hours, timeZone: PARIS } });
 const journal = async () => (await app.call('history.list', { projectId, limit: 200 })).filter((e) => e.action === 'meetings.access_changed');
 
 describe('heures de la réunion', () => {
   it('posées à la planification, avec le fuseau du poste ; lues par la réunion et par la liste', async () => {
-    const m = await schedule({ hours: { start: '14:00', end: '15:30' } });
+    const m = await schedule({ hours: { start: '14:00', end: '15:30', timeZone: PARIS } });
     expect(m.hours).toEqual({ start: '14:00', end: '15:30', timeZone: PARIS });
     expect((await app.call('meetings.get', { meetingId: m.meeting.id })).hours).toEqual({ start: '14:00', end: '15:30', timeZone: PARIS });
     const list = await app.call('meetings.list', { projectId });
@@ -49,9 +49,9 @@ describe('heures de la réunion', () => {
 
   it('fin avant ou égale au début refusée, en le disant : aucune réunion créée, aucune heure changée', async () => {
     const before = (await app.call('meetings.list', { projectId })).length;
-    await expect(schedule({ hours: { start: '15:00', end: '14:00' } })).rejects.toMatchObject({ code: 'VALIDATION' });
+    await expect(schedule({ hours: { start: '15:00', end: '14:00', timeZone: PARIS } })).rejects.toMatchObject({ code: 'VALIDATION' });
     expect(await app.call('meetings.list', { projectId })).toHaveLength(before);
-    const m = await schedule({ hours: { start: '14:00', end: '15:00' } });
+    const m = await schedule({ hours: { start: '14:00', end: '15:00', timeZone: PARIS } });
     const err = await setHours(m.meeting.id, { start: '16:00', end: '16:00' }).catch((e) => e);
     expect(err).toMatchObject({ code: 'VALIDATION' });
     expect(JSON.stringify(err.details ?? err.message)).toContain(MEETING_HOURS_ORDER_REFUSAL);
@@ -62,7 +62,7 @@ describe('heures de la réunion', () => {
     const m = await schedule();
     expect((await setHours(m.meeting.id, { start: '09:00', end: '10:00' })).hours).toEqual({ start: '09:00', end: '10:00', timeZone: PARIS });
     const kept = await app.call('meetings.setAccess', { meetingId: m.meeting.id, modality: 'room', accessLink: null });
-    expect(kept).toMatchObject({ modality: 'room', hours: { start: '09:00', end: '10:00' } });
+    expect(kept).toMatchObject({ modality: 'room', hours: { start: '09:00', end: '10:00', timeZone: PARIS } });
     expect((await setHours(m.meeting.id, null)).hours).toBeUndefined();
     expect((await app.call('meetings.get', { meetingId: m.meeting.id })).hours).toBeNull();
     const summaries = JSON.stringify(await journal());
@@ -70,10 +70,24 @@ describe('heures de la réunion', () => {
     expect(summaries).toContain('Horaire : Journée entière');
   });
 
-  it('fuseau lu sur le poste, jamais supposé : un poste à New York garde « America/New_York »', async () => {
-    process.env.TZ = 'America/New_York';
-    const m = await schedule({ hours: { start: '10:00', end: '11:00' } });
-    expect(m.hours!.timeZone).toBe('America/New_York');
+  it('fuseau envoyé par l’écran du poste d’origine, gardé tel quel ; fuseau inconnu refusé à l’origine, rien d’écrit', async () => {
+    process.env.TZ = 'America/New_York'; // la partie locale ne lit pas son propre fuseau : celui de l'écran voyage avec les heures
+    const m = await schedule({ hours: { start: '10:00', end: '11:00', timeZone: PARIS } });
+    expect(m.hours!.timeZone).toBe(PARIS);
+    const before = (await app.call('meetings.list', { projectId })).length;
+    await expect(schedule({ hours: { start: '10:00', end: '11:00', timeZone: 'Inconnu/Nulle_Part' } })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('Fuseau horaire inconnu') });
+    expect(await app.call('meetings.list', { projectId })).toHaveLength(before);
+  });
+
+  it('écran de l’horaire : n’envoie que les heures ; modalité et lien gardés, même changés depuis par un autre geste', async () => {
+    const LINK = 'https://teams.example.invalid/l/meetup-join/copil';
+    const m = await schedule({ modality: 'remote', accessLink: LINK });
+    // Un autre geste change la modalité après l'ouverture de l'écran de l'horaire : l'horaire ne la remet pas.
+    await app.call('meetings.setAccess', { meetingId: m.meeting.id, modality: 'hybrid', accessLink: LINK });
+    expect(await setHours(m.meeting.id, { start: '09:00', end: '10:00' })).toEqual({ modality: 'hybrid', accessLink: LINK, hours: { start: '09:00', end: '10:00', timeZone: PARIS } });
+    const last = (await journal())[0]!;
+    expect(JSON.stringify(last)).toContain('Horaire : 09 h 00 – 10 h 00');
+    expect(JSON.stringify(last)).not.toContain('Modalité');
   });
 });
 
@@ -81,7 +95,7 @@ describe('agenda ICS exporté', () => {
   it('réunion déplacée deux fois (jour puis heures) : même UID, SEQUENCE 0, 1, 2, un seul événement, heures et fuseau', async () => {
     mkdirSync(join(env.root, 'echange'), { recursive: true });
     const file = join(env.root, 'echange', 'agenda.ics');
-    const m = await schedule({ hours: { start: '14:00', end: '15:00' } });
+    const m = await schedule({ hours: { start: '14:00', end: '15:00', timeZone: PARIS } });
     const c = await app.call('connectors.create', { projectId, kind: 'calendar', label: 'Agenda', filePath: file, calendar: { calendarName: 'Refonte', include: { actions: true, milestones: true, meetings: true } } });
     const exportNow = async () => {
       const a = await app.call('connectors.analyse', { id: c.id });
@@ -122,7 +136,7 @@ describe('agenda CalDAV (serveur simulé)', () => {
     cal.resources.clear();
     cal.log.length = 0;
     cal.set({ auth: `basic:alice:${PASSWORD}`, failNext: {}, noEtag: false, plainCollections: [], hooks: {}, extraHrefs: [] });
-    const m = await schedule({ hours: { start: '14:00', end: '15:00' } });
+    const m = await schedule({ hours: { start: '14:00', end: '15:00', timeZone: PARIS } });
     let c = await app.call('connectors.create', {
       projectId,
       kind: 'calendar',

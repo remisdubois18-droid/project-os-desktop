@@ -398,9 +398,16 @@ export interface MeetingHours {
   timeZone: string;
 }
 
-/** Heures demandées par l'écran (le fuseau n'est jamais transporté : la partie locale lit celui du poste). */
+/**
+ * Heures envoyées par l'écran, **avec le fuseau du poste d'origine** (lu par l'écran dans les réglages du système, `Intl`) : le
+ * fuseau voyage avec l'opération, il est jugé connu au poste d'origine seulement et repris tel quel au rejeu sur un autre poste.
+ */
 export const meetingHoursSchema = z
-  .strictObject({ start: z.string().regex(MEETING_TIME_PATTERN, 'Heure de début attendue au format HH:MM.'), end: z.string().regex(MEETING_TIME_PATTERN, 'Heure de fin attendue au format HH:MM.') })
+  .strictObject({
+    start: z.string().regex(MEETING_TIME_PATTERN, 'Heure de début attendue au format HH:MM.'),
+    end: z.string().regex(MEETING_TIME_PATTERN, 'Heure de fin attendue au format HH:MM.'),
+    timeZone: z.string().trim().min(1).max(64),
+  })
   .refine((h) => h.end > h.start, { message: MEETING_HOURS_ORDER_REFUSAL, path: ['end'] });
 
 /** Colonnes des heures dans `meeting_details` (migration `meetings.0010_hours`), lues aussi par l'agenda exporté. */
@@ -567,7 +574,7 @@ export const meetingsParams = {
      */
     modality: z.enum(MEETING_MODALITIES).optional(),
     accessLink: z.string().trim().max(RICH_LINK_MAX).optional(),
-    /** Mandat D-288, heures (ajout facultatif) : heures de début et de fin (fuseau du poste) ; absentes : journée entière. */
+    /** Mandat D-288, heures (ajout facultatif) : heures de début et de fin, fuseau du poste d'origine ; absentes : journée entière. */
     hours: meetingHoursSchema.optional(),
   }),
   'meetings.setMeetingType': z.strictObject({ meetingId: idSchema, meetingType: z.string().min(1).max(64) }),
@@ -577,14 +584,15 @@ export const meetingsParams = {
    * par `meetingAccessLink` ; refusé → `VALIDATION`, rien d'écrit. Au Journal : la modalité seulement, jamais le lien (il peut
    * porter un code de réunion). Rien d'écrit si rien ne change. Rend `MeetingAccess` (jamais le détail complet).
    *
-   * Mandat D-288, heures (ajout facultatif) : `hours` — absent : inchangées ; `null` : retirées (journée entière) ; sinon début et
-   * fin `HH:MM`, fin après le début (`VALIDATION` sinon, rien d'écrit), gardées avec le fuseau lu sur le poste. Au Journal :
-   * l'horaire. L'agenda exporté monte la `SEQUENCE` de l'événement au prochain export (même `UID`).
+   * Mandat D-288, heures (ajouts facultatifs) : `hours` — absent : inchangées ; `null` : retirées (journée entière) ; sinon début et
+   * fin `HH:MM`, fin après le début, fuseau du poste d'origine (`VALIDATION` sinon, rien d'écrit). `modality` et `accessLink`
+   * deviennent facultatifs : absents, inchangés (l'écran de l'horaire n'envoie que `hours`). Au Journal : l'horaire. L'agenda
+   * exporté monte la `SEQUENCE` de l'événement au prochain export (même `UID`).
    */
   'meetings.setAccess': z.strictObject({
     meetingId: idSchema,
-    modality: z.enum(MEETING_MODALITIES).nullable(),
-    accessLink: z.string().trim().max(RICH_LINK_MAX).nullable(),
+    modality: z.enum(MEETING_MODALITIES).nullable().optional(),
+    accessLink: z.string().trim().max(RICH_LINK_MAX).nullable().optional(),
     hours: meetingHoursSchema.nullable().optional(),
   }),
   /**
