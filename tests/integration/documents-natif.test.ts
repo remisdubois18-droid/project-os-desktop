@@ -303,7 +303,7 @@ describe('relecture indépendante (réserves R1 à R3)', () => {
     expect(sha(detail.versions[1]!.absolutePath)).toBe(v2Sha);
   });
 
-  it('R2 — signet, zone de permission, langue, police, couleur, propriétés de la marque de paragraphe : verrouillés et gardés à l’octet ; identifiant des contrôles recopié', async () => {
+  it('R2 — signet, zone de permission, police, couleur, propriétés de la marque de paragraphe : verrouillés et gardés à l’octet ; identifiant des contrôles recopié', async () => {
     const body = [
       '<w:p><w:bookmarkStart w:id="0" w:name="renvoi"/><w:r><w:t>Paragraphe à signet</w:t></w:r><w:bookmarkEnd w:id="0"/></w:p>',
       '<w:p><w:permStart w:id="7" w:edGrp="everyone"/><w:r><w:t>Zone permise</w:t></w:r><w:permEnd w:id="7"/></w:p>',
@@ -318,7 +318,9 @@ describe('relecture indépendante (réserves R1 à R3)', () => {
     const d = await app.call('documents.importFile', { projectId, typeKey: 'document', sourcePath: writeDocx(join(env.root, 'renvois.docx'), body), title: 'Note à renvois' });
     const documentId = d.item.id;
     const doc = await app.call('documents.readNative', { documentId });
-    expect(doc.blocks.map((b) => b.kind)).toEqual(['locked', 'locked', 'locked', 'locked', 'locked', 'locked', 'locked', 'text']);
+    // Tranche word-langue (D-288, constat de Doc-F) : une langue seule, la même sur tout le paragraphe, ne verrouille plus ; elle est
+    // gardée à la réécriture (essais `mandat-word-langue`). Les autres propriétés restent verrouillées.
+    expect(doc.blocks.map((b) => b.kind)).toEqual(['locked', 'locked', 'text', 'locked', 'locked', 'locked', 'locked', 'text']);
     expect(doc.blocks[0]).toMatchObject({ reason: expect.stringMatching(/signet/) });
     expect(doc.blocks[4]).toMatchObject({ reason: expect.stringMatching(/police, couleur/) });
     const edits = keepAll(doc.blocks);
