@@ -6,7 +6,8 @@
  *   n'est pas marqué lu), `LOGOUT`. La politique (liaison, délai, bornes, secrets) reste écrite ici.
  * - SMTP : écrit par le projet (`node:net`, `node:tls`), gardé sur réponse à la demande M-18 (option (a),
  *   REP-20261006-1630-M-18 : nodemailer remet le message aux destinataires acceptés quand un autre est refusé, ce qui
- *   contredit la règle « tout ou rien » de l'envoi) ; `EHLO`, `STARTTLS` si demandé, `AUTH PLAIN`, `MAIL FROM`, `RCPT TO`, `DATA` (texte UTF-8 en base64, points
+ *   contredit la règle « tout ou rien » de l'envoi) ; `EHLO`, `STARTTLS` si demandé, `AUTH PLAIN` (ou `AUTH LOGIN` quand le serveur n'annonce que lui, mandat
+ *   D-288, tranche envois), `MAIL FROM`, `RCPT TO`, `DATA` (texte UTF-8 en base64, points
  *   doublés), `QUIT`.
  * - Liaison : TLS directe, STARTTLS, ou en clair **seulement vers ce poste** (127.0.0.1, ::1, localhost) ou avec
  *   l'accord explicite de la connexion. Certificats vérifiés (jamais désactivé). Délai sur tout l'échange ; réponses
@@ -19,6 +20,7 @@ import { isIP, connect as netConnect, type Socket } from 'node:net';
 import { connect as tlsConnect, type TLSSocket } from 'node:tls';
 import { PosError } from '../../../core/contracts/errors';
 import { scrubSecrets } from '../../../core/providers/transport';
+import { OUTCOME_UNKNOWN } from '../../../core/connectors/send-choice';
 
 export type MailSecurity = 'tls' | 'starttls' | 'none';
 
@@ -544,14 +546,88 @@ function cite(w: Wire, text: string, max = 160): string {
 /** Masquage du mot de passe et de sa forme `AUTH PLAIN` (base64 de `\0identifiant\0mot de passe`). */
 function hider(s: MailServer, password: string | null): (text: string) => string {
   if (!password) return (t) => t;
-  const plain = Buffer.from(`\0${s.username}\0${password}`, 'utf8').toString('base64');
-  return (t) => scrubSecrets(t, [password, plain]);
+  const forms = secretForms(s.username, password);
+  return (t) => scrubSecrets(t, forms);
+}
+
+/**
+ * Formes du mot de passe qui circulent sur la liaison : en clair, `AUTH PLAIN` (base64 de `\0identifiant\0mot de passe`)
+ * et `AUTH LOGIN` (base64 du mot de passe seul, mandat D-288, tranche envois). Toutes masquées.
+ */
+export function secretForms(username: string, password: string): string[] {
+  return [password, Buffer.from(`\0${username}\0${password}`, 'utf8').toString('base64'), Buffer.from(password, 'utf8').toString('base64')];
 }
 
 /** Masquage de la session : par ligne citée (`hide`) et sur une réponse entière (`secrets`). */
 function guard(w: Wire, s: MailServer, password: string | null): void {
   w.hide = hider(s, password);
-  w.secrets = password ? [password, Buffer.from(`\0${s.username}\0${password}`, 'utf8').toString('base64')] : [];
+  w.secrets = password ? secretForms(s.username, password) : [];
+}
+
+/**
+ * Mécanismes d'identification annoncés par le serveur (lignes `AUTH …` ou `AUTH=…` de la réponse à `EHLO`), en majuscules ;
+ * `null` si aucune ligne ne les annonce.
+ */
+export function authMechanisms(ehlo: readonly string[]): string[] | null {
+  const lines = ehlo.filter((l) => /^AUTH[ =]/i.test(l));
+  if (!lines.length) return null;
+  return [...new Set(lines.flatMap((l) => l.slice(5).trim().toUpperCase().split(/\s+/).filter(Boolean)))];
+}
+
+/** Phrase ajoutée à un refus d'identification (535 et voisins) : la cause probable, nommée. */
+const AUTH_REFUSED = 'Identifiant ou mot de passe refusé : vérifiez-les (un mot de passe d’application est souvent demandé).';
+
+/**
+ * Identification (mandat D-288, tranche envois, L2bis-A7) : `AUTH PLAIN` s'il est annoncé, ou si le serveur n'annonce
+ * rien (comportement d'avant) ; sinon `AUTH LOGIN` s'il est annoncé (relais qui n'offre que lui) ; sinon refus nommé.
+ * Le texte du serveur n'est jamais repris pendant l'identification (il pourrait citer la ligne envoyée, MC11-M-2).
+ */
+async function smtpAuth(w: Wire, s: MailServer, password: string, ehlo: readonly string[]): Promise<void> {
+  const offered = authMechanisms(ehlo);
+  const named = async (fn: () => Promise<unknown>) => {
+    try {
+      await fn();
+    } catch (e) {
+      if (PosError.is(e) && /^Identification : refusé par le serveur SMTP \(535\)/.test(e.message)) throw new PosError('CONFLICT', e.message.replace(/\. Rien n’a été envoyé\.$/, `. ${AUTH_REFUSED} Rien n’a été envoyé.`));
+      throw e;
+    }
+  };
+  if (offered === null || offered.includes('PLAIN')) {
+    const plain = Buffer.from(`\0${s.username}\0${password}`, 'utf8').toString('base64');
+    await named(() => smtpExpect(w, `AUTH PLAIN ${plain}`, [235], 'Identification', true));
+    return;
+  }
+  if (offered.includes('LOGIN')) {
+    await named(async () => {
+      await smtpExpect(w, 'AUTH LOGIN', [334], 'Identification', true);
+      await smtpExpect(w, Buffer.from(s.username, 'utf8').toString('base64'), [334], 'Identification', true);
+      await smtpExpect(w, Buffer.from(password, 'utf8').toString('base64'), [235], 'Identification', true);
+    });
+    return;
+  }
+  throw new PosError('CONFLICT', `Le serveur SMTP ne propose ni AUTH PLAIN ni AUTH LOGIN (il annonce : ${offered.join(', ').slice(0, 120) || 'rien'}) : identification impossible depuis Project OS. Rien n’a été envoyé.`);
+}
+
+/** Refus d'acheminer (relais) : code 5yz avec une cause de relais ou de politique (`5.7.1`, « relay », « relais »). */
+const RELAY_REFUSAL = /relay|relais|\b5\.7\.1\b/i;
+
+/** Destinataire refusé : refus de relais nommé ; tout autre refus inchangé. */
+async function smtpRecipient(w: Wire, to: string): Promise<void> {
+  try {
+    await smtpExpect(w, `RCPT TO:<${to}>`, [250, 251], `Destinataire « ${to} »`);
+  } catch (e) {
+    // Cause cherchée dans la seule réponse du serveur, jamais dans l'adresse (« relais@… »).
+    const said = PosError.is(e) ? (/ : refusé par le serveur SMTP (\(5\d\d[\s\S]*)$/.exec(e.message)?.[1] ?? '') : '';
+    if (PosError.is(e) && said && RELAY_REFUSAL.test(said)) {
+      throw new PosError(
+        'CONFLICT',
+        e.message
+          .replace(' : refusé par le serveur SMTP', ' : relais refusé par le serveur SMTP')
+          .replace(/ Rien n’a été envoyé\.$/, ' Le serveur n’accepte pas d’acheminer ce message pour ce compte ou cette adresse : demandez au service informatique d’autoriser ce poste ou cet expéditeur sur le relais. Rien n’a été envoyé.'),
+      );
+    }
+    throw e;
+  }
 }
 
 async function smtpExpect(w: Wire, cmd: string | null, ok: number[], what: string, quiet = false): Promise<string[]> {
@@ -656,8 +732,8 @@ export function buildMessageWithAttachment(m: OutgoingMail, a: OutgoingAttachmen
   ].join('\r\n');
 }
 
-/** Préfixe des échecs dont l'issue est inconnue : le texte est parti, la réponse finale manque ou n'est pas un refus 4yz/5yz (MC13-M-1, MC14-M-1). */
-export const OUTCOME_UNKNOWN = 'Issue inconnue';
+/** Préfixe des échecs dont l'issue est inconnue : le texte est parti, la réponse finale manque ou n'est pas un refus 4yz/5yz (MC13-M-1, MC14-M-1). Seule copie dans le noyau (`send-choice.ts`). */
+export { OUTCOME_UNKNOWN };
 
 /**
  * Envoi d'un message ; rend la réponse finale du serveur (identifiant de file s'il en donne un). Un refus explicite du
@@ -692,11 +768,10 @@ function smtpSendSession(s: MailServer, password: string | null, m: OutgoingMail
     }
     if (s.username) {
       if (password === null) throw new PosError('VALIDATION', 'Aucun mot de passe enregistré dans le coffre du poste : rien n’a été envoyé.');
-      const plain = Buffer.from(`\0${s.username}\0${password}`, 'utf8').toString('base64');
-      await smtpExpect(w, `AUTH PLAIN ${plain}`, [235], 'Identification', true);
+      await smtpAuth(w, s, password, ehlo);
     }
     await smtpExpect(w, `MAIL FROM:<${m.from}>`, [250], 'Expéditeur');
-    for (const to of m.to) await smtpExpect(w, `RCPT TO:<${to}>`, [250, 251], `Destinataire « ${to} »`);
+    for (const to of m.to) await smtpRecipient(w, to);
     await smtpExpect(w, 'DATA', [354], 'Début du message');
     // BAO-9, étape 2 : avec une pièce, le message remis est celui de l'aperçu (`multipart/mixed`), jamais le texte seul.
     // Pièce sans frontière : refus (« Frontière du message invalide »), avant que le texte ne parte.
@@ -725,16 +800,16 @@ export async function smtpProbe(s: MailServer, password: string | null): Promise
   await session(s, 'Serveur SMTP', async (w) => {
     guard(w, s, password);
     await smtpExpect(w, null, [220], 'Accueil du serveur');
-    const ehlo = await smtpExpect(w, 'EHLO project-os.local', [250], 'Présentation (EHLO)');
+    let ehlo = await smtpExpect(w, 'EHLO project-os.local', [250], 'Présentation (EHLO)');
     if (s.security === 'starttls') {
       if (!ehlo.some((l) => /^STARTTLS\b/i.test(l))) throw new PosError('CONFLICT', 'Le serveur SMTP ne propose pas STARTTLS.');
       await smtpExpect(w, 'STARTTLS', [220], 'Passage en liaison chiffrée (STARTTLS)');
       await upgrade(w, s);
-      await smtpExpect(w, 'EHLO project-os.local', [250], 'Présentation (EHLO)');
+      ehlo = await smtpExpect(w, 'EHLO project-os.local', [250], 'Présentation (EHLO)');
     }
     if (s.username) {
       if (password === null) throw new PosError('VALIDATION', 'Aucun mot de passe enregistré dans le coffre du poste.');
-      await smtpExpect(w, `AUTH PLAIN ${Buffer.from(`\0${s.username}\0${password}`, 'utf8').toString('base64')}`, [235], 'Identification', true);
+      await smtpAuth(w, s, password, ehlo);
     }
     w.write('QUIT\r\n');
   });

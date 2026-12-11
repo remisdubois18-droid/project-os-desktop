@@ -372,7 +372,11 @@ export const connectorsParams = {
   'connectors.mailCreate': z.strictObject({
     projectId: idSchema,
     label: z.string().trim().min(1).max(200),
-    imap: mailServerSchema.extend({ mailbox: z.string().trim().min(1).max(200) }),
+    /**
+     * Boîte lue (IMAP). Mandat D-288, tranche envois (L2bis-A7) : **absente = messagerie d'envoi seul** (relais SMTP de
+     * l'organisation, sans boîte) ; `smtp` est alors exigé par le service.
+     */
+    imap: mailServerSchema.extend({ mailbox: z.string().trim().min(1).max(200) }).optional(),
     smtp: mailServerSchema.extend({ from: z.string().trim().min(3).max(320) }).optional(),
   }),
   'connectors.mailArchive': z.strictObject({ id: idSchema, rev: revSchema }),
@@ -795,7 +799,8 @@ export interface MailAccount {
   id: string;
   projectId: string;
   label: string;
-  imap: MailServerSummary & { mailbox: string };
+  /** Boîte lue ; `null` : messagerie d'envoi seul (mandat D-288, tranche envois, L2bis-A7). */
+  imap: (MailServerSummary & { mailbox: string }) | null;
   smtp: (MailServerSummary & { from: string }) | null;
   hasSecret: boolean;
   rev: number;
@@ -861,6 +866,12 @@ export interface MailSendTrace {
    * `M365SendTrace` l'exige.
    */
   attachment?: { fileName: string; size: number; sha256: string } | null;
+  /**
+   * Mandat D-288, tranche envois (L2bis-E7) : réunion de l'envoi (`meetingId` de l'aperçu et de l'envoi), réussi ou en
+   * échec ; `null` sans réunion et pour les envois d'avant `connectors.0011`. Facultatif dans la forme ; `M365SendTrace`
+   * l'exige.
+   */
+  meetingId?: string | null;
 }
 
 /* ------------------------------------------------------------------ Microsoft 365 (CONN-M365) */

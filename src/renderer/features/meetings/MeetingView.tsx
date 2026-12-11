@@ -14,6 +14,7 @@ import { useQuery } from '../../api/hooks';
 import { permissionFor } from '../../components/permissions';
 import { plural } from '../../components/text';
 import { Badge, Button, ErrorBanner, FormField, Spinner, TabGroups } from '../../components/ui';
+import { MeetingSends } from '../../components/send-by-mail/MeetingSends';
 import { StateBadge } from '../projects/StateBadge';
 import { meetingPanels } from '../registry';
 import type { MeetingProposalSource, ProjectContext } from '../types';
@@ -186,6 +187,9 @@ export function MeetingContent({
           ))}
         </section>
       )}
+      {/* Mandat D-288, tranche envois (L2bis-E7) : liste unique des envois de la réunion (messagerie du projet et Outlook),
+          sous les panneaux d'envoi ; rien n'est rendu sans envoi rattaché. */}
+      <MeetingSends projectId={ctx.project.id} meetingId={meetingId} />
       {proposing && (
         <ProposalDialog
           ctx={ctx}
