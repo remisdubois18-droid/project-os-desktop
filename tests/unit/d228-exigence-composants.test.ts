@@ -113,6 +113,7 @@ const GARDES_NON_TEMOINS: Record<string, string> = {
   // Retouche de la coordination (MANDAT-AUTONOMIE, vague 2, CH-331) : même raison que la ligne précédente.
   // MANDAT-AUTONOMIE, Doc-F (vague 9, relance 1) : classement attribué à la tranche par la coordination.
   'tests/integration/mandat-doc-f.test.ts': 'garde par l’aide ; vrai témoin LibreOffice (original d’un .doc converti gardé et exporté), absent du flux de recette Windows (fichier .github non modifié) : à reclasser en témoin avec le flux',
+  'tests/integration/mandat-s06-versions.test.ts': 'garde par l’aide sur le seul cas des .doc convertis (versions d’un ancien format, original gardé) ; absent du flux de recette Windows (fichier .github non modifié)',
   'tests/integration/mandat-b4-dossier-seance.test.ts': 'garde par l’aide sur le seul cas de la présentation jointe (PDF dérivé par Impress) ; les pièces PDF et images se projettent sans LibreOffice ; absent du flux de recette Windows (fichier .github non modifié)',
 };
 /** Témoins sans l'aide (liste fermée) : sonde du composant et aucun saut ni `return` sur une sonde ; ils échouent sans lui. */
