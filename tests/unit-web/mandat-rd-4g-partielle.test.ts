@@ -50,7 +50,7 @@ describe('RD-4g relance 1 — étape « Transcrire »', () => {
     expect(keptPartialSentence([t(1, null), t(2, 12 * 60_000)], 1)).toBe('Les passages reçus avant l’arrêt sont gardés comme transcription partielle n° 2 (jusqu’à 12 min). Relancez la transcription pour obtenir le texte complet.');
   });
   it('confirmation de l’annulation : les passages reçus sont gardés', () => {
-    expect(text.CANCEL_CONFIRM.question).toBe('Annuler la transcription ? Les passages déjà reçus seront gardés comme transcription partielle.');
+    expect(text.CANCEL_CONFIRM.question).toBe('Annuler la transcription ? Les passages déjà reçus, s’il y en a, seront gardés comme transcription partielle.');
   });
   const noop = () => undefined;
   const view = (over: Record<string, unknown>) =>
@@ -76,5 +76,31 @@ describe('RD-4g relance 1 — étape « Transcrire »', () => {
   });
   it('phrase du compte rendu et du partage', () => {
     expect(partialSpokenSentence(6 * 60_000)).toBe('Transcription partielle (jusqu’à 6 min) : la suite de la réunion n’a pas été transcrite.');
+  });
+});
+
+describe('RD-4g relance 2 — bloc de clôture de la réunion', () => {
+  it('une partielle n’est pas « faite » : fin dite, relance complète proposée', async () => {
+    const { processingView, START_LABEL } = await import('../../src/renderer/features/meetings/MinutesProcessing');
+    const base = {
+      recording: { fileName: 'comite.wav', seconds: 900, audioDeleted: false, transcriptOnly: false },
+      chain: { phase: 'idle' } as never,
+      progress: null,
+      marks: null,
+      draft: null,
+      engine: 'local' as const,
+      editable: true,
+    };
+    const partial = processingView({ ...base, transcript: { version: 2, partialUntilMs: 12 * 60_000 } });
+    const step = partial.steps.find((s) => s.key === 'transcription')!;
+    expect(step.text).toBe('partielle (jusqu’à 12 min, version 2) : relancez la transcription pour obtenir le texte complet');
+    expect(step.text).not.toContain('faite');
+    expect(partial.primary).toEqual({ action: 'start', label: START_LABEL });
+    const full = processingView({ ...base, transcript: { version: 3, partialUntilMs: null } });
+    expect(full.steps.find((s) => s.key === 'transcription')!.text).toBe('faite (version 3)');
+    expect(full.primary?.action).toBe('draft');
+  });
+  it('partielle remplacée par une partielle qui va plus loin : la phrase le dit', () => {
+    expect(partialView({ partialUntilMs: 60_000, replacedBy: 2, replacedByPartial: true })!.sentence).toBe('Transcription partielle, remplacée par la transcription partielle n° 2, qui va au moins aussi loin.');
   });
 });

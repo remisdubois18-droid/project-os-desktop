@@ -186,11 +186,11 @@ test('transcription, chemin court : import et micro, moteur préparé en un gest
     await back.scrollIntoViewIfNeeded();
     await shot(page, 'c2-06-rattachement');
     await back.getByRole('button', { name: 'Annuler la transcription' }).click();
-    await expect(back).toContainText('Annuler la transcription ? Le travail déjà fait sera perdu.');
+    await expect(back).toContainText('Annuler la transcription ? Les passages déjà reçus, s’il y en a, seront gardés comme transcription partielle.');
     await back.scrollIntoViewIfNeeded();
     await shot(page, 'c2-07-confirmation');
     await back.getByRole('button', { name: 'Continuer' }).click();
-    await expect(back).not.toContainText('Annuler la transcription ? Le travail déjà fait sera perdu.');
+    await expect(back).not.toContainText('Annuler la transcription ? Les passages déjà reçus, s’il y en a, seront gardés comme transcription partielle.');
     await back.getByRole('button', { name: 'Annuler la transcription' }).click();
     await back.getByRole('button', { name: 'Oui, annuler' }).click();
     await expect(back).toContainText('Transcription annulée : rien n’a été conservé.', { timeout: 15_000 });

@@ -1512,6 +1512,11 @@ export class MeetingService {
       sectionItems: this.linkedItemsBySection(c, meetingType),
       mode: state.effective.mode,
       spoken: state.effective.mode === 'transcription' ? (state.source ?? undefined) : undefined,
+      // Mandat D-288, rd-4g (relance 2) : résumé par une IA d'une transcription partielle : le compte rendu le dit dans ses notes,
+      // hors du texte transmis à l'IA (l'IA ne reçoit que la transcription).
+      ...(state.effective.mode === 'ia' && state.selected?.partialUntilMs !== null && state.selected?.partialUntilMs !== undefined
+        ? { generalNotes: [generalNotes.trim(), partialSpokenSentence(state.selected.partialUntilMs)].filter(Boolean).join('\n\n') }
+        : {}),
     };
   }
 
