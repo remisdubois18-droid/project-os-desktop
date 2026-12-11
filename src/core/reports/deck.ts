@@ -19,13 +19,21 @@
  *
  * Mandat D-288, tranche l3-4b : diapositive « Pièces ajoutées après le point » (L3.8-d), distincte des pièces figées ; prédicat unique
  * `showsLoadIndicators` (diapositive des indicateurs ici, tableau des indicateurs dans l'export du tableau de bord).
+ *
+ * Mandat D-288, tranche b3-notes (vague 10 ; L2bis-B4, B5, B6, B8, B10) : chaque diapositive du point a une **clé stable**
+ * (`REPORT_DECK_SLIDE_KEYS` du contrat). Le chef de projet y rattache ses **notes de l'orateur** (`notes`, écrites avant l'export ;
+ * la provenance générée suit sa note quand `speakerNotes` est demandé), la **frise des jalons** du cliché du point
+ * (`milestones`, `pointMilestones`, après « Prochaines échéances ») et des **images** (graphique, photo, schéma : `images`, placées
+ * après la diapositive choisie, ou après la précédente présente si elle manque). Sans ces options, les diapositives d'avant.
  */
 import { TO_COMPLETE, type CommunicationContext, type VariableValue } from '../communications/model';
-import type { CommitteeIndicator, CommitteeIndicators, ReportFrozenPiece } from '../contracts/api/reports';
+import { REPORT_DECK_SLIDE_KEYS, type CommitteeIndicator, type CommitteeIndicators, type ReportDeckSlideKey, type ReportFrozenPiece, type ReportSnapshotItem } from '../contracts/api/reports';
+import type { MethodDefinition } from '../contracts/method';
 import type { CockpitEntry } from '../domain/cockpit';
 import { formatDateFr } from '../domain/dates';
 import { plural } from '../domain/text';
-import type { DeckDecision, DeckSlide } from '../presentations/deck-build';
+import { hasItemTrait } from '../reminders/compute';
+import type { DeckDecision, DeckMilestone, DeckSlide } from '../presentations/deck-build';
 
 const oneLine = (s: string) => s.replace(/\s+/g, ' ').trim();
 
@@ -99,6 +107,83 @@ export interface ReportDeckInput {
    * la coordination).
    */
   speakerNotes?: boolean | undefined;
+  /** Tranche b3-notes : notes de l'orateur écrites par le chef de projet, par diapositive (texte vide : aucune note). */
+  notes?: Partial<Record<ReportDeckSlideKey, string>> | undefined;
+  /** Tranche b3-notes : frise des jalons (`pointMilestones`) ; absente : aucune diapositive de frise. */
+  milestones?: DeckMilestones | undefined;
+  /** Tranche b3-notes : images (graphique, photo, schéma), chacune sur sa diapositive après la diapositive `after`. */
+  images?: readonly ReportDeckImage[] | undefined;
+}
+
+/** Image d'un diaporama de point : octets ré-encodés par la fenêtre, contrôlés par l'écrivain (`buildDeckParts`). */
+export interface ReportDeckImage {
+  after: ReportDeckSlideKey;
+  title: string;
+  image: Uint8Array;
+  alt: string;
+  caption?: string | undefined;
+}
+
+/** Titre de la diapositive de la frise des jalons. */
+export const MILESTONE_FRISE_TITLE = 'Frise des jalons';
+
+/** Libellés des diapositives du point (écran « Notes et images du diaporama »), dans l'ordre du diaporama. */
+export const REPORT_DECK_SLIDE_LABELS: Readonly<Record<ReportDeckSlideKey, string>> = {
+  titre: 'Titre',
+  meteo: 'Météo',
+  fait: 'Fait depuis le dernier point',
+  avancement: 'Avancement',
+  indicateurs: 'Indicateurs du comité',
+  retards: 'Retards',
+  blocages: 'Éléments bloqués',
+  ecarts: 'Écarts',
+  risques: 'Risques ouverts',
+  decisions: 'Décisions attendues',
+  echeances: 'Prochaines échéances',
+  jalons: MILESTONE_FRISE_TITLE,
+  pieces: 'Pièces du point',
+  'pieces-ajoutees': 'Pièces ajoutées après le point',
+};
+
+/** Jalons d'une frise : datés (ordre chronologique), nombre de jalons sans date, et la méthode a-t-elle un type « Jalon ». */
+export interface DeckMilestones {
+  items: DeckMilestone[];
+  undated: number;
+  hasType: boolean;
+}
+
+/**
+ * Jalons du **cliché du point** (déjà réduit au lecteur) : éléments d'un type de trait `milestone` (le type « Jalon » du Studio,
+ * même règle que le tableau de bord), annulés exclus ; atteint = état terminé ; date = échéance du cliché (rôle `due`, sinon
+ * `date`). Triés par date puis référence ; ceux sans date sont comptés à part (ils ne se placent pas sur une frise).
+ */
+export function pointMilestones(def: MethodDefinition, snapshot: readonly ReportSnapshotItem[]): DeckMilestones {
+  // Prédicat de trait unique (`hasItemTrait`, celui des rappels et des jalons à surveiller), sur la méthode actuelle du projet.
+  const kept = snapshot.filter((i) => hasItemTrait(def, i, 'milestone') && i.category !== 'cancelled');
+  const items = kept
+    .filter((i): i is ReportSnapshotItem & { due: string } => i.due !== null)
+    .map((i) => ({ ref: i.ref, label: oneLine(i.title), date: i.due, reached: i.category === 'done' }))
+    .sort((a, b) => a.date.localeCompare(b.date) || a.ref.localeCompare(b.ref, 'fr', { numeric: true }));
+  return { items, undated: kept.length - items.length, hasType: def.objectTypes.some((t) => t.traits.includes('milestone')) };
+}
+
+/** Diapositive de la frise : bornée à `DECK_LIST_MAX` jalons ; jalons sans date et coupe dits sous la frise. */
+function milestoneSlide(m: DeckMilestones, notes: string): DeckSlide {
+  const rest = m.items.length - DECK_LIST_MAX;
+  const note = [
+    m.undated > 0 ? `${plural(m.undated, 'jalon sans date, absent de la frise', 'jalons sans date, absents de la frise')}.` : '',
+    rest > 0 ? `… ${others(rest)}.` : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+  return {
+    kind: 'milestones',
+    title: MILESTONE_FRISE_TITLE,
+    milestones: m.items.slice(0, DECK_LIST_MAX),
+    empty: m.hasType ? 'Aucun jalon daté au jour du point.' : 'La méthode de ce projet n’a aucun type « Jalon » : aucune frise à montrer.',
+    note: note || undefined,
+    notes,
+  };
 }
 
 /** Source de la tuile d'avancement (règle de `{{avancement}}` : part des éléments terminés, annulés exclus). */
@@ -161,52 +246,92 @@ export function reportDeckSlides(input: ReportDeckInput): DeckSlide[] {
           : `${fromToday}\nChaque ligne est l’objet décision du projet : référence, statut et date tels qu’enregistrés à l’export.`,
       } satisfies DeckSlide)
     : { ...listSlide('Décisions attendues', c.decisions_attendues), notes: fromData };
-  const slides: DeckSlide[] = [
-    {
-      kind: 'title',
-      title: `${input.projectLabel} — Rapport d’avancement`,
-      subtitle: `Point du ${point} · Météo : ${weather}`,
-      notes: `Rapport du point d’avancement du ${point}, exporté le ${today}.\nMême contenu que le rapport Word de ce point.`,
-    },
-    { kind: 'bullets', title: 'Météo', items: note ? [weather, note] : [weather], notes: `${fromPoint}\nMétéo et commentaire saisis au point.` },
-    { ...listSlide('Fait depuis le dernier point', c.fait_depuis), notes: `${fromPoint}\nComparaison avec le point d’avancement précédent.` },
-    {
-      ...kpi,
-      notes: input.pointValues
-        ? `Avancement au jour du point (${point}), compté sur le cliché du point.\nCalcul : éléments terminés sur le total, annulés exclus, parmi les éléments que le compte qui exporte peut lire.`
-        : `Avancement mesuré le ${today} (jour de l’export), et non au jour du point (${point}).\nCalcul : éléments terminés sur le total, annulés exclus, parmi les éléments que le compte qui exporte peut lire.`,
-    },
-    ...indicatorSlides(input.indicators, fromData),
-    overdueSlide(input.overdue, assignee, `${fromData}\nRetard : échéance dépassée, élément ni terminé ni annulé.`),
-    { ...listSlide('Éléments bloqués', c.blocages), notes: fromData },
+  const pieces = pieceLines(input.pieces, input.piecesRemoved);
+  const added = pieceLines(input.addedPieces, input.addedPiecesRemoved);
+  // Tranche b3-notes : chaque diapositive porte la clé stable de sa partie (notes et images s'y rattachent).
+  const keyed: [ReportDeckSlideKey, DeckSlide][] = [
+    [
+      'titre',
+      {
+        kind: 'title',
+        title: `${input.projectLabel} — Rapport d’avancement`,
+        subtitle: `Point du ${point} · Météo : ${weather}`,
+        notes: `Rapport du point d’avancement du ${point}, exporté le ${today}.\nMême contenu que le rapport Word de ce point.`,
+      },
+    ],
+    ['meteo', { kind: 'bullets', title: 'Météo', items: note ? [weather, note] : [weather], notes: `${fromPoint}\nMétéo et commentaire saisis au point.` }],
+    ['fait', { ...listSlide('Fait depuis le dernier point', c.fait_depuis), notes: `${fromPoint}\nComparaison avec le point d’avancement précédent.` }],
+    [
+      'avancement',
+      {
+        ...kpi,
+        notes: input.pointValues
+          ? `Avancement au jour du point (${point}), compté sur le cliché du point.\nCalcul : éléments terminés sur le total, annulés exclus, parmi les éléments que le compte qui exporte peut lire.`
+          : `Avancement mesuré le ${today} (jour de l’export), et non au jour du point (${point}).\nCalcul : éléments terminés sur le total, annulés exclus, parmi les éléments que le compte qui exporte peut lire.`,
+      },
+    ],
+    ...indicatorSlides(input.indicators, fromData).map((x): [ReportDeckSlideKey, DeckSlide] => ['indicateurs', x]),
+    ['retards', overdueSlide(input.overdue, assignee, `${fromData}\nRetard : échéance dépassée, élément ni terminé ni annulé.`)],
+    ['blocages', { ...listSlide('Éléments bloqués', c.blocages), notes: fromData }],
     // Écarts : pour un point (`pointValues`), lignes de dates et budget sont ceux du jour du point (valeurs figées de l3-1,
     // `contextOf` du service des points) ; un contexte du jour compare la référence aux éléments actuels (retouche de la coordination).
-    { ...listSlide('Écarts', c.ecarts), notes: input.pointValues ? `Écarts à la référence et budget figés au jour du point (${point}).` : `Écarts de dates relus à l’export, le ${today}, par rapport à la référence du point ; budget au jour du point (${point}).` },
-    { ...listSlide('Risques ouverts', c.risques), notes: `${fromData}\nRisques ouverts du registre, si le compte peut le lire et si la section a été demandée.` },
-    decisions,
-    { kind: 'bullets', title: 'Prochaines échéances', items: [`Prochaine action : ${textOf(c.prochaine_action)}`, `Prochaine réunion : ${textOf(c.prochaine_reunion)}`], notes: fromData },
-    ...(pieceLines(input.pieces, input.piecesRemoved).length > 0
+    [
+      'ecarts',
+      { ...listSlide('Écarts', c.ecarts), notes: input.pointValues ? `Écarts à la référence et budget figés au jour du point (${point}).` : `Écarts de dates relus à l’export, le ${today}, par rapport à la référence du point ; budget au jour du point (${point}).` },
+    ],
+    ['risques', { ...listSlide('Risques ouverts', c.risques), notes: `${fromData}\nRisques ouverts du registre, si le compte peut le lire et si la section a été demandée.` }],
+    ['decisions', decisions],
+    ['echeances', { kind: 'bullets', title: 'Prochaines échéances', items: [`Prochaine action : ${textOf(c.prochaine_action)}`, `Prochaine réunion : ${textOf(c.prochaine_reunion)}`], notes: fromData }],
+    ...(input.milestones
+      ? [['jalons', milestoneSlide(input.milestones, `${fromPoint}\nJalons du cliché du point (type « Jalon »), réduits aux éléments que le compte qui exporte peut lire ; losange plein : atteint, vide : prévu.`)] as [ReportDeckSlideKey, DeckSlide]]
+      : []),
+    ...(pieces.length > 0
       ? [
-          {
-            kind: 'bullets',
-            title: 'Pièces du point',
-            items: pieceLines(input.pieces, input.piecesRemoved),
-            notes: `${fromPoint}\nDocuments du projet liés au point, avec la version courante au jour du point (aucun contenu copié).`,
-          } satisfies DeckSlide,
+          [
+            'pieces',
+            { kind: 'bullets', title: 'Pièces du point', items: pieces, notes: `${fromPoint}\nDocuments du projet liés au point, avec la version courante au jour du point (aucun contenu copié).` },
+          ] as [ReportDeckSlideKey, DeckSlide],
         ]
       : []),
-    ...(pieceLines(input.addedPieces, input.addedPiecesRemoved).length > 0
+    ...(added.length > 0
       ? [
-          {
-            kind: 'bullets',
-            title: ADDED_PIECES_TITLE,
-            items: pieceLines(input.addedPieces, input.addedPiecesRemoved),
-            notes: `Documents du projet liés au point après sa création, avec leur version courante au jour de l’ajout (aucun contenu copié) ; distincts des pièces du point.`,
-          } satisfies DeckSlide,
+          [
+            'pieces-ajoutees',
+            {
+              kind: 'bullets',
+              title: ADDED_PIECES_TITLE,
+              items: added,
+              notes: `Documents du projet liés au point après sa création, avec leur version courante au jour de l’ajout (aucun contenu copié) ; distincts des pièces du point.`,
+            },
+          ] as [ReportDeckSlideKey, DeckSlide],
         ]
       : []),
   ];
-  return input.speakerNotes ? slides : slides.map((s) => ({ ...s, notes: undefined }));
+  // Notes : celle du chef de projet d'abord, puis la provenance générée si elle est demandée ; aucune sinon.
+  const withNotes = keyed.map(([key, slide]): [ReportDeckSlideKey, DeckSlide] => {
+    const own = input.notes?.[key]?.trim() ? input.notes[key]!.trim() : '';
+    const text = [own, input.speakerNotes ? (slide.notes ?? '') : ''].filter((t) => t !== '').join('\n');
+    return [key, { ...slide, notes: text || undefined }];
+  });
+  return withImages(withNotes, input.images ?? []);
+}
+
+/**
+ * Images placées chacune sur sa diapositive, juste après la diapositive `after` (après sa suite et les images déjà placées là) ;
+ * diapositive absente : après la dernière présente qui la précède dans l'ordre du diaporama (`REPORT_DECK_SLIDE_KEYS`).
+ */
+function withImages(keyed: readonly [ReportDeckSlideKey, DeckSlide][], images: readonly ReportDeckImage[]): DeckSlide[] {
+  const order = (k: ReportDeckSlideKey) => REPORT_DECK_SLIDE_KEYS.indexOf(k);
+  const out: [number, DeckSlide][] = keyed.map(([k, s]) => [order(k), s]);
+  for (const img of images) {
+    const rank = order(img.after);
+    let at = 0;
+    out.forEach(([r], i) => {
+      if (r <= rank) at = i + 1;
+    });
+    out.splice(at, 0, [rank, { kind: 'image', title: img.title, image: img.image, alt: img.alt, caption: img.caption }]);
+  }
+  return out.map(([, s]) => s);
 }
 
 /**
