@@ -33,7 +33,7 @@
  * (`report.get`) ; le serveur les sert aussi quand l'écran n'en envoie pas. Un point diffusé en diaporama garde ceux de sa diffusion :
  * le panneau les montre en lecture seule (le diaporama diffusé se corrige dans « Documents », « Modifier dans Project OS »).
  */
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import {
   REPORT_DECK_IMAGES_MAX,
   REPORT_DECK_NOTE_MAX,
@@ -827,13 +827,18 @@ export function ReportsTab({ ctx }: { ctx: ProjectContext }) {
   const [frozenDecks, setFrozenDecks] = useState<Readonly<Record<string, boolean>>>({});
   const [deckError, setDeckError] = useState<ApiError | null>(null);
 
-  /** Ouvre (ou ferme) les choix d'un point ; à la première ouverture, ils sont relus avec le point. */
+  /**
+   * Ouvre (ou ferme) les choix d'un point ; à la première ouverture, ils sont relus avec le point. Ouvrir ceux d'un autre point garde
+   * d'abord ceux qui étaient ouverts.
+   */
   const toggleDeck = async (r: ProgressReportSummary) => {
     setDeckError(null);
     if (deckOpen === r.id) {
       if (await persistDeck(r)) setDeckOpen(null);
       return;
     }
+    const open = deckOpen ? list.data?.find((x) => x.id === deckOpen) : undefined;
+    if (open && !(await persistDeck(open))) return;
     if (decks[r.id] === undefined) {
       try {
         const got = await call('report.get', { id: r.id });
@@ -847,6 +852,14 @@ export function ReportsTab({ ctx }: { ctx: ProjectContext }) {
     }
     setDeckOpen(r.id);
   };
+
+  // Onglet quitté panneau ouvert : les choix ouverts sont gardés (envoi sans attente ; un refus laisse les choix déjà gardés).
+  const latest = useRef<() => void>(() => undefined);
+  latest.current = () => {
+    const open = deckOpen ? list.data?.find((x) => x.id === deckOpen) : undefined;
+    if (open) void persistDeck(open);
+  };
+  useEffect(() => () => latest.current(), []);
 
   /**
    * Garde avec le point les choix changés à l'écran (rien si rien n'a changé, ou si le point est figé par une diffusion en diaporama).
