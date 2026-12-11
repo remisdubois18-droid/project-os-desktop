@@ -169,6 +169,9 @@ nouvelle section « Capturer le son du poste — simulé seulement »).
 
 ## Questions pour le propriétaire
 
+- **Réponse du propriétaire (2026-12-11)** : le reste connu de la garde est accepté pour la V1 ; l'option « Micro et son du poste » est
+  gardée.
+
 - (Pour la coordination, à reformuler sans jargon si elle la pose) Le reste connu de la garde (une capture de l'écran possible une fois,
   seulement par un script malveillant déjà présent dans l'application, pendant une capture avec le son du poste) est-il acceptable pour
   la V1 ? Sinon, la seule voie sûre connue est de ne pas proposer le son du poste.
