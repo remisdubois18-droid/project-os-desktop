@@ -239,21 +239,26 @@ function AccountCard({ a, onChanged }: { a: MailAccount; onChanged: () => void }
       {!a.archivedAt && (
         <>
           <div className="providers-row">
-            <FormField label="Mot de passe (d’application)" htmlFor={`${uid}-s`}>
-              <input id={`${uid}-s`} type="password" value={secret} onChange={(e) => setSecret(e.target.value)} autoComplete="off" />
-            </FormField>
-            <Button
-              disabled={busy || !secret}
-              onClick={() =>
-                void run(async () => {
-                  await call('connectors.mailSetSecret', { id: a.id, secret });
-                  setSecret('');
-                  onChanged();
-                })
-              }
-            >
-              Enregistrer dans le coffre
-            </Button>
+            {/* Relais ouvert à ce poste, sans identifiant (tranche envois) : aucun mot de passe à saisir. */}
+            {mailNeedsSecret(a) && (
+              <>
+                <FormField label="Mot de passe (d’application)" htmlFor={`${uid}-s`}>
+                  <input id={`${uid}-s`} type="password" value={secret} onChange={(e) => setSecret(e.target.value)} autoComplete="off" />
+                </FormField>
+                <Button
+                  disabled={busy || !secret}
+                  onClick={() =>
+                    void run(async () => {
+                      await call('connectors.mailSetSecret', { id: a.id, secret });
+                      setSecret('');
+                      onChanged();
+                    })
+                  }
+                >
+                  Enregistrer dans le coffre
+                </Button>
+              </>
+            )}
             <Button disabled={busy} onClick={() => void run(async () => setTest(await call('connectors.mailTest', { id: a.id })))}>
               Tester
             </Button>

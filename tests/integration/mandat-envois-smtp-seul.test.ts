@@ -10,7 +10,9 @@
  * - refus nommés : identification refusée, relais refusé, certificat non reconnu, coupure ; rien n'est remis ;
  * - un relais ouvert à ce poste (sans identifiant) envoie sans mot de passe au coffre.
  */
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { getCACertificates, setDefaultCACertificates } from 'node:tls';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
@@ -35,6 +37,7 @@ beforeEach(async () => {
   relay.open = false;
   relay.relayDenied = [];
   relay.cutOnAuth = false;
+  relay.starttls = false;
   relay.echoAuthOnMail = false;
   relay.unknown = [];
   relay.log.length = 0;
@@ -126,6 +129,27 @@ describe('identification AUTH LOGIN et AUTH PLAIN', () => {
     const trace = await sendVia(box.id);
     expect(trace.outcome).toBe('sent');
     expect(relay.log.some((l) => l.startsWith('AUTH'))).toBe(false);
+  });
+});
+
+describe('STARTTLS (port 587) : AUTH LOGIN annoncé seulement après le passage en TLS', () => {
+  // Le certificat d'essai devient une autorité reconnue le temps de ces essais (LISEZMOI du dossier `tls`), puis plus.
+  const defaults = getCACertificates('default');
+  beforeAll(() => setDefaultCACertificates([...defaults, readFileSync(join(__dirname, '..', 'fixtures', 'connectors', 'tls', 'serveur-essai.crt'), 'utf8')]));
+  afterAll(() => setDefaultCACertificates(defaults));
+
+  it('test et envoi : EHLO relu après TLS, identification AUTH LOGIN chiffrée, message remis ; rien d’identifiant en clair', async () => {
+    relay.starttls = true;
+    const box = await sendOnly({ security: 'starttls' });
+    const t = await app.call('connectors.mailTest', { id: box.id });
+    expect(t).toMatchObject({ ok: true, steps: [{ label: 'SMTP', ok: true }] });
+    const trace = await sendVia(box.id);
+    expect(trace.outcome).toBe('sent');
+    expect(relay.received).toHaveLength(1);
+    // Ordre : STARTTLS d'abord, puis AUTH LOGIN (jamais en clair : le relais l'aurait refusé en 538).
+    const log = relay.log.join('\n');
+    expect(log.indexOf('STARTTLS')).toBeGreaterThanOrEqual(0);
+    expect(log.indexOf('AUTH LOGIN')).toBeGreaterThan(log.indexOf('STARTTLS'));
   });
 });
 

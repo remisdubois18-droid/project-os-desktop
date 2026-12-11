@@ -11,7 +11,7 @@
 import { readFileSync } from 'node:fs';
 import { createServer, type AddressInfo, type Server, type Socket } from 'node:net';
 import { join } from 'node:path';
-import { createServer as createTlsServer, type TLSSocket } from 'node:tls';
+import { TLSSocket, createServer as createTlsServer } from 'node:tls';
 
 const TLS_DIR = join(__dirname, '..', '..', 'fixtures', 'connectors', 'tls');
 
@@ -27,6 +27,11 @@ export interface SimulatedRelay {
   open: boolean;
   /** Adresses pour lesquelles le relais refuse d'acheminer (550 5.7.1). */
   relayDenied: string[];
+  /**
+   * Relais du port 587 : avant TLS, `EHLO` n'annonce que `STARTTLS` (aucune identification) ; après `STARTTLS`, le nouvel
+   * `EHLO` annonce les mécanismes. `AUTH` en clair est refusé (538).
+   */
+  starttls: boolean;
   /** Coupe la liaison dès la commande `AUTH`. */
   cutOnAuth: boolean;
   /** Refuse `MAIL FROM` en citant la dernière ligne d'identification reçue (serveur bavard : masquage à prouver). */
@@ -48,6 +53,7 @@ export async function startSimulatedRelay(): Promise<SimulatedRelay> {
     mechanisms: ['LOGIN'],
     open: false,
     relayDenied: [],
+    starttls: false,
     cutOnAuth: false,
     echoAuthOnMail: false,
     unknown: [],
@@ -58,7 +64,8 @@ export async function startSimulatedRelay(): Promise<SimulatedRelay> {
   const b64 = (s: string) => Buffer.from(s, 'utf8').toString('base64');
   const unb64 = (s: string) => Buffer.from(s, 'base64').toString('utf8');
 
-  const session = (sock: Socket | TLSSocket) => {
+  const tlsOpts = { key: readFileSync(join(TLS_DIR, 'serveur-essai.key')), cert: readFileSync(join(TLS_DIR, 'serveur-essai.crt')) };
+  const session = (sock: Socket | TLSSocket, greet = true, secure = sock instanceof TLSSocket) => {
     let buf = '';
     let inData = false;
     let data: string[] = [];
@@ -67,10 +74,12 @@ export async function startSimulatedRelay(): Promise<SimulatedRelay> {
     let authed = false;
     /** Étape d'`AUTH LOGIN` : attente du nom, puis du mot de passe. */
     let login: { step: 'user' } | { step: 'pass'; user: string } | null = null;
+    let stopped = false;
     sock.setEncoding('utf8');
     sock.on('error', () => undefined);
-    sock.write('220 relais.simule ESMTP prêt\r\n');
+    if (greet) sock.write('220 relais.simule ESMTP prêt\r\n');
     sock.on('data', (chunk: string) => {
+      if (stopped) return;
       buf += chunk;
       for (let i = buf.indexOf('\r\n'); i >= 0; i = buf.indexOf('\r\n')) {
         const l = buf.slice(0, i);
@@ -102,6 +111,10 @@ export async function startSimulatedRelay(): Promise<SimulatedRelay> {
         if (u.startsWith('AUTH')) {
           state.authLines.push(l);
           state.log.push(u.startsWith('AUTH PLAIN') ? 'AUTH PLAIN ***' : u.startsWith('AUTH LOGIN') ? 'AUTH LOGIN' : l);
+          if (state.starttls && !secure) {
+            sock.write('538 5.7.11 chiffrement exigé avant identification\r\n');
+            continue;
+          }
           if (state.cutOnAuth) {
             sock.destroy();
             return;
@@ -123,8 +136,17 @@ export async function startSimulatedRelay(): Promise<SimulatedRelay> {
         }
         state.log.push(l);
         if (u.startsWith('EHLO')) {
-          const auth = !state.open && state.mechanisms.length ? `250-AUTH ${state.mechanisms.join(' ')}\r\n` : '';
-          sock.write(`250-relais.simule\r\n${auth}250 8BITMIME\r\n`);
+          const plainPhase = state.starttls && !secure;
+          const auth = !plainPhase && !state.open && state.mechanisms.length ? `250-AUTH ${state.mechanisms.join(' ')}\r\n` : '';
+          sock.write(`250-relais.simule\r\n${plainPhase ? '250-STARTTLS\r\n' : ''}${auth}250 8BITMIME\r\n`);
+        } else if (u === 'STARTTLS' && state.starttls && !secure) {
+          sock.write('220 2.0.0 prêt pour TLS\r\n');
+          stopped = true;
+          sock.removeAllListeners('data');
+          const upgraded = new TLSSocket(sock as Socket, { isServer: true, ...tlsOpts });
+          upgraded.on('error', () => undefined);
+          session(upgraded, false, true);
+          return;
         } else if (u.startsWith('MAIL FROM:')) {
           if (state.echoAuthOnMail) {
             sock.write(`550 5.7.0 refusé après identification ${state.authLines.at(-1) ?? ''}\r\n`);
@@ -161,7 +183,7 @@ export async function startSimulatedRelay(): Promise<SimulatedRelay> {
   };
 
   const plain: Server = createServer((s) => session(s));
-  const secure = createTlsServer({ key: readFileSync(join(TLS_DIR, 'serveur-essai.key')), cert: readFileSync(join(TLS_DIR, 'serveur-essai.crt')) }, (s) => session(s));
+  const secure = createTlsServer(tlsOpts, (s) => session(s));
   secure.on('tlsClientError', () => undefined);
   await new Promise<void>((r) => plain.listen(0, '127.0.0.1', r));
   await new Promise<void>((r) => secure.listen(0, '127.0.0.1', r));
