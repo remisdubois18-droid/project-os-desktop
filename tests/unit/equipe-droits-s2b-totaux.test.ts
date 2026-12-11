@@ -34,9 +34,11 @@ const THIRTEEN = [
 // 690, « read » 205 et « rubrique reunions » 42 : vague 7 bis : r3-avant `meetings.setAccess`, `meetings.savePrivateNotes`
 // (rubrique reunions) et `meetings.privateNotes` (lecture), s36a2 `backup.verifyProjectDossier` (lecture) (MANDAT-AUTONOMIE ;
 // attente recalée par la coordination, CH-358, CH-359).
-const TOTAL = 690;
+// 693, « read » 207 et « administration » 119 : vague 9 : doc-f `documents.versionChanges`, `documents.exportOriginal` (lecture),
+// x-b4 `backup.diagnoseDocuments` (administration) (MANDAT-AUTONOMIE ; attente recalée par la coordination, CH-372, CH-375).
+const TOTAL = 693;
 const EXPECTED: Record<string, number> = {
-  read: 205,
+  read: 207,
   'people-names': 1,
   'rubrique pilotage': 60,
   'rubrique reunions': 42,
@@ -47,7 +49,7 @@ const EXPECTED: Record<string, number> = {
   'own-time': 2,
   'people-list': 6,
   workspace: 28,
-  'hors rubriques (administration)': 118,
+  'hors rubriques (administration)': 119,
   'hors rubriques (toujours-permise)': 96,
   'hors rubriques (projet-entier)': 9,
   'hors rubriques (tout-compte)': 3,

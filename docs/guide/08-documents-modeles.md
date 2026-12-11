@@ -199,7 +199,7 @@ publication** de la méthode et dans l’écran de migration.
 
 ## Bibliothèque générique
 
-**Modèles de documents**, panneau **Modèles fournis (exemples modifiables)** : neuf modèles neutres, sans
+**Modèles de documents**, panneau **Modèles fournis (exemples modifiables)** : dix modèles neutres, sans
 appartenance. **Aperçu**, puis **Ajouter à mes modèles** : la copie rejoint vos modèles, dans le champ **Afficher**
 de la liste à « Tous les modèles » ou « Sans méthode » (badge « Bibliothèque générique » qui rappelle son
 origine), sans méthode ; vous pouvez ensuite lui **Choisir la méthode**, la
@@ -208,7 +208,7 @@ origine), sans méthode ; vous pouvez ensuite lui **Choisir la méthode**, la
 *Paragraphe du chantier BAO-13 (UC-23, UC-24, UC-25) : intégré et vérifié sur le produit assemblé (Linux, vérification complète du 2026-11-20) ; Windows non vérifié
 (l’état fait foi dans `STATUS.md`).*
 
-Six de ces neuf modèles sont des **livrables** ; quatre sont décrits ici : **Note de cadrage** (contexte, besoin et objectifs, périmètre,
+Sept de ces dix modèles sont des **livrables** ; quatre sont décrits ici : **Note de cadrage** (contexte, besoin et objectifs, périmètre,
 parties prenantes, contraintes et hypothèses, risques initiaux, jalons, moyens, décisions attendues, critères de
 réussite), **Fiche projet** (identité, responsable, dates, objectifs, budget envisagé, étape en cours, prochaines
 actions), **Procès-verbal de recette** et **Bilan de projet** (objectifs, livrables, écarts, décisions, risques,
@@ -247,6 +247,16 @@ la méthode du projet ; sinon **Créer ce livrable** s’arrête, sans rien écr
 
 *Paragraphe du mandat D-288, tranche Doc-B3 (L2.3-a, L2.3-l) : livré sur sa branche et vérifié sous Linux ; pas encore
 intégré au produit assemblé ; Windows et Word réel non vérifiés.*
+
+**Dossier d'exploitation.** « Créer ce livrable » propose aussi le **dossier d'exploitation**, à remettre au support : service
+remis, contacts, exploitation courante, réserves suivies avec, sur la ligne de chaque réserve, l'action qui la lève, son
+responsable et son échéance, pièces à remettre. Une action que votre compte ne lit pas n'est pas reprise : la cellule reste vide
+et le document dit « Aucun élément « Action » relié à reprendre », sans rien dire des droits. Ce qui n'a pas de donnée dans le
+projet est « à rédiger ». Une fois le dossier complété et enregistré, remettez-le au support, puis inscrivez son accusé comme
+**visa reçu daté** sur la version remise : « Fiche et statut », encart « Visas », « Ouvrir un circuit de visa » avec la personne du
+support comme relecteur, puis « Inscrire le visa reçu de … », avec la date du visa reçu (jamais dans le futur) et sa source.
+
+*Paragraphe du mandat D-288, tranche x-e (EXT-E3) : intégré à la vague 9 et vérifié sous Linux ; Windows et Word réel non vérifiés.*
 
 Les trois livrables aboutissent sur les méthodes fournies. Un emplacement **sans aucune donnée de même nom** dans la méthode
 (les sections libres de la note de cadrage, la fenêtre ou le retour arrière du procès-verbal de mise en production, le
@@ -315,7 +325,7 @@ formulaire. Le document reçoit une référence et une **version 1**. Une valeur
 
 ## Modifier dans Project OS (document Word généré)
 
-Pour un document Word (.docx) écrit comme ceux de la bibliothèque (titre, intertitres, champs « libellé : valeur », paragraphes, tableaux), **Modifier dans Project OS** ouvre l’éditeur intégré : vous saisissez la décision, la date et les signataires (jamais préremplis), complétez les tableaux (**Ajouter une ligne**), écrivez des paragraphes avec gras, italique ou souligné, puis **Enregistrer comme version N** crée une nouvelle version DOCX sans remplacer les précédentes (un visa posé sur la version 1 reste sur la version 1) ; si une version plus récente est arrivée entre-temps, rien n’est écrit, votre brouillon reste à l’écran et vous pouvez **Voir la version N** puis **Enregistrer mon brouillon comme version N+1** ; de même si la copie de travail a été modifiée dans l’éditeur du poste pendant la saisie : cette modification est d’abord enregistrée comme version à part, puis votre brouillon s’enregistre après elle. Un passage que Project OS ne sait pas réécrire sans perte (image, style, police, couleur, langue, signet, révision, commentaire, cellule fusionnée…) est montré « verrouillé » avec son motif et gardé tel quel ; **Lire dans Project OS** relit n’importe quelle version, et **Exporter en DOCX…**, **Exporter en PDF…** (ou **PDF sans LibreOffice…** sur la ligne d’une version) écrivent une copie sans programme tiers — l’ouverture dans l’éditeur du poste reste proposée. Une section encore à rédiger s’appelle « Paragraphe N (à rédiger) » ; une valeur reliée aux données du projet s’appelle « Paragraphe N (valeur reliée) » et porte le badge « reliée à la donnée ».
+Pour un document Word (.docx) écrit comme ceux de la bibliothèque (titre, intertitres, champs « libellé : valeur », paragraphes, tableaux), **Modifier dans Project OS** ouvre l’éditeur intégré : vous saisissez la décision, la date et les signataires (jamais préremplis), complétez les tableaux (**Ajouter une ligne**), écrivez des paragraphes avec gras, italique ou souligné, puis **Enregistrer comme version N** crée une nouvelle version DOCX sans remplacer les précédentes (un visa posé sur la version 1 reste sur la version 1) ; si une version plus récente est arrivée entre-temps, rien n’est écrit, votre brouillon reste à l’écran et vous pouvez **Voir la version N** puis **Enregistrer mon brouillon comme version N+1** ; de même si la copie de travail a été modifiée dans l’éditeur du poste pendant la saisie : cette modification est d’abord enregistrée comme version à part, puis votre brouillon s’enregistre après elle. Un passage que Project OS ne sait pas réécrire sans perte (image, style, police, couleur, signet, révision, commentaire, cellule fusionnée…) est montré « verrouillé » avec son motif et gardé tel quel ; la langue notée par Word (un texte en anglais, par exemple) n’empêche pas la modification : chaque passage la garde à l’enregistrement, et seul un paragraphe qui mélange deux langues reste verrouillé ; **Lire dans Project OS** relit n’importe quelle version, et **Exporter en DOCX…**, **Exporter en PDF…** (ou **PDF sans LibreOffice…** sur la ligne d’une version) écrivent une copie sans programme tiers — l’ouverture dans l’éditeur du poste reste proposée. Une section encore à rédiger s’appelle « Paragraphe N (à rédiger) » ; une valeur reliée aux données du projet s’appelle « Paragraphe N (valeur reliée) » et porte le badge « reliée à la donnée ».
 
 **Comparer et fusionner**, proposé avec ce refus, met votre brouillon et la version arrivée côte à côte, bloc par bloc (puis ligne par ligne et cellule par cellule dans un tableau) : ce qui n’a changé que d’un côté est repris, ce qui a changé des deux côtés est un conflit que vous tranchez vous-même (**Garder mon brouillon**, **Garder la version N**), et les passages verrouillés sont toujours gardés tels quels ; une fois chaque conflit tranché, **Enregistrer la fusion comme version N+1** crée une nouvelle version, sans toucher aux précédentes. Pour voir ce qu’apporte une version reçue et importée, **Comparer avec la version N-1** (en lecture d’une version) montre seulement ce qui diffère de la précédente, bloc par bloc et ligne par ligne dans un tableau, sans rien fusionner ni enregistrer.
 
@@ -324,6 +334,9 @@ Pour un document Word (.docx) écrit comme ceux de la bibliothèque (titre, inte
 ## Modifier dans Project OS (présentation ou classeur reçu)
 
 Une présentation PowerPoint (.pptx) ou un classeur Excel (.xlsx) reçu d’un partenaire et importé se corrige aussi sans quitter Project OS : **Modifier dans Project OS** (en haut de la page du document) ou **Lire dans Project OS** (sur la ligne d’une version). Un bandeau dit d’abord, avant toute saisie, ce qui ne se modifie pas ici ou n’est pas gardé : la disposition n’est pas recalculée (un texte plus long peut déborder de sa zone), les marques de vérification orthographique des paragraphes réécrits sont retirées, le texte hérité du masque ne se modifie pas ; pour un classeur, les résultats des formules ne sont recalculés qu’à l’ouverture dans Excel ou LibreOffice Calc, les listes de validation ne sont pas contrôlées et les valeurs sont montrées sans leur format d’affichage (monnaie, séparateurs).
+
+Un diaporama diffusé depuis un point d’avancement se corrige ici comme une présentation reçue : titres, puces et cellules de tableau
+sont modifiables ; chaque enregistrement fait une nouvelle version, et l’édition rattachée au point reste celle qui a été diffusée.
 
 - **Présentation** : chaque diapositive (une diapositive masquée est signalée) montre son titre, ses paragraphes, les cellules de ses tableaux et les notes de l’orateur. Un paragraphe dont les passages n’ont pas tous la même mise en forme, un champ (numéro de diapositive, date) ou une cellule couverte par une fusion est montré « verrouillé » avec son motif et gardé tel quel ; masques, dispositions, thème, graphiques, SmartArt et images ne changent jamais.
 - **Classeur** : chaque feuille est une grille, nombres et dates écrits à la française (1 234,5 ; 15/03/2026). Une cellule calculée (formule), une cellule masquée par une fusion, l’en-tête d’un tableau Excel, un texte mis en forme par passages, une valeur VRAI/FAUX ou d’erreur, un nombre affiché en pourcentage ou en fraction restent verrouillés, avec leur motif dans la liste **cellules verrouillées** ; une feuille protégée, masquée ou de graphique n’est pas modifiable ici ; une saisie qui commence par un zéro (« 01234 ») reste du texte, et un nombre s’écrit avec une virgule (« 12,5 », jamais « 12.5 »).
