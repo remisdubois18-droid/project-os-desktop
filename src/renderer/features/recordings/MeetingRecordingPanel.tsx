@@ -9,7 +9,7 @@
  * et son du poste », même choix que dans « Avant la séance ») ; le son du poste est mêlé au micro en une piste. Panne
  * (suites de r1-panne) : signalée même pendant une pause ou après un envoi refusé.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { CAPTURE_AUDIO_SOURCES, type CaptureAudioSource, type CaptureMimeType, type CaptureSummary } from '../../../core/contracts/api/recordings';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -46,12 +46,14 @@ interface Live {
  */
 export function CaptureSourceChoice({ meetingId, disabled }: { meetingId: string; disabled: boolean }) {
   const source = useCaptureSource(meetingId);
+  // Un nom de groupe par emplacement : le même choix est montré deux fois (« Avant la séance » et le panneau).
+  const group = useId();
   return (
     <fieldset className="capture-source" data-capture-source={meetingId} disabled={disabled}>
       <legend className="small">Son à enregistrer</legend>
       {CAPTURE_AUDIO_SOURCES.map((s) => (
         <label key={s} className="small">
-          <input type="radio" name={`capture-source-${meetingId}`} value={s} checked={source === s} disabled={disabled} onChange={() => captureSourceStore.set(meetingId, s)} /> {CAPTURE_SOURCE_LABELS[s]}
+          <input type="radio" name={`capture-source-${group}`} value={s} checked={source === s} disabled={disabled} onChange={() => captureSourceStore.set(meetingId, s)} /> {CAPTURE_SOURCE_LABELS[s]}
         </label>
       ))}
       <span className="small muted">
