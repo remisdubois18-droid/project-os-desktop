@@ -9,14 +9,14 @@
  * Tranche Doc-H (S15-b) : sur un refus pour version concurrente, « Comparer et fusionner » ouvre `NativeMergePanel` (brouillon et
  * version arrivée comparés bloc par bloc à partir de la version de départ ; conflits au choix de la personne ; nouvelle version).
  * En lecture, « Comparer avec la version N-1 » compare la version lue (par exemple un fichier reçu et importé) à la précédente, en
- * lecture seule (`compareNativeVersions`) : rien n'est fusionné ni écrit.
+ * lecture seule (`NativeVersionsCompare`, vue partagée avec la page du document) : rien n’est fusionné ni écrit.
  * Tranche Doc-G (D-288) : une présentation `.pptx` ou un classeur `.xlsx` reçus s'ouvrent dans `SlideTextEditor` ou
  * `SheetCellEditor` ; les pertes sont dites en tête, avant toute saisie (`NativeLosses`) ; même enregistrement, même refus pour
  * version concurrente et même reprise ; comparer, fusionner, reprendre des données et exporter restent réservés au DOCX.
  */
 import { useEffect, useMemo, useState } from 'react';
 import type { NativeBlock, NativeDocument, NativeEditBlock, NativeLink, NativeSpan } from '../../../core/contracts/api/documents';
-import { compareNativeVersions, type NativeCompareRow, type NativeMergeMine } from '../../../core/documents/native-merge';
+import type { NativeMergeMine } from '../../../core/documents/native-merge';
 import { sectionsToWrite } from '../../../core/documents/sources';
 import { portableFileName } from '../../../core/domain/archive-paths';
 import { parseRichText, renderPlain } from '../../../core/domain/rich-text';
@@ -28,6 +28,8 @@ import { Badge, Button, ErrorBanner, FormField, Spinner } from '../../components
 import { permissionFor } from '../../components/permissions';
 import { concernsDocuments, useRunner } from './common';
 import { NativeMergePanel } from './NativeMergePanel';
+// D-288 (natif-vues, CH-389) : lecture, bloc verrouillé et comparaison partagés avec la page du document (une seule vue).
+import { isMarker, LockedBlock, NativeReadView, NativeVersionsCompare } from './NativeCompare';
 // D-288 (Doc-G, ajout) : présentation et classeur reçus, modifiés par réécriture ciblée (même enregistrement, refus et reprise).
 import { cellEdits, SheetCellEditor } from './SheetCellEditor';
 import { slideEdits, SlideTextEditor } from './SlideTextEditor';
@@ -47,9 +49,6 @@ export interface DraftBlock {
 
 type TableBlock = Extract<NativeBlock, { kind: 'table' }>;
 type DraftRow = TableBlock['rows'][number] & { from?: number };
-
-/** Valeur absente : marqueur encore en place (dit par le service), montré comme un champ vide à saisir. */
-const isMarker = (b: { text: string; links: readonly NativeLink[] }) => b.links.length === 1 && b.links[0]!.missing && b.links[0]!.text === b.text;
 
 /** Marques d'un paragraphe libre, si leur relecture rend exactement ses passages (sinon il se modifie en texte simple). */
 function marksOf(b: Extract<NativeBlock, { kind: 'text' }>): string | null {
@@ -97,7 +96,10 @@ export function draftEdit(d: DraftBlock, at?: number | null): NativeEditBlock {
     case 'table':
       return { kind: 'table', columns: b.columns, rows: (b.rows as DraftRow[]).map((r) => ({ cells: r.cells, ...(r.from !== undefined && start !== null ? { from: r.from } : {}) })), ...from };
     case 'locked':
-      return { kind: 'keep', from: start ?? 0 };
+      // natif-vues (CH-389), comme `savedMergeEdit` de doc-h2 : un passage verrouillé n'est jamais réécrit ; sans rang, aucun
+      // autre passage (le rang 0) n'est gardé à sa place.
+      if (start === null) throw new Error('Passage verrouillé sans rang dans la version de départ : jamais recopié ni remplacé par un autre passage.');
+      return { kind: 'keep', from: start };
   }
 }
 
@@ -141,117 +143,6 @@ function LinkedBadge({ links }: { links: readonly NativeLink[] }) {
   );
 }
 
-/** Lecture seule d'une version en blocs (retrouver une version, aperçu sans LibreOffice). */
-function NativeReadView({ blocks }: { blocks: readonly NativeBlock[] }) {
-  return (
-    <div className="native-read" data-testid="native-read">
-      {blocks.map((b, i) => {
-        if (b.kind === 'title') return <h3 key={i}>{b.text}</h3>;
-        if (b.kind === 'heading') return <h4 key={i}>{b.text}</h4>;
-        if (b.kind === 'field') return <p key={i}><strong>{b.label} :</strong> {isMarker(b) ? <span className="muted">(à compléter)</span> : b.text}</p>;
-        if (b.kind === 'text') return b.text ? <p key={i} style={{ whiteSpace: 'pre-wrap' }}>{b.spans.map((s, n) => (s.kind === 'strong' ? <strong key={n}>{s.text}</strong> : s.kind === 'em' ? <em key={n}>{s.text}</em> : s.kind === 'u' ? <u key={n}>{s.text}</u> : <span key={n}>{s.text}</span>))}</p> : null;
-        if (b.kind === 'table') {
-          return (
-            <div className="table-wrap" key={i}>
-              <table className="table">
-                <thead><tr>{b.columns.map((c, n) => <th key={n} scope="col">{c}</th>)}</tr></thead>
-                <tbody>{b.rows.map((r, n) => <tr key={n}>{r.cells.map((c, m) => <td key={m}>{c}</td>)}</tr>)}</tbody>
-              </table>
-            </div>
-          );
-        }
-        return b.kind === 'locked' ? <LockedBlock key={i} block={b} /> : null;
-      })}
-    </div>
-  );
-}
-
-const COMPARE_LABEL = { same: 'Identique', changed: 'Modifié', added: 'Ajouté', removed: 'Retiré' } as const;
-
-/**
- * Comparaison en lecture seule de la version lue et de la précédente (Doc-H) : seuls les blocs qui diffèrent sont montrés (avant,
- * après), un tableau modifié ligne par ligne ; les blocs identiques sont seulement comptés.
- */
-function NativeCompareView({ before, after, onClose }: { before: NativeDocument; after: NativeDocument; onClose: () => void }) {
-  const cmp = useMemo(() => (before.editable && after.editable ? compareNativeVersions(before.blocks, after.blocks) : null), [before, after]);
-  const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? 's' : ''}`;
-  const headingId = `native-compare-${after.documentId}`;
-  return (
-    <section className="documents-block" aria-labelledby={headingId} data-testid="native-compare" data-compare-before={before.version} data-compare-after={after.version}>
-      <h4 id={headingId}>Comparer la version {before.version} et la version {after.version} (lecture seule)</h4>
-      {!cmp && (
-        <p className="banner banner-warning" role="alert" data-native-compare-refusal="true">
-          La version {before.version} ne peut pas être lue en blocs : {before.refusal} Comparez les deux versions dans l’éditeur du poste.
-        </p>
-      )}
-      {cmp && (
-        <>
-          <p className="small" role="status" data-testid="native-compare-summary">
-            {plural(cmp.counts.changed, 'modifié')} · {plural(cmp.counts.added, 'ajouté')} · {plural(cmp.counts.removed, 'retiré')} · {plural(cmp.counts.same, 'identique')} (non montré{cmp.counts.same > 1 ? 's' : ''})
-          </p>
-          {cmp.pieces.length > 0 && cmp.counts.same === cmp.pieces.length && <p className="muted small">Aucune différence entre les deux versions.</p>}
-          <ol style={{ listStyle: 'none', padding: 0 }}>
-            {cmp.pieces.map((p, i) =>
-              p.status === 'same' ? null : (
-                <li key={i} data-compare-status={p.status} style={{ margin: '0 0 12px' }}>
-                  <strong>{COMPARE_LABEL[p.status]}</strong>
-                  <span className="muted small"> {p.status === 'removed' ? `dans la version ${after.version} (était dans la version ${before.version})` : `dans la version ${after.version}`}</span>
-                  {p.status === 'changed' && p.rows ? (
-                    <CompareRows columns={(after.blocks[p.after] as Extract<NativeBlock, { kind: 'table' }>).columns} rows={p.rows} beforeVersion={before.version} afterVersion={after.version} />
-                  ) : p.status === 'changed' ? (
-                    <div className="native-compare-sides">
-                      <div data-compare-side="before"><span className="small muted">Version {before.version} (avant)</span><NativeReadView blocks={[before.blocks[p.before]!]} /></div>
-                      <div data-compare-side="after"><span className="small muted">Version {after.version} (après)</span><NativeReadView blocks={[after.blocks[p.after]!]} /></div>
-                    </div>
-                  ) : (
-                    <NativeReadView blocks={[p.status === 'added' ? after.blocks[p.after]! : before.blocks[p.before]!]} />
-                  )}
-                </li>
-              ),
-            )}
-          </ol>
-        </>
-      )}
-      <div className="documents-actions">
-        <Button size="sm" variant="ghost" onClick={onClose}>Fermer la comparaison</Button>
-      </div>
-    </section>
-  );
-}
-
-/** Tableau modifié, ligne par ligne : une ligne modifiée montre ses cellules avant et après. */
-function CompareRows({ columns, rows, beforeVersion, afterVersion }: { columns: readonly string[]; rows: readonly NativeCompareRow[]; beforeVersion: number; afterVersion: number }) {
-  return (
-    <div className="table-wrap">
-      <table className="table">
-        <thead>
-          <tr>
-            <th scope="col">État</th>
-            {columns.map((c, n) => <th key={n} scope="col">{c}</th>)}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r, n) => (
-            <tr key={n} data-compare-row={r.status}>
-              <td>{COMPARE_LABEL[r.status]}</td>
-              {(r.after ?? r.before ?? []).map((_, m) => {
-                const was = r.before?.[m];
-                const now = r.after?.[m];
-                if (r.status !== 'changed' || was === now) return <td key={m}>{now ?? was}</td>;
-                return (
-                  <td key={m}>
-                    <del title={`Version ${beforeVersion}`}>{was}</del> <ins title={`Version ${afterVersion}`}>{now}</ins>
-                  </td>
-                );
-              })}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
 /** Doc-G : pertes dites en tête de l'éditeur d'une présentation ou d'un classeur, avant toute saisie. */
 function NativeLosses({ losses }: { losses: readonly string[] }) {
   return (
@@ -270,15 +161,6 @@ function OfficeView({ doc, slideDraft, cellDraft, editing, onSlide, onCell }: { 
   if (doc.slides) return <SlideTextEditor slides={doc.slides} draft={slideDraft} editing={editing} onChange={onSlide} />;
   if (doc.sheets) return <SheetCellEditor sheets={doc.sheets} draft={cellDraft} editing={editing} onChange={onCell} />;
   return null;
-}
-
-function LockedBlock({ block }: { block: Extract<NativeBlock, { kind: 'locked' }> }) {
-  return (
-    <div className="banner banner-info small" role="note" data-native-locked="true">
-      <strong>Passage verrouillé</strong> ({block.reason}) : gardé tel quel. Pour le modifier, ouvrez le document dans l’éditeur du poste.
-      {block.preview && <div className="muted">« {block.preview} »</div>}
-    </div>
-  );
 }
 
 export interface NativeEditorProps {
@@ -503,7 +385,6 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
           mineEdit={(i, at) => draftEdit(draft[i]!, at)}
           note={note}
           writable={canResume}
-          renderBlock={(b) => <NativeReadView blocks={[b]} />}
           onSaved={(saved) => {
             setMerging(null);
             setConflict(null);
@@ -514,7 +395,7 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
           onCancel={() => setMerging(null)}
         />
       )}
-      {previous && !editing && <NativeCompareView before={previous} after={doc} onClose={() => setPrevious(null)} />}
+      {previous && !editing && <NativeVersionsCompare testId="native-compare" before={previous} after={doc} onClose={() => setPrevious(null)} />}
       {other && (
         <div className="documents-block" data-testid="native-other" aria-label={`Version ${other.version} arrivée`}>
           <h4>Version {other.version} arrivée (lecture seule)</h4>
