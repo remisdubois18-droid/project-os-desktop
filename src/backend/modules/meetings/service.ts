@@ -327,21 +327,17 @@ export function parsePresentedEvent(data: string | null): { proposalId: string; 
 const PRIVATE_NOTES_TEAM = 'Les notes privées ne sont disponibles que dans un espace individuel : en espace d’équipe, d’autres comptes pourraient les lire sur ce poste.';
 
 /**
- * Fuseau du poste (mandat D-288, heures) : lu dans les réglages du système par `Intl`, jamais supposé. Un fuseau illisible
- * refuse l'enregistrement des heures, en le disant.
+ * Heures demandées → heures gardées (mandat D-288, heures) : fin après le début (le contrat la refuse déjà : seconde garde) ; fuseau
+ * envoyé par l'écran du poste d'origine, jugé connu de ce poste à l'origine seulement. Au rejeu (opération reçue d'un autre poste), le
+ * fuseau est repris tel quel : jamais remplacé par celui du poste qui rejoue, jamais refusé parce qu'il ne le connaîtrait pas.
  */
-function stationTimeZone(): string {
-  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  if (!zone || !isKnownTimeZone(zone)) throw new PosError('VALIDATION', 'Le fuseau horaire de ce poste est illisible : les heures de la réunion ne peuvent pas être enregistrées.', { field: 'hours' });
-  return zone;
-}
-
-/** Heures demandées → heures gardées (fuseau du poste) ; fin avant le début refusée (le contrat la refuse déjà : seconde garde). */
-function judgedHours(h: { start: string; end: string } | null): MeetingHours | null {
+function judgedHours(h: MeetingHours | null, replayed: boolean): MeetingHours | null {
   if (!h) return null;
   if (!MEETING_TIME_PATTERN.test(h.start) || !MEETING_TIME_PATTERN.test(h.end)) throw new PosError('VALIDATION', 'Heure attendue au format HH:MM.', { field: 'hours' });
   if (h.end <= h.start) throw new PosError('VALIDATION', MEETING_HOURS_ORDER_REFUSAL, { field: 'hours' });
-  return { start: h.start, end: h.end, timeZone: stationTimeZone() };
+  const timeZone = h.timeZone.trim();
+  if (!replayed && !isKnownTimeZone(timeZone)) throw new PosError('VALIDATION', `Fuseau horaire inconnu de ce poste (« ${timeZone} ») : les heures de la réunion ne peuvent pas être enregistrées.`, { field: 'hours' });
+  return { start: h.start, end: h.end, timeZone };
 }
 
 /** Lien d'accès gardé : forme normalisée de la règle unique, `null` si vide ; refusé → `VALIDATION`, rien d'écrit. */
@@ -712,11 +708,11 @@ export class MeetingService {
     phase?: string | null | undefined;
     modality?: MeetingModality | undefined;
     accessLink?: string | undefined;
-    hours?: { start: string; end: string } | undefined;
+    hours?: MeetingHours | undefined;
   }): MeetingDetail {
     // Lien et heures jugés avant toute écriture (règle unique) : refusés, aucune réunion n'est créée.
     const accessLink = judgedAccessLink(params.accessLink ?? null);
-    const hours = judgedHours(params.hours ?? null);
+    const hours = judgedHours(params.hours ?? null, this.s.callInfo().replayed);
     const id = this.s.tx(() => {
       const project = this.s.projects.get(params.projectId);
       this.s.projects.assertWritable(project);
@@ -817,10 +813,10 @@ export class MeetingService {
    * Mandat D-288, r3-avant (RD-1a) : modalité et lien d'accès. Lien jugé par la règle unique (`meetingAccessLink`) avant toute
    * écriture. Au Journal : la modalité, et « lien d'accès posé / changé / retiré » sans son texte. Rien d'écrit si rien ne change.
    */
-  setAccess(p: { meetingId: string; modality: MeetingModality | null; accessLink: string | null; hours?: { start: string; end: string } | null | undefined }): MeetingAccess {
-    const accessLink = judgedAccessLink(p.accessLink);
-    // Mandat D-288, heures : `hours` absent → inchangées ; `null` → retirées ; sinon jugées avant toute écriture.
-    const wanted = p.hours === undefined ? undefined : judgedHours(p.hours);
+  setAccess(p: { meetingId: string; modality?: MeetingModality | null | undefined; accessLink?: string | null | undefined; hours?: MeetingHours | null | undefined }): MeetingAccess {
+    // Mandat D-288, heures : chaque valeur absente reste inchangée ; `null` la retire ; sinon elle est jugée avant toute écriture.
+    const wantedLink = p.accessLink === undefined ? undefined : judgedAccessLink(p.accessLink);
+    const wantedHours = p.hours === undefined ? undefined : judgedHours(p.hours, this.s.callInfo().replayed);
     this.s.tx(() => {
       const c = this.context(p.meetingId);
       this.assertContentWritable(c);
@@ -828,26 +824,28 @@ export class MeetingService {
       const modalityBefore = before.modality ?? null;
       const linkBefore = before.access_link ?? null;
       const hoursBefore = meetingHoursOfRow(before);
-      const hours = wanted === undefined ? hoursBefore : wanted;
-      // Mêmes heures redemandées depuis un poste d'un autre fuseau : même horaire affiché, le fuseau d'origine est gardé.
-      const hoursSame = (hoursBefore?.start ?? null) === (hours?.start ?? null) && (hoursBefore?.end ?? null) === (hours?.end ?? null);
-      if (modalityBefore === p.modality && linkBefore === accessLink && hoursSame) return;
-      const kept = hoursSame ? hoursBefore : hours;
+      const modality = p.modality === undefined ? modalityBefore : p.modality;
+      const accessLink = wantedLink === undefined ? linkBefore : wantedLink;
+      const hours = wantedHours === undefined ? hoursBefore : wantedHours;
+      const hoursSame = (hoursBefore?.start ?? null) === (hours?.start ?? null) && (hoursBefore?.end ?? null) === (hours?.end ?? null) && (hoursBefore?.timeZone ?? null) === (hours?.timeZone ?? null);
+      if (modalityBefore === modality && linkBefore === accessLink && hoursSame) return;
       this.s.db.run(
         'UPDATE meeting_details SET modality = ?, access_link = ?, start_time = ?, end_time = ?, time_zone = ?, updated_at = ?, updated_by = ? WHERE meeting_id = ?',
-        p.modality,
+        modality,
         accessLink,
-        kept?.start ?? null,
-        kept?.end ?? null,
-        kept?.timeZone ?? null,
+        hours?.start ?? null,
+        hours?.end ?? null,
+        hours?.timeZone ?? null,
         this.s.now(),
         this.s.actor.name,
         p.meetingId,
       );
-      const parts = [`Modalité : ${p.modality ? MEETING_MODALITY_LABELS[p.modality] : 'non précisée'}`];
+      const parts: string[] = [];
+      // La modalité est dite quand elle est envoyée (comme avant cette tranche) ou quand elle change.
+      if (p.modality !== undefined || modalityBefore !== modality) parts.push(`Modalité : ${modality ? MEETING_MODALITY_LABELS[modality] : 'non précisée'}`);
       if (linkBefore !== accessLink) parts.push(accessLink === null ? 'lien d’accès retiré' : linkBefore === null ? 'lien d’accès posé' : 'lien d’accès changé');
-      if (!hoursSame) parts.push(`Horaire : ${meetingHoursLabel(kept)}`);
-      this.record(c, 'access_changed', parts.join(' ; '), { before: modalityBefore, after: p.modality, ...(!hoursSame ? { hoursBefore, hoursAfter: kept } : {}) });
+      if (!hoursSame) parts.push(`Horaire : ${meetingHoursLabel(hours)}`);
+      this.record(c, 'access_changed', parts.join(' ; '), { before: modalityBefore, after: modality, ...(!hoursSame ? { hoursBefore, hoursAfter: hours } : {}) });
     });
     // Relance 1 (R1) : la modalité et le lien gardés seulement, jamais le détail complet (réduit, en équipe, par le contrôle d'accès).
     const after = this.details(p.meetingId);

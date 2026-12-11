@@ -213,7 +213,7 @@ export const HOURS_TEXTS = {
   hint: 'Facultatif. L’agenda exporté reprend ces heures, dans le fuseau de ce poste.',
 } as const;
 
-/** Fuseau du poste, lu par le système (jamais supposé) ; sert seulement à dire qu'une réunion a été réglée dans un autre fuseau. */
+/** Fuseau du poste, lu par le système (jamais supposé) : envoyé avec les heures, et sert à dire qu'une réunion a été réglée ailleurs. */
 export function stationZone(): string {
   return Intl.DateTimeFormat().resolvedOptions().timeZone;
 }
@@ -226,9 +226,10 @@ export function hoursProblem(start: string, end: string): string | null {
 }
 
 /** Heures à envoyer (`null` : journée entière), ou `undefined` si la saisie est refusée. */
-export function hoursToSend(start: string, end: string): { start: string; end: string } | null | undefined {
+export function hoursToSend(start: string, end: string): MeetingHours | null | undefined {
   if (hoursProblem(start, end)) return undefined;
-  return start && end ? { start, end } : null;
+  // Le fuseau du poste voyage avec les heures : un autre poste qui rejoue l'opération garde celui-ci.
+  return start && end ? { start, end, timeZone: stationZone() } : null;
 }
 
 /** Libellé de l'horaire d'une réunion (« 14 h 00 – 15 h 30 », ou « Journée entière »). */
@@ -268,7 +269,7 @@ function HoursEditor({ detail }: { detail: MeetingDetail }) {
     e.preventDefault();
     const hours = hoursToSend(start, end);
     if (hours === undefined) return;
-    const done = await run(() => call('meetings.setAccess', { meetingId: detail.meeting.id, modality: detail.modality ?? null, accessLink: detail.accessLink ?? null, hours }), HOURS_TEXTS.saved);
+    const done = await run(() => call('meetings.setAccess', { meetingId: detail.meeting.id, hours }), HOURS_TEXTS.saved);
     if (done) setEditing(false);
   };
   return (
