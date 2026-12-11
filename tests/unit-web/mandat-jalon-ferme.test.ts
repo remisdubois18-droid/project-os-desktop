@@ -184,6 +184,28 @@ describe('jalon-ferme — frise', () => {
     expect(row(html, 'A-1')).not.toContain('jours non travaillés');
   });
 
+  it('échelle « par mois », frise de plus de 1 200 jours : la lecture se borne aux jalons dessinés, le signal reste dit', () => {
+    display = { scale: 'month', groupBy: 'none' };
+    const loin = { ...action, id: 'b', ref: 'A-2', fields: { debut: '2027-03-01', echeance: '2031-06-30' } } as unknown as Item;
+    const all = [jalon('j', 'J-1', '2027-03-03'), jalon('k', 'J-2', '2027-03-09', 'Réunion de chantier'), loin];
+    planState = ready(all);
+    const html = render(all);
+    expect(planArgs.at(-1)).toMatchObject({ enabled: true, from: '2027-03-03', to: '2027-03-09' });
+    expect(pointOf(html, 'J-1')![2]).toBe('J-1 Livraison du fournisseur, jalon le 3 mars 2027, jour non travaillé');
+    expect(html).not.toContain('timeline-bar-off');
+  });
+
+  it('jalon de Claire (jours d’une personne) : le vendredi où elle ne travaille pas est signalé, celui de l’équipe non', () => {
+    const roles = def.objectTypes.find((t) => t.key === 'jalon')!.roles!;
+    expect(roles.assignee).toBeTruthy();
+    const claire = { ...jalon('c', 'J-3', '2027-03-05', 'Visite de Claire'), fields: { [roles.date!]: '2027-03-05', [roles.assignee!]: 'Claire' } } as unknown as Item;
+    const equipe = jalon('e', 'J-4', '2027-03-05', 'Visite de l’équipe');
+    planState = ready([claire, equipe]);
+    const html = render([claire, equipe]);
+    expect(pointOf(html, 'J-3')![2]).toBe('J-3 Visite de Claire, jalon le 5 mars 2027, jour non travaillé');
+    expect(pointOf(html, 'J-4')![2]).toBe('J-4 Visite de l’équipe, jalon le 5 mars 2027');
+  });
+
   it('échelle « par semaine » sans jalon ponctuel : aucune lecture (comportement d’avant)', () => {
     display = { scale: 'week', groupBy: 'none' };
     render([action]);
