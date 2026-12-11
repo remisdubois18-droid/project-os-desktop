@@ -18,6 +18,7 @@ import { call } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
 import { callIfAllowed } from '../../../components/permissions';
 import { PhraseRestore, usePhraseBody } from '../../../components/send-by-mail/phrase';
+import { useRecipientsTarget } from '../../../components/send-by-mail/recipients-reuse';
 import { useMinutesPhrases } from '../../../components/send-by-mail/PhraseSettings';
 import { Button, ErrorBanner, FormField, formatDateTime } from '../../../components/ui';
 import { plural } from '../../../components/text';
@@ -26,7 +27,7 @@ import { useRun } from './shared';
 
 type M365MinutesFormat = (typeof M365_MINUTES_FORMATS)[number];
 
-function Invite({ ctx, account, onSent }: { ctx: MeetingPanelContext; account: M365Account; onSent: () => void }) {
+function Invite({ ctx, account }: { ctx: MeetingPanelContext; account: M365Account }) {
   const uid = useId();
   const meeting = ctx.project.items.find((i) => i.id === ctx.meetingId);
   const roles = meeting ? findType(ctx.project.method.definition, meeting.typeKey)?.roles : undefined;
@@ -106,7 +107,6 @@ function Invite({ ctx, account, onSent }: { ctx: MeetingPanelContext; account: M
                 setPreview(null);
                 setConsent(false);
                 setNotice(`Invitation « ${preview.subject} » envoyée.`);
-                onSent();
               })
             }
           >
@@ -127,7 +127,7 @@ function Invite({ ctx, account, onSent }: { ctx: MeetingPanelContext; account: M
 const FORMAT_LABELS: Record<M365MinutesFormat, string> = { docx: 'Document Word (.docx)', html: 'Page web (.html)' };
 const FORMAT_NAMES: Record<M365MinutesFormat, string> = { docx: 'document Word', html: 'page web' };
 
-function Mail({ ctx, account, onSent }: { ctx: MeetingPanelContext; account: M365Account; onSent: () => void }) {
+function Mail({ ctx, account }: { ctx: MeetingPanelContext; account: M365Account }) {
   const uid = useId();
   const meeting = ctx.project.items.find((i) => i.id === ctx.meetingId);
   // Versions publiées du compte rendu de cette réunion : seules elles se joignent (jamais le brouillon).
@@ -169,6 +169,9 @@ function Mail({ ctx, account, onSent }: { ctx: MeetingPanelContext; account: M36
     setConsent(false);
   };
   const piece = preview?.attachment ?? null;
+  // Mandat D-288, tranche envois (L2bis-E5) : « Reprendre ces destinataires » du bloc « Envois » remplit ce champ ; comme
+  // toute saisie, l'aperçu et l'accord sont vidés.
+  useRecipientsTarget(ctx.meetingId, 'Outlook (courriel)', (r) => edit(setTo)(r.join(', ')));
   return (
     <fieldset className="connectors-fieldset" data-m365-mail>
       <legend>Envoyer un courriel depuis mon compte</legend>
@@ -249,7 +252,6 @@ function Mail({ ctx, account, onSent }: { ctx: MeetingPanelContext; account: M36
                 setPreview(null);
                 setConsent(false);
                 setNotice(piece ? `Message « ${preview.subject} » envoyé avec la pièce jointe ${piece.fileName}.` : `Message « ${preview.subject} » envoyé.`);
-                onSent();
               })
             }
           >
@@ -270,15 +272,12 @@ function Mail({ ctx, account, onSent }: { ctx: MeetingPanelContext; account: M36
 export function MicrosoftMeetingPanel({ ctx }: { ctx: MeetingPanelContext }) {
   const uid = useId();
   const accounts = useQuery(() => callIfAllowed('connectors.m365Accounts', undefined), []);
-  const projectId = ctx.project.project.id;
-  const sends = useQuery(() => callIfAllowed('connectors.m365Sends', { projectId }, projectId), [projectId]);
   const [accountId, setAccountId] = useState('');
   const connected = (accounts.data ?? []).filter((a) => a.mine && a.state === 'connected' && (a.uses.invitation || a.uses.mail));
   // Aucun compte connecté relié par le compte actif (ou lecture sans le droit `import:view` : `callIfAllowed` s'abstient, aucun refus inscrit ;
   // une décision « partielle » vaut abstention, RESTES-D281) : le panneau ne rend rien.
   if (connected.length === 0) return null;
   const account = connected.find((a) => a.id === accountId) ?? connected[0]!;
-  const mine = (sends.data ?? []).filter((s) => s.meetingId === ctx.meetingId);
   return (
     <section className="card" aria-label="Outlook : invitation et courriel pour cette réunion" data-m365-meeting={ctx.meetingId}>
       <h3>Outlook</h3>
@@ -295,20 +294,8 @@ export function MicrosoftMeetingPanel({ ctx }: { ctx: MeetingPanelContext }) {
       )}
       <p className="small">Depuis le compte {account.username}. Rien n’est envoyé sans l’aperçu exact et votre accord.</p>
       {!ctx.editable && <p className="small">Cette réunion est annulée : aucun envoi n’est proposé.</p>}
-      {ctx.editable && account.uses.invitation && <Invite key={`i-${account.id}`} ctx={ctx} account={account} onSent={sends.reload} />}
-      {ctx.editable && account.uses.mail && <Mail key={`m-${account.id}`} ctx={ctx} account={account} onSent={sends.reload} />}
-      {mine.length > 0 && (
-        <details>
-          <summary>Envois pour cette réunion ({mine.length})</summary>
-          <ul className="small">
-            {mine.map((s) => (
-              <li key={s.id}>
-                {formatDateTime(s.at)} par {s.by} — {s.kind === 'invitation' ? 'invitation' : 'courriel'} « {s.subject} » à {s.recipients.join(', ')}{s.attachment ? `, pièce jointe ${s.attachment.fileName}` : ''} — {s.outcome === 'sent' ? 'envoyé' : `échec : ${s.error ?? ''}`}
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
+      {ctx.editable && account.uses.invitation && <Invite key={`i-${account.id}`} ctx={ctx} account={account} />}
+      {ctx.editable && account.uses.mail && <Mail key={`m-${account.id}`} ctx={ctx} account={account} />}
     </section>
   );
 }
