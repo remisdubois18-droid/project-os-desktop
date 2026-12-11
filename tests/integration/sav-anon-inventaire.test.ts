@@ -320,6 +320,7 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     snapshot: libre('JSON du cliché (BAO-7 D2) : références, titres, états et échéances des éléments — titres traités comme ceux des éléments ; valeurs figées : nom du responsable de chaque retard (MANDAT-AUTONOMIE l3-5, D-290 Q13), remplacé comme un nom de personne, même saisi à la main puis remplacé dans l’élément (MANDAT-AUTONOMIE v4-suites F)'),
     baseline_id: ID,
     budget: libre('JSON des totaux du budget au jour du point (devise, montants) : contenu du projet, gardé comme les montants des éléments'),
+    deck: limite('JSON des choix du diaporama du point (MANDAT-AUTONOMIE b3-editeur, CH-387) : notes de l’orateur, textes de remplacement et légendes saisis (noms connus et adresses remplacés par le passage général) ; photo ou schéma choisis gardés tels quels : une personne visible sur une photo reste (écrit au guide 02)'),
     annex: libre('JSON de l’annexe du point (MANDAT-AUTONOMIE l3-4b) : éditions diffusées (document, version, nom de fichier, empreinte, taille, date) et pièces ajoutées (références, titres et versions de documents) — titres traités comme ceux des éléments ; aucun nom de personne'),
     created_at: DATE,
     updated_at: DATE,
@@ -343,6 +344,9 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     general_notes: libre('notes générales de la réunion, saisies'),
     updated_at: DATE,
     modality: technique('modalité de la réunion : en salle, à distance ou hybride'),
+    start_time: technique('heure de début de la réunion (hh:mm ; MANDAT-AUTONOMIE heures, CH-385)'),
+    end_time: technique('heure de fin de la réunion (hh:mm ; MANDAT-AUTONOMIE heures, CH-385)'),
+    time_zone: technique('fuseau horaire des heures de la réunion (MANDAT-AUTONOMIE heures, CH-385), nom IANA'),
   },
   resources_rates: {
     person_id: PERSONNE,

@@ -294,6 +294,8 @@ Les deux formes suivent la même règle sur les autres comptes :
   interrompues ou en attente d’envoi). Les
   temps passés et les affectations restent, rattachés au pseudonyme de la personne. Le nom du répondant d’un sondage
   nominatif est remplacé ; le texte de ses réponses reste (un nom inconnu de l’espace écrit dans une réponse subsiste).
+  Les choix du diaporama d’un point (notes de l’orateur, légendes) sont traités comme un texte libre ; une photo ou un schéma
+  ajouté au diaporama reste tel quel : une personne visible sur une photo reste reconnaissable.
   Un nom saisi à la main dans un champ « personne », puis remplacé, est aussi remplacé là où il reste écrit : l’historique de
   l’élément et le nom du responsable d’un retard gardé par un point.
   Les intervenants d’une transcription (le nom donné à chaque passage, par exemple « Paul Durand » dans un fichier VTT importé)
