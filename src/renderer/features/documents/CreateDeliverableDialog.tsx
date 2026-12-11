@@ -20,7 +20,7 @@ import type { StepCall } from './example-model-steps';
 
 const stepCall: StepCall = (method, params) => (call as unknown as (m: string, p: unknown) => Promise<never>)(method, params);
 
-export function CreateDeliverableDialog({ ctx, onClose, onReady }: { ctx: ProjectContext; onClose: () => void; onReady: (templateId: string, title: string) => void }) {
+export function CreateDeliverableDialog({ ctx, onClose, onReady }: { ctx: ProjectContext; onClose: () => void; onReady: (templateId: string, title: string, key: string) => void }) {
   const def = ctx.method.definition;
   const docTypes = typesWithTrait(def, 'document');
   const [docTypeKey, setDocTypeKey] = useState(docTypes[0]?.key ?? '');
@@ -35,7 +35,7 @@ export function CreateDeliverableDialog({ ctx, onClose, onReady }: { ctx: Projec
     setFailure(null);
     try {
       const r = await createDeliverable(stepCall, { libraryKey: key, def, docTypeKey, writeRefusal: rights.data ?? null });
-      if (r.ok) onReady(r.templateId, label);
+      if (r.ok) onReady(r.templateId, label, key);
       else setFailure({ key, message: r.message });
     } finally {
       setBusy(null);
