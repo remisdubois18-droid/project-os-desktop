@@ -1214,7 +1214,7 @@ export class ImportService {
     storedPath: string | null,
     extra?: { access?: unknown; odb?: unknown },
     known?: Analysis['context'],
-    /** Exécution locale (S28) : numéro de ticket et outil de chaque ligne du plan, inchangées comprises ; absent au rejeu. */
+    /** Exécution locale (S28) : numéro de ticket et outil de chaque ligne du plan, inchangées comprises ; au rejeu, ceux des écritures. */
     planKeys?: ReadonlyMap<number, { key: string; source: string | null }>,
   ): void {
     const batchId = p.batchId;
@@ -1293,7 +1293,7 @@ export class ImportService {
         title: applied?.item.title ?? row.title,
         message: refused ? [`Non appliquée : ${refused}`, row.message].filter(Boolean).join(' ') : row.message,
         before: applied?.before ? JSON.stringify(applied.before) : null,
-        ...(!refused && planKeys?.get(row.index) ? { external_key: planKeys.get(row.index)!.key, external_source: planKeys.get(row.index)!.source } : {}),
+        ...(!refused ? keyOfRow(planKeys?.get(row.index), row.write) : {}),
       };
     });
     const counts = this.countOutcomes(outcomes.map((o) => o.outcome));
@@ -1414,7 +1414,8 @@ export class ImportService {
   /**
    * Numéros retenus (S28, x-c-connecteurs) : numéro de ticket et outil de chaque ligne appliquée par un lot non annulé
    * (créée, mise à jour ou inchangée), du plus ancien au plus récent. Un élément rapproché par son titre est ainsi retrouvé
-   * par son numéro au lot suivant, même renommé dans l'outil. Lots de ce poste seulement (un lot reçu n'en garde pas).
+   * par son numéro au lot suivant, même renommé dans l'outil. Lot reçu d'un autre poste : seules ses lignes créées ou mises à
+   * jour portent leur numéro (celui de l'écriture transportée) ; une ligne inchangée n'en transporte pas (limite écrite).
    */
   private retainedKeys(projectId: string): { itemId: string; key: string; source: string | null }[] {
     return this.s.db
@@ -2011,4 +2012,13 @@ function removeQuietly(path: string): void {
 /** Numéro de ticket et outil de chaque ligne du plan qui en porte un (S28, x-c-connecteurs), par indice de ligne. */
 function planKeysOf(plan: readonly PlannedRow[]): Map<number, { key: string; source: string | null }> {
   return new Map(plan.filter((r) => r.externalKey).map((r) => [r.index, { key: r.externalKey!, source: r.externalSource }]));
+}
+
+/** Numéro et outil rangés avec le résultat d'une ligne : ceux du plan (exécution locale), sinon ceux de l'écriture transportée. */
+function keyOfRow(
+  planned: { key: string; source: string | null } | undefined,
+  write: { externalKey: string | null; externalSource: string | null } | null | undefined,
+): { external_key?: string; external_source?: string | null } {
+  if (planned) return { external_key: planned.key, external_source: planned.source };
+  return write?.externalKey ? { external_key: write.externalKey, external_source: write.externalSource } : {};
 }
