@@ -58,7 +58,7 @@ export function CaptureSourceChoice({ meetingId, disabled }: { meetingId: string
       ))}
       <span className="small muted">
         {' '}
-        « Micro et son du poste » : pour une visio tenue dans l’outil d’un autre, les voix entendues dans votre casque sont mêlées à votre micro. Windows ou macOS 14.2 et plus ; un casque évite l’écho. Aucune image n’est enregistrée.
+        « Micro et son du poste » : pour une visio tenue dans l’outil d’un autre, les voix entendues dans votre casque sont mêlées à votre micro. Windows (macOS à vérifier) ; un casque évite l’écho. Aucune image n’est enregistrée.
       </span>
     </fieldset>
   );

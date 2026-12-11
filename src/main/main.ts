@@ -452,7 +452,7 @@ if (!app.requestSingleInstanceLock()) {
     });
     // Son du poste (mandat D-288, tranche rd-0e ; RD-0e) : demande d'écran (`getDisplayMedia`) de la fenêtre principale,
     // pendant une capture armée **avec le son du poste** seulement (`displayMediaGrant`). Seul le son du système
-    // (`loopback`, Windows et macOS 14.2 et plus) est accordé ; l'image que Chromium exige est celle de la fenêtre qui
+    // (`loopback`, Windows ; macOS à vérifier) est accordé ; l'image que Chromium exige est celle de la fenêtre qui
     // demande, jamais l'écran ni la fenêtre d'une autre application, et l'interface l'arrête aussitôt sans l'enregistrer.
     // Aucun sélecteur du système, aucun `desktopCapturer`.
     session.defaultSession.setDisplayMediaRequestHandler((request, callback) => {

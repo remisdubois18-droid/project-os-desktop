@@ -46,6 +46,7 @@ refusé, la salle lit « Enregistrement interrompu ».
 | Ouverture des flux (micro seul inchangé ; image arrêtée ; mélange ; refus du micro, du son du poste, absence de son, mélange qui ne démarre pas) ; pannes ; passage 2 côté interface ; choix de la source | unit-web `mandat-rd-0e-source.test.ts` (11 cas) |
 | Geste réel (a) : vraie demande d'écran refusée sans capture, pendant une capture micro seul ; accordée une fois pendant une capture avec le son du poste (sous Linux : `{audio: 1, video: 1, displaySurface: 'browser'}`, la fenêtre de Project OS) ; seconde demande et `getUserMedia` de source `desktop` refusés | e2e `mandat-rd-0e.spec.ts` (a) |
 | Geste réel (b) : choix dans « Avant la séance », repris par le panneau ; démarrage avec un son du poste **simulé** (toile + oscillateur à la place de la demande d'écran) ; image arrêtée aussitôt ; « (micro et son du poste) » ; salle « en cours » ; pause → « suspendu » ; micro qui tombe pendant la pause → salle « Enregistrement interrompu », intervalles `pause` fermé puis `panne` ouvert ; tout rendu ; conservation | e2e `mandat-rd-0e.spec.ts` (b) |
+| Reste connu (d) : `getUserMedia` de source `desktop` lancé **avant** la demande de l'interface, pendant une capture armée avec le son du poste : il **obtient une fois l'image de l'écran** (constat Linux, Electron 44 : `{ ok: true, video: 1, audio: 0, name: 'Screen' }`) et consomme la permission ; ensuite la demande de l'interface et un second essai sont refusés | e2e `mandat-rd-0e.spec.ts` (d) |
 | Panne (c) : son du poste refusé → message clair, capture abandonnée, micro rendu, rien enregistré ; « Micro seul » enregistre | e2e `mandat-rd-0e.spec.ts` (c) |
 
 Non couvert : vrai son du système (Q12 : Electron ne le capte pas sous Linux ; aucun poste Windows ni macOS joué) ; accès limité (rien de
@@ -89,7 +90,8 @@ le service l'acceptait déjà ; le défaut était dans l'interface, prouvé roug
   233/233.
 - `npx vitest run tests/unit-web/` (tout le dossier) : 538 fichiers, 5 421 essais verts.
 - `npm run typecheck`, `npm run lint:boundaries` (conformes), `npm run lint:overlaps` (aucun chevauchement) : verts.
-- e2e (`PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs … --trace off`, un fichier à la fois) : `mandat-rd-0e` 3/3 ;
+- e2e (`PROJECT_OS_REQUIRE_ACCESS=1 node scripts/run-e2e.mjs … --trace off`, un fichier à la fois) : `mandat-rd-0e` 4/4 (après la
+  relance 1) ;
   `mandat-r1-panne` 2/2, `mandat-r3-micro` 1/1, `mandat-r3-avant-seance` 1/1, `recordings-micro` 1/1, `permissions` 3/3,
   `mandat-r1-public` 3/3, `audit-audio-interruption` 4/4.
 
@@ -115,7 +117,8 @@ le service l'acceptait déjà ; le défaut était dans l'interface, prouvé roug
 - `f5fc75c230f0388a83c675c8ebc1168bb1e1caf8` code
 - `73baab6c3159755f54fa474d29b6c3bd8185fea6` e2e, groupe de boutons par emplacement, guide 09
 - `73e730791297498f77da9e6da8e7ab1f682e3e2d` suites de la relecture
-- (commit de cette note)
+- `fa8aab1370885177c72502847bd67418f780795d` note de livraison
+- (commit de la relance 1 de la coordination : e2e (a) exigeant, e2e (d), commentaire de la garde, « Windows (macOS à vérifier) »)
 
 ## Relecture indépendante
 
@@ -132,9 +135,11 @@ Non retenu, avec raison :
   source en mémoire est de toute façon perdue (choix 2) ; le journal de démarrage la garde.
 - (5) reprise possible après une panne pendant la pause : même comportement que la panne en cours de capture (r1-panne) ; inchangé.
 - (6) double signal de panne : sans effet (idempotence essayée).
-- Reste connu de (1) : une demande qui devancerait celle de l'interface dans l'instant qui suit le démarrage obtiendrait l'écran une fois,
-  et la demande de l'interface échouerait visiblement. Electron ne donne au gestionnaire de permissions aucun moyen de distinguer les deux
-  voies ; l'interface est le code de l'application (aucun contenu distant).
+- Reste connu de (1), **prouvé par l'e2e (d)** : un `getUserMedia` de source `desktop` lancé avant la demande de l'interface, pendant une
+  capture armée avec le son du poste, obtient une fois l'image de l'écran entier ; la demande de l'interface échoue ensuite visiblement
+  (capture abandonnée). Electron ne donne au gestionnaire de permissions aucun moyen de distinguer les deux voies (même `media` sans type) et
+  le `getUserMedia` `desktop` ne passe par aucun autre gestionnaire. Il faut un script exécuté dans l'interface de confiance (qui a déjà
+  tout l'accès aux données du projet) ; l'interface ne charge aucun contenu distant. À arbitrer par la coordination (voir « Questions »).
 
 ## Choix de la session, à confirmer
 
@@ -164,12 +169,16 @@ nouvelle section « Capturer le son du poste — simulé seulement »).
 
 ## Questions pour le propriétaire
 
+- (Pour la coordination, à reformuler sans jargon si elle la pose) Le reste connu de la garde (une capture de l'écran possible une fois,
+  seulement par un script malveillant déjà présent dans l'application, pendant une capture avec le son du poste) est-il acceptable pour
+  la V1 ? Sinon, la seule voie sûre connue est de ne pas proposer le son du poste.
+
 - Faut-il garder durablement, sur chaque enregistrement, qu'il contient le son du poste (petite évolution de la base) ? Choix prudent
   retenu : non, le journal le dit.
 
 ## Limites
 
-- **Q12** : aucun poste Windows ni macOS joué ; le vrai son du système n'a jamais été capté. Sous Linux, la demande d'écran accordée rend
+- **Q12** : aucun poste Windows ni macOS joué ; d'après `electron.d.ts` 44, `loopback` n'est pris en charge que sous Windows (macOS à vérifier) ; le vrai son du système n'a jamais été capté. Sous Linux, la demande d'écran accordée rend
   une piste audio et l'image de la fenêtre de Project OS, mais ce son n'est pas celui du système.
 - Le mélange par Web Audio n'est essayé qu'avec un son simulé (oscillateur) et le faux micro de Chromium.
 - Écho : avec des haut-parleurs, le micro reprend le son du poste ; le guide conseille un casque (aucun traitement d'écho ajouté).

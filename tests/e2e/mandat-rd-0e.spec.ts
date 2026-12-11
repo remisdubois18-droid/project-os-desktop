@@ -2,7 +2,7 @@
  * Mandat D-288, tranche rd-0e (RD-0e ; RD-2b en partie ; suites de r1-panne) — son du poste pendant une visio tenue dans
  * l'outil d'un autre, dans l'application assemblée, source audio simulée de Chromium (aucun micro réel).
  *
- * Limite connue : sous Linux, Electron ne capte pas le son du système (Windows et macOS 14.2 et plus seulement). Ce
+ * Limite connue : sous Linux, Electron ne capte pas le son du système (Windows seulement ; macOS à vérifier). Ce
  * parcours prouve la garde (demande d'écran refusée hors capture armée avec le son du poste, jamais l'écran), le choix de
  * la source avant la séance, le refus du son du poste, et le mélange avec un **flux simulé** donné à la place de la
  * demande d'écran ; la preuve réelle reste Q12 (poste Windows).
@@ -46,7 +46,7 @@ async function preparer(page: Page, s: Sandbox): Promise<string> {
   return meeting.id;
 }
 
-type Essai = { ok: boolean; name?: string; audio?: number; video?: number; surface?: string | null };
+type Essai = { ok: boolean; name?: string | undefined; audio?: number; video?: number; surface?: string | null };
 /** Vraie demande d'écran de la page (aucune substitution) : refus ou pistes reçues, aussitôt arrêtées. */
 async function demandeEcran(page: Page): Promise<Essai> {
   return page.evaluate(async () => {
@@ -70,9 +70,11 @@ async function ecranParGetUserMedia(page: Page): Promise<Essai> {
   return page.evaluate(async () => {
     const md = (navigator as unknown as { mediaDevices: { getUserMedia(c: unknown): Promise<{ getTracks(): { stop(): void }[] }> } }).mediaDevices;
     try {
-      const st = await md.getUserMedia({ audio: false, video: { mandatory: { chromeMediaSource: 'desktop' } } });
-      st.getTracks().forEach((t) => t.stop());
-      return { ok: true };
+      const st = (await md.getUserMedia({ audio: false, video: { mandatory: { chromeMediaSource: 'desktop' } } })) as unknown as { getTracks(): { kind: string; label: string; stop(): void; getSettings(): { displaySurface?: string; width?: number } }[] };
+      const tracks = st.getTracks();
+      const v = tracks.filter((t) => t.kind === 'video');
+      tracks.forEach((t) => t.stop());
+      return { ok: true, video: v.length, audio: tracks.length - v.length, surface: v[0]?.getSettings().displaySurface ?? null, name: v[0]?.label };
     } catch (e) {
       return { ok: false, name: (e as Error).name };
     }
@@ -161,13 +163,35 @@ test('rd-0e (a) : garde — demande d’écran refusée hors capture avec le son
     const sys = await api<{ id: string }>(page, 'recordings.startCapture', { meetingId, mimeType: 'audio/webm', audioSource: 'microphone+system' });
     const r = await demandeEcran(page);
     test.info().annotations.push({ type: 'demande d’écran (Linux)', description: JSON.stringify(r) });
-    if (r.ok) expect(r.surface === null || r.surface === 'browser').toBe(true);
+    // Accordée : le son (sous Linux, pas celui du système) et l'image de la seule fenêtre de Project OS (`browser`).
+    expect(r).toMatchObject({ ok: true, video: 1, surface: 'browser' });
+    expect(r.audio ?? 0).toBeGreaterThanOrEqual(1);
     // Une seule demande par capture (relecture) : une seconde demande d'écran, ou une demande de l'écran par la voie
     // `getUserMedia` (source `desktop`, qui ne passe pas par le gestionnaire de demande d'écran), est refusée.
     expect(await demandeEcran(page)).toMatchObject({ ok: false });
     expect(await ecranParGetUserMedia(page)).toMatchObject({ ok: false });
     await api(page, 'recordings.abortCapture', { captureId: sys.id });
     expect(await demandeEcran(page)).toMatchObject({ ok: false });
+  } finally {
+    await app.close();
+  }
+});
+
+test('rd-0e (d) : getUserMedia « desktop » lancé avant la demande de l’interface — ce qu’il obtient, puis la demande de l’interface refusée', async () => {
+  test.setTimeout(120_000);
+  const s = sandbox();
+  const { app, page } = await launch(s, { fakeMedia: true });
+  try {
+    const meetingId = await preparer(page, s);
+    const sys = await api<{ id: string }>(page, 'recordings.startCapture', { meetingId, mimeType: 'audio/webm', audioSource: 'microphone+system' });
+    // La permission sans type est à usage unique : ce premier appel la consomme, quelle que soit sa voie.
+    const devance = await ecranParGetUserMedia(page);
+    test.info().annotations.push({ type: 'getUserMedia desktop avant la demande de l’interface', description: JSON.stringify(devance) });
+    // Constat (2026-12-11, Electron 44, Linux) : il obtient une fois l'image de l'écran (`{ ok: true, video: 1, name: 'Screen' }`) ;
+    // c'est le reste connu de la garde, écrit dans la note. Ensuite tout est refusé : la demande de l'interface et un second essai.
+    expect(await demandeEcran(page)).toMatchObject({ ok: false });
+    expect(await ecranParGetUserMedia(page)).toMatchObject({ ok: false });
+    await api(page, 'recordings.abortCapture', { captureId: sys.id });
   } finally {
     await app.close();
   }
@@ -185,7 +209,7 @@ test('rd-0e (b) : « Micro et son du poste » choisi avant la séance ; mélange
     const before = r1.locator('[data-before-source]');
     await expect(before.getByLabel('Micro seul')).toBeChecked();
     await before.getByLabel('Micro et son du poste').check();
-    await expect(before).toContainText('Windows ou macOS 14.2 et plus');
+    await expect(before).toContainText('Windows (macOS à vérifier)');
     await shot(page, 'mandat-rd-0e-avant-la-seance');
     await simulerSonDuPoste(page);
 
