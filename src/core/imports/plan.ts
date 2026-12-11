@@ -485,3 +485,128 @@ export function toPreviewRow(r: PlannedRow): ImportRowPreview {
   const { titleValue: _t, patch: _p, statePath: _s, phaseValue: _ph, sourceLabel: _l, externalKey: _k, externalSource: _o, parentIndex: _pi, ...preview } = r;
   return preview;
 }
+
+/* ------------------------------------------------------------------------------------------------------------------------
+ * S06 (tranche s06-versions, mandat D-288) : versions d'un même document dans un dossier importé. Règle pure, seule de son
+ * espèce : l'examen du dossier (`imports.scanDocuments`) la joue pour proposer les groupes, l'écran du plan d'import la rejoue
+ * sur l'ordre que Claire corrige (`versionOrderNotes`). Aucune fusion silencieuse : deux fichiers ne sont proposés comme
+ * versions d'un même document que s'ils portent le même nom, une fois la marque de version retirée, et la même extension ; le
+ * plan les montre, et Claire peut corriger l'ordre ou séparer.
+ * ---------------------------------------------------------------------------------------------------------------------- */
+
+/** Fichier vu par la règle : nom (avec extension) et date de modification (ISO). */
+export interface VersionFile {
+  fileName: string;
+  modifiedAt: string;
+}
+
+/** Groupe proposé : titre du document, fichiers dans l'ordre des versions, remarques (conflit de date, nom ambigu). */
+export interface VersionGroup {
+  title: string;
+  files: string[];
+  notes: string[];
+}
+
+/** Marque lue en fin de nom : nom commun, numéro (parties d'un « v1.2 »), ou version finale. */
+export interface VersionMarker {
+  base: string;
+  rank: number[];
+  final: boolean;
+}
+
+const SEPARATOR = String.raw`[\s_.\-–—]+`;
+const NUMBERED = new RegExp(String.raw`^(.*?)${SEPARATOR}[([]?(?:v|ver|version)\s*(\d{1,4}(?:[.,_]\d{1,4})*)[)\]]?$`, 'iu');
+const FINAL = new RegExp(String.raw`^(.*?)${SEPARATOR}[([]?(?:finale?|d[ée]finitif|d[ée]finitive|vf)[)\]]?$`, 'iu');
+
+/** Marque de version d'un nom de fichier sans extension ; `null` sans marque, ou si rien ne reste devant elle. */
+export function versionMarker(stem: string): VersionMarker | null {
+  const name = stem.trim();
+  const numbered = NUMBERED.exec(name);
+  if (numbered && numbered[1]!.trim()) return { base: numbered[1]!.trim(), rank: numbered[2]!.split(/[.,_]/).map(Number), final: false };
+  const final = FINAL.exec(name);
+  if (final && final[1]!.trim()) return { base: final[1]!.trim(), rank: [], final: true };
+  return null;
+}
+
+function splitName(fileName: string): { stem: string; extension: string } {
+  const dot = fileName.lastIndexOf('.');
+  return dot > 0 ? { stem: fileName.slice(0, dot), extension: fileName.slice(dot).toLowerCase() } : { stem: fileName, extension: '' };
+}
+
+/** Rang d'un fichier : sans marque (0) < numéroté (1, puis le numéro) < final (2). */
+function rankOf(marker: VersionMarker | null): [number, number[]] {
+  return marker === null ? [0, []] : marker.final ? [2, []] : [1, marker.rank];
+}
+
+function compareRanks(a: [number, number[]], b: [number, number[]]): number {
+  if (a[0] !== b[0]) return a[0] - b[0];
+  for (let i = 0; i < Math.max(a[1].length, b[1].length); i++) {
+    const d = (a[1][i] ?? 0) - (b[1][i] ?? 0);
+    if (d !== 0) return d;
+  }
+  return 0;
+}
+
+const sameRank = (a: [number, number[]], b: [number, number[]]) => compareRanks(a, b) === 0;
+const pad = (n: number) => String(n).padStart(2, '0');
+
+/** Date et heure du poste, « JJ/MM/AAAA à HH:MM ». */
+function when(iso: string): string {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? iso : `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} à ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+/**
+ * Remarques sur un ordre de versions (proposé ou corrigé) : fichier plus ancien qu'une version qui le précède (conflit de date),
+ * fichier sans marque, fichiers de même marque. Ne change rien à l'ordre.
+ */
+export function versionOrderNotes(ordered: readonly VersionFile[]): string[] {
+  const notes: string[] = [];
+  const ranks = ordered.map((f) => rankOf(versionMarker(splitName(f.fileName).stem)));
+  ordered.forEach((f, i) => {
+    if (ranks[i]![0] === 0) notes.push(`« ${f.fileName} » ne porte pas de numéro de version : vérifiez sa place dans l’ordre des versions.`);
+  });
+  const told = new Set<number>();
+  ranks.forEach((r, i) => {
+    if (r[0] === 0 || told.has(i)) return;
+    const same = ranks.map((x, j) => (j !== i && sameRank(x, r) ? j : -1)).filter((j) => j > i);
+    if (same.length === 0) return;
+    [i, ...same].forEach((j) => told.add(j));
+    const names = [i, ...same].map((j) => `« ${ordered[j]!.fileName} »`);
+    notes.push(`${names.slice(0, -1).join(', ')} et ${names[names.length - 1]} portent la même marque de version : rangés d’après la date du fichier, vérifiez l’ordre des versions.`);
+  });
+  let latest: VersionFile | null = null;
+  for (const f of ordered) {
+    if (latest && f.modifiedAt < latest.modifiedAt) {
+      notes.push(`« ${f.fileName} » (modifié le ${when(f.modifiedAt)}) est plus ancien que « ${latest.fileName} » (modifié le ${when(latest.modifiedAt)}) : vérifiez l’ordre des versions.`);
+    }
+    if (!latest || f.modifiedAt > latest.modifiedAt) latest = f;
+  }
+  return notes;
+}
+
+/**
+ * Groupes de versions d'un dossier : fichiers de même nom commun (sans casse ni accents) et de même extension, dont au moins un
+ * porte une marque de version, deux fichiers au moins. Ordre : marque (sans marque, puis numéros, puis finale), puis date du
+ * fichier, puis nom. Titre proposé : nom commun du premier fichier. Groupes rangés par titre.
+ */
+export function groupDocumentVersions(files: readonly VersionFile[]): VersionGroup[] {
+  const byKey = new Map<string, { file: VersionFile; marker: VersionMarker | null; base: string }[]>();
+  for (const file of files) {
+    const { stem, extension } = splitName(file.fileName);
+    const marker = versionMarker(stem);
+    const base = marker?.base ?? stem.trim();
+    const key = `${normalizeLabel(base)}\u0000${extension}`;
+    byKey.set(key, [...(byKey.get(key) ?? []), { file, marker, base }]);
+  }
+  const groups: VersionGroup[] = [];
+  for (const members of byKey.values()) {
+    if (members.length < 2 || members.every((m) => m.marker === null)) continue;
+    const sorted = [...members].sort(
+      (a, b) => compareRanks(rankOf(a.marker), rankOf(b.marker)) || (a.file.modifiedAt < b.file.modifiedAt ? -1 : a.file.modifiedAt > b.file.modifiedAt ? 1 : 0) || a.file.fileName.localeCompare(b.file.fileName, 'fr'),
+    );
+    const ordered = sorted.map((m) => m.file);
+    groups.push({ title: sorted[0]!.base, files: ordered.map((f) => f.fileName), notes: versionOrderNotes(ordered) });
+  }
+  return groups.sort((a, b) => a.title.localeCompare(b.title, 'fr'));
+}
