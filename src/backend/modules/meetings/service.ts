@@ -26,6 +26,7 @@ import {
   type MeetingsConfigState,
   type MeetingSummary,
   type MeetingTypeConfig,
+  type MinutesDayState,
   type MinutesDraft,
   type MinutesMode,
   type MinutesRegeneration,
@@ -59,7 +60,7 @@ import { buildGuestDocument } from '../../../core/meetings/guest';
 import { mergeMinutesSections, mergeRegeneratedSections } from '../../../core/meetings/merge';
 import { plural } from '../../../core/domain/text';
 import { fingerprintMinutesSource } from '../../../core/meetings/fingerprint';
-import { buildMinutes, spokenClassification, SURVEYS_SECTION_KEY, SURVEYS_SECTION_TITLE, type MinutesInput } from '../../../core/meetings/minutes';
+import { buildMinutes, dayStateChanges, spokenClassification, SURVEYS_SECTION_KEY, SURVEYS_SECTION_TITLE, type AgendaLift, type MinutesInput } from '../../../core/meetings/minutes';
 import { AI_SUMMARY_SECTION_KEY, classifySpoken, effectiveMinutesMode, SPOKEN_SECTION_KEY, spokenTooLong, TEAM_NOTES_ONLY, type EffectiveMode, type SpokenSource } from '../../../core/meetings/spoken';
 import { buildPreparation, meetingDate } from '../../../core/meetings/preparation';
 import { meetingTypeOf, resolveMeetingsConfig } from '../../../core/meetings/config';
@@ -1572,6 +1573,62 @@ export class MeetingService {
     return out;
   }
 
+  /**
+   * Mandat D-288, suites-cr (D-310 Q7) : éléments de l'ordre du jour passés à un état de catégorie « terminé » **pendant la
+   * réunion**, lus de l'historique : changement d'état postérieur à l'inscription du point, la réunion n'étant pas close à ce
+   * moment-là (ordre des événements, `seq`). Le dernier changement d'état de cette fenêtre compte ; un élément illisible pour
+   * ce compte est ignoré.
+   */
+  private agendaLifts(c: MeetingContext): AgendaLift[] {
+    const points = this.s.db.all<{ id: string; item_id: string | null; created_at: string }>(
+      'SELECT id, item_id, created_at FROM meeting_agenda WHERE meeting_id = ? AND item_id IS NOT NULL ORDER BY position',
+      c.meeting.id,
+    );
+    if (!points.length) return [];
+    const transitions = (entityId: string) =>
+      this.s.db.all<{ seq: number; at: string; changes: string }>("SELECT seq, at, changes FROM events WHERE entity_id = ? AND action = 'transitioned' ORDER BY seq", entityId).map((e) => {
+        const to = parseJson<{ field: string; after?: unknown }[]>(e.changes, []).find((ch) => ch.field === 'state')?.after;
+        return { seq: Number(e.seq), at: e.at, to: typeof to === 'string' ? to : null };
+      });
+    const meetingMoves = transitions(c.meeting.id);
+    const initial = findWorkflow(c.def, c.meeting.typeKey)?.initial ?? null;
+    const meetingOpenAt = (seq: number): boolean => {
+      const state = meetingMoves.filter((m) => m.seq < seq && m.to !== null).at(-1)?.to ?? initial;
+      const category = state === null ? null : stateCategory(c.def, c.meeting.typeKey, state);
+      return category !== 'done' && category !== 'cancelled';
+    };
+    const out: AgendaLift[] = [];
+    for (const point of points) {
+      const item = this.safeItem(point.item_id!);
+      if (!item || item.deletedAt) continue;
+      const moves = transitions(item.id).filter((m) => m.at >= point.created_at && meetingOpenAt(m.seq));
+      const last = moves.at(-1);
+      if (!last?.to || stateCategory(c.def, item.typeKey, last.to) !== 'done') continue;
+      const wf = findWorkflow(c.def, item.typeKey);
+      out.push({
+        agendaId: point.id,
+        itemId: item.id,
+        ref: item.ref,
+        typeLabel: findType(c.def, item.typeKey)?.label ?? item.typeKey,
+        title: item.title,
+        state: last.to,
+        stateLabel: wf?.states.find((st) => st.key === last.to)?.label ?? last.to,
+        on: toIsoDate(new Date(last.at)),
+      });
+    }
+    return out;
+  }
+
+  /**
+   * Mandat D-288, suites-cr (D-310 Q8) : texte des sections « éléments » relevé à la publication de la version 1, par clé ;
+   * `null` avant la première publication (ou version 1 d'avant cette étape).
+   */
+  private dayItems(meetingId: string): Map<string, string> | null {
+    const raw = this.s.db.get<{ day_items: string | null }>('SELECT day_items FROM meeting_minutes WHERE meeting_id = ? AND version = 1', meetingId)?.day_items;
+    if (!raw) return null;
+    return new Map(parseJson<{ key: string; body: string }[]>(raw, []).map((x) => [x.key, x.body]));
+  }
+
   /** Données de la réunion dont le brouillon est tiré : source unique de la génération et de l'empreinte. */
   private minutesInput(c: MeetingContext, meetingType: MeetingTypeConfig, generalNotes: string): MinutesInput {
     const meetingId = c.meeting.id;
@@ -1588,6 +1645,8 @@ export class MeetingService {
       const item = p.resultItemId ? this.safeItem(p.resultItemId) : null;
       if (item) resultItems.set(item.id, item);
     }
+    const lifts = this.agendaLifts(c);
+    const dayItems = this.dayItems(meetingId);
     return {
       method: c.def,
       meetingType,
@@ -1607,6 +1666,9 @@ export class MeetingService {
         : {}),
       // Mandat D-288, ti-invitation (TI-5) : séance tenue dans l'outil d'un tiers → mention « sans source orale » sans texte parlé.
       ...(this.details(meetingId)?.modality === 'remote' ? { withoutSpokenSource: true } : {}),
+      // Mandat D-288, suites-cr : levées pendant la réunion (Q7), état du jour gardé après la version 1 (Q8).
+      ...(lifts.length ? { lifts } : {}),
+      ...(dayItems?.size ? { dayItems } : {}),
     };
   }
 
@@ -1876,7 +1938,27 @@ export class MeetingService {
   /** Brouillon avec l'indicateur « données modifiées depuis la génération » pour l'écran. */
   private draftWithFreshness(c: MeetingContext, meetingId: string): MinutesDraft | null {
     const draft = this.draft(meetingId);
-    return draft ? { ...draft, sourceChanged: this.draftSourceChanged(c, draft) } : null;
+    if (!draft) return null;
+    const dayState = this.dayState(c, meetingId);
+    return { ...draft, sourceChanged: this.draftSourceChanged(c, draft), ...(dayState ? { dayState } : {}) };
+  }
+
+  /**
+   * Mandat D-288, suites-cr (D-310 Q8) : état des éléments liés gardé depuis la version 1, et ce qui a changé depuis, en mots.
+   * `null` avant la première publication.
+   */
+  private dayState(c: MeetingContext, meetingId: string): MinutesDayState | null {
+    const since = this.s.db.get<{ published_at: string; day_items: string | null }>('SELECT published_at, day_items FROM meeting_minutes WHERE meeting_id = ? AND version = 1', meetingId);
+    if (!since?.day_items) return null;
+    const input = this.minutesInput(c, this.meetingTypeFor(c), this.details(meetingId)?.general_notes ?? '');
+    const known = new Map<string, Item>();
+    for (const items of input.sectionItems?.values() ?? []) for (const i of items) known.set(i.ref, i);
+    const changes = dayStateChanges(input, (ref) => {
+      const item = known.get(ref);
+      if (!item) return null;
+      return { title: item.title, state: findWorkflow(c.def, item.typeKey)?.states.find((st) => st.key === item.state)?.label ?? item.state };
+    });
+    return { since: since.published_at, changes };
   }
 
   /** Brouillon périmé : les données de la réunion ont changé depuis sa génération (`false` sans empreinte : brouillon ancien). */
@@ -2319,8 +2401,11 @@ export class MeetingService {
       const version = (last?.version ?? 0) + 1;
       // Mandat D-288, anon-v2 : la version publiée recopie les intervenants gardés avec le brouillon (export anonymisé).
       const speakers = this.s.db.get<{ speakers: string | null }>('SELECT speakers FROM meeting_minutes_drafts WHERE meeting_id = ?', meetingId)?.speakers ?? null;
+      // Mandat D-288, suites-cr (D-310 Q8) : à la version 1, l'état du jour des sections « éléments » est relevé du texte de la
+      // dernière génération (brouillon répliqué, jamais recalculé au rejeu ; le brouillon est à jour : contrôle ci-dessus).
+      const dayItems = version === 1 ? this.dayItemsOfDraft(meetingId, draft) : null;
       this.s.db.run(
-        'INSERT INTO meeting_minutes (id, meeting_id, version, meeting_type, sections, published_at, published_by, reason, checksum, speakers) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO meeting_minutes (id, meeting_id, version, meeting_type, sections, published_at, published_by, reason, checksum, speakers, day_items) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         id,
         meetingId,
         version,
@@ -2331,10 +2416,27 @@ export class MeetingService {
         motive,
         checksumOf(draft.sections),
         speakers,
+        dayItems,
       );
+      // L'état du jour gardé remplace désormais l'état actuel dans la source : l'empreinte du brouillon (à jour) est relevée
+      // à nouveau, sans quoi la publication marquerait aussitôt le brouillon « modifié depuis la génération ».
+      if (dayItems && draft.sourceFingerprint) {
+        const input = this.minutesInput(c, this.meetingTypeFor(c), this.details(meetingId)?.general_notes ?? '');
+        this.s.db.run('UPDATE meeting_minutes_drafts SET source_fingerprint = ? WHERE meeting_id = ?', fingerprintMinutesSource(input, sha256), meetingId);
+      }
       this.record(c, 'minutes_published', `Compte rendu publié (version ${version})${motive ? ` — ${motive}` : ''}`, { version, minutesId: id });
       return toVersion(this.s.db.get<MinutesRow>('SELECT * FROM meeting_minutes WHERE id = ?', id)!);
     });
+  }
+
+  /**
+   * Sections « éléments » du brouillon telles que générées (texte de la dernière génération, sinon texte du brouillon pour un
+   * brouillon ancien), en JSON `[{ key, body }]` ; `null` si le type de réunion n'en a pas.
+   */
+  private dayItemsOfDraft(meetingId: string, draft: MinutesDraft): string | null {
+    const generated = this.generatedBase(meetingId) ?? draft.sections;
+    const items = generated.filter((x) => x.kind === 'items').map((x) => ({ key: x.key, body: x.body }));
+    return items.length ? JSON.stringify(items) : null;
   }
 
   /* ------------------------------------------------------------ Invités et copies (R-48, lot L4) */
