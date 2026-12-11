@@ -70,7 +70,7 @@ test('atelier : depuis la synthèse d’un sondage de la réunion, proposer une 
   const choose = async () => {
     await card.getByRole('button', { name: 'Proposer une action depuis la synthèse' }).click();
     await page.getByRole('dialog').getByRole('button', { name: `Proposer une action depuis « ${REPERE} »` }).click();
-    const dialog = page.getByRole('dialog', { name: /^Proposer depuis « Sondage Bilan de l’atelier — question / });
+    const dialog = page.getByRole('dialog', { name: /^Proposer depuis « Sondage : Bilan de l’atelier — question : / });
     await expect(dialog).toBeVisible();
     return dialog;
   };
@@ -132,7 +132,7 @@ test('atelier : depuis la synthèse d’un sondage de la réunion, proposer une 
   await expect(namedSummary.locator('[data-survey="synthese"]')).toContainText('REPERE-NOMINATIF-8');
   for (const name of PRESENTS) await expect(namedSummary).not.toContainText(name);
   await namedSummary.getByRole('button', { name: 'Proposer une action depuis « REPERE-NOMINATIF-8 »' }).click();
-  const namedDialog = page.getByRole('dialog', { name: /^Proposer depuis « Sondage Retour nominatif — question / });
+  const namedDialog = page.getByRole('dialog', { name: /^Proposer depuis « Sondage : Retour nominatif — question : / });
   const namedExcerpt = await namedDialog.getByLabel('Extrait source (synthèse du sondage)').inputValue();
   expect(namedExcerpt).toContain('REPERE-NOMINATIF-8');
   for (const name of PRESENTS) expect(namedExcerpt).not.toContain(name);
