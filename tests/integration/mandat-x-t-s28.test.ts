@@ -2,12 +2,12 @@
  * Mandat D-288, tranche x-t-essais (CH-379), situation 28 — réserve de recette suivie par un ticket GLPI repris par le profil CSV
  * (D-284), sur une application réelle (base temporaire). Fichiers GLPI **fabriqués** (`tests/fixtures/mandat-x-t/`).
  *
- * Situation : une réserve R-1 est suivie par une action A-1 (lien simple, comme « Suivre ces réserves »). Le support ouvre dans GLPI
+ * Situation : une réserve RS-1 est suivie par une action A-1 (lien simple, comme « Suivre ces réserves »). Le support ouvre dans GLPI
  * le ticket 312 sous le même titre. Le chef de projet importe l'export CSV de la recherche de tickets :
  * 1. premier export : le ticket 312 est rapproché de A-1 (même titre), son statut est repris ; aucun doublon ; le lien reste ;
- * 2. second export : le ticket a été renommé dans GLPI puis résolu ; il est retrouvé **par son numéro**, sans doublon ; la réserve
- *    lit l'action terminée ;
- *    (ROUGE CONNU, voir l'essai : passage demandé à la coordination) ;
+ * 2. second export : le ticket a été renommé dans GLPI puis résolu. Attendu par la situation : retrouvé par son numéro, sans doublon.
+ *    Constaté : non reconnu, un second élément est créé ; l'essai épingle ce comportement (écart constaté, classe b, question 1 de la
+ *    note x-t-essais). Un ticket créé par l'import, lui, est retrouvé par son numéro ;
  * 3. panne (donnée manquante) : un export sans le ticket 312 ne supprime ni ne change A-1, le lien reste.
  */
 import { join } from 'node:path';

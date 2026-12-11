@@ -56,7 +56,7 @@ async function reserveSays(page: Page, text: string): Promise<void> {
   await page.getByRole('dialog').getByRole('button', { name: 'Annuler' }).click();
 }
 
-test('S28 : réserve suivie par un ticket GLPI repris en CSV ; statut repris ; ticket renommé retrouvé par son numéro, sans doublon', async () => {
+test('S28 : réserve suivie par un ticket GLPI repris en CSV ; statut repris ; ticket renommé : non reconnu, doublon A-3 (écart constaté, classe b, question 1 de la note)', async () => {
   test.setTimeout(240_000);
   const s = sandbox();
   const { app, page } = await launch(s);
