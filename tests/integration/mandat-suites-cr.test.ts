@@ -5,11 +5,13 @@
  * - Q7 : réserve inscrite à l'ordre du jour puis levée pendant la réunion → ligne « Réserve RS-1 « … » levée le … » proposée
  *   sous le point ; levée avant l'inscription ou après la clôture : rien ; la ligne reste modifiable et supprimable ;
  * - Q8 : la correction du compte rendu d'une réunion passée garde l'état des réserves du jour de la réunion : levée plus tard,
- *   la réserve reste dans « Réserves ouvertes » de la version 2, publiable sans régénérer ; ce qui a changé est dit en mots.
+ *   la réserve reste dans « Réserves ouvertes » de la version 2, publiable sans régénérer ; ce qui a changé est dit en mots ;
+ * - relance 2 (D-311) : l'état relevé à la version 1 est celui du jour de la réunion, reconstitué depuis l'historique (une V1
+ *   publiée trois jours après garde ouverte une réserve levée le lendemain) ; historique absent ou troué : état actuel, dit en mots.
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { WITHHELD_COLUMNS } from '../../src/backend/modules/backup/anonymize';
 import type { MethodDefinition } from '../../src/core/contracts/method';
@@ -429,7 +431,7 @@ describe('Q8 — correction d’un compte rendu passé : état du jour de la ré
     expect(journal).toContain('état des éléments liés repris à aujourd’hui');
   });
 
-  it('avant la première publication, l’état actuel compte (rien n’est figé) ; autre donnée changée : régénération toujours demandée', async () => {
+  it('réunion du jour, avant la première publication : l’état actuel compte (rien n’est figé) ; autre donnée changée : régénération toujours demandée', async () => {
     const rs = await newReserve('Clés du local');
     const c1 = await schedule('Comité');
     await app.call('meetings.addAgendaPoint', {
@@ -463,5 +465,105 @@ describe('Q8 — correction d’un compte rendu passé : état du jour de la ré
       notes: 'Ajout tardif',
     });
     expect((await app.call('meetings.get', { meetingId: c1.meeting.id })).minutesDraft!.sourceChanged).toBe(true);
+  });
+});
+
+describe('D-311 — état du jour de la réunion reconstitué depuis l’historique (relance 2)', () => {
+  /** Heure locale du poste (fuseau du poste), le jour donné de décembre 2026. */
+  const at = (day: number, hour = 10) => vi.setSystemTime(new Date(2026, 11, day, hour, 0, 0));
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    at(1, 8);
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('V1 publiée trois jours après la réunion, réserve levée le lendemain : la réserve reste ouverte dans le compte rendu', async () => {
+    const rs = await newReserve('Test hors ligne non fait');
+    const c1 = await schedule('Comité de suivi', '2026-12-01');
+    at(1, 10);
+    await app.call('meetings.addAgendaPoint', { meetingId: c1.meeting.id, itemId: rs.id });
+    at(1, 12);
+    await close(c1.meeting.id);
+    at(2);
+    await lift(rs.id);
+    at(4);
+    const d1 = (await app.call('meetings.get', { meetingId: c1.meeting.id })).minutesDraft!;
+    // Le brouillon du jour de la réunion reste à jour : la levée du lendemain ne change pas l'état du jour.
+    expect(d1.sourceChanged).toBe(false);
+    expect(d1.dayGaps).toBeUndefined();
+    expect(section(d1.sections, 'reserves')).toBe('- RS-1 Test hors ligne non fait (Acteur : Marie Martin) — état : Ouverte');
+    // Régénérer trois jours après reprend aussi l'état du jour de la réunion, et aucune ligne de levée (autre jour).
+    const regen = await app.call('meetings.generateMinutes', { meetingId: c1.meeting.id });
+    expect(section(regen.sections, 'reserves')).toBe('- RS-1 Test hors ligne non fait (Acteur : Marie Martin) — état : Ouverte');
+    expect(section(regen.sections, 'faits')).not.toContain('levée le');
+    const v1 = await app.call('meetings.publishMinutes', { meetingId: c1.meeting.id });
+    expect(section(v1.sections, 'reserves')).toBe('- RS-1 Test hors ligne non fait (Acteur : Marie Martin) — état : Ouverte');
+    const after = (await app.call('meetings.get', { meetingId: c1.meeting.id })).minutesDraft!;
+    expect(after.sourceChanged).toBe(false);
+    expect(after.dayState).toEqual({
+      since: v1.publishedAt,
+      retaken: false,
+      changes: ['RS-1 « Test hors ligne non fait » ne figurerait plus aujourd’hui dans « Réserves ouvertes » (état actuel : Levée).'],
+    });
+    // La case « Reprendre l'état d'aujourd'hui » reste le seul moyen de reprendre l'état actuel.
+    const retaken = await app.call('meetings.generateMinutes', { meetingId: c1.meeting.id, todayState: true });
+    expect(section(retaken.sections, 'reserves')).toBe('Aucun élément.');
+  });
+
+  it('levée le jour même, après la séance : comptée (fin du jour de la réunion) ; réunion dont le jour n’est pas fini : état actuel', async () => {
+    const rs = await newReserve('Badge');
+    const c1 = await schedule('Comité', '2026-12-01');
+    at(1, 10);
+    await app.call('meetings.addAgendaPoint', { meetingId: c1.meeting.id, itemId: rs.id });
+    at(1, 23);
+    await lift(rs.id);
+    at(3);
+    // La réserve était levée à la fin du jour de la réunion : elle n'est pas dans « Réserves ouvertes ».
+    expect(section((await app.call('meetings.generateMinutes', { meetingId: c1.meeting.id })).sections, 'reserves')).not.toContain('RS-1');
+    const rs2 = await newReserve('Clés');
+    const c2 = await schedule('Comité 2', '2026-12-03');
+    await app.call('meetings.addAgendaPoint', { meetingId: c2.meeting.id, itemId: rs2.id });
+    await lift(rs2.id);
+    expect(section((await app.call('meetings.generateMinutes', { meetingId: c2.meeting.id })).sections, 'reserves')).not.toContain('RS-2');
+  });
+
+  it('historique absent ou troué : rien n’est deviné, l’état actuel est repris et dit en mots dans l’encadré', async () => {
+    const modele = await newReserve('Modèle');
+    const trouee = await newReserve('Réserve trouée');
+    const suivie = await newReserve('Réserve suivie');
+    const modifiee = await newReserve('Réserve modifiée en base');
+    const db = app.requireSession().db;
+    // Élément antérieur à l'historique (base reprise d'avant le journal) : présent en base, sans aucun événement.
+    const cols = db.all<{ name: string }>('PRAGMA table_info(items)').map((c) => c.name);
+    const ancienneId = `${modele.id.slice(0, -1)}${modele.id.endsWith('Z') ? 'Y' : 'Z'}`;
+    const pick = (c: string) => (c === 'id' ? '?' : c === 'ref' ? "'RS-9'" : c === 'seq' ? '9' : c === 'title' ? "'Ancienne réserve'" : c);
+    db.run(`INSERT INTO items (${cols.join(', ')}) SELECT ${cols.map(pick).join(', ')} FROM items WHERE id = ?`, ancienneId, modele.id);
+    const c1 = await schedule('Comité de suivi', '2026-12-01');
+    for (const id of [ancienneId, trouee.id, suivie.id, modifiee.id]) await app.call('meetings.addAgendaPoint', { meetingId: c1.meeting.id, itemId: id });
+    // Trou : levée le jour de la réunion sans que l'historique le dise, puis rouverte le lendemain (changement connu, qui ne
+    // part pas de l'état connu) ; et une levée connue de la réserve suivie, le lendemain.
+    db.run("UPDATE items SET state = 'levee' WHERE id = ?", trouee.id);
+    at(2);
+    const t = await app.call('items.get', { id: trouee.id });
+    await app.call('items.transition', { id: trouee.id, rev: t.rev, to: 'ouverte' });
+    await lift(suivie.id);
+    // Trou après le dernier changement connu : l'état actuel n'est pas celui où l'historique aboutit.
+    db.run("UPDATE items SET state = 'levee' WHERE id = ?", modifiee.id);
+    at(4);
+    const body = section((await app.call('meetings.generateMinutes', { meetingId: c1.meeting.id })).sections, 'reserves');
+    // Ancienne et trouée : état actuel (ouverte) ; suivie : reconstituée ouverte.
+    expect(body).toBe(
+      ['- RS-2 Réserve trouée (Acteur : Marie Martin) — état : Ouverte', '- RS-3 Réserve suivie (Acteur : Marie Martin) — état : Ouverte', '- RS-9 Ancienne réserve (Acteur : Marie Martin) — état : Ouverte'].join('\n'),
+    );
+    const shown = (await app.call('meetings.get', { meetingId: c1.meeting.id })).minutesDraft!;
+    expect(shown.dayGaps).toEqual([
+      'RS-2 « Réserve trouée » : son historique ne permet pas de retrouver son état au jour de la réunion ; son état actuel est repris (Ouverte).',
+      'RS-4 « Réserve modifiée en base » : son historique ne permet pas de retrouver son état au jour de la réunion ; son état actuel est repris (Levée).',
+      'RS-9 « Ancienne réserve » : son historique ne permet pas de retrouver son état au jour de la réunion ; son état actuel est repris (Ouverte).',
+    ]);
+    // Après la version 1, l'encadré dit que l'état gardé est celui de la rédaction de la V1.
+    await app.call('meetings.publishMinutes', { meetingId: c1.meeting.id });
+    const kept = (await app.call('meetings.get', { meetingId: c1.meeting.id })).minutesDraft!;
+    expect(kept.dayGaps![2]).toBe('RS-9 « Ancienne réserve » : son historique ne permet pas de retrouver son état au jour de la réunion ; le compte rendu garde l’état connu lors de la rédaction de la version 1.');
   });
 });
