@@ -10,8 +10,9 @@
  * travail » (le rapport d'un point déjà enregistré reste figé).
  *
  * Second essai (dates proches d'aujourd'hui) : « Mon travail », « Jalons à surveiller », signale le jalon posé sur le jour fermé
- * (« tombe un jour non travaillé ») ; la frise ne le dit pas pour un jalon ponctuel (une barre le dirait : `TimelineView.tsx`,
- * `milestone-marks.ts`) : écart constaté, épinglé, classé b dans la note x-t-essais.
+ * (« tombe un jour non travaillé ») ; la frise le signale aussi, avec la même règle (tranche jalon-ferme, CH-390, écart 2 de
+ * x-t-essais) : mot « Jour non travaillé » devant le titre, nom accessible « …, jalon le …, jour non travaillé », aussi à l'échelle
+ * « Par semaine » (sans hachure). Panne : la fermeture retirée, la frise ne dit plus rien.
  */
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { join } from 'node:path';
@@ -98,7 +99,7 @@ test('S07-c, S07-d : site fermé, jalon glissé ; même date au planning, au Gan
 
     // Planning : frise (le jalon est un point à sa date) puis Gantt (mêmes dates).
     const point = page.locator('.timeline-row[data-item-ref="J-1"] .timeline-bar.is-milestone');
-    await expect(point).toHaveAttribute('aria-label', /J-1 Livraison du fournisseur, jalon le 3 mars 2027/);
+    await expect(point).toHaveAttribute('aria-label', 'J-1 Livraison du fournisseur, jalon le 3 mars 2027, jour non travaillé');
     const sw = page.getByRole('radiogroup', { name: 'Affichage du planning' });
     await sw.getByRole('radio', { name: 'Gantt' }).check();
     const row = page.getByTestId('gantt-table').locator('tr', { has: page.getByTestId('gantt-row').filter({ hasText: 'J-1' }) });
@@ -135,12 +136,16 @@ test('S07-c, S07-d : site fermé, jalon glissé ; même date au planning, au Gan
     // Panne : la fermeture est retirée (donnée manquante) ; l'onglet « Références » compte le mercredi.
     await api(page, 'workcal.setTeam', { rhythm: null, closed: [], worked: [], alsaceMoselle: false, holidaysOff: [] });
     await ecartsLus(page, '+2 jours de travail');
+    // La frise ne dit plus « jour non travaillé » pour le mercredi rouvert (jalon-ferme).
+    await ongletProjet(page, 'Planning');
+    await expect(point).toHaveAttribute('aria-label', 'J-1 Livraison du fournisseur, jalon le 3 mars 2027');
+    await expect(page.locator('.timeline-row[data-item-ref="J-1"] [data-milestone-off]')).toHaveCount(0);
   } finally {
     await app.close();
   }
 });
 
-test('S07-c : jalon proche posé sur le jour fermé : « Mon travail » le signale ; la frise ne le dit pas (écart constaté)', async () => {
+test('S07-c : jalon proche posé sur le jour fermé : « Mon travail » et la frise le signalent, même règle', async () => {
   test.setTimeout(240_000);
   // Dates proches d'aujourd'hui (horizon des rappels) : le premier mardi, mercredi ou jeudi à partir de J+3, hors 25 décembre et 1er janvier.
   let ferme = addDays(isoToday(), 3);
@@ -150,9 +155,19 @@ test('S07-c : jalon proche posé sur le jour fermé : « Mon travail » le signa
   try {
     await fermerLeSite(page, ferme);
     await glisserLeJalon(page, ferme);
-    // Frise : le point du jalon dit sa date, sans « non travaillé » (une barre le dirait : écart constaté, classe b, question 2 de la note).
-    const point = page.locator('.timeline-row[data-item-ref="J-1"] .timeline-bar.is-milestone');
-    await expect(point).toHaveAttribute('aria-label', /^J-1 Livraison du fournisseur, jalon le [^,]+$/);
+    // Frise : le point du jalon dit sa date et « jour non travaillé » ; le mot est écrit devant le titre (jalon-ferme, CH-390).
+    const ligne = page.locator('.timeline-row[data-item-ref="J-1"]');
+    const point = ligne.locator('.timeline-bar.is-milestone');
+    await expect(point).toHaveAttribute('aria-label', /^J-1 Livraison du fournisseur, jalon le [^,]+, jour non travaillé$/);
+    await expect(point).toHaveAttribute('title', /^J-1 — Livraison du fournisseur : jalon le [^,]+, jour non travaillé$/);
+    await expect(ligne.locator('.timeline-label-col [data-milestone-off]')).toHaveText('Jour non travaillé');
+    await expect(ligne.locator('.timeline-label-col [data-milestone-off]')).toBeVisible();
+    await shot(page, 'mandat-jalon-ferme-frise');
+    // Échelle « Par semaine » : le signal reste, sans hachure ni colonne grisée.
+    await page.getByRole('radiogroup', { name: 'Échelle du temps' }).getByRole('radio', { name: 'Par semaine' }).check();
+    await expect(point).toHaveAttribute('aria-label', /, jour non travaillé$/);
+    await expect(page.locator('.timeline-off-band, .timeline-bar-off, .timeline-day[data-off]')).toHaveCount(0);
+    await page.getByRole('radiogroup', { name: 'Échelle du temps' }).getByRole('radio', { name: 'Automatique' }).check();
     // « Mon travail », « Jalons à surveiller » : la même date est signalée.
     await nav(page).getByRole('button', { name: 'Mon travail', exact: true }).click();
     const line = page.locator('[data-cockpit="my-work-milestones"] [data-milestone-ref="J-1"]');
