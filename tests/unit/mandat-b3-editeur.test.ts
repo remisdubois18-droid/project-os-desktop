@@ -105,12 +105,29 @@ describe('dupliquer', () => {
     expect(types).toContain('<Override PartName="/ppt/slides/slide4.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/>');
     expect(types).toContain('<Override PartName="/ppt/notesSlides/notesSlide3.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.notesSlide+xml"/>');
     const pres = part(out, 'ppt/presentation.xml')!;
-    expect(pres).toMatch(/<p:sldIdLst><p:sldId id="256" r:id="rId2"\/><p:sldId id="259" r:id="rId3?\w*"\/><p:sldId id="257" r:id="rId3"\/><p:sldId id="258" r:id="rId4"\/><\/p:sldIdLst>/);
-    expect(part(out, 'ppt/_rels/presentation.xml.rels')).toContain('Target="slides/slide4.xml"');
+    expect(pres).toContain('<p:sldIdLst><p:sldId id="256" r:id="rId2"/><p:sldId id="259" r:id="rId5"/><p:sldId id="257" r:id="rId3"/><p:sldId id="258" r:id="rId4"/></p:sldIdLst>');
+    expect(part(out, 'ppt/_rels/presentation.xml.rels')).toContain('<Relationship Id="rId5" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide4.xml"/>');
     const read = readNativeSlides(reread(out)).slides;
     expect(read.map((s) => s.paragraphs[0]?.text)).toEqual(['Lancement du portail', 'Lancement du portail', 'Avancement des lots', read[3]!.paragraphs[0]?.text]);
     expect(read[1]!.notes.map((p) => p.text)).toEqual(['Rappeler la date de mise en service', 'Remercier Claire']);
     expect(slideNotes(fileOf(out)).slice(0, 2)).toEqual(['Rappeler la date de mise en service\nRemercier Claire', 'Rappeler la date de mise en service\nRemercier Claire']);
+  });
+
+  it('identifiant de création PowerPoint (p14:creationId) tiré de nouveau pour la copie ; le reste de la diapositive à l’octet', () => {
+    const P14 = 'xmlns:p14="http://schemas.microsoft.com/office/powerpoint/2010/main"';
+    const withId = recu().map((e) => (e.name === S1 ? { ...e, data: Buffer.from(e.data.toString('utf8').replace('</p:sld>', `<p:extLst><p:ext uri="{BB962C8B-B14F-4D97-AF65-F5344CB8AC3E}"><p14:creationId ${P14} val="123"/></p:ext></p:extLst></p:sld>`)) } : e));
+    const out = editNativeSlides(withId, [], [S1, S1, S2, S3]);
+    const copy = part(out, 'ppt/slides/slide4.xml')!;
+    expect(part(out, S1)).toContain('val="123"');
+    expect(copy).not.toContain('val="123"');
+    expect(copy.replace(/val="\d+"/, 'val="123"')).toBe(part(withId, S1));
+  });
+
+  it('nom neuf : une partie _rels orpheline du même nom n’est pas reprise', () => {
+    const orphan = [...recu(), { name: 'ppt/slides/_rels/slide4.xml.rels', data: Buffer.from('<Relationships/>') }];
+    const out = editNativeSlides(orphan, [], [S1, S1, S2, S3]);
+    expect(names(out)).toContain('ppt/slides/slide5.xml');
+    expect(part(out, 'ppt/slides/_rels/slide4.xml.rels')).toBe('<Relationships/>');
   });
 
   it('texte corrigé et copie dans le même enregistrement : la copie porte le texte corrigé', () => {
@@ -140,6 +157,11 @@ describe('retirer', () => {
     // Graphique, son classeur, masque, thème : gardés à l'octet.
     for (const n of ['ppt/charts/chart1.xml', 'ppt/embeddings/Classeur_Microsoft_Excel.xlsx', 'ppt/slideMasters/slideMaster1.xml', 'ppt/theme/theme1.xml', S2, S3]) expect(part(out, n), n).toBe(part(src, n));
     expect(readNativeSlides(reread(out)).slides).toHaveLength(2);
+  });
+
+  it('déclaration de type écrite dans une autre casse : retirée avec la partie', () => {
+    const cased = recu().map((e) => (e.name === '[Content_Types].xml' ? { ...e, data: Buffer.from(e.data.toString('utf8').replace('PartName="/ppt/slides/slide1.xml"', 'PartName="/PPT/Slides/Slide1.xml"')) } : e));
+    expect(part(editNativeSlides(cased, [], [S2, S3]), '[Content_Types].xml')).not.toMatch(/\/ppt\/slides\/slide1\.xml/i);
   });
 
   it('image partagée avec une diapositive gardée : l’image reste', () => {
