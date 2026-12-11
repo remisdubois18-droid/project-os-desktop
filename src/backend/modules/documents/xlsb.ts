@@ -9,7 +9,8 @@ import { attr, elements, innerText, parseXml, rawDepthExceeds, rawNodeCount, roo
 import { decodeXstring, sharedStrings, workbookSheets } from '../../../core/imports/xlsx';
 import { appIsPackaged } from '../../app/packaged';
 import { readBoundedFile } from '../../util/bounded-file';
-import { runExternal, type ExternalProcessOptions, type ExternalProcessResult } from '../../util/external-process';
+import type { ExternalProcessResult } from '../../util/external-process';
+import { runNodeModule, type NodeRunOptions } from '../../util/node-process';
 import { runInWorkDirectory } from '../../util/files';
 import { sha256 } from '../../util/hash';
 import { ZipReader } from '../../util/zip';
@@ -30,7 +31,7 @@ export const XLSB_WARNINGS = [
 export interface XlsbInput { source: Buffer; fileName: string }
 export interface XlsbExportResult { bytes: Buffer; sourceSha256: string; engine: typeof XLSB_ENGINE; fidelity: 2; warnings: string[] }
 /** Explicit test seam; never supplied by an API or an input document. */
-export interface XlsbPort { componentDirectory: string; executable: string; run: (options: ExternalProcessOptions) => Promise<ExternalProcessResult>; tempRoot?: string }
+export interface XlsbPort { componentDirectory: string; run: (options: NodeRunOptions) => Promise<ExternalProcessResult>; tempRoot?: string }
 
 const invalid = invalidPackage('un classeur XLSX/XLTX du profil XLSB');
 const refusal = (detail: string): PosError => new PosError('UNSUPPORTED', `Export XLSB refusé : ${detail}. Aucun fichier de destination n’a été écrit.`);
@@ -202,7 +203,7 @@ let running = false;
 function defaultPort(): XlsbPort {
   const resources = (process as NodeJS.Process & { resourcesPath?: string }).resourcesPath;
   const componentDirectory = appIsPackaged() ? (resources ? join(resources, 'sheetjs') : reject('ressources installées absentes')) : join(process.cwd(), 'build', 'sheetjs');
-  return { componentDirectory, executable: process.execPath, run: runExternal };
+  return { componentDirectory, run: (options) => runNodeModule(options) };
 }
 
 /** Avertissement d'un dossier de travail resté en place : il contient une copie du classeur ; chemin exact à supprimer. */
@@ -230,14 +231,15 @@ export async function exportXlsbValues(input: XlsbInput, port: XlsbPort = defaul
         // Chemin réel (noms longs sous Windows) : le modèle de permissions de Node compare les chemins tels quels.
         const directory = realpathSync.native(created);
         for (const [name, bytes] of [['xlsx.mjs', engine], ['worker.mjs', worker], ['source.xlsx', source], ['request.json', Buffer.from(JSON.stringify({ protocol: 1, operation: 'export-values', sourceSha256 }))]] as const) writeFileSync(join(directory, name), bytes, { mode: 0o400, flag: 'wx' });
-        const env: NodeJS.ProcessEnv = { ELECTRON_RUN_AS_NODE: '1', LANG: 'C.UTF-8', TZ: 'UTC' };
+        const env: NodeJS.ProcessEnv = { LANG: 'C.UTF-8', TZ: 'UTC' };
         if (process.platform === 'win32' && process.env.SystemRoot) env.SystemRoot = process.env.SystemRoot;
-        // Confinement du processus de conversion (revue du 2026-10-14 zone 4) : modèle de permissions de Node — lecture et
-        // écriture limitées au dossier de travail, ni processus enfant, ni thread, ni module natif. Le réseau n'est pas
-        // couvert par ce modèle (limite consignée). Le lancement repose sur ELECTRON_RUN_AS_NODE : le fusible Electron
-        // `RunAsNode` doit rester actif tant que ce processus existe (docs/DEPENDENCIES.md, SheetJS).
-        const sandbox = ['--permission', `--allow-fs-read=${directory}`, `--allow-fs-write=${directory}`];
-        const result = await port.run({ executable: port.executable, args: [...sandbox, '--max-old-space-size=256', '--disable-proto=throw', '--no-addons', join(directory, 'worker.mjs')], cwd: directory, env, timeoutMs: 30_000, maxStdoutBytes: 16_384, maxStderrBytes: 16_384 });
+        // Processus séparé lancé par l'hôte des processus Node (SEC-02 : `utilityProcess` dans l'application, plus aucun
+        // recours au fusible RunAsNode). Confinement (revue du 2026-10-14 zone 4) : dossier de travail privé, environnement
+        // fixé, délai et sorties bornés ; sous Node (essais), modèle de permissions en plus — lecture et écriture limitées
+        // au dossier de travail, ni processus enfant, ni thread, ni module natif. Electron n'applique pas ces options à un
+        // processus utilitaire (limite consignée, docs/securite/SEC02_FUSIBLES.md).
+        const execArgv = ['--permission', `--allow-fs-read=${directory}`, `--allow-fs-write=${directory}`, '--max-old-space-size=256', '--disable-proto=throw', '--no-addons'];
+        const result = await port.run({ modulePath: join(directory, 'worker.mjs'), args: [], execArgv, cwd: directory, env, serviceName: 'Export XLSB', timeoutMs: 30_000, maxStdoutBytes: 16_384, maxStderrBytes: 16_384 });
         if (result.timedOut || result.outputExceeded) return reject(result.timedOut ? 'délai de 30 secondes dépassé' : 'diagnostic trop volumineux');
         let report: z.infer<typeof resultSchema>;
         try {

@@ -3,12 +3,11 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { spawn } from 'node:child_process';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ONE_ENGINE_REVISION, ONE_LIMITS, ONE_PROTOCOL, oneCapabilitiesSchema, oneComponentManifestSchema, oneReadResultSchema } from '../../src/core/documents/one';
 import { oneStatus, oneStatusForTarget, readOneForTarget, type OneSourceSnapshot } from '../../src/backend/modules/documents/one';
 import { ONE_WASM_FILE, inspectWasmModule, oneWasmModuleProblem, runOneWasm } from '../../src/backend/util/one-wasm-host';
-import * as processRunner from '../../src/backend/util/external-process';
+import * as processRunner from '../../src/backend/util/node-process';
 import { exigerComposantOne } from '../helpers/exigence-composants.mjs';
 
 /** Le projet de types Node n'embarque pas les types WebAssembly : interface minimale des seuls appels utilisés. */
@@ -106,7 +105,7 @@ describe('chargement par plateforme (la plateforme est un paramètre interne, ja
     expect(status).toMatchObject({ available: true, reason: 'AVAILABLE', component: { platform: 'win32', arch: 'x64', binarySha256: sha(realModule()) } });
   });
   it('sous Windows réel le lecteur reste inactif tant que la tranche W3d ne l’a pas levé', async () => {
-    const spy = vi.spyOn(processRunner, 'runExternal');
+    const spy = vi.spyOn(processRunner, 'runNodeModule');
     const original = Object.getOwnPropertyDescriptor(process, 'platform')!;
     Object.defineProperty(process, 'platform', { value: 'win32' });
     try { expect(await oneStatus()).toMatchObject({ available: false, reason: 'UNSUPPORTED_PLATFORM', component: null }); }
@@ -116,7 +115,7 @@ describe('chargement par plateforme (la plateforme est un paramètre interne, ja
   it('refuse un module avec un import avant toute instanciation (aucun processus lancé)', async () => {
     const component = fabricatedComponent(fakeModule({ imports: 1 }));
     vi.stubEnv('PROJECT_OS_ONE_DIR', component.directory);
-    const spy = vi.spyOn(processRunner, 'runExternal');
+    const spy = vi.spyOn(processRunner, 'runNodeModule');
     expect(await oneStatusForTarget(windows, { expectedManifestSha256: component.manifestSha256 })).toMatchObject({ available: false, reason: 'COMPONENT_INVALID' });
     expect(spy).not.toHaveBeenCalled();
     expect(oneWasmModuleProblem(fakeModule({ imports: 1 }))).toBe('le module déclare des imports');
@@ -129,7 +128,7 @@ describe('chargement par plateforme (la plateforme est un paramètre interne, ja
   it('refuse un module d’une empreinte différente de celle du manifeste épinglé', async () => {
     const component = fabricatedComponent(fakeModule(), (directory) => writeFileSync(join(directory, ONE_WASM_FILE), fakeModule({ read: LOOP_FOREVER })));
     vi.stubEnv('PROJECT_OS_ONE_DIR', component.directory);
-    const spy = vi.spyOn(processRunner, 'runExternal');
+    const spy = vi.spyOn(processRunner, 'runNodeModule');
     expect(await oneStatusForTarget(windows, { expectedManifestSha256: component.manifestSha256 })).toMatchObject({ available: false, reason: 'COMPONENT_INVALID' });
     expect(spy).not.toHaveBeenCalled();
   });
@@ -149,7 +148,7 @@ describe('chargement par plateforme (la plateforme est un paramètre interne, ja
 });
 
 describe('hôte : processus séparé, sept fichiers fictifs, échecs fermés', () => {
-  const run = (mode: '--capabilities' | '--read-section', input?: Uint8Array, module = realModule(), timeoutMs?: number, port?: processRunner.ExternalProcessPort) =>
+  const run = (mode: '--capabilities' | '--read-section', input?: Uint8Array, module = realModule(), timeoutMs?: number, port?: processRunner.NodeProcessHost) =>
     runOneWasm({ module, moduleSha256: sha(module), mode, ...(input ? { input } : {}), ...(timeoutMs ? { timeoutMs } : {}) }, port);
 
   it('rend les attendus des sept fichiers fictifs, avec le code de sortie du binaire natif', async () => {
@@ -200,8 +199,7 @@ describe('hôte : processus séparé, sept fichiers fictifs, échecs fermés', (
   }, 60_000);
   it('un délai dépassé arrête le processus hôte (lui-même, pas seulement la lecture)', async () => {
     let pid: number | undefined;
-    const port: processRunner.ExternalProcessPort = { platform: process.platform, env: process.env,
-      spawn: ((file: string, args: readonly string[], options: object) => { const child = spawn(file, args, options); pid = child.pid; return child; }) as typeof spawn };
+    const port: processRunner.NodeProcessHost = { fork: (file, args, options) => { const child = processRunner.childProcessHost.fork(file, args, options); pid = child.pid; return child; } };
     const started = Date.now();
     const r = await run('--read-section', Buffer.from('x'), fakeModule({ read: LOOP_FOREVER }), 1_000, port);
     expect(r.timedOut).toBe(true); expect(r.stdout).toBe('');
@@ -215,8 +213,7 @@ describe('hôte : processus séparé, sept fichiers fictifs, échecs fermés', (
   }, 30_000);
   it('lance l’hôte avec le modèle de permissions de Node : lecture du seul dossier privé, aucune écriture, aucun module natif', async () => {
     let launched: readonly string[] = [];
-    const port: processRunner.ExternalProcessPort = { platform: process.platform, env: process.env,
-      spawn: ((file: string, args: readonly string[], options: object) => { launched = args; return spawn(file, args, options); }) as typeof spawn };
+    const port: processRunner.NodeProcessHost = { fork: (file, args, options) => { launched = options.execArgv ?? []; return processRunner.childProcessHost.fork(file, args, options); } };
     expect((await run('--capabilities', undefined, realModule(), undefined, port)).code).toBe(0);
     expect(launched).toContain('--permission');
     expect(launched).toContain('--no-addons');

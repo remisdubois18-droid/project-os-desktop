@@ -1,8 +1,8 @@
 /**
  * Processus de travail de la transcription locale (R-34, CH-T ; conception `docs/conception/FOURNISSEURS.md`,
- * « moteur local ») : exécuté par `child_process.fork` — sous Node dans les tests, sous le binaire Electron avec
- * `ELECTRON_RUN_AS_NODE=1` dans l'application (processus séparé : une lenteur ou un plantage du moteur ne touche pas
- * l'application). Aucune importation d'`electron`, aucun réseau.
+ * « moteur local ») : exécuté par `child_process.fork` sous Node dans les tests, par `utilityProcess` d'Electron dans
+ * l'application (SEC-02 : aucun recours à `ELECTRON_RUN_AS_NODE`) ; processus séparé : une lenteur ou un plantage du moteur
+ * ne touche pas l'application. Aucune importation d'`electron`, aucun réseau.
  *
  * Entrée : `POS_STT_JOB` (JSON) — `{ mode: 'selftest' | 'transcribe', engineDir, wavPath?, language?, maxSeconds,
  * threads }`. Le module `sherpa-onnx-node` est résolu depuis `engineDir/node_modules` (installateur) puis les
