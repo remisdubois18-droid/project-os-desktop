@@ -259,8 +259,8 @@ correction** obligatoire ; la version 1 reste intacte et consultable (toutes les
 listées sous « Versions publiées »). L’application indique quelles sections changeront avant la publication, et refuse de
 publier s’il n’y a aucune différence.
 
-Le compte rendu dit **l’état des éléments liés au jour de la réunion**, retrouvé dans leur historique : publié trois jours
-plus tard, il dit encore ouverte une réserve levée le lendemain. Si l’historique d’un élément ne permet pas de retrouver cet
+Le compte rendu dit **les éléments liés tels qu’au jour de la réunion** (titre, état, champs affichés), retrouvés dans leur
+historique : publié trois jours plus tard, il dit encore ouverte une réserve levée ou supprimée le lendemain. Si l’historique d’un élément ne permet pas de retrouver cet
 état (élément plus ancien que l’historique, ou créé après la réunion), rien n’est deviné : son état actuel est repris et un
 encadré le dit. Une fois la version 1 publiée, cet état est gardé : corriger une coquille ne change pas les réserves qu’il
 dit ouvertes, et la version 2 se publie sans régénérer. Si l’état a changé depuis la réunion, un encadré vous le dit. Pour reprendre l’état d’aujourd’hui, cochez **Reprendre l’état d’aujourd’hui des éléments liés** en régénérant ;
