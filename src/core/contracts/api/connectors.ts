@@ -290,7 +290,17 @@ const m365InviteInput = {
 
 export const connectorsParams = {
   /** Connexions de l'espace, ou d'un projet ; retirées comprises sur demande. */
-  'connectors.list': z.strictObject({ projectId: idSchema.optional(), includeArchived: z.boolean().optional() }).optional(),
+  'connectors.list': z
+    .strictObject({
+      projectId: idSchema.optional(),
+      includeArchived: z.boolean().optional(),
+      /**
+       * Ajout (mandat D-288 x-c-titre, D-310 Q9) : seulement les sources entrantes actives qui suivent cet élément (lien
+       * posé), chacune avec `following` (outil et numéro de l'élément dans l'outil). Pour la fiche d'un élément.
+       */
+      followingItemId: idSchema.optional(),
+    })
+    .optional(),
   /** Détail d'une connexion : configuration, état (dernière synchronisation, erreurs, conflits en attente). */
   'connectors.get': z.strictObject({ id: idSchema }),
   /**
@@ -551,6 +561,8 @@ export interface ConnectorSummary {
   linked: number;
   /** Conflits laissés « ignorés » à la dernière synchronisation réussie : ils réapparaîtront à la prochaine analyse. */
   pendingConflicts: number;
+  /** Ajout (x-c-titre) : rendu seulement par `connectors.list` avec `followingItemId` : outil et numéro de l'élément. */
+  following?: { tool: string; key: string };
 }
 
 /** Changement d'une valeur entre le dernier état synchronisé, Project OS et le fichier. */

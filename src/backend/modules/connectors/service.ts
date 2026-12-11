@@ -955,8 +955,21 @@ export class ConnectorService {
     };
   }
 
-  list(p: { projectId?: string | undefined; includeArchived?: boolean | undefined } = {}): ConnectorSummary[] {
+  list(p: { projectId?: string | undefined; includeArchived?: boolean | undefined; followingItemId?: string | undefined } = {}): ConnectorSummary[] {
     if (p.projectId) this.s.projects.get(p.projectId);
+    if (p.followingItemId) {
+      // Fiche d'un élément (x-c-titre, D-310 Q9) : sources actives qui le suivent aujourd'hui, avec son numéro dans l'outil.
+      const rows = this.s.db.all<ConnectionRow & { following_key: string | null }>(
+        `SELECT c.*, l.row_key AS following_key FROM connector_connections c JOIN connector_links l ON l.connection_id = c.id
+         WHERE l.item_id = ? AND c.archived_at IS NULL AND (? IS NULL OR c.project_id = ?) ORDER BY c.created_at, c.id`,
+        p.followingItemId,
+        p.projectId ?? null,
+        p.projectId ?? null,
+      );
+      return rows
+        .filter((r) => this.isSource(r) && r.following_key)
+        .map(({ following_key, ...r }) => ({ ...this.summary(r), following: { tool: this.sourceLabel(r), key: following_key! } }));
+    }
     return this.s.db
       .all<ConnectionRow>(
         `SELECT * FROM connector_connections WHERE (? IS NULL OR project_id = ?) AND (? = 1 OR archived_at IS NULL) ORDER BY created_at, id`,

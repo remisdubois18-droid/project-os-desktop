@@ -3,7 +3,7 @@
  * locaux (Redmine puis OpenProject ; aucun outil réel, données fictives) : Redmine a repris trois demandes, dont deux du même
  * titre, puis la connexion est retirée. Claire analyse la nouvelle connexion OpenProject : l'écran dit, sur chaque ligne,
  * le rapprochement par le titre ou le titre ambigu (ignoré par défaut) ; elle applique ; ni doublon ni perte, et l'état vient
- * d'OpenProject.
+ * d'OpenProject ; la fiche de l'élément dit « Repris de Redmine … · suivi aujourd'hui par OpenProject, numéro 1001 ».
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
@@ -12,6 +12,7 @@ import { sourceCreateRequest } from '../../src/renderer/features/connectors/sour
 import { OPENPROJECT_API_KEY, OPENPROJECT_USER, OP_DONE, openProjectWorkPackages, startSimulatedOpenProject } from '../helpers/simulated/rest-profiles/openproject';
 import { REDMINE_API_KEY, redmineIssues, startSimulatedRedmine } from '../helpers/simulated/rest-profiles/redmine';
 import { ensureTestVault, launch, sandbox, shot } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -85,6 +86,14 @@ test('outil connecté remplacé : rapprochement par le titre montré puis appliq
     expect(after.filter((i) => i.title === 'Réunion de suivi')).toHaveLength(2);
     expect(after).toHaveLength(3);
     expect(new Set([...redmine.log, ...op.log].map((l) => l.method))).toEqual(new Set(['GET']));
+
+    // Fiche de l'élément retrouvé : reprise d'origine gardée, et l'outil qui le suit aujourd'hui avec son numéro.
+    await page.getByRole('button', { name: 'Intranet' }).first().click();
+    await ongletProjet(page, 'Actions');
+    await page.locator(`.view-list tr[data-item-ref="${badges.ref}"]`).getByText('Commander les badges').click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByTestId('provenance-reprise')).toHaveText(/^Repris de Redmine : demandes le \d{2}\/\d{2}\/\d{4}.* · suivi aujourd’hui par OpenProject : lots de travaux, numéro 1001$/);
+    await shot(page, 'x-c-titre-02-fiche-suivi');
   } finally {
     await app.close();
     await redmine.close();
