@@ -194,7 +194,10 @@ méthode porte un libellé équivalent ; sinon la valeur reste à choisir à la 
   puis par la référence ProjectOS (colonne « Référence ProjectOS » ajoutée à l'export), puis par le titre. Le numéro est
   gardé dans la provenance de chaque élément **créé** par l'import : à la réimportation, un ticket dont le titre a
   changé est retrouvé et mis à jour, sans doublon. L'aperçu et le compte rendu disent « retrouvé par le numéro de
-  ticket de l'outil ». Un numéro n'est comparé qu'aux éléments importés par le même profil.
+  ticket de l'outil ». Un numéro n'est comparé qu'aux éléments importés par le même profil. Un élément rapproché par son
+  titre ou sa référence garde aussi le numéro du ticket : au lot suivant du même outil, il est retrouvé par ce numéro, même
+  si le ticket a été renommé. Annuler le lot oublie ce numéro. La fiche d'un élément créé par l'import dit « Repris de
+  <outil> le <date> », avec son numéro.
 - **Limites du numéro de ticket.** Un élément créé avant, ou à la main, n'a pas de numéro : il reste rapproché par la
   référence ou le titre (un titre modifié crée alors un doublon, annulable par lot), et l'import ne lui ajoute pas le
   numéro. Deux éléments portant le même numéro ne sont jamais rapprochés par numéro. Un numéro en double dans le fichier

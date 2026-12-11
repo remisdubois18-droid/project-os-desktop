@@ -201,7 +201,10 @@ export function readInvitation(text: string, byteLength?: number, options: { tim
   };
 }
 
-/** Phrase reprise dans la description de la réunion (aucun champ d'heure dans la fiche) ; `null` pour une journée entière. */
+/**
+ * Phrase reprise dans la description de la réunion : l'heure d'une invitation reste dans la description, les champs d'heure de la
+ * réunion (tranche heures, CH-385) ne sont pas remplis ; `null` pour une journée entière.
+ */
 export function invitationTimeSentence(inv: Pick<MeetingInvitation, 'time' | 'timeZone' | 'fromUtc'>): string | null {
   if (!inv.time) return null;
   return `Heure de l’invitation : ${inv.time}${inv.fromUtc ? ' (heure du poste, convertie depuis UTC)' : inv.timeZone ? ` (fuseau ${inv.timeZone})` : ''}.`;
