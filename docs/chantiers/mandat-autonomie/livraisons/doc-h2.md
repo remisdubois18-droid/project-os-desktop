@@ -148,10 +148,30 @@ les fusionner (il renvoie vers Word). Cela vous convient-il ? » (choix prudent 
   (la note de version la garde en texte).
 - Le cas `NOT_FOUND` de `mergeProvenance` n'est pas joué (une version ne se supprime pas) ; « version 7 » sort en `VALIDATION`.
 - Mise en forme dans un paragraphe changé des deux côtés : conflit du paragraphe entier (règle de Doc-H).
+- **Provenance déclarée par l'écran** : `merge` est envoyé par l'écran ; le service vérifie les numéros (versions existantes, distinctes,
+  version commune plus ancienne), pas que les blocs envoyés sont bien la fusion de ces versions (il ne recalcule pas la fusion). Un
+  appel direct pourrait donc enregistrer une version marquée « fusion » qui n'en est pas une ; le contenu, lui, est toujours écrit
+  depuis le paquet de la version de départ, comme tout enregistrement de `saveNativeVersion`.
+
+## Relance 1 (relecture de la coordination, moment C, 2026-12-11)
+
+- **Champ à compléter** : `NativeBlockView` montrait le marqueur brut d'une valeur reliée absente ; il dit désormais « (à compléter) »,
+  même règle que la lecture de l'éditeur (`isMarker`, prédicat recopié en attendant le dédoublonnage avec `NativeEditor.tsx`, inscrit
+  par la coordination comme suite). Essai unit-web `mandat-doc-h2-ecran` (rendu réel) ; mutation R1 (marqueur affiché) → 1 rouge.
+- **Refus sans brouillon** : en fusion de deux versions enregistrées, tout refus `CONFLICT` est dit par `savedMergeRefusal`
+  (`NativeMergePanel.tsx`) : version arrivée ; copie de travail relevée comme version (`external`) ; copie de travail changée hors de
+  Project OS pendant l'enregistrement, sans numéro (service, refus de `saveNativeVersion`) : « Vos choix de fusion sont gardés à
+  l'écran : enregistrez de nouveau… », bandeau `data-native-merge-copy`. Essai unit-web des trois cas (jamais « brouillon ») ;
+  mutations R2 (texte « Votre brouillon ») et R3 (cas `external` confondu) → 1 rouge chacune. Le branchement du bandeau dans `save()`
+  n'est pas joué en e2e (ce refus naît d'une course entre deux relevés de la copie, non reproductible de façon sûre dans le parcours).
+- **Vert après relance** : vitest `mandat-doc-h*` (unitaire, unit-web, intégration) 5 fichiers, 56 essais ; typecheck sans erreur ;
+  `lint:boundaries` conforme ; `lint:overlaps` aucun chevauchement ; e2e `mandat-doc-h2-fusion` 1/1 et `mandat-doc-h-fusion` 3/3 sur le
+  même build.
 
 ## Commits
 
 - `3fd044332547e208c7b4be9b17a57f4ecc5c0511` — noyau, contrat, partie locale, écran, essais.
 - `16a38ef1c5f6f0b3213e42b2d899947574cba8e4` — reprise après relecture.
 - `d188a5df8bcfaf57dd832abf998dc9e1af85480b` — guide 08, e2e complété.
-- Commit de cette note (hash dans le message de fin).
+- `a4f638312d5661a7d7b5ccf777c358ae0888f87e` — note de livraison.
+- `d4cd47f46fa670ad399b8d60408c40a3760216e3` — relance 1 (code et essais) ; commit de cette note mise à jour : hash dans le message de fin.
