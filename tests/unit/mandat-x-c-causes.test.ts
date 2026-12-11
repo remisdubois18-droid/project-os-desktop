@@ -97,7 +97,7 @@ describe('S35-c — classement des causes d’échec (fonction pure)', () => {
   it('chaque genre a ses mots ; le caractère temporaire est dit (« réessayez plus tard ») ou non', () => {
     expect(SYNC_FAILURE_KINDS.every((k) => FAILURE_KIND_LABELS[k].length > 0)).toBe(true);
     expect(failureCauseText({ kind: 'connection', transient: true })).toBe('Connexion à l’outil impossible — temporaire : réessayez plus tard');
-    expect(failureCauseText({ kind: 'rights', transient: false })).toBe('Droits ou identifiants refusés — durable : une action est nécessaire avant de réessayer');
+    expect(failureCauseText({ kind: 'rights', transient: false })).toBe('Accès refusé (droits, identifiants ou fichier protégé) — durable : une action est nécessaire avant de réessayer');
     expect(failureCauseText({ kind: 'unknown', transient: null })).toBe('Cause non reconnue');
     for (const k of SYNC_FAILURE_KINDS) expect(failureCauseText({ kind: k, transient: null })).not.toMatch(/\(s\)|undefined/);
   });
