@@ -303,7 +303,7 @@ describe('relecture indépendante (réserves R1 à R3)', () => {
     expect(sha(detail.versions[1]!.absolutePath)).toBe(v2Sha);
   });
 
-  it('R2 — signet, zone de permission, langue, police, couleur, propriétés de la marque de paragraphe : verrouillés et gardés à l’octet ; identifiant des contrôles recopié', async () => {
+  it('R2 — signet, zone de permission, police, couleur, propriétés de la marque de paragraphe : verrouillés et gardés à l’octet ; identifiant des contrôles recopié', async () => {
     const body = [
       '<w:p><w:bookmarkStart w:id="0" w:name="renvoi"/><w:r><w:t>Paragraphe à signet</w:t></w:r><w:bookmarkEnd w:id="0"/></w:p>',
       '<w:p><w:permStart w:id="7" w:edGrp="everyone"/><w:r><w:t>Zone permise</w:t></w:r><w:permEnd w:id="7"/></w:p>',
