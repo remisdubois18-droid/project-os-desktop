@@ -25,7 +25,8 @@ import { FILTER_EMPTY_PLANNING } from './kanban-filter-messages';
 import { makeFilterEnv, peopleIn } from './kanban-filter';
 import { columnsSource, useBoardColumnsView } from './board-columns-view';
 import { TimelineControls } from './TimelineControls';
-import { isPointMilestone, milestoneTimelineName, milestoneTimelineTitle } from '../milestones/milestone-marks';
+import { MilestoneOffWord } from '../milestones/MilestoneWord';
+import { isPointMilestone, milestoneOffDay, milestoneTimelineName, milestoneTimelineTitle } from '../milestones/milestone-marks';
 import { COLUMNS_UNREAD, DAYS_UNREAD, LABELS_UNREAD, MANY_LABELS_NOTE, NO_ASSIGNEE, PERSONS_DENIED, PERSONS_FAILED, SCALE_TOO_FINE, announceGroup, announceScale, barOrigin, columnsReason, daysSentence, groupTitle, notDrawn, offList } from './timeline-messages';
 import './timeline-days.css';
 import { TimelinePrintDialog } from './TimelinePrintDialog';
@@ -84,8 +85,19 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
   const drawn = plan.truncated ? planned.filter((r) => dayNumber(r.end) >= from && dayNumber(r.start) <= lastDrawn) : planned;
   const months = monthSegments(from, plan.drawnDays, dayWidth);
   // Jours non travaillés (CAL-h) : jours de l'équipe en tête et en colonnes, seulement à l'échelle « par jour » (20 px ou plus) et jusqu'à 1 200 jours. Non lus : rien de grisé.
+  // Jalon ponctuel posé un jour non travaillé (jalon-ferme, CH-390) : hors de l'échelle « par jour », les mêmes jours sont lus pour le seul signal des jalons dessinés,
+  // sur la fenêtre du premier au dernier de ces jalons (au plus 1 200 jours) ; rien n'est alors grisé ni hachuré et aucune phrase des jours n'est écrite (rendu d'avant).
   const byDay = plan.ticks === 'day';
-  const planDays = usePlanDays({ projectId: ctx.project.id, viewKey: view.key, from: fromDayNumber(from), to: fromDayNumber(lastDrawn), enabled: byDay && plan.drawnDays <= PLANNING_MAX_DAYS });
+  const points = drawn.filter((r) => isPointMilestone(def, r.item.typeKey)).map((r) => dayNumber(r.end));
+  const readFrom = byDay ? from : Math.min(...points);
+  const readTo = byDay ? lastDrawn : Math.max(...points);
+  const planDays = usePlanDays({
+    projectId: ctx.project.id,
+    viewKey: view.key,
+    from: fromDayNumber(byDay || points.length > 0 ? readFrom : from),
+    to: fromDayNumber(byDay || points.length > 0 ? readTo : lastDrawn),
+    enabled: (byDay || points.length > 0) && (byDay ? plan.drawnDays : readTo - readFrom + 1) <= PLANNING_MAX_DAYS,
+  });
   const teamCalendar = planDays?.team?.calendar ?? null;
   const ticks = graduations(from, plan, byDay ? teamCalendar : null);
   const bands = byDay && teamCalendar ? spansToPixels(nonWorkingSpans(teamCalendar, fromDayNumber(from), fromDayNumber(lastDrawn)), from, dayWidth, plan.drawnDays) : [];
@@ -133,19 +145,23 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
     const w = (dayNumber(end) - dayNumber(start) + 1) * dayWidth;
     const cat = stateCategory(def, item.typeKey, item.state) ?? 'todo';
     // Jours de la personne responsable (sinon de l'équipe) pendant la période de l'élément : tirés de la seule réponse du serveur, hachurés SUR la barre.
-    const own = planDays?.persons === 'ready' && planDays.response ? barDays(planDays.response, item.id) : null;
+    const read = planDays?.persons === 'ready' && planDays.response ? barDays(planDays.response, item.id) : null;
+    // Jalon ponctuel (BAO-26) : trait `milestone` seulement ; dessiné comme un point à sa date.
+    const point = isPointMilestone(def, item.typeKey);
+    // Jalon posé un jour non travaillé : même règle que « Mon travail » (`milestoneOffDay`), sur les seuls jours rendus par la partie locale.
+    const offDay = point && milestoneOffDay(read, end);
+    const own = byDay ? read : null;
     const origin = own ? barOrigin(own.origin, own.key.kind === 'person' ? own.key.name : null, own.assignee) : '';
     const offText = own ? offList(own.off) : '';
     const hatches = own ? spansToPixels(own.off, dayNumber(start), dayWidth, dayNumber(end) - dayNumber(start) + 1) : [];
-    // Jalon ponctuel (BAO-26) : trait `milestone` seulement ; dessiné comme un point à sa date.
-    const point = isPointMilestone(def, item.typeKey);
-    const title = point ? milestoneTimelineTitle(item.ref, item.title, end) : `${item.ref} — ${item.title} : ${formatDateFr(start)} → ${formatDateFr(end)}${origin ? ` · ${origin}` : ''}${offText ? ` · ${offText}` : ''}`;
-    const label = point ? milestoneTimelineName(item.ref, item.title, end, late.has(item.id)) : `${item.ref} ${item.title}, du ${formatDateFr(start)} au ${formatDateFr(end)}${late.has(item.id) ? ', en retard' : ''}${origin ? `, ${origin}` : ''}${offText ? `, ${offText}` : ''}`;
+    const title = point ? milestoneTimelineTitle(item.ref, item.title, end, offDay) : `${item.ref} — ${item.title} : ${formatDateFr(start)} → ${formatDateFr(end)}${origin ? ` · ${origin}` : ''}${offText ? ` · ${offText}` : ''}`;
+    const label = point ? milestoneTimelineName(item.ref, item.title, end, late.has(item.id), offDay) : `${item.ref} ${item.title}, du ${formatDateFr(start)} au ${formatDateFr(end)}${late.has(item.id) ? ', en retard' : ''}${origin ? `, ${origin}` : ''}${offText ? `, ${offText}` : ''}`;
     return (
       <div key={item.id} className="timeline-row" data-item-ref={item.ref}>
         <div className="timeline-label-col">
           {/* Marque avant le titre : jamais coupée par l'ellipse (MC69-U-3). */}
           {late.has(item.id) && <OverdueTag compact />}
+          {offDay && <MilestoneOffWord />}
           <button type="button" className="link-button" onClick={() => ctx.openItem(item.id)}>
             <span className="ref">{item.ref}</span> {item.title}
           </button>
