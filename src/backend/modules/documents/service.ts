@@ -153,6 +153,7 @@ import type { ListRestriction } from '../../../core/contracts/api/documents';
 import { projectWriteRefusal } from '../../../core/domain/project-trash';
 import { plural } from '../../../core/domain/text';
 import { provideDocumentEvidence } from '../core/phases';
+import { CHAIN_LINK_KIND } from '../../../core/raid/treatments';
 
 export const DOCUMENT_ENTITY = 'document';
 /**
@@ -2632,6 +2633,24 @@ export class DocumentService {
         const amounts = b.measures.filter((m) => m.available).map((m) => ({ label: words[m.key] ?? m.label, value: b.totals[m.key] }));
         return { configured: true, currency: b.currency, amounts };
       }),
+      // x-e (P-1) : éléments reliés par un lien simple (`relates`, deux sens), lus à la demande sous les droits du compte de l'appel
+      // (même décision à blanc que les nombres : type entier, sinon élément par élément) ; ceux qu'il ne lit pas sont comptés, jamais repris.
+      related: (() => {
+        const ends = once(() => {
+          const byItem = new Map<string, string[]>();
+          const add = (from: string, to: string) => byItem.set(from, [...(byItem.get(from) ?? []), to]);
+          for (const l of this.s.links.list({ projectId: project.id, kind: CHAIN_LINK_KIND })) {
+            add(l.fromId, l.toId);
+            add(l.toId, l.fromId);
+          }
+          return byItem;
+        });
+        return (itemId: string, typeKey: string) => {
+          const linked = [...new Set(ends().get(itemId) ?? [])].map((id) => live.find((it) => it.id === id)).filter((it): it is Item => !!it && it.typeKey === typeKey);
+          const readable = linked.filter((it) => readsEach([it]));
+          return { items: readable, unread: linked.length - readable.length };
+        };
+      })(),
     };
   }
 

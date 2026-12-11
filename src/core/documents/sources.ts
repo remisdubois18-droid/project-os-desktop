@@ -23,7 +23,7 @@ import { plural } from '../domain/text';
 import { xmlLineText } from './xml';
 import { displayValue } from '../domain/fields';
 import { parseBoolean, parseDate, parseNumber } from '../domain/values';
-import { findState, findType, findWorkflow } from '../domain/method-model';
+import { findState, findType, findWorkflow, roleField } from '../domain/method-model';
 // BAO-13 étape 2 : mise en forme des montants du noyau (lue, jamais recopiée ni modifiée).
 import { formatAmount } from '../finance/format';
 import type { RenderCell, RenderModel } from './wordml';
@@ -185,6 +185,53 @@ export function itemColumnOptions(type: ObjectTypeDef): SourceOption[] {
   ];
 }
 
+/*
+ * Colonnes d'élément relié (mandat D-288, tranche x-e, passage P-1) : `lien.<type>.<colonne>`, où `<colonne>` est une colonne
+ * d'élément (`title`, `ref`, `state`, `fields.<champ>`) d'un élément du type `<type>` relié à la ligne par un lien simple
+ * (`relates`, celui que « Suivre ces réserves » pose entre une réserve et son action). Les éléments reliés sont lus par le
+ * service **sous les droits du compte de l'appel** (`DataContext.related`) : un élément relié que le compte ne lit pas n'est
+ * jamais repris (ni titre, ni personne, ni date) ; la cellule est vide et le motif dit. Une cellule reliée n'est jamais une
+ * valeur de référence (aucun écart proposé vers l'élément relié). Plusieurs éléments reliés lisibles : valeurs jointes par « ; ».
+ */
+export const RELATED_PREFIX = 'lien';
+
+/**
+ * Options « élément relié » d'une liste, ajoutées **à la fin** de ses colonnes : pour chaque autre type d'action (trait
+ * `action`) de la méthode, son titre, sa personne responsable et son échéance (rôles `assignee` et `due`, s'il les a).
+ */
+/**
+ * Type relié admis pour une liste (relance 2, règle unique du catalogue et du contrôle) : un autre type, de trait `action`.
+ */
+function relatableType(def: MethodDefinition, listTypeKey: string, typeKey: string): ObjectTypeDef | undefined {
+  const a = findType(def, typeKey);
+  return a && a.key !== listTypeKey && a.traits.includes('action') ? a : undefined;
+}
+
+/**
+ * Colonne d'un élément relié admise (relance 2) : `title`, `ref`, `state`, ou un champ qui n'est pas une **référence** (le texte
+ * d'une référence nommerait un autre élément, peut-être illisible pour le compte).
+ */
+function relatableColumn(type: ObjectTypeDef, column: ParsedColumn): boolean {
+  if (!('field' in column)) return true;
+  const f = type.fields.find((x) => x.key === column.field);
+  return !!f && f.type !== 'reference';
+}
+
+export function relatedColumnOptions(def: MethodDefinition, type: ObjectTypeDef): SourceOption[] {
+  const out: SourceOption[] = [];
+  for (const t of def.objectTypes) {
+    const a = relatableType(def, type.key, t.key);
+    if (!a) continue;
+    const group = `Lié : ${a.label}`;
+    out.push({ source: `${RELATED_PREFIX}.${a.key}.title`, label: `${group} — ${itemAttrLabel(a, 'title')}`, group });
+    for (const role of ['assignee', 'due'] as const) {
+      const f = roleField(a, role);
+      if (f && relatableColumn(a, { field: f.key })) out.push({ source: `${RELATED_PREFIX}.${a.key}.fields.${f.key}`, label: `${group} — ${f.label}`, group });
+    }
+  }
+  return out;
+}
+
 export function sourceCatalog(def: MethodDefinition, docType: ObjectTypeDef): { scalars: SourceOption[]; lists: ListSourceOption[] } {
   const scalars: SourceOption[] = [
     ...PROJECT_ATTRS.map((a) => ({ source: `project.${a.key}`, label: `Projet — ${a.label}`, group: 'Projet' })),
@@ -199,7 +246,10 @@ export function sourceCatalog(def: MethodDefinition, docType: ObjectTypeDef): { 
     // Doc-B3 : à la fin, après le catalogue d'avant.
     { source: REDACTION_SOURCE, label: REDACTION_LABEL, group: REDACTION_GROUP },
   ];
-  const lists: ListSourceOption[] = def.objectTypes.filter((t) => t.key !== docType.key).map((t) => ({ typeKey: t.key, label: t.pluralLabel, columns: itemColumnOptions(t) }));
+  // x-e (P-1) : colonnes d'élément relié à la fin des colonnes de chaque liste, après celles d'avant.
+  const lists: ListSourceOption[] = def.objectTypes
+    .filter((t) => t.key !== docType.key)
+    .map((t) => ({ typeKey: t.key, label: t.pluralLabel, columns: [...itemColumnOptions(t), ...relatedColumnOptions(def, t)] }));
   if (def.phases.length > 0) {
     lists.push({ typeKey: PHASES_LIST, label: PHASES_LIST_LABEL, columns: PHASE_COLUMNS.map((c) => ({ source: c.key, label: c.label, group: PHASES_LIST_LABEL })) });
   }
@@ -252,6 +302,17 @@ export function parseColumn(source: SourcePath): ParsedColumn | null {
   if (parts.length === 2 && parts[0] === 'fields' && parts[1]) return { field: parts[1] };
   if (parts.length === 1 && ITEM_ATTRS.some((a) => a.key === parts[0])) return { attr: parts[0]! };
   return null;
+}
+
+/** Colonne d'élément relié (`lien.<type>.<colonne>`, x-e) ; `null` sinon. Séparée de `parseColumn`, qui ne change pas. */
+export type RelatedColumn = { typeKey: string; column: ParsedColumn; inner: SourcePath };
+
+export function parseRelatedColumn(source: SourcePath): RelatedColumn | null {
+  const parts = source.split('.');
+  if (parts.length < 3 || parts[0] !== RELATED_PREFIX || !parts[1]) return null;
+  const inner = parts.slice(2).join('.');
+  const column = parseColumn(inner);
+  return column ? { typeKey: parts[1], column, inner } : null;
 }
 
 /* ------------------------------------------------------------------ Validation des correspondances */
@@ -334,6 +395,27 @@ function checkReservedColumns(b: ListBinding, slot: TemplateSlot | undefined, kn
   return issues;
 }
 
+/**
+ * Colonne d'élément relié (x-e) : type relié admis par le catalogue (autre type, trait `action`), champ présent et non
+ * « référence » (relance 2) ; `null` si elle est valide.
+ */
+function checkRelatedColumn(b: ListBinding, c: ListBinding['columns'][number], def: MethodDefinition): BindingIssue | null {
+  const r = parseRelatedColumn(c.source);
+  const type = r ? relatableType(def, b.typeKey, r.typeKey) : undefined;
+  if (!r || !type) return { slot: b.slot, severity: 'error', message: `« ${b.slot}.${c.column} » : colonne inconnue (${c.source}).` };
+  if ('field' in r.column && !type.fields.some((f) => 'field' in r.column && f.key === r.column.field)) {
+    return {
+      slot: b.slot,
+      severity: 'error',
+      message: `« ${b.slot}.${c.column} » : le champ « ${c.label} » (${r.column.field}) du type relié « ${type.label} » a été supprimé ou renommé dans la méthode ${def.key} ${def.version} (${c.source}).`,
+    };
+  }
+  if (!relatableColumn(type, r.column)) {
+    return { slot: b.slot, severity: 'error', message: `« ${b.slot}.${c.column} » : un champ « référence » d’un élément relié ne peut pas être repris (${c.source}).` };
+  }
+  return null;
+}
+
 function checkList(b: ListBinding, slot: TemplateSlot | undefined, def: MethodDefinition, docTypeKey: string): BindingIssue[] {
   if (b.typeKey === PHASES_LIST) return checkPhasesList(b, slot, def);
   // Doc-B3 : tableau à remplir dans le document, dans toute méthode ; chaque colonne « à rédiger ».
@@ -353,6 +435,11 @@ function checkList(b: ListBinding, slot: TemplateSlot | undefined, def: MethodDe
     return issues;
   }
   for (const c of b.columns) {
+    if (c.source.startsWith(`${RELATED_PREFIX}.`)) {
+      const issue = checkRelatedColumn(b, c, def);
+      if (issue) issues.push(issue);
+      continue;
+    }
     const p = parseColumn(c.source);
     if (!p) {
       issues.push({ slot: b.slot, severity: 'error', message: `« ${b.slot}.${c.column} » : colonne inconnue (${c.source}).` });
@@ -457,6 +544,12 @@ export interface DataContext {
    * alors repris (texte vide, aucune valeur absente signalée : le document ne dit rien du budget ni des droits).
    */
   budget?: (() => BudgetTotals | null) | undefined;
+  /**
+   * Éléments reliés (x-e, P-1) : pour un élément listé, les éléments non supprimés du type donné reliés par un lien simple
+   * (`relates`, dans les deux sens), **lus sous les droits du compte de l'appel** par le service ; `unread` compte ceux que le
+   * compte ne lit pas, jamais nommés. Absente : aucun lien fourni (la cellule reliée est vide et le motif dit).
+   */
+  related?: ((itemId: string, typeKey: string) => { items: Item[]; unread: number }) | undefined;
 }
 
 export interface PhaseRow {
@@ -595,7 +688,30 @@ export function resolveScalar(source: SourcePath, ctx: DataContext): ResolvedVal
   return present(stateText(ctx.def, doc), doc.state, `${label} du document ${docLabel}`, doc.id);
 }
 
+/**
+ * Motif d'une cellule d'élément relié vide (x-e) : **un seul motif neutre** (relance 2, choix de la coordination, comme D-267 pour
+ * le budget) : aucun élément relié, ou aucun que le compte lit ; le document ne dit rien des droits.
+ */
+export const relatedNoneReason = (typeLabel: string): string => `Aucun élément « ${typeLabel} » relié à reprendre`;
+
+function resolveRelated(r: RelatedColumn, source: SourcePath, item: Item, ctx: DataContext): ResolvedValue {
+  const where = `${item.ref} « ${item.title} »`;
+  const type = findType(ctx.def, r.typeKey);
+  if (!type) return absent(`Type « ${r.typeKey} » absent de la méthode ${ctx.def.key} ${ctx.def.version}`, `${source} de ${where}`, item.id);
+  const prov = `« ${type.label} » relié à ${where}`;
+  if (!ctx.related || !relatableColumn(type, r.column)) return absent(relatedNoneReason(type.label), prov, item.id);
+  const seq = (ref: string) => Number(ref.slice(ref.lastIndexOf('-') + 1)) || 0;
+  const { items } = ctx.related(item.id, r.typeKey);
+  const linked = items.filter((x) => x.typeKey === r.typeKey && !x.deletedAt).sort((a, z) => seq(a.ref) - seq(z.ref));
+  if (linked.length === 0) return absent(relatedNoneReason(type.label), prov, item.id);
+  const texts = linked.map((x) => resolveColumn(r.inner, x, type, ctx).text).filter((t): t is string => t !== null);
+  const text = texts.length > 0 ? texts.join(' ; ') : null;
+  return present(text, text, prov, item.id);
+}
+
 export function resolveColumn(source: SourcePath, item: Item, type: ObjectTypeDef, ctx: DataContext): ResolvedValue {
+  const rel = parseRelatedColumn(source);
+  if (rel) return resolveRelated(rel, source, item, ctx);
   const p = parseColumn(source);
   const where = `${item.ref} « ${item.title} »`;
   if (!p) return absent('Colonne inconnue', `${source} de ${where}`, item.id);
@@ -705,7 +821,8 @@ export function buildRenderModel(bindings: Binding[], ctx: DataContext): BuiltMo
           const r = resolveColumn(c.source, it, type, ctx);
           const cellLabel = `${it.ref} — ${c.label}`;
           cells[c.column] = { text: r.text, label: cellLabel };
-          out.values[valueKey(b.slot, it.ref, c.column)] = { text: r.text, raw: r.raw, source: c.source, provenance: r.provenance, itemId: r.itemId, label: cellLabel, reason: r.reason };
+          // x-e (P-1) : une cellule d'élément relié n'est jamais une valeur de référence (aucun écart vers l'élément relié).
+          if (!c.source.startsWith(`${RELATED_PREFIX}.`)) out.values[valueKey(b.slot, it.ref, c.column)] = { text: r.text, raw: r.raw, source: c.source, provenance: r.provenance, itemId: r.itemId, label: cellLabel, reason: r.reason };
           if (r.text === null) out.missing.push({ slot: b.slot, rowKey: it.ref, column: c.column, label: cellLabel, reason: r.reason ?? 'Valeur absente' });
         }
         return { key: it.ref, cells };

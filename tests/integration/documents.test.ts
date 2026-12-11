@@ -452,7 +452,7 @@ describe('génération, modification externe, divergences, statut (UC-25 à UC-2
 describe('bibliothèque générique, association facultative, personnalisation, conservation', () => {
   it('bibliothèque : modèles anonymes et sans appartenance, prévisualisables, sans métadonnées ni noms d’organisation', async () => {
     const lib = await app.call('documents.library');
-    expect(lib.map((l) => l.key)).toEqual(['generique.note', 'generique.compte_rendu', 'generique.suivi', 'generique.note_cadrage', 'generique.fiche_projet', 'generique.pv_recette', 'generique.bilan_projet', 'generique.releve_decisions', 'generique.pv_mep']);
+    expect(lib.map((l) => l.key)).toEqual(['generique.note', 'generique.compte_rendu', 'generique.suivi', 'generique.note_cadrage', 'generique.fiche_projet', 'generique.pv_recette', 'generique.bilan_projet', 'generique.releve_decisions', 'generique.pv_mep', 'generique.dossier_exploitation']);
     const note = lib[0]!;
     expect(note.slots.map((x) => x.slot)).toEqual(['contenu', 'date', 'objet', 'projet', 'redacteur', 'reference', 'titre']);
     expect(note.paragraphs).toContain('Rédaction : ‹redacteur›');

@@ -22,10 +22,12 @@ const ATTENDU: Record<string, Record<string, string>> = {
   // MANDAT-AUTONOMIE Doc-B1 (D-288) : valeurs calculées sur hybride 1.0.0 par la tranche, passage de la coordination.
   'generique.releve_decisions': { nom: 'project.name', code: 'project.code', chef_projet: 'project.fields.chef_projet', date: 'generation.date' },
   'generique.pv_mep': { nom: 'project.name' },
+  // Mandat D-288, x-e : valeurs calculées sur hybride 1.0.0 par la tranche (essai recalé, dit dans la note x-e).
+  'generique.dossier_exploitation': { nom: 'project.name', code: 'project.code', chef_projet: 'project.fields.chef_projet', date: 'generation.date' },
 };
 
 describe('BAO-13 R8 — liaison par le nom (méthode fournie : cycle hybride 1.0.0)', () => {
-  it('les valeurs attendues couvrent exactement les six modèles de livrables', () => {
+  it('les valeurs attendues couvrent exactement les sept modèles de livrables', () => {
     expect(Object.keys(ATTENDU)).toEqual(LIBRARY.slice(3).map((t) => t.key));
   });
   for (const key of Object.keys(ATTENDU)) {
