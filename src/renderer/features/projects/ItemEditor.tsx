@@ -12,6 +12,7 @@ import { CHAIN_LINK_KIND } from '../../../core/raid/treatments';
 import { applyFormulas } from '../../../core/domain/expressions';
 import { findState, findType, findWorkflow, formSections } from '../../../core/domain/method-model';
 import { evaluateRules } from '../../../core/domain/rules';
+import { failureCauseText } from '../../../core/connectors/failure-cause';
 import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { FieldInput } from '../../components/FieldInput';
@@ -72,6 +73,41 @@ const dateFr = (iso: string) => {
   const d = new Date(iso);
   return `${two(d.getDate())}/${two(d.getMonth() + 1)}/${d.getFullYear()}`;
 };
+
+/**
+ * Provenance lisible d'un élément repris d'un outil (S35-a, mandat D-288 x-c-connecteurs) : « Repris de <outil> le <date> »,
+ * la référence externe quand elle existe, le détail de la source et, pour une connexion, l'issue de sa dernière
+ * synchronisation (lue seulement si le compte lit les connexions ; sinon rien de plus n'est dit).
+ */
+function TakenFrom({ item, projectId }: { item: Item; projectId: string }) {
+  const origin = item.origin;
+  const connectionId = origin.kind === 'connector' ? origin.connectionId : null;
+  // Historique de la connexion seulement (aucune lecture du coffre, contrairement au résumé de la connexion).
+  const syncs = useQuery(() => (connectionId ? callIfAllowed('connectors.syncs', { connectionId }, projectId).catch(() => null) : Promise.resolve(null)), [connectionId, projectId], (n) => n.some((x) => x.entityKind === 'connector_sync'));
+  if (origin.kind !== 'import' && origin.kind !== 'connector') return null;
+  const tool = origin.tool ?? null;
+  const last = syncs.data?.[0] ?? null;
+  return (
+    <>
+      <br />
+      <span data-testid="provenance-reprise">
+        {tool ? `Repris de ${tool}` : origin.kind === 'import' ? 'Repris d’un fichier importé' : 'Repris d’une connexion'} le {formatDateTime(item.createdAt)}
+        {origin.externalKey ? ` — référence externe : ${origin.externalKey}` : ''}
+      </span>
+      <br />
+      {/* Détail de la source, mots inchangés (essais e2e imports et connecteurs). */}
+      <span className="muted">{origin.kind === 'import' ? `Importée depuis ${origin.sourceLabel}` : `Issue d’une synchronisation de connecteur : ${origin.sourceLabel}`}</span>
+      {last && (
+        <>
+          <br />
+          <span className="muted" data-testid="provenance-derniere-synchro">
+            Dernière synchronisation de la connexion le {formatDateTime(last.at)} : {last.outcome === 'applied' ? 'réussie' : `en échec${last.cause ? ` (${failureCauseText(last.cause)})` : ''}`}
+          </span>
+        </>
+      )}
+    </>
+  );
+}
 
 /** Éléments reliés et décisions d'origine des réserves concernées, par référence ; fonction pure. */
 export function relatedOf(item: Item, links: readonly Link[], items: readonly Item[], def: MethodDefinition, decisions: readonly MilestoneDecision[]): { entries: RelatedEntry[]; decisions: RelatedDecision[] } {
@@ -653,18 +689,7 @@ export function ItemEditor({
                     {item.origin.modified && ' — modifiée avant validation'}
                   </>
                 )}
-                {item.origin.kind === 'import' && (
-                  <>
-                    <br />
-                    Importée depuis {item.origin.sourceLabel}
-                  </>
-                )}
-                {item.origin.kind === 'connector' && (
-                  <>
-                    <br />
-                    Issue d’une synchronisation de connecteur : {item.origin.sourceLabel}
-                  </>
-                )}
+                {(item.origin.kind === 'import' || item.origin.kind === 'connector') && <TakenFrom item={item} projectId={projectId} />}
               </p>
               <Badge title="Référence stable, identique dans toutes les vues">{item.ref}</Badge>
             </section>
