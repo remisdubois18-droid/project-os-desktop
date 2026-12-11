@@ -69,6 +69,15 @@ describe('règles locales de ce qui n’a pas été décidé (RD-3d)', () => {
     expect(undecidedReason('Comité reporté à jeudi.')).toBe('date-remplacee');
     expect(undecidedReason('Comité reporté.')).toBeNull();
   });
+  it('relance 1 de la coordination : pris, arbitré, à revoir, sauf, « non » entre deux dates', () => {
+    expect(undecidedReason('La décision n’est pas prise.')).toBe('negation');
+    expect(undecidedReason('Pas encore arbitré.')).toBe('negation');
+    expect(undecidedReason('Mardi ? Non, jeudi.')).toBe('date-remplacee');
+    expect(replacedDateKept('Mardi ? Non, jeudi.')).toBe('jeudi');
+    expect(undecidedReason('Le planning est à revoir.')).toBe('non-tranche');
+    expect(undecidedReason('Livraison jeudi, sauf avis contraire.')).toBe('hypothese');
+    expect(undecidedReason('Mardi et jeudi : réunions de suivi.')).toBeNull();
+  });
   it('date remplacée : la dernière date citée est retenue', () => {
     expect(replacedDateKept('Livraison mardi, finalement jeudi.')).toBe('jeudi');
     expect(replacedDateKept('Réunion reportée du 12/10 au 19/10.')).toBe('19/10');
@@ -121,6 +130,19 @@ describe('propositions typées point par point (RD-3b)', () => {
     expect(r.actions[0]!.citation).toEqual({ part: 1, start: CR.indexOf('Claire relance'), end: CR.indexOf('Claire relance') + 51 });
     expect(r.actions[0]!.fields).toEqual({ responsable: 'Claire', echeance: '2026-10-12' });
     expect(r.warnings).toEqual([]);
+  });
+
+  it('date remplacée : date retenue relevée dans le texte, gardée avec la proposition ; échéance de l’assistant signalée', () => {
+    const text = 'Recette le 2026-10-06, finalement le 2026-10-08.';
+    const r = parseMeetingActions(reply([{ point: null, propositions: [P({ nature: 'action', title: 'Faire la recette', due: '2026-10-06', excerpt: 'finalement le 2026-10-08' })] }]), types, { text, part: 1 })!;
+    expect(r.actions[0]).toMatchObject({ confirm: 'date-remplacee', keptDate: '2026-10-08' });
+    expect(r.warnings).toEqual(['« Faire la recette » : date remplacée dans le texte, date retenue « 2026-10-08 » ; échéance « 2026-10-06 » proposée par l’assistant, à vérifier avant d’accepter.']);
+    expect(r.coded).toEqual([{ code: 'date-retenue', part: 1, item: 1 }]);
+    const h = assistantHeader(r.actions[0]!)!;
+    expect(h).toBe('Hors ordre du jour · Action · à confirmer (date remplacée) · date retenue « 2026-10-08 »');
+    expect(readAssistantHeader({ sourceKind: 'ai', sourceExcerpt: h })).toMatchObject({ confirm: 'date-remplacee', keptDate: '2026-10-08' });
+    const jeudi = parseMeetingActions(ok, types, { text: CR, part: 1 })!.actions[1]!;
+    expect(jeudi.keptDate).toBe('jeudi');
   });
 
   it('l’assistant peut ajouter de la prudence (a_confirmer), jamais en retirer', () => {
@@ -217,7 +239,7 @@ describe('provenance gardée avec la proposition', () => {
     expect(h).toBe('Point « Budget » · Décision · à confirmer (négation)');
     expect(assistantHeader({ nature: 'action', point: null, confirm: null })).toBeNull();
     const p = { sourceKind: 'ai', sourceExcerpt: `${h}\nAssistant « Réunion — actions » — Aucune citation vérifiée.` };
-    expect(readAssistantHeader(p)).toEqual({ nature: 'decision', point: 'Budget', confirm: 'negation', rest: 'Assistant « Réunion — actions » — Aucune citation vérifiée.' });
+    expect(readAssistantHeader(p)).toEqual({ nature: 'decision', point: 'Budget', confirm: 'negation', keptDate: null, rest: 'Assistant « Réunion — actions » — Aucune citation vérifiée.' });
     expect(readAssistantHeader({ sourceKind: 'ai', sourceExcerpt: 'Hors ordre du jour · Question · à confirmer (question ouverte)' })).toMatchObject({ nature: 'question', point: null, confirm: 'question' });
     // Une note de réunion saisie qui imite la ligne n'est jamais lue comme une provenance d'assistant.
     expect(readAssistantHeader({ sourceKind: 'meeting', sourceExcerpt: h })).toBeNull();
@@ -238,6 +260,7 @@ describe('compte rendu : section des points à confirmer', () => {
     proposal('b', 'decision', 'Fournisseur retenu : Tabléo', 'Point « Budget » · Décision'),
     proposal('c', 'action', 'Qui forme les agents ?', 'Point « Formation » · Question · à confirmer (question ouverte)'),
     proposal('d', 'action', 'Réceptionner jeudi', 'Point « Livraison des tablettes » · Action · à confirmer (date remplacée)', 'accepted'),
+    proposal('e', 'action', 'Former les agents', 'Point « Formation » · Action · à confirmer (date remplacée) · date retenue « jeudi »'),
   ];
   const minutes = buildMinutes({ method, meetingType, meeting, agenda: [], participants: [], generalNotes: '', proposals, resultItems: new Map() });
   const body = (key: string) => minutes.find((s) => s.key === key)!.body;
@@ -246,6 +269,7 @@ describe('compte rendu : section des points à confirmer', () => {
       [
         '- [Décision] Budget complémentaire validé — à confirmer (négation), point « Budget » — proposée par un assistant',
         '- [Question] Qui forme les agents ? — à confirmer (question ouverte), point « Formation » — proposée par un assistant',
+        '- [Action] Former les agents — à confirmer (date remplacée, date retenue « jeudi »), point « Formation » — proposée par un assistant',
       ].join('\n'),
     );
     expect(body('en_attente')).toBe('- [Décision] Fournisseur retenu : Tabléo — proposée par un assistant, à vérifier');

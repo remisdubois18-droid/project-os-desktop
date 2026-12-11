@@ -71,6 +71,8 @@ test('r4-propositions : propositions par point, refus d’une réponse mal form�
     const { meeting } = await api<{ meeting: { id: string } }>(page, 'meetings.schedule', { projectId: project.id, title: 'Comité tablettes', date: '2026-10-05' });
     for (const title of ['Livraison des tablettes', 'Budget', 'Formation']) await api(page, 'meetings.addAgendaPoint', { meetingId: meeting.id, title });
     await api(page, 'meetings.updateNotes', { meetingId: meeting.id, generalNotes: CR });
+    // Une décision déjà au registre : la proposition qui la répète sera signalée comme doublon possible.
+    await api(page, 'items.create', { projectId: project.id, typeKey: 'decision', title: 'Fournisseur retenu : Tabléo' });
 
     // Fournisseur local simulé, activé avec l'accord de Claire pour « Réunion — actions ».
     const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
@@ -108,6 +110,13 @@ test('r4-propositions : propositions par point, refus d’une réponse mal form�
     await page.getByRole('button', { name: 'Voir les données envoyées' }).click();
     await page.getByLabel('Données envoyées').getByRole('button', { name: 'Envoyer à Ollama (local)' }).click();
     await expect(page.getByRole('status').filter({ hasText: '5 propositions à valider.' })).toBeVisible();
+    // Onglet « Assistants » : une « à confirmer » ne se valide pas en un clic (second geste), annulé ici.
+    const carte = page.locator('[data-proposal="Budget complémentaire validé"]');
+    await expect(carte).toContainText('À confirmer : négation');
+    await carte.getByRole('button', { name: 'Valider' }).click();
+    await expect(carte.getByRole('button', { name: 'Je confirme : accepter' })).toBeVisible();
+    await carte.getByRole('button', { name: 'Annuler' }).click();
+    await expect(carte.getByRole('button', { name: 'Valider' })).toBeVisible();
 
     // Revue de la réunion : rangées point par point, nature et « à confirmer » visibles.
     await ongletProjet(page, 'Réunions', { exact: true });
@@ -126,9 +135,11 @@ test('r4-propositions : propositions par point, refus d’une réponse mal form�
     await expect(section.locator('[data-assistant-point="Formation"] [data-assistant-proposal="Qui forme les agents de l’accueil ?"]')).toContainText('À confirmer : question ouverte');
     await shot(page, 'r4-02-revue-par-point');
 
-    // Claire accepte la décision ferme.
+    // Claire accepte la décision ferme ; doublon possible de la décision déjà au registre : « J’ai vérifié » est demandé.
     const ferme = budget.locator('[data-assistant-proposal="Fournisseur retenu : Tabléo"]');
+    await expect(ferme).toContainText('Doublon possible');
     await ferme.getByRole('button', { name: 'Accepter', exact: true }).click();
+    await ferme.getByRole('button', { name: 'J’ai vérifié : accepter' }).click();
     await expect(ferme).toContainText('Acceptée');
     // Une « à confirmer » demande un second geste : annulé ici, elle reste en attente.
     await aConfirmer.getByRole('button', { name: 'Accepter', exact: true }).click();
@@ -136,7 +147,7 @@ test('r4-propositions : propositions par point, refus d’une réponse mal form�
     await aConfirmer.getByRole('button', { name: 'Annuler' }).click();
     // Date remplacée : acceptée après le second geste qui la confirme.
     const jeudi = section.locator('[data-assistant-proposal="Réceptionner les tablettes jeudi"]');
-    await expect(jeudi).toContainText('À confirmer : date remplacée');
+    await expect(jeudi).toContainText('À confirmer : date remplacée, date retenue « jeudi »');
     await jeudi.getByRole('button', { name: 'Accepter', exact: true }).click();
     await jeudi.getByRole('button', { name: 'Je confirme : accepter' }).click();
     await expect(jeudi).toContainText('Acceptée');

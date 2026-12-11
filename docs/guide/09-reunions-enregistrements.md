@@ -430,12 +430,17 @@ réunion, section **Propositions de l’assistant, point par point**, rangées s
 - Chaque nature devient un élément du type prévu par la méthode : une action du type choisi, une décision du premier type de
   décision, une réserve du type déclaré pour les réserves dans « Recette et qualité ». Une question devient une action (y
   répondre). Si la méthode n’a pas de type pour une nature, la proposition n’est pas créée et un avertissement le dit.
-- **Ce qui n’a pas été décidé arrive « à confirmer »** : une négation (« lundi non validé »), un point non tranché (« reste à
-  valider », « en suspens »), une hypothèse (« si le budget suit »), une date remplacée (« mardi, finalement jeudi » : jeudi est
-  retenu) ou reportée, une question, ou une décision ou une réserve dont l’extrait n’a pas été retrouvé. Project OS le relève
-  lui-même dans le texte : l’assistant peut ajouter cette prudence, jamais la retirer.
-- **Accepter** crée l’élément ; pour une proposition « à confirmer », un second geste est demandé (**Je confirme : accepter**).
-  **Corriger puis accepter** ouvre la fiche à corriger. **Écarter** la retire, avec un motif facultatif.
+- **Ce qui n’a pas été décidé arrive « à confirmer »** : une négation (« lundi non validé », « la décision n’est pas prise »,
+  « pas encore arbitré »), un point non tranché (« reste à valider », « en suspens », « à revoir »), une hypothèse (« si le budget
+  suit », « sauf avis contraire »), une date remplacée (« mardi, finalement jeudi », « Mardi ? Non, jeudi ») ou reportée, une
+  question, ou une décision ou une réserve dont l’extrait n’a pas été retrouvé. Project OS le relève lui-même dans le texte :
+  l’assistant peut ajouter cette prudence, jamais la retirer.
+- **Date remplacée** : la carte montre la date retenue, relevée dans le texte (« à confirmer : date remplacée, date retenue
+  « jeudi » »). Si l’assistant a aussi proposé une échéance, un avertissement le dit à l’envoi : vérifiez-la avant d’accepter.
+- **Accepter** crée l’élément ; pour une proposition « à confirmer », un second geste est demandé (**Je confirme : accepter**),
+  ici comme dans l’onglet **Assistants**. Un doublon possible d’un élément ou d’une autre proposition est signalé ; accepter
+  demande alors **J’ai vérifié : accepter**. **Corriger puis accepter** ouvre la fiche à corriger. **Écarter** la retire, avec
+  un motif facultatif.
 - Tant qu’elle n’est pas acceptée, une proposition « à confirmer » figure au compte rendu dans la section des points à confirmer
   du type de réunion (par exemple « Points à confirmer »), jamais parmi les décisions ou actions fermes ; si le type n’a pas
   cette section, elle reste parmi les propositions en attente avec la mention « à confirmer ».
