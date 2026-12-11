@@ -590,6 +590,31 @@ appliqué, à confirmer à l'occasion.
 | jalon-ferme | Voir sur la frise qu'un jalon tombe un jour non travaillé | S |
 | tablettes-e2e | Rejouer la recette Tablettes sur un poste et compter les sorties restantes (en dernier) | M |
 
+**Intégration de la vague 11** (2026-12-11) : sept fils du projet partis de `b5ab4550c` (tablettes-e2e de `910f1b2fd`, après les six
+autres) ; moment C : sept relectures indépendantes, toutes « prêtes avec corrections » ; relances 1 faites (heures : fuseau porté par
+l'opération et `meetings.setAccess` sans réécriture de la modalité ; r4-propositions : date retenue, doublons et « Je confirme » dans
+la revue, l'onglet Assistants et l'onglet Propositions ; b3-editeur : essai d'accès limité, refus d'écrire les choix d'un point à un
+compte qui ne les lit pas). Fusion sans conflit ; patch de passage de b3-editeur appliqué en `--3way` après natif-vues. Passages de la
+coordination : empreintes `meetings.0010_hours`, `imports.0003_numero_de_la_ligne` (SQL et texte), `reports.0003_deck_choices` ;
+garde des onglets (`mandat-r4-propositions`) ; libellés de `report.update` (`catalog.ts`, `profiles.ts`) ; commentaires de
+`use-plan-days.ts` et `invitation.ts` ; guides 04, 09, 10 et 12 ; trois lignes de `CONTRACTS.md` § 8 (dont la lecture de
+`meeting_details` par les connecteurs, déclarée) ; registre en chemins complets. Vérification : voir la fin de cette section.
+
+**Suites ouvertes de la vague 11** :
+- jalon-ferme : Gantt, feuille de route et frise imprimée non signalés ; aux échelles « semaine » et « mois », rien n'est dit quand les
+  jours ne se lisent pas ou que les jalons s'étalent sur plus de 1 200 jours.
+- natif-vues : `DocumentView.tsx` importe encore la vue par le réexport de `NativeMergePanel.tsx` (passage facultatif) ; doc-h2 : fusion
+  impossible si la version reprise porte un passage verrouillé absent de la version commune (désormais dit, plus muet).
+- r4-propositions : provenance structurée au lieu de la ligne de tête ; retrait de l'ancien format `{actions}` ; brouillons du mode
+  équipe par nature ; justesse réelle en français non mesurée (Q12).
+- x-c-connecteurs : numéro d'une ligne inchangée non transporté aux autres postes (`applyRowSchema`) ; deux connexions directes
+  successives rapprochées par titre : doublons (question au propriétaire) ; échec d'un fichier local vu à l'analyse non inscrit.
+- heures : `items.created_at` diffère d'environ 1 ms au rejeu de `meetings.schedule` (antérieur) ; Outlook et Exchange réels (Q12).
+- b3-editeur : `docProps/app.xml` non mis à jour ; liens vers une diapositive retirée posés dans des notes, une disposition ou un masque.
+- tablettes-e2e : B1 la levée d'une réserve n'est pas dite par le compte rendu du comité qui la lève ; B2 corriger le compte rendu d'un
+  comité passé impose une régénération à l'état du jour ; B3 « créés depuis » compare une date UTC et une date locale
+  (`core/meetings/preparation.ts:131`) ; B4 date répétée sur la première diapositive. Recette physique à jouer (`recette-tablettes.md`).
+
 ### Questions au propriétaire (arbitrages indispensables)
 
 **Réponses du 2026-12-07 (D-289)** : Q1 « Modifs ciblées » ; Q3 « Refus et nommer » ; Q6 « Oui, si partagé » ; Q4 : « il faut que tout soit possible depuis le poste, l'outil est que pour le chef de projet dans sa V1 donc pas de serveur ou autre tout doit être intégré et disponible depuis un poste windows » → V1 sur un seul poste Windows, sans serveur ; salle à distance avec invités par Internet et exigences d'équipe : hors V1. Q2, Q5, Q7 à Q12 : ouvertes.
