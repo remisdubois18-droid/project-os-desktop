@@ -21,12 +21,35 @@
  * point dans les documents du projet et le rattache au point ; la photographie montre ses **éditions diffusées** (consultables dans
  * la visionneuse commune, `documents.viewVersion`, seulement si le compte peut l'appeler) et ses **pièces ajoutées après le point**
  * (« Ajouter des pièces… », distinctes des pièces figées). Diffuser n'est pas approuver (Q16).
+ *
+ * MANDAT-AUTONOMIE, tranche b3-notes (D-288 ; L2bis-B4, B5, B6, B8, B10) : « Notes et images du diaporama… » ouvre, sous le point, les
+ * choix du diaporama de ce point : notes de l'orateur par diapositive (et, sur demande, la provenance des données), frise des jalons du
+ * point, graphique du budget du tableau de bord, photo et schéma du projet. Ces choix servent à « Exporter le diaporama » et au format
+ * diaporama de « Diffuser… » de ce point (passés à `report.exportDeck`, paramètre `deck`) ; sans choix, le diaporama d'avant. Les
+ * images sont faites ici (SVG du noyau ou fichier choisi), ré-encodées par la fenêtre (aucune métadonnée), puis contrôlées par la règle
+ * du tableau blanc (`inspectWhiteboardImage`) ; une image refusée est nommée avec sa raison (format, taille). Les choix restent en
+ * mémoire de l'écran tant que l'onglet est ouvert (aucun enregistrement : limite écrite dans la note de la tranche).
  */
 import { useId, useState } from 'react';
-import { REPORT_NOTE_MAX, REPORT_PIECES_MAX, WEATHER_LEVELS, type ProgressReportSummary, type ReportEdition, type WeatherLevel } from '../../../core/contracts/api/reports';
+import {
+  REPORT_DECK_IMAGES_MAX,
+  REPORT_DECK_NOTE_MAX,
+  REPORT_DECK_SLIDE_KEYS,
+  REPORT_NOTE_MAX,
+  REPORT_PIECES_MAX,
+  WEATHER_LEVELS,
+  type ProgressReportSummary,
+  type ReportDeckOptions,
+  type ReportDeckSlideKey,
+  type ReportEdition,
+  type WeatherLevel,
+} from '../../../core/contracts/api/reports';
+import { diagramSvg, inspectWhiteboardImage, stripJpegColorProfile, whiteboardImageBase64, WHITEBOARD_IMAGE_LIMITS } from '../../../core/diagrams';
+import { budgetCockpitChartModel, chartSvg, chartTable } from '../../../core/documents/chart-svg';
+import { plural } from '../../../core/domain/text';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
-import { ADDED_PIECES_TITLE, HISTORY_INCOMPLETE, photographTitle, pieceLines, removedEditionsText, WEATHER_DISPLAY } from '../../../core/reports';
+import { ADDED_PIECES_TITLE, HISTORY_INCOMPLETE, photographTitle, pieceLines, removedEditionsText, REPORT_DECK_SLIDE_LABELS, WEATHER_DISPLAY } from '../../../core/reports';
 import { call, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { callIfAllowed } from '../../components/permissions';
@@ -307,7 +330,22 @@ function AddPiecesForm({ report, linked, onDone }: { report: { id: string; proje
  * chemin par défaut reste ouvert). Relance 1 (B1) : les titres des porteurs listés, quels que soient les droits, disent si la dernière
  * édition d'un format est dans un porteur.
  */
-function DiffuseFor({ projectId, projectName, def, report, onClose }: { projectId: string; projectName: string; def: MethodDefinition; report: ProgressReportSummary; onClose(): void }) {
+function DiffuseFor({
+  projectId,
+  projectName,
+  def,
+  report,
+  deck,
+  onClose,
+}: {
+  projectId: string;
+  projectName: string;
+  def: MethodDefinition;
+  report: ProgressReportSummary;
+  /** Tranche b3-notes : choix du diaporama de ce point, passés à l'export quand le format diffusé est le diaporama. */
+  deck: ReportDeckOptions | undefined;
+  onClose(): void;
+}) {
   const got = useQuery(() => call('report.get', { id: report.id }), [report.id]);
   const docs = useQuery(async () => {
     const list = await call('documents.list', { projectId });
@@ -318,7 +356,7 @@ function DiffuseFor({ projectId, projectName, def, report, onClose }: { projectI
   if (error) return <ErrorBanner error={error} />;
   if (!got.data || !docs.data) return <Spinner />;
   const versionable = new Set(docs.data.list.filter((d) => !d.archived && !d.item.deletedAt).map((d) => d.item.id));
-  return <DiffuseDialog projectId={projectId} projectName={projectName} def={def} report={report} annex={got.data.annex} versionable={versionable} carriers={docs.data.carriers} carrierTitles={docs.data.titles} onClose={onClose} caller={call as Caller} />;
+  return <DiffuseDialog projectId={projectId} projectName={projectName} def={def} report={report} annex={got.data.annex} versionable={versionable} carriers={docs.data.carriers} carrierTitles={docs.data.titles} onClose={onClose} caller={withDeck(call as Caller, deck)} />;
 }
 
 /** Choix de la météo : trois boutons radio, chacun avec son symbole et son mot. */
@@ -403,6 +441,299 @@ function ReportForm({
   );
 }
 
+/* ------------------------------------------------------------------ tranche b3-notes : notes et images du diaporama */
+
+/** Image choisie pour le diaporama d'un point : déjà ré-encodée et contrôlée (base64 canonique). */
+interface DeckImageDraft {
+  id: number;
+  after: ReportDeckSlideKey;
+  title: string;
+  alt: string;
+  caption: string;
+  data: string;
+}
+/** Choix du diaporama d'un point (en mémoire de l'écran). */
+export interface DeckDraft {
+  provenanceNotes: boolean;
+  notes: Partial<Record<ReportDeckSlideKey, string>>;
+  milestones: boolean;
+  images: DeckImageDraft[];
+}
+const EMPTY_DECK: DeckDraft = { provenanceNotes: false, notes: {}, milestones: false, images: [] };
+
+/** Paramètre `deck` de `report.exportDeck` ; aucun choix : absent (le diaporama d'avant). */
+export function deckParams(d: DeckDraft | undefined): ReportDeckOptions | undefined {
+  if (!d) return undefined;
+  const notes = REPORT_DECK_SLIDE_KEYS.flatMap((slide) => (d.notes[slide]?.trim() ? [{ slide, text: d.notes[slide]! }] : []));
+  if (!d.provenanceNotes && notes.length === 0 && !d.milestones && d.images.length === 0) return undefined;
+  return {
+    ...(d.provenanceNotes ? { provenanceNotes: true } : {}),
+    ...(notes.length > 0 ? { notes } : {}),
+    ...(d.milestones ? { milestones: true } : {}),
+    ...(d.images.length > 0 ? { images: d.images.map((i) => ({ after: i.after, title: i.title, alt: i.alt, ...(i.caption.trim() ? { caption: i.caption } : {}), data: i.data })) } : {}),
+  };
+}
+
+/** Ce que portera le diaporama (phrase de l'écran), ou `null` sans choix. */
+export function deckSummary(d: DeckDraft | undefined): string | null {
+  const p = deckParams(d);
+  if (!p) return null;
+  const parts = [
+    p.notes ? plural(p.notes.length, 'note de l’orateur', 'notes de l’orateur') : '',
+    p.provenanceNotes ? 'provenance des données dans les notes' : '',
+    p.milestones ? 'frise des jalons' : '',
+    p.images ? plural(p.images.length, 'image', 'images') : '',
+  ].filter(Boolean);
+  return `Le diaporama de ce point sera exporté ou diffusé avec : ${parts.join(', ')}.`;
+}
+
+/** L'appel d'export du diaporama reçoit les choix du point (« Diffuser… » passe par ce même appel). */
+export function withDeck(caller: Caller, deck: ReportDeckOptions | undefined): Caller {
+  if (!deck) return caller;
+  return ((method, params) => caller(method, (method === 'report.exportDeck' ? { ...(params as object), deck } : params) as never)) as Caller;
+}
+
+/** Côté le plus long d'une image du diaporama (photo réduite, graphique et schéma dessinés) : lisible sur une diapositive, loin de 1 Mio. */
+export const DECK_IMAGE_SIDE = 1920;
+const JPEG_QUALITY = 0.9;
+const UNREADABLE = 'l’image n’a pas pu être lue par ce poste (fichier abîmé ou format non reconnu).';
+
+/** Dessine une source décodée sur un canevas à la taille donnée et la ré-encode (aucune métadonnée), puis la règle du tableau blanc. */
+async function encodeImage(source: CanvasImageSource, width: number, height: number, mime: 'image/png' | 'image/jpeg'): Promise<{ ok: true; data: string; mime: string; width: number; height: number } | { ok: false; problem: string }> {
+  const canvas = globalThis.document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext('2d');
+  if (!context) return { ok: false, problem: UNREADABLE };
+  context.fillStyle = 'white';
+  context.fillRect(0, 0, width, height);
+  context.drawImage(source, 0, 0, width, height);
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, mime, mime === 'image/jpeg' ? JPEG_QUALITY : undefined));
+  canvas.width = 0;
+  canvas.height = 0;
+  if (!blob) return { ok: false, problem: UNREADABLE };
+  const raw = new Uint8Array(await blob.arrayBuffer());
+  const bytes = mime === 'image/jpeg' ? stripJpegColorProfile(raw) : raw;
+  const stored = inspectWhiteboardImage(bytes, 'stored');
+  return stored.ok ? { ok: true, data: whiteboardImageBase64(bytes), mime: stored.mime, width: stored.width, height: stored.height } : { ok: false, problem: `après ré-encodage, ${stored.problem}` };
+}
+
+const fit = (w: number, h: number, max: number) => {
+  const k = Math.min(1, max / Math.max(w, h));
+  return { width: Math.max(1, Math.round(w * k)), height: Math.max(1, Math.round(h * k)) };
+};
+
+/** Image PNG d'un SVG du noyau (graphique, schéma), dessinée à `DECK_IMAGE_SIDE` points au plus (au double si petit). */
+export async function svgImage(svg: string, width: number, height: number) {
+  const image = new Image();
+  await new Promise<void>((resolve, reject) => {
+    image.onload = () => resolve();
+    image.onerror = () => reject(new Error('Le dessin n’a pas pu être préparé pour l’image.'));
+    image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+  });
+  const size = fit(width * 2, height * 2, DECK_IMAGE_SIDE);
+  return encodeImage(image, size.width, size.height, 'image/png');
+}
+
+/**
+ * Photo choisie sur le poste : contrôle d'entrée **unique** du tableau blanc (`inspectWhiteboardImage`, stade `input` : type jugé par
+ * les octets, 1 Mio au plus, dimensions de l'en-tête bornées avant tout décodage), décodée par la fenêtre (orientation appliquée),
+ * réduite à `DECK_IMAGE_SIDE` points de côté, ré-encodée dans son type (aucune métadonnée), contrôlée au rangement.
+ */
+export async function photoImage(file: { size: number; arrayBuffer(): Promise<ArrayBuffer> }): Promise<{ ok: true; data: string } | { ok: false; problem: string }> {
+  // Taille jugée avant la lecture des octets (même phrase que la règle).
+  if (file.size > WHITEBOARD_IMAGE_LIMITS.maxBytes) return { ok: false, problem: `l’image dépasse ${WHITEBOARD_IMAGE_LIMITS.maxBytes / 1024 / 1024} Mio.` };
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const entry = inspectWhiteboardImage(bytes, 'input');
+  if (!entry.ok) return entry;
+  let bitmap: ImageBitmap;
+  try {
+    bitmap = await createImageBitmap(new Blob([bytes.slice().buffer], { type: entry.mime }), { imageOrientation: 'from-image' });
+  } catch {
+    return { ok: false, problem: UNREADABLE };
+  }
+  try {
+    const size = fit(bitmap.width, bitmap.height, DECK_IMAGE_SIDE);
+    const encoded = await encodeImage(bitmap, size.width, size.height, entry.mime);
+    if (!encoded.ok) return encoded;
+    // Comme `prepareWhiteboardImage` : le résultat garde le type reçu et les dimensions dessinées, sinon il n'est pas admis.
+    if (encoded.mime !== entry.mime || encoded.width !== size.width || encoded.height !== size.height) return { ok: false, problem: UNREADABLE };
+    return { ok: true, data: encoded.data };
+  } finally {
+    bitmap.close();
+  }
+}
+
+/**
+ * Défaut d'une image du diaporama que le contrat refuserait sans la nommer (titre ou texte de remplacement vide) : dit avant tout
+ * export ou toute diffusion, avec le rang et le titre de l'image ; `null` si rien ne manque.
+ */
+export function deckProblem(d: DeckDraft | undefined): string | null {
+  for (const [k, i] of (d?.images ?? []).entries()) {
+    const name = i.title.trim() ? `« ${i.title.trim()} »` : `n° ${k + 1}`;
+    if (!i.title.trim()) return `Image ${name} du diaporama : titre de la diapositive attendu (« Notes et images du diaporama… »).`;
+    if (!i.alt.trim()) return `Image ${name} du diaporama : texte de remplacement attendu (« Notes et images du diaporama… »).`;
+  }
+  return null;
+}
+
+let nextImageId = 1;
+
+/**
+ * Choix du diaporama d'un point (tranche b3-notes) : notes par diapositive, provenance, frise des jalons, images. Tout est facultatif ;
+ * rien n'est enregistré (les choix servent au prochain export ou à la prochaine diffusion du diaporama de ce point).
+ */
+function DeckChoices({ projectId, draft, update, onClose }: { projectId: string; draft: DeckDraft; update(change: (d: DeckDraft) => DeckDraft): void; onClose(): void }) {
+  // Mises à jour fonctionnelles : une image ajoutée après son encodage ne reprend pas un brouillon ancien (saisie gardée).
+  const onChange = (d: Partial<DeckDraft>) => update((prev) => ({ ...prev, ...d }));
+  const id = useId();
+  const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [diagramId, setDiagramId] = useState('');
+  const budget = useQuery(() => callIfAllowed('finance.budget', { projectId }, projectId), [projectId]);
+  const diagrams = useQuery(() => callIfAllowed('documents.listDiagrams', { projectId }, projectId), [projectId]);
+  const full = draft.images.length >= REPORT_DECK_IMAGES_MAX;
+  const add = (img: Omit<DeckImageDraft, 'id'>) => update((prev) => ({ ...prev, images: [...prev.images, { ...img, id: nextImageId++ }] }));
+  const patchImage = (n: number, patch: Partial<DeckImageDraft>) => update((prev) => ({ ...prev, images: prev.images.map((i) => (i.id === n ? { ...i, ...patch } : i)) }));
+  const run = async (what: string, make: () => Promise<{ ok: true; data: string } | { ok: false; problem: string }>, image: Omit<DeckImageDraft, 'id' | 'data'>) => {
+    setBusy(true);
+    setProblem(null);
+    try {
+      const r = await make();
+      if (r.ok) add({ ...image, data: r.data });
+      else setProblem(`${what} refusé${what.startsWith('Photo') ? 'e' : ''} : ${r.problem}`);
+    } catch (e) {
+      setProblem(`${what} : ${(e as Error).message}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const chart = budget.data ? budgetCockpitChartModel(budget.data) : null;
+  const addChart = () => {
+    if (!chart) return;
+    const drawing = chartSvg(chart);
+    const table = chartTable(chart);
+    const alt = `${chart.title} : ${table.rows.map((r) => r.join(' ')).join(' ; ')}`.slice(0, 300);
+    void run('Graphique du budget', () => svgImage(drawing.svg, drawing.width, drawing.height), { after: 'avancement', title: 'Budget du projet', alt, caption: `Totaux du budget au ${formatDateFr(toIsoDate(new Date()))} (tableau de bord du jour, et non du point).` });
+  };
+  const addDiagram = () => {
+    const d = diagrams.data?.find((x) => x.item.id === diagramId);
+    if (!d) return;
+    void run(`Schéma « ${d.item.title} »`, async () => {
+      const read = await call('documents.readDiagram', { documentId: d.item.id });
+      const drawing = diagramSvg(read.content, { title: read.title });
+      return svgImage(drawing.svg, drawing.width, drawing.height);
+    }, { after: 'echeances', title: `Schéma : ${d.item.title}`.slice(0, 200), alt: `Schéma « ${d.item.title} » du projet`.slice(0, 300), caption: '' });
+  };
+  return (
+    <div className="card report-deck-choices" data-testid="report-deck-choices" role="group" aria-label="Notes et images du diaporama">
+      <h3>Notes et images du diaporama</h3>
+      <p className="small muted">Facultatif. Ces choix servent à « Exporter le diaporama » et au diaporama de « Diffuser… » de ce point, tant que cet onglet reste ouvert. Sans choix, le diaporama reste celui d’avant.</p>
+      <fieldset>
+        <legend>Notes de l’orateur</legend>
+        <p className="small muted">Les notes voyagent avec le fichier diffusé ; elles ne sont pas montrées sur les diapositives.</p>
+        <label>
+          <input type="checkbox" checked={draft.provenanceNotes} onChange={(e) => onChange({ provenanceNotes: e.target.checked })} /> Ajouter dans les notes la provenance des données (date et origine de chaque diapositive)
+        </label>
+        {REPORT_DECK_SLIDE_KEYS.map((key) => (
+          <FormField key={key} label={`Notes de la diapositive « ${REPORT_DECK_SLIDE_LABELS[key]} »`} htmlFor={`${id}-${key}`} hint={['indicateurs', 'jalons', 'pieces', 'pieces-ajoutees'].includes(key) ? 'Seulement si le diaporama contient cette diapositive.' : undefined}>
+            <textarea id={`${id}-${key}`} rows={2} maxLength={REPORT_DECK_NOTE_MAX} value={draft.notes[key] ?? ''} onChange={(e) => update((prev) => ({ ...prev, notes: { ...prev.notes, [key]: e.target.value } }))} />
+          </FormField>
+        ))}
+      </fieldset>
+      <fieldset>
+        <legend>Frise et images</legend>
+        <label>
+          <input type="checkbox" checked={draft.milestones} onChange={(e) => onChange({ milestones: e.target.checked })} /> Ajouter la frise des jalons du point (après « Prochaines échéances »)
+        </label>
+        <div className="reports-actions">
+          {chart && chart.categories.length > 0 && (
+            <Button size="sm" onClick={addChart} disabled={busy || full}>
+              Ajouter le graphique du budget
+            </Button>
+          )}
+          <label className="small">
+            Ajouter une photo (PNG ou JPEG){' '}
+            <input
+              type="file"
+              accept="image/png,image/jpeg"
+              disabled={busy || full}
+              aria-label="Ajouter une photo au diaporama"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = '';
+                if (!file) return;
+                const name = file.name.replace(/\.[^.]+$/, '');
+                void run(`Photo « ${file.name} »`, () => photoImage(file), { after: 'echeances', title: 'Photo du projet', alt: `Photo : ${name}`.slice(0, 300), caption: '' });
+              }}
+            />
+          </label>
+          {diagrams.data && diagrams.data.length > 0 && (
+            <>
+              <select aria-label="Schéma du projet à ajouter" value={diagramId} onChange={(e) => setDiagramId(e.target.value)}>
+                <option value="">Choisir un schéma…</option>
+                {diagrams.data.map((d) => (
+                  <option key={d.item.id} value={d.item.id}>
+                    {d.item.ref ? `${d.item.ref} — ` : ''}
+                    {d.item.title}
+                  </option>
+                ))}
+              </select>
+              <Button size="sm" onClick={addDiagram} disabled={busy || full || !diagramId}>
+                Ajouter le schéma
+              </Button>
+            </>
+          )}
+        </div>
+        {full && <p className="small muted">{REPORT_DECK_IMAGES_MAX} images au plus dans un diaporama.</p>}
+        {problem && (
+          <p className="small" role="alert" data-deck-problem="">
+            {problem}
+          </p>
+        )}
+        {draft.images.map((img) => (
+          <div key={img.id} className="report-deck-image" data-deck-image={img.title}>
+            <FormField label="Titre de la diapositive" htmlFor={`${id}-t${img.id}`} required>
+              <input id={`${id}-t${img.id}`} value={img.title} maxLength={200} onChange={(e) => patchImage(img.id, { title: e.target.value })} />
+            </FormField>
+            <FormField label="Texte de remplacement (lu par un lecteur d’écran)" htmlFor={`${id}-a${img.id}`} required>
+              <input id={`${id}-a${img.id}`} value={img.alt} maxLength={300} onChange={(e) => patchImage(img.id, { alt: e.target.value })} />
+            </FormField>
+            <FormField label="Légende" htmlFor={`${id}-c${img.id}`}>
+              <input id={`${id}-c${img.id}`} value={img.caption} maxLength={300} onChange={(e) => patchImage(img.id, { caption: e.target.value })} />
+            </FormField>
+            <FormField label="Placer après la diapositive" htmlFor={`${id}-p${img.id}`}>
+              <select id={`${id}-p${img.id}`} value={img.after} onChange={(e) => patchImage(img.id, { after: e.target.value as ReportDeckSlideKey })}>
+                {REPORT_DECK_SLIDE_KEYS.map((k) => (
+                  <option key={k} value={k}>
+                    {REPORT_DECK_SLIDE_LABELS[k]}
+                  </option>
+                ))}
+              </select>
+            </FormField>
+            <Button size="sm" variant="ghost" onClick={() => update((prev) => ({ ...prev, images: prev.images.filter((i) => i.id !== img.id) }))} aria-label={`Retirer l’image « ${img.title} »`}>
+              Retirer
+            </Button>
+          </div>
+        ))}
+      </fieldset>
+      {deckProblem(draft) && (
+        <p className="small" role="alert" data-deck-missing="">
+          {deckProblem(draft)}
+        </p>
+      )}
+      {deckSummary(draft) && (
+        <p className="small" role="status" data-deck-summary="">
+          {deckSummary(draft)}
+        </p>
+      )}
+      <div className="reports-actions">
+        <Button onClick={onClose}>Fermer</Button>
+      </div>
+    </div>
+  );
+}
+
 /** Tranche seance-points (L2bis-A1) : ouvre « Réunions » pour préparer la réunion de comité depuis ce point. */
 export function prepareMeetingFromPoint(ctx: Pick<ProjectContext, 'showTab'>, reportId: string): void {
   ctx.showTab('meetings', { reportId });
@@ -432,6 +763,9 @@ export function ReportsTab({ ctx }: { ctx: ProjectContext }) {
   const [editing, setEditing] = useState<string | null>(null);
   const [shown, setShown] = useState<string | null>(null);
   const [diffusing, setDiffusing] = useState<ProgressReportSummary | null>(null);
+  // Tranche b3-notes : choix du diaporama par point (en mémoire de l'écran) et point dont les choix sont ouverts.
+  const [decks, setDecks] = useState<Readonly<Record<string, DeckDraft>>>({});
+  const [deckOpen, setDeckOpen] = useState<string | null>(null);
 
   const create = async (d: Draft & { weather: WeatherLevel }) => {
     const pieces = d.pieces ?? [];
@@ -450,11 +784,16 @@ export function ReportsTab({ ctx }: { ctx: ProjectContext }) {
   const exportFile = async (r: ProgressReportSummary, kind: ExportKind) => {
     setExportError(null);
     const k = EXPORT_KINDS[kind];
+    const missing = kind === 'deck' ? deckProblem(decks[r.id]) : null;
+    if (missing) {
+      setExportError({ code: 'VALIDATION', message: missing } as ApiError);
+      return;
+    }
     try {
       const target = await chooseTarget(call as Caller, kind, ctx.project.name, r);
       if (!target) return;
       const params = { projectId, reportId: r.id, targetPath: target.path, overwrite: target.replaceConfirmed, sections: await permittedSections(projectId) };
-      const done = await call(k.method, params);
+      const done = await withDeck(call as Caller, kind === 'deck' ? deckParams(decks[r.id]) : undefined)(k.method, params);
       toast.success(`${k.done} enregistré : ${done.written.path}`);
     } catch (e) {
       setExportError(e as ApiError);
@@ -543,9 +882,28 @@ export function ReportsTab({ ctx }: { ctx: ProjectContext }) {
                     <Button size="sm" variant="ghost" onClick={() => void exportFile(r, 'deck')} aria-label={`Exporter le diaporama de comité du point du ${formatDateFr(r.reportDate)}`}>
                       Exporter le diaporama
                     </Button>
+                    {/* Tranche b3-notes : notes de l'orateur, frise et images du diaporama de ce point. */}
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      aria-expanded={deckOpen === r.id}
+                      onClick={() => setDeckOpen(deckOpen === r.id ? null : r.id)}
+                      aria-label={`Notes et images du diaporama du point du ${formatDateFr(r.reportDate)}`}
+                    >
+                      Notes et images du diaporama…
+                    </Button>
                     {/* Tranche l3-4b (L3.8-e) : geste explicite, seulement avec les droits de changer le point et de ranger un document. */}
                     {rights?.diffuse && (
-                      <Button size="sm" variant="ghost" onClick={() => setDiffusing(r)} aria-label={`Diffuser le rapport du point du ${formatDateFr(r.reportDate)}`}>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => {
+                          // Tranche b3-notes : une image sans titre ou sans texte de remplacement est dite avant la fenêtre.
+                          const missing = deckProblem(decks[r.id]);
+                          if (missing) setExportError({ code: 'VALIDATION', message: missing } as ApiError);
+                          else setDiffusing(r);
+                        }}
+                        aria-label={`Diffuser le rapport du point du ${formatDateFr(r.reportDate)}`}>
                         Diffuser…
                       </Button>
                     )}
@@ -560,6 +918,12 @@ export function ReportsTab({ ctx }: { ctx: ProjectContext }) {
                       {shown === r.id ? 'Masquer la photographie' : 'Voir la photographie'}
                     </Button>
                   </div>
+                  {deckOpen === r.id && <DeckChoices projectId={projectId} draft={decks[r.id] ?? EMPTY_DECK} update={(change) => setDecks((prev) => ({ ...prev, [r.id]: change(prev[r.id] ?? EMPTY_DECK) }))} onClose={() => setDeckOpen(null)} />}
+                  {deckOpen !== r.id && deckSummary(decks[r.id]) && (
+                    <p className="small muted" data-deck-summary="">
+                      {deckSummary(decks[r.id])}
+                    </p>
+                  )}
                   {shown === r.id && <PointPhotograph reportId={r.id} projectId={projectId} rights={rights} />}
                 </>
               )}
@@ -573,6 +937,7 @@ export function ReportsTab({ ctx }: { ctx: ProjectContext }) {
           projectName={ctx.project.name}
           def={ctx.method.definition}
           report={diffusing}
+          deck={deckParams(decks[diffusing.id])}
           onClose={() => {
             setDiffusing(null);
             setShown(diffusing.id);

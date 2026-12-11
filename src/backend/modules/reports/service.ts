@@ -63,7 +63,8 @@ import {
   type ReportSnapshotItem,
   type WeatherLevel,
 } from '../../../core/contracts/api/reports';
-import { REPORT_EDITIONS_MAX, REPORT_PIECES_MAX, type CommitteeIndicators, type ReportFrozenPiece } from '../../../core/contracts/api/reports';
+import { REPORT_EDITIONS_MAX, REPORT_PIECES_MAX, type CommitteeIndicators, type ReportDeckOptions, type ReportFrozenPiece } from '../../../core/contracts/api/reports';
+import { whiteboardImageBytes } from '../../../core/diagrams/whiteboard-image';
 import type { Item, Project } from '../../../core/contracts/entities';
 import { computeProgressMeasures, type ProgressMeasures } from '../../../core/domain/cockpit';
 import { resolveFinanceConfig } from '../../../core/finance/config';
@@ -103,7 +104,8 @@ import {
   validateReportInput,
   WEATHER_DISPLAY,
 } from '../../../core/reports';
-import { buildDeck } from '../../../core/presentations/deck-build';
+import { buildDeckParts, type DeckMediaPart, type DeckPart } from '../../../core/presentations/deck-build';
+import { pointMilestones, type ReportDeckImage, type ReportDeckInput } from '../../../core/reports/deck';
 import { editionsOutOfProgress } from '../../../core/reports/edition-progress';
 import type { BackendApp } from '../../app/backend-app';
 import type { PrintPort } from '../../app/print-gate';
@@ -231,12 +233,34 @@ export function editionDocumentIdsOf(s: WorkspaceSession, projectId: string): st
   return rows.flatMap((r) => storedAnnex(r)?.editions.map((e) => e.documentId) ?? []);
 }
 
-/** Paquet OOXML en mémoire, parties dans l'ordre donné (types de contenu en tête), comme les autres paquets du produit. */
-function packageBytes(parts: readonly { name: string; text: string }[]): Buffer {
+/**
+ * Paquet OOXML en mémoire, parties dans l'ordre donné (types de contenu en tête), comme les autres paquets du produit. Tranche
+ * b3-notes : une partie binaire (image du diaporama, `ppt/media/`) est écrite telle quelle.
+ */
+function packageBytes(parts: readonly (DeckPart | DeckMediaPart)[]): Buffer {
   const w = ZipWriter.inMemory();
-  for (const part of parts) w.add(part.name, Buffer.from(part.text, 'utf8'));
+  for (const part of parts) w.add(part.name, 'bytes' in part ? Buffer.from(part.bytes) : Buffer.from(part.text, 'utf8'));
   w.finish();
   return w.bytes();
+}
+
+/**
+ * Choix du diaporama (tranche b3-notes) en entrées de `reportDeckSlides` : notes par diapositive, provenance, frise, images
+ * décodées (base64 canonique, règle du tableau blanc). Une image illisible est refusée nommée, avant toute écriture.
+ */
+function deckChoices(deck: ReportDeckOptions | undefined, milestones: () => ReportDeckInput['milestones']): Pick<ReportDeckInput, 'speakerNotes' | 'notes' | 'milestones' | 'images'> {
+  if (!deck) return {};
+  const images = (deck.images ?? []).map((i): ReportDeckImage => {
+    const read = whiteboardImageBytes(i.data);
+    if (!read.ok) throw new PosError('VALIDATION', `Image de la diapositive « ${i.title} » refusée : ${read.problem} Rien n’a été produit.`, { reason: 'deck_image' });
+    return { after: i.after, title: i.title, alt: i.alt, caption: i.caption, image: read.bytes };
+  });
+  return {
+    speakerNotes: deck.provenanceNotes === true,
+    notes: Object.fromEntries((deck.notes ?? []).map((n) => [n.slide, n.text])),
+    milestones: deck.milestones ? milestones() : undefined,
+    images,
+  };
 }
 
 export class ReportService {
@@ -624,7 +648,14 @@ export class ReportService {
    * Diaporama de comité d'un point (étape 4) : mêmes données que le rapport, une diapositive par partie, paquet neutre de
    * l'écrivain de présentation du produit (aucun modèle, aucun repère). Destination R-41 ; jamais rangé dans l'espace.
    */
-  async exportDeck(p: { projectId: string; reportId: string; targetPath: string; overwrite?: boolean | undefined; sections?: readonly ReportSection[] | undefined }): Promise<ReportExport> {
+  async exportDeck(p: {
+    projectId: string;
+    reportId: string;
+    targetPath: string;
+    overwrite?: boolean | undefined;
+    sections?: readonly ReportSection[] | undefined;
+    deck?: ReportDeckOptions | undefined;
+  }): Promise<ReportExport> {
     const target = prepareExportTarget(p.targetPath, {
       workspaceDir: this.s.info.directory,
       overwrite: p.overwrite,
@@ -636,8 +667,9 @@ export class ReportService {
     const projectLabel = project.code ? `${project.code} — ${project.name}` : project.name;
     // Relecture R5 et tranche l3-4 : aucun nom gardé (pas de colonne « Responsable ») ; retards inconnus ou limités : « à compléter » ;
     // décisions figées du point reliées à leurs objets (L2bis-B9) ; indicateurs de comité et pièces du point.
-    const slides = reportDeckSlides({ projectLabel, reportDate: r.report_date, context, ...pointDeckInput(frozen, snapshot, indicators, annex) });
-    return this.written(target, packageBytes(buildDeck(slides)), 'Le diaporama n’a pas pu être écrit à cet emplacement.');
+    // Tranche b3-notes : notes de l'orateur, frise des jalons du cliché (réduit au lecteur) et images ; tout refus avant l'écriture.
+    const slides = reportDeckSlides({ projectLabel, reportDate: r.report_date, context, ...pointDeckInput(frozen, snapshot, indicators, annex), ...deckChoices(p.deck, () => pointMilestones(this.s.projects.methodOf(project), snapshot)) });
+    return this.written(target, packageBytes(buildDeckParts(slides)), 'Le diaporama n’a pas pu être écrit à cet emplacement.');
   }
 
   /**

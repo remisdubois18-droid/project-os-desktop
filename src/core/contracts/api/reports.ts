@@ -420,6 +420,51 @@ export const reportBudgetSchema = z.strictObject({
 });
 const sections = z.array(z.enum(REPORT_SECTIONS)).max(REPORT_SECTIONS.length).optional();
 
+/**
+ * Tranche b3-notes (D-288, vague 10 ; L2bis-B4, B5, B6, B8, B10) : diapositives du diaporama d'un point, par clé stable, dans
+ * l'ordre du diaporama. Une note de l'orateur ou une image se rattache à l'une d'elles ; une diapositive facultative absente
+ * (indicateurs, frise, pièces) reçoit sa note sans effet, et une image placée après elle va après la précédente présente.
+ */
+export const REPORT_DECK_SLIDE_KEYS = ['titre', 'meteo', 'fait', 'avancement', 'indicateurs', 'retards', 'blocages', 'ecarts', 'risques', 'decisions', 'echeances', 'jalons', 'pieces', 'pieces-ajoutees'] as const;
+export type ReportDeckSlideKey = (typeof REPORT_DECK_SLIDE_KEYS)[number];
+/** Note de l'orateur d'une diapositive : signes au plus. */
+export const REPORT_DECK_NOTE_MAX = 4000;
+/** Images au plus dans un diaporama : borne de l'écrivain (`DECK_IMAGES_MAX`, celle du tableau blanc), reprise ici. */
+export const REPORT_DECK_IMAGES_MAX = 20;
+/** Octets d'une image (1 Mio, borne du tableau blanc) écrits en base64 ; toutes les images ensemble : 8 Mio de base64 au plus. */
+const DECK_IMAGE_BASE64_MAX = Math.ceil((1024 * 1024) / 3) * 4;
+const DECK_IMAGES_BASE64_TOTAL = 8 * 1024 * 1024;
+const deckText = (max: number, what: string) => z.string().trim().min(1, `${what} : texte attendu.`).max(max, `${what} trop long (${max} signes au plus).`);
+export const reportDeckOptionsSchema = z
+  .strictObject({
+    /** Ajoute aux notes la provenance générée des données de chaque diapositive (date et origine). */
+    provenanceNotes: z.boolean().optional(),
+    /** Notes écrites par le chef de projet, une par diapositive au plus. */
+    notes: z
+      .array(z.strictObject({ slide: z.enum(REPORT_DECK_SLIDE_KEYS), text: z.string().max(REPORT_DECK_NOTE_MAX, `Note trop longue (${REPORT_DECK_NOTE_MAX} signes au plus).`) }))
+      .max(REPORT_DECK_SLIDE_KEYS.length)
+      .refine((l) => new Set(l.map((n) => n.slide)).size === l.length, 'Une seule note par diapositive.')
+      .optional(),
+    /** Frise des jalons du cliché du point, après « Prochaines échéances ». */
+    milestones: z.boolean().optional(),
+    /** Images (graphique, photo, schéma) : PNG ou JPEG ré-encodés par la fenêtre, contrôlés de nouveau par l'écrivain. */
+    images: z
+      .array(
+        z.strictObject({
+          after: z.enum(REPORT_DECK_SLIDE_KEYS),
+          title: deckText(200, 'Titre de l’image'),
+          alt: deckText(300, 'Texte de remplacement'),
+          caption: z.string().max(300, 'Légende trop longue (300 signes au plus).').optional(),
+          data: z.string().min(1).max(DECK_IMAGE_BASE64_MAX, 'Image trop grande (1 Mio au plus).'),
+        }),
+      )
+      .max(REPORT_DECK_IMAGES_MAX, `${REPORT_DECK_IMAGES_MAX} images au plus dans un diaporama.`)
+      .refine((l) => l.reduce((n, i) => n + i.data.length, 0) <= DECK_IMAGES_BASE64_TOTAL, 'Images du diaporama trop lourdes ensemble (8 Mio en base64 au plus, soit environ 6 Mio d’images).')
+      .optional(),
+  })
+  .optional();
+export type ReportDeckOptions = NonNullable<z.infer<typeof reportDeckOptionsSchema>>;
+
 /** Bornes des valeurs figées (tranche l3-1) : celles du cliché, une entrée non fiable au rejeu est revalidée. */
 const LABEL_MAX = 500;
 const frozenEntrySchema = z.strictObject({
@@ -595,6 +640,8 @@ export const reportParams = {
     targetPath: z.string().min(1).max(4096),
     overwrite: z.boolean().optional(),
     sections,
+    /** Tranche b3-notes : notes de l'orateur, frise des jalons et images ; absent : le diaporama d'avant. */
+    deck: reportDeckOptionsSchema,
   }),
   /**
    * Rapport d'un point en PDF (étape 2 b) : même texte que le fichier Word, imprimé par la brique commune (`printHtml`) et le
