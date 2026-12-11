@@ -273,6 +273,8 @@ describe('RD-4g — relance complète, correction, droits', () => {
     const d = await app.call('recordings.transcript', { id: p!.id });
     const corrected = await app.call('recordings.correctTranscript', { transcriptId: p!.id, segments: d.segments.map((s, index) => ({ index, text: index === 0 ? 'Passage 1 : Claire ouvre la séance.' : s.text })) });
     expect(corrected).toMatchObject({ version: 2, correctedFrom: 1, partialUntilMs: 6 * MIN });
+    // Relance 2 : une correction à la main ne « remplace » pas la partielle d'origine (elle n'est pas rendue par le moteur).
+    expect((await transcripts(rec.id))[0]).toMatchObject({ version: 1, replacedBy: null });
   }, 30000);
 
   it('espace d’équipe simulé : un compte en lecture seule voit la partielle signalée mais ne peut ni la corriger ni annuler la transcription d’un autre', async () => {
@@ -345,6 +347,31 @@ describe('RD-4g relance 2 — deux annulations successives', () => {
     const draft = JSON.stringify((await app.call('meetings.generateMinutes', { meetingId })).sections);
     expect(draft).toContain('Transcription partielle (jusqu’à 12 min)');
     expect(draft).toContain('Passage 4 :');
+  }, 30000);
+
+  it('la seconde va exactement aussi loin : elle remplace la première', async () => {
+    const { rec, engine } = await setup();
+    stub({ passages: 10, stopAfter: 3, stop: 'crash' });
+    await settle(start(rec, engine));
+    stub({ passages: 10, stopAfter: 3, stop: 'crash' });
+    expect((await settle(start(rec, engine))).ok).toBe(false);
+    expect((await transcripts(rec.id)).map((t) => [t.version, t.partialUntilMs ?? null, t.replacedBy ?? null])).toEqual([
+      [1, 9 * MIN, 2],
+      [2, 9 * MIN, null],
+    ]);
+  }, 30000);
+
+  it('une partielle plus longue supprimée (conservation) : la suivante, plus courte, est gardée sans la « remplacer »', async () => {
+    const { rec, engine } = await setup();
+    stub({ passages: 10, stopAfter: 4, stop: 'crash' });
+    await settle(start(rec, engine));
+    app.requireSession().db.run("UPDATE recording_transcripts SET deleted_at = '2026-12-10T00:00:00Z' WHERE recording_id = ? AND version = 1", rec.id);
+    stub({ passages: 10, stopAfter: 2, stop: 'crash' });
+    await settle(start(rec, engine));
+    expect((await transcripts(rec.id)).map((t) => [t.version, t.partialUntilMs ?? null, t.replacedBy ?? null])).toEqual([
+      [1, 12 * MIN, null],
+      [2, 6 * MIN, null],
+    ]);
   }, 30000);
 });
 
