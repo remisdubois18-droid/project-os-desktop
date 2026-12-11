@@ -525,6 +525,71 @@ par guide (ti-invitation 09, doc-f 08, x-e 04, x-b4 02).
 **vague 11** : heures (après ti-invitation et envois), r4-propositions (après rd-0e), b3-diaporama partie 2, x-c-connecteurs (après
 envois), tablettes-e2e (en dernier). Bloqués par décision ou matériel : voir les inventaires (§ 6 à 8) et Q12.
 
+**Intégration de la vague 9** (2026-12-11, `d72e199c8`, sur la branche du mandat) : huit fils du projet, plus deux tranches hors vague
+inscrites en cours de route, word-langue (CH-378, langue Word dans l'éditeur natif, issue de doc-f, accord du propriétaire) et
+atelier-exigence (CH-377, proposer une exigence depuis un sondage, demandée par le propriétaire). Moment C : une relecture indépendante
+par tranche (r1-panne et deck-doc-g « prêtes » ; word-langue et atelier intégrables ; les six autres « prêtes avec corrections »),
+relances 1 faites. Un conflit, `meetings/service.ts` (`minutesInput`) : les deux côtés gardés (rd-4g : propos partiel en mode assisté ;
+ti-invitation : réunion à distance sans source parlée). Passages de la coordination : empreinte `recordings.0012_partial` ; total des
+droits 690 → 693 (doc-f `versionChanges`, `exportOriginal` ; x-b4 `diagnoseDocuments`) ; guides 08 et 09 ; quatre lignes de
+`CONTRACTS.md` § 8 ; D-309 (réponses du propriétaire) ; exception de la garde des onglets pour `mandat-atelier-exigence` (`28a1b5bfe`).
+Vérification sur `6e0777830` : unitaire 11 802 réussis, 49 sautés ; unit-web 5 411 (une citation du guide 09 recalée) ; sur
+`d72e199c8` : typecheck 0, frontières et chevauchements conformes, unit-web 5 411, intégration 10 535 réussis (2 échecs attendus,
+81 sautés), construction, e2e 994 réussis, 9 sautés, 3 échecs sous charge (`fin-b1-objets-lies`, `mandat-ch-rd-m-methodes` (b),
+`mandat-doc-b3-livrables` PV), rejoués seuls sur `28a1b5bfe` : 7 sur 7 verts (relectures lancées en même temps sur le conteneur).
+
+**Suites ouvertes de la vague 9** :
+- r1-panne : pause puis panne, panne après un envoi échoué : faits par rd-0e (vague 10).
+- deck-doc-g : notes de l'orateur du diaporama d'un point : faites par b3-notes (vague 10).
+- word-langue : mise en forme Word (`w:szCs`, `w:rFonts`, styles) proposée en suite « word-mise-en-forme », non inscrite (Q12).
+- ti-invitation : copie du lien par `copySecret` gardée, aucune copie en clair. x-e : lectures des projets clos une à une (limite).
+
+### Vague 10 : inscrite le 2026-12-10 (CH-379 à CH-384), intégrée le 2026-12-11
+
+| Tranche | Geste du chef de projet | Taille |
+|---|---|---|
+| x-t-essais | Rejouer de bout en bout S03, S07-c, S07-d, S35-b, S28 et l'atelier | M |
+| s06-versions | Importer trois versions d'un PV comme versions d'un seul document ; annuler le lot | M |
+| doc-h2 | Comparer deux versions quelconques ; fusionner deux versions enregistrées d'un livrable | M |
+| rd-0e | Capter le son du poste avec le micro, sous l'accord d'enregistrement | M |
+| envois | Lire les envois de la réunion, reprendre leurs destinataires ; relier un relais SMTP d'envoi seul | M |
+| b3-notes | Écrire les notes de l'orateur ; ajouter frise, graphique, photo et schéma au diaporama d'un point | M |
+
+**Intégration de la vague 10** (2026-12-11, `b5ab4550c`) : six fils du projet partis de `d72e199c8` ; moment C : six relectures
+indépendantes, toutes « prêtes avec corrections », relances 1 faites ; fusion sans conflit. Passages de la coordination : garde des
+onglets (`mandat-x-t-atelier`) ; e2e `mandat-deck-doc-g` (titre en espace réservé) ; phrase « Avant la séance » du son du poste
+(`BeforeSession.tsx`, e2e r3-avant, guide 09) ; guides 04 et 08 (notes et images du diaporama) ; OUT-2 rangé avec l'atelier ;
+s06-versions : lot de documents annulable (`imports.test.ts`), garde d228 ; envois : empreinte `connectors.0011_mail_envoi_reunion`,
+`cf-courriel-suites-piece`, bloc « Envois » dans `conn-m365-ecrans` et `restes-d281-panneau-m365`, inventaire de l'export anonymisé
+(`meeting_id`) ; cinq lignes de `CONTRACTS.md` § 8 (dont `MailAccount.imap` nullable, **pas un ajout seul**, à valider avec
+CF-FINALISATION ; `imports.revert` change de comportement). Vérifié avant envoi : typecheck 0, frontières et chevauchements conformes,
+essais ciblés des six tranches et des passages verts. Vérification complète : en cours.
+
+**Suites ouvertes de la vague 10** :
+- rd-0e : une demande d'écran faite avant celle de l'interface, pendant une capture avec le son du poste, obtient une fois l'écran entier
+  (Electron ne distingue pas les deux voies) ; question 1 au propriétaire. Son du système : Windows seulement (macOS à vérifier).
+- x-t-essais : ticket renommé (S28) et jalon un jour fermé (S07-c) : choix provisoires dans x-c-connecteurs et jalon-ferme (vague 11).
+- b3-notes : choix du diaporama gardés avec le point : b3-editeur (vague 11). doc-h2 : vue de comparaison en double : natif-vues.
+- `check-overlaps` ne connaît pas les identifiants CH-nnn : l'appeler avec `--chantier MANDAT-AUTONOMIE --branche MANDAT-AUTONOMIE=…`.
+
+**Questions au propriétaire posées le 2026-12-11** (recommandation appliquée en attendant) : 1. risque d'une capture d'écran unique
+par un programme malveillant pendant une capture avec le son du poste (accepter) ; 2. noter le son du poste sur l'enregistrement (non) ;
+3. garder les notes et images du diaporama d'un point (oui) ; 4. retenir le numéro d'un ticket GLPI reconnu par son titre (oui) ;
+5. signaler sur la frise un jalon un jour de fermeture (oui). Le choix « un lot de documents est annulable » (s06-versions) est
+appliqué, à confirmer à l'occasion.
+
+### Vague 11 : inscrite le 2026-12-11 (CH-385 à CH-391)
+
+| Tranche | Geste du chef de projet | Taille |
+|---|---|---|
+| heures | Donner une heure de début et de fin à une réunion, reprise par l'agenda exporté | M |
+| r4-propositions | Recevoir des propositions typées par point ; ce qui n'est pas décidé arrive « à confirmer » | L |
+| b3-editeur | Réordonner, dupliquer, retirer des diapositives ; retrouver ses notes de diaporama | M |
+| x-c-connecteurs | Lire « Repris de … le … » et la cause d'un échec ; remplacer un fournisseur ; ticket renommé | M |
+| natif-vues | (dette) une seule vue de comparaison dans l'éditeur natif | S |
+| jalon-ferme | Voir sur la frise qu'un jalon tombe un jour non travaillé | S |
+| tablettes-e2e | Rejouer la recette Tablettes sur un poste et compter les sorties restantes (en dernier) | M |
+
 ### Questions au propriétaire (arbitrages indispensables)
 
 **Réponses du 2026-12-07 (D-289)** : Q1 « Modifs ciblées » ; Q3 « Refus et nommer » ; Q6 « Oui, si partagé » ; Q4 : « il faut que tout soit possible depuis le poste, l'outil est que pour le chef de projet dans sa V1 donc pas de serveur ou autre tout doit être intégré et disponible depuis un poste windows » → V1 sur un seul poste Windows, sans serveur ; salle à distance avec invités par Internet et exigences d'équipe : hors V1. Q2, Q5, Q7 à Q12 : ouvertes.
