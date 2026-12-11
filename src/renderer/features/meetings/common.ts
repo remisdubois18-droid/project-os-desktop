@@ -1,6 +1,7 @@
 /** Aides communes du module d'interface Réunions. */
 import { useCallback, useState } from 'react';
 import type { ChangeNotice } from '../../../core/contracts/entities';
+import type { MethodDefinition } from '../../../core/contracts/method';
 import { toApiError, type ApiError } from '../../api/client';
 import { useToast } from '../../components/toast';
 
@@ -13,6 +14,16 @@ export { ALERT_LABELS } from '../../../core/meetings/similarity';
  * (règle du noyau, `core/meetings/proposable.ts`, partagée avec la partie locale de l'application).
  */
 export { proposableTypes } from '../../../core/meetings/proposable';
+import { proposableTypes } from '../../../core/meetings/proposable';
+
+/**
+ * Mandat D-288, atelier (S16) et atelier-exigence : l'écran de la réunion offre-t-il « Proposer » aux panneaux (synthèse d'un
+ * sondage) ? Seulement avec le droit `meetings.createProposal` (réponse « yes »), sur une réunion modifiable, et si la méthode a
+ * au moins un type proposable (chaque panneau cache ensuite son geste si aucune de ses natures n'est offerte).
+ */
+export function meetingProposeOffered(input: { permission: string | undefined; editable: boolean; def: MethodDefinition }): boolean {
+  return input.permission === 'yes' && input.editable && proposableTypes(input.def).length > 0;
+}
 
 export const concernsProject = (projectId: string) => (n: ChangeNotice[]) => n.some((x) => x.projectId === projectId);
 
