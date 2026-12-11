@@ -61,6 +61,22 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 | MANDAT-AUTONOMIE (vague 8) — suites-libelles | `session_01FeHsbjD3cjQLRP1YL7QcDT` | `claude/mandat-suites-libelles` | lancée le 2026-12-10 à 09:39:23Z depuis `5e40bbc29` (CH-366 ; LIV-20261210-LANCE-V8) ; relance 1 le 2026-12-10 à 11:16:27Z (LIV-20261210-V8-RELANCES) ; relance 2 le 2026-12-10 à 12:20:17Z (LIV-20261210-V8-RELANCES2) ; relance 3 le 2026-12-10 à 13:17:14Z (LIV-20261210-V8-RELANCES3) ; intégrée et vérifiée le 2026-12-10 (LIV-20261210-V8-INTEG) |
 | MANDAT-AUTONOMIE (vague 8) — s21-options | `session_01FeHsbhy8CBxeB6fuVXpiji` | `claude/mandat-s21-options` | lancée le 2026-12-10 à 09:39:26Z depuis `5e40bbc29` (CH-367 ; LIV-20261210-LANCE-V8) ; relance 1 le 2026-12-10 à 11:16:29Z (LIV-20261210-V8-RELANCES) ; relance 2 le 2026-12-10 à 12:20:14Z (LIV-20261210-V8-RELANCES2) ; relance 3 le 2026-12-10 à 13:17:16Z (LIV-20261210-V8-RELANCES3) ; intégrée et vérifiée le 2026-12-10 (LIV-20261210-V8-INTEG) |
 | MANDAT-AUTONOMIE (vague 8) — seance-points | `session_01FeHsbjdKNiB1TVcuGqu18G` | `claude/mandat-seance-points` | lancée le 2026-12-10 à 09:39:28Z depuis `5e40bbc29` (CH-368 ; LIV-20261210-LANCE-V8) ; relance 1 le 2026-12-10 à 11:16:30Z (LIV-20261210-V8-RELANCES) ; relance 2 le 2026-12-10 à 12:20:16Z (LIV-20261210-V8-RELANCES2) ; intégrée et vérifiée le 2026-12-10 (LIV-20261210-V8-INTEG) |
+| MANDAT-AUTONOMIE (vague 9) — r1-panne | fil `cmsg_01CL3Qm4RYZzsGznP7qY8VyjTvUbLo2qnhPQnvM5n3QaeW` | `claude/project-thread-y4w5yv` | lancée le 2026-12-10 (CH-369 ; LIV-20261211-V9-INTEG) ; relue (moment C), relance 1 au besoin ; intégrée à `e95b72b51` et vérifiée le 2026-12-11 (LIV-20261211-V9-INTEG) |
+| MANDAT-AUTONOMIE (vague 9) — rd-4g | fil `cmsg_01CL3Qm4RYZzsGznP7qY8VyjWSjtWf99XibNU5CdpjZ88r` | `claude/project-thread-2t9h9g` | lancée le 2026-12-10 (CH-370 ; LIV-20261211-V9-INTEG) ; relue (moment C), relance 1 au besoin ; intégrée à `45d54984b` et vérifiée le 2026-12-11 (LIV-20261211-V9-INTEG) |
+| MANDAT-AUTONOMIE (vague 9) — ti-invitation | fil `cmsg_01CL3Qm4RYZzsGznP7qY8Vyj4Lm1TE5XHuqBNKx37MHVDk` | `claude/project-thread-70wm3z` | lancée le 2026-12-10 (CH-371 ; LIV-20261211-V9-INTEG) ; relue (moment C), relance 1 au besoin ; intégrée à `d103eac98` et vérifiée le 2026-12-11 (LIV-20261211-V9-INTEG) |
+| MANDAT-AUTONOMIE (vague 9) — doc-f | fil `cmsg_01CL3Qm4RYZzsGznP7qY8VyjAgpxf1eeqoTnRx6CMNbaZJ` | `claude/project-thread-83cc0d` | lancée le 2026-12-10 (CH-372 ; LIV-20261211-V9-INTEG) ; relue (moment C), relance 1 au besoin ; intégrée à `a02cf6b47` et vérifiée le 2026-12-11 (LIV-20261211-V9-INTEG) |
+| MANDAT-AUTONOMIE (vague 9) — deck-doc-g | fil `cmsg_01CL3Qm4RYZzsGznP7qY8Vyj17EFGiBCcyU7fnDQ6zKgNP` | `claude/project-thread-blki01` | lancée le 2026-12-10 (CH-373 ; LIV-20261211-V9-INTEG) ; relue (moment C), relance 1 au besoin ; intégrée à `05440a8e2` et vérifiée le 2026-12-11 (LIV-20261211-V9-INTEG) |
+| MANDAT-AUTONOMIE (vague 9) — x-e | fil `cmsg_01CL3Qm4RYZzsGznP7qY8VyjXmzrzHKeWmjPtRq3UjPmUb` | `claude/project-thread-qc1eyj` | lancée le 2026-12-10 (CH-374 ; LIV-20261211-V9-INTEG) ; relue (moment C), relance 1 au besoin ; intégrée à `8a2608153` et vérifiée le 2026-12-11 (LIV-20261211-V9-INTEG) |
+| MANDAT-AUTONOMIE (vague 9) — x-b4 | fil `cmsg_01CL3Qm4RYZzsGznP7qY8VyjN3gFefxqurxLYi2MvLHmdb` | `claude/project-thread-fejf7f` | lancée le 2026-12-10 (CH-375 ; LIV-20261211-V9-INTEG) ; relue (moment C), relance 1 au besoin ; intégrée à `a8fca203f` et vérifiée le 2026-12-11 (LIV-20261211-V9-INTEG) |
+| MANDAT-AUTONOMIE (vague 9) — atelier | fil `cmsg_01CL3Qm4RYZzsGznP7qY8VyjEuVgt9138QX5ctdN2y3jCB` | `claude/project-thread-3bjywz` | lancée le 2026-12-10 (CH-376 ; LIV-20261211-V9-INTEG) ; relue (moment C), relance 1 au besoin ; intégrée à `e87b1b15d` et vérifiée le 2026-12-11 (LIV-20261211-V9-INTEG) |
+| MANDAT-AUTONOMIE (vague 9) — atelier-exigence | fil `cmsg_01CL3Qm4RYZzsGznP7qY8VyjMMX7UVgs1NXviMjFKL2WAe` | `claude/project-thread-3bjywz` | lancée le 2026-12-10 (CH-377 ; LIV-20261211-V9-INTEG) ; relue (moment C), relance 1 au besoin ; intégrée à `1e3d0824f` et vérifiée le 2026-12-11 (LIV-20261211-V9-INTEG) |
+| MANDAT-AUTONOMIE (vague 9) — word-langue | fil `cmsg_01CL3Qm4RYZzsGznP7qY8Vyj1e1sDNsdzuitQrqaEP9uqC` | `claude/project-thread-fz3eci` | lancée le 2026-12-10 (CH-378 ; LIV-20261211-V9-INTEG) ; relue (moment C), relance 1 au besoin ; intégrée à `5734c0fa9` et vérifiée le 2026-12-11 (LIV-20261211-V9-INTEG) |
+| MANDAT-AUTONOMIE (vague 10) — x-t-essais | `session_01FeHsbi3Xrb9SP4GAFMxuu9` | `claude/project-thread-m7tm5d` | lancée le 2026-12-11 depuis `d72e199c8` (CH-379) ; relue (moment C), relance 1 ; intégrée à `b9751b323` le 2026-12-11 (LIV-20261211-V10-INTEG) |
+| MANDAT-AUTONOMIE (vague 10) — s06-versions | `session_01FeHsbkRfBMo7ein6XzwL8t` | `claude/project-thread-krntdn` | lancée le 2026-12-11 depuis `d72e199c8` (CH-380) ; relue (moment C), relance 1 ; intégrée à `a6b87ca9d` le 2026-12-11 (LIV-20261211-V10-INTEG) |
+| MANDAT-AUTONOMIE (vague 10) — doc-h2 | `session_01FeHsbj3oVo1spehG2j8PUs` | `claude/project-thread-osrnjt` | lancée le 2026-12-11 depuis `d72e199c8` (CH-381) ; relue (moment C), relance 1 ; intégrée à `e3eb7fc90` le 2026-12-11 (LIV-20261211-V10-INTEG) |
+| MANDAT-AUTONOMIE (vague 10) — rd-0e | `session_01FeHsbmbpt6y6YFFWWVmHPP` | `claude/project-thread-ghf06e` | lancée le 2026-12-11 depuis `d72e199c8` (CH-382) ; relue (moment C), relance 1 ; intégrée à `4b50e8bb3` le 2026-12-11 (LIV-20261211-V10-INTEG) |
+| MANDAT-AUTONOMIE (vague 10) — envois | `session_01FeHsbimUEMGFjZoFCqHA4V` | `claude/project-thread-uevsfu` | lancée le 2026-12-11 depuis `d72e199c8` (CH-383) ; relue (moment C), relance 1 ; intégrée à `419fb06dd` le 2026-12-11 (LIV-20261211-V10-INTEG) |
+| MANDAT-AUTONOMIE (vague 10) — b3-notes | `session_01FeHsbmBgKumqWnTDZBBPvD` | `claude/project-thread-c8grhg` | lancée le 2026-12-11 depuis `d72e199c8` (CH-384) ; relue (moment C), relance 1 ; intégrée à `25c911324` le 2026-12-11 (LIV-20261211-V10-INTEG) |
 
 ## Registre
 
@@ -2595,3 +2611,17 @@ projet, et la garde, jouée par `npm test`, refuse tout écart. Preuve : garde 9
 - Documents vérifiés sur la tête finale : 87 fichiers d'essai qui lisent la documentation verts (1 260 essais) ; guide valide (le
   contrôle « capture encore produite par les e2e » ne vaut qu'après la suite e2e complète : il est sauté sans `test-results`, et faux
   après un passage partiel) ; chevauchements : aucun.
+
+2026-12-11 — **LIV-20261211-V9-INTEG — Mandat D-288 : vague 9 intégrée et vérifiée (CH-369 à CH-378)**.
+- Reprise de l'orchestration dans le fil du projet « Reprendre l'orchestration après la vague 8 » ; tranches menées dans des fils du
+  projet (D-292, `consignes/COMMUN.md` § 6). Inscription `6a8f3df18`, préparation de l'environnement `63b463424`.
+- Moment C : une relecture indépendante par tranche ; relances 1 (rd-4g, ti-invitation, doc-f, x-e, x-b4, atelier-exigence).
+- Assemblage `integ-v9` : un conflit (`meetings/service.ts`, `minutesInput`), deux côtés gardés ; passages `6e0777830` et suivants ;
+  tête `d72e199c8`, puis garde des onglets `28a1b5bfe`.
+- Vérification : voir « Intégration de la vague 9 » du SUIVI (e2e 994 réussis ; 3 échecs sous charge rejoués seuls, 7 sur 7 verts).
+
+2026-12-11 — **LIV-20261211-V10-INTEG — Mandat D-288 : vague 10 intégrée (CH-379 à CH-384) ; vague 11 inscrite (CH-385 à CH-391)**.
+- Six fils lancés depuis `d72e199c8` ; moment C : six relectures « prêtes avec corrections » ; relances 1 faites.
+- Assemblage `integ-v10` sans conflit, passages de la coordination (voir SUIVI) ; tête `b5ab4550c` poussée sur la branche du mandat
+  après typecheck, frontières, chevauchements et essais ciblés verts ; vérification complète en cours.
+- Vague 11 : sept consignes et inscription ; six fils lancés depuis `b5ab4550c` (tablettes-e2e après leur intégration).
