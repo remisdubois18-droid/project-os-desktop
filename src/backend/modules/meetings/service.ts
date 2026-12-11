@@ -1575,9 +1575,10 @@ export class MeetingService {
 
   /**
    * Mandat D-288, suites-cr (D-310 Q7) : éléments de l'ordre du jour passés à un état de catégorie « terminé » **pendant la
-   * réunion**, lus de l'historique : changement d'état postérieur à l'inscription du point, la réunion n'étant pas close à ce
-   * moment-là (ordre des événements, `seq`). Le dernier changement d'état de cette fenêtre compte ; un élément illisible pour
-   * ce compte est ignoré.
+   * réunion**, lus de l'historique : changement d'état le jour de la réunion (date locale du poste ; toute date si la réunion
+   * n'en a pas), postérieur à l'inscription du point, la réunion n'étant pas close à ce moment-là. L'ordre est celui des heures
+   * d'origine des événements (`at`, identiques sur chaque poste après rejeu), jamais le rang local. Le dernier changement
+   * d'état de cette fenêtre compte ; un élément illisible pour ce compte est ignoré.
    */
   private agendaLifts(c: MeetingContext): AgendaLift[] {
     const points = this.s.db.all<{ id: string; item_id: string | null; created_at: string }>(
@@ -1592,8 +1593,10 @@ export class MeetingService {
       });
     const meetingMoves = transitions(c.meeting.id);
     const initial = findWorkflow(c.def, c.meeting.typeKey)?.initial ?? null;
-    const meetingOpenAt = (seq: number): boolean => {
-      const state = meetingMoves.filter((m) => m.seq < seq && m.to !== null).at(-1)?.to ?? initial;
+    const day = meetingDate(c.def, c.meeting);
+    const before = (a: { at: string; seq: number }, b: { at: string; seq: number }) => a.at < b.at || (a.at === b.at && a.seq < b.seq);
+    const meetingOpenAt = (move: { at: string; seq: number }): boolean => {
+      const state = meetingMoves.filter((m) => before(m, move) && m.to !== null).at(-1)?.to ?? initial;
       const category = state === null ? null : stateCategory(c.def, c.meeting.typeKey, state);
       return category !== 'done' && category !== 'cancelled';
     };
@@ -1601,7 +1604,7 @@ export class MeetingService {
     for (const point of points) {
       const item = this.safeItem(point.item_id!);
       if (!item || item.deletedAt) continue;
-      const moves = transitions(item.id).filter((m) => m.at >= point.created_at && meetingOpenAt(m.seq));
+      const moves = transitions(item.id).filter((m) => m.at > point.created_at && (day === null || toIsoDate(new Date(m.at)) === day) && meetingOpenAt(m));
       const last = moves.at(-1);
       if (!last?.to || stateCategory(c.def, item.typeKey, last.to) !== 'done') continue;
       const wf = findWorkflow(c.def, item.typeKey);
