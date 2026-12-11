@@ -24,7 +24,8 @@ const ALL: MethodDefinition[] = Object.values(METHODS).filter((v): v is MethodDe
 
 describe('Doc-B2 — livrables proposés depuis le projet', () => {
   it('note de cadrage, relevé de décisions, PV de mise en production : modèles du catalogue, dans cet ordre ; pas le PV de recette', () => {
-    expect(PROJECT_DELIVERABLES.map((d) => d.key)).toEqual(['generique.note_cadrage', 'generique.releve_decisions', 'generique.pv_mep']);
+    // x-e (mandat D-288) : dossier d'exploitation ajouté à la fin (essai recalé, dit dans la note x-e).
+    expect(PROJECT_DELIVERABLES.map((d) => d.key)).toEqual(['generique.note_cadrage', 'generique.releve_decisions', 'generique.pv_mep', 'generique.dossier_exploitation']);
     for (const d of PROJECT_DELIVERABLES) expect(LIBRARY.some((t) => t.key === d.key)).toBe(true);
     expect(JSON.stringify(PROJECT_DELIVERABLES)).not.toMatch(/expression.?besoin|montlu/i);
   });
