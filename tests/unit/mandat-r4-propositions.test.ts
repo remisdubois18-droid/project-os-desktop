@@ -137,9 +137,11 @@ describe('propositions typées point par point (RD-3b)', () => {
     expect(r.warnings[0]).toMatch(/réserve/);
   });
 
-  it('ancien format {actions} : toujours lu, actions sans point', () => {
-    const r = parseMeetingActions(JSON.stringify({ actions: [{ title: 'Relancer', assignee: null, due: null, excerpt: null }] }), typeOf('action'))!;
-    expect(r.actions.map((a) => [a.nature, a.point, a.confirm, a.typeKey])).toEqual([['action', null, null, 'action']]);
+  it('ancien format {actions} : toujours lu (actions fermes sans point, type de l’extraction) ; les règles locales s’appliquent', () => {
+    const r = parseMeetingActions(JSON.stringify({ actions: [{ title: 'Relancer', assignee: null, due: null, excerpt: null }, { title: 'Valider lundi', excerpt: 'Lundi non validé.' }] }), typeOf('action'))!;
+    expect(r.actions[0]).toEqual({ title: 'Relancer', fields: {}, excerpt: null });
+    expect(r.actions[1]!.confirm).toBe('negation');
+    expect(assistantHeader(r.actions[1]!)).toBe('Hors ordre du jour · Action · à confirmer (négation)');
   });
 
   it('doublons entre parties : même nature, même point et même titre seulement', () => {

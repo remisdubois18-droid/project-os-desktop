@@ -417,7 +417,8 @@ export function parseMeetingActions(text: string, types: ObjectTypeDef | NatureT
   const json = extractJsonObject(text);
   if (!isRecord(json)) return null;
   let raw: RawProposal[] | null;
-  if ('points' in json) {
+  const pointsFormat = 'points' in json;
+  if (pointsFormat) {
     if (Object.keys(json).length !== 1) return null;
     raw = rawFromPoints(json.points);
   } else if (Array.isArray(json.actions)) {
@@ -478,7 +479,9 @@ export function parseMeetingActions(text: string, types: ObjectTypeDef | NatureT
     // Règles locales sur la citation (même non retrouvée : prudence) et le titre ; l'assistant ne retire jamais un « à confirmer ».
     const local = undecidedReason(`${claimed ?? ''}\n${title}`);
     const confirm: ConfirmReason | null = local ?? (nature === 'question' ? 'question' : flagged ? 'assistant' : null);
-    actions.push({ title, fields, excerpt, ...(citation ? { citation } : {}), nature, typeKey: type.key, point, confirm });
+    // Ancien format : aucune nature, aucun point, type de l'extraction (champs absents, lus par défaut) ; « à confirmer » s'il y a lieu.
+    const typed = pointsFormat ? { nature, typeKey: type.key, point, confirm } : confirm ? { confirm } : {};
+    actions.push({ title, fields, excerpt, ...(citation ? { citation } : {}), ...typed });
   });
   return { actions, warnings, coded };
 }
