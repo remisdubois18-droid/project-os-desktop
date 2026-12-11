@@ -1,6 +1,6 @@
 /** Document sélectionné : statut, ouverture, versions, compte rendu de génération, divergences. */
 import { useMemo, useState, type FormEvent } from 'react';
-import type { Divergence, DocumentDetail, DocumentVersion, NativeBlock, NativeDocument } from '../../../core/contracts/api/documents';
+import type { Divergence, DocumentDetail, DocumentVersion, NativeBlock, NativeDocument, NativeEditBlock } from '../../../core/contracts/api/documents';
 import { findState, findWorkflow } from '../../../core/domain/method-model';
 import { call } from '../../api/client';
 import { plural } from '../../components/text';
@@ -238,11 +238,14 @@ function VersionsCompareMerge({ d, projectId, writable, onSaved }: { d: Document
 
   const plan = useMemo(() => {
     if (shown?.kind !== 'merge') return null;
+    // Une version illisible en blocs (autre format, trop grosse) : motif dit, aucune fusion calculée sur des blocs absents.
+    const unreadable = [shown.common, shown.first, shown.second].find((x) => !x.editable);
+    if (unreadable) return { refusal: `La version ${unreadable.version} ne peut pas être lue en blocs : ${unreadable.refusal ?? 'format non pris en charge.'} Aucune fusion n’est possible ici ; fusionnez ces versions dans l’éditeur du poste.` };
     const r = mergeSavedVersions(shown.common, shown.first, shown.second);
     if ('refusal' in r) return r;
     const kept = r.kept === 'first' ? shown.first : shown.second;
     const other = r.kept === 'first' ? shown.second : shown.first;
-    return { ...r, kept, other, drafts: savedDrafts(other, r.mine) };
+    return { ...r, kept, other, mineEdit: savedMergeEdit(other, r.mine) };
   }, [shown]);
 
   if (candidates.length < 2) return null;
@@ -320,9 +323,9 @@ function VersionsCompareMerge({ d, projectId, writable, onSaved }: { d: Document
           base={shown.common}
           mine={plan.mine}
           theirs={plan.kept}
-          mineEdit={(i, at) => draftEdit(plan.drafts[i]!, at)}
+          mineEdit={plan.mineEdit}
           note=""
-          writable={canSave && plan.kept.editable && plan.other.editable && shown.common.editable}
+          writable={canSave}
           renderBlock={(b) => <NativeBlockView block={b} />}
           saved={{ other: plan.other.version, latest: shown.latest }}
           onSaved={(saved) => {
@@ -341,10 +344,20 @@ function VersionsCompareMerge({ d, projectId, writable, onSaved }: { d: Document
 }
 
 /**
- * Blocs de la version reprise, prêts pour `draftEdit` (le même passage de l'éditeur que la fusion d'un brouillon) : chaque bloc à son
- * rang dans la version commune, chaque ligne de tableau à son rang dans le tableau commun (lien des valeurs reliées gardé quand la
- * version gardée a ce bloc inchangé).
+ * Demande d'un bloc de la version reprise (doc-h2), par le même passage que la fusion d'un brouillon (`initialDraft` puis `draftEdit`
+ * de l'éditeur : marques d'un paragraphe mis en forme comprises) : chaque bloc à son rang dans la version commune, chaque ligne de
+ * tableau à son rang dans le tableau commun (lien des valeurs reliées gardé quand la version gardée a ce bloc inchangé). Un passage
+ * verrouillé n'est jamais réécrit depuis la version reprise (`mergeSavedVersions` garde la version qui en touche un) : erreur.
  */
+export function savedMergeEdit(doc: NativeDocument, mine: readonly NativeMergeMine[]): (i: number, at: number | null) => NativeEditBlock {
+  const drafts = savedDrafts(doc, mine);
+  return (i, at) => {
+    const d = drafts[i]!;
+    if (d.block.kind === 'locked') throw new Error(`Passage verrouillé de la version ${doc.version} : jamais recopié d’un fichier à l’autre.`);
+    return draftEdit(d, at);
+  };
+}
+
 function savedDrafts(doc: NativeDocument, mine: readonly NativeMergeMine[]): DraftBlock[] {
   return initialDraft(doc).map((dr, i): DraftBlock => {
     const m = mine[i]!;
@@ -603,6 +616,13 @@ export function DocumentView({ documentId, ctx, openNative, initialVersionId }: 
                     <td>
                       {SOURCE_LABELS[v.source]}
                       {v.note && <div className="muted small">{v.note}</div>}
+                      {v.merged && (
+                        <div className="small" data-testid="version-merged">
+                          <Badge tone="info" title={`Née de la fusion des versions ${v.merged.versions[0]} et ${v.merged.versions[1]}, comparées à partir de la version ${v.merged.common}`}>
+                            Fusion des versions {v.merged.versions[0]} et {v.merged.versions[1]}
+                          </Badge>
+                        </div>
+                      )}
                       {v.original && <div className="muted small" data-testid="version-original">Fichier d’origine gardé : « {v.original.fileName} » ({formatSize(v.original.size)})</div>}
                     </td>
                     <td className="small">

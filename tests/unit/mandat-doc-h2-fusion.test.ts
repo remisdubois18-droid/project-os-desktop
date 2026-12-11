@@ -130,6 +130,30 @@ describe('doc-h2 — passages verrouillés', () => {
     expect(kinds(plan.merge.pieces)).toEqual(['T0:same', 'T1:locked', 'T2:locked', 'T3:same', 'M3@4']);
   });
 
+  it('passage verrouillé remplacé par la plus ancienne seulement (image changée) : elle est gardée à l’octet, son image n’est pas perdue', () => {
+    const A = [C[0]!, locked('Image du schéma, refaite'), C[2]!, C[3]!];
+    const B = [C[0]!, C[1]!, C[2]!, para('Paragraphe simple, complété.')];
+    const plan = mergeSavedVersions(v(1, C), v(2, A), v(3, B));
+    if ('refusal' in plan) throw new Error(plan.refusal);
+    expect(plan.kept).toBe('first');
+    expect(kinds(plan.merge.pieces)).toEqual(['T0:same', 'T1:locked', 'T2:same', 'M3@3']);
+  });
+
+  it('passage verrouillé retiré par la plus ancienne seulement : elle est gardée, le retrait n’est pas annulé en silence', () => {
+    const A = [C[0]!, C[2]!, C[3]!];
+    const B = [C[0]!, C[1]!, C[2]!, para('Paragraphe simple, complété.')];
+    const plan = mergeSavedVersions(v(1, C), v(2, A), v(3, B));
+    if ('refusal' in plan) throw new Error(plan.refusal);
+    expect(plan.kept).toBe('first');
+    expect(kinds(plan.merge.pieces)).toEqual(['T0:same', '-theirs:1', 'T1:same', 'M3@2']);
+  });
+
+  it('passages verrouillés touchés des deux côtés (l’un remplacé, l’autre ajouté) : fusion refusée', () => {
+    const A = [C[0]!, locked('Image refaite'), C[2]!, C[3]!];
+    const B = [...C, locked('Image B')];
+    expect(mergeSavedVersions(v(1, C), v(2, A), v(3, B))).toEqual({ refusal: expect.stringContaining('versions 2 et 3') });
+  });
+
   it('passage verrouillé ajouté des deux côtés : fusion refusée, dite (aucun passage perdu ni deviné)', () => {
     const A = [...C, locked('Image A')];
     const B = [locked('Image B'), ...C];

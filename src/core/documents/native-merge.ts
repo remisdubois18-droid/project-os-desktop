@@ -557,25 +557,31 @@ export interface NativeSavedSide {
 /**
  * Fusion de deux versions enregistrées (doc-h2) : `kept` dit laquelle est gardée à l'octet (côté « version arrivée » de la règle,
  * version de départ de l'enregistrement), `mine` l'autre, repérée dans la version commune ; `merge` : la règle unique
- * (`mergeNativeVersions`). La plus récente est gardée ; si seule la plus ancienne ajoute un passage verrouillé (que Project OS ne
- * sait pas recopier d'un fichier à l'autre), c'est elle qui est gardée. Les deux en ajoutent : `refusal` (rien n'est perdu ni
- * deviné, la fusion se fait dans l'éditeur du poste).
+ * (`mergeNativeVersions`). La plus récente est gardée ; si seule la plus ancienne ajoute, remplace ou retire un passage verrouillé
+ * (que Project OS ne sait pas recopier d'un fichier à l'autre), c'est elle qui est gardée. Les deux en touchent : `refusal` (rien
+ * n'est perdu ni deviné, la fusion se fait dans l'éditeur du poste).
  */
 export type NativeSavedMerge = { kept: 'first' | 'second'; mine: NativeMergeMine[]; merge: NativeMerge } | { refusal: string };
 
 export function mergeSavedVersions(common: NativeSavedSide, first: NativeSavedSide, second: NativeSavedSide): NativeSavedMerge {
   const a = alignSavedVersion(common.blocks, first.blocks);
   const b = alignSavedVersion(common.blocks, second.blocks);
-  const addsLocked = (side: readonly NativeMergeMine[]) => side.some((m) => m.from === null && m.block.kind === 'locked');
+  // Passage verrouillé ajouté, remplacé ou retiré par une version : seul le fichier de cette version porte ce changement (Project OS
+  // ne recopie jamais un passage verrouillé d'un fichier à l'autre) ; elle doit donc être celle gardée à l'octet.
+  const touchesLocked = (side: readonly NativeMergeMine[]) => {
+    if (side.some((m) => m.block.kind === 'locked' && (m.from === null || bodyOf(m.block) !== bodyOf(common.blocks[m.from]!)))) return true;
+    const kept = new Set(side.map((m) => m.from));
+    return common.blocks.some((c, i) => c.kind === 'locked' && !kept.has(i));
+  };
   const [older, newer] = first.version <= second.version ? (['first', 'second'] as const) : (['second', 'first'] as const);
   const sides = { first: a, second: b };
-  if (addsLocked(a) && addsLocked(b)) {
+  if (touchesLocked(a) && touchesLocked(b)) {
     const [x, y] = [first.version, second.version].sort((m, n) => m - n);
     return {
-      refusal: `Les versions ${x} et ${y} ajoutent chacune un passage que Project OS ne sait pas recopier d’un fichier à l’autre (image, mise en forme particulière, révision) : aucune fusion n’est proposée ici, rien ne serait perdu en silence. Fusionnez ces deux versions dans l’éditeur du poste.`,
+      refusal: `Les versions ${x} et ${y} ajoutent, changent ou retirent chacune un passage que Project OS ne sait pas recopier d’un fichier à l’autre (image, mise en forme particulière, révision) : aucune fusion n’est proposée ici, pour que rien ne soit perdu en silence. Fusionnez ces deux versions dans l’éditeur du poste.`,
     };
   }
-  const kept = addsLocked(sides[older]) ? older : newer;
+  const kept = touchesLocked(sides[older]) ? older : newer;
   const other = kept === 'first' ? 'second' : 'first';
   const theirs = kept === 'first' ? first : second;
   return { kept, mine: sides[other], merge: mergeNativeVersions(common.blocks, sides[other], theirs.blocks) };
