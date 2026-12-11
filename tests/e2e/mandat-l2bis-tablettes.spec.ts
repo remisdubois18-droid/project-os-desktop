@@ -20,7 +20,9 @@
  * Comité 2, comité de direction (autre public) :
  *  7. R-2 planifiée : RS-1 suivie depuis la préparation, inscrite à l'ordre du jour, levée depuis le registre en séance.
  *  8. Clôture, compte rendu de R-2 publié et envoyé à la direction.
- * Retour au comité 1 : compte rendu corrigé en V2 (motif) ; panne : le relais refuse un destinataire, rien n'est remis, l'échec
+ *     Constat B1 levé (suites-cr, D-310 Q7) : le brouillon de R-2 propose « Réserve RS-1 « … » levée le … » sous le point.
+ * Retour au comité 1 : compte rendu corrigé en V2 (motif) sans régénération imposée, RS-1 toujours en « Réserves ouvertes » (état du
+ * jour de la réunion ; constat B2 levé, suites-cr, D-310 Q8), le changement depuis dit en mots ; panne : le relais refuse un destinataire, rien n'est remis, l'échec
  * est listé ; renvoi de la V2 aux référents ; l'édition V1 envoyée reste consultable telle quelle, avec son envoi.
  *
  * Limites (Q12) : aucun poste Windows, aucun second écran physique, aucun relais réel, aucun PowerPoint ; LibreOffice du conteneur
@@ -35,6 +37,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import type { DocumentDetail } from '../../src/core/contracts/api/documents';
 import type { MeetingDetail } from '../../src/core/contracts/api/meetings';
+import { formatDateFr } from '../../src/core/domain/dates';
 import { withRecommendedDocuments } from '../../src/core/documents/recommended';
 import { readZipPart } from '../fixtures/formats/odf-builder';
 import { writeRecuPptx } from '../fixtures/formats/recus-builder';
@@ -377,7 +380,8 @@ test('recette Tablettes sur un poste : deux comités d’un trait, support daté
     await page.getByRole('button', { name: 'Planifier une réunion' }).click();
     const plan = page.getByRole('dialog');
     await plan.getByLabel('Objet').fill('Comité de direction');
-    await plan.getByLabel('Date de la réunion').fill(plusDays(today, 7));
+    // Tenu le jour même (suites-cr, D-310 Q7 : seule une levée le jour de la réunion est proposée au compte rendu).
+    await plan.getByLabel('Date de la réunion').fill(today);
     await plan.getByRole('button', { name: 'Planifier' }).click();
     await expect(plan).toBeHidden();
     const r2 = page.locator('.meetings-meeting[data-meeting-ref="R-2"]');
@@ -393,7 +397,7 @@ test('recette Tablettes sur un poste : deux comités d’un trait, support daté
     await r2.getByLabel('Nom du participant').fill('Directrice générale des services');
     await r2.getByRole('button', { name: 'Ajouter le participant' }).click();
     await expect(r2.locator('tr[data-participant="Directrice générale des services"]')).toBeVisible();
-    // Note publique sur le point de la réserve (seul point de R-2) : la levée n'est écrite au compte rendu que par cette note.
+    // Note publique sur le point de la réserve (seul point de R-2) ; la levée est en plus proposée par le brouillon (B1, D-310 Q7).
     const pointReserve = r2.locator('li.meetings-point', { hasText: 'RS-1' }).first();
     await pointReserve.getByRole('textbox').first().fill('Test hors ligne fait jeudi : la direction lève la réserve RS-1.');
     await pointReserve.getByRole('button', { name: 'Enregistrer les notes' }).click();
@@ -414,6 +418,9 @@ test('recette Tablettes sur un poste : deux comités d’un trait, support daté
     await m2.getByRole('tab', { name: 'Compte rendu' }).click();
     await expect(m2.getByLabel('Réserves ouvertes')).toBeVisible();
     await expect(m2.getByLabel('Réserves ouvertes')).not.toHaveValue(/RS-1/);
+    // B1 (D-310 Q7) : la levée pendant la réunion est proposée sous le point, sans ressaisie.
+    const levee = `Réserve RS-1 « Test hors ligne non fait » levée le ${formatDateFr(today)}`;
+    expect(await m2.getByLabel('Faits et échanges').inputValue()).toContain(`la direction lève la réserve RS-1.\n   ${levee}`);
     await m2.getByRole('button', { name: 'Publier la version 1' }).click();
     await expect(m2.locator('details[data-version="1"]')).toContainText('Figée');
     const panel2 = await envoyer(m2, 'direction@exemple.test', 1);
@@ -422,17 +429,17 @@ test('recette Tablettes sur un poste : deux comités d’un trait, support daté
     expect(relay.received[1]!.to).toEqual(['direction@exemple.test']);
     const cr2 = parties(relay.received[1]!.data);
     expect(cr2.piece).toContain('la direction lève la réserve RS-1');
+    expect(cr2.piece).toContain(levee);
     expect(cr2.tout).not.toContain(NOTE_PRIVEE);
 
     // ---- Retour au comité 1 : CR corrigé en V2 (motif), puis renvoyé ; panne du relais d'abord.
     const c1 = await ouvrirReunion(page, 'R-1');
     await c1.getByRole('tab', { name: 'Compte rendu' }).click();
-    // RS-1 levée depuis : le produit refuse de publier sans régénérer (« Données modifiées depuis la génération du brouillon »).
-    await expect(c1.locator('[data-source-changed]')).toContainText('la version 1 publiée reste conservée');
-    await expect(c1.getByRole('button', { name: 'Publier la version 2' })).toBeDisabled();
-    await c1.getByRole('button', { name: 'Régénérer à partir de la réunion' }).click();
-    await c1.getByRole('button', { name: 'Confirmer la régénération' }).click();
+    // B2 (D-310 Q8) : RS-1 levée depuis ; la correction garde l'état du jour de la réunion, sans régénération imposée, et le
+    // changement est dit en mots.
+    await expect(c1.locator('[data-day-state="changed"]')).toContainText('RS-1 « Test hors ligne non fait » ne figurerait plus aujourd’hui dans « Réserves ouvertes » (état actuel : Levée).');
     await expect(c1.locator('[data-source-changed]')).toHaveCount(0);
+    await expect(c1.getByLabel('Réserves ouvertes')).toHaveValue(/RS-1 Test hors ligne non fait/);
     await c1.getByLabel('Faits et échanges').fill('Recette validée sous réserve du test hors ligne. Erratum : test hors ligne prévu jeudi.');
     await c1.getByRole('button', { name: 'Enregistrer les corrections' }).click();
     await c1.getByLabel('Motif de la correction').fill('Échéance du test hors ligne corrigée');
@@ -458,9 +465,8 @@ test('recette Tablettes sur un poste : deux comités d’un trait, support daté
     const cr1v2 = parties(relay.received[2]!.data);
     expect(cr1v2.piece).toContain('Erratum : test hors ligne prévu jeudi.');
     expect(cr1v2.tout).not.toContain(NOTE_PRIVEE);
-    // Constat consigné dans la note (question au propriétaire, non figé par l'essai) : la régénération imposée reprend l'état du
-    // jour ; RS-1, levée au comité 2, sort ou non de la V2 selon la règle retenue.
-    test.info().annotations.push({ type: 'constat', description: `RS-1 dans la V2 du CR du comité 1 : ${cr1v2.piece.includes('RS-1 Test hors ligne non fait') ? 'présente' : 'absente'}` });
+    // B2 (D-310 Q8) : la V2 dit l'état des réserves du jour du comité 1 ; RS-1, levée au comité 2, y reste ouverte.
+    expect(cr1v2.piece).toContain('RS-1 Test hors ligne non fait');
     await new Promise((r) => setTimeout(r, 1500));
     expect(relay.received).toHaveLength(3);
     const envoyes = sends.locator('[data-meeting-send="sent"] [data-send-minutes]');

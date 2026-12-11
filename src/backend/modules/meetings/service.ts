@@ -26,6 +26,7 @@ import {
   type MeetingsConfigState,
   type MeetingSummary,
   type MeetingTypeConfig,
+  type MinutesDayState,
   type MinutesDraft,
   type MinutesMode,
   type MinutesRegeneration,
@@ -59,7 +60,7 @@ import { buildGuestDocument } from '../../../core/meetings/guest';
 import { mergeMinutesSections, mergeRegeneratedSections } from '../../../core/meetings/merge';
 import { plural } from '../../../core/domain/text';
 import { fingerprintMinutesSource } from '../../../core/meetings/fingerprint';
-import { buildMinutes, spokenClassification, SURVEYS_SECTION_KEY, SURVEYS_SECTION_TITLE, type MinutesInput } from '../../../core/meetings/minutes';
+import { buildMinutes, dayStateChanges, spokenClassification, SURVEYS_SECTION_KEY, SURVEYS_SECTION_TITLE, type AgendaLift, type MinutesInput } from '../../../core/meetings/minutes';
 import { AI_SUMMARY_SECTION_KEY, classifySpoken, effectiveMinutesMode, SPOKEN_SECTION_KEY, spokenTooLong, TEAM_NOTES_ONLY, type EffectiveMode, type SpokenSource } from '../../../core/meetings/spoken';
 import { buildPreparation, meetingDate } from '../../../core/meetings/preparation';
 import { meetingTypeOf, resolveMeetingsConfig } from '../../../core/meetings/config';
@@ -121,6 +122,8 @@ interface ParticipantRow {
   account_id: string | null;
   /** Nom courant du compte relié (jointure `access_accounts`) ; NULL : sans compte ou compte disparu. */
   account_name?: string | null;
+  /** Mandat D-288, suites-cr (D-310 Q6, `meetings.0011`) : adresse facultative ; NULL sans adresse. */
+  email?: string | null;
 }
 interface AttachmentRow {
   id: string;
@@ -189,6 +192,7 @@ const toParticipant = (r: ParticipantRow): Participant => ({
   position: Number(r.position),
   member: r.account_id !== null,
   accountId: r.account_id,
+  email: r.email ?? null,
 });
 const toDraft = (r: DraftRow): MinutesDraft => ({
   meetingId: r.meeting_id,
@@ -211,6 +215,8 @@ interface MinutesGenerateParams {
   resolutions?: MinutesGenerateResolution[] | undefined;
   mergedSections?: MinutesSection[] | undefined;
   generatedSections?: MinutesSection[] | undefined;
+  /** Mandat D-288, suites-cr (relance 1) : reprendre l'état d'aujourd'hui des éléments liés. */
+  todayState?: true | undefined;
 }
 
 /**
@@ -1102,7 +1108,14 @@ export class MeetingService {
    * compte relié donne à ce compte la lecture dérivée de la réunion (port `meetingGuests`) ; l'événement porte
    * `accountId` pour la remise de la copie (L4.4+).
    */
-  addParticipant(params: { meetingId: string; name?: string | undefined; role?: string | undefined; attendance?: Attendance | undefined; accountId?: string | undefined }): Participant {
+  addParticipant(params: {
+    meetingId: string;
+    name?: string | undefined;
+    role?: string | undefined;
+    attendance?: Attendance | undefined;
+    accountId?: string | undefined;
+    email?: string | null | undefined;
+  }): Participant {
     return this.s.tx(() => {
       const c = this.context(params.meetingId);
       this.assertContentWritable(c);
@@ -1122,7 +1135,7 @@ export class MeetingService {
       const position = Number(this.s.db.get<{ p: number | null }>('SELECT MAX(position) AS p FROM meeting_participants WHERE meeting_id = ?', c.meeting.id)?.p ?? 0) + 1;
       const id = this.s.newEntityId();
       this.s.db.run(
-        'INSERT INTO meeting_participants (id, meeting_id, position, name, role, attendance, account_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO meeting_participants (id, meeting_id, position, name, role, attendance, account_id, email) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
         id,
         c.meeting.id,
         position,
@@ -1130,9 +1143,11 @@ export class MeetingService {
         params.role?.trim() || null,
         params.attendance ?? 'unknown',
         account?.id ?? null,
+        params.email?.trim() || null,
       );
       this.touch(c.meeting.id);
-      this.record(c, 'participant_added', `Participant ajouté : ${name}`, { participantId: id, accountId: account?.id ?? null });
+      // Mandat D-288, suites-cr (D-310 Q6) : jamais l'adresse au journal, seulement le fait qu'il y en a une.
+      this.record(c, 'participant_added', `Participant ajouté : ${name}`, { participantId: id, accountId: account?.id ?? null, ...(params.email?.trim() ? { withEmail: true } : {}) });
       return toParticipant(this.participantRow(id));
     });
   }
@@ -1143,7 +1158,14 @@ export class MeetingService {
    * relié est celui du compte : refuser un `name` différent plutôt que le garder en silence. Le retrait
    * d'invitation est signalé à l'historique par `withdrawnAccountId` (L4.5 y lira les retraits de copie).
    */
-  updateParticipant(params: { id: string; name?: string | undefined; role?: string | null | undefined; attendance?: Attendance | undefined; accountId?: string | null | undefined }): Participant {
+  updateParticipant(params: {
+    id: string;
+    name?: string | undefined;
+    role?: string | null | undefined;
+    attendance?: Attendance | undefined;
+    accountId?: string | null | undefined;
+    email?: string | null | undefined;
+  }): Participant {
     return this.s.tx(() => {
       const row = this.participantRow(params.id);
       const c = this.context(row.meeting_id);
@@ -1172,15 +1194,20 @@ export class MeetingService {
       if (name !== (row.account_name ?? row.name)) this.assertUniqueName(c.meeting.id, name, row.id);
       const role = params.role === undefined ? row.role : params.role?.trim() || null;
       const attendance = params.attendance ?? row.attendance;
-      if (name === row.name && role === row.role && attendance === row.attendance && nextAccountId === previousAccountId) return toParticipant(row);
-      this.s.db.run('UPDATE meeting_participants SET name = ?, role = ?, attendance = ?, account_id = ? WHERE id = ?', name, role, attendance, nextAccountId, row.id);
+      const previousEmail = row.email ?? null;
+      const email = params.email === undefined ? previousEmail : params.email?.trim() || null;
+      if (name === row.name && role === row.role && attendance === row.attendance && nextAccountId === previousAccountId && email === previousEmail) return toParticipant(row);
+      this.s.db.run('UPDATE meeting_participants SET name = ?, role = ?, attendance = ?, account_id = ?, email = ? WHERE id = ?', name, role, attendance, nextAccountId, email, row.id);
       this.touch(c.meeting.id);
       const linkNote = nextAccountId === previousAccountId ? '' : previousAccountId === null ? ' (compte invité)' : nextAccountId === null ? ' (compte délié)' : ' (compte changé)';
-      this.record(c, 'participant_updated', `Participant modifié : ${name}${linkNote}`, {
+      // Mandat D-288, suites-cr (D-310 Q6) : l'adresse n'est jamais écrite au journal ; seul son changement est dit.
+      const emailNote = email === previousEmail ? '' : email === null ? ' (adresse retirée)' : previousEmail === null ? ' (adresse ajoutée)' : ' (adresse modifiée)';
+      this.record(c, 'participant_updated', `Participant modifié : ${name}${linkNote}${emailNote}`, {
         participantId: row.id,
         attendance,
         accountId: nextAccountId,
         ...(previousAccountId !== null && previousAccountId !== nextAccountId ? { withdrawnAccountId: previousAccountId } : {}),
+        ...(email !== previousEmail ? { emailChanged: true } : {}),
       });
       return toParticipant(this.participantRow(row.id));
     });
@@ -1548,6 +1575,84 @@ export class MeetingService {
     return out;
   }
 
+  /**
+   * Mandat D-288, suites-cr (D-310 Q7) : éléments de l'ordre du jour passés à un état de catégorie « terminé » **pendant la
+   * réunion**, lus de l'historique : changement d'état le jour de la réunion (date locale du poste ; toute date si la réunion
+   * n'en a pas), postérieur à l'inscription du point, la réunion n'étant pas close à ce moment-là ; s'il tombe aussi dans la
+   * fenêtre d'une autre réunion où l'élément est inscrit, rattaché par le journal de séance, sinon écarté. L'ordre est celui des heures
+   * d'origine des événements (`at`, identiques sur chaque poste après rejeu), jamais le rang local. Le dernier changement
+   * d'état de cette fenêtre compte ; un élément illisible pour ce compte est ignoré.
+   */
+  private agendaLifts(c: MeetingContext): AgendaLift[] {
+    const points = this.s.db.all<{ id: string; item_id: string | null; created_at: string }>(
+      'SELECT id, item_id, created_at FROM meeting_agenda WHERE meeting_id = ? AND item_id IS NOT NULL ORDER BY position',
+      c.meeting.id,
+    );
+    if (!points.length) return [];
+    const transitions = (entityId: string) =>
+      this.s.db.all<{ seq: number; at: string; changes: string }>("SELECT seq, at, changes FROM events WHERE entity_id = ? AND action = 'transitioned' ORDER BY seq", entityId).map((e) => {
+        const to = parseJson<{ field: string; after?: unknown }[]>(e.changes, []).find((ch) => ch.field === 'state')?.after;
+        return { seq: Number(e.seq), at: e.at, to: typeof to === 'string' ? to : null };
+      });
+    type Move = ReturnType<typeof transitions>[number];
+    const before = (a: Move, b: Move) => a.at < b.at || (a.at === b.at && a.seq < b.seq);
+    // Fenêtre « pendant la réunion » d'une réunion : son jour, après l'inscription du point, la réunion n'étant pas close.
+    const windowOf = (meeting: Item, inscribedAt: string): ((move: Move) => boolean) => {
+      const moves = transitions(meeting.id);
+      const initial = findWorkflow(c.def, meeting.typeKey)?.initial ?? null;
+      const day = meetingDate(c.def, meeting);
+      return (move) => {
+        if (move.at <= inscribedAt || (day !== null && toIsoDate(new Date(move.at)) !== day)) return false;
+        const state = moves.filter((m) => before(m, move) && m.to !== null).at(-1)?.to ?? initial;
+        const category = state === null ? null : stateCategory(c.def, meeting.typeKey, state);
+        return category !== 'done' && category !== 'cancelled';
+      };
+    };
+    const inThisMeeting = (move: Move, itemId: string): boolean => {
+      // Relance 1 : l'élément est aussi inscrit à une autre réunion dont la fenêtre contient ce changement (deux comités le même
+      // jour) : la levée n'est rattachée à cette réunion que si sa séance était la dernière tenue sur ce poste à ce moment-là
+      // (journal de séance, même jour). Dans le doute, aucune ligne.
+      const others = this.s.db.all<{ meeting_id: string; created_at: string }>('SELECT meeting_id, created_at FROM meeting_agenda WHERE item_id = ? AND meeting_id <> ?', itemId, c.meeting.id);
+      const rival = others.some((o) => {
+        const m = this.safeItem(o.meeting_id);
+        return !!m && !m.deletedAt && windowOf(m, o.created_at)(move);
+      });
+      if (!rival) return true;
+      const session = this.s.db.get<{ meeting_id: string; at: string }>('SELECT meeting_id, at FROM meeting_session_log WHERE at <= ? ORDER BY at DESC, seq DESC LIMIT 1', move.at);
+      return session?.meeting_id === c.meeting.id && toIsoDate(new Date(session.at)) === toIsoDate(new Date(move.at));
+    };
+    const out: AgendaLift[] = [];
+    for (const point of points) {
+      const item = this.safeItem(point.item_id!);
+      if (!item || item.deletedAt) continue;
+      const during = windowOf(c.meeting, point.created_at);
+      const last = transitions(item.id).filter(during).at(-1);
+      if (!last?.to || stateCategory(c.def, item.typeKey, last.to) !== 'done' || !inThisMeeting(last, item.id)) continue;
+      const wf = findWorkflow(c.def, item.typeKey);
+      out.push({
+        agendaId: point.id,
+        itemId: item.id,
+        ref: item.ref,
+        typeLabel: findType(c.def, item.typeKey)?.label ?? item.typeKey,
+        title: item.title,
+        state: last.to,
+        stateLabel: wf?.states.find((st) => st.key === last.to)?.label ?? last.to,
+        on: toIsoDate(new Date(last.at)),
+      });
+    }
+    return out;
+  }
+
+  /**
+   * Mandat D-288, suites-cr (D-310 Q8) : texte des sections « éléments » gardé par le compte rendu, par clé (relevé à la
+   * version 1, ou repris à la demande en régénérant) ; `null` avant la première publication.
+   */
+  private dayItems(meetingId: string): Map<string, string> | null {
+    const raw = this.s.db.get<{ day_items: string | null }>('SELECT day_items FROM meeting_minutes_drafts WHERE meeting_id = ?', meetingId)?.day_items;
+    if (!raw) return null;
+    return new Map(parseJson<{ key: string; body: string }[]>(raw, []).map((x) => [x.key, x.body]));
+  }
+
   /** Données de la réunion dont le brouillon est tiré : source unique de la génération et de l'empreinte. */
   private minutesInput(c: MeetingContext, meetingType: MeetingTypeConfig, generalNotes: string): MinutesInput {
     const meetingId = c.meeting.id;
@@ -1564,6 +1669,8 @@ export class MeetingService {
       const item = p.resultItemId ? this.safeItem(p.resultItemId) : null;
       if (item) resultItems.set(item.id, item);
     }
+    const lifts = this.agendaLifts(c);
+    const dayItems = this.dayItems(meetingId);
     return {
       method: c.def,
       meetingType,
@@ -1583,6 +1690,9 @@ export class MeetingService {
         : {}),
       // Mandat D-288, ti-invitation (TI-5) : séance tenue dans l'outil d'un tiers → mention « sans source orale » sans texte parlé.
       ...(this.details(meetingId)?.modality === 'remote' ? { withoutSpokenSource: true } : {}),
+      // Mandat D-288, suites-cr : levées pendant la réunion (Q7), état du jour gardé après la version 1 (Q8).
+      ...(lifts.length ? { lifts } : {}),
+      ...(dayItems?.size ? { dayItems } : {}),
     };
   }
 
@@ -1852,7 +1962,28 @@ export class MeetingService {
   /** Brouillon avec l'indicateur « données modifiées depuis la génération » pour l'écran. */
   private draftWithFreshness(c: MeetingContext, meetingId: string): MinutesDraft | null {
     const draft = this.draft(meetingId);
-    return draft ? { ...draft, sourceChanged: this.draftSourceChanged(c, draft) } : null;
+    if (!draft) return null;
+    const dayState = this.dayState(c, meetingId);
+    return { ...draft, sourceChanged: this.draftSourceChanged(c, draft), ...(dayState ? { dayState } : {}) };
+  }
+
+  /**
+   * Mandat D-288, suites-cr (D-310 Q8) : état des éléments liés gardé depuis la version 1, et ce qui a changé depuis, en mots.
+   * `null` avant la première publication.
+   */
+  private dayState(c: MeetingContext, meetingId: string): MinutesDayState | null {
+    const kept = this.s.db.get<{ day_items: string | null; day_items_at: string | null }>('SELECT day_items, day_items_at FROM meeting_minutes_drafts WHERE meeting_id = ?', meetingId);
+    if (!kept?.day_items || !kept.day_items_at) return null;
+    const v1 = this.s.db.get<{ published_at: string }>('SELECT published_at FROM meeting_minutes WHERE meeting_id = ? AND version = 1', meetingId);
+    const input = this.minutesInput(c, this.meetingTypeFor(c), this.details(meetingId)?.general_notes ?? '');
+    const known = new Map<string, Item>();
+    for (const items of input.sectionItems?.values() ?? []) for (const i of items) known.set(i.ref, i);
+    const changes = dayStateChanges(input, (ref) => {
+      const item = known.get(ref);
+      if (!item) return null;
+      return { title: item.title, state: findWorkflow(c.def, item.typeKey)?.states.find((st) => st.key === item.state)?.label ?? item.state };
+    });
+    return { since: kept.day_items_at, retaken: v1?.published_at !== kept.day_items_at, changes };
   }
 
   /** Brouillon périmé : les données de la réunion ont changé depuis sa génération (`false` sans empreinte : brouillon ancien). */
@@ -1930,11 +2061,17 @@ export class MeetingService {
       }
       const details = this.ensureDetails(c);
       const meetingType = this.meetingTypeFor(c);
-      const input = this.minutesInput(c, meetingType, details.general_notes);
+      // Mandat D-288, suites-cr (relance 1) : « Reprendre l'état d'aujourd'hui » : la génération lit l'état actuel des éléments
+      // liés, qui devient l'état gardé (sans effet avant la première publication).
+      const today = params.todayState === true && this.dayItems(meetingId) !== null;
+      const kept = this.minutesInput(c, meetingType, details.general_notes);
+      const input: MinutesInput = today ? { ...kept, dayItems: undefined } : kept;
       const spoken = spokenClassification(input);
       const fingerprint = fingerprintMinutesSource(input, sha256);
       const existing = this.draft(meetingId);
-      const how = input.mode === 'transcription' && spoken ? ' — texte parlé repris par point' : input.mode === 'ia' ? ' — section de résumé par une IA, vide' : '';
+      const how =
+        (input.mode === 'transcription' && spoken ? ' — texte parlé repris par point' : input.mode === 'ia' ? ' — section de résumé par une IA, vide' : '') +
+        (today ? ' — état des éléments liés repris à aujourd’hui' : '');
       // Mandat D-288, anon-v2 : intervenants gardés avec le brouillon (union), écrits après le brouillon, dans la même transaction.
       // Rejeu reçu (`replaySource === 'received'`) : jamais recalculés — le poste qui reçoit garde sa valeur (limite écrite).
       const previousSpeakers = this.s.db.get<{ speakers: string | null }>('SELECT speakers FROM meeting_minutes_drafts WHERE meeting_id = ?', meetingId)?.speakers ?? null;
@@ -1950,7 +2087,9 @@ export class MeetingService {
       if (replayed && params.mergedSections !== undefined) {
         const replayedDraft = this.replayGeneratedMinutes(c, params, meetingType, fingerprint, existing, how, input.mode ?? 'notes', spoken !== null);
         keepSpeakers();
-        return replayedDraft;
+        if (!today) return replayedDraft;
+        this.retakeDayItems(c, meetingId);
+        return this.draft(meetingId)!;
       }
       const tooLong = spoken ? spokenTooLong(spoken.characters) : null;
       if (tooLong) throw new PosError('VALIDATION', tooLong);
@@ -1976,14 +2115,21 @@ export class MeetingService {
       this.writeDraftedChoice(meetingId, input.mode ?? 'notes', spoken !== null, sections, generated);
       const draft = this.writeGeneratedMinutes(c, existing, meetingType, sections, generated, fingerprint);
       keepSpeakers();
+      if (today) this.retakeDayItems(c, meetingId);
       // Transport : texte retenu, nouvelle base et révision de départ, posés tels quels au rejeu.
       params.mergedSections = sections.map((x) => ({ ...x }));
       params.generatedSections = generated.map((x) => ({ ...x }));
       if (existing) params.expectedRev = existing.rev;
       else delete params.expectedRev;
       this.recordGeneration(c, meetingType, how, regeneration);
-      return withRegeneration(draft, regeneration);
+      return withRegeneration(today ? this.draft(meetingId)! : draft, regeneration);
     });
+  }
+
+  /** « Reprendre l'état d'aujourd'hui » : l'état gardé devient celui de la génération qui vient d'être écrite (base transportée). */
+  private retakeDayItems(c: MeetingContext, meetingId: string): void {
+    const dayItems = this.dayItemsOfDraft(meetingId, this.draft(meetingId)!);
+    if (dayItems) this.keepDayItems(c, meetingId, dayItems, this.s.now());
   }
 
   /**
@@ -2295,6 +2441,10 @@ export class MeetingService {
       const version = (last?.version ?? 0) + 1;
       // Mandat D-288, anon-v2 : la version publiée recopie les intervenants gardés avec le brouillon (export anonymisé).
       const speakers = this.s.db.get<{ speakers: string | null }>('SELECT speakers FROM meeting_minutes_drafts WHERE meeting_id = ?', meetingId)?.speakers ?? null;
+      // Mandat D-288, suites-cr (D-310 Q8) : à la version 1, l'état du jour des sections « éléments » est relevé du texte de la
+      // dernière génération (brouillon répliqué, jamais recalculé au rejeu ; le brouillon est à jour : contrôle ci-dessus).
+      const dayItems = version === 1 ? this.dayItemsOfDraft(meetingId, draft) : null;
+      const publishedAt = this.s.now();
       this.s.db.run(
         'INSERT INTO meeting_minutes (id, meeting_id, version, meeting_type, sections, published_at, published_by, reason, checksum, speakers) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         id,
@@ -2302,15 +2452,37 @@ export class MeetingService {
         version,
         draft.meetingType,
         JSON.stringify(draft.sections),
-        this.s.now(),
+        publishedAt,
         this.s.actor.name,
         motive,
         checksumOf(draft.sections),
         speakers,
       );
+      if (dayItems) this.keepDayItems(c, meetingId, dayItems, publishedAt);
       this.record(c, 'minutes_published', `Compte rendu publié (version ${version})${motive ? ` — ${motive}` : ''}`, { version, minutesId: id });
       return toVersion(this.s.db.get<MinutesRow>('SELECT * FROM meeting_minutes WHERE id = ?', id)!);
     });
+  }
+
+  /**
+   * Mandat D-288, suites-cr (D-310 Q8) : pose l'état gardé par le compte rendu, puis relève à nouveau l'empreinte du brouillon
+   * (à jour) : l'état gardé remplace l'état actuel dans la source, sans quoi le brouillon serait aussitôt dit « modifié ».
+   */
+  private keepDayItems(c: MeetingContext, meetingId: string, dayItems: string, at: string): void {
+    this.s.db.run('UPDATE meeting_minutes_drafts SET day_items = ?, day_items_at = ? WHERE meeting_id = ?', dayItems, at, meetingId);
+    if (!this.draft(meetingId)?.sourceFingerprint) return;
+    const input = this.minutesInput(c, this.meetingTypeFor(c), this.details(meetingId)?.general_notes ?? '');
+    this.s.db.run('UPDATE meeting_minutes_drafts SET source_fingerprint = ? WHERE meeting_id = ?', fingerprintMinutesSource(input, sha256), meetingId);
+  }
+
+  /**
+   * Sections « éléments » du brouillon telles que générées (texte de la dernière génération, sinon texte du brouillon pour un
+   * brouillon ancien), en JSON `[{ key, body }]` ; `null` si le type de réunion n'en a pas.
+   */
+  private dayItemsOfDraft(meetingId: string, draft: MinutesDraft): string | null {
+    const generated = this.generatedBase(meetingId) ?? draft.sections;
+    const items = generated.filter((x) => x.kind === 'items').map((x) => ({ key: x.key, body: x.body }));
+    return items.length ? JSON.stringify(items) : null;
   }
 
   /* ------------------------------------------------------------ Invités et copies (R-48, lot L4) */
