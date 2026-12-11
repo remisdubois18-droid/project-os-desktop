@@ -29,6 +29,10 @@ export interface SimulatedRelay {
   relayDenied: string[];
   /** Coupe la liaison dès la commande `AUTH`. */
   cutOnAuth: boolean;
+  /** Refuse `MAIL FROM` en citant la dernière ligne d'identification reçue (serveur bavard : masquage à prouver). */
+  echoAuthOnMail: boolean;
+  /** Adresses refusées pour une autre cause que le relais (550 5.1.1 boîte inconnue). */
+  unknown: string[];
   /** Commandes reçues (identification masquée : « AUTH … *** »). */
   log: string[];
   /** Lignes d'identification brutes reçues (pour vérifier ce qui a circulé, jamais affiché). */
@@ -39,12 +43,14 @@ export interface SimulatedRelay {
 
 export async function startSimulatedRelay(): Promise<SimulatedRelay> {
   const state: Omit<SimulatedRelay, 'port' | 'tlsPort' | 'close'> = {
-    user: 'relais-projet',
+    user: 'relais-projet-a',
     password: 'Qx7-fictif-9wz-42',
     mechanisms: ['LOGIN'],
     open: false,
     relayDenied: [],
     cutOnAuth: false,
+    echoAuthOnMail: false,
+    unknown: [],
     log: [],
     authLines: [],
     received: [],
@@ -120,6 +126,10 @@ export async function startSimulatedRelay(): Promise<SimulatedRelay> {
           const auth = !state.open && state.mechanisms.length ? `250-AUTH ${state.mechanisms.join(' ')}\r\n` : '';
           sock.write(`250-relais.simule\r\n${auth}250 8BITMIME\r\n`);
         } else if (u.startsWith('MAIL FROM:')) {
+          if (state.echoAuthOnMail) {
+            sock.write(`550 5.7.0 refusé après identification ${state.authLines.at(-1) ?? ''}\r\n`);
+            continue;
+          }
           if (!state.open && !authed) {
             sock.write('530 5.7.0 identification requise\r\n');
             continue;
@@ -129,6 +139,10 @@ export async function startSimulatedRelay(): Promise<SimulatedRelay> {
           sock.write('250 OK\r\n');
         } else if (u.startsWith('RCPT TO:')) {
           const a = /<([^>]*)>/.exec(l)?.[1] ?? '';
+          if (state.unknown.includes(a)) {
+            sock.write('550 5.1.1 boîte inconnue\r\n');
+            continue;
+          }
           if (state.relayDenied.includes(a)) {
             sock.write('550 5.7.1 Relaying denied\r\n');
             continue;

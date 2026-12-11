@@ -39,7 +39,10 @@ describe('version du compte rendu lue dans le nom de la pièce', () => {
   it('lit `-v<n>` en fin de nom (Word, page web) ; rien sinon', () => {
     expect(minutesVersionOf('CR-R-1-v3.docx')).toBe(3);
     expect(minutesVersionOf('CR-R-v2-12-v10.html')).toBe(10);
+    // Nom avec un modèle (`CR-<réf>-v<n>-<modèle>-m<k>-<empreinte>.<ext>`).
+    expect(minutesVersionOf('CR-R-1-v4-Charte-v2-m3-ab12cd.pdf')).toBe(4);
     expect(minutesVersionOf('rapport.docx')).toBeNull();
+    expect(minutesVersionOf('rapport-v2.docx')).toBeNull();
     expect(minutesVersionOf(null)).toBeNull();
     expect(minutesVersionOf(undefined)).toBeNull();
   });
