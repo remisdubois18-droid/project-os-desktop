@@ -105,6 +105,16 @@ Retenu :
 Non retenu : borne `REPORT_DECK_IMAGES_MAX` recopiée dans le contrat (le contrat n'importe pas l'écrivain ; l'essai d'égalité
 existe). Écrits ci-dessous : méthode actuelle appliquée au cliché, notes répétées sur les suites, préparation de réunion sans les choix.
 
+## Relance 1 (relecture de la coordination, moment C)
+
+- En-tête de `deck-build.ts` : l'exception au « paquet d'avant » (forme du titre, masque, mise en page) et la mise en page « Titre seul »
+  (`titleOnly`) sont écrites.
+- `photoImage` (`ReportsTab.tsx`) : comme `prepareWhiteboardImage`, le résultat ré-encodé doit garder le type reçu et les dimensions
+  dessinées, sinon il est refusé (« l’image n’a pas pu être lue par ce poste »).
+- Vérifié : `npm run typecheck` code 0, `lint:boundaries` conforme, unitaire `mandat-b3-notes` et `bao-7-diaporama` 37 réussis, e2e
+  `mandat-b3-notes` réussi sur le produit reconstruit.
+- Le correctif de `tests/e2e/mandat-deck-doc-g.spec.ts` et la ligne de `CONTRACTS.md` § 8 sont posés par la coordination.
+
 ## Choix de la session, à confirmer
 
 1. **Frise en formes natives** (ligne, losanges, textes) et non en image : modifiable dans PowerPoint et dans Project OS, lue comme du

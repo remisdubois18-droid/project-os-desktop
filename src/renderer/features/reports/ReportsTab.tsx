@@ -499,7 +499,7 @@ const JPEG_QUALITY = 0.9;
 const UNREADABLE = 'l’image n’a pas pu être lue par ce poste (fichier abîmé ou format non reconnu).';
 
 /** Dessine une source décodée sur un canevas à la taille donnée et la ré-encode (aucune métadonnée), puis la règle du tableau blanc. */
-async function encodeImage(source: CanvasImageSource, width: number, height: number, mime: 'image/png' | 'image/jpeg'): Promise<{ ok: true; data: string } | { ok: false; problem: string }> {
+async function encodeImage(source: CanvasImageSource, width: number, height: number, mime: 'image/png' | 'image/jpeg'): Promise<{ ok: true; data: string; mime: string; width: number; height: number } | { ok: false; problem: string }> {
   const canvas = globalThis.document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
@@ -515,7 +515,7 @@ async function encodeImage(source: CanvasImageSource, width: number, height: num
   const raw = new Uint8Array(await blob.arrayBuffer());
   const bytes = mime === 'image/jpeg' ? stripJpegColorProfile(raw) : raw;
   const stored = inspectWhiteboardImage(bytes, 'stored');
-  return stored.ok ? { ok: true, data: whiteboardImageBase64(bytes) } : { ok: false, problem: `après ré-encodage, ${stored.problem}` };
+  return stored.ok ? { ok: true, data: whiteboardImageBase64(bytes), mime: stored.mime, width: stored.width, height: stored.height } : { ok: false, problem: `après ré-encodage, ${stored.problem}` };
 }
 
 const fit = (w: number, h: number, max: number) => {
@@ -554,7 +554,11 @@ export async function photoImage(file: { size: number; arrayBuffer(): Promise<Ar
   }
   try {
     const size = fit(bitmap.width, bitmap.height, DECK_IMAGE_SIDE);
-    return await encodeImage(bitmap, size.width, size.height, entry.mime);
+    const encoded = await encodeImage(bitmap, size.width, size.height, entry.mime);
+    if (!encoded.ok) return encoded;
+    // Comme `prepareWhiteboardImage` : le résultat garde le type reçu et les dimensions dessinées, sinon il n'est pas admis.
+    if (encoded.mime !== entry.mime || encoded.width !== size.width || encoded.height !== size.height) return { ok: false, problem: UNREADABLE };
+    return { ok: true, data: encoded.data };
   } finally {
     bitmap.close();
   }
