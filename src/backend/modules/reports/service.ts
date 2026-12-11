@@ -243,6 +243,8 @@ const deckDiffused = (r: Pick<Row, 'annex'>) => (storedAnnex(r)?.editions ?? [])
 const deckJson = (d: ReportDeckOptions | null) => (d === null ? null : JSON.stringify(reportDeckOptionsSchema.unwrap().parse(d)));
 
 const ORDER = 'ORDER BY report_date DESC, created_at DESC, id DESC';
+/** Colonnes d'une liste de points : toutes sauf les choix du diaporama (`deck`, rendue `NULL`). */
+const LIST_COLUMNS = 'id, project_id, report_date, weather, weather_note, snapshot, baseline_id, budget, annex, NULL AS deck, created_at, created_by, updated_at, updated_by, rev';
 
 /**
  * Documents des éditions diffusées de tous les points du projet, lus dans les annexes (tranche l3-5) : une annexe illisible n'en donne
@@ -385,7 +387,8 @@ export class ReportService {
   }
 
   private rows(projectId: string): Row[] {
-    return this.s.db.all<Row>(`SELECT * FROM progress_reports WHERE project_id = ? ${ORDER}`, projectId);
+    // Tranche b3-editeur : les choix du diaporama (images comprises, plusieurs Mio) ne sont lus que pour un point (`row`), jamais en liste.
+    return this.s.db.all<Row>(`SELECT ${LIST_COLUMNS} FROM progress_reports WHERE project_id = ? ${ORDER}`, projectId);
   }
 
   private async full(r: Row): Promise<ProgressReport> {
@@ -401,7 +404,7 @@ export class ReportService {
       ...(await this.pointValues(project, r, { ids: readable, scope: reader.scope })),
       ...this.annexOf(r, readable),
       // Tranche b3-editeur : choix du diaporama gardés, et figés par une diffusion en diaporama.
-      ...(storedDeck(r) ? { deck: storedDeck(r)! } : {}),
+      ...this.deckOf(r),
       ...(deckDiffused(r) ? { deckFrozen: true as const } : {}),
     };
   }
@@ -413,6 +416,19 @@ export class ReportService {
   private annexOf(r: Row, readable: ReadonlySet<string>): { annex?: ReportAnnex } {
     const stored = storedAnnex(r);
     return stored ? { annex: readableAnnex(stored, readable, this.readsEachItem(r.project_id, true)) } : {};
+  }
+
+  /**
+   * Choix du diaporama gardés (tranche b3-editeur), rendus seulement au lecteur qui lit tout le projet et ses totaux de budget (les
+   * images peuvent porter le graphique du budget, les notes du chef de projet citer n'importe quel élément) ; autrement : rien.
+   */
+  private deckOf(r: Row): { deck?: ReportDeckOptions } {
+    const deck = this.readsWholeDeck(r.project_id) ? storedDeck(r) : null;
+    return deck ? { deck } : {};
+  }
+
+  private readsWholeDeck(projectId: string): boolean {
+    return this.readsEachItem(projectId, true) && this.readsStoredBudget(projectId);
   }
 
   /** Sections du rapport que le compte de l'appel lit (décisions à blanc, sans trace) : celles que l'écran enverrait. */
@@ -695,7 +711,7 @@ export class ReportService {
     // décisions figées du point reliées à leurs objets (L2bis-B9) ; indicateurs de comité et pièces du point.
     // Tranche b3-notes : notes de l'orateur, frise des jalons du cliché (réduit au lecteur) et images ; tout refus avant l'écriture.
     // Tranche b3-editeur : sans choix envoyés, ceux gardés avec le point (aucun : le diaporama d'avant).
-    const choices = p.deck ?? storedDeck(r) ?? undefined;
+    const choices = p.deck ?? (this.readsWholeDeck(project.id) ? storedDeck(r) : null) ?? undefined;
     const slides = reportDeckSlides({ projectLabel, reportDate: r.report_date, context, ...pointDeckInput(frozen, snapshot, indicators, annex), ...deckChoices(choices, () => pointMilestones(this.s.projects.methodOf(project), snapshot)) });
     return this.written(target, packageBytes(buildDeckParts(slides)), 'Le diaporama n’a pas pu être écrit à cet emplacement.');
   }
