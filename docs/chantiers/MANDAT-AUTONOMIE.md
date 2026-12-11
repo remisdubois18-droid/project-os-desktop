@@ -117,6 +117,14 @@
   - **x-e** : `library-deliverables.ts`, `DocumentsTab.tsx`, `NewProjectWizard.tsx` (insertion), guide 04, essais `mandat-x-e*`.
   - **x-b4** : `shared-documents-diagnostic.ts`, `workspace/manager.ts` (l. 280-300), contrat `backup.ts` (ajout seul), `backup/index.ts`, `RestoreDiagnostic.tsx`, `RestoreBackupDialog.tsx`, guide 02, essais `mandat-x-b4*`.
   - **atelier** : `surveys/{SummaryView,MeetingSurveysPanel}.tsx`, `ProposalDialog.tsx` (prop facultative), essais `mandat-atelier*`.
+- **Vague 9, ajouts en cours de vague (D-309 ; CH-377, CH-378)** : **atelier-exigence** (`types.ts` ajout seul, `MeetingView.tsx`, `SessionPanel.tsx`, sondages, `ProposalDialog.tsx`, `createProposal`, deux méthodes fournies en place) ; **word-langue** (`wordml.ts`, `wordml-build.ts`).
+- **Vague 10 (D-292 ; CH-379 à CH-384)** — même règle (fils du projet, `consignes/COMMUN.md` § 6), partie de la tête du mandat après l'intégration de la vague 9 :
+  - **x-t-essais** : essais `mandat-x-t-*` ; code seulement après un rouge (`roadmap.ts`, `snapshot.ts`).
+  - **s06-versions** : `core/imports/plan.ts`, `imports/service.ts`, `documents/service.ts` (`importVersion` seulement), écran du plan d'import, guide 10.
+  - **doc-h2** : `native-merge.ts`, `NativeMergePanel.tsx`, `DocumentView.tsx`, contrat `documents.ts` (ajout seul), `documents/service.ts` (méthode de fusion), droits de sa méthode, guide 08.
+  - **rd-0e** : `media-gate.ts`, `main.ts` (médias), `MeetingRecordingPanel.tsx`, `capture-lifecycle.ts`, `MeetingPreparationChecks.tsx`, contrat `recordings.ts` (ajout seul), `recordings/service.ts` (capture), guide 09.
+  - **envois** : contrat `connectors.ts` (ajout seul), `mail-service.ts`, `mail-wire.ts`, `connectors/migrations.ts`, `MinutesMailPanel.tsx`, `MicrosoftMeetingPanel.tsx`, `MailPanel.tsx`, `ConnectionForm.tsx`, `send-by-mail/`, `send-choice.ts`, `MeetingView.tsx` (insertion), guide 12.
+  - **b3-notes** : `deck-build.ts`, `drawingml.ts`, `core/reports/deck.ts`, `reports/service.ts`, contrat `reports.ts` (ajout seul), `ReportsTab.tsx`.
 - `docs/CONTRACTS.md` § 8 : écrit par la coordination à chaque changement de contrat.
 
 ## Journal
