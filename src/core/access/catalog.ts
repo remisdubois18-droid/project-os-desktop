@@ -464,6 +464,9 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'documents.readNative': r('Lire un document en blocs, une présentation ou un classeur (édition dans Project OS)', 'documents', item('documentId')),
   'documents.saveNativeVersion': w('Enregistrer une version modifiée dans Project OS (Word, PowerPoint, Excel)', 'documents', item('documentId')),
   'documents.exportNative': r('Exporter un document sans programme tiers (copie à l’identique de tout format, ou PDF)', 'documents', item('documentId')),
+  // MANDAT-AUTONOMIE, Doc-F (D-288, relance 1) : relevé de préservation et fichier d'origine gardé (lectures).
+  'documents.versionChanges': r('Voir ce qui a changé d’une version à l’autre (relevé partie par partie)', 'documents', item('documentId')),
+  'documents.exportOriginal': r('Exporter le fichier d’origine d’une version convertie (à l’identique)', 'documents', item('documentId')),
   'documents.listDiagrams': r('Lister les schémas', 'documents', project()),
   'documents.exportDiagram': r('Exporter un schéma (SVG, Visio, PDF)', 'documents', item('documentId')),
   'documents.exportDiagramPng': r('Exporter un schéma en image PNG', 'documents', item('documentId')),
