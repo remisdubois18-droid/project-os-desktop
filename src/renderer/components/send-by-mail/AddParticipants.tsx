@@ -21,15 +21,14 @@ export function AddParticipants(props: { projectId: string; meetingId: string; v
   const add = () => {
     const r = addParticipantAddresses(props.value, participants);
     props.onChange(r.text);
-    setNotice(null);
-    setTimeout(() => setNotice(participantsAddedMessage(r, participants.length)), 50);
+    setNotice(participantsAddedMessage(r, participants.length));
   };
   return (
     <div className="send-mail-participants">
       <Button size="sm" disabled={props.disabled === true} onClick={add} data-add-participants>
         Ajouter les participants
       </Button>
-      {/* Zone d'annonce permanente : le message est lu à chaque geste, même identique au précédent. */}
+      {/* Zone d'annonce permanente (présente avant le premier message, pour qu'il soit annoncé). */}
       <p role="status" className="small" data-add-participants-notice>
         {notice}
       </p>

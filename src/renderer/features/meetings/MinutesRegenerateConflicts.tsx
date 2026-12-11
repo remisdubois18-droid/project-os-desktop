@@ -71,6 +71,7 @@ export function MinutesRegenerateButton({
   onConfirm,
   onCancel,
   buttonRef,
+  today,
 }: {
   unsaved: boolean;
   hasBase: boolean;
@@ -80,6 +81,11 @@ export function MinutesRegenerateButton({
   onConfirm: () => void;
   onCancel: () => void;
   buttonRef?: Ref<HTMLButtonElement> | undefined;
+  /**
+   * Mandat D-288, suites-cr (relance 1) : présent après la première publication, le compte rendu gardant l'état du jour de la
+   * réunion : case « Reprendre l'état d'aujourd'hui », décochée par défaut.
+   */
+  today?: { checked: boolean; onChange: (checked: boolean) => void } | undefined;
 }) {
   if (!confirming) {
     return (
@@ -108,6 +114,12 @@ export function MinutesRegenerateButton({
   return (
     <span className="meetings-confirm" role="alert" data-regenerate-confirm={hasBase ? 'base' : 'ancien'}>
       {regenerateConfirmText(hasBase)}{' '}
+      {today && (
+        <label className="small meetings-regen-today">
+          <input type="checkbox" checked={today.checked} onChange={(e) => today.onChange(e.target.checked)} data-regenerate-today="" /> Reprendre l’état d’aujourd’hui des éléments liés
+          (sinon le compte rendu garde celui du jour de la réunion)
+        </label>
+      )}{' '}
       <Button size="sm" variant={hasBase ? 'primary' : 'danger'} disabled={busy} onClick={onConfirm}>
         Confirmer la régénération
       </Button>{' '}

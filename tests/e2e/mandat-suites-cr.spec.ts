@@ -314,6 +314,13 @@ test('suites du compte rendu : adresse facultative et « Ajouter les participant
     expect(relay.received[0]!.to).toEqual(['direction@exemple.test', 'marie.martin@exemple.test']);
     await shot(page, 'mandat-suites-cr-04-envoi', { hideNotifications: true });
 
+    // Relance 1 : choix explicite « Reprendre l'état d'aujourd'hui » en régénérant ; RS-1 sort des « Réserves ouvertes ».
+    await m.getByRole('button', { name: 'Régénérer à partir de la réunion' }).click();
+    await m.getByLabel(/Reprendre l’état d’aujourd’hui des éléments liés/).check();
+    await m.getByRole('button', { name: 'Confirmer la régénération' }).click();
+    await expect(m.getByLabel('Réserves ouvertes')).toHaveValue('Aucun élément.');
+    await expect(m.locator('[data-day-state="same"]')).toContainText('repris à votre demande');
+
     // Journal de la réunion : jamais l'adresse d'un participant en clair (la trace d'envoi garde ses destinataires, règle des envois).
     const journal = JSON.stringify(
       (

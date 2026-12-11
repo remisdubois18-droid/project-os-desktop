@@ -2,7 +2,7 @@
 
 - Branche `claude/project-thread-1ts7bw` (branche désignée par la session du fil, COMMUN § 6), base
   `8d48dfaa6` (`claude/mandat-autonomie-cp`). Registre : CH-392. Tranche parallèle : x-c-titre (CH-393), fichiers disjoints.
-- Statut : **livré sur la branche, non intégré**. « Terminé » attend l'intégration et la vérification sur le produit assemblé.
+- Statut : **livré sur la branche, non intégré** ; relance 1 (moment C) traitée, voir « Relance 1 » en fin de note. « Terminé » attend l'intégration et la vérification sur le produit assemblé.
 - Données fictives dans tous les essais (Claire, Marie Martin, Directrice générale des services, relais SMTP simulé).
 - Niveau retenu : 2 (Opus, effort moyen) : règles métier et données sur plusieurs modules ; relecture par un agent Opus distinct.
 
@@ -24,18 +24,25 @@
    corrigée) se publie **sans régénération imposée** ; une régénération volontaire garde aussi cet état. Un encadré le dit : « Ce compte
    rendu garde l’état des éléments liés au jour de la réunion (relevé à la publication de la version 1, le …) : une correction ne le
    change pas. » puis « Rien n’a changé depuis. » ou la liste des changements, par exemple « RS-1 « Test hors ligne non fait » ne
-   figurerait plus aujourd’hui dans « Réserves ouvertes » (état actuel : Levée). ».
+   figurerait plus aujourd’hui dans « Réserves ouvertes » (état actuel : Levée). ». **Relance 1** : en régénérant, une case décochée
+   par défaut, **Reprendre l’état d’aujourd’hui des éléments liés (sinon le compte rendu garde celui du jour de la réunion)**, permet
+   de prendre l'état actuel, qui devient alors l'état gardé ; l'encadré dit « … repris à votre demande le … » et le journal
+   « Brouillon régénéré … — état des éléments liés repris à aujourd’hui ».
 
 ## Règles retenues (propositions de la tranche, à confirmer si besoin)
 
 - **« Pendant la réunion » (Q7)** : changement d'état **le jour de la réunion** (date locale du poste ; toute date si la réunion n'a pas
   de date), **après l'inscription** du point, la réunion **n'étant pas close** (ni tenue ni annulée) à ce moment-là ; dernier changement
-  d'état de cette fenêtre, vers un état de catégorie `done`. Ordre lu sur l'heure d'origine des événements (`at`, puis le rang à heure
+  d'état de cette fenêtre, vers un état de catégorie `done`. **Relance 1** : si ce changement tombe aussi dans la fenêtre d'une autre
+  réunion où l'élément est inscrit (deux comités le même jour), il n'est rattaché qu'à la réunion dont la séance était la dernière
+  tenue sur ce poste à ce moment-là, le même jour (journal de séance, `meeting_session_log`, propre au poste) ; sinon **aucune ligne**
+  (« dans le doute »). Ordre lu sur l'heure d'origine des événements (`at`, puis le rang à heure
   égale), jamais le rang local seul (relecture, point 4). Lu de l'historique (`events`), rien de stocké.
-- **« Jour de la réunion » (Q8)** : l'état relevé est celui de la **publication de la version 1** (texte de la dernière génération,
+- **« Jour de la réunion » (Q8)** : l'état relevé est celui de la **publication de la version 1** (ou de la reprise demandée) (texte de la dernière génération,
   à jour par construction puisque la publication refuse un brouillon périmé). **Limite** : un compte rendu publié pour la première fois
   après une levée faite à une réunion suivante reprend l'état de ce jour-là, pas celui de la réunion (relecture, point 3). Reconstituer
-  l'état à la date de la réunion depuis l'historique serait possible (titres, champs et états), plus lourd ; non fait.
+  l'état à la date de la réunion depuis l'historique serait possible (titres, champs et états), plus lourd ; non fait. Question
+  Q-SCR-1 posée au propriétaire par la coordination ; choix actuel gardé en attendant.
 - Après la version 1, l'empreinte de la source n'inclut plus l'état des objets des sections « éléments » ni les levées proposées
   (renommer ou supprimer l'élément levé ne force pas à régénérer). Les autres données (notes, participants, propositions, titres des
   points) rendent toujours le brouillon périmé, comme avant.
@@ -49,7 +56,9 @@
 | Q6 adresse facultative, jamais au journal, refus d'une adresse mal formée, n'entre pas dans le CR ni ne le périme | intégration `tests/integration/mandat-suites-cr.test.ts` (Q6, 2 essais) ; e2e `tests/e2e/mandat-suites-cr.spec.ts` |
 | Q6 « Ajouter les participants » | unitaire `tests/unit/mandat-suites-cr.test.ts` (2) ; e2e (destinataires, mots dits, second clic sans doublon, relais reçoit la V2 aux bonnes adresses) |
 | Q7 ligne proposée, modifiable, supprimable ; jour, inscription, clôture | intégration (5 essais Q7) ; e2e (levée depuis la liste, ligne à l'écran et dans la V1) ; tablettes B1 |
-| Q8 état du jour gardé, V2 sans régénérer, changement en mots | intégration (2 essais Q8) ; e2e ; tablettes B2 |
+| Q8 état du jour gardé, V2 et V3 sans régénérer, changement en mots, reprise explicite de l'état d'aujourd'hui | intégration (2 essais Q8, dont V3 et reprise puis V4) ; e2e (case « Reprendre l’état d’aujourd’hui ») ; tablettes B2 |
+| Relance 1 : levée et deux comités le même jour | intégration : séance de B tenue → ligne à B seule ; aucune séance → aucune ligne |
+| Relance 1 : export anonymisé réel | intégration : `backup.exportData` en clair (adresse présente) puis anonymisé (adresse et nom absents du fichier) |
 | B1 et B2 de tablettes-e2e | `tests/e2e/mandat-l2bis-tablettes.spec.ts` : l'annotation « constat » est remplacée par des attentes (ligne de levée dans le brouillon et dans la pièce envoyée de R-2 ; encadré « état du jour », pas de bandeau « Données modifiées », RS-1 dans la V2 envoyée du comité 1). **Constats B1 et B2 : attendu vérifié.** |
 
 Mutations (une à la fois, restaurées) : état du jour ignoré → Q8 rouge ; réunion close comptée « pendant » → 2 rouges ; empreinte non
@@ -60,15 +69,18 @@ rouge.
 
 - Contrat `src/core/contracts/api/meetings.ts`, **ajout seul** : `Participant.email` facultatif ; `PARTICIPANT_EMAIL_MAX`,
   `participantEmailSchema` ; paramètre facultatif `email` de `meetings.addParticipant` et `meetings.updateParticipant` (absent :
-  inchangée ; `null` : retirée) ; `MinutesDraft.dayState` facultatif et type `MinutesDayState` (`since`, `changes`).
+  inchangée ; `null` : retirée) ; `MinutesDraft.dayState` facultatif et type `MinutesDayState` (`since`, `retaken`, `changes`) ;
+  paramètre facultatif `todayState: true` de `meetings.generateMinutes` (relance 1).
 - Ligne proposée pour `docs/CONTRACTS.md` § 8 : « 2026-12-11 — mandat D-288, suites-cr (CH-392) : `meetings.ts`, ajout seul : adresse
   facultative d'un participant (`Participant.email`, `participantEmailSchema`, `email` dans `meetings.addParticipant` et
-  `meetings.updateParticipant`) ; état du jour gardé par le compte rendu (`MinutesDraft.dayState`, `MinutesDayState`). »
+  `meetings.updateParticipant`) ; état du jour gardé par le compte rendu (`MinutesDraft.dayState`, `MinutesDayState`) ; reprise de
+  l'état d'aujourd'hui en régénérant (`todayState` de `meetings.generateMinutes`). »
 - Migration **`meetings.0011_participant_email_day_items`** (ajout seul) : `meeting_participants.email` (NULL sans adresse, 3 à 254
-  caractères) ; `meeting_minutes.day_items` (JSON `[{ key, body }]` des sections « éléments » relevé à la version 1, NULL ailleurs ;
-  lu du brouillon répliqué, jamais recalculé au rejeu). Empreinte pour `tests/unit/migrations-frozen.test.ts` (liste `INTEGRATED`, à
-  poser par la coordination) :
-  `'meetings.0011_participant_email_day_items': '2ff75faad3f28a69811a71861b00d67164da89e0e7b9d525fc49c11d33aa9af6'`.
+  caractères) ; **relance 1** : l'état gardé passe de `meeting_minutes` (immuable : impossible à reprendre) au brouillon :
+  `meeting_minutes_drafts.day_items` (JSON `[{ key, body }]` des sections « éléments ») et `day_items_at` (moment du relevé), posés à la
+  version 1 et à la reprise demandée, NULL avant ; lus du texte de génération transporté, jamais recalculés au rejeu. Empreinte pour
+  `tests/unit/migrations-frozen.test.ts` (liste `INTEGRATED`, à poser par la coordination ; **remplace** celle de la première remise) :
+  `'meetings.0011_participant_email_day_items': 'ed7bcfcfc0435d30418b9b882a55a5384b638c594140925a7706307ada9b70d0'`.
 
 ## Export anonymisé, droits, journal
 
@@ -76,8 +88,9 @@ rouge.
   une ligne) ; table `meeting_participants` entrée à `INVENTAIRE` de `tests/integration/sav-anon-inventaire.test.ts` (id, meeting_id :
   identifiants ; position : nombre ; role : texte libre ; attendance : technique ; name et account_id déjà traités) et attente
   `treated('meeting_participants', 'email')`.
-- `meeting_minutes.day_items` : **texte libre** (lignes d'éléments : titres, champs choisis, qui peuvent porter un nom) ;
-  `meeting_minutes` n'est pas à l'inventaire colonne par colonne : la colonne passe par le remplacement général comme `sections`.
+- `meeting_minutes_drafts.day_items` : **texte libre** (lignes d'éléments : titres, champs choisis, qui peuvent porter un nom) ;
+  `day_items_at` : date. `meeting_minutes_drafts` n'est pas à l'inventaire colonne par colonne : ces colonnes passent par le
+  remplacement général comme `sections`.
 - Droits : l'adresse se lit par `meetings.get` et s'écrit par `addParticipant`/`updateParticipant` (droits des participants). Jamais
   remise à un invité (`guest.ts` reprend les participants champ par champ). Journal : seulement « (adresse ajoutée) », « (adresse
   modifiée) », « (adresse retirée) » et les drapeaux `withEmail`/`emailChanged`. Les paramètres d'opération (`sync_ops.params`) portent
@@ -87,7 +100,8 @@ rouge.
 ## Fichiers modifiés
 
 Attribués : `src/core/contracts/api/meetings.ts`, `src/backend/modules/meetings/migrations.ts`, `src/backend/modules/meetings/service.ts`,
-`src/core/meetings/minutes.ts`, `src/renderer/features/meetings/Participants.tsx`, `MinutesPanel.tsx`,
+`src/core/meetings/minutes.ts`, `src/renderer/features/meetings/Participants.tsx`, `MinutesPanel.tsx`, `MinutesRegenerateConflicts.tsx`
+(relance 1 : case de reprise),
 `src/renderer/components/send-by-mail/SendByMail.tsx`, `tests/e2e/mandat-l2bis-tablettes.spec.ts` (B1, B2), essais neufs `mandat-suites-cr*`.
 
 **Hors attribution, déclarés** (aucun ne touche x-c-titre) :
@@ -99,7 +113,7 @@ Attribués : `src/core/contracts/api/meetings.ts`, `src/backend/modules/meetings
   `src/renderer/components/send-by-mail/AddParticipants.tsx`.
 - Dans `mandat-l2bis-tablettes.spec.ts`, en plus de B1/B2 : la date de R-2 passe de « aujourd'hui + 7 » à « aujourd'hui » (la réunion
   est tenue le jour même dans l'essai ; la règle du jour de la réunion l'exige pour B1).
-- `MinutesRegenerateConflicts.tsx` et `MeetingSends.tsx` : non modifiés (inutile).
+- `MeetingSends.tsx` : non modifié (inutile).
 
 ## Commandes exécutées et résultats
 
@@ -139,3 +153,21 @@ hors attribution ; lecteur aux droits limités ; contrôle de l'export réel de 
 
 - Q-SCR-1 (limite) : faut-il reconstituer l'état « du jour de la réunion » depuis l'historique quand le compte rendu est publié pour la
   première fois après des changements ? Recommandation : non pour la V1 (publication rapide après la réunion, cas courant).
+
+## Relance 1 (moment C de la coordination, 2026-12-11)
+
+1. **Faux positif A/B** : corrigé (rattachement par le journal de séance, sinon aucune ligne) ; deux essais d'intégration ; mutation
+   « rattachement ignoré » → 2 rouges.
+2. **Reprendre l'état d'aujourd'hui** : fait (case à la régénération, `todayState`, état gardé déplacé au brouillon), dit en mots dans
+   l'encadré et au journal ; essai d'intégration (V4 publiée sans RS-1) et e2e ; mutation « reprise ignorée » → rouge.
+3. **V3** : essai (V3 garde l'état de la V1 ; l'état gardé et son moment ne changent pas).
+4. **Export anonymisé réel** : essai `backup.exportData` en clair puis anonymisé.
+5. `AddParticipants.tsx` : `setTimeout` retiré ; zone d'annonce permanente gardée.
+6. Q-SCR-1 : non reposée ; choix actuel gardé.
+
+Recette rejouée après la relance : intégration et unitaires voisins (`mandat-envois*`, `mandat-heures*`, `mandat-r1-*`, `meetings*`,
+`sav-anon*`, `mandat-suites-cr`, `essai-seance-reserve`, `scr-a3-minutes-items`, `mandat-r2-*`, `mandat-anon-v2`,
+`backup-anonymisation`, `unit/minutes*`, `unit/meetings*`, `unit/mandat-suites-cr`, `unit-web/bao9-*`, `mandat-envois-bloc`,
+`mandat-r1-regen-ecrans`, `minutes-motif`) : **52 fichiers verts, 636 essais** ; un seul rouge attendu, `migrations-frozen`
+(complétude, empreinte ci-dessus). e2e un par un : `mandat-suites-cr` 1, `mandat-l2bis-tablettes` 1 et les 11 voisins (22 essais) :
+**tous verts**. `npm run typecheck` vert, `lint:boundaries` conformes, `lint:overlaps` aucun chevauchement.

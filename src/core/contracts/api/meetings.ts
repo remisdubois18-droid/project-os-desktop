@@ -237,8 +237,10 @@ export interface MinutesDraft {
 
 /** Mandat D-288, suites-cr (D-310 Q8) : état des éléments liés gardé par le compte rendu, et ce qui a changé depuis. */
 export interface MinutesDayState {
-  /** Publication de la version 1, moment où l'état a été relevé. */
+  /** Moment où l'état a été relevé : publication de la version 1, ou reprise à la demande (`retaken`). */
   since: Timestamp;
+  /** Vrai si la personne a repris l'état d'aujourd'hui en régénérant, après la version 1. */
+  retaken: boolean;
   /** Phrases, une par élément dont la ligne aurait changé aujourd'hui (section, référence, état actuel). */
   changes: string[];
 }
@@ -776,6 +778,11 @@ export const meetingsParams = {
       .optional(),
     mergedSections: z.array(z.strictObject({ key: z.string().min(1).max(64), kind: z.enum(MINUTES_SECTION_KINDS), title: z.string().max(500), body: z.string().max(MINUTES_SECTION_BODY_MAX) })).max(MINUTES_TRANSPORT_MAX_SECTIONS).optional(),
     generatedSections: z.array(z.strictObject({ key: z.string().min(1).max(64), kind: z.enum(MINUTES_SECTION_KINDS), title: z.string().max(500), body: z.string().max(MINUTES_SECTION_BODY_MAX) })).max(MINUTES_TRANSPORT_MAX_SECTIONS).optional(),
+    /**
+     * Mandat D-288, suites-cr (relance 1), ajout : après la première publication, `true` reprend l'état **d'aujourd'hui** des
+     * éléments liés (sections « éléments »), qui devient l'état gardé par le compte rendu ; absent : l'état gardé est conservé.
+     */
+    todayState: z.literal(true).optional(),
   }),
   /**
    * Enregistre le brouillon (R-48, lot L4.6, MA48-9) : `rev` = révision attendue ; `baseRev` = révision lue au début
