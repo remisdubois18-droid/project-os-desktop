@@ -1,0 +1,5 @@
+Fixtures FABRIQUÉES (mandat D-288, tranche x-t-essais, S28) : aucun export réel de GLPI ; tickets, noms et dates inventés.
+Même forme que tests/fixtures/imports/glpi/export-fr.csv (GLPI 10 : BOM UTF-8, « ; », séparateur final, LF).
+- glpi-s28-1.csv : ticket 312 ouvert pour lever une réserve de recette (titre identique à l'action de suivi), ticket 313 sans lien.
+- glpi-s28-2.csv : ticket 312 renommé dans GLPI puis « Résolu ».
+- glpi-s28-3-sans-312.csv : export où le ticket 312 manque (donnée manquante : filtre de recherche changé dans GLPI).
