@@ -2640,3 +2640,6 @@ projet, et la garde, jouée par `npm test`, refuse tout écart. Preuve : garde 9
 - Assemblage `integ-v11` sans conflit ; `910f1b2fd` poussé après typecheck et essais ciblés ; tablettes-e2e fusionnée ensuite.
 - Vague 10 : e2e complet sur `b5ab4550c` arrêté à 677 réussis, aucun échec, au profit de la vérification complète de la tête finale,
   qui couvre aussi la vague 10.
+- Vérification complète de `382375867` : typecheck, frontières, chevauchements, unitaire 11 979, unit-web 5 462, construction verts ;
+  intégration 10 628 réussis et 1 échec (inventaire de l'export anonymisé), corrigé en `6a24e0383` et rejoué vert ; e2e 1 016 réussis,
+  9 sautés, aucun échec. Pull request de `claude/mandat-autonomie-cp` vers `main` ouverte à la suite.
