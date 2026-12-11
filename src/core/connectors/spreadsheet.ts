@@ -14,7 +14,8 @@
  * où une cellule vide conserve la valeur ; CH-26).
  *
  * Première synchronisation : export des objets du type, ou rapprochement avec un fichier existant par `buildPlan` de
- * l'import (référence puis titre), appliqué à la confirmation, jamais par politique ; ensuite, une ligne n'est reconnue
+ * l'import (référence puis titre), appliqué à la confirmation, jamais par politique (pour une source entrante : par le
+ * titre seul, un titre porté par plusieurs objets ou enregistrements n'étant rapproché de rien, D-310 Q9) ; ensuite, une ligne n'est reconnue
  * que par son lien (référence écrite par cette connexion), jamais par son titre. Rapprochement sûr (tranche CF-E1a,
  * fiche `connecteurs-familles` §2.11) : une clé portée par plusieurs lignes, ou dont le seul lien désigne un objet qui
  * n'est plus sur ce poste, n'est rapprochée de rien ; une ligne sans lien dont la référence est celle d'un objet non
@@ -118,9 +119,10 @@ export const REKEYED_BASE = 'rekeyed';
 export interface SheetInput {
   /**
    * Tableau entrant (rien n'est jamais écrit dans le fichier ni la source ; identifiant exact, aucun rapprochement par
-   * référence ni par titre ; tous les maîtres valent la source) : `calendar-incoming`, agenda local entrant (clé `UID`,
-   * annulations) ; `incoming`, source d'enregistrements entrante (tranche CF1a, fiche `connecteurs-familles` §2.3 : clé
-   * donnée par la configuration, l'identifiant distant).
+   * référence ; tous les maîtres valent la source) : `calendar-incoming`, agenda local entrant (clé `UID`, annulations,
+   * aucun rapprochement par titre) ; `incoming`, source d'enregistrements entrante (tranche CF1a, fiche
+   * `connecteurs-familles` §2.3 : clé donnée par la configuration, l'identifiant distant), rapprochée par le titre au
+   * premier échange seulement (outil connecté remplacé, D-310 Q9).
    */
   mode?: 'calendar-incoming' | 'incoming';
   /**
@@ -458,6 +460,14 @@ export function planSheetSync(input: SheetInput): SheetPlan {
         if (at) at.push(l);
         else liveByKey.set(k, [l]);
       }
+      // Outil connecté remplacé (D-310 Q9, mandat D-288 x-c-titre) : au premier échange d'une source entrante, un
+      // enregistrement sans lien est rapproché par son titre d'un élément déjà repris d'un outil, comme l'import et les
+      // tableurs (règle `byTitle` de `buildPlan` : titre normalisé, objets du type non supprimés). Jamais au hasard : un titre porté par plusieurs
+      // objets, ou par plusieurs enregistrements de la source, n'est rapproché de rien et le plan le dit sur la ligne.
+      // Appliqué à la confirmation seulement (première synchronisation, catégorie `first_synchronisation`) ; le lien posé
+      // garde ensuite le numéro du nouvel outil (`incomingUids`).
+      const sourceTitleMatch = input.mode === 'incoming' && first && (colIdx.get('title') ?? -1) >= 0;
+      const unlinkedSource: number[] = [];
       const unlinkedByRef = new Map(typeItems.filter((it) => !it.deletedAt && !linkByItem.has(it.id)).map((it) => [it.ref.toUpperCase(), it]));
       for (const [k, lines] of linesByKey) {
         const live = liveByKey.get(k) ?? [];
@@ -497,7 +507,10 @@ export function planSheetSync(input: SheetInput): SheetPlan {
           paired.add(byRef.id);
           continue;
         }
-        if (incoming) continue;
+        if (incoming) {
+          if (sourceTitleMatch) unlinkedSource.push(i);
+          continue;
+        }
         // CF-E1a (R3 d) : une référence de la forme des références Project OS de ce type, qu'aucun objet disponible
         // ici ne porte, a pu être écrite depuis un autre poste ou un autre espace : pas de création par défaut.
         if (refShaped(key)) {
@@ -505,6 +518,36 @@ export function planSheetSync(input: SheetInput): SheetPlan {
           continue;
         }
         note(i).warnings.push(`Référence « ${key} » inconnue pour ce type : la ligne est traitée comme une nouvelle ligne.`);
+      }
+      if (unlinkedSource.length) {
+        const titleIdx = colIdx.get('title')!;
+        const byTitle = new Map<string, Item[]>();
+        for (const it of typeItems) {
+          // Éléments déjà repris d'un outil (import ou connexion) seulement : un élément saisi dans Project OS reste à part
+          // (R-8 des sources, `connectors-rest.test.ts`).
+          if (it.deletedAt || paired.has(it.id) || linkByItem.has(it.id) || (it.origin.kind !== 'import' && it.origin.kind !== 'connector')) continue;
+          const k = normalizeLabel(it.title);
+          byTitle.set(k, [...(byTitle.get(k) ?? []), it]);
+        }
+        const recordsByTitle = new Map<string, number[]>();
+        for (const i of unlinkedSource) {
+          const k = normalizeLabel(cellsOf(i)[titleIdx] ?? '');
+          if (k) recordsByTitle.set(k, [...(recordsByTitle.get(k) ?? []), i]);
+        }
+        for (const [k, lines] of recordsByTitle) {
+          const same = byTitle.get(k) ?? [];
+          if (same.length === 0) continue;
+          const refs = same.map((it) => it.ref).join(', ');
+          if (same.length > 1 || lines.length > 1) {
+            const why = same.length > 1
+              ? `${same.length} objets portent déjà ce titre (${refs}) : aucun rapprochement proposé.`
+              : `${lines.length} enregistrements de la source portent le titre de ${refs} : aucun rapprochement proposé.`;
+            for (const i of lines) note(i).warnings.push(`${why} Créer l’objet en ferait un doublon ; ignorez la ligne si l’objet existe déjà.`);
+            continue;
+          }
+          pairs.set(lines[0]!, { item: same[0]!, by: 'title' });
+          paired.add(same[0]!.id);
+        }
       }
     }
   }
