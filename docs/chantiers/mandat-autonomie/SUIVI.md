@@ -578,6 +578,8 @@ par un programme malveillant pendant une capture avec le son du poste (accepter)
 5. signaler sur la frise un jalon un jour de fermeture (oui). Le choix « un lot de documents est annulable » (s06-versions) est
 appliqué, à confirmer à l'occasion.
 
+**Réponses du propriétaire (2026-12-11, D-310)** : questions 1 à 5 confirmées telles qu'appliquées ; questions 6 à 9 (adresse facultative d'un participant, ligne « réserve levée » au compte rendu, correction d'un compte rendu passé à l'état du jour, rapprochement par titre en changeant d'outil connecté) acceptées, à construire dans une tranche de suite.
+
 ### Vague 11 : inscrite le 2026-12-11 (CH-385 à CH-391)
 
 | Tranche | Geste du chef de projet | Taille |
