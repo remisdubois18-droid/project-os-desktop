@@ -54,7 +54,7 @@ const journal = () => summaries('recording_capture');
 
 describe('source du son choisie au démarrage', () => {
   it('le contrat accepte les deux sources et refuse toute autre valeur', () => {
-    const s = API_PARAM_SCHEMAS['recordings.startCapture'];
+    const s = API_PARAM_SCHEMAS['recordings.startCapture']!;
     expect(s.safeParse({ meetingId: 'm1', mimeType: 'audio/webm' }).success).toBe(true);
     expect(s.safeParse({ meetingId: 'm1', mimeType: 'audio/webm', audioSource: 'microphone' }).success).toBe(true);
     expect(s.safeParse({ meetingId: 'm1', mimeType: 'audio/webm', audioSource: 'microphone+system' }).success).toBe(true);

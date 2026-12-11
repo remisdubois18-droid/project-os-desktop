@@ -18,7 +18,7 @@ const { openCaptureStream, reportDevicePanne, stillCollecting, createCaptureSour
 const { CaptureSourceChoice } = await import('../../src/renderer/features/recordings/MeetingRecordingPanel');
 
 type Listener = () => void;
-function track(kind: 'audio' | 'video', label = kind) {
+function track(kind: 'audio' | 'video', label: string = kind) {
   const listeners: Listener[] = [];
   const t = {
     kind, label, enabled: true, readyState: 'live' as 'live' | 'ended',

@@ -6,6 +6,7 @@ import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, Notification, saf
 import { userInfo } from 'node:os';
 import { join } from 'node:path';
 import { BackendApp } from '../backend/app/backend-app';
+import { displayMediaGrant } from '../backend/app/media-gate';
 import { configureTechLog, logTech } from '../backend/app/tech-log';
 import { FileSecretStore, safeStorageCipher } from '../backend/app/secrets';
 import { aclStatusMessage, hardenStationStorage, stationAclNotices } from '../backend/util/acl';
@@ -448,6 +449,26 @@ if (!app.requestSingleInstanceLock()) {
     session.defaultSession.setPermissionCheckHandler((contents, permission, _origin, details) => {
       const url = details.requestingUrl || contents?.getURL() || '';
       return !!backend && isTrustedSender(url) && backend.microphone.allows(permission, details.mediaType ? [details.mediaType] : undefined);
+    });
+    // Son du poste (mandat D-288, tranche rd-0e ; RD-0e) : demande d'écran (`getDisplayMedia`) de la fenêtre principale,
+    // pendant une capture armée **avec le son du poste** seulement (`displayMediaGrant`). Seul le son du système
+    // (`loopback`, Windows et macOS 14.2 et plus) est accordé ; l'image que Chromium exige est celle de la fenêtre qui
+    // demande, jamais l'écran ni la fenêtre d'une autre application, et l'interface l'arrête aussitôt sans l'enregistrer.
+    // Aucun sélecteur du système, aucun `desktopCapturer`.
+    session.defaultSession.setDisplayMediaRequestHandler((request, callback) => {
+      const frame = request.frame;
+      const main = mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents : null;
+      const grant = displayMediaGrant(
+        {
+          trusted: !!frame && isTrustedSender(frame.url),
+          audioRequested: request.audioRequested,
+          videoRequested: request.videoRequested,
+          ownTopFrame: !!frame && !!main && frame.parent === null && frame.processId === main.mainFrame.processId && frame.routingId === main.mainFrame.routingId,
+        },
+        !!backend && backend.microphone.isSystemAudioArmed(),
+      );
+      if (!grant || !frame) return callback(null);
+      callback(grant.ownWindowVideo ? { video: frame, audio: grant.audio } : { audio: grant.audio });
     });
     // Périphériques (USB, série, HID, Bluetooth…) et téléchargements : jamais depuis l'interface (SEC-A-4).
     session.defaultSession.setDevicePermissionHandler(() => false);
