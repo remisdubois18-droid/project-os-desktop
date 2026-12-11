@@ -10,7 +10,7 @@
  */
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { createHash } from 'node:crypto';
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
@@ -18,6 +18,7 @@ import { writeWordLikeDocx } from '../fixtures/documents/docx-builder';
 import { noteMethod, NOTE_METHOD_KEY } from '../fixtures/documents/method';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { exigerLibreOffice } from '../helpers/exigence-composants.mjs';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -72,8 +73,30 @@ function realDoc(root: string, name: string, o: Parameters<typeof writeWordLikeD
   return join(dir, `${name}.doc`);
 }
 
+/**
+ * LibreOffice du poste (`soffice` du PATH) : il fabrique les `.doc` de l'essai et le produit l'emploie pour les convertir (D-305).
+ * Absent, le parcours est **sauté avec son motif** (jamais un faux vert) ; exigé par la seconde passe de la recette Windows
+ * (PROJECT_OS_REQUIRE_LIBREOFFICE=1) : il échoue alors au lieu de s'ignorer (`tests/helpers/exigence-composants.mts`).
+ */
+function hasSoffice(): boolean {
+  let present = true;
+  try {
+    execFileSync('soffice', ['--version'], { stdio: 'ignore', timeout: 120_000 });
+  } catch {
+    present = false;
+  }
+  return annoterLibreOffice(exigerLibreOffice(present, 'soffice --version en échec ou introuvable dans le PATH'));
+}
+
+/** LibreOffice trouvé pendant un parcours : annotation « libreoffice » relue par la seconde passe de la recette Windows. */
+function annoterLibreOffice(present: boolean): boolean {
+  if (present) test.info().annotations.push({ type: 'libreoffice', description: 'LibreOffice trouvé par hasSoffice()' });
+  return present;
+}
+
 test('original d’un .doc gardé et exporté à l’octet ; relevé partie par partie sur la ligne de version ; paquet hostile refusé', async () => {
   test.setTimeout(400_000);
+  test.skip(!hasSoffice(), 'LibreOffice (soffice) absent de ce poste : les .doc de l’essai ne peuvent être ni fabriqués ni convertis. Parcours non joué.');
   const s = sandbox();
   const dir = join(s.root, 'recus');
   mkdirSync(dir, { recursive: true });

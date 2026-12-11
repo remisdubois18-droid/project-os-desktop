@@ -195,9 +195,9 @@ export const GRID_CAPABILITY_PLACES: Readonly<Partial<Record<GridPlaceKey, reado
   ],
   'documents:view': [
     'docReview.list', 'documents.checkFolder', 'documents.divergences', 'documents.exportDiagram', 'documents.exportDiagramPng', 'documents.exportOfficeFile',
-    'documents.exportNative', 'documents.exportPdf', 'documents.exportPlanningPdf', 'documents.exportProjectXml', 'documents.get', 'documents.getFolder',
+    'documents.exportNative', 'documents.exportOriginal', 'documents.exportPdf', 'documents.exportPlanningPdf', 'documents.exportProjectXml', 'documents.get', 'documents.getFolder',
     'documents.inspectFile', 'documents.list', 'documents.listDiagrams', 'documents.pathToOpen', 'documents.previewFile', 'documents.previewPdf',
-    'documents.previewTemplate', 'documents.readDiagram', 'documents.readNative', 'documents.reusePlan', 'documents.reuseSources', 'documents.search', 'documents.sources', 'documents.viewVersion', 'sync.contentDeliveries',
+    'documents.previewTemplate', 'documents.readDiagram', 'documents.readNative', 'documents.reusePlan', 'documents.reuseSources', 'documents.search', 'documents.sources', 'documents.versionChanges', 'documents.viewVersion', 'sync.contentDeliveries',
   ],
   'documents:edit': [
     'documents.applyDivergence', 'documents.createDiagram', 'documents.generate', 'documents.importFile', 'documents.importVersion', 'documents.recordCreation',
