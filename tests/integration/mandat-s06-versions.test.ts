@@ -14,7 +14,7 @@
  * - accès limité (espace d'équipe simulé, D-291 Q25) : un compte partiel ne reçoit aucun groupe ni titre de document qu'il ne lit pas.
  */
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, utimesSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -234,6 +234,15 @@ describe('S06 — annulation du lot', () => {
     expect(await app.call('items.list', { projectId })).toEqual([]);
     expect(reverted.revertReason).toBe('Mauvais dossier');
     expect((await app.call('imports.get', { id: report.batch!.id })).revertible.ok).toBe(false);
+    // Le guide l'affirme : un document retiré se restaure depuis « Éléments supprimés », avec ses versions et sa copie de travail.
+    const pv = report.created.find((c) => c.title === 'PV recette')!;
+    const deleted = await app.call('items.get', { id: pv.itemId });
+    expect(deleted.deletedAt).not.toBeNull();
+    await app.call('items.restore', { id: pv.itemId, rev: deleted.rev });
+    const restored = await app.call('documents.get', { documentId: pv.itemId });
+    expect(restored.versions.map((v) => v.version)).toEqual([1, 2, 3]);
+    expect(restored.workingPath).not.toBeNull();
+    expect(readFileSync(restored.workingPath!)).toEqual(readFileSync(restored.versions[2]!.absolutePath));
   });
 
   it('panne : un document qui a reçu une version depuis l’import empêche l’annulation, rien n’est retiré', async () => {

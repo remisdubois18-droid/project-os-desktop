@@ -62,7 +62,7 @@ describe('S06 — regroupement des fichiers d’un dossier', () => {
   it('nom ambigu : un fichier sans marque est placé en premier et signalé', () => {
     const [g] = groupDocumentVersions([f('PV recette v2.docx', at(5)), f('PV recette.docx', at(3))]);
     expect(g!.files).toEqual(['PV recette.docx', 'PV recette v2.docx']);
-    expect(g!.notes).toEqual(['« PV recette.docx » ne porte pas de numéro de version : placé en premier, vérifiez l’ordre des versions.']);
+    expect(g!.notes).toEqual(['« PV recette.docx » ne porte pas de numéro de version : vérifiez sa place dans l’ordre des versions.']);
   });
 
   it('nom ambigu : deux fichiers de même marque sont rangés par date et signalés', () => {
