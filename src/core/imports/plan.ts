@@ -564,7 +564,7 @@ export function versionOrderNotes(ordered: readonly VersionFile[]): string[] {
   const notes: string[] = [];
   const ranks = ordered.map((f) => rankOf(versionMarker(splitName(f.fileName).stem)));
   ordered.forEach((f, i) => {
-    if (ranks[i]![0] === 0) notes.push(`« ${f.fileName} » ne porte pas de numéro de version : placé en premier, vérifiez l’ordre des versions.`);
+    if (ranks[i]![0] === 0) notes.push(`« ${f.fileName} » ne porte pas de numéro de version : vérifiez sa place dans l’ordre des versions.`);
   });
   const told = new Set<number>();
   ranks.forEach((r, i) => {
