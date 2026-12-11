@@ -18,9 +18,18 @@
  *   moment de l'export ;
  * - `notes` (toute diapositive) : notes d'orateur en partie `notesSlide` (avec masque des notes et son thème), lues par
  *   `slideNotes` comme celles d'un PPTX reçu ; jamais sur la diapositive (D-42).
- * Un diaporama sans notes ni image garde exactement le paquet d'avant (mêmes parties, mêmes textes).
+ * Un diaporama sans notes ni image garde le paquet d'avant (mêmes parties, mêmes textes), sauf la forme du titre des diapositives,
+ * le masque et la mise en page, changés par la tranche b3-notes (espace réservé « titre », ci-dessous).
  *
- * Paquet : types de contenu, relations, `ppt/presentation.xml`, un masque, une mise en page vide, `ppt/theme/theme1.xml`
+ * Tranche b3-notes (D-288, vague 10) :
+ * - le titre de chaque diapositive est un **espace réservé « titre »** (`p:ph type="title"`), déclaré par le masque et par la
+ *   mise en page (« Titre seul ») : PowerPoint, le mode plan, le vérificateur d'accessibilité et l'éditeur Doc-G le reconnaissent
+ *   comme titre (seul changement d'un diaporama sans option, voulu par la consigne) ;
+ * - `milestones` : frise des jalons (L2bis-B5) dessinée **en formes natives** (ligne, losanges, textes), modifiable et lue par un
+ *   lecteur d'écran comme du texte ; jalon atteint : losange plein, prévu : losange vide, l'état est aussi écrit ; au plus
+ *   `DECK_MILESTONES_PER_SLIDE` jalons par diapositive, la suite sur la suivante.
+ *
+ * Paquet : types de contenu, relations, `ppt/presentation.xml`, un masque, une mise en page « Titre seul » (`titleOnly`), `ppt/theme/theme1.xml`
  * (référencé par le masque et la présentation : sans thème, PowerPoint refuse le fichier), une partie par diapositive. Les
  * textes passent par `escapeXml` (caractères interdits retirés, `&`, `<`, `>`, `"` échappés). Une liste trop longue pour
  * une diapositive continue sur la suivante (« (suite) »).
@@ -63,7 +72,20 @@ export type DeckSlide = Notes &
      * (« … », puis ce texte), une seule fois, sur la dernière diapositive de la suite.
      */
     | { kind: 'decision'; title: string; decisions: readonly DeckDecision[]; empty?: string | undefined; more?: string | undefined }
+    /**
+     * Frise des jalons (L2bis-B5), dans l'ordre chronologique. `note` : ligne écrite sous la frise (jalons sans date, liste
+     * bornée), sur la dernière diapositive de la suite ; `empty` : phrase dite s'il n'y a aucun jalon.
+     */
+    | { kind: 'milestones'; title: string; milestones: readonly DeckMilestone[]; empty?: string | undefined; note?: string | undefined }
   );
+
+/** Jalon d'une frise : référence, intitulé, date (AAAA-MM-JJ), atteint ou prévu. */
+export interface DeckMilestone {
+  ref: string;
+  label: string;
+  date: string;
+  reached: boolean;
+}
 
 export interface DeckPart {
   name: string;
@@ -79,6 +101,10 @@ export interface DeckMediaPart {
 /** Puces par diapositive, lignes de tableau par diapositive : au-delà, la suite passe sur une diapositive suivante. */
 export const DECK_BULLETS_PER_SLIDE = 10;
 export const DECK_ROWS_PER_SLIDE = 10;
+/** Jalons par diapositive de frise : au-delà, la suite passe sur une diapositive suivante. */
+export const DECK_MILESTONES_PER_SLIDE = 8;
+/** États écrits d'un jalon de la frise (la forme du losange le montre aussi). */
+export const DECK_MILESTONE_STATES = { reached: 'Atteint', planned: 'Prévu' } as const;
 /** Nombre maximal de diapositives d'un paquet (borne de sûreté, très au-delà d'un dossier de comité). */
 export const DECK_MAX_SLIDES = 200;
 /** Longueur maximale d'un texte de diapositive (coupé au-delà, avec « … »). */
@@ -152,7 +178,18 @@ const TITLE_Y = 365760;
 const TITLE_H = 914400;
 const BODY_Y = TITLE_Y + TITLE_H + 91440;
 const BODY_H = H - BODY_Y - MARGIN;
-const heading = (title: string) => textBox(2, 'Titre', MARGIN, TITLE_Y, W - 2 * MARGIN, TITLE_H, para(title, 2800, { bold: true }));
+/**
+ * Titre d'une diapositive : espace réservé « titre » (tranche b3-notes), à la place et dans la mise en forme de l'ancienne zone de
+ * texte (position, police, taille et graisse écrites sur la diapositive : rien ne dépend du masque pour l'apparence).
+ */
+function titleShape(x: number, y: number, cx: number, cy: number, paragraph: string): string {
+  return (
+    `<p:sp><p:nvSpPr><p:cNvPr id="2" name="Titre"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr><p:ph type="title"/></p:nvPr></p:nvSpPr>` +
+    `<p:spPr><a:xfrm><a:off x="${x}" y="${y}"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>` +
+    `<p:txBody><a:bodyPr wrap="square" rtlCol="0"><a:normAutofit/></a:bodyPr><a:lstStyle/>${paragraph}</p:txBody></p:sp>`
+  );
+}
+const heading = (title: string) => titleShape(MARGIN, TITLE_Y, W - 2 * MARGIN, TITLE_H, para(title, 2800, { bold: true }));
 
 /** Date de mesure dite sur la tuile : « Arrêté au JJ/MM/AAAA », ou ce qui manque. */
 export function kpiDateLine(measuredOn: string | null): string {
@@ -193,7 +230,7 @@ function slideShapes(s: DeckSlide, img: PlacedImage | null): string {
   switch (s.kind) {
     case 'title':
       return (
-        textBox(2, 'Titre', MARGIN, Math.floor(H / 3), W - 2 * MARGIN, 1371600, para(s.title, 4000, { bold: true })) +
+        titleShape(MARGIN, Math.floor(H / 3), W - 2 * MARGIN, 1371600, para(s.title, 4000, { bold: true })) +
         (s.subtitle ? textBox(3, 'Sous-titre', MARGIN, Math.floor(H / 3) + 1463040, W - 2 * MARGIN, 914400, para(s.subtitle, 2000)) : '')
       );
     case 'bullets':
@@ -210,6 +247,8 @@ function slideShapes(s: DeckSlide, img: PlacedImage | null): string {
       const lines = [para(`${value}${unit}`, 6000, { bold: true }), ...(s.detail?.trim() ? [para(s.detail, 2000)] : []), para(kpiDateLine(s.measuredOn), 2000, { bold: true }), para(`Source : ${s.source.trim() || MISSING}`, 1400)];
       return heading(s.title) + textBox(3, 'Indicateur', MARGIN, BODY_Y, W - 2 * MARGIN, BODY_H, lines.join(''));
     }
+    case 'milestones':
+      return heading(s.title) + frise(s);
     case 'image': {
       const caption = s.caption?.trim() ? s.caption : '';
       return (
@@ -219,6 +258,43 @@ function slideShapes(s: DeckSlide, img: PlacedImage | null): string {
       );
     }
   }
+}
+
+/**
+ * Frise des jalons en formes natives : une ligne horizontale, un losange par jalon à intervalles égaux (ordre chronologique, la
+ * date est écrite : l'écart réel entre deux dates n'est pas dessiné), date au-dessus, référence et intitulé puis état en dessous.
+ */
+function frise(s: { milestones: readonly DeckMilestone[]; empty?: string | undefined; note?: string | undefined }): string {
+  if (s.milestones.length === 0) return textBox(3, 'Texte', MARGIN, BODY_Y, W - 2 * MARGIN, BODY_H, para(s.empty ?? '', 1800));
+  const lineY = BODY_Y + Math.floor(BODY_H / 3);
+  const n = s.milestones.length;
+  const slot = Math.floor((W - 2 * MARGIN) / n);
+  const d = 228600;
+  const shapes: string[] = [
+    `<p:cxnSp><p:nvCxnSpPr><p:cNvPr id="3" name="Ligne de la frise"/><p:cNvCxnSpPr/><p:nvPr/></p:nvCxnSpPr><p:spPr><a:xfrm><a:off x="${MARGIN}" y="${lineY}"/><a:ext cx="${W - 2 * MARGIN}" cy="0"/></a:xfrm><a:prstGeom prst="line"><a:avLst/></a:prstGeom><a:ln w="19050"><a:solidFill><a:srgbClr val="808080"/></a:solidFill></a:ln></p:spPr></p:cxnSp>`,
+  ];
+  let id = 4;
+  s.milestones.forEach((m, i) => {
+    const cx = MARGIN + slot * i + Math.floor(slot / 2);
+    const fill = m.reached ? '<a:solidFill><a:schemeClr val="accent1"/></a:solidFill>' : '<a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill>';
+    const state = m.reached ? DECK_MILESTONE_STATES.reached : DECK_MILESTONE_STATES.planned;
+    shapes.push(
+      `<p:sp><p:nvSpPr><p:cNvPr id="${id++}" name="Jalon ${i + 1}" descr="${escapeXml(clip(`${state} : ${m.ref ? `${m.ref} — ` : ''}${m.label}, ${formatDateFr(m.date)}`))}"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>` +
+        `<p:spPr><a:xfrm><a:off x="${cx - d / 2}" y="${lineY - d / 2}"/><a:ext cx="${d}" cy="${d}"/></a:xfrm><a:prstGeom prst="diamond"><a:avLst/></a:prstGeom>${fill}<a:ln w="19050"><a:solidFill><a:schemeClr val="accent1"/></a:solidFill></a:ln></p:spPr></p:sp>`,
+      textBox(id++, `Date du jalon ${i + 1}`, cx - Math.floor(slot / 2), lineY - d - 411480, slot, 365760, para(formatDateFr(m.date), 1400, { bold: true }).replace('<a:p>', '<a:p><a:pPr algn="ctr"/>')),
+      textBox(
+        id++,
+        `Texte du jalon ${i + 1}`,
+        cx - Math.floor(slot / 2),
+        lineY + d,
+        slot,
+        BODY_H - (lineY + d - BODY_Y) - 365760,
+        [para(`${m.ref ? `${m.ref} — ` : ''}${m.label}`, 1200), para(state, 1100)].map((p) => p.replace('<a:p>', '<a:p><a:pPr algn="ctr"/>')).join(''),
+      ),
+    );
+  });
+  if (s.note?.trim()) shapes.push(textBox(id, 'Note de la frise', MARGIN, BODY_Y + BODY_H - 365760, W - 2 * MARGIN, 365760, para(s.note, 1200)));
+  return shapes.join('');
 }
 
 /** Une liste longue est partagée en diapositives successives (« (suite) ») ; jamais une diapositive qui déborde. */
@@ -234,6 +310,11 @@ export function paginateDeck(slides: readonly DeckSlide[]): DeckSlide[] {
       for (let i = 0; i < s.decisions.length; i += DECK_ROWS_PER_SLIDE) {
         const last = i + DECK_ROWS_PER_SLIDE >= s.decisions.length;
         out.push({ ...s, title: i === 0 ? s.title : `${s.title} (suite)`, decisions: s.decisions.slice(i, i + DECK_ROWS_PER_SLIDE), more: last ? s.more : undefined });
+      }
+    } else if (s.kind === 'milestones' && s.milestones.length > DECK_MILESTONES_PER_SLIDE) {
+      for (let i = 0; i < s.milestones.length; i += DECK_MILESTONES_PER_SLIDE) {
+        const last = i + DECK_MILESTONES_PER_SLIDE >= s.milestones.length;
+        out.push({ ...s, title: i === 0 ? s.title : `${s.title} (suite)`, milestones: s.milestones.slice(i, i + DECK_MILESTONES_PER_SLIDE), note: last ? s.note : undefined });
       }
     } else out.push(s);
   }
@@ -257,9 +338,13 @@ const THEME =
   `</a:themeElements><a:objectDefaults/><a:extraClrSchemeLst/></a:theme>`;
 
 const CLR_MAP = '<p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/>';
-const EMPTY_TREE = `<p:cSld><p:spTree>${GROUP}</p:spTree></p:cSld>`;
-const MASTER = `${HEAD}<p:sldMaster xmlns:a="${NS_A}" xmlns:r="${NS_R}" xmlns:p="${NS_P}">${EMPTY_TREE}${CLR_MAP}<p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/></p:sldLayoutIdLst></p:sldMaster>`;
-const LAYOUT = `${HEAD}<p:sldLayout xmlns:a="${NS_A}" xmlns:r="${NS_R}" xmlns:p="${NS_P}" type="blank" preserve="1"><p:cSld name="Vide"><p:spTree>${GROUP}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>`;
+/** Espace réservé « titre » du masque et de la mise en page (tranche b3-notes) : même place que le titre des diapositives. */
+const TITLE_PLACEHOLDER =
+  `<p:sp><p:nvSpPr><p:cNvPr id="2" name="Titre"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr><p:ph type="title"/></p:nvPr></p:nvSpPr>` +
+  `<p:spPr><a:xfrm><a:off x="${MARGIN}" y="${TITLE_Y}"/><a:ext cx="${W - 2 * MARGIN}" cy="${TITLE_H}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr>` +
+  `<p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:endParaRPr lang="fr-FR"/></a:p></p:txBody></p:sp>`;
+const MASTER = `${HEAD}<p:sldMaster xmlns:a="${NS_A}" xmlns:r="${NS_R}" xmlns:p="${NS_P}"><p:cSld><p:spTree>${GROUP}${TITLE_PLACEHOLDER}</p:spTree></p:cSld>${CLR_MAP}<p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/></p:sldLayoutIdLst></p:sldMaster>`;
+const LAYOUT = `${HEAD}<p:sldLayout xmlns:a="${NS_A}" xmlns:r="${NS_R}" xmlns:p="${NS_P}" type="titleOnly" preserve="1"><p:cSld name="Titre seul"><p:spTree>${GROUP}${TITLE_PLACEHOLDER}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>`;
 
 /** Masque des notes (L2bis-B10) : emplacements de la vignette et du corps, mêmes couleurs que le masque des diapositives. */
 const NOTES_MASTER =
