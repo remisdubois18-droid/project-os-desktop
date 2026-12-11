@@ -5,9 +5,12 @@
  * Compte invité : le compte doit exister et être actif (refus lisible du noyau sinon) ; son nom affiché
  * est celui du compte, jamais un nom libre. La copie en lecture seule de la réunion est remise par le
  * point à la prochaine synchronisation — l'invitation n'envoie rien par elle-même.
+ *
+ * Mandat D-288, suites-cr (D-310 Q6) : adresse électronique **facultative** d'un participant, reprise par le geste « Ajouter
+ * les participants » de l'envoi du compte rendu. Aucune adresse n'est exigée.
  */
 import { useState, type FormEvent } from 'react';
-import { ATTENDANCES, type Attendance, type MeetingDetail } from '../../../core/contracts/api/meetings';
+import { ATTENDANCES, PARTICIPANT_EMAIL_MAX, type Attendance, type MeetingDetail, type Participant } from '../../../core/contracts/api/meetings';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { callIfAllowed } from '../../components/permissions';
@@ -17,6 +20,7 @@ import { ATTENDANCE_LABELS, useRunner } from './common';
 export function Participants({ detail }: { detail: MeetingDetail }) {
   const [name, setName] = useState('');
   const [role, setRole] = useState('');
+  const [email, setEmail] = useState('');
   const [attendance, setAttendance] = useState<Attendance>('present');
   const [accountId, setAccountId] = useState('');
   const { run, error, busy } = useRunner();
@@ -32,10 +36,11 @@ export function Participants({ detail }: { detail: MeetingDetail }) {
 
   const add = async (e: FormEvent) => {
     e.preventDefault();
-    const r = await run(() => call('meetings.addParticipant', { meetingId: detail.meeting.id, name, attendance, ...(role.trim() ? { role } : {}) }));
+    const r = await run(() => call('meetings.addParticipant', { meetingId: detail.meeting.id, name, attendance, ...(role.trim() ? { role } : {}), ...(email.trim() ? { email: email.trim() } : {}) }));
     if (r) {
       setName('');
       setRole('');
+      setEmail('');
       setAttendance('present'); // la présence choisie pour ce participant ne se reporte pas sur le suivant (W3-3)
     }
   };
@@ -56,6 +61,7 @@ export function Participants({ detail }: { detail: MeetingDetail }) {
             <tr>
               <th scope="col">Nom</th>
               <th scope="col">Rôle</th>
+              <th scope="col">Adresse</th>
               <th scope="col">Présence</th>
               <th scope="col">
                 <span className="sr-only">Actions</span>
@@ -69,6 +75,9 @@ export function Participants({ detail }: { detail: MeetingDetail }) {
                   {p.name} {p.member && <Badge title="Membre de l’équipe invité : la copie en lecture seule de cette réunion lui est remise par synchronisation">Membre</Badge>}
                 </td>
                 <td>{p.role ?? '—'}</td>
+                <td>
+                  <ParticipantEmail participant={p} editable={editable} busy={busy} onSave={(value) => run(() => call('meetings.updateParticipant', { id: p.id, email: value }), value ? 'Adresse enregistrée' : 'Adresse retirée')} />
+                </td>
                 <td>
                   <label className="sr-only" htmlFor={`meetings-att-${p.id}`}>
                     Présence de {p.name}
@@ -120,6 +129,10 @@ export function Participants({ detail }: { detail: MeetingDetail }) {
             <input id="meetings-part-role" value={role} onChange={(e) => setRole(e.target.value)} maxLength={200} />
           </div>
           <div>
+            <label htmlFor="meetings-part-email">Adresse électronique (facultative)</label>
+            <input id="meetings-part-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={PARTICIPANT_EMAIL_MAX} autoComplete="off" />
+          </div>
+          <div>
             <label htmlFor="meetings-part-att">Présence</label>
             <select id="meetings-part-att" value={attendance} onChange={(e) => setAttendance(e.target.value as Attendance)}>
               {ATTENDANCES.map((a) => (
@@ -154,5 +167,37 @@ export function Participants({ detail }: { detail: MeetingDetail }) {
         </form>
       )}
     </section>
+  );
+}
+
+/** Adresse d'un participant : lue, ajoutée, modifiée ou retirée (champ vide), enregistrée par un bouton explicite. */
+function ParticipantEmail({ participant: p, editable, busy, onSave }: { participant: Participant; editable: boolean; busy: boolean; onSave: (value: string | null) => Promise<unknown> }) {
+  const [value, setValue] = useState(p.email ?? '');
+  const [prev, setPrev] = useState(p.email ?? '');
+  // Adresse changée ailleurs (autre poste, autre écran) : le champ suit la donnée.
+  if ((p.email ?? '') !== prev) {
+    setPrev(p.email ?? '');
+    setValue(p.email ?? '');
+  }
+  if (!editable) return <>{p.email ?? '—'}</>;
+  const changed = value.trim() !== (p.email ?? '');
+  return (
+    <form
+      className="meetings-participant-email"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (changed) void onSave(value.trim() || null);
+      }}
+    >
+      <label className="sr-only" htmlFor={`meetings-email-${p.id}`}>
+        Adresse de {p.name}
+      </label>
+      <input id={`meetings-email-${p.id}`} type="email" value={value} placeholder="Facultative" maxLength={PARTICIPANT_EMAIL_MAX} autoComplete="off" onChange={(e) => setValue(e.target.value)} />
+      {changed && (
+        <Button size="sm" type="submit" disabled={busy} aria-label={`Enregistrer l’adresse de ${p.name}`}>
+          Enregistrer
+        </Button>
+      )}
+    </form>
   );
 }

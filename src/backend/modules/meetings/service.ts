@@ -121,6 +121,8 @@ interface ParticipantRow {
   account_id: string | null;
   /** Nom courant du compte relié (jointure `access_accounts`) ; NULL : sans compte ou compte disparu. */
   account_name?: string | null;
+  /** Mandat D-288, suites-cr (D-310 Q6, `meetings.0011`) : adresse facultative ; NULL sans adresse. */
+  email?: string | null;
 }
 interface AttachmentRow {
   id: string;
@@ -189,6 +191,7 @@ const toParticipant = (r: ParticipantRow): Participant => ({
   position: Number(r.position),
   member: r.account_id !== null,
   accountId: r.account_id,
+  email: r.email ?? null,
 });
 const toDraft = (r: DraftRow): MinutesDraft => ({
   meetingId: r.meeting_id,
@@ -1102,7 +1105,14 @@ export class MeetingService {
    * compte relié donne à ce compte la lecture dérivée de la réunion (port `meetingGuests`) ; l'événement porte
    * `accountId` pour la remise de la copie (L4.4+).
    */
-  addParticipant(params: { meetingId: string; name?: string | undefined; role?: string | undefined; attendance?: Attendance | undefined; accountId?: string | undefined }): Participant {
+  addParticipant(params: {
+    meetingId: string;
+    name?: string | undefined;
+    role?: string | undefined;
+    attendance?: Attendance | undefined;
+    accountId?: string | undefined;
+    email?: string | null | undefined;
+  }): Participant {
     return this.s.tx(() => {
       const c = this.context(params.meetingId);
       this.assertContentWritable(c);
@@ -1122,7 +1132,7 @@ export class MeetingService {
       const position = Number(this.s.db.get<{ p: number | null }>('SELECT MAX(position) AS p FROM meeting_participants WHERE meeting_id = ?', c.meeting.id)?.p ?? 0) + 1;
       const id = this.s.newEntityId();
       this.s.db.run(
-        'INSERT INTO meeting_participants (id, meeting_id, position, name, role, attendance, account_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO meeting_participants (id, meeting_id, position, name, role, attendance, account_id, email) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
         id,
         c.meeting.id,
         position,
@@ -1130,9 +1140,11 @@ export class MeetingService {
         params.role?.trim() || null,
         params.attendance ?? 'unknown',
         account?.id ?? null,
+        params.email?.trim() || null,
       );
       this.touch(c.meeting.id);
-      this.record(c, 'participant_added', `Participant ajouté : ${name}`, { participantId: id, accountId: account?.id ?? null });
+      // Mandat D-288, suites-cr (D-310 Q6) : jamais l'adresse au journal, seulement le fait qu'il y en a une.
+      this.record(c, 'participant_added', `Participant ajouté : ${name}`, { participantId: id, accountId: account?.id ?? null, ...(params.email?.trim() ? { withEmail: true } : {}) });
       return toParticipant(this.participantRow(id));
     });
   }
@@ -1143,7 +1155,14 @@ export class MeetingService {
    * relié est celui du compte : refuser un `name` différent plutôt que le garder en silence. Le retrait
    * d'invitation est signalé à l'historique par `withdrawnAccountId` (L4.5 y lira les retraits de copie).
    */
-  updateParticipant(params: { id: string; name?: string | undefined; role?: string | null | undefined; attendance?: Attendance | undefined; accountId?: string | null | undefined }): Participant {
+  updateParticipant(params: {
+    id: string;
+    name?: string | undefined;
+    role?: string | null | undefined;
+    attendance?: Attendance | undefined;
+    accountId?: string | null | undefined;
+    email?: string | null | undefined;
+  }): Participant {
     return this.s.tx(() => {
       const row = this.participantRow(params.id);
       const c = this.context(row.meeting_id);
@@ -1172,15 +1191,20 @@ export class MeetingService {
       if (name !== (row.account_name ?? row.name)) this.assertUniqueName(c.meeting.id, name, row.id);
       const role = params.role === undefined ? row.role : params.role?.trim() || null;
       const attendance = params.attendance ?? row.attendance;
-      if (name === row.name && role === row.role && attendance === row.attendance && nextAccountId === previousAccountId) return toParticipant(row);
-      this.s.db.run('UPDATE meeting_participants SET name = ?, role = ?, attendance = ?, account_id = ? WHERE id = ?', name, role, attendance, nextAccountId, row.id);
+      const previousEmail = row.email ?? null;
+      const email = params.email === undefined ? previousEmail : params.email?.trim() || null;
+      if (name === row.name && role === row.role && attendance === row.attendance && nextAccountId === previousAccountId && email === previousEmail) return toParticipant(row);
+      this.s.db.run('UPDATE meeting_participants SET name = ?, role = ?, attendance = ?, account_id = ?, email = ? WHERE id = ?', name, role, attendance, nextAccountId, email, row.id);
       this.touch(c.meeting.id);
       const linkNote = nextAccountId === previousAccountId ? '' : previousAccountId === null ? ' (compte invité)' : nextAccountId === null ? ' (compte délié)' : ' (compte changé)';
-      this.record(c, 'participant_updated', `Participant modifié : ${name}${linkNote}`, {
+      // Mandat D-288, suites-cr (D-310 Q6) : l'adresse n'est jamais écrite au journal ; seul son changement est dit.
+      const emailNote = email === previousEmail ? '' : email === null ? ' (adresse retirée)' : previousEmail === null ? ' (adresse ajoutée)' : ' (adresse modifiée)';
+      this.record(c, 'participant_updated', `Participant modifié : ${name}${linkNote}${emailNote}`, {
         participantId: row.id,
         attendance,
         accountId: nextAccountId,
         ...(previousAccountId !== null && previousAccountId !== nextAccountId ? { withdrawnAccountId: previousAccountId } : {}),
+        ...(email !== previousEmail ? { emailChanged: true } : {}),
       });
       return toParticipant(this.participantRow(row.id));
     });

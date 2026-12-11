@@ -5,3 +5,4 @@ export * from './guest';
 export * from './minutes';
 export * from './preparation';
 export * from './similarity';
+export * from './participants-mail';
