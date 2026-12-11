@@ -200,11 +200,11 @@ describe.skipIf(!available)('Original gardé d’un .doc importé par conversion
     mkdirSync(join(env.root, 'export'), { recursive: true });
     await expect(app.call('documents.exportOriginal', { documentId: d1.item.id, versionId: v1.id, targetPath: join(env.root, 'export', 'cr.docx') })).rejects.toMatchObject({ code: 'VALIDATION' });
     expect(existsSync(join(env.root, 'export', 'cr.docx'))).toBe(false);
-    await expect(app.call('documents.exportOriginal', { documentId: d1.item.id, versionId: v1.id, targetPath: join(wsDir, 'cr.doc') })).rejects.toBeTruthy();
+    await expect(app.call('documents.exportOriginal', { documentId: d1.item.id, versionId: v1.id, targetPath: join(wsDir, 'cr.doc') })).rejects.toMatchObject({ code: 'VALIDATION' });
     expect(existsSync(join(wsDir, 'cr.doc'))).toBe(false);
     const there = join(env.root, 'export', 'deja.doc');
     writeFileSync(there, 'déjà là');
-    await expect(app.call('documents.exportOriginal', { documentId: d1.item.id, versionId: v1.id, targetPath: there })).rejects.toBeTruthy();
+    await expect(app.call('documents.exportOriginal', { documentId: d1.item.id, versionId: v1.id, targetPath: there })).rejects.toMatchObject({ code: 'CONFLICT' });
     expect(readFileSync(there, 'utf8')).toBe('déjà là');
     // Original altéré sur le disque (même taille) : empreinte relue, refus, rien d'écrit.
     const originals = join(wsDir, 'files', 'documents', d1.item.id, 'originals', v1.id);
@@ -216,6 +216,35 @@ describe.skipIf(!available)('Original gardé d’un .doc importé par conversion
     const out = join(env.root, 'export', 'altere.doc');
     await expect(app.call('documents.exportOriginal', { documentId: d1.item.id, versionId: v1.id, targetPath: out })).rejects.toMatchObject({ code: 'WORKSPACE_INVALID' });
     expect(existsSync(out)).toBe(false);
+  });
+
+  it('intégrité ancrée en base : fichier remplacé par un autre (même nom, même taille) refusé ; original posé sans import jamais montré', async () => {
+    const d1 = await importFile('Compte rendu', realDoc('cr'));
+    const v1 = d1.versions[0]!;
+    mkdirSync(join(env.root, 'export'), { recursive: true });
+    // Remplacement complet du fichier gardé (autres octets, même taille) : rien sur le disque ne peut le faire passer pour l'original.
+    const dir1 = join(wsDir, 'files', 'documents', d1.item.id, 'originals', v1.id);
+    const kept = join(dir1, readdirSync(dir1)[0]!);
+    const size = readFileSync(kept).length;
+    chmodSync(kept, 0o644);
+    writeFileSync(kept, Buffer.alloc(size, 0x41));
+    expect((await app.call('documents.get', { documentId: d1.item.id })).versions[0]!.original).toEqual({ fileName: 'cr.doc', size });
+    const out = join(env.root, 'export', 'remplace.doc');
+    await expect(app.call('documents.exportOriginal', { documentId: d1.item.id, versionId: v1.id, targetPath: out })).rejects.toMatchObject({ code: 'WORKSPACE_INVALID' });
+    expect(existsSync(out)).toBe(false);
+    // Fichier taille changée : plus montré comme original (ancre : taille enregistrée à l'import).
+    writeFileSync(kept, Buffer.alloc(size + 1, 0x41));
+    expect((await app.call('documents.get', { documentId: d1.item.id })).versions[0]!.original).toBeUndefined();
+    // Original et ancien manifeste posés à la main pour une version importée d'un DOCX : aucune ancre en base, jamais montré.
+    const plain = await importFile('Autre', writeWordLikeDocx(join(env.root, 'autre.docx')));
+    const p1 = plain.versions[0]!;
+    const fake = join(wsDir, 'files', 'documents', plain.item.id, 'originals', p1.id);
+    mkdirSync(fake, { recursive: true });
+    writeFileSync(join(fake, 'original.doc'), 'faux original');
+    writeFileSync(join(wsDir, 'files', 'documents', plain.item.id, 'originals', `${p1.id}.json`), JSON.stringify({ fileName: 'faux.doc', size: 13, sha256: createHash('sha256').update('faux original').digest('hex') }));
+    expect((await app.call('documents.get', { documentId: plain.item.id })).versions[0]!.original).toBeUndefined();
+    await expect(app.call('documents.exportOriginal', { documentId: plain.item.id, versionId: p1.id, targetPath: join(env.root, 'export', 'faux.doc') })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    expect(existsSync(join(env.root, 'export', 'faux.doc'))).toBe(false);
   });
 
   it('accès limité : un compte sans droit sur le projet n’obtient ni relevé ni original', async () => {
@@ -238,5 +267,43 @@ describe.skipIf(!available)('Original gardé d’un .doc importé par conversion
     expect(existsSync(out)).toBe(false);
     await app.call('access.selectAccount', { accountId: adminId });
     expect((await app.call('documents.get', { documentId: d1.item.id })).versions[0]!.original?.fileName).toBe('note.doc');
+  });
+
+  it('accès limité (relance 1) : le lecteur du document obtient relevé et original ; le lecteur d’un autre document du projet, non', async () => {
+    const d1 = await importFile('Note', realDoc('note'));
+    const d2v = await app.call('documents.importVersion', { documentId: d1.item.id, sourcePath: realDoc('note', { header: 'Relu' }) });
+    const v2 = d2v.versions[1]!;
+    const other = await importFile('Autre note', writeWordLikeDocx(join(env.root, 'autre.docx')));
+    await app.call('access.enableTeam', { confirm: true });
+    const adminId = (await app.call('access.status')).currentAccount!.id;
+    const grant = async (name: string, objectId: string) => {
+      const account = await app.call('access.createAccount', { name });
+      const perms: AccessPermission[] = [
+        { grant: { kind: 'capability', method: 'projects.get' }, scope: WS },
+        { grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'object', objectId } },
+      ];
+      const role = await app.call('access.createRole', { name: `Lecture ${name}`, permissions: perms });
+      await app.call('access.assign', { accountId: account.id, roleId: role.id, scope: WS });
+      return account;
+    };
+    const lea = await grant('Léa', d1.item.id);
+    const tom = await grant('Tom', other.item.id);
+    mkdirSync(join(env.root, 'export'), { recursive: true });
+
+    await app.call('access.selectAccount', { accountId: lea.id });
+    const r = await app.call('documents.versionChanges', { documentId: d1.item.id, versionId: v2.id });
+    expect(r).toMatchObject({ available: true, original: { fileName: 'note.doc' } });
+    const ok = join(env.root, 'export', 'lea.doc');
+    await app.call('documents.exportOriginal', { documentId: d1.item.id, versionId: v2.id, targetPath: ok });
+    expect(existsSync(ok)).toBe(true);
+
+    await app.call('access.selectAccount', { accountId: tom.id });
+    await expect(app.call('documents.versionChanges', { documentId: d1.item.id, versionId: v2.id })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    const leak = join(env.root, 'export', 'tom.doc');
+    await expect(app.call('documents.exportOriginal', { documentId: d1.item.id, versionId: v2.id, targetPath: leak })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    expect(existsSync(leak)).toBe(false);
+    // Tom lit bien son propre document (le refus vient de la cible, pas d'un défaut de rôle).
+    expect((await app.call('documents.versionChanges', { documentId: other.item.id, versionId: other.versions[0]!.id })).available).toBe(false);
+    await app.call('access.selectAccount', { accountId: adminId });
   });
 });

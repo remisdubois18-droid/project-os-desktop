@@ -531,6 +531,14 @@ interface KeptOriginal extends StagedFile {
   fileName: string;
 }
 
+/** D-288 (Doc-F, relance 1) : ancre de l'original, portée par l'événement d'import (base, historique en ajout seul). */
+interface OriginalAnchor {
+  versionId: string;
+  fileName: string;
+  size: number;
+  sha256: string;
+}
+
 /** Octets copiés (taille, empreinte), ou source illisible : `absent`, `unreadable`, `longer` (au-delà de `maxBytes`). */
 type CopyOutcome = { size: number; sha256: string } | 'absent' | 'unreadable' | 'longer';
 
@@ -3650,8 +3658,8 @@ export class DocumentService {
         const plan = this.planFileVersion(item, details, content, 'imported', text, note, 1);
         this.declareCreation(project.id, item, type.key, p.title, p.fields, p.origin, null, details, [plan]);
         this.writeVersion(plan, details, written, extname(p.sourcePath).toLowerCase() === '.one' ? { undo: undoWorking, discard } : undefined);
-        if (imported.original) this.keepOriginal(item.id, plan.id, imported.original, written);
-        this.record(project.id, DOCUMENT_ENTITY, item.id, 'imported', `Document importé : ${basename(p.sourcePath)} (version 1)`, { ref: item.ref, fileName: basename(p.sourcePath) });
+        const anchor = imported.original ? this.keepOriginal(item.id, plan.id, imported.original, written) : null;
+        this.record(project.id, DOCUMENT_ENTITY, item.id, 'imported', `Document importé : ${basename(p.sourcePath)} (version 1)`, { ref: item.ref, fileName: basename(p.sourcePath), ...(anchor ? { original: anchor } : {}) });
         return item.id;
       });
       return this.get(id);
@@ -4099,9 +4107,9 @@ export class DocumentService {
         plans.push(this.planFileVersion(c.item, c.details, content, 'imported', text, [p.note, note].filter(Boolean).join('\n') || null, next));
         this.declareVersions(c.project.id, c.item.id, plans);
         for (const plan of plans) this.writeVersion(plan, c.details, written, plan.source === 'imported' && extname(p.sourcePath).toLowerCase() === '.one' ? { undo: undoWorking, discard } : undefined);
-        if (original) this.keepOriginal(c.item.id, plans[plans.length - 1]!.id, original, written);
+        const anchor = original ? this.keepOriginal(c.item.id, plans[plans.length - 1]!.id, original, written) : null;
         if (releve) this.record(c.project.id, DOCUMENT_ENTITY, c.item.id, 'external_change', `Modification hors application enregistrée comme version ${plans[0]!.number}`, { ref: c.item.ref, version: plans[0]!.number });
-        this.record(c.project.id, DOCUMENT_ENTITY, c.item.id, 'version_imported', `Version ${next} importée : ${basename(p.sourcePath)}`, { ref: c.item.ref, version: next });
+        this.record(c.project.id, DOCUMENT_ENTITY, c.item.id, 'version_imported', `Version ${next} importée : ${basename(p.sourcePath)}`, { ref: c.item.ref, version: next, ...(anchor ? { original: anchor } : {}) });
       });
       return this.get(p.documentId);
     } catch (e) {
@@ -4710,11 +4718,11 @@ export class DocumentService {
   /* ---------------------------------------------------------------- D-288 (Doc-F, ajout) : relevé, original gardé */
 
   /** Dossier des originaux gardés d'un document ; manifeste et fichier d'une version (identifiant immuable). */
-  private originalPaths(documentId: string, versionId: string): { dir: string; manifest: string; file: (name: string) => string } {
+  private originalPaths(documentId: string, versionId: string): { dir: string; file: (name: string) => string } {
     const dir = `files/documents/${documentId}/originals`;
     // Nom sur le disque court et sûr (`original.<ext>`, extension bornée) : le nom d'origine n'est gardé que dans le manifeste
     // (relecture, point 6 : chemin trop long sous Windows, nom portant « \ »).
-    return { dir, manifest: `${dir}/${versionId}.json`, file: (name) => `${dir}/${versionId}/original${/^\.[a-z0-9]{1,8}$/i.test(extname(name)) ? extname(name).toLowerCase() : ''}` };
+    return { dir, file: (name) => `${dir}/${versionId}/original${/^\.[a-z0-9]{1,8}$/i.test(extname(name)) ? extname(name).toLowerCase() : ''}` };
   }
 
   /**
@@ -4731,45 +4739,54 @@ export class DocumentService {
 
   /**
    * Range l'original d'une version, dans la transaction de la version (R-41 : jamais remplacé) : fichier publié en lecture seule
-   * sous `originals/<version>/<nom>`, puis manifeste `originals/<version>.json` (nom, taille, empreinte). Rien n'est écrit à
-   * travers un lien de dossier. Les deux fichiers sont retirés par l'appelant si la transaction échoue (`written`).
+   * sous `originals/<version>/original.<ext>`. Rien n'est écrit à travers un lien de dossier ; le fichier est retiré par l'appelant si
+   * la transaction échoue (`written`). Rend l'ancre à porter dans les données de l'événement d'import (relance 1, point 3) : nom
+   * d'origine, taille et empreinte, gardés **en base** (historique en ajout seul), jamais sur le disque seul.
    */
-  private keepOriginal(documentId: string, versionId: string, original: KeptOriginal, written: string[]): void {
-    const at = this.originalPaths(documentId, versionId);
-    const relative = at.file(original.fileName);
+  private keepOriginal(documentId: string, versionId: string, original: KeptOriginal, written: string[]): OriginalAnchor {
+    const relative = this.originalPaths(documentId, versionId).file(original.fileName);
     this.assertFolderInPlace(documentId, dirname(relative));
     const target = this.absWrite(relative);
     publishVersionFile(original, target);
     written.push(target);
-    const manifest = this.absWrite(at.manifest);
-    writeFileAtomic(manifest, JSON.stringify({ fileName: original.fileName, size: original.size, sha256: original.sha256 }), { readOnly: true, failure: WRITE_FAILURE });
-    written.push(manifest);
+    return { versionId, fileName: original.fileName, size: original.size, sha256: original.sha256 };
   }
 
   /**
-   * Original gardé d'une version, lu sur son manifeste sans suivre de lien ; `null` s'il n'y en a pas (ou si le manifeste ou le
-   * fichier n'est pas à sa place : rien n'est lu à travers un lien). L'empreinte est contrôlée à l'export, sur les octets relus.
+   * Ancre de l'original d'une version, lue dans l'historique (événement `documents.imported` ou `documents.version_imported` du
+   * document, données `original`) ; `null` sans ancre valide. Un fichier posé dans le dossier sans événement n'est jamais montré.
+   */
+  private originalAnchor(documentId: string, versionId: string): OriginalAnchor | null {
+    const rows = this.s.db.all<{ data: string | null }>(
+      `SELECT data FROM events WHERE entity_id = ? AND action IN ('documents.imported', 'documents.version_imported') AND data LIKE ? ORDER BY seq`,
+      documentId,
+      `%"versionId":"${versionId}"%`,
+    );
+    for (const r of rows) {
+      const o = parseJson<{ original?: Partial<OriginalAnchor> } | null>(r.data, null)?.original;
+      if (!o || o.versionId !== versionId) continue;
+      const { fileName, size, sha256: digest } = o;
+      if (typeof fileName !== 'string' || !fileName || fileName.length > 255 || /[\\/\u0000]/.test(fileName) || typeof size !== 'number' || typeof digest !== 'string' || !/^[0-9a-f]{64}$/.test(digest)) return null;
+      return { versionId, fileName, size, sha256: digest };
+    }
+    return null;
+  }
+
+  /**
+   * Original gardé d'une version : ancre lue en base (`originalAnchor`), fichier relevé sans suivre de lien, à la taille ancrée ;
+   * `null` sinon. L'empreinte ancrée est contrôlée à l'export, sur les octets relus.
    */
   private keptOriginal(documentId: string, versionId: string): { path: string; fileName: string; size: number; sha256: string } | null {
+    const anchor = this.originalAnchor(documentId, versionId);
+    if (!anchor) return null;
     const at = this.originalPaths(documentId, versionId);
     if (this.copyLink(at.dir) !== null) return null;
-    const manifestPath = this.abs(at.manifest);
-    const st = lstatSync(manifestPath, { throwIfNoEntry: false });
-    if (!st?.isFile() || st.size > 4096) return null;
-    let m: unknown;
-    try {
-      m = JSON.parse(readFileSync(manifestPath, 'utf8'));
-    } catch {
-      return null;
-    }
-    const { fileName, size, sha256: digest } = (m ?? {}) as { fileName?: unknown; size?: unknown; sha256?: unknown };
-    if (typeof fileName !== 'string' || !fileName || fileName.length > 255 || /[\\/\u0000]/.test(fileName) || typeof size !== 'number' || typeof digest !== 'string' || !/^[0-9a-f]{64}$/.test(digest)) return null;
-    const relative = at.file(fileName);
+    const relative = at.file(anchor.fileName);
     if (this.copyLink(dirname(relative)) !== null) return null;
     const path = this.abs(relative);
     const f = lstatSync(path, { throwIfNoEntry: false });
-    if (!f?.isFile() || f.size !== size) return null;
-    return { path, fileName, size, sha256: digest };
+    if (!f?.isFile() || f.size !== anchor.size) return null;
+    return { path, fileName: anchor.fileName, size: anchor.size, sha256: anchor.sha256 };
   }
 
   /** Champ `original` d'une version (affichage) : présent seulement si un original est gardé. */

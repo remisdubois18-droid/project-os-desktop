@@ -5,7 +5,7 @@
   coordination (D-292).
 - Décisions appliquées : D-288, D-305 (LibreOffice accepté pour les fichiers reçus ; le relevé n'en dépend pas), R-41 (versions
   immuables : rien n'est réécrit, l'original est publié en lecture seule, jamais remplacé). Données fictives (Claire, Marie Martin).
-- **Statut : livré sur la branche, non intégré.** « Terminé » attend l'intégration et la vérification sur le produit assemblé par la
+- **Statut : livré sur la branche après la relance 1, non intégré.** « Terminé » attend l'intégration et la vérification sur le produit assemblé par la
   coordination. Deux méthodes neuves attendent leurs passages d'accès (ci-dessous) ; sans eux, elles relèvent de la règle par défaut
   (refusées à tout compte non administrateur en mode équipe ; aucun effet hors équipe).
 
@@ -222,7 +222,59 @@ Aucune (seul le guide 08 est touché, par la tranche).
 ## Limites
 
 - **Q12** : aucun poste Windows ni fichier Office réel joué ; les `.doc` sont écrits par LibreOffice ; `.xls`/`.ppt` non essayés à part.
-- Empreinte de l'original sur le disque (manifeste), pas en base ; original relu après conversion hors des racines (voir relecture).
+- Original relu après conversion hors des racines (voir relecture). (Empreinte : ancrée en base depuis la relance 1.)
 - `tests/unit/` entier : trois essais figés rouges tant que les passages 1, 2, 5 et 8 ne sont pas faits.
 - L'e2e `mandat-doc-f.spec.ts` fabrique ses `.doc` avec `soffice` (Linux, chemin du conteneur) ; sans LibreOffice il échoue (pas de garde `hasSoffice()`, pour ne pas l'inscrire d'office au plan LibreOffice de la recette Windows, `scripts/windows/parcours-libreoffice-plan.mjs`). À classer par la coordination.
 - Le relevé ne compare que deux versions **consécutives** (N et N-1) ; deux versions quelconques : V8-doc-h2.
+
+## Relance 1 (moment C de la coordination, « prête avec corrections »), depuis `4f24ce18`
+
+Corrections demandées et faites :
+
+1. **Droits** (extension d'attribution donnée par la coordination, pour ces deux méthodes seulement) : `src/core/access/catalog.ts`
+   (après `documents.exportNative` : `documents.versionChanges` et `documents.exportOriginal`, lectures sur `item('documentId')`),
+   `src/core/access/domains.ts` (`documents:view`, ordre alphabétique), liste figée de `tests/unit/equipe-droits-g1a-compilation.test.ts`,
+   classement de `mandat-doc-f.test.ts` dans `GARDES_NON_TEMOINS` de `tests/unit/d228-exigence-composants.test.ts`. La liste `default` de
+   `equipe-droits-g0-contrat` est revenue vide d'elle-même (aucune méthode sans précision) : fichier non modifié.
+   **Deltas pour `equipe-droits-s2b-totaux`** (non recalculé, à la coordination) : `read` 205 → **207** (+2) ; capacités +2 ; rubrique
+   documents +2. Seul l'essai « nombre de capacités par place » y reste rouge (1 essai) ; « à confirmer » est vert.
+   Les passages 1, 2 et 8 de la section « Passages demandés » sont donc faits ; restent 5 (totaux) et 7 (`CONTRACTS.md`).
+2. **Accès** (`mandat-doc-f.test.ts`, cas neuf) : Léa, lectrice du seul document (portée `object`), obtient relevé et original (export
+   écrit) ; Tom, lecteur d'un **autre** document du même projet, est refusé (`FORBIDDEN`, rien d'écrit) et lit bien le sien.
+3. **Intégrité ancrée en base, sans migration** : l'ancre `{versionId, fileName, size, sha256}` est portée dans les données de
+   l'événement `documents.imported` (V1) ou `documents.version_imported` (version importée), dans la même transaction ; l'historique est en
+   ajout seul (déclencheur `events_no_delete`). `keptOriginal` lit l'ancre (`originalAnchor`), puis le fichier `original.<ext>` à la
+   taille ancrée ; l'export compare les octets relus à l'empreinte ancrée. **Le manifeste JSON est supprimé** : plus rien sur le disque
+   ne décide qu'un original existe. Essai neuf : fichier gardé remplacé par d'autres octets de même taille → export refusé
+   (`WORKSPACE_INVALID`), rien d'écrit ; taille changée → plus montré ; original et manifeste posés à la main pour une version sans ancre →
+   jamais montré, export `NOT_FOUND`.
+4. **Codes d'erreur** : destination dans l'espace → `VALIDATION` ; fichier existant sans confirmation → `CONFLICT` (au lieu de
+   `toBeTruthy`).
+5. **e2e** : garde explicite `hasSoffice()` selon la convention D-228 (`annoterLibreOffice(exigerLibreOffice(…))`, un seul `return`),
+   `test.skip(!hasSoffice(), motif)` : sans LibreOffice, le parcours est sauté avec son motif ; sous l'exigence de la recette Windows, il
+   échoue. Le parcours entre donc dans `fichiersLibreOffice` (plan de la seconde passe Windows) ; `recette-windows-flux` et `d228` verts.
+   Branche « sans LibreOffice » non jouée ici (LibreOffice présent dans le conteneur).
+6. **Limites ajoutées** :
+   - le répertoire central du ZIP est entièrement analysé par `ZipReader.open` **avant** le contrôle du plafond de 5 000 parties
+     (au plus 65 535 entrées, nombre borné par le format sans ZIP64, et le fichier par 16 Mio) ;
+   - l'échéance de 4 s n'est relevée qu'**entre** deux parties : le hachage d'une partie (64 Mio au plus au total) et la relecture des deux
+     versions par `versionFile` (16 Mio chacune au plus) sont hors échéance, bornés par la taille.
+
+Fichiers touchés par la relance : `src/backend/modules/documents/service.ts` (`keepOriginal`, `originalAnchor` neuve, `keptOriginal`,
+`originalPaths`, `importFile` et `importVersion` : données de l'événement ; interface `OriginalAnchor`), `src/core/access/catalog.ts`,
+`src/core/access/domains.ts`, `tests/unit/equipe-droits-g1a-compilation.test.ts`, `tests/unit/d228-exigence-composants.test.ts`,
+`tests/integration/mandat-doc-f.test.ts`, `tests/e2e/mandat-doc-f.spec.ts`, cette note.
+
+| Commande (relance 1) | Résultat |
+|---|---|
+| `mandat-doc-f` unitaire + intégration | **27 réussis** sur 27 (16 + 11) |
+| Voisins intégration `documents*`, `mandat-doc-*`, `formats*` (48 fichiers) | **523 réussis, 1 ignoré** |
+| Voisins unitaires `documents*`, `mandat-doc-*`, `formats*`, `equipe-droits-g0*`, `equipe-droits-g1a*`, `d228*` (48 fichiers) puis `d228` + `recette-windows-flux` après la garde e2e | 951 réussis, 1 en échec (`d228`, garde e2e, corrigée) ; puis **91 réussis** sur 91 |
+| `equipe-droits-s2b-totaux` | 1 en échec attendu (`read` 207 au lieu de 205 : totaux à l'intégration) |
+| Voisins unit-web (14 fichiers) | **502 réussis** |
+| `npm run typecheck`, `lint:boundaries`, `lint:overlaps` | sans erreur ; conformes ; aucun chevauchement |
+| e2e `mandat-doc-f`, `mandat-doc-i`, `documents-natif-pv`, `mandat-doc-c` (application reconstruite) | **5 réussis** sur 5 |
+
+Mutations de la relance (une à la fois, restaurées) : M10 taille ancrée ignorée → 1 rouge ; M11 ancre non portée par l'événement de la
+V1 → 4 ; M12 droit du relevé retiré du catalogue → 1 ; M8b empreinte non relue à l'export (rejouée) → 2 ; M6b original de la V1 non
+gardé (rejouée) → 4.
