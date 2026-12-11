@@ -4,8 +4,8 @@
  * - le geste se nomme « Proposer une action ou une exigence depuis la synthèse » ;
  * - la fenêtre « Proposer » des réunions offre Action et Exigence (jamais Décision : un vote n'en est pas une) ;
  * - annulation : « Annuler » n'écrit rien ;
- * - confirmation : la proposition en attente vise le type « Exigence » et porte l'extrait ; acceptée (geste humain, ici par
- *   l'API), l'exigence existe dans le registre (référence EX-…).
+ * - confirmation : la proposition en attente vise le type « Exigence » et porte l'extrait ; acceptée dans l'onglet
+ *   « Propositions » de la réunion (« Accepter »), l'exigence existe dans le registre (référence EX-…).
  *
  * Comme `mandat-atelier.spec.ts`, le geste depuis la synthèse dépend du passage demandé à la coordination
  * (`MeetingPanelContext.propose`, `MeetingView.tsx`).
@@ -68,7 +68,7 @@ test('atelier-exigence : depuis la synthèse d’un sondage, proposer une exigen
     const summary = page.getByRole('dialog', { name: 'Proposer une action ou une exigence depuis « Besoins exprimés »' });
     await expect(summary.locator('[data-survey="synthese"]')).toBeVisible();
     await summary.getByRole('button', { name: `Proposer une action ou une exigence depuis « ${REPERE} »` }).click();
-    const dialog = page.getByRole('dialog', { name: /^Proposer depuis « Sondage Besoins exprimés — question / });
+    const dialog = page.getByRole('dialog', { name: /^Proposer depuis « Sondage : Besoins exprimés — question : / });
     await expect(dialog).toBeVisible();
     return dialog;
   };
@@ -102,10 +102,19 @@ test('atelier-exigence : depuis la synthèse d’un sondage, proposer une exigen
   expect(proposal).toMatchObject({ status: 'pending', sourceKind: 'meeting', sourceId: meetingId, targetTypeKey: 'exigence', sourceExcerpt: expected, payload: { title: 'Exporter le registre en CSV' } });
   expect(proposal!.sourceExcerpt).not.toContain('Marie Martin');
 
-  // 5. Acceptée par un geste humain (chemin des réunions) : l'exigence existe, sans lien « décidé en ».
-  const accepted = await api<{ item: { id: string; typeKey: string; title: string; ref: string } }>(page, 'meetings.acceptProposal', { id: proposal!.id });
-  expect(accepted.item).toMatchObject({ typeKey: 'exigence', title: 'Exporter le registre en CSV' });
-  expect(accepted.item.ref).toMatch(/^EX-/);
-  const links = await api<{ kind: string }[]>(page, 'links.list', { projectId, itemId: accepted.item.id });
+  // 5. Acceptée par un geste humain, dans l'onglet « Propositions » de la réunion : l'exigence existe, sans lien « décidé en ».
+  await view.getByRole('tab', { name: /^Propositions/ }).click();
+  const proposalCard = view.locator('li.meetings-proposal[data-proposal-title="Exporter le registre en CSV"]');
+  await expect(proposalCard).toContainText(REPERE);
+  await proposalCard.getByRole('button', { name: 'Accepter', exact: true }).click();
+  await expect(view.locator('li.meetings-proposal')).toHaveCount(0);
+  await expect(view.locator('tr[data-proposal-title="Exporter le registre en CSV"]')).toContainText(/Acceptée EX-\d+/);
+  await shot(page, 'mandat-atelier-exigence-02-acceptee');
+  const [done] = await api<(ProposalLite & { resultItemId: string | null })[]>(page, 'proposals.list', { projectId });
+  expect(done).toMatchObject({ status: 'accepted', targetTypeKey: 'exigence' });
+  const item = await api<{ id: string; typeKey: string; title: string; ref: string }>(page, 'items.get', { id: done!.resultItemId });
+  expect(item).toMatchObject({ typeKey: 'exigence', title: 'Exporter le registre en CSV' });
+  expect(item.ref).toMatch(/^EX-/);
+  const links = await api<{ kind: string }[]>(page, 'links.list', { projectId, itemId: item.id });
   expect(links.filter((l) => l.kind === 'decided_in')).toEqual([]);
 });
