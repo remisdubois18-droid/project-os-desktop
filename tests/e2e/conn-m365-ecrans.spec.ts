@@ -224,7 +224,7 @@ test('Microsoft 365 à l’écran : connexion, agenda, invitation, courriel et c
     expect(sim.mails[1]).toContain('Content-Disposition: attachment; filename="CR-R-1-v1.docx"');
     expect(sim.mails[1]).toMatch(/^To: alice@exemple\.test, bruno@exemple\.test\r$/m);
     // Les envois de la réunion sont listés, pièce nommée.
-    await expect(outlook.locator('details')).toContainText('pièce jointe CR-R-1-v1.docx');
+    await expect(page.locator('[data-meeting-sends] [data-send-route="outlook"]').first()).toContainText('Compte rendu envoyé : version 1 (CR-R-1-v1.docx)');
     // Tout est parti avec le jeton d'accès du compte, jamais ailleurs que sur le faux serveur Graph.
     expect(sim.graphLog.every((l) => l.authorization === `Bearer ${sim.issued[0]}`)).toBe(true);
 

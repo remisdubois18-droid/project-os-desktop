@@ -220,6 +220,7 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     attachment_name: libre('nom du fichier joint (porte la référence de la réunion)'),
     attachment_size: SHA,
     attachment_sha256: SHA,
+    meeting_id: ID,
   },
   people: {
     id: ID,
