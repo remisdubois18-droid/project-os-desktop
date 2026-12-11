@@ -134,6 +134,7 @@ export const ASSISTANT_WARNING_CODES = [
   'valeurs-non-reprises',
   'refus',
   'nature-sans-type',
+  'date-retenue',
   'generique',
 ] as const;
 export type AssistantWarningCode = (typeof ASSISTANT_WARNING_CODES)[number];
@@ -182,6 +183,8 @@ export function codedWarningText(w: CodedWarning, parts = 1): string {
       return `${element} : responsable non repris (le type ne déclare pas de champ de responsable) ; titre et valeur montrés à l’envoi seulement, non conservés.`;
     case 'element-sans-titre':
       return `${element} ignoré : aucun titre.`;
+    case 'date-retenue':
+      return `${element} : date remplacée dans le texte, échéance proposée par l’assistant à vérifier ; titre et dates montrés à l’envoi seulement, non conservés.`;
     case 'nature-sans-type':
       return `${element} non repris : la méthode du projet ne déclare pas de type pour sa nature ; titre montré à l’envoi seulement, non conservé.`;
     case 'plafond-propositions':
@@ -231,7 +234,7 @@ export const ASSISTANT_MAX_PROPOSALS = 50;
  */
 export const ASSISTANT_NATURES = ['action', 'decision', 'reserve', 'question'] as const;
 export type AssistantNature = (typeof ASSISTANT_NATURES)[number];
-export const NATURE_LABELS: Record<AssistantNature, string> = { action: 'Action', decision: 'Décision', reserve: 'Réserve', question: 'Question' };
+export const ASSISTANT_NATURE_LABELS: Record<AssistantNature, string> = { action: 'Action', decision: 'Décision', reserve: 'Réserve', question: 'Question' };
 const NATURE_WORDS: Record<AssistantNature, string> = { action: 'action', decision: 'décision', reserve: 'réserve', question: 'question' };
 
 /**
@@ -255,30 +258,38 @@ const normalize = (t: string): string => t.toLowerCase().replace(/[’']/g, '’
 
 const L = '(?<!\\p{L})';
 const R = '(?!\\p{L})';
-const DECIDED = '(?:validé|décidé|retenu|arrêté|confirmé|acté|accepté|tranché|approuvé)e?s?';
+const DECIDED = '(?:(?:validé|décidé|retenu|arrêté|confirmé|acté|accepté|tranché|approuvé|arbitré)e?s?|prise?s?)';
 const NEGATION = [
   new RegExp(`${L}(?:non|pas|jamais|plus)\\s+(?:encore\\s+|du\\s+tout\\s+)?(?:été\\s+)?${DECIDED}${R}`, 'iu'),
   new RegExp(`${L}rien\\s+n[’'](?:est|a\\s+été)\\s+(?:encore\\s+)?${DECIDED}${R}`, 'iu'),
   new RegExp(`${L}(?:aucune|pas\\s+de)\\s+décision${R}`, 'iu'),
 ];
 const HYPOTHESIS = new RegExp(
-  `${L}(?:si|s[’']ils?|sous\\s+réserve|à\\s+condition|au\\s+cas\\s+où|en\\s+cas\\s+d[e’']|éventuellement|peut-être|selon\\s+que|à\\s+supposer)${R}`,
+  `${L}(?:si|s[’']ils?|sous\\s+réserve|à\\s+condition|au\\s+cas\\s+où|en\\s+cas\\s+d[e’']|éventuellement|peut-être|selon\\s+que|à\\s+supposer|sauf)${R}`,
   'iu',
 );
 const DAY = '(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)';
 const MONTH = '(?:janvier|février|mars|avril|mai|juin|juillet|août|septembre|octobre|novembre|décembre)';
 const DATE_TOKEN = new RegExp(`${L}(?:${DAY}(?:\\s+\\d{1,2}(?:\\s+${MONTH})?)?|\\d{4}-\\d{2}-\\d{2}|\\d{1,2}/\\d{1,2}(?:/\\d{2,4})?|\\d{1,2}(?:er)?\\s+${MONTH})${R}`, 'giu');
-const PENDING = new RegExp(`${L}(?:en\\s+suspens|à\\s+(?:valider|confirmer|trancher|décider|arbitrer)|reste\\s+à\\s+(?:valider|confirmer|trancher|décider|arbitrer))${R}`, 'iu');
+const PENDING = new RegExp(`${L}(?:en\\s+suspens|à\\s+(?:valider|confirmer|trancher|décider|arbitrer|revoir)|reste\\s+à\\s+(?:valider|confirmer|trancher|décider|arbitrer))${R}`, 'iu');
 const POSTPONED = new RegExp(`${L}(?:reportée?s?|décalée?s?|repoussée?s?|ajournée?s?)\\s+(?:au|à|à\\s+la|jusqu[’']au)${R}`, 'iu');
 const REPLACED = new RegExp(`${L}(?:finalement|plutôt|au\\s+lieu\\s+d[eu’']|remplacée?s?|reportée?s?|décalée?s?|repoussée?s?|avancée?s?|en\\s+fait|non\\s+plus)${R}`, 'iu');
 
 /** Dates citées dans le texte, dans l'ordre. */
 const dateMentions = (text: string): string[] => [...text.matchAll(DATE_TOKEN)].map((m) => m[0]);
 
+const NON = new RegExp(`${L}non${R}`, 'iu');
+/** « Mardi ? Non, jeudi » : un « non » entre deux dates citées remplace la première. */
+function refusedBetweenDates(text: string): boolean {
+  const at = [...text.matchAll(DATE_TOKEN)].map((m) => ({ start: m.index, end: m.index + m[0].length }));
+  return at.slice(1).some((d, i) => NON.test(text.slice(at[i]!.end, d.start)));
+}
+
 /**
  * Ce qui n'a pas été décidé (RD-3d, règle locale, pure) : `negation` (« lundi non validé »), `non-tranche` (« en suspens »,
- * « reste à valider »), `hypothese` (« si le budget suit »), `date-remplacee` (deux dates au moins et un mot de remplacement :
- * « mardi, finalement jeudi » ; ou un report vers une date : « reporté à jeudi »), sinon `null`.
+ * « reste à valider », « à revoir »), `hypothese` (« si le budget suit », « sauf avis contraire »), `date-remplacee` (deux dates
+ * au moins et un mot de remplacement ou un « non » entre elles : « mardi, finalement jeudi », « Mardi ? Non, jeudi » ; ou un
+ * report vers une date : « reporté à jeudi »), sinon `null`. Négation : aussi « pas prise », « pas encore arbitré ».
  * Règle prudente : un faux « à confirmer » se corrige d'un geste ; une décision ferme à tort ne doit pas passer. Qualité réelle
  * sur des comptes rendus français à qualifier (Q12).
  */
@@ -287,7 +298,7 @@ export function undecidedReason(text: string): 'negation' | 'non-tranche' | 'hyp
   if (PENDING.test(text)) return 'non-tranche';
   if (HYPOTHESIS.test(text)) return 'hypothese';
   const dates = dateMentions(text).length;
-  if ((dates >= 2 && REPLACED.test(text)) || (dates >= 1 && POSTPONED.test(text))) return 'date-remplacee';
+  if ((dates >= 2 && (REPLACED.test(text) || refusedBetweenDates(text))) || (dates >= 1 && POSTPONED.test(text))) return 'date-remplacee';
   return null;
 }
 
@@ -347,6 +358,8 @@ export interface ProposedAction {
   point?: string | null;
   /** « À confirmer » et sa raison, `null` si ferme. */
   confirm?: ConfirmReason | null;
+  /** Date remplacée : la date retenue, relevée localement dans le texte (« jeudi »), jamais crue de l'assistant. */
+  keptDate?: string | null;
 }
 
 export interface ParsedActions {
@@ -490,8 +503,15 @@ export function parseMeetingActions(text: string, types: ObjectTypeDef | NatureT
     const local = undecidedReason(`${lines}\n${claimed ?? ''}\n${title}`);
     const unverified = pointsFormat && !!source && !citation && (nature === 'decision' || nature === 'reserve');
     const confirm: ConfirmReason | null = local ?? (nature === 'question' ? 'question' : unverified ? 'citation' : flagged ? 'assistant' : null);
+    // Date remplacée : la date retenue est relevée dans le texte (ligne de la citation, sinon citation annoncée, sinon titre) ;
+    // une échéance rendue par l'assistant n'est pas vérifiable contre elle : elle est signalée, à revoir avant d'accepter.
+    const keptDate = confirm === 'date-remplacee' ? (replacedDateKept(lines) ?? replacedDateKept(claimed ?? '') ?? replacedDateKept(title)) : null;
+    if (keptDate && due && Object.values(fields).includes(due) && due !== keptDate) {
+      warn(`« ${title} » : date remplacée dans le texte, date retenue « ${keptDate} » ; échéance « ${due} » proposée par l’assistant, à vérifier avant d’accepter.`, { code: 'date-retenue', part, item: i + 1 });
+    }
     // Ancien format : aucune nature, aucun point, type de l'extraction (champs absents, lus par défaut) ; « à confirmer » s'il y a lieu.
-    const typed = pointsFormat ? { nature, typeKey: type.key, point, confirm } : confirm ? { confirm } : {};
+    const extra = keptDate ? { keptDate } : {};
+    const typed = pointsFormat ? { nature, typeKey: type.key, point, confirm, ...extra } : confirm ? { confirm, ...extra } : {};
     actions.push({ title, fields, excerpt, ...(citation ? { citation } : {}), ...typed });
   });
   return { actions, warnings, coded };
@@ -536,15 +556,21 @@ export function pointOf(label: string | null, agenda: readonly string[], sourceT
  * l'assistant) : « Point « Budget » · Décision · à confirmer (négation) », « Hors ordre du jour · Question · … ». `null` pour
  * une action ferme sans point (extrait inchangé, comme avant la tranche).
  */
-export function assistantHeader(h: { nature?: AssistantNature | undefined; point?: string | null | undefined; confirm?: ConfirmReason | null | undefined }): string | null {
+export function assistantHeader(h: {
+  nature?: AssistantNature | undefined;
+  point?: string | null | undefined;
+  confirm?: ConfirmReason | null | undefined;
+  keptDate?: string | null | undefined;
+}): string | null {
   const nature = h.nature ?? 'action';
   if (nature === 'action' && !h.point && !h.confirm) return null;
   const where = h.point ? `Point « ${h.point.replace(/\s+/g, ' ').trim()} »` : 'Hors ordre du jour';
-  return `${where} · ${NATURE_LABELS[nature]}${h.confirm ? ` · à confirmer (${CONFIRM_REASON_LABELS[h.confirm]})` : ''}`;
+  const kept = h.confirm === 'date-remplacee' && h.keptDate ? ` · date retenue « ${h.keptDate} »` : '';
+  return `${where} · ${ASSISTANT_NATURE_LABELS[nature]}${h.confirm ? ` · à confirmer (${CONFIRM_REASON_LABELS[h.confirm]})` : ''}${kept}`;
 }
 
 const HEADER = new RegExp(
-  `^(?:Point « (.+) »|Hors ordre du jour) · (${Object.values(NATURE_LABELS).join('|')})(?: · à confirmer \\((${Object.values(CONFIRM_REASON_LABELS).join('|')})\\))?$`,
+  `^(?:Point « (.+) »|Hors ordre du jour) · (${Object.values(ASSISTANT_NATURE_LABELS).join('|')})(?: · à confirmer \\((${Object.values(CONFIRM_REASON_LABELS).join('|')})\\))?(?: · date retenue « ([^«»\\n]{1,40}) »)?$`,
   'u',
 );
 
@@ -553,13 +579,15 @@ const HEADER = new RegExp(
  * limitée : `proposals.create` accepte une source libre, un appel direct de l'interface avec la source `ai` serait relu ;
  * l'assistant lui-même ne peut pas forger la ligne (point tiré de l'ordre du jour local, extrait après le premier saut de ligne).
  */
-export function readAssistantHeader(p: Pick<Proposal, 'sourceKind' | 'sourceExcerpt'>): { nature: AssistantNature; point: string | null; confirm: ConfirmReason | null; rest: string } | null {
+export function readAssistantHeader(
+  p: Pick<Proposal, 'sourceKind' | 'sourceExcerpt'>,
+): { nature: AssistantNature; point: string | null; confirm: ConfirmReason | null; keptDate: string | null; rest: string } | null {
   if (p.sourceKind !== 'ai' || !p.sourceExcerpt) return null;
   const nl = p.sourceExcerpt.indexOf('\n');
   const first = nl < 0 ? p.sourceExcerpt : p.sourceExcerpt.slice(0, nl);
   const m = HEADER.exec(first);
   if (!m) return null;
-  const nature = (Object.keys(NATURE_LABELS) as AssistantNature[]).find((k) => NATURE_LABELS[k] === m[2])!;
+  const nature = (Object.keys(ASSISTANT_NATURE_LABELS) as AssistantNature[]).find((k) => ASSISTANT_NATURE_LABELS[k] === m[2])!;
   const confirm = m[3] ? (Object.keys(CONFIRM_REASON_LABELS) as ConfirmReason[]).find((k) => CONFIRM_REASON_LABELS[k] === m[3])! : null;
-  return { nature, point: m[1] ?? null, confirm, rest: nl < 0 ? '' : p.sourceExcerpt.slice(nl + 1) };
+  return { nature, point: m[1] ?? null, confirm, keptDate: confirm === 'date-remplacee' ? (m[4] ?? null) : null, rest: nl < 0 ? '' : p.sourceExcerpt.slice(nl + 1) };
 }

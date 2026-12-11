@@ -19,7 +19,7 @@ import { durationClock, gapSentence, localClock } from '../../../core/recordings
 import { callIfAllowed } from '../../components/permissions';
 import { useQuery } from '../../api/hooks';
 import type { FieldValue, Item, Proposal } from '../../../core/contracts/entities';
-import { CONFIRM_REASON_LABELS, NATURE_LABELS, readAssistantHeader } from '../../../core/providers/assistants';
+import { CONFIRM_REASON_LABELS, ASSISTANT_NATURE_LABELS, readAssistantHeader } from '../../../core/providers/assistants';
 import { displayValue } from '../../../core/domain/fields';
 import { findType, findWorkflow } from '../../../core/domain/method-model';
 import { call } from '../../api/client';
@@ -29,6 +29,7 @@ import type { ProposalAlert } from '../../../core/contracts/api/meetings';
 import { StateBadge } from '../projects/StateBadge';
 import type { ProjectContext } from '../types';
 import { AlertList } from '../projects/AlertList';
+import { proposalAlerts } from '../../../core/meetings/similarity';
 import { useRunner } from './common';
 import { plural } from '../../components/text';
 import { projectWritable } from '../../../core/domain/project-writable';
@@ -370,17 +371,23 @@ export function groupByPoint(proposals: readonly Proposal[], agenda: readonly { 
   return [...new Set(order)].filter((t) => byPoint.has(t)).map((title) => ({ title, proposals: byPoint.get(title)! }));
 }
 
-function AssistantCard({ p, ctx }: { p: Proposal; ctx: ProjectContext }) {
+export function AssistantCard({ p, ctx, pending }: { p: Proposal; ctx: ProjectContext; pending: Proposal[] }) {
   const h = readAssistantHeader(p);
+  // Doublons et contradictions : même règle du noyau que la réunion et l'onglet « Assistants » (propositions en attente de toute origine).
+  const alerts =
+    p.status === 'pending'
+      ? proposalAlerts({ method: ctx.method.definition, targetTypeKey: p.targetTypeKey, title: p.payload.title, items: ctx.items, pendingProposals: pending, selfProposalId: p.id })
+      : [];
+  const reason = h?.confirm ? `${CONFIRM_REASON_LABELS[h.confirm]}${h.keptDate ? `, date retenue « ${h.keptDate} »` : ''}` : null;
   const type = findType(ctx.method.definition, p.targetTypeKey);
   const [editing, setEditing] = useState(false);
   const [rejecting, setRejecting] = useState(false);
   const [confirming, setConfirming] = useState(false);
-  const [reason, setReason] = useState('');
+  const [motif, setMotif] = useState('');
   const { run, error, busy } = useRunner();
   const writable = projectWritable(ctx.project);
   const fields = (type?.fields ?? []).filter((f) => p.payload.fields[f.key] !== undefined && p.payload.fields[f.key] !== null);
-  const nature = h ? NATURE_LABELS[h.nature] : (type?.label ?? p.targetTypeKey);
+  const nature = h ? ASSISTANT_NATURE_LABELS[h.nature] : (type?.label ?? p.targetTypeKey);
   const accept = async (note?: string) => {
     const r = await run(() => call('proposals.accept', { id: p.id, ...(note ? { note } : {}) }), (x) => `Proposition acceptée : ${x.item.ref}`);
     if (r) setConfirming(false);
@@ -390,7 +397,7 @@ function AssistantCard({ p, ctx }: { p: Proposal; ctx: ProjectContext }) {
     <li className="meetings-proposal" data-assistant-proposal={p.payload.title} data-confirm={h?.confirm ? 'oui' : 'non'}>
       <div className="meetings-proposal-head">
         <Badge tone="info">{nature}</Badge>
-        {h?.confirm && p.status === 'pending' && <Badge tone="warning">À confirmer : {CONFIRM_REASON_LABELS[h.confirm]}</Badge>}
+        {reason && p.status === 'pending' && <Badge tone="warning">À confirmer : {reason}</Badge>}
         {p.status === 'accepted' && <Badge tone="success">Acceptée</Badge>}
         {p.status === 'rejected' && <Badge tone="warning">Écartée</Badge>}
         <strong>{p.payload.title}</strong>
@@ -424,10 +431,11 @@ function AssistantCard({ p, ctx }: { p: Proposal; ctx: ProjectContext }) {
           {p.decisionNote ? ` — ${p.decisionNote}` : ''}
         </div>
       )}
+      {p.status === 'pending' && <AlertList alerts={alerts} ctx={ctx} />}
       <ErrorBanner error={error} />
       {writable && p.status === 'pending' && !rejecting && !confirming && (
         <div className="meetings-proposal-tools">
-          <Button variant="primary" size="sm" disabled={busy} onClick={() => (h?.confirm ? setConfirming(true) : void accept())}>
+          <Button variant="primary" size="sm" disabled={busy} onClick={() => (reason || alerts.length > 0 ? setConfirming(true) : void accept())}>
             Accepter
           </Button>
           <Button size="sm" disabled={busy} onClick={() => setEditing(true)}>
@@ -438,11 +446,25 @@ function AssistantCard({ p, ctx }: { p: Proposal; ctx: ProjectContext }) {
           </Button>
         </div>
       )}
-      {confirming && h?.confirm && p.status === 'pending' && (
-        <div className="comment-box" role="group" aria-label="Confirmation d’un point non décidé">
-          <p className="small">Ce point n’a pas été arrêté en séance ({CONFIRM_REASON_LABELS[h.confirm]}). Acceptez-le seulement si vous le confirmez.</p>
-          <Button size="sm" variant="primary" disabled={busy} onClick={() => void accept(`Confirmé après la séance (${CONFIRM_REASON_LABELS[h.confirm!]})`)}>
-            Je confirme : accepter
+      {confirming && (reason || alerts.length > 0) && p.status === 'pending' && (
+        <div className="comment-box" role="group" aria-label={reason ? 'Confirmation d’un point non décidé' : 'Confirmation de l’acceptation'}>
+          {reason && <p className="small">Ce point n’a pas été arrêté en séance ({reason}). Acceptez-le seulement si vous le confirmez.</p>}
+          {alerts.length > 0 && (
+            <p className="small">
+              {plural(alerts.length, 'alerte signalée', 'alertes signalées')} ci-dessus. L’acceptation créera l’élément officiel : confirmez que vous les avez vérifiées.
+            </p>
+          )}
+          <Button
+            size="sm"
+            variant="primary"
+            disabled={busy}
+            onClick={() =>
+              void accept(
+                [reason ? `Confirmé après la séance (${reason})` : null, alerts.length ? `Acceptée après vérification de ${plural(alerts.length, 'alerte', 'alertes')}` : null].filter(Boolean).join(' ; '),
+              )
+            }
+          >
+            {reason ? 'Je confirme : accepter' : 'J’ai vérifié : accepter'}
           </Button>
           <Button size="sm" variant="ghost" onClick={() => setConfirming(false)}>
             Annuler
@@ -454,11 +476,11 @@ function AssistantCard({ p, ctx }: { p: Proposal; ctx: ProjectContext }) {
           className="comment-box"
           onSubmit={(e) => {
             e.preventDefault();
-            void run(() => call('proposals.reject', { id: p.id, ...(reason.trim() ? { note: reason } : {}) }), 'Proposition écartée').then((r) => r && setRejecting(false));
+            void run(() => call('proposals.reject', { id: p.id, ...(motif.trim() ? { note: motif } : {}) }), 'Proposition écartée').then((r) => r && setRejecting(false));
           }}
         >
           <FormField label="Motif (facultatif)" htmlFor={`meetings-ecart-${p.id}`}>
-            <textarea id={`meetings-ecart-${p.id}`} rows={2} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={2000} />
+            <textarea id={`meetings-ecart-${p.id}`} rows={2} value={motif} onChange={(e) => setMotif(e.target.value)} maxLength={2000} />
           </FormField>
           <Button size="sm" variant="danger" type="submit" disabled={busy}>
             Confirmer l’écart
@@ -471,10 +493,10 @@ function AssistantCard({ p, ctx }: { p: Proposal; ctx: ProjectContext }) {
       {editing && (
         <AcceptDialog
           proposal={p}
-          alerts={[]}
+          alerts={alerts}
           ctx={ctx}
           heading="Corriger puis accepter"
-          accept={(x) => call('proposals.accept', { id: x.id, overrides: x.overrides, ...(x.note ? { note: x.note } : { note: h?.confirm ? `Corrigée et confirmée après la séance (${CONFIRM_REASON_LABELS[h.confirm]})` : 'Corrigée avant acceptation' }) })}
+          accept={(x) => call('proposals.accept', { id: x.id, overrides: x.overrides, ...(x.note ? { note: x.note } : { note: reason ? `Corrigée et confirmée après la séance (${reason})` : 'Corrigée avant acceptation' }) })}
           onClose={() => setEditing(false)}
         />
       )}
@@ -485,6 +507,8 @@ function AssistantCard({ p, ctx }: { p: Proposal; ctx: ProjectContext }) {
 /** Propositions de l'assistant rattachées à la réunion (source « assistant »), lues avec les droits du compte. */
 function AssistantProposals({ detail, ctx }: { detail: MeetingDetail; ctx: ProjectContext }) {
   const q = useQuery(() => callIfAllowed('proposals.list', { projectId: ctx.project.id, sourceKind: 'ai', sourceId: detail.meeting.id }, ctx.project.id), [detail.meeting.id, ctx.project.id]);
+  // Toutes les propositions en attente du projet (doublons de toute origine, comme l'onglet « Assistants »).
+  const pendingAll = useQuery(() => callIfAllowed('proposals.list', { projectId: ctx.project.id, status: ['pending'] }, ctx.project.id), [ctx.project.id]);
   const all = q.data ?? [];
   if (!all.length) return null;
   const pending = all.filter((p) => p.status === 'pending').length;
@@ -502,7 +526,7 @@ function AssistantProposals({ detail, ctx }: { detail: MeetingDetail; ctx: Proje
           <h4>{g.title ? `Point « ${g.title} »` : 'Hors ordre du jour'}</h4>
           <ul className="meetings-proposals">
             {g.proposals.map((p) => (
-              <AssistantCard key={p.id} p={p} ctx={ctx} />
+              <AssistantCard key={p.id} p={p} ctx={ctx} pending={pendingAll.data ?? []} />
             ))}
           </ul>
         </div>
