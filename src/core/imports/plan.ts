@@ -25,6 +25,16 @@ import { formatCount, type CsvTable } from './csv';
 import { importTargets, statePath, suggestMapping } from './mapping';
 import { isAmbiguousSlashDate, parseDate } from '../domain/values';
 import { hierarchyOf, OUTLINE_LEVEL_HEADER, readOutlineLevel } from './hierarchy';
+import { TOOL_PROFILES } from './profiles';
+
+/**
+ * Nom court de l'outil d'un profil (« GLPI », « Redmine », « monday.com ») pour la provenance d'un élément importé (S35-a,
+ * mandat D-288 x-c-connecteurs) : le libellé du profil sans sa précision entre parenthèses ; `undefined` sans profil connu.
+ */
+export function toolNameOf(source: string | null | undefined): string | undefined {
+  const profile = source ? TOOL_PROFILES.find((p) => p.key === source) : undefined;
+  return profile ? profile.label.split(' (')[0]!.trim() : undefined;
+}
 
 export interface PlanInput {
   table: CsvTable;

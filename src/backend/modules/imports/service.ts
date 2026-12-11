@@ -76,6 +76,7 @@ import { parseJson } from '../../util/json';
 import { workspacePaths } from '../../workspace/layout';
 import type { WorkspaceSession } from '../../workspace/session';
 import { icsTable } from '../../../core/imports/ics';
+import { toolNameOf } from '../../../core/imports/plan';
 import { isMpx, parseMpx, PLANNING_LIMITS } from '../../../core/imports/mpx';
 import { isMspdi, mspdiResourceTable, mspdiTaskTable, parseMspdi } from '../../../core/imports/mspdi';
 import { type AccessResult } from '../../../core/imports/access';
@@ -937,6 +938,8 @@ export class ImportService {
           importId: batchId,
           sourceLabel: w.sourceLabel,
           ...(w.externalKey ? { externalKey: w.externalKey, ...(w.externalSource ? { externalSource: w.externalSource } : {}) } : {}),
+          // S35-a : nom court de l'outil du profil, lu par la fiche (« Repris de GLPI le … »).
+          ...(w.externalKey && toolNameOf(w.externalSource) ? { tool: toolNameOf(w.externalSource)! } : {}),
         },
         correlationId: batchId,
       });
