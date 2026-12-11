@@ -13,9 +13,13 @@
  *
  * Tranche CF-E0 (fiche `connecteurs-familles` v11) : bandeau d'équipe en tête du panneau — comptes de messagerie et
  * propositions créés ici restent sur ce poste.
+ *
+ * Mandat D-288, tranche envois (L2bis-A7) : réglage « Envoi seul » — une messagerie sans boîte à lire (relais SMTP de
+ * l'organisation) ; l'identifiant peut rester vide pour un relais ouvert à ce poste (aucun mot de passe alors).
  */
 import { useEffect, useId, useRef, useState } from 'react';
 import type { MailAccount, MailListing, ConnectorRemoteTest } from '../../../core/contracts/api/connectors';
+import { mailNeedsSecret } from '../../../core/connectors/send-choice';
 import { accountOfStatus, call, onAppEvent, toApiError, type AccountPin, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { afterInput, afterNotices, askPreview, attemptSend, consentOf, inputKeyOf, NOTHING, previewOf, withConsent, type SendInput, type SendState } from '../../components/send-by-mail/consent';
@@ -54,6 +58,9 @@ function NewAccount({ onDone, onCancel }: { onDone: () => void; onCancel: () => 
   const [username, setUsername] = useState('');
   const [mailbox, setMailbox] = useState('INBOX');
   const [withSmtp, setWithSmtp] = useState(false);
+  // Envoi seul (tranche envois) : aucune boîte lue, le serveur d'envoi est exigé.
+  const [sendOnly, setSendOnly] = useState(false);
+  const smtpOn = sendOnly || withSmtp;
   const [smtpHost, setSmtpHost] = useState('');
   const [smtpPort, setSmtpPort] = useState('587');
   const [smtpSec, setSmtpSec] = useState<Security>('starttls');
@@ -65,8 +72,8 @@ function NewAccount({ onDone, onCancel }: { onDone: () => void; onCancel: () => 
       await call('connectors.mailCreate', {
         projectId: chosenProject,
         label: label.trim(),
-        imap: { host: imapHost.trim(), port: Number(imapPort), security: imapSec, username: username.trim(), mailbox: mailbox.trim() },
-        ...(withSmtp ? { smtp: { host: smtpHost.trim(), port: Number(smtpPort), security: smtpSec, username: username.trim(), from: from.trim() } } : {}),
+        ...(sendOnly ? {} : { imap: { host: imapHost.trim(), port: Number(imapPort), security: imapSec, username: username.trim(), mailbox: mailbox.trim() } }),
+        ...(smtpOn ? { smtp: { host: smtpHost.trim(), port: Number(smtpPort), security: smtpSec, username: username.trim(), from: from.trim() } } : {}),
       });
       onDone();
     });
@@ -93,26 +100,47 @@ function NewAccount({ onDone, onCancel }: { onDone: () => void; onCancel: () => 
         <FormField label="Nom du compte" htmlFor={`${uid}-l`}>
           <input id={`${uid}-l`} value={label} onChange={(e) => setLabel(e.target.value)} />
         </FormField>
-        <FormField label="Serveur IMAP" htmlFor={`${uid}-ih`}>
-          <input id={`${uid}-ih`} value={imapHost} onChange={(e) => setImapHost(e.target.value)} placeholder="imap.exemple.fr" />
-        </FormField>
-        <FormField label="Port IMAP" htmlFor={`${uid}-ip`}>
-          <input id={`${uid}-ip`} type="number" value={imapPort} onChange={(e) => setImapPort(e.target.value)} />
-        </FormField>
-        <FormField label="Sécurité IMAP" htmlFor={`${uid}-is`}>
-          {security(`${uid}-is`, imapSec, setImapSec)}
-        </FormField>
-        <FormField label="Identifiant" htmlFor={`${uid}-u`} hint="Le mot de passe (d’application) se saisit après la création ; il reste dans le coffre du poste.">
-          <input id={`${uid}-u`} value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="off" />
-        </FormField>
-        <FormField label="Boîte lue" htmlFor={`${uid}-m`} hint="Lecture seule : rien n’est marqué lu, déplacé ni supprimé.">
-          <input id={`${uid}-m`} value={mailbox} onChange={(e) => setMailbox(e.target.value)} />
-        </FormField>
       </div>
       <label className="connectors-check">
-        <input type="checkbox" checked={withSmtp} onChange={(e) => setWithSmtp(e.target.checked)} /> Envoi de messages (SMTP), chaque envoi confirmé
+        <input type="checkbox" checked={sendOnly} onChange={(e) => setSendOnly(e.target.checked)} /> Envoi seul (relais de l’organisation, sans boîte à lire)
       </label>
-      {withSmtp && (
+      <div className="connectors-grid">
+        {!sendOnly && (
+          <>
+            <FormField label="Serveur IMAP" htmlFor={`${uid}-ih`}>
+              <input id={`${uid}-ih`} value={imapHost} onChange={(e) => setImapHost(e.target.value)} placeholder="imap.exemple.fr" />
+            </FormField>
+            <FormField label="Port IMAP" htmlFor={`${uid}-ip`}>
+              <input id={`${uid}-ip`} type="number" value={imapPort} onChange={(e) => setImapPort(e.target.value)} />
+            </FormField>
+            <FormField label="Sécurité IMAP" htmlFor={`${uid}-is`}>
+              {security(`${uid}-is`, imapSec, setImapSec)}
+            </FormField>
+          </>
+        )}
+        <FormField
+          label="Identifiant"
+          htmlFor={`${uid}-u`}
+          hint={
+            sendOnly
+              ? 'Laissez vide si le relais n’en demande pas (relais ouvert à ce poste). Sinon, le mot de passe se saisit après la création ; il reste dans le coffre du poste.'
+              : 'Le mot de passe (d’application) se saisit après la création ; il reste dans le coffre du poste.'
+          }
+        >
+          <input id={`${uid}-u`} value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="off" />
+        </FormField>
+        {!sendOnly && (
+          <FormField label="Boîte lue" htmlFor={`${uid}-m`} hint="Lecture seule : rien n’est marqué lu, déplacé ni supprimé.">
+            <input id={`${uid}-m`} value={mailbox} onChange={(e) => setMailbox(e.target.value)} />
+          </FormField>
+        )}
+      </div>
+      {!sendOnly && (
+        <label className="connectors-check">
+          <input type="checkbox" checked={withSmtp} onChange={(e) => setWithSmtp(e.target.checked)} /> Envoi de messages (SMTP), chaque envoi confirmé
+        </label>
+      )}
+      {smtpOn && (
         <div className="connectors-grid">
           <FormField label="Serveur SMTP" htmlFor={`${uid}-sh`}>
             <input id={`${uid}-sh`} value={smtpHost} onChange={(e) => setSmtpHost(e.target.value)} placeholder="smtp.exemple.fr" />
@@ -130,7 +158,7 @@ function NewAccount({ onDone, onCancel }: { onDone: () => void; onCancel: () => 
       )}
       <ErrorBanner error={error} />
       <div className="connectors-actions">
-        <Button variant="primary" disabled={busy || !label.trim() || !imapHost.trim() || !chosenProject} onClick={() => void submit()}>
+        <Button variant="primary" disabled={busy || !label.trim() || (sendOnly ? !smtpHost.trim() || !from.trim() : !imapHost.trim()) || !chosenProject} onClick={() => void submit()}>
           Créer le compte
         </Button>
         <Button variant="ghost" onClick={onCancel}>
@@ -191,11 +219,22 @@ function AccountCard({ a, onChanged }: { a: MailAccount; onChanged: () => void }
   return (
     <li className="card connectors-mail-account" data-mail-account={a.label}>
       <h3>
-        {a.label} {a.archivedAt ? <Badge tone="neutral">Retiré</Badge> : a.hasSecret ? <Badge tone="success">Mot de passe enregistré</Badge> : <Badge tone="warning">Mot de passe à saisir</Badge>}
+        {a.label}{' '}
+        {a.archivedAt ? (
+          <Badge tone="neutral">Retiré</Badge>
+        ) : a.hasSecret ? (
+          <Badge tone="success">Mot de passe enregistré</Badge>
+        ) : mailNeedsSecret(a) ? (
+          <Badge tone="warning">Mot de passe à saisir</Badge>
+        ) : (
+          <Badge tone="neutral">Sans identification</Badge>
+        )}
       </h3>
-      <p className="muted small">
-        {project.data?.project.name ?? '…'} — IMAP {a.imap.host}:{a.imap.port} ({a.imap.security}), boîte « {a.imap.mailbox} » en lecture seule
-        {a.smtp ? ` ; envoi par ${a.smtp.host}:${a.smtp.port} (${a.smtp.security}) depuis ${a.smtp.from}` : ' ; pas d’envoi'}
+      <p className="muted small" data-mail-kind={a.imap ? 'boite' : 'envoi-seul'}>
+        {project.data?.project.name ?? '…'} —{' '}
+        {a.imap
+          ? `IMAP ${a.imap.host}:${a.imap.port} (${a.imap.security}), boîte « ${a.imap.mailbox} » en lecture seule${a.smtp ? ` ; envoi par ${a.smtp.host}:${a.smtp.port} (${a.smtp.security}) depuis ${a.smtp.from}` : ' ; pas d’envoi'}`
+          : `envoi seul par ${a.smtp?.host ?? ''}:${a.smtp?.port ?? ''} (${a.smtp?.security ?? ''}) depuis ${a.smtp?.from ?? ''} ; aucune boîte lue`}
       </p>
       {!a.archivedAt && (
         <>
@@ -218,9 +257,11 @@ function AccountCard({ a, onChanged }: { a: MailAccount; onChanged: () => void }
             <Button disabled={busy} onClick={() => void run(async () => setTest(await call('connectors.mailTest', { id: a.id })))}>
               Tester
             </Button>
-            <Button disabled={busy} onClick={() => void run(async () => setListing(await call('connectors.mailMessages', { id: a.id })))}>
-              Lire les derniers messages
-            </Button>
+            {a.imap && (
+              <Button disabled={busy} onClick={() => void run(async () => setListing(await call('connectors.mailMessages', { id: a.id })))}>
+                Lire les derniers messages
+              </Button>
+            )}
           </div>
           {test && (
             <ul className="small" aria-label="Résultat du test">
