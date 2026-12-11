@@ -172,6 +172,16 @@ describe('S36-b — fournisseur remplacé', () => {
     expect(by('Prévenir l’accueil').origin).toMatchObject({ kind: 'import', tool: 'OpenProject', externalKey: '1003', externalSource: 'openproject' });
   });
 
+  it('second export OpenProject, lot renommé : retrouvé par son numéro OpenProject, sans doublon', async () => {
+    await importWith('redmine', 'redmine.csv', [['#', 'Sujet', 'Statut'], ['41', 'Commander les badges', 'Nouveau']]);
+    await importWith('openproject', 'openproject.csv', [['ID', 'Sujet', 'Statut'], ['1001', 'Commander les badges', 'En cours']]);
+    const p = await importWith('openproject', 'openproject-2.csv', [['ID', 'Sujet', 'Statut'], ['1001', 'Commander les badges d’accès', 'Fermé']]);
+    expect(p.rows[0]!.match).toMatchObject({ by: 'external' });
+    const list = await actions();
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({ title: 'Commander les badges d’accès', state: 'terminee' });
+  });
+
   it('tableur d’un prestataire remplacé par celui d’un autre : ni doublon ni perte ; provenance du nouveau pour ses lignes', async () => {
     const first = localSheet('prestataire-a.csv', [['', 'Commander les badges'], ['', 'Réserver le monte-charge']]);
     const a = await app.call('connectors.create', { projectId, kind: 'spreadsheet', label: 'Prestataire A', filePath: first, spreadsheet: CONFIG });

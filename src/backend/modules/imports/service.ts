@@ -140,6 +140,9 @@ interface RowRecord {
   title: string;
   message: string | null;
   before: string | null;
+  /** Numéro de ticket et outil de la ligne appliquée (S28, x-c-connecteurs) ; `null` sans numéro, ou au rejeu d'un lot reçu. */
+  external_key?: string | null;
+  external_source?: string | null;
 }
 
 /** État d'un objet avant sa mise à jour par un import (pour l'annulation du lot). */
@@ -681,7 +684,7 @@ export class ImportService {
     const account = project ? this.partialAccount(project.id, def) : null;
     const partial = !!account?.partial;
     const existing = partial ? all.filter((i) => account!.reads.row(i)) : all;
-    const planInput: PlanInput = { table, def, type, existing, currentPhase: project?.currentPhase ?? def.phases[0]?.key ?? null, settings, fileName };
+    const planInput: PlanInput = { table, def, type, existing, currentPhase: project?.currentPhase ?? def.phases[0]?.key ?? null, settings, fileName, retainedKeys: project ? this.retainedKeys(project.id) : [] };
     const plan = partial ? planForPartialAccount(planInput) : buildPlan(planInput);
 
     if (database) {
@@ -1054,7 +1057,7 @@ export class ImportService {
     try {
       // Détail de l'historique propre au poste importateur (diagnostics du lecteur de base) : ne voyage pas.
       const extra = source.access ? { access: source.access } : source.odb ? { odb: source.odb } : undefined;
-      this.s.atInstant(at, () => this.asImport(batchId, () => this.s.tx(() => this.applyBatch(params, relativePath, extra, a.context))));
+      this.s.atInstant(at, () => this.asImport(batchId, () => this.s.tx(() => this.applyBatch(params, relativePath, extra, a.context, planKeysOf(a.plan)))));
     } catch (e) {
       removeQuietly(join(absolute, '..'));
       throw e;
@@ -1206,7 +1209,14 @@ export class ImportService {
    * autres postes (`apply`) : mêmes écritures, donc mêmes identifiants imposés dans le même ordre. `storedPath` : fichier
    * source conservé sur le poste importateur seulement.
    */
-  private applyBatch(p: ImportApplyParams, storedPath: string | null, extra?: { access?: unknown; odb?: unknown }, known?: Analysis['context']): void {
+  private applyBatch(
+    p: ImportApplyParams,
+    storedPath: string | null,
+    extra?: { access?: unknown; odb?: unknown },
+    known?: Analysis['context'],
+    /** Exécution locale (S28) : numéro de ticket et outil de chaque ligne du plan, inchangées comprises ; absent au rejeu. */
+    planKeys?: ReadonlyMap<number, { key: string; source: string | null }>,
+  ): void {
     const batchId = p.batchId;
     if (this.s.db.get('SELECT 1 FROM import_batches WHERE id = ?', batchId)) throw new PosError('CONFLICT', 'Ce lot d’import est déjà enregistré.');
     const context = known ?? this.targetContext(p.target, p.typeKey);
@@ -1283,6 +1293,7 @@ export class ImportService {
         title: applied?.item.title ?? row.title,
         message: refused ? [`Non appliquée : ${refused}`, row.message].filter(Boolean).join(' ') : row.message,
         before: applied?.before ? JSON.stringify(applied.before) : null,
+        ...(!refused && planKeys?.get(row.index) ? { external_key: planKeys.get(row.index)!.key, external_source: planKeys.get(row.index)!.source } : {}),
       };
     });
     const counts = this.countOutcomes(outcomes.map((o) => o.outcome));
@@ -1400,9 +1411,26 @@ export class ImportService {
     return `${plural(c.created, 'créé', 'créés')}, ${plural(c.updated, 'mis à jour', 'mis à jour')}, ${plural(c.unchanged, 'inchangé', 'inchangés')}, ${plural(c.skipped, 'ignoré', 'ignorés')}, ${plural(c.error, 'en erreur', 'en erreur')}`;
   }
 
+  /**
+   * Numéros retenus (S28, x-c-connecteurs) : numéro de ticket et outil de chaque ligne appliquée par un lot non annulé
+   * (créée, mise à jour ou inchangée), du plus ancien au plus récent. Un élément rapproché par son titre est ainsi retrouvé
+   * par son numéro au lot suivant, même renommé dans l'outil. Lots de ce poste seulement (un lot reçu n'en garde pas).
+   */
+  private retainedKeys(projectId: string): { itemId: string; key: string; source: string | null }[] {
+    return this.s.db
+      .all<{ item_id: string; external_key: string; external_source: string | null }>(
+        `SELECT r.item_id, r.external_key, r.external_source FROM import_rows r JOIN import_batches b ON b.id = r.batch_id
+          WHERE b.project_id = ? AND b.reverted_at IS NULL AND r.item_id IS NOT NULL AND r.external_key IS NOT NULL
+            AND r.outcome IN ('created', 'updated', 'unchanged')
+          ORDER BY b.created_at, r.row_index`,
+        projectId,
+      )
+      .map((r) => ({ itemId: r.item_id, key: r.external_key, source: r.external_source }));
+  }
+
   private insertRow(o: RowRecord): void {
     this.s.db.run(
-      `INSERT INTO import_rows (batch_id, row_index, line, outcome, item_id, item_ref, item_rev, title, message, before) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO import_rows (batch_id, row_index, line, outcome, item_id, item_ref, item_rev, title, message, before, external_key, external_source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       o.batch_id,
       o.row_index,
       o.line,
@@ -1413,6 +1441,8 @@ export class ImportService {
       o.title,
       o.message,
       o.before,
+      o.external_key ?? null,
+      o.external_source ?? null,
     );
   }
 
@@ -1978,3 +2008,7 @@ function removeQuietly(path: string): void {
   }
 }
 
+/** Numéro de ticket et outil de chaque ligne du plan qui en porte un (S28, x-c-connecteurs), par indice de ligne. */
+function planKeysOf(plan: readonly PlannedRow[]): Map<number, { key: string; source: string | null }> {
+  return new Map(plan.filter((r) => r.externalKey).map((r) => [r.index, { key: r.externalKey!, source: r.externalSource }]));
+}

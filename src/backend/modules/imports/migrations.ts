@@ -77,4 +77,16 @@ export const importsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    // Mandat D-288, tranche x-c-connecteurs (CH-388), S28 : numéro de ticket de la ligne, gardé avec son résultat. Un élément
+    // rapproché par son titre (ou sa référence) est ensuite retrouvé par ce numéro, même renommé dans l'outil.
+    id: 'imports.0003_numero_de_la_ligne',
+    description: 'Import : numéro de ticket et outil de chaque ligne appliquée, pour retrouver un élément rapproché par son numéro',
+    up(db) {
+      db.exec(`
+        ALTER TABLE import_rows ADD COLUMN external_key TEXT;
+        ALTER TABLE import_rows ADD COLUMN external_source TEXT;
+      `);
+    },
+  },
 ];

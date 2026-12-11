@@ -6,11 +6,8 @@
  * 1. Import du premier export GLPI (profil GLPI) : le ticket 312 est rapproché de A-1 par son titre, son statut repris ; la fiche de
  *    la réserve (onglet « Recette ») nomme l'action reliée « En cours ».
  * 2. Panne (donnée manquante) : un export sans le ticket 312 ne touche pas A-1.
- * 3. Second export : ticket renommé dans GLPI puis résolu. Attendu par la situation : retrouvé par son numéro, sans doublon.
- *
- * ÉCART CONSTATÉ (étape 3, classe b) : le rapprochement par titre n'inscrit pas le numéro du ticket sur l'action créée à la main (seule
- * une provenance `import` porte une clé externe : contrat `entities.ts`, limite écrite de CONN-S1b) ; renommé, le ticket n'est plus
- * reconnu et A-3 est créée. L'essai épingle ce comportement ; il changera avec la décision (note x-t-essais).
+ * 3. Second export : ticket renommé dans GLPI puis résolu : retrouvé par son numéro, sans doublon (le numéro est retenu au
+ *    rapprochement par titre de l'étape 1 ; x-c-connecteurs CH-388, choix provisoire de la coordination, écart 1 de x-t-essais).
  */
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { join } from 'node:path';
@@ -56,7 +53,7 @@ async function reserveSays(page: Page, text: string): Promise<void> {
   await page.getByRole('dialog').getByRole('button', { name: 'Annuler' }).click();
 }
 
-test('S28 : réserve suivie par un ticket GLPI repris en CSV ; statut repris ; ticket renommé : non reconnu, doublon A-3 (écart constaté, classe b, question 1 de la note)', async () => {
+test('S28 : réserve suivie par un ticket GLPI repris en CSV ; statut repris ; ticket renommé : retrouvé par son numéro, sans doublon', async () => {
   test.setTimeout(240_000);
   const s = sandbox();
   const { app, page } = await launch(s);
@@ -84,14 +81,13 @@ test('S28 : réserve suivie par un ticket GLPI repris en CSV ; statut repris ; t
     await importGlpi(app, page, project, 'glpi-s28-3-sans-312.csv');
     expect((await actions()).find((i) => i.id === action.id)).toEqual(before);
 
-    // 3. Second export : ticket renommé puis résolu. Écart constaté (classe b) : non reconnu, A-3 est créée ; la réserve lit
-    //    toujours A-1 « En cours ».
+    // 3. Second export : ticket renommé puis résolu : retrouvé par son numéro (retenu à l'étape 1), sans doublon ; la réserve lit
+    //    A-1 sous son nouveau titre, résolue.
     await importGlpi(app, page, project, 'glpi-s28-2.csv');
     const after = await actions();
-    expect(after).toHaveLength(3);
-    expect(after.find((i) => i.id === action.id)!.state).toBe('en_cours');
-    expect(after.find((i) => i.ref === 'A-3')).toMatchObject({ state: 'terminee' });
-    await reserveSays(page, 'A-1 « Raccorder l’imprimante du hall » (En cours)');
+    expect(after).toHaveLength(2);
+    expect(after.find((i) => i.id === action.id)).toMatchObject({ state: 'terminee', title: "Raccorder l'imprimante du hall (bâtiment B)" });
+    await reserveSays(page, "A-1 « Raccorder l'imprimante du hall (bâtiment B) »");
   } finally {
     await app.close();
   }
