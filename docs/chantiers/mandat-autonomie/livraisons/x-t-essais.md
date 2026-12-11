@@ -157,3 +157,12 @@ Aucune.
 
 - Q12 : aucun poste Windows, aucun GLPI réel, aucun fichier Office réel joué ; exports GLPI fabriqués.
 - Tout est vérifié sous Linux (root, xvfb) sur l'application construite, pas sur le produit assemblé.
+
+## Relance 1 (relecture de la coordination, moment C) — textes seulement
+
+- `mandat-x-t-s28.spec.ts` : titre aligné sur l'écart épinglé (« non reconnu, doublon A-3 », question 1) ; `mandat-x-t-s28.test.ts` :
+  en-tête aligné (plus de « sans doublon » ni de « ROUGE CONNU »), réserve nommée RS-1.
+- `mandat-x-t-s35.test.ts`, `mandat-x-t-s35.spec.ts` : « OUT-2 » retiré (OUT-2 reste l'atelier).
+- `mandat-x-t-s07.spec.ts` : renvoi à la question 2 de la note ; commentaire de `ecartsLus` corrigé (il ne lit que « Références »).
+- Rejoué : `npx tsc -p tsconfig.node.json` → 0 ; intégration S28 et S35 → 5/5 ; e2e S28 et S35 → 2/2. Aucun code du produit touché.
+- La coordination pose elle-même les exceptions de `onglets-projet-garde` et le nommage OUT-2 de la consigne et du cadrage.

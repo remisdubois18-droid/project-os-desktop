@@ -1,5 +1,5 @@
 /**
- * Mandat D-288, tranche x-t-essais (CH-379), S35-b et OUT-2 (reprise de connecteur coupée en cours) sur l'application construite.
+ * Mandat D-288, tranche x-t-essais (CH-379), S35-b (reprise de connecteur coupée en cours) sur l'application construite.
  * Connecteur simulé : tableur d'échange local (aucun outil réel). Données fictives.
  *
  * Gestes de Claire (Connecteurs, « Détail ») : analyse ; coupure pendant « Appliquer la synchronisation » (le fichier devient protégé
