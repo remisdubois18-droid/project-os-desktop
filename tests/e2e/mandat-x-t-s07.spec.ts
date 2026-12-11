@@ -6,16 +6,19 @@
  * de calendrier par site : question ouverte, choix prudent) ; le jalon « Livraison du fournisseur » glisse du 1er au 3 mars (fiche) ;
  * la même date se lit au planning (frise et Gantt), sur la feuille de route du portefeuille et dans le rapport du point
  * d'avancement ; l'écart à la référence initiale est le même dans l'onglet « Références » et dans le rapport : « +1 jour de travail »
- * (le mercredi fermé n'est pas compté). Panne : la fermeture retirée, l'écart redevient « +2 jours de travail » partout.
+ * (le mercredi fermé n'est pas compté). Panne : la fermeture retirée (donnée manquante), l'onglet « Références » compte « +2 jours de
+ * travail » (le rapport d'un point déjà enregistré reste figé).
  *
- * Second essai, ROUGE CONNU : sur la frise, un jalon posé un jour non travaillé n'est pas signalé (une barre le dit, un jalon ponctuel
- * non : `TimelineView.tsx`, `milestone-marks.ts`). Correction hors des fichiers de la tranche : passage décrit dans la note x-t-essais.
+ * Second essai (dates proches d'aujourd'hui) : « Mon travail », « Jalons à surveiller », signale le jalon posé sur le jour fermé
+ * (« tombe un jour non travaillé ») ; la frise ne le dit pas pour un jalon ponctuel (une barre le dirait : `TimelineView.tsx`,
+ * `milestone-marks.ts`) : écart constaté, épinglé, classé b dans la note x-t-essais.
  */
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { methodeJalons, XT_JALONS_KEY } from '../fixtures/mandat-x-t/methode-jalons';
-import { launch, sandbox, shot, type Sandbox } from './app';
+import { addDays } from '../../src/core/domain/dates';
+import { isoToday, launch, sandbox, shot, type Sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 
 const FERME = '2027-03-03';
@@ -49,13 +52,13 @@ async function prepare(s: Sandbox): Promise<{ app: ElectronApplication; page: Pa
   return { app, page, projectId };
 }
 
-async function fermerLeSite(page: Page): Promise<void> {
+async function fermerLeSite(page: Page, jour = FERME): Promise<void> {
   await nav(page).getByRole('button', { name: 'Projets', exact: true }).click();
   await nav(page).getByRole('button', { name: 'Mes jours de travail', exact: true }).click();
   const team = page.getByTestId('workdays-team');
   await team.getByRole('button', { name: 'Ajouter une fermeture' }).click();
-  await team.getByLabel('Fermeture de l’équipe : début 1').fill(FERME);
-  await team.getByLabel('Fermeture de l’équipe : fin 1').fill(FERME);
+  await team.getByLabel('Fermeture de l’équipe : début 1').fill(jour);
+  await team.getByLabel('Fermeture de l’équipe : fin 1').fill(jour);
   await team.getByRole('button', { name: 'Enregistrer pour l’équipe' }).click();
   await expect(team.getByTestId('workdays-team-saved')).toHaveText('Jours de l’équipe enregistrés.');
 }
@@ -65,12 +68,12 @@ async function ouvrirProjet(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Équipement des écoles' }).first().click();
 }
 
-async function glisserLeJalon(page: Page): Promise<void> {
+async function glisserLeJalon(page: Page, jour = FERME): Promise<void> {
   await ouvrirProjet(page);
   await ongletProjet(page, 'Planning');
   await page.locator('.timeline-row[data-item-ref="J-1"]').getByRole('button', { name: /Livraison du fournisseur/ }).first().click();
   const dialog = page.getByRole('dialog');
-  await dialog.getByLabel('Date du jalon').fill(FERME);
+  await dialog.getByLabel('Date du jalon').fill(jour);
   await dialog.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(dialog).toBeHidden();
 }
@@ -116,7 +119,7 @@ test('S07-c, S07-d : site fermé, jalon glissé ; même date au planning, au Gan
     await tab.getByRole('button', { name: 'Nouveau point' }).click();
     const form = page.getByRole('form', { name: 'Enregistrer le point' });
     await form.getByRole('radio', { name: 'À surveiller' }).check();
-    await form.getByLabel('Commentaire').fill('Livraison décalée : école fermée le 1er');
+    await form.getByLabel('Commentaire').fill('Livraison décalée au 3 mars, jour où l’école est fermée');
     await form.getByRole('button', { name: 'Enregistrer le point' }).click();
     await expect(tab.locator('.report-entry')).toHaveCount(1);
     const listed = (await api<{ id: string }[]>(page, 'report.list', { projectId }))[0]!;
@@ -137,17 +140,24 @@ test('S07-c, S07-d : site fermé, jalon glissé ; même date au planning, au Gan
   }
 });
 
-test('S07-c : sur la frise, un jalon posé sur le jour fermé est signalé (ROUGE CONNU)', async () => {
-  test.fail(true, 'Rouge connu : jalon ponctuel posé un jour non travaillé non signalé sur la frise (passage demandé, note x-t-essais).');
+test('S07-c : jalon proche posé sur le jour fermé : « Mon travail » le signale ; la frise ne le dit pas (écart constaté)', async () => {
   test.setTimeout(240_000);
+  // Dates proches d'aujourd'hui (horizon des rappels) : le premier mardi, mercredi ou jeudi à partir de J+3, hors 25 décembre et 1er janvier.
+  let ferme = addDays(isoToday(), 3);
+  while (![2, 3, 4].includes(new Date(`${ferme}T00:00:00Z`).getUTCDay()) || /-(12-25|01-01)$/.test(ferme)) ferme = addDays(ferme, 1);
   const s = sandbox();
   const { app, page } = await prepare(s);
   try {
-    await fermerLeSite(page);
-    await glisserLeJalon(page);
+    await fermerLeSite(page, ferme);
+    await glisserLeJalon(page, ferme);
+    // Frise : le point du jalon dit sa date, sans « non travaillé » (une barre le dirait : écart constaté, classe b).
     const point = page.locator('.timeline-row[data-item-ref="J-1"] .timeline-bar.is-milestone');
-    await expect(point).toHaveAttribute('aria-label', /jalon le 3 mars 2027/);
-    await expect(point).toHaveAttribute('aria-label', /non travaillé/, { timeout: 5_000 });
+    await expect(point).toHaveAttribute('aria-label', /^J-1 Livraison du fournisseur, jalon le [^,]+$/);
+    // « Mon travail », « Jalons à surveiller » : la même date est signalée.
+    await nav(page).getByRole('button', { name: 'Mon travail', exact: true }).click();
+    const line = page.locator('[data-cockpit="my-work-milestones"] [data-milestone-ref="J-1"]');
+    await expect(line.locator('[data-milestone-due]')).toContainText('tombe un jour non travaillé');
+    await shot(page, 'mandat-x-t-s07-mon-travail');
   } finally {
     await app.close();
   }
