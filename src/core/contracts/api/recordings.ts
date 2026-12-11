@@ -340,6 +340,16 @@ export interface TranscriptSummary {
   correctedFrom: number | null;
   /** Extractions déjà faites pour cette version du texte. */
   extractions: RecordingExtractionInfo[];
+  /**
+   * Mandat D-288, rd-4g (RD-4g) : transcription **partielle** (moteur du poste annulé ou arrêté) ; fin du dernier passage
+   * reçu, en millisecondes depuis le début du son. `null` ou absent : transcription complète. Une correction à la main
+   * d'une partielle reste partielle.
+   */
+  partialUntilMs?: number | null;
+  /** RD-4g : numéro de la version complète, plus récente, qui remplace cette partielle ; `null` sinon. */
+  replacedBy?: number | null;
+  /** RD-4g (relance 2) : vrai si la remplaçante est elle-même une partielle qui va au moins aussi loin. */
+  replacedByPartial?: boolean;
 }
 
 /** Genre d'un intervalle non recueilli mesuré par Project OS (RD-4f). */
@@ -583,3 +593,38 @@ export interface RecordingsResults {
 }
 
 export type RecordingsApi = ModuleApi<typeof recordingsParams, RecordingsResults>;
+
+/**
+ * Mandat D-288, rd-4g (RD-4g) : détail ajouté à l'erreur de `recordings.transcribe` (code inchangé : `CANCELLED` ou
+ * `CONFLICT`, genre `kind` du moteur gardé) quand les passages reçus avant l'arrêt ont été gardés comme transcription partielle.
+ */
+export interface PartialTranscriptKept {
+  partialTranscriptId: string;
+  partialVersion: number;
+  partialUntilMs: number;
+}
+
+/**
+ * RD-4g : suffixe du relevé des passages reçus du moteur du poste, écrit à côté du fichier de travail (`<son>.wav` + suffixe)
+ * pendant la transcription, lu par `recordings.transcribe` à l'arrêt, puis effacé avec le fichier de travail.
+ */
+export const LOCAL_STT_PASSAGES_SUFFIX = '.passages.jsonl';
+
+/** RD-4g : « jusqu’à 12 min » (minutes entières reçues), « jusqu’à 45 s » sous la minute, « jusqu’à 1 h 05 min » au-delà d'une heure. */
+export function partialUntilLabel(ms: number): string {
+  const s = Math.max(0, Math.floor((Number.isFinite(ms) ? ms : 0) / 1000));
+  if (s < 60) return `jusqu’à ${s} s`;
+  const m = Math.floor(s / 60);
+  if (m < 60) return `jusqu’à ${m} min`;
+  return `jusqu’à ${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min`;
+}
+
+/**
+ * Mandat D-288, rd-4g (relance 1) : phrase portée par le compte rendu préparé depuis une transcription partielle (à la fin du
+ * texte reçu) et par la copie partagée d'une partielle (en tête) : « Transcription partielle (jusqu’à 12 min) : la suite de la
+ * réunion n’a pas été transcrite. »
+ */
+export function partialSpokenSentence(untilMs: number): string {
+  const until = partialUntilLabel(untilMs);
+  return `Transcription partielle (${until}) : la suite de la réunion n’a pas été transcrite.`;
+}
