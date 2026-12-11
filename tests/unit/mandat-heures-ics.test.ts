@@ -121,9 +121,9 @@ describe('fichier ICS avec heures', () => {
 
 describe('heures dans le contrat', () => {
   it('fin avant ou égale au début refusée, en le disant ; format HH:MM', () => {
-    expect(meetingHoursSchema.safeParse({ start: '14:00', end: '15:00' }).success).toBe(true);
+    expect(meetingHoursSchema.safeParse({ start: '14:00', end: '15:00', timeZone: PARIS }).success).toBe(true);
     for (const end of ['13:59', '14:00']) {
-      const r = meetingHoursSchema.safeParse({ start: '14:00', end });
+      const r = meetingHoursSchema.safeParse({ start: '14:00', end, timeZone: PARIS });
       expect(r.success).toBe(false);
       expect(r.error!.issues[0]!.message).toBe(MEETING_HOURS_ORDER_REFUSAL);
     }
