@@ -6,6 +6,7 @@ import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, formatDateTime } from '../../components/ui';
 import { SYNC_FAILURE_LABELS, SYNC_STATUS_LABELS } from './labels';
 import { plural } from '../../components/text';
+import { failureCauseText } from '../../../core/connectors/failure-cause';
 
 export function CountsList({ counts }: { counts: ConnectorSyncCounts }) {
   const items: [string, number][] = [
@@ -54,7 +55,15 @@ export function SyncHistory({ connectionId }: { connectionId: string }) {
               </Button>
             </div>
             {s.error ? (
-              <p className="connectors-error">Cause : {s.error}</p>
+              <>
+                {/* S35-c : cause classée en mots, et si elle est temporaire ; puis le texte exact de l'erreur. */}
+                {s.cause && (
+                  <p className="connectors-error" data-testid="sync-cause">
+                    <strong>{failureCauseText(s.cause)}</strong>
+                  </p>
+                )}
+                <p className="connectors-error">Cause : {s.error}</p>
+              </>
             ) : (
               <p className="muted">
                 {s.counts.toProject} vers le projet, {s.counts.toFile} vers le fichier, {plural(s.counts.conflicts, 'conflit', 'conflits')}, {s.counts.errors} en erreur
