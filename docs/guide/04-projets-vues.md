@@ -1268,8 +1268,11 @@ source.
 **Notes et images du diaporama…** prépare le diaporama de ce point : vos notes de l’orateur, diapositive par diapositive (et, si vous
 le cochez, la provenance des données), la frise des jalons du point, le graphique du budget, une photo ou un schéma du projet. Chaque
 image demande un texte de remplacement, lu par un lecteur d’écran. Ces choix servent à « Exporter le diaporama » et à « Diffuser… »
-en diaporama tant que l’onglet reste ouvert. Une photo de plus de 1 Mio, ou un fichier qui n’est pas une image PNG ou JPEG, est refusé.
-Sans ces choix, le diaporama est celui d’avant, sans notes d’orateur.
+en diaporama (voir ci-dessous). Une photo de plus de 1 Mio, ou un fichier qui n’est pas une image PNG ou JPEG, est refusé.
+Sans ces choix, le diaporama est celui d’avant, sans notes d’orateur. Ces choix sont gardés avec le point : vous les retrouvez en
+rouvrant « Notes et images du diaporama… ». Une fois le point diffusé en diaporama, ils sont ceux de la diffusion et se lisent
+seulement ; corrigez alors le diaporama diffusé dans « Documents », « Modifier dans Project OS » (ordre des diapositives, notes, texte).
+Un compte qui ne lit pas tout le projet et ses totaux du budget ne voit pas ces choix et ne peut pas les changer.
 
 **Préparer la réunion de comité…** ouvre l’onglet « Réunions » sur ce point : la prochaine réunion ouverte à venir est proposée (choisissez-en
 une autre, ou une nouvelle réunion). Les décisions attendues du point sont ajoutées à l’ordre du jour, et ses pièces sont jointes au
