@@ -23,12 +23,12 @@ import { PosError } from '../../core/contracts/errors';
 /** Durée maximale d'un armement sans renouvellement. */
 export const MICROPHONE_MAX_ARM_MS = 5 * 60 * 1000;
 
-/** Vue d'un module sur l'accès au micro (seul le module `recordings` peut armer). */
 /** Options d'un armement : `systemAudio` permet aussi le son du poste (demande d'écran, son seul). */
 export interface ArmOptions {
   systemAudio?: boolean | undefined;
 }
 
+/** Vue d'un module sur l'accès au micro (seul le module `recordings` peut armer). */
 export interface MediaGate {
   /** Arme l'accès au micro pour la capture donnée ; renouvelle l'armement de la même capture (la source suit l'appel). */
   armMicrophone(captureId: string, ttlMs: number, options?: ArmOptions): void;
