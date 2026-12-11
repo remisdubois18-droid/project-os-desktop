@@ -65,6 +65,20 @@ async function demandeEcran(page: Page): Promise<Essai> {
   });
 }
 
+/** Demande de l'écran par `getUserMedia` (source `desktop` de Chromium) : ne doit jamais aboutir. */
+async function ecranParGetUserMedia(page: Page): Promise<Essai> {
+  return page.evaluate(async () => {
+    const md = (navigator as unknown as { mediaDevices: { getUserMedia(c: unknown): Promise<{ getTracks(): { stop(): void }[] }> } }).mediaDevices;
+    try {
+      const st = await md.getUserMedia({ audio: false, video: { mandatory: { chromeMediaSource: 'desktop' } } });
+      st.getTracks().forEach((t) => t.stop());
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, name: (e as Error).name };
+    }
+  });
+}
+
 /**
  * Flux simulé à la place de la demande d'écran : une image (toile) et un son (oscillateur), comme ce que rend le poste
  * Windows (image de la fenêtre et son `loopback`). `refus` : la demande est refusée. Les flux du micro sont gardés pour
@@ -148,6 +162,10 @@ test('rd-0e (a) : garde — demande d’écran refusée hors capture avec le son
     const r = await demandeEcran(page);
     test.info().annotations.push({ type: 'demande d’écran (Linux)', description: JSON.stringify(r) });
     if (r.ok) expect(r.surface === null || r.surface === 'browser').toBe(true);
+    // Une seule demande par capture (relecture) : une seconde demande d'écran, ou une demande de l'écran par la voie
+    // `getUserMedia` (source `desktop`, qui ne passe pas par le gestionnaire de demande d'écran), est refusée.
+    expect(await demandeEcran(page)).toMatchObject({ ok: false });
+    expect(await ecranParGetUserMedia(page)).toMatchObject({ ok: false });
     await api(page, 'recordings.abortCapture', { captureId: sys.id });
     expect(await demandeEcran(page)).toMatchObject({ ok: false });
   } finally {
