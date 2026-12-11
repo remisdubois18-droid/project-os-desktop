@@ -27,8 +27,11 @@
  * point, graphique du budget du tableau de bord, photo et schéma du projet. Ces choix servent à « Exporter le diaporama » et au format
  * diaporama de « Diffuser… » de ce point (passés à `report.exportDeck`, paramètre `deck`) ; sans choix, le diaporama d'avant. Les
  * images sont faites ici (SVG du noyau ou fichier choisi), ré-encodées par la fenêtre (aucune métadonnée), puis contrôlées par la règle
- * du tableau blanc (`inspectWhiteboardImage`) ; une image refusée est nommée avec sa raison (format, taille). Les choix restent en
- * mémoire de l'écran tant que l'onglet est ouvert (aucun enregistrement : limite écrite dans la note de la tranche).
+ * du tableau blanc (`inspectWhiteboardImage`) ; une image refusée est nommée avec sa raison (format, taille).
+ * Tranche b3-editeur (choix provisoire de la coordination, question 1 de b3-notes) : les choix sont **gardés avec le point**
+ * (`report.update`, paramètre `deck`) à la fermeture du panneau, avant un export ou une diffusion, et relus à l'ouverture
+ * (`report.get`) ; le serveur les sert aussi quand l'écran n'en envoie pas. Un point diffusé en diaporama garde ceux de sa diffusion :
+ * le panneau les montre en lecture seule (le diaporama diffusé se corrige dans « Documents », « Modifier dans Project OS »).
  */
 import { useId, useState } from 'react';
 import {
@@ -461,6 +464,23 @@ export interface DeckDraft {
 }
 const EMPTY_DECK: DeckDraft = { provenanceNotes: false, notes: {}, milestones: false, images: [] };
 
+/** Brouillon de l'écran à partir des choix gardés avec le point (tranche b3-editeur) ; aucun choix : brouillon vide. */
+export function deckDraftOf(o: ReportDeckOptions | undefined): DeckDraft {
+  if (!o) return EMPTY_DECK;
+  return {
+    provenanceNotes: o.provenanceNotes === true,
+    notes: Object.fromEntries((o.notes ?? []).map((n) => [n.slide, n.text])),
+    milestones: o.milestones === true,
+    images: (o.images ?? []).map((i) => ({ id: nextImageId++, after: i.after, title: i.title, alt: i.alt, caption: i.caption ?? '', data: i.data })),
+  };
+}
+
+/** Forme comparée des choix (ce qui est envoyé au serveur) : `null` sans choix. */
+export const deckKey = (d: DeckDraft | undefined): string | null => {
+  const p = deckParams(d);
+  return p ? JSON.stringify(p) : null;
+};
+
 /** Paramètre `deck` de `report.exportDeck` ; aucun choix : absent (le diaporama d'avant). */
 export function deckParams(d: DeckDraft | undefined): ReportDeckOptions | undefined {
   if (!d) return undefined;
@@ -581,7 +601,7 @@ let nextImageId = 1;
 
 /**
  * Choix du diaporama d'un point (tranche b3-notes) : notes par diapositive, provenance, frise des jalons, images. Tout est facultatif ;
- * rien n'est enregistré (les choix servent au prochain export ou à la prochaine diffusion du diaporama de ce point).
+ * les choix sont gardés avec le point à la fermeture du panneau (tranche b3-editeur).
  */
 function DeckChoices({ projectId, draft, update, onClose }: { projectId: string; draft: DeckDraft; update(change: (d: DeckDraft) => DeckDraft): void; onClose(): void }) {
   // Mises à jour fonctionnelles : une image ajoutée après son encodage ne reprend pas un brouillon ancien (saisie gardée).
@@ -628,7 +648,7 @@ function DeckChoices({ projectId, draft, update, onClose }: { projectId: string;
   return (
     <div className="card report-deck-choices" data-testid="report-deck-choices" role="group" aria-label="Notes et images du diaporama">
       <h3>Notes et images du diaporama</h3>
-      <p className="small muted">Facultatif. Ces choix servent à « Exporter le diaporama » et au diaporama de « Diffuser… » de ce point, tant que cet onglet reste ouvert. Sans choix, le diaporama reste celui d’avant.</p>
+      <p className="small muted">Facultatif. Ces choix sont gardés avec le point (à la fermeture de ce panneau) ; ils servent à « Exporter le diaporama » et au diaporama de « Diffuser… » de ce point. Sans choix, le diaporama reste celui d’avant.</p>
       <fieldset>
         <legend>Notes de l’orateur</legend>
         <p className="small muted">Les notes voyagent avec le fichier diffusé ; elles ne sont pas montrées sur les diapositives.</p>
@@ -734,6 +754,42 @@ function DeckChoices({ projectId, draft, update, onClose }: { projectId: string;
   );
 }
 
+/**
+ * Tranche b3-editeur : choix d'un point diffusé en diaporama, montrés en lecture seule (ceux de la diffusion). Le diaporama diffusé se
+ * corrige dans « Documents », « Modifier dans Project OS ».
+ */
+function FrozenDeckChoices({ draft, onClose }: { draft: DeckDraft; onClose(): void }) {
+  const notes = REPORT_DECK_SLIDE_KEYS.filter((k) => draft.notes[k]?.trim());
+  return (
+    <div className="card report-deck-choices" data-testid="report-deck-choices" data-deck-frozen="" role="group" aria-label="Notes et images du diaporama">
+      <h3>Notes et images du diaporama</h3>
+      <p className="small" role="note">
+        Ce point a été diffusé en diaporama : voici les choix de cette diffusion ; ils ne changent plus. Pour corriger le diaporama diffusé (ordre des diapositives, notes, texte), ouvrez-le dans « Documents », « Modifier dans Project OS ».
+      </p>
+      {notes.length === 0 ? (
+        <p className="muted small">Aucune note de l’orateur.</p>
+      ) : (
+        <dl>
+          {notes.map((k) => (
+            <div key={k} data-deck-frozen-note={k}>
+              <dt className="small muted">Notes de la diapositive « {REPORT_DECK_SLIDE_LABELS[k]} »</dt>
+              <dd style={{ whiteSpace: 'pre-wrap' }}>{draft.notes[k]}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {deckSummary(draft) && (
+        <p className="small" role="status" data-deck-summary="">
+          {deckSummary(draft)}
+        </p>
+      )}
+      <div className="reports-actions">
+        <Button onClick={onClose}>Fermer</Button>
+      </div>
+    </div>
+  );
+}
+
 /** Tranche seance-points (L2bis-A1) : ouvre « Réunions » pour préparer la réunion de comité depuis ce point. */
 export function prepareMeetingFromPoint(ctx: Pick<ProjectContext, 'showTab'>, reportId: string): void {
   ctx.showTab('meetings', { reportId });
@@ -766,6 +822,50 @@ export function ReportsTab({ ctx }: { ctx: ProjectContext }) {
   // Tranche b3-notes : choix du diaporama par point (en mémoire de l'écran) et point dont les choix sont ouverts.
   const [decks, setDecks] = useState<Readonly<Record<string, DeckDraft>>>({});
   const [deckOpen, setDeckOpen] = useState<string | null>(null);
+  // Tranche b3-editeur : choix gardés avec chaque point (forme comparée) et points diffusés en diaporama (choix figés).
+  const [savedDecks, setSavedDecks] = useState<Readonly<Record<string, string | null>>>({});
+  const [frozenDecks, setFrozenDecks] = useState<Readonly<Record<string, boolean>>>({});
+  const [deckError, setDeckError] = useState<ApiError | null>(null);
+
+  /** Ouvre (ou ferme) les choix d'un point ; à la première ouverture, ils sont relus avec le point. */
+  const toggleDeck = async (r: ProgressReportSummary) => {
+    setDeckError(null);
+    if (deckOpen === r.id) {
+      if (await persistDeck(r)) setDeckOpen(null);
+      return;
+    }
+    if (decks[r.id] === undefined) {
+      try {
+        const got = await call('report.get', { id: r.id });
+        setDecks((prev) => ({ ...prev, [r.id]: prev[r.id] ?? deckDraftOf(got.deck) }));
+        setSavedDecks((prev) => ({ ...prev, [r.id]: got.deck ? JSON.stringify(got.deck) : null }));
+        setFrozenDecks((prev) => ({ ...prev, [r.id]: got.deckFrozen === true }));
+      } catch (e) {
+        setDeckError(e as ApiError);
+        return;
+      }
+    }
+    setDeckOpen(r.id);
+  };
+
+  /**
+   * Garde avec le point les choix changés à l'écran (rien si rien n'a changé, ou si le point est figé par une diffusion en diaporama).
+   * Faux : refus dit, choix gardés à l'écran.
+   */
+  const persistDeck = async (r: ProgressReportSummary): Promise<boolean> => {
+    const draft = decks[r.id];
+    if (draft === undefined || frozenDecks[r.id]) return true;
+    const key = deckKey(draft);
+    if (key === (savedDecks[r.id] ?? null)) return true;
+    try {
+      await call('report.update', { id: r.id, weather: r.weather, weatherNote: r.weatherNote, rev: r.rev, deck: deckParams(draft) ?? null });
+      setSavedDecks((prev) => ({ ...prev, [r.id]: key }));
+      return true;
+    } catch (e) {
+      setDeckError(e as ApiError);
+      return false;
+    }
+  };
 
   const create = async (d: Draft & { weather: WeatherLevel }) => {
     const pieces = d.pieces ?? [];
@@ -789,6 +889,8 @@ export function ReportsTab({ ctx }: { ctx: ProjectContext }) {
       setExportError({ code: 'VALIDATION', message: missing } as ApiError);
       return;
     }
+    // Tranche b3-editeur : choix changés gardés avec le point avant l'export (le serveur sert ceux gardés).
+    if (kind === 'deck' && !(await persistDeck(r))) return;
     try {
       const target = await chooseTarget(call as Caller, kind, ctx.project.name, r);
       if (!target) return;
@@ -826,6 +928,7 @@ export function ReportsTab({ ctx }: { ctx: ProjectContext }) {
       )}
       {list.error && <ErrorBanner error={list.error} />}
       {exportError && <ErrorBanner error={exportError} />}
+      {deckError && <ErrorBanner error={deckError} />}
       {rows === undefined ? (
         !list.error && <Spinner />
       ) : rows === null ? (
@@ -887,7 +990,7 @@ export function ReportsTab({ ctx }: { ctx: ProjectContext }) {
                       size="sm"
                       variant="ghost"
                       aria-expanded={deckOpen === r.id}
-                      onClick={() => setDeckOpen(deckOpen === r.id ? null : r.id)}
+                      onClick={() => void toggleDeck(r)}
                       aria-label={`Notes et images du diaporama du point du ${formatDateFr(r.reportDate)}`}
                     >
                       Notes et images du diaporama…
@@ -901,7 +1004,8 @@ export function ReportsTab({ ctx }: { ctx: ProjectContext }) {
                           // Tranche b3-notes : une image sans titre ou sans texte de remplacement est dite avant la fenêtre.
                           const missing = deckProblem(decks[r.id]);
                           if (missing) setExportError({ code: 'VALIDATION', message: missing } as ApiError);
-                          else setDiffusing(r);
+                          // Tranche b3-editeur : choix changés gardés avec le point avant la diffusion.
+                          else void persistDeck(r).then((ok) => ok && setDiffusing(r));
                         }}
                         aria-label={`Diffuser le rapport du point du ${formatDateFr(r.reportDate)}`}>
                         Diffuser…
@@ -918,7 +1022,12 @@ export function ReportsTab({ ctx }: { ctx: ProjectContext }) {
                       {shown === r.id ? 'Masquer la photographie' : 'Voir la photographie'}
                     </Button>
                   </div>
-                  {deckOpen === r.id && <DeckChoices projectId={projectId} draft={decks[r.id] ?? EMPTY_DECK} update={(change) => setDecks((prev) => ({ ...prev, [r.id]: change(prev[r.id] ?? EMPTY_DECK) }))} onClose={() => setDeckOpen(null)} />}
+                  {deckOpen === r.id &&
+                    (frozenDecks[r.id] ? (
+                      <FrozenDeckChoices draft={decks[r.id] ?? EMPTY_DECK} onClose={() => setDeckOpen(null)} />
+                    ) : (
+                      <DeckChoices projectId={projectId} draft={decks[r.id] ?? EMPTY_DECK} update={(change) => setDecks((prev) => ({ ...prev, [r.id]: change(prev[r.id] ?? EMPTY_DECK) }))} onClose={() => void toggleDeck(r)} />
+                    ))}
                   {deckOpen !== r.id && deckSummary(decks[r.id]) && (
                     <p className="small muted" data-deck-summary="">
                       {deckSummary(decks[r.id])}
@@ -941,6 +1050,8 @@ export function ReportsTab({ ctx }: { ctx: ProjectContext }) {
           onClose={() => {
             setDiffusing(null);
             setShown(diffusing.id);
+            // Tranche b3-editeur : une diffusion en diaporama fige les choix ; ils sont relus à la prochaine ouverture.
+            setDecks(({ [diffusing.id]: _gone, ...rest }) => rest);
           }}
         />
       )}

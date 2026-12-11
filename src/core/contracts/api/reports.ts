@@ -347,6 +347,14 @@ export interface ProgressReport extends ProgressReportSummary {
    * lecteur lit. Absente : le point n'a ni édition ni pièce ajoutée. Rendu par `report.get`.
    */
   annex?: ReportAnnex;
+  /**
+   * Tranche b3-editeur (ajout ; choix provisoire de la coordination, question 1 de b3-notes) : choix « Notes et images du
+   * diaporama… » gardés avec le point, servis à « Exporter le diaporama » et à « Diffuser… » quand l'écran n'en envoie pas. Absent :
+   * aucun choix gardé (le diaporama d'avant).
+   */
+  deck?: ReportDeckOptions;
+  /** Tranche b3-editeur (ajout) : le point a été diffusé en diaporama ; ses choix sont ceux de cette diffusion et ne changent plus. */
+  deckFrozen?: true;
 }
 
 /** Sections facultatives d'un rapport : l'écran n'envoie que celles qu'il a le droit de lire (`permissionFor`). */
@@ -588,6 +596,11 @@ export const reportParams = {
       .max(REPORT_PIECES_MAX, `Un point garde ${REPORT_PIECES_MAX} pièces au plus.`)
       .refine((l) => new Set(l).size === l.length, 'Une pièce figure une seule fois.')
       .optional(),
+    /**
+     * Tranche b3-editeur (ajout) : choix du diaporama gardés avec le point (`null` : retirés ; absent : inchangés). Refusés
+     * (`VALIDATION`) une fois le point diffusé en diaporama : ils restent ceux de la diffusion.
+     */
+    deck: reportDeckOptionsSchema.unwrap().nullable().optional(),
   }),
   'report.remove': z.strictObject({ id: idSchema }),
   /**
