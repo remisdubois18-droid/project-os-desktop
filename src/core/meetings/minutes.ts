@@ -10,7 +10,7 @@ import type { MethodDefinition } from '../contracts/method';
 import { formatDateFr, isIsoDate } from '../domain/dates';
 import { displayValue } from '../domain/fields';
 import { findState, findType, findWorkflow, roleField, roleValue } from '../domain/method-model';
-import { CONFIRM_REASON_LABELS, NATURE_LABELS, readAssistantHeader } from '../providers/assistants';
+import { CONFIRM_REASON_LABELS, ASSISTANT_NATURE_LABELS, readAssistantHeader } from '../providers/assistants';
 import {
   AI_SUMMARY_SECTION_KEY,
   AI_SUMMARY_SECTION_TITLE,
@@ -74,11 +74,11 @@ const toConfirm = (p: Proposal) => p.status === 'pending' && !!readAssistantHead
 function confirmMention(p: Proposal): string {
   const h = readAssistantHeader(p);
   if (!h?.confirm) return '';
-  return ` — à confirmer (${CONFIRM_REASON_LABELS[h.confirm]})${h.point ? `, point « ${h.point} »` : ''}`;
+  return ` — à confirmer (${CONFIRM_REASON_LABELS[h.confirm]}${h.keptDate ? `, date retenue « ${h.keptDate} »` : ''})${h.point ? `, point « ${h.point} »` : ''}`;
 }
 
 /** Libellé entre crochets : celui du type de la méthode, sauf une question (elle vise un type d'action : « Question »). */
-const labelOf = (p: Proposal, typeLabel: (key: string) => string): string => (readAssistantHeader(p)?.nature === 'question' ? NATURE_LABELS.question : typeLabel(p.targetTypeKey));
+const labelOf = (p: Proposal, typeLabel: (key: string) => string): string => (readAssistantHeader(p)?.nature === 'question' ? ASSISTANT_NATURE_LABELS.question : typeLabel(p.targetTypeKey));
 
 /** Classement du texte parlé de l'entrée, ou `null` sans texte parlé. */
 export function spokenClassification(input: MinutesInput): ClassifiedSpoken | null {
