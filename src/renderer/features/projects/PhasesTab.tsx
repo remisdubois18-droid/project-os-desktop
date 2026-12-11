@@ -2,11 +2,32 @@
  * Phases et jalons (UC-09, UC-20) : phase courante, livrables attendus, prérequis contrôlés avec explications,
  * décision humaine (validation, réserves, refus, dérogation motivée) et historique des décisions.
  */
-import { useEffect, useState } from 'react';
-import type { CheckResult, MilestoneDecision, MilestoneDecisionKind, PhaseOverview, PointOverview, PointState, ProjectRoleView } from '../../../core/contracts/entities';
+import { useEffect, useState, type ReactNode } from 'react';
+import type {
+  CheckResult,
+  MilestoneApprovalView,
+  MilestoneDecision,
+  MilestoneDecisionKind,
+  PhaseOverview,
+  PointOverview,
+  PointState,
+  ProjectRoleAbsenceView,
+  ProjectRoleView,
+} from '../../../core/contracts/entities';
 import { findType } from '../../../core/domain/method-model';
 import { formatDateFr } from '../../../core/domain/dates';
 import { phaseMilestoneLabel } from '../../../core/domain/phases';
+import {
+  absenceDatesError,
+  absenceLineText,
+  absencePeriodText,
+  absenceStateText,
+  delegatesAt,
+  delegatesChangedText,
+  delegatesText,
+  holderAbsenceText,
+} from '../../../core/domain/role-absence';
+import type { MethodDefinition } from '../../../core/contracts/method';
 import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Modal, Spinner, formatDateTime } from '../../components/ui';
@@ -15,14 +36,18 @@ import { PersonInput } from '../../components/PersonInput';
 import { choiceNamed, usePeople } from '../../components/people-context';
 import { NoRightNote, usePilotRights, type PilotRights } from '../../components/pilot-rights';
 import type { ProjectContext } from '../types';
+import { DecisionRequestButton, DecisionRequestDialog, missingPointsText, type DecisionRequestTarget } from './DecisionRequestDialog';
 import { ExpectedDocuments } from './ExpectedDocuments';
 import { ExpectedMeetings } from './ExpectedMeetings';
 import { StateBadge } from './StateBadge';
 import { findWorkflow } from '../../../core/domain/method-model';
+import { decisionPlace, RESERVES_DECISION_LABEL } from '../../../core/quality/reserve-follow';
+import { useReserveFollow } from '../../components/reserve-follow';
+import { DECISION_WHY_TITLE, exitWhy, pointWhy } from './decision-why';
 
 export const DECISION_LABELS: Record<MilestoneDecisionKind, string> = {
   approved: 'Validé',
-  approved_with_reserves: 'Validé avec réserves',
+  approved_with_reserves: RESERVES_DECISION_LABEL,
   rejected: 'Refusé',
   derogation: 'Passage par exception justifiée',
 };
@@ -31,16 +56,68 @@ export const DECISION_LABELS: Record<MilestoneDecisionKind, string> = {
 export const POINT_STATE_LABELS: Record<PointState, string> = {
   undecided: 'Non décidé',
   approved: 'Validé',
-  approved_with_reserves: 'Validé avec réserves',
+  approved_with_reserves: RESERVES_DECISION_LABEL,
   refused: 'Refusé',
   derogated: 'Passé par exception justifiée',
 };
 export const POINT_LEVEL_LABELS = { info: 'Pour information', required: 'Obligatoire' } as const;
 
-/** Décisions offertes pour un point : « pour information » n'a ni prérequis bloquant ni exception ; « obligatoire » comme une sortie. */
-export function pointKinds(p: Pick<PointOverview, 'level' | 'canApprove' | 'derogable'>): MilestoneDecisionKind[] {
+/**
+ * Décisions offertes pour un point : « pour information » n'a ni prérequis bloquant ni exception ; « obligatoire » comme une sortie.
+ * Approbation réservée à un autre que le compte de l'appel (mandat D-288) : seul « Refusé » reste proposé.
+ */
+export function pointKinds(p: Pick<PointOverview, 'level' | 'canApprove' | 'derogable' | 'approval'>): MilestoneDecisionKind[] {
+  if (p.approval && !p.approval.canDecide) return ['rejected'];
   if (p.level === 'info') return ['approved', 'approved_with_reserves', 'rejected'];
   return [...(p.canApprove ? (['approved', 'approved_with_reserves'] as const) : []), 'rejected', ...(p.derogable && !p.canApprove ? (['derogation'] as const) : [])];
+}
+
+/** Décisions offertes pour la sortie de l'étape courante (même règle que les points ; un point obligatoire manquant n'a pas d'exception de sortie). */
+export function exitKinds(o: Pick<PhaseOverview, 'canApprove' | 'derogable' | 'missingPoints' | 'approval'>): MilestoneDecisionKind[] {
+  if (o.approval && !o.approval.canDecide) return ['rejected'];
+  return [...(o.canApprove ? (['approved', 'approved_with_reserves'] as const) : []), 'rejected', ...(o.derogable && !o.canApprove && (o.missingPoints ?? []).length === 0 ? (['derogation'] as const) : [])];
+}
+
+/** « Sponsor (Marie Martin) » ; rôle non nommé : « Sponsor (non attribué) ». */
+const roleWords = (r: { label: string; person: string | null }) => `${r.label} (${r.person ?? 'non attribué'})`;
+
+/**
+ * Approbation réservée d'un jalon, dite à l'écran (mandat D-288, EXT-A-1, EXT-A-6 à EXT-A-8) : qui décide, les délégataires prévus et,
+ * pour un compte qui ne peut pas valider, la raison donnée par le noyau (même phrase que son refus). `refusalOpen` : sortie d'étape et
+ * point, où un refus reste possible ; la clôture n'en a pas.
+ */
+export function ApprovalNote({ approval, what, refusalOpen, canDecideRight }: { approval: MilestoneApprovalView; what: string; refusalOpen: boolean; canDecideRight: boolean }) {
+  // Pendant l'absence du titulaire (j4a, relance 1, C5) : une seule source, le relevé de l'absence ; un changement depuis est dit à part.
+  const away = approval.holderAbsence;
+  const delegates = away ? away.delegates : approval.delegates;
+  const changed = away ? delegatesChangedText(away.delegates, approval.delegates) : null;
+  return (
+    <div className="small" data-approval="reserved">
+      <p>
+        Approbation {what} réservée au rôle {roleWords(approval.role)}
+        {delegates.length > 0 ? ` ; délégataires prévus par la méthode : ${delegates.map(roleWords).join(', ')}` : ''}.
+        {approval.as === 'delegate' && approval.delegateRole ? ` Vous décidez par délégation (rôle « ${approval.delegateRole.label} ») : le motif est obligatoire.` : ''}
+      </p>
+      {/* Absence datée du titulaire en vigueur aujourd'hui (mandat D-288, j4a ; D-297) : texte du noyau, rien sans absence. */}
+      {away && (
+        <p data-approval="holder-absence">
+          {holderAbsenceText(away)}
+          {changed ? ` ${changed}` : ''}
+        </p>
+      )}
+      {canDecideRight && !approval.canDecide && approval.reason && (
+        <p data-approval="reason" role="note">
+          {approval.reason}
+          {refusalOpen ? ' Vous pouvez seulement enregistrer un refus.' : ''}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Décision par délégation (mandat D-288, EXT-A-7) : le motif est obligatoire, quel que soit le genre choisi. */
+function delegateComment(approval: MilestoneApprovalView | undefined): { commentLabel?: string; commentAlwaysRequired?: boolean } {
+  return approval?.as === 'delegate' ? { commentLabel: 'Motif de la décision par délégation', commentAlwaysRequired: true } : {};
 }
 
 export function PhaseStepper({ overview }: { overview: PhaseOverview }) {
@@ -87,7 +164,19 @@ export function CheckList({ checks, ctx }: { checks: CheckResult[]; ctx: Project
   );
 }
 
-export function DecisionHistory({ decisions, label }: { decisions: MilestoneDecision[]; label: (d: MilestoneDecision) => string }) {
+/**
+ * Historique des décisions. `follow` (facultatif, mandat D-288, CH-RD) : sous une décision « Validé avec réserves », les réserves
+ * suivies et « Suivre ces réserves… » (`useReserveFollow`).
+ */
+export function DecisionHistory({
+  decisions,
+  label,
+  follow,
+}: {
+  decisions: MilestoneDecision[];
+  label: (d: MilestoneDecision) => string;
+  follow?: ((d: MilestoneDecision) => ReactNode) | undefined;
+}) {
   if (decisions.length === 0) return <p className="muted small">Aucune décision enregistrée.</p>;
   return (
     <ul className="decision-history">
@@ -97,6 +186,7 @@ export function DecisionHistory({ decisions, label }: { decisions: MilestoneDeci
           {d.decidedBy}, {formatDateTime(d.decidedAt)}
           {d.comment && <div className="small">Motif / commentaire : « {d.comment} »</div>}
           {d.reserves && <div className="small">Réserves : « {d.reserves} »</div>}
+          {follow?.(d)}
           {d.checks.some((c) => !c.ok) && (
             <div className="small muted">Prérequis non remplis au moment de la décision : {d.checks.filter((c) => !c.ok).map((c) => c.message).join(' ; ')}</div>
           )}
@@ -113,6 +203,7 @@ export function DecisionDialog({
   onClose,
   commentLabel,
   commentAlwaysRequired,
+  why,
 }: {
   title: string;
   kinds: MilestoneDecisionKind[];
@@ -120,6 +211,11 @@ export function DecisionDialog({
   onClose: () => void;
   commentLabel?: string;
   commentAlwaysRequired?: boolean;
+  /**
+   * Pourquoi « Validé » n'est pas proposé (mandat D-288, decision-motif ; Demande D4 de s05) : lignes de `decision-why.ts`, déjà
+   * vides quand « Validé » est proposé. Rien d'autre n'est lu ni écrit ; absent ou vide : aucun bloc.
+   */
+  why?: readonly string[];
 }) {
   const [kind, setKind] = useState<MilestoneDecisionKind>(kinds[0]!);
   const [comment, setComment] = useState('');
@@ -163,7 +259,7 @@ export function DecisionDialog({
       }
     >
       <ErrorBanner error={error} />
-      <fieldset className="decision-kinds">
+      <fieldset className="decision-kinds" aria-describedby={why && why.length > 0 ? 'decision-why' : undefined}>
         <legend>Décision</legend>
         {kinds.map((k) => (
           <label key={k} className="checkbox">
@@ -172,6 +268,18 @@ export function DecisionDialog({
           </label>
         ))}
       </fieldset>
+      {why && why.length > 0 && (
+        <div id="decision-why" className="small" role="note" data-decision="why">
+          <p>
+            <strong>{DECISION_WHY_TITLE}</strong>
+          </p>
+          <ul>
+            {why.map((line, i) => (
+              <li key={i}>{line}</li>
+            ))}
+          </ul>
+        </div>
+      )}
       {kind === 'approved_with_reserves' && (
         <FormField
           label="Réserves"
@@ -297,9 +405,12 @@ function MilestonePlanning({ ctx, overview, can }: { ctx: ProjectContext; overvi
  * aucun droit donné ni retiré. Un rôle retiré de la méthode reste listé (« absent de la version ») tant qu'il est attribué.
  */
 function ProjectRoles({ ctx, roles, can }: { ctx: ProjectContext; roles: ProjectRoleView[]; can: PilotRights | null }) {
+  const def = ctx.method.definition;
   const toast = useToast();
   const [error, setError] = useState<ApiError | null>(null);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
+  // Absence du titulaire (mandat D-288, j4a) : rôle dont la fenêtre de saisie est ouverte.
+  const [absenceOf, setAbsenceOf] = useState<ProjectRoleView | null>(null);
   const allowed = !!can?.('phases.assignRole');
   const writable = ctx.project.status === 'active' && allowed;
   // Personnes proposées (PIL-P) : un nom choisi parmi les comptes de l'équipe relie le rôle à ce compte (`accountId`).
@@ -315,8 +426,31 @@ function ProjectRoles({ ctx, roles, can }: { ctx: ProjectContext; roles: Project
       setError(toApiError(e));
     }
   };
+  // Absence datée : l'appel n'écrit que l'absence ; le compte associé au rôle est gardé (aucun `accountId` envoyé).
+  // Le relevé (titulaire, délégataires prévus) est celui que la fenêtre montre ; le noyau le contrôle (règle unique `delegatesAt`).
+  const saveAbsence = async (r: ProjectRoleView, from: string, to: string) => {
+    const relevé = roleAbsenceRecord(def, r, roles);
+    await call('phases.assignRole', { projectId: ctx.project.id, roleKey: r.key, person: r.person, absence: { from, to, ...relevé } });
+    toast.success(`Absence de ${r.person} enregistrée (rôle « ${r.label} »)`);
+  };
+  const withdrawAbsence = async (r: ProjectRoleView, a: ProjectRoleAbsenceView) => {
+    setError(null);
+    try {
+      await call('phases.assignRole', { projectId: ctx.project.id, roleKey: r.key, person: r.person, absence: { withdraw: a.id } });
+      toast.success(`Absence de ${a.holder.person} ${absencePeriodText(a)} retirée`);
+      // Le bouton « Retirer » disparaît avec le retrait : le focus revient au bouton « Absence du titulaire… » de la ligne.
+      requestAnimationFrame(() => document.querySelector<HTMLElement>(`tr[data-role="${CSS.escape(r.key)}"] [data-role-absence="open"]`)?.focus());
+    } catch (e) {
+      setError(toApiError(e));
+    }
+  };
+  // Ce que le rôle pilote et décide (jalons-suites, EXT-A-10) : sorties d'étape, points, clôture, et leur approbation réservée.
+  const reservedTail = (reserved: boolean | undefined) => (reserved ? ' (approbation réservée)' : '');
   const uses = (r: ProjectRoleView) =>
-    r.phases.map((p) => (p.as === 'owner' ? `pilote de « ${p.label} »` : `décide le jalon de « ${p.label} »`)).join(' ; ');
+    [
+      ...r.phases.map((p) => (p.as === 'owner' ? `pilote de « ${p.label} »` : `décide le jalon de « ${p.label} »${reservedTail(p.reserved)}`)),
+      ...(r.decides ?? []).map((d) => `${d.kind === 'point' ? `décide le point « ${d.label} »` : `décide la clôture « ${d.label} »`}${reservedTail(d.reserved)}`),
+    ].join(' ; ');
   return (
     <section className="card" aria-labelledby="project-roles-title" data-phases="roles">
       <h2 id="project-roles-title">Rôles du projet</h2>
@@ -344,26 +478,33 @@ function ProjectRoles({ ctx, roles, can }: { ctx: ProjectContext; roles: Project
                   <td className="small">{uses(r) || <span className="muted">—</span>}</td>
                   <td>
                     {writable && r.inMethod ? (
-                      <form
-                        className="inline-form"
-                        onSubmit={(e) => {
-                          e.preventDefault();
-                          void assign(r, draft.trim() || null);
-                        }}
-                      >
-                        <PersonInput
-                          id={`project-role-${r.key}`}
-                          aria-label={`Personne du rôle « ${r.label} »`}
-                          value={draft}
-                          maxLength={200}
-                          choices={people}
-                          onChange={(v) => setDrafts({ ...drafts, [r.key]: v })}
-                        />
-                        {/* Aussi pour relier au compte un rôle déjà attribué au même nom sans compte (avant PIL-P). */}
-                        <Button size="sm" type="submit" disabled={draft.trim() === (r.person ?? '') && (choiceNamed(draft, people ?? [])?.accountId ?? null) === (r.accountId ?? null)}>
-                          Enregistrer
-                        </Button>
-                      </form>
+                      <>
+                        <form
+                          className="inline-form"
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            void assign(r, draft.trim() || null);
+                          }}
+                        >
+                          <PersonInput
+                            id={`project-role-${r.key}`}
+                            aria-label={`Personne du rôle « ${r.label} »`}
+                            value={draft}
+                            maxLength={200}
+                            choices={people}
+                            onChange={(v) => setDrafts({ ...drafts, [r.key]: v })}
+                          />
+                          {/* Aussi pour relier au compte un rôle déjà attribué au même nom sans compte (avant PIL-P). */}
+                          <Button size="sm" type="submit" disabled={draft.trim() === (r.person ?? '') && (choiceNamed(draft, people ?? [])?.accountId ?? null) === (r.accountId ?? null)}>
+                            Enregistrer
+                          </Button>
+                        </form>
+                        {r.person && (
+                          <Button size="sm" variant="ghost" data-role-absence="open" aria-haspopup="dialog" onClick={() => setAbsenceOf(r)}>
+                            Absence du titulaire…
+                          </Button>
+                        )}
+                      </>
                     ) : (
                       <>
                         {r.person ?? <span className="muted">non attribué</span>}
@@ -374,6 +515,29 @@ function ProjectRoles({ ctx, roles, can }: { ctx: ProjectContext; roles: Project
                         )}
                       </>
                     )}
+                    {(r.absences ?? []).length > 0 && (
+                      <ul className="small" data-role-absences={r.key} aria-label={`Absences du titulaire du rôle « ${r.label} »`}>
+                        {r.absences!.map((a) => (
+                          <li key={a.id} data-absence-state={a.state}>
+                            {`${absenceStateText(a, a.state)} : ${absenceLineText(a)}`}
+                            {writable && a.state !== 'withdrawn' && (
+                              <>
+                                {' '}
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  data-role-absence-withdraw={a.id}
+                                  aria-label={`Retirer l’absence de ${a.holder.person} ${absencePeriodText(a)}`}
+                                  onClick={() => void withdrawAbsence(r, a)}
+                                >
+                                  Retirer
+                                </Button>
+                              </>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                   </td>
                 </tr>
               );
@@ -381,7 +545,107 @@ function ProjectRoles({ ctx, roles, can }: { ctx: ProjectContext; roles: Project
           </tbody>
         </table>
       </div>
+      {absenceOf && (
+        <RoleAbsenceDialog
+          role={absenceOf}
+          delegates={roleAbsenceRecord(def, absenceOf, roles).delegates}
+          onSave={(from, to) => saveAbsence(absenceOf, from, to)}
+          onClose={() => setAbsenceOf(null)}
+        />
+      )}
     </section>
+  );
+}
+
+/**
+ * Relevé d'une absence vu par l'écran : le titulaire et les délégataires prévus d'aujourd'hui, par la règle unique (`delegatesAt`) sur les
+ * rôles rendus par le noyau. Envoyé avec la déclaration, contrôlé par le noyau, puis porté par l'opération (relance 1, C1 à C3).
+ */
+export function roleAbsenceRecord(def: MethodDefinition, role: ProjectRoleView, roles: readonly ProjectRoleView[]) {
+  const held = Object.fromEntries(roles.filter((r) => r.person !== null).map((r) => [r.key, { person: r.person!, accountId: r.accountId ?? null, label: r.label }]));
+  return { holder: { person: role.person ?? '', accountId: role.accountId ?? null }, delegates: delegatesAt(def, role.key, held) };
+}
+
+/** Refus des dates dit dans la fenêtre avant l'appel : la règle unique du noyau (`absenceDatesError`), jamais une copie. */
+export const roleAbsenceFormError = absenceDatesError;
+
+/**
+ * Fenêtre « Absence du titulaire » (mandat D-288, j4a ; D-297) : deux dates, bornes comprises ; aucun motif ; les délégataires ne sont
+ * jamais choisis ici (ceux que la méthode prévoit, relevés par le noyau). Un refus est dit dans la fenêtre, qui reste ouverte ; Échap
+ * la referme et rend le focus au bouton (`Modal`).
+ */
+export function RoleAbsenceDialog({
+  role,
+  delegates,
+  initial,
+  initialError = null,
+  onSave,
+  onClose,
+}: {
+  role: ProjectRoleView;
+  /** Délégataires prévus qui seront relevés (règle unique) : montrés, jamais choisis. */
+  delegates: { label: string; person: string | null }[];
+  initial?: { from: string; to: string };
+  initialError?: string | null;
+  onSave: (from: string, to: string) => Promise<void>;
+  onClose: () => void;
+}) {
+  const [from, setFrom] = useState(initial?.from ?? '');
+  const [to, setTo] = useState(initial?.to ?? '');
+  const [error, setError] = useState<string | null>(initialError);
+  const [busy, setBusy] = useState(false);
+  const submit = async () => {
+    const refused = roleAbsenceFormError(from, to);
+    if (refused) {
+      setError(refused);
+      return;
+    }
+    setError(null);
+    setBusy(true);
+    try {
+      await onSave(from, to);
+      onClose();
+    } catch (e) {
+      setError(toApiError(e).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal
+      title="Absence du titulaire"
+      onClose={onClose}
+      footer={
+        <>
+          <Button onClick={onClose}>Annuler</Button>
+          <Button variant="primary" type="submit" form="role-absence-form" disabled={busy}>
+            Enregistrer
+          </Button>
+        </>
+      }
+    >
+      <form
+        id="role-absence-form"
+        data-role-absence="form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void submit();
+        }}
+      >
+        <p>
+          Absence de {role.person} (rôle « {role.label} »), dates comprises.
+        </p>
+        <p data-role-absence="delegates">{delegatesText(delegates).replace(/^./, (c) => c.toUpperCase())}.</p>
+        <p className="small muted">Les délégataires sont ceux que la méthode prévoit pour ce rôle, avec les personnes qui tiennent ces rôles aujourd’hui ; aucun motif n’est demandé.</p>
+        <FormField label="Du" htmlFor="role-absence-from" required>
+          <input id="role-absence-from" type="date" min="2000-01-01" max="2999-12-31" value={from} onChange={(e) => setFrom(e.target.value)} />
+        </FormField>
+        <FormField label="Au" htmlFor="role-absence-to" required>
+          <input id="role-absence-to" type="date" min="2000-01-01" max="2999-12-31" value={to} onChange={(e) => setTo(e.target.value)} />
+        </FormField>
+        <ErrorBanner error={error ? { message: error } : null} />
+      </form>
+    </Modal>
   );
 }
 
@@ -391,22 +655,43 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
   const overview = useQuery(() => call('phases.overview', { projectId: ctx.project.id }), [ctx.project.id], concerns);
   const [deciding, setDeciding] = useState(false);
   const [decidingPoint, setDecidingPoint] = useState<PointOverview | null>(null);
+  // Demande de décision à copier (mandat D-288, EXT-A-5 ; D-290 Q19) : lecture seule, rien n'est écrit ni envoyé.
+  // Jalon visé seulement : la cible (prérequis, documents) est recalculée à chaque lecture de la vue, jamais figée à l'ouverture.
+  const [requesting, setRequesting] = useState<{ kind: 'exit' } | { kind: 'point'; key: string } | null>(null);
   // Droits du pilotage (PIL-B) : lus une fois pour l'onglet, passés au planning et aux rôles.
   const can = usePilotRights(ctx.project);
   const def = ctx.method.definition;
+  // Réserves d'un « Validé avec réserves » suivies une à une (mandat D-288, CH-RD ; D-293 Q27) : fenêtre ouverte d'office après la décision.
+  const follow = useReserveFollow({ def, project: ctx.project, items: ctx.items, openItem: ctx.openItem });
   const o = overview.data;
   if (!o) return overview.error ? <ErrorBanner error={overview.error} /> : <Spinner />;
   const phaseDef = def.phases.find((p) => p.key === o.current);
   const deliverables = phaseDef ? ctx.items.filter((i) => i.phase === phaseDef.key && (phaseDef.deliverableTypes ?? []).includes(i.typeKey)) : [];
   const missing = o.missingPoints ?? [];
   // Un point obligatoire manquant ne se règle pas par l'exception de la sortie : chaque point a la sienne (SM-14).
-  const kinds: MilestoneDecisionKind[] = [...(o.canApprove ? (['approved', 'approved_with_reserves'] as const) : []), 'rejected', ...(o.derogable && !o.canApprove && missing.length === 0 ? (['derogation'] as const) : [])];
-  const labelOf = (key: string | null) => def.phases.find((p) => p.key === key)?.label ?? key ?? '';
-  const pointLabel = (key: string) => def.phases.flatMap((p) => p.points ?? []).find((x) => x.id === key)?.label ?? 'point de validation';
+  const kinds = exitKinds(o);
   const canDecide = ctx.project.status === 'active' && !!can?.('phases.decide');
+  const roleOf = (key: string | undefined) => (key ? o.roles?.find((r) => r.key === key) : undefined);
+  // Décideur d'un jalon : celui de l'approbation réservée, sinon la personne du rôle décideur de la méthode.
+  const deciderOf = (approval: PointOverview['approval'], roleKey: string | undefined) => approval?.role ?? roleOf(roleKey);
+  const delegatesOf = (approval: PointOverview['approval']) => approval?.delegates ?? [];
+  const pointTarget = (p: PointOverview): DecisionRequestTarget | null => {
+    const decider = phaseDef && deciderOf(p.approval, phaseDef.points?.find((x) => x.id === p.key)?.deciderRole);
+    return phaseDef && decider
+      ? { milestone: { kind: 'point', phaseLabel: phaseDef.label, label: p.label }, phaseKey: phaseDef.key, at: { kind: 'point', phaseKey: phaseDef.key, pointId: p.key }, decider, delegates: delegatesOf(p.approval), checks: p.checks }
+      : null;
+  };
+  const exitTarget = (): DecisionRequestTarget | null => {
+    const decider = phaseDef && deciderOf(o.approval, phaseDef.exit?.deciderRole);
+    return phaseDef && decider
+      ? { milestone: { kind: 'exit', phaseLabel: phaseDef.label, label: o.milestoneLabel }, phaseKey: phaseDef.key, at: { kind: 'exit', phaseKey: phaseDef.key }, decider, delegates: delegatesOf(o.approval), checks: o.checks, missingPoints: o.missingPoints ?? [] }
+      : null;
+  };
+  const requestTarget = requesting === null ? null : requesting.kind === 'exit' ? exitTarget() : ((p) => (p ? pointTarget(p) : null))(o.points?.find((x) => x.key === requesting.key));
 
   return (
     <div className="phases-tab">
+      {follow.notice}
       {!phaseDef ? (
         <EmptyState title="Toutes les étapes sont passées">Le projet peut être clôturé depuis la fiche projet.</EmptyState>
       ) : (
@@ -440,7 +725,8 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
           <ExpectedMeetings ctx={ctx} phaseKey={phaseDef.key} />
           {(() => {
             const owner = o.roles?.find((r) => r.key === phaseDef.ownerRole);
-            const decider = o.roles?.find((r) => r.key === phaseDef.exit?.deciderRole);
+            // Approbation réservée : la phrase « une autre personne reste possible » ne vaut plus (bloc ci-dessous).
+            const decider = o.approval ? undefined : o.roles?.find((r) => r.key === phaseDef.exit?.deciderRole);
             return owner || decider ? (
               <p className="small" data-phases="roles-phase">
                 {owner && (
@@ -472,11 +758,20 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
                       </span>
                     )}
                     {p.description && <div className="small muted">{p.description}</div>}
+                    {p.approval && <ApprovalNote approval={p.approval} what="de ce point" refusalOpen canDecideRight={canDecide} />}
                     <CheckList checks={p.checks} ctx={ctx} />
                     {canDecide && (
                       <Button size="sm" onClick={() => setDecidingPoint(p)}>
                         {`Décider le point « ${p.label} »…`}
                       </Button>
+                    )}
+                    {/* Point déjà validé ou passé par exception : plus de décision à demander (non décidé ou refusé : oui). */}
+                    {ctx.project.status === 'active' && (p.state === 'undecided' || p.state === 'refused') && (
+                      <DecisionRequestButton
+                        decider={deciderOf(p.approval, phaseDef.points?.find((x) => x.id === p.key)?.deciderRole)}
+                        label={`Préparer la demande de décision du point « ${p.label} »…`}
+                        onOpen={() => setRequesting({ kind: 'point', key: p.key })}
+                      />
                     )}
                   </li>
                 ))}
@@ -486,17 +781,25 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
           <h3>Jalon : {o.milestoneLabel}</h3>
           {missing.length > 0 && (
             <p className="small" data-phases="missing-points">
-              Points obligatoires à décider avant le passage : {missing.map((p) => `« ${p.label} »`).join(', ')}.
+              {missingPointsText(missing)}
             </p>
           )}
+          {o.approval && <ApprovalNote approval={o.approval} what="du jalon" refusalOpen canDecideRight={canDecide} />}
           <CheckList checks={o.checks} ctx={ctx} />
+          {ctx.project.status === 'active' && (
+            <DecisionRequestButton
+              decider={deciderOf(o.approval, phaseDef.exit?.deciderRole)}
+              label={`Préparer la demande de décision du jalon « ${o.milestoneLabel ?? phaseDef.label} »…`}
+              onOpen={() => setRequesting({ kind: 'exit' })}
+            />
+          )}
           {ctx.project.status === 'active' && can && !can('phases.decide') && <NoRightNote>Vous pouvez suivre ce jalon ; vous n’avez pas le droit de le décider.</NoRightNote>}
           {ctx.project.status === 'active' && can?.('phases.decide') && (
             <p>
               <Button variant="primary" onClick={() => setDeciding(true)}>
                 Décider le jalon…
               </Button>
-              {!o.canApprove && (
+              {!o.canApprove && (!o.approval || o.approval.canDecide) && (
                 <span className="small muted">
                   {' '}
                   {missing.length > 0
@@ -514,15 +817,17 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
       {(o.roles ?? []).length > 0 && <ProjectRoles ctx={ctx} roles={o.roles!} can={can} />}
       <section className="card">
         <h2>Décisions de jalon</h2>
-        <DecisionHistory decisions={o.decisions} label={(d) => (d.pointKey ? `point « ${pointLabel(d.pointKey)} » de l’étape « ${labelOf(d.phaseKey)} »` : `jalon « ${labelOf(d.phaseKey)} »`)} />
+        <DecisionHistory decisions={o.decisions} label={(d) => decisionPlace(def, d)} follow={follow.summary} />
       </section>
       {decidingPoint && phaseDef && (
         <DecisionDialog
           title={`Point « ${decidingPoint.label} »`}
           kinds={pointKinds(decidingPoint)}
+          why={pointWhy(decidingPoint, pointKinds(decidingPoint))}
+          {...delegateComment(decidingPoint.approval)}
           onClose={() => setDecidingPoint(null)}
           onSubmit={async (kind, comment, reserves) => {
-            await call('phases.decide', {
+            const view = await call('phases.decide', {
               projectId: ctx.project.id,
               rev: ctx.project.rev,
               phaseKey: phaseDef.key,
@@ -532,16 +837,21 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
               ...(reserves ? { reserves } : {}),
             });
             toast.success(`Décision enregistrée : ${DECISION_LABELS[kind]}`);
+            follow.afterDecision(view.decisions, { phaseKey: phaseDef.key, pointKey: decidingPoint.key, kind });
           }}
         />
       )}
+      {follow.dialog}
+      {requestTarget && <DecisionRequestDialog ctx={ctx} target={requestTarget} views={o.expected?.documents} roles={o.roles} onClose={() => setRequesting(null)} />}
       {deciding && phaseDef && (
         <DecisionDialog
           title={`Jalon « ${o.milestoneLabel} »`}
           kinds={kinds}
+          why={exitWhy(o, kinds)}
+          {...delegateComment(o.approval)}
           onClose={() => setDeciding(false)}
           onSubmit={async (kind, comment, reserves) => {
-            await call('phases.decide', {
+            const view = await call('phases.decide', {
               projectId: ctx.project.id,
               rev: ctx.project.rev,
               phaseKey: phaseDef.key,
@@ -550,6 +860,7 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
               ...(reserves ? { reserves } : {}),
             });
             toast.success(`Décision enregistrée : ${DECISION_LABELS[kind]}`);
+            follow.afterDecision(view.decisions, { phaseKey: phaseDef.key, pointKey: null, kind });
           }}
         />
       )}

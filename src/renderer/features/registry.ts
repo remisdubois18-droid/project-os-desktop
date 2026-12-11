@@ -39,7 +39,7 @@ import { analysesFeature } from './analyses';
 import { complementsFeature } from './complements';
 import { mailsendFeature } from './mailsend';
 import { docReviewsFeature } from './docreviews';
-import type { CockpitCard, DocumentGenerator, FeatureModule, ItemFieldMarks, MeetingPanel, ModulePanel, ModulePanelPlacement, ProjectTab, StudioInsert, StudioInsertTarget, ViewAction, WelcomeAction, WorkspaceSection } from './types';
+import type { CockpitCard, DocumentGenerator, FeatureModule, ItemFieldMarks, MeetingPanel, MeetingTranscriber, ModulePanel, ModulePanelPlacement, ProjectSheetPanel, ProjectTab, StudioInsert, StudioInsertTarget, ViewAction, WelcomeAction, WorkspaceSection } from './types';
 
 export const FEATURES: FeatureModule[] = [
   studioFeature,
@@ -129,4 +129,19 @@ export function documentGenerator(): DocumentGenerator | null {
 /** Actions des modules sur l'accueil sans espace ouvert (pré-câblage P-2). */
 export function welcomeActions(): WelcomeAction[] {
   return FEATURES.flatMap((f) => f.welcomeActions ?? []).sort((a, b) => a.order - b.order);
+}
+
+/** Mandat D-288, r2-source (RD-3a) : transcription par le moteur du poste fournie par un module (la première ; `null` sans fournisseur). */
+export function meetingTranscriber(): MeetingTranscriber | null {
+  return FEATURES.find((f) => f.meetingTranscriber)?.meetingTranscriber ?? null;
+}
+
+/** Mandat D-288, r3-avant (RD-1b) : encarts des modules dans le bloc « Avant la séance » d'une réunion. */
+export function meetingPreparationPanels(): MeetingPanel[] {
+  return FEATURES.flatMap((f) => f.meetingPreparationPanels ?? []).sort((a, b) => a.order - b.order);
+}
+
+/** Mandat D-288, s36a2 (S36-a) : encarts des modules dans la fiche du projet, avant « Clôturer ». */
+export function projectSheetPanels(): ProjectSheetPanel[] {
+  return FEATURES.flatMap((f) => f.projectSheetPanels ?? []).sort((a, b) => a.order - b.order);
 }

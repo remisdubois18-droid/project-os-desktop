@@ -11,7 +11,7 @@
  * Toute écriture est transactionnelle et tracée dans l'historique (entités `document` et `document_template`).
  */
 import { createHash, randomUUID } from 'node:crypto';
-import { chmodSync, closeSync, constants, copyFileSync, existsSync, fchmodSync, fstatSync, fsyncSync, linkSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, readSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync, writeSync, type BigIntStats, type Stats } from 'node:fs';
+import { chmodSync, closeSync, constants, copyFileSync, existsSync, fchmodSync, fstatSync, fsyncSync, linkSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, readSync, realpathSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync, writeSync, type BigIntStats, type Stats } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import type {
@@ -48,6 +48,7 @@ import { templateServes, type Serving } from '../../../core/documents/template-s
 import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
 import {
   buildRenderModel,
+  isRedactionMissing,
   listItems,
   parseColumn,
   parseDerivedSource,
@@ -65,9 +66,11 @@ import {
 } from '../../../core/documents/sources';
 // BAO-13 étape 2 : nombres d'éléments et budget lus par les fonctions uniques du noyau (CH-12), jamais recalculés à part.
 import { computeCockpit } from '../../../core/domain/cockpit';
+import { reportEditionsOf } from '../../../core/reports/edition-port';
+import { editionsOutOfProgress } from '../../../core/reports/edition-progress';
 import { resolveFinanceConfig } from '../../../core/finance/config';
 import { projectBudget } from '../../../core/finance/project-budget';
-import type { ReadControl } from '../../../core/documents/wordml';
+import type { ReadControl, RenderReport } from '../../../core/documents/wordml';
 import { LIBRARY, libraryTemplate, previewLibrary } from '../../../core/documents/library';
 import { toIsoDate } from '../../../core/domain/dates';
 import { phaseMilestoneLabel } from '../../../core/domain/phases';
@@ -88,7 +91,50 @@ import { CONVERTED_PIECES } from './conversions';
 import { assertFolderWritable, resolveDocumentPath, whereMissing, type FolderChangeGuard } from './folder';
 import { writeLibraryPackage } from './docx';
 import { isToolCapacityError, MAX_DOCUMENT_BYTES, previewTooLarge, READ_TOOL_MAX_BYTES, textTooLargeNote } from './package';
+// D-288 (Doc-A, ajout) : édition en blocs d'un document Word (lecture du paquet, réécriture de la seule partie principale).
+import { checkMainType, encodeLike, invalidPackage, packageBytes, parsePart as parsePackagePart, readEntries as readPackageEntries, type Entry } from './package';
+import { applyNativeEdits, nativeApiBlocks, nativeDocumentXml, readNativeBody, type NativeBody } from '../../../core/documents/wordml';
+import { nativePrintDocument, printedBy, type PrintDocument } from '../../../core/documents/print-html';
+// D-288 (Doc-I, relance 2) : règle unique de refus du PDF natif.
+import { nativePdfObstacle, type NativePdfObstacle } from '../../../core/documents/print-html';
+import type { XmlDocument } from '../../../core/documents/xml';
+import { NATIVE_LIMITS, type NativeDocument, type NativeEditBlock } from '../../../core/contracts/api/documents';
+
+import { MAIN_PART_NAME as NATIVE_MAIN_PART } from '../../../core/documents/wordml-build';
+/** Type « document Word sans macros » (le seul que l'éditeur natif réécrit). */
+const NATIVE_DOCUMENT_MAIN = `application/vnd.openxmlformats-officedocument.wordprocessingml.${'document'}` + '.main+xml';
 import { stripOutboundCopy } from './pptx-outbound';
+// D-288 (Doc-G, ajout) : modification ciblée d'une présentation ou d'un classeur reçus (adaptateurs PPTX et XLSX).
+import { editNativeSlides, nativePresentationEntries, readNativeSlides } from './pptx';
+import { editNativeWorkbook, nativeWorkbookEntries, readNativeWorkbook } from './xlsx';
+// D-288 (Doc-I, ajout) : commentaires, révisions, en-têtes et pieds d'un document Word lus par la règle OPC des relations.
+import { partHasRevision, readDocxReview, readRunningText, runningReferences } from '../../../core/documents/wordml';
+import { relatedPart, relationshipsOf } from './pptx';
+import { entryByPartName } from './package';
+// D-288 (Doc-F, ajout) : relevé de préservation (empreintes des parties, règle pure du noyau) et original gardé.
+import { PackageDigestRefusal, packageDigests } from './package';
+import { packageDiff, packageFormatOf } from '../../../core/documents/package-diff';
+import { PACKAGE_DIFF_LIMITS, type VersionChanges, type VersionMerge, type VersionOriginal } from '../../../core/contracts/api/documents';
+/** D-288 (Doc-G) : extensions modifiées dans Project OS par réécriture ciblée (le DOCX garde l'éditeur par blocs de Doc-A). */
+const NATIVE_OFFICE = new Set(['.pptx', '.xlsx']);
+/** Variantes qui ne se modifient pas dans Project OS : macros jamais touchées, modèles et diaporamas gardés pour leur usage. */
+const NATIVE_KEPT: Record<string, string> = {
+  '.pptm': 'Une présentation avec macros (.pptm)',
+  '.xlsm': 'Un classeur avec macros (.xlsm)',
+  '.docm': 'Un document avec macros (.docm)',
+  '.potx': 'Un modèle de présentation (.potx)',
+  '.xltx': 'Un modèle de classeur (.xltx)',
+  '.dotx': 'Un modèle de document (.dotx)',
+  '.ppsx': 'Un diaporama (.ppsx)',
+};
+/** Motif dit pour une version qui ne se modifie pas dans Project OS à cause de son format. */
+function nativeFormatRefusal(fileName: string): string {
+  // Présentation ou classeur arrivés sur un chemin réservé au DOCX (impression PDF sans convertisseur, lecture en blocs) : motif juste.
+  if (NATIVE_OFFICE.has(extname(fileName).toLowerCase())) return 'cette opération ne vaut que pour un document Word (.docx) ; pour une présentation ou un classeur, utilisez « Exporter en PDF… » (LibreOffice) ou « Exporter une copie… ».';
+  const kept = NATIVE_KEPT[extname(fileName).toLowerCase()];
+  if (kept) return `${kept} ne se modifie pas dans Project OS. Utilisez « Ouvrir pour modifier » pour ce fichier.`;
+  return 'Seuls un document Word (.docx), une présentation PowerPoint (.pptx) et un classeur Excel (.xlsx) se modifient dans Project OS. Utilisez « Ouvrir pour modifier » pour ce fichier.';
+}
 import { readerFor } from './readers';
 import { ONE_TOO_LARGE_NOTE, oneBeyondReader } from './one';
 import type { z } from 'zod';
@@ -98,6 +144,11 @@ import { CONTENT_MAX_BYTES } from '../../../core/sync/protocol';
 import { documentsFolderOf } from '../../workspace/integrity';
 import { isProgramFile, PROGRAM_IMPORT_REFUSAL } from '../../../core/documents/program-files';
 import { keptBindings } from '../../../core/documents/auto-bindings';
+// CR-MODELE étape 1 : modèle de compte rendu de réunion (liste de sources fermée, marque déduite C-d, modèle neutre).
+import { buildMinutesRenderModel, isMinutesTemplate, minutesDataOf, minutesSourceCatalog, minutesTemplateOutputs, reservedMinutesIssues, validateMinutesBindings, type MinutesOutputFormat } from '../../../core/documents/minutes-sources';
+import { libraryBindings } from '../../../core/documents/library-minutes';
+import type { MeetingDetail } from '../../../core/contracts/api/meetings';
+import { ZipReader, ZipWriter } from '../../util/zip';
 import { generationStartValues } from '../../../core/documents/generation-fields';
 import { applyCarriedValues, carryOverEventSuffix, carryOverSentence, checkOtherProjectSource, OTHER_PROJECT_NOTE, parseCarryOver, planFields, planSlots, REUSE_LIMITS, slotsAvailability, UNSAVED_SOURCE_NOTE, unsavedCopySentence, isOtherProjectTrace, type CarryOverTrace, type CarryOverValue } from '../../../core/documents/reuse';
 import { normalizeFieldValue } from '../../../core/domain/fields';
@@ -105,6 +156,8 @@ import type { ReusePlan, ReuseSourceProject, ReuseSources } from '../../../core/
 import type { ListRestriction } from '../../../core/contracts/api/documents';
 import { projectWriteRefusal } from '../../../core/domain/project-trash';
 import { plural } from '../../../core/domain/text';
+import { provideDocumentEvidence } from '../core/phases';
+import { CHAIN_LINK_KIND } from '../../../core/raid/treatments';
 
 export const DOCUMENT_ENTITY = 'document';
 /**
@@ -470,6 +523,19 @@ export const documentCopyIo = {
 /** Fichier écrit en flux dans l'espace, pas encore publié : taille et empreinte des octets écrits, calculées au passage. */
 interface StagedFile {
   path: string;
+  size: number;
+  sha256: string;
+}
+
+/** D-288 (Doc-F, ajout) : fichier d'origine copié tel quel, avec son nom, en attente d'être gardé avec sa version. */
+interface KeptOriginal extends StagedFile {
+  fileName: string;
+}
+
+/** D-288 (Doc-F, relance 1) : ancre de l'original, portée par l'événement d'import (base, historique en ajout seul). */
+interface OriginalAnchor {
+  versionId: string;
+  fileName: string;
   size: number;
   sha256: string;
 }
@@ -969,6 +1035,18 @@ const normSearch = (s: string) =>
 
 /* ------------------------------------------------------------------ Service */
 
+/** Date fixe des entrées d'un paquet rendu reproductible (CH-154) : 1980-01-01 00:00, heure locale comme `dosDateTime`. */
+const MINUTES_FIXED_DATE = new Date(1980, 0, 1, 0, 0, 0);
+
+/** Réécrit un paquet ZIP rendu avec des dates d'entrées fixes (ordre et entrées stockées gardés) : deux rendus égaux à l'octet. */
+function reproducibleZip(raw: Buffer): Buffer {
+  const z = ZipReader.fromBytes(raw);
+  const w = ZipWriter.inMemory();
+  for (const e of z.entries) w.add(e.name, z.read(e), MINUTES_FIXED_DATE, { store: e.method === 0 });
+  w.finish();
+  return w.bytes();
+}
+
 export class DocumentService {
   /**
    * Empreintes resservies (chemin → identité réutilisable, empreinte des octets) à l'**affichage** : la fiche, la liste,
@@ -1147,6 +1225,31 @@ export class DocumentService {
     const def = this.s.methods.definition(methodKey, version);
     const type = this.documentType(def, typeKey);
     return { methodKey, methodVersion: version, typeKey, ...sourceCatalog(def, type) };
+  }
+
+  /**
+   * CR-MODELE (point 3) : catalogue d'un modèle de compte rendu — liste fermée ; avec une réunion **déjà lue par l'API sous le
+   * compte de l'appel** (`meetings.get`, au module), ses sections et les champs de son type (hors `reference`).
+   */
+  minutesSources(meeting: MeetingDetail | null): SourceCatalog {
+    if (!meeting) return { methodKey: '', methodVersion: '', typeKey: '', ...minutesSourceCatalog() };
+    const sections = meeting.minutesVersions[meeting.minutesVersions.length - 1]?.sections ?? meeting.minutesDraft?.sections ?? [];
+    return { methodKey: '', methodVersion: '', typeKey: '', ...minutesSourceCatalog({ fields: this.meetingFieldDefs(meeting).fields, sections }) };
+  }
+
+  /** Champs du type de la réunion et libellé de son statut, lus dans la méthode du projet (aucun élément du projet). */
+  private meetingFieldDefs(meeting: MeetingDetail): { fields: FieldDef[]; stateLabel: string | null; project: Project } {
+    const project = this.s.projects.get(meeting.meeting.projectId);
+    const def = this.s.projects.methodOf(project);
+    const fields = findType(def, meeting.meeting.typeKey)?.fields ?? [];
+    const stateLabel = findState(findWorkflow(def, meeting.meeting.typeKey), meeting.meeting.state)?.label ?? meeting.meeting.state ?? null;
+    return { fields, stateLabel, project };
+  }
+
+  /** Marque déduite (C-d) : correspondances de la dernière version (brouillon s'il existe, sinon publiée). */
+  private minutesMarked(t: TemplateRow, versions = this.templateVersions(t.id)): boolean {
+    const latest = versions[versions.length - 1];
+    return isMinutesTemplate(t.method_key, latest ? parseJson<Binding[]>(latest.bindings, []) : []);
   }
 
   /* ============================================================ Modèles */
@@ -1850,7 +1953,8 @@ export class DocumentService {
     });
     const name = p.name ?? lib.name;
     this.writeNewTemplate(
-      { templateId: id, name, description: lib.description, methodKey: null, typeKey: null, format: stored.adapter.format, origin: 'library', originRef: `${lib.key} v${lib.version}`, scope: 'private', ...this.recordedTemplateVersion(versionId, 1, stored, [], null) },
+      // CR-MODELE : le modèle neutre de compte rendu arrive avec ses correspondances (liste fermée) ; les autres, sans.
+      { templateId: id, name, description: lib.description, methodKey: null, typeKey: null, format: stored.adapter.format, origin: 'library', originRef: `${lib.key} v${lib.version}`, scope: 'private', ...this.recordedTemplateVersion(versionId, 1, stored, libraryBindings(lib.key), null) },
       stored,
     );
     return this.getTemplate(id);
@@ -1909,6 +2013,10 @@ export class DocumentService {
       if (t.method_key === p.methodKey && t.type_key === p.typeKey) return;
       if (t.scope === 'library') {
         throw new PosError('CONFLICT', 'Un modèle de la bibliothèque générique reste sans rattachement : copiez-le (copie privée) pour l’associer à une méthode.');
+      }
+      // CR-MODELE (C-d) : un modèle de compte rendu ne se rattache pas à une méthode (ses sources ne lisent que la réunion).
+      if (this.minutesMarked(t)) {
+        throw new PosError('CONFLICT', 'Ce modèle est un modèle de compte rendu de réunion : il reste sans rattachement. Retirez d’abord ses sources de compte rendu (cr.*, reunion.*, sections) pour l’associer à une méthode.');
       }
       if (this.templateVersions(t.id).some((v) => v.status === 'published')) {
         throw new PosError('CONFLICT', 'Ce modèle a déjà des versions publiées pour une autre association : copiez-le pour l’associer à une autre méthode (l’original et ses documents restent inchangés).');
@@ -2015,13 +2123,28 @@ export class DocumentService {
 
   private issuesFor(v: TemplateVersionRow, t: TemplateRow, def: MethodDefinition): BindingIssue[] {
     const fileProblems: BindingIssue[] = parseJson<string[]>(v.problems, []).map((m) => ({ slot: null, severity: 'error', message: m }));
-    return [...fileProblems, ...validateBindings(parseJson<Binding[]>(v.bindings, []), parseJson<TemplateSlot[]>(v.slots, []), { def, docTypeKey: this.requireAssociation(t, 'valider ses correspondances').typeKey })];
+    const bindings = parseJson<Binding[]>(v.bindings, []);
+    // CR-MODELE : sources `cr.*`, `reunion.*` et liste `@cr.sections` interdites dans un modèle rattaché (refus explicite).
+    const reserved = reservedMinutesIssues(bindings);
+    const ordinary = validateBindings(bindings, parseJson<TemplateSlot[]>(v.slots, []), { def, docTypeKey: this.requireAssociation(t, 'valider ses correspondances').typeKey });
+    return [...fileProblems, ...reserved, ...ordinary.filter((i) => !reserved.some((r) => r.slot !== null && r.slot === i.slot))];
+  }
+
+  /** CR-MODELE (points 2 et 4) : problèmes d'un modèle de compte rendu contre la liste fermée (fichier, format, sources). */
+  private minutesIssuesFor(v: TemplateVersionRow, t: TemplateRow): BindingIssue[] {
+    const fileProblems: BindingIssue[] = parseJson<string[]>(v.problems, []).map((m) => ({ slot: null, severity: 'error', message: m }));
+    return [...fileProblems, ...validateMinutesBindings(parseJson<Binding[]>(v.bindings, []), parseJson<TemplateSlot[]>(v.slots, []), { format: t.format })];
   }
 
   validateBindingsOf(versionId: string, methodVersion?: string): BindingValidation {
     const v = this.versionRow(versionId);
     const t = this.templateRow(v.template_id);
     const a = this.association(t);
+    if (!a && this.minutesMarked(t)) {
+      // CR-MODELE : modèle de compte rendu (marque déduite) → liste fermée, sans méthode.
+      const issues = this.minutesIssuesFor(v, t);
+      return { versionId, methodKey: '', methodVersion: '', issues, valid: !issues.some((i) => i.severity === 'error') };
+    }
     if (!a) {
       // Modèle conservé sans association : rien n'est bloqué, seule la publication attend une association.
       return {
@@ -2073,7 +2196,9 @@ export class DocumentService {
         if (v.status !== 'draft') throw new PosError('IMMUTABLE', 'Cette version du modèle est déjà publiée.');
         const t = this.templateRow(v.template_id);
         if (t.archived_at) throw new PosError('IMMUTABLE', 'Ce modèle est archivé : désarchivez-le avant de publier.');
-        this.requireAssociation(t, 'le publier');
+        // CR-MODELE (point 2) : un modèle de compte rendu (marque déduite de ce brouillon) se publie sans rattachement.
+        const minutes = !this.association(t) && this.minutesMarked(t);
+        if (!minutes) this.requireAssociation(t, 'le publier');
         // D231-MODELES-SANS-LIEN (2) : lien (même sans cible) à la place du fichier ou d'un dossier : refus avant toute inscription
         // (geste local) ; reçu : jamais refusé, la protection est seulement omise et l'historique le dit.
         if (received) held.linked = this.copyLink(v.relative_path) !== null;
@@ -2090,7 +2215,9 @@ export class DocumentService {
         if (errors.length) {
           throw new PosError(
             'VALIDATION',
-            `Le modèle ne peut pas être publié : ${plural(errors.length, 'problème', 'problèmes')} de correspondance avec la méthode ${t.method_key} ${validation.methodVersion}.`,
+            minutes
+              ? `Le modèle de compte rendu ne peut pas être publié : ${plural(errors.length, 'problème', 'problèmes')} au regard de la liste de sources fermée du compte rendu.`
+              : `Le modèle ne peut pas être publié : ${plural(errors.length, 'problème', 'problèmes')} de correspondance avec la méthode ${t.method_key} ${validation.methodVersion}.`,
             errors.map<Issue>((i) => ({ path: i.slot ?? undefined, message: i.message })),
           );
         }
@@ -2098,7 +2225,7 @@ export class DocumentService {
           `UPDATE document_template_versions SET status = 'published', published_at = ?, published_by = ?, validated_method_version = ? WHERE id = ?`,
           this.s.now(),
           this.s.actor.name,
-          validation.methodVersion,
+          minutes ? null : validation.methodVersion,
           v.id,
         );
         this.touchTemplate(t.id);
@@ -2107,8 +2234,8 @@ export class DocumentService {
           TEMPLATE_ENTITY,
           t.id,
           'template_published',
-          `Modèle « ${t.name} » : version ${v.version} publiée (méthode ${t.method_key} ${validation.methodVersion})${held.linked ? ' ; le fichier ou un dossier de cette version est un lien : Project OS n’y a rien protégé ni changé' : held.named ? ' ; ce fichier a un autre nom ailleurs sur le disque (lien physique) : rien protégé' : held.changed ? ' ; le fichier de cette version a changé pendant la publication : rien protégé' : ''}`,
-          { version: Number(v.version), methodVersion: validation.methodVersion, ...(held.linked || held.changed || held.named ? { notProtected: true } : {}) },
+          `Modèle « ${t.name} » : version ${v.version} publiée (${minutes ? 'modèle de compte rendu de réunion' : `méthode ${t.method_key} ${validation.methodVersion}`})${held.linked ? ' ; le fichier ou un dossier de cette version est un lien : Project OS n’y a rien protégé ni changé' : held.named ? ' ; ce fichier a un autre nom ailleurs sur le disque (lien physique) : rien protégé' : held.changed ? ' ; le fichier de cette version a changé pendant la publication : rien protégé' : ''}`,
+          { version: Number(v.version), methodVersion: minutes ? null : validation.methodVersion, ...(minutes ? { minutes: true } : {}), ...(held.linked || held.changed || held.named ? { notProtected: true } : {}) },
         );
         return t.id;
       });
@@ -2307,6 +2434,93 @@ export class DocumentService {
     return { versionId, mode: 'project', paragraphs: out.paragraphs, report: this.report(t, v, def.version, out.report, validateBindings(bindings, slots, { def, docTypeKey: t.type_key }), built.rows, built.missing) };
   }
 
+  /**
+   * CR-MODELE (point 5, service) : aperçu d'une version de modèle de compte rendu (brouillon compris) sur une réunion **déjà
+   * lue par l'API sous le compte de l'appel** (`meetings.get`, au module), avec une version **publiée** de son compte rendu
+   * (la dernière par défaut). Seules les sources de la liste fermée sont lues ; les problèmes sont rendus dans le rapport.
+   */
+  previewMinutes(versionId: string, meeting: MeetingDetail, minutesVersion?: number): TemplatePreview {
+    const v = this.versionRow(versionId);
+    const t = this.templateRow(v.template_id);
+    if (this.association(t) || !this.minutesMarked(t)) {
+      throw new PosError('VALIDATION', `Le modèle « ${t.name} » n’est pas un modèle de compte rendu de réunion : prévisualisez-le avec les données d’un projet.`);
+    }
+    const version = this.publishedMinutes(meeting, minutesVersion);
+    const built = this.minutesModel(v, meeting, version);
+    const out = adapterOf(t.format).preview(this.templateFile(v), built.model);
+    return { versionId, mode: 'meeting', paragraphs: out.paragraphs, report: this.report(t, v, null, out.report, this.minutesIssuesFor(v, t), built.rows, built.missing) };
+  }
+
+  /** Version publiée du compte rendu d'une réunion lue : celle demandée, ou la dernière ; jamais le brouillon. */
+  private publishedMinutes(meeting: MeetingDetail, number?: number): MeetingDetail['minutesVersions'][number] {
+    const versions = meeting.minutesVersions;
+    const version = number === undefined ? versions[versions.length - 1] : versions.find((x) => x.version === number);
+    if (!version) {
+      throw new PosError('NOT_FOUND', number === undefined ? 'Le compte rendu de cette réunion n’a aucune version publiée : publiez-le d’abord.' : `La version ${number} du compte rendu n’est pas publiée : publiez le compte rendu avant de l’utiliser.`, { version: number ?? null });
+    }
+    return version;
+  }
+
+  private minutesModel(v: TemplateVersionRow, meeting: MeetingDetail, version: MeetingDetail['minutesVersions'][number]) {
+    const m = this.meetingFieldDefs(meeting);
+    const data = minutesDataOf(meeting, version, { project: { name: m.project.name, code: m.project.code || null }, fieldDefs: m.fields, stateLabel: m.stateLabel });
+    return buildMinutesRenderModel(keptBindings(parseJson<Binding[]>(v.bindings, []), parseJson<TemplateSlot[]>(v.slots, [])), data);
+  }
+
+  /**
+   * CR-MODELE (point 7, rendu natif) : remplit la **dernière version publiée** d'un modèle de compte rendu avec une version
+   * publiée du compte rendu d'une réunion **déjà lue par l'API sous le compte de l'appel**. Contrôles avant toute lecture de
+   * données : modèle marqué (C-d), sans rattachement, publié, au format admis (`docx`, `odt` : jamais `docm`), format demandé
+   * permis par celui du modèle ; correspondances revalidées contre la liste fermée. Rendu reproductible à l'octet (entrées
+   * datées 1980-01-01 comme CH-154, ordre et compression gardés) : l'empreinte du nom de la pièce en dépend. Rien n'est
+   * écrit dans l'espace ni enregistré ; la conversion PDF est faite au module (convertisseur facultatif).
+   */
+  minutesTemplateCheck(templateId: string, format: MinutesOutputFormat): { t: TemplateRow; v: TemplateVersionRow } {
+    const t = this.templateRow(templateId);
+    if (t.archived_at) throw new PosError('IMMUTABLE', 'Ce modèle est archivé : désarchivez-le pour l’utiliser de nouveau.');
+    if (this.association(t) || !this.minutesMarked(t)) {
+      throw new PosError('VALIDATION', `Le modèle « ${t.name} » n’est pas un modèle de compte rendu de réunion (sources de la réunion et de sa version publiée seulement).`);
+    }
+    const outputs = minutesTemplateOutputs(t.format);
+    if (!outputs) throw new PosError('VALIDATION', `Le modèle « ${t.name} » est au format « ${t.format} » : un modèle de compte rendu est un document Word (.docx) ou OpenDocument texte (.odt), sans macros.`, { format: t.format });
+    if (!outputs.includes(format)) throw new PosError('VALIDATION', `Le modèle « ${t.name} » (${t.format}) donne un fichier ${outputs.join(' ou ').toUpperCase()} : le format « ${format} » n’est pas possible avec lui.`, { format, outputs });
+    const published = this.templateVersions(t.id).filter((x) => x.status === 'published');
+    const v = published[published.length - 1];
+    if (!v) throw new PosError('VALIDATION', `Le modèle « ${t.name} » n’a aucune version publiée : publiez-le avant de l’utiliser.`);
+    const errors = this.minutesIssuesFor(v, t).filter((i) => i.severity === 'error');
+    if (errors.length) {
+      throw new PosError('VALIDATION', `Le modèle « ${t.name} » (version ${v.version}) ne respecte pas la liste de sources fermée du compte rendu.`, errors.map<Issue>((i) => ({ path: i.slot ?? undefined, message: i.message })));
+    }
+    return { t, v };
+  }
+
+  renderMinutesNative(checked: { t: TemplateRow; v: TemplateVersionRow }, meeting: MeetingDetail, number: number): { bytes: Buffer; extension: 'docx' | 'odt'; templateName: string; templateVersion: number; digest: string; report: GenerationReport } {
+    const { t, v } = checked;
+    const version = this.publishedMinutes(meeting, number);
+    const built = this.minutesModel(v, meeting, version);
+    const adapter = adapterOf(t.format);
+    const extension = t.format as 'docx' | 'odt';
+    const dir = mkdtempSync(join(tmpdir(), 'project-os-compte-rendu-'));
+    let raw: Buffer;
+    let rendered: RenderReport;
+    try {
+      const out = join(dir, `rendu.${extension}`);
+      rendered = adapter.render(this.templateFile(v), built.model, out);
+      raw = readFileSync(out);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+    const bytes = reproducibleZip(raw);
+    return {
+      bytes,
+      extension,
+      templateName: t.name,
+      templateVersion: Number(v.version),
+      digest: createHash('sha256').update(bytes).digest('hex').slice(0, 8),
+      report: this.report(t, v, null, rendered, [], built.rows, built.missing),
+    };
+  }
+
   private report(
     t: TemplateRow | null,
     v: TemplateVersionRow | null,
@@ -2417,7 +2631,11 @@ export class DocumentService {
         : {}),
       counts: once(() => {
         if (!readsEach(live)) return null;
-        const c = computeCockpit(def, items, date);
+        // MANDAT-AUTONOMIE, tranche l3-5c (D-291 Q26) : comptes du tableau de bord, éditions diffusées hors de la méthode retirées — si le
+        // compte lit les points du projet (`report.list`, à blanc), comme le tableau de bord ; sinon rien n'est retiré.
+        const editions = reportEditionsOf(this.s);
+        const ids = editions && reads('report.list', { projectId: project.id }) ? editions.editionIdsOf(project.id) : [];
+        const c = computeCockpit(def, items, date, editionsOutOfProgress(def, items, ids));
         return { overdue: c.overdue.length, done: c.progress.reduce((n, p) => n + p.done, 0), open: c.progress.reduce((n, p) => n + p.open, 0) };
       }),
       budget: once((): BudgetTotals | null => {
@@ -2432,6 +2650,24 @@ export class DocumentService {
         const amounts = b.measures.filter((m) => m.available).map((m) => ({ label: words[m.key] ?? m.label, value: b.totals[m.key] }));
         return { configured: true, currency: b.currency, amounts };
       }),
+      // x-e (P-1) : éléments reliés par un lien simple (`relates`, deux sens), lus à la demande sous les droits du compte de l'appel
+      // (même décision à blanc que les nombres : type entier, sinon élément par élément) ; ceux qu'il ne lit pas sont comptés, jamais repris.
+      related: (() => {
+        const ends = once(() => {
+          const byItem = new Map<string, string[]>();
+          const add = (from: string, to: string) => byItem.set(from, [...(byItem.get(from) ?? []), to]);
+          for (const l of this.s.links.list({ projectId: project.id, kind: CHAIN_LINK_KIND })) {
+            add(l.fromId, l.toId);
+            add(l.toId, l.fromId);
+          }
+          return byItem;
+        });
+        return (itemId: string, typeKey: string) => {
+          const linked = [...new Set(ends().get(itemId) ?? [])].map((id) => live.find((it) => it.id === id)).filter((it): it is Item => !!it && it.typeKey === typeKey);
+          const readable = linked.filter((it) => readsEach([it]));
+          return { items: readable, unread: linked.length - readable.length };
+        };
+      })(),
     };
   }
 
@@ -2864,6 +3100,10 @@ export class DocumentService {
       // passent par `pathToOpen`/`versionFile`, les divergences et la recréation de la copie de travail par un contrôle
       // propre, qui relisent les octets. Aucun code du serveur ne décide sur `intact`.
       intact: this.checkFile(path, r, true) === 'same',
+      // D-288 (Doc-F, ajout) : fichier d'origine gardé d'une version importée par conversion.
+      ...this.originalField(r.document_id, r.id),
+      // D-288 (doc-h2, ajout) : provenance d'une version fusionnée (deux versions de départ, version commune).
+      ...this.mergeField(r.document_id, r.id),
     };
   }
 
@@ -2917,6 +3157,27 @@ export class DocumentService {
       lastValidatedStateLabel: this.lastValidation(c.item, c.def, rows)?.stateLabel ?? null,
       ...this.staleBase(documentId, base.workingCopy, rows),
     };
+  }
+
+  /**
+   * Port de lecture de la preuve exigée au jalon (mandat D-288, L2.4-c, L2.4-d ; `provideDocumentEvidence` du noyau) : pour chaque
+   * élément cité qui est un document géré, nombre de versions, version courante et version validée, par les mêmes règles que la fiche
+   * du document (`get`). Lecture seule : ni copie de travail relue, ni fichier touché ; un élément qui n'est pas un document est absent.
+   */
+  evidenceFacts(documentIds: readonly string[]): Map<string, { versions: number; currentVersion: number | null; lastValidatedVersion: number | null }> {
+    const out = new Map<string, { versions: number; currentVersion: number | null; lastValidatedVersion: number | null }>();
+    for (const id of documentIds) {
+      let c: ReturnType<DocumentService['docContext']>;
+      try {
+        c = this.docContext(id);
+      } catch (e) {
+        if (e instanceof PosError) continue;
+        throw e;
+      }
+      const rows = this.versionRows(id);
+      out.set(id, { versions: rows.length, currentVersion: rows.length > 0 ? Number(rows[rows.length - 1]!.version) : null, lastValidatedVersion: this.lastValidatedVersion(c.item, c.def, rows) });
+    }
+    return out;
   }
 
   /**
@@ -3270,7 +3531,13 @@ export class DocumentService {
           DOCUMENT_ENTITY,
           item.id,
           'generated',
-          `Version ${version} générée depuis le modèle « ${t.name} » v${tv.version}${missingCount ? ` — ${plural(missingCount, 'valeur absente signalée', 'valeurs absentes signalées')}` : ''}${carry ? carryOverEventSuffix(carry.trace) : ''}`,
+          // Tranche suites-libelles (suite de doc-b3) : les sections « à rédiger » sont dites à part, jamais comptées comme valeurs absentes.
+          `Version ${version} générée depuis le modèle « ${t.name} » v${tv.version}${(() => {
+            const toWrite = report.missing.filter(isRedactionMissing).length;
+            const absent = missingCount - toWrite;
+            const parts = [absent ? plural(absent, 'valeur absente signalée', 'valeurs absentes signalées') : '', toWrite ? plural(toWrite, 'section à rédiger', 'sections à rédiger') : ''].filter(Boolean);
+            return parts.length ? ` — ${parts.join(', ')}` : '';
+          })()}${carry ? carryOverEventSuffix(carry.trace) : ''}`,
           { ref: item.ref, version, templateId: t.id, templateVersion: Number(tv.version), missing: missingCount },
         );
         if (this.lastValidatedVersion(item, def, this.versionRows(item.id).filter((r) => r.id !== versionId)) !== null && stateCategory(def, item.typeKey, item.state) === 'done') {
@@ -3311,7 +3578,19 @@ export class DocumentService {
    * à travers un lien, une jonction hors de sa place ni un second nom (`stageChosenImport`), et son texte de recherche est tiré de
    * la copie écrite. Un fichier choisi ailleurs est copié et lu comme avant, lien compris (point 17 (d) : le choix de la personne).
    */
-  private importedContent(sourcePath: string, converted?: ConvertedPieceText | PreparedPieceContent): { content: Buffer | StagedFile; text: string; note: string | null } {
+  private importedContent(sourcePath: string, converted?: ConvertedPieceText | PreparedPieceContent, original?: string): { content: Buffer | StagedFile; text: string; note: string | null; original: KeptOriginal | null } {
+    // D-288 (Doc-F, ajout) : fichier d'origine d'un ancien format converti (D-305), copié tel quel avant tout le reste ; retiré
+    // par l'appelant (`discard`) s'il n'est pas gardé, et ici si l'import échoue avant de rendre la main.
+    const kept = original === undefined ? null : this.stageOriginal(original);
+    try {
+      return { ...this.importedBody(sourcePath, converted), original: kept };
+    } catch (e) {
+      if (kept) removeTemp(kept.path);
+      throw e;
+    }
+  }
+
+  private importedBody(sourcePath: string, converted?: ConvertedPieceText | PreparedPieceContent): { content: Buffer | StagedFile; text: string; note: string | null } {
     if (converted && 'bytes' in converted) {
       if (converted.sourceName !== basename(sourcePath) || sha256(converted.bytes) !== converted.sha256) throw new PosError('CONFLICT', 'Les octets préparés du document ne correspondent plus à la lecture. Relancez l’import.');
       if (extname(sourcePath).toLowerCase() === '.one' && converted.bytes.length > MAX_ONE_INPUT_BYTES) {
@@ -3377,14 +3656,17 @@ export class DocumentService {
     origin?: { kind: 'import'; importId: string; sourceLabel: string } | undefined;
     /** Note « Converti depuis… » d'un ancien format (le gestionnaire convertit avant d'appeler), reportée sur la version 1. */
     conversionNote?: string | undefined;
+    /** D-288 (Doc-F, ajout) : fichier d'origine d'un ancien format converti, gardé tel quel avec la version 1. */
+    original?: string | undefined;
   }, converted?: ConvertedPieceText | PreparedPieceContent): DocumentDetail {
     refuseProgramFile(p.sourcePath);
-    const imported = this.importedContent(p.sourcePath, converted);
+    const imported = this.importedContent(p.sourcePath, converted, p.original);
     const { content, text } = imported;
     const note = [p.conversionNote, imported.note].filter(Boolean).join('\n') || null;
     const written: string[] = [];
     const undoWorking: (() => void)[] = [];
     const discard: string[] = Buffer.isBuffer(content) ? [] : [content.path];
+    if (imported.original) discard.push(imported.original.path);
     try {
       const id = this.inOneInstant(() => {
         const project = this.s.projects.get(p.projectId);
@@ -3397,7 +3679,8 @@ export class DocumentService {
         const plan = this.planFileVersion(item, details, content, 'imported', text, note, 1);
         this.declareCreation(project.id, item, type.key, p.title, p.fields, p.origin, null, details, [plan]);
         this.writeVersion(plan, details, written, extname(p.sourcePath).toLowerCase() === '.one' ? { undo: undoWorking, discard } : undefined);
-        this.record(project.id, DOCUMENT_ENTITY, item.id, 'imported', `Document importé : ${basename(p.sourcePath)} (version 1)`, { ref: item.ref, fileName: basename(p.sourcePath) });
+        const anchor = imported.original ? this.keepOriginal(item.id, plan.id, imported.original, written) : null;
+        this.record(project.id, DOCUMENT_ENTITY, item.id, 'imported', `Document importé : ${basename(p.sourcePath)} (version 1)`, { ref: item.ref, fileName: basename(p.sourcePath), ...(anchor ? { original: anchor } : {}) });
         return item.id;
       });
       return this.get(id);
@@ -3817,12 +4100,14 @@ export class DocumentService {
     this.declareRecord('documents.recordVersion', params);
   }
 
-  importVersion(p: { documentId: string; sourcePath: string; note?: string | undefined }, converted?: ConvertedPieceText | PreparedPieceContent): DocumentDetail {
+  importVersion(p: { documentId: string; sourcePath: string; note?: string | undefined; original?: string | undefined }, converted?: ConvertedPieceText | PreparedPieceContent): DocumentDetail {
     refuseProgramFile(p.sourcePath);
-    const { content, text, note } = this.importedContent(p.sourcePath, converted);
+    const { content, text, note, original } = this.importedContent(p.sourcePath, converted, p.original);
     const written: string[] = [];
     const undoWorking: (() => void)[] = [];
     const discard: string[] = Buffer.isBuffer(content) ? [] : [content.path];
+    // D-288 (Doc-F, ajout) : original d'un ancien format converti, gardé avec la version importée (retiré ici s'il ne l'est pas).
+    if (original) discard.push(original.path);
     try {
       // Copie de travail remplacée ci-dessous : une modification hors application est conservée d'abord (copiée à côté
       // maintenant, enregistrée dans la même transaction que la version), sur ses octets relus ; copie présente mais
@@ -3843,8 +4128,9 @@ export class DocumentService {
         plans.push(this.planFileVersion(c.item, c.details, content, 'imported', text, [p.note, note].filter(Boolean).join('\n') || null, next));
         this.declareVersions(c.project.id, c.item.id, plans);
         for (const plan of plans) this.writeVersion(plan, c.details, written, plan.source === 'imported' && extname(p.sourcePath).toLowerCase() === '.one' ? { undo: undoWorking, discard } : undefined);
+        const anchor = original ? this.keepOriginal(c.item.id, plans[plans.length - 1]!.id, original, written) : null;
         if (releve) this.record(c.project.id, DOCUMENT_ENTITY, c.item.id, 'external_change', `Modification hors application enregistrée comme version ${plans[0]!.number}`, { ref: c.item.ref, version: plans[0]!.number });
-        this.record(c.project.id, DOCUMENT_ENTITY, c.item.id, 'version_imported', `Version ${next} importée : ${basename(p.sourcePath)}`, { ref: c.item.ref, version: next });
+        this.record(c.project.id, DOCUMENT_ENTITY, c.item.id, 'version_imported', `Version ${next} importée : ${basename(p.sourcePath)}`, { ref: c.item.ref, version: next, ...(anchor ? { original: anchor } : {}) });
       });
       return this.get(p.documentId);
     } catch (e) {
@@ -3902,6 +4188,320 @@ export class DocumentService {
     } finally {
       for (const f of discard) removeTemp(f);
     }
+  }
+
+  /* ============================================================ Édition dans Project OS (D-288, tranche Doc-A, ajout) */
+
+  /**
+   * Paquet et corps lus d'une version Word (`.docx`) pour l'éditeur natif : empreinte contrôlée (`versionFile`), taille bornée
+   * (`NATIVE_LIMITS.fileBytes`) avant toute lecture, type de la partie principale « document Word ». Un refus est rendu comme
+   * raison (`refusal`) : la page montre pourquoi la version n'est pas modifiable ici, sans erreur.
+   */
+  private nativeSource(documentId: string, versionId?: string): { file: { path: string; version: number; fileName: string; id: string }; package?: { entries: Entry[]; main: Entry; doc: XmlDocument; body: NativeBody }; refusal: string | null } {
+    const rows = this.versionRows(documentId);
+    const row = versionId ? rows.find((r) => r.id === versionId) : rows[rows.length - 1];
+    const v = this.versionFile(documentId, versionId);
+    const file = { path: v.path, version: v.version, fileName: v.fileName, id: row!.id };
+    if (extname(v.fileName).toLowerCase() !== '.docx') return { file, refusal: nativeFormatRefusal(v.fileName) };
+    const size = statSync(v.path).size;
+    if (size > NATIVE_LIMITS.fileBytes) return { file, refusal: `Ce document dépasse ${NATIVE_LIMITS.fileBytes / 1024 / 1024} Mio : il se modifie dans l’éditeur du poste (« Ouvrir pour modifier »).` };
+    try {
+      const invalid = invalidPackage('un document Word (.docx)');
+      const entries = readPackageEntries(v.path, invalid, ['[Content_Types].xml', NATIVE_MAIN_PART]);
+      checkMainType(entries, NATIVE_MAIN_PART, [NATIVE_DOCUMENT_MAIN], 'un document Word (.docx)', 'document Word sans macros', invalid);
+      const main = entries.find((e) => e.name === NATIVE_MAIN_PART)!;
+      const doc = parsePackagePart(main, invalid);
+      return { file, package: { entries, main, doc, body: readNativeBody(doc) }, refusal: null };
+    } catch (e) {
+      if (!PosError.is(e)) throw e;
+      return { file, refusal: `Ce fichier ne peut pas être lu en blocs : ${e.message}` };
+    }
+  }
+
+  /**
+   * D-288 (Doc-G) : paquet d'une version `.pptx` ou `.xlsx` pour la modification ciblée : empreinte contrôlée (`versionFile`),
+   * taille bornée (`NATIVE_LIMITS.fileBytes`) avant toute lecture, type principal « sans macros » exigé par l'adaptateur. Un
+   * refus est rendu comme raison (`refusal`), comme pour `nativeSource` (réservée au DOCX).
+   */
+  private nativeOffice(documentId: string, versionId?: string): { file: { path: string; version: number; fileName: string; id: string }; kind: 'pptx' | 'xlsx'; entries?: Entry[]; refusal: string | null } {
+    const rows = this.versionRows(documentId);
+    const row = versionId ? rows.find((r) => r.id === versionId) : rows[rows.length - 1];
+    const v = this.versionFile(documentId, versionId);
+    const file = { path: v.path, version: v.version, fileName: v.fileName, id: row!.id };
+    const kind = extname(v.fileName).toLowerCase() === '.pptx' ? 'pptx' : 'xlsx';
+    const what = kind === 'pptx' ? 'Cette présentation' : 'Ce classeur';
+    if (statSync(v.path).size > NATIVE_LIMITS.fileBytes) return { file, kind, refusal: `${what} dépasse ${NATIVE_LIMITS.fileBytes / 1024 / 1024} Mio : utilisez « Ouvrir pour modifier » (éditeur du poste).` };
+    try {
+      return { file, kind, entries: kind === 'pptx' ? nativePresentationEntries(v.path) : nativeWorkbookEntries(v.path), refusal: null };
+    } catch (e) {
+      if (!PosError.is(e)) throw e;
+      return { file, kind, refusal: `Ce fichier ne peut pas être modifié dans Project OS : ${e.message} Utilisez « Ouvrir pour modifier ».` };
+    }
+  }
+
+  /** `documents.readNative` : blocs d'une version (dernière par défaut) ; lecture seule. */
+  readNative(p: { documentId: string; versionId?: string | undefined }): NativeDocument {
+    const c = this.docContext(p.documentId);
+    const latest = this.nextVersion(p.documentId) - 1;
+    // D-288 (Doc-G) : présentation ou classeur reçus ; `blocks` vide, diapositives ou feuilles, pertes dites.
+    // Extension lue sur la ligne de version (relance 1) : le fichier n'est contrôlé (haché) qu'une fois, par la lecture qui suit.
+    const rows = this.versionRows(p.documentId);
+    const row = p.versionId ? rows.find((r) => r.id === p.versionId) : rows[rows.length - 1];
+    if (row && NATIVE_OFFICE.has(extname(row.file_name).toLowerCase())) {
+      const src = this.nativeOffice(p.documentId, p.versionId);
+      const head = { documentId: p.documentId, versionId: src.file.id, version: src.file.version, latestVersion: latest, fileName: src.file.fileName, title: c.item.title };
+      if (!src.entries) return { ...head, editable: false, refusal: src.refusal, blocks: [] };
+      try {
+        const read = src.kind === 'pptx' ? readNativeSlides(src.entries) : readNativeWorkbook(src.entries);
+        return { ...head, editable: true, refusal: null, blocks: [], ...('slides' in read ? { slides: read.slides } : { sheets: read.sheets }), losses: read.losses };
+      } catch (e) {
+        if (!PosError.is(e)) throw e;
+        return { ...head, editable: false, refusal: `Ce fichier ne peut pas être modifié dans Project OS : ${e.message} Utilisez « Ouvrir pour modifier ».`, blocks: [] };
+      }
+    }
+    const src = this.nativeSource(p.documentId, p.versionId);
+    const head = { documentId: p.documentId, versionId: src.file.id, version: src.file.version, latestVersion: latest, fileName: src.file.fileName, title: c.item.title };
+    if (!src.package) return { ...head, editable: false, refusal: src.refusal, blocks: [] };
+    // D-288 (Doc-I) : commentaires, révisions, en-tête et pied, présents seulement si le fichier en porte ; partie illisible : motif dit.
+    let extras: ReturnType<DocumentService['nativeWordExtras']>;
+    try {
+      extras = this.nativeWordExtras(src.package);
+    } catch (e) {
+      if (!PosError.is(e)) throw e;
+      return { ...head, editable: false, refusal: `Ce fichier ne peut pas être lu en blocs : ${e.message}`, blocks: [] };
+    }
+    const { runningRevision: _revised, ...shown } = extras as typeof extras & { runningRevision?: true };
+    return { ...head, editable: true, refusal: null, blocks: nativeApiBlocks(src.package.body), ...shown };
+  }
+
+  /**
+   * D-288 (Doc-I, ajout) — annotations et en-tête et pied d'un document Word lu en blocs : commentaires (`word/comments.xml`, par la
+   * relation de la partie principale), révisions suivies du corps, en-tête et pied « par défaut » de la dernière section. Champs
+   * absents s'il n'y a rien ; partie reliée illisible : refus `VALIDATION` (l'appelant le rend comme motif). Lecture seule.
+   */
+  private nativeWordExtras(pkg: { entries: Entry[]; body: NativeBody }, only: 'all' | 'running' = 'all'): Partial<NativeDocument> & { runningRevision?: true } {
+    const invalid = invalidPackage('un document Word (.docx)');
+    // Relance 1 (m3, m5) : toute erreur de lecture d'une partie (y compris une référence de caractère invalide, `RangeError`) devient un
+    // refus `VALIDATION` qui nomme la partie ; jamais une erreur interne.
+    const named = <T>(label: string, f: () => T): T => {
+      try {
+        return f();
+      } catch (e) {
+        const why = e instanceof Error ? e.message : String(e);
+        throw new PosError('VALIDATION', `${label} illisible : ${why}`);
+      }
+    };
+    const rels = named('relations du document (word/_rels/document.xml.rels)', () => relationshipsOf(pkg.entries, NATIVE_MAIN_PART, false, invalid));
+    const part = (rel: { target: string } | undefined) => {
+      if (!rel) return null;
+      const name = relatedPart(NATIVE_MAIN_PART, rel.target);
+      const entry = entryByPartName(pkg.entries, name);
+      return entry ? { name, entry } : null;
+    };
+    const out: Partial<NativeDocument> & { runningRevision?: true } = {};
+    if (only === 'all') {
+      const comments = part(rels.find((r) => /\/comments$/.test(r.type)));
+      const doc = comments ? named(`partie des commentaires (${comments.name})`, () => parsePackagePart(comments.entry, invalid)) : null;
+      const review = named(comments ? `partie des commentaires (${comments.name}) ou repères du corps` : 'repères de révision du corps', () => readDocxReview(pkg.body, doc));
+      if (review.comments.length > 0) out.comments = review.comments;
+      if (review.revisions.length > 0) out.revisions = review.revisions;
+      if (review.omitted.comments > 0 || review.omitted.revisions > 0) out.reviewOmitted = review.omitted;
+    }
+    const refs = runningReferences(pkg.body);
+    for (const [key, id, label] of [['header', refs.header, 'en-tête'], ['footer', refs.footer, 'pied de page']] as const) {
+      const found = id === null ? null : part(rels.find((r) => r.id === id && new RegExp(`/${key}$`).test(r.type)));
+      if (!found) continue;
+      const read = named(`${label} (${found.name})`, () => {
+        const doc = parsePackagePart(found.entry, invalid);
+        return { revised: partHasRevision(doc), lines: readRunningText(doc) };
+      });
+      // Une révision dans l'en-tête ou le pied ferait imprimer un état non accepté : l'export refuse, l'écran le dit d'avance.
+      if (read.revised) out.runningRevision = true;
+      // Relance 3 (R4) : une partie qui porte une révision est rendue même sans texte imprimable (texte supprimé seulement) : l'écran dit
+      // alors le refus de l'export par la même règle (`nativePdfObstacle`).
+      if (read.lines.length > 0 || read.revised) out[key] = { part: found.name, lines: read.lines, ...(read.revised ? { revised: true as const } : {}) };
+    }
+    return out;
+  }
+
+  /**
+   * Relecture R1 : la copie de travail modifiée hors de Project OS (éditeur du poste) pendant la saisie a été relevée comme version
+   * `recorded` (opération « Relire » à part, lancée par le gestionnaire avant l'enregistrement) : c'est une version concurrente.
+   * Le brouillon n'est pas enregistré par-dessus (il repartirait de la version de départ et la version courante perdrait la
+   * modification) : refus `CONFLICT` avec `latestVersion`, qui ouvre la reprise de l'écran (voir la version, enregistrer le
+   * brouillon après elle, ou l'abandonner).
+   */
+  nativeExternalConflict(baseVersion: number, recorded: number): PosError {
+    return new PosError(
+      'CONFLICT',
+      `La copie de travail de ce document a été modifiée hors de Project OS (éditeur du poste) : cette modification vient d’être enregistrée comme version ${recorded}. Votre brouillon n’a pas été enregistré : il est gardé à l’écran ; comparez avec la version ${recorded}, puis enregistrez-le comme version suivante ou abandonnez-le.`,
+      { baseVersion, latestVersion: recorded, external: true },
+    );
+  }
+
+  /**
+   * `documents.saveNativeVersion` : modèle de `saveDiagramVersion` (refus `CONFLICT` sur `baseVersion`, une transaction, opération
+   * « enregistrer une version »). Une copie de travail modifiée hors application est relevée d'abord par le gestionnaire, comme
+   * version à part (`nativeExternalConflict`) ; si elle change encore entre ce relevé et l'enregistrement, rien n'est écrit (refus
+   * `CONFLICT`, à réessayer). Le fichier est le paquet de la version de départ dont seule la partie principale est réécrite
+   * (`applyNativeEdits`) ; texte de recherche lu par l'adaptateur DOCX.
+   */
+  saveNativeVersion(p: { documentId: string; baseVersion: number; sourceVersion?: number | undefined; blocks: NativeEditBlock[]; note?: string | undefined; slides?: { part: string; paragraph: number; text: string }[] | undefined; slideOrder?: string[] | undefined; cells?: { sheet: string; ref: string; value: string }[] | undefined; merge?: { other: number; common: number } | undefined }): DocumentDetail {
+    const written: string[] = [];
+    try {
+      // Copie de travail relue (refus si elle est illisible, verrouillée par un éditeur) : elle sera remplacée par la version.
+      const releve = this.prepareReleve(p.documentId, 'refuse');
+      if (releve) removeTemp(releve.staged.path);
+      this.inOneInstant(() => {
+        const c = this.docContext(p.documentId);
+        this.assertDocWritable(c);
+        const ext = c.details ? extname(c.details.working_path).toLowerCase() : '';
+        if (!c.details || (ext !== '.docx' && !NATIVE_OFFICE.has(ext))) {
+          throw new PosError('VALIDATION', 'Ce document n’est ni un document Word (.docx), ni une présentation PowerPoint (.pptx), ni un classeur Excel (.xlsx) : il ne se modifie pas dans Project OS.');
+        }
+        // D-288 (Doc-G) : une seule forme de demande par format ; rien n'est écrit sinon.
+        if (ext === '.docx' ? p.slides !== undefined || p.slideOrder !== undefined || p.cells !== undefined : p.blocks.length > 0 || (ext === '.pptx' ? p.cells !== undefined : p.slides !== undefined || p.slideOrder !== undefined)) {
+          throw new PosError('VALIDATION', `Demande incohérente pour ce ${ext === '.docx' ? 'document Word' : ext === '.pptx' ? 'fichier de présentation' : 'classeur'} : rien n’a été enregistré.`);
+        }
+        if (releve) {
+          throw new PosError('CONFLICT', 'La copie de travail de ce document vient d’être modifiée hors de Project OS (éditeur du poste) : rien n’a été enregistré. Votre brouillon est gardé à l’écran : enregistrez-le de nouveau ; la modification faite hors de Project OS sera d’abord enregistrée comme version à part.', { baseVersion: p.baseVersion });
+        }
+        const next = this.nextVersion(c.item.id);
+        const latest = next - 1;
+        if (!Number.isInteger(p.baseVersion) || p.baseVersion !== latest) {
+          const by = this.versionRows(c.item.id).find((r) => Number(r.version) === latest)?.created_by;
+          throw new PosError(
+            'CONFLICT',
+            p.baseVersion < latest
+              ? `La version ${latest}${by ? ` (ajoutée par ${by})` : ''} est plus récente que la version ${p.baseVersion} que vous modifiez : rien n’a été enregistré. Votre brouillon est gardé à l’écran : comparez avec la version ${latest}, puis enregistrez-le comme version suivante ou abandonnez-le.`
+              : `La version ${p.baseVersion} de ce document n’existe pas (dernière version : ${latest}) : rien n’a été enregistré.`,
+            { baseVersion: p.baseVersion, latestVersion: latest },
+          );
+        }
+        const sourceNumber = p.sourceVersion ?? p.baseVersion;
+        if (sourceNumber > latest) throw new PosError('VALIDATION', `La version de départ ${sourceNumber} n’existe pas : rien n’a été enregistré.`);
+        const sourceRow = this.versionRows(c.item.id).find((r) => Number(r.version) === sourceNumber);
+        if (!sourceRow) throw new PosError('NOT_FOUND', `La version ${sourceNumber} est introuvable : rien n’a été enregistré.`);
+        // D-288 (doc-h2) : provenance d'une fusion de deux versions enregistrées, contrôlée avant toute écriture.
+        const merged = p.merge ? this.mergeProvenance(c.item.id, ext, sourceNumber, latest, p.merge) : null;
+        let content: Buffer;
+        if (ext === '.docx') {
+          const src = this.nativeSource(c.item.id, sourceRow.id);
+          if (!src.package) throw new PosError('VALIDATION', `${src.refusal ?? 'Cette version ne se modifie pas dans Project OS.'} Rien n’a été enregistré.`);
+          const { entries, main, doc, body } = src.package;
+          const xml = nativeDocumentXml(doc, body, applyNativeEdits(body, p.blocks));
+          content = packageBytes(entries.map((e) => (e === main ? { name: e.name, data: encodeLike(e, xml) } : e)), ['[Content_Types].xml']);
+        } else {
+          // D-288 (Doc-G) : paquet de la version de départ dont seules les parties touchées sont réécrites (adaptateur).
+          if (extname(sourceRow.file_name).toLowerCase() !== ext) throw new PosError('VALIDATION', `La version ${sourceNumber} n’est pas un fichier ${ext} : rien n’a été enregistré.`);
+          const src = this.nativeOffice(c.item.id, sourceRow.id);
+          if (!src.entries) throw new PosError('VALIDATION', `${src.refusal ?? 'Cette version ne se modifie pas dans Project OS.'} Rien n’a été enregistré.`);
+          const edited = ext === '.pptx' ? editNativeSlides(src.entries, p.slides ?? [], p.slideOrder) : editNativeWorkbook(src.entries, p.cells ?? []);
+          content = packageBytes(edited, ['[Content_Types].xml']);
+        }
+        const text = this.nativeText(content, ext);
+        const origin = merged
+          ? `Fusion dans Project OS des versions ${merged.versions[0]} et ${merged.versions[1]} (version commune ${merged.common})`
+          : sourceNumber === latest
+            ? 'Modifiée dans Project OS'
+            : `Modifiée dans Project OS à partir de la version ${sourceNumber}`;
+        const plans: VersionPlan[] = [this.planFileVersion(c.item, c.details, content, 'imported', text, [origin, p.note].filter(Boolean).join(' — '), next)];
+        this.declareVersions(c.project.id, c.item.id, plans);
+        for (const plan of plans) this.writeVersion(plan, c.details, written);
+        // Action d'historique existante (comme `saveDiagramVersion`) : connue du filtrage des lecteurs partiels (relecture R6).
+        // doc-h2 : la provenance d'une fusion est portée par cet événement (ajout seul, aucune migration), relue par `mergeField`.
+        this.record(c.project.id, DOCUMENT_ENTITY, c.item.id, 'version_imported', merged ? `Version ${next} : ${origin.charAt(0).toLowerCase()}${origin.slice(1)}` : `Version ${next} modifiée dans Project OS`, {
+          ref: c.item.ref,
+          version: next,
+          from: sourceNumber,
+          ...(merged ? { merge: { versionId: plans[0]!.id, ...merged } } : {}),
+        });
+      });
+      return this.get(p.documentId);
+    } catch (e) {
+      for (const f of written) removeQuietly(f);
+      throw e;
+    }
+  }
+
+  /**
+   * D-288 (doc-h2) : provenance d'une fusion de deux versions enregistrées (`documents.saveNativeVersion`, `merge`). La version de
+   * départ (`source`, gardée à l'octet) et `other` sont deux versions distinctes existantes ; `common` est plus ancienne que les deux ;
+   * document Word seulement. Sinon `VALIDATION`, rien n'est écrit.
+   */
+  private mergeProvenance(documentId: string, ext: string, source: number, latest: number, m: { other: number; common: number }): VersionMerge {
+    const refuse = (why: string) => new PosError('VALIDATION', `Fusion impossible : ${why} Rien n’a été enregistré.`, { merge: m });
+    if (ext !== '.docx') throw refuse('seules deux versions d’un document Word (.docx) se fusionnent dans Project OS.');
+    if (m.other === source) throw refuse(`la version ${source} ne se fusionne pas avec elle-même.`);
+    if (m.other > latest) throw refuse(`la version ${m.other} n’existe pas (dernière version : ${latest}).`);
+    if (m.common >= Math.min(source, m.other)) throw refuse(`la version commune ${m.common} doit être plus ancienne que les versions ${Math.min(source, m.other)} et ${Math.max(source, m.other)}.`);
+    const numbers = new Set(this.versionRows(documentId).map((r) => Number(r.version)));
+    for (const n of [m.other, m.common]) if (!numbers.has(n)) throw new PosError('NOT_FOUND', `La version ${n} est introuvable : rien n’a été enregistré.`);
+    return { versions: [Math.min(source, m.other), Math.max(source, m.other)], common: m.common };
+  }
+
+  /** D-288 (doc-h2) : champ `merged` d'une version (affichage) : provenance lue dans l'événement qui l'a créée, sinon rien. */
+  private mergeField(documentId: string, versionId: string): { merged?: VersionMerge } {
+    const rows = this.s.db.all<{ data: string | null }>(
+      `SELECT data FROM events WHERE entity_id = ? AND action = 'documents.version_imported' AND data LIKE ? ORDER BY seq`,
+      documentId,
+      `%"versionId":"${versionId}"%`,
+    );
+    for (const r of rows) {
+      const m = parseJson<{ merge?: { versionId?: unknown; versions?: unknown; common?: unknown } } | null>(r.data, null)?.merge;
+      if (!m || m.versionId !== versionId) continue;
+      const ok = (n: unknown): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 1;
+      if (!Array.isArray(m.versions) || m.versions.length !== 2 || !m.versions.every(ok) || !ok(m.common)) return {};
+      return { merged: { versions: [m.versions[0]!, m.versions[1]!], common: m.common } };
+    }
+    return {};
+  }
+
+  /**
+   * Texte de recherche d'un paquet écrit par l'éditeur natif : lu par l'adaptateur de son format (règle de `textOf`), depuis une
+   * copie temporaire qui porte l'extension de la version (D-288, Doc-G : `.docx`, `.pptx` ou `.xlsx`).
+   */
+  private nativeText(content: Buffer, ext: string): string {
+    const dir = mkdtempSync(join(tmpdir(), 'pos-natif-'));
+    try {
+      const file = join(dir, `version${ext}`);
+      writeFileSync(file, content);
+      return this.textOf(file);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+
+  /**
+   * Version à exporter sans programme tiers (`documents.exportNative`) : fichier contrôlé ; pour le PDF, document imprimable
+   * construit depuis ses blocs (refus si un bloc est verrouillé : il ne serait pas imprimé fidèlement).
+   */
+  nativeExport(documentId: string, versionId: string | undefined, format: 'docx' | 'pdf'): { path: string; version: number; fileName: string; sha256: string; print?: PrintDocument } {
+    const c = this.docContext(documentId);
+    if (format === 'docx') {
+      const v = this.versionFile(documentId, versionId);
+      if (extname(v.fileName).toLowerCase() !== '.docx') throw new PosError('UNSUPPORTED', `Export en DOCX : la version ${v.version} n’est pas un document Word (.docx).`);
+      return { path: v.path, version: v.version, fileName: v.fileName, sha256: v.sha256 };
+    }
+    const src = this.nativeSource(documentId, versionId);
+    if (!src.package) throw new PosError('UNSUPPORTED', `Export en PDF sans convertisseur : ${src.refusal ?? 'version illisible.'}`);
+    // D-288 (Doc-I, relance 2) : règle unique `nativePdfObstacle`, partagée avec l'écran qui dit le refus d'avance.
+    const blocks = nativeApiBlocks(src.package.body);
+    const refuse = (o: NativePdfObstacle | null) => {
+      if (o) throw new PosError('UNSUPPORTED', `Export en PDF sans convertisseur : la version ${src.file.version} ${o.why}. Utilisez « Exporter en PDF… » (LibreOffice), ou ouvrez le document dans l’éditeur du poste.`);
+    };
+    refuse(nativePdfObstacle(blocks, false));
+    // D-288 (Doc-I) : en-tête et pied du document répétés sur chaque page du PDF ; partie reliée illisible : refus dit.
+    let running: ReturnType<DocumentService['nativeWordExtras']>;
+    try {
+      running = this.nativeWordExtras(src.package, 'running');
+    } catch (e) {
+      if (!PosError.is(e)) throw e;
+      throw new PosError('UNSUPPORTED', `Export en PDF sans convertisseur : la version ${src.file.version} a une partie illisible (${e.message}).`);
+    }
+    refuse(nativePdfObstacle(blocks, !!running.runningRevision));
+    const repeated = running.header || running.footer ? { ...(running.header ? { header: running.header.lines } : {}), ...(running.footer ? { footer: running.footer.lines } : {}) } : undefined;
+    return { path: src.file.path, version: src.file.version, fileName: src.file.fileName, sha256: '', print: nativePrintDocument(c.item.title, blocks, printedBy(new Date()), repeated) };
   }
 
   /**
@@ -4179,6 +4779,153 @@ export class DocumentService {
       for (const path of written) removeQuietly(path);
       throw e;
     }
+  }
+
+  /* ---------------------------------------------------------------- D-288 (Doc-F, ajout) : relevé, original gardé */
+
+  /** Dossier des originaux gardés d'un document ; manifeste et fichier d'une version (identifiant immuable). */
+  private originalPaths(documentId: string, versionId: string): { dir: string; file: (name: string) => string } {
+    const dir = `files/documents/${documentId}/originals`;
+    // Nom sur le disque court et sûr (`original.<ext>`, extension bornée) : le nom d'origine n'est gardé que dans le manifeste
+    // (relecture, point 6 : chemin trop long sous Windows, nom portant « \ »).
+    return { dir, file: (name) => `${dir}/${versionId}/original${/^\.[a-z0-9]{1,8}$/i.test(extname(name)) ? extname(name).toLowerCase() : ''}` };
+  }
+
+  /**
+   * Copie tel quel le fichier d'origine `source` (ancien format, avant conversion) dans un temporaire du dossier des documents :
+   * copie en flux, empreinte relevée au passage (même copie que l'import, `copyToNewFile`). Le gestionnaire passe la copie
+   * contrôlée qu'il a faite sous une racine, ou le fichier choisi ailleurs (même règle que l'import).
+   */
+  private stageOriginal(source: string): KeptOriginal {
+    const temp = join(this.absWrite('files/documents'), `.original-${randomUUID()}${TEMP_SUFFIX}`);
+    const copied = copyToNewFile(source, temp, 'le document n’a pas été importé');
+    if (typeof copied !== 'object') throw new PosError('NOT_FOUND', 'Le fichier d’origine est introuvable ou illisible : rien n’a été importé.', { path: source });
+    return { path: temp, ...copied, fileName: basename(source) };
+  }
+
+  /**
+   * Range l'original d'une version, dans la transaction de la version (R-41 : jamais remplacé) : fichier publié en lecture seule
+   * sous `originals/<version>/original.<ext>`. Rien n'est écrit à travers un lien de dossier ; le fichier est retiré par l'appelant si
+   * la transaction échoue (`written`). Rend l'ancre à porter dans les données de l'événement d'import (relance 1, point 3) : nom
+   * d'origine, taille et empreinte, gardés **en base** (historique en ajout seul), jamais sur le disque seul.
+   */
+  private keepOriginal(documentId: string, versionId: string, original: KeptOriginal, written: string[]): OriginalAnchor {
+    const relative = this.originalPaths(documentId, versionId).file(original.fileName);
+    this.assertFolderInPlace(documentId, dirname(relative));
+    const target = this.absWrite(relative);
+    publishVersionFile(original, target);
+    written.push(target);
+    return { versionId, fileName: original.fileName, size: original.size, sha256: original.sha256 };
+  }
+
+  /**
+   * Ancre de l'original d'une version, lue dans l'historique (événement `documents.imported` ou `documents.version_imported` du
+   * document, données `original`) ; `null` sans ancre valide. Un fichier posé dans le dossier sans événement n'est jamais montré.
+   */
+  private originalAnchor(documentId: string, versionId: string): OriginalAnchor | null {
+    const rows = this.s.db.all<{ data: string | null }>(
+      `SELECT data FROM events WHERE entity_id = ? AND action IN ('documents.imported', 'documents.version_imported') AND data LIKE ? ORDER BY seq`,
+      documentId,
+      `%"versionId":"${versionId}"%`,
+    );
+    for (const r of rows) {
+      const o = parseJson<{ original?: Partial<OriginalAnchor> } | null>(r.data, null)?.original;
+      if (!o || o.versionId !== versionId) continue;
+      const { fileName, size, sha256: digest } = o;
+      if (typeof fileName !== 'string' || !fileName || fileName.length > 255 || /[\\/\u0000]/.test(fileName) || typeof size !== 'number' || typeof digest !== 'string' || !/^[0-9a-f]{64}$/.test(digest)) return null;
+      return { versionId, fileName, size, sha256: digest };
+    }
+    return null;
+  }
+
+  /**
+   * Original gardé d'une version : ancre lue en base (`originalAnchor`), fichier relevé sans suivre de lien, à la taille ancrée ;
+   * `null` sinon. L'empreinte ancrée est contrôlée à l'export, sur les octets relus.
+   */
+  private keptOriginal(documentId: string, versionId: string): { path: string; fileName: string; size: number; sha256: string } | null {
+    const anchor = this.originalAnchor(documentId, versionId);
+    if (!anchor) return null;
+    const at = this.originalPaths(documentId, versionId);
+    if (this.copyLink(at.dir) !== null) return null;
+    const relative = at.file(anchor.fileName);
+    if (this.copyLink(dirname(relative)) !== null) return null;
+    const path = this.abs(relative);
+    const f = lstatSync(path, { throwIfNoEntry: false });
+    if (!f?.isFile() || f.size !== anchor.size) return null;
+    return { path, fileName: anchor.fileName, size: anchor.size, sha256: anchor.sha256 };
+  }
+
+  /** Champ `original` d'une version (affichage) : présent seulement si un original est gardé. */
+  private originalField(documentId: string, versionId: string): { original?: VersionOriginal } {
+    let kept: ReturnType<DocumentService['keptOriginal']>;
+    try {
+      kept = this.keptOriginal(documentId, versionId);
+    } catch {
+      // Champ d'affichage seulement : un relevé du disque qui échoue (droits, partage injoignable) ne fait pas échouer la fiche.
+      return {};
+    }
+    return kept ? { original: { fileName: kept.fileName, size: kept.size } } : {};
+  }
+
+  /**
+   * `documents.versionChanges` : relevé de préservation d'une version par rapport à la précédente (règle `packageDiff` du noyau),
+   * et original gardé. Octets des deux versions relus et comparés à leur empreinte (`versionFile`) ; lecture bornée
+   * (`PACKAGE_DIFF_LIMITS`, échéance comprise) ; tout refus est rendu comme motif (`available: false`). Rien n'est écrit.
+   */
+  versionChanges(p: { documentId: string; versionId: string }, now: () => number = Date.now): VersionChanges {
+    const rows = this.versionRows(p.documentId);
+    this.docContext(p.documentId);
+    const index = rows.findIndex((r) => r.id === p.versionId);
+    if (index < 0) throw new PosError('NOT_FOUND', 'Version introuvable.', { versionId: p.versionId });
+    const row = rows[index]!;
+    const previous = index > 0 ? rows[index - 1]! : null;
+    const format = packageFormatOf(row.file_name);
+    const kept = this.keptOriginal(p.documentId, row.id);
+    const base = { documentId: p.documentId, versionId: row.id, version: Number(row.version), previousVersion: previous ? Number(previous.version) : null, format, original: kept ? { fileName: kept.fileName, size: kept.size } : null };
+    const refused = (reason: string): VersionChanges => ({ ...base, available: false, reason, categories: [] });
+    if (!format) return refused('Le relevé partie par partie ne porte que sur un document Word (.docx), un classeur Excel (.xlsx) ou une présentation PowerPoint (.pptx).');
+    if (!previous) return refused('Première version : il n’y a pas de version précédente à comparer.');
+    if (packageFormatOf(previous.file_name) !== format) return refused(`La version ${previous.version} n’est pas du même format : rien à comparer partie par partie.`);
+    // Taille enregistrée relevée d'abord (relecture, point 1) : un fichier hors borne n'est ni relu ni haché (D-SD-5 : aucune
+    // limite d'un document ; la borne est celle du relevé).
+    for (const r of [previous, row]) {
+      if (Number(r.size) > PACKAGE_DIFF_LIMITS.fileBytes) return refused(`Relevé impossible : version ${r.version} : le fichier dépasse ${PACKAGE_DIFF_LIMITS.fileBytes / 1024 / 1024} Mio, borne du relevé. Rien n’a été lu ; le document est intact.`);
+    }
+    const deadline = now() + PACKAGE_DIFF_LIMITS.millis;
+    const digestsOf = (r: VersionRow) => {
+      let file: { path: string };
+      try {
+        file = this.versionFile(p.documentId, r.id);
+      } catch (e) {
+        if (!PosError.is(e)) throw e;
+        throw new PackageDigestRefusal(`le fichier de la version ${r.version} n’est pas lisible (${e.message})`);
+      }
+      try {
+        return packageDigests(file.path, PACKAGE_DIFF_LIMITS, deadline, now);
+      } catch (e) {
+        if (e instanceof PackageDigestRefusal) throw new PackageDigestRefusal(`version ${r.version} : ${e.message}`);
+        throw e;
+      }
+    };
+    try {
+      const before = digestsOf(previous);
+      const after = digestsOf(row);
+      return { ...base, available: true, reason: null, categories: packageDiff(before, after) };
+    } catch (e) {
+      if (e instanceof PackageDigestRefusal) return refused(`Relevé impossible : ${e.message}. Rien n’a été lu au-delà ; le document est intact.`);
+      throw e;
+    }
+  }
+
+  /** `documents.exportOriginal` : original gardé d'une version (chemin, nom, empreinte gardée) ; `NOT_FOUND` s'il n'y en a pas. */
+  originalFile(documentId: string, versionId: string): { path: string; version: number; fileName: string; sha256: string } {
+    const rows = this.versionRows(documentId);
+    this.docContext(documentId);
+    const row = rows.find((r) => r.id === versionId);
+    if (!row) throw new PosError('NOT_FOUND', 'Version introuvable.', { versionId });
+    const kept = this.keptOriginal(documentId, row.id);
+    if (!kept) throw new PosError('NOT_FOUND', `La version ${row.version} n’a pas de fichier d’origine gardé (elle n’a pas été importée depuis un ancien format, ou l’a été avant que Project OS ne le garde).`, { versionId });
+    return { path: kept.path, version: Number(row.version), fileName: kept.fileName, sha256: kept.sha256 };
   }
 
   /**
@@ -5331,3 +6078,6 @@ export class DocumentService {
 
 /** Service des documents de la session (le même que celui du module : clé « documents »), pour `app/mount-permits.ts`. */
 export const documentServiceOf = (session: WorkspaceSession): DocumentService => session.service('documents', (s) => new DocumentService(s));
+
+// Preuve exigée au jalon (mandat D-288, L2.4) : le noyau lit les versions par ce port, sans importer ce module.
+provideDocumentEvidence((session) => documentServiceOf(session));

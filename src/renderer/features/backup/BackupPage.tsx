@@ -6,6 +6,10 @@ import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, Modal, formatDateTime } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import { RestoreBackupDialog } from './RestoreBackupDialog';
+import { ProjectDossierExport } from './ProjectDossierExport';
+import { ProjectDossierOpenCard } from './ProjectDossierOpen';
+import { DocumentsReplayCard } from './RestoreDiagnostic';
+import { passwordOk } from './password';
 import { BACKUP_FILTERS, EXPORT_EXTENSION, InspectionSummary, OperationProgress, SummaryLine, cancelledMessage, defaultBackupName, formatBytes, isCancelled, missingBackupActionsText, useBackupAccess, useBackupProgress, useMarkBackupPageShown, useScheduleAccess } from './common';
 import './backup.css';
 
@@ -32,7 +36,64 @@ const FAILURE_TITLES = {
 
 const describeRhythm = (r: ScheduleRhythmView) => (r.kind === 'daily' ? `chaque jour à ${r.time}` : `chaque ${DAY_NAMES[r.day - 1]} à ${r.time}`);
 
-function ScheduleCard({ busy, onRunning, account }: { busy: boolean; onRunning: (label: string | null) => void; account: AccountPin }) {
+/** Effacements au plus par passage de la rotation (`ROTATION_MAX_DELETIONS` du module de sauvegarde) : le reste suit aux passages suivants. */
+const ROTATION_MAX_DELETIONS = 20;
+
+/** Baisse du nombre de sauvegardes programmées gardées, à confirmer (SAV-5b). `tracked`, `toDelete` : `null` si inconnus. */
+export interface KeepLowering {
+  from: number | null;
+  to: number;
+  tracked: number | null;
+  toDelete: number | null;
+}
+
+/**
+ * Baisser N (ou passer de « tout garder » à « garder N ») efface des sauvegardes à la prochaine réussite : confirmation
+ * demandée (R-14 : rien n'est effacé sans choix explicite). Le nombre vient de `trackedCount` (gelées, lecture seule,
+ * effacées à la main non comptées par le noyau) ; la sauvegarde suivante compte parmi les N gardées. Aucune confirmation en
+ * montant N, en gardant tout, au premier réglage, ni quand rien ne serait effacé ; nombre inconnu : confirmation sans nombre.
+ */
+export function keepLowering(view: ScheduleView | null | undefined, keep: number | null): KeepLowering | null {
+  if (keep === null || !view?.settings) return null;
+  const from = view.settings.keep;
+  if (from !== null && keep >= from) return null;
+  const tracked = typeof view.trackedCount === 'number' ? view.trackedCount : null;
+  const toDelete = tracked === null ? null : Math.max(0, tracked - (keep - 1));
+  if (toDelete === 0) return null;
+  return { from, to: keep, tracked, toDelete };
+}
+
+/** Fenêtre de confirmation de la baisse de N : annonce le nombre effacé ; « Annuler » ne fait que fermer. */
+export function KeepLoweringConfirm({ lowering, busy, onCancel, onConfirm }: { lowering: KeepLowering; busy: boolean; onCancel: () => void; onConfirm: () => void }) {
+  const { to, tracked, toDelete } = lowering;
+  const kept = to === 1 ? 'la plus récente' : `les ${to} plus récentes`;
+  return (
+    <Modal
+      title={to === 1 ? 'Garder seulement la dernière sauvegarde ?' : `Garder seulement les ${to} dernières sauvegardes ?`}
+      onClose={onCancel}
+      footer={
+        <>
+          <Button onClick={onCancel}>Annuler</Button>
+          <Button variant="danger" disabled={busy} onClick={onConfirm}>
+            Enregistrer et effacer les plus anciennes
+          </Button>
+        </>
+      }
+    >
+      <p data-testid="backup-keep-lowering">
+        {toDelete === null
+          ? 'Les plus anciennes sauvegardes programmées seront effacées définitivement à la prochaine sauvegarde programmée réussie (leur nombre n’a pas pu être lu).'
+          : `${toDelete === 1 ? '1 sauvegarde programmée sera effacée définitivement' : `${toDelete} sauvegardes programmées seront effacées définitivement`} à la prochaine sauvegarde programmée réussie : les plus anciennes des ${tracked} présentes dans le dossier.`}{' '}
+        Seules {kept} sont gardées, la nouvelle comprise.
+      </p>
+      {toDelete !== null && toDelete > ROTATION_MAX_DELETIONS && <p>Au plus {ROTATION_MAX_DELETIONS} sont effacées à chaque sauvegarde : les autres le sont aux suivantes.</p>}
+      <p>Vos sauvegardes manuelles, les sauvegardes mises en lecture seule, les anciennes sauvegardes signalées comme non effacées automatiquement et les autres fichiers du dossier ne sont jamais effacés.</p>
+    </Modal>
+  );
+}
+
+/** Carte de la sauvegarde programmée ; exportée pour que les essais actionnent ses vrais gestionnaires (SAV-5b, T-C r1). */
+export function ScheduleCard({ busy, onRunning, account }: { busy: boolean; onRunning: (label: string | null) => void; account: AccountPin }) {
   const toast = useToast();
   // Lecture épinglée au compte dont le droit a été lu (D-116) : après un changement de compte, refusée sans trace.
   const view = useQuery(() => callFor(account, 'backup.scheduleGet'), [account], (n) => n.some((x) => x.entityKind === 'workspace'));
@@ -44,6 +105,8 @@ function ScheduleCard({ busy, onRunning, account }: { busy: boolean; onRunning: 
   const [pw, setPw] = useState('');
   const [pw2, setPw2] = useState('');
   const [confirmClear, setConfirmClear] = useState(false);
+  // Baisse de N en attente de confirmation (SAV-5b) : rien n'est envoyé tant qu'elle n'est pas confirmée.
+  const [lowering, setLowering] = useState<KeepLowering | null>(null);
   const data = view.data;
   const settings = data?.settings ?? null;
 
@@ -86,13 +149,19 @@ function ScheduleCard({ busy, onRunning, account }: { busy: boolean; onRunning: 
       if (dir) setDestination(dir);
     });
   // Gestes épinglés au compte dont le droit a été lu (D-116) : après un changement de compte, refusés sans trace.
-  const save = () =>
+  const send = () =>
     act('Enregistrement de la programmation…', async () => {
       await callFor(account, 'backup.scheduleSet', { destination: destination.trim(), rhythm, keep: keepAll ? null : keepN, ...(pw ? { password: pw } : {}) });
       setPw('');
       setPw2('');
       toast.success('Sauvegarde programmée enregistrée');
     });
+  // Baisser N efface des sauvegardes : confirmation d'abord, avec le nombre (SAV-5b, R-14).
+  const save = () => {
+    const lowering = keepLowering(data, keepAll ? null : keepN);
+    if (lowering) setLowering(lowering);
+    else void send();
+  };
   const runNow = () =>
     act('Sauvegarde programmée en cours…', async () => {
       const v = await callFor(account, 'backup.scheduleRunNow');
@@ -114,8 +183,8 @@ function ScheduleCard({ busy, onRunning, account }: { busy: boolean; onRunning: 
         sur ce PC : ils ne figurent ni dans les sauvegardes, ni dans les exports, ni dans la synchronisation.
       </p>
       <p className="muted small" data-testid="backup-schedule-station-data">
-        Chaque sauvegarde programmée est une sauvegarde complète : elle contient aussi les réponses brutes d’un sondage anonyme encore ouvert et les demandes de congé (dates, sans
-        motif) ; un export n’en contient pas.
+        Chaque sauvegarde programmée est une sauvegarde complète : elle contient aussi les réponses brutes d’un sondage anonyme encore ouvert, les demandes de congé (dates, sans
+        motif) et les notes privées des réunions ; un export n’en contient pas.
       </p>
       <ErrorBanner error={view.error} />
       <ErrorBanner error={error} title={error ? 'L’opération n’a pas abouti' : undefined} />
@@ -199,7 +268,7 @@ function ScheduleCard({ busy, onRunning, account }: { busy: boolean; onRunning: 
           8 caractères minimum, gardé dans le coffre de ce PC (jamais dans le réglage). Sans ce mot de passe les fichiers sont illisibles : aucune récupération possible. Notez-le ailleurs.
         </p>
         <div className="input-row">
-          <Button variant="primary" disabled={!canSave} onClick={() => void save()}>
+          <Button variant="primary" disabled={!canSave} onClick={save}>
             Enregistrer la programmation
           </Button>
           <Button disabled={busy || !settings || data?.status !== 'ready'} onClick={() => void runNow()}>
@@ -212,6 +281,17 @@ function ScheduleCard({ busy, onRunning, account }: { busy: boolean; onRunning: 
           )}
         </div>
       </div>
+      {lowering && (
+        <KeepLoweringConfirm
+          lowering={lowering}
+          busy={busy}
+          onCancel={() => setLowering(null)}
+          onConfirm={() => {
+            setLowering(null);
+            void send();
+          }}
+        />
+      )}
       {confirmClear && (
         <Modal
           title="Retirer la sauvegarde programmée ?"
@@ -333,6 +413,8 @@ export function BackupPage() {
   const canSave = useBackupAccess('backup.create');
   const canRestore = useBackupAccess('backup.restore');
   const canExport = useBackupAccess('backup.exportData');
+  // Mandat D-288, x-b4 : la carte « Pièces des documents » exige le droit de sauvegarder et celui de rejouer le diagnostic.
+  const canReplay = useBackupAccess('backup.diagnoseDocuments');
   const missingText = missingBackupActionsText({
     save: canSave.known && !canSave.allowed,
     restore: canRestore.known && !canRestore.allowed,
@@ -364,7 +446,6 @@ export function BackupPage() {
   useMarkBackupPageShown();
   const running = !!busy || !!progress;
 
-  const passwordOk = (pw: string, pw2: string) => pw.length >= 8 && pw === pw2;
 
   const run = async (label: string, fn: () => Promise<void>) => {
     setBusy(label);
@@ -518,8 +599,8 @@ export function BackupPage() {
               personne ayant le droit de tout lire.
             </p>
             <p className="muted small" data-testid="backup-save-station-data">
-              Elle contient aussi les réponses brutes d’un sondage anonyme encore ouvert et les demandes de congé (dates, sans motif) ; un export
-              n’en contient pas.
+              Elle contient aussi les réponses brutes d’un sondage anonyme encore ouvert, les demandes de congé (dates, sans motif) et les notes
+              privées des réunions ; un export n’en contient pas.
             </p>
             <div className="form-field">
               <label htmlFor="backup-create-pw">Mot de passe de la sauvegarde</label>
@@ -612,6 +693,11 @@ export function BackupPage() {
             )}
           </section>
         )}
+        {/* Mandat D-288, s36a1 : dossier complet d'un projet, sous « Exporter les données » ; carte absente sans le droit. */}
+        <ProjectDossierExport busy={running} />
+        {/* Mandat D-288, s36a2 : ouvrir et vérifier un dossier exporté (lecture d'un fichier hors de l'espace, sans trace). */}
+        <ProjectDossierOpenCard busy={running} />
+        {canSave.allowed && canReplay.allowed && <DocumentsReplayCard busy={running} />}
       </div>
 
       <section className="card backup-autos" aria-labelledby="backup-autos-title">

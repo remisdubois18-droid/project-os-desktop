@@ -1,7 +1,7 @@
 /**
- * Références du projet (UC-19) : instantanés immuables du périmètre et du planning. La référence initiale
- * est capturée librement ; les suivantes s'appuient sur une demande de changement approuvée. Les références
- * précédentes ne sont jamais écrasées et chacune peut être comparée à l'état actuel.
+ * Références du projet (UC-19) : instantanés immuables du périmètre et du planning. Une référence de simple constat
+ * est permise à tout moment, sans demande de changement ; les suivantes peuvent s'appuyer sur une demande de changement
+ * approuvée. Les références précédentes ne sont jamais écrasées et chacune peut être comparée à l'état actuel.
  */
 import { useState } from 'react';
 import type { Baseline, BaselineBudgetComparison, BaselineComparison } from '../../../core/contracts/entities';

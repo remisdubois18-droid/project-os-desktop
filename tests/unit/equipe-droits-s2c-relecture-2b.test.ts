@@ -29,14 +29,15 @@ interface PlaceVerdicts {
 const PLACES: PlaceVerdicts[] = [
   {
     place: 'rubrique reunions',
-    count: 36,
+    count: 41,
     byParameter: [],
     replay: [],
     kept: ['meetings.removeAgendaPoint', 'meetings.removeParticipant', 'meetings.restoreAttachmentFile', 'recordingShares.purge', 'recordingShares.stop', 'recordings.abortCapture', 'recordings.recordConsent', 'recordings.recoverCapture'],
   },
   {
     place: 'rubrique documents',
-    count: 14,
+    // 15 depuis `documents.saveNativeVersion` (MANDAT-AUTONOMIE, Doc-A, D-288 ; raison écrite dans profiles.ts ; attente recalée par la coordination, CH-328).
+    count: 15,
     byParameter: [],
     replay: ['documents.recordCreation', 'documents.recordVersion'],
     kept: [],

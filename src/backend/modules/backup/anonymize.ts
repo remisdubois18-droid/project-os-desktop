@@ -16,6 +16,10 @@
  * - noms « orphelins » : valeurs des colonnes et champs dédiés aux personnes (`*_by`, `by_name`,
  *   `meeting_participants.name`, champs `person` des objets, du projet et des propositions…) qui ne
  *   correspondent à aucun compte connu (participant extérieur, nom saisi librement) ;
+ * - intervenants d'une transcription (`recording_transcripts.segments[].speaker`, balise `<v Nom>` d'un VTT importé ;
+ *   `PERSON_NAME_JSON_COLUMNS`, mandat D-288, anon-intervenants) : relevés comme des noms orphelins, donc remplacés aussi
+ *   dans les brouillons et les versions publiées du compte rendu ; un libellé n'est pas relevé (moins de deux lettres,
+ *   nombre, date, libellé générique d'un outil de réunion : « Intervenant 1 », « Speaker 2 », « Salle », « Hôte ») ;
  * - remplacement ensuite générique : dans tout le document, chaque occurrence d'un identifiant ou
  *   d'un nom connu des autres comptes est remplacée par son pseudonyme (y compris dans les textes
  *   libres : transcriptions, citations, motifs, valeurs JSON des tables ligne à ligne).
@@ -136,6 +140,7 @@
 import { UUID_PATTERN } from '../../../core/domain/ids';
 import { maskText, NO_KNOWN_DATA } from '../../../core/providers/anonymize';
 import type { FieldValue, HistoryEvent, Item, Link, MethodVersionRecord, Project, Proposal } from '../../../core/contracts/entities';
+import type { MethodDefinition } from '../../../core/contracts/method';
 import { quoteIdent } from '../../db/sqlite';
 import type { WorkspaceSession } from '../../workspace/session';
 
@@ -218,6 +223,62 @@ export const PERSON_NAME_TABLE_COLUMNS: Readonly<Record<string, ReadonlySet<stri
   // BAO-21 étape 3 (D8, CH-242, D-274) : nom du relecteur d'un circuit de visa, souvent une personne sans compte (« Maître Durand »).
   // Relevé ici, il est aussi remplacé par le passage général dans les données et le résumé des événements `document_review`.
   doc_review_reviewers: new Set(['reviewer_name']),
+  // Mandat D-288, r1-sources (CH-345) : nom saisi de la personne qui a autorisé la collecte d'une transcription importée.
+  recordings: new Set(['authorized_by']),
+};
+
+/**
+ * Colonnes JSON (rangées en texte) qui portent des noms de personnes : table → colonne → **chemins** des valeurs à relever.
+ * Un chemin lit le JSON pas à pas, séparés par « . » : une clé ; « * » : chaque valeur d'un objet ; « [] » collé derrière (ou
+ * seul) : chaque élément d'une liste. Chaque valeur trouvée est relevée comme une colonne de personnes (même boucle), puis
+ * remplacée par le passage général partout où elle est écrite — sauf un libellé (relance 1) : valeur vide, mot gardé, nombre ou
+ * date (`loggedName`), moins de deux lettres ou libellé générique d'un outil de réunion (`speakerLabel`).
+ * - Mandat D-288, anon-intervenants (CH-360) : intervenant d'un passage de transcription (`segments[].speaker`, balise `<v Nom>`
+ *   d'un VTT importé), souvent ni un compte ni un participant (« Paul Durand » d'un COPIL d'un partenaire) ; il est aussi recopié
+ *   dans les brouillons et les versions publiées (« Nom : » du texte parlé).
+ * - Mandat D-288, anon-v2 (CH-362) : les mêmes intervenants, gardés avec le brouillon et les versions publiées (`speakers`,
+ *   migration `meetings.0009`), restent relevés quand la conservation a vidé la transcription ; titulaires des rôles du projet,
+ *   titulaire et délégataires relevés dans une absence (`projects.role_assignments`, j4a) ; titulaire absent nommé par le rôle
+ *   au moment d'un visa (`doc_review_reviewers.given_as`, j4b, D-298). Les libellés des rôles (`label`, `asLabel`) ne sont pas
+ *   relevés. `projects` n'est pas une table ligne à ligne de l'export (section structurée) : sa colonne est lue en base.
+ */
+export const PERSON_NAME_JSON_COLUMNS: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>> = {
+  recording_transcripts: { segments: ['[].speaker'] },
+  meeting_minutes_drafts: { speakers: ['[].speaker'] },
+  meeting_minutes: { speakers: ['[].speaker'] },
+  projects: { role_assignments: ['*.person', '*.absences[].holder.person', '*.absences[].delegates[].person'] },
+  doc_review_reviewers: { given_as: ['delegations[].holder'] },
+};
+
+/** Valeurs d'un JSON au chemin donné (forme de `PERSON_NAME_JSON_COLUMNS`) ; une forme inattendue ne rend rien. */
+export function jsonPathValues(value: unknown, path: string): unknown[] {
+  let current: unknown[] = [value];
+  for (const part of path.split('.')) {
+    const each = part.endsWith('[]');
+    const key = each ? part.slice(0, -2) : part;
+    const objects = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v);
+    let next: unknown[] = key === '' ? current : key === '*' ? current.filter(objects).flatMap((v) => Object.values(v)) : current.filter(objects).map((v) => v[key]);
+    if (each) next = next.filter(Array.isArray).flat();
+    current = next;
+  }
+  return current;
+}
+
+/**
+ * Libellés génériques des outils de réunion (Teams, Zoom, Meet, Webex…), en français et en anglais, seuls ou suivis d'un
+ * numéro (collé ou non : « Speaker1 », « Intervenant 1 ») ou d'une lettre seule **après un séparateur** (« Salle B »,
+ * « Guest B ») : ce ne sont pas des noms. Une lettre collée fait un autre mot, qui reste un nom (« Salles », « Hoste »).
+ */
+const GENERIC_SPEAKER_LABEL =
+  /^(?:intervenant|intervenante|participant|participante|orateur|oratrice|locuteur|locutrice|interlocuteur|interlocutrice|invité|invitée|hôte|hote|co-hôte|co-hote|organisateur|organisatrice|présentateur|présentatrice|presentateur|presentatrice|animateur|animatrice|salle|inconnu|inconnue|anonyme|utilisateur|utilisatrice|speaker|attendee|guest|host|co-host|cohost|organizer|organiser|presenter|moderator|room|unknown|anonymous|user|caller)(?:[\s_#.\-]*\p{N}+|[\s_#.\-]+\p{L})?$/iu;
+
+/**
+ * Intervenant d'une transcription qui n'est pas un nom (anon-intervenants, relance 1, R1) : moins de deux lettres
+ * (« 1 », « A », « B2 ») ou libellé générique d'un outil de réunion (`GENERIC_SPEAKER_LABEL`).
+ */
+const speakerLabel = (v: string): boolean => {
+  const t = v.trim();
+  return (t.match(/\p{L}/gu) ?? []).length < 2 || GENERIC_SPEAKER_LABEL.test(t);
 };
 
 /** Colonnes « identifiant d'un compte » : la valeur est un identifiant, pas un nom. */
@@ -278,6 +339,11 @@ export const WITHHELD_COLUMNS: Readonly<Record<string, ReadonlySet<string>>> = {
   timesheets_entries: new Set(['note']),
   // BAO-4, relance D-264 R-c1 (passage borné) : motif d'un refus de visa, texte libre lu par la personne et le viseur seulement.
   timesheets_visas: new Set(['reason']),
+  // Mandat D-288, r3-avant (RD-1a) : lien d'accès d'une réunion à distance ; il peut porter un code de réunion (passage de la
+  // coordination). La modalité (« À distance »…) est technique et reste.
+  meeting_details: new Set(['access_link']),
+  // Mandat D-288, suites-cr (D-310 Q6) : adresse facultative d'un participant de réunion, donnée personnelle.
+  meeting_participants: new Set(['email']),
 };
 /**
  * États d'une opération du journal local restée sur ce poste (`src/core/sync/journal.ts`) : propre au poste (`local`),
@@ -770,9 +836,42 @@ export function buildExportAnonymizer(
     if (norm(v) === exporterName) return;
     named(v);
   };
-  for (const t of data.tables) {
+  // Nom rangé dans un JSON (historique, point figé, intervenant d'une transcription) : jamais un mot gardé (`columnOnlyWord` :
+  // « ? », « - »…), un nombre (`NUMERIC`) ni une date. Voir plus bas (v4-suites) pour les positions de l'historique.
+  const DATE_LIKE = /^\d{1,4}[-/.]\d{1,2}[-/.]\d{1,4}(?:[T ][\d:.]+(?:Z|[+-]\d{2}:?\d{2})?)?$/;
+  const loggedName = (v: unknown): void => {
+    if (typeof v !== 'string') return;
+    const t = v.trim();
+    if (t === '' || columnOnlyWord(t) || NUMERIC.test(t) || DATE_LIKE.test(t)) return;
+    orphan(v);
+  };
+  // Anon-v2 : une colonne de `PERSON_NAME_JSON_COLUMNS` d'une section structurée (pas une table ligne à ligne : `projects`) est
+  // lue en base et passe par la même boucle.
+  const structuredJson: TableDumpLike[] = Object.entries(PERSON_NAME_JSON_COLUMNS)
+    .filter(([table]) => !data.tables.some((t) => t.name === table) && tableExists(s, table))
+    .map(([table, cols]) => {
+      const real = new Set(s.db.all<{ name: string }>(`PRAGMA table_info(${quoteIdent(table)})`).map((c) => c.name));
+      const columns = Object.keys(cols).filter((c) => real.has(c));
+      const rows = columns.length ? s.db.all<Record<string, unknown>>(`SELECT ${columns.map(quoteIdent).join(', ')} FROM ${quoteIdent(table)}`) : [];
+      return { name: table, columns, rows };
+    });
+  for (const t of [...data.tables, ...structuredJson]) {
     for (const c of t.columns.filter((x) => PERSON_NAME_COLUMNS.has(x) || PERSON_NAME_TABLE_COLUMNS[t.name]?.has(x))) {
       for (const row of t.rows) orphan(row[c]);
+    }
+    // Même relevé pour les noms rangés dans un JSON (`PERSON_NAME_JSON_COLUMNS`, chemins) ; un JSON illisible ou une forme
+    // inattendue ne relève rien. Anon-intervenants, relance 1 (R1) : un libellé n'est pas un nom — la valeur passe par la garde
+    // des noms rangés en JSON (`loggedName`), et un libellé de moins de deux lettres ou un libellé générique d'un outil de
+    // réunion (`speakerLabel`) n'est pas relevé.
+    for (const [c, paths] of Object.entries(PERSON_NAME_JSON_COLUMNS[t.name] ?? {})) {
+      if (!t.columns.includes(c)) continue;
+      for (const row of t.rows) {
+        const stored = parseStored(row[c]);
+        if (stored === undefined) continue;
+        for (const path of paths) {
+          for (const v of jsonPathValues(stored, path)) if (typeof v === 'string' && !speakerLabel(v)) loggedName(v);
+        }
+      }
     }
   }
   // ... et dans les sections structurées : champs `person` des méthodes et positions d'attribution.
@@ -805,6 +904,82 @@ export function buildExportAnonymizer(
     orphan(p.decidedBy);
   }
   for (const l of data.links) orphan(l.createdBy);
+  // Mandat D-288, tranche v4-suites (F, passages l3-5 P2 ; relance 1) : deux positions où un nom saisi à la main peut rester seul
+  // écrit une fois remplacé dans l'élément — le responsable d'un retard figé par un point (`progress_reports.snapshot`,
+  // `frozen.overdue[].assignee`, D-290 Q13) et les valeurs avant/après d'un champ « personne » dans l'historique (`fields.<clé>`).
+  // Relance 1 : n'y est relevée qu'une valeur d'un champ qui était de genre « personne » **à ce moment-là** (version de la méthode du
+  // projet à la date du point, ou au rang de l'événement, relue dans les changements `methodVersion` de l'historique du projet ;
+  // illisible : version courante), et jamais un mot gardé (`columnOnlyWord` : « ? », « - »…), un nombre (`NUMERIC`) ni une date.
+  // (`DATE_LIKE` et `loggedName` sont déclarés plus haut, avant la boucle des colonnes de personnes, qui les emploie aussi.)
+  const itemById = new Map(data.items.map((i) => [i.id, i] as const));
+  const projectById = new Map(data.projects.map((p) => [p.id, p] as const));
+  /** Changements de version de la méthode de chaque projet (migration, retour arrière), du plus récent au plus ancien. */
+  const versionChanges = new Map<string, { seq: number; at: string; key: unknown; version: unknown }[]>();
+  for (const e of data.events) {
+    if (e.entityKind !== 'project' || !e.projectId) continue;
+    const v = e.changes?.find((c) => c.field === 'methodVersion');
+    if (!v) continue;
+    const k = e.changes.find((c) => c.field === 'methodKey');
+    const list = versionChanges.get(e.projectId) ?? [];
+    list.push({ seq: e.seq, at: e.at, key: k ? k.before : undefined, version: v.before });
+    versionChanges.set(e.projectId, list);
+  }
+  for (const list of versionChanges.values()) list.sort((x, y) => y.seq - x.seq);
+  /** Définition en vigueur dans le projet avant les changements que `after` désigne ; `undefined` : illisible. */
+  const definitionAt = (projectId: string, after: (c: { seq: number; at: string }) => boolean): MethodDefinition | undefined => {
+    const project = projectById.get(projectId);
+    if (!project) return undefined;
+    let key: unknown = project.methodKey;
+    let version: unknown = project.methodVersion;
+    for (const c of versionChanges.get(projectId) ?? []) {
+      if (!after(c)) break;
+      if (c.key !== undefined) key = c.key;
+      version = c.version;
+    }
+    return typeof key === 'string' && typeof version === 'string' ? definitionOf.get(`${key}@${version}`)?.definition : undefined;
+  };
+  const fieldsOf = (def: MethodDefinition, typeKey: string | null) => (typeKey === null ? def.projectFields : (def.objectTypes.find((t) => t.key === typeKey)?.fields ?? []));
+  const personKeysIn = (def: MethodDefinition | undefined, projectId: string, typeKey: string | null): Set<string> =>
+    def ? new Set(fieldsOf(def, typeKey).filter((f) => f.type === 'person').map((f) => f.key)) : personKeysOf(projectId, typeKey);
+  for (const e of data.events) {
+    if (!e.changes?.some((c) => c.field.startsWith('fields.'))) continue;
+    const item = e.entityKind === 'item' ? itemById.get(e.entityId) : undefined;
+    const projectId = e.entityKind === 'project' ? e.entityId : item?.projectId;
+    if (!projectId || (e.entityKind !== 'project' && !item)) continue;
+    // Événement d'un élément écrit par une migration : sa version de départ est dite dans ses données.
+    const from = (e.data as { fromVersion?: unknown; fromKey?: unknown } | null) ?? null;
+    const project = projectById.get(projectId);
+    const def =
+      typeof from?.fromVersion === 'string' && project
+        ? definitionOf.get(`${typeof from.fromKey === 'string' ? from.fromKey : project.methodKey}@${from.fromVersion}`)?.definition
+        : definitionAt(projectId, (c) => c.seq > e.seq);
+    const keys = personKeysIn(def, projectId, item ? item.typeKey : null);
+    for (const c of e.changes) {
+      if (c.field.startsWith('fields.') && keys.has(c.field.slice('fields.'.length))) for (const v of [...personFieldValues(c.before as FieldValue), ...personFieldValues(c.after as FieldValue)]) loggedName(v);
+    }
+  }
+  const reports = data.tables.find((t) => t.name === 'progress_reports');
+  for (const row of reports && reports.columns.includes('snapshot') ? reports.rows : []) {
+    if (typeof row.snapshot !== 'string') continue;
+    let overdue: unknown;
+    try {
+      overdue = (JSON.parse(row.snapshot) as { frozen?: { overdue?: unknown } } | null)?.frozen?.overdue;
+    } catch {
+      continue; // Cliché illisible : rien n'est relevé (le texte reste traité comme les autres colonnes libres).
+    }
+    if (!Array.isArray(overdue)) continue;
+    const projectId = typeof row.project_id === 'string' ? row.project_id : null;
+    const at = typeof row.created_at === 'string' ? row.created_at : null;
+    const def = projectId && at ? definitionAt(projectId, (c) => c.at > at) : undefined;
+    for (const e of overdue as ({ id?: unknown; assignee?: unknown } | null)[]) {
+      const item = typeof e?.id === 'string' ? itemById.get(e.id) : undefined;
+      const type = def && item ? def.objectTypes.find((t) => t.key === item.typeKey) : undefined;
+      const field = type?.roles?.assignee ? type.fields.find((f) => f.key === type.roles!.assignee) : undefined;
+      // Responsable lu dans un champ d'un autre genre (texte : « Prestataire ») : ce n'est pas un nom ; illisible : gardes seules.
+      if (field && field.type !== 'person') continue;
+      loggedName(e?.assignee);
+    }
+  }
   for (const e of data.events) {
     orphan(e.actorName);
     // GANTT-LIENS : l'événement « retiré » d'un lien remplacé garde l'auteur du lien (`createdBy`), écrit nulle part ailleurs

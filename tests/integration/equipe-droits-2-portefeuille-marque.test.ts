@@ -122,7 +122,8 @@ describe('étape 2, point 6 : marque du portefeuille d’un lecteur partiel, dit
       expect(treated).toEqual(overrun);
       expect(bigger).toEqual(overrun);
       expect(none).toEqual(overrun);
-      expect(JSON.stringify([overrun, treated, bigger, none])).not.toMatch(/Licences|QZ71|"paid_overrun"|à expliquer|6[\s  ]?500|9[\s  ]?000/);
+      // Identifiants (UUID tirés au hasard) retirés avant la recherche : « …492576f90001 » contient « 9000 » sans aucune fuite (2026-12-04).
+      expect(JSON.stringify([overrun, treated, bigger, none]).replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, 'ID')).not.toMatch(/Licences|QZ71|"paid_overrun"|à expliquer|6[\s  ]?500|9[\s  ]?000/);
     }
   }, 180_000);
 

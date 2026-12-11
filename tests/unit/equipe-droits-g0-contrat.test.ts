@@ -160,7 +160,8 @@ describe('G0 : `access.shareProject` et résultats', () => {
   it('catalogue inchangé par G0 : aucune méthode nouvelle, aucune « toujours permise » de plus, mêmes trois méthodes de partage', () => {
     const rules = buildRules(API_MODULE_PARAMS);
     expect(Object.keys(accessParams)).toHaveLength(34);
-    expect([...rules.values()].filter((r) => r.status === 'always')).toHaveLength(95);
+    // 96 : `backup.checkDirectory` ajoutée par SAV-FINALISATION T-B (SAV-6b, passage P-6 annoncé à EQUIPE-DROITS, CH-313).
+    expect([...rules.values()].filter((r) => r.status === 'always')).toHaveLength(96);
     expect([...rules.values()].filter((r) => r.status === 'default')).toEqual([]);
     for (const m of ['access.projectShares', 'access.shareProject', 'access.transferProjectOwner']) {
       expect(rules.get(m), m).toMatchObject({ nature: 'admin', group: 'access', status: 'precise', target: { kind: 'project', param: 'projectId' } });

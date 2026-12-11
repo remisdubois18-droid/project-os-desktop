@@ -3,7 +3,7 @@
  * aucun retrait. Les cibles sont des propositions (entre crochets dans FORMATS.md), jamais un état : l'état vient
  * des déclarations des modules (`declarations.ts`) et de leurs preuves. Chantier L.
  */
-import type { InventoryFormat } from './types';
+import type { ExpectedTargets, Fidelity, FormatOperation, InventoryFormat } from './types';
 
 const DOC = 'documents' as const;
 
@@ -15,17 +15,32 @@ const imports = (i: 1 | 2 | 3) => ({ module: 'imports' as const, targets: { impo
 /** Import avec aperçu sans écriture (comme le CSV) : contacts et planification (lot R6, NOUVEAU-V7-09, LIV-20260930-2210-L). */
 const importsPreview = (i: 1 | 2 | 3) => ({ module: 'imports' as const, targets: { import: i, preview: 1 as const, generate: null, export: null } });
 
-/** Cibles I, P, G, E du module Documents. */
-const docs = (i: 1 | 2 | 3 | null, p: 1 | 2 | 3 | null, g: 1 | 2 | 3 | null, e: 1 | 2 | 3 | null) => ({
+type Target = Fidelity | null;
+
+/**
+ * Cibles I, P, G, E du module Documents ; « Modifier dans Project OS » (M), « Diffuser » (D) et opérations indispensables en
+ * option (tranche Doc-E du mandat D-288, L2.3-o) : absentes, M et D sont sans objet.
+ */
+const docs = (i: Target, p: Target, g: Target, e: Target, more: { edit?: Fidelity; distribute?: Fidelity; essential?: readonly FormatOperation[] } = {}): ExpectedTargets => ({
   module: DOC,
-  targets: { import: i, preview: p, generate: g, export: e },
+  targets: { import: i, preview: p, generate: g, export: e, ...(more.edit ? { edit: more.edit } : {}), ...(more.distribute ? { distribute: more.distribute } : {}) },
+  ...(more.essential ? { essential: more.essential } : {}),
 });
+
+/**
+ * Opérations indispensables (liste provisoire, choix de la session à confirmer avec la DSI, Q20) : les fichiers Word, Excel,
+ * PowerPoint et PDF que le chef de projet reçoit ou produit doivent pouvoir être modifiés (sauf le PDF) et diffusés sans quitter
+ * Project OS (D-288 ; D-289 pour les fichiers reçus : modifications ciblées). Le texte ODF a ses cibles M et D sans être
+ * indispensable. Tous les autres formats : M et D sans objet.
+ */
+const OFFICE_ESSENTIAL: readonly FormatOperation[] = ['edit', 'distribute'];
+const OFFICE = { edit: 3, distribute: 3, essential: OFFICE_ESSENTIAL } as const;
 
 export const FORMAT_INVENTORY: readonly InventoryFormat[] = [
   /* ------------------------------------------------------------ Traitement de texte (FORMATS.md §3.1) */
-  { key: 'docx', extensions: ['.docx'], label: 'Document Word', family: 'text', origin: 'Microsoft, LibreOffice', lot: 'existant', expected: [docs(3, 3, 3, 3)] },
+  { key: 'docx', extensions: ['.docx'], label: 'Document Word', family: 'text', origin: 'Microsoft, LibreOffice', lot: 'existant', expected: [docs(3, 3, 3, 3, OFFICE)] },
   { key: 'dotx', extensions: ['.dotx'], label: 'Modèle Word', family: 'text', origin: 'Microsoft', lot: 'FMT-1', expected: [docs(3, 3, 3, 3)], note: 'un modèle produit un document .docx' },
-  { key: 'odt', extensions: ['.odt'], label: 'Texte ODF', family: 'text', origin: 'LibreOffice (et Microsoft)', lot: 'FMT-1', expected: [docs(3, 3, 3, 3)] },
+  { key: 'odt', extensions: ['.odt'], label: 'Texte ODF', family: 'text', origin: 'LibreOffice (et Microsoft)', lot: 'FMT-1', expected: [docs(3, 3, 3, 3, { edit: 3, distribute: 3 })] },
   { key: 'ott', extensions: ['.ott'], label: 'Modèle de texte ODF', family: 'text', origin: 'LibreOffice (et Microsoft)', lot: 'FMT-1', expected: [docs(3, 3, 3, 3)], note: 'un modèle produit un document .odt' },
   { key: 'docm', extensions: ['.docm', '.dotm'], label: 'Document ou modèle Word avec macros', family: 'text', origin: 'Microsoft', lot: 'mission 3 de L', expected: [docs(2, 2, 2, 2)], note: 'macros jamais exécutées, signalées', technicalNote: 'EC-31' },
   { key: 'doc', extensions: ['.doc', '.dot'], label: 'Word 97-2003 (binaire)', family: 'text', origin: 'Microsoft', lot: 'FMT-5', expected: [docs(2, 2, 2, 2)], note: 'par conversion (convertisseur facultatif)' },
@@ -45,7 +60,7 @@ export const FORMAT_INVENTORY: readonly InventoryFormat[] = [
       { module: 'imports', targets: { import: 2, preview: 1, generate: null, export: null } },
       { module: 'connectors', targets: { import: 2, preview: null, generate: null, export: 3 } },
       // Mission 2 : un classeur peut être importé comme MODÈLE par le module Documents (copie à l'identique).
-      docs(3, 3, 3, 3),
+      docs(3, 3, 3, 3, OFFICE),
       views(2),
     ],
   },
@@ -72,7 +87,7 @@ export const FORMAT_INVENTORY: readonly InventoryFormat[] = [
   },
 
   /* ------------------------------------------------------------ Présentation (§3.3) */
-  { key: 'pptx', extensions: ['.pptx', '.potx', '.ppsx'], label: 'Présentation PowerPoint', family: 'presentation', origin: 'Microsoft, LibreOffice', lot: 'FMT-3', expected: [docs(2, 3, 3, 3)] },
+  { key: 'pptx', extensions: ['.pptx', '.potx', '.ppsx'], label: 'Présentation PowerPoint', family: 'presentation', origin: 'Microsoft, LibreOffice', lot: 'FMT-3', expected: [docs(2, 3, 3, 3, OFFICE)] },
   { key: 'pptm', extensions: ['.pptm', '.potm'], label: 'Présentation PowerPoint avec macros', family: 'presentation', origin: 'Microsoft', lot: 'mission 3 de L', expected: [docs(2, 2, 2, 2)], note: 'macros jamais exécutées' },
   { key: 'ppt', extensions: ['.ppt', '.pot', '.pps'], label: 'PowerPoint 97-2003 (binaire)', family: 'presentation', origin: 'Microsoft', lot: 'FMT-5', expected: [docs(2, 2, 2, 2)], note: 'par conversion' },
   { key: 'odp', extensions: ['.odp', '.otp'], label: 'Présentation ODF (et modèle)', family: 'presentation', origin: 'LibreOffice', lot: 'FMT-3', expected: [docs(2, 3, 3, 3)] },
@@ -98,7 +113,7 @@ export const FORMAT_INVENTORY: readonly InventoryFormat[] = [
     ],
   },
   { key: 'vcf', extensions: ['.vcf'], label: 'Contacts (vCard)', family: 'calendar', origin: 'les deux', lot: 'FMT-6', expected: [importsPreview(2)] },
-  { key: 'pdf', extensions: ['.pdf'], label: 'PDF', family: 'pdf', origin: 'sortie commune aux deux suites', lot: 'FMT-4', expected: [docs(null, 3, null, 3), views(2)], note: 'export de tout document, prévisualisation fidèle (convertisseur facultatif) ; vues et plannings imprimés par Project OS' },
+  { key: 'pdf', extensions: ['.pdf'], label: 'PDF', family: 'pdf', origin: 'sortie commune aux deux suites', lot: 'FMT-4', expected: [docs(null, 3, null, 3, { distribute: 3, essential: ['distribute'] }), views(2)], note: 'export de tout document, prévisualisation fidèle (convertisseur facultatif) ; vues et plannings imprimés par Project OS' },
 
   /* ------------------------------------------------------------ Produits vendus à part (§3.5, R-20) */
   { key: 'mpp', extensions: ['.mpp', '.mpx'], label: 'Planification de projet (et XML de projet)', family: 'project', origin: 'produit à part', lot: 'FMT-6', expected: [importsPreview(2), docs(null, 1, null, 2)], note: 'MPX et XML de projet : tâches, dates, dépendances et ressources. MPP binaire par le lecteur facultatif préparé sur le poste (MPXJ, Java 21), pas fourni avec l’installation (décision ouverte) ; sinon, enregistrer en XML dans l’outil de planification.' },

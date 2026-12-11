@@ -11,6 +11,7 @@ import { describe, expect, it } from 'vitest';
 import type { Attachment, AttachmentFile, AttachmentFileState, GuestMeetingDocument, MeetingDetail } from '../../src/core/contracts/api/meetings';
 import type { Item } from '../../src/core/contracts/entities';
 import type { ProjectContext } from '../../src/renderer/features/types';
+import { simpleMethod } from '../../src/core/methods/builtin';
 import { ToastProvider } from '../../src/renderer/components/toast';
 import { GuestAttachments } from '../../src/renderer/features/meetings/GuestCopyPanel';
 import { SessionPanel } from '../../src/renderer/features/meetings/SessionPanel';
@@ -36,7 +37,8 @@ const meeting: Item = {
   deletedAt: null,
 };
 
-const ctx = { placement: 'project', projectId: 'p1', openItem: () => undefined } as unknown as ProjectContext;
+// Mandat D-288, atelier-exigence : la séance nomme ses boutons « Proposer … » d'après la méthode du projet (`ctx.method`).
+const ctx = { placement: 'project', projectId: 'p1', method: { definition: simpleMethod }, openItem: () => undefined } as unknown as ProjectContext;
 
 function att(id: string, fileName: string, state: AttachmentFileState, file: Partial<AttachmentFile> = {}): Attachment {
   return {

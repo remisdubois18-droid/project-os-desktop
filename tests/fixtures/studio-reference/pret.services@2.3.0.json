@@ -1,0 +1,529 @@
+{
+  "cle": "pret.services",
+  "version": "2.3.0",
+  "nom": "Services et changements (inspirée d’ITIL®)",
+  "origine": "library",
+  "pur": {
+    "empreinte": "4a4b87403cdabdca532aded4504661aaf308d23021589e85115d733441899d5b",
+    "validation": {
+      "ok": true,
+      "problemes": []
+    },
+    "simulation": [
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[7]",
+        "message": "Les éléments de type « Risque » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[8]",
+        "message": "Les éléments de type « Ligne budgétaire » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[11]",
+        "message": "Les éléments de type « Réserve » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      }
+    ],
+    "comptes": {
+      "typesObjet": 12,
+      "workflows": 12,
+      "etapes": 3,
+      "vues": 14,
+      "champsProjet": 6,
+      "reglesDeType": 2,
+      "rolesProjet": 3,
+      "prerequisEtapes": 7,
+      "prerequisCloture": 3
+    },
+    "etapes": [
+      {
+        "position": 0,
+        "key": "conception",
+        "label": "Préparation du service",
+        "livrablesAttendus": [
+          "engagement",
+          "document"
+        ],
+        "dureeIndicativeJours": 30,
+        "roleResponsable": "chef_projet",
+        "jalon": {
+          "label": "Service conçu",
+          "derogable": true,
+          "deciderRole": "responsable_service",
+          "prerequis": [
+            {
+              "kind": "min_items",
+              "typeKeys": [
+                "engagement"
+              ],
+              "scope": "project",
+              "min": 1,
+              "message": "Au moins un engagement de service est convenu.",
+              "conditionCanonique": "{\"field\":\"category\",\"op\":\"eq\",\"value\":\"done\"}"
+            },
+            {
+              "kind": "all_items",
+              "typeKeys": [
+                "engagement"
+              ],
+              "scope": "project",
+              "message": "Tous les engagements sont convenus ou abandonnés.",
+              "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
+            }
+          ]
+        },
+        "evaluationProjetVide": [
+          {
+            "message": "Au moins un engagement de service est convenu.",
+            "ok": false,
+            "detail": "0 élément pour 1 attendu.",
+            "failing": []
+          },
+          {
+            "message": "Tous les engagements sont convenus ou abandonnés.",
+            "ok": true,
+            "detail": "Aucun élément concerné.",
+            "failing": []
+          }
+        ],
+        "dateSuggereeProjetCreeLe": {
+          "creation": "2026-01-05",
+          "suggestedEnd": "2026-02-04",
+          "suggestionBasis": "30 jours après la création du projet (05/01/2026)"
+        }
+      },
+      {
+        "position": 1,
+        "key": "transition",
+        "label": "Mise en œuvre",
+        "livrablesAttendus": [
+          "changement",
+          "mise_en_production",
+          "action"
+        ],
+        "dureeIndicativeJours": null,
+        "roleResponsable": "chef_projet",
+        "jalon": {
+          "label": "Mise en service",
+          "derogable": true,
+          "deciderRole": "comite_changements",
+          "prerequis": [
+            {
+              "kind": "min_items",
+              "typeKeys": [
+                "changement"
+              ],
+              "scope": "project",
+              "min": 1,
+              "message": "Au moins un changement est clos après revue.",
+              "conditionCanonique": "{\"field\":\"category\",\"op\":\"eq\",\"value\":\"done\"}"
+            },
+            {
+              "kind": "all_items",
+              "typeKeys": [
+                "changement"
+              ],
+              "scope": "project",
+              "message": "Tous les changements sont clos, refusés, retirés ou échoués.",
+              "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
+            },
+            {
+              "kind": "min_items",
+              "typeKeys": [
+                "mise_en_production"
+              ],
+              "scope": "project",
+              "min": 1,
+              "message": "Au moins une mise en production a réussi.",
+              "conditionCanonique": "{\"field\":\"category\",\"op\":\"eq\",\"value\":\"done\"}"
+            }
+          ]
+        },
+        "evaluationProjetVide": [
+          {
+            "message": "Au moins un changement est clos après revue.",
+            "ok": false,
+            "detail": "0 élément pour 1 attendu.",
+            "failing": []
+          },
+          {
+            "message": "Tous les changements sont clos, refusés, retirés ou échoués.",
+            "ok": true,
+            "detail": "Aucun élément concerné.",
+            "failing": []
+          },
+          {
+            "message": "Au moins une mise en production a réussi.",
+            "ok": false,
+            "detail": "0 élément pour 1 attendu.",
+            "failing": []
+          }
+        ],
+        "dateSuggereeProjetCreeLe": {
+          "creation": "2026-01-05",
+          "suggestedEnd": null,
+          "suggestionBasis": null
+        }
+      },
+      {
+        "position": 2,
+        "key": "demarrage",
+        "label": "Démarrage et amélioration",
+        "livrablesAttendus": [
+          "incident",
+          "probleme",
+          "document"
+        ],
+        "dureeIndicativeJours": 30,
+        "roleResponsable": "responsable_service",
+        "jalon": {
+          "label": "Service stabilisé",
+          "derogable": true,
+          "deciderRole": "responsable_service",
+          "prerequis": [
+            {
+              "kind": "all_items",
+              "typeKeys": [
+                "incident"
+              ],
+              "scope": "project",
+              "message": "Aucun incident critique ou de gravité haute ne reste ouvert.",
+              "conditionCanonique": "{\"conditions\":[{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]},{\"field\":\"gravite\",\"op\":\"in\",\"values\":[\"moyenne\",\"basse\"]}],\"op\":\"any\"}"
+            },
+            {
+              "kind": "all_items",
+              "typeKeys": [
+                "engagement"
+              ],
+              "scope": "project",
+              "message": "Chaque engagement convenu a sa mesure constatée.",
+              "conditionCanonique": "{\"conditions\":[{\"condition\":{\"field\":\"category\",\"op\":\"eq\",\"value\":\"done\"},\"op\":\"not\"},{\"field\":\"mesure\",\"op\":\"filled\"}],\"op\":\"any\"}"
+            }
+          ]
+        },
+        "evaluationProjetVide": [
+          {
+            "message": "Aucun incident critique ou de gravité haute ne reste ouvert.",
+            "ok": true,
+            "detail": "Aucun élément concerné.",
+            "failing": []
+          },
+          {
+            "message": "Chaque engagement convenu a sa mesure constatée.",
+            "ok": true,
+            "detail": "Aucun élément concerné.",
+            "failing": []
+          }
+        ],
+        "dateSuggereeProjetCreeLe": {
+          "creation": "2026-01-05",
+          "suggestedEnd": null,
+          "suggestionBasis": null
+        }
+      }
+    ],
+    "cloture": {
+      "jalon": {
+        "label": null,
+        "derogable": true,
+        "deciderRole": "responsable_service",
+        "prerequis": [
+          {
+            "kind": "all_items",
+            "typeKeys": [
+              "action"
+            ],
+            "scope": "project",
+            "message": "Aucune action ne reste ouverte.",
+            "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
+          },
+          {
+            "kind": "all_items",
+            "typeKeys": [
+              "probleme"
+            ],
+            "scope": "project",
+            "message": "Aucun problème ne reste ouvert.",
+            "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
+          },
+          {
+            "kind": "all_items",
+            "typeKeys": [
+              "decision"
+            ],
+            "scope": "project",
+            "message": "Aucune décision ne reste à instruire.",
+            "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
+          }
+        ]
+      },
+      "evaluationProjetVide": [
+        {
+          "message": "Aucune action ne reste ouverte.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "failing": []
+        },
+        {
+          "message": "Aucun problème ne reste ouvert.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "failing": []
+        },
+        {
+          "message": "Aucune décision ne reste à instruire.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "failing": []
+        }
+      ]
+    },
+    "livrables": [
+      "engagement"
+    ],
+    "documents": [
+      "document"
+    ],
+    "reunions": {
+      "types": [
+        "reunion"
+      ],
+      "configuration": {
+        "config": {
+          "meetingTypes": [
+            {
+              "key": "comite_changements",
+              "label": "Comité des changements",
+              "description": "Exemple : examiner les changements évalués et décider de leur autorisation. À adapter librement.",
+              "sections": [
+                {
+                  "key": "participants",
+                  "kind": "participants",
+                  "title": "Participants"
+                },
+                {
+                  "key": "changements",
+                  "kind": "facts",
+                  "title": "Changements examinés"
+                },
+                {
+                  "key": "valide",
+                  "kind": "validated",
+                  "title": "Autorisations et actions validées"
+                },
+                {
+                  "key": "en_attente",
+                  "kind": "pending",
+                  "title": "Propositions en attente"
+                }
+              ],
+              "agenda": [
+                "Changements évalués",
+                "Risques et retours arrière",
+                "Autorisations"
+              ]
+            },
+            {
+              "key": "revue_incidents",
+              "label": "Revue des incidents",
+              "description": "Exemple : passer en revue les incidents et problèmes ouverts du service. À adapter librement.",
+              "sections": [
+                {
+                  "key": "participants",
+                  "kind": "participants",
+                  "title": "Participants"
+                },
+                {
+                  "key": "incidents",
+                  "kind": "facts",
+                  "title": "Incidents et problèmes"
+                },
+                {
+                  "key": "valide",
+                  "kind": "validated",
+                  "title": "Actions validées"
+                },
+                {
+                  "key": "a_clarifier",
+                  "kind": "uncertain",
+                  "title": "Points à clarifier"
+                }
+              ],
+              "agenda": [
+                "Incidents marquants",
+                "Problèmes en analyse",
+                "Actions"
+              ]
+            },
+            {
+              "key": "revue_service",
+              "label": "Revue du service",
+              "description": "Exemple : comparer les mesures aux engagements et choisir des améliorations. À adapter librement.",
+              "sections": [
+                {
+                  "key": "participants",
+                  "kind": "participants",
+                  "title": "Participants"
+                },
+                {
+                  "key": "mesures",
+                  "kind": "facts",
+                  "title": "Mesures"
+                },
+                {
+                  "key": "valide",
+                  "kind": "validated",
+                  "title": "Améliorations retenues"
+                },
+                {
+                  "key": "en_attente",
+                  "kind": "pending",
+                  "title": "Propositions en attente"
+                }
+              ],
+              "agenda": [
+                "Mesures et engagements",
+                "Satisfaction",
+                "Améliorations"
+              ]
+            }
+          ]
+        },
+        "source": "method",
+        "issues": []
+      }
+    },
+    "elementsDeDepart": {
+      "nombre": 4,
+      "elements": [
+        {
+          "key": "fiche_service",
+          "typeKey": "document",
+          "title": "Décrire le service",
+          "phase": "conception",
+          "fields": {
+            "nature": "catalogue",
+            "description": "Ce que fait le service, pour qui, ses heures et ses contacts."
+          }
+        },
+        {
+          "key": "premier_engagement",
+          "typeKey": "engagement",
+          "title": "Disponibilité du service",
+          "phase": "conception",
+          "fields": {
+            "indicateur": "Disponibilité mensuelle"
+          },
+          "checked": false
+        },
+        {
+          "key": "plan_transition",
+          "typeKey": "document",
+          "title": "Établir le plan de transition",
+          "phase": "conception",
+          "fields": {
+            "nature": "plan_transition"
+          }
+        },
+        {
+          "key": "comite",
+          "typeKey": "reunion",
+          "title": "Premier comité des changements",
+          "meetingType": "comite_changements"
+        }
+      ],
+      "problemesPublication": []
+    },
+    "champsCriticite": [
+      "risque.criticite"
+    ]
+  },
+  "projet": {
+    "etapes": [
+      {
+        "key": "conception",
+        "label": "Préparation du service",
+        "statut": "active"
+      },
+      {
+        "key": "transition",
+        "label": "Mise en œuvre",
+        "statut": "pending"
+      },
+      {
+        "key": "demarrage",
+        "label": "Démarrage et amélioration",
+        "statut": "pending"
+      }
+    ],
+    "courante": "conception",
+    "jalonCourant": "Service conçu",
+    "verificationsCourantes": [
+      {
+        "message": "Au moins un engagement de service est convenu.",
+        "ok": false,
+        "detail": "0 élément pour 1 attendu.",
+        "enDefaut": 0
+      },
+      {
+        "message": "Tous les engagements sont convenus ou abandonnés.",
+        "ok": true,
+        "detail": "Aucun élément concerné.",
+        "enDefaut": 0
+      },
+      {
+        "message": "Documents obligatoires fournis",
+        "ok": false,
+        "detail": "0 sur 1 fourni. Manquant : « Fiche du service ».",
+        "enDefaut": 0
+      }
+    ],
+    "peutValider": false,
+    "derogable": true,
+    "roles": [
+      {
+        "key": "responsable_service",
+        "label": "Responsable du service"
+      },
+      {
+        "key": "chef_projet",
+        "label": "Chef de projet"
+      },
+      {
+        "key": "comite_changements",
+        "label": "Comité des changements"
+      }
+    ],
+    "cloture": {
+      "statut": "active",
+      "etapesToutesPassees": false,
+      "verifications": [
+        {
+          "message": "Aucune action ne reste ouverte.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "enDefaut": 0
+        },
+        {
+          "message": "Aucun problème ne reste ouvert.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "enDefaut": 0
+        },
+        {
+          "message": "Aucune décision ne reste à instruire.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "enDefaut": 0
+        }
+      ],
+      "peutCloturer": false,
+      "derogable": true
+    }
+  }
+}

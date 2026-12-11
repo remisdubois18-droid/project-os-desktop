@@ -9,8 +9,9 @@
  * `node_modules` parents (développement).
  *
  * Sortie : lignes JSON sur la sortie standard — `{progress:{phase?,done,of}}` (phases `loading` puis `vad` avant la première
- * ligne d'avancement, puis `transcribing` : `done` sur `of` échantillons de parole traités ; `of` vaut 0 quand il est inconnu)
- * puis une dernière ligne
+ * ligne d'avancement, puis `transcribing` : `done` sur `of` échantillons de parole traités ; `of` vaut 0 quand il est inconnu),
+ * `{passage:{startMs,endMs,text}}` après chaque passage reconnu non vide (mandat D-288, rd-4g : passages gardés si la
+ * transcription est annulée ou coupée), puis une dernière ligne
  * `{ok:true, result:{...}}` ou `{ok:false, error:{kind,message}}`. Code de sortie 1 si la transcription a échoué.
  */
 import { existsSync, readFileSync, statSync } from 'node:fs';
@@ -191,7 +192,9 @@ function transcribe(sherpa: SherpaModule, job: SttJob, paths: ReturnType<typeof 
     if (!language && typeof r.lang === 'string' && r.lang.trim()) language = r.lang.trim();
     if (text) {
       const startMs = Math.round((segs[i]!.start / wave.sampleRate) * 1000);
-      segments.push({ startMs, endMs: Math.round(((segs[i]!.start + segs[i]!.samples.length) / wave.sampleRate) * 1000), text, speaker: null });
+      const seg = { startMs, endMs: Math.round(((segs[i]!.start + segs[i]!.samples.length) / wave.sampleRate) * 1000), text, speaker: null };
+      segments.push(seg);
+      out({ passage: { startMs: seg.startMs, endMs: seg.endMs, text: seg.text } });
     }
     doneSamples += segs[i]!.samples.length;
     progress(doneSamples, totalSamples, 'transcribing');

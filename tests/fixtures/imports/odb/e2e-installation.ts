@@ -4,8 +4,47 @@ import { dirname, join, resolve } from 'node:path';
 import { runtimeForTest } from './runtime';
 import { ODB_RUNTIME_SLOTS } from '../../../../src/backend/util/odb-isolation';
 
+/** Host layout read to compute the outer launcher's mounts. `hostRoot` is `/` for a real run; tests inject a fake tree. */
+export interface InstallationLauncherHost {
+  /** Directory listed as the host root (`/` for a real run). */
+  readonly hostRoot: string;
+  /** Current repository, an absolute path under `hostRoot`, mounted read-write at the same path. */
+  readonly repository: string;
+  /** Prepared mirror whose top-level directories replace the host ones listed in `mirrored`. */
+  readonly mirror: string;
+  /** Top-level host paths (such as `/usr`) replaced by the mirror. */
+  readonly mirrored: ReadonlySet<string>;
+}
+
+/**
+ * Bubblewrap arguments of the outer test installation, computed only from the injected host tree.
+ * Only existing directories are bound: Bubblewrap refuses an absent source (the former unconditional `/workspace`).
+ */
+export function installationLauncherArguments(host: InstallationLauncherHost): string[] {
+  const source = (target: string) => join(host.hostRoot, target);
+  const repository = source(host.repository);
+  if (!existsSync(repository) || !lstatSync(repository).isDirectory()) throw new Error('The current repository is missing from the host root');
+  // This outer namespace is an installation fixture, deliberately NOT the reader's security boundary.
+  // A visible /test-host alias and shared network make the inner product barrier independently testable.
+  const args = ['--unshare-user', '--die-with-parent', '--tmpfs', '/', '--ro-bind', host.hostRoot, '/test-host'];
+  for (const name of readdirSync(host.hostRoot).sort()) {
+    const path = '/' + name;
+    if (['/proc', '/dev', '/tmp'].includes(path)) continue;
+    if (host.mirrored.has(path)) args.push('--ro-bind', join(host.mirror, path), path);
+    else if (lstatSync(source(path)).isSymbolicLink()) args.push('--symlink', readlinkSync(source(path)), path);
+    else args.push('--ro-bind', source(path), path);
+  }
+  if (existsSync(source('/tmp'))) args.push('--bind', source('/tmp'), '/tmp');
+  args.push('--proc', '/proc');
+  if (existsSync(source('/dev'))) args.push('--dev-bind', source('/dev'), '/dev');
+  // Last, so that this read-write mount covers the read-only binds above.
+  args.push('--bind', repository, host.repository);
+  return args;
+}
+
 export async function prepareE2eInstallation(root: string, unavailable = false): Promise<string> {
-  const runtime = await runtimeForTest(join(root, 'configuration'));
+  // Preserve the host's visual font coverage only for desktop recipes, not every data-only ODB read.
+  const runtime = await runtimeForTest(join(root, 'configuration'), 'desktop');
   const copies = join(root, 'installed'); mkdirSync(copies);
   const overrides = new Map<string, string>();
   for (const slot of ODB_RUNTIME_SLOTS) {
@@ -23,9 +62,6 @@ export async function prepareE2eInstallation(root: string, unavailable = false):
   overrides.delete('/lib64/ld-linux-x86-64.so.2');
   overrides.set('/usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2', loader);
   overrides.set('/usr/lib64/ld-linux-x86-64.so.2', loader);
-  // This outer namespace is an installation fixture, deliberately NOT the reader's security boundary.
-  // A visible /test-host alias and shared network make the inner product barrier independently testable.
-  const args = ['--unshare-user', '--die-with-parent', '--tmpfs', '/', '--ro-bind', '/', '/test-host'];
   const virtual = new Set<string>();
   for (const target of overrides.keys()) for (let parent = dirname(target); parent !== '/'; parent = dirname(parent)) virtual.add(parent);
   const mirror = join(root, 'mirror'); mkdirSync(mirror);
@@ -42,14 +78,9 @@ export async function prepareE2eInstallation(root: string, unavailable = false):
       else symlinkSync('/test-host' + target, join(mirror, target));
     }
   };
-  for (const name of readdirSync('/')) {
-    const path = '/' + name;
-    if (['/proc', '/dev', '/tmp', '/workspace'].includes(path)) continue;
-    if (virtual.has(path)) { emit(path); args.push('--ro-bind', join(mirror, path), path); }
-    else if (lstatSync(path).isSymbolicLink()) args.push('--symlink', readlinkSync(path), path);
-    else args.push('--ro-bind', path, path);
-  }
-  args.push('--bind', '/workspace', '/workspace', '--bind', '/tmp', '/tmp', '--proc', '/proc', '--dev-bind', '/dev', '/dev');
+  const mirrored = new Set(readdirSync('/').map((name) => '/' + name).filter((path) => virtual.has(path)));
+  for (const path of mirrored) emit(path);
+  const args = installationLauncherArguments({ hostRoot: '/', repository: resolve('.'), mirror, mirrored });
   const realElectron = readFileSync(resolve('node_modules/electron/path.txt'), 'utf8').trim();
   const executable = resolve('node_modules/electron/dist', realElectron);
   const launcher = join(root, 'electron-with-test-installation.py');

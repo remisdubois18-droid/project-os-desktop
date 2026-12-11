@@ -7,6 +7,7 @@ import type { ReactNode } from 'react';
 import type { Item, MethodVersionRecord, Project } from '../../core/contracts/entities';
 import type { MethodDefinition, ObjectTypeDef, StateCategory, ViewDef } from '../../core/contracts/method';
 import type { ViewTableOptions } from '../../core/domain/view-table';
+import type { ProposalNature } from '../../core/meetings/proposable';
 
 export interface WorkspaceSection {
   key: string;
@@ -30,8 +31,16 @@ export interface ProjectContext {
   openItem(id: string): void;
   /** Ouvre le formulaire de création d'un objet du type donné, avec valeurs initiales facultatives. */
   createItem(typeKey: string, preset?: { title?: string; fields?: Record<string, unknown> }): void;
-  /** Affiche l'onglet de module de clé donnée (`ProjectTab.key`), s'il est disponible pour le projet. */
-  showTab(tabKey: string): void;
+  /**
+   * Affiche l'onglet de module de clé donnée (`ProjectTab.key`), s'il est disponible pour le projet. `opening` (tranche l3-1b,
+   * facultatif) : paramètre d'ouverture remis à cet onglet seul (`opening` ci-dessous), tant qu'il reste affiché.
+   */
+  showTab(tabKey: string, opening?: TabOpening): void;
+  /**
+   * Tranche l3-1b (L3.8-a) : paramètre d'ouverture de l'onglet affiché, s'il a été ouvert par `showTab(clé, opening)` ; absent
+   * pour un onglet ouvert directement (barre d'onglets, lien) et pour tout autre onglet. Oublié dès qu'un autre onglet est choisi.
+   */
+  opening?: TabOpening;
   /** Affiche une vue de la méthode du projet (clé de la vue) : encarts de liste du tableau de bord (EC-13). */
   showView(viewKey: string): void;
   /**
@@ -40,6 +49,14 @@ export interface ProjectContext {
    * Aucun droit n'est décidé ici : la fenêtre et le serveur gardent leurs contrôles (`documents.generate`).
    */
   generateDocument?(p: GenerateDocumentRequest): void;
+}
+
+/**
+ * Tranche l3-1b (L3.8-a ; Demande BAO-7-D6) : paramètre d'ouverture d'un onglet de projet. `reportId` : point d'avancement dont
+ * l'onglet « Communications » prépare le rapport (texte « Rapport d'avancement ou de comité », valeurs de ce point seul).
+ */
+export interface TabOpening {
+  reportId: string;
 }
 
 /** D-274 (demande 5 de BAO-14) : demande d'ouverture de la fenêtre de génération (modèle choisi d'avance, listes restreintes). */
@@ -141,6 +158,18 @@ export interface ViewAction {
   render(ctx: ViewActionContext): ReactNode;
 }
 
+/** Mandat D-288, atelier (S16), ajout : source d'une proposition faite depuis un panneau de réunion (synthèse d'un sondage). */
+export interface MeetingProposalSource {
+  /** Point d'origine montré dans le titre de la fenêtre. */
+  label: string;
+  /** Extrait prérempli, conservé avec la proposition (`meetings.createProposal`, `excerpt`). */
+  excerpt: string;
+  /** Libellé du champ de l'extrait. */
+  excerptLabel: string;
+  /** Natures proposées (action, décision, exigence : `core/meetings/proposable.ts`). */
+  natures: readonly ProposalNature[];
+}
+
 /**
  * Contexte d'un panneau de module dans l'écran d'une réunion (pré-câblage P3-3, D3-6 b ; enregistrement, chantier M) :
  * la réunion affichée, la catégorie de son état et si son contenu est modifiable (réunion non annulée).
@@ -150,6 +179,11 @@ export interface MeetingPanelContext {
   meetingId: string;
   category: StateCategory | null;
   editable: boolean;
+  /**
+   * Mandat D-288, atelier (S16), ajout facultatif : ouvre la fenêtre « Proposer » des réunions (`ProposalDialog`) avec cette source.
+   * Absent quand le compte ne peut pas proposer ou que la réunion n'est pas modifiable : le module cache alors son geste.
+   */
+  propose?(source: MeetingProposalSource): void;
 }
 
 /** Panneau ajouté par un module sous l'en-tête d'une réunion (ex. enregistrement du micro, propositions d'IA). */
@@ -245,6 +279,51 @@ export interface FeatureModule {
   welcomeActions?: WelcomeAction[];
   /** D-274 : fenêtre de génération d'un document ouverte par `ProjectContext.generateDocument` (un seul module la fournit). */
   documentGenerator?: DocumentGenerator;
+  /**
+   * Mandat D-288, r2-source (RD-3a, D-300) : transcription par le moteur du poste pour le bloc de clôture d'une réunion (un seul
+   * module la fournit ; le module « meetings » la lit par `meetingTranscriber()` du registre, sans importer le module qui la fournit).
+   */
+  meetingTranscriber?: MeetingTranscriber;
+  /**
+   * Mandat D-288, r3-avant (RD-1b) : encarts d'un module dans le bloc « Avant la séance » de la préparation d'une réunion (test du
+   * micro, état du moteur de transcription…). Même contexte que les panneaux de la réunion ; un encart se lit sans écrire.
+   */
+  meetingPreparationPanels?: MeetingPanel[];
+  /** Mandat D-288, s36a2 (S36-a) : encarts d'un module dans la fiche du projet, avant « Clôturer » (dossier du projet…). */
+  projectSheetPanels?: ProjectSheetPanel[];
+}
+
+/**
+ * Mandat D-288, r2-source (RD-3a, D-300) : transcription d'un enregistrement par le moteur du poste, fournie par le module
+ * « recordings » au bloc « Préparer le compte rendu » du module « meetings ». Même chaîne que le bouton « Transcrire » : moteur
+ * prêt ou préparé, son préparé, aperçu, accord du seul moteur du poste (D-27, R-31). Jamais un service en ligne. Rien n'est lancé
+ * sans le geste de la personne (D-300) : l'appelant n'appelle `transcribeOnPoste` qu'après son clic.
+ */
+export interface MeetingTranscriber {
+  transcribeOnPoste(p: {
+    recordingId: string;
+    language: string | null;
+    /** Vrai si la personne a demandé l'annulation (consultée avant l'envoi au moteur). */
+    isCancelled: () => boolean;
+    onStage: (stage: 'engine' | 'sound' | 'running') => void;
+  }): Promise<{ kind: 'done' } | { kind: 'cancelled' }>;
+  /** Phrase d'échec pour la personne (mêmes mots que le panneau « Transcription »). */
+  failureOf(e: unknown): { message: string; advice: string };
+}
+
+/** Mandat D-288, s36a2 : contexte d'un encart de la fiche du projet (le projet affiché ; aucun droit décidé ici). */
+export interface ProjectSheetPanelContext {
+  project: ProjectContext;
+}
+
+/**
+ * Mandat D-288, s36a2 (S36-a) : encart d'un module dans la fiche du projet, avant « Clôturer ». Le module lit ses droits par l'API et
+ * ne rend rien quand il n'a rien à proposer. Chaque encart est isolé par une barrière d'erreur.
+ */
+export interface ProjectSheetPanel {
+  key: string;
+  order: number;
+  render(ctx: ProjectSheetPanelContext): ReactNode;
 }
 
 /**
@@ -257,3 +336,12 @@ export interface WelcomeAction {
   order: number;
   render(): ReactNode;
 }
+
+/*
+ * MANDAT-AUTONOMIE, tranches l3-1 et l3-1b (L3.8-a ; Demande BAO-7-D6) — point d'avancement choisi par « Préparer le rapport »
+ * (module « reports ») et repris par l'onglet « Communications » (module « communications ») : les deux modules ne s'importent pas.
+ * Le choix est le paramètre d'ouverture de l'onglet (`showTab('communications', { reportId })`, type `TabOpening`), gardé par la page
+ * projet avec l'onglet affiché et oublié dès qu'un autre onglet est choisi ; plus aucun état de module (le dépôt `prepareReportOf`
+ * est retiré par la coordination à l'intégration, passage décrit par l3-1b). Aucun droit n'est décidé ici : la lecture du point
+ * reste `report.get`.
+ */

@@ -8,19 +8,19 @@
  * aucun onglet de module (leurs données ne sont pas rendues en copie) et aucune écriture (création, modification,
  * transitions, phases, références, propositions). La liste des objets et l'historique restent des lectures.
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import type { ApiMethod, ApiParams, ApiResult } from '../../../core/contracts/api';
 import type { ChangeNotice } from '../../../core/contracts/entities';
 import type { ViewDef } from '../../../core/contracts/method';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
-import { useNavigation } from '../../shell/navigation';
+import { useNavigation, type Route } from '../../shell/navigation';
 import { Badge, Button, ErrorBanner, Spinner } from '../../components/ui';
 import { ProjectTabBar } from './tab-bar/ProjectTabBar';
 import { afterLeaveGuards } from '../../components/leave-guard';
 import { MenuButton } from '../../components/Menu';
 import { documentGenerator, projectTabs } from '../registry';
-import type { DocumentGenerator, GenerateDocumentRequest, ProjectContext } from '../types';
+import { type DocumentGenerator, type GenerateDocumentRequest, type ProjectContext, type TabOpening } from '../types';
 import { projectNavGroups, rememberedNavTab, rememberNavTab, navScopeChanged } from './projectNavAdapter';
 import { BaselinesTab, hasChangeType } from './BaselinesTab';
 import { CockpitView } from './CockpitView';
@@ -82,7 +82,7 @@ export function ProjectPage({
   /** Fiche à ouvrir à l'arrivée (panneaux des modules, P3-7) : ouverte seulement si l'objet appartient au projet. */
   initialItemId?: string | undefined;
 }) {
-  const { navigate } = useNavigation();
+  const { navigate, route } = useNavigation();
   // Changement de compte ou d'espace : les lectures du projet repartent sous le nouveau compte (UI-10 —
   // aucun résultat de l'ancien compte), et les repères de session sont effacés (plus bas).
   const concerns = (n: ChangeNotice[]) =>
@@ -133,6 +133,14 @@ export function ProjectPage({
   );
   // UI-10 : sous-onglet repris de la session à l'arrivée (le lien demandé, `initialTab`, prime toujours).
   const [tab, setTab] = useState<string | null>(initialTab ?? rememberedNavTab(projectId));
+  // Tranche l3-1b (L3.8-a) : paramètre d'ouverture de l'onglet demandé par `showTab(clé, opening)` (« Préparer le rapport » d'un
+  // point). Il vit avec cet onglet seul : tout autre changement d'onglet (barre, vue, lien, projet, compte) l'oublie (`goTab`).
+  const [opening, setOpening] = useState<{ tab: string; seq: number; value: TabOpening } | null>(null);
+  const openingSeq = useRef(0);
+  const goTab = (key: string | null, value?: TabOpening) => {
+    setTab(key);
+    setOpening(key !== null && value ? { tab: key, seq: ++openingSeq.current, value } : null);
+  };
   const [editor, setEditor] = useState<EditorTarget | null>(null);
   const [pendingItem, setPendingItem] = useState<string | null>(initialItemId ?? null);
   const [itemNotice, setItemNotice] = useState<string | null>(null);
@@ -162,17 +170,21 @@ export function ProjectPage({
                     afterLeaveGuards(() => setEditor({ mode: 'create', typeKey, ...(preset ? { preset } : {}) }));
                   },
             // Onglets propres à l'écran du projet (« Fiche projet », « Historique ») atteints aussi par leur clé (R11).
-            showTab: (tabKey) => {
-              afterLeaveGuards(() => setTab(SCREEN_TABS.has(tabKey) ? tabKey : `tab:${tabKey}`));
+            // Tranche l3-1b : le paramètre d'ouverture est donné par l'appelant (« Préparer le rapport » : `{ reportId }`) ; un geste
+            // abandonné à la garde de sortie ne laisse aucun choix en attente.
+            showTab: (tabKey, opening) => {
+              afterLeaveGuards(() => goTab(SCREEN_TABS.has(tabKey) ? tabKey : `tab:${tabKey}`, opening));
             },
             showView: (viewKey) => {
-              afterLeaveGuards(() => setTab(`view:${viewKey}`));
+              afterLeaveGuards(() => goTab(`view:${viewKey}`));
             },
             ...generateDocumentEntry(generator, isCopy(detail.data.project), setDocRequest),
           }
         : null,
     [detail.data, items.data, generator],
   );
+  // Contexte remis à l'onglet ouvert avec un paramètre d'ouverture (tranche l3-1b) ; les autres onglets reçoivent `ctx`, sans lui.
+  const openedCtx = useMemo(() => (ctx && opening ? { ...ctx, opening: opening.value } : ctx), [ctx, opening]);
 
   // Fiche demandée par un panneau de module ou un lien direct (P3-7) : un élément absent de ce projet n'est jamais ouvert ici.
   // Un élément supprimé (A5B) se lit par une lecture ciblée, pour qui lit tout le projet ; pour tout autre échec (introuvable,
@@ -227,8 +239,31 @@ export function ProjectPage({
     if (detail.data?.project.deletedAt) setEditor(null);
   }, [detail.data?.project.deletedAt]);
   // Fiche ouverte par un lien direct puis fermée : si rien n'a repris le focus, il va au titre de la page.
+  // Mandat D-288, suites-v2 (S33) : fiche ouverte depuis « Mon travail » (route `returnTo: 'my-work'`) — retenue pour cette route ; la fermeture de
+  // **cette** fiche ramène à « Mon travail » (focus ordinaire de l'écran, mode non repris) ; toute autre fiche (passage depuis la fiche, ouverture
+  // depuis le projet) laisse sur le projet. Le retour est consommé à la première fermeture. Règles : `myWorkReturnOf`, `closesToMyWork` (bas du fichier).
+  const returnOf = useRef<{ route: unknown; itemId: string | null }>({ route: null, itemId: null });
+  if (returnOf.current.route !== route) {
+    returnOf.current = { route, itemId: myWorkReturnOf(route, projectId) };
+  }
+  // La navigation part une fois la fiche **retirée de l'écran** : React retire la garde de saisie de la fiche démontée avant cet effet, la
+  // navigation ne redemande donc rien (« Quitter sans enregistrer ? » une seule fois). Un délai ne suffit pas : après « Enregistrer et fermer »
+  // ou « Enregistrer », la fermeture vient d'une promesse, le rendu n'est pas encore fait et la garde, encore « sale », bloquait le retour.
+  const [backToMyWork, setBackToMyWork] = useState(false);
+  useEffect(() => {
+    if (!backToMyWork || editor !== null) return;
+    setBackToMyWork(false);
+    navigate({ kind: 'my-work' });
+  }, [backToMyWork, editor]);
   const closeEditor = () => {
+    const back = closesToMyWork(editor, returnOf.current.itemId);
+    returnOf.current = { ...returnOf.current, itemId: null };
     setEditor(null);
+    if (back) {
+      openedByLink.current = false;
+      setBackToMyWork(true);
+      return;
+    }
     if (!openedByLink.current) return;
     openedByLink.current = false;
     window.setTimeout(() => {
@@ -239,13 +274,13 @@ export function ProjectPage({
   // UI-10 : les repères mémorisés appartiennent au compte observé ; à un changement de compte ils sont
   // effacés et l'écran repart du premier onglet (ou du lien explicitement demandé).
   useEffect(() => {
-    if (navScopeChanged(accountKey)) setTab(initialTab ?? null);
+    if (navScopeChanged(accountKey)) goTab(initialTab ?? null);
   }, [accountKey]);
 
   // Lien profond arrivé pendant que la page reste montée (autre onglet du même projet) ou changement de
   // projet : le repère demandé gagne ; sans lien, la mémoire du projet (vidée pour un autre projet).
   useEffect(() => {
-    setTab(initialTab ?? rememberedNavTab(projectId));
+    goTab(initialTab ?? rememberedNavTab(projectId));
   }, [projectId, initialTab]);
 
   // UI-06 : les onglets affichés sont rangés en six familles par l'adaptateur de présentation — les clés
@@ -269,6 +304,10 @@ export function ProjectPage({
   useEffect(() => {
     if (active) rememberNavTab(projectId, active);
   }, [projectId, active]);
+  // Onglet demandé indisponible (l'écran en montre un autre) : le paramètre d'ouverture est oublié, il ne revient pas plus tard.
+  useEffect(() => {
+    if (opening && active !== null && opening.tab !== active) setOpening(null);
+  }, [opening, active]);
 
   if (detail.error) return <div className="page"><ErrorBanner error={detail.error} /></div>;
   if (items.error) return <div className="page"><ErrorBanner error={items.error} /></div>;
@@ -319,7 +358,9 @@ export function ProjectPage({
         active={active!}
         onChange={(k) => {
           // Onglet changé : un formulaire « sali » (fiche projet, autre panneau) demande d'abord (UI-02).
-          afterLeaveGuards(() => setTab(k));
+          // Reclic sur l'onglet déjà affiché : `setTab` seul, comme avant l3-1b (même valeur, rien ne change) — l'onglet ouvert sur un
+          // point garde son paramètre, donc sa sélection et la saisie non enregistrée (relecture R1 de l3-1b).
+          afterLeaveGuards(() => (k === active ? setTab(k) : goTab(k)));
         }}
         panelClassName="tab-panel"
       >
@@ -337,7 +378,12 @@ export function ProjectPage({
           </div>
         )}
         {activeView && renderView(activeView, ctx)}
-        {activeModuleTab && activeModuleTab.render(ctx)}
+        {/* Ouvert avec un paramètre (l3-1b) : contexte qui le porte, et nouveau montage à chaque ouverture ainsi demandée. */}
+        {activeModuleTab && (
+          <Fragment key={opening && opening.tab === active ? `ouverture-${opening.seq}` : 'direct'}>
+            {activeModuleTab.render(opening && opening.tab === active && openedCtx ? openedCtx : ctx)}
+          </Fragment>
+        )}
         {active === 'elements' && <CopyItemsTable ctx={ctx} />}
         {active === 'sheet' && copy && <CopyProjectSheet project={project} method={ctx.method} />}
         {active === 'sheet' && !copy && <ProjectSheet key={`${project.id}:${project.rev}`} project={project} method={ctx.method} ctx={ctx} />}
@@ -359,6 +405,14 @@ export function ProjectPage({
             onClose={closeEditor}
             onOpenItem={(id) => {
               afterLeaveGuards(() => setEditor({ mode: 'edit', itemId: id }));
+            }}
+            // Tranche suites-libelles, relance 1 (R4) : décision d'une réserve reliée → historique des décisions (« Étapes et jalons »),
+            // ou « Fiche projet » pour une décision de clôture (panneau de clôture).
+            onShowDecisions={(closure) => {
+              afterLeaveGuards(() => {
+                closeEditor();
+                goTab(closure ? 'sheet' : 'phases');
+              });
             }}
           />
         ))}
@@ -412,4 +466,18 @@ export function CreateItemGroup({
       )}
     </div>
   );
+}
+
+/**
+ * Retour à « Mon travail » (mandat D-288, suites-v2, S33) : les deux règles de `closeEditor`, pures pour être essayées seules.
+ * `myWorkReturnOf` : l'élément dont la fermeture de la fiche ramène à « Mon travail » — celui d'une route du projet `projectId` venue de
+ * « Mon travail » (`returnTo: 'my-work'`) ; `null` sans élément, sans retour ou pour un autre projet.
+ * `closesToMyWork` : la fiche fermée est-elle cet élément ? Fiche de création, autre fiche ou retour déjà consommé (`null`) : non.
+ */
+export function myWorkReturnOf(route: Route, projectId: string): string | null {
+  return route.kind === 'project' && route.projectId === projectId && route.returnTo === 'my-work' ? (route.itemId ?? null) : null;
+}
+
+export function closesToMyWork(editor: EditorTarget | null, returnItemId: string | null): boolean {
+  return editor?.mode === 'edit' && returnItemId !== null && editor.itemId === returnItemId;
 }

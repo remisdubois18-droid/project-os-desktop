@@ -1,0 +1,679 @@
+{
+  "cle": "pret.etapes",
+  "version": "2.3.0",
+  "nom": "Étapes contrôlées (inspirée de PRINCE2® 7)",
+  "origine": "library",
+  "pur": {
+    "empreinte": "e6824e4e6e585262f6619362d2f271e10b0272d5157af8f2d0f0863aced6bfcc",
+    "validation": {
+      "ok": true,
+      "problemes": []
+    },
+    "simulation": [
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[5]",
+        "message": "Les éléments de type « Risque » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[6]",
+        "message": "Les éléments de type « Ligne budgétaire » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[9]",
+        "message": "Les éléments de type « Réserve » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      }
+    ],
+    "comptes": {
+      "typesObjet": 10,
+      "workflows": 10,
+      "etapes": 5,
+      "vues": 10,
+      "champsProjet": 11,
+      "reglesDeType": 1,
+      "rolesProjet": 2,
+      "prerequisEtapes": 11,
+      "prerequisCloture": 4
+    },
+    "etapes": [
+      {
+        "position": 0,
+        "key": "lancement",
+        "label": "Lancement",
+        "livrablesAttendus": [
+          "document",
+          "decision"
+        ],
+        "dureeIndicativeJours": 15,
+        "roleResponsable": "chef_projet",
+        "jalon": {
+          "label": "Lancement accepté",
+          "derogable": true,
+          "deciderRole": "comite",
+          "prerequis": [
+            {
+              "kind": "project",
+              "message": "La justification du projet est renseignée.",
+              "conditionCanonique": "{\"field\":\"justification\",\"op\":\"filled\"}"
+            },
+            {
+              "kind": "project",
+              "message": "Le commanditaire est désigné.",
+              "conditionCanonique": "{\"field\":\"commanditaire\",\"op\":\"filled\"}"
+            }
+          ]
+        },
+        "evaluationProjetVide": [
+          {
+            "message": "La justification du projet est renseignée.",
+            "ok": false,
+            "detail": "Le champ « Justification du projet » doit être renseigné.",
+            "failing": []
+          },
+          {
+            "message": "Le commanditaire est désigné.",
+            "ok": false,
+            "detail": "Le champ « Commanditaire » doit être renseigné.",
+            "failing": []
+          }
+        ],
+        "dateSuggereeProjetCreeLe": {
+          "creation": "2026-01-05",
+          "suggestedEnd": "2026-01-20",
+          "suggestionBasis": "15 jours après la création du projet (05/01/2026)"
+        }
+      },
+      {
+        "position": 1,
+        "key": "preparation",
+        "label": "Préparation",
+        "livrablesAttendus": [
+          "document",
+          "produit",
+          "risque"
+        ],
+        "dureeIndicativeJours": 30,
+        "roleResponsable": "chef_projet",
+        "jalon": {
+          "label": "Plan approuvé",
+          "derogable": true,
+          "deciderRole": "comite",
+          "prerequis": [
+            {
+              "kind": "min_items",
+              "typeKeys": [
+                "risque"
+              ],
+              "scope": "project",
+              "min": 1,
+              "message": "Au moins un risque est identifié.",
+              "conditionCanonique": null
+            },
+            {
+              "kind": "project",
+              "message": "L’enveloppe budgétaire est renseignée.",
+              "conditionCanonique": "{\"field\":\"enveloppe_budgetaire\",\"op\":\"filled\"}"
+            }
+          ]
+        },
+        "evaluationProjetVide": [
+          {
+            "message": "Au moins un risque est identifié.",
+            "ok": false,
+            "detail": "0 élément pour 1 attendu.",
+            "failing": []
+          },
+          {
+            "message": "L’enveloppe budgétaire est renseignée.",
+            "ok": false,
+            "detail": "Le champ « Enveloppe budgétaire » doit être renseigné.",
+            "failing": []
+          }
+        ],
+        "dateSuggereeProjetCreeLe": {
+          "creation": "2026-01-05",
+          "suggestedEnd": "2026-02-19",
+          "suggestionBasis": "30 jours après la date suggérée du jalon précédent (20/01/2026)"
+        }
+      },
+      {
+        "position": 2,
+        "key": "etape_1",
+        "label": "Étape de livraison 1",
+        "livrablesAttendus": [
+          "produit",
+          "action",
+          "probleme",
+          "document"
+        ],
+        "dureeIndicativeJours": null,
+        "roleResponsable": "chef_projet",
+        "jalon": {
+          "label": "Poursuite décidée",
+          "derogable": true,
+          "deciderRole": "comite",
+          "prerequis": [
+            {
+              "kind": "all_items",
+              "typeKeys": [
+                "produit"
+              ],
+              "scope": "phase",
+              "message": "Tous les produits de l’étape sont approuvés ou abandonnés.",
+              "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
+            },
+            {
+              "kind": "all_items",
+              "typeKeys": [
+                "probleme"
+              ],
+              "scope": "project",
+              "message": "Aucun problème n’attend une décision du comité.",
+              "conditionCanonique": "{\"field\":\"state\",\"op\":\"neq\",\"value\":\"remonte\"}"
+            },
+            {
+              "kind": "project",
+              "message": "La justification du projet est tenue à jour.",
+              "conditionCanonique": "{\"field\":\"justification\",\"op\":\"filled\"}"
+            }
+          ]
+        },
+        "evaluationProjetVide": [
+          {
+            "message": "Tous les produits de l’étape sont approuvés ou abandonnés.",
+            "ok": true,
+            "detail": "Aucun élément concerné.",
+            "failing": []
+          },
+          {
+            "message": "Aucun problème n’attend une décision du comité.",
+            "ok": true,
+            "detail": "Aucun élément concerné.",
+            "failing": []
+          },
+          {
+            "message": "La justification du projet est tenue à jour.",
+            "ok": false,
+            "detail": "Le champ « Justification du projet » doit être renseigné.",
+            "failing": []
+          }
+        ],
+        "dateSuggereeProjetCreeLe": {
+          "creation": "2026-01-05",
+          "suggestedEnd": null,
+          "suggestionBasis": null
+        }
+      },
+      {
+        "position": 3,
+        "key": "etape_2",
+        "label": "Étape de livraison 2",
+        "livrablesAttendus": [
+          "produit",
+          "action",
+          "probleme",
+          "document"
+        ],
+        "dureeIndicativeJours": null,
+        "roleResponsable": "chef_projet",
+        "jalon": {
+          "label": "Fin des étapes de livraison",
+          "derogable": true,
+          "deciderRole": "comite",
+          "prerequis": [
+            {
+              "kind": "all_items",
+              "typeKeys": [
+                "produit"
+              ],
+              "scope": "phase",
+              "message": "Tous les produits de l’étape sont approuvés ou abandonnés.",
+              "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
+            },
+            {
+              "kind": "all_items",
+              "typeKeys": [
+                "probleme"
+              ],
+              "scope": "project",
+              "message": "Aucun problème n’attend une décision du comité.",
+              "conditionCanonique": "{\"field\":\"state\",\"op\":\"neq\",\"value\":\"remonte\"}"
+            },
+            {
+              "kind": "project",
+              "message": "La justification du projet est tenue à jour.",
+              "conditionCanonique": "{\"field\":\"justification\",\"op\":\"filled\"}"
+            }
+          ]
+        },
+        "evaluationProjetVide": [
+          {
+            "message": "Tous les produits de l’étape sont approuvés ou abandonnés.",
+            "ok": true,
+            "detail": "Aucun élément concerné.",
+            "failing": []
+          },
+          {
+            "message": "Aucun problème n’attend une décision du comité.",
+            "ok": true,
+            "detail": "Aucun élément concerné.",
+            "failing": []
+          },
+          {
+            "message": "La justification du projet est tenue à jour.",
+            "ok": false,
+            "detail": "Le champ « Justification du projet » doit être renseigné.",
+            "failing": []
+          }
+        ],
+        "dateSuggereeProjetCreeLe": {
+          "creation": "2026-01-05",
+          "suggestedEnd": null,
+          "suggestionBasis": null
+        }
+      },
+      {
+        "position": 4,
+        "key": "cloture",
+        "label": "Clôture",
+        "livrablesAttendus": [
+          "document",
+          "enseignement"
+        ],
+        "dureeIndicativeJours": 15,
+        "roleResponsable": "chef_projet",
+        "jalon": {
+          "label": "Clôture approuvée",
+          "derogable": null,
+          "deciderRole": "comite",
+          "prerequis": [
+            {
+              "kind": "min_items",
+              "typeKeys": [
+                "enseignement"
+              ],
+              "scope": "project",
+              "min": 1,
+              "message": "Au moins un enseignement est consigné.",
+              "conditionCanonique": null
+            }
+          ]
+        },
+        "evaluationProjetVide": [
+          {
+            "message": "Au moins un enseignement est consigné.",
+            "ok": false,
+            "detail": "0 élément pour 1 attendu.",
+            "failing": []
+          }
+        ],
+        "dateSuggereeProjetCreeLe": {
+          "creation": "2026-01-05",
+          "suggestedEnd": null,
+          "suggestionBasis": null
+        }
+      }
+    ],
+    "cloture": {
+      "jalon": {
+        "label": null,
+        "derogable": true,
+        "deciderRole": "comite",
+        "prerequis": [
+          {
+            "kind": "all_items",
+            "typeKeys": [
+              "action"
+            ],
+            "scope": "project",
+            "message": "Aucune action ne reste ouverte.",
+            "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
+          },
+          {
+            "kind": "all_items",
+            "typeKeys": [
+              "decision"
+            ],
+            "scope": "project",
+            "message": "Aucune décision ne reste à instruire.",
+            "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
+          },
+          {
+            "kind": "all_items",
+            "typeKeys": [
+              "probleme"
+            ],
+            "scope": "project",
+            "message": "Aucun problème ne reste ouvert.",
+            "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
+          },
+          {
+            "kind": "all_items",
+            "typeKeys": [
+              "produit"
+            ],
+            "scope": "project",
+            "message": "Tous les produits sont approuvés ou abandonnés.",
+            "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
+          }
+        ]
+      },
+      "evaluationProjetVide": [
+        {
+          "message": "Aucune action ne reste ouverte.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "failing": []
+        },
+        {
+          "message": "Aucune décision ne reste à instruire.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "failing": []
+        },
+        {
+          "message": "Aucun problème ne reste ouvert.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "failing": []
+        },
+        {
+          "message": "Tous les produits sont approuvés ou abandonnés.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "failing": []
+        }
+      ]
+    },
+    "livrables": [
+      "produit"
+    ],
+    "documents": [
+      "document"
+    ],
+    "reunions": {
+      "types": [
+        "reunion"
+      ],
+      "configuration": {
+        "config": {
+          "meetingTypes": [
+            {
+              "key": "comite",
+              "label": "Comité de pilotage",
+              "description": "Exemple : au lancement et à chaque fin d’étape, décider de poursuivre, d’ajuster ou d’arrêter le projet. À adapter librement.",
+              "sections": [
+                {
+                  "key": "participants",
+                  "kind": "participants",
+                  "title": "Participants"
+                },
+                {
+                  "key": "ordre_du_jour",
+                  "kind": "agenda",
+                  "title": "Ordre du jour"
+                },
+                {
+                  "key": "points",
+                  "kind": "facts",
+                  "title": "Points examinés"
+                },
+                {
+                  "key": "valide",
+                  "kind": "validated",
+                  "title": "Décisions et actions validées"
+                },
+                {
+                  "key": "en_attente",
+                  "kind": "pending",
+                  "title": "Propositions en attente"
+                },
+                {
+                  "key": "a_confirmer",
+                  "kind": "uncertain",
+                  "title": "Points à confirmer"
+                }
+              ],
+              "agenda": [
+                "Bilan de l’étape écoulée",
+                "Justification du projet à jour",
+                "Plan de l’étape suivante",
+                "Décision de poursuivre"
+              ]
+            },
+            {
+              "key": "ecart",
+              "label": "Revue d’écart",
+              "description": "Exemple : réunion convoquée quand un écart dépasse les tolérances. À adapter librement.",
+              "sections": [
+                {
+                  "key": "participants",
+                  "kind": "participants",
+                  "title": "Participants"
+                },
+                {
+                  "key": "ecart",
+                  "kind": "facts",
+                  "title": "Écart et options"
+                },
+                {
+                  "key": "valide",
+                  "kind": "validated",
+                  "title": "Décisions validées"
+                },
+                {
+                  "key": "en_attente",
+                  "kind": "pending",
+                  "title": "Propositions en attente"
+                }
+              ],
+              "agenda": [
+                "Écart constaté",
+                "Options",
+                "Décision"
+              ]
+            },
+            {
+              "key": "point_equipe",
+              "label": "Point d’équipe",
+              "description": "Exemple : suivi régulier des travaux de l’étape. À adapter librement.",
+              "sections": [
+                {
+                  "key": "participants",
+                  "kind": "participants",
+                  "title": "Participants"
+                },
+                {
+                  "key": "echanges",
+                  "kind": "facts",
+                  "title": "Échanges"
+                },
+                {
+                  "key": "actions",
+                  "kind": "validated",
+                  "title": "Actions validées"
+                },
+                {
+                  "key": "en_attente",
+                  "kind": "pending",
+                  "title": "Propositions en attente"
+                }
+              ],
+              "agenda": [
+                "Avancement",
+                "Problèmes",
+                "Prochaines actions"
+              ]
+            }
+          ]
+        },
+        "source": "method",
+        "issues": []
+      }
+    },
+    "elementsDeDepart": {
+      "nombre": 6,
+      "elements": [
+        {
+          "key": "lettre_mission",
+          "typeKey": "document",
+          "title": "Rédiger la lettre de mission",
+          "phase": "lancement",
+          "fields": {
+            "nature": "lettre_mission",
+            "description": "Pourquoi le projet, pour qui, avec quelles limites."
+          }
+        },
+        {
+          "key": "justification",
+          "typeKey": "document",
+          "title": "Rédiger le dossier de justification",
+          "phase": "lancement",
+          "fields": {
+            "nature": "dossier_justification"
+          }
+        },
+        {
+          "key": "comite",
+          "typeKey": "decision",
+          "title": "Désigner le comité de pilotage",
+          "phase": "lancement"
+        },
+        {
+          "key": "plan_projet",
+          "typeKey": "document",
+          "title": "Établir le plan de projet",
+          "phase": "preparation",
+          "fields": {
+            "nature": "plan_projet"
+          }
+        },
+        {
+          "key": "risques_initiaux",
+          "typeKey": "action",
+          "title": "Identifier les premiers risques",
+          "phase": "preparation",
+          "fields": {
+            "priorite": "haute"
+          }
+        },
+        {
+          "key": "lancement",
+          "typeKey": "reunion",
+          "title": "Comité de lancement",
+          "meetingType": "comite"
+        }
+      ],
+      "problemesPublication": []
+    },
+    "champsCriticite": [
+      "risque.criticite"
+    ]
+  },
+  "projet": {
+    "etapes": [
+      {
+        "key": "lancement",
+        "label": "Lancement",
+        "statut": "active"
+      },
+      {
+        "key": "preparation",
+        "label": "Préparation",
+        "statut": "pending"
+      },
+      {
+        "key": "etape_1",
+        "label": "Étape de livraison 1",
+        "statut": "pending"
+      },
+      {
+        "key": "etape_2",
+        "label": "Étape de livraison 2",
+        "statut": "pending"
+      },
+      {
+        "key": "cloture",
+        "label": "Clôture",
+        "statut": "pending"
+      }
+    ],
+    "courante": "lancement",
+    "jalonCourant": "Lancement accepté",
+    "verificationsCourantes": [
+      {
+        "message": "La justification du projet est renseignée.",
+        "ok": false,
+        "detail": "Le champ « Justification du projet » doit être renseigné.",
+        "enDefaut": 0
+      },
+      {
+        "message": "Le commanditaire est désigné.",
+        "ok": false,
+        "detail": "Le champ « Commanditaire » doit être renseigné.",
+        "enDefaut": 0
+      },
+      {
+        "message": "Documents obligatoires fournis",
+        "ok": false,
+        "detail": "0 sur 2 fournis. Manquants : « Lettre de mission », « Dossier de justification ».",
+        "enDefaut": 0
+      },
+      {
+        "message": "Réunions obligatoires tenues",
+        "ok": false,
+        "detail": "0 sur 1 tenue. Manquante : « Comité de lancement ».",
+        "enDefaut": 0
+      }
+    ],
+    "peutValider": false,
+    "derogable": true,
+    "roles": [
+      {
+        "key": "comite",
+        "label": "Comité de pilotage"
+      },
+      {
+        "key": "chef_projet",
+        "label": "Chef de projet"
+      }
+    ],
+    "cloture": {
+      "statut": "active",
+      "etapesToutesPassees": false,
+      "verifications": [
+        {
+          "message": "Aucune action ne reste ouverte.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "enDefaut": 0
+        },
+        {
+          "message": "Aucune décision ne reste à instruire.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "enDefaut": 0
+        },
+        {
+          "message": "Aucun problème ne reste ouvert.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "enDefaut": 0
+        },
+        {
+          "message": "Tous les produits sont approuvés ou abandonnés.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "enDefaut": 0
+        }
+      ],
+      "peutCloturer": false,
+      "derogable": true
+    }
+  }
+}

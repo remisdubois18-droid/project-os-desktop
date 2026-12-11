@@ -61,16 +61,18 @@ describe('BAO-13 étape 2 — catalogue', () => {
       ...docType.fields.map((f) => `doc.fields.${f.key}`),
       'generation.date', 'generation.author', 'generation.version',
     ];
-    expect(cat.scalars.map((s) => s.source)).toEqual([...before, 'phases.current', 'phases.milestone', 'stats.overdue', 'stats.done', 'stats.open', 'budget.totals']);
-    expect(cat.scalars.slice(-6).map((s) => s.label)).toEqual([
+    // Doc-B3 : « À rédiger dans le document » ajoutée après (dernière entrée).
+    expect(cat.scalars.map((s) => s.source)).toEqual([...before, 'phases.current', 'phases.milestone', 'stats.overdue', 'stats.done', 'stats.open', 'budget.totals', 'redaction.texte']);
+    expect(cat.scalars.slice(-7, -1).map((s) => s.label)).toEqual([
       'Étapes — Étape actuelle', 'Étapes — Jalon à franchir',
       'Nombre d’éléments — En retard', 'Nombre d’éléments — Terminés', 'Nombre d’éléments — Ouverts',
       'Budget — Totaux du budget',
     ]);
     const types = hyb.objectTypes.filter((t) => t.key !== 'document').map((t) => t.key);
-    expect(cat.lists.map((l) => l.typeKey)).toEqual([...types, '@etapes']);
+    // Doc-B3 : « Tableau à remplir dans le document » ajouté après les étapes.
+    expect(cat.lists.map((l) => l.typeKey)).toEqual([...types, '@etapes', '@a_remplir']);
     expect(PHASES_LIST).toBe('@etapes');
-    const etapes = cat.lists.at(-1)!;
+    const etapes = cat.lists.at(-2)!;
     expect(etapes.label).toBe('Étapes du projet');
     expect(etapes.columns.map((c) => [c.source, c.label])).toEqual([
       ['label', 'Étape'], ['status', 'Statut de l’étape'], ['milestone', 'Jalon de sortie'], ['plannedEnd', 'Fin prévue'], ['exitedAt', 'Date de validation'],
@@ -81,9 +83,9 @@ describe('BAO-13 étape 2 — catalogue', () => {
     const def = noteMethod();
     expect(def.phases).toEqual([]);
     const cat = sourceCatalog(def, def.objectTypes.find((t) => t.key === 'note')!);
-    expect(cat.lists.map((l) => l.typeKey)).toEqual(['action', 'decision', 'reunion']);
+    expect(cat.lists.map((l) => l.typeKey)).toEqual(['action', 'decision', 'reunion', '@a_remplir']);
     expect(cat.scalars.map((s) => s.source).filter((s) => s.startsWith('phases.'))).toEqual([]);
-    expect(cat.scalars.slice(-4).map((s) => s.source)).toEqual(['stats.overdue', 'stats.done', 'stats.open', 'budget.totals']);
+    expect(cat.scalars.slice(-5).map((s) => s.source)).toEqual(['stats.overdue', 'stats.done', 'stats.open', 'budget.totals', 'redaction.texte']);
   });
 });
 

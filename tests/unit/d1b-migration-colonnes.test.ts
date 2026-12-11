@@ -27,7 +27,7 @@ describe('D1B : migration boards.0001_init', () => {
     expect(BACKEND_MODULES.map((m) => m.id)).toContain('boards');
     // D2a : `boards.0002_board_limits`, puis D3 : `boards.0003_board_done` s'ajoutent après `boards.0001_init` (cette liste et la suivante sont les seules lignes changées).
     // K-LIBRE : `boards.0004_free_columns` s'ajoute après `boards.0003_board_done`.
-    expect(boardsMigrations.map((m) => m.id)).toEqual(['boards.0001_init', 'boards.0002_board_limits', 'boards.0003_board_done', 'boards.0004_free_columns', 'boards.0005_archived_cards', 'boards.0006_archived_columns', 'boards.0007_intake_column', 'boards.0008_card_templates']);
+    expect(boardsMigrations.map((m) => m.id)).toEqual(['boards.0001_init', 'boards.0002_board_limits', 'boards.0003_board_done', 'boards.0004_free_columns', 'boards.0005_archived_cards', 'boards.0006_archived_columns', 'boards.0007_intake_column', 'boards.0008_card_templates', 'boards.0009_status_choice']);
   });
 
   it('espace monté jusqu’avant : trois tables neuves vides, rien d’autre n’est touché', async () => {
@@ -58,7 +58,7 @@ describe('D1B : migration boards.0001_init', () => {
     // Seule l'heure de dernière vue du poste change à chaque ouverture, migration ou non.
     const stripSeen = (rows: unknown[]) => (rows as Record<string, unknown>[]).map(({ last_seen_at: _seen, ...rest }) => rest);
     for (const t of otherTables) expect(t === 'actors' ? stripSeen(now[t]!) : now[t], `table ${t}`).toEqual(t === 'actors' ? stripSeen(snapshot[t]!) : snapshot[t]);
-    expect(appliedMigrations(db1).map((m) => m.id)).toEqual([...appliedBefore, 'boards.0001_init', 'boards.0002_board_limits', 'boards.0003_board_done', 'boards.0004_free_columns', 'boards.0005_archived_cards', 'boards.0006_archived_columns', 'boards.0007_intake_column', 'boards.0008_card_templates']);
+    expect(appliedMigrations(db1).map((m) => m.id)).toEqual([...appliedBefore, 'boards.0001_init', 'boards.0002_board_limits', 'boards.0003_board_done', 'boards.0004_free_columns', 'boards.0005_archived_cards', 'boards.0006_archived_columns', 'boards.0007_intake_column', 'boards.0008_card_templates', 'boards.0009_status_choice']);
     // Les projets existants sont intacts et lisibles.
     expect((await after.call('projects.list', {})).map((p) => p.name)).toEqual(['Alpha']);
   });

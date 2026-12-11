@@ -2,8 +2,10 @@
  * Formats traités par le module Documents au moyen du convertisseur facultatif du poste (mission 4 de L ; FMT-4 et
  * FMT-5 ; ADR-L3-2). Déclarations à part des adaptateurs (`documents.ts`) : aucune n'a d'adaptateur propre ; chaque
  * opération couverte l'est « avec convertisseur » (`converter: true`), prouvée par un convertisseur simulé et par le
- * comportement sans convertisseur. Exception : l’export XLSB emploie le moteur local SheetJS figé, sans LibreOffice.
+ * comportement sans convertisseur. Exceptions : l’export XLSB emploie le moteur local SheetJS figé, sans LibreOffice ; la
+ * diffusion d’un PDF (tranche Doc-E) est une copie à l’identique, sans convertisseur.
  */
+import { distributeCopy } from './documents';
 import type { FormatDeclaration } from './types';
 
 const PDF_FLOW = 'tests/integration/formats-pdf.test.ts';
@@ -35,6 +37,8 @@ export const CONVERSIONS_FORMATS: readonly FormatDeclaration[] = [
         proofs: [PDF_FLOW],
         detail: 'export PDF d’une version de document (textes, classeurs et présentations des formats du module) par le convertisseur facultatif : fichier dérivé écrit hors de l’espace, jamais une nouvelle version ; en-tête PDF contrôlé avant l’écriture ; sans convertisseur pour la famille du document : refus expliqué, rien d’écrit',
       },
+      // Tranche Doc-E (D-288, L2.3-o) : un PDF reçu ou produit se diffuse en copie à l'identique, sans convertisseur.
+      distribute: distributeCopy(' ; sans convertisseur'),
     },
     limits: [...CONVERSION_LIMITS, 'Ce convertisseur ne sert qu’aux versions de documents : les vues de la méthode et les plannings importés comme pièce sont imprimés en PDF par Project OS, **sans convertisseur** (ligne « Export des vues » du PDF).', 'Aperçu fidèle : PDF montré dans son dossier (l’ouverture directe n’est permise que pour les fichiers de l’espace, EC-32 ; L-11, option (c)) ; dossier privé de la session (0700, fichiers 0600), vidé à la fermeture de l’espace (L-12) et, au plus tard, à la sortie de l’application.'],
   },

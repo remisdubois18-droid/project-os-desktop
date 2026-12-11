@@ -87,15 +87,15 @@ describe('migration providers.0003_runs_scope', () => {
       const before = db.all<Record<string, unknown>>('SELECT * FROM provider_runs ORDER BY id');
       expect(before).toHaveLength(3);
       const applied = migrate(db, modules(), '0.0.0-test', AT);
-      expect(applied).toEqual(['providers.0003_runs_scope', 'providers.0004_answers', 'providers.0005_data_settings', 'providers.0006_fills', 'providers.0007_formula_runs']);
+      expect(applied).toEqual(['providers.0003_runs_scope', 'providers.0004_answers', 'providers.0005_data_settings', 'providers.0006_fills', 'providers.0007_formula_runs', 'providers.0008_runs_classes']);
       // Texte de requête distinct : `SqliteDb` garde ses requêtes préparées, et celle d'avant la reconstruction rendrait
       // encore les seules colonnes de l'ancienne table.
       const after = db.all<Record<string, unknown>>('SELECT * FROM provider_runs AS apres ORDER BY id');
       expect(after).toHaveLength(3);
       for (const [i, row] of after.entries()) {
-        const { task, account_id, ...rest } = row;
+        const { task, account_id, classes, ...rest } = row;
         expect(rest, String(row.id)).toEqual(before[i]);
-        expect([task, account_id], String(row.id)).toEqual([null, null]);
+        expect([task, account_id, classes], String(row.id)).toEqual([null, null, null]);
       }
       expect(after.map((r) => r.sent_sha256)).toEqual(LEGACY_RUNS.map((r) => r.sent_sha256));
     } finally {
@@ -127,6 +127,7 @@ describe('migration providers.0003_runs_scope', () => {
         'proposal_ids',
         'warnings',
         'usage',
+        'classes',
       ]);
       const notNull = Object.fromEntries(cols.map((c) => [c.name, c.notnull]));
       expect([notNull.project_id, notNull.task, notNull.account_id, notNull.sent_sha256, notNull.config_id]).toEqual([0, 0, 0, 1, 1]);

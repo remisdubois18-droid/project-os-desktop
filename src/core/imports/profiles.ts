@@ -45,6 +45,28 @@
  *   rapprochement retombe sur le titre. Limite : si un projet GitLab change d'adresse (renommé, déplacé), ses
  *   tickets déjà importés ne sont plus retrouvés par la clé et le rapprochement se fait par titre.
  * - Azure DevOps Server : code fermé, aucun extrait lisible → **[N]** (colonnes, états et séparateur).
+ *
+ * **GLPI (CF-FINALISATION T6, D-284 ; voie C de `docs/chantiers/CONN-GLPI.md`).** Export CSV d'une recherche de tickets
+ * (liste des tickets, export « CSV »). Code de GLPI (GPL : lu pour connaître le format, aucune ligne copiée) lu sur
+ * `raw.githubusercontent.com` le 2026-12-05, branches `9.5/bugfixes`, `10.0/bugfixes` et `11.0/bugfixes` (`read` ci-dessous) :
+ * - Fichier : BOM UTF-8 dans les trois versions ; séparateur = préférence `csv_delimiter`, « ; » par défaut
+ *   (`install/empty_data.php`). 9.5 et 10 : chaque valeur entre guillemets suivie du séparateur (séparateur final), fin de
+ *   ligne `\n`, guillemet intérieur remplacé par deux apostrophes ; 11 : écrivain CSV de PhpSpreadsheet, fin de ligne `\r\n`.
+ * - En-têtes = nom de l'option de recherche, traduit dans la langue de la personne ; préfixé par son groupe
+ *   (« Demandeur - Demandeur », « Attribué à - Technicien ») hors du groupe « Caractéristiques » ; « ID », « Titre »/« Title »
+ *   et « Statut »/« Status » sont dans ce groupe, donc sans préfixe. Les tickets ont l'ID en première colonne.
+ * - « ID » (champ `id`, type nombre) est écrit avec le format de nombre de la personne : « 1 234 » par défaut (espace),
+ *   « 1,234 » en format anglais, « 1234 » sinon. La clé externe est gardée telle qu'écrite : un même format d'un export à
+ *   l'autre est nécessaire pour retrouver les tickets ≥ 1 000 (limite, guide 10).
+ * - Statuts (`Ticket::getAllStatusArray`, `locales/fr_FR.po`, identiques en 9.5, 10 et 11) : New/Nouveau, Processing
+ *   (assigned)/En cours (Attribué), Processing (planned)/En cours (Planifié), Pending/En attente, Solved/Résolu,
+ *   Closed/Clos ; 11 ajoute Approval/Validation (laissé à choisir). `getSolvedStatusArray` = [Solved] et
+ *   `getClosedStatusArray` = [Closed] : « Résolu » est un statut résolu, rattaché à « terminé ».
+ * - Données personnelles (choix de la coordination, D-284) : aucune colonne de personne, de compte ou de groupe
+ *   (demandeur, observateur, technicien, groupes, rédacteur, dernier modificateur) ni texte libre (description, suivis,
+ *   solution, tâches) n'est dans le profil : elles restent « Colonnes non reconnues », au choix de la personne.
+ * - Non établi [H] : la forme exacte des guillemets de PhpSpreadsheet (11) et l'espace de tête laissé par `Html::clean`
+ *   devant un statut (9.5) ; le lecteur accepte les deux.
  */
 import type { ImportSettings, ImportTargetOption } from '../contracts/api/imports';
 import { normalizeLabel } from '../domain/text';
@@ -52,7 +74,7 @@ import { normalizeLabel } from '../domain/text';
 type StatusCategory = 'todo' | 'active' | 'blocked' | 'done' | 'cancelled';
 
 export interface ToolProfile {
-  key: 'jira' | 'microsoft-project' | 'smartsheet' | 'asana' | 'monday' | 'redmine' | 'openproject' | 'gitlab' | 'azure-devops';
+  key: 'jira' | 'microsoft-project' | 'smartsheet' | 'asana' | 'monday' | 'redmine' | 'openproject' | 'gitlab' | 'azure-devops' | 'glpi';
   /** Nom descriptif de l'outil (aucun logo). */
   label: string;
   /** Sources : `[N]` = liste de colonnes non établie à la source ; `lu dans le code` = établie, citée dans `read`. */
@@ -76,6 +98,9 @@ const STATE_LABELS: Record<StatusCategory, string[]> = {
 
 const READ_DATE = '(lu le 2026-10-26)';
 const readFrom = (repo: string, branch: string, paths: string[]): string[] => paths.map((p) => `${repo} @ ${branch} : ${p} ${READ_DATE}`);
+
+const GLPI_READ_DATE = '(lu le 2026-12-05)';
+const glpiRead = (branch: string, paths: string[]): string[] => paths.map((p) => `glpi-project/glpi @ ${branch} : ${p} ${GLPI_READ_DATE}`);
 
 const REF_PROJECTOS = ['reference projectos', 'ref projectos', 'projectos ref', 'projectos reference'];
 
@@ -277,6 +302,41 @@ export const TOOL_PROFILES: ToolProfile[] = [
       active: ['Active', 'In Progress', 'Doing', 'Actif'],
       done: ['Done', 'Closed', 'Terminé', 'Fermé'],
       cancelled: ['Removed', 'Supprimé'],
+    },
+  },
+  {
+    key: 'glpi',
+    label: 'GLPI (export CSV d’une recherche de tickets, français ou anglais ; versions 9.5, 10 et 11)',
+    sources: 'lu dans le code',
+    read: [
+      ...glpiRead('11.0/bugfixes', [
+        'src/Glpi/Search/Output/Csv.php',
+        'src/Glpi/Search/Output/Spreadsheet.php',
+        'src/Glpi/Search/Provider/SQLProvider.php',
+        'src/Glpi/Toolbox/DataExport.php',
+        'src/CommonITILObject.php',
+        'src/Ticket.php',
+        'src/Dropdown.php',
+        'src/Html.php',
+        'install/empty_data.php',
+        'locales/fr_FR.po',
+      ]),
+      ...glpiRead('10.0/bugfixes', ['src/Search.php', 'src/Toolbox/DataExport.php', 'src/CommonITILObject.php', 'src/Ticket.php', 'src/Dropdown.php', 'src/Html.php', 'install/empty_data.php', 'locales/fr_FR.po']),
+      ...glpiRead('9.5/bugfixes', ['inc/search.class.php', 'inc/commonitilobject.class.php', 'inc/ticket.class.php', 'inc/dropdown.class.php', 'inc/html.class.php', 'install/empty_data.php', 'locales/fr_FR.po']),
+    ],
+    // Personnes, comptes, groupes et texte libre volontairement absents (données personnelles, D-284) : voir l'en-tête.
+    columns: [
+      { headers: ['ID'], target: 'externalKey' },
+      { headers: ['Title', 'Titre'], target: 'title' },
+      { headers: REF_PROJECTOS, target: 'ref' },
+      { headers: ['Status', 'Statut'], target: 'state' },
+    ],
+    // Libellés exacts (fr_FR.po, en = texte source) ; « Approval »/« Validation » (11) laissé à la main.
+    statuses: {
+      todo: ['Nouveau', 'New'],
+      active: ['En cours (Attribué)', 'En cours (Planifié)', 'Processing (assigned)', 'Processing (planned)'],
+      blocked: ['En attente', 'Pending'],
+      done: ['Résolu', 'Solved', 'Clos', 'Closed'],
     },
   },
 ];

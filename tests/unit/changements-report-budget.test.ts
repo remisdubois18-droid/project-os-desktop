@@ -5,7 +5,18 @@
  * relevée du même montant, et ses cas prudents. Valeurs écrites à la main.
  */
 import { describe, expect, it } from 'vitest';
-import { budgetLineParams, budgetLineTitle, budgetLineTypes, budgetReportAmount, envelopeRaiseOf, missingAsked, type BudgetLineType } from '../../src/core/changes/report-budget';
+import {
+  budgetDecisions,
+  budgetLineParams,
+  budgetLineTitle,
+  budgetLineTypes,
+  budgetReportAmount,
+  budgetVariances,
+  envelopeRaiseOf,
+  missingAsked,
+  type BudgetLineType,
+} from '../../src/core/changes/report-budget';
+import type { ImpactValue } from '../../src/core/changes/impacts';
 import type { FinanceConfigState } from '../../src/core/contracts/api/finance';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { resolveFinanceConfig, withRecommendedFinance } from '../../src/core/finance';
@@ -105,5 +116,63 @@ describe('enveloppe relevée avec le report (relance 1, D-274 réponse 14)', () 
   it('impact nul ou négatif : rien, enveloppe comprise', () => {
     expect(envelopeRaiseOf('enveloppe_budgetaire', 10000, -500, true)).toEqual({ kind: 'nothing' });
     expect(envelopeRaiseOf('enveloppe_budgetaire', 10000, 0, true)).toEqual({ kind: 'nothing' });
+  });
+});
+
+/* Mandat D-288, tranche x-d (EXT-D5, EXT-D3, S19) — décisions approuvées et leur effet posé ; écarts initial / révisé expliqués. */
+const v = (value: number): ImpactValue => ({ kind: 'value', value });
+const ROWS = [
+  { id: 'c1', ref: 'C-1', title: 'Mobilier en plus', cost: v(1000) },
+  { id: 'c2', ref: 'C-2', title: 'Marché renégocié', cost: v(-500) },
+  { id: 'c3', ref: 'C-3', title: 'Grue', cost: v(300) },
+  { id: 'c4', ref: 'C-4', title: 'Non chiffrée', cost: { kind: 'empty' } as ImpactValue },
+  { id: 'c5', ref: 'C-5', title: 'Nulle', cost: v(0) },
+];
+const AT_REF = '2026-12-01T08:00:00.000Z';
+const traces: Record<string, { ref: string; at: string }[]> = { c1: [{ ref: 'B-2', at: '2026-12-02T09:00:00.000Z' }] };
+const DECISIONS = budgetDecisions(ROWS, (id) => traces[id] ?? []);
+
+describe('décisions approuvées et effet posé (EXT-D5)', () => {
+  it('hausse reportée : lignes et date de la trace ; économie : aucun effet ; hausse non reportée ; sans montant', () => {
+    expect(DECISIONS.map((d) => [d.ref, d.amount, d.effect])).toEqual([
+      ['C-1', 1000, { kind: 'reported', refs: ['B-2'], at: '2026-12-02T09:00:00.000Z' }],
+      ['C-2', -500, { kind: 'saving' }],
+      ['C-3', 300, { kind: 'not_reported' }],
+      ['C-4', null, { kind: 'no_amount', status: 'unrated' }],
+      ['C-5', 0, { kind: 'no_amount', status: 'zero' }],
+    ]);
+  });
+  it('EXT-D3 : une économie n’a jamais de montant reportable, ni de hausse d’enveloppe (garde « aucun négatif »)', () => {
+    expect(budgetReportAmount(true, v(-500))).toEqual({ ok: false, status: 'negative' });
+    expect(budgetReportAmount(true, v(-0.01))).toEqual({ ok: false, status: 'negative' });
+    expect(envelopeRaiseOf('enveloppe_budgetaire', 10000, -500, true)).toEqual({ kind: 'nothing' });
+    expect(DECISIONS.find((d) => d.ref === 'C-2')!.effect.kind).toBe('saving');
+  });
+  it('une trace existante est dite, même pour un montant devenu négatif (ce qui est posé est montré)', () => {
+    const [d] = budgetDecisions([{ id: 'x', ref: 'C-9', title: 'Changée depuis', cost: v(-10) }], () => [{ ref: 'B-7', at: '' }]);
+    expect(d!.effect).toEqual({ kind: 'reported', refs: ['B-7'], at: null });
+  });
+});
+
+describe('écarts initial / révisé expliqués par les décisions (EXT-D5, S19)', () => {
+  const snap = (planned: number | null, envelope: number | null, committed: number | null, actual: number | null) => ({ currency: '€', planned, committed, actual, envelope: { label: 'Enveloppe', value: envelope } });
+  it('prévu 2 000 → 3 000 : écart +1 000, dont +1 000 reporté après la référence, reste 0 ; enveloppe et réalisé sans attribution', () => {
+    const rows = budgetVariances({ baseline: snap(2000, 10000, null, 0), current: snap(3000, 11000, 1500, 1200), currencyChanged: false }, AT_REF, DECISIONS);
+    expect(rows).toEqual([
+      { measure: 'planned', label: 'Prévu', initial: 2000, revised: 3000, delta: 1000, byDecisions: 1000, unexplained: 0 },
+      { measure: 'envelope', label: 'Enveloppe', initial: 10000, revised: 11000, delta: 1000, byDecisions: null, unexplained: null },
+      { measure: 'committed', label: 'Engagé', initial: null, revised: 1500, delta: null, byDecisions: null, unexplained: null },
+      { measure: 'actual', label: 'Réalisé', initial: 0, revised: 1200, delta: 1200, byDecisions: null, unexplained: null },
+    ]);
+  });
+  it('report antérieur à la référence : déjà dans l’initial, jamais compté deux fois ; modification à la main : reste sans décision', () => {
+    const rows = budgetVariances({ baseline: snap(3000, 11000, null, null), current: snap(3250.5, 11000, null, null), currencyChanged: false }, '2026-12-03T00:00:00.000Z', DECISIONS);
+    expect(rows[0]).toEqual({ measure: 'planned', label: 'Prévu', initial: 3000, revised: 3250.5, delta: 250.5, byDecisions: 0, unexplained: 250.5 });
+  });
+  it('l’économie approuvée n’explique aucun écart (aucun effet posé) ; devise changée : aucun écart calculé', () => {
+    const rows = budgetVariances({ baseline: snap(2000, null, null, null), current: snap(2000, null, null, null), currencyChanged: false }, '2026-12-03T00:00:00.000Z', DECISIONS);
+    expect(rows).toEqual([{ measure: 'planned', label: 'Prévu', initial: 2000, revised: 2000, delta: 0, byDecisions: 0, unexplained: 0 }]);
+    const changed = budgetVariances({ baseline: snap(2000, null, null, null), current: snap(3000, null, null, null), currencyChanged: true }, AT_REF, DECISIONS);
+    expect(changed[0]).toMatchObject({ delta: null, byDecisions: null, unexplained: null });
   });
 });

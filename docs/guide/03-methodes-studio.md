@@ -168,7 +168,7 @@ PMBOK® Guide)** et **Hybride : jalons et itérations**. Chacune apporte actions
 budget, charge, étapes et jalons, et quelques éléments de départ proposés à la création d’un projet (voir plus bas). Aucune n’est installée
 d’office : un compte qui a le droit d’importer une méthode (par défaut l’administrateur) clique sur **Ajouter à l’espace** ; l’ajout est définitif (une version ajoutée peut être archivée, puis restaurée) et partagé avec les autres postes en équipe. Dans le tableau « Toutes les versions », son origine est **Prête à l’emploi**.
 
-**Versions nouvelles « Registre des documents »** (D-264, D-265). Chacune de ces méthodes a des versions nouvelles (2.1.0 pour Étapes contrôlées, Management de projet, Scrum, Kanban, Cycle en V et Services et changements ; 1.1.0 pour Agile itératif, Agile à échéance fixe, Équipes d’équipes agiles et Hybride) : elles portent la vue « Registre des documents » à la place de la vue « Documents ». Des versions plus récentes encore (2.2.0 pour les six premières, 1.2.0 pour les quatre autres ; D-271) gardent cette vue et nomment les montants d’une dépense du budget « Montant commandé » et « Montant payé » (au lieu de « Montant engagé » et « Montant réalisé ») ; les clés des champs ne changent pas. Les anciennes versions restent proposées, sans changement ; un projet existant garde sa version jusqu’à ce qu’une personne la change par la migration de version, qui conserve ses éléments et ses vues.
+**Versions nouvelles « Registre des documents »** (D-264, D-265). Chacune de ces méthodes a des versions nouvelles (2.1.0 pour Étapes contrôlées, Management de projet, Scrum, Kanban, Cycle en V et Services et changements ; 1.1.0 pour Agile itératif, Agile à échéance fixe, Équipes d’équipes agiles et Hybride) : elles portent la vue « Registre des documents » à la place de la vue « Documents ». Des versions plus récentes encore (2.2.0 pour les six premières, 1.2.0 pour les quatre autres ; D-271) gardent cette vue et nomment les montants d’une dépense du budget « Montant commandé » et « Montant payé » (au lieu de « Montant engagé » et « Montant réalisé ») ; les clés des champs ne changent pas. Les versions les plus récentes (2.3.0 pour les six premières, 1.3.0 pour les quatre autres ; D-294) ajoutent un type d’élément **Réserve** (statuts Ouverte, Bloquante, Levée ; un champ de description) et le rôle « réserves » de « Recette et qualité » (Cycle en V 2.3.0 et Agile à échéance fixe 1.3.0 déclarent en plus le rôle « exigences », pour qu’une réunion puisse proposer une exigence) : après un « Validé avec réserves », la fenêtre **Suivre ces réserves ?** s’ouvre sans passer par le Studio (voir le [chapitre 5](05-phases-jalons.md)). Elles ne sont pas installées d’office non plus : l’administrateur les ajoute par **Méthodes prêtes à l’emploi…**. Les anciennes versions restent proposées, sans changement ; un projet existant garde sa version jusqu’à ce qu’une personne la change par la migration de version, qui conserve ses éléments et ses vues.
 
 **Méthodes de référence dans la galerie** (SM-12). Six de ces méthodes ont d’office une carte dans « Fournies avec Project
 OS », dans cet ordre : Étapes contrôlées (inspirée de PRINCE2®), Management de projet (inspirée du PMBOK® Guide), Scrum :
@@ -196,6 +196,9 @@ dont vous n’avez pas besoin, renseignez la date d’une réunion ou une person
 éléments cochés**. Le projet est déjà créé à cette étape : **Passer cette étape** ne crée rien de plus. Un élément qui ne peut
 pas être créé (droit manquant, valeur refusée) est signalé avec sa raison, sans annuler le projet ni les autres éléments ;
 **Réessayer les éléments en échec** le recrée. Une méthode sans éléments de départ garde un assistant en deux étapes.
+Une réunion de départ absente du projet (étape quittée sur un échec, décochée, ou projet créé avant) reste proposée dans le projet, onglet **Réunions**,
+**Planifier une réunion**, champ **Réunion prévue par la méthode** : elle y est créée dans son étape prévue, et jamais une seconde
+fois, même si une réponse s’est perdue (la réunion déjà créée est retrouvée).
 
 Au Studio, onglet **Modules**, section **Éléments de départ** : **Type du nouvel élément de départ**, **Titre du nouvel élément
 de départ** et **Ajouter l’élément de départ** ; pour chacun, l’étape, le type de réunion, des valeurs d’exemple et
@@ -208,6 +211,12 @@ problèmes empêchent la publication de la méthode ; une méthode importée qui
 Onglet **Types d’éléments** : **Nouveau type d’élément**, puis, pour un type, **Libellé du nouveau champ**, **Type du
 nouveau champ** (texte, nombre, date, liste, personne, référence…) et **Ajouter le champ**. Chaque champ a ses options
 (obligatoire, valeur par défaut, bornes).
+
+**Libellé au pluriel** : à l’ajout d’un type, le Studio propose le pluriel de son libellé (« Contribution » → « Contributions »,
+« Bureau » → « Bureaux », « Ligne budgétaire » → « Lignes budgétaires », « Demande de changement » → « Demandes de changement » ; un
+sigle comme « PV » ne change pas). Ce n’est qu’une proposition : corrigez-la dans **Libellé au pluriel** si elle ne convient pas. Elle
+ne suit pas un renommage du libellé fait ensuite, et un type existant n’est jamais modifié. Le pluriel sert aux vues, aux étapes, aux
+jalons et à la création d’un projet. Un préfixe invariable reste tel quel (« Avant-projet » → « Avant-projets »).
 
 ![Champ ajouté](images/studio-02-champ.webp)
 
@@ -317,12 +326,56 @@ Un point neuf est « Obligatoire ». **Monter**, **Descendre** et **Retirer** ch
 détache aussi ce qui le citait). Passer un point à « Pour information » est refusé, par une phrase qui nomme le document, tant
 qu’un document obligatoire le demande ; la vérification avant publication refuse aussi cette combinaison. Tout se fait au clavier.
 
+Pour chaque document attendu, la liste **Preuve exigée au jalon** choisit ce que le passage vérifie : **Déclaration simple** (par
+défaut : un statut « fait » suffit, comme avant), **Pièce obligatoire**, **Version identifiée** ou **Visas nominatifs** ; pour les visas,
+cochez les **rôles du projet** qui doivent viser et la **version visée** (la version courante ou la version validée). Une pièce ne se
+dépose que sur une sorte de document ; des visas sans rôle, ou un rôle absent de la méthode, bloquent la publication. Le réglage ne
+vaut que pour la version que vous publiez (mandat D-288, lot 2).
+
+Sous les rôles et la version visée, la case **Un visa « Favorable avec réserves » ne suffit pas** demande un visa favorable sans
+réserve : non cochée (par défaut, comme avant), un visa avec réserves fait preuve ; cochée, il ne la fait pas, et le chef de projet
+voit le manque et l’endroit où agir. Un visa « Défavorable » ne fait jamais preuve. La case n’existe qu’au niveau **Visas nominatifs** ;
+une méthode qui porterait ce réglage à un autre niveau est refusée à la vérification. Les méthodes fournies ne le portent pas
+(mandat D-288, tranche j2b ; décision D-291, Q14). Un poste équipé d’une version plus ancienne de Project OS refuse une version de
+méthode qui porte ce réglage.
+
+Dès qu’un jalon a un rôle décideur (sortie d’étape dans l’onglet **Étapes** des réglages, point de validation ou clôture sous
+**Décideurs attendus**), l’**Approbation** se choisit : **Rôle indicatif** (par défaut, comme avant) ou **Approbation réservée au rôle**,
+avec les cases **Délégataires prévus** ; une approbation réservée sans décideur, ou un délégataire inconnu, en double ou égal au
+décideur, bloque la publication, et retirer le décideur retire aussi ce réglage (mandat D-288, tranche J3).
+Les délégataires prévus d’un jalon réservé valent aussi pour le visa exigé du rôle décideur sur un document contrôlé à ce jalon :
+pendant une absence déclarée du titulaire, le visa du délégataire nommé dans l’absence compte à sa place (chapitre 5, « Visa par
+délégation au jalon »). Un jalon indicatif, ou un rôle de visa qui ne décide pas ce jalon, n’a aucun délégataire de visa.
+Un jalon réservé sans aucun délégataire prévu est signalé « à vérifier » par l’essai de la méthode (« si le titulaire est absent,
+personne ne pourra décider ») ; ce signalement ne bloque jamais la publication (mandat D-288, tranche jalons-suites).
+
 La **couleur de l’étape** se choisit dans une liste de huit couleurs nommées (Bleu, Vert, Orange, Rouge, Violet, Gris, Turquoise,
 Rose) ou « Aucune » ; le nom est toujours écrit à côté de l’échantillon, jamais l’échantillon seul. Une couleur que la liste ne
 connaît pas s’affiche « Couleur personnalisée ».
 
 Poser un point ou une couleur n’oblige à rien : une méthode qui n’en a aucun garde sa forme d’avant, et les projets existants ne
 changent pas. La décision des points, côté projet, est décrite au chapitre 5 (Étapes et jalons).
+
+## Règles de la méthode : comparer un nombre ou une date
+
+> Mandat D-288, tranche studio-suites : livrée sur sa branche, pas encore intégrée. Vérifiée sous Linux (essais automatiques
+> `mandat-studio-suites`, e2e `mandat-s05-methode-adaptable`), sur des données fictives ; non qualifiée sous Windows, jamais essayée
+> par une personne.
+
+Les règles de la méthode « Si… alors… » sont décrites au chapitre 5 (« Règles de la méthode »). Dans la ligne **Si**, la liste
+**Comparaison** dépend du type de la question choisie :
+
+- une question **nombre** : « est », « est inférieur à », « est inférieur ou égal à », « est supérieur à », « est supérieur ou égal à » ;
+  la valeur se saisit à la française (« 40 000 », « 12,5 ») et s’enregistre comme un nombre ; la ligne **En clair** l’écrit « 40 000 » ;
+- une question **date** : « est », « est avant le », « est au plus tard le », « est après le », « est au plus tôt le », avec un champ
+  date ; la ligne **En clair** écrit la date JJ/MM/AAAA ;
+- une question **à liste** : « est » et « au moins » ; toute autre question : « est ».
+
+**Sans réponse** à la question, une comparaison (« inférieur », « supérieur », « avant », « après »…) est **fausse** : la règle ne
+s’applique pas tant que la réponse manque. L’écran le redit sous la règle. Si le type de la question change après coup (un nombre
+devenu un texte), la comparaison reste affichée et une phrase sous la règle dit qu’elle ne s’applique pas ; rien ne bloque.
+Exemple : « Si « Montant estimé » est inférieur à « 40 000 », alors « Délibération budgétaire » est retiré » : à 20 000 la délibération
+est retirée ; à 40 000, à 60 000 ou sans réponse, elle reste demandée.
 
 ## Vues et tableau de bord
 
@@ -384,6 +437,13 @@ simplifié (pas de glisser, pas d’ordre manuel ; il range les cartes par statu
 projet les colonnes sont libres et ne changent jamais le statut). Les raisons de refus d’un passage
 sont celles du moteur partagé, dans les mêmes mots que les autres textes de « Méthodes » (« élément », « statuts »). L’onglet
 **Simulation** reste utile pour les alertes de la méthode ; chacun renvoie à l’autre.
+
+Dans l’onglet **Scénarios**, chaque point de validation dit aussi le **rôle qui décide** (« non précisé par la méthode » s’il
+n’y en a pas), et la section **Indicateurs de ce projet** dit, pour chaque indicateur du portefeuille, s’il sera calculable ou
+« non applicable » avec la raison (le projet est alors exclu des totaux, jamais compté comme zéro) ; pour chaque encart du tableau
+de bord, s’il sera calculable ou s’il restera affiché vide ou à 0, car le tableau de bord du projet montre toujours ses encarts.
+Ils dépendent de la méthode et non des réponses (mandat D-288, tranche l3-2 : essais automatiques sous Linux, jamais essayé par
+une personne ni sous Windows).
 
 ## Publier et versionner
 
@@ -619,3 +679,56 @@ sans le mot « Jalon ». Les jalons d’étape (décisions de passage d’une é
 l’export PDF de la frise dessine encore un jalon comme une barre d’un jour ; si l’élément de ce type a aussi un début et une
 échéance, la frise le place au milieu de cette période (le losange est centré sur la barre) alors que son nom accessible et
 son infobulle donnent l’échéance : pour un jalon, ne renseignez que la date.
+
+## Exemple : un jalon budgétaire et une consultation
+
+> Mandat D-288, tranches s05 et studio-suites : studio-suites pas encore intégrée (la règle sur le nombre, le bouton du type
+> « Réunion » et le pluriel proposé en viennent). Essais automatiques sous Linux (`mandat-s05-methode-adaptable`), sur des données
+> fictives ; jamais essayé par une personne ni sous Windows.
+
+Claire, cheffe de projet, est aussi l’autrice de la méthode « Aménagement de quartier » 1.0.0 (quatre étapes : Cadrage, Études,
+Travaux, Réception). Deux projets la suivent : « Square des Tilleuls » et « Rue des Écoles ». Elle prépare une version 1.1.0, sans
+rien programmer, puis la donne au seul premier projet. Dans la 1.0.0, onglet **Champs du projet**, la fiche porte « Montant
+estimé » (nombre) ; chaque projet y répond à sa création (60 000 pour le square, 20 000 pour la rue).
+
+1. **Méthodes**, bouton **Nouvelle version** de la ligne « Aménagement de quartier » v1.0.0, puis **Créer le brouillon** : la 1.1.0
+   est un brouillon, la 1.0.0 ne bouge pas.
+2. **Types d’éléments** : « Contribution » dans **Nouveau type d’élément**, puis **Ajouter le type** ; le libellé au pluriel « Contributions » est proposé. Puis trois champs :
+   « Canal » (liste), « Date » (date) et « Avis » (texte long). Onglet **Vues** : une vue « Contributions » qui n’affiche que ce
+   type.
+3. Frise des étapes : **Ajouter une étape**, nommée « Consultation », puis **Déplacer l’étape plus tôt** jusqu’à la deuxième place.
+   Placez une étape nouvelle après l’étape où en sont vos projets : rien de nouveau ne reste alors derrière eux à la migration.
+   Dans son panneau, **Ajouter une réunion** « Réunion publique », facultative. Si la méthode n’a pas encore de sorte « réunion »,
+   l’écran le dit ; à côté, **Ajouter le type « Réunion »** ajoute au brouillon le type « Réunion » (pluriel « Réunions », usage
+   « Réunion », statuts « À faire », « En cours », « Terminé »), puis la réunion demandée, et l’écran dit « Type « Réunion » ajouté au
+   brouillon (usage « Réunion ») ». Si un type nommé « Réunion » existe déjà sans cet usage, aucun second type n’est ajouté : cochez
+   son usage « Réunion » dans **Types d’éléments**.
+4. Onglet **Étapes** des réglages détaillés : **Ajouter le rôle** « Responsable du budget », puis « Suppléant ».
+5. Panneau de l’étape « Cadrage » : **Ajouter un point de validation** « Arbitrage budgétaire ». Choisissez son **Rôle décideur**
+   (« Responsable du budget »), puis **Approbation réservée au rôle** et le délégataire prévu « Suppléant ». Sans décideur,
+   l’approbation réservée n’est pas proposée ; retirer le décideur retire aussi la réservation.
+6. Même panneau : **Ajouter un document** « Délibération budgétaire », obligatoire, demandé pour « Arbitrage budgétaire », avec la
+   preuve **Visas nominatifs** et la case du rôle « Responsable du budget ». Tant qu’aucun rôle n’est coché, la validation compte
+   un problème bloquant : **Publier…** ouvre la fenêtre, mais **Publier définitivement** reste grisé.
+7. Onglet **Règles de la méthode** : la règle « Petit montant ». Question « Montant estimé », comparaison « est inférieur à »,
+   valeur « 40 000 » : si le montant est inférieur à 40 000, alors « Arbitrage budgétaire » est retiré et « Délibération
+   budgétaire » est retiré. Sans réponse, ou à 40 000 tout juste, la règle ne s’applique pas.
+8. Onglet **Tableau de bord** : **Composer le tableau de bord**, puis l’encart **Liste de la vue « Contributions »**.
+9. **Essayer ma méthode** : un scénario à 20 000, un autre à 60 000. Le point et la délibération n’apparaissent que dans le second,
+   avec le rôle qui décide. Rien n’est écrit.
+10. **Publier…**, puis, dans « Square des Tilleuls » seul, **Fiche projet**, **Examiner la migration vers 1.1.0** et **Migrer vers
+    la version 1.1.0**. « Rue des Écoles » reste en 1.0.0, sans le point ni le type « Contribution ».
+
+Dans « Square des Tilleuls », onglet **Étapes et jalons** : Claire écrit Marie Martin pour « Responsable du budget » et Luc Petit
+pour « Suppléant » (**Enregistrer** sur chaque ligne). Elle crée la délibération depuis sa ligne (**Créer ce document**), y dépose
+la version 1 et la passe à « Terminé ». Tant que le visa manque, le point dit « visa de Marie Martin (« Responsable du budget »)
+manquant sur la version 1 » et sa décision ne propose que « Refusé ». Dans la fiche de la délibération, elle ouvre un circuit de
+visa, inscrit le visa reçu de Marie Martin avec sa source, puis valide le point. Sur un poste seul, la personne du poste décide ;
+l’historique garde la décision.
+
+Limites constatées :
+
+- une règle de la méthode ne vise qu’un point d’étape, jamais une sortie d’étape ni la clôture : le jalon budgétaire est donc un
+  point d’étape ;
+- aucun écran ne règle « ce point ne s’applique que si une règle l’ajoute » : la règle dit donc « est retiré » sous le seuil ;
+- le jalon budgétaire est un document visé et une décision humaine : il ne lit pas les montants du module Budget.

@@ -7,6 +7,9 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { findType } from '../../src/core/domain/method-model';
 import { importTargets, readTable, suggestMapping } from '../../src/core/imports';
+import { resolveChoice } from '../../src/core/imports/convert';
+import { detectDelimiter } from '../../src/core/imports/csv';
+import { decodeBytes } from '../../src/core/imports/encoding';
 import { simpleMethod } from '../../src/core/methods/builtin';
 import { applyToolProfile, TOOL_PROFILES, type ToolProfile } from '../../src/core/imports/profiles';
 
@@ -20,8 +23,8 @@ function headersOf(tool: string, file: string, delimiter: ',' | ';' = ','): stri
 const profile = (key: string): ToolProfile => TOOL_PROFILES.find((p) => p.key === key)!;
 
 describe('profils d’outils', () => {
-  it('neuf profils ; les cinq premiers gardent leurs sources marquées [N] (aucune page lue)', () => {
-    expect(TOOL_PROFILES.map((p) => p.key)).toEqual(['jira', 'microsoft-project', 'smartsheet', 'asana', 'monday', 'redmine', 'openproject', 'gitlab', 'azure-devops']);
+  it('dix profils ; les cinq premiers gardent leurs sources marquées [N] (aucune page lue)', () => {
+    expect(TOOL_PROFILES.map((p) => p.key)).toEqual(['jira', 'microsoft-project', 'smartsheet', 'asana', 'monday', 'redmine', 'openproject', 'gitlab', 'azure-devops', 'glpi']);
     for (const p of TOOL_PROFILES.slice(0, 5)) expect(p.sources).toBe('[N]');
   });
 
@@ -228,5 +231,119 @@ describe('profils des outils sur site (CONN-S1a2)', () => {
     expect(r.mapping).toEqual(['title', '', 'externalKey']);
     expect(r.unrecognized).toEqual(['Colonne maison']);
     expect(applyToolProfile(profile('jira'), ['#', 'Issue key'], targets).mapping).toEqual(['', 'externalKey']);
+  });
+});
+
+describe('profil GLPI : export CSV d’une recherche de tickets (CF-FINALISATION T6, D-284, UC06.profil-glpi)', () => {
+  /** Lecture comme l'application : octets décodés (BOM retiré), séparateur détecté. */
+  function tableOf(file: string) {
+    const { text, bom } = decodeBytes(readFileSync(join(__dirname, '../fixtures/imports/glpi', file)));
+    const { delimiter } = detectDelimiter(text);
+    return { ...readTable(text, delimiter), delimiter, bom };
+  }
+  const glpi = () => profile('glpi');
+  const PERSONNES_FR = ['Demandeur - Demandeur', 'Attribué à - Technicien', 'Attribué à - Groupe de techniciens'];
+  const PERSONNES_EN = ['Requester - Requester', 'Assigned to - Technician', 'Assigned to - Technician group'];
+
+  it('sources lues dans le code de GLPI (9.5, 10.0, 11.0), citées avec la vraie date de lecture', () => {
+    expect(glpi().sources).toBe('lu dans le code');
+    expect(glpi().read?.length ?? 0).toBeGreaterThan(0);
+    for (const r of glpi().read!) expect(r).toMatch(/^glpi-project\/glpi @ [\w./-]+ : \S+ \(lu le 2026-12-05\)$/);
+    for (const branch of ['9.5/bugfixes', '10.0/bugfixes', '11.0/bugfixes']) expect(glpi().read!.some((r) => r.includes(`@ ${branch} :`))).toBe(true);
+  });
+
+  it('français (forme de GLPI 10 : BOM, « ; », séparateur final) : ID → clé externe, Titre → titre, Statut → état ; rien d’autre', () => {
+    const t = tableOf('export-fr.csv');
+    expect(t.bom).toBe(true);
+    expect(t.delimiter).toBe(';');
+    expect(t.headers[0]).toBe('ID');
+    const r = applyToolProfile(glpi(), t.headers, targets);
+    expect(r.source).toBe('glpi');
+    expect(r.mapping).toEqual(['externalKey', 'title', '', 'state', '', '', '', '', '', '', '', '', '']);
+    expect(r.unrecognized).toEqual(['Entité', 'Dernière modification', "Date d'ouverture", 'Priorité', ...PERSONNES_FR, 'Catégorie', 'TTR', 'Description']);
+  });
+
+  it('anglais (forme de GLPI 11 : BOM, « , » choisi, CRLF) : mêmes correspondances', () => {
+    const t = tableOf('export-en.csv');
+    expect(t.delimiter).toBe(',');
+    const r = applyToolProfile(glpi(), t.headers, targets);
+    expect(r.mapping).toEqual(['externalKey', 'title', '', 'state', '', '', '', '', '', '', '', '', '']);
+    expect(r.unrecognized).toEqual(['Entity', 'Last update', 'Opening date', 'Priority', ...PERSONNES_EN, 'Category', 'Time to resolve', 'Description']);
+  });
+
+  it('données personnelles : aucune colonne de personne, de compte ou de groupe ni texte libre importé par défaut, même si la méthode offre le champ', () => {
+    const extra = ['Rédacteur', 'Writer', 'Dernière modification par', 'Last edit by', 'Observateur - Observateur', 'Observer - Observer', 'Demandeur - Groupe de demandeurs', 'Requester - Requester group', 'Suivis', 'Followups', 'Solution', 'Tâches', 'Tasks', 'Description'];
+    for (const [file, persons] of [['export-fr.csv', PERSONNES_FR], ['export-en.csv', PERSONNES_EN]] as const) {
+      const t = tableOf(file);
+      const r = applyToolProfile(glpi(), [...t.headers, ...extra], targets);
+      for (const h of [...persons, ...extra]) {
+        const i = [...t.headers, ...extra].indexOf(h);
+        expect(r.mapping[i], `${file} ${h}`).toBe('');
+        expect(r.unrecognized, `${file} ${h}`).toContain(h);
+      }
+      expect(r.mapping).not.toContain('field:responsable');
+      expect(r.mapping).not.toContain('field:description');
+    }
+    expect(targets.some((t) => t.key === 'field:responsable')).toBe(true);
+    for (const c of glpi().columns) expect(c.target).not.toMatch(/^field:(responsable|description)$/);
+  });
+
+  it('le numéro du ticket (« ID ») va à la clé externe, jamais à la référence ; « Référence ProjectOS » alimente la référence', () => {
+    const r = applyToolProfile(glpi(), ['ID', 'Titre', 'Référence ProjectOS'], targets);
+    expect(r.mapping).toEqual(['externalKey', 'title', 'ref']);
+    for (const c of glpi().columns) if (c.headers.includes('ID')) expect(c.target).toBe('externalKey');
+  });
+
+  it('un numéro ≥ 1 000 est gardé tel qu’écrit par GLPI (« 1 234 », « 1,234 ») : une valeur, jamais coupée', () => {
+    const fr = tableOf('export-fr.csv');
+    expect(fr.rows.map((row) => row.cells[0])).toEqual(['57', '58', '59', '60', '61', '1 234']);
+    expect(fr.rows.every((row) => row.issue === null)).toBe(true);
+    const en = tableOf('export-en.csv');
+    expect(en.rows.map((row) => row.cells[0])).toEqual(['57', '58', '59', '60', '61', '1,234', '1,236']);
+    expect(en.rows.every((row) => row.issue === null)).toBe(true);
+  });
+
+  it('statuts : libellés exacts des traductions de GLPI → états ; « Résolu » (rangé parmi les statuts résolus) → terminé', () => {
+    const r = applyToolProfile(glpi(), ['ID', 'Statut'], targets);
+    expect(r.valueMappings.state).toEqual({
+      Nouveau: 'a_faire', New: 'a_faire',
+      'En cours (Attribué)': 'en_cours', 'En cours (Planifié)': 'en_cours', 'Processing (assigned)': 'en_cours', 'Processing (planned)': 'en_cours',
+      'En attente': 'bloquee', Pending: 'bloquee',
+      Résolu: 'terminee', Solved: 'terminee', Clos: 'terminee', Closed: 'terminee',
+    });
+  });
+
+  it('chaque statut de chaque fichier est résolu par la correspondance du profil ; « Approval » (GLPI 11) reste à choisir', () => {
+    const values = targets.find((t) => t.key === 'state')!.values!;
+    for (const file of ['export-fr.csv', 'export-en.csv', 'export-9.5.csv']) {
+      const t = tableOf(file);
+      const r = applyToolProfile(glpi(), t.headers, targets);
+      const col = r.mapping.indexOf('state');
+      for (const row of t.rows) {
+        const raw = row.cells[col]!;
+        const got = resolveChoice(values, raw, r.valueMappings.state);
+        if (raw === 'Approval') expect(got, file).toBeUndefined();
+        else expect(got, `${file} ${raw}`).toMatch(/^(a_faire|en_cours|bloquee|terminee)$/);
+      }
+    }
+  });
+
+  it('GLPI 9.5 : espace de tête devant le statut sans effet', () => {
+    const t = tableOf('export-9.5.csv');
+    const r = applyToolProfile(glpi(), t.headers, targets);
+    const values = targets.find((x) => x.key === 'state')!.values!;
+    expect(t.rows.map((row) => resolveChoice(values, row.cells[2]!, r.valueMappings.state))).toEqual(['a_faire', 'en_cours']);
+  });
+
+  it('statut ajouté par l’administrateur ou valeur inconnue : jamais devinée', () => {
+    const r = applyToolProfile(glpi(), ['Statut'], targets);
+    expect(r.valueMappings.state ?? {}).not.toHaveProperty('Validé par le comité');
+    expect(r.valueMappings.state ?? {}).not.toHaveProperty('Approval');
+    expect(r.valueMappings.state ?? {}).not.toHaveProperty('Validation');
+  });
+
+  it('le profil GLPI ne change aucun autre profil', () => {
+    expect(applyToolProfile(profile('redmine'), ['#', 'Sujet', 'Statut'], targets).mapping).toEqual(['externalKey', 'title', 'state']);
+    expect(applyToolProfile(profile('jira'), ['ID', 'Titre'], targets).mapping).toEqual(['', '']);
   });
 });

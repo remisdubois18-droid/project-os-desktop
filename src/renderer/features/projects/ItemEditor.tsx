@@ -3,10 +3,16 @@
  * expliquées, provenance et historique. Même fiche quelle que soit la vue d'origine (UC-16).
  */
 import { useMemo, useRef, useState, type FormEvent } from 'react';
-import type { FieldValue, HistoryEvent, Item, MethodVersionRecord, TransitionOption } from '../../../core/contracts/entities';
+import { DEROGATE_BUTTON, DEROGATION_HINT, SUBMIT_COMMENT, SUBMIT_DEROGATION, commentLabel, derogationLabel } from './status-texts';
+import type { FieldValue, HistoryEvent, Item, Link, MethodVersionRecord, MilestoneDecision, TransitionOption } from '../../../core/contracts/entities';
+import type { MethodDefinition } from '../../../core/contracts/method';
+import { resolveQualityConfig } from '../../../core/quality/config';
+import { decisionPlace, FOLLOWED_KIND, followedFrom, RESERVES_DECISION_LABEL } from '../../../core/quality/reserve-follow';
+import { CHAIN_LINK_KIND } from '../../../core/raid/treatments';
 import { applyFormulas } from '../../../core/domain/expressions';
 import { findState, findType, findWorkflow, formSections } from '../../../core/domain/method-model';
 import { evaluateRules } from '../../../core/domain/rules';
+import { failureCauseText } from '../../../core/connectors/failure-cause';
 import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { FieldInput } from '../../components/FieldInput';
@@ -36,6 +42,161 @@ import { DeletedItemBanner, useRestoreItem } from '../../components/restore-item
 import { askConfirm } from '../../components/confirm-dialog';
 import { itemFieldMarks } from '../registry';
 
+/* ------------------------------------------------------------------ Éléments reliés (tranche suites-libelles) */
+
+/**
+ * Section « Éléments reliés » de la fiche (mandat D-288, tranche suites-libelles, suite de ch-rd) : les éléments reliés par le lien
+ * simple (`CHAIN_LINK_KIND`, `relates`, dans les deux sens), chacun avec un lien vers sa fiche ; puis, pour une réserve suivie (la fiche
+ * elle-même ou un élément relié), la décision « Validé avec réserves » dont elle vient (règle unique `followedFrom`). Seuls les éléments
+ * déjà lus par la fiche sont montrés (un élément relié hors de la vue du compte n'est jamais nommé). Rien n'est écrit.
+ */
+export const RELATED_TITLE = 'Éléments reliés';
+export const RELATED_UNREAD = 'Les éléments reliés n’ont pas pu être lus. Rouvrez la fiche pour réessayer.';
+export const RELATED_DECISION_HINT = 'onglet « Étapes et jalons », historique des décisions';
+/** Décision de clôture : son historique est dans la fiche du projet. */
+export const RELATED_CLOSURE_HINT = 'onglet « Fiche projet », clôture du projet';
+
+export interface RelatedEntry {
+  item: Item;
+  typeLabel: string;
+  stateLabel: string | null;
+}
+export interface RelatedDecision {
+  id: string;
+  text: string;
+  /** Décision de clôture (`phaseKey` nul) : l'aide nomme la fiche du projet. */
+  closure: boolean;
+}
+
+const two = (n: number) => String(n).padStart(2, '0');
+const dateFr = (iso: string) => {
+  const d = new Date(iso);
+  return `${two(d.getDate())}/${two(d.getMonth() + 1)}/${d.getFullYear()}`;
+};
+
+/**
+ * Provenance lisible d'un élément repris d'un outil (S35-a, mandat D-288 x-c-connecteurs) : « Repris de <outil> le <date> »,
+ * la référence externe quand elle existe, le détail de la source et, pour une connexion, l'issue de sa dernière
+ * synchronisation (lue seulement si le compte lit les connexions ; sinon rien de plus n'est dit).
+ */
+function TakenFrom({ item, projectId }: { item: Item; projectId: string }) {
+  const origin = item.origin;
+  const connectionId = origin.kind === 'connector' ? origin.connectionId : null;
+  // Historique de la connexion seulement (aucune lecture du coffre, contrairement au résumé de la connexion).
+  const syncs = useQuery(() => (connectionId ? callIfAllowed('connectors.syncs', { connectionId }, projectId).catch(() => null) : Promise.resolve(null)), [connectionId, projectId], (n) => n.some((x) => x.entityKind === 'connector_sync'));
+  // Outil connecté remplacé (x-c-titre, D-310 Q9) : source active qui suit l'élément aujourd'hui, si ce n'est pas celle d'origine.
+  const following = useQuery(
+    () => (origin.kind === 'import' || origin.kind === 'connector' ? callIfAllowed('connectors.list', { projectId, followingItemId: item.id }, projectId).catch(() => null) : Promise.resolve(null)),
+    [item.id, origin.kind, projectId],
+    (n) => n.some((x) => x.entityKind === 'connector' || x.entityKind === 'connector_sync'),
+  );
+  const now = following.data?.find((c) => c.id !== connectionId && c.following) ?? null;
+  if (origin.kind !== 'import' && origin.kind !== 'connector') return null;
+  const tool = origin.tool ?? null;
+  const last = syncs.data?.[0] ?? null;
+  return (
+    <>
+      <br />
+      <span data-testid="provenance-reprise">
+        {tool ? `Repris de ${tool}` : origin.kind === 'import' ? 'Repris d’un fichier importé' : 'Repris d’une connexion'} le {formatDateTime(item.createdAt)}
+        {origin.externalKey ? ` — référence externe : ${origin.externalKey}` : ''}
+        {now?.following ? <span data-testid="provenance-suivi"> · suivi aujourd’hui par {now.following.tool}, numéro {now.following.key}</span> : null}
+      </span>
+      <br />
+      {/* Détail de la source, mots inchangés (essais e2e imports et connecteurs). */}
+      <span className="muted">{origin.kind === 'import' ? `Importée depuis ${origin.sourceLabel}` : `Issue d’une synchronisation de connecteur : ${origin.sourceLabel}`}</span>
+      {last && (
+        <>
+          <br />
+          <span className="muted" data-testid="provenance-derniere-synchro">
+            Dernière synchronisation de la connexion le {formatDateTime(last.at)} : {last.outcome === 'applied' ? 'réussie' : `en échec${last.cause ? ` (${failureCauseText(last.cause)})` : ''}`}
+          </span>
+        </>
+      )}
+    </>
+  );
+}
+
+/** Éléments reliés et décisions d'origine des réserves concernées, par référence ; fonction pure. */
+export function relatedOf(item: Item, links: readonly Link[], items: readonly Item[], def: MethodDefinition, decisions: readonly MilestoneDecision[]): { entries: RelatedEntry[]; decisions: RelatedDecision[] } {
+  const ids = new Set<string>();
+  for (const l of links) {
+    if (l.kind !== CHAIN_LINK_KIND) continue;
+    if (l.fromId === item.id) ids.add(l.toId);
+    else if (l.toId === item.id) ids.add(l.fromId);
+  }
+  ids.delete(item.id);
+  const entries = items
+    .filter((i) => ids.has(i.id) && !i.deletedAt)
+    .sort((a, b) => a.ref.localeCompare(b.ref, 'fr', { numeric: true }))
+    .map((i) => ({ item: i, typeLabel: findType(def, i.typeKey)?.label ?? i.typeKey, stateLabel: i.state ? (findState(findWorkflow(def, i.typeKey), i.state)?.label ?? null) : null }));
+  const reserveKey = resolveQualityConfig(def).config?.reserves?.typeKey;
+  const reserves = new Set([item, ...entries.map((e) => e.item)].filter((i) => reserveKey && i.typeKey === reserveKey).map((i) => i.id));
+  const found = reserves.size === 0
+    ? []
+    : decisions
+        .filter((d) => d.kind === FOLLOWED_KIND && followedFrom(def, d, items).some((f) => reserves.has(f.item.id)))
+        .map((d) => ({ id: d.id, text: `« ${RESERVES_DECISION_LABEL} » du ${dateFr(d.decidedAt)} (${d.decidedBy}), ${decisionPlace(def, d)}`, closure: d.phaseKey === null }));
+  return { entries, decisions: found };
+}
+
+/** Rendu de la section ; rien quand il n'y a ni élément relié ni décision, la phrase de panne quand la lecture a échoué. */
+export function RelatedItemsView(p: { entries: RelatedEntry[]; decisions: RelatedDecision[]; failed: boolean; onOpen?: ((id: string) => void) | undefined; onShowDecisions?: ((closure: boolean) => void) | undefined }) {
+  if (!p.failed && p.entries.length === 0 && p.decisions.length === 0) return null;
+  return (
+    <section data-testid="related-items" aria-label={RELATED_TITLE}>
+      <h3>{RELATED_TITLE}</h3>
+      {p.failed ? (
+        <p className="small muted" role="status">{RELATED_UNREAD}</p>
+      ) : (
+        <ul className="small">
+          {p.entries.map((e) => (
+            <li key={e.item.id}>
+              {e.typeLabel} :{' '}
+              {p.onOpen ? (
+                <button type="button" className="link-button" onClick={() => p.onOpen!(e.item.id)}>
+                  {e.item.ref} « {e.item.title} »
+                </button>
+              ) : (
+                `${e.item.ref} « ${e.item.title} »`
+              )}
+              {e.stateLabel ? ` (${e.stateLabel})` : ''}
+            </li>
+          ))}
+          {p.decisions.map((d) => (
+            <li key={d.id}>
+              Décision :{' '}
+              {p.onShowDecisions ? (
+                <button type="button" className="link-button" onClick={() => p.onShowDecisions!(d.closure)}>
+                  {d.text}
+                </button>
+              ) : (
+                <>
+                  {d.text} ({d.closure ? RELATED_CLOSURE_HINT : RELATED_DECISION_HINT})
+                </>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+/** Section branchée : liens lus sans trace (droit acquis d'abord), décisions lues seulement si une réserve suivie est en jeu. */
+export function RelatedItemsSection({ item, def, projectId, items, onOpenItem, onShowDecisions }: { item: Item; def: MethodDefinition; projectId: string; items: Item[]; onOpenItem?: ((id: string) => void) | undefined; onShowDecisions?: ((closure: boolean) => void) | undefined }) {
+  const links = useQuery(() => callIfAllowed('links.list', { projectId, itemId: item.id, kind: CHAIN_LINK_KIND }, projectId), [projectId, item.id]);
+  const reserveKey = resolveQualityConfig(def).config?.reserves?.typeKey;
+  const involved = !!reserveKey && (item.typeKey === reserveKey || (links.data ?? []).some((l) => items.some((i) => i.typeKey === reserveKey && (i.id === l.fromId || i.id === l.toId) && i.id !== item.id)));
+  const overview = useQuery(() => (involved && def.phases.length > 0 ? callIfAllowed('phases.overview', { projectId }, projectId) : Promise.resolve(null)), [projectId, involved]);
+  // Relance 1 (R3) : `phases.overview` ne rend pas les décisions de clôture ; elles se lisent dans `projects.closureOverview` (même droit lu
+  // sans trace d'abord), avec ou sans étapes.
+  const closure = useQuery(() => (involved ? callIfAllowed('projects.closureOverview', { id: projectId }, projectId) : Promise.resolve(null)), [projectId, involved]);
+  const decisions = [...(overview.data?.decisions ?? []), ...(closure.data?.decisions ?? [])].filter((d, i, all) => all.findIndex((x) => x.id === d.id) === i);
+  const related = relatedOf(item, links.data ?? [], items, def, decisions);
+  return <RelatedItemsView entries={related.entries} decisions={related.decisions} failed={!!links.error} onOpen={onOpenItem} onShowDecisions={onShowDecisions} />;
+}
+
 export type EditorTarget = { mode: 'create'; typeKey: string; preset?: { title?: string; fields?: Record<string, unknown> } } | { mode: 'edit'; itemId: string };
 
 /**
@@ -62,6 +223,7 @@ export function ItemEditor({
   onClose,
   onSaved,
   onOpenItem,
+  onShowDecisions,
 }: {
   target: EditorTarget;
   method: MethodVersionRecord;
@@ -71,6 +233,8 @@ export function ItemEditor({
   onSaved?: (item: Item) => void;
   /** Ouvre la fiche d'un autre objet du projet (ex. la réunion d'origine). */
   onOpenItem?: (id: string) => void;
+  /** Ouvre l'historique des décisions (« Étapes et jalons », ou « Fiche projet » pour une clôture) ; absent : décision nommée, sans lien. */
+  onShowDecisions?: (closure: boolean) => void;
 }) {
   const toast = useToast();
   const existing = useQuery(
@@ -456,7 +620,7 @@ export function ItemEditor({
                         )}
                         {!t.allowed && t.derogable && (
                           <Button size="sm" variant="ghost" disabled={busy} onClick={() => void (saveFirst ? saveThenTransition(t, true) : doTransition(t, undefined, true))}>
-                            Exception justifiée…
+                            {DEROGATE_BUTTON}
                           </Button>
                         )}
                       </div>
@@ -468,12 +632,12 @@ export function ItemEditor({
                     <FormField
                       label={
                         pendingTransition.derogation
-                          ? `Motif de l’exception justifiée (« ${pendingTransition.option.label} »)`
-                          : `Commentaire pour « ${pendingTransition.option.label} »`
+                          ? derogationLabel(pendingTransition.option.label)
+                          : commentLabel(pendingTransition.option.label)
                       }
                       htmlFor="transition-comment"
                       required
-                      hint={pendingTransition.derogation ? 'L’exception justifiée et les conditions non remplies seront tracées dans l’historique.' : undefined}
+                      hint={pendingTransition.derogation ? DEROGATION_HINT : undefined}
                     >
                       <textarea id="transition-comment" rows={2} value={comment} onChange={(e) => setComment(e.target.value)} />
                     </FormField>
@@ -483,7 +647,7 @@ export function ItemEditor({
                       disabled={!comment.trim() || busy}
                       onClick={() => void doTransition(pendingTransition.option, comment.trim(), pendingTransition.derogation)}
                     >
-                      {pendingTransition.derogation ? 'Passer avec une exception justifiée' : 'Confirmer'}
+                      {pendingTransition.derogation ? SUBMIT_DEROGATION : SUBMIT_COMMENT}
                     </Button>
                     <Button size="sm" variant="ghost" onClick={() => setPendingTransition(null)}>
                       Annuler
@@ -496,6 +660,7 @@ export function ItemEditor({
             {type.traits.includes('action') && <ChecklistPanel key={item.id} itemId={item.id} projectId={projectId} deleted={!!item.deletedAt} convert={{ item, def: method.definition, items, onOpenItem }} />}
             <CardReuse item={item} def={method.definition} projectId={projectId} items={items} dirty={dirty} onOpenItem={onOpenItem} />
             <WbsSection item={item} def={method.definition} projectId={projectId} items={items} onOpenItem={onOpenItem} />
+            <RelatedItemsSection key={`related:${item.id}`} item={item} def={method.definition} projectId={projectId} items={items} onOpenItem={onOpenItem} onShowDecisions={onShowDecisions} />
             <CardAutomations key={`${projectId}:${item.id}`} item={item} def={method.definition} projectId={projectId} />
             <StatusRepeatSection key={`status-repeat:${projectId}:${item.id}`} item={item} def={method.definition} projectId={projectId} />
             <CardComments itemId={item.id} projectId={projectId} deleted={!!item.deletedAt} />
@@ -532,18 +697,7 @@ export function ItemEditor({
                     {item.origin.modified && ' — modifiée avant validation'}
                   </>
                 )}
-                {item.origin.kind === 'import' && (
-                  <>
-                    <br />
-                    Importée depuis {item.origin.sourceLabel}
-                  </>
-                )}
-                {item.origin.kind === 'connector' && (
-                  <>
-                    <br />
-                    Issue d’une synchronisation de connecteur : {item.origin.sourceLabel}
-                  </>
-                )}
+                {(item.origin.kind === 'import' || item.origin.kind === 'connector') && <TakenFrom item={item} projectId={projectId} />}
               </p>
               <Badge title="Référence stable, identique dans toutes les vues">{item.ref}</Badge>
             </section>

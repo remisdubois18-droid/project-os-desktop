@@ -98,7 +98,7 @@ export function columnLetters(index: number): string {
   return s;
 }
 
-function columnOfRef(ref: string): number | null {
+export function columnOfRef(ref: string): number | null {
   const m = /^([A-Z]{1,3})\d*$/.exec(ref.toUpperCase());
   if (!m) return null;
   let n = 0;
@@ -299,7 +299,7 @@ export function editSheetXml(sheetXml: string, edits: XlsxSheetEdits, ctx: XlsxS
 }
 
 /** Plage `A1:C3` (ou cellule `B2`) d'une feuille, `null` si illisible. */
-function parseRange(ref: string): { r1: number; c1: number; r2: number; c2: number } | null {
+export function parseRange(ref: string): { r1: number; c1: number; r2: number; c2: number } | null {
   const m = /^\$?([A-Z]{1,3})\$?(\d+)(?::\$?([A-Z]{1,3})\$?(\d+))?$/.exec(ref.toUpperCase());
   if (!m) return null;
   const c1 = columnOfRef(m[1]!);

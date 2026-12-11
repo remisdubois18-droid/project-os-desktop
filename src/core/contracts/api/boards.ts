@@ -39,6 +39,11 @@
  *   un modèle ne se supprime pas et ne se modifie pas), `board.getTemplates` (lecture entière du projet exigée ; lecture défensive).
  *   Aucune de ces méthodes ne change une carte, une étape ou un nombre du projet (D-66). L'enregistrement rend `{ id }`, l'archivage et la
  *   restauration `{ changed }` : jamais un état du projet (un compte à écriture limitée n'apprend rien des autres modèles).
+ * - l3-6 (D-293 Q28, ajout seul) : le chef de projet choisit, pour son projet, si déplacer une carte change son statut. Table répliquée
+ *   `board_status_choice` (portée projet, une ligne par projet ; absence = pas encore répondu, tableau libre, D-66). `board.setStatusChoice`
+ *   pose une valeur absolue ; `BoardState.statusChoice` (le choix du projet) et `BoardState.statusColumns` (colonnes de départ existantes
+ *   de la vue, archivées comprises) ne sont rendus que pour un tableau à statuts communs. Le dépôt lui-même passe par `items.transition`
+ *   (mêmes droits et conditions que la fiche) : le tableau ne calcule rien au rejeu ; l'affichage dérive de `core/domain/board-status.ts`.
  */
 import { z } from 'zod';
 import { BOARD_CREATE_MAX, BOARD_LABEL_CONTROL, BOARD_LABEL_CONTROL_MESSAGE, BOARD_LABEL_MAX, BOARD_REMOVE_MAX_CARDS } from '../../domain/board';
@@ -125,6 +130,23 @@ export interface BoardState {
   display: BoardDisplayRecord[];
   /** Limites de cartes des colonnes de ce tableau (D2a), dans l'ordre des clés ; toujours rendu par `board.get`, vide sans limite. */
   limits?: BoardLimitRecord[];
+  /** l3-6 : choix du chef de projet pour ce projet ; `null` : pas encore répondu. Absent : tableau sans statuts communs. */
+  statusChoice?: BoardStatusChoice | null;
+  /** l3-6 : colonnes de départ existantes de la vue (archivées comprises), même en « Non ». Absent : tableau sans statuts communs. */
+  statusColumns?: BoardStatusColumnRecord[];
+}
+
+/** l3-6 (D-293 Q28) : choix « déplacer une carte change son statut », valeur du projet. */
+export interface BoardStatusChoice {
+  followsStatus: boolean;
+  setAt: string;
+  setBy: string;
+}
+
+/** l3-6 : une colonne de départ existante du tableau et le statut qu'elle porte. */
+export interface BoardStatusColumnRecord {
+  columnId: string;
+  stateKey: string;
 }
 
 const viewKey = z.string().min(1).max(100);
@@ -268,6 +290,8 @@ export const boardParams = {
   /** T5b : archiver ou restaurer un modèle de carte (idempotent ; jamais supprimé). `typeKey` : le type du modèle (celui que l'écran a lu) — le droit se décide sur ce type ; il doit être celui du modèle, sinon l'opération est refusée. */
   'board.archiveTemplate': z.strictObject({ projectId: idSchema, id: replayIdSchema, typeKey: z.string().min(1).max(100) }),
   'board.restoreTemplate': z.strictObject({ projectId: idSchema, id: replayIdSchema, typeKey: z.string().min(1).max(100) }),
+  /** l3-6 (D-293 Q28) : le chef de projet choisit si déplacer une carte change son statut (valeur absolue, par projet). */
+  'board.setStatusChoice': z.strictObject({ projectId: idSchema, followsStatus: z.boolean() }),
 };
 
 /** Un modèle de carte tel que l'écran le lit (T5b) : texte nettoyé et borné ; `usable: false` : illisible (champs forgés ou hors bornes), seul le titre est montré. */
@@ -323,6 +347,7 @@ export interface BoardResults {
   'board.saveTemplate': { id: string };
   'board.archiveTemplate': { changed: boolean };
   'board.restoreTemplate': { changed: boolean };
+  'board.setStatusChoice': { projectId: string; statusChoice: BoardStatusChoice };
 }
 
 export type BoardApi = ModuleApi<typeof boardParams, BoardResults>;

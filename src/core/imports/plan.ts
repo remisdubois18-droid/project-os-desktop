@@ -25,6 +25,16 @@ import { formatCount, type CsvTable } from './csv';
 import { importTargets, statePath, suggestMapping } from './mapping';
 import { isAmbiguousSlashDate, parseDate } from '../domain/values';
 import { hierarchyOf, OUTLINE_LEVEL_HEADER, readOutlineLevel } from './hierarchy';
+import { TOOL_PROFILES } from './profiles';
+
+/**
+ * Nom court de l'outil d'un profil (« GLPI », « Redmine », « monday.com ») pour la provenance d'un élément importé (S35-a,
+ * mandat D-288 x-c-connecteurs) : le libellé du profil sans sa précision entre parenthèses ; `undefined` sans profil connu.
+ */
+export function toolNameOf(source: string | null | undefined): string | undefined {
+  const profile = source ? TOOL_PROFILES.find((p) => p.key === source) : undefined;
+  return profile ? profile.label.split(' (')[0]!.trim() : undefined;
+}
 
 export interface PlanInput {
   table: CsvTable;
@@ -36,6 +46,11 @@ export interface PlanInput {
   currentPhase: string | null;
   settings: ImportSettings;
   fileName: string;
+  /**
+   * Numéros retenus par les lots précédents (S28, mandat D-288 x-c-connecteurs) : élément, numéro de ticket et outil d'une
+   * ligne déjà appliquée, y compris rapprochée par son titre. Ils rapprochent comme la clé externe de la provenance.
+   */
+  retainedKeys?: readonly { itemId: string; key: string; source: string | null }[];
 }
 
 /** Ligne planifiée : aperçu + ce que l'exécution doit écrire. */
@@ -180,15 +195,22 @@ export function buildPlan(input: PlanInput): Plan {
   }
   // Clé externe (D-41) : seuls les objets de ce type, déjà lus par le compte (`existing`), qui en portent une. Une clé
   // d'un autre outil (profil différent, quand les deux sont connus) ne rapproche rien.
+  // Numéros connus de chaque élément (S28) : celui de sa provenance, puis ceux retenus par les lots précédents ; un numéro
+  // d'un autre outil (profil différent, quand les deux sont connus) ne compte pas.
+  const sameTool = (source: string | null | undefined) => !(settings.externalSource && source && source !== settings.externalSource);
+  const keysOf = new Map<string, Set<string>>();
+  const addKey = (itemId: string, key: string) => keysOf.set(itemId, (keysOf.get(itemId) ?? new Set()).add(normalizeKey(key)));
+  for (const it of typeItems) if (it.origin.kind === 'import' && it.origin.externalKey && sameTool(it.origin.externalSource)) addKey(it.id, it.origin.externalKey);
+  const typeIds = new Set(typeItems.map((i) => i.id));
+  for (const r of input.retainedKeys ?? []) if (typeIds.has(r.itemId) && sameTool(r.source)) addKey(r.itemId, r.key);
   const byExternal = new Map<string, Item[]>();
   for (const it of typeItems) {
-    if (it.origin.kind !== 'import' || !it.origin.externalKey) continue;
-    if (settings.externalSource && it.origin.externalSource && it.origin.externalSource !== settings.externalSource) continue;
-    const k = normalizeKey(it.origin.externalKey);
-    byExternal.set(k, [...(byExternal.get(k) ?? []), it]);
+    for (const k of keysOf.get(it.id) ?? []) byExternal.set(k, [...(byExternal.get(k) ?? []), it]);
   }
-  const hasOtherKey = (it: Item, key: string): boolean =>
-    it.origin.kind === 'import' && !!it.origin.externalKey && normalizeKey(it.origin.externalKey) !== normalizeKey(key) && !(settings.externalSource && it.origin.externalSource && it.origin.externalSource !== settings.externalSource);
+  const hasOtherKey = (it: Item, key: string): boolean => {
+    const known = keysOf.get(it.id);
+    return !!known && known.size > 0 && !known.has(normalizeKey(key));
+  };
   const lookupRef = (ref: string) => {
     const it = byRef.get(ref.trim().toUpperCase());
     return it ? { id: it.id, typeKey: it.typeKey } : null;
@@ -484,4 +506,129 @@ export function countStatuses(rows: { status: ImportRowPreview['status'] }[]): R
 export function toPreviewRow(r: PlannedRow): ImportRowPreview {
   const { titleValue: _t, patch: _p, statePath: _s, phaseValue: _ph, sourceLabel: _l, externalKey: _k, externalSource: _o, parentIndex: _pi, ...preview } = r;
   return preview;
+}
+
+/* ------------------------------------------------------------------------------------------------------------------------
+ * S06 (tranche s06-versions, mandat D-288) : versions d'un même document dans un dossier importé. Règle pure, seule de son
+ * espèce : l'examen du dossier (`imports.scanDocuments`) la joue pour proposer les groupes, l'écran du plan d'import la rejoue
+ * sur l'ordre que Claire corrige (`versionOrderNotes`). Aucune fusion silencieuse : deux fichiers ne sont proposés comme
+ * versions d'un même document que s'ils portent le même nom, une fois la marque de version retirée, et la même extension ; le
+ * plan les montre, et Claire peut corriger l'ordre ou séparer.
+ * ---------------------------------------------------------------------------------------------------------------------- */
+
+/** Fichier vu par la règle : nom (avec extension) et date de modification (ISO). */
+export interface VersionFile {
+  fileName: string;
+  modifiedAt: string;
+}
+
+/** Groupe proposé : titre du document, fichiers dans l'ordre des versions, remarques (conflit de date, nom ambigu). */
+export interface VersionGroup {
+  title: string;
+  files: string[];
+  notes: string[];
+}
+
+/** Marque lue en fin de nom : nom commun, numéro (parties d'un « v1.2 »), ou version finale. */
+export interface VersionMarker {
+  base: string;
+  rank: number[];
+  final: boolean;
+}
+
+const SEPARATOR = String.raw`[\s_.\-–—]+`;
+const NUMBERED = new RegExp(String.raw`^(.*?)${SEPARATOR}[([]?(?:v|ver|version)\s*(\d{1,4}(?:[.,_]\d{1,4})*)[)\]]?$`, 'iu');
+const FINAL = new RegExp(String.raw`^(.*?)${SEPARATOR}[([]?(?:finale?|d[ée]finitif|d[ée]finitive|vf)[)\]]?$`, 'iu');
+
+/** Marque de version d'un nom de fichier sans extension ; `null` sans marque, ou si rien ne reste devant elle. */
+export function versionMarker(stem: string): VersionMarker | null {
+  const name = stem.trim();
+  const numbered = NUMBERED.exec(name);
+  if (numbered && numbered[1]!.trim()) return { base: numbered[1]!.trim(), rank: numbered[2]!.split(/[.,_]/).map(Number), final: false };
+  const final = FINAL.exec(name);
+  if (final && final[1]!.trim()) return { base: final[1]!.trim(), rank: [], final: true };
+  return null;
+}
+
+function splitName(fileName: string): { stem: string; extension: string } {
+  const dot = fileName.lastIndexOf('.');
+  return dot > 0 ? { stem: fileName.slice(0, dot), extension: fileName.slice(dot).toLowerCase() } : { stem: fileName, extension: '' };
+}
+
+/** Rang d'un fichier : sans marque (0) < numéroté (1, puis le numéro) < final (2). */
+function rankOf(marker: VersionMarker | null): [number, number[]] {
+  return marker === null ? [0, []] : marker.final ? [2, []] : [1, marker.rank];
+}
+
+function compareRanks(a: [number, number[]], b: [number, number[]]): number {
+  if (a[0] !== b[0]) return a[0] - b[0];
+  for (let i = 0; i < Math.max(a[1].length, b[1].length); i++) {
+    const d = (a[1][i] ?? 0) - (b[1][i] ?? 0);
+    if (d !== 0) return d;
+  }
+  return 0;
+}
+
+const sameRank = (a: [number, number[]], b: [number, number[]]) => compareRanks(a, b) === 0;
+const pad = (n: number) => String(n).padStart(2, '0');
+
+/** Date et heure du poste, « JJ/MM/AAAA à HH:MM ». */
+function when(iso: string): string {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? iso : `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} à ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+/**
+ * Remarques sur un ordre de versions (proposé ou corrigé) : fichier plus ancien qu'une version qui le précède (conflit de date),
+ * fichier sans marque, fichiers de même marque. Ne change rien à l'ordre.
+ */
+export function versionOrderNotes(ordered: readonly VersionFile[]): string[] {
+  const notes: string[] = [];
+  const ranks = ordered.map((f) => rankOf(versionMarker(splitName(f.fileName).stem)));
+  ordered.forEach((f, i) => {
+    if (ranks[i]![0] === 0) notes.push(`« ${f.fileName} » ne porte pas de numéro de version : vérifiez sa place dans l’ordre des versions.`);
+  });
+  const told = new Set<number>();
+  ranks.forEach((r, i) => {
+    if (r[0] === 0 || told.has(i)) return;
+    const same = ranks.map((x, j) => (j !== i && sameRank(x, r) ? j : -1)).filter((j) => j > i);
+    if (same.length === 0) return;
+    [i, ...same].forEach((j) => told.add(j));
+    const names = [i, ...same].map((j) => `« ${ordered[j]!.fileName} »`);
+    notes.push(`${names.slice(0, -1).join(', ')} et ${names[names.length - 1]} portent la même marque de version : rangés d’après la date du fichier, vérifiez l’ordre des versions.`);
+  });
+  let latest: VersionFile | null = null;
+  for (const f of ordered) {
+    if (latest && f.modifiedAt < latest.modifiedAt) {
+      notes.push(`« ${f.fileName} » (modifié le ${when(f.modifiedAt)}) est plus ancien que « ${latest.fileName} » (modifié le ${when(latest.modifiedAt)}) : vérifiez l’ordre des versions.`);
+    }
+    if (!latest || f.modifiedAt > latest.modifiedAt) latest = f;
+  }
+  return notes;
+}
+
+/**
+ * Groupes de versions d'un dossier : fichiers de même nom commun (sans casse ni accents) et de même extension, dont au moins un
+ * porte une marque de version, deux fichiers au moins. Ordre : marque (sans marque, puis numéros, puis finale), puis date du
+ * fichier, puis nom. Titre proposé : nom commun du premier fichier. Groupes rangés par titre.
+ */
+export function groupDocumentVersions(files: readonly VersionFile[]): VersionGroup[] {
+  const byKey = new Map<string, { file: VersionFile; marker: VersionMarker | null; base: string }[]>();
+  for (const file of files) {
+    const { stem, extension } = splitName(file.fileName);
+    const marker = versionMarker(stem);
+    const base = marker?.base ?? stem.trim();
+    const key = `${normalizeLabel(base)}\u0000${extension}`;
+    byKey.set(key, [...(byKey.get(key) ?? []), { file, marker, base }]);
+  }
+  const groups: VersionGroup[] = [];
+  for (const members of byKey.values()) {
+    if (members.length < 2 || members.every((m) => m.marker === null)) continue;
+    const sorted = [...members].sort(
+      (a, b) => compareRanks(rankOf(a.marker), rankOf(b.marker)) || (a.file.modifiedAt < b.file.modifiedAt ? -1 : a.file.modifiedAt > b.file.modifiedAt ? 1 : 0) || a.file.fileName.localeCompare(b.file.fileName, 'fr'),
+    );
+    const ordered = sorted.map((m) => m.file);
+    groups.push({ title: sorted[0]!.base, files: ordered.map((f) => f.fileName), notes: versionOrderNotes(ordered) });
+  }
+  return groups.sort((a, b) => a.title.localeCompare(b.title, 'fr'));
 }

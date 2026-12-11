@@ -10,9 +10,19 @@
  * Fin : page vide, absence de suivant, jeton ou adresse déjà vus (une source qui reboucle s'arrête). Borne : 50 pages ;
  * au-delà, motif rendu (liste incomplète : rien n'est conclu). Drapeau `fullPageIsNotEnd` du descripteur (CONN-JT2) : une
  * page qui atteint `pageSize` sans suivant est un motif (lecture peut-être incomplète), jamais une fin.
+ *
+ * CF-FINALISATION E7-0 (note de conception de T7, § 4.4, faits corrigés de sa relecture) : deux genres lus par l'en-tête
+ * `Content-Range` (`<début>-<fin>/<total>`), où la **fenêtre est demandée par le moteur** et toujours envoyée, dès la
+ * première page (`firstPageUrl`) : `range-param` (`range=<début>-<fin>`) et `start-limit` (`start=<début>&limit=<taille>`).
+ * Seul le **total** de l'en-tête décide de la suite (la fin de l'en-tête peut être calculée sur la limite : `0-99/99` est
+ * lisible) ; le début rendu doit être celui demandé. Suivante si `début + pageSize < total` (jamais un début au-delà du
+ * total) ; en-tête absent, illisible ou incohérent avec des enregistrements : motif, jamais « fin » ; total au-delà de
+ * `CONNECTOR_MAX_ROWS` : motif dès la première page. Le statut **206** (réponse partielle, dernière page comprise) vaut 200
+ * pour ces genres seulement (`acceptsPartialContent`). `MAX_PAGES` et l'anti-rebouclage s'appliquent tels quels.
  */
+import { CONNECTOR_MAX_ROWS } from '../contracts/api/connectors';
 import { formatCount } from '../imports/csv';
-import { pointerGet, type DescriptorPagination } from './descriptor';
+import { CONTENT_RANGE_KINDS, pointerGet, type DescriptorPagination } from './descriptor';
 
 export const MAX_PAGES = 50;
 
@@ -67,6 +77,71 @@ function totalOf(v: unknown): number | null {
   return null;
 }
 
+/** Genre lu par `Content-Range` (fenêtre posée par le moteur). */
+const isContentRange = (p: Pick<DescriptorPagination, 'kind'>) => (CONTENT_RANGE_KINDS as readonly string[]).includes(p.kind);
+
+/** Le statut 206 (réponse partielle) vaut 200 pour ce genre de pagination : les deux genres `Content-Range` seulement. */
+export function acceptsPartialContent(p: DescriptorPagination): boolean {
+  return isContentRange(p);
+}
+
+/** Adresse d'une fenêtre (`range-param`, `start-limit`) commençant à `start` ; tout autre paramètre de l'adresse est gardé. */
+function windowUrl(p: DescriptorPagination, url: string, start: number): string {
+  const u = new URL(url);
+  if (p.kind === 'range-param') u.searchParams.set('range', `${start}-${start + p.pageSize - 1}`);
+  else {
+    u.searchParams.set('start', String(start));
+    u.searchParams.set('limit', String(p.pageSize));
+  }
+  return u.toString();
+}
+
+/**
+ * Adresse de la première page : pour un genre `Content-Range`, la fenêtre `0` est **toujours** posée (sans elle, l'outil
+ * appliquerait sa propre taille de page, par exemple une préférence de la personne) ; tout autre genre : adresse inchangée.
+ */
+export function firstPageUrl(p: DescriptorPagination, url: string): string {
+  return isContentRange(p) ? windowUrl(p, url, 0) : url;
+}
+
+/** Début de la fenêtre demandée, relu dans l'adresse de la page ; `null` si absent ou illisible. */
+function requestedStart(p: DescriptorPagination, url: string): number | null {
+  const q = new URL(url).searchParams;
+  if (p.kind === 'range-param') {
+    const m = /^(\d{1,15})-(\d{1,15})$/.exec(q.get('range') ?? '');
+    return m ? Number(m[1]) : null;
+  }
+  const v = q.get('start') ?? '';
+  return /^\d{1,15}$/.test(v) ? Number(v) : null;
+}
+
+/**
+ * En-tête `Content-Range` d'une liste : `<début>-<fin>/<total>` en entiers décimaux (15 chiffres au plus, sans zéro de tête
+ * superflu), début ≤ fin ; ou `0--1/0` (liste vide). Toute autre forme (unité, `*`, nombre négatif ou décimal) : `null`.
+ */
+export function parseContentRange(header: string | null): { start: number; end: number; total: number } | null {
+  if (header === null) return null;
+  const h = header.trim();
+  if (h === '0--1/0') return { start: 0, end: -1, total: 0 };
+  const m = /^(0|[1-9]\d{0,14})-(0|[1-9]\d{0,14})\/(0|[1-9]\d{0,14})$/.exec(h);
+  if (!m) return null;
+  const [start, end, total] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  return start <= end ? { start, end, total } : null;
+}
+
+/** Page suivante d'un genre `Content-Range` (appelée avec au moins un enregistrement). */
+function contentRangeNext(p: DescriptorPagination, page: PageView): { next: string | null; token: string | null } | { problem: string } {
+  const start = requestedStart(p, page.url);
+  if (start === null) return { problem: 'Fenêtre de la page lue illisible dans son adresse : lecture arrêtée, rien n’est conclu ni écrit.' };
+  const cr = parseContentRange(page.headers.get('content-range'));
+  if (cr === null) return { problem: 'En-tête « Content-Range » absent ou illisible dans la réponse de la source : lecture arrêtée, rien n’est conclu ni écrit.' };
+  if (cr.start !== start || cr.start >= cr.total) return { problem: 'En-tête « Content-Range » incohérent avec la page demandée : lecture arrêtée, rien n’est conclu ni écrit.' };
+  if (cr.total > CONNECTOR_MAX_ROWS) return { problem: `La source annonce ${formatCount(cr.total)} enregistrements : la limite est de ${formatCount(CONNECTOR_MAX_ROWS)}. Lecture arrêtée, rien n’est conclu ni écrit.` };
+  const following = start + p.pageSize;
+  if (following >= cr.total) return { next: null, token: null };
+  return { next: windowUrl(p, page.url, following), token: String(following) };
+}
+
 const lastSegment = (ptr: string) => (ptr.split('/').pop() ?? 'cursor').replace(/~1/g, '/').replace(/~0/g, '~');
 
 /** Page suivante, fin, ou motif (borne de pages, total illisible). */
@@ -110,6 +185,14 @@ export function nextPage(p: DescriptorPagination, page: PageView, state: PagingS
     case 'odata-next-link': {
       const v = pointerGet(page.body, p.nextLinkPointer ?? '/@odata.nextLink');
       if (typeof v === 'string' && v !== '') next = new URL(v, page.url).toString();
+      break;
+    }
+    case 'range-param':
+    case 'start-limit': {
+      const r = contentRangeNext(p, page);
+      if ('problem' in r) return { kind: 'problem', reason: r.problem };
+      next = r.next;
+      token = r.token;
       break;
     }
   }

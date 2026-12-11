@@ -1,0 +1,560 @@
+{
+  "cle": "pret.safe",
+  "version": "1.3.0",
+  "nom": "Équipes d’équipes agiles (inspirée de SAFe®)",
+  "origine": "library",
+  "pur": {
+    "empreinte": "6ef7aa9871e498a9aaf282b0e6fcc0605d2f54219ae96e8a890af9875ce273d9",
+    "validation": {
+      "ok": true,
+      "problemes": []
+    },
+    "simulation": [
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[7]",
+        "message": "Les éléments de type « Risque » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[8]",
+        "message": "Les éléments de type « Ligne budgétaire » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[11]",
+        "message": "Les éléments de type « Réserve » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      }
+    ],
+    "comptes": {
+      "typesObjet": 12,
+      "workflows": 10,
+      "etapes": 3,
+      "vues": 14,
+      "champsProjet": 8,
+      "reglesDeType": 3,
+      "rolesProjet": 3,
+      "prerequisEtapes": 5,
+      "prerequisCloture": 3
+    },
+    "etapes": [
+      {
+        "position": 0,
+        "key": "preparation",
+        "label": "Préparation des équipes",
+        "livrablesAttendus": [
+          "document",
+          "fonctionnalite"
+        ],
+        "dureeIndicativeJours": 10,
+        "roleResponsable": "coordination",
+        "jalon": {
+          "label": "Équipes prêtes à démarrer",
+          "derogable": true,
+          "deciderRole": "produit",
+          "prerequis": [
+            {
+              "kind": "project",
+              "message": "L’objectif commun est écrit.",
+              "conditionCanonique": "{\"field\":\"objectif\",\"op\":\"filled\"}"
+            },
+            {
+              "kind": "project",
+              "message": "Le responsable de la coordination est nommé.",
+              "conditionCanonique": "{\"field\":\"responsable_coordination\",\"op\":\"filled\"}"
+            },
+            {
+              "kind": "min_items",
+              "typeKeys": [
+                "fonctionnalite"
+              ],
+              "scope": "project",
+              "min": 1,
+              "message": "Au moins une fonctionnalité est notée dans la liste.",
+              "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"todo\",\"active\",\"done\"]}"
+            }
+          ]
+        },
+        "evaluationProjetVide": [
+          {
+            "message": "L’objectif commun est écrit.",
+            "ok": false,
+            "detail": "Le champ « Objectif commun des équipes » doit être renseigné.",
+            "failing": []
+          },
+          {
+            "message": "Le responsable de la coordination est nommé.",
+            "ok": false,
+            "detail": "Le champ « Responsable de la coordination » doit être renseigné.",
+            "failing": []
+          },
+          {
+            "message": "Au moins une fonctionnalité est notée dans la liste.",
+            "ok": false,
+            "detail": "0 élément pour 1 attendu.",
+            "failing": []
+          }
+        ],
+        "dateSuggereeProjetCreeLe": {
+          "creation": "2026-01-05",
+          "suggestedEnd": "2026-01-15",
+          "suggestionBasis": "10 jours après la création du projet (05/01/2026)"
+        }
+      },
+      {
+        "position": 1,
+        "key": "cycles",
+        "label": "Cycles de livraison",
+        "livrablesAttendus": [
+          "cycle",
+          "iteration",
+          "histoire",
+          "dependance",
+          "tache",
+          "document"
+        ],
+        "dureeIndicativeJours": null,
+        "roleResponsable": "equipes",
+        "jalon": {
+          "label": "Livraisons des cycles faites",
+          "derogable": true,
+          "deciderRole": "produit",
+          "prerequis": [
+            {
+              "kind": "all_items",
+              "typeKeys": [
+                "cycle"
+              ],
+              "scope": "project",
+              "message": "Aucun cycle ne reste en cours ou planifié.",
+              "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
+            },
+            {
+              "kind": "all_items",
+              "typeKeys": [
+                "iteration"
+              ],
+              "scope": "project",
+              "message": "Aucune itération ne reste en cours ou planifiée.",
+              "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
+            }
+          ]
+        },
+        "evaluationProjetVide": [
+          {
+            "message": "Aucun cycle ne reste en cours ou planifié.",
+            "ok": true,
+            "detail": "Aucun élément concerné.",
+            "failing": []
+          },
+          {
+            "message": "Aucune itération ne reste en cours ou planifiée.",
+            "ok": true,
+            "detail": "Aucun élément concerné.",
+            "failing": []
+          }
+        ],
+        "dateSuggereeProjetCreeLe": {
+          "creation": "2026-01-05",
+          "suggestedEnd": null,
+          "suggestionBasis": null
+        }
+      },
+      {
+        "position": 2,
+        "key": "bilan",
+        "label": "Bilan et clôture",
+        "livrablesAttendus": [
+          "document"
+        ],
+        "dureeIndicativeJours": 10,
+        "roleResponsable": "coordination",
+        "jalon": {
+          "label": "Bilan fait",
+          "derogable": null,
+          "deciderRole": "produit",
+          "prerequis": []
+        },
+        "evaluationProjetVide": [],
+        "dateSuggereeProjetCreeLe": {
+          "creation": "2026-01-05",
+          "suggestedEnd": null,
+          "suggestionBasis": null
+        }
+      }
+    ],
+    "cloture": {
+      "jalon": {
+        "label": null,
+        "derogable": true,
+        "deciderRole": "produit",
+        "prerequis": [
+          {
+            "kind": "all_items",
+            "typeKeys": [
+              "tache"
+            ],
+            "scope": "project",
+            "message": "Aucune tâche ne reste ouverte.",
+            "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
+          },
+          {
+            "kind": "all_items",
+            "typeKeys": [
+              "dependance"
+            ],
+            "scope": "project",
+            "message": "Aucune dépendance entre équipes ne reste ouverte.",
+            "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
+          },
+          {
+            "kind": "all_items",
+            "typeKeys": [
+              "decision"
+            ],
+            "scope": "project",
+            "message": "Aucune décision ne reste à instruire.",
+            "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
+          }
+        ]
+      },
+      "evaluationProjetVide": [
+        {
+          "message": "Aucune tâche ne reste ouverte.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "failing": []
+        },
+        {
+          "message": "Aucune dépendance entre équipes ne reste ouverte.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "failing": []
+        },
+        {
+          "message": "Aucune décision ne reste à instruire.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "failing": []
+        }
+      ]
+    },
+    "livrables": [
+      "fonctionnalite"
+    ],
+    "documents": [
+      "document"
+    ],
+    "reunions": {
+      "types": [
+        "reunion"
+      ],
+      "configuration": {
+        "config": {
+          "meetingTypes": [
+            {
+              "key": "planification_commune",
+              "label": "Planification commune",
+              "description": "Exemple : toutes les équipes présentent leur plan du cycle. À adapter librement.",
+              "sections": [
+                {
+                  "key": "participants",
+                  "kind": "participants",
+                  "title": "Participants"
+                },
+                {
+                  "key": "plans",
+                  "kind": "facts",
+                  "title": "Plans des équipes"
+                },
+                {
+                  "key": "valide",
+                  "kind": "validated",
+                  "title": "Décisions validées"
+                },
+                {
+                  "key": "en_attente",
+                  "kind": "pending",
+                  "title": "Propositions en attente"
+                }
+              ],
+              "agenda": [
+                "Objectifs du cycle",
+                "Plan de chaque équipe",
+                "Dépendances",
+                "Risques"
+              ]
+            },
+            {
+              "key": "synchronisation",
+              "label": "Synchronisation des équipes",
+              "description": "Exemple : faire le point entre équipes, court et régulier. À adapter librement.",
+              "sections": [
+                {
+                  "key": "participants",
+                  "kind": "participants",
+                  "title": "Participants"
+                },
+                {
+                  "key": "faits",
+                  "kind": "facts",
+                  "title": "Constats"
+                },
+                {
+                  "key": "valide",
+                  "kind": "validated",
+                  "title": "Décisions validées"
+                },
+                {
+                  "key": "en_attente",
+                  "kind": "pending",
+                  "title": "Propositions en attente"
+                }
+              ],
+              "agenda": [
+                "Avancement de chaque équipe",
+                "Dépendances",
+                "Blocages"
+              ]
+            },
+            {
+              "key": "planification_iteration",
+              "label": "Planification d’itération",
+              "description": "Exemple : une équipe choisit ce qui entre dans son itération. À adapter librement.",
+              "sections": [
+                {
+                  "key": "participants",
+                  "kind": "participants",
+                  "title": "Participants"
+                },
+                {
+                  "key": "objectif",
+                  "kind": "facts",
+                  "title": "Objectif et histoires"
+                },
+                {
+                  "key": "valide",
+                  "kind": "validated",
+                  "title": "Tâches et décisions validées"
+                },
+                {
+                  "key": "en_attente",
+                  "kind": "pending",
+                  "title": "Propositions en attente"
+                }
+              ],
+              "agenda": [
+                "Objectif",
+                "Histoires retenues",
+                "Tâches"
+              ]
+            },
+            {
+              "key": "demonstration_commune",
+              "label": "Démonstration commune",
+              "description": "Exemple : toutes les équipes montrent ensemble le résultat du cycle. À adapter librement.",
+              "sections": [
+                {
+                  "key": "participants",
+                  "kind": "participants",
+                  "title": "Participants"
+                },
+                {
+                  "key": "retours",
+                  "kind": "facts",
+                  "title": "Retours"
+                },
+                {
+                  "key": "valide",
+                  "kind": "validated",
+                  "title": "Décisions validées"
+                },
+                {
+                  "key": "en_attente",
+                  "kind": "pending",
+                  "title": "Propositions en attente"
+                }
+              ],
+              "agenda": [
+                "Démonstration",
+                "Retours",
+                "Prochain cycle"
+              ]
+            },
+            {
+              "key": "amelioration",
+              "label": "Atelier d’amélioration",
+              "description": "Exemple : décider ensemble de ce que l’on change au prochain cycle. À adapter librement.",
+              "sections": [
+                {
+                  "key": "participants",
+                  "kind": "participants",
+                  "title": "Participants"
+                },
+                {
+                  "key": "constats",
+                  "kind": "facts",
+                  "title": "Constats"
+                },
+                {
+                  "key": "valide",
+                  "kind": "validated",
+                  "title": "Améliorations retenues"
+                }
+              ],
+              "agenda": [
+                "Ce qui a bien marché",
+                "Ce qui peut s’améliorer",
+                "Améliorations retenues"
+              ]
+            }
+          ]
+        },
+        "source": "method",
+        "issues": []
+      }
+    },
+    "elementsDeDepart": {
+      "nombre": 5,
+      "elements": [
+        {
+          "key": "objectifs",
+          "typeKey": "document",
+          "title": "Écrire les objectifs communs des équipes",
+          "phase": "preparation",
+          "fields": {
+            "nature": "objectifs"
+          }
+        },
+        {
+          "key": "premiere_fonctionnalite",
+          "typeKey": "fonctionnalite",
+          "title": "Première fonctionnalité (à réécrire)",
+          "phase": "preparation",
+          "fields": {
+            "description": "Service rendu aux utilisateurs."
+          },
+          "checked": false
+        },
+        {
+          "key": "plan_commun",
+          "typeKey": "document",
+          "title": "Écrire le plan commun du premier cycle",
+          "phase": "cycles",
+          "fields": {
+            "nature": "plan_commun"
+          }
+        },
+        {
+          "key": "premier_cycle",
+          "typeKey": "cycle",
+          "title": "Premier cycle",
+          "phase": "cycles"
+        },
+        {
+          "key": "planification",
+          "typeKey": "reunion",
+          "title": "Planification commune du premier cycle",
+          "meetingType": "planification_commune"
+        }
+      ],
+      "problemesPublication": []
+    },
+    "champsCriticite": [
+      "projet.criticite",
+      "risque.criticite"
+    ]
+  },
+  "projet": {
+    "etapes": [
+      {
+        "key": "preparation",
+        "label": "Préparation des équipes",
+        "statut": "active"
+      },
+      {
+        "key": "cycles",
+        "label": "Cycles de livraison",
+        "statut": "pending"
+      },
+      {
+        "key": "bilan",
+        "label": "Bilan et clôture",
+        "statut": "pending"
+      }
+    ],
+    "courante": "preparation",
+    "jalonCourant": "Équipes prêtes à démarrer",
+    "verificationsCourantes": [
+      {
+        "message": "L’objectif commun est écrit.",
+        "ok": false,
+        "detail": "Le champ « Objectif commun des équipes » doit être renseigné.",
+        "enDefaut": 0
+      },
+      {
+        "message": "Le responsable de la coordination est nommé.",
+        "ok": false,
+        "detail": "Le champ « Responsable de la coordination » doit être renseigné.",
+        "enDefaut": 0
+      },
+      {
+        "message": "Au moins une fonctionnalité est notée dans la liste.",
+        "ok": false,
+        "detail": "0 élément pour 1 attendu.",
+        "enDefaut": 0
+      },
+      {
+        "message": "Documents obligatoires fournis",
+        "ok": false,
+        "detail": "0 sur 1 fourni. Manquant : « Objectifs communs des équipes ».",
+        "enDefaut": 0
+      }
+    ],
+    "peutValider": false,
+    "derogable": true,
+    "roles": [
+      {
+        "key": "coordination",
+        "label": "Responsable de la coordination"
+      },
+      {
+        "key": "produit",
+        "label": "Responsable produit"
+      },
+      {
+        "key": "equipes",
+        "label": "Équipes"
+      }
+    ],
+    "cloture": {
+      "statut": "active",
+      "etapesToutesPassees": false,
+      "verifications": [
+        {
+          "message": "Aucune tâche ne reste ouverte.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "enDefaut": 0
+        },
+        {
+          "message": "Aucune dépendance entre équipes ne reste ouverte.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "enDefaut": 0
+        },
+        {
+          "message": "Aucune décision ne reste à instruire.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "enDefaut": 0
+        }
+      ],
+      "peutCloturer": false,
+      "derogable": true
+    }
+  }
+}

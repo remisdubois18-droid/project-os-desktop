@@ -14,6 +14,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { writeDocx } from '../fixtures/documents/docx-builder';
 import { NOTE_BINDINGS, noteMethod } from '../fixtures/documents/method';
 import { launch, sandbox } from './app';
+import { archiveInitiale } from './helpers/archive-initiale';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -57,7 +58,7 @@ test('poste neuf : la restauration demande le dossier des documents, refuse un d
       await api(page, 'documents.setFolder', { folderPath: share });
       const g = await api<{ document: { item: { id: string } } }>(page, 'documents.generate', { projectId: project.id, templateId: t.id, title: 'Note' });
       documentId = g.document.item.id;
-      await api(page, 'backup.create', { destination: archive });
+      await archiveInitiale(page, archive);
     } finally {
       await app.close();
     }

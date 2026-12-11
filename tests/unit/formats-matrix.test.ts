@@ -383,7 +383,7 @@ describe('calcul de la matrice (formats:matrice)', () => {
     const rows = buildMatrix();
     for (const key of ['docx', 'dotx', 'odt', 'ott']) {
       const row = rows.find((r) => r.format.key === key && r.module === 'documents')!;
-      expect(FORMAT_OPERATIONS.map((op) => cellLabel(row.cells[op]))).toEqual(['couvert F3', 'couvert F1', 'couvert F3', 'couvert F3']);
+      expect(FORMAT_OPERATIONS.slice(0, 4).map((op) => cellLabel(row.cells[op]))).toEqual(['couvert F3', 'couvert F1', 'couvert F3', 'couvert F3']);
     }
     const cell = (format: string, module: string, op: FormatOperation) => rows.find((r) => r.format.key === format && r.module === module)!.cells[op];
     expect(cellLabel(cell('csv', 'imports', 'import'))).toBe('couvert F2');

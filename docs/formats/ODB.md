@@ -22,6 +22,19 @@ La présence d’un exécutable ne suffit pas : la commande « Réessayer » vé
 ressources, le profil de runtime et relit les deux témoins embarqués. Chaque moteur
 doit conserver leurs valeurs exactes et refuser une vraie insertion en lecture
 seule. Sans isolation opérationnelle, aucun repli ne lance LibreOffice directement.
+Hors Debian 13 amd64 (Windows, macOS, autre Linux), l'état est `unsupported` : l'écran d'import ne montre
+aucun bouton « Réessayer » et dit la conduite, en mots simples : ouvrir la base dans LibreOffice Base, copier la
+table dans Calc, l'enregistrer en XLSX ou CSV, puis l'importer (même principe que le refus des `.ods`). Choisir
+un `.odb` y est refusé avec ce même message, sans écriture. Aucun lecteur `.odb` sous Windows n'est prévu
+(P2 (a), D-284). Dernière preuve réelle : **5 décembre 2026** (P1 (a), D-284), dans une racine Debian 13.8 amd64
+figée, fabriquée en session cloud depuis `snapshot.debian.org` par `scripts/odb/preuve-debian13.sh` (versions et
+empreintes : `scripts/odb/debian13-versions.txt`), sous un compte non root : intégration réelle 25/25 deux fois,
+`formats:odb:import` prouvée, e2e Electron 2/2 deux fois ; rapport `ODB_PREUVE_2026-12.md`. Elle vaut pour
+LibreOffice 25.2.3 et Bubblewrap 0.12.0 ; ce n'est ni un vrai bureau ni le noyau de Debian. Depuis le 30 novembre
+2026, l'archive de sécurité de Debian 13 porte LibreOffice 26.8, que le lecteur refuse (« version non qualifiée ») :
+sur un Debian 13 tenu à jour, l'import `.odb` serait donc indisponible (déduit du code, non exécuté) tant que 26.8 n'est pas qualifiée (question
+ouverte, rapport § 6.1).
+
 Les diagnostics distinguent plateforme, composant manquant/incomplet, isolation
 indisponible, source refusée et limites atteintes.
 
@@ -140,9 +153,11 @@ qualifié** (`debian13-amd64-base25.2-v1`), celui sur lequel l’inventaire a é
 l’essai d’intégration (hypothèse, non éprouvée), sans être qualifié pour autant.
 Hors du harnais, c’est le produit lui-même qui exige Debian 13 : `installedRuntime`
 (`src/backend/modules/imports/odb.ts`) lit `/etc/os-release` et répond, sur tout autre
-hôte, `PLATFORM_UNSUPPORTED` (« Le lecteur ODB est qualifié uniquement pour Debian 13
-amd64. »). Constaté en exécution le 17 octobre sur l’hôte Ubuntu de la session cloud
-(`createOdbReader().status(true)`, composant `resources/odb` présent).
+hôte, `PLATFORM_UNSUPPORTED`. Constat du 17 octobre sur l’hôte Ubuntu de la session cloud
+(`createOdbReader().status(true)`, composant `resources/odb` présent), avec le message
+d’alors (« Le lecteur ODB est qualifié uniquement pour Debian 13 amd64. ») ; depuis
+ODB-FINALISATION (2026-12-05), le message donne la conduite : ouvrir la base dans
+LibreOffice Base, copier la table dans Calc, l’enregistrer en XLSX ou CSV, puis l’importer.
 
 Les versions sont figées par famille, pas par build : LibreOffice `25.2.x`, HSQLDB
 `1.8.0`, Firebird `4.0.x`, Python `3.13.x`, Java `21`, profil

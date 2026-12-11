@@ -256,6 +256,11 @@ export interface SharedContribution {
   ref: string;
   title: string;
   load: number;
+  /**
+   * Mandat D-288, tranche l4-1 (EXT-C-a ; ajout) : reste **en retard** — élément ouvert dont la fin (ou la seule date) est avant le jour du serveur,
+   * compté « non planifié », qui attend un arbitrage (onglet « Temps » du projet, section « À replanifier »). Absent : charge placée ou sans date.
+   */
+  late?: true;
 }
 
 export interface SharedCell {
@@ -265,6 +270,22 @@ export interface SharedCell {
   contributions: SharedContribution[];
   /** Capacité partagée de cette période (CAL-g, Q6 (a)) : la capacité saisie réduite des jours non travaillés ; absente tant que la période est pleine. */
   capacity?: number;
+  /** Mandat D-288, tranche l4-1 (L4.9-e ; ajout) : capacité partagée de la période moins la charge (`periodAvailable`) ; négatif = surcharge ; absent sans capacité. */
+  available?: number;
+}
+
+/**
+ * Mandat D-288, tranche l4-1 (EXT-C-a, L4.9-e ; ajout) : la période qui contient le jour du serveur, pour une ressource — charge déjà prévue
+ * sur le plan, capacité partagée de la période et disponible (capacité − charge, négatif = surcharge). Dite même sans charge cette période-là.
+ * Seul son libellé la désigne (aucune date AAAA-MM-JJ de plus dans la réponse) ; quand elle a une charge, c'est la période de même libellé de `periods`.
+ */
+export interface SharedCurrentPeriod {
+  label: string;
+  load: number;
+  /** Capacité partagée de la période (réduite des jours non travaillés) ; null si aucune capacité partagée n'est saisie. */
+  capacity: number | null;
+  /** `capacity − load` au centième ; null sans capacité. */
+  available: number | null;
 }
 
 export interface SharedResource {
@@ -276,6 +297,10 @@ export interface SharedResource {
   cells: SharedCell[];
   total: number;
   unscheduled: number;
+  /** Mandat D-288, tranche l4-1 (EXT-C-a ; ajout) : part de `unscheduled` en retard, à replanifier ; le reste est sans date. Absent si nul. */
+  late?: number;
+  /** Mandat D-288, tranche l4-1 (EXT-C-a ; ajout) : période du jour du serveur ; absente sans ce jour (paramètre absent ou illisible). */
+  current?: SharedCurrentPeriod;
   overloadedPeriods: number;
   /** Charge totale par projet. */
   byProject: { projectId: Id; projectName: string; total: number }[];
@@ -311,6 +336,170 @@ export interface SharedWorkload {
   alerts: { unit: string; resource: string; period: string; message: string }[];
   /** Signalements liés aux noms de ressources (jamais masqués par une somme). */
   nameWarnings: SharedNameWarning[];
+  explanations: string[];
+  /** Mandat D-288, tranche l4-2 (ajout) : simulation demandée par `scenario` ; absente sans demande. Rien n'est écrit. */
+  scenario?: WorkloadScenarioResult;
+}
+
+/* ------------------------------------------------------------------ Simulation d'un arbitrage de charge (mandat D-288, tranche l4-2 ; ajout) */
+
+/**
+ * Mandat D-288, tranche l4-2 (L4.9-b, L4.9-c, EXT-C-b ; ajout) : un changement simulé, **jamais écrit**.
+ * - `postpone` : repousser un élément de `workdays` jours de travail (règle du lissage et du Gantt : `shiftWorkdays`, suivantes du même projet par
+ *   `planSuccessorShift`) ;
+ * - `reassign` : réaffecter à `to` la charge que la personne visée porte sur l'élément — en entier (`percent` absent ou 100 : sa part change de
+ *   personne), ou en partie (`percent` de 1 à 99 : renfort, part d'affectation BAO-5 prise sur la sienne) ;
+ * - `catchUp` : reprendre le reste **en retard** d'un élément (règle du retard de l'onglet « Charge ») du jour du serveur à la fin de la période en
+ *   cours (`periods` = 1) ou des `periods − 1` suivantes.
+ */
+export type WorkloadScenarioChange =
+  | { kind: 'postpone'; itemId: Id; workdays: number }
+  | { kind: 'reassign'; itemId: Id; to: string; percent?: number }
+  | { kind: 'catchUp'; itemId: Id; periods: number };
+
+/**
+ * Mandat D-288, tranche l4-4b (S10-b ; ajout) : un genre de changement de plus, le glissement inter-projets déjà planifié par
+ * `simulateDependencySlip` — chaque élément déplacé avec ses dates **du plan du glissement** (départ et éléments repoussés, liens entre projets
+ * suivis), jamais recalculées. De 1 à `SHIFT_MAX + 1` déplacements. Un élément non lu ou d'une autre unité n'est ni compté ni nommé. Une option qui
+ * en contient un n'a aucune écriture (`writes` vide). Type à part de `WorkloadScenarioChange` (changements composés à l'écran de la simulation de
+ * charge, inchangés) : seule la demande l'accepte.
+ */
+export interface WorkloadScenarioSlipChange {
+  kind: 'slip';
+  moves: { itemId: Id; start: string | null; end: string | null }[];
+}
+
+/** Mandat D-288, tranche l4-2 (ajout) : demande d'une simulation — personne visée (unité du tableau) et un ou deux scénarios à comparer à l'état actuel. */
+export interface WorkloadScenarioRequest {
+  resource: string;
+  unit: string;
+  /** Tranche l4-4b (ajout) : un changement peut aussi être un glissement (`WorkloadScenarioSlipChange`). */
+  options: { changes: (WorkloadScenarioChange | WorkloadScenarioSlipChange)[] }[];
+}
+
+/** Chiffres d'une personne dans un état (actuel ou simulé), calculés par la règle de la charge partagée. */
+export interface WorkloadScenarioFigures {
+  /** Capacité partagée saisie (par période) ; null sans capacité. */
+  capacity: number | null;
+  /** Période du jour du serveur (charge, capacité de la période, disponible) ; null sans ce jour. */
+  current: SharedCurrentPeriod | null;
+  /** Charge totale comptée sur les projets (reste à faire quand il est connu, sinon charge saisie). */
+  total: number;
+  /** Charge non planifiée, dont `late` en retard. */
+  unscheduled: number;
+  late: number;
+  overloadedPeriods: number;
+  /** Somme des dépassements des périodes en surcharge. */
+  overload: number;
+}
+
+export interface WorkloadScenarioPeriodRow {
+  period: string;
+  label: string;
+  /** Charge de la période dans l'état actuel, puis dans chaque scénario (même ordre que `options`). */
+  loads: number[];
+  overloads: boolean[];
+  /** Capacité jugée de la période (réduite des jours non travaillés) ; null sans capacité. */
+  capacity: number | null;
+}
+
+export interface WorkloadScenarioPerson {
+  resource: string;
+  /** État actuel, puis chaque scénario. */
+  figures: WorkloadScenarioFigures[];
+  periods: WorkloadScenarioPeriodRow[];
+}
+
+/** Un élément dont les dates ou la personne changent dans un scénario. */
+export interface WorkloadScenarioMove {
+  itemId: Id;
+  ref: string;
+  title: string;
+  /** `lead` : élément du changement ; `follower` : suivante repoussée ; `milestone` : jalon repoussé. */
+  role: 'lead' | 'follower' | 'milestone';
+  before: { start: string | null; end: string | null };
+  after: { start: string | null; end: string | null };
+  resourceBefore?: string | null;
+  resourceAfter?: string | null;
+  text: string;
+}
+
+export interface WorkloadScenarioProject {
+  projectId: Id;
+  projectName: string;
+  /** Fin du projet (dernière fin des éléments lus, annulés exclus), avant et après ; null : aucun élément daté. */
+  endBefore: string | null;
+  endAfter: string | null;
+  moves: WorkloadScenarioMove[];
+  /** Éléments touchés sans être déplacés (lien vers un autre projet, terminé, sans dates…), avec la raison. */
+  affected: { itemId: Id; ref: string; title: string; text: string }[];
+}
+
+export interface WorkloadScenarioOption {
+  /** Changements simulés, une phrase chacun ; ceux qui ne s'appliquent pas, avec la raison. */
+  applied: { index: number; text: string; warning: string | null }[];
+  refused: { index: number; text: string }[];
+  projects: WorkloadScenarioProject[];
+  /** Surcharges (toutes personnes de l'unité) dans ce scénario. */
+  alerts: number;
+  /**
+   * Mandat D-288, tranche l4-3 (L4.9-g, EXT-C-c ; ajout) : ce qu'appliquer ce scénario écrirait, **calculé par différence** entre la copie simulée et
+   * les éléments lus — une écriture par élément changé, dans l'ordre de sa première modification ; aucune pour un changement refusé. La simulation
+   * n'écrit rien : l'écran applique exactement ces écritures, après une nouvelle simulation identique.
+   */
+  writes: WorkloadScenarioWrite[];
+}
+
+/** Mandat D-288, tranche l4-3 (ajout) : une part d'affectation telle que la charge la compte (nom de la personne, pourcentage). */
+export interface WorkloadScenarioPart {
+  resource: string;
+  percent: number;
+}
+
+/**
+ * Mandat D-288, tranche l4-3 (L4.9-g, EXT-C-c ; ajout) : l'écriture d'un élément qu'appliquer un scénario ferait. `fields` : valeurs simulées des
+ * seuls champs changés (clés réelles : dates du planning, champ personne de la charge) ; `before` : leur valeur lue (`null` : vide). `parts` : parts
+ * d'affectation lues et simulées, seulement si elles changent (réaffectation ou renfort). `rev` : révision de l'élément lu ; le serveur refuse une
+ * écriture sur une révision dépassée.
+ */
+export interface WorkloadScenarioWrite {
+  projectId: Id;
+  projectName: string;
+  itemId: Id;
+  ref: string;
+  title: string;
+  rev: number;
+  fields: Record<string, string>;
+  before: Record<string, string | null>;
+  parts?: { before: WorkloadScenarioPart[]; after: WorkloadScenarioPart[] };
+}
+
+/** Élément que la personne visée porte, proposé au choix des changements. */
+export interface WorkloadScenarioCandidate {
+  itemId: Id;
+  projectId: Id;
+  projectName: string;
+  ref: string;
+  title: string;
+  /** Charge comptée pour la personne (somme de ses parts). */
+  load: number;
+  late: boolean;
+  start: string | null;
+  end: string | null;
+  /** Raison pour laquelle l'élément ne peut pas être repoussé (règle du lissage) ; null s'il le peut. */
+  noPostpone: string | null;
+}
+
+/** Mandat D-288, tranche l4-2 (ajout) : résultat d'une simulation ; rien n'est écrit (tranche l4-3 : chaque scénario dit ses écritures, `writes`). */
+export interface WorkloadScenarioResult {
+  resource: string;
+  unit: string;
+  candidates: WorkloadScenarioCandidate[];
+  /** Personne visée d'abord, puis les autres personnes touchées. */
+  persons: WorkloadScenarioPerson[];
+  /** Surcharges actuelles (toutes personnes de l'unité). */
+  alerts: number;
+  options: WorkloadScenarioOption[];
   explanations: string[];
 }
 
@@ -461,6 +650,34 @@ export interface PortfolioScoreSet {
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date attendue au format AAAA-MM-JJ.');
 const periodKind = z.enum(['week', 'month']);
 
+/** Mandat D-288, tranche l4-4b (ajout) : déplacements d'un glissement simulé, `SHIFT_MAX + 1` (`core/domain/successor-shift.ts`), vérifié par essai. */
+export const SLIP_SCENARIO_MAX_MOVES = 201;
+/** Mandat D-288, tranche l4-2 (ajout) : changements simulés (au plus 20 par scénario, deux scénarios au plus). */
+const scenarioItemId = z.string().min(1).max(64);
+const scenarioChange = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('postpone'), itemId: scenarioItemId, workdays: z.number().int('Nombre entier de jours de travail.').min(1, 'Au moins 1 jour de travail.').max(130, 'Au plus 130 jours de travail.') }),
+  z.strictObject({
+    kind: z.literal('reassign'),
+    itemId: scenarioItemId,
+    to: z.string().trim().min(1, 'Personne obligatoire.').max(200),
+    percent: z.number().int('Part entière en %.').min(1, 'Part de 1 à 100 %.').max(100, 'Part de 1 à 100 %.').optional(),
+  }),
+  z.strictObject({ kind: z.literal('catchUp'), itemId: scenarioItemId, periods: z.number().int().min(1, 'Au moins 1 période.').max(12, 'Au plus 12 périodes.') }),
+  // Tranche l4-4b (ajout) : glissement aux dates de son plan ; au plus `SHIFT_MAX + 1` déplacements (le départ et 200 éléments repoussés).
+  z.strictObject({
+    kind: z.literal('slip'),
+    moves: z
+      .array(z.strictObject({ itemId: scenarioItemId, start: isoDate.nullable(), end: isoDate.nullable() }))
+      .min(1, 'Au moins un élément déplacé.')
+      .max(SLIP_SCENARIO_MAX_MOVES, `Au plus ${SLIP_SCENARIO_MAX_MOVES} éléments déplacés.`),
+  }),
+]);
+const workloadScenario = z.strictObject({
+  resource: z.string().trim().min(1, 'Personne obligatoire.').max(200),
+  unit: z.string().trim().min(1, 'Unité obligatoire.').max(20),
+  options: z.array(z.strictObject({ changes: z.array(scenarioChange).max(20, 'Au plus 20 changements par scénario.') })).min(1).max(2, 'Deux scénarios au plus.'),
+});
+
 export const portfolioParams = {
   /** Tableau du portefeuille : indicateurs par projet et synthèses, calculés à la date `today` (poste de l'utilisateur). */
   'portfolio.overview': z.strictObject({ today: isoDate, includeClosed: z.boolean().optional() }),
@@ -489,8 +706,11 @@ export const portfolioParams = {
     query: z.string().max(200).optional(),
     limit: z.number().int().min(1).max(200).optional(),
   }),
-  /** Charge partagée par ressource et par période, sur l'ensemble des projets. */
-  'portfolio.workload': z.strictObject({ period: periodKind.default('week'), includeClosed: z.boolean().optional() }),
+  /**
+   * Charge partagée par ressource et par période, sur l'ensemble des projets. Mandat D-288, tranche l4-2 (ajout) : avec `scenario`, la réponse porte
+   * aussi la simulation (`SharedWorkload.scenario`) — calculée en mémoire, sur les seuls éléments lus ; rien n'est écrit.
+   */
+  'portfolio.workload': z.strictObject({ period: periodKind.default('week'), includeClosed: z.boolean().optional(), scenario: workloadScenario.optional() }),
   'portfolio.capacities': noParams,
   /** Saisit (ou retire avec `null`) la capacité partagée d'une ressource, dans une unité et par période. */
   'portfolio.setCapacity': z.strictObject({

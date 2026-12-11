@@ -4,6 +4,8 @@
  */
 import { useEffect, useState, type FormEvent } from 'react';
 import type { ContentReview, LibraryEntry, TemplateSummary } from '../../../core/contracts/api/documents';
+import { MINUTES_LIBRARY_KEY } from '../../../core/documents/library-minutes';
+import { isMinutesTemplate } from '../../../core/documents/minutes-sources';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Modal, Spinner } from '../../components/ui';
@@ -21,7 +23,8 @@ export const ORIGIN_LABELS: Record<TemplateSummary['origin'], string> = {
   copy: 'Copie',
 };
 
-function ImportDialog({ onClose, onImported }: { onClose: () => void; onImported: (id: string) => void }) {
+/** `minutes` : import d'un modèle de compte rendu de réunion (sans méthode ni type de document ; il le devient par ses correspondances). */
+function ImportDialog({ onClose, onImported, minutes = false }: { onClose: () => void; onImported: (id: string) => void; minutes?: boolean }) {
   const [path, setPath] = useState('');
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
@@ -87,7 +90,7 @@ function ImportDialog({ onClose, onImported }: { onClose: () => void; onImported
           name,
           description: description || undefined,
           ...(destination === 'library' ? { library: true } : { metadata: anonymize ? ('remove' as const) : ('keep' as const) }),
-          ...(destination === 'private' && association ? { methodKey: association.methodKey, typeKey: association.typeKey } : {}),
+          ...(destination === 'private' && !minutes && association ? { methodKey: association.methodKey, typeKey: association.typeKey } : {}),
           ...(acceptActive ? { acceptActiveContent: true } : {}),
         }),
       (t) => MOTS.importe(t.name, t.versions[0]?.slots.length ?? 0),
@@ -97,7 +100,7 @@ function ImportDialog({ onClose, onImported }: { onClose: () => void; onImported
 
   return (
     <Modal
-      title="Importer un modèle de document"
+      title={minutes ? 'Importer un modèle de compte rendu de réunion' : 'Importer un modèle de document'}
       onClose={onClose}
       wide
       footer={
@@ -107,7 +110,7 @@ function ImportDialog({ onClose, onImported }: { onClose: () => void; onImported
             variant="primary"
             type="submit"
             form="documents-import"
-            disabled={busy || !path || !name.trim() || (destination === 'private' && !!association && !association.typeKey) || (!!found && found.activeContent.length > 0 && !acceptActive)}
+            disabled={busy || !path || !name.trim() || (destination === 'private' && !minutes && !!association && !association.typeKey) || (!!found && found.activeContent.length > 0 && !acceptActive)}
           >
             Importer
           </Button>
@@ -135,6 +138,14 @@ function ImportDialog({ onClose, onImported }: { onClose: () => void; onImported
         <FormField label="Description" htmlFor="documents-import-description">
           <input id="documents-import-description" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={2000} />
         </FormField>
+        {minutes && (
+          <p className="documents-note small" role="note" data-minutes-import="true">
+            Modèle Word (.docx) ou ODT (.odt) du compte rendu de réunion de l’organisation. Placez-y des champs {'{{nom}}'} ; vous les relierez ensuite aux
+            données du compte rendu publié (référence, objet, participants, sections, version…), puis vous publierez le modèle. Il ne lit jamais un
+            élément du projet.
+          </p>
+        )}
+        {!minutes && (
         <fieldset className="documents-choice">
           <legend>Destination</legend>
           <label className="checkbox">
@@ -146,7 +157,8 @@ function ImportDialog({ onClose, onImported }: { onClose: () => void; onImported
             Bibliothèque générique de l’espace (sans méthode, métadonnées identifiantes retirées de la copie)
           </label>
         </fieldset>
-        {destination === 'private' && <AssociationFields idPrefix="documents-import" value={association} onChange={setAssociation} allowNone />}
+        )}
+        {destination === 'private' && !minutes && <AssociationFields idPrefix="documents-import" value={association} onChange={setAssociation} allowNone />}
         <label className="checkbox">
           <input
             type="checkbox"
@@ -260,6 +272,91 @@ function LibraryPanel({ onAdded }: { onAdded: (id: string) => void }) {
   );
 }
 
+
+/** Modèle de compte rendu de réunion de l'espace (marque déduite des correspondances, C-d ; jamais stockée). */
+export interface MinutesTemplateChoice {
+  id: string;
+  name: string;
+  /** Format du fichier du modèle : donne ceux du fichier rendu (`docx` → Word, `odt` → ODT ; PDF en plus avec LibreOffice). */
+  format: 'docx' | 'odt';
+  /** Dernière version publiée (`null` : jamais publié, donc pas encore utilisable pour un export). */
+  publishedVersion: number | null;
+  /** Date de publication de la dernière version publiée (tri de la présélection, C-b). */
+  publishedAt: string | null;
+}
+
+/**
+ * Modèles de compte rendu de l'espace, le dernier publié d'abord (présélection C-b). Sans droit de lire les modèles, ou en cas
+ * d'erreur : liste vide (l'export sans modèle reste possible). Règle écrite de la marque : sans rattachement à une méthode, non
+ * archivé, correspondances de la dernière version nommant `cr.*`, `reunion.*` ou `@cr.sections` (`isMinutesTemplate`).
+ */
+export function useMinutesTemplates() {
+  const q = useQuery(
+    async (): Promise<MinutesTemplateChoice[]> => {
+      try {
+        const list = await call('documents.listTemplates', {});
+        const candidates = list.filter((t) => !t.methodKey && !t.archived && t.scope === 'private' && (t.format === 'docx' || t.format === 'odt'));
+        const details = await Promise.all(candidates.map((t) => call('documents.getTemplate', { templateId: t.id })));
+        return details
+          .filter((d) => isMinutesTemplate(d.methodKey, d.versions.at(-1)?.bindings ?? []))
+          .map((d) => {
+            const published = d.versions.filter((v) => v.status === 'published').at(-1);
+            return { id: d.id, name: d.name, format: d.format as 'docx' | 'odt', publishedVersion: published?.version ?? null, publishedAt: published?.publishedAt ?? null };
+          })
+          .sort((a, b) => (b.publishedAt ?? '').localeCompare(a.publishedAt ?? '') || a.name.localeCompare(b.name, 'fr'));
+      } catch {
+        return [];
+      }
+    },
+    [],
+    concernsDocuments(null),
+  );
+  return { all: q.data ?? [], exportable: (q.data ?? []).filter((t) => t.publishedVersion !== null), loading: q.loading, reload: q.reload };
+}
+
+/**
+ * Modèles de compte rendu de réunion (UC-32, UC-23, UC-25 ; CR-MODELE) : import d'un modèle Word ou ODT de l'organisation,
+ * ajout du modèle neutre fourni (proposé ici, hors de la bibliothèque générique), liste des modèles marqués. Choisir le modèle,
+ * le relier et le publier se fait sur sa fiche ; l'export se choisit à chaque création, dans le compte rendu de la réunion.
+ */
+function MinutesTemplatesPanel({ choices, selected, onSelect, onImport, onAdded }: { choices: MinutesTemplateChoice[]; selected: string | null; onSelect: (id: string) => void; onImport: () => void; onAdded: (id: string) => void }) {
+  const { run, error, busy } = useRunner();
+  const neutral = () => run(() => call('documents.addFromLibrary', { libraryKey: MINUTES_LIBRARY_KEY }), (t) => MOTS.ajoutCopie(t.name)).then((r) => r && onAdded(r.id));
+  return (
+    <section className="documents-block documents-minutes" aria-labelledby="documents-minutes-title" data-minutes-templates="true">
+      <h2 id="documents-minutes-title">Modèles de compte rendu de réunion</h2>
+      <p className="muted small">
+        Le compte rendu publié d’une réunion peut être rempli dans un modèle de l’organisation (Word, ODT ; PDF si LibreOffice est installé).
+        Le modèle ne lit que la réunion et sa version publiée, jamais un élément du projet. L’export Word ou page web sans modèle reste disponible.
+      </p>
+      <ErrorBanner error={error} />
+      <div className="documents-actions">
+        <Button variant="primary" onClick={onImport}>
+          Importer un modèle de compte rendu…
+        </Button>
+        <Button disabled={busy} onClick={() => void neutral()}>
+          Ajouter le modèle neutre de compte rendu
+        </Button>
+      </div>
+      {choices.length === 0 ? (
+        <p className="muted small">Aucun modèle de compte rendu dans l’espace pour l’instant.</p>
+      ) : (
+        <ul className="documents-rows">
+          {choices.map((c) => (
+            <li key={c.id}>
+              <button type="button" className={`documents-row ${c.id === selected ? 'selected' : ''}`} onClick={() => onSelect(c.id)} data-minutes-template={c.name}>
+                <span className="documents-row-title">{c.name}</span>
+                <span className="documents-row-meta small">Compte rendu · {c.format === 'odt' ? 'ODT' : 'Word'}</span>
+                <span className="documents-row-badges">{c.publishedVersion !== null ? <Badge tone="success">Publié v{c.publishedVersion}</Badge> : <Badge tone="warning">Non publié</Badge>}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 type Filter = 'all' | 'none' | 'associated' | 'library';
 
 export function TemplatesPage() {
@@ -277,7 +374,10 @@ export function TemplatesPage() {
   // Origine « extension » affichée à côté de l'origine du modèle (écart EC-29).
   const origins = useExtensionOrigins();
   const [selected, setSelected] = useState<string | null>(null);
-  const [importing, setImporting] = useState(false);
+  const [importing, setImporting] = useState<false | 'document' | 'minutes'>(false);
+  // Modèle venant d'être importé ou ajouté comme modèle de compte rendu : sa fiche propose directement les correspondances du compte rendu.
+  const [minutesIntent, setMinutesIntent] = useState<string | null>(null);
+  const minutesTemplates = useMinutesTemplates();
   const templates = list.data ?? [];
   const current = templates.some((t) => t.id === selected) ? selected : null;
   const show = (id: string) => {
@@ -297,10 +397,21 @@ export function TemplatesPage() {
             documents des projets.
           </p>
         </div>
-        <Button variant="primary" onClick={() => setImporting(true)}>
+        <Button variant="primary" onClick={() => setImporting('document')}>
           Importer un modèle…
         </Button>
       </header>
+      <MinutesTemplatesPanel
+        choices={minutesTemplates.all}
+        selected={current}
+        onSelect={show}
+        onImport={() => setImporting('minutes')}
+        onAdded={(id) => {
+          setMinutesIntent(id);
+          minutesTemplates.reload();
+          show(id);
+        }}
+      />
       <div className="documents-layout">
         <nav className="documents-list" aria-label="Modèles de documents">
           <FormField label="Afficher" htmlFor="documents-filter">
@@ -348,7 +459,7 @@ export function TemplatesPage() {
         </nav>
         <section className="documents-detail" aria-label="Modèle sélectionné">
           {current ? (
-            <TemplateView key={current} templateId={current} onCopied={show} />
+            <TemplateView key={current} templateId={current} onCopied={show} minutesIntent={minutesIntent === current} />
           ) : (
             <EmptyState title={templates.length ? 'Sélectionnez un modèle' : 'Aucun modèle de document'}>
               Importez un document, un classeur ou une présentation (Word, Excel, PowerPoint ou ODF de LibreOffice) ou ajoutez un modèle de la bibliothèque générique, adaptez-le, choisissez-lui une méthode si vous le
@@ -360,9 +471,12 @@ export function TemplatesPage() {
       </div>
       {importing && (
         <ImportDialog
+          minutes={importing === 'minutes'}
           onClose={() => setImporting(false)}
           onImported={(id) => {
+            if (importing === 'minutes') setMinutesIntent(id);
             setImporting(false);
+            minutesTemplates.reload();
             show(id);
           }}
         />

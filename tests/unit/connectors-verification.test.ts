@@ -148,6 +148,7 @@ describe('CF-V : attribut de vérification et libellé qualifié', () => {
       ['trello-lists', TESTED_NETWORK],
       ['trello-boards', TESTED_NETWORK],
       ['github-gitlab', 'conçu'],
+      ['github', TESTED_NETWORK],
       ['gitlab', TESTED_NETWORK],
       ['confluence-notion', 'conçu'],
       ['redmine', TESTED_NETWORK],

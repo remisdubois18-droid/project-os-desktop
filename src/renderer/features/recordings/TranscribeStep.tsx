@@ -17,7 +17,7 @@ import { callIfAllowed, permissionFor } from '../../components/permissions';
 import { decodeAudioToWav } from './decodeAudio';
 import { EngineStatusView } from './EngineStatus';
 import { durationNote, engineView, failureOf, needsPreviewAndCheckbox, transcribeOnPoste, type CallFn, type DurationNote, type EngineView, type FailureView } from './transcription-model';
-import { progressView, type ProgressView } from './transcription-progress';
+import { keptPartialSentence, progressView, type ProgressView } from './transcription-progress';
 import { CANCEL_CONFIRM, DEFAULT_LANGUAGE, LANGUAGE_NOTE, LANGUAGES, LOCAL_SENTENCE, ONLINE_CANNOT_CANCEL, PREPARING_ENGINE, PREPARING_SOUND } from './transcription-text';
 
 /** Enregistrements dont le résultat vient d'être produit à l'écran : le focus lui est rendu à son affichage. */
@@ -53,6 +53,8 @@ export interface TranscribeViewProps {
   confirmCancel: boolean;
   cancelRequested: boolean;
   failure: FailureView | null;
+  /** Mandat D-288, rd-4g : phrase de la partielle gardée par ce lancement (annulation ou échec) ; `null` ou absent : rien de gardé. */
+  keptPartial?: string | null;
   /** Aperçu et case : service en ligne seulement. */
   online: { preview: SendPreview | null; checked: boolean } | null;
   busy: boolean;
@@ -66,6 +68,9 @@ export interface TranscribeViewProps {
   onAskCancel(): void;
   onConfirmCancel(): void;
   onKeepGoing(): void;
+  /** Son non gardé après la transcription (RD-4d) : case décochée par défaut. */
+  dropAudio?: boolean;
+  onDropAudio?(v: boolean): void;
 }
 
 /** Vue pure : rendue sans effet ni appel (essais de rendu statique). */
@@ -120,6 +125,15 @@ export function TranscribeView(p: TranscribeViewProps) {
               </select>
             </FormField>
           </div>
+          {p.onDropAudio && (
+            <div className="transcription-drop-audio">
+              <label className="recordings-check">
+                <input type="checkbox" data-drop-audio="" checked={!!p.dropAudio} disabled={disabled} onChange={(e) => p.onDropAudio?.(e.target.checked)} /> Ne pas garder le son après la
+                transcription
+              </label>
+              <p className="small muted">Le son est supprimé une fois le texte enregistré ; jamais si la transcription échoue ou est annulée.</p>
+            </div>
+          )}
           {p.duration.durationText && (
             <p className="small" data-duration={p.duration.level}>
               {p.duration.durationText}
@@ -224,11 +238,16 @@ export function TranscribeView(p: TranscribeViewProps) {
         </p>
       )}
       {p.phase === 'cancelled' && (
-        <p role="status" className="transcription-cancelled">
-          Transcription annulée : rien n’a été conservé. Vous pouvez recommencer quand vous voulez.
+        <p role="status" className="transcription-cancelled" {...(p.keptPartial ? { 'data-kept-partial': '' } : {})}>
+          {p.keptPartial ? `Transcription annulée : ${p.keptPartial.charAt(0).toLowerCase()}${p.keptPartial.slice(1)}` : 'Transcription annulée : rien n’a été conservé. Vous pouvez recommencer quand vous voulez.'}
         </p>
       )}
       {p.phase === 'failed' && p.failure && <FailureBox failure={p.failure} />}
+      {p.phase === 'failed' && p.keptPartial && (
+        <p role="status" className="small" data-kept-partial>
+          {p.keptPartial}
+        </p>
+      )}
     </div>
   );
 }
@@ -287,10 +306,14 @@ export function TranscribeStep({
   const [seconds, setSeconds] = useState<number | null>(captureSeconds);
   const [preview, setPreview] = useState<SendPreview | null>(null);
   const [checked, setChecked] = useState(false);
+  const [dropAudio, setDropAudio] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const cancelFlag = useRef(false);
   const attached = useRef(false);
+  // Mandat D-288, rd-4g : dernière version connue au lancement (la partielle gardée par ce lancement vient après).
+  const versionBefore = useRef(rec.transcripts.reduce((m, t) => Math.max(m, t.version), 0));
+  const markStart = () => (versionBefore.current = rec.transcripts.reduce((m, t) => Math.max(m, t.version), 0));
   const mounted = useRef(true);
   const choice = choices.find((c) => c.id === choiceId) ?? choices[0];
   const local = !choice || choice.embedded;
@@ -337,7 +360,8 @@ export function TranscribeStep({
             const wasCancelled = cancelFlag.current;
             reset();
             setPhase(wasCancelled ? 'cancelled' : 'idle');
-            if (!wasCancelled) onChanged();
+            // rd-4g : relire aussi après une annulation (une partielle a pu être gardée).
+            onChanged();
           }
         },
         () => undefined,
@@ -354,6 +378,7 @@ export function TranscribeStep({
   };
 
   const runLocal = async () => {
+    markStart();
     reset();
     setFailure(null);
     setError(null);
@@ -368,12 +393,14 @@ export function TranscribeStep({
           setStage: (s) => mounted.current && setPhase(s),
           onDuration: (s) => mounted.current && setSeconds(s),
         },
-        { recordingId: rec.id, language: language || null, engine },
+        { recordingId: rec.id, language: language || null, engine, dropAudio },
       );
       if (!mounted.current) return;
       reset();
-      if (r.kind === 'cancelled') setPhase('cancelled');
-      else {
+      if (r.kind === 'cancelled') {
+        setPhase('cancelled');
+        onChanged(); // rd-4g : la partielle gardée s'affiche sans attendre
+      } else {
         fresh(rec.id);
         setPhase('idle');
         onChanged();
@@ -383,6 +410,7 @@ export function TranscribeStep({
       reset();
       setFailure(failureOf(e));
       setPhase('failed');
+      onChanged(); // rd-4g : une partielle a pu être gardée avant la panne
     } finally {
       if (mounted.current) {
         setBusy(false);
@@ -398,7 +426,7 @@ export function TranscribeStep({
     setFailure(null);
     setPhase('running');
     try {
-      await call('recordings.transcribe', { recordingId: rec.id, configId: choice.id, ...(language ? { language } : {}), fingerprint: preview.fingerprint, consent: true });
+      await call('recordings.transcribe', { recordingId: rec.id, configId: choice.id, ...(language ? { language } : {}), fingerprint: preview.fingerprint, consent: true, ...(dropAudio ? { dropAudio: true as const } : {}) });
       if (!mounted.current) return;
       setPreview(null);
       setChecked(false);
@@ -457,6 +485,7 @@ export function TranscribeStep({
         confirmCancel={confirmCancel}
         cancelRequested={cancelRequested}
         failure={failure}
+        keptPartial={phase === 'cancelled' || phase === 'failed' ? keptPartialSentence(rec.transcripts, versionBefore.current) : null}
         online={local ? null : { preview, checked }}
         busy={busy || noRight}
         localUsable={!!engineState && engineState.state !== 'not_installed' && (engineState.state === 'ready' || canPrepare)}
@@ -468,6 +497,8 @@ export function TranscribeStep({
         onAskCancel={() => (phase === 'running' ? setConfirmCancel(true) : void ((cancelFlag.current = true), setCancelRequested(true)))}
         onConfirmCancel={() => void confirmedCancel()}
         onKeepGoing={() => setConfirmCancel(false)}
+        dropAudio={dropAudio}
+        onDropAudio={setDropAudio}
       />
     </>
   );

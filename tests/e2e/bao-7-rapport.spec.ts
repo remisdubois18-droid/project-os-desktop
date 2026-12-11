@@ -6,8 +6,8 @@
  * `documents-export-vues.spec.ts`), relu ici par le lecteur Word du produit.
  * Étape 2 b : « Exporter en PDF » écrit le même rapport en PDF, imprimé par l'imprimeur réel de l'application ; le fichier
  * commence par `%PDF-`, est en A4 portrait et son texte (relu par pdf.js, comme `bao8-export-budget.spec.ts`) est celui du rapport.
- * Limite (Demande BAO-7-D6) : l'onglet s'ouvre, la personne choisit le texte ; l'ouverture directe sur ce texte attend un
- * paramètre de `showTab` (zone COORD).
+ * MANDAT-AUTONOMIE l3-1 : l'onglet s'ouvre sur le point choisi (voir `mandat-l3-1-copil.spec.ts` pour deux points) ; la personne
+ * choisit encore le texte (sélection automatique : `CommunicationsTab.tsx`, hors de la tranche).
  */
 import { expect, test, type ElectronApplication } from '@playwright/test';
 import { existsSync, mkdtempSync, readFileSync } from 'node:fs';

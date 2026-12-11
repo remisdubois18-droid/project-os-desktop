@@ -222,7 +222,7 @@ test('bibliothèque générique : aperçu, ajout sans association, copie, associ
   await nav.getByRole('button', { name: 'Modèles de documents', exact: true }).click();
   const dialog = page.getByRole('dialog');
   const lib = page.locator('.documents-library');
-  await expect(lib.locator('[data-library]')).toHaveCount(7);
+  await expect(lib.locator('[data-library]')).toHaveCount(10); // x-e (mandat D-288) : dossier d'exploitation ajouté (essai recalé, note x-e).
   await lib.getByRole('button', { name: 'Aperçu de Note (modèle générique)' }).click();
   await expect(dialog.locator('.documents-preview')).toContainText('Rédaction : ‹redacteur›');
   await dialog.getByRole('button', { name: 'Ajouter à mes modèles' }).click();

@@ -38,6 +38,9 @@ export const backupParams = {
    * archive **héritée en clair** (`*.zip`), réservée aux instantanés internes produits par
    * l'application elle-même (état servi par un point de synchronisation, archive initiale d'un
    * point — transport interne hors périmètre SEC-01, restauré sans mot de passe sur un autre poste).
+   * Règle (REV-DE-2, SAV-1b) : sans mot de passe : appels internes seulement. Dans l'application de bureau, un appel de
+   * premier niveau sans mot de passe est refusé (`VALIDATION`, rien n'est écrit) ; restent permis l'appel imbriqué de
+   * `hosting.createLocal` et le processus du serveur commun (`desktop: false`).
    */
   'backup.create': z.strictObject({ destination: filePath, password: backupPassword.optional() }),
   /**
@@ -90,8 +93,67 @@ export const backupParams = {
     })
     // `.refine` : `.shape` reste lisible (zod 4), mais `.omit`, `.pick` et `.partial` ne s'appliquent plus à ce schéma.
     .refine((p) => (p.password !== undefined) !== (p.plain === true), 'Choisissez un export chiffré (mot de passe) ou en clair, l’un des deux seulement.'),
+  /**
+   * Dossier complet d'un projet (mandat D-288, tranche s36a1, ligne S36-a ; décisions D-302 et D-303) : archive ZIP
+   * `project-os/project-dossier` v1 (`docs/formats/DOSSIER.md`) avec `index.html` lisible sans Project OS, `LISEZMOI.txt`,
+   * `dossier.json` (tables du projet : même règle que le fichier du projet, `collectProject`), `journal.csv` et toutes les
+   * versions des documents avec leur pièce, dossier partagé de l'entreprise compris. Aucune table propre au poste (ni son, ni
+   * transcriptions, ni notes privées). **Chiffré** (POSENC v1 `kind: 'dossier'`) avec `password`, ou **en clair** avec
+   * `plain: true`, que l'interface ne propose qu'après un avertissement ; exactement l'un des deux (`VALIDATION` sinon). Un
+   * nom `.posdossier`, `.posexport` ou `.posbackup` est refusé en clair. Destination : même règle que `backup.exportData`
+   * (hors de l'espace, `overwrite` confirmé sinon `CONFLICT`, rien de partiel). Une pièce introuvable, différente ou
+   * illisible est dite (index, résultat), sans refus. Opération longue du genre `export` (progression, annulation entre deux
+   * pièces). Trace : événement d'espace `dossier.exported` ; rien dans l'historique du projet.
+   */
+  'backup.exportProjectDossier': z
+    .strictObject({
+      projectId: idSchema,
+      destination: filePath,
+      password: backupPassword.optional(),
+      plain: z.literal(true).optional(),
+      overwrite: z.boolean().optional(),
+    })
+    .refine((p) => (p.password !== undefined) !== (p.plain === true), 'Choisissez un dossier chiffré (mot de passe) ou en clair, l’un des deux seulement.'),
+  /**
+   * Ouvrir et vérifier un dossier exporté (mandat D-288, tranche s36a2, suite de S36-a ; D-302) : lit un `.posdossier` (POSENC
+   * `kind: 'dossier'`, `password` exigé) ou un `.zip` en clair, contrôle chaque pièce contre l'empreinte de `dossier.json`
+   * (conformes, altérées, manquantes) et, avec `output`, écrit une copie lisible : le `.zip` déchiffré (dossier chiffré seulement)
+   * ou un dossier extrait (inexistant ou vide) : `output` et `destination` (premier niveau, chemin local jamais capté). **Appelable sans espace ouvert**, comme `backup.inspect` : rien n'est lu ni
+   * écrit dans un espace. Destination hors de tout espace (ouvert ou non : un dossier qui porte un manifeste d'espace est
+   * refusé) ; jamais un lien suivi (fichier lu ou destination) ; rien de partiel en cas d'erreur, de mot de passe faux ou
+   * d'annulation. Opération longue du genre `inspect` (progression, annulation). Aucune trace : aucun espace n'est touché.
+   */
+  'backup.verifyProjectDossier': z
+    .strictObject({
+      path: filePath,
+      password: z.string().min(1).max(1024).optional(),
+      /** Copie écrite : `zip` (archive déchiffrée, dossier chiffré seulement) ou `directory` (dossier extrait) ; absent : contrôle seul. */
+      output: z.enum(['zip', 'directory']).optional(),
+      /** Chemin de la copie (chemin local de premier niveau : jamais capté). Exigé avec `output`, refusé sans. */
+      destination: filePath.optional(),
+      /** Remplacement confirmé d'une archive `.zip` existante (R-41) ; `zip` seulement. */
+      overwrite: z.boolean().optional(),
+    })
+    .refine((p) => (p.output === undefined) === (p.destination === undefined), 'Indiquez à la fois la forme de la copie et son emplacement, ou ni l’un ni l’autre.')
+    .refine((p) => p.overwrite === undefined || p.output === 'zip', 'Le remplacement ne vaut que pour une archive .zip.'),
+  /**
+   * Rejouer le diagnostic des pièces sur l'espace ouvert (mandat D-288, tranche x-b4, EXT-B4 partie sans Q9), par exemple
+   * après la restauration du « Dossier des documents » partagé par la DSI. **Lecture seule** : rien n'est écrit dans le dossier
+   * partagé, ni dans la base, ni au Journal. Même calcul qu'à la restauration (x-b1) ; pièces du partage = celles que la
+   * sauvegarde y range. Dossier partagé injoignable : `folder: 'unreachable'`, rien d'autre. Exige le droit de sauvegarder
+   * l'espace (`backup.create`, contrôlé par le gestionnaire). Opération longue du genre `inspect` (progression, annulation).
+   */
+  'backup.diagnoseDocuments': noParams,
   /** Sauvegardes automatiques créées avant migration dans l'espace ouvert (plus récentes d'abord). */
   'backup.listAutomatic': noParams,
+  /**
+   * Dossier synchronisé (SAV-6b, REV-DE-3 e ; chantier SAV-FINALISATION) : dit si le dossier proposé pour un **espace**
+   * (création à l'accueil, restauration) est synchronisé par un service de nuage (OneDrive, Dropbox…), et propose un dossier
+   * du PC (`<profil>/Project OS/<nom>`). `name` : nom du dossier proposé, déjà nettoyé par l'appelant (par défaut, le dernier
+   * segment de `path`). Lit seulement un chemin du poste, aucune donnée de l'espace ; utilisable sans espace ouvert ;
+   * jamais un refus (rien n'est écrit, aucun dossier créé).
+   */
+  'backup.checkDirectory': z.strictObject({ path: filePath, name: z.string().trim().min(1).max(120).optional() }),
   /** Progression de l'opération longue en cours (sauvegarde, vérification, restauration, export), ou `null`. */
   'backup.progress': noParams,
   /** Demande l'annulation de l'opération en cours ; rien de partiel n'est conservé. */
@@ -198,6 +260,72 @@ export interface BackupInspection extends BackupInfo {
   sharedDocuments?: number;
 }
 
+/**
+ * État d'une pièce du « Dossier des documents » partagé après une restauration (mandat D-288, x-b1, EXT-B1) :
+ * `missing` introuvable ; `altered` autre contenu que la version enregistrée (empreinte différente) ; `unverified` lecture
+ * impossible (accès refusé, erreur d'entrée-sortie).
+ */
+export type SharedDocumentState = 'missing' | 'altered' | 'unverified';
+
+/** Ligne de la liste des pièces manquantes ou différentes : libellés lisibles, jamais un chemin interne ni un identifiant. */
+export interface SharedDocumentProblem {
+  /** `document` : version d'un document de projet ; `template` : version d'un modèle de document. */
+  kind: 'document' | 'template';
+  /** Nom du projet du document ; `null` pour un modèle (portée espace) ou un projet introuvable. */
+  project: string | null;
+  /** Référence du document (par exemple `DOC-2`) ; `null` pour un modèle. */
+  reference: string | null;
+  /** Titre du document, ou nom du modèle. */
+  title: string;
+  version: number;
+  state: SharedDocumentState;
+}
+
+/**
+ * Diagnostic informatif des pièces (fichiers des versions de documents et de modèles) calculé une fois, à la restauration.
+ * Il ne refuse rien et ne change rien à ce qui est restauré. Sans liste de pièces exclues (documents dans la sauvegarde) :
+ * `present` et `problems` valent zéro.
+ */
+export interface RestoredDocumentsDiagnostic {
+  /** Classe 1 : pièces restaurées depuis la sauvegarde. */
+  restored: number;
+  /** Classe 2 : pièces présentes dans le dossier partagé, avec l'empreinte enregistrée. */
+  present: number;
+  /** Classe 3 : pièces manquantes ou différentes (`missing + altered + unverified`). */
+  problems: number;
+  missing: number;
+  altered: number;
+  unverified: number;
+  /** Au plus 50 lignes, triées par projet, document, version. */
+  list: SharedDocumentProblem[];
+  /** Nombre total de lignes (égal à `problems`) ; au-delà de `list.length`, l'écran dit « … et N autres ». */
+  total: number;
+  /**
+   * Date de la sauvegarde du partage à demander (x-b4) : date ISO de création de la plus récente des pièces introuvables ou
+   * d'un autre contenu. Condition nécessaire, pas suffisante : la sauvegarde du partage à demander ne peut pas être plus
+   * ancienne que cette date (elle ne contiendrait pas toutes ces pièces) ; une sauvegarde plus récente ne garantit pas de les
+   * contenir intactes (pièce remplacée ou retirée ensuite). Absente : aucune telle pièce.
+   */
+  requestFrom?: string;
+  /**
+   * Même PC (x-b4) : ce poste a déjà réglé un « Dossier des documents » partagé pour cet espace, alors que la sauvegarde
+   * contient ses documents ; à l'ouverture, les pièces sont lues dans ce dossier, pas dans l'espace restauré. Absent : non.
+   */
+  stationFolder?: true;
+}
+
+/** Dossier partagé vu par le rejeu : `none` aucun dossier réglé ; `unreachable` réglé mais injoignable ; `reachable` lu. */
+export type DocumentsReplayFolder = 'none' | 'unreachable' | 'reachable';
+
+/** Réponse de `backup.diagnoseDocuments` (x-b4). */
+export interface DocumentsReplay {
+  folder: DocumentsReplayFolder;
+  /** Moment du rejeu (ISO). */
+  checkedAt: string;
+  /** Diagnostic ; `null` quand le dossier partagé est injoignable (rien d'autre n'est dit). */
+  documents: RestoredDocumentsDiagnostic | null;
+}
+
 export interface RestoreResult {
   directory: string;
   /** Espace restauré : pour une copie, son nouvel identifiant et son nom. */
@@ -205,6 +333,8 @@ export interface RestoreResult {
   summary: BackupSummary;
   /** Restauration comme copie : espace d'origine décrit par la sauvegarde ; `null` pour une restauration à l'identique. */
   copiedFrom: { id: string; name: string } | null;
+  /** Diagnostic des pièces (x-b1, EXT-B1) ; absent : ancien producteur, l'écran reste celui d'avant. */
+  documents?: RestoredDocumentsDiagnostic;
 }
 
 export interface ExportResult {
@@ -218,6 +348,77 @@ export interface ExportResult {
   replaced: boolean;
   /** EC-61 bis : l'export a anonymisé les données personnelles des autres comptes (`privacy.anonymizeOthers`). */
   anonymized: boolean;
+}
+
+/** Réponse de `backup.exportProjectDossier` (s36a1). */
+export interface ProjectDossierResult {
+  path: string;
+  size: number;
+  /** Enveloppe POSENC (`kind: 'dossier'`) ; `false` : dossier en clair choisi après avertissement. */
+  encrypted: boolean;
+  /** Un fichier existant a été remplacé (remplacement confirmé, R-41). */
+  replaced: boolean;
+  project: { id: string; name: string };
+  /**
+   * `pieces` : pièces copiées dans l'archive (dont `altered` de même taille, copiées mais marquées) ; `missing` introuvables ;
+   * `altered` autre contenu que la version enregistrée (copiées ou non) ; `unverified` non vérifiées (lecture impossible, lien).
+   * `visas` : visas donnés ou inscrits ; `tables` : tables reprises dans `dossier.json`.
+   */
+  counts: {
+    documents: number;
+    versions: number;
+    pieces: number;
+    missing: number;
+    altered: number;
+    unverified: number;
+    circuits: number;
+    visas: number;
+    events: number;
+    tables: number;
+    /**
+     * s36a2 : pièces jointes des cartes et des réunions copiées dans l'archive (`missing`, `altered`, `unverified` comptent aussi
+     * celles qui ne le sont pas) ; absent : ancien producteur.
+     */
+    attachments?: number;
+  };
+  /** Ce qui n'est pas repris, en nombres (clés de `collectProject`, plus `meeting_access_links` et `document_templates`). */
+  notCarried: Record<string, number>;
+}
+
+/** Pièce d'un dossier relu qui n'est pas conforme (s36a2) : libellé lisible, jamais un chemin du poste. */
+export interface ProjectDossierCheckProblem {
+  /** Nom de l'entrée dans l'archive (`documents/DOC-2/v1.docx`, `reunions/R-1/pj1.pdf`). */
+  entry: string;
+  /** « Version 2 de « Cahier.docx » », « Pièce jointe « Plan.pdf » (R-1) ». */
+  label: string;
+  state: 'altered' | 'missing';
+}
+
+/** Réponse de `backup.verifyProjectDossier` (s36a2). */
+export interface ProjectDossierCheck {
+  /** Fichier lu. */
+  path: string;
+  /** Enveloppe POSENC (`kind: 'dossier'`) ; `false` : archive ZIP en clair. */
+  encrypted: boolean;
+  project: { name: string; code: string | null };
+  generatedAt: string;
+  generatedBy: string;
+  appVersion: string;
+  /**
+   * `conforming` : empreinte égale à celle de `dossier.json` ; `altered` : autre contenu ou entrée illisible ; `missing` : entrée
+   * absente de l'archive ; `notCopied` : pièces déjà absentes à l'export (dites par l'index) ; `unexpected` : entrées ni fixes ni
+   * attendues, jamais extraites.
+   */
+  counts: { conforming: number; altered: number; missing: number; notCopied: number; unexpected: number };
+  /** « 3 pièces conformes, 1 altérée, 0 manquante ». */
+  summary: string;
+  /** Pièces altérées ou manquantes, au plus 50 ; `total` dit leur nombre. */
+  problems: ProjectDossierCheckProblem[];
+  total: number;
+  /** Copie écrite (`zip` : archive déchiffrée ; `directory` : dossier extrait), ou `null` sans `output`. */
+  output: { kind: 'zip' | 'directory'; path: string } | null;
+  /** `index.html` du dossier extrait, ou `null`. */
+  index: string | null;
 }
 
 export interface AutomaticBackup {
@@ -283,6 +484,12 @@ export interface ScheduleView {
   frozenCount?: number;
   /** Taille de la liste suivie quand elle a atteint son plafond (200) : les plus anciennes en sortent sans être effacées (D-30, O-11) ; absent = zéro. */
   listFullCount?: number;
+  /**
+   * Nombre de sauvegardes programmées présentes dans le dossier et suivies par la rotation (gelées non comptées ; une
+   * sauvegarde effacée à la main n'est pas comptée), pour annoncer combien « garder N » en effacerait (SAV-5b) ; absent =
+   * inconnu (le producteur ne le calcule pas encore).
+   */
+  trackedCount?: number;
   /** Le minuteur interne tourne (application de bureau) ; sinon seul « Sauvegarder maintenant » exécute. */
   automatic: boolean;
   /** Le dossier est synchronisé par un service de nuage : à dire (jamais un refus). */
@@ -342,12 +549,24 @@ export interface AuditIntegrity {
   messages: string[];
 }
 
+/** Réponse de `backup.checkDirectory` (SAV-6b). */
+export interface DirectoryCheck {
+  /** Service et racine synchronisée reconnus, ou `null` (dossier du PC, chemin relatif ou service non reconnu). */
+  synced: { service: string; root: string } | null;
+  /** Dossier du PC proposé à la place (inexistant au moment de l'appel), ou `null` (non synchronisé, aucune proposition). */
+  alternative: string | null;
+}
+
 export interface BackupResults {
   'backup.create': BackupInfo;
   'backup.inspect': BackupInspection;
   'backup.restore': RestoreResult;
   'backup.exportData': ExportResult;
+  'backup.exportProjectDossier': ProjectDossierResult;
+  'backup.verifyProjectDossier': ProjectDossierCheck;
+  'backup.diagnoseDocuments': DocumentsReplay;
   'backup.listAutomatic': AutomaticBackup[];
+  'backup.checkDirectory': DirectoryCheck;
   'backup.progress': BackupProgress | null;
   'backup.cancel': { cancelled: boolean };
   'backup.scheduleGet': ScheduleView;

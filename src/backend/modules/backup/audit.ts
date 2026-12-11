@@ -118,6 +118,7 @@ export const ENTITY_KIND_LABELS: Record<string, string> = {
   report: 'Point d’avancement',
   mailsend_phrase: 'Phrase d’envoi du compte rendu',
   document: 'Document',
+  document_proof: 'Preuve d’un jalon',
   document_template: 'Modèle de document',
   document_review: 'Visa d’un document',
   portfolio_capacity: 'Capacité partagée',

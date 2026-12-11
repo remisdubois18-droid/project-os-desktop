@@ -8,6 +8,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { newScenario, setScenarioAnswer, type TrialScenario } from '../../src/core/studio/trial';
 import { atelier } from '../helpers/sm22-atelier';
+import { interventionReseau_1_0_0 } from '../fixtures/methods/intervention-reseau';
 import scenarioSource from '../../src/renderer/features/studio/ScenarioCompare.tsx?raw';
 
 vi.mock('pdfjs-dist', () => ({ GlobalWorkerOptions: {}, PDFWorker: class {}, getDocument: () => ({ promise: new Promise(() => undefined), destroy: async () => undefined }) }));
@@ -18,6 +19,7 @@ const { ScenarioCompare } = await import('../../src/renderer/features/studio/Sce
 
 const decode = (s: string) => s.replace(/&quot;/g, '"').replace(/&#x27;/g, '’').replace(/&amp;/g, '&');
 const plain = (html: string) => decode(html.replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ');
+type Souple = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 const noop = () => undefined;
 const actions = { answer: noop, title: noop, add: noop, remove: noop };
 
@@ -121,5 +123,72 @@ describe('trial-view : fonctions pures', () => {
     expect(s).toEqual(['Point « Revue intermédiaire » : obligatoire seulement dans Scénario 1 (absent dans Scénario 2).']);
     const t = view.diffSentences([{ kind: 'document', key: 'd', label: 'Plan', stepLabel: 'Étude', a: 'absent', b: 'optional', because: ['R'] }], 'A', 'B');
     expect(t).toEqual(['Document « Plan » : présent seulement dans B. Règle de la méthode : « R ».']);
+  });
+});
+
+describe('tranche l3-2 — rôle qui décide et indicateurs de ce projet, à l’écran (L3.5-b, L3.5-c)', () => {
+  const def = interventionReseau_1_0_0();
+  let petit = newScenario(def, 's1', 'Scénario 1');
+  let critique = newScenario(def, 's2', 'Scénario 2', petit);
+  petit = setScenarioAnswer(petit, 'criticite', 'petit');
+  critique = setScenarioAnswer(critique, 'criticite', 'critique');
+  const html = render(def, [petit, critique]);
+  const text = plain(html);
+
+  it('sous chaque point, le rôle qui décide ; sans rôle, « non précisé par la méthode »', () => {
+    expect(text).toContain('Préparation validée obligatoire Rôle qui décide : Responsable technique');
+    expect(text).toContain('Réception de l’intervention obligatoire Rôle qui décide : Commanditaire');
+    expect(text).toContain('Clôture du projet obligatoire Rôle qui décide : non précisé par la méthode');
+    expect(text).toContain('Revue des risques obligatoire — ajouté par une règle de la méthode Rôle qui décide : Commanditaire');
+  });
+  it('l’écart d’un point dit son décideur, en phrase', () => {
+    expect(text).toContain('Point « Revue des risques » : obligatoire seulement dans Scénario 2 (absent dans Scénario 1). Rôle qui décide : Commanditaire.');
+    expect(text).toContain('Document « Plan de retour arrière » : obligatoire seulement dans Scénario 2 (facultatif dans Scénario 1). Règle de la méthode : « Projet critique ».');
+  });
+  it('une section « Indicateurs de ce projet » : calculable, ou non applicable avec la raison', () => {
+    expect(html).toContain('aria-label="Indicateurs de ce projet"');
+    expect(text).toContain(view.SCENARIO_INDICATORS_NOTE);
+    expect(text).toContain('Avancement : calculable');
+    expect(text).toContain('Étape en cours : calculable');
+    expect(text).toContain('Risques : non applicable — Sans objet : la méthode n’a pas de registre des risques.');
+    expect(text).toContain('Budget : non applicable — La méthode du projet ne configure pas de budget.');
+    expect(text).toContain('Encarts du tableau de bord d’un projet neuf (composition par défaut)');
+    expect(text).toContain('En retard : calculable');
+    // Une seule section, pas une par colonne : les indicateurs ne dépendent pas des réponses.
+    expect(html.match(/aria-label="Indicateurs de ce projet"/g)).toHaveLength(1);
+  });
+  it('mots du décideur : rôle connu, rôle absent de la méthode, aucun rôle', () => {
+    expect(view.deciderWords({ roleKey: 'x', label: 'Commanditaire' })).toBe('Rôle qui décide : Commanditaire');
+    expect(view.deciderWords({ roleKey: 'role_disparu', label: null })).toBe('Rôle qui décide : un rôle qui n’existe plus dans la méthode');
+    expect(view.deciderWords(null)).toBe('Rôle qui décide : non précisé par la méthode');
+  });
+  it('aucune clé technique (rôles, documents, points)', () => {
+    for (const k of ['responsable_technique', 'commanditaire', 'pt_revue_risques', 'doc_retour', 'regle_critique', 'criticite']) expect(text).not.toContain(k);
+    expect(text.replace(/règles? de la méthode/gi, '')).not.toMatch(/\brègles?\b/i);
+  });
+});
+
+describe('tranche l3-2, relecture R2 — « non applicable » vaut pour le portefeuille ; sur le tableau de bord, l’encart reste vide ou à 0', () => {
+  // Le tableau de bord du projet (`CockpitView.tsx`) affiche toujours « En retard », « Blocages », « Décisions attendues » avec leur
+  // compteur : l'essai ne doit pas dire que l'encart sera « non applicable », ni que le tableau de bord ne compte jamais zéro.
+  const d: Souple = atelier('user.sans_echeance_r2');
+  for (const t of d.objectTypes) if (t.roles) delete t.roles.due;
+  d.dashboard = { cards: [{ kind: 'builtin', key: 'retards' }, { kind: 'builtin', key: 'activite' }] };
+  const text = plain(render(d as MethodDefinition, maquette(d as MethodDefinition)));
+
+  it('la note dit que le portefeuille exclut le projet des totaux et que le tableau de bord montre l’encart vide ou à 0', () => {
+    expect(view.SCENARIO_INDICATORS_NOTE).toContain('« Non applicable » vaut pour le portefeuille : le projet est exclu des totaux de cet indicateur, jamais compté comme zéro.');
+    expect(view.SCENARIO_INDICATORS_NOTE).toContain('Sur le tableau de bord du projet, l’encart correspondant reste affiché, vide ou à 0');
+    expect(view.SCENARIO_INDICATORS_NOTE).not.toMatch(/le tableau de bord et le portefeuille sauront/);
+  });
+  it('un encart dont l’indicateur est non applicable : « l’encart restera vide ou à 0 », puis la raison du portefeuille', () => {
+    const v = view.scenarioIndicatorsView(d as MethodDefinition, maquette(d as MethodDefinition))!;
+    expect(v.dashboard).toEqual([
+      'En retard : l’encart restera vide ou à 0 ; au portefeuille, non applicable — Sans objet : la méthode ne donne pas d’échéance à ses éléments.',
+      'Dernières modifications : calculable',
+    ]);
+    // La liste des indicateurs du portefeuille, elle, garde « non applicable » et la raison.
+    expect(v.indicators).toContain('En retard : non applicable — Sans objet : la méthode ne donne pas d’échéance à ses éléments.');
+    expect(text).toContain('En retard : l’encart restera vide ou à 0 ; au portefeuille, non applicable — Sans objet');
   });
 });

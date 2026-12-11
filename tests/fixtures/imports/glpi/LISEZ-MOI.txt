@@ -1,0 +1,6 @@
+Fixtures FABRIQUÉES (CF-FINALISATION T6, D-284) : aucun export réel de GLPI n'a été utilisé ; lignes, noms et tickets inventés.
+Forme d'après le code de GLPI lu le 2026-12-05 (voir l'en-tête de src/core/imports/profiles.ts) :
+- export-fr.csv, export-fr-2.csv : forme de GLPI 10 (et 9.5) — BOM UTF-8, séparateur « ; » (réglage par défaut), chaque valeur entre guillemets suivie du séparateur (séparateur final), fin de ligne LF ; numéro 1 234 écrit avec l'espace des milliers (format de nombre par défaut).
+- export-en.csv : forme de GLPI 11 — BOM UTF-8, séparateur « , » (choisi dans les préférences), fin de ligne CRLF, format de nombre anglais (« 1,234 »), statut « Approval » (propre à GLPI 11).
+- export-9.5.csv : espace de tête devant le statut (Html::clean de 9.5 remplace l'espace insécable) : hypothèse [H].
+Les en-têtes des colonnes de personnes et de groupes portent le nom de leur groupe (« Demandeur - Demandeur », « Attribué à - Technicien »), comme le fait l'export.

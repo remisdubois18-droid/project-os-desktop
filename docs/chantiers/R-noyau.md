@@ -91,6 +91,13 @@ d'espace de K (`access.*`, préréglage « valideur » avec `phases.decide`) ; a
    décideur n'est pas la personne attribuée, la décision est acceptée et l'écart est **affiché et tracé** (aucun
    refus). Faire de ce rôle une condition bloquante relèverait des droits : décision réservée au propriétaire (R-03),
    non prise ici. L'association d'un rôle de méthode à un rôle d'espace reste une option de K (hors R7).
+   **Levée sur option, par jalon (D-288, D-289 Q3 ; mandat D-288, tranche j3, CH-332)** : l'auteur d'une méthode peut marquer
+   un jalon (sortie, point ou clôture) « approbation réservée au rôle » (`approval: 'reserved'`, délégataires prévus
+   `delegateRoles`). En espace d'équipe, seul le compte qui tient ce rôle, ou un délégataire avec un motif, approuve ou passe
+   par exception ; les autres comptes ne peuvent qu'enregistrer un refus ; rôle non nommé : refus « Nommez le décideur »,
+   sans repli de l'Administrateur (choix de la session, à confirmer) ; un compte ne se nomme pas lui-même à un rôle réservé.
+   Sur un poste seul, la personne du poste décide et l'historique le note. Sans `approval`, le paragraphe ci-dessus vaut
+   toujours.
 5. **Contrôles** (`method-validation.ts`, additifs : une méthode sans `projectRoles` est validée exactement comme
    avant — NOUVEAU-V7-12, G consulté) : clé de rôle en double → erreur ; `ownerRole`/`deciderRole` inconnu → erreur.
    **Simulation** (`simulation.ts`) : rôle déclaré jamais référencé → avertissement ; phase sans pilote quand la

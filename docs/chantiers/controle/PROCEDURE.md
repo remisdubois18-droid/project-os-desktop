@@ -75,6 +75,13 @@ attributions, nouvelle fonction absente de la fiche, consigne ajoutée à une se
 5. Après intégration : registre (état `intégré` + commit), entrées `corrigé sur branche` vérifiées passées à
    `résolu` (commit d'intégration), `STATUS.md` et README à jour **après** un nouveau `git fetch`.
 
+## Un chantier, une conversation (D-292)
+
+Chaque chantier ou tranche qui produit du code est mené dans sa propre conversation (session créée par la coordination,
+révision exacte, branche du chantier, consigne versionnée dans le dépôt) ; le lancement est noté dans
+`docs/coordination/LIVRAISONS.md`. La coordination n'implémente pas elle-même une tranche par des agents ou des déroulés
+internes ; elle garde le cadrage, l'inscription, la relecture ci-dessous, l'intégration et la vérification.
+
 ## Consigne réutilisable de l'agent de revue indépendant
 
 À lancer dans une session distincte de celle qui a produit le travail (outil Agent, type « general-purpose » ou

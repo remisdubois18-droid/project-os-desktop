@@ -10,6 +10,7 @@ import type { MethodDefinition } from '../contracts/method';
 import { formatDateFr, isIsoDate } from '../domain/dates';
 import { displayValue } from '../domain/fields';
 import { findState, findType, findWorkflow, roleField, roleValue } from '../domain/method-model';
+import { CONFIRM_REASON_LABELS, ASSISTANT_NATURE_LABELS, readAssistantHeader } from '../providers/assistants';
 import {
   AI_SUMMARY_SECTION_KEY,
   AI_SUMMARY_SECTION_TITLE,
@@ -45,16 +46,73 @@ export interface MinutesInput {
   mode?: MinutesMode | undefined;
   /** Texte parlé retenu (mode « transcription » seulement) ; absent : aucun texte parlé. */
   spoken?: SpokenSource | undefined;
+  /**
+   * Mandat D-288, ti-invitation (TI-5) : vrai pour une séance tenue dans l'outil d'un tiers (modalité « À distance »). Sans texte
+   * parlé repris, le compte rendu porte alors la mention « séance sans source orale ». Absent : comme avant.
+   */
+  withoutSpokenSource?: boolean | undefined;
+  /**
+   * Mandat D-288, suites-cr (D-310 Q7) : éléments de l'ordre du jour passés à un état « terminé » pendant la réunion (après
+   * leur inscription, la réunion n'étant pas encore close). Le brouillon **propose** une ligne sous le point. Absent : aucune.
+   */
+  lifts?: AgendaLift[] | undefined;
+  /**
+   * Mandat D-288, suites-cr (D-310 Q8) : texte des sections « éléments » relevé à la publication de la version 1 (par clé de
+   * section). Présent, il remplace la lecture de l'état actuel : une correction garde l'état du jour de la réunion.
+   */
+  dayItems?: Map<string, string> | undefined;
 }
+
+/** Mandat D-288, suites-cr (D-310 Q7) : élément inscrit à l'ordre du jour et passé à un état « terminé » pendant la réunion. */
+export interface AgendaLift {
+  agendaId: string;
+  itemId: string;
+  ref: string;
+  typeLabel: string;
+  title: string;
+  /** État atteint (clé et libellé de la méthode). */
+  state: string;
+  stateLabel: string;
+  /** Jour du changement d'état, date locale `AAAA-MM-JJ`. */
+  on: string;
+}
+
+/** « Réserve RS-1 « Test hors ligne » levée le 11/12/2026 » : ligne proposée par le brouillon (modifiable, supprimable). */
+export function liftLine(l: AgendaLift): string {
+  return `${l.typeLabel} ${l.ref} « ${l.title} » ${l.stateLabel.toLocaleLowerCase('fr')} le ${isIsoDate(l.on) ? formatDateFr(l.on) : l.on}`;
+}
+
+/** Section réservée de la mention « séance sans source orale » (TI-5). */
+export const NO_SPOKEN_SOURCE_KEY = '_sans_source_orale';
+export const NO_SPOKEN_SOURCE_TITLE = 'Source du compte rendu';
+export const NO_SPOKEN_SOURCE_MENTION =
+  'Séance sans source orale : la réunion s’est tenue dans l’outil d’un tiers et aucun enregistrement ni aucune transcription n’a été repris. Ce compte rendu est établi d’après les notes prises pendant la séance.';
 
 /** Mention des propositions faites par un assistant : jamais la citation technique qui les accompagne. */
 const ASSISTANT_MENTION = 'proposée par un assistant';
 const byAssistant = (p: Proposal) => p.sourceKind === 'ai';
 
+/**
+ * Mandat D-288, r4-propositions (RD-3d) : proposition d'assistant en attente marquée « à confirmer » (négation, hypothèse, date
+ * remplacée, question ouverte) : elle va dans la section des points à confirmer quand le type de réunion en a une, jamais
+ * parmi les propositions fermes. Acceptée ou écartée par une personne, elle suit le sort commun.
+ */
+const toConfirm = (p: Proposal) => p.status === 'pending' && !!readAssistantHeader(p)?.confirm;
+
+/** « — à confirmer (négation), point « Budget » » pour une proposition d'assistant à confirmer ; vide sinon. */
+function confirmMention(p: Proposal): string {
+  const h = readAssistantHeader(p);
+  if (!h?.confirm) return '';
+  return ` — à confirmer (${CONFIRM_REASON_LABELS[h.confirm]}${h.keptDate ? `, date retenue « ${h.keptDate} »` : ''})${h.point ? `, point « ${h.point} »` : ''}`;
+}
+
+/** Libellé entre crochets : celui du type de la méthode, sauf une question (elle vise un type d'action : « Question »). */
+const labelOf = (p: Proposal, typeLabel: (key: string) => string): string => (readAssistantHeader(p)?.nature === 'question' ? ASSISTANT_NATURE_LABELS.question : typeLabel(p.targetTypeKey));
+
 /** Classement du texte parlé de l'entrée, ou `null` sans texte parlé. */
 export function spokenClassification(input: MinutesInput): ClassifiedSpoken | null {
   if (input.mode !== 'transcription' || !input.spoken) return null;
-  return classifySpoken(input.spoken.segments, input.agenda, input.spoken.marks);
+  return classifySpoken(input.spoken.segments, input.agenda, input.spoken.marks, input.spoken.gaps);
 }
 
 const spokenBlock = (text: string) => `Texte parlé :\n${indent(text)}`;
@@ -130,8 +188,18 @@ function itemLine(method: MethodDefinition, item: Item, fields?: string[]): stri
 
 const byRef = (a: Item, b: Item) => a.ref.localeCompare(b.ref, 'fr', { numeric: true });
 
-/** Objets du type visé (et des états retenus, tous si absent), triés par référence. */
+/**
+ * Objets du type visé (et des états retenus, tous si absent), triés par référence. Mandat D-288, suites-cr (D-310 Q8) : après
+ * la version 1, le texte relevé ce jour-là (`dayItems`) remplace la lecture de l'état actuel.
+ */
 function itemsBody(section: MinutesSectionConfig, input: MinutesInput): string {
+  const day = input.dayItems?.get(section.key);
+  if (day !== undefined) return day;
+  return liveItemsBody(section, input);
+}
+
+/** Texte d'une section « éléments » d'après l'état actuel des objets liés (sans l'état du jour gardé). */
+export function liveItemsBody(section: MinutesSectionConfig, input: MinutesInput): string {
   const opts = section.items;
   if (!opts) return '';
   const states = opts.states?.length ? new Set(opts.states) : null;
@@ -155,11 +223,15 @@ function sectionBody(section: MinutesSectionConfig, input: MinutesInput): string
     case 'facts': {
       const spoken = spokenClassification(input);
       const here = (p: AgendaPoint) => !p.uncertain || !hasUncertain;
+      // Mandat D-288, suites-cr (D-310 Q7) : changement d'état d'un élément du point pendant la réunion, dit sous le point
+      // (point incertain compris : c'est un fait, pas une note).
+      const liftsOf = (p: AgendaPoint) => (input.lifts ?? []).filter((l) => l.agendaId === p.id).map(liftLine);
       const blocks = agenda
-        .filter((p) => (!p.uncertain && p.notes.trim()) || (spoken?.byPoint.has(p.id) && here(p)))
+        .filter((p) => (!p.uncertain && p.notes.trim()) || (spoken?.byPoint.has(p.id) && here(p)) || liftsOf(p).length > 0)
         .map((p) => {
           const parts = [`${agenda.indexOf(p) + 1}. ${p.title}`];
           if (!p.uncertain && p.notes.trim()) parts.push(indent(p.notes));
+          for (const line of liftsOf(p)) parts.push(indent(line));
           if (spoken?.byPoint.has(p.id) && here(p)) parts.push(indent(spokenBlock(spoken.byPoint.get(p.id)!)));
           return parts.join('\n');
         });
@@ -179,8 +251,11 @@ function sectionBody(section: MinutesSectionConfig, input: MinutesInput): string
         .join('\n');
     case 'pending':
       return input.proposals
-        .filter((p) => p.status === 'pending')
-        .map((p) => `- [${typeLabel(p.targetTypeKey)}] ${p.payload.title}${keyFacts(method, p.targetTypeKey, p.payload.fields)}${byAssistant(p) ? ` — ${ASSISTANT_MENTION}, à vérifier` : p.sourceExcerpt ? `\n  Extrait : « ${p.sourceExcerpt.trim()} »` : ''}`)
+        .filter((p) => p.status === 'pending' && !(hasUncertain && toConfirm(p)))
+        .map(
+          (p) =>
+            `- [${labelOf(p, typeLabel)}] ${p.payload.title}${keyFacts(method, p.targetTypeKey, p.payload.fields)}${confirmMention(p)}${byAssistant(p) ? ` — ${ASSISTANT_MENTION}${toConfirm(p) ? '' : ', à vérifier'}` : p.sourceExcerpt ? `\n  Extrait : « ${p.sourceExcerpt.trim()} »` : ''}`,
+        )
         .join('\n');
     case 'rejected':
       return input.proposals
@@ -189,10 +264,11 @@ function sectionBody(section: MinutesSectionConfig, input: MinutesInput): string
         .join('\n');
     case 'uncertain': {
       const spoken = spokenClassification(input);
-      return agenda
+      const points = agenda
         .filter((p) => p.uncertain)
-        .map((p) => `- ${p.title}${p.notes.trim() ? `\n${indent(p.notes)}` : ''}${spoken?.byPoint.has(p.id) ? `\n${indent(spokenBlock(spoken.byPoint.get(p.id)!))}` : ''}`)
-        .join('\n');
+        .map((p) => `- ${p.title}${p.notes.trim() ? `\n${indent(p.notes)}` : ''}${spoken?.byPoint.has(p.id) ? `\n${indent(spokenBlock(spoken.byPoint.get(p.id)!))}` : ''}`);
+      const proposed = input.proposals.filter(toConfirm).map((p) => `- [${labelOf(p, typeLabel)}] ${p.payload.title}${keyFacts(method, p.targetTypeKey, p.payload.fields)}${confirmMention(p)} — ${ASSISTANT_MENTION}`);
+      return [...points, ...proposed].join('\n');
     }
     case 'free':
       return '';
@@ -222,11 +298,55 @@ export function buildMinutes(input: MinutesInput): MinutesSection[] {
     const body = reservedSpokenBody(input, spoken);
     if (body) reserved.push({ key: SPOKEN_SECTION_KEY, kind: 'free', title: SPOKEN_SECTION_TITLE, body });
   }
+  if (input.withoutSpokenSource && !spoken) reserved.push({ key: NO_SPOKEN_SOURCE_KEY, kind: 'free', title: NO_SPOKEN_SOURCE_TITLE, body: NO_SPOKEN_SOURCE_MENTION });
   if (input.mode === 'ia') reserved.push({ key: AI_SUMMARY_SECTION_KEY, kind: 'free', title: AI_SUMMARY_SECTION_TITLE, body: '' });
   if (!reserved.length) return sections;
   // Après la section « faits » quand elle existe, à la fin sinon.
   const at = factsAt < 0 ? sections.length : factsAt + 1;
   return [...sections.slice(0, at), ...reserved, ...sections.slice(at)];
+}
+
+/** Référence portée par une ligne d'élément (« - RS-1 Titre… ») ; `null` pour toute autre ligne. */
+const refOfLine = (line: string): string | null => /^- (\S+-\d+) /u.exec(line)?.[1] ?? null;
+const linesByRef = (body: string): Map<string, string> => {
+  const out = new Map<string, string>();
+  for (const line of body.split('\n')) {
+    const ref = refOfLine(line);
+    if (ref) out.set(ref, line);
+  }
+  return out;
+};
+
+/**
+ * Mandat D-288, suites-cr (D-310 Q8) : ce qui a changé, dans les sections « éléments », entre l'état gardé du jour de la
+ * réunion (`input.dayItems`) et l'état actuel, en phrases. Une phrase par élément ; `itemOf` donne le titre et l'état actuel
+ * en mots d'un élément par sa référence (`null` : élément introuvable, supprimé).
+ */
+export function dayStateChanges(input: MinutesInput, itemOf: (ref: string) => { title: string; state: string | null } | null): string[] {
+  const out: string[] = [];
+  const named = (ref: string, line: string) => {
+    const item = itemOf(ref);
+    return { name: item ? `${ref} « ${item.title} »` : line.slice(2), state: item?.state ?? null };
+  };
+  for (const section of input.meetingType.sections) {
+    if (section.kind !== 'items') continue;
+    const day = input.dayItems?.get(section.key);
+    if (day === undefined) continue;
+    const before = linesByRef(day);
+    const after = linesByRef(liveItemsBody(section, input));
+    for (const [ref, line] of before) {
+      const now = after.get(ref);
+      if (now === line) continue;
+      const { name, state } = named(ref, line);
+      out.push(
+        now === undefined
+          ? `${name} ne figurerait plus aujourd’hui dans « ${section.title} »${state ? ` (état actuel : ${state})` : ''}.`
+          : `${name} a changé depuis, dans « ${section.title} » : aujourd’hui « ${now.slice(2)} ».`,
+      );
+    }
+    for (const [ref, line] of after) if (!before.has(ref)) out.push(`${named(ref, line).name} figurerait aujourd’hui dans « ${section.title} ».`);
+  }
+  return out;
 }
 
 /** Texte intégral d'un compte rendu (affichage, export). */

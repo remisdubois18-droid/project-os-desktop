@@ -1,0 +1,4 @@
+[00:00:00] Bonjour à tous.
+00:00:06 Le planning glisse de deux semaines.
+suite de la phrase sur une autre ligne.
+[00:01:02] Fin de la réunion.

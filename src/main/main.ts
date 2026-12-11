@@ -6,6 +6,7 @@ import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, Notification, saf
 import { userInfo } from 'node:os';
 import { join } from 'node:path';
 import { BackendApp } from '../backend/app/backend-app';
+import { displayMediaGrant } from '../backend/app/media-gate';
 import { configureTechLog, logTech } from '../backend/app/tech-log';
 import { FileSecretStore, safeStorageCipher } from '../backend/app/secrets';
 import { aclStatusMessage, hardenStationStorage, stationAclNotices } from '../backend/util/acl';
@@ -21,7 +22,7 @@ import { createCommunicationsHandlers, createShellHandlers } from './shell-handl
 import { documentsFolderOf } from '../backend/workspace/integrity';
 import { deferQuitForSecret, SecretClipboard } from './secret-clipboard';
 import { devUrlOk, IPC_PARAMS_MAX_BYTES, isTrustedSender as trustedUrl, measureIpcBytes, weakeningSwitchesPresent } from './trust';
-import { choosePublicDisplay, isMainWindowSender, parsePublicState, PUBLIC_SCREEN_METHODS, PUBLIC_STATE_CHANNEL, PublicScreenRelay } from './public-screen';
+import { choosePublicDisplay, describeDisplays, isMainWindowSender, parseDisplayRequest, parsePublicState, planDisplayChange, PUBLIC_KEY_EVENT, PUBLIC_SCREEN_METHODS, PUBLIC_STATE_CHANNEL, PublicScreenRelay, publicScreenMode, publicWindowKey, type DisplayChoice, type PublicPlacement } from './public-screen';
 import { toIsoDate } from '../core/domain/dates';
 
 const APP_NAME = 'Project OS';
@@ -100,11 +101,30 @@ function isTrustedSender(url: string): boolean {
 /** Fenêtre « Écran public » de la séance (SCR-E4) et son relais : le processus principal en est l'unique intermédiaire. */
 let publicWindow: BrowserWindow | null = null;
 const publicRelay = new PublicScreenRelay();
+/** Placement de la fenêtre publique (L2bis-D8) : écran de projection, fenêtre ordinaire, ou repliée après débranchement. */
+let publicPlacement: PublicPlacement = { ecran: null, replie: false };
+/**
+ * Écran de projection choisi par la personne (mandat D-288, B-4, L2bis-D2 : « Répéter », essai de l'écran) ; `null` : choix
+ * automatique (`choosePublicDisplay`). Mémoire du processus seulement : rien n'est écrit, le choix vaut pour la session.
+ */
+let preferredDisplay: number | null = null;
+/** Taille de la fenêtre publique quand elle n'est pas en plein écran (aucun second écran, ou écran débranché). */
+const PUBLIC_WINDOW_SIZE = { width: 960, height: 540 };
 
-/** État de la projection dit à la console (le titre et le minuteur lui appartiennent ; elle ne reçoit que ouvert/noir). */
+/**
+ * État de la projection dit à la console (le titre et le minuteur lui appartiennent ; elle reçoit ouvert/noir et, depuis
+ * la tranche B-1 du mandat D-288, `ecran` : plein écran, fenêtre ordinaire ou repliée après débranchement).
+ */
+/**
+ * Vrai pendant l'enregistrement d'un état envoyé par la console : il ne lui est pas renvoyé (écho qui rebasculait l'écran noir,
+ * v4-suites G). Repose sur l'appel synchrone des abonnés par `PublicScreenRelay.update` : un abonné rendu asynchrone rendrait ce
+ * drapeau inopérant (l'e2e `mandat-b1-console`, rejoué en boucle, le verrait).
+ */
+let fromConsole = false;
+
 function sendPublicState(): void {
   if (mainWindow && !mainWindow.isDestroyed()) {
-    mainWindow.webContents.send(IPC_EVENT_CHANNEL, { event: 'publicScreen.state', payload: { ouvert: publicWindow !== null, noir: publicRelay.last()?.noir ?? false } });
+    mainWindow.webContents.send(IPC_EVENT_CHANNEL, { event: 'publicScreen.state', payload: { ouvert: publicWindow !== null, noir: publicRelay.last()?.noir ?? false, ecran: publicScreenMode(publicPlacement) } });
   }
 }
 
@@ -112,7 +132,33 @@ function closePublicWindow(): void {
   const w = publicWindow;
   publicWindow = null;
   publicRelay.close();
+  publicPlacement = { ecran: null, replie: false };
   if (w && !w.isDestroyed()) w.destroy();
+}
+
+/**
+ * Écran débranché ou rebranché pendant la projection (L2bis-D8) : la fenêtre publique est repliée en fenêtre ordinaire
+ * sur l'écran de la console (la console garde la main), puis replacée en plein écran sur l'écran de projection revenu ;
+ * la console en est avisée. Rien quand aucune projection n'est ouverte.
+ */
+function onDisplaysChanged(): void {
+  const win = publicWindow;
+  if (!win || win.isDestroyed() || !mainWindow || mainWindow.isDestroyed()) return;
+  const mainDisplay = screen.getDisplayMatching(mainWindow.getBounds());
+  const plan = planDisplayChange(screen.getAllDisplays(), mainDisplay.id, publicPlacement, preferredDisplay);
+  if (plan.action === 'aucune') return;
+  if (plan.action === 'replier') {
+    publicPlacement = { ecran: null, replie: true };
+    win.setFullScreen(false);
+    const area = mainDisplay.workArea;
+    win.setBounds({ x: area.x + Math.max(0, area.width - PUBLIC_WINDOW_SIZE.width), y: area.y + Math.max(0, area.height - PUBLIC_WINDOW_SIZE.height), ...PUBLIC_WINDOW_SIZE });
+    mainWindow.focus();
+  } else {
+    publicPlacement = { ecran: plan.display.id, replie: false };
+    win.setBounds(plan.display.bounds);
+    win.setFullScreen(true);
+  }
+  sendPublicState();
 }
 
 /**
@@ -128,9 +174,10 @@ function openPublicWindow(): void {
   ses.setDevicePermissionHandler(() => false);
   ses.on('will-download', (event) => event.preventDefault());
   ses.webRequest.onBeforeRequest((details, callback) => callback({ cancel: !(details.url.startsWith('file:') || (DEV_ORIGIN !== null && details.url.startsWith(`${DEV_ORIGIN}/`))) }));
-  const target = mainWindow ? choosePublicDisplay(screen.getAllDisplays(), screen.getDisplayMatching(mainWindow.getBounds()).id) : null;
+  const target = mainWindow ? choosePublicDisplay(screen.getAllDisplays(), screen.getDisplayMatching(mainWindow.getBounds()).id, preferredDisplay) : null;
+  publicPlacement = { ecran: target ? target.id : null, replie: false };
   const win = new BrowserWindow({
-    ...(target ? { x: target.bounds.x, y: target.bounds.y, width: target.bounds.width, height: target.bounds.height, fullscreen: true } : { width: 960, height: 540 }),
+    ...(target ? { x: target.bounds.x, y: target.bounds.y, width: target.bounds.width, height: target.bounds.height, fullscreen: true } : PUBLIC_WINDOW_SIZE),
     title: 'Écran public',
     backgroundColor: '#000000',
     autoHideMenuBar: true,
@@ -156,11 +203,15 @@ function openPublicWindow(): void {
   wc.on('will-frame-navigate', (e) => e.preventDefault());
   wc.on('will-attach-webview', (e) => e.preventDefault());
   wc.setWebRTCIPHandlingPolicy('disable_non_proxied_udp');
-  // Espace et Échap : écran noir (basculé par le relais, la console en est informée).
+  // Espace et Échap : écran noir (basculé par le relais, la console en est informée). Autres touches simples (télécommande
+  // de présentation, L2bis-D1) : relayées à la console, seule à savoir ce qu'elles commandent. Saisie réelle seulement :
+  // un événement clavier fabriqué par la page publique n'atteint pas ce crochet.
   wc.on('before-input-event', (e, input) => {
-    if (input.type !== 'keyDown' || input.isAutoRepeat || (input.key !== ' ' && input.key !== 'Escape')) return;
+    const key = publicWindowKey(input);
+    if (!key) return;
     e.preventDefault();
-    publicRelay.toggleBlack();
+    if (key.action === 'noir') publicRelay.toggleBlack();
+    else if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(IPC_EVENT_CHANNEL, { event: PUBLIC_KEY_EVENT, payload: { touche: key.touche } });
   });
   const push = () => {
     const last = publicRelay.last();
@@ -168,7 +219,7 @@ function openPublicWindow(): void {
   };
   const off = publicRelay.onChange(() => {
     push();
-    sendPublicState();
+    if (!fromConsole) sendPublicState();
   });
   wc.on('did-finish-load', push);
   win.on('closed', () => {
@@ -176,6 +227,7 @@ function openPublicWindow(): void {
     if (publicWindow === win) {
       publicWindow = null;
       publicRelay.close();
+      publicPlacement = { ecran: null, replie: false };
     }
     sendPublicState();
   });
@@ -183,8 +235,31 @@ function openPublicWindow(): void {
   else void win.loadFile(join(__dirname, '../renderer/public.html'));
 }
 
-/** Appels de la console servis ici (jamais transmis au backend) : ouvrir, mettre à jour, arrêter la projection. */
-function handlePublicScreenCall(method: (typeof PUBLIC_SCREEN_METHODS)[number], params: unknown): { ok: true; data: null } | { ok: false; error: { code: 'VALIDATION'; message: string } } {
+/** Écrans du poste pour le choix de l'écran de projection (B-4, L2bis-D2) ; aucune fenêtre principale : liste vide. */
+function displayChoices(): DisplayChoice[] {
+  if (!mainWindow || mainWindow.isDestroyed()) return [];
+  return describeDisplays(screen.getAllDisplays(), screen.getDisplayMatching(mainWindow.getBounds()).id, preferredDisplay);
+}
+
+/** Fenêtre publique déjà ouverte et écran choisi changé : elle rejoint l'écran de projection désigné (ou s'y replie). */
+function replacePublicWindow(): void {
+  const win = publicWindow;
+  if (!win || win.isDestroyed() || !mainWindow || mainWindow.isDestroyed()) return;
+  const target = choosePublicDisplay(screen.getAllDisplays(), screen.getDisplayMatching(mainWindow.getBounds()).id, preferredDisplay);
+  if (!target || target.id === publicPlacement.ecran) return;
+  publicPlacement = { ecran: target.id, replie: false };
+  win.setFullScreen(false);
+  win.setBounds(target.bounds);
+  win.setFullScreen(true);
+}
+
+/**
+ * Appels de la console servis ici (jamais transmis au backend) : ouvrir, mettre à jour, arrêter la projection ; depuis B-4,
+ * lister les écrans et, à l'ouverture, choisir l'écran de projection (`ecran` : identifiant, ou `null` pour le choix
+ * automatique).
+ */
+function handlePublicScreenCall(method: (typeof PUBLIC_SCREEN_METHODS)[number], params: unknown): { ok: true; data: null | DisplayChoice[] } | { ok: false; error: { code: 'VALIDATION'; message: string } } {
+  if (method === 'publicScreen.displays') return { ok: true, data: displayChoices() };
   if (method === 'publicScreen.close') {
     closePublicWindow();
     sendPublicState();
@@ -193,12 +268,21 @@ function handlePublicScreenCall(method: (typeof PUBLIC_SCREEN_METHODS)[number], 
   const state = parsePublicState(params);
   if (!state) return { ok: false, error: { code: 'VALIDATION', message: 'État de l’écran public invalide.' } };
   if (method === 'publicScreen.open') {
+    const wanted = parseDisplayRequest(params);
+    if (wanted === 'invalide') return { ok: false, error: { code: 'VALIDATION', message: 'Écran de projection invalide.' } };
+    if (wanted !== undefined) preferredDisplay = wanted;
     publicRelay.update(state);
+    replacePublicWindow();
     openPublicWindow();
     sendPublicState();
   } else if (publicWindow) {
     // Mise à jour tardive d'une console dont la projection est arrêtée : ignorée, elle ne rouvre rien.
-    publicRelay.update(state);
+    fromConsole = true;
+    try {
+      publicRelay.update(state);
+    } finally {
+      fromConsole = false;
+    }
   }
   return { ok: true, data: null };
 }
@@ -349,6 +433,9 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.whenReady().then(() => {
+    // Écran de projection débranché ou rebranché pendant la séance (L2bis-D8).
+    screen.on('display-removed', onDisplaysChanged);
+    screen.on('display-added', onDisplaysChanged);
     // Aucune permission du navigateur (caméra, écran, notifications, géolocalisation, presse-papiers…) n'est accordée
     // à l'interface : refus par défaut, y compris aux vérifications silencieuses (revue du moment A des missions 2,
     // A2-M-6). Seule exception (R-31, pré-câblage P3-3) : le **micro, audio seul**, pendant une capture armée par le
@@ -362,6 +449,26 @@ if (!app.requestSingleInstanceLock()) {
     session.defaultSession.setPermissionCheckHandler((contents, permission, _origin, details) => {
       const url = details.requestingUrl || contents?.getURL() || '';
       return !!backend && isTrustedSender(url) && backend.microphone.allows(permission, details.mediaType ? [details.mediaType] : undefined);
+    });
+    // Son du poste (mandat D-288, tranche rd-0e ; RD-0e) : demande d'écran (`getDisplayMedia`) de la fenêtre principale,
+    // pendant une capture armée **avec le son du poste** seulement (`displayMediaGrant`). Seul le son du système
+    // (`loopback`, Windows ; macOS à vérifier) est accordé ; l'image que Chromium exige est celle de la fenêtre qui
+    // demande, jamais l'écran ni la fenêtre d'une autre application, et l'interface l'arrête aussitôt sans l'enregistrer.
+    // Aucun sélecteur du système, aucun `desktopCapturer`.
+    session.defaultSession.setDisplayMediaRequestHandler((request, callback) => {
+      const frame = request.frame;
+      const main = mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents : null;
+      const grant = displayMediaGrant(
+        {
+          trusted: !!frame && isTrustedSender(frame.url),
+          audioRequested: request.audioRequested,
+          videoRequested: request.videoRequested,
+          ownTopFrame: !!frame && !!main && frame.parent === null && frame.processId === main.mainFrame.processId && frame.routingId === main.mainFrame.routingId,
+        },
+        !!backend && backend.microphone.isSystemAudioArmed(),
+      );
+      if (!grant || !frame) return callback(null);
+      callback(grant.ownWindowVideo ? { video: frame, audio: grant.audio } : { audio: grant.audio });
     });
     // Périphériques (USB, série, HID, Bluetooth…) et téléchargements : jamais depuis l'interface (SEC-A-4).
     session.defaultSession.setDevicePermissionHandler(() => false);

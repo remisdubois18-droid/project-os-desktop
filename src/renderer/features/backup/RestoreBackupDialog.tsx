@@ -10,6 +10,8 @@ import type { BackupInspection, RestoreResult } from '../../../core/contracts/ap
 import { call, joinPath, toApiError, type ApiError } from '../../api/client';
 import { plural } from '../../components/text';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
+import { RestoreDiagnostic } from './RestoreDiagnostic';
+import { SyncedFolderNotice, useSyncedFolderCheck } from './SyncedFolderNotice';
 import { BACKUP_FILTERS, InspectionSummary, OperationProgress, SummaryLine, cancelledMessage, isCancelled, useBackupProgress } from './common';
 
 /** Erreur « mot de passe requis » d'un fichier chiffré (details.passwordRequired, module backup). */
@@ -91,6 +93,35 @@ export function DocumentsFolderField({ id, value, busy, error, onChange, onChoos
   );
 }
 
+/** Corps de l'écran « Espace restauré » : résumé, puis diagnostic des pièces quand le résultat le porte (x-b1, EXT-B1). */
+export function RestoredWorkspace({ done }: { done: RestoreResult }) {
+  return (
+    <>
+      <div role="status">
+        <p>
+          {done.copiedFrom ? (
+            <>
+              Copie « {done.workspace.name} » de l’espace « {done.copiedFrom.name} » restaurée dans :
+            </>
+          ) : (
+            <>L’espace « {done.workspace.name} » a été restauré à l’identique dans :</>
+          )}
+          <br />
+          <span className="backup-path">{done.directory}</span>
+        </p>
+        {done.copiedFrom && (
+          <p className="muted">Nouvel identifiant d’espace : la copie ne se confond pas avec l’original. Tout l’historique est conservé ; la restauration y est inscrite.</p>
+        )}
+        <p>
+          <SummaryLine summary={done.summary} />
+        </p>
+      </div>
+      {/* Diagnostic des pièces (x-b1, EXT-B1) : absent d'un ancien producteur, l'écran reste celui d'avant. */}
+      {done.documents && <RestoreDiagnostic diagnostic={done.documents} />}
+    </>
+  );
+}
+
 export function RestoreBackupDialog({ initialPath, onClose }: { initialPath?: string | null; onClose: () => void }) {
   const fileId = useId();
   const dirId = useId();
@@ -112,6 +143,8 @@ export function RestoreBackupDialog({ initialPath, onClose }: { initialPath?: st
   const [documentsFolder, setDocumentsFolder] = useState('');
   const docsId = useId();
   const progress = useBackupProgress(!!busy);
+  /** Dossier du nouvel espace synchronisé par un service de nuage (SAV-6b) : dit sous le champ, dossier du PC proposé. */
+  const synced = useSyncedFolderCheck(directory);
   // Fermer le dialogue pendant une vérification ou une restauration l'annule : rien ne se termine en silence.
   const close = () => {
     if (busy) void call('backup.cancel');
@@ -229,25 +262,7 @@ export function RestoreBackupDialog({ initialPath, onClose }: { initialPath?: st
           </>
         }
       >
-        <div role="status">
-          <p>
-            {done.copiedFrom ? (
-              <>
-                Copie « {done.workspace.name} » de l’espace « {done.copiedFrom.name} » restaurée dans :
-              </>
-            ) : (
-              <>L’espace « {done.workspace.name} » a été restauré à l’identique dans :</>
-            )}
-            <br />
-            <span className="backup-path">{done.directory}</span>
-          </p>
-          {done.copiedFrom && (
-            <p className="muted">Nouvel identifiant d’espace : la copie ne se confond pas avec l’original. Tout l’historique est conservé ; la restauration y est inscrite.</p>
-          )}
-          <p>
-            <SummaryLine summary={done.summary} />
-          </p>
-        </div>
+        <RestoredWorkspace done={done} />
         {busy && <OperationProgress key={busy} label={busy} progress={progress} />}
         <ErrorBanner error={error} />
       </Modal>
@@ -324,6 +339,7 @@ export function RestoreBackupDialog({ initialPath, onClose }: { initialPath?: st
                 </Button>
               </div>
             </FormField>
+            <SyncedFolderNotice check={synced} disabled={!!busy} onUse={setDirectory} />
             {needsDocumentsFolder && (
               <DocumentsFolderField id={docsId} value={documentsFolder} busy={!!busy} error={error} onChange={setDocumentsFolder} onChoose={() => void chooseDocumentsFolder()} />
             )}

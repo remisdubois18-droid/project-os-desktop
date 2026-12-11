@@ -5,8 +5,10 @@ Cas d’usage : UC-29 à UC-35. [Retour au sommaire](README.md)
 | Fonction | État (source : `STATUS.md`, commit `a7e7ec32`) |
 |---|---|
 | Préparer une réunion (ordre du jour, dossier) — UC-29 | Vérifié sous Linux (e2e `meetings.spec.ts`) |
+| Heures de réunion reprises par l’agenda exporté — L2bis-A4 | Vérifié sous Linux (e2e `mandat-heures.spec.ts`, fichier ICS) ; CalDAV sur serveur simulé seulement ; aucun vrai Outlook ni Exchange essayé |
 | Tenir la réunion : participants, notes, pièces jointes — UC-30 | Vérifié sous Linux, sans audio (e2e `meetings.spec.ts`) |
 | Accord d’enregistrement, notice, import d’un fichier audio — UC-30 | Intégré sous Linux (`STATUS.md` : « vérifié (Linux) sans audio ; enregistrement … intégrés ») ; e2e `recordings.spec.ts` avec un fichier audio fabriqué pour le test |
+| Son du poste mêlé au micro (visio tenue dans l’outil d’un autre) — UC-30 | **Simulé seulement** (tranche rd-0e) : garde, choix de la source, refus et mélange essayés sous Linux avec un son du poste simulé (e2e `mandat-rd-0e.spec.ts`) ; le vrai son du poste (Windows ; macOS à vérifier) n’a jamais été capté |
 | Capture du micro dans l’écran de la réunion — UC-30 | **Simulé seulement** : testé avec une source audio simulée (faux périphérique Chromium, Linux et Windows hébergé) ; micro réel non vérifié (`STATUS.md` : « enregistrement et capture du micro intégrés (Linux et Windows hébergé, faux périphérique Chromium ; micro réel non vérifié) ») |
 | Transcription par un moteur externe — UC-31 | **Simulé seulement** : vérifié sous Linux sur serveur simulé (e2e `fin-b2-transcription-externe.spec.ts` : accord d’envoi distinct, un seul envoi, aucun envoi après retrait) ; jamais avec un vrai service |
 | Transcription locale — UC-31 | Intégré (Linux) (`STATUS.md` : « moteur local : parcours vérifié (Linux) avec travailleur factice ; moteur réel sans essai reproductible ») ; **jamais exercée avec le vrai moteur ni avec un vrai enregistrement** ; le modèle de reconnaissance n’est pas dans le dépôt |
@@ -45,11 +47,82 @@ n’est forcée ; les noms des onglets eux-mêmes sont inchangés.
 
 1. Ouvrez le projet, onglet **Réunions**, puis **Planifier une réunion**.
 2. Donnez un **Objet** (par exemple « Comité de suivi ») ; la **Date de la réunion** est proposée à aujourd’hui.
-   **Planifier** : la réunion reçoit une référence (R-1).
+   Facultatif : la **Modalité** (En salle, À distance, Hybride) et le **Lien d’accès** (lien Teams, Zoom ou Meet collé).
+   Seules les adresses `https://` et `http://` sont acceptées ; un autre lien est refusé avant l’envoi et **Planifier**
+   reste grisé. **Planifier** : la réunion reçoit une référence (R-1). Une réunion planifiée sans modalité dit « Non
+   précisé ».
+   Vous pouvez donner une **heure de début** et une **heure de fin** à la réunion (facultatives : sans elles, la réunion
+   dure la journée entière). Une fin qui n’est pas après le début est refusée. L’heure se change ensuite dans **Avant la
+   séance**, bloc **Horaire**, et apparaît dans la liste des réunions. Une réunion ne peut pas passer minuit : l’heure de fin
+   est celle du même jour, après l’heure de début. Pour une séance qui se prolonge au-delà de minuit, planifiez deux réunions.
+   **Invitation d’un partenaire.** Si vous avez reçu l’invitation d’un partenaire (Teams, Zoom, Meet ou autre),
+   enregistrez-la depuis votre messagerie (fichier `.ics`), puis **Importer une invitation (.ics)…** : l’objet, la date, la
+   modalité « À distance » et le lien d’accès sont repris dans le dialogue, avec la plateforme reconnue d’après le lien
+   (« Plateforme reconnue d’après le lien : Microsoft Teams. »). Vérifiez, puis **Planifier**. L’heure de l’invitation est
+   reprise dans la description de la réunion (« Heure de l’invitation : 14:00 (fuseau …). ») ; une heure écrite en temps
+   universel (UTC) est convertie à l’heure de votre poste, et la date suit (une réunion à 23 h 30 UTC passe au lendemain à
+   Paris) ; une heure écrite avec un fuseau nommé est reprise telle quelle. Le lien est cherché dans les champs prévus pour
+   lui, puis dans le texte de l’invitation, où seul un lien de Teams, Zoom, Meet ou Webex est pris (jamais un lien d’aide).
+   Un fichier qui n’est pas une
+   invitation, trop gros (plus de 512 Kio), qui annule la réunion ou qui en contient plusieurs est refusé, et rien n’est
+   repris ; un lien autre que `https://` ou `http://` est écarté. Une réunion récurrente : seule la première date est
+   reprise (l’invitation de la série, pas celle d’une séance déplacée). Project OS n’écrit rien chez le partenaire.
 3. L’application propose des éléments réels du projet : actions ouvertes, en retard ou à échéance proche, décisions à
    instruire, suites de la réunion précédente. Le bouton **Ajouter à l’ordre du jour**, en face d’un élément (par exemple A-1), le reprend.
 4. Ajoutez vos propres points avec **Nouveau point** puis **Ajouter le point** ; réordonnez-les avec les boutons
    **↑** et **↓**.
+5. **Dossier de séance** : choisissez un **point d’avancement** pour ajouter ses décisions attendues à l’ordre du jour et
+   **Joindre le diaporama du point** ; **Reprendre les participants et leurs rôles** de la réunion précédente ; joignez une
+   **version** choisie d’un document du projet (**Joindre cette version** : le fichier « v2-… » tel quel, l’original reste
+   dans Documents). **Répéter** ouvre chaque pièce projetable comme en séance (diapositives, notes, effets non restitués,
+   motif d’un échec), puis **Essayer l’écran de projection** sur l’écran choisi parmi ceux du poste.
+
+**Depuis un point d’avancement.** Dans l’onglet « Points d’avancement », **Préparer la réunion de comité…** sur un point
+ouvre l’onglet « Réunions » : si la méthode a un type de réunion de comité, la prochaine réunion de comité ouverte à venir est
+proposée ; sinon, la prochaine réunion ouverte à venir (une réunion terminée ou annulée ne l’est jamais). À défaut, une
+**Nouvelle réunion**, dont vous réglez l’objet, la
+date et le type. **Préparer la réunion** ajoute les décisions attendues du point à l’ordre du jour et joint ses pièces au
+dossier de séance, chacune à sa version du jour du point ; d’un document diffusé plusieurs fois, seule la dernière édition
+diffusée est jointe. Une pièce altérée, sans version ou déjà jointe est dite et laissée de côté (les pièces que votre compte ne
+lit pas ne vous sont pas montrées dans le point). La réunion s’ouvre, le point déjà choisi dans son Dossier de séance
+(**Joindre le diaporama du point** reste un geste de votre part). En Tenue, la liste **Présentation** propose aussi les
+**Schémas du projet** (version enregistrée, projetée comme une image). Quand vous **Saisissez un élément…** pendant la
+projection d’une pièce de la réunion, la pièce et la diapositive affichées à l’ouverture du formulaire sont notées sur le point
+de l’élément (« Saisi pendant « v2-… », diapositive n. ») ; le nom d’une version jointe depuis Documents porte son numéro
+(« v2-… »), celui du diaporama du point n’en porte pas ; comme toute note de point, cette
+phrase est reprise par le compte rendu, et vous pouvez la modifier ou l’effacer dans la Tenue. Rien n’est noté pendant la
+projection d’un document ou d’un schéma du projet : seules les pièces de la réunion le sont.
+
+### Avant la séance
+
+Dans la **Préparation**, le bloc **Avant la séance** rassemble ce qu’il faut vérifier avant d’ouvrir la séance. L’ouvrir
+n’enregistre rien.
+
+- **Modalité et lien d’accès** : la modalité (« Non précisé » si elle n’a pas été donnée) et l’hôte du lien.
+  **Ouvrir le lien** demande d’abord votre confirmation (Project OS montre l’adresse exacte) ; **Copier le lien** le
+  copie, puis vide le presse-papiers au bout d’une minute (le lien peut porter le code de la réunion) : collez-le
+  aussitôt. **Modifier la modalité et le lien** puis **Enregistrer**. À distance ou en hybride : « La séance se tient dans
+  l’outil du lien ; Project OS capte le micro de ce poste, et aussi le son du poste si vous choisissez « Micro et son du poste ». » Le lien n’est jamais repris au compte rendu ni montré à
+  l’écran public ; le Journal dit seulement que le lien a été posé, changé ou retiré, jamais son texte.
+- **Plateforme et compte rendu de l’hôte** (à distance, en hybride ou avec un lien) : la plateforme reconnue d’après le
+  lien (Microsoft Teams, Zoom, Google Meet, Webex, ou « Autre plateforme ») et ce qu’on peut espérer en obtenir
+  (enregistrement, transcription, compte rendu de l’hôte) : « à qualifier » pour une plateforme reconnue, tant qu’aucun
+  fichier réel de cette plateforme n’a été essayé avec Project OS, « sans source » sinon. Un **message pour demander le
+  compte rendu à l’hôte** est prêt (objet, titre, date et plateforme, jamais le lien) : **Copier le message**, puis
+  envoyez-le depuis votre messagerie (le presse-papiers est vidé ensuite). Si la séance « À distance » n’a ni
+  enregistrement ni transcription repris, le compte rendu porte une section **Source du compte rendu** : « Séance sans
+  source orale : … établi d’après les notes prises pendant la séance. »
+- **Rôles** : les participants inscrits et leur rôle. Pour reprendre ceux de la réunion précédente, utilisez
+  **Reprendre les participants et leurs rôles** dans le Dossier de séance.
+- **Micro et son** : **Tester le micro** (le même test que dans le panneau Transcription : rien n’est enregistré, 30
+  secondes au plus ; pendant le test, « Démarrer l’enregistrement » est indisponible partout) et **Jouer un son
+  d’essai** (une seconde, sur la sortie son du poste). **Son à enregistrer** : **Micro seul** (par défaut) ou **Micro
+  et son du poste** (voir « Capturer le son du poste ») ; le choix est gardé sur ce poste pour cette réunion et repris
+  par le panneau Transcription.
+- **Transcription** : l’état du moteur de transcription du poste, tel que le panneau Transcription le montre.
+- **Accord et compte rendu** : notice d’information enregistrée ou non, accord d’enregistrement en vigueur ou non,
+  préparation du compte rendu choisie ou non (« Prêt », « À faire », ou « Inconnu » si votre compte ne peut pas le lire).
+- **Répéter** et le choix de l’écran de projection restent dans le Dossier de séance.
 
 ![Ordre du jour préparé](images/c01-preparation.webp)
 
@@ -62,6 +135,13 @@ Onglet **Tenue** de la réunion :
 - **Notes** : une zone par point, puis **Enregistrer les notes**. Tant que ce n’est pas fait, « Modifications non
   enregistrées » s’affiche. Cochez **Point incertain** si un point reste à confirmer. Les **Notes générales** ont leur
   propre bouton.
+- **Notes privées** : sous les notes de chaque point et sous les notes générales, une zone à part, **Notes privées
+  (restent sur ce poste, jamais dans le compte rendu)**, puis **Enregistrer la note privée**. Une note privée n’entre
+  jamais dans le brouillon, la version publiée, un export (compte rendu, données, fichier ou dossier du projet), le
+  Journal, la recherche ni une demande à l’IA ; elle n’a pas de bouton **Proposer…**. Elle est relue à la réouverture
+  et gardée par la sauvegarde complète de ce poste. Exception à la reprise d’une saisie décrite plus bas : une note privée
+  **non enregistrée** n’est gardée nulle part et se perd si l’application se ferme ; enregistrez-la. Ce que vous tapez dans la zone **Notes** ordinaire, en revanche,
+  fait le compte rendu : ne confondez pas les deux zones. En espace d’équipe, les notes privées sont indisponibles.
 - **Pièces jointes** : indiquez le **Chemin du fichier à joindre**, puis **Joindre**. Le fichier est copié dans
   l’espace. Un fichier introuvable est signalé (« Fichier introuvable ou illisible. »).
 - Si l’application se ferme avant l’enregistrement d’une saisie, elle la retrouve au retour : « Saisie non enregistrée
@@ -69,21 +149,41 @@ Onglet **Tenue** de la réunion :
 
 ### Le point courant et le minuteur
 
+En tête de la console, la modalité de la réunion (« À distance », « Non précisé »…) avec **Ouvrir le lien** et
+**Copier le lien** quand un lien d’accès est donné. Le lien reste dans la console : la salle ne le voit pas.
+
 Dans **Notes par point**, un bandeau indique « Point 2 sur 5 », le point courant et « Suivant : … » (ou « Dernier point
 de l’ordre du jour »). **Précédent** et **Suivant** changent de point ; seul le point courant est affiché, mais une
 note non enregistrée d’un autre point n’est pas perdue. Le **minuteur** (**Démarrer**, **Pause**, **Reprendre**,
-**Remettre à zéro**) mesure la durée du point ; il repart de zéro quand vous changez de point. Le point courant et le
-minuteur ne servent qu’à l’écran : rien n’en est enregistré dans la réunion.
+**Remettre à zéro**) mesure la durée du point ; il repart de zéro quand vous changez de point. Le minuteur ne sert qu’à
+l’écran.
+
+**Journal de séance.** Pendant la Tenue, Project OS note sur ce poste, avec l’heure, chaque passage à un point (et le point
+en cours à l’ouverture de la Tenue), chaque diapositive affichée et la fermeture des diapositives ; pour une pièce de la
+réunion, il note aussi son nom et son empreinte. Rien d’autre : ni note, ni titre, ni image, ni son. Ce journal reste sur
+ce poste avec la réunion (5 000 lignes au plus par réunion ; au-delà, plus rien n’est noté) ; il ne voyage pas avec le
+fichier du projet. Il sert à poser les repères de séance du texte parlé (voir « Choisir comment préparer le compte
+rendu »). Si le journal ne peut pas être écrit (projet clôturé, droit absent), la séance et la projection continuent.
 
 ### Écran public (projection)
 
 **Projeter** (dans le bandeau de la console) ouvre une seconde fenêtre « Écran public » : sur un écran secondaire,
 en plein écran, s’il y en a un ; sinon dans une fenêtre ordinaire. Elle montre **seulement le titre du point courant
-et le chronomètre**, sur fond noir : jamais vos notes, ni le point suivant, ni une donnée du projet, et on n’y saisit
+et le chronomètre**, sur fond noir, et l’état de la collecte pendant un enregistrement de la réunion : jamais vos notes, ni le point suivant, ni une donnée du projet, et on n’y saisit
 rien. **Suivant** et **Précédent** y changent le titre. **Écran noir** (ou la touche **Espace** ou **Échap** dans la
 fenêtre publique) masque tout ; la même commande rétablit l’affichage. **Arrêter la projection** ferme la fenêtre ;
 elle se ferme aussi quand vous quittez l’étape « Tenue », changez de réunion, changez ou fermez l’espace, ou fermez la
 fenêtre principale. Le choix de l’écran et le plein écran physiques ne sont pas encore vérifiés sur un poste à deux écrans.
+
+**État de la collecte.** Quand le micro de la réunion enregistre, un bandeau fixe en bas de l’écran public le dit à la
+salle : « Enregistrement en cours », « Enregistrement suspendu » (pause) ou « Enregistrement interrompu » (capture
+coupée par une fermeture ou un arrêt brutal, en attente de **Conserver la partie enregistrée** ou **Supprimer**). Rien
+d’autre n’y figure : ni nom, ni heure, ni titre de réunion. La console indique ce que la salle lit (« La salle voit :
+Enregistrement en cours »). **Écran noir** masque aussi ce bandeau. Le bandeau couvre le bas de la diapositive
+projetée. Il suit l’état enregistré par l’application, pas le micro lui-même : un micro coupé ou débranché pendant la capture s’affiche
+« Enregistrement interrompu » ; une nouvelle capture remet « Enregistrement en cours ». Si le micro tombe pendant une pause, ou après un envoi
+refusé, la salle lit aussi « Enregistrement interrompu ». Si l’arrêt n’a pas pu être enregistré, la salle peut encore lire « Enregistrement en cours » alors que
+rien n’enregistre. Les invités à distance ne voient rien.
 
 **Diapositives.** Si une présentation (`.pptx`, `.ppt`, `.odp`…) est jointe à la réunion, le volet « Diapositives » de la
 console (étape « Tenue ») la propose : **Afficher les diapositives** montre la diapositive courante et la suivante, avec
@@ -95,6 +195,12 @@ l’écran public au titre et au chronomètre. Le rendu passe par LibreOffice (g
 console écrit « Pour voir ce fichier dans l’application, installez LibreOffice (gratuit). », donne la marche à suivre
 (l’adresse s’affiche en texte à copier) et propose **Vérifier de nouveau** ; si le rendu échoue, elle l’indique et propose
 **Ouvrir le .pptx**. Les images sont jetables : rien n’est enregistré ni synchronisé.
+Le volet propose aussi les documents du projet que vous pouvez lire (PDF et images sans LibreOffice, fichiers Office
+convertis ; version courante, dont le numéro s’affiche) et l’on y change de diapositive au clavier ou à la télécommande
+(Page suivante ou flèche droite, Page précédente ou flèche gauche, **B** pour l’écran noir), sauf pendant une saisie. Si
+l’écran de projection est débranché, l’écran public se replie dans une fenêtre ordinaire et revient en plein écran au
+rebranchement ; après une fermeture ou un arrêt brutal, le retour dans « Tenue » propose **Reprendre la projection** (même
+point, minuteur en pause, même diapositive, gardés sur ce poste seulement) ou **Repartir du début**.
 
 ### Saisir un élément en séance
 
@@ -116,7 +222,9 @@ bloquante encore ouverte) dépendent de la méthode : voir [Conditions sur les �
 ## Proposer des actions et des décisions
 
 Sur un point, **Proposer une action ou une décision** ouvre un dialogue : nature (action ou décision), **Intitulé**,
-**Responsable**, **Échéance**. L’**Extrait source** reprend la note du point. Si l’intitulé ressemble à un élément
+**Responsable**, **Échéance**. Si la méthode du projet déclare un type d’exigence (rôle « exigences » de « Recette et
+qualité », d’office dans Cycle en V 2.3.0 et Agile à échéance fixe 1.3.0), le bouton devient **Proposer une action, une
+décision ou une exigence** et la nature **Exigence** s’ajoute, avec les champs de ce type. L’**Extrait source** reprend la note du point. Si l’intitulé ressemble à un élément
 existant, une alerte de doublon s’affiche (sans bloquer). **Enregistrer la proposition**.
 
 ![Dialogue de proposition](images/c02-proposition.webp)
@@ -136,14 +244,28 @@ texte, **Enregistrer les corrections**.
 ![Brouillon du compte rendu](images/c03-compte-rendu-brouillon.webp)
 
 **Si les données ont changé** (note, objet, proposition…) depuis la génération du brouillon, un avertissement « Données
-modifiées depuis la génération du brouillon » s'affiche et **Publier est refusé**. Utilisez **Régénérer à partir de la
-réunion** puis **Confirmer la régénération** : les corrections faites à la main dans le brouillon sont alors remplacées. Les
-versions déjà publiées ne sont jamais touchées.
+modifiées depuis la génération du brouillon » s'affiche et **Publier est refusé**. Enregistrez d’abord vos corrections (tant qu’elles ne le sont pas, **Régénérer à partir de la réunion** est grisé),
+puis utilisez **Régénérer à partir de la réunion** et **Confirmer la régénération** : vos corrections enregistrées
+sont gardées et le nouveau texte de la réunion est repris. Si une même phrase a changé à la fois dans vos corrections
+et dans la réunion, Project OS montre les deux textes de la section : choisissez **Garder ma correction**, **Prendre
+le nouveau texte** ou **Écrire le texte** (**Retirer la section** si la réunion ne la produit plus), puis
+**Appliquer** ; **Annuler** ne change rien. Un message dit ensuite ce qui a été fait, par exemple « 1 correction
+gardée, 1 section reprise de la réunion ». Un brouillon préparé avant cette version est régénéré comme avant : ses
+corrections sont remplacées, et l’écran le dit. Des corrections retrouvées après une fermeture inattendue doivent
+d’abord être rétablies et enregistrées, ou ignorées. Les versions déjà publiées ne sont jamais touchées.
 
 **Publier la version 1** fige le compte rendu. Une correction ultérieure crée une version 2 avec un **Motif de la
 correction** obligatoire ; la version 1 reste intacte et consultable (toutes les versions publiées sont conservées et
 listées sous « Versions publiées »). L’application indique quelles sections changeront avant la publication, et refuse de
 publier s’il n’y a aucune différence.
+
+Le compte rendu dit **les éléments liés tels qu’au jour de la réunion** (titre, état, champs affichés), retrouvés dans leur
+historique : publié trois jours plus tard, il dit encore ouverte une réserve levée ou supprimée le lendemain. Si l’historique d’un élément ne permet pas de retrouver cet
+état (élément plus ancien que l’historique, ou créé après la réunion), rien n’est deviné : son état actuel est repris et un
+encadré le dit. Une fois la version 1 publiée, cet état est gardé : corriger une coquille ne change pas les réserves qu’il
+dit ouvertes, et la version 2 se publie sans régénérer. Si l’état a changé depuis la réunion, un encadré vous le dit. Pour reprendre l’état d’aujourd’hui, cochez **Reprendre l’état d’aujourd’hui des éléments liés** en régénérant ;
+l’encadré dit alors « repris à votre demande le … ». Quand une réserve inscrite à l’ordre du jour est levée pendant la
+réunion, le brouillon propose une ligne « Réserve … levée le … » sous le point : gardez-la, corrigez-la ou supprimez-la.
 
 ![Compte rendu publié et figé](images/c05-compte-rendu-publie.webp)
 
@@ -161,20 +283,46 @@ le choix reste le vôtre et rien n’est imposé :
   figurent avec la mention « proposée par un assistant » (rien n’est créé sans validation).
 - **Un résumé rédigé par une IA** (facultatif) : ajoute au brouillon une section « Résumé proposé par une IA », vide ; il n’est proposé que si un service d’IA est activé pour les résumés (grisé sinon, avec la raison).
 
-**Où commence chaque point ?** Aucune donnée ne relie encore un point de l’ordre du jour à un instant de l’audio : c’est
-vous qui l’indiquez. Dans la liste des passages du texte, **Un point commence ici** pose le début d’un point à cet
-instant (**Retirer le repère** le défait). L’écran dit combien de points ont un repère (« 2 points sur 4 ont un repère »).
+**Après la clôture.** Quand une réunion enregistrée est clôturée, Project OS propose **Transcrire et préparer le brouillon**. Rien
+n’est lancé sans ce clic. Enregistrez d’abord vos corrections en cours. Le clic transcrit le son sur ce poste puis régénère le
+brouillon en gardant vos corrections enregistrées ; si votre choix était « Mes notes », ou si vous n’aviez encore rien choisi, il prend
+« Le texte parlé » pour cette réunion ; un choix « texte parlé » ou IA est gardé. Un brouillon ancien n’est jamais remplacé par ce
+bouton, et rien n’est alors changé, pas même votre choix : utilisez « Régénérer à partir de la réunion », qui vous demande
+confirmation. Le bloc « Préparer le compte rendu » dit où en est chaque étape, et si le brouillon a été préparé avec le texte parlé.
+Si l’application est fermée pendant la transcription, le bloc dit « interrompue » au retour : cliquez sur **Relancer**. Un service en
+ligne n’est jamais appelé par ce bouton : il passe par l’aperçu et votre accord, dans le panneau « Transcription ».
+
+**Où commence chaque point ?** Quand la séance a été enregistrée par le micro de ce poste pendant la Tenue, Project OS
+pose lui-même un **repère de séance** pour chaque point : le moment où vous êtes passé à ce point pour la première fois
+après le début de l’enregistrement (seuls **Suivant** et **Précédent** changent de point ; Page suivante et la
+télécommande changent la diapositive, qui est notée à part). Le point en cours au début de
+l’enregistrement commence à 0:00. Les pauses sont retirées du calcul. Chaque repère dit son origine, par exemple « 2.
+Budget — commence à 12:30 — posé par la séance (passage au point à 10:14) », et l’écran les compte (« 4 points sur 4 ont
+un repère (3 posés par la séance) »). Limites : un seul repère par point (si vous revenez à un point, ce qui suit reste au
+point d’avant) ; aucun repère après une capture interrompue dont l’heure n’est pas connue, ni au-delà de la fin du texte ;
+**aucun repère de séance pour un enregistrement importé** (son ou transcription), l’écran le dit. Vous gardez la main :
+dans la liste des passages du texte, **Un point commence ici** pose le début d’un point à cet instant ; un repère posé à
+la main n’est jamais remplacé. **Retirer le repère** retire un repère, qu’il soit posé à la main ou par la séance : un
+repère de séance retiré n’est plus jamais proposé, même après une relance de l’application.
 Règle de classement : un passage appartient au point dont le repère est le dernier repère placé avant lui ; ce qui vient
 avant le premier repère, ou tout le texte s’il n’y a aucun repère, est repris en un bloc « Texte parlé non classé ». Un
 saut de paragraphe est inséré quand deux passages sont séparés d’au moins 2 secondes (valeur de départ **jamais essayée
-sur de la vraie parole**).
+sur de la vraie parole**). Quand un passage porte le nom de son intervenant (transcription importée d’un tiers, par
+exemple un VTT Teams), le texte parlé le reprend : « Paul Durand : Le budget révisé est prêt… », avec un nouveau
+paragraphe à chaque changement d’intervenant ; un passage sans nom reste sans nom (jamais « inconnu ») : s’il suit un
+passage nommé, il ouvre un paragraphe sans nom, pour qu’on ne l’attribue pas à la personne d’avant. Les **propos non
+recueillis** de la capture (voir « Capturer le micro ») sont dits à leur place, sous le point concerné, par exemple
+« Propos non recueillis de 10:12 à 10:19 (pause) » ; une capture interrompue l’est à la fin du point en cours. Le nom des
+intervenants et ces phrases n’apparaissent qu’avec **Le texte parlé** : **Mes notes** ne change pas. Un brouillon que
+vous avez corrigé garde vos corrections quand vous le régénérez. Un brouillon déjà généré dont seuls les noms des
+intervenants changeraient n’est pas dit « modifié depuis la génération » : régénérez-le pour les voir apparaître.
 
 **Corriger le texte.** **Corriger** ouvre un passage en place ; **Enregistrer la correction** crée une **nouvelle version**
 du texte : l’original est gardé, jamais modifié. Un seul enregistrement sert à un compte rendu.
 
 **Après un changement** (choix, repère, texte corrigé), le brouillon existant n’est pas modifié tout seul : le bandeau
 « Données modifiées depuis la génération du brouillon » apparaît, et c’est **Générer le brouillon** ou **Régénérer à partir
-de la réunion** qui applique le choix. « Utiliser ce choix pour mes prochaines réunions » en fait votre choix habituel
+de la réunion** qui applique le choix. Vos corrections enregistrées dans le brouillon sont gardées à la régénération ; en cas de doute, Project OS vous demandera quel texte retenir. Un résumé rédigé par une IA, déjà repris dans le brouillon, est gardé lui aussi. « Utiliser ce choix pour mes prochaines réunions » en fait votre choix habituel
 (jamais pour le résumé par une IA). Sans transcription au moment de la génération, le brouillon est tiré des notes et
 l’écran le dit.
 
@@ -227,6 +375,24 @@ Sous chaque version publiée, choisissez le **Format** (**Page web (HTML)** ou *
 
 Seules les versions publiées s’exportent, pas le brouillon.
 
+**Avec un modèle de l’organisation** (CR-MODELE) : si l’espace a au moins un modèle de compte rendu **publié** (chapitre 8,
+« Modèle de compte rendu de réunion »), cochez **Avec un modèle de l’organisation**, choisissez le **Modèle** et le
+**Format**. Le choix se fait à chaque export ; le modèle publié en dernier est proposé d’abord. Sans la case, l’export reste
+la page web ou le Word simple ci-dessus, inchangé (les courriels joignent toujours ce fichier simple).
+
+- le fichier est au format du modèle : **Word** pour un modèle Word, **ODT** pour un modèle ODT (pas de conversion de l’un
+  à l’autre) ; **PDF** seulement si **LibreOffice est installé** sur le poste, sinon le choix est grisé avec le message
+  « LibreOffice n’est pas installé » ;
+- la copie rangée s’appelle `CR-<référence>-v<version>-<nom du modèle>-m<version du modèle>-<empreinte>.<extension>` : le
+  nom du modèle (40 signes au plus), la version du modèle publiée utilisée et 8 signes tirés du contenu. Si le modèle change
+  de version, si le modèle est renommé ou si une donnée lue change, une **nouvelle** copie est rangée et l’ancienne reste ;
+  un même export refait ne s’ajoute pas ;
+- le fichier est rempli avec la version **publiée** du compte rendu choisie (jamais le brouillon) ; il faut pouvoir lire la
+  réunion, sinon l’export est refusé et rien n’est rangé.
+
+**Limite connue** : si le type de la réunion a changé après la publication, le champ « type de réunion » du modèle donne la
+clé du type de la version publiée (pas son libellé).
+
 ### Ouvrir des diapositives jointes
 
 Un fichier de diapositives (.pptx) se joint comme toute pièce (**Joindre** dans l’onglet **Tenue**). Le bouton **Ouvrir**
@@ -241,6 +407,8 @@ message, après aperçu exact et accord ; il ne paraît que si une messagerie es
 envoyer par elle. Le panneau **Outlook** fait de même depuis votre compte Microsoft 365. Voir le chapitre des connecteurs.
 Dans les deux panneaux, le texte du message est prérempli d’une phrase type, modifiable avant l’aperçu (« Reprendre la
 phrase type » la rétablit).
+Vous pouvez noter l’**adresse d’un participant** (facultative) dans la liste des participants. À l’envoi, **Ajouter les
+participants** reprend les adresses connues et vous dit qui n’en a pas.
 La phrase préremplie est celle réglée pour le projet (onglet Communications), sinon pour l’espace (page Connecteurs),
 sinon celle du produit ; sans pièce jointe, la phrase du produit sans pièce jointe.
 
@@ -256,7 +424,47 @@ proposition :
 Les doublons possibles entre propositions sont signalés ; accepter demande alors une confirmation (« J’ai vérifié :
 accepter »).
 
+**Source d’une proposition.** Sous chaque proposition, Project OS dit quand et où elle a été faite : l’heure, l’instant dans
+l’enregistrement, le point, et la pièce projetée avec sa diapositive et son empreinte. Un instant qu’il ne peut pas connaître est dit
+tel quel : avant le début de l’enregistrement, pendant une pause, après une interruption. **Lire le passage** ouvre le texte parlé,
+dans « Compte rendu », au passage autour de cet instant. Pour une action extraite par l’assistant, la citation est cherchée dans le
+texte retenu ; sinon « passage non retrouvé ».
+
 ![Propositions examinées](images/c04-examen.webp)
+
+### Propositions de l’assistant, point par point (facultatif)
+
+Un assistant reste facultatif : sans lui, tout ce qui précède se fait à la main. Avec lui (onglet **Assistants** du projet,
+**Réunion source** choisie, ou extraction depuis la transcription), le compte rendu envoyé revient sous forme de propositions de
+quatre natures : **action**, **décision**, **réserve** et **question**. Elles apparaissent dans l’onglet **Propositions** de la
+réunion, section **Propositions de l’assistant, point par point**, rangées sous le point de l’ordre du jour d’où elles viennent
+(ou **Hors ordre du jour**). Chacune garde son extrait.
+
+- Le point est retrouvé sur votre poste, d’après l’intitulé rendu par l’assistant ou la place de l’extrait dans le texte envoyé :
+  les intitulés de l’ordre du jour ne sont pas envoyés.
+- Chaque nature devient un élément du type prévu par la méthode : une action du type choisi, une décision du premier type de
+  décision, une réserve du type déclaré pour les réserves dans « Recette et qualité ». Une question devient une action (y
+  répondre). Si la méthode n’a pas de type pour une nature, la proposition n’est pas créée et un avertissement le dit.
+- **Ce qui n’a pas été décidé arrive « à confirmer »** : une négation (« lundi non validé », « la décision n’est pas prise »,
+  « pas encore arbitré »), un point non tranché (« reste à valider », « en suspens », « à revoir »), une hypothèse (« si le budget
+  suit », « sauf avis contraire »), une date remplacée (« mardi, finalement jeudi », « Mardi ? Non, jeudi ») ou reportée, une
+  question, ou une décision ou une réserve dont l’extrait n’a pas été retrouvé. Project OS le relève lui-même dans le texte :
+  l’assistant peut ajouter cette prudence, jamais la retirer.
+- **Date remplacée** : la carte montre la date retenue, relevée dans le texte (« à confirmer : date remplacée, date retenue
+  « jeudi » »). Si l’assistant a aussi proposé une échéance, un avertissement le dit à l’envoi : vérifiez-la avant d’accepter.
+- **Accepter** crée l’élément ; pour une proposition « à confirmer », un second geste est demandé (**Je confirme : accepter**),
+  ici comme dans l’onglet **Assistants**. Un doublon possible d’un élément ou d’une autre proposition est signalé ; accepter
+  demande alors **J’ai vérifié : accepter**. **Corriger puis accepter** ouvre la fiche à corriger. **Écarter** la retire, avec
+  un motif facultatif.
+- Tant qu’elle n’est pas acceptée, une proposition « à confirmer » figure au compte rendu dans la section des points à confirmer
+  du type de réunion (par exemple « Points à confirmer »), jamais parmi les décisions ou actions fermes ; si le type n’a pas
+  cette section, elle reste parmi les propositions en attente avec la mention « à confirmer ».
+- Une réponse de l’assistant mal formée (texte libre, réponse coupée, nature inconnue) est refusée et le message le dit : aucune
+  proposition n’est créée.
+- En mode équipe, seules les actions fermes sont présentées comme brouillons ; les autres propositions sont signalées et restent
+  à saisir dans la revue de la réunion.
+
+La justesse de ce relevé sur de vrais comptes rendus en français n’a pas encore été mesurée : relisez chaque proposition.
 
 L’élément accepté apparaît sous **la même référence** dans les onglets Actions, Kanban, Planning et Calendrier ; sa
 fiche indique « validée par … » et « modifiée avant validation ». L’onglet **Propositions** du projet regroupe aussi
@@ -312,6 +520,33 @@ toujours possible ; l’historique des accords est conservé.
 Formats acceptés à l’import : .wav, .mp3, .m4a, .aac, .ogg, .oga, .opus, .webm, .flac, 500 Mo au plus. **Les fichiers .mp4
 (enregistrements de Teams ou de Zoom, par exemple) ne sont pas acceptés.**
 
+### Importer la transcription d’une séance organisée par un tiers
+
+Quand la séance est organisée par quelqu’un d’autre (un partenaire sur Teams, Zoom ou Meet, par exemple) et que son
+organisateur vous a remis la transcription, cliquez sur **Importer une transcription…** dans l’étape **Source du son**. Le
+dialogue demande :
+
+- le fichier (**Choisir le fichier…**) : .vtt, .srt ou .txt, codé en UTF-8, 10 Mio au plus ;
+- la **Plateforme** (Teams, Zoom, Meet ou autre) ;
+- **Autorisée par** : la personne qui a autorisé la collecte, par exemple l’hôte de la séance ;
+- la **Date de l’autorisation**, facultative.
+
+Le bouton **Importer** reste inactif tant que le fichier, la plateforme et « Autorisée par » manquent. L’accord
+d’enregistrement de la réunion est exigé comme pour un fichier audio (donné à ce premier geste si la case d’information est
+cochée). Project OS garde le texte et ses horodatages, **pas le fichier** : seuls son nom, sa taille et son empreinte sont
+notés. Un fichier mal formé est refusé dans le dialogue, qui reste ouvert, avec la ligne en cause (par exemple *Ligne 8 :
+horodatage illisible*), et rien n’est ajouté.
+
+La carte de l’enregistrement porte le badge **Transcription importée (sans son)** et sa provenance (« Teams — autorisée par
+Marie Martin (hôte) le 08/12/2026 »). Elle n’a pas d’étape **Transcrire** : il n’y a pas de son. L’intervenant n’est écrit
+devant un passage que lorsque le fichier le marque sans doute possible (balise `<v Nom>` d’un WebVTT, celle des exports de
+Teams) ; un nom écrit dans le texte (`Paul Durand: …`, exports de Zoom) reste dans le texte tel quel, et aucun nom n’est
+deviné. Le texte suit la règle de conservation des **Transcriptions** ; il se corrige et sert au compte rendu comme une
+transcription faite sur ce poste. Un fichier .txt sans horodatage donne un seul passage « sans repère de temps ».
+
+> Essayé avec des fichiers fictifs seulement (façon Teams, façon Zoom, .srt, .txt). Aucun vrai fichier de Teams, de Zoom ni de
+> Meet n’a été importé.
+
 ![Notice, accord et audio importé (rubrique Enregistrements)](images/m04-enregistrement.webp)
 
 ### Capturer le micro — simulé seulement
@@ -320,11 +555,50 @@ Dans le panneau **Transcription**, l’étape **Source du son** propose **Démar
 vigueur ou prêt à être donné (notice enregistrée et case cochée). Pendant la capture, « ● Enregistrement en cours » s’affiche,
 avec **Pause**, **Reprendre** et **Arrêter et conserver**. Un retrait d’accord arrête la capture.
 
+**Tester le micro avant la séance.** Dans l'étape **Source du son**, **Tester le micro** ouvre le micro pour 30 secondes au plus,
+sans accord d'enregistrement : rien n'est enregistré ni gardé, seul le niveau du son est montré. Un voyant « Micro ouvert pour un
+test — rien n'est enregistré » reste affiché ; la barre de niveau dit « Bon », « Faible » ou « Aucun son ». Le test s'arrête seul au
+bout de 30 secondes, ou sur **Arrêter le test** ; le micro est alors libéré. Le test est indisponible pendant une capture, et
+**Démarrer l'enregistrement** est indisponible pendant un test : arrêtez le test d'abord. Si le micro manque ou est refusé par le
+système, le panneau le dit.
+
+**Propos non recueillis.** Project OS note les moments où il n’a pas capté le son : une pause, l’arrêt du micro, une capture
+interrompue (fermeture ou arrêt brutal de l’application). Le panneau les liste pendant la capture, puis la carte de
+l’enregistrement, par exemple : *Propos non recueillis de 10:12 à 10:19 (pause)*, *Propos non recueillis à partir de 10:12
+(capture interrompue)*. Quand l’heure n’est pas connue, la phrase dit la durée déjà enregistrée (*Propos non recueillis après
+00:42:10 d’enregistrement (capture interrompue)*) : aucune heure n’est inventée. Une capture faite avant cette version ne dit rien.
+L’heure d’une capture interrompue est celle de la dernière écriture de son fichier sur le disque. Avec **Le texte parlé**,
+le compte rendu reprend ces phrases sous le point concerné.
+
 ![Capture en cours (source audio simulée ; capture antérieure au panneau « Transcription »)](images/m05-capture.webp)
 
 > Ce parcours n’est prouvé qu’avec une **source audio simulée** par le navigateur intégré (faux périphérique Chromium,
 > sous Linux et sous Windows hébergé). Le **micro réel** et un **poste Windows réel** ne sont pas vérifiés (recette
 > `VERIFICATION_WINDOWS.md`, étapes H6).
+
+### Capturer le son du poste — simulé seulement
+
+Quand la réunion se tient dans l’outil de visio d’un autre (Teams, Zoom…), le micro de ce poste ne capte que votre voix.
+Pour enregistrer aussi les voix que vous entendez dans votre casque, choisissez **Micro et son du poste** sous **Son à
+enregistrer**, dans « Avant la séance » ou dans l’étape **Source du son** du panneau Transcription, avant **Démarrer
+l’enregistrement**. Les mêmes règles s’appliquent : rien n’est capté sans l’accord d’enregistrement, et le son du poste
+n’est ouvert qu’entre le démarrage et l’arrêt ou la pause.
+
+- Le son du poste est **mêlé** à votre micro : un seul enregistrement, transcrit comme les autres. Pendant la capture, le
+  panneau affiche « ● Enregistrement en cours » suivi de « (micro et son du poste) » ; le Journal dit la source au démarrage et à la
+  conservation.
+- **Aucune image n’est enregistrée.** Le système peut fournir une image de la fenêtre de Project OS en même temps que le
+  son : elle est arrêtée aussitôt. Ni l’écran ni la fenêtre d’une autre application ne sont jamais demandés.
+- Utilisez un **casque** : avec des haut-parleurs, le micro reprend aussi le son du poste (écho).
+- Le son du poste n’est prévu que sous **Windows** (macOS à vérifier). Ailleurs, ou si le système le refuse, le panneau
+  dit « Son du poste indisponible ou refusé » ou « Son du poste non capté » ; rien n’est enregistré : choisissez **Micro
+  seul** pour enregistrer quand même.
+- Si le son du poste s’arrête pendant la capture (fin du partage par le système), le panneau dit « Le son du poste n’est
+  plus capté : seul le micro est enregistré. » Si le micro tombe, la capture s’interrompt comme d’habitude et la salle lit
+  « Enregistrement interrompu ».
+
+> Ce parcours n’est prouvé que sous Linux, avec un **son du poste simulé** à la place de celui du système (le son du
+> système n’existe pas sous Linux dans le navigateur intégré). La vraie capture sur un poste Windows reste à vérifier.
 
 ### Transcription
 
@@ -369,6 +643,21 @@ La transcription est facultative et se fait **sur ce poste** : le son et le text
 
 Aucun bouton ne corrige le texte dans cette version du panneau.
 
+### Ne pas garder le son
+
+Dans l’étape **Transcrire**, la case **Ne pas garder le son après la transcription** est **décochée** par défaut. Cochée, le son
+est supprimé du poste une fois le texte enregistré ; il est gardé si la transcription échoue, est annulée ou n’est pas
+conservée (accord retiré pendant l’envoi, par exemple). La carte dit alors **Son supprimé après la transcription** (et non
+« Audio supprimé (conservation) »), et le **Journal** garde « Son supprimé après la transcription (choix de la personne) ». Si le
+son de l’enregistrement est partagé avec l’équipe, la transcription avec cette case est refusée avant tout envoi : arrêtez
+d’abord le partage. Les sauvegardes déjà faites ne sont pas modifiées.
+
+### Compte rendu publié
+
+Dans **Réglages** (rubrique **Enregistrements**), sous les deux règles de conservation, une ligne en lecture dit : **Compte
+rendu publié :** « conservé, jamais supprimé par Project OS. Ses versions publiées sont figées. » Aucune durée ne se règle pour lui
+dans cette version.
+
 ### L’état du moteur et que faire s’il manque
 
 La ligne d’état du panneau dit l’une de ces phrases :
@@ -388,11 +677,17 @@ Un service de transcription en ligne, s’il est activé, garde l’aperçu des 
 
 ### Annuler
 
-Pendant la transcription, **Annuler la transcription** demande confirmation dans la ligne (« Annuler la transcription ? Le travail
-déjà fait sera perdu. », **Oui, annuler** ou **Continuer**). L’annulation arrête le moteur et **ne conserve rien** ; l’écran dit
-« Transcription annulée : rien n’a été conservé. Vous pouvez recommencer quand vous voulez. ». Un service en ligne ne peut pas
-être arrêté une fois l’envoi parti. Si vous quittez la réunion pendant une transcription, elle continue : au retour, le panneau
-se rattache et la barre reprend.
+Pendant la transcription, **Annuler la transcription** demande confirmation dans la ligne (« Annuler la transcription ? Les passages déjà
+reçus, s’il y en a, seront gardés comme transcription partielle. », **Oui, annuler** ou **Continuer**). L’annulation arrête le moteur. Les
+passages déjà reçus ne sont pas perdus : ils forment une transcription **partielle**, signalée « Partielle (jusqu’à 12 min) », que vous relisez et
+corrigez comme les autres ; l’écran le dit (« Les passages reçus avant l’arrêt sont gardés comme transcription partielle », avec
+son numéro et sa durée) et propose de relancer la transcription. Si aucun passage n’a été reçu, rien n’est conservé et l’écran dit
+« Transcription annulée : rien n’a été conservé. Vous pouvez recommencer quand vous voulez. ». Une panne du moteur garde de même les passages
+reçus. Une nouvelle partielle ne remplace la précédente que si elle va au moins aussi loin ; sinon la précédente reste la dernière et l’écran
+le dit. Un compte rendu préparé depuis une partielle le dit, et une copie partagée le dit en tête ; « Préparer le compte rendu » propose alors
+de relancer la transcription. Relancez la transcription pour obtenir le texte complet : elle remplace la partielle, qui reste consultable,
+repliée. Une transcription complète déjà enregistrée n’est jamais remplacée par une partielle. Un service en ligne ne peut pas être arrêté une
+fois l’envoi parti. Si vous quittez la réunion pendant une transcription, elle continue : au retour, le panneau se rattache et la barre reprend.
 
 ### Les réunions longues
 
@@ -471,8 +766,8 @@ sondage, il revient en brouillon sur ce poste. Deux limites :
   existent encore dans le questionnaire de l’équipe, même si leur libellé ou leurs choix ont changé entre-temps : relisez
   les réponses saisies avant la synchronisation ;
 - si ce poste a **ouvert puis clos** le sondage de son côté avant de se synchroniser, pendant qu’un autre poste l’ouvrait,
-  sa clôture vaut pour l’équipe, mais ce poste montre encore le sondage **ouvert** après la synchronisation : closez-le de
-  nouveau sur ce poste (cette seconde clôture est refusée par le point, sans effet pour l’équipe).
+  sa clôture vaut pour l’équipe, mais ce poste montre encore le sondage **ouvert** après la synchronisation : cliquez de
+  nouveau **Clore le sondage** sur ce poste (cette seconde clôture est refusée par le point, sans effet pour l’équipe).
 
 **Clôture ou retrait faits sur une autre version.** Une clôture ou un retrait ne valent que pour le sondage tel que ce
 poste le montrait : l’écran envoie, avec le geste, le questionnaire, le mode et le seuil affichés, et le point les compare
@@ -677,6 +972,12 @@ le compte rendu. Il n’apparaît qu’à qui peut lire les sondages du projet.
    fenêtre montre le **texte exact** qui sera ajouté, avec un avertissement ; rien n’est écrit tant que vous n’avez pas
    confirmé. Le texte entre dans une section **Sondages**, à la fin du brouillon ; vous le corrigez ensuite comme toute autre
    section, avant de publier.
+5. **Sondage clos** : **Proposer une action depuis la synthèse** (**Proposer une action ou une exigence depuis la synthèse** si la
+   méthode du projet déclare un type d'exigence). La synthèse s'ouvre ; chaque réponse choisie porte un bouton du même nom. Il ouvre
+   la fenêtre **Proposer** de la réunion, avec l'extrait déjà rempli : le sondage, la question et la réponse choisie, sans le nom
+   des répondants. Rien n'est enregistré tant que vous n'avez pas cliqué **Enregistrer la proposition** ; la proposition attend ensuite
+   son examen dans l'onglet « Propositions ». Le bouton n'existe que si vous pouvez proposer depuis cette réunion. Une décision ne peut
+   pas être proposée ainsi : un résultat de sondage n'est pas une décision.
 
 Ce que le texte contient :
 
@@ -700,6 +1001,8 @@ personne.
 
 Limites :
 
+- un commentaire repris dans l’extrait d’une proposition est lisible par qui lit les propositions de la réunion, même sans lire les
+  sondages ; raccourcissez l’extrait dans la fenêtre si besoin ;
 - **le compte rendu sort plus loin que l’onglet « Sondages »**. Tant que la section « Sondages » est dans le brouillon, les
   invités de la réunion ne reçoivent pas le brouillon ; ils reçoivent le compte rendu une fois publié, qui sort aussi en Word,
   en page web, par courriel et avec le fichier du projet. Les textes des commentaires en font partie — avec le nom de leur

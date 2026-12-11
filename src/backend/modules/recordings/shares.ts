@@ -20,6 +20,7 @@
  * - **compte attendu d'un élément de file** (`enqueueShareCall`) : titulaire du jeton du poste, ou le compte choisi s'il
  *   est inconnu (`tokenAccountId` `null`, MC32-K-2) ; une écriture locale n'est jamais refusée faute de titulaire.
  */
+import { partialSpokenSentence } from '../../../core/contracts/api/recordings';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, unlinkSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
@@ -406,7 +407,7 @@ export class RecordingShareService {
 
   /** Contenu à partager (origine) : enveloppe de la version de transcription, titre et date lus dans la réunion. */
   private async envelopeOf(rec: LocalRecording, version: number): Promise<Uint8Array> {
-    const t = this.s.db.get<{ text: string; deleted_at: string | null }>('SELECT text, deleted_at FROM recording_transcripts WHERE recording_id = ? AND version = ?', rec.id, version);
+    const t = this.s.db.get<{ text: string; deleted_at: string | null; partial_until_ms: number | null }>('SELECT text, deleted_at, partial_until_ms FROM recording_transcripts WHERE recording_id = ? AND version = ?', rec.id, version);
     if (!t) throw new PosError('NOT_FOUND', 'Version de transcription introuvable.');
     if (t.deleted_at || !t.text) throw new PosError('CONFLICT', 'Cette transcription a été supprimée (conservation) : rien n’est partagé.');
     const m = await this.call('meetings.get', { meetingId: rec.meeting_id });
@@ -417,7 +418,8 @@ export class RecordingShareService {
       kind: 'transcript',
       meetingTitle: title || null,
       meetingDate: m.date && /^\d{4}-\d{2}-\d{2}$/.test(m.date) ? m.date : null,
-      text: t.text,
+      // Mandat D-288, rd-4g : la copie partagée d'une transcription partielle le dit en tête.
+      text: t.partial_until_ms === null ? t.text : `${partialSpokenSentence(Number(t.partial_until_ms))}\n\n${t.text}`,
     });
   }
 
@@ -429,7 +431,10 @@ export class RecordingShareService {
    * type MIME et nom du fichier pour le lecteur) puis octets bruts.
    */
   private async audioEnvelopeOf(rec: LocalRecording): Promise<Uint8Array> {
-    if (rec.audio_deleted_at) throw new PosError('CONFLICT', 'L’audio de cet enregistrement a été supprimé (conservation) : rien n’est partagé.');
+    // Transcription importée (RD-1e) : aucune ligne de son, chemin vide ; rien n'est partagé (même refus que les autres chemins du son).
+    if (rec.file_path === '') throw new PosError('VALIDATION', 'Cette source est une transcription importée : elle n’a pas de son.');
+    // Cause vraie : règle de conservation (ligne de conservation) ou choix de la personne après la transcription (RD-4d).
+    if (rec.audio_deleted_at) throw new PosError('CONFLICT', `L’audio de cet enregistrement a été supprimé ${this.s.db.get<{ r: string | null }>('SELECT retention_run_id AS r FROM recordings WHERE id = ?', rec.id)?.r ? '(conservation)' : 'après la transcription, au choix de la personne'} : rien n’est partagé.`);
     if (rec.size > RECORDING_SHARE_AUDIO_MAX_BYTES) {
       throw shareRefusal('too_large', 'VALIDATION', `Audio trop volumineux pour être partagé (limite : ${RECORDING_SHARE_AUDIO_MAX_BYTES} octets utiles).`);
     }
@@ -466,6 +471,12 @@ export class RecordingShareService {
   /** Enveloppe à déposer selon la sorte demandée (origine) ; `version` est la version de transcription (`audio` : 1). */
   private async envelopeFor(rec: LocalRecording, kind: RecordingShareKind, version: number): Promise<Uint8Array> {
     return kind === 'audio' ? this.audioEnvelopeOf(rec) : this.envelopeOf(rec, version);
+  }
+
+  /** Mandat D-288, rd-4g : fin d'une version partielle de transcription, `null` pour une complète. */
+  private partialUntilOf(recordingId: string, version: number): number | null {
+    const v = this.s.db.get<{ partial_until_ms: number | null }>('SELECT partial_until_ms FROM recording_transcripts WHERE recording_id = ? AND version = ?', recordingId, version)?.partial_until_ms;
+    return v === null || v === undefined ? null : Number(v);
   }
 
   private latestVersion(recordingId: string): number | null {
@@ -1115,6 +1126,8 @@ export class RecordingShareService {
   async preview(p: { recordingId: string; kind: RecordingShareKind }): Promise<RecordingSharePreview> {
     const t = await this.team();
     const rec = this.localRecording(p.recordingId);
+    // Transcription importée (RD-1e) : aucun son à partager, dit tel quel (même refus que `audioEnvelopeOf`, chemin de `publish`).
+    if (p.kind === 'audio' && rec.file_path === '') throw new PosError('VALIDATION', 'Cette source est une transcription importée : elle n’a pas de son.');
     const settings = this.s.db.get<{ value: string }>("SELECT value FROM recording_settings WHERE key = 'notice'");
     const notice = settings ? (safeJson(settings.value) as { recipients?: string } | null) : null;
     const base: RecordingSharePreview = {
@@ -1144,13 +1157,16 @@ export class RecordingShareService {
     if (rec.created_by_account_id !== this.s.actor.id) return refuse('not_author');
     if (!this.consentInForce(rec.meeting_id)) return refuse('consent_withdrawn');
     if (p.kind === 'audio') {
-      if (rec.audio_deleted_at) throw new PosError('CONFLICT', 'L’audio de cet enregistrement a été supprimé (conservation) : rien n’est partagé.');
+      if (rec.audio_deleted_at) throw new PosError('CONFLICT', `L’audio de cet enregistrement a été supprimé ${this.s.db.get<{ r: string | null }>('SELECT retention_run_id AS r FROM recordings WHERE id = ?', rec.id)?.r ? '(conservation)' : 'après la transcription, au choix de la personne'} : rien n’est partagé.`);
     } else if (this.latestVersion(rec.id) === null) {
       throw new PosError('CONFLICT', 'Aucune transcription à partager pour cet enregistrement.');
     }
     const version = p.kind === 'audio' ? 1 : this.latestVersion(rec.id)!;
     const bytes = await this.envelopeFor(rec, p.kind, version);
-    const sized = { ...base, version, sizeBytes: bytes.length, contentSha256: createHash('sha256').update(bytes).digest('hex') };
+    // Mandat D-288, rd-4g : une version partielle est dite dans l'aperçu (parmi les limites montrées avant le partage).
+    const partialUntil = p.kind === 'transcript' ? this.partialUntilOf(rec.id, version) : null;
+    const limits = partialUntil === null ? base.limits : [`${partialSpokenSentence(partialUntil)} La copie partagée le dit en tête.`, ...base.limits];
+    const sized = { ...base, limits, version, sizeBytes: bytes.length, contentSha256: createHash('sha256').update(bytes).digest('hex') };
     if (bytes.length > sized.maxBytes) return { ...sized, refusal: 'too_large' };
     const refused = await this.refusedAuthorizations();
     const covering = this.coverings(rec, rec.project_id, refused)[0];

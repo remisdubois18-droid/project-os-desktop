@@ -37,6 +37,7 @@ export const ACTION_LABELS: Record<string, string> = {
   'imports.mapping_updated': 'Correspondance d’import remplacée',
   'imports.mapping_deleted': 'Correspondance d’import supprimée',
   milestone_decided: 'Décision de jalon',
+  milestone_proof: 'Preuve gardée avec une décision de jalon',
   milestone_planned: 'Planification de jalon',
   baseline_captured: 'Nouvelle référence',
   closed: 'Clôture',
@@ -52,6 +53,8 @@ export const ACTION_LABELS: Record<string, string> = {
   'backup.schedule_failed': 'Sauvegarde programmée en échec',
   'backup.pruned': 'Anciennes sauvegardes programmées retirées',
   'data.exported': 'Export des données',
+  // Mandat D-288, s36a1 : dossier complet d'un projet (événement d'espace ; forme, projet et nom du fichier dans les données).
+  'dossier.exported': 'Export du dossier d’un projet',
   lock_taken_over: 'Reprise de l’espace',
   // Fournisseurs et connecteurs (demande M-1).
   tested: 'Test de connexion',
@@ -87,6 +90,8 @@ export const ACTION_LABELS: Record<string, string> = {
   interrupted: 'Interruption',
   captured: 'Audio capté',
   captured_partial: 'Audio capté (partie conservée)',
+  audio_dropped: 'Son supprimé après la transcription',
+  audio_kept: 'Son gardé après la transcription',
   open_failed: 'Traitement à l’ouverture non fait',
   failed: 'Échec',
   cancelled: 'Transcription annulée',
@@ -145,6 +150,7 @@ export const ACTION_LABELS: Record<string, string> = {
   'board.columnRestored': 'Colonne restaurée',
   'board.cardMoved': 'Carte déplacée dans une autre colonne',
   'board.intakeSet': 'Colonne des cartes nouvelles choisie',
+  'board.statusChoiceSet': 'Choix du tableau : le statut suit la colonne ou non',
   'board.columnSorted': 'Colonne triée',
   'board.columnCopied': 'Colonne copiée',
   'board.templateSaved': 'Modèle de carte enregistré',

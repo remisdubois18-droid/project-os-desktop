@@ -130,8 +130,11 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   /* ------------------------------------------------------------ Atelier (`studio`, sans réplication) */
   'studio.importPack': none(),
   /* ------------------------------------------------------------ Réunions */
-  'meetings.schedule': create('title', 'date', 'meetingType', 'fields.*'),
+  'meetings.schedule': create('title', 'date', 'meetingType', 'phase', 'fields.*'),
   'meetings.setMeetingType': none(),
+  // Mandat D-288, r3-avant : le lien d'accès peut porter un code de réunion ; rien n'est versé au dossier de récupération.
+  'meetings.setAccess': none(),
+  'meetings.savePrivateNotes': station('n’écrit que les notes privées de ce poste (`meeting_private_notes`), propres au poste (D-299)'),
   // `meetings/service.ts` : `generalNotes` écrit tel quel, rien si égal ; COLLAB-S2-REUNIONS : clé `generalNotes` dans
   // l'événement (changement de la seule entité notifiée, la réunion).
   'meetings.updateNotes': update('generalNotes'),
@@ -153,7 +156,8 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   'meetings.rejectProposal': none(),
   'meetings.generateMinutes': none(),
   'meetings.setMinutesMode': station('n’écrit que le choix du compte rendu de ce poste (`meeting_minutes_choice`), propre au poste'),
-  'meetings.setSpokenMark': station('n’écrit que les repères de point de ce poste (`meeting_spoken_marks`), propres au poste'),
+  'meetings.setSpokenMark': station('n’écrit que des données de ce poste : les repères de point (`meeting_spoken_marks`) et, au retrait, le refus du repère de séance (`meeting_session_mark_refusals`), propres au poste'),
+  'meetings.logSession': station('n’écrit que le journal de séance de ce poste (`meeting_session_log`), propre au poste'),
   'meetings.saveMinutesDraft': none(),
   'meetings.publishMinutes': none(),
   /* ------------------------------------------------------------ Documents (DOC-1a : documents et versions répliqués ; DOC-2 : modèles) */
@@ -179,6 +183,7 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   // SCHEMAS (ajout) : créer un schéma et en enregistrer une version (le contenu est versé à part, sorte `contents`, comme un fichier importé).
   'documents.createDiagram': create('title', 'fields.*'),
   'documents.saveDiagramVersion': create('note'),
+  'documents.saveNativeVersion': create('note'),
   'documents.syncExternal': none(),
   // DOC-1a : `generate` (nouveau document), `importFile` et le relevé d'un document se journalisent sous
   // `documents.recordCreation` / `documents.recordVersion` (rejeu seul, jamais saisies par un écran). Une création non
@@ -255,6 +260,7 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   'connectors.archive': station(STATION_CONNECTION),
   'connectors.testRemote': station(STATION_CONNECTION),
   'connectors.setPolicy': station(STATION_CONNECTION),
+  'connectors.rekeyLinks': station(STATION_CONNECTION),
   // Relevé appliqué : objets créés ou modifiés (tables répliquées du noyau).
   'connectors.apply': none(),
   'connectors.run': none(),
@@ -345,6 +351,7 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   'recordings.applyRetention': station(STATION_RECORDING),
   'recordings.recordConsent': station(STATION_RECORDING),
   'recordings.importAudio': station(STATION_RECORDING),
+  'recordings.importTranscript': station(STATION_RECORDING),
   'recordings.transcribe': station(STATION_RECORDING),
   'recordings.correctTranscript': station(STATION_RECORDING),
   'recordings.cancelTranscription': station(STATION_RECORDING),
@@ -357,6 +364,7 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   'recordings.stopCapture': station(STATION_RECORDING),
   'recordings.abortCapture': station(STATION_RECORDING),
   'recordings.recoverCapture': station(STATION_RECORDING),
+  'recordings.testMicrophone': station('n’écrit rien : arme le micro du poste 30 s au plus pour un test (r3-micro), sans ligne, fichier ni événement'),
   // Propositions créées dans le projet (table répliquée du noyau).
   'recordings.extractActions': none(),
   'recordingShares.setAuthorization': none(),
@@ -433,8 +441,8 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   // saisit que des choix (version, relecteurs, date) ; un visa saisit son motif, la cause d'un changement, la source d'un visa reçu.
   'docReview.open': create('dueOn'),
   'docReview.giveVisa': create('reason'),
-  'docReview.changeVisa': create('reason', 'cause', 'source'),
-  'docReview.inscribeVisa': create('reason', 'source'),
+  'docReview.changeVisa': create('reason', 'cause', 'source', 'receivedOn'),
+  'docReview.inscribeVisa': create('reason', 'source', 'receivedOn'),
   'docReview.close': none(),
   'docReview.withdraw': none(),
   /* ------------------------------------------------------------ Fin du bloc BAO-21 */
@@ -478,6 +486,8 @@ export const RECOVERY_FIELDS: Readonly<Record<string, RecoveryFields>> = {
   'board.resetDisplay': none(),
   // D2a : valeur numérique bornée, aucune saisie de texte à verser au dossier de récupération.
   'board.setLimit': none(),
+  // l3-6 (D-293) : un booléen, aucune saisie de texte à verser au dossier de récupération.
+  'board.setStatusChoice': none(),
   /* ------------------------------------------------------------ Étiquettes d'un projet (D2a, tables répliquées `labels`, `label_assignments`) */
   // `labels/service.ts` : `name` écrit `trim` ; ces événements n'ont pas de `changes` (résumé seul) : `create`, `whole` ou `none`.
   // `label.update` porterait un nom saisi (`whole`), mais l'essai `tests/unit/recovery-fields-ecrans.test.ts` fige la liste des

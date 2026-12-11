@@ -252,7 +252,7 @@ describe('balayage complet : motifs d’annulation de la liste des imports, docu
   }, 60_000);
 
 
-  it('imports.list : motifs qui citent un objet illisible remplacés par un renvoi au détail ; lecteur de tout : motifs du module', async () => {
+  it('imports.list : lots cachés à qui ne lit pas tout le projet (SEC-4A) ; le filtre des motifs reste (simulation) ; lecteur de tout : motifs du module', async () => {
     const app = await workspace();
     const p = await app.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' });
     const csv = join(env.root, 'decisions.csv');
@@ -261,19 +261,33 @@ describe('balayage complet : motifs d’annulation de la liste des imports, docu
     const batch = await app.call('imports.execute', { target: { projectId: p.id }, sourcePath: csv, typeKey: 'decision', fingerprint: prev.fingerprint });
     const ref = batch.rows.find((r) => r.itemId)!.ref!;
     const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
-    await member(app, owner.id, 'Ivo', [group('projects'), group('imports'), readType('action')]);
-    const seen = await app.call('imports.list', { projectId: p.id });
-    expect(refLeaks(seen, [ref])).toEqual([]);
-    expect(seen[0]!.revertible).toEqual({ ok: false, reasons: [NEUTRAL_REVERT_REASONS] });
-    // Détail : motif réduit par les lignes (règle du second tour), le renvoi le permet.
-    expect((await app.call('imports.get', { id: batch.id })).revertible.reasons).toEqual(['Un élément de l’import que ce compte ne lit pas empêche l’annulation (détail non présenté).']);
-    // Lecteur de chaque objet du projet (chaque type) et de tout l'espace : motifs du module, qui citent la référence.
+    // Lecteur de tout l'espace sans écriture : la liste du module, dont le motif cite la référence.
+    await member(app, owner.id, 'Lou', [ALL]);
+    const whole = await app.call('imports.list', { projectId: p.id });
+    expect(whole[0]!.revertible.reasons[0]).toMatch(new RegExp(`^${ref} : `, 'u'));
+    const refusal = async (id: string) => {
+      const e = await app.call('imports.get', { id }).then(
+        () => null,
+        (x: { code?: string; message?: string; details?: unknown }) => ({ code: x.code, message: x.message?.replaceAll(id, '<id>'), details: x.details }),
+      );
+      return e;
+    };
+    // SEC-4A (Q1 de la coordination, D-267 au plus strict) : sans la lecture de tout le projet, sans condition, aucun lot
+    // n'est montré — ni au lecteur d'un seul type (Ivo), ni au lecteur de chaque type par des portées « type » (Tom) ;
+    // le détail répond comme un identifiant inconnu.
     for (const [name, permissions] of [
-      ['Tom', [group('imports'), ...['action', 'decision', 'reunion'].map(readType)]],
-      ['Lou', [ALL]],
+      ['Ivo', [group('projects'), group('imports'), readType('action')]],
+      ['Tom', [group('projects'), group('imports'), ...['action', 'decision', 'reunion'].map(readType)]],
     ] as const) {
       await member(app, owner.id, name, [...permissions]);
-      expect((await app.call('imports.list', { projectId: p.id }))[0]!.revertible.reasons[0]).toMatch(new RegExp(`^${ref} : `, 'u'));
+      expect([name, await app.call('imports.list', { projectId: p.id })]).toEqual([name, []]);
+      expect(await refusal(batch.id)).toEqual({ code: 'NOT_FOUND', message: 'Lot d’import introuvable : <id>', details: undefined });
+      expect(await refusal(batch.id)).toEqual(await refusal('01900000-0000-7000-8000-000000000000'));
+      // Le filtre des motifs du cinquième tour reste en place derrière la garde (simulation du filtre sur la liste du
+      // module) : motifs remplacés par le renvoi neutre pour qui ne lit pas tout objet du projet (Ivo), inchangés sinon.
+      const filtered = accessService(app.requireSession()).filterResult('imports.list', whole, profileOf(app)) as typeof whole;
+      expect([name, filtered[0]!.revertible.reasons[0] === NEUTRAL_REVERT_REASONS]).toEqual([name, name === 'Ivo']);
+      expect([name, refLeaks(filtered, [ref]).length === 0]).toEqual([name, name === 'Ivo']);
     }
   }, 60_000);
 });
@@ -336,7 +350,6 @@ const KNOWN_LIMITS: Record<string, string> = {
   // lu » ne suffit plus (décision 1 de la coordination) ; reste l'extrémité d'un autre projet, réduite.
   'links.list': 'R-48 Q-12/13 : dépendance vers un autre projet gardée, identifiant seul de l’objet de l’autre projet',
   'portfolio.dependencies': 'R-48 Q-12/13 (étape 1b) : extrémité d’un autre projet réduite à sa référence, son titre et son état',
-  'imports.exportReport': 'rapport CSV écrit par le module depuis le détail non filtré (fichier, hors de la réponse)',
 };
 /**
  * Identifiants seuls (ni titre, ni référence, ni valeur) gardés par choix écrit : l'enregistrement est lu (groupe du
@@ -580,7 +593,16 @@ describe('balayage complet : comptes qui lisent un seul type (et chaque groupe d
     expect(new Set(rows.filter((r) => r.before > 0).map((r) => r.method)).size).toBeGreaterThan(25);
     // Sixième tour (relecture : plusieurs verdicts « net » venaient d'un refus) : aucune sonde refusée, chacune sur des
     // données (capture de la réunion, exécution d'assistant citée, vue du type du compte).
-    expect(rows.filter((r) => r.refused).map((r) => [r.name, r.method, r.refused])).toEqual([]);
+    // SEC-4A (Q1, D-267) : seules sondes refusées, le détail d'un lot d'import et son compte rendu, pour ces comptes qui
+    // ne lisent pas tout le projet — réponse d'un identifiant inconnu (`NOT_FOUND`) ; leur liste
+    // des imports est vide (la limite écrite « rapport CSV depuis le détail non filtré » est levée).
+    expect(rows.filter((r) => r.refused).map((r) => [r.name, r.method, r.refused])).toEqual(
+      ['Tia', 'Dora', 'Rea'].flatMap((name) => [
+        [name, 'imports.get', 'NOT_FOUND'],
+        [name, 'imports.exportReport', 'NOT_FOUND'],
+      ]),
+    );
+    for (const m of ['imports.get', 'imports.exportReport']) expect([m, found(individual[m], 'action').length > 0]).toEqual([m, true]);
     expect([(individual['recordings.captures'] as unknown[]).length, (individual['providers.runs'] as { warnings: string[] }[])[0]!.warnings.length > 0]).toEqual([1, true]);
     expect(rows.filter((r) => r.leaks.length > 0 && !KNOWN_LIMITS[r.method]).map((r) => [r.name, r.method, r.leaks])).toEqual([]);
     // Les limites écrites fuient encore pour au moins un compte (le jour où elles sont levées, cet essai le dit).

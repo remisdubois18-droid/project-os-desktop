@@ -99,7 +99,7 @@ const SNAPSHOT: Readonly<Partial<Record<GridPlaceKey, readonly string[]>>> = {
   'projet:edit': [
     'analysis.archive', 'analysis.create', 'analysis.restore', 'analysis.update', 'automation.archiveButton', 'automation.archiveRepeat', 'automation.restoreButton',
     'automation.restoreRepeat', 'automation.saveButton', 'automation.saveRepeat', 'automation.setPaused', 'board.archiveColumn', 'board.copyColumn', 'board.createColumn',
-    'board.createColumns', 'board.removeColumn', 'board.resetDisplay', 'board.restoreColumn', 'board.setDisplay', 'board.setIntakeColumn', 'board.setLimit',
+    'board.createColumns', 'board.removeColumn', 'board.resetDisplay', 'board.restoreColumn', 'board.setDisplay', 'board.setIntakeColumn', 'board.setLimit', 'board.setStatusChoice',
     'board.updateColumn', 'communications.archive', 'communications.copyStandard', 'communications.create', 'communications.update', 'label.remove', 'label.update',
     'mailsend.setProjectPhrase', 'projects.update', 'report.create', 'report.record', 'report.remove', 'report.update', 'rule.archive', 'rule.create', 'rule.restore',
     'rule.setCap', 'rule.update', 'survey.answer', 'survey.castBallot', 'survey.checkUrn', 'survey.close', 'survey.copy', 'survey.create', 'survey.exportForm',
@@ -115,12 +115,12 @@ const SNAPSHOT: Readonly<Partial<Record<GridPlaceKey, readonly string[]>>> = {
   'temps:validate': ['timesheets.approve', 'timesheets.refuse', 'timesheets.setReviewSettings', 'timesheets.unapprove'],
   'reunions:view': [
     'meetings.checkProposal', 'meetings.config', 'meetings.examples', 'meetings.exportMinutes', 'meetings.get', 'meetings.list', 'meetings.minutesSource', 'meetings.preparation',
-    'meetings.slideDeck',
+    'meetings.privateNotes', 'meetings.slideDeck',
   ],
   'reunions:edit': [
-    'meetings.addAgendaPoint', 'meetings.addAttachment', 'meetings.addParticipant', 'meetings.createProposal', 'meetings.generateMinutes', 'meetings.moveAgendaPoint',
-    'meetings.removeAgendaPoint', 'meetings.removeAttachment', 'meetings.removeParticipant', 'meetings.restoreAttachmentFile', 'meetings.saveMinutesDraft', 'meetings.schedule',
-    'meetings.setMeetingType', 'meetings.setMinutesMode', 'meetings.setSpokenMark', 'meetings.updateAgendaPoint', 'meetings.updateNotes', 'meetings.updateParticipant',
+    'meetings.addAgendaPoint', 'meetings.addAttachment', 'meetings.addParticipant', 'meetings.createProposal', 'meetings.generateMinutes', 'meetings.logSession', 'meetings.moveAgendaPoint',
+    'meetings.removeAgendaPoint', 'meetings.removeAttachment', 'meetings.removeParticipant', 'meetings.restoreAttachmentFile', 'meetings.saveMinutesDraft', 'meetings.savePrivateNotes', 'meetings.schedule',
+    'meetings.setAccess', 'meetings.setMeetingType', 'meetings.setMinutesMode', 'meetings.setSpokenMark', 'meetings.updateAgendaPoint', 'meetings.updateNotes', 'meetings.updateParticipant',
   ],
   'reunions:validate': ['meetings.acceptProposal', 'meetings.publishMinutes', 'meetings.rejectProposal'],
   'enregistrements:view': [
@@ -130,18 +130,18 @@ const SNAPSHOT: Readonly<Partial<Record<GridPlaceKey, readonly string[]>>> = {
   ],
   'enregistrements:edit': [
     'recordingShares.preview', 'recordingShares.publish', 'recordingShares.purge', 'recordingShares.requestGrant', 'recordingShares.stop', 'recordings.abortCapture',
-    'recordings.appendCapture', 'recordings.correctTranscript', 'recordings.importAudio', 'recordings.pauseCapture', 'recordings.recordConsent', 'recordings.recoverCapture',
-    'recordings.resumeCapture', 'recordings.startCapture', 'recordings.stopCapture', 'recordings.transcribe',
+    'recordings.appendCapture', 'recordings.correctTranscript', 'recordings.importAudio', 'recordings.importTranscript', 'recordings.pauseCapture', 'recordings.recordConsent', 'recordings.recoverCapture',
+    'recordings.resumeCapture', 'recordings.startCapture', 'recordings.stopCapture', 'recordings.testMicrophone', 'recordings.transcribe',
   ],
   'documents:view': [
     'docReview.list', 'documents.checkFolder', 'documents.divergences', 'documents.exportDiagram', 'documents.exportDiagramPng', 'documents.exportOfficeFile',
-    'documents.exportPdf', 'documents.exportPlanningPdf', 'documents.exportProjectXml', 'documents.get', 'documents.getFolder', 'documents.inspectFile', 'documents.list',
-    'documents.listDiagrams', 'documents.pathToOpen', 'documents.previewFile', 'documents.previewPdf', 'documents.previewTemplate', 'documents.readDiagram',
-    'documents.reusePlan', 'documents.reuseSources', 'documents.search', 'documents.sources', 'documents.viewVersion', 'sync.contentDeliveries',
+    'documents.exportNative', 'documents.exportOriginal', 'documents.exportPdf', 'documents.exportPlanningPdf', 'documents.exportProjectXml', 'documents.get', 'documents.getFolder',
+    'documents.inspectFile', 'documents.list', 'documents.listDiagrams', 'documents.pathToOpen', 'documents.previewFile', 'documents.previewPdf',
+    'documents.previewTemplate', 'documents.readDiagram', 'documents.readNative', 'documents.reusePlan', 'documents.reuseSources', 'documents.search', 'documents.sources', 'documents.versionChanges', 'documents.viewVersion', 'sync.contentDeliveries',
   ],
   'documents:edit': [
     'documents.applyDivergence', 'documents.createDiagram', 'documents.generate', 'documents.importFile', 'documents.importVersion', 'documents.recordCreation',
-    'documents.recordVersion', 'documents.saveDiagramVersion', 'documents.setArchived', 'documents.syncExternal',
+    'documents.recordVersion', 'documents.saveDiagramVersion', 'documents.saveNativeVersion', 'documents.setArchived', 'documents.syncExternal',
   ],
   'documents:validate': ['docReview.changeVisa', 'docReview.close', 'docReview.giveVisa', 'docReview.inscribeVisa', 'docReview.open', 'docReview.withdraw'],
   'historique:view': ['backup.auditExportCsv', 'backup.auditQuery', 'history.list'],

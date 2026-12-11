@@ -7,6 +7,9 @@
  *   sans lecture du projet refusé ; sans imprimeur : `UNSUPPORTED` ;
  * - **aucun appel `finance.*`** pendant la création, la modification et l'export (espion sur les appels) ; un compte qui lit
  *   les analyses sans « Lire le budget » lit le dossier et son PDF, qui ne contiennent que les montants tapés.
+ * - mandat D-288, tranche x-d (EXT-D4) : un rapprochement figé (copie datée et signée, posée par l'écran d'un compte qui lit le
+ *   budget) s'enregistre sans toucher aux montants tapés ; l'export ne lit toujours pas le budget et n'imprime que sa mention ;
+ *   l'export anonymisé donne un pseudonyme à son auteur.
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -14,7 +17,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { CAPABILITY_PRECISIONS } from '../../src/core/access/catalog';
 import { opportunityPrintDocument } from '../../src/core/analyses/opportunity-print';
-import { OPPORTUNITY_MATRIX_PROBLEM, type OpportunityData } from '../../src/core/analyses/opportunity';
+import { OPPORTUNITY_MATRIX_PROBLEM, reconciliationOf, type OpportunityData } from '../../src/core/analyses/opportunity';
 import type { AccessPermission } from '../../src/core/contracts/api/access';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { printHtml, PRINT_HTML_LIMITS } from '../../src/core/documents/print-html';
@@ -285,6 +288,20 @@ describe('droits', () => {
     expect(lastHtml()).not.toContain(formatAmount(98_765));
   });
 
+  it('EXT-D4 : rapprochement figé enregistré sans toucher aux montants tapés ; aucun appel `finance.*` du serveur ; PDF de Lou : la mention seule', async () => {
+    const frozen = reconciliationOf(DOSSIER, { currency: '€', planned: 98_765, committed: 0, actual: 0, envelope: null, forecast: 98_765 }, '2026-12-07T10:15:00.000Z', 'Rita');
+    const d = await create({ ...DOSSIER, reconciliation: frozen });
+    expect(d.data).toEqual({ ...DOSSIER, reconciliation: frozen });
+    expect(calls.filter((m) => m.startsWith('finance.'))).toEqual([]);
+    await member('Lou', [group('projects')]);
+    const r = await exportTo(d.id, 'lou-rapprochement.pdf');
+    expect(readFileSync(r.path).subarray(0, 5).toString('latin1')).toBe('%PDF-');
+    expect(lastHtml()).toContain('par Rita : ses montants ne sont pas montrés ici, ils sont réservés aux comptes qui lisent le budget du projet.');
+    expect(lastHtml()).not.toContain(formatAmount(98_765));
+    expect(lastHtml()).toContain(euros(12_000));
+    expect(calls.filter((m) => m.startsWith('finance.'))).toEqual([]);
+  });
+
   it('compte sans lecture du projet : refusé, rien d’écrit', async () => {
     const d = await create();
     await member('Max', [group('finance')]);
@@ -310,6 +327,22 @@ describe('export anonymisé', () => {
     expect(table.rows).toHaveLength(1);
     for (const col of ['created_by', 'updated_by']) expect(table.rows[0]![col]).toMatch(/^Personne \d+$/);
     expect(String(table.rows[0]!.data)).toContain('porte la recommandation.');
+    expect(raw).not.toContain('Bernadette');
+  });
+
+  it('EXT-D4 : l’auteur d’un rapprochement figé reçoit aussi un pseudonyme', async () => {
+    const status = await app.call('access.enableTeam', { confirm: true });
+    const other = await app.call('access.createAccount', { name: 'Bernadette' });
+    const admin = (await app.call('access.roles')).find((r) => r.fromPreset === 'administrateur')!;
+    await app.call('access.assign', { accountId: other.id, roleId: admin.id, scope: WS });
+    await app.call('access.selectAccount', { accountId: other.id });
+    const frozen = reconciliationOf(DOSSIER, { currency: '€', planned: 98_765, committed: 0, actual: 0, envelope: null, forecast: 98_765 }, '2026-12-07T10:15:00.000Z', 'Bernadette');
+    await create({ ...DOSSIER, reconciliation: frozen }, 'Dossier rapproché');
+    await app.call('access.selectAccount', { accountId: status.currentAccount!.id });
+    const dest = join(env.root, 'anonyme-rapprochement.json');
+    await app.call('backup.exportData', { destination: dest, plain: true, privacy: { anonymizeOthers: true } });
+    const raw = readFileSync(dest, 'utf8');
+    expect(raw).toContain('frozenBy');
     expect(raw).not.toContain('Bernadette');
   });
 });

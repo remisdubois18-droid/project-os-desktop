@@ -249,6 +249,21 @@ export const boardsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'boards.0009_status_choice',
+    description: 'Choix du chef de projet : déplacer une carte change-t-il son statut (D-293) ? Une table neuve et vide, une ligne par projet',
+    up(db) {
+      db.exec(`
+        -- boards.0009_status_choice : choix du chef de projet (D-293) ; absence de ligne = pas encore répondu (tableau libre, D-66).
+        CREATE TABLE board_status_choice (
+          project_id TEXT PRIMARY KEY REFERENCES projects (id),
+          follows_status INTEGER NOT NULL CHECK (follows_status IN (0, 1)),
+          set_at TEXT NOT NULL,
+          set_by TEXT NOT NULL
+        );
+      `);
+    },
+  },
 ];
 
 /* ------------------------------------------------------------------------------------------------- boards.0004 */

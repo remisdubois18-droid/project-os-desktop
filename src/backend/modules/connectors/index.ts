@@ -67,6 +67,8 @@ export const connectorsModule: BackendModule = {
       'connectors.testRemote': (p) => svc().testRemote(p.id),
       'connectors.setPolicy': (p) => svc().setPolicy(p),
       'connectors.run': (p) => svc().run(p.id),
+      // Sortie d'une clé de comparaison absente ou illisible (CF-FINALISATION T1 = CF-Tb).
+      'connectors.rekeyLinks': (p) => svc().rekeyLinks(p),
       // Messagerie IMAP/SMTP (mission 4 (b)) : lecture seule, propositions à valider, envoi confirmé.
       'connectors.mailAccounts': (p) => mail(ctx.requireSession(), ctx.secrets, ports(ctx)).list(p ?? {}),
       'connectors.mailCreate': (p) => mail(ctx.requireSession(), ctx.secrets, ports(ctx)).create(p),

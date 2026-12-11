@@ -28,7 +28,7 @@ import type { MethodDefinition } from '../contracts/method';
 import { dayNumber, formatDateFr, fromDayNumber, isIsoDate } from '../domain/dates';
 import { MAX_DATE, MIN_DATE, workWeight, workWeightBetween, type WorkCalendar } from '../domain/workdays';
 import { formatAmount, roundAmount } from '../finance/format';
-import { periodOf, rhythmOnly, usableDate, workloadDateKeys } from '../finance/workload';
+import { endPassed, periodOf, rhythmOnly, usableDate, workloadDateKeys } from '../finance/workload';
 import type { SummaryStatus } from './summary';
 
 /** Ce que l'alerte lit d'un élément : son état, son reste (tableau « prévu, réalisé, reste à faire ») et ses dates de charge. */
@@ -56,8 +56,7 @@ export function itemDates(def: MethodDefinition, workload: Pick<WorkloadConfig, 
 export function lateItems<T extends ReplanCandidate>(rows: readonly T[], asOf: string): T[] {
   return rows.filter((r) => {
     if (r.status !== 'open' || r.remaining === null || !(r.remaining > 0)) return false;
-    const last = r.end ?? r.start;
-    return last !== null && last < asOf;
+    return endPassed(r.start, r.end, asOf);
   });
 }
 

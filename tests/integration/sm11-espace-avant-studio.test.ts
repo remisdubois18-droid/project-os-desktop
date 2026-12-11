@@ -17,6 +17,7 @@ import { NOM_ARCHIVE, NOM_CONTENU } from '../fixtures/espace-reference/construir
 import { poste, recognizes, signerOf, testEnv, type TestEnv } from './f1a-montage';
 import { readFileSync } from 'node:fs';
 import { avecSorte, brouillon } from '../helpers/sm24-non-vide';
+import { methodesAttendues } from '../helpers/fournies-depuis-archive';
 
 const DOSSIER = join(__dirname, '..', 'fixtures', 'espace-reference');
 const call = (x: BackendApp, m: string, p?: unknown): Promise<any> => (x.call as (m: string, p?: unknown) => Promise<any>).call(x, m, p);
@@ -49,7 +50,8 @@ describe('(9) l’espace « avant Studio » est mis à jour par core.0014, copie
       methodes.push({ cle: m.key, version: m.version, statut: m.status, origine: m.origin, empreinte: checksumOf(rec.definition) });
     }
     methodes.sort((a, b) => `${a.cle}@${a.version}`.localeCompare(`${b.cle}@${b.version}`));
-    const attendu = c.methodes.map((x) => ({ ...x }));
+    // Versions fournies d'office ajoutées depuis l'archive, installées à l'ouverture : `fournies-depuis-archive` (CH-342).
+    const attendu = methodesAttendues(c).map((x) => ({ ...x }));
     expect(methodes.filter((m) => m.statut !== 'draft')).toEqual(attendu.filter((m) => m.statut !== 'draft'));
     const projets = (await app.call('projects.list', {})).map((p) => p.name).sort((a, b) => a.localeCompare(b, 'fr'));
     expect(projets).toEqual(c.projets.map((p) => p.nom));

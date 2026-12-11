@@ -27,8 +27,10 @@ import { onAppEvent, toApiError, type AccountPin, type ApiError } from '../../ap
 import { useQuery } from '../../api/hooks';
 import { callIfAllowed } from '../../components/permissions';
 import { afterInput, afterNotices, askPreview, attemptSend, consentOf, inputKeyOf, NOTHING, previewOf, withConsent, type SendInput, type SendState } from '../../components/send-by-mail/consent';
+import { AddParticipants } from '../../components/send-by-mail/AddParticipants';
 import { ExactPreview, sentNotice } from '../../components/send-by-mail/ExactPreview';
 import { PhraseRestore, usePhraseBody } from '../../components/send-by-mail/phrase';
+import { useRecipientsTarget } from '../../components/send-by-mail/recipients-reuse';
 import { useMinutesPhrases } from '../../components/send-by-mail/PhraseSettings';
 import { loadSendRoutes, routesNotice } from '../../components/send-by-mail/routes';
 import '../../components/send-by-mail/send-by-mail.css';
@@ -87,6 +89,8 @@ function MinutesMailCard(props: { projectId: string; projectName: string; projec
 
 /** Contenu du panneau, une fois les voies et les versions lues. Exporté pour les essais de rendu. */
 export function MinutesMailForm(props: {
+  /** Mandat D-288, suites-cr (D-310 Q6) : projet de la réunion, pour lire ses participants (« Ajouter les participants »). */
+  projectId?: string | undefined;
   meetingId: string;
   meetingTitle: string;
   projectName: string;
@@ -131,6 +135,9 @@ export function MinutesMailForm(props: {
   const preview = previewOf(state, inputKey);
   const consent = consentOf(state, inputKey);
 
+  // Mandat D-288, tranche envois (L2bis-E5) : « Reprendre ces destinataires » du bloc « Envois » remplit ce champ (saisie
+  // ordinaire : l'aperçu et l'accord sont vidés comme pour toute saisie changée).
+  useRecipientsTarget(props.meetingId, 'Envoyer le compte rendu (messagerie du projet)', (r) => setToText(r.join(', ')), props.editable && version !== null);
   // Toute saisie changée (compte, destinataires, objet, texte, version, format) vide l'aperçu et l'accord, pour de bon.
   useEffect(() => setState((s) => afterInput(s, inputKey)), [inputKey]);
   // Tout avis sur les comptes ou les droits (`access.*`) vide l'aperçu et l'accord.
@@ -205,6 +212,8 @@ export function MinutesMailForm(props: {
               <FormField label="Destinataires" htmlFor={`${uid}-to`} hint="Adresses complètes, séparées par des virgules.">
                 <input id={`${uid}-to`} value={toText} autoComplete="off" onChange={(e) => setToText(e.target.value)} />
               </FormField>
+              {/* Mandat D-288, suites-cr (D-310 Q6) : adresses connues des participants. */}
+              {props.projectId && <AddParticipants projectId={props.projectId} meetingId={props.meetingId} value={toText} onChange={setToText} disabled={busy} />}
               <FormField label="Objet" htmlFor={`${uid}-subject`}>
                 <input id={`${uid}-subject`} value={subject} onChange={(e) => setSubject(e.target.value)} />
               </FormField>

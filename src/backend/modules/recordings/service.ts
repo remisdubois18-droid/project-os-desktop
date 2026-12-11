@@ -18,10 +18,13 @@ import {
   CAPTURE_CHUNK_MAX_BYTES,
   CAPTURE_MAX_SECONDS,
   RECORDING_AUDIO_TYPES,
+  type CaptureAudioSource,
   type CaptureMimeType,
   type CaptureStarted,
   type CaptureStatus,
   type CaptureSummary,
+  MICROPHONE_TEST_MAX_MS,
+  type MicrophoneTestState,
   RECORDING_MAX_BYTES,
   type ExtractionPreview,
   type MeetingRecordingState,
@@ -48,6 +51,8 @@ import { TRANSCRIPTION_MAX_UPLOAD_BYTES } from '../../../core/providers/transcri
 import { LOCAL_STT_MAX_WAV_BYTES, localWavProblem } from '../../../core/providers/localStt';
 import { AUDIO_SIGNATURE_BYTES, audioSignatureProblem, audioStoredName } from '../../../core/recordings/audio';
 import { RECORDING_NOTES, RETENTION_LABELS, retentionCandidates, retentionRuleProblems } from '../../../core/recordings/retention';
+import { TRANSCRIPT_IMPORT_MAX_BYTES, parseTranscriptFile } from '../../../core/recordings/transcript-import';
+import { closeGap, interruptGaps, openGap, parseGaps } from '../../../core/recordings/collection-gaps';
 import type { MediaGate } from '../../app/media-gate';
 import { copyFileAtomic, createAppendWriter, PARTIAL_SUFFIX, publishPartialFile, publishWithoutReplace, type AppendWriter } from '../../util/files';
 import { checksumOf, sha256, sha256File } from '../../util/hash';
@@ -112,7 +117,17 @@ interface RecordingRow {
   created_by: string;
   audio_deleted_at: string | null;
   audio_deleted_by: string | null;
+  retention_run_id?: string | null;
+  /** NULL : un son ; 'transcript' : transcription importée, sans son (migration `recordings.0011_sources`). */
+  source_kind?: string | null;
+  source_platform?: string | null;
+  authorized_by?: string | null;
+  authorized_on?: string | null;
 }
+
+/** Refus commun des chemins du son pour une transcription importée (RD-1e). */
+export const NO_SOUND_MESSAGE = 'Cette source est une transcription importée : elle n’a pas de son.';
+const isTranscriptSource = (r: { source_kind?: string | null }) => r.source_kind === 'transcript';
 
 interface TranscriptRow {
   id: string;
@@ -133,10 +148,37 @@ interface TranscriptRow {
   created_by: string;
   deleted_at: string | null;
   corrected_from?: number | null;
+  /** Mandat D-288, rd-4g : fin du dernier passage reçu d'une transcription partielle ; NULL : complète. */
+  partial_until_ms?: number | null;
 }
 
 /** Durée d'un armement du micro, renouvelé à chaque morceau reçu (le client en envoie un par seconde environ). */
 const CAPTURE_ARM_MS = 60_000;
+
+/**
+ * Test du micro avant la séance (mandat D-288, tranche r3-micro ; D-304) : le test en cours, au plus un par garde du
+ * micro (une garde par application). Gardé hors de la base et hors du service d'un espace : rien n'est écrit, et un test
+ * lancé avant une fermeture de l'espace reste connu (et retiré) de la garde qui l'a armé.
+ */
+interface MicrophoneTestRun {
+  id: string;
+  meetingId: string;
+  /** Échéance, en millisecondes (même horloge que la garde du micro : celle du système). */
+  until: number;
+}
+const microphoneTests = new WeakMap<MediaGate, MicrophoneTestRun>();
+
+/**
+ * Fin d'un test du micro : retire l'armement **du test seulement** (jamais celui d'une capture), puis l'oublie. Sans
+ * `testId`, termine le test en cours quel qu'il soit (fermeture de l'espace). Sans effet s'il n'y a pas de test.
+ */
+export function endMicrophoneTest(media: MediaGate | null, testId?: string): void {
+  if (!media) return;
+  const t = microphoneTests.get(media);
+  if (!t || (testId !== undefined && t.id !== testId)) return;
+  microphoneTests.delete(media);
+  media.disarmMicrophone(t.id);
+}
 /** Fenêtre après la pause pendant laquelle un morceau livré en retard par l'enregistreur est encore accepté (LM4-3). */
 const CAPTURE_LATE_MS = 5_000;
 
@@ -158,6 +200,8 @@ interface CaptureRow {
   ended_at: string | null;
   recording_id: string | null;
   note: string | null;
+  /** Intervalles non recueillis (JSON, RD-4f) ; NULL : capture ancienne sans relevé. */
+  gaps?: string | null;
 }
 
 export const RECORDING_CAPTURE_ENTITY = 'recording_capture';
@@ -192,7 +236,16 @@ const SEND_CAUSES = new Set([
   'fichier audio hors du dossier',
   'audio trop grand',
   'fichier audio modifié',
+  'source sans son',
+  'audio supprimé après la transcription',
 ]);
+
+/** Cause vraie d'un son supprimé : règle de conservation (ligne de conservation) ou choix de la personne (RD-4d). */
+const goneBy = (r: { retention_run_id?: string | null }) =>
+  r.retention_run_id ? { cause: 'audio supprimé (conservation)', words: '(conservation)' } : { cause: 'audio supprimé après la transcription', words: 'après la transcription, au choix de la personne' };
+/** Mandat D-288, rd-4g : borne du nombre de passages repris d'un relevé (comme la lecture du texte parlé au compte rendu). */
+const PARTIAL_MAX_PASSAGES = 20_000;
+
 const GENERIC_SEND_CAUSE = 'échec de l’envoi ou du moteur';
 
 /** Cause d'arrêt d'un envoi (libellé neutre « reçu après l'arrêt de l'envoi », M2R3-M-5). */
@@ -238,6 +291,16 @@ export class RecordingService {
   private readonly writers = new Map<string, AppendWriter>();
   /** Heure de la pause de chaque capture en pause (fenêtre des morceaux tardifs, LM4-3). */
   private readonly pausedAt = new Map<string, number>();
+  /**
+   * Source du son des captures ouvertes pendant cette session (rd-0e) : redite à chaque armement du micro ; oubliée à la
+   * fin de la capture. Pas gardée en base (aucune migration) : le journal la dit au démarrage et à la conservation.
+   */
+  private readonly sources = new Map<string, CaptureAudioSource>();
+
+  /** Armement d'une capture : le son du poste suit la source choisie au démarrage. */
+  private armOptions(captureId: string): { systemAudio: boolean } {
+    return { systemAudio: this.sources.get(captureId) === 'microphone+system' };
+  }
   /** File d'attente par capture : les opérations d'une même capture s'exécutent une à une. */
   private readonly queues = new Map<string, Promise<unknown>>();
 
@@ -351,8 +414,9 @@ export class RecordingService {
       }
     };
     if (kind === 'audio') {
+      // Une transcription importée n'a pas de son : jamais candidate (aucune purge à réessayer pour elle, RD-1e).
       return this.s.db
-        .all<RecordingRow>('SELECT * FROM recordings ORDER BY created_at')
+        .all<RecordingRow>("SELECT * FROM recordings WHERE source_kind IS NULL OR source_kind <> 'transcript' ORDER BY created_at")
         .map((r) => ({ id: r.id, meetingTitle: title(r.meeting_id), label: r.file_name, createdAt: r.created_at, deletedAt: r.audio_deleted_at, projectId: r.project_id }));
     }
     return this.s.db
@@ -620,6 +684,7 @@ export class RecordingService {
       deletedAt: t.deleted_at,
       correctedFrom: t.corrected_from === null || t.corrected_from === undefined ? null : Number(t.corrected_from),
       extractions,
+      ...this.partialOf(t),
     };
   }
 
@@ -643,10 +708,27 @@ export class RecordingService {
       sha256: r.sha256,
       createdAt: r.created_at,
       createdBy: r.created_by,
-      audioDeletedAt: r.audio_deleted_at,
+      audioDeletedAt: isTranscriptSource(r) ? null : r.audio_deleted_at,
       audioPurgePending: audioPurgePending(this.s, r.id),
       transcripts: this.transcripts(r.id),
+      source: isTranscriptSource(r) ? 'transcript' : 'audio',
+      gaps: this.recordingGaps(r.id),
+      audioDeletedBy: isTranscriptSource(r) || !r.audio_deleted_at ? null : r.retention_run_id ? 'retention' : 'after_transcription',
+      provenance: isTranscriptSource(r) ? { platform: r.source_platform ?? '', authorizedBy: r.authorized_by ?? '', authorizedOn: r.authorized_on ?? null } : null,
     };
+  }
+
+  /** Intervalles non recueillis de la capture qui a produit l'enregistrement (`null` : aucune capture ou aucun relevé). */
+  private recordingGaps(recordingId: string): RecordingSummary['gaps'] {
+    const c = this.s.db.get<{ gaps: string | null }>('SELECT gaps FROM recording_captures WHERE recording_id = ? LIMIT 1', recordingId);
+    return c ? parseGaps(c.gaps) : null;
+  }
+
+  /** Relevé des intervalles d'une capture, réécrit seulement s'il existe (une capture ancienne sans relevé reste `NULL`). */
+  private writeGaps(c: CaptureRow, change: (gaps: NonNullable<ReturnType<typeof parseGaps>>) => ReturnType<typeof parseGaps>): void {
+    const gaps = parseGaps(c.gaps);
+    if (gaps === null) return;
+    this.s.db.run('UPDATE recording_captures SET gaps = ? WHERE id = ?', JSON.stringify(change(gaps)), c.id);
   }
 
   async meeting(meetingId: string): Promise<MeetingRecordingState> {
@@ -692,11 +774,49 @@ export class RecordingService {
       recordingId: c.recording_id,
       note: c.note,
       keepable: status === 'interrupted' && Number(c.bytes) > 0 && this.consentStillHolds(c),
+      gaps: parseGaps(c.gaps),
+      ...(this.writers.has(c.id) && this.sources.has(c.id) ? { audioSource: this.sources.get(c.id) } : {}),
     };
   }
 
   captures(meetingId: string): CaptureSummary[] {
     return this.s.db.all<CaptureRow>('SELECT * FROM recording_captures WHERE meeting_id = ? ORDER BY started_at, rowid', meetingId).map((c) => this.toCapture(c));
+  }
+
+  /**
+   * Test du micro avant la séance (r3-micro ; D-304) : **aucun accord d'enregistrement** exigé, car rien n'est
+   * enregistré ni écrit (ni ligne, ni fichier, ni événement). `start` : projet modifiable, aucune capture en cours ou en
+   * pause, aucun test en cours ; arme le micro pour un identifiant neuf, `MICROPHONE_TEST_MAX_MS` au plus, jamais
+   * renouvelé. `stop` : désarme ce test seulement. L'échéance de la garde le désarme seule.
+   */
+  async testMicrophone(p: ApiParams<'recordings.testMicrophone'>): Promise<MicrophoneTestState> {
+    const media = this.requireMedia();
+    if (p.action === 'stop') {
+      if (!p.testId) throw new PosError('VALIDATION', 'Identifiant du test du micro manquant : rien n’est arrêté.');
+      // Seul le test de cette réunion est arrêté (l'identifiant et la réunion doivent correspondre).
+      if (microphoneTests.get(media)?.meetingId === p.meetingId) endMicrophoneTest(media, p.testId);
+      return { testId: p.testId, until: new Date().toISOString() };
+    }
+    if (p.testId) throw new PosError('VALIDATION', 'Un test du micro ne se renouvelle pas : lancez un nouveau test.');
+    const m = await this.meetingInfo(p.meetingId);
+    this.assertProjectWritable(m.projectId);
+    const live = this.s.db.get<{ id: string }>("SELECT id FROM recording_captures WHERE status IN ('active', 'paused') LIMIT 1");
+    if (live) throw new PosError('CONFLICT', 'Une autre capture utilise déjà le micro : le test est refusé pendant une capture.');
+    const current = microphoneTests.get(media);
+    if (current) {
+      const left = current.until - Date.now();
+      if (left > 0) {
+        const seconds = Math.ceil(left / 1000);
+        throw new PosError('CONFLICT', `Un test du micro est déjà en cours (encore ${plural(seconds, 'seconde', 'secondes')}) : il ne se renouvelle pas.`);
+      }
+      endMicrophoneTest(media, current.id);
+    }
+    const id = newId();
+    // La garde refuse si une capture est armée (« Une autre capture utilise déjà le micro. »).
+    media.armMicrophone(id, MICROPHONE_TEST_MAX_MS);
+    const until = Date.now() + MICROPHONE_TEST_MAX_MS;
+    microphoneTests.set(media, { id, meetingId: m.id, until });
+    return { testId: id, until: new Date(until).toISOString() };
   }
 
   /** Les opérations d'une même capture s'enchaînent (ordre des morceaux, arrêt après le dernier morceau). */
@@ -723,6 +843,7 @@ export class RecordingService {
     }
     this.writers.clear();
     this.pausedAt.clear();
+    this.sources.clear();
   }
 
   private requireMedia(): MediaGate {
@@ -735,6 +856,7 @@ export class RecordingService {
     const writer = this.writers.get(c.id);
     this.writers.delete(c.id);
     this.pausedAt.delete(c.id);
+    this.sources.delete(c.id);
     this.media?.disarmMicrophone(c.id);
     if (writer) await writer.abort();
     else rmSync(`${join(this.s.info.directory, c.file_path)}.project-os-partial`, { force: true });
@@ -750,7 +872,9 @@ export class RecordingService {
     return this.currentRecordingConsent(c.meeting_id)?.id === c.consent_id;
   }
 
-  async startCapture(p: { meetingId: string; mimeType: CaptureMimeType }): Promise<CaptureStarted> {
+  async startCapture(p: { meetingId: string; mimeType: CaptureMimeType; audioSource?: CaptureAudioSource | undefined }): Promise<CaptureStarted> {
+    const source: CaptureAudioSource = p.audioSource ?? 'microphone';
+    const what = source === 'microphone+system' ? 'Capture du micro et du son du poste' : 'Capture du micro';
     this.assertProjectWritable((await this.meetingInfo(p.meetingId)).projectId);
     const media = this.requireMedia();
     // Capture laissée ouverte par une session précédente (fermeture, arrêt brutal) : son armement est retiré.
@@ -767,7 +891,7 @@ export class RecordingService {
     const rel = join('files', 'recordings', m.id, `${id}-capture-${stamp}${ext}`);
     const writer = await createAppendWriter(join(this.s.info.directory, rel), { failure: 'La capture ne peut pas être écrite dans l’espace : rien n’est enregistré.', maxBytes: RECORDING_MAX_BYTES });
     try {
-      media.armMicrophone(id, CAPTURE_ARM_MS);
+      media.armMicrophone(id, CAPTURE_ARM_MS, { systemAudio: source === 'microphone+system' });
     } catch (e) {
       await writer.abort();
       throw e;
@@ -780,8 +904,8 @@ export class RecordingService {
           throw new PosError('VALIDATION', `L’accord d’enregistrement de la réunion « ${m.title} » a changé pendant le démarrage : rien n’est enregistré (R-31).`);
         }
         this.s.db.run(
-          `INSERT INTO recording_captures (id, meeting_id, project_id, consent_id, file_path, mime_type, status, active_since, started_at, started_by)
-           VALUES (?, ?, ?, ?, ?, ?, 'active', ?, ?, ?)`,
+          `INSERT INTO recording_captures (id, meeting_id, project_id, consent_id, file_path, mime_type, status, active_since, started_at, started_by, gaps)
+           VALUES (?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, '[]')`,
           id,
           m.id,
           m.projectId,
@@ -792,17 +916,18 @@ export class RecordingService {
           now,
           this.s.actor.name,
         );
-        this.record(m.projectId, RECORDING_CAPTURE_ENTITY, id, 'started', `Capture du micro démarrée pour la réunion « ${m.title} » (accord du ${consent.at.slice(0, 10)} par ${consent.by_name})`, { meetingId: m.id });
+        this.record(m.projectId, RECORDING_CAPTURE_ENTITY, id, 'started', `${what} démarrée pour la réunion « ${m.title} » (accord du ${consent.at.slice(0, 10)} par ${consent.by_name})`, { meetingId: m.id });
       });
     } catch (e) {
       media.disarmMicrophone(id);
       await writer.abort();
       if (e instanceof PosError && e.code === 'VALIDATION') {
-        this.s.tx(() => this.record(m.projectId, RECORDING_CAPTURE_ENTITY, id, 'discarded', `Capture du micro non démarrée : ${e.message}`, { meetingId: m.id }));
+        this.s.tx(() => this.record(m.projectId, RECORDING_CAPTURE_ENTITY, id, 'discarded', `${what} non démarrée : ${e.message}`, { meetingId: m.id }));
       }
       throw e;
     }
     this.writers.set(id, writer);
+    this.sources.set(id, source);
     return { ...this.toCapture(this.captureRow(id)), limits: { chunkMaxBytes: CAPTURE_CHUNK_MAX_BYTES, maxBytes: RECORDING_MAX_BYTES, maxSeconds: CAPTURE_MAX_SECONDS, armMs: CAPTURE_ARM_MS } };
   }
 
@@ -840,23 +965,38 @@ export class RecordingService {
         }
       }
       // Armement (ou son renouvellement) avant toute écriture : un refus ne laisse aucun octet écrit (M3-M-2).
-      if (c.status === 'active') this.requireMedia().armMicrophone(c.id, CAPTURE_ARM_MS);
+      if (c.status === 'active') this.requireMedia().armMicrophone(c.id, CAPTURE_ARM_MS, this.armOptions(c.id));
       await writer.append(p.chunk);
       this.s.tx(() => this.s.db.run('UPDATE recording_captures SET bytes = ?, chunks = chunks + 1, last_seq = ? WHERE id = ?', writer.size, p.seq, c.id));
       return this.toCapture(this.captureRow(c.id));
     });
   }
 
-  pauseCapture(p: { captureId: string }): Promise<CaptureSummary> {
+  pauseCapture(p: { captureId: string; cause?: 'device' | undefined }): Promise<CaptureSummary> {
     return this.serial(p.captureId, async () => {
       const c = this.captureRow(p.captureId);
       this.assertProjectWritable(c.project_id);
+      // Panne du micro pendant une pause (suite de r1-panne, passage 1) : la pause se ferme et une panne s'ouvre à la même
+      // heure, sans changer le statut ni l'armement (déjà retiré) ; la salle lit « interrompu ». Une panne déjà ouverte
+      // (second signal : arrêt de l'enregistreur puis envoi refusé) ne change rien.
+      if (p.cause === 'device' && c.status === 'paused' && this.writers.has(c.id)) {
+        if (parseGaps(c.gaps)?.findLast((g) => g.to === null && g.kind !== 'interruption')?.kind === 'panne') return this.toCapture(c);
+        this.s.tx(() => {
+          const at = this.s.now();
+          this.writeGaps(c, (g) => openGap(closeGap(g, at), 'panne', at, this.activeMs(c)));
+          this.record(c.project_id, RECORDING_CAPTURE_ENTITY, c.id, 'paused', 'Capture du micro en pause (arrêt du micro pendant la pause)', { meetingId: c.meeting_id });
+        });
+        return this.toCapture(this.captureRow(c.id));
+      }
       if (c.status !== 'active' || !this.writers.has(c.id)) throw new PosError('VALIDATION', 'Cette capture n’est pas en cours.');
       this.requireMedia().disarmMicrophone(c.id);
       this.pausedAt.set(c.id, Date.parse(this.s.now()));
       this.s.tx(() => {
-        this.s.db.run("UPDATE recording_captures SET status = 'paused', active_ms = ?, active_since = NULL WHERE id = ?", this.activeMs(c), c.id);
-        this.record(c.project_id, RECORDING_CAPTURE_ENTITY, c.id, 'paused', 'Capture du micro en pause (micro désarmé)', { meetingId: c.meeting_id });
+        const ms = this.activeMs(c);
+        this.s.db.run("UPDATE recording_captures SET status = 'paused', active_ms = ?, active_since = NULL WHERE id = ?", ms, c.id);
+        // Intervalle non recueilli mesuré (RD-4f) : heure de la pause et durée déjà captée ; « panne » si le périphérique s'est arrêté.
+        this.writeGaps(c, (g) => openGap(g, p.cause === 'device' ? 'panne' : 'pause', this.s.now(), ms));
+        this.record(c.project_id, RECORDING_CAPTURE_ENTITY, c.id, 'paused', p.cause === 'device' ? 'Capture du micro en pause (arrêt du micro)' : 'Capture du micro en pause (micro désarmé)', { meetingId: c.meeting_id });
       });
       return this.toCapture(this.captureRow(c.id));
     });
@@ -871,10 +1011,11 @@ export class RecordingService {
         await this.endWithoutRecording(c, 'discarded', 'accord d’enregistrement retiré pendant la pause ; rien n’est conservé');
         throw new PosError('VALIDATION', 'L’accord d’enregistrement de cette réunion a été retiré : la capture est arrêtée et rien n’est conservé.');
       }
-      this.requireMedia().armMicrophone(c.id, CAPTURE_ARM_MS);
+      this.requireMedia().armMicrophone(c.id, CAPTURE_ARM_MS, this.armOptions(c.id));
       this.pausedAt.delete(c.id);
       this.s.tx(() => {
         this.s.db.run("UPDATE recording_captures SET status = 'active', active_since = ? WHERE id = ?", this.s.now(), c.id);
+        this.writeGaps(c, (g) => closeGap(g, this.s.now()));
         this.record(c.project_id, RECORDING_CAPTURE_ENTITY, c.id, 'resumed', 'Capture du micro reprise', { meetingId: c.meeting_id });
       });
       return this.toCapture(this.captureRow(c.id));
@@ -882,7 +1023,7 @@ export class RecordingService {
   }
 
   /** Enregistrement créé à partir d'un fichier de capture publié (arrêt normal ou reprise d'un partiel). */
-  private insertCaptured(c: CaptureRow, size: number, digest: string, partial: boolean): string {
+  private insertCaptured(c: CaptureRow, size: number, digest: string, partial: boolean, source?: CaptureAudioSource): string {
     const id = newId();
     const title = (() => {
       try {
@@ -908,7 +1049,7 @@ export class RecordingService {
       this.s.actor.name,
       this.s.actor.id,
     );
-    this.record(c.project_id, RECORDING_ENTITY, id, partial ? 'captured_partial' : 'captured', `Audio capté pour la réunion « ${title} » (${Math.round(this.activeMs(c) / 1000)} s, ${Math.ceil(size / 1024)} Ko${partial ? ', capture interrompue : partie synchronisée conservée' : ''})`, {
+    this.record(c.project_id, RECORDING_ENTITY, id, partial ? 'captured_partial' : 'captured', `Audio capté pour la réunion « ${title} » (${source === 'microphone+system' ? 'micro et son du poste, ' : ''}${Math.round(this.activeMs(c) / 1000)} s, ${Math.ceil(size / 1024)} Ko${partial ? ', capture interrompue : partie synchronisée conservée' : ''})`, {
       meetingId: c.meeting_id,
       captureId: c.id,
     });
@@ -932,6 +1073,8 @@ export class RecordingService {
       }
       this.writers.delete(c.id);
       this.pausedAt.delete(c.id);
+      const source = this.sources.get(c.id);
+      this.sources.delete(c.id);
       const done = await writer.finish();
       const abs = join(this.s.info.directory, c.file_path);
       let recordingId = '';
@@ -942,8 +1085,10 @@ export class RecordingService {
             withdrawn = true;
             throw new PosError('VALIDATION', 'L’accord d’enregistrement de cette réunion a été retiré : rien n’est conservé.');
           }
-          recordingId = this.insertCaptured(c, done.size, done.sha256, false);
+          recordingId = this.insertCaptured(c, done.size, done.sha256, false, source);
           this.s.db.run("UPDATE recording_captures SET status = 'finished', bytes = ?, active_ms = ?, active_since = NULL, ended_at = ?, recording_id = ? WHERE id = ?", done.size, this.activeMs(c), this.s.now(), recordingId, c.id);
+          // Arrêt pendant une pause ou une panne : l'intervalle se ferme à l'arrêt.
+          this.writeGaps(c, (g) => closeGap(g, this.s.now()));
         });
       } catch (e) {
         if (!withdrawn) {
@@ -1038,6 +1183,18 @@ export class RecordingService {
     for (const c of purge) rmSync(`${join(this.s.info.directory, c.file_path)}.project-os-partial`, { force: true });
     // Compteur recalé sur la taille réelle du partiel (F5, D229-CAPTURE-ARRET) : un morceau écrit et synchronisé dont la
     // mise à jour en base n'a pas eu lieu (fermeture pendant un ajout) est compté ; partiel illisible : compteur inchangé.
+    // Début de l'interruption d'une capture en cours (RD-4f) : heure de la dernière écriture du fichier partiel, mesurée
+    // par le système de fichiers ; jamais une heure inventée (fichier absent ou heure antérieure à la reprise : `null`).
+    const lastWrite = (c: CaptureRow): { from: string; atMs: number } | null => {
+      if (c.status !== 'active' || !c.active_since) return null;
+      try {
+        const t = statSync(`${join(this.s.info.directory, c.file_path)}${PARTIAL_SUFFIX}`).mtimeMs;
+        const since = Date.parse(c.active_since);
+        return Number.isFinite(since) && t >= since ? { from: new Date(t).toISOString(), atMs: Number(c.active_ms) + Math.round(t - since) } : null;
+      } catch {
+        return null;
+      }
+    };
     const partialBytes = (c: CaptureRow): number | null => {
       try {
         return statSync(`${join(this.s.info.directory, c.file_path)}${PARTIAL_SUFFIX}`).size;
@@ -1054,6 +1211,10 @@ export class RecordingService {
           this.record(c.project_id, RECORDING_CAPTURE_ENTITY, c.id, 'discarded', `Capture du micro non conservée : ${note}`, { meetingId: c.meeting_id });
         } else if (c.status !== 'interrupted') {
           this.s.db.run("UPDATE recording_captures SET status = 'interrupted', active_ms = ?, active_since = NULL, bytes = COALESCE(?, bytes), note = ? WHERE id = ?", Number(c.active_ms), partialBytes(c), 'capture interrompue (fermeture ou arrêt brutal) ; partie synchronisée conservée sur le disque', c.id);
+          this.writeGaps(c, (g) => {
+            const last = lastWrite(c);
+            return interruptGaps(g, last?.atMs ?? Number(c.active_ms), last?.from ?? null);
+          });
           this.record(c.project_id, RECORDING_CAPTURE_ENTITY, c.id, 'interrupted', 'Capture du micro interrompue : la partie déjà écrite est conservée, à reprendre ou supprimer', { meetingId: c.meeting_id });
         }
       }
@@ -1178,6 +1339,94 @@ export class RecordingService {
     return this.toSummary(this.row(id), m.title);
   }
 
+  /**
+   * Import d'une transcription fournie par un tiers (mandat D-288, point 1 ; RD-1e) : même accord que l'import d'un son
+   * (en vigueur, relu dans la transaction), plus la provenance saisie. Aucune copie du fichier : nom, taille et empreinte
+   * seulement. Une ligne `recordings` sans son et sa transcription version 1, dans une seule transaction ; aucun accord
+   * d'envoi créé (rien ne quitte le poste).
+   */
+  async importTranscript(p: { meetingId: string; sourcePath: string; platform: string; authorizedBy: string; authorizedOn?: string | null | undefined; language?: string | undefined }): Promise<RecordingSummary> {
+    const m = await this.meetingInfo(p.meetingId);
+    this.assertProjectWritable(m.projectId);
+    const consent = this.currentRecordingConsent(p.meetingId);
+    if (!consent) throw new PosError('VALIDATION', `Aucun accord d’enregistrement en vigueur pour la réunion « ${m.title} » : rien n’est importé sans accord (R-31).`);
+    const platform = p.platform.trim();
+    const authorizedBy = p.authorizedBy.trim();
+    if (!platform || !authorizedBy) throw new PosError('VALIDATION', 'Indiquez la plateforme de la séance et qui a autorisé la collecte : rien n’a été importé.');
+    let bytes: Uint8Array;
+    try {
+      const st = statSync(p.sourcePath);
+      if (!st.isFile()) throw new Error('pas un fichier');
+      if (st.size > TRANSCRIPT_IMPORT_MAX_BYTES) throw new PosError('VALIDATION', `Le fichier dépasse ${TRANSCRIPT_IMPORT_MAX_BYTES / 1024 / 1024} Mio : rien n’a été importé.`);
+      bytes = new Uint8Array(readFileSync(p.sourcePath));
+    } catch (e) {
+      if (e instanceof PosError) throw e;
+      throw new PosError('VALIDATION', 'Le fichier n’a pas pu être lu : rien n’a été importé.');
+    }
+    const original = p.sourcePath.split(/[\\/]/).pop() ?? 'transcription';
+    const parsed = parseTranscriptFile(original, bytes);
+    if (!parsed.ok) throw new PosError('VALIDATION', parsed.message, parsed.line === null ? undefined : { line: parsed.line });
+    const name = audioStoredName(original, extname(original), 120);
+    const id = newId();
+    const transcriptId = newId();
+    const now = this.s.now();
+    this.s.tx(() => {
+      if (this.currentRecordingConsent(p.meetingId)?.id !== consent.id) {
+        throw new PosError('CONFLICT', `L’accord d’enregistrement de la réunion « ${m.title} » a changé pendant l’import : rien n’a été enregistré.`);
+      }
+      this.s.db.run(
+        // Aucun son n'est conservé pour cette ligne : `audio_deleted_at` est posé dès l'import (marque interne, jamais
+        // montrée : `toSummary` rend `audioDeletedAt: null`). Ainsi le contrôle des fichiers conservés de l'espace
+        // (`workspace/integrity.ts`, ouverture et sauvegarde) n'exige aucun fichier pour ce chemin vide.
+        `INSERT INTO recordings (id, meeting_id, project_id, consent_id, file_path, file_name, mime_type, size, sha256, created_at, created_by, created_by_account_id, source_kind, source_platform, authorized_by, authorized_on, audio_deleted_at, audio_deleted_by)
+         VALUES (?, ?, ?, ?, '', ?, ?, ?, ?, ?, ?, ?, 'transcript', ?, ?, ?, ?, ?)`,
+        id,
+        m.id,
+        m.projectId,
+        consent.id,
+        name,
+        parsed.mimeType,
+        bytes.byteLength,
+        sha256(bytes),
+        now,
+        this.s.actor.name,
+        this.s.actor.id,
+        platform,
+        authorizedBy,
+        p.authorizedOn ?? null,
+        now,
+        'transcription importée (sans son)',
+      );
+      this.s.db.run(
+        `INSERT INTO recording_transcripts (id, recording_id, meeting_id, project_id, version, text, segments, language, provider_label, model, destination, send_consent_id, text_sha256, characters, created_at, created_by, created_by_account_id)
+         VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        transcriptId,
+        id,
+        m.id,
+        m.projectId,
+        parsed.text,
+        JSON.stringify(parsed.segments),
+        p.language ?? null,
+        `Import (${platform})`,
+        parsed.format,
+        'aucune (fichier importé)',
+        consent.id,
+        sha256(parsed.text),
+        parsed.text.length,
+        now,
+        this.s.actor.name,
+        this.s.actor.id,
+      );
+      this.record(m.projectId, RECORDING_ENTITY, id, 'imported', `Transcription « ${name} » importée (${platform}, autorisée par ${authorizedBy})`, { meetingId: m.id });
+    });
+    return this.toSummary(this.row(id), m.title);
+  }
+
+  /** Chemins du son (envoi, lecture, remise, partage) : refusés pour une transcription importée (RD-1e). */
+  private assertHasSound(r: RecordingRow, cause = false): void {
+    if (isTranscriptSource(r)) throw new PosError('VALIDATION', NO_SOUND_MESSAGE, cause ? { cause: 'source sans son' } : undefined);
+  }
+
   private row(id: string): RecordingRow {
     const r = this.s.db.get<RecordingRow>('SELECT * FROM recordings WHERE id = ?', id);
     if (!r) throw new PosError('NOT_FOUND', `Enregistrement introuvable : ${id}`);
@@ -1205,8 +1454,9 @@ export class RecordingService {
 
   private async sendContext(p: { recordingId: string; configId: string; language?: string | undefined }) {
     const r = this.row(p.recordingId);
+    this.assertHasSound(r);
     if (r.audio_deleted_at && audioPurgePending(this.s, r.id)) throw new PosError('VALIDATION', 'L’audio est inaccessible : sa suppression physique est encore en attente sur ce poste.');
-    if (r.audio_deleted_at) throw new PosError('VALIDATION', 'L’audio de cet enregistrement a été supprimé (conservation) : plus rien à transcrire.');
+    if (r.audio_deleted_at) throw new PosError('VALIDATION', `L’audio de cet enregistrement a été supprimé ${goneBy(r).words} : plus rien à transcrire.`);
     const recordingConsent = this.recordingConsentState(r.meeting_id);
     const config = await this.call('providers.get', { id: p.configId });
     if (config.capability !== 'transcription') throw new PosError('VALIDATION', `« ${config.label} » n’est pas un moteur de transcription.`);
@@ -1232,12 +1482,16 @@ export class RecordingService {
     return (await this.sendContext(p)).preview;
   }
 
-  async transcribe(p: { recordingId: string; configId: string; language?: string | undefined; fingerprint: string; consent: true; decodedWav?: Uint8Array | undefined; decodeMs?: number | undefined }): Promise<TranscriptDetail> {
+  async transcribe(p: { recordingId: string; configId: string; language?: string | undefined; fingerprint: string; consent: true; decodedWav?: Uint8Array | undefined; decodeMs?: number | undefined; dropAudio?: true | undefined }): Promise<TranscriptDetail> {
     const { r, preview } = await this.sendContext(p);
     this.assertProjectWritable(r.project_id);
     if (preview.fingerprint !== p.fingerprint) throw new PosError('CONFLICT', 'L’audio ou le réglage du moteur a changé depuis l’aperçu : rien n’a été envoyé. Revoyez l’aperçu.');
     this.requireRecordingConsent(r.meeting_id);
     if (p.consent !== true) throw new PosError('VALIDATION', 'L’accord explicite pour cet envoi est obligatoire.');
+    // Son non gardé (RD-4d) : refusé avant l'envoi si le son de cet enregistrement est partagé avec l'équipe.
+    if (p.dropAudio && this.s.db.get("SELECT 1 FROM recording_shares WHERE recording_id = ? AND kind = 'audio' AND state = 'active' LIMIT 1", r.id)) {
+      throw new PosError('VALIDATION', 'Le son de cet enregistrement est partagé avec l’équipe : arrêtez d’abord ce partage pour ne pas garder le son. Rien n’a été envoyé.');
+    }
     // Moteur embarqué (R-34) : l'audio décodé par l'écran (WAV 16 kHz mono, borné) est écrit dans le dossier des
     // enregistrements le temps de la transcription, puis effacé ; pour un moteur externe il est refusé.
     const embedded = preview.config.embedded;
@@ -1304,21 +1558,48 @@ export class RecordingService {
       const cause = typeof details?.cause === 'string' && SEND_CAUSES.has(details.cause) ? details.cause : GENERIC_SEND_CAUSE;
       // Annulation demandée par la personne : tracée comme telle (`cancelled`), pas comme un échec.
       const cancelled = e instanceof PosError && e.code === 'CANCELLED';
-      this.s.tx(() =>
-        cancelled
-          ? this.record(r.project_id, RECORDING_TRANSCRIPT_ENTITY, consentId, 'cancelled', `Transcription de « ${r.file_name} » annulée à la demande, rien n’a été enregistré`, { recordingId: r.id, cause: 'annulée' })
-          : this.record(r.project_id, RECORDING_TRANSCRIPT_ENTITY, consentId, 'failed', `Transcription de « ${r.file_name} » échouée, rien n’a été enregistré : ${text}`, { recordingId: r.id, cause }),
-      );
+      // Mandat D-288, rd-4g (RD-4g) : passages déjà reçus du moteur du poste gardés comme transcription partielle, dans la
+      // même transaction que la trace de l'arrêt ; rien sans passage reçu, ni si l'envoi a été arrêté entre-temps.
+      const passages = wavPath ? this.receivedPassages(wavPath) : [];
+      let longerPartial: { version: number; untilMs: number } | null = null;
+      const kept = this.s.tx(() => {
+        // Une transcription complète déjà là (non supprimée) n'est jamais devancée par une partielle : rien n'est gardé.
+        const complete = this.s.db.get('SELECT 1 AS x FROM recording_transcripts WHERE recording_id = ? AND partial_until_ms IS NULL AND deleted_at IS NULL LIMIT 1', r.id);
+        // Relance 2 : une partielle précédente qui va plus loin reste la seule gardée ; la nouvelle ne la remplace que si elle va au moins aussi loin.
+        const previous = this.s.db.get<{ version: number; partial_until_ms: number | null }>('SELECT version, partial_until_ms FROM recording_transcripts WHERE recording_id = ? AND deleted_at IS NULL ORDER BY version DESC LIMIT 1', r.id);
+        const newUntil = passages.reduce((m, x) => Math.max(m, x.endMs), 0);
+        const longer = previous && previous.partial_until_ms !== null && Number(previous.partial_until_ms) > newUntil ? { version: Number(previous.version), untilMs: Number(previous.partial_until_ms) } : null;
+        const partial = passages.length && !complete && !longer && !this.stoppedDuringSend(r.id, r.meeting_id, consentId) ? this.insertPartial(r, consentId, title, passages, { providerLabel: preview.config.providerLabel, model: preview.config.model, destination: preview.config.destination, language: preview.language }) : null;
+        if (!partial && passages.length && longer) longerPartial = longer;
+        const keptWords = partial
+          ? `passages reçus gardés comme transcription partielle v${partial.version} (${partialUntilLabel(partial.untilMs)})`
+          : passages.length && longer
+            ? `passages reçus non gardés : la transcription partielle v${longer.version} va plus loin (${partialUntilLabel(longer.untilMs)})`
+            : 'rien n’a été enregistré';
+        if (cancelled) this.record(r.project_id, RECORDING_TRANSCRIPT_ENTITY, consentId, 'cancelled', `Transcription de « ${r.file_name} » annulée à la demande, ${keptWords}`, { recordingId: r.id, cause: 'annulée' });
+        else this.record(r.project_id, RECORDING_TRANSCRIPT_ENTITY, consentId, 'failed', `Transcription de « ${r.file_name} » échouée, ${keptWords} : ${text}`, { recordingId: r.id, cause });
+        return partial;
+      });
+      const longerKept = longerPartial as { version: number; untilMs: number } | null;
+      if (!kept && longerKept) {
+        const words = `la transcription partielle n° ${longerKept.version}, qui va plus loin (${partialUntilLabel(longerKept.untilMs)}), reste gardée ; les passages reçus cette fois ne le sont pas.`;
+        const base = e instanceof PosError ? e : null;
+        throw new PosError(base?.code ?? 'CONFLICT', cancelled ? `Transcription annulée : ${words}` : `${text} ${words.charAt(0).toUpperCase()}${words.slice(1)}`, (base?.details as Record<string, unknown> | undefined) ?? { kind: 'failed' });
+      }
+      if (kept) {
+        const extra: PartialTranscriptKept = { partialTranscriptId: kept.id, partialVersion: kept.version, partialUntilMs: kept.untilMs };
+        const words = `les passages reçus sont gardés comme transcription partielle n° ${kept.version} (${partialUntilLabel(kept.untilMs)}). Relancez la transcription pour obtenir le texte complet.`;
+        const message = cancelled ? `Transcription annulée : ${words}` : `${text} Avant l’arrêt, ${words}`;
+        const base = e instanceof PosError ? e : null;
+        throw new PosError(base?.code ?? 'CONFLICT', message, { ...((base?.details as Record<string, unknown> | undefined) ?? { kind: 'failed' }), ...extra });
+      }
       throw e;
     }
     engineMs = Date.now() - engineStart;
     produced = { text: out.result.text, passages: out.result.segments.length };
     // Envoi arrêté avant la réception (retrait, refus, audio supprimé par la conservation) : résultat non conservé,
     // tracé avec sa cause (M2R1-M-2, M2R2-M-2, décision M2R3-M-4).
-    const audioDeletedAt = this.row(r.id).audio_deleted_at;
-    const late: SendStop | null = audioDeletedAt
-      ? { cause: 'audio supprimé (conservation)', message: `L’audio a été supprimé (conservation) le ${audioDeletedAt.slice(0, 16).replace('T', ' ')} pendant sa transcription.` }
-      : (this.sendRefusal(r.meeting_id) ?? this.withdrawnSince(r.meeting_id, consentId));
+    const late = this.stoppedDuringSend(r.id, r.meeting_id, consentId);
     if (late) {
       this.s.tx(() => this.record(r.project_id, RECORDING_TRANSCRIPT_ENTITY, consentId, 'discarded', `Transcription de « ${r.file_name} » reçue après l’arrêt de l’envoi (${late.cause}) : non conservée`, { recordingId: r.id, cause: late.cause }));
       throw new PosError('CONFLICT', `${late.message} Reçu après l’arrêt de l’envoi : non conservé.`);
@@ -1349,13 +1630,46 @@ export class RecordingService {
       );
       this.record(r.project_id, RECORDING_TRANSCRIPT_ENTITY, id, 'created', `Transcription v${version} de « ${r.file_name} » (réunion « ${title} ») par ${out.configLabel} : ${out.result.text.length} caractères`, { recordingId: r.id });
     });
+    // Son non gardé (RD-4d) : seulement ici, après la transaction qui a enregistré la transcription réussie ; jamais
+    // après un échec, une annulation ou un résultat non conservé (sorties plus haut). Demande de purge durable (sans
+    // règle de conservation : `run_id` NULL), puis suppression physique (`retryAudioPurges`, reprise à l'ouverture).
+    if (p.dropAudio && !out.result.text.trim()) {
+      // Aucun propos reconnu (texte vide) : ce n'est pas une transcription réussie ; le son est gardé pour recommencer
+      // (autre langue, autre moteur). Règle « vide » de `transcription-measure.ts`.
+      this.s.tx(() => this.record(r.project_id, RECORDING_ENTITY, r.id, 'audio_kept', 'Son gardé : aucun propos reconnu', { meetingId: r.meeting_id }));
+    } else if (p.dropAudio) {
+      const at = this.s.now();
+      const dropped = this.s.tx(() => {
+        // Partage du son publié pendant la transcription : le son est gardé (relu dans la transaction de la suppression).
+        if (this.s.db.get("SELECT 1 FROM recording_shares WHERE recording_id = ? AND kind = 'audio' AND state = 'active' LIMIT 1", r.id)) {
+          this.record(r.project_id, RECORDING_ENTITY, r.id, 'audio_kept', 'Son gardé : il a été partagé avec l’équipe pendant la transcription', { meetingId: r.meeting_id });
+          return false;
+        }
+        this.s.db.run('INSERT INTO recording_audio_purges (recording_id, run_id, requested_at) VALUES (?, NULL, ?) ON CONFLICT (recording_id) DO NOTHING', r.id, at);
+        this.s.db.run('UPDATE recordings SET audio_deleted_at = ?, audio_deleted_by = ? WHERE id = ? AND audio_deleted_at IS NULL', at, this.s.actor.name, r.id);
+        this.record(r.project_id, RECORDING_ENTITY, r.id, 'audio_dropped', 'Son supprimé après la transcription (choix de la personne)', { meetingId: r.meeting_id });
+        return true;
+      });
+      // Suppression physique : une panne n'efface pas le succès de la transcription ; la purge reste en attente, reprise à l'ouverture.
+      if (dropped) {
+        try {
+          this.retryAudioPurges();
+        } catch {
+          /* purge en attente, tracée par `retryAudioPurges` ou reprise à l'ouverture de l'espace */
+        }
+      }
+    }
     return this.transcript(id);
     } catch (e) {
       failure = e;
       throw e;
     } finally {
-      // Fichier de travail du moteur embarqué : toujours effacé (succès, refus, panne), jamais laissé dans l'espace.
-      if (wavPath) rmSync(wavPath, { force: true });
+      // Fichier de travail du moteur embarqué : toujours effacé (succès, refus, panne), jamais laissé dans l'espace ;
+      // le relevé des passages reçus (rd-4g) avec lui.
+      if (wavPath) {
+        rmSync(wavPath, { force: true });
+        rmSync(wavPath + LOCAL_STT_PASSAGES_SUFFIX, { force: true });
+      }
       const failed = failure !== null;
       const kind = failed ? ((failure as { code?: string; details?: { kind?: unknown } }).code === 'CANCELLED' ? 'cancelled' : (failure as { details?: { kind?: unknown } }).details?.kind) : null;
       this.recordMeasure({
@@ -1371,6 +1685,94 @@ export class RecordingService {
         errorKind: typeof kind === 'string' ? kind : null,
       });
     }
+  }
+
+  /**
+   * Arrêt de l'envoi survenu pendant la transcription (audio supprimé, accord refusé ou retiré depuis l'accord d'envoi) :
+   * **une seule règle** pour le résultat complet et pour la partielle (rd-4g) ; `null` si rien ne l'arrête.
+   */
+  private stoppedDuringSend(recordingId: string, meetingId: string, consentId: string): SendStop | null {
+    const after = this.row(recordingId);
+    const audioDeletedAt = after.audio_deleted_at;
+    return audioDeletedAt
+      ? { cause: goneBy(after).cause, message: `L’audio a été supprimé ${goneBy(after).words} le ${audioDeletedAt.slice(0, 16).replace('T', ' ')} pendant sa transcription.` }
+      : (this.sendRefusal(meetingId) ?? this.withdrawnSince(meetingId, consentId));
+  }
+
+  /**
+   * Mandat D-288, rd-4g : passages reçus du moteur du poste avant l'arrêt (relevé écrit par `localEngine.ts`), contrôlés
+   * champ par champ, dans l'ordre et sans doublon d'instant ; une ligne mal formée (écriture coupée) est écartée.
+   */
+  private receivedPassages(wavPath: string): TranscriptionSegment[] {
+    let raw: string;
+    try {
+      raw = readFileSync(wavPath + LOCAL_STT_PASSAGES_SUFFIX, 'utf8');
+    } catch {
+      return [];
+    }
+    const out: TranscriptionSegment[] = [];
+    for (const line of raw.split('\n').slice(0, PARTIAL_MAX_PASSAGES)) {
+      if (!line.trim()) continue;
+      let x: unknown;
+      try {
+        x = JSON.parse(line);
+      } catch {
+        continue;
+      }
+      if (!x || typeof x !== 'object') continue;
+      const { startMs, endMs, text } = x as Record<string, unknown>;
+      if (typeof text !== 'string' || !text.trim() || typeof startMs !== 'number' || typeof endMs !== 'number' || !Number.isFinite(startMs) || !Number.isFinite(endMs) || startMs < 0 || endMs < startMs) continue;
+      // Dans l'ordre du son, sans doublon : un passage qui ne commence pas après le précédent est écarté.
+      if (out.length && startMs <= out[out.length - 1]!.startMs) continue;
+      out.push({ startMs, endMs, text: text.trim(), speaker: null });
+    }
+    return out;
+  }
+
+  /** Mandat D-288, rd-4g : écrit la transcription partielle (nouvelle version), dans la transaction de l'appelant. */
+  private insertPartial(r: RecordingRow, consentId: string, title: string, segments: TranscriptionSegment[], engine: { providerLabel: string; model: string; destination: string; language: string | null }): { id: string; version: number; untilMs: number } {
+    const id = newId();
+    const text = segments.map((x) => x.text).join(' ');
+    const untilMs = Math.round(segments.reduce((m, x) => Math.max(m, x.endMs), 0));
+    const version = (this.s.db.get<{ n: number }>('SELECT COALESCE(MAX(version), 0) AS n FROM recording_transcripts WHERE recording_id = ?', r.id)?.n ?? 0) + 1;
+    this.s.db.run(
+      `INSERT INTO recording_transcripts (id, recording_id, meeting_id, project_id, version, text, segments, language, provider_label, model, destination, send_consent_id, text_sha256, characters, created_at, created_by, created_by_account_id, partial_until_ms)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      id,
+      r.id,
+      r.meeting_id,
+      r.project_id,
+      version,
+      text,
+      JSON.stringify(segments),
+      engine.language,
+      engine.providerLabel,
+      engine.model,
+      engine.destination,
+      consentId,
+      sha256(text),
+      text.length,
+      this.s.now(),
+      this.s.actor.name,
+      this.s.actor.id,
+      untilMs,
+    );
+    this.record(r.project_id, RECORDING_TRANSCRIPT_ENTITY, id, 'partial', `Transcription partielle v${version} de « ${r.file_name} » (réunion « ${title} ») gardée, ${partialUntilLabel(untilMs)} : ${plural(segments.length, 'passage reçu', 'passages reçus')}, ${text.length} caractères`, { recordingId: r.id });
+    return { id, version, untilMs };
+  }
+
+  /** Mandat D-288, rd-4g : fin de la partielle et version complète plus récente qui la remplace (aucune pour une complète). */
+  private partialOf(t: TranscriptRow): { partialUntilMs: number | null; replacedBy: number | null; replacedByPartial: boolean } {
+    if (t.partial_until_ms === null || t.partial_until_ms === undefined) return { partialUntilMs: null, replacedBy: null, replacedByPartial: false };
+    // Remplaçante : la première version plus récente, non supprimée, rendue par le moteur (pas une correction), complète ou
+    // partielle allant au moins aussi loin (relance 2).
+    const next = this.s.db.get<{ version: number; partial_until_ms: number | null }>(
+      'SELECT version, partial_until_ms FROM recording_transcripts WHERE recording_id = ? AND version > ? AND deleted_at IS NULL AND corrected_from IS NULL AND (partial_until_ms IS NULL OR partial_until_ms >= ?) ORDER BY version LIMIT 1',
+      t.recording_id,
+      t.version,
+      t.partial_until_ms,
+    );
+    return { partialUntilMs: Number(t.partial_until_ms), replacedBy: next ? Number(next.version) : null, replacedByPartial: !!next && next.partial_until_ms !== null };
   }
 
   /** Avancement de la transcription du poste en cours pour ce compte et cet enregistrement (`null` sinon). */
@@ -1438,8 +1840,9 @@ export class RecordingService {
    */
   audioData(p: { recordingId: string }): RecordingAudioData {
     const r = this.row(p.recordingId);
+    this.assertHasSound(r);
     if (r.audio_deleted_at && audioPurgePending(this.s, r.id)) throw new PosError('VALIDATION', 'L’audio est inaccessible : sa suppression physique est encore en attente sur ce poste.');
-    if (r.audio_deleted_at) throw new PosError('VALIDATION', 'L’audio de cet enregistrement a été supprimé (conservation) : rien à lire.');
+    if (r.audio_deleted_at) throw new PosError('VALIDATION', `L’audio de cet enregistrement a été supprimé ${goneBy(r).words} : rien à lire.`);
     const abs = join(this.s.info.directory, r.file_path);
     if (!existsSync(abs)) throw new PosError('NOT_FOUND', 'Le fichier audio de cet enregistrement est introuvable dans l’espace.');
     const root = realpathSync(join(this.s.info.directory, 'files', 'recordings'));
@@ -1472,9 +1875,11 @@ export class RecordingService {
       );
       if (!c || c.used_at || !c.expires_at || new Date(c.expires_at).getTime() < new Date(this.s.now()).getTime()) throw refused();
       const r = this.row(p.recordingId);
+      // Transcription importée : aucun son à remettre (contrôlé après le jeton : un jeton non valable reçoit le refus commun).
+      this.assertHasSound(r, true);
       // Audio supprimé entre l'émission du jeton et sa remise : cause exacte, comme la trace (M2R4-M-1).
-      if (r.audio_deleted_at && audioPurgePending(this.s, r.id)) throw new PosError('VALIDATION', 'L’audio est inaccessible : sa suppression physique est encore en attente sur ce poste.', { cause: 'audio supprimé (conservation)' });
-      if (r.audio_deleted_at) throw new PosError('VALIDATION', `L’audio a été supprimé (conservation) le ${r.audio_deleted_at.slice(0, 16).replace('T', ' ')} : rien n’est envoyé.`, { cause: 'audio supprimé (conservation)' });
+      if (r.audio_deleted_at && audioPurgePending(this.s, r.id)) throw new PosError('VALIDATION', 'L’audio est inaccessible : sa suppression physique est encore en attente sur ce poste.', { cause: goneBy(r).cause });
+      if (r.audio_deleted_at) throw new PosError('VALIDATION', `L’audio a été supprimé ${goneBy(r).words} le ${r.audio_deleted_at.slice(0, 16).replace('T', ' ')} : rien n’est envoyé.`, { cause: goneBy(r).cause });
       this.requireRecordingConsent(r.meeting_id);
       // Jeton émis avant un retrait : caduc, même si l'accord a été redonné depuis (M2R1-M-6, M2R2-M-2).
       const since = this.withdrawnSince(r.meeting_id, c.id);
@@ -1517,6 +1922,9 @@ export class RecordingService {
     if (!t) throw new PosError('NOT_FOUND', `Transcription introuvable : ${p.transcriptId}`);
     if (t.deleted_at) throw new PosError('IMMUTABLE', 'Ce texte a été supprimé par la durée de conservation : il ne peut plus être corrigé.');
     this.assertProjectWritable(t.project_id);
+    // Mandat D-288, rd-4g : une partielle remplacée par une transcription complète ne se corrige plus (sa correction passerait devant la complète).
+    const { replacedBy, replacedByPartial } = this.partialOf(t);
+    if (replacedBy) throw new PosError('VALIDATION', `Cette transcription partielle est remplacée par la transcription ${replacedByPartial ? 'partielle' : 'complète'} n° ${replacedBy} : corrigez celle-ci. Rien n’a été enregistré.`);
     const original = parseJson<TranscriptionSegment[]>(t.segments, []);
     const indexes = new Set(p.segments.map((x) => x.index));
     if (p.segments.length !== original.length || indexes.size !== original.length || original.some((_, i) => !indexes.has(i))) {
@@ -1531,8 +1939,8 @@ export class RecordingService {
     this.s.tx(() => {
       const version = (this.s.db.get<{ n: number }>('SELECT COALESCE(MAX(version), 0) AS n FROM recording_transcripts WHERE recording_id = ?', t.recording_id)?.n ?? 0) + 1;
       this.s.db.run(
-        `INSERT INTO recording_transcripts (id, recording_id, meeting_id, project_id, version, text, segments, language, provider_label, model, destination, send_consent_id, text_sha256, characters, created_at, created_by, created_by_account_id, corrected_from)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO recording_transcripts (id, recording_id, meeting_id, project_id, version, text, segments, language, provider_label, model, destination, send_consent_id, text_sha256, characters, created_at, created_by, created_by_account_id, corrected_from, partial_until_ms)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         id,
         t.recording_id,
         t.meeting_id,
@@ -1551,6 +1959,8 @@ export class RecordingService {
         this.s.actor.name,
         this.s.actor.id,
         t.version,
+        // Mandat D-288, rd-4g : la correction d'une partielle reste partielle (mêmes passages, même fin).
+        t.partial_until_ms ?? null,
       );
       this.record(t.project_id, RECORDING_TRANSCRIPT_ENTITY, id, 'created', `Transcription v${version} de « ${fileName} » (réunion « ${title} ») corrigée à la main, à partir de la v${t.version} : ${text.length} caractères`, { recordingId: t.recording_id, correctedFrom: t.version });
     });
@@ -1703,7 +2113,8 @@ export function resolveRecordingSharesAccessTarget(params: unknown, session: Wor
   return undefined;
 }
 import { activeTranscriptionRun, cancelTranscriptionRun, readTranscriptionRun } from '../../util/transcription-run';
-import type { TranscriptionMeasure, TranscriptionMeasures, TranscriptionProgress } from '../../../core/contracts/api/recordings';
+import type { PartialTranscriptKept, TranscriptionMeasure, TranscriptionMeasures, TranscriptionProgress } from '../../../core/contracts/api/recordings';
+import { LOCAL_STT_PASSAGES_SUFFIX, partialUntilLabel } from '../../../core/contracts/api/recordings';
 import { MEASURE_MAX_ROWS, appendMeasure, buildMeasure, measureOutcome, medianRatio, type MeasureInput } from '../../../core/recordings/transcription-measure';
 import { cpus, platform, release, totalmem } from 'node:os';
 import { NOTICE_FIELD_LABELS, noticePlaceholders } from '../../../core/recordings/notice-default';

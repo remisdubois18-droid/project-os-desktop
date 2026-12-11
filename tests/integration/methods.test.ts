@@ -24,6 +24,7 @@ describe('méthodes fournies et choix de méthode (UC-04)', () => {
       'builtin.board@1.2.0:published',
       'builtin.phases@1.0.0:published',
       'builtin.phases@1.3.0:published',
+      'builtin.phases@1.4.0:published',
       'builtin.simple@1.0.0:published',
       'builtin.simple@1.1.0:published',
       'builtin.simple@1.2.0:published',

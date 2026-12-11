@@ -250,6 +250,8 @@ const INTEGRATED: Record<string, string> = {
   // CF-COURRIEL-SUITES (2026-12-04, D-280 ; passage CH-304) : nom, taille et empreinte de la pièce jointe à un message de la
   // messagerie du projet, dans la trace de l'envoi — trois ALTER TABLE ADD COLUMN seuls, aucune lecture (empreinte « lectures » identique).
   'connectors.0010_mail_piece_jointe': '09b71a5bfddb63c297794449db990b03b259a7167747de2c578afde108441b89',
+  // Mandat D-288, vague 10 (CH-383, envois) : colonne `meeting_id` et index sur `connector_mail_sends` (ajout seul, DDL seul).
+  'connectors.0011_mail_envoi_reunion': '7008cdee79372464d800ff730044f43b559237a0db38c2e3fc1d737a61ddc50c',
   // Tranche T0 (fiche `assistants-projet-admin` v8, COORD) : traces des demandes aux assistants — `provider_runs` (propre
   // au poste) reconstruite, colonnes copiées par leur nom ; INSERT SELECT dans le même `exec`, aucune lecture préalable
   // (empreinte « lectures » identique).
@@ -265,6 +267,8 @@ const INTEGRATED: Record<string, string> = {
   'providers.0006_fills': '423c69d67f71a52309cc52e740bd5cf499a506ae596d93ddde3caa04579a107d',
   // IA-ANON relance 1 (2026-11-19, D-256) : trace des demandes de formule, sans contenu, propre au poste (demande D10).
   'providers.0007_formula_runs': 'b47c0bd1b61c4e518db496888404dc43431672f5c70cd485d58553156927008d',
+  // AP-FIN-B2 (2026-12-05, D-282) : classes parties nommées dans la trace d'un envoi réussi de l'assistant Projet, une colonne ajoutée (`ALTER TABLE`, DDL seul).
+  'providers.0008_runs_classes': '2621253dc36dfdb764d96325525daafe7e0f84ea1eb32d470f82d37a47985e31',
   // RES-PERS2 (2026-11-18, D-256) : refus de fusion mémorisés (« deux personnes différentes »), propres au poste (demande 1).
   'people.0002_distinct': 'e1bdc132aca83083603ec4fe4a921d3d4547230833d9a188c00b0dfd05cd91c2',
   'people.0003_account_links': 'f960e37255a70024c64ec6683a5a36eae32c71134741a33bfa781f2dd475376f', // EQUIPE-DROITS 5 (2026-12-01, D-274) : historique du lien personne-compte, propre au poste.
@@ -274,6 +278,7 @@ const INTEGRATED: Record<string, string> = {
   'activity.0001_seen': 'a612d58b4c867ac60f56df24d745dce427a5268b930cbeac33a92b7a582c4974',
   // BAO-21 étape 3 (2026-11-27, D-274) : circuit de visa d'un document, tables répliquées de portée projet (ajout seul).
   'docreviews.0001_init': '8acd0e06bb42cfb7df232440f525378625a3963c287eda1564a87498236e36a6',
+  'docreviews.0002_visa_releve': 'c368b24450e36d8a9af040b23ddf916bffd565f134752c4815289d4d6efafcbf',
   // Moment C de la coordination (2026-10-25) : migrations intégrées non encore figées (règle 11), relevées par SD (demande 23).
   'access.0002_station_settings': '98793e21edb05fd8d2f3316dffdc6598ed51367e0e6166653d5992ec56a51f27',
   // P1a (2026-10-25) : insertion des trois rôles système du partage (règle 11).
@@ -304,6 +309,8 @@ const INTEGRATED: Record<string, string> = {
   'communications.0001_init': '96384e19d8a889c4e832b129a0e8af9b01ee8de3e36f0d171bee172f0c3dfee2',
   // P4a (2026-10-25) : correspondances d'import enregistrées par nom de colonne (table `import_mappings`, additive).
   'imports.0002_saved_mappings': '203bb1ecbc152eb99111b47852d383de255cf8fc8bc83ad739e58a712f232fab',
+  // Mandat D-288, vague 11 (CH-388, x-c-connecteurs) : numéro de la ligne retenu (deux colonnes de `import_rows`, ajout seul).
+  'imports.0003_numero_de_la_ligne': 'bb858f682b263115cc1a09b227f2bfefa0eb21ff922fbe430ba833015d7a4b2b',
   // P3b (2026-10-25) : table répliquée `checklist_items` (liste à cocher libre d'une action), règle 11.
   'checklists.0001_init': 'cb28144e53c15b2a25615ee5edbf68171cbadca875ecf5e349f16697a6da281c',
   // DOC-1a (2026-10-27) : projet des versions de document (fichiers gérés) rempli sous déclencheur levé puis recréé, et base de
@@ -327,6 +334,8 @@ const INTEGRATED: Record<string, string> = {
   'boards.0007_intake_column': 'c5ee0f99b78e71e4c343d91157e152f46881ed7fcb5567acefd7552ba048f494',
   // T5b (2026-11-02) : modèles de carte du projet, trois tables répliquées créées vides (DDL seul) ; figée dès l'intégration (règle 11).
   'boards.0008_card_templates': '095f96e469f6487d5a8472ae185dcd8363c6595eccbcfe24ba44baa07110c2d5',
+  // l3-6 (2026-12-08, MANDAT-AUTONOMIE, D-293 Q28) : choix « le statut suit la colonne » par projet, une table répliquée créée vide (DDL seul) ; figée dès l'intégration (règle 11).
+  'boards.0009_status_choice': 'efa59f021fe2a780e2b13f943110f3264c5f68d4a30bf37c25a1b495e83e0aec',
   // D2B (2026-10-28) : commentaires libres d'une carte, une table répliquée créée vide (DDL seul) ; figée dès l'intégration (règle 11).
   'comments.0001_init': 'f16d89328a5aeed1862ac8b4ee3d2b5d10423b7de014da6e27a3deb87bd49af0',
   // D2B (2026-10-28) : pièces jointes d'une carte, une table répliquée créée vide (DDL seul) ; figée dès l'intégration (règle 11).
@@ -367,6 +376,17 @@ const INTEGRATED: Record<string, string> = {
   'meetings.0004_minutes_source_fingerprint': '033e7c85973bf40157358fd33ba1f68da770b794ea7d2e7928840de3a161a1ee',
   'meetings.0005_minutes_choice': '3347f727724589e18f8c503cbd22899923493b918738b1e6ff9c7c95885584c7',
   'recordings.0010_transcript_correction': 'd5edfcbe8c67fe6a1f0097484ceec0b5acf8b5b2865b62d82f835fe68684f47b',
+  // Mandat D-288, vague 6 (CH-345, CH-346) : attentes recalées par la coordination à l'intégration.
+  'recordings.0011_sources': '98a861a5f7cf87df7622e94b981756b3761328b220f71578da70c678f96c3e52',
+  'meetings.0006_minutes_generated_base': 'a6009b40da06c923299972116ff7fab562b8372bfb0c85867e862deb9e38379f',
+  'meetings.0007_session_log': '7e0c6abcb82299aaeec7696e552a72fe6982d8f63a71b3d58f1a1030390114d6',
+  'meetings.0008_access_private_notes': '47d31d16b1b5ec79c12db8983f98d635ff3a018389fff3ff7f59c4773b57f869',
+  'meetings.0009_minutes_speakers': '727e98533afa604c9b9301143bc7bd72d9035c6b73e768dcfb850089e855b4d5',
+  // Mandat D-288, vague 11 (CH-385, heures) : heures de début, de fin et fuseau (ajout seul, colonnes avec CHECK).
+  'meetings.0010_hours': '4dbca06c583e4fd8352d28c188e179b0d131f2cc6edbec2fce23db100eee0428',
+  'meetings.0011_participant_email_day_items': 'ed7bcfcfc0435d30418b9b882a55a5384b638c594140925a7706307ada9b70d0',
+  // Mandat D-288, vague 9 (CH-370, rd-4g) : colonne `partial_until_ms` (ajout seul), recalée par la coordination à l'intégration.
+  'recordings.0012_partial': 'd8251dea73394acba4c64580c4890c19c7c57ce6076b2e0ed599cfd9d51eccab',
   // BAO-4 (2026-11-19, D-259) : temps passés et reste à faire réestimé, deux tables propres au poste créées vides (DDL seul).
   'timesheets.0001_init': '57c697184280efa789ae84716fc3ccb03352ba71e345a3e0a96003b72da92fe9',
   // BAO-4 (relance D-264, R-b, 2026-11-20) : note facultative d'un temps, une colonne ajoutée (`ALTER TABLE`, DDL seul).
@@ -384,6 +404,9 @@ const INTEGRATED: Record<string, string> = {
   'surveys.0002_meeting': '110b059148a9155ba45e19101da9a5dc3a181a50627941a36b3d4c4d05b749b6',
   // BAO-7 (2026-11-19, D-259) : rapports d'avancement (`progress_reports`), table créée vide (DDL seul, aucune lecture).
   'reports.0001_init': 'de6c3acaea8fc81a26afb5c7a9cd155fbe698e0e877f1d2eb4b4da333831e603',
+  'reports.0002_point_annex': 'fdab07ce9977696368890e102bb98ca2820556c2653d34a61af6cb86c3b30123',
+  // MANDAT-AUTONOMIE, tranche b3-editeur (D-288) : choix du diaporama d'un point (colonne `deck`), DDL seul.
+  'reports.0003_deck_choices': '67d55f288b9effe4b09666a631d87ab400fa9610091844e83a03c2e5a46a33b0',
   // BAO-22 (2026-11-19, D-259 ; demande D2) : analyses (`analyses`), table créée vide (DDL seul, aucune lecture).
   'analyses.0001_init': '159c10bad46cf893952d92302c83342f870b02e965113efd71a0f487566dce50',
   // BAO-9 (2026-11-20, relance D-264/D-265, R-2) : phrase d'envoi du compte rendu (`mailsend_phrases`), table créée vide (DDL seul, aucune lecture).
@@ -427,6 +450,7 @@ const INTEGRATED_SOURCES: Record<string, string> = {
   'recordings.0003_author_account': 'fc596ebf4655dd611801f7bf1f8a6dbbe140f51c1e55187128efd7bb39c8b3b6',
   'recordings.0005_old_excerpts': '5001f06c8e264554edec6737ecbc10134243f03a90eaaadb8b6340b84b670abc',
   'recordings.0006_shares': '9278e73d051ccefa55178ed67eb6ee2f9e48cc942f88149868d15901a2c8e15b',
+  'recordings.0011_sources': '9f5e94d544a4ca481b512d2c195dbba5b100242bac9420e73c02da41fdd96db3',
   // Moment C MC73 : la valeur du fait (`installed_at`, heure du poste) est un paramètre, invisible dans l'empreinte du SQL.
   'ui.0001_preferences': '9e9ec9087fe437b70fa3cbbac536f55c2aa07b33b6155b7126609cc784b31893',
   // Revue du 2026-10-14 zone 2 m6 : logique conditionnelle en JS (lecture de schéma, reconstruction gardée).
@@ -444,6 +468,7 @@ const INTEGRATED_SOURCES: Record<string, string> = {
   'access.0004_manager': '306c933c0f0a1f20fc468e697973cec82950c255a255be74fc8d8ab8e136fed3',
   // P4a (2026-10-25) : table des correspondances d'import enregistrées.
   'imports.0002_saved_mappings': '3983d68d4d2f69379dc97da8bc6f9993b1c7e18165671a6361aff3c81f529ec4',
+  'imports.0003_numero_de_la_ligne': 'f9efafe947b59eba1080bbeb8aed9aa16aad522477e26397c384466758554273',
   // D1A (2026-10-28) : remplissage du rang, boucle sur les lignes lues.
   'core.0012_item_rank': 'f18a19e5c19f01e0bd9a4465aaef4a111bb13c2c16c3942fbaaf60e9c49f6691',
   // K-LIBRE (2026-10-29) : boucles sur les projets, les vues, les cartes et les limites lus.

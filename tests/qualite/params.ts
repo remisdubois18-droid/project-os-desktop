@@ -102,7 +102,17 @@ export function sample(schema: Schema, ids: Record<string, string>, key = ''): {
         }
         if (v.value !== undefined) out[k] = v.value;
       }
-      return ok(schema, out) ? { value: out } : null;
+      if (ok(schema, out)) return { value: out };
+      // Règle croisée (`refine`) : une clé facultative remplie d'office (identifiant, chemin) peut en exiger une autre
+      // (ex. `templateId` exige `format`, CR-MODELE). On retire une clé facultative à la fois, sans jamais rien inventer, en
+      // commençant par la dernière (les clés ajoutées le plus tard : `meetingId` de l'aperçu, et la portée projet reste sondée).
+      for (const k of Object.keys(out).reverse()) {
+        if (!ok((d.shape as Record<string, Schema>)[k]!, undefined)) continue;
+        const rest: Record<string, unknown> = {};
+        for (const [k2, v2] of Object.entries(out)) if (k2 !== k) rest[k2] = v2;
+        if (ok(schema, rest)) return { value: rest };
+      }
+      return null;
     }
     default:
       return null;

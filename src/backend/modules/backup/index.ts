@@ -8,7 +8,7 @@ import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import type { BackupApi } from '../../../core/contracts/api';
-import type { AutomaticBackup } from '../../../core/contracts/api/backup';
+import type { AutomaticBackup, DirectoryCheck } from '../../../core/contracts/api/backup';
 import { AUTO_BACKUP_DIR, BACKUP_EXTENSION } from '../../../core/backup/format';
 import { PosError } from '../../../core/contracts/errors';
 import { logTech } from '../../app/tech-log';
@@ -22,10 +22,14 @@ import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, BeforeMigrateInput, Handlers, ModuleContext } from '../types';
 import { LEGACY_CREATE_TEMP_PREFIX, createArchive, inspectArchive, readMeta, restoreArchive, toInfo } from './archive';
 import { peekPosencHeader } from './crypto';
-import { OperationTracker, cleanStaleTemps } from './operation';
+import { OperationTracker, cleanStaleTemps, throwIfAborted, yieldToLoop } from './operation';
 import { AuditService } from './audit';
 import { exportData, writePosencExport } from './export';
+import { exportProjectDossier, verifyProjectDossier } from './project-dossier';
+import { DIAGNOSTIC_PHASE, replayDocumentsDiagnostic } from '../../workspace/shared-documents-diagnostic';
+import { DOSSIER_CHECK_PHASES, DOSSIER_PHASES, hasEncryptedExtension } from '../../../core/backup/dossier';
 import { ScheduleRunner, attachSchedule } from './schedule';
+import { detectSyncedFolder, suggestLocalAlternative } from './synced-folder';
 
 function refuseInsideWorkspace(ctx: ModuleContext, target: string, what: string): void {
   // Règle commune (chemin réel : un lien vers l'espace ou un dossier nommé « ..x » dans l'espace, écart EC-32).
@@ -240,6 +244,12 @@ function cleanAutoTemps(directory: string): string[] {
   return cleanStaleTemps(autoDir(directory), LEGACY_CREATE_TEMP_PREFIX, { legacyWithoutMarker: true });
 }
 
+/** Dossier proposé pour un espace (SAV-6b) : service de nuage reconnu et dossier du PC proposé, jamais d'exception. */
+function checkDirectory(path: string, name: string | undefined): DirectoryCheck {
+  const synced = detectSyncedFolder(path);
+  return { synced, alternative: synced ? suggestLocalAlternative(path, name !== undefined ? { name } : {}) : null };
+}
+
 async function listAutomatic(s: WorkspaceSession, ctx: ModuleContext): Promise<AutomaticBackup[]> {
   const dir = autoDir(s.info.directory);
   if (!existsSync(dir)) return [];
@@ -329,6 +339,12 @@ export const backupModule: BackendModule = {
         ops.run('create', 'Préparation de la sauvegarde', async (ctl) => {
           const s = ctx.requireSession();
           const destination = resolve(p.destination);
+          // Toujours chiffrée dans l'application de bureau (SAV-1b-2, UC-03, REV-DE-2) : un appel de premier niveau (l'écran,
+          // le pont) sans mot de passe est refusé, quel que soit le nom, avant toute écriture. Restent permis : l'appel
+          // imbriqué d'un module (archive d'état initial d'un point, `hosting`) et le processus du serveur commun (hors bureau).
+          if (p.password === undefined && ctx.app.opts.desktop && s.callInfo().depth === 0) {
+            throw new PosError('VALIDATION', 'Une sauvegarde est toujours chiffrée : choisissez un mot de passe (sans lui le fichier sera illisible, aucune récupération possible).', { destination });
+          }
           refuseInsideWorkspace(ctx, destination, 'La sauvegarde');
           // « .posbackup » est réservé aux archives chiffrées (SEC-01) : sans mot de passe, seuls les
           // instantanés internes (état servi par un point, archive initiale d'un point) sont produits,
@@ -387,7 +403,11 @@ export const backupModule: BackendModule = {
           const offered = p.documentsFolderPath === undefined ? null : await checkNewStationFolder(p.documentsFolderPath, directory);
           const r = await restoreArchive(resolve(p.path), directory, knownMigrations(ctx), ctx.app.modules, ctl, copy, decrypt(p.password), (id) => offered ?? ctx.app.settings.get().documentsFolders[id] ?? null);
           if (offered !== null && rangesDocumentsInSharedFolder(r.directory)) storeStationFolder(ctx.app.settings, r.workspace.id, offered);
-          return { directory: r.directory, workspace: r.workspace, summary: r.manifest.summary, copiedFrom: r.copiedFrom };
+          // Même PC (x-b4) : sauvegarde qui contient ses documents, restaurée à l'identique sur un poste qui a réglé un dossier
+          // partagé pour cet espace ; l'ouverture y lira les pièces (`workspace/manager.ts`) : l'écran le dit.
+          const d = r.documents;
+          const stationFolder = !r.copiedFrom && d.present + d.problems === 0 && d.restored > 0 && (ctx.app.settings.get().documentsFolders[r.workspace.id] ?? null) !== null;
+          return { directory: r.directory, workspace: r.workspace, summary: r.manifest.summary, copiedFrom: r.copiedFrom, documents: stationFolder ? { ...d, stationFolder: true as const } : d };
         }),
       'backup.exportData': (p) =>
         ops.run('export', 'Export des données', async (ctl) => {
@@ -436,7 +456,90 @@ export const backupModule: BackendModule = {
           }
           return r;
         }),
+      // Mandat D-288, s36a1 (S36-a ; D-302, D-303) : dossier complet d'un projet, chiffré par défaut ou en clair au choix.
+      'backup.exportProjectDossier': (p) =>
+        ops.run('export', DOSSIER_PHASES.data, async (ctl) => {
+          const s = ctx.requireSession();
+          // Même règle que l'export des données : l'un des deux exactement, vérifié encore ici (aucun clair faute de mot de passe).
+          if ((p.password !== undefined) === (p.plain === true)) {
+            throw new PosError('VALIDATION', 'Choisissez un dossier chiffré (mot de passe) ou en clair, l’un des deux seulement.');
+          }
+          const target = prepareExportTarget(p.destination, {
+            workspaceDir: s.info.directory,
+            overwrite: p.overwrite,
+            what: 'Le dossier du projet',
+            example: 'C:\\Users\\vous\\Documents\\dossier.zip',
+          });
+          // Un dossier en clair ne porte jamais un nom réservé aux fichiers chiffrés : il paraîtrait protégé.
+          if (p.plain === true && hasEncryptedExtension(basename(target.path))) {
+            throw new PosError('VALIDATION', 'Un dossier en clair ne peut pas porter l’extension d’un fichier chiffré (.posdossier, .posexport, .posbackup) : choisissez par exemple un nom en « .zip ».', { path: target.path });
+          }
+          // Un dossier chiffré n'est pas une archive ZIP : un nom « .zip » ferait échouer « Extraire tout » chez le tiers.
+          if (p.password !== undefined && basename(target.path).toLowerCase().endsWith('.zip')) {
+            throw new PosError('VALIDATION', 'Un dossier chiffré ne peut pas porter l’extension « .zip » : il ne s’ouvre pas comme une archive. Choisissez par exemple un nom en « .posdossier ».', { path: target.path });
+          }
+          const r = await exportProjectDossier({ ctx, s, projectId: p.projectId, target, password: p.password ?? null, ctl });
+          if (ctx.app.currentSession === s && !s.isClosed) {
+            // Événement d'espace : rien n'est écrit dans l'historique du projet (un projet prêté ne change pas).
+            s.tx(() =>
+              s.record({
+                projectId: null,
+                entityKind: 'workspace',
+                entityId: s.info.id,
+                action: 'dossier.exported',
+                data: {
+                  projectId: r.project.id,
+                  projectName: r.project.name,
+                  // Comme `data.exported` : en clair, le Journal ne dit pas où trouver le fichier lisible (nom seul).
+                  ...(r.encrypted ? { path: r.path } : {}),
+                  fileName: basename(r.path),
+                  encrypted: r.encrypted,
+                  counts: r.counts,
+                  ...(r.replaced ? { replaced: true } : {}),
+                },
+              }),
+            );
+          }
+          return r;
+        }),
+      // Mandat D-288, s36a2 (S36-a, suite) : ouvrir et vérifier un dossier exporté, sans espace ouvert comme avec ; aucune trace.
+      'backup.verifyProjectDossier': (p) =>
+        ops.run('inspect', DOSSIER_CHECK_PHASES.open, (ctl) =>
+          verifyProjectDossier({
+            path: p.path,
+            password: p.password,
+            output: p.output === 'zip' ? { kind: 'zip', destination: p.destination!, overwrite: p.overwrite } : p.output === 'directory' ? { kind: 'directory', destination: p.destination! } : undefined,
+            workspaceDir: ctx.app.currentSession?.info.directory ?? null,
+            ctl,
+          }),
+        ),
+      // Mandat D-288, x-b4 (EXT-B4 sans Q9) : rejouer le diagnostic des pièces sur l'espace ouvert, en lecture seule.
+      'backup.diagnoseDocuments': async () => {
+        const s = ctx.requireSession();
+        // Droit de sauvegarder l'espace (comme l'annulation d'un passage programmé) : un compte qui ne l'a pas n'obtient rien.
+        await ctx.app.checkAccess('backup.create', { destination: s.info.directory });
+        return ops.run('inspect', DIAGNOSTIC_PHASE, async (ctl) => {
+          // Espace fermé ou autre espace ouvert pendant le rejeu : le diagnostic ne vaudrait plus pour l'espace ouvert.
+          const stillOpen = () => {
+            if (ctx.app.currentSession !== s || s.isClosed) {
+              throw new PosError('CONFLICT', 'L’espace a été fermé pendant le contrôle des pièces : ouvrez-le et rejouez le diagnostic.');
+            }
+          };
+          const r = await replayDocumentsDiagnostic(s.db, s.info.directory, {
+            onProgress: (doneBytes, totalBytes) => ctl.onProgress?.({ phase: DIAGNOSTIC_PHASE, doneBytes, totalBytes, currentEntry: null }),
+            checkAborted: () => {
+              throwIfAborted(ctl);
+              stillOpen();
+            },
+            pause: yieldToLoop,
+          });
+          stillOpen();
+          return { folder: r.folder, checkedAt: s.now(), documents: r.documents };
+        });
+      },
       'backup.listAutomatic': () => listAutomatic(ctx.requireSession(), ctx),
+      // SAV-6b : dossier d'un espace sous un service de nuage ? Dit seulement (jamais un refus), sans espace ouvert comme avec.
+      'backup.checkDirectory': (p) => checkDirectory(p.path, p.name),
       'backup.progress': () => ops.progress(),
       // `backup.cancel` reste toujours permise pour une opération lancée par la personne ; un passage de la sauvegarde
       // programmée ne s'annule qu'avec le droit de sauvegarder l'espace (contrôle ici, catalogue inchangé ; fiche SAV, § 4.A 6).

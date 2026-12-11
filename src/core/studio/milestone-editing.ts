@@ -8,7 +8,7 @@
  * `core/domain/phases.ts`) : il est présenté ici comme un champ « liste » synthétique pour réutiliser le constructeur de
  * conditions et l'analyse des conditions impossibles du Studio, sans les modifier.
  */
-import type { Condition, FieldDef, MethodDefinition, MilestoneDef, PhaseCheck, PhaseDef, StateCategory, WorkflowStateDef } from '../contracts/method';
+import type { Condition, FieldDef, MethodDefinition, MilestoneApproval, MilestoneDef, PhaseCheck, PhaseDef, StateCategory, WorkflowStateDef } from '../contracts/method';
 import { STATE_CATEGORIES } from '../contracts/method';
 import type { MethodRuleCondition, PointLevel } from '../contracts/method-v2';
 import { CATEGORY_LABELS } from '../domain/conditions';
@@ -638,4 +638,93 @@ export function milestoneIsEmpty(m: MilestoneDef): boolean {
     } else if (value !== undefined) return false;
   }
   return true;
+}
+
+/**
+ * Rôle décideur d'un point de validation (mandat D-288, EXT-A-10) : clé d'un rôle de projet de la méthode, ou `null` pour le retirer
+ * (le membre disparaît, jamais une chaîne vide). Information seulement, comme le décideur d'une sortie (ADR-R7 § 4) : qui peut
+ * décider ne change pas. Rôle inconnu de la méthode : refusé (la validation le refuserait à l'enregistrement).
+ */
+export function withPointDeciderRole(def: MethodDefinition, phaseKey: string, pointId: string, roleKey: string | null): { def: MethodDefinition } | { refused: string } {
+  if (roleKey !== null && !(def.projectRoles ?? []).some((r) => r.key === roleKey)) return { refused: 'Ce rôle n’existe pas dans la méthode : choisissez un rôle de projet déclaré.' };
+  const phase = def.phases.find((p) => p.key === phaseKey);
+  if (!phase?.points?.some((p) => p.id === pointId)) return { refused: 'Ce point de validation n’existe plus.' };
+  return { def: mapPhase(def, phaseKey, (p) => ({ ...p, points: (p.points ?? []).map((pt) => (pt.id === pointId ? withMilestoneDecider(pt, roleKey) : pt)) })) };
+}
+
+/**
+ * Décideur d'un jalon (sortie, point ou clôture), règle unique de l'éditeur (mandat D-288, EXT-A-4) : pose ou retire `deciderRole`
+ * (jamais une chaîne vide). Retirer le décideur retire aussi l'approbation réservée et les délégataires (ils n'ont plus d'objet) ;
+ * changer de décideur retire ce rôle des délégataires (un délégataire est un autre rôle), et la liste devenue vide disparaît.
+ */
+export function withMilestoneDecider<M extends MilestoneDef>(m: M, roleKey: string | null): M {
+  const { deciderRole: _d, approval: _a, delegateRoles: delegates, ...rest } = m;
+  if (!roleKey) return rest as M;
+  const kept = (delegates ?? []).filter((k) => k !== roleKey);
+  return { ...rest, deciderRole: roleKey, ...(m.approval === 'reserved' ? { approval: 'reserved' as const } : {}), ...(m.approval === 'reserved' && kept.length > 0 ? { delegateRoles: kept } : {}) } as M;
+}
+
+/** Jalon visé par un réglage d'approbation : sortie d'une étape, point de validation d'une étape, ou clôture. */
+export type MilestoneTarget = { kind: 'exit'; phaseKey: string } | { kind: 'point'; phaseKey: string; pointId: string } | { kind: 'closure' };
+
+/** Jalon visé dans la méthode, ou `undefined` s'il n'existe pas. */
+export function milestoneAt(def: MethodDefinition, target: MilestoneTarget): MilestoneDef | undefined {
+  if (target.kind === 'closure') return def.closure;
+  const phase = def.phases.find((p) => p.key === target.phaseKey);
+  if (target.kind === 'exit') return phase?.exit;
+  return phase?.points?.find((p) => p.id === target.pointId);
+}
+
+/**
+ * Approbation d'un jalon (mandat D-288, EXT-A-4, EXT-A-7) : `reserved` réserve la validation et l'exception justifiée au rôle décideur
+ * et aux délégataires prévus ; `indicative` retire le membre (le Studio n'écrit jamais `approval: 'indicative'`) avec les délégataires.
+ * Refus : jalon absent, aucun décideur choisi, délégataire inconnu, en double ou égal au décideur, délégataires sans approbation
+ * réservée. Une liste de délégataires vide retire le membre. Les autres membres du jalon restent tels quels.
+ */
+export function withMilestoneApproval(
+  def: MethodDefinition,
+  target: MilestoneTarget,
+  approval: MilestoneApproval,
+  delegateRoles: readonly string[] = [],
+): { def: MethodDefinition } | { refused: string } {
+  const m = milestoneAt(def, target);
+  if (!m) return { refused: 'Ce jalon n’existe plus.' };
+  if (approval === 'reserved' && !m.deciderRole) return { refused: 'Choisissez d’abord le rôle décideur du jalon : l’approbation se réserve à ce rôle.' };
+  if (approval !== 'reserved' && delegateRoles.length > 0) return { refused: 'Des délégataires ne se prévoient qu’avec une approbation réservée au rôle décideur.' };
+  const roles = new Set((def.projectRoles ?? []).map((r) => r.key));
+  for (const [k, key] of delegateRoles.entries()) {
+    if (!roles.has(key)) return { refused: 'Ce rôle n’existe pas dans la méthode : choisissez un rôle de projet déclaré.' };
+    if (key === m.deciderRole) return { refused: 'Le rôle décideur ne peut pas être son propre délégataire.' };
+    if (delegateRoles.indexOf(key) !== k) return { refused: 'Ce délégataire est déjà prévu.' };
+  }
+  const { approval: _a, delegateRoles: _r, ...rest } = m;
+  const next: MilestoneDef = approval === 'reserved' ? { ...rest, approval: 'reserved', ...(delegateRoles.length > 0 ? { delegateRoles: [...delegateRoles] } : {}) } : rest;
+  return { def: replaceMilestone(def, target, next) };
+}
+
+function replaceMilestone(def: MethodDefinition, target: MilestoneTarget, next: MilestoneDef): MethodDefinition {
+  if (target.kind === 'closure') return withClosure(def, next);
+  if (target.kind === 'exit') return mapPhase(def, target.phaseKey, (p) => ({ ...p, exit: next }));
+  return mapPhase(def, target.phaseKey, (p) => ({ ...p, points: (p.points ?? []).map((pt) => (pt.id === target.pointId ? (next as typeof pt) : pt)) }));
+}
+
+/**
+ * Un rôle de projet est-il cité par la méthode (pilote d'étape, décideur d'une sortie, d'un point de validation ou de la clôture) ?
+ * Règle unique lue par l'éditeur des rôles (« Retirer » désactivé) et par la simulation (« rôle jamais cité ») : depuis EXT-A-10,
+ * un rôle peut n'être cité que par un point (MANDAT-AUTONOMIE J1, retouche de la coordination).
+ */
+export function projectRoleUsed(def: MethodDefinition, roleKey: string): boolean {
+  // Décideur ou délégataire prévu (mandat D-288, EXT-A-7) : un rôle cité seulement comme délégataire ne se retire pas non plus.
+  const cites = (m: MilestoneDef | undefined) => m?.deciderRole === roleKey || (m?.delegateRoles ?? []).includes(roleKey);
+  return def.phases.some((p) => p.ownerRole === roleKey || cites(p.exit) || (p.points ?? []).some(cites)) || cites(def.closure);
+}
+
+/**
+ * Rôle décideur du jalon de clôture (EXT-A-10), même règle que pour un point. Sans jalon de clôture, choisir un rôle en crée un sans
+ * prérequis ; retirer le rôle d'un jalon qui ne porte plus rien le retire (comme l'éditeur du jalon : `milestoneIsEmpty`).
+ */
+export function withClosureDeciderRole(def: MethodDefinition, roleKey: string | null): { def: MethodDefinition } | { refused: string } {
+  if (roleKey !== null && !(def.projectRoles ?? []).some((r) => r.key === roleKey)) return { refused: 'Ce rôle n’existe pas dans la méthode : choisissez un rôle de projet déclaré.' };
+  const closure = withMilestoneDecider(def.closure ?? emptyMilestone(), roleKey);
+  return { def: withClosure(def, milestoneIsEmpty(closure) ? undefined : closure) };
 }

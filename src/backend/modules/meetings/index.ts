@@ -13,14 +13,46 @@ import { meetingsMigrations } from './migrations';
 import { exportMinutes } from './minutes-export';
 import { MeetingService } from './service';
 import { deriveSlideDeckPdf, PreviewStore } from '../documents/conversions';
+import { slideEffects } from '../documents/pptx';
+import { verifiedPdfOrImage } from '../documents/view';
+import { viewKindOf } from '../../../core/documents/view-formats';
 import { lstatSync } from 'node:fs';
-import { resolve, sep } from 'node:path';
+import { extname, resolve, sep } from 'node:path';
 import { PosError } from '../../../core/contracts/errors';
 
-/** Dérivation du PDF d'une présentation jointe (D-42) : dossier privé jetable, ligne et fichier relevés sur ce poste. */
-async function slideDeck(ctx: ModuleContext, id: string): Promise<MeetingsApi['meetings.slideDeck']['result']> {
+type SlideDeckResult = MeetingsApi['meetings.slideDeck']['result'];
+
+/**
+ * Mandat D-288, B-4 (L2bis-D4 ; question ouverte 1 de B-1) : pièce PDF ou image jointe à la réunion, rendue **sans
+ * convertisseur**. Mêmes contrôles que la visionneuse des documents (`documents/view.ts`) : lecture bornée et empreinte de
+ * la ligne recontrôlée sur les octets lus (`readVerifiedBytes`), en-tête `%PDF-` (`isPdfHeader`), type d'image lu sur les
+ * octets et conforme à l'extension (`sniffImage`), plafond de pixels (`IMAGE_MAX_PIXELS`).
+ */
+function pdfOrImageDeck(row: { id: string; file_name: string; sha256: string }, path: string, kind: 'pdf' | 'image'): SlideDeckResult {
+  // Même contrôle que la visionneuse des documents (`verifiedPdfOrImage`, une seule règle) ; seuls les mots du refus d'une image
+  // trop grande disent « projetée » et « pièce ».
+  const checked = verifiedPdfOrImage(path, row.sha256, row.file_name, kind, (d) => `Cette image est trop grande pour être projetée (plus de 100 millions de pixels : ${d.width} × ${d.height}). La pièce est conservée en entier ; ouvrez-la dans l’éditeur du poste.`);
+  const base = { attachmentId: row.id, path, converter: '', pdfBase64: checked.bytes.toString('base64') };
+  return checked.kind === 'pdf' ? { ...base, kind: 'pdf' } : { ...base, kind: 'image', imageType: checked.imageType };
+}
+
+/** Effets non restitués d'une présentation `.pptx` (L2bis-D10) ; lecture impossible ou autre format : champ absent. */
+function effectsOf(path: string, fileName: string): SlideDeckResult['effects'] {
+  if (extname(fileName).toLowerCase() !== '.pptx') return undefined;
+  try {
+    return slideEffects(path);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Diapositives d'une pièce jointe (D-42) : présentation → PDF dérivé (dossier privé jetable) ; PDF ou image (B-4) → octets
+ * de la pièce, sans convertisseur. Ligne et fichier relevés sur ce poste.
+ */
+async function slideDeck(ctx: ModuleContext, id: string): Promise<SlideDeckResult> {
   const session = ctx.requireSession();
-  const row = session.db.get<{ id: string; file_name: string; relative_path: string }>('SELECT id, file_name, relative_path FROM meeting_attachments WHERE id = ?', id);
+  const row = session.db.get<{ id: string; file_name: string; relative_path: string; sha256: string }>('SELECT id, file_name, relative_path, sha256 FROM meeting_attachments WHERE id = ?', id);
   if (!row) throw new PosError('NOT_FOUND', 'Pièce jointe introuvable.', { id });
   const root = resolve(session.info.directory);
   const path = resolve(root, ...row.relative_path.split('/'));
@@ -28,8 +60,11 @@ async function slideDeck(ctx: ModuleContext, id: string): Promise<MeetingsApi['m
   if (!path.startsWith(root + sep)) throw new PosError('VALIDATION', `Le chemin de « ${row.file_name} » sort du dossier de l’espace ; rien n’a été lu.`, { id });
   const st = lstatSync(path, { throwIfNoEntry: false });
   if (!st || !st.isFile() || st.isSymbolicLink()) throw new PosError('NOT_FOUND', `Le fichier de « ${row.file_name} » n’est pas disponible sur ce poste ; rétablissez la pièce jointe d’abord.`, { id });
+  const kind = viewKindOf(row.file_name);
+  if (kind === 'pdf' || kind === 'image') return pdfOrImageDeck(row, path, kind);
   const out = await deriveSlideDeckPdf(session.service('documents.previews', () => new PreviewStore()), { path, fileName: row.file_name, key: row.id });
-  return { attachmentId: row.id, ...out };
+  const effects = effectsOf(path, row.file_name);
+  return { attachmentId: row.id, ...out, ...(effects ? { effects } : {}) };
 }
 
 function createMeetingsHandlers(ctx: ModuleContext): Handlers<keyof MeetingsApi & string> {
@@ -55,6 +90,9 @@ function createMeetingsHandlers(ctx: ModuleContext): Handlers<keyof MeetingsApi 
     'meetings.schedule': (p) => m().schedule(p),
     'meetings.setMeetingType': (p) => m().setMeetingType(p.meetingId, p.meetingType),
     'meetings.updateNotes': (p) => m().updateNotes(p.meetingId, p.generalNotes),
+    'meetings.setAccess': (p) => m().setAccess(p),
+    'meetings.savePrivateNotes': (p) => m().savePrivateNotes(p),
+    'meetings.privateNotes': (p) => m().privateNotes(p.meetingId),
     'meetings.preparation': (p) => m().preparation(p.meetingId),
     'meetings.addAgendaPoint': (p) => m().addAgendaPoint(p),
     'meetings.updateAgendaPoint': (p) => m().updateAgendaPoint(p),
@@ -73,7 +111,8 @@ function createMeetingsHandlers(ctx: ModuleContext): Handlers<keyof MeetingsApi 
     'meetings.setMinutesMode': (p) => m().setMinutesMode(p),
     'meetings.setSpokenMark': (p) => m().setSpokenMark(p),
     'meetings.minutesSource': (p) => m().minutesSource(p.meetingId),
-    'meetings.generateMinutes': (p) => m().generateMinutes(p.meetingId),
+    'meetings.logSession': (p) => m().logSession(p),
+    'meetings.generateMinutes': (p) => m().generateMinutes(p.meetingId, p),
     'meetings.saveMinutesDraft': (p) => m().saveMinutesDraft(p),
     'meetings.publishMinutes': (p) => m().publishMinutes(p.meetingId, p.reason),
     'meetings.exportMinutes': (p) => exportMinutes(ctx, p),
@@ -120,9 +159,11 @@ export const meetingsModule: BackendModule = {
     managedFiles: [{ table: 'meeting_attachments', pathColumn: 'relative_path', sha256Column: 'sha256', sizeColumn: 'size', projectColumn: 'project_id' }],
     // Réparation propre au poste (REP-20261009-2130) : aucune ligne modifiée ni événement — déclarée pour
     // qu'une écriture future dans ce gestionnaire ne soit jamais captée ni transportée.
-    uncapturedMethods: ['meetings.restoreAttachmentFile', 'meetings.setMinutesMode', 'meetings.setSpokenMark'],
+    uncapturedMethods: ['meetings.restoreAttachmentFile', 'meetings.setMinutesMode', 'meetings.setSpokenMark', 'meetings.logSession', 'meetings.savePrivateNotes'],
     // C1 : choix du compte rendu et repères de point, propres au poste (le texte parlé reste sur le poste).
-    stationTables: ['meeting_minutes_choice', 'meeting_spoken_marks'],
+    // Mandat D-288, r2-seance : journal de séance et repères de séance retirés, propres au poste eux aussi.
+    // Mandat D-288, r3-avant (D-299) : notes privées de l'animateur, propres au poste (jamais répliquées ni exportées).
+    stationTables: ['meeting_minutes_choice', 'meeting_spoken_marks', 'meeting_session_log', 'meeting_session_mark_refusals', 'meeting_private_notes'],
   },
   tableScopes: {
     meeting_details: { kind: 'project', project: { column: 'project_id' } },

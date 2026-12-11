@@ -37,8 +37,99 @@ import { documentsExportsParams, type DocumentsExportsResults } from './document
  *   seulement pour un compte qui lit tout le budget du projet ; sinon rien).
  * Colonne d'une liste : `ref`, `title`, `state`, `fields.<clé>` (champ du type listé) ; liste des étapes (`@etapes`) :
  * `label`, `status`, `milestone`, `plannedEnd`, `exitedAt`.
+ *
+ * **Modèle de compte rendu de réunion — liste de sources FERMÉE** (CR-MODELE, D-282, CH-312 ; contrat écrit à l'étape 0,
+ * branché à l'étape 1). Un tel modèle ne lit que la réunion, la version publiée exportée et l'identité du projet ; jamais un
+ * élément du projet (sinon fuite vers qui lit seulement la réunion). Valeurs simples, toutes énumérées
+ * (`MINUTES_SCALAR_SOURCES`, plus `reunion.fields.<clé>`) :
+ * - version publiée (`cr.*`, figée) : `cr.version` (numéro), `cr.publishedAt` (date de publication, JJ/MM/AAAA comme `generation.date`),
+ *   `cr.publishedBy` (qui a publié), `cr.reason` (motif de correction ; absent en version 1, signalé), `cr.meetingType`
+ *   (libellé du type de réunion de la version), `cr.participants` (texte de la première section de nature `participants` de
+ *   la version publiée, jamais la liste vivante), `cr.section.<clé>` (texte de la section de clé `<clé>` de la version
+ *   publiée ; absente : signalée) ;
+ * - réunion (`reunion.*`, lue au moment de l'export) : `reunion.ref`, `reunion.title`, `reunion.date`, `reunion.state`
+ *   (libellé du statut), `reunion.type` (libellé du type de réunion actuel), `reunion.fields.<clé>` (champ de l'objet réunion)
+ *   **sauf** les champs de type `reference` (`MINUTES_REUNION_EXCLUDED_FIELD_TYPES` : ils nommeraient un élément du projet ;
+ *   refusés à la validation quand le type est connu, jamais rendus sinon) ;
+ * - projet : `project.name`, `project.code` seulement ;
+ * - génération : `generation.date` = date de publication de la version, `generation.author` = qui l'a publiée,
+ *   `generation.version` = numéro de la version (aucune lecture de l'horloge : rendu reproductible, nom de pièce stable) ;
+ * - une seule liste : clé réservée `@cr.sections` (`MINUTES_SECTIONS_LIST`, précédent `@etapes` : `@` est impossible dans une
+ *   clé de type), une ligne par section de la version publiée dans son ordre, filtre `all` seulement, colonnes `title`,
+ *   `body`, `kind`, `key` (`MINUTES_LIST_COLUMNS`).
+ * Un texte sur plusieurs lignes garde ses sauts de ligne (paragraphes du modèle). Les préfixes `cr.` et `reunion.`
+ * (`MINUTES_SOURCE_PREFIXES`) et la liste `@cr.sections` sont **interdits dans tout autre modèle** (refus à la validation des
+ * correspondances et à la publication) ; un modèle de compte rendu qui nomme une source hors de cette liste est refusé.
  */
 export type SourcePath = string;
+
+/** Préfixes réservés au modèle de compte rendu (CR-MODELE) : interdits ailleurs. */
+export const MINUTES_SOURCE_PREFIXES = ['cr.', 'reunion.'] as const;
+/** Valeurs simples permises dans un modèle de compte rendu, hors `cr.section.<clé>` et `reunion.fields.<clé>` (motifs). */
+export const MINUTES_SCALAR_SOURCES = [
+  'cr.version',
+  'cr.publishedAt',
+  'cr.publishedBy',
+  'cr.reason',
+  'cr.meetingType',
+  'cr.participants',
+  'reunion.ref',
+  'reunion.title',
+  'reunion.date',
+  'reunion.state',
+  'reunion.type',
+  'project.name',
+  'project.code',
+  'generation.date',
+  'generation.author',
+  'generation.version',
+] as const;
+/** Motifs de chemins permis en plus : texte d'une section de la version publiée, champ de l'objet réunion (hors `reference`). */
+export const MINUTES_SOURCE_PATTERNS = { section: 'cr.section.', meetingField: 'reunion.fields.' } as const;
+/** Types de champ de la réunion jamais lus par un modèle de compte rendu. */
+export const MINUTES_REUNION_EXCLUDED_FIELD_TYPES = ['reference'] as const;
+/** Clé de liste réservée : sections de la version publiée du compte rendu. */
+export const MINUTES_SECTIONS_LIST = '@cr.sections';
+/** Colonnes de la liste `@cr.sections`. */
+export const MINUTES_LIST_COLUMNS = ['title', 'body', 'kind', 'key'] as const;
+/**
+ * Formats de modèle admis pour un compte rendu et formats de fichier que chacun donne (`meetings.exportMinutes`) : le rendu
+ * se fait dans le format du modèle ; `pdf` en est la conversion par le convertisseur facultatif du poste. Aucun autre format
+ * de modèle (ni `docm` et autres variantes à macros, ni `fodt`, `rtf`, tableurs ou présentations : refus à l'import comme
+ * modèle de compte rendu et à l'export) ; jamais de conversion DOCX ↔ ODT.
+ */
+export const MINUTES_TEMPLATE_OUTPUTS = { docx: ['docx', 'pdf'], odt: ['odt', 'pdf'] } as const satisfies Partial<Record<TemplateFormat, readonly string[]>>;
+
+/*
+ * Contrat des étapes 1 et 2 de CR-MODELE (déclaré à l'étape 0, AJOUTÉ aux schémas par l'étape qui l'implémente, dans le même
+ * commit : aucun paramètre accepté puis ignoré entre-temps). Aucune méthode nouvelle, donc aucune clé nouvelle au catalogue
+ * des droits (`src/core/access/**` intouché) ; aucune colonne ni migration (C-d) :
+ * 1. Marque « modèle de compte rendu » (C-d) : **déduite**, jamais stockée. Un modèle est de compte rendu si et seulement s'il
+ *    est sans rattachement (`methodKey` nul) et que les correspondances de sa dernière version (brouillon s'il existe, sinon
+ *    publiée) nomment au moins une source `cr.*` ou `reunion.*` ou la liste `@cr.sections`. Un brouillon encore sans
+ *    correspondance n'est pas marqué : c'est un modèle ordinaire sans rattachement, qui le devient par sa première
+ *    correspondance `cr.*` / `reunion.*` (choix fait dans l'éditeur, état d'écran seulement). Rattacher un modèle marqué à une
+ *    méthode est refusé (retirer d'abord ses sources de compte rendu).
+ * 2. Publication sans rattachement (étape 1, `documents.publishTemplateVersion`) : permise pour un modèle marqué seulement,
+ *    après validation contre la liste fermée (`methodVersion` sans objet) ; un modèle non marqué garde la règle actuelle.
+ * 3. Catalogue des sources (étape 1) : `documents.sources` accepte en plus `{ usage: 'minutes', meetingId? }` (union avec la
+ *    forme actuelle, inchangée) ; résultat `SourceCatalog` avec `methodKey`/`methodVersion`/`typeKey` vides, valeurs de la
+ *    liste fermée, liste `@cr.sections`, et les champs `reunion.fields.<clé>` du type de la réunion désignée (hors
+ *    `reference`) quand `meetingId` est donné et lisible par le compte (lecture par `meetings.get`, droits du compte de l'appel).
+ * 4. Validation des correspondances d'un modèle sans rattachement (étape 1, `documents.validateBindings`) : modèle marqué →
+ *    liste fermée ; `reunion.fields.<clé>` accepté par sa forme (clé de champ), le type étant contrôlé au rendu.
+ * 5. Aperçu sur une réunion (étape 1 pour le service, étape 2 pour l'écran) : `documents.previewTemplate` accepte en plus
+ *    `meetingId` et `minutesVersion` (exclusifs de `projectId`) ; `TemplatePreview.mode` reçoit `'meeting'`. La réunion est lue
+ *    par `meetings.get` sous le compte de l'appel (refus s'il ne la lit pas), la version doit être publiée (dernière par défaut).
+ * 6. Présélection (C-b, étape 2) : **faite par l'écran** sur `documents.listTemplates` (le paramètre `usage: 'minutes'` n'est pas
+ *    implanté ; règle appliquée par `TemplatesPage.tsx` et `MinutesPanel.tsx`) → modèles marqués ayant une version
+ *    publiée et non archivés, triés par date de publication de leur dernière version publiée, la plus récente d'abord ; le
+ *    premier est présélectionné, le choix se fait à chaque création ; aucun lien à un type de réunion. Un modèle neutre de
+ *    compte rendu est fourni (bibliothèque, étape 1, `library-minutes.ts`).
+ * 7. Rendu (étape 1) : service interne du module documents, publié sous une clé `session.service` (précédent
+ *    `PEOPLE_DIRECTORY_SERVICE`), appelé par `minutes-export.ts` à l'étape 2 ; il reçoit le compte de l'appel et ne lit la
+ *    réunion que par l'API.
+ */
 
 export const LIST_FILTERS = ['all', 'open', 'closed'] as const;
 /** Objets listés : tous, ouverts (catégories à faire / en cours ou sans workflow), terminés ou annulés. */
@@ -294,8 +385,11 @@ export interface BindingValidation {
 /** Aperçu d'un modèle rendu avec des données d'exemple ou celles d'un projet. */
 export interface TemplatePreview {
   versionId: string;
-  /** `sample` : valeurs d'exemple (libellés des sources) ; `project` : données réelles du projet. */
-  mode: 'sample' | 'project';
+  /**
+   * `sample` : valeurs d'exemple (libellés des sources) ; `project` : données réelles du projet ; `meeting` (CR-MODELE,
+   * point 5) : réunion et version publiée de son compte rendu, lues sous le compte de l'appel (modèle de compte rendu).
+   */
+  mode: 'sample' | 'project' | 'meeting';
   paragraphs: string[];
   report: GenerationReport;
 }
@@ -383,6 +477,28 @@ export interface DocumentVersion {
   createdBy: string;
   /** Faux si le fichier de la version a disparu ou a été altéré sur le disque. */
   intact: boolean;
+  /**
+   * D-288 (Doc-F, ajout) — fichier d'origine gardé d'une version importée par conversion (`.doc`, `.xls`, `.ppt`… converti par
+   * LibreOffice, D-305) : nom et taille. Absent pour toute autre version (et pour une version importée avant Doc-F).
+   */
+  original?: VersionOriginal;
+  /**
+   * D-288 (doc-h2, ajout) — version née de la fusion de deux versions enregistrées : leurs numéros (ordre croissant) et celui de
+   * leur version commune. Absent pour toute autre version (une fusion depuis un brouillon refusé ne le porte pas : sa note le dit).
+   */
+  merged?: VersionMerge;
+}
+
+/** D-288 (doc-h2, ajout) — provenance d'une version fusionnée : les deux versions de départ et leur version commune. */
+export interface VersionMerge {
+  versions: [number, number];
+  common: number;
+}
+
+/** D-288 (Doc-F, ajout) — fichier d'origine d'une version importée par conversion, gardé tel quel à côté de la version. */
+export interface VersionOriginal {
+  fileName: string;
+  size: number;
 }
 
 /** État de la copie de travail (fichier ouvert dans l'éditeur du poste). */
@@ -586,9 +702,266 @@ export interface SearchHit {
   excerpt: string | null;
 }
 
+/* ------------------------------------------------------------------ Édition dans Project OS (D-288, tranche Doc-A, ajout) */
+
+/**
+ * Bornes de l'édition dans Project OS (choix réversibles). `fileBytes` : un DOCX plus gros n'est pas proposé à l'édition (il reste
+ * consultable et modifiable dans l'éditeur du poste) ; `blocks`, `rows`, `columns`, `text` : bornes d'une demande d'enregistrement,
+ * contrôlées avant toute lecture du fichier.
+ */
+export const NATIVE_LIMITS = { fileBytes: 16 * 1024 * 1024, blocks: 2000, rows: 2000, columns: 30, text: 20_000, paragraphs: 5000, cells: 10_000 } as const;
+
+/**
+ * Formats d'export d'une version, écrits sans programme tiers (`documents.exportNative`). D-288 (Doc-C, ajout) : `original`,
+ * copie à l'identique d'une version de **tout** format (XLSX, PPTX, DOCX, PDF, ODT…) dans son extension d'origine.
+ */
+export const NATIVE_EXPORT_FORMATS = ['docx', 'pdf', 'original'] as const;
+export type NativeExportFormat = (typeof NATIVE_EXPORT_FORMATS)[number];
+
+/**
+ * Passage d'un paragraphe libre : texte et mise en forme simple (gras, italique, souligné ; une seule à la fois). L'écran le
+ * réécrit avec les marques de l'éditeur riche (`**gras**`, `*italique*`, `++souligné++`).
+ */
+export interface NativeSpan {
+  kind: 'text' | 'strong' | 'em' | 'u';
+  text: string;
+}
+
+/**
+ * Valeur reliée à une donnée du projet (contrôle de contenu `pos:` posé par la génération) : `key` est la clé de l'écart
+ * (`documents.divergences`, même règle `valueKey`) ; `text` le texte actuel dans le document.
+ */
+export interface NativeLink {
+  key: string;
+  text: string;
+  /** Vrai : la valeur est encore le marqueur visible d'une valeur absente (à saisir par une personne). */
+  missing: boolean;
+}
+
+/**
+ * Bloc d'une version lue par `documents.readNative` (sous-ensemble DOCX écrit par la bibliothèque générique : titre, intertitre,
+ * champ « libellé : valeur », paragraphe, tableau). `links` : valeurs reliées du bloc, dans l'ordre. Un contenu hors de ce
+ * sous-ensemble (image, style, révision, commentaire, champ calculé, cellule fusionnée…) est un bloc `locked` : montré, gardé tel
+ * quel à l'enregistrement, jamais modifié par Project OS ; `reason` dit pourquoi.
+ */
+export type NativeBlock =
+  | { kind: 'title' | 'heading'; text: string; links: NativeLink[] }
+  | { kind: 'field'; label: string; text: string; links: NativeLink[] }
+  | { kind: 'text'; text: string; links: NativeLink[]; spans: NativeSpan[] }
+  | { kind: 'table'; columns: string[]; rows: { cells: string[]; links: NativeLink[][] }[] }
+  | { kind: 'locked'; reason: string; preview: string };
+
+/** Résultat de `documents.readNative`. */
+export interface NativeDocument {
+  documentId: string;
+  versionId: string;
+  version: number;
+  /** Dernière version du document : à rendre comme `baseVersion` à l'enregistrement. */
+  latestVersion: number;
+  fileName: string;
+  title: string;
+  /** Vrai si la version peut être modifiée dans Project OS ; sinon `refusal` dit pourquoi, et `blocks` est vide. */
+  editable: boolean;
+  refusal: string | null;
+  blocks: NativeBlock[];
+  /** D-288 (Doc-G, ajout) — présentation PowerPoint (`.pptx`) modifiable : diapositives dans l'ordre (`blocks` est vide). */
+  slides?: NativeSlide[];
+  /** D-288 (Doc-G, ajout) — classeur Excel (`.xlsx`) modifiable : feuilles dans l'ordre des onglets (`blocks` est vide). */
+  sheets?: NativeSheet[];
+  /** D-288 (Doc-G, ajout) — pertes dites avant toute saisie (présentation, classeur). Absent pour un document Word. */
+  losses?: string[];
+  /**
+   * D-288 (Doc-I, ajout) — document Word : commentaires de relecture du fichier (`word/comments.xml`), dans l'ordre du document.
+   * Absent si le fichier n'en porte aucun. Lecture seule : Project OS ne les modifie, ne les retire ni ne les ajoute.
+   */
+  comments?: NativeComment[];
+  /**
+   * D-288 (Doc-I, ajout) — document Word : révisions suivies du corps, non acceptées, dans l'ordre du document. Absent si le corps
+   * n'en porte aucune. Un bloc qui porte une révision est verrouillé (motif « révisions ») : Project OS ne l'accepte ni ne la rejette.
+   */
+  revisions?: NativeRevision[];
+  /** D-288 (Doc-I, ajout) — au-delà de `NATIVE_REVIEW_LIMITS.items`, nombre de commentaires et de révisions non listés. Absent sinon. */
+  reviewOmitted?: { comments: number; revisions: number };
+  /** D-288 (Doc-I, ajout) — document Word : en-tête par défaut de la dernière section, en texte. Absent s'il n'y en a pas. */
+  header?: NativeRunningText;
+  /** D-288 (Doc-I, ajout) — document Word : pied de page par défaut de la dernière section, en texte. Absent s'il n'y en a pas. */
+  footer?: NativeRunningText;
+}
+
+/**
+ * D-288 (Doc-I, ajout) — bornes de la lecture des annotations : éléments listés par sorte, caractères d'un texte, d'un passage et
+ * (relance 1) d'un auteur, d'une date ou d'un identifiant (au-delà : « … »).
+ */
+export const NATIVE_REVIEW_LIMITS = { items: 2000, text: 2000, passage: 300, name: 200 } as const;
+
+/**
+ * D-288 (Doc-F, ajout) — relevé de préservation : état d'une partie d'un paquet Office (DOCX, XLSX, PPTX) entre une version et la
+ * précédente. Comparaison des octets décompressés de chaque partie ; aucun contenu n'est rendu.
+ */
+export type PackagePartStatus = 'identical' | 'modified' | 'added' | 'removed';
+
+/** D-288 (Doc-F, ajout) — familles de parties d'un paquet Office, dans l'ordre du relevé. */
+export const PACKAGE_CATEGORIES = ['text', 'styles', 'headersFooters', 'comments', 'media', 'properties', 'structure'] as const;
+export type PackageCategory = (typeof PACKAGE_CATEGORIES)[number];
+
+/**
+ * D-288 (Doc-F, ajout) — une famille du relevé : `status` (`absent` : aucune partie de cette famille dans les deux versions),
+ * nombre de parties par état, et les parties **non identiques** (nom de partie et état ; au plus `PACKAGE_DIFF_LIMITS.names`,
+ * `omitted` dit le reste). Aucun texte, aucune donnée du document.
+ */
+export interface PackageCategoryChange {
+  category: PackageCategory;
+  status: PackagePartStatus | 'absent';
+  counts: Record<PackagePartStatus, number>;
+  parts: Array<{ name: string; status: Exclude<PackagePartStatus, 'identical'> }>;
+  omitted: number;
+}
+
+/**
+ * D-288 (Doc-F, ajout) — réponse de `documents.versionChanges`. `previousVersion` : numéro de la version comparée (`null` pour la
+ * première version). `available` faux : relevé impossible, `reason` le dit (première version, autre format, fichier trop gros ou
+ * hostile, version altérée) ; `categories` est alors vide. `original` : fichier d'origine gardé de cette version, s'il y en a un.
+ */
+export interface VersionChanges {
+  documentId: string;
+  versionId: string;
+  version: number;
+  previousVersion: number | null;
+  format: 'docx' | 'xlsx' | 'pptx' | null;
+  available: boolean;
+  reason: string | null;
+  categories: PackageCategoryChange[];
+  original: VersionOriginal | null;
+}
+
+/**
+ * D-288 (Doc-F, ajout) — bornes du relevé (paquet hostile : refus nommé, jamais de gel) : taille de chaque fichier (celle de
+ * l'éditeur natif, Doc-I), total décompressé de chaque paquet, nombre de parties, noms de parties listés par famille, longueur d'un
+ * nom de partie montré, durée de lecture des deux paquets (millisecondes).
+ */
+export const PACKAGE_DIFF_LIMITS = { fileBytes: NATIVE_LIMITS.fileBytes, expandedBytes: 64 * 1024 * 1024, parts: 5000, names: 100, name: 200, millis: 4000 } as const;
+
+/** D-288 (Doc-I, ajout) — commentaire de relecture d'un document Word, lu par `documents.readNative`. */
+export interface NativeComment {
+  /** Identifiant du commentaire dans le fichier (`w:id`). */
+  id: string;
+  /** Auteur tel qu'écrit dans le fichier (vide s'il manque). */
+  author: string;
+  /** Date telle qu'écrite dans le fichier (ISO 8601), ou `null`. */
+  date: string | null;
+  /** Texte du commentaire, un paragraphe par ligne (borné). */
+  text: string;
+  /** Passage visé dans le corps (borné) ; vide pour un commentaire posé sur un point. */
+  passage: string;
+  /** Rang dans `blocks` du bloc où commence le passage, ou `null` (commentaire hors du corps). */
+  block: number | null;
+}
+
+/** D-288 (Doc-I, ajout) — révision suivie d'un document Word, lue par `documents.readNative`. */
+export interface NativeRevision {
+  /** Insertion, suppression, déplacement (origine, destination), mise en forme modifiée. */
+  kind: 'insertion' | 'deletion' | 'moveFrom' | 'moveTo' | 'format';
+  author: string;
+  date: string | null;
+  /** Texte inséré, supprimé, déplacé ou remis en forme (borné) ; vide pour une marque de paragraphe ou de ligne sans texte. */
+  text: string;
+  /** Rang dans `blocks` du bloc qui porte la révision (verrouillé), ou `null` (propriétés de section). */
+  block: number | null;
+}
+
+/** D-288 (Doc-I, ajout) — morceau d'une ligne d'en-tête ou de pied : texte, numéro de la page, nombre de pages. */
+export type NativeRunningPiece = { kind: 'text'; text: string } | { kind: 'page' } | { kind: 'pages' };
+
+/** D-288 (Doc-I, ajout) — en-tête ou pied de page d'un document Word, en texte : une ligne par paragraphe non vide (bornées). */
+export interface NativeRunningText {
+  /** Partie du paquet (`word/header1.xml`). */
+  part: string;
+  lines: NativeRunningPiece[][];
+  /**
+   * Relance 1 (ajout) : la partie porte une révision non acceptée ; le PDF natif est alors refusé (jamais un état accepté imprimé).
+   * Relance 3 : la partie est alors rendue même si `lines` est vide (révision suivie sans texte lisible : texte supprimé, marque de
+   * paragraphe insérée, mise en forme modifiée sur un paragraphe vide, image insérée…).
+   */
+  revised?: true;
+}
+
+/**
+ * D-288 (Doc-G, ajout) — paragraphe d'une diapositive ou de ses notes de l'orateur, lu par `documents.readNative`. Règle « sans
+ * perte ou verrouillé » : un paragraphe modifiable est réécrit en un seul passage avec sa mise en forme commune ; un paragraphe
+ * verrouillé (`locked` : motif) est montré et gardé tel quel.
+ */
+export interface NativeSlideParagraph {
+  /** Partie du paquet (`ppt/slides/slide2.xml`, `ppt/notesSlides/notesSlide1.xml`) : à rendre à l'enregistrement. */
+  part: string;
+  /** Rang du paragraphe dans la partie (ordre du document, à partir de 0) : à rendre à l'enregistrement. */
+  paragraph: number;
+  text: string;
+  /** Paragraphe du cadre « titre » de la diapositive. */
+  title: boolean;
+  /** Cellule d'un tableau : rang du tableau dans la diapositive, ligne, colonne (à partir de 0). */
+  cell: { table: number; row: number; col: number } | null;
+  locked: string | null;
+}
+
+/** D-288 (Doc-G, ajout) — diapositive d'une présentation lue par `documents.readNative`. */
+export interface NativeSlide {
+  /** Rang de présentation (1, 2…), diapositives masquées comprises. */
+  number: number;
+  part: string;
+  hidden: boolean;
+  paragraphs: NativeSlideParagraph[];
+  /** Notes de l'orateur (cadre « corps »), trouvées par la relation de la diapositive. */
+  notes: NativeSlideParagraph[];
+  /**
+   * D-288 (b3-editeur, ajout) — motif pour lequel la diapositive ne se duplique pas dans Project OS (média lié, contrôle,
+   * graphique, partie inconnue…) ; `null` : elle se duplique. Elle se déplace et se retire dans tous les cas.
+   */
+  copyLock?: string | null;
+}
+
+/** D-288 (Doc-G, ajout) — cellule d'une feuille : texte affiché à la française, nature, motif de verrouillage. */
+export interface NativeSheetCell {
+  /** Référence (`B3`). */
+  ref: string;
+  text: string;
+  kind: 'text' | 'number' | 'date' | 'empty';
+  locked: string | null;
+}
+
+/** D-288 (Doc-G, ajout) — feuille d'un classeur lue par `documents.readNative` ; `locked` : feuille non modifiable ici (sans cellule). */
+export interface NativeSheet {
+  name: string;
+  locked: string | null;
+  /** Nombre de colonnes de la grille (de A à la dernière colonne lue). */
+  columns: number;
+  rows: { line: number; cells: NativeSheetCell[] }[];
+}
+
 /* ------------------------------------------------------------------ Paramètres */
 
 const text = (max: number) => z.string().trim().max(max);
+/** Texte d'un bloc édité dans Project OS : jamais rogné (les espaces saisis sont gardés), borné. */
+const nativeText = z.string().max(NATIVE_LIMITS.text, `Un bloc dépasse ${NATIVE_LIMITS.text.toLocaleString('fr-FR')} caractères.`);
+/** Rang d'un bloc (ou d'une ligne de tableau) dans la version de départ lue par `documents.readNative`. */
+const nativeFrom = z.number().int().min(0).max(NATIVE_LIMITS.blocks * 2);
+/**
+ * Bloc envoyé à `documents.saveNativeVersion`. `keep` : bloc de la version de départ gardé tel quel (obligatoire pour un bloc
+ * `locked`). `from` : bloc de départ modifié (ses valeurs reliées gardent leur lien quand le texte fixe autour d'elles est
+ * inchangé) ; absent : bloc nouveau. `marks` (paragraphe) : le texte porte les marques de l'éditeur riche.
+ */
+const nativeEditBlockSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('keep'), from: nativeFrom }),
+  z.strictObject({ kind: z.enum(['title', 'heading']), text: nativeText, from: nativeFrom.optional() }),
+  z.strictObject({ kind: z.literal('field'), label: nativeText, text: nativeText, from: nativeFrom.optional() }),
+  z.strictObject({ kind: z.literal('text'), text: nativeText, marks: z.boolean().optional(), from: nativeFrom.optional() }),
+  z.strictObject({
+    kind: z.literal('table'),
+    from: nativeFrom.optional(),
+    columns: z.array(nativeText).min(1).max(NATIVE_LIMITS.columns),
+    rows: z.array(z.strictObject({ cells: z.array(nativeText).max(NATIVE_LIMITS.columns), from: nativeFrom.optional() })).max(NATIVE_LIMITS.rows, `Un tableau compte au plus ${NATIVE_LIMITS.rows} lignes.`),
+  }),
+]);
+export type NativeEditBlock = z.infer<typeof nativeEditBlockSchema>;
 const pathParam = z.string().min(1).max(4096);
 /**
  * Nom d'emplacement : même grammaire que `SLOT_NAME_PATTERN` de `core/documents/wordml.ts` (un essai les compare) — toute lettre
@@ -688,7 +1061,11 @@ const recordedTemplateVersionSchema = z
 
 export const documentsParams = {
   /** Données disponibles pour un type de document (version de méthode : dernière publiée par défaut). */
-  'documents.sources': z.strictObject({ methodKey: z.string().min(1), methodVersion: z.string().min(1).optional(), typeKey: z.string().min(1) }),
+  'documents.sources': z.union([
+    z.strictObject({ methodKey: z.string().min(1), methodVersion: z.string().min(1).optional(), typeKey: z.string().min(1) }),
+    /** CR-MODELE (point 3) : catalogue d'un modèle de compte rendu ; avec `meetingId`, sections et champs de cette réunion (lue sous le compte de l'appel). */
+    z.strictObject({ usage: z.literal('minutes'), meetingId: idSchema.optional() }),
+  ]),
 
   'documents.listTemplates': z
     .strictObject({
@@ -876,6 +1253,100 @@ export const documentsParams = {
    */
   'documents.readDiagram': z.strictObject({ documentId: idSchema, versionId: idSchema.optional() }),
   /**
+   * D-288 (Doc-A, ajout) — **lit en blocs** une version d'un document Word (`.docx`, la dernière par défaut) pour la modifier dans
+   * Project OS : titre, intertitres, champs « libellé : valeur », paragraphes, tableaux (le sous-ensemble écrit par la bibliothèque
+   * générique). Tout autre contenu est un bloc `locked` avec son motif. Fichier contrôlé par son empreinte, borné
+   * (`NATIVE_LIMITS.fileBytes`) ; un fichier d'un autre format, trop gros ou illisible rend `editable: false` avec la raison (jamais
+   * un refus pour un document lisible : la page le montre). Lecture seule, non captée.
+   * D-288 (Doc-G, ajout) — une présentation `.pptx` ou un classeur `.xlsx` sans macros se lit aussi : `blocks` vide, `slides` ou
+   * `sheets`, et `losses` (pertes dites avant toute saisie). Fichier avec macros, modèle, trop gros ou illisible : `editable: false`
+   * avec le motif. La réponse d'un document Word ne change pas.
+   * D-288 (Doc-I, ajout) — document Word : `comments`, `revisions` (et `reviewOmitted`), `header`, `footer`, présents seulement si le
+   * fichier en porte ; lus sans rien écrire. Partie des commentaires, de l'en-tête ou du pied illisible : `editable: false` avec le motif.
+   */
+  'documents.readNative': z.strictObject({ documentId: idSchema, versionId: idSchema.optional() }),
+  /**
+   * D-288 (Doc-F, ajout) — **relevé de préservation** d'une version d'un DOCX, XLSX ou PPTX : partie par partie du paquet (texte,
+   * styles, en-têtes et pieds, commentaires, médias, propriétés, structure), « identique », « modifiée », « ajoutée » ou « retirée »
+   * depuis la version précédente. Octets des deux versions relus et contrôlés (empreinte) ; lecture bornée (`PACKAGE_DIFF_LIMITS`) :
+   * un paquet hors bornes ou illisible rend `available: false` avec le motif. Aucun contenu rendu, rien n'est écrit. Rend aussi le
+   * fichier d'origine gardé de la version (`original`). Lecture seule, non captée.
+   */
+  'documents.versionChanges': z.strictObject({ documentId: idSchema, versionId: idSchema }),
+  /**
+   * D-288 (Doc-F, ajout) — **exporte à l'identique le fichier d'origine** d'une version importée par conversion (`.doc`, `.xls`,
+   * `.ppt`…, D-305) : octets relus et comparés à l'empreinte gardée à l'import. Destination : mêmes refus que
+   * `documents.exportNative` (jamais dans l'espace, remplacement seulement confirmé par `overwrite`, venu de `shell.chooseSaveTarget`) ;
+   * elle doit porter l'extension du fichier d'origine. Version sans original : `NOT_FOUND`. Lecture seule, non rejouée, non captée.
+   */
+  'documents.exportOriginal': z.strictObject({ documentId: idSchema, versionId: idSchema, targetPath: pathParam, overwrite: z.boolean().optional() }),
+  /**
+   * D-288 (Doc-A, ajout) — **enregistre une nouvelle version** d'un document Word modifié dans Project OS. Modèle de
+   * `documents.saveDiagramVersion` : `baseVersion` (dernière version que l'écran a vue) est **exigée** ; si une version plus récente
+   * existe, rien n'est écrit (`CONFLICT`, `details.latestVersion`). `sourceVersion` (facultatif, défaut `baseVersion`) : version d'où
+   * part le brouillon, à laquelle renvoient les `from` — reprise d'un brouillon refusé : il s'enregistre **après** la version arrivée,
+   * qui reste intacte. Chaque bloc `locked` de la version de départ doit être gardé (`keep`) une fois ; un rang n'est repris qu'une
+   * fois. Le fichier est écrit par le service (paquet de départ, seule la partie principale réécrite ; blocs gardés à l'octet) :
+   * version DOCX immuable, les précédentes restent. Une copie de travail modifiée hors de l'application est d'abord conservée comme
+   * version, comme pour `documents.importVersion`. Se journalise sous `documents.recordVersion` ; Journal : « Version N modifiée
+   * dans Project OS ».
+   */
+  'documents.saveNativeVersion': z.strictObject({
+    documentId: idSchema,
+    baseVersion: z.number({ error: 'La version de départ du document est exigée.' }).int().min(1),
+    sourceVersion: z.number().int().min(1).optional(),
+    blocks: z.array(nativeEditBlockSchema).max(NATIVE_LIMITS.blocks, `Un document compte au plus ${NATIVE_LIMITS.blocks} blocs.`),
+    note: text(2000).optional(),
+    /**
+     * D-288 (Doc-G, ajout) — présentation PowerPoint (`.pptx`) : paragraphes réécrits (partie et rang lus par `readNative`).
+     * `blocks` est alors vide. Un paragraphe verrouillé, inconnu ou visé deux fois : `VALIDATION`, rien d'écrit.
+     */
+    slides: z
+      .array(z.strictObject({ part: z.string().min(1).max(200), paragraph: z.number().int().min(0).max(1_000_000), text: z.string().max(NATIVE_LIMITS.text, `Un paragraphe dépasse ${NATIVE_LIMITS.text.toLocaleString('fr-FR')} caractères.`) }))
+      .max(NATIVE_LIMITS.paragraphs, `Au plus ${NATIVE_LIMITS.paragraphs} paragraphes par enregistrement.`)
+      .optional(),
+    /**
+     * D-288 (b3-editeur, ajout) — présentation PowerPoint (`.pptx`) : **liste finale** des diapositives, chacune nommée par sa
+     * partie lue par `readNative` (`NativeSlide.part`). Une partie absente est retirée, une partie répétée est dupliquée (copie
+     * placée à ce rang, notes comprises) ; appliquée après `slides`. Partie inconnue, liste vide, duplication d'une diapositive
+     * verrouillée (`copyLock`), section coupée, diapositive retirée encore visée par un lien ou paragraphe modifié d'une diapositive
+     * retirée : `VALIDATION`, rien d'écrit.
+     */
+    slideOrder: z.array(z.string().min(1).max(200)).min(1, 'Une présentation garde au moins une diapositive.').max(500, 'Au plus 500 diapositives.').optional(),
+    /**
+     * D-288 (Doc-G, ajout) — classeur Excel (`.xlsx`) : valeurs de cellules (feuille, référence, texte saisi à la française).
+     * `blocks` est alors vide. Une cellule calculée ou verrouillée : `VALIDATION`, rien d'écrit.
+     */
+    cells: z
+      .array(z.strictObject({ sheet: z.string().min(1).max(100), ref: z.string().regex(/^[A-Z]{1,3}[1-9]\d{0,6}$/, 'Référence de cellule illisible.'), value: z.string().max(NATIVE_LIMITS.text, `Une cellule dépasse ${NATIVE_LIMITS.text.toLocaleString('fr-FR')} caractères.`) }))
+      .max(NATIVE_LIMITS.cells, `Au plus ${NATIVE_LIMITS.cells.toLocaleString('fr-FR')} cellules par enregistrement.`)
+      .optional(),
+    /**
+     * D-288 (doc-h2, ajout) — fusion de deux versions **déjà enregistrées** (document Word seulement) : la version de départ
+     * (`sourceVersion`, gardée à l'octet) et la version `other`, comparées depuis leur version commune `common`. Provenance gardée
+     * avec la nouvelle version (`DocumentVersion.merged`) et note « Fusion dans Project OS des versions A et B (version commune
+     * C) ». `other` différente de la version de départ, `common` plus ancienne que les deux, toutes existantes : sinon
+     * `VALIDATION`, rien d'écrit. Le résultat (`blocks`) est calculé à l'écran par `core/documents/native-merge.ts`.
+     */
+    merge: z.strictObject({ other: z.number().int().min(1), common: z.number().int().min(1) }).optional(),
+  }),
+  /**
+   * D-288 (Doc-A, ajout) — **exporte** une version d'un document Word sans programme tiers : `docx`, copie à l'identique du fichier
+   * de la version (empreinte contrôlée) ; `pdf`, imprimé par le port d'impression de l'application depuis ses blocs (refus expliqué si
+   * la version contient un bloc hors du sous-ensemble : « Exporter en PDF… » par le convertisseur reste proposé). Fichier dérivé hors
+   * de l'espace, jamais une nouvelle version ; destination : mêmes refus que `documents.exportPdf` (R-41). Lecture seule, non captée.
+   * D-288 (Doc-C, ajout) — `original` : copie à l'identique d'une version de tout format (octets relus et comparés à l'empreinte,
+   * aucun convertisseur) ; la destination doit porter l'extension du fichier de la version (`VALIDATION` sinon). Seule exception :
+   * une présentation OOXML qui porte des repères invisibles sort sans eux (D-255/D-256, `identical: false`, `markersRemoved: true`).
+   */
+  'documents.exportNative': z.strictObject({
+    documentId: idSchema,
+    versionId: idSchema.optional(),
+    format: z.enum(NATIVE_EXPORT_FORMATS),
+    targetPath: pathParam,
+    overwrite: z.boolean().optional(),
+  }),
+  /**
    * SCHEMAS — **exporte** une version d'un schéma (la dernière par défaut) en SVG, `.vsdx` ou PDF. Le fichier est produit **par le service
    * depuis la version rangée**, relue et validée : rien de ce que l'écran affiche n'est envoyé. SVG : écrivain du noyau. `.vsdx` : écrivain
    * existant, qui recalcule la disposition et ne dessine que des rectangles (positions, losanges, couleurs et couloirs perdus). PDF : port
@@ -1010,7 +1481,15 @@ export const documentsParams = {
    */
   'documents.publishTemplateVersion': z.strictObject({ versionId: idSchema, methodVersion: z.string().min(1).optional() }),
   'documents.discardTemplateDraft': z.strictObject({ versionId: idSchema }),
-  'documents.previewTemplate': z.strictObject({ versionId: idSchema, projectId: idSchema.optional() }),
+  /**
+   * Aperçu : exemple, projet (`projectId`) ou, pour un modèle de compte rendu (CR-MODELE, point 5), réunion (`meetingId`, lue
+   * sous le compte de l'appel) et version **publiée** de son compte rendu (`minutesVersion`, la dernière par défaut) ;
+   * `meetingId` et `projectId` s'excluent, `minutesVersion` exige `meetingId`.
+   */
+  'documents.previewTemplate': z
+    .strictObject({ versionId: idSchema, projectId: idSchema.optional(), meetingId: idSchema.optional(), minutesVersion: z.number().int().min(1).optional() })
+    .refine((p) => p.projectId === undefined || p.meetingId === undefined, { message: 'Aperçu sur un projet ou sur une réunion, pas les deux.', path: ['meetingId'] })
+    .refine((p) => p.minutesVersion === undefined || p.meetingId !== undefined, { message: 'Une version de compte rendu se choisit avec sa réunion.', path: ['minutesVersion'] }),
 
   /**
    * **Méthode interne de rejeu** (DOC-0 : contrat posé, rien n'est encore implémenté) : écrit les lignes d'un document
@@ -1232,6 +1711,17 @@ export interface DocumentsResults extends DocumentsExportsResults {
   'documents.saveDiagramVersion': DocumentDetail;
   /** SCHEMAS : version lue (`version`), dernière version du document (`latestVersion`, à rendre comme `baseVersion`), contenu validé, plan textuel. */
   'documents.readDiagram': { documentId: string; versionId: string; version: number; latestVersion: number; title: string; content: AnyDiagramModel; outline: string };
+  /** D-288 (Doc-A) : version lue en blocs ; le document avec sa nouvelle version ; fichier exporté (`engine` : « Project OS »). */
+  'documents.readNative': NativeDocument;
+  /** D-288 (Doc-F, ajout) : relevé de préservation d'une version ; fichier d'origine écrit (`identical` : toujours vrai). */
+  'documents.versionChanges': VersionChanges;
+  'documents.exportOriginal': { path: string; version: number; fileName: string; sha256: string; size: number; replaced: boolean; identical: true };
+  'documents.saveNativeVersion': DocumentDetail;
+  /**
+   * D-288 (Doc-C, ajout) : `identical` (copies `docx` et `original`) — vrai si les octets écrits sont ceux de la version (empreinte
+   * égale) ; `markersRemoved` — vrai si une présentation est sortie sans ses repères invisibles (seul cas où `identical` est faux).
+   */
+  'documents.exportNative': { path: string; format: NativeExportFormat; version: number; sha256: string; size: number; replaced: boolean; engine: string; identical?: boolean; markersRemoved?: boolean };
   /** SCHEMAS : fichier écrit, format, version exportée, empreinte, taille ; `replaced` : un fichier existant confirmé a été remplacé. */
   'documents.exportDiagram': { path: string; format: DiagramExportFormat; version: number; sha256: string; size: number; replaced: boolean };
   'documents.exportDiagramPng': { path: string; format: 'png'; version: number; width: number; height: number; sha256: string; size: number; replaced: boolean };

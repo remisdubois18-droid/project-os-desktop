@@ -74,9 +74,10 @@ describe('Contrôle d’intégrité : lignes propres au poste d’origine retir�
     expect(ok).toMatchObject({ ok: true, missing: 0, retiredStationEvents: retired, protections: { noUpdate: true, noDelete: true } });
     const text = ok.messages.join(' ');
     expect(text).toContain('Lignes propres au poste d’origine retirées de cette copie (R-35, Q3)');
-    // Rendu épinglé (jeu de départ : trois numéros retirés, n° 16 à 18), sans recalculer la condition du code.
+    // Rendu épinglé (jeu de départ : trois numéros retirés, n° 17 à 19 depuis que l'espace neuf installe une version fournie de plus,
+    // `builtin.phases` 1.4.0, ch-rd-m ; passage de la coordination, CH-342), sans recalculer la condition du code.
     expect(retired).toBe(3);
-    expect(text).toContain('3 numéros (n° 16 à 18), gardés sans contenu');
+    expect(text).toContain('3 numéros (n° 17 à 19), gardés sans contenu');
     expect(text).toContain(`n° ${ranges[0]!.first}`);
     expect(text).not.toMatch(/manquant/);
 

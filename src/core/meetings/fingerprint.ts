@@ -22,6 +22,8 @@ const itemSource = (i: ItemLike) => ({ id: i.id, ref: i.ref, typeKey: i.typeKey,
 export function minutesSourceSnapshot(input: MinutesInput): unknown {
   return {
     ...(input.mode && input.mode !== 'notes' ? { minutesMode: input.mode } : {}),
+    // Mandat D-288, ti-invitation (TI-5) : écrit seulement s'il est vrai (les empreintes des autres réunions ne changent pas).
+    ...(input.withoutSpokenSource ? { withoutSpokenSource: true } : {}),
     ...(input.mode === 'transcription' && input.spoken
       ? {
           spoken: {
@@ -30,6 +32,9 @@ export function minutesSourceSnapshot(input: MinutesInput): unknown {
             version: input.spoken.version,
             textSha256: input.spoken.textSha256,
             marks: sortedBy(input.spoken.marks, (m) => `${m.agendaId}\u0000${m.startMs}`),
+            // Mandat D-288, r2-seance : intervalles non recueillis, écrits seulement s'il y en a (aucun brouillon existant
+            // sans intervalle n'est déclaré périmé).
+            ...(input.spoken.gaps?.length ? { gaps: input.spoken.gaps.map((g) => ({ kind: g.kind, from: g.from, to: g.to, atMs: g.atMs })) } : {}),
           },
         }
       : {}),
@@ -53,10 +58,18 @@ export function minutesSourceSnapshot(input: MinutesInput): unknown {
       resultItemId: p.resultItemId,
     })),
     resultItems: sortedBy([...input.resultItems.values()], (i) => i.id).map(itemSource),
-    sectionItems: sortedBy([...(input.sectionItems ?? new Map<string, ItemLike[]>()).entries()], ([k]) => k).map(([key, items]) => ({
+    // Mandat D-288, suites-cr (D-310 Q8) : une section dont l'état du jour est gardé ne dépend plus de l'état actuel des objets.
+    sectionItems: sortedBy([...(input.sectionItems ?? new Map<string, ItemLike[]>()).entries()].filter(([k]) => !input.dayItems?.has(k)), ([k]) => k).map(([key, items]) => ({
       key,
       items: sortedBy(items, (i) => i.id).map(itemSource),
     })),
+    // Mandat D-288, suites-cr : écrits seulement s'ils existent (les empreintes des autres brouillons ne changent pas).
+    ...(input.dayItems?.size ? { dayItems: sortedBy([...input.dayItems.entries()], ([k]) => k).map(([key, body]) => ({ key, body })) } : {}),
+    // Après la version 1 (état du jour gardé), les levées ne rendent plus le brouillon périmé : une correction se publie sans
+    // régénérer, même si l'élément levé a été renommé depuis.
+    ...(input.lifts?.length && !input.dayItems?.size
+      ? { lifts: sortedBy(input.lifts, (l) => `${l.agendaId}\u0000${l.itemId}`).map((l) => ({ agendaId: l.agendaId, itemId: l.itemId, ref: l.ref, title: l.title, state: l.state, stateLabel: l.stateLabel, typeLabel: l.typeLabel, on: l.on })) }
+      : {}),
   };
 }
 

@@ -1,6 +1,6 @@
 # Formats des suites bureautiques — matrice format × opération × fidélité et plan (R-02)
 
-Tenu par la coordination. Créé le 2026-09-27, mis à jour le 2026-09-28. Sources : `docs/coordination/reponses/REP-20260927-2150-R-02.md`
+Tenu par la coordination. Créé le 2026-09-27, mis à jour le 2026-09-28 et le 2026-12-07 (tranche Doc-E du mandat D-288 : §2 et §3). Sources : `docs/coordination/reponses/REP-20260927-2150-R-02.md`
 (décision), `REP-20260927-2203-R-02.md` (précision des opérations), `REP-20260928-0615-R-20.md` (inventaire confirmé).
 
 ## 1. Besoin confirmé par le propriétaire
@@ -10,6 +10,10 @@ Tenu par la coordination. Créé le 2026-09-27, mis à jour le 2026-09-28. Sourc
 - **Opérations attendues dans Project OS** : **importer, prévisualiser, générer, exporter**.
 - **L'édition directe de ces fichiers dans Project OS n'est pas demandée** par cette réponse. L'ouverture dans
   l'éditeur disponible sur le poste (UC-26) reste le moyen de modifier un fichier.
+  **Révisé le 2026-12-07 (D-288, D-289 Q1 ; consigné le 2026-12-09, D-14)** : les livrables produits par Project OS se
+  modifient en entier dans l'application ; les fichiers reçus, en modifications ciblées (opération « Modifier dans
+  Project OS », §2) ; l'ouverture dans l'éditeur du poste (UC-26) reste proposée. Liste des opérations indispensables :
+  provisoire (Q20).
 - **Matrice explicite** format × opération × fidélité ; **aucun format n'est déclaré couvert sans test**.
 - Les modèles génériques sans appartenance restent possibles (R-16).
 - **Inventaire confirmé le 2026-09-28 (R-20)** : les familles des suites (documents, tableurs, présentations et
@@ -26,6 +30,15 @@ Tenu par la coordination. Créé le 2026-09-27, mis à jour le 2026-09-28. Sourc
 - **Générer** : produire un nouveau fichier depuis un modèle et les données du projet (emplacements).
 - **Exporter** : produire un fichier de ce format depuis des données de Project OS (vue, registre, rapport, compte
   rendu), ou convertir un document de l'espace vers ce format.
+- **Modifier dans Project OS** (ajout du mandat D-288, tranche Doc-E, ligne L2.3-o) : changer le contenu d'une version
+  dans l'application, sans éditeur du poste, et l'enregistrer comme nouvelle version (la précédente reste intacte).
+- **Diffuser** (même ajout) : remettre une version à un destinataire depuis Project OS, sans programme tiers.
+  **Choix de la session, à confirmer (Q7)** : copie à l'identique de la version à l'emplacement choisi ; l'envoi par
+  messagerie n'en fait pas partie (case « partiel »).
+
+Les deux opérations sont ajoutées **après** les quatre premières (colonnes M et D de la matrice) : l'ordre I, P, G, E
+est gardé. Une colonne « versionnable » n'est pas ajoutée : toute version d'un document de l'espace est gardée
+(UC-27), quel que soit son format.
 
 **Fidélité** (pour chaque case) :
 - **F0** : non pris en charge.
@@ -36,12 +49,22 @@ Tenu par la coordination. Créé le 2026-09-27, mis à jour le 2026-09-28. Sourc
   comme dans la suite d'origine (prévisualisation).
 
 **État** : **couvert** seulement si un test automatisé le prouve (fichier de test cité) ; **non testé** si le code
-l'accepte sans test ; **à faire** sinon. L'ouverture réelle dans Word, Excel ou LibreOffice n'est vérifiée pour
-aucun format (recette Windows, R-10).
+l'accepte sans test ; **à faire** sinon ; **écart bloquant** pour une **opération indispensable** que son module ne
+déclare pas (aucune voie dans Project OS : le geste passe encore par l'éditeur du poste). L'ouverture réelle dans Word,
+Excel ou LibreOffice n'est vérifiée pour aucun format (recette Windows, R-10).
+
+**Opérations indispensables** (liste provisoire, choix de la session Doc-E à confirmer avec la DSI, Q20) : modifier
+dans Project OS et diffuser un document Word (`.docx`), un classeur Excel (`.xlsx`) et une présentation PowerPoint
+(`.pptx`) ; diffuser un PDF. Elles sont portées par l'inventaire (`src/core/formats/inventory.ts`, champ `essential`) ;
+une opération indispensable sans cible ou déclarée « non testée » est une incohérence signalée par le test de la
+matrice. Au 2026-12-07, après la tranche Doc-G du mandat D-288 : aucun écart bloquant (modifier un classeur Excel et une
+présentation PowerPoint reçus : partiel F2, édition ciblée décidée par D-289).
 
 ## 3. Matrice au 2026-09-27, reportée au 2026-09-28
 
-Abréviations : I = importer, P = prévisualiser, G = générer, E = exporter. Cible proposée entre crochets.
+Abréviations : I = importer, P = prévisualiser, G = générer, E = exporter ; M = modifier dans Project OS, D = diffuser
+(colonnes ajoutées par la tranche Doc-E du mandat D-288 : elles figurent seulement dans `docs/formats/MATRICE.md`, les
+tableaux ci-dessous gardent l'état reporté au 2026-09-28). Cible proposée entre crochets.
 
 **La matrice générée par les tests fait foi : `docs/formats/MATRICE.md`** (lots FMT-0 et FMT-1 du chantier L, intégrés
 le 2026-09-28, `20772a3` ; régénération `npm run formats:matrice`, par qui intègre). Chaque case « couverte » y cite les
@@ -49,6 +72,24 @@ tests qui la prouvent. Ce §3 garde l'inventaire confirmé (R-02, R-20 : aucune 
 `formats-matrix.test.ts` le vérifie) et reprend l'état des cases prouvées (report demandé par L-3). Les lignes des
 formats traités hors du module Documents (import, journal, connecteurs) sont déclarées par leur module (règle
 NOUVEAU-KLMN-3 ; écart EC-45 pour l'import et le journal, chantier M pour les connecteurs). **Report L-4 (intégration de L, `04c80c2`)** : les imports `.mpp` (tâches), `.odb`, `.accdb` (tables) et `.vcf` (contacts) sont attribués à « Import de projets (coordination) » et restent « à faire » ; l'aperçu et l'export « XML de projet » d'un `.mpp` restent au module Documents (L) ; une case n'est « couverte » que si un test qui la prouve a réellement réussi (légende de `MATRICE.md`) ; contenu actif ODF détecté sur le XML analysé (relances 1 à 3 de L).
+
+**Report Doc-E (mandat D-288, L2.3-o, 2026-12-07)** : colonnes M et D dans la matrice générée et à l'écran « Formats
+pris en charge ». M : `.docx` **partiel F2** (éditeur par blocs de la tranche Doc-A : titre, intertitres, champs,
+paragraphes et tableaux simples ; le reste verrouillé et gardé à l'identique ; commentaires et révisions : montrés
+verrouillés avec leur motif, ni acceptés ni refusés dans Project OS) ; `.xlsx` et `.pptx` **écart bloquant** ; `.odt` à
+faire ; autres formats sans objet. D : `.docx`, `.xlsx`, `.pptx`, `.pdf`, `.odt` **partiel F3** (bouton « Exporter une
+copie… » de la version : copie à l'identique de la tranche Doc-C). Preuves : `tests/integration/mandat-doc-e.test.ts`,
+un essai par affirmation du détail de chaque case (relecture de la tranche, réserve R1). Word, Excel et PowerPoint réels sous Windows non qualifiés (Q12).
+
+**Report Doc-G (mandat D-288, L2.3-o, 2026-12-07)** : les deux écarts bloquants de Doc-E passent à « partiel ». M : `.pptx`
+**partiel F2** (modification ciblée d'une présentation reçue, D-289 Q1 : texte des diapositives, des tableaux et des notes ;
+paragraphes à mise en forme mixte, champs et cellules fusionnées verrouillés et gardés à l'identique ; seules les parties
+touchées réécrites) ; `.xlsx` **partiel F2** (valeurs des cellules sans formule, écrites par l'écrivain des connecteurs ;
+cellules calculées, fusionnées, d'en-tête de tableau et texte enrichi verrouillés ; recalcul demandé à l'ouverture). Un
+`.pptm`, un `.xlsm`, un modèle ou un fichier de plus de 16 Mio ne se modifie pas ici (motif dit). Preuves :
+`tests/integration/mandat-doc-g-edition.test.ts` (marques `formats:pptx:edit`, `formats:xlsx:edit`) ; pannes et accès
+limité : `tests/integration/mandat-doc-g-pannes.test.ts`. Aucun écart bloquant ne reste. PowerPoint et Excel réels sous
+Windows non qualifiés (Q12).
 
 **Report L-8 (intégration de la mission 3 de L, 2026-09-29)** : ODF à plat (`.fodt`, `.fods`, `.fodp`) et variantes
 à macros (`.docm`, `.dotm`, `.xlsm`, `.xltm`, `.pptm`, `.potm`) couverts par le module Documents (macros jamais

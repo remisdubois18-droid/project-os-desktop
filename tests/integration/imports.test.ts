@@ -556,7 +556,7 @@ describe('documents existants', () => {
         { fileName: 'vide.txt', outcome: 'skipped', message: 'Fichier vide : non importé.' },
       ],
     });
-    expect(lot).toMatchObject({ kind: 'documents', fileName: 'documents', counts: { created: 1, skipped: 1 }, revertible: { ok: false } });
+    expect(lot).toMatchObject({ kind: 'documents', fileName: 'documents', counts: { created: 1, skipped: 1 }, revertible: { ok: true } });
     expect(lot.rows[0]).toMatchObject({ outcome: 'created', ref: doc.item.ref });
     expect(lot.id).toBe(scan.batchId);
     expect((await app.call('items.get', { id: doc.item.id })).origin).toMatchObject({ kind: 'import', importId: lot.id });

@@ -158,3 +158,80 @@ test('accord par assistant : cases non cochées, refus sans case, « Projet » s
     await server.close();
   }
 });
+
+/**
+ * AP-FIN-E (Q3 (1), D6) : Marc ajoute « Projet » à la connexion « Mistral » accordée à « Réunion — actions » par
+ * « Modifier l'accord » (mêmes cases, cochées comme l'accord en cours). L'ajout redemande l'accord : tant que Marc ne l'a
+ * pas donné, rien ne change ; puis l'accord nomme les deux, signé de Marc. Un retrait s'applique tout de suite, sans
+ * étape : l'envoi de l'assistant retiré est refusé avant tout réseau.
+ */
+test('« Modifier l’accord » : un ajout redemande l’accord, un retrait est immédiat', async () => {
+  const server = await startSimulatedAssistantServer();
+  const s = sandbox();
+  const { app, page } = await launch(s);
+  try {
+    await page.getByLabel('Nom de l’espace').fill('Espace Marc');
+    await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace Marc'));
+    await page.getByLabel('Votre nom').fill('Marc');
+    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace Marc');
+    const project = await api<{ id: string }>(page, 'projects.create', { name: 'Refonte intranet', methodKey: 'builtin.simple' });
+
+    // Connexion « Mistral » (serveur simulé local, clé au coffre du poste), testée puis accordée à « Réunion — actions ».
+    await api(page, 'vault.create', { password: 'mot-de-passe-coffre-ap-fin-e' });
+    const created = await api<{ id: string }>(page, 'providers.create', { providerId: 'mistral', label: 'Mistral', baseUrl: server.base.openai, model: 'modele-simule-a' });
+    await api(page, 'providers.setKey', { id: created.id, key: 'cle-simulee-ap-fin-e' });
+    await api(page, 'providers.test', { id: created.id });
+    const tested = await api<{ id: string; rev: number }>(page, 'providers.get', { id: created.id });
+    await api(page, 'providers.enable', { id: tested.id, rev: tested.rev, consent: true, assistants: ['meeting-actions'] });
+    const current = async () => (await api<(Cfg & { consent: { by?: string } | null })[]>(page, 'providers.list', {})).find((c) => c.id === created.id)!;
+
+    const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
+    await nav.getByRole('button', { name: 'Fournisseurs', exact: true }).click();
+    const row = page.locator('tr[data-provider-config="Mistral"]');
+    await expect(row).toContainText('Activée');
+    await expect(row.getByRole('button', { name: 'Renouveler l’accord' })).toHaveCount(0);
+
+    // 1. « Modifier l'accord » rouvre les mêmes cases, cochées comme l'accord en cours.
+    await row.getByRole('button', { name: 'Modifier l’accord' }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByRole('checkbox')).toHaveCount(4);
+    await expect(dialog.getByLabel('Réunion — actions', { exact: true })).toBeChecked();
+    await expect(dialog.getByLabel('Projet — questions et point', { exact: true })).not.toBeChecked();
+
+    // 2. Ajouter « Projet » : l'accord est redemandé ; rien n'a changé avant que Marc le donne.
+    await dialog.getByLabel('Projet — questions et point', { exact: true }).check();
+    await dialog.getByRole('button', { name: 'Enregistrer', exact: true }).click();
+    const ask = dialog.getByRole('alert');
+    await expect(ask).toContainText('Vous ajoutez à l’accord');
+    await expect(ask).toContainText('Projet — questions et point');
+    await expect(ask).toContainText('Données envoyées');
+    expect((await current()).consent!.assistants).toEqual(['meeting-actions']);
+    await shot(page, 'ap-fin-e-01-accord-redemande');
+    await ask.getByRole('button', { name: 'Je donne mon accord pour cet ajout' }).click();
+    await expect(dialog).toHaveCount(0);
+    const added = await current();
+    expect(added.enabled).toBe(true);
+    expect(added.consent!.assistants).toEqual(['meeting-actions', 'project']);
+    expect(added.consent!.kinds).toEqual(expect.arrayContaining(['meeting.text', 'project.items']));
+    expect(added.consent!.by).toBe('Marc');
+
+    // 3. Retirer « Réunion — actions » : immédiat, sans étape ; l'envoi de cet assistant est refusé avant tout réseau.
+    await row.getByRole('button', { name: 'Modifier l’accord' }).click();
+    await expect(dialog.getByLabel('Projet — questions et point', { exact: true })).toBeChecked();
+    await dialog.getByLabel('Réunion — actions', { exact: true }).uncheck();
+    await dialog.getByRole('button', { name: 'Enregistrer', exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    const removed = await current();
+    expect(removed.enabled).toBe(true);
+    expect(removed.consent!.assistants).toEqual(['project']);
+    expect(removed.consent!.kinds).not.toContain('meeting.text');
+    const before = server.requests.length;
+    await expect(api(page, 'providers.preview', { configId: created.id, projectId: project.id, assistant: 'meeting-actions', targetTypeKey: 'action', text: 'Alice envoie le compte rendu.' })).rejects.toThrow(/ne couvre pas cette demande : rien n’a été envoyé/);
+    expect(server.requests.length).toBe(before);
+    await shot(page, 'ap-fin-e-02-retrait-immediat');
+  } finally {
+    await app.close();
+    await server.close();
+  }
+});

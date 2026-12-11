@@ -20,6 +20,8 @@ import { COLUMN_ARCHIVED_MESSAGE, COLUMN_UNKNOWN_MESSAGE, intakeColumnId, valida
 import { columnSortedSummary, type SortCriterion } from '../../../core/domain/board-sort';
 import type { WorkspaceSession } from '../../workspace/session';
 import { decidedForCaller, designatedObject } from '../core/proposals';
+import { effectivePlacement } from '../../../core/domain/board-status';
+import { statusLayout } from './status-choice';
 
 interface ColumnRow {
   id: string;
@@ -93,10 +95,12 @@ export class BoardSortCopyService {
     const intake = intakeColumnId(columns, this.archivedColumns(b), chosen);
     const placed = new Map(this.s.db.all<{ item_id: string; column_id: string }>('SELECT item_id, column_id FROM board_placements WHERE project_id = ? AND view_key = ?', b.project.id, b.view.key).map((r) => [r.item_id, r.column_id]));
     const gone = new Set(this.s.db.all<{ item_id: string }>('SELECT item_id FROM board_archived_cards WHERE project_id = ?', b.project.id).map((r) => r.item_id));
+    // l3-6 (D-293) : en mode « Oui », la colonne affichée suit la règle unique du noyau (la même que l'écran) ; sinon le rangement brut.
+    const layout = statusLayout(this.s, b.project, b.view, b.def);
     const out = new Set<string>();
-    for (const i of this.s.db.all<{ id: string; type_key: string }>('SELECT id, type_key FROM items WHERE project_id = ? AND deleted_at IS NULL', b.project.id)) {
+    for (const i of this.s.db.all<{ id: string; type_key: string; state: string | null }>('SELECT id, type_key, state FROM items WHERE project_id = ? AND deleted_at IS NULL', b.project.id)) {
       if (!b.view.typeKeys.includes(i.type_key) || gone.has(i.id)) continue;
-      const at = placed.get(i.id);
+      const at = effectivePlacement({ ...layout, raw: placed.get(i.id), state: i.state });
       if ((at !== undefined && known.has(at) ? at : intake) === columnId) out.add(i.id);
     }
     return out;

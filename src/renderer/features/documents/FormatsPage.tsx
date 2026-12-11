@@ -8,7 +8,7 @@
  * bloc replié « Détails techniques » par famille.
  */
 import { useMemo, useState } from 'react';
-import { buildMatrix, cellLabel, cellShortLabel, type CellState, type MatrixCell, type MatrixRow } from '../../../core/formats/matrix';
+import { buildMatrix, cellLabel, cellShortLabel, essentialCells, type CellState, type MatrixCell, type MatrixRow } from '../../../core/formats/matrix';
 import { FAMILY_LABELS, FIDELITY_LABELS, FORMAT_FAMILIES, FORMAT_MODULES, FORMAT_OPERATIONS, OPERATION_LABELS, type Fidelity, type FormatFamily } from '../../../core/formats/types';
 import { plural } from '../../components/text';
 import { Badge, ErrorBanner, FormField, Spinner } from '../../components/ui';
@@ -22,6 +22,8 @@ const TONES: Record<CellState, string> = {
   partial: 'warning',
   untested: 'warning',
   todo: 'neutral',
+  // Opération indispensable sans voie dans Project OS (tranche Doc-E, L2.3-o).
+  blocking: 'danger',
   undeclared: 'info',
   na: 'neutral',
 };
@@ -77,6 +79,8 @@ export function FormatsPage() {
   const shown = rows.filter((r) => (family === 'all' || r.format.family === family) && (state === 'all' || (state === 'covered' ? covers(r) : !covers(r))));
   // Formats distincts (un format peut avoir une ligne par module) ayant au moins une opération couverte (MC73-L-1).
   const coveredFormats = new Set(rows.filter(covers).map((r) => r.format.key)).size;
+  // Écarts bloquants : opérations indispensables sans voie dans Project OS (même calcul que MATRICE.md).
+  const blocking = essentialCells(rows).filter((e) => e.cell.state === 'blocking');
 
   return (
     <div className="page documents-formats">
@@ -84,10 +88,11 @@ export function FormatsPage() {
         <div>
           <h1>Formats pris en charge</h1>
           <p className="muted">
-            Pour chaque format : ce que Project OS sait faire (importer, prévisualiser, générer, exporter) et avec quelle fidélité. Un format
-            n’est indiqué « pris en charge » que si un test automatisé le prouve. Les autres restent visibles : « à faire » ou « non
-            déclaré ». La modification d’un fichier se fait dans l’éditeur de votre poste. L’ouverture réelle dans Word, Excel ou
-            LibreOffice reste à vérifier en recette.
+            Pour chaque format : ce que Project OS sait faire (importer, prévisualiser, générer, exporter, modifier dans Project OS,
+            diffuser) et avec quelle fidélité. Un format n’est indiqué « pris en charge » que si un test automatisé le prouve. Les
+            autres restent visibles : « à faire » ou « non déclaré ». Une opération indispensable que Project OS ne sait pas encore
+            faire est marquée « écart bloquant » : pour elle, il faut encore ouvrir le fichier dans l’éditeur de votre poste.
+            L’ouverture réelle dans Word, Excel ou LibreOffice reste à vérifier en recette.
           </p>
         </div>
       </header>
@@ -96,6 +101,11 @@ export function FormatsPage() {
       <div className="documents-block">
         <p className="small" data-formats-summary>
           {plural(coveredFormats, 'format pris en charge', 'formats pris en charge', 'Aucun format pris en charge')}.
+        </p>
+        <p className="small" data-formats-blocking={blocking.length}>
+          {blocking.length === 0
+            ? 'Aucun écart bloquant parmi les opérations indispensables.'
+            : `${plural(blocking.length, 'écart bloquant', 'écarts bloquants')} parmi les opérations indispensables : ${blocking.map((e) => `${e.row.format.label} (${OPERATION_LABELS[e.operation]})`).join(', ')}.`}
         </p>
         <div className="documents-inline">
           <FormField label="Famille" htmlFor="formats-family">

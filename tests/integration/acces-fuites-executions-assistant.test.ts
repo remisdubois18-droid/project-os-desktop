@@ -108,9 +108,9 @@ describe('providers.runs : avertissements qui citent une action (défaut majeur 
 
   it('compte qui ne lit pas les propositions créées : ni titre, ni valeur, ni identifiant ; un seul message neutre', async () => {
     const s = await runSetup();
-    // Sonde de départ : la trace cite les deux titres et la valeur d'échéance proposée.
+    // Sonde de départ : les propositions gardent leurs titres ; la trace ne cite plus ni titre ni valeur, dès l'écriture (AP-FIN-C).
     expect(s.ran.proposals.map((p) => p.payload.title)).toEqual(['Action SECRET-IA-UN', 'Action SECRET-IA-DEUX']);
-    expect(leaks(s.individual, ['SECRET-IA-UN', 'SECRET-IA-DEUX', 'pas-une-da'])).toEqual(['SECRET-IA-UN', 'SECRET-IA-DEUX', 'pas-une-da']);
+    expect(leaks(s.individual, ['SECRET-IA-UN', 'SECRET-IA-DEUX', 'pas-une-da'])).toEqual([]);
     const owner = (await s.app.call('access.enableTeam', { confirm: true })).currentAccount!;
     expect(await s.app.call('providers.runs', { projectId: s.alpha.id })).toEqual(s.individual);
     await member(s.app, owner.id, 'Dora', [...GROUPS.map((g) => group(g)), readType('decision')]);
@@ -120,7 +120,8 @@ describe('providers.runs : avertissements qui citent une action (défaut majeur 
       expect(runs).toHaveLength(1);
       const [run] = runs;
       const original = s.individual[0]!;
-      expect(run).toEqual({ ...original, proposalIds: [], warnings: [...original.warnings.filter((w) => !w.startsWith('« ')), NEUTRAL_DETAIL] });
+      // Plus aucun avertissement à retirer, donc plus de message neutre (AP-FIN-C, demande D-C1).
+      expect(run).toEqual({ ...original, proposalIds: [] });
     }
   }, 60_000);
 
@@ -239,7 +240,11 @@ describe('mutations survivantes du cinquième tour (M5, M7, M10)', () => {
     const admin = await app.call('imports.list', { projectId: p.id });
     expect(admin[0]!.revertible).toEqual({ ok: true, reasons: [] });
     await member(app, owner.id, 'Ivo', [group('projects'), group('imports'), group('imports', 'write'), readType('decision'), writeType('decision')]);
-    const seen = await app.call('imports.list', { projectId: p.id });
+    // SEC-4A (Q1 de la coordination, D-267 au plus strict) : Ivo ne lit pas tout le projet, aucun lot ne lui est montré.
+    expect(await app.call('imports.list', { projectId: p.id })).toEqual([]);
+    // Le filtre des motifs reste en place derrière la garde (simulation sur la liste du module) : lot réversible inchangé.
+    const seen = accessService(app.requireSession()).filterResult('imports.list', admin, profileOf(app)) as typeof admin;
+    expect(seen).toEqual(admin);
     expect(seen[0]!.revertible).toEqual({ ok: true, reasons: [] });
     expect(leaks(seen, ['SECRET-HORS-IMPORT'])).toEqual([]);
   }, 60_000);
@@ -274,7 +279,10 @@ describe('mutations survivantes du cinquième tour (M5, M7, M10)', () => {
     await member(app, owner.id, 'Dana', [group('projects'), group('imports'), group('documents'), readObject(lue.item.id)]);
     await expect(app.call('items.get', { id: hidden.item.id })).rejects.toMatchObject({ code: 'FORBIDDEN' });
     const seen = accessService(app.requireSession()).filterResult('imports.recordDocuments', lot, profileOf(app)) as ImportBatchDetail;
-    const detail = await app.call('imports.get', { id: lot.id });
+    // SEC-4A (Q1, D-267) : Dana ne lit pas tout le projet, le lot ne lui est plus montré (réponse d'un identifiant
+    // inconnu) ; la réduction d'`imports.get` est comparée par simulation du filtre sur le même détail du module.
+    await expect(app.call('imports.get', { id: lot.id })).rejects.toMatchObject({ code: 'NOT_FOUND', message: `Lot d’import introuvable : ${lot.id}` });
+    const detail = accessService(app.requireSession()).filterResult('imports.get', lot, profileOf(app)) as ImportBatchDetail;
     // Ligne du document illisible : sans objet, référence, titre ni message (le nom du fichier reste celui du dossier).
     expect(leaks(seen.rows, [hidden.item.id, hidden.item.ref])).toEqual([]);
     expect(seen.rows).toEqual(detail.rows);

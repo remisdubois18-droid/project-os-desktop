@@ -123,11 +123,12 @@ describe('BAO-7 — points d’avancement', () => {
     expect(latest?.context.weather).toBe('⛅ À surveiller (point du 19/11/2026)');
     expect(latest?.context.since).toEqual([`Terminé : ${a1.ref} — Livrer`, `Nouveau : ${added.ref} — Nouvelle`, `Échéance posée : ${a2.ref} — Tester (le 20/12/2026)`]);
     expect(latest?.context.gaps).toBeNull();
-    // Écart à la référence : l'échéance de A-1 change après le point.
+    // Écart à la référence : l'échéance de A-1 change après le point. MANDAT-AUTONOMIE l3-1 (L3.8-b, S07-b ; ajusté par la
+    // coordination, CH-329) : les écarts du point sont figés au jour du point ; le changement d'après n'y apparaît plus.
     const a1now = await app.call('items.get', { id: a1.id });
     await app.call('items.update', { id: a1.id, rev: a1now.rev, fields: { echeance: '2026-12-11' } });
     const withGaps = await app.call('report.latest', { projectId: project.id, sections: ['baseline'] });
-    expect(withGaps?.context.gaps).toEqual([`Échéance : ${a1.ref} — Livrer, du 01/12/2026 au 11/12/2026 (+10 jours), référence n° 1`, `Échéance : ${a2.ref} — Tester, posée au 20/12/2026 (aucune date à la référence), référence n° 1`]);
+    expect(withGaps?.context.gaps).toEqual([`Échéance : ${a2.ref} — Tester, posée au 20/12/2026 (aucune date à la référence), référence n° 1`]);
     expect(first.id).not.toBe(second.id);
   });
 });

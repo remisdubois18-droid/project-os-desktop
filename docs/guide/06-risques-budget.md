@@ -46,6 +46,16 @@ RAID.
   **criticité** et le **niveau** sont ceux de l’onglet « Risques ». Un compte qui ne peut pas lire le registre des risques
   voit les risques sans criticité ni niveau, avec une phrase qui le dit.
 
+**Traitement.** La colonne **Traitement** relie risques, actions et problèmes : pour un risque, ses actions et ses
+problèmes reliés ; pour une action, le risque qu’elle traite ; pour un problème, le risque d’origine. **Créer une action
+de traitement** crée une action reliée au risque, avec son titre et ses mesures repris dans la description (la personne
+en charge et l’échéance se choisissent dans la fiche). **Le risque s’est réalisé** crée un problème relié, avec le titre,
+la description et les mesures du risque ; le risque garde son état : passez-le vous-même à l’état voulu (la page le
+rappelle). **Annuler** met l’élément créé à la corbeille et retire le lien, sauf s’il a été modifié depuis ; si le lien
+n’a pas pu être posé, **Relier à nouveau** le pose sans recréer l’élément. Ces boutons n’apparaissent que si votre compte
+peut créer des éléments et des liens, sur un projet qui n’est ni clôturé ni archivé ; un compte qui ne lit pas les liens
+voit une phrase à la place de la colonne.
+
 **Problèmes.** Une méthode n’a pas de type « problème » d’office. Dans le Studio, onglet **Types d’éléments**, le cadre
 **Module RAID** permet :
 
@@ -103,6 +113,12 @@ Onglet **Budget** : **Nouvel élément : Ligne budgétaire** (objet de la dépen
 payé). L’onglet affiche les totaux avec **leur règle de calcul**, les écarts, les alertes (dépassement, seuil
 d’alerte de la méthode, enveloppe de la fiche projet, **dépassement du payé au-delà du commandé** tant qu’il n’est pas
 traité) et les ventilations. Une ligne annulée est exclue des totaux, et c’est écrit.
+
+Pour retrouver **pourquoi** le budget a bougé, l’onglet **Impacts et fins réelles** montre le bloc **Écarts au budget et décisions** :
+montants de la première référence et d’aujourd’hui, part due aux décisions posées depuis (hausses approuvées reportées, prévus baissés par
+une économie), et chaque demande approuvée avec l’effet posé : une économie approuvée reste « à constater plus tard » tant qu’aucun effet
+n’est choisi ; libérée, elle a baissé l’enveloppe, et le prévu d’une ligne si la case a été cochée ; réaffectée, elle a déplacé du prévu
+d’une ligne vers une autre, sans changer le total (sans le droit de lire tout le budget, aucun montant n’est montré).
 
 ![Budget](images/e03-budget.webp)
 
@@ -838,8 +854,8 @@ qui saisit pour les autres sans lire les ressources du projet, « par personne �
 compte son **reste à faire** à la place de sa charge entière : 10 jours prévus et 4 jours passés comptent pour 6 jours. Ce reste est réparti à
 partir d’aujourd’hui, ce jour compris, jusqu’à la fin de l’élément (un début à venir est gardé) : le travail du jour compte au jour même. Il est réparti selon les parts des personnes affectées : 6 jours restants, à 60 % et
 40 %, donnent 3,6 jours et 2,4 jours. Un élément sans aucun temps compte pour sa charge entière, qui est son reste. Un élément **en retard** (sa
-fin, ou sa seule date, est avant aujourd’hui ; une fin aujourd’hui reste planifiée aujourd’hui) qui garde un reste est compté dans « Charge non planifiée » : son reste n’est reporté sur aucune date, et une
-phrase de l’onglet le dit. C’est vrai aussi d’un élément en retard **sans aucun temps** : sa charge entière est « non planifiée », et il figure
+fin, ou sa seule date, est avant aujourd’hui ; une fin aujourd’hui reste planifiée aujourd’hui) qui garde un reste est compté « non planifié » : son reste n’est reporté sur aucune date, et une
+phrase de l’onglet le dit. Il est listé à part, sous **« En retard, à replanifier »**, dont chaque ligne ouvre l’onglet « Temps », section « À replanifier » ; la charge sans date reste sous « Charge non planifiée (sans date) », et la colonne « Non planifiée » dit « dont … en retard » pour chaque personne (la fiche ressource dit aussi ce reste en retard). Chaque élément en retard est marqué par la charge du projet elle-même : l’onglet ne lit jamais la charge partagée du portefeuille, et un compte qui ne lit que ce projet, ou qu’une partie de ses éléments, voit la même séparation sur les éléments qu’il lit. Si ces marques ne redonnent pas la part en retard dite pour chaque personne, l’écran montre une seule liste « Charge non planifiée (en retard ou sans date) » qui dit la part en retard, sans distinguer les éléments. C’est vrai aussi d’un élément en retard **sans aucun temps** : sa charge entière est « non planifiée », et il figure
 dans la section « À replanifier » de l’onglet « Temps » (les deux listent les mêmes éléments). Un reste nul ne compte plus. Un compte qui ne lit qu’une partie des éléments voit la même règle, sur les seuls éléments
 qu’il lit. L’onglet « Charge » montre le travail qui **reste à faire** : un élément terminé n’y compte **jamais**, ni un élément annulé, même si la
 méthode coche « compter les terminés » ; cette case n’a plus d’effet sur l’onglet « Charge », ni sur la charge partagée du portefeuille.
@@ -916,8 +932,7 @@ Ce que le bloc ne fait pas, et ses limites :
 Limites : les temps sont **gardés sur ce poste** et ne sont pas encore copiés sur les autres postes de l’équipe — la charge d’un projet peut donc
 différer d’un poste à l’autre tant que les temps n’y sont pas les mêmes ; la **charge partagée du portefeuille** applique la même règle du retard
 (un élément ouvert dont la fin est passée y est « non planifié », comme dans l’onglet « Charge »), et elle reprend les temps et les restes à faire (voir
-« Charge partagée du portefeuille » ci-dessus) ; le bloc « Charge non planifiée » de l’onglet « Charge » garde son titre « éléments sans date » même quand il porte
-le reste d’un élément en retard ; le Studio propose encore la case « compter les terminés », qui n’a plus d’effet ni sur la charge ni sur le coût ; la **charge totale par personne** de l’onglet « Ressources » compte, elle, les éléments **terminés**
+« Charge partagée du portefeuille » ci-dessus) ; le Studio propose encore la case « compter les terminés », qui n’a plus d’effet ni sur la charge ni sur le coût ; la **charge totale par personne** de l’onglet « Ressources » compte, elle, les éléments **terminés**
 (c’est la charge totale), alors que l’onglet « Charge » montre le reste à faire, terminés exclus : les deux chiffres diffèrent donc d’autant ; la feuille de temps commune à tous les projets est celle de « Mon travail », pour ses propres temps seulement (voir ci-dessus) ; il n’y a pas
 d’export des temps ; après la fusion confirmée de deux personnes de la liste, les temps de la personne absorbée **suivent la personne gardée** (même élément et même
 jour : additionnés ; ni la date ni l’auteur de la saisie ne changent ; un visa dont la période reçoit ainsi des temps est levé, sans ligne au Journal),
@@ -1094,8 +1109,15 @@ copie n’en ont pas besoin).
   **recommandation**), une **matrice de décision du projet citée** (facultative, choisie dans la liste des matrices du projet) et le calcul du
   **retour sur investissement**. Le dossier ne décrit pas le besoin détaillé : celui-ci reste dans la Note de cadrage.
   - **Montants tapés** : la devise (une seule, jamais convertie ; « € » proposé), l’investissement de départ, puis les gains et les coûts de
-    chaque année (« Ajouter une année » ; la durée est le nombre d’années). **Rien n’est repris du budget** du projet : le dossier se lit sans le
-    droit « Lire le budget », et ne contient que ce qui y a été tapé.
+    chaque année (« Ajouter une année » ; la durée est le nombre d’années). **Rien n’est repris du budget** dans ces montants : sans
+    rapprochement figé, le dossier ne contient que ce qui y a été tapé.
+  - **Rapprochement avec le budget** (facultatif, seulement sur un poste en mode individuel qui lit le budget) : « Rapprocher du budget » montre
+    à côté des hypothèses tapées le prévu, l’enveloppe, l’engagé, le réalisé et le coût final estimé du jour, avec l’écart à l’investissement ;
+    « Figer ce rapprochement » en garde dans le dossier, et donc dans l’historique du projet, une copie datée et signée (à enregistrer), sans
+    jamais remplacer les montants tapés. Sur ce poste en mode individuel, le PDF du dossier imprime aussi le rapprochement figé, avec ses montants du jour
+    où il a été figé (jamais ceux du budget d’aujourd’hui). En équipe, il n’est pas offert, et l’écran comme le PDF n’en montrent que la date et
+    l’auteur, même à un compte qui lit tout le budget : ses montants ne sont pas encore réservés par Project OS aux comptes qui lisent tout le
+    budget.
   - Le résultat est calculé sur le poste à chaque lecture, avec ces définitions (écrites aussi à l’écran et dans le PDF) :
     - **gain net** = somme des gains − somme des coûts − investissement de départ ;
     - **retour en pour cent** = gain net ÷ (investissement + somme des coûts) ; « sans objet » si ce total est nul ;
@@ -1153,6 +1175,6 @@ noms des autres » remplace les noms des autres comptes, y compris dans le texte
 
 Limites : l’historique du projet nomme ces événements par leur code (`analysis.created`…), avec un résumé lisible (« Analyse SWOT créée ») ; le
 graphique de Pareto est en pour cent seulement (les nombres, avec leur unité, sont dans le tableau : le graphique commun n’a qu’un axe) ; le dessin de l’Ishikawa relie chaque famille directement à l’effet (pas d’arête centrale au trait près) ; le
-dossier d’opportunité ne reprend aucun montant du budget (tout est tapé) ; ses textes, comme ceux des autres analyses, sont gardés dans
+dossier d’opportunité ne reprend aucun montant du budget (tout est tapé ; un rapprochement figé en garde une copie à part) ; ses textes, comme ceux des autres analyses, sont gardés dans
 l’historique du projet à chaque modification ; la limite de l’archivage refusé (ci-dessus) vaut aussi pour un dossier ; le PDF du dossier n’a pas
 de graphique.

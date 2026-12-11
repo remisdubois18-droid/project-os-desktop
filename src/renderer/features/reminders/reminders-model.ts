@@ -5,6 +5,7 @@
 import type { ReminderGroupKey, ReminderLine, Reminders } from '../../../core/reminders/compute';
 import { plural } from '../../components/text';
 import type { Route } from '../../shell/navigation';
+import { lineDueLabel } from '../../../core/reminders/due-label';
 
 export const REMINDERS_EMPTY = 'Rien à signaler aujourd’hui.';
 export const SETTINGS_NOTE = 'Les rappels ne s’affichent que lorsque l’application est ouverte. Rien n’est envoyé hors de ce poste.';
@@ -26,30 +27,11 @@ export const GROUP_LABELS: Record<ReminderGroupKey, string> = {
   modules: 'Échéances des modules',
 };
 
-/** Échéance en toutes lettres, en jours du calendrier : « en retard de 3 jours », « aujourd’hui », « demain », « dans 2 jours ». */
-export function dueLabel(days: number | null): string {
-  if (days === null) return 'sans date';
-  if (days < 0) return `en retard de ${plural(-days, 'jour', 'jours')}`;
-  if (days === 0) return 'aujourd’hui';
-  if (days === 1) return 'demain';
-  return `dans ${days} jours`;
-}
-
 /**
- * Échéance en toutes lettres **en jours de travail** (CAL-e, D-132 (1), Q4 (a)) : « en retard » (aucun jour travaillé depuis l'échéance : aucun
- * nombre), « en retard de 3 jours de travail », « aujourd’hui », « demain » (le lendemain civil, s'il est travaillé), « au prochain jour de travail »,
- * « tombe un jour non travaillé », « dans 3 jours de travail » (jours de travail d'aujourd'hui à l'échéance, les deux compris). Une ligne sans compte
- * (jours de travail non lus) garde les jours du calendrier. La date n'est jamais déplacée : elle est dite à côté (`lineMeta`).
+ * Échéance en toutes lettres (jours du calendrier, ou jours de travail d'une ligne) : une seule écriture, dans le noyau
+ * (`src/core/reminders/due-label.ts`, mandat D-288, tranche suites-v2), réexportée ici pour le centre de rappels et ses essais.
  */
-export function lineDueLabel(line: Pick<ReminderLine, 'days' | 'work'>): string {
-  const w = line.work;
-  if (!w || line.days === null) return dueLabel(line.days);
-  if (w.late) return w.count > 0 ? `en retard de ${plural(w.count, 'jour de travail', 'jours de travail')}` : 'en retard';
-  if (line.days === 0) return 'aujourd’hui';
-  if (w.off) return 'tombe un jour non travaillé';
-  if (w.next) return w.tomorrow ? 'demain' : 'au prochain jour de travail';
-  return `dans ${plural(w.count, 'jour de travail', 'jours de travail')}`;
-}
+export { dueLabel, lineDueLabel } from '../../../core/reminders/due-label';
 
 const UTC = (iso: string) => new Date(`${iso}T00:00:00Z`);
 

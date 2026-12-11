@@ -414,3 +414,16 @@ export const STANDARD_COMMUNICATIONS: readonly StandardCommunication[] = [
 export function standardCommunication(key: string): StandardCommunication | undefined {
   return STANDARD_COMMUNICATIONS.find((s) => s.key === key);
 }
+
+/** Clé du standard « Rapport d'avancement ou de comité » (BAO-7), texte des rapports d'un point. */
+export const REPORT_STANDARD_KEY = 'rapport_comite';
+
+/**
+ * Copie du projet du standard « Rapport d'avancement ou de comité » qui fait foi : non archivée ; s'il y en a plusieurs, la plus
+ * récemment modifiée (première dans l'ordre de `communications.list`) ; aucune : `null`. **Une seule règle** pour les exports Word et
+ * PDF d'un point (`reportTemplate` du service des points) et pour l'onglet « Communications » ouvert sur un point (tranche l3-1b) :
+ * les deux ne peuvent pas choisir deux copies différentes (mise en commun par la coordination à l'intégration, CH-12).
+ */
+export function reportStandardCopy<T extends { standardKey: string | null; archived: boolean }>(records: readonly T[]): T | null {
+  return records.find((r) => r.standardKey === REPORT_STANDARD_KEY && !r.archived) ?? null;
+}

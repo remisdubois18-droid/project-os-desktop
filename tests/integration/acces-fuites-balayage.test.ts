@@ -211,7 +211,16 @@ describe('imports.get : lignes d’objets illisibles', () => {
     expect(await get()).toEqual(individual);
     await member(app, owner.id, 'Ivo', [group('projects'), group('imports'), readType('decision')]);
     await expect(app.call('items.get', { id: created.itemId! })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    const seen = await get();
+    // SEC-4A (Q1 de la coordination, D-267 au plus strict) : Ivo ne lit pas tout le projet, le lot ne lui est plus
+    // montré (réponse d'un identifiant inconnu, liste vide). Le filtre des lignes reste en place derrière la garde : il
+    // est vérifié ici sur le détail du module (simulation du filtre, comme `documents.syncExternal` au balayage complet).
+    await expect(get()).rejects.toMatchObject({ code: 'NOT_FOUND', message: `Lot d’import introuvable : ${batch.id}` });
+    expect(await app.call('imports.list', { projectId: p.id })).toEqual([]);
+    // Lecture interne du module (service déjà créé par les appels précédents), calculée pour Ivo (motifs d'annulation).
+    const internal = app.requireSession().service('imports', (): { get(id: string): typeof individual } => {
+      throw new Error('service des imports absent');
+    });
+    const seen = accessService(app.requireSession()).filterResult('imports.get', internal.get(batch.id), profileOf(app)) as typeof individual;
     expect(leaks(seen, ['SECRET-IMPORT', created.itemId!])).toEqual([]);
     // Annulation : motifs calculés pour Ivo (il ne peut pas supprimer) ; celui qui cite l'objet illisible (sa référence,
     // le projet et le type) est remplacé par un motif neutre.

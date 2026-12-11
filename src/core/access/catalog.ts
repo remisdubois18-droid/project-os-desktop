@@ -297,12 +297,20 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'backup.inspect': r('Examiner une sauvegarde', 'backup', WS, { sources: ['path'] }),
   'backup.restore': a('Restaurer une sauvegarde', 'backup'),
   'backup.exportData': a('Exporter toutes les données', 'backup'),
+  // Mandat D-288, s36a1 (S36-a, D-302, D-303) : dossier complet d'un projet, portée espace, comme l'export des données.
+  'backup.exportProjectDossier': a('Exporter le dossier d’un projet', 'backup'),
+  // Mandat D-288, s36a2 : ouvrir et vérifier un dossier exporté (fichier hors de l'espace), comme « Examiner une sauvegarde ».
+  'backup.verifyProjectDossier': r('Ouvrir et vérifier un dossier exporté', 'backup', WS, { sources: ['path'] }),
   'backup.scheduleGet': a('Consulter la sauvegarde programmée', 'backup'),
   'backup.freshness': a('Voir la fraîcheur de la dernière sauvegarde', 'backup'),
+  // Mandat D-288, x-b4 (EXT-B4 sans Q9) : lecture seule des pièces du partage ; droit de sauvegarde contrôlé aussi par le gestionnaire.
+  'backup.diagnoseDocuments': a('Rejouer le diagnostic des pièces des documents', 'backup'),
   'backup.scheduleSet': a('Régler la sauvegarde programmée', 'backup'),
   'backup.scheduleClear': a('Désactiver la sauvegarde programmée', 'backup'),
   'backup.scheduleRunNow': a('Lancer la sauvegarde programmée maintenant', 'backup'),
   'backup.listAutomatic': r('Lister les sauvegardes automatiques', 'backup'),
+  // SAV-6b (SAV-FINALISATION, T-B) : lit seulement un chemin du poste (dossier synchronisé ?), comme `workspace.suggestDirectory`.
+  'backup.checkDirectory': always('Signaler un dossier synchronisé', 'backup', POSTE),
   'backup.progress': always('Progression d’une sauvegarde en cours', 'backup', 'Suit une opération déjà autorisée, lancée sur ce poste.'),
   'backup.cancel': always('Annuler une sauvegarde en cours', 'backup', 'Arrête une opération déjà autorisée, lancée sur ce poste.'),
 
@@ -333,6 +341,8 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'meetings.schedule': w('Planifier une réunion', 'meetings', { kind: 'newItem', project: 'projectId', type: 'typeKey', title: 'title', fields: 'fields' }),
   'meetings.setMeetingType': w('Changer le type d’une réunion', 'meetings', item('meetingId')),
   'meetings.updateNotes': w('Modifier les notes d’une réunion', 'meetings', item('meetingId')),
+  // Mandat D-288, r3-avant (RD-1a) : modalité et lien d'accès de la réunion.
+  'meetings.setAccess': w('Changer la modalité et le lien d’accès d’une réunion', 'meetings', item('meetingId')),
   'meetings.preparation': r('Préparer une réunion', 'meetings', item('meetingId')),
   'meetings.addAgendaPoint': w('Ajouter un point à l’ordre du jour', 'meetings', item('meetingId')),
   'meetings.updateAgendaPoint': w('Modifier un point de l’ordre du jour', 'meetings', entity()),
@@ -346,7 +356,7 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   // Réparation propre au poste (REP-20261009-2130) : aucune donnée synchronisée modifiée, écriture pour la permission.
   'meetings.restoreAttachmentFile': w('Rétablir le fichier d’une pièce jointe', 'meetings', entity()),
   // D-42 (SCR-E5b) : dérivation jetable du PDF d'une présentation jointe ; même droit que lire la réunion.
-  'meetings.slideDeck': r('Dériver le PDF d’une présentation jointe', 'meetings', entity()),
+  'meetings.slideDeck': r('Afficher les diapositives d’une pièce jointe (présentation, PDF ou image)', 'meetings', entity()),
   'meetings.checkProposal': r('Contrôler une proposition de réunion', 'meetings', item('meetingId')),
   'meetings.createProposal': w('Créer une proposition depuis une réunion', 'meetings', item('meetingId')),
   'meetings.acceptProposal': w('Accepter une proposition de réunion', 'meetings', entity()),
@@ -355,6 +365,11 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'meetings.setMinutesMode': w('Choisir comment préparer le compte rendu', 'meetings', item('meetingId')),
   'meetings.setSpokenMark': w('Repérer le début d’un point dans l’enregistrement', 'meetings', item('meetingId')),
   'meetings.minutesSource': r('Lire ce qui sert à préparer le compte rendu', 'meetings', item('meetingId')),
+  // Mandat D-288, r2-seance (RD-2c) : journal de séance écrit par la console de la Tenue, propre au poste.
+  'meetings.logSession': w('Noter le passage d’un point ou d’une diapositive pendant la séance', 'meetings', item('meetingId')),
+  // Mandat D-288, r3-avant (RD-2g, D-299) : notes privées de l'animateur, propres au poste, lues à part.
+  'meetings.savePrivateNotes': w('Enregistrer ses notes privées de réunion (sur ce poste)', 'meetings', item('meetingId')),
+  'meetings.privateNotes': r('Lire ses notes privées de réunion (sur ce poste)', 'meetings', item('meetingId')),
   'meetings.saveMinutesDraft': w('Enregistrer le brouillon du compte rendu', 'meetings', item('meetingId')),
   'meetings.publishMinutes': w('Publier le compte rendu', 'meetings', item('meetingId')),
   'meetings.exportMinutes': r('Exporter le compte rendu publié', 'meetings', item('meetingId')),
@@ -447,6 +462,13 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'documents.createDiagram': w('Créer un schéma', 'documents', { kind: 'newItem', project: 'projectId', type: 'typeKey', title: 'title', fields: 'fields' }),
   'documents.saveDiagramVersion': w('Enregistrer une version d’un schéma', 'documents', item('documentId')),
   'documents.readDiagram': r('Lire un schéma', 'documents', item('documentId')),
+  // MANDAT-AUTONOMIE, Doc-A (D-288) : édition native par blocs et export sans programme tiers (passage de la coordination).
+  'documents.readNative': r('Lire un document en blocs, une présentation ou un classeur (édition dans Project OS)', 'documents', item('documentId')),
+  'documents.saveNativeVersion': w('Enregistrer une version modifiée dans Project OS (Word, PowerPoint, Excel)', 'documents', item('documentId')),
+  'documents.exportNative': r('Exporter un document sans programme tiers (copie à l’identique de tout format, ou PDF)', 'documents', item('documentId')),
+  // MANDAT-AUTONOMIE, Doc-F (D-288, relance 1) : relevé de préservation et fichier d'origine gardé (lectures).
+  'documents.versionChanges': r('Voir ce qui a changé d’une version à l’autre (relevé partie par partie)', 'documents', item('documentId')),
+  'documents.exportOriginal': r('Exporter le fichier d’origine d’une version convertie (à l’identique)', 'documents', item('documentId')),
   'documents.listDiagrams': r('Lister les schémas', 'documents', project()),
   'documents.exportDiagram': r('Exporter un schéma (SVG, Visio, PDF)', 'documents', item('documentId')),
   'documents.exportDiagramPng': r('Exporter un schéma en image PNG', 'documents', item('documentId')),
@@ -661,6 +683,7 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'connectors.setSecret': a('Enregistrer le secret d’une connexion (coffre du poste)', 'connectors', entity()),
   'connectors.clearSecret': a('Effacer le secret d’une connexion', 'connectors', entity()),
   'connectors.setPolicy': a('Régler la politique d’une connexion', 'connectors', entity()),
+  'connectors.rekeyLinks': a('Réinitialiser la comparaison d’une connexion', 'connectors', entity()),
   'connectors.testRemote': w('Tester une connexion distante', 'connectors', entity()),
   'connectors.run': w('Exécuter une connexion distante', 'connectors', entity()),
   // Messagerie (M-10, choix prudent de la coordination, réversible) : lister les comptes et les traces d'envoi = lecture ;
@@ -793,6 +816,8 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'recordings.abortCapture': w('Abandonner une capture', 'recordings', moduleEntity('captureId')),
   'recordings.recoverCapture': w('Récupérer une capture interrompue', 'recordings', moduleEntity('captureId')),
   'recordings.captures': r('Lister les captures d’une réunion', 'recordings', item('meetingId')),
+  // Test du micro avant la séance (r3-micro ; D-304) : écriture des enregistrements, comme une capture, sans accord ni écriture.
+  'recordings.testMicrophone': w('Tester le micro avant la séance (rien n’est enregistré)', 'recordings', item('meetingId')),
   'recordings.setRetention': a('Régler la conservation des enregistrements', 'recordings'),
   'recordings.applyRetention': a('Appliquer la conservation des enregistrements', 'recordings'),
   'recordings.setNotice': a('Régler l’avis d’enregistrement', 'recordings'),
@@ -808,6 +833,7 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'recordings.sendAllowed': r('Vérifier l’accord d’envoi d’une transcription', 'recordings', moduleEntity('transcriptId')),
   'recordings.recordConsent': w('Consigner l’accord d’enregistrement', 'recordings', item('meetingId')),
   'recordings.importAudio': w('Importer un enregistrement', 'recordings', item('meetingId'), { sources: ['sourcePath'] }),
+  'recordings.importTranscript': w('Importer une transcription', 'recordings', item('meetingId'), { sources: ['sourcePath'] }),
   'recordings.transcribe': w('Transcrire un enregistrement', 'recordings', moduleEntity('recordingId')),
   'recordings.transcriptionProgress': always('Suivre la transcription en cours', 'recordings', 'Suit (ou arrête) une opération déjà autorisée, lancée par ce compte sur ce poste.'),
   'recordings.cancelTranscription': always('Annuler la transcription en cours', 'recordings', 'Suit (ou arrête) une opération déjà autorisée, lancée par ce compte sur ce poste.', 'write'),
@@ -1053,6 +1079,8 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'board.restoreTemplate': w('Restaurer un modèle de carte archivé', 'items', { kind: 'newItem', project: 'projectId', type: 'typeKey' }),
   // Colonne des cartes nouvelles : un réglage du tableau, comme archiver une colonne (groupe « Projets ») ; la liste des cartes sans rangement est rangée par l'opération.
   'board.setIntakeColumn': w('Choisir la colonne qui reçoit les cartes nouvelles', 'projects', project()),
+  // l3-6 (D-293 Q28) : un réglage du projet, comme la colonne des cartes nouvelles (groupe « Projets ») ; le dépôt lui-même passe par `items.transition`.
+  'board.setStatusChoice': w('Choisir si déplacer une carte change son statut', 'projects', project()),
 
   /* ---------------------------------------------------------------- Étiquettes d'un projet (module `labels`, D2a) */
   // Lire, créer et poser relèvent du groupe « Objets » (le Contributeur crée et pose sans quitter le tableau) ; renommer,
@@ -1232,7 +1260,7 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'report.get': r('Lire un point d’avancement', 'projects', moduleEntity()),
   'report.latest': r('Lire la météo du projet (dernier point d’avancement)', 'projects', project()),
   'report.create': w('Poser la météo du projet (nouveau point d’avancement)', 'projects', project()),
-  'report.update': w('Changer la météo d’un point d’avancement', 'projects', moduleEntity()),
+  'report.update': w('Changer la météo d’un point d’avancement et ses choix du diaporama', 'projects', moduleEntity()),
   'report.remove': w('Supprimer un point d’avancement', 'projects', moduleEntity()),
   'report.record': w('Enregistrer un point d’avancement reçu d’un autre poste (rejeu de la synchronisation)', 'projects', project(), { equivalentTo: 'report.create' }),
   // Fichier écrit hors de l'espace au chemin choisi (R-41) : rien n'est écrit dans l'espace, même droit que la lecture du projet.

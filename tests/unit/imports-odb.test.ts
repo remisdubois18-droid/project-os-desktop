@@ -131,6 +131,16 @@ describe('optional ODB capability', () => {
     const reader = createOdbReader({ platform, architecture: 'x64', runtime: async () => { throw new Error('Must not inspect or start runtime'); } });
     expect(await reader.status()).toMatchObject({ state: 'unsupported', code: 'PLATFORM_UNSUPPORTED', component: null });
   });
+  it.each(['win32', 'darwin'] as const)('tells the person what to do on %s: Calc then XLSX or CSV, no technical key', async (platform) => {
+    const reader = createOdbReader({ platform, architecture: 'x64', runtime: async () => { throw new Error('Must not inspect or start runtime'); } });
+    const { message } = await reader.status();
+    expect(message).toMatch(/^Les bases LibreOffice \(\.odb\) ne sont pas lues sur ce poste/);
+    expect(message).toContain('LibreOffice Base');
+    expect(message).toContain('Calc');
+    expect(message).toContain('XLSX ou CSV');
+    expect(message).not.toMatch(/[A-Z]{2,}_[A-Z_]+|amd64|Debian 13|Bubblewrap/);
+    await expect(reader.read(readFileSync('resources/odb/probes/hsqldb.odb'), {})).rejects.toMatchObject({ message: expect.stringContaining('XLSX ou CSV') });
+  });
   it('reports absent own resources without launching an engine', async () => {
     const reader = createOdbReader({ platform: 'linux', architecture: 'x64', componentDirectory: '/nonexistent-project-os-odb', runtime: async () => { throw new Error('Must not start'); } });
     expect(await reader.status()).toMatchObject({ state: 'missing', code: 'ENGINE_MISSING', component: null });

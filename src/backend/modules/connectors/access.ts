@@ -36,6 +36,7 @@ export const CONNECTION_BY_ID: ReadonlySet<string> = new Set([
   'connectors.setSecret',
   'connectors.clearSecret',
   'connectors.setPolicy',
+  'connectors.rekeyLinks',
   'connectors.testRemote',
   'connectors.run',
 ]);

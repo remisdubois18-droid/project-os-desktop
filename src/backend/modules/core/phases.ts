@@ -9,6 +9,7 @@ import type {
   LeftBehindDecision,
   LeftBehindKind,
   Item,
+  MilestoneApprovalView,
   MilestoneDecision,
   MilestoneDecisionKind,
   PhaseOverview,
@@ -16,13 +17,42 @@ import type {
   PhaseStatus,
   PointOverview,
   Project,
+  ProjectRoleAbsence,
   ProjectRoleView,
 } from '../../../core/contracts/entities';
-import type { MethodDefinition, MilestoneDef } from '../../../core/contracts/method';
+import type { MethodDefinition, MilestoneApproval, MilestoneDef } from '../../../core/contracts/method';
 import { formatDateFr, isIsoDate } from '../../../core/domain/dates';
 import { planPhaseRows } from '../../../core/domain/phase-rows';
 import { interpretMethod, type MethodModel, type PointModel } from '../../../core/domain/method-reader';
-import { currentLeftBehind, deliverablesCheck, effectivePoints, deliverableStatuses, expectedObligationViews, meetingsCheck, meetingStatuses, notApplicableLines, resolveRules, statusesAt, type CheckpointSelector, type LeftBehindEffect, type RuleFieldChange, type RuleResolution, type RuleVersionChange, type UnevaluableRule } from '../../../core/domain/obligations';
+import {
+  currentLeftBehind,
+  dayOfInstant,
+  deliverablesCheck,
+  effectivePoints,
+  deliverableStatuses,
+  evidenceRoleOf,
+  expectedObligationViews,
+  meetingsCheck,
+  meetingStatuses,
+  needsDocumentFacts,
+  needsVisaFacts,
+  notApplicableLines,
+  proofWords,
+  resolveRules,
+  statusesAt,
+  type CheckpointSelector,
+  type DeliverableStatus,
+  type DocumentEvidenceFacts,
+  type EvidenceCircuit,
+  type EvidenceReasons,
+  type EvidenceSources,
+  type LeftBehindEffect,
+  type RuleFieldChange,
+  type RuleResolution,
+  type RuleVersionChange,
+  type UnevaluableRule,
+} from '../../../core/domain/obligations';
+import { historyModuleRuleOf } from '../../../core/access/history-module-rule';
 import { evaluateMilestone, evaluatePoint, missingRequiredPoints, phaseMilestoneLabel, pointState, suggestMilestoneDates, type CheckContext } from '../../../core/domain/phases';
 import type { StepCounting } from '../../../core/domain/step-durations';
 import { logTech, type TechEvent } from '../../app/tech-log';
@@ -31,6 +61,18 @@ import { readCalendarOf } from '../workcal/read';
 import type { WorkspaceSession } from '../../workspace/session';
 import { requireRev } from './errors';
 import { isProjectTrashed, PROJECT_TRASHED_PHRASE } from '../../../core/domain/project-trash';
+import {
+  absenceChangeValue,
+  absenceDatesError,
+  absenceHistoryText,
+  absenceOn,
+  absencePeriodText,
+  absenceState,
+  canonicalAbsences,
+  delegatesAt,
+  plannedDelegateRoles,
+  sameDelegates,
+} from '../../../core/domain/role-absence';
 
 interface PhaseRow {
   project_id: string;
@@ -68,6 +110,34 @@ export function reportUnevaluableRules(projectId: string, ref: string, rules: re
   log({ code: 'RULE_UNEVALUABLE', ref, count: fresh.length });
 }
 
+/**
+ * Ports de lecture de la preuve exigée au jalon (mandat D-288, L2.4-c à L2.4-e) : le noyau ne connaît ni le module Documents ni le
+ * circuit de visa (isolement des modules) ; chacun inscrit ici, au chargement de son service, une fabrique qui rend son lecteur pour
+ * une session. Lecture seule, sans aucun effet sur les modules lus. **Le noyau lit ainsi les pièces et les visas sans les droits du
+ * compte** (comme le reste du contrôle : le drapeau du prérequis est calculé sur tout) ; ce qu'il en dit à un compte suit la lecture
+ * du module Documents par ce compte (`readsPieces`), et ce qu'il garde avec une décision n'en dit rien (voir `documentEvidence`).
+ * Sans lecteur inscrit (module absent) : aucun fait, donc preuve non faite pour un document qui l'exige (repli fermé, qui vaut aussi
+ * à l'écran pour une pièce que le compte ne lit pas) ; un document en « déclaration simple » ne lit rien, comme avant.
+ */
+export interface DocumentEvidenceReader {
+  /** Versions, version courante et version validée de chaque document cité (élément porteur) ; un élément sans pièce gérée : absent. */
+  evidenceFacts(documentIds: readonly string[]): Map<string, Omit<DocumentEvidenceFacts, 'circuits'>>;
+}
+export interface ReviewEvidenceReader {
+  /** Circuits de visa de chaque document cité (tous états), visa en place de chaque relecteur. */
+  evidenceCircuits(documentIds: readonly string[]): Map<string, EvidenceCircuit[]>;
+}
+const evidencePorts: { documents?: (s: WorkspaceSession) => DocumentEvidenceReader; reviews?: (s: WorkspaceSession) => ReviewEvidenceReader } = {};
+export function provideDocumentEvidence(factory: (s: WorkspaceSession) => DocumentEvidenceReader): void {
+  evidencePorts.documents = factory;
+}
+export function provideReviewEvidence(factory: (s: WorkspaceSession) => ReviewEvidenceReader): void {
+  evidencePorts.reviews = factory;
+}
+
+/** Aucune preuve à garder (refus, point pour information). */
+const NO_PROOF = { data: {}, summary: '', record: (): void => undefined };
+
 /** Méthode d'API de chaque changement de statut, pour la décision des écritures de service (revue P31-13). */
 const STATUS_METHODS = { reopened: 'projects.reopen', archived: 'projects.archive', unarchived: 'projects.unarchive' } as const;
 
@@ -84,7 +154,44 @@ interface RoleAssignment {
   accountId: string | null;
   /** Libellé au moment de l'attribution : le rôle reste lisible s'il disparaît d'une version de la méthode. */
   label: string;
+  /**
+   * Absences datées du titulaire (mandat D-288, j4a ; D-297) : gardées quand la personne du rôle change (sans effet tant que leur
+   * titulaire relevé ne tient pas le rôle), retirées par marque (D-64). Absent si le rôle n'en a jamais eu.
+   */
+  absences?: ProjectRoleAbsence[];
 }
+
+/**
+ * Entrée gardée dans la colonne (j4a, relance 1, C4) : un rôle vidé de sa personne garde ses absences (D-64) sous la forme
+ * `{ person: null, accountId: null, label, absences }`. Les lecteurs de l'attribution passent par `assignments` (rôles tenus seulement) :
+ * pour eux, un tel rôle n'est pas attribué, comme avant.
+ */
+type StoredRole = Omit<RoleAssignment, 'person'> & { person: string | null };
+
+/**
+ * Membre `absence` de `phases.assignRole` (contrat) : déclarer, ou retirer. Le relevé vu par l'appelant (`holder`, `delegates`) est
+ * facultatif depuis jalons-suites : envoyé, il est comparé au relevé calculé au poste d'origine.
+ */
+type AbsenceParam =
+  | {
+      from: string;
+      to: string;
+      holder?: { person: string; accountId?: string | null | undefined } | undefined;
+      delegates?: { roleKey: string; label: string; person: string | null; accountId?: string | null | undefined }[] | undefined;
+    }
+  | { withdraw: string };
+
+/** Relevé d'une absence (titulaire, délégataires prévus) : calculé au poste d'origine, porté par l'opération (`absenceRecord`). */
+type AbsenceRecord = Pick<ProjectRoleAbsence, 'holder' | 'delegates'>;
+
+/** Forme fixe d'un relevé (comptes `null` plutôt qu'absents). */
+const recordOf = (r: { holder: { person: string; accountId?: string | null | undefined }; delegates: readonly { roleKey: string; label: string; person: string | null; accountId?: string | null | undefined }[] }): AbsenceRecord => ({
+  holder: { person: r.holder.person, accountId: r.holder.accountId ?? null },
+  delegates: r.delegates.map((d) => ({ roleKey: d.roleKey, label: d.label, person: d.person ?? null, accountId: d.accountId ?? null })),
+});
+
+/** Jalon tel que la garde de l'approbation réservée le lit (définition ou modèle interprété) : décideur, approbation, délégataires. */
+type ApprovalSource = { deciderRole?: string | null | undefined; approval?: MilestoneApproval | undefined; delegateRoles?: readonly string[] | undefined } | null | undefined;
 
 const toDecision = (r: DecisionRow): MilestoneDecision => ({
   id: r.id,
@@ -164,10 +271,11 @@ export class PhaseService {
     return { def, items: this.s.items.list({ projectId: project.id }), projectName: project.name, projectFields: project.fields, phaseKey };
   }
 
-  private checks(project: Project, def: MethodDefinition, milestone: MilestoneDef | undefined, phaseKey: string | null): CheckResult[] {
+  /** `record` : texte gardé avec une décision (raison d'un document manquant sans rien des pièces, `documentEvidence`). */
+  private checks(project: Project, def: MethodDefinition, milestone: MilestoneDef | undefined, phaseKey: string | null, record = false): CheckResult[] {
     const ctx = this.checkContext(project, def, phaseKey);
     // Documents (SM-17) et réunions (SM-20) attendus : un prérequis de plus de chaque sorte à la sortie de l'étape, ou à la clôture quand `phaseKey` vaut null.
-    const lines = [...evaluateMilestone(milestone, ctx), ...this.documentChecks(project, ctx.items, phaseKey === null ? { kind: 'closure' } : { kind: 'exit', phaseKey })];
+    const lines = [...evaluateMilestone(milestone, ctx), ...this.documentChecks(project, ctx.items, phaseKey === null ? { kind: 'closure' } : { kind: 'exit', phaseKey }, record)];
     // Bilan (D-145) : un « non applicable » validé compte comme fait ; la décision en est la preuve, avec la version sous laquelle le projet était géré.
     if (phaseKey === null) {
       const effects = this.leftBehind(project);
@@ -198,20 +306,99 @@ export class PhaseService {
    * Prérequis « Documents obligatoires fournis » (SM-17, D-139 Q-FOURNI) et « Réunions obligatoires tenues » (SM-20) à un point de contrôle. Calculé à chaque lecture depuis le modèle
    * interprété et les éléments du projet : rien n'est stocké. Une méthode sans document ni réunion attendu (toute v1) : aucun prérequis de plus.
    */
-  private documentChecks(project: Project, items: readonly Item[], at: CheckpointSelector): CheckResult[] {
+  private documentChecks(project: Project, items: readonly Item[], at: CheckpointSelector, record = false): CheckResult[] {
+    return this.documentEvidence(project, items, at, record).checks;
+  }
+
+  /**
+   * Prérequis des documents et réunions à un point de contrôle, et les preuves qui y sont faites (mandat D-288, L2.4-d) : pour chaque
+   * document obligatoire fourni au-delà d'une déclaration simple, l'élément et la version qui font preuve, gardés avec la décision.
+   * Raison d'un document manquant (relecture de j2, D-267) : `record` (texte gardé avec une décision, relu plus tard par d'autres
+   * comptes) — la preuve exigée par la méthode seulement ; sinon, pour le compte de l'appel, ce que disent les pièces et les visas s'il
+   * lit le module Documents du projet, et la raison que lui donne l'écran (« pièce non vérifiable… ») s'il ne le lit pas.
+   */
+  private documentEvidence(project: Project, items: readonly Item[], at: CheckpointSelector, record = false): { checks: CheckResult[]; proofs: DeliverableStatus[] } {
     const model = this.s.methods.model(project.methodKey, project.methodVersion);
     const rules = this.ruleResolution(project);
     const checks: CheckResult[] = [];
+    let proofs: DeliverableStatus[] = [];
     if (model.deliverables.length > 0) {
-      const documents = deliverablesCheck(statusesAt(deliverableStatuses(model, items, rules), at));
+      const sources = this.evidenceSources(project, model.deliverables, items);
+      const statuses = statusesAt(deliverableStatuses(model, items, rules, undefined, sources), at);
+      const reasons: EvidenceReasons = !sources ? 'facts' : record ? 'record' : this.readsPieces(project.id) ? 'facts' : 'withoutFacts';
+      const documents = deliverablesCheck(statuses, reasons);
       if (documents) checks.push(documents);
+      proofs = statuses.filter((s) => s.obligation.required && s.evidence.level !== 'state' && s.evidence.proof !== null);
     }
     // Réunions attendues (SM-20, ARB-I-09) : « tenue » seulement ; même point de contrôle, même exception, même historique.
     if (model.expectedMeetings.length > 0) {
       const meetings = meetingsCheck(statusesAt(meetingStatuses(model, items, rules), at));
       if (meetings) checks.push(meetings);
     }
-    return checks;
+    return { checks, proofs };
+  }
+
+  /**
+   * Faits lus pour la preuve (mandat D-288, L2.4) : seulement les porteurs d'un document dont la méthode exige une pièce, une version
+   * ou des visas ; une méthode sans ce réglage (toute version publiée avant) ne lit rien de plus qu'avant. Lecture faite pour tous les
+   * éléments et **sans les droits du compte**, comme le reste du contrôle : le drapeau du prérequis est calculé sur tout. Le texte suit
+   * le lecteur : sans le module Documents, rien des pièces (`readsPieces`, `documentEvidence`) ; sans tous les éléments, recompté par
+   * le service d'accès (couverture déclarée, D-60 (14)).
+   */
+  private evidenceSources(project: Project, deliverables: MethodModel['deliverables'], items: readonly Item[]): EvidenceSources | undefined {
+    const wanted = deliverables.filter(needsDocumentFacts);
+    if (wanted.length === 0) return undefined;
+    const ids = new Set(wanted.map((d) => d.id));
+    const visas = new Set(wanted.filter(needsVisaFacts).map((d) => d.id));
+    const carriers = items.filter((i) => !i.deletedAt && i.methodElement !== undefined && ids.has(i.methodElement));
+    const facts = new Map<string, DocumentEvidenceFacts>();
+    const documents = evidencePorts.documents?.(this.s).evidenceFacts(carriers.map((i) => i.id)) ?? new Map<string, Omit<DocumentEvidenceFacts, 'circuits'>>();
+    const withVisas = carriers.filter((i) => visas.has(i.methodElement!)).map((i) => i.id);
+    const circuits = withVisas.length > 0 ? (evidencePorts.reviews?.(this.s).evidenceCircuits(withVisas) ?? null) : null;
+    for (const [id, f] of documents) facts.set(id, withVisas.includes(id) ? { ...f, ...(circuits ? { circuits: circuits.get(id) ?? [] } : {}) } : f);
+    // Aide unique (j4b) : le rôle de la vue « Rôles du projet », avec les absences datées du titulaire (D-297) ; même construction
+    // qu'à l'écran. Rôle vidé qui garde ses absences : non attribué.
+    const roles = this.roleViews(project.id, this.s.projects.methodOf(project));
+    return { documents: facts, role: (key) => evidenceRoleOf(key, roles) };
+  }
+
+  /**
+   * Le compte de l'appel lit-il le module Documents de ce projet ? Même règle que celle des événements du module dans l'historique
+   * (`historyModuleRuleOf`, inscrite par le module `access` : « Lister les documents » du projet ; poste seul ou espace individuel :
+   * oui). Sans règle inscrite : non (repli fermé). Un compte qui lit les versions et les visas d'un document dans l'historique lit
+   * donc les mêmes faits dans la raison du prérequis, et aucun autre.
+   */
+  private readsPieces(projectId: string): boolean {
+    return historyModuleRuleOf(this.s).readerFor(this.s.actor.id)({ projectId, entityKind: 'document' });
+  }
+
+  /**
+   * Preuves faites à un point de contrôle (L2.4-d). La ligne de la décision dit quel document attendu a fait preuve et par quel
+   * élément (identifiants, lisibles par qui lit l'élément) ; le **numéro de version**, fait du module Documents, est gardé dans une
+   * ligne d'historique à part, du genre `document_proof` (relecture de j2, D-267) : l'historique ne la rend qu'à un compte qui lit
+   * le module Documents du projet (règle des événements de module), jamais à un compte qui ne lit que les éléments. Sa ligne s'affiche
+   * « Preuve « <jalon, point ou clôture> » : Preuve gardée avec la décision : « PV de recette » version 2 » (`ref`, `title`, `summary`).
+   */
+  private proofData(project: Project, items: readonly Item[], at: CheckpointSelector): { data: Record<string, unknown>; summary: string; record: (decisionId: string, title: string) => void } {
+    const { proofs } = this.documentEvidence(project, items, at, true);
+    if (proofs.length === 0) return { data: {}, summary: '', record: () => undefined };
+    const evidence = proofs.map((s) => ({ deliverableId: s.obligation.deliverable.id, label: s.obligation.deliverable.label, level: s.evidence.level, documentId: s.evidence.proof!.itemId }));
+    // Visa par délégation (j4b, D-297) : la note n'est gardée que dans la ligne `document_proof` (faits des visas, D-267), jamais
+    // dans la ligne de décision (`evidence`).
+    const versions = proofs.map((s, i) => ({ ...evidence[i]!, version: s.evidence.proof!.version, ...(s.evidence.notes?.length ? { notes: s.evidence.notes.map((n) => n.text) } : {}) }));
+    return {
+      data: { evidence },
+      summary: ` — preuve : ${proofWords(versions, false)}`,
+      record: (decisionId, title) =>
+        void this.s.record({
+          projectId: project.id,
+          entityKind: 'document_proof',
+          entityId: decisionId,
+          action: 'milestone_proof',
+          changes: [],
+          data: { decisionId, evidence: versions, ref: 'Preuve', title, summary: `Preuve gardée avec la décision : ${proofWords(versions, true)}` },
+        }),
+    };
   }
 
   /** Points de validation d'une étape selon le modèle interprété (SM-14) : jamais la forme stockée. */
@@ -297,10 +484,10 @@ export class PhaseService {
   }
 
   /** Prérequis d'un point (SM-14) et, pour un point « obligatoire », les documents attendus qu'il demande (SM-17) ; un point « pour information » n'arrête rien. */
-  private pointEvaluation(project: Project, point: PointModel, ctx: CheckContext, phaseKey: string): { checks: CheckResult[]; canApprove: boolean } {
+  private pointEvaluation(project: Project, point: PointModel, ctx: CheckContext, phaseKey: string, record = false): { checks: CheckResult[]; canApprove: boolean } {
     const ev = evaluatePoint(point, ctx);
     if (point.level === 'info' || point.id === null) return ev;
-    const documents = this.documentChecks(project, ctx.items, { kind: 'point', phaseKey, pointId: point.id });
+    const documents = this.documentChecks(project, ctx.items, { kind: 'point', phaseKey, pointId: point.id }, record);
     return { checks: [...ev.checks, ...documents], canApprove: ev.canApprove && documents.every((c) => c.ok) };
   }
 
@@ -323,6 +510,7 @@ export class PhaseService {
         decidedAt: last?.decidedAt ?? null,
         checks: ev.checks,
         canApprove: ev.canApprove,
+        ...this.approvalView(project, def, p),
       };
     });
   }
@@ -356,12 +544,20 @@ export class PhaseService {
       missingPoints: missing.map((p) => ({ key: p.id!, label: p.label ?? '' })),
       // Obligation effective des documents et réunions attendus (SM-26, D4 de SM-22) : le calcul du passage, montré tel quel par les écrans.
       expected: expectedObligationViews(this.s.methods.model(fresh.methodKey, fresh.methodVersion), this.ruleResolution(fresh), this.versionChanges(fresh)),
+      // Approbation réservée du jalon de sortie (mandat D-288) : présente seulement si la méthode la réserve ; la vue d'avant sinon.
+      ...(current ? this.approvalView(fresh, def, current.exit) : {}),
     };
   }
 
+  /** Rôles tenus (personne attribuée) : la lecture de toujours ; un rôle vidé qui ne garde que ses absences n'y figure pas. */
   private assignments(projectId: string): Record<string, RoleAssignment> {
+    return Object.fromEntries(Object.entries(this.storedRoles(projectId)).filter((e): e is [string, RoleAssignment] => typeof e[1].person === 'string' && e[1].person !== ''));
+  }
+
+  /** Colonne entière, rôles vidés qui gardent leurs absences compris (écriture et absences seulement). */
+  private storedRoles(projectId: string): Record<string, StoredRole> {
     const row = this.s.db.get<{ role_assignments: string | null }>('SELECT role_assignments FROM projects WHERE id = ?', projectId);
-    return parseJson<Record<string, RoleAssignment>>(row?.role_assignments ?? null, {});
+    return parseJson<Record<string, StoredRole>>(row?.role_assignments ?? null, {});
   }
 
   /**
@@ -370,10 +566,34 @@ export class PhaseService {
    */
   private roleViews(projectId: string, def: MethodDefinition): ProjectRoleView[] {
     const assigned = this.assignments(projectId);
+    const stored = this.storedRoles(projectId);
+    const today = this.today();
+    // Absences datées (j4a) : membre présent seulement si le rôle en a ; la vue d'avant ne change pas sinon. Rôle vidé : ses absences
+    // restent listées, sans effet (aucun titulaire).
+    const absencesOf = (key: string): { absences?: ProjectRoleView['absences'] } => {
+      const a = stored[key];
+      return a?.absences?.length ? { absences: a.absences.map((x) => ({ ...x, state: absenceState(x, assigned[key] ?? null, today) })) } : {};
+    };
+    // Sortie à approbation réservée : `reserved: true` (jalons-suites) ; forme d'avant sinon.
     const usedBy = (key: string) => [
       ...def.phases.filter((p) => p.ownerRole === key).map((p) => ({ key: p.key, label: p.label, as: 'owner' as const })),
-      ...def.phases.filter((p) => p.exit?.deciderRole === key).map((p) => ({ key: p.key, label: p.label, as: 'decider' as const })),
+      ...def.phases
+        .filter((p) => p.exit?.deciderRole === key)
+        .map((p) => ({ key: p.key, label: p.label, as: 'decider' as const, ...(p.exit?.approval === 'reserved' ? { reserved: true as const } : {}) })),
     ];
+    // Points et clôture décidés (jalons-suites, EXT-A-10), lus sur le modèle interprété comme les points ; membre absent s'il n'y en a aucun.
+    const model = interpretMethod(def);
+    const decidesOf = (key: string): { decides?: NonNullable<ProjectRoleView['decides']> } => {
+      const out: NonNullable<ProjectRoleView['decides']> = [];
+      for (const phase of model.phases) {
+        for (const pt of phase.points) {
+          if (pt.deciderRole === key) out.push({ kind: 'point', phaseKey: phase.key, pointKey: pt.id, label: pt.label ?? '', reserved: pt.approval === 'reserved' });
+        }
+      }
+      const c = model.closure;
+      if (c?.deciderRole === key) out.push({ kind: 'closure', phaseKey: null, pointKey: null, label: c.label ?? 'Clôture du projet', reserved: c.approval === 'reserved' });
+      return out.length > 0 ? { decides: out } : {};
+    };
     const declared = (def.projectRoles ?? []).map((r) => ({
       key: r.key,
       label: r.label,
@@ -382,42 +602,92 @@ export class PhaseService {
       accountId: assigned[r.key]?.accountId ?? null,
       inMethod: true,
       phases: usedBy(r.key),
+      ...decidesOf(r.key),
+      ...absencesOf(r.key),
     }));
     const orphans = Object.entries(assigned)
       .filter(([key]) => !declared.some((d) => d.key === key))
-      .map(([key, a]) => ({ key, label: a.label, description: null, person: a.person, accountId: a.accountId, inMethod: false, phases: [] }));
+      .map(([key, a]) => ({ key, label: a.label, description: null, person: a.person, accountId: a.accountId, inMethod: false, phases: [], ...absencesOf(key) }));
     return [...declared, ...orphans];
+  }
+
+  /** Jour local de l'opération (AAAA-MM-JJ) : heure d'origine au rejeu (`now()`), jamais l'horloge du point. */
+  private today(): string {
+    return dayOfInstant(this.s.now()) ?? this.s.now().slice(0, 10);
+  }
+
+  /** Forme canonique de la colonne (revue RV1, j4a) : rôles triés, forme interne fixe, absences triées ; le texte ne dépend pas de l'ordre des rejeux. */
+  private writeAssignments(projectId: string, assigned: Record<string, StoredRole>): void {
+    const canonical = Object.fromEntries(
+      Object.keys(assigned)
+        .filter((k) => assigned[k]!.person !== null || (assigned[k]!.absences?.length ?? 0) > 0)
+        .sort()
+        .map((k) => {
+          const a = assigned[k]!;
+          return [k, { person: a.person, accountId: a.person === null ? null : (a.accountId ?? null), label: a.label, ...(a.absences?.length ? { absences: canonicalAbsences(a.absences) } : {}) }];
+        }),
+    );
+    this.s.db.run('UPDATE projects SET role_assignments = ? WHERE id = ?', Object.keys(canonical).length ? JSON.stringify(canonical) : null, projectId);
   }
 
   /**
    * Attribue (ou retire avec `person: null`) un rôle de projet (ADR-R7) : information seulement, aucun droit ; tracé.
    * Un rôle absent de la méthode ne peut qu'être retiré (attribution d'une version précédente).
    */
-  assignRole(params: { projectId: string; roleKey: string; person: string | null; accountId?: string | null | undefined }): PhaseOverview {
+  assignRole(params: {
+    projectId: string;
+    roleKey: string;
+    person: string | null;
+    accountId?: string | null | undefined;
+    absence?: AbsenceParam | undefined;
+    absenceRecord?: AbsenceRecord | undefined;
+  }): PhaseOverview {
+    // Relevé d'une absence déclarée, calculé et journalisé **avant toute écriture** (jalons-suites ; modèle de j4b, R1).
+    const record = this.originAbsenceRecord(params);
     this.s.tx(() => {
       const project = this.s.projects.get(params.projectId);
       this.s.projects.assertWritable(project);
       this.s.authorizeServiceWrite('update', 'phases.assignRole', { projectId: project.id });
       const def = this.s.projects.methodOf(project);
       const role = (def.projectRoles ?? []).find((r) => r.key === params.roleKey);
-      const assigned = this.assignments(project.id);
-      const before = assigned[params.roleKey] ?? null;
+      const assigned = this.storedRoles(project.id);
+      const held = this.assignments(project.id);
+      const before = held[params.roleKey] ?? null;
+      const entry = assigned[params.roleKey] ?? null;
       const person = params.person?.trim() || null;
+      // Absence datée du titulaire (j4a) : l'appel n'écrit que l'absence, jamais l'attribution.
+      if (params.absence) return this.writeAbsence(project, def, params.roleKey, role?.label ?? null, assigned, held, person, params.accountId, params.absence, record, params.absenceRecord);
       // Compte associé : seulement un compte de l'espace d'équipe (revue MC11-R-4 ; table des comptes lue seule).
       if (person !== null && params.accountId && !this.s.db.get('SELECT 1 AS x FROM access_accounts WHERE id = ?', params.accountId)) {
         throw new PosError('VALIDATION', `Compte inconnu dans cet espace : ${params.accountId}.`);
       }
       if (!role && (person !== null || !before)) throw new PosError('VALIDATION', `Rôle inconnu pour la méthode du projet : ${params.roleKey}.`);
       const label = role?.label ?? before!.label;
-      if (person === null) delete assigned[params.roleKey];
-      else assigned[params.roleKey] = { person, accountId: params.accountId ?? null, label };
+      // Absences gardées quand la personne change, et quand le rôle est vidé (j4a, relance 1, C4 ; D-64) : elles restent sans effet tant
+      // que leur titulaire relevé ne tient pas le rôle.
+      const kept = entry?.absences?.length ? { absences: entry.absences } : {};
+      if (person === null) {
+        if (kept.absences) assigned[params.roleKey] = { person: null, accountId: null, label, ...kept };
+        else delete assigned[params.roleKey];
+      } else assigned[params.roleKey] = { person, accountId: params.accountId ?? null, label, ...kept };
       // Valeur effective du compte (aucun compte sans personne) : la sortie sans écriture et la clé de changement l'utilisent.
       const accountBefore = before?.accountId ?? null;
       const accountAfter = person ? (params.accountId ?? null) : null;
       if ((before?.person ?? null) === person && accountBefore === accountAfter) return;
+      // Approbation réservée (mandat D-288, relecture B1 ; choix de la session, à confirmer) : en espace d'équipe, un compte ne se nomme
+      // pas lui-même à un rôle qui décide, ou peut décider par délégation, un jalon réservé de la méthode du projet ; un autre compte
+      // autorisé à attribuer les rôles le nomme. Se retirer, ou garder une attribution déjà faite, reste permis.
+      if (accountAfter !== null && accountAfter === this.s.actor.id && accountBefore !== accountAfter && this.actsByAccount()) {
+        const uses = this.reservedRoleUses(project).get(params.roleKey);
+        if (uses) {
+          throw new PosError(
+            'FORBIDDEN',
+            `Vous ne pouvez pas vous attribuer le rôle « ${label} » : la méthode lui réserve l’approbation, comme décideur ou délégataire, de : ${uses.join(', ')}. Un autre compte autorisé à attribuer les rôles du projet doit vous nommer.`,
+          );
+        }
+      }
       // Écriture canonique (revue RV1) : rôles triés, forme interne fixe — le texte ne dépend pas de l'ordre des rejeux.
-      const canonical = Object.fromEntries(Object.keys(assigned).sort().map((k) => [k, { person: assigned[k]!.person, accountId: assigned[k]!.accountId ?? null, label: assigned[k]!.label }]));
-      this.s.db.run('UPDATE projects SET role_assignments = ? WHERE id = ?', Object.keys(canonical).length ? JSON.stringify(canonical) : null, project.id);
+      this.writeAssignments(project.id, assigned);
       this.s.record({
         projectId: project.id,
         entityKind: 'project',
@@ -440,6 +710,189 @@ export class PhaseService {
       });
     });
     return this.overview(params.projectId);
+  }
+
+  /**
+   * Relevé d'une absence déclarée (mandat D-288, jalons-suites ; suite de j4a, relance 1, et de j4b, R1), **avant toute écriture de
+   * l'opération** :
+   * - au poste d'origine, le noyau le calcule toujours (titulaire actuel, `delegatesAt`, règle unique) et, pour un appel de premier niveau
+   *   journalisé, l'ajoute aux paramètres journalisés (`journalUnder` de la même méthode, clé `absenceRecord` de `JOURNAL_ADDABLE_KEYS`) ;
+   *   la comparaison avec un relevé envoyé par l'appelant se fait dans la transaction, après le contrôle des droits ;
+   * - au point et au rejeu reçu : la valeur portée par l'opération (`absenceRecord`, sinon la forme d'avant, dans `absence`), jamais
+   *   recalculée.
+   * Retrait, rôle non attribué ou projet introuvable : `null` (la transaction refuse avec ses phrases d'avant).
+   */
+  private originAbsenceRecord(params: { projectId: string; roleKey: string; absence?: AbsenceParam | undefined; absenceRecord?: AbsenceRecord | undefined }): AbsenceRecord | null {
+    const a = params.absence;
+    if (!a || 'withdraw' in a) return null;
+    const call = this.s.callInfo();
+    if (call.replayed) {
+      if (params.absenceRecord) return recordOf(params.absenceRecord);
+      return a.holder && a.delegates ? recordOf({ holder: a.holder, delegates: a.delegates }) : null;
+    }
+    const sent = params.absenceRecord !== undefined || (a.holder !== undefined && a.delegates !== undefined);
+    // Appel interne d'une autre opération journalisée sans relevé envoyé : rien ne le porterait au rejeu de l'opération englobante
+    // (les postes divergeraient) ; refusé avant toute écriture (aucun appelant interne aujourd'hui).
+    if (!sent && call.operationId !== null && !(call.depth === 0 && call.method === 'phases.assignRole')) {
+      throw new PosError('VALIDATION', 'Titulaire et délégataires de l’absence à fournir pour un appel interne : rien n’a été appliqué.');
+    }
+    // Lectures sans phrase propre : un refus du service ici (projet ou méthode introuvable) est laissé à la transaction, qui refuse après le
+    // contrôle des droits avec ses phrases d'avant.
+    let expected: AbsenceRecord;
+    try {
+      const project = this.s.db.get<{ id: string }>('SELECT id FROM projects WHERE id = ?', params.projectId) ? this.s.projects.get(params.projectId) : null;
+      if (!project) return null;
+      const def = this.s.projects.methodOf(project);
+      if (!(def.projectRoles ?? []).some((r) => r.key === params.roleKey)) return null;
+      const held = this.assignments(project.id);
+      const current = held[params.roleKey];
+      if (!current) return null;
+      expected = { holder: { person: current.person, accountId: current.accountId ?? null }, delegates: delegatesAt(def, params.roleKey, held) };
+    } catch (e) {
+      // Refus du service seulement (projet introuvable, méthode illisible…) ; toute autre panne remonte telle quelle.
+      if (e instanceof PosError) return null;
+      throw e;
+    }
+    // Appel de premier niveau journalisé, sans relevé envoyé : le relevé calculé voyage avec l'opération. Envoyé (égal, sinon refusé dans
+    // la transaction) : déjà porté par les paramètres. Aucune opération journalisée : rien ne sera rejoué.
+    if (params.absenceRecord === undefined && call.operationId !== null && call.depth === 0 && call.method === 'phases.assignRole') {
+      this.s.journalUnder('phases.assignRole', { ...params, absenceRecord: expected });
+    }
+    return expected;
+  }
+
+  /**
+   * Absence datée du titulaire d'un rôle (mandat D-288, j4a, S04-b ; D-297, D-64 ; relance 1, C1 à C3, C7), dans la transaction
+   * d'`assignRole`. Une absence seule est une écriture.
+   * - **Poste d'origine** (appel direct) : rôle de la méthode, attribué ; `person` et `absence.holder` sont le titulaire actuel ;
+   *   `absence.delegates` est exactement le relevé A+ de la règle unique (`delegatesAt`) — l'appelant dit ce qu'il voit, le noyau le
+   *   contrôle, rien n'est choisi hors méthode ; la même absence encore en place est refusée ; en équipe, un compte qui tient un rôle
+   *   délégataire prévu ne la déclare pas (C7).
+   * - **Rejeu** : le titulaire et les délégataires relevés **voyagent avec l'opération** (ses paramètres), l'identifiant aussi
+   *   (`newEntityId`, identifiants imposés `createdIds`). Au point : dates et rôles délégataires contrôlés contre la méthode (règles
+   *   sans état local). Opération reçue du point : aucun contrôle de l'état local, le point fait foi (`replaySource === 'received'`).
+   * - Retirer : marque `withdrawnAt`, rien n'est effacé ; deux retraits de la même absence : l'ordre du point décide.
+   * Trace : action `role_assigned`, clé `absences.<rôle>.<absence>` (hors du préfixe `roles.`), valeur = l'absence entière lisible.
+   */
+  private writeAbsence(
+    project: Project,
+    def: MethodDefinition,
+    roleKey: string,
+    methodLabel: string | null,
+    assigned: Record<string, StoredRole>,
+    held: Record<string, RoleAssignment>,
+    person: string | null,
+    accountId: string | null | undefined,
+    absence: AbsenceParam,
+    record: AbsenceRecord | null,
+    sentRecord: AbsenceRecord | undefined,
+  ): void {
+    const info = this.s.callInfo();
+    const received = info.replayed && info.replaySource === 'received';
+    const entry = assigned[roleKey] ?? null;
+    const list = [...(entry?.absences ?? [])];
+    let kind: 'added' | 'withdrawn';
+    let target: ProjectRoleAbsence;
+    let change: { before: string | null; after: string | null };
+    if ('withdraw' in absence) {
+      const i = list.findIndex((a) => a.id === absence.withdraw);
+      if (i < 0) {
+        if (received) return; // le point l'a acceptée : rien ici à marquer (aucun refus d'une opération reçue)
+        throw new PosError('VALIDATION', 'Absence inconnue pour ce rôle.');
+      }
+      const at = this.s.now();
+      const already = list[i]!.withdrawnAt;
+      if (already) {
+        // Deux postes qui retirent la même absence : au rejeu, la marque de l'opération reçue remplace l'autre (l'ordre du point décide,
+        // le poste dont le retrait est refusé reçoit celui retenu) ; rien à écrire si elle est la même. Appel direct : refus dit.
+        if (!info.replayed) throw new PosError('VALIDATION', 'Cette absence est déjà retirée.');
+        if (already === at) return;
+      }
+      target = { ...list[i]!, withdrawnAt: at };
+      list[i] = target;
+      kind = 'withdrawn';
+      change = { before: absenceChangeValue(target), after: null };
+    } else {
+      const refused = absenceDatesError(absence.from, absence.to);
+      if (refused && !received) throw new PosError('VALIDATION', refused);
+      // Relevé (jalons-suites) : celui calculé au poste d'origine, ou porté par l'opération au rejeu ; jamais pris de l'appelant.
+      if (!record) {
+        if (info.replayed) throw new PosError('VALIDATION', 'Titulaire et délégataires de l’absence manquants dans l’opération : rien n’a été appliqué.');
+        if (!methodLabel) throw new PosError('VALIDATION', `Rôle inconnu pour la méthode du projet : ${roleKey}.`);
+        throw new PosError('VALIDATION', `Le rôle « ${methodLabel} » n’est attribué à personne : attribuez-le avant de déclarer l’absence de son titulaire.`);
+      }
+      const { holder, delegates } = record;
+      if (!info.replayed) {
+        if (!methodLabel) throw new PosError('VALIDATION', `Rôle inconnu pour la méthode du projet : ${roleKey}.`);
+        const current = held[roleKey] ?? null;
+        if (!current) throw new PosError('VALIDATION', `Le rôle « ${methodLabel} » n’est attribué à personne : attribuez-le avant de déclarer l’absence de son titulaire.`);
+        // Titulaire envoyé par l'appelant (forme d'avant) : comparé au titulaire actuel, comme avant.
+        const sentHolder = absence.holder ? { person: absence.holder.person, accountId: absence.holder.accountId ?? null } : holder;
+        const sameHolder = sentHolder.person === current.person && sentHolder.accountId === (current.accountId ?? null);
+        if (person !== current.person || !sameHolder || (accountId !== undefined && (accountId ?? null) !== (current.accountId ?? null))) {
+          throw new PosError('VALIDATION', `L’absence se déclare pour la personne qui tient le rôle « ${methodLabel} » (${current.person}) ; changez d’abord l’attribution.`);
+        }
+        // En équipe, le titulaire ne voit pas déclarer son absence par celui qui décide à sa place (C7 ; choix prudent, à confirmer).
+        if (this.actsByAccount()) {
+          const own = plannedDelegateRoles(def, roleKey).find((k) => held[k]?.accountId && held[k]!.accountId === this.s.actor.id);
+          if (own) {
+            const ownLabel = (def.projectRoles ?? []).find((r) => r.key === own)?.label ?? own;
+            throw new PosError(
+              'FORBIDDEN',
+              `Vous ne pouvez pas déclarer l’absence de ${current.person} : vous tenez le rôle « ${ownLabel} », délégataire prévu de ce rôle. Un autre compte autorisé à attribuer les rôles du projet doit la déclarer.`,
+            );
+          }
+        }
+        // Délégataires vus par l'appelant (forme d'avant) ou relevé envoyé : comparés au relevé calculé ici, jamais retenus à sa place.
+        // Chaque relevé envoyé est comparé (`absenceRecord` et la forme d'avant, s'ils sont tous deux présents).
+        const staleHolder = sentRecord !== undefined && (sentRecord.holder.person !== holder.person || (sentRecord.holder.accountId ?? null) !== holder.accountId);
+        const staleDelegates = [sentRecord?.delegates, absence.delegates].some(
+          (sent) => sent !== undefined && !sameDelegates(sent.map((d) => ({ ...d, person: d.person ?? null, accountId: d.accountId ?? null })), delegates),
+        );
+        if (staleHolder) {
+          throw new PosError('CONFLICT', `Le titulaire du rôle « ${methodLabel} » a changé depuis l’ouverture de la fenêtre (${holder.person}) : rouvrez-la pour voir la personne à jour.`);
+        }
+        if (staleDelegates) {
+          throw new PosError('CONFLICT', 'Les délégataires prévus ont changé depuis l’ouverture de la fenêtre : rouvrez-la pour voir les personnes à jour.');
+        }
+        const twin = list.find((a) => !a.withdrawnAt && a.from === absence.from && a.to === absence.to && a.holder.person === holder.person && (a.holder.accountId ?? null) === holder.accountId);
+        if (twin) {
+          throw new PosError('VALIDATION', `Cette absence est déjà déclarée (${absencePeriodText(twin)}). Pour mettre à jour ses délégataires, retirez-la puis déclarez-la de nouveau.`);
+        }
+      } else if (!received) {
+        // Au point : rôles délégataires contrôlés contre la méthode (règle sans état local) ; jamais un délégataire hors méthode.
+        const planned = plannedDelegateRoles(def, roleKey);
+        if (delegates.length !== planned.length || delegates.some((d, i) => d.roleKey !== planned[i])) {
+          throw new PosError('VALIDATION', 'Délégataires hors de ceux que la méthode prévoit pour ce rôle : rien n’a été appliqué.');
+        }
+      }
+      target = { id: this.s.newEntityId(), from: absence.from, to: absence.to, holder, delegates };
+      list.push(target);
+      kind = 'added';
+      change = { before: null, after: absenceChangeValue(target) };
+    }
+    const label = methodLabel ?? entry?.label ?? roleKey;
+    assigned[roleKey] = entry ? { ...entry, absences: list } : { person: null, accountId: null, label, absences: list };
+    this.writeAssignments(project.id, assigned);
+    this.s.record({
+      projectId: project.id,
+      entityKind: 'project',
+      entityId: project.id,
+      action: 'role_assigned',
+      changes: [{ field: `absences.${roleKey}.${target.id}`, ...change }],
+      data: {
+        roleKey,
+        absence: {
+          id: target.id,
+          from: target.from,
+          to: target.to,
+          holder: target.holder.person,
+          delegates: target.delegates.filter((d) => d.person !== null).map((d) => d.person!),
+          ...(kind === 'withdrawn' ? { withdrawn: true } : {}),
+        },
+        summary: absenceHistoryText(label, target, kind),
+      },
+    });
   }
 
   /**
@@ -540,12 +993,183 @@ export class PhaseService {
   }
 
   /**
-   * Décideur attendu d'un rôle (ADR-R7), lu pour information : renvoyé seulement si une personne est attribuée et que ce n'est pas
-   * l'auteur de la décision, qui reste acceptée et tracée.
+   * Écart entre l'auteur d'une décision (sortie, point, clôture) et le décideur attendu du rôle cité par la méthode (ADR-R7), lu pour
+   * information : la décision reste acceptée, seule sa trace change (qui peut décider ne change pas : question Q3 du mandat D-288).
+   * Une seule règle pour les trois décisions (mandat D-288, EXT-A-3), alignée sur BAO-21 (« le nom n'est qu'un libellé ») :
+   * - espace d'équipe, auteur qui agit par un compte et personne attribuée avec un compte : comparaison des comptes, jamais des noms
+   *   (un compte homonyme est tracé, le compte attribué renommé ne l'est pas) ;
+   * - personne attribuée sans compte : comparaison des noms (seule identité connue de l'attribution) ; en espace d'équipe, un écart
+   *   tracé porte la mention « personne sans compte » (cartographie, tranche minimale d'EXT-A-3) ;
+   * - poste seul (espace individuel, y compris après un retour au mode individuel où les comptes sont conservés) : comparaison des
+   *   noms, comme avant, sans mention ;
+   * - rôle cité mais non attribué : `unassignedDecider` dans les données de la ligne ; le texte de la ligne reste celui d'avant.
+   * Renvoie les données à joindre à l'événement et la fin du résumé.
    */
-  private expectedDecider(project: Project, roleKey: string | null | undefined): { roleKey: string; label: string; person: string } | null {
-    const expected = roleKey ? this.assignments(project.id)[roleKey] : undefined;
-    return roleKey && expected && expected.person !== this.s.actor.name ? { roleKey, label: expected.label, person: expected.person } : null;
+  private deciderTrace(project: Project, def: MethodDefinition, roleKey: string | null | undefined, reserved = false): { data: Record<string, unknown>; summary: string } {
+    if (!roleKey) return { data: {}, summary: '' };
+    const expected = this.assignments(project.id)[roleKey];
+    if (!expected) {
+      const label = (def.projectRoles ?? []).find((r) => r.key === roleKey)?.label ?? roleKey;
+      // Approbation réservée (mandat D-288, choix de la session) : « aucun décideur attribué » est écrit dans le texte de la ligne ;
+      // jalon indicatif : données seulement, texte d'avant (essai SM-14 qui fige ce texte).
+      return { data: { unassignedDecider: { roleKey, label } }, summary: reserved ? ` — aucun décideur attribué (rôle « ${label} »)` : '' };
+    }
+    const actor = this.s.actor;
+    const team = this.isTeamSpace();
+    const actorIsAccount = this.actsByAccount();
+    const accountId = expected.accountId ?? null;
+    const comparedBy: 'account' | 'name' = actorIsAccount && accountId ? 'account' : 'name';
+    const differs = comparedBy === 'account' ? actor.id !== accountId : expected.person !== actor.name;
+    if (!differs) return { data: {}, summary: '' };
+    const withoutAccount = team && !accountId;
+    const by = comparedBy === 'account' && actor.name === expected.person ? `${actor.name} (autre compte)` : actor.name;
+    return {
+      data: { expectedDecider: { roleKey, label: expected.label, person: expected.person, accountId, comparedBy } },
+      summary: ` — décision prise par ${by}, décideur attendu : ${expected.person}${withoutAccount ? ', personne sans compte' : ''} (rôle « ${expected.label} »)`,
+    };
+  }
+
+  /** Espace d'équipe (`access_settings.team`) : après un retour au mode individuel, les comptes restent en base mais n'agissent plus. */
+  private isTeamSpace(): boolean {
+    return this.s.db.get<{ value: string }>(`SELECT value FROM access_settings WHERE key = 'team'`)?.value === '1';
+  }
+
+  /** L'auteur agit par un compte : espace d'équipe **et** compte existant (critère unique de la trace et de la garde du décideur). */
+  private actsByAccount(): boolean {
+    return this.isTeamSpace() && !!this.s.db.get('SELECT 1 AS x FROM access_accounts WHERE id = ?', this.s.actor.id);
+  }
+
+  /**
+   * Approbation réservée d'un jalon (sortie, point ou clôture) vue par le compte de l'appel (mandat D-288, EXT-A-4 à EXT-A-8 ; D-289
+   * Q3 et Q4). **Règle unique** : la vue des écrans (`approval`) et la garde (`assertReservedDecider`) la lisent ; `null` pour un jalon
+   * indicatif (méthode sans `approval`, ou sans décideur). Comparaison par compte, jamais par le nom (règle de BAO-21 et d'EXT-A-3) :
+   * - poste seul (l'auteur n'agit pas par un compte, même critère que `deciderTrace`) : la personne du poste décide ;
+   * - espace d'équipe, rôle décideur non attribué, ou attribué à une personne sans compte : personne ne valide (« Nommez le décideur »,
+   *   « Associez un compte »), aucun repli sur l'Administrateur (D-289 Q3 « Refus et nommer » ; la lecture de la coordination, D-289 (2), prévoit un repli
+   *   tracé : écarté, choix de la session à confirmer) ;
+   * - compte attribué au rôle décideur : titulaire ; sinon compte attribué à un rôle délégataire prévu par le jalon : délégataire ;
+   * - tout autre compte, homonyme compris : non. Les droits (`phases.decide`, `projects.close`) restent contrôlés à part : la garde
+   *   s'y ajoute, elle n'en donne aucun.
+   * La phrase de refus ne cite que des rôles de la méthode et leurs personnes attribuées (déjà rendus dans `PhaseOverview.roles`).
+   */
+  private reservedApproval(project: Project, def: MethodDefinition, m: ApprovalSource): MilestoneApprovalView | null {
+    if (m?.approval !== 'reserved' || !m.deciderRole) return null;
+    const assigned = this.assignments(project.id);
+    const labelOf = (key: string) => (def.projectRoles ?? []).find((r) => r.key === key)?.label ?? assigned[key]?.label ?? key;
+    const holder = assigned[m.deciderRole] ?? null;
+    const role = { key: m.deciderRole, label: labelOf(m.deciderRole), person: holder?.person ?? null };
+    const delegateKeys = m.delegateRoles ?? [];
+    const delegates = delegateKeys.map((key) => ({ key, label: labelOf(key), person: assigned[key]?.person ?? null }));
+    // Absence datée du titulaire en vigueur aujourd'hui (j4a) : délégataires de ce jalon tels que relevés avec l'absence (A+).
+    const away = absenceOn(holder, this.today());
+    const holderAbsence = away
+      ? {
+          holderAbsence: {
+            id: away.id,
+            from: away.from,
+            to: away.to,
+            holder: away.holder.person,
+            delegates: delegateKeys.flatMap((key) => away.delegates.filter((d) => d.roleKey === key).map((d) => ({ key, label: labelOf(key), person: d.person }))),
+          },
+        }
+      : {};
+    const base = { mode: 'reserved' as const, role, delegates, ...holderAbsence };
+    const refuse = (reason: string): MilestoneApprovalView => ({ ...base, canDecide: false, as: null, reason });
+    if (!this.actsByAccount()) return { ...base, canDecide: true, as: 'station', reason: null };
+    if (!holder) return refuse(`Nommez le décideur (rôle « ${role.label} ») dans Étapes et jalons : l’approbation de ce jalon est réservée à la personne qui tient ce rôle.`);
+    if (!holder.accountId) {
+      return refuse(`Associez un compte à ${holder.person}, décideur (rôle « ${role.label} »), dans Étapes et jalons : l’approbation de ce jalon est réservée au compte de la personne qui tient ce rôle.`);
+    }
+    const actor = this.s.actor.id;
+    if (holder.accountId === actor) return { ...base, canDecide: true, as: 'holder', reason: null };
+    const delegate = delegateKeys.find((key) => assigned[key]?.accountId === actor);
+    if (delegate) return { ...base, canDecide: true, as: 'delegate', delegateRole: { key: delegate, label: labelOf(delegate) }, reason: null };
+    const named = delegates.filter((d) => d.person !== null).map((d) => `${d.person} (rôle « ${d.label} »)`);
+    return refuse(
+      `L’approbation de ce jalon est réservée à ${holder.person} (rôle « ${role.label} »)${named.length > 0 ? ` ou à un délégataire prévu par la méthode : ${named.join(', ')}` : ''}.`,
+    );
+  }
+
+  /**
+   * Rôles qui décident ou délèguent un jalon à approbation réservée de la version de méthode du projet (sortie, point, clôture), avec
+   * le libellé des jalons concernés (relecture B1). Lu sur le modèle interprété, comme les points (`stepPoints`).
+   */
+  private reservedRoleUses(project: Project): Map<string, string[]> {
+    const model = this.s.methods.model(project.methodKey, project.methodVersion);
+    const uses = new Map<string, string[]>();
+    const add = (m: PointModel | null, label: string) => {
+      if (m?.approval !== 'reserved' || !m.deciderRole) return;
+      for (const key of [m.deciderRole, ...(m.delegateRoles ?? [])]) uses.set(key, [...(uses.get(key) ?? []), label]);
+    };
+    for (const phase of model.phases) {
+      add(phase.exit, `jalon « ${phase.exit?.label ?? phase.phase.label} »`);
+      for (const point of phase.points) add(point, `point « ${point.label ?? ''} »`);
+    }
+    add(model.closure, 'clôture du projet');
+    return uses;
+  }
+
+  /**
+   * Attribution que le compte de l'appel s'est faite à lui-même (relecture B1) : dernière ligne `role_assigned` qui a posé le compte
+   * actuel du rôle, écrite par ce même compte. Le refus d'`assignRole` empêche désormais ce cas pour un rôle réservé ; il reste possible
+   * pour une attribution faite avant (jalon indicatif, autre version de la méthode) : la décision le trace.
+   */
+  private selfAssignedAt(projectId: string, roleKey: string): string | null {
+    const field = `roles.${roleKey}.accountId`;
+    const rows = this.s.db.all<{ at: string; actor_id: string | null; changes: string }>(
+      `SELECT at, actor_id, changes FROM events WHERE project_id = ? AND action = 'role_assigned' ORDER BY seq DESC`,
+      projectId,
+    );
+    const last = rows.find((r) => parseJson<{ field: string }[]>(r.changes, []).some((c) => c.field === field));
+    return last && last.actor_id === this.s.actor.id ? last.at : null;
+  }
+
+  /** Membre `approval` d'une vue : présent seulement pour un jalon réservé (la vue d'un jalon indicatif ne change pas). */
+  private approvalView(project: Project, def: MethodDefinition, m: ApprovalSource): { approval?: MilestoneApprovalView } {
+    const view = this.reservedApproval(project, def, m);
+    return view ? { approval: view } : {};
+  }
+
+  /**
+   * **Garde unique** de l'approbation réservée (mandat D-288, EXT-A-6, EXT-A-9), appelée par `decide` (sortie), `decidePoint` et `close`
+   * avant tout contrôle de la décision et avant toute écriture (`recordDecision`), donc par tous les appelants : écran de l'étape,
+   * panneau et menu de clôture, appel direct, opération reçue au point et rejeu d'une opération reçue (le service est le même ; comme
+   * la garde des visas, `docreviews/service.ts`). Refus `FORBIDDEN` dans la transaction : aucune ligne, aucun événement, `rev` inchangé.
+   * Le refus de passage (`rejected`) reste ouvert à qui a le droit de décider ; l'exception justifiée est réservée comme la validation.
+   * Un délégataire donne un motif (gardé avec la décision). Rend les données et la fin du résumé de la ligne d'historique
+   * (`reservedApproval`). Jalon indicatif : rien, comme avant.
+   */
+  private assertReservedDecider(project: Project, def: MethodDefinition, m: ApprovalSource, kind: MilestoneDecisionKind, comment: string | null): { data: Record<string, unknown>; summary: string } {
+    const view = this.reservedApproval(project, def, m);
+    if (!view) return { data: {}, summary: '' };
+    if (kind !== 'rejected' && !view.canDecide) throw new PosError('FORBIDDEN', view.reason ?? 'Approbation réservée au rôle décideur.');
+    if (kind !== 'rejected' && view.as === 'delegate' && !comment) {
+      throw new PosError('VALIDATION', `Précisez le motif de la décision par délégation (rôle « ${view.delegateRole!.label} ») : il est gardé avec la décision.`);
+    }
+    const as = view.canDecide ? view.as! : 'other';
+    const delegate = view.as === 'delegate' ? view.delegateRole! : null;
+    // Titulaire ou délégataire qui s'est nommé lui-même (relecture B1) : la décision le dit, avec la date de l'attribution.
+    const heldRole = as === 'holder' ? view.role : delegate;
+    const selfAt = heldRole && kind !== 'rejected' ? this.selfAssignedAt(project.id, heldRole.key) : null;
+    return {
+      data: {
+        reservedApproval: {
+          roleKey: view.role.key,
+          label: view.role.label,
+          as,
+          holder: view.role.person,
+          ...(delegate ? { delegateRoleKey: delegate.key, delegateLabel: delegate.label } : {}),
+          ...(as === 'station' && view.role.person === null ? { unassigned: true } : {}),
+          ...(selfAt ? { selfAssigned: { at: selfAt } } : {}),
+          // Absence datée du titulaire le jour de la décision (j4a, cadrage § 2.3) : citée, la garde reste celle d'EXT-A-7.
+          ...(view.holderAbsence ? { holderAbsence: { id: view.holderAbsence.id, from: view.holderAbsence.from, to: view.holderAbsence.to } } : {}),
+        },
+      },
+      summary:
+        (delegate ? ` — décidé par délégation (rôle « ${delegate.label} ») à la place de ${view.role.person} (rôle « ${view.role.label} »)` : '') +
+        (view.holderAbsence ? ` — pendant l’absence de ${view.holderAbsence.holder} ${absencePeriodText(view.holderAbsence)}` : '') +
+        (selfAt && heldRole ? ` — rôle « ${heldRole.label} » que ${this.s.actor.name} s’était attribué le ${formatDateFr(selfAt.slice(0, 10))}` : ''),
+    };
   }
 
   /** Contrôle commun aux décisions de jalon et de clôture. */
@@ -592,9 +1216,12 @@ export class PhaseService {
         this.decidePoint(project, def, phase.key, { ...params, pointKey: params.pointKey });
         return;
       }
-      const checks = this.checks(project, def, phase.exit, phase.key);
       const comment = params.comment?.trim() || null;
       const reserves = params.reserves?.trim() || null;
+      // Approbation réservée (mandat D-288) : avant tout contrôle et toute écriture.
+      const reserved = this.assertReservedDecider(project, def, phase.exit, params.kind, comment);
+      // Texte gardé avec la décision (`record`) : relu plus tard par d'autres comptes, il ne dit rien des pièces (relecture de j2).
+      const checks = this.checks(project, def, phase.exit, phase.key, true);
       // Points « obligatoires » (SM-14) : le passage est refusé tant qu'un point qui s'applique n'est pas décidé, par exception
       // justifiée de la sortie comprise (celle-ci ne couvre que les prérequis de la sortie : chaque point a la sienne).
       const missing = missingRequiredPoints(this.stepPoints(project, phase.key), this.decisions(project.id));
@@ -606,8 +1233,10 @@ export class PhaseService {
       }
       this.validateDecision(params.kind, checks, phase.exit?.derogable ?? false, comment, reserves);
       const decisionId = this.recordDecision(project, phase.key, params.kind, comment, reserves, checks);
-      // Décideur attendu (ADR-R7) : information ; une décision prise par une autre personne est acceptée et tracée.
-      const expectedDecider = this.expectedDecider(project, phase.exit?.deciderRole);
+      // Décideur attendu (ADR-R7) : information ; une décision prise par une autre personne est acceptée et tracée (par compte : EXT-A-3).
+      const decider = this.deciderTrace(project, def, phase.exit?.deciderRole, phase.exit?.approval === 'reserved');
+      // Versions qui font preuve (mandat D-288, L2.4-d), lues avant tout changement d'étape ; aucune pour un refus.
+      const proof = params.kind === 'rejected' ? NO_PROOF : this.proofData(project, this.s.items.list({ projectId: project.id }), { kind: 'exit', phaseKey: phase.key });
       const now = this.s.now();
       // ARB-I-04 : une étape validée n'est jamais rouverte ; la suivante est la première non passée située APRÈS l'étape décidée.
       const passed = new Set(this.rows(project.id).filter((r) => r.status === 'passed').map((r) => r.phase_key));
@@ -630,6 +1259,8 @@ export class PhaseService {
         this.s.actor.name,
         project.id,
       );
+      // Ligne de la version qui fait preuve (module Documents), écrite juste avant celle de la décision (qui reste la dernière).
+      proof.record(decisionId, phase.exit?.label ?? phase.label);
       this.s.record({
         projectId: project.id,
         entityKind: 'project',
@@ -644,11 +1275,15 @@ export class PhaseService {
           reserves,
           unmet: checks.filter((c) => !c.ok).map((c) => c.message),
           ...(caughtUp.length > 0 ? { caughtUp: caughtUp.map((p) => p.label) } : {}),
-          ...(expectedDecider ? { expectedDecider } : {}),
+          ...decider.data,
+          ...reserved.data,
+          ...proof.data,
           summary:
             `Jalon « ${phase.exit?.label ?? phase.label} » : ${KIND_LABELS[params.kind]}${comment ? ` — « ${comment} »` : ''}` +
             (caughtUp.length > 0 ? ` — étape rattrapée : ${caughtUp.map((p) => `« ${p.label} »`).join(', ')}` : '') +
-            (expectedDecider ? ` — décision prise par ${this.s.actor.name}, décideur attendu : ${expectedDecider.person} (rôle « ${expectedDecider.label} »)` : ''),
+            proof.summary +
+            // Délégation : la ligne dit le délégataire et le titulaire ; l'écart de décideur reste dans les données (`expectedDecider`).
+            (reserved.summary || decider.summary),
         },
       });
     });
@@ -677,14 +1312,19 @@ export class PhaseService {
     if (!point.appliesByDefault) throw new PosError('VALIDATION', 'Ce point de validation ne s’applique pas à ce projet.');
     const comment = params.comment?.trim() || null;
     const reserves = params.reserves?.trim() || null;
-    const evaluation = this.pointEvaluation(project, point, this.checkContext(project, def, phaseKey), phaseKey);
+    // Approbation réservée (mandat D-288) : avant tout contrôle et toute écriture.
+    const reserved = this.assertReservedDecider(project, def, point, params.kind, comment);
+    // Texte gardé avec la décision du point : rien des pièces (relecture de j2).
+    const evaluation = this.pointEvaluation(project, point, this.checkContext(project, def, phaseKey), phaseKey, true);
     if (point.level === 'info' && params.kind === 'derogation') {
       throw new PosError('VALIDATION', 'Un point pour information n’arrête rien : il n’a pas d’exception justifiée.');
     }
     this.validateDecision(params.kind, point.level === 'info' ? [] : evaluation.checks, point.derogable, comment, reserves);
     const decisionId = this.recordDecision(project, phaseKey, params.kind, comment, reserves, evaluation.checks, point.id);
-    const expectedDecider = this.expectedDecider(project, point.deciderRole);
+    const decider = this.deciderTrace(project, def, point.deciderRole, point.approval === 'reserved');
+    const proof = params.kind === 'rejected' || point.level === 'info' || point.id === null ? NO_PROOF : this.proofData(project, this.s.items.list({ projectId: project.id }), { kind: 'point', phaseKey, pointId: point.id });
     this.s.db.run('UPDATE projects SET updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?', this.s.now(), this.s.actor.name, project.id);
+    proof.record(decisionId, point.label ?? '');
     this.s.record({
       projectId: project.id,
       entityKind: 'project',
@@ -699,22 +1339,22 @@ export class PhaseService {
         comment,
         reserves,
         unmet: evaluation.checks.filter((c) => !c.ok).map((c) => c.message),
-        ...(expectedDecider ? { expectedDecider } : {}),
-        summary:
-          `Point « ${point.label ?? ''} » : ${KIND_LABELS[params.kind]}${comment ? ` — « ${comment} »` : ''}` +
-          (expectedDecider ? ` — décision prise par ${this.s.actor.name}, décideur attendu : ${expectedDecider.person} (rôle « ${expectedDecider.label} »)` : ''),
+        ...decider.data,
+        ...reserved.data,
+        ...proof.data,
+        summary: `Point « ${point.label ?? ''} » : ${KIND_LABELS[params.kind]}${comment ? ` — « ${comment} »` : ''}` + proof.summary + (reserved.summary || decider.summary),
       },
     });
   }
 
-  closureOverview(projectId: string): ClosureOverview {
+  closureOverview(projectId: string, record = false): ClosureOverview {
     const project = this.s.projects.get(projectId);
     const def = this.s.projects.methodOf(project);
     const { rows } = this.effective(project, def);
     // Une étape tranchée « non applicable » au changement de version compte comme faite (D-145) ; la décision en est la preuve, visible au bilan.
     const notApplicable = this.leftBehind(project);
     const phasesComplete = def.phases.length === 0 || def.phases.every((p) => rows.find((r) => r.phase_key === p.key)?.status === 'passed' || notApplicable.get(`phase:${p.key}`)?.decision === 'not_applicable');
-    const checks = this.checks(project, def, def.closure, null);
+    const checks = this.checks(project, def, def.closure, null, record);
     return {
       status: project.status,
       phasesComplete,
@@ -724,6 +1364,8 @@ export class PhaseService {
       decisions: this.decisions(projectId).filter((d) => d.phaseKey === null),
       // Décideur attendu de la clôture (SM-14), lu pour information : présent seulement si la méthode en déclare un.
       ...this.closureDecider(project, def),
+      // Approbation réservée de la clôture (mandat D-288) : présente seulement si la méthode la réserve.
+      ...this.approvalView(project, def, def.closure),
     };
   }
 
@@ -736,16 +1378,21 @@ export class PhaseService {
       this.s.projects.assertLentConfirmed(project);
       this.s.authorizeServiceWrite('decide', 'projects.close', { projectId: project.id });
       const def = this.s.projects.methodOf(project);
-      const overview = this.closureOverview(project.id);
       const comment = params.comment.trim() || null;
       const reserves = params.reserves?.trim() || null;
+      // Approbation réservée (mandat D-288) : avant tout contrôle et toute écriture ; le bilan tient lieu de motif d'un délégataire.
+      const reserved = this.assertReservedDecider(project, def, def.closure, params.kind, comment);
+      // Texte gardé avec la décision de clôture : rien des pièces (relecture de j2).
+      const overview = this.closureOverview(project.id, true);
       if (!comment) throw new PosError('VALIDATION', 'Le bilan de clôture est obligatoire.');
       const blocking = overview.phasesComplete ? [] : ['Toutes les étapes doivent avoir passé leur jalon.'];
       this.validateDecision(params.kind, overview.checks, def.closure?.derogable ?? false, comment, reserves, blocking);
-      this.recordDecision(project, null, params.kind, comment, reserves, overview.checks);
+      const decisionId = this.recordDecision(project, null, params.kind, comment, reserves, overview.checks);
       // Décideur attendu de la clôture (SM-14) : lu pour information, comme celui d'une sortie ; la décision d'une autre personne est acceptée et tracée.
-      const expectedDecider = this.expectedDecider(project, def.closure?.deciderRole);
+      const decider = this.deciderTrace(project, def, def.closure?.deciderRole, def.closure?.approval === 'reserved');
+      const proof = this.proofData(project, this.s.items.list({ projectId: project.id }), { kind: 'closure' });
       this.s.db.run(`UPDATE projects SET status = 'closed', updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?`, this.s.now(), this.s.actor.name, project.id);
+      proof.record(decisionId, 'Clôture du projet');
       this.s.record({
         projectId: project.id,
         entityKind: 'project',
@@ -756,10 +1403,10 @@ export class PhaseService {
           kind: params.kind,
           comment,
           reserves,
-          ...(expectedDecider ? { expectedDecider } : {}),
-          summary:
-            `Projet clôturé (${KIND_LABELS[params.kind]}) — bilan : « ${comment} »` +
-            (expectedDecider ? ` — décision prise par ${this.s.actor.name}, décideur attendu : ${expectedDecider.person} (rôle « ${expectedDecider.label} »)` : ''),
+          ...decider.data,
+          ...reserved.data,
+          ...proof.data,
+          summary: `Projet clôturé (${KIND_LABELS[params.kind]}) — bilan : « ${comment} »` + proof.summary + (reserved.summary || decider.summary),
         },
       });
       return this.s.projects.get(project.id);

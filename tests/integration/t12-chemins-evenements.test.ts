@@ -1,7 +1,7 @@
 /**
  * T12a — chemins d'événement (statique, sur les sources : les essais du projet node n'importent aucun .tsx). Réveillent les règles : le rangement
  * (glisser-déposer, Alt+flèches, menu : un seul point, `place`), l'ajout rapide, la pose d'étiquette (fiche et fenêtre des étiquettes) et la case
- * « Terminé » (T11). Ne réveillent aucune règle : les gestes groupés de T5, la copie (T5, T6c), le collage, la restauration d'une carte, le tri de T6b
+ * « Terminé » (T11), et le dépôt qui change le statut (l3-6, D-293 : `use-status-follow.ts`, une fois, après les écritures). Ne réveillent aucune règle : les gestes groupés de T5, la copie (T5, T6c), le collage, la restauration d'une carte, le tri de T6b
  * et son annulation, un bouton de T11, ce qu'un poste reçoit d'un autre poste. Dit dans le guide.
  */
 import { readFileSync, readdirSync } from 'node:fs';
@@ -20,6 +20,20 @@ describe('T12a : chemins qui réveillent les règles', () => {
     expect(place).toContain("await call('board.placeCard'");
     expect(place.indexOf("await call('board.placeCard'")).toBeLessThan(place.indexOf('publishCardMoved('));
     expect(place.indexOf('publishCardMoved(')).toBeLessThan(place.indexOf('return true'));
+  });
+  it('l3-6 (D-293) : un dépôt qui change le statut publie « arrivée » une seule fois, dans `use-status-follow.ts`, après `items.transition` réussi ; jamais deux pour un même dépôt', () => {
+    const follow = read('use-status-follow.ts');
+    expect(count(follow, /publishCardMoved\(/g)).toBe(1);
+    const execute = follow.slice(follow.indexOf('const execute = async'), follow.indexOf('const start = async'));
+    expect(execute).toContain("await call('items.transition'");
+    expect(execute.indexOf("await call('items.transition'")).toBeLessThan(execute.indexOf('publishCardMoved('));
+    expect(execute.indexOf("await call('board.placeCard'")).toBeLessThan(execute.indexOf('publishCardMoved('));
+    expect(execute.indexOf('publishCardMoved(')).toBeLessThan(execute.indexOf('return true'));
+    // Un refus (`fail`) rend la main avant toute publication.
+    expect(execute.indexOf('fail(req, option, reasons);')).toBeLessThan(execute.indexOf('publishCardMoved('));
+    // Le dépôt qui change le statut ne passe pas par `place` : la vue n'en publie pas une seconde.
+    const view = read('KanbanView.tsx');
+    expect(view.slice(view.indexOf('onDone: (itemId) =>'), view.indexOf('onClosed:'))).not.toMatch(/publishCardMoved\(/);
   });
   it('l’ajout rapide publie « carte créée » une fois, après la création et le rangement', () => {
     const q = read('KanbanQuickAdd.tsx');
@@ -47,13 +61,13 @@ describe('T12a : chemins qui ne réveillent AUCUNE règle', () => {
     }
     expect(src).not.toMatch(/publishCardEvent\(|publishCardCreated\(|publishCardMoved\(|publishLabelPosed\(/);
   });
-  it('seuls quatre fichiers publient : la vue, l’ajout rapide, les étiquettes, la case « Terminé »', () => {
+  it('seuls cinq fichiers publient : la vue, l’ajout rapide, les étiquettes, la case « Terminé » et le dépôt qui change le statut (l3-6)', () => {
     const publishers = readdirSync(DIR)
       .filter((f) => /\.(ts|tsx)$/.test(f))
       .filter((f) => /publishCardEvent\(|publishCardCreated\(|publishCardMoved\(|publishLabelPosed\(/.test(read(f)))
       .filter((f) => f !== 'rules-events.ts' && f !== 'automation-events.ts')
       .sort();
-    expect(publishers).toEqual(['KanbanLabelsDialog.tsx', 'KanbanQuickAdd.tsx', 'KanbanView.tsx', 'use-done-state.ts']);
+    expect(publishers).toEqual(['KanbanLabelsDialog.tsx', 'KanbanQuickAdd.tsx', 'KanbanView.tsx', 'use-done-state.ts', 'use-status-follow.ts']);
   });
   it('ce qu’un poste reçoit d’un autre ne publie rien : le concentrateur ne vit que dans l’écran qui a vu le geste (aucun abonnement au flux de réception)', () => {
     const engine = read('use-rules-engine.ts');

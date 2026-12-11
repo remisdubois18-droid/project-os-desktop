@@ -90,6 +90,63 @@ const decisions = async (id: string): Promise<Json[]> => (await app.call('projec
 const TOUT = (decision: string) => ({ 'phase:etude': decision, 'deliverable:doc_charte': decision, 'meeting:reu_bilan': decision });
 
 describe('SM-26 (1) — avant « Passer à la version » : les impacts complets et la liste des éléments nouveaux restés derrière', () => {
+  it('mandat D-288 (j3, passage de la coordination) : un jalon qui devient « approbation réservée au rôle » est dit ; rien n’est rouvert', async () => {
+    const { id } = await projetApresCadrage();
+    const v = await publier((d) => {
+      d.projectRoles = [...(d.projectRoles ?? []), { key: 'sponsor_coord', label: 'Sponsor' }];
+      const exit = d.phases.find((p: Json) => p.key === 'realisation').exit;
+      exit.deciderRole = 'sponsor_coord';
+      exit.approval = 'reserved';
+    });
+    const p = await plan(id, v);
+    expect(p.impacts).toContain('Jalon sortie de l’étape « Réalisation » : approbation réservée au rôle « Sponsor » pour les décisions à venir ; aucune décision prise n’est rouverte.');
+    expect(p.impacts.filter((x: string) => x.startsWith('Jalon '))).toHaveLength(1);
+  });
+  it('mandat D-288 (j2, passage de la coordination) : une preuve exigée au jalon qui change pour un document demandé est dite ; rien n’est rouvert', async () => {
+    const { id } = await projetApresCadrage();
+    const v = await publier((d) => {
+      // Une pièce ne se dépose que sur une sorte de trait « document » (contrôle de j2).
+      const livrable = d.objectTypes.find((t: Json) => t.key === 'livrable');
+      if (!livrable.traits.includes('document')) livrable.traits.push('document');
+      d.deliverables.find((x: Json) => x.id === 'doc_note').evidence = { level: 'file' };
+    });
+    const p = await plan(id, v);
+    expect(p.impacts).toContain('Le document « Note de cadrage » : preuve exigée au jalon « Déclaration simple » → « Pièce obligatoire » pour les points à venir ; un point déjà décidé n’est pas rouvert.');
+    expect(p.impacts.filter((x: string) => x.includes('preuve exigée'))).toHaveLength(1);
+  });
+  it('v4-suites (A, j2b P1) : seule l’option des réserves change (visa avec réserves exclu, puis de nouveau accepté) : dit en clair, dans les deux sens', async () => {
+    // V1 : le « PV de recette » demande le visa du Sponsor, un visa avec réserves suffit (défaut).
+    const avecVisa = (d: Souple, reserves?: 'excluded') => {
+      d.projectRoles = [{ key: 'sponsor', label: 'Sponsor' }];
+      const livrable = d.objectTypes.find((t: Json) => t.key === 'livrable');
+      if (!livrable.traits.includes('document')) livrable.traits.push('document');
+      const doc = d.deliverables.find((x: Json) => x.id === 'doc_note');
+      doc.label = 'PV de recette';
+      doc.phase = 'realisation';
+      doc.evidence = { level: 'visa', visaRoles: ['sponsor'], ...(reserves ? { reserves } : {}) };
+    };
+    const base: Souple = v1();
+    avecVisa(base);
+    await app.call('methods.importDefinition', { definition: base });
+    const id = (await app.call('projects.create', { name: 'Projet de Claire', methodKey: KEY })).id as string;
+    const rev = async () => (await app.call('projects.get', { id })).project.rev as number;
+    // V2 : le visa « Favorable avec réserves » est exclu (D-291 Q14).
+    const v2 = await publier((d) => avecVisa(d, 'excluded'));
+    const p = await plan(id, v2);
+    const exclu = 'Le document « PV de recette » : un visa « Favorable avec réserves » ne suffit plus, pour les points à venir ; un point déjà décidé n’est pas rouvert.';
+    expect(p.impacts).toContain(exclu);
+    expect(p.impacts.filter((x: string) => x.includes('PV de recette'))).toEqual([exclu]);
+    await migrer(id, await rev(), v2);
+    expect((await app.call('projects.get', { id })).project.methodVersion).toBe(v2);
+    // La même migration à l'envers : V2 vers une version qui accepte de nouveau le visa avec réserves.
+    const v3 = await publier((d) => avecVisa(d), v2);
+    const retour = await plan(id, v3);
+    const deNouveau = 'Le document « PV de recette » : un visa « Favorable avec réserves » suffit de nouveau, pour les points à venir ; un point déjà décidé n’est pas rouvert.';
+    expect(retour.impacts.filter((x: string) => x.includes('PV de recette'))).toEqual([deNouveau]);
+    // La version de départ (1.0.0) accepte aussi le visa avec réserves : même phrase, aucune seconde ; jamais « preuve exigée ».
+    expect((await plan(id, '1.0.0')).impacts.filter((x: string) => x.includes('PV de recette'))).toEqual([deNouveau]);
+    expect([...p.impacts, ...retour.impacts].filter((x: string) => x.includes('preuve exigée'))).toEqual([]);
+  });
   it('liste l’étape ajoutée avant l’étape en cours, le document et la réunion neufs d’une étape déjà passée ; pas ce qui est devant', async () => {
     const { id } = await projetApresCadrage();
     const v = await publier((d) => AJOUTS_DERRIERE(d));

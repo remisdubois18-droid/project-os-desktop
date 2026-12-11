@@ -7,6 +7,8 @@
  *
  * `call` simulé (environnement `node`, sans pont) ; le branchement de l'effet et du bouton se lit dans
  * `DocumentsTab.tsx` (aucun rendu interactif dans ce harnais) : les deux passent par `syncExternalChanges`.
+ * Doc-B3 : le relevé `retour` lit d'abord le droit sans trace (`permissionFor`), simulé ici à « oui » ; le refus selon le droit
+ * est éprouvé par `mandat-doc-b3-releve.test.ts`.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../../src/renderer/api/client';
@@ -14,6 +16,7 @@ import { syncExternalChanges } from '../../src/renderer/features/documents/Docum
 
 const call = vi.hoisted(() => vi.fn());
 vi.mock('../../src/renderer/api/client', async (importOriginal) => ({ ...(await importOriginal<object>()), call }));
+vi.mock('../../src/renderer/components/permissions', async (importOriginal) => ({ ...(await importOriginal<object>()), permissionFor: async () => 'yes' }));
 
 function toasts() {
   const shown: [string, string][] = [];

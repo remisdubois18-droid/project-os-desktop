@@ -24,7 +24,7 @@
  * ailleurs (D-136). Calendrier de l'équipe absent : aucun calcul, aucun repli sur les jours du calendrier.
  */
 import { isIsoDate } from './dates';
-import { dayBefore, effectiveTiming, isDefaultTiming, lastWorkdayAtOrBefore, linkCalendar, linkGap, predLateBound, shiftWorkdays, type DependencyType } from './link-timing';
+import { dependencyGap, effectiveTiming, lastWorkdayAtOrBefore, linkCalendar, predLateBound, shiftWorkdays, type DependencyType } from './link-timing';
 import { workdayGap } from './workday-spans';
 import { MAX_DATE, MIN_DATE, countWorkdays, type WorkCalendar } from './workdays';
 
@@ -284,13 +284,13 @@ export function criticalPath(a: CriticalPathInput): CriticalPathResult {
     ls.set(id, finish === null || d === 0 ? finish : shiftWorkdays(c, finish, -(d - 1)));
   }
 
-  // Point d'arrivée d'un lien « fin → début, 0 jour » vers `s`, vu du prédécesseur : la veille de son début prévu (le jour même pour un jalon).
-  const earlyBound = (s: string): string | null => (nodes.get(s)!.milestone ? nodes.get(s)!.end : dayBefore(nodes.get(s)!.start));
   const gap = (c: WorkCalendar, from: string, to: string | null): number => (to === null ? -countWorkdays(c, MIN_DATE, from) : (workdayGap(c, from, to) ?? 0));
   const task = (id: string) => nodes.get(id)!;
-  /** Écart d'un lien : formule de BAO-3 pour « fin → début, 0 jour » (calendrier du prédécesseur), sinon `linkGap` ; `null` hors de 2000 à 2999. */
-  const edgeGap = (e: Edge): number | null =>
-    isDefaultTiming(e) ? gap(calOf(e.pred), task(e.pred).end, earlyBound(e.succ)) : linkGap(linkCal(e), e.type, e.lag, task(e.pred), task(e.succ));
+  /**
+   * Écart d'un lien : `dependencyGap` (`link-timing.ts`), la règle partagée avec le portefeuille (L1-A) — pour « fin → début, 0 jour », exactement la
+   * formule de BAO-3 (calendrier du prédécesseur, veille du début du successeur, le jour même pour un jalon) ; `null` hors de 2000 à 2999.
+   */
+  const edgeGap = (e: Edge): number | null => dependencyGap(e, task(e.pred), calOf(e.pred), task(e.succ), calOf(e.succ));
 
   const lateLinks: CriticalPathResult['lateLinks'] = [];
   const outOfRangeLinks: { pred: string; succ: string }[] = [];

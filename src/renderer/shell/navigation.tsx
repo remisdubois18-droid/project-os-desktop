@@ -7,8 +7,9 @@ export type ProjectsFilter = 'active' | 'closed' | 'archived' | 'all';
 export type Route =
   /** `filter` : filtre sur lequel « Projets » s'ouvre (« Actifs » sans paramètre). */
   | { kind: 'projects'; filter?: ProjectsFilter | undefined }
-  /** `itemId` : fiche d'un objet à ouvrir à l'arrivée (panneaux des modules, P3-7), si l'objet appartient au projet. */
-  | { kind: 'project'; projectId: string; tab?: string | undefined; itemId?: string | undefined }
+  /** `itemId` : fiche d'un objet à ouvrir à l'arrivée (panneaux des modules, P3-7), si l'objet appartient au projet.
+   * `returnTo` (mandat D-288, suites-v2, S33 ; ajout de la coordination) : écran où revenir à la fermeture de la fiche ouverte. */
+  | { kind: 'project'; projectId: string; tab?: string | undefined; itemId?: string | undefined; returnTo?: 'my-work' | undefined }
   | { kind: 'section'; key: string }
   /** Entrées propres au cadre de l'espace (chantier U, lot U3 ; ajouts) : « Mon travail », « Réunions », « Toutes les
    * rubriques », « Aide ». */

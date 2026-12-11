@@ -2,12 +2,16 @@
  * Création guidée d'un projet (UC-04, UC-05) : 1) choix explicite d'une méthode et de sa version,
  * 2) informations minimales, avec paramètres avancés facultatifs sans perte de saisie,
  * 3) seulement si la méthode en propose : éléments de départ décochables, créés après le projet (Q-STU-4, stu-T7).
+ *
+ * Mandat D-288, tranche x-e (EXT-E4, étape x-e-rex) : aux étapes 1 et 2, l'encart « Enseignements des projets clos » montre les
+ * bilans et retours d'expérience des projets clos (ou archivés) **de la même méthode** que le compte peut lire (`readClosedLessons`),
+ * chacun à ouvrir d'un clic ; rien n'est recopié dans le nouveau projet.
  */
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { FieldValue, MethodVersionRecord, MethodVersionSummary } from '../../../core/contracts/entities';
 import type { FieldDef, MethodDefinition, StarterItemDef } from '../../../core/contracts/method';
 import { methodToUse } from '../../../core/studio/gallery';
-import { starterCheckedByDefault, starterFieldsToAsk, starterItems, starterRequest } from '../../../core/studio/starter-items';
+import { findStarterMeeting, isStarterMeeting, starterCheckedByDefault, starterFailureUncertain, starterFieldsToAsk, starterItems, starterRequest } from '../../../core/studio/starter-items';
 import { applyFormulas } from '../../../core/domain/expressions';
 import { initialFieldValues, isEmpty, missingRequired } from '../../../core/domain/fields';
 import { compareSemver } from '../../../core/domain/semver';
@@ -16,9 +20,14 @@ import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { FieldInput } from '../../components/FieldInput';
 import { Button, ConfirmClose, ErrorBanner, FormField, Modal, Spinner } from '../../components/ui';
-import { permissionFor, type Permission } from '../../components/permissions';
+import { callIfAllowed, permissionFor, type Permission } from '../../components/permissions';
+import { NavigationContext } from '../../shell/navigation';
+import { requestDocument } from '../../shell/menu/document-request';
 import { fieldDiffers, focusField, issueTargetId, useDirtyGuard } from '../../components/leave-guard';
 import { useExtensionOrigins } from './extension-origins';
+// x-e (EXT-E4) : règle de lecture des enseignements, pure (essayée aussi par l'API réelle en intégration).
+import { readClosedLessons, type ClosedLesson, type LessonReads } from './closed-lessons';
+export { isLessonDocument, LESSONS_MAX, readClosedLessons, type ClosedLesson, type LessonReads } from './closed-lessons';
 import { latestPublishedMethods } from './method-choices';
 import { askConfirm } from '../../components/confirm-dialog';
 
@@ -77,8 +86,150 @@ function MethodSummary({ record }: { record: MethodVersionRecord | undefined }) 
   );
 }
 
-/** Résultat de la création d'un élément de départ : créé, ou raison de l'échec (message et problèmes par champ). */
-type StarterOutcome = { ok: true } | { ok: false; message: string; issues: { path?: string | undefined; message: string }[] };
+/* ------------------------------------------------------------------ Enseignements des projets clos (x-e, EXT-E4) */
+
+const LESSON_READS: LessonReads = {
+  projects: () => call('projects.list', { status: ['closed', 'archived'] }),
+  documents: (projectId) => callIfAllowed('documents.list', { projectId }, projectId),
+};
+
+export const LESSONS_TITLE = 'Enseignements des projets clos de cette méthode';
+export const LESSONS_NONE = 'Aucun bilan ni retour d’expérience dans les projets clos de cette méthode que vous pouvez lire.';
+export const LESSONS_FAILED = 'Les enseignements des projets clos n’ont pas pu être lus. Rouvrez « Nouveau projet » pour réessayer.';
+
+/** Vue de l'encart (sans état propre). `onOpen` absent : aucune navigation possible, le bouton n'est pas proposé. */
+export function ClosedLessonsView({ lessons, failed, onOpen }: { lessons: ClosedLesson[] | null; failed: boolean; onOpen?: ((l: ClosedLesson) => void) | undefined }) {
+  return (
+    <section className="closed-lessons" aria-label={LESSONS_TITLE} data-testid="closed-lessons">
+      <h3>{LESSONS_TITLE}</h3>
+      {failed ? (
+        <p className="muted small">{LESSONS_FAILED}</p>
+      ) : lessons === null ? (
+        <Spinner />
+      ) : lessons.length === 0 ? (
+        <p className="muted small">{LESSONS_NONE}</p>
+      ) : (
+        <>
+          <p className="muted small">À lire avant de démarrer : rien n’est recopié dans le nouveau projet.</p>
+          <ul className="closed-lessons-list">
+            {lessons.map((l) => (
+              <li key={l.documentId} data-lesson={l.ref}>
+                <span>
+                  {l.projectName} — <span className="ref">{l.ref}</span> {l.title} <span className="muted small">(version {l.version})</span>
+                </span>{' '}
+                {onOpen && (
+                  <Button size="sm" onClick={() => onOpen(l)} aria-label={`Ouvrir « ${l.title} » du projet ${l.projectName}`}>
+                    Ouvrir
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
+  );
+}
+
+/**
+ * Encart des enseignements pour la méthode choisie. « Ouvrir » mène à l'onglet « Documents » du projet clos, document et dernière
+ * version choisis (demande `requestDocument`, la même que la recherche globale) ; la garde de sortie du formulaire s'applique.
+ */
+function ClosedLessons({ methodKey }: { methodKey: string }) {
+  const nav = useContext(NavigationContext);
+  const [state, setState] = useState<{ key: string; lessons: ClosedLesson[] | null; failed: boolean }>({ key: methodKey, lessons: null, failed: false });
+  useEffect(() => {
+    let live = true;
+    setState({ key: methodKey, lessons: null, failed: false });
+    readClosedLessons(methodKey, LESSON_READS).then(
+      (lessons) => live && setState({ key: methodKey, lessons, failed: false }),
+      () => live && setState({ key: methodKey, lessons: null, failed: true }),
+    );
+    return () => {
+      live = false;
+    };
+  }, [methodKey]);
+  const open = async (l: ClosedLesson) => {
+    if (!nav) return;
+    // Dernière version, lue seulement avec le droit (aucun refus inscrit) ; sans elle, l'onglet « Documents » s'ouvre sans document choisi.
+    let versionId: string | null = null;
+    try {
+      const d = await callIfAllowed('documents.get', { documentId: l.documentId }, l.projectId);
+      versionId = (d?.versions.find((x) => x.version === d.currentVersion) ?? d?.versions.at(-1))?.id ?? null;
+    } catch {
+      versionId = null;
+    }
+    // Même demande que la recherche globale (`requestDocument`, consommée une fois par l'onglet « Documents » de ce projet) ;
+    // `requestOpening` de la recherche n'est pas importable ici (frontière des modules d'interface).
+    if (versionId) requestDocument(l.projectId, l.documentId, versionId);
+    nav.navigate({ kind: 'project', projectId: l.projectId, tab: 'tab:documents' });
+  };
+  return <ClosedLessonsView lessons={state.key === methodKey ? state.lessons : null} failed={state.key === methodKey && state.failed} onOpen={nav ? (l) => void open(l) : undefined} />;
+}
+
+/**
+ * Résultat de la création d'un élément de départ : créé, ou raison de l'échec (message et problèmes par champ). `uncertain`
+ * (L1-B2) : échec sans réponse certaine (réponse perdue, panne interne) — l'élément a pu être créé malgré tout.
+ */
+export type StarterOutcome = { ok: true } | { ok: false; message: string; issues: { path?: string | undefined; message: string }[]; uncertain?: true };
+
+/**
+ * Crée les éléments de départ `pending` un par un, au nom de la personne (stu-T7). Mandat D-288, L1-B : **un seul appel par
+ * élément**, l'étape comprise — une réunion naît dans son étape (`meetings.schedule` avec `phase`, une transaction) ; un échec
+ * n'a donc rien créé et un nouvel essai ne la crée qu'une fois. Un élément déjà créé (`outcomes`) n'est jamais renvoyé.
+ * L1-B2 : après un échec **incertain** d'une réunion (réponse perdue, panne interne : `starterFailureUncertain`), le nouvel
+ * essai relit d'abord les réunions du projet ; une réunion de même identité (`findStarterMeeting`) vaut création, rien n'est
+ * renvoyé ; une relecture impossible ne renvoie rien non plus (l'échec reste incertain).
+ * `running` (garde de l'étape) : un lancement pendant un autre (double clic, deux essais simultanés) est ignoré et rend
+ * `null`. `onProgress` reçoit les résultats après chaque élément.
+ */
+export async function createStarterItems(args: {
+  def: MethodDefinition;
+  projectId: string;
+  pending: readonly StarterItemDef[];
+  asked: Record<string, Record<string, FieldValue>>;
+  outcomes: Record<string, StarterOutcome>;
+  running: { current: boolean };
+  onProgress?: ((outcomes: Record<string, StarterOutcome>) => void) | undefined;
+}): Promise<Record<string, StarterOutcome> | null> {
+  if (args.running.current) return null;
+  args.running.current = true;
+  try {
+    const next = { ...args.outcomes };
+    for (const item of args.pending) {
+      if (next[item.key]?.ok === true) continue;
+      const req = starterRequest(args.def, item, args.projectId, args.asked[item.key] ?? {});
+      const before = next[item.key];
+      if (req.method === 'meetings.schedule' && before?.ok === false && before.uncertain) {
+        try {
+          const found = findStarterMeeting(item, await call('meetings.list', { projectId: args.projectId }));
+          if (found) {
+            next[item.key] = { ok: true };
+            args.onProgress?.({ ...next });
+            continue;
+          }
+        } catch (err) {
+          const e = toApiError(err);
+          next[item.key] = { ok: false, message: `Impossible de vérifier si la réunion a déjà été créée (${e.message}) : rien n’a été renvoyé.`, issues: [], uncertain: true };
+          args.onProgress?.({ ...next });
+          continue;
+        }
+      }
+      try {
+        if (req.method === 'meetings.schedule') await call('meetings.schedule', req.params as never);
+        else await call('items.create', req.params as never);
+        next[item.key] = { ok: true };
+      } catch (err) {
+        const e = toApiError(err);
+        next[item.key] = { ok: false, message: e.message, issues: e.issues, ...(starterFailureUncertain(err instanceof ApiError ? err : null) ? { uncertain: true as const } : {}) };
+      }
+      args.onProgress?.({ ...next });
+    }
+    return next;
+  } finally {
+    args.running.current = false;
+  }
+}
 
 /**
  * Étape « Éléments de départ » (stu-T7, Q-STU-4) : le projet existe déjà ; chaque élément coché est créé un par un, au nom
@@ -95,8 +246,10 @@ function StarterItemsStep({ def, projectId, onDone }: { def: MethodDefinition; p
   const [missing, setMissing] = useState<Set<string>>(new Set());
   const [rights, setRights] = useState<{ items: Permission; meetings: Permission } | null>(null);
   const [busy, setBusy] = useState(false);
+  /** Envoi en cours, lu sans attendre le rendu suivant : un second clic dans le même instant ne relance rien (L1-B). */
+  const running = useRef(false);
   const listRef = useRef<HTMLUListElement>(null);
-  const isMeeting = (i: StarterItemDef) => def.objectTypes.find((t) => t.key === i.typeKey)?.traits.includes('meeting') ?? false;
+  const isMeeting = (i: StarterItemDef) => isStarterMeeting(def, i);
   useEffect(() => {
     let live = true;
     Promise.all([permissionFor('items.create', projectId), permissionFor('meetings.schedule', projectId)]).then(
@@ -120,7 +273,11 @@ function StarterItemsStep({ def, projectId, onDone }: { def: MethodDefinition; p
     if (busy) return; // création en cours : l'étape reste ouverte jusqu'à la fin
     const losing = pending.length > 0 && (!explicit || touched);
     if (losing) {
-      void askConfirm({ title: 'Quitter sans créer les éléments de départ ?', message: 'Quitter sans créer les éléments de départ cochés ? Ils ne seront plus proposés pour ce projet.', confirmLabel: 'Quitter sans créer', cancelLabel: 'Rester ici' }).then((yes) => {
+      // L1-B2 : une réunion non créée reste proposée, dans son étape, par « Planifier une réunion » (onglet Réunions).
+      const message = pending.some(isMeeting)
+        ? 'Quitter sans créer les éléments de départ cochés ? Une réunion prévue restera proposée, dans son étape, par « Planifier une réunion » (onglet Réunions du projet) ; les autres éléments ne seront plus proposés.'
+        : 'Quitter sans créer les éléments de départ cochés ? Ils ne seront plus proposés pour ce projet.';
+      void askConfirm({ title: 'Quitter sans créer les éléments de départ ?', message, confirmLabel: 'Quitter sans créer', cancelLabel: 'Rester ici' }).then((yes) => {
         if (yes) onDone();
       });
       return;
@@ -131,6 +288,7 @@ function StarterItemsStep({ def, projectId, onDone }: { def: MethodDefinition; p
   const focusFirst = (selector: string) => requestAnimationFrame(() => listRef.current?.querySelector<HTMLElement>(selector)?.focus());
 
   const createChecked = async () => {
+    if (running.current) return; // double clic : l'envoi en cours suffit
     // Champs obligatoires demandés (personne, date) : contrôlés avant tout envoi.
     const empty = new Set<string>();
     for (const item of pending) {
@@ -142,21 +300,8 @@ function StarterItemsStep({ def, projectId, onDone }: { def: MethodDefinition; p
       return;
     }
     setBusy(true);
-    const next = { ...outcomes };
-    for (const item of pending) {
-      const req = starterRequest(def, item, projectId, asked[item.key] ?? {});
-      try {
-        if (req.method === 'meetings.schedule') {
-          const created = (await call('meetings.schedule', req.params as never)).meeting;
-          if (req.thenPhase !== undefined && created.phase !== req.thenPhase) await call('items.update', { id: created.id, rev: created.rev, phase: req.thenPhase });
-        } else await call('items.create', req.params as never);
-        next[item.key] = { ok: true };
-      } catch (err) {
-        const e = toApiError(err);
-        next[item.key] = { ok: false, message: e.message, issues: e.issues };
-      }
-      setOutcomes({ ...next });
-    }
+    const next = await createStarterItems({ def, projectId, pending, asked, outcomes, running, onProgress: setOutcomes });
+    if (!next) return; // un autre envoi était en cours : c'est lui qui termine l'étape
     setBusy(false);
     if (items.every((i) => !checked[i.key] || next[i.key]?.ok === true || right(i) === 'no')) onDone();
     else focusFirst('[data-starter-failed] input[type="checkbox"]');
@@ -241,7 +386,11 @@ function StarterItemsStep({ def, projectId, onDone }: { def: MethodDefinition; p
                 <p className="field-error">
                   Non créé : {outcome.message}
                   {outcome.issues.length > 0 && ` ${outcome.issues.map((i) => i.message).join(' ')}`}
+                  {outcome.uncertain && isMeeting(item) && ' La réponse n’a pas été confirmée : un nouvel essai vérifie d’abord que la réunion n’existe pas déjà.'}
                 </p>
+              )}
+              {outcome?.ok === false && isMeeting(item) && (
+                <p className="muted small">Si vous quittez cette étape, la réunion reste proposée, dans son étape, par « Planifier une réunion » (onglet Réunions du projet).</p>
               )}
             </li>
           );
@@ -460,6 +609,7 @@ export function NewProjectWizard({
           ))}
         </fieldset>
       )}
+      {step === 1 && selectedKey && <ClosedLessons methodKey={selectedKey} />}
       {step === 2 && (
         <form id="new-project-form" onSubmit={submit}>
           <ErrorBanner error={error} />
@@ -499,6 +649,7 @@ export function NewProjectWizard({
           </div>
         </form>
       )}
+      {step === 2 && selectedKey && <ClosedLessons methodKey={selectedKey} />}
     </Modal>
     {confirmExit && (
       <ConfirmClose

@@ -19,6 +19,7 @@ import { buildSync } from 'esbuild';
 import { ensureTestVault, launch, sandbox, shot, creerCompte, reporterLaCleDeRecuperation } from './app';
 import { launchAvecCoffre } from '../qualite/aides';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
+import { archiveInitiale } from './helpers/archive-initiale';
 
 const BOOTSTRAP = 'jeton-amorcage-e2e-0123456789abcdef';
 const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name, exact: true }).click();
@@ -243,10 +244,7 @@ test('passer en équipe par l’assistant : sauvegarde, renvoi à « Membres et 
   // interne en clair sous un nom « .zip » (comme `hosting.createPoint` en production ; « .posbackup » est
   // réservé aux archives chiffrées, SEC-01 ; le point la restaure sans connaître de clé).
   const archive = join(s.root, 'etat-initial.zip');
-  await page.evaluate(async (destination) => {
-    const r = await (globalThis as unknown as { projectOs: { invoke(m: string, p?: unknown): Promise<{ ok: boolean; error?: { message: string } }> } }).projectOs.invoke('backup.create', { destination });
-    if (!r.ok) throw new Error(r.error?.message ?? 'backup.create a échoué');
-  }, archive);
+  await archiveInitiale(page, archive);
   const port = await startPoint(s.root, archive);
 
   // Adresse du point : schéma du contrat d'abord (adresse vide refusée sans appel), puis contrôle du module.

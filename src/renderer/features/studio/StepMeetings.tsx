@@ -11,7 +11,14 @@ import type { ExpectedMeeting } from '../../../core/contracts/method-v2';
 import { pointChoices } from '../../../core/studio/deliverable-editing';
 import {
   addMeeting,
+  addMeetingKind,
   attendanceCheckOn,
+  homonymMeetingKind,
+  homonymMeetingKindText,
+  MEETING_KIND_ADDED,
+  MEETING_KIND_LABEL,
+  MEETING_KIND_MISSING,
+  meetingKinds,
   meetingsAt,
   meetingTypeChoices,
   removeMeeting,
@@ -37,6 +44,8 @@ export interface StepMeetingsProps {
 export function StepMeetings({ def, stepKey, canEdit, onChange, withAttendanceOption = true }: StepMeetingsProps) {
   // Dernier refus de l'écran : il disparaît à l'action suivante.
   const [refusal, setRefusal] = useState<string | null>(null);
+  // Dernier ajout fait d'un clic (type « Réunion ») : dit, puis effacé à l'action suivante.
+  const [done, setDone] = useState<string | null>(null);
   const meetings = meetingsAt(def, stepKey);
   const types = meetingTypeChoices(def);
   const roles = roleChoices(def);
@@ -44,16 +53,35 @@ export function StepMeetings({ def, stepKey, canEdit, onChange, withAttendanceOp
   const typeName = (m: ExpectedMeeting) => types.find((t) => t.key === m.meetingType)?.label;
   const pointName = (m: ExpectedMeeting) => choices.find((p) => p.id === m.point)?.label;
   const roleNames = (m: ExpectedMeeting) => (m.roles ?? []).map((k) => roles.find((r) => r.key === k)?.label).filter((x): x is string => !!x);
+  const refuse = (text: string) => {
+    setDone(null);
+    setRefusal(text);
+  };
   const apply = (next: MethodDefinition) => {
     setRefusal(null);
+    setDone(null);
     onChange(next);
+  };
+  // Demande D2 de s05 : sans sorte « réunion », le refus est suivi d'un geste pour l'ajouter, puis la réunion demandée.
+  const missingKind = canEdit && refusal === MEETING_KIND_MISSING && meetingKinds(def).length === 0;
+  const homonym = missingKind ? homonymMeetingKind(def) : undefined;
+  const addKindThenMeeting = () => {
+    const k = addMeetingKind(def);
+    if ('refused' in k) return refuse(k.refused);
+    const m = addMeeting(k.def, stepKey);
+    if ('refused' in m) {
+      apply(k.def);
+      return refuse(m.refused);
+    }
+    apply(m.def);
+    setDone(MEETING_KIND_ADDED);
   };
   const presences = attendanceCheckOn(def);
   // Lecture seule et rien à dire : rien à montrer.
   if (!canEdit && meetings.length === 0 && !withAttendanceOption) return null;
   const patch = (m: ExpectedMeeting, change: MeetingPatch) => {
     const r = updateMeeting(def, m.id, change);
-    if ('refused' in r) setRefusal(r.refused);
+    if ('refused' in r) refuse(r.refused);
     else apply(r.def);
   };
 
@@ -63,6 +91,21 @@ export function StepMeetings({ def, stepKey, canEdit, onChange, withAttendanceOp
       {refusal && (
         <p role="alert" className="banner banner-warning">
           {refusal}
+        </p>
+      )}
+      {missingKind &&
+        (homonym ? (
+          <p className="muted small">{homonymMeetingKindText(homonym.label)}</p>
+        ) : (
+          <p>
+            <Button size="sm" onClick={addKindThenMeeting}>
+              {`Ajouter le type « ${MEETING_KIND_LABEL} »`}
+            </Button>
+          </p>
+        ))}
+      {done && (
+        <p role="status" className="small">
+          {done}
         </p>
       )}
       {meetings.length === 0 && <p className="muted small">{stepKey === null ? 'Aucune réunion attendue à la fin du projet.' : canEdit ? 'Aucune réunion nommée : ajoutez-en une ci-dessous.' : 'Aucune réunion attendue à cette étape.'}</p>}
@@ -148,7 +191,7 @@ export function StepMeetings({ def, stepKey, canEdit, onChange, withAttendanceOp
                 aria-label={`Retirer la réunion « ${m.label} »`}
                 onClick={() => {
                   const r = removeMeeting(def, m.id);
-                  if ('refused' in r) setRefusal(r.refused);
+                  if ('refused' in r) refuse(r.refused);
                   else apply(r.def);
                 }}
               >
@@ -164,7 +207,7 @@ export function StepMeetings({ def, stepKey, canEdit, onChange, withAttendanceOp
             size="sm"
             onClick={() => {
               const r = addMeeting(def, stepKey);
-              if ('refused' in r) setRefusal(r.refused);
+              if ('refused' in r) refuse(r.refused);
               else apply(r.def);
             }}
           >

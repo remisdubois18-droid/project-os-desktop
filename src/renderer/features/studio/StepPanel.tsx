@@ -4,10 +4,12 @@
  * Titre mis au point à l'ouverture ; Échap rend le focus à l'étape de la frise. Aucune clé ni JSON à l'écran. Sans droit
  * d'écrire, le nom est du texte et rien ne s'édite.
  */
-import { useEffect, useId, useRef } from 'react';
-import { STARTER_MODULE_ID, type MethodDefinition, type ObjectTypeDef } from '../../../core/contracts/method';
+import { useEffect, useId, useRef, useState } from 'react';
+import { STARTER_MODULE_ID, type MethodDefinition, type MilestoneDef, type ObjectTypeDef } from '../../../core/contracts/method';
+import { withClosureDeciderRole, withMilestoneApproval, withPointDeciderRole, type MilestoneTarget } from '../../../core/studio/milestone-editing';
 import { Button } from '../../components/ui';
 import { FRISE } from './mots-methodes';
+import { fid } from './paths';
 import { StepDeliverables } from './StepDeliverables';
 import { StepMeetings } from './StepMeetings';
 import { StepPoints } from './StepPoints';
@@ -133,6 +135,7 @@ export function StepPanel({
         <p className="muted">Le passage à l’étape suivante se décide sans prérequis propres à la sortie.</p>
       )}
       <StepPoints def={def} stepKey={stepKey} canEdit={canEdit && onChangeDef !== undefined} onChange={onChangeDef ?? (() => undefined)} />
+      <StepDeciders def={def} stepKey={stepKey} canEdit={canEdit && onChangeDef !== undefined} onChange={onChangeDef ?? (() => undefined)} />
       <h3>Réunions</h3>
       {meetings.length === 0 ? (
         <p className="muted">Aucune réunion de départ pour cette étape.</p>
@@ -162,5 +165,197 @@ export function StepPanel({
         </Button>
       </p>
     </section>
+  );
+}
+
+/**
+ * Rôle décideur des points de validation de l'étape et, sur la dernière étape, du jalon de clôture (mandat D-288, EXT-A-10), sur le
+ * modèle du décideur de la sortie (onglet Étapes des réglages). Information seulement : ce choix ne donne ni ne retire aucun droit.
+ * Identifiants au chemin du contrat (`phases[i].points[j].deciderRole`, `closure.deciderRole`) : une erreur de validation y mène.
+ * Un rôle cité mais absent de la méthode reste affiché (« Rôle absent de la méthode ») pour être corrigé, jamais effacé en silence.
+ */
+function StepDeciders({ def, stepKey, canEdit, onChange }: { def: MethodDefinition; stepKey: string; canEdit: boolean; onChange: (def: MethodDefinition) => void }) {
+  const [refusal, setRefusal] = useState<string | null>(null);
+  const index = def.phases.findIndex((p) => p.key === stepKey);
+  const step = def.phases[index];
+  if (!step) return null;
+  const points = step.points ?? [];
+  const isLast = index === def.phases.length - 1;
+  if (points.length === 0 && !isLast) return null;
+  const roles = def.projectRoles ?? [];
+  const labelOf = (key: string | undefined) => (key ? (roles.find((r) => r.key === key)?.label ?? 'Rôle absent de la méthode') : 'aucun');
+  const apply = (r: { def: MethodDefinition } | { refused: string }) => {
+    if ('refused' in r) setRefusal(r.refused);
+    else {
+      setRefusal(null);
+      onChange(r.def);
+    }
+  };
+  const lines: DeciderLine[] = [
+    ...points.map((pt, j) => ({
+      id: fid('phases', index, 'points', j, 'deciderRole'),
+      label: `Rôle décideur du point « ${pt.label} »`,
+      value: pt.deciderRole,
+      set: (key: string | null) => apply(withPointDeciderRole(def, stepKey, pt.id, key)),
+      milestone: pt,
+      target: { kind: 'point' as const, phaseKey: stepKey, pointId: pt.id },
+      base: ['phases', index, 'points', j],
+      name: `du point « ${pt.label} »`,
+    })),
+    ...(isLast
+      ? [
+          {
+            id: fid('closure', 'deciderRole'),
+            label: 'Rôle décideur du jalon de clôture',
+            value: def.closure?.deciderRole,
+            set: (key: string | null) => apply(withClosureDeciderRole(def, key)),
+            milestone: def.closure,
+            target: { kind: 'closure' as const },
+            base: ['closure'],
+            name: 'du jalon de clôture',
+          },
+        ]
+      : []),
+  ];
+  // Phrase d'information (mandat D-288) : celle d'avant tant qu'aucun jalon du bloc n'est à approbation réservée.
+  const anyReserved = lines.some((l) => l.milestone?.approval === 'reserved');
+  return (
+    <div className="studio-step-deciders" data-step-deciders>
+      <h4>Décideurs attendus</h4>
+      <p className="muted small">
+        {anyReserved
+          ? 'Le rôle décideur est rappelé au moment de décider. Pour un jalon à approbation réservée, en équipe, seul le compte de la personne qui tient ce rôle, ou d’un délégataire prévu, valide ou passe par exception ; les droits de l’espace restent nécessaires.'
+          : 'Information seulement : le rôle décideur est rappelé au moment de décider ; il ne donne ni ne retire aucun droit.'}
+      </p>
+      {refusal && (
+        <p role="alert" className="banner banner-warning">
+          {refusal}
+        </p>
+      )}
+      {canEdit && roles.length === 0 && <p className="muted small">Déclarez d’abord un rôle de projet (réglages détaillés, onglet Étapes) pour désigner un décideur.</p>}
+      {canEdit && roles.length > 0 ? (
+        lines.map((l) => (
+          <div key={l.id}>
+            <div className="studio-label">
+              <label htmlFor={l.id}>{l.label}</label>
+              <select id={l.id} value={l.value ?? ''} onChange={(e) => l.set(e.target.value || null)}>
+                <option value="">— Aucun —</option>
+                {roles.map((r) => (
+                  <option key={r.key} value={r.key}>
+                    {r.label}
+                  </option>
+                ))}
+                {l.value && !roles.some((r) => r.key === l.value) && <option value={l.value}>Rôle absent de la méthode</option>}
+              </select>
+            </div>
+            <MilestoneApprovalControls def={def} milestone={l.milestone} target={l.target} base={l.base} name={l.name} onChange={onChange} />
+          </div>
+        ))
+      ) : (
+        <ul>
+          {lines.map((l) => (
+            <li key={l.id}>
+              {l.label} : {labelOf(l.value)}
+              {approvalWords(def, l.milestone)}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+interface DeciderLine {
+  id: string;
+  label: string;
+  value: string | undefined;
+  set: (key: string | null) => void;
+  milestone: MilestoneDef | undefined;
+  target: MilestoneTarget;
+  base: (string | number)[];
+  name: string;
+}
+
+/** Approbation d'un jalon en lecture seule (mandat D-288, EXT-A-4) : rien pour un jalon indicatif (texte d'avant). */
+export function approvalWords(def: MethodDefinition, m: MilestoneDef | undefined): string {
+  if (m?.approval !== 'reserved' || !m.deciderRole) return '';
+  const labels = (m.delegateRoles ?? []).map((k) => def.projectRoles?.find((r) => r.key === k)?.label ?? 'Rôle absent de la méthode');
+  return ` — approbation réservée au rôle${labels.length > 0 ? ` ; délégataires prévus : ${labels.join(', ')}` : ''}`;
+}
+
+/**
+ * Approbation d'un jalon (sortie, point ou clôture ; mandat D-288, EXT-A-4 et EXT-A-7), proposée seulement quand un rôle décideur de la
+ * méthode est choisi : « Rôle indicatif » (information, comme avant) ou « Approbation réservée au rôle » ; avec la seconde, une case par
+ * autre rôle de projet (« Délégataires prévus »). Deux boutons d'option plutôt qu'une liste : le bloc « Décideurs attendus » garde une
+ * seule liste par jalon (le rôle). Règles pures dans `withMilestoneApproval` (le Studio n'écrit jamais « indicatif » ni une liste
+ * vide). Identifiants au chemin du contrat (`….approval`, `….delegateRoles`) : une erreur de validation y mène. Partagé par l'onglet
+ * Étapes des réglages (sortie d'étape) et le panneau de l'étape (points, clôture).
+ */
+export function MilestoneApprovalControls({
+  def,
+  milestone,
+  target,
+  base,
+  name,
+  onChange,
+}: {
+  def: MethodDefinition;
+  milestone: MilestoneDef | undefined;
+  target: MilestoneTarget;
+  base: (string | number)[];
+  /** Fin des libellés : « du jalon de l’étape 1 », « du point « Revue » », « du jalon de clôture ». */
+  name: string;
+  onChange: (def: MethodDefinition) => void;
+}) {
+  const [refusal, setRefusal] = useState<string | null>(null);
+  const reserved = milestone?.approval === 'reserved';
+  // Seulement avec un décideur choisi parmi les rôles de la méthode (ou déjà réservé, pour pouvoir revenir au rôle indicatif).
+  if (!milestone?.deciderRole || (!reserved && !(def.projectRoles ?? []).some((r) => r.key === milestone.deciderRole))) return null;
+  const delegates = milestone.delegateRoles ?? [];
+  const candidates = (def.projectRoles ?? []).filter((r) => r.key !== milestone.deciderRole);
+  const apply = (r: { def: MethodDefinition } | { refused: string }) => {
+    if ('refused' in r) setRefusal(r.refused);
+    else {
+      setRefusal(null);
+      onChange(r.def);
+    }
+  };
+  const radio = fid(...base, 'approval');
+  return (
+    <div className="studio-milestone-approval" data-milestone-approval={fid(...base)}>
+      <fieldset>
+        <legend>Approbation {name}</legend>
+        <label className="checkbox">
+          <input type="radio" name={radio} id={`${radio}-indicative`} checked={!reserved} onChange={() => apply(withMilestoneApproval(def, target, 'indicative'))} />
+          Rôle indicatif (information seulement)
+        </label>
+        <label className="checkbox">
+          <input type="radio" name={radio} id={radio} checked={reserved} onChange={() => apply(withMilestoneApproval(def, target, 'reserved', delegates))} />
+          Approbation réservée au rôle
+        </label>
+      </fieldset>
+      {reserved && candidates.length > 0 && (
+        <fieldset>
+          <legend>Délégataires prévus {name}</legend>
+          {candidates.map((r, k) => (
+            <label key={r.key} className="checkbox">
+              <input
+                type="checkbox"
+                {...(k === 0 ? { id: fid(...base, 'delegateRoles') } : {})}
+                checked={delegates.includes(r.key)}
+                onChange={(e) => apply(withMilestoneApproval(def, target, 'reserved', e.target.checked ? [...delegates, r.key] : delegates.filter((x) => x !== r.key)))}
+              />
+              {r.label}
+            </label>
+          ))}
+          <span className="hint">Le compte attribué à un délégataire décide à la place du titulaire, avec un motif gardé avec la décision.</span>
+        </fieldset>
+      )}
+      {refusal && (
+        <p role="alert" className="banner banner-warning">
+          {refusal}
+        </p>
+      )}
+    </div>
   );
 }
