@@ -52,7 +52,7 @@ import type {
 } from '../../../core/contracts/api/connectors';
 import { CONNECTOR_MAX_BYTES, SOURCE_REMOTE_KINDS } from '../../../core/contracts/api/connectors';
 import type { Item, Project } from '../../../core/contracts/entities';
-import { PosError, errorMessages, type Issue } from '../../../core/contracts/errors';
+import { PosError, errorMessages, type ErrorCode, type Issue } from '../../../core/contracts/errors';
 import type { MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
 import {
   CONNECTOR_CATALOG,
@@ -242,7 +242,8 @@ const POLICY_WITHOUT_ACCOUNT = 'La politique a été enregistrée sans le compte
 class RollbackSimulation extends Error {}
 
 /** Fichier distant (ou source d'enregistrements) lu avant l'analyse, ou cause lisible d'une lecture impossible. */
-type Snapshot = RemoteSnapshot | { error: string } | { source: SourceReading };
+/** `code` (S35-c) : code de l'erreur de lecture d'origine, gardé pour classer sa cause (texte seul sinon). */
+type Snapshot = RemoteSnapshot | { error: string; code?: string } | { source: SourceReading };
 
 /** Budget de temps de la lecture d'une source pendant une analyse (fiche `connecteurs-familles` §2.5). */
 const SOURCE_READ_BUDGET_MS = 5 * 60_000;
@@ -827,7 +828,7 @@ export class ConnectorService {
       if (source) return { source: await sourceOf(remote.kind)!.read(this.sourceContext(r, remote, this.secretOf(r))) };
       return await remoteGet(remote, this.secretOf(r));
     } catch (e) {
-      return { error: this.scrub(r.id, errorMessages(e).join(' ')) };
+      return { error: this.scrub(r.id, errorMessages(e).join(' ')), ...(PosError.is(e) ? { code: e.code } : {}) };
     }
   }
 
@@ -848,7 +849,8 @@ export class ConnectorService {
     const snap = await this.snapshot(r);
     const account = this.policyAccount(stored);
     // S35-c : lecture impossible lors d'une application par politique : inscrite à l'historique (une fois par cause).
-    if (stored?.mode === 'policy' && account && snap && 'error' in snap) this.recordReadFailure(r, snap.error, 'policy');
+    // Seulement si la politique est en vigueur sur le périmètre actuel (sinon rien n'aurait été appliqué de toute façon).
+    if (stored?.mode === 'policy' && account && stored.scope === this.scopeOf(r) && snap && 'error' in snap) this.recordReadFailure(r, snap, 'policy');
     const full = this.analyseFull(id, {}, snap, account ?? undefined);
     const analysis = full.public;
     if (stored && !account) return { applied: false, reasons: [POLICY_WITHOUT_ACCOUNT], analysis, sync: null };
@@ -1649,7 +1651,7 @@ export class ConnectorService {
       const secret = this.secretOf(conn);
       const snap = await this.snapshot(conn);
       // S35-c : la lecture de l'outil a échoué au moment d'appliquer : l'échec est inscrit à l'historique, avec sa cause.
-      if (snap && 'error' in snap) this.recordReadFailure(conn, snap.error, mode);
+      if (snap && 'error' in snap) this.recordReadFailure(conn, snap, mode);
       let dry: DryRun | null = null;
       try {
         this.applyCore(p, { mode, snapshot: snap!, dryRun: true });
@@ -1691,7 +1693,7 @@ export class ConnectorService {
           throw PosError.is(error) ? error : new PosError('INTERNAL', `La synchronisation a échoué : ${cause}. Rien n’a été modifié.`);
         }
         const message = `La synchronisation a échoué après l’écriture du fichier distant : ${cause}. Project OS n’a pas été modifié, mais le fichier « ${fileNameOf(conn.file_path)} » ${'bytes' in snap && snap.bytes ? 'a été réécrit' : 'a été créé'} sur le serveur et ${why}${previousCopy ? ` ; la version précédente est conservée dans l’espace : ${this.relativeCopy(previousCopy)}` : ''}.`;
-        this.recordFailure(analysis, syncId, message, { fileAfter: this.stateSha(conn, dry.content!), previousCopy: previousCopy ? this.relativeCopy(previousCopy) : null }, this.howOf(conn, mode));
+        this.recordFailure(analysis, syncId, message, { fileAfter: this.stateSha(conn, dry.content!), previousCopy: previousCopy ? this.relativeCopy(previousCopy) : null }, this.howOf(conn, mode), error);
         throw new PosError('INTERNAL', message);
       }
     } finally {
@@ -2079,7 +2081,8 @@ export class ConnectorService {
    * Lecture de l'outil impossible au moment d'appliquer (S35-c) : échec inscrit avec sa cause, rien n'est modifié. Une même
    * cause répétée sans succès entre deux (application par politique relancée) n'est inscrite qu'une fois.
    */
-  private recordReadFailure(conn: ConnectionRow, error: string, mode: 'confirmed' | 'policy'): void {
+  private recordReadFailure(conn: ConnectionRow, read: { error: string; code?: string }, mode: 'confirmed' | 'policy'): void {
+    const error = read.error;
     const last = this.lastSync(conn.id);
     if (mode === 'policy' && last?.outcome === 'failed' && last.error === error) return;
     let analysis: Analysis;
@@ -2088,7 +2091,7 @@ export class ConnectorService {
     } catch {
       return; // connexion retirée ou projet illisible : le refus est rendu par l'application elle-même
     }
-    this.recordFailure(analysis, newId(), error, null, this.howOf(conn, mode));
+    this.recordFailure(analysis, newId(), error, null, this.howOf(conn, mode), read.code ? new PosError(read.code as ErrorCode, error) : undefined);
   }
 
   /** Trace d'une application échouée (rien n'a été modifié), avec sa cause. */
@@ -2106,7 +2109,11 @@ export class ConnectorService {
     origin?: unknown,
   ): void {
     cause = this.scrub(a.conn.id, cause);
-    const classified = failureCause(cause, PosError.is(origin) ? origin.code : null);
+    // Cause classée sur l'erreur d'origine seule (jamais sur un texte composé de deux erreurs) ; un fichier réécrit et non
+    // remis en état demande toujours une action : jamais « temporaire ».
+    const basis = origin === undefined ? cause : this.scrub(a.conn.id, errorMessages(origin).join(' ; '));
+    let classified = failureCause(basis, PosError.is(origin) ? origin.code : null);
+    if (file && classified.transient === true) classified = { ...classified, transient: false };
     try {
       this.s.tx(() => {
         this.insertSync({

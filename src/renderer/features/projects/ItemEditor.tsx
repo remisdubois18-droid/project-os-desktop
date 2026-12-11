@@ -82,10 +82,11 @@ const dateFr = (iso: string) => {
 function TakenFrom({ item, projectId }: { item: Item; projectId: string }) {
   const origin = item.origin;
   const connectionId = origin.kind === 'connector' ? origin.connectionId : null;
-  const conn = useQuery(() => (connectionId ? callIfAllowed('connectors.get', { id: connectionId }, projectId).catch(() => null) : Promise.resolve(null)), [connectionId, projectId], (n) => n.some((x) => x.entityKind === 'connector_sync' || x.entityKind === 'connector'));
+  // Historique de la connexion seulement (aucune lecture du coffre, contrairement au résumé de la connexion).
+  const syncs = useQuery(() => (connectionId ? callIfAllowed('connectors.syncs', { connectionId }, projectId).catch(() => null) : Promise.resolve(null)), [connectionId, projectId], (n) => n.some((x) => x.entityKind === 'connector_sync'));
   if (origin.kind !== 'import' && origin.kind !== 'connector') return null;
-  const tool = origin.tool ?? (origin.kind === 'connector' ? (conn.data?.label ?? null) : null);
-  const last = conn.data?.lastSync ?? null;
+  const tool = origin.tool ?? null;
+  const last = syncs.data?.[0] ?? null;
   return (
     <>
       <br />
@@ -101,7 +102,6 @@ function TakenFrom({ item, projectId }: { item: Item; projectId: string }) {
           <br />
           <span className="muted" data-testid="provenance-derniere-synchro">
             Dernière synchronisation de la connexion le {formatDateTime(last.at)} : {last.outcome === 'applied' ? 'réussie' : `en échec${last.cause ? ` (${failureCauseText(last.cause)})` : ''}`}
-            {conn.data?.archivedAt ? ' ; connexion retirée' : ''}
           </span>
         </>
       )}

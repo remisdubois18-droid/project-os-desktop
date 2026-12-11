@@ -7,7 +7,7 @@
  */
 import type { SyncFailureCause, SyncFailureKind } from '../contracts/api/connectors';
 
-type Rule = [pattern: RegExp, kind: SyncFailureKind, transient: boolean];
+type Rule = [pattern: RegExp, kind: SyncFailureKind, transient: boolean | null];
 
 /** Ordre significatif : la première règle qui reconnaît le texte l'emporte (les plus précises d'abord). */
 const RULES: Rule[] = [
@@ -15,7 +15,8 @@ const RULES: Rule[] = [
   [/espace insuffisant sur le serveur \(507\)/, 'limit', false],
   [/Quota de l’outil atteint/, 'limit', true],
   [/dépasse la taille maximale/, 'limit', false],
-  [/trop volumineu(x|se)/, 'limit', false],
+  [/Le classeur est trop volumineux une fois décompressé/, 'limit', false],
+  [/La feuille est trop volumineuse pour un connecteur/, 'limit', false],
   [/est trop grande pour être réécrite/, 'limit', false],
   [/compte plus de .* enregistrements/, 'limit', false],
   // Modifications concurrentes : relancer l'analyse suffit.
@@ -23,6 +24,7 @@ const RULES: Rule[] = [
   [/distant a été modifié depuis sa lecture/, 'concurrent', true],
   [/a été modifié pendant l’opération/, 'concurrent', true],
   [/Le projet a changé pendant l’écriture/, 'concurrent', true],
+  [/ou la connexion ont changé depuis l’analyse/, 'concurrent', true],
   [/L’agenda a changé pendant la synchronisation/, 'concurrent', true],
   [/a été modifié depuis l’aperçu confirmé/, 'concurrent', true],
   [/est déjà en cours : attendez sa fin/, 'concurrent', true],
@@ -30,10 +32,13 @@ const RULES: Rule[] = [
   [/accès refusé par (le serveur|l’outil) \((401|403)\)/, 'rights', false],
   [/Aucun (jeton|mot de passe d’application)[^.]* enregistré dans le coffre du poste/, 'rights', false],
   [/enregistré dans le coffre du poste contient un retour à la ligne/, 'rights', false],
-  [/verrouillé ou protégé en écriture/, 'rights', false],
+  [/ne peut pas être (lu|écrit) : il est verrouillé ou protégé en écriture/, 'rights', false],
   // Connexion à l'outil : passagère (délai, injoignable, erreur du serveur) ou à corriger (adresse).
   [/n’a pas répondu entièrement dans le délai/, 'connection', true],
-  [/injoignable/, 'connection', true],
+  // Injoignable : nom inconnu (adresse mal saisie) = durable ; refus, coupure, délai réseau = temporaire ; sans code : non tranché.
+  [/Serveur « [^»]* » injoignable \(ENOTFOUND\)/, 'connection', false],
+  [/Serveur « [^»]* » injoignable \((ECONNREFUSED|ECONNRESET|ETIMEDOUT|EAI_AGAIN|EHOSTUNREACH|ENETUNREACH|EPIPE)\)/, 'connection', true],
+  [/Serveur « [^»]* » injoignable/, 'connection', null],
   [/temps de lecture épuisé/, 'connection', true],
   [/erreur (du serveur|de l’outil) \(5\d\d\)/, 'connection', true],
   [/répond par une redirection \(3\d\d\)/, 'connection', false],
@@ -47,7 +52,7 @@ const RULES: Rule[] = [
   [/autre façon d’écrire le texte/, 'format', false],
   [/n’est pas un classeur XLSX lisible/, 'format', false],
   [/La feuille « [^»]* » n’existe pas dans ce classeur/, 'format', false],
-  [/n’est pas un fichier\./, 'format', false],
+  [/^« [^»]* » n’est pas un fichier\./, 'format', false],
   [/L’encodage du fichier réécrit diffère/, 'format', false],
   [/figurerait sur plusieurs lignes du fichier/, 'format', false],
   [/contien(t|nent) une formule/, 'format', false],

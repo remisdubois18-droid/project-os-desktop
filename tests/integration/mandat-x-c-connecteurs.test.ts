@@ -128,6 +128,29 @@ describe('S35-c — cause d’un échec, temporaire ou non, et rejeu sans doublo
     expect(await actions()).toHaveLength(2);
   });
 
+  it('fichier distant réécrit puis non remis en état : jamais « temporaire » (une action est nécessaire)', async () => {
+    const id = await remoteConnection();
+    await apply(id);
+    const a1 = await app.call('items.create', { projectId, typeKey: 'action', title: 'Prévenir l’accueil' });
+    const a = await analyse(id);
+    expect(a.counts.toFile).toBe(1);
+    // Pendant l'écriture : le projet change (l'application refusera) et la remise en état du fichier échouera (503).
+    dav.set({
+      hooks: {
+        PUT: async () => {
+          // Le crochet suivant arme l'échec de la remise en état (le PUT suivant), pas de cette écriture-ci.
+          dav.set({ hooks: { PUT: () => dav.set({ failNext: { PUT: 503 } }) } });
+          await app.call('items.update', { id: a1!.id, rev: (await app.call('items.get', { id: a1!.id })).rev, title: 'Titre B' });
+        },
+      },
+    });
+    await expect(app.call('connectors.apply', { id, fingerprint: a.fingerprint })).rejects.toBeTruthy();
+    const [failed] = await app.call('connectors.syncs', { connectionId: id });
+    expect(failed).toMatchObject({ outcome: 'failed', fileOutcome: expect.not.stringMatching(/^intact$/), cause: { kind: 'concurrent', transient: false } });
+    expect(failed!.error).toMatch(/après l’écriture du fichier distant/);
+    expect(failed!.error).toMatch(/503/);
+  });
+
   it('réponse inconnue du serveur : « cause non reconnue », jamais devinée', async () => {
     const id = await remoteConnection();
     const a = await analyse(id);
