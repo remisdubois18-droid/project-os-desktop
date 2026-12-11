@@ -98,6 +98,18 @@ describe('x-b4 — date de la sauvegarde du partage à demander', () => {
     expect(only.requestFrom).toBeUndefined();
   });
 
+  it('maximum par l’instant, pas par le texte : un autre décalage horaire compte juste, une date illisible est ignorée', async () => {
+    // 15:05+02:00 = 13:05Z, plus ancien que 13:30Z, alors que le texte « 2026-12-04T15… » se classe après « 2026-12-04T13… ».
+    const a = version({ id: 'pv', title: 'PV de recette', v: 1, at: '2026-12-04T15:05:00+02:00', write: 'none' });
+    const b = version({ id: 'plan', title: 'Plan de câblage', v: 1, at: '2026-12-04T13:30:00.000Z', write: 'none' });
+    const c = version({ id: 'note', title: 'Note', v: 1, at: 'pas une date', write: 'none' });
+    const d = await diagnoseSharedDocuments(db, workspace, [a, b, c], folder);
+    expect(d.missing).toBe(3);
+    expect(d.requestFrom).toBe('2026-12-04T13:30:00.000Z');
+    const only = await diagnoseSharedDocuments(db, workspace, [c], folder);
+    expect(only.requestFrom).toBeUndefined();
+  });
+
   it('au-delà des 50 lignes de la liste, la date couvre toutes les pièces', async () => {
     const excluded = Array.from({ length: 60 }, (_, i) =>
       version({ id: `d${String(i).padStart(2, '0')}`, title: `Pièce ${String(i).padStart(2, '0')}`, v: 1, at: `2026-12-${String(1 + (i % 9)).padStart(2, '0')}T10:00:00.000Z`, write: 'none' }),

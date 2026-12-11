@@ -83,7 +83,9 @@ async function restoredOnNewStation(): Promise<BackendApp> {
  * l'ouverture de l'espace (`checkFolderAtOpen`, module documents, non attendu) est écarté : il n'est pas écrit par le rejeu.
  */
 function snapshot(dir: string): string[] {
-  const out: string[] = [];
+  // La racine aussi : un fichier créé puis retiré à la racine (témoin d'écriture) en change la date de modification.
+  const rootStat = statSync(dir);
+  const out: string[] = [`${dir}|${rootStat.mtimeMs}`];
   const walk = (d: string) => {
     for (const name of readdirSync(d).sort()) {
       if (name.startsWith('.projectos-controle-')) continue;
@@ -95,6 +97,21 @@ function snapshot(dir: string): string[] {
   };
   walk(dir);
   return out;
+}
+
+/**
+ * Relevé pris une fois le partage au repos (deux relevés égaux à 300 ms d'écart, 10 s au plus) : le contrôle du dossier lancé à
+ * l'ouverture et non attendu touche encore la racine juste après les gestes de la DSI. Le relevé après le rejeu, lui, est immédiat.
+ */
+async function settledSnapshot(dir: string): Promise<string[]> {
+  let last = snapshot(dir);
+  for (let i = 0; i < 33; i++) {
+    await new Promise((r) => setTimeout(r, 300));
+    const next = snapshot(dir);
+    if (JSON.stringify(next) === JSON.stringify(last)) return next;
+    last = next;
+  }
+  throw new Error('le dossier partagé ne se stabilise pas');
 }
 
 const eventCount = (a: BackendApp) => a.currentSession!.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM events')!.n;
@@ -132,7 +149,7 @@ describe('x-b4 — rejouer le diagnostic des pièces depuis l’espace ouvert', 
     renameSync(away, shared);
     rmSync(pv.path);
     writeFileSync(plan.path, 'plan de câblage remplacé');
-    const before = snapshot(shared);
+    const before = await settledSnapshot(shared);
     const events = eventCount(station);
     const partial = await station.call('backup.diagnoseDocuments');
     expect(partial.folder).toBe('reachable');
@@ -222,6 +239,16 @@ describe('x-b4 — rejouer le diagnostic des pièces depuis l’espace ouvert', 
     const e2 = await failure(app.call('backup.diagnoseDocuments'));
     expect(e2?.code).toBe('FORBIDDEN');
     expect(hooks.hashed).toEqual([]);
+    // Droit de sauvegarde donné par le groupe « backup » (catalogue, relance 1) : le rejeu est permis, sans la méthode nommée.
+    await app.call('access.selectAccount', { accountId: owner.id });
+    const paul = await app.call('access.createAccount', { name: 'Paul' });
+    const saver = await app.call('access.createRole', {
+      name: 'Sauvegardes',
+      permissions: [{ grant: { kind: 'group', group: 'backup' }, scope: { kind: 'workspace' } }],
+    });
+    await app.call('access.assign', { accountId: paul.id, roleId: saver.id, scope: { kind: 'workspace' } });
+    await app.call('access.selectAccount', { accountId: paul.id });
+    expect((await app.call('backup.diagnoseDocuments')).folder).toBe('reachable');
     await app.call('access.selectAccount', { accountId: owner.id });
     expect((await app.call('backup.diagnoseDocuments')).folder).toBe('reachable');
   });

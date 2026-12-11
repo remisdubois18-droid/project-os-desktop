@@ -34,6 +34,9 @@ describe('x-b4 — rejeu du diagnostic des pièces', () => {
     expect(t).toContain(requestFromText(AT));
     expect(requestFromText(AT)).toContain(formatDateTime(AT));
     expect(requestFromText(AT)).toMatch(/^Demandez à la DSI une restauration du dossier partagé depuis une sauvegarde faite après le /);
+    // Condition nécessaire, pas suffisante : l'écran ne promet pas qu'une sauvegarde plus récente suffit.
+    expect(requestFromText(AT)).toContain('c’est la date de création de la plus récente de ces pièces, arrondie à la minute suivante');
+    expect(requestFromText(AT)).toContain('Une sauvegarde plus ancienne ne peut pas toutes les contenir.');
     expect(t).not.toContain('restaurées depuis la sauvegarde');
     expect(t).toContain('Résultat du diagnostic');
     // Minute arrondie au-dessus : une sauvegarde faite dans la même minute pourrait manquer la pièce.

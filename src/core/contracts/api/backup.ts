@@ -302,7 +302,9 @@ export interface RestoredDocumentsDiagnostic {
   total: number;
   /**
    * Date de la sauvegarde du partage à demander (x-b4) : date ISO de création de la plus récente des pièces introuvables ou
-   * d'un autre contenu ; une sauvegarde du partage faite après elle couvre toutes ces pièces. Absente : aucune telle pièce.
+   * d'un autre contenu. Condition nécessaire, pas suffisante : la sauvegarde du partage à demander ne peut pas être plus
+   * ancienne que cette date (elle ne contiendrait pas toutes ces pièces) ; une sauvegarde plus récente ne garantit pas de les
+   * contenir intactes (pièce remplacée ou retirée ensuite). Absente : aucune telle pièce.
    */
   requestFrom?: string;
   /**
