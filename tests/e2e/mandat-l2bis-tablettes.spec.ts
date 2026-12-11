@@ -380,7 +380,8 @@ test('recette Tablettes sur un poste : deux comités d’un trait, support daté
     await page.getByRole('button', { name: 'Planifier une réunion' }).click();
     const plan = page.getByRole('dialog');
     await plan.getByLabel('Objet').fill('Comité de direction');
-    await plan.getByLabel('Date de la réunion').fill(plusDays(today, 7));
+    // Tenu le jour même (suites-cr, D-310 Q7 : seule une levée le jour de la réunion est proposée au compte rendu).
+    await plan.getByLabel('Date de la réunion').fill(today);
     await plan.getByRole('button', { name: 'Planifier' }).click();
     await expect(plan).toBeHidden();
     const r2 = page.locator('.meetings-meeting[data-meeting-ref="R-2"]');

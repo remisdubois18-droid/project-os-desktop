@@ -130,7 +130,7 @@ export function Participants({ detail }: { detail: MeetingDetail }) {
           </div>
           <div>
             <label htmlFor="meetings-part-email">Adresse électronique (facultative)</label>
-            <input id="meetings-part-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={PARTICIPANT_EMAIL_MAX} autoComplete="off" />
+            <input id="meetings-part-email" type="text" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={PARTICIPANT_EMAIL_MAX} autoComplete="off" />
           </div>
           <div>
             <label htmlFor="meetings-part-att">Présence</label>
@@ -192,7 +192,7 @@ function ParticipantEmail({ participant: p, editable, busy, onSave }: { particip
       <label className="sr-only" htmlFor={`meetings-email-${p.id}`}>
         Adresse de {p.name}
       </label>
-      <input id={`meetings-email-${p.id}`} type="email" value={value} placeholder="Facultative" maxLength={PARTICIPANT_EMAIL_MAX} autoComplete="off" onChange={(e) => setValue(e.target.value)} />
+      <input id={`meetings-email-${p.id}`} type="text" inputMode="email" value={value} placeholder="Facultative" maxLength={PARTICIPANT_EMAIL_MAX} autoComplete="off" onChange={(e) => setValue(e.target.value)} />
       {changed && (
         <Button size="sm" type="submit" disabled={busy} aria-label={`Enregistrer l’adresse de ${p.name}`}>
           Enregistrer

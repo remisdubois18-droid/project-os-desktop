@@ -65,7 +65,9 @@ export function minutesSourceSnapshot(input: MinutesInput): unknown {
     })),
     // Mandat D-288, suites-cr : écrits seulement s'ils existent (les empreintes des autres brouillons ne changent pas).
     ...(input.dayItems?.size ? { dayItems: sortedBy([...input.dayItems.entries()], ([k]) => k).map(([key, body]) => ({ key, body })) } : {}),
-    ...(input.lifts?.length
+    // Après la version 1 (état du jour gardé), les levées ne rendent plus le brouillon périmé : une correction se publie sans
+    // régénérer, même si l'élément levé a été renommé depuis.
+    ...(input.lifts?.length && !input.dayItems?.size
       ? { lifts: sortedBy(input.lifts, (l) => `${l.agendaId}\u0000${l.itemId}`).map((l) => ({ agendaId: l.agendaId, itemId: l.itemId, ref: l.ref, title: l.title, state: l.state, stateLabel: l.stateLabel, typeLabel: l.typeLabel, on: l.on })) }
       : {}),
   };

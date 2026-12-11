@@ -307,7 +307,7 @@ export function buildMinutes(input: MinutesInput): MinutesSection[] {
 }
 
 /** Référence portée par une ligne d'élément (« - RS-1 Titre… ») ; `null` pour toute autre ligne. */
-const refOfLine = (line: string): string | null => /^- (\S+) /u.exec(line)?.[1] ?? null;
+const refOfLine = (line: string): string | null => /^- (\S+-\d+) /u.exec(line)?.[1] ?? null;
 const linesByRef = (body: string): Map<string, string> => {
   const out = new Map<string, string>();
   for (const line of body.split('\n')) {
