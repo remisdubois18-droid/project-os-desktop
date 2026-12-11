@@ -381,7 +381,10 @@ function AssistantCard({ p, ctx }: { p: Proposal; ctx: ProjectContext }) {
   const writable = projectWritable(ctx.project);
   const fields = (type?.fields ?? []).filter((f) => p.payload.fields[f.key] !== undefined && p.payload.fields[f.key] !== null);
   const nature = h ? NATURE_LABELS[h.nature] : (type?.label ?? p.targetTypeKey);
-  const accept = (note?: string) => run(() => call('proposals.accept', { id: p.id, ...(note ? { note } : {}) }), (r) => `Proposition acceptée : ${r.item.ref}`);
+  const accept = async (note?: string) => {
+    const r = await run(() => call('proposals.accept', { id: p.id, ...(note ? { note } : {}) }), (x) => `Proposition acceptée : ${x.item.ref}`);
+    if (r) setConfirming(false);
+  };
   const result = p.resultItemId ? ctx.items.find((i) => i.id === p.resultItemId) : undefined;
   return (
     <li className="meetings-proposal" data-assistant-proposal={p.payload.title} data-confirm={h?.confirm ? 'oui' : 'non'}>
@@ -435,7 +438,7 @@ function AssistantCard({ p, ctx }: { p: Proposal; ctx: ProjectContext }) {
           </Button>
         </div>
       )}
-      {confirming && h?.confirm && (
+      {confirming && h?.confirm && p.status === 'pending' && (
         <div className="comment-box" role="group" aria-label="Confirmation d’un point non décidé">
           <p className="small">Ce point n’a pas été arrêté en séance ({CONFIRM_REASON_LABELS[h.confirm]}). Acceptez-le seulement si vous le confirmez.</p>
           <Button size="sm" variant="primary" disabled={busy} onClick={() => void accept(`Confirmé après la séance (${CONFIRM_REASON_LABELS[h.confirm!]})`)}>
@@ -446,12 +449,12 @@ function AssistantCard({ p, ctx }: { p: Proposal; ctx: ProjectContext }) {
           </Button>
         </div>
       )}
-      {rejecting && (
+      {rejecting && p.status === 'pending' && (
         <form
           className="comment-box"
           onSubmit={(e) => {
             e.preventDefault();
-            void run(() => call('proposals.reject', { id: p.id, ...(reason.trim() ? { note: reason } : {}) }), 'Proposition écartée');
+            void run(() => call('proposals.reject', { id: p.id, ...(reason.trim() ? { note: reason } : {}) }), 'Proposition écartée').then((r) => r && setRejecting(false));
           }}
         >
           <FormField label="Motif (facultatif)" htmlFor={`meetings-ecart-${p.id}`}>
@@ -490,7 +493,9 @@ function AssistantProposals({ detail, ctx }: { detail: MeetingDetail; ctx: Proje
     <section className="meetings-block" aria-labelledby="meetings-assistant-h" data-assistant-proposals>
       <h3 id="meetings-assistant-h">Propositions de l’assistant, point par point ({pending})</h3>
       <p className="small muted">
-        Chaque proposition garde son extrait et son point. {confirm > 0 ? `${plural(confirm, 'proposition à confirmer', 'propositions à confirmer')} : en attente de votre geste, ${confirm > 1 ? 'elles figurent' : 'elle figure'} dans les points à confirmer du compte rendu.` : ''}
+        Chaque proposition garde son extrait et son point. {confirm > 0
+          ? `${plural(confirm, 'proposition à confirmer', 'propositions à confirmer')} : en attente de votre geste, ${confirm > 1 ? 'elles figurent' : 'elle figure'} au compte rendu dans la section des points à confirmer, ou à défaut parmi les propositions en attente avec la mention « à confirmer ».`
+          : ''}
       </p>
       {groupByPoint(all, detail.agenda).map((g) => (
         <div key={g.title ?? ''} className="meetings-block" data-assistant-point={g.title ?? 'hors'}>

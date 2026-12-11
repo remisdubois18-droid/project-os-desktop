@@ -63,6 +63,12 @@ describe('règles locales de ce qui n’a pas été décidé (RD-3d)', () => {
     expect(undecidedReason('Ainsi validé, aussi précisé : la décision est actée.')).toBeNull();
     expect(undecidedReason('Livraison jeudi, puis installation vendredi.')).toBeNull();
   });
+  it('non tranché et report vers une date (relecture indépendante)', () => {
+    expect(undecidedReason('Le choix du fournisseur reste à valider.')).toBe('non-tranche');
+    expect(undecidedReason('Le marché est en suspens.')).toBe('non-tranche');
+    expect(undecidedReason('Comité reporté à jeudi.')).toBe('date-remplacee');
+    expect(undecidedReason('Comité reporté.')).toBeNull();
+  });
   it('date remplacée : la dernière date citée est retenue', () => {
     expect(replacedDateKept('Livraison mardi, finalement jeudi.')).toBe('jeudi');
     expect(replacedDateKept('Réunion reportée du 12/10 au 19/10.')).toBe('19/10');
@@ -127,6 +133,26 @@ describe('propositions typées point par point (RD-3b)', () => {
     const r = parseMeetingActions(reply([{ point: null, propositions: [P({ nature: 'decision', title: 'Lundi non validé', excerpt: 'texte inventé' })] }]), types, { text: CR, part: 1 })!;
     expect(r.actions[0]!.confirm).toBe('negation');
     expect(r.actions[0]!.excerpt).toBeNull();
+  });
+
+  it('citation tronquée par l’assistant : la ligne entière du texte envoyé est lue (relecture indépendante)', () => {
+    const text = 'Livraison lundi : non validée.\nMardi, finalement jeudi pour la formation.';
+    const r = parseMeetingActions(
+      reply([{ point: null, propositions: [P({ nature: 'decision', title: 'Livraison lundi', excerpt: 'Livraison lundi' }), P({ nature: 'action', title: 'Former jeudi', excerpt: 'finalement jeudi' })] }]),
+      types,
+      { text, part: 1 },
+    )!;
+    expect(r.actions.map((a) => a.confirm)).toEqual(['negation', 'date-remplacee']);
+  });
+
+  it('décision ou réserve sans citation vérifiée : « à confirmer » ; une action garde son avertissement seul', () => {
+    const r = parseMeetingActions(
+      reply([{ point: null, propositions: [P({ nature: 'decision', title: 'Retenir Tabléo', excerpt: null }), P({ nature: 'reserve', title: 'Salle', excerpt: 'inventé' }), P({ nature: 'action', title: 'Relancer', excerpt: null })] }]),
+      types,
+      { text: CR, part: 1 },
+    )!;
+    expect(r.actions.map((a) => a.confirm)).toEqual(['citation', 'citation', null]);
+    expect(assistantHeader(r.actions[0]!)).toBe('Hors ordre du jour · Décision · à confirmer (citation non vérifiée)');
   });
 
   it('nature sans type dans la méthode : non reprise, avec un avertissement codé', () => {

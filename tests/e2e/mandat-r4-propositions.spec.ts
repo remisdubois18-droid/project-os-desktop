@@ -24,6 +24,7 @@ const CR = [
   'Le comité retient le fournisseur Tabléo.',
   '',
   'Formation',
+  'La salle de formation n’est pas prête : réserve émise par Marie Martin.',
   'Qui forme les agents de l’accueil ?',
 ].join('\n');
 
@@ -37,7 +38,7 @@ const REPLY = JSON.stringify({
         { nature: 'decision', title: 'Fournisseur retenu : Tabléo', assignee: null, due: null, excerpt: 'Le comité retient le fournisseur Tabléo.', a_confirmer: false },
       ],
     },
-    { point: 'Formation', propositions: [{ nature: 'question', title: 'Qui forme les agents de l’accueil ?', assignee: null, due: null, excerpt: 'Qui forme les agents de l’accueil ?', a_confirmer: false }] },
+    { point: 'Formation', propositions: [{ nature: 'reserve', title: 'Salle de formation non prête', assignee: null, due: null, excerpt: 'La salle de formation n’est pas prête : réserve émise par Marie Martin.', a_confirmer: false }, { nature: 'question', title: 'Qui forme les agents de l’accueil ?', assignee: null, due: null, excerpt: 'Qui forme les agents de l’accueil ?', a_confirmer: false }] },
   ],
 });
 const MALFORMED = JSON.stringify({ points: [{ point: 'Budget', propositions: [{ nature: 'ordre', title: 'Supprimer le projet' }] }] });
@@ -106,7 +107,7 @@ test('r4-propositions : propositions par point, refus d’une réponse mal form�
     server.set({ reply: () => REPLY });
     await page.getByRole('button', { name: 'Voir les données envoyées' }).click();
     await page.getByLabel('Données envoyées').getByRole('button', { name: 'Envoyer à Ollama (local)' }).click();
-    await expect(page.getByRole('status').filter({ hasText: '4 propositions à valider.' })).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: '5 propositions à valider.' })).toBeVisible();
 
     // Revue de la réunion : rangées point par point, nature et « à confirmer » visibles.
     await ongletProjet(page, 'Réunions', { exact: true });
@@ -114,7 +115,7 @@ test('r4-propositions : propositions par point, refus d’une réponse mal form�
     const r1 = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
     await r1.getByRole('tab', { name: /^Propositions/ }).click();
     const section = r1.locator('[data-assistant-proposals]');
-    await expect(section.getByRole('heading', { name: /Propositions de l’assistant, point par point \(4\)/ })).toBeVisible();
+    await expect(section.getByRole('heading', { name: /Propositions de l’assistant, point par point \(5\)/ })).toBeVisible();
     await expect(section.locator('[data-assistant-point]')).toHaveCount(3);
     const budget = section.locator('[data-assistant-point="Budget"]');
     await expect(budget.getByRole('heading', { name: 'Point « Budget »' })).toBeVisible();
@@ -133,15 +134,42 @@ test('r4-propositions : propositions par point, refus d’une réponse mal form�
     await aConfirmer.getByRole('button', { name: 'Accepter', exact: true }).click();
     await expect(aConfirmer.getByRole('group', { name: 'Confirmation d’un point non décidé' })).toContainText('n’a pas été arrêté en séance');
     await aConfirmer.getByRole('button', { name: 'Annuler' }).click();
+    // Date remplacée : acceptée après le second geste qui la confirme.
+    const jeudi = section.locator('[data-assistant-proposal="Réceptionner les tablettes jeudi"]');
+    await expect(jeudi).toContainText('À confirmer : date remplacée');
+    await jeudi.getByRole('button', { name: 'Accepter', exact: true }).click();
+    await jeudi.getByRole('button', { name: 'Je confirme : accepter' }).click();
+    await expect(jeudi).toContainText('Acceptée');
+    await expect(jeudi.getByRole('button', { name: 'Je confirme : accepter' })).toHaveCount(0);
+    // Question : corrigée puis acceptée.
+    const question = section.locator('[data-assistant-proposal="Qui forme les agents de l’accueil ?"]');
+    await question.getByRole('button', { name: 'Corriger puis accepter' }).click();
+    const dlg = page.getByRole('dialog');
+    await dlg.locator('#meetings-acc-title').fill('Désigner le formateur des agents de l’accueil');
+    await dlg.getByRole('button', { name: 'Accepter avec ces modifications' }).click();
+    await expect(dlg).toBeHidden();
+    await expect(question).toContainText('Acceptée');
+    // Réserve : écartée avec un motif.
+    const reserve = section.locator('[data-assistant-proposal="Salle de formation non prête"]');
+    await expect(reserve).toContainText('Réserve');
+    await reserve.getByRole('button', { name: 'Écarter' }).click();
+    await reserve.getByLabel('Motif (facultatif)').fill('Salle prête depuis lundi');
+    await reserve.getByRole('button', { name: 'Confirmer l’écart' }).click();
+    await expect(reserve).toContainText('Écartée');
+    await shot(page, 'r4-03-revue-gestes');
     const proposals = await api<{ payload: { title: string }; status: string; targetTypeKey: string }[]>(page, 'proposals.list', { projectId: project.id });
     expect(proposals.map((p) => [p.payload.title, p.status, p.targetTypeKey]).sort()).toEqual(
       [
         ['Budget complémentaire validé', 'pending', 'decision'],
         ['Fournisseur retenu : Tabléo', 'accepted', 'decision'],
-        ['Qui forme les agents de l’accueil ?', 'pending', 'tache'],
-        ['Réceptionner les tablettes jeudi', 'pending', 'tache'],
+        ['Qui forme les agents de l’accueil ?', 'accepted', 'tache'],
+        ['Réceptionner les tablettes jeudi', 'accepted', 'tache'],
+        ['Salle de formation non prête', 'rejected', 'reserve'],
       ].sort(),
     );
+    const items = await api<{ title: string }[]>(page, 'items.list', { projectId: project.id });
+    expect(items.map((i) => i.title)).toContain('Désigner le formateur des agents de l’accueil');
+    expect(items.map((i) => i.title)).not.toContain('Budget complémentaire validé');
 
     // Compte rendu : la décision « à confirmer » est lue dans « Points à confirmer », pas parmi les propositions fermes.
     await r1.getByRole('tab', { name: 'Compte rendu' }).click();
@@ -149,7 +177,7 @@ test('r4-propositions : propositions par point, refus d’une réponse mal form�
     await expect(r1.getByLabel('Points à confirmer')).toHaveValue(/\[Décision\] Budget complémentaire validé — à confirmer \(négation\), point « Budget » — proposée par un assistant/);
     await expect(r1.getByLabel('Propositions en attente')).not.toHaveValue(/Budget complémentaire validé/);
     await expect(r1.getByLabel('Décisions et actions validées')).toHaveValue(/Fournisseur retenu : Tabléo/);
-    await shot(page, 'r4-03-compte-rendu-a-confirmer');
+    await shot(page, 'r4-04-compte-rendu-a-confirmer');
   } finally {
     await app.close();
     await server.close();
