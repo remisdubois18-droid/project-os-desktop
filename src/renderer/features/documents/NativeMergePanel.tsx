@@ -79,12 +79,31 @@ function wordsOf(saved: NativeMergePanelProps['saved'], v: number) {
 }
 type Words = ReturnType<typeof wordsOf>;
 
+/**
+ * doc-h2 : refus `CONFLICT` d'un enregistrement de fusion de deux versions enregistrées, dit sans parler de brouillon (le texte du
+ * service est écrit pour l'éditeur). Version arrivée (`latestVersion`), copie de travail relevée comme version (`external`), ou copie
+ * de travail changée hors de Project OS pendant l'enregistrement (sans numéro). Autre refus : `null` (montré tel quel).
+ */
+export function savedMergeRefusal(e: { code: string; details?: unknown }): { text: string; latest: number | null } | null {
+  if (e.code !== 'CONFLICT') return null;
+  const d = (e.details ?? {}) as { latestVersion?: unknown; external?: unknown };
+  const after = 'Relisez les versions : la fusion sera enregistrée après elle, sans la reprendre (elle reste une version à part). Vos choix sont gardés.';
+  if (typeof d.latestVersion === 'number') {
+    return d.external === true
+      ? { text: `La copie de travail de ce document avait été modifiée hors de Project OS (éditeur du poste) : elle vient d’être enregistrée comme version ${d.latestVersion}. Rien n’a été enregistré pour la fusion. ${after}`, latest: d.latestVersion }
+      : { text: `La version ${d.latestVersion} est arrivée pendant la fusion : rien n’a été enregistré. ${after}`, latest: d.latestVersion };
+  }
+  return { text: 'La copie de travail de ce document vient d’être modifiée hors de Project OS (éditeur du poste) : rien n’a été enregistré. Vos choix de fusion sont gardés à l’écran : enregistrez de nouveau ; la modification faite hors de Project OS sera d’abord enregistrée comme version à part.', latest: null };
+}
+
 const STATUS_TONE: Record<NativeMergeStatus, 'neutral' | 'info' | 'success' | 'warning'> = { same: 'neutral', mine: 'info', theirs: 'info', merged: 'success', locked: 'warning' };
 
 export function NativeMergePanel({ base, mine, theirs, mineEdit, note, writable, renderBlock, onSaved, onCompareAgain, onCancel, saved }: NativeMergePanelProps) {
   const { run, busy, error } = useRunner();
   const [choices, setChoices] = useState<NativeMergeChoices>({});
   const [newer, setNewer] = useState<{ message: string; latest: number } | null>(null);
+  // doc-h2 : refus d'une copie de travail changée hors de Project OS pendant l'enregistrement d'une fusion (sans numéro de version).
+  const [copyRefusal, setCopyRefusal] = useState<string | null>(null);
   const computed = useMemo(() => {
     try {
       return { merge: mergeNativeVersions(base.blocks, mine, theirs.blocks), failure: null };
@@ -122,6 +141,7 @@ export function NativeMergePanel({ base, mine, theirs, mineEdit, note, writable,
     const result = nativeMergeEdits(merge, choices, mineEdit);
     if ('missing' in result) return;
     setNewer(null);
+    setCopyRefusal(null);
     const fullNote = `Fusion d’un brouillon (à partir de la version ${base.version}) et de la version ${v}${note.trim() ? ` — ${note.trim()}` : ''}`.slice(0, 2000);
     // doc-h2 : la note de provenance est écrite par le service (« Fusion dans Project OS des versions A et B… ») ; seule la note
     // saisie est envoyée.
@@ -135,6 +155,12 @@ export function NativeMergePanel({ base, mine, theirs, mineEdit, note, writable,
           ? `Version ${r.currentVersion} enregistrée : fusion des versions ${Math.min(v, saved.other)} et ${Math.max(v, saved.other)} (les versions précédentes sont conservées)`
           : `Version ${r.currentVersion} enregistrée : fusion de votre brouillon et de la version ${v} (les versions précédentes sont conservées)`,
       (e: ApiError) => {
+        if (saved) {
+          const r = savedMergeRefusal(e);
+          if (r?.latest != null) setNewer({ message: r.text, latest: r.latest });
+          else if (r) setCopyRefusal(r.text);
+          return;
+        }
         const latest = (e.details as { latestVersion?: unknown } | undefined)?.latestVersion;
         if (e.code === 'CONFLICT' && typeof latest === 'number') setNewer({ message: e.message, latest });
       },
@@ -166,10 +192,15 @@ export function NativeMergePanel({ base, mine, theirs, mineEdit, note, writable,
           {saved ? 'fusionnez ces versions dans l’éditeur du poste.' : 'enregistrez votre brouillon comme version suivante ou ouvrez le document dans l’éditeur du poste.'}
         </p>
       )}
-      <ErrorBanner error={newer ? null : error} />
+      <ErrorBanner error={newer || copyRefusal ? null : error} />
+      {copyRefusal && (
+        <p className="banner banner-warning" role="alert" data-native-merge-copy="true">
+          {copyRefusal}
+        </p>
+      )}
       {newer && (
         <div className="banner banner-warning" role="alert" data-native-merge-newer={newer.latest}>
-          <p>{saved ? `La version ${newer.latest} est arrivée pendant la fusion : rien n’a été enregistré. Relisez les versions : la fusion sera enregistrée après elle, sans la reprendre (elle reste une version à part).` : newer.message}</p>
+          <p>{newer.message}</p>
           {saved ? (
             <Button size="sm" disabled={busy} onClick={() => onCompareAgain(newer.latest)}>Relire les versions (vos choix sont gardés)</Button>
           ) : (
@@ -335,11 +366,14 @@ function MergedTable({ p, words, theirs, choices, choose }: { p: Extract<NativeM
 
 const COMPARE_LABEL = { same: 'Identique', changed: 'Modifié', added: 'Ajouté', removed: 'Retiré' } as const;
 
+/** Valeur absente : marqueur encore en place, montré « (à compléter) » (même règle que la lecture de l'éditeur, `NativeEditor.tsx`). */
+const isMarker = (b: { text: string; links: readonly { text: string; missing: boolean }[] }) => b.links.length === 1 && b.links[0]!.missing && b.links[0]!.text === b.text;
+
 /** Lecture d'un bloc (comparaison de deux versions de la page du document) : texte, mise en forme, tableau, passage verrouillé. */
 export function NativeBlockView({ block: b }: { block: NativeBlock }) {
   // Titre et intertitre en gras, sans balise de titre : le plan des titres de la page reste celui de la page.
   if (b.kind === 'title' || b.kind === 'heading') return <p className={b.kind === 'title' ? 'native-block-title' : 'native-block-heading'}><strong>{b.text}</strong></p>;
-  if (b.kind === 'field') return <p><strong>{b.label} :</strong> {b.text}</p>;
+  if (b.kind === 'field') return <p><strong>{b.label} :</strong> {isMarker(b) ? <span className="muted">(à compléter)</span> : b.text}</p>;
   if (b.kind === 'text') return <p style={{ whiteSpace: 'pre-wrap' }}>{b.spans.length ? b.spans.map((s, n) => (s.kind === 'strong' ? <strong key={n}>{s.text}</strong> : s.kind === 'em' ? <em key={n}>{s.text}</em> : s.kind === 'u' ? <u key={n}>{s.text}</u> : <span key={n}>{s.text}</span>)) : <span className="muted">(paragraphe vide)</span>}</p>;
   if (b.kind === 'table') {
     return (
