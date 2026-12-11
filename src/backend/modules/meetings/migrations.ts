@@ -245,4 +245,17 @@ export const meetingsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'meetings.0010_hours',
+    description: 'Mandat D-288, heures : heures de début et de fin d’une réunion, avec le fuseau du poste qui les a posées',
+    up(db) {
+      // Ajout seul. Les trois colonnes sont posées ensemble ou toutes NULL (journée entière, comme avant). `HH:MM` sur 24 heures,
+      // fin après le début (même jour). `meeting_details` est répliquée : les heures voyagent avec la réunion.
+      db.exec(`
+        ALTER TABLE meeting_details ADD COLUMN start_time TEXT CHECK (start_time IS NULL OR (length(start_time) = 5 AND start_time GLOB '[0-2][0-9]:[0-5][0-9]' AND start_time <= '23:59'));
+        ALTER TABLE meeting_details ADD COLUMN end_time TEXT CHECK (end_time IS NULL OR (length(end_time) = 5 AND end_time GLOB '[0-2][0-9]:[0-5][0-9]' AND end_time <= '23:59' AND start_time IS NOT NULL AND end_time > start_time));
+        ALTER TABLE meeting_details ADD COLUMN time_zone TEXT CHECK ((time_zone IS NULL AND start_time IS NULL AND end_time IS NULL) OR (time_zone IS NOT NULL AND start_time IS NOT NULL AND end_time IS NOT NULL AND length(time_zone) BETWEEN 1 AND 64));
+      `);
+    },
+  },
 ];
