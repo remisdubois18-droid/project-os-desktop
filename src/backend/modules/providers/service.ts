@@ -46,6 +46,9 @@ import {
   findProvider,
   isActivatable,
   meetingActionsRequest,
+  assistantHeader,
+  natureTypes,
+  pointOf,
   codedWarningText,
   GENERIC_WARNING,
   keptWarningTexts,
@@ -929,6 +932,19 @@ export class ProviderService {
     }
   }
 
+  /**
+   * Intitulés de l'ordre du jour de la réunion source (r4-propositions), lus par le module des réunions avec les droits du
+   * compte ; `[]` sans source, si la source n'est pas une réunion ou si ce compte ne la lit pas (aucun point : hors ordre du jour).
+   */
+  async #agendaTitles(sourceItemId: string | undefined): Promise<string[]> {
+    if (!sourceItemId) return [];
+    try {
+      return (await this.call('meetings.get', { meetingId: sourceItemId })).agenda.map((a) => a.title);
+    } catch {
+      return [];
+    }
+  }
+
   async preview(p: AssistantInput): Promise<AssistantPreview> {
     return this.#prepare(p, 'preview', await this.#maskFor(p)).preview;
   }
@@ -1031,7 +1047,10 @@ export class ProviderService {
     };
     if (failure) return fail(failure);
     const project = this.s.projects.get(p.projectId);
-    const type = findType(this.s.projects.methodOf(project), p.targetTypeKey)!;
+    const method = this.s.projects.methodOf(project);
+    const type = findType(method, p.targetTypeKey)!;
+    // Mandat D-288, r4-propositions : type de la méthode par nature (action, décision, réserve, question).
+    const types = natureTypes(method, type.key);
     // Réponse retraduite sur le poste avant lecture (IA-ANON) : titres, responsables et citations portent les vraies valeurs,
     // et la citation est comparée au texte lui aussi retraduit (jamais une réponse masquée contre un texte d'origine).
     // Une proposition qui cite encore une étiquette que ce poste n'a pas posée n'est pas créée ; un avertissement le dit (relance 1, M6).
@@ -1040,7 +1059,7 @@ export class ProviderService {
     const parsedParts = responses.map((t, i) => {
       const restored = prepared.masked ? prepared.masked.restoreReplyChecked(t) : { text: t, unknown: [] };
       const source = prepared.sources?.[i];
-      const read = parseMeetingActions(restored.text, type, { text: source ? source.restored : prepared.sourceParts[i]!, part: i + 1 });
+      const read = parseMeetingActions(restored.text, types, { text: source ? source.restored : prepared.sourceParts[i]!, part: i + 1 });
       // Citation retrouvée dans le texte retraduit, puis ramenée sur le texte d'origine de la partie (relance 2).
       return citedOnOriginal(padWarningCodes(withoutUnknownLabels(read, restored.unknown), { code: 'etiquette-inconnue', part: i + 1 }), source);
     });
@@ -1050,7 +1069,14 @@ export class ProviderService {
       parsed.warnings.unshift(codedWarningText(partsNote));
       parsed.coded = [partsNote, ...(parsed.coded ?? parsed.warnings.slice(1).map(() => GENERIC_WARNING))];
     }
-    if (!parsed) return fail(new AssistantError('invalid_response', 'La réponse de l’assistant n’est pas exploitable (liste d’actions JSON attendue) : aucune proposition créée.'));
+    if (!parsed) {
+      return fail(new AssistantError('invalid_response', 'La réponse de l’assistant n’est pas exploitable (propositions par point au format JSON attendu, natures action, décision, réserve ou question) : aucune proposition créée.'));
+    }
+    // Mandat D-288, r4-propositions : point d'origine rangé **localement** sous un point de l'ordre du jour de la réunion source
+    // (intitulé rendu par l'assistant, sinon place de la citation dans le texte envoyé) ; aucun intitulé n'est envoyé. Sans
+    // réunion source lisible pour ce compte : aucun point (hors ordre du jour). Lecture seule, avant toute écriture.
+    const agenda = await this.#agendaTitles(p.sourceItemId);
+    const pointed = parsed.actions.map((a) => ({ ...a, typeKey: a.typeKey ?? type.key, point: pointOf(a.point ?? null, agenda, a.citation ? prepared.sourceParts[a.citation.part - 1]! : '', a.citation?.start ?? -1) }));
     // La connexion a pu changer ou être désactivée pendant l'envoi : rien n'est créé.
     const now = this.row(preview.config.id);
     if (now.enabled !== 1 || now.archived_at || now.base_url !== prepared.row.base_url || now.model !== prepared.row.model) {
@@ -1077,7 +1103,16 @@ export class ProviderService {
     if (p.recordingGuard?.defer) {
       const recordingIdDraft =
         this.s.db.get<{ recording_id: string }>('SELECT recording_id FROM recording_transcripts WHERE id = ?', p.recordingGuard.transcriptId)?.recording_id ?? null;
-      const drafts = parsed.actions.map((a) => ({ proposalId: newId(), title: a.title, fields: a.fields as FieldValues, excerpt: a.excerpt ?? null }));
+      // r4-propositions : les brouillons publiés ne portent ni nature ni point ni « à confirmer » (type unique de l'extraction) :
+      // seules les actions fermes du type choisi sont présentées ; les autres sont dites, jamais publiées comme fermes.
+      const kept = pointed.filter((a) => a.typeKey === type.key && !a.confirm);
+      const left = pointed.length - kept.length;
+      if (left) {
+        const w = `${plural(left, 'proposition', 'propositions')} (décision, réserve, question ou « à confirmer ») non ${left > 1 ? 'reprises' : 'reprise'} en mode équipe : à saisir dans la revue de la réunion.`;
+        parsed.warnings.push(w);
+        parsed.coded = [...(parsed.coded ?? parsed.warnings.slice(0, -1).map(() => GENERIC_WARNING)), { code: 'generique' }];
+      }
+      const drafts = kept.map((a) => ({ proposalId: newId(), title: a.title, fields: a.fields as FieldValues, excerpt: a.excerpt ?? null }));
       // AP-FIN-C (C1) : la trace garde les formes codées et la mention fixe ; le texte complet est rendu à l'appelant seul.
       const teamNote = 'Mode équipe : les propositions ne sont pas créées ici — à publier dans l’équipe depuis la transcription.';
       try {
@@ -1111,7 +1146,7 @@ export class ProviderService {
     // la persistance de SEC-005 vaut pour cette forme. Seules les nouvelles traces changent (M1, aucune purge).
     const warnings = [...parsed.warnings];
     const keptWarnings = keptWarningTexts(parsed, responses.length);
-    const position = (i: number) => ({ rank: i + 1, of: parsed.actions.length });
+    const position = (i: number) => ({ rank: i + 1, of: pointed.length });
     // Propositions créées au nom du compte qui a lancé l'assistant (décision d'accès des écritures de service, D3-3) ;
     // un refus touche sa seule proposition, signalé dans les avertissements, jamais une annulation de l'ensemble.
     const actor = this.s.actor;
@@ -1124,14 +1159,17 @@ export class ProviderService {
     const source = `Assistant « ${preview.assistant.label} » (${preview.config.providerLabel}, modèle ${preview.config.model})`;
     try {
       this.s.runServiceOperation({ kind: 'assistant', operationId: runId, accountId: actor.id, accountName: actor.name }, () => this.s.tx(() => {
-        for (const [i, a] of parsed.actions.entries()) {
+        for (const [i, a] of pointed.entries()) {
+          // r4-propositions : nature, point et « à confirmer » en tête de l'extrait source (ligne écrite par Project OS seul).
+          const header = assistantHeader(a);
           const create = (fields: FieldValues) => {
+            const provenance = p.recordingGuard ? `${source} — ${UNSHARED_RECORDING_MENTION}` : `${source}${a.excerpt && a.citation ? ` — Passage retrouvé dans la partie ${a.citation.part} envoyée (caractères ${a.citation.start} à ${a.citation.end}, SHA-256 ${sha256(prepared.sourceParts[a.citation.part - 1]!)}), à interpréter : « ${a.excerpt} »` : ' — Aucune citation vérifiée : justification à contrôler avant validation.'}`;
             const proposal = this.s.proposals.create({
               projectId: p.projectId,
               sourceKind: 'ai',
               sourceId: p.sourceItemId ?? null,
-              sourceExcerpt: p.recordingGuard ? `${source} — ${UNSHARED_RECORDING_MENTION}` : `${source}${a.excerpt && a.citation ? ` — Passage retrouvé dans la partie ${a.citation.part} envoyée (caractères ${a.citation.start} à ${a.citation.end}, SHA-256 ${sha256(prepared.sourceParts[a.citation.part - 1]!)}), à interpréter : « ${a.excerpt} »` : ' — Aucune citation vérifiée : justification à contrôler avant validation.'}`,
-              targetTypeKey: type.key,
+              sourceExcerpt: header ? `${header}\n${provenance}` : provenance,
+              targetTypeKey: a.typeKey,
               payload: { title: a.title, fields },
             });
             // Même point de sauvegarde que la proposition : un refus retire les deux.
@@ -1165,8 +1203,8 @@ export class ProviderService {
           warnings.push(w);
           keptWarnings.push(w);
         };
-        if (refused && refused === parsed.actions.length) both('Aucune proposition n’a pu être créée pour ce compte (droits).');
-        if (!parsed.actions.length) both('L’assistant n’a proposé aucune action.');
+        if (refused && refused === pointed.length) both('Aucune proposition n’a pu être créée pour ce compte (droits).');
+        if (!pointed.length) both('L’assistant n’a proposé aucune action.');
         this.insertRun({ ...base, at: this.s.now(), outcome: 'proposed', error: null, error_kind: null, proposal_ids: JSON.stringify(proposals.map((x) => x.id)), warnings: JSON.stringify(keptWarnings) });
         this.s.record({
           projectId: p.projectId,

@@ -417,6 +417,40 @@ texte retenu ; sinon « passage non retrouvé ».
 
 ![Propositions examinées](images/c04-examen.webp)
 
+### Propositions de l’assistant, point par point (facultatif)
+
+Un assistant reste facultatif : sans lui, tout ce qui précède se fait à la main. Avec lui (onglet **Assistants** du projet,
+**Réunion source** choisie, ou extraction depuis la transcription), le compte rendu envoyé revient sous forme de propositions de
+quatre natures : **action**, **décision**, **réserve** et **question**. Elles apparaissent dans l’onglet **Propositions** de la
+réunion, section **Propositions de l’assistant, point par point**, rangées sous le point de l’ordre du jour d’où elles viennent
+(ou **Hors ordre du jour**). Chacune garde son extrait.
+
+- Le point est retrouvé sur votre poste, d’après l’intitulé rendu par l’assistant ou la place de l’extrait dans le texte envoyé :
+  les intitulés de l’ordre du jour ne sont pas envoyés.
+- Chaque nature devient un élément du type prévu par la méthode : une action du type choisi, une décision du premier type de
+  décision, une réserve du type déclaré pour les réserves dans « Recette et qualité ». Une question devient une action (y
+  répondre). Si la méthode n’a pas de type pour une nature, la proposition n’est pas créée et un avertissement le dit.
+- **Ce qui n’a pas été décidé arrive « à confirmer »** : une négation (« lundi non validé », « la décision n’est pas prise »,
+  « pas encore arbitré »), un point non tranché (« reste à valider », « en suspens », « à revoir »), une hypothèse (« si le budget
+  suit », « sauf avis contraire »), une date remplacée (« mardi, finalement jeudi », « Mardi ? Non, jeudi ») ou reportée, une
+  question, ou une décision ou une réserve dont l’extrait n’a pas été retrouvé. Project OS le relève lui-même dans le texte :
+  l’assistant peut ajouter cette prudence, jamais la retirer.
+- **Date remplacée** : la carte montre la date retenue, relevée dans le texte (« à confirmer : date remplacée, date retenue
+  « jeudi » »). Si l’assistant a aussi proposé une échéance, un avertissement le dit à l’envoi : vérifiez-la avant d’accepter.
+- **Accepter** crée l’élément ; pour une proposition « à confirmer », un second geste est demandé (**Je confirme : accepter**),
+  ici comme dans l’onglet **Assistants**. Un doublon possible d’un élément ou d’une autre proposition est signalé ; accepter
+  demande alors **J’ai vérifié : accepter**. **Corriger puis accepter** ouvre la fiche à corriger. **Écarter** la retire, avec
+  un motif facultatif.
+- Tant qu’elle n’est pas acceptée, une proposition « à confirmer » figure au compte rendu dans la section des points à confirmer
+  du type de réunion (par exemple « Points à confirmer »), jamais parmi les décisions ou actions fermes ; si le type n’a pas
+  cette section, elle reste parmi les propositions en attente avec la mention « à confirmer ».
+- Une réponse de l’assistant mal formée (texte libre, réponse coupée, nature inconnue) est refusée et le message le dit : aucune
+  proposition n’est créée.
+- En mode équipe, seules les actions fermes sont présentées comme brouillons ; les autres propositions sont signalées et restent
+  à saisir dans la revue de la réunion.
+
+La justesse de ce relevé sur de vrais comptes rendus en français n’a pas encore été mesurée : relisez chaque proposition.
+
 L’élément accepté apparaît sous **la même référence** dans les onglets Actions, Kanban, Planning et Calendrier ; sa
 fiche indique « validée par … » et « modifiée avant validation ». L’onglet **Propositions** du projet regroupe aussi
 les propositions venant d’autres sources (assistants, extensions) ; une proposition devenue périmée (objet modifié
