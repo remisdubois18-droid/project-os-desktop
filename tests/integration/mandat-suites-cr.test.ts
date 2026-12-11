@@ -7,6 +7,7 @@
  * - Q8 : la correction du compte rendu d'une réunion passée garde l'état des réserves du jour de la réunion : levée plus tard,
  *   la réserve reste dans « Réserves ouvertes » de la version 2, publiable sans régénérer ; ce qui a changé est dit en mots.
  */
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -200,8 +201,24 @@ describe('Q6 — adresse facultative d’un participant', () => {
     expect(JSON.stringify(draft.sections)).not.toContain('@');
   });
 
-  it('retirée de l’export anonymisé (donnée personnelle)', () => {
+  it('retirée de l’export anonymisé (donnée personnelle) : export réel, en clair puis anonymisé', async () => {
     expect(WITHHELD_COLUMNS.meeting_participants?.has('email')).toBe(true);
+    const m = await schedule('Comité de suivi');
+    await app.call('meetings.addParticipant', { meetingId: m.meeting.id, name: 'Marie Martin', attendance: 'present', email: 'marie.martin@exemple.test' });
+    const exporter = async (anonymize: boolean) => {
+      const dest = join(env.root, `export-${anonymize ? 'anonyme' : 'clair'}.json`);
+      await app.call('backup.exportData', { destination: dest, plain: true, ...(anonymize ? { privacy: { anonymizeOthers: true } } : {}) });
+      const raw = readFileSync(dest, 'utf8');
+      const doc = JSON.parse(raw) as { tables: { name: string; rows: Record<string, unknown>[] }[] };
+      return { raw, participants: doc.tables.find((t) => t.name === 'meeting_participants')! };
+    };
+    const clair = await exporter(false);
+    expect(clair.participants.rows.map((r) => r.email)).toEqual(['marie.martin@exemple.test']);
+    const anonyme = await exporter(true);
+    expect(anonyme.raw).not.toContain('marie.martin@exemple.test');
+    expect(anonyme.raw).not.toContain('Marie Martin');
+    expect(anonyme.participants.rows).toHaveLength(1);
+    expect(anonyme.participants.rows.every((r) => r.email === undefined || r.email === null)).toBe(true);
   });
 });
 
@@ -288,6 +305,32 @@ describe('Q7 — réserve levée pendant la réunion : ligne proposée au brouil
     expect((await app.call('meetings.get', { meetingId: m.meeting.id })).minutesDraft!.sourceChanged).toBe(false);
   });
 
+  it('réserve inscrite à deux comités le même jour : la levée va au comité dont la séance est en cours, jamais à l’autre', async () => {
+    const rs = await newReserve('Test hors ligne non fait');
+    const a = await schedule('Comité A');
+    const b = await schedule('Comité B');
+    await app.call('meetings.addAgendaPoint', { meetingId: a.meeting.id, itemId: rs.id });
+    const pb = await app.call('meetings.addAgendaPoint', { meetingId: b.meeting.id, itemId: rs.id });
+    // Séance de B tenue sur ce poste (console de la tenue : point de la réserve), levée pendant B, puis B close ; A reste ouverte.
+    await app.call('meetings.logSession', { meetingId: b.meeting.id, kind: 'point', agendaId: pb.id });
+    await lift(rs.id);
+    await close(b.meeting.id);
+    const fa = section((await app.call('meetings.generateMinutes', { meetingId: a.meeting.id })).sections, 'faits');
+    const fb = section((await app.call('meetings.get', { meetingId: b.meeting.id })).minutesDraft!.sections, 'faits');
+    expect(fa).not.toContain('levée le');
+    expect(fb).toContain(`Réserve RS-1 « Test hors ligne non fait » levée le ${today()}`);
+  });
+
+  it('deux comités le même jour sans séance tenue sur ce poste : dans le doute, aucune ligne', async () => {
+    const rs = await newReserve('Clés du local');
+    const a = await schedule('Comité A');
+    const b = await schedule('Comité B');
+    await app.call('meetings.addAgendaPoint', { meetingId: a.meeting.id, itemId: rs.id });
+    await app.call('meetings.addAgendaPoint', { meetingId: b.meeting.id, itemId: rs.id });
+    await lift(rs.id);
+    for (const m of [a, b]) expect(section((await app.call('meetings.generateMinutes', { meetingId: m.meeting.id })).sections, 'faits')).not.toContain('levée le');
+  });
+
   it('levée avant l’inscription au point, ou après la clôture : aucune ligne', async () => {
     const early = await newReserve('Levée avant la réunion');
     await lift(early.id);
@@ -327,7 +370,7 @@ describe('Q8 — correction d’un compte rendu passé : état du jour de la ré
     });
     d1 = (await app.call('meetings.get', { meetingId: c1.meeting.id })).minutesDraft!;
     expect(d1.sourceChanged).toBe(false);
-    expect(d1.dayState).toEqual({ since: v1.publishedAt, changes: [] });
+    expect(d1.dayState).toEqual({ since: v1.publishedAt, retaken: false, changes: [] });
 
     // Comité 2 : la réserve est inscrite puis levée.
     const c2 = await schedule('Comité de direction');
@@ -361,23 +404,29 @@ describe('Q8 — correction d’un compte rendu passé : état du jour de la ré
       meetingId: c1.meeting.id,
     });
     expect(section(regen.sections, 'reserves')).toContain('RS-1 Test hors ligne non fait');
-    // L'état relevé est celui de la version 1, jamais réécrit par une version suivante.
-    const rows = app.requireSession().db.all<{
-      version: number;
-      day_items: string | null;
-    }>('SELECT version, day_items FROM meeting_minutes WHERE meeting_id = ? ORDER BY version', c1.meeting.id);
-    expect(rows.map((r) => [r.version, r.day_items === null ? null : JSON.parse(r.day_items)])).toEqual([
-      [
-        1,
-        [
-          {
-            key: 'reserves',
-            body: '- RS-1 Test hors ligne non fait (Acteur : Marie Martin) — état : Ouverte',
-          },
-        ],
-      ],
-      [2, null],
-    ]);
+    // Version 3 (autre coquille) : toujours l'état de la version 1.
+    const d3 = (await app.call('meetings.get', { meetingId: c1.meeting.id })).minutesDraft!;
+    await app.call('meetings.saveMinutesDraft', { meetingId: c1.meeting.id, rev: d3.rev, sections: [{ key: 'faits', body: 'Erratum : test hors ligne prévu jeudi 17.' }] });
+    const v3 = await app.call('meetings.publishMinutes', { meetingId: c1.meeting.id, reason: 'Seconde coquille' });
+    expect(v3.version).toBe(3);
+    expect(section(v3.sections, 'reserves')).toBe(section(v1.sections, 'reserves'));
+    // L'état gardé est celui relevé à la version 1, jamais réécrit par une version suivante.
+    const kept = app.requireSession().db.get<{ day_items: string; day_items_at: string }>('SELECT day_items, day_items_at FROM meeting_minutes_drafts WHERE meeting_id = ?', c1.meeting.id)!;
+    expect([JSON.parse(kept.day_items), kept.day_items_at]).toEqual([[{ key: 'reserves', body: '- RS-1 Test hors ligne non fait (Acteur : Marie Martin) — état : Ouverte' }], v1.publishedAt]);
+    const shown = (await app.call('meetings.get', { meetingId: c1.meeting.id })).minutesDraft!.dayState!;
+    expect([shown.since, shown.retaken]).toEqual([v1.publishedAt, false]);
+
+    // Choix explicite « Reprendre l'état d'aujourd'hui » en régénérant : RS-1 sort, l'état gardé devient celui-ci, dit en mots.
+    const retaken = await app.call('meetings.generateMinutes', { meetingId: c1.meeting.id, todayState: true });
+    expect(section(retaken.sections, 'reserves')).toBe('Aucun élément.');
+    const after = (await app.call('meetings.get', { meetingId: c1.meeting.id })).minutesDraft!;
+    expect(after.sourceChanged).toBe(false);
+    expect(after.dayState!.retaken).toBe(true);
+    expect(after.dayState!.changes).toEqual([]);
+    const v4 = await app.call('meetings.publishMinutes', { meetingId: c1.meeting.id, reason: 'Réserves mises à jour' });
+    expect(section(v4.sections, 'reserves')).toBe('Aucun élément.');
+    const journal = JSON.stringify(await app.call('history.list', { entityId: c1.meeting.id, limit: 200 }));
+    expect(journal).toContain('état des éléments liés repris à aujourd’hui');
   });
 
   it('avant la première publication, l’état actuel compte (rien n’est figé) ; autre donnée changée : régénération toujours demandée', async () => {
