@@ -24,6 +24,66 @@ Livré ne veut pas dire appliqué : l'application se prouve par un commit et une
 | M — fournisseurs | `session_015EgUvDUdQDKJrC8snxCeFb` | `claude/chantier-m-fournisseurs` | lancé le 2026-09-28 à 07:48:12Z (moment A du 2026-09-28, base `ecc747c`) ; missions 1 et 2 intégrées ; mission 3 lancée (LIV-20260929-0830-M), points 1 et 2 débloqués (LIV-20260929-0850-M), point 7 débloqué (LIV-20260929-1031-M) ; évaluation Windows de la transcription locale (précision R-34, LIV-20260929-1205-M) |
 | N — extensions à code | `session_01PxEk2xhamsWWerisv9LeeM` | `claude/chantier-n-extensions-code` | lancé le 2026-09-28 à 07:48:24Z (moment A du 2026-09-28, base `ecc747c`) ; missions 1 et 2 intégrées ; mission 3 lancée (LIV-20260929-0830-N), point 4 débloqué (LIV-20260929-1135-N) |
 | U — ergonomie | `session_01WbM7LBBHw2vnKr7Ap5gqPh` | `claude/chantier-u-ergonomie` | lancé le 2026-10-05 à 10:42:47Z (moment A du 2026-10-05, base `4b34514`, LIV-20261005-LANCE-U) |
+| MANDAT-AUTONOMIE vague 4 — doc-g | `session_01FeHsbkkuZ21Kxfohxa6spj` | `claude/mandat-doc-g` | lancée le 2026-12-07 à 23:04:08Z depuis `d8e89efb9` (LIV-20261207-LANCE-V4) |
+| MANDAT-AUTONOMIE vague 4 — j2b | `session_01FeHsbj9R6MvNMipAfWTmLA` | `claude/mandat-j2b` | lancée le 2026-12-07 à 23:04:11Z depuis `d8e89efb9` (LIV-20261207-LANCE-V4) |
+| MANDAT-AUTONOMIE vague 4 — l3-5 | `session_01FeHsbh2wrCRsyXpuJGQdf2` | `claude/mandat-l3-5` | lancée le 2026-12-07 à 23:04:13Z depuis `d8e89efb9` (LIV-20261207-LANCE-V4) |
+| MANDAT-AUTONOMIE vague 4 — j3b | `session_01FeHsbhCfFDWMXu2nwFJTiV` | `claude/mandat-j3b` | lancée le 2026-12-07 à 23:04:15Z depuis `d8e89efb9` (LIV-20261207-LANCE-V4) |
+| MANDAT-AUTONOMIE — v4-suites | `session_01FeHsbk7yYvD62a5ioBeq7U` | `claude/mandat-v4-suites` | lancée le 2026-12-08 à 08:56:47Z depuis `3a7b9a391` (LIV-20261208-LANCE-V4-SUITES) |
+| MANDAT-AUTONOMIE vague 5 — l4-5 | `session_01FeHsbjSp6Z6X9Y1p2eXXD7` | `claude/mandat-l4-5` | lancée le 2026-12-08 à 11:59:48Z depuis `beda3dcb8` (LIV-20261208-LANCE-V5) |
+| MANDAT-AUTONOMIE vague 5 — l4-4b | `session_01FeHsbjv8fCa5BgUSSJ3iG2` | `claude/mandat-l4-4b` | lancée le 2026-12-08 à 11:59:51Z depuis `beda3dcb8` (LIV-20261208-LANCE-V5) |
+| MANDAT-AUTONOMIE vague 5 — l3-5b | `session_01FeHsbguimXNEHJo9q6q2i9` | `claude/mandat-l3-5b` | lancée le 2026-12-08 à 11:59:53Z depuis `beda3dcb8` (LIV-20261208-LANCE-V5) |
+| MANDAT-AUTONOMIE vague 5 — l3-5c | `session_01FeHsbm2m3wVg8oHiPhw5tq` | `claude/mandat-l3-5c` | lancée le 2026-12-08 à 11:59:55Z depuis `beda3dcb8` (LIV-20261208-LANCE-V5) |
+| MANDAT-AUTONOMIE (D-293) — l3-6 | `session_01FeHsbhT89cmn5WjUdjJLj1` | `claude/mandat-l3-6` | lancée le 2026-12-08 à 13:15:44Z depuis `288c79ef5` (LIV-20261208-LANCE-D293) ; relance 1 le 2026-12-08 à 15:05:29Z (LIV-20261208-D293-RELANCE1) |
+| MANDAT-AUTONOMIE (D-293) — ch-rd | `session_01FeHsbiq1ZGrfJxSj3ethqi` | `claude/mandat-ch-rd` | lancée le 2026-12-08 à 13:15:46Z depuis `288c79ef5` (LIV-20261208-LANCE-D293) ; relance 1 le 2026-12-08 à 15:00:37Z (LIV-20261208-D293-RELANCE1) |
+| MANDAT-AUTONOMIE (D-294) — ch-rd-m | `session_01FeHsbhcMWyUMSFHszUVCRg` | `claude/mandat-ch-rd-m` | lancée le 2026-12-08 à 17:11:55Z depuis `7238df1be` (LIV-20261208-LANCE-D294) ; relance 1 le 2026-12-08 à 22:54:49Z (LIV-20261208-CHRDM-RELANCE1) ; intégrée et vérifiée le 2026-12-09 (LIV-20261209-CHRDM-INTEG) |
+| MANDAT-AUTONOMIE (défaut) — id-mono | `session_01FeHsbigvPBRKu8X8GBLU78` | `claude/mandat-id-mono` | lancée le 2026-12-08 à 17:12:56Z depuis `cb2e0d41d` (LIV-20261208-LANCE-D294) |
+| MANDAT-AUTONOMIE (vague 6) — x-b1 | `session_01FeHsbj9u7LKtnwLKNdiEJu` | `claude/mandat-x-b1` | lancée le 2026-12-09 à 06:46:59Z depuis `71988ef78` (CH-344 ; LIV-20261209-LANCE-V6) ; relance 1 le 2026-12-09 à 08:30:16Z (LIV-20261209-V6-RELANCES) ; intégrée et vérifiée le 2026-12-09 (LIV-20261209-V6-INTEG) |
+| MANDAT-AUTONOMIE (vague 6) — r1-sources | `session_01FeHsbhE8JwRUGKWTVwy47Z` | `claude/mandat-r1-sources` | lancée le 2026-12-09 à 06:47:01Z depuis `71988ef78` (CH-345 ; LIV-20261209-LANCE-V6) ; relance 1 le 2026-12-09 à 08:35:52Z (LIV-20261209-V6-RELANCES) ; intégrée et vérifiée le 2026-12-09 (LIV-20261209-V6-INTEG) |
+| MANDAT-AUTONOMIE (vague 6) — r1-regen | `session_01FeHsbgwCKEehL7N9st51r4` | `claude/mandat-r1-regen` | lancée le 2026-12-09 à 06:47:03Z depuis `71988ef78` (CH-346 ; LIV-20261209-LANCE-V6) ; relance 1 le 2026-12-09 vers 08:36Z (LIV-20261209-V6-RELANCES) ; intégrée et vérifiée le 2026-12-09 (LIV-20261209-V6-INTEG) |
+| MANDAT-AUTONOMIE (vague 6) — r1-public | `session_01FeHsbiimkz81zXZkbRd1tH` | `claude/mandat-r1-public` | lancée le 2026-12-09 à 06:47:06Z depuis `71988ef78` (CH-347 ; LIV-20261209-LANCE-V6) ; relance 1 le 2026-12-09 à 08:32:04Z (LIV-20261209-V6-RELANCES) ; intégrée et vérifiée le 2026-12-09 (LIV-20261209-V6-INTEG) |
+| MANDAT-AUTONOMIE (vague 6) — s05 | `session_01FeHsbkg1cy14SPXDHE6YSr` | `claude/mandat-s05` | lancée le 2026-12-09 à 06:47:08Z depuis `71988ef78` (CH-348 ; LIV-20261209-LANCE-V6) ; intégrée et vérifiée le 2026-12-09 (LIV-20261209-V6-INTEG) |
+| MANDAT-AUTONOMIE (vague 6) — s24a | `session_01FeHsbj7ZDms76ofrDmeoad` | `claude/mandat-s24a` | lancée le 2026-12-09 à 06:47:10Z depuis `71988ef78` (CH-349 ; LIV-20261209-LANCE-V6) ; intégrée et vérifiée le 2026-12-09 (LIV-20261209-V6-INTEG) |
+| MANDAT-AUTONOMIE (vague 7) — s36a1 | `session_01FeHsbm2d7wcKjrH9hPVe6w` | `claude/mandat-s36a1` | lancée le 2026-12-09 à 12:23:11Z depuis `1362d06fb` (CH-350 ; LIV-20261209-LANCE-V7) ; relance 1 le 2026-12-09 à 13:26:29Z (LIV-20261209-V7-RELANCES) ; intégrée et vérifiée le 2026-12-09 (LIV-20261209-V7-INTEG) |
+| MANDAT-AUTONOMIE (vague 7) — j4a | `session_01FeHsbhvWg3diTZ1oCj6LrJ` | `claude/mandat-j4a` | lancée le 2026-12-09 à 12:23:13Z depuis `1362d06fb` (CH-351 ; LIV-20261209-LANCE-V7) ; relance 1 le 2026-12-09 à 13:26:30Z (LIV-20261209-V7-RELANCES) ; intégrée et vérifiée le 2026-12-09 (LIV-20261209-V7-INTEG) |
+| MANDAT-AUTONOMIE (vague 7) — studio-suites | `session_01FeHsbi6xivnSJxwAK6WeeV` | `claude/mandat-studio-suites` | lancée le 2026-12-09 à 12:23:15Z depuis `1362d06fb` (CH-352 ; LIV-20261209-LANCE-V7) ; relance 1 le 2026-12-09 à 13:26:32Z (LIV-20261209-V7-RELANCES) ; intégrée et vérifiée le 2026-12-09 (LIV-20261209-V7-INTEG) |
+| MANDAT-AUTONOMIE (vague 7) — r2-seance | `session_01FeHsbmVqE7yTv3hxXC3iUd` | `claude/mandat-r2-seance` | lancée le 2026-12-09 à 12:23:18Z depuis `1362d06fb` (CH-353 ; LIV-20261209-LANCE-V7) ; relance 1 le 2026-12-09 à 13:26:34Z (LIV-20261209-V7-RELANCES) ; intégrée et vérifiée le 2026-12-09 (LIV-20261209-V7-INTEG) |
+| MANDAT-AUTONOMIE (vague 7) — r3-micro | `session_01FeHsbiv2BrLyHsNwW3QW3z` | `claude/mandat-r3-micro` | lancée le 2026-12-09 à 12:23:20Z depuis `1362d06fb` (CH-354 ; LIV-20261209-LANCE-V7) ; relance 1 le 2026-12-09 à 13:23:41Z (LIV-20261209-V7-RELANCES) ; intégrée et vérifiée le 2026-12-09 (LIV-20261209-V7-INTEG) |
+| MANDAT-AUTONOMIE (vague 7 bis) — j4b | `session_01FeHsbjmxHSXUcZHQZR9y3p` | `claude/mandat-j4b` | lancée le 2026-12-09 à 16:11:50Z depuis `559b783e3` (CH-355 ; LIV-20261209-LANCE-V7B) ; relance 1 le 2026-12-09 à 18:03:12Z (LIV-20261209-V7B-RELANCES) ; relance 2 le 2026-12-09 à 19:25:29Z (LIV-20261209-V7B-RELANCES2) ; intégrée et vérifiée le 2026-12-09 (LIV-20261209-V7B-INTEG) |
+| MANDAT-AUTONOMIE (vague 7 bis) — decision-motif | `session_01FeHsbiQ1egd39Cam1jZC35` | `claude/mandat-decision-motif` | lancée le 2026-12-09 à 16:11:53Z depuis `559b783e3` (CH-356 ; LIV-20261209-LANCE-V7B) ; relance 1 le 2026-12-09 à 18:03:14Z (LIV-20261209-V7B-RELANCES) ; intégrée et vérifiée le 2026-12-09 (LIV-20261209-V7B-INTEG) |
+| MANDAT-AUTONOMIE (vague 7 bis) — r2-source | `session_01FeHsbjcsLtZKkMTk6N2FKv` | `claude/mandat-r2-source` | lancée le 2026-12-09 à 16:11:55Z depuis `559b783e3` (CH-357 ; LIV-20261209-LANCE-V7B) ; relance 1 le 2026-12-09 à 18:03:15Z (LIV-20261209-V7B-RELANCES) ; relance 2 le 2026-12-09 à 19:25:31Z (LIV-20261209-V7B-RELANCES2) ; intégrée et vérifiée le 2026-12-09 (LIV-20261209-V7B-INTEG) |
+| MANDAT-AUTONOMIE (vague 7 bis) — r3-avant | `session_01FeHsbkRgf7YhPCV8RqkkpZ` | `claude/mandat-r3-avant` | lancée le 2026-12-09 à 16:11:58Z depuis `559b783e3` (CH-358 ; LIV-20261209-LANCE-V7B) ; relance 1 le 2026-12-09 à 18:03:17Z (LIV-20261209-V7B-RELANCES) ; relance 2 le 2026-12-09 à 19:25:32Z (LIV-20261209-V7B-RELANCES2) ; intégrée et vérifiée le 2026-12-09 (LIV-20261209-V7B-INTEG) |
+| MANDAT-AUTONOMIE (vague 7 bis) — s36a2 | `session_01FeHsbi3FjApjLeLqDsVyZr` | `claude/mandat-s36a2` | lancée le 2026-12-09 à 16:12:00Z depuis `559b783e3` (CH-359 ; LIV-20261209-LANCE-V7B) ; relance 1 le 2026-12-09 à 18:03:18Z (LIV-20261209-V7B-RELANCES) ; relance 2 le 2026-12-09 à 19:25:34Z (LIV-20261209-V7B-RELANCES2) ; intégrée et vérifiée le 2026-12-09 (LIV-20261209-V7B-INTEG) |
+| MANDAT-AUTONOMIE (vague 7 bis) — anon-intervenants | `session_01FeHsbi1xqNgyyCHYYTxjrF` | `claude/mandat-anon-intervenants` | lancée le 2026-12-09 à 16:12:03Z depuis `559b783e3` (CH-360 ; LIV-20261209-LANCE-V7B) ; relance 1 le 2026-12-09 à 18:03:20Z (LIV-20261209-V7B-RELANCES) ; relance 2 le 2026-12-09 à 19:25:35Z (LIV-20261209-V7B-RELANCES2) ; intégrée et vérifiée le 2026-12-09 (LIV-20261209-V7B-INTEG) |
+| MANDAT-AUTONOMIE (vague 8) — anon-v2 | `session_01FeHsbku2UC8yjHitZaK3Kz` | `claude/mandat-anon-v2` | lancée le 2026-12-10 à 09:39:14Z depuis `5e40bbc29` (CH-362 ; LIV-20261210-LANCE-V8) ; relance 1 le 2026-12-10 à 11:16:21Z (LIV-20261210-V8-RELANCES) ; relance 2 le 2026-12-10 à 12:20:22Z (LIV-20261210-V8-RELANCES2) ; intégrée et vérifiée le 2026-12-10 (LIV-20261210-V8-INTEG) |
+| MANDAT-AUTONOMIE (vague 8) — kanban-focus | `session_01FeHsbkxsPWcbPs9DmTXibU` | `claude/mandat-kanban-focus` | lancée le 2026-12-10 à 09:39:16Z depuis `5e40bbc29` (CH-363 ; LIV-20261210-LANCE-V8) ; relance 1 le 2026-12-10 à 11:16:23Z (LIV-20261210-V8-RELANCES) ; relance 2 le 2026-12-10 à 12:20:20Z (LIV-20261210-V8-RELANCES2) ; intégrée et vérifiée le 2026-12-10 (LIV-20261210-V8-INTEG) |
+| MANDAT-AUTONOMIE (vague 8) — jalons-suites | `session_01FeHsbmA46Haew8ZGRN9FUo` | `claude/mandat-jalons-suites` | lancée le 2026-12-10 à 09:39:19Z depuis `5e40bbc29` (CH-364 ; LIV-20261210-LANCE-V8) ; relance 1 le 2026-12-10 à 11:16:24Z (LIV-20261210-V8-RELANCES) ; relance 2 le 2026-12-10 à 12:20:19Z (LIV-20261210-V8-RELANCES2) ; relance 3 le 2026-12-10 à 13:17:17Z (LIV-20261210-V8-RELANCES3) ; intégrée et vérifiée le 2026-12-10 (LIV-20261210-V8-INTEG) |
+| MANDAT-AUTONOMIE (vague 8) — doc-i | `session_01FeHsbhy1jmTYKPv99v13kH` | `claude/mandat-doc-i` | lancée le 2026-12-10 à 09:39:21Z depuis `5e40bbc29` (CH-365 ; LIV-20261210-LANCE-V8) ; relance 1 le 2026-12-10 à 11:16:26Z (LIV-20261210-V8-RELANCES) ; relance 2 le 2026-12-10 à 12:20:12Z (LIV-20261210-V8-RELANCES2) ; relance 3 le 2026-12-10 à 13:17:12Z (LIV-20261210-V8-RELANCES3) ; intégrée et vérifiée le 2026-12-10 (LIV-20261210-V8-INTEG) |
+| MANDAT-AUTONOMIE (vague 8) — suites-libelles | `session_01FeHsbjD3cjQLRP1YL7QcDT` | `claude/mandat-suites-libelles` | lancée le 2026-12-10 à 09:39:23Z depuis `5e40bbc29` (CH-366 ; LIV-20261210-LANCE-V8) ; relance 1 le 2026-12-10 à 11:16:27Z (LIV-20261210-V8-RELANCES) ; relance 2 le 2026-12-10 à 12:20:17Z (LIV-20261210-V8-RELANCES2) ; relance 3 le 2026-12-10 à 13:17:14Z (LIV-20261210-V8-RELANCES3) ; intégrée et vérifiée le 2026-12-10 (LIV-20261210-V8-INTEG) |
+| MANDAT-AUTONOMIE (vague 8) — s21-options | `session_01FeHsbhy8CBxeB6fuVXpiji` | `claude/mandat-s21-options` | lancée le 2026-12-10 à 09:39:26Z depuis `5e40bbc29` (CH-367 ; LIV-20261210-LANCE-V8) ; relance 1 le 2026-12-10 à 11:16:29Z (LIV-20261210-V8-RELANCES) ; relance 2 le 2026-12-10 à 12:20:14Z (LIV-20261210-V8-RELANCES2) ; relance 3 le 2026-12-10 à 13:17:16Z (LIV-20261210-V8-RELANCES3) ; intégrée et vérifiée le 2026-12-10 (LIV-20261210-V8-INTEG) |
+| MANDAT-AUTONOMIE (vague 8) — seance-points | `session_01FeHsbjdKNiB1TVcuGqu18G` | `claude/mandat-seance-points` | lancée le 2026-12-10 à 09:39:28Z depuis `5e40bbc29` (CH-368 ; LIV-20261210-LANCE-V8) ; relance 1 le 2026-12-10 à 11:16:30Z (LIV-20261210-V8-RELANCES) ; relance 2 le 2026-12-10 à 12:20:16Z (LIV-20261210-V8-RELANCES2) ; intégrée et vérifiée le 2026-12-10 (LIV-20261210-V8-INTEG) |
+| MANDAT-AUTONOMIE (vague 9) — r1-panne | fil `cmsg_01CL3Qm4RYZzsGznP7qY8VyjTvUbLo2qnhPQnvM5n3QaeW` | `claude/project-thread-y4w5yv` | lancée le 2026-12-10 (CH-369 ; LIV-20261211-V9-INTEG) ; relue (moment C), relance 1 au besoin ; intégrée à `e95b72b51` et vérifiée le 2026-12-11 (LIV-20261211-V9-INTEG) |
+| MANDAT-AUTONOMIE (vague 9) — rd-4g | fil `cmsg_01CL3Qm4RYZzsGznP7qY8VyjWSjtWf99XibNU5CdpjZ88r` | `claude/project-thread-2t9h9g` | lancée le 2026-12-10 (CH-370 ; LIV-20261211-V9-INTEG) ; relue (moment C), relance 1 au besoin ; intégrée à `45d54984b` et vérifiée le 2026-12-11 (LIV-20261211-V9-INTEG) |
+| MANDAT-AUTONOMIE (vague 9) — ti-invitation | fil `cmsg_01CL3Qm4RYZzsGznP7qY8Vyj4Lm1TE5XHuqBNKx37MHVDk` | `claude/project-thread-70wm3z` | lancée le 2026-12-10 (CH-371 ; LIV-20261211-V9-INTEG) ; relue (moment C), relance 1 au besoin ; intégrée à `d103eac98` et vérifiée le 2026-12-11 (LIV-20261211-V9-INTEG) |
+| MANDAT-AUTONOMIE (vague 9) — doc-f | fil `cmsg_01CL3Qm4RYZzsGznP7qY8VyjAgpxf1eeqoTnRx6CMNbaZJ` | `claude/project-thread-83cc0d` | lancée le 2026-12-10 (CH-372 ; LIV-20261211-V9-INTEG) ; relue (moment C), relance 1 au besoin ; intégrée à `a02cf6b47` et vérifiée le 2026-12-11 (LIV-20261211-V9-INTEG) |
+| MANDAT-AUTONOMIE (vague 9) — deck-doc-g | fil `cmsg_01CL3Qm4RYZzsGznP7qY8Vyj17EFGiBCcyU7fnDQ6zKgNP` | `claude/project-thread-blki01` | lancée le 2026-12-10 (CH-373 ; LIV-20261211-V9-INTEG) ; relue (moment C), relance 1 au besoin ; intégrée à `05440a8e2` et vérifiée le 2026-12-11 (LIV-20261211-V9-INTEG) |
+| MANDAT-AUTONOMIE (vague 9) — x-e | fil `cmsg_01CL3Qm4RYZzsGznP7qY8VyjXmzrzHKeWmjPtRq3UjPmUb` | `claude/project-thread-qc1eyj` | lancée le 2026-12-10 (CH-374 ; LIV-20261211-V9-INTEG) ; relue (moment C), relance 1 au besoin ; intégrée à `8a2608153` et vérifiée le 2026-12-11 (LIV-20261211-V9-INTEG) |
+| MANDAT-AUTONOMIE (vague 9) — x-b4 | fil `cmsg_01CL3Qm4RYZzsGznP7qY8VyjN3gFefxqurxLYi2MvLHmdb` | `claude/project-thread-fejf7f` | lancée le 2026-12-10 (CH-375 ; LIV-20261211-V9-INTEG) ; relue (moment C), relance 1 au besoin ; intégrée à `a8fca203f` et vérifiée le 2026-12-11 (LIV-20261211-V9-INTEG) |
+| MANDAT-AUTONOMIE (vague 9) — atelier | fil `cmsg_01CL3Qm4RYZzsGznP7qY8VyjEuVgt9138QX5ctdN2y3jCB` | `claude/project-thread-3bjywz` | lancée le 2026-12-10 (CH-376 ; LIV-20261211-V9-INTEG) ; relue (moment C), relance 1 au besoin ; intégrée à `e87b1b15d` et vérifiée le 2026-12-11 (LIV-20261211-V9-INTEG) |
+| MANDAT-AUTONOMIE (vague 9) — atelier-exigence | fil `cmsg_01CL3Qm4RYZzsGznP7qY8VyjMMX7UVgs1NXviMjFKL2WAe` | `claude/project-thread-3bjywz` | lancée le 2026-12-10 (CH-377 ; LIV-20261211-V9-INTEG) ; relue (moment C), relance 1 au besoin ; intégrée à `1e3d0824f` et vérifiée le 2026-12-11 (LIV-20261211-V9-INTEG) |
+| MANDAT-AUTONOMIE (vague 9) — word-langue | fil `cmsg_01CL3Qm4RYZzsGznP7qY8Vyj1e1sDNsdzuitQrqaEP9uqC` | `claude/project-thread-fz3eci` | lancée le 2026-12-10 (CH-378 ; LIV-20261211-V9-INTEG) ; relue (moment C), relance 1 au besoin ; intégrée à `5734c0fa9` et vérifiée le 2026-12-11 (LIV-20261211-V9-INTEG) |
+| MANDAT-AUTONOMIE (vague 10) — x-t-essais | `session_01FeHsbi3Xrb9SP4GAFMxuu9` | `claude/project-thread-m7tm5d` | lancée le 2026-12-11 depuis `d72e199c8` (CH-379) ; relue (moment C), relance 1 ; intégrée à `b9751b323` le 2026-12-11 (LIV-20261211-V10-INTEG) |
+| MANDAT-AUTONOMIE (vague 10) — s06-versions | `session_01FeHsbkRfBMo7ein6XzwL8t` | `claude/project-thread-krntdn` | lancée le 2026-12-11 depuis `d72e199c8` (CH-380) ; relue (moment C), relance 1 ; intégrée à `a6b87ca9d` le 2026-12-11 (LIV-20261211-V10-INTEG) |
+| MANDAT-AUTONOMIE (vague 10) — doc-h2 | `session_01FeHsbj3oVo1spehG2j8PUs` | `claude/project-thread-osrnjt` | lancée le 2026-12-11 depuis `d72e199c8` (CH-381) ; relue (moment C), relance 1 ; intégrée à `e3eb7fc90` le 2026-12-11 (LIV-20261211-V10-INTEG) |
+| MANDAT-AUTONOMIE (vague 10) — rd-0e | `session_01FeHsbmbpt6y6YFFWWVmHPP` | `claude/project-thread-ghf06e` | lancée le 2026-12-11 depuis `d72e199c8` (CH-382) ; relue (moment C), relance 1 ; intégrée à `4b50e8bb3` le 2026-12-11 (LIV-20261211-V10-INTEG) |
+| MANDAT-AUTONOMIE (vague 10) — envois | `session_01FeHsbimUEMGFjZoFCqHA4V` | `claude/project-thread-uevsfu` | lancée le 2026-12-11 depuis `d72e199c8` (CH-383) ; relue (moment C), relance 1 ; intégrée à `419fb06dd` le 2026-12-11 (LIV-20261211-V10-INTEG) |
+| MANDAT-AUTONOMIE (vague 10) — b3-notes | `session_01FeHsbmBgKumqWnTDZBBPvD` | `claude/project-thread-c8grhg` | lancée le 2026-12-11 depuis `d72e199c8` (CH-384) ; relue (moment C), relance 1 ; intégrée à `25c911324` le 2026-12-11 (LIV-20261211-V10-INTEG) |
+| MANDAT-AUTONOMIE (vague 11) — heures | `session_01FeHsbjjf8AG8R7NmcJFaXk` | `claude/project-thread-56i6ke` | lancée le 2026-12-11 depuis `b5ab4550c` (CH-385) ; relue (moment C), relance 1 ; intégrée à `64b3472d0` le 2026-12-11 (LIV-20261211-V11-INTEG) |
+| MANDAT-AUTONOMIE (vague 11) — r4-propositions | `session_01FeHsbjdNbsNx71eQjVDQPv` | `claude/project-thread-jkzuj4` | lancée le 2026-12-11 depuis `b5ab4550c` (CH-386) ; relue (moment C), relance 1 ; intégrée à `887f78ff5` le 2026-12-11 (LIV-20261211-V11-INTEG) |
+| MANDAT-AUTONOMIE (vague 11) — b3-editeur | `session_01FeHsbj2qx6ygdy1jdg8mE4` | `claude/project-thread-2r2p7g` | lancée le 2026-12-11 depuis `b5ab4550c` (CH-387) ; relue (moment C), relance 1 ; intégrée à `4f9dd03f7` le 2026-12-11 (LIV-20261211-V11-INTEG) |
+| MANDAT-AUTONOMIE (vague 11) — x-c-connecteurs | `session_01FeHsbmf37HkNuHmytqE8ZF` | `claude/project-thread-6v1kj0` | lancée le 2026-12-11 depuis `b5ab4550c` (CH-388) ; relue (moment C), relance 1 ; intégrée à `e38bda244` le 2026-12-11 (LIV-20261211-V11-INTEG) |
+| MANDAT-AUTONOMIE (vague 11) — natif-vues | `session_01FeHsbjqkyhugFXweiVefYq` | `claude/project-thread-gr6pwg` | lancée le 2026-12-11 depuis `b5ab4550c` (CH-389) ; relue (moment C), relance 1 ; intégrée à `835fc598c` le 2026-12-11 (LIV-20261211-V11-INTEG) |
+| MANDAT-AUTONOMIE (vague 11) — jalon-ferme | `session_01FeHsbhmHJMn1xj9D7hts8M` | `claude/project-thread-x4yxv7` | lancée le 2026-12-11 depuis `b5ab4550c` (CH-390) ; relue (moment C), relance 1 ; intégrée à `06d686fc7` le 2026-12-11 (LIV-20261211-V11-INTEG) |
+| MANDAT-AUTONOMIE (vague 11) — tablettes-e2e | `session_01FeHsbhA4V12onfWZEpFZfV` | `claude/project-thread-kqrw8g` | lancée le 2026-12-11 depuis `910f1b2fd` (CH-391) ; relue (moment C), relance 1 ; intégrée à `bc01bfc75` le 2026-12-11 (LIV-20261211-V11-INTEG) |
 
 ## Registre
 
@@ -2276,3 +2336,310 @@ projet dans les e2e ») : un e2e n'ouvre, n'attend ni ne liste un onglet de la b
 BAO-4 relance 3, est intégrée et son fichier `bao4-temps.spec.ts` adapté par ORCH, `b0d0bb4c`). **Mécanisme pour la
 suite** : ORCH recopie la règle dans chaque message de lancement ou de relance d'un chantier dont les e2e ouvrent un
 projet, et la garde, jouée par `npm test`, refuse tout écart. Preuve : garde 9 sur 9 sur `b0d0bb4c`.
+
+2026-12-07 — **LIV-20261207-LANCE-V4 — Mandat D-288, vague 4 : première vague sous D-292 (« un chantier = une conversation »)**.
+- Mécanisme : `create_session` (claude-code-remote), une session par tranche, source `remisdubois18-droid/project-os-desktop`
+  à la révision exacte `d8e89efb99301f19765665242e219fcc03e574a2` (tête de `claude/mandat-autonomie-cp`, qui contient les
+  consignes), branche de sortie `claude/mandat-<code>`, étiquettes `mandat-d288` et `vague-4`, environnement de la
+  coordination (script d'installation : `npm ci`, Electron, `build/one`, `build/access`).
+- Consignes versionnées : `docs/chantiers/mandat-autonomie/consignes/COMMUN.md` et `consignes/{doc-g,j2b,l3-5,j3b}.md` ;
+  inscription CTRL-5 : CH-335, fiche `docs/chantiers/MANDAT-AUTONOMIE.md` (« Vague 4 »).
+- Preuve : sessions créées à 23:04:08Z (doc-g, `session_01FeHsbkkuZ21Kxfohxa6spj`), 23:04:11Z (j2b,
+  `session_01FeHsbj9R6MvNMipAfWTmLA`), 23:04:13Z (l3-5, `session_01FeHsbh2wrCRsyXpuJGQdf2`) et 23:04:15Z (j3b,
+  `session_01FeHsbhCfFDWMXu2nwFJTiV`), message initial compris (renvoi aux consignes, révision exacte, branche, pas de
+  question au propriétaire dans la session : questions écrites dans la note de livraison).
+- Résultat : lancées. Suite : relecture indépendante, intégration et vérification complète par la coordination (moment C).
+
+2026-12-08 — **LIV-20261208-V4-RELANCE1 — Mandat D-288, vague 4 : relances 1 de j2b, j3b et doc-g après le moment C**.
+- Relectures indépendantes de la coordination (agents en lecture seule) : j2b `e200cc06a`, j3b `f53d6ca97`, doc-g
+  `7d3aaaee1`, toutes « prête avec corrections ». Assemblage local des trois (`integ-v4`) : typecheck, frontières,
+  chevauchements verts ; essais des tranches et voisins 85 fichiers, 1 212 réussis, 2 ignorés ; e2e 15 sur 15.
+- Consignes versionnées : `consignes/j2b-relance1.md` et `consignes/j3b-relance1.md` (`4fda044c2`),
+  `consignes/doc-g-relance1.md` (`92c07a393`, avec un passage nominatif sur `src/core/connectors/xlsx-sheet.ts` :
+  `export` de `parseRange` et de la colonne d'une référence seulement, noté dans la fiche).
+- Mécanisme : déclencheur lié à la session (`persistent_session_id`), tiré une fois, puis supprimé. Preuve :
+  j2b tiré à 00:08:22Z, j3b à 00:08:24Z, doc-g à 00:11:44Z, `ROUTINE_RUN_STATUS_SUCCEEDED` pour les trois ; j2b passé
+  en cours d'exécution aussitôt. Aucun incident.
+- l3-5 : premier passage en cours (pas de relance).
+
+2026-12-08 — **LIV-20261208-V4-RELANCES — Mandat D-288, vague 4 : relance 1 de l3-5, relance 2 de doc-g, intégration**.
+- l3-5 : relance 1 (`consignes/l3-5-relance1.md`, `f3c39bc61`), déclencheur tiré à 01:16:12Z, `ROUTINE_RUN_STATUS_SUCCEEDED`, supprimé ;
+  livrée `5bd4a37de`.
+- doc-g : relance 2 (`consignes/doc-g-relance2.md`, `42caf4f81`, garde UI-SOMBRE), déclencheur tiré à 01:17:32Z,
+  `ROUTINE_RUN_STATUS_SUCCEEDED`, supprimé ; livrée `b17c051ab`.
+- Relances 1 livrées : doc-g `5d768112d`, j2b `147221976`, j3b `742fb3c26`.
+- Intégration : assemblage `d73654a33`, vérification complète verte (un e2e instable rejoué vert), fusion `28d48ffef` dans
+  `claude/mandat-autonomie-cp`. Aucun incident de livraison.
+
+2026-12-08 — **LIV-20261208-LANCE-V4-SUITES — Mandat D-288 : tranche v4-suites (D-292), après l'accord du propriétaire (« ok lance v4-suites »)**.
+- Mécanisme : `create_session`, source à la révision exacte `3a7b9a391faee2c64f4a45f33246bb518ca93682` (consigne
+  `consignes/v4-suites.md`, inscription CH-337), branche de sortie `claude/mandat-v4-suites`, étiquettes `mandat-d288`, `v4-suites`.
+- Preuve : session `session_01FeHsbk7yYvD62a5ioBeq7U` créée à 08:56:47Z, message initial compris (historique complet exigé avant
+  les essais).
+- Résultat : lancée.
+
+2026-12-08 — **LIV-20261208-V4-SUITES-RELANCE1 — Mandat D-288 : relance 1 de v4-suites, intégration**.
+- Relance 1 (`consignes/v4-suites-relance1.md`, `aea84deeb`) : déclencheur lié à la session, tiré à 10:03:59Z,
+  `ROUTINE_RUN_STATUS_SUCCEEDED`, supprimé ; livrée `a7e6ab174`.
+- Intégration : `a0a3944f2` (passages CH-338 compris), vérifiée ; fusion dans `claude/mandat-autonomie-cp`. Aucun incident.
+
+2026-12-08 — **LIV-20261208-LANCE-V5 — Mandat D-288, vague 5 (D-292)**.
+- Mécanisme : `create_session`, une session par tranche, révision exacte `beda3dcb800065ec92db379b87998d31d2ca3ffd` (consignes
+  `consignes/{l4-5,l4-4b,l3-5b,l3-5c}.md`, inscription CH-339), branches de sortie `claude/mandat-<code>`, étiquettes `mandat-d288`,
+  `vague-5` ; historique complet exigé avant les essais.
+- Preuve : sessions créées à 11:59:48Z (l4-5, `session_01FeHsbjSp6Z6X9Y1p2eXXD7`), 11:59:51Z (l4-4b,
+  `session_01FeHsbjv8fCa5BgUSSJ3iG2`), 11:59:53Z (l3-5b, `session_01FeHsbguimXNEHJo9q6q2i9`), 11:59:55Z (l3-5c,
+  `session_01FeHsbm2m3wVg8oHiPhw5tq`).
+- Résultat : lancées. Kanban en mode statuts (lot 3.6) en attente de l'arbitrage du propriétaire (Q28).
+
+2026-12-08 — **LIV-20261208-LANCE-D293 — Mandat D-288 : tranches l3-6 et ch-rd après les réponses du propriétaire (D-293)**.
+- Mécanisme : `create_session`, révision exacte `288c79ef533f1393960236957bd61c49e11effad` (consignes `consignes/l3-6.md`,
+  `consignes/ch-rd.md`, inscription CH-340), branches de sortie `claude/mandat-l3-6`, `claude/mandat-ch-rd`.
+- Preuve : sessions créées à 13:15:44Z (l3-6, `session_01FeHsbhT89cmn5WjUdjJLj1`) et 13:15:46Z (ch-rd,
+  `session_01FeHsbiq1ZGrfJxSj3ethqi`). Résultat : lancées.
+
+
+2026-12-08 — **LIV-20261208-V5-RELANCE1 — Mandat D-288, vague 5 : relances 1 de l4-4b, l4-5 et l3-5b (moment C)**.
+- Relectures indépendantes : l4-4b, l4-5 et l3-5b « prête avec corrections » ; l3-5c « prête à intégrer ».
+- Consignes : `consignes/l4-4b-relance1.md` (`378851ee6`), `consignes/l4-5-relance1.md` (`afac2023e`),
+  `consignes/l3-5b-relance1.md` (`0331f2dd2`).
+- Déclencheurs liés aux sessions, tirés une fois puis supprimés : l4-4b à 13:51:40Z, l4-5 à 13:52:28Z, l3-5b à 13:53:00Z,
+  `ROUTINE_RUN_STATUS_SUCCEEDED` pour les trois. Aucun incident.
+
+2026-12-08 — **LIV-20261208-D293-RELANCE1 — Mandat D-288, après D-293 : relances 1 de ch-rd et de l3-6 (moment C)**.
+- Relectures indépendantes : ch-rd (`c184a1f4c`) et l3-6 (`395f40018`) « prête avec corrections ».
+- Consignes : `consignes/ch-rd-relance1.md` (`ed986c629`), `consignes/l3-6-relance1.md` (`295d8df66`, avec l'extension
+  d'attribution de l3-6 inscrite en CH-341).
+- Déclencheurs liés aux sessions, tirés une fois puis supprimés : ch-rd à 15:00:37Z, l3-6 à 15:05:29Z,
+  `ROUTINE_RUN_STATUS_SUCCEEDED` pour les deux. Aucun incident.
+- Complément à ch-rd, tiré à 15:06:05Z puis supprimé (`ROUTINE_RUN_STATUS_SUCCEEDED`) : rouge de la suite unitaire complète
+  sur l'assemblage `4aad8936c`, `ui-plural-unique` (pluriel écrit à la main dans `reserve-follow.tsx`), à corriger dans la même relance.
+
+2026-12-08 — **LIV-20261208-V5-INTEG — Mandat D-288 : intégration de la vague 5 et des tranches D-293 (CH-341)**.
+- Branches intégrées : `claude/mandat-l4-5` (`cb1178170`), `claude/mandat-l4-4b` (`def69c75d`), `claude/mandat-l3-5b` (`d199e0124`),
+  `claude/mandat-l3-5c` (`f07aa8546`), `claude/mandat-l3-6` (`22d3b3487`), `claude/mandat-ch-rd` (`4644eb62e`).
+- Assemblage vérifié : `integ-v5b` `46995b46c` (unitaires 11 303, unit-web 5 075, intégration 10 207 + 1 échec nommé, e2e 332 + 1 course
+  d'essai corrigée), puis `bc816f791` (correctif d'essai `d1a-kanban-ordre`, 10 sur 10) ; fusion dans `claude/mandat-autonomie-cp`.
+- Aucune exécution GitHub, aucune branche officielle touchée, aucun fichier `.github/`.
+
+2026-12-08 — **LIV-20261208-LANCE-D294 — Mandat D-288 : tranches ch-rd-m (D-294) et id-mono (défaut relevé à l'intégration)**.
+- Mécanisme : `create_session`, révisions exactes `7238df1bebef0f2b8e8c6b92291b393b1857c333` (ch-rd-m, consigne `consignes/ch-rd-m.md`,
+  CH-342) et `cb2e0d41dcd1b26483874e25a512a79d96c58bce` (id-mono, consigne `consignes/id-mono.md`, CH-343) ; branches de sortie
+  `claude/mandat-ch-rd-m`, `claude/mandat-id-mono`. Fichiers disjoints.
+- Preuve : sessions créées à 17:11:55Z (`session_01FeHsbhcMWyUMSFHszUVCRg`) et 17:12:56Z (`session_01FeHsbigvPBRKu8X8GBLU78`).
+
+2026-12-08 — **LIV-20261208-ID-MONO-INTEG — Mandat D-288 : id-mono intégrée (CH-343)**.
+- Branche `claude/mandat-id-mono` (`7fab3abdf`) relue par la coordination (conforme), assemblée sur `integ-v6` (`8832f16de`) : unitaires 11 308,
+  unit-web 5 075, intégration 10 210 réussis, e2e 339 réussis et 1 ignoré ; fusion dans `claude/mandat-autonomie-cp`.
+
+2026-12-08 — **LIV-20261208-CHRDM-RELANCE1 — Mandat D-288 : relance 1 de ch-rd-m (moment C, D-295)**.
+- Relecture indépendante de `b9890717b` : « prête avec corrections », aucun bloquant ; D-295 posée au propriétaire (une réserve ne compte
+  pas dans l'avancement : « Non, l'action suffit »).
+- Consigne `consignes/ch-rd-m-relance1.md` (`8044baabf`, extension d'attribution CH-342). Déclencheur lié à la session, tiré une fois à
+  22:54:49Z puis supprimé, `ROUTINE_RUN_STATUS_SUCCEEDED`. Aucun incident.
+
+2026-12-09 — **LIV-20261209-CHRDM-INTEG — Mandat D-288 : ch-rd-m intégrée (CH-342, D-294, D-295)**.
+- Branche `claude/mandat-ch-rd-m` (`b5ef4b226`, relance 1) relue par la coordination (conforme à D-295), assemblée sur `integ-v6`
+  (`348054414`) avec les passages de la coordination (`103d1566f`).
+- Vérification complète : typecheck 0, frontières conformes, aucun chevauchement ; unitaires 11 405, unit-web 5 082, intégration 10 273
+  réussis ; e2e 388 réussis, 1 ignoré (cas manuel LibreOffice absent). Fusion dans `claude/mandat-autonomie-cp`. Aucun incident.
+
+2026-12-09 — **LIV-20261209-LANCE-V6 — Mandat D-288 : vague 6, six tranches (CH-344 à CH-349)**.
+- Mécanisme : `create_session`, révision exacte `71988ef78e8e39a89adaaefe4d6ea26b84f84088` (consignes `consignes/{x-b1,r1-sources,
+  r1-regen,r1-public,s05,s24a}.md`) ; branches de sortie `claude/mandat-<code>`. Fichiers deux à deux disjoints ; un seul responsable
+  par contrat (x-b1 `backup.ts`, r1-sources `recordings.ts`, r1-regen `meetings.ts`).
+- Preuve : sessions créées de 06:46:59Z à 06:47:10Z (`session_01FeHsbj9u7LKtnwLKNdiEJu`, `session_01FeHsbhE8JwRUGKWTVwy47Z`,
+  `session_01FeHsbgwCKEehL7N9st51r4`, `session_01FeHsbiimkz81zXZkbRd1tH`, `session_01FeHsbkg1cy14SPXDHE6YSr`,
+  `session_01FeHsbj7ZDms76ofrDmeoad`). Aucun incident.
+
+2026-12-09 — **LIV-20261209-V6-RELANCES — Mandat D-288 : moment C de la vague 6, quatre relances**.
+- Relectures indépendantes (lecture seule) des six tranches : s05 et s24a « prêtes à intégrer » (assemblées sur `integ-v7`) ;
+  r1-public « prête à intégrer » avec retouches ; x-b1 et r1-sources (deux bloquants) et r1-regen (deux bloquants) « prêtes avec corrections ».
+- Consignes : `consignes/x-b1-relance1.md` (`8f686d8fa`), `consignes/r1-public-relance1.md` (`6655f2ac2`),
+  `consignes/r1-sources-relance1.md` (`1c1c948d1`, extension CH-345 : partage du son), `consignes/r1-regen-relance1.md` (`1a4816959`,
+  `meetings/index.ts:111` accepté, CH-346).
+- Déclencheurs liés aux sessions, tirés une fois puis supprimés, `ROUTINE_RUN_STATUS_SUCCEEDED` : x-b1 08:30:16Z, r1-public 08:32:04Z,
+  r1-sources 08:35:52Z, r1-regen vers 08:36Z. Aucun incident.
+
+2026-12-09 — **LIV-20261209-V6-INTEG — Mandat D-288 : vague 6 intégrée (CH-344 à CH-349)**.
+- Relances 1 de x-b1, r1-sources, r1-regen et r1-public relues par la coordination : conformes. Six branches assemblées sur `integ-v7`
+  avec les passages de la coordination (`54b863201`, `b86abccda`).
+- Vérification complète sur `54b863201` : typecheck 0, frontières conformes, aucun chevauchement ; unitaires 11 478, unit-web 5 127,
+  intégration 10 328 réussis ; e2e 609 réussis, 3 ignorés ; trois échecs : deux listes fermées sans `recordings.importTranscript`
+  (corrigées, 9 fichiers rejoués, 158 réussis) et `w3-3-reunion-assistee` (antérieur, reproduit sur `9c3aaf75a`, cause B-1 ; attente
+  mise à jour, 2 sur 2). Fusion en avance rapide dans `claude/mandat-autonomie-cp`. Aucun incident.
+
+2026-12-09 — **LIV-20261209-LANCE-V7 — Mandat D-288 : vague 7, cinq tranches (CH-350 à CH-354)**.
+- Mécanisme : `create_session`, révision exacte `1362d06fbae6774dc3b57edd9c64d217ba79558a` (consignes `consignes/{s36a1,j4a,
+  studio-suites,r2-seance,r3-micro}.md`, cadrages `cadrage/v7-*.md`, décisions D-298 à D-304) ; branches de sortie
+  `claude/mandat-<code>`. Fichiers deux à deux disjoints hors une entrée par méthode nouvelle dans les fichiers des droits ; un
+  seul responsable par contrat (s36a1 `backup.ts`, j4a `core.ts` et `entities.ts`, r2-seance `meetings.ts`, r3-micro
+  `recordings.ts`).
+- Preuve : sessions créées de 12:23:11Z à 12:23:20Z (`session_01FeHsbm2d7wcKjrH9hPVe6w`, `session_01FeHsbhvWg3diTZ1oCj6LrJ`,
+  `session_01FeHsbi6xivnSJxwAK6WeeV`, `session_01FeHsbmVqE7yTv3hxXC3iUd`, `session_01FeHsbiv2BrLyHsNwW3QW3z`). Aucun incident.
+
+2026-12-09 — **LIV-20261209-V7-RELANCES — Mandat D-288 : moment C de la vague 7, cinq relances**.
+- Relectures indépendantes (lecture seule) des cinq tranches : toutes « prêtes avec corrections », aucun bloquant ; j4a : trois défauts
+  de réplication (rejeu qui refait les contrôles locaux, identifiant et délégataires recalculés au rejeu) à corriger avant intégration.
+- Consignes : `consignes/r3-micro-relance1.md` (`820e32f7a`, extension CH-354 : bouton « Démarrer l'enregistrement » de
+  `MeetingRecordingPanel.tsx`) ; `consignes/{s36a1,j4a,studio-suites,r2-seance}-relance1.md` (`116589396`, extensions CH-350, CH-351,
+  CH-353).
+- Déclencheurs liés aux sessions, tirés une fois puis supprimés, `ROUTINE_RUN_STATUS_SUCCEEDED` : r3-micro 13:23:41Z, s36a1 13:26:29Z,
+  j4a 13:26:30Z, studio-suites 13:26:32Z, r2-seance 13:26:34Z. Aucun incident.
+
+2026-12-09 — **LIV-20261209-V7-INTEG — Mandat D-288 : vague 7 intégrée et vérifiée (CH-350 à CH-354)**.
+- Assemblage `integ-v8` : tête du mandat, cinq branches de la vague 7 et leurs relances 1 (`origin/claude/mandat-{s36a1,j4a,
+  studio-suites,r2-seance,r3-micro}`, toutes contenues), passages de la coordination `c71e3ddbd`.
+- Vérification complète sur `c71e3ddbd` (Linux) : typecheck 0 ; frontières conformes ; chevauchements : aucun ; unitaire 11 567
+  réussis (49 sautés) ; unit-web 5 193 ; intégration 10 380 réussis (2 échecs attendus, 81 sautés) ; e2e 627 réussis, 3 sautés,
+  sur les 57 fichiers `mandat-*` et 224 voisins. Avant les passages (`1779db7bb`) : unitaire 7 échecs, intégration 2, attendus.
+- Fusion en avance rapide dans `claude/mandat-autonomie-cp`. Suites ouvertes : « Vague 7 » de `mandat-autonomie/SUIVI.md`.
+  Aucun incident.
+
+2026-12-09 — **LIV-20261209-LANCE-V7B — Mandat D-288 : vague 7 bis lancée, six sessions (CH-355 à CH-360)**.
+- Base : `559b783e3b3aa834a51d6d6fb51511cebd5e0da3` (tête du mandat après l'intégration de la vague 7 et l'inscription de la
+  vague 7 bis). Consignes `consignes/{j4b,decision-motif,r2-source,r3-avant,s36a2,anon-intervenants}.md`.
+- Fichiers deux à deux disjoints, hors une entrée par méthode nouvelle dans les fichiers des droits (modèle l3-6) ; un seul
+  responsable par contrat (j4b `docReviews.ts`, r3-avant `meetings.ts`, s36a2 `backup.ts`) ; contrôle des chevauchements (statique) :
+  aucun. Consigne s36a2 précisée avant le lancement : `meeting_details.access_link` n'existe pas encore sur la base (r3-avant
+  l'ajoute) ; exclusion par une constante nommée, essai croisé sur la vraie colonne à l'intégration.
+- Preuve : sessions créées de 16:11:50Z à 16:12:03Z (`session_01FeHsbjmxHSXUcZHQZR9y3p`, `session_01FeHsbiQ1egd39Cam1jZC35`,
+  `session_01FeHsbjcsLtZKkMTk6N2FKv`, `session_01FeHsbkRgf7YhPCV8RqkkpZ`, `session_01FeHsbi3FjApjLeLqDsVyZr`,
+  `session_01FeHsbi1xqNgyyCHYYTxjrF`), étiquettes `mandat-d288`, `vague-7-bis`. Aucun incident.
+
+2026-12-09 — **LIV-20261209-V7B-RELANCES — Mandat D-288 : moment C de la vague 7 bis, contrat d'interface et six relances**.
+- Relectures indépendantes (lecture seule) des six tranches : toutes « prêtes avec corrections », aucun bloquant ; un point de sécurité
+  (s36a2 : aucune borne de taille avant l'extraction d'un dossier). Premier passage des essais sur l'assemblage `integ-v9`
+  (`11476bd64`) : unitaire 13 échecs, unit-web 3, dont deux défauts de tranche (chemin local non déclaré de
+  `backup.verifyProjectDossier` ; accès direct à l'onglet « Propositions » dans un e2e) ; les autres attendus (passages).
+- Contrat d'interface de la coordination (`23b93ec19`, CH-361) : `meetingTranscriber`, `meetingPreparationPanels`,
+  `projectSheetPanels` (types, registre, fournisseur du moteur du poste) ; aucune exception de frontière.
+- Consignes : `consignes/{j4b,decision-motif,r2-source,r3-avant,s36a2,anon-intervenants}-relance1.md` (`fb7fb17d8`), extensions
+  d'attribution au registre (CH-355, CH-356, CH-358, CH-359).
+- Déclencheurs liés aux sessions, tirés une fois puis supprimés, `ROUTINE_RUN_STATUS_SUCCEEDED` : de 18:03:12Z à 18:03:20Z.
+  Aucun incident.
+
+2026-12-09 — **LIV-20261209-V7B-RELANCES2 — Mandat D-288 : relectures de conformité des relances 1 de la vague 7 bis, cinq relances 2**.
+- Relectures de conformité (lecture seule, six sous-agents) : decision-motif conforme (réserves sur la note) ; j4b, r2-source,
+  r3-avant, s36a2, anon-intervenants conformes avec réserves. Restes : visa reçu inscrit le jour même puis modifié (j4b) ; garde du
+  brouillon ancien après le changement de choix, état figé, règle `hasTimings` recopiée, contournement au clavier dans l'e2e
+  (r2-source) ; ligne « prêt » recopiée (r3-avant) ; entrées « dossier » d'une archive non contrôlées, essai du refus par la taille
+  (s36a2) ; libellé générique à lettre collée (« Salles ») non relevé (anon-intervenants).
+- Consignes `consignes/{j4b,r2-source,r3-avant,s36a2,anon-intervenants}-relance2.md` (`01cc7b384`) ; extensions au registre (CH-357 :
+  une entrée d'`EXCEPTIONS` de la garde des onglets ; CH-358 : `components/ready-line.tsx` et `.css`).
+- Déclencheurs liés aux sessions, tirés une fois puis supprimés, `ROUTINE_RUN_STATUS_SUCCEEDED` : de 19:25:29Z à 19:25:35Z.
+- Incident de méthode, sans effet : les six relectures ont d'abord été lancées par l'outil d'orchestration à plusieurs agents, non
+  demandé par le propriétaire ; arrêté aussitôt (aucun résultat gardé) et remplacé par six sous-agents ordinaires.
+- Assemblage `integ-v9` refait depuis `0a59d934b` avec les têtes des relances 1 (`ec976d6be`) : typecheck 0, frontières conformes,
+  aucun chevauchement ; à refaire avec les relances 2.
+
+2026-12-09 — **LIV-20261209-V7B-INTEG — Mandat D-288 : vague 7 bis intégrée et vérifiée (CH-355 à CH-361)**.
+- Relances 2 (j4b `c804c6479`, r2-source `9fc61de46`, r3-avant `f85a7f2ca`, s36a2 `71c62faa7`, anon-intervenants `34d16493f`) contrôlées
+  conformes à leur consigne par la coordination (diffs depuis la tête relue). decision-motif : relance 1 `2187c7fc4`.
+- Assemblage `integ-v9` : tête du mandat, six branches et leurs relances, passages de la coordination (`c5d45daf2`, `5219a2524`).
+- Vérification complète sur `5219a2524` (Linux) : typecheck 0 ; frontières conformes ; chevauchements : aucun ; unitaire 11 635 réussis
+  (49 sautés) ; unit-web 5 275 ; intégration 10 427 réussis (2 échecs attendus, 81 sautés) ; e2e 635 réussis, 1 échec, 3 sautés, sur les
+  63 fichiers `mandat-*` et 225 voisins. L'échec (`mandat-l3-6-kanban-statuts`, l. 155, carte déplacée au clavier par Alt+Flèche droite, attendue « En cours ») : 8 sur 8 rejoué seul (quatre répétitions) ; la vague 7 bis ne touche pas ce chemin (hors un argument passé à `ClosureDialog` par le menu du tableau) ; instabilité sous charge, cause non établie, suite ouverte.
+- Fusion dans `claude/mandat-autonomie-cp` (`9c40e49de`, fusion ordinaire : la branche portait deux commits de documents postérieurs à l'assemblage ; seuls sept fichiers de `docs/` diffèrent de la tête vérifiée). Suites ouvertes : « Vague 7 bis » de `mandat-autonomie/SUIVI.md`. Aucun
+  incident.
+
+2026-12-10 — **LIV-20261210-LANCE-V8 — Mandat D-288 : vague 8 lancée, sept sessions (CH-362 à CH-368)**.
+- Inventaire en lecture seule du reste du plan (deux sous-agents) : `cadrage/v8-inventaire-lots2.md`, `cadrage/v8-inventaire-reste.md`.
+  Branches distantes non intégrées : `equipe-droits-s3a-2a`, `etude-d278-heures` (en pause, D-282).
+- Base : `5e40bbc290206923873307c606a75af15d54bc79`. Consignes `consignes/{anon-v2,kanban-focus,jalons-suites,doc-i,suites-libelles,
+  s21-options,seance-points}.md`. Fichiers deux à deux disjoints (parties nommées dans les fichiers partagés ; chaque guide tenu par une
+  seule tranche) ; un seul responsable par contrat (doc-i `documents.ts` ; seance-points `meetings.ts` si besoin ; jalons-suites
+  `entities.ts`, ajout seul) ; contrôle des chevauchements (statique) : aucun.
+- Preuve : sessions créées de 09:39:14Z à 09:39:28Z (`session_01FeHsbku2UC8yjHitZaK3Kz`, `session_01FeHsbkxsPWcbPs9DmTXibU`,
+  `session_01FeHsbmA46Haew8ZGRN9FUo`, `session_01FeHsbhy1jmTYKPv99v13kH`, `session_01FeHsbjD3cjQLRP1YL7QcDT`,
+  `session_01FeHsbhy8CBxeB6fuVXpiji`, `session_01FeHsbjdKNiB1TVcuGqu18G`), étiquettes `mandat-d288`, `vague-8`. Aucun incident.
+
+2026-12-10 — **LIV-20261210-V8-RELANCES — Mandat D-288 : moment C de la vague 8, sept relances 1**.
+- Relectures indépendantes (lecture seule, un sous-agent par tranche) : les sept « prêtes avec corrections », aucun bloquant.
+  Points forts : trois parcours quadratiques sur un DOCX hostile dans le processus principal (doc-i) ; copie prête du PV reprise pour
+  une autre version de méthode (suites-libelles) ; réunion en double proposée par défaut à la relance (seance-points) ; rôle
+  approbateur jamais visible avec les méthodes fournies (s21-options) ; deux chemins de réplication sans essai (jalons-suites).
+  Rapports : `relecture-v8-<tranche>.md` du bloc-notes de la session de coordination (non versionnés).
+- Premier passage sur l'assemblage `integ-v10` (`f961e898c`) : unitaire 1 échec attendu (`migrations-frozen`, empreinte de
+  `meetings.0009_minutes_speakers`, passage de la coordination) ; unit-web vert ; intégration en cours au moment de l'envoi.
+- Consignes : `consignes/{anon-v2,kanban-focus,jalons-suites,doc-i,suites-libelles,s21-options,seance-points}-relance1.md`
+  (`a072a5b71`) ; extensions d'attribution aux lignes CH-362 à CH-368 ; contrôle statique des chevauchements : aucun.
+- Choix de la coordination, réversibles : verrou du tableau gardé, touche ignorée annoncée (kanban-focus) ; liste des intervenants
+  retirée du dossier S36-a, gardée au fichier du projet (anon-v2) ; RACI « A » et statut « Rejetée » avec motif (s21-options, Q-S21-a
+  et b) ; provenance du compte rendu sans empreinte (seance-points) ; lecture de `projects.closureOverview` pour une décision de
+  clôture reliée (suites-libelles). Tranches à venir : P-1 du PV (liée à Q-L2.3-c) ; « Joindre un schéma au dossier ».
+- Déclencheurs liés aux sessions, tirés une fois puis supprimés, `ROUTINE_RUN_STATUS_SUCCEEDED` : de 11:16:21Z à 11:16:30Z.
+  Aucun incident.
+
+2026-12-10 — **LIV-20261210-V8-RELANCES2 — Mandat D-288 : relectures de conformité des relances 1 de la vague 8, sept relances 2**.
+- Relances 1 livrées de 11:30 à 11:43 (sept sessions « completed ») ; relectures de conformité (lecture seule, sept sous-agents) :
+  doc-i **à reprendre** (texte d'une révision encore non borné sur un DOCX hostile : 2 000 `w:pPrChange` et un long texte, environ
+  44 s) ; anon-v2, kanban-focus, jalons-suites, suites-libelles, s21-options, seance-points conformes avec réserves.
+- Assemblage `integ-v10b` (mandat `3ac6a4480` et les sept têtes des relances 1, sans conflit) ; typage 0, frontières conformes ;
+  passages de la coordination : empreinte `meetings.0009_minutes_speakers` ; essai EXT-D4 rendu sûr (montant cherché comme nombre
+  isolé, faux rouge d'un identifiant aléatoire) ; `docs/CONTRACTS.md` § 8 (doc-i, jalons-suites) ; guides 04, 05, 08 et 15 ;
+  `docs/formats/DOSSIER.md` et commentaire de `WITHHELD_NOT_CARRIED_KEY`. Vérification, partie A, en cours.
+- Consignes `consignes/*-relance2.md` (`c2b323dbd`) ; choix de la coordination : repli de la réunion proposée limité aux méthodes
+  sans type « comité » (seance-points) ; Q-S21-a et b ne vont pas au propriétaire ; trace durable de la pièce présentée : suite
+  possible, pas une question au propriétaire. Suites à inscrire : P-1 du PV (Q-L2.3-c) ; P-3 réduit à l'annexe illisible ;
+  « Joindre un schéma au dossier ».
+- Déclencheurs liés aux sessions, tirés une fois puis supprimés, `ROUTINE_RUN_STATUS_SUCCEEDED` : de 12:20:12Z à 12:20:22Z.
+  Aucun incident.
+
+2026-12-10 — **LIV-20261210-V8-RELANCES3 — Mandat D-288 : contrôle des relances 2 de la vague 8, quatre relances 3**.
+- Relances 2 livrées de 12:20 à 12:44. anon-v2 et kanban-focus : note seulement (aucun fichier de code), conformes. Contrôle court
+  (sous-agent, lecture seule) : jalons-suites et seance-points conformes ; suites-libelles et s21-options conformes avec réserves
+  (un texte chacun). Relecture de doc-i : **à reprendre** (le parcours des enfants d'un `w:t` et les entités longues échappent
+  encore au budget : 7 à 30 s mesurés sous toutes les bornes ; correctif essayé par la relecture sur une copie : 0,26 s).
+- Assemblage `integ-v10c` (`integ-v10b` et les sept têtes des relances 2, sans conflit) : typage 0, frontières conformes, guide
+  valide ; les 11 fichiers d'essai changés par les relances 2 verts (300 essais). Partie A complète d'`integ-v10b` (relances 1) :
+  unitaire 11 688, unit-web 5 332, intégration 10 479 (2 échecs attendus), tous verts. Partie B (construction et e2e) en cours.
+- Consignes `consignes/{doc-i,suites-libelles,s21-options,jalons-suites}-relance3.md` (`d3107fb08`). Déclencheurs tirés une fois puis
+  supprimés, `ROUTINE_RUN_STATUS_SUCCEEDED` : de 13:17:12Z à 13:17:17Z. Aucun incident.
+
+2026-12-10 — **LIV-20261210-V8-INTEG — Mandat D-288 : vague 8 intégrée et vérifiée (CH-362 à CH-368)**.
+- Relance 4 de doc-i (14:08, `00af1f893`) : en-tête et passage d'un commentaire décodés sur un préfixe borné (10 s → 0 à 1 ms mesurés),
+  textes justes ; contrôle court conforme avec réserves. Restes inscrits comme suite transverse (borne des références de caractères
+  par partie dans `parsePart`) : pas de relance 5.
+- Assemblages : `integ-v10b` (relances 1, `51ba574ae`) et `integ-v10c` (relances 2 à 4, `71ee3ea6d`), sans conflit.
+  - `integ-v10b` : unitaire 11 688, unit-web 5 332, intégration 10 479 (2 échecs attendus), e2e 654 réussis, 3 sautés, aucun échec
+    (53,6 min ; 70 fichiers `mandat-*` et 227 voisins).
+  - `integ-v10c` (`fc36450d0`) : unitaire 11 697, unit-web 5 335, intégration 10 482 (2 échecs attendus), e2e 654 réussis, 3 sautés,
+    aucun échec (53,0 min). La commande d'intégration sort en échec sur une erreur non gérée ECONNRESET de `sync-flux` (« 413 avec
+    corps laissé ouvert »), 8/8 essais verts : reproduite 1 fois sur 5 sur l'assemblage et 1 fois sur 8 sur `main` (`c08da9a7e`) ;
+    antérieure au mandat, inscrite au SUIVI.
+  - Après la relance 4 de doc-i (`71ee3ea6d`) : typecheck 0, frontières conformes, unitaire complet 11 699, intégration et unit-web des
+    documents 169 (18 fichiers), e2e des documents et voisins 33 réussis (12 fichiers).
+- Passages de la coordination : empreinte `meetings.0009_minutes_speakers` ; essai EXT-D4 rendu sûr ; `CONTRACTS.md` § 8 (doc-i, ligne
+  finale de la relecture de la relance 4 ; jalons-suites) ; `DOSSIER.md` et commentaire de `WITHHELD_NOT_CARRIED_KEY` ; guides 04, 05,
+  08 et 15.
+- Fusion dans `claude/mandat-autonomie-cp` : avance rapide sur `71ee3ea6d` (code vérifié), puis ce commit de documents (SUIVI :
+  registre V8-*, intégration, suites ouvertes ; registre des responsabilités : CH-362 à CH-368 ; fiche ; journal).
+- Documents vérifiés sur la tête finale : 87 fichiers d'essai qui lisent la documentation verts (1 260 essais) ; guide valide (le
+  contrôle « capture encore produite par les e2e » ne vaut qu'après la suite e2e complète : il est sauté sans `test-results`, et faux
+  après un passage partiel) ; chevauchements : aucun.
+
+2026-12-11 — **LIV-20261211-V9-INTEG — Mandat D-288 : vague 9 intégrée et vérifiée (CH-369 à CH-378)**.
+- Reprise de l'orchestration dans le fil du projet « Reprendre l'orchestration après la vague 8 » ; tranches menées dans des fils du
+  projet (D-292, `consignes/COMMUN.md` § 6). Inscription `6a8f3df18`, préparation de l'environnement `63b463424`.
+- Moment C : une relecture indépendante par tranche ; relances 1 (rd-4g, ti-invitation, doc-f, x-e, x-b4, atelier-exigence).
+- Assemblage `integ-v9` : un conflit (`meetings/service.ts`, `minutesInput`), deux côtés gardés ; passages `6e0777830` et suivants ;
+  tête `d72e199c8`, puis garde des onglets `28a1b5bfe`.
+- Vérification : voir « Intégration de la vague 9 » du SUIVI (e2e 994 réussis ; 3 échecs sous charge rejoués seuls, 7 sur 7 verts).
+
+2026-12-11 — **LIV-20261211-V10-INTEG — Mandat D-288 : vague 10 intégrée (CH-379 à CH-384) ; vague 11 inscrite (CH-385 à CH-391)**.
+- Six fils lancés depuis `d72e199c8` ; moment C : six relectures « prêtes avec corrections » ; relances 1 faites.
+- Assemblage `integ-v10` sans conflit, passages de la coordination (voir SUIVI) ; tête `b5ab4550c` poussée sur la branche du mandat
+  après typecheck, frontières, chevauchements et essais ciblés verts ; vérification complète en cours.
+- Vague 11 : sept consignes et inscription ; six fils lancés depuis `b5ab4550c` (tablettes-e2e après leur intégration).
+
+2026-12-11 — **LIV-20261211-V11-INTEG — Mandat D-288 : vague 11 intégrée (CH-385 à CH-391), dernière vague du mandat**.
+- Six fils lancés depuis `b5ab4550c`, tablettes-e2e depuis `910f1b2fd` ; moment C : sept relectures « prêtes avec corrections » ;
+  relances 1 faites ; élargissements accordés : heures (appel `planCalendar` de `connectors/service.ts`), r4-propositions
+  (`AssistantsTab.tsx`, `ProposalsTab.tsx`), x-c-connecteurs (`imports/migrations.ts`, `failure-cause.ts`), b3-editeur (patch de passage).
+- Assemblage `integ-v11` sans conflit ; `910f1b2fd` poussé après typecheck et essais ciblés ; tablettes-e2e fusionnée ensuite.
+- Vague 10 : e2e complet sur `b5ab4550c` arrêté à 677 réussis, aucun échec, au profit de la vérification complète de la tête finale,
+  qui couvre aussi la vague 10.
+- Vérification complète de `382375867` : typecheck, frontières, chevauchements, unitaire 11 979, unit-web 5 462, construction verts ;
+  intégration 10 628 réussis et 1 échec (inventaire de l'export anonymisé), corrigé en `6a24e0383` et rejoué vert ; e2e 1 016 réussis,
+  9 sautés, aucun échec. Pull request de `claude/mandat-autonomie-cp` vers `main` ouverte à la suite.

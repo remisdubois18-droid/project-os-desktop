@@ -23,6 +23,13 @@
  *    celui que rend `ctx.descriptorOf`, le même que lit la lecture de la source (`service.ts`). CONN-JT2 (D-JT-3) :
  *    l'authentification rangée est l'une de celles du descripteur (« aucune » reste admise : aucun secret ne part) ; `key-token` (clé d'API et jeton) ne vaut que pour une
  *    source REST (refusé avant la règle 5 pour tout autre genre).
+ *    CF-FINALISATION E7-0 (correction 11 de la relecture de la conception de T7, écart E10) : le descripteur jugé est celui
+ *    de la **voie** choisie par la connexion (`remote.source.variant`, `descriptorForSource` : voie absente, inconnue ou
+ *    demandée à un connecteur à une voie → refus) ; blocs `session` et `oauth` seulement d'un descripteur fourni avec
+ *    l'application ; voie à bloc `oauth` jamais en http (même avec l'accord explicite) ; l'authentification rangée est
+ *    l'une de celles de la voie ; « aucune » refusée pour une voie à session ou OAuth ; `session-key` et `oauth2`, comme
+ *    `key-token`, ne valent que pour une source REST, et sont refusés tant que le moteur ne les traite pas
+ *    (`UNTREATED_SOURCE_AUTHS` : E7-1 pour `session-key`, E7-2 pour `oauth2`).
  *
  * Les valeurs sont lues telles que rangées (JSON de la base, jamais validé à la lecture) : la règle ne suppose aucune
  * forme et refuse tout ce qu'elle ne reconnaît pas.
@@ -31,6 +38,7 @@ import { SOURCE_REMOTE_KINDS, type ConnectorKind } from '../../../core/contracts
 import { AUTH_LABELS } from '../../../core/connectors/auth-labels';
 import { connectorActivatable } from '../../../core/connectors/catalog';
 import { sourceValuesProblem } from '../../../core/connectors/descriptor';
+import { descriptorForSource, type AnySourceDescriptor } from '../../../core/connectors/descriptor-variants';
 import type { AvailableDescriptor } from './descriptor-source';
 import { sourceOf } from './sources/index';
 
@@ -38,6 +46,14 @@ import { sourceOf } from './sources/index';
 export const TREATED_REMOTE_KINDS: readonly string[] = ['webdav', 'caldav'];
 /** Valeurs de `spreadsheet.direction` traitées par cette version (règle 2) : `incoming` (CF1a) ; CF-W ajoutera `both`. */
 export const TREATED_SOURCE_DIRECTIONS: readonly string[] = ['incoming'];
+
+/** Authentifications d'une source REST seulement (jamais un fichier WebDAV ni un agenda CalDAV). */
+export const SOURCE_ONLY_AUTHS: readonly string[] = ['key-token', 'session-key', 'oauth2'];
+/**
+ * Authentifications du contrat que le moteur ne traite pas encore (E7-0) : refusées avant toute requête. E7-1 retire
+ * `session-key` (voie à session), E7-2 retire `oauth2` (voie OAuth), chacune avec son moteur et ses essais.
+ */
+export const UNTREATED_SOURCE_AUTHS: readonly string[] = ['session-key', 'oauth2'];
 
 /** Règle 1 : genre réseau traité par la version (fichier WebDAV, agenda CalDAV, ou source dont le module est traité). */
 export function treatedRemoteKind(kind: string): boolean {
@@ -108,10 +124,10 @@ export function usageProblem(kind: ConnectorKind | string, remote: unknown, conf
   if (remoteKind === 'rest' && !hasSource) return `Une source REST désigne son descripteur : connexion inutilisable. ${NOTHING_DONE}`;
   if (remoteKind !== 'rest' && hasSource) return `Seule une source REST désigne un descripteur : connexion inutilisable. ${NOTHING_DONE}`;
 
-  // « Clé et jeton » (CONN-JT2) : seulement pour une source REST ; l'en-tête composé de deux secrets ne part jamais vers un
-  // serveur de fichiers ni un agenda.
-  if (net && net.auth === 'key-token' && remoteKind !== 'rest') {
-    return `L’authentification ${authName('key-token')} ne vaut que pour une source REST dont le connecteur l’offre : connexion inutilisable. ${NOTHING_DONE}`;
+  // « Clé et jeton » (CONN-JT2), « clé d'accès personnelle » et « connexion par la page de l'outil » (E7-0) : seulement
+  // pour une source REST ; ces secrets ne partent jamais vers un serveur de fichiers ni un agenda.
+  if (net && typeof net.auth === 'string' && SOURCE_ONLY_AUTHS.includes(net.auth) && remoteKind !== 'rest') {
+    return `L’authentification ${authName(net.auth)} ne vaut que pour une source REST dont le connecteur l’offre : connexion inutilisable. ${NOTHING_DONE}`;
   }
 
   // 5. Entrée de catalogue de la connexion : absente ou non activable → refus.
@@ -128,14 +144,32 @@ export function usageProblem(kind: ConnectorKind | string, remote: unknown, conf
     const descriptor = (net!.source as Record<string, unknown>).descriptor as string;
     const available = ctx.descriptorOf?.(descriptor) ?? null;
     if (!available) return `Le descripteur « ${descriptor} » n’est pas disponible dans cette version : connexion inutilisable. ${NOTHING_DONE}`;
+    // E7-0 (écart E10) : descripteur de la voie choisie (plat : tel quel). Le type d'`AvailableDescriptor` reste plat
+    // jusqu'à E7-1 ; la forme est reconnue ici sans rien supposer.
+    const resolved = descriptorForSource(available.descriptor as AnySourceDescriptor, net!.source, available.origin);
+    if (resolved.problem !== null) return resolved.problem;
+    const d = resolved.descriptor;
+    // Correction 13 (seconde défense) : blocs d'accès seulement d'un descripteur fourni avec l'application.
+    if ((d.session || d.oauth) && available.origin !== 'fourni') return `Ce connecteur ouvre une session ou une connexion par la page de l’outil : réservé aux connecteurs fournis avec l’application. Connexion inutilisable. ${NOTHING_DONE}`;
+    // Correction 2 : OAuth jamais en http, même avec l'accord explicite d'une liaison non chiffrée.
+    if (d.oauth && !(typeof net!.url === 'string' && /^https:\/\//i.test(net!.url.trim()))) {
+      return `La connexion par la page de l’outil n’est faite qu’en https : saisissez l’adresse en https://. Connexion inutilisable. ${NOTHING_DONE}`;
+    }
     // D-JT-3 (CONN-JT2) : l'authentification rangée est l'une de celles du descripteur (le formulaire n'offre qu'elles ; un
-    // appel direct ou une forme rangée ne le contourne pas). « Aucune » reste admise : aucun secret ne part, et des
-    // connexions sans authentification existent (essais du coffre de CF-Ta) ; point ouvert à la fiche CONN-JT2.
-    const offered: readonly string[] = available.descriptor.auth;
+    // appel direct ou une forme rangée ne le contourne pas). « Aucune » reste admise pour un descripteur sans bloc d'accès :
+    // aucun secret ne part, et des connexions sans authentification existent (essais du coffre de CF-Ta) ; point ouvert à
+    // la fiche CONN-JT2. E7-0 (correction 11) : « aucune » refusée pour une voie à session ou OAuth.
+    const offered: readonly string[] = d.auth;
+    if (net!.auth === 'none' && (d.session || d.oauth)) {
+      return `L’authentification ${authName('none')} ne vaut pas pour ce connecteur : il demande ${offered.map(authName).join(', ')}. Connexion inutilisable. ${NOTHING_DONE}`;
+    }
     if (net!.auth !== 'none' && (typeof net!.auth !== 'string' || !offered.includes(net!.auth))) {
       return `L’authentification ${authName(net!.auth)} n’est pas offerte par ce connecteur (offerte : ${offered.map(authName).join(', ')}) : connexion inutilisable. ${NOTHING_DONE}`;
     }
-    const problem = sourceValuesProblem(available.descriptor, net!.source);
+    if (typeof net!.auth === 'string' && UNTREATED_SOURCE_AUTHS.includes(net!.auth)) {
+      return `L’authentification ${authName(net!.auth)} n’est pas encore traitée par cette version : rien ne part vers l’outil. Connexion inutilisable. ${NOTHING_DONE}`;
+    }
+    const problem = sourceValuesProblem(d, net!.source);
     if (problem) return problem;
   }
   return null;

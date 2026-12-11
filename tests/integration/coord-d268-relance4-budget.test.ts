@@ -26,6 +26,7 @@ import { docxAdapter } from '../../src/backend/modules/documents/docx';
 import { pptxAdapter } from '../../src/backend/modules/documents/pptx';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { fakePrinter } from '../helpers/print';
+import { AUTHOR_PARTIAL_SCOPE } from '../../src/core/reports/report-values';
 
 const WS = { kind: 'workspace' } as const;
 const TODAY = '2026-06-01';
@@ -130,7 +131,9 @@ describe('m6 — totaux d’un point créé par un lecteur partiel : dits « lig
     expect(created.budget).toEqual({ currency: '€', planned: 2000, committed: 500, actual: 100 });
     await w.app.call('access.selectAccount', { accountId: w.admin!.id });
     const gaps = (await w.app.call('report.latest', { projectId: w.projectId, sections }))!.context.gaps!;
-    expect(gaps).toHaveLength(1);
+    // MANDAT-AUTONOMIE l3-1 (relecture R1 ; ajusté par la coordination, CH-329) : un point d'auteur partiel porte aussi la mention
+    // de portée limitée après la ligne du budget.
+    expect(gaps).toEqual([expect.any(String), AUTHOR_PARTIAL_SCOPE]);
     expect(gaps[0]).toMatch(/^Budget au 01\/06\/2026 \(lignes que lisait l’auteur du point\) : prévu 2\s000 €, commandé 500 €, payé 100 €$/);
     for (const text of await exportsOf(w, created.id, 'partiel')) expect(text).toContain(MENTION);
   }, 60_000);

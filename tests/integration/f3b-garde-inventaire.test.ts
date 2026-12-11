@@ -68,7 +68,7 @@ const MODULE_DIR: Record<string, string> = {
 };
 const BY_SERVICE: Record<string, string[]> = {
   core: ['projects.archive', 'projects.unarchive', 'baselines.capture', 'baselines.apply', 'phases.decide', 'phases.plan', 'phases.assignRole', 'items.transition', 'items.reorder', 'links.delete', 'proposals.accept', 'proposals.reject'],
-  meetings: ['meetings.schedule', 'meetings.setMeetingType', 'meetings.updateNotes', 'meetings.updateAgendaPoint', 'meetings.moveAgendaPoint', 'meetings.removeAgendaPoint', 'meetings.addParticipant', 'meetings.updateParticipant', 'meetings.removeParticipant', 'meetings.addAttachment', 'meetings.removeAttachment', 'meetings.createProposal', 'meetings.acceptProposal', 'meetings.rejectProposal', 'meetings.generateMinutes', 'meetings.saveMinutesDraft', 'meetings.publishMinutes'],
+  meetings: ['meetings.schedule', 'meetings.setAccess', 'meetings.setMeetingType', 'meetings.updateNotes', 'meetings.updateAgendaPoint', 'meetings.moveAgendaPoint', 'meetings.removeAgendaPoint', 'meetings.addParticipant', 'meetings.updateParticipant', 'meetings.removeParticipant', 'meetings.addAttachment', 'meetings.removeAttachment', 'meetings.createProposal', 'meetings.acceptProposal', 'meetings.rejectProposal', 'meetings.generateMinutes', 'meetings.saveMinutesDraft', 'meetings.publishMinutes'],
   documents: ['documents.generate', 'documents.importFile', 'documents.importVersion', 'documents.setArchived', 'documents.applyDivergence', 'documents.addFromLibrary', 'documents.copyTemplate', 'documents.associateTemplate', 'documents.dissociateTemplate', 'documents.setDeliverableTemplate', 'documents.recordCreation', 'documents.recordVersion'],
   imports: ['imports.execute', 'imports.apply', 'imports.revert', 'imports.recordDocuments', 'imports.mappings.save', 'imports.mappings.delete'],
   connectors: ['connectors.apply', 'connectors.run', 'connectors.mailPropose', 'connectors.mailSend'],
@@ -76,7 +76,7 @@ const BY_SERVICE: Record<string, string[]> = {
   recordings: ['recordings.extractActions'],
   communications: ['communications.copyStandard', 'communications.update', 'communications.archive'],
   checklist: ['checklist.toggle', 'checklist.rename', 'checklist.remove', 'checklist.move', 'checklist.renameList', 'checklist.removeList', 'checklist.moveList', 'checklist.setDetails', 'checklist.markConverted'],
-  board: ['board.createColumns', 'board.updateColumn', 'board.removeColumn', 'board.placeCard', 'board.setDisplay', 'board.resetDisplay', 'board.setLimit', 'board.setDone', 'board.archiveCards', 'board.restoreCards', 'board.archiveColumn', 'board.restoreColumn', 'board.archiveColumnCards', 'board.setIntakeColumn', 'board.moveAllCards', 'board.moveCards', 'board.sortColumn', 'board.copyColumn', 'board.saveTemplate', 'board.archiveTemplate', 'board.restoreTemplate'],
+  board: ['board.createColumns', 'board.updateColumn', 'board.removeColumn', 'board.placeCard', 'board.setDisplay', 'board.resetDisplay', 'board.setLimit', 'board.setDone', 'board.archiveCards', 'board.restoreCards', 'board.archiveColumn', 'board.restoreColumn', 'board.archiveColumnCards', 'board.setIntakeColumn', 'board.moveAllCards', 'board.moveCards', 'board.sortColumn', 'board.copyColumn', 'board.saveTemplate', 'board.archiveTemplate', 'board.restoreTemplate', 'board.setStatusChoice'],
   label: ['label.update', 'label.remove', 'label.attach', 'label.detach', 'label.setOnCards'],
   comment: ['comment.edit', 'comment.remove'],
   cardfile: ['cardfile.add', 'cardfile.remove'],
@@ -95,7 +95,7 @@ BY_SERVICE.survey = ['survey.create', 'survey.update', 'survey.copy', 'survey.op
 
 // SCHEMAS (ajout seul) : créer un schéma et en enregistrer une version — le service (`documents/service.ts`, `createDiagram` et
 // `saveDiagramVersion`) passe par `assertWritable` / `assertDocWritable` avant toute écriture, comme `importFile` et `importVersion`.
-BY_SERVICE.documents!.push('documents.createDiagram', 'documents.saveDiagramVersion');
+BY_SERVICE.documents!.push('documents.createDiagram', 'documents.saveDiagramVersion', 'documents.saveNativeVersion');
 
 // BAO-7 (2026-11-19, D-259, ajout seul) : points d'avancement — le service (`reports/service.ts`) passe par `assertWritable` avant
 // toute écriture (création, rejeu `report.record`, mise à jour de la météo, suppression).

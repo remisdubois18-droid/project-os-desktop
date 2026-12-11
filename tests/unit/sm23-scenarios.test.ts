@@ -7,11 +7,13 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { deliverableStatuses, meetingStatuses, resolveRules } from '../../src/core/domain/obligations';
 import { interpretMethod } from '../../src/core/domain/method-reader';
 import { phasesMethod, simpleMethod_1_6_0 } from '../../src/core/methods/builtin';
+import { etapes_2_2_0 } from '../../src/core/methods/library/etapes-2.2.0';
 import {
   compareScenarios,
   defaultAnswers,
   evaluateScenario,
   newScenario,
+  scenarioIndicators,
   scenarioFirst,
   scenarioMaterial,
   scenarioQuestions,
@@ -100,7 +102,8 @@ describe('étapes, points, documents, réunions, obligations, blocages', () => {
   it('la clôture du projet est une dernière rubrique : son point de validation est un blocage', () => {
     const fin = o.steps.at(-1)!;
     expect(fin).toMatchObject({ key: null, label: 'Clôture du projet' });
-    expect(fin.points).toEqual([{ key: 'fin_projet', label: 'Clôture du projet', kind: 'closure', presence: 'required', addedByRule: false }]);
+    // Tranche l3-2 (L3.5-b) : chaque point porte aussi le rôle qui décide (`null` : la méthode n'en précise aucun).
+    expect(fin.points).toEqual([{ key: 'fin_projet', label: 'Clôture du projet', kind: 'closure', presence: 'required', addedByRule: false, decider: null }]);
     expect(fin.blockers).toEqual(['Valider « Clôture du projet ».']);
   });
   it('rien n’est dit bloquant pour un facultatif', () => {
@@ -265,5 +268,142 @@ describe('critère (1) — durée', () => {
     const ms = performance.now() - t0;
     expect(diff.length).toBeGreaterThan(0);
     expect(ms).toBeLessThan(100);
+  });
+});
+
+describe('tranche l3-2 (L3.5-b) — le rôle qui décide de chaque point, lu dans la méthode', () => {
+  const avecRoles = (): Souple => {
+    const d: Souple = atelier('user.roles_l32');
+    d.projectRoles = [
+      { key: 'sponsor', label: 'Commanditaire' },
+      { key: 'referent', label: 'Référent technique' },
+    ];
+    d.phases.find((p: Souple) => p.key === 'etude').exit.deciderRole = 'sponsor';
+    d.phases.find((p: Souple) => p.key === 'etude').points.find((p: Souple) => p.id === 'pt_suivi').deciderRole = 'referent';
+    d.closure.deciderRole = 'sponsor';
+    return d;
+  };
+  it('sortie d’étape, point d’étape et clôture : le libellé du rôle de projet', () => {
+    const o = evaluateScenario(avecRoles(), S1);
+    const pts = o.steps.flatMap((s) => s.points);
+    expect(pts.find((p) => p.key === 'sortie_etude')?.decider).toEqual({ roleKey: 'sponsor', label: 'Commanditaire' });
+    expect(pts.find((p) => p.key === 'pt_suivi')?.decider).toEqual({ roleKey: 'referent', label: 'Référent technique' });
+    expect(pts.find((p) => p.key === 'fin_projet')?.decider).toEqual({ roleKey: 'sponsor', label: 'Commanditaire' });
+    // Aucun rôle sur la sortie de la réalisation : rien n'est inventé.
+    expect(pts.find((p) => p.key === 'sortie_real')?.decider).toBeNull();
+  });
+  it('un rôle cité mais absent de la liste des rôles : la clé est gardée, le libellé est nul (l’écran le dit sans montrer la clé)', () => {
+    const d = avecRoles();
+    d.projectRoles = [];
+    const pts = evaluateScenario(d, S1).steps.flatMap((s) => s.points);
+    expect(pts.find((p) => p.key === 'sortie_etude')?.decider).toEqual({ roleKey: 'sponsor', label: null });
+  });
+  it('un point présent d’un seul côté porte son décideur dans l’écart ; un document n’en a pas', () => {
+    const d = avecRoles();
+    d.phases.find((p: Souple) => p.key === 'etude').points.find((p: Souple) => p.id === 'pt_revue').deciderRole = 'referent';
+    d.conditionalRules.push({ id: 'regle_revue', label: 'Revue si données personnelles', when: { op: 'eq', field: 'donnees_perso', value: 'oui' }, then: [{ do: 'include', target: { kind: 'point', id: 'pt_revue' } }] });
+    const diff = compareScenarios(evaluateScenario(d, S1), evaluateScenario(d, S2));
+    expect(diff.find((x) => x.key === 'pt_revue')?.decider).toEqual({ roleKey: 'referent', label: 'Référent technique' });
+    expect(diff.find((x) => x.kind === 'document')?.decider).toBeUndefined();
+  });
+  it('méthode sans rôle de projet : aucun décideur, comportement d’avant pour tout le reste', () => {
+    const o = evaluateScenario(atelier(), S1);
+    expect(o.steps.flatMap((s) => s.points).every((p) => p.decider === null)).toBe(true);
+  });
+});
+
+describe('tranche l3-2 (L3.5-c) — indicateurs calculables : la règle du portefeuille, jamais recopiée', () => {
+  it('méthode sans échéance : « En retard » non applicable avec la raison du portefeuille ; l’encart composé porte la même raison (l’écran dit qu’il restera vide ou à 0, relecture R2)', () => {
+    const d: Souple = atelier('user.sans_echeance_l32');
+    for (const t of d.objectTypes) if (t.roles) delete t.roles.due;
+    d.dashboard = { cards: [{ kind: 'builtin', key: 'retards' }, { kind: 'builtin', key: 'activite' }] };
+    const ind = scenarioIndicators(d as MethodDefinition, S1);
+    expect(ind.indicators.find((i) => i.key === 'overdue')).toEqual({ key: 'overdue', calculable: false, reason: 'Sans objet : la méthode ne donne pas d’échéance à ses éléments.' });
+    expect(ind.composedByMethod).toBe(true);
+    expect(ind.dashboard).toEqual([
+      { label: 'En retard', indicator: 'overdue', calculable: false, reason: 'Sans objet : la méthode ne donne pas d’échéance à ses éléments.' },
+      { label: 'Dernières modifications', indicator: null, calculable: true, reason: null },
+    ]);
+  });
+  it('méthode sans étape : « Étape en cours » non applicable', () => {
+    const ind = scenarioIndicators(simpleMethod_1_6_0, {});
+    expect(ind.indicators.find((i) => i.key === 'phase')).toMatchObject({ calculable: false, reason: 'Sans objet : la méthode n’a pas d’étapes.' });
+  });
+  it('un projet neuf n’a aucune donnée : sans sorte « document », l’encart « Documents à examiner » n’est pas proposé', () => {
+    const d: Souple = atelier('user.sans_document_l32');
+    d.objectTypes = d.objectTypes.filter((t: Souple) => !t.traits.includes('document'));
+    expect(scenarioIndicators(d as MethodDefinition, S1).dashboard.map((c) => c.label)).not.toContain('Documents à examiner');
+    expect(scenarioIndicators(atelier(), S1).dashboard.map((c) => c.label)).toContain('Documents à examiner');
+  });
+  // Relecture R1 : la table d'affichage encart → indicateur (`CARD_INDICATOR`) est épinglée entrée par entrée, et chaque entrée
+  // l'est aussi par un cas où son indicateur est « non applicable » (une entrée retirée ou mal associée rougit l'essai).
+  const tous: Souple = [
+    { kind: 'builtin', key: 'avancement' },
+    { kind: 'builtin', key: 'retards' },
+    { kind: 'builtin', key: 'blocages' },
+    { kind: 'builtin', key: 'decisions' },
+    { kind: 'builtin', key: 'prochain-jalon' },
+    { kind: 'module', key: 'risks' },
+    { kind: 'module', key: 'finance' },
+    { kind: 'builtin', key: 'activite' },
+  ];
+  it('chaque encart qui a un pendant au portefeuille est associé au bon indicateur ; méthode qui les permet tous : tout est calculable', () => {
+    const d: Souple = structuredClone(etapes_2_2_0);
+    d.dashboard = { cards: tous };
+    const ind = scenarioIndicators(d as MethodDefinition, {});
+    expect(ind.dashboard.map((c) => [c.label, c.indicator, c.calculable])).toEqual([
+      ['Avancement', 'progress', true],
+      ['En retard', 'overdue', true],
+      ['Blocages', 'blocked', true],
+      ['Décisions attendues', 'pendingDecisions', true],
+      ['Prochain jalon', 'nextMilestone', true],
+      ['Risques principaux', 'risks', true],
+      ['Budget', 'budget', true],
+      ['Dernières modifications', null, true],
+    ]);
+  });
+  it('méthode sans type de décision mais avec un état « bloqué » : « Blocages » calculable, « Décisions attendues » non applicable', () => {
+    const d: Souple = atelier('user.sans_decision_l32');
+    d.objectTypes = d.objectTypes.filter((t: Souple) => !t.traits.includes('decision'));
+    d.dashboard = { cards: [{ kind: 'builtin', key: 'blocages' }, { kind: 'builtin', key: 'decisions' }] };
+    expect(scenarioIndicators(d as MethodDefinition, S1).dashboard).toEqual([
+      { label: 'Blocages', indicator: 'blocked', calculable: true, reason: null },
+      { label: 'Décisions attendues', indicator: 'pendingDecisions', calculable: false, reason: 'Sans objet : la méthode n’a pas de type de décision.' },
+    ]);
+  });
+  it('méthode sans étape ni type jalon : « Prochain jalon » non applicable (et l’encart le dit)', () => {
+    const d: Souple = structuredClone(simpleMethod_1_6_0);
+    d.key = 'user.sans_jalon_l32';
+    d.objectTypes = d.objectTypes.filter((t: Souple) => !t.traits.includes('milestone'));
+    d.dashboard = { cards: [{ kind: 'builtin', key: 'prochain-jalon' }, { kind: 'builtin', key: 'avancement' }] };
+    const ind = scenarioIndicators(d as MethodDefinition, {});
+    expect(d.phases).toEqual([]);
+    expect(ind.dashboard).toEqual([
+      { label: 'Prochain jalon', indicator: 'nextMilestone', calculable: false, reason: 'Sans objet : la méthode n’a pas de jalons.' },
+      { label: 'Avancement', indicator: 'progress', calculable: true, reason: null },
+    ]);
+  });
+  it('encart « Risques » composé alors que la configuration des risques est invalide : non applicable, raison du portefeuille', () => {
+    const d: Souple = atelier('user.risques_invalides_l32');
+    d.modules = { ...(d.modules ?? {}), risks: { types: 'invalide' } };
+    d.dashboard = { cards: [{ kind: 'module', key: 'risks' }, { kind: 'module', key: 'finance' }] };
+    expect(scenarioIndicators(d as MethodDefinition, S1).dashboard).toEqual([
+      { label: 'Risques principaux', indicator: 'risks', calculable: false, reason: 'La configuration des risques de la méthode est invalide.' },
+      { label: 'Budget', indicator: 'budget', calculable: false, reason: 'La méthode du projet ne configure pas de budget.' },
+    ]);
+  });
+  it('méthode sans élément à suivre : « Avancement » non applicable', () => {
+    const d: Souple = atelier('user.sans_travail_l32');
+    for (const t of d.objectTypes) delete t.workflow;
+    d.dashboard = { cards: [{ kind: 'builtin', key: 'avancement' }] };
+    expect(scenarioIndicators(d as MethodDefinition, S1).dashboard).toEqual([
+      { label: 'Avancement', indicator: 'progress', calculable: false, reason: 'Sans objet : la méthode n’a pas d’éléments à suivre (hors risques et lignes budgétaires).' },
+    ]);
+  });
+  it('la définition n’est pas touchée', () => {
+    const def = atelier();
+    const avant = JSON.stringify(def);
+    scenarioIndicators(def, S2);
+    expect(JSON.stringify(def)).toBe(avant);
   });
 });

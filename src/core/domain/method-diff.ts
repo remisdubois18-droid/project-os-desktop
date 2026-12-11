@@ -14,6 +14,10 @@
  */
 import type { FieldDef, MethodDefinition, PhaseCheck } from '../contracts/method';
 import { jsonEqual } from './canonical';
+import { EVIDENCE_LABELS, evidenceOf } from './obligations';
+
+/** Option des réserves d'un visa (j2b, D-291 Q14), dite dans la comparaison : « accepté » (défaut, membre absent) ou « exclu ». */
+const RESERVES_WORDS = { accepted: 'accepté', excluded: 'exclu' } as const;
 
 export type ChangeKind = 'step' | 'type' | 'field' | 'state' | 'role' | 'view' | 'category' | 'document' | 'meeting' | 'rule' | 'point' | 'setting';
 export type ChangeType = 'added' | 'removed' | 'modified' | 'renamed';
@@ -217,6 +221,18 @@ export function diffMethods(before: MethodDefinition, after: MethodDefinition): 
       if (a.typeKey !== b.typeKey) d.push(`type d’élément : ${nb.type(a.typeKey)} → ${na.type(b.typeKey)}`);
       if ((a.appliesByDefault ?? true) !== (b.appliesByDefault ?? true)) d.push(DEFAULT[String(b.appliesByDefault ?? true) as 'true' | 'false']);
       if ((a.description ?? '') !== (b.description ?? '')) d.push('description modifiée');
+      // Mandat D-288, tranche j2 (L2.4) : la preuve exigée au jalon fait partie de la comparaison des versions (passage de la coordination).
+      if (!same(a.evidence ?? null, b.evidence ?? null)) {
+        const level = (x: typeof a) => EVIDENCE_LABELS[x.evidence?.level ?? 'state'];
+        // Mandat D-288, tranche v4-suites (B, passage j2b P2) : seule l'option des réserves (absente = acceptées) change : dite en mots.
+        const reserves = (x: typeof a) => evidenceOf(x).reserves ?? 'accepted';
+        const withoutReserves = (x: typeof a) => (x.evidence ? { ...x.evidence, reserves: undefined } : null);
+        // `accepted` écrit et membre absent disent la même chose : aucune différence (relecture de v4-suites).
+        const sameRest = same(withoutReserves(a), withoutReserves(b));
+        if (level(a) !== level(b)) d.push(`preuve exigée : ${level(a)} → ${level(b)}`);
+        else if (!sameRest) d.push('preuve exigée modifiée');
+        else if (reserves(a) !== reserves(b)) d.push(`visa avec réserves : ${RESERVES_WORDS[reserves(a)]} → ${RESERVES_WORDS[reserves(b)]}`);
+      }
       return d;
     },
   );
@@ -263,6 +279,10 @@ export function diffMethods(before: MethodDefinition, after: MethodDefinition): 
     /** Libellé de repli (aucun libellé écrit) : il suit l'étape et ne compte pas comme un renommage du point. */
     fallback: boolean;
     decider: string | undefined;
+    /** Approbation (mandat D-288, EXT-A-4) : absente = `indicative`. */
+    approval: string;
+    /** Rôles délégataires prévus (EXT-A-7), dans l'ordre de la méthode. */
+    delegates: readonly string[];
     level: string;
     derogable: boolean;
     description: string;
@@ -271,8 +291,28 @@ export function diffMethods(before: MethodDefinition, after: MethodDefinition): 
   }
   const points = (d: MethodDefinition): P[] => {
     const out: P[] = [];
-    const add = (id: string, label: string, step: string, stepKey: string, m: { label?: string; deciderRole?: string; level?: string; derogable?: boolean; description?: string; appliesByDefault?: boolean; checks: readonly PhaseCheck[] }) =>
-      out.push({ id, label, step, stepKey, fallback: m.label === undefined, decider: m.deciderRole, level: m.level ?? 'required', derogable: m.derogable === true, description: m.description ?? '', byDefault: m.appliesByDefault ?? true, checks: m.checks });
+    const add = (
+      id: string,
+      label: string,
+      step: string,
+      stepKey: string,
+      m: { label?: string; deciderRole?: string; approval?: string; delegateRoles?: readonly string[]; level?: string; derogable?: boolean; description?: string; appliesByDefault?: boolean; checks: readonly PhaseCheck[] },
+    ) =>
+      out.push({
+        id,
+        label,
+        step,
+        stepKey,
+        fallback: m.label === undefined,
+        decider: m.deciderRole,
+        approval: m.approval ?? 'indicative',
+        delegates: m.delegateRoles ?? [],
+        level: m.level ?? 'required',
+        derogable: m.derogable === true,
+        description: m.description ?? '',
+        byDefault: m.appliesByDefault ?? true,
+        checks: m.checks,
+      });
     for (const p of d.phases) {
       if (p.exit) add(`exit:${p.key}`, p.exit.label ?? `Sortie de l’étape ${q(p.label)}`, p.label, p.key, p.exit);
       for (const x of p.points ?? []) add(`pt:${x.id}`, x.label, p.label, p.key, x);
@@ -296,6 +336,11 @@ export function diffMethods(before: MethodDefinition, after: MethodDefinition): 
     if (a.byDefault !== b.byDefault) d.push(DEFAULT[String(b.byDefault) as 'true' | 'false']);
     if (a.description !== b.description) d.push('description modifiée');
     if (a.decider !== b.decider) d.push(`rôle qui décide : ${nb.role(a.decider)} → ${na.role(b.decider)}`);
+    if (a.approval !== b.approval) d.push(`approbation : ${APPROVAL[a.approval] ?? a.approval} → ${APPROVAL[b.approval] ?? b.approval}`);
+    if (!same(a.delegates, b.delegates)) {
+      const list = (keys: readonly string[], n: typeof na) => (keys.length > 0 ? keys.map((k) => n.role(k)).join(', ') : 'aucun');
+      d.push(`délégataires prévus : ${list(a.delegates, nb)} → ${list(b.delegates, na)}`);
+    }
     const k = checkDetails(a.checks, b.checks);
     if (k.length > 0) checksByPosition = true;
     d.push(...k);
@@ -328,6 +373,7 @@ export function diffMethods(before: MethodDefinition, after: MethodDefinition): 
 const OBLIGATION = { required: 'obligatoire', optional: 'facultatif' } as const;
 const LEVEL: Record<string, string> = { required: 'obligatoire', info: 'pour information' };
 const DEFAULT = { true: 'ajouté d’office', false: 'ajouté seulement par une règle de la méthode' } as const;
+const APPROVAL: Record<string, string> = { indicative: 'rôle indicatif', reserved: 'réservée au rôle décideur' };
 const days = (n: number | undefined): string => (n === undefined ? 'aucune' : `${n} ${n > 1 ? 'jours' : 'jour'}`);
 
 /** Prérequis comparés par position et par contenu : un prérequis déplacé compte comme modifié (limite dite à l'écran). */

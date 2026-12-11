@@ -137,6 +137,15 @@ function Capacities({ card, projectId, projectName }: { card: ResourceCard; proj
         </dd>
         <dt>Jours de travail</dt>
         <dd data-resources="jours">{row?.days ? workloadDaysLabel(row.days) : 'dits dans l’onglet « Charge » dès que la personne porte un élément du projet'}</dd>
+        {/* Mandat D-288, tranche l4-1b (EXT-C-a) : reste en retard de la personne dans ce projet (`late`, rendu par le serveur), à part de sa capacité. */}
+        <dt>Reste en retard dans « {projectName} »</dt>
+        <dd data-resources="reste-retard">
+          {!w || !w.configured
+            ? 'non lu'
+            : row?.late
+              ? `${formatAmount(row.late)} ${w.unit} à replanifier : sa fin est passée, ce reste est compté « non planifié » dans la charge de ce projet. Il s’arbitre dans l’onglet « Temps » du projet, section « À replanifier ».`
+              : 'aucun reste en retard dans ce projet'}
+        </dd>
       </dl>
       <p className="small muted" role="note" data-resources="capacite-appliquee">
         {CAPACITY_RULE}

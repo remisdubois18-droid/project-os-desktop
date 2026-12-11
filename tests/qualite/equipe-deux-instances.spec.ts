@@ -19,6 +19,7 @@ import { BOOT, api, apiRaw, createWorkspace, equipeDeuxPostes, launchAvecCoffre,
 import { ongletProjet } from '../e2e/helpers/onglets-projet';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { phasesMethod } from '../../src/core/methods/builtin';
+import { archiveInitiale } from '../e2e/helpers/archive-initiale';
 
 /** « Synchroniser maintenant » depuis l'écran du point ; rend le message affiché. */
 async function syncUi(page: Page): Promise<string> {
@@ -66,7 +67,7 @@ test('deux instances et un point réel : inscription, envoi, réception, concurr
 
     // 2. Point réel : état initial = sauvegarde de l'espace de A.
     const archive = join(pointDir, 'etat-initial.zip');
-    await api(pa, 'backup.create', { destination: archive });
+    await archiveInitiale(pa, archive);
     point = await startPoint(pointDir, archive);
 
     // 3. A s'inscrit avec le jeton de son compte (émis par le premier administrateur avec le jeton d'amorçage).

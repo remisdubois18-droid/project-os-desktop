@@ -23,7 +23,7 @@ export const FUNCTION_TOPICS: readonly FunctionTopic[] = [
     id: 'kanban',
     title: 'Le tableau Kanban d’un projet',
     entry: 'shell:projects',
-    text: 'Le tableau Kanban range les cartes d’un projet en colonnes que vous créez, nommez, déplacez et archivez comme vous voulez. C’est un outil facultatif : déplacer une carte ne change ni son statut ni l’avancement du projet. Pour changer le statut d’une carte, ouvrez-la. Dans le menu d’une colonne, vous pouvez la trier (les cartes sont vraiment rangées, et « Annuler » remet l’ordre d’avant), la replier, la copier ou ajouter une colonne à sa gauche ou à sa droite ; glissez son en-tête pour la déplacer, et une carte peut porter des listes à cocher.',
+    text: 'Le tableau Kanban range les cartes d’un projet en colonnes que vous créez, nommez, déplacez et archivez comme vous voulez. C’est un outil facultatif : déplacer une carte ne change ni son statut ni l’avancement du projet, sauf si le chef de projet a choisi, pour son projet, que le statut suit la colonne (question posée à la première ouverture d’un tableau à statuts, réponse modifiable avec « Changer… » sur la ligne du tableau). Pour changer le statut d’une carte, ouvrez-la ou, dans ce cas, déplacez-la dans la colonne de ce statut (une règle « carte arrivée dans une colonne » part alors comme pour un simple rangement). Dans le menu d’une colonne, vous pouvez la trier (les cartes sont vraiment rangées, et « Annuler » remet l’ordre d’avant), la replier, la copier ou ajouter une colonne à sa gauche ou à sa droite ; glissez son en-tête pour la déplacer, et une carte peut porter des listes à cocher.',
   },
   {
     id: 'retrouver-projet',

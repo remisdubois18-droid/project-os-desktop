@@ -12,7 +12,9 @@ Cas d’usage : UC-23 à UC-28. [Retour au sommaire](README.md)
 | Statut, versions, recherche, archivage — UC-27 | Vérifié sous Linux (e2e `documents.spec.ts`) |
 | Divergence entre document et données — UC-28 | Vérifié sous Linux pour DOCX, ODT, XLSX et ODS (e2e `documents.spec.ts`, `fin-d-divergence-formats.spec.ts`) ; présentation PowerPoint `.pptx` relue depuis FMT-PPTX (intégré sous Linux avec LibreOffice Impress, PowerPoint non essayé) ; `.odp` et `.pptm` : l’écran dit que les valeurs ne sont pas relues, pourquoi et quoi faire |
 | Documents, versions et fichiers partagés entre les postes d’une équipe — UC-42, UC-25, UC-27 (tranche DOC-1a) | **Intégré (Linux), deux postes simulés** (`tests/integration/documents-replication-deux-postes.test.ts`) ; **non prouvé** à deux instances réelles (tranche DOC-4) ni sous Windows. Les **modèles** et les **packs** ne sont pas encore partagés (DOC-2, DOC-3) |
-| Formats pris en charge | Écran « Formats pris en charge » vérifié sous Linux (e2e `formats.spec.ts`) ; la matrice `docs/formats/MATRICE.md` fait foi |
+| Compte rendu de réunion rempli avec un modèle de l’organisation (Word, ODT ; PDF si LibreOffice) — UC-32, UC-23, UC-25 (CR-MODELE, étape 2) | Intégré (Linux) : essais d’intégration `cr-modele-export` et e2e `cr-modele.spec.ts` ; **Word et LibreOffice réels non essayés** (fichiers relus par l’application) ; PDF vérifié seulement là où LibreOffice est installé |
+| Formats pris en charge | Écran « Formats pris en charge » vérifié sous Linux (e2e `formats.spec.ts`, `mandat-doc-e.spec.ts`, `mandat-doc-g-fichiers-recus.spec.ts`) : colonnes « Modifier dans Project OS » et « Diffuser » ; aucun écart bloquant depuis la tranche Doc-G ; la matrice `docs/formats/MATRICE.md` fait foi |
+| Présentation (.pptx) et classeur (.xlsx) reçus, modifiés dans Project OS — D-288, tranche Doc-G | Intégré (Linux) : essais `mandat-doc-g-edition`, `mandat-doc-g-pannes` et e2e `mandat-doc-g-fichiers-recus.spec.ts`, sur des fichiers fabriqués ; **PowerPoint et Excel réels non essayés** (recette Windows) |
 | Lecture bornée des fichiers lus (pièces, recherche) | Intégré (`STATUS.md`, UC-23 : limite MC16-R-1 levée) : toute coupure de lecture est annoncée dans l’aperçu des pièces et dans le texte rangé pour la recherche |
 | Export en XML de projet (MSPDI) d’un planning importé comme pièce | Intégré (`STATUS.md`, UC-23) ; planning coupé : refus expliqué, rien d’écrit ; **limite** (`.mpp`) : une perte non annoncée laisse l’export s’écrire, une perte annoncée le fait refuser |
 | Lecture du texte des fichiers Visio `.vsd` | `STATUS.md`, UC-23 (moment C MC22) : texte lu par conversion, LibreOffice Draw facultatif ; prouvé sur trois fichiers d’essai (essai ignoré sans LibreOffice complet) ; lecture des `.pub`, `.one` et `.mpp` binaires **non prouvée** faute d’échantillon |
@@ -45,6 +47,13 @@ Excel, PowerPoint, texte…) :
   avant d’être rangés (en `.docx`, `.xlsx`, `.pptx`) ; sans LibreOffice, l’ajout est refusé avec une explication et rien
   n’est créé. Ce parcours n’a été essayé qu’avec un convertisseur simulé (et un LibreOffice réel sur un fichier moderne
   renommé), jamais avec un vrai ancien fichier de Microsoft Office.
+- **Le fichier d’origine est gardé** (`.doc`, `.xls`, `.ppt`…) : la ligne de la version le dit (« Fichier d’origine gardé :
+  « cadrage.doc » ») et **Exporter l’original (.doc)…** le réécrit à l’identique, à l’octet, à l’emplacement choisi (jamais dans
+  l’espace ; l’extension doit rester celle de l’original). C’est vrai pour la version 1 comme pour une version importée ensuite
+  par **Importer une version…**. Si le fichier gardé a été altéré sur le disque, l’export est refusé et rien n’est écrit. Une
+  version ajoutée avant cette fonction n’a pas d’original gardé. Essayé avec des `.doc` écrits par LibreOffice, pas encore avec
+  des fichiers écrits par Word, Excel ou PowerPoint. Le fichier d’origine reste sur le poste qui l’a ajouté : il ne part pas
+  vers les autres postes d’une équipe.
 - Un fichier **programme ou script** (`.exe`, `.bat`, `.cmd`, `.ps1`, `.js`, `.lnk`, `.sh`, `.app`…) est **refusé à l’ajout**,
   par la fenêtre comme par l’assistant « Importer des documents… » et par l’interface de programmation : l’ouvrir le
   lancerait. Il n’est jamais ouvert non plus par l’application.
@@ -117,6 +126,26 @@ L’effet d’un catalogue plus récent sur la concordance à l’inscription d�
 5. Si le fichier contient du **contenu actif** (macros, modèle attaché externe, objets incorporés), il est signalé ;
    l’import demande une confirmation explicite. Project OS **n’exécute jamais les macros**.
 
+## Modèle de compte rendu de réunion
+
+Le compte rendu **publié** d’une réunion peut être rempli dans un modèle de l’organisation (par exemple « CR Mairie »).
+C’est un modèle **sans méthode** : il ne lit que la réunion et sa version publiée, **jamais un élément du projet**.
+
+1. Menu **Modèles de documents**, bloc **Modèles de compte rendu de réunion**, **Importer un modèle de compte rendu…** :
+   fichier Word (`.docx`) ou ODT (`.odt`) avec des champs `{{nom}}`. Les variantes à macros (`.docm`…) et les autres formats
+   sont refusés pour cet usage. **Ajouter le modèle neutre de compte rendu** donne un modèle prêt à adapter.
+2. Sur la fiche du modèle, **Utiliser comme modèle de compte rendu de réunion** (le modèle neutre est déjà reconnu), puis
+   reliez chaque champ à une donnée de la liste : référence, objet, date, statut et type de la réunion, champs de la
+   réunion (hors champs de type référence), participants, sections, version, date de publication, auteur et motif de la
+   version publiée, nom et code du projet. Toute autre donnée est refusée à la publication, et ces données sont refusées
+   dans les autres modèles.
+3. **Aperçu** : choisissez une réunion dont le compte rendu est publié ; le texte montre la dernière version publiée. Un
+   compte qui ne lit pas la réunion n’a pas d’aperçu (refus).
+4. **Publier la version** : c’est la dernière version **publiée** du modèle qui sert à l’export, jamais un brouillon.
+
+Le modèle est reconnu comme modèle de compte rendu **d’après ses correspondances** (rien n’est stocké de plus). Pour l’exporter,
+voir le chapitre 9, « Exporter un compte rendu publié ».
+
 ## Relier le modèle aux données
 
 Pour chaque champ à remplir, choisissez la **Donnée** correspondante (par exemple « Projet — Nom ») ; une liste
@@ -170,7 +199,7 @@ publication** de la méthode et dans l’écran de migration.
 
 ## Bibliothèque générique
 
-**Modèles de documents**, panneau **Modèles fournis (exemples modifiables)** : sept modèles neutres, sans
+**Modèles de documents**, panneau **Modèles fournis (exemples modifiables)** : dix modèles neutres, sans
 appartenance. **Aperçu**, puis **Ajouter à mes modèles** : la copie rejoint vos modèles, dans le champ **Afficher**
 de la liste à « Tous les modèles » ou « Sans méthode » (badge « Bibliothèque générique » qui rappelle son
 origine), sans méthode ; vous pouvez ensuite lui **Choisir la méthode**, la
@@ -179,7 +208,7 @@ origine), sans méthode ; vous pouvez ensuite lui **Choisir la méthode**, la
 *Paragraphe du chantier BAO-13 (UC-23, UC-24, UC-25) : intégré et vérifié sur le produit assemblé (Linux, vérification complète du 2026-11-20) ; Windows non vérifié
 (l’état fait foi dans `STATUS.md`).*
 
-Quatre de ces sept modèles sont des **livrables** : **Note de cadrage** (contexte, besoin et objectifs, périmètre,
+Sept de ces dix modèles sont des **livrables** ; quatre sont décrits ici : **Note de cadrage** (contexte, besoin et objectifs, périmètre,
 parties prenantes, contraintes et hypothèses, risques initiaux, jalons, moyens, décisions attendues, critères de
 réussite), **Fiche projet** (identité, responsable, dates, objectifs, budget envisagé, étape en cours, prochaines
 actions), **Procès-verbal de recette** et **Bilan de projet** (objectifs, livrables, écarts, décisions, risques,
@@ -192,6 +221,65 @@ décision** sont saisis par une personne (jamais préremplis) ; la préparation 
 l’onglet **Recette** (chantier BAO-14), qui ouvre la génération du procès-verbal depuis une campagne (guide 05). Aucune
 signature électronique. La version 2 du procès-verbal ajoute la liste « Réserves » de la campagne (emplacement
 `reserves_campagne` : référence, intitulé, statut) ; une copie déjà ajoutée garde sa version.
+
+*Paragraphe du mandat D-288, tranche Doc-B1 (L2.3-b, L2.3-c) : livré sur sa branche et vérifié sous Linux (essais
+unitaires et d’intégration ; à l’écran, le relevé de bout en bout, le procès-verbal de mise en production sans ses
+correspondances ni sa publication, non éprouvées à l’écran) ; pas encore intégré au produit assemblé ; Windows non vérifié.*
+
+Les deux autres livrables sont le **Relevé de décisions** (liste `decisions` : référence, intitulé, décideur, date,
+statut ; reliée aux décisions avec le filtre « Tous », elle reprend aussi les décisions prises ou abandonnées) et le
+**Procès-verbal de mise en production**, calqué sur celui de recette (fenêtre, mises en production et changements, retour
+arrière prévu, réserves, visas ; la décision « go » ou « no-go », sa date et les signataires sont saisis par une personne,
+jamais préremplis ni reliés par le nom). Chaque emplacement doit être relié avant de publier ; le type « Document » des
+méthodes fournies n’a pas de champ pour la décision, sa date, les signataires, la fenêtre, etc. : reliez-les à **À rédiger
+dans le document** (voir plus bas) ou ajoutez ces champs au type « Document » dans **Studio** (sur une copie de la
+méthode). Parmi les méthodes fournies, seule « Services et changements » a un type « Mise en production ».
+
+*Paragraphe du mandat D-288, tranche Doc-B2 (L2.3-a, L2.3-l) : livré sur sa branche et vérifié sous Linux ; pas encore
+intégré au produit assemblé ; Windows non vérifié.*
+
+Depuis le projet, onglet **Documents**, **Créer un livrable…** puis **Créer ce livrable** (note de cadrage, relevé de
+décisions, procès-verbal de mise en production) : la copie du modèle fourni est ajoutée à vos modèles si elle manque,
+associée au type Document, reliée **par le nom** (valeurs simples, puis liste et colonnes) sans jamais remplacer un lien déjà
+choisi, publiée, puis générée ; le document généré est sélectionné et **Modifier dans Project OS** permet de le compléter et
+d’enregistrer la version 2. Une copie déjà prête dans vos modèles est reprise telle quelle si ses liens valent pour la version de
+la méthode du projet ; sinon **Créer ce livrable** s’arrête, sans rien écrire, et dit quoi faire dans **Modèles de documents**.
+
+*Paragraphe du mandat D-288, tranche Doc-B3 (L2.3-a, L2.3-l) : livré sur sa branche et vérifié sous Linux ; pas encore
+intégré au produit assemblé ; Windows et Word réel non vérifiés.*
+
+**Dossier d'exploitation.** « Créer ce livrable » propose aussi le **dossier d'exploitation**, à remettre au support : service
+remis, contacts, exploitation courante, réserves suivies avec, sur la ligne de chaque réserve, l'action qui la lève, son
+responsable et son échéance, pièces à remettre. Une action que votre compte ne lit pas n'est pas reprise : la cellule reste vide
+et le document dit « Aucun élément « Action » relié à reprendre », sans rien dire des droits. Ce qui n'a pas de donnée dans le
+projet est « à rédiger ». Une fois le dossier complété et enregistré, remettez-le au support, puis inscrivez son accusé comme
+**visa reçu daté** sur la version remise : « Fiche et statut », encart « Visas », « Ouvrir un circuit de visa » avec la personne du
+support comme relecteur, puis « Inscrire le visa reçu de … », avec la date du visa reçu (jamais dans le futur) et sa source.
+
+*Paragraphe du mandat D-288, tranche x-e (EXT-E3) : intégré à la vague 9 et vérifié sous Linux ; Windows et Word réel non vérifiés.*
+
+Les trois livrables aboutissent sur les méthodes fournies. Un emplacement **sans aucune donnée de même nom** dans la méthode
+(les sections libres de la note de cadrage, la fenêtre ou le retour arrière du procès-verbal de mise en production, le
+responsable d’une méthode sans champ « chef de projet »…) est relié à **À rédiger dans le document** : il reste toujours
+vide à la génération, marqué au nom de sa section (« [Valeur absente : À rédiger — contexte] »), n’est jamais rempli par une
+donnée du projet et n’est jamais comparé aux données (aucun écart) ; le compte rendu de génération nomme les **sections à
+rédiger** à part des valeurs vraiment absentes ; la notification de **Générer** et le Journal du document les comptent aussi à
+part (« 2 valeurs absentes signalées, 13 sections à rédiger »). Une liste sans type de même nom devient un **Tableau à remplir dans le
+document** : les colonnes du modèle, sans aucune ligne (« Aucun élément »). Exception : la liste « réserves suivies » du
+procès-verbal de mise en production reprend les réserves suivies du projet (référence, intitulé, statut) quand la méthode a un
+type « Réserve » ; l’action qui lève chaque réserve, son responsable et son échéance n’y sont pas encore. La décision, sa date, les signataires et les
+réserves restent saisis par une personne : un champ du document s’il existe, sinon « à rédiger ». Après **Générer**, le
+document s’ouvre **d’office** dans Project OS (le même éditeur que **Modifier dans Project OS**) : cliquez **Modifier dans
+Project OS** en tête de cet éditeur (le bouton de même nom de la barre du document revient quand l’éditeur est fermé),
+rédigez, remplissez le tableau (**Ajouter une ligne**), puis **Enregistrer comme version 2** ; les exports DOCX et PDF
+et les commentaires de la page sont ceux de tout document. **Régénérer** repart du modèle : les sections rédigées ne sont
+pas reprises (elles restent dans la version enregistrée). Le geste s’arrête encore, en nommant les emplacements, **avant
+toute écriture**, quand une donnée de même nom existe mais ne peut pas être reprise seule (plusieurs données de ce nom, une
+saisie réservée à une personne qui n’est pas un champ du document, un tableau dont une colonne ne se relie pas), ou quand
+vous avez déjà associé et commencé à relier votre propre copie du modèle : elle n’est jamais complétée par le geste,
+reliez-la vous-même dans **Modèles de documents** (une copie associée sans aucun lien, comme celle d’un geste interrompu,
+est reprise et reliée par le geste) (la liste des données y propose aussi « À rédiger dans le document » et « Tableau à remplir dans
+le document »).
 
 *Paragraphe du chantier BAO-13, étape 2 (UC-22, UC-24, UC-25) : intégré et vérifié sur le produit assemblé (Linux, vérification complète du 2026-11-30) ;
 Windows non vérifié (l’état fait foi dans `STATUS.md`).*
@@ -235,6 +323,31 @@ formulaire. Le document reçoit une référence et une **version 1**. Une valeur
 
 ![Document généré](images/d02-document-genere.webp)
 
+## Modifier dans Project OS (document Word généré)
+
+Pour un document Word (.docx) écrit comme ceux de la bibliothèque (titre, intertitres, champs « libellé : valeur », paragraphes, tableaux), **Modifier dans Project OS** ouvre l’éditeur intégré : vous saisissez la décision, la date et les signataires (jamais préremplis), complétez les tableaux (**Ajouter une ligne**), écrivez des paragraphes avec gras, italique ou souligné, puis **Enregistrer comme version N** crée une nouvelle version DOCX sans remplacer les précédentes (un visa posé sur la version 1 reste sur la version 1) ; si une version plus récente est arrivée entre-temps, rien n’est écrit, votre brouillon reste à l’écran et vous pouvez **Voir la version N** puis **Enregistrer mon brouillon comme version N+1** ; de même si la copie de travail a été modifiée dans l’éditeur du poste pendant la saisie : cette modification est d’abord enregistrée comme version à part, puis votre brouillon s’enregistre après elle. Un passage que Project OS ne sait pas réécrire sans perte (image, style, police, couleur, signet, révision, commentaire, cellule fusionnée…) est montré « verrouillé » avec son motif et gardé tel quel ; la langue notée par Word (un texte en anglais, par exemple) n’empêche pas la modification : chaque passage la garde à l’enregistrement, et seul un paragraphe qui mélange deux langues reste verrouillé ; **Lire dans Project OS** relit n’importe quelle version, et **Exporter en DOCX…**, **Exporter en PDF…** (ou **PDF sans LibreOffice…** sur la ligne d’une version) écrivent une copie sans programme tiers — l’ouverture dans l’éditeur du poste reste proposée. Une section encore à rédiger s’appelle « Paragraphe N (à rédiger) » ; une valeur reliée aux données du projet s’appelle « Paragraphe N (valeur reliée) » et porte le badge « reliée à la donnée ».
+
+**Comparer et fusionner**, proposé avec ce refus, met votre brouillon et la version arrivée côte à côte, bloc par bloc (puis ligne par ligne et cellule par cellule dans un tableau) : ce qui n’a changé que d’un côté est repris, ce qui a changé des deux côtés est un conflit que vous tranchez vous-même (**Garder mon brouillon**, **Garder la version N**), et les passages verrouillés sont toujours gardés tels quels ; une fois chaque conflit tranché, **Enregistrer la fusion comme version N+1** crée une nouvelle version, sans toucher aux précédentes. Pour voir ce qu’apporte une version reçue et importée, **Comparer avec la version N-1** (en lecture d’une version) montre seulement ce qui diffère de la précédente, bloc par bloc et ligne par ligne dans un tableau, sans rien fusionner ni enregistrer.
+
+**Comparer ou fusionner deux versions** (page du document, sous la liste des versions, dès qu’un document Word a deux versions lisibles dans Project OS) : choisissez deux versions quelconques, consécutives ou non. **Comparer** montre, sans rien changer, ce qui diffère de la plus ancienne à la plus récente, bloc par bloc et ligne par ligne dans un tableau. **Fusionner ces deux versions…** les réunit à partir d’une **version commune** (par défaut celle qui précède la plus ancienne des deux ; vous pouvez en choisir une plus ancienne) : ce qu’une seule des deux versions a changé est repris, ce que les deux ont changé est un conflit que vous tranchez vous-même (**Garder la version A**, **Garder la version B**), et l’enregistrement reste grisé tant qu’un choix manque. Les passages que Project OS ne sait pas modifier (image, mise en forme particulière, révision) sont gardés tels quels ; si chacune des deux versions en ajoute, en change ou en retire un, la fusion n’est pas proposée et se fait dans l’éditeur du poste. **Enregistrer la fusion comme version N** crée une nouvelle version, notée « Fusion dans Project OS des versions A et B (version commune C) », avec le badge **Fusion des versions A et B** ; les versions existantes ne changent pas. Si une version arrive pendant la fusion, rien n’est enregistré : **Relire les versions** garde vos choix, et la fusion s’enregistre après la version arrivée, qui n’y est pas reprise et reste une version à part.
+
+**Document Word reçu annoté, en-tête et pied de page.** Un document Word annoté par un partenaire (commentaires de relecture, révisions suivies non acceptées) s’ouvre aussi par **Lire dans Project OS** ou **Modifier dans Project OS**, sans Word : la liste **Commentaires et révisions du fichier** donne pour chaque commentaire son auteur, sa date, le passage visé et son texte, et pour chaque révision sa nature (« Insertion », « Suppression », « Déplacement », « Mise en forme modifiée »), son auteur, sa date et le texte concerné. Sur la page du document, la section **Commentaires et révisions (version N)** donne la même liste pour la version montrée : **Lire les commentaires et révisions de la version N** la lit à la demande. Project OS ne les accepte, ne les refuse ni ne les retire : les passages qui en portent restent verrouillés, le disent, et sont gardés tels quels dans la version enregistrée ; traitez-les dans l’éditeur du poste. L’en-tête et le pied de page du document sont montrés en dessous (« [n° de page] », « [nombre de pages] ») et l’export PDF de Project OS (**Exporter en PDF…** dans l’éditeur, **PDF sans LibreOffice…** sur la ligne d’une version) les imprime sur chaque page, numéro de page compris — pour un document dont aucun passage n’est verrouillé et dont l’en-tête et le pied ne portent pas de révision, ce que l’écran dit d’avance (un fichier annoté n’est donc pas concerné) ; seuls l’en-tête et le pied « par défaut » de la dernière section sont repris, en texte, 5 lignes de 200 caractères au plus (« … » au-delà ; une image ou un logo d’en-tête n’est pas imprimé).
+
+## Modifier dans Project OS (présentation ou classeur reçu)
+
+Une présentation PowerPoint (.pptx) ou un classeur Excel (.xlsx) reçu d’un partenaire et importé se corrige aussi sans quitter Project OS : **Modifier dans Project OS** (en haut de la page du document) ou **Lire dans Project OS** (sur la ligne d’une version). Un bandeau dit d’abord, avant toute saisie, ce qui ne se modifie pas ici ou n’est pas gardé : la disposition n’est pas recalculée (un texte plus long peut déborder de sa zone), les marques de vérification orthographique des paragraphes réécrits sont retirées, le texte hérité du masque ne se modifie pas ; pour un classeur, les résultats des formules ne sont recalculés qu’à l’ouverture dans Excel ou LibreOffice Calc, les listes de validation ne sont pas contrôlées et les valeurs sont montrées sans leur format d’affichage (monnaie, séparateurs).
+
+Un diaporama diffusé depuis un point d’avancement se corrige ici comme une présentation reçue : titres, puces et cellules de tableau
+sont modifiables ; chaque enregistrement fait une nouvelle version, et l’édition rattachée au point reste celle qui a été diffusée. Les notes de l’orateur se corrigent ici, sous chaque diapositive ; le titre de chaque diapositive apparaît comme « Titre de la diapositive ».
+
+- **Présentation** : chaque diapositive (une diapositive masquée est signalée) montre son titre, ses paragraphes, les cellules de ses tableaux et les notes de l’orateur. Un paragraphe dont les passages n’ont pas tous la même mise en forme, un champ (numéro de diapositive, date) ou une cellule couverte par une fusion est montré « verrouillé » avec son motif et gardé tel quel ; masques, dispositions, thème, graphiques, SmartArt et images ne changent jamais.
+- **Ordre des diapositives** : en modification, chaque diapositive porte **Monter**, **Descendre**, **Dupliquer** et **Retirer**. La copie se place juste après son original, avec ses notes de l’orateur ; son texte se corrige après l’enregistrement. Une diapositive retirée est listée sous les autres et **Remettre (à la fin)** la reprend tant que rien n’est enregistré ; une présentation garde au moins une diapositive. Une diapositive qui porte une partie que Project OS ne sait pas recopier sans perte (graphique, SmartArt, vidéo ou son, média lié, contrôle, objet incorporé, commentaires, partie inconnue) est montrée « verrouillée pour la duplication » avec son motif : elle se déplace et se retire comme les autres. À l’enregistrement, tout suit : liste des diapositives, notes, sections (une diapositive se déplace à l’intérieur de sa section), diaporamas personnalisés ; une image que seule la diapositive retirée portait est retirée avec elle. Une diapositive encore visée par un lien d’une autre diapositive ne se retire pas (le motif est dit). Les renvois écrits dans le texte (« voir la diapositive 3 ») ne sont pas mis à jour.
+- **Classeur** : chaque feuille est une grille, nombres et dates écrits à la française (1 234,5 ; 15/03/2026). Une cellule calculée (formule), une cellule masquée par une fusion, l’en-tête d’un tableau Excel, un texte mis en forme par passages, une valeur VRAI/FAUX ou d’erreur, un nombre affiché en pourcentage ou en fraction restent verrouillés, avec leur motif dans la liste **cellules verrouillées** ; une feuille protégée, masquée ou de graphique n’est pas modifiable ici ; une saisie qui commence par un zéro (« 03100 ») reste du texte, et un nombre s’écrit avec une virgule (« 12,5 », jamais « 12.5 »).
+
+**Enregistrer comme version N** crée une nouvelle version (.pptx ou .xlsx) ; la version reçue reste intacte, à l’octet, et seules les parties touchées du fichier sont réécrites. Une version plus récente arrivée entre-temps, ou une copie de travail modifiée dans l’éditeur du poste, fait refuser l’enregistrement comme pour un document Word : votre brouillon reste à l’écran et **Enregistrer mon brouillon comme version N+1** le reprend (**Comparer et fusionner** est réservé au document Word). Une présentation ou un classeur avec macros (.pptm, .xlsm), un modèle (.potx, .xltx), un diaporama (.ppsx) ou un fichier de plus de 16 Mio ne se modifie pas ici : le motif est dit et **Ouvrir pour modifier** reste le chemin. Ces fichiers ont été essayés sur des fichiers fabriqués sous Linux ; un fichier écrit par PowerPoint ou Excel réel reste à essayer sous Windows.
+
+**Exporter une copie (.xlsx)…** (l’extension est celle de la version : .docx, .pptx, .pdf…), sur la ligne d’une version, écrit une copie à l’identique de cette version à l’emplacement choisi, pour un destinataire, sans programme tiers ; seule une présentation générée sort sans ses repères invisibles. Le bloc **Commentaires** de la page du document est le fil de la fiche : un commentaire peut y être rattaché à une version (« À propos de la version N : … »).
+
 ## Modifier avec l’éditeur du poste — non vérifié de bout en bout
 
 **Ouvrir pour modifier** ouvre une copie de travail avec l’éditeur installé sur le poste. À votre retour,
@@ -261,8 +374,8 @@ versions ne sont jamais remplacées.
 Dans la page d’un document, **Voir dans l’application** (en haut, pour la dernière version) ou **Voir** (sur la ligne
 d’une version) ouvre un panneau « Visionneuse » sous la barre d’outils : vous lisez le fichier sans quitter Project OS ni
 ouvrir PowerPoint, Word ou Excel. **Fermer la visionneuse** le referme ; un seul fichier est ouvert à la fois, et changer
-de version ou de document ferme le panneau. La visionneuse ne modifie jamais le fichier : pour le modifier, **Ouvrir pour
-modifier** reste le chemin (l’éditeur du poste).
+de version ou de document ferme le panneau. La visionneuse ne modifie jamais le fichier : pour le modifier, **Modifier dans Project OS** (document Word généré, présentation ou classeur reçu) ou
+**Ouvrir pour modifier** (l’éditeur du poste).
 
 - **PDF** : les pages se feuillettent avec **Page précédente** et **Page suivante**, par la colonne de vignettes, par
   **Aller à la page** ou au clavier (flèches gauche et droite, Page haut et Page bas, Début, Fin, quand le panneau a le
@@ -382,6 +495,22 @@ n’est pas nettoyé. Éprouvé avec LibreOffice Impress sous Linux ; **pas essa
 
 ![Divergence](images/d03-divergence.webp)
 
+## Ce qui a changé d’une version à l’autre (Word, Excel, PowerPoint)
+
+Sur la ligne d’une version 2 ou suivante d’un `.docx`, `.xlsx` ou `.pptx`, **Ce qui a changé depuis la version N-1** montre,
+partie par partie du fichier, si elle est **identique**, **modifiée**, **ajoutée** ou **retirée** : texte, styles et thème,
+en-têtes et pieds de page, commentaires, médias (images, graphiques, objets), propriétés du document, structure et réglages du
+paquet. Les parties non identiques sont nommées (par exemple `word/header1.xml : modifiée`). C’est une **lecture** : rien n’est
+écrit, et aucun contenu du document n’est montré, seulement les parties et leur état. Vous voyez ainsi, après un enregistrement
+dans Project OS ou un fichier renvoyé par un partenaire, que les styles, en-têtes, commentaires ou images n’ont pas bougé.
+
+- La comparaison porte sur les octets de chaque partie : une partie réécrite à l’identique en apparence mais avec d’autres octets
+  est dite « modifiée ».
+- Un fichier trop gros (plus de 16 Mio), anormal ou fabriqué (contenu décompressé démesuré, trop de parties, partie en double ou
+  illisible) n’est pas relevé : la fenêtre dit « Relevé impossible » et pourquoi, aussitôt, sans bloquer l’application. Une
+  première version, ou un autre format, le dit aussi.
+- Dans un espace d’équipe, un compte qui ne lit pas le document n’obtient ni le relevé ni le fichier d’origine.
+
 ## Statut, recherche, versions à examiner
 
 **Fiche et statut** fait avancer le document dans le cycle défini par la méthode (aucun cycle n’est imposé). La
@@ -397,6 +526,12 @@ du document et à garder leurs réponses (UC-27, UC-36). **Le logiciel ne pose a
 document** : chaque relecteur donne son visa lui-même, le circuit informe sans rien bloquer, et valider le document reste votre
 geste, par son état.
 
+Quand le document a des sections encore « à rédiger », l’encart le dit près de la version à viser et sur chaque circuit
+(« 3 sections à rédiger dans la version 2 — le visa reste possible ») : c’est une information, le visa reste possible. Rien n’est
+dit si la version n’est pas un document Word lisible ou si votre compte ne la lit pas. Si la méthode indique qu’un visa
+« Favorable avec réserves » ne suffit pas pour ce document, un tel visa ne fait pas la preuve du jalon : changez-le en
+« Favorable » quand les réserves sont levées (l’ancien visa et la cause restent dans l’historique).
+
 - **Ouvrir un circuit de visa** : choisissez la version à viser (la version courante est proposée), les relecteurs et, si vous
   le voulez, une date souhaitée. Un relecteur est soit un **compte de l’équipe**, soit une personne **sans compte**
   (prestataire, personne extérieure) dont vous écrivez le nom. Un document n’a qu’un circuit ouvert à la fois. Les relecteurs
@@ -406,13 +541,37 @@ geste, par son état.
 - **Inscrire un visa reçu** : pour un relecteur **sans compte** seulement, et seulement par la personne qui a ouvert le
   circuit. Vous dites la **source** (courriel du…, papier signé, réunion du… ; 200 caractères au plus). L’encart écrit alors
   « Visa de X, inscrit par Y le …, source : … », jamais « posé par X ». Le visa d’une personne qui a un compte ne peut jamais
-  être inscrit par quelqu’un d’autre.
+  être inscrit par quelqu’un d’autre. **Date du visa reçu** (mandat D-288, tranche j4b ; D-301) : le jour où le visa a été
+  donné, aujourd’hui par défaut ; jamais dans le futur, jamais avant l’ouverture du circuit (le refus est dit dans le
+  formulaire, qui reste ouvert). La date d’inscription reste gardée à côté : l’encart dit « visa du 19/12, inscrit le 21/12 »
+  et l’historique « … — visa donné le 19/12/2026 ». C’est la date du visa qui compte pour l’absence d’un titulaire (visa par
+  délégation, [chapitre 5](05-phases-jalons.md)). Pour **changer** un visa reçu daté, le champ part de sa date (« Gardée telle
+  quelle (date du visa reçu : 19/12/2026) ») : corriger la source ne le déplace pas ; changez la date seulement si le visa a été
+  redonné un autre jour.
 - **Changer son visa** : possible tant que le circuit est ouvert, par le relecteur lui-même (ou, pour un visa reçu, par la
   personne qui l’avait inscrit). La **cause du changement est obligatoire**. L’encart montre le visa en place et « Changé le … —
   cause : … » ; l’historique de l’élément garde chaque changement : l’ancien visa, le nouveau, la cause, l’auteur et la date,
-  pour une trace en cas de désaccord.
+  pour une trace en cas de désaccord. Un visa changé prend une nouvelle date (celle du changement, ou, pour un visa reçu, la date
+  du visa saisie) et un nouveau rôle au moment du visa ; les anciens restent à l’historique.
 - **Clore** ou **Retirer** le circuit : ses visas ne peuvent plus être posés ni changés ; il reste lisible sous « Circuits
   précédents ». Le document ne change pas d’état.
+
+**Avis de nature différente (avis SSI, visa métier…).** La nature d’un avis est le **rôle du projet** de la personne qui le
+donne : la méthode déclare un rôle par nature d’avis (par exemple « RSSI » et « Référent métier ») et peut exiger leurs visas
+sur un document (« Visas nominatifs »). Nommez chaque personne dans **Rôles du projet** (onglet **Étapes et jalons**), puis
+suivez les avis de l’une de ces deux façons : deux circuits successifs sur la même version (un circuit pour l’avis SSI, clos
+une fois l’avis inscrit, puis un second pour le visa métier), ou un seul circuit à deux relecteurs. Sur chaque ligne de
+relecteur, l’encart dit le rôle à côté de son visa, y compris dans les circuits précédents. **Rôle au moment du visa** (mandat
+D-288, tranche j4b ; D-298) : sur un visa donné, c’est le rôle que la personne tenait **le jour du visa**, gardé avec le visa
+(« rôle « RSSI » au moment du visa ») ; par délégation, il dit aussi pour qui et pendant quelle absence (« rôle « Suppléant » au
+moment du visa ; par délégation de Marie Martin (« Responsable du budget »), absence du 10/12 au 20/12 »). Ce texte ne change
+plus si le rôle passe ensuite à une autre personne. Limites : pour un visa reçu daté d’un jour passé, la délégation est lue au jour
+du visa, mais les rôles dits sont ceux tenus le jour de l’inscription (Project OS ne garde pas l’historique des attributions). Le
+rôle est gardé par Project OS au moment où le visa est posé ou inscrit, quel que soit ce que votre compte lit. Un visa donné avant
+cette mise à jour de Project OS, sans rôle gardé, dit le rôle d’aujourd’hui et l’écrit comme tel (« rôle d’aujourd’hui :
+« RSSI » ») ; un relecteur qui n’a pas encore donné son visa : son rôle d’aujourd’hui (« rôle « RSSI » »). Rien n’est dit si la
+personne ne tenait aucun rôle de la méthode. Si l’absence est retirée après le visa, l’encart garde le rôle tenu ce jour-là (avec
+la délégation), mais le jalon ne compte plus le visa. L’avis d’un rôle que la méthode n’exige pas pour ce document informe et ne bloque rien.
 
 L’encart écrit l’état en toutes lettres, par exemple « Circuit ouvert — 2 visas sur 3, 1 réserve ». Ce décompte n’est pas une
 décision. Une demande de visa et les visas posés sur vos demandes apparaissent aussi dans **Pour vous** (bouton « Rappels »).
@@ -420,8 +579,8 @@ décision. Une demande de visa et les visas posés sur vos demandes apparaissent
 Limites connues :
 
 - **Nouvelle version** : un visa porte sur la version numérotée du circuit. Une version plus récente ne reprend pas les visas ;
-  l’encart le dit (« Ces visas portent sur la version 2 ; la version 3 n’est pas visée »). Pour la faire viser, closez le circuit
-  et ouvrez-en un sur la nouvelle version.
+  l’encart le dit (« Ces visas portent sur la version 2 ; la version 3 n’est pas visée »). Pour la faire viser, cliquez **Clore le circuit**
+  (ou **Retirer le circuit**), puis ouvrez un circuit sur la nouvelle version.
 - **Droits** : poser un visa, en inscrire un, clore ou retirer un circuit demande le droit de **modifier les documents** du
   projet. Un relecteur qui n’a que la lecture (rôles « Valideur » et « Observateur ») lit la demande mais ne peut pas poser son
   visa ; un compte qui ne lit qu’un seul document du projet ne peut pas ouvrir sa fiche. Ces deux points attendent le réglage
@@ -513,7 +672,16 @@ n’est jamais écrit dans l’espace à la place.
 
 ## Formats pris en charge
 
-Menu **Formats pris en charge** : ce que l’application sait importer, prévisualiser, générer et exporter, format par
-format, avec son état (« couvert », « à faire »). Cet écran et la matrice `docs/formats/MATRICE.md` font foi.
+Menu **Formats pris en charge** : ce que l’application sait importer, prévisualiser, générer, exporter, modifier dans
+Project OS et diffuser, format par format, avec son état (« pris en charge », « partiellement pris en charge », « à faire »,
+« écart bloquant »). Une opération indispensable que Project OS ne sait pas encore faire serait marquée « écart bloquant » ; la
+ligne au-dessus des tableaux dit aujourd’hui « Aucun écart bloquant » : modifier un classeur Excel et une présentation
+PowerPoint est « partiellement pris en charge » (valeurs des cellules sans formule ; texte des diapositives, des tableaux et
+des notes). « Diffuser » est pour l’instant le bouton « Exporter une
+copie… » de la ligne de la version, sur la page du document (par exemple « Exporter une copie (.xlsx)… ») : une copie à
+l’identique de la version, à l’emplacement choisi, sans envoi par messagerie. Dans un document Word, les commentaires et les
+révisions sont listés en lecture seule (auteur, date, texte) et les passages qui en portent sont montrés verrouillés avec leur
+motif ; ils ne sont ni acceptés ni refusés dans Project OS. Cet écran et la
+matrice `docs/formats/MATRICE.md` font foi.
 
 ![Formats pris en charge](images/l02-formats.webp)

@@ -23,6 +23,7 @@ import { DRAFT_RESERVED_FIELD_KEYS } from '../domain/method-validation';
 import { slugify, stripAccents } from '../domain/text';
 import { isModuleColumn } from '../domain/view-columns';
 import { methodElementIds, newMethodElementId } from './ids';
+import { suggestPlural } from './plural';
 import { MODULE_DASHBOARD_CARDS, moduleCardsFor } from '../domain/dashboard';
 
 /**
@@ -202,12 +203,12 @@ export function newWorkflow(existing: readonly WorkflowDef[], label: string): Wo
   };
 }
 
-/** Nouveau type d'objet (sans champ), avec clé et préfixe uniques. */
+/** Nouveau type d'objet (sans champ), avec clé et préfixe uniques ; le pluriel est proposé (`suggestPlural`), modifiable ensuite. */
 export function newObjectType(def: MethodDefinition, label: string, workflowKey?: string): ObjectTypeDef {
   const t: ObjectTypeDef = {
     key: uniqueKey(label, def.objectTypes.map((x) => x.key)),
     label: label.trim(),
-    pluralLabel: label.trim(),
+    pluralLabel: suggestPlural(label) || label.trim(),
     refPrefix: uniqueRefPrefix(label, def.objectTypes.map((x) => x.refPrefix)),
     traits: [],
     fields: [],

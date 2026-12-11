@@ -7,7 +7,6 @@
 import { useId, useState, type KeyboardEvent } from 'react';
 import { Modal } from '../../components/ui';
 import { useNavigation } from '../../shell/navigation';
-import { requestMeeting } from '../../shell/menu/meeting-request';
 import { SearchResults } from './SearchResults';
 import {
   SEARCH_ARCHIVED_LABEL,
@@ -27,7 +26,7 @@ import {
   noResultText,
   resultCountText,
 } from './search-messages';
-import { groupedHits, hasUnsavedDraft, routeOfHit, useSearch } from './use-search';
+import { groupedHits, hasUnsavedDraft, requestOpening, useSearch } from './use-search';
 import type { SearchHit } from '../../../core/contracts/api/search';
 import { SEARCH_SORTS, type SearchSort } from '../../../core/domain/search-rank';
 import './search.css';
@@ -57,8 +56,8 @@ export function SearchDialog({ team, onClose }: { team: boolean; onClose(): void
       setRefusal(SEARCH_DRAFT_REFUSAL);
       return;
     }
-    const { route, meetingId } = routeOfHit(hit);
-    if (meetingId) requestMeeting(hit.projectId, meetingId);
+    // Demande de la réunion ou de la version d'un document (X-S) déposée pour l'onglet du projet ; rien n'est restauré ni désarchivé.
+    const route = requestOpening(hit);
     onClose();
     navigate(route);
   };

@@ -1,19 +1,34 @@
 /** Onglet « Documents » d'un projet (UC-25 à UC-28) : recherche, génération, document sélectionné. */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DocumentSummary, SearchHit } from '../../../core/contracts/api/documents';
+import { HANDOVER_DELIVERABLE } from '../../../core/documents/library-deliverables';
 import { findWorkflow, typesWithTrait } from '../../../core/domain/method-model';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Spinner } from '../../components/ui';
-import { callIfAllowed } from '../../components/permissions';
+import { callIfAllowed, permissionFor } from '../../components/permissions';
 import { useToast } from '../../components/toast';
+import { takeRequestedDocument } from '../../shell/menu/document-request';
 import { StateBadge } from '../projects/StateBadge';
 import type { ProjectContext } from '../types';
 import { AddDocumentDialog } from './AddDocumentDialog';
 import { concernsDocuments } from './common';
+// D-288 (Doc-B2) : point d'entrée « Créer un livrable » ; le reste est dans CreateDeliverableDialog.tsx.
+import { CreateDeliverableDialog } from './CreateDeliverableDialog';
 import { DocumentView } from './DocumentView';
 import { ExampleModelCard } from './ExampleModelCard';
 import { GenerateDialog } from './GenerateDialog';
+
+/**
+ * x-e (EXT-E3) : après la génération du dossier d'exploitation, le geste de remise au support. L'accusé est un visa reçu daté (D-301)
+ * sur la version remise, par l'encart « Visas » existant ; aucun nouveau type de visa. Mots des boutons de `visa-model.ts`, recopiés
+ * (« documents » n'importe pas « docreviews », frontière des modules) et comparés par l'essai `mandat-x-e-remise`.
+ */
+export const HANDOVER_HINT =
+  `Une fois le dossier complété, remettez-le au support, puis inscrivez son accusé comme visa reçu daté : « Fiche et statut », encart « Visas », « Ouvrir un circuit de visa » sur la version remise avec la personne du support comme relecteur, puis « Inscrire le visa reçu de … » avec la date du visa reçu et sa source.`;
+
+/** Le livrable créé est-il le dossier d'exploitation ? Reconnu par sa clé (relance 1, passage P-2), jamais par son libellé. */
+export const isHandover = (key: string | undefined): boolean => key === HANDOVER_DELIVERABLE;
 
 /** Phrase de l'état vide : exacte sur ce que la visionneuse fait sans LibreOffice (A2-METHODES-DOCUMENT). */
 const EMPTY_TEXT =
@@ -50,9 +65,14 @@ function DocumentRow({ d, ctx, selected, onSelect, excerpt }: { d: DocumentSumma
  * `demande` : bouton « Vérifier les fichiers modifiés » — chaque copie est relue en entier ; sans nouvelle version, le
  * message le dit et rappelle qu'une copie verrouillée par l'éditeur n'est pas relue (elle est passée sans erreur :
  * relecture du correctif du 2026-10-16, « aucune modification » aurait été faux). Un refus du service (document que le relevé n'a pas pu enregistrer) est affiché tel quel.
+ *
+ * Doc-B3 (accord PA-4 : garde du commit SD `cb6a028d9` reprise à la ligne près) : le relevé `retour`, que personne n'a
+ * demandé, ne part que si le compte a le droit « oui » de relever le projet (lu sans trace, `permissionFor`) ; sinon aucun
+ * appel, donc aucun refus inscrit au Journal pour un compte qui ne fait que lire.
  */
 export async function syncExternalChanges(projectId: string, trigger: 'retour' | 'demande', toast: Pick<ReturnType<typeof useToast>, 'success' | 'info' | 'error'>): Promise<void> {
   try {
+    if (trigger === 'retour' && (await permissionFor('documents.syncExternal', projectId)) !== 'yes') return;
     const recorded = await call('documents.syncExternal', trigger === 'retour' ? { projectId, automatic: true } : { projectId });
     for (const r of recorded) toast.success(`${r.ref} : modification hors application enregistrée comme version ${r.version}`);
     if (trigger === 'demande' && recorded.length === 0) toast.info('Vérification faite : aucune nouvelle version enregistrée. Une copie encore ouverte ou verrouillée dans l’éditeur du poste n’a pas pu être relue : fermez-la, puis relancez la vérification.');
@@ -76,11 +96,19 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
     [ctx.project.id, query, archived],
     concernsDocuments(ctx.project.id),
   );
-  const [selected, setSelected] = useState<string | null>(null);
+  // Mandat D-288, X-S (passage PI-3 de la coordination) : un résultat « Documents » de la recherche globale ouvre ce document sur la
+  // version trouvée ; la demande est prise une seule fois au montage de l'onglet du même projet.
+  const [requested] = useState(() => takeRequestedDocument(ctx.project.id));
+  const [selected, setSelected] = useState<string | null>(() => requested?.documentId ?? null);
   const [generating, setGenerating] = useState(false);
   const [adding, setAdding] = useState(false);
   /** Modèle choisi pour ouvrir « Générer un document » directement (modèle d'exemple ajouté). */
   const [generateWith, setGenerateWith] = useState<string | null>(null);
+  /**
+   * Doc-B2 : choix « Créer un livrable », titre proposé à la génération, puis livrable généré sélectionné ; Doc-B3 : sa page
+   * (`DocumentView`, `openNative`) ouvre d'office son éditeur natif (un seul, avec ses gardes).
+   */
+  const [deliverable, setDeliverable] = useState<{ step: 'choose' } | { step: 'generate'; title: string; key: string } | { step: 'generated'; documentId: string; title: string; key: string } | null>(null);
   const canAdd = writable && typesWithTrait(ctx.method.definition, 'document').length > 0;
   const hits = list.data ?? [];
   const current = hits.some((h) => h.document.item.id === selected) || (selected && !query) ? selected : null;
@@ -108,6 +136,11 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
           {writable && (
             <Button variant="primary" onClick={() => setGenerating(true)} className="documents-wide-btn">
               Générer un document
+            </Button>
+          )}
+          {canAdd && (
+            <Button onClick={() => setDeliverable({ step: 'choose' })} className="documents-wide-btn">
+              Créer un livrable…
             </Button>
           )}
           {canAdd && (
@@ -140,7 +173,19 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
         </nav>
         <section className="documents-detail" aria-label="Document sélectionné">
           {current ? (
-            <DocumentView key={current} documentId={current} ctx={ctx} />
+            <>
+              {deliverable?.step === 'generated' && deliverable.documentId === current && (
+                <p className="banner banner-info small" role="status" data-deliverable-generated>
+                  « {deliverable.title} » est généré et ouvert ci-dessous dans Project OS. Pour rédiger les sections « À rédiger — … » et compléter les valeurs signalées « [Valeur absente : …] », cliquez « Modifier dans Project OS » dans l’éditeur ci-dessous, juste au-dessus du texte du document, puis enregistrez une nouvelle version.
+                </p>
+              )}
+              {deliverable?.step === 'generated' && deliverable.documentId === current && isHandover(deliverable.key) && (
+                <p className="banner banner-info small" data-handover-hint>
+                  {HANDOVER_HINT}
+                </p>
+              )}
+              <DocumentView key={current} documentId={current} ctx={ctx} openNative={deliverable?.step === 'generated' && deliverable.documentId === current} initialVersionId={current === requested?.documentId ? requested.versionId : undefined} />
+            </>
           ) : (
             <>
               <EmptyState title={hits.length ? 'Sélectionnez un document' : 'Aucun document pour l’instant'}>
@@ -170,19 +215,33 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
           }}
         />
       )}
+      {deliverable?.step === 'choose' && (
+        <CreateDeliverableDialog
+          ctx={ctx}
+          onClose={() => setDeliverable(null)}
+          onReady={(templateId, title, key) => {
+            setDeliverable({ step: 'generate', title, key });
+            setGenerateWith(templateId);
+            setGenerating(true);
+          }}
+        />
+      )}
       {generating && (
         <GenerateDialog
           ctx={ctx}
           templateId={generateWith}
+          initialTitle={deliverable?.step === 'generate' ? deliverable.title : undefined}
           onClose={() => {
             setGenerating(false);
             setGenerateWith(null);
+            setDeliverable(null);
           }}
           onDone={(id) => {
             setGenerating(false);
             setGenerateWith(null);
             setQuery('');
             setSelected(id);
+            setDeliverable((d) => (d?.step === 'generate' ? { step: 'generated', documentId: id, title: d.title, key: d.key } : null));
           }}
         />
       )}

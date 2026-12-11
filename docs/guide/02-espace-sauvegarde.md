@@ -27,6 +27,13 @@ fonctionne sans réseau.
   après une coupure), l’application l’indique et vous demande de confirmer que l’autre poste ne l’utilise plus avant
   de le reprendre. La reprise est inscrite au journal. Un espace placé dans un dossier réseau est signalé, sans
   blocage.
+- **Dossier synchronisé** (OneDrive, Dropbox, Google Drive, iCloud Drive, Nextcloud, Box…). Si le dossier choisi pour
+  un espace, à la création comme à la restauration, est sous un tel service, l’écran le signale sous le champ du
+  dossier : le service copie les fichiers pendant que le logiciel les modifie, ce qui peut créer des conflits ou abîmer
+  l’espace. Le bouton **Utiliser …** remplace le dossier par un dossier du PC (`Project OS` dans votre dossier
+  personnel). Ce n’est jamais un refus : vous pouvez garder votre choix. Pour garder une copie hors du PC, faites plutôt
+  une sauvegarde chiffrée. Un service non reconnu n’est pas signalé. Vérifié sous Linux avec un dossier Dropbox simulé
+  (e2e `sav-6b-dossier-synchronise.spec.ts`) ; **Windows et OneDrive réels non vérifiés**.
 
 ![Espace ouvert sur un autre poste](images/ec24-reprise-verrou.webp)
 
@@ -61,7 +68,7 @@ clair (versions antérieures) restent vérifiables et restaurables sans mot de p
 > jamais : ils restent dans le coffre chiffré du poste, hors de l’espace.
 >
 > **Données propres à ce poste** : la sauvegarde complète (manuelle ou programmée) contient aussi les réponses brutes
-> d’un sondage anonyme encore ouvert et les demandes de congé (dates, sans motif) ; un export n’en contient pas. L’écran le
+> d’un sondage anonyme encore ouvert, les demandes de congé (dates, sans motif) et les notes privées des réunions ; un export n’en contient pas. L’écran le
 > rappelle sous **Sauvegarder cet espace** et sous **Sauvegarde programmée**. Pour qu’aucune réponse brute ne parte avec une sauvegarde, clôturez le sondage
 > avant de la créer : à la clôture, seuls les résultats figés restent.
 >
@@ -141,13 +148,55 @@ sauvegarde). Il invite à brancher le support puis à ouvrir **Sauvegarde et res
 
 Depuis l’accueil (nouvelle installation) ou le menu **Sauvegarde et restauration** : **Restaurer une sauvegarde…**,
 **Parcourir…**, saisissez le **mot de passe de la sauvegarde** si le fichier est chiffré, vérifiez, puis choisissez
-le **Dossier du nouvel espace** et le mode :
+le **Dossier du nouvel espace** (un dossier synchronisé y est signalé, avec un dossier du PC proposé : voir
+[L’espace de travail](#lespace-de-travail)) et le mode :
 
 - **Comme copie** (proposé par défaut) : nouvel identifiant d’espace et nom distinct (par exemple « … (copie) ») ;
   l’historique est conservé et la restauration est inscrite au journal ;
 - **À l’identique** : l’espace est restitué tel qu’il était.
 
 ![Restaurer une sauvegarde](images/a-02-restauration.webp)
+
+**Documents dans un dossier partagé.** Si l’espace rangeait ses documents dans le « Dossier des documents » partagé de
+l’entreprise, la sauvegarde ne contient pas ces documents. Le mode **À l’identique** est alors présélectionné et
+**Comme copie** est refusé : une copie ne pourrait pas retrouver ces documents.
+
+Sur un PC neuf, le champ **Dossier des documents partagé de l’entreprise** apparaît quand vous cliquez sur
+**Restaurer**. Indiquez où se trouve ce dossier sur ce PC (par exemple `Z:\Documents ProjectOS`). Il doit être joignable
+et vous devez pouvoir y écrire. Sinon, la restauration est refusée et l’écran le dit : « Rien n’a été créé ».
+Aujourd’hui, si le dossier indiqué à la restauration est injoignable, la restauration reste refusée. Si le dossier était
+déjà réglé sur ce PC mais qu’il est injoignable, la restauration se fait et ses pièces sont dites « non vérifiées ».
+
+**Espace restauré.** L’écran dit ce qui est revenu, pièce par pièce (une pièce est le fichier d’une version de
+document ou de modèle) :
+
+- les pièces restaurées depuis la sauvegarde ;
+- les pièces présentes dans le dossier partagé, relues en entier et identiques à la version enregistrée ;
+- les pièces manquantes ou différentes, avec leur liste : projet, document, version et état (« introuvable », « autre
+  contenu que la version enregistrée », ou « non vérifiée » si la lecture a été impossible : dossier injoignable, accès
+  refusé, lien). La liste montre 50 lignes au plus et dit combien il en reste.
+
+Ce contrôle est fait pendant la restauration ; il ne bloque rien. Pour une pièce introuvable ou d’un autre contenu,
+demandez au responsable du dossier partagé de la restaurer : tant qu’elle manque, ouvrir sa version dans Project OS dira
+qu’elle est introuvable. Pour une pièce non vérifiée, rétablissez l’accès au dossier partagé : elle n’a pas pu être lue et
+elle est peut-être intacte.
+
+**Date de la sauvegarde du partage à demander.** Quand des pièces sont introuvables ou d’un autre contenu, l’écran dit
+aussi : « Demandez à la DSI une restauration du dossier partagé depuis une sauvegarde faite après le … ». C’est la date de
+création de la plus récente de ces pièces, arrondie à la minute suivante. Une sauvegarde du partage plus ancienne ne peut
+pas toutes les contenir ; une plus récente ne garantit pas de les rendre intactes, si une pièce a été remplacée ou retirée
+ensuite. Les pièces non vérifiées ne changent pas cette date.
+
+**Même PC.** Si ce PC range déjà les documents de cet espace dans un dossier partagé, alors que la sauvegarde contient ses
+documents, l’écran le signale : à l’ouverture, les pièces sont lues dans ce dossier partagé, pas dans l’espace restauré.
+Rejouez alors le diagnostic (ci-dessous) pour les contrôler.
+
+**Rejouer le diagnostic des pièces.** Une fois l’espace ouvert, par exemple après que la DSI a rétabli ou restauré le
+dossier partagé : menu **Sauvegarde et restauration**, carte **Pièces des documents**, **Rejouer le diagnostic des
+pièces**. Chaque pièce rangée dans le dossier partagé est de nouveau comparée à son empreinte enregistrée, avec la même
+liste et la même date à demander. Le contrôle ne change rien, ni dans l’espace ni dans le dossier partagé, et il peut être
+annulé. Si le dossier partagé est encore injoignable, l’écran le dit, sans rien d’autre : rétablissez l’accès, puis
+rejouez le diagnostic. La carte n’apparaît qu’avec le droit de sauvegarder l’espace et celui de rejouer le diagnostic.
 
 **Ouvrir l’espace restauré** : projets, versions, relations et historique sont présents.
 
@@ -159,7 +208,7 @@ Menu **Sauvegarde et restauration**, carte **Exporter les données** : fichier J
 projets, éléments, liens, propositions, historique et tables des modules) **ainsi que les journaux du poste**
 (opérations de synchronisation, tests et exécutions des assistants, envois des connecteurs, appels d’extensions —
 aucun secret de coffre n’y figure jamais). Un export, complet ou anonymisé, ne contient ni les réponses brutes d’un
-sondage anonyme encore ouvert ni les demandes de congé : ces données propres au poste ne sont que dans la sauvegarde
+sondage anonyme encore ouvert, ni les demandes de congé, ni les notes privées des réunions : ces données propres au poste ne sont que dans la sauvegarde
 complète. À ne pas confondre avec la sauvegarde `.posbackup`, toujours complète et
 toujours chiffrée, qui sert à restaurer l’espace. Deux formes au choix (**Forme de l’export**) :
 
@@ -245,6 +294,27 @@ Les deux formes suivent la même règle sur les autres comptes :
   interrompues ou en attente d’envoi). Les
   temps passés et les affectations restent, rattachés au pseudonyme de la personne. Le nom du répondant d’un sondage
   nominatif est remplacé ; le texte de ses réponses reste (un nom inconnu de l’espace écrit dans une réponse subsiste).
+  Les choix du diaporama d’un point (notes de l’orateur, légendes) sont traités comme un texte libre ; une photo ou un schéma
+  ajouté au diaporama reste tel quel : une personne visible sur une photo reste reconnaissable.
+  Un nom saisi à la main dans un champ « personne », puis remplacé, est aussi remplacé là où il reste écrit : l’historique de
+  l’élément et le nom du responsable d’un retard gardé par un point.
+  Les intervenants d’une transcription (le nom donné à chaque passage, par exemple « Paul Durand » dans un fichier VTT importé)
+  sont remplacés comme les autres noms, partout où ils sont écrits : la transcription, le brouillon du compte rendu et ses
+  versions publiées (« Personne N : … »). Un libellé n’est pas un nom et reste tel quel : un libellé de moins de deux lettres
+  (« 1 », « A »), un nombre, une date, ou un libellé générique d’un outil de réunion (« Intervenant 1 », « Speaker 2 »,
+  « Salle », « Hôte », « Invité »). Les intervenants repris par le texte parlé sont gardés avec le brouillon et chaque version
+  publiée : ils restent remplacés après la suppression de la transcription par la conservation, et une régénération ajoute
+  les nouveaux intervenants sans retirer les précédents. Un brouillon régénéré à partir des seules notes, qui ne garde plus
+  rien du texte parlé, ne garde plus cette liste. Limite : un brouillon généré ou une version publiée avant cette mise à
+  jour de Project OS ne garde pas ses intervenants (le brouillon les reçoit s’il est de nouveau généré à partir du texte
+  parlé, tant que la transcription existe) ; une fois la transcription supprimée, un intervenant qui n’est ni un compte ni
+  un participant, et qu’aucun autre brouillon ni aucune autre version ne garde, reste alors écrit en clair dans ce texte.
+  Les noms écrits dans les rôles du projet sont aussi remplacés partout où ils sont écrits : le titulaire de chaque rôle, le
+  titulaire et les délégataires relevés dans une absence, et le titulaire absent nommé par le rôle tenu au moment d’un visa
+  (« par délégation de … »). Les libellés des rôles (« Responsable du budget ») et les dates des absences restent. Un
+  titulaire écrit comme un mot courant ou un nom de service (« DSI », « Direction ») est remplacé partout où ce mot est écrit
+  (« Validation DSI » devient « Validation Personne N ») ; un titulaire fait d’un petit mot gardé (« Ma », « Le », « De »)
+  reste écrit en clair. Préférez le nom de la personne.
   Le titre d’une « partie prenante » est traité comme un nom, y compris dans une proposition (en attente ou refusée) et
   dans l’historique. Règle : le titre est remplacé **partout où il est écrit**, quelle que soit sa forme (« Octave
   Lemarchand », « Durand », « Durand (riverain) », « Jean de La Fontaine », « Dupont, Jean », « jean dupont »), sous le
@@ -300,3 +370,89 @@ Les deux formes suivent la même règle sur les autres comptes :
   commentaire, « @Nom » est remplacé quand ce nom est connu de l’espace ; sinon il reste.
 
 L’export du journal en CSV est décrit au [chapitre 14](14-historique.md).
+
+### Exporter le dossier d’un projet
+
+Pour remettre à un auditeur ou à un tiers le dossier complet d’**un** projet : ses documents et **toutes leurs
+versions** avec leur pièce (y compris celles rangées dans le dossier partagé de l’entreprise), les **pièces jointes des
+cartes et des réunions**, les visas, le journal du projet et un index lisible sans Project OS. Menu **Sauvegarde et
+restauration**, carte **Exporter le dossier d’un projet**, sous « Exporter les données ». Raccourci : dans la fiche du
+projet, près de « Clôturer », **Exporter le dossier du projet…** ouvre la même fenêtre, projet déjà choisi (même droit). En espace d’équipe, la carte n’est montrée qu’au compte qui a le droit
+« Exporter le dossier d’un projet » (administration de l’espace, comme « Exporter toutes les données ») ; sur un poste
+seul, elle est toujours montrée.
+
+1. Choisissez le projet dans la liste (les projets à la corbeille et les copies partielles en lecture seule n’y sont pas ; un projet prêté ou donné peut être
+   exporté, l’index le dit).
+2. **Forme du dossier** :
+   - **Dossier chiffré par un mot de passe (recommandé, choisi au départ)** : saisissez le **mot de passe du dossier**
+     et confirmez-le (8 caractères minimum), puis **Exporter le dossier…**. Le fichier `.posdossier` est illisible sans
+     ce mot de passe : aucune récupération possible. Le mot de passe n’est jamais gardé.
+   - **Dossier en clair, lisible sans Project OS** : **Exporter le dossier en clair…**, puis lisez l’avertissement
+     « Toute personne qui obtient le fichier lit tout le dossier, documents compris. » et confirmez par **Exporter en
+     clair** (**Annuler** n’écrit rien). Le fichier est une archive `.zip` ordinaire ; un nom en `.posdossier`,
+     `.posexport` ou `.posbackup` est refusé pour un dossier en clair.
+3. Choisissez l’emplacement (nom proposé : `AAAAMMJJ-<projet>-dossier`). La barre de progression dit les étapes
+   « Données du projet », « Pièces des documents », « Journal » et « Index » ; **Annuler** arrête l’écriture entre deux
+   pièces et ne laisse aucun fichier partiel. Le résultat donne les nombres de documents, versions, pièces, visas et
+   événements, et dit les pièces introuvables ou différentes.
+
+Le dossier est **nominatif** : il nomme les personnes du projet et contient les pièces. Le Journal de l’espace note
+« Export du dossier d’un projet » ; pour un dossier en clair, il ne dit pas où le fichier a été rangé. Rien n’est écrit
+dans l’historique du projet.
+
+**Lecture par un tiers.** Sous Windows, clic droit sur l’archive en clair, « Extraire tout », puis ouvrez
+`index.html` dans un navigateur, sans connexion : projet, documents, versions avec leur empreinte SHA-256, état de
+chaque pièce, lignes de visa, lien « Ouvrir la pièce », lien vers `journal.csv` (à ouvrir dans un tableur). Pour
+vérifier une pièce : `certutil -hashfile <pièce> SHA256`, puis comparez avec l’empreinte de l’index. Un dossier
+chiffré se lit dans Project OS, sur n’importe quel poste : voir « Ouvrir et vérifier un dossier » ci-dessous ; à une
+personne qui n’a pas Project OS, remettez la forme en clair. Les pièces sont copiées telles qu’enregistrées : une pièce HTML, SVG ou un programme s’ouvre comme un
+fichier ordinaire, hors de l’index, avec le logiciel du poste du tiers.
+
+**Ce qui n’est pas dans le dossier** (l’index le compte, section « Ce qui n’est pas dans ce dossier ») : le son des
+réunions, les transcriptions, les brouillons de compte rendu qui reprennent du texte parlé, la messagerie du projet, les
+modèles de documents (seul leur nom est cité), les liens vers d’autres projets, le **lien d’accès d’une réunion** (il
+peut porter un code) et toutes les données propres à ce PC. La liste des intervenants du texte parlé, gardée avec le
+compte rendu pour l’export anonymisé et jamais affichée, n’y est pas non plus (elle n’est pas comptée). Les pièces jointes des cartes et des réunions sont
+copiées, rangées dans `cartes/` et `reunions/`, avec leur empreinte et leur état, comme les versions.
+
+**Pièce en panne.** Une pièce introuvable, d’une autre taille, illisible ou remplacée par un lien n’est pas copiée ;
+l’export se fait quand même et l’index la cite dans « Pièces manquantes ou différentes ». Une pièce de même taille mais
+d’un autre contenu est copiée et marquée « autre contenu que la version enregistrée, ne vaut pas preuve ».
+Si une pièce change ou devient illisible pendant sa propre copie (dossier partagé coupé à cet instant), l’export
+s’arrête sans rien laisser et le message nomme la pièce : recommencez.
+
+Si l’application s’arrête brutalement pendant l’écriture d’un dossier en clair, un fichier temporaire en clair dont
+le nom finit par « .project-os-tmp » peut rester dans le dossier choisi : supprimez-le. Le format est décrit dans
+`docs/formats/DOSSIER.md`.
+
+### Ouvrir et vérifier un dossier
+
+Pour lire un dossier reçu (`.posdossier` chiffré ou `.zip` en clair) et vérifier qu’aucune pièce n’a changé depuis
+l’export. Menu **Sauvegarde et restauration**, carte **Ouvrir un dossier exporté**, bouton **Ouvrir un dossier
+exporté…**. La fenêtre ne lit ni n’écrit rien dans l’espace. Sur un poste sans espace ouvert, le même bouton est à
+l’accueil, sous « Autres façons de commencer ».
+
+1. **Choisir le fichier du dossier…** ; pour un `.posdossier`, saisissez le **mot de passe du dossier**. Un mot de passe
+   faux est refusé (« Mot de passe incorrect ou fichier modifié/endommagé ») et rien n’est écrit.
+2. **Que faire du dossier ?**
+   - **L’extraire dans un dossier (recommandé)** : donnez le nom d’un dossier nouveau (ou vide) ; vous y trouvez
+     `index.html`, `LISEZMOI.txt`, `journal.csv`, `dossier.json` et les pièces. Ouvrez `index.html` dans un navigateur :
+     la fenêtre en donne le chemin.
+   - **Enregistrer l’archive déchiffrée (.zip)** (dossier chiffré seulement) : la même archive qu’un dossier exporté en
+     clair.
+   - **Le vérifier seulement, sans copie.**
+   La copie est **en clair** : toute personne qui l’obtient lit le dossier. Elle est refusée dans le dossier d’un espace
+   Project OS (ouvert ou non), et un lien n’est jamais suivi.
+3. **Ouvrir et vérifier…** : chaque pièce est contrôlée contre l’empreinte SHA-256 de `dossier.json`. Le résultat dit,
+   par exemple, « 12 pièces conformes, 1 altérée, 0 manquante » et nomme les pièces à vérifier : **altérée** (contenu
+   différent de celui exporté) ou **manquante** (absente de l’archive). Les pièces déjà absentes à l’export sont
+   rappelées (l’index les nomme) ; un fichier inattendu dans l’archive est compté, jamais extrait.
+
+**Annuler** (barre de progression) arrête la lecture sans rien laisser. Examiner ou restaurer un `.posdossier` comme
+une sauvegarde est refusé : le message dit que c’est le dossier d’un projet. Avant toute lecture, la taille est
+contrôlée : un dossier qui se déclare démesuré, ou qui ne tient pas dans la place libre, est refusé sans rien écrire ;
+une pièce d’une autre taille que celle de l’export est dite altérée sans être extraite. Une pièce altérée de même taille
+est extraite à côté des autres, sans marque dans le dossier extrait : seul le résultat de la fenêtre la nomme. Limite :
+l’empreinte prouve qu’une pièce
+n’a pas changé depuis l’export, pas qui a exporté le dossier (`dossier.json` n’est pas signé) ; l’index et le journal
+eux-mêmes ne sont pas couverts par une empreinte.

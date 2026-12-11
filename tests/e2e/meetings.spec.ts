@@ -241,10 +241,16 @@ test('réunion manuelle : préparation, tenue, propositions, compte rendu, inté
   await again.getByRole('tab', { name: 'Tenue' }).click();
   await expect(again.getByLabel('Présence de Dominique')).toHaveValue('excused');
   const againNext = again.getByRole('button', { name: 'Suivant', exact: true });
+  const againPrevious = again.getByRole('button', { name: 'Précédent', exact: true });
+  // Mandat D-288, B-1 (L2bis-D9) : la console reprend au dernier point montré avant la fermeture (le point 2), et le dit ;
+  // le premier point se retrouve par « Précédent » (retouche de la coordination à l'intégration de la vague 2).
+  await expect(again.locator('[data-seance-reprise]')).toBeVisible();
+  await expect(again.locator('li.meetings-point').nth(1)).toBeVisible();
+  await expect(again.locator('li.meetings-point').nth(1).getByRole('textbox')).toHaveValue('Hébergement interne privilégié.');
+  await againPrevious.click();
   await expect(again.locator('li.meetings-point').nth(0)).toBeVisible();
   await expect(again.locator('li.meetings-point').nth(0).getByRole('textbox')).toHaveValue('Alex rédige le cahier des charges à partir des besoins recensés.');
   await againNext.click();
-  await expect(again.locator('li.meetings-point').nth(1).getByRole('textbox')).toHaveValue('Hébergement interne privilégié.');
   await againNext.click();
   await expect(again.locator('li.meetings-point').nth(2)).toBeVisible();
   await expect(again.locator('li.meetings-point').nth(2).getByRole('textbox')).toHaveValue('Déploiement en mars, à confirmer avec le prestataire.');

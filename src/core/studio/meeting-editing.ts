@@ -9,8 +9,10 @@
 import type { MethodDefinition, ObjectTypeDef } from '../contracts/method';
 import type { ExpectedMeeting } from '../contracts/method-v2';
 import { METHOD_WRITE_LIMITS } from '../domain/method-validation';
+import { normalizeLabel } from '../domain/text';
 import { DEFAULT_MEETING_TYPE } from '../meetings/config';
 import { pointChoices } from './deliverable-editing';
+import { newObjectType, newWorkflow } from './editing';
 import { methodElementIds, newMethodElementId } from './ids';
 
 export interface MeetingPatch {
@@ -27,7 +29,7 @@ export interface MeetingPatch {
 type Refusal = { refused: string };
 
 const LABEL_MAX = 120;
-const spaced = (n: number): string => n.toLocaleString('fr-FR').replace(/[  ]/g, ' ');
+const spaced = (n: number): string => n.toLocaleString('fr-FR').replace(/[\u00a0\u202f]/g, ' ');
 
 /** Réunions attendues d'une étape (`null` : fin du projet), dans l'ordre de la méthode. */
 export function meetingsAt(def: MethodDefinition, phaseKey: string | null): ExpectedMeeting[] {
@@ -71,6 +73,37 @@ export function setAttendanceCheck(def: MethodDefinition, on: boolean): MethodDe
   return { ...def, modules };
 }
 
+/** Libellés du type « Réunion » que le Studio ajoute d'un clic (Demande D2 de s05). */
+export const MEETING_KIND_LABEL = 'Réunion';
+export const MEETING_KIND_PLURAL = 'Réunions';
+/** Refus d'`addMeeting` quand aucune sorte ne porte de réunion : le seul après lequel le Studio propose d'ajouter le type. */
+export const MEETING_KIND_MISSING = 'Ajoutez d’abord une sorte d’élément « réunion » pour porter les réunions attendues.';
+/** Phrase dite après l'ajout du type « Réunion ». */
+export const MEETING_KIND_ADDED = `Type « ${MEETING_KIND_LABEL} » ajouté au brouillon (usage « Réunion »).`;
+/** Un type nommé « Réunion » existe sans l'usage : la phrase (refus d'`addMeetingKind` et écran). */
+export const homonymMeetingKindText = (label: string): string => `Le type d’élément « ${label} » existe déjà : cochez son usage « Réunion » dans « Types d’éléments ».`;
+/** Même libellé, sans casse ni accents (« Reunion » = « Réunion ») : la forme de comparaison du noyau. */
+const sameLabel = (a: string, b: string): boolean => normalizeLabel(a) === normalizeLabel(b);
+
+/** Un type nommé « Réunion » sans l'usage « Réunion » : le Studio n'en ajoute pas un second, il dit de cocher l'usage. */
+export function homonymMeetingKind(def: MethodDefinition): ObjectTypeDef | undefined {
+  return meetingKinds(def).length > 0 ? undefined : def.objectTypes.find((t) => sameLabel(t.label, MEETING_KIND_LABEL));
+}
+
+/**
+ * Ajoute le type « Réunion » (usage « Réunion », pluriel « Réunions ») et son suivi « À faire », « En cours », « Terminé » : une réunion
+ * est tenue quand son élément est « Terminé ». Refusé quand la méthode a déjà une sorte « réunion », ou un type nommé « Réunion ».
+ */
+export function addMeetingKind(def: MethodDefinition): { def: MethodDefinition; typeKey: string } | Refusal {
+  if (meetingKinds(def).length > 0) return { refused: 'La méthode a déjà une sorte d’élément « réunion ».' };
+  const homonym = homonymMeetingKind(def);
+  if (homonym) return { refused: homonymMeetingKindText(homonym.label) };
+  if (def.objectTypes.length >= METHOD_WRITE_LIMITS.kinds) return { refused: `Une méthode compte ${spaced(METHOD_WRITE_LIMITS.kinds)} types d’éléments au plus.` };
+  const workflow = newWorkflow(def.workflows, `Suivi — ${MEETING_KIND_LABEL}`);
+  const type: ObjectTypeDef = { ...newObjectType(def, MEETING_KIND_LABEL, workflow.key), pluralLabel: MEETING_KIND_PLURAL, traits: ['meeting'] };
+  return { def: { ...def, workflows: [...def.workflows, workflow], objectTypes: [...def.objectTypes, type] }, typeKey: type.key };
+}
+
 const withMeetings = (def: MethodDefinition, meetings: ExpectedMeeting[]): MethodDefinition => ({ ...def, expectedMeetings: meetings });
 
 export function addMeeting(def: MethodDefinition, phaseKey: string | null): { def: MethodDefinition; meetingId: string } | Refusal {
@@ -79,7 +112,7 @@ export function addMeeting(def: MethodDefinition, phaseKey: string | null): { de
   if (existing.length >= METHOD_WRITE_LIMITS.expectedMeetings) {
     return { refused: `Une méthode compte ${spaced(METHOD_WRITE_LIMITS.expectedMeetings)} réunions attendues au plus.` };
   }
-  if (meetingKinds(def).length === 0) return { refused: 'Ajoutez d’abord une sorte d’élément « réunion » pour porter les réunions attendues.' };
+  if (meetingKinds(def).length === 0) return { refused: MEETING_KIND_MISSING };
   let n = existing.length + 1;
   while (existing.some((m) => m.label === `Réunion ${n}`)) n += 1;
   const id = newMethodElementId('meeting', methodElementIds(def));

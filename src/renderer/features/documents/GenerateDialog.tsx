@@ -4,6 +4,8 @@ import type { FieldValue, FieldValues } from '../../../core/contracts/entities';
 import type { ReuseLine, ReusePlan } from '../../../core/contracts/api/documents';
 import { typesWithTrait } from '../../../core/domain/method-model';
 import { originLine } from '../../../core/documents/template-serving';
+import { isRedactionMissing } from '../../../core/documents/sources';
+import { signatairesWarning } from '../../../core/quality/proces-verbal';
 import { checkGenerationValues, generationFieldGroups, generationStartValues, issuesByField, usedDocFieldKeys } from '../../../core/documents/generation-fields';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -17,6 +19,10 @@ import { ReusePanel, useReusePlan, type ReuseMode } from './ReusePanel';
 /**
  * `restrictLists` (BAO-14 étape 4, facultatif) : restriction des listes envoyée telle quelle à `documents.generate` pour un
  * nouveau document (jamais avec `documentId`), et ses phrases (`restrictNotes`), dites sous le modèle.
+ *
+ * D-288 (Doc-B2) : `initialTitle` (facultatif) propose le titre du document (« Créer ce livrable ») à la place du nom du
+ * modèle ; pour une copie du procès-verbal de mise en production, l'avertissement « signataires » de la recette
+ * (`signatairesWarning`, `proces-verbal.ts`, réutilisé tel quel) est dit sous le modèle.
  */
 export function GenerateDialog({
   ctx,
@@ -26,6 +32,7 @@ export function GenerateDialog({
   onDone,
   restrictLists,
   restrictNotes,
+  initialTitle,
 }: {
   ctx: ProjectContext;
   documentId?: string;
@@ -34,6 +41,7 @@ export function GenerateDialog({
   onDone: (id: string) => void;
   restrictLists?: import('../../../core/contracts/api/documents').ListRestriction[];
   restrictNotes?: string[];
+  initialTitle?: string | undefined;
 }) {
   const restriction = !documentId && restrictLists ? restrictLists : undefined;
   // Modèles qui servent le projet : ceux de sa méthode, puis ceux de sa méthode d'origine s'il a été passé à une copie (SM-19, STU-5 b).
@@ -63,6 +71,7 @@ export function GenerateDialog({
 
   const docType = ctx.method.definition.objectTypes.find((t) => t.key === template?.typeKey);
   const shownVersion = published.find((v) => String(v.version) === version) ?? published[0];
+  const mepWarning = template?.typeKey && shownVersion && (template.originRef ?? '').startsWith('generique.pv_mep ') ? signatairesWarning(ctx.method.definition, template.typeKey, shownVersion.bindings) : null;
   const groups = useMemo(() => generationFieldGroups(docType?.fields ?? [], usedDocFieldKeys(shownVersion?.bindings ?? [])), [docType, shownVersion]);
   const ordered = [...groups.main, ...groups.others];
   const referenceOptions = (refType: string | undefined) => ctx.items.filter((i) => i.typeKey === refType).map((i) => ({ id: i.id, label: `${i.ref} — ${i.title}` }));
@@ -126,7 +135,7 @@ export function GenerateDialog({
   const hiddenCount = (activePlan?.fields ?? []).filter((l) => checked.has(lineKey(l)) && othersKeys.has(l.key)).length;
 
   useEffect(() => {
-    if (!title && template && !documentId) setTitle(template.name);
+    if (!title && template && !documentId) setTitle(initialTitle ?? template.name);
     setVersion('');
   }, [template?.id]);
 
@@ -174,7 +183,13 @@ export function GenerateDialog({
             ...(carryOver ? { carryOver } : {}),
             ...(restriction ? { restrictLists: restriction } : {}),
           }),
-        (g) => `${g.document.item.ref} : version ${g.version.version} générée${g.report.missing.length ? ` — ${MOTS.valeursAbsentes(g.report.missing.length)}` : ''}${g.report.notices?.length ? ` — ${g.report.notices.join(' ')}` : ''}`,
+        (g) => {
+          // Mandat D-288, Doc-B3 (relecture R2, passage de la coordination) : les sections « à rédiger » sont dites à part des
+          // valeurs vraiment absentes.
+          const toWrite = g.report.missing.filter(isRedactionMissing).length;
+          const absent = g.report.missing.length - toWrite;
+          return `${g.document.item.ref} : version ${g.version.version} générée${absent ? ` — ${MOTS.valeursAbsentes(absent)}` : ''}${toWrite ? ` — ${MOTS.sectionsARediger(toWrite)}` : ''}${g.report.notices?.length ? ` — ${g.report.notices.join(' ')}` : ''}`;
+        },
         (e) => {
           // Refus du serveur (borne, option inconnue, référence d'un autre projet…) : reportés sous les champs, saisie conservée.
           const found = issuesByField(e.issues);
@@ -210,7 +225,8 @@ export function GenerateDialog({
       )}
       <form id="documents-generate" ref={formRef} onSubmit={submit} noValidate>
         <FormField label="Modèle" htmlFor="documents-generate-template" required>
-          <select id="documents-generate-template" value={template?.id ?? ''} onChange={(e) => setChosen(e.target.value)} disabled={!!templateId}>
+          {/* Nom lu « Modèle » (sans la marque d'obligation) : la liste n'est pas l'enfant unique du champ. */}
+          <select id="documents-generate-template" aria-labelledby="documents-generate-template-label" value={template?.id ?? ''} onChange={(e) => setChosen(e.target.value)} disabled={!!templateId}>
             {usable.map((t) => (
               <option key={t.id} value={t.id}>
                 {t.name} (v{t.publishedVersion}, {t.typeLabel ?? t.typeKey})
@@ -220,6 +236,11 @@ export function GenerateDialog({
           {template && originLine(template) && (
             <p className="muted small" data-template-origin>
               {originLine(template)}
+            </p>
+          )}
+          {mepWarning && (
+            <p className="muted small" data-generate-signataires>
+              {mepWarning}
             </p>
           )}
           {restriction &&

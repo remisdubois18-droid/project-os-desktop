@@ -27,6 +27,7 @@ export const ACTION_LABELS: Record<string, string> = {
   left_behind_decided: 'élément resté derrière le projet tranché',
   'imports.reverted': 'annulation d’import',
   milestone_decided: 'décision de jalon',
+  milestone_proof: 'preuve gardée avec une décision de jalon',
   milestone_planned: 'planification de jalon',
   baseline_captured: 'nouvelle référence',
   closed: 'clôture',

@@ -1,13 +1,14 @@
 /**
  * Édition des vues (UC-08 : genre, types, colonnes) et des phases déclaratives (UC-09 : liste ordonnée).
  */
-import { useState, type FormEvent } from 'react';
+import { Fragment, useState, type FormEvent } from 'react';
 import { VIEW_KINDS, type MethodDefinition, type PhaseDef, type ProjectRoleDef, type ViewDef, type ViewKind } from '../../../core/contracts/method';
 import { addStep, move, uniqueKey, withoutUnavailableCards } from '../../../core/studio/editing';
 import type { DurationUnit } from '../../../core/contracts/method-v2';
 import { moduleColumnsFor } from '../../../core/domain/view-columns';
 import { Button } from '../../components/ui';
-import { withClosure, withDeliverableTypes, withExit } from '../../../core/studio/milestone-editing';
+import { projectRoleUsed, withClosure, withDeliverableTypes, withExit, withMilestoneDecider } from '../../../core/studio/milestone-editing';
+import { MilestoneApprovalControls } from './StepPanel';
 import { BUILTIN_COLUMNS, VIEW_KIND_LABELS } from './labels';
 import { DeliverableTypesEditor, MilestoneEditor } from './MilestoneEditor';
 import { fid } from './paths';
@@ -204,7 +205,7 @@ function ProjectRolesEditor({ def, onChange }: { def: MethodDefinition; onChange
     const { projectRoles: _r, ...rest } = def;
     onChange(next.length ? { ...rest, projectRoles: next } : rest);
   };
-  const usedBy = (key: string) => def.phases.some((p) => p.ownerRole === key || p.exit?.deciderRole === key) || def.closure?.deciderRole === key;
+  const usedBy = (key: string) => projectRoleUsed(def, key);
   const add = (e: FormEvent) => {
     e.preventDefault();
     if (!label.trim()) return;
@@ -250,15 +251,16 @@ function ProjectRolesEditor({ def, onChange }: { def: MethodDefinition; onChange
   );
 }
 
-/** Pilote (phase) ou décideur (jalon de sortie) : clé de rôle de projet, ou aucune. */
+/**
+ * Pilote (phase) ou décideur (jalon de sortie) : clé de rôle de projet, ou aucune. Décideur : règle unique `withMilestoneDecider`
+ * (retirer le décideur retire l'approbation réservée et les délégataires, mandat D-288).
+ */
 function withPhaseRole(p: PhaseDef, as: 'owner' | 'decider', key: string): PhaseDef {
   if (as === 'owner') {
     const { ownerRole: _o, ...rest } = p;
     return key ? { ...rest, ownerRole: key } : rest;
   }
-  const exit = p.exit ?? { checks: [] };
-  const { deciderRole: _d, ...exitRest } = exit;
-  return { ...p, exit: key ? { ...exitRest, deciderRole: key } : exitRest };
+  return { ...p, exit: withMilestoneDecider(p.exit ?? { checks: [] }, key || null) };
 }
 
 /** SM-33 (D-145) : unité des durées d'étape d'une méthode ; absente de la définition, « jours du calendrier ». */
@@ -356,24 +358,29 @@ export function PhasesEditor({ def, onChange, avoidKeys = [] }: { def: MethodDef
               </div>
               {roles.length > 0 &&
                 (['owner', 'decider'] as const).map((as) => (
-                  <div className="studio-label" key={as}>
-                    <label htmlFor={as === 'owner' ? fid('phases', i, 'ownerRole') : fid('phases', i, 'exit', 'deciderRole')}>
-                      {as === 'owner' ? `Rôle pilote de l’étape ${i + 1}` : `Rôle décideur du jalon de l’étape ${i + 1}`}
-                    </label>
-                    <select
-                      // Identifiant au chemin du contrat (`phases[i].exit.deciderRole`) : une erreur de validation y mène.
-                      id={as === 'owner' ? fid('phases', i, 'ownerRole') : fid('phases', i, 'exit', 'deciderRole')}
-                      value={(as === 'owner' ? p.ownerRole : p.exit?.deciderRole) ?? ''}
-                      onChange={(e) => setPhases(def.phases.map((x, j) => (j === i ? withPhaseRole(x, as, e.target.value) : x)))}
-                    >
-                      <option value="">— Aucun —</option>
-                      {roles.map((r) => (
-                        <option key={r.key} value={r.key}>
-                          {r.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+                  <Fragment key={as}>
+                    <div className="studio-label">
+                      <label htmlFor={as === 'owner' ? fid('phases', i, 'ownerRole') : fid('phases', i, 'exit', 'deciderRole')}>
+                        {as === 'owner' ? `Rôle pilote de l’étape ${i + 1}` : `Rôle décideur du jalon de l’étape ${i + 1}`}
+                      </label>
+                      <select
+                        // Identifiant au chemin du contrat (`phases[i].exit.deciderRole`) : une erreur de validation y mène.
+                        id={as === 'owner' ? fid('phases', i, 'ownerRole') : fid('phases', i, 'exit', 'deciderRole')}
+                        value={(as === 'owner' ? p.ownerRole : p.exit?.deciderRole) ?? ''}
+                        onChange={(e) => setPhases(def.phases.map((x, j) => (j === i ? withPhaseRole(x, as, e.target.value) : x)))}
+                      >
+                        <option value="">— Aucun —</option>
+                        {roles.map((r) => (
+                          <option key={r.key} value={r.key}>
+                            {r.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    {as === 'decider' && (
+                      <MilestoneApprovalControls def={def} milestone={p.exit} target={{ kind: 'exit', phaseKey: p.key }} base={['phases', i, 'exit']} name={`du jalon de l’étape ${i + 1}`} onChange={onChange} />
+                    )}
+                  </Fragment>
                 ))}
             </div>
             <DeliverableTypesEditor def={def} phase={p} index={i} onChange={(keys) => setPhases(def.phases.map((x, j) => (j === i ? withDeliverableTypes(x, keys) : x)))} />

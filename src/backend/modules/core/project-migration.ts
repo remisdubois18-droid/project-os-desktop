@@ -10,7 +10,7 @@ import type { FieldValues, Item, LeftBehindDecision, LeftBehindItem, LeftBehindK
 import { diffRecords } from '../../../core/domain/diff';
 import { findType } from '../../../core/domain/method-model';
 import { migrateFieldValues, migrateState, planMethodMigration, type CheckedMigrationPlan, type StateMappings } from '../../../core/domain/migration';
-import { currentLeftBehind, deliverableObligations, leftBehindOf, meetingObligations, resolveRules, type RuleDecisionLike } from '../../../core/domain/obligations';
+import { currentLeftBehind, deliverableObligations, EVIDENCE_LABELS, evidenceOf as evidenceRuleOf, leftBehindOf, meetingObligations, RESERVES_EXCLUDED_LABEL, resolveRules, type RuleDecisionLike } from '../../../core/domain/obligations';
 import type { MethodModel } from '../../../core/domain/method-reader';
 import { logTech } from '../../app/tech-log';
 import { parseJson } from '../../util/json';
@@ -156,8 +156,50 @@ export class ProjectMigrationService {
       }
       for (const [id, o] of was) if (!is.has(id)) out.push(`${words.article} « ${labelOf(o)} » ${words.gone} pour ce projet.`);
     };
-    compare(deliverableObligations(from, fromRules), deliverableObligations(to, toRules), (o) => o.deliverable.id, (o) => o.deliverable.label, { article: 'Le document', feminine: false, gone: 'n’est plus demandé', added: 'est ajouté' });
+    const fromDeliverables = deliverableObligations(from, fromRules);
+    const toDeliverables = deliverableObligations(to, toRules);
+    compare(fromDeliverables, toDeliverables, (o) => o.deliverable.id, (o) => o.deliverable.label, { article: 'Le document', feminine: false, gone: 'n’est plus demandé', added: 'est ajouté' });
+    // Mandat D-288, tranche j2 (L2.4-i) : une preuve exigée au jalon qui change pour un document demandé des deux côtés est dite au
+    // chef de projet qui migre ; un point déjà décidé n'est jamais rouvert (Q-RETROACTIF). Passage de la coordination à l'intégration.
+    const evidenceOf = (d: { evidence?: { level: keyof typeof EVIDENCE_LABELS } | undefined }) => EVIDENCE_LABELS[d.evidence?.level ?? 'state'];
+    // Mandat D-288, tranche v4-suites (A, passage j2b P1) : au même niveau, l'option des réserves (absente = acceptées) est comparée
+    // aussi ; la phrase reprend le libellé du noyau (`RESERVES_EXCLUDED_LABEL`), sans seconde copie.
+    const reservesOf = (d: Parameters<typeof evidenceRuleOf>[0]) => evidenceRuleOf(d).reserves ?? 'accepted';
+    const visaWords = RESERVES_EXCLUDED_LABEL.replace(/ ne suffit pas$/, '').replace(/^U/, 'u');
+    const beforeById = new Map(fromDeliverables.map((o) => [o.deliverable.id, o.deliverable]));
+    for (const o of toDeliverables) {
+      const old = beforeById.get(o.deliverable.id);
+      if (old && evidenceOf(old) !== evidenceOf(o.deliverable)) {
+        out.push(`Le document « ${o.deliverable.label} » : preuve exigée au jalon « ${evidenceOf(old)} » → « ${evidenceOf(o.deliverable)} » pour les points à venir ; un point déjà décidé n’est pas rouvert.`);
+      } else if (old && reservesOf(old) !== reservesOf(o.deliverable)) {
+        const now = reservesOf(o.deliverable) === 'excluded' ? 'ne suffit plus' : 'suffit de nouveau';
+        out.push(`Le document « ${o.deliverable.label} » : ${visaWords} ${now}, pour les points à venir ; un point déjà décidé n’est pas rouvert.`);
+      }
+    }
     compare(meetingObligations(from, fromRules), meetingObligations(to, toRules), (o) => o.meeting.id, (o) => o.meeting.label, { article: 'La réunion', feminine: true, gone: 'n’est plus demandée', added: 'est ajoutée' });
+    // Mandat D-288, tranche j3 (EXT-A-4) : un jalon qui devient (ou cesse d'être) « approbation réservée au rôle » est dit au chef de
+    // projet qui migre ; une décision déjà prise n'est jamais rouverte. Passage de la coordination à l'intégration (PI-7, P3).
+    const reservedOf = (m: MethodModel) => {
+      const def = m.definition;
+      const roles = new Map((def.projectRoles ?? []).map((r) => [r.key, r.label] as const));
+      const out = new Map<string, { label: string; role: string }>();
+      const add = (key: string, label: string, ms: { approval?: string | undefined; deciderRole?: string | undefined } | undefined) => {
+        if (ms?.approval === 'reserved' && ms.deciderRole) out.set(key, { label, role: roles.get(ms.deciderRole) ?? ms.deciderRole });
+      };
+      for (const p of def.phases) {
+        add(`exit:${p.key}`, `sortie de l’étape « ${p.label} »`, p.exit);
+        for (const pt of p.points ?? []) add(`point:${pt.id}`, `point « ${pt.label} »`, pt);
+      }
+      add('closure', 'clôture du projet', def.closure);
+      return out;
+    };
+    const reservedBefore = reservedOf(from);
+    const reservedAfter = reservedOf(to);
+    for (const [key, r] of reservedAfter) {
+      const old = reservedBefore.get(key);
+      if (!old || old.role !== r.role) out.push(`Jalon ${r.label} : approbation réservée au rôle « ${r.role} » pour les décisions à venir ; aucune décision prise n’est rouverte.`);
+    }
+    for (const [key, r] of reservedBefore) if (!reservedAfter.has(key)) out.push(`Jalon ${r.label} : l’approbation n’est plus réservée au rôle « ${r.role} » ; le décideur attendu redevient une information.`);
     return out;
   }
 

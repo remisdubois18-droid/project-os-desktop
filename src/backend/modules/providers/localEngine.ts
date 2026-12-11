@@ -7,8 +7,9 @@
  * ignorées dans l'application installée, où seul le moteur livré est admis (SEC-A-2).
  */
 import { fork, type ChildProcess } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { appendFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { LOCAL_STT_PASSAGES_SUFFIX } from '../../../core/contracts/api/recordings';
 import { LOCAL_STT_DEFAULT_TIMEOUT_MS, LOCAL_STT_MODEL_FILES, LOCAL_STT_VAD_FILE } from '../../../core/providers/localStt';
 import { appIsPackaged } from '../../app/packaged';
 
@@ -112,6 +113,22 @@ function workerEnv(job: Record<string, unknown>): NodeJS.ProcessEnv {
   return env;
 }
 
+/**
+ * Mandat D-288, rd-4g (RD-4g) : chaque passage rendu par le moteur (`{passage:{…}}`) est ajouté au relevé posé à côté du
+ * fichier de travail (`<son>` + `LOCAL_STT_PASSAGES_SUFFIX`), que `recordings.transcribe` lit si la transcription est annulée
+ * ou coupée, puis efface avec le fichier de travail. Une écriture impossible ne gêne jamais la transcription (rien de gardé).
+ */
+function keepPassage(job: Record<string, unknown>, p: unknown): void {
+  if (job.mode !== 'transcribe' || typeof job.wavPath !== 'string' || typeof p !== 'object' || p === null) return;
+  const { startMs, endMs, text } = p as Record<string, unknown>;
+  if (typeof startMs !== 'number' || typeof endMs !== 'number' || typeof text !== 'string' || !text.trim()) return;
+  try {
+    appendFileSync(job.wavPath + LOCAL_STT_PASSAGES_SUFFIX, `${JSON.stringify({ startMs, endMs, text })}\n`);
+  } catch {
+    /* relevé impossible : la transcription continue, aucune partielle ne sera gardée */
+  }
+}
+
 /** Lance le processus de travail et lit son protocole JSON sur la sortie standard. */
 function spawnWorker(job: Record<string, unknown>, timeoutMs: number, hooks: LocalSttHooks = {}): Promise<{ line: Record<string, unknown>; child: ChildProcess }> {
   return new Promise((resolve, reject) => {
@@ -130,8 +147,12 @@ function spawnWorker(job: Record<string, unknown>, timeoutMs: number, hooks: Loc
     });
     let buf = '';
     let lastLine: Record<string, unknown> | null = null;
+    // rd-4g : plus aucun passage relevé une fois l'issue tranchée (le relevé est alors lu puis effacé par l'appelant ;
+    // une ligne tardive le recréerait dans l'espace).
+    let settled = false;
     const stderr: string[] = [];
     const timer = setTimeout(() => {
+      settled = true;
       child.kill();
       reject(new LocalSttError('timeout', `Transcription arrêtée après ${Math.round(timeoutMs / 60000)} min (délai maximal).`));
     }, timeoutMs);
@@ -145,6 +166,7 @@ function spawnWorker(job: Record<string, unknown>, timeoutMs: number, hooks: Loc
         try {
           const j = JSON.parse(line) as Record<string, unknown>;
           lastLine = j;
+          if (j.passage !== undefined && !settled) keepPassage(job, j.passage);
           const p = j.progress as { phase?: string; done?: number; of?: number } | undefined;
           if (p && hooks.progress && typeof p.done === 'number' && typeof p.of === 'number') {
             const phase = p.phase === 'loading' || p.phase === 'vad' || p.phase === 'transcribing' ? p.phase : null;
@@ -160,11 +182,21 @@ function spawnWorker(job: Record<string, unknown>, timeoutMs: number, hooks: Loc
       if (stderr.join('').length > 64 * 1024) stderr.splice(0, 1);
     });
     child.on('error', (e) => {
+      settled = true;
       clearTimeout(timer);
       process.removeListener('exit', killOnExit);
       reject(new LocalSttError('spawn_failed', scrubPaths(`Le moteur de transcription n’a pas pu démarrer : ${e.message}`)));
     });
+    // Relance 2 : issue tranchée une fois la sortie lue en entier : à la fermeture des flux (`close`, après la dernière
+    // ligne), pas à la seule fin du processus (`exit`, qui peut précéder les dernières lignes) ; aucun passage reçu n'est
+    // perdu. `exit` ne tranche que si la sortie est déjà finie (ou n'est pas un flux, comme un enfant simulé).
     child.on('exit', (code) => {
+      if ((child.stdout as { readableEnded?: boolean } | null)?.readableEnded !== false) finish(code);
+    });
+    child.on('close', (code) => finish(code));
+    function finish(code: number | null) {
+      if (settled) return;
+      settled = true;
       clearTimeout(timer);
       process.removeListener('exit', killOnExit);
       if (cancelled) reject(new LocalSttError('cancelled', 'Transcription annulée : rien n’a été conservé.'));
@@ -173,7 +205,7 @@ function spawnWorker(job: Record<string, unknown>, timeoutMs: number, hooks: Loc
         const err = lastLine.error as { kind?: string; message?: string } | undefined;
         reject(new LocalSttError(err?.kind ?? 'failed', scrubPaths(err?.message ?? 'Transcription locale échouée.')));
       } else reject(new LocalSttError('crashed', scrubPaths(`Le moteur de transcription s’est arrêté sans résultat (code ${code}). ${stderr.join('').slice(-400)}`.trim())));
-    });
+    }
   });
 }
 

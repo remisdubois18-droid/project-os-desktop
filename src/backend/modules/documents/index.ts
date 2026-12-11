@@ -13,14 +13,18 @@ import { documentsMigrations } from './migrations';
 import { changeFolder, checkFolderAtOpen, folderState, resolveDocumentPath } from './folder';
 import { exportView } from './export-view';
 import { converterStatus } from './converter';
-import { conversionNote, exportPdf, LEGACY_FORMATS, PreviewStore, previewFileText, previewPdf, withImportableSource, withPublisherText } from './conversions';
+import { conversionNote, derivePdf, exportPdf, LEGACY_FORMATS, PreviewStore, previewFileText, previewPdf, withImportableSource, withPublisherText } from './conversions';
 import { exportPlanningPdf, exportProjectXml } from './planning-export';
-import { exportOfficeFile } from './office-export';
+import { exportOfficeFile, exportVersionCopy, identicalVersionCopy } from './office-export';
 import { DocumentService, type ExternalChange, type ExternalSyncParams, type ExternalSyncRefusal } from './service';
 import { oneBeyondReader, oneStatus, readOne, snapshotOne, type OneSourceSnapshot } from './one';
 import { previewTooLarge } from './package';
 import { MAX_ONE_INPUT_BYTES } from '../../../core/documents/one';
-import { mkdtempSync, rmSync, copyFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, copyFileSync, writeFileSync } from 'node:fs';
+import { prepareExportTarget, writeExportFile } from '../../util/export-target';
+import { printHtml } from '../../../core/documents/print-html';
+import { checkFileName } from './export-board';
+import { MINUTES_RENDER_SERVICE, type MinutesRenderService } from '../../../core/documents/minutes-sources';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { FileRef } from '../../../core/contracts/capture';
@@ -33,6 +37,33 @@ import { listDiagrams, readDiagram } from './diagram-store';
 import { exportDiagram, exportDiagramPng } from './diagram-export';
 import { exportDashboard } from './bao16-dashboard';
 import { exportPortfolio } from './bao16-portfolio';
+
+/**
+ * CR-MODELE (point 7) : rendu d'un compte rendu avec un modèle de l'organisation. Ordre : modèle contrôlé (marque, format,
+ * version publiée, liste fermée) **avant** toute lecture de données ; réunion lue par `readMeeting` (l'API, sous le compte de
+ * l'appel : refus propagé) ; rendu natif reproductible ; `pdf` = conversion de ce rendu par le convertisseur facultatif
+ * (`derivePdf`, famille « texte ») ; absent → `UNSUPPORTED` (C-c). Rien n'est écrit dans l'espace.
+ */
+function minutesRenderService(documents: DocumentService): MinutesRenderService {
+  return {
+    async render(readMeeting, p) {
+      const checked = documents.minutesTemplateCheck(p.templateId, p.format);
+      const meeting = await readMeeting(p.meetingId);
+      const native = documents.renderMinutesNative(checked, meeting, p.version);
+      if (p.format !== 'pdf') return native;
+      const dir = mkdtempSync(join(tmpdir(), 'project-os-compte-rendu-pdf-'));
+      try {
+        const fileName = `compte-rendu.${native.extension}`;
+        const path = join(dir, fileName);
+        writeFileSync(path, native.bytes);
+        const pdf = await derivePdf({ path, fileName }, 'Compte rendu en PDF', 'text');
+        return { ...native, bytes: pdf.pdf, extension: 'pdf' };
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    },
+  };
+}
 
 // Un refus peut contenir des pertes dérivées de la source : le contrôle s'applique aussi avant cette restitution.
 const readOneOutcome = (source: OneSourceSnapshot) => readOne(source).then(
@@ -134,6 +165,53 @@ function recomputeTexts(ctx: ModuleContext, service: DocumentService, p: { versi
 }
 
 /**
+ * D-288 (Doc-A, ajout) — `documents.exportNative` : copie à l'identique (`docx`, octets relus et comparés à l'empreinte de la
+ * version) ou impression par le port de l'application (`pdf`, depuis les blocs ; contrôle `%PDF-`). Destination d'abord (R-41,
+ * aide commune) : rien n'est lu si elle est refusée. Aucun programme tiers n'est lancé.
+ * D-288 (Doc-C, ajout) : `original`, copie à l'identique d'une version de tout format (`exportVersionCopy`) ; la copie `docx` suit
+ * la même règle de copie (`identicalVersionCopy`), une seule implémentation.
+ */
+async function exportNative(ctx: ModuleContext, documents: DocumentService, p: ApiParsedParams<'documents.exportNative'>) {
+  if (p.format === 'original') return exportVersionCopy(ctx, documents, p);
+  const session = ctx.requireSession();
+  const extension = `.${p.format}`;
+  const what = p.format === 'pdf' ? 'Le PDF du document' : 'La copie DOCX du document';
+  const target = prepareExportTarget(p.targetPath, { workspaceDir: session.info.directory, overwrite: p.overwrite, what, example: `C:\\Users\\vous\\Documents\\document${extension}`, extension, refuseTypedDirectory: true });
+  checkFileName(target.path);
+  const v = documents.nativeExport(p.documentId, p.versionId, p.format);
+  let bytes: Buffer;
+  if (v.print) {
+    bytes = Buffer.from(await ctx.print.htmlToPdf(printHtml(v.print), { orientation: 'portrait', pageSize: 'A4' }));
+    if (bytes.subarray(0, 5).toString('latin1') !== '%PDF-') throw new PosError('VALIDATION', 'L’impression n’a pas produit un PDF ; rien n’a été écrit.');
+  } else {
+    bytes = (await identicalVersionCopy(v, 'Copie DOCX')).bytes;
+  }
+  const w = writeExportFile(target, bytes, `${what} n’a pas pu être écrit à cet emplacement.`);
+  return { path: w.path, format: p.format, version: v.version, sha256: w.sha256, size: w.size, replaced: w.replaced, engine: 'Project OS', ...(v.print ? {} : { identical: true }) };
+}
+
+/**
+ * D-288 (Doc-F, ajout) — `documents.exportOriginal` : copie à l'identique du fichier d'origine gardé d'une version importée par
+ * conversion. Destination d'abord (R-41, aide commune : jamais dans l'espace, remplacement seulement confirmé) ; elle doit porter
+ * l'extension de l'original ; octets relus et comparés à l'empreinte gardée à l'import (`identicalVersionCopy`, une seule règle de
+ * copie). Aucun programme tiers.
+ */
+async function exportOriginal(ctx: ModuleContext, documents: DocumentService, p: ApiParsedParams<'documents.exportOriginal'>) {
+  const session = ctx.requireSession();
+  const what = 'Le fichier d’origine';
+  const target = prepareExportTarget(p.targetPath, { workspaceDir: session.info.directory, overwrite: p.overwrite, what, example: 'C:\\Users\\vous\\Documents\\document.doc', refuseTypedDirectory: true });
+  checkFileName(target.path);
+  const v = documents.originalFile(p.documentId, p.versionId);
+  const extension = extname(v.fileName).toLowerCase();
+  if (extname(target.path).toLowerCase() !== extension) {
+    throw new PosError('VALIDATION', `Le fichier de destination doit porter l’extension ${extension || '(aucune)'}, celle du fichier d’origine « ${v.fileName} » : rien n’a été écrit.`);
+  }
+  const copy = await identicalVersionCopy(v, 'Fichier d’origine');
+  const w = writeExportFile(target, copy.bytes, `${what} n’a pas pu être écrit à cet emplacement.`);
+  return { path: w.path, version: v.version, fileName: v.fileName, sha256: w.sha256, size: w.size, replaced: w.replaced, identical: true as const };
+}
+
+/**
  * D-SD-15 B : dans un espace partagé avec l'équipe (équipe + point configuré), le geste attend la connexion au point — essai
  * de connexion (`sync.test`), sans écriture. Hors équipe, ou pendant un rejeu : rien n'est exigé. Message en français clair,
  * sans identifiant technique ; rien n'est modifié quand le geste est refusé.
@@ -160,7 +238,12 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsAp
    */
   const releveFirst = (documentId: string) => ctx.requireSession().outsideOperation(() => ctx.app.call('documents.syncExternal', { documentId }));
   return {
-    'documents.sources': (p) => d().sources(p.methodKey, p.methodVersion, p.typeKey),
+    // CR-MODELE (point 3) : la réunion désignée est lue par l'API sous le compte de l'appel (refus propagé), jamais en base.
+    'documents.sources': async (p) => {
+      if (!('usage' in p)) return d().sources(p.methodKey, p.methodVersion, p.typeKey);
+      const documents = d();
+      return documents.minutesSources(p.meetingId ? await ctx.app.call('meetings.get', { meetingId: p.meetingId }) : null);
+    },
     'documents.listTemplates': (p) => d().listTemplates(p ?? {}),
     'documents.getTemplate': (p) => d().getTemplate(p.templateId),
     // FMT-5 : un format binaire ancien est d'abord converti (convertisseur facultatif), puis suit le chemin ordinaire.
@@ -195,6 +278,23 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsAp
     'documents.createDiagram': (p) => d().createDiagram(p),
     'documents.saveDiagramVersion': (p) => d().saveDiagramVersion(p),
     'documents.readDiagram': (p) => readDiagram(d(), p),
+    // D-288 (Doc-A, ajout) : édition en blocs d'un document Word, export sans programme tiers.
+    'documents.readNative': (p) => d().readNative(p),
+    // Relecture R1 : une copie de travail modifiée hors application est d'abord relevée (opération « Relire » à part, comme
+    // `releveFirst` ci-dessus) ; si une version en est née, elle est concurrente du brouillon : refus, reprise par l'écran.
+    'documents.saveNativeVersion': (p) => {
+      const documents = d();
+      return (async () => {
+        const recorded = await releveFirst(p.documentId);
+        const last = recorded[recorded.length - 1];
+        if (last) throw documents.nativeExternalConflict(p.baseVersion, last.version);
+        return documents.saveNativeVersion(p);
+      })();
+    },
+    'documents.exportNative': (p) => exportNative(ctx, d(), p),
+    // D-288 (Doc-F, ajout) : relevé de préservation (lecture seule) et export à l'identique du fichier d'origine gardé.
+    'documents.versionChanges': (p) => d().versionChanges(p),
+    'documents.exportOriginal': (p) => exportOriginal(ctx, d(), p),
     'documents.listDiagrams': (p) => listDiagrams(ctx, p),
     'documents.exportDiagram': (p) => exportDiagram(ctx, d(), p),
     'documents.exportDiagramPng': (p) => exportDiagramPng(ctx, d(), p),
@@ -230,7 +330,12 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsAp
       return d().publishTemplateVersion(p.versionId, p.methodVersion);
     },
     'documents.discardTemplateDraft': (p) => d().discardTemplateDraft(p.versionId),
-    'documents.previewTemplate': (p) => d().previewTemplate(p.versionId, p.projectId),
+    // CR-MODELE (point 5) : aperçu sur une réunion lue par l'API sous le compte de l'appel.
+    'documents.previewTemplate': async (p) => {
+      if (p.meetingId === undefined) return d().previewTemplate(p.versionId, p.projectId);
+      const documents = d();
+      return documents.previewMinutes(p.versionId, await ctx.app.call('meetings.get', { meetingId: p.meetingId }), p.minutesVersion);
+    },
     // Méthodes internes de rejeu (DOC-1a) : écrivent les lignes d'un document créé ou versionné sur un autre poste. Jamais
     // appelées à la main (garde `REPLAY_ONLY_METHODS` du répartiteur) ; les octets sont déjà au magasin (réception avant rejeu).
     'documents.recordCreation': (p) => d().recordCreation(p, recomputeTexts(ctx, d(), p)),
@@ -262,7 +367,8 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsAp
           return documents.importFile(p, read.content);
         })();
       }
-      const chain = (source: string) => withImportableSource(source, (sourcePath, c) => withPublisherText(sourcePath, (snapshot, read) => documents.importFile({ ...p, sourcePath: snapshot, ...(c ? { conversionNote: conversionNote(c) } : {}) }, read)));
+      // D-288 (Doc-F, ajout) : un ancien format converti garde son fichier d'origine (`original`, la source avant conversion).
+      const chain = (source: string) => withImportableSource(source, (sourcePath, c) => withPublisherText(sourcePath, (snapshot, read) => documents.importFile({ ...p, sourcePath: snapshot, ...(c ? { conversionNote: conversionNote(c), original: source } : {}) }, read)));
       // D234-IMPORT-DOCUMENT-SANS-LIEN : un ancien format et une publication sont lus par leur chemin avant le service ; sous le dossier
       // des documents ou celui de l'espace, toute la chaîne part d'une copie contrôlée. Les autres formats : contrôle au service.
       return LEGACY_FORMATS[ext] !== undefined || ext === '.pub' ? documents.withChosenSourceCopy(p.sourcePath, chain) : chain(p.sourcePath);
@@ -293,7 +399,8 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsAp
           return documents.importVersion(p, read.content);
         })();
       }
-      const chain = (source: string) => withImportableSource(source, (sourcePath, c) => withPublisherText(sourcePath, (snapshot, read) => documents.importVersion({ ...p, sourcePath: snapshot, ...(c ? { note: [p.note, conversionNote(c)].filter(Boolean).join('\n') } : {}) }, read)));
+      // D-288 (Doc-F, ajout) : même chose pour une nouvelle version (original gardé avec elle).
+      const chain = (source: string) => withImportableSource(source, (sourcePath, c) => withPublisherText(sourcePath, (snapshot, read) => documents.importVersion({ ...p, sourcePath: snapshot, ...(c ? { note: [p.note, conversionNote(c)].filter(Boolean).join('\n'), original: source } : {}) }, read)));
       // D234-IMPORT-DOCUMENT-SANS-LIEN : ancien format ou publication sous une racine, la chaîne part d'une copie contrôlée.
       return LEGACY_FORMATS[ext] !== undefined || ext === '.pub' ? documents.withChosenSourceCopy(p.sourcePath, chain) : chain(p.sourcePath);
     },
@@ -458,6 +565,9 @@ export const documentsModule: BackendModule = {
       'documents.listDiagrams',
       'documents.exportDiagram',
       'documents.exportDiagramPng',
+      // D-288 (Doc-A, ajout) : lecture en blocs et export sans programme tiers, jamais captés.
+      'documents.readNative',
+      'documents.exportNative',
       'documents.exportDashboard',
       'documents.exportPortfolio',
       'documents.exportProjectXml',
@@ -494,5 +604,9 @@ export const documentsModule: BackendModule = {
   ],
   createHandlers: createDocumentsHandlers,
   // Contrôle du « Dossier des documents » à l'ouverture (P4B) : informatif, l'espace s'ouvre même si le dossier est injoignable.
-  onSessionOpen: (session) => void checkFolderAtOpen(session.db),
+  onSessionOpen: (session) => {
+    void checkFolderAtOpen(session.db);
+    // CR-MODELE (point 7) : service interne de rendu d'un compte rendu avec un modèle, retrouvé par sa clé (aucune méthode d'API).
+    session.service<MinutesRenderService>(MINUTES_RENDER_SERVICE, (s) => minutesRenderService(s.service('documents', (x) => new DocumentService(x))));
+  },
 };

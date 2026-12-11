@@ -8,6 +8,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { basename, join, resolve } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { ensureTestVault, launch, sandbox, type Sandbox } from '../e2e/app';
+import { archiveInitiale } from '../e2e/helpers/archive-initiale';
 
 export { launch, sandbox, type Sandbox };
 
@@ -321,7 +322,7 @@ export async function equipeDeuxPostes(
     await api(pa, 'access.assign', { accountId: obs.id, roleId: ro.id, scope: { kind: 'project', projectId: project.id } });
     await donnerLeDroitDInviter(pa, lou.id);
     const archive = join(pointDir, 'etat-initial.zip');
-    await api(pa, 'backup.create', { destination: archive });
+    await archiveInitiale(pa, archive);
     point = await startPoint(pointDir, archive);
     await api(pa, 'sync.configure', { url: point.url, profile: 'poste' });
     const tokA = await api<{ token: string }>(pa, 'sync.issueAccountToken', { accountId: camille.id, bootstrapToken: BOOT });

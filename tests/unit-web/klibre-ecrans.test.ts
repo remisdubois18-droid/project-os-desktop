@@ -251,13 +251,13 @@ describe('ajout rapide : une carte à l’étape de départ de son type, rangée
   });
 });
 
-describe('aucune écriture d’étape dans les écrans du tableau', () => {
-  it('« items.transition » n’apparaît dans aucun fichier du dossier des vues', async () => {
+describe('aucune écriture d’étape dans les écrans du tableau, hors du choix du chef de projet (l3-6, D-293 Q28)', () => {
+  it('« items.transition » n’apparaît que dans `use-status-follow.ts`, nulle part ailleurs du dossier des vues', async () => {
     const { readFileSync, readdirSync } = await fs();
     const offenders = readdirSync(VIEWS)
       .filter((f: string) => /\.(ts|tsx)$/.test(f))
       .filter((f: string) => readFileSync(new URL(f, VIEWS), 'utf8').includes('items.transition'));
-    expect(offenders).toEqual([]);
+    expect(offenders).toEqual(['use-status-follow.ts']);
   });
 });
 
@@ -317,7 +317,9 @@ describe('textes : aucun mot interne, aucune promesse devenue fausse', () => {
   it('aide du sujet « Kanban » : colonnes à soi, outil facultatif, l’étape se change en ouvrant la carte', () => {
     const kanban = FUNCTION_TOPICS.find((t) => t.id === 'kanban')!;
     expect(kanban.text).toContain('Le tableau Kanban range les cartes d’un projet en colonnes que vous créez, nommez, déplacez et archivez comme vous voulez.');
-    expect(kanban.text).toContain('C’est un outil facultatif : déplacer une carte ne change ni son statut ni l’avancement du projet. Pour changer le statut d’une carte, ouvrez-la.');
+    // l3-6 (D-293 Q28) : le choix du chef de projet, par projet, est dit.
+    expect(kanban.text).toContain('C’est un outil facultatif : déplacer une carte ne change ni son statut ni l’avancement du projet, sauf si le chef de projet a choisi, pour son projet, que le statut suit la colonne');
+    expect(kanban.text).toContain('Pour changer le statut d’une carte, ouvrez-la');
     expect(kanban.text).not.toMatch(/tableau libre|celles de la méthode|quand la méthode n’en fixe pas/);
   });
 });

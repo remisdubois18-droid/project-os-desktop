@@ -17,6 +17,8 @@ import type { Issue } from '../errors';
 import type { StateCategory } from '../method';
 import { fileRefSchema } from '../capture';
 import { fieldValuesSchema, idSchema, jsonDocumentSchema, METHOD_DEFINITION_MAX_BYTES, noParams, revSchema, type ModuleApi } from './common';
+import type { CollectionGap } from './recordings';
+import { RICH_LINK_MAX, safeRichLink, type SafeRichLink } from '../../domain/rich-text-links';
 
 /* ------------------------------------------------------------------ Configuration (bloc `modules.meetings`) */
 
@@ -32,6 +34,9 @@ import { fieldValuesSchema, idSchema, jsonDocumentSchema, METHOD_DEFINITION_MAX_
  * - `free` : section libre, vide à la génération ;
  * - `items` : objets du projet d'un type donné reliés à la réunion (options `items` de la section).
  */
+/** Mandat D-288, r1-regen (ajout) : bornes du texte transporté par `meetings.generateMinutes` (tenues aussi à l'origine). */
+export const MINUTES_SECTION_BODY_MAX = 200_000;
+export const MINUTES_TRANSPORT_MAX_SECTIONS = 60;
 export const MINUTES_SECTION_KINDS = ['participants', 'agenda', 'facts', 'validated', 'pending', 'rejected', 'uncertain', 'free', 'items'] as const;
 export type MinutesSectionKind = (typeof MINUTES_SECTION_KINDS)[number];
 
@@ -111,6 +116,12 @@ export interface Participant {
   member: boolean;
   /** Compte de l'équipe relié (`access_accounts.id`) ; `null` pour un nom libre. `member` vrai ⇒ non nul. */
   accountId: string | null;
+  /**
+   * Mandat D-288, suites-cr (D-310 Q6), ajout : adresse électronique **facultative** du participant, reprise par le geste
+   * « Ajouter les participants » de l'envoi du compte rendu. `null` ou absent : aucune adresse (le participant reste valable partout).
+   * Donnée personnelle : jamais au journal, retirée de l'export anonymisé, jamais remise à un invité.
+   */
+  email?: string | null | undefined;
 }
 
 /**
@@ -160,6 +171,21 @@ export interface ProposalAlert {
   score: number;
 }
 
+/**
+ * Mandat D-288, tranche B-4 (L2bis-E1) — ce qui était projeté en séance quand la proposition a été faite : la **pièce de la
+ * réunion** projetée (son identifiant, son nom et son empreinte, soit la version exacte) et la diapositive ; jamais une
+ * copie du contenu. Gardé dans le journal de la réunion (événement `meetings.proposal_presented`). Un document du projet
+ * projeté sans être joint n'y entre pas : la réunion ne cite que son propre contenu (lisible par tout lecteur de la réunion).
+ */
+export interface PresentedSource {
+  attachmentId: string;
+  /** Nom et empreinte de la pièce au moment de la proposition (la version exacte, même si la pièce est retirée ensuite). */
+  fileName: string;
+  sha256: string;
+  /** Diapositive (page) affichée, à partir de 1 ; `null` si elle n'a pas été donnée. */
+  slide: number | null;
+}
+
 export interface MeetingProposal {
   proposal: Proposal;
   /** Point de l'ordre du jour d'où vient la proposition. */
@@ -167,6 +193,8 @@ export interface MeetingProposal {
   alerts: ProposalAlert[];
   /** Objet créé à l'acceptation (même référence partout). */
   resultItem: Item | null;
+  /** Mandat D-288, B-4 (L2bis-E1), ajout : version présentée au moment de la proposition ; `null` ou absent : aucune. */
+  presented?: PresentedSource | null;
 }
 
 export interface MinutesSection {
@@ -188,6 +216,57 @@ export interface MinutesDraft {
   sourceFingerprint?: string | null | undefined;
   /** Vrai si les données de la réunion ont changé depuis la génération : régénérer avant de publier. */
   sourceChanged?: boolean | undefined;
+  /**
+   * Mandat D-288, r1-regen (RD-3g), ajout : vrai si le brouillon garde le texte de sa dernière génération (base de la fusion
+   * de régénération) ; faux ou absent : brouillon ancien, régénéré comme avant (tout est remplacé).
+   */
+  regenerationBase?: boolean | undefined;
+  /**
+   * Mandat D-288, r1-regen, ajout : résultat de la dernière régénération fusionnée, rendu par `meetings.generateMinutes`
+   * seulement (clés de section). `kept` : correction gardée ; `merged` : correction et nouveau texte fusionnés ; `taken` :
+   * section reprise de la réunion ; `added` : section nouvelle ; `removed` : section retirée.
+   */
+  regeneration?: MinutesRegeneration | undefined;
+  /**
+   * Mandat D-288, suites-cr (D-310 Q8), ajout : présent dès qu'une version est publiée. Le compte rendu garde l'état des
+   * éléments liés (sections « éléments ») **du jour de la réunion**, relevé à la publication de la version 1 ; une
+   * correction ne le change pas. `changes` dit en mots ce qui a changé depuis (vide : rien).
+   */
+  dayState?: MinutesDayState | undefined;
+  /**
+   * Mandat D-288, suites-cr (relance 2, D-311) : éléments liés dont l'état au jour de la réunion n'a pas pu être reconstitué
+   * depuis leur historique (historique absent ou incomplet, élément créé après ce jour), en phrases ; absent s'il n'y en a pas.
+   */
+  dayGaps?: string[] | undefined;
+}
+
+/** Mandat D-288, suites-cr (D-310 Q8) : état des éléments liés gardé par le compte rendu, et ce qui a changé depuis. */
+export interface MinutesDayState {
+  /** Moment où l'état a été fixé : publication de la version 1 (état reconstitué au jour de la réunion), ou reprise à la demande (`retaken`). */
+  since: Timestamp;
+  /** Vrai si la personne a repris l'état d'aujourd'hui en régénérant, après la version 1. */
+  retaken: boolean;
+  /** Phrases, une par élément dont la ligne aurait changé aujourd'hui (section, référence, état actuel). */
+  changes: string[];
+}
+
+/** Mandat D-288, r1-regen : bilan d'une régénération fusionnée (clés de section). */
+export interface MinutesRegeneration {
+  kept: string[];
+  merged: string[];
+  taken: string[];
+  added: string[];
+  removed: string[];
+}
+
+/** Mandat D-288, r1-regen : une section en conflit à la régénération (`details.sections` du refus `CONFLICT`). */
+export interface MinutesRegenerationConflictDetail {
+  key: string;
+  title: string;
+  mine: string;
+  /** `null` : la nouvelle génération ne produit plus cette section (« Garder » ou « Retirer »). */
+  theirs: string | null;
+  base: string;
 }
 
 /** Version publiée du compte rendu : figée (modification refusée par la base). */
@@ -203,6 +282,15 @@ export interface MinutesVersion {
   reason: string | null;
   checksum: string;
 }
+
+/**
+ * Formats de `meetings.exportMinutes` (contrat v3, CR-MODELE) : `html` et `docx` sans modèle (inchangés) ; `docx`, `odt` et
+ * `pdf` avec un modèle de compte rendu. Ordre stable : les anciens d'abord.
+ */
+export const MINUTES_EXPORT_FORMATS = ['html', 'docx', 'odt', 'pdf'] as const;
+export type MinutesExportFormat = (typeof MINUTES_EXPORT_FORMATS)[number];
+/** Signes au plus du nom du modèle dans le nom de la pièce (`CR-<référence>-v<n>-<nom>-m<k>-<empreinte>.<ext>`). */
+export const MINUTES_TEMPLATE_NAME_MAX = 40;
 
 /** Résultat de l'export : pièce jointe rangée **ou** fichier écrit au chemin choisi. */
 export interface MinutesExport {
@@ -220,6 +308,8 @@ export interface MeetingSummary {
   agendaCount: number;
   pendingProposals: number;
   minutesVersion: number | null;
+  /** Mandat D-288, heures (ajout) : heures de la réunion ; `null` ou absent : journée entière. */
+  hours?: MeetingHours | null;
 }
 
 export interface MeetingDetail {
@@ -238,6 +328,14 @@ export interface MeetingDetail {
   produced: Item[];
   minutesDraft: MinutesDraft | null;
   minutesVersions: MinutesVersion[];
+  /**
+   * Mandat D-288, r3-avant (RD-1a), ajout : modalité et lien d'accès (forme normalisée) ; `null` : non précisés (« Non précisé »).
+   * Jamais au compte rendu ni à l'écran public. Les notes privées n'y sont **jamais** (lecture à part, `meetings.privateNotes`).
+   */
+  modality?: MeetingModality | null;
+  accessLink?: string | null;
+  /** Mandat D-288, heures (ajout) : heures de la réunion ; `null` ou absent : journée entière. */
+  hours?: MeetingHours | null;
 }
 
 export const PREPARATION_SECTION_KEYS = [
@@ -276,6 +374,107 @@ export interface Preparation {
 
 /* ------------------------------------------------------------------ Choix du compte rendu (C1) */
 
+/* ------------------------------------------------------------------ Modalité et lien d'accès (mandat D-288, r3-avant, RD-1a) */
+
+/** Modalité d'une réunion : en salle, à distance (dans l'outil du lien), hybride. `null` : non précisée (réunions existantes). */
+export const MEETING_MODALITIES = ['room', 'remote', 'hybrid'] as const;
+export type MeetingModality = (typeof MEETING_MODALITIES)[number];
+export const MEETING_MODALITY_LABELS: Readonly<Record<MeetingModality, string>> = { room: 'En salle', remote: 'À distance', hybrid: 'Hybride' };
+/** Ce que l'écran dit d'une réunion sans modalité (toute réunion planifiée avant r3-avant). */
+export const MEETING_MODALITY_UNSET = 'Non précisé';
+export const meetingModalityLabel = (m: MeetingModality | null | undefined): string => (m ? MEETING_MODALITY_LABELS[m] : MEETING_MODALITY_UNSET);
+/** Refus d'un lien d'accès, dit en clair. */
+export const MEETING_ACCESS_LINK_REFUSAL = 'Ce lien d’accès ne peut pas être gardé : seules les adresses https:// et http:// sont permises (lien Teams, Zoom ou Meet collé).';
+
+/**
+ * Lien d'accès d'une réunion (lien Teams, Zoom ou Meet collé), jugé par la **règle unique** des liens (`safeRichLink`, D-258) :
+ * adresses web seulement (un courriel n'est pas un lien de réunion). Forme gardée : la forme normalisée (`href`). `null` : refusé.
+ * Le lien peut porter un code de réunion : jamais au compte rendu, à l'écran public, au Journal, ni dans l'export anonymisé.
+ */
+export function meetingAccessLink(raw: string): SafeRichLink | null {
+  const link = safeRichLink(raw);
+  return link && link.kind === 'web' ? link : null;
+}
+
+/**
+ * Modalité et lien d'accès gardés, rendus par `meetings.setAccess` (relance 1, R1 : jamais le détail complet, qui en espace d'équipe
+ * passe par la réduction du contrôle d'accès ; l'écran relit la réunion).
+ */
+export interface MeetingAccess {
+  modality: MeetingModality | null;
+  accessLink: string | null;
+  /** Mandat D-288, heures (ajout) : heures gardées ; absentes : journée entière. */
+  hours?: MeetingHours;
+}
+
+/* ------------------------------------------------------------------ Heures de la réunion (mandat D-288, heures, L2bis-A4) */
+
+/** Heure d'une réunion, `HH:MM` sur 24 heures (00:00 à 23:59). */
+export const MEETING_TIME_PATTERN = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+/** Refus d'une fin qui n'est pas après le début, dit en clair (écran et partie locale : même texte). */
+export const MEETING_HOURS_ORDER_REFUSAL = 'L’heure de fin doit être après l’heure de début.';
+
+/**
+ * Heures de début et de fin d'une réunion, dans le fuseau du poste qui les a posées (`timeZone`, nom IANA lu sur le poste au
+ * moment de l'enregistrement, jamais supposé). Fin le même jour, après le début. Absentes (`null`) : réunion « journée entière »,
+ * comme avant cette tranche. L'agenda exporté (ICS, CalDAV) les reprend en `DTSTART`/`DTEND` avec ce fuseau.
+ */
+export interface MeetingHours {
+  start: string;
+  end: string;
+  timeZone: string;
+}
+
+/**
+ * Heures envoyées par l'écran, **avec le fuseau du poste d'origine** (lu par l'écran dans les réglages du système, `Intl`) : le
+ * fuseau voyage avec l'opération, il est jugé connu au poste d'origine seulement et repris tel quel au rejeu sur un autre poste.
+ */
+export const meetingHoursSchema = z
+  .strictObject({
+    start: z.string().regex(MEETING_TIME_PATTERN, 'Heure de début attendue au format HH:MM.'),
+    end: z.string().regex(MEETING_TIME_PATTERN, 'Heure de fin attendue au format HH:MM.'),
+    timeZone: z.string().trim().min(1).max(64),
+  })
+  .refine((h) => h.end > h.start, { message: MEETING_HOURS_ORDER_REFUSAL, path: ['end'] });
+
+/** Colonnes des heures dans `meeting_details` (migration `meetings.0010_hours`), lues aussi par l'agenda exporté. */
+export interface MeetingHoursColumns {
+  start_time?: string | null;
+  end_time?: string | null;
+  time_zone?: string | null;
+}
+
+/** Heures gardées d'une réunion ; `null` si l'une des trois valeurs manque (journée entière). */
+export function meetingHoursOfRow(row: MeetingHoursColumns | undefined): MeetingHours | null {
+  return row?.start_time && row.end_time && row.time_zone ? { start: row.start_time, end: row.end_time, timeZone: row.time_zone } : null;
+}
+
+/** Mise en forme lisible, sans conversion : « 14 h 00 – 15 h 30 ». Le fuseau est nommé seulement s'il diffère de `stationZone`. */
+export function meetingHoursLabel(h: MeetingHours | null | undefined, stationZone?: string): string {
+  if (!h) return 'Journée entière';
+  const f = (t: string) => t.replace(':', ' h ');
+  return `${f(h.start)} – ${f(h.end)}${stationZone !== undefined && stationZone !== h.timeZone ? ` (fuseau ${h.timeZone})` : ''}`;
+}
+
+/* ------------------------------------------------------------------ Notes privées (mandat D-288, r3-avant, RD-2g, D-299) */
+
+/** Longueur maximale d'une note privée (même borne que les notes générales). */
+export const PRIVATE_NOTE_MAX = 100_000;
+
+/**
+ * Notes privées de l'animateur pour une réunion, **propres à ce poste** (table `meeting_private_notes`) : lues à part
+ * (`meetings.privateNotes`), jamais dans `meetings.get`, le brouillon, les versions publiées et leurs exports, l'empreinte,
+ * le Journal, la réplication, le fichier ou le dossier du projet, les exports de données, la recherche ni une demande à l'IA.
+ */
+export interface MeetingPrivateNotes {
+  /** Faux en espace d'équipe (hors V1) : notes privées indisponibles, rien n'est montré ni écrit. */
+  available: boolean;
+  /** Note privée générale ; `''` sans note. */
+  general: string;
+  /** Notes privées par point de l'ordre du jour (points sans note absents), dans l'ordre du jour. */
+  points: { agendaId: string; text: string }[];
+}
+
 /** Comment préparer le compte rendu : `notes` (gabarit actuel), `transcription` (texte parlé classé par point), `ia` (gabarit et résumé d'une IA, vide jusqu'à un geste). */
 export const MINUTES_MODES = ['notes', 'transcription', 'ia'] as const;
 export type MinutesMode = (typeof MINUTES_MODES)[number];
@@ -309,15 +508,63 @@ export interface MinutesSourceInfo {
   isDefault: boolean;
   recordings: MinutesSourceRecording[];
   selectedRecordingId: string | null;
-  marks: { agendaId: string; startMs: number }[];
+  /**
+   * Repères de point de l'enregistrement retenu. Mandat D-288, r2-seance (RD-2c), ajout : `origin` vaut `session` pour un
+   * repère posé par la séance (journal de la console) ; absent ou `manual` : repère posé à la main (jamais remplacé).
+   */
+  marks: { agendaId: string; startMs: number; origin?: 'manual' | 'session' }[];
   effect: { perPoint: { agendaId: string; characters: number }[]; unclassified: number; tooLong: string | null } | null;
   /** Base du dernier brouillon généré : mode et reprise du texte parlé ; `null` sans brouillon généré depuis ce choix. */
   draftBase: { mode: MinutesMode; spokenIncluded: boolean } | null;
+  /**
+   * Mandat D-288, r2-seance (RD-2c), ajout ; absent en espace d'équipe. Journal de séance de la réunion (propre au poste),
+   * heure de début et intervalles de la capture qui a produit l'enregistrement retenu (`null` : aucun enregistrement retenu,
+   * ou son, ou transcription importés : aucun repère de séance), et points dont le repère a été retiré (jamais reproposés).
+   */
+  session?: { entries: SessionLogEntry[]; capture: SessionCaptureTiming | null; refused: string[] };
+}
+
+/* ------------------------------------------------------------------ Journal de séance (mandat D-288, r2-seance) */
+
+/** Nature d'une entrée du journal de séance : passage à un point, diapositive affichée, projection des diapositives fermée. */
+export const SESSION_LOG_KINDS = ['point', 'slide', 'slides_closed'] as const;
+export type SessionLogKind = (typeof SESSION_LOG_KINDS)[number];
+
+/**
+ * Entrée du journal de séance (RD-2c), propre au poste : heure posée par le service, point courant, pièce **de la réunion**
+ * projetée (nom et empreinte relus par le service, jamais envoyés par l'écran) et diapositive. Ni note, ni titre, ni image,
+ * aucune donnée vocale. Diapositive d'un document du projet : `slide` seul, sans pièce (sans version, choix B-4).
+ */
+export interface SessionLogEntry {
+  at: Timestamp;
+  kind: SessionLogKind;
+  agendaId: string | null;
+  attachmentId: string | null;
+  fileName: string | null;
+  sha256: string | null;
+  slide: number | null;
+}
+
+/** Heure de début et intervalles non recueillis (`null` : capture ancienne sans relevé) de la capture d'un enregistrement. */
+export interface SessionCaptureTiming {
+  startedAt: Timestamp;
+  gaps: CollectionGap[] | null;
 }
 
 /* ------------------------------------------------------------------ Paramètres */
 
 const text = (max: number) => z.string().trim().max(max);
+
+/**
+ * Mandat D-288, suites-cr (D-310 Q6) : adresse électronique d'un participant, même forme que celle exigée par l'envoi
+ * (`mail-wire.ts`, `validAddress`). `null` retire l'adresse ; absent : inchangée.
+ */
+export const PARTICIPANT_EMAIL_MAX = 254;
+export const participantEmailSchema = z
+  .string()
+  .trim()
+  .max(PARTICIPANT_EMAIL_MAX)
+  .regex(/^[^\s<>@"(),;:\\]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$|^[^\s<>@"(),;:\\]+@(localhost|127\.0\.0\.1)$/, 'Adresse électronique invalide (exemple : prenom.nom@exemple.fr).');
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date attendue au format AAAA-MM-JJ.');
 
 /**
@@ -352,9 +599,48 @@ export const meetingsParams = {
     date: isoDate.optional(),
     meetingType: z.string().min(1).max(64).optional(),
     fields: fieldValuesSchema.optional(),
+    /**
+     * Ajout du mandat D-288 (tranche L1-B), facultatif : étape de rattachement de la réunion, donnée **à la création**, dans
+     * la même transaction (plus de rattachement après coup par `items.update`). Même règle que `items.create` : absente →
+     * étape courante du projet ; `null` → hors étape ; étape inconnue de la méthode, ou méthode sans étapes → `VALIDATION`
+     * sur `phase`, rien d'écrit.
+     */
+    phase: z.string().min(1).max(200).nullable().optional(),
+    /**
+     * Mandat D-288, r3-avant (RD-1a), ajout facultatif : modalité et lien d'accès, gardés dans la même transaction. Le lien est
+     * jugé par `meetingAccessLink` (règle unique `safeRichLink`, adresses web) : refusé → `VALIDATION`, rien d'écrit.
+     */
+    modality: z.enum(MEETING_MODALITIES).optional(),
+    accessLink: z.string().trim().max(RICH_LINK_MAX).optional(),
+    /** Mandat D-288, heures (ajout facultatif) : heures de début et de fin, fuseau du poste d'origine ; absentes : journée entière. */
+    hours: meetingHoursSchema.optional(),
   }),
   'meetings.setMeetingType': z.strictObject({ meetingId: idSchema, meetingType: z.string().min(1).max(64) }),
   'meetings.updateNotes': z.strictObject({ meetingId: idSchema, generalNotes: text(100_000) }),
+  /**
+   * Mandat D-288, r3-avant (RD-1a), ajout : modalité et lien d'accès de la réunion (`null` : non précisé, ou retiré). Lien jugé
+   * par `meetingAccessLink` ; refusé → `VALIDATION`, rien d'écrit. Au Journal : la modalité seulement, jamais le lien (il peut
+   * porter un code de réunion). Rien d'écrit si rien ne change. Rend `MeetingAccess` (jamais le détail complet).
+   *
+   * Mandat D-288, heures (ajouts facultatifs) : `hours` — absent : inchangées ; `null` : retirées (journée entière) ; sinon début et
+   * fin `HH:MM`, fin après le début, fuseau du poste d'origine (`VALIDATION` sinon, rien d'écrit). `modality` et `accessLink`
+   * deviennent facultatifs : absents, inchangés (l'écran de l'horaire n'envoie que `hours`). Au Journal : l'horaire. L'agenda
+   * exporté monte la `SEQUENCE` de l'événement au prochain export (même `UID`).
+   */
+  'meetings.setAccess': z.strictObject({
+    meetingId: idSchema,
+    modality: z.enum(MEETING_MODALITIES).nullable().optional(),
+    accessLink: z.string().trim().max(RICH_LINK_MAX).nullable().optional(),
+    hours: meetingHoursSchema.nullable().optional(),
+  }),
+  /**
+   * Mandat D-288, r3-avant (RD-2g, D-299), ajout : note privée de l'animateur (`agendaId` nul : note générale ; texte vide : note
+   * retirée). Propre au poste, **non captée**, aucun événement du Journal. Refusée dans un projet clôturé, pour une réunion annulée,
+   * pour un point d'une autre réunion, et en espace d'équipe (hors V1 : notes privées indisponibles).
+   */
+  'meetings.savePrivateNotes': z.strictObject({ meetingId: idSchema, agendaId: idSchema.nullable(), text: z.string().max(PRIVATE_NOTE_MAX) }),
+  /** Mandat D-288, r3-avant (RD-2g), ajout : lecture à part des notes privées de ce poste (vide en espace d'équipe). */
+  'meetings.privateNotes': z.strictObject({ meetingId: idSchema }),
 
   'meetings.preparation': z.strictObject({ meetingId: idSchema }),
   'meetings.addAgendaPoint': z.strictObject({
@@ -382,6 +668,8 @@ export const meetingsParams = {
     role: text(200).optional(),
     attendance: z.enum(ATTENDANCES).optional(),
     ...addParticipantAccountSchema.shape,
+    /** Mandat D-288, suites-cr (D-310 Q6), ajout : adresse facultative. */
+    email: participantEmailSchema.nullable().optional(),
   }),
   'meetings.updateParticipant': z.strictObject({
     id: idSchema,
@@ -390,6 +678,8 @@ export const meetingsParams = {
     attendance: z.enum(ATTENDANCES).optional(),
     /** Liaison au compte (R-48, L4.2) : compte actif = inviter/relier ; `null` = délier (retrait de l'invitation) ; absent = inchangé. */
     accountId: idSchema.nullable().optional(),
+    /** Mandat D-288, suites-cr (D-310 Q6), ajout : adresse facultative ; `null` = la retirer ; absent = inchangée. */
+    email: participantEmailSchema.nullable().optional(),
   }),
   'meetings.removeParticipant': z.strictObject({ id: idSchema }),
 
@@ -437,6 +727,12 @@ export const meetingsParams = {
     title: text(500).min(1),
     fields: fieldValuesSchema.optional(),
     excerpt: text(10_000).optional(),
+    /**
+     * Mandat D-288, B-4 (L2bis-E1), ajout facultatif : la pièce **de cette réunion** projetée à ce moment (volet
+     * « Diapositives ») et la diapositive affichée. Le service y ajoute le nom et l'empreinte de la pièce (`PresentedSource`)
+     * et le garde dans le journal de la réunion. Pièce d'une autre réunion ou inconnue : `VALIDATION`, rien d'écrit.
+     */
+    presented: z.strictObject({ attachmentId: idSchema, slide: z.number().int().min(1).max(100_000).optional() }).optional(),
   }),
   /** Acceptation humaine, avec modification facultative (UC-33). */
   'meetings.acceptProposal': z.strictObject({
@@ -456,9 +752,43 @@ export const meetingsParams = {
   'meetings.setSpokenMark': z.strictObject({ meetingId: idSchema, agendaId: idSchema, recordingId: idSchema, startMs: z.number().int().min(0).max(360_000_000).nullable() }),
   /** Ce qui sert à préparer le compte rendu : mode, enregistrements, repères, effet du classement. */
   'meetings.minutesSource': z.strictObject({ meetingId: idSchema }),
+  /**
+   * Mandat D-288, r2-seance (RD-2c), ajout : une entrée du journal de séance, écrite par la console pendant la Tenue (passage
+   * à un point, diapositive, fermeture des diapositives). Heure posée par le service ; nom et empreinte de la pièce relus par
+   * le service. Propre au poste, non captée ; une entrée identique à la précédente, ou au-delà de la borne, n'est pas écrite.
+   */
+  'meetings.logSession': z.strictObject({
+    meetingId: idSchema,
+    kind: z.enum(SESSION_LOG_KINDS),
+    agendaId: idSchema.optional(),
+    attachmentId: idSchema.optional(),
+    slide: z.number().int().min(1).max(100_000).optional(),
+  }),
 
-  /** (Re)génère le brouillon du compte rendu à partir des données de la réunion. */
-  'meetings.generateMinutes': z.strictObject({ meetingId: idSchema }),
+  /**
+   * (Re)génère le brouillon du compte rendu à partir des données de la réunion. Mandat D-288, r1-regen (RD-3g), ajout :
+   * un brouillon qui garde le texte de sa dernière génération est **fusionné** (corrections gardées quand c'est possible) ;
+   * conflit sans résolution → `CONFLICT`, rien n'est écrit (`details.sections` : `{ key, title, mine, theirs, base }`,
+   * `details.rev`). `expectedRev` : révision du brouillon lue par l'écran (différente → `CONFLICT`). `resolutions` : choix
+   * de la personne, section par section (`remove` : section que la nouvelle génération ne produit plus ; `text` : `body`).
+   * `mergedSections` et `generatedSections` ne sont **jamais** envoyés par l'appelant (refus) : le service y écrit le texte
+   * retenu et la nouvelle base ; l'opération les transporte et le rejeu les pose tels quels, sans nouvelle fusion.
+   */
+  'meetings.generateMinutes': z.strictObject({
+    meetingId: idSchema,
+    expectedRev: revSchema.optional(),
+    resolutions: z
+      .array(z.strictObject({ key: z.string().min(1).max(64), choice: z.enum(['mine', 'theirs', 'remove', 'text']), body: z.string().max(200_000).optional() }))
+      .max(50)
+      .optional(),
+    mergedSections: z.array(z.strictObject({ key: z.string().min(1).max(64), kind: z.enum(MINUTES_SECTION_KINDS), title: z.string().max(500), body: z.string().max(MINUTES_SECTION_BODY_MAX) })).max(MINUTES_TRANSPORT_MAX_SECTIONS).optional(),
+    generatedSections: z.array(z.strictObject({ key: z.string().min(1).max(64), kind: z.enum(MINUTES_SECTION_KINDS), title: z.string().max(500), body: z.string().max(MINUTES_SECTION_BODY_MAX) })).max(MINUTES_TRANSPORT_MAX_SECTIONS).optional(),
+    /**
+     * Mandat D-288, suites-cr (relance 1), ajout : après la première publication, `true` reprend l'état **d'aujourd'hui** des
+     * éléments liés (sections « éléments »), qui devient l'état gardé par le compte rendu ; absent : l'état gardé est conservé.
+     */
+    todayState: z.literal(true).optional(),
+  }),
   /**
    * Enregistre le brouillon (R-48, lot L4.6, MA48-9) : `rev` = révision attendue ; `baseRev` = révision lue au début
    * de l'édition quand elle diffère de `rev` (base de la fusion, faite au poste qui enregistre). `mergedSections`
@@ -479,15 +809,45 @@ export const meetingsParams = {
    * Exporte une version **publiée** du compte rendu en HTML autonome (SCR-A5). Sans `targetPath` : copie rangée comme
    * pièce jointe de la réunion (`CR-<référence>-v<n>.html`, une seule par version). Avec `targetPath` : fichier écrit à
    * ce chemin, jamais dans l'espace ; un fichier existant n'est remplacé que si `overwrite` (fenêtre d'enregistrement).
+   *
+   * **Contrat v3 (CR-MODELE, D-282, CH-312)** — modèle de l'organisation, à côté des exports « sans modèle » (C-a) :
+   * - sans `templateId` : `html` (défaut) ou `docx`, à l'identique d'avant (SCR-A5, SCR-A6, courriels BAO-9 et CONN-M365-2) ;
+   *   `odt` et `pdf` sont refusés sans modèle (D-259 : pas de PDF simple) ;
+   * - avec `templateId` : `format` obligatoire, jamais `html` ; il doit être l'un de ceux que donne le format du modèle
+   *   (`MINUTES_TEMPLATE_OUTPUTS` de `documents.ts` : modèle `docx` → `docx` ou `pdf`, modèle `odt` → `odt` ou `pdf`), sinon
+   *   `VALIDATION` au module. Le modèle doit être un modèle de compte rendu (marque déduite de ses correspondances, C-d) avec
+   *   une version publiée ; la **dernière version publiée** sert. Le rendu lit seulement la liste de sources fermée (voir
+   *   `SourcePath`) sous les droits du compte de l'appel ; `pdf` = rendu dans le format du modèle puis conversion par le
+   *   convertisseur facultatif du poste (LibreOffice installé) ; absent → `UNSUPPORTED` avec un message (C-c) ;
+   * - nom du fichier avec modèle : `CR-<référence>-v<n>-<modèle>.<ext>`, où `<modèle>` = `<nom>-m<k>-<empreinte>` : `<nom>` est
+   *   le nom du modèle au moment de l'export, borné à `MINUTES_TEMPLATE_NAME_MAX` signes, `<k>` le numéro de sa version publiée
+   *   utilisée, `<empreinte>` les 8 premiers signes hexadécimaux du SHA-256 du fichier rendu dans le format du modèle (DOCX ou
+   *   ODT, avant toute conversion PDF) ; le tout passé par `safeFileName`, l'empreinte et l'extension jamais tronquées. Le rendu
+   *   est reproductible à l'octet (dates d'entrées fixes comme CH-154 ; aucune lecture de l'horloge : `generation.*` vient de
+   *   la version publiée). Une pièce par version de compte rendu, format, modèle et contenu : une pièce de même nom est rendue
+   *   telle quelle (unicité par le nom, comme SCR-A5b) ; si le modèle change de version, est renommé, ou si une donnée lue
+   *   (titre ou date de la réunion, nom du projet…) a changé, le nom change et une **nouvelle** pièce est rangée, l'ancienne
+   *   restant intacte : jamais une pièce périmée rendue pour la bonne, même pour deux modèles de même nom ;
    */
-  'meetings.exportMinutes': z.strictObject({
-    meetingId: idSchema,
-    version: z.number().int().min(1),
-    /** Format du fichier : `html` par défaut, `docx` (Word, SCR-A6 ; nom `CR-<référence>-v<n>.docx`). */
-    format: z.enum(['html', 'docx']).optional(),
-    targetPath: z.string().min(1).max(4096).optional(),
-    overwrite: z.boolean().optional(),
-  }),
+  'meetings.exportMinutes': z
+    .strictObject({
+      meetingId: idSchema,
+      version: z.number().int().min(1),
+      /** Format du fichier : `html` par défaut, `docx` (Word, SCR-A6 ; nom `CR-<référence>-v<n>.docx`) ; `odt`, `pdf` avec un modèle seulement. */
+      format: z.enum(MINUTES_EXPORT_FORMATS).optional(),
+      /** Modèle de compte rendu de l'organisation (contrat v3) ; absent : export simple, inchangé. */
+      templateId: idSchema.optional(),
+      targetPath: z.string().min(1).max(4096).optional(),
+      overwrite: z.boolean().optional(),
+    })
+    .refine((p) => p.templateId !== undefined || (p.format !== 'odt' && p.format !== 'pdf'), {
+      message: 'Les formats ODT et PDF passent par un modèle de compte rendu : choisissez un modèle, ou exportez en Word ou en page web.',
+      path: ['format'],
+    })
+    .refine((p) => p.templateId === undefined || (p.format !== undefined && p.format !== 'html'), {
+      message: 'Avec un modèle, choisissez le format Word, ODT ou PDF (la page web se fait sans modèle).',
+      path: ['format'],
+    }),
 
   /* ---- R-48 : invitations et copies de réunion (branché au lot L4 ; copies remises en L4.4+, lues en L4.8) */
   ...meetingsR48Params,
@@ -502,6 +862,9 @@ export interface MeetingsResults extends MeetingsR48Results {
   'meetings.schedule': MeetingDetail;
   'meetings.setMeetingType': MeetingDetail;
   'meetings.updateNotes': MeetingDetail;
+  'meetings.setAccess': MeetingAccess;
+  'meetings.savePrivateNotes': MeetingPrivateNotes;
+  'meetings.privateNotes': MeetingPrivateNotes;
   'meetings.preparation': Preparation;
   'meetings.addAgendaPoint': AgendaPoint;
   'meetings.updateAgendaPoint': AgendaPoint;
@@ -521,6 +884,18 @@ export interface MeetingsResults extends MeetingsR48Results {
     pdfBase64: string;
     /** Notes de l'orateur par numéro de diapositive (index 0 = diapositive 1), `null` sans notes ; absent si non lisibles (SCR-E5c). */
     notes?: Array<string | null>;
+    /**
+     * Mandat D-288, B-4 (L2bis-D4), ajout : `pdf` (pièce PDF rendue telle quelle, ou présentation convertie) ou `image`
+     * (pièce PNG, JPEG, GIF ou WebP : `pdfBase64` porte alors les octets de l'image, de type `imageType`). Absent : `pdf`.
+     * Une pièce PDF ou image est lue sans convertisseur (`converter` vide), contrôlée sur ses octets et son empreinte.
+     */
+    kind?: 'pdf' | 'image';
+    imageType?: 'image/png' | 'image/jpeg' | 'image/gif' | 'image/webp';
+    /**
+     * Mandat D-288, B-4 (L2bis-D10), ajout : diapositives (rang = page du PDF) qui portent une transition, une animation, une
+     * vidéo ou un son, que la séance ne restitue pas (image fixe, D-42 D6 (a)). `.pptx` seulement ; absent sinon.
+     */
+    effects?: Array<{ slide: number; kinds: Array<'transition' | 'animation' | 'video' | 'audio'> }>;
   };
   'meetings.checkProposal': ProposalAlert[];
   'meetings.createProposal': MeetingProposal;
@@ -529,6 +904,8 @@ export interface MeetingsResults extends MeetingsR48Results {
   'meetings.setMinutesMode': MinutesSourceInfo;
   'meetings.setSpokenMark': MinutesSourceInfo;
   'meetings.minutesSource': MinutesSourceInfo;
+  /** `written` faux : entrée identique à la précédente, ou borne du journal atteinte (rien n'est écrit). */
+  'meetings.logSession': { written: boolean };
   'meetings.generateMinutes': MinutesDraft;
   'meetings.saveMinutesDraft': MinutesDraft;
   'meetings.publishMinutes': MinutesVersion;

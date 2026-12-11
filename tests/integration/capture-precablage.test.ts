@@ -782,7 +782,9 @@ describe('P3-2 : décision d’accès des écritures de service', () => {
     await run('lot1.csv', 'Titre;Échéance\nTâche A;20/12/2026\n');
     const lot2 = await run('lot2.csv', 'Titre;Échéance\nTâche A;21/12/2026\n');
     expect(lot2.counts).toMatchObject({ updated: 1, created: 0 });
-    contexts.get('access')!.writes.setAuthorizer((i) => (i.action === 'update' ? { allowed: false, message: 'Remise en état refusée.' } : { allowed: true }));
+    // Comme la vraie décision : `action` est sans effet pour une méthode de lecture (`readDecider`, SEC-4A) ; seule l'écriture est refusée.
+    const readMethod = (m: string) => m === 'projects.get' || m === 'items.get';
+    contexts.get('access')!.writes.setAuthorizer((i) => (i.action === 'update' && !readMethod(i.method) ? { allowed: false, message: 'Remise en état refusée.' } : { allowed: true }));
     const detail = await app.call('imports.get', { id: lot2.id });
     expect(detail.revertible.ok).toBe(false);
     expect(detail.revertible.reasons.join(' ')).toContain('Remise en état refusée.');

@@ -46,7 +46,14 @@ import {
   findProvider,
   isActivatable,
   meetingActionsRequest,
+  assistantHeader,
+  natureTypes,
+  pointOf,
+  codedWarningText,
+  GENERIC_WARNING,
+  keptWarningTexts,
   mergeActions,
+  padWarningCodes,
   splitForAssistant,
   TRANSCRIPTION_MAX_UPLOAD_BYTES,
   LOCAL_STT_DEFAULT_TIMEOUT_MS,
@@ -71,6 +78,7 @@ import {
   SECRET_OTHER_ADDRESS,
   withAssistantNote,
   type BoundSecret,
+  type CodedWarning,
   type AssistantRequest,
   type HttpRequestSpec,
   type StoredConsent,
@@ -924,6 +932,19 @@ export class ProviderService {
     }
   }
 
+  /**
+   * Intitulés de l'ordre du jour de la réunion source (r4-propositions), lus par le module des réunions avec les droits du
+   * compte ; `[]` sans source, si la source n'est pas une réunion ou si ce compte ne la lit pas (aucun point : hors ordre du jour).
+   */
+  async #agendaTitles(sourceItemId: string | undefined): Promise<string[]> {
+    if (!sourceItemId) return [];
+    try {
+      return (await this.call('meetings.get', { meetingId: sourceItemId })).agenda.map((a) => a.title);
+    } catch {
+      return [];
+    }
+  }
+
   async preview(p: AssistantInput): Promise<AssistantPreview> {
     return this.#prepare(p, 'preview', await this.#maskFor(p)).preview;
   }
@@ -1026,19 +1047,36 @@ export class ProviderService {
     };
     if (failure) return fail(failure);
     const project = this.s.projects.get(p.projectId);
-    const type = findType(this.s.projects.methodOf(project), p.targetTypeKey)!;
+    const method = this.s.projects.methodOf(project);
+    const type = findType(method, p.targetTypeKey)!;
+    // Mandat D-288, r4-propositions : type de la méthode par nature (action, décision, réserve, question).
+    const types = natureTypes(method, type.key);
     // Réponse retraduite sur le poste avant lecture (IA-ANON) : titres, responsables et citations portent les vraies valeurs,
     // et la citation est comparée au texte lui aussi retraduit (jamais une réponse masquée contre un texte d'origine).
     // Une proposition qui cite encore une étiquette que ce poste n'a pas posée n'est pas créée ; un avertissement le dit (relance 1, M6).
+    // AP-FIN-C : chaque avertissement a sa forme codée (rang, code, nombres) ; ceux que `withoutUnknownLabels` ajoute en
+    // fin de liste reçoivent le code « étiquette inconnue » de leur partie (jamais l'étiquette, tirée de la réponse).
     const parsedParts = responses.map((t, i) => {
       const restored = prepared.masked ? prepared.masked.restoreReplyChecked(t) : { text: t, unknown: [] };
       const source = prepared.sources?.[i];
+      const read = parseMeetingActions(restored.text, types, { text: source ? source.restored : prepared.sourceParts[i]!, part: i + 1 });
       // Citation retrouvée dans le texte retraduit, puis ramenée sur le texte d'origine de la partie (relance 2).
-      return citedOnOriginal(withoutUnknownLabels(parseMeetingActions(restored.text, type, { text: source ? source.restored : prepared.sourceParts[i]!, part: i + 1 }), restored.unknown), source);
+      return citedOnOriginal(padWarningCodes(withoutUnknownLabels(read, restored.unknown), { code: 'etiquette-inconnue', part: i + 1 }), source);
     });
     const parsed = parsedParts.every((x) => x !== null) ? mergeActions(parsedParts as NonNullable<(typeof parsedParts)[number]>[]) : null;
-    if (parsed && responses.length > 1) parsed.warnings.unshift(`Texte envoyé en ${responses.length} parties (20 000 caractères au plus chacune).`);
-    if (!parsed) return fail(new AssistantError('invalid_response', 'La réponse de l’assistant n’est pas exploitable (liste d’actions JSON attendue) : aucune proposition créée.'));
+    if (parsed && responses.length > 1) {
+      const partsNote: CodedWarning = { code: 'parties', count: responses.length };
+      parsed.warnings.unshift(codedWarningText(partsNote));
+      parsed.coded = [partsNote, ...(parsed.coded ?? parsed.warnings.slice(1).map(() => GENERIC_WARNING))];
+    }
+    if (!parsed) {
+      return fail(new AssistantError('invalid_response', 'La réponse de l’assistant n’est pas exploitable (propositions par point au format JSON attendu, natures action, décision, réserve ou question) : aucune proposition créée.'));
+    }
+    // Mandat D-288, r4-propositions : point d'origine rangé **localement** sous un point de l'ordre du jour de la réunion source
+    // (intitulé rendu par l'assistant, sinon place de la citation dans le texte envoyé) ; aucun intitulé n'est envoyé. Sans
+    // réunion source lisible pour ce compte : aucun point (hors ordre du jour). Lecture seule, avant toute écriture.
+    const agenda = await this.#agendaTitles(p.sourceItemId);
+    const pointed = parsed.actions.map((a) => ({ ...a, typeKey: a.typeKey ?? type.key, point: pointOf(a.point ?? null, agenda, a.citation ? prepared.sourceParts[a.citation.part - 1]! : '', a.citation?.start ?? -1) }));
     // La connexion a pu changer ou être désactivée pendant l'envoi : rien n'est créé.
     const now = this.row(preview.config.id);
     if (now.enabled !== 1 || now.archived_at || now.base_url !== prepared.row.base_url || now.model !== prepared.row.model) {
@@ -1065,13 +1103,24 @@ export class ProviderService {
     if (p.recordingGuard?.defer) {
       const recordingIdDraft =
         this.s.db.get<{ recording_id: string }>('SELECT recording_id FROM recording_transcripts WHERE id = ?', p.recordingGuard.transcriptId)?.recording_id ?? null;
-      const drafts = parsed.actions.map((a) => ({ proposalId: newId(), title: a.title, fields: a.fields as FieldValues, excerpt: a.excerpt ?? null }));
+      // r4-propositions : les brouillons publiés ne portent ni nature ni point ni « à confirmer » (type unique de l'extraction) :
+      // seules les actions fermes du type choisi sont présentées ; les autres sont dites, jamais publiées comme fermes.
+      const kept = pointed.filter((a) => a.typeKey === type.key && !a.confirm);
+      const left = pointed.length - kept.length;
+      if (left) {
+        const w = `${plural(left, 'proposition', 'propositions')} (décision, réserve, question ou « à confirmer ») non ${left > 1 ? 'reprises' : 'reprise'} en mode équipe : à saisir dans la revue de la réunion.`;
+        parsed.warnings.push(w);
+        parsed.coded = [...(parsed.coded ?? parsed.warnings.slice(0, -1).map(() => GENERIC_WARNING)), { code: 'generique' }];
+      }
+      const drafts = kept.map((a) => ({ proposalId: newId(), title: a.title, fields: a.fields as FieldValues, excerpt: a.excerpt ?? null }));
+      // AP-FIN-C (C1) : la trace garde les formes codées et la mention fixe ; le texte complet est rendu à l'appelant seul.
+      const teamNote = 'Mode équipe : les propositions ne sont pas créées ici — à publier dans l’équipe depuis la transcription.';
       try {
         this.s.tx(() => {
           for (const d of drafts) {
             if (d.excerpt) this.s.db.run('INSERT INTO recording_excerpts (proposal_id, excerpt, recording_id, created_at) VALUES (?, ?, ?, ?)', d.proposalId, d.excerpt, recordingIdDraft, this.s.now());
           }
-          this.insertRun({ ...base, at: this.s.now(), outcome: 'drafted', error: null, error_kind: null, proposal_ids: JSON.stringify(drafts.map((x) => x.proposalId)), warnings: JSON.stringify([...parsed.warnings, 'Mode équipe : les propositions ne sont pas créées ici — à publier dans l’équipe depuis la transcription.']) });
+          this.insertRun({ ...base, at: this.s.now(), outcome: 'drafted', error: null, error_kind: null, proposal_ids: JSON.stringify(drafts.map((x) => x.proposalId)), warnings: JSON.stringify([...keptWarningTexts(parsed, responses.length), teamNote]) });
           this.s.record({
             projectId: p.projectId,
             entityKind: PROVIDER_RUN_ENTITY,
@@ -1083,7 +1132,7 @@ export class ProviderService {
       } catch (e) {
         return fail(notSaved(e, 'Les brouillons n’ont pas pu être enregistrés', 'Aucun brouillon conservé.'));
       }
-      return { run: this.getRun(runId), proposals: [], drafts };
+      return { run: { ...this.getRun(runId), warnings: [...parsed.warnings, teamNote] }, proposals: [], drafts };
     }
     const proposals: Proposal[] = [];
     // Deux listes d'avertissements (chantier `fuites-message-fournisseur`, relecture du tour 1) : `warnings`, rendue au
@@ -1091,13 +1140,13 @@ export class ProviderService {
     // rendue par `providers.runs` à d'autres comptes). Les branches d'erreur de la création ci-dessous (refus pour le
     // compte, valeurs non reprises) n'y gardent ni titre ni détail : le titre vient de la réponse de l'assistant, tirée
     // du texte envoyé, et le détail peut citer une valeur de cette réponse ; seuls le rang de l'action et le code de
-    // l'erreur sont gardés. Les avertissements de lecture de la réponse (`parsed.warnings`) restent identiques dans les
-    // deux listes : leur texte est produit hors de ce module, et leur persistance est vérifiée telle quelle (SEC-005) —
-    // point ouvert du chantier.
+    // l'erreur sont gardés. AP-FIN-C (décision Q1 (a), D-255) : les avertissements de lecture de la réponse
+    // (`parsed.warnings`, qui citent titres, échéances, responsables, citations, étiquettes) ne sont gardés que sous leur
+    // forme codée (`keptWarningTexts` : rang, code, nombres ; code générique pour tout avertissement sans forme codée) ;
+    // la persistance de SEC-005 vaut pour cette forme. Seules les nouvelles traces changent (M1, aucune purge).
     const warnings = [...parsed.warnings];
-    const keptWarnings = [...parsed.warnings];
-    const rank = (i: number) => `Action ${i + 1} sur ${parsed.actions.length} ${parsed.actions.length > 1 ? 'retenues' : 'retenue'} de la réponse`;
-    const notKept = 'titre et détail montrés à l’envoi seulement, non conservés.';
+    const keptWarnings = keptWarningTexts(parsed, responses.length);
+    const position = (i: number) => ({ rank: i + 1, of: pointed.length });
     // Propositions créées au nom du compte qui a lancé l'assistant (décision d'accès des écritures de service, D3-3) ;
     // un refus touche sa seule proposition, signalé dans les avertissements, jamais une annulation de l'ensemble.
     const actor = this.s.actor;
@@ -1110,14 +1159,17 @@ export class ProviderService {
     const source = `Assistant « ${preview.assistant.label} » (${preview.config.providerLabel}, modèle ${preview.config.model})`;
     try {
       this.s.runServiceOperation({ kind: 'assistant', operationId: runId, accountId: actor.id, accountName: actor.name }, () => this.s.tx(() => {
-        for (const [i, a] of parsed.actions.entries()) {
+        for (const [i, a] of pointed.entries()) {
+          // r4-propositions : nature, point et « à confirmer » en tête de l'extrait source (ligne écrite par Project OS seul).
+          const header = assistantHeader(a);
           const create = (fields: FieldValues) => {
+            const provenance = p.recordingGuard ? `${source} — ${UNSHARED_RECORDING_MENTION}` : `${source}${a.excerpt && a.citation ? ` — Passage retrouvé dans la partie ${a.citation.part} envoyée (caractères ${a.citation.start} à ${a.citation.end}, SHA-256 ${sha256(prepared.sourceParts[a.citation.part - 1]!)}), à interpréter : « ${a.excerpt} »` : ' — Aucune citation vérifiée : justification à contrôler avant validation.'}`;
             const proposal = this.s.proposals.create({
               projectId: p.projectId,
               sourceKind: 'ai',
               sourceId: p.sourceItemId ?? null,
-              sourceExcerpt: p.recordingGuard ? `${source} — ${UNSHARED_RECORDING_MENTION}` : `${source}${a.excerpt && a.citation ? ` — Passage retrouvé dans la partie ${a.citation.part} envoyée (caractères ${a.citation.start} à ${a.citation.end}, SHA-256 ${sha256(prepared.sourceParts[a.citation.part - 1]!)}), à interpréter : « ${a.excerpt} »` : ' — Aucune citation vérifiée : justification à contrôler avant validation.'}`,
-              targetTypeKey: type.key,
+              sourceExcerpt: header ? `${header}\n${provenance}` : provenance,
+              targetTypeKey: a.typeKey,
               payload: { title: a.title, fields },
             });
             // Même point de sauvegarde que la proposition : un refus retire les deux.
@@ -1133,7 +1185,7 @@ export class ProviderService {
             } catch (e) {
               if (!Object.keys(a.fields).length || !PosError.is(e) || e.code !== 'VALIDATION') throw e;
               warnings.push(`« ${a.title} » : valeurs non reprises (${errorMessages(e).join(' ; ')}).`);
-              keptWarnings.push(`${rank(i)} : valeurs non reprises (${e.code}) ; ${notKept}`);
+              keptWarnings.push(codedWarningText({ code: 'valeurs-non-reprises', ...position(i), error: e.code }));
               proposals.push(create({}));
             }
             this.s.db.exec('RELEASE assistant_proposal');
@@ -1143,7 +1195,7 @@ export class ProviderService {
             if (!PosError.is(e) || e.code !== 'FORBIDDEN') throw e;
             refused++;
             warnings.push(`« ${a.title} » : proposition refusée pour le compte « ${actor.name} » (${errorMessages(e).join(' ; ')}).`);
-            keptWarnings.push(`${rank(i)} : proposition refusée pour le compte « ${actor.name} » (${e.code}) ; ${notKept}`);
+            keptWarnings.push(codedWarningText({ code: 'refus', ...position(i), error: e.code, account: actor.name }));
           }
         }
         // Avertissements fixes de Project OS : les mêmes dans les deux listes.
@@ -1151,8 +1203,8 @@ export class ProviderService {
           warnings.push(w);
           keptWarnings.push(w);
         };
-        if (refused && refused === parsed.actions.length) both('Aucune proposition n’a pu être créée pour ce compte (droits).');
-        if (!parsed.actions.length) both('L’assistant n’a proposé aucune action.');
+        if (refused && refused === pointed.length) both('Aucune proposition n’a pu être créée pour ce compte (droits).');
+        if (!pointed.length) both('L’assistant n’a proposé aucune action.');
         this.insertRun({ ...base, at: this.s.now(), outcome: 'proposed', error: null, error_kind: null, proposal_ids: JSON.stringify(proposals.map((x) => x.id)), warnings: JSON.stringify(keptWarnings) });
         this.s.record({
           projectId: p.projectId,

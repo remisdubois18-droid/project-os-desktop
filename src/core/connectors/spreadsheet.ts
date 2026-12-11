@@ -14,7 +14,8 @@
  * où une cellule vide conserve la valeur ; CH-26).
  *
  * Première synchronisation : export des objets du type, ou rapprochement avec un fichier existant par `buildPlan` de
- * l'import (référence puis titre), appliqué à la confirmation, jamais par politique ; ensuite, une ligne n'est reconnue
+ * l'import (référence puis titre), appliqué à la confirmation, jamais par politique (pour une source entrante : par le
+ * titre seul, un titre porté par plusieurs objets ou enregistrements n'étant rapproché de rien, D-310 Q9) ; ensuite, une ligne n'est reconnue
  * que par son lien (référence écrite par cette connexion), jamais par son titre. Rapprochement sûr (tranche CF-E1a,
  * fiche `connecteurs-familles` §2.11) : une clé portée par plusieurs lignes, ou dont le seul lien désigne un objet qui
  * n'est plus sur ce poste, n'est rapprochée de rien ; une ligne sans lien dont la référence est celle d'un objet non
@@ -108,12 +109,20 @@ export function sheetText(parts: SheetPart[], delimiter: string): string {
   return parts.map((p) => (p.raw !== undefined ? p.raw : csvLines([p.cells], delimiter).slice(0, -2)) + p.end).join('');
 }
 
+/**
+ * Marqueur d'une base de lien dont la comparaison a été réinitialisée (`connectors.rekeyLinks`, CF-FINALISATION T1 = CF-Tb ;
+ * fiche `connecteurs-familles` §2.20 point 7) : aucune empreinte de l'ancienne clé n'est plus comparable. **Lu seulement quand
+ * `fingerprint` est donnée** (source entrante) : un tableur ou un agenda compare des valeurs, et « rekeyed » y est une valeur.
+ */
+export const REKEYED_BASE = 'rekeyed';
+
 export interface SheetInput {
   /**
    * Tableau entrant (rien n'est jamais écrit dans le fichier ni la source ; identifiant exact, aucun rapprochement par
-   * référence ni par titre ; tous les maîtres valent la source) : `calendar-incoming`, agenda local entrant (clé `UID`,
-   * annulations) ; `incoming`, source d'enregistrements entrante (tranche CF1a, fiche `connecteurs-familles` §2.3 : clé
-   * donnée par la configuration, l'identifiant distant).
+   * référence ; tous les maîtres valent la source) : `calendar-incoming`, agenda local entrant (clé `UID`, annulations,
+   * aucun rapprochement par titre) ; `incoming`, source d'enregistrements entrante (tranche CF1a, fiche
+   * `connecteurs-familles` §2.3 : clé donnée par la configuration, l'identifiant distant), rapprochée par le titre au
+   * premier échange seulement (outil connecté remplacé, D-310 Q9).
    */
   mode?: 'calendar-incoming' | 'incoming';
   /**
@@ -136,6 +145,11 @@ export interface SheetInput {
   unreadable?: boolean;
   /** Objets du projet, supprimés compris. */
   items: Item[];
+  /**
+   * Source entrante (D-310 Q9) : objets reliés à une **autre** connexion active du projet → nom de cette connexion. Un tel
+   * objet n'est jamais rapproché par son titre (il serait suivi par deux sources). Absent : aucun.
+   */
+  followedElsewhere?: ReadonlyMap<string, string>;
   links: SheetLink[];
   /**
    * Liens du projet (table des liens), pour les conditions de transition `linked` par genre de lien. Absents : une
@@ -336,7 +350,7 @@ export function planSheetSync(input: SheetInput): SheetPlan {
     problems.push('Clé de comparaison absente : les liens de cette connexion sont gardés en empreinte.');
   if (input.mode === 'incoming' && config.fields.some((f) => f.master !== 'file')) problems.push('Source entrante : la source est maître de tous les champs associés.');
   if (incoming && Object.values(choices.conflicts ?? {}).some((choice) => choice === 'project')) problems.push(`${what} : prenez la valeur ${calendarIncoming ? 'du fichier' : 'de la source'} ou ignorez le conflit ; ${calendarIncoming ? 'le fichier' : 'la source'} ne peut pas être réécrit${calendarIncoming ? '' : 'e'}.`);
-  if (incoming && Object.values(choices.rows ?? {}).some((choice) => !['create', 'skip', 'keep'].includes(choice))) problems.push(`${what} : aucune écriture ${calendarIncoming ? 'du fichier' : 'de la source'} ni suppression d’objet n’est permise.`);
+  if (incoming && Object.values(choices.rows ?? {}).some((choice) => !['create', 'skip', 'keep', ...(input.mode === 'incoming' && first ? ['link'] : [])].includes(choice))) problems.push(`${what} : aucune écriture ${calendarIncoming ? 'du fichier' : 'de la source'} ni suppression d’objet n’est permise.`);
   const warnings: string[] = [];
   if (!input.projectWritable) problems.push('Ce projet est clôturé ou archivé : il est consultable mais plus modifiable, la synchronisation est impossible.');
 
@@ -451,6 +465,18 @@ export function planSheetSync(input: SheetInput): SheetPlan {
         if (at) at.push(l);
         else liveByKey.set(k, [l]);
       }
+      // Outil connecté remplacé (D-310 Q9, mandat D-288 x-c-titre) : au premier échange d'une source entrante, et à lui
+      // seul, un enregistrement sans lien est rapproché par son titre d'un élément déjà repris d'un outil (import ou autre
+      // connexion), comme l'import et les tableurs (règle `byTitle` de `buildPlan` : titre normalisé, objets du type non
+      // supprimés). Chaque rapprochement se refuse ligne par ligne (« Créer l'objet dans Project OS » : créé à part).
+      // Jamais au hasard : un titre porté par plusieurs éléments, ou par plusieurs enregistrements, n'est rapproché de rien ;
+      // la ligne le dit et est ignorée par défaut (créée seulement sur choix). Un titre dont un élément est encore suivi par
+      // une autre connexion active (sources en parallèle, pas un remplacement) n'est rapproché de rien non plus : la ligne le
+      // dit, la création reste proposée. Après le premier échange, rien de tout cela : un enregistrement nouveau est une
+      // création ordinaire. Appliqué à la confirmation seulement (première synchronisation, catégorie
+      // `first_synchronisation`) ; le lien posé garde ensuite le numéro du nouvel outil (`incomingUids`).
+      const sourceTitles = input.mode === 'incoming' && first && (colIdx.get('title') ?? -1) >= 0;
+      const unlinkedSource: number[] = [];
       const unlinkedByRef = new Map(typeItems.filter((it) => !it.deletedAt && !linkByItem.has(it.id)).map((it) => [it.ref.toUpperCase(), it]));
       for (const [k, lines] of linesByKey) {
         const live = liveByKey.get(k) ?? [];
@@ -490,7 +516,10 @@ export function planSheetSync(input: SheetInput): SheetPlan {
           paired.add(byRef.id);
           continue;
         }
-        if (incoming) continue;
+        if (incoming) {
+          if (sourceTitles) unlinkedSource.push(i);
+          continue;
+        }
         // CF-E1a (R3 d) : une référence de la forme des références Project OS de ce type, qu'aucun objet disponible
         // ici ne porte, a pu être écrite depuis un autre poste ou un autre espace : pas de création par défaut.
         if (refShaped(key)) {
@@ -498,6 +527,48 @@ export function planSheetSync(input: SheetInput): SheetPlan {
           continue;
         }
         note(i).warnings.push(`Référence « ${key} » inconnue pour ce type : la ligne est traitée comme une nouvelle ligne.`);
+      }
+      if (unlinkedSource.length) {
+        const titleIdx = colIdx.get('title')!;
+        const byTitle = new Map<string, Item[]>();
+        for (const it of typeItems) {
+          // Éléments déjà repris d'un outil (import ou connexion) seulement : un élément saisi dans Project OS reste à part
+          // (R-8 des sources, `connectors-rest.test.ts`). Un élément déjà relié à cette connexion n'est jamais repris par
+          // titre (garde : au premier échange, aucun lien n'existe encore).
+          if (it.deletedAt || paired.has(it.id) || linkByItem.has(it.id) || (it.origin.kind !== 'import' && it.origin.kind !== 'connector')) continue;
+          const k = normalizeLabel(it.title);
+          byTitle.set(k, [...(byTitle.get(k) ?? []), it]);
+        }
+        const recordsByTitle = new Map<string, number[]>();
+        for (const i of unlinkedSource) {
+          const k = normalizeLabel(cellsOf(i)[titleIdx] ?? '');
+          if (k) recordsByTitle.set(k, [...(recordsByTitle.get(k) ?? []), i]);
+        }
+        for (const [k, lines] of recordsByTitle) {
+          const same = byTitle.get(k) ?? [];
+          if (same.length === 0) continue;
+          const refs = same.map((it) => it.ref).join(', ');
+          const elsewhere = [...new Set(same.map((it) => input.followedElsewhere?.get(it.id)).filter((label): label is string => label !== undefined))];
+          let skip = true;
+          let why: string | null = null;
+          if (elsewhere.length) {
+            // Contrôle d'abord, pour un titre unique, ambigu ou en double : deux sources en parallèle, pas un remplacement.
+            skip = false;
+            const names = elsewhere.map((l) => `« ${l} »`).join(', ');
+            why = `${refs} ${same.length > 1 ? 'portent' : 'porte'} déjà ce titre et ${elsewhere.length > 1 || same.length > 1 ? 'restent suivis' : 'reste suivi'} par la connexion ${names} : aucun rapprochement proposé. Si cette connexion remplace ${names}, retirez ${names} puis analysez à nouveau ; sinon, l’enregistrement est créé à part.`;
+          } else if (same.length > 1) why = `${same.length} objets repris d’un outil portent déjà ce titre (${refs}) : aucun rapprochement proposé.`;
+          else if (lines.length > 1) why = `${lines.length} enregistrements de la source portent le titre de ${refs} : aucun rapprochement proposé.`;
+          if (why) {
+            for (const i of lines) {
+              const n = note(i);
+              n.proposeSkip ||= skip;
+              n.warnings.push(skip ? `${why} Ignorée par défaut : créez l’objet seulement s’il s’agit d’un autre élément.` : why);
+            }
+            continue;
+          }
+          pairs.set(lines[0]!, { item: same[0]!, by: 'title' });
+          paired.add(same[0]!.id);
+        }
       }
     }
   }
@@ -537,6 +608,28 @@ export function planSheetSync(input: SheetInput): SheetPlan {
         const pair = pairs.get(i);
         if (!pair) return;
         const n = rowNotes.get(i);
+        if (pair.by === 'title' && input.mode === 'incoming') {
+          // Source entrante, premier échange (D-310 Q9) : rapprochement par titre refusable ligne par ligne, sous l'identifiant
+          // de la ligne (`line:<n>`), le même que la création à part.
+          const titled: ConnectorRowDecision[] = ['link', 'create'];
+          const decision = chosen(titled, 'link', choices.rows?.[`line:${r.line}`]);
+          if (decision === 'create') {
+            const fresh = newFileRow(ctx, input, r.line, i, cellsOf(i), idIdx, colIdx, n);
+            fresh.warnings.unshift(`Créée à part par votre choix : non rapprochée de ${pair.item.ref} (« ${pair.item.title} »), qui porte le même titre.`);
+            if (fresh.allowed.length) fresh.allowed = ['link', ...fresh.allowed];
+            rows.push(fresh);
+            return;
+          }
+          const matched = compareRow(ctx, input, pair.item, r.line, i, cellsOf(i), idIdx, colIdx, null, pair.by, n);
+          if (matched.status !== 'error') {
+            matched.id = `line:${r.line}`;
+            matched.allowed = titled;
+            matched.decision = 'link';
+            matched.warnings.push('Ce n’est pas le même élément ? Choisissez « Créer l’objet dans Project OS » : l’enregistrement sera créé à part.');
+          }
+          rows.push(matched);
+          return;
+        }
         const planned = cancelled(i) ? cancelledRow(i, pair.item) : pair.item.deletedAt
           ? deletedRow(pair.item, r.line, i, n?.warnings ?? [], choices, incoming, calendarIncoming)
           : compareRow(ctx, input, pair.item, r.line, i, cellsOf(i), idIdx, colIdx, linkByItem.get(pair.item.id) ?? null, pair.by, n);
@@ -987,7 +1080,18 @@ function compareRow(
     let conflictId: string | null = null;
     let resolution: ConnectorResolution | null = null;
     if (sameValue(posV, fileV)) {
+      // Base `rekeyed` comprise (CF-Tb) : valeurs égales, la base est refaite sous la clé neuve.
       final = posV;
+    } else if (fp && baseV === REKEYED_BASE) {
+      // Comparaison réinitialisée (CF-Tb) et valeurs différentes : conflit à arbitrer, jamais « le maître l'emporte »
+      // (branche suivante), qui écraserait une modification sans le dire.
+      direction = 'conflict';
+      conflictId = `${id}|${f.target}`;
+      resolution = input.choices.conflicts?.[conflictId] ?? null;
+      noteText = 'Comparaison réinitialisée : le dernier état n’est plus connu et les deux valeurs diffèrent ; à arbitrer.';
+      if (resolution === 'project') final = posV;
+      else if (resolution === 'file') final = fileV;
+      else if (resolution === null) unresolved = true;
     } else if (baseV === undefined) {
       final = f.master === 'project' ? posV : fileV;
       direction = f.master === 'project' ? 'to_file' : 'to_project';

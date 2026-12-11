@@ -16,6 +16,12 @@ import { escapeXml } from './xml';
 import { checkDiagram, diagramSvg, outlineEntries, type AnyDiagramModel } from '../diagrams';
 // BAO-16 (E5, ajout) : la figure d'un graphique est dessinée par l'écrivain du noyau, depuis un modèle revalidé.
 import { chartSvg, chartTable, checkChartModel, type ChartModel } from './chart-svg';
+// D-288 (Doc-A, ajout) : impression d'une version rédigée depuis ses blocs.
+import type { NativeBlock } from '../contracts/api/documents';
+// D-288 (Doc-I, ajout) : échappement des chaînes CSS des boîtes de marge, règle unique déjà utilisée par l'impression du planning.
+import { cssString } from './timeline-print';
+// Relance 2 (R2) : bornes et poids des en-têtes et pieds, une seule constante et une seule règle (lecture et impression).
+import { RUNNING_LIMITS, runningTextWeight } from './wordml';
 
 /** Tableau imprimé : en-têtes et lignes de texte. */
 export interface PrintTable {
@@ -39,7 +45,93 @@ export interface PrintDocument {
    * du noyau ; le plan textuel du schéma suit la figure (impression accessible). Absent ou vide : document inchangé à l'octet.
    */
   figures?: PrintFigure[];
+  /**
+   * D-288 (Doc-A, ajout) : corps d'un document rédigé (intertitres, paragraphes, champs « libellé : valeur », tableaux), imprimé
+   * dans l'ordre après le sous-titre et avant `tables`. Absent ou vide : document inchangé à l'octet.
+   */
+  body?: PrintBodyBlock[];
+  /**
+   * D-288 (Doc-I, ajout) : en-tête et pied de page répétés sur **chaque page** (boîtes de marge `@page` de la feuille d'impression),
+   * une ligne par entrée ; numéro de page et nombre de pages par les compteurs du moteur d'impression. Absent ou vide : document
+   * inchangé à l'octet.
+   */
+  running?: { header?: PrintRunningLine[]; footer?: PrintRunningLine[] };
 }
+
+/** D-288 (Doc-I, ajout) : morceau d'une ligne d'en-tête ou de pied imprimée. */
+export type PrintRunningPiece = { kind: 'text'; text: string } | { kind: 'page' } | { kind: 'pages' };
+export type PrintRunningLine = PrintRunningPiece[];
+
+/**
+ * D-288 (Doc-I, ajout) : bornes d'un en-tête ou d'un pied imprimé (choix réversibles), égales à celles de la lecture (`RUNNING_LIMITS`
+ * de `wordml.ts`) ; au-delà, refus expliqué. Relance 1 (R2) : 200 caractères par ligne, borne de `cssString` (qui couperait sinon en
+ * silence) ; 5 lignes, qui tiennent dans la marge (mesuré au PDF réel).
+ */
+export const PRINT_RUNNING_LIMITS = RUNNING_LIMITS;
+
+const runningRefusal = (why: string) => new PosError('VALIDATION', `Impression impossible : en-tête ou pied de page ${why}. Rien n’a été imprimé.`);
+
+/**
+ * Valeur `content` d'une boîte de marge : lignes séparées par un saut de ligne CSS, compteurs de page, et nombre de lignes à l'impression
+ * (une ligne repliée compte pour plusieurs : environ 100 caractères par ligne en 8 points, mesuré au PDF réel). Forme vérifiée ici.
+ */
+function runningContent(lines: unknown): { content: string; rows: number } | null {
+  if (lines === undefined) return null;
+  if (!Array.isArray(lines)) throw runningRefusal('mal formé');
+  if (lines.length > PRINT_RUNNING_LIMITS.lines) throw runningRefusal(`de plus de ${PRINT_RUNNING_LIMITS.lines} lignes`);
+  const out: string[] = [];
+  let rows = 0;
+  for (const line of lines) {
+    if (!Array.isArray(line)) throw runningRefusal('mal formé');
+    const parts: string[] = [];
+    let chars = 0;
+    for (const piece of line as unknown[]) {
+      const kind = typeof piece === 'object' && piece !== null ? (piece as { kind?: unknown }).kind : undefined;
+      if (kind === 'page') parts.push('counter(page)');
+      else if (kind === 'pages') parts.push('counter(pages)');
+      else if (kind === 'text' && typeof (piece as { text?: unknown }).text === 'string') {
+        const text = (piece as { text: string }).text;
+        // Relance 2 (R2, A1) : compté après l'expansion des tabulations (règle unique `runningTextWeight`), comme `cssString` coupe.
+        const points = runningTextWeight(text);
+        if (points > PRINT_RUNNING_LIMITS.chars) throw runningRefusal(`dont un morceau dépasse ${PRINT_RUNNING_LIMITS.chars} caractères`);
+        chars += points;
+        if (chars > PRINT_RUNNING_LIMITS.chars) throw runningRefusal(`dont une ligne dépasse ${PRINT_RUNNING_LIMITS.chars} caractères`);
+        // Règle unique d'échappement des chaînes CSS (`cssString` de `timeline-print.ts`) ; tabulation en quatre espaces.
+        parts.push(`"${cssString(text.replace(/\t/g, '    '))}"`);
+      } else throw runningRefusal('mal formé (morceau inconnu)');
+    }
+    if (parts.length > 0) {
+      out.push(parts.join(' '));
+      rows += Math.max(1, Math.ceil(chars / 100));
+    }
+  }
+  return out.length > 0 ? { content: out.join(' "\\A " '), rows } : null;
+}
+
+/** Règle `@page` des en-têtes et pieds répétés (marges agrandies pour leur faire place), ou vide si le document n'en a pas. */
+function runningStyle(running: PrintDocument['running']): string {
+  if (running === undefined) return '';
+  if (typeof running !== 'object' || running === null) throw runningRefusal('mal formé');
+  const header = runningContent(running.header);
+  const footer = runningContent(running.footer);
+  if (header === null && footer === null) return '';
+  // Marge : de quoi loger toutes les lignes (3,6 mm par ligne de 8 points, plus 8 mm d'air), jamais moins qu'avant.
+  const margin = (r: { rows: number } | null, base: number) => `${r === null ? 14 : Math.max(base, Math.ceil(8 + 3.6 * r.rows))}mm`;
+  const box = (where: string, content: string) => ` @${where} { content: ${content}; white-space: pre-wrap; font-family: "Segoe UI", "Liberation Sans", Arial, sans-serif; font-size: 8pt; color: #333; }`;
+  return `@page { margin-top: ${margin(header, 22)}; margin-bottom: ${margin(footer, 20)};${header !== null ? box('top-center', header.content) : ''}${footer !== null ? box('bottom-center', footer.content) : ''} }\n`;
+}
+
+/** Passage d'un paragraphe imprimé : texte, mis en forme ou non. */
+export interface PrintSpan {
+  kind: 'text' | 'strong' | 'em' | 'u';
+  text: string;
+}
+
+/** Bloc du corps d'un document rédigé (D-288, Doc-A). */
+export type PrintBodyBlock =
+  | { kind: 'heading'; text: string }
+  | { kind: 'paragraph'; spans: PrintSpan[]; label?: string }
+  | { kind: 'table'; columns: string[]; rows: string[][] };
 
 /**
  * Figure imprimée : un schéma validé du produit (`model`) ou, BAO-16 (E5, ajout), un **graphique** (`kind: 'chart'`,
@@ -96,7 +188,9 @@ footer { margin-top: 6mm; color: #555; font-size: 8pt; }
 
 /** Document HTML autonome ; refus expliqué au-delà des bornes (cellules, taille d'une cellule, taille totale). */
 export function printHtml(doc: PrintDocument): string {
-  const rows = doc.tables.reduce((n, t) => n + t.rows.length, 0);
+  // D-288 (Doc-A) : les tableaux du corps comptent dans les mêmes bornes que les tables.
+  const bodyTables = (doc.body ?? []).flatMap((b) => (b.kind === 'table' ? [b] : []));
+  const rows = doc.tables.reduce((n, t) => n + t.rows.length, 0) + bodyTables.reduce((n, t) => n + t.rows.length, 0);
   if (rows > PRINT_HTML_LIMITS.maxRows) {
     throw new PosError(
       'VALIDATION',
@@ -104,7 +198,7 @@ export function printHtml(doc: PrintDocument): string {
       { rows, maxRows: PRINT_HTML_LIMITS.maxRows },
     );
   }
-  const cells = doc.tables.reduce((n, t) => n + (t.rows.length + 1) * Math.max(t.columns.length, 1), 0);
+  const cells = [...doc.tables, ...bodyTables].reduce((n, t) => n + (t.rows.length + 1) * Math.max(t.columns.length, 1), 0);
   if (cells > PRINT_HTML_LIMITS.maxCells) {
     throw new PosError('VALIDATION', `Impression impossible : ${cells.toLocaleString('fr-FR')} cellules, au-delà de ${PRINT_HTML_LIMITS.maxCells.toLocaleString('fr-FR')}. Réduisez le contenu, puis recommencez.`, { cells, maxCells: PRINT_HTML_LIMITS.maxCells });
   }
@@ -133,8 +227,32 @@ export function printHtml(doc: PrintDocument): string {
   const cspPart = parts.length;
   let figureWithImage = false;
   push(`<meta http-equiv="Content-Security-Policy" content="${escapeXml(PRINT_CSP)}">`);
-  push(`<title>${cell(doc.title)}</title><style>${STYLE(orientation)}</style></head>`);
+  // D-288 (Doc-I, ajout) : en-tête et pied répétés par page, après la règle `@page` de base (même spécificité : elle la complète).
+  push(`<title>${cell(doc.title)}</title><style>${STYLE(orientation)}${runningStyle(doc.running)}</style></head>`);
   push(`<body><h1>${cell(doc.title)}</h1>${doc.subtitle ? `<p class="sub">${cell(doc.subtitle)}</p>` : ''}`);
+  // D-288 (Doc-A, ajout) : corps rédigé, dans l'ordre ; tout texte échappé, mise en forme en liste blanche.
+  if (doc.body !== undefined && !Array.isArray(doc.body)) throw new PosError('VALIDATION', 'Impression impossible : le corps du document est une liste de blocs. Rien n’a été imprimé.');
+  for (const b of doc.body ?? []) {
+    if (b.kind === 'heading') push(`<h2>${cell(String(b.text))}</h2>`);
+    else if (b.kind === 'paragraph') {
+      const tag = { strong: 'strong', em: 'em', u: 'u', text: '' } as const;
+      const spans = b.spans.map((sp) => {
+        const t = tag[sp.kind] ?? '';
+        return t ? `<${t}>${cell(String(sp.text))}</${t}>` : cell(String(sp.text));
+      });
+      push(`<p style="margin: 0 0 2mm; white-space: pre-wrap;">${b.label !== undefined ? `<strong>${cell(String(b.label))} :</strong> ` : ''}${spans.join('')}</p>`);
+    } else if (b.kind === 'table') {
+      push('<table style="margin: 0 0 3mm;"><thead><tr>');
+      for (const c of b.columns) push(`<th>${cell(String(c))}</th>`);
+      push('</tr></thead><tbody>');
+      for (const r of b.rows) {
+        push('<tr>');
+        for (let i = 0; i < b.columns.length; i++) push(`<td>${cell(String(r[i] ?? ''))}</td>`);
+        push('</tr>');
+      }
+      push('</tbody></table>');
+    } else throw new PosError('VALIDATION', 'Impression impossible : bloc de corps inconnu. Rien n’a été imprimé.');
+  }
   for (const t of doc.tables) {
     if (t.heading) push(`<h2>${cell(t.heading)}</h2>`);
     if (t.rows.length === 0) {
@@ -239,4 +357,39 @@ const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet'
 export function printedBy(at: Date): string {
   const two = (n: number) => String(n).padStart(2, '0');
   return `Produit par Project OS le ${at.getDate()} ${MONTHS[at.getMonth()]} ${at.getFullYear()} à ${two(at.getHours())}:${two(at.getMinutes())}`;
+}
+
+/**
+ * D-288 (Doc-A, ajout) : document imprimable d'une version rédigée, depuis ses blocs (`documents.readNative`). Le premier bloc,
+ * s'il est un titre, devient le titre imprimé ; sinon le titre du document. Un bloc verrouillé n'est jamais imprimé ici (l'appelant
+ * refuse l'impression avant). Portrait, comme le document Word.
+ */
+export function nativePrintDocument(documentTitle: string, blocks: readonly NativeBlock[], footer: string, running?: PrintDocument['running']): PrintDocument {
+  const first = blocks[0];
+  const title = first?.kind === 'title' && first.text.trim() ? first.text : documentTitle;
+  const rest = first?.kind === 'title' ? blocks.slice(1) : blocks;
+  const body: PrintBodyBlock[] = [];
+  for (const b of rest) {
+    if (b.kind === 'title' || b.kind === 'heading') body.push({ kind: 'heading', text: b.text });
+    else if (b.kind === 'field') body.push({ kind: 'paragraph', label: b.label, spans: [{ kind: 'text', text: b.text }] });
+    else if (b.kind === 'text') body.push({ kind: 'paragraph', spans: b.spans.length ? b.spans : [{ kind: 'text', text: b.text }] });
+    else if (b.kind === 'table') body.push({ kind: 'table', columns: b.columns, rows: b.rows.map((r) => r.cells) });
+    else throw new PosError('UNSUPPORTED', 'Impression impossible : un passage verrouillé ne s’imprime pas sans convertisseur.');
+  }
+  // D-288 (Doc-I, ajout) : en-tête et pied du document Word, répétés sur chaque page ; absents : document inchangé.
+  const repeated = running && ((running.header?.length ?? 0) > 0 || (running.footer?.length ?? 0) > 0) ? { running } : {};
+  return { title, tables: [], body, footer, orientation: 'portrait', ...repeated };
+}
+
+/**
+ * D-288 (Doc-I, relance 2, R3) — règle unique de refus du PDF natif d'une version Word, employée par le service (`nativeExport`) et par
+ * l'écran (refus dit d'avance) : un passage verrouillé (il ne serait pas imprimé fidèlement), puis une révision non acceptée dans
+ * l'en-tête ou le pied de page (l'état accepté serait imprimé). `why` complète « la version N … » ; `null` : rien n'empêche l'impression.
+ */
+export type NativePdfObstacle = { kind: 'locked'; reason: string; why: string } | { kind: 'running-revision'; why: string };
+export function nativePdfObstacle(blocks: readonly NativeBlock[], runningRevised: boolean): NativePdfObstacle | null {
+  const locked = blocks.find((b): b is Extract<NativeBlock, { kind: 'locked' }> => b.kind === 'locked');
+  if (locked) return { kind: 'locked', reason: locked.reason, why: `contient un passage que Project OS n’imprime pas fidèlement (${locked.reason})` };
+  if (runningRevised) return { kind: 'running-revision', why: 'porte une révision non acceptée dans son en-tête ou son pied de page, que Project OS n’imprime pas fidèlement' };
+  return null;
 }

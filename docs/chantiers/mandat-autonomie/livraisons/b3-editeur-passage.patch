@@ -1,0 +1,601 @@
+diff --git a/src/backend/modules/documents/service.ts b/src/backend/modules/documents/service.ts
+index 39c72b1ce..a9107dc45 100644
+--- a/src/backend/modules/documents/service.ts
++++ b/src/backend/modules/documents/service.ts
+@@ -4346,7 +4346,7 @@ export class DocumentService {
+    * `CONFLICT`, à réessayer). Le fichier est le paquet de la version de départ dont seule la partie principale est réécrite
+    * (`applyNativeEdits`) ; texte de recherche lu par l'adaptateur DOCX.
+    */
+-  saveNativeVersion(p: { documentId: string; baseVersion: number; sourceVersion?: number | undefined; blocks: NativeEditBlock[]; note?: string | undefined; slides?: { part: string; paragraph: number; text: string }[] | undefined; cells?: { sheet: string; ref: string; value: string }[] | undefined; merge?: { other: number; common: number } | undefined }): DocumentDetail {
++  saveNativeVersion(p: { documentId: string; baseVersion: number; sourceVersion?: number | undefined; blocks: NativeEditBlock[]; note?: string | undefined; slides?: { part: string; paragraph: number; text: string }[] | undefined; slideOrder?: string[] | undefined; cells?: { sheet: string; ref: string; value: string }[] | undefined; merge?: { other: number; common: number } | undefined }): DocumentDetail {
+     const written: string[] = [];
+     try {
+       // Copie de travail relue (refus si elle est illisible, verrouillée par un éditeur) : elle sera remplacée par la version.
+@@ -4360,7 +4360,7 @@ export class DocumentService {
+           throw new PosError('VALIDATION', 'Ce document n’est ni un document Word (.docx), ni une présentation PowerPoint (.pptx), ni un classeur Excel (.xlsx) : il ne se modifie pas dans Project OS.');
+         }
+         // D-288 (Doc-G) : une seule forme de demande par format ; rien n'est écrit sinon.
+-        if (ext === '.docx' ? p.slides !== undefined || p.cells !== undefined : p.blocks.length > 0 || (ext === '.pptx' ? p.cells !== undefined : p.slides !== undefined)) {
++        if (ext === '.docx' ? p.slides !== undefined || p.slideOrder !== undefined || p.cells !== undefined : p.blocks.length > 0 || (ext === '.pptx' ? p.cells !== undefined : p.slides !== undefined || p.slideOrder !== undefined)) {
+           throw new PosError('VALIDATION', `Demande incohérente pour ce ${ext === '.docx' ? 'document Word' : ext === '.pptx' ? 'fichier de présentation' : 'classeur'} : rien n’a été enregistré.`);
+         }
+         if (releve) {
+@@ -4396,7 +4396,7 @@ export class DocumentService {
+           if (extname(sourceRow.file_name).toLowerCase() !== ext) throw new PosError('VALIDATION', `La version ${sourceNumber} n’est pas un fichier ${ext} : rien n’a été enregistré.`);
+           const src = this.nativeOffice(c.item.id, sourceRow.id);
+           if (!src.entries) throw new PosError('VALIDATION', `${src.refusal ?? 'Cette version ne se modifie pas dans Project OS.'} Rien n’a été enregistré.`);
+-          const edited = ext === '.pptx' ? editNativeSlides(src.entries, p.slides ?? []) : editNativeWorkbook(src.entries, p.cells ?? []);
++          const edited = ext === '.pptx' ? editNativeSlides(src.entries, p.slides ?? [], p.slideOrder) : editNativeWorkbook(src.entries, p.cells ?? []);
+           content = packageBytes(edited, ['[Content_Types].xml']);
+         }
+         const text = this.nativeText(content, ext);
+diff --git a/src/backend/modules/reports/index.ts b/src/backend/modules/reports/index.ts
+index b7e6859c4..2e52d83fc 100644
+--- a/src/backend/modules/reports/index.ts
++++ b/src/backend/modules/reports/index.ts
+@@ -22,7 +22,8 @@ function createReportHandlers(ctx: ModuleContext): Handlers<keyof ReportsApi & s
+     'report.exportPdf': (p) => r().exportPdf(p),
+     'report.create': (p) => r().create(p),
+     // Tranche l3-4b (L3.8-e, L3.8-d) : édition diffusée et pièces ajoutées après le point, transmises au service (aucun chemin local).
+-    'report.update': (p) => r().update(p.id, p.weather, p.weatherNote, p.rev, { edition: p.edition, addedPieces: p.addedPieces }),
++    // Tranche b3-editeur : choix du diaporama gardés avec le point (`deck`).
++    'report.update': (p) => r().update(p.id, p.weather, p.weatherNote, p.rev, { edition: p.edition, addedPieces: p.addedPieces, deck: p.deck }),
+     'report.remove': (p) => r().remove(p.id),
+     'report.record': (p) => r().record(p),
+   };
+diff --git a/src/core/contracts/api/documents.ts b/src/core/contracts/api/documents.ts
+index 024f92c15..383c9fb1b 100644
+--- a/src/core/contracts/api/documents.ts
++++ b/src/core/contracts/api/documents.ts
+@@ -912,6 +912,11 @@ export interface NativeSlide {
+   paragraphs: NativeSlideParagraph[];
+   /** Notes de l'orateur (cadre « corps »), trouvées par la relation de la diapositive. */
+   notes: NativeSlideParagraph[];
++  /**
++   * D-288 (b3-editeur, ajout) — motif pour lequel la diapositive ne se duplique pas dans Project OS (média lié, contrôle,
++   * graphique, partie inconnue…) ; `null` : elle se duplique. Elle se déplace et se retire dans tous les cas.
++   */
++  copyLock?: string | null;
+ }
+ 
+ /** D-288 (Doc-G, ajout) — cellule d'une feuille : texte affiché à la française, nature, motif de verrouillage. */
+@@ -1300,6 +1305,14 @@ export const documentsParams = {
+       .array(z.strictObject({ part: z.string().min(1).max(200), paragraph: z.number().int().min(0).max(1_000_000), text: z.string().max(NATIVE_LIMITS.text, `Un paragraphe dépasse ${NATIVE_LIMITS.text.toLocaleString('fr-FR')} caractères.`) }))
+       .max(NATIVE_LIMITS.paragraphs, `Au plus ${NATIVE_LIMITS.paragraphs} paragraphes par enregistrement.`)
+       .optional(),
++    /**
++     * D-288 (b3-editeur, ajout) — présentation PowerPoint (`.pptx`) : **liste finale** des diapositives, chacune nommée par sa
++     * partie lue par `readNative` (`NativeSlide.part`). Une partie absente est retirée, une partie répétée est dupliquée (copie
++     * placée à ce rang, notes comprises) ; appliquée après `slides`. Partie inconnue, liste vide, duplication d'une diapositive
++     * verrouillée (`copyLock`), section coupée, diapositive retirée encore visée par un lien ou paragraphe modifié d'une diapositive
++     * retirée : `VALIDATION`, rien d'écrit.
++     */
++    slideOrder: z.array(z.string().min(1).max(200)).min(1, 'Une présentation garde au moins une diapositive.').max(500, 'Au plus 500 diapositives.').optional(),
+     /**
+      * D-288 (Doc-G, ajout) — classeur Excel (`.xlsx`) : valeurs de cellules (feuille, référence, texte saisi à la française).
+      * `blocks` est alors vide. Une cellule calculée ou verrouillée : `VALIDATION`, rien d'écrit.
+diff --git a/src/renderer/features/documents/NativeEditor.tsx b/src/renderer/features/documents/NativeEditor.tsx
+index 35ff947ec..7ff718058 100644
+--- a/src/renderer/features/documents/NativeEditor.tsx
++++ b/src/renderer/features/documents/NativeEditor.tsx
+@@ -30,7 +30,7 @@ import { concernsDocuments, useRunner } from './common';
+ import { NativeMergePanel } from './NativeMergePanel';
+ // D-288 (Doc-G, ajout) : présentation et classeur reçus, modifiés par réécriture ciblée (même enregistrement, refus et reprise).
+ import { cellEdits, SheetCellEditor } from './SheetCellEditor';
+-import { slideEdits, SlideTextEditor } from './SlideTextEditor';
++import { slideEdits, slideOrderChange, SlideTextEditor } from './SlideTextEditor';
+ import './native-office.css';
+ // D-288 (Doc-I, ajout) : commentaires et révisions d'un document Word reçu, en-tête et pied, lus en lecture seule.
+ import { NativeReviewNotes } from './NativeReviewNotes';
+@@ -266,8 +266,8 @@ function NativeLosses({ losses }: { losses: readonly string[] }) {
+ }
+ 
+ /** Doc-G : présentation ou classeur, en lecture (`editing` faux) ou en saisie. */
+-function OfficeView({ doc, slideDraft, cellDraft, editing, onSlide, onCell }: { doc: NativeDocument; slideDraft: Record<string, string>; cellDraft: Record<string, string>; editing: boolean; onSlide: (key: string, text: string) => void; onCell: (key: string, value: string) => void }) {
+-  if (doc.slides) return <SlideTextEditor slides={doc.slides} draft={slideDraft} editing={editing} onChange={onSlide} />;
++function OfficeView({ doc, slideDraft, cellDraft, editing, onSlide, onCell, slideOrder, onSlideOrder }: { doc: NativeDocument; slideDraft: Record<string, string>; cellDraft: Record<string, string>; editing: boolean; onSlide: (key: string, text: string) => void; onCell: (key: string, value: string) => void; slideOrder?: string[] | null; onSlideOrder?: (order: string[]) => void }) {
++  if (doc.slides) return <SlideTextEditor slides={doc.slides} draft={slideDraft} editing={editing} onChange={onSlide} order={slideOrder} onOrder={onSlideOrder} />;
+   if (doc.sheets) return <SheetCellEditor sheets={doc.sheets} draft={cellDraft} editing={editing} onChange={onCell} />;
+   return null;
+ }
+@@ -331,9 +331,12 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
+   /** Doc-G : présentation ou classeur reçus (sinon document Word, éditeur par blocs). */
+   const office = doc.slides ? 'pptx' : doc.sheets ? 'xlsx' : null;
+   const [slideDraft, setSlideDraft] = useState<Record<string, string>>({});
++  /** b3-editeur : ordre des diapositives en cours (liste finale des parties), ou rien tant qu'il n'a pas changé. */
++  const [slideOrder, setSlideOrder] = useState<string[] | null>(null);
+   const [cellDraft, setCellDraft] = useState<Record<string, string>>({});
+-  const officeEdits = useMemo(() => (doc.slides ? slideEdits(doc.slides, slideDraft) : doc.sheets ? cellEdits(doc.sheets, cellDraft) : []), [doc.slides, doc.sheets, slideDraft, cellDraft]);
+-  const dirty = useMemo(() => (office ? officeEdits.length > 0 : draft.some((b) => b.dirty || b.from === null) || draft.length !== doc.blocks.length), [office, officeEdits, draft, doc.blocks.length]);
++  const officeEdits = useMemo(() => (doc.slides ? slideEdits(doc.slides, slideDraft, slideOrder) : doc.sheets ? cellEdits(doc.sheets, cellDraft) : []), [doc.slides, doc.sheets, slideDraft, slideOrder, cellDraft]);
++  const orderChange = useMemo(() => (doc.slides ? slideOrderChange(doc.slides, slideOrder) : undefined), [doc.slides, slideOrder]);
++  const dirty = useMemo(() => (office ? officeEdits.length > 0 || orderChange !== undefined : draft.some((b) => b.dirty || b.from === null) || draft.length !== doc.blocks.length), [office, officeEdits, orderChange, draft, doc.blocks.length]);
+   const canEdit = writable && doc.editable && doc.version === doc.latestVersion;
+   const canResume = writable && doc.editable;
+ 
+@@ -361,7 +364,7 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
+     setConflict(null);
+     const sourceVersion = doc.version !== baseVersion ? { sourceVersion: doc.version } : {};
+     // Doc-G : seuls les paragraphes ou cellules modifiés sont envoyés ; `blocks` vide.
+-    const content = doc.slides ? { blocks: [], slides: slideEdits(doc.slides, slideDraft) } : doc.sheets ? { blocks: [], cells: cellEdits(doc.sheets, cellDraft) } : { blocks: nativeEdits(draft) };
++    const content = doc.slides ? { blocks: [], slides: slideEdits(doc.slides, slideDraft, slideOrder), ...(orderChange ? { slideOrder: orderChange } : {}) } : doc.sheets ? { blocks: [], cells: cellEdits(doc.sheets, cellDraft) } : { blocks: nativeEdits(draft) };
+     const saved = await run(
+       () => call('documents.saveNativeVersion', { documentId: doc.documentId, baseVersion, ...sourceVersion, ...content, ...(note.trim() ? { note: note.trim() } : {}) }),
+       (r) => `Version ${r.currentVersion} enregistrée (les versions précédentes sont conservées)`,
+@@ -488,7 +491,7 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
+             <Button size="sm" variant="primary" disabled={busy || !canResume} onClick={() => void save(conflict.latest)}>
+               Enregistrer mon brouillon comme version {conflict.latest + 1}
+             </Button>
+-            <Button size="sm" variant="ghost" disabled={busy} onClick={() => { setConflict(null); setMerging(null); setEditing(false); setDraft(initialDraft(doc)); setSlideDraft({}); setCellDraft({}); }}>
++            <Button size="sm" variant="ghost" disabled={busy} onClick={() => { setConflict(null); setMerging(null); setEditing(false); setDraft(initialDraft(doc)); setSlideDraft({}); setSlideOrder(null); setCellDraft({}); }}>
+               Abandonner mon brouillon
+             </Button>
+           </div>
+@@ -556,7 +559,7 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
+ 
+       {editing && (
+         <div className="native-edit" data-testid="native-edit">
+-          {office && <OfficeView doc={doc} slideDraft={slideDraft} cellDraft={cellDraft} editing onSlide={(k, t) => setSlideDraft((x) => ({ ...x, [k]: t }))} onCell={(k, v) => setCellDraft((x) => ({ ...x, [k]: v }))} />}
++          {office && <OfficeView doc={doc} slideDraft={slideDraft} cellDraft={cellDraft} editing onSlide={(k, t) => setSlideDraft((x) => ({ ...x, [k]: t }))} onCell={(k, v) => setCellDraft((x) => ({ ...x, [k]: v }))} slideOrder={slideOrder} onSlideOrder={setSlideOrder} />}
+           {!office && draft.map((d, index) => (
+             <div key={d.key} className="native-block" data-native-kind={d.block.kind} style={{ margin: '0 0 12px' }}>
+               <DraftBlockEditor d={d} index={index} onText={(t) => setText(d.key, t)} onMarks={(m) => update(d.key, (b) => ({ ...b, marks: m }))} onCell={(r, c, t) => setCell(d.key, r, c, t)} onAddRow={() => addRow(d.key)} onRemoveRow={(r) => removeRow(d.key, r)} />
+diff --git a/tests/e2e/mandat-b3-editeur.spec.ts b/tests/e2e/mandat-b3-editeur.spec.ts
+new file mode 100644
+index 000000000..1f49e94b5
+--- /dev/null
++++ b/tests/e2e/mandat-b3-editeur.spec.ts
+@@ -0,0 +1,157 @@
++/**
++ * D-288, tranche b3-editeur (vague 11 ; L2bis-B1, choix du diaporama gardés) — application construite :
++ *
++ * 1. Claire écrit sa note de l'orateur sur la « Météo » du point de juin (« Notes et images du diaporama… »), ferme le panneau, passe
++ *    dans « Documents » et revient : la note est toujours là (gardée avec le point).
++ * 2. Elle diffuse le point en diaporama (« Diffuser… », « Diaporama (PPTX) ») : le fichier diffusé porte sa note.
++ * 3. Dans « Documents », « Modifier dans Project OS » sur l'édition : elle monte la « Météo » en tête, la duplique, retire la dernière
++ *    diapositive et enregistre une version 2 ; la copie porte la note ; la version 1, rattachée au point, reste identique à l'octet au
++ *    fichier diffusé.
++ * Panne : pendant une seconde modification de l'ordre, Marie enregistre une version 3 (autre poste, simulé par l'API) : refus dit,
++ * brouillon d'ordre gardé, reprise en version 4 faite depuis la version 2 de Claire.
++ * 4. Retour au point : « Notes et images du diaporama… » montre la note de la diffusion, en lecture seule.
++ *
++ * Dépend du passage demandé à la coordination (contrat `documents.saveNativeVersion` : `slideOrder` ; service des documents ;
++ * `NativeEditor` ; `reports/index.ts`).
++ */
++import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
++import { createHash } from 'node:crypto';
++import { readFileSync } from 'node:fs';
++import { join } from 'node:path';
++import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
++import type { NativeDocument } from '../../src/core/contracts/api/documents';
++import { withRecommendedDocuments } from '../../src/core/documents/recommended';
++import { slideNotes } from '../../src/backend/modules/documents/pptx';
++import { pilotageSimpleMethod } from '../fixtures/example-methods';
++import { launch, sandbox, shot } from './app';
++import { ongletProjet } from './helpers/onglets-projet';
++
++async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
++  return page.evaluate(
++    async ({ method, params }) => {
++      const b = (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs;
++      const r = await b.invoke(method as never, params as never);
++      if (!r.ok) throw new Error(`${r.error.code} : ${r.error.message}`);
++      return r.data as unknown;
++    },
++    { method, params },
++  ) as Promise<T>;
++}
++
++async function stubSave(app: ElectronApplication, target: string) {
++  await app.evaluate(({ dialog }, p) => {
++    (dialog as unknown as Record<string, unknown>).showSaveDialog = async () => ({ canceled: false, filePath: p });
++  }, target);
++}
++
++const sha = (path: string) => createHash('sha256').update(readFileSync(path)).digest('hex');
++type Detail = { item: { id: string; ref: string }; versions: { id: string; version: number; absolutePath: string; sha256: string }[] };
++type Got = { annex?: { editions: { documentId: string; version: number; sha256: string }[] } };
++const titles = (d: NativeDocument) => d.slides!.map((s) => s.paragraphs.find((p) => p.title)?.text ?? '');
++
++test('diaporama d’un point : note gardée avec le point, diffusé, réordonné, dupliqué et allégé dans Project OS ; version concurrente ; note retrouvée', async () => {
++  test.setTimeout(420_000);
++  const s = sandbox();
++  const { app, page } = await launch(s);
++  await page.setViewportSize({ width: 1440, height: 900 });
++  const erreurs: string[] = [];
++  page.on('pageerror', (e) => erreurs.push(e.message));
++
++  await page.getByLabel('Nom de l’espace').fill('Comité');
++  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Comite'));
++  await page.getByLabel('Votre nom').fill('Claire');
++  await page.getByRole('button', { name: 'Créer l’espace' }).click();
++  await api(page, 'methods.importDefinition', { definition: { ...withRecommendedDocuments(pilotageSimpleMethod()), key: 'essai.b3editeur', name: 'Méthode du comité' } });
++  const project = await api<{ id: string }>(page, 'projects.create', { name: 'Tablettes', methodKey: 'essai.b3editeur', fields: {} });
++  await api(page, 'items.create', { projectId: project.id, typeKey: 'action', title: 'Relancer le fournisseur', fields: { echeance: '2027-06-01' } });
++  const point = await api<{ id: string }>(page, 'report.create', { projectId: project.id, reportDate: '2027-06-15', weather: 'watch', weatherNote: 'Comité de juin' });
++  await page.getByRole('button', { name: 'Projets', exact: true }).click();
++  await page.getByRole('button', { name: 'Tablettes' }).first().click();
++  await ongletProjet(page, 'Points d’avancement');
++
++  // 1. Note de la Météo, panneau fermé, onglet quitté puis rouvert : la note est gardée avec le point.
++  const tab = page.getByTestId('reports-tab');
++  const openChoices = () => tab.getByRole('button', { name: 'Notes et images du diaporama du point du 15/06/2027' }).click();
++  await openChoices();
++  const choices = tab.getByTestId('report-deck-choices');
++  await choices.getByLabel('Notes de la diapositive « Météo »').fill('Insister sur la livraison de juin');
++  await choices.getByRole('button', { name: 'Fermer' }).click();
++  await expect(choices).toBeHidden();
++  await ongletProjet(page, 'Documents', { exact: true });
++  await ongletProjet(page, 'Points d’avancement');
++  await openChoices();
++  await expect(choices.getByLabel('Notes de la diapositive « Météo »')).toHaveValue('Insister sur la livraison de juin');
++  await choices.getByRole('button', { name: 'Fermer' }).click();
++
++  // 2. « Diffuser… » en diaporama : la note est dans le fichier diffusé (sans rouvrir le panneau).
++  const out = join(s.root, 'comite-juin.pptx');
++  await stubSave(app, out);
++  await tab.getByRole('button', { name: 'Diffuser le rapport du point du 15/06/2027' }).click();
++  const dialog = page.getByRole('dialog', { name: 'Diffuser le rapport du point du 15/06/2027' });
++  await dialog.getByRole('radio', { name: 'Diaporama (PPTX)' }).check();
++  await dialog.getByRole('button', { name: 'Diffuser', exact: true }).click();
++  await expect(dialog.locator('[data-diffuse-done]')).toContainText('Édition rattachée au point');
++  await dialog.locator('.modal-footer').getByRole('button', { name: 'Fermer' }).click();
++  const diffused = sha(out);
++  const edition = (await api<Got>(page, 'report.get', { id: point.id })).annex!.editions[0]!;
++  expect(edition.sha256).toBe(diffused);
++  expect(slideNotes(out)[1]).toBe('Insister sur la livraison de juin');
++  const v1 = await api<NativeDocument>(page, 'documents.readNative', { documentId: edition.documentId });
++  const start = titles(v1);
++  expect(start[1]).toBe('Météo');
++  const count = start.length;
++
++  // 3. « Modifier dans Project OS » : Météo montée en tête, dupliquée, dernière diapositive retirée ; version 2.
++  const before = await api<Detail>(page, 'documents.get', { documentId: edition.documentId });
++  await ongletProjet(page, 'Documents', { exact: true });
++  await page.locator(`.documents-row[data-item-ref="${before.item.ref}"]`).click();
++  const docView = page.locator(`.documents-document[data-document-ref="${before.item.ref}"]`);
++  await docView.getByTestId('document-native').click();
++  const editor = page.getByTestId('native-editor');
++  await editor.getByTestId('native-start').click();
++  await expect(editor.getByTestId('native-slides')).not.toContainText('verrouillée pour la duplication');
++  await editor.getByRole('button', { name: 'Monter la diapositive 2', exact: true }).click();
++  await expect(editor.getByLabel('Titre de la diapositive 1', { exact: true })).toHaveValue('Météo');
++  await editor.getByRole('button', { name: 'Dupliquer la diapositive 1', exact: true }).click();
++  await expect(editor.locator('[data-native-slide="2"]')).toContainText('copie de la diapositive 2 de la version lue');
++  await editor.getByRole('button', { name: `Retirer la diapositive ${count + 1}`, exact: true }).click();
++  await expect(editor.locator('[data-native-removed]')).toContainText(`Diapositive ${count} de la version lue`);
++  await shot(page, 'mandat-b3-editeur-01-ordre', { hideNotifications: true });
++  await editor.getByTestId('native-save').click();
++  await expect(editor).toHaveAttribute('data-native-version', '2');
++  const v2 = await api<NativeDocument>(page, 'documents.readNative', { documentId: edition.documentId });
++  expect(titles(v2)).toEqual(['Météo', 'Météo', start[0], ...start.slice(2, -1)]);
++  expect(v2.slides![1]!.notes.map((p) => p.text)).toEqual(['Insister sur la livraison de juin']);
++  const afterV2 = await api<Detail>(page, 'documents.get', { documentId: edition.documentId });
++  expect(slideNotes(afterV2.versions[1]!.absolutePath).slice(0, 2)).toEqual(['Insister sur la livraison de juin', 'Insister sur la livraison de juin']);
++  expect(sha(afterV2.versions[0]!.absolutePath)).toBe(diffused);
++
++  // Panne : seconde modification (retrait de la copie) ; Marie enregistre une version 3 pendant ce temps.
++  await editor.getByTestId('native-start').click();
++  await editor.getByRole('button', { name: 'Retirer la diapositive 2', exact: true }).click();
++  await api(page, 'documents.saveNativeVersion', { documentId: edition.documentId, baseVersion: 2, blocks: [], slides: [{ part: v2.slides![2]!.part, paragraph: v2.slides![2]!.paragraphs.find((p) => p.title)!.paragraph, text: 'Ouverture (version de Marie)' }] });
++  await editor.getByTestId('native-save').click();
++  const conflict = editor.locator('[data-native-conflict="3"]');
++  await expect(conflict).toContainText('est plus récente que la version 2 que vous modifiez : rien n’a été enregistré.');
++  await expect(editor.locator('[data-native-removed]')).toContainText('Diapositive 2 de la version lue');
++  await shot(page, 'mandat-b3-editeur-02-version-concurrente', { hideNotifications: true });
++  await conflict.getByRole('button', { name: 'Enregistrer mon brouillon comme version 4' }).click();
++  await expect(editor).toHaveAttribute('data-native-version', '4');
++  const v4 = await api<NativeDocument>(page, 'documents.readNative', { documentId: edition.documentId });
++  expect(titles(v4)).toEqual(['Météo', start[0], ...start.slice(2, -1)]);
++  const v3 = await api<Detail>(page, 'documents.get', { documentId: edition.documentId });
++  expect(v3.versions.map((v) => v.version)).toEqual([1, 2, 3, 4]);
++  expect(sha(v3.versions[0]!.absolutePath)).toBe(diffused);
++  const still = (await api<Got>(page, 'report.get', { id: point.id })).annex!.editions;
++  expect(still.map((e) => [e.documentId, e.version, e.sha256])).toEqual([[edition.documentId, 1, diffused]]);
++
++  // 4. Retour au point : la note de la diffusion, en lecture seule.
++  await ongletProjet(page, 'Points d’avancement');
++  await openChoices();
++  await expect(choices).toHaveAttribute('data-deck-frozen', '');
++  await expect(choices.locator('[data-deck-frozen-note="meteo"]')).toContainText('Insister sur la livraison de juin');
++  await expect(choices.getByRole('textbox')).toHaveCount(0);
++  await shot(page, 'mandat-b3-editeur-03-choix-de-la-diffusion', { hideNotifications: true });
++  expect(erreurs).toEqual([]);
++  await app.close();
++});
+diff --git a/tests/integration/mandat-b3-editeur-choix.test.ts b/tests/integration/mandat-b3-editeur-choix.test.ts
+new file mode 100644
+index 000000000..959917249
+--- /dev/null
++++ b/tests/integration/mandat-b3-editeur-choix.test.ts
+@@ -0,0 +1,118 @@
++/**
++ * Mandat D-288, tranche b3-editeur (vague 11), choix provisoire de la coordination (question 1 de b3-notes) — l'API réelle (base
++ * temporaire) : les choix « Notes et images du diaporama… » d'un point sont gardés avec lui (`report.update`, `deck`), relus par
++ * `report.get`, servis par `report.exportDeck` quand l'écran n'en envoie pas, inchangés par un changement de météo, retirés par
++ * `null` ; un lecteur partiel (espace d'équipe simulé, D-291 Q25) ne les obtient ni par `report.get` ni par l'export, et un compte qui
++ * modifie le point sans tout lire ne les remplace pas ; un point diffusé en diaporama garde ceux de sa diffusion (refus motivé d'un changement, rien d'écrit).
++ *
++ * Dépend du passage demandé à la coordination (`reports/index.ts` transmet `deck`).
++ */
++import { mkdtempSync } from 'node:fs';
++import { tmpdir } from 'node:os';
++import { join } from 'node:path';
++import { afterEach, describe, expect, it } from 'vitest';
++import { slideNotes } from '../../src/backend/modules/documents/pptx';
++import type { AccessPermission } from '../../src/core/contracts/api/access';
++import { methodePV } from '../fixtures/bao14/methode';
++import { STORED_PNG_PASTED } from '../fixtures/tableau-blanc/images-rangees';
++import { testEnv, type TestEnv } from '../helpers/backend';
++
++let env: TestEnv;
++afterEach(() => env?.cleanup());
++
++const DECK = { notes: [{ slide: 'meteo' as const, text: 'Insister sur le commentaire' }], milestones: true, images: [{ after: 'meteo' as const, title: 'Photo de la salle', alt: 'Salle équipée', data: STORED_PNG_PASTED }] };
++
++async function setup() {
++  env = testEnv();
++  const app = env.makeApp();
++  await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'Équipe' });
++  await app.call('methods.importDefinition', { definition: methodePV('test.recette') });
++  const p = await app.call('projects.create', { name: 'Tablettes', code: 'TAB', methodKey: 'test.recette' });
++  const point = await app.call('report.create', { projectId: p.id, reportDate: '2026-11-19', weather: 'watch', weatherNote: 'Comité jeudi' });
++  return { app, p, point, out: mkdtempSync(join(tmpdir(), 'mandat-b3-choix-')) };
++}
++
++describe('Mandat b3-editeur — choix du diaporama gardés avec le point', () => {
++  it('gardés, relus, servis à l’export sans paramètre ; météo changée : choix gardés ; null : retirés', async () => {
++    const w = await setup();
++    expect((await w.app.call('report.get', { id: w.point.id })).deck).toBeUndefined();
++    const saved = await w.app.call('report.update', { id: w.point.id, weather: 'watch', weatherNote: 'Comité jeudi', rev: w.point.rev, deck: DECK });
++    expect((await w.app.call('report.get', { id: w.point.id })).deck).toEqual(DECK);
++    // Export sans choix envoyés : ceux gardés (note de la Météo, photo après la Météo).
++    const r = await w.app.call('report.exportDeck', { projectId: w.p.id, reportId: w.point.id, targetPath: join(w.out, 'garde.pptx') });
++    expect(slideNotes(r.written.path)[1]).toBe('Insister sur le commentaire');
++    // Choix envoyés par l'écran : ils priment (aucune note ici).
++    const r2 = await w.app.call('report.exportDeck', { projectId: w.p.id, reportId: w.point.id, targetPath: join(w.out, 'envoye.pptx'), deck: { provenanceNotes: false } });
++    expect(slideNotes(r2.written.path).every((n) => n === null)).toBe(true);
++    // Météo changée sans `deck` : choix inchangés.
++    const weather = await w.app.call('report.update', { id: w.point.id, weather: 'good', weatherNote: 'Comité jeudi', rev: saved.rev });
++    expect((await w.app.call('report.get', { id: w.point.id })).deck).toEqual(DECK);
++    await w.app.call('report.update', { id: w.point.id, weather: 'good', weatherNote: 'Comité jeudi', rev: weather.rev, deck: null });
++    expect((await w.app.call('report.get', { id: w.point.id })).deck).toBeUndefined();
++    const r3 = await w.app.call('report.exportDeck', { projectId: w.p.id, reportId: w.point.id, targetPath: join(w.out, 'sans.pptx') });
++    expect(slideNotes(r3.written.path).every((n) => n === null)).toBe(true);
++  }, 120_000);
++
++  it('point diffusé en diaporama : choix figés (refus motivé, rien d’écrit), mêmes choix renvoyés : rien ne change', async () => {
++    const w = await setup();
++    const saved = await w.app.call('report.update', { id: w.point.id, weather: 'watch', weatherNote: 'Comité jeudi', rev: w.point.rev, deck: DECK });
++    const r = await w.app.call('report.exportDeck', { projectId: w.p.id, reportId: w.point.id, targetPath: join(w.out, 'comite.pptx') });
++    const d = await w.app.call('documents.importFile', { projectId: w.p.id, typeKey: 'document', sourcePath: r.written.path, title: 'Diaporama du comité' });
++    const diffused = await w.app.call('report.update', { id: w.point.id, weather: 'watch', weatherNote: 'Comité jeudi', rev: saved.rev, edition: { documentId: d.item.id, versionId: d.versions[0]!.id } });
++    const got = await w.app.call('report.get', { id: w.point.id });
++    expect(got.deckFrozen).toBe(true);
++    expect(got.deck).toEqual(DECK);
++    await expect(w.app.call('report.update', { id: w.point.id, weather: 'watch', weatherNote: 'Comité jeudi', rev: diffused.rev, deck: { notes: [{ slide: 'meteo', text: 'Autre note' }] } })).rejects.toMatchObject({
++      code: 'VALIDATION',
++      message: expect.stringContaining('Ce point a été diffusé en diaporama : ses notes et images sont celles de cette diffusion et ne changent plus.'),
++    });
++    await expect(w.app.call('report.update', { id: w.point.id, weather: 'watch', weatherNote: 'Comité jeudi', rev: diffused.rev, deck: null })).rejects.toMatchObject({ code: 'VALIDATION' });
++    expect((await w.app.call('report.get', { id: w.point.id })).deck).toEqual(DECK);
++    // Mêmes choix renvoyés (fermeture du panneau) : aucun changement, aucun refus.
++    const same = await w.app.call('report.update', { id: w.point.id, weather: 'watch', weatherNote: 'Comité jeudi', rev: diffused.rev, deck: DECK });
++    expect(same.rev).toBe(diffused.rev);
++  }, 120_000);
++
++  /** Espace d'équipe simulé : Bob lit le projet et les actions seulement (aucun budget), avec ou sans le droit de modifier le projet. */
++  async function bob(w: Awaited<ReturnType<typeof setup>>, edit: boolean) {
++    await w.app.call('access.enableTeam', { confirm: true, accountName: 'Camille' });
++    const account = await w.app.call('access.createAccount', { name: 'Bob' });
++    const perms: AccessPermission[] = [
++      { grant: { kind: 'group', group: 'projects', nature: edit ? 'write' : 'read' }, scope: { kind: 'project', projectId: w.p.id } },
++      { grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'type', typeKey: 'action', projectId: w.p.id } },
++    ];
++    const role = await w.app.call('access.createRole', { name: 'Actions seulement', permissions: perms });
++    await w.app.call('access.assign', { accountId: account.id, roleId: role.id, scope: { kind: 'project', projectId: w.p.id } });
++    const camille = (await w.app.call('access.accounts', {})).find((a) => a.name === 'Camille')!.id;
++    await w.app.call('access.selectAccount', { accountId: account.id });
++    return camille;
++  }
++
++  it('accès limité : Bob (actions seulement) n’obtient ni les notes ni les images gardées, ni par report.get ni par l’export', async () => {
++    const w = await setup();
++    await w.app.call('report.update', { id: w.point.id, weather: 'watch', weatherNote: 'Comité jeudi', rev: w.point.rev, deck: DECK });
++    expect((await w.app.call('report.get', { id: w.point.id })).deck).toEqual(DECK);
++    await bob(w, false);
++    const got = await w.app.call('report.get', { id: w.point.id });
++    expect(got.deck).toBeUndefined();
++    expect(got.deckHidden).toBe(true);
++    const r = await w.app.call('report.exportDeck', { projectId: w.p.id, reportId: w.point.id, targetPath: join(w.out, 'bob.pptx') });
++    expect(slideNotes(r.written.path).every((n) => n === null)).toBe(true);
++  }, 120_000);
++
++  it('accès limité : Bob modifie le projet sans tout lire — ses choix ne remplacent pas ceux gardés (refus motivé, rien d’écrit)', async () => {
++    const w = await setup();
++    const saved = await w.app.call('report.update', { id: w.point.id, weather: 'watch', weatherNote: 'Comité jeudi', rev: w.point.rev, deck: DECK });
++    const camille = await bob(w, true);
++    for (const deck of [{ notes: [{ slide: 'meteo' as const, text: 'Note de Bob' }] }, null]) {
++      await expect(w.app.call('report.update', { id: w.point.id, weather: 'watch', weatherNote: 'Comité jeudi', rev: saved.rev, deck })).rejects.toMatchObject({
++        code: 'VALIDATION',
++        message: expect.stringContaining('Votre compte ne lit pas tout le projet et son budget'),
++      });
++    }
++    // Sa météo, elle, s'enregistre (sans `deck`) ; les choix gardés restent ceux de Claire.
++    await w.app.call('report.update', { id: w.point.id, weather: 'good', weatherNote: 'Comité jeudi', rev: saved.rev });
++    await w.app.call('access.selectAccount', { accountId: camille });
++    expect((await w.app.call('report.get', { id: w.point.id })).deck).toEqual(DECK);
++  }, 120_000);
++});
+diff --git a/tests/integration/mandat-b3-editeur.test.ts b/tests/integration/mandat-b3-editeur.test.ts
+new file mode 100644
+index 000000000..c26ae5c9f
+--- /dev/null
++++ b/tests/integration/mandat-b3-editeur.test.ts
+@@ -0,0 +1,153 @@
++/**
++ * Mandat D-288, tranche b3-editeur (vague 11 ; L2bis-B1, B7) — l'API réelle (base temporaire) sur le diaporama d'un point :
++ * exporté avec des notes et une photo (b3-notes), rangé comme document du projet, puis modifié dans Project OS
++ * (`documents.saveNativeVersion`, `slideOrder`) : réordonné, une diapositive dupliquée (notes comprises), une retirée, une cellule
++ * de tableau corrigée. Version 2 écrite, version 1 intacte à l'octet ; version 2 relue par un lecteur **indépendant du produit**
++ * (python-pptx, MIT, essais seulement ; essai sauté et dit s'il manque) et convertie par LibreOffice s'il est installé.
++ * Pannes : duplication d'une diapositive à graphique refusée avec son motif ; partie inconnue ; présentation vidée ; version
++ * concurrente — rien n'est écrit.
++ *
++ * Dépend du passage demandé à la coordination (contrat `documents.saveNativeVersion` : `slideOrder` ; service des documents).
++ */
++import { createHash } from 'node:crypto';
++import { execFileSync, spawnSync } from 'node:child_process';
++import { existsSync, mkdtempSync, readdirSync, readFileSync } from 'node:fs';
++import { tmpdir } from 'node:os';
++import { join } from 'node:path';
++import { afterEach, describe, expect, it } from 'vitest';
++import { slideNotes } from '../../src/backend/modules/documents/pptx';
++import { COPY_LOCK_CHART } from '../../src/core/presentations/slide-order';
++import { methodePV } from '../fixtures/bao14/methode';
++import { writeRecuPptx } from '../fixtures/formats/recus-builder';
++import { STORED_PNG_PASTED } from '../fixtures/tableau-blanc/images-rangees';
++import { testEnv, type TestEnv } from '../helpers/backend';
++
++let env: TestEnv;
++afterEach(() => env?.cleanup());
++
++const sha = (path: string) => createHash('sha256').update(readFileSync(path)).digest('hex');
++const READER = `
++import json, sys
++from pptx import Presentation
++prs = Presentation(sys.argv[1])
++out = []
++for slide in prs.slides:
++    title = slide.shapes.title.text if slide.shapes.title is not None else None
++    notes = slide.notes_slide.notes_text_frame.text if slide.has_notes_slide else None
++    cells = [c.text for sh in slide.shapes if sh.has_table for r in sh.table.rows for c in r.cells]
++    pictures = len([sh for sh in slide.shapes if sh.shape_type == 13])
++    out.append({'id': slide.slide_id, 'title': title, 'notes': notes, 'cells': cells, 'pictures': pictures})
++print(json.dumps(out))
++`;
++interface ReadSlide {
++  id: number;
++  title: string | null;
++  notes: string | null;
++  cells: string[];
++  pictures: number;
++}
++const python = (): string | null => {
++  for (const c of ['/usr/local/bin/python3', '/usr/bin/python3']) if (existsSync(c) && spawnSync(c, ['-I', '-c', 'import pptx'], { stdio: 'ignore' }).status === 0) return c;
++  return null;
++};
++const read = (bin: string, file: string): ReadSlide[] => JSON.parse(execFileSync(bin, ['-I', '-c', READER, file], { encoding: 'utf8', timeout: 60_000 })) as ReadSlide[];
++const soffice = (): string | null => ['/usr/bin/soffice', '/usr/bin/libreoffice', '/usr/local/bin/soffice'].find((c) => existsSync(c)) ?? null;
++
++async function setup() {
++  env = testEnv();
++  const app = env.makeApp();
++  await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'Équipe' });
++  await app.call('methods.importDefinition', { definition: methodePV('test.recette') });
++  const p = await app.call('projects.create', { name: 'Tablettes', code: 'TAB', methodKey: 'test.recette' });
++  const point = await app.call('report.create', { projectId: p.id, reportDate: '2026-11-19', weather: 'watch', weatherNote: 'Comité jeudi' });
++  const out = mkdtempSync(join(tmpdir(), 'mandat-b3-editeur-'));
++  return { app, p, point, out };
++}
++
++/** Diaporama du point avec une note sur « Météo » et une photo, rangé comme document du projet (version 1). */
++async function deckDocument(w: Awaited<ReturnType<typeof setup>>) {
++  const deck = { notes: [{ slide: 'meteo' as const, text: 'Insister sur le commentaire' }], images: [{ after: 'meteo' as const, title: 'Photo de la salle', alt: 'Salle équipée', data: STORED_PNG_PASTED }] };
++  const r = await w.app.call('report.exportDeck', { projectId: w.p.id, reportId: w.point.id, targetPath: join(w.out, 'comite.pptx'), deck });
++  const d = await w.app.call('documents.importFile', { projectId: w.p.id, typeKey: 'document', sourcePath: r.written.path, title: 'Diaporama du comité' });
++  return { documentId: d.item.id, v1: d.versions[0]! };
++}
++
++describe('Mandat b3-editeur — réordonner, dupliquer, retirer dans Project OS', () => {
++  it('version 2 écrite (ordre, copie avec notes, retrait, cellule) ; version 1 intacte à l’octet ; python-pptx et LibreOffice la lisent', async (t) => {
++    const w = await setup();
++    const { documentId, v1 } = await deckDocument(w);
++    const v1Sha = sha(v1.absolutePath);
++    const doc = await w.app.call('documents.readNative', { documentId });
++    const slides = doc.slides!;
++    expect(slides.every((s) => s.copyLock === null)).toBe(true);
++    const at = (title: string) => slides.find((s) => s.paragraphs.some((p) => p.title && p.text === title))!;
++    const meteo = at('Météo');
++    const photo = at('Photo de la salle');
++    const first = slides[0]!;
++    const table = slides.find((s) => s.paragraphs.some((p) => p.cell !== null))!;
++    const cell = table.paragraphs.find((p) => p.cell?.row === 0 && p.cell.col === 0)!;
++    // Photo avant « Météo », « Météo » dupliquée à la fin, première diapositive retirée ; une cellule corrigée.
++    const rest = slides.map((s) => s.part).filter((p) => p !== first.part && p !== meteo.part && p !== photo.part);
++    const order = [photo.part, meteo.part, ...rest, meteo.part];
++    const saved = await w.app.call('documents.saveNativeVersion', { documentId, baseVersion: 1, blocks: [], slides: [{ part: cell.part, paragraph: cell.paragraph, text: 'Référence' }], slideOrder: order });
++    expect(saved.versions.map((v) => v.version)).toEqual([1, 2]);
++    expect(sha(v1.absolutePath)).toBe(v1Sha);
++    const v2 = saved.versions[1]!.absolutePath;
++    expect(v2.endsWith('.pptx')).toBe(true);
++
++    const again = (await w.app.call('documents.readNative', { documentId })).slides!;
++    const titles = again.map((s) => s.paragraphs.find((p) => p.title)?.text);
++    expect(titles).toHaveLength(order.length);
++    expect(titles[0]).toBe('Photo de la salle');
++    expect(titles[1]).toBe('Météo');
++    expect(titles.at(-1)).toBe('Météo');
++    expect(titles).not.toContain(first.paragraphs.find((p) => p.title)!.text);
++    expect(again.at(-1)!.notes.map((p) => p.text)).toEqual(['Insister sur le commentaire']);
++    expect(again.flatMap((s) => s.paragraphs).some((p) => p.cell !== null && p.text === 'Référence')).toBe(true);
++    // Lecteur des notes de la séance (produit) : la copie porte les notes de son original.
++    const notes = slideNotes(v2);
++    expect(notes[1]).toBe('Insister sur le commentaire');
++    expect(notes.at(-1)).toBe('Insister sur le commentaire');
++
++    const bin = python();
++    if (!bin) {
++      t.annotate('python-pptx absent : relecture indépendante non jouée');
++    } else {
++      const s2 = read(bin, v2);
++      expect(s2.map((s) => s.title)).toEqual(titles);
++      expect(new Set(s2.map((s) => s.id)).size).toBe(s2.length);
++      expect(s2[0]!.pictures).toBe(1);
++      expect(s2.at(-1)!.notes).toBe('Insister sur le commentaire');
++      expect(s2.flatMap((s) => s.cells)).toContain('Référence');
++      // Version 1 relue : ordre d'origine, rien de changé.
++      expect(read(bin, v1.absolutePath).map((s) => s.title)).toEqual(slides.map((s) => s.paragraphs.find((p) => p.title)?.text));
++    }
++    const lo = soffice();
++    if (lo) {
++      const profile = mkdtempSync(join(tmpdir(), 'mandat-b3-editeur-lo-'));
++      const pdfDir = mkdtempSync(join(tmpdir(), 'mandat-b3-editeur-pdf-'));
++      execFileSync(lo, [`-env:UserInstallation=file://${profile}`, '--headless', '--convert-to', 'pdf', '--outdir', pdfDir, v2], { timeout: 120_000, stdio: 'ignore' });
++      expect(readdirSync(pdfDir).some((f) => f.endsWith('.pdf'))).toBe(true);
++    } else t.annotate('LibreOffice absent : ouverture non essayée');
++  }, 240_000);
++
++  it('pannes : duplication d’une diapositive à graphique refusée avec son motif ; partie inconnue ; présentation vidée ; version concurrente — rien n’est écrit', async () => {
++    const w = await setup();
++    const recu = await w.app.call('documents.importFile', { projectId: w.p.id, typeKey: 'document', sourcePath: writeRecuPptx(join(w.out, 'support.pptx')), title: 'Support du partenaire' });
++    const documentId = recu.item.id;
++    const doc = await w.app.call('documents.readNative', { documentId });
++    const parts = doc.slides!.map((s) => s.part);
++    expect(doc.slides!.map((s) => s.copyLock)).toEqual([null, COPY_LOCK_CHART, null]);
++    await expect(w.app.call('documents.saveNativeVersion', { documentId, baseVersion: 1, blocks: [], slideOrder: [parts[0]!, parts[1]!, parts[1]!, parts[2]!] })).rejects.toMatchObject({
++      code: 'VALIDATION',
++      message: 'Ordre des diapositives refusé : la diapositive 2 ne se duplique pas dans Project OS (graphique (partie propre à la diapositive)). Rien n’a été enregistré.',
++    });
++    await expect(w.app.call('documents.saveNativeVersion', { documentId, baseVersion: 1, blocks: [], slideOrder: [] })).rejects.toMatchObject({ code: 'VALIDATION' });
++    await expect(w.app.call('documents.saveNativeVersion', { documentId, baseVersion: 1, blocks: [], slideOrder: ['ppt/slides/slide9.xml'] })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('n’est pas une diapositive') });
++    expect((await w.app.call('documents.get', { documentId })).versions).toHaveLength(1);
++    // Version concurrente : une version 2 arrive ; l'ordre envoyé sur la base 1 est refusé (CONFLICT), rien n'est écrit.
++    await w.app.call('documents.saveNativeVersion', { documentId, baseVersion: 1, blocks: [], slideOrder: [parts[2]!, parts[0]!, parts[1]!] });
++    await expect(w.app.call('documents.saveNativeVersion', { documentId, baseVersion: 1, blocks: [], slideOrder: [parts[1]!, parts[0]!, parts[2]!] })).rejects.toMatchObject({ code: 'CONFLICT' });
++    expect((await w.app.call('documents.get', { documentId })).versions).toHaveLength(2);
++  }, 120_000);
++});
+diff --git a/tests/unit/migrations-frozen.test.ts b/tests/unit/migrations-frozen.test.ts
+index 7fd3a77ce..9734c303b 100644
+--- a/tests/unit/migrations-frozen.test.ts
++++ b/tests/unit/migrations-frozen.test.ts
+@@ -400,6 +400,8 @@ const INTEGRATED: Record<string, string> = {
+   // BAO-7 (2026-11-19, D-259) : rapports d'avancement (`progress_reports`), table créée vide (DDL seul, aucune lecture).
+   'reports.0001_init': 'de6c3acaea8fc81a26afb5c7a9cd155fbe698e0e877f1d2eb4b4da333831e603',
+   'reports.0002_point_annex': 'fdab07ce9977696368890e102bb98ca2820556c2653d34a61af6cb86c3b30123',
++  // MANDAT-AUTONOMIE, tranche b3-editeur (D-288) : choix du diaporama d'un point (colonne `deck`), DDL seul.
++  'reports.0003_deck_choices': '67d55f288b9effe4b09666a631d87ab400fa9610091844e83a03c2e5a46a33b0',
+   // BAO-22 (2026-11-19, D-259 ; demande D2) : analyses (`analyses`), table créée vide (DDL seul, aucune lecture).
+   'analyses.0001_init': '159c10bad46cf893952d92302c83342f870b02e965113efd71a0f487566dce50',
+   // BAO-9 (2026-11-20, relance D-264/D-265, R-2) : phrase d'envoi du compte rendu (`mailsend_phrases`), table créée vide (DDL seul, aucune lecture).

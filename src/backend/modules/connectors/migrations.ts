@@ -273,4 +273,16 @@ export const connectorsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'connectors.0011_mail_envoi_reunion',
+    description: 'Connecteurs (mandat D-288, tranche envois) : réunion d’un envoi par la messagerie du projet, gardée dans la trace de l’envoi',
+    up(db) {
+      db.exec(`
+        -- Réunion de l'envoi (L2bis-E7 : liste unique des envois de la réunion). NULL : envoi sans réunion, et toute ligne
+        -- d'avant cette migration. Colonne ajoutée, aucune ligne réécrite, déclencheurs inchangés (trace non modifiable).
+        ALTER TABLE connector_mail_sends ADD COLUMN meeting_id TEXT;
+        CREATE INDEX connector_mail_sends_meeting ON connector_mail_sends(meeting_id);
+      `);
+    },
+  },
 ];

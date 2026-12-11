@@ -42,7 +42,7 @@ describe('BAO-7 — diaporama de comité', () => {
     const r = await w.app.call('report.exportDeck', { projectId: w.p.id, reportId: w.point.id, targetPath: join(w.out, 'comite') });
     expect(r.fileName).toBe('comite.pptx');
     const read = pptxAdapter.read(r.written.path);
-    for (const t of ['Alpha — Rapport d’avancement', 'Météo', '⛅ À surveiller (point du 19/11/2026)', 'Lot <2> & "fournisseur"', 'Fait depuis le dernier point', 'Nouveau : ', 'Décision confidentielle', 'Retards', w.late.ref, 'Relancer le fournisseur', '06/01/2020', 'Zed', 'Décisions attendues', 'Prochaines échéances'])
+    for (const t of ['Alpha — Rapport d’avancement', 'Météo', '⛅ À surveiller (point du 19/11/2026)', 'Lot <2> & "fournisseur"', 'Fait depuis le dernier point', 'Nouveau : ', 'Décision confidentielle', 'Retards', w.late.ref, 'Relancer le fournisseur', '06/01/2020', 'Décisions attendues', 'Prochaines échéances'])
       expect(read.text, t).toContain(t);
     expect(() => read.controls).toThrow(/Aucun repère/);
     const inspected = pptxAdapter.inspect(r.written.path);

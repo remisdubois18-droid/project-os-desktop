@@ -21,6 +21,7 @@ import { onAppEvent, toApiError, type AccountPin, type ApiError } from '../../ap
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner, FormField, Spinner } from '../ui';
 import { afterInput, afterNotices, askPreview, attemptSend, consentOf, inputKeyOf, NOTHING, previewOf, withConsent, type SendInput, type SendState } from './consent';
+import { AddParticipants } from './AddParticipants';
 import { ExactPreview, sentNotice } from './ExactPreview';
 import { loadSendRoutes, routesNotice } from './routes';
 import './send-by-mail.css';
@@ -181,6 +182,8 @@ export function SendByMailPanel(props: SendByMailProps & { routes: SendRoute[] |
       <FormField label="Destinataires" htmlFor={`${uid}-to`} hint="Adresses complètes, séparées par des virgules.">
         <input id={`${uid}-to`} value={toText} autoComplete="off" onChange={(e) => setToText(e.target.value)} />
       </FormField>
+      {/* Mandat D-288, suites-cr (D-310 Q6) : adresses connues des participants de la réunion citée. */}
+      {cited && <AddParticipants projectId={props.projectId} meetingId={cited.meetingId} value={toText} onChange={setToText} disabled={busy} />}
       {cited && (
         <div className="send-mail-piece">
           <label className="send-mail-check">

@@ -92,6 +92,9 @@ encarts : **En retard**, **Réunions de la semaine**, **Décisions à prendre** 
 propositions viennent des réunions, des assistants et des extensions : [chapitre 9](09-reunions-enregistrements.md)).
 Chaque ligne citée ouvre l’élément dans son projet. Un projet que votre compte ne lit qu’en partie, ou qui n’a pas pu
 être lu en entier, est signalé en bas de page.
+Les encarts s’ouvrent sur **Ce qui me concerne** : les actions dont le champ « personne » porte votre nom, les réunions
+dont vous êtes participant, et les propositions de ces réunions. Le bouton **Tous mes projets** montre tout ce que votre
+compte peut lire. Si rien ne vous concerne, l’écran s’ouvre sur **Tous mes projets** et une note le dit.
 Sous les encarts, le bloc **Mes temps de la semaine, tous projets** montre et saisit vos temps de la semaine sur tous vos
 projets : voir « Temps passés », [chapitre 6](06-risques-budget.md).
 
@@ -193,15 +196,14 @@ s’applique (le fond de la fenêtre native est fixe) ; ce point est signalé à
 
 Le bouton **Rechercher**, en haut de la barre latérale (sur la ligne « Espace »), ouvre une petite fenêtre ; la combinaison
 **Ctrl + K** (**Cmd + K** sur Mac) fait de même. Tapez : les résultats apparaissent en dessous, rangés par famille —
-**Projets**, **Cartes**, **Réunions**, **Commentaires**, **Cases à cocher**. Une carte est tout élément qui a une fiche (action, décision, risque…) ; son type est
+**Projets**, **Cartes**, **Réunions**, **Commentaires**, **Cases à cocher**, **Documents**. Une carte est tout élément qui a une fiche (action, décision, risque…) ; son type est
 écrit sur la ligne.
 
 - **Ce qui est cherché.** Un projet : son nom, son code, sa description. Une carte : son titre, sa référence, sa description
   et son responsable. Une réunion : son titre, sa référence, son type, ses notes générales et les points de son ordre du jour (titre et
   notes) — les comptes rendus ne sont pas cherchés. Un commentaire : son texte (jamais le nom de son auteur) ; la ligne
   dit « sur la carte « … » » et un clic ouvre la carte ; un commentaire supprimé ne se trouve plus, un commentaire modifié se
-  trouve par son nouveau texte. Une case d’une liste à cocher : son texte, avec le titre de sa liste pour aider (le titre d’une liste ne fait pas trouver une case à lui seul) ; la ligne dit « sur la carte « … » », un clic ouvre la carte, et que la case soit cochée ou non ne change rien. Les documents gardent leur propre recherche
-  (onglet **Documents** d’un projet) ; les enregistrements et leurs transcriptions, les pièces jointes, les noms de colonnes,
+  trouve par son nouveau texte. Une case d’une liste à cocher : son texte, avec le titre de sa liste pour aider (le titre d’une liste ne fait pas trouver une case à lui seul) ; la ligne dit « sur la carte « … » », un clic ouvre la carte, et que la case soit cochée ou non ne change rien. Un document : le texte de **chacune de ses versions**, pas seulement de la dernière, avec son titre pour aider (le titre ne fait pas trouver une version à lui seul) ; une ligne par version trouvée, qui dit « Version 1 · 1 visa sur 1 » : le numéro de la version et le décompte des visas de **cette** version (« aucun circuit de visa » s’il n’y en a pas), jamais « validé » — une phrase changée en version 2 se retrouve ainsi sur la version 1 qui la portait. L’onglet **Documents** d’un projet garde sa propre recherche, sur la dernière version ; les enregistrements et leurs transcriptions, les pièces jointes, les noms de colonnes,
   les étiquettes et les modèles de carte ne sont pas cherchés. Les projets que ce poste ne détient qu’en copie partielle ne
   sont pas cherchés non plus.
 - **Comment les mots sont compris.** Tous les mots tapés doivent se trouver (ils peuvent être dans le titre et dans la
@@ -210,13 +212,13 @@ Le bouton **Rechercher**, en haut de la barre latérale (sur la ligne « Espace 
   d’autre n’est tapé la fenêtre dit « Tapez au moins deux lettres. »
 - **Archivées et corbeille.** Par défaut on cherche ce qui est en cours. Les deux cases **Chercher aussi dans les cartes
   archivées** et **Chercher aussi dans la corbeille** (décochées au départ) ajoutent ces éléments ; une ligne qui en vient
-  porte le mot **Archivée** ou **Dans la corbeille**. Cliquer un résultat de la corbeille ouvre l’élément sans rien
-  restaurer : la restauration reste le geste de l’onglet **Éléments supprimés** ou de la liste des projets supprimés. Rien
+  porte le mot **Archivée** ou **Dans la corbeille**. La première case ajoute aussi les versions d’un document archivé, la seconde
+  celles d’un document supprimé. Cliquer un résultat de la corbeille ou des archivées ouvre l’élément sans rien restaurer ni désarchiver : la restauration reste le geste de l’onglet **Éléments supprimés** ou de la liste des projets supprimés. Rien
   n’est jamais effacé pour de bon.
 - **L’ordre.** **Les plus utiles d’abord** (un mot trouvé dans le titre passe avant un mot trouvé dans la description, un mot
   entier avant un morceau de mot, puis le plus récemment modifié), **Les plus récents**, **Par projet**, **Par titre**.
 - **Ouvrir un résultat.** Un clic, ou **Entrée** sur la ligne choisie avec les flèches **↑** et **↓**, ouvre la fiche, la
-  réunion (onglet **Réunions** du projet) ou le projet, et ferme la fenêtre. **Échap** ferme sans rien faire et rend le
+  réunion (onglet **Réunions** du projet), le projet, ou pour un document l’onglet **Documents** de son projet, et ferme la fenêtre. **Échap** ferme sans rien faire et rend le
   clavier à l’endroit d’où vous veniez. Si un formulaire est commencé et pas enregistré (par exemple une méthode en brouillon dans le
   Studio), l’ouverture est refusée avec une phrase (« Terminez ou annulez ce que vous écrivez avant d’ouvrir un résultat. ») plutôt que de le
   perdre. **Ctrl + K** n’est pas pris dans un commentaire ou un champ de texte long, ni quand une autre fenêtre est
@@ -227,7 +229,8 @@ Le bouton **Rechercher**, en haut de la barre latérale (sur la ligne « Espace 
   partie apparaît par son nom seulement ; un
   mot qui ne se trouve que dans sa description ne le fait pas apparaître. « Archivée » ne se dit qu’à qui lit le tableau
   (sinon la carte est une carte comme une autre) ; la corbeille ne se montre qu’à qui peut restaurer. Sans compte choisi sur
-  ce poste, la fenêtre le dit et ne cherche pas.
+  ce poste, la fenêtre le dit et ne cherche pas. La famille **Documents** n’est pas proposée dans un espace d’équipe, à aucun
+  compte : cherchez alors dans l’onglet **Documents** du projet, qui ne montre que les documents que votre compte peut lire.
 - **Ce qui ne change pas.** Chercher n’écrit rien : ni l’avancement ni l’étape d’un projet, ni les rappels, ni le tableau de
   bord, ni le portefeuille, ni la dernière activité, ni le Journal, ni le fichier du projet. **Rien de ce que vous cherchez
   n’est gardé** : pas de recherches récentes, et la fenêtre se rouvre vide.

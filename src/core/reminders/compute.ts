@@ -7,13 +7,14 @@
  * nombres de la notification de bureau sont ceux de ce calcul : une seule fonction pour le centre et la notification
  * (six nombres, `modules` compris).
  */
+import type { DependencyConflictKind, DependencyEdge } from '../contracts/api/portfolio';
 import type { Item, PhaseState } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { computeCockpit } from '../domain/cockpit';
 import { OPEN_STATE_CATEGORIES } from '../domain/dashboard';
 import { dayNumber } from '../domain/dates';
 import { findState, findType, findWorkflow, roleDate } from '../domain/method-model';
-import { calendarFor } from '../domain/workcal-resolve';
+import { calendarFor, type WorkcalCalendars } from '../domain/workcal-resolve';
 import type { WorkCalendar } from '../domain/workdays';
 import { riskReviewDeadlines } from '../raid/review';
 import { procurementNoticeDeadlines } from '../procurement/reminders';
@@ -29,6 +30,20 @@ export const MEETING_DAYS = 1;
 let departure: WorkCalendar | null = null;
 /** Calendrier de départ (Q3) : lundi à vendredi, fériés de métropole proposés. Sert quand l'appelant ne donne aucun calendrier. */
 export const departureCalendarOf: CalendarOfPerson = () => (departure ??= calendarFor(null, { team: null, people: [], project: null }).calendar);
+
+/**
+ * Calendrier de chaque personne tiré des jours de travail lus (`workcal.get`), mémorisé par nom pour un chargement ; chaque jour compté prend le
+ * rythme en vigueur au jour `asOf` (CAL-r). Même résolution que le centre de rappels (`calendarFor`) ; « Mon travail » l'emploie (X-F2).
+ */
+export function calendarOfPersons(cals: WorkcalCalendars, asOf: string): CalendarOfPerson {
+  const memo = new Map<string, WorkCalendar>();
+  return (who) => {
+    const key = who ?? '';
+    let cal = memo.get(key);
+    if (!cal) memo.set(key, (cal = calendarFor(who, cals, { asOf }).calendar));
+    return cal;
+  };
+}
 
 /** `calendarOf` donné, sinon le départ ; `null` : aucun calendrier (compte en jours du calendrier). */
 export function resolveCalendarOf(calendarOf: CalendarOfPerson | null | undefined): CalendarOfPerson | null {
@@ -96,6 +111,25 @@ export const MODULE_DEADLINES: readonly ModuleDeadlineEntry[] = [{ needs: 'risks
 
 const REF_ORDER = new Intl.Collator('fr', { numeric: true });
 
+/**
+ * L'élément porte-t-il ce trait (`milestone`, `meeting`) par son type ? Seul prédicat de trait des rappels et des jalons à surveiller, repris
+ * par « Mon travail » (X-F2) pour savoir s'il faut lire les dépendances. Distinct de `isMilestoneType` (Gantt), qui compte aussi un type à seul rôle « date ».
+ */
+export function hasItemTrait(def: MethodDefinition, i: Pick<Item, 'typeKey'>, trait: 'meeting' | 'milestone'): boolean {
+  return !!findType(def, i.typeKey)?.traits.includes(trait);
+}
+
+/** Date d'un jalon ou d'une réunion : rôle « date », sinon « échéance », sinon « début » (une seule lecture, rappels et jalons à surveiller). */
+function plannedDateOf(def: MethodDefinition, i: Item): string | null {
+  return roleDate(findType(def, i.typeKey), i.fields, 'date', 'due', 'start');
+}
+
+/** Compte en jours de travail d'une ligne, avec le calendrier de la personne responsable (sinon de l'équipe) ; rien sans calendrier ni date. */
+function workFor(calOf: CalendarOfPerson | null, def: MethodDefinition, item: Item | null, today: string, date: string | null): { work?: ReminderWork } {
+  const w = calOf && date !== null ? reminderWork(calOf(item ? assigneeOf(def, item) : null), today, date) : undefined;
+  return w ? { work: w } : {};
+}
+
 function byDateThenRef(a: ReminderLine, b: ReminderLine): number {
   if (a.date !== b.date) return (a.date ?? '9999') < (b.date ?? '9999') ? -1 : 1;
   return REF_ORDER.compare(a.ref ?? '', b.ref ?? '');
@@ -119,10 +153,7 @@ export function computeReminders(projects: readonly ReminderProject[], today: st
     const byId = new Map(items.map((i) => [i.id, i]));
     const placed = new Set<string>();
     const gap = (date: string | null) => (date === null ? null : dayNumber(date) - base);
-    const workOf = (item: Item | null, date: string | null): { work?: ReminderWork } => {
-      const w = calOf && date !== null ? reminderWork(calOf(item ? assigneeOf(def, item) : null), today, date) : undefined;
-      return w ? { work: w } : {};
-    };
+    const workOf = (item: Item | null, date: string | null) => workFor(calOf, def, item, today, date);
     /** Jours de travail après aujourd'hui jusqu'à `date` (horizons) ; sans calendrier, l'écart en jours du calendrier. */
     const afterOf = (item: Item | null, date: string): number => workOf(item, date).work?.after ?? dayNumber(date) - base;
     const add = (group: ReminderGroupKey, item: Item, date: string | null) => {
@@ -133,7 +164,7 @@ export function computeReminders(projects: readonly ReminderProject[], today: st
       const category = findState(findWorkflow(def, i.typeKey), i.state)?.category ?? null;
       return category === null || OPEN_STATE_CATEGORIES.includes(category);
     };
-    const hasTrait = (i: Item, trait: 'meeting' | 'milestone') => !!findType(def, i.typeKey)?.traits.includes(trait);
+    const hasTrait = (i: Item, trait: 'meeting' | 'milestone') => hasItemTrait(def, i, trait);
     const dateOf = (i: Item, ...roles: ('due' | 'date' | 'start')[]) => roleDate(findType(def, i.typeKey), i.fields, ...roles);
 
     // 1. En retard : le calcul du tableau de bord, tel quel.
@@ -146,13 +177,13 @@ export function computeReminders(projects: readonly ReminderProject[], today: st
       if (placed.has(i.id) || !isOpen(i)) continue;
       // 2. Jalons : élément de trait « jalon » proche ou dépassé.
       if (hasTrait(i, 'milestone')) {
-        const date = dateOf(i, 'date', 'due', 'start');
+        const date = plannedDateOf(def, i);
         if (date !== null && (dayNumber(date) < base || afterOf(i, date) <= SOON_DAYS)) add('milestones', i, date);
         continue;
       }
       // 3. Réunions : aujourd'hui et demain.
       if (hasTrait(i, 'meeting')) {
-        const date = dateOf(i, 'date', 'due', 'start');
+        const date = plannedDateOf(def, i);
         if (date !== null && dayNumber(date) >= base && afterOf(i, date) <= MEETING_DAYS) add('meetings', i, date);
         continue;
       }
@@ -203,4 +234,114 @@ export function computeReminders(projects: readonly ReminderProject[], today: st
   for (const key of REMINDER_GROUP_ORDER) lines[key].sort(byDateThenRef);
   const counts = Object.fromEntries(REMINDER_GROUP_ORDER.map((k) => [k, lines[k].length])) as Record<ReminderGroupKey, number>;
   return { groups: REMINDER_GROUP_ORDER.map((key) => ({ key, lines: lines[key] })), counts, total: REMINDER_GROUP_ORDER.reduce((n, k) => n + counts[k], 0) };
+}
+
+/* ------------------------------------------------------------------ Jalons à surveiller (MANDAT-AUTONOMIE, extension F, X-F2) */
+
+/**
+ * Genres de conflit de dépendance qui disent qu'un prédécesseur en retard menace son aval (EXT-F-3) : amont non terminé dont l'échéance
+ * est passée, amont qui finit après le début ou l'échéance de l'aval (règle du Gantt, L1-A). Un amont supprimé ou annulé est une autre
+ * question (il n'y a plus de retard à rattraper) : il reste dans l'onglet « Dépendances ».
+ */
+export const LATE_PREDECESSOR_KINDS: readonly DependencyConflictKind[] = ['upstream_overdue', 'upstream_after_start', 'upstream_after_due'];
+
+/** Prédécesseur en retard d'un jalon : extrémité amont telle que `portfolio.dependencies` la rend, et l'explication du conflit (même texte). */
+export interface MilestoneThreat {
+  itemId: string;
+  projectId: string;
+  ref: string;
+  title: string;
+  /** Explication des conflits retenus, mot pour mot celle de l'onglet « Dépendances » (`dependencyConflicts`). */
+  message: string;
+}
+
+/**
+ * Pourquoi un jalon est à surveiller : `overdue`, sa date est passée (comparaison de dates, comme « En retard ») ; `soon`, il tombe dans
+ * l'horizon des rappels (`SOON_DAYS` jours de travail) ; `threatened`, ni l'un ni l'autre, mais un prédécesseur en retard le menace.
+ */
+export type MilestoneWatchReason = 'overdue' | 'soon' | 'threatened';
+
+/** Ligne de « Jalons à surveiller » : la ligne des rappels, la personne responsable du jalon et ses prédécesseurs en retard. */
+export interface MilestoneWatchLine extends ReminderLine {
+  reason: MilestoneWatchReason;
+  /** Personne responsable du jalon (rôle `assignee` du type) ; `null` : non renseignée, ou sortie d'étape (le décideur est dit ailleurs). */
+  assignee: string | null;
+  /** Prédécesseurs directs en retard (liens « dépend de » dont ce jalon est l'aval) ; vide : aucun connu. */
+  threats: MilestoneThreat[];
+}
+
+/**
+ * Jalons à surveiller dès l'accueil (EXT-F-3) : jalons **dépassés ou proches** et sorties de l'étape courante dépassées ou proches — les
+ * lignes de `computeReminders` (groupe « Jalons », plus un jalon que le groupe « En retard » a pris parce que son type le date par une
+ * échéance), sans seconde règle d'horizon ni de retard — puis jalons **menacés par un prédécesseur en retard** : jalon ouvert aval d'une
+ * arête de `portfolio.dependencies` qui porte un conflit de `LATE_PREDECESSOR_KINDS`. Les conflits sont ceux du module (`buildEdges`, règle
+ * du Gantt), jamais recalculés ici. Seules comptent les arêtes dont les deux extrémités sont lues en clair (`nature` absente ou `real`) :
+ * une extrémité masquée, réduite ou de remplacement n'apprend ni retard ni date, et ne fait rien apparaître (accès limité).
+ * Projets en copie partielle : rien, comme les rappels. Ordre : date, puis référence ; sans date à la fin.
+ */
+export function computeMilestoneWatch(
+  projects: readonly ReminderProject[],
+  today: string,
+  calendarOf?: CalendarOfPerson | null,
+  edges: readonly DependencyEdge[] = [],
+): MilestoneWatchLine[] {
+  const reminders = computeReminders(projects, today, calendarOf);
+  const commonCalOf = resolveCalendarOf(calendarOf);
+  const byProject = new Map(projects.filter((p) => !p.copy).map((p) => [p.id, p]));
+  const itemOf = (p: ReminderProject, id: string | null) => (id === null ? undefined : p.items.find((i) => i.id === id && !i.deletedAt && !i.copy));
+  const isMilestone = (p: ReminderProject, i: Item) => hasItemTrait(p.definition, i, 'milestone');
+  const clear = (nature: string | undefined) => nature === undefined || nature === 'real';
+  const threatsOf = (projectId: string, itemId: string): MilestoneThreat[] =>
+    edges
+      .filter((e) => e.downstream.projectId === projectId && e.downstream.itemId === itemId && clear(e.downstream.nature) && clear(e.upstream.nature))
+      .flatMap((e) => {
+        // Un prédécesseur par arête : ses conflits retenus dits ensemble (retard et écart de dates d'un même amont).
+        const late = e.conflicts.filter((c) => LATE_PREDECESSOR_KINDS.includes(c.kind));
+        return late.length === 0 ? [] : [{ itemId: e.upstream.itemId, projectId: e.upstream.projectId, ref: e.upstream.ref, title: e.upstream.title, message: late.map((c) => c.message).join(' ') }];
+      });
+
+  const out: MilestoneWatchLine[] = [];
+  const seen = new Set<string>();
+  for (const g of reminders.groups) {
+    if (g.key !== 'overdue' && g.key !== 'milestones') continue;
+    for (const line of g.lines) {
+      const p = byProject.get(line.projectId);
+      if (!p) continue;
+      const item = itemOf(p, line.itemId);
+      if (line.itemId !== null && (!item || !isMilestone(p, item))) continue; // « En retard » : jalons seulement
+      if (line.itemId === null && g.key !== 'milestones') continue;
+      if (item) seen.add(`${p.id}\u0000${item.id}`);
+      const reason: MilestoneWatchReason = line.days !== null && line.days < 0 ? 'overdue' : 'soon';
+      out.push({ ...line, reason, assignee: item ? assigneeOf(p.definition, item) : null, threats: item ? threatsOf(p.id, item.id) : [] });
+    }
+  }
+  // Jalons seulement menacés : aval d'un conflit « prédécesseur en retard », ni dépassés ni proches (le conflit dit déjà que l'aval est ouvert).
+  const base = dayNumber(today);
+  for (const e of edges) {
+    const p = byProject.get(e.downstream.projectId);
+    if (!p || seen.has(`${p.id}\u0000${e.downstream.itemId}`)) continue;
+    const item = itemOf(p, e.downstream.itemId);
+    if (!item || !isMilestone(p, item)) continue;
+    const threats = threatsOf(p.id, item.id);
+    if (threats.length === 0) continue;
+    seen.add(`${p.id}\u0000${item.id}`);
+    const date = plannedDateOf(p.definition, item);
+    const calOf = p.calendarOf === undefined ? commonCalOf : p.calendarOf;
+    out.push({
+      group: 'milestones',
+      projectId: p.id,
+      projectName: p.name,
+      itemId: item.id,
+      ref: item.ref,
+      title: item.title,
+      date,
+      days: date === null ? null : dayNumber(date) - base,
+      phaseKey: null,
+      ...workFor(calOf, p.definition, item, today, date),
+      reason: 'threatened',
+      assignee: assigneeOf(p.definition, item),
+      threats,
+    });
+  }
+  return out.sort(byDateThenRef);
 }

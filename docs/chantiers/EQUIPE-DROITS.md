@@ -2671,6 +2671,22 @@ Demandes de l'étape G-0 (2026-11-27) ; détail dans `docs/conception/grille-dro
   inchangées (matrice) ; BAO-8, `finance/budget-export.ts` : décision à blanc avant `history.list`, plus aucun refus inscrit par
   l'export. *(EQUIPE-DROITS, étape 2.)*
 
+### 2026-12-05 — demandes reçues à la clôture de PIL (annonce P-6 de la coordination, D-282)
+
+PIL (pilotage et comptes rendus) est clos (bilan `docs/chantiers/bilans-2026-12-05/PIL.md`, § 3 B) ; ses restes qui touchent les
+droits sont confiés à ce chantier, **en pause** (D-282), à reprendre avec lui. *(Orchestrateur, D-282.)*
+- **B1** : REV-PI-1 (case « Valider » sur la ligne Phases) : se règle dans la conception S0 (D-275 : trois droits par rubrique ;
+  « décider un jalon » rangé dans la Modification, clôturer et rouvrir chez le propriétaire et l'administrateur) ; la place
+  `phases:validate` de `src/core/access/domains.ts` (l. ~170) n'est branchée à rien.
+- **B2** : textes définitifs des notes de PIL-B (« vous n'avez pas le droit… », D-PIL-1) : point n° 21 de cette fiche.
+- **B3** : `readsWholeProject` sans option compte la lecture dérivée « invité » (`src/backend/modules/access/service.ts`
+  l. ~2402-2415, `derived = true`) : pour PIL-V, une invitation à une réunion peut compter pour « lire tout le projet », alors que
+  D-275 dit qu'elle ne compte jamais (conception S0 l. ~120). Cas rare ; à aligner.
+- **B4** : D-PIL-10 : `phases.assignRole` accepte un compte désactivé (`src/backend/modules/core/phases.ts` l. ~406-408 ; rôle
+  informatif, sans droit).
+- **B5** : REGEN-P, déjà rangé dans les « Étapes suivantes » de cette fiche.
+- **B6** : l'en-tête de `src/core/access/designation.ts` (l. 3-4) dit « sans appelant à ce jour », faux depuis PIL-M (constat F-10).
+
 ## Questions au propriétaire
 
 - **2-D2.1 (relecture du moment C de l'étape 2 : une invitation à une réunion compte-t-elle pour « lire tout le projet » ?) — close par D-275 (1)** : une invitation ne donne aucun droit sur le projet ; « lire tout le projet » se juge par la Lecture du projet. *(Orchestrateur, D-275.)*
@@ -5865,7 +5881,11 @@ Branche `claude/equipe-droits-s3a-1b`, partie de `claude/orch-sauvegarde` **apr�
 
 ### S3a-2a — méthodes *(Orchestrateur, moment A, D-276, D-277.)*
 
-Branche `claude/equipe-droits-s3a-2a`, partie de `claude/orch-sauvegarde` **après l'intégration de S3a-1b**. Un commit par point.
+Branche `claude/equipe-droits-s3a-2a`, partie de `claude/equipe-droits-s3a-1b` (relue, acceptée), **fusionnée avec
+`claude/orch-sauvegarde`** en première étape (ligne des droits, 2026-12-04). Un commit par point. *(Base mise à jour, D-281.)*
+0. **R-A (moment C de S3a-1b)** : dans `access.shareProject`, contrôle du niveau (`custom`, `profile`, inconnu) **après**
+   `assertSharingCaller` : un compte qui ne peut pas partager reçoit `FORBIDDEN` avec un refus inscrit au Journal, quel que soit le
+   niveau demandé. Essai rouge d'abord (Paul, en Modification, non propriétaire, demande `custom` puis `profile`). *(Orchestrateur, D-281.)*
 1. **`access.createRole`, `access.updateRole`, `access.shareProject` avec un profil** : le refus `UNSUPPORTED` de S1
    (`access/index.ts` l. 84-92 et 105-110) est levé ; refus croisés du contrat ; un rôle système reste verrouillé ; supprimer un
    profil donné : `CONFLICT` ; pas d'élévation à la création et au changement (décision ci-dessus ; essai : un compte qui tient
@@ -5890,7 +5910,9 @@ Branche `claude/equipe-droits-s3a-2a`, partie de `claude/orch-sauvegarde` **apr�
   qui sert un profil que l'appelant ne peut pas donner.
 - **Fichiers** : `access/service.ts`, `access/index.ts`, `src/backend/modules/access/sharing.ts`, `src/core/access/profiles.ts`
   (constante des exemples seulement, passage CH-296), essais `equipe-droits-s3a-*`, cette fiche (sous « ### Journal de S3a-2a »).
-  La coordination met à jour, avant le lancement, les commentaires du contrat (`UNSUPPORTED` levé ; `ProjectAccessLevel`).
+  Commentaires du contrat (`src/core/contracts/api/access.ts` l. ~738 et ~789-792 : « `profile` répond `UNSUPPORTED` » ; commentaire
+  de `ProjectAccessLevel` l. ~206) : mis à jour **par la session, commentaires seulement**, dans son premier commit (aucune forme
+  changée ; la coordination l'accorde ici, D-281, au lieu de le faire avant le lancement).
   **Jamais** : `catalog.ts`, un contrat (demande), `sync-server/**`, `src/renderer/**`, le registre, `.github/`.
 
 ### S3a-2b — refus et gardes *(Orchestrateur, moment A, D-276.)*
@@ -6260,12 +6282,71 @@ commun `tests/integration/t11-montage.ts` l. 130, importé par quatorze fichiers
    des fichiers nommés (24, plus les quatre et le montage, plus les 5 e2e) n'est pas repris, il est nommé, et la session s'arrête
    sur une demande. Passage CH-297, étendu (registre). *(Orchestrateur, moment B, D-276.)*
 
+### 2026-12-04 — S3a-1b, relance 2 : moment C (coordination) et ligne des droits
+
+Relecture indépendante du moment C (niveau 3, Fable 5.2) : **« conforme avec réserves »**, aucun bloquant. Vérifié : montage T11/T12
+et trois essais de refus « forge » ; mesure de l'avance d'une échéance (refus entier `DUE_NO_RIGHT`, rien d'écrit) ; reprise des
+fichiers rouges sans attente affaiblie hors du journal ; aucun droit élargi en silence (`equipe-droits-s3a-ecart` « jamais plus »,
+vert aussi sur la tête fusionnée avec `main`) ; fusion à blanc avec `origin/main` (`c08da9a7e`) sans conflit ; sur la tête fusionnée,
+typecheck 0, frontières conformes, 36 fichiers d'unité (579 verts) et 112 d'intégration (935 verts) ; sur la tête, 113 fichiers,
+1 160 verts, 0 rouge ; trois mutations de `access/service.ts` tuées. *(Orchestrateur, moment C, D-281.)*
+
+- **Réponses aux six demandes de la session** (au plus prudent, D-267) : (1) avance d'une échéance répétée par un compte en
+  Modification seule : **déjà tranchée par le propriétaire, D-279** (« faire avancer une tâche qui se répète est une Modification ») ;
+  pas de question ; le refus entier mesuré reste jusqu'à S3a-2b, qui applique D-279 (consigne de S3a-2b, point D-279) ; *note
+  corrigée le 2026-12-05 : la première version disait par erreur « question au propriétaire »* ;
+  (2) droit changé entre lecture et appel (deux cartes de même titre, ligne `partial`) : point ouvert de T11, sans correction ici,
+  aucun droit gagné ; (3) `equipe-droits-g1a-sens-inchange` : lecture « perdue = cible qu'un appel réel produit » confirmée ; les 56
+  autres motifs de `access.effective` à regarder à l'écran en S4/S5 (limite, pas acquis) ; (4) `a5-projet-corbeille-deux-postes`
+  l. 220 : non touché, annonce P-6 au chantier A5 (le `.catch` avale un `CONFLICT` voulu et, depuis que Nina est propriétaire, un
+  `FORBIDDEN`) ; (5) `partage-projet-deux-postes` l. 136 : confirmé ; (6) `equipe-droits-2-portefeuille-marque` l. 125 : **même cause
+  que `bao8-ressources`** (un identifiant contient « 9000 ») ; corrigé par la coordination sur la ligne publiable (identifiants
+  retirés avant la recherche, montants cherchés tels quels). *(Orchestrateur, moment C, D-281.)*
+- **R-A, confiée à S3a-2a** (qui tient `shareProject`) : le refus d'un niveau inconnu (`custom`, `profile`) passe avant
+  `assertSharingCaller` (`access/service.ts` vers l. 5631) : un compte qui ne peut pas partager reçoit `VALIDATION` sans refus inscrit
+  au Journal (aucun droit élargi). Correction : contrôle du niveau après `assertSharingCaller`, avec un essai.
+- **Ligne des droits (décision de la coordination, organisation)** : S3a-1b change des droits (migration `access.0005`, R1). Pour que
+  la ligne publiable (`claude/orch-sauvegarde`, puis la branche officielle) reste libre de publier d'autres travaux (correctif de
+  sécurité SD-CONTENUS-EMPREINTE, étude D-278), les tranches qui changent des droits **ne sont pas fusionnées dans
+  `claude/orch-sauvegarde` avant S3b** : elles s'enchaînent sur leurs propres branches (S3a-2a part de `claude/equipe-droits-s3a-1b`
+  fusionnée avec `claude/orch-sauvegarde`, et ainsi de suite) ; la chaîne entière entre dans `claude/orch-sauvegarde` avec S3b, après
+  une vérification complète. S3a-1b est relue et acceptée ; elle n'est pas encore « intégrée ». *(Orchestrateur, moment C, D-281.)*
+- **Précision sur S3a-1a** : publiée sur la branche officielle avec la onzième série (`c08da9a7e`) : calcul pur, aucun appelant du
+  produit ne remplit `profileGrants` (vérifié au moment C du 2026-12-02 : 0 écart sur 96 000 comparaisons) ; la règle « pas sur la
+  branche officielle avant S3b » vaut pour les tranches qui changent des droits. *(Orchestrateur, D-281.)*
+
 #### Journal de S3a-1b, relance 2
 
 #### Journal de S3a-1b, relance 1
 
 ### Journal de S3a-1b
 
+### 2026-12-05 — S3a-2a : moment C (coordination)
+
+Relecture indépendante (niveau 3, Fable 5.2) : **« conforme avec réserves »**, aucun bloquant, aucun droit élargi. Vérifié sur
+`git diff 45bfc86ea e1092ff7d` (19 fichiers) : points 0 à 4 faits (R-A : `assertSharingCaller` en premier, refus inscrit ; profils
+créés, changés, copiés, donnés ; `CONFLICT` pour un profil donné ; pas d'élévation, plus stricte que nécessaire, jamais plus large ;
+Journal en libellés, jamais en clés ; remplacement complet au partage ; `profiles` limité aux profils que l'appelant peut donner ;
+exemples D-277 sans Suppression ni nom Montluçon) ; contrat : commentaires seulement ; typecheck 0, frontières conformes ; 120
+fichiers, 1 055 essais verts ; trois mutations demandées tuées ; fusion à blanc avec `claude/orch-sauvegarde` sans conflit.
+Acceptée sur la ligne des droits. *(Orchestrateur, moment C, D-281.)*
+
+- **R1 (régression de vue, à lever avant de publier la chaîne)** : l'onglet Partage ne lit que `shares` et `candidates` ; un compte à
+  profil ou en Suppression n'y apparaît plus et ne peut plus être retiré depuis l'écran. **Décision de la coordination** : la chaîne
+  des droits ne sera pas publiée tant que l'écran ne montre pas `profileShares` (lignes de profil affichées et retirables) : une
+  tranche d'écran minimale entre dans la chaîne avant S3b, ou S4 y entre.
+- **R2** : écarts au registre acceptés (fonctions `projectShareAssignments`, `readableProfileRoles`, `shownProfiles` ; essais
+  `equipe-droits-s0d6-realignement`, `equipe-droits-s1-indisponible`, attentes seules) : CH-297 complété.
+- **R3, R5 (3)** : deux questions au propriétaire (ancien propriétaire qui avait un profil ; donner un niveau qu'on n'a pas soi-même).
+  R3 : à mesurer par un essai avant toute correction (le cas « à elle-même » est une lecture du code).
+- **R4** (mineurs : `noKeys` sans `budget`, compte des attentes, numéro de fusion) et **R5 (5)** : sept attentes changées confirmées ;
+  note pour S0-D6 : la mesure « 3 refus, 0 envoi » date d'avant S3a-2a (désormais 2 envois, 1 refus) ; rejeu sur deux postes à
+  prouver en S3b. *(Orchestrateur, moment C, D-281.)*
+
 ### Journal de S3a-2a
 
+- 2026-12-04 — **Lancement** à 23:05Z (`session_01FeHsbmThVEyMLApHG16wEy`, depuis `claude/equipe-droits-s3a-1b` fusionnée avec `claude/orch-sauvegarde` `98cc01b5b`, niveau 3, Fable 5.2 ; ligne des droits). *(Orchestrateur, D-281.)*
+
 ### Journal de S3a-2b
+
+- 2026-12-05 — **Annonce d’ORCH (P-6), D-282** : SAV-FINALISATION T-B ajoutera une ligne `always(…, POSTE)` pour `backup.checkDirectory` à `src/core/access/catalog.ts` et recalera `tests/unit/equipe-droits-g0-contrat.test.ts` (`always` 95 → 96) et `tests/unit/equipe-droits-s2b-totaux.test.ts` (total 677) ; CF-FINALISATION T1 ajoute une ligne `a(...)` pour `connectors.rekeyLinks`. À reprendre sur la ligne des droits à la fusion. *(Orchestrateur, D-282.)*

@@ -62,8 +62,9 @@ describe('BAO-4 étape 2 — le reste à faire dans la charge', () => {
     const w = computeWorkload(def, state, [late, yesterday], {}, undefined, people, null, rest([[late.id, 6], [yesterday.id, 2]]));
     expect(w.periods).toEqual([]);
     expect(w.unscheduled).toEqual([
-      { itemId: late.id, ref: late.ref, title: late.title, load: 6 },
-      { itemId: yesterday.id, ref: yesterday.ref, title: yesterday.title, load: 2 },
+      // Mandat D-288, suites-v2 : chaque reste en retard porte la marque `late` (liste « non planifiée » seulement).
+      { itemId: late.id, ref: late.ref, title: late.title, load: 6, late: true },
+      { itemId: yesterday.id, ref: yesterday.ref, title: yesterday.title, load: 2, late: true },
     ]);
     expect(w.resources.map((r) => [r.resource, r.total, r.unscheduled])).toEqual([['Marie Durand', 8, 8]]);
     expect(w.explanations).toContain('2 éléments gardent un reste à faire alors que leur fin (ou leur seule date) est avant le 06/10/2026 : ce reste est compté « non planifié », il n’est reporté sur aucune date. Voir l’onglet « Temps », section « À replanifier ».');
@@ -79,7 +80,7 @@ describe('BAO-4 étape 2 — le reste à faire dans la charge', () => {
     expect(core.rows[0]).toMatchObject({ itemId: late.id, status: 'open', actual: 0, remaining: 10 });
     const w = computeWorkload(def, state, [late], {}, undefined, people, null, { asOf: TODAY, byItem: remainingByItem(core.rows) });
     expect(w.periods).toEqual([]);
-    expect(w.unscheduled).toEqual([{ itemId: late.id, ref: late.ref, title: late.title, load: 10 }]);
+    expect(w.unscheduled).toEqual([{ itemId: late.id, ref: late.ref, title: late.title, load: 10, late: true }]);
     expect(w.resources.map((r) => [r.resource, r.total, r.unscheduled])).toEqual([['Marie Durand', 10, 10]]);
     expect(w.explanations).toContain('1 élément garde un reste à faire alors que sa fin (ou sa seule date) est avant le 06/10/2026 : ce reste est compté « non planifié », il n’est reporté sur aucune date. Voir l’onglet « Temps », section « À replanifier ».');
     // La section « À replanifier » liste le même élément (mêmes lignes du tableau, mêmes dates de la charge).

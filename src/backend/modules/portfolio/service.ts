@@ -11,6 +11,7 @@ import type {
   PortfolioOverview,
   SharedCapacity,
   SharedWorkload,
+  WorkloadScenarioRequest,
 } from '../../../core/contracts/api/portfolio';
 import type { FieldValues, HistoryEvent, Item, Link, LinkEnd, Project, ProjectStatus, ProjectSummary, Provenance } from '../../../core/contracts/entities';
 import type { ObjectTypeDef, StateCategory, WorkflowStateDef } from '../../../core/contracts/method';
@@ -18,19 +19,26 @@ import type { MethodDefinition } from '../../../core/contracts/method';
 import type { PhaseStatus } from '../../../core/contracts/entities';
 import { formatAmount } from '../../../core/finance/format';
 import { toIsoDate } from '../../../core/domain/dates';
+import { newId } from '../../../core/domain/ids';
+import { assigneeOf } from '../../../core/reminders/work';
+import { calendarFor, sameName, type WorkcalCalendars } from '../../../core/domain/workcal-resolve';
+import type { WorkCalendar } from '../../../core/domain/workdays';
 import { planPhaseRows } from '../../../core/domain/phase-rows';
 import { phaseMilestoneLabel } from '../../../core/domain/phases';
-import { foldText } from '../../../core/domain/text';
+import { foldText, plural } from '../../../core/domain/text';
 import { noteUnrecordedWrite } from '../../../core/sync';
 import { toEvent } from '../core/history';
 // GANTT-LIENS (relance 1) : même lecture des liens que `links.list`, type et décalage compris (CH-12 : plus de copie locale).
 import { toLink, type LinkRow } from '../core/links';
 import { parseJson } from '../../util/json';
-import { buildEdges, computeProjectRow, computeSharedWorkload, computeTotals, DEPENDENCY_KIND, DEPENDENCY_RULES, portfolioRules, REPLACEMENT_END_LABEL, type PortfolioPhasesView } from '../../../core/portfolio';
+import { buildEdges, type EdgeContext, computeProjectRow, computeSharedWorkload, computeTotals, DEPENDENCY_KIND, DEPENDENCY_RULES, portfolioRules, REPLACEMENT_END_LABEL, type PortfolioPhasesView } from '../../../core/portfolio';
 import { historyLastKeptOf } from '../../../core/access/history-last-kept';
+import { reportEditionsOf } from '../../../core/reports/edition-port';
+import { editionsOutOfProgress } from '../../../core/reports/edition-progress';
 import { NO_PEOPLE_SOURCE, PEOPLE_DIRECTORY_SERVICE, type PeopleDirectorySource } from '../../../core/people';
 import { NO_ASSIGNMENTS_SOURCE, RESOURCE_ASSIGNMENTS_SERVICE, type ResourceAssignmentsSource } from '../../../core/resources';
 import { NO_REMAINING_SOURCE, TIMESHEETS_REMAINING_SERVICE, type WorkloadRemainingSource } from '../../../core/timesheets';
+import { simulateWorkloadScenario, type WorkloadScenarioBase } from '../../../core/portfolio/workload-scenario';
 import type { WorkspaceSession } from '../../workspace/session';
 import { PORTFOLIO_READ, readDecider, type GuestPort, type ReadDecider } from './reads';
 import { carriedStateOf, readCalendars } from '../workcal/read';
@@ -136,6 +144,7 @@ interface ItemRow {
   rev: number;
   deleted_at: string | null;
   phase: string | null;
+  method_element?: string | null;
 }
 
 /** Même construction que `toItem` du noyau (`items.list`) : lecture groupée seulement, aucune règle nouvelle. */
@@ -155,6 +164,8 @@ const toCachedItem = (r: ItemRow): Item => ({
   updatedBy: r.updated_by,
   rev: Number(r.rev),
   deletedAt: r.deleted_at,
+  // Tranche l3-5c : document attendu porté (`isCarrier`), lu par `editionsOutOfProgress` — comme `toItem`, une édition porteuse compte.
+  ...(r.method_element ? { methodElement: r.method_element } : {}),
 });
 
 /** Ligne `project_phases` (même lecture que `PhaseService.rows`, recopiée). */
@@ -574,7 +585,7 @@ export class PortfolioService {
     const whole = new Set(seen.filter((x) => x.whole).map((x) => x.project.id));
     const links = this.ownedLinks(ids);
     cache.ensureItems(links.flatMap((l) => [l.fromId, l.toId]));
-    const edges = buildEdges(links, cache, today);
+    const edges = buildEdges(links, this.edgeContext(cache, today), today);
     const conflictsByProject = new Map<string, number>();
     for (const e of edges) {
       if (!e.conflicts.length) continue;
@@ -590,8 +601,40 @@ export class PortfolioService {
     // peut être celui d'un module non lu ou la trace d'un refus. Hors équipe (`null`) ou sans module `access` : lecture par lot.
     const cardIds = cards.map((p) => p.id);
     const lastEvents = historyLastKeptOf(this.s)?.lastOf(this.s.actor.id, cardIds) ?? cache.lastEvents(cardIds);
+    // MANDAT-AUTONOMIE, tranche l3-5c (D-291 Q26) : éditions diffusées des points hors de la méthode retirées de l'avancement, parmi les
+    // seuls éléments que le compte lit (`items`), règle unique du tableau de bord. Port des points absent : rien n'est retiré. Relecture
+    // (constat 1) : comme le tableau de bord (`CockpitView`, export BAO-16), seulement si le compte lit les points du projet (`report.list`,
+    // décision à blanc, sans trace ; une décision qui échoue : non) — sinon rien n'est retiré, et le compte n'apprend rien des points.
+    // Tranche suites-libelles, relance 1 (R5) : quand les éditions ne sont pas lues (port absent, droit refusé, décision qui échoue),
+    // rien n'est retiré et une phrase de `rules` le dit (aucun champ de contrat) ; l'écran la montre sous les synthèses.
+    const editions = reportEditionsOf(this.s);
+    const notRead: string[] = [];
+    const notChecked: string[] = [];
+    const readsReports = (p: { id: string; name: string }): boolean => {
+      try {
+        const actor = this.s.actor;
+        const operation = { kind: PORTFOLIO_READ, operationId: this.s.callInfo().operationId ?? newId(), accountId: actor.id, accountName: actor.name };
+        const allowed = this.s.checkServiceWrite({ operation, action: 'update', method: 'report.list', target: { projectId: p.id } }).allowed;
+        if (!allowed) notRead.push(p.name);
+        return allowed;
+      } catch {
+        notChecked.push(p.name);
+        return false;
+      }
+    };
+    const names = (list: string[]) => (list.length <= 5 ? list.join(', ') : `${list.slice(0, 5).join(', ')} et ${plural(list.length - 5, 'autre projet', 'autres projets')}`);
+    const counted = (list: string[]) => `si un point y a été diffusé, son édition est comptée dans l’« Avancement global » et dans l’avancement ${list.length === 1 ? 'de ce projet' : 'de ces projets'}.`;
+    const editionNotes = (): string[] => {
+      if (seen.length === 0) return [];
+      if (!editions) return ['Les éditions diffusées des points ne sont pas lues sur ce poste (module des points absent) : si un point a été diffusé, son édition est comptée dans l’« Avancement global » et dans l’avancement du projet.'];
+      return [
+        ...(notRead.length ? [`Les éditions diffusées des points ne sont pas lues pour ${names(notRead)} : ${counted(notRead)}`] : []),
+        ...(notChecked.length ? [`Les éditions diffusées des points n’ont pas pu être vérifiées pour ${names(notChecked)} : ${counted(notChecked)}`] : []),
+      ];
+    };
     const rows = seen.map(({ project: p, card, items }) => {
       const def = cache.def(p);
+      const editionIds = editions && readsReports(p) ? editions.editionIdsOf(p.id) : [];
       const lastEvent = card ? (lastEvents.get(p.id) ?? null) : null;
       const row = computeProjectRow(
         {
@@ -604,6 +647,7 @@ export class PortfolioService {
           lastEvent,
           lastEventSummary: lastEvent ? this.describeEvent(lastEvent, cache, reads, whole.has(p.id)) : undefined,
           dependencyConflicts: conflictsByProject.get(p.id) ?? 0,
+          progressExcluded: editionIds.length > 0 ? editionsOutOfProgress(def, items, editionIds) : undefined,
         },
         today,
       );
@@ -617,7 +661,67 @@ export class PortfolioService {
       rows,
       totals: computeTotals(rows),
       excluded: { count: excluded.length, statuses: [...new Set(excluded.map((p) => p.status))] },
-      rules: portfolioRules(includeClosed),
+      rules: [...portfolioRules(includeClosed), ...editionNotes()],
+    };
+  }
+
+  /**
+   * Contexte des arêtes de dépendance (L1-A, MANDAT-AUTONOMIE) : objets du cache, et jours de travail de l'amont pour la règle du Gantt — ceux de la
+   * personne en charge (rôle « responsable »), sinon de l'équipe, ou du projet porté pour un projet tenu par un prêt ; lus par le serveur
+   * (`readCalendars`), jamais envoyés par l'écran, au jour `today`. Même repli que le Gantt (`gantt-row-days.ts`) : les jours d'une personne ne servent
+   * qu'à qui les lit (`workcal.people`, décision à blanc sans trace, ou la personne elle-même), sinon ceux de l'équipe ; jours portés illisibles :
+   * `null` (dates non comparées, jamais un repli sur d'autres jours). Lus une fois par appel.
+   */
+  private edgeContext(cache: ReadCache, today: string): EdgeContext {
+    let common: WorkcalCalendars | null | undefined;
+    const byProject = new Map<string, WorkcalCalendars | null>();
+    const resolved = new Map<string, WorkCalendar | null>();
+    let readsPeople: boolean | undefined;
+    const calendarsOf = (projectId: string): WorkcalCalendars | null => {
+      if (!byProject.has(projectId)) {
+        let v: WorkcalCalendars | null;
+        try {
+          const carried = carriedStateOf(this.s.db, projectId);
+          if (carried === 'unreadable') v = null;
+          else if (carried === 'carried') v = readCalendars(this.s.db, { projectId });
+          else v = common === undefined ? (common = readCalendars(this.s.db)) : common;
+        } catch {
+          v = null;
+        }
+        byProject.set(projectId, v);
+      }
+      return byProject.get(projectId)!;
+    };
+    const mayReadPeople = (): boolean => {
+      if (readsPeople === undefined) {
+        try {
+          const actor = this.s.actor;
+          const operation = { kind: PORTFOLIO_READ, operationId: this.s.callInfo().operationId ?? newId(), accountId: actor.id, accountName: actor.name };
+          readsPeople = this.s.checkServiceWrite({ operation, action: 'update', method: 'workcal.people', target: { projectId: null } }).allowed;
+        } catch {
+          readsPeople = false;
+        }
+      }
+      return readsPeople;
+    };
+    return {
+      item: (id) => cache.item(id),
+      calendarOf: ({ item, def, project }) => {
+        const who = assigneeOf(def, item);
+        const name = who !== null && (sameName(who, this.s.actor.name) || mayReadPeople()) ? who : null;
+        const key = `${project.id}\u0000${name ?? ''}`;
+        if (!resolved.has(key)) {
+          const calendars = calendarsOf(project.id);
+          let cal: WorkCalendar | null = null;
+          try {
+            cal = calendars ? calendarFor(name, calendars, { asOf: today }).calendar : null;
+          } catch {
+            cal = null;
+          }
+          resolved.set(key, cal);
+        }
+        return resolved.get(key)!;
+      },
     };
   }
 
@@ -629,12 +733,12 @@ export class PortfolioService {
       const links = this.s.links.list({ projectId, kind: DEPENDENCY_KIND, includeIncoming: true });
       cache.preloadItems([projectId]);
       cache.ensureItems(links.flatMap((l) => [l.fromId, l.toId]));
-      edges = buildEdges(links, cache, today);
+      edges = buildEdges(links, this.edgeContext(cache, today), today);
     } else {
       const ids = this.selected(cache, includeClosed).map((p) => p.id);
       const links = this.ownedLinks(ids);
       cache.ensureItems(links.flatMap((l) => [l.fromId, l.toId]));
-      edges = buildEdges(links, cache, today);
+      edges = buildEdges(links, this.edgeContext(cache, today), today);
     }
     return {
       today,
@@ -694,7 +798,20 @@ export class PortfolioService {
    * `seenProjects`), chacun sur les seuls objets qu'il lit ; le filtre d'accès (`sharedWorkloadOfReadItems`) recalcule
    * alors sur les mêmes entrées. Mode individuel, lecteur de tout : inchangée.
    */
-  workload(period: WorkloadPeriodKind, includeClosed: boolean): SharedWorkload {
+  workload(period: WorkloadPeriodKind, includeClosed: boolean, scenario?: WorkloadScenarioRequest): SharedWorkload {
+    const base = this.workloadBase(period, includeClosed, scenario !== undefined);
+    const shared = computeSharedWorkload(base.projects, period, base.capacities, includeClosed, base.days, base.people, base.asOf);
+    if (!scenario) return shared;
+    // Mandat D-288, tranche l4-2 (L4.9-b, c, d, f, EXT-C-b) : simulation en mémoire, sur les mêmes entrées (seuls projets vus, seuls éléments lus) ;
+    // aucune écriture, aucun événement : la charge partagée actuelle est la réponse, la simulation s'y ajoute.
+    return { ...shared, scenario: simulateWorkloadScenario(base, scenario, shared) };
+  }
+
+  /**
+   * Entrées de la charge partagée (et de sa simulation, mandat D-288, tranche l4-2) : projets vus, éléments lus, affectations, restes, jours,
+   * personnes, capacités et jour du poste. `withLinks` : liens de dépendance entre éléments lus (pour le report simulé), lus seulement pour une simulation.
+   */
+  private workloadBase(period: WorkloadPeriodKind, includeClosed: boolean, withLinks: boolean): WorkloadScenarioBase {
     const cache = new ReadCache(this.s);
     const reads = this.decider();
     const seen = this.seenProjects(cache, this.selected(cache, includeClosed), reads);
@@ -720,8 +837,16 @@ export class PortfolioService {
     });
     // RES-PERS : la liste des personnes (lue par le serveur) regroupe les alias sous leur personne ; sans liste, rien ne change.
     const people = this.s.service<PeopleDirectorySource>(PEOPLE_DIRECTORY_SERVICE, () => NO_PEOPLE_SOURCE).directory();
+    // Mandat D-288, tranche l4-2 : liens de dépendance dont les deux extrémités sont des éléments lus (rien d'un élément non lu n'entre).
+    let links: WorkloadScenarioBase['links'] = [];
+    if (withLinks) {
+      const read = new Set(seen.flatMap((x) => x.items.map((i) => i.id)));
+      links = this.ownedLinks(seen.map((x) => x.project.id))
+        .filter((l) => read.has(l.fromId) && read.has(l.toId))
+        .map((l) => ({ pred: l.toId, succ: l.fromId, ...(l.dependencyType ? { type: l.dependencyType } : {}), ...(l.lagDays ? { lag: l.lagDays } : {}) }));
+    }
     // BAO-4 (relance 6, R5-D1 b) : jour **local** du poste, comme le départ du reste à faire de l'onglet « Charge » (règle du retard, D-264 q. 4).
-    return computeSharedWorkload(projects, period, this.capacities(), includeClosed, this.workDays(), people, toIsoDate(new Date(this.s.now())));
+    return { projects, period, capacities: this.capacities(), includeClosed, days: this.workDays(), people, asOf: toIsoDate(new Date(this.s.now())), links };
   }
 
   /** Jours d'un projet tenu par un prêt (CAL-l) : `undefined` si ce poste ne le tient pas ainsi ; `null` si la copie est illisible (jours du calendrier, jamais ceux de l'espace). */
