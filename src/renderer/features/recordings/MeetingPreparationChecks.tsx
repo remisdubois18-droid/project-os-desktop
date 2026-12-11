@@ -7,6 +7,10 @@
  *
  * L'encart **se lit sans écrire** : lectures par `meetingRecordingRead`, `callIfAllowed` et `permissionFor` (aucun refus inscrit) ;
  * seul le geste « Tester le micro » ouvre le micro, sans rien écrire.
+ *
+ * Son à enregistrer (mandat D-288, tranche rd-0e ; RD-0e) : la source (« Micro seul » ou « Micro et son du poste ») se choisit
+ * ici avant la séance ; le choix est gardé sur ce poste pour cette réunion (rien n'est écrit dans l'espace) et repris par
+ * le panneau d'enregistrement.
  */
 import type { CaptureSummary } from '../../../core/contracts/api/recordings';
 import type { LocalEngineState } from '../../../core/contracts/api/providers';
@@ -15,6 +19,7 @@ import { callIfAllowed } from '../../components/permissions';
 import { ReadyLine, ReadyList } from '../../components/ready-line';
 import type { MeetingPanelContext } from '../types';
 import { EngineStatusView } from './EngineStatus';
+import { CaptureSourceChoice } from './MeetingRecordingPanel';
 import { MicrophoneTest } from './MicrophoneTest';
 import { meetingRecordingRead } from './reads';
 import { engineView } from './transcription-model';
@@ -42,6 +47,9 @@ export function MeetingPreparationChecksView({ ctx, data }: { ctx: MeetingPanelC
       <h4>Micro</h4>
       <div data-before-mic>
         <MicrophoneTest meetingId={ctx.meetingId} disabledReason={reason} />
+      </div>
+      <div data-before-source>
+        <CaptureSourceChoice meetingId={ctx.meetingId} disabled={ctx.project.project.status !== 'active' || !ctx.editable} />
       </div>
       <h4>Transcription</h4>
       <div data-before-engine>{data.engine === undefined ? <p className="small muted">Lecture de l’état du moteur…</p> : <EngineStatusView view={engineView(data.engine, data.canPrepareEngine)} />}</div>
