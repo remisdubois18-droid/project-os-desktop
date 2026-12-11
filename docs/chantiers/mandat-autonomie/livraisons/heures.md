@@ -42,11 +42,17 @@ l'e2e (`connectors.analyse` puis `connectors.apply`), pas par les boutons de l'�
 
 - Contrat `src/core/contracts/api/meetings.ts`, **ajout seul** : `MEETING_TIME_PATTERN`, `MEETING_HOURS_ORDER_REFUSAL`, `MeetingHours`,
   `meetingHoursSchema`, `MeetingHoursColumns`, `meetingHoursOfRow`, `meetingHoursLabel` ; champ facultatif `hours` dans
-  `MeetingSummary`, `MeetingDetail`, `MeetingAccess` ; paramètre facultatif `hours` de `meetings.schedule` et de `meetings.setAccess`
-  (absent : inchangé ; `null` : retiré ; sinon fin après le début). Aucune méthode nouvelle (catalogue des droits inchangé).
+  `MeetingSummary`, `MeetingDetail`, `MeetingAccess` ; paramètre facultatif `hours` (`start`, `end`, `timeZone`) de `meetings.schedule`
+  et de `meetings.setAccess` (absent : inchangé ; `null` : retiré ; sinon fin après le début) ; **relance 1** : `modality` et
+  `accessLink` de `meetings.setAccess` deviennent facultatifs (absents : inchangés). Aucune méthode nouvelle (catalogue des droits
+  inchangé).
+- **Fuseau porté par l'opération (relance 1)** : l'écran lit le fuseau du poste (`Intl`) et l'envoie avec les heures ; la partie locale le
+  juge connu au poste d'origine seulement et le reprend tel quel au rejeu sur un autre poste (jamais relu ni refusé là-bas).
 - Ligne proposée pour `docs/CONTRACTS.md` § 8 : « 2026-12-11 — mandat D-288, heures (CH-385) : `meetings.ts`, ajout seul : heures d'une
-  réunion (`MeetingHours`, `meetingHoursSchema`, `meetingHoursLabel`, `meetingHoursOfRow`), `hours` facultatif dans `meetings.schedule`,
-  `meetings.setAccess`, `MeetingSummary`, `MeetingDetail`, `MeetingAccess` ; fuseau lu par la partie locale, jamais transporté. »
+  réunion (`MeetingHours`, `meetingHoursSchema`, `meetingHoursLabel`, `meetingHoursOfRow`), `hours` facultatif (avec le fuseau du poste
+  d'origine, repris tel quel au rejeu) dans `meetings.schedule`, `meetings.setAccess`, `MeetingSummary`, `MeetingDetail`, `MeetingAccess` ;
+  `modality` et `accessLink` facultatifs dans `meetings.setAccess` (absents : inchangés) ; `meeting_details` (heures) lue en SQL par le
+  module connecteurs pour l'agenda exporté. »
 - Migration **`meetings.0010_hours`** (ajout seul) : `start_time`, `end_time`, `time_zone` dans `meeting_details` (table répliquée : les
   heures voyagent avec la réunion), contraintes : trois valeurs ensemble ou toutes NULL, `HH:MM`, fin après le début. Empreinte attendue
   dans `tests/unit/migrations-frozen.test.ts` (liste `INTEGRATED`, à poser par la coordination) :
@@ -58,7 +64,8 @@ l'e2e (`connectors.analyse` puis `connectors.apply`), pas par les boutons de l'�
   `src/core/connectors/ics.ts`, `src/core/connectors/calendar.ts`, `src/backend/modules/connectors/caldav.ts`,
   `src/renderer/features/meetings/MeetingsTab.tsx`, `src/renderer/features/meetings/BeforeSession.tsx`,
   `docs/guide/12-connecteurs-assistants.md` (« Publier un agenda »).
-- Essais neufs : `tests/unit/mandat-heures-ics.test.ts`, `tests/integration/mandat-heures.test.ts`, `tests/e2e/mandat-heures.spec.ts`.
+- Essais neufs : `tests/unit/mandat-heures-ics.test.ts`, `tests/integration/mandat-heures.test.ts`,
+  `tests/integration/mandat-heures-deux-postes.test.ts` (relance 1), `tests/e2e/mandat-heures.spec.ts`.
 - Passage accordé par la coordination (commit séparé « Passage demandé », voir plus bas) : `src/backend/modules/connectors/service.ts`.
 
 ## Commandes et résultats
@@ -91,25 +98,40 @@ l'e2e (`connectors.analyse` puis `connectors.apply`), pas par les boutons de l'�
 | M8 heures non écrites à la planification | 5 rouges |
 | M9 CalDAV : heure de début ignorée dans la comparaison | **survit** : un changement d'heure monte aussi la `SEQUENCE`, comparée (seconde garde) |
 
+## Relance 1 (moment C de la coordination, 2026-12-11)
+
+- Fuseau porté par l'opération : `meetingHoursSchema` porte `timeZone` (lu par l'écran), jugé connu à l'origine seulement, repris tel quel
+  au rejeu ; la partie locale ne lit plus son propre fuseau. Essai `mandat-heures-deux-postes` : A (Paris) planifie puis déplace, B rejoue
+  réglé sur New York : même fuseau sur A, le point et B, tables répliquées identiques.
+- `meetings.setAccess` : `modality` et `accessLink` facultatifs ; le bloc « Horaire » n'envoie que `hours`. Essai : une modalité changée
+  depuis par un autre geste n'est pas écrasée ; le Journal ne dit que l'horaire.
+- Les 8 essais d'intégration de la relance sont rouges sur la tête précédente `9db8ec05d` (paramètres refusés, fuseau absent) et verts ici.
+- Mutations de la relance : fuseau remplacé par celui du poste au rejeu → 2 rouges ; modalité absente remise à « non précisée » → 1 rouge ;
+  fuseau non jugé à l'origine → 1 rouge.
+- Rejoués après la relance : essais neufs (23 sur 23, plus l'essai à deux postes), voisins (119 sur 119), `typecheck`, `lint:boundaries`,
+  `lint:overlaps` (aucun chevauchement), e2e `mandat-heures.spec.ts` et `mandat-r3-avant-seance.spec.ts` verts.
+
 ## Commits
 
 - `d001250673ae16a9e1f68fda211352c121a372b9` : tranche (code, essais unitaires et d'intégration) ;
 - `a6de65b4e617918654d6d63fa3f94015085a1c12` : e2e, guide 12, corrections de la relecture indépendante ;
-- commit de cette note, puis, en fin de branche, le commit « Passage demandé » (`connectors/service.ts`) ; leurs hashs complets sont dans
-  le message de fin du fil.
+- commit de la note, commit de la relance 1, mise à jour de la note, puis, en fin de branche, le commit « Passage demandé »
+  (`connectors/service.ts`) ; leurs hashs complets sont dans le message de fin du fil.
 
 ## Choix de la session, à confirmer
 
 1. **Heures dans `meeting_details`** (compléments de la réunion, comme la modalité), pas dans les champs de la méthode : aucune méthode ni
    pack touché ; l'agenda les lit à part.
 2. **Début et fin ensemble** : une heure seule est refusée (une fin absente donnerait une réunion de durée nulle dans Outlook). Fin le même
-   jour ; une réunion qui passe minuit n'est pas prise en charge.
-3. **Fuseau gardé avec les heures** (celui du poste au moment de l'enregistrement) ; les mêmes heures redemandées depuis un poste d'un autre
-   fuseau gardent le fuseau d'origine. Un fuseau inconnu du poste qui exporte : réunion exportée en journée entière, jamais devinée.
+   jour, après le début : **une réunion qui passe minuit n'est pas possible** (voir « Limites »).
+3. **Fuseau gardé avec les heures** : celui du poste où l'écran les a posées, envoyé avec l'opération (relance 1) ; redonner les heures
+   depuis un poste d'un autre fuseau enregistre ce nouveau fuseau (c'est un vrai changement, la `SEQUENCE` monte). Un fuseau inconnu du
+   poste qui exporte : réunion exportée en journée entière, jamais devinée.
 4. **`TZID` avec `VTIMEZONE`** (une observance par changement d'heure, lue dans la base des fuseaux du poste par `Intl`, sans règle écrite à
    la main) plutôt qu'une heure convertie en UTC : le fichier relu montre l'heure de Paris ; fuseau UTC en `Z`.
 5. **Heures par `meetings.setAccess`** (paramètre facultatif) plutôt qu'une méthode nouvelle : aucune ligne de droits, de domaines ni de
-   récupération à toucher. L'événement du Journal reste `meetings.access_changed` et dit « Modalité : … » même si seul l'horaire change.
+   récupération à toucher. L'événement du Journal reste `meetings.access_changed` ; il ne dit la modalité que si elle est envoyée ou change
+   (le bloc « Horaire » n'envoie que les heures).
 6. Réunion prévue par la méthode (réunion de départ) : pas d'heures au dialogue ; elles se posent ensuite dans « Avant la séance ».
 7. Invitation `.ics` importée : son heure reste dans la description (comportement de ti-invitation inchangé) ; elle ne remplit pas les champs
    d'heure, faute d'heure de fin dans `MeetingInvitation`.
@@ -131,6 +153,8 @@ l'e2e (`connectors.analyse` puis `connectors.apply`), pas par les boutons de l'�
 - Guide 09 (`docs/guide/09-reunions-enregistrements.md`), paragraphe de planification d'une réunion : « Vous pouvez donner une **heure de
   début** et une **heure de fin** à la réunion (facultatives : sans elles, la réunion dure la journée entière). Une fin qui n’est pas après le
   début est refusée. L’heure se change ensuite dans **Avant la séance**, bloc **Horaire**, et apparaît dans la liste des réunions. »
+- Guide 09, même paragraphe, limite : « Une réunion ne peut pas passer minuit : l’heure de fin est celle du même jour, après l’heure de
+  début. Pour une séance qui se prolonge au-delà de minuit, planifiez deux réunions. »
 - Guide 09, tableau d'état : « Heures de réunion reprises par l’agenda exporté — L2bis-A4 | Vérifié sous Linux (e2e `mandat-heures.spec.ts`,
   fichier ICS) ; CalDAV sur serveur simulé seulement ; aucun vrai Outlook ni Exchange essayé ».
 
@@ -141,6 +165,12 @@ peuvent être confirmés en une phrase.
 
 ## Limites
 
+- **Pas de réunion qui passe minuit** : la fin est le même jour que le début, après lui (contrat, contrainte de la migration, écran). Une
+  séance de 22 h à 1 h est refusée avec « L’heure de fin doit être après l’heure de début. » ; il faut la planifier en deux réunions.
+- **Écart préexistant constaté, hors tranche** : `meetings.schedule` horodate l'objet réunion à l'instant de l'écriture et non à celui de
+  l'opération ; au rejeu sur un autre poste, `items.created_at` et `updated_at` diffèrent d'environ une milliseconde (tables `items` non
+  identiques). Constaté aussi sur la base `b5ab4550c`, sans heures. L'essai à deux postes fixe donc l'horloge, comme
+  `mandat-jalons-suites-deux-postes.test.ts`. À confier au responsable du module réunions.
 - **Q12** : aucun poste Windows ni fichier Office réel joué ; aucun import dans Outlook, Exchange ou Google Agenda, aucun serveur CalDAV réel.
 - Les heures qui n'existent pas ou sont ambiguës le jour d'un changement d'heure (2 h 30 fin mars à Paris) ne sont pas signalées à l'écran ;
   le `TZID` laisse l'agenda lecteur les résoudre.
