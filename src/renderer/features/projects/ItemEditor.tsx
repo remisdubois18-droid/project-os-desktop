@@ -84,6 +84,13 @@ function TakenFrom({ item, projectId }: { item: Item; projectId: string }) {
   const connectionId = origin.kind === 'connector' ? origin.connectionId : null;
   // Historique de la connexion seulement (aucune lecture du coffre, contrairement au résumé de la connexion).
   const syncs = useQuery(() => (connectionId ? callIfAllowed('connectors.syncs', { connectionId }, projectId).catch(() => null) : Promise.resolve(null)), [connectionId, projectId], (n) => n.some((x) => x.entityKind === 'connector_sync'));
+  // Outil connecté remplacé (x-c-titre, D-310 Q9) : source active qui suit l'élément aujourd'hui, si ce n'est pas celle d'origine.
+  const following = useQuery(
+    () => (origin.kind === 'import' || origin.kind === 'connector' ? callIfAllowed('connectors.list', { projectId, followingItemId: item.id }, projectId).catch(() => null) : Promise.resolve(null)),
+    [item.id, origin.kind, projectId],
+    (n) => n.some((x) => x.entityKind === 'connector' || x.entityKind === 'connector_sync'),
+  );
+  const now = following.data?.find((c) => c.id !== connectionId && c.following) ?? null;
   if (origin.kind !== 'import' && origin.kind !== 'connector') return null;
   const tool = origin.tool ?? null;
   const last = syncs.data?.[0] ?? null;
@@ -93,6 +100,7 @@ function TakenFrom({ item, projectId }: { item: Item; projectId: string }) {
       <span data-testid="provenance-reprise">
         {tool ? `Repris de ${tool}` : origin.kind === 'import' ? 'Repris d’un fichier importé' : 'Repris d’une connexion'} le {formatDateTime(item.createdAt)}
         {origin.externalKey ? ` — référence externe : ${origin.externalKey}` : ''}
+        {now?.following ? <span data-testid="provenance-suivi"> · suivi aujourd’hui par {now.following.tool}, numéro {now.following.key}</span> : null}
       </span>
       <br />
       {/* Détail de la source, mots inchangés (essais e2e imports et connecteurs). */}
