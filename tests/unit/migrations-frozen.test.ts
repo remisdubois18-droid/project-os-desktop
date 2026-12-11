@@ -250,6 +250,8 @@ const INTEGRATED: Record<string, string> = {
   // CF-COURRIEL-SUITES (2026-12-04, D-280 ; passage CH-304) : nom, taille et empreinte de la pièce jointe à un message de la
   // messagerie du projet, dans la trace de l'envoi — trois ALTER TABLE ADD COLUMN seuls, aucune lecture (empreinte « lectures » identique).
   'connectors.0010_mail_piece_jointe': '09b71a5bfddb63c297794449db990b03b259a7167747de2c578afde108441b89',
+  // Mandat D-288, vague 10 (CH-383, envois) : colonne `meeting_id` et index sur `connector_mail_sends` (ajout seul, DDL seul).
+  'connectors.0011_mail_envoi_reunion': '7008cdee79372464d800ff730044f43b559237a0db38c2e3fc1d737a61ddc50c',
   // Tranche T0 (fiche `assistants-projet-admin` v8, COORD) : traces des demandes aux assistants — `provider_runs` (propre
   // au poste) reconstruite, colonnes copiées par leur nom ; INSERT SELECT dans le même `exec`, aucune lecture préalable
   // (empreinte « lectures » identique).

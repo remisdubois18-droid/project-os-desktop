@@ -43,6 +43,7 @@ vi.mock('../../src/renderer/api/hooks', async (importOriginal) => ({
   },
 }));
 const { MicrosoftMeetingPanel } = await import('../../src/renderer/features/connectors/microsoft/MicrosoftMeetingPanel');
+const { loadMeetingSends } = await import('../../src/renderer/components/send-by-mail/MeetingSends');
 
 let sim: Sim;
 let env: TestEnv;
@@ -105,14 +106,19 @@ describe('panneau Microsoft 365 de la réunion — lectures facultatives', () =>
     const pending = await app.call('connectors.m365Connect', { id: a.id });
     expect((await sim.approve(pending.pending!.authorizationUrl)).status).toBe(200);
     for (let i = 0; i < 200 && (await app.call('connectors.m365Accounts')).find((x) => x.id === a.id)!.state === 'pending'; i++) await new Promise((r) => setTimeout(r, 10));
-    const mail = { id: a.id, projectId, to: ['alice@exemple.test'], subject: 'Point du projet', body: 'Bonjour.' };
+    const meetingId = (await app.call('meetings.schedule', { projectId, title: 'Comité', date: '2026-12-15' })).meeting.id;
+    const mail = { id: a.id, projectId, meetingId, to: ['alice@exemple.test'], subject: 'Point du projet', body: 'Bonjour.' };
     const preview = await app.call('connectors.m365MailPreview', mail);
     await app.call('connectors.m365MailSend', { ...mail, fingerprint: preview.fingerprint, consent: true });
     const out = await openPanel();
     expect(out.refusals).toBe(0);
-    const [accounts, sends] = out.reads as [Array<{ mine: boolean; state: string }>, Array<{ kind: string }>];
+    const [accounts] = out.reads as [Array<{ mine: boolean; state: string }>];
     expect(accounts.some((x) => x.mine && x.state === 'connected')).toBe(true);
-    expect(sends.map((s) => s.kind)).toContain('mail');
+    // Mandat D-288, tranche envois : les envois de la réunion sont lus par le bloc « Envois » (lecture sans trace), plus par le panneau.
+    const before = denials();
+    const sends = await loadMeetingSends(projectId, meetingId);
+    expect(denials() - before).toBe(0);
+    expect(sends.map((s) => [s.route, s.kind, s.subject])).toEqual([['outlook', 'mail', 'Point du projet']]);
     expect(out.markup).toContain('data-m365-meeting="reunion-1"');
   });
 });
