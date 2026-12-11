@@ -169,7 +169,7 @@ export function NativeMergePanel({ base, mine, theirs, mineEdit, note, writable,
       <ErrorBanner error={newer ? null : error} />
       {newer && (
         <div className="banner banner-warning" role="alert" data-native-merge-newer={newer.latest}>
-          <p>{newer.message}</p>
+          <p>{saved ? `La version ${newer.latest} est arrivée pendant la fusion : rien n’a été enregistré. Relisez les versions : la fusion sera enregistrée après elle, sans la reprendre (elle reste une version à part).` : newer.message}</p>
           {saved ? (
             <Button size="sm" disabled={busy} onClick={() => onCompareAgain(newer.latest)}>Relire les versions (vos choix sont gardés)</Button>
           ) : (
@@ -337,7 +337,8 @@ const COMPARE_LABEL = { same: 'Identique', changed: 'Modifié', added: 'Ajouté'
 
 /** Lecture d'un bloc (comparaison de deux versions de la page du document) : texte, mise en forme, tableau, passage verrouillé. */
 export function NativeBlockView({ block: b }: { block: NativeBlock }) {
-  if (b.kind === 'title' || b.kind === 'heading') return b.kind === 'title' ? <h3>{b.text}</h3> : <h4>{b.text}</h4>;
+  // Titre et intertitre en gras, sans balise de titre : le plan des titres de la page reste celui de la page.
+  if (b.kind === 'title' || b.kind === 'heading') return <p className={b.kind === 'title' ? 'native-block-title' : 'native-block-heading'}><strong>{b.text}</strong></p>;
   if (b.kind === 'field') return <p><strong>{b.label} :</strong> {b.text}</p>;
   if (b.kind === 'text') return <p style={{ whiteSpace: 'pre-wrap' }}>{b.spans.length ? b.spans.map((s, n) => (s.kind === 'strong' ? <strong key={n}>{s.text}</strong> : s.kind === 'em' ? <em key={n}>{s.text}</em> : s.kind === 'u' ? <u key={n}>{s.text}</u> : <span key={n}>{s.text}</span>)) : <span className="muted">(paragraphe vide)</span>}</p>;
   if (b.kind === 'table') {
