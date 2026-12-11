@@ -515,7 +515,7 @@ export interface VersionMarker {
 }
 
 const SEPARATOR = String.raw`[\s_.\-–—]+`;
-const NUMBERED = new RegExp(String.raw`^(.*?)${SEPARATOR}[([]?(?:v|ver|vers\.?|version)\s*(\d{1,4}(?:[.,_]\d{1,4})*)[)\]]?$`, 'iu');
+const NUMBERED = new RegExp(String.raw`^(.*?)${SEPARATOR}[([]?(?:v|ver|version)\s*(\d{1,4}(?:[.,_]\d{1,4})*)[)\]]?$`, 'iu');
 const FINAL = new RegExp(String.raw`^(.*?)${SEPARATOR}[([]?(?:finale?|d[ée]finitif|d[ée]finitive|vf)[)\]]?$`, 'iu');
 
 /** Marque de version d'un nom de fichier sans extension ; `null` sans marque, ou si rien ne reste devant elle. */

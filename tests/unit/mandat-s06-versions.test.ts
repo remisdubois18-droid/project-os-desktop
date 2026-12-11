@@ -29,6 +29,9 @@ describe('S06 — marque de version lue dans le nom du fichier', () => {
     expect(versionMarker('v2')).toBeNull();
     expect(versionMarker('final')).toBeNull();
     expect(versionMarker('Prévisionnel')).toBeNull();
+    // « vers » est un mot courant : « … vers 2030 » n'est pas une version (relecture indépendante).
+    expect(versionMarker('Stratégie numérique vers 2030')).toBeNull();
+    expect(groupDocumentVersions([f('Stratégie numérique vers 2030.docx', at(3)), f('Stratégie numérique.docx', at(4))])).toEqual([]);
   });
 });
 
@@ -82,7 +85,7 @@ describe('S06 — regroupement des fichiers d’un dossier', () => {
     expect(g).toEqual({ title: 'Procès-verbal', files: ['Procès-verbal V1.DOCX', 'proces-verbal v2.docx'], notes: [] });
   });
 
-  it('plusieurs groupes, rangés comme les fichiers du dossier', () => {
+  it('plusieurs groupes, rangés par titre', () => {
     const groups = groupDocumentVersions([f('CR v1.docx', at(1)), f('CR v2.docx', at(2)), f('Arrêté v1.pdf', at(1)), f('Arrêté v2.pdf', at(2))]);
     expect(groups.map((g) => g.title)).toEqual(['Arrêté', 'CR']);
   });
