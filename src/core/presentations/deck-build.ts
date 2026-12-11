@@ -18,7 +18,8 @@
  *   moment de l'export ;
  * - `notes` (toute diapositive) : notes d'orateur en partie `notesSlide` (avec masque des notes et son thème), lues par
  *   `slideNotes` comme celles d'un PPTX reçu ; jamais sur la diapositive (D-42).
- * Un diaporama sans notes ni image garde exactement le paquet d'avant (mêmes parties, mêmes textes).
+ * Un diaporama sans notes ni image garde le paquet d'avant (mêmes parties, mêmes textes), sauf la forme du titre des diapositives,
+ * le masque et la mise en page, changés par la tranche b3-notes (espace réservé « titre », ci-dessous).
  *
  * Tranche b3-notes (D-288, vague 10) :
  * - le titre de chaque diapositive est un **espace réservé « titre »** (`p:ph type="title"`), déclaré par le masque et par la
@@ -28,7 +29,7 @@
  *   lecteur d'écran comme du texte ; jalon atteint : losange plein, prévu : losange vide, l'état est aussi écrit ; au plus
  *   `DECK_MILESTONES_PER_SLIDE` jalons par diapositive, la suite sur la suivante.
  *
- * Paquet : types de contenu, relations, `ppt/presentation.xml`, un masque, une mise en page vide, `ppt/theme/theme1.xml`
+ * Paquet : types de contenu, relations, `ppt/presentation.xml`, un masque, une mise en page « Titre seul » (`titleOnly`), `ppt/theme/theme1.xml`
  * (référencé par le masque et la présentation : sans thème, PowerPoint refuse le fichier), une partie par diapositive. Les
  * textes passent par `escapeXml` (caractères interdits retirés, `&`, `<`, `>`, `"` échappés). Une liste trop longue pour
  * une diapositive continue sur la suivante (« (suite) »).
