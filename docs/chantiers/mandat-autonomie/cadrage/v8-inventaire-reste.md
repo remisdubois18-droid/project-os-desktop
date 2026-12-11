@@ -362,7 +362,7 @@ jamais annoncée sans recette.
 ### A10 — x-t-essais (M)
 - **Geste** : rejouer de bout en bout les situations 03, 07 (site fermé ; même date dans trois vues), l'atelier et une reprise de
   connecteur coupée, et ne corriger que ce qui échoue.
-- **Écarts** : S03, S07-c, S07-d, S35-b, OUT-2, S28 (réserve liée à un ticket repris par le profil CSV GLPI).
+- **Écarts** : S03, S07-c, S07-d, S35-b, OUT-2 (atelier), S28 (réserve liée à un ticket repris par le profil CSV GLPI).
 - **Fichiers** : essais neufs `tests/e2e/mandat-x-t-*.spec.ts` et `tests/integration/mandat-x-t-*.test.ts` ; lecture de
   `src/core/portfolio/roadmap.ts`, `src/core/reports/snapshot.ts`, `src/core/imports/plan.ts` ; code seulement si un essai échoue.
 - **Dépendances** : aucune. Règle du plan (tranche 51) : essais et protocoles d'abord.
