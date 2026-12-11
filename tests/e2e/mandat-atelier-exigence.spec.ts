@@ -68,7 +68,7 @@ test('atelier-exigence : depuis la synthèse d’un sondage, proposer une exigen
     const summary = page.getByRole('dialog', { name: 'Proposer une action ou une exigence depuis « Besoins exprimés »' });
     await expect(summary.locator('[data-survey="synthese"]')).toBeVisible();
     await summary.getByRole('button', { name: `Proposer une action ou une exigence depuis « ${REPERE} »` }).click();
-    const dialog = page.getByRole('dialog', { name: /^Proposer depuis « Sondage « Besoins exprimés » — « / });
+    const dialog = page.getByRole('dialog', { name: /^Proposer depuis « Sondage Besoins exprimés — question / });
     await expect(dialog).toBeVisible();
     return dialog;
   };

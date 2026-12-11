@@ -119,7 +119,7 @@ describe('atelier — choix d’une réponse : extrait et point d’origine', ()
         for (const pick of view.summaryPicks(question)) {
           const source = panel.proposalSource('Satisfaction du comité', pick);
           expect(source.excerpt).not.toMatch(/Ana|Bo Présent|Présente/);
-          expect(source.label).toBe(`Sondage « Satisfaction du comité » — « ${question.label} »`);
+          expect(source.label).toBe(`Sondage Satisfaction du comité — question ${question.label}`);
         }
       }
     }
@@ -130,7 +130,7 @@ describe('atelier — choix d’une réponse : extrait et point d’origine', ()
   it('la source remise à la fenêtre : action ou exigence (jamais une décision), libellé de l’extrait de la synthèse', () => {
     const source = panel.proposalSource('Atelier', view.summaryPicks(choice)[0]!);
     expect(source).toEqual({
-      label: 'Sondage « Atelier » — « Option retenue »',
+      label: 'Sondage Atelier — question Option retenue',
       excerpt: 'Sondage « Atelier », question « Option retenue » : « Atelier en mars » : 4 réponses sur 6 (67 %)',
       excerptLabel: 'Extrait source (synthèse du sondage)',
       natures: ['action', 'requirement'],
@@ -193,7 +193,7 @@ describe('atelier — fenêtre des réunions réemployée (`ProposalDialog`, pro
   const ctx = { method: { definition: cycleV_2_3_0 }, items: [] } as unknown as Parameters<typeof ProposalDialog>[0]['ctx'];
   const render = (over: Partial<Parameters<typeof ProposalDialog>[0]>) =>
     renderToStaticMarkup(
-      createElement(ToastProvider, null, createElement(ProposalDialog, { ctx, meetingId: 'm1', sourceLabel: 'Sondage « Atelier » — « Avis »', excerpt: 'EXTRAIT-777', onClose: noop, ...over })),
+      createElement(ToastProvider, null, createElement(ProposalDialog, { ctx, meetingId: 'm1', sourceLabel: 'Sondage Atelier — question Avis', excerpt: 'EXTRAIT-777', onClose: noop, ...over })),
     );
 
   it('sans `origin` : rendu inchangé (actions et décisions, extrait de la note de réunion)', () => {
@@ -210,7 +210,7 @@ describe('atelier — fenêtre des réunions réemployée (`ProposalDialog`, pro
     expect(html).toMatch(/<option value="action"[^>]*>Action<\/option>/);
     expect(html).not.toContain('value="decision"');
     expect(html).toContain('EXTRAIT-777');
-    expect(html).toContain('Proposer depuis « Sondage « Atelier » — « Avis » »');
+    expect(html).toContain('Proposer depuis « Sondage Atelier — question Avis »');
   });
 
   it('rien n’est créé avant la confirmation : la création reste dans `submit` ; « Annuler » ferme sans appel', () => {

@@ -11,12 +11,14 @@ import { formatDateFr } from '../../../core/domain/dates';
 import { findState, findWorkflow } from '../../../core/domain/method-model';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { permissionFor } from '../../components/permissions';
 import { plural } from '../../components/text';
 import { Badge, Button, ErrorBanner, FormField, Spinner, TabGroups } from '../../components/ui';
 import { StateBadge } from '../projects/StateBadge';
 import { meetingPanels } from '../registry';
-import type { ProjectContext } from '../types';
-import { concernsProject, useRunner } from './common';
+import type { MeetingProposalSource, ProjectContext } from '../types';
+import { concernsProject, meetingProposeOffered, useRunner } from './common';
+import { ProposalDialog } from './ProposalDialog';
 import type { PassageRange } from '../../../core/meetings/proposal-source';
 import { MinutesPanel } from './MinutesPanel';
 import { ClosurePrompt } from './MinutesProcessing';
@@ -116,6 +118,11 @@ export function MeetingContent({
   const meetingId = m.id;
   const pending = d.proposals.filter((p) => p.proposal.status === 'pending').length;
   const panels = meetingPanels();
+  // Mandat D-288, atelier (S16) : geste « Proposer » offert aux panneaux (synthèse d'un sondage) ; rien sans le droit de proposer,
+  // sur une réunion non modifiable ou sans type proposable (chaque panneau cache son geste si aucune de ses natures n'est offerte).
+  const [proposing, setProposing] = useState<MeetingProposalSource | null>(null);
+  const permission = useQuery(() => permissionFor('meetings.createProposal', ctx.project.id), [ctx.project.id]).data;
+  const propose = meetingProposeOffered({ permission, editable: d.editable.content, def: ctx.method.definition }) ? setProposing : undefined;
   const suggestHeld = d.minutesVersions.length > 0 && (d.category === 'todo' || d.category === 'active' || d.category === null) && d.editable.content;
   // Mandat D-288, r2-source (RD-3c) : « Lire le passage » d'une proposition ouvre le texte parlé au passage, onglet « Compte rendu ».
   const readPassage = (recordingId: string, range: PassageRange) => {
@@ -175,9 +182,19 @@ export function MeetingContent({
         // Panneaux des modules (pré-câblage P3-3 : enregistrement, chantier M), sous l'en-tête de la réunion.
         <section className="meetings-panels" aria-label="Panneaux de la réunion">
           {panels.map((p) => (
-            <Fragment key={p.key}>{p.render({ project: ctx, meetingId, category: d.category, editable: d.editable.content })}</Fragment>
+            <Fragment key={p.key}>{p.render({ project: ctx, meetingId, category: d.category, editable: d.editable.content, ...(propose ? { propose } : {}) })}</Fragment>
           ))}
         </section>
+      )}
+      {proposing && (
+        <ProposalDialog
+          ctx={ctx}
+          meetingId={meetingId}
+          sourceLabel={proposing.label}
+          excerpt={proposing.excerpt}
+          origin={{ excerptLabel: proposing.excerptLabel, natures: proposing.natures }}
+          onClose={() => setProposing(null)}
+        />
       )}
       {suggestHeld && step !== 'minutes' && <MarkHeldSuggestion meeting={m} ctx={ctx} />}
       {d.category === 'done' && (
