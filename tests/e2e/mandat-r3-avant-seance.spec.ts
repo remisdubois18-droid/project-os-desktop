@@ -105,7 +105,7 @@ test('avant la séance, à distance, notes privées : planifier avec un lien, Ou
     const before = m.locator('[data-before-session]');
     await expect(before).toContainText('Modalité : À distance');
     await expect(before).toContainText('Lien d’accès : teams.example.invalid');
-    await expect(before).toContainText('La séance se tient dans l’outil du lien ; Project OS capte le micro de ce poste.');
+    await expect(before).toContainText('La séance se tient dans l’outil du lien ; Project OS capte le micro de ce poste, et aussi le son du poste si vous choisissez « Micro et son du poste ».');
     // Ouvrir le lien : confirmation du processus principal ; refusée, rien n'est ouvert ; acceptée, le lien normalisé est ouvert.
     await stubMain(app);
     await before.getByRole('button', { name: 'Ouvrir le lien' }).click();

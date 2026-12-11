@@ -16,9 +16,9 @@ locale de l'application (`src/backend`).
 Rejouer de bout en bout, sur l'application construite, avec des données fictives :
 - **S03** (demande refusée ou différée, puis reprise), dans la mesure de ce qui existe sans Q11 ;
 - **S07-c, S07-d** (site fermé : jours chômés d'un site ; même date de jalon lue dans trois vues : Gantt, portefeuille, rapport d'un point) ;
-- **S35-b, OUT-2** (reprise d'un connecteur coupée en cours, rejeu sans doublon, connecteur simulé) ;
+- **S35-b** (reprise d'un connecteur coupée en cours, rejeu sans doublon, connecteur simulé) ;
 - **S28** (réserve liée à un ticket repris par le profil CSV GLPI) ;
-- l'atelier (sondage de réunion → action ou exigence, livré en vague 9).
+- l'atelier, OUT-2 (sondage de réunion → action ou exigence, livré en vague 9).
 
 **Critère.** Essais d'abord ; on ne corrige **que** ce qui échoue, et chaque correction cite l'essai rouge qui la justifie. Un écart qui
 exige une décision ou du matériel est écrit dans la note (classé b ou c), sans code.

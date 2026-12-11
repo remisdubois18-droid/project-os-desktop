@@ -45,7 +45,7 @@ import { CAPABILITY_NOTE, CAPABILITY_STATE_LABELS, hostRequestMessage, MEETING_P
 export const BEFORE_SESSION_TEXTS = {
   title: 'Avant la séance',
   intro: 'Tout ce qu’il faut vérifier avant d’ouvrir la séance, à un seul endroit. Ouvrir ce bloc n’enregistre rien.',
-  remote: 'La séance se tient dans l’outil du lien ; Project OS capte le micro de ce poste.',
+  remote: 'La séance se tient dans l’outil du lien ; Project OS capte le micro de ce poste, et aussi le son du poste si vous choisissez « Micro et son du poste ».',
   linkPrivate: 'Le lien n’est jamais repris au compte rendu ni montré à l’écran public.',
   noLink: 'Aucun lien d’accès.',
   open: 'Ouvrir le lien',
