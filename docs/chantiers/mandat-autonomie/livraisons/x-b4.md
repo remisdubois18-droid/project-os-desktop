@@ -8,9 +8,9 @@
   autonome n'est pas faite. Choix de la coordination appliqué : le rejeu sur un espace ouvert ne dépend pas de Q9.
 - Volet « fichier altéré » des documents (zone SD) : **hors tranche**, non touché.
 - Données fictives (Claire, Bob, Ève, « Interventions réseau », « École des Tilleuls »).
-- **Statut : livré sur la branche, non intégré.** Une entrée du catalogue des droits est à poser par la coordination (passage 1) : sans
-  elle, trois essais existants rougissent (voir « Vérifications »). « Terminé » attend l'intégration et la vérification sur le produit
-  assemblé.
+- **Statut : livré sur la branche, non intégré** (relance 1 faite, voir sa section). L'entrée du catalogue des droits est posée ; reste
+  le recalage des totaux de `equipe-droits-s2b-totaux`, fait par la coordination à l'intégration (delta ci-dessous). « Terminé » attend
+  l'intégration et la vérification sur le produit assemblé.
 
 ## Ce que le chef de projet peut faire
 
@@ -171,7 +171,8 @@ f. **Rejeu non inscrit au Journal** (lecture seule, comme `backup.inspect`).
 
 ## Passages demandés à la coordination
 
-1. **`src/core/access/catalog.ts`**, section « Sauvegardes », après `'backup.freshness'` :
+1. **Fait en relance 1** (ligne attribuée par la coordination) ; reste seulement le recalage des totaux, voir « Relance 1 ».
+   Texte d'origine : **`src/core/access/catalog.ts`**, section « Sauvegardes », après `'backup.freshness'` :
    `'backup.diagnoseDocuments': a('Rejouer le diagnostic des pièces des documents', 'backup'),`
    avec le commentaire `// Mandat D-288, x-b4 (EXT-B4 sans Q9) : lecture seule des pièces du partage, droit de sauvegarde (contrôlé aussi par le gestionnaire).`
    Puis recaler `tests/unit/equipe-droits-s2b-totaux.test.ts` : `TOTAL` 691, « hors rubriques (administration) » 119 (ligne de
@@ -211,3 +212,58 @@ Aucune nouvelle. Q9 reste ouverte (restaurer sans partage, archive autonome).
 - `395e29a3fd6fc3d200ef60fadd47077c04d4c980` : essais rendus observables par les mutations M4 et M6.
 - `a210d930638d7fba7253687156859047d9bfa50a` : reprise de la relecture indépendante.
 - Commit de cette note : hash de la tête donné dans le message de fin du fil.
+
+## Relance 1 (moment C de la coordination)
+
+Demande reçue dans le fil d'orchestration (« prête avec corrections », aucun bloquant). Point de départ : `3df7b84f3`.
+
+1. **Catalogue.** Fait : `'backup.diagnoseDocuments': a('Rejouer le diagnostic des pièces des documents', 'backup')` après
+   `'backup.freshness'` dans `src/core/access/catalog.ts`. `equipe-droits-g0-contrat` redevient vert sans autre changement (la liste
+   « par défaut » reste vide). **Non recalé, comme demandé** : `equipe-droits-s2b-totaux`. **Delta de x-b4** : `TOTAL` +1 (690 → 691) et
+   « hors rubriques (administration) » +1 (118 → 119) ; « à confirmer » inchangé (17). Constaté : l'essai rougit sur ces deux valeurs
+   seulement. Essai d'intégration neuf : un rôle qui tient le groupe `backup` (sans la méthode nommée) rejoue le diagnostic.
+2. **Carte sous deux droits.** Fait : `useBackupAccess` accepte `backup.diagnoseDocuments` (`common.tsx`) ; la carte n'est montrée
+   qu'avec `backup.create` **et** `backup.diagnoseDocuments` (`BackupPage.tsx`). Non éprouvé par une mutation : aucun essai d'écran ne
+   rend la page entière avec deux droits distincts ; l'e2e `equipe-droits-3a-droits-ecran` reste vert.
+3. **Date, condition nécessaire.** Fait. Contrat : « ne peut pas être plus ancienne que cette date ; une plus récente ne garantit pas
+   de les contenir intactes ». Écran : « … c'est la date de création de la plus récente de ces pièces, arrondie à la minute suivante.
+   Une sauvegarde plus ancienne ne peut pas toutes les contenir. » Essai d'écran.
+4. **Maximum par l'instant.** Fait : `Date.parse`, date illisible ignorée. Essai unitaire avec `2026-12-04T15:05:00+02:00` (= 13:05Z)
+   contre `2026-12-04T13:30:00.000Z` (le texte classerait le premier après) et une date illisible. La valeur rendue garde le texte
+   enregistré.
+5. **Texte de la carte.** Fait : « compare de nouveau chaque pièce rangée dans le dossier partagé à son empreinte enregistrée ».
+6. **Guide 02.** Paragraphes « Date de la sauvegarde du partage à demander » et « Rejouer le diagnostic des pièces » rejustifiés et
+   alignés sur les points 2, 3 et 5.
+7. **Relevé du partage avec sa racine.** Fait (date de modification de la racine). Constat : juste après les gestes de la DSI
+   (renommage, retrait, réécriture), la date de la racine bouge encore pendant quelques centaines de millisecondes **sans rejeu**
+   (sonde jetable : relevé stable après 1,5 s d'attente, avant comme après le rejeu). Le relevé « avant » attend donc que le partage soit
+   au repos (deux relevés égaux à 300 ms, 10 s au plus) ; le relevé « après » est immédiat. L'essai unitaire, sans contrôle du dossier à
+   l'ouverture, prouve aussi la lecture seule. Cause exacte du mouvement non établie (hypothèse : contrôle du dossier lancé par
+   l'ouverture et non attendu, `checkFolderAtOpen`).
+
+Mutations de la relance (une à la fois, source remise depuis le commit) :
+
+| Mutation | Rouges |
+|---|---|
+| R1. Maximum par le texte | 1 |
+| R2. Date illisible retenue | 1 |
+| R3. Entrée du catalogue retirée | 2 (`equipe-droits-g0-contrat`, intégration « groupe backup ») |
+| R4. Phrase de condition nécessaire retirée | 1 |
+
+Vérifications de la relance (Linux, historique complet ; l'environnement a redémarré pendant la relance, sans perte de fichiers) :
+
+| Commande | Résultat |
+|---|---|
+| Essais x-b4 (unitaire, intégration, écran) | 26 sur 26 ; intégration rejouée 3 fois : verte |
+| Voisins `mandat-x-b1*`, `mandat-x-b4*`, `backup*`, `equipe-droits-g0*` | intégration 17 fichiers, 250 ; écran 5 fichiers, 26 ; unitaire 9 fichiers, 225 : tous verts |
+| `equipe-droits-s2b-totaux` | 1 rouge attendu (delta ci-dessus), recalé par la coordination |
+| `npm run typecheck` | conforme |
+| `npm run lint:boundaries` | « Frontières d'architecture : conformes. » |
+| `npm run lint:overlaps` | « aucun chevauchement trouvé » |
+| `node docs/guide/verifier-guide.mjs` | valide |
+| `node scripts/build.mjs`, puis e2e `mandat-x-b4-rejeu-diagnostic`, `mandat-x-b1-pv-vise-restaure`, `equipe-droits-3a-droits-ecran` | 3 sur 3 |
+
+Observation pour la coordination (CH-12, facultatif) : `countInFolder` (`src/backend/modules/documents/folder.ts`, vers l. 139) applique
+la même règle que `sharedFolderPieces` ; elle pourrait l'appeler. Zone SD, non touchée.
+
+Commit de la relance : `9796479d81b191db3468a7c0111e2353e90a116b` (code et essais) ; puis cette section (hash de la tête dans le message de fin).
