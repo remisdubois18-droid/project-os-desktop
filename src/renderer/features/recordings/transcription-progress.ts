@@ -59,8 +59,13 @@ export function partialView(t: Pick<TranscriptSummary, 'partialUntilMs' | 'repla
  * Mandat D-288, rd-4g (relance 1) : phrase de l'étape « Transcrire » après une annulation ou un échec, quand une partielle a été
  * gardée par ce lancement (version au-delà de `versionBefore`, non remplacée) ; `null` sinon.
  */
-export function keptPartialSentence(transcripts: readonly Pick<TranscriptSummary, 'version' | 'partialUntilMs' | 'replacedBy'>[], versionBefore: number): string | null {
-  const t = [...transcripts].reverse().find((x) => x.version > versionBefore && x.partialUntilMs !== null && x.partialUntilMs !== undefined && !x.replacedBy);
-  if (!t) return null;
-  return `Les passages reçus avant l’arrêt sont gardés comme transcription partielle n° ${t.version} (${partialUntilLabel(t.partialUntilMs!)}). Relancez la transcription pour obtenir le texte complet.`;
+export function keptPartialSentence(transcripts: readonly (Pick<TranscriptSummary, 'version' | 'partialUntilMs' | 'replacedBy'> & { deletedAt?: string | null })[], versionBefore: number): string | null {
+  const isPartial = (x: Pick<TranscriptSummary, 'partialUntilMs'>) => x.partialUntilMs !== null && x.partialUntilMs !== undefined;
+  const t = [...transcripts].reverse().find((x) => x.version > versionBefore && isPartial(x) && !x.replacedBy);
+  if (t) return `Les passages reçus avant l’arrêt sont gardés comme transcription partielle n° ${t.version} (${partialUntilLabel(t.partialUntilMs!)}). Relancez la transcription pour obtenir le texte complet.`;
+  // Relance 2 : rien de nouveau gardé (aucun passage, ou une partielle plus ancienne va plus loin) ; la dernière version
+  // gardée est une partielle : elle est nommée, jamais « rien n'a été conservé » au-dessus d'elle.
+  const last = [...transcripts].filter((x) => !x.deletedAt).reduce<(typeof transcripts)[number] | null>((a, b) => (!a || b.version > a.version ? b : a), null);
+  if (!last || !isPartial(last) || last.replacedBy) return null;
+  return `Rien de nouveau n’est gardé ; la transcription partielle n° ${last.version} (${partialUntilLabel(last.partialUntilMs!)}) reste la dernière. Relancez la transcription pour obtenir le texte complet.`;
 }

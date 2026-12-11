@@ -3,9 +3,10 @@
  * (`tests/helpers/mandat-rd-4g-stt-stub.cjs`, fichiers de modèle factices). Aucun vrai moteur, aucun Windows.
  *
  * Geste : Claire lance la transcription d'un long enregistrement, l'annule après quatre passages reçus ; elle lit la
- * transcription « Partielle (jusqu’à 12 min) » ; elle relance, le moteur tombe en panne après deux passages (seconde
- * partielle, jusqu’à 6 min) ; elle relance encore : la transcription complète s'affiche et les deux partielles sont
- * repliées, remplacées (aucun doublon à l'écran).
+ * transcription « Partielle (jusqu’à 12 min) » ; elle relance, le moteur tombe en panne après deux passages (rien de
+ * nouveau n'est gardé : la première va plus loin) ; elle relance, panne après cinq passages (seconde partielle, jusqu'à
+ * 15 min, qui remplace la première) ; réunion tenue, « Préparer le compte rendu » dit la partielle et relance la
+ * transcription complète : elle s'affiche et les deux partielles sont repliées, remplacées (aucun doublon à l'écran).
  */
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -97,19 +98,40 @@ test('transcription annulée puis coupée : partielles signalées, relance compl
     await v1.scrollIntoViewIfNeeded();
     await shot(page, 'rd-4g-01-partielle-annulee');
 
-    // 2. Panne du moteur après deux passages : seconde partielle, jusqu'à 6 min ; l'échec est dit.
+    // 2. Panne du moteur après deux passages (6 min) : la partielle n° 1, qui va plus loin, reste seule (relance 2).
     setStub({ passages: 10, delayMs: 50, stopAfter: 2, stop: 'crash' });
     await card.getByRole('button', { name: 'Transcrire', exact: true }).click();
-    const v2 = card.locator('[data-transcript="2"]');
-    await expect(v2.locator('[data-transcript-header]')).toContainText('Partielle (jusqu’à 6 min)', { timeout: 20_000 });
-    await expect(card.locator('[data-failure]')).toBeVisible();
-    await expect(card.locator('p[data-kept-partial]')).toContainText('transcription partielle n° 2 (jusqu’à 6 min)');
+    await expect(card.locator('[data-failure]')).toBeVisible({ timeout: 20_000 });
+    await expect(card.locator('[data-failure] .transcription-technical')).toContainText('transcription partielle n° 1, qui va plus loin (jusqu’à 12 min), reste gardée');
+    await expect(card.locator('p[data-kept-partial]')).toHaveText('Rien de nouveau n’est gardé ; la transcription partielle n° 1 (jusqu’à 12 min) reste la dernière. Relancez la transcription pour obtenir le texte complet.');
+    await expect(card.locator('[data-transcript="2"]')).toHaveCount(0);
     await card.scrollIntoViewIfNeeded();
-    await shot(page, 'rd-4g-02-partielle-panne');
+    await shot(page, 'rd-4g-02-partielle-plus-courte');
 
-    // 3. Relance complète : la version 3 s'affiche, complète ; les deux partielles sont repliées, remplacées.
-    setStub({ passages: 10, delayMs: 20 });
+    // 3. Panne après cinq passages (15 min) : seconde partielle, qui remplace la première (repliée).
+    setStub({ passages: 10, delayMs: 50, stopAfter: 5, stop: 'crash' });
     await card.getByRole('button', { name: 'Transcrire', exact: true }).click();
+    const v2 = card.locator('[data-transcript="2"]');
+    await expect(v2.locator('[data-transcript-header]')).toContainText('Partielle (jusqu’à 15 min)', { timeout: 20_000 });
+    await expect(card.locator('[data-failure]')).toBeVisible();
+    await expect(card.locator('p[data-kept-partial]')).toContainText('transcription partielle n° 2 (jusqu’à 15 min)');
+    await expect(card.locator('[data-replaced-partials] > summary')).toHaveText('1 transcription partielle remplacée');
+    await card.scrollIntoViewIfNeeded();
+    await shot(page, 'rd-4g-03-partielle-panne');
+
+    // 4. Réunion tenue : « Préparer le compte rendu » dit la partielle et relance la transcription complète (relance 2).
+    const m = await api<{ meeting: { rev: number } }>(page, 'meetings.get', { meetingId });
+    await api(page, 'items.transition', { id: meetingId, rev: m.meeting.rev, to: 'tenue' });
+    const meeting = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
+    await expect(meeting.locator('[data-meeting-state="held"]')).toBeVisible();
+    await meeting.getByRole('tab', { name: 'Compte rendu' }).click();
+    const block = meeting.locator('[data-minutes-processing]');
+    await expect(block.locator('[data-step="transcription"]')).toContainText('Transcription : partielle (jusqu’à 15 min, version 2) : relancez la transcription pour obtenir le texte complet');
+    await block.scrollIntoViewIfNeeded();
+    await shot(page, 'rd-4g-04-compte-rendu-partielle');
+    setStub({ passages: 10, delayMs: 20 });
+    await block.getByRole('button', { name: 'Transcrire et préparer le brouillon' }).click();
+    await expect(block.locator('[data-step="transcription"]')).toContainText('Transcription : faite (version 3)', { timeout: 30_000 });
     const v3 = card.locator('[data-transcript="3"]');
     await expect(v3.locator('[data-transcript-text]')).toContainText('Passage 10 : Claire présente le point 10.', { timeout: 20_000 });
     await expect(v3.locator('[data-transcript-header]')).not.toContainText('Partielle');
@@ -120,14 +142,15 @@ test('transcription annulée puis coupée : partielles signalées, relance compl
     await expect(card.locator(':scope > .recordings-transcript')).toHaveAttribute('data-transcript', '3');
     const list = await api<{ transcripts: { version: number; partialUntilMs?: number | null; replacedBy?: number | null }[] }[]>(page, 'recordings.list', { meetingId });
     expect(list[0]!.transcripts.map((t) => [t.version, t.partialUntilMs ?? null, t.replacedBy ?? null])).toEqual([
-      [1, 720000, 3],
-      [2, 360000, 3],
+      [1, 720000, 2],
+      [2, 900000, 3],
       [3, null, null],
     ]);
     await replaced.evaluate((d) => d.setAttribute('open', ''));
+    await expect(replaced).toContainText('remplacée par la transcription partielle n° 2, qui va au moins aussi loin');
     await expect(replaced).toContainText('remplacée par la transcription complète n° 3');
     await card.scrollIntoViewIfNeeded();
-    await shot(page, 'rd-4g-03-complete');
+    await shot(page, 'rd-4g-05-complete');
     await app.close();
   } finally {
     for (const k of keys) {

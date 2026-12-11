@@ -45,9 +45,17 @@ describe('RD-4g relance 1 — étape « Transcrire »', () => {
   const t = (version: number, partialUntilMs: number | null, replacedBy: number | null = null) => ({ version, partialUntilMs, replacedBy }) as unknown as TranscriptSummary;
   it('phrase gardée : seulement pour une partielle créée depuis le lancement et non remplacée', () => {
     expect(keptPartialSentence([t(1, null)], 1)).toBeNull();
-    expect(keptPartialSentence([t(1, 12 * 60_000)], 1)).toBeNull();
+    expect(keptPartialSentence([t(1, null), t(2, 12 * 60_000, 3), t(3, null)], 3)).toBeNull();
     expect(keptPartialSentence([t(1, null), t(2, 6 * 60_000, 3)], 1)).toBeNull();
     expect(keptPartialSentence([t(1, null), t(2, 12 * 60_000)], 1)).toBe('Les passages reçus avant l’arrêt sont gardés comme transcription partielle n° 2 (jusqu’à 12 min). Relancez la transcription pour obtenir le texte complet.');
+  });
+  it('relance 2 : rien de nouveau gardé, une partielle plus ancienne reste la dernière : elle est nommée', () => {
+    const sentence = 'Rien de nouveau n’est gardé ; la transcription partielle n° 1 (jusqu’à 12 min) reste la dernière. Relancez la transcription pour obtenir le texte complet.';
+    expect(keptPartialSentence([t(1, 12 * 60_000)], 1)).toBe(sentence);
+    // Supprimée (conservation) : jamais nommée.
+    expect(keptPartialSentence([{ ...t(1, 12 * 60_000), deletedAt: '2026-12-10T00:00:00Z' } as TranscriptSummary], 1)).toBeNull();
+    // Correction à la main d'une partielle : la dernière version est la corrigée, encore partielle.
+    expect(keptPartialSentence([t(1, 12 * 60_000), t(2, 12 * 60_000)], 2)).toBe(sentence.replace('n° 1', 'n° 2'));
   });
   it('confirmation de l’annulation : les passages reçus sont gardés', () => {
     expect(text.CANCEL_CONFIRM.question).toBe('Annuler la transcription ? Les passages déjà reçus, s’il y en a, seront gardés comme transcription partielle.');
