@@ -78,7 +78,7 @@ async function glisserLeJalon(page: Page, jour = FERME): Promise<void> {
   await expect(dialog).toBeHidden();
 }
 
-/** Écart lu dans l'onglet « Références », puis dans le rapport du point préparé en communication. */
+/** Écart lu dans l'onglet « Références » (le rapport du point est lu par le parcours lui-même). */
 async function ecartsLus(page: Page, attendu: string): Promise<void> {
   await ouvrirProjet(page);
   await ongletProjet(page, 'Références');
@@ -150,7 +150,7 @@ test('S07-c : jalon proche posé sur le jour fermé : « Mon travail » le signa
   try {
     await fermerLeSite(page, ferme);
     await glisserLeJalon(page, ferme);
-    // Frise : le point du jalon dit sa date, sans « non travaillé » (une barre le dirait : écart constaté, classe b).
+    // Frise : le point du jalon dit sa date, sans « non travaillé » (une barre le dirait : écart constaté, classe b, question 2 de la note).
     const point = page.locator('.timeline-row[data-item-ref="J-1"] .timeline-bar.is-milestone');
     await expect(point).toHaveAttribute('aria-label', /^J-1 Livraison du fournisseur, jalon le [^,]+$/);
     // « Mon travail », « Jalons à surveiller » : la même date est signalée.

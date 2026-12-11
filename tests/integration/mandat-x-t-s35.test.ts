@@ -1,5 +1,5 @@
 /**
- * Mandat D-288, tranche x-t-essais (CH-379), situations S35-b et OUT-2 (reprise de connecteur) — application réelle, base
+ * Mandat D-288, tranche x-t-essais (CH-379), situation S35-b (reprise de connecteur) — application réelle, base
  * temporaire, connecteur simulé par un tableur d'échange local (aucun outil réel).
  *
  * 1. Coupure au milieu d'un « Appliquer » : les objets sont écrits dans la transaction, puis l'écriture du fichier échoue (fichier
