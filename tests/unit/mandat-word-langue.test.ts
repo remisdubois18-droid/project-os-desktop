@@ -5,6 +5,7 @@
  * - à l'enregistrement, la langue est réécrite sur chaque run (et sur la marque de paragraphe si elle y était) : rien n'est perdu ;
  *   un paragraphe réécrit sans changement de texte est identique à l'octet à celui que l'éditeur lit ;
  * - valeur reliée : la langue des propriétés du contrôle est gardée à part ; ligne vide : le texte saisi prend la langue de la marque ;
+ * - run vide avec langue : ne compte pas ; même langue aux attributs dans un autre ordre : une seule langue ;
  * - les attributs de la langue (`w:val`, `w:eastAsia`, `w:bidi`) sont gardés tels quels ;
  * - paragraphe à plusieurs langues : verrouillé, motif dit, gardé à l'octet (une réécriture ne saurait pas où va chaque langue) ;
  * - `w:lang` qui porte un contenu inattendu, ou une autre propriété (police) : toujours verrouillé ;
@@ -136,6 +137,26 @@ describe('Langue notée par Word : le paragraphe reste modifiable', () => {
     expect(out).toContain(cell('Design review', EN));
     // Ligne nouvelle : forme (et langues) de la dernière ligne.
     expect(out).toContain(`<w:tr>${cell('Build', EN)}${cell('Marie Martin', FR)}</w:tr>`);
+  });
+
+  it('run vide qui porte une langue (marque de Word sans texte) : ne compte pas, le paragraphe reste modifiable avec la langue du texte', () => {
+    const para = `<w:p>${run('Le périmètre', FR)}<w:r><w:rPr>${EN}</w:rPr></w:r>${run(' est validé.', FR)}</w:p>`;
+    expect(kinds(para)).toEqual(['text']);
+    expect(save(para, [{ kind: 'text', text: 'Le périmètre est validé.', from: 0 }])).toBe(`<w:p>${run('Le périmètre est validé.', FR)}</w:p>`);
+    // Seul run vide en anglais, texte sans langue : modifiable, sans langue.
+    const lone = `<w:p>${run('Scope')}<w:r><w:rPr>${EN}</w:rPr><w:t></w:t></w:r></w:p>`;
+    expect(kinds(lone)).toEqual(['text']);
+    expect(save(lone, [{ kind: 'text', text: 'Scope v2', from: 0 }])).toBe(`<w:p>${run('Scope v2')}</w:p>`);
+  });
+
+  it('même langue écrite avec ses attributs dans un autre ordre : une seule langue, celle du premier run réécrite', () => {
+    const a = '<w:lang w:val="en-US" w:eastAsia="zh-CN"/>';
+    const b = '<w:lang w:eastAsia="zh-CN" w:val="en-US"/>';
+    const para = `<w:p>${run('Project ', a)}${run('scope', b)}</w:p>`;
+    expect(kinds(para)).toEqual(['text']);
+    expect(save(para, [{ kind: 'text', text: 'Project scope v2', from: 0 }])).toBe(`<w:p>${run('Project scope v2', a)}</w:p>`);
+    // Une valeur différente reste une autre langue.
+    expect(kinds(`<w:p>${run('Project ', a)}${run('scope', '<w:lang w:eastAsia="ja-JP" w:val="en-US"/>')}</w:p>`)).toEqual(['locked: plusieurs langues dans le paragraphe']);
   });
 
   it('paragraphe ajouté dans Project OS : sans langue (celle du document)', () => {
