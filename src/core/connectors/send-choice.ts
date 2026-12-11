@@ -43,7 +43,7 @@ export function usableMailAccounts(accounts: readonly MailAccount[], projectId: 
  * si son serveur d'envoi demande un identifiant. Seule une messagerie d'envoi seul vers un relais ouvert à ce poste
  * (identifiant vide) s'en passe, comme l'envoi du service (`smtp.username ? secret : null`).
  */
-export function mailNeedsSecret(a: Pick<MailAccount, 'imap' | 'smtp'>): boolean {
+export function mailNeedsSecret(a: { imap: object | null; smtp: { username: string } | null }): boolean {
   return a.imap !== null || (a.smtp?.username ?? '') !== '';
 }
 
@@ -336,11 +336,15 @@ export interface MeetingSend {
 }
 
 /**
- * Version du compte rendu d'une pièce jointe, lue dans son nom : l'export simple nomme le fichier `CR-<référence>-v<n>.<ext>`
- * (`meetings.exportMinutes`). `null` si le nom ne suit pas cette forme.
+ * Version du compte rendu d'une pièce jointe, lue dans son nom : `CR-<référence>-v<n>.<ext>` (export simple, seul joint
+ * aujourd'hui) ou `CR-<référence>-v<n>-<modèle>-m<k>-<empreinte>.<ext>` (avec un modèle), noms fixés par
+ * `meetings.exportMinutes` (`minutes-export.ts`). Les traces ne gardent pas la version à part ; `null` si le nom ne suit
+ * pas cette forme.
  */
 export function minutesVersionOf(fileName: string | null | undefined): number | null {
-  const m = fileName ? /-v(\d+)\.[A-Za-z0-9]+$/.exec(fileName) : null;
+  // Export simple d'abord (version juste avant l'extension), puis le nom avec un modèle (version avant le nom du modèle ;
+  // limite : une référence qui contient elle-même `-v<n>-` serait mal lue sous cette forme).
+  const m = fileName ? (/^CR-.+-v(\d+)\.[A-Za-z0-9]+$/.exec(fileName) ?? /^CR-.+?-v(\d+)-.+-m\d+-[^-]+\.[A-Za-z0-9]+$/.exec(fileName)) : null;
   return m ? Number(m[1]) : null;
 }
 
