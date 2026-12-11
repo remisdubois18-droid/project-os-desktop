@@ -6,7 +6,9 @@
  *   une lecture impossible au moment d'« Appliquer » est inscrite à l'historique ; un rejeu ne crée aucun doublon ; aucun
  *   secret dans la cause.
  * - S36-b : deux fournisseurs simulés (export Redmine puis export OpenProject ; tableur d'un prestataire puis d'un autre) :
- *   rien n'est dupliqué ni perdu, la provenance dit le nouveau fournisseur pour ce qui vient de lui.
+ *   rien n'est dupliqué ni perdu, la provenance dit le nouveau fournisseur pour ce qui vient de lui. Pour deux sources
+ *   entrantes (connexions directes Redmine puis OpenProject), les éléments déjà repris sont rapprochés par leur titre au
+ *   premier échange de la nouvelle connexion (D-310 Q9) : essai `mandat-x-c-titre.test.ts`.
  */
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
