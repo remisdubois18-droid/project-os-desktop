@@ -172,6 +172,8 @@ function onDisplaysChanged(): void {
 function openPublicWindow(): void {
   if (publicWindow && !publicWindow.isDestroyed()) return;
   const ses = session.fromPartition('pos-public-screen');
+  // Aucun correcteur dans cette session : Chromium y téléchargerait ses dictionnaires chez Google (SEC-03).
+  ses.setSpellCheckerEnabled(false);
   ses.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
   ses.setPermissionCheckHandler(() => false);
   ses.setDevicePermissionHandler(() => false);

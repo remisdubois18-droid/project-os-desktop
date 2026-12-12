@@ -230,7 +230,7 @@ export function PeopleList() {
             {canEdit && (
               <form className="people-form" onSubmit={add} data-people="ajout">
                 <div>
-                  <label htmlFor="people-new-name">Personne sans compte à inscrire</label>
+                  <label htmlFor="people-new-name">Personne à inscrire</label>
                   <input id="people-new-name" value={name} maxLength={PERSON_NAME_MAX} onChange={(e) => setName(e.target.value)} disabled={busy} />
                 </div>
                 <Button type="submit" disabled={busy || !name.trim()}>

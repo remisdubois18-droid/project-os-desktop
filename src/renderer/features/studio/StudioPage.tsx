@@ -29,6 +29,7 @@ import { ArchivedDraftsSection, ArchiveVersionDialog, useCan } from './ArchiveDi
 import { ABANDON_CATALOG_LABEL, abandonCatalogName, abandonConfirm } from './mots-methodes';
 import { ORIGIN_LABELS, STATUS_LABELS, STATUS_TONES } from './labels';
 import './studio.css';
+import './studio-etroit.css';
 import { askConfirm } from '../../components/confirm-dialog';
 
 type Screen = { kind: 'catalog' } | { kind: 'view'; key: string; version: string } | { kind: 'edit'; key: string; version: string; tryOnOpen?: boolean };

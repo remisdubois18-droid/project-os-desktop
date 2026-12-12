@@ -92,6 +92,8 @@ export class ElectronExtensionHost implements ExtensionHost {
   private isolatedSession(): Promise<Session> {
     if (!this.sessionReady) {
       const ses = session.fromPartition(PARTITION, { cache: false });
+      // Aucun correcteur dans cette session : Chromium y téléchargerait ses dictionnaires chez Google (SEC-03).
+      ses.setSpellCheckerEnabled(false);
       this.ses = ses;
       // Seules passent la page d'amorçage (texte constant, URL `data:` exacte) et les URL `blob:` locales créées par elle
       // (le Worker) : aucune ne touche le réseau ni un fichier. Tout le reste est annulé et compté.

@@ -139,8 +139,8 @@ test('S33-a — au clavier seul depuis « Mon travail » : décisions, objet blo
   await expect(enregistrerDecision).toHaveAccessibleDescription(/date|Date/);
 
   // Annulation : une saisie quittée par Échap ; « Continuer la saisie » (focus par défaut) la garde, « Abandonner » ne l'écrit pas.
-  await clavier(page, ficheBudget.locator('#item-title'));
-  await page.keyboard.press('End');
+  // Le champ est atteint par Tab, puis Fin (Entrée y soumettrait la fiche, qui s'enregistrerait et se fermerait sans changement).
+  await clavier(page, ficheBudget.locator('#item-title'), 'End');
   await page.keyboard.type(' (révisé)');
   await expect(page.getByTestId('item-save-state')).toHaveText('Modifications non enregistrées');
   await page.keyboard.press('Escape');

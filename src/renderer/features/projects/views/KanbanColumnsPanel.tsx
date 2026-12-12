@@ -57,6 +57,9 @@ export function KanbanColumnsPanel(props: KanbanColumnsPanelProps) {
   return <ColumnsPanel {...props} columns={props.columns!} />;
 }
 
+/** Ordre et noms des colonnes : sert à savoir si un déplacement ou un renommage est arrivé à l’écran. */
+const columnOrder = (cols: readonly FreeColumn[]): string => [...cols].sort(compareFreeColumns).map((c) => `${c.id}:${c.rank}:${c.label}`).join('|');
+
 function ColumnsPanel({ projectId, columns, allColumns, onMove, placements = [], items, intakeId = null, onArchive, onClose }: KanbanColumnsPanelProps & { columns: readonly FreeColumn[] }) {
   const toast = useToast();
   const sorted = [...columns].sort(compareFreeColumns);
@@ -75,7 +78,9 @@ function ColumnsPanel({ projectId, columns, allColumns, onMove, placements = [],
       (el ?? document.querySelector<HTMLElement>('[data-col-row] [data-col-action]:not(:disabled)'))?.focus();
       setFocusBack(null);
     };
-    if (columns !== focusBack.from) {
+    // Comparer l'ordre, pas la référence : une relecture qui rend encore l'ordre d'avant (lancée avant l'écriture) ne
+    // doit pas consommer le retour du focus, qui irait sur la commande juste avant qu'elle se désactive.
+    if (columnOrder(columns) !== columnOrder(focusBack.from)) {
       focus();
       return;
     }

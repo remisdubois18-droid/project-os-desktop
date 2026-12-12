@@ -37,7 +37,7 @@ const COMPLET: GroupDef[] = [
   { key: 'principal', label: 'Travail', entries: [SHELL_KEYS.myWork, SHELL_KEYS.projects, 'portfolio'] },
   { key: 'reunions', label: 'Réunions', entries: [SHELL_KEYS.meetings, 'recordings'] },
   { key: 'documents', label: 'Documents', entries: ['documents', 'documents-formats'] },
-  { key: 'equipe', label: 'Équipe', entries: ['team-setup', 'access', 'workdays', 'sync', 'hosting'] },
+  { key: 'calendrier', label: 'Calendrier', entries: ['workdays'] },
   { key: 'reglages', label: 'Réglages', entries: ['studio', 'packs', 'extensions', 'connectors', 'providers', 'imports', 'backup', 'journal'] },
 ];
 
@@ -61,10 +61,6 @@ const PERSONNE_SEULE: GroupDef[] = [
       'disques-montes',
       'sharing',
       'workdays',
-      'team-setup',
-      'access',
-      'sync',
-      'hosting',
       'packs',
       'extensions',
       'connectors',
@@ -76,22 +72,9 @@ const PERSONNE_SEULE: GroupDef[] = [
   },
 ];
 
-/** Groupe « Équipe » du modèle Essentiel : seulement en espace d'équipe. */
-const ESSENTIEL_TEAM: GroupDef = { key: 'equipe', label: 'Équipe', entries: ['access'] };
-
 /** Disposition du menu d'un modèle fourni. */
-export function providedMenu(template: ProvidedTemplate, opts: { team: boolean }): MenuLayout {
-  const groups =
-    template === 'complet'
-      ? COMPLET
-      : template === 'personne-seule'
-        ? opts.team
-          ? // En équipe, « Membres et rôles » quitte « Plus » pour le groupe « Équipe » (une clé n'est jamais deux fois).
-            [...PERSONNE_SEULE.slice(0, -1), ESSENTIEL_TEAM, ...PERSONNE_SEULE.slice(-1).map((g) => ({ ...g, entries: g.entries.filter((k) => k !== 'access') }))]
-          : PERSONNE_SEULE
-        : opts.team
-          ? [...ESSENTIEL, ESSENTIEL_TEAM]
-          : ESSENTIEL;
+export function providedMenu(template: ProvidedTemplate): MenuLayout {
+  const groups = template === 'complet' ? COMPLET : template === 'personne-seule' ? PERSONNE_SEULE : ESSENTIEL;
   // Rubriques connues que le modèle ne range pas : retirées du menu, toujours dans « Toutes les rubriques ». Une rubrique
   // inconnue des modèles (module nouveau, extension) va dans « Autres rubriques », jamais retirée sans action.
   const placed = new Set(groups.flatMap((g) => g.entries));

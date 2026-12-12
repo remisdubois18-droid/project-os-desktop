@@ -184,7 +184,7 @@ export class UiService {
     const key = await this.writableKey();
     const docs: [string, UiDocument][] = [];
     if (from === 'personne-seule' || from === 'essentiel' || from === 'complet') {
-      docs.push(['menu', providedMenu(from, { team })], ['home', providedHome(from)]);
+      docs.push(['menu', providedMenu(from)], ['home', providedHome(from)]);
     } else if (from === 'local') {
       for (const row of this.s.db.all<PrefRow>("SELECT scope, data, rev, updated_at FROM ui_preferences WHERE account_key = 'local'")) {
         const doc = readDocument(row.scope, row.data);
@@ -231,7 +231,7 @@ export class UiService {
       rev: null,
       publishedBy: null,
       publishedAt: null,
-      menu: providedMenu(ref, { team }),
+      menu: providedMenu(ref),
       home: providedHome(ref),
     }));
     const teamTemplates = this.s.db

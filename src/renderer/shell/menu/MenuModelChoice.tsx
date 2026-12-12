@@ -39,7 +39,7 @@ export function modelCandidates(templates: UiTemplate[] | null, team: boolean): 
   if (!templates || templates.length === 0) {
     return (PROVIDED_ORDER as ('personne-seule' | 'essentiel' | 'complet')[])
       .filter((ref) => !team || ref !== 'personne-seule')
-      .map((ref) => ({ ref, name: PROVIDED_NAMES[ref]!, kind: 'provided', menu: providedMenu(ref, { team }) }));
+      .map((ref) => ({ ref, name: PROVIDED_NAMES[ref]!, kind: 'provided', menu: providedMenu(ref) }));
   }
   const order = (t: UiTemplate) => (t.kind === 'provided' ? PROVIDED_ORDER.indexOf(t.ref) : PROVIDED_ORDER.length);
   return templates
