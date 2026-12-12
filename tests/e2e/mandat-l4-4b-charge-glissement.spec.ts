@@ -4,8 +4,7 @@
  * de chaque personne après le glissement : Claire passe de 4 j à 6 j la semaine du 27 octobre 2031 (▲ surcharge, capacité 5 j), avec la semaine en
  * cours et les périodes en surcharge, avant et après. Rien n'est écrit : à la fermeture, éléments, dépendances et charge partagée sont inchangés.
  *
- * Panne (accès limité, équipe simulée, D-291 Q25) : un compte qui ne lit, à « École Ferry », que les « Baies » refait la même simulation ; la charge
- * après glissement ne lui est pas rendue (filtre d'accès) et la fenêtre le dit, sans nommer le Câblage qu'il ne lit pas.
+ * (Le cas de panne du compte d'équipe à lecture partielle a été retiré avec le travail en équipe, D-313.)
  *
  * Données fictives, dates fixes d'octobre 2031 (13, 20, 27 : lundis ; aucun jour férié), loin devant le jour de l'essai.
  */
@@ -13,7 +12,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
-import { isoToday, launch, sandbox, sansCodeSurCePoste, shot } from './app';
+import { isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
@@ -109,39 +108,5 @@ test('charge après glissement : la Fibre glisse de 2 jours de travail, Claire p
   await expect(dialog).toHaveCount(0);
   expect(await snapshot()).toBe(before);
 
-  // Panne : lecteur partiel (équipe simulée) — il ne lit à Ferry que les Baies ; la charge après glissement ne lui est pas rendue, c'est dit.
-  const WS = { kind: 'workspace' } as const;
-  const group = (g: string) => ({ grant: { kind: 'group', group: g, nature: 'read' }, scope: WS });
-  const onFerry = (method: string) => ({ grant: { kind: 'capability', method }, scope: { kind: 'project', projectId: ferry.id } });
-  const owner = await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true });
-  await sansCodeSurCePoste(page);
-  const basile = await api<{ id: string }>(page, 'access.createAccount', { name: 'Basile' });
-  const role = await api<{ id: string }>(page, 'access.createRole', {
-    name: 'Lecture partielle',
-    permissions: [
-      group('projects'),
-      group('portfolio'),
-      group('finance'),
-      { grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'project', projectId: reseau.id } },
-      onFerry('items.list'),
-      onFerry('links.list'),
-      { grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'object', objectId: baies.id } },
-    ],
-  });
-  await api(page, 'access.assign', { accountId: basile.id, roleId: role.id, scope: WS });
-  await api(page, 'access.selectAccount', { accountId: basile.id });
-  await expect(page.getByTestId('current-account')).toContainText('Basile');
-  const partial = await openAndSimulate();
-  const hidden = partial.locator('[data-slip="charge-apres"] [data-slip-after="j"]');
-  await expect(hidden).toHaveAttribute('data-slip-after-state', 'hidden');
-  await expect(hidden.locator('p')).toHaveText('Charge après glissement (j) : non rendue pour votre compte, qui ne lit pas la charge partagée ou pas tous les éléments des projets concernés.');
-  await expect(partial.locator('[data-scenario="comparaison"]')).toHaveCount(0);
-  await expect(partial).not.toContainText('Câblage');
-  await hidden.scrollIntoViewIfNeeded();
-  await shot(page, 'mandat-l4-4b-02-lecteur-partiel', { hideNotifications: true });
-  await page.keyboard.press('Escape');
-  await api(page, 'access.selectAccount', { accountId: owner.currentAccount.id });
-  await expect(page.getByTestId('current-account')).toContainText('Camille');
-  expect(await snapshot()).toBe(before);
   await app.close();
 });

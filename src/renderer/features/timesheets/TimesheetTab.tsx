@@ -21,7 +21,7 @@ import { formatAmount } from '../../../core/finance/format';
 import { workloadDaysResolver } from '../../../core/finance/workload';
 import { personResolver } from '../../../core/people';
 import { NOTE_NEEDS_TIME, NOTE_ONE_LINE, NOTE_READERS, nonWorkedText, notReviewedText, type ReviewMode, type ReviewPeriod, otherUnitEstimatesText, otherUnitText, remainingSourceText, TIME_DAY_MAX, TIME_DAY_MIN } from '../../../core/timesheets';
-import { accountOfStatus, call, callFor, toApiError, type AccountPin, type ApiError } from '../../api/client';
+import { call, callFor, toApiError, type AccountPin, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { loadCalendarsFor } from '../../api/workcal';
 import { permissionFor } from '../../components/permissions';
@@ -637,10 +637,10 @@ export function TimesheetTab({ ctx }: { ctx: ProjectContext }) {
   /** Personne affichée ; `undefined` : celle du compte. */
   const [personId, setPersonId] = useState<string | undefined>(undefined);
   const ids = useId();
-  const concerns = (n: ChangeNotice[]) => n.some((x) => x.projectId === projectId || x.action.startsWith('workcal.') || x.entityKind.startsWith('workcal') || x.entityKind.startsWith('access_') || x.entityKind === 'workspace');
+  const concerns = (n: ChangeNotice[]) => n.some((x) => x.projectId === projectId || x.action.startsWith('workcal.') || x.entityKind.startsWith('workcal') || x.entityKind === 'workspace');
   const q = useQuery<Loaded>(
     async () => {
-      const account = accountOfStatus(await call('access.status'));
+      const account: AccountPin = undefined;
       const week = await callFor(account, 'timesheets.week', { projectId, weekOf, ...(personId ? { personId } : {}) });
       const summary = await callFor(account, 'timesheets.summary', { projectId });
       // Jours de travail : lecture toujours permise, réduite par le service pour un compte limité ; illisibles : rien n'est signalé.

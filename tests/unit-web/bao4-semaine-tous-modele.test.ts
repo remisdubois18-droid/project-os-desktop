@@ -201,7 +201,7 @@ describe('BAO-4 étape 3 : chargement de la semaine tous projets', () => {
     expect(count('workcal.get')).toBe(1);
     expect(noyau.calls.filter(([m]) => m === 'projects.list')).toEqual([['projects.list', { status: ['active'] }]]);
     expect(noyau.calls.filter(([m]) => m === 'timesheets.week').map(([, p]) => p)).toEqual(['a', 'b', 'c'].map((projectId) => ({ projectId, weekOf: MON })));
-    expect([...new Set(noyau.calls.map(([m]) => m))].sort()).toEqual(['access.status', 'projects.list', 'timesheets.week', 'workcal.get']);
+    expect([...new Set(noyau.calls.map(([m]) => m))].sort()).toEqual(['projects.list', 'timesheets.week', 'workcal.get']);
     expect(data.self).toEqual(ME);
     expect(data.days).toEqual(DAYS);
   });
@@ -223,25 +223,6 @@ describe('BAO-4 étape 3 : chargement de la semaine tous projets', () => {
     const text = JSON.stringify(data);
     for (const hidden of ['perdu', 'casse', 'rendu', 'Erreur interne']) expect(text, hidden).not.toContain(hidden);
     expect(unitTotalsText(unitTotals(data.projects, new Map()))).toBe('1 j');
-  });
-
-  it('équipe : saisie offerte seulement avec le droit acquis sans condition dans le projet (`partial` = non) ; lecture seule avec sa raison', async () => {
-    backend({
-      team: true,
-      projects: [project('oui'), project('partiel'), project('non')],
-      weeks: { oui: week('oui', 'j', [row('x')], { team: true }), partiel: week('partiel', 'j', [row('y')], { team: true }), non: week('non', 'j', [row('z')], { team: true }) },
-      capabilities: { espace: 'denied', oui: 'granted', partiel: 'partial', non: 'denied' },
-    });
-    const data = await loadWeekAll(MON);
-    expect(data.projects.map((p) => [p.projectId, p.access.editable, p.access.reason])).toEqual([
-      ['non', false, READ_ONLY_ACCOUNT],
-      ['oui', true, null],
-      ['partiel', false, READ_ONLY_ACCOUNT],
-    ]);
-    expect(data.team).toBe(true);
-    expect(count('workcal.get')).toBe(1);
-    // Aucune écriture « pour voir », aucune lecture hors de la liste de la fiche.
-    expect([...new Set(noyau.calls.map(([m]) => m))].sort()).toEqual(['access.myPermissions', 'access.status', 'projects.list', 'timesheets.week', 'workcal.get']);
   });
 
   it('ordre de lecture stable : les projets sont rangés par nom, quel que soit l’ordre de `projects.list`', async () => {

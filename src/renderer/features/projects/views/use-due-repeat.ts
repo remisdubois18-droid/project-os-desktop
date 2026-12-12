@@ -10,8 +10,7 @@ import type { AutomationState, RunRecord } from '../../../../core/contracts/api/
 import type { MethodDefinition } from '../../../../core/contracts/method';
 import { toIsoDate } from '../../../../core/domain/dates';
 import type { Item } from '../../../../core/contracts/entities';
-import { accountOfStatus, call, callFor, toApiError, type AccountPin } from '../../../api/client';
-import { capabilitiesFor } from '../../../components/permissions';
+import { call, callFor, toApiError, type AccountPin } from '../../../api/client';
 import { subscribeCardEvents } from './automation-events';
 import { runDueRepeat, undoDueRun, type DueCall, type DueRights } from './automation-due';
 import { readButtonContext, LENT_REASON, type RunRights } from './automation-run';
@@ -35,14 +34,10 @@ interface Rights {
 
 /** Droits lus **sans trace** (un seul `access.status`, un seul `access.myPermissions`) ; « selon l'élément » compte pour « non » : jamais appliqué à moitié. */
 export async function readDueRights(projectId: string): Promise<Rights> {
-  const status = await call('access.status');
-  const account = accountOfStatus(status);
-  const decisions = status.team ? await capabilitiesFor(account, projectId) : [];
-  const ok = (m: string): boolean => {
-    if (!status.team) return true;
-    const d = decisions.find((c) => c.method === m)?.decision;
-    return d === 'always' || d === 'granted';
-  };
+  // V1 individuelle (D-313) : tout est permis sur ce poste.
+  void projectId;
+  const account: AccountPin = undefined;
+  const ok = (_m: string): boolean => true;
   const press = ok('automation.beginRun') && ok('automation.finishRun') && ok('automation.markUndone');
   const archive = ok('board.archiveCards');
   const create = ok('items.create') && ok('board.placeCard');

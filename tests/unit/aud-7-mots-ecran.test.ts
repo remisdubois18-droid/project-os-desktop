@@ -33,12 +33,11 @@ function offenders(rels: string[]): string[] {
 }
 
 describe('AUD-7 : pas de « (s) » à l’écran', () => {
-  it('interface : synchronisation, panneau de synchronisation des connecteurs, enregistrements', () => {
-    expect(offenders(['src/renderer/features/sync', 'src/renderer/features/connectors/SyncPanel.tsx', 'src/renderer/features/recordings'])).toEqual([]);
+  it('interface : panneau de synchronisation des connecteurs, enregistrements', () => {
+    expect(offenders(['src/renderer/features/connectors/SyncPanel.tsx', 'src/renderer/features/recordings'])).toEqual([]);
   });
-  it('messages du service : cycle de synchronisation, réalignement, enregistrements (journal, bilans)', () => {
-    // V2-7 : le point (`src/backend/sync-server`, messages de conflit, de refus et sorties d'erreur) y est aussi ; l'écran reconnaît encore l'ancienne forme « modifié(s) » des conflits déjà gardés.
-    expect(offenders(['src/backend/modules/sync', 'src/backend/sync-server', 'src/backend/modules/recordings', 'src/core/sync', 'src/core/recordings'])).toEqual([]);
+  it('messages du service : enregistrements (journal, bilans)', () => {
+    expect(offenders(['src/backend/modules/recordings', 'src/core/sync', 'src/core/recordings'])).toEqual([]);
   });
   it('le détecteur voit un mot suivi de « (s) » et ignore un appel de fonction', () => {
     expect(WORD_S.test('{n} fichier(s) joint(s)')).toBe(true);
@@ -46,39 +45,5 @@ describe('AUD-7 : pas de « (s) » à l’écran', () => {
     expect(WORD_S.test('x.map(s)')).toBe(false);
     expect(WORD_S.test('for (const s of rs) push(s);')).toBe(false);
     expect(WORD_S.test('`${fmt(s)} s`')).toBe(false);
-  });
-});
-
-describe('AUD-7 : note « Limites » de la page Synchronisation, vraie', () => {
-  const page = readFileSync(join(ROOT, 'src/renderer/features/sync/SyncPage.tsx'), 'utf8');
-  it('ne dit plus que les réunions ne sont pas synchronisées ni que seuls le noyau et les droits le sont', () => {
-    expect(page).not.toMatch(/réunions elles-mêmes ne sont pas/);
-    expect(page).not.toMatch(/seuls le noyau et les comptes et droits/);
-  });
-  it('dit ce qui est synchronisé et ce qui reste propre au poste', () => {
-    expect(page).toMatch(/réunions, documents et pièces jointes/);
-    expect(page).toMatch(/l’audio[^;]*restent\s+sur le poste qui a enregistré tant qu’ils\s+ne sont pas partagés/);
-  });
-});
-
-describe('AUD-7 : apostrophe typographique dans les phrases vues (messages entre guillemets doubles ou accents graves)', () => {
-  const STRAIGHT = /"[^"]*[A-Za-zàâçéèêëîïôûùüœ]'[A-Za-zàâçéèêëîïôûùüœ][^"]*"|`[^`]*[A-Za-zàâçéèêëîïôûùüœ]'[A-Za-zàâçéèêëîïôûùüœ][^`]*`/;
-  function straight(rels: string[]): string[] {
-    const out: string[] = [];
-    for (const rel of rels.flatMap(sources)) {
-      readFileSync(join(ROOT, rel), 'utf8').split('\n').forEach((line, i) => {
-        const t = line.trim();
-        if (t.startsWith('//') || t.startsWith('*') || t.startsWith('/*')) return;
-        if (STRAIGHT.test(line) && /[ée]|à/.test(line)) out.push(`${rel}:${i + 1}: ${t.slice(0, 110)}`);
-      });
-    }
-    return out;
-  }
-  it('service de synchronisation et réalignement : phrases en apostrophe ’', () => {
-    expect(straight(['src/backend/modules/sync/service.ts', 'src/backend/modules/sync/station.ts', 'src/backend/modules/sync/realign.ts'])).toEqual([]);
-  });
-  it('le détecteur voit une apostrophe droite dans une phrase', () => {
-    expect(STRAIGHT.test("x(`l'espace reste`)")).toBe(true);
-    expect(STRAIGHT.test('x(`l’espace reste`)')).toBe(false);
   });
 });

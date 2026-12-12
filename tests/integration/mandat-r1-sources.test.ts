@@ -16,7 +16,6 @@ import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
-import { RecordingShareService } from '../../src/backend/modules/recordings/shares';
 import type { AccessPermission } from '../../src/core/contracts/api/access';
 import { PosError } from '../../src/core/contracts/errors';
 import { DEFAULT_REPLY, DEFAULT_TRANSCRIPT, startSimulatedAssistantServer, type SimulatedAssistantServer } from '../helpers/simulated/assistant-server';
@@ -182,7 +181,7 @@ describe('RD-1e — import d’une transcription fournie par un tiers', () => {
     expect(faits).toContain('2. Budget\n   Texte parlé :\n      Paul Durand : Le budget révisé est prêt. Je l’enverrai avant vendredi.');
   });
 
-  it('aucun son : refus sur les quatre chemins du son et sur le partage du son', async () => {
+  it('aucun son : refus sur les quatre chemins du son', async () => {
     await granted();
     const rec = await importVtt();
     const e = await engine();
@@ -192,8 +191,6 @@ describe('RD-1e — import d’une transcription fournie par un tiers', () => {
     // Remise : un jeton non valable reçoit d'abord le refus commun (rien n'est appris de plus) ; aucun jeton ne peut exister ici.
     await expect(call('recordings.redeemSendConsent', { recordingId: rec.id, configId: e.id, consentToken: 'x'.repeat(32) })).rejects.toMatchObject({ code: 'VALIDATION', details: { cause: 'accord d’envoi non valable' } });
     expect(audios()).toBe(0);
-    // Chemin public du partage (relance 1) : l'aperçu du partage du son le refuse avec la même phrase.
-    await expect(call('recordingShares.preview', { recordingId: rec.id, kind: 'audio' })).rejects.toMatchObject({ code: 'VALIDATION', message: NO_SOUND });
     // Garde « sans son » de la remise atteinte avec un jeton valable (accord d'envoi écrit en base : l'API n'en émet jamais pour une telle source).
     const token = 'jeton-fictif-r1-sources-0123456789';
     const s = app.requireSession();
@@ -203,8 +200,6 @@ describe('RD-1e — import d’une transcription fournie par un tiers', () => {
       meetingId, projectId, rec.id, e.id, createHash('sha256').update(`${s.actor.id}\u0000${token}`).digest('hex'), new Date(now.getTime() + 600_000).toISOString(), now.toISOString(),
     );
     await expect(call('recordings.redeemSendConsent', { recordingId: rec.id, configId: e.id, consentToken: token })).rejects.toMatchObject({ code: 'VALIDATION', message: NO_SOUND, details: { cause: 'source sans son' } });
-    const shares = new RecordingShareService(app.requireSession(), call as never) as unknown as { audioEnvelopeOf(r: unknown): Promise<Uint8Array>; localRecording(id: string): unknown };
-    await expect(shares.audioEnvelopeOf(shares.localRecording(rec.id))).rejects.toMatchObject({ message: NO_SOUND });
   });
 
   it('conservation : « Audio » jamais candidate (aucune purge en attente) ; « Transcriptions » effacée', async () => {
@@ -408,42 +403,6 @@ describe('RD-4d — son non gardé après la transcription', () => {
     expect(JSON.parse(ev.data).summary).toBe('Son gardé : aucun propos reconnu');
   });
 
-  it('partage du son publié pendant la transcription : le son est gardé, et le Journal le dit', async () => {
-    const { rec, send } = await imported();
-    afterTranscribe = async () => {
-      afterTranscribe = null;
-      db().run(
-        `INSERT INTO recording_shares (id, project_id, kind, author_account_id, sha256, size, state, state_at, state_by_account_id, recording_id, version, covering_scope, authorization_ref, created_at)
-         VALUES ('partage-2', ?, 'audio', 'compte', ?, 10, 'active', ?, 'compte', ?, 1, 'project', 'auto', ?)`,
-        projectId, rec.sha256, now.toISOString(), rec.id, now.toISOString(),
-      );
-    };
-    const t = await call('recordings.transcribe', { ...send, dropAudio: true });
-    expect(t.text).toContain('Bonjour à tous.');
-    expect(existsSync(audioFile(rec))).toBe(true);
-    expect((await app.call('recordings.list', { meetingId }))[0]!.audioDeletedAt).toBeNull();
-    expect(db().get("SELECT 1 AS x FROM events WHERE entity_kind = 'recording' AND action = 'audio_kept' AND entity_id = ?", rec.id)).toBeTruthy();
-  });
-
-  it('refusé avant l’envoi si le son de l’enregistrement est partagé', async () => {
-    const { rec, send } = await imported();
-    db().run(
-      `INSERT INTO recording_shares (id, project_id, kind, author_account_id, sha256, size, state, state_at, state_by_account_id, recording_id, version, covering_scope, authorization_ref, created_at)
-       VALUES ('partage-1', ?, 'audio', 'compte', ?, 10, 'active', ?, 'compte', ?, 1, 'project', 'auto', ?)`,
-      projectId,
-      rec.sha256,
-      now.toISOString(),
-      rec.id,
-      now.toISOString(),
-    );
-    const before = audios();
-    await expect(call('recordings.transcribe', { ...send, dropAudio: true })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/partagé/) });
-    expect(audios()).toBe(before);
-    expect(existsSync(audioFile(rec))).toBe(true);
-    // Sans la case, la transcription reste possible.
-    await expect(call('recordings.transcribe', send)).resolves.toBeTruthy();
-  });
-
   it('projet clôturé : refus (code et message exacts), rien n’est envoyé', async () => {
     const { rec, send } = await imported();
     const p = await app.call('projects.get', { id: projectId });
@@ -459,21 +418,5 @@ describe('RD-4d — son non gardé après la transcription', () => {
     for (const e of [closed, closedImport]) expect(e).toMatchObject({ code: CLOSED.code, message: CLOSED.message });
     expect(audios()).toBe(before);
     expect(existsSync(audioFile(rec))).toBe(true);
-  });
-});
-
-describe('Espace d’équipe simulé', () => {
-  it('un compte sans droit d’écriture sur les enregistrements ne peut pas importer une transcription', async () => {
-    await granted();
-    const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
-    const reader = await app.call('access.createAccount', { name: 'Paul Durand' });
-    const READS: AccessPermission = { grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'workspace' } };
-    const role = await app.call('access.createRole', { name: 'Lecture seule', permissions: [READS] });
-    await app.call('access.assign', { accountId: reader.id, roleId: role.id, scope: { kind: 'project', projectId } });
-    await app.call('access.selectAccount', { accountId: reader.id });
-    await expect(importVtt()).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    expect(db().all('SELECT id FROM recordings')).toEqual([]);
-    await app.call('access.selectAccount', { accountId: owner.id });
-    await expect(importVtt()).resolves.toMatchObject({ source: 'transcript' });
   });
 });

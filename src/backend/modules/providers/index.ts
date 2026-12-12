@@ -76,11 +76,8 @@ export const providersModule: BackendModule = {
     const dataClasses = () => dataClassStore(ctx.requireSession());
     const fills = () => fillService(ctx.requireSession(), ask(), call);
     const formulas = () => formulaService(ctx.requireSession(), ask(), call);
-    /** Compte qui règle (mode équipe : le compte choisi) et état de l'équipe, lus par le dispatcher. */
-    const accessStatus = async () => {
-      const status = (await call('access.status', undefined as never)) as { team: boolean; currentAccount: { id: string } | null };
-      return { team: status.team, accountId: status.currentAccount?.id ?? null };
-    };
+    /** Compte qui règle et état de l'équipe : poste seul en V1 (D-312). */
+    const accessStatus = async () => ({ team: false, accountId: null });
     /** État montré : les connexions ne sont lues que si le compte y a droit (sinon aucun accord n'est listé). */
     const dataClassesState = async () => {
       const { team } = await accessStatus();

@@ -4,6 +4,7 @@
  * forgée est refusée en entier ; un compte qui ne lit pas la carte ne reçoit ni l'événement du commentaire, ni son texte, ni son
  * résumé, que le filtre soit actif ou non ; les liens entrants n'apparaissent pas avec `kinds: ['comment']` et restent inchangés
  * sans `kinds` ; tout genre écrit par le code est accepté. La forme du résultat ne change pas.
+ * (Les essais du mode équipe — comptes, rôles, droits, postes, point — ont été retirés avec le mode équipe, D-313.)
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -105,32 +106,6 @@ describe('kinds : entrée forgée refusée en entier', () => {
 });
 
 describe('kinds : droits', () => {
-  it('un compte qui ne lit pas la carte ne reçoit ni l’événement, ni le texte, ni le résumé du commentaire, filtre actif ou non', async () => {
-    const { app, alpha, a1, a2 } = await setup();
-    await app.call('access.enableTeam', { confirm: true, accountName: 'Camille' });
-    const owner = (await app.call('access.status')).currentAccount!;
-    await app.call('comment.add', { itemId: a1.id, text: 'Secret de a1' });
-    await app.call('comment.add', { itemId: a2.id, text: 'Secret de a2' });
-    const acc = await app.call('access.createAccount', { name: 'Historien' });
-    const role = await app.call('access.createRole', {
-      name: 'Historien',
-      permissions: [
-        { grant: { kind: 'capability', method: 'history.list' }, scope: { kind: 'project', projectId: alpha.id } },
-        { grant: { kind: 'capability', method: 'items.get' }, scope: { kind: 'object', objectId: a1.id } },
-      ],
-    });
-    await app.call('access.assign', { accountId: acc.id, roleId: role.id, scope: { kind: 'workspace' } });
-    await app.call('access.selectAccount', { accountId: acc.id });
-    for (const params of [{ projectId: alpha.id, limit: 300 }, { projectId: alpha.id, limit: 300, kinds: ['comment'] }]) {
-      const seen = await app.call('history.list', params as never);
-      const text = JSON.stringify(seen);
-      expect(text).not.toContain('Secret de a2');
-      expect(text).not.toContain(a2.ref);
-      expect(seen.filter((e) => e.entityKind === 'comment').every((e) => e.entityId === a1.id)).toBe(true);
-    }
-    await app.call('access.selectAccount', { accountId: owner.id });
-  });
-
   it('compte qui lit tout le projet : page pleine = il en reste, page courte = fin exacte (la borne s’applique à ses événements)', async () => {
     const { app, alpha, a1 } = await setup();
     for (let i = 0; i < 4; i++) await app.call('comment.add', { itemId: a1.id, text: `Mot ${i}` });

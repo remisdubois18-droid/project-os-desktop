@@ -13,15 +13,13 @@
  * l'interface et React sont chargés à l'exécution seulement (`import()` d'un nom non littéral) : ils sont typés par
  * `tsconfig.web.json` (DOM) ; les types de React dans la configuration des essais d'intégration fausseraient le typage
  * des essais e2e.
+ * (Les essais du mode équipe — comptes, rôles, droits, postes, point — ont été retirés avec le mode équipe, D-313.)
  */
 import { join } from 'node:path';
 import type { Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NO_HOST_STATUS, registerExtensionHost } from '../../src/backend/modules/extensions/host-port';
 import { runScheduledTick } from '../../src/backend/modules/extensions/scheduler';
-import { openPointWorkspace, PointAuthority } from '../../src/backend/sync-server/authority';
-import { createSyncServer } from '../../src/backend/sync-server/server';
 import type { AccessScope } from '../../src/core/contracts/api/access';
 import { CODE_EXTENSIONS_DISABLED_PLATFORMS, CODE_EXTENSIONS_SUPPORTED_PLATFORMS, codeExtensionsDisabledMessage, codePlatformRefusal } from '../../src/core/extensions';
 import { platformStatus } from '../../src/main/extension-host/probe';
@@ -228,48 +226,6 @@ describe.each(['win32', 'darwin'] as const)('SEC-2d — extensions à code sous 
     }
     expect((await s.app.call('extensions.list')).map((e) => e.id)).not.toContain('exemple.mixte');
     expect((await s.app.call('methods.list', { includeDrafts: true })).some((m) => m.key === EXT_METHOD_KEY)).toBe(false);
-  });
-
-  it('7. réception par synchronisation : extension visible, exécution, accord et réactivation refusés clairement', async () => {
-    env = testEnv();
-    const root = env.root;
-    const BOOT = 'jeton-d-amorcage-du-point-0123456789-abcdef';
-    const station = (name: string, platform: string) => {
-      const a = env!.makeApp({ settingsDir: join(root, `reglages-${name}`), defaultWorkspacesDir: join(root, 'espaces'), defaultUserName: name, platform });
-      const h = new FakeHost();
-      h.isolation = statusFor(platform);
-      registerExtensionHost(a, h);
-      return { app: a, host: h };
-    };
-    const A = station('Camille', 'linux');
-    await A.app.call('workspace.create', { directory: join(root, 'espaces', 'A'), name: 'Équipe' });
-    const projectId = (await A.app.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' })).id;
-    const path = buildCodeExtension(join(root, 'lecture.posext'), 'return 1;', { permissions: ['data.read', 'ui.panel'] });
-    const i = await A.app.call('extensions.inspect', { path });
-    await A.app.call('extensions.install', { path, checksum: i.checksum, acceptUnsigned: true, grants: [READ, PANEL] });
-    const camilleId = (await A.app.call('access.enableTeam', { confirm: true })).currentAccount!.id;
-    const archive = join(root, 'etat-initial.zip');
-    await A.app.call('backup.create', { destination: archive });
-    const P = station('Point', 'linux');
-    await openPointWorkspace(P.app, join(root, 'point'), archive);
-    const server = createSyncServer({ token: BOOT, host: '127.0.0.1', authority: new PointAuthority(P.app, join(root, 'point')) });
-    servers.push(server);
-    await new Promise<void>((r) => server.listen(0, '127.0.0.1', () => r()));
-    const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-    await A.app.call('sync.configure', { url, profile: 'poste' });
-
-    const B = station('Poste-B', plat);
-    await B.app.call('sync.join', { url, profile: 'poste', token: (await A.app.call('sync.issueAccountToken', { accountId: camilleId, bootstrapToken: BOOT })).token, directory: join(root, 'espaces', 'B') });
-    await B.app.call('access.selectAccount', { accountId: camilleId });
-    // Reçue et visible, état commun à l'équipe inchangé (« active » sur les postes Linux).
-    const got = await B.app.call('extensions.get', { id: ID });
-    expect(got.kind).toBe('code');
-    expect((await B.app.call('extensions.list')).map((e) => e.id)).toContain(ID);
-    expectClair(await refus(B.app.call('extensions.run', { id: ID, input: { projectId } })), plat, 'poste reçu : extensions.run');
-    expectClair(await refus(B.app.call('extensions.grant', { id: ID, grant: READ })), plat, 'poste reçu : extensions.grant');
-    await B.app.call('extensions.disable', { id: ID, reason: 'essai' });
-    expectClair(await refus(B.app.call('extensions.enable', { id: ID })), plat, 'poste reçu : extensions.enable');
-    expect(B.host.requests).toHaveLength(0);
   });
 
   it('8. panneaux : panneau proposé avec le refus d’emblée (`lastIssue`), sans exécution ; action refusée, rien confié à l’hôte', async () => {

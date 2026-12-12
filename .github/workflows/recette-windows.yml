@@ -368,9 +368,6 @@ jobs:
             # retrait) l'est, jamais une conversion réelle.
             'tests/integration/documents-readonly-real.test.ts', 'tests/integration/documents-readonly-cleanup.test.ts',
             'tests/integration/backup-restore-lecture-seule.test.ts', 'tests/integration/content-store-temporaires-lecture-seule.test.ts',
-            'tests/unit/station-rm-lecture-seule-reel.test.ts', 'tests/unit/station-rm-lecture-seule.test.ts', 'tests/integration/sync-station-lecture-seule.test.ts',
-            # B3 : état réduit du point (copie de préparation aux contenus en 0o400), retrait réel contrôlé.
-            'tests/integration/sync-point-etat-lecture-seule.test.ts',
             # D229-COPIES-SANS-LIEN : retraits qui ne suivent pas un lien (removeQuietly des documents et des imports, retrait
             # d'une jonction par removeTreeSync, makeWritable) sous le Node d'Electron, dont rmSync passe par la libc++.
             'tests/integration/d229-copies-sans-lien-revue.test.ts', 'tests/integration/d229-copies-sans-lien-r2.test.ts',

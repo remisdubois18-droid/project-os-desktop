@@ -3,18 +3,13 @@
  * « La personne et le responsable (Recommandé) »).
  * - Règles de saisie (m10) : absente = inchangée, `null` = retirée, rognée, vide = aucune ; une note sans temps est refusée avec une phrase ;
  *   retirer le temps retire la note ; contrôle `CHECK` de la migration ;
- * - lecteurs : la personne et qui tient `timesheets.setFor` ; ni une Contributrice qui lit le projet, ni une Observatrice, ni le tableau ;
  * - Journal : « une ligne par saisie », sans jour, sans quantité **et sans note** ; aucune lecture de l'écran n'inscrit un refus ;
- * - export anonymisé : la note est retirée (`null`), même si elle cite un nom inconnu de l'espace (R-b1) ;
  * - fusion de deux personnes : notes du même jour jointes par « ; ».
  * Dates écrites en dur (semaine du lundi 16 novembre 2026) : aucune règle ne dépend du jour courant ici.
  */
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import { ACCESS_PRESETS } from '../../src/core/access';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import { NOTE_NEEDS_TIME, TIMESHEETS_PEOPLE_SERVICE, type TimesheetsPeoplePort } from '../../src/core/timesheets';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -135,84 +130,4 @@ describe('R-b : règles de saisie de la note (m10)', () => {
     expect(onItem[1]!.note!.startsWith(`${'y'.repeat(400)} ; x`)).toBe(true);
     expect(rows.find((r) => r.item_id === second.id)).toMatchObject({ quantity: 1, note: 'déplacée' });
   });
-});
-
-/** Espace d'équipe : Marc (Administrateur), Paul (Responsable de projet), Claire et Nina (Contributrices), Olga (Observatrice). */
-async function team() {
-  env = testEnv();
-  const a: BackendApp = env.makeApp();
-  await a.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'Équipe' });
-  await a.call('methods.importDefinition', { definition: pilotageSimpleMethod() });
-  const alpha = (await a.call('projects.create', { name: 'Alpha', methodKey: 'exemple.simple_pilotage' })).id;
-  const item = await a.call('items.create', { projectId: alpha, typeKey: 'action', title: 'Migration', fields: { responsable: 'Claire', charge: 10 } });
-  const admin = (await a.call('access.enableTeam', { confirm: true, accountName: 'Marc' })).currentAccount!;
-  const preset = (key: string) => ACCESS_PRESETS.find((p) => p.key === key)!.permissions;
-  const account = async (name: string, permissions: readonly AccessPermission[]) => {
-    const acc = await a.call('access.createAccount', { name });
-    const role = await a.call('access.createRole', { name: `Rôle de ${name}`, permissions: [...permissions] });
-    await a.call('access.assign', { accountId: acc.id, roleId: role.id, scope: WS });
-    return acc.id;
-  };
-  const ids = { marc: admin.id, paul: await account('Paul', preset('responsable-projet')), claire: await account('Claire', preset('contributeur')), nina: await account('Nina', preset('contributeur')), olga: await account('Olga', preset('observateur')) };
-  let people = (await a.call('people.list')).people;
-  for (const name of ['Marc', 'Paul', 'Claire', 'Nina', 'Olga', 'Hugo']) people = (await a.call('people.add', { name })).people;
-  const person = (name: string) => people.find((p) => p.name === name)!.id;
-  const as = (accountId: string) => a.call('access.selectAccount', { accountId });
-  const denials = () => a.requireSession().db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM events WHERE entity_kind = 'access_denial'`)!.n;
-  return { a, alpha, item, ids, person, as, denials };
-}
-
-describe('R-b : qui lit la note (D-265, question 16)', () => {
-  it('la personne et qui tient « Saisir les temps d’une autre personne » la lisent ; une Contributrice et une Observatrice, non — sans refus inscrit par l’écran', async () => {
-    const w = await team();
-    await w.as(w.ids.claire);
-    await w.a.call('timesheets.set', { projectId: w.alpha, entries: [{ itemId: w.item.id, day: MON, quantity: 2, note: 'Note de Claire Zéphyrin' }] });
-    const own = await w.a.call('timesheets.week', { projectId: w.alpha, weekOf: MON });
-    expect(own.rows[0]!.cells).toEqual([{ day: MON, quantity: 2, note: 'Note de Claire Zéphyrin' }]);
-    for (const reader of [w.ids.paul, w.ids.marc]) {
-      await w.as(reader);
-      const seen = await w.a.call('timesheets.week', { projectId: w.alpha, weekOf: MON, personId: w.person('Claire') });
-      expect(seen.rows[0]!.cells, reader).toEqual([{ day: MON, quantity: 2, note: 'Note de Claire Zéphyrin' }]);
-    }
-    // Lectures de l'écran par une autre Contributrice et une Observatrice : leur propre feuille et le tableau, sans la note, sans refus inscrit.
-    for (const reader of [w.ids.nina, w.ids.olga]) {
-      await w.as(reader);
-      const before = w.denials();
-      const mine = await w.a.call('timesheets.week', { projectId: w.alpha, weekOf: MON });
-      const table = await w.a.call('timesheets.summary', { projectId: w.alpha });
-      expect(table.rows[0]!.actual, reader).toBe(2);
-      expect(JSON.stringify([mine, table]), reader).not.toContain('Zéphyrin');
-      expect(w.denials(), reader).toBe(before);
-      // La feuille de Claire leur est refusée, sans rien dire d'elle (droit décidé avant l'existence).
-      expect(await refused(w.a.call('timesheets.week', { projectId: w.alpha, weekOf: MON, personId: w.person('Claire') })), reader).toMatchObject({ code: 'FORBIDDEN' });
-    }
-    // Le Responsable saisit pour Hugo (sans compte) une note ; Claire ne la lit pas.
-    await w.as(w.ids.paul);
-    await w.a.call('timesheets.setFor', { projectId: w.alpha, personId: w.person('Hugo'), entries: [{ itemId: w.item.id, day: TUE, quantity: 1, note: 'Note pour Hugo Zéphyrin' }] });
-    await w.as(w.ids.claire);
-    expect(JSON.stringify([await w.a.call('timesheets.week', { projectId: w.alpha, weekOf: MON }), await w.a.call('timesheets.summary', { projectId: w.alpha })])).not.toContain('Hugo Zéphyrin');
-    // Journal lu par l'Observatrice : aucune note.
-    await w.as(w.ids.olga);
-    expect(JSON.stringify(await w.a.call('history.list', { projectId: w.alpha }))).not.toContain('Zéphyrin');
-  }, 120_000);
-
-  it('export anonymisé (R-b1) : la note est retirée (`null`), même si elle cite un nom inconnu de l’espace ; l’export complet la garde', async () => {
-    const w = await team();
-    await w.as(w.ids.paul);
-    await w.a.call('timesheets.setFor', { projectId: w.alpha, personId: w.person('Hugo'), entries: [{ itemId: w.item.id, day: MON, quantity: 2, note: 'Vu avec Gaspard Inconnu et Claire' }] });
-    await w.as(w.ids.marc);
-    const read = async (anonymized: boolean) => {
-      const dest = join(env!.root, `export-${anonymized}.json`);
-      await w.a.call('backup.exportData', { destination: dest, plain: true, ...(anonymized ? { privacy: { anonymizeOthers: true } } : {}) });
-      const raw = readFileSync(dest, 'utf8');
-      const doc = JSON.parse(raw) as { tables: { name: string; rows: Record<string, unknown>[] }[] };
-      return { raw, rows: doc.tables.find((t) => t.name === 'timesheets_entries')!.rows };
-    };
-    const plain = await read(false);
-    expect(plain.rows.map((r) => r.note)).toEqual(['Vu avec Gaspard Inconnu et Claire']);
-    const anonymous = await read(true);
-    expect(anonymous.rows).toEqual([expect.objectContaining({ person_id: w.person('Hugo'), quantity: 2, note: null })]);
-    expect(anonymous.raw).not.toContain('Gaspard');
-    expect(anonymous.raw).not.toContain('Inconnu');
-  }, 120_000);
 });

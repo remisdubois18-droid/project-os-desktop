@@ -19,7 +19,6 @@ import {
   SEARCH_NOT_KEPT,
   SEARCH_PLACEHOLDER_HINT,
   SEARCH_SORT_LABEL,
-  SEARCH_TEAM_NOTE,
   SEARCH_TITLE,
   SEARCH_TRASH_LABEL,
   SORT_LABEL,
@@ -40,7 +39,7 @@ export function SearchButton({ onOpen }: { onOpen(): void }) {
   );
 }
 
-export function SearchDialog({ team, onClose }: { team: boolean; onClose(): void }) {
+export function SearchDialog({ onClose }: { onClose(): void }) {
   const { state, controller } = useSearch();
   const { navigate } = useNavigation();
   const listId = useId();
@@ -155,7 +154,7 @@ export function SearchDialog({ team, onClose }: { team: boolean; onClose(): void
           </button>
         )}
         {state.capped && <p className="small">{SEARCH_CAPPED}</p>}
-        <p className="small muted">{team ? `${SEARCH_TEAM_NOTE} ` : ''}{SEARCH_COPY_NOTE}</p>
+        <p className="small muted">{SEARCH_COPY_NOTE}</p>
       </div>
     </Modal>
   );

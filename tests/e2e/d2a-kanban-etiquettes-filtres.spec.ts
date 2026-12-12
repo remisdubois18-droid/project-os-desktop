@@ -5,17 +5,14 @@
  * Chaque lancement appelle `applyHostedDisplay` : `POS_E2E_WINDOW=1024x700` joue le parcours dans une fenêtre courte.
  */
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test';
-import { spawn, type ChildProcess } from 'node:child_process';
-import { join, resolve } from 'node:path';
-import { buildSync } from 'esbuild';
+import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { MethodDefinition } from '../../src/core/contracts/method';
-import { creerCompte, ensureTestVault, isoToday, launch, passerEnEquipe, prendreCompte, sandbox, shot, type Sandbox } from './app';
+import { isoToday, launch, sandbox, shot, type Sandbox } from './app';
 import { applyHostedDisplay, dragCardToColumn, dragCardToPosition, START_COLUMN } from './helpers/kanban';
 import { columnMenuButton, openLimitDialog } from './helpers/tl2-menus';
 import { existsSync, readFileSync } from 'node:fs';
-import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
-import { archiveInitiale } from './helpers/archive-initiale';
+import { ongletProjet } from './helpers/onglets-projet';
 
 /** Appelle l'API du noyau comme l'écran (pont du processus de rendu). */
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
@@ -926,126 +923,4 @@ test('limite : un tableau libre demande aussi avant de ranger une carte dans une
   await confirmDialog(page).getByRole('button', { name: 'Placer quand même' }).click();
   await expect(freeCol(doing.id).locator('.kanban-col-header .count')).toHaveText('2 cartes sur 1 : limite dépassée');
   await app.close();
-});
-
-/* ----------------------------------------------------------------------------------------------- Copie partielle */
-// `copie-partielle.spec.ts` ne vérifie que `.kanban-add` (l. 177-179) : il ne peut rien prouver pour les étiquettes, le filtre
-// ni la limite. Ce cas, avec le même harnais (point réel, second poste à portée « partie »), est la preuve e2e de la copie.
-
-const BOOTSTRAP = 'jeton-amorcage-e2e-d2a-0123456789-abcd';
-const children: ChildProcess[] = [];
-test.afterAll(() => {
-  for (const c of children) c.kill('SIGKILL');
-});
-
-function startPoint(root: string, archive: string): Promise<number> {
-  const script = join(root, 'sync-server.cjs');
-  buildSync({ entryPoints: [resolve('src/backend/sync-server/main.ts')], bundle: true, platform: 'node', format: 'cjs', outfile: script, logLevel: 'error' });
-  return new Promise((done, fail) => {
-    const child = spawn(process.execPath, [script], {
-      // Windows : redondant sous Node (libuv recopie du parent SYSTEMROOT, TEMP, PATH, USERPROFILE, WINDIR… quand l'environnement fourni ne les contient pas) ; explicite par prudence.
-      env: { PATH: process.env.PATH ?? '', ...(process.platform === 'win32' ? { SystemRoot: process.env.SystemRoot ?? '', TEMP: process.env.TEMP ?? '', TMP: process.env.TMP ?? '' } : {}), POS_SYNC_TOKEN: BOOTSTRAP, POS_SYNC_DATA: join(root, 'point'), POS_SYNC_ARCHIVE: archive },
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
-    children.push(child);
-    let output = '';
-    const onData = (d: Buffer) => {
-      output += String(d);
-      const m = /LISTENING (\d+)/.exec(output);
-      if (m) done(Number(m[1]));
-    };
-    child.stdout!.on('data', onData);
-    child.stderr!.on('data', onData);
-    child.on('exit', (code) => fail(new Error(`point arrêté (${code}) : ${output}`)));
-  });
-}
-
-const navTo = (page: Page, name: string) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name, exact: true }).click();
-
-test('copie partielle : la vue Kanban n’y est pas proposée ; ni pastille, ni commande d’étiquette, de filtre ou de limite', async () => {
-  test.setTimeout(180_000);
-  const sA = sandbox();
-  const { app: appA, page: pageA } = await launch(sA);
-  await pageA.getByLabel('Nom de l’espace').fill('Équipe');
-  await pageA.getByLabel('Dossier de l’espace').fill(join(sA.workspaces, 'Equipe'));
-  await pageA.getByLabel('Votre nom').fill('Camille Test');
-  await pageA.getByRole('button', { name: 'Créer l’espace' }).click();
-  await navTo(pageA, 'Projets');
-  await pageA.getByRole('button', { name: 'Nouveau projet' }).click();
-  await pageA.getByRole('radio', { name: /Méthode simple/ }).check();
-  await pageA.getByRole('button', { name: 'Continuer' }).click();
-  await pageA.getByLabel('Nom du projet').fill('Alpha');
-  await pageA.getByRole('button', { name: 'Créer le projet' }).click();
-  await expect(pageA.getByRole('heading', { name: /Alpha/ })).toBeVisible();
-  const alphaId = (await api<{ id: string; name: string }[]>(pageA, 'projects.list', {})).find((p) => p.name === 'Alpha')!.id;
-  const action = await api<{ id: string }>(pageA, 'items.create', { projectId: alphaId, typeKey: 'action', title: 'Poser la première pierre' });
-  const urgent = (await api<{ labels: { id: string }[] }>(pageA, 'label.create', { projectId: alphaId, name: 'Urgent', color: 'rouge' })).labels[0]!.id;
-  await api(pageA, 'label.attach', { itemId: action.id, labelId: urgent });
-
-  await navTo(pageA, 'Membres et rôles');
-  await passerEnEquipe(pageA);
-  await pageA.getByRole('tab', { name: 'Comptes' }).click();
-  await creerCompte(pageA, 'Max');
-  await pageA.getByRole('tab', { name: 'Rôles', exact: true }).click();
-  await pageA.getByRole('button', { name: 'Nouveau rôle…' }).click();
-  let dialog = pageA.getByRole('dialog');
-  await dialog.getByLabel('Nom du rôle').fill('Lecture des actions');
-  await dialog.getByRole('button', { name: 'Créer le rôle' }).click();
-  dialog = pageA.getByRole('dialog', { name: 'Rôle « Lecture des actions »' });
-  await dialog.getByLabel('Ce qui est accordé').selectOption('nature');
-  await dialog.getByLabel('Nature', { exact: true }).selectOption('read');
-  await dialog.getByLabel('Portée', { exact: true }).selectOption('type');
-  await dialog.getByLabel('Projet (facultatif)').selectOption({ label: 'Alpha' });
-  await dialog.getByLabel('Clé du type d’objet').fill('action');
-  await dialog.getByRole('button', { name: 'Ajouter la permission' }).click();
-  await dialog.getByRole('button', { name: 'Enregistrer le rôle' }).click();
-  await expect(dialog).toBeHidden();
-  await pageA.getByRole('tab', { name: 'Attributions' }).click();
-  await pageA.getByLabel('Compte', { exact: true }).selectOption({ label: 'Max' });
-  await pageA.getByLabel('Rôle', { exact: true }).selectOption({ label: 'Lecture des actions' });
-  await pageA.getByRole('button', { name: 'Attribuer' }).click();
-
-  const archive = join(sA.root, 'etat-initial.zip');
-  await archiveInitiale(pageA, archive);
-  const port = await startPoint(sA.root, archive);
-  await api(pageA, 'sync.configure', { url: `http://127.0.0.1:${port}`, profile: 'poste' });
-  const accounts = await api<{ id: string; name: string }[]>(pageA, 'access.accounts', {});
-  const maxId = accounts.find((a) => a.name === 'Max')!.id;
-  const issued = await api<{ token: string }>(pageA, 'sync.issueAccountToken', { accountId: maxId, bootstrapToken: BOOTSTRAP });
-
-  const sB = sandbox();
-  const { app: appB, page: pageB } = await launch(sB);
-  try {
-    await ensureTestVault(pageB);
-    await api(pageB, 'sync.join', { url: `http://127.0.0.1:${port}`, profile: 'poste', token: issued.token, directory: join(sB.workspaces, 'Rejoint') });
-    await api(pageB, 'sync.syncNow', {});
-    await prendreCompte(pageB, 'Max', 'code-max');
-    await expect.poll(async () => (await api<unknown[]>(pageB, 'projects.list', {})).length, { timeout: 30_000 }).toBe(1);
-    await navTo(pageB, 'Projets');
-    await pageB.locator('.project-card', { hasText: 'Alpha' }).click();
-    await expect(pageB.locator('.page-project')).toHaveAttribute('data-partial', 'copy');
-    // Constat : une copie partielle ne propose pas la vue Kanban (`projectNavAdapter`, vues « honnêtes » seulement) ; les
-    // étiquettes, le filtre et la limite n'y sont donc pas atteignables. On le prouve sur la page entière, onglet par onglet.
-    await expect.poll(async () => (await ongletsProjet(pageB)).flatMap((f) => f.onglets).join('\n')).not.toContain('Kanban');
-    for (const name of ['Actions', 'Planning', 'Calendrier', 'Historique']) {
-      await ongletProjet(pageB, name, { exact: true });
-      await expect(pageB.locator('.kanban-col, .kanban-card')).toHaveCount(0);
-      await expect(pageB.locator('.kanban-label')).toHaveCount(0);
-      await expect(pageB.getByTestId('kanban-labels')).toHaveCount(0);
-      await expect(pageB.getByTestId('kanban-labels-open')).toHaveCount(0);
-      await expect(pageB.getByTestId('kanban-labels-limited')).toHaveCount(0);
-      // TL3 (D-63) : le filtre commun fonctionne sur les éléments rendus d'une copie partielle (aucune lecture de plus) ; sans filtre, aucun bandeau.
-      await expect(pageB.getByTestId('kanban-filter-open')).toHaveCount(name === 'Historique' ? 0 : 1);
-      await expect(pageB.getByTestId('kanban-filter-banner')).toHaveCount(0);
-      await expect(pageB.getByTestId('kanban-limit-open')).toHaveCount(0);
-      await expect(pageB.getByTestId('kanban-col-menu')).toHaveCount(0); // TL2 : ni menu de colonne, donc aucune entrée « Limite de cartes… »
-      await expect(pageB.locator('[data-limit-state]')).toHaveCount(0);
-    }
-    // Aucune étiquette ni pose n'est arrivée sur ce poste (constat de l'étape 3 : portée « objet » ou « type » = rien reçu).
-    expect(await api<unknown[]>(pageB, 'items.list', { projectId: (await api<{ id: string }[]>(pageB, 'projects.list', {}))[0]!.id })).toHaveLength(1);
-    await shot(pageB, 'd2a-copie-partielle-tableau');
-  } finally {
-    await appB.close();
-    await appA.close();
-  }
 });

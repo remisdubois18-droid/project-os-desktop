@@ -5,13 +5,14 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { exportXlsbValues, inspectXlsbSource, XLSB_ENGINE_SHA256, XLSB_WORKER_SHA256, XLSB_LIMITS, type XlsbPort } from '../../src/backend/modules/documents/xlsb';
-import { runExternal, type ExternalProcessResult } from '../../src/backend/util/external-process';
+import type { ExternalProcessResult } from '../../src/backend/util/external-process';
+import { runNodeModule } from '../../src/backend/util/node-process';
 import { sha256 } from '../../src/backend/util/hash';
 import { ZipReader } from '../../src/backend/util/zip';
 import { mutateXlsx, simpleSheet, textCell, xlsbFixture } from '../../scripts/sheetjs/fixtures';
 
 const root = mkdtempSync(join(tmpdir(), 'xlsb-unit-')), component = join(root, 'component');
-const port: XlsbPort = { componentDirectory: component, executable: process.execPath, run: runExternal, tempRoot: root };
+const port: XlsbPort = { componentDirectory: component, run: (options) => runNodeModule(options), tempRoot: root };
 const success: ExternalProcessResult = { code: 0, timedOut: false, outputExceeded: false, stdout: '', stderr: '' };
 beforeAll(() => { execFileSync(process.execPath, ['scripts/sheetjs/prepare.mjs', component]); });
 afterAll(() => { rmSync(root, { recursive: true, force: true }); });
@@ -118,7 +119,7 @@ describe('local official XLSB component', () => {
     let release: (() => void) | undefined, started: (() => void) | undefined;
     const start = new Promise<void>(resolve => { started = resolve; });
     const gate = new Promise<void>(resolve => { release = resolve; });
-    const first = exportXlsbValues({ source: xlsbFixture(), fileName: 'first.xlsx' }, { ...port, run: async options => { started!(); await gate; return runExternal(options); } });
+    const first = exportXlsbValues({ source: xlsbFixture(), fileName: 'first.xlsx' }, { ...port, run: async options => { started!(); await gate; return runNodeModule(options); } });
     await start;
     await expect(exportXlsbValues({ source: xlsbFixture(), fileName: 'second.xlsx' }, port)).rejects.toThrow('en cours');
     release!(); await expect(first).resolves.toMatchObject({ engine: 'SheetJS CE 0.20.3' });
@@ -126,7 +127,7 @@ describe('local official XLSB component', () => {
   });
   it.each(['timedOut', 'outputExceeded'] as const)('shared runner %s prevents output and cleans private copies', async (key) => {
     await expect(exportXlsbValues({ source: xlsbFixture(), fileName: 'normal.xlsx' }, { ...port, run: async (options) => {
-      expect(options.args).toContain('--max-old-space-size=256');
+      expect(options.execArgv).toContain('--max-old-space-size=256');
       expect(options.env).not.toHaveProperty('NODE_OPTIONS');
       expect(options.timeoutMs).toBe(30000);
       return { ...success, [key]: true };
@@ -162,7 +163,7 @@ describe('local official XLSB component', () => {
     // on a probe in the same directory with the same runtime. Reading outside, spawning and writing outside are denied.
     let captured: { args: string[]; cwd: string } | null = null;
     await exportXlsbValues({ source: xlsbFixture(), fileName: 'normal.xlsx' }, { ...port, run: async (options) => {
-      captured = { args: [...options.args], cwd: options.cwd! };
+      captured = { args: [...(options.execArgv ?? [])], cwd: options.cwd! };
       const probe = join(options.cwd!, 'probe.mjs');
       writeFileSync(probe, `import { readFileSync, writeFileSync } from 'node:fs';
 const out = {};
@@ -171,10 +172,9 @@ try { writeFileSync(${JSON.stringify(join(root, 'escaped.txt'))}, 'x'); out.writ
 try { (await import('node:child_process')).execFileSync(process.execPath, ['-e', '0']); out.spawn = 'allowed'; } catch (e) { out.spawn = e.code; }
 try { writeFileSync('inside.txt', 'x'); out.writeInside = 'allowed'; } catch (e) { out.writeInside = e.code; }
 console.log(JSON.stringify(out));`);
-      const flags = options.args.slice(0, -1);
-      const r = await runExternal({ ...options, args: [...flags, probe] });
+      const r = await runNodeModule({ ...options, modulePath: probe });
       writeFileSync(join(root, 'probe-result.json'), r.stdout);
-      return runExternal(options);
+      return runNodeModule(options);
     } });
     expect(captured).not.toBeNull();
     const { args, cwd } = captured!;

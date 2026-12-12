@@ -8,7 +8,6 @@ import dialogSource from '../../src/renderer/features/search/SearchDialog.tsx?ra
 import resultsSource from '../../src/renderer/features/search/SearchResults.tsx?raw';
 import hookSource from '../../src/renderer/features/search/use-search.ts?raw';
 import messagesSource from '../../src/renderer/features/search/search-messages.ts?raw';
-import droitsSource from '../integration/t10-recherche-droits.test.ts?raw';
 import archivesSource from '../integration/t10-recherche-archives.test.ts?raw';
 import effetSource from '../integration/t10-sans-effet.test.ts?raw';
 import guideSource from '../../docs/guide/01-installer-demarrer.md?raw';
@@ -24,7 +23,6 @@ describe('t10 — phrases', () => {
     expect(messages.SEARCH_TITLE).toBe('Chercher dans les projets, les cartes et les réunions');
     expect(messages.SEARCH_ARCHIVED_LABEL).toBe('Chercher aussi dans les cartes archivées');
     expect(messages.SEARCH_TRASH_LABEL).toBe('Chercher aussi dans la corbeille');
-    expect(messages.SEARCH_TEAM_NOTE).toBe('Les résultats ne montrent que ce que votre compte peut lire.');
     expect(messages.SEARCH_NOT_KEPT).toBe('Rien de ce que vous cherchez n’est gardé.');
     expect(messages.STATE_LABEL).toEqual({ archived: 'Archivée', trash: 'Dans la corbeille' });
     expect(messages.SEARCH_CAPPED).toBe('Affinez votre recherche pour voir la suite.');
@@ -52,7 +50,7 @@ describe('t10 — phrases', () => {
   });
   it('chaque phrase affichée est employée par l’écran ; aucun stockage du navigateur dans les sources de l’écran', () => {
     const dialog = dialogSource + resultsSource;
-    for (const name of ['SEARCH_ARCHIVED_LABEL', 'SEARCH_TRASH_LABEL', 'SEARCH_NOT_KEPT', 'SEARCH_TEAM_NOTE', 'SEARCH_COPY_NOTE', 'SEARCH_CAPPED', 'SEARCH_DRAFT_REFUSAL', 'SEARCH_BUTTON', 'SEARCH_TITLE', 'STATE_LABEL', 'noResultText', 'resultCountText']) expect(dialog, name).toContain(name);
+    for (const name of ['SEARCH_ARCHIVED_LABEL', 'SEARCH_TRASH_LABEL', 'SEARCH_NOT_KEPT', 'SEARCH_COPY_NOTE', 'SEARCH_CAPPED', 'SEARCH_DRAFT_REFUSAL', 'SEARCH_BUTTON', 'SEARCH_TITLE', 'STATE_LABEL', 'noResultText', 'resultCountText']) expect(dialog, name).toContain(name);
     for (const [f, text] of [['SearchDialog.tsx', dialogSource], ['SearchResults.tsx', resultsSource], ['use-search.ts', hookSource], ['search-messages.ts', messagesSource]] as const) {
       expect(text.replace(/\/\*[\s\S]*?\*\//g, ''), f).not.toMatch(/localStorage|sessionStorage|indexedDB/);
     }
@@ -64,7 +62,7 @@ describe('t10 — phrases', () => {
     expect(casesSource).toContain('ne fait jamais trouver une case seul');
     expect(casesSource).toContain('checklist.list');
   });
-  it('les promesses de l’écran sont prouvées ailleurs : essais d’octets, de droits et de corbeille', () => {
-    for (const text of [effetSource, droitsSource, archivesSource]) expect(text.length).toBeGreaterThan(1000);
+  it('les promesses de l’écran sont prouvées ailleurs : essais d’octets et de corbeille', () => {
+    for (const text of [effetSource, archivesSource]) expect(text.length).toBeGreaterThan(1000);
   });
 });

@@ -11,7 +11,6 @@ import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import { buildRules } from '../../src/core/access/catalog';
 import { API_MODULE_PARAMS } from '../../src/core/contracts/api';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import type { AskInput } from '../../src/core/contracts/api/providers';
 import { matchesMethodPattern } from '../../src/core/contracts/capture';
 import { hybride_1_0_0 } from '../../src/core/methods/library/hybride-1.0.0';
@@ -301,41 +300,6 @@ describe('enregistrement du réglage', () => {
 });
 
 describe('droits et équipe', () => {
-  const cap = (method: string): AccessPermission => ({ grant: { kind: 'capability', method }, scope: WS });
-
-  async function team() {
-    const owner = (await app.call('access.enableTeam', { confirm: true, accountName: 'Camille' })).currentAccount!;
-    const acc = await app.call('access.createAccount', { name: 'Léa' });
-    const role = await app.call('access.createRole', {
-      name: 'Usage de l’IA',
-      permissions: [{ grant: { kind: 'nature', nature: 'read' }, scope: WS }, cap('providers.askPreview'), cap('providers.ask')],
-    });
-    await app.call('access.assign', { accountId: acc.id, roleId: role.id, scope: WS });
-    return { owner, lea: acc };
-  }
-
-  it('un compte sans le droit d’administration ne règle rien et ne donne aucun accord ; il lit le réglage', async () => {
-    const c = await connect();
-    await seed();
-    const { owner, lea } = await team();
-    await app.call('access.selectAccount', { accountId: lea.id });
-    expect((await rejected(app.call('assistantSettings.setDataClasses', { classes: ['project.people'] }))).code).toBe('FORBIDDEN');
-    expect((await rejected(app.call('assistantSettings.acceptDataClasses', { configId: c.id, classes: [], consent: true }))).code).toBe('FORBIDDEN');
-    expect(settingRows()).toEqual([]);
-    const state = await app.call('assistantSettings.dataClasses', undefined);
-    expect(state.classes.every((x) => !x.allowed)).toBe(true);
-    expect(state.stationOnly).toBe(true);
-    // Léa envoie : rien des trois classes.
-    const { body } = await askAll(c.id);
-    for (const secret of [LONG, PERSON, String(AMOUNT)]) expect(body).not.toContain(secret);
-    // Le réglage de l'administrateur vaut pour tous les comptes de ce poste (aucun réglage par compte).
-    await app.call('access.selectAccount', { accountId: owner.id });
-    await app.call('assistantSettings.setDataClasses', { classes: ['project.people'] });
-    await app.call('assistantSettings.acceptDataClasses', { configId: c.id, classes: ['project.people'], consent: true });
-    await app.call('access.selectAccount', { accountId: lea.id });
-    expect(await allowedOf()).toEqual(['project.people']);
-    expect((await askAll(c.id)).body).toContain(PERSON);
-  });
 
   it('catalogue : lecture, réglage et accord dans « Utilisation de l’IA » ; réglage et accord en administration (relance 1, I2)', () => {
     const rules = buildRules(API_MODULE_PARAMS);

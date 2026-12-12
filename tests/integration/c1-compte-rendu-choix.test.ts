@@ -300,23 +300,4 @@ describe('C1 : espace d’équipe et copie d’invité', () => {
     await app.call('meetings.publishMinutes', { meetingId });
     expect(service.guestDocument(meetingId)!.minutesVersions).toHaveLength(1);
   });
-
-  it('en équipe : mode « notes » seul, choix refusé, aucune table d’enregistrement lue', async () => {
-    const { rec } = await transcribed();
-    await app.call('meetings.setMinutesMode', { meetingId, mode: 'transcription', recordingId: rec.id });
-    await app.call('access.enableTeam', { confirm: true, accountName: 'Camille' });
-    const db = app.currentSession!.db as unknown as Record<string, (sql: string, ...a: unknown[]) => unknown>;
-    const seen: string[] = [];
-    for (const k of ['get', 'all', 'run', 'exec']) {
-      const orig = db[k]!.bind(db);
-      db[k] = (sql: string, ...a: unknown[]) => (seen.push(String(sql)), orig(sql, ...a));
-    }
-    const i = await info();
-    expect(i).toMatchObject({ team: true, effectiveMode: 'notes', recordings: [], effect: null, fallbackReason: expect.stringMatching(/Espace d’équipe/) });
-    const draft = await gen();
-    expect(JSON.stringify(draft.sections)).not.toContain('Texte parlé');
-    await expect(app.call('meetings.setMinutesMode', { meetingId, mode: 'transcription' })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/Espace d’équipe/) });
-    await expect(app.call('meetings.setSpokenMark', { meetingId, agendaId: 'x'.repeat(8), recordingId: rec.id, startMs: 0 })).rejects.toBeTruthy();
-    expect(seen.filter((q) => /recordings|recording_transcripts/.test(q))).toEqual([]);
-  });
 });

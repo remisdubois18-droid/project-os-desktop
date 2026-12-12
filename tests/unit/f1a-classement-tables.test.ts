@@ -40,7 +40,7 @@ describe('F1A — classement des tables', () => {
     const db = migrated();
     try {
       const { classes } = classifyTables(BACKEND_MODULES, readSchema(db));
-      for (const t of ['link_ends', 'recording_shares', 'recording_share_grants', 'connector_mail_accounts', 'connector_mail_proposals', 'connector_mail_sends']) {
+      for (const t of ['link_ends', 'connector_mail_accounts', 'connector_mail_proposals', 'connector_mail_sends']) {
         expect(classes.get(t)?.kind, t).toBe('excluded');
         expect(PRINCIPLE_EXCLUSIONS[t]?.length, t).toBeGreaterThan(15);
       }
@@ -53,8 +53,8 @@ describe('F1A — classement des tables', () => {
     const db = migrated();
     try {
       const { classes } = classifyTables(BACKEND_MODULES, readSchema(db));
-      for (const t of ['actors', 'recordings', 'provider_configs', 'connector_connections', 'document_working_copies', 'meeting_minutes_choice', 'sync_ops', 'ui_station_preferences']) expect(classes.get(t)?.kind, t).toBe('station');
-      for (const t of ['workspace_meta', 'method_versions', 'document_templates', 'access_accounts', 'access_assignments', 'extensions', 'portfolio_capacities', 'packs_versions']) expect(classes.get(t)?.kind, t).toBe('workspace');
+      for (const t of ['actors', 'recordings', 'provider_configs', 'connector_connections', 'document_working_copies', 'meeting_minutes_choice', 'ui_station_preferences']) expect(classes.get(t)?.kind, t).toBe('station');
+      for (const t of ['workspace_meta', 'method_versions', 'document_templates', 'extensions', 'portfolio_capacities', 'packs_versions']) expect(classes.get(t)?.kind, t).toBe('workspace');
     } finally {
       db.close();
     }

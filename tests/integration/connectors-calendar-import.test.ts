@@ -13,7 +13,7 @@ const FIXTURE = readFileSync(join(import.meta.dirname, '../fixtures/connectors/a
 const CONFIG: IncomingCalendarConfig = { direction: 'incoming', typeKey: 'action', fields: [
   { target: 'title', column: 'Titre' }, { target: 'field:debut', column: 'Début' }, { target: 'field:description', column: 'Description' },
 ] };
-let env: TestEnv, app: BackendApp, access: ModuleContext, projectId: string, file: string, ws: string;
+let env: TestEnv, app: BackendApp, ctx: ModuleContext, projectId: string, file: string, ws: string;
 const contexts = new Map<string, ModuleContext>();
 beforeEach(async () => {
   env = testEnv(); contexts.clear();
@@ -22,7 +22,7 @@ beforeEach(async () => {
   } } : m) });
   ws = join(env.workspacesDir, 'ws');
   await app.call('workspace.create', { directory: ws, name: 'Agenda fictif' });
-  access = contexts.get('access')!;
+  ctx = contexts.get('connectors')!;
   projectId = (await app.call('projects.create', { name: 'Réception agenda', methodKey: 'builtin.simple' })).id;
   file = join(env.root, 'agenda.ics'); writeFileSync(file, FIXTURE);
 });
@@ -71,7 +71,7 @@ describe('agenda ICS entrant local, manuel', () => {
     const manual = await app.call('items.create', { projectId, typeKey: 'action', title: 'Événement fictif' });
     const c = await connect(); await apply(c.id, await analyse(c.id));
     expect(await items()).toHaveLength(3);
-    const linked = access.requireSession().db.all<{ entry_key: string; item_id: string }>('SELECT entry_key, item_id FROM connector_links WHERE connection_id = ?', c.id);
+    const linked = ctx.requireSession().db.all<{ entry_key: string; item_id: string }>('SELECT entry_key, item_id FROM connector_links WHERE connection_id = ?', c.id);
     expect(linked.map((l) => l.entry_key).sort()).toEqual(['A@example.invalid', 'a@example.invalid']);
     writeFileSync(file, calendar(event('a@example.invalid', '', 'Modifié'), event('A@example.invalid')));
     const a = await analyse(c.id); expect(a.counts).toMatchObject({ toProject: 1, toFile: 0 }); await apply(c.id, a);
@@ -250,53 +250,8 @@ describe('agenda ICS entrant local, manuel', () => {
     await apply(c.id, await analyse(c.id)); const b = await analyse(c.id); const i = (await items())[0]!;
     await app.call('items.update', { id: i.id, rev: i.rev, title: 'Modification locale' });
     await expect(apply(c.id, b)).rejects.toMatchObject({ code: 'CONFLICT' });
-    const d = await analyse(c.id); access.requireSession().db.run("UPDATE connector_links SET base = '{}' WHERE connection_id = ?", c.id);
+    const d = await analyse(c.id); ctx.requireSession().db.run("UPDATE connector_links SET base = '{}' WHERE connection_id = ?", c.id);
     await expect(apply(c.id, d)).rejects.toMatchObject({ code: 'CONFLICT' });
-  });
-
-  it('droit refusé exposé ; refus tardif sur la seconde ligne annule objets et liens', async () => {
-    const c = await connect(); access.writes.setAuthorizer(() => ({ allowed: false, message: 'Témoin : écriture interdite.' }));
-    const denied = await analyse(c.id); expect(denied.counts).toMatchObject({ errors: 2, toProject: 0 });
-    expect(denied.rows[0]!.errors.join(' ')).toContain('écriture interdite');
-    await apply(c.id, denied); expect(await items()).toEqual([]);
-    access.writes.setAuthorizer(() => ({ allowed: true })); const a = await analyse(c.id);
-    let calls = 0;
-    access.writes.setAuthorizer((input) => input.target.subject?.title === 'Contrôle fictif' && ++calls >= 2
-      ? { allowed: false, message: 'Refus tardif du témoin.' } : { allowed: true });
-    await expect(apply(c.id, a)).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    expect(await items()).toEqual([]); expect((await app.call('connectors.get', { id: c.id })).linked).toBe(0);
-    expect((await app.call('connectors.syncs', { connectionId: c.id }))[0]!.outcome).toBe('failed');
-    expect(readFileSync(file, 'utf8')).toBe(FIXTURE);
-  });
-
-  it('modification de la source pendant les écritures : rollback, nouvelle source conservée', async () => {
-    const c = await connect(); const a = await analyse(c.id); let calls = 0;
-    access.writes.setAuthorizer((input) => {
-      if (input.target.subject?.title === 'Contrôle fictif' && ++calls === 2) writeFileSync(file, FIXTURE.replace('Atelier fictif', 'Révision externe'));
-      return { allowed: true };
-    });
-    await expect(apply(c.id, a)).rejects.toMatchObject({ code: 'CONFLICT', message: expect.stringContaining('pendant') });
-    expect(await items()).toEqual([]); expect((await app.call('connectors.get', { id: c.id })).linked).toBe(0);
-    expect(readFileSync(file, 'utf8')).toContain('Révision externe');
-  });
-
-  it('droits réels : permission connectors.apply seule ne permet pas de créer les objets du projet', async () => {
-    const c = await connect();
-    const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
-    const account = await app.call('access.createAccount', { name: 'Compte fictif lecture' });
-    const scope = { kind: 'workspace' } as const;
-    const role = await app.call('access.createRole', { name: 'Connecteur sans objets', permissions: [
-      { grant: { kind: 'nature', nature: 'read' }, scope },
-      { grant: { kind: 'capability', method: 'connectors.apply' }, scope },
-    ] });
-    await app.call('access.assign', { accountId: account.id, roleId: role.id, scope });
-    await app.call('access.selectAccount', { accountId: account.id });
-    const denied = await analyse(c.id); expect(denied.counts).toMatchObject({ toProject: 0, errors: 2 });
-    expect(denied.rows.every((r) => r.errors.some((e) => e.includes('Écriture refusée')))).toBe(true);
-    await apply(c.id, denied);
-    await app.call('access.selectAccount', { accountId: owner.id });
-    expect(await items()).toEqual([]); expect(readFileSync(file, 'utf8')).toBe(FIXTURE);
-    await apply(c.id, await analyse(c.id)); expect(await items()).toHaveLength(2);
   });
 
   it('sens/type persistants ; réseau et politique automatique refusés, projet clôturé bloqué', async () => {

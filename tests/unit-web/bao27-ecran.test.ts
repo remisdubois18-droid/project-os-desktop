@@ -120,8 +120,8 @@ describe('BAO-27 : états et gestes', () => {
 describe('BAO-27 : câblage de l’écran', () => {
   it('aucune lecture « pour voir » ; tout appel est épinglé au compte lu ; l’inscription passe par l’écrivain d’aujourd’hui après relecture', () => {
     for (const text of [apiFile, viewFile]) expect(text).not.toMatch(/callIfAllowed|callOrIfAllowed|permissionFor|isAllowed\(/);
-    // Un seul appel non épinglé : la lecture du compte lui-même.
-    expect([...apiFile.matchAll(/\bcall\(([^)]*)\)/g)].map((m) => m[1])).toEqual(["'access.status'"]);
+    // Aucun appel non épinglé (espace individuel, D-313 : le compte n'est plus lu).
+    expect([...apiFile.matchAll(/\bcall\(([^)]*)\)/g)].map((m) => m[1])).toEqual([]);
     expect([...apiFile.matchAll(/callFor\(view\.account, '([a-zA-Z.]+)'/g)].map((m) => m[1])).toEqual(['workcal.leaveRequest', 'workcal.leaveWithdraw', 'workcal.leaveDecide', 'workcal.get', 'workcal.setPerson', 'workcal.leaves']);
     expect(apiFile.indexOf("'workcal.get'")).toBeLessThan(apiFile.indexOf("'workcal.setPerson'"));
     expect(apiFile).toContain('recordParamsWithLeave(');

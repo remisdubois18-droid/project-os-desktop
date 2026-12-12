@@ -22,7 +22,7 @@ describe('modèle « Personne seule » côté service', () => {
   it('adopter écrit menu et « Mon travail » avec base personne-seule', async () => {
     expect(await app.call('ui.adoptTemplate', { from: 'personne-seule' })).toEqual({ scopes: ['menu', 'home'] });
     const got = await app.call('ui.getPreferences');
-    expect(got.entries.find((e) => e.scope === 'menu')!.data).toMatchObject({ base: 'personne-seule', groups: providedMenu('personne-seule', { team: false }).groups });
+    expect(got.entries.find((e) => e.scope === 'menu')!.data).toMatchObject({ base: 'personne-seule', groups: providedMenu('personne-seule').groups });
     expect(got.entries.find((e) => e.scope === 'home')!.data).toMatchObject({ base: 'personne-seule' });
   });
 
@@ -36,13 +36,13 @@ describe('modèle « Personne seule » côté service', () => {
   });
 
   it.each(['complet', 'essentiel'] as const)('un document enregistré avec base « %s » se relit à l’identique', async (base) => {
-    const data = { ...providedMenu(base, { team: false }), base };
+    const data = { ...providedMenu(base), base };
     await app.call('ui.setPreferences', { scope: 'menu', data });
     expect((await app.call('ui.getPreferences')).entries[0]!.data).toEqual(data);
   });
 
   it('une ancienne forme (base libre) se relit à l’identique', async () => {
-    const data = { ...providedMenu('complet', { team: false }), base: 'ancien-modele' };
+    const data = { ...providedMenu('complet'), base: 'ancien-modele' };
     await app.call('ui.setPreferences', { scope: 'menu', data });
     expect((await app.call('ui.getPreferences')).entries[0]!.data).toEqual(data);
   });

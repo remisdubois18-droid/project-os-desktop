@@ -3880,11 +3880,8 @@ export class DocumentService {
    * journalisé ni avertissement donné. Même lecture que `imports` (réglages d'accès, point configuré).
    */
   isShared(): boolean {
-    try {
-      return this.s.db.get<{ value: string }>(`SELECT value FROM access_settings WHERE key = 'team'`)?.value === '1' && !!this.s.db.get(`SELECT 1 AS x FROM sync_point WHERE id = 'point'`);
-    } catch {
-      return false;
-    }
+    // V1 sans travail en équipe (audit du 2026-12-11, D-312) : jamais partagé.
+    return false;
   }
 
   /* ------------------------------------------------------------ Réplication des modèles (DOC-2) */

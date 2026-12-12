@@ -1,37 +1,21 @@
 /**
  * stu-T3a — Méthodes prêtes à l'emploi dans un espace réel : ajout sur demande (rien d'office), espace de clés `pret.`
  * réservé (écran, extension, pack), origine au Journal, projet réel avec chaque méthode (actions, risques, budget, charge,
- * réunions, documents, jalon), et partage en équipe avec un point : bibliothèque locale plus ancienne acceptée au rejeu,
- * méthode falsifiée refusée.
+ * réunions, documents, jalon). (Le partage en équipe par un point a été retiré avec le mode équipe, D-313.)
  */
-import type { Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import { openPointWorkspace, PointAuthority } from '../../src/backend/sync-server/authority';
-import { createSyncServer } from '../../src/backend/sync-server/server';
 import type { MethodDefinition } from '../../src/core/contracts/method';
-import { METHOD_LIBRARY, type MethodLibraryEntry } from '../../src/core/methods/library';
+import { METHOD_LIBRARY } from '../../src/core/methods/library';
 import { buildPack, serializePack } from '../../src/core/studio/pack';
 import { checksumOf } from '../../src/backend/util/hash';
 import { starterItems } from '../../src/core/studio/starter-items';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 let env: TestEnv;
-let server: Server | null = null;
-let authority: PointAuthority | null = null;
-afterEach(async () => {
-  if (server) {
-    server.closeAllConnections?.();
-    await new Promise<void>((r) => server!.close(() => r()));
-  }
-  server = null;
-  authority?.close();
-  authority = null;
-  env?.cleanup();
-});
+afterEach(() => env?.cleanup());
 
 async function workspace(): Promise<BackendApp> {
   env = testEnv();
@@ -344,85 +328,5 @@ describe('stu-T3a : les prérequis vérifient ce qu’ils annoncent (relecture h
     const copy = await app.call('methods.createDraft', { from: { key: 'pret.etapes', version: '1.0.0' } });
     expect(copy.name).toBe('Étapes contrôlées (copie)');
     expect(copy.key).toBe('user.etapes_controlees_copie');
-  });
-});
-
-describe('stu-T3a : partage en équipe par le point', () => {
-  const BOOT = 'jeton-d-amorcage-du-point-0123456789-abcdef';
-
-  async function team() {
-    env = testEnv();
-    const app = (name: string) => env.makeApp({ settingsDir: join(env.root, `reglages-${name}`), defaultWorkspacesDir: join(env.root, 'espaces'), defaultUserName: name });
-    const a = app('Camille');
-    await a.call('workspace.create', { directory: join(env.root, 'espaces', 'A'), name: 'Équipe' });
-    const camille = (await a.call('access.enableTeam', { confirm: true, accountName: 'Camille' })).currentAccount!;
-    // B travaille sous un autre compte (un jeton par compte) : lecture et écriture sur l'espace.
-    const lou = await a.call('access.createAccount', { name: 'Lou' });
-    const rw = await a.call('access.createRole', {
-      name: 'Lecture et écriture',
-      permissions: [
-        { grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'workspace' } },
-        { grant: { kind: 'nature', nature: 'write' }, scope: { kind: 'workspace' } },
-      ],
-    });
-    await a.call('access.assign', { accountId: lou.id, roleId: rw.id, scope: { kind: 'workspace' } });
-    const archive = join(env.root, 'etat-initial.zip');
-    await a.call('backup.create', { destination: archive });
-    const p = app('Point');
-    const pointDir = join(env.root, 'point');
-    await openPointWorkspace(p, pointDir, archive);
-    authority = new PointAuthority(p, pointDir);
-    server = createSyncServer({ token: BOOT, host: '127.0.0.1', authority });
-    await new Promise<void>((r) => server!.listen(0, '127.0.0.1', () => r()));
-    const url = `http://127.0.0.1:${(server!.address() as AddressInfo).port}`;
-    await a.call('sync.configure', { url, profile: 'poste' });
-    await a.call('sync.setToken', { token: (await a.call('sync.issueAccountToken', { accountId: camille.id, bootstrapToken: BOOT })).token });
-    await a.call('sync.register');
-    const token = (await a.call('sync.issueAccountToken', { accountId: lou.id, bootstrapToken: BOOT })).token;
-    const b = app('B');
-    await b.call('sync.join', { url, profile: 'poste', token, directory: join(env.root, 'espaces', 'B') });
-    await b.call('access.selectAccount', { accountId: lou.id });
-    return { a, b, p };
-  }
-
-  it('ajout sur A reçu par B ; projet créé sur B accepté par le point', async () => {
-    const { a, b } = await team();
-    await a.call('methods.importDefinition', { definition: etapes });
-    expect(await a.call('sync.syncNow')).toMatchObject({ ok: true, refused: 0 });
-    await b.call('sync.syncNow');
-    expect((await b.call('methods.get', { key: 'pret.etapes', version: '1.0.0' })).status).toBe('published');
-    await b.call('projects.create', { name: 'Sur B', methodKey: 'pret.etapes' });
-    expect(await b.call('sync.syncNow')).toMatchObject({ ok: true, refused: 0 });
-  });
-
-  it('point et poste B à la bibliothèque plus ancienne : entrée inconnue acceptée au rejeu, projet créé ensuite sur B ; entrée connue falsifiée refusée', async () => {
-    const { a, b } = await team();
-    const library = METHOD_LIBRARY as MethodLibraryEntry[];
-    // Poste plus récent : la bibliothèque de A a une entrée que celle du point n'a pas (même processus : on la retire avant le rejeu).
-    const nouvelle: MethodDefinition = { ...structuredClone(etapes), key: 'pret.nouvelle', name: 'Nouvelle' };
-    library.push({ definition: nouvelle, idea: 'Essai' });
-    try {
-      await a.call('methods.importDefinition', { definition: nouvelle });
-    } finally {
-      library.pop();
-    }
-    expect(await a.call('sync.syncNow')).toMatchObject({ ok: true, refused: 0 });
-    // B (même bibliothèque ancienne) reçoit l'entrée inconnue, l'accepte, puis s'en sert ; le point accepte le projet.
-    expect(await b.call('sync.syncNow')).toMatchObject({ ok: true, receivedFailed: 0 });
-    expect((await b.call('methods.get', { key: 'pret.nouvelle', version: '1.0.0' })).status).toBe('published');
-    await b.call('projects.create', { name: 'Sur B', methodKey: 'pret.nouvelle' });
-    expect(await b.call('sync.syncNow')).toMatchObject({ ok: true, refused: 0 });
-
-    // Entrée connue du point avec un autre contenu : refusée au rejeu.
-    const falsifiee: MethodDefinition = { ...structuredClone(etapes), description: 'Contenu différent.' };
-    const index = library.findIndex((e) => e.definition.key === 'pret.etapes');
-    const original = library[index]!;
-    library[index] = { definition: falsifiee, idea: 'Essai' };
-    try {
-      await a.call('methods.importDefinition', { definition: falsifiee });
-    } finally {
-      library[index] = original;
-    }
-    expect(await a.call('sync.syncNow')).toMatchObject({ refused: 1 });
   });
 });

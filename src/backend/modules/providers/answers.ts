@@ -77,12 +77,10 @@ export class AnswerStore {
     readonly check: AnswerCheck,
   ) {}
 
-  /** Compte choisi sur ce poste (équipe) ; `null` hors équipe. Sans compte choisi en équipe : refus, rien n'est lu. */
+  /** Compte de l'appel : aucun en V1 individuelle (D-313). */
   async #actor(): Promise<string | null> {
-    const status = (await this.call('access.status', undefined)) as { team: boolean; currentAccount: { id: string } | null };
-    if (!status.team) return null;
-    if (!status.currentAccount) throw new PosError('FORBIDDEN', ANSWERS_PICK_ACCOUNT);
-    return status.currentAccount.id;
+    await Promise.resolve();
+    return null;
   }
 
   /** Garde une réponse ; lève si l'écriture échoue (l'appelant rend alors la réponse avec l'avertissement « non gardée »). */

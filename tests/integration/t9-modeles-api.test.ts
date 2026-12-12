@@ -1,6 +1,7 @@
 /**
  * T9b (UC-04, UC-05) : modèles de tableau du poste et du compte (module `boardmodels`, table propre au poste). Enregistrer, lister, archiver,
  * restaurer ; clé de compte ; droits ; contenus forgés refusés en entier ; aucun modèle d'un autre compte ; aucun événement, aucune ligne de projet.
+ * (Les essais du mode équipe — comptes, rôles, droits, postes, point — ont été retirés avec le mode équipe, D-313.)
  */
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -126,31 +127,5 @@ describe('T9b : contenus et noms forgés — refusés en entier, rien n’est é
     db.run("INSERT INTO board_models (id, account_key, name, data, created_at, archived_at) VALUES ('00000000-0000-4000-8000-0000000000ab', 'local', 'Hostile', ?, '2026-01-02T00:00:00.000Z', NULL)", JSON.stringify({ columns: 'x' }));
     const models = (await app.call('boardmodel.list', {})).models;
     expect(models.map((m) => [m.name, m.content])).toEqual([['Cassé', null], ['Hostile', null]]);
-  });
-});
-
-describe('T9b : modèles de tableau — équipe : clé de compte, droits, aucun modèle d’un autre compte', () => {
-  it('chaque compte ne voit et ne touche que les siens ; sans compte choisi, la liste est vide et l’écriture est refusée', async () => {
-    const status = await app.call('access.enableTeam', { confirm: true, accountName: 'Camille' });
-    const camille = status.currentAccount!;
-    const nina = await app.call('access.createAccount', { name: 'Nina' });
-    const mine = await app.call('boardmodel.save', { name: 'Modèle de Camille', content: content() });
-    expect(rows(app)).toEqual([{ id: mine.id, account_key: camille.id, archived_at: null }]);
-    await app.call('access.selectAccount', { accountId: nina.id });
-    expect(await app.call('boardmodel.list', {})).toEqual({ available: true, models: [] });
-    const hers = await app.call('boardmodel.save', { name: 'Modèle de Nina', content: content() });
-    expect((await app.call('boardmodel.list', {})).models.map((m) => m.name)).toEqual(['Modèle de Nina']);
-    // Un modèle d'une autre personne : mêmes phrases qu'un modèle inconnu, rien n'est changé.
-    await refused(app.call('boardmodel.archive', { id: mine.id }), 'NOT_FOUND');
-    await refused(app.call('boardmodel.restore', { id: mine.id }), 'NOT_FOUND');
-    expect(rows(app).find((r) => r.id === mine.id)!.archived_at).toBeNull();
-    // Sans compte choisi, l'accès refuse tout appel (comme pour toute méthode ordinaire) avant le service : l'écran lit le statut sans trace et n'appelle pas.
-    await app.call('access.leaveAccount');
-    expect((await app.call('access.status')).currentAccount).toBeNull();
-    await refused(app.call('boardmodel.list', {}), 'FORBIDDEN');
-    await refused(app.call('boardmodel.save', { name: 'Sans compte', content: content() }), 'FORBIDDEN');
-    await refused(app.call('boardmodel.archive', { id: hers.id }), 'FORBIDDEN');
-    await app.call('access.selectAccount', { accountId: camille.id });
-    expect((await app.call('boardmodel.list', {})).models.map((m) => m.name)).toEqual(['Modèle de Camille']);
   });
 });

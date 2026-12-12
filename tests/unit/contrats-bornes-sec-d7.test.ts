@@ -9,7 +9,6 @@ import { API_PARAM_SCHEMAS } from '../../src/core/contracts/api';
 import { FIELD_KEY_MAX, FIELD_VALUES_MAX_KEYS, FIELD_VALUE_OPTIONS_MAX, FIELD_VALUE_TEXT_MAX, METHOD_DEFINITION_MAX_BYTES } from '../../src/core/contracts/api/common';
 import { IMPORT_MAX_ROWS } from '../../src/core/contracts/api/imports';
 import { PROJECT_STATUSES, PROPOSAL_STATUSES } from '../../src/core/contracts/entities';
-import { SHARED_CONTENT_MAX_BYTES } from '../../src/core/sync/protocol';
 
 const parse = (method: string, params: unknown) => API_PARAM_SCHEMAS[method]!.safeParse(params).success;
 const chars = (n: number) => 'x'.repeat(n);
@@ -128,13 +127,6 @@ describe('paramètres d’import bornés', () => {
 });
 
 describe('autres entrées résiduelles bornées', () => {
-  it('sync.resolveConflict : valeurs bornées au contenu partageable, cardinalité bornée', () => {
-    const base = { id: 'c1', choice: 'manual' as const };
-    expect(parse('sync.resolveConflict', { ...base, values: { f: chars(SHARED_CONTENT_MAX_BYTES + 10) } })).toBe(false);
-    expect(parse('sync.resolveConflict', { ...base, values: entries(FIELD_VALUES_MAX_KEYS + 1) })).toBe(false);
-    expect(parse('sync.resolveConflict', { ...base, values: { title: 'T', fields: { a: 1 } } })).toBe(true);
-    expect(parse('sync.resolveConflict', { ...base, choice: 'mine' })).toBe(true);
-  });
   it('extensions.panelAction : valeurs saisies bornées en nombre', () => {
     const base = { id: 'ext', placement: 'project' as const };
     expect(parse('extensions.panelAction', { ...base, values: entries(101) })).toBe(false);

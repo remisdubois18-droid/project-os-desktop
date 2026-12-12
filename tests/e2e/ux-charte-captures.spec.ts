@@ -79,7 +79,7 @@ test('charte appliquée et icônes du menu : règles des icônes, captures des �
   await expect(nav.getByRole('button', { name: 'Mon travail', exact: true })).toBeVisible();
   // « Nouveau » (MC88-U-3) : disposition dont seules les entrées du cadre sont connues ; après relance, les rubriques
   // portent « Nouveau » sous leur libellé, qui reste sur une ligne.
-  const layout = { ...providedMenu('complet', { team: false }), known: ['shell:my-work'] };
+  const layout = { ...providedMenu('complet'), known: ['shell:my-work'] };
   await page.evaluate(async (data) => {
     const b = (globalThis as unknown as { projectOs: { invoke(m: string, p: unknown): Promise<{ ok: boolean }> } }).projectOs;
     const r = await b.invoke('ui.setPreferences', { scope: 'menu', data });

@@ -27,25 +27,14 @@ function createSurveyHandlers(ctx: ModuleContext): Handlers<keyof SurveysApi & s
    * **hors de l'opération en cours** : un appel imbriqué à une méthode du poste rendrait l'opération entière non répliquée
    * (règle du dispatcher). Jamais lu pendant un rejeu : le poste de l'urne vient alors des paramètres de l'opération.
    */
-  const station = async (): Promise<string | null> => {
-    const session = ctx.requireSession();
-    if (session.callInfo().replayed) return null;
-    const node = await session.outsideOperation(() => ctx.app.call('sync.node'));
-    return node.node ?? null;
-  };
+  // V1 sans synchronisation (D-312) : aucun nœud de poste.
+  const station = async (): Promise<string | null> => null;
   /**
    * Identifiant de ce poste pendant le rejeu d'une clôture (`survey.recordClosing` n'est jamais appelée autrement) : il sert
    * seulement à reconnaître la clôture que ce poste a lui-même faite (poste de l'urne restauré puis rattrapé). Lecture hors de
    * l'opération ; illisible : `null`, et le compteur local est gardé (choix prudent : rien n'est effacé sans certitude).
    */
-  const stationAtReplay = async (): Promise<string | null> => {
-    try {
-      const node = await ctx.requireSession().outsideOperation(() => ctx.app.call('sync.node'));
-      return node.node ?? null;
-    } catch {
-      return null;
-    }
-  };
+  const stationAtReplay = async (): Promise<string | null> => null;
   return {
     'survey.list': (p) => svc().list(p.projectId, p.meetingId),
     'survey.get': async (p) => svc().get(p.id, await station()),

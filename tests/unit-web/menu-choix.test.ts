@@ -27,10 +27,6 @@ const AVAILABLE: AvailableEntry[] = [
   { key: 'recordings', label: 'Enregistrements' },
   { key: 'documents', label: 'Modèles de documents' },
   { key: 'documents-formats', label: 'Formats pris en charge' },
-  { key: 'team-setup', label: 'Mise en place de l’équipe' },
-  { key: 'access', label: 'Membres et rôles' },
-  { key: 'sync', label: 'Point de synchronisation' },
-  { key: 'hosting', label: 'Point sur ce poste' },
   { key: 'studio', label: 'Méthodes' },
   { key: 'packs', label: 'Packs d’éléments' },
   { key: 'extensions', label: 'Extensions' },
@@ -51,7 +47,7 @@ function prefs(over: Partial<Preferences> = {}): Preferences {
     accountKey: 'local',
     saved: () => false,
     team: false,
-    menu: providedMenu('complet', { team: false }),
+    menu: providedMenu('complet'),
     home: providedHome('complet'),
     dashboard: () => null,
     savedOn: 'workspace',
@@ -94,7 +90,7 @@ describe('modèles proposés (UI-08)', () => {
   it('sans liste lisible : « Personne seule », « Essentiel » puis « Complet », menus fournis réels', () => {
     const c = modelCandidates(null, false);
     expect(c.map((x) => x.ref)).toEqual(['personne-seule', 'essentiel', 'complet']);
-    expect(c[1]!.menu!.groups.flatMap((g) => g.entries)).toEqual(providedMenu('essentiel', { team: false }).groups.flatMap((g) => g.entries));
+    expect(c[1]!.menu!.groups.flatMap((g) => g.entries)).toEqual(providedMenu('essentiel').groups.flatMap((g) => g.entries));
   });
 
   it('espace d’équipe : « Personne seule » n’est pas proposé, ni en repli ni dans la liste du service', () => {
@@ -111,43 +107,36 @@ describe('modèles proposés (UI-08)', () => {
       rev: 1,
       publishedBy: 'Béa',
       publishedAt: '2026-10-01',
-      menu: providedMenu('essentiel', { team: true }),
+      menu: providedMenu('essentiel'),
       home: providedHome('essentiel'),
     };
     const c = modelCandidates([teamTemplate, ...modelCandidates(null, true).map((x) => ({ ...x, kind: 'provided' as const, rev: null, publishedBy: null, publishedAt: null, home: null }))], true);
     expect(c.map((x) => x.ref)).toEqual(['essentiel', 'complet', 'team:eq1']);
     expect(c[2]!.kind).toBe('team');
   });
-
-  it('modèle « Essentiel » en espace d’équipe : le groupe « Équipe » est proposé', () => {
-    const c = modelCandidates(null, true);
-    expect(c[0]!.ref).toBe('essentiel');
-    expect(c[0]!.menu!.groups.some((g) => g.key === 'equipe')).toBe(true);
-    expect(modelCandidates(null, false)[1]!.menu!.groups.some((g) => g.key === 'equipe')).toBe(false);
-  });
 });
 
 describe('aperçu des rubriques (UI-08)', () => {
   it('les rubriques réelles du modèle, pas un texte en dur', () => {
-    const essentiel = previewOf(providedMenu('essentiel', { team: false }), AVAILABLE, yes);
+    const essentiel = previewOf(providedMenu('essentiel'), AVAILABLE, yes);
     expect(essentiel.map((g) => g.label)).toEqual(['Travail', 'Réunions', 'Documents']);
     expect(essentiel.flatMap((g) => g.entries.map((e) => e.label))).toEqual(['Mon travail', 'Projets', 'Réunions', 'Modèles de documents']);
-    const complet = previewOf(providedMenu('complet', { team: false }), AVAILABLE, yes);
+    const complet = previewOf(providedMenu('complet'), AVAILABLE, yes);
     expect(complet.flatMap((g) => g.entries.map((e) => e.label))).toContain('Méthodes');
     expect(complet.find((g) => g.key === 'reglages')!.entries).toHaveLength(8);
-    const seule = previewOf(providedMenu('personne-seule', { team: false }), AVAILABLE, yes);
+    const seule = previewOf(providedMenu('personne-seule'), AVAILABLE, yes);
     expect(seule.map((g) => g.label)).toEqual(['Travail', 'Réunions', 'Documents', 'Réglages', 'Plus']);
   });
 
   it('« Toutes les rubriques » et « Aide » ne sont pas dans l’aperçu des groupes (fixes en bas)', () => {
-    const labels = previewOf(providedMenu('complet', { team: false }), AVAILABLE, yes).flatMap((g) => g.entries.map((e) => e.key));
+    const labels = previewOf(providedMenu('complet'), AVAILABLE, yes).flatMap((g) => g.entries.map((e) => e.key));
     expect(labels).not.toContain('shell:all');
     expect(labels).not.toContain('shell:help');
   });
 
   it('une rubrique refusée n’apparaît pas dans l’aperçu', () => {
     const right = (key: string): EntryRight => (key === 'studio' ? 'no' : 'yes');
-    expect(previewOf(providedMenu('complet', { team: false }), AVAILABLE, right).flatMap((g) => g.entries.map((e) => e.label))).not.toContain('Méthodes');
+    expect(previewOf(providedMenu('complet'), AVAILABLE, right).flatMap((g) => g.entries.map((e) => e.label))).not.toContain('Méthodes');
   });
 
   it('un modèle sans menu (modèle d’équipe « Mon travail » seul) n’a pas d’aperçu', () => {

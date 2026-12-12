@@ -21,7 +21,6 @@ const NEW_SOURCES: Record<string, string[]> = {
   document_details: ['document_id', 'project_id', 'archived_at'],
   doc_review_circuits: ['id', 'project_id', 'document_id', 'version_id', 'state'],
   doc_review_reviewers: ['circuit_id', 'project_id', 'verdict'],
-  access_settings: ['key', 'value'],
 };
 
 describe('X-S — sources de la famille « Documents »', () => {
@@ -41,8 +40,6 @@ describe('X-S — sources de la famille « Documents »', () => {
     expect(db.all(SQL.documentVersionsPage, 'x', '', 0, 10)).toEqual([]);
     expect(db.all(SQL.reviewCircuits, 'x')).toEqual([]);
     expect(db.all(SQL.reviewVerdicts, 'x')).toEqual([]);
-    expect(db.get(SQL.accessSettingsTable)).toEqual({ x: 1 });
-    expect(db.get(SQL.teamSetting)).toBeUndefined();
     // Aucune version n'est lue par une autre requête : le module n'écrit rien (aucune requête d'écriture déclarée).
     for (const q of Object.values(SQL)) expect(q).not.toMatch(/\b(INSERT|UPDATE|DELETE|REPLACE|CREATE|DROP|ALTER)\b/i);
   });

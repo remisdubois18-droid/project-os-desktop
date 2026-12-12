@@ -108,7 +108,7 @@ export class CardFileService {
    */
   private teamSpace(): boolean {
     try {
-      return this.s.db.get<{ value: string }>(`SELECT value FROM access_settings WHERE key = 'team'`)?.value === '1';
+      return false;
     } catch {
       return true;
     }

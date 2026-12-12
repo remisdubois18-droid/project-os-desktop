@@ -159,25 +159,6 @@ describe('API Documents ONE : courses et pannes avec lecteur doublé', () => {
     expect(countVersions()).toBe(0);
   });
 
-  it('permissions retirées pendant lecture : l’accès courant est réexaminé', async () => {
-    const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
-    const account = await app.call('access.createAccount', { name: 'Lecteur de fichiers' });
-    const permissions: AccessPermission[] = ['documents.importFile', 'documents.list', 'documents.previewFile'].map((method) => ({ grant: { kind: 'capability', method }, scope: { kind: 'workspace' } }));
-    const role = await app.call('access.createRole', { name: 'Import ONE test', permissions });
-    const assignment = await app.call('access.assign', { accountId: account.id, roleId: role.id, scope: { kind: 'project', projectId } });
-    await app.call('access.selectAccount', { accountId: account.id });
-    vi.spyOn(one, 'readOne').mockImplementation(async (source) => {
-      // Retrait réel via l'API ; le compte initial est revenu avant la fin de la lecture.
-      // Une mutation SQL brute ne déclencherait pas l'invalidation du cache du service d'accès.
-      await app.call('access.selectAccount', { accountId: owner.id });
-      await app.call('access.unassign', { id: assignment.id });
-      await app.call('access.selectAccount', { accountId: account.id });
-      return fakeRead(source);
-    });
-    await expect(app.call('documents.importFile', params())).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    expect(countVersions()).toBe(0);
-  });
-
   it('aucun texte rendu après changement de compte pendant un aperçu', async () => {
     const read = double();
     const doc = await app.call('documents.importFile', params());

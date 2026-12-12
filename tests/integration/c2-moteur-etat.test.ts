@@ -9,7 +9,6 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BackendApp } from '../../src/backend/app/backend-app';
 import { DEFAULT_NOTICE } from '../../src/core/recordings/notice-default';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
-import { testEnv } from '../helpers/backend';
 
 let root: string;
 let app: BackendApp;
@@ -103,23 +102,6 @@ describe('C2 — providers.localEngine', () => {
     for (let i = 0; i < 3; i++) await app.call('providers.localEngine');
     expect(await historyCount()).toBe(before.n);
     expect((await app.call('providers.get', { id: c.id })).rev).toBe(before.rev);
-  });
-
-  it('un compte sans droit de lecture des fournisseurs reçoit un refus propre (FORBIDDEN)', async () => {
-    fakeEngine();
-    const env = testEnv();
-    const team = env.makeApp();
-    try {
-      await team.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'Équipe' });
-      const owner = (await team.call('access.enableTeam', { confirm: true })).currentAccount!;
-      const lou = await team.call('access.createAccount', { name: 'Lou' });
-      await team.call('access.selectAccount', { accountId: lou.id });
-      await expect(team.call('providers.localEngine')).rejects.toMatchObject({ code: 'FORBIDDEN' });
-      await team.call('access.selectAccount', { accountId: owner.id });
-      await expect(team.call('providers.localEngine')).resolves.toMatchObject({ state: 'to_prepare' });
-    } finally {
-      env.cleanup();
-    }
   });
 });
 

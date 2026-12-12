@@ -85,6 +85,7 @@ export function skippedSentences(s: PlanSkipped): string[] {
 /** Phrase finale : dit exactement ce qui est fait et ce qui ne l'est pas. */
 export function projectCopyOutcome(r: ProjectCopyResult, name: string): string {
   const shown = cutName(r.project?.name ?? name, 60);
+  if (r.project === null && r.rolledBack && r.stopped) return 'La duplication est arrêtée : rien n’a été créé. Le projet d’origine n’a pas changé.';
   if (r.project === null) return `Le projet n’a pas été créé${r.failure ? ` : ${r.failure.message}` : '.'} Rien n’a été écrit.`;
   const skipped = skippedSentences(r.skipped);
   const tail = skipped.length > 0 ? ` ${skipped.join(' ')}` : '';

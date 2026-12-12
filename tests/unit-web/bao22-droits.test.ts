@@ -63,21 +63,6 @@ beforeEach(() => {
 });
 
 describe('lecture des analyses et droit d’écrire, sans appel pour voir', () => {
-  it('lecteur : la liste est lue, l’écriture n’est pas offerte, aucune méthode d’écriture appelée', async () => {
-    server.caps = { 'analysis.list': 'granted', 'analysis.create': 'denied' };
-    expect(await loadAnalyses(ACTIVE, false)).toEqual({ records: [SWOT], canWrite: false });
-    expect(server.calls.filter((m) => m.startsWith('analysis.'))).toEqual(['analysis.list']);
-  });
-
-  it('sans droit de lire (ou droit partiel) : aucun appel `analysis.list`, donc aucun refus inscrit', async () => {
-    for (const d of ['denied', 'partial'] as const) {
-      server.calls = [];
-      server.caps = { 'analysis.list': d, 'analysis.create': 'granted' };
-      expect(await loadAnalyses(ACTIVE, false)).toEqual({ records: null, canWrite: false });
-      expect(server.calls.filter((m) => m.startsWith('analysis.'))).toEqual([]);
-    }
-  });
-
   it('rédacteur : écriture offerte sur un projet actif ; jamais sur un projet clos, une copie ou une copie rendue', async () => {
     server.caps = { 'analysis.list': 'granted', 'analysis.create': 'granted' };
     expect((await loadAnalyses(ACTIVE, true)).canWrite).toBe(true);

@@ -42,25 +42,6 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('R-d — lectures et droits de l’écran', () => {
-  it('sans le droit de lire les éléments : aucun appel `items.list` ni `finance.workload`, aucune alerte, aucun bouton', async () => {
-    net.decisions = { 'items.list': 'denied', 'finance.workload': 'granted', 'items.update': 'granted' };
-    expect(await loadReplan('p1', ['a-1'])).toEqual({ items: null, workload: null, people: null, canApply: false });
-    expect(methods()).toEqual([]);
-  });
-
-  it('lecture permise, `items.update` « selon l’élément » (partiel) : lecture faite, aucun bouton', async () => {
-    net.decisions = { 'items.list': 'granted', 'finance.workload': 'granted', 'items.update': 'partial' };
-    const r = await loadReplan('p1', ['a-1']);
-    expect(r.canApply).toBe(false);
-    expect(methods()).toEqual(['items.list', 'finance.workload']);
-  });
-
-  it('`items.update` refusé : aucun bouton ; capacité non lue sans `finance.workload` (aucun appel « pour voir »)', async () => {
-    net.decisions = { 'items.list': 'granted', 'finance.workload': 'denied', 'items.update': 'denied' };
-    expect(await loadReplan('p1', ['a-1'])).toEqual({ items: [{ id: 'a-1' }], workload: null, people: null, canApply: false });
-    expect(methods()).toEqual(['items.list']);
-  });
-
   it('droit accordé : bouton offert ; « Appliquer » écrit la fin par `items.update` (version de l’élément jointe)', async () => {
     net.decisions = { 'items.list': 'granted', 'finance.workload': 'granted', 'items.update': 'granted' };
     expect((await loadReplan('p1', ['a-1'])).canApply).toBe(true);
@@ -97,16 +78,12 @@ describe('R-d — lectures et droits de l’écran', () => {
     expect(r).not.toHaveProperty('assignments');
   });
 
-  it('relance 6 (r2) — parts lues à part (`loadShares`, une fois par ouverture) : un seul appel `resources.project`, seules les parts gardées ; sans le droit, aucun appel', async () => {
+  it('relance 6 (r2) — parts lues à part (`loadShares`, une fois par ouverture) : un seul appel `resources.project`, seules les parts gardées', async () => {
     net.decisions = { 'resources.project': 'granted' };
     const shares = await loadShares('p1');
     expect(methods()).toEqual(['resources.project']);
     expect(net.calls.find((c) => c.method === 'resources.project')!.params).toEqual({ projectId: 'p1' });
     expect([...shares!.entries()]).toEqual([['a-1', [{ name: 'Claire Martin', percent: 40 }]]]);
-    net.calls = [];
-    net.decisions = { 'resources.project': 'denied' };
-    expect(await loadShares('p1')).toBeNull();
-    expect(methods()).toEqual([]);
   });
 
   it('refus du service (version périmée, projet clos ou prêté) : la phrase est rendue telle quelle, rien d’autre n’est appelé', async () => {

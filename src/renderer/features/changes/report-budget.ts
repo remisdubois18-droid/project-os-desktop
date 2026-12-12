@@ -56,7 +56,6 @@ import { lineYearsOutlook } from '../../../core/finance/budget-years';
 import { resolveFinanceConfig } from '../../../core/finance/config';
 import { formatAmount } from '../../../core/finance/format';
 import { budgetCurrencyOf } from '../../../core/resources/cost';
-import { isAccountChanged } from '../../api/client';
 import { permissionFor } from '../../components/permissions';
 import { REALLOCATED_LINK, REALLOCATED_TO_LINK, RELEASED_LINK, RELEASED_PLANNED_LINK, REPORTED_LINK } from './load';
 
@@ -205,7 +204,7 @@ export interface BudgetReportOutcome {
 const why = (e: unknown): string => (typeof (e as { message?: unknown })?.message === 'string' ? (e as { message: string }).message : 'échec inattendu.');
 const codeOf = (e: unknown): unknown => (e as { code?: unknown } | null)?.code;
 /** Refus d'un `rev` périmé (et non d'un changement de compte, qui a sa propre phrase). */
-const isStale = (e: unknown) => codeOf(e) === 'CONFLICT' && !isAccountChanged(e);
+const isStale = (e: unknown) => codeOf(e) === 'CONFLICT';
 
 /**
  * Écrit l'enveloppe (ce champ seul) avec le `rev` du projet lu à l'ouverture de l'aperçu ; un `rev` périmé rend `PROJECT_STALE` et rien n'est

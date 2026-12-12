@@ -235,7 +235,7 @@ export function KanbanSelectionLayer(p: SelectionLayerProps) {
       const stoppedAt = last && !last.item ? entries[results.length - 1] : undefined;
       const incomplete = results.filter((r) => r.item && r.failures.length > 0).length;
       const hidden = results.filter((r) => r.item && p.hiddenByFilter(r.item)).length;
-      const parts = [stoppedAt ? copyStopped(done, entries.length, stoppedAt.item.ref, last?.failures[0] ? reasonOf(last.failures[0]) : 'échec inattendu') : copiedMessage(done, entries.length)];
+      const parts = [stoppedAt ? copyStopped(done, entries.length, stoppedAt.item.ref, last ? ((f) => (f ? reasonOf(f) : 'échec inattendu'))(last.failures.find((x) => x.stage !== 'place') ?? last.failures[0]) : 'échec inattendu') : copiedMessage(done, entries.length)];
       if (incomplete > 0) parts.push(copiedIncomplete(incomplete));
       if (hidden > 0) parts.push(copiesHidden(hidden));
       const text = parts.join(' ');

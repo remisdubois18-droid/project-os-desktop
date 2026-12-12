@@ -1,8 +1,8 @@
 /**
  * BAO-7, étape 2, résultat 10 (UC-15, UC-29 en partie) : `report.exportWord` sur une application réelle. Le fichier est relu
  * par le lecteur Word du produit (`docxAdapter.read`) : titres du texte fourni, météo, « fait depuis le dernier point »,
- * retards présents ; un élément que le compte ne lit pas est absent (essai deux comptes) ; paquet minimal sans métadonnées ;
- * destination R-41 (refus dans l'espace, pas de remplacement sans accord) ; aucun refus inscrit pour un lecteur partiel.
+ * retards présents ; paquet minimal sans métadonnées ; destination R-41 (refus dans l'espace, pas de remplacement sans
+ * accord). (L'essai à deux comptes a été retiré avec le mode équipe, D-313.)
  * MANDAT-AUTONOMIE l3-1 (L3.8-g) : le fichier d'un point ancien est le même avant et après les points suivants.
  */
 import { mkdtempSync, writeFileSync } from 'node:fs';
@@ -11,7 +11,6 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { docxAdapter } from '../../src/backend/modules/documents/docx';
 import { ZipReader } from '../../src/backend/util/zip';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 let env: TestEnv;
@@ -90,27 +89,4 @@ describe('BAO-7 — rapport en Word', () => {
     for (const t of ['Décision confidentielle', 'Décision du jour', 'Fournisseur absent', 'Troisième comité', 'En difficulté']) expect(after, t).not.toContain(t);
   });
 
-  it('deux comptes : l’élément que B ne lit pas est absent de son fichier (cliché, fait depuis, décisions) ; aucun refus inscrit', async () => {
-    const w = await setup();
-    const camille = (await w.app.call('access.enableTeam', { confirm: true, accountName: 'Camille' })).currentAccount!;
-    const bob = await w.app.call('access.createAccount', { name: 'Bob' });
-    const perms: AccessPermission[] = [
-      { grant: { kind: 'group', group: 'projects', nature: 'read' }, scope: { kind: 'project', projectId: w.p.id } },
-      { grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'type', typeKey: 'action', projectId: w.p.id } },
-    ];
-    const role = await w.app.call('access.createRole', { name: 'Actions seulement', permissions: perms });
-    await w.app.call('access.assign', { accountId: bob.id, roleId: role.id, scope: { kind: 'project', projectId: w.p.id } });
-    const a = await w.app.call('report.exportWord', { projectId: w.p.id, reportId: w.point.id, targetPath: join(w.out, 'a.docx') });
-    expect(read(a.written.path)).toContain('Décision confidentielle');
-    await w.app.call('access.selectAccount', { accountId: bob.id });
-    const denied = () => w.app.requireSession().db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM events WHERE action = 'access.denied'`)!.n;
-    const before = denied();
-    const b = await w.app.call('report.exportWord', { projectId: w.p.id, reportId: w.point.id, targetPath: join(w.out, 'b.docx'), sections: ['risks', 'budget', 'baseline'] });
-    const text = read(b.written.path);
-    expect(text).not.toContain('Décision confidentielle');
-    expect(text).toContain('Relancer le fournisseur');
-    expect(text).toContain('En difficulté');
-    expect(denied()).toBe(before);
-    await w.app.call('access.selectAccount', { accountId: camille.id });
-  });
 });

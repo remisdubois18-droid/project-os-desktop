@@ -206,61 +206,6 @@ describe('migration de méthode (d) — UC-14, non-régression', () => {
   });
 });
 
-describe('droits en équipe (e)', () => {
-  async function team() {
-    const x = await setup();
-    const { app, libre, fixe } = x;
-    const status = await app.call('access.enableTeam', { confirm: true });
-    const owner = status.currentAccount!;
-    const accounts: Record<string, string> = {};
-    for (const p of await app.call('access.presets')) {
-      const acc = await app.call('access.createAccount', { name: `Compte ${p.name}` });
-      const role = await app.call('access.createRole', { name: `Rôle ${p.name}`, fromPreset: p.key });
-      const scopes = p.key === 'administrateur' ? [WS] : [libre, fixe].map((project) => ({ kind: 'project' as const, projectId: project.id }));
-      for (const scope of scopes) await app.call('access.assign', { accountId: acc.id, roleId: role.id, scope });
-      accounts[p.key] = acc.id;
-    }
-    const as = (key: string) => app.call('access.selectAccount', { accountId: accounts[key]! });
-    return { ...x, as, owner };
-  }
-  it('Responsable de projet et administrateur règlent ; Contributeur, Valideur, Observateur refusés mais lisent `limits`', async () => {
-    const { app, fixe, as } = await team();
-    await as('administrateur');
-    const doing = await startId(app, fixe.id, 'En cours');
-    await setLimit(app, fixe.id, doing, 2);
-    await as('responsable-projet');
-    await setLimit(app, fixe.id, doing, 3);
-    for (const role of ['contributeur', 'valideur', 'observateur']) {
-      await as(role);
-      await rejected(setLimit(app, fixe.id, doing, 8), 'FORBIDDEN');
-      await rejected(setLimit(app, fixe.id, doing, null), 'FORBIDDEN');
-      if (role !== 'valideur') expect((await get(app, fixe.id)).limits).toEqual([{ columnKey: doing, limit: 3 }]);
-    }
-  });
-  it('lecture limitée (type, objets, règle « @moi ») : board.get refusé, aucune limite rendue', async () => {
-    const { app, fixe, f1, owner } = await team();
-    const doing = await startId(app, fixe.id, 'En cours');
-    await setLimit(app, fixe.id, doing, 3);
-    const scoped = async (name: string, permissions: AccessPermission[]) => {
-      const acc = await app.call('access.createAccount', { name });
-      const role = await app.call('access.createRole', { name: `Rôle ${name}`, permissions });
-      await app.call('access.assign', { accountId: acc.id, roleId: role.id, scope: WS });
-      return acc.id;
-    };
-    const byType = await scoped('Par type', [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'type', typeKey: 'action' } }]);
-    const byObject = await scoped('Par objet', [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'object', objectId: f1.id } }]);
-    const byRule = await scoped('Par règle', [{ grant: { kind: 'nature', nature: 'read' }, scope: WS, rule: { op: 'eq', field: 'responsable', value: '@moi' } }]);
-    for (const id of [byType, byObject, byRule]) {
-      await app.call('access.selectAccount', { accountId: id });
-      await rejected(get(app, fixe.id), 'FORBIDDEN');
-      await rejected(setLimit(app, fixe.id, doing, 5), 'FORBIDDEN');
-      const history = await app.call('history.list', { projectId: fixe.id, limit: 300 }).catch(() => []);
-      expect(history.filter((e) => e.action === 'board.limitSet')).toEqual([]);
-    }
-    await app.call('access.selectAccount', { accountId: owner.id });
-  });
-});
-
 describe('Journal (f)', () => {
   it('libellés français, résumé avec le nom affiché de la colonne et l’ancienne et la nouvelle valeur, aucun changes, entityId = le projet', async () => {
     const { app, fixe } = await setup();
@@ -293,35 +238,6 @@ describe('Journal (f)', () => {
 describe('export, sauvegarde (g)', () => {
   const PW = 'mot-de-passe-de-test';
   const tableOf = (doc: { tables: { name: string; rows: Record<string, unknown>[] }[] }, name: string) => doc.tables.find((t) => t.name === name)!;
-  it('la table figure dans l’export des données ; created_by et updated_by pseudonymisés dans l’export anonymisé', async () => {
-    const { app, fixe } = await setup();
-    const status = await app.call('access.enableTeam', { confirm: true });
-    const bernard = await app.call('access.createAccount', { name: 'Bernard' });
-    const admin = (await app.call('access.roles')).find((r) => r.fromPreset === 'administrateur')!;
-    await app.call('access.assign', { accountId: bernard.id, roleId: admin.id, scope: WS });
-    await app.call('access.selectAccount', { accountId: bernard.id });
-    const doing = await startId(app, fixe.id, 'En cours');
-    await setLimit(app, fixe.id, doing, 3);
-    await app.call('access.selectAccount', { accountId: status.currentAccount!.id });
-    const { mkdirSync } = await import('node:fs');
-    const { decryptPayload } = await import('../../src/backend/modules/backup/crypto');
-    const out = join(env.root, 'sorties');
-    mkdirSync(out, { recursive: true });
-    const full = join(out, 'complet.json');
-    await app.call('backup.exportData', { destination: full, password: PW });
-    const doc = JSON.parse((await decryptPayload(full, { password: PW })).plain.toString('utf8'));
-    const rows = tableOf(doc, 'board_limits').rows;
-    expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ column_key: doing, max_cards: 3, created_by: 'Bernard', updated_by: 'Bernard' });
-    const anon = join(out, 'anonyme.json');
-    await app.call('backup.exportData', { destination: anon, password: PW, privacy: { anonymizeOthers: true } });
-    const raw = (await decryptPayload(anon, { password: PW })).plain.toString('utf8');
-    expect(raw).not.toContain('Bernard');
-    for (const r of tableOf(JSON.parse(raw), 'board_limits').rows) {
-      expect(r.created_by).toMatch(/^Personne \d+$/);
-      expect(r.updated_by).toMatch(/^Personne \d+$/);
-    }
-  });
   it('sauvegarde restaurée et espace rouvert : mêmes limites', async () => {
     const { app, libre, fixe } = await setup();
     const [, doing] = await threeColumns(app, libre.id);

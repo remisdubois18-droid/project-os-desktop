@@ -289,11 +289,10 @@ describe('marque du texte parlé gardée quand la régénération garde l’anci
   const markSpoken = (a: BackendApp, meetingId: string) =>
     a.currentSession!.db.run("UPDATE meeting_minutes_choice SET drafted_mode = 'transcription', drafted_spoken = 1 WHERE meeting_id = ?", meetingId);
 
-  async function scenario(team: boolean) {
+  async function scenario() {
     env = testEnv();
     const a = fixedApp('a');
     const { projectId, meetingId, recette, draft } = await prepare(a);
-    if (team) await a.call('access.enableTeam', { confirm: true, accountName: 'Claire' });
     markSpoken(a, meetingId);
     // Claire corrige le texte (qui portait le texte parlé) ; la réunion change la même phrase ; mode « notes ».
     const saved = await correct(a, meetingId, draft);
@@ -314,97 +313,7 @@ describe('marque du texte parlé gardée quand la régénération garde l’anci
   }
 
   it('espace individuel : « Garder ma correction » garde la marque', async () => {
-    await scenario(false);
-  });
-
-  it('espace d’équipe (mode forcé à « notes ») : même chemin, marque gardée', async () => {
-    await scenario(true);
+    await scenario();
   });
 });
 
-describe('rejeu : texte retenu et nouvelle base posés tels quels, jamais une nouvelle fusion', () => {
-  it('opération captée : mergedSections, generatedSections, expectedRev ré-ancrée ; rejeu sur un second espace à l’identique', async () => {
-    env = testEnv();
-    const a = fixedApp('a');
-    await a.call('workspace.create', { directory: join(env.workspacesDir, 'ws-a'), name: 'Équipe' });
-    const r = recorder();
-    contexts.get('sync')!.capture.setHook(r.hook);
-    const projectId = (await a.call('projects.create', { name: 'Refonte', methodKey: 'builtin.simple' })).id;
-    const claire = (await a.call('access.enableTeam', { confirm: true, accountName: 'Claire' })).currentAccount!;
-    const m = await a.call('meetings.schedule', { projectId, title: 'Comité', date: '2026-12-08' });
-    const meetingId = m.meeting.id;
-    const planning = await a.call('meetings.addAgendaPoint', { meetingId, title: 'Planning' });
-    const recette = await a.call('meetings.addAgendaPoint', { meetingId, title: 'Recette métier' });
-    await a.call('meetings.updateAgendaPoint', { id: recette.id, notes: 'Déploiement lundi\nRecette par Marie' });
-    const draft = await a.call('meetings.generateMinutes', { meetingId });
-    const saved = await correct(a, meetingId, draft);
-    await a.call('meetings.updateAgendaPoint', { id: planning.id, notes: 'Jalon reporté' });
-    const regen = await a.call('meetings.generateMinutes', { meetingId, expectedRev: saved.rev });
-
-    const genEnds = r.ends.filter((e) => e.method === 'meetings.generateMinutes');
-    expect(genEnds).toHaveLength(2);
-    const p = genEnds[1]!.params as { expectedRev: number; mergedSections: { key: string; body: string }[]; generatedSections: { key: string; body: string }[] };
-    expect(p.expectedRev).toBe(saved.rev);
-    expect(p.mergedSections.map((x) => ({ key: x.key, body: x.body }))).toEqual(regen.sections.map((x) => ({ key: x.key, body: x.body })));
-    expect(p.generatedSections.find((x) => x.key === 'faits')!.body).toContain('Déploiement lundi');
-
-    const ops = r.ends
-      .filter((e) => e.uncaptured === null && ['projects.create', 'meetings.schedule', 'meetings.addAgendaPoint', 'meetings.updateAgendaPoint', 'meetings.generateMinutes', 'meetings.saveMinutesDraft'].includes(e.method))
-      .map((e) => ({ id: e.operationId, method: e.method, params: e.params, createdIds: e.createdIds, accountId: claire.id, accountName: claire.name, at: AT }));
-    const b = fixedApp('b');
-    await b.call('workspace.create', { directory: join(env.workspacesDir, 'ws-b'), name: 'Équipe' });
-    const syncB = contexts.get('sync')!;
-    for (const op of ops) expect(await syncB.capture.replay(op), op.method).toMatchObject({ ok: true });
-    const draftB = (await b.call('meetings.get', { meetingId })).minutesDraft!;
-    expect(draftB.rev).toBe(regen.rev);
-    expect(draftB.sections).toEqual(regen.sections);
-    // Journal concordant : même résumé qu'à l'origine.
-    const histA = (await a.call('history.list', { entityId: meetingId })).filter((e) => e.action === 'meetings.minutes_generated').map((e) => (e.data as { summary: string }).summary);
-    const histB = (await b.call('history.list', { entityId: meetingId })).filter((e) => e.action === 'meetings.minutes_generated').map((e) => (e.data as { summary: string }).summary);
-    expect(histB).toEqual(histA);
-
-    // La base posée par le rejeu sert à la régénération suivante au poste B (correction gardée).
-    const s2 = await b.call('meetings.saveMinutesDraft', { meetingId, rev: draftB.rev, sections: [{ key: 'faits', body: body(draftB, 'faits')!.replace('Recette par Marie', 'Recette par Marie Martin') }] });
-    const regenB = await b.call('meetings.generateMinutes', { meetingId, expectedRev: s2.rev });
-    expect(body(regenB, 'faits')).toContain('Recette par Marie Martin');
-    expect(body(regenB, 'faits')).toContain('Déploiement jeudi');
-  });
-
-  it('texte transporté posé tel quel (aucune refusion) ; révision divergée : refus ; opération ancienne : régénération comme avant', async () => {
-    env = testEnv();
-    const a = fixedApp('a');
-    const { meetingId, draft } = await prepare(a);
-    const claire = (await a.call('access.enableTeam', { confirm: true, accountName: 'Claire' })).currentAccount!;
-    const saved = await correct(a, meetingId, draft);
-    const sync = contexts.get('sync')!;
-    const op = (id: string, params: Record<string, unknown>) => ({ id, method: 'meetings.generateMinutes', params: { meetingId, ...params }, createdIds: [], accountId: claire.id, accountName: claire.name, at: AT, source: 'received' as const });
-
-    // Texte qu'aucune fusion ne produirait : posé tel quel, avec sa base.
-    const transported = saved.sections.map((x) => ({ ...x, body: x.key === 'faits' ? 'Texte retenu transporté' : x.body }));
-    const generated = saved.sections.map((x) => ({ ...x, body: x.key === 'faits' ? 'Base transportée' : x.body }));
-    expect(await sync.capture.replay(op('op-transportee', { expectedRev: saved.rev, mergedSections: transported, generatedSections: generated }))).toMatchObject({ ok: true });
-    const posed = (await a.call('meetings.get', { meetingId })).minutesDraft!;
-    expect(posed.rev).toBe(saved.rev + 1);
-    expect(body(posed, 'faits')).toBe('Texte retenu transporté');
-
-    // Révision divergée mais texte déjà présent : effet tenu, l'événement de l'origine est reproduit.
-    const countGen = async () => (await a.call('history.list', { entityId: meetingId })).filter((e) => e.action === 'meetings.minutes_generated').length;
-    const before = await countGen();
-    expect(await sync.capture.replay(op('op-deja-tenue', { expectedRev: saved.rev, mergedSections: transported, generatedSections: generated }))).toMatchObject({ ok: true });
-    expect(await countGen()).toBe(before + 1);
-    expect((await a.call('meetings.get', { meetingId })).minutesDraft!.rev).toBe(posed.rev);
-
-    // Révision divergée : refus, rien d'écrit.
-    const diverged = await sync.capture.replay(op('op-divergente', { expectedRev: saved.rev, mergedSections: saved.sections, generatedSections: generated }));
-    expect(diverged.ok).toBe(false);
-    expect(body((await a.call('meetings.get', { meetingId })).minutesDraft!, 'faits')).toBe('Texte retenu transporté');
-
-    // La base posée est bien celle transportée : « mien » ≠ base, « leur » ≠ base → conflit au geste suivant.
-    await expect(a.call('meetings.generateMinutes', { meetingId, expectedRev: posed.rev })).rejects.toMatchObject({ code: 'CONFLICT' });
-
-    // Opération ancienne, sans paramètres transportés : régénération comme aujourd'hui (tout remplacé).
-    expect(await sync.capture.replay(op('op-ancienne', {}))).toMatchObject({ ok: true });
-    const old = (await a.call('meetings.get', { meetingId })).minutesDraft!;
-    expect(body(old, 'faits')).toContain('Déploiement lundi');
-  });
-});

@@ -108,22 +108,6 @@ const rejected = async (p: Promise<unknown>) => {
   throw new Error('Un refus était attendu.');
 };
 
-/** Équipe : propriétaire (« Admin ») puis comptes créés avec des rôles, chacun assigné à une portée. */
-async function team() {
-  const owner = (await app.call('access.enableTeam', { confirm: true, accountName: 'Admin' })).currentAccount!;
-  const as = (accountId: string) => app.call('access.selectAccount', { accountId });
-  const member = async (name: string, grants: { permissions: AccessPermission[]; scope?: { kind: 'workspace' } | { kind: 'project'; projectId: string } }[]) => {
-    await as(owner.id);
-    const acc = await app.call('access.createAccount', { name });
-    for (const [i, g] of grants.entries()) {
-      const role = await app.call('access.createRole', { name: `Rôle ${i} de ${name}`, permissions: g.permissions });
-      await app.call('access.assign', { accountId: acc.id, roleId: role.id, scope: g.scope ?? WS });
-    }
-    return acc;
-  };
-  return { owner, member, as };
-}
-
 describe('accord, aperçu et contenu envoyé', () => {
   it('accord qui ne nomme pas l’Administration : aperçu et envoi refusés avant tout réseau', async () => {
     const c = await connect(server.base.openai, ['project']);
@@ -142,7 +126,9 @@ describe('accord, aperçu et contenu envoyé', () => {
     expect(preview.dataKinds.map((k) => k.key)).toEqual(['instructions.fixed', 'methods.published']);
     expect(preview.sent.length).toBeGreaterThan(0);
     expect(preview.sent.every((s) => s.count === 1)).toBe(true);
-    expect(preview.notSent).toEqual([]);
+    // Audit FUN-01 (D-312) : avec les méthodes fournies du jour, les plus longues versions dépassent les bornes et sont dites
+    // « non envoyées » (coupure par version entière, la plus longue d'abord) ; aucune n'est tronquée.
+    expect(preview.notSent.every((n) => n.reason === 'limit' && n.count === 1)).toBe(true);
     expect(preview.notices).toContain(ADMIN_RAW_TEXT_NOTICE);
     expect(preview.request.body).toContain('builtin.simple');
     expect(preview.request.headers.authorization ?? '').not.toContain(KEY);
@@ -165,7 +151,7 @@ describe('accord, aperçu et contenu envoyé', () => {
     }
   });
 
-  it('seuls access.status (compte), methods.list et methods.get sont appelés ; rejoués après la réponse ; aucun access.*, history.list, projects.* ni items.*', async () => {
+  it('seuls methods.list et methods.get sont appelés ; rejoués après la réponse ; aucun access.*, history.list, projects.* ni items.*', async () => {
     const c = await connect(server.base.openai);
     const real = app.requireSession();
     const calls: string[] = [];
@@ -178,7 +164,7 @@ describe('accord, aperçu et contenu envoyé', () => {
     const preview = await svc.askPreview(adminInput(c.id));
     expect(calls.length).toBeGreaterThan(1);
     await svc.ask({ ...adminInput(c.id), fingerprint: preview.fingerprint });
-    expect([...new Set(calls)].sort()).toEqual(['access.status', 'methods.get', 'methods.list']);
+    expect([...new Set(calls)].sort()).toEqual(['methods.get', 'methods.list']);
     // Aperçu, assemblage de l'envoi, relecture après la réponse.
     expect(calls.filter((m) => m === 'methods.list').length).toBe(3);
   });
@@ -236,27 +222,6 @@ describe('envoi, réponse, traces et réponse gardée', () => {
     const { result } = await askAll(adminInput(c.id));
     expect(result.answer!.notices).toContain('Aucune source vérifiée : cette réponse ne s’appuie sur aucune méthode publiée envoyée.');
     expect(result.answer!.notices.join(' ')).not.toContain('du projet');
-  });
-
-  it('réponse gardée à portée nulle, pour son seul auteur : l’autre compte ne la voit pas et ne peut pas l’effacer', async () => {
-    const c = await connect(server.base.openai);
-    const { owner, member, as } = await team();
-    const lia = await member('Lia', [{ permissions: [cap('providers.askPreview'), cap('providers.ask')] }]);
-    await as(owner.id);
-    const { result } = await askAll(adminInput(c.id, 'Question de l’administrateur ?'));
-    const mine = await app.call('providers.answers', {});
-    expect(mine).toHaveLength(1);
-    expect(mine[0]).toMatchObject({ runId: result.run.id, projectId: null, assistant: 'administration', masked: false, question: 'Question de l’administrateur ?' });
-    expect(mine[0]!.answer!.text).toContain('Réponse Administration');
-    await as(lia.id);
-    expect(await app.call('providers.answers', {})).toEqual([]);
-    expect((await rejected(app.call('providers.deleteAnswer', { id: mine[0]!.id }))).code).toBe('NOT_FOUND');
-    // Lia pose sa propre question : elle ne voit que la sienne.
-    await askAll(adminInput(c.id, 'Question de Lia ?'));
-    const hers = await app.call('providers.answers', {});
-    expect(hers.map((a) => a.question)).toEqual(['Question de Lia ?']);
-    await as(owner.id);
-    expect((await app.call('providers.answers', {})).map((a) => a.question)).toEqual(['Question de l’administrateur ?']);
   });
 
   it('A12 : deux envois simultanés — un seul part, l’autre est refusé', async () => {
@@ -332,68 +297,6 @@ describe('envoi, réponse, traces et réponse gardée', () => {
     const { preview: p2, result: r2 } = await askAll(adminInput(ok.id));
     expect(JSON.stringify([p2, r2])).not.toContain(KEY);
     expect(leaksInWorkspace([KEY])).toEqual([]);
-  });
-});
-
-describe('compte de portée partielle (Q-AP-ADM) : deux faces', () => {
-  it('Camille (lit le seul type « réunion » de Voirie) interroge l’Administration : la requête part, rien de Voirie ne sort ; sur le Projet : refus exact', async () => {
-    const c = await connect(server.base.openai, ['project', 'administration']);
-    const voirie = await app.call('projects.create', { name: 'Voirie', methodKey: 'builtin.simple' });
-    const meeting = await app.call('items.create', { projectId: voirie.id, typeKey: 'reunion', title: 'Réunion TEMOIN-REUNION-VOIRIE', fields: { date_reunion: '2026-11-12' } });
-    const action = await app.call('items.create', { projectId: voirie.id, typeKey: 'action', title: 'Action TEMOIN-ACTION-VOIRIE' });
-    await app.call('methods.deprecate', { key: 'builtin.simple', version: '1.0.0', reason: 'MOTIF-TEMOIN-CAMILLE' });
-    const { owner, member, as } = await team();
-    const camille = await member('Camille', [
-      { permissions: [cap('providers.askPreview'), cap('providers.ask'), cap('providers.askRuns')] },
-      { permissions: [{ grant: READ, scope: { kind: 'type', typeKey: 'reunion' } }], scope: { kind: 'project', projectId: voirie.id } },
-    ]);
-    await as(camille.id);
-    const { preview, result } = await askAll(adminInput(c.id, 'Quels types d’objets la méthode simple définit-elle ?'));
-    expect(chatsOf(server)).toHaveLength(1);
-    const body = chatsOf(server).at(-1)!.body;
-    expect(body).toBe(preview.request.body);
-    expect(result.run.outcome, result.error ?? '').toBe('answered');
-    const parts = {
-      preview,
-      body,
-      result,
-      runs: await app.call('providers.askRuns', {}),
-      answers: await app.call('providers.answers', {}),
-      traces: traceRows(),
-    };
-    const everything = JSON.stringify(parts);
-    for (const w of ['Voirie', voirie.id, meeting.ref, action.ref, 'TEMOIN-REUNION-VOIRIE', 'TEMOIN-ACTION-VOIRIE', 'projectCount', 'MOTIF-TEMOIN-CAMILLE']) {
-      expect(everything, w).not.toContain(w);
-    }
-    // Même compte sur l'assistant Projet : refus avec le message exact, aucune requête de plus.
-    const before = chatsOf(server).length;
-    expect(await rejected(app.call('providers.askPreview', projectInput(c.id, voirie.id)))).toMatchObject({ message: WHOLE_PROJECT });
-    expect(await rejected(app.call('providers.ask', { ...projectInput(c.id, voirie.id), fingerprint: 'f'.repeat(64) }))).toMatchObject({ message: WHOLE_PROJECT });
-    expect(chatsOf(server)).toHaveLength(before);
-    // Contrôle positif : le propriétaire, qui lit tout, reçoit les titres sur le Projet (les témoins sont donc cherchables).
-    await as(owner.id);
-    const full = await app.call('providers.askPreview', projectInput(c.id, voirie.id));
-    expect(full.request.body).toContain('TEMOIN-REUNION-VOIRIE');
-  });
-
-  it('même rôle sans providers.ask : aperçu admis, envoi refusé, aucune requête', async () => {
-    const c = await connect(server.base.openai);
-    const { member, as } = await team();
-    const dan = await member('Dan', [{ permissions: [cap('providers.askPreview')] }]);
-    await as(dan.id);
-    const preview = await app.call('providers.askPreview', adminInput(c.id));
-    expect(preview.assistant.kind).toBe('administration');
-    expect((await rejected(app.call('providers.ask', { ...adminInput(c.id), fingerprint: preview.fingerprint }))).code).toBe('FORBIDDEN');
-    expect(chatsOf(server)).toEqual([]);
-    expect(await app.call('providers.askRuns', { assistant: 'administration' }).catch(() => [])).toEqual([]);
-  });
-
-  it('équipe sans compte choisi : refus, rien n’est lu ni envoyé', async () => {
-    const c = await connect(server.base.openai);
-    await team();
-    await app.call('access.leaveAccount');
-    expect((await rejected(app.call('providers.askPreview', adminInput(c.id)))).code).toBe('FORBIDDEN');
-    expect(chatsOf(server)).toEqual([]);
   });
 });
 

@@ -2,8 +2,9 @@
  * Hôte du lecteur ONE en WebAssembly (Windows, décision D-57) : le module n'a aucun import et tourne dans un processus
  * séparé, détruit après chaque appel. Le moteur WebAssembly n'est PAS une frontière du système d'exploitation : le
  * confinement repose sur l'absence d'import dans le module (aucune fonction hôte), son plafond de mémoire écrit dans le
- * module, le délai tenu ici, et le modèle de permissions de Node (aucun fichier hors du dossier privé, aucun processus
- * enfant, aucun fil, aucun module natif). Un défaut du moteur serait une évasion (docs/formats/LECTEUR_ONE.md, « Windows »).
+ * module, le délai tenu ici, le dossier privé, et — sous Node seulement (essais) — le modèle de permissions de Node ; dans
+ * l'application, le processus utilitaire d'Electron n'applique pas ces options (SEC-02, docs/securite/SEC02_FUSIBLES.md).
+ * Un défaut du moteur serait une évasion (docs/formats/LECTEUR_ONE.md, « Windows »).
  * Aucun repli : un module absent, altéré ou invalide est refusé par l'appelant, jamais lu sans ces plafonds.
  */
 import { chmodSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
@@ -11,7 +12,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ONE_LIMITS } from '../../core/documents/one';
 import { readBoundedFile } from './bounded-file';
-import { runExternal, type ExternalProcessPort, type ExternalProcessResult } from './external-process';
+import type { ExternalProcessResult } from './external-process';
+import { runNodeModule, type NodeProcessHost } from './node-process';
 import { sha256 } from './hash';
 
 /** Plafond de mémoire du module, en pages WebAssembly de 64 Kio (512 Mio, comme `--max-memory` de build.mjs). */
@@ -81,7 +83,7 @@ export function oneWasmModuleProblem(bytes: Uint8Array): string | null {
 
 /**
  * Programme du processus hôte, écrit dans le dossier privé (même méthode que la passerelle XLSB). Entrée : octets de la
- * section sur stdin ; sortie : JSON du module suivi d'une fin de ligne, comme le binaire natif ; code 0 (succès ou
+ * section dans `input.bin` du dossier privé ; sortie : JSON du module suivi d'une fin de ligne, comme le binaire natif ; code 0 (succès ou
  * capacités), 2 (refus structuré), 64 (appel inconnu), 66 (entrée trop grande), 70 (piège, erreur du moteur), 71 (module
  * refusé par la vérification des imports), 72 (réservation impossible). Les imports sont revérifiés avant toute
  * instanciation, et l'objet d'import fourni est vide.
@@ -92,15 +94,14 @@ const path = require('node:path');
 const INPUT_MAX = ${ONE_LIMITS.inputBytes} + 1;
 const REQUIRED = ${JSON.stringify(ONE_WASM_EXPORTS)};
 const done = (code) => process.exit(code);
+// Équivalent de --disable-proto=throw, que le processus utilitaire d'Electron n'applique pas (SEC-02).
+delete Object.prototype.__proto__;
+// Entrée : fichier privé du dossier (un processus utilitaire d'Electron n'a pas d'entrée standard, SEC-02).
 async function input() {
-  const chunks = [];
-  let total = 0;
-  for await (const chunk of process.stdin) {
-    total += chunk.length;
-    if (total > INPUT_MAX) return null;
-    chunks.push(chunk);
-  }
-  return Buffer.concat(chunks, total);
+  const file = path.join(__dirname, 'input.bin');
+  const size = fs.statSync(file).size;
+  if (size > INPUT_MAX) return null;
+  return fs.readFileSync(file);
 }
 (async () => {
   try {
@@ -151,7 +152,7 @@ const refusal = (code: string): ExternalProcessResult => ({
  * fermés (code non nul ou drapeaux du résultat), jamais un texte partiel. Entrée de plus de 16 Mio + 1 : refus `INPUT_LIMIT`
  * sans lancer de processus.
  */
-export async function runOneWasm(run: OneWasmRun, port?: ExternalProcessPort): Promise<ExternalProcessResult> {
+export async function runOneWasm(run: OneWasmRun, host?: NodeProcessHost): Promise<ExternalProcessResult> {
   if (run.input && run.input.byteLength > ONE_LIMITS.inputBytes + 1) return refusal('INPUT_LIMIT');
   const directory = mkdtempSync(join(tmpdir(), 'project-os-one-wasm-'));
   try {
@@ -163,14 +164,17 @@ export async function runOneWasm(run: OneWasmRun, port?: ExternalProcessPort): P
     if (sha256(readBoundedFile(join(real, ONE_WASM_FILE), run.module.byteLength, 'Le module OneNote privé', ordinary)) !== run.moduleSha256) {
       throw new Error('La copie privée du module OneNote a changé.');
     }
-    const env: NodeJS.ProcessEnv = { ELECTRON_RUN_AS_NODE: '1', LANG: 'C.UTF-8', TZ: 'UTC' };
+    if (run.mode === '--read-section') writeFileSync(join(real, 'input.bin'), run.input ?? new Uint8Array(0), { flag: 'wx', mode: 0o400 });
+    const env: NodeJS.ProcessEnv = { LANG: 'C.UTF-8', TZ: 'UTC' };
     if (process.platform === 'win32' && process.env.SystemRoot) env.SystemRoot = process.env.SystemRoot;
-    // Le même exécutable sert d'interpréteur sous Electron (fusible `RunAsNode` à conserver, comme pour SheetJS).
-    const sandbox = ['--permission', `--allow-fs-read=${real}`, '--max-old-space-size=256', '--disable-proto=throw', '--no-addons'];
-    return await runExternal({
-      executable: process.execPath, args: [...sandbox, join(real, 'host.cjs'), run.mode], cwd: real, env,
+    // Processus séparé par l'hôte des processus Node (SEC-02 : `utilityProcess` dans l'application, sans le fusible
+    // RunAsNode). Les options de Node ci-dessous (modèle de permissions, mémoire) ne s'appliquent que sous Node (essais) :
+    // dans l'application, le confinement tient à l'absence d'import du module, à son plafond de mémoire, au délai et au
+    // dossier privé (docs/securite/SEC02_FUSIBLES.md).
+    const execArgv = ['--permission', `--allow-fs-read=${real}`, '--max-old-space-size=256', '--disable-proto=throw', '--no-addons'];
+    return await runNodeModule({
+      modulePath: join(real, 'host.cjs'), args: [run.mode], execArgv, cwd: real, env, serviceName: 'Lecteur OneNote',
       timeoutMs: run.timeoutMs ?? ONE_LIMITS.timeoutMs, maxStdoutBytes: ONE_LIMITS.outputBytes, maxStderrBytes: ONE_LIMITS.stderrBytes,
-      ...(run.mode === '--read-section' ? { stdinBytes: run.input ?? new Uint8Array(0), maxStdinBytes: ONE_LIMITS.inputBytes + 1 } : {}),
-    }, port);
+    }, host);
   } finally { rmSync(directory, { recursive: true, force: true }); }
 }

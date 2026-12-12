@@ -10,7 +10,6 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { decryptPayload } from '../../src/backend/modules/backup/crypto';
 import { testEnv, type TestEnv } from '../helpers/backend';
-import { RACI_KINDS } from '../../src/core/stakeholders';
 import { NOMS, methodeEssai } from '../fixtures/bao12/methode';
 
 const PW = 'mot-de-passe-de-test';
@@ -85,32 +84,4 @@ describe('export anonymisé et parties prenantes', () => {
     expect(raw).toMatch(/Appeler Personne \d+/);
   });
 
-  it('espace d’équipe : le Journal, qui porte des titres de parties prenantes, ne garde aucun nom en clair', async () => {
-    const { app, projectId, exporter } = await espace();
-    await app.call('access.enableTeam', { confirm: true, accountName: 'Testeur' });
-    // Écritures faites EN ÉQUIPE : création, modification, lettre RACI, suppression — chacune inscrite au Journal.
-    const claire = await app.call('items.create', {
-      projectId,
-      typeKey: 'partie_prenante',
-      title: NOMS.claire,
-      fields: { personne: NOMS.claire, influence: 'forte', interet: 'faible', attentes: `${NOMS.claire} veut valider chaque jalon` },
-    });
-    const ines = await app.call('items.create', { projectId, typeKey: 'partie_prenante', title: `${NOMS.ines} (riveraine)`, fields: { personne: NOMS.ines, influence: 'faible', interet: 'fort' } });
-    const action = await app.call('items.create', { projectId, typeKey: 'action', title: `Préparer le point avec ${NOMS.claire}`, fields: {} });
-    await app.call('items.update', { id: claire.id, rev: claire.rev, fields: { interet: 'fort' } });
-    await app.call('links.create', { projectId, fromId: claire.id, toId: action.id, kind: RACI_KINDS.A });
-    await app.call('items.delete', { id: ines.id, rev: ines.rev });
-
-    // Témoins : le Journal existe et le fichier complet porte bien les noms (titres compris).
-    const journal = JSON.stringify((await app.call('backup.auditQuery', { limit: 200 })).events);
-    expect(journal).toContain(NOMS.claire);
-    expect(journal).toContain(NOMS.ines);
-    const complet = await exporter('complet.json', false);
-    expect(complet.raw).toContain(NOMS.claire);
-    expect(complet.raw).toContain(NOMS.ines);
-
-    const { res, raw } = await exporter('anonyme.json', true);
-    expect(res.anonymized).toBe(true);
-    for (const secret of [NOMS.claire, 'Vasselin', NOMS.ines, 'Rochebrune']) expect(raw, secret).not.toContain(secret);
-  });
 });

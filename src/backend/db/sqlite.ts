@@ -24,6 +24,15 @@ export interface Db {
    * vide qui laisserait croire qu'une annulation partielle n'a pas eu lieu.
    */
   transaction<T>(fn: () => T): T;
+  /**
+   * Transaction de premier niveau tenue **ouverte entre plusieurs appels** (lot atomique, audit du 2026-12-11, DATA-01) :
+   * `begin` ouvre (refus si une transaction est déjà ouverte), chaque `transaction` faite ensuite devient un SAVEPOINT,
+   * `commit` valide le tout, `rollback` annule le tout. Un arrêt du processus avant `commit` laisse la base telle
+   * qu'avant `begin` (annulation par SQLite à la réouverture).
+   */
+  begin(): void;
+  commit(): void;
+  rollback(): void;
   readonly inTransaction: boolean;
   readonly path: string;
   close(): void;
@@ -53,6 +62,11 @@ export class SqliteDb implements Db {
   private readonly cache = new Map<string, StatementSync>();
   private depth = 0;
   private spCounter = 0;
+  /**
+   * Transaction de premier niveau annulée par SQLite lui-même (disque plein, erreur d'E/S…) pendant qu'elle était tenue ouverte
+   * (`begin`) : toute écriture suivante est refusée jusqu'à `rollback`, au lieu de s'enregistrer seule hors du lot (D-314).
+   */
+  private broken = false;
   readonly path: string;
 
   constructor(path: string, options: { readOnly?: boolean } = {}) {
@@ -109,6 +123,7 @@ export class SqliteDb implements Db {
   }
 
   transaction<T>(fn: () => T): T {
+    if (this.depth > 0 && this.broken) throw new Error('La transaction en cours a été annulée par la base : rien de plus n’est écrit.');
     if (this.depth > 0) {
       // Savepoint unique par appel imbriqué (D-10) : `fn` qui lève annule ses seules écritures — le
       // point de sauvegarde est toujours relâché, et le `depth` rendu quoi qu'il arrive.
@@ -125,7 +140,8 @@ export class SqliteDb implements Db {
           this.db.exec(`ROLLBACK TO SAVEPOINT ${quoteIdent(name)}`);
           this.db.exec(`RELEASE SAVEPOINT ${quoteIdent(name)}`);
         } catch {
-          /* transaction extérieure déjà annulée par SQLite : rien à relâcher */
+          // Transaction extérieure déjà annulée par SQLite : rien à relâcher ; le lot tenu ouvert est marqué perdu.
+          this.broken = true;
         }
         throw e;
       } finally {
@@ -148,6 +164,39 @@ export class SqliteDb implements Db {
       throw e;
     } finally {
       this.depth = 0;
+      this.broken = false;
+    }
+  }
+
+  begin(): void {
+    if (this.depth > 0) throw new Error('Une transaction est déjà ouverte : le lot ne peut pas commencer.');
+    this.db.exec('BEGIN IMMEDIATE');
+    this.depth = 1;
+  }
+
+  commit(): void {
+    if (this.depth !== 1) throw new Error(this.depth === 0 ? 'Aucun lot ouvert à valider.' : 'Une transaction imbriquée est encore ouverte : le lot ne peut pas être validé.');
+    if (this.broken) {
+      this.rollback();
+      throw new Error('La transaction a été annulée par la base en cours de route : rien n’a été enregistré.');
+    }
+    try {
+      this.db.exec('COMMIT');
+    } catch (e) {
+      this.rollback();
+      throw e;
+    }
+    this.depth = 0;
+  }
+
+  rollback(): void {
+    try {
+      this.db.exec('ROLLBACK');
+    } catch {
+      /* transaction déjà annulée par SQLite (ou jamais ouverte) */
+    } finally {
+      this.depth = 0;
+      this.broken = false;
     }
   }
 

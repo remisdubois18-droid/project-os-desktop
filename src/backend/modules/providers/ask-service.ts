@@ -142,12 +142,9 @@ export class AskService {
     this.dataClasses = new DataClassStore(session);
   }
 
-  /** Compte qui interroge : en équipe, le compte choisi sur ce poste (sinon refus, rien n'est lu). */
+  /** Compte qui interroge : aucun en V1 (sans comptes, D-312). */
   async #actor(): Promise<Actor> {
-    const status = await this.call('access.status', undefined as never);
-    if (!status.team) return { accountId: null };
-    if (!status.currentAccount) throw new PosError('FORBIDDEN', ASK_PICK_ACCOUNT);
-    return { accountId: status.currentAccount.id };
+    return { accountId: null };
   }
 
   async #prepare(p: AskInput, moment: 'preview' | 'run', token?: string): Promise<Prepared> {

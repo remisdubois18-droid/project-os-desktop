@@ -11,21 +11,25 @@ files:
   - '!dist/**/*.map'
   - package.json
 asar: true
-# Fusibles Electron (décision 3B du propriétaire, 2026-10-15 ; revue du 2026-10-14 zone 1 m-10) : basculés dans
+# Fusibles Electron (décision 3B du propriétaire, 2026-10-15 ; audit du 2026-12-11, constat SEC-02) : basculés dans
 # l'exécutable à la construction et contrôlés par `scripts/check-package.mjs` (EXPECTED_FUSES).
-# - runAsNode reste actif : processus de conversion XLSB, transcription locale et point hébergé en dépendent ;
+# - runAsNode coupé (SEC-02) : l'exécutable installé ne sert plus d'interpréteur Node (ELECTRON_RUN_AS_NODE ignoré) ;
+#   transcription locale, export XLSB et lecteur ONE passent par `utilityProcess` (src/main/node-process-host.ts) ;
 # - enableNodeOptionsEnvironmentVariable coupé : NODE_OPTIONS n'est plus lu par l'application installée (vérifié,
-#   52f7acea) ; NODE_EXTRA_CA_CERTS relève du même fusible selon la documentation d'Electron (non essayé) ; la voie
-#   prise en charge pour un point à certificat autosigné est l'empreinte du certificat ;
-# - enableNodeCliInspectArguments reste actif : Playwright lance l'application installée avec --inspect=0 ;
+#   52f7acea) ;
+# - enableNodeCliInspectArguments coupé (SEC-02) : --inspect et --inspect-brk sont ignorés ; seul le paquet de recette
+#   (`POS_DIST_RECETTE=1`, jamais diffusé) le garde actif, car Playwright lance l'application avec --inspect=0 ;
+# - enableEmbeddedAsarIntegrityValidation activé (SEC-02) : l'empreinte de app.asar est ancrée dans l'exécutable
+#   (Windows : ressource INTEGRITY écrite par electron-builder ; sans effet sous Linux, où Electron ne la contrôle pas) ;
 # - onlyLoadAppFromAsar activé : l'application (point d'entrée) n'est chargée que depuis resources/app.asar, sans
 #   repli sur resources/app/ ni default_app.asar. Les composants de resources/ (engine/stt-worker.js et l'addon
-#   sherpa, sheetjs, odb, one, access) restent hors de l'archive, et l'intégrité de l'archive n'est pas ancrée
-#   (EnableEmbeddedAsarIntegrityValidation non activé) : ce fusible ne protège pas ces fichiers.
+#   sherpa, sheetjs, odb, one, access, dictionaries) restent hors de l'archive : leurs empreintes sont contrôlées à
+#   l'usage (sheetjs, one, access) ou à l'inspection du paquet.
 electronFuses:
-  runAsNode: true
+  runAsNode: false
   enableNodeOptionsEnvironmentVariable: false
-  enableNodeCliInspectArguments: true
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
   onlyLoadAppFromAsar: true
 # Moteur de transcription local (R-34, CH-T) : hors asar — addon natif et modèles chargés à l'exécution par un
 # processus de travail (fork). resources/engine/ = modèles + VAD + worker compilé (+ sherpa par plateforme ci-dessous)
@@ -71,6 +75,14 @@ extraResources:
       - probes/firebird.odb
   - from: scripts/odb/project_os_odb.py
     to: odb/project_os_odb.py
+  # Dictionnaires du correcteur (SEC-03) : livrés pour qu'aucun ne soit téléchargé depuis Google (provenance : NOTICE.txt).
+  - from: resources/dictionaries
+    to: dictionaries
+    filter:
+      - fr-FR-3-0.bdic
+      - en-US-10-1.bdic
+      - NOTICE.txt
+      - LICENSES-hunspell_dictionaries.txt
 # Aucune publication ni fichier de mise à jour (latest.yml) : pas de mise à jour automatique (aucune dépendance à un
 # serveur). La construction ne dépend donc plus des métadonnées git (copie de travail liée, archive ZIP des sources).
 publish: null

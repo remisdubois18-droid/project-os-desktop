@@ -32,7 +32,6 @@ import { SOURCE_MASTER_LABEL, SOURCE_RESOLUTION_LABELS, SYNC_DECISION_LABELS, SY
 import { nothingToDoMessage } from './pending-rows';
 import { CountsList } from './SyncHistory';
 import { failureCause, failureCauseText } from '../../../core/connectors/failure-cause';
-import { TeamNotice } from './TeamNotice';
 import { plural } from '../../components/text';
 
 export function SyncPanel({ connection, onClose }: { connection: ConnectorSummary; onClose: () => void }) {
@@ -166,7 +165,6 @@ export function SyncPanel({ connection, onClose }: { connection: ConnectorSummar
     <section className="connectors-card" aria-labelledby={`${uid}-title`}>
       <h3 id={`${uid}-title`}>Analyse de la synchronisation</h3>
       <p className="muted">Rien n’est modifié tant que vous n’avez pas confirmé l’application. Chaque choix relance l’analyse.</p>
-      <TeamNotice genre={connection.kind} place="sync" />
       {loading && <Spinner label="Analyse en cours…" />}
       {resetNotice && (
         <p className="connectors-done" role="status">

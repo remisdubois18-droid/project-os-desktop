@@ -102,30 +102,6 @@ describe('Mandat B-2 — diaporama de comité relu par un lecteur indépendant',
       expect(readdirSync(w.out)).toContain('comite.pdf');
     } else t.annotate('LibreOffice absent : ouverture non essayée');
   }, 180_000);
-
-  it('accès limité : Bob (actions seulement) n’obtient ni la décision qu’il ne lit pas, ni son compte dans la tuile', async (t) => {
-    const bin = python();
-    if (!bin) {
-      t.skip();
-      return;
-    }
-    const w = await setup();
-    await w.app.call('access.enableTeam', { confirm: true, accountName: 'Camille' });
-    const bob = await w.app.call('access.createAccount', { name: 'Bob' });
-    const perms: AccessPermission[] = [
-      { grant: { kind: 'group', group: 'projects', nature: 'read' }, scope: { kind: 'project', projectId: w.p.id } },
-      { grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'type', typeKey: 'action', projectId: w.p.id } },
-    ];
-    const role = await w.app.call('access.createRole', { name: 'Actions seulement', permissions: perms });
-    await w.app.call('access.assign', { accountId: bob.id, roleId: role.id, scope: { kind: 'project', projectId: w.p.id } });
-    await w.app.call('access.selectAccount', { accountId: bob.id });
-    const r = await w.app.call('report.exportDeck', { projectId: w.p.id, reportId: w.point.id, targetPath: join(w.out, 'bob.pptx') });
-    const slides = readIndependently(bin, r.written.path);
-    const all = JSON.stringify(slides);
-    expect(all).not.toContain('Décision confidentielle');
-    expect(slides.find((s) => s.texts[0] === 'Avancement')!.texts[2]).toBe('0 élément terminé sur 1');
-    expect(all).toContain('Relancer le fournisseur');
-  }, 120_000);
 });
 
 describe('Mandat B-2 — briques images, décision et notes relues hors du produit', () => {

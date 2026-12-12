@@ -65,7 +65,7 @@ async function createSource(opts: { auth?: 'bearer' | 'none'; token?: boolean; l
   if (auth === 'bearer' && opts.token !== false) await g.app.call('connectors.setSecret', { id: c.id, secret: TOKEN });
   return c.id;
 }
-const db = () => g.access.requireSession().db;
+const db = () => g.context.requireSession().db;
 const bases = (id: string) => db().all<{ base: string }>('SELECT base FROM connector_links WHERE connection_id = ? ORDER BY entry_key', id).map((l) => l.base);
 const hashedOnly = (id: string) =>
   bases(id).length > 0 && bases(id).every((b) => Object.values(JSON.parse(b) as Record<string, unknown>).every((v) => typeof v === 'string' && /^hmac1:[A-Za-z0-9_-]{8}:[A-Za-z0-9_-]{43}$/.test(v)));

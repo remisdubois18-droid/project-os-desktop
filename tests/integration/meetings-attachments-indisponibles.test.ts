@@ -66,12 +66,6 @@ function app(name: string): BackendApp {
   });
 }
 
-function recorder(): { txs: CaptureTransaction[]; ends: CaptureCallEnd[]; hook: { onTransaction(t: CaptureTransaction): void; onCallEnd(e: CaptureCallEnd): void } } {
-  const txs: CaptureTransaction[] = [];
-  const ends: CaptureCallEnd[] = [];
-  return { txs, ends, hook: { onTransaction: (t) => txs.push(t), onCallEnd: (e) => ends.push(e) } };
-}
-
 async function meeting(): Promise<{ a: BackendApp; wsDir: string; alpha: { id: string }; meetingId: string }> {
   const a = app('a');
   const wsDir = join(env.workspacesDir, 'ws-a');
@@ -126,50 +120,6 @@ describe('REP-20261009-2130 — état du fichier d’une pièce jointe, relevé 
     const lu = await a.call('meetings.get', { meetingId });
     expect(lu.attachments[0]!.file).toEqual({ state: 'missing', restorable: false, detail: null });
     const e = await rejects(a.call('meetings.restoreAttachmentFile', { id: att.id }), 'CONFLICT');
-    expect(e.message).toBe('Le contenu de cette pièce jointe n’est pas sur ce poste : il ne peut pas être rétabli ici.');
-  });
-
-  it('ligne rejouée sans contenu (jamais reçue sur ce poste) → missing non rétablissable, refus exact', async () => {
-    env = testEnv();
-    // Poste A : opérations captées (espace d'équipe pour que la capture soit rejouable sous un compte).
-    const a = app('a');
-    const wsA = join(env.workspacesDir, 'ws-a');
-    await a.call('workspace.create', { directory: wsA, name: 'Équipe' });
-    const r = recorder();
-    contexts.get('sync')!.capture.setHook(r.hook);
-    const alpha = await a.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' });
-    const camille = (await a.call('access.enableTeam', { confirm: true, accountName: 'Camille' })).currentAccount!;
-    const { meeting } = await a.call('meetings.schedule', { projectId: alpha.id, title: 'Copil', date: '2026-10-12' });
-    const { att, sha } = await attach(a, meeting.id, 'annexe.txt', 'JAMAIS-RECUE');
-
-    // Seule l'écriture de la pièce est rejouée sur B : projet et réunion déjà présents par les opérations
-    // captées avant elle ; le contenu n'arrive jamais au magasin de B.
-    const b = app('b');
-    const wsB = join(env.workspacesDir, 'ws-b');
-    await b.call('workspace.create', { directory: wsB, name: 'Équipe' });
-    const rb = recorder();
-    contexts.get('sync')!.capture.setHook(rb.hook);
-    const ops = r.ends
-      .filter((e) => e.uncaptured === null && e.ok && e.method !== 'meetings.addAttachment')
-      .map((e) => ({ id: e.operationId, method: e.method, params: e.params, createdIds: e.createdIds, accountId: camille.id, accountName: camille.name, at: AT }));
-    // `access.enableTeam` n'est pas capturable : projet et réunion seuls sont rejoués (ils le sont).
-    for (const op of ops.filter((e) => e.method === 'projects.create' || e.method === 'meetings.schedule')) {
-      expect(await contexts.get('sync')!.capture.replay(op), op.method).toMatchObject({ ok: true });
-    }
-    const addOp = r.ends
-      .filter((e) => e.uncaptured === null && e.ok && e.method === 'meetings.addAttachment')
-      .map((e) => ({ id: e.operationId, method: e.method, params: e.params, createdIds: e.createdIds, accountId: camille.id, accountName: camille.name, at: AT }));
-    expect(addOp).toHaveLength(1);
-    expect(await contexts.get('sync')!.capture.replay(addOp[0]!)).toMatchObject({ ok: true });
-
-    // La ligne existe (même identifiant) mais le fichier n'est pas là : missing, contenu jamais reçu.
-    const row = b.requireSession().db.get<{ relative_path: string; sha256: string }>('SELECT * FROM meeting_attachments WHERE id = ?', att.id)!;
-    expect(row).toMatchObject({ sha256: sha, relative_path: att.relativePath });
-    expect(existsSync(join(wsB, ...row.relative_path.split('/')))).toBe(false);
-    const lu = await b.call('meetings.get', { meetingId: meeting.id });
-    expect(lu.attachments[0]!.file).toEqual({ state: 'missing', restorable: false, detail: null });
-    // `sync.fetchContent` n'est pas branchée : la tentative défensive rend `UNSUPPORTED`, refus exact.
-    const e = await rejects(b.call('meetings.restoreAttachmentFile', { id: att.id }), 'CONFLICT');
     expect(e.message).toBe('Le contenu de cette pièce jointe n’est pas sur ce poste : il ne peut pas être rétabli ici.');
   });
 
@@ -260,13 +210,10 @@ describe('REP-20261009-2130 — état du fichier d’une pièce jointe, relevé 
     expect(by.get(edited.att.id)).toMatchObject({ state: 'modified' });
   });
 
-  it('rétablissement : aucune opération captée, aucun événement, ligne et droits inchangés', async () => {
+  it('rétablissement : aucun événement, ligne inchangée', async () => {
     env = testEnv();
     const { a, wsDir, meetingId } = await meeting();
-    await a.call('access.enableTeam', { confirm: true, accountName: 'Camille' });
     const { att } = await attach(a, meetingId, 'annexe.txt', 'A-RETABLIR');
-    const r = recorder();
-    contexts.get('sync')!.capture.setHook(r.hook);
     unlinkSync(join(wsDir, ...att.relativePath.split('/')));
 
     const before = a.requireSession().db.get('SELECT * FROM meeting_attachments WHERE id = ?', att.id);
@@ -274,31 +221,10 @@ describe('REP-20261009-2130 — état du fichier d’une pièce jointe, relevé 
     const restored = await a.call('meetings.restoreAttachmentFile', { id: att.id });
     expect(restored.file.state).toBe('available');
 
-    // Aucune transaction ni fin d'appel signalée : la réparation n'est jamais une opération synchronisée.
-    expect(r.txs.filter((t) => t.method === 'meetings.restoreAttachmentFile')).toHaveLength(0);
-    expect(r.ends.filter((e) => e.method === 'meetings.restoreAttachmentFile')).toHaveLength(0);
     expect(a.requireSession().db.get('SELECT * FROM meeting_attachments WHERE id = ?', att.id)).toEqual(before);
     const hist = await a.call('history.list', { entityId: meetingId });
     expect(hist.length).toBe(eventsBefore);
     expect(hist.some((e) => e.action.includes('restor'))).toBe(false);
-  });
-
-  it('mode équipe : un compte sans le droit « Rétablir le fichier » est refusé', async () => {
-    env = testEnv();
-    const { a, wsDir, alpha, meetingId } = await meeting();
-    const camille = (await a.call('access.enableTeam', { confirm: true, accountName: 'Camille' })).currentAccount!;
-    const bob = await a.call('access.createAccount', { name: 'Bob' });
-    const lecture = await a.call('access.createRole', { name: 'Lecture', permissions: [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'workspace' } }] });
-    await a.call('access.assign', { accountId: bob.id, roleId: lecture.id, scope: { kind: 'project', projectId: alpha.id } });
-    const { att } = await attach(a, meetingId, 'annexe.txt', 'PIECE-DROITS');
-    unlinkSync(join(wsDir, ...att.relativePath.split('/')));
-
-    await a.call('access.selectAccount', { accountId: bob.id });
-    await rejects(a.call('meetings.restoreAttachmentFile', { id: att.id }), 'FORBIDDEN');
-    // Le compte autorisé rétablit quand même — la réparation reste une action contrôlée, pas un droit nouveau.
-    await a.call('access.selectAccount', { accountId: camille.id });
-    const restored = await a.call('meetings.restoreAttachmentFile', { id: att.id });
-    expect(restored.file.state).toBe('available');
   });
 
   it('historique : « Pièce jointe ajoutée » reste tracée alors que le fichier manque', async () => {

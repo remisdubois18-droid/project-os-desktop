@@ -126,16 +126,4 @@ describe('modalité et lien d’accès (RD-1a)', () => {
     await expect(call('meetings.setAccess', { meetingId: d.meeting.id, modality: 'remote', accessLink: LINK })).rejects.toMatchObject({ code: 'FORBIDDEN' });
     expect((await call('meetings.get', { meetingId: d.meeting.id })).modality).toBeNull();
   });
-
-  it('espace d’équipe simulé : un compte en lecture seule est refusé', async () => {
-    const d = await call('meetings.schedule', { projectId, title: 'COPIL', date: '2026-12-15' });
-    await app.call('access.enableTeam', { confirm: true });
-    const reader = await app.call('access.createAccount', { name: 'Paul Durand' });
-    const READS: AccessPermission = { grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'workspace' } };
-    const role = await app.call('access.createRole', { name: 'Lecture seule', permissions: [READS] });
-    await app.call('access.assign', { accountId: reader.id, roleId: role.id, scope: { kind: 'project', projectId } });
-    await app.call('access.selectAccount', { accountId: reader.id });
-    await expect(call('meetings.setAccess', { meetingId: d.meeting.id, modality: 'remote', accessLink: LINK })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    expect(db().get<{ modality: string | null }>('SELECT modality FROM meeting_details WHERE meeting_id = ?', d.meeting.id)?.modality).toBeNull();
-  });
 });

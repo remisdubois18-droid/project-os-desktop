@@ -18,7 +18,7 @@ type Db = WorkspaceSession['db'];
 /** Espace d'équipe (réglage d'accès « team ») : aucune table d'enregistrement n'y est lue. */
 export function isTeamSpace(db: Db): boolean {
   try {
-    return db.get<{ value: string }>(`SELECT value FROM access_settings WHERE key = 'team'`)?.value === '1';
+    return false;
   } catch {
     return false;
   }

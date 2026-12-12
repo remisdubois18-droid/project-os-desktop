@@ -184,46 +184,6 @@ describe('échéances', () => {
   });
 });
 
-describe('compte d’une exécution planifiée (mode équipe)', () => {
-  it('compte actif différent : reportée et tracée ; compte privé de « extensions.run » : refusée par le contrôle d’accès, tracée ; compte qui a accordé : exécutée', async () => {
-    const path = buildCodeExtension(file('t.posext'), 'return 1;', { permissions: ['schedule'], sign: { key: publisherKey(), publisher: 'Éditeur' } });
-    const i = await app.call('extensions.inspect', { path });
-    await app.call('extensions.install', { path, checksum: i.checksum });
-    const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
-    const bob = await app.call('access.createAccount', { name: 'Bob' });
-    const role = await app.call('access.createRole', {
-      name: 'Extensions',
-      permissions: [
-        { grant: { kind: 'capability', method: 'extensions.grant' }, scope: WS },
-        { grant: { kind: 'capability', method: 'extensions.run' }, scope: WS },
-        { grant: { kind: 'capability', method: 'extensions.get' }, scope: WS },
-        { grant: { kind: 'capability', method: 'methods.list' }, scope: WS },
-        { grant: { kind: 'capability', method: 'documents.listTemplates' }, scope: WS },
-      ],
-    });
-    const assignment = await app.call('access.assign', { accountId: bob.id, roleId: role.id, scope: WS });
-    await app.call('access.selectAccount', { accountId: bob.id });
-    const g = (await app.call('extensions.grant', { id: ID, grant: scheduleGrant(60) })).grants.find((x) => x.permission === 'schedule')!;
-    expect(g.grantedBy).toBe('Bob');
-    // Le compte qui a accordé : exécutée sous Bob.
-    expect((await runScheduledTick(app, plus(g.grantedAt, 60))).started).toEqual([ID]);
-    // Un autre compte actif sur le poste : reportée.
-    await app.call('access.selectAccount', { accountId: owner.id });
-    expect((await runScheduledTick(app, plus(g.grantedAt, 120))).skipped).toEqual([
-      { extensionId: ID, reason: expect.stringContaining('n’est pas celui qui a accordé la planification (Bob)') },
-    ]);
-    // Bob perd le rôle : le contrôle d'accès refuse le lancement, tracé.
-    await app.call('access.unassign', { id: assignment.id });
-    await app.call('access.selectAccount', { accountId: bob.id });
-    const t = await runScheduledTick(app, plus(g.grantedAt, 180));
-    expect(t.skipped).toEqual([{ extensionId: ID, reason: expect.stringMatching(/^refusée : .*« Exécuter une extension »/) }]);
-    expect(t.skipped[0]!.reason).not.toContain('extensions.run');
-    await app.call('access.selectAccount', { accountId: owner.id });
-    const list = await app.call('extensions.activity', { id: ID });
-    expect(list.runs.map((x) => [x.trigger, x.startedBy])).toEqual([['schedule', 'Bob']]);
-  });
-});
-
 describe('lancement porté par l’appel (M3-N-5, M3-N-6)', () => {
   it('exécution manuelle lancée pendant l’échéance : enregistrée « manual », l’échéance non lancée est tracée ; déclencheur de l’événement lu dans la colonne', async () => {
     const r = await install([scheduleGrant(60)]);

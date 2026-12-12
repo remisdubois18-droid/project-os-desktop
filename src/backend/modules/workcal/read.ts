@@ -115,7 +115,7 @@ function teamOf(team: TeamRow | undefined, days: TeamDayRow[], rhythms: TeamRhyt
 /** Lignes des personnes (actives et retirées), avec le nom affiché : celui du compte rattaché, sinon le nom saisi. */
 export function readPersonRows(db: Db): { people: PersonRow[]; days: PersonDayRow[]; rhythms: PersonRhythmRow[]; names: Map<string, string> } {
   const people = db.all<PersonRow>('SELECT id, name, account, rhythm, removed_at, removed_by FROM workcal_people ORDER BY name, id');
-  const accounts = new Map(db.all<{ id: string; name: string }>('SELECT id, name FROM access_accounts').map((a) => [a.id, a.name]));
+  const accounts = new Map<string, string>(); // V1 individuelle (D-313) : aucun compte
   const names = new Map(people.map((p) => [p.id, p.account !== null ? (accounts.get(p.account) ?? p.account) : p.name]));
   return {
     people,
@@ -186,8 +186,8 @@ const hasTable = (db: Db, name: string): boolean => !!db.get("SELECT 1 AS x FROM
  * Espace d'équipe : même règle que `isTeamSpace` de `projectfile/service.ts` (`access_settings.team = '1'`), relue ici en lecture seule ; un essai
  * vérifie que les deux s'accordent. Un tout ancien espace sans la table n'est pas d'équipe.
  */
-export function isTeamDb(db: Db): boolean {
-  return hasTable(db, 'access_settings') && db.get<{ value: string }>("SELECT value FROM access_settings WHERE key = 'team'")?.value === '1';
+export function isTeamDb(_db: Db): boolean {
+  return false; // V1 individuelle (D-313)
 }
 
 /**

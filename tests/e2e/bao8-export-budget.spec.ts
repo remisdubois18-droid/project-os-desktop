@@ -2,12 +2,11 @@
  * BAO-8, étape 2 (UC-18 ; UC-17 en lecture) — application construite : « Exporter… » de l'onglet Budget, à la souris.
  * Classeur `.xlsx` réel relu par le lecteur du produit (montants en nombres au format de la devise, date en date, somme de
  * la colonne faite par l'essai = total, risques repris quand la case est cochée) ; PDF réel A4 paysage produit par le port
- * d'impression (module `finance`, BAO-8-D1) et relu par `pdfjs-dist`. Compte en équipe qui ne lit pas les risques : la case
- * « Inclure les risques » n'est pas montrée, l'export part sans eux, sans refus inscrit par l'export (le seul refus du
- * parcours vient de l'encart « Risques » du tableau de bord, BAO-16-D9). Postes simulés, jamais Windows.
+ * d'impression (module `finance`, BAO-8-D1) et relu par `pdfjs-dist`. Le cas du compte qui ne lit pas les risques a été retiré
+ * avec le travail en équipe (D-313). Postes simulés, jamais Windows.
  */
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
-import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { FinanceConfig } from '../../src/core/contracts/api/finance';
@@ -16,7 +15,7 @@ import { withRecommendedFinance } from '../../src/core/finance/recommended';
 import { dateStyles, readSheet } from '../../src/core/imports/xlsx';
 import { withRecommendedRisks } from '../../src/core/risks/recommended';
 import { zipEntries } from '../fixtures/formats/odf-builder';
-import { launch, sandbox, sansCodeSurCePoste, shot } from './app';
+import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
@@ -49,9 +48,6 @@ const workbook = (file: string) => {
   const styles = entries.find((e) => e.name === 'xl/styles.xml')!.data.toString('utf8');
   return { sheet, styles, rows: readSheet(sheet, [], dateStyles(styles), false).records.map((r) => r.cells) };
 };
-const lastSeq = async (page: Page) => (await api<{ seq: number }[]>(page, 'history.list', { limit: 1 }))[0]?.seq ?? 0;
-const deniedSince = async (page: Page, seq: number) =>
-  (await api<{ seq: number; action: string; entityId: string }[]>(page, 'history.list', { limit: 1000 })).filter((e) => e.seq > seq && e.action === 'access.denied').map((e) => e.entityId);
 
 test('budget : « Exporter… » en Excel (cellules typées, risques) et en PDF réel ; compte sans les risques : ni case ni refus', async () => {
   test.setTimeout(300_000);
@@ -131,39 +127,5 @@ test('budget : « Exporter… » en Excel (cellules typées, risques) et en PDF 
   expect(flat).toMatch(/1\s?500,5\s?€/);
   expect(flat).toContain('Retard du prestataire');
 
-  // Compte en équipe qui lit le budget mais pas les risques : ni case, ni refus inscrit, export sans les risques.
-  const owner = await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true });
-  await sansCodeSurCePoste(page);
-  const noe = await api<{ id: string }>(page, 'access.createAccount', { name: 'Noé' });
-  const role = await api<{ id: string }>(page, 'access.createRole', {
-    name: 'Budget sans risques',
-    // Comme Lou dans `bao-16-tableau-de-bord.spec.ts` : projets et éléments (page du projet), plus le budget ; pas les risques.
-    permissions: ['projects', 'items', 'finance'].map((group) => ({ grant: { kind: 'group', group, nature: 'read' }, scope: { kind: 'workspace' } })),
-  });
-  await api(page, 'access.assign', { accountId: noe.id, roleId: role.id, scope: { kind: 'workspace' } });
-  const seq = await lastSeq(page);
-  await api(page, 'access.selectAccount', { accountId: noe.id });
-  await page.reload();
-  await expect(page.getByTestId('current-account')).toContainText('Noé');
-  await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
-  await ongletProjet(page, 'Budget');
-  await expect(open).toBeVisible();
-  await expect(risks).toHaveCount(0);
-  const limited = join(out, 'sans-risques.xlsx');
-  await stubSave(app, limited);
-  await open.click();
-  await expect(dialog).not.toContainText('avec le registre des risques');
-  await dialog.getByRole('radio', { name: /^Excel/ }).check();
-  await dialog.locator('[data-export-submit="budget"]').click();
-  await expect(dialog.locator('[data-export-done="budget"]')).toBeVisible();
-  await dialog.locator('[data-export-close="budget"]').click();
-  await api(page, 'access.selectAccount', { accountId: owner.currentAccount.id });
-  // Aucun refus : l'encart « Risques » passe par `callIfAllowed` depuis BAO-16-D9 (relance 6, D-267), et l'export n'a demandé
-  // ni les risques ni rien de refusé (sinon il aurait échoué : le serveur refuse `risks: true`). Accordé par la coordination (D-267).
-  expect(await deniedSince(page, seq)).toEqual([]);
-  expect(existsSync(limited)).toBe(true);
-  const limitedText = JSON.stringify(workbook(limited).rows);
-  expect(limitedText).toContain('Licences');
-  expect(limitedText).not.toContain('Retard du prestataire');
   await app.close();
 });

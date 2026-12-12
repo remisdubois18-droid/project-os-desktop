@@ -26,7 +26,7 @@ describe('déverrouillage paresseux (client API)', () => {
     const invoke = fakeBridge([locked, { ok: true, data: 'secret-lu' }]);
     const handler = vi.fn(async () => true);
     onVaultUnlockRequest(handler);
-    await expect(call('sync.status')).resolves.toBe('secret-lu');
+    await expect(call('providers.list')).resolves.toBe('secret-lu');
     expect(handler).toHaveBeenCalledTimes(1);
     expect(invoke).toHaveBeenCalledTimes(2);
   });
@@ -34,7 +34,7 @@ describe('déverrouillage paresseux (client API)', () => {
   it('le geste refuse (annulation) : l’erreur « verrouillé » remonte sans rejeu', async () => {
     const invoke = fakeBridge([locked]);
     onVaultUnlockRequest(async () => false);
-    await expect(call('sync.status')).rejects.toMatchObject({ code: 'VALIDATION', details: { vaultLocked: true } });
+    await expect(call('providers.list')).rejects.toMatchObject({ code: 'VALIDATION', details: { vaultLocked: true } });
     expect(invoke).toHaveBeenCalledTimes(1);
   });
 
@@ -57,7 +57,7 @@ describe('déverrouillage paresseux (client API)', () => {
     const invoke = fakeBridge([{ ok: false, error: { code: 'VALIDATION', message: 'Autre', details: {} } }]);
     const handler = vi.fn(async () => true);
     onVaultUnlockRequest(handler);
-    await expect(call('sync.status')).rejects.toMatchObject({ message: 'Autre' });
+    await expect(call('providers.list')).rejects.toMatchObject({ message: 'Autre' });
     expect(handler).not.toHaveBeenCalled();
     expect(invoke).toHaveBeenCalledTimes(1);
   });

@@ -2,6 +2,7 @@
  * T9b : un modèle de tableau n'est la donnée d'aucun projet. Le fichier du projet n'en contient aucun ; la table est classée « propre au poste » ;
  * la sauvegarde puis la restauration de l'espace les gardent ; rejoindre une équipe (`sync.join`, qui vide les tables propres au poste) les efface.
  * Ces résultats sont ceux que l'écran, le guide et les Limites affirment (fiche T9, choix 6 et leçon 8).
+ * (Les essais du mode équipe — comptes, rôles, droits, postes, point — ont été retirés avec le mode équipe, D-313.)
  */
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -9,7 +10,6 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { SqliteDb } from '../../src/backend/db/sqlite';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
-import { removeStationData } from '../../src/backend/modules/sync/station';
 import { DB_FILE } from '../../src/backend/workspace/layout';
 import type { BoardContent } from '../../src/core/domain/board-model';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -64,25 +64,5 @@ describe('T9b : sauvegarde, restauration, jonction à une équipe', () => {
     const rows = db.all<{ id: string; archived_at: string | null }>('SELECT id, archived_at FROM board_models ORDER BY created_at, id');
     db.close();
     expect(rows.map((r) => [r.id, r.archived_at !== null])).toEqual([[a.id, false], [b.id, true]]);
-  });
-  it('rejoindre une équipe (`sync.join`) vide les tables propres au poste : les modèles disparaissent de la copie jointe', async () => {
-    await app.call('boardmodel.save', { name: 'Avant la jonction', content });
-    const archive = join(env.root, 'etat-initial.zip');
-    const copy = join(env.root, 'copie');
-    await app.call('backup.create', { destination: archive });
-    await app.call('backup.restore', { path: archive, directory: copy });
-    expect((await removeStationData(copy, BACKEND_MODULES)).tables).toMatchObject({ board_models: 1 });
-    const db = new SqliteDb(join(copy, DB_FILE));
-    expect(db.get<{ n: number }>('SELECT count(*) AS n FROM board_models')!.n).toBe(0);
-    db.close();
-    // L'espace d'origine, lui, garde son modèle.
-    expect((await app.call('boardmodel.list', {})).models.map((m) => m.name)).toEqual(['Avant la jonction']);
-  });
-  it('le passage de l’espace individuel à l’équipe : les modèles du compte `local` ne suivent pas le premier compte', async () => {
-    await app.call('boardmodel.save', { name: 'Individuel', content });
-    await app.call('access.enableTeam', { confirm: true, accountName: 'Camille' });
-    expect(await app.call('boardmodel.list', {})).toEqual({ available: true, models: [] });
-    const rows = app.requireSession().db.all<{ account_key: string }>('SELECT account_key FROM board_models');
-    expect(rows).toEqual([{ account_key: 'local' }]);
   });
 });

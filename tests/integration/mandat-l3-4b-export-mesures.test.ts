@@ -63,7 +63,6 @@ const lastHtml = (w: W) => w.printer.calls[w.printer.calls.length - 1]!.html;
 const headings = (html: string) => [...html.matchAll(/<h2>([^<]*)<\/h2>/g)].map((m) => m[1]!);
 const sheetXml = (file: string) => zipEntries(file).find((e) => e.name === 'xl/worksheets/sheet1.xml')!.data.toString('utf8');
 const rowsOf = (file: string) => readSheet(sheetXml(file), [], new Set(), false).records.map((r) => r.cells.filter((c, i, all) => c !== '' || all.slice(i).some((x) => x !== '')));
-const denials = (w: W) => w.app.requireSession().db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM events WHERE action = 'access.denied'`)!.n;
 
 /** Méthodes appelées par l'export (le module lit par `ctx.app.call`, l'application même). */
 function recording(w: W, fail?: string) {
@@ -157,34 +156,5 @@ describe('mandat-l3-4b — quatre mesures de l’avancement dans l’export du t
     expect(html).toContain('10 % (1 j sur 10 j prévus)');
     expect(html).not.toContain('<td>2 j</td>');
     expect(html).not.toContain('<td>0 j</td>');
-  }, 90_000);
-
-  it('accès limité : lecteur partiel — mention de lecture partielle, sources « que votre compte lit », ni la charge ni le temps de l’action qu’il ne lit pas ; aucun refus inscrit', async () => {
-    const w = await world();
-    const camille = (await w.app.call('access.enableTeam', { confirm: true, accountName: 'Camille' })).currentAccount!;
-    // Témoin : le lecteur de tout le projet lit « du projet », sans mention.
-    await exportTo(w, 'camille.pdf', 'pdf');
-    expect(lastHtml(w)).toContain('charge prévue des éléments du projet');
-    expect(lastHtml(w)).not.toContain(PARTIAL_READ_DASHBOARD_NOTE);
-    const scope = { kind: 'project', projectId: w.p.id } as const;
-    const perms: AccessPermission[] = [
-      { grant: { kind: 'group', group: 'projects', nature: 'read' }, scope },
-      { grant: { kind: 'capability', method: 'items.list' }, scope },
-      { grant: { kind: 'capability', method: 'documents.exportDashboard' }, scope },
-      { grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'object', objectId: w.a1.id } },
-    ];
-    const bob = await w.app.call('access.createAccount', { name: 'Bob' });
-    await w.app.call('access.assign', { accountId: bob.id, roleId: (await w.app.call('access.createRole', { name: 'Une action', permissions: perms })).id, scope });
-    await w.app.call('access.selectAccount', { accountId: bob.id });
-    const n = denials(w);
-    await exportTo(w, 'bob.pdf', 'pdf');
-    const html = lastHtml(w);
-    expect(html).toContain(PARTIAL_READ_DASHBOARD_NOTE);
-    expect(html).toContain('charge prévue des éléments que votre compte lit');
-    expect(html).not.toContain('charge prévue des éléments du projet');
-    for (const t of ['Réaliser', '9 j', '10 j prévus', '2 j']) expect(html, t).not.toContain(t);
-    expect(html).toContain('100 % (1 j sur 1 j prévus)');
-    expect(denials(w)).toBe(n);
-    await w.app.call('access.selectAccount', { accountId: camille.id });
   }, 90_000);
 });

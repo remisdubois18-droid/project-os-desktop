@@ -33,11 +33,7 @@ function createTimesheetsHandlers(ctx: ModuleContext): Handlers<keyof Timesheets
    * que toute méthode ordinaire subit (comme `workcal.get`) : sans compte choisi sur ce poste, aucun droit ; le refus d'un compte protégé
    * dont le code a perdu son vérificateur vient du contrôle d'accès lui-même (`callerChecked`). Lu par `access.status`, toujours permise.
    */
-  const caller = async (): Promise<Caller> => {
-    const status = await ctx.app.call('access.status');
-    if (status.team && !status.currentAccount) throw new PosError('FORBIDDEN', 'Aucun compte n’est choisi sur ce poste : choisissez votre compte pour lire ou saisir des temps.');
-    return { team: status.team };
-  };
+  const caller = async (): Promise<Caller> => ({ team: false });
   return {
     'timesheets.week': async (p) => svc().week(p.projectId, p.weekOf, p.personId, await caller()),
     'timesheets.summary': async (p) => svc().summary(p.projectId, await caller()),

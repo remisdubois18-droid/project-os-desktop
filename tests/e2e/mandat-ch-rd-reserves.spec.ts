@@ -231,7 +231,7 @@ test('(e)(g) méthode sans type réserve : avis non modal ; clôture avec réser
   const { app, page } = await launch(s);
   await espace(page, s, 'Reserves bibliotheque');
 
-  // (e) Méthode par phases épinglée en 1.3.0 : aucun type réserve (la 1.4.0, courante depuis CH-RD-M, D-294, en a un).
+  // (e) Méthode par phases épinglée en 1.3.0 : aucun type réserve (la 1.4.0, depuis CH-RD-M, D-294, et la 1.5.0 courante, D-312, en ont un).
   const libId = (await api<{ id: string }>(page, 'projects.create', { name: 'Messagerie fictive', methodKey: 'builtin.phases', methodVersion: '1.3.0' })).id;
   const countLib = async () => (await api<ItemLite[]>(page, 'items.list', { projectId: libId })).length;
   const before = await countLib();
@@ -250,7 +250,7 @@ test('(e)(g) méthode sans type réserve : avis non modal ; clôture avec réser
   await dialog.getByRole('button', { name: 'Enregistrer la décision' }).click();
   const notice = page.locator('[data-reserve-follow="avis"]');
   await expect(notice).toContainText('La méthode de ce projet n’a pas de type de réserve suivie');
-  await expect(notice).toContainText('La version 1.4.0 de cette méthode a un type « Réserve »'); // CH-RD-M (D-294)
+  await expect(notice).toContainText('La version 1.5.0 de cette méthode a un type « Réserve »'); // CH-RD-M (D-294)
   await expect(page.getByRole('dialog', { name: 'Suivre ces réserves ?' })).toHaveCount(0);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await shot(page, 'mandat-ch-rd-avis');

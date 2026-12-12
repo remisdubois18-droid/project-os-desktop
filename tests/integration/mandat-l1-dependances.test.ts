@@ -152,36 +152,6 @@ describe('jalons et dates manquantes', () => {
   });
 });
 
-describe('informations partiellement accessibles : jours d’une personne (D-136 Q2)', () => {
-  // Paule et Sophie travaillent le samedi 12, pas l'équipe. A finit le samedi 12, B commence le samedi 12 : conflit sur leurs jours, aucun sur ceux de l'équipe.
-  it('un compte qui ne lit pas les jours des personnes compte sur ceux de l’équipe ; la personne en charge, sur les siens', async () => {
-    const admin = (await app.call('access.enableTeam', { confirm: true, accountName: 'Marc' })).currentAccount!;
-    const sophie = await app.call('access.createAccount', { name: 'Sophie' });
-    const role = await app.call('access.createRole', { name: 'Un projet', permissions: [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'project', projectId: p } }] });
-    await app.call('access.assign', { accountId: sophie.id, roleId: role.id, scope: { kind: 'project', projectId: p } });
-    const saturday = [{ from: '2026-12-12', to: '2026-12-12', part: 'day' as const }];
-    await app.call('workcal.setPerson', { account: null, name: 'Paule', rhythms: [], off: [], worked: saturday });
-    await app.call('workcal.setPerson', { account: sophie.id, name: null, rhythms: [], off: [], worked: saturday });
-    const refs: Record<string, string> = {};
-    for (const who of ['Paule', 'Sophie']) {
-      const a = await action(p, `Préparer (${who})`, '2026-12-10', '2026-12-12', who);
-      const b = await action(p, `Basculer (${who})`, '2026-12-12', '2026-12-15');
-      await depends(p, b, a);
-      refs[b.ref] = who;
-    }
-    const byOwner = async () =>
-      Object.fromEntries((await app.call('portfolio.dependencies', { today: TODAY, projectId: p })).edges.map((e) => [refs[e.downstream.ref], e.conflicts.map((c) => c.kind)]));
-    // L'administrateur lit les jours des personnes : les deux samedis comptent.
-    expect(await byOwner()).toEqual({ Paule: ['upstream_after_start'], Sophie: ['upstream_after_start'] });
-    await app.call('access.selectAccount', { accountId: sophie.id });
-    await expect(app.call('workcal.people')).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    // Sophie ne lit pas les jours de Paule : ceux de l'équipe (aucun conflit, rien de Paule n'apparaît) ; ses propres jours lui servent.
-    expect(await byOwner()).toEqual({ Paule: [], Sophie: ['upstream_after_start'] });
-    await app.call('access.selectAccount', { accountId: admin.id });
-    expect(await byOwner()).toEqual({ Paule: ['upstream_after_start'], Sophie: ['upstream_after_start'] });
-  });
-});
-
 describe('projet tenu par un prêt : jours portés (CAL-i)', () => {
   let kit: RelayKit | undefined;
   afterEach(() => {

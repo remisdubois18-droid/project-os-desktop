@@ -85,9 +85,6 @@ export async function knownData(session: WorkspaceSession, call: AnonymizeCall, 
     for (const a of p.aliases) add(a);
   }
   addListed(session.actor.name);
-  const status = await optional(() => call('access.status', undefined) as Promise<{ currentAccount: { name: string } | null }>);
-  addListed(status?.currentAccount?.name);
-  for (const account of (await optional(() => call('access.accounts', undefined) as Promise<{ name: string }[]>)) ?? []) addListed(account.name);
 
   if (projectId) {
     const detail = await optional(() => call('projects.get', { id: projectId }) as Promise<ProjectDetail>);

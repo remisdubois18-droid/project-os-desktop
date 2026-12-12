@@ -20,7 +20,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { agile_1_0_0 } from '../../src/core/methods/library/agile-1.0.0';
 import { services_2_2_0 } from '../../src/core/methods/library/services-2.2.0';
-import { launch, sandbox, sansCodeSurCePoste, shot, type Sandbox } from './app';
+import { launch, sandbox, shot, type Sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 
 /** Marqueur d'une section « à rédiger » : il nomme la section (relecture R2). */
@@ -242,48 +242,4 @@ test('PV de mise en production (Agile 1.0.0) : créé, éditeur ouvert d’offic
   await expect(page.getByTestId('native-read')).toContainText('Retour arrière répété');
   await shot(page, 'doc-b3-pv-mep-v2');
   await fin(app, requests);
-});
-
-test('équipe : Lou lit tout sans écrire ; onglet Documents, retour dans la fenêtre, « Créer ce livrable » : aucun refus au Journal', async () => {
-  test.setTimeout(180_000);
-  const s = sandbox();
-  const { app, page } = await launch(s);
-  await espace(page, s, 'Équipe livrables', 'Equipe livrables');
-  await api(page, 'methods.importDefinition', { definition: services_2_2_0 });
-  const project = await api<{ id: string }>(page, 'projects.create', { name: 'Messagerie fictive', code: 'SVC', methodKey: services_2_2_0.key, fields: { chef_projet: 'Camille Exemple' } });
-  const owner = await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true });
-  await sansCodeSurCePoste(page);
-  // Le propriétaire prépare et génère la note de cadrage par l'écran : elle existe quand Lou ouvre l'onglet.
-  await documentsDuProjet(page, 'Messagerie fictive');
-  await creerEtGenerer(page, 'Note de cadrage', 'Note de cadrage (modèle générique)');
-  const lou = await api<{ id: string }>(page, 'access.createAccount', { name: 'Lou' });
-  const lecture = await api<{ id: string }>(page, 'access.createRole', {
-    name: 'Tout lire, sans écrire',
-    permissions: [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'workspace' } }],
-  });
-  await api(page, 'access.assign', { accountId: lou.id, roleId: lecture.id, scope: { kind: 'workspace' } });
-  const before = await api<{ seq: number }[]>(page, 'history.list', { limit: 1 });
-  const fromSeq = before[0]?.seq ?? 0;
-
-  await api(page, 'access.selectAccount', { accountId: lou.id });
-  await expect(page.getByTestId('current-account')).toContainText('Lou');
-  await documentsDuProjet(page, 'Messagerie fictive');
-  await page.locator('.documents-row', { hasText: 'Note de cadrage' }).click();
-  await expect(page.locator('.documents-document')).toContainText('Note de cadrage');
-  // Retour dans la fenêtre : relevé automatique, que le droit « non » retient.
-  await page.evaluate(() => (globalThis as unknown as { dispatchEvent(e: Event): boolean }).dispatchEvent(new Event('focus')));
-  await page.getByRole('button', { name: 'Créer un livrable…' }).click();
-  const choix = page.getByRole('dialog', { name: 'Créer un livrable' });
-  await choix.getByRole('button', { name: 'Créer ce livrable : Procès-verbal de mise en production' }).click();
-  await expect(choix.locator('[data-deliverable="generique.pv_mep"] [data-deliverable-stop]')).toHaveText('Vous n’avez pas le droit d’ajouter, relier et publier un modèle : demandez-le à un administrateur.');
-  await choix.getByRole('button', { name: 'Fermer', exact: true }).last().click();
-  await shot(page, 'doc-b3-equipe-lecture', { hideNotifications: true });
-
-  await api(page, 'access.selectAccount', { accountId: owner.currentAccount.id });
-  await expect(page.getByTestId('current-account')).not.toContainText('Lou');
-  const events = await api<{ seq: number; entityKind: string; entityId: string }[]>(page, 'history.list', { limit: 1000 });
-  // Aucune exception : ni `documents.syncExternal`, ni écriture de modèle.
-  expect(events.filter((e) => e.seq > fromSeq && e.entityKind === 'access_denial').map((e) => e.entityId)).toEqual([]);
-  expect((await api<unknown[]>(page, 'documents.listTemplates', {})).length).toBe(1);
-  await app.close();
 });
