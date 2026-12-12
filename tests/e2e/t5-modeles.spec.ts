@@ -5,9 +5,8 @@
  * Aucune date du jour. Essai écrit dans la même passe que le code (écart à « essais d'abord », dit au journal de la fiche).
  */
 import { expect, test, type Page } from '@playwright/test';
-import { sandbox, sansCodeSurCePoste, shot } from './app';
+import { sandbox, shot } from './app';
 import { api, boardMenuButton, chooseBoardEntry, chooseColumnEntry, column, columnMenuButton, setupBoard } from './helpers/tl2-menus';
-import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
 
 const card = (page: Page, ref: string) => page.locator(`.kanban-card[data-item-ref="${ref}"]`);
 
@@ -116,50 +115,5 @@ test('créer une carte depuis un modèle : titre prérempli et modifiable, champ
   await expect(page.getByTestId('from-template-result')).toContainText('Cette étiquette n’existe plus et n’a pas été posée : « Urgent ».');
   await page.getByTestId('from-template-close').click();
   void source;
-  await app.close();
-});
-
-test('un compte sans droit d’enregistrer ne voit pas « Garder comme modèle de carte » ; un compte à lecture partielle n’a ni « Modèles de carte… » ni « Ajouter une carte depuis un modèle… », sans appel refusé', async () => {
-  test.setTimeout(300_000);
-  const s = sandbox();
-  const { app, page, projectId } = await withSourceCard(s, 'Droits des modèles');
-  await api(page, 'board.saveTemplate', { projectId, typeKey: 'action', title: 'Secret du modèle', fields: {}, labelNames: [], entries: [] });
-  const items = await api<{ id: string; title: string }[]>(page, 'items.list', { projectId });
-  const visible = items.find((i) => i.title === 'Carte 2')!;
-  const owner = (await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true })).currentAccount;
-  await sansCodeSurCePoste(page);
-  const lou = await api<{ id: string }>(page, 'access.createAccount', { name: 'Lou' });
-  const role = await api<{ id: string }>(page, 'access.createRole', {
-    name: 'Une carte',
-    permissions: [
-      { grant: { kind: 'group', group: 'projects', nature: 'read' }, scope: { kind: 'workspace' } },
-      { grant: { kind: 'capability', method: 'items.list' }, scope: { kind: 'workspace' } },
-      { grant: { kind: 'capability', method: 'items.get' }, scope: { kind: 'workspace' } },
-    ],
-  });
-  await api(page, 'access.assign', { accountId: lou.id, roleId: role.id, scope: { kind: 'project', projectId } });
-  const before = await api<{ entityKind: string }[]>(page, 'history.list', { limit: 1000 });
-  await api(page, 'access.selectAccount', { accountId: lou.id });
-  await page.locator('.sidebar-sub').getByRole('button', { name: 'Droits des modèles' }).click();
-  await expect.poll(async () => (await ongletsProjet(page)).length).toBeGreaterThan(0);
-  await ongletProjet(page, 'Kanban', { exact: true });
-  await expect(page.getByTestId('kanban-filter-open')).toBeVisible();
-  // Aucune entrée de modèles dans le menu du tableau, ni dans celui d'une colonne ; le texte du modèle n'est nulle part.
-  if ((await boardMenuButton(page).count()) > 0) {
-    await boardMenuButton(page).click();
-    await expect(page.getByRole('menuitem', { name: 'Modèles de carte…' })).toHaveCount(0);
-    await page.keyboard.press('Escape');
-  }
-  await expect(page.getByTestId('card-reuse-save')).toHaveCount(0);
-  await expect(page.getByText('Secret du modèle')).toHaveCount(0);
-  await expect(page.getByText('Ajouter une carte depuis un modèle…')).toHaveCount(0);
-  // Le droit se lit sans appel refusé : l'aperçu des droits ne le donne pas, et le Journal n'a aucune ligne de refus de plus.
-  const rights = await api<{ capabilities: { method: string; decision: string }[] }>(page, 'access.myPermissions', { projectId });
-  for (const m of ['board.getTemplates', 'board.saveTemplate']) expect(['granted', 'always'], m).not.toContain(rights.capabilities.find((c) => c.method === m)?.decision);
-  await api(page, 'access.selectAccount', { accountId: owner.id });
-  const after = await api<{ entityKind: string }[]>(page, 'history.list', { limit: 1000 });
-  const denials = (h: { entityKind: string }[]) => h.filter((e) => e.entityKind === 'access_denial').length;
-  expect(denials(after)).toBe(denials(before));
-  void visible;
   await app.close();
 });

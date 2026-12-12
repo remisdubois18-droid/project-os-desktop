@@ -5,9 +5,10 @@
  * **attend l'état** (jamais `check()` ni `uncheck()`, L4). **Aucune affirmation ne dépend du jour** : la carte part d'une échéance fixe ancienne (15 janvier 2020) ;
  * on n'affirme que ce qui est vrai quel que soit le jour (la nouvelle échéance est un 15, aujourd'hui ou après, plusieurs périodes sont sautées).
  * Essai écrit dans la même passe que le code (écart dit au journal de la fiche).
- */
+
+ * (Les cas de comptes à lecture limitée ont été retirés avec le travail en équipe, D-313.) */
 import { expect, test, type Page } from '@playwright/test';
-import { launch, sandbox, sansCodeSurCePoste } from './app';
+import { launch, sandbox } from './app';
 import { api, setupFree } from './helpers/t6-colonnes';
 import { ongletProjet } from './helpers/onglets-projet';
 
@@ -136,7 +137,7 @@ test('« Mois précédents » : après relance, l’occurrence rangée se lit (c
   await relaunched.app.close();
 });
 
-test('pause du projet : cocher « Terminé » n’avance rien, la case se coche normalement, le message le dit ; compte à lecture limitée : ni section ni avance', async () => {
+test('pause du projet : cocher « Terminé » n’avance rien, la case se coche normalement, le message le dit', async () => {
   test.setTimeout(420_000);
   const { app, page, projectId, first } = await prepare('Pause');
   await api(page, 'automation.setDueRepeat', { projectId, itemId: first.id, rule: { unit: 'month', every: 1, anchorDay: 15 } });
@@ -148,31 +149,5 @@ test('pause du projet : cocher « Terminé » n’avance rien, la case se coche 
   expect((await items(page, projectId)).length).toBe(before);
   expect(await archivedIds(page, projectId)).toEqual([]);
   expect((await api<{ runs: unknown[] }>(page, 'automation.list', { projectId })).runs).toEqual([]);
-  // Compte à lecture limitée : ni la section ni les répétitions (appel à la main refusé en entier).
-  await api(page, 'access.enableTeam', { confirm: true });
-  await sansCodeSurCePoste(page);
-  const lou = await api<{ id: string }>(page, 'access.createAccount', { name: 'Lou' });
-  const role = await api<{ id: string }>(page, 'access.createRole', {
-    name: 'Lecture d’une carte',
-    permissions: [
-      { grant: { kind: 'group', group: 'projects', nature: 'read' }, scope: { kind: 'workspace' } },
-      { grant: { kind: 'capability', method: 'items.list' }, scope: { kind: 'workspace' } },
-      { grant: { kind: 'capability', method: 'items.get' }, scope: { kind: 'workspace' } },
-    ],
-  });
-  await api(page, 'access.assign', { accountId: lou.id, roleId: role.id, scope: { kind: 'project', projectId } });
-  await api(page, 'access.selectAccount', { accountId: lou.id });
-  await page.locator('.sidebar-sub').getByRole('button', { name: 'Pause' }).click();
-  await ongletProjet(page, 'Kanban', { exact: true });
-  await expect(page.getByTestId('kanban-filter-open')).toBeVisible();
-  await expect(page.getByTestId('due-repeat')).toHaveCount(0);
-  const refused = await page.evaluate(
-    async ({ projectId, itemId }) => {
-      const b = (globalThis as unknown as { projectOs: { invoke: (m: never, p: never) => Promise<{ ok: boolean; error?: { code: string } }> } }).projectOs;
-      return b.invoke('automation.setDueRepeat' as never, { projectId, itemId, rule: null } as never);
-    },
-    { projectId, itemId: first.id },
-  );
-  expect(refused.ok).toBe(false);
   await app.close();
 });

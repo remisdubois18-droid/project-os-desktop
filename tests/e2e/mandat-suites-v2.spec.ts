@@ -1,15 +1,14 @@
 /**
  * Mandat D-288, tranche suites-v2, sur le produit assemblé. Données fictives.
  *
- * 1. Charge (EXT-C-a, suite) : l'onglet « Charge » sépare le retard de la charge sans date par la marque que rend `finance.workload` ; Lou,
- *    qui ne lit que ce projet (la charge partagée du portefeuille ne lui est pas permise), voit la **même séparation**, rien de l'autre
- *    projet, et aucun refus n'est inscrit.
+ * 1. Charge (EXT-C-a, suite) : l'onglet « Charge » sépare le retard de la charge sans date par la marque que rend `finance.workload`.
+ *    (Le cas du compte d'équipe Lou, qui ne lit que ce projet, a été retiré avec le travail en équipe, D-313.)
  * 2. « Mon travail » (EXT-F-3, S33) : un jalon à surveiller dit son échéance à part (« … jours de travail ») ; sa fiche, ouverte depuis
  *    « Mon travail », y ramène à sa fermeture (Échap) ; saisie non enregistrée : « Quitter sans enregistrer ? », une seule fois, puis
  *    retour (« Abandonner les modifications », ou « Enregistrer et fermer », titre relu par `items.get`) ; « Enregistrer » de la fiche :
  *    même retour ; passage à une autre fiche depuis la fiche : on reste sur le projet ; fiche ouverte depuis « Projets » : on reste sur le projet.
- * 3. PDF du dossier d'opportunité (EXT-D4, suite) lu par `pdfjs-dist` : en mode individuel, les montants du rapprochement figé ; en équipe
- *    (administrateur), puis pour Lou (sans « Lire le budget »), la mention seule.
+ * 3. PDF du dossier d'opportunité (EXT-D4, suite) lu par `pdfjs-dist` : en mode individuel, les montants du rapprochement figé
+ *    (les cas d'équipe, mention seule, ont été retirés avec D-313).
  */
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -23,7 +22,7 @@ import { withRecommendedFinance } from '../../src/core/finance/recommended';
 import { simpleMethod } from '../../src/core/methods/builtin';
 import { simpleMethod_1_3_0 } from '../../src/core/methods/builtin/simple-1.3.0';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
-import { isoToday, launch, sandbox, sansCodeSurCePoste, shot } from './app';
+import { isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
@@ -37,9 +36,8 @@ async function api<T>(page: Page, method: string, params?: unknown): Promise<T> 
     { method, params },
   ) as Promise<T>;
 }
-const denials = async (page: Page) => (await api<{ entityKind: string }[]>(page, 'history.list', { limit: 1000 })).filter((e) => e.entityKind === 'access_denial').length;
 
-test('charge : séparation par la marque de `finance.workload`, la même pour Lou (sans lecture du portefeuille), aucun refus inscrit', async () => {
+test('charge : séparation par la marque de `finance.workload`', async () => {
   test.setTimeout(300_000);
   const s = sandbox();
   const { app, page } = await launch(s);
@@ -75,23 +73,6 @@ test('charge : séparation par la marque de `finance.workload`, la même pour Lo
   await openCharge();
   await expectSplit();
 
-  const owner = await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true });
-  await sansCodeSurCePoste(page);
-  const lecture = await api<{ id: string }>(page, 'access.createRole', { name: 'Lecture', permissions: [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'workspace' } }] });
-  const lou = await api<{ id: string }>(page, 'access.createAccount', { name: 'Lou' });
-  await api(page, 'access.assign', { accountId: lou.id, roleId: lecture.id, scope: { kind: 'project', projectId: project.id } });
-  const before = await denials(page);
-
-  await api(page, 'access.selectAccount', { accountId: lou.id });
-  await expect(page.getByTestId('current-account')).toContainText('Lou');
-  await openCharge();
-  // Lou ne lit pas le portefeuille : la séparation vient de la charge du projet, la même que pour le propriétaire.
-  await expectSplit();
-  await expect(page.locator('table.finance-workload tr[data-resource="Claire"] [data-finance="dont-retard"]')).toHaveText('dont 10 j en retard');
-  await late.scrollIntoViewIfNeeded();
-  await shot(page, 'mandat-suites-v2-01-charge-lou', { hideNotifications: true });
-  await api(page, 'access.selectAccount', { accountId: owner.currentAccount.id });
-  expect(await denials(page)).toBe(before);
   await app.close();
 });
 
@@ -250,7 +231,7 @@ async function pdfText(file: string): Promise<string> {
 const compact = (text: string) => text.replace(/\s+/g, '');
 const amount = (n: number) => compact(`${formatAmount(n)} €`);
 
-test('PDF du dossier d’opportunité : montants du rapprochement figé en mode individuel ; mention seule en équipe (administrateur, Lou)', async () => {
+test('PDF du dossier d’opportunité : montants du rapprochement figé en mode individuel', async () => {
   test.setTimeout(300_000);
   const s = sandbox();
   const { app, page } = await launch(s);
@@ -290,24 +271,5 @@ test('PDF du dossier d’opportunité : montants du rapprochement figé en mode 
   expect(individual).not.toContain(MENTION);
   expect(compact(individual)).toContain(amount(12_000));
 
-  // Équipe, administrateur : la mention seule.
-  const owner = await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true });
-  await sansCodeSurCePoste(page);
-  const admin = await exportAs('equipe-admin.pdf');
-  expect(admin).toContain(MENTION);
-  for (const n of [98_765, 150_000]) expect(compact(admin)).not.toContain(amount(n));
-
-  // Lou lit le projet et ses éléments, pas le budget : la mention seule, aucun refus inscrit.
-  const role = await api<{ id: string }>(page, 'access.createRole', { name: 'Lecture du projet', permissions: ['projects', 'items'].map((group) => ({ grant: { kind: 'group', group, nature: 'read' }, scope: { kind: 'workspace' } })) });
-  const lou = await api<{ id: string }>(page, 'access.createAccount', { name: 'Lou' });
-  await api(page, 'access.assign', { accountId: lou.id, roleId: role.id, scope: { kind: 'workspace' } });
-  const before = await denials(page);
-  await api(page, 'access.selectAccount', { accountId: lou.id });
-  await expect(page.getByTestId('current-account')).toContainText('Lou');
-  const louText = await exportAs('lou.pdf');
-  expect(louText).toContain(MENTION);
-  for (const n of [98_765, 150_000]) expect(compact(louText)).not.toContain(amount(n));
-  await api(page, 'access.selectAccount', { accountId: owner.currentAccount.id });
-  expect(await denials(page)).toBe(before);
   await app.close();
 });

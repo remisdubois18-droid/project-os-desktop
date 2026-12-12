@@ -5,10 +5,9 @@
  * non lue dans le PDF. Aucun essai ne dépend du jour : les échéances sont écrites en dates fixes lointaines. Postes simulés, jamais Windows.
  */
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
-import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { sandbox, sansCodeSurCePoste, shot } from './app';
+import { sandbox, shot } from './app';
 import { api, colId, setupFree } from './helpers/t6-colonnes';
 import { ongletProjet } from './helpers/onglets-projet';
 
@@ -174,60 +173,5 @@ test('aucune carte affichée : la fenêtre dit « Aucune carte à imprimer. » e
   await expect(dialog.getByTestId('board-print-submit')).toBeDisabled();
   await page.keyboard.press('Escape');
   await expect(menu(page)).toBeFocused();
-  await app.close();
-});
-
-test('compte à lecture limitée du tableau (le tableau lui est refusé) : l’écran en repli n’a aucune colonne, donc ni impression ni export offerts ; appelée directement, l’impression ne sort aucun titre ; rien au Journal', async () => {
-  test.setTimeout(300_000);
-  const s = sandbox();
-  const { app, page, projectId } = await setupFree(s, 'Lecture limitée', 3, false);
-  const items = await api<{ id: string; title: string }[]>(page, 'items.list', { projectId });
-  const owner = (await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true })).currentAccount;
-  await sansCodeSurCePoste(page);
-  const lou = await api<{ id: string }>(page, 'access.createAccount', { name: 'Lou' });
-  const role = await api<{ id: string }>(page, 'access.createRole', {
-    name: 'Lecture des cartes',
-    permissions: [
-      { grant: { kind: 'group', group: 'projects', nature: 'read' }, scope: { kind: 'workspace' } },
-      { grant: { kind: 'capability', method: 'items.list' }, scope: { kind: 'workspace' } },
-      { grant: { kind: 'capability', method: 'items.get' }, scope: { kind: 'workspace' } },
-      { grant: { kind: 'capability', method: 'documents.exportBoardPdf' }, scope: { kind: 'workspace' } },
-    ],
-  });
-  await api(page, 'access.assign', { accountId: lou.id, roleId: role.id, scope: { kind: 'project', projectId } });
-  const journal = (await api<unknown[]>(page, 'history.list', { projectId, limit: 1000 })).length;
-  await api(page, 'access.selectAccount', { accountId: lou.id });
-  await page.locator('.sidebar-sub').getByRole('button', { name: 'Lecture limitée' }).click();
-  await ongletProjet(page, 'Kanban', { exact: true });
-  await expect(page.getByTestId('kanban-filter-open')).toBeVisible();
-  // L'écran en repli ne montre aucune colonne du tableau : « Imprimer en colonnes… » n'est pas offerte (on n'imprime que ce que l'écran montre), ni l'export (espace d'équipe).
-  await menu(page).click();
-  await expect(page.getByRole('menuitem', { name: 'Historique du projet' })).toBeVisible();
-  await expect(page.getByRole('menuitem', { name: 'Imprimer en colonnes…' })).toHaveCount(0);
-  await expect(page.getByRole('menuitem', { name: 'Exporter le projet…' })).toHaveCount(0);
-  await page.keyboard.press('Escape');
-  // Appelée directement avec les cartes qu'il lit, l'impression ne sort que ces cartes ; avec une carte d'un autre projet, rien d'autre.
-  const out = join(s.root, 'sorties');
-  mkdirSync(out);
-  const target = join(out, 'lou.pdf');
-  const call = (ids: string[], path: string) =>
-    page.evaluate(
-      async ({ projectId, ids, path }) => {
-        const b = (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs;
-        return (await b.invoke('documents.exportBoardPdf' as never, { projectId, viewKey: 'kanban', columns: [{ label: 'Tout', itemIds: ids }], targetPath: path } as never)) as { ok: boolean; error?: { code: string; message: string } };
-      },
-      { projectId, ids, path },
-    );
-  const own = await call([items[0]!.id], target);
-  expect(own.ok).toBe(true);
-  const text = (await pdfText(target)).text;
-  expect(text).toContain(items[0]!.title);
-  for (const t of items.slice(1)) expect(text).not.toContain(t.title);
-  const none = await call(['00000000-0000-7000-8000-000000000000'], join(out, 'rien.pdf'));
-  expect(none.ok).toBe(false);
-  expect(existsSync(join(out, 'rien.pdf'))).toBe(false);
-  await api(page, 'access.selectAccount', { accountId: owner.id });
-  // Rien n'a été écrit dans le projet : mêmes événements.
-  expect((await api<unknown[]>(page, 'history.list', { projectId, limit: 1000 })).length).toBe(journal);
   await app.close();
 });
