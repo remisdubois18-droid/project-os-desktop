@@ -136,16 +136,16 @@ test('exemple de pilotage appliqué explicitement : risques, budget et charge, s
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Simple'));
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
 
-  // La méthode simple fournie ne contient ni risques ni budget (seuils non validés) : pas d'onglet ni d'encart.
+  // La méthode simple fournie (1.7.0) a le registre des risques, échelles d'exemple (FUN-01, D-312), mais pas de budget.
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Méthode simple/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet fourni');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
-  await expect(page.getByText('Méthode simple · v1.6.0')).toBeVisible();
-  await expect.poll(async () => (await ongletsProjet(page)).flatMap((f) => f.onglets)).not.toContain('Risques');
+  await expect(page.getByText('Méthode simple · v1.7.0')).toBeVisible();
+  await expect.poll(async () => (await ongletsProjet(page)).flatMap((f) => f.onglets)).toContain('Risques');
   await expect.poll(async () => (await ongletsProjet(page)).flatMap((f) => f.onglets)).not.toContain('Budget');
-  await expect(page.locator('[data-cockpit="risques"]')).toHaveCount(0);
+  await expect(page.locator('[data-cockpit="budget"]')).toHaveCount(0);
 
   // Méthode d'exemple importée : configurations recommandées appliquées explicitement.
   await page.evaluate(async (definition) => {
