@@ -4,9 +4,8 @@
  *   fiche de la ligne (le dépassement disparaît), payé 7 300 € (nouveau dépassement de 300 €), cause « Frais de port » ;
  * - la section « Dépassements », sous les alertes, est repliée : état présent seulement ; « Afficher les dépassements
  *   passés » montre les deux dépassements, chacun avec son geste, sa date et son auteur ;
- * - l'export Excel (avec l'historique) relit le tableau « Dépassements » ;
- * - projet en équipe : un second compte qui lit le projet et son budget **sans l'historique** voit l'état présent seulement
- *   et la phrase, sans bouton.
+ * - l'export Excel (avec l'historique) relit le tableau « Dépassements ».
+ * Le cas du second compte sans l'historique a été retiré avec le travail en équipe (D-313).
  * Méthode : l'exemple du budget (cause facultative par défaut). Valeurs écrites à la main.
  */
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
@@ -16,7 +15,7 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { withRecommendedFinance } from '../../src/core/finance/recommended';
 import { readSheet } from '../../src/core/imports/xlsx';
 import { zipEntries } from '../fixtures/formats/odf-builder';
-import { launch, sandbox, sansCodeSurCePoste, shot } from './app';
+import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 
 const api = async <T>(page: Page, method: string, params: unknown): Promise<T> =>
@@ -125,31 +124,5 @@ test('espace des dépassements : exemple de la réponse 14 dans l’onglet Budge
     [licences.ref, '7300', '7000', '300', 'Cause écrite', 'Frais de port', '300', 'présent : expliqué'],
   ]);
 
-  // Projet en équipe : un second compte lit le projet et son budget, pas l'historique.
-  const owner = await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true });
-  await sansCodeSurCePoste(page);
-  const noe = await api<{ id: string }>(page, 'access.createAccount', { name: 'Noé' });
-  const groups = ['projects', 'items', 'documents', 'recordings', 'meetings', 'connectors', 'templates', 'finance', 'providers', 'imports', 'portfolio', 'checklist', 'extensions', 'methods', 'packs', 'communications', 'milestones', 'proposals', 'links', 'risks', 'files', 'workcal', 'workspace'];
-  const role = await api<{ id: string }>(page, 'access.createRole', {
-    name: 'Lecture sans historique',
-    permissions: groups.map((group) => ({ grant: { kind: 'group', group, nature: 'read' }, scope: { kind: 'workspace' } })),
-  });
-  await api(page, 'access.assign', { accountId: noe.id, roleId: role.id, scope: { kind: 'workspace' } });
-  await api(page, 'access.selectAccount', { accountId: noe.id });
-  await page.reload();
-  await expect(page.getByTestId('current-account')).toContainText('Noé');
-  const mine = await api<{ capabilities: { method: string; decision: string }[] }>(page, 'access.myPermissions', { projectId: project.id });
-  expect(['always', 'granted', 'partial']).not.toContain(mine.capabilities.find((c) => c.method === 'history.list')?.decision);
-  await openProject(page, 'Projet espace');
-  await ongletProjet(page, 'Budget', { exact: true });
-  await expect(section.getByRole('heading')).toHaveText('Dépassements (1)');
-  await expect(section).toContainText('dépassement présent : expliqué');
-  await expect(section).toContainText('L’historique des dépassements n’est pas montré : votre compte ne lit pas l’historique de ce projet.');
-  await expect(section.getByRole('button', { name: 'Afficher les dépassements passés' })).toHaveCount(0);
-  await expect(section).not.toContainText('apparu le');
-  await expect(section).not.toContainText('commande relevée');
-  await section.scrollIntoViewIfNeeded();
-  await shot(page, 'bao8-espace-depassements-sans-historique', { hideNotifications: true });
-  await api(page, 'access.selectAccount', { accountId: owner.currentAccount.id });
   await app.close();
 });

@@ -10,7 +10,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { addDays } from '../../src/core/domain/dates';
-import { isoToday, launch, sandbox, sansCodeSurCePoste, shot } from './app';
+import { isoToday, launch, sandbox, shot } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
 import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
 
@@ -192,70 +192,5 @@ test('supprimer à la souris et au clavier, retrouver, restaurer, relancer, avis
   await api(page, 'projects.delete', { id: alpha.id, rev: await rev(page, alpha.id) });
   await page.getByTestId('trashed-project-notice').getByRole('button', { name: 'Restaurer le projet' }).click();
   await expect.poll(async () => (await ongletsProjet(page)).flatMap((f) => f.onglets).join('\n')).toContain('Fiche projet');
-  await app.close();
-});
-
-test('équipe : Observateur et Contributeur n’ont ni la section ni la puce ; le Responsable de projet supprime et restaure ; aucun refus au Journal', async () => {
-  const s = sandbox();
-  const { app, page } = await launch(s);
-  await applyHostedDisplay(app);
-  await page.getByLabel('Nom de l’espace').fill('Équipe');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Equipe'));
-  await page.getByLabel('Votre nom').fill('Camille Test');
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
-  await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
-  await nav(page).getByRole('button', { name: 'Aide', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Aide', exact: true })).toBeVisible();
-
-  const alpha = await api<{ id: string }>(page, 'projects.create', { name: 'Alpha', methodKey: 'builtin.simple', methodVersion: '1.3.0', fields: {} });
-  await api(page, 'items.create', { projectId: alpha.id, typeKey: 'action', title: 'Une action' });
-  const owner = await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true });
-  await sansCodeSurCePoste(page);
-  const accounts: Record<string, string> = {};
-  for (const [key, name] of [['observateur', 'Olivia'], ['contributeur', 'Chloé'], ['responsable-projet', 'Rémi']] as const) {
-    const acc = await api<{ id: string }>(page, 'access.createAccount', { name });
-    const role = await api<{ id: string }>(page, 'access.createRole', { name: `Rôle ${name}`, fromPreset: key });
-    await api(page, 'access.assign', { accountId: acc.id, roleId: role.id, scope: { kind: 'project', projectId: alpha.id } });
-    accounts[key] = acc.id;
-  }
-  const before = await api<{ seq: number }[]>(page, 'history.list', { limit: 1 });
-  const fromSeq = before[0]?.seq ?? 0;
-
-  for (const [key, name] of [['observateur', 'Olivia'], ['contributeur', 'Chloé']] as const) {
-    await api(page, 'access.selectAccount', { accountId: accounts[key] });
-    await expect(page.getByTestId('current-account')).toContainText(name);
-    await goProjects(page);
-    await expect(page.getByRole('button', { name: /^Supprimés/ })).toHaveCount(0);
-    await page.locator('.project-card', { hasText: 'Alpha' }).click();
-    await ongletProjet(page, 'Fiche projet');
-    await expect(page.getByRole('heading', { name: 'Supprimer ce projet' })).toBeVisible();
-    await expect(page.getByText('Vous n’avez pas le droit de supprimer ce projet.')).toBeVisible();
-    await expect(page.getByRole('button', { name: /Supprimer le projet/ })).toHaveCount(0);
-    await shot(page, `a5-projet-corbeille-06-droits-${key}`, { hideNotifications: true });
-  }
-
-  await api(page, 'access.selectAccount', { accountId: accounts['responsable-projet'] });
-  await expect(page.getByTestId('current-account')).toContainText('Rémi');
-  await goProjects(page);
-  await page.locator('.project-card', { hasText: 'Alpha' }).click();
-  await ongletProjet(page, 'Fiche projet');
-  await page.getByRole('button', { name: 'Supprimer le projet « Alpha »' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Supprimer le projet', exact: true }).click();
-  await expect(title(page)).toBeFocused();
-  await page.getByRole('button', { name: 'Supprimés (1)' }).click();
-  await page.getByRole('button', { name: 'Restaurer Alpha' }).click();
-  await expect(page.getByTestId('projects-notice')).toContainText('« Alpha » a été restauré');
-
-  // Un compte sans le droit de restaurer ne voit pas la puce quand un projet est supprimé (l'API ne lui rend rien).
-  await api(page, 'projects.delete', { id: alpha.id, rev: await rev(page, alpha.id) });
-  await api(page, 'access.selectAccount', { accountId: accounts['observateur'] });
-  await goProjects(page);
-  await expect(page.getByRole('button', { name: /^Supprimés/ })).toHaveCount(0);
-  await page.goto(page.url()); // aucun effet attendu : l'écran reste utilisable
-  await api(page, 'access.selectAccount', { accountId: owner.currentAccount.id });
-
-  const events = await api<{ seq: number; entityKind: string; entityId: string }[]>(page, 'history.list', { limit: 1000 });
-  const denials = events.filter((e) => e.seq > fromSeq && e.entityKind === 'access_denial').map((e) => e.entityId);
-  expect(denials).toEqual([]);
   await app.close();
 });

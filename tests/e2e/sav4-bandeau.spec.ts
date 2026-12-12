@@ -2,9 +2,8 @@
  * SAV-4 et D-3 (UC-03, REV-DE-1 ; fiche `docs/chantiers/SAV-sauvegarde-export.md`, [O-7]) — application de bureau assemblée :
  * le bandeau « sauvegarde ancienne » est posé **en tête de tout écran de l'espace** (emplacement `moduleBanners`), au-dessus
  * du titre de l'écran, annoncé sans prendre le focus (`role="status"`), et non plus en bas de la liste des projets.
- * Un Observateur parcourt « Mon travail », la liste des projets et « Sauvegarde et restauration » sans qu'aucun refus d'une
- * méthode `backup.*` soit inscrit au Journal (l'écran n'appelle pas ce que le compte n'a pas le droit de lire, § 4.D).
- * Barre de tête d'un passage programmé (§ 4.A 6) : refus de son « Annuler » pour un Observateur, annonce polie du début et
+ * (Les cas d'un Observateur et d'un rôle « sauvegarde » ont été retirés avec le travail en équipe, D-313.)
+ * Barre de tête d'un passage programmé (§ 4.A 6) : annonce polie du début et
  * de la fin par une zone d'état toujours montée, focus rendu au titre de l'écran quand elle disparaît, lectures de
  * `backup.progress` comptées côté processus principal (relecture adverse, points 1, 2, 5, 6 et 7).
  */
@@ -14,7 +13,7 @@ import { closeSync, mkdirSync, openSync, readFileSync, readdirSync, rmSync, writ
 import { join } from 'node:path';
 import type { BackupProgress } from '../../src/core/contracts/api/backup';
 import { IPC_INVOKE_CHANNEL, type ProjectOsBridge } from '../../src/core/contracts/bridge';
-import { ensureTestVault, launch, sandbox, sansCodeSurCePoste, type Sandbox } from './app';
+import { ensureTestVault, launch, sandbox, type Sandbox } from './app';
 import { stubSaveDialog } from './w3-6-aide';
 
 const PW = 'mot-de-passe-programme-e2e';
@@ -124,168 +123,6 @@ test('bandeau « sauvegarde ancienne » en tête de chaque écran, annoncé sans
     await expect(bandeau).toHaveCount(0);
   } finally {
     await app.close();
-  }
-});
-
-test('Observateur : aucun refus `backup.*` au Journal en parcourant les écrans', async () => {
-  test.setTimeout(180_000);
-  const poste = sandbox();
-  const cle = join(poste.root, 'cle-usb');
-  mkdirSync(cle, { recursive: true });
-  const { app, page } = await launch(poste, { noKeyring: true });
-  try {
-    await creerEspace(page, poste, 'Equipe observée');
-    await ensureTestVault(page);
-    const owner = (await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true })).currentAccount;
-    await sansCodeSurCePoste(page);
-    await api(page, 'backup.scheduleSet', { destination: cle, rhythm: { kind: 'weekly', day: 5, time: '12:00' }, keep: null, password: PW });
-    const eve = await api<{ id: string }>(page, 'access.createAccount', { name: 'Ève' });
-    const role = await api<{ id: string }>(page, 'access.createRole', { name: 'Observateur', fromPreset: 'observateur' });
-    await api(page, 'access.assign', { accountId: eve.id, roleId: role.id, scope: { kind: 'workspace' } });
-    const seq0 = (await api<{ seq: number }[]>(page, 'history.list', { limit: 1 }))[0]?.seq ?? 0;
-
-    await api(page, 'access.selectAccount', { accountId: eve.id });
-    await expect(page.getByTestId('current-account')).toContainText('Ève');
-    for (const ecran of ['Mon travail', 'Projets', 'Sauvegarde et restauration']) {
-      await nav(page, ecran);
-      await expect(page.locator('.content h1').first()).toBeVisible();
-    }
-    await expect(page.getByRole('heading', { name: 'Sauvegarde et restauration', level: 1 })).toBeVisible();
-    await expect(page.getByTestId('backup-fresh-banner')).toHaveCount(0);
-    // Laisse aux lectures de l'écran le temps de partir (un refus serait inscrit au Journal dès l'appel).
-    await page.waitForTimeout(1500);
-
-    await api(page, 'access.selectAccount', { accountId: owner.id });
-    const news = (await api<{ seq: number; action: string; data: { capability?: string } }[]>(page, 'history.list', { limit: 200 })).filter((e) => e.seq > seq0);
-    const denied = news.filter((e) => e.action === 'access.denied').map((e) => e.data.capability ?? '');
-    expect(denied.filter((c) => c.startsWith('backup.'))).toEqual([]);
-  } finally {
-    await app.close();
-  }
-});
-
-test('droit lu méthode par méthode (§ 4.D) : un rôle « sauvegarde » sans gestion des comptes voit réglage et bandeau ; la gestion des comptes seule ne lit rien', async () => {
-  test.setTimeout(240_000);
-  const poste = sandbox();
-  const cle = join(poste.root, 'cle-usb');
-  mkdirSync(cle, { recursive: true });
-  const { app, page } = await launch(poste, { noKeyring: true });
-  try {
-    await creerEspace(page, poste, 'Equipe des droits');
-    await ensureTestVault(page);
-    const owner = (await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true })).currentAccount;
-    await sansCodeSurCePoste(page);
-    await api(page, 'backup.scheduleSet', { destination: cle, rhythm: { kind: 'weekly', day: 5, time: '12:00' }, keep: null, password: PW });
-    const fichier = join(reglagesDuPoste(poste), 'backup', 'programmation.json');
-    const data = JSON.parse(readFileSync(fichier, 'utf8')) as { workspaces: Record<string, { configuredAt: string }> };
-    for (const e of Object.values(data.workspaces)) e.configuredAt = new Date(Date.now() - 7 * 86_400_000 - 3_600_000).toISOString();
-    writeFileSync(fichier, JSON.stringify(data));
-    const espace = { kind: 'workspace' } as const;
-    const lecture = { grant: { kind: 'nature', nature: 'read' }, scope: espace };
-    // Rôle « Sauvegarde » : administration du groupe backup, sans `access.assign`.
-    const sauvegarde = await api<{ id: string }>(page, 'access.createRole', { name: 'Sauvegarde', permissions: [lecture, { grant: { kind: 'group', group: 'backup', nature: 'admin' }, scope: espace }] });
-    // Rôle « Gestion des comptes » : `access.assign`, sans le groupe backup.
-    const gestion = await api<{ id: string }>(page, 'access.createRole', { name: 'Gestion des comptes', permissions: [lecture, { grant: { kind: 'capability', method: 'access.assign' }, scope: espace }] });
-    const sam = await api<{ id: string }>(page, 'access.createAccount', { name: 'Sam' });
-    const gil = await api<{ id: string }>(page, 'access.createAccount', { name: 'Gil' });
-    await api(page, 'access.assign', { accountId: sam.id, roleId: sauvegarde.id, scope: espace });
-    await api(page, 'access.assign', { accountId: gil.id, roleId: gestion.id, scope: espace });
-    await page.reload();
-    await page.waitForLoadState('domcontentloaded');
-    await expect(page.locator('.sidebar-ws-name')).toHaveText('Equipe des droits');
-    const seq0 = (await api<{ seq: number }[]>(page, 'history.list', { limit: 1 }))[0]?.seq ?? 0;
-
-    await api(page, 'access.selectAccount', { accountId: sam.id });
-    await expect(page.getByTestId('current-account')).toContainText('Sam');
-    const bandeau = page.getByTestId('backup-fresh-banner');
-    for (const ecran of ['Projets', 'Sauvegarde et restauration']) {
-      await nav(page, ecran);
-      await enTete(page, bandeau);
-    }
-    await expect(page.getByTestId('backup-schedule')).toBeVisible();
-    // La lecture du réglage a réussi sous Sam (épinglée à son compte) : l'état réglé est affiché.
-    await expect(page.getByTestId('backup-schedule-state')).toBeVisible();
-    await expect(page.getByTestId('backup-schedule-reserved')).toHaveCount(0);
-
-    await api(page, 'access.selectAccount', { accountId: gil.id });
-    await expect(page.getByTestId('current-account')).toContainText('Gil');
-    for (const ecran of ['Projets', 'Sauvegarde et restauration']) {
-      await nav(page, ecran);
-      await expect(page.locator('.content h1').first()).toBeVisible();
-    }
-    await expect(page.getByTestId('backup-schedule-reserved')).toBeVisible();
-    await expect(page.getByTestId('backup-schedule')).toHaveCount(0);
-    await expect(bandeau).toHaveCount(0);
-    await page.waitForTimeout(1500);
-
-    await api(page, 'access.selectAccount', { accountId: owner.id });
-    const news = (await api<{ seq: number; action: string; data: { capability?: string } }[]>(page, 'history.list', { limit: 200 })).filter((e) => e.seq > seq0);
-    const denied = news.filter((e) => e.action === 'access.denied').map((e) => e.data.capability ?? '');
-    expect(denied.filter((c) => c.startsWith('backup.'))).toEqual([]);
-  } finally {
-    await app.close();
-  }
-});
-
-test('Observateur : « Annuler » pendant une sauvegarde programmée — refus affiché, bouton de nouveau actif, la sauvegarde continue', async () => {
-  test.setTimeout(300_000);
-  const poste = sandbox();
-  const cle = join(poste.root, 'cle-usb');
-  mkdirSync(cle, { recursive: true });
-  const { app, page } = await launch(poste, { noKeyring: true });
-  try {
-    await creerEspace(page, poste, 'Equipe annulation');
-    await ensureTestVault(page);
-    await api(page, 'access.enableTeam', { confirm: true });
-    await sansCodeSurCePoste(page);
-    await api(page, 'backup.scheduleSet', { destination: cle, rhythm: { kind: 'weekly', day: 5, time: '12:00' }, keep: null, password: PW });
-    poserLest(poste, 'Equipe annulation');
-    const eve = await api<{ id: string }>(page, 'access.createAccount', { name: 'Ève' });
-    const role = await api<{ id: string }>(page, 'access.createRole', { name: 'Observateur', fromPreset: 'observateur' });
-    await api(page, 'access.assign', { accountId: eve.id, roleId: role.id, scope: { kind: 'workspace' } });
-
-    // Passage programmé lancé sous la propriétaire (« Lancer maintenant »), sans l'attendre ; puis Ève prend le poste.
-    await page.evaluate(() => {
-      void (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs.invoke('backup.scheduleRunNow' as never, undefined as never);
-    });
-    await api(page, 'access.selectAccount', { accountId: eve.id });
-    await expect(page.getByTestId('current-account')).toContainText('Ève');
-    await nav(page, 'Sauvegarde et restauration');
-    const barre = page.getByRole('group', { name: 'Opération en cours' });
-    await expect(barre).toBeVisible();
-    // Mention « Sauvegarde programmée » quelle que soit l'étape de la copie (§ 4.A 6, D-252).
-    await expect(barre.getByTestId('backup-progress-scheduled')).toHaveText('Sauvegarde programmée');
-    const annuler = barre.getByRole('button', { name: 'Annuler', exact: true });
-    await expect(annuler).toBeEnabled();
-    await annuler.click();
-    const refus = page.getByTestId('backup-cancel-refused');
-    await expect(refus).toContainText('ne peut être annulée que par un compte qui a le droit de sauvegarder');
-    await expect(page.getByRole('alert').filter({ hasText: 'ne peut être annulée' })).toHaveCount(1);
-    // Le bouton est de nouveau actif tant que le passage dure (il n'est pas resté sur « Annulation… »).
-    await expect(annuler).toBeEnabled();
-    await expect(barre.getByRole('button', { name: 'Annulation…' })).toHaveCount(0);
-
-    // Même refus depuis la barre de tête d'un autre écran (« Mon travail ») : affiché dans la barre, bouton de nouveau actif.
-    await nav(page, 'Mon travail');
-    const tete = barreDeTete(page);
-    await expect(tete).toBeVisible();
-    await expect(zone(page)).toHaveText(ANNONCE.debut);
-    const annulerTete = tete.getByRole('button', { name: 'Annuler', exact: true });
-    await expect(annulerTete).toBeEnabled();
-    await annulerTete.click();
-    await expect(tete.getByTestId('backup-cancel-refused')).toContainText('ne peut être annulée que par un compte qui a le droit de sauvegarder');
-    await expect(page.getByRole('alert').filter({ hasText: 'ne peut être annulée' })).toHaveCount(1);
-    await expect(annulerTete).toBeEnabled();
-    await expect(tete.getByRole('button', { name: 'Annulation…' })).toHaveCount(0);
-    // Le passage n'est pas annulé : il aboutit et écrit sa sauvegarde. Sa fin est annoncée ; le focus, laissé dans la barre
-    // par le clic sur « Annuler », revient au titre de l'écran.
-    await expect(tete).toHaveCount(0, { timeout: 180_000 });
-    await expect(zone(page)).toHaveText(ANNONCE.fin);
-    await expect(page.locator('.content h1').first()).toBeFocused();
-    expect(readdirSync(cle).filter((n) => n.includes('(programmée)'))).toHaveLength(1);
-  } finally {
-    await app.close();
-    retirerPoste(poste);
   }
 });
 

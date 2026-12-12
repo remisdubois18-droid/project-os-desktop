@@ -205,7 +205,7 @@ test.describe('Tests B à E — sur l’Atelier, sans ouvrir « Plus d’options
     await essai.getByRole('button', { name: 'Ajouter la carte' }).click();
     await expect(essai.locator('[data-card]').filter({ hasText: 'Carte d’essai' })).toHaveCount(1);
     await essai.locator('button.btn', { hasText: /^Fermer$/ }).click();
-    const lectures = new Set(['methods.validate', 'access.status', 'access.myPermissions']);
+    const lectures = new Set(['methods.validate']);
     expect((await appels(app)).filter((m) => !lectures.has(m))).toEqual([]);
     expect(await api(page, 'projects.list')).toEqual(projets);
     expect((await api<{ seq: number }[]>(page, 'history.list', { limit: 1 }))[0]?.seq ?? 0).toBe(evenements);

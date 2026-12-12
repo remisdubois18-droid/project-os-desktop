@@ -13,7 +13,7 @@ import { expect, test, type ElectronApplication, type Page } from '@playwright/t
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { p, writeDocx } from '../fixtures/documents/docx-builder';
-import { launch, sandbox, sansCodeSurCePoste } from './app';
+import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -162,41 +162,6 @@ test('demande de décision du Go MEP : message prêt à copier, presse-papiers r
   await expect(point.locator('[data-decision-request="name-decider"]')).toHaveText('Nommez le décideur dans « Rôles du projet » (rôle « Sponsor ») pour préparer la demande de décision.');
   await expect(point.getByRole('button', { name: /Préparer la demande de décision/ })).toHaveCount(0);
   expect(await page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')).toBe(true);
-  expect(erreurs).toEqual([]);
-  await app.close();
-});
-
-test('accès limité (espace d’équipe simulé) : la version non lisible avec les droits du compte n’est pas nommée', async () => {
-  const s = sandbox();
-  const { app, page } = await launch(s);
-  const erreurs: string[] = [];
-  page.on('pageerror', (e) => erreurs.push(e.message));
-  await preparer(page, join(s.workspaces, 'Equipe'));
-  await api(page, 'access.enableTeam', { confirm: true, accountName: 'Claire' });
-  await sansCodeSurCePoste(page);
-  const WS = { kind: 'workspace' };
-  const group = (g: string) => ({ grant: { kind: 'group', group: g, nature: 'read' }, scope: WS });
-  const olga = await api(page, 'access.createAccount', { name: 'Olga' });
-  const role = await api(page, 'access.createRole', { name: 'Éléments sans documents', permissions: ['projects', 'milestones', 'items', 'communications'].map(group) });
-  await api(page, 'access.assign', { accountId: olga.id, roleId: role.id, scope: WS });
-  await api(page, 'access.selectAccount', { accountId: olga.id });
-  await expect(page.getByTestId('current-account')).toContainText('Olga');
-  await ouvrir(page);
-  await page.getByRole('button', { name: 'Préparer la demande de décision du point « Go MEP »…' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Demande de décision' });
-  const apercu = dialog.locator('[data-decision-request="preview"]');
-  await expect(apercu).toContainText('Bonjour Marie Martin,');
-  await expect(apercu).toContainText('1 document contrôlé à ce jalon n’est pas lisible avec vos droits : ni sa référence ni sa version ne sont citées.');
-  await expect(apercu).not.toContainText('PV-1');
-  await expect(apercu).not.toContainText('version 2');
-  await expect(apercu).not.toContainText('version validée');
-  await expect(dialog.locator('[data-decision-request="attach"]')).toHaveCount(0);
-  // Ce qui manque : le texte du noyau pour ce compte (« pièce non vérifiable »), jamais le verdict ni la version.
-  await expect(apercu).toContainText('pièce non vérifiable avec vos droits ou sur ce poste');
-  await dialog.getByRole('button', { name: 'Copier', exact: true }).click();
-  const copie = await readClipboard(app);
-  expect(copie).toContain('Bonjour Marie Martin,');
-  expect(copie).not.toContain('PV-1');
   expect(erreurs).toEqual([]);
   await app.close();
 });

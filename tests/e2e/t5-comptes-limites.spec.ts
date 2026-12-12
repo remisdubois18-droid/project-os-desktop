@@ -8,9 +8,9 @@
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
-import { launch, sandbox, sansCodeSurCePoste, type Sandbox } from './app';
+import { launch, sandbox, type Sandbox } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
-import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -23,8 +23,6 @@ async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
     { method, params },
   ) as Promise<T>;
 }
-
-const history = (page: Page) => api<{ seq: number; entityKind: string; action: string }[]>(page, 'history.list', { limit: 1000 });
 
 async function start(s: Sandbox, projectName: string) {
   const { app, page } = await launch(s);
@@ -42,65 +40,6 @@ async function start(s: Sandbox, projectName: string) {
   const projectId = (await api<{ id: string; name: string }[]>(page, 'projects.list', {})).find((p) => p.name === projectName)!.id;
   return { app, page, projectId };
 }
-
-test('compte à lecture partielle : ni « Choisir des cartes », ni case, ni refus au Journal, aucun titre ni nombre d’une carte qu’il ne lit pas', async () => {
-  test.setTimeout(300_000);
-  const s = sandbox();
-  const { app, page, projectId } = await start(s, 'Lecture limitée');
-  for (const title of ['Carte A', 'Carte B']) await api(page, 'items.create', { projectId, typeKey: 'carte', title, fields: {} });
-  const items = await api<{ id: string; title: string }[]>(page, 'items.list', { projectId });
-  const secret = items.find((i) => i.title === 'Carte A')!;
-  const owner = (await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true })).currentAccount;
-  await sansCodeSurCePoste(page);
-  const lou = await api<{ id: string }>(page, 'access.createAccount', { name: 'Lou' });
-  const role = await api<{ id: string }>(page, 'access.createRole', {
-    name: 'Mes cartes',
-    permissions: [
-      { grant: { kind: 'group', group: 'projects', nature: 'read' }, scope: { kind: 'workspace' } },
-      { grant: { kind: 'capability', method: 'items.list' }, scope: { kind: 'workspace' } },
-      { grant: { kind: 'capability', method: 'items.get' }, scope: { kind: 'workspace' } },
-    ],
-  });
-  await api(page, 'access.assign', { accountId: lou.id, roleId: role.id, scope: { kind: 'project', projectId } });
-  // Le propriétaire déplace et étiquette la carte A : l'historique du compte limité n'en garde aucune ligne.
-  const cols = (await api<{ columns: { id: string }[] }>(page, 'board.createColumns', { projectId, viewKey: 'kanban', columns: [{ label: 'À faire', rank: '00000001V' }, { label: 'Fini', rank: '00000002V' }] })).columns;
-  await api(page, 'board.moveCards', { projectId, viewKey: 'kanban', cards: [{ itemId: secret.id, columnId: cols[1]!.id, rank: 'z1' }] });
-  const label = (await api<{ labels: { id: string }[] }>(page, 'label.create', { projectId, name: 'Secrète', color: 'rouge' })).labels[0]!.id;
-  await api(page, 'label.setOnCards', { projectId, labelId: label, itemIds: [secret.id], attached: true });
-  const before = await history(page);
-
-  await api(page, 'access.selectAccount', { accountId: lou.id });
-  await page.locator('.sidebar-sub').getByRole('button', { name: 'Lecture limitée' }).click();
-  await expect.poll(async () => (await ongletsProjet(page)).length).toBeGreaterThan(0);
-  await ongletProjet(page, 'Kanban', { exact: true });
-  await expect(page.getByTestId('kanban-filter-open')).toBeVisible();
-  const menu = page.getByTestId('kanban-board-menu');
-  if ((await menu.count()) > 0) {
-    await menu.click();
-    await expect(page.getByRole('menuitem', { name: 'Choisir des cartes' })).toHaveCount(0);
-    await page.keyboard.press('Escape');
-  }
-  await expect(page.locator('.kanban-card-choice')).toHaveCount(0);
-  await expect(page.getByTestId('kanban-select-bar')).toHaveCount(0);
-  const rights = await api<{ capabilities: { method: string; decision: string }[] }>(page, 'access.myPermissions', { projectId });
-  for (const m of ['board.moveCards', 'label.setOnCards']) expect(['granted', 'always'], m).not.toContain(rights.capabilities.find((c) => c.method === m)?.decision);
-  // Aucun titre ni référence de la carte déplacée et étiquetée dans l'historique visible par ce compte.
-  // (l'historique n'est lu que si le droit est acquis : un appel pour voir serait un refus inscrit au Journal)
-  const canReadHistory = ['granted', 'always'].includes(rights.capabilities.find((c) => c.method === 'history.list')?.decision ?? '');
-  const lines = canReadHistory ? await api<{ action: string; entityId: string }[]>(page, 'history.list', { projectId, limit: 500 }) : [];
-  expect(JSON.stringify(lines)).not.toContain('Carte A');
-  expect(lines.some((e) => e.entityId === secret.id && (e.action === 'board.cardMoved' || e.action === 'label.attached'))).toBe(false);
-
-  await api(page, 'access.selectAccount', { accountId: owner.id });
-  const after = await history(page);
-  const denials = (h: { entityKind: string }[]) => h.filter((e) => e.entityKind === 'access_denial').length;
-  expect(denials(after)).toBe(denials(before));
-  // Le Journal du propriétaire garde le déplacement et la pose, sans titre.
-  const own = after.filter((e) => e.action === 'board.cardMoved' || e.action === 'label.attached');
-  expect(own.length).toBeGreaterThanOrEqual(2);
-  expect(JSON.stringify(own)).not.toContain('Carte A');
-  await app.close();
-});
 
 test('projet clos : plus d’entrée « Choisir des cartes » ni de case', async () => {
   test.setTimeout(240_000);

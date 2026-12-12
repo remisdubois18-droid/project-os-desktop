@@ -2,15 +2,14 @@
  * BAO-15, étape 3 (UC-19, UC-16) — produit construit : une demande approuvée à la main (transition existante, geste humain) avec un impact de 3 jours
  * de travail, liée à un élément qui a un successeur ; dans l'onglet « Impacts et fins réelles », aperçu du report (concerné puis successeur), la
  * personne confirme, « 2 éléments repoussés » ; un seul « Annuler » remet les dates et retire la trace ; reporté de nouveau, la trace survit à la
- * relance et le second report est refusé. Relance 1 : un compte « Planificateur » (lectures, `items.update`, `links.create`, sans `links.delete`)
- * reporte puis annule : dates remises, traces gardées et dites, aucun refus inscrit au Journal. Le réglage des impacts dans le Studio est couvert par `changements.spec.ts` (ici : par l'API).
+ * relance et le second report est refusé. Le cas du compte « Planificateur » sans `links.delete` a été retiré avec le travail en équipe (D-313). Le réglage des impacts dans le Studio est couvert par `changements.spec.ts` (ici : par l'API).
  *
  * Valeurs comptées à la main, jours de l'équipe du lundi au vendredi (octobre 2031 : 13 lu, 17 ve, 20 lu, 24 ve ; aucun jour férié).
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
-import { launch, sandbox, sansCodeSurCePoste, shot } from './app';
+import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
@@ -113,78 +112,6 @@ test('report d’une demande approuvée au planning : aperçu, confirmation, ann
     await expect(again.locator('[data-report-done]')).toContainText('Déjà reportée (A-1, A-2)');
     await expect(again.getByRole('button', { name: 'Aperçu du report de C-1' })).toHaveCount(0);
     expect(await dates(a.id)).toEqual(['2031-10-16', '2031-10-22']);
-  } finally {
-    await app.close();
-  }
-});
-
-test('relance 1 : « Planificateur » sans links.delete — « Annuler » remet les dates, garde les traces et le dit, aucun refus au Journal', async () => {
-  test.setTimeout(300_000);
-  const s = sandbox();
-  const { app, page } = await launch(s);
-  try {
-    await page.getByLabel('Nom de l’espace').fill('Report sans retrait');
-    await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Report sans retrait'));
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
-    await expect(page.locator('.sidebar-ws-name')).toHaveText('Report sans retrait');
-    const phases = (await api<{ key: string; version: string }[]>(page, 'methods.list')).find((m) => m.key === 'builtin.phases')!;
-    const draft = await api<{ key: string; version: string }>(page, 'methods.createDraft', { from: { key: phases.key, version: phases.version } });
-    const stored = await api<{ definition: Record<string, unknown> }>(page, 'methods.get', { key: draft.key, version: draft.version });
-    const definition = { ...stored.definition, modules: { ...((stored.definition.modules as object) ?? {}), changes: { types: [{ typeKey: 'changement', delayField: 'impact_delai' }] } } };
-    await api(page, 'methods.updateDraft', { key: draft.key, version: draft.version, definition });
-    await api(page, 'methods.publish', { key: draft.key, version: draft.version });
-    const project = await api<{ id: string }>(page, 'projects.create', { name: 'Préau', methodKey: draft.key, methodVersion: draft.version });
-    const a = await api<{ id: string }>(page, 'items.create', { projectId: project.id, typeKey: 'action', title: 'Terrasser', fields: { debut: '2031-10-13', echeance: '2031-10-17' } });
-    const b = await api<{ id: string }>(page, 'items.create', { projectId: project.id, typeKey: 'action', title: 'Couler la dalle', fields: { debut: '2031-10-20', echeance: '2031-10-21' } });
-    await api(page, 'links.create', { projectId: project.id, fromId: b.id, toId: a.id, kind: 'depends_on' });
-    // Approbation préparée par l'API (le geste humain est couvert par le parcours précédent).
-    let c = await api<{ id: string; rev: number }>(page, 'items.create', { projectId: project.id, typeKey: 'changement', title: 'Sol instable', fields: { impact_delai: 3 } });
-    c = await api(page, 'items.transition', { id: c.id, rev: c.rev, to: 'en_instruction' });
-    await api(page, 'items.transition', { id: c.id, rev: c.rev, to: 'approuvee', comment: 'Accord du comité' });
-    await api(page, 'links.create', { projectId: project.id, fromId: c.id, toId: a.id, kind: 'changes.affects' });
-
-    await api(page, 'access.enableTeam', { confirm: true });
-    await sansCodeSurCePoste(page);
-    const ws = { kind: 'workspace' };
-    const role = await api<{ id: string }>(page, 'access.createRole', {
-      name: 'Planificateur',
-      permissions: [
-        { grant: { kind: 'nature', nature: 'read' }, scope: ws },
-        { grant: { kind: 'capability', method: 'items.update' }, scope: ws },
-        { grant: { kind: 'capability', method: 'links.create' }, scope: ws },
-      ],
-    });
-    const max = await api<{ id: string }>(page, 'access.createAccount', { name: 'Max' });
-    await api(page, 'access.assign', { accountId: max.id, roleId: role.id, scope: ws });
-    const denials = async () => (await api<{ entityKind: string }[]>(page, 'history.list', { limit: 500 })).filter((e) => e.entityKind === 'access_denial').length;
-    const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-    await nav.getByRole('button', { name: 'Aide', exact: true }).click();
-    await api(page, 'access.selectAccount', { accountId: max.id });
-    await expect(page.getByTestId('current-account')).toContainText('Max');
-    const before = await denials();
-
-    await nav.getByRole('button', { name: 'Projets', exact: true }).click();
-    await page.getByRole('button', { name: 'Préau' }).first().click();
-    await ongletProjet(page, 'Impacts et fins réelles', { exact: true });
-    const section = page.locator('[data-changes="report"]');
-    await section.getByRole('button', { name: 'Aperçu du report de C-1' }).click();
-    const message = section.locator('[data-changes="report-message"]');
-    await section.locator('[data-changes="report-apercu"]').getByRole('button', { name: 'Confirmer le report' }).click();
-    await expect(message).toContainText('2 éléments repoussés.');
-
-    await section.getByTestId('changes-report-undo').click();
-    await expect(message).toContainText('Report annulé.');
-    await expect(message).toContainText('Traces gardées : votre compte ne peut pas retirer de lien.');
-    const dates = async (id: string) => {
-      const f = (await api<{ fields: Record<string, unknown> }>(page, 'items.get', { id })).fields;
-      return [f.debut, f.echeance];
-    };
-    expect(await dates(a.id)).toEqual(['2031-10-13', '2031-10-17']);
-    expect(await dates(b.id)).toEqual(['2031-10-20', '2031-10-21']);
-    expect(await api<unknown[]>(page, 'links.list', { projectId: project.id, kind: 'changes.reported' })).toHaveLength(2);
-    await expect(section.locator('[data-report="C-1"] [data-report-done]')).toContainText('Déjà reportée (A-1, A-2)');
-    expect(await denials()).toBe(before);
-    await shot(page, 'bao15-04-traces-gardees-sans-droit');
   } finally {
     await app.close();
   }

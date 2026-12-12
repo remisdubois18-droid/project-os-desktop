@@ -2,9 +2,9 @@
  * BAO-10 étape 3 — marchés et achats dans l'application assemblée (UC-18, UC-15, UC-08) : méthode avec l'exemple, un marché,
  * un avenant créé depuis le marché (référence préremplie), une commande et une facture liées ; l'onglet montre les montants et
  * l'alerte de plafond ; l'encart du tableau de bord la reprend ; le marché dont la fin tombe dans trois jours de travail est
- * dans « Échéances proches » du centre « Rappels » ; registre par la vue liste générique ; projet clos : lecture seule ;
- * compte sans droit sur le module : aucun appel, aucun refus inscrit au Journal. Étape 5 : la date limite de préavis d'un
- * marché ouvert est dans « Échéances des modules » du centre « Rappels » (point d'extension de BAO-11), absente sans le droit.
+ * dans « Échéances proches » du centre « Rappels » ; registre par la vue liste générique ; projet clos : lecture seule.
+ * Étape 5 : la date limite de préavis d'un marché ouvert est dans « Échéances des modules » du centre « Rappels » (point
+ * d'extension de BAO-11). Le cas du compte sans droit sur le module a été retiré avec le travail en équipe (D-313).
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
@@ -14,7 +14,7 @@ import { addDays } from '../../src/core/domain/dates';
 import { frenchHolidays } from '../../src/core/domain/public-holidays';
 import { withRecommendedFinance } from '../../src/core/finance/recommended';
 import { withRecommendedProcurement } from '../../src/core/procurement/recommended';
-import { isoToday, launch, sandbox, sansCodeSurCePoste, shot } from './app';
+import { isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
@@ -159,36 +159,6 @@ test('marché, avenant, commande et facture ; alerte de plafond ; encart ; rappe
   await expect(register.getByRole('table')).toContainText('Marché de maintenance');
   await expect(register.getByRole('table')).toContainText('M-2026-01');
   await expect(register.getByRole('button', { name: 'Exporter…' })).toBeVisible();
-
-  // Compte sans droit sur le module : onglet sans appel, aucun refus inscrit au Journal.
-  const owner = await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true });
-  await sansCodeSurCePoste(page);
-  const lou = await api<{ id: string }>(page, 'access.createAccount', { name: 'Lou' });
-  for (const group of ['projects', 'items']) {
-    const role = await api<{ id: string }>(page, 'access.createRole', { name: `Lire ${group}`, permissions: [{ grant: { kind: 'group', group, nature: 'read' }, scope: { kind: 'workspace' } }] });
-    await api(page, 'access.assign', { accountId: lou.id, roleId: role.id, scope: { kind: 'workspace' } });
-  }
-  const fromSeq = (await api<{ seq: number }[]>(page, 'history.list', { limit: 1 }))[0]?.seq ?? 0;
-  await api(page, 'access.selectAccount', { accountId: lou.id });
-  await expect(page.getByTestId('current-account')).toContainText('Lou');
-  await page.getByRole('button', { name: 'Projet achats' }).first().click();
-  await ongletProjet(page, 'Marchés et achats', { exact: true });
-  await expect(page.locator('[data-procurement="sans-droit"]')).toContainText('lecture non accordée');
-  await ongletProjet(page, 'Tableau de bord');
-  await expect(page.locator('[data-cockpit="marches"]')).toContainText('non accordée');
-  // Sans le droit `procurement.summary` : aucun préavis dans le centre « Rappels » (la fin du marché, lue, y reste).
-  await page.getByTestId('reminders-button').click();
-  await expect(page.getByTestId('reminders-panel').locator('[data-group="soon"]')).toContainText('Marché de maintenance');
-  await expect(page.getByTestId('reminders-panel').locator('[data-group="modules"]')).toHaveCount(0);
-  await expect(page.getByTestId('reminders-panel')).not.toContainText('Préavis du marché');
-  await page.keyboard.press('Escape');
-  await api(page, 'access.selectAccount', { accountId: owner.currentAccount.id });
-  const events = await api<{ seq: number; entityKind: string; entityId: string }[]>(page, 'history.list', { limit: 1000 });
-  const denials = events.filter((e) => e.seq > fromSeq && e.entityKind === 'access_denial').map((e) => e.entityId);
-  // Aucun refus d'une méthode du module. (Constat hors BAO-10, Demande 4 : l'encart « Budget » du module finance appelle
-  // `finance.budget` sans `callIfAllowed` et inscrit un refus ; il est relevé ici sans être exigé.)
-  expect(denials.filter((m) => m.startsWith('procurement.'))).toEqual([]);
-  expect(denials.filter((m) => m !== 'finance.budget')).toEqual([]);
 
   // Projet clos : lecture seule (aucun bouton de création), montants toujours lus.
   const rev = (await api<{ project: { rev: number } }>(page, 'projects.get', { id: project.id })).project.rev;

@@ -1,11 +1,12 @@
 /**
  * W3-1 — parcours 1 « sans IA », de l'installation à l'archivage, vu comme le ferait un chef de projet non informaticien.
- * Tout se joue par l'écran (clics, clavier, champs) sur l'application Electron assemblée.
+ * Tout se joue par l'écran (clics, clavier, champs) sur l'application Electron assemblée. Le cas final du compte en lecture
+ * sur le projet archivé a été retiré avec le travail en équipe (D-313).
  */
 import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
-import { isoToday, launch, passerEnEquipe, sandbox, shot } from './app';
-import { appelPont as appel } from './helpers/compte-equipe';
+import { isoToday, launch, sandbox, shot } from './app';
+import { appelPont as appel } from './helpers/pont';
 import { controlerEcran, fenetre, fenetreOuverteVisible, focusVisible } from './helpers/w3-1-ecran';
 import { ongletProjet } from './helpers/onglets-projet';
 
@@ -292,7 +293,7 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   await cloture.getByRole('button', { name: 'Archiver' }).click();
   await expect(cloture.getByRole('heading', { name: /Clôture du projet/ })).toContainText('Archivé');
   await controlerEcran(page, 'Projet archivé');
-  // Témoin de l'étape 11 : sous le compte qui peut écrire, le même écran offre « Sortir des archives » (le compte en lecture ne l'aura pas).
+  // Sur un projet archivé, l'écran offre « Sortir des archives » (seule personne du poste : aucun droit à refuser).
   await expect(cloture.getByRole('button', { name: 'Sortir des archives' })).toBeVisible();
   await expect(cloture.getByText('Vous n’avez pas le droit de sortir le projet des archives.')).toHaveCount(0);
   await nav().getByRole('button', { name: 'Projets', exact: true }).click();
@@ -331,40 +332,6 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
   await controlerEcran(page, 'Mon travail (projet archivé)');
 
-  // 11. Un compte en lecture sur le projet archivé (décor par l'API : la grille des droits est hors périmètre de ce lot ;
-  // le passage en équipe et le changement de compte se font à l'écran).
-  await nav().getByRole('button', { name: 'Membres et rôles', exact: true }).click();
-  await passerEnEquipe(page);
-  const lecteur = await appel<{ id: string }>(page, 'access.createAccount', { name: 'Lou Lecture' });
-  const role = await appel<{ id: string }>(page, 'access.createRole', {
-    name: 'Lecture seule',
-    permissions: [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'workspace' } }],
-  });
-  await appel(page, 'access.assign', { accountId: lecteur.id, roleId: role.id, scope: { kind: 'workspace' } });
-  await page.getByLabel('Choisir mon compte').selectOption({ label: 'Lou Lecture' });
-  await page.getByRole('button', { name: 'Utiliser ce compte' }).click();
-  await expect(page.getByTestId('access-current-account')).toHaveText('Lou Lecture');
-  await nav().getByRole('button', { name: 'Projets', exact: true }).click();
-  await page.getByRole('button', { name: 'Archivés', exact: true }).click();
-  await page.locator('.project-card', { hasText: 'Déploiement messagerie' }).click();
-  await expect(page.getByRole('heading', { name: /Déploiement messagerie/ })).toBeVisible();
-  // Les boutons « + … » et « + Ajouter une carte » manquent à tout compte sur un projet archivé (statut du projet, pas droit du
-  // compte) : ces attentes ne prouvent rien du compte en lecture. Ce qui lui est propre est vérifié sur la fiche : la note du refus
-  // (qui n'apparaît qu'une fois les droits lus) et l'absence de « Sortir des archives », offert à Camille à l'étape 10.
-  await expect(page.getByRole('button', { name: /^\+ / })).toHaveCount(0);
-  await ongletProjet(page, 'Actions', { exact: true });
-  await expect(page.locator('tr[data-item-ref="A-1"]')).toContainText('Recenser les boîtes aux lettres');
-  await controlerEcran(page, 'Projet archivé vu par un compte en lecture');
-  await ongletProjet(page, 'Kanban', { exact: true });
-  await expect(page.locator('.kanban-card[data-item-ref="A-1"]')).toBeVisible();
-  await expect(page.getByRole('button', { name: '+ Ajouter une carte' })).toHaveCount(0);
-  await controlerEcran(page, 'Kanban archivé vu par un compte en lecture');
-  await ongletProjet(page, 'Fiche projet', { exact: true });
-  await expect(page.locator('.closure-panel')).toContainText('Vous n’avez pas le droit de sortir le projet des archives.');
-  await expect(page.locator('.closure-panel').getByRole('button', { name: 'Sortir des archives' })).toHaveCount(0);
-  await expect(page.locator('.closure-panel').getByRole('button', { name: 'Rouvrir le projet…' })).toHaveCount(0); // jamais offert sur un projet archivé, quel que soit le compte
-  await controlerEcran(page, 'Fiche du projet archivé en lecture');
-  await shot(page, 'w3-1-16-lecture-archive');
   await app.close();
 });
 

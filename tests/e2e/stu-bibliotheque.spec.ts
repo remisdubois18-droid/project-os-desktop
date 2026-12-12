@@ -2,12 +2,12 @@
  * stu-T3a — Méthodes prêtes à l'emploi (REV-PI-4, Q-STU-6) : rien n'est installé d'office ; l'administrateur ouvre
  * « Méthodes prêtes à l'emploi… », ajoute « Scrum : itérations courtes » et « Cycle en V » ; l'origine « Prête à l'emploi »
  * s'affiche, « Nouvelle version » n'est pas proposée ; un projet Scrum a ses onglets Risques, Budget, Réunions, Phases
- * alimentés par la méthode ; un projet Cycle en V démarre aux Exigences ; tout est conservé après redémarrage ; un compte
- * observateur (Olga) consulte la bibliothèque sans pouvoir ajouter.
+ * alimentés par la méthode ; un projet Cycle en V démarre aux Exigences ; tout est conservé après redémarrage. Le cas du compte
+ * observateur (Olga) a été retiré avec le travail en équipe (D-313).
  */
 import { expect, test, type Locator } from '@playwright/test';
 import { join } from 'node:path';
-import { launch, sandbox, passerEnEquipe, creerCompte } from './app';
+import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 
 /** Carte d'une version précise de la fenêtre « Méthodes prêtes à l'emploi » : un seul élément (mode strict). */
@@ -133,34 +133,5 @@ test('ajout de méthodes prêtes à l’emploi, projet réel, redémarrage', asy
   await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Méthodes', exact: true }).click();
   await expect(page.locator('[data-origin="pret"]')).toHaveCount(3);
 
-  // Olga, observatrice : consulte la bibliothèque, sans bouton d'ajout (droit réglé dans la grille).
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Membres et rôles', exact: true }).click();
-  await passerEnEquipe(page);
-  await expect(page.getByRole('heading', { name: 'Espace d’équipe' })).toBeVisible();
-  await page.getByRole('tab', { name: 'Comptes' }).click();
-  await creerCompte(page, 'Olga');
-  await expect(page.getByRole('table', { name: 'Comptes' })).toContainText('Olga');
-  await page.getByRole('tab', { name: 'Rôles', exact: true }).click();
-  await page.getByRole('button', { name: 'Nouveau rôle…' }).click();
-  await page.getByRole('dialog').getByLabel('Nom du rôle').fill('Observation');
-  await page.getByRole('dialog').getByLabel('Partir de').selectOption('preset:observateur');
-  await page.getByRole('dialog').getByRole('button', { name: 'Créer le rôle' }).click();
-  const roleDialog = page.getByRole('dialog', { name: 'Rôle « Observation »' });
-  await roleDialog.getByRole('button', { name: 'Enregistrer le rôle' }).click();
-  await expect(roleDialog).toBeHidden();
-  await page.getByRole('tab', { name: 'Attributions' }).click();
-  await page.getByLabel('Compte', { exact: true }).selectOption({ label: 'Olga' });
-  await page.getByLabel('Rôle', { exact: true }).selectOption({ label: 'Observation' });
-  await page.getByLabel('Portée', { exact: true }).selectOption({ label: 'Tout l’espace' });
-  await page.getByRole('button', { name: 'Attribuer' }).click();
-  await page.getByLabel('Choisir mon compte').selectOption({ label: 'Olga' });
-  await page.getByRole('button', { name: 'Utiliser ce compte' }).click();
-  await expect(page.getByTestId('access-current-account')).toHaveText('Olga');
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Méthodes', exact: true }).click();
-  await page.getByRole('button', { name: 'Méthodes prêtes à l’emploi…' }).click();
-  const olgaList = page.getByRole('dialog').getByRole('list', { name: 'Méthodes prêtes à l’emploi' });
-  await expect(carte(olgaList, 'pret.cycle_v', '1.0.0')).toContainText('Déjà dans l’espace');
-  await expect(page.getByRole('dialog')).toContainText('il n’a pas le droit de les ajouter');
-  await expect(page.getByRole('dialog').getByRole('button', { name: /^Ajouter à l’espace/ })).toHaveCount(0);
   await app.close();
 });

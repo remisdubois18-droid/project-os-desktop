@@ -7,7 +7,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
-import { launch, passerEnEquipe, sandbox, shot } from './app';
+import { launch, sandbox, shot } from './app';
 
 const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' });
 const entry = (page: Page, name: string) => nav(page).getByRole('button', { name, exact: true });
@@ -126,25 +126,5 @@ test('menu « Personne seule », « Plus » replié, accueil replié, menu gard�
   await expect(plus(page)).toHaveCount(0);
   await expect(entry(page, 'Méthodes')).toHaveCount(0);
   await expect(entry(page, 'Projets')).toBeVisible();
-  await app.close();
-});
-
-test('espace d’équipe : menu « Complet », sans « Plus », sans « Personne seule » proposé', async () => {
-  const s = sandbox();
-  const { app, page } = await launch(s, { depliages: false });
-  await creerEspace(page, s, 'Equipe');
-  await page.getByTestId('menu-model-choice').getByRole('button', { name: 'Décider plus tard' }).click();
-  await plus(page).locator('summary').click();
-  await entry(page, 'Membres et rôles').click();
-  await passerEnEquipe(page);
-
-  // Menu par défaut d'un espace d'équipe : « Complet », rangé comme avant, rien de replié.
-  await expect(plus(page)).toHaveCount(0);
-  for (const nom of ['Portefeuille', 'Méthodes', 'Journal', 'Membres et rôles', 'Fournisseurs']) await expect(entry(page, nom)).toBeVisible();
-  await expect(nav(page).locator('.sidebar-group-label', { hasText: 'Équipe' })).toBeVisible();
-  await shot(page, 'a1-08-equipe-menu-complet', { hideNotifications: true });
-  await nav(page).getByRole('button', { name: 'Personnaliser le menu' }).click();
-  await expect(page.getByRole('dialog').getByRole('button', { name: 'Personne seule', exact: true })).toHaveCount(0);
-  await expect(page.getByRole('dialog').getByRole('button', { name: 'Complet', exact: true })).toBeVisible();
   await app.close();
 });

@@ -9,8 +9,7 @@
  *    « Étapes et jalons » du projet, où le même décideur attendu est rappelé.
  * 2. Donnée manquante (panne) : rôle décideur retiré, date prévue effacée — la ligne le dit (« non attribué », « date non planifiée »)
  *    au lieu de disparaître.
- * 3. Accès limité : Carla, en espace d'équipe, lit les éléments du projet mais pas ses étapes. Elle voit sa décision (décideur et
- *    date), aucune ligne de fin d'étape, et la note qui dit pourquoi ; aucun refus n'est inscrit au Journal.
+ * (Le 3e cas, accès limité d'un compte d'équipe, a été retiré avec le travail en équipe, D-313.)
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
@@ -18,7 +17,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { formatDateFr } from '../../src/core/domain/dates';
 import { phasesMethod } from '../../src/core/methods/builtin';
-import { launch, sandbox, sansCodeSurCePoste } from './app';
+import { launch, sandbox } from './app';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -100,35 +99,5 @@ test('X-F1 — « Mon travail » : décisions et fin d’étape à décider, dé
   await expect(decisions.locator('li[data-stage-exit]')).toContainText('décideur : Sponsor, non attribué · date non planifiée');
   await api(page, 'phases.assignRole', { projectId: travaux.id, roleKey: 'sponsor', person: 'Bruno Morel' });
 
-  // 3. Accès limité : Carla lit les éléments, pas les étapes.
-  await nav.getByRole('button', { name: 'Aide', exact: true }).click();
-  const owner = await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true });
-  await sansCodeSurCePoste(page);
-  const carla = await api<{ id: string }>(page, 'access.createAccount', { name: 'Carla Petit' });
-  const scope = { kind: 'project', projectId: travaux.id } as const;
-  const permissions = ['projects.get', 'items.list', 'items.get', 'meetings.list', 'meetings.get', 'proposals.list'].map((method) => ({ grant: { kind: 'capability', method }, scope }));
-  const role = await api<{ id: string }>(page, 'access.createRole', { name: 'Lecture sans étapes', permissions });
-  await api(page, 'access.assign', { accountId: carla.id, roleId: role.id, scope });
-  const before = await api<{ seq: number }[]>(page, 'history.list', { limit: 1 });
-  const fromSeq = before[0]?.seq ?? 0;
-  await api(page, 'access.selectAccount', { accountId: carla.id });
-  await expect(page.getByTestId('current-account')).toContainText('Carla Petit');
-  await nav.getByRole('button', { name: 'Mon travail', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Ce qui me concerne' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(decisions.locator('li[data-item-ref]', { hasText: 'Valider le budget' })).toContainText('décideur : Carla Petit');
-  await expect(decisions).not.toContainText('Choisir le prestataire');
-  await expect(decisions.locator('li[data-stage-exit]')).toHaveCount(0);
-  await expect(decisions.getByTestId('my-work-exits-note')).toContainText('votre compte ne lit pas les étapes');
-  await expect(count).toHaveText('1');
-  await page.getByRole('button', { name: 'Tous mes projets' }).click();
-  await expect(decisions.locator('li[data-stage-exit]')).toHaveCount(0);
-  await expect(decisions).not.toContainText('Validation du cadrage');
-  await expect(count).toHaveText('2');
-
-  // Aucun refus inscrit pendant le parcours de Carla.
-  await nav.getByRole('button', { name: 'Aide', exact: true }).click();
-  await api(page, 'access.selectAccount', { accountId: owner.currentAccount.id });
-  const events = await api<{ seq: number; entityKind: string; entityId: string }[]>(page, 'history.list', { limit: 1000 });
-  expect(events.filter((e) => e.seq > fromSeq && e.entityKind === 'access_denial').map((e) => e.entityId)).toEqual([]);
   await app.close();
 });

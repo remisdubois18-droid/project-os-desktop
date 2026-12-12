@@ -1,14 +1,13 @@
 /**
  * T11a — boutons de carte et de tableau du Kanban, à la souris réelle et au clavier (UC-16 partiel, UC-37, UC-42) : créer un bouton de carte dans la
  * fiche, l'appuyer, **attendre l'état**, « Annuler », relancer, retrouver ; bouton de tableau avec l'aperçu « Appliquer / Ne rien faire » ; pause du
- * projet ; compte à lecture limitée (ni section ni entrée, aucun refus inscrit) ; mesure : la largeur des colonnes est la même avant et après (1280×813) et aucune
+ * projet ; mesure : la largeur des colonnes est la même avant et après (1280×813) et aucune
  * carte ne gagne de bouton. Les boutons se **cliquent** puis on attend l'état (jamais `check()` ni `uncheck()`). Aucun essai ne dépend du jour :
  * aucune échéance n'est posée. Essai écrit dans la même passe que le code (écart dit au journal de la fiche).
- */
+
+ * (Les cas de comptes à lecture limitée ont été retirés avec le travail en équipe, D-313.) */
 import { expect, test, type Page } from '@playwright/test';
-import { join } from 'node:path';
-import { launch, sandbox, sansCodeSurCePoste } from './app';
-import { applyHostedDisplay } from './helpers/kanban';
+import { launch, sandbox } from './app';
 import { api, boardOf, col, colId, setupFree } from './helpers/t6-colonnes';
 import { ongletProjet } from './helpers/onglets-projet';
 
@@ -119,46 +118,4 @@ test('bouton de tableau : aperçu « Appliquer / Ne rien faire », pause du proj
   const t = await cardId(page, projectId, 'Carte 1');
   expect(t).toBeTruthy();
   await app.close();
-});
-
-test('compte à lecture limitée : ni section « Boutons » ni entrée « Automatisations… », aucun refus inscrit ; méthode appelée à la main refusée en entier', async () => {
-  test.setTimeout(300_000);
-  const s = sandbox();
-  const { app, page, projectId } = await setupFree(s, 'Limité', 2, false);
-  await api(page, 'automation.saveButton', { projectId, viewKey: 'kanban', scope: 'card', title: 'Secret 4242', spec: { target: { kind: 'card' }, steps: [{ kind: 'done', done: true }] } });
-  await api(page, 'access.enableTeam', { confirm: true });
-  await sansCodeSurCePoste(page);
-  const lou = await api<{ id: string }>(page, 'access.createAccount', { name: 'Lou' });
-  const role = await api<{ id: string }>(page, 'access.createRole', {
-    name: 'Lecture d’une carte',
-    permissions: [
-      { grant: { kind: 'group', group: 'projects', nature: 'read' }, scope: { kind: 'workspace' } },
-      { grant: { kind: 'capability', method: 'items.list' }, scope: { kind: 'workspace' } },
-      { grant: { kind: 'capability', method: 'items.get' }, scope: { kind: 'workspace' } },
-    ],
-  });
-  await api(page, 'access.assign', { accountId: lou.id, roleId: role.id, scope: { kind: 'project', projectId } });
-  await api(page, 'access.selectAccount', { accountId: lou.id });
-  await page.locator('.sidebar-sub').getByRole('button', { name: 'Limité' }).click();
-  await ongletProjet(page, 'Kanban', { exact: true });
-  await expect(page.getByTestId('kanban-filter-open')).toBeVisible();
-  const menu = page.getByTestId('kanban-board-menu');
-  if ((await menu.count()) > 0) {
-    await menu.click();
-    await expect(page.getByRole('menuitem', { name: 'Automatisations…' })).toHaveCount(0);
-    await page.keyboard.press('Escape');
-  }
-  await expect(page.locator('body')).not.toContainText('Secret 4242');
-  const refused = await page.evaluate(
-    async ({ projectId }) => {
-      const b = (globalThis as unknown as { projectOs: { invoke: (m: never, p: never) => Promise<{ ok: boolean; error?: { code: string; message: string } }> } }).projectOs;
-      return b.invoke('automation.list' as never, { projectId } as never);
-    },
-    { projectId },
-  );
-  expect(refused.ok).toBe(false);
-  expect(refused.error?.message ?? '').not.toContain('Secret 4242');
-  await app.close();
-  void join;
-  void applyHostedDisplay;
 });
