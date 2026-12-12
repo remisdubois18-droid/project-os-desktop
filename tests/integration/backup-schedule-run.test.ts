@@ -124,6 +124,20 @@ describe('réglage', () => {
 });
 
 describe('passage', () => {
+  it('lot atomique de l’écran ouvert (D-314) : pas de passage, ni échec inscrit ; la sauvegarde se fait après le lot', async () => {
+    const c = await setup();
+    await set(c);
+    c.clock.t += DAY;
+    const lot = (await c.app.invoke('batch.begin', {})) as { ok: true; data: { id: string } };
+    expect(lot.ok).toBe(true);
+    expect(await runScheduleTick(c.app)).toBe('idle');
+    expect(programmed(c.dest)).toHaveLength(0);
+    expect(await c.app.invoke('batch.abort', { id: lot.data.id }, { batch: lot.data.id })).toMatchObject({ ok: true });
+    expect(await c.app.call('backup.scheduleGet')).toMatchObject({ lastError: null, failureStreak: 0 });
+    expect(await runScheduleTick(c.app)).toBe('ran');
+    expect(programmed(c.dest)).toHaveLength(1);
+  });
+
   it('trois échéances manquées → une seule sauvegarde, relisible avec le mot de passe, nom rendu et état écrit', async () => {
     const c = await setup();
     await set(c);

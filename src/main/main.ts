@@ -393,6 +393,9 @@ function createWindow(): void {
   });
   // Fuites d'adresses locales par WebRTC : interface publique par défaut seulement (SEC-A-4).
   wc.setWebRTCIPHandlingPolicy('default_public_interface_only');
+  // Écran rechargé ou tombé en plein geste (lot atomique, D-314) : le lot ouvert est annulé, l'écran rechargé n'attend pas.
+  wc.on('did-start-loading', () => backend?.abortOpenBatch());
+  wc.on('render-process-gone', () => backend?.abortOpenBatch());
   mainWindow.on('close', (e) => {
     if (closeConfirmed || appQuitting) return;
     const w = mainWindow;

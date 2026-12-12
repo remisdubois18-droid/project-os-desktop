@@ -281,6 +281,11 @@ export class BackendApp {
     return this.batches.run(method, options?.batch, () => this.dispatcher.invoke(method, params));
   }
 
+  /** Écran rechargé ou disparu (processus principal) : annule le lot atomique ouvert, s'il y en a un (D-314). */
+  abortOpenBatch(): void {
+    this.batches.reset();
+  }
+
   /** Appel typé : retourne le résultat ou lève une `PosError` (tests, intégrations). */
   async call<M extends ApiMethod>(method: M, ...args: undefined extends ApiParams<M> ? [params?: ApiParams<M>] : [params: ApiParams<M>]): Promise<ApiResult<M>> {
     const r = await this.dispatcher.invoke(method, args[0]);
