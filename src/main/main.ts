@@ -24,6 +24,9 @@ import { deferQuitForSecret, SecretClipboard } from './secret-clipboard';
 import { devUrlOk, IPC_PARAMS_MAX_BYTES, isTrustedSender as trustedUrl, measureIpcBytes, weakeningSwitchesPresent } from './trust';
 import { choosePublicDisplay, describeDisplays, isMainWindowSender, parseDisplayRequest, parsePublicState, planDisplayChange, PUBLIC_KEY_EVENT, PUBLIC_SCREEN_METHODS, PUBLIC_STATE_CHANNEL, PublicScreenRelay, publicScreenMode, publicWindowKey, type DisplayChoice, type PublicPlacement } from './public-screen';
 import { toIsoDate } from '../core/domain/dates';
+import { useBundledDictionaries } from './spellcheck';
+import { electronNodeProcessHost } from './node-process-host';
+import { registerNodeProcessHost } from '../backend/util/node-process';
 
 const APP_NAME = 'Project OS';
 // En mode empaqueté, aucune variable d'environnement n'aiguille la page chargée ni les dossiers de données
@@ -169,6 +172,8 @@ function onDisplaysChanged(): void {
 function openPublicWindow(): void {
   if (publicWindow && !publicWindow.isDestroyed()) return;
   const ses = session.fromPartition('pos-public-screen');
+  // Aucun correcteur dans cette session : Chromium y téléchargerait ses dictionnaires chez Google (SEC-03).
+  ses.setSpellCheckerEnabled(false);
   ses.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
   ses.setPermissionCheckHandler(() => false);
   ses.setDevicePermissionHandler(() => false);
@@ -390,6 +395,9 @@ function createWindow(): void {
   });
   // Fuites d'adresses locales par WebRTC : interface publique par défaut seulement (SEC-A-4).
   wc.setWebRTCIPHandlingPolicy('default_public_interface_only');
+  // Écran rechargé ou tombé en plein geste (lot atomique, D-314) : le lot ouvert est annulé, l'écran rechargé n'attend pas.
+  wc.on('did-start-loading', () => backend?.abortOpenBatch());
+  wc.on('render-process-gone', () => backend?.abortOpenBatch());
   mainWindow.on('close', (e) => {
     if (closeConfirmed || appQuitting) return;
     const w = mainWindow;
@@ -472,6 +480,15 @@ if (!app.requestSingleInstanceLock()) {
     });
     // Périphériques (USB, série, HID, Bluetooth…) et téléchargements : jamais depuis l'interface (SEC-A-4).
     session.defaultSession.setDevicePermissionHandler(() => false);
+    // Processus Node séparés (transcription, XLSB, lecteur ONE) par `utilityProcess` : aucun ne dépend du fusible
+    // RunAsNode, coupé à la construction (SEC-02).
+    registerNodeProcessHost(electronNodeProcessHost);
+    // Correcteur orthographique sans réseau (SEC-03) : dictionnaires livrés (`resources/dictionaries`), jamais téléchargés.
+    useBundledDictionaries(
+      session.defaultSession,
+      app.isPackaged ? join(process.resourcesPath, 'dictionaries') : join(__dirname, '..', '..', 'resources', 'dictionaries'),
+      app.getPath('userData'),
+    );
     session.defaultSession.on('will-download', (event) => event.preventDefault());
     // SEC-D-5 (CH-102) : durcissement NTFS du dossier des réglages du poste **avant** la construction du
     // backend — `secrets.json`, `*.posvault`, `vault.json`, jetons et l'état initial des points héritent les
@@ -590,7 +607,7 @@ if (!app.requestSingleInstanceLock()) {
         }
       }
     });
-    ipcMain.handle(IPC_INVOKE_CHANNEL, async (event, payload: { method?: unknown; params?: unknown; expectedAccountId?: unknown }) => {
+    ipcMain.handle(IPC_INVOKE_CHANNEL, async (event, payload: { method?: unknown; params?: unknown; batch?: unknown }) => {
       if (!event.senderFrame || !isTrustedSender(event.senderFrame.url)) {
         return { ok: false, error: { code: 'FORBIDDEN', message: 'Origine non autorisée.' } };
       }
@@ -608,12 +625,12 @@ if (!app.requestSingleInstanceLock()) {
       if (measureIpcBytes(payload) > IPC_PARAMS_MAX_BYTES) {
         return { ok: false, error: { code: 'VALIDATION', message: `Charge utile trop volumineuse (${Math.round(IPC_PARAMS_MAX_BYTES / 1024 / 1024)} Mio au plus).` } };
       }
-      // Compte attendu (U-16 (a)) : absent, `null` ou identifiant borné ; toute autre forme refusée, jamais ignorée.
-      const expected = payload.expectedAccountId;
-      if (expected !== undefined && expected !== null && !(typeof expected === 'string' && expected.length > 0 && expected.length <= 64)) {
+      // Lot atomique (DATA-01, D-314) : absent ou numéro borné ; toute autre forme refusée, jamais ignorée.
+      const batch = payload.batch;
+      if (batch !== undefined && !(typeof batch === 'string' && batch.length > 0 && batch.length <= 64)) {
         return { ok: false, error: { code: 'VALIDATION', message: 'Appel invalide.' } };
       }
-      return b.invoke(payload.method, payload.params, expected === undefined ? undefined : { expectedAccountId: expected });
+      return b.invoke(payload.method, payload.params, batch === undefined ? undefined : { batch });
     });
     b.onChange((notices) => send('data.changed', notices));
     b.onWorkspaceChanged((info) => {

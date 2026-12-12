@@ -10,14 +10,12 @@ import { useQuery } from '../../../api/hooks';
 export interface ScreenScope {
   /** Nom de la personne de l'écran (égalité stricte avec le champ du responsable) ; `null` : inconnu, « Mes cartes » n'est pas proposé. */
   me: string | null;
-  /** Même clé que `ProjectPage` : « local » hors équipe, `account:<id>` en équipe ; `null` : compte pas encore lu. */
+  /** Même clé que `ProjectPage` : « local » ; `null` : profil pas encore lu. */
   accountKey: string | null;
 }
 
 export async function readScreenScope(): Promise<ScreenScope> {
   try {
-    const status = await call('access.status');
-    if (status.team) return { me: status.currentAccount ? status.currentAccount.name : null, accountKey: `account:${status.currentAccount?.id ?? 'none'}` };
     const name = (await call('profile.get')).name.trim();
     return { me: name ? name : null, accountKey: 'local' };
   } catch {

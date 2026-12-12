@@ -244,18 +244,6 @@ describe('connexion en ligne : rien de nominatif ne part', () => {
   });
 });
 
-describe('comptes de l’équipe : noms connus', () => {
-  it('le nom d’un compte de l’équipe écrit dans un titre part sous étiquette, sans être dans la liste des personnes', async () => {
-    const c = await connect(onlineBase());
-    await app.call('access.enableTeam', { confirm: true, accountName: 'Camille Fontaine-Compte' });
-    await app.call('access.createAccount', { name: 'Léa Marchand-Compte' });
-    await app.call('items.create', { projectId, typeKey: 'action', title: 'Point avec Léa Marchand-Compte et Camille Fontaine-Compte', fields: {} });
-    const preview = await app.call('providers.askPreview', input(c.id));
-    for (const secret of ['Marchand', 'Fontaine', ...SECRETS]) expect(preview.request.body, secret).not.toContain(secret);
-    expect(preview.request.body).toMatch(/Point avec Personne \d et Personne \d/);
-  });
-});
-
 describe('connexion sur ce poste : rien n’est masqué (les données restent sur le poste)', () => {
   it('le corps reçu porte le texte d’origine et l’aperçu ne parle pas d’étiquettes', async () => {
     const c = await connect(server.base.openai);

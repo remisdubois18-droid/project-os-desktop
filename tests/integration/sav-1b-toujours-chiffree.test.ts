@@ -3,25 +3,20 @@
  *
  * Un appel de premier niveau de `backup.create` sans mot de passe (celui que l'écran ou le pont peut faire) est refusé
  * (`VALIDATION`) dans l'application de bureau, quel que soit le nom du fichier, sans rien écrire (ni archive ni dossier
- * temporaire). Restent permis, comme avant : l'appel imbriqué de `hosting.createLocal` (archive d'état initial d'un point,
- * transport interne en clair « .zip ») et le processus du serveur commun (`desktop: false`). Avec un mot de passe, la
- * sauvegarde réussit.
+ * temporaire). Reste permis, comme avant : le processus hors application de bureau (`desktop: false`). Avec un mot de
+ * passe, la sauvegarde réussit.
  */
-import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, mkdirSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
-import { stopAllLocalPoints } from '../../src/backend/modules/hosting';
 import { PosError } from '../../src/core/contracts/errors';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 let env: TestEnv | null = null;
 
-afterEach(async () => {
-  await stopAllLocalPoints();
+afterEach(() => {
   env?.cleanup();
   env = null;
 });
@@ -70,36 +65,12 @@ describe('sauvegarde toujours chiffrée dans l’application de bureau (SAV-1b-2
     expect(readdirSync(out)).toEqual(['espace.posbackup']);
   });
 
-  it('hors application de bureau (processus du serveur commun, `desktop: false`) : l’archive en clair reste permise', async () => {
+  it('hors application de bureau (`desktop: false`) : l’archive en clair reste permise', async () => {
     const { app, out } = await openApp(false);
     const info = await app.call('backup.create', { destination: join(out, 'etat.zip') });
     expect(info.encrypted).toBe(false);
     expect(existsSync(join(out, 'etat.zip'))).toBe(true);
     // La règle « .posbackup = chiffré » n'est pas assouplie.
     expect((await failure(app.call('backup.create', { destination: join(out, 'etat.posbackup') })))?.code).toBe('VALIDATION');
-  });
-
-  describe('appel imbriqué : `hosting.createLocal` dans l’application de bureau', () => {
-    let build: string;
-    beforeAll(() => {
-      // Même préparation que tests/integration/hosting.test.ts : point empaqueté hors de dist/.
-      build = mkdtempSync(join(tmpdir(), 'pos-point-build-'));
-      execFileSync(process.execPath, ['scripts/build-point.mjs', join(build, 'point')], { stdio: 'pipe' });
-      process.env.POS_POINT_ENTRY = join(build, 'point', 'point.js');
-    }, 120_000);
-    afterAll(() => {
-      delete process.env.POS_POINT_ENTRY;
-      rmSync(build, { recursive: true, force: true });
-    });
-
-    it('produit toujours son archive d’état initial (« .zip » en clair, dans les réglages du poste)', async () => {
-      const { app, root } = await openApp(true);
-      await app.call('access.enableTeam', { confirm: true });
-      const created = await app.call('hosting.createLocal', { directory: join(root, 'point') });
-      expect(created.status.state).toBe('running');
-      const archive = join(root, 'reglages-Camille', 'hosting', `etat-initial-${created.status.point!.pointId}.zip`);
-      expect(existsSync(archive)).toBe(true);
-      await app.call('hosting.stopLocal');
-    });
   });
 });

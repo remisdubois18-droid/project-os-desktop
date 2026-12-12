@@ -109,38 +109,3 @@ const group = (g: string): AccessPermission => ({ grant: { kind: 'group', group:
 const object = (objectId: string): AccessPermission => ({ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'object', objectId } });
 const BASE = [group('projects'), group('finance'), group('portfolio')];
 
-describe('mandat-l4-1 — accès limité', () => {
-  async function member(a: BackendApp, name: string, permissions: AccessPermission[]) {
-    const admin = (await a.call('access.enableTeam', { confirm: true, accountName: 'Marc Petit' })).currentAccount!;
-    await a.call('access.selectAccount', { accountId: admin.id });
-    const acc = await a.call('access.createAccount', { name });
-    const role = await a.call('access.createRole', { name: `Rôle de ${name}`, permissions });
-    await a.call('access.assign', { accountId: acc.id, roleId: role.id, scope: WS });
-    await a.call('access.selectAccount', { accountId: acc.id });
-    return acc;
-  }
-
-  it('compte qui ne lit que « Câblage » : ni titre, ni charge, ni total de l’élément en retard ; disponible calculé sur ce qu’il lit', async () => {
-    const s = await seeded();
-    await member(s.a, 'Basile Partiel', [...BASE, object(s.cablage.id)]);
-    const shared = await s.a.call('portfolio.workload', { period: 'week' });
-    const claire = claireOf(shared)!;
-    expect(claire).not.toHaveProperty('late');
-    expect(claire.unscheduled).toBe(0);
-    expect(claire.current).toEqual({ label: 'Semaine du 07/12/2026', load: 3, capacity: 4, available: 1 });
-    const text = JSON.stringify(shared);
-    for (const hidden of ['Ancien', 'Sans date', s.ancien.id, s.sansDate.id]) expect(text, hidden).not.toContain(hidden);
-    expect(text).not.toContain('"late"');
-  }, 60_000);
-
-  it('compte qui ne lit que « Ancien » : le retard (2 j) est dit, la charge de « Câblage » n’entre pas dans la semaine courante', async () => {
-    const s = await seeded();
-    await member(s.a, 'Basile Partiel', [...BASE, object(s.ancien.id)]);
-    const shared = await s.a.call('portfolio.workload', { period: 'week' });
-    const claire = claireOf(shared)!;
-    expect(claire.late).toBe(2);
-    expect(claire.current).toMatchObject({ load: 0, capacity: 4, available: 4 });
-    const text = JSON.stringify(shared);
-    for (const hidden of ['Câblage', 'Sans date', s.cablage.id]) expect(text, hidden).not.toContain(hidden);
-  }, 60_000);
-});

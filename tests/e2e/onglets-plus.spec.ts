@@ -34,7 +34,7 @@ async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
 const TOUS = [
   { famille: 'Synthèse', onglets: ['Tableau de bord'] },
   { famille: 'Travail', onglets: ['Actions', 'Kanban', 'Planning', 'Calendrier', 'Décisions'] },
-  { famille: 'Pilotage', onglets: ['Points d’avancement', 'RAID', 'Dépendances', 'Sondages'] },
+  { famille: 'Pilotage', onglets: ['Points d’avancement', 'Risques', 'RAID', 'Dépendances', 'Sondages'] }, // « Risques » : registre de la Méthode simple 1.7.0 (FUN-01, D-312)
   { famille: 'Réunions', onglets: ['Réunions', 'Registre des réunions'] },
   { famille: 'Documents', onglets: ['Documents', 'Schémas'] },
   { famille: 'Projet', onglets: ['Fiche projet', 'Historique', 'Éléments supprimés', 'Imports'] },

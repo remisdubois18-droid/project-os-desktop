@@ -40,16 +40,8 @@ beforeEach(() => {
   server.calls = [];
 });
 
-describe('cartes archivées : lues seulement si le droit est acquis', () => {
-  it('droit refusé ou partiel : `null`, aucun appel `board.getArchive`', async () => {
-    for (const d of ['denied', 'partial'] as const) {
-      server.calls = [];
-      server.caps = { 'board.getArchive': d };
-      expect(await loadArchivedIds('p1')).toBeNull();
-      expect(server.calls).not.toContain('board.getArchive');
-    }
-  });
-  it('droit acquis : cartes archivées une à une et cartes des colonnes archivées', async () => {
+describe('cartes archivées', () => {
+  it('cartes archivées une à une et cartes des colonnes archivées', async () => {
     server.caps = { 'board.getArchive': 'granted' };
     expect([...(await loadArchivedIds('p1'))!].sort()).toEqual(['c1', 'c2', 'c3']);
   });
@@ -148,13 +140,9 @@ describe('relance 1', () => {
     expect(Object.keys(featureSources).length).toBeGreaterThanOrEqual(4);
     for (const [file, src] of Object.entries(featureSources)) expect(src, file).not.toMatch(/At\.slice\(0, 10\)/);
   });
-  it('lecture de tous les éléments : `items.list` et `items.get` accordés sans condition et projet qui n’est pas une copie ; aucun appel `items.list`', async () => {
-    // 1b-R1-D4 (D-274, intégration) : `items.list` seul ne suffit plus, il faut aussi `items.get` entier.
-    server.caps = { 'items.list': 'granted', 'items.get': 'granted' };
+  it('lecture de tous les éléments : projet qui n’est pas une copie ; aucun appel `items.list`', async () => {
     expect(await readsAllItems({ id: 'p1' })).toBe(true);
     expect(await readsAllItems({ id: 'p1', copy: true })).toBe(false);
-    server.caps = { 'items.list': 'partial' };
-    expect(await readsAllItems({ id: 'p1' })).toBe(false);
     expect(server.calls).not.toContain('items.list');
   });
   it('instantané fait par un compte à lecture partielle : dit partiel à l’écran', () => {

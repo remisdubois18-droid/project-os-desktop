@@ -102,15 +102,6 @@ describe('cartes archivées et rappels du tableau', () => {
     expect(calls.filter((m) => m === 'board.getArchive')).toHaveLength(2);
   });
 
-  it('droit de lire l’archive absent : lu avant, aucun appel refusé, les cartes restent telles que le compte les lit', async () => {
-    impl = world({ team: true, projects: [{ id: 'a', items: [item('1', 'a', DATED)], mayArchive: false, archived: ['1'] }] });
-    const r = await load();
-    expect(calls).not.toContain('board.getArchive');
-    expect(ids(r, 'a')).toEqual(['1']);
-    // Le droit est lu (aperçu des droits) avant tout appel facultatif.
-    expect(calls.indexOf('access.myPermissions')).toBeGreaterThanOrEqual(0);
-  });
-
   it('lecture de l’archive en échec : rien n’est levé, le chargement continue', async () => {
     impl = world({ projects: [{ id: 'a', items: [item('1', 'a', DATED)], archived: new Error('panne') }] });
     const r = await load();

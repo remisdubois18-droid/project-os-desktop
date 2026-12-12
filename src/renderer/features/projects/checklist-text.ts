@@ -91,7 +91,8 @@ export const convertMissing = (what: string[]): string => `Vous ne pouvez pas cr
 export const CONVERT_DONE_PLACED = 'Carte créée sous la carte d’origine, et notée sur la case.';
 export const convertDoneAt = (ref: string): string => `Carte créée : ${ref}, notée sur la case.`;
 export function convertOutcome(r: { itemRef: string | null; placed: boolean; marked: boolean; failures: { stage: string; message: string }[] }): string {
-  if (r.itemRef === null) return `La carte n’a pas été créée : ${r.failures[0]?.message ?? 'échec inattendu'}`;
+  // Création refusée, ou lot annulé (D-314 : la case n'a pas pu être notée) : rien n'est écrit, la cause qui compte est dite.
+  if (r.itemRef === null) return `La carte n’a pas été créée : ${(r.failures.find((f) => f.stage !== 'place') ?? r.failures[0])?.message ?? 'échec inattendu'}`;
   const parts: string[] = [];
   const mark = r.failures.find((f) => f.stage === 'mark');
   const place = r.failures.find((f) => f.stage === 'place');

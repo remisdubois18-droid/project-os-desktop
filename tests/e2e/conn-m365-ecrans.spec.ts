@@ -9,15 +9,14 @@
  * ligne à ligne, réunion créée → écran d'une réunion, panneau « Outlook » : invitation, courriel, courriel avec le
  * compte rendu publié joint → déconnexion, retrait.
  *
- * Second parcours (espace d'équipe) : un Responsable de projet voit « Connecteurs », ne voit pas le compte de
- * l'Administrateur, relie le sien, envoie le compte rendu de son projet ; l'Administrateur voit les deux comptes.
+ * Le second parcours (espace d'équipe, comptes d'un Responsable de projet et de l'Administrateur) a été retiré avec D-313.
  */
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { startSimulatedM365, type SimulatedM365 } from '../fixtures/conn-m365/simulated-m365';
-import { ensureTestVault, isoToday, launch, sandbox, sansCodeSurCePoste, shot } from './app';
+import { ensureTestVault, isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
@@ -249,64 +248,6 @@ test('Microsoft 365 à l’écran : connexion, agenda, invitation, courriel et c
     await page.locator('.meetings-row[data-item-ref="R-1"]').click();
     await expect(page.locator('.meetings-meeting[data-meeting-ref="R-1"]')).toBeVisible();
     await expect(page.locator('[data-m365-meeting]')).toHaveCount(0);
-  } finally {
-    await app.close();
-    await sim.close();
-  }
-});
-
-test('Microsoft 365 à l’écran : un Responsable de projet relie son compte et envoie le compte rendu de son projet', async () => {
-  const sim = await startSimulatedM365();
-  const s = sandbox();
-  const { app, page } = await launch(s);
-  try {
-    await createSpace(page, join(s.workspaces, 'Equipe'), 'Espace équipe');
-    const mine = await projectWithPublishedMinutes(page, 'Intranet');
-    await projectWithPublishedMinutes(page, 'Paie');
-    const owner = await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true });
-    await sansCodeSurCePoste(page);
-    const lead = await api<{ id: string }>(page, 'access.createAccount', { name: 'Rémi' });
-    const role = await api<{ id: string }>(page, 'access.createRole', { name: 'Responsable de projet (essai)', fromPreset: 'responsable-projet' });
-    await api(page, 'access.assign', { accountId: lead.id, roleId: role.id, scope: { kind: 'project', projectId: mine.project.id } });
-
-    // L'Administrateur relie d'abord son propre compte.
-    await nav(page).getByRole('button', { name: 'Connecteurs', exact: true }).click();
-    await addAndConnect(page, sim, 'Compte de l’administrateur');
-
-    // Le Responsable : « Connecteurs » est dans son menu ; il ne voit pas le compte de l'Administrateur.
-    await api(page, 'access.selectAccount', { accountId: lead.id });
-    await expect(page.getByTestId('current-account')).toContainText('Rémi');
-    await nav(page).getByRole('button', { name: 'Connecteurs', exact: true }).click();
-    const panel = page.locator('[data-m365-panel]');
-    await expect(panel).toContainText('Aucun compte Microsoft 365 sur ce poste');
-    await expect(panel).not.toContainText('Compte de l’administrateur');
-    await expect(panel).not.toContainText('camille.essai@exemple.test');
-    await addAndConnect(page, sim, 'Compte de Rémi');
-    await expect(panel.locator('[data-m365-account]')).toHaveCount(1);
-
-    // Il envoie le compte rendu de la réunion de son projet, pièce jointe.
-    const outlook = await openMeeting(page, 'Intranet');
-    await sendMinutes(outlook, 'alice@exemple.test');
-    expect(sim.mails).toHaveLength(1);
-    expect(sim.mails[0]).toContain('filename="CR-R-1-v1.docx"');
-    // Parti avec le jeton de son propre compte (le second émis), jamais avec celui de l'Administrateur.
-    const sent = sim.graphLog.filter((l) => l.path.startsWith('/v1.0/me/sendMail'));
-    expect(sent.map((l) => l.authorization)).toEqual([`Bearer ${sim.issued[2]}`]);
-    // Le projet « Paie » n'est pas le sien : il n'y apparaît pas.
-    await expect(page.locator('.sidebar-sub').getByRole('button', { name: 'Paie' })).toHaveCount(0);
-
-    // L'Administrateur voit les deux comptes ; celui de Rémi ne lui sert pas, il peut le déconnecter.
-    await api(page, 'access.selectAccount', { accountId: owner.currentAccount.id });
-    await expect(page.getByTestId('current-account')).toContainText('Camille Essai');
-    await nav(page).getByRole('button', { name: 'Connecteurs', exact: true }).click();
-    await expect(page.locator('[data-m365-panel] [data-m365-account]')).toHaveCount(2);
-    const theirs = page.locator('[data-m365-account="Compte de Rémi"]');
-    await expect(theirs).toContainText('Ce compte a été relié par Rémi : lui seul peut s’en servir.');
-    await expect(theirs.getByRole('button', { name: 'Tester' })).toHaveCount(0);
-    await theirs.scrollIntoViewIfNeeded();
-    await shot(page, 'conn-m365-03-comptes-vus-par-l-administrateur', { hideNotifications: true });
-    await theirs.getByRole('button', { name: 'Déconnecter' }).click();
-    await expect(theirs).toContainText('Non connecté');
   } finally {
     await app.close();
     await sim.close();

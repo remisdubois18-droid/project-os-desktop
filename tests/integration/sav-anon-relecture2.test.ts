@@ -133,19 +133,6 @@ describe('1 — titre en minuscules à côté d’un compte du même nom', () =>
   }, 120_000);
   afterAll(() => sp?.env.cleanup());
 
-  it('titre écrit dans une autre casse que le nom d’un compte : remplacé lui aussi, dans l’élément et dans un événement d’un autre genre', () => {
-    const def = methode();
-    // Le compte actif (exportateur) est « Bernard » ; le créateur de l'espace est un autre compte.
-    const titre = sp.creator.name.toLocaleUpperCase('fr') === sp.creator.name ? sp.creator.name.toLocaleLowerCase('fr') : sp.creator.name.toLocaleUpperCase('fr');
-    expect(titre).not.toBe(sp.creator.name);
-    const project = { id: newId(), methodKey: def.key, methodVersion: def.version, fields: {} };
-    const item = { id: newId(), projectId: project.id, typeKey: 'partie_prenante', title: titre, fields: {}, origin: { kind: 'manual' } };
-    const event = { id: newId(), entityKind: 'label', entityId: item.id, action: 'label.attached', actorName: 'Bernard', changes: [], data: { ref: 'PP-1', title: titre, summary: 'PP-1 : étiquette posée' } };
-    const a = anonymizerOver(sp.app, [], { methods: [{ key: def.key, version: def.version, definition: def } as never], projects: [project as never], items: [item as never], events: [event as never] });
-    expect(a.deep(item).title).toMatch(PSEUDONYM);
-    expect(a.deep(event).data.title).toBe(a.deep(item).title);
-    expect(a.text(`Voir ${titre} demain.`)).toBe(`Voir ${a.deep(item).title} demain.`);
-  });
   it('titre fait d’un mot gardé (« 12 », « de ») : remplacé dans les positions de titre et dans l’événement d’un autre genre de l’élément ; le mot reste ailleurs', () => {
     const def = methode();
     const project = { id: newId(), methodKey: def.key, methodVersion: def.version, fields: {} };

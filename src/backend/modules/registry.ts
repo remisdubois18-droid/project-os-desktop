@@ -15,12 +15,9 @@ import { portfolioModule } from './portfolio';
 import { importsModule } from './imports';
 import { extensionsModule } from './extensions';
 import { connectorsModule } from './connectors';
-import { accessModule } from './access';
 import { providersModule } from './providers';
-import { syncModule } from './sync';
 import { recordingsModule } from './recordings';
 import { packsModule } from './packs';
-import { hostingModule } from './hosting';
 import { uiModule } from './ui';
 import { communicationsModule } from './communications';
 import { checklistsModule } from './checklists';
@@ -67,12 +64,9 @@ export const BACKEND_MODULES: BackendModule[] = [
   importsModule,
   extensionsModule,
   connectorsModule,
-  accessModule,
   providersModule,
-  syncModule,
   recordingsModule,
   packsModule,
-  hostingModule,
   uiModule,
   communicationsModule,
   checklistsModule,

@@ -2,10 +2,10 @@
  * T7b, étape 8 (UC-16 partiel, UC-37) : responsable et échéance d'une case, carte créée depuis une case. Valeurs absolues, refus clairs,
  * trace au Journal sans texte dans le résumé, `checklist.counts` (échéances des cases non cochées, jamais le jour courant dans le serveur),
  * droits. Aucune date du jour : dates fixes.
+ * (Les essais du mode équipe — comptes, rôles, droits, postes, point — ont été retirés avec le mode équipe, D-313.)
  */
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import { PosError } from '../../src/core/contracts/errors';
 import { journalActionText } from '../../src/core/journal/action-labels';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -88,26 +88,6 @@ describe('T7b : responsable et échéance', () => {
     expect(c).toEqual({ done: 1, total: 3, nextDue: '2026-03-01', dues: ['2026-03-01', '2026-05-01'] });
     await app.call('checklist.toggle', { id: cases[1]!.id, done: true });
     expect((await app.call('checklist.counts', { projectId: alpha.id })).counts[card.id]).toMatchObject({ nextDue: '2026-05-01', dues: ['2026-05-01'] });
-  });
-
-  it('droits : un écrivain de la carte change les détails, un lecteur seul est refusé', async () => {
-    const { app, alpha, cases } = await setup();
-    const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
-    const ana = await app.call('access.createAccount', { name: 'Ana' });
-    const lea = await app.call('access.createAccount', { name: 'Léa' });
-    const ws = { kind: 'workspace' } as const;
-    const readItem: AccessPermission = { grant: { kind: 'capability', method: 'items.get' }, scope: ws };
-    const writer = await app.call('access.createRole', { name: 'Listes', permissions: [readItem, { grant: { kind: 'group', group: 'checklist' }, scope: ws }] });
-    const reader = await app.call('access.createRole', { name: 'Lecture', permissions: [readItem, { grant: { kind: 'capability', method: 'checklist.list' }, scope: ws }] });
-    await app.call('access.assign', { accountId: ana.id, roleId: writer.id, scope: { kind: 'project', projectId: alpha.id } });
-    await app.call('access.assign', { accountId: lea.id, roleId: reader.id, scope: { kind: 'project', projectId: alpha.id } });
-    await app.call('access.selectAccount', { accountId: ana.id });
-    await app.call('checklist.setDetails', { id: cases[0]!.id, assignee: 'Ana', dueOn: '2026-03-10' });
-    await app.call('access.selectAccount', { accountId: lea.id });
-    await rejected(app.call('checklist.setDetails', { id: cases[0]!.id, assignee: 'Léa', dueOn: null }), 'FORBIDDEN');
-    await rejected(app.call('checklist.markConverted', { id: cases[0]!.id, itemId: cases[0]!.itemId }), 'FORBIDDEN');
-    expect((await app.call('checklist.list', { itemId: cases[0]!.itemId })).entries[0]).toMatchObject({ assignee: 'Ana' });
-    await app.call('access.selectAccount', { accountId: owner.id });
   });
 
   it('carte supprimée : détails en lecture seule', async () => {

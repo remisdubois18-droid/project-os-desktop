@@ -6,7 +6,7 @@
 import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
 import { launch, sandbox } from './app';
-import { appelPont as appel } from './helpers/compte-equipe';
+import { appelPont as appel } from './helpers/pont';
 import { fenetre } from './helpers/w3-1-ecran';
 import { ACTIFS_RESTENT, AUCUN_ACTIF } from '../helpers/w4-6-textes';
 

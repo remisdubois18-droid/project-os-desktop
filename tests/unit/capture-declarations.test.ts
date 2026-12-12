@@ -167,8 +167,8 @@ describe('déclarations de réplication (P3-1)', () => {
     }
     expect(nested).toEqual([]);
     expect(PARAMS_WITHHELD).toContain('secret');
-    // Méthodes à secret connues à ce jour (clés des fournisseurs, secrets des connecteurs, jeton de synchronisation).
-    for (const m of ['providers.setKey', 'providers.clearKey', 'connectors.setSecret', 'sync.setToken']) expect(secrets, m).toContain(m);
+    // Méthodes à secret connues à ce jour (clés des fournisseurs, secrets des connecteurs).
+    for (const m of ['providers.setKey', 'providers.clearKey', 'connectors.setSecret']) expect(secrets, m).toContain(m);
     console.info(`[P3-1] méthodes à secret (${secrets.length}) : ${secrets.join(', ')}`);
   });
 

@@ -44,7 +44,7 @@ const refus = (p: Promise<unknown>): Promise<Refus> => p.then(() => { throw new 
 const compte = (app: BackendApp) => {
   const db = app.requireSession().db;
   const n = (sql: string) => db.get<{ n: number }>(sql)!.n;
-  return { versions: n('SELECT COUNT(*) AS n FROM method_versions'), archives: n('SELECT COUNT(*) AS n FROM method_draft_archive'), events: n('SELECT COUNT(*) AS n FROM events'), ops: n('SELECT COUNT(*) AS n FROM sync_ops') };
+  return { versions: n('SELECT COUNT(*) AS n FROM method_versions'), archives: n('SELECT COUNT(*) AS n FROM method_draft_archive'), events: n('SELECT COUNT(*) AS n FROM events') };
 };
 
 /** v1 de l'espace : la méthode fournie « phases », sous une clé de l'espace. */

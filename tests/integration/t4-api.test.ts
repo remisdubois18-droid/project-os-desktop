@@ -3,11 +3,11 @@
  * temporaire. L'archive d'une carte est un repère du tableau (D-66) rangé dans `board_archived_cards` : `Item` et `items.*` ne
  * changent pas. Essai écrit dans la même passe que le code (écart à la règle « essais d'abord », dit au journal de la fiche).
  * Les opérations forgées sont dans `t4-forge`, les deux postes dans `t4-deux-postes`.
+ * (Les essais du mode équipe — comptes, rôles, droits, postes, point — ont été retirés avec le mode équipe, D-313.)
  */
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import { PosError } from '../../src/core/contracts/errors';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -15,7 +15,6 @@ import { testEnv, type TestEnv } from '../helpers/backend';
 let env: TestEnv;
 afterEach(() => env?.cleanup());
 
-const WS = { kind: 'workspace' } as const;
 const VIEW = 'kanban';
 
 async function rejected(p: Promise<unknown>, code: string): Promise<PosError> {
@@ -193,95 +192,6 @@ describe('refus dits (UC-37)', () => {
 });
 
 describe('droits (UC-37)', () => {
-  async function team() {
-    const x = await setup();
-    const { app, libre } = x;
-    const status = await app.call('access.enableTeam', { confirm: true });
-    const accounts: Record<string, string> = {};
-    for (const p of await app.call('access.presets')) {
-      const acc = await app.call('access.createAccount', { name: `Compte ${p.name}` });
-      const role = await app.call('access.createRole', { name: `Rôle ${p.name}`, fromPreset: p.key });
-      const scopes = p.key === 'administrateur' ? [WS] : [{ kind: 'project' as const, projectId: libre.id }];
-      for (const scope of scopes) await app.call('access.assign', { accountId: acc.id, roleId: role.id, scope });
-      accounts[p.key] = acc.id;
-    }
-    const as = (key: string) => app.call('access.selectAccount', { accountId: accounts[key]! });
-    const scoped = async (name: string, permissions: AccessPermission[]) => {
-      const acc = await app.call('access.createAccount', { name });
-      const role = await app.call('access.createRole', { name: `Rôle ${name}`, permissions });
-      await app.call('access.assign', { accountId: acc.id, roleId: role.id, scope: WS });
-      return acc.id;
-    };
-    return { ...x, as, scoped, owner: status.currentAccount! };
-  }
-  it('administrateur, Responsable de projet et Contributeur archivent et restaurent ; Valideur et Observateur sont refusés, rien d’écrit', async () => {
-    const { app, libre, l1, as } = await team();
-    for (const role of ['administrateur', 'responsable-projet', 'contributeur']) {
-      await as(role);
-      await archive(app, libre.id, [l1.id]);
-      expect((await getArchive(app, libre.id)).cards).toHaveLength(1);
-      await restore(app, libre.id, [{ itemId: l1.id, columnId: null }]);
-    }
-    await as('administrateur');
-    await archive(app, libre.id, [l1.id]);
-    for (const role of ['valideur', 'observateur']) {
-      await as(role);
-      await rejected(restore(app, libre.id, [{ itemId: l1.id, columnId: null }]), 'FORBIDDEN');
-      await rejected(archive(app, libre.id, [l1.id]), 'FORBIDDEN');
-    }
-    await as('administrateur');
-    expect(rowsOf(app).map((r) => r.item_id)).toEqual([l1.id]);
-  });
-  it('aperçu des droits (ce que lit l’écran) : écrire est offert à l’administrateur, au Responsable de projet et au Contributeur ; lire l’archive à qui lit le projet', async () => {
-    const { app, libre, as } = await team();
-    const decision = async (method: string) => (await app.call('access.myPermissions', { projectId: libre.id })).capabilities.find((c) => c.method === method)?.decision;
-    for (const role of ['administrateur', 'responsable-projet', 'contributeur']) {
-      await as(role);
-      for (const m of ['board.archiveCards', 'board.restoreCards', 'board.getArchive']) expect(['granted', 'always'], `${role} : ${m}`).toContain(await decision(m));
-    }
-    for (const role of ['valideur', 'observateur']) {
-      await as(role);
-      expect(['granted', 'always'], `${role}`).not.toContain(await decision('board.archiveCards'));
-      expect(['granted', 'always'], `${role} lit`).toContain(await decision('board.getArchive'));
-    }
-  });
-  it('compte à écriture limitée à un type, puis à un objet, liste mêlée de cartes permises et interdites : rien n’est écrit', async () => {
-    const { app, libre, l1, l2, scoped, owner } = await team();
-    const reads: AccessPermission[] = [{ grant: { kind: 'nature', nature: 'read' }, scope: WS }];
-    const byType = await scoped('Écrit un type', [...reads, { grant: { kind: 'nature', nature: 'write' }, scope: { kind: 'type', typeKey: 'inexistant' } }]);
-    const byObject = await scoped('Écrit un objet', [...reads, { grant: { kind: 'nature', nature: 'write' }, scope: { kind: 'object', objectId: l1.id } }]);
-    for (const id of [byType, byObject]) {
-      await app.call('access.selectAccount', { accountId: id });
-      await rejected(archive(app, libre.id, [l1.id, l2.id]), 'FORBIDDEN');
-      await rejected(archive(app, libre.id, [l2.id]), 'FORBIDDEN');
-    }
-    await app.call('access.selectAccount', { accountId: owner.id });
-    expect(rowsOf(app)).toEqual([]);
-    expect(await events(app, libre.id)).toHaveLength(0);
-  });
-  it('compte à lecture partielle : l’archive n’est pas lue (refus), et il ne peut pas écrire', async () => {
-    const { app, libre, l1, l2, scoped, owner } = await team();
-    const partial = await scoped('Partiel', [
-      { grant: { kind: 'capability', method: 'items.get' }, scope: { kind: 'object', objectId: l2.id } },
-      { grant: { kind: 'capability', method: 'items.list' }, scope: { kind: 'project', projectId: libre.id } },
-    ]);
-    await app.call('access.selectAccount', { accountId: owner.id });
-    await archive(app, libre.id, [l1.id]);
-    await app.call('access.selectAccount', { accountId: partial });
-    await rejected(getArchive(app, libre.id), 'FORBIDDEN');
-    await rejected(archive(app, libre.id, [l2.id]), 'FORBIDDEN');
-    const perms = (await app.call('access.myPermissions', { projectId: libre.id })).capabilities.find((c) => c.method === 'board.getArchive')?.decision;
-    expect(['granted', 'always']).not.toContain(perms);
-    await app.call('access.selectAccount', { accountId: owner.id });
-    expect(rowsOf(app).map((r) => r.item_id)).toEqual([l1.id]);
-  });
-  it('carte d’un projet où l’on n’a pas le droit d’écrire : refus de droit', async () => {
-    const { app, autre, a1, as } = await team();
-    await as('contributeur');
-    await rejected(archive(app, autre.id, [a1.id]), 'FORBIDDEN');
-    await as('administrateur');
-    expect(rowsOf(app)).toEqual([]);
-  });
   it('mode individuel : aucun droit évalué', async () => {
     const { app, libre, l1 } = await setup();
     await archive(app, libre.id, [l1.id]);

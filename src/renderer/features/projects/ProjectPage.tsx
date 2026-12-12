@@ -86,13 +86,9 @@ export function ProjectPage({
   // Changement de compte ou d'espace : les lectures du projet repartent sous le nouveau compte (UI-10 —
   // aucun résultat de l'ancien compte), et les repères de session sont effacés (plus bas).
   const concerns = (n: ChangeNotice[]) =>
-    n.some((x) => x.projectId === projectId || x.entityKind.startsWith('access_') || x.entityKind === 'workspace');
-  const access = useQuery(
-    () => call('access.status'),
-    [],
-    (n) => n.some((x) => x.entityKind.startsWith('access_') || x.entityKind === 'workspace'),
-  );
-  const accountKey = access.data ? (access.data.team ? `account:${access.data.currentAccount?.id ?? 'none'}` : 'local') : null;
+    n.some((x) => x.projectId === projectId || x.entityKind === 'workspace');
+  // V1 individuelle (D-313) : une seule clé de repères, celle du poste.
+  const accountKey = 'local';
   // Lectures de base : une copie invitée est servie par le noyau sous la règle de copie alors que l'aperçu des
   // droits peut la dire « refusée » (rôle limité à un type/objet — `effectiveCapability` ne modélise pas la
   // copie). `projects.list` — accordée dès qu'un droit existe (`anyScope`) — donne l'ensemble des copies une fois

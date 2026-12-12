@@ -58,10 +58,8 @@ const FLUX = /:/;
 const PROBE_TIMEOUT_MS = 3000;
 
 /** Espace d'équipe (`access_settings.team`) : la table peut manquer dans un très ancien espace. */
-export function isTeamSpace(session: WorkspaceSession): boolean {
-  const db = session.db;
-  if (!db.get("SELECT 1 AS x FROM sqlite_master WHERE type = 'table' AND name = 'access_settings'")) return false;
-  return db.get<{ value: string }>("SELECT value FROM access_settings WHERE key = 'team'")?.value === '1';
+export function isTeamSpace(_session: WorkspaceSession): boolean {
+  return false; // V1 individuelle (D-313)
 }
 
 export const refusal = (code: 'VALIDATION' | 'UNSUPPORTED' | 'CONFLICT' | 'NOT_FOUND', reason: keyof typeof PROJECT_FILE_PHRASES | null, message: string): PosError =>

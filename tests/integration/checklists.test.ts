@@ -4,7 +4,6 @@
  */
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import { CHECKLIST_MAX_ENTRIES } from '../../src/core/contracts/api/checklists';
 import { PosError } from '../../src/core/contracts/errors';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -115,36 +114,5 @@ describe('liste à cocher libre (P3b)', () => {
     await app.call('workspace.close');
     await app.call('workspace.open', { directory: restored });
     expect(await app.call('checklist.list', { itemId: action.id })).toEqual(expected);
-  });
-
-  it('droits : le droit d’écriture de l’action s’applique aux cases (par action et par case), la lecture seule ne modifie pas', async () => {
-    const { app, alpha, action, otherAction } = await setup();
-    const mine = await app.call('checklist.add', { itemId: action.id, text: 'Case d’Alpha' });
-    const theirs = await app.call('checklist.add', { itemId: otherAction.id, text: 'Case de Bêta' });
-    await app.call('access.enableTeam', { confirm: true });
-    const ana = await app.call('access.createAccount', { name: 'Ana' });
-    const lea = await app.call('access.createAccount', { name: 'Léa' });
-    const ws = { kind: 'workspace' } as const;
-    // Modifier exige de lire l'élément (règle du noyau) : « Lire un objet » accompagne le droit sur les listes.
-    const readItem: AccessPermission = { grant: { kind: 'capability', method: 'items.get' }, scope: ws };
-    const writer: AccessPermission[] = [readItem, { grant: { kind: 'group', group: 'checklist' }, scope: ws }];
-    const reader: AccessPermission[] = [readItem, { grant: { kind: 'capability', method: 'checklist.list' }, scope: ws }];
-    const writerRole = await app.call('access.createRole', { name: 'Listes', permissions: writer });
-    const readerRole = await app.call('access.createRole', { name: 'Lecture des listes', permissions: reader });
-    await app.call('access.assign', { accountId: ana.id, roleId: writerRole.id, scope: { kind: 'project', projectId: alpha.id } });
-    await app.call('access.assign', { accountId: lea.id, roleId: readerRole.id, scope: { kind: 'project', projectId: alpha.id } });
-
-    await app.call('access.selectAccount', { accountId: ana.id });
-    await app.call('checklist.add', { itemId: action.id, text: 'Ajoutée par Ana' });
-    await app.call('checklist.toggle', { id: mine.entries[0]!.id, done: true });
-    await rejected(app.call('checklist.add', { itemId: otherAction.id, text: 'Refusée' }), 'FORBIDDEN');
-    await rejected(app.call('checklist.toggle', { id: theirs.entries[0]!.id, done: true }), 'FORBIDDEN');
-    await rejected(app.call('checklist.remove', { id: theirs.entries[0]!.id }), 'FORBIDDEN');
-
-    await app.call('access.selectAccount', { accountId: lea.id });
-    expect((await app.call('checklist.list', { itemId: action.id })).total).toBe(2);
-    await rejected(app.call('checklist.add', { itemId: action.id, text: 'Lecture seule' }), 'FORBIDDEN');
-    await rejected(app.call('checklist.toggle', { id: mine.entries[0]!.id, done: false }), 'FORBIDDEN');
-    await rejected(app.call('checklist.list', { itemId: otherAction.id }), 'FORBIDDEN');
   });
 });

@@ -331,48 +331,6 @@ describe('application par politique (data.apply, RC-01, RC-04)', () => {
   });
 });
 
-describe('application refusée par le contrôle d’accès du compte (mode équipe, module access réel ; M3-N-1)', () => {
-  it('refus de K : proposition en attente, code fermé « refused » au code, texte exact au seul journal', async () => {
-    await install(
-      [
-        { permission: 'data.write', scope: proj(p1) },
-        { permission: 'data.apply', scope: proj(p1) },
-        { permission: 'data.read', scope: proj(p1) },
-      ],
-      ['data.write', 'data.apply', 'data.read'],
-    );
-    const WS = { kind: 'workspace' } as const;
-    const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
-    const bob = await app.call('access.createAccount', { name: 'Bob' });
-    // Bob lance l'extension, lit et propose, mais ne modifie pas les objets : l'application par politique lui est refusée.
-    const role = await app.call('access.createRole', {
-      name: 'Proposer seulement',
-      permissions: [
-        { grant: { kind: 'capability', method: 'extensions.run' }, scope: WS },
-        { grant: { kind: 'capability', method: 'items.get' }, scope: WS },
-        { grant: { kind: 'capability', method: 'items.list' }, scope: WS },
-        { grant: { kind: 'capability', method: 'proposals.create' }, scope: WS },
-      ],
-    });
-    await app.call('access.assign', { accountId: bob.id, roleId: role.id, scope: WS });
-    await app.call('access.selectAccount', { accountId: bob.id });
-    const r = await run(async (ctx) => {
-      const item = (await ctx.call('items.get', { id: action1 })) as Reply;
-      return { item, p: await ctx.call('proposals.create', { kind: 'update', itemId: action1, baseRev: (item.data as { rev: number }).rev, title: 'Par Bob' }) };
-    });
-    await app.call('access.selectAccount', { accountId: owner.id });
-    expect(r.item).toMatchObject({ ok: true });
-    expect(r.p).toEqual({ ok: true, data: { id: expect.any(String), kind: 'update', status: 'pending', pendingReason: 'refused' } });
-    const call = (await app.call('extensions.activity', { id: ID })).calls.find((c) => c.capability === 'proposals.create')!;
-    expect(call.message).toMatch(/^Accepté, application refusée : FORBIDDEN : ./);
-    const kText = call.message.replace(/^Accepté, application refusée : FORBIDDEN : /, '');
-    // Aucun texte du contrôle d'accès remis au code.
-    expect(JSON.stringify(r.p)).not.toContain(kText.slice(0, 30));
-    expect((await app.call('items.get', { id: action1 })).title).toBe('Action 1');
-    expect((await app.call('proposals.list', { projectId: p1 })).map((p) => [p.status, p.sourceLabel])).toEqual([['pending', 'Extension « Lecture d’un projet (exemple) » 1.0.0']]);
-  });
-});
-
 describe('version et plafond sans data.apply (essais E11, E7 ; M3-N-4)', () => {
   it('E11 : mise à jour de même clé vers une version sans data.apply → en attente', async () => {
     const key = publisherKey();

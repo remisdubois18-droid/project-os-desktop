@@ -1,13 +1,11 @@
 /**
- * T10b — commentaires et notes de réunion dans « Rechercher », application assemblée, deux comptes : le compte qui lit la carte
- * trouve le commentaire et ouvre la fiche ; le compte qui lit la carte sans pouvoir lire ses commentaires la trouve par son titre,
- * jamais par un mot du commentaire (ni ligne, ni extrait, ni nombre). Même règle pour les notes d'une réunion. Essai écrit dans la
- * même passe que le code.
+ * T10b — commentaires et notes de réunion dans « Rechercher », application assemblée : le commentaire et les notes sont trouvés,
+ * un clic ouvre la fiche. Le cas du compte qui ne lit pas les commentaires a été retiré avec le travail en équipe (D-313).
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
-import { launch, sandbox, sansCodeSurCePoste } from './app';
+import { launch, sandbox } from './app';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -28,7 +26,7 @@ const options = (page: Page) => dialog(page).getByRole('listbox').getByRole('opt
 const status = (page: Page) => dialog(page).getByRole('status');
 const searchButton = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Rechercher', exact: true });
 
-test('commentaires et notes de réunion : lus par qui les lit, absents pour qui ne les lit pas', async () => {
+test('commentaires et notes de réunion : trouvés par « Rechercher », un clic ouvre la fiche', async () => {
   const s = sandbox();
   const { app, page } = await launch(s);
   await page.getByLabel('Nom de l’espace').fill('Équipe');
@@ -42,16 +40,7 @@ test('commentaires et notes de réunion : lus par qui les lit, absents pour qui 
   const reunion = await api<{ meeting: { id: string } }>(page, 'meetings.schedule', { projectId: p.id, title: 'Comité de suivi', date: '2026-10-10' });
   await api(page, 'meetings.updateNotes', { meetingId: reunion.meeting.id, generalNotes: 'Décision sur le calendrier de bascule.' });
 
-  const owner = await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true });
-  await sansCodeSurCePoste(page);
-  const lou = await api<{ id: string }>(page, 'access.createAccount', { name: 'Lou' });
-  const role = await api<{ id: string }>(page, 'access.createRole', {
-    name: 'Cartes sans commentaires',
-    permissions: ['items.get', 'projects.get', 'items.list'].map((method) => ({ grant: { kind: 'capability', method }, scope: { kind: 'workspace' } })),
-  });
-  await api(page, 'access.assign', { accountId: lou.id, roleId: role.id, scope: { kind: 'workspace' } });
-
-  // L'équipe vient d'être créée : le choix du menu se propose (on le remet à plus tard).
+  // Le choix du menu se propose à la création de l'espace (on le remet à plus tard).
   await page.getByTestId('menu-model-choice').getByRole('button', { name: 'Décider plus tard' }).click();
   await expect(page.getByTestId('menu-model-choice')).toBeHidden();
 
@@ -69,21 +58,5 @@ test('commentaires et notes de réunion : lus par qui les lit, absents pour qui 
   await expect(page.getByRole('dialog').getByLabel('Titre')).toHaveValue('Plan des cartons');
   await page.keyboard.press('Escape');
 
-  // Le compte qui lit la carte sans ses commentaires ni la réunion : la carte par son titre, jamais le commentaire ni les notes.
-  await api(page, 'access.selectAccount', { accountId: lou.id });
-  await expect(page.getByTestId('current-account')).toContainText('Lou');
-  await searchButton(page).click();
-  await field(page).fill('cartons');
-  await expect(status(page)).toHaveText('1 résultat');
-  await expect(options(page).first()).toContainText('Plan des cartons');
-  await field(page).fill('fournisseur');
-  await expect(status(page)).toContainText('Aucun résultat pour « fournisseur ».');
-  await field(page).fill('cartons fournisseur');
-  await expect(status(page)).toContainText('Aucun résultat pour « cartons fournisseur ».');
-  await field(page).fill('bascule');
-  await expect(status(page)).toContainText('Aucun résultat pour « bascule ».');
-  await expect(dialog(page)).not.toContainText(/palettes|calendrier/);
-  await page.keyboard.press('Escape');
-  await api(page, 'access.selectAccount', { accountId: owner.currentAccount.id });
   await app.close();
 });

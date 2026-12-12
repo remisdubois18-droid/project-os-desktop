@@ -7,17 +7,17 @@
  *
  * Pannes : un pack abîmé est refusé sans rien importer ; un projet modifié ailleurs pendant que sa migration est examinée à l'écran
  * ferme l'examen sans rien migrer, et une migration sur la révision dépassée est refusée par le noyau ; le projet ne change pas.
- * Accès limité : un compte qui ne lit que le projet resté en 1.0.0 ne voit pas l'autre, ne l'obtient pas et ne peut pas migrer.
+ * (Le cas de l'accès limité d'un compte d'équipe a été retiré avec le travail en équipe, D-313.)
  *
  * Les étapes se suivent (mode série) : une étape rouge arrête les suivantes. Sélecteurs par rôle et nom accessible ; l'API ne sert
- * qu'à lire (instantanés) et aux cas de panne ou de droits qu'aucun geste d'écran ne produit.
+ * qu'à lire (instantanés) et aux cas de panne qu'aucun geste d'écran ne produit.
  */
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { IPC_INVOKE_CHANNEL, type ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { INTERVENTION_RESEAU_KEY } from '../fixtures/methods/intervention-reseau';
-import { launch, sandbox, sansCodeSurCePoste } from './app';
+import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -321,32 +321,4 @@ test.describe('Mandat D-288, l3-2 — deux projets en 1.0.0, un seul migré vers
     expect(pvExige(apres)).toBe(false);
   });
 
-  test('accès limité — un compte qui ne lit que B ne voit pas A, ne l’obtient pas et ne peut pas migrer B', async () => {
-    const a = await projetNomme(page, 'Intervention A');
-    const b = await projetNomme(page, 'Intervention B');
-    await api(page, 'access.enableTeam', { confirm: true });
-    await sansCodeSurCePoste(page);
-    const lecteur = await api<Json>(page, 'access.createAccount', { name: 'Lecteur B' });
-    const role = await api<Json>(page, 'access.createRole', {
-      name: 'Lecture d’un projet',
-      permissions: [
-        { grant: { kind: 'group', group: 'projects', nature: 'read' }, scope: { kind: 'workspace' } },
-        { grant: { kind: 'group', group: 'items', nature: 'read' }, scope: { kind: 'workspace' } },
-      ],
-    });
-    await api(page, 'access.assign', { accountId: lecteur.id, roleId: role.id, scope: { kind: 'project', projectId: b.id } });
-    await api(page, 'access.selectAccount', { accountId: lecteur.id });
-
-    expect((await api<Json[]>(page, 'projects.list')).map((p) => p.name)).toEqual(['Intervention B']);
-    const lireA = await refus(page, 'projects.get', { id: a.id });
-    expect(lireA.ok).toBe(false);
-    expect(lireA.message ?? '').not.toContain('Intervention A');
-    const migrerB = await refus(page, 'projects.migrate', { id: b.id, rev: b.rev, toVersion: '1.1.0' });
-    expect(migrerB.ok).toBe(false);
-    expect(migrerB.code).toBe('FORBIDDEN');
-    expect((await api<Json>(page, 'projects.get', { id: b.id })).project.methodVersion).toBe('1.0.0');
-    await ouvrirProjets(page);
-    await expect(page.getByText('Intervention B', { exact: true }).first()).toBeVisible();
-    await expect(page.getByText('Intervention A', { exact: true })).toHaveCount(0);
-  });
 });

@@ -139,24 +139,6 @@ export function createCoreHandlers(ctx: ModuleContext): Handlers<keyof CoreApi &
   };
 
   /**
-   * Règle 1 de la tranche `uc08-E2` (commentaire commun dans `proposals.ts`) : en **mode équipe**, le genre
-   * `produced_by` est réservé au noyau — posé par l'acceptation d'une proposition (`ProposalService.decide`, qui appelle
-   * le service des liens directement, inchangé) ; `links.create` appelé par l'API le refuse (`VALIDATION`), pour tout
-   * compte, après la décision ordinaire du dispatcher. Mode individuel inchangé (« Inchangés : tout le mode
-   * individuel », fiche v14 ; aucun invité n'y existe). Jamais au rejeu d'une opération reçue (le point fait foi : un
-   * point ancien a pu l'accepter). Les autres genres sont inchangés.
-   */
-  const assertLinkKindCreatable = async (kind: string): Promise<void> => {
-    if (kind !== PRODUCED_BY_LINK_KIND || !attachmentCheckedHere(s())) return;
-    // Sans module `access`, il n'y a pas de mode équipe.
-    if (!ctx.app.modules.some((m) => m.id === 'access') || !(await ctx.app.call('access.status')).team) return;
-    throw new PosError('VALIDATION', 'Ce genre de lien est posé par l’acceptation d’une proposition de réunion ; il ne se crée pas à la main.', {
-      path: 'kind',
-      reason: 'reserved_link_kind',
-    });
-  };
-
-  /**
    * Règle 2 de la tranche `uc08-E2` : retirer un lien `produced_by` vers une réunion retire aux invités de la réunion la
    * lecture de l'objet produit ; il faut **aussi** pouvoir proposer depuis cette réunion. S'ajoute à la décision
    * ordinaire de `links.delete` (dispatcher, cible résolue au lien, sans type : jamais accordée à une permission limitée
@@ -263,17 +245,7 @@ export function createCoreHandlers(ctx: ModuleContext): Handlers<keyof CoreApi &
       return write(() => s().baselines.capture(p));
     },
     'baselines.apply': (p) => write(() => s().baselines.apply(p)),
-    // Coût prévu (EC-55) : rendu seulement si le compte peut lire le budget du projet (revue MC10-R-6) ; décision lue
-    // dans l'aperçu des permissions du compte (`access.myPermissions`), qui n'écrit aucune trace de refus (MC11-R-1) ;
-    // sinon `budget: null`, `budgetCaptured` inchangé.
-    'baselines.compare': async (p) => {
-      const r = s().baselines.compare(p.projectId, p.baselineId);
-      if (!r.budget) return r;
-      const mine = await ctx.app.call('access.myPermissions', { projectId: p.projectId });
-      if (!mine.account) return r; // espace individuel : aucun contrôle de droits
-      const budget = mine.capabilities.find((c) => c.method === 'finance.budget');
-      return budget && (budget.decision === 'always' || budget.decision === 'granted') ? r : { ...r, budget: null };
-    },
+    'baselines.compare': (p) => s().baselines.compare(p.projectId, p.baselineId),
     'phases.overview': (p) => s().phases.overview(p.projectId),
     'phases.decide': (p) => write(() => s().phases.decide(p)),
     'phases.plan': (p) => write(() => s().phases.plan(p)),
@@ -291,11 +263,7 @@ export function createCoreHandlers(ctx: ModuleContext): Handlers<keyof CoreApi &
     'items.restore': (p) => write(() => s().items.restore(p)),
 
     'links.list': (p) => s().links.list(p),
-    'links.create': async (p) => {
-      await assertLinkKindCreatable(p.kind);
-      // EQUIPE-DROITS, relance 1 de 1b, décision (d) : par l'API, la cible d'un lien doit être lue par le compte (réponse d'un identifiant inconnu sinon).
-      return write(() => s().links.create(p, { targetRead: true }));
-    },
+    'links.create': (p) => write(() => s().links.create(p, { targetRead: true })),
     // GANTT-LIENS (relance 1) : même garde que le retrait d'un lien `produced_by` vers une réunion, avant le service.
     'links.update': (p) =>
       write(() => {

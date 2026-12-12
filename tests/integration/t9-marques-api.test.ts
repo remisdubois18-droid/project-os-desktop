@@ -3,6 +3,7 @@
  * Aucune méthode neuve, aucune table. Ce que l'essai établit (et que le guide et les phrases de l'écran affirment) :
  * documents forgés refusés en entier, version future ignorée sans rien effacer, compte sans clé, fichier du projet sans
  * favori, sauvegarde puis restauration, tables propres au poste, jonction, adoption de l'espace individuel, file d'écritures.
+ * (Les essais du mode équipe — comptes, rôles, droits, postes, point — ont été retirés avec le mode équipe, D-313.)
  */
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -84,17 +85,6 @@ describe('document d’une version future : ignoré, jamais effacé', () => {
   });
 });
 
-describe('compte sans clé (équipe, aucun compte choisi)', () => {
-  it('aucune écriture ; la lecture dit qu’il n’y a pas de clé ; aucune ligne', async () => {
-    await app.call('access.enableTeam', { confirm: true });
-    await app.call('access.leaveAccount');
-    const got = await app.call('ui.getPreferences');
-    expect(got).toMatchObject({ accountKey: null, writesTo: null, entries: [] });
-    await expect(call(app, 'ui.setPreferences', { scope: 'projects', data: doc([uuid(1)]) })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    expect(app.requireSession().db.get<{ n: number }>("SELECT COUNT(*) AS n FROM ui_preferences WHERE scope = 'projects'")!.n).toBe(0);
-  });
-});
-
 describe('le fichier du projet ne contient aucun favori ni récent', () => {
   it('la table des préférences n’y est pas ; aucun document `projects` ; aucun identifiant de projet de plus', async () => {
     const p = await app.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple', methodVersion: '1.3.0', fields: {} });
@@ -129,54 +119,6 @@ describe('sauvegarde puis restauration', () => {
     const row = db.get<{ data: string }>("SELECT data FROM ui_preferences WHERE account_key = 'local' AND scope = 'projects'");
     db.close();
     expect(JSON.parse(row!.data)).toMatchObject({ favorites: [uuid(1)], recent: [uuid(2)] });
-  });
-});
-
-describe('poste synchronisé avec un autre compte : table propre au poste, vidée à la jonction', () => {
-  it('écriture « poste » admise pour la portée `projects`, lue d’abord, puis retirée de l’état servi ; la ligne de l’espace reste', async () => {
-    const { BACKEND_MODULES } = await import('../../src/backend/modules/registry');
-    await app.call('access.enableTeam', { confirm: true });
-    await app.call('ui.setPreferences', { scope: 'projects', data: doc([uuid(1)]) });
-    await app.call('workspace.close');
-    const modules = BACKEND_MODULES.map((m) =>
-      m.id === 'sync'
-        ? { ...m, createHandlers: (ctx: Parameters<NonNullable<typeof m.createHandlers>>[0]) => ({ ...m.createHandlers!(ctx), 'sync.node': () => ({ state: 'registered', node: 'n1', since: null, tokenAccountId: 'compte-d-une-autre-personne' }) }) }
-        : m,
-    );
-    const station = env.makeApp({ modules });
-    await station.call('workspace.open', { directory: join(env.workspacesDir, 'ws') });
-    expect((await station.call('ui.getPreferences')).writesTo).toBe('station');
-    await station.call('ui.setStationPreferences', { scope: 'projects', data: doc([uuid(2)]) });
-    expect(await entryOf(station)).toMatchObject({ savedOn: 'station', data: { favorites: [uuid(2)] } }); // la ligne du poste prime
-
-    const archive = join(env.root, 'etat-initial.zip');
-    const copy = join(env.root, 'copie');
-    await station.call('backup.create', { destination: archive });
-    await station.call('backup.restore', { path: archive, directory: copy });
-    const { removeStationData } = await import('../../src/backend/modules/sync/station');
-    expect((await removeStationData(copy, BACKEND_MODULES)).tables).toMatchObject({ ui_station_preferences: 1 });
-    const db = new SqliteDb(join(copy, DB_FILE));
-    expect(db.get<{ n: number }>('SELECT count(*) AS n FROM ui_station_preferences')!.n).toBe(0);
-    expect(db.get<{ n: number }>("SELECT count(*) AS n FROM ui_preferences WHERE scope = 'projects'")!.n).toBe(1);
-    db.close();
-  });
-});
-
-describe('état servi : garantie (CORR-UI-PORTEE, D-114)', () => {
-  it('`ui_preferences` a une portée `account` sur `account_key` (`local` ne désigne aucun compte) : essais dans corr-ui-portee.test.ts', async () => {
-    const { BACKEND_MODULES } = await import('../../src/backend/modules/registry');
-    const { scopedTables } = await import('../../src/backend/modules/sync/scopes');
-    expect(scopedTables(BACKEND_MODULES).get('ui_preferences')?.scope).toEqual({ kind: 'account', column: 'account_key', noAccountValues: ['local'] });
-  });
-});
-
-describe('adoption de la disposition de l’espace individuel', () => {
-  it('`ui.adoptTemplate(local)` recopie aussi le document `projects` au premier compte d’équipe (recopie assumée : mêmes projets)', async () => {
-    await app.call('ui.setPreferences', { scope: 'projects', data: doc([uuid(1)]) });
-    const status = await app.call('access.enableTeam', { confirm: true });
-    expect(await app.call('ui.getPreferences')).toMatchObject({ accountKey: status.currentAccount!.id, entries: [], localAvailable: true });
-    expect((await app.call('ui.adoptTemplate', { from: 'local' })).scopes).toContain('projects');
-    expect(await entryOf(app)).toMatchObject({ data: { favorites: [uuid(1)] } });
   });
 });
 

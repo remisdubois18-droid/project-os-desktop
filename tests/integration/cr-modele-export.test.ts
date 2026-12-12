@@ -185,26 +185,6 @@ describe('R2 : la version publiée du modèle sert, jamais le brouillon', () => 
   });
 });
 
-describe('R1 : droits de lecture de la réunion', () => {
-  it('compte qui lit les modèles de tout l’espace mais pas la réunion : aperçu et export refusés (FORBIDDEN), rien rangé', async () => {
-    const { meetingId } = await meetingPublished();
-    const t = await publishedTemplate('docx', 'CR Mairie');
-    const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!.id;
-    const permissions: AccessPermission[] = [{ grant: { kind: 'group', group: 'templates', nature: 'read' }, scope: WS }];
-    const lou = await app.call('access.createAccount', { name: 'Lou' });
-    const role = await app.call('access.createRole', { name: 'Lecteur des modèles', permissions });
-    await app.call('access.assign', { accountId: lou.id, roleId: role.id, scope: WS });
-    await app.call('access.selectAccount', { accountId: lou.id });
-    // Il lit bien les modèles de tout l'espace…
-    expect((await app.call('documents.listTemplates', {})).map((x) => x.id)).toContain(t.id);
-    // … mais ni l'aperçu sur la réunion ni l'export ne lui donnent la réunion.
-    await expect(app.call('documents.previewTemplate', { versionId: t.versions[0]!.id, meetingId })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    await expect(app.call('meetings.exportMinutes', { meetingId, version: 1, templateId: t.id, format: 'docx' })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    await app.call('access.selectAccount', { accountId: owner });
-    expect((await app.call('meetings.get', { meetingId })).attachments).toEqual([]);
-  });
-});
-
 describe('R3 : la lecture de la réunion passe par ctx.app.call', () => {
   it('refus de `meetings.get` propagé tel quel, rien rangé ni écrit', async () => {
     const { meetingId } = await meetingPublished();

@@ -2,6 +2,7 @@
  * SM-18 (§27, UC-13) — Fichier de méthode v2 de bout en bout, sur de vrais espaces : export, aperçu « Ce qui change » avant toute
  * écriture, collisions, import invalide qui n'écrit rien, ligne (J) au journal technique, fichier v1 d'avant Studio, droits.
  * Postes simulés (deux applications, deux espaces), jamais deux PC.
+ * (Les essais du mode équipe — comptes, rôles, droits, postes, point — ont été retirés avec le mode équipe, D-313.)
  */
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -375,31 +376,5 @@ describe('SM-18 (6) — un fichier v1 d’un poste « avant Studio » est import
     expect(got.checksum).toBe(checksumOf(def));
     expect(got).toMatchObject({ method_uid: null, release_note: null, applies_to: null, derived_from_key: null });
     expect((await b.call('studio.importPack', { path: p, checksum: preview.checksum })).created).toBe(false);
-  });
-});
-
-describe('SM-18 (7) — droits d’import de SM-12 (3)', () => {
-  it('un compte « Lecture seule » exporte et lit, n’importe pas', async () => {
-    env = testEnv();
-    const a = await poste('Camille');
-    await publier(a, KEY, '1.0.0', defA());
-    const p = await exporter(a, KEY, '1.0.0', 'droits.json');
-    await a.call('access.enableTeam', { confirm: true, accountName: 'Camille' });
-    const lou = await a.call('access.createAccount', { name: 'Lou' });
-    const lecture = await a.call('access.createRole', { name: 'Lecture', permissions: [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'workspace' } }] });
-    await a.call('access.assign', { accountId: lou.id, roleId: lecture.id, scope: { kind: 'workspace' } });
-    await a.call('access.selectAccount', { accountId: lou.id });
-    const preview = await a.call('studio.readPack', { path: p });
-    expect(preview.envelope).toBe(2);
-    await a.call('studio.exportPack', { key: KEY, version: '1.0.0', path: fichier('droits-2.json') });
-    // Un fichier qui s'importerait sans le refus : une méthode neuve, sous une autre clé.
-    const neuve = { ...structuredClone(phasesMethod), key: 'user.sm18_refuse', version: '1.0.0', name: 'Neuve' } as MethodDefinition;
-    const f = fichier('neuve.json');
-    writeFileSync(f, serializePack(buildPack(neuve, META, checksumOf)));
-    const avant = counts(a);
-    expect(await refus(a.call('studio.importPack', { path: f, checksum: checksumOf(neuve) }))).toMatchObject({ code: 'FORBIDDEN' });
-    // Le refus de droit peut laisser sa propre ligne d'historique ; aucune version n'est écrite.
-    expect(counts(a).versions).toBe(avant.versions);
-    expect(rowOf(a, 'user.sm18_refuse', '1.0.0')).toBeUndefined();
   });
 });

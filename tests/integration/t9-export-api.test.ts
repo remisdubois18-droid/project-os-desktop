@@ -112,21 +112,6 @@ describe('T9c — refus', () => {
     expect(existsSync(path)).toBe(false);
   });
 
-  it('espace d’équipe : refus dit, rien d’écrit', async () => {
-    const lea = await signKit({ lea: false });
-    try {
-      const dir = join(lea.env.root, 'out');
-      mkdirSync(dir);
-      await call(lea.paul.app, 'access.enableTeam', { confirm: true });
-      const path = join(dir, `equipe${PROJECT_FILE_EXTENSION}`);
-      const e = await failure(call(lea.paul.app, 'projectfile.build', { projectId: lea.seed.projectId, filePath: path, plain: true }));
-      expect(e.details.reason).toBe('team_space');
-      expect(existsSync(path)).toBe(false);
-    } finally {
-      lea.env.cleanup();
-    }
-  });
-
   it('projet prêté ou donné depuis ce poste : la lecture des relais le dit (relais « gave » ouvert), c’est ce que lit l’écran pour ne pas offrir l’export ; un projet non prêté n’a pas de relais ouvert', async () => {
     const p = await call(kit.paul.app, 'projects.create', { name: 'Projet prêté', code: 'PRE', methodKey: 'exemple.demenagement' });
     const lentOpen = async (id: string) => (await call(kit.paul.app, 'projectfile.relays', {})).some((r: any) => r.projectId === id && r.role === 'gave' && r.state === 'open');

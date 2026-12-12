@@ -4,6 +4,7 @@
  * temporaire. Montage repris de `bao14-proces-verbal.test.ts` (copie version 1 du procès-verbal), **avec** la
  * correspondance `reserves_campagne` gardée alors que le fichier n'a plus cet emplacement (« ignorée » par
  * `validateBindings`, règle déjà écrite dans le noyau).
+ * (Les essais du mode équipe — comptes, rôles, droits, postes, point — ont été retirés avec le mode équipe, D-313.)
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -11,7 +12,6 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { writeLibraryPackage } from '../../src/backend/modules/documents/docx';
 import { RESTRICTION_REPORT_KEY } from '../../src/backend/modules/documents/service';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import type { Binding } from '../../src/core/contracts/api/documents';
 import { libraryTemplate } from '../../src/core/documents/library';
 import { resolveQualityConfig } from '../../src/core/quality/config';
@@ -93,24 +93,6 @@ async function copieV1Orpheline(): Promise<{ templateId: string; versionId: stri
   return { templateId: t.id, versionId };
 }
 
-/** Rôle de Nadia (essai « Nadia » de BAO-14) : lit document, exécution, cas de test, campagne ; écrit sur l'espace ; ne lit pas les réserves. */
-async function asNadia(): Promise<string> {
-  const st = await app.call('access.enableTeam', { confirm: true });
-  const adminId = st.currentAccount!.id;
-  const nadia = await app.call('access.createAccount', { name: 'Nadia' });
-  const readType = (typeKey: string): AccessPermission => ({ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'type', typeKey } });
-  const perms: AccessPermission[] = [
-    { grant: { kind: 'capability', method: 'projects.get' }, scope: WS },
-    ...['document', 'execution', 'cas_test', 'campagne'].map(readType),
-    { grant: { kind: 'nature', nature: 'write' }, scope: WS },
-  ];
-  const role = await app.call('access.createRole', { name: 'Recette sans réserves', permissions: perms });
-  await app.call('access.assign', { accountId: nadia.id, roleId: role.id, scope: WS });
-  await app.call('access.selectAccount', { accountId: nadia.id });
-  await expect(app.call('items.get', { id: ids.r1! })).rejects.toMatchObject({ code: expect.stringMatching(/FORBIDDEN|NOT_FOUND/) });
-  return adminId;
-}
-
 describe('génération (Hugo)', () => {
   it('copie version 1 avec la correspondance orpheline, CP-1 : aucune liste des réserves comptée, écrite, rangée ou dite', async () => {
     const v1 = await copieV1Orpheline();
@@ -180,27 +162,6 @@ describe('écarts d’un document ancien (Inès)', () => {
   });
 });
 
-describe('droits (Nadia : lit les exécutions, pas les réserves)', () => {
-  it('la copie version 1 orpheline se génère puis se régénère, sans aucune réserve ; le modèle version 2 reste refusé', async () => {
-    const v1 = await copieV1Orpheline();
-    const restriction = await restrictionOf(ids.c1!);
-    const adminId = await asNadia();
-    const g = await app.call('documents.generate', { projectId, templateId: v1.templateId, title: 'PV CP-1 v1', restrictLists: restriction });
-    expect(readPart(g.version.absolutePath)).not.toContain('Réserve C1');
-    const r = await app.call('documents.generate', { projectId, templateId: v1.templateId, documentId: g.document.item.id });
-    expect(r.version.version).toBe(2);
-    expect(readPart(r.version.absolutePath)).not.toContain('Réserve C1');
-    expect(JSON.stringify(r)).not.toContain(ids.r1);
-    // Témoin : règle d'aujourd'hui inchangée pour le modèle version 2.
-    await expect(app.call('documents.generate', { projectId, templateId, title: 'PV CP-1', restrictLists: restriction })).rejects.toMatchObject({
-      code: 'FORBIDDEN',
-      message: 'Génération refusée : le modèle reprend des éléments que le compte « Nadia » ne peut pas lire ; celui qui génère un document complet doit pouvoir lire tout ce qu’il reprend. Demandez cette lecture à une personne qui gère les droits de l’espace.',
-      details: { capability: 'documents.generate', reason: 'generation_unread' },
-    });
-    await app.call('access.selectAccount', { accountId: adminId });
-  });
-});
-
 describe('reprise (Yanis)', () => {
   it('plan de reprise vers la copie version 1 orpheline : aucune ligne pour la liste orpheline', async () => {
     const v1 = await copieV1Orpheline();
@@ -210,23 +171,6 @@ describe('reprise (Yanis)', () => {
     expect(plan.slots.filter((l) => l.key.includes(ORPHAN))).toEqual([]);
   });
 
-  /**
-   * `planSlots` ne lit que les valeurs simples du modèle cible : la liste orpheline n'y donne jamais de ligne. Seule la
-   * vérification des lectures (mêmes droits que la génération) la lit : sous le rôle de Nadia, le plan vers la copie
-   * orpheline est rendu ; vers le modèle version 2, refusé (règle d'aujourd'hui).
-   */
-  it('sous le rôle de Nadia (ne lit pas les réserves) : plan vers la copie orpheline rendu, sans ligne orpheline ; vers la version 2, refusé', async () => {
-    const v1 = await copieV1Orpheline();
-    const prev = await app.call('documents.generate', { projectId, templateId: v1.templateId, title: 'PV précédent', restrictLists: await restrictionOf(ids.c1!) });
-    const adminId = await asNadia();
-    const documentId = prev.document.item.id;
-    const plan = await app.call('documents.reusePlan', { projectId, templateId: v1.templateId, fromDocumentId: documentId, documentId });
-    expect(plan.mode).toBe('previous');
-    expect(plan.slots.filter((l) => l.key.includes(ORPHAN))).toEqual([]);
-    expect(JSON.stringify(plan)).not.toContain(ids.r1);
-    await expect(app.call('documents.reusePlan', { projectId, templateId, fromDocumentId: documentId, documentId })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    await app.call('access.selectAccount', { accountId: adminId });
-  });
 });
 
 describe('aperçu (Rose)', () => {

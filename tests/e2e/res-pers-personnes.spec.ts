@@ -122,14 +122,13 @@ test('liste des personnes, choix dans un champ, fusion confirmée, charge du pro
   await shot(page, 'res-pers-04-charge-partagee-regroupee');
 
   // 5. Fenêtre « Liste des personnes », ouverte depuis la charge partagée : la personne, son autre écriture et qui a confirmé ;
-  //    inscription d'une personne sans compte.
+  //    inscription d'une personne.
   const people = page.getByRole('dialog', { name: 'Liste des personnes' });
   await page.locator('[data-people="barre"]').getByRole('button', { name: 'Liste des personnes…' }).click();
   await expect(people).toBeVisible();
   const row = people.locator('[data-people="liste"] tr[data-person="Jean Martin"]');
-  await expect(row.locator('[data-people="compte"]')).toContainText('sans compte');
   await expect(row.locator('li[data-alias="J. Martin"]')).toContainText('confirmée par Léa Test');
-  await page.getByLabel('Personne sans compte à inscrire').fill('Ana Prestataire');
+  await page.getByLabel('Personne à inscrire').fill('Ana Prestataire');
   await page.getByRole('button', { name: 'Inscrire dans la liste' }).click();
   await expect(people.locator('[data-people="liste"] tr[data-person="Ana Prestataire"]')).toBeVisible();
   // Renommer ne pose aucun alias (relance 1, B2) : la note le dit, l'ancien nom n'est pas une autre écriture ; il se reprend librement.
@@ -144,10 +143,10 @@ test('liste des personnes, choix dans un champ, fusion confirmée, charge du pro
   await people.getByRole('button', { name: 'Enregistrer le nom' }).click();
   await expect(people.locator('[data-people="liste"] tr[data-person="Ana Prestataire"]')).toBeVisible();
   // Un doublon est refusé, en français.
-  await page.getByLabel('Personne sans compte à inscrire').fill('J. Martin');
+  await page.getByLabel('Personne à inscrire').fill('J. Martin');
   await page.getByRole('button', { name: 'Inscrire dans la liste' }).click();
   await expect(page.getByRole('alert').filter({ hasText: '« J. Martin » est déjà une autre écriture de « Jean Martin ».' }).first()).toBeVisible();
-  await page.getByLabel('Personne sans compte à inscrire').fill('');
+  await page.getByLabel('Personne à inscrire').fill('');
   await shot(page, 'res-pers-05-liste-des-personnes');
   await people.getByRole('button', { name: 'Fermer' }).click();
   await expect(people).toBeHidden();

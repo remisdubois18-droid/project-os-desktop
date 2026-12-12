@@ -2,8 +2,7 @@
  * BAO-18 — droits de l'échéance qui se répète d'une action à statuts, lus **sans trace** (un `access.status`, un `access.myPermissions`) : « selon
  * l'élément » compte pour « non ». Fichier à part pour que la fenêtre « Automatisations… » (`views/use-automations.ts`) les lise sans boucle d'imports.
  */
-import { accountOfStatus, call, type AccountPin } from '../../../api/client';
-import { capabilitiesFor } from '../../../components/permissions';
+import type { AccountPin } from '../../../api/client';
 import type { StatusRepeatRights } from './status-repeat-run';
 
 export interface StatusRights {
@@ -17,14 +16,11 @@ export interface StatusRights {
 }
 
 export async function readStatusRights(projectId: string): Promise<StatusRights> {
-  const status = await call('access.status');
-  const account = accountOfStatus(status);
-  const decisions = status.team ? await capabilitiesFor(account, projectId) : [];
-  const ok = (m: string): boolean => {
-    if (!status.team) return true;
-    const d = decisions.find((c) => c.method === m)?.decision;
-    return d === 'always' || d === 'granted';
-  };
+  // V1 individuelle (D-313) : tout est permis sur ce poste.
+  void projectId;
+  await Promise.resolve();
+  const account: AccountPin = undefined;
+  const ok = (_m: string): boolean => true;
   const press = ok('automation.beginRun') && ok('automation.finishRun') && ok('automation.markUndone');
   return {
     account,

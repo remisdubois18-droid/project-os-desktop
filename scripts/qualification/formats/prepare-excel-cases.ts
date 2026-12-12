@@ -11,7 +11,7 @@ import { createHash } from 'node:crypto';
 import { exportXlsbValues, XLSB_ENGINE_SHA256, XLSB_WORKER_SHA256 } from '../../../src/backend/modules/documents/xlsb';
 import { xlsbFixture } from '../../../scripts/sheetjs/fixtures';
 import { ZipReader } from '../../../src/backend/util/zip';
-import { runExternal } from '../../../src/backend/util/external-process';
+import { runNodeModule } from '../../../src/backend/util/node-process';
 
 export { removeTreeSync } from '../../../src/backend/util/files';
 
@@ -42,7 +42,7 @@ export async function produce(root: string, output: string, component: string, t
   for (const { id, date1904, template } of cases) {
     const source = xlsbFixture({ date1904, template }), before = sha256(source);
     const result = await exportXlsbValues({ source, fileName: template ? 'synthetic.xltx' : 'synthetic.xlsx' },
-      { componentDirectory: component, executable: process.execPath, run: runExternal, tempRoot });
+      { componentDirectory: component, run: (options) => runNodeModule(options), tempRoot });
     assert.equal(sha256(source), before); assert.equal(result.sourceSha256, before);
     assert.equal(result.engine, 'SheetJS CE 0.20.3'); assert.equal(result.fidelity, 2);
     assert(result.warnings.length > 0);

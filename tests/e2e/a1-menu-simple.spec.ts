@@ -3,11 +3,11 @@
  * sans le script du harnais qui ouvre « Plus » et « Autres façons de commencer » : c'est le **seul** essai qui prouve le
  * repliement réel. Menu « Personne seule » par défaut d'un espace individuel neuf, « Plus » replié puis ouvert,
  * « Toutes les rubriques », « Personnaliser le menu » (Complet puis retour au modèle), menu gardé après relance,
- * accueil replié, espace d'équipe en « Complet ». Captures : `test-results/screens/a1-*`.
+ * accueil replié (V1 sans équipe, D-313). Captures : `test-results/screens/a1-*`.
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
-import { launch, passerEnEquipe, sandbox, shot } from './app';
+import { launch, sandbox, shot } from './app';
 
 const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' });
 const entry = (page: Page, name: string) => nav(page).getByRole('button', { name, exact: true });
@@ -21,10 +21,6 @@ const SOUS_PLUS = [
   'Disques montés dans un dossier', // D233 : rubrique rangée sous « Plus », juste après « Dossier des documents »
   'Partage de projets', // F2 : rubrique rangée sous « Plus », juste après « Disques montés dans un dossier »
   'Mes jours de travail', // CAL-c : rubrique rangée sous « Plus », juste après « Partage de projets »
-  'Mise en place de l’équipe',
-  'Membres et rôles',
-  'Point de synchronisation',
-  'Point sur ce poste',
   'Packs d’éléments',
   'Extensions',
   'Connecteurs',
@@ -49,11 +45,11 @@ test('menu « Personne seule », « Plus » replié, accueil replié, menu gard�
   const accueil = page.locator('details.welcome-more');
   await expect(accueil).not.toHaveAttribute('open', /.*/);
   await expect(accueil.locator('.welcome-more-hint')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Rejoindre une équipe…' })).toBeHidden();
+  await expect(page.getByText('Voir et régler les accès secrets (mots de passe, clés) gardés sur ce poste.')).toBeHidden();
   await shot(page, 'a1-01-accueil-replie');
   await page.getByRole('heading', { name: 'Autres façons de commencer' }).click();
   await expect(accueil).toHaveAttribute('open', '');
-  await expect(page.getByRole('button', { name: 'Rejoindre une équipe…' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Rejoindre une équipe…' })).toHaveCount(0); // V1 sans équipe (D-313)
   await expect(page.getByText('Voir et régler les accès secrets (mots de passe, clés) gardés sur ce poste.')).toBeVisible();
   await shot(page, 'a1-02-accueil-deplie');
 
@@ -68,7 +64,7 @@ test('menu « Personne seule », « Plus » replié, accueil replié, menu gard�
   await shot(page, 'a1-03-premier-choix', { hideNotifications: true });
   await choix.getByRole('button', { name: 'Décider plus tard' }).click();
 
-  // Menu par défaut : exactement les sept rubriques, plus « Plus » replié ; les quatorze autres n'y sont pas visibles.
+  // Menu par défaut : exactement les sept rubriques, plus « Plus » replié ; les treize autres n'y sont pas visibles.
   await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
   for (const nom of DIRECTES) await expect(entry(page, nom)).toBeVisible();
   await expect(plus(page)).toHaveCount(1);
@@ -79,14 +75,14 @@ test('menu « Personne seule », « Plus » replié, accueil replié, menu gard�
   await expect(page.getByText('Vous êtes :')).toBeVisible();
   await shot(page, 'a1-04-menu-replie', { hideNotifications: true });
 
-  // « Plus » ouvert : les quatorze autres rubriques, atteignables d'un clic.
+  // « Plus » ouvert : les treize autres rubriques, atteignables d'un clic.
   await plus(page).locator('summary').click();
   for (const nom of SOUS_PLUS) await expect(entry(page, nom)).toBeVisible();
   await shot(page, 'a1-05-menu-deplie', { hideNotifications: true });
   await entry(page, 'Journal').click();
   await expect(page.getByRole('heading', { name: 'Journal', exact: true })).toBeVisible();
 
-  // « Toutes les rubriques » les liste toutes (sauf elle-même) : 7 + 17 + Aide.
+  // « Toutes les rubriques » les liste toutes (sauf elle-même) : 7 + 13 + Aide.
   await entry(page, 'Toutes les rubriques').click();
   await expect(page.getByTestId('all-sections').locator('.all-sections-row')).toHaveCount(DIRECTES.length + SOUS_PLUS.length + 1);
   await expect(page.locator('.all-sections-row[data-section="vault"]')).toBeVisible();
@@ -126,25 +122,5 @@ test('menu « Personne seule », « Plus » replié, accueil replié, menu gard�
   await expect(plus(page)).toHaveCount(0);
   await expect(entry(page, 'Méthodes')).toHaveCount(0);
   await expect(entry(page, 'Projets')).toBeVisible();
-  await app.close();
-});
-
-test('espace d’équipe : menu « Complet », sans « Plus », sans « Personne seule » proposé', async () => {
-  const s = sandbox();
-  const { app, page } = await launch(s, { depliages: false });
-  await creerEspace(page, s, 'Equipe');
-  await page.getByTestId('menu-model-choice').getByRole('button', { name: 'Décider plus tard' }).click();
-  await plus(page).locator('summary').click();
-  await entry(page, 'Membres et rôles').click();
-  await passerEnEquipe(page);
-
-  // Menu par défaut d'un espace d'équipe : « Complet », rangé comme avant, rien de replié.
-  await expect(plus(page)).toHaveCount(0);
-  for (const nom of ['Portefeuille', 'Méthodes', 'Journal', 'Membres et rôles', 'Fournisseurs']) await expect(entry(page, nom)).toBeVisible();
-  await expect(nav(page).locator('.sidebar-group-label', { hasText: 'Équipe' })).toBeVisible();
-  await shot(page, 'a1-08-equipe-menu-complet', { hideNotifications: true });
-  await nav(page).getByRole('button', { name: 'Personnaliser le menu' }).click();
-  await expect(page.getByRole('dialog').getByRole('button', { name: 'Personne seule', exact: true })).toHaveCount(0);
-  await expect(page.getByRole('dialog').getByRole('button', { name: 'Complet', exact: true })).toBeVisible();
   await app.close();
 });

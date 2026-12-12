@@ -9,16 +9,14 @@
  *   5 j passés sur 4 prévus (exemple du propriétaire) : plafond 4 ÷ 5 = 80 % → VA 1 600 €, CR 2 500 €, CPI 0,64, SPI 0,80.
  *   Ligne « Licences » (prévu 1 000 €) : la méthode ne date pas ses lignes → écartée, dite à part.
  *
- * En équipe : un compte qui a « Lire la valeur acquise » et les ressources du projet mais pas les taux lit la phrase, aucun
- * « € » dans la section, aucun refus inscrit ; changement de compte sans recharger la page : plus aucun chiffre du compte
- * précédent ; un compte sans « Lire la valeur acquise » ne voit pas la section, et aucun refus n'est inscrit.
+ * Les cas de comptes limités (taux, valeur acquise non lue) ont été retirés avec le travail en équipe (D-313).
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { withRecommendedFinance } from '../../src/core/finance/recommended';
-import { isoToday, launch, sandbox, sansCodeSurCePoste, shot } from './app';
+import { isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
@@ -32,9 +30,6 @@ async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
     { method, params },
   ) as Promise<T>;
 }
-const lastSeq = async (page: Page) => (await api<{ seq: number }[]>(page, 'history.list', { limit: 1 }))[0]?.seq ?? 0;
-const deniedSince = async (page: Page, seq: number) =>
-  (await api<{ seq: number; action: string; entityId: string }[]>(page, 'history.list', { limit: 1000 })).filter((e) => e.seq > seq && e.action === 'access.denied').map((e) => e.entityId);
 
 /** Lundi de la semaine située cinq semaines avant aujourd'hui, puis les quatre jours suivants (calcul en jours civils, sans fuseau). */
 function pastWeek(): string[] {
@@ -149,55 +144,5 @@ test('budget : section « Valeur acquise » (4 j sur 4, plafond à 5 j, compte s
   await shot(page, 'bao24-05-courbe-en-s-sombre', { hideNotifications: true });
   await page.evaluate("localStorage.setItem('projectos.ui.theme', 'clair'); window.dispatchEvent(new StorageEvent('storage', { key: 'projectos.ui.theme' }))");
 
-  // En équipe : Noé lit le budget, les ressources du projet et la valeur acquise, pas les taux → la phrase, aucun montant, aucun refus.
-  const owner = await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true });
-  await sansCodeSurCePoste(page);
-  const account = async (name: string, permissions: unknown[]) => {
-    const acc = await api<{ id: string }>(page, 'access.createAccount', { name });
-    const role = await api<{ id: string }>(page, 'access.createRole', { name: `Rôle de ${name}`, permissions });
-    await api(page, 'access.assign', { accountId: acc.id, roleId: role.id, scope: { kind: 'workspace' } });
-    return acc.id;
-  };
-  const WS = { kind: 'workspace' };
-  const group = (g: string) => ({ grant: { kind: 'group', group: g, nature: 'read' }, scope: WS });
-  const capability = (method: string) => ({ grant: { kind: 'capability', method }, scope: WS });
-  const noe = await account('Noé', ['projects', 'items', 'finance'].map(group));
-  const lina = await account('Lina', [group('projects'), group('items'), capability('finance.budget'), capability('finance.config')]);
-  // L'administrateur, en équipe, lit toujours ses chiffres.
-  await open();
-  await expect(kpi('earnedValue')).toHaveText(/^1\s600\s€$/);
-
-  // Changement de compte sans recharger la page : l'écran du projet est quitté, plus aucun chiffre du compte précédent ;
-  // le projet rouvert sans rechargement montre la phrase seule.
-  const seq = await lastSeq(page);
-  await api(page, 'access.selectAccount', { accountId: noe });
-  await expect(page.getByTestId('current-account')).toContainText('Noé');
-  await expect(page.locator('body')).not.toContainText(/1\s600\s€|2\s500\s€|0,64/);
-  await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
-  await ongletProjet(page, 'Budget');
-  await expect(section).toHaveAttribute('data-finance-ev', 'no_right');
-  await expect(section).toHaveText('Valeur acquiseValeur acquise non calculée : votre compte ne lit pas le coût des personnes.');
-  await expect(section).not.toContainText(/€|—|\d/);
-
-  // Le même compte, écran rouvert : la phrase seule.
-  await open();
-  await expect(page.getByTestId('current-account')).toContainText('Noé');
-  await expect(section).toHaveAttribute('data-finance-ev', 'no_right');
-  await expect(section).toContainText('Valeur acquise non calculée : votre compte ne lit pas le coût des personnes.');
-  await expect(section).not.toContainText(/€|—|\d/);
-  await expect(section.locator('table, [data-chart], .finance-kpi')).toHaveCount(0);
-  await expect(page.locator('.finance').first()).not.toContainText(/1\s600|2\s500|0,64|0,80/);
-  await top();
-  await shot(page, 'bao24-03-valeur-acquise-sans-les-taux', { hideNotifications: true });
-
-  // Lina lit le budget, pas la valeur acquise : la section n'existe pas, et l'écran n'a rien tenté.
-  await api(page, 'access.selectAccount', { accountId: lina });
-  await open();
-  await expect(page.getByTestId('current-account')).toContainText('Lina');
-  await expect(page.locator('[data-finance="lignes"]')).toBeVisible();
-  await expect(section).toHaveCount(0);
-
-  await api(page, 'access.selectAccount', { accountId: owner.currentAccount.id });
-  expect(await deniedSince(page, seq)).toEqual([]);
   await app.close();
 });

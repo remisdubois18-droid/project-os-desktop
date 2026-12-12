@@ -12,7 +12,7 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { addDays } from '../../src/core/domain/dates';
 import { frenchHolidays } from '../../src/core/domain/public-holidays';
 import { simpleMethod_1_3_0 } from '../../src/core/methods/builtin';
-import { isoToday, launch, sandbox, sansCodeSurCePoste, shot, type Sandbox } from './app';
+import { isoToday, launch, sandbox, shot, type Sandbox } from './app';
 
 // D228-PORT-7 : l'application installée ignore PROJECT_OS_FAKE_NOTIFICATION (src/main/main.ts, `app.isPackaged`) ; les parcours qui lisent
 // le fichier du double de notification n'y ont rien à lire. Ils ne sont donc joués que sur l'application construite depuis les sources.
@@ -265,48 +265,6 @@ test('corbeille × rappels, jalon et réunion par l’API, système sans notific
   ({ app, page } = await launchWithFake(s, file3, ':unsupported'));
   await expect(page.getByText(/rappels de bureau ne sont pas pris en charge/)).toBeVisible({ timeout: 20_000 });
   expect(lines(file3)).toEqual([]);
-  await app.close();
-});
-
-test('équipe : un compte limité ouvre le centre sans refus inscrit au Journal', async () => {
-  const s = sandbox();
-  const { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Équipe');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Equipe'));
-  await page.getByLabel('Votre nom').fill('Camille Test');
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
-  await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Aide', exact: true }).click();
-  const alpha = await api<{ id: string }>(page, 'projects.create', { name: 'Alpha', methodKey: 'builtin.simple', methodVersion: '1.3.0', fields: {} });
-  const beta = await api<{ id: string }>(page, 'projects.create', { name: 'Beta', methodKey: 'builtin.simple', methodVersion: '1.3.0', fields: {} });
-  await api(page, 'items.create', { projectId: alpha.id, typeKey: 'action', title: 'Visible de Lou', fields: { echeance: addDays(isoToday(), -2) } });
-  await api(page, 'items.create', { projectId: beta.id, typeKey: 'action', title: 'Invisible pour Lou', fields: { echeance: addDays(isoToday(), -2) } });
-  const owner = await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true });
-  await sansCodeSurCePoste(page);
-  const lou = await api<{ id: string }>(page, 'access.createAccount', { name: 'Lou' });
-  // Lou : voit la liste des projets, mais ne lit les éléments que d'Alpha.
-  const projets = await api<{ id: string }>(page, 'access.createRole', { name: 'Voir les projets', permissions: [{ grant: { kind: 'group', group: 'projects', nature: 'read' }, scope: { kind: 'workspace' } }] });
-  const elements = await api<{ id: string }>(page, 'access.createRole', { name: 'Lire les éléments', permissions: [{ grant: { kind: 'group', group: 'items', nature: 'read' }, scope: { kind: 'workspace' } }] });
-  await api(page, 'access.assign', { accountId: lou.id, roleId: projets.id, scope: { kind: 'workspace' } });
-  await api(page, 'access.assign', { accountId: lou.id, roleId: elements.id, scope: { kind: 'project', projectId: alpha.id } });
-  const before = await api<{ seq: number }[]>(page, 'history.list', { limit: 1 });
-  const fromSeq = before[0]?.seq ?? 0;
-
-  await api(page, 'access.selectAccount', { accountId: lou.id });
-  await expect(page.getByTestId('current-account')).toContainText('Lou');
-  const button = page.getByTestId('reminders-button');
-  await expect(button).toBeVisible();
-  await button.click();
-  const panel = page.getByTestId('reminders-panel');
-  await expect(panel).toContainText('Visible de Lou');
-  await expect(panel).not.toContainText('Invisible pour Lou');
-  await expect(panel).toContainText('Votre compte ne lit pas 1 projet : ses rappels ne sont pas comptés.');
-  await shot(page, 'a4-rappels-03-droits', { hideNotifications: true });
-  await api(page, 'access.selectAccount', { accountId: owner.currentAccount.id });
-  await expect(page.getByTestId('current-account')).toContainText('Camille');
-
-  const events = await api<{ seq: number; entityKind: string; entityId: string }[]>(page, 'history.list', { limit: 1000 });
-  expect(events.filter((e) => e.seq > fromSeq && e.entityKind === 'access_denial').map((e) => e.entityId)).toEqual([]);
   await app.close();
 });
 

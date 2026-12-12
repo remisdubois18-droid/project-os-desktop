@@ -162,29 +162,6 @@ describe('r3-micro — test du micro, sans accord et sans écriture (D-304)', ()
     expect(tables(app)).toEqual(before);
   });
 
-  it('compte sans droit d’écriture sur les enregistrements : refusé, micro jamais armé ; compte qui écrit : permis', async () => {
-    const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
-    const READS: AccessPermission = { grant: { kind: 'nature', nature: 'read' }, scope: WS };
-    const WRITES: AccessPermission = { grant: { kind: 'nature', nature: 'write' }, scope: WS };
-    const role = async (name: string, permissions: AccessPermission[], accountName: string) => {
-      await app.call('access.selectAccount', { accountId: owner.id });
-      const acc = await app.call('access.createAccount', { name: accountName });
-      const r = await app.call('access.createRole', { name, permissions });
-      await app.call('access.assign', { accountId: acc.id, roleId: r.id, scope: { kind: 'project', projectId } });
-      return acc;
-    };
-    const lecteur = await role('Lecture seule', [READS], 'Paul Durand');
-    const redacteur = await role('Lecture et écriture', [READS, WRITES], 'Marie Martin');
-    await app.call('access.selectAccount', { accountId: lecteur.id });
-    await expect(app.call('recordings.testMicrophone', { meetingId, action: 'start' })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    expect(micAllowed()).toBe(false);
-    await app.call('access.selectAccount', { accountId: redacteur.id });
-    const t = await app.call('recordings.testMicrophone', { meetingId, action: 'start' });
-    expect(micAllowed()).toBe(true);
-    await app.call('recordings.testMicrophone', { meetingId, action: 'stop', testId: t.testId });
-    expect(micAllowed()).toBe(false);
-  });
-
   it('fermeture de l’espace pendant un test : micro rendu aussitôt ; à la réouverture, un nouveau test est permis', async () => {
     await app.call('recordings.testMicrophone', { meetingId, action: 'start' });
     expect(micAllowed()).toBe(true);

@@ -9,7 +9,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
-import { ensureTestVault, launch, sandbox, sansCodeSurCePoste, type Sandbox } from './app';
+import { launch, sandbox, type Sandbox } from './app';
 
 const PW = 'mot-de-passe-sav-6b-e2e';
 
@@ -121,37 +121,6 @@ test('restauration : dossier sous ~/Dropbox signalé, « Utiliser <dossier du PC
     await restore.getByRole('button', { name: 'Restaurer', exact: true }).click();
     const fait = page.getByRole('dialog', { name: 'Espace restauré' });
     await expect(fait).toContainText(local);
-  } finally {
-    await app.close();
-  }
-});
-
-test('Observateur : la vérification du dossier répond, aucun refus inscrit au Journal', async () => {
-  test.setTimeout(120_000);
-  const poste = sandbox();
-  const { app, page } = await lancerAvecProfil(poste, { noKeyring: true });
-  try {
-    await page.getByLabel('Nom de l’espace').fill('Equipe observée');
-    await page.getByLabel('Dossier de l’espace').fill(join(poste.workspaces, 'Equipe observée'));
-    await page.getByLabel('Votre nom').fill('Camille Test');
-    await page.getByRole('button', { name: 'Créer l’espace' }).click();
-    await expect(page.locator('.sidebar-ws-name')).toHaveText('Equipe observée');
-    await ensureTestVault(page);
-    const owner = (await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true })).currentAccount;
-    await sansCodeSurCePoste(page);
-    const eve = await api<{ id: string }>(page, 'access.createAccount', { name: 'Ève' });
-    const role = await api<{ id: string }>(page, 'access.createRole', { name: 'Observateur', fromPreset: 'observateur' });
-    await api(page, 'access.assign', { accountId: eve.id, roleId: role.id, scope: { kind: 'workspace' } });
-    const seq0 = (await api<{ seq: number }[]>(page, 'history.list', { limit: 1 }))[0]?.seq ?? 0;
-
-    await api(page, 'access.selectAccount', { accountId: eve.id });
-    await expect(page.getByTestId('current-account')).toContainText('Ève');
-    const r = await api<{ synced: { service: string } | null; alternative: string | null }>(page, 'backup.checkDirectory', { path: join(poste.profile, 'Dropbox', 'X') });
-    expect(r).toEqual({ synced: { service: 'Dropbox', root: join(poste.profile, 'Dropbox') }, alternative: join(poste.profile, 'Project OS', 'X') });
-
-    await api(page, 'access.selectAccount', { accountId: owner.id });
-    const news = (await api<{ seq: number; action: string; data: { capability?: string } }[]>(page, 'history.list', { limit: 200 })).filter((e) => e.seq > seq0);
-    expect(news.filter((e) => e.action === 'access.denied')).toEqual([]);
   } finally {
     await app.close();
   }

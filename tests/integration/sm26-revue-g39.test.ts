@@ -1,4 +1,4 @@
-/** Revue adverse SM-26 : essais qui doivent être rouges si le défaut existe. */
+/** Revue adverse SM-26 : essais qui doivent être rouges si le défaut existe. (Les essais du mode équipe ont été retirés avec le mode équipe, D-313.) */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { MethodDefinition } from '../../src/core/contracts/method';
@@ -149,47 +149,6 @@ describe('revue SM-26', () => {
     const dec = await refus(app.call('phases.decide', { projectId: id, rev: await rev(), phaseKey: 'realisation', kind: 'approved' } as never));
     expect(JSON.stringify((await vue(id)).checks)).toContain('Doc déplacé');
     expect(dec.code).toBe('VALIDATION');
-  });
-
-  it('Z7 « non applicable » de Marc repris par Paul via un second changement de version (contourne « la même personne »)', async () => {
-    const { id, rev } = await apresCadrage();
-    const WS = { kind: 'workspace' } as const;
-    const marc = (await app.call('access.enableTeam', { confirm: true, accountName: 'Marc' })).currentAccount!;
-    const paul = await app.call('access.createAccount', { name: 'Paul' });
-    const role = await app.call('access.createRole', { name: 'Tous droits', permissions: [{ grant: { kind: 'all' }, scope: WS }] });
-    await app.call('access.assign', { accountId: paul.id, roleId: role.id, scope: WS });
-    const v = await publier(AJOUTS);
-    await migrer(id, await rev(), v, TOUT('not_applicable'));
-    const v2 = await publier((d) => void d.deliverables.push({ id: 'doc_n2', label: 'Nouveau 2', phase: 'cadrage', typeKey: 'livrable', obligation: 'required' }), v);
-    await app.call('access.selectAccount', { accountId: paul.id });
-    // Paul n'a pas le droit de reprendre le « non applicable » de Marc…
-    expect((await refus(app.call('projects.resolveLeftBehind' as never, { id, rev: await rev(), key: 'phase:etude', decision: 'complete' } as never))).code).toBe('FORBIDDEN');
-    // …mais le second changement lui redemande de trancher la même étape
-    const avant = await decisions(id);
-    const r = await refus(migrer(id, await rev(), v2, { 'phase:etude': 'complete', 'deliverable:doc_n2': 'complete' }));
-    expect(r.code).toBe('VALIDATION'); // relance 1 : une clé déjà tranchée envoyée est refusée, rien écrit
-    expect(await decisions(id)).toEqual(avant);
-    expect((await app.call('projects.get', { id })).project.methodVersion).toBe(v);
-    // Le changement sans la clé tranchée passe ; la décision de Marc est reportée telle quelle.
-    await migrer(id, await rev(), v2, { 'deliverable:doc_n2': 'complete' });
-    const etude = (await decisions(id)).filter((x) => x.key === 'phase:etude' && x.active);
-    expect(etude).toHaveLength(1);
-    expect(etude[0]?.decision).toBe('not_applicable');
-    void marc;
-  });
-
-  it('Z8 compte sans rôle : ni changement ni décision', async () => {
-    const { id, rev } = await apresCadrage();
-    await app.call('access.enableTeam', { confirm: true, accountName: 'Marc' });
-    const zoe = await app.call('access.createAccount', { name: 'Zoe' });
-    const v = await publier(AJOUTS);
-    await migrer(id, await rev(), v, TOUT('not_applicable'));
-    const r0 = await rev();
-    await app.call('access.selectAccount', { accountId: zoe.id });
-    expect((await refus(app.call('projects.resolveLeftBehind' as never, { id, rev: r0, key: 'phase:etude', decision: 'complete' } as never))).code).toBe('FORBIDDEN');
-    expect((await refus(app.call('projects.migrationPlan' as never, { id, toVersion: '1.1.0' } as never))).code).toBeTruthy();
-    expect((await refus(app.call('projects.resolutions' as never, { id } as never))).code).toBeTruthy();
-    expect((await refus(app.call('phases.overview' as never, { projectId: id } as never))).code).toBeTruthy();
   });
 
   it('Z9 étape rattrapée : son document (non fourni, exception au passage) reste demandé à la clôture comme celui d’une étape passée', async () => {

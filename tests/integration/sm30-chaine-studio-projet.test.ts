@@ -35,7 +35,6 @@ const refus = (p: Promise<unknown>): Promise<Refus> => p.then(() => { throw new 
 const num = (sql: string) => app.requireSession().db.get<{ n: number }>(sql)!.n;
 const empreinteBase = () => ({
   changes: num('SELECT total_changes() AS n'),
-  ops: num('SELECT COUNT(*) AS n FROM sync_ops'),
   events: num('SELECT COUNT(*) AS n FROM events'),
   projects: num('SELECT COUNT(*) AS n FROM projects'),
   items: num('SELECT COUNT(*) AS n FROM items'),

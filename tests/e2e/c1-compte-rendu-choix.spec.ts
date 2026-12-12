@@ -2,7 +2,7 @@
  * C1-COMPTE-RENDU-CHOIX (UC-32, UC-31, UC-42) — parcours réels dans l'application assemblée. La transcription vient du
  * **moteur embarqué factice** (`tests/helpers/stt-worker-stub.cjs`, un seul passage de 1 s). Premier parcours : onglet
  * « Compte rendu » → choix « Le texte parlé » → repère de point → correction d'un passage → brouillon généré → texte repris
- * sous le point → publication → export Word ; puis espace d'équipe : seul « Mes notes » est proposé. Second parcours
+ * sous le point → publication → export Word (le cas de l'espace d'équipe, où seul « Mes notes » était proposé, a été retiré avec D-313). Second parcours
  * (étape 2) : assistant Ollama **simulé** (serveur local, aucune clé réelle) → choix « Un résumé rédigé par une IA » →
  * aperçu exact → envoi → reprise du résumé dans le compte rendu → publication. Aucun vrai enregistrement, aucun vrai
  * moteur, aucun vrai service d'IA.
@@ -100,11 +100,11 @@ function restoreEnv(saved: { dir: string | undefined; worker: string | undefined
   else process.env.POS_STT_WORKER = saved.worker;
 }
 
-test('compte rendu au choix : texte parlé classé par point, correction, publication, export Word ; équipe : notes seules', async () => {
+test('compte rendu au choix : texte parlé classé par point, correction, publication, export Word', async () => {
   const s = sandbox();
   const saved = { dir: process.env.POS_STT_ENGINE_DIR, worker: process.env.POS_STT_WORKER };
   try {
-    const { app, page, nav, meeting } = await prepare(s);
+    const { app, page, nav } = await prepare(s);
     // 3. Onglet « Compte rendu » de la réunion : le bloc de choix, déplié (un texte parlé existe), « Mes notes » par défaut.
     const r1 = await openMinutes(page, nav);
     const mode = r1.locator('[data-minutes-mode]');
@@ -161,19 +161,6 @@ test('compte rendu au choix : texte parlé classé par point, correction, public
     await version.getByRole('button', { name: 'Ranger dans la réunion' }).click();
     await expect(page.getByText(/Copie rangée dans la réunion : .*\.docx/)).toBeVisible();
 
-    // 10. Espace d'équipe : seul « Mes notes » est proposé, le texte parlé n'est plus lu.
-    await api(page, 'access.enableTeam', { confirm: true, accountName: 'Camille' });
-    const info = await api<{ team: boolean; recordings: unknown[]; effectiveMode: string }>(page, 'meetings.minutesSource', { meetingId: meeting.id });
-    expect(info).toMatchObject({ team: true, recordings: [], effectiveMode: 'notes' });
-    await page.reload();
-    await openMinutes(page, nav);
-    const team = r1.locator('[data-minutes-mode]');
-    await expect(team.getByLabel('Mes notes')).toBeChecked();
-    await expect(team.getByLabel('Le texte parlé')).toBeDisabled();
-    await expect(team.getByLabel('Un résumé rédigé par une IA')).toBeDisabled();
-    await expect(team).toContainText('Espace d’équipe');
-    await expect(team.locator('[data-spoken]')).toHaveCount(0);
-    await shot(page, 'c1-04-equipe-notes-seules');
     await app.close();
   } finally {
     restoreEnv(saved);

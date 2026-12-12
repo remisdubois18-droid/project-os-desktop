@@ -441,33 +441,3 @@ describe('exports sans programme tiers (L2.3-k)', () => {
     await expect(app.call('documents.exportNative', { documentId, format: 'docx', targetPath: join(env.workspacesDir, 'ws', 'copie.docx') })).rejects.toMatchObject({ code: 'VALIDATION' });
   });
 });
-
-describe('accès limité', () => {
-  it('un compte qui ne lit pas le projet n’obtient ni blocs ni export ; un lecteur des documents n’enregistre rien', async () => {
-    const documentId = await generatePv();
-    const v1 = await app.call('documents.readNative', { documentId });
-    await app.call('access.enableTeam', { confirm: true });
-    const status = await app.call('access.status');
-    const adminId = status.currentAccount!.id;
-    // Lou lit les documents de l'espace ; Max n'a rien sur ce projet.
-    const lou = await app.call('access.createAccount', { name: 'Lou' });
-    const perms: AccessPermission[] = [
-      { grant: { kind: 'capability', method: 'projects.get' }, scope: WS },
-      { grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'type', typeKey: 'document' } },
-    ];
-    const role = await app.call('access.createRole', { name: 'Lecteur des documents', permissions: perms });
-    await app.call('access.assign', { accountId: lou.id, roleId: role.id, scope: WS });
-    const max = await app.call('access.createAccount', { name: 'Max' });
-
-    await app.call('access.selectAccount', { accountId: lou.id });
-    await expect(app.call('documents.saveNativeVersion', { documentId, baseVersion: 1, blocks: completed(v1) })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-
-    await app.call('access.selectAccount', { accountId: max.id });
-    await expect(app.call('documents.readNative', { documentId })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    await expect(app.call('documents.exportNative', { documentId, format: 'docx', targetPath: join(env.root, 'fuite.docx') })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    await expect(app.call('documents.saveNativeVersion', { documentId, baseVersion: 1, blocks: completed(v1) })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-
-    await app.call('access.selectAccount', { accountId: adminId });
-    expect((await app.call('documents.get', { documentId })).versions).toHaveLength(1);
-  });
-});

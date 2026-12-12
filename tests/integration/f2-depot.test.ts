@@ -220,11 +220,6 @@ describe('F2 — jamais d’écrasement, doublons, dépôts simultanés', () => 
 });
 
 describe('F2 — refus : rien n’est écrit', () => {
-  it('espace d’équipe', async () => {
-    kit = await depositKit();
-    kit.paul.app.requireSession().db.run("INSERT INTO access_settings (key, value) VALUES ('team', '1') ON CONFLICT (key) DO UPDATE SET value = '1'");
-    await refusedWithoutWriting(kit.deposit(), { reason: 'team_space', code: 'UNSUPPORTED' });
-  });
   it('projet inconnu, identifiant d’un autre espace', async () => {
     kit = await depositKit();
     const other = await call(kit.marie.app, 'projects.create', { name: 'Chez Marie', code: 'MAR', methodKey: 'builtin.simple' });

@@ -2,6 +2,7 @@
  * SONDAGES, tranche 4 — réponse par fichier (résultats attendus 17 et 18 de la fiche) : questionnaire exporté par l'organisateur,
  * réponse écrite par la personne **dans son propre espace**, import avec refus du second import du même fichier ; sondage
  * anonyme : export du questionnaire et import d'une réponse refusés.
+ * (Les essais du mode équipe — comptes, rôles, droits, postes, point — ont été retirés avec le mode équipe, D-313.)
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -11,15 +12,11 @@ import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { PosError } from '../../src/core/contracts/errors';
 import { fromTemplate } from '../../src/core/surveys';
 import { testEnv, type TestEnv } from '../helpers/backend';
-import { sync, world, type World } from '../fixtures/sondages/monde';
 
 let env: TestEnv | undefined;
-let w: World | undefined;
-afterEach(async () => {
+afterEach(() => {
   env?.cleanup();
   env = undefined;
-  await w?.close();
-  w = undefined;
 });
 
 const Q = fromTemplate('satisfaction');
@@ -148,32 +145,5 @@ describe('SONDAGES — sondage anonyme : aucune réponse par fichier (résultat 
     expect(i.message).toContain('anonyme');
     expect(fingerprint(organizer)).toBe(before);
     expect((await organizer.call('survey.get', { id: anonymous.id })).responses).toBe(0);
-  });
-});
-
-describe('SONDAGES — réponse importée, en équipe', () => {
-  it('l’import se journalise sous `survey.answer` : les autres postes reçoivent la réponse sans relire aucun fichier', async () => {
-    w = await world();
-    const project = await w.a.call('projects.create', { name: 'Projet partagé', methodKey: 'builtin.simple' });
-    await w.a.call('access.shareProject', { projectId: project.id, accountId: w.nina.id, level: 'write' });
-    const d = await w.a.call('survey.create', { projectId: project.id, mode: 'named', questionnaire: Q });
-    const s = await w.a.call('survey.open', { id: d.id, rev: d.rev });
-    const dir = join(w.env.root, 'echange');
-    mkdirSync(dir, { recursive: true });
-    const form = await w.a.call('survey.exportForm', { id: s.id, targetPath: join(dir, 'q') });
-    const reply = await w.a.call('survey.writeResponseFile', { form: await w.a.call('survey.readForm', { filePath: form.path }), respondentName: 'Ana', answers: ANSWERS, targetPath: join(dir, 'r') });
-    await w.a.call('survey.importResponse', { surveyId: s.id, filePath: reply.path });
-    const ops = w.a.requireSession().db.all<{ method: string; params: string; state: string }>(`SELECT method, params, state FROM sync_ops WHERE method LIKE 'survey.%' ORDER BY rowid`);
-    expect(ops.map((o) => o.method)).toEqual(['survey.create', 'survey.open', 'survey.answer']);
-    // L'opération journalisée ne porte aucun chemin du poste.
-    expect(ops[2]!.params).not.toContain(dir);
-    expect(JSON.stringify(ops)).not.toContain('importResponse');
-    await sync(w.a);
-    await sync(w.n);
-    const rows = (x: BackendApp) => JSON.stringify(x.requireSession().db.all(`SELECT * FROM survey_responses ORDER BY id`));
-    expect(rows(w.n)).toBe(rows(w.a));
-    expect(rows(w.p)).toBe(rows(w.a));
-    // Sur l'autre poste aussi, le même fichier est refusé.
-    await rejected(w.n.call('survey.importResponse', { surveyId: s.id, filePath: reply.path }), 'CONFLICT');
   });
 });

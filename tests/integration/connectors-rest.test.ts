@@ -768,7 +768,7 @@ describe('R-8 : identité, workflow, garde manuelle, secret', () => {
     const id = await createSource();
     await sync(id);
     rest().issues.push(...genericIssues(1, 9));
-    g.access.requireSession().db.run("INSERT INTO connector_links (connection_id, entry_key, item_id, row_key, base, sync_id) VALUES (?, '9', 'objet-retire', '9', '{}', 'essai')", id);
+    g.context.requireSession().db.run("INSERT INTO connector_links (connection_id, entry_key, item_id, row_key, base, sync_id) VALUES (?, '9', 'objet-retire', '9', '{}', 'essai')", id);
     const a = await analyse(id);
     expect(a.rows.find((r) => r.title === 'Ticket 9')?.status).toBe('signal');
     expect(a.rows.find((r) => r.title === 'Ticket 9')?.warnings.join(' ')).toMatch(/n’est plus sur ce poste/);
@@ -793,7 +793,7 @@ describe('R-8 : identité, workflow, garde manuelle, secret', () => {
     await expect(g.app.call('connectors.setPolicy', { id, rev: await rev(), policy: { mode: 'policy', toProject: true, toFile: false, createItems: true } })).rejects.toMatchObject({ code: 'VALIDATION', message: SOURCE_MANUAL });
     expect((await g.app.call('connectors.setPolicy', { id, rev: await rev(), policy: { mode: 'confirm' } })).policy).toEqual({ mode: 'confirm' });
     // Politique rangée directement en base (comme par une version qui l'aurait permise) : seule la garde de `run` refuse.
-    g.access.requireSession().db.run('UPDATE connector_connections SET policy = ? WHERE id = ?', JSON.stringify({ mode: 'policy', toProject: true, toFile: false, createItems: true, configuredBy: 'Essai', configuredById: 'compte-essai', configuredAt: '2026-10-20T10:00:00.000Z', scope: 'quelconque' }), id);
+    g.context.requireSession().db.run('UPDATE connector_connections SET policy = ? WHERE id = ?', JSON.stringify({ mode: 'policy', toProject: true, toFile: false, createItems: true, configuredBy: 'Essai', configuredById: 'compte-essai', configuredAt: '2026-10-20T10:00:00.000Z', scope: 'quelconque' }), id);
     const r = await g.app.call('connectors.run', { id });
     expect(r.applied).toBe(false);
     expect(r.reasons).toEqual([SOURCE_MANUAL]);

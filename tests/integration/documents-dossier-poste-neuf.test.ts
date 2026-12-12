@@ -1,23 +1,18 @@
 /**
  * P4C (UC-02, UC-27, UC-42 ; décision D-33) — « Dossier des documents » sur un poste neuf : la restauration d'une
- * sauvegarde et la jonction d'équipe prennent le dossier partagé de ce poste (`documentsFolderPath`) au lieu de
- * s'arrêter dans l'impasse de P4B. Backend réel ; le « poste neuf » est une autre application (autres réglages). La
- * jonction s'adresse à un faux point qui sert l'archive d'un espace dont les documents sont dans le dossier partagé.
+ * sauvegarde prend le dossier partagé de ce poste (`documentsFolderPath`) au lieu de s'arrêter dans l'impasse de P4B.
+ * Backend réel ; le « poste neuf » est une autre application (autres réglages). Les essais de jonction d'équipe ont été
+ * retirés avec le travail en équipe (D-313).
  */
 import { existsSync, mkdirSync } from 'node:fs';
-import { createServer, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import { SYNC_PROTOCOL_V2 } from '../../src/core/sync';
 import type { Binding } from '../../src/core/contracts/api/documents';
 import { NOTE_BINDINGS, NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { CORPUS_DIR } from '../fixtures/formats/corpus';
 import { testEnv, type TestEnv } from '../helpers/backend';
-import { readFileSync } from 'node:fs';
 
-const TOKEN = 'jeton-de-compte-0123456789-abcdefghij';
 let env: TestEnv;
 let app: BackendApp;
 let dir: string;
@@ -27,7 +22,6 @@ let templateId: string;
 let archive: string;
 let documentId: string;
 let workspaceId: string;
-let point: Server | null = null;
 
 const failure = async (p: Promise<unknown>) => {
   try {
@@ -60,12 +54,7 @@ beforeEach(async () => {
   await app.call('backup.create', { destination: archive });
   await app.call('workspace.close', {});
 });
-afterEach(async () => {
-  if (point) {
-    point.closeAllConnections?.();
-    await new Promise<void>((r) => point!.close(() => r()));
-    point = null;
-  }
+afterEach(() => {
   env.cleanup();
 });
 
@@ -110,55 +99,6 @@ describe('restauration sur un poste neuf', () => {
     await solo.call('workspace.close', {});
     const station = newStation();
     await station.call('backup.restore', { path: full, directory: join(env.root, 'restauree-solo'), documentsFolderPath: shared });
-    expect(station.settings.get().documentsFolders).toEqual({});
-  });
-});
-
-describe('jonction d’équipe sur un poste neuf', () => {
-  async function startPoint() {
-    point = createServer((req, res) => {
-      if (req.headers.authorization !== `Bearer ${TOKEN}`) {
-        res.writeHead(401).end();
-      } else if (req.url?.startsWith('/v1/health')) {
-        res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ protocol: SYNC_PROTOCOL_V2 }));
-      } else if (req.url?.startsWith('/v1/snapshot')) {
-        res.writeHead(200, { 'content-type': 'application/zip', 'x-pos-sync-seq': '0' }).end(readFileSync(archive));
-      } else {
-        res.writeHead(404).end();
-      }
-    });
-    await new Promise<void>((r) => point!.listen(0, '127.0.0.1', r));
-    return `http://127.0.0.1:${(point.address() as AddressInfo).port}`;
-  }
-  const params = (url: string, directory: string) => ({ url, profile: 'serveur-local' as const, token: TOKEN, directory });
-
-  it('sans dossier : refus qui nomme le réglage ; avec le dossier choisi : l’espace rejoint s’ouvre sur le dossier partagé', async () => {
-    const url = await startPoint();
-    const station = newStation();
-    const joined = join(env.root, 'rejoint');
-    const refused = await failure(station.call('sync.join', params(url, joined)));
-    expect(refused?.code).toBe('VALIDATION');
-    expect(refused?.details).toMatchObject({ setting: 'Dossier des documents' });
-    expect(existsSync(join(joined, 'workspace.json'))).toBe(false);
-
-    // L'inscription au faux point échoue ensuite (hors sujet ici) : l'espace rejoint est créé, ouvert et réglé.
-    const after = await failure(station.call('sync.join', { ...params(url, joined), documentsFolderPath: shared }));
-    expect(after?.message).toMatch(/L’espace rejoint a été créé et ouvert/);
-    expect(station.settings.get().documentsFolders).toEqual({ [workspaceId]: shared });
-    expect(station.currentSession?.info.id).toBe(workspaceId);
-    const v = (await station.call('documents.get', { documentId })).versions[0]!;
-    expect(v.absolutePath.startsWith(shared)).toBe(true);
-    expect(v.intact).toBe(true);
-  });
-
-  it('refuse un dossier inaccessible avant de rien télécharger ni fermer', async () => {
-    const url = await startPoint();
-    const station = newStation();
-    const joined = join(env.root, 'rejoint');
-    const refused = await failure(station.call('sync.join', { ...params(url, joined), documentsFolderPath: join(env.root, 'absent') }));
-    expect(refused?.code).toBe('VALIDATION');
-    expect(refused?.message).toMatch(/injoignable/);
-    expect(existsSync(joined)).toBe(false);
     expect(station.settings.get().documentsFolders).toEqual({});
   });
 });

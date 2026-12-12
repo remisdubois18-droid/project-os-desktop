@@ -7,7 +7,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { BUILTIN_METHODS } from '../../src/core/methods/builtin';
-import { launch, sandbox, sansCodeSurCePoste } from './app';
+import { launch, sandbox } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
 import { ongletProjet } from './helpers/onglets-projet';
 
@@ -180,57 +180,5 @@ test('méthode sans tableau : aucune section ; méthode à deux tableaux : deux 
   await expect(page.getByTestId('board-spread-block')).toHaveCount(2);
   await expect(page.getByRole('heading', { name: 'Répartition des cartes du tableau « Kanban »' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Répartition des cartes du tableau « Second tableau »' })).toBeVisible();
-  await app.close();
-});
-
-test('compte qui lit les cartes mais ni les colonnes, ni les étiquettes, ni l’archive : phrases à la place, aucun nom ni nombre venant de ce qu’il ne lit pas, aucune écriture', async () => {
-  test.setTimeout(300_000);
-  const { app, page } = await start('Droits repartition');
-  const projectId = await createBoard(page, 'Droits');
-  const a = await card(page, projectId, 'Rapport', { responsable: 'Marie' });
-  await card(page, projectId, 'Réunion', { responsable: 'Zoé' });
-  const archived = await card(page, projectId, 'Ancienne', { responsable: 'Marie' });
-  const lab = (await api<{ labels: { id: string; name: string }[] }>(page, 'label.create', { projectId, name: 'Confidentiel', color: 'rouge' })).labels.find((l) => l.name === 'Confidentiel')!.id;
-  await api(page, 'label.attach', { itemId: a, labelId: lab });
-  await api(page, 'board.createColumns', { projectId, viewKey: 'kanban', columns: [{ label: 'Colonne secrète', rank: 'a' }] });
-  await api(page, 'board.archiveCards', { projectId, viewKey: 'kanban', itemIds: [archived] });
-
-  const owner = (await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true })).currentAccount;
-  await sansCodeSurCePoste(page);
-  const lou = await api<{ id: string }>(page, 'access.createAccount', { name: 'Lou' });
-  const role = await api<{ id: string }>(page, 'access.createRole', {
-    name: 'Lecture des projets et des éléments',
-    permissions: [
-      { grant: { kind: 'group', group: 'projects', nature: 'read' }, scope: { kind: 'workspace' } },
-      { grant: { kind: 'capability', method: 'items.list' }, scope: { kind: 'workspace' } },
-      { grant: { kind: 'capability', method: 'items.get' }, scope: { kind: 'workspace' } },
-    ],
-  });
-  await api(page, 'access.assign', { accountId: lou.id, roleId: role.id, scope: { kind: 'project', projectId } });
-  const before = await history(page);
-
-  await page.locator('.sidebar-sub').getByRole('button', { name: 'Droits' }).click();
-  await ongletProjet(page, 'Tableau de bord', { exact: true });
-  await openSpread(page);
-  await expect.poll(() => lines(page, 'Par colonne')).toEqual(['Colonne secrète→2']);
-  await api(page, 'access.selectAccount', { accountId: lou.id });
-  await page.locator('.sidebar-sub').getByRole('button', { name: 'Droits' }).click();
-  await ongletProjet(page, 'Tableau de bord', { exact: true });
-  await openSpread(page);
-  const block = page.getByTestId('board-spread-block');
-  await expect(block).toContainText('Votre compte ne lit pas les colonnes du tableau.');
-  await expect(block).toContainText('Votre compte ne lit pas les étiquettes de ce projet.');
-  await expect(block).toContainText('Votre compte ne lit pas l’archive : les cartes archivées sont comptées.');
-  // Les cartes archivées sont comptées pour ce compte : Marie a 2 cartes (Rapport, Ancienne).
-  await expect.poll(() => lines(page, 'Par responsable')).toEqual(['Marie→2', 'Zoé→1']);
-  const text = await block.innerText();
-  for (const secret of ['Confidentiel', 'Colonne secrète', 'Par colonne', 'Par étiquette']) expect(text).not.toContain(secret);
-
-  await api(page, 'access.selectAccount', { accountId: owner.id });
-  const after = await history(page);
-  const denials = (h: { entityKind: string }[]) => h.filter((e) => e.entityKind === 'access_denial').length;
-  const content = (h: { entityKind: string }[]) => h.filter((e) => !e.entityKind.startsWith('access')).length;
-  expect(denials(after)).toBe(denials(before));
-  expect(content(after)).toBe(content(before));
   await app.close();
 });

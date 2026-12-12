@@ -48,6 +48,7 @@ const plural = (n: number, one: string, many: string): string => `${n} ${n > 1 ?
 /** Phrase finale : dit exactement ce qui est fait et ce qui ne l'est pas. */
 export function boardCopyOutcome(r: BoardCopyResult, name: string): string {
   const shown = cutName(r.project?.name ?? name, 60);
+  if (r.project === null && r.rolledBack && r.stopped) return 'La copie est arrêtée : rien n’a été créé.';
   if (r.project === null) return `Le tableau n’a pas été créé${r.failure ? ` : ${r.failure.message}` : '.'} Rien n’a été écrit.`;
   if (r.complete) {
     const parts = [plural(r.columnsDone, 'colonne', 'colonnes'), plural(r.labelsDone, 'étiquette', 'étiquettes'), plural(r.templatesDone, 'modèle de carte', 'modèles de carte')];

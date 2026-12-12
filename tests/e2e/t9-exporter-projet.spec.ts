@@ -91,28 +91,6 @@ test('depuis la page Partage : pour tout projet, avertissement avant le clic, fi
   await app.close();
 });
 
-test('espace d’équipe : ni entrée dans le menu du tableau, ni bouton dans la page Partage, la phrase le dit ; aucun refus au Journal', async () => {
-  test.setTimeout(300_000);
-  const s = sandbox();
-  const { app, page, projectId } = await setupFree(s, 'Equipe', 1, false);
-  await api(page, 'access.enableTeam', { confirm: true });
-  await page.reload();
-  await nav(page).getByRole('button', { name: 'Projets', exact: true }).click();
-  await page.getByRole('button', { name: /Equipe/ }).first().click();
-  await ongletProjet(page, 'Kanban', { exact: true });
-  const journal = await api<unknown[]>(page, 'history.list', { limit: 1000 });
-  await menu(page).click();
-  await expect(page.getByRole('menuitem', { name: 'Historique du projet' })).toBeVisible();
-  await expect(page.getByRole('menuitem', { name: 'Exporter le projet…' })).toHaveCount(0);
-  await page.keyboard.press('Escape');
-  await nav(page).getByRole('button', { name: 'Partage de projets', exact: true }).click();
-  await expect(page.getByTestId('export-project-team')).toContainText('Dans un espace d’équipe, un projet ne s’exporte pas dans un fichier');
-  await expect(page.getByTestId('export-project-submit')).toHaveCount(0);
-  expect((await api<unknown[]>(page, 'history.list', { limit: 1000 })).length).toBe(journal.length);
-  expect(projectId).toBeTruthy();
-  await app.close();
-});
-
 test('projet prêté : l’entrée du menu n’est pas offerte et la page Partage dit pourquoi', async () => {
   test.setTimeout(300_000);
   const s = sandbox();

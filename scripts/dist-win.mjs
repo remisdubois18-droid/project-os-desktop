@@ -12,7 +12,7 @@
 // n'est jamais annoncé comme réussi (« ne pas diffuser »).
 import { spawnSync } from 'node:child_process';
 import { readFileSync, rmSync } from 'node:fs';
-import { isEntryPoint } from './check-package.mjs';
+import { isEntryPoint, isRecetteBuild } from './check-package.mjs';
 import { DISTRIBUTED_VERSIONS } from './distributed-versions.mjs';
 
 export const UNPACKED = 'release/win-unpacked';
@@ -114,6 +114,9 @@ export function distWin({ run, probe, rm, readFile, error, platform, env: baseEn
   const env = { ...baseEnv };
   let cmd = 'npx';
   let args = ['electron-builder', '--win', 'nsis', '--publish', 'never'];
+  // Paquet de recette (SEC-02, `POS_DIST_RECETTE=1`, jamais diffusé) : débogueur de Node gardé pour Playwright
+  // (parcours sur l'application installée) ; RunAsNode reste coupé. L'inspection attend alors ce seul écart.
+  if (isRecetteBuild(env)) args.push('-c.electronFuses.enableNodeCliInspectArguments=true');
   if (platform !== 'win32') {
     let wine;
     try {

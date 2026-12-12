@@ -1,6 +1,6 @@
 /**
- * Configuration d'EXEMPLE du module Risques, non validée : elle n'est dans aucune méthode fournie (registre R-06) et
- * s'applique seulement sur demande explicite (Studio : « Partir de l'exemple recommandé »). Échelles à quatre niveaux,
+ * Configuration d'EXEMPLE du module Risques. Recopiée en littéral dans la Méthode simple 1.7.0 et la Méthode par phases 1.5.0
+ * (audit du 2026-12-11, FUN-01, accord du propriétaire) ; s'applique aussi sur demande (Studio : « Partir de l'exemple recommandé »). Échelles à quatre niveaux,
  * criticité = probabilité × impact, seuils de niveau indicatifs, tous modifiables. Aucune règle propre à une
  * organisation n'est codée ici.
  */

@@ -35,7 +35,8 @@ async function checkProject(page: Page, today: string) {
   await expect(card).not.toContainText('ne définit pas de jalons');
   // Frise : un point nommé « jalon le … » ; l'action reste une barre.
   await ongletProjet(page, 'Planning', { exact: true });
-  const point = page.getByRole('button', { name: `J-1 Mise en service, jalon le ${longDate(today)}`, exact: true });
+  // Un jour non travaillé (essai lancé un samedi ou un dimanche) ajoute « , jour non travaillé » au nom (jalon-ferme, D-310).
+  const point = page.getByRole('button', { name: new RegExp(`^J-1 Mise en service, jalon le ${longDate(today)}(, jour non travaillé)?$`) });
   await expect(point).toBeVisible();
   await expect(point).toHaveClass(/is-milestone/);
   await expect(page.locator('.timeline-row[data-item-ref="A-1"] .timeline-bar')).not.toHaveClass(/is-milestone/);

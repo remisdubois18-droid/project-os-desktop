@@ -2,13 +2,12 @@
  * AP-FIN-C (UC-41, UC-31 ; D-255, décision Q1 (a) de la coordination, D-267) — trace d'une extraction « Réunion — actions »
  * sans texte écrit par le modèle.
  *
- * La trace d'un envoi (`provider_runs.warnings`, rendue par `providers.runs` à d'autres comptes) ne garde que des
- * **formes codées** (rang, code, nombres) : ni titre, ni échéance, ni responsable, ni citation, ni étiquette tirés de la
- * réponse de l'assistant. Le texte complet reste dans la réponse de l'appel, au seul appelant. Branche « mode équipe »
- * (`recordingGuard.defer`, brouillons) comprise (C1) ; tout avertissement sans forme codée devient un code générique (C2).
+ * La trace d'un envoi (`provider_runs.warnings`, rendue par `providers.runs`) ne garde que des **formes codées** (rang,
+ * code, nombres) : ni titre, ni échéance, ni responsable, ni citation, ni étiquette tirés de la réponse de l'assistant. Le
+ * texte complet reste dans la réponse de l'appel, au seul appelant. Tout avertissement sans forme codée devient un code
+ * générique (C2). (La branche « mode équipe » a été retirée avec le mode équipe, D-313.)
  * Seules les nouvelles traces changent (M1) : aucune ligne déjà écrite n'est touchée par cette tranche.
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -108,41 +107,6 @@ describe('AP-FIN-C : trace de « Réunion — actions » sans texte du modèle',
     await app.call('workspace.open', { directory: join(env.workspacesDir, 'ws') });
     expect((await app.call('providers.runs', { projectId })).find((x) => x.id === r.run.id)!.warnings).toEqual(CODED);
     expect(runsWith(app, WITNESSES)).toEqual([]);
-  });
-
-  it('mode équipe (brouillons, `recordingGuard.defer`) : témoins absents de provider_runs, présents dans la réponse de l’appel (C1)', async () => {
-    const { app, projectId } = await workspace();
-    // Réunion, information, accord d'enregistrement, audio importé, transcription, assistant activé.
-    const meetingId = (await app.call('meetings.schedule', { projectId, title: 'Comité', date: '2026-10-01' })).meeting.id;
-    mkdirSync(join(env.root, 'sources'), { recursive: true });
-    const audio = join(env.root, 'sources', 'comite.wav');
-    writeFileSync(audio, Buffer.concat([Buffer.from('RIFF....WAVEfmt '), Buffer.alloc(4096, 7)]));
-    await app.call('recordings.setNotice', { notice: { purpose: 'Compte rendu', controller: 'Direction', recipients: 'Comité', contact: 'projet@exemple.invalid', other: '' } });
-    await app.call('recordings.recordConsent', { meetingId, decision: 'granted', participantsInformed: true });
-    const rec = await app.call('recordings.importAudio', { meetingId, sourcePath: audio });
-    const engine = await provider(app, 'transcription-external');
-    const pv = await app.call('recordings.previewSend', { recordingId: rec.id, configId: engine.id });
-    const t = await app.call('recordings.transcribe', { recordingId: rec.id, configId: engine.id, fingerprint: pv.fingerprint, consent: true });
-    const config = await provider(app, 'openai');
-    await app.call('access.enableTeam', { confirm: true });
-    const input = { transcriptId: t.id, configId: config.id, targetTypeKey: 'action' };
-    const ex = await app.call('recordings.previewExtraction', input);
-    const r = await app.call('recordings.extractActions', { ...input, fingerprint: ex.assistant.fingerprint });
-    expect(r.run.outcome).toBe('drafted');
-    expect(r.drafts.map((d) => d.title)).toEqual([TITLE, 'Second titre témoin']);
-    const TEAM = 'Mode équipe : les propositions ne sont pas créées ici — à publier dans l’équipe depuis la transcription.';
-    // Réponse de l'appel : texte complet (inchangé), puis la mention fixe du mode équipe.
-    expect(r.run.warnings).toEqual([
-      `« ${TITLE} » : échéance « ${DUE} » non reprise (date AAAA-MM-JJ attendue).`,
-      `« ${TITLE} » : citation non retrouvée mot pour mot dans la partie envoyée, retirée ; vérifiez la justification avant de valider.`,
-      '« Second titre témoin » : citation absente ; vérifiez la justification avant de valider.',
-      'Élément 3 ignoré : aucun titre.',
-      TEAM,
-    ]);
-    expect(runsWith(app, WITNESSES)).toEqual([]);
-    expect(runEventsWith(app, WITNESSES)).toEqual([]);
-    const kept = (await app.call('providers.runs', { projectId })).find((x) => x.id === r.run.id)!;
-    expect(kept.warnings).toEqual([...CODED, TEAM]);
   });
 
   it('texte en plusieurs parties : nombre de parties et doublons gardés en nombres, partie citée, aucun titre (C2, C4)', async () => {

@@ -160,15 +160,22 @@ export function inspectUnpacked(dir, prints) {
 }
 
 /**
- * Fusibles Electron attendus dans l'exécutable du paquet (décision 3B du 2026-10-15, `electron-builder.yml`) :
- * [nom, position dans le fil V1, état]. « 1 » : actif, « 0 » : coupé. Les autres fusibles ne sont pas contrôlés.
+ * Fusibles Electron attendus dans l'exécutable du paquet (décision 3B du 2026-10-15, audit SEC-02 du 2026-12-11,
+ * `electron-builder.yml`) : [nom, position dans le fil V1, état]. « 1 » : actif, « 0 » : coupé. Les autres fusibles ne
+ * sont pas contrôlés. Paquet de recette (`POS_DIST_RECETTE=1`, jamais diffusé) : seul EnableNodeCliInspectArguments y
+ * reste actif, pour que Playwright puisse lancer l'application installée.
  */
 export const EXPECTED_FUSES = Object.freeze([
-  ['RunAsNode', 0, '1'],
+  ['RunAsNode', 0, '0'],
   ['EnableNodeOptionsEnvironmentVariable', 2, '0'],
-  ['EnableNodeCliInspectArguments', 3, '1'],
+  ['EnableNodeCliInspectArguments', 3, '0'],
+  ['EnableEmbeddedAsarIntegrityValidation', 4, '1'],
   ['OnlyLoadAppFromAsar', 5, '1'],
 ]);
+/** Fusibles attendus d'un paquet de recette : ceux du paquet diffusé, débogueur de Node actif en plus. */
+export const RECETTE_FUSES = Object.freeze(EXPECTED_FUSES.map(([name, index, state]) => [name, index, name === 'EnableNodeCliInspectArguments' ? '1' : state]));
+/** Vrai si la construction en cours est un paquet de recette (variable `POS_DIST_RECETTE=1`). */
+export const isRecetteBuild = (env = process.env) => env.POS_DIST_RECETTE === '1';
 const FUSE_SENTINEL = Buffer.from('dL7pKGdnNz796PbbjQWNKmHXBZaB9tsX', 'latin1');
 
 /**
@@ -176,7 +183,7 @@ const FUSE_SENTINEL = Buffer.from('dL7pKGdnNz796PbbjQWNKmHXBZaB9tsX', 'latin1');
  * compare à `EXPECTED_FUSES`. `required` (dossier `*-unpacked` réel) : exécutable ou fil absents refusent le paquet ;
  * sinon (dossier d'essai) un exécutable sans fil n'est pas contrôlé.
  */
-export function inspectFuses(dir, required = false) {
+export function inspectFuses(dir, required = false, expected = isRecetteBuild() ? RECETTE_FUSES : EXPECTED_FUSES) {
   const win = readdirSync(dir).some((n) => n.toLowerCase().endsWith('.exe'));
   const exe = (win ? ['Project OS.exe'] : ['project-os-desktop', 'project-os', 'Project OS']).map((n) => join(dir, n)).find((p) => existsSync(p));
   if (!exe) return required ? ['Fusibles : exécutable de l’application introuvable dans le paquet.'] : [];
@@ -187,9 +194,9 @@ export function inspectFuses(dir, required = false) {
   if (bytes[wire] !== 1) return [`Fusibles : version de fil ${bytes[wire]} inconnue (1 attendue).`];
   const length = bytes[wire + 1];
   const problems = [];
-  for (const [name, index, expected] of EXPECTED_FUSES) {
+  for (const [name, index, state] of expected) {
     const actual = index < length ? String.fromCharCode(bytes[wire + 2 + index]) : 'absent';
-    if (actual !== expected) problems.push(`Fusibles : ${name} vaut « ${actual} », « ${expected} » attendu (electron-builder.yml, electronFuses).`);
+    if (actual !== state) problems.push(`Fusibles : ${name} vaut « ${actual} », « ${state} » attendu (electron-builder.yml, electronFuses).`);
   }
   return problems;
 }
