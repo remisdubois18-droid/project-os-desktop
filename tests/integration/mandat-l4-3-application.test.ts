@@ -48,15 +48,10 @@ const denials = (a: BackendApp) => db(a).get<{ n: number }>("SELECT COUNT(*) AS 
 /** Valeurs des éléments et parts d'affectation (sans les révisions : une annulation remet les valeurs, pas le numéro de révision). */
 const values = (a: BackendApp) => JSON.stringify([db(a).all('SELECT id, fields FROM items ORDER BY id'), db(a).all('SELECT item_id, person_id, percent FROM resources_assignments ORDER BY item_id, person_id')]);
 const callOf = (a: BackendApp): ScenarioCall => ((method: string, params: unknown) => a.call(method as never, params as never)) as unknown as ScenarioCall;
-/** Droit lu sans trace, comme `decisionFor` de l'écran : hors équipe « yes » ; en équipe, la décision de l'aperçu des droits du compte. */
+/** Droit lu sans trace, comme `decisionFor` de l'écran : en mode individuel (seul mode, D-313), « yes ». */
 const decideOf =
-  (a: BackendApp): ScenarioDecide =>
-  async (method, projectId) => {
-    const status = await a.call('access.status');
-    if (!status.team) return { permission: 'yes' };
-    const d = (await a.call('access.myPermissions', { projectId })).capabilities.find((c) => c.method === method)?.decision;
-    return { permission: d === 'always' || d === 'granted' ? 'yes' : d === 'partial' ? 'partial' : 'no' };
-  };
+  (_a: BackendApp): ScenarioDecide =>
+  async () => ({ permission: 'yes' });
 
 async function seeded() {
   env = testEnv();
@@ -208,74 +203,3 @@ const read: AccessPermission = { grant: { kind: 'nature', nature: 'read' }, scop
 const object = (objectId: string): AccessPermission => ({ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'object', objectId } });
 const capability = (method: string, scope: AccessPermission['scope']): AccessPermission => ({ grant: { kind: 'capability', method }, scope });
 
-describe('mandat-l4-3 — accès limité (équipe simulée)', () => {
-  async function team(a: BackendApp) {
-    const olga = (await a.call('access.enableTeam', { confirm: true, accountName: 'Olga Martin' })).currentAccount!;
-    const member = async (name: string, permissions: AccessPermission[]) => {
-      await a.call('access.selectAccount', { accountId: olga.id });
-      const acc = await a.call('access.createAccount', { name });
-      const role = await a.call('access.createRole', { name: `Rôle de ${name}`, permissions });
-      await a.call('access.assign', { accountId: acc.id, roleId: role.id, scope: WS });
-      return acc;
-    };
-    const as = (id: string) => a.call('access.selectAccount', { accountId: id });
-    return { olga, member, as };
-  }
-  const scenarioA = (s: Awaited<ReturnType<typeof seeded>>) => ask([{ kind: 'catchUp', itemId: s.ancien.id, periods: 1 }, { kind: 'postpone', itemId: s.baies.id, workdays: 5 }]);
-
-  it('Olga (administratrice) applique le scénario A sur les deux projets', async () => {
-    const s = await seeded();
-    await team(s.a);
-    const r = await applyScenario(callOf(s.a), decideOf(s.a), await shown(s.a, scenarioA(s)));
-    expect(r.ok, r.text).toBe(true);
-    expect(await fieldsOf(s.a, s.ancien.id)).toMatchObject({ echeance: '2026-12-11' });
-    expect(await fieldsOf(s.a, s.baies.id)).toMatchObject({ echeance: '2026-12-18' });
-  }, 60_000);
-
-  it('Lou (modifie Jaurès seulement) : refus avant toute écriture, « École Ferry » nommé, aucun refus inscrit au Journal ; garde contournée : Jaurès défait', async () => {
-    const s = await seeded();
-    const t = await team(s.a);
-    const lou = await t.member('Lou Partiel', [read, capability('items.update', { kind: 'project', projectId: s.jaures.id })]);
-    await t.as(lou.id);
-    const a1 = await shown(s.a, scenarioA(s));
-    expect(a1.shown.writes.map((w) => w.projectName)).toEqual(['École Jaurès', 'École Ferry', 'École Ferry']);
-    const before = values(s.a);
-    const refusals = denials(s.a);
-    const r = await applyScenario(callOf(s.a), decideOf(s.a), a1);
-    expect(r).toMatchObject({ ok: false, text: projectRefused('École Ferry', WHY_ITEMS) });
-    expect(values(s.a)).toBe(before);
-    expect(denials(s.a)).toBe(refusals);
-    // Garde de l'écran contournée (droit dit « yes » partout) : Jaurès est écrit, Ferry refusé par le serveur, Jaurès défait.
-    const bypass = await applyScenario(callOf(s.a), async () => ({ permission: 'yes' }), a1);
-    expect(bypass.ok).toBe(false);
-    expect(bypass.text).toContain(`Arrêt sur ${s.baies.ref} (École Ferry)`);
-    expect(bypass.text).toContain(`Remis comme avant : ${s.ancien.ref} (École Jaurès)`);
-    expect(values(s.a)).toBe(before);
-  }, 60_000);
-
-  it('compte qui modifie les éléments mais sans `resources.assign` : le renfort est refusé avant toute écriture', async () => {
-    const s = await seeded();
-    const t = await team(s.a);
-    const max = await t.member('Max Sansparts', [read, capability('items.update', WS)]);
-    await t.as(max.id);
-    const a1 = await shown(s.a, ask([{ kind: 'postpone', itemId: s.cablage.id, workdays: 1 }, { kind: 'reassign', itemId: s.baies.id, to: 'Paul', percent: 50 }]));
-    const before = values(s.a);
-    const r = await applyScenario(callOf(s.a), decideOf(s.a), a1);
-    expect(r).toMatchObject({ ok: false, text: projectRefused('École Ferry', WHY_ASSIGN) });
-    expect(values(s.a)).toBe(before);
-  }, 60_000);
-
-  it('lecteur partiel (ne lit que « Câblage ») : aucune simulation reçue par l’appel, donc rien à appliquer', async () => {
-    const s = await seeded();
-    const t = await team(s.a);
-    const full = await shown(s.a, ask([{ kind: 'postpone', itemId: s.cablage.id, workdays: 1 }]));
-    const basile = await t.member('Basile Partiel', [{ grant: { kind: 'group', group: 'projects', nature: 'read' }, scope: WS }, { grant: { kind: 'group', group: 'finance', nature: 'read' }, scope: WS }, { grant: { kind: 'group', group: 'portfolio', nature: 'read' }, scope: WS }, object(s.cablage.id), capability('items.update', WS)]);
-    await t.as(basile.id);
-    const w = await s.a.call('portfolio.workload', { period: 'week', scenario: full.scenario });
-    expect(w.scenario).toBeUndefined();
-    const before = values(s.a);
-    const r = await applyScenario(callOf(s.a), decideOf(s.a), full);
-    expect(r).toMatchObject({ ok: false, text: NOT_RENDERED });
-    expect(values(s.a)).toBe(before);
-  }, 60_000);
-});

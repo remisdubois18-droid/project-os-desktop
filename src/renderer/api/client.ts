@@ -123,114 +123,36 @@ function askLent(refusal: LentRefusal, trigger: HTMLElement | null): Promise<boo
 const isVaultLocked = (code: ErrorCode, details: unknown): boolean =>
   code === 'VALIDATION' && (details as { vaultLocked?: unknown } | undefined)?.vaultLocked === true;
 
-/**
- * Compte sous lequel l'interface a lu ses droits (U-16 (a)) : appris de chaque réponse de `access.status`, envoyé avec
- * chaque appel hors des paramètres. `undefined` : mode individuel ou statut pas encore lu, aucun contrôle ; `null` :
- * mode équipe sans compte choisi. Un refus `CONFLICT` `account_changed` du backend demande de recharger l'écran.
- */
-let expectedAccountId: string | null | undefined;
-/**
- * Génération du compte appris : avancée à chaque changement connu du client (notification, choix, refus
- * `account_changed`). Une réponse d'`access.status` envoyée sous une génération antérieure n'est jamais apprise : elle
- * peut décrire le compte d'avant le changement.
- */
-let accountGeneration = 0;
-
-/** Réservé aux tests et à la sortie d'un espace : oublie le compte appris. */
-export function resetExpectedAccount(): void {
-  expectedAccountId = undefined;
-  accountGeneration++;
-}
-
-/** Actions de l'historique qui changent le compte de ce poste ou le mode équipe : le compte appris est oublié. */
-const ACCOUNT_CHANGING_ACTIONS = new Set(['access.account_selected', 'access.account_left', 'access.team_enabled', 'access.team_disabled']);
-const observedNotices = new WeakSet<object>();
-
-/**
- * Notification de changement reçue (avant tout écran, voir `onAppEvent`) : le backend émet la notification d'un choix
- * de compte **avant** la réponse de l'appel. Les écrans relisent aussitôt leurs données ; sans cette suspension, ils le
- * feraient sous l'ancien compte appris et la garde les refuserait (`account_changed`). Le compte courant modifié
- * (désactivé, supprimé) suspend aussi le contrôle : il sera réappris de la prochaine lecture du statut.
- */
-function observeChanges(notices: AppEventMap['data.changed']): void {
-  if (observedNotices.has(notices)) return;
-  observedNotices.add(notices);
-  if (notices.some((n) => ACCOUNT_CHANGING_ACTIONS.has(n.action) || (n.entityKind === 'access_account' && n.entityId === expectedAccountId))) {
-    resetExpectedAccount();
-  }
-}
-
-/** Écouteurs locaux de `data.changed` : relancés une fois après un refus `account_changed` (voir `call`). */
-const changeListeners = new Set<(payload: AppEventMap['data.changed']) => void>();
-
-/**
- * Refus `account_changed` : l'appel est parti sous un compte qui n'est plus celui du poste. Le compte appris est oublié
- * et les écrans relisent leurs données une fois (relecture du statut comprise) — l'erreur de l'appel refusé est rendue
- * telle quelle, jamais rejouée sous l'autre compte.
- */
-function onAccountChanged(): void {
-  // Déjà oublié (notification reçue, ou premier refus de la rafale) : la relecture est déjà demandée.
-  if (expectedAccountId === undefined) return;
-  resetExpectedAccount();
-  const notices = [{ entityKind: 'access_account', entityId: '', projectId: null, action: 'access.account_changed' }] as AppEventMap['data.changed'];
-  observedNotices.add(notices);
-  setTimeout(() => {
-    for (const listener of [...changeListeners]) listener(notices);
-  }, 0);
-}
-
-export function isAccountChanged(e: unknown): boolean {
-  return e instanceof ApiError && e.code === 'CONFLICT' && (e.details as { reason?: unknown } | undefined)?.reason === 'account_changed';
-}
 
 export async function call<M extends ApiMethod>(method: M, ...args: Args<M>): Promise<ApiResult<M>> {
   return callOnce(method, args, true);
 }
 
 /**
- * Compte sous lequel un droit a été décidé (D-116) : celui que `access.status` a rendu dans la lecture du droit
- * (`accountOfStatus`). `undefined` : mode individuel ou statut non lu — l'appel suit alors le compte appris du client.
+ * Compte sous lequel un droit a été décidé : toujours `undefined` en V1 (sans comptes ni droits, audit du 2026-12-11,
+ * D-312). Gardé pour les écrans qui passent encore par `callFor`.
  */
 export type AccountPin = string | null | undefined;
 
-/** Compte d'une réponse de `access.status` : `undefined` hors équipe, `null` sans compte choisi. */
-export function accountOfStatus(status: { team?: unknown; currentAccount?: { id?: unknown } | null }): AccountPin {
-  return status.team === true ? (typeof status.currentAccount?.id === 'string' ? status.currentAccount.id : null) : undefined;
+/** Appel sous le compte d'une décision de droit : un appel ordinaire en V1 (D-312). */
+export async function callFor<M extends ApiMethod>(_account: AccountPin, method: M, ...args: Args<M>): Promise<ApiResult<M>> {
+  return callOnce(method, args, true);
 }
 
-/**
- * Appel **épinglé** au compte de la décision de droit (D-116) : `account` est envoyé comme compte attendu, pas la valeur
- * globale du moment (qu'un autre écran peut avoir apprise sous un nouveau compte). Si le compte du poste a changé depuis,
- * la garde du noyau refuse l'appel sans rien lire ni écrire et sans inscription au Journal (`account_changed`).
- */
-export async function callFor<M extends ApiMethod>(account: AccountPin, method: M, ...args: Args<M>): Promise<ApiResult<M>> {
-  return callOnce(method, args, true, account);
-}
-
-async function callOnce<M extends ApiMethod>(method: M, args: Args<M>, mayAskLent: boolean, pin?: AccountPin): Promise<ApiResult<M>> {
-  const generation = accountGeneration;
-  const expected = pin !== undefined ? pin : expectedAccountId;
+async function callOnce<M extends ApiMethod>(method: M, args: Args<M>, mayAskLent: boolean): Promise<ApiResult<M>> {
   const trigger = typeof document !== 'undefined' && document.activeElement instanceof HTMLElement ? document.activeElement : null;
-  const r = await bridge().invoke(method, args[0], expected === undefined ? undefined : { expectedAccountId: expected });
-  if (r.ok && (method === 'access.status' || method === 'access.selectAccount' || method === 'access.leaveAccount' || method === 'access.claimAccount' || method === 'access.recoverAdministrator')) {
-    // Le choix, l'abandon, la prise et la reprise (clé de récupération) d'un compte rendent le statut d'après le geste : appris comme une lecture du statut.
-    if (method !== 'access.status') accountGeneration++;
-    else if (generation !== accountGeneration) return r.data as ApiResult<M>; // statut d'avant un changement connu
-    const status = r.data as { team?: unknown; currentAccount?: { id?: unknown } | null };
-    expectedAccountId = accountOfStatus(status);
-  }
+  const r = await bridge().invoke(method, args[0]);
   if (!r.ok) {
-    if (isAccountChanged(new ApiError(r.error.code, r.error.message, r.error.details))) onAccountChanged();
     // Jamais pour les méthodes du coffre elles-mêmes (vault.unlock échouant ne doit pas se relancer).
     if (isVaultLocked(r.error.code, r.error.details) && vaultUnlockHandler && !method.startsWith('vault.')) {
-      if (await vaultUnlockHandler()) return callOnce(method, args, true, pin);
+      if (await vaultUnlockHandler()) return callOnce(method, args, true);
     }
     // Projet donné (F3B) : jamais pour une méthode du relais, jamais en rejeu (pas de boucle), jamais sans fenêtre installée.
     const lent = mayAskLent && lentConfirmHandler && !method.startsWith('projectfile.') ? lentRefusalOf(r.error.code, r.error.details) : null;
     if (lent) {
       if (await askLent(lent, trigger)) {
-        const confirmed = await bridge().invoke('projectfile.confirmLentWrite', { projectId: lent.projectId, token: lent.token }, expected === undefined ? undefined : { expectedAccountId: expected });
-        if (confirmed.ok) return callOnce(method, args, false, pin);
+        const confirmed = await bridge().invoke('projectfile.confirmLentWrite', { projectId: lent.projectId, token: lent.token });
+        if (confirmed.ok) return callOnce(method, args, false);
         throw new ApiError(confirmed.error.code, confirmed.error.message, confirmed.error.details);
       }
       throw new ApiError('FORBIDDEN', LENT_DECLINED_MESSAGE, { reason: 'lent_declined' });
@@ -242,19 +164,7 @@ async function callOnce<M extends ApiMethod>(method: M, args: Args<M>, mayAskLen
 
 export function onAppEvent<E extends AppEventName>(event: E, listener: (payload: AppEventMap[E]) => void): () => void {
   if (!window.projectOs) return () => undefined;
-  if (event !== 'data.changed') return window.projectOs.on(event, listener);
-  // `data.changed` : le client observe d'abord les notices (compte changé), avant l'écran qui s'abonne.
-  const wrapped = ((payload: AppEventMap['data.changed']) => {
-    observeChanges(payload);
-    (listener as (p: AppEventMap['data.changed']) => void)(payload);
-  }) as (payload: AppEventMap[E]) => void;
-  const local = listener as (p: AppEventMap['data.changed']) => void;
-  changeListeners.add(local);
-  const off = window.projectOs.on(event, wrapped);
-  return () => {
-    changeListeners.delete(local);
-    off();
-  };
+  return window.projectOs.on(event, listener);
 }
 
 export function platform(): string {

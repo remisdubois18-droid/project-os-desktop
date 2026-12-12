@@ -122,7 +122,7 @@ describe('état du fichier d’une pièce jointe, par ligne (REP-20261009-2130)'
     const html = render([att('a5', 'note.txt', 'modified', { restorable: true })]);
     expect(html).toContain('data-file-state="modified"');
     expect(html).toContain('Modifié sur ce poste');
-    expect(html).toContain('Le fichier a été modifié depuis son ajout ; les autres postes gardent la version jointe.');
+    expect(html).toContain('Le fichier a été modifié depuis son ajout ; Project OS garde la version jointe.');
     expect(html).not.toContain('aria-disabled');
     expect(html).not.toContain('Rétablir le fichier');
   });

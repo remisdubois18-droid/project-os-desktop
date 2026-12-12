@@ -4,7 +4,7 @@
  * un écran ; aucun contrôle de droit (seul son consommateur filtre). Contre le vrai serveur, sans aucun faux lecteur.
  *   - `rates` : taux d'aujourd'hui, personnes résolues par BAO-5 (absorbée → gardée ; retirée : absente) ;
  *   - `resolvePerson` : personne de la liste d'aujourd'hui → elle-même, sinon `null` (règle D4 : jamais par l'empreinte) ;
- *   - aucun refus inscrit, aucun événement ; même vue sur le poste seul et en équipe, quel que soit le compte ; erreur → `null`.
+ *   - aucun refus inscrit, aucun événement ; erreur → `null`. V1 individuelle (D-313) : le cas en équipe est retiré.
  * Attendus écrits en dur.
  */
 import { join } from 'node:path';
@@ -81,29 +81,17 @@ describe('BAO-5 S1-D1 : lecteur interne des taux', () => {
     expect(v.resolvePerson(hugo)).toBeNull();
   }, 120_000);
 
-  it('aucun refus inscrit et aucun événement de plus, même lu sous un compte sans aucun droit des taux ; poste seul et équipe : la même vue', async () => {
+  it('aucun refus inscrit et aucun événement de plus : le lecteur interne ne décide rien, rien n’est écrit (poste seul)', async () => {
     const w = await solo();
     await w.setRate('Paul', 500);
     await w.setRate('Claire', 410.5);
-    const alone = w.rates(w.reader().stored());
-    expect(alone).toEqual([[w.person('Claire'), 410.5, '€', 'j'], [w.person('Paul'), 500, '€', 'j']].sort());
-    const admin = (await w.a.call('access.enableTeam', { confirm: true, accountName: 'Marc Petit' })).currentAccount!;
-    const acc = await w.a.call('access.createAccount', { name: 'Sam Lecteur' });
-    const role = await w.a.call('access.createRole', { name: 'Observation', fromPreset: 'observateur' });
-    await w.a.call('access.assign', { accountId: acc.id, roleId: role.id, scope: { kind: 'project', projectId: w.alpha } });
-    await w.a.call('access.selectAccount', { accountId: acc.id });
-    // Le compte ne lit pas les taux par l'API…
-    expect((await w.a.call('resources.project', { projectId: w.alpha })).rates).toBeNull();
     const events = w.count('1 = 1');
     const denials = w.count("entity_kind = 'access_denial'");
-    // … le lecteur interne, lui, ne décide rien : même vue, rien d'écrit.
     const v = w.reader().stored()!;
-    expect(w.rates(v)).toEqual(alone);
+    expect(w.rates(v)).toEqual([[w.person('Claire'), 410.5, '€', 'j'], [w.person('Paul'), 500, '€', 'j']].sort());
     expect(v.resolvePerson(w.person('Paul'))).toBe(w.person('Paul'));
     expect(w.count('1 = 1')).toBe(events);
     expect(w.count("entity_kind = 'access_denial'")).toBe(denials);
-    await w.a.call('access.selectAccount', { accountId: admin.id });
-    expect(w.rates(w.reader().stored())).toEqual(alone);
   }, 120_000);
 
   it('erreur de lecture : `null`, jamais une erreur', async () => {

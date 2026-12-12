@@ -14,7 +14,6 @@ import { Badge, Button, EmptyState, Modal } from '../../components/ui';
 import type { ProjectContext } from '../types';
 import { COPY_EMPTY_DETAIL, COPY_EMPTY_TITLE, COPY_HISTORY_NOTE, copyScopeCount, methodBadgeLabel, neutralDateTime } from './copy-text';
 import { describeItemEvent } from './history-text';
-import { RemoteHistory } from './remote-history';
 import { StateBadge } from './StateBadge';
 
 export { COPY_EMPTY_DETAIL, COPY_EMPTY_TITLE, COPY_HISTORY_NOTE, copyScopeCount, isCopy, methodBadgeLabel, neutralDateTime } from './copy-text';
@@ -219,7 +218,6 @@ export function CopyItemView({ item, method, projectId, onClose }: { item: Item;
                 </li>
               ))}
             </ol>
-            <RemoteHistory projectId={projectId} entityId={item.id} method={method} byId={byId} />
           </section>
         </aside>
       </div>

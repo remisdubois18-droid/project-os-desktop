@@ -22,7 +22,6 @@ type Data = {
   loadReviewCalendar(projectId: string, today: string): Promise<{ calOf: (w: string | null) => unknown; originOf: (w: string | null) => string } | null>;
 };
 let data: Data;
-let resetExpectedAccount: () => void;
 let current: BackendApp | null = null;
 const sent: string[] = [];
 (globalThis as unknown as { window: { projectOs: ProjectOsBridge } }).window = {
@@ -42,14 +41,10 @@ const REVIEW = { typeKey: 'risque', nextReviewField: 'prochaine_revue', lastRevi
 describe('« Marquer revu »', () => {
   let env: TestEnv;
   let app: BackendApp;
-  let ownerId: string;
-  let observerId: string;
   let projectId: string;
   let def: MethodDefinition;
-  const denials = () => app.requireSession().db.all<{ seq: number }>(`SELECT seq FROM events WHERE action = 'access.denied'`).length;
 
   beforeAll(async () => {
-    ({ resetExpectedAccount } = (await import(RUNTIME.client)) as { resetExpectedAccount: () => void });
     data = (await import(RUNTIME.data)) as unknown as Data;
     env = testEnv();
     app = env.makeApp();
@@ -60,10 +55,6 @@ describe('« Marquer revu »', () => {
     await app.call('methods.updateDraft', { key: draft.key, version: draft.version, definition: def });
     await app.call('methods.publish', { key: draft.key, version: draft.version });
     projectId = (await app.call('projects.create', { name: 'Projet fictif', methodKey: draft.key })).id;
-    ownerId = (await app.call('access.enableTeam', { confirm: true })).currentAccount!.id;
-    observerId = (await app.call('access.createAccount', { name: 'Observateur' })).id;
-    const role = await app.call('access.createRole', { name: 'Observateur', permissions: [...findPreset('observateur')!.permissions] });
-    await app.call('access.assign', { accountId: observerId, roleId: role.id, scope: { kind: 'workspace' } });
   }, 120_000);
   afterAll(() => {
     current = null;
@@ -71,8 +62,6 @@ describe('« Marquer revu »', () => {
   });
   beforeEach(async () => {
     sent.length = 0;
-    resetExpectedAccount();
-    await app.call('access.selectAccount', { accountId: ownerId });
   });
 
   it('propriétaire : un seul items.update, historique inscrit, revue sortie du retard', async () => {
@@ -97,15 +86,6 @@ describe('« Marquer revu »', () => {
     expect(computeRiskReviews(def, resolveRaidConfig(def).config, resolveRisksConfig(def).config, [after], TODAY, null).rows[0]!.status).toBe('later');
     // Révision périmée : refus ordinaire du noyau, rien n'est écrit en double.
     await expect(data.markReviewed(r, { prochaine_revue: '2027-01-01' })).rejects.toMatchObject({ code: 'CONFLICT' });
-  }, 60_000);
-
-  it('Observateur : droit lu sans trace « non », aucun appel d’écriture, aucun refus au Journal', async () => {
-    await app.call('access.selectAccount', { accountId: observerId });
-    const d0 = denials();
-    sent.length = 0;
-    expect(await data.canWrite('items.update', projectId)).toBe(false);
-    expect(sent).not.toContain('items.update');
-    expect(denials()).toBe(d0);
   }, 60_000);
 
   it('calendrier des revues lu sous le compte décidé (équipe, sinon personne nommée)', async () => {

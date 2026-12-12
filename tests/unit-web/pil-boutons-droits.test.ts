@@ -199,14 +199,6 @@ describe('PIL-B — lecture réelle des droits (`usePilotRights`)', () => {
     return data.can;
   };
 
-  it('`partial` (droit sur un autre projet, un type, un objet, une règle) = refus pour les méthodes du pilotage', async () => {
-    const can = await load({ 'phases.decide': 'partial', 'projects.close': 'granted', 'baselines.capture': 'denied' });
-    expect(can('phases.decide')).toBe(false);
-    expect(can('projects.close')).toBe(true);
-    expect(can('baselines.capture')).toBe(false);
-    expect(can('phases.plan')).toBe(false); // absent de l'aperçu
-  });
-
   it('hors équipe : tout est permis', async () => {
     const can = await load({}, false);
     expect(['phases.decide', 'projects.archive', 'finance.setCapacity'].every((m) => can(m))).toBe(true);

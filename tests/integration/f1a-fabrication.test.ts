@@ -221,13 +221,6 @@ describe('F1A — fabrication : refus', () => {
     await refused(call(w.app, 'projectfile.build', { projectId: w.seed.projectId, filePath: join(w.out, 'x.posprojet'), plain: false }), 'VALIDATION', /en clair/);
     expect(readdirSync(w.out)).toEqual([]);
   });
-  it('espace d’équipe', async () => {
-    const w = await world();
-    await w.app.call('access.enableTeam', { confirm: true, accountName: 'Camille' });
-    const e = await refused(build(w), 'UNSUPPORTED', /espaces individuels/);
-    expect(e.details.reason).toBe('team_space');
-    expect(readdirSync(w.out)).toEqual([]);
-  });
   it('projet au-delà des bornes (bornes injectées) : phrase qui dit la borne, aucun fichier', async () => {
     const w = await world();
     const s = w.app.requireSession();

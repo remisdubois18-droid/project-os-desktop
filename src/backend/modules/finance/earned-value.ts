@@ -64,15 +64,7 @@ export async function earnedValue(ctx: ModuleContext, p: ApiParams<'finance.earn
   const asOf = p.asOf ?? session.now().slice(0, 10);
   if (!isIsoDate(asOf)) throw new PosError('VALIDATION', 'Date d’état invalide : une date du calendrier est attendue, au format AAAA-MM-JJ.');
 
-  /* 1 à 3 — droits, lus dans l'aperçu des permissions du compte : aucun refus inscrit, aucune donnée du projet lue. */
-  try {
-    const mine = await ctx.app.call('access.myPermissions', { projectId: p.projectId });
-    if (!wholeProjectReadable(mine) || !earnedValueReadsDecided(mine)) return earnedValueHidden('partial_read', asOf);
-    if (!resourcesReadable(mine)) return earnedValueHidden('no_right', asOf);
-    if (!ratesReadable(await ctx.app.call('access.myPermissions'))) return earnedValueHidden('no_right', asOf);
-  } catch {
-    return earnedValueHidden('unavailable', asOf);
-  }
+  /* 1 à 3 — droits : sans objet en V1 (aucun compte ni droit, D-312). */
 
   try {
     /* 4 — configuration, avant la source S1. */

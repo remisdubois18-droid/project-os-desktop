@@ -4,11 +4,10 @@
  * 2. nom de l'expéditeur des formes « Nom <adresse> » (même numéro que l'adresse) ;
  * 3. variante de casse du nom d'un compte Microsoft 365 ;
  * 4. nom écrit en accents décomposés dans un texte qui porte « @ » ;
- * 5. compte dont le nom est une adresse non enregistrée (un seul numéro) ;
  * 6. libellé ou identifiant fait d'un mot vide, d'un nombre ou d'un mot réservé JSON ; adresse enregistrée contenue dans
  *    une adresse plus longue ; « ſ » ; apostrophe (limite constatée).
  *
- * Aide de l'export bâtie sur la session réelle d'un espace d'équipe, avec des tables données par l'essai (formes que
+ * Aide de l'export bâtie sur la session réelle d'un espace, avec des tables données par l'essai (formes que
  * l'API ne produit pas toutes) ; un cas passe par l'API réelle (connexion WebDAV).
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -16,14 +15,9 @@ import { newId } from '../../src/core/domain/ids';
 import { FICTITIOUS, PSEUDONYM, anonymizerOver, dump, expectAbsent, listOf, openSpace, type Space } from './sav-anon-commun';
 
 let sp: Space;
-/** Compte de l'espace dont le nom est une adresse (point 5). */
-let addressAccountId: string;
-const ADDRESS_ACCOUNT = 'paul.roux@ville.exemple.test';
 
 beforeAll(async () => {
   sp = await openSpace();
-  await sp.as('exporter');
-  addressAccountId = (await sp.app.call('access.createAccount', { name: ADDRESS_ACCOUNT })).id;
 }, 120_000);
 afterAll(() => sp?.env.cleanup());
 
@@ -77,12 +71,10 @@ describe('1 — identifiant ou libellé à « \\ » ou « " » dans une colonne 
 
   it('par l’API réelle : une connexion WebDAV d’identifiant « DOMAINE\\utilisateur » ne laisse rien dans l’export anonymisé', async () => {
     const config = { typeKey: 'action', idColumn: 'Référence', fields: [{ target: 'title', column: 'Titre', master: 'project' as const }] };
-    await sp.as('bernard');
     await sp.app.call('connectors.create', { projectId: sp.projectId, kind: 'spreadsheet', label: 'Suivi du domaine', remote: { kind: 'webdav', url: 'https://nuage.exemple.test/dav/suivi.csv', auth: 'basic', username: 'MAIRIE\\kleroy' }, spreadsheet: config });
     const clear = await sp.exported(false);
     expect(clear.raw).toContain('kleroy');
     const { table, raw } = await sp.exported(true);
-    await sp.as('exporter');
     const row = table('connector_connections').rows.find((r) => r.remote !== null)!;
     expect((JSON.parse(String(row.remote)) as { username: string }).username).toMatch(PSEUDONYM);
     expectAbsent(raw, ['kleroy']);
@@ -123,7 +115,7 @@ describe('2 — nom de l’expéditeur des formes « Nom <adresse> »', () => {
   });
 
   it('l’adresse est celle d’un compte Microsoft 365 : le nom écrit devant elle prend le numéro de ce compte', async () => {
-    const account = dump('connector_m365_accounts', [{ id: newId(), label: 'Boîte', username: 'camille.essai@exemple.test', display_name: 'Camille Essai', owner_id: sp.bernardId, created_by: 'Bernard', updated_by: 'Bernard' }]);
+    const account = dump('connector_m365_accounts', [{ id: newId(), label: 'Boîte', username: 'camille.essai@exemple.test', display_name: 'Camille Essai', owner_id: newId(), created_by: 'Bernard', updated_by: 'Bernard' }]);
     const note = dump('notes_libres', [{ id: newId(), body: 'Reçu de Cam Essai <camille.essai@exemple.test> hier.' }]);
     const a = anonymizerOver(sp.app, [account, note]);
     const n = numberOf(a.text('Camille Essai'));
@@ -133,7 +125,7 @@ describe('2 — nom de l’expéditeur des formes « Nom <adresse> »', () => {
 
 describe('3 — variante de casse du nom d’un compte Microsoft 365', () => {
   it('« Jean Dupont » écrit dans une position de personne, à côté du compte Microsoft « Jean DUPONT » : remplacé (pseudonyme à lui)', async () => {
-    const account = dump('connector_m365_accounts', [{ id: newId(), label: 'Boîte', username: 'jean.dupont@exemple.test', display_name: 'Jean DUPONT', owner_id: sp.bernardId, created_by: 'Bernard', updated_by: 'Bernard' }]);
+    const account = dump('connector_m365_accounts', [{ id: newId(), label: 'Boîte', username: 'jean.dupont@exemple.test', display_name: 'Jean DUPONT', owner_id: newId(), created_by: 'Bernard', updated_by: 'Bernard' }]);
     const other = { id: newId(), by_name: 'Jean Dupont', subject: 'Point avec Jean Dupont' };
     const a = anonymizerOver(sp.app, [account, dump('connector_mail_proposals', [other])]);
     const out = a.deep(other);
@@ -158,30 +150,11 @@ describe('4 — nom en accents décomposés', () => {
   });
 });
 
-describe('5 — compte dont le nom est une adresse non enregistrée', () => {
-  it('un seul numéro : l’identifiant du compte, son nom dans une colonne et son adresse citée dans un texte', async () => {
-    const row = { id: newId(), by_name: ADDRESS_ACCOUNT, note: `Écrire à ${ADDRESS_ACCOUNT} ou à PAUL.ROUX@ville.exemple.test.` };
-    const a = anonymizerOver(sp.app, [dump('notes_libres', [row])]);
-    const id = a.text(addressAccountId);
-    expect(id).toMatch(PSEUDONYM);
-    const n = numberOf(id);
-    const out = a.deep(row);
-    expect(out.by_name).toBe(`personne-${n}@anonyme.invalid`);
-    expect(out.note).toBe(`Écrire à personne-${n}@anonyme.invalid ou à personne-${n}@anonyme.invalid.`);
-  });
-
-  it('une adresse lue seulement au fil du document (hors du balayage préalable) prend aussi le numéro du compte', async () => {
-    const a = anonymizerOver(sp.app, []);
-    const n = numberOf(a.text(addressAccountId));
-    expect(a.text(`Copie à ${ADDRESS_ACCOUNT}.`)).toBe(`Copie à personne-${n}@anonyme.invalid.`);
-  });
-});
-
 describe('6 — cas mineurs', () => {
   it('libellé ou identifiant fait d’un nombre, d’un mot réservé JSON ou d’un mot vide : remplacé dans sa colonne seulement', async () => {
     const connection = { id: newId(), label: '2', remote: JSON.stringify({ kind: 'webdav', url: 'https://nuage.exemple.test/dav/suivi.csv', auth: 'basic', username: 'null' }), config: '{"depth":2,"strict":true,"filter":null}', file_path: null, created_by: 'Bernard' };
     const box = { id: newId(), label: 'true', imap: JSON.stringify({ host: 'imap.exemple.test', port: 2, security: 'tls', username: 'de', mailbox: 'INBOX' }), smtp: null, created_by: 'Bernard' };
-    const m365 = { id: newId(), label: 'le', username: null, display_name: null, owner_id: sp.bernardId, created_by: 'Bernard', updated_by: 'Bernard' };
+    const m365 = { id: newId(), label: 'le', username: null, display_name: null, owner_id: newId(), created_by: 'Bernard', updated_by: 'Bernard' };
     const a = anonymizerOver(sp.app, [dump('connector_connections', [connection]), dump('connector_mail_accounts', [box]), dump('connector_m365_accounts', [m365])]);
     const c = a.deep(connection);
     expect(c.label).toMatch(PSEUDONYM);

@@ -11,7 +11,6 @@ import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { callIfAllowed } from '../../components/permissions';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Spinner, formatDateTime } from '../../components/ui';
-import { ShareBlock, SharesSection } from './RecordingShares';
 import { TranscriptExcerpts } from './TranscriptExcerpts';
 import { DEFAULT_NOTICE, placeholdersSentence } from './NoticeStep';
 import { rubriqueLabel } from './transcription-rubrique';
@@ -410,46 +409,6 @@ export function TranscriptPanel({ transcriptId, projectId, recordingId, afterTex
           )}
         </fieldset>
       )}
-      {t.extractions.some((x) => x.state === 'to_publish') && (
-        <fieldset className="recordings-box">
-          <legend>Propositions à publier dans l’équipe</legend>
-          <p className="small muted">
-            Ces propositions sont présentées sur ce poste seulement : aucun élément ni proposition n’existe encore dans l’équipe. La publication les crée pour tous les
-            membres, en une seule opération ; la citation reste sur ce poste.
-          </p>
-          {t.extractions
-            .filter((x) => x.state === 'to_publish')
-            .map((x) => (
-              <div key={x.id} className="recordings-draft">
-                <p className="small">
-                  Extraction du {formatDateTime(x.at)} par {x.by} — {plural(x.drafts.length, 'proposition', 'propositions')} :
-                </p>
-                <ul className="small">
-                  {x.drafts.map((d) => (
-                    <li key={d.proposalId}>{d.title}</li>
-                  ))}
-                </ul>
-                <Button
-                  variant="primary"
-                  disabled={busy || readOnly}
-                  onClick={() =>
-                    run(async () => {
-                      await call('recordingShares.publishProposals', {
-                        extractionId: x.id,
-                        projectId,
-                        proposals: x.drafts.map((d) => ({ proposalId: d.proposalId, targetTypeKey: d.targetTypeKey, payload: { title: d.title, fields: d.fields } })),
-                      });
-                      setResult(`${plural(x.drafts.length, 'proposition publiée', 'propositions publiées')} dans l’équipe : à valider dans l’onglet « Assistants » du projet.`);
-                      transcript.reload();
-                    })
-                  }
-                >
-                  Publier dans l’équipe
-                </Button>
-              </div>
-            ))}
-        </fieldset>
-      )}
     </div>
   );
 }
@@ -513,7 +472,6 @@ export function RecordingCard({
             ))}
         </details>
       )}
-      {!compact && <ShareBlock rec={rec} />}
     </li>
   );
 }
@@ -740,7 +698,6 @@ export function RecordingsPage() {
         </div>
         {projectId && meetings.length === 0 && <EmptyState title="Aucune réunion dans ce projet" />}
       </section>
-      <SharesSection projectId={projectId} />
       {meetingId && <MeetingPanel key={meetingId} meetingId={meetingId} />}
     </div>
   );

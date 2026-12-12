@@ -194,35 +194,3 @@ describe('appels directs refusés, rien d’écrit', () => {
     expect(await versions(w.documentId)).toEqual([1]);
   });
 });
-
-describe('accès limité (espace d’équipe simulé)', () => {
-  it('un lecteur des documents lit la présentation mais n’enregistre rien (FORBIDDEN) ; un compte sans le projet n’obtient rien', async () => {
-    const { documentId } = await pptx();
-    const x = await xlsx();
-    const doc = await app.call('documents.readNative', { documentId });
-    await app.call('access.enableTeam', { confirm: true });
-    const adminId = (await app.call('access.status')).currentAccount!.id;
-    const lou = await app.call('access.createAccount', { name: 'Lou' });
-    const perms: AccessPermission[] = [
-      { grant: { kind: 'capability', method: 'projects.get' }, scope: WS },
-      { grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'type', typeKey: 'document' } },
-    ];
-    const role = await app.call('access.createRole', { name: 'Lecteur des documents', permissions: perms });
-    await app.call('access.assign', { accountId: lou.id, roleId: role.id, scope: WS });
-    const max = await app.call('access.createAccount', { name: 'Max' });
-
-    await app.call('access.selectAccount', { accountId: lou.id });
-    expect((await app.call('documents.readNative', { documentId })).slides).toEqual(doc.slides);
-    await expect(app.call('documents.saveNativeVersion', { documentId, baseVersion: 1, blocks: [], slides: titleEdit(doc, 'Fuite') })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    await expect(app.call('documents.saveNativeVersion', { documentId: x.documentId, baseVersion: 1, blocks: [], cells: [{ sheet: 'Suivi', ref: 'B2', value: '1' }] })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-
-    await app.call('access.selectAccount', { accountId: max.id });
-    await expect(app.call('documents.readNative', { documentId })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    await expect(app.call('documents.readNative', { documentId: x.documentId })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    await expect(app.call('documents.saveNativeVersion', { documentId, baseVersion: 1, blocks: [], slides: titleEdit(doc, 'Fuite') })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-
-    await app.call('access.selectAccount', { accountId: adminId });
-    expect(await versions(documentId)).toEqual([1]);
-    expect(await versions(x.documentId)).toEqual([1]);
-  });
-});

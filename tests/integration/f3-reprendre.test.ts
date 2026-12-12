@@ -245,13 +245,11 @@ describe('F3 — créer le projet chez Marie', () => {
     expect(kit.state(kit.marie)).toBe(state);
   });
 
-  it('un code de contrôle discordant est refusé et la liste reste utilisable ; espace d’équipe : refus', async () => {
+  it('un code de contrôle discordant est refusé et la liste reste utilisable', async () => {
     kit = await relayKit();
     const g = await give('Marie');
     await expect(call(kit.marie.app, 'projectfile.take', { filePath: pathOf(g), expected: { bodySha256: '0'.repeat(64), offerId: null, motiveRequired: true, signerFingerprint: '0'.repeat(64) }, motive: 'xxxx' })).rejects.toMatchObject({ details: { reason: 'altered' } });
     expect((await listed()).length).toBe(1);
-    await call(kit.marie.app, 'access.enableTeam', { confirm: true, accountName: 'Marie' });
-    await expect(inspectThenTake(pathOf(g), 'motif').catch((e) => { throw e; })).rejects.toMatchObject({ details: { reason: 'team_space' } });
   });
 
   it('un chemin forgé hors du dossier réservé est régi par F1A : aucune méthode de T3 ne construit un chemin', async () => {

@@ -2,11 +2,11 @@
  * T10a étape 4 : cartes archivées (une à une et par colonne), corbeille (carte, réunion, projet), droits de l'état. Par défaut on
  * cherche ce qui est en cours ; `includeArchived` et `includeTrash` ajoutent ; la corbeille n'est rendue qu'à qui peut restaurer ;
  * « archivée » ne se dit qu'à qui lit le tableau. Aucune écriture : restaurer reste le geste de la corbeille et de l'archive.
+ * (Les essais du mode équipe — comptes, rôles, droits, postes, point — ont été retirés avec le mode équipe, D-313.)
  */
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import type { SearchResult } from '../../src/core/contracts/api/search';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
@@ -14,9 +14,6 @@ const envs: TestEnv[] = [];
 afterEach(() => {
   while (envs.length) envs.pop()!.cleanup();
 });
-const WS = { kind: 'workspace' } as const;
-const READ: AccessPermission['grant'] = { kind: 'nature', nature: 'read' };
-const WRITE: AccessPermission['grant'] = { kind: 'nature', nature: 'write' };
 const run = (app: BackendApp, query: string, more: Record<string, unknown> = {}): Promise<SearchResult> => app.call('search.run', { query, ...more });
 const states = (r: SearchResult) => r.hits.map((h) => [h.title, h.state] as const).sort((a, b) => a[0].localeCompare(b[0]));
 
@@ -27,14 +24,6 @@ async function espace() {
   await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'Espace' });
   return app;
 }
-async function member(app: BackendApp, ownerId: string, name: string, permissions: AccessPermission[]) {
-  await app.call('access.selectAccount', { accountId: ownerId });
-  const acc = await app.call('access.createAccount', { name });
-  const role = await app.call('access.createRole', { name: `Rôle de ${name}`, permissions });
-  await app.call('access.assign', { accountId: acc.id, roleId: role.id, scope: WS });
-  return acc;
-}
-
 describe('t10 — archivées et colonnes archivées (mode individuel)', () => {
   it('carte archivée : trouvée avec la case, état « archived » ; restaurée : trouvée sans autre geste ; colonne archivée : ses cartes suivent', async () => {
     const app = await espace();
@@ -94,71 +83,5 @@ describe('t10 — archivées et colonnes archivées (mode individuel)', () => {
     const deleted = await app.call('projects.get', { id: p.id });
     await app.call('projects.restore', { id: p.id, rev: deleted.project.rev });
     expect(states(await run(app, 'figue')).map((x) => x[0])).toEqual(['Action figue', 'Projet figue']);
-  });
-});
-
-describe('t10 — droits de l’état (équipe)', () => {
-  async function team() {
-    const app = await espace();
-    const p = await app.call('projects.create', { name: 'Projet kiwi', methodKey: 'builtin.simple' });
-    const a = await app.call('items.create', { projectId: p.id, typeKey: 'action', title: 'Action kiwi archivée' });
-    const b = await app.call('items.create', { projectId: p.id, typeKey: 'action', title: 'Action kiwi supprimée' });
-    const c = await app.call('items.create', { projectId: p.id, typeKey: 'action', title: 'Action kiwi ordinaire' });
-    await app.call('board.archiveCards', { projectId: p.id, viewKey: 'kanban', itemIds: [a.id] });
-    await app.call('items.delete', { id: b.id, rev: b.rev });
-    const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
-    return { app, p, a, b, c, owner };
-  }
-  const select = (app: BackendApp, id: string) => app.call('access.selectAccount', { accountId: id });
-
-  it('lecteur du tableau : « archivée » dite ; sans lecture du tableau : carte ordinaire ; la corbeille seulement à qui peut restaurer', async () => {
-    const { app, p, owner } = await team();
-    // Lit le projet entier, ne restaure rien.
-    const lecteur = await member(app, owner.id, 'Lecteur', [{ grant: READ, scope: { kind: 'project', projectId: p.id } }]);
-    // Lit seulement les actions (pas le tableau).
-    const types = await member(app, owner.id, 'Types', [{ grant: READ, scope: { kind: 'type', typeKey: 'action', projectId: p.id } }]);
-    // Lit et écrit le projet : peut restaurer.
-    const chef = await member(app, owner.id, 'Chef', [{ grant: READ, scope: { kind: 'project', projectId: p.id } }, { grant: WRITE, scope: { kind: 'project', projectId: p.id } }]);
-
-    await select(app, lecteur.id);
-    expect(states(await run(app, 'kiwi', { includeArchived: true, includeTrash: true }))).toEqual([['Action kiwi archivée', 'archived'], ['Action kiwi ordinaire', null], ['Projet kiwi', null]]);
-    expect(states(await run(app, 'kiwi'))).toEqual([['Action kiwi ordinaire', null], ['Projet kiwi', null]]);
-
-    await select(app, types.id);
-    // Sans `board.get` : la carte archivée est une carte ordinaire, trouvée même sans la case.
-    expect(states(await run(app, 'kiwi'))).toEqual([['Action kiwi archivée', null], ['Action kiwi ordinaire', null], ['Projet kiwi', null]]);
-    expect(states(await run(app, 'kiwi', { includeArchived: true, includeTrash: true }))).toEqual([['Action kiwi archivée', null], ['Action kiwi ordinaire', null], ['Projet kiwi', null]]);
-
-    await select(app, chef.id);
-    expect(states(await run(app, 'kiwi', { includeTrash: true }))).toEqual([['Action kiwi ordinaire', null], ['Action kiwi supprimée', 'trash'], ['Projet kiwi', null]]);
-    expect(states(await run(app, 'kiwi'))).toEqual([['Action kiwi ordinaire', null], ['Projet kiwi', null]]);
-
-    await select(app, owner.id);
-    expect(states(await run(app, 'kiwi', { includeArchived: true, includeTrash: true })).length).toBe(4);
-  });
-
-  it('éléments d’un projet supprimé : seulement pour qui lit le projet ET peut le restaurer (jumeau : lecteur d’objets sans projects.restore)', async () => {
-    const results: string[][] = [];
-    for (const withProject of [false, true]) {
-      const { app, p, owner } = await team();
-      if (withProject) {
-        // Jumeau : un second projet que le compte ne lit pas, supprimé aussi, avec une carte « kiwi ».
-        const q = await app.call('projects.create', { name: 'Autre projet kiwi', methodKey: 'builtin.simple' });
-        await app.call('items.create', { projectId: q.id, typeKey: 'action', title: 'Action kiwi autre' });
-        const d = await app.call('projects.get', { id: q.id });
-        await app.call('projects.delete', { id: q.id, rev: d.project.rev });
-      }
-      const objets = await member(app, owner.id, 'Objets', [{ grant: READ, scope: { kind: 'type', typeKey: 'action', projectId: p.id } }, { grant: WRITE, scope: { kind: 'type', typeKey: 'action', projectId: p.id } }]);
-      await select(app, objets.id);
-      const out = states(await run(app, 'kiwi', { includeTrash: true, includeArchived: true })).map((x) => x.join('|'));
-      results.push(out);
-      // Même un lecteur d'objets qui restaure ses cartes ne voit pas les éléments d'un projet supprimé.
-      await select(app, owner.id);
-      const proj = await app.call('projects.get', { id: p.id });
-      await app.call('projects.delete', { id: p.id, rev: proj.project.rev });
-      await select(app, objets.id);
-      expect(states(await run(app, 'kiwi', { includeTrash: true }))).toEqual([]);
-    }
-    expect(results[1]).toEqual(results[0]);
   });
 });

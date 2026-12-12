@@ -94,7 +94,7 @@ describe('connector_m365_accounts : une personne Microsoft, un seul numéro (R3 
     const a = await linkM365(sp.app, sim, 'Boîte de Noémie Durand');
     await m365Mail(sp.app, { id: a.id, projectId: sp.projectId, to: ['alice@exemple.test'], subject: 'Point' });
     const clear = await sp.exported(false);
-    expect(clear.table('connector_m365_accounts').rows[0]).toMatchObject({ id: a.id, username: M365_USER.mail, display_name: 'Camille Essai', label: 'Boîte de Noémie Durand', owner_id: sp.bernardId });
+    expect(clear.table('connector_m365_accounts').rows[0]).toMatchObject({ id: a.id, username: M365_USER.mail, display_name: 'Camille Essai', label: 'Boîte de Noémie Durand', owner_id: sp.creator.id });
     expect(clear.eventsOf('m365_account').length).toBeGreaterThan(0);
     for (const e of clear.eventsOf('m365_account')) expect(e.data.title).toBe('Boîte de Noémie Durand');
 
@@ -105,9 +105,9 @@ describe('connector_m365_accounts : une personne Microsoft, un seul numéro (R3 
     expect(row.username).toBe(`personne-${n}@anonyme.invalid`);
     expect(row.id).toBe(`Personne ${n}`);
     expect(table('connector_m365_sends').rows[0]!.account_id).toBe(`Personne ${n}`);
-    // Le compte Project OS qui a relié : le pseudonyme de ses écritures, pas celui de la personne Microsoft.
-    expect(row.owner_id).toMatch(PSEUDONYM);
-    expect(row.owner_id).toBe(row.created_by);
+    // Le profil du poste qui a relié est l'exportateur : son identifiant et son nom restent, distincts de la personne Microsoft.
+    expect(row.owner_id).toBe(sp.creator.id);
+    expect(row.created_by).toBe(sp.creator.name);
     expect(row.owner_id).not.toBe(row.id);
     // Libellé : colonne, titre et résumés des événements du compte.
     expect(row.label).toMatch(PSEUDONYM);
@@ -116,7 +116,7 @@ describe('connector_m365_accounts : une personne Microsoft, un seul numéro (R3 
       expect(e.data.title).toBe(row.label);
       expect(e.data.summary).toContain(String(row.label));
     }
-    expectAbsent(raw, [M365_USER.mail, 'Camille Essai', 'Boîte de Noémie Durand', 'Noémie', a.id, sp.bernardId]);
+    expectAbsent(raw, [M365_USER.mail, 'Camille Essai', 'Boîte de Noémie Durand', 'Noémie', a.id]);
   });
 
   it('le nom Microsoft est celui de l’exportateur : il reste, mais l’adresse et la ligne du compte reçoivent un numéro à elles et sont remplacées', async () => {
@@ -133,7 +133,6 @@ describe('connector_m365_accounts : une personne Microsoft, un seul numéro (R3 
 
   it('`owner_id` d’un compte Project OS retiré de l’annuaire reste remplacé (R3 quater)', async () => {
     const gone = newId();
-    await sp.as('exporter');
     const row = { id: newId(), label: 'Boîte', username: null, display_name: null, owner_id: gone, created_by: 'Bernard', updated_by: 'Bernard' };
     const anonymizer = anonymizerOver(sp.app, [dump('connector_m365_accounts', [row])]);
     const out = anonymizer.deep(row);
@@ -178,13 +177,16 @@ describe('connector_mail_sends : destinataires de la messagerie (R2, R3, R3 ter)
   });
 
   it('l’adresse l’emporte sur le nom qu’elle contient : « Bernard.Martin@ville.fr » ne devient jamais « Personne N.Martin@ville.fr » (R3 ter)', async () => {
+    // « Bernard » est une personne de la liste des personnes ; l'envoi est fait par le profil du poste (l'exportateur).
+    await sp.app.call('people.add', { name: 'Bernard' });
     const a = await mailAccount(sp.app, mail, sp.projectId, 'Boîte du projet');
     await mailSend(sp.app, { id: a.id, to: ['Bernard.Martin@ville.fr'], subject: 'Relance' });
     await sp.app.call('items.create', { projectId: sp.projectId, typeKey: 'action', title: 'Voir avec Bernard', fields: { description: 'Bernard (bernard.martin@ville.fr) relance. Autre adresse : Bernard@ville.fr.' } });
     const { table, doc, eventsOf, raw } = await sp.exported(true);
     const [address] = listOf(table('connector_mail_sends').rows[0]!.recipients);
     expect(address).toMatch(FICTITIOUS);
-    const bernard = String(table('connector_mail_sends').rows[0]!.by_name);
+    expect(table('connector_mail_sends').rows[0]!.by_name).toBe(sp.exporter.name);
+    const bernard = String(table('people').rows[0]!.name);
     expect(bernard).toMatch(PSEUDONYM);
     expect(eventsOf('mail_account').find((e) => e.action === 'sent')!.data.summary).toContain(`envoyé à ${address} par`);
     const item = doc.items.find((i) => i.title.startsWith('Voir avec'))!;
@@ -285,7 +287,6 @@ describe('connector_connections : libellé, identifiant de connexion et chemin d
   });
 
   it('limite écrite : le nom de session Windows d’un `file_path` local reste (le constat est gardé par cet essai)', async () => {
-    await sp.as('exporter');
     const row = { id: newId(), label: 'Suivi local', file_path: 'C:\\Users\\hlemoine\\Documents\\suivi.csv', remote: null, config: '{}', created_by: 'Bernard' };
     const out = anonymizerOver(sp.app, [dump('connector_connections', [row])]).deep(row);
     expect(out.file_path).toBe('C:\\Users\\hlemoine\\Documents\\suivi.csv');
@@ -329,7 +330,7 @@ describe('formes que l’API ne produit pas (tables données à l’aide, sessio
   it('coût mesuré : une longue transcription qui cite des adresses est lue en un temps borné', async () => {
     const line = 'Bernard explique que le prestataire répondra avant vendredi 12 décembre, pour un montant de 12 500 € ; contact : support@prestataire.exemple.test ou 04 70 02 55 00.\n';
     const long = line.repeat(4000);
-    await sp.as('exporter');
+    await sp.app.call('people.add', { name: 'Bernard' });
     const a = anonymizerOver(sp.app, []);
     const t0 = performance.now();
     const out = a.text(long);

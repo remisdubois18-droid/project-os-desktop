@@ -1264,13 +1264,8 @@ export class ExtensionService {
   private station: StationView = INDIVIDUAL_STATION;
 
   async refreshStation(): Promise<StationView> {
-    try {
-      const n = await this.app.call('sync.node');
-      this.station = { state: n.state, node: n.node };
-    } catch {
-      // Nœud illisible : aucun accord en vigueur (A3L-4), jamais un repli sur l'accord de l'espace.
-      this.station = { state: 'unavailable', node: null };
-    }
+    // V1 sans synchronisation (D-312) : poste seul, accords de l'espace.
+    this.station = INDIVIDUAL_STATION;
     return this.station;
   }
 

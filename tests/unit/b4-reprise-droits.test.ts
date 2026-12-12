@@ -2,7 +2,6 @@
 import { describe, expect, it } from 'vitest';
 import { API_MODULE_PARAMS } from '../../src/core/contracts/api';
 import { buildRules } from '../../src/core/access';
-import { GUEST_READ_METHODS } from '../../src/backend/modules/access/reach';
 import { documentsModule } from '../../src/backend/modules/documents';
 
 const RULES = buildRules(API_MODULE_PARAMS);
@@ -16,9 +15,6 @@ describe('documents.reuseSources', () => {
     const plan = RULES.get('documents.reusePlan')!;
     expect(plan.target).toMatchObject({ kind: 'firstOf' });
     expect(r!.target).toEqual({ kind: 'project', param: 'projectId' });
-  });
-  it('absente des lectures d’un invité de réunion', () => {
-    expect(GUEST_READ_METHODS.has('documents.reuseSources')).toBe(false);
   });
   it('déclarée non captée', () => {
     expect(documentsModule.replication?.uncapturedMethods).toContain('documents.reuseSources');

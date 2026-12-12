@@ -36,23 +36,6 @@ describe('relance 1, R5 — portefeuille : éditions des points non lues dites p
     expect(await notes()).toEqual([]);
   });
 
-  it('équipe : Zoé ne lit pas les points du projet → « ne sont pas lues pour Tablettes » ; Camille : aucune ; aucun refus inscrit', async () => {
-    const camille = (await app.call('access.enableTeam', { confirm: true, accountName: 'Camille' })).currentAccount!;
-    const perms: AccessPermission[] = [
-      { grant: { kind: 'group', group: 'portfolio', nature: 'read' }, scope: { kind: 'workspace' } },
-      { grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'type', typeKey: 'action', projectId } },
-    ];
-    const zoe = await app.call('access.createAccount', { name: 'Zoé' });
-    const role = await app.call('access.createRole', { name: 'Rôle Zoé', permissions: perms });
-    await app.call('access.assign', { accountId: zoe.id, roleId: role.id, scope: { kind: 'workspace' } });
-    await app.call('access.selectAccount', { accountId: zoe.id });
-    const n = denials();
-    expect(await notes()).toEqual([`Les éditions diffusées des points ne sont pas lues pour Tablettes : ${SUITE}`]);
-    expect(denials()).toBe(n);
-    await app.call('access.selectAccount', { accountId: camille.id });
-    expect(await notes()).toEqual([]);
-  });
-
   it('vérification du droit en échec : « n’ont pas pu être vérifiées pour Tablettes »', async () => {
     // Panne simulée de la décision à blanc, pour `report.list` seulement (les autres lectures restent servies).
     const proto = Object.getPrototypeOf(app.requireSession()) as { checkServiceWrite: (a: { method: string }) => unknown };

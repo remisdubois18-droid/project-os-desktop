@@ -456,62 +456,6 @@ describe('modèles de l’espace : un refus n’est pas une absence (contre-revu
   });
 });
 
-describe('mode équipe avec le contrôle d’accès réel (essai E1, R1-N-1)', () => {
-  it('objet absent, hors de l’accord ou refusé au compte : même réponse ; aucun texte de K ni nom de projet ne sort', async () => {
-    const env2 = testEnv();
-    try {
-      const a = env2.makeApp();
-      await a.call('workspace.create', { directory: join(env2.workspacesDir, 'e'), name: 'E' });
-      const q1 = (await a.call('projects.create', { name: 'Projet accordé', methodKey: 'builtin.simple' })).id;
-      const q2 = (await a.call('projects.create', { name: 'Projet SECRET voisin', methodKey: 'builtin.simple' })).id;
-      const act = (await a.call('items.create', { projectId: q1, typeKey: 'action', title: 'Action lisible' })).id;
-      const dec1 = (await a.call('items.create', { projectId: q1, typeKey: 'decision', title: 'Décision' })).id;
-      const dec2 = (await a.call('items.create', { projectId: q2, typeKey: 'decision', title: 'Décision voisine' })).id;
-      const h = new FakeHost();
-      registerExtensionHost(a, h);
-      const path = buildCodeExtension(join(env2.root, 'c.posext'), 'return 1;');
-      const i = await a.call('extensions.inspect', { path });
-      await a.call('extensions.install', { path, checksum: i.checksum, acceptUnsigned: true, grants: [{ permission: 'data.read', scope: { kind: 'type', typeKey: 'action', projectId: q1 } }] });
-      await a.call('access.enableTeam', { confirm: true });
-      const bob = await a.call('access.createAccount', { name: 'Bob' });
-      const role = await a.call('access.createRole', {
-        name: 'Lecteur P1',
-        permissions: [
-          { grant: { kind: 'capability', method: 'extensions.run' }, scope: { kind: 'workspace' } },
-          { grant: { kind: 'capability', method: 'items.get' }, scope: { kind: 'project', projectId: q1 } },
-          { grant: { kind: 'capability', method: 'items.list' }, scope: { kind: 'project', projectId: q1 } },
-          { grant: { kind: 'capability', method: 'projects.get' }, scope: { kind: 'project', projectId: q1 } },
-        ],
-      });
-      await a.call('access.assign', { accountId: bob.id, roleId: role.id, scope: { kind: 'workspace' } });
-      await a.call('access.selectAccount', { accountId: bob.id });
-      h.program = async (ctx) => ({
-        absent: await ctx.call('items.get', { id: 'objet-inexistant' }),
-        hiddenSameProject: await ctx.call('items.get', { id: dec1 }),
-        hiddenOtherProject: await ctx.call('items.get', { id: dec2 }),
-        listOther: await ctx.call('items.list', { projectId: q2 }),
-        granted: await ctx.call('items.get', { id: act }),
-      });
-      const { result } = await a.call('extensions.run', { id: 'exemple.lecture' });
-      const r = result as Record<string, { ok: boolean; error?: { code: string; message: string } }>;
-      expect(r.granted!.ok).toBe(true);
-      expect(r.absent).toEqual(r.hiddenSameProject);
-      expect(r.absent).toEqual(r.hiddenOtherProject);
-      expect(r.absent!.error!.code).toBe('unavailable');
-      const all = JSON.stringify(result);
-      expect(all).not.toContain('SECRET');
-      expect(all).not.toContain('decision');
-      expect(all).not.toContain('accordée seulement');
-      // Aucune interrogation de K pour un objet ou un projet étranger à l'accord : aucun refus d'accès journalisé par K.
-      // (Bob n'a pas le droit de lire l'historique : lecture directe de la table des événements, en test.)
-      const denied = a.currentSession!.db.all<{ data: string }>("SELECT data FROM events WHERE action = 'access.denied'");
-      expect(denied.filter((d) => d.data.includes('SECRET') || d.data.includes(q2) || d.data.includes('objet-inexistant'))).toEqual([]);
-    } finally {
-      env2.cleanup();
-    }
-  });
-});
-
 describe('accords, désinstallation et mises à jour (R-29, R1-N-2) ; même version (R1-N-3) ; exécutions interrompues (R1-N-4)', () => {
   beforeEach(() => registerExtensionHost(app, host));
   const workspace: { permission: string; scope: AccessScope } = { permission: 'data.read', scope: { kind: 'workspace' } };

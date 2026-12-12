@@ -204,12 +204,6 @@ describe('note d’approbation pendant l’absence du titulaire', () => {
 
 describe('libellés lisibles de la clé d’une absence (C6)', () => {
   const key = 'absences.resp_budget.0190d8c4-0000-7000-8000-000000000000';
-  it('carte de conflit : jamais l’identifiant brut', async () => {
-    const { conflictMessage } = await import('../../src/renderer/features/sync/ConflictsSection');
-    const m = conflictMessage({ message: `Conflit : ${key} modifié aussi sur un autre poste depuis votre lecture ; rien n’est appliqué au point.`, fields: [{ key, mine: null, theirs: null }] as never });
-    expect(m).toContain('absence du titulaire du rôle « resp_budget »');
-    expect(m).not.toContain('0190d8c4');
-  });
   it('Journal : « Absence du titulaire du rôle « Responsable du budget » », la valeur dit les dates', async () => {
     const { changeLabel, changeValue } = await import('../../src/renderer/features/history/journal-labels');
     const ev = { action: 'role_assigned' } as never;

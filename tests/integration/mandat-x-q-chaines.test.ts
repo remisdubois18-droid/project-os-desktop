@@ -40,7 +40,6 @@ const RUNTIME = {
 type Snapshot = { phase: string; item: Item | null; link: Link | null; error: string | null; removedLinks: number };
 type Creation = { create(i: unknown): Promise<Snapshot>; relink(): Promise<Snapshot>; undo(): Promise<Snapshot>; snapshot: Snapshot };
 let call: (m: string, p?: unknown) => Promise<never>;
-let resetExpectedAccount: () => void;
 let newCreation: () => Creation;
 let loadTreatments: (projectId: string, writable: boolean) => Promise<{ links: Link[] | null; create: boolean; undo: boolean }>;
 let readChainRights: (projectId: string) => Promise<{ link: string; unlink: string }>;
@@ -81,8 +80,8 @@ describe('chaînes X-Q sur une application réelle', () => {
   const relates = async (projectId: string) => (await app.call('links.list', { projectId })).filter((l) => l.kind === 'relates');
 
   beforeAll(async () => {
-    const client = (await import(RUNTIME.client)) as { call: typeof call; resetExpectedAccount: () => void };
-    ({ call, resetExpectedAccount } = client);
+    const client = (await import(RUNTIME.client)) as { call: typeof call };
+    ({ call } = client);
     const linked = (await import(RUNTIME.linked)) as { LinkedCreation: new (c: unknown) => Creation };
     newCreation = () => new linked.LinkedCreation(call);
     ({ loadTreatments } = (await import(RUNTIME.raid)) as never);
@@ -108,7 +107,6 @@ describe('chaînes X-Q sur une application réelle', () => {
   beforeEach(() => {
     sent.length = 0;
     failNext = null;
-    resetExpectedAccount();
   });
 
   it('risque → action de traitement : un élément, un lien `relates`, l’historique ; vue RAID dans les deux sens', async () => {
@@ -217,40 +215,4 @@ describe('chaînes X-Q sur une application réelle', () => {
     const m = traceabilityMatrix(qdef, qconfig, all, links);
     expect(m.rows.find((r) => r.id === e1.id)!.reserveIds).toEqual([reserve.id]);
   }, 60_000);
-
-  describe('accès limité', () => {
-    const accounts: Record<string, string> = {};
-    beforeAll(async () => {
-      ownerAccount.id = (await app.call('access.enableTeam', { confirm: true })).currentAccount!.id;
-      for (const [name, perms] of [
-        ['Observateur', findPreset('observateur')!.permissions],
-        ['Contributeur sans liens', withoutGroup('contributeur', 'links')],
-      ] as const) {
-        await app.call('access.selectAccount', { accountId: ownerAccount.id });
-        const acc = await app.call('access.createAccount', { name });
-        const role = await app.call('access.createRole', { name: `Rôle ${name}`, permissions: [...perms] });
-        await app.call('access.assign', { accountId: acc.id, roleId: role.id, scope: WS });
-        accounts[name] = acc.id;
-      }
-    }, 120_000);
-
-    it('Observateur : liens lus, aucun droit d’écrire, aucun appel d’écriture, aucun refus inscrit', async () => {
-      await app.call('access.selectAccount', { accountId: accounts.Observateur! });
-      const before = denials();
-      const t = await loadTreatments(raidProject, true);
-      expect(Array.isArray(t.links)).toBe(true);
-      expect(t).toMatchObject({ create: false, undo: false });
-      expect(await readChainRights(qProject)).toEqual({ link: 'no', unlink: 'no' });
-      expect(sent.filter((m) => /\.(create|update|delete|transition)$/.test(m))).toEqual([]);
-      expect(denials()).toBe(before);
-    }, 60_000);
-
-    it('compte sans le groupe « Liens » : liens non lus (rien appelé), aucun bouton, aucun refus inscrit', async () => {
-      await app.call('access.selectAccount', { accountId: accounts['Contributeur sans liens']! });
-      const before = denials();
-      expect(await loadTreatments(raidProject, true)).toEqual({ links: null, create: false, undo: false });
-      expect(sent).not.toContain('links.list');
-      expect(denials()).toBe(before);
-    }, 60_000);
-  });
 });

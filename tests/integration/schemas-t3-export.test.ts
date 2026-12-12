@@ -113,7 +113,7 @@ describe('SCHEMAS T3 — export .vsdx', () => {
     expect(readerFor(out)!.paragraphs(out)).toContain('<script>alert(1)</script>');
   });
 
-  it('destination et droits : mêmes règles que le SVG', async () => {
+  it('destination : mêmes règles que le SVG', async () => {
     const id = await create(sampleProcedure(), 'Instruction');
     expect((await app.call('documents.exportDiagram', { documentId: id, format: 'vsdx', targetPath: join(env.root, 'sans-extension') })).path).toBe(join(env.root, 'sans-extension.vsdx'));
     const existing = join(env.root, 'existe.vsdx');
@@ -123,12 +123,5 @@ describe('SCHEMAS T3 — export .vsdx', () => {
     const inside = join(env.workspacesDir, 'ws', 'dedans.vsdx');
     await expect(app.call('documents.exportDiagram', { documentId: id, format: 'vsdx', targetPath: inside })).rejects.toBeDefined();
     expect(existsSync(inside)).toBe(false);
-    const owner = await app.call('access.enableTeam', { confirm: true });
-    const tiers = await app.call('access.createAccount', { name: 'Tiers' });
-    await app.call('access.selectAccount', { accountId: tiers.id });
-    const refused = join(env.root, 'tiers.vsdx');
-    await expect(app.call('documents.exportDiagram', { documentId: id, format: 'vsdx', targetPath: refused })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    expect(existsSync(refused)).toBe(false);
-    await app.call('access.selectAccount', { accountId: owner.currentAccount!.id });
   });
 });

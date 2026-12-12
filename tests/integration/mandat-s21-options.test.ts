@@ -41,7 +41,6 @@ let R: Record<string, AnyFn>;
 let L: Record<string, AnyFn>;
 let B: Record<string, AnyFn>;
 let call: AnyFn;
-let resetExpectedAccount: () => void;
 let loadTeamCalendar: (projectId: string) => Promise<unknown>;
 const RUNTIME = {
   report: '../../src/renderer/features/changes/report',
@@ -54,7 +53,7 @@ beforeAll(async () => {
   R = (await import(RUNTIME.report)) as typeof R;
   L = (await import(RUNTIME.load)) as typeof L;
   B = (await import(RUNTIME.budget)) as typeof B;
-  ({ call, resetExpectedAccount } = (await import(RUNTIME.client)) as { call: AnyFn; resetExpectedAccount: () => void });
+  ({ call } = (await import(RUNTIME.client)) as { call: AnyFn });
   ({ loadTeamCalendar } = (await import(RUNTIME.plan)) as { loadTeamCalendar: typeof loadTeamCalendar });
 });
 
@@ -190,24 +189,5 @@ describe('comparer deux options', () => {
     const single = (B.budgetPreviewOf as AnyFn)(def as never, rowB as never, { value: project.fields.enveloppe_budgetaire, rev: project.rev, canRaise: true } as never) as { amount: number; envelope: unknown };
     const ob = comparison.options[1].budget;
     expect(ob.kind === 'raise' && [ob.amount, ob.envelope]).toEqual([single.amount, single.envelope]);
-  });
-
-  it('accès limité (espace d’équipe simulé) : sans links.list, ni éléments concernés ni matrice lus, aucun appel, aucun refus inscrit', async () => {
-    const { app, projectId } = await setup();
-    await app.call('access.enableTeam', { confirm: true });
-    const scope = { kind: 'project' as const, projectId };
-    const cap = (method: string): AccessPermission => ({ grant: { kind: 'capability', method }, scope });
-    const denials = () => app.requireSession().db.all<{ n: number }>(`SELECT COUNT(*) AS n FROM events WHERE action = 'access.denied'`)[0]!.n;
-    const role = await app.call('access.createRole', { name: 'Lecteur sans liens', permissions: [cap('projects.get'), cap('items.get'), cap('items.list')] });
-    const lou = await app.call('access.createAccount', { name: 'Lou' });
-    await app.call('access.assign', { accountId: lou.id, roleId: role.id, scope: { kind: 'workspace' } });
-    await app.call('access.selectAccount', { accountId: lou.id });
-    resetExpectedAccount();
-    const before = denials();
-    seen.length = 0;
-    expect(await (L.loadAffectsLinks as (p: string) => Promise<unknown>)(projectId)).toBeNull();
-    expect(await (R.loadApproverLinks as (p: string) => Promise<unknown>)(projectId)).toBeNull();
-    expect(seen.filter((m) => m === 'links.list')).toEqual([]);
-    expect(denials()).toBe(before);
   });
 });

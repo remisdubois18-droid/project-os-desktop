@@ -1,16 +1,12 @@
 /**
  * SM-14 — donner puis reprendre une décision de point (UC-42 ; critère (3) du plan), migration `core.0015` (§3.3, Q-FORMAT) et deux
  * postes (rejeu). Modèles : `sm13-fichier-projet`, `sm11-espace-avant-studio`, `sm11-deux-postes`. Postes simulés, jamais deux PC.
+ * (Les essais du mode équipe — comptes, rôles, droits, postes, point — ont été retirés avec le mode équipe, D-313.)
  */
-import type { Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
-import { openPointWorkspace, PointAuthority } from '../../src/backend/sync-server/authority';
-import { createSyncServer } from '../../src/backend/sync-server/server';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { phasesMethod } from '../../src/core/methods/builtin';
 import { NOM_ARCHIVE } from '../fixtures/espace-reference/construire';
@@ -115,74 +111,4 @@ describe('SM-14 — migration core.0015 : colonne facultative, à sens unique, r
     expect(err, 'le fichier doit être refusé').not.toBeNull();
     expect(err).toMatchObject({ code: 'VALIDATION', details: { reason: 'schema_differs', side: 'file-newer' } });
   });
-});
-
-describe('SM-14 — deux postes : la décision d’un point rejouée donne les mêmes lignes partout', () => {
-  const BOOT = 'jeton-d-amorcage-du-point-0123456789-abcdef';
-  let env: TestEnv;
-  let server: Server | null = null;
-  let authority: PointAuthority | null = null;
-  afterEach(async () => {
-    if (server) {
-      server.closeAllConnections?.();
-      await new Promise<void>((r) => server!.close(() => r()));
-    }
-    server = null;
-    authority?.close();
-    authority = null;
-    env?.cleanup();
-  });
-  const app = (name: string): BackendApp =>
-    env.makeApp({ settingsDir: join(env.root, `reglages-${name}`), defaultWorkspacesDir: join(env.root, 'espaces'), defaultUserName: name, secrets: new MemorySecretStore(), modules: BACKEND_MODULES });
-  const sync = async (x: BackendApp) => expect((await x.call('sync.syncNow')).ok).toBe(true);
-  const rows = (x: BackendApp) => x.requireSession().db.all<Json>('SELECT id, project_id, phase_key, point_key, kind, comment, decided_by FROM milestone_decisions ORDER BY id');
-
-  it('décision sur A, décision sur B, convergence : mêmes lignes (`point_key` comprise, hors l’heure de rejeu) sur A, au point et sur B', async () => {
-    env = (await import('./f1a-montage')).testEnv();
-    const root = env.root;
-    const a = app('A');
-    await a.call('workspace.create', { directory: join(root, 'espaces', 'A'), name: 'Équipe' });
-    const camille = (await a.call('access.enableTeam', { confirm: true, accountName: 'Camille' })).currentAccount!;
-    const nina = await a.call('access.createAccount', { name: 'Nina' });
-    const rw = await a.call('access.createRole', {
-      name: 'Lecture et écriture',
-      permissions: [
-        { grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'workspace' } },
-        { grant: { kind: 'nature', nature: 'write' }, scope: { kind: 'workspace' } },
-      ],
-    });
-    await a.call('access.assign', { accountId: nina.id, roleId: rw.id, scope: { kind: 'workspace' } });
-    const def = methode('user.sm14_deux');
-    await a.call('methods.importDefinition', { definition: def });
-    const archive = join(root, 'etat-initial.zip');
-    await a.call('backup.create', { destination: archive });
-    const p = app('Point');
-    const pointDir = join(root, 'point');
-    await openPointWorkspace(p, pointDir, archive);
-    authority = new PointAuthority(p, pointDir);
-    server = createSyncServer({ token: BOOT, host: '127.0.0.1', authority });
-    await new Promise<void>((r) => server!.listen(0, '127.0.0.1', () => r()));
-    const url = `http://127.0.0.1:${(server!.address() as AddressInfo).port}`;
-    await a.call('sync.configure', { url, profile: 'poste' });
-    await a.call('sync.setToken', { token: (await a.call('sync.issueAccountToken', { accountId: camille.id, bootstrapToken: BOOT })).token });
-    await a.call('sync.register');
-    const n = app('N');
-    await n.call('sync.join', { url, profile: 'poste', token: (await a.call('sync.issueAccountToken', { accountId: nina.id, bootstrapToken: BOOT })).token, directory: join(root, 'espaces', 'N') });
-    await n.call('access.selectAccount', { accountId: nina.id });
-
-    const id = (await a.call('projects.create', { name: 'Projet à points', methodKey: def.key })).id;
-    const rev = async (x: BackendApp) => (await x.call('projects.get', { id })).project.rev;
-    for (const x of [a, n, a, n]) await sync(x);
-    await a.call('phases.decide', { projectId: id, rev: await rev(a), phaseKey: 'cadrage', pointKey: 'pt_info', kind: 'approved' } as never);
-    for (const x of [a, n, a, n]) await sync(x);
-    await n.call('phases.decide', { projectId: id, rev: await rev(n), phaseKey: 'cadrage', pointKey: 'pt_oblig', kind: 'derogation', comment: 'Urgence' } as never);
-    for (const x of [n, a, n, a]) await sync(x);
-    const chezA = rows(a);
-    expect(chezA.map((r) => [r.point_key, r.kind])).toEqual([['pt_info', 'approved'], ['pt_oblig', 'derogation']].sort());
-    expect(rows(p)).toEqual(chezA);
-    expect(rows(n)).toEqual(chezA);
-    const etat = async (x: BackendApp) => ((await x.call('phases.overview', { projectId: id })) as Json).points.map((q: Json) => [q.key, q.state]);
-    expect(await etat(n)).toEqual(await etat(a));
-    expect(await etat(a)).toEqual([['pt_info', 'approved'], ['pt_oblig', 'derogated']]);
-  }, 300_000);
 });

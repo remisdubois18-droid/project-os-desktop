@@ -166,50 +166,6 @@ function leaksInWorkspace(fragments: readonly string[] = FRAGMENTS): string[] {
 }
 
 describe('sonde P10 rejouée : un serveur recopie le texte envoyé dans son message d’erreur', () => {
-  it('mode équipe : un autre compte sans droit « finance » ne lit rien du texte envoyé (traces, historique, journal)', async () => {
-    const c = await connection();
-    const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
-    // Point configuré (jamais joint) : le journal de synchronisation du poste est réellement écrit (« non inscrit »).
-    await app.call('sync.configure', { url: 'http://127.0.0.1:9', profile: 'poste' });
-    const WS = { kind: 'workspace' } as const;
-    const cap = (method: string): AccessPermission => ({ grant: { kind: 'capability', method }, scope: WS });
-    const basile = await app.call('access.createAccount', { name: 'Basile' });
-    const role = await app.call('access.createRole', { name: 'Lecteur des traces', permissions: ['projects.list', 'projects.get', 'providers.runs', 'history.list'].map(cap) });
-    await app.call('access.assign', { accountId: basile.id, roleId: role.id, scope: WS });
-
-    // Le propriétaire lance « Réunion — actions » : échec ; il reçoit le message du fournisseur sur le moment.
-    const r = await runMeeting(c.id);
-    expect(r.run).toMatchObject({ outcome: 'failed', errorKind: 'bad_request', proposalIds: [] });
-    expect(r.run.error).toContain('12 345 euros est confidentiel');
-    expect(r.run.error).toMatch(/Requête refusée par le fournisseur \(400\)/);
-    expect(r.run.error).not.toContain(KEY);
-
-    // Basile (sans « finance ») lit les traces et l'historique, comme dans la sonde P10 : rien du texte envoyé.
-    await app.call('access.selectAccount', { accountId: basile.id });
-    await expect(app.call('finance.budget', { projectId })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    const runs = await app.call('providers.runs', {});
-    expect(runs.map((x) => x.id)).toContain(r.run.id);
-    expect(leaks(runs)).toEqual([]);
-    const history = [...(await app.call('history.list', { projectId, limit: 200 })), ...(await app.call('history.list', { limit: 1000 }))];
-    expect(leaks(history)).toEqual([]);
-    const failed = history.find((e) => e.entityKind === 'provider_run' && e.entityId === r.run.id)!;
-    expect(failed.data).toMatchObject({ summary: expect.stringMatching(/échec, aucune proposition créée — Requête refusée par le fournisseur \(400\)/) });
-    expect(leaks(await app.call('sync.journal', {}))).toEqual([]);
-
-    // Ce qui est gardé : statut, nature de l'erreur, message fixe ; rien du texte du serveur.
-    await app.call('access.selectAccount', { accountId: owner.id });
-    const kept = (await app.call('providers.runs', { projectId }))[0]!;
-    expect(kept).toMatchObject({ id: r.run.id, outcome: 'failed', errorKind: 'bad_request' });
-    expect(kept.error).toMatch(/Requête refusée par le fournisseur \(400\)\. Message du fournisseur non conservé/);
-    expect(leaks(kept)).toEqual([]);
-    // Journal du poste réellement écrit pour cet envoi (ligne du propriétaire), sans rien du texte envoyé.
-    const journal = await app.call('sync.journal', {});
-    expect(journal.entries.map((e) => e.method)).toContain('providers.run');
-    expect(leaks(journal)).toEqual([]);
-    expect(leaks(await app.call('history.list', { limit: 1000 }))).toEqual([]);
-    expect(leaksInWorkspace()).toEqual([]);
-  });
-
   it('mode individuel : rien gardé non plus ; l’appelant reçoit le message sur le moment', async () => {
     const c = await connection();
     const r = await runMeeting(c.id);
@@ -217,7 +173,6 @@ describe('sonde P10 rejouée : un serveur recopie le texte envoyé dans son mess
     expect(r.run.error).toContain(`Invalid request near: Compte rendu :\n\n${SENT} [${MARK}]`);
     expect(leaks(await app.call('providers.runs', {}))).toEqual([]);
     expect(leaks(await app.call('history.list', { limit: 1000 }))).toEqual([]);
-    expect(leaks(await app.call('sync.journal'))).toEqual([]);
     expect(leaksInWorkspace()).toEqual([]);
     // Persistance : la trace relue après réouverture garde le message fixe.
     const dir = join(env.workspacesDir, 'ws');
@@ -365,55 +320,6 @@ describe('transcription : le message du moteur n’est gardé ni par les traces 
  * texte complet n'est rendu qu'à l'appelant, dans la réponse de l'appel.
  */
 describe('création des propositions : refus et valeurs non reprises gardés sans titre ni valeur', () => {
-  /** Compte qui lance l'assistant sans droit de proposer (Noé) et lecteur des traces sans droit « finance » (Basile). */
-  async function teamAccounts() {
-    const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
-    const WS = { kind: 'workspace' } as const;
-    const cap = (method: string): AccessPermission => ({ grant: { kind: 'capability', method }, scope: WS });
-    const make = async (name: string, permissions: AccessPermission[]) => {
-      await app.call('access.selectAccount', { accountId: owner.id });
-      const account = await app.call('access.createAccount', { name });
-      const role = await app.call('access.createRole', { name: `Rôle ${name}`, permissions });
-      await app.call('access.assign', { accountId: account.id, roleId: role.id, scope: WS });
-      return account;
-    };
-    const noe = await make('Noé', [{ grant: { kind: 'nature', nature: 'read' }, scope: WS }, cap('providers.run')]);
-    const basile = await make('Basile', ['projects.list', 'projects.get', 'providers.runs', 'history.list'].map(cap));
-    return { owner, noe, basile };
-  }
-
-  it('mode équipe : proposition refusée pour le compte qui lance ; l’autre compte ne lit ni titre ni valeur dans la trace', async () => {
-    const c = await connection();
-    const { owner, noe, basile } = await teamAccounts();
-    // L'assistant répond (200) avec une action dont le titre reprend le texte envoyé ; citation exacte (aucun
-    // avertissement de lecture de la réponse : seule la branche du refus est en jeu).
-    behaviour.chat = () => ok(JSON.stringify({ actions: [{ title: 'Valider le budget révisé de 12 345 euros', assignee: null, due: null, excerpt: 'le budget révisé de 12 345 euros est confidentiel.' }] }));
-    await app.call('access.selectAccount', { accountId: noe.id });
-    const r = await runMeeting(c.id);
-    expect(r.run).toMatchObject({ outcome: 'proposed', proposalIds: [] });
-    expect(r.proposals).toEqual([]);
-    // Sur le moment, Noé voit le titre et le motif du refus.
-    expect(r.run.warnings.join(' ')).toMatch(/« Valider le budget révisé de 12 345 euros » : proposition refusée pour le compte « Noé » \(/);
-
-    await app.call('access.selectAccount', { accountId: basile.id });
-    await expect(app.call('finance.budget', { projectId })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    const runs = await app.call('providers.runs', {});
-    const kept = runs.find((x) => x.id === r.run.id)!;
-    expect(kept.warnings).toEqual([
-      'Action 1 sur 1 retenue de la réponse : proposition refusée pour le compte « Noé » (FORBIDDEN) ; titre et détail montrés à l’envoi seulement, non conservés.',
-      'Aucune proposition n’a pu être créée pour ce compte (droits).',
-    ]);
-    expect(leaks(runs)).toEqual([]);
-    expect(leaks(await app.call('history.list', { limit: 1000 }))).toEqual([]);
-    expect(leaks(await app.call('history.list', { projectId, limit: 200 }))).toEqual([]);
-    await app.call('access.selectAccount', { accountId: owner.id });
-    expect(leaksInWorkspace()).toEqual([]);
-    // Persistance : la trace relue après réouverture garde l'avertissement neutre.
-    await app.call('workspace.close');
-    await app.call('workspace.open', { directory: join(env.workspacesDir, 'ws') });
-    expect((await app.call('providers.runs', {})).find((x) => x.id === r.run.id)!.warnings).toEqual(kept.warnings);
-  });
-
   it('valeurs non reprises (refus de validation simulé, qui cite la valeur reçue) : proposition créée sans valeurs, trace neutre', async () => {
     const c = await connection();
     behaviour.chat = () => ok(JSON.stringify({ actions: [{ title: 'Préparer le dossier', assignee: 'Alice, budget révisé de 12 345 euros', due: null, excerpt: 'Alice prépare le dossier.' }] }));

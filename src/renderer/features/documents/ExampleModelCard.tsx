@@ -16,8 +16,7 @@ export function ExampleModelCard({ ctx, onReady }: { ctx: ProjectContext; onRead
   const def = ctx.method.definition;
   const docTypes = typesWithTrait(def, 'document');
   const templates = useQuery(() => call('documents.listTemplates', { methodKey: ctx.project.methodKey }), [ctx.project.methodKey], concernsDocuments(null));
-  // Droits lus sans trace (en équipe, un appel refusé s'inscrit au Journal) et mode d'équipe, pour le dire.
-  const rights = useQuery(async () => ({ reason: await exampleModelRights((m) => permissionFor(m)), team: (await call('access.status')).team }), []);
+  const rights = useQuery(async () => ({ reason: await exampleModelRights((m) => permissionFor(m)) }), []);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<{ message: string; done: string; kept: boolean } | null>(null);
 
@@ -60,7 +59,7 @@ export function ExampleModelCard({ ctx, onReady }: { ctx: ProjectContext; onRead
       <p className="empty-title">Essayer avec un modèle d’exemple</p>
       <p className="small">
         Le « Tableau de suivi » liste les actions du projet avec leur responsable, leur échéance et leur statut. Ajoutez-le pour générer un premier document rempli avec les données du projet.
-        Il est rangé dans « Modèles de documents ».{rights.data.team ? ' Dans une équipe, il est partagé avec les autres postes.' : ''}
+        Il est rangé dans « Modèles de documents ».
       </p>
       <Button variant="primary" onClick={() => void add()} disabled={busy}>
         Ajouter le modèle d’exemple

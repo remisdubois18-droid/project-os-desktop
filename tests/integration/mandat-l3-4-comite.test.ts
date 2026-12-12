@@ -143,70 +143,6 @@ describe('mandat-l3-4 — indicateur de comité figé, pièces, situation 31', (
     expect(rows(w)).toBe(n);
   }, 90_000);
 
-  it('accès limité : Bob (actions seulement) n’obtient ni sommes de charge et de temps, ni pièce, ni décision ; aucun refus inscrit', async () => {
-    const w = await world();
-    const claire = (await w.app.call('people.add', { name: 'Claire' })).people.find((x) => x.name === 'Claire')!.id;
-    await w.app.call('timesheets.setFor', { projectId: w.p.id, personId: claire, entries: [{ itemId: w.a2.id, day: '2027-01-11', quantity: 7 }] });
-    const point = await w.app.call('report.create', { projectId: w.p.id, reportDate: JAN, weather: 'watch', weatherNote: '', pieces: [w.doc.item.id] });
-    expect(point.indicators!.indicators.find((i) => i.key === 'charge-realisee')!.value).toBe('7 j');
-    const camille = (await w.app.call('access.enableTeam', { confirm: true, accountName: 'Camille' })).currentAccount!;
-    const bob = await w.app.call('access.createAccount', { name: 'Bob' });
-    const perms: AccessPermission[] = [
-      { grant: { kind: 'group', group: 'projects', nature: 'read' }, scope: { kind: 'project', projectId: w.p.id } },
-      { grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'type', typeKey: 'action', projectId: w.p.id } },
-    ];
-    const role = await w.app.call('access.createRole', { name: 'Actions seulement', permissions: perms });
-    await w.app.call('access.assign', { accountId: bob.id, roleId: role.id, scope: { kind: 'project', projectId: w.p.id } });
-    await w.app.call('access.selectAccount', { accountId: bob.id });
-    const denied = () => w.app.requireSession().db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM events WHERE action = 'access.denied'`)!.n;
-    const n = denied();
-    const got = await w.app.call('report.get', { id: point.id });
-    expect(got.indicators!.indicators.map((i) => i.key)).toEqual(['termines:action']);
-    expect(got.indicators!.indicators[0]!.sources).toEqual(['éléments « Actions » que votre compte lit (2)']);
-    expect(got.indicators!.notes).toEqual([INDICATOR_MEASURES_WITHHELD]);
-    expect(got.frozen?.measures).toBeNull();
-    expect(got.frozen?.pieces).toEqual([]);
-    const all = JSON.stringify(got);
-    for (const t of ['10 j', '7 j', 'Plan de déploiement', 'Choisir le modèle de tablette']) expect(all, t).not.toContain(t);
-    const text = await word(w, point.id, 'bob.docx');
-    const slides = await deck(w, point.id, 'bob.pptx');
-    for (const t of ['10 j prévus', '7 j', 'Plan de déploiement', 'Choisir le modèle de tablette', 'Pièces du point']) {
-      expect(text, t).not.toContain(t);
-      expect(slides, t).not.toContain(t);
-    }
-    expect(text).toContain(INDICATOR_MEASURES_WITHHELD);
-    expect(denied()).toBe(n);
-    // Basile fait des points mais ne lit pas les documents : il ne peut lier aucune pièce (refus clair, rien d'écrit, aucun refus inscrit).
-    await w.app.call('access.selectAccount', { accountId: camille.id });
-    const basile = await w.app.call('access.createAccount', { name: 'Basile' });
-    const scope = { kind: 'project', projectId: w.p.id } as const;
-    const withPoints = await w.app.call('access.createRole', { name: 'Actions et points', permissions: [...perms, { grant: { kind: 'capability', method: 'report.create' }, scope }] });
-    await w.app.call('access.assign', { accountId: basile.id, roleId: withPoints.id, scope });
-    await w.app.call('access.selectAccount', { accountId: basile.id });
-    const count = rows(w);
-    await expect(w.app.call('report.create', { projectId: w.p.id, reportDate: JAN, weather: 'good', weatherNote: '', pieces: [w.doc.item.id] })).rejects.toMatchObject({
-      code: 'VALIDATION',
-      message: expect.stringContaining('ne lit pas les documents'),
-    });
-    expect(rows(w)).toBe(count);
-    // Chloé a le groupe « Documents » en lecture mais, parmi les éléments, seulement les actions : la pièce doit être un document
-    // qu'elle lit, sinon refus (jamais un titre de document lié par un compte qui ne lit pas l'élément).
-    await w.app.call('access.selectAccount', { accountId: camille.id });
-    const chloe = await w.app.call('access.createAccount', { name: 'Chloé' });
-    const docsRole = await w.app.call('access.createRole', {
-      name: 'Documents (liste) et points',
-      permissions: [...perms, { grant: { kind: 'group', group: 'documents', nature: 'read' }, scope }, { grant: { kind: 'capability', method: 'report.create' }, scope }],
-    });
-    await w.app.call('access.assign', { accountId: chloe.id, roleId: docsRole.id, scope });
-    await w.app.call('access.selectAccount', { accountId: chloe.id });
-    const listed = (await w.app.call('documents.list', { projectId: w.p.id })).map((d) => d.item.id);
-    // La liste des documents est déjà réduite aux éléments qu'elle lit : le document n'y est pas, la pièce est refusée.
-    expect(listed).toEqual([]);
-    await expect(w.app.call('report.create', { projectId: w.p.id, reportDate: JAN, weather: 'good', weatherNote: '', pieces: [w.doc.item.id] })).rejects.toMatchObject({ code: 'VALIDATION' });
-    expect(denied()).toBe(n);
-    await w.app.call('access.selectAccount', { accountId: camille.id });
-  }, 90_000);
-
   it('point enregistré avant la conservation des mesures : dit « non conservées », jamais remplacées par le jour', async () => {
     const w = await world();
     const point = await w.app.call('report.create', { projectId: w.p.id, reportDate: JAN, weather: 'good', weatherNote: '' });
@@ -221,30 +157,6 @@ describe('mandat-l3-4 — indicateur de comité figé, pièces, situation 31', (
     const text = await word(w, point.id, 'ancien.docx');
     expect(text).toContain(INDICATOR_MEASURES_NOT_KEPT);
     expect(text).not.toContain('10 j prévus');
-  }, 90_000);
-
-  it('rejeu (deux postes simulés) : mesures et pièces reçues gardées telles quelles ; mesures abîmées refusées, rien n’est écrit', async () => {
-    const w = await world();
-    const point = await w.app.call('report.create', { projectId: w.p.id, reportDate: JAN, weather: 'watch', weatherNote: 'Reçu', pieces: [w.doc.item.id] });
-    const row = w.app.requireSession().db.get<{ snapshot: string; baseline_id: string | null }>('SELECT snapshot, baseline_id FROM progress_reports WHERE id = ?', point.id)!;
-    const env0 = JSON.parse(row.snapshot) as { scope: string[] | null; items: unknown[]; frozen: Record<string, unknown> };
-    // Ce poste a d'autres données (l'autre action terminée) : rien de cela n'entre au point reçu.
-    const a2 = await w.app.call('items.get', { id: w.a2.id });
-    await w.app.call('items.transition', { id: a2.id, rev: a2.rev, to: 'terminee' });
-    const replay = (params: Record<string, unknown>) =>
-      contexts.get('sync')!.capture.replay({ id: newId(), method: 'report.record', params, createdIds: [newId()], accountId: null, accountName: 'Camille', at: new Date().toISOString(), source: 'received', scopes: [{ kind: 'project', projectId: w.p.id }] } as never);
-    const base = { projectId: w.p.id, reportDate: '2027-01-15', weather: 'watch', weatherNote: 'Reçu', snapshot: env0.items, snapshotScope: env0.scope, baselineId: row.baseline_id, budget: null };
-    const n = rows(w);
-    const bad = await replay({ ...base, frozen: { ...env0.frozen, measures: { unit: 'j' } } });
-    expect(bad).toMatchObject({ ok: false });
-    expect(rows(w)).toBe(n);
-    const ok = await replay({ ...base, frozen: env0.frozen });
-    expect(ok).toMatchObject({ ok: true });
-    const list = await w.app.call('report.list', { projectId: w.p.id });
-    const received = await w.app.call('report.get', { id: list.find((r) => r.reportDate === '2027-01-15')!.id });
-    expect(received.frozen?.measures).toEqual(env0.frozen['measures']);
-    expect(received.frozen?.pieces).toEqual(env0.frozen['pieces']);
-    expect(received.indicators!.indicators.find((i) => i.key === 'part-charge')!.value).toBe('10 %');
   }, 90_000);
 
   it('R2, R3 (S31) : action et pièce supprimées après le point — pour le lecteur de tout le projet (supprimés compris), photographie, Word et diaporama gardent les comptes ; la pièce est dite supprimée, sans titre', async () => {
@@ -273,64 +185,5 @@ describe('mandat-l3-4 — indicateur de comité figé, pièces, situation 31', (
     // Ce qui ne dépend que des comptes et de la pièce est identique, au mot près.
     const annex = (t: string) => t.slice(t.indexOf('Indicateurs du comité — '));
     expect(annex(after.word)).toBe(annex(before.word).replace(line, gone));
-  }, 90_000);
-
-  it('R5 : lecteur qui lit chaque élément vivant mais pas les supprimés — sommes non communiquées, sources « que votre compte lit » ; aucun refus inscrit', async () => {
-    const w = await world();
-    const point = await w.app.call('report.create', { projectId: w.p.id, reportDate: JAN, weather: 'watch', weatherNote: '' });
-    const camille = (await w.app.call('access.enableTeam', { confirm: true, accountName: 'Camille' })).currentAccount!;
-    const others = (await w.app.call('items.list', { projectId: w.p.id })).map((i) => i.id).filter((id) => id !== w.a2.id);
-    const scope = { kind: 'project', projectId: w.p.id } as const;
-    const perms: AccessPermission[] = [
-      { grant: { kind: 'group', group: 'projects', nature: 'read' }, scope },
-      { grant: { kind: 'capability', method: 'items.list' }, scope },
-      ...others.map((objectId): AccessPermission => ({ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'object', objectId } })),
-    ];
-    const vivants = await w.app.call('access.createAccount', { name: 'Véra' });
-    const role = await w.app.call('access.createRole', { name: 'Chaque élément vivant', permissions: perms });
-    await w.app.call('access.assign', { accountId: vivants.id, roleId: role.id, scope });
-    // L'action à 9 j, la seule qu'elle ne lit pas, est supprimée : Véra lit désormais chaque élément vivant du projet.
-    await w.app.call('items.delete', { id: w.a2.id, rev: (await w.app.call('items.get', { id: w.a2.id })).rev });
-    await w.app.call('access.selectAccount', { accountId: vivants.id });
-    const denied = () => w.app.requireSession().db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM events WHERE action = 'access.denied'`)!.n;
-    const n = denied();
-    expect((await w.app.call('items.list', { projectId: w.p.id })).map((i) => i.id).sort()).toEqual([...others].sort());
-    const got = await w.app.call('report.get', { id: point.id });
-    expect(got.frozen?.measures).toBeNull();
-    expect(got.indicators!.notes).toEqual([INDICATOR_MEASURES_WITHHELD]);
-    expect(got.indicators!.indicators.map((i) => i.key)).toEqual(expect.not.arrayContaining(['part-charge', 'charge-realisee', 'reste']));
-    expect(got.indicators!.indicators.find((i) => i.key === 'termines:action')!.sources).toEqual(['éléments « Actions » que votre compte lit (1)']);
-    const text = await word(w, point.id, 'vera.docx');
-    expect(text).toContain(INDICATOR_MEASURES_WITHHELD);
-    for (const t of ['10 j prévus', '9 j']) expect(text, t).not.toContain(t);
-    expect(denied()).toBe(n);
-    await w.app.call('access.selectAccount', { accountId: camille.id });
-  }, 90_000);
-
-  it('R5 : auteur partiel — valeurs « à compléter » dans `report.get` et dans le Word, pour lui comme pour un lecteur de tout le projet', async () => {
-    const w = await world();
-    const camille = (await w.app.call('access.enableTeam', { confirm: true, accountName: 'Camille' })).currentAccount!;
-    const scope = { kind: 'project', projectId: w.p.id } as const;
-    const perms: AccessPermission[] = [
-      { grant: { kind: 'group', group: 'projects', nature: 'read' }, scope },
-      { grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'type', typeKey: 'action', projectId: w.p.id } },
-      { grant: { kind: 'capability', method: 'report.create' }, scope },
-    ];
-    const bob = await w.app.call('access.createAccount', { name: 'Bob' });
-    const role = await w.app.call('access.createRole', { name: 'Actions et points', permissions: perms });
-    await w.app.call('access.assign', { accountId: bob.id, roleId: role.id, scope });
-    await w.app.call('access.selectAccount', { accountId: bob.id });
-    const point = await w.app.call('report.create', { projectId: w.p.id, reportDate: JAN, weather: 'watch', weatherNote: '' });
-    for (const who of [bob.id, camille.id]) {
-      await w.app.call('access.selectAccount', { accountId: who });
-      const got = await w.app.call('report.get', { id: point.id });
-      expect(got.frozen?.incompleteParts, who).toContain('progress');
-      const termines = got.indicators!.indicators.find((i) => i.key === 'termines:action')!;
-      expect(termines, who).toMatchObject({ value: null, detail: null, missing: INDICATOR_AUTHOR_PARTIAL });
-      for (const i of got.indicators!.indicators) expect(i.value, `${who} ${i.key}`).toBeNull();
-      const text = await word(w, point.id, `auteur-partiel-${who}.docx`);
-      expect(text, who).toContain(INDICATOR_AUTHOR_PARTIAL);
-      for (const t of ['50 %', '1 sur 2', '10 %', '1 j sur 10 j prévus']) expect(text, `${who} ${t}`).not.toContain(t);
-    }
   }, 90_000);
 });

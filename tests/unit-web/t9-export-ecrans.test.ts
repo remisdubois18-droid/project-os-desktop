@@ -41,9 +41,8 @@ describe('balayage statique du panneau', () => {
     expect(PANEL).toContain('posprojet');
     expect(PANEL).not.toMatch(/'projectfile\.deposit'|'documents\.export/);
   });
-  it('le droit et le prêt sont lus sans trace : `decisionFor`, jamais un appel pour voir ; rien en équipe', () => {
+  it('le droit et le prêt sont lus sans trace : `decisionFor`, jamais un appel pour voir', () => {
     expect(PANEL).toContain("decisionFor('projectfile.build'");
-    expect(PANEL).toMatch(/status\.team\) return/);
     expect(PANEL).toMatch(/r\.role === 'gave' && r\.state === 'open'/);
   });
 });

@@ -36,10 +36,8 @@ type After = { unit: string; resource: string; state: 'ok' | 'hidden' | 'failed'
 type Outcome = { kind: 'failed' } | { kind: 'ok'; result: SlipResult; load: { resource: string; text: string }[] | null; after: After[] | null; projectsRead: number };
 let screenSlipReads: (today: string) => Reads;
 let loadDependencySlip: (reads: Reads, a: { projectId: string; itemId: string; workdays: number }) => Promise<Outcome>;
-let resetExpectedAccount: () => void;
 beforeAll(async () => {
   ({ screenSlipReads, loadDependencySlip } = (await import(RUNTIME.load)) as never);
-  ({ resetExpectedAccount } = (await import(RUNTIME.client)) as never);
 });
 
 const T0 = new Date(2031, 9, 8, 10, 0, 0);
@@ -153,51 +151,3 @@ const group = (g: string): AccessPermission => ({ grant: { kind: 'group', group:
 const readProject = (projectId: string): AccessPermission => ({ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'project', projectId } });
 const object = (objectId: string): AccessPermission => ({ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'object', objectId } });
 
-describe('mandat-l4-4b — accès limité (équipe simulée)', () => {
-  async function member(a: BackendApp, name: string, permissions: AccessPermission[]) {
-    const admin = (await a.call('access.enableTeam', { confirm: true, accountName: 'Marc Petit' })).currentAccount!;
-    await a.call('access.selectAccount', { accountId: admin.id });
-    const acc = await a.call('access.createAccount', { name });
-    const role = await a.call('access.createRole', { name: `Rôle de ${name}`, permissions });
-    await a.call('access.assign', { accountId: acc.id, roleId: role.id, scope: WS });
-    await a.call('access.selectAccount', { accountId: acc.id });
-    resetExpectedAccount();
-    return acc;
-  }
-
-  it('compte qui lit Réseau et Ferry, pas Jaurès : la charge après glissement est calculée sans le Câblage ; ni Jaurès ni Câblage nommés', async () => {
-    const s = await seeded();
-    await member(s.a, 'Alice Partielle', [group('portfolio'), group('finance'), readProject(s.reseau.id), readProject(s.ferry.id)]);
-    const print = fingerprint(s.a);
-    const o = okOf(await simulate(s));
-    const after = o.after![0]!;
-    expect(after.state).toBe('ok');
-    expect(loadsOf(after.result!, 'Claire', W27)!.loads).toEqual([0, 2]);
-    const text = JSON.stringify(o);
-    for (const hidden of ['Jaurès', 'Câblage', s.cablage.id, s.jaures.id]) expect(text, hidden).not.toContain(hidden);
-    expect(fingerprint(s.a)).toBe(print);
-  }, 60_000);
-
-  it('lecteur partiel (ne lit que les « Baies » de Ferry) : aucun scénario rendu (filtre d’accès), la fenêtre le dira ; rien ne fuit, rien n’est écrit', async () => {
-    const s = await seeded();
-    const ferry = { kind: 'project' as const, projectId: s.ferry.id };
-    const cap = (method: string): AccessPermission => ({ grant: { kind: 'capability', method }, scope: ferry });
-    await member(s.a, 'Basile Partiel', [group('projects'), group('portfolio'), group('finance'), readProject(s.reseau.id), cap('items.list'), cap('links.list'), object(s.baies.id)]);
-    const print = fingerprint(s.a);
-    const before = events(s.a);
-    const o = okOf(await simulate(s));
-    expect(o.after).toEqual([{ unit: 'j', resource: 'Claire', state: 'hidden' }]);
-    // Par l'API, la même demande : la réponse n'a pas de scénario.
-    const w = await s.a.call('portfolio.workload', {
-      period: 'week',
-      scenario: { resource: 'Claire', unit: 'j', options: [{ changes: [{ kind: 'slip', moves: [{ itemId: s.cablage.id, start: '2031-10-29', end: '2031-11-03' }] }] }] },
-    });
-    expect(w.scenario).toBeUndefined();
-    // Le compte lit les fiches des projets (groupe « projects ») : la charge partagée, inchangée par cette tranche, nomme Jaurès dans sa liste des
-    // projets ; aucun élément non lu n'apparaît, ni dans la fenêtre ni dans la réponse.
-    for (const hidden of ['Jaurès', 'Câblage', s.cablage.id]) expect(JSON.stringify(o), hidden).not.toContain(hidden);
-    for (const hidden of ['Câblage', s.cablage.id]) expect(JSON.stringify(w), hidden).not.toContain(hidden);
-    expect(fingerprint(s.a)).toBe(print);
-    expect(events(s.a)).toBe(before);
-  }, 60_000);
-});

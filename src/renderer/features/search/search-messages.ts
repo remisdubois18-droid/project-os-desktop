@@ -13,7 +13,6 @@ export const SEARCH_TITLE = 'Chercher dans les projets, les cartes et les réuni
 export const SEARCH_ARCHIVED_LABEL = 'Chercher aussi dans les cartes archivées';
 export const SEARCH_TRASH_LABEL = 'Chercher aussi dans la corbeille';
 export const SEARCH_SORT_LABEL = 'Ordre des résultats';
-export const SEARCH_TEAM_NOTE = 'Les résultats ne montrent que ce que votre compte peut lire.';
 export const SEARCH_NOT_KEPT = 'Rien de ce que vous cherchez n’est gardé.';
 export const SEARCH_CAPPED = 'Affinez votre recherche pour voir la suite.';
 export const SEARCH_COPY_NOTE = 'Les projets que ce poste ne détient qu’en copie partielle ne sont pas cherchés.';

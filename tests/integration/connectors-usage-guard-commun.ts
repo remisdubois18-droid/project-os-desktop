@@ -45,7 +45,8 @@ export interface GuardEnv {
   rest?: SimulatedRest;
   env: TestEnv;
   app: BackendApp;
-  access: ModuleContext;
+  /** Contexte du module `connectors` (accès à la base de la session). */
+  context: ModuleContext;
   /** Vue du coffre du module `connectors` (clés `connectors/…`), celle que reçoit son service. */
   secrets: SecretStore;
   projectId: string;
@@ -106,8 +107,8 @@ export function useGuardEnvironment(options: { usage?: UsageContext; rest?: bool
       ),
     });
     await g.app.call('workspace.create', { directory: join(g.env.workspacesDir, 'ws'), name: 'Essai de la règle d’usage' });
-    g.access = contexts.get('access')!;
-    g.secrets = contexts.get('connectors')!.secrets;
+    g.context = contexts.get('connectors')!;
+    g.secrets = g.context.secrets;
     g.projectId = (await g.app.call('projects.create', { name: 'Projet fictif', methodKey: 'builtin.simple' })).id;
   });
   afterEach(() => g.env.cleanup());
@@ -133,7 +134,7 @@ export async function webdavConnection(g: GuardEnv): Promise<string> {
 
 /** Range une forme dans la base, telle quelle (JSON jamais validé à la lecture), sans passer par le service. */
 export function storeForm(g: GuardEnv, id: string, form: { remote?: (r: Record<string, unknown>) => Record<string, unknown>; config?: (c: Record<string, unknown>) => Record<string, unknown> }): void {
-  const db = g.access.requireSession().db;
+  const db = g.context.requireSession().db;
   const row = db.get<{ remote: string | null; config: string }>('SELECT remote, config FROM connector_connections WHERE id = ?', id)!;
   if (form.remote) db.run('UPDATE connector_connections SET remote = ? WHERE id = ?', JSON.stringify(form.remote(JSON.parse(row.remote ?? '{}') as Record<string, unknown>)), id);
   if (form.config) db.run('UPDATE connector_connections SET config = ? WHERE id = ?', JSON.stringify(form.config(JSON.parse(row.config) as Record<string, unknown>)), id);

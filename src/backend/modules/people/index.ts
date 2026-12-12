@@ -16,11 +16,8 @@ import { PeopleService, type TeamAccounts } from './service';
 
 function createPeopleHandlers(ctx: ModuleContext): Handlers<keyof PeopleApi & string> {
   const svc = () => ctx.requireSession().service('people', (s) => new PeopleService(s));
-  /** Comptes actifs de l'équipe, tels que l'écran les propose déjà (`access.status`, toujours permise) ; `null` hors équipe. */
-  const accounts = async (): Promise<TeamAccounts> => {
-    const status = await ctx.app.call('access.status');
-    return status.team ? status.selectableAccounts.map((a) => ({ id: a.id, name: a.name })) : null;
-  };
+  /** Comptes de l'équipe : aucun en V1 (sans comptes, D-312). */
+  const accounts = async (): Promise<TeamAccounts> => null;
   return {
     'people.list': () => svc().list(),
     'people.add': async (p) => svc().add(p.name, await accounts()),

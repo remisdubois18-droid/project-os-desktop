@@ -32,12 +32,11 @@ export const SEARCH_SOURCES: readonly SearchSource[] = [
   { table: 'board_columns', owner: 'boards', columns: ['id', 'project_id', 'view_key'] },
   { table: 'board_placements', owner: 'boards', columns: ['item_id', 'view_key', 'project_id', 'column_id'] },
   // Mandat D-288, tranche X-S (S32-a) : texte de chaque version d'un document (lu tel que le module Documents l'a gardé à
-  // l'écriture), archivage du document, état des visas de la version, réglage « espace d'équipe ». Lecture seule.
+  // l'écriture), archivage du document, état des visas de la version. Lecture seule.
   { table: 'document_versions', owner: 'documents', columns: ['id', 'document_id', 'project_id', 'version', 'content_text', 'created_at'] },
   { table: 'document_details', owner: 'documents', columns: ['document_id', 'project_id', 'archived_at'] },
   { table: 'doc_review_circuits', owner: 'docreviews', columns: ['id', 'project_id', 'document_id', 'version_id', 'state'] },
   { table: 'doc_review_reviewers', owner: 'docreviews', columns: ['circuit_id', 'project_id', 'verdict'] },
-  { table: 'access_settings', owner: 'access', columns: ['key', 'value'] },
 ];
 
 /** Lignes lues par page : la lecture cède la main entre deux pages. */
@@ -100,8 +99,4 @@ export const SQL = {
   reviewVerdicts:
     'SELECT r.circuit_id AS circuit_id, r.verdict AS verdict FROM doc_review_reviewers r ' +
     'JOIN doc_review_circuits c ON c.id = r.circuit_id AND c.project_id = r.project_id WHERE r.project_id = ?',
-  /** Espace d'équipe (X-S) : même règle que `isTeamDb` (`workcal/read.ts`) et `isTeamSpace` (`meetings/spoken.ts`), relue ici. */
-  teamSetting: "SELECT value FROM access_settings WHERE key = 'team'",
-  /** La table du réglage existe-t-elle ? (un tout ancien espace ne l'a pas : il n'est pas d'équipe) */
-  accessSettingsTable: "SELECT 1 AS x FROM sqlite_master WHERE type = 'table' AND name = 'access_settings'",
 } as const;

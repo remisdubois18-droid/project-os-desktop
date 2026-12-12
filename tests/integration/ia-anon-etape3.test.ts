@@ -329,18 +329,3 @@ describe('tous les champs, « personne » compris (relance 1)', () => {
   });
 });
 
-describe('espace d’équipe : pas de remplissage dans cette version', () => {
-  it('aperçu, remplissage et annulation refusés avec un message clair ; rien n’est envoyé ni écrit', async () => {
-    const c = await connect();
-    const { result } = await fillOnce(c.id);
-    const sent = chats().length;
-    await app.call('access.enableTeam', { confirm: true, accountName: 'Camille' });
-    for (const attempt of [app.call('assistantFill.preview', input(c.id)), app.call('assistantFill.fill', { ...input(c.id), fingerprint: 'f'.repeat(64) }), app.call('assistantFill.undo', { id: result.mark!.id, itemId })]) {
-      const refusal = await rejected(attempt);
-      expect(refusal.code).toBe('VALIDATION');
-      expect(refusal.message).toContain('espace individuel');
-    }
-    expect(chats().length).toBe(sent);
-    expect((await app.call('items.get', { id: itemId })).fields.description).toBe(FILLED);
-  });
-});

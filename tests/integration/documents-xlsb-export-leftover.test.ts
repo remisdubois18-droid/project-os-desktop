@@ -182,51 +182,6 @@ describe('export XLSB par l’API : avertissement d’un dossier de travail rest
     expect(error!.details).toEqual({ systemCode: 'ENOSPC' });
   });
 
-  it('retrait impossible, compte changé pendant l’export : FORBIDDEN inchangé, sans l’emplacement de la copie ; avertissement au journal du poste', async () => {
-    const document = await importDocument(); await app.call('access.enableTeam', { confirm: true });
-    const other = await app.call('access.createAccount', { name: 'Autre compte' });
-    fault.remaining = 1000;
-    const { error, path } = await heldExport(document.item.id, async () => { await app.call('access.selectAccount', { accountId: other.id }); });
-    expect(error).toMatchObject({ code: 'FORBIDDEN', message: 'L’espace ou le compte a changé pendant l’export XLSB. Rien n’a été écrit.' });
-    expect(existsSync(path)).toBe(false);
-    expect(leftovers()).toHaveLength(1);
-    expect(journalNotices()).toHaveLength(1);
-    expect(journalNotices()[0]).toContain(leftovers()[0]);
-  });
-
-  it('retrait impossible, droits retirés pendant l’export : refus des droits inchangé ; avertissement au journal du poste', async () => {
-    const document = await importDocument();
-    const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
-    const reader = await app.call('access.createAccount', { name: 'Lecture révoquée' });
-    const role = await app.call('access.createRole', { name: 'Lecture temporaire', permissions: [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'workspace' } }] });
-    const assignment = await app.call('access.assign', { accountId: reader.id, roleId: role.id, scope: { kind: 'workspace' } });
-    await app.call('access.selectAccount', { accountId: reader.id });
-    fault.remaining = 1000;
-    const { error } = await heldExport(document.item.id, async () => {
-      await app.call('access.selectAccount', { accountId: owner.id });
-      await app.call('access.unassign', { id: assignment.id });
-      await app.call('access.selectAccount', { accountId: reader.id });
-    });
-    expect(error).toMatchObject({ code: 'FORBIDDEN' });
-    expect(error!.message).not.toContain(LEFTOVER);
-    expect(error!.message).not.toContain(root);
-    expect(journalNotices()).toHaveLength(1);
-  });
-
-  it('retrait impossible, conversion refusée après la copie puis compte changé : FORBIDDEN seul, ni refus ni avertissement transmis ; journal du poste', async () => {
-    // Accepté à l'inspection, refusé par le moteur APRÈS la copie privée (même source que documents-xlsb-cleanup).
-    const document = await importDocument(xlsbFixture({ sheets: 1, sheet: simpleSheet('<c r="A1"><v>9007199254740991</v></c>') }));
-    await app.call('access.enableTeam', { confirm: true });
-    const other = await app.call('access.createAccount', { name: 'Sans accès au diagnostic' });
-    fault.remaining = 1000;
-    const { error, value } = await heldExport(document.item.id, async () => { await app.call('access.selectAccount', { accountId: other.id }); });
-    expect(value).toBeUndefined();
-    expect(error).toMatchObject({ code: 'FORBIDDEN', message: 'L’espace ou le compte a changé pendant l’export XLSB. Rien n’a été écrit.' });
-    expect(leftovers()).toHaveLength(1);
-    expect(journalNotices()).toHaveLength(1);
-    expect(journalNotices()[0]).toContain(leftovers()[0]);
-  });
-
   it('retrait impossible, espace fermé pendant l’export : FORBIDDEN inchangé ; avertissement au journal du poste', async () => {
     const document = await importDocument();
     fault.remaining = 1000;

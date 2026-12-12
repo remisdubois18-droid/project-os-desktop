@@ -12,7 +12,7 @@ import { usePeopleChanged, type MergeProposalsProps } from '../../components/peo
 import { callIfAllowed } from '../../components/permissions';
 import { NoRightNote } from '../../components/pilot-rights';
 import { Button } from '../../components/ui';
-import { MergeDialog, mergeSelfOf, useCanMerge } from './merge-dialog';
+import { MergeDialog, useCanMerge } from './merge-dialog';
 import { PEOPLE_NO_RIGHT, PEOPLE_SECTION_LABEL, proposalText } from './people-messages';
 import { PeopleListDialog } from './PeopleList';
 
@@ -24,10 +24,8 @@ import { PeopleListDialog } from './PeopleList';
 export function MergeProposalsBlock({ names, onMerged }: MergeProposalsProps) {
   const titleId = useId();
   // I1 (relance 1) : lue seulement avec le droit (`null` : pas le droit — le bloc ne rend rien, aucun refus inscrit).
-  const list = useQuery(() => callIfAllowed('people.list', undefined), [], (n) => n.some((x) => x.entityKind.startsWith('access_') || x.entityKind === 'workspace'));
+  const list = useQuery(() => callIfAllowed('people.list', undefined), [], (n) => n.some((x) => x.entityKind === 'workspace'));
   usePeopleChanged(list.reload);
-  const access = useQuery(() => call('access.status'), [], (n) => n.some((x) => x.entityKind.startsWith('access_') || x.entityKind === 'workspace'));
-  const self = useMemo(() => mergeSelfOf(access.data, list.data), [access.data, list.data]);
   const canMerge = useCanMerge();
   const [open, setOpen] = useState<MergeProposal | null>(null);
   const [listOpen, setListOpen] = useState(false);
@@ -73,7 +71,7 @@ export function MergeProposalsBlock({ names, onMerged }: MergeProposalsProps) {
         ))}
       </ul>
       {canMerge === false && <NoRightNote>{PEOPLE_NO_RIGHT}</NoRightNote>}
-      {open && <MergeDialog names={open.names} listed={known} known={known} refusable onDone={done} self={self} onClose={() => setOpen(null)} />}
+      {open && <MergeDialog names={open.names} listed={known} known={known} refusable onDone={done} onClose={() => setOpen(null)} />}
     </section>
     </>
   );

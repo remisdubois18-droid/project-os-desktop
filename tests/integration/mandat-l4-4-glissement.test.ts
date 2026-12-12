@@ -33,10 +33,8 @@ type Reads = Record<'project' | 'items' | 'links' | 'team' | 'people' | 'workloa
 type Outcome = { kind: 'failed' } | { kind: 'ok'; result: SlipResult; load: { resource: string; text: string }[] | null; projectsRead: number };
 let screenSlipReads: (today: string) => Reads;
 let loadDependencySlip: (reads: Reads, a: { projectId: string; itemId: string; workdays: number }) => Promise<Outcome>;
-let resetExpectedAccount: () => void;
 beforeAll(async () => {
   ({ screenSlipReads, loadDependencySlip } = (await import(RUNTIME.load)) as never);
-  ({ resetExpectedAccount } = (await import(RUNTIME.client)) as never);
 });
 
 const T0 = new Date(2026, 11, 9, 10, 0, 0);
@@ -54,7 +52,6 @@ afterEach(() => {
 
 const db = (a: BackendApp) => a.requireSession().db;
 const events = (a: BackendApp) => db(a).get<{ n: number }>('SELECT COUNT(*) AS n FROM events')!.n;
-const denials = (a: BackendApp) => db(a).get<{ n: number }>(`SELECT COUNT(*) AS n FROM events WHERE action = 'access.denied'`)!.n;
 /** Empreinte des données des projets : éléments (valeurs, révisions), liens, capacités. */
 const fingerprint = (a: BackendApp) =>
   JSON.stringify([
@@ -178,70 +175,3 @@ const group = (g: string): AccessPermission => ({ grant: { kind: 'group', group:
 const readProject = (projectId: string): AccessPermission => ({ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'project', projectId } });
 const object = (objectId: string): AccessPermission => ({ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'object', objectId } });
 
-describe('mandat-l4-4 — accès limité (équipe simulée) : rien de ce que le compte ne lit n’est nommé, rien n’est écrit', () => {
-  async function member(a: BackendApp, name: string, permissions: AccessPermission[]) {
-    const admin = (await a.call('access.enableTeam', { confirm: true, accountName: 'Marc Petit' })).currentAccount!;
-    await a.call('access.selectAccount', { accountId: admin.id });
-    const acc = await a.call('access.createAccount', { name });
-    const role = await a.call('access.createRole', { name: `Rôle de ${name}`, permissions });
-    await a.call('access.assign', { accountId: acc.id, roleId: role.id, scope: WS });
-    await a.call('access.selectAccount', { accountId: acc.id });
-    resetExpectedAccount();
-    return acc;
-  }
-
-  it('compte A sans « École Jaurès » : Ferry simulé, le lien vers Jaurès dit « non consultable ici, à vérifier » ; ni titre, ni date, ni nom de Jaurès ; aucun refus inscrit', async () => {
-    const s = await seeded();
-    await member(s.a, 'Alice Partielle', [group('portfolio'), group('finance'), readProject(s.reseau.id), readProject(s.ferry.id)]);
-    const print = fingerprint(s.a);
-    const before = denials(s.a);
-    const o = okOf(await simulate(s));
-    const r = o.result;
-    expect(moves(r, 'École Ferry').map((m) => m[0])).toEqual(['Baies', 'Recette des baies', 'Point d’étape']);
-    const unread = r.links.filter((l) => l.outcome === 'unread');
-    expect(unread).toHaveLength(1);
-    expect(unread[0]).toMatchObject({ succ: null, text: SLIP_UNREAD });
-    const text = JSON.stringify(o);
-    for (const hidden of ['Jaurès', 'Câblage', s.cablage.id, s.jaures.id, '2027-01-11', '15/01/2027']) expect(text, hidden).not.toContain(hidden);
-    expect(fingerprint(s.a)).toBe(print);
-    expect(denials(s.a)).toBe(before);
-  }, 60_000);
-
-  it('compte B qui ne lit que les « Baies » de Ferry : Baies repoussées ; Recette, Point d’étape, Relevé et Câblage jamais nommés ; jours de l’équipe avec la mention (pas de « workcal.people »)', async () => {
-    const s = await seeded();
-    const ferry = { kind: 'project' as const, projectId: s.ferry.id };
-    const cap = (method: string): AccessPermission => ({ grant: { kind: 'capability', method }, scope: ferry });
-    await member(s.a, 'Basile Partiel', [group('projects'), group('portfolio'), group('finance'), readProject(s.reseau.id), cap('items.list'), cap('links.list'), object(s.baies.id)]);
-    const print = fingerprint(s.a);
-    const before = denials(s.a);
-    const o = okOf(await simulate(s));
-    const r = o.result;
-    expect(moves(r, 'École Ferry')).toEqual([['Baies', 'follower', 3, '2026-12-24', '2026-12-29']]);
-    // Fin de Ferry : sur ses seuls éléments lus (les Baies).
-    expect(r.projects.find((p) => p.projectName === 'École Ferry')!.endText).toBe('fin du projet : 23/12/2026 → 29/12/2026');
-    const text = JSON.stringify(o);
-    for (const hidden of ['Recette', 'Point d’étape', 'Relevé', 'Câblage', 'Jaurès', s.recette.id, s.point.id, s.releve.id, s.cablage.id, '2026-12-28', '2026-12-16', '2027-01-11']) expect(text, hidden).not.toContain(hidden);
-    expect(r.links.filter((l) => l.outcome === 'unread').map((l) => [l.pred.title, l.succ, l.text])).toEqual([
-      ['Fibre', null, SLIP_UNREAD],
-      ['Fibre', null, SLIP_UNREAD],
-    ]);
-    // Sans « workcal.people » : jours de l'équipe, avec la mention de la ligne (comme le Gantt).
-    expect(r.start.mention).toBe('lundi à vendredi hors fériés, jours de départ : jours de Marc non lus');
-    expect(r.notes).toContain('lundi à vendredi hors fériés, jours de départ : jours de Claire non lus');
-    // Charge portée : seulement ce que le compte lit (les Baies, 3 j de Claire, et la Fibre).
-    expect(o.load!.map((c) => c.text)).toEqual(['Claire : 3 j portés par les éléments déplacés', 'Marc : 5 j portés par les éléments déplacés']);
-    expect(fingerprint(s.a)).toBe(print);
-    expect(denials(s.a)).toBe(before);
-  }, 60_000);
-
-  it('compte qui ne lit les éléments de Ferry que « selon l’élément » : la liste n’est pas demandée (aucun refus inscrit), rien de Ferry n’est nommé', async () => {
-    const s = await seeded();
-    await member(s.a, 'Bérénice Partielle', [group('projects'), group('portfolio'), group('finance'), readProject(s.reseau.id), object(s.baies.id)]);
-    const before = denials(s.a);
-    const r = okOf(await simulate(s)).result;
-    expect(r.projects.map((p) => p.projectName)).toEqual(['Réseau']);
-    expect(r.links.every((l) => l.outcome === 'unread' && l.succ === null)).toBe(true);
-    for (const hidden of ['Baies', 'Recette', 'Relevé', 'Câblage']) expect(JSON.stringify(r), hidden).not.toContain(hidden);
-    expect(denials(s.a)).toBe(before);
-  }, 60_000);
-});

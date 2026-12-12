@@ -99,30 +99,3 @@ describe('suppression puis restauration d’un élément', () => {
     expect((await app.call('items.get', { id: a.id })).rev).toBe(back.rev);
   });
 });
-
-describe('équipe : droit de restaurer', () => {
-  it('un compte sans le droit est refusé, et access.myPermissions le dit (ce que lit l’écran)', async () => {
-    const a = await app.call('items.create', { projectId, typeKey: 'action', title: 'Protégé' });
-    const del = await app.call('items.delete', { id: a.id, rev: a.rev });
-    const owner = (await app.call('access.enableTeam', { confirm: true, accountName: 'Camille' })).currentAccount!;
-    const lecteur = await app.call('access.createAccount', { name: 'Lou' });
-    const role = await app.call('access.createRole', {
-      name: 'Lecture seule',
-      permissions: [
-        { grant: { kind: 'group', group: 'projects', nature: 'read' }, scope: { kind: 'workspace' } },
-        { grant: { kind: 'group', group: 'items', nature: 'read' }, scope: { kind: 'workspace' } },
-      ],
-    });
-    await app.call('access.assign', { accountId: lecteur.id, roleId: role.id, scope: { kind: 'workspace' } });
-    await app.call('access.selectAccount', { accountId: lecteur.id });
-
-    const mine = await app.call('access.myPermissions', { projectId });
-    expect(mine.capabilities.find((c) => c.method === 'items.list')?.decision).toMatch(/always|granted/);
-    expect(mine.capabilities.find((c) => c.method === 'items.restore')?.decision).not.toMatch(/always|granted/);
-    expect((await app.call('items.list', { projectId, includeDeleted: true })).some((i) => i.deletedAt)).toBe(true);
-    await expect(app.call('items.restore', { id: a.id, rev: del.rev })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-
-    await app.call('access.selectAccount', { accountId: owner.id });
-    expect((await app.call('items.restore', { id: a.id, rev: del.rev })).deletedAt).toBeNull();
-  });
-});

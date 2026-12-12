@@ -316,7 +316,7 @@ describe('F2 — balayages statiques du module', () => {
   it('aucun appel du module à l’API en dehors des méthodes prévues', () => {
     const all = Object.values(SOURCES).join('\n');
     const methods = [...all.matchAll(/call\('([a-zA-Z.]+)'/g)].map((m) => m[1]!);
-    expect([...new Set(methods)].sort()).toEqual(['access.status', 'documents.getFolder', 'profile.confirmName', 'profile.nameStatus', 'profile.update', 'projectfile.createSigner', 'projectfile.deposit', 'projectfile.extend', 'projectfile.give', 'projectfile.givePreview', 'projectfile.handBack', 'projectfile.inspect', 'projectfile.list', 'projectfile.reclaim', 'projectfile.recognize', 'projectfile.retire', 'projectfile.take', 'projects.list']);
+    expect([...new Set(methods)].sort()).toEqual(['documents.getFolder', 'profile.confirmName', 'profile.nameStatus', 'profile.update', 'projectfile.createSigner', 'projectfile.deposit', 'projectfile.extend', 'projectfile.give', 'projectfile.givePreview', 'projectfile.handBack', 'projectfile.inspect', 'projectfile.list', 'projectfile.reclaim', 'projectfile.recognize', 'projectfile.retire', 'projectfile.take', 'projects.list']);
     // F1B : les lectures facultatives du bloc « Personnes reconnues » et la remise à jour automatique passent aussi par `callIfAllowed`.
     for (const m of ['projectfile.signers', 'projectfile.signer', 'projectfile.refreshOwn']) {
       expect(all).toContain(`callIfAllowed('${m}'`);

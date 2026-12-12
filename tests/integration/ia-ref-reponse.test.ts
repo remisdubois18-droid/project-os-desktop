@@ -269,13 +269,4 @@ describe('accord', () => {
     expect(chats()).toHaveLength(0);
     expect(await field()).toBeNull();
   });
-
-  it('espace d’équipe : le remplissage d’un champ « référence » reste refusé (D4 d’IA-ANON)', async () => {
-    const c = await connect();
-    await app.call('access.enableTeam', { confirm: true, accountName: 'Camille' });
-    const refusal = await rejected(app.call('assistantFill.preview', input(c.id)));
-    expect(refusal.code).toBe('VALIDATION');
-    expect(refusal.message).toContain('espace individuel');
-    expect(chats()).toHaveLength(0);
-  });
 });

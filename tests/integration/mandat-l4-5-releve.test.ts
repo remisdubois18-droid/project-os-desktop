@@ -33,11 +33,9 @@ let screenHandoverReads: () => unknown;
 let loadHandover: (reads: unknown, person: string) => Promise<Load>;
 let loadMyWork: (resolveMe?: () => Promise<{ name: string; accountId: string | null } | null>) => Promise<{ projects: { project: { name: string }; mine?: { itemIds: string[] } }[] }>;
 let currentPerson: () => Promise<{ name: string; accountId: string | null } | null>;
-let resetExpectedAccount: () => void;
 beforeAll(async () => {
   ({ screenHandoverReads, loadHandover } = (await import(RUNTIME.load)) as never);
   ({ loadMyWork, currentPerson } = (await import(RUNTIME.myWork)) as never);
-  ({ resetExpectedAccount } = (await import(RUNTIME.client)) as never);
 });
 
 const T0 = new Date(2026, 11, 9, 10, 0, 0);
@@ -58,13 +56,8 @@ const values = (a: BackendApp) => JSON.stringify(db(a).all('SELECT id, fields FR
 const parts = (a: BackendApp) => JSON.stringify(db(a).all('SELECT item_id, person_id, percent FROM resources_assignments ORDER BY item_id, person_id'));
 const callOf = (a: BackendApp): HandoverCall => ((method: string, params: unknown) => a.call(method as never, params as never)) as unknown as HandoverCall;
 const decideOf =
-  (a: BackendApp): HandoverDecide =>
-  async (method, projectId) => {
-    const status = await a.call('access.status');
-    if (!status.team) return { permission: 'yes' };
-    const d = (await a.call('access.myPermissions', { projectId })).capabilities.find((c) => c.method === method)?.decision;
-    return { permission: d === 'always' || d === 'granted' ? 'yes' : d === 'partial' ? 'partial' : 'no' };
-  };
+  (_a: BackendApp): HandoverDecide =>
+  async () => ({ permission: 'yes' });
 const assignee = async (a: BackendApp, id: string) => (await a.call('items.get', { id })).fields.responsable;
 
 async function seeded() {
@@ -189,83 +182,3 @@ describe('mandat-l4-5 — relève sur le vrai serveur', () => {
   }, 60_000);
 });
 
-describe('mandat-l4-5 — espace d’équipe simulé : accès limité, vue du remplaçant', () => {
-  const WS = { kind: 'workspace' } as const;
-  const READ = { kind: 'nature', nature: 'read' } as const;
-  async function team(s: Seed) {
-    const claire = (await s.a.call('access.enableTeam', { confirm: true, accountName: 'Claire' })).currentAccount!;
-    const member = async (name: string, permissions: AccessPermission[]) => {
-      await s.a.call('access.selectAccount', { accountId: claire.id });
-      const acc = await s.a.call('access.createAccount', { name });
-      const role = await s.a.call('access.createRole', { name: `Rôle de ${name}`, permissions });
-      await s.a.call('access.assign', { accountId: acc.id, roleId: role.id, scope: WS });
-      return acc.id;
-    };
-    const as = async (id: string) => {
-      await s.a.call('access.selectAccount', { accountId: id });
-      resetExpectedAccount();
-    };
-    return { claire: claire.id, member, as };
-  }
-
-  it('écriture partielle sur « École Ferry » : refus avant toute écriture, aucun refus inscrit ; élément non lu jamais listé ni compté', async () => {
-    const s = await seeded();
-    const t = await team(s);
-    // Basile lit les projets et les seuls éléments de Jaurès et « Baies » de Ferry ; il écrit les éléments de Jaurès et le seul « Baies » à Ferry.
-    const basile = await t.member('Basile Partiel', [
-      { grant: { kind: 'group', group: 'projects', nature: 'read' }, scope: WS },
-      { grant: { kind: 'group', group: 'portfolio', nature: 'read' }, scope: WS },
-      { grant: READ, scope: { kind: 'project', projectId: s.jaures.id } },
-      { grant: READ, scope: { kind: 'object', objectId: s.baies.id } },
-      { grant: { kind: 'capability', method: 'items.update' }, scope: { kind: 'project', projectId: s.jaures.id } },
-      { grant: { kind: 'capability', method: 'items.update' }, scope: { kind: 'object', objectId: s.baies.id } },
-    ]);
-    await t.as(basile);
-    const before = values(s.a);
-    const d0 = denials(s.a);
-    const r0 = await loadHandover(screenHandoverReads(), 'Paul');
-    if (r0.kind !== 'ok') throw new Error('lecture attendue');
-    // Ferry, dont Basile ne lit qu'un élément, n'est pas proposé : la lecture des éléments y est « selon l'élément », rien n'est appelé (aucun
-    // refus inscrit) ; le projet est compté « lu en partie », jamais nommé, et pas en échec.
-    expect(r0.plan.candidates.map((c) => [c.projectName, c.title])).toEqual([['École Jaurès', 'Fibre']]);
-    expect(r0.failed).toBe(0);
-    // Ferry et « Ancien site » (droit de lecture des éléments « selon l'élément » dans les deux) : comptés, jamais nommés.
-    expect(r0.partial).toBe(2);
-    expect(JSON.stringify(r0)).not.toMatch(/École Ferry|Ancien site/);
-    // Le message construit depuis cette lecture ne nomme rien de Ferry (ni « Baies », lue en partie, ni « Recette des baies », non lue).
-    const text = handoverMessages(r0.plan, r0.plan.candidates.map((c) => c.itemId), { from: 'Paul', to: 'Marie Martin', date: '2026-12-09', author: 'Basile Partiel' })
-      .map((m) => m.text)
-      .join('\n');
-    expect(text).toContain('Fibre');
-    expect(text).not.toMatch(/Baies|Recette|École Ferry/);
-    // « Recette des baies » (non lue) n'est ni listée ni comptée ; aucun refus inscrit par la lecture.
-    expect(JSON.stringify(r0)).not.toContain('Recette des baies');
-    expect(JSON.stringify(r0)).not.toContain(s.recette.id);
-    expect(denials(s.a)).toBe(d0);
-    // Le droit d'écrire à Ferry est partiel : rien n'est écrit, même à Jaurès, et aucun refus n'est inscrit.
-    const ferryCandidate = { projectId: s.ferry.id, projectName: 'École Ferry', itemId: s.baies.id, ref: s.baies.ref, title: 'Baies', rev: s.baies.rev, field: 'responsable', due: null };
-    const candidates = [...r0.plan.candidates.filter((c) => c.projectId === s.jaures.id), ferryCandidate];
-    const r = await reassignActions(callOf(s.a), decideOf(s.a), { from: 'Paul', to: 'Marie Martin', candidates });
-    expect(r).toEqual({ ok: false, text: 'Rien n’est écrit : votre compte ne peut pas modifier tous les éléments de ce projet (« École Ferry »).' });
-    expect(values(s.a)).toBe(before);
-    expect(denials(s.a)).toBe(d0);
-  }, 60_000);
-
-  it('S12-d : sous le compte de Marie Martin, « Mon travail » montre les actions reprises dans « Ce qui me concerne »', async () => {
-    const s = await seeded();
-    const t = await team(s);
-    const marie = await t.member('Marie Martin', [{ grant: READ, scope: WS }]);
-    // Claire fait la relève.
-    await t.as(t.claire);
-    const { plan } = await planOf();
-    const r = await relieve(s, plan);
-    expect(r.ok && r.written).toHaveLength(3);
-    // Sur le poste (espace d'équipe simulé), Marie Martin prend la main.
-    await t.as(marie);
-    const w = await loadMyWork(currentPerson);
-    const mine = (name: string) => w.projects.find((p) => p.project.name === name)?.mine?.itemIds ?? [];
-    expect(mine('École Ferry').sort()).toEqual([s.baies.id, s.recette.id].sort());
-    expect(mine('École Jaurès')).toEqual([s.fibre.id]);
-    expect(w.projects.map((p) => p.project.name)).not.toContain('Ancien site');
-  }, 60_000);
-});

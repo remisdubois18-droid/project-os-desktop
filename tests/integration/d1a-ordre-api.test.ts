@@ -174,47 +174,6 @@ describe('items.transition avec rang', () => {
   });
 });
 
-describe('droits en équipe', () => {
-  it('Contributeur réordonne ; Valideur change de colonne avec un rang mais ne réordonne pas ; Observateur refusé ; lecture partielle refusée par défaut', async () => {
-    const team = env.makeApp({ settingsDir: join(env.root, 'reglages-eq'), defaultWorkspacesDir: join(env.root, 'espaces'), defaultUserName: 'Camille', secrets: new MemorySecretStore() });
-    try {
-      await team.call('workspace.create', { directory: join(env.root, 'espaces', 'eq'), name: 'Équipe' });
-      const pid = (await team.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' })).id;
-      const a1 = await team.call('items.create', { projectId: pid, typeKey: 'action', title: 'un' });
-      const a2 = await team.call('items.create', { projectId: pid, typeKey: 'action', title: 'deux' });
-      const camille = (await team.call('access.enableTeam', { confirm: true, accountName: 'Camille' })).currentAccount!;
-      const accounts: Record<string, string> = {};
-      for (const [name, preset] of [['Cora', 'contributeur'], ['Val', 'valideur'], ['Obs', 'observateur']] as const) {
-        await team.call('access.selectAccount', { accountId: camille.id });
-        const acc = await team.call('access.createAccount', { name });
-        const role = await team.call('access.createRole', { name: `${preset} (${name})`, permissions: [...findPreset(preset)!.permissions] as AccessPermission[] });
-        await team.call('access.assign', { accountId: acc.id, roleId: role.id, scope: { kind: 'workspace' } });
-        accounts[name] = acc.id;
-      }
-      const as = (name: string) => team.call('access.selectAccount', { accountId: accounts[name]! });
-      const up = rankBetween(null, a1.rank!);
-
-      await as('Cora');
-      await expect(team.call('items.reorder', { id: a2.id, rank: up })).resolves.toMatchObject({ id: a2.id, rank: up });
-
-      await as('Val');
-      const fresh = await team.call('items.get', { id: a1.id });
-      await expect(team.call('items.reorder', { id: a1.id, rank: rankBetween(null, up) })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-      await expect(team.call('items.transition', { id: a1.id, rev: fresh.rev, to: 'en_cours', rank: rankBetween(null, up) })).resolves.toMatchObject({ state: 'en_cours' });
-
-      await as('Obs');
-      await expect(team.call('items.reorder', { id: a1.id, rank: 'zz' })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-      const o = await team.call('items.get', { id: a1.id });
-      await expect(team.call('items.transition', { id: a1.id, rev: o.rev, to: 'fait', rank: 'zz' })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    } finally {
-      team.dispose();
-    }
-    // Lecture partielle : la liste fermée des écritures permises sur une action désignée ne contient pas le changement de place.
-    expect(DESIGNATED_WRITES.has('items.reorder')).toBe(false);
-    expect(DESIGNATED_WRITES.has('items.transition')).toBe(true);
-  });
-});
-
 describe('Journal et historique', () => {
   it('dit « Changement de place » / « Carte déplacée dans sa colonne », jamais l’action brute', async () => {
     const [a1, a2] = [await action('un'), await action('deux')];
@@ -250,35 +209,4 @@ describe('export, sauvegarde, relance', () => {
     const again = (await app2.call('items.list', { projectId })).sort(compareItemsByRank).map((i) => i.ref);
     expect(again).toEqual(order);
   });
-});
-
-describe('rejeu d’une opération reçue', () => {
-  it('un rang mal formé est refusé sans rien écrire et sans arrêter la suite ; un rang valide est rejoué', async () => {
-    env.cleanup();
-    env = testEnv();
-    const contexts = new Map<string, ModuleContext>();
-    const modules: BackendModule[] = BACKEND_MODULES.map((m) =>
-      m.createHandlers ? { ...m, createHandlers: (ctx: ModuleContext) => (contexts.set(m.id, ctx), m.createHandlers!(ctx)) } : m,
-    );
-    const team = env.makeApp({ settingsDir: join(env.root, 'reglages-rj'), defaultWorkspacesDir: join(env.root, 'espaces'), defaultUserName: 'Camille', secrets: new MemorySecretStore(), modules });
-    await team.call('workspace.create', { directory: join(env.root, 'espaces', 'rj'), name: 'Rejeu' });
-    const pid = (await team.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' })).id;
-    const a = await team.call('items.create', { projectId: pid, typeKey: 'action', title: 'un' });
-    const camille = (await team.call('access.enableTeam', { confirm: true, accountName: 'Camille' })).currentAccount!;
-    const replay = (rank: string) =>
-      contexts.get('sync')!.capture.replay({ id: newId(), method: 'items.reorder', params: { id: a.id, rank }, createdIds: [], accountId: camille.id, accountName: 'Camille', source: 'received', scopes: [{ kind: 'project', projectId: pid }] });
-    const bad = await replay('é-forgé');
-    expect(bad).toMatchObject({ ok: false, error: { code: 'VALIDATION' } });
-    expect((await team.call('items.get', { id: a.id })).rank).toBe(a.rank);
-    expect((await team.call('history.list', { entityId: a.id })).map((e) => e.action)).toEqual(['created']);
-    // La suite n'est pas arrêtée : un rang valide, rejoué ensuite, s'applique.
-    const good = rankBetween(null, a.rank!);
-    expect(await replay(good)).toMatchObject({ ok: true });
-    expect((await team.call('items.get', { id: a.id })).rank).toBe(good);
-    // Une valeur absurde mais valide ne touche que cette carte.
-    const b = await team.call('items.create', { projectId: pid, typeKey: 'action', title: 'deux' });
-    expect(await replay('z'.repeat(128))).toMatchObject({ ok: true });
-    expect((await team.call('items.get', { id: b.id })).rank).toBe(b.rank);
-    team.dispose();
-  }, 60_000);
 });

@@ -1,19 +1,15 @@
 /**
  * BAO-8 étape 4, sous-étape 4a (D-270, réponses 5, 11 et 12 ; UC-18, UC-15, UC-21) — alerte « dépassement à expliquer »
- * sur l'API réelle, en équipe :
- * - un compte qui ne lit pas la ligne en dépassement ne reçoit l'alerte ni dans `finance.budget`, ni dans l'export du
- *   tableau de bord (refusé en entier à un lecteur partiel), ni au portefeuille (lecteur partiel : alertes du budget vidées, règle en vigueur) ;
- * - un compte qui la lit reçoit l'alerte (`kind: 'paid_overrun'`), nommée « Dépassement à expliquer » dans l'export du
- *   budget et dans celui du tableau de bord ; au portefeuille, la même alerte, sans classer le projet « en dépassement » ;
+ * sur l'API réelle :
+ * - la ligne lue reçoit l'alerte, nommée dans l'export du budget et dans celui du tableau de bord ; au portefeuille, la même
+ *   alerte, sans classer le projet « en dépassement » ;
  * - l'alerte ne lit aucun taux : réponse identique avec et sans taux saisis.
- * Les essais du lecteur partiel sont écrits pour la règle en vigueur (BAO-8-D12 non corrigée) : à reprendre après la
- * correction de la coordination (journal de la fiche).
+ * V1 individuelle (D-313) : les cas d'un compte qui ne lit pas la ligne sont retirés.
  * Recalé par la relance 1 de 4a (D-271) : alerte facultative par défaut (`paid_overrun_optional`, « dépassement de 500 € »,
  * libellé « Dépassement du commandé »), cause écrite dans l'outil (clés `BUDGET_LINE_TOOL_FIELDS`) avec la somme gardée.
  */
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import { BUDGET_LINE_TOOL_FIELDS, type BudgetSummary, type FinanceConfig } from '../../src/core/contracts/api/finance';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { formatAmount } from '../../src/core/finance/format';
@@ -29,7 +25,6 @@ afterEach(() => {
   env = undefined;
 });
 
-const WS = { kind: 'workspace' } as const;
 const TODAY = '2026-11-23';
 const money = (n: number) => `${formatAmount(n)} €`;
 const MESSAGE = `B-1 « Licences » : payé ${money(6500)} au-delà du commandé ${money(6000)} — dépassement de ${money(500)}`;
@@ -69,19 +64,6 @@ async function world() {
 }
 
 type World = Awaited<ReturnType<typeof world>>;
-const group = (g: string): AccessPermission => ({ grant: { kind: 'group', group: g, nature: 'read' }, scope: WS });
-const readType = (typeKey: string): AccessPermission => ({ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'type', typeKey } });
-const capability = (method: string): AccessPermission => ({ grant: { kind: 'capability', method }, scope: WS });
-
-async function member(w: World, name: string, permissions: AccessPermission[]) {
-  const admin = (await w.a.call('access.enableTeam', { confirm: true, accountName: 'Admin' })).currentAccount!;
-  await w.a.call('access.selectAccount', { accountId: admin.id });
-  const acc = await w.a.call('access.createAccount', { name });
-  const role = await w.a.call('access.createRole', { name: `Rôle de ${name}`, permissions });
-  await w.a.call('access.assign', { accountId: acc.id, roleId: role.id, scope: WS });
-  await w.a.call('access.selectAccount', { accountId: acc.id });
-}
-
 const cellsOf = (file: string) => {
   const sheet = zipEntries(file).find((e) => e.name === 'xl/worksheets/sheet1.xml')!.data.toString('utf8');
   return readSheet(sheet, [], new Set(), false).records.map((r) => r.cells);
@@ -92,7 +74,7 @@ const budgetExport = (w: World, name: string) =>
   w.a.call('finance.exportBudget', { projectId: w.projectId, format: 'xlsx', targetPath: join(w.env.root, name) } as never) as Promise<{ path: string }>;
 const paidOverruns = (s: BudgetSummary) => s.alerts.filter((a) => a.kind === 'paid_overrun' || a.kind === 'paid_overrun_optional');
 
-describe('BAO-8 4a — dépassement à expliquer : compte qui lit la ligne', () => {
+describe('BAO-8 4a — dépassement à expliquer : ligne lue', () => {
   it('finance.budget : l’alerte, avec l’itemId de la ligne et kind paid_overrun_optional', async () => {
     const w = await world();
     const s = await w.a.call('finance.budget', { projectId: w.projectId });
@@ -139,31 +121,5 @@ describe('BAO-8 4a — dépassement à expliquer : compte qui lit la ligne', () 
     // (`outlook.resources`, étape 3, 4b) dépend des taux.
     const sansRessources = (s: BudgetSummary) => ({ ...s, outlook: { ...s.outlook!, resources: undefined } });
     expect(sansRessources(after)).toEqual(sansRessources(before));
-  });
-});
-
-describe('BAO-8 4a — dépassement à expliquer : compte qui ne lit pas la ligne', () => {
-  const partial = [group('projects'), group('finance'), group('portfolio'), readType('frais'), capability('documents.exportDashboard')];
-
-  it('finance.budget et export du tableau de bord : aucune alerte de dépassement, aucune trace de la ligne', async () => {
-    const w = await world();
-    await member(w, 'Frais Seul', partial);
-    const s = await w.a.call('finance.budget', { projectId: w.projectId });
-    expect(s.lines.map((l) => l.title)).toEqual(['Frais']);
-    expect(paidOverruns(s)).toEqual([]);
-    expect(JSON.stringify(s)).not.toContain('Licences');
-    // Export du tableau de bord : un lecteur partiel est refusé en entier (`items.list`, règle de BAO-16) ; rien ne sort.
-    const err = await dashboard(w, 'tdb.xlsx').catch((e: unknown) => e as { code: string });
-    expect(err).toMatchObject({ code: 'FORBIDDEN' });
-    expect(JSON.stringify(err)).not.toContain('Licences');
-    expect(JSON.stringify(err)).not.toContain('dépassement');
-  });
-
-  it('portefeuille (lecteur partiel) : aucune alerte de dépassement (règle en vigueur : alertes du budget vidées)', async () => {
-    const w = await world();
-    await member(w, 'Frais Seul', partial);
-    const row = (await w.a.call('portfolio.overview', { today: TODAY })).rows.find((r) => r.projectId === w.projectId);
-    const alerts = row && row.budget.applicable ? (row.budget as { value: { alerts: string[] } }).value.alerts : [];
-    expect(alerts.join(' ')).not.toContain('dépassement de');
   });
 });

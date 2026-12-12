@@ -1,8 +1,8 @@
 /**
  * Tranche l3-6 (D-293 Q28) : le choix du chef de projet « déplacer une carte change son statut », par projet (`board.setStatusChoice`,
- * table `board_status_choice`). Copie partielle refusée ; projet clôturé ou archivé refusé à l'origine, choix intact après réouverture ;
+ * table `board_status_choice`). Projet clôturé ou archivé refusé à l'origine, choix intact après réouverture ;
  * projet sans statuts communs refusé à l'origine ; même valeur : rien d'écrit ; une ligne au Journal ; `board.get` rend `statusChoice`
- * et `statusColumns` ; « Non » n'écrit aucun élément ; rejeu en valeur absolue ; fichier du projet : la table voyage, une ligne forgée
+ * et `statusColumns` ; « Non » n'écrit aucun élément ; fichier du projet : la table voyage, une ligne forgée
  * refuse le fichier entier. Essai écrit avant le code (rouge sur la base).
  */
 import { readFileSync } from 'node:fs';
@@ -14,7 +14,6 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { L36_KEY, methodeL36 } from '../fixtures/mandat-l3-6/methode';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { HOSTILE_CANARY, forge, hostileKit, setCell, table, type Kit } from './f1a-montage';
-import { replayAsOldPost } from './t4-poste-ancien';
 
 let env: TestEnv | undefined;
 let kit: Kit | undefined;
@@ -105,15 +104,6 @@ describe('board.setStatusChoice (D-293 Q28)', () => {
     expect(board.statusColumns).toBeUndefined();
   });
 
-  it('au rejeu : la valeur absolue reçue est appliquée sans les règles d’origine (projet clôturé, projet sans statuts)', async () => {
-    const { app, projet, libre } = await setup();
-    const p = (await app.call('projects.get', { id: projet.id })).project;
-    await app.call('projects.close', { id: projet.id, rev: p.rev, kind: 'derogation', comment: 'Projet arrêté, bilan fait.' });
-    await replayAsOldPost(app, 'board.setStatusChoice' as never, { projectId: projet.id, followsStatus: true } as never);
-    await replayAsOldPost(app, 'board.setStatusChoice' as never, { projectId: libre.id, followsStatus: false } as never);
-    expect(rows(app).map((r: any) => [r.project_id, r.follows_status]).sort()).toEqual([[projet.id, 1], [libre.id, 0]].sort());
-  });
-
   it('projet clôturé ou archivé : refusé à l’origine ; le choix se lit et reste intact après la réouverture', async () => {
     const { app, projet } = await setup();
     await setChoice(app, projet.id, true);
@@ -126,45 +116,6 @@ describe('board.setStatusChoice (D-293 Q28)', () => {
     const back = await app.call('projects.unarchive', { id: projet.id, rev: archived.rev });
     await app.call('projects.reopen', { id: projet.id, rev: back.rev, reason: 'Une tâche oubliée.' });
     expect((await call(app, 'board.get', { projectId: projet.id, viewKey: VIEW })).statusChoice).toMatchObject({ followsStatus: true });
-    expect(rows(app)).toEqual([{ project_id: projet.id, follows_status: 1, set_by: 'Testeur' }]);
-  });
-
-  it('copie partielle : refusée (FORBIDDEN), rien d’écrit', async () => {
-    const { app, projet } = await setup();
-    const projects = app.requireSession().projects;
-    const real = projects.get.bind(projects);
-    projects.get = ((id: string) => ({ ...real(id), copy: true })) as typeof projects.get;
-    try {
-      await rejected(setChoice(app, projet.id, true), 'FORBIDDEN');
-    } finally {
-      projects.get = real;
-    }
-    expect(rows(app)).toEqual([]);
-  });
-});
-
-describe('espace d’équipe simulé (relance 1) : lire le choix n’inscrit aucun refus', () => {
-  it('Contributrice et Observatrice lisent le tableau et leurs droits sans trace ; régler le choix leur est refusé', async () => {
-    const { app, projet } = await setup();
-    await setChoice(app, projet.id, true);
-    await app.call('access.enableTeam', { confirm: true, accountName: 'Claire' });
-    const role = (name: string, fromPreset: string) => call(app, 'access.createRole', { name, fromPreset });
-    const contribution = await role('Contribution', 'contributeur');
-    const observation = await role('Observation', 'observateur');
-    const marie = await app.call('access.createAccount', { name: 'Marie Martin' });
-    const olga = await app.call('access.createAccount', { name: 'Olga' });
-    await call(app, 'access.assign', { accountId: marie.id, roleId: contribution.id, scope: { kind: 'workspace' } });
-    await call(app, 'access.assign', { accountId: olga.id, roleId: observation.id, scope: { kind: 'workspace' } });
-    const denials = () => app.requireSession().db.get<{ n: number }>("SELECT COUNT(*) AS n FROM events WHERE action = 'access.denied'")!.n;
-    const before = denials();
-    for (const account of [marie, olga]) {
-      await app.call('access.selectAccount', { accountId: account.id });
-      const mine = await call(app, 'access.myPermissions', { projectId: projet.id });
-      expect(JSON.stringify(mine)).toBeTruthy();
-      expect((await call(app, 'board.get', { projectId: projet.id, viewKey: VIEW })).statusChoice).toMatchObject({ followsStatus: true, setBy: 'Testeur' });
-    }
-    expect(denials()).toBe(before);
-    await rejected(setChoice(app, projet.id, false), 'FORBIDDEN');
     expect(rows(app)).toEqual([{ project_id: projet.id, follows_status: 1, set_by: 'Testeur' }]);
   });
 });

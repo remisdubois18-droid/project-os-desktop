@@ -5,18 +5,13 @@
  * - vue ou expliquée : `null` ; marque « dépassement disparu » puis dépassement nouveau : la sorte ; retour exact : `null` ;
  * - égalité, à chaque état, des messages et de la sorte avec `finance.budget` (`computeBudget`) ;
  * - la sorte ne vient jamais d'un texte (titre piégé) ; `overrun` et le filtre « Dépassement de budget » ne changent pas ;
- * - lecteur partiel (CH-171, règle des fuites D-267 ; EQUIPE-DROITS étape 2, CH-294, Q-2-3) : `alerts` vides, `paidOverrunKind`
- *   de ses seules lignes lues avec `partialRead` (avant l'étape 2 : `null`) ; sa réponse est la même quel que soit l'état d'une
- *   ligne qu'il ne lit pas ; lecteur de tout le projet : sorte et alertes présentes.
+ * V1 individuelle (D-313) : les cas du lecteur partiel et du lecteur de tout le projet (comptes) sont retirés.
  *
- * Réserves (D-273, m4) : ligne annulée jamais comptée ; lecteur de tout le projet par portée « projet » ; lecteur partiel
- * d'une ligne à cause obligatoire. Export du portefeuille (D-271, réponse 25 ; CH-224 élargi) : colonne « Dépassement du
- * payé » après « Dépassement », mêmes mots que l'écran, « — » sans marque ; le classeur d'un lecteur partiel ne porte
- * jamais un mot de la marque et ne change pas avec l'état d'une ligne qu'il ne lit pas.
+ * Réserve (D-273, m4) : ligne annulée jamais comptée. Export du portefeuille (D-271, réponse 25 ; CH-224 élargi) : colonne
+ * « Dépassement du payé » après « Dépassement », mêmes mots que l'écran, « — » sans marque.
  */
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import { BUDGET_LINE_TOOL_FIELDS, type BudgetSummary, type FinanceConfig } from '../../src/core/contracts/api/finance';
 import type { PortfolioBudget, PortfolioProjectRow } from '../../src/core/contracts/api/portfolio';
 import type { Item } from '../../src/core/contracts/entities';
@@ -33,7 +28,6 @@ afterEach(() => {
 });
 
 const T = BUDGET_LINE_TOOL_FIELDS;
-const WS = { kind: 'workspace' } as const;
 const TODAY = '2026-11-26';
 type Kind = NonNullable<PortfolioBudget['paidOverrunKind']>;
 
@@ -187,110 +181,11 @@ describe('seconde moitié du portefeuille — sorte de l’alerte (CH-172, CH-18
   });
 });
 
-const group = (g: string): AccessPermission => ({ grant: { kind: 'group', group: g, nature: 'read' }, scope: WS });
-const readType = (typeKey: string): AccessPermission => ({ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'type', typeKey } });
-
-async function team(w: World) {
-  const admin = (await w.a.call('access.enableTeam', { confirm: true, accountName: 'Admin' })).currentAccount!;
-  await w.a.call('access.selectAccount', { accountId: admin.id });
-  const make = async (name: string, permissions: AccessPermission[]) => {
-    const acc = await w.a.call('access.createAccount', { name });
-    const role = await w.a.call('access.createRole', { name: `Rôle de ${name}`, permissions });
-    await w.a.call('access.assign', { accountId: acc.id, roleId: role.id, scope: WS });
-    return acc.id;
-  };
-  // Lecteur partiel : les frais seulement, sans historique (aucune dernière activité rendue).
-  const partial = await make('Frais Seul', [group('projects'), group('finance'), group('portfolio'), readType('frais')]);
-  // Lecteur de tout le projet, par type (aucune portée « projet » : passe par la lecture de chaque élément vivant).
-  const whole = await make('Lecteur Entier', [group('projects'), group('finance'), group('portfolio'), readType('ligne_budgetaire'), readType('frais'), ...OTHER_TYPES.map(readType)]);
-  const as = (accountId: string) => w.a.call('access.selectAccount', { accountId });
-  return { admin: admin.id, partial, whole, as, make };
-}
-const OTHER_TYPES = pilotageSimpleMethod().objectTypes.map((t) => t.key).filter((k) => k !== 'ligne_budgetaire');
-const denials = (w: World) => w.a.requireSession().db.get<{ n: number }>("SELECT COUNT(*) AS n FROM events WHERE action = 'access.denied'")!.n;
-
-describe('seconde moitié du portefeuille — lecteur partiel (CH-171, règle des fuites D-267)', () => {
-  it('ligne lue en dépassement : paidOverrunKind de sa ligne, dit partiel (partialRead), alerts vides ; aucun refus inscrit', async () => {
-    const w = await world({ licences: { montant_prevu: 10000, montant_engage: 6000, montant_realise: 6000 } });
-    const t = await team(w);
-    // Le propriétaire des droits (lecture entière) voit la sorte, tirée de « Frais ».
-    expect(await kindChecked(w)).toBe('paid_overrun_optional');
-    await t.as(t.partial);
-    const before = denials(w);
-    const b = budgetOf(await rowOf(w));
-    // EQUIPE-DROITS étape 2 (CH-294) : la sorte de sa ligne lue est gardée, avec `partialRead` (avant : `null`).
-    expect(b.paidOverrunKind).toBe('paid_overrun_optional');
-    expect(b.partialRead).toBe(true);
-    expect(b.alerts).toEqual([]);
-    // Ses totaux restent ceux de sa ligne lue.
-    expect([b.planned, b.committed, b.actual]).toEqual([700, 100, 150]);
-    expect(denials(w)).toBe(before);
-  }, 60_000);
-
-  it('ligne non lue : la réponse du lecteur partiel est la même, que cette ligne dépasse (deux sortes), soit vue, ou ne dépasse pas', async () => {
-    for (const required of [false, true]) {
-      const w = await world({ required, frais: NO_OVERRUN });
-      const t = await team(w);
-      const read = async () => {
-        await t.as(t.partial);
-        const row = await rowOf(w);
-        await t.as(t.admin);
-        return row;
-      };
-      const overrunUnseen = await read();
-      expect(budgetOf(overrunUnseen)).toEqual({ currency: '€', planned: 700, committed: 100, actual: 100, overrun: false, alerts: [], paidOverrunKind: null, partialRead: true });
-      await upd(w, w.licences.id, { [T.cause]: 'Cause-secrete-QZ71', [T.treated]: 500 });
-      const treated = await read();
-      await upd(w, w.licences.id, { montant_realise: 9000 });
-      const bigger = await read();
-      await upd(w, w.licences.id, { montant_realise: 6000 });
-      const none = await read();
-      expect(treated).toEqual(overrunUnseen);
-      expect(bigger).toEqual(overrunUnseen);
-      expect(none).toEqual(overrunUnseen);
-      expect(JSON.stringify([overrunUnseen, treated, bigger, none])).not.toMatch(/Licences|QZ71|paid_overrun/);
-    }
-  }, 120_000);
-
-  it('lecteur de tout le projet (par type, sans portée « projet ») : sorte et alertes présentes, égales au budget', async () => {
-    const w = await world({ required: true });
-    const t = await team(w);
-    await t.as(t.whole);
-    expect(await kindChecked(w)).toBe('paid_overrun');
-    expect(budgetOf(await rowOf(w)).alerts).toHaveLength(2);
-  }, 60_000);
-
-  it('mode individuel (hors équipe) : sorte rendue', async () => {
+describe('seconde moitié du portefeuille — mode individuel', () => {
+  it('mode individuel : sorte rendue', async () => {
     const w = await world();
     expect(await kindChecked(w)).toBe('paid_overrun_optional');
   });
-
-  it('lecteur de tout le projet par portée « projet » (lecture des éléments attribuée sur le projet) : sorte et alertes présentes, égales au budget', async () => {
-    const w = await world({ required: true });
-    const t = await team(w);
-    const scoped = await t.make('Lecteur Du Projet', [group('projects'), group('finance'), group('portfolio')]);
-    const role = await w.a.call('access.createRole', { name: 'Lecture des éléments', permissions: [{ grant: { kind: 'nature', nature: 'read' }, scope: WS }] });
-    await w.a.call('access.assign', { accountId: scoped, roleId: role.id, scope: { kind: 'project', projectId: w.projectId } });
-    await t.as(scoped);
-    const before = denials(w);
-    expect(await kindChecked(w)).toBe('paid_overrun');
-    expect(budgetOf(await rowOf(w)).alerts).toHaveLength(2);
-    expect(denials(w)).toBe(before);
-  }, 60_000);
-
-  it('lecteur partiel qui lit une ligne à cause obligatoire en dépassement : paidOverrunKind de sa ligne, dit partiel, alerts vides, totaux de sa ligne ; aucun refus inscrit', async () => {
-    const w = await world({ required: true, frais: NO_OVERRUN });
-    const t = await team(w);
-    expect(await kindChecked(w)).toBe('paid_overrun');
-    const reader = await t.make('Licences Seules', [group('projects'), group('finance'), group('portfolio'), readType('ligne_budgetaire')]);
-    await t.as(reader);
-    const before = denials(w);
-    const row = await rowOf(w);
-    // EQUIPE-DROITS étape 2 (CH-294) : sorte de sa ligne lue gardée avec `partialRead` (avant : `null`) ; aucun texte d'alerte.
-    expect(budgetOf(row)).toEqual({ currency: '€', planned: 10000, committed: 6000, actual: 6500, overrun: false, alerts: [], paidOverrunKind: 'paid_overrun', partialRead: true });
-    expect(JSON.stringify(row)).not.toMatch(/à expliquer/);
-    expect(denials(w)).toBe(before);
-  }, 60_000);
 });
 
 /** Classeur de l'export, hors ligne de pied (« Produit par … le … à … »). */
@@ -311,8 +206,6 @@ const detailOf = (rows: string[][]) => {
   const head = rows[at]!;
   return { head: head.filter((c) => c !== ''), cell: (column: string) => rows[at + 1]![head.indexOf(column)] };
 };
-const MARK_WORDS = /Dépassement à expliquer|Dépassement du commandé|à expliquer|du commandé|paid_overrun/;
-
 describe('export du portefeuille — colonne « Dépassement du payé » (D-271, réponse 25 ; CH-224 élargi)', () => {
   it('colonne juste après « Dépassement » ; facultative : « Dépassement du commandé » ; vue : « — » ; « Dépassement » reste « Non »', async () => {
     const w = await world({ frais: NO_OVERRUN });
@@ -337,42 +230,4 @@ describe('export du portefeuille — colonne « Dépassement du payé » (D-271,
     expect([d.cell('Dépassement'), d.cell('Dépassement du payé')]).toEqual(['Oui', '—']);
     expect(JSON.stringify(await exportedSheet(w))).not.toMatch(/Aucun dépassement|"Aucun"/);
   }, 60_000);
-
-  it('lecteur partiel (CH-171, CH-294) : marque de sa ligne lue dite « (lignes lues) », aucun mot de la marque d’une ligne qu’il ne lit pas ; classeur égal quel que soit l’état de la ligne cachée ; aucun refus inscrit', async () => {
-    for (const required of [false, true]) {
-      const w = await world({ required });
-      const t = await team(w);
-      // Témoin : le lecteur entier (administrateur) lit la marque dans son classeur.
-      expect(detailOf(await exportedSheet(w)).cell('Dépassement du payé')).toBe(required ? 'Dépassement à expliquer' : 'Dépassement du commandé');
-      const read = async () => {
-        await t.as(t.partial);
-        const before = denials(w);
-        const sheet = await exportedSheet(w);
-        expect(denials(w)).toBe(before);
-        await t.as(t.admin);
-        return sheet;
-      };
-      // Il lit « Frais », en dépassement non vu (150 € payés pour 100 € commandés) ; « Licences », cachée, dépasse aussi.
-      const first = await read();
-      const d = detailOf(first);
-      // EQUIPE-DROITS étape 2 (CH-294) : la marque de « Frais », lue, est dite avec « (lignes lues) » (avant : « — »).
-      expect([d.cell('Budget commandé'), d.cell('Budget payé'), d.cell('Dépassement'), d.cell('Dépassement du payé')].map((c) => c!.replace(/\s/g, ' '))).toEqual(['100 €', '150 €', 'Non', 'Dépassement du commandé (lignes lues)']);
-      await upd(w, w.licences.id, { [T.cause]: 'Cause-secrete-QZ71', [T.treated]: 500 });
-      const treated = await read();
-      await upd(w, w.licences.id, { montant_realise: 9000 });
-      const bigger = await read();
-      await upd(w, w.licences.id, { montant_realise: 6000 });
-      const none = await read();
-      expect(treated).toEqual(first);
-      expect(bigger).toEqual(first);
-      expect(none).toEqual(first);
-      for (const sheet of [first, treated, bigger, none]) {
-        // Hors en-têtes (« Dépassement du payé », « Budget commandé » sont des noms de colonnes, les mêmes pour tous) et hors la
-        // marque de sa propre ligne lue (« Frais », facultative) : jamais un mot de la marque de « Licences ».
-        const body = JSON.stringify(sheet.map((r) => r.filter((c) => c !== 'Dépassement du payé' && c !== 'Budget commandé' && c !== 'Dépassement du commandé (lignes lues)')));
-        expect(body).not.toMatch(MARK_WORDS);
-        expect(body).not.toMatch(/Licences|QZ71|6[\s  ]?500|9[\s  ]?000/);
-      }
-    }
-  }, 180_000);
 });

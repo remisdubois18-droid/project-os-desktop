@@ -6,10 +6,9 @@
  * le même libellé dans tout le document.
  *
  * Périmètre :
- * - identités connues de l'espace : `actors` (profils des postes et comptes), `access_accounts`
- *   (comptes d'équipe) et les couples `events.actor_id`/`actor_name` (les noms historiques d'un compte
+ * - identités connues de l'espace : `actors` (profil du poste) et les couples `events.actor_id`/`actor_name` (les noms historiques d'un compte
  *   — renommages — restent ainsi rattachés à son pseudonyme) ;
- * - liaisons identifiant ↔ nom propres aux modules (`meeting_participants`, `recording_share_outbox`,
+ * - liaisons identifiant ↔ nom propres aux modules (`meeting_participants`,
  *   `ui_team_templates`, `recordings`, `recording_transcripts`) : un nom affiché à côté de
  *   l'identifiant du compte est un alias du même pseudonyme ;
  * - identifiants de compte oubliés de l'annuaire (colonnes `*_account_id`, `profile_id`…) ;
@@ -327,14 +326,10 @@ export const LABEL_COLUMNS: Readonly<Record<string, ReadonlySet<string>>> = {
  * que ce fichier ne doit pas emporter.
  * - `resources_rates.amount` (BAO-5 D1) : montant du taux d'une personne ;
  * - `resources_known_people.name_key` (BAO-5 D1) : empreinte du nom d'une personne (retrouvable par essais sur des noms) ;
- * - `sync_ops.params` (BAO-4 D12, BAO-5 D8) : paramètres d'une opération du journal local du poste **restée sur ce poste**
- *   (`WITHHELD_SYNC_STATES`) — ils gardent ce que le reste de l'espace ne garde pas (montant d'un taux, temps d'une personne
- *   jour par jour, nom d'une personne retirée depuis). Les opérations reçues par le point gardent leurs paramètres (noms remplacés).
  */
 export const WITHHELD_COLUMNS: Readonly<Record<string, ReadonlySet<string>>> = {
   resources_rates: new Set(['amount']),
   resources_known_people: new Set(['name_key']),
-  sync_ops: new Set(['params']),
   // BAO-4, relance D-264 R-b1 (passage borné) : note facultative d'un temps, texte libre qui peut citer un nom inconnu de l'espace.
   timesheets_entries: new Set(['note']),
   // BAO-4, relance D-264 R-c1 (passage borné) : motif d'un refus de visa, texte libre lu par la personne et le viseur seulement.
@@ -345,11 +340,6 @@ export const WITHHELD_COLUMNS: Readonly<Record<string, ReadonlySet<string>>> = {
   // Mandat D-288, suites-cr (D-310 Q6) : adresse facultative d'un participant de réunion, donnée personnelle.
   meeting_participants: new Set(['email']),
 };
-/**
- * États d'une opération du journal local restée sur ce poste (`src/core/sync/journal.ts`) : propre au poste (`local`),
- * interrompue, encore ouverte, ou en attente d'envoi (`pending` : pas encore reçue par le point).
- */
-export const WITHHELD_SYNC_STATES: ReadonlySet<string> = new Set(['local', 'interrupted', 'open', 'pending']);
 
 /** Domaine des adresses fictives : `.invalid` est réservé (RFC 2606), une telle adresse n'est jamais joignable. */
 export const FICTITIOUS_DOMAIN = 'anonyme.invalid';
@@ -622,7 +612,6 @@ interface Span {
  */
 const ID_NAME_BINDINGS: readonly [table: string, idColumn: string, nameColumn: string][] = [
   ['meeting_participants', 'account_id', 'name'],
-  ['recording_share_outbox', 'account_id', 'account_name'],
   ['ui_team_templates', 'published_by', 'published_by_name'],
   ['recordings', 'created_by_account_id', 'created_by'],
   ['recording_transcripts', 'created_by_account_id', 'created_by'],
@@ -671,9 +660,6 @@ export function buildExportAnonymizer(
     if (typeof name === 'string' && name.trim()) identities.get(id)!.add(name);
   };
   for (const r of s.db.all<{ id: string; name: string }>('SELECT id, name FROM actors')) addIdentity(r.id, r.name);
-  if (tableExists(s, 'access_accounts')) {
-    for (const r of s.db.all<{ id: string; name: string }>('SELECT id, name FROM access_accounts')) addIdentity(r.id, r.name);
-  }
   for (const r of s.db.all<{ actor_id: string | null; actor_name: string | null }>(
     'SELECT DISTINCT actor_id, actor_name FROM events WHERE actor_id IS NOT NULL',
   )) {
@@ -1615,7 +1601,6 @@ export function buildExportAnonymizer(
   const row = (table: string, source: Record<string, unknown>): Record<string, unknown> => {
     const withheld = WITHHELD_COLUMNS[table];
     if (!withheld) return source;
-    if (table === 'sync_ops' && !(typeof source.state === 'string' && WITHHELD_SYNC_STATES.has(source.state))) return source;
     return Object.fromEntries(Object.entries(source).map(([k, v]) => [k, withheld.has(k) ? null : v]));
   };
   return {

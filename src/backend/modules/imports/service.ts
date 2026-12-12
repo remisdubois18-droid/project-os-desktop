@@ -1086,7 +1086,7 @@ export class ImportService {
 
   private isTeam(): boolean {
     try {
-      return this.s.db.get<{ value: string }>(`SELECT value FROM access_settings WHERE key = 'team'`)?.value === '1';
+      return false;
     } catch {
       return false;
     }
@@ -1098,13 +1098,9 @@ export class ImportService {
    * rien à borner ni à faire rejouer.
    */
   private isJournaled(): boolean {
-    if (!this.isTeam()) return false;
-    try {
-      return !!this.s.db.get(`SELECT 1 AS x FROM sync_point WHERE id = 'point'`);
-    } catch {
-      return false;
-    }
+    return false; // V1 sans équipe (D-313) : rien n'est journalisé.
   }
+
 
   /**
    * Déclare que l'exécution se journalise sous `imports.apply` (plan converti, minimisé : `journalParamsOf`) : les autres
@@ -1507,7 +1503,6 @@ export class ImportService {
     // et un lot dont une ligne « créé » désigne un document qui ne porte pas la provenance de ce lot (lot enregistré sans
     // identifiant réservé, ou d'avant la réservation) : rien ne prouve que le lot l'a créé.
     if (b.kind === 'documents') {
-      if (this.isJournaled()) return ['En équipe, l’annulation d’un import de documents n’est pas partagée avec les autres postes : supprimez les documents depuis l’onglet Documents.'];
       if (!this.documentsFromLot(b)) return ['Ce lot ne prouve pas avoir créé ses documents (lot ancien ou sans provenance d’import) : supprimez-les depuis l’onglet Documents si nécessaire.'];
     }
     return [];
@@ -1663,7 +1658,6 @@ export class ImportService {
     this.s.atInstant(at, () => this.asImport(id, () => this.s.tx(() => {
       const b = this.batchRow(id);
       const rows = this.rowRecords(id);
-      if (!replayed) this.assertShared(b, rows);
       const batchReasons = [...this.lotBlockers(b), ...this.projectBlockers(b)];
       const kept = new Map<number, string[]>();
       for (const r of this.lotBlockers(b).length ? [] : rows) {
@@ -1714,31 +1708,6 @@ export class ImportService {
       });
     })));
     return this.get(id);
-  }
-
-  /**
-   * Annulation d'un lot que l'équipe ne connaît pas (REP-IMP-3, L) : en équipe avec un point, l'annulation est journalisée
-   * (`imports.revert`) et rejouée partout ; un lot importé avant REP-IMP-2 n'existe que sur son poste (son exécution était
-   * « locale : chemin du poste »), le point la refuserait (`NOT_FOUND`) et ce poste divergerait. Refus clair avant toute
-   * écriture. Reconnu à ses éléments créés, retrouvés dans les identifiants de l'opération locale `imports.execute`
-   * (un lot qui n'a que des mises à jour n'est pas reconnu : limite documentée).
-   */
-  private assertShared(b: BatchRow, rows: RowRecord[]): void {
-    if (!this.isJournaled() || b.kind !== 'items') return;
-    const created = rows.filter((r) => r.outcome === 'created' && r.item_id).map((r) => r.item_id!);
-    if (created.length === 0) return;
-    let local = false;
-    try {
-      local = created.some((id) => !!this.s.db.get(`SELECT 1 AS x FROM sync_ops WHERE method = 'imports.execute' AND created_ids LIKE ? LIMIT 1`, `%"${id}"%`));
-    } catch {
-      local = false;
-    }
-    if (local) {
-      throw new PosError(
-        'VALIDATION',
-        'Ce lot a été importé avant que les imports soient partagés avec l’équipe : ses éléments n’existent que sur ce poste, son annulation ne peut donc pas être partagée avec les autres postes. Rien n’a été annulé. Supprimez ses éléments un à un depuis leur fiche (la suppression, elle, est partagée).',
-      );
-    }
   }
 
   /**

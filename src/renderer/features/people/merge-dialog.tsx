@@ -13,43 +13,13 @@
  * recopiée : `keptAfterMerge` (noyau), la même que celle du serveur, qui décide.
  */
 import { useId, useState } from 'react';
-import type { PeopleState } from '../../../core/contracts/api/people';
-import type { AccessStatus } from '../../../core/contracts/api/access';
-import { directoryOf, keptAfterMerge, planMerge, type PeopleDirectory } from '../../../core/people';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { notifyPeopleChanged } from '../../components/people-context';
 import { permissionFor } from '../../components/permissions';
 import { useToast } from '../../components/toast';
 import { Button, ErrorBanner, Modal } from '../../components/ui';
-import { DISTINCT_BUTTON, distinctHint, distinctToast, mergeConfirmText, mergedToast, preferredKeep, SELF_MERGE_NOTE } from './people-messages';
-
-/** EQUIPE-DROITS 5b : ce que la fenêtre sait du compte courant, en équipe (liste, comptes actifs, compte courant) ; `null` : poste seul ou compte inconnu. */
-export interface MergeSelf {
-  directory: PeopleDirectory;
-  accounts: readonly { id: string; name: string }[];
-  accountId: string;
-}
-
-/** Comptes actifs de l'équipe tels que la liste les propose (nom non vide) ; `[]` hors équipe. Une seule lecture, celle de `access.status`. */
-export function teamAccountsOf(status: AccessStatus | null | undefined): { id: string; name: string }[] {
-  return status?.team === true ? status.selectableAccounts.filter((a) => a.name.trim() !== '').map((a) => ({ id: a.id, name: a.name })) : [];
-}
-
-/** Le contexte de la fenêtre : en équipe, avec un compte courant et la liste lue ; sinon `null` (rien n'est désactivé, le serveur décide). */
-export function mergeSelfOf(status: AccessStatus | null | undefined, list: PeopleState | null | undefined): MergeSelf | null {
-  const accountId = status?.team === true ? (status.currentAccount?.id ?? null) : null;
-  return accountId !== null && list ? { directory: directoryOf(list), accounts: teamAccountsOf(status), accountId } : null;
-}
-
-/** L'une des deux écritures, gardée, est-elle (ou deviendrait-elle) la personne du compte courant ? Règle du noyau, sens par sens. */
-function intoOwnPerson(names: readonly [string, string], self: MergeSelf | null | undefined): boolean {
-  if (!self) return false;
-  return names.some((keep, i) => {
-    const plan = planMerge(self.directory, keep, names[1 - i]!);
-    return plan.ok && keptAfterMerge(self.directory, plan, self.accounts, self.accountId).own;
-  });
-}
+import { DISTINCT_BUTTON, distinctHint, distinctToast, mergeConfirmText, mergedToast, preferredKeep } from './people-messages';
 
 /** Fenêtre de confirmation : le nom gardé se choisit ici ; « Ne rien fusionner » a le focus. */
 /** `listed` : noms des personnes inscrites dans la liste — la fenêtre dit si la personne gardée sera inscrite et si l'écriture absorbée quitte la liste. */
@@ -61,7 +31,6 @@ export function MergeDialog({
   refusable = false,
   onDone,
   onClose,
-  self = null,
 }: {
   names: readonly [string, string];
   listed: readonly string[];
@@ -69,10 +38,7 @@ export function MergeDialog({
   refusable?: boolean;
   onDone: () => void;
   onClose: () => void;
-  /** EQUIPE-DROITS 5b : compte courant en équipe (`mergeSelfOf`) ; absent : rien n'est désactivé d'avance. */
-  self?: MergeSelf | null;
 }) {
-  const own = intoOwnPerson(names, self);
   const canRefuse = usePeopleRight('people.markDistinct') === true && refusable;
   const toast = useToast();
   const group = useId();
@@ -114,7 +80,7 @@ export function MergeDialog({
       onClose={onClose}
       footer={
         <>
-          <Button variant="primary" onClick={confirm} disabled={busy || own} data-people="confirmer-fusion">
+          <Button variant="primary" onClick={confirm} disabled={busy} data-people="confirmer-fusion">
             Fusionner
           </Button>
           {canRefuse && (
@@ -136,11 +102,6 @@ export function MergeDialog({
           </label>
         ))}
       </fieldset>
-      {own && (
-        <p className="small" role="note" data-people="pas-soi-fusion">
-          {SELF_MERGE_NOTE}
-        </p>
-      )}
       <p data-people="texte-fusion">{mergeConfirmText(keep, absorb, { keepListed: listed.includes(keep), absorbListed: listed.includes(absorb) })}</p>
       {canRefuse && (
         <p className="small muted" data-people="texte-refus">

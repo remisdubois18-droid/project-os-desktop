@@ -72,47 +72,4 @@ describe('Mandat b3-editeur — choix du diaporama gardés avec le point', () =>
     const same = await w.app.call('report.update', { id: w.point.id, weather: 'watch', weatherNote: 'Comité jeudi', rev: diffused.rev, deck: DECK });
     expect(same.rev).toBe(diffused.rev);
   }, 120_000);
-
-  /** Espace d'équipe simulé : Bob lit le projet et les actions seulement (aucun budget), avec ou sans le droit de modifier le projet. */
-  async function bob(w: Awaited<ReturnType<typeof setup>>, edit: boolean) {
-    await w.app.call('access.enableTeam', { confirm: true, accountName: 'Camille' });
-    const account = await w.app.call('access.createAccount', { name: 'Bob' });
-    const perms: AccessPermission[] = [
-      { grant: { kind: 'group', group: 'projects', nature: edit ? 'write' : 'read' }, scope: { kind: 'project', projectId: w.p.id } },
-      { grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'type', typeKey: 'action', projectId: w.p.id } },
-    ];
-    const role = await w.app.call('access.createRole', { name: 'Actions seulement', permissions: perms });
-    await w.app.call('access.assign', { accountId: account.id, roleId: role.id, scope: { kind: 'project', projectId: w.p.id } });
-    const camille = (await w.app.call('access.accounts', {})).find((a) => a.name === 'Camille')!.id;
-    await w.app.call('access.selectAccount', { accountId: account.id });
-    return camille;
-  }
-
-  it('accès limité : Bob (actions seulement) n’obtient ni les notes ni les images gardées, ni par report.get ni par l’export', async () => {
-    const w = await setup();
-    await w.app.call('report.update', { id: w.point.id, weather: 'watch', weatherNote: 'Comité jeudi', rev: w.point.rev, deck: DECK });
-    expect((await w.app.call('report.get', { id: w.point.id })).deck).toEqual(DECK);
-    await bob(w, false);
-    const got = await w.app.call('report.get', { id: w.point.id });
-    expect(got.deck).toBeUndefined();
-    expect(got.deckHidden).toBe(true);
-    const r = await w.app.call('report.exportDeck', { projectId: w.p.id, reportId: w.point.id, targetPath: join(w.out, 'bob.pptx') });
-    expect(slideNotes(r.written.path).every((n) => n === null)).toBe(true);
-  }, 120_000);
-
-  it('accès limité : Bob modifie le projet sans tout lire — ses choix ne remplacent pas ceux gardés (refus motivé, rien d’écrit)', async () => {
-    const w = await setup();
-    const saved = await w.app.call('report.update', { id: w.point.id, weather: 'watch', weatherNote: 'Comité jeudi', rev: w.point.rev, deck: DECK });
-    const camille = await bob(w, true);
-    for (const deck of [{ notes: [{ slide: 'meteo' as const, text: 'Note de Bob' }] }, null]) {
-      await expect(w.app.call('report.update', { id: w.point.id, weather: 'watch', weatherNote: 'Comité jeudi', rev: saved.rev, deck })).rejects.toMatchObject({
-        code: 'VALIDATION',
-        message: expect.stringContaining('Votre compte ne lit pas tout le projet et son budget'),
-      });
-    }
-    // Sa météo, elle, s'enregistre (sans `deck`) ; les choix gardés restent ceux de Claire.
-    await w.app.call('report.update', { id: w.point.id, weather: 'good', weatherNote: 'Comité jeudi', rev: saved.rev });
-    await w.app.call('access.selectAccount', { accountId: camille });
-    expect((await w.app.call('report.get', { id: w.point.id })).deck).toEqual(DECK);
-  }, 120_000);
 });

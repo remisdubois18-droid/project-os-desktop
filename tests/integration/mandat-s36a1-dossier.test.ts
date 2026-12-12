@@ -17,7 +17,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { decryptPayload, peekPosencHeader } from '../../src/backend/modules/backup/crypto';
-import { stationDataOf } from '../../src/backend/modules/sync/station';
+import { stationDataOf } from '../../src/backend/modules/projectfile/station-data';
 import { DOSSIER_PHASES } from '../../src/core/backup/dossier';
 import { formatDateFr } from '../../src/core/domain/dates';
 import { visaLine } from '../../src/core/doc-reviews';
@@ -331,24 +331,5 @@ describe('s36a1 : exporter le dossier complet d’un projet', () => {
     expect(await running).toMatchObject({ code: 'CANCELLED' });
     expect(readdirSync(out)).toEqual([]);
     expect(sql(app, "SELECT 1 FROM events WHERE action = 'dossier.exported'")).toEqual([]);
-  }, 180_000);
-
-  it('espace d’équipe simulé : un compte sans le droit d’administration est refusé, rien n’est écrit', async () => {
-    env = testEnv();
-    const { app } = await poste(env, 'Claire');
-    const call = app.call.bind(app) as (m: string, p?: unknown) => Promise<any>;
-    const project = await call('projects.create', { name: 'Intranet', methodKey: 'exemple.demenagement' });
-    const owner = await call('access.enableTeam', { confirm: true });
-    const lecture = await call('access.createRole', { name: 'Lecture', permissions: [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'project', projectId: project.id } }] });
-    const lecteur = await call('access.createAccount', { name: 'Marie Martin' });
-    await call('access.assign', { accountId: lecteur.id, roleId: lecture.id, scope: { kind: 'project', projectId: project.id } });
-    await call('access.selectAccount', { accountId: lecteur.id });
-    const out = join(env.root, 'sorties');
-    mkdirSync(out, { recursive: true });
-    expect(await failure(call('backup.exportProjectDossier', { projectId: project.id, destination: join(out, 'refus.zip'), plain: true }))).toMatchObject({ code: 'FORBIDDEN' });
-    expect(readdirSync(out)).toEqual([]);
-    await call('access.selectAccount', { accountId: owner.currentAccount.id });
-    const r = await call('backup.exportProjectDossier', { projectId: project.id, destination: join(out, 'admin.zip'), plain: true });
-    expect(readZip(r.path).bad).toBeNull();
   }, 180_000);
 });
