@@ -8,6 +8,7 @@ import type { ApiMethod, ApiParams, ApiResponse, ApiResult } from '../../core/co
 import type { InvokeOptions } from '../../core/contracts/bridge';
 import { PARAMS_WITHHELD } from '../../core/contracts/capture';
 import { PosError, type PosErrorData } from '../../core/contracts/errors';
+import { BatchGate } from './batch-gate';
 import type { Actor, AppInfo, ChangeNotice, RecentWorkspace, WorkspaceInfo, WorkspaceOpening } from '../../core/contracts/entities';
 import { newId } from '../../core/domain/ids';
 import { ApiDispatcher, toErrorData } from '../api/dispatcher';
@@ -107,6 +108,8 @@ export class BackendApp {
    * d'enregistrements (zone M) lit encore le champ par conversion de type.
    */
   private readonly dispatcher = new ApiDispatcher();
+  /** Lot atomique de l'écran (audit du 2026-12-11, DATA-01, D-314) : porte des appels de `invoke`. */
+  private readonly batches = new BatchGate(() => this.requireSession());
   /** Options de lancement, **sans** le coffre des secrets ni le gestionnaire du coffre (jamais conservés, voir le constructeur). */
   readonly opts: Omit<BackendAppOptions, 'secrets' | 'printer' | 'vault'>;
   /**
@@ -218,6 +221,11 @@ export class BackendApp {
     });
     // Coffre du poste (CH-87) : ses opérations appartiennent à l'application, pas à un module ; elles
     // ne rendent que l'état du coffre (aucune valeur de secret ne traverse l'API).
+    this.dispatcher.register({
+      'batch.begin': () => this.batches.begin(),
+      'batch.commit': (p: { id: string }) => this.batches.commit(p.id),
+      'batch.abort': (p: { id: string }) => this.batches.abort(p.id),
+    } as HandlerTable);
     if (vault) this.dispatcher.register(createVaultHandlers(vault, (action, data) => this.recordVaultEvent(action, data)));
     for (const m of this.modules) if (m.createHandlers) this.dispatcher.register(m.createHandlers(contexts.get(m)!), { module: m.id });
     this.dispatcher.setGuards(this.modules.flatMap((m) => (m.guardApi ? [m.guardApi(contexts.get(m)!)] : [])));
@@ -265,8 +273,12 @@ export class BackendApp {
     this.dispatcher.register(table, opts);
   }
 
+  /**
+   * Appel de l'écran (pont IPC). Passe par la porte du lot atomique (D-314) : marqué d'un lot, il y écrit ; sinon il
+   * attend la fin d'un lot ouvert. Les appels internes (`call`, gestionnaires, minuteries) ne passent pas par la porte.
+   */
   invoke(method: string, params?: unknown, options?: InvokeOptions): Promise<ApiResponse> {
-    return this.dispatcher.invoke(method, params, options);
+    return this.batches.run(method, options?.batch, () => this.dispatcher.invoke(method, params));
   }
 
   /** Appel typé : retourne le résultat ou lève une `PosError` (tests, intégrations). */
@@ -481,6 +493,7 @@ export class BackendApp {
   }
 
   private detach(): void {
+    this.batches.reset();
     this.unsubscribeSession?.();
     this.unsubscribeSession = null;
     const session = this.session;

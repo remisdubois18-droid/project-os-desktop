@@ -17,7 +17,7 @@ import { toIsoDate } from '../../../../core/domain/dates';
 import { projectWritable } from '../../../../core/domain/project-writable';
 import { planningSpan } from '../../../../core/domain/workday-spans';
 import { assigneeOf } from '../../../../core/reminders/compute';
-import { call } from '../../../api/client';
+import { call, withBatch } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
 import { callIfAllowed, decisionFor } from '../../../components/permissions';
 import type { ProjectContext } from '../../types';
@@ -27,7 +27,7 @@ import * as G from '../gantt/gantt-messages';
 import { buildGanttModel } from '../gantt/gantt-model';
 import { rowDaysOf, type RowDays } from '../gantt/gantt-row-days';
 import { accessChanged, dueDaysRefresh, successorWrites, type ShiftContext } from '../gantt/gantt-shift';
-import { undoChange, writeDates, writeShift, type DatesUndo, type GanttCall, type GanttUndo } from '../gantt/gantt-write';
+import { undoChange, writeDates, writeShift, type Atomic, type DatesUndo, type GanttCall, type GanttUndo } from '../gantt/gantt-write';
 import { loadDueDays } from '../views/use-automations';
 import { readScreenScope } from '../views/use-current-person';
 import { loadTeamCalendar, planRefresh } from '../views/use-plan-days';
@@ -187,10 +187,11 @@ export function useCalendarMove(ctx: ProjectContext): CalendarMove {
     if (!w.ok) return say(w.why);
     if (w.writes.length === 0) return setMessage({ text: M.pushedNone, undo: message.undo, push: null });
     void run(async () => {
-      const r = await writeShift(gcall, w.writes, keep);
+      const r = await writeShift(gcall, w.writes, keep, withBatch as unknown as Atomic<GanttCall>);
       const steps = [pending.step, ...r.steps];
       const undo: GanttUndo = { kind: 'shift', steps };
       const written = w.writes.slice(0, r.steps.length).map((x) => ({ ref: x.ref, days: x.days }));
+      if (r.failed && r.rolledBack) return { text: G.shiftRefused(refOf(r.failed.itemId), r.failed.why), undo, push: null };
       if (r.failed) {
         const at = w.writes.findIndex((x) => x.item.id === r.failed!.itemId);
         return { text: G.shiftStopped(refOf(r.failed.itemId), r.failed.why, w.writes.slice(at).map((x) => x.ref)), undo, push: null };

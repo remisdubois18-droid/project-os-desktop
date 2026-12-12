@@ -2,8 +2,8 @@
  * Ajout rapide d'une carte au bas d'une colonne du tableau (D1A, UC-16) : on tape le titre, Entrée crée la carte et le champ
  * reste ouvert pour la suivante. K-LIBRE : la carte est créée à l'étape de départ de son type (aucune règle de la méthode n'est
  * contournée), puis rangée dans la colonne où l'on a ajouté (`board.placeCard`) ; l'étape n'est jamais écrite par le tableau
- * (D-66). Les deux écritures ne sont pas atomiques : si la seconde est refusée, la carte reste dans la première colonne et
- * l'écran le dit. Un type dont un champ est obligatoire passe par la fiche complète, titre déjà saisi.
+ * (D-66). Les deux écritures vont ensemble (lot de l'écran, DATA-01, D-314) : si la seconde est refusée, aucune carte n'est créée
+ * et l'écran dit pourquoi. Un type dont un champ est obligatoire passe par la fiche complète, titre déjà saisi.
  */
 import { useLayoutEffect, useRef, useState, type ClipboardEvent, type FormEvent, type KeyboardEvent } from 'react';
 import type { Item } from '../../../../core/contracts/entities';
@@ -11,13 +11,12 @@ import type { ViewDef } from '../../../../core/contracts/method';
 import { isMultiLinePaste, normalizePaste } from '../../../../core/domain/board-paste';
 import { initialFieldValues, missingRequired } from '../../../../core/domain/fields';
 import { findType } from '../../../../core/domain/method-model';
-import { call, toApiError } from '../../../api/client';
+import { call, toApiError, withBatch } from '../../../api/client';
 import { Button } from '../../../components/ui';
 import { useToast } from '../../../components/toast';
 import type { ProjectContext } from '../../types';
-import { addedNotPlaced } from './kanban-columns-messages';
 import { KanbanPasteDialog } from './KanbanPasteDialog';
-import { addedGone, addedNotOnTop } from './kanban-menu-messages';
+import { addedNotOnTop } from './kanban-menu-messages';
 import { PASTE_TOP_FORM, pasteLimit, pasteNeedsSheet, pasteRefusal } from './kanban-paste-messages';
 import { usePasteCards, type PasteCall } from './use-paste-cards';
 import { publishCardCreated } from './rules-events';
@@ -153,34 +152,23 @@ export function KanbanQuickAdd({ ctx, view, state, stateLabel, place, readOnly, 
           topRankFailed = true;
         }
       }
-      created = await call('items.create', { projectId: ctx.project.id, typeKey, title: text });
-      let placed = true;
-      if (top && place) {
-        // Deux écritures existantes, non atomiques : créer, puis mettre en tête. Si la seconde échoue, la carte reste en bas (ou dans
-        // la première colonne) et la phrase le dit. Colonne sans carte classée : rien à placer en tête.
-        try {
-          if (topRankFailed) throw new Error('rang');
+      // Lot (DATA-01, D-314) : créer et ranger vont ensemble ; un rangement refusé n'écrit rien, la phrase dit pourquoi.
+      created = await withBatch(async (inBatch) => {
+        const made = (await inBatch('items.create', { projectId: ctx.project.id, typeKey, title: text })) as Item;
+        if (top && place) {
+          // Colonne sans carte classée, ou rang non calculé : rien à placer en tête (la carte arrive en bas, et c'est dit).
           if (place.first) {
-            if (topRank) await call('items.reorder', { id: created.id, rank: topRank });
-          } else await call('board.placeCard', { itemId: created.id, viewKey: view.key, columnId: place.columnId, ...(topRank ? { rank: topRank } : {}) });
-        } catch (e) {
-          const err = toApiError(e);
-          const gone = err.code === 'IMMUTABLE' || err.code === 'NOT_FOUND';
-          if (!place.first) placed = false;
-          toast.error(gone ? addedGone(created.ref) : place.first ? addedNotOnTop(created.ref, stateLabel) : addedNotPlaced(created.ref, stateLabel), err.reasons ?? [err.message]);
+            if (topRank && !topRankFailed) await inBatch('items.reorder', { id: made.id, rank: topRank });
+          } else await inBatch('board.placeCard', { itemId: made.id, viewKey: view.key, columnId: place.columnId, ...(topRank && !topRankFailed ? { rank: topRank } : {}) });
+        } else if (place && !place.first) {
+          // Aucune étape n'est écrite : la carte garde l'étape de départ de son type, elle est rangée dans la colonne visée.
+          await inBatch('board.placeCard', { itemId: made.id, viewKey: view.key, columnId: place.columnId });
         }
-      } else if (place && !place.first) {
-        // Aucune étape n'est écrite : la carte garde l'étape de départ de son type, elle est rangée dans la colonne visée.
-        try {
-          await call('board.placeCard', { itemId: created.id, viewKey: view.key, columnId: place.columnId });
-        } catch (e) {
-          const err = toApiError(e);
-          placed = false;
-          toast.error(addedNotPlaced(created.ref, stateLabel), err.reasons ?? [err.message]);
-        }
-      }
+        return made;
+      });
+      if (top && place && topRankFailed) toast.error(addedNotOnTop(created.ref, stateLabel), []);
       publishCardCreated(ctx.project.id, created.id); // T12a : la carte est créée et rangée — les règles de la personne se réveillent
-      onCreated?.(created, placed);
+      onCreated?.(created, true);
       titleNow.current = '';
       setTitle('');
       input.current?.focus();

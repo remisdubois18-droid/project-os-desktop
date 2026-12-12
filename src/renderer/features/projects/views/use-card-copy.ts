@@ -7,7 +7,7 @@
 import { useMemo } from 'react';
 import type { Item } from '../../../../core/contracts/entities';
 import type { MethodDefinition, ObjectTypeDef } from '../../../../core/contracts/method';
-import { call, callFor } from '../../../api/client';
+import { call, callFor, runAtomically, withBatch, type Atomic } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
 import { decisionFor, permissionFor } from '../../../components/permissions';
 import { runCardCopy, type CopyCall, type CopyResult, type CopyRights, type PlacementInput, type PlacementPlan } from './card-copy-run';
@@ -91,23 +91,36 @@ export function useCopyBoard(projectId: string, def: MethodDefinition, typeKey: 
   }, [board.data, view, viewKey, archive.limited, archive.ready, archive.archivedColumns, archive.archivedCards, archive.intakeId, items, done.rows]);
 }
 
+/** Une copie de carte entière : la carte et toutes ses étiquettes et cases (un rangement manqué la laisse où arrivent les cartes nouvelles). */
+export const cardCopyComplete = (r: CopyResult): boolean => !!r.item && r.failures.every((f) => f.stage === 'place');
+
 /**
- * Copie les cartes une par une, dans l'ordre. Une création refusée arrête la suite (les copies déjà faites existent) ; un échec de
- * rangement, d'étiquette ou de case ne l'arrête pas pour les cartes suivantes mais est dit pour la carte concernée.
+ * Copie les cartes une par une, dans l'ordre, **en entier ou pas du tout** quand `atomic` est donné (DATA-01, D-314 ; l'écran, par défaut, passe
+ * le lot de l'écran) : une carte incomplète (création, étiquette ou case refusée) annule toutes les copies de la sélection, et le résultat s'arrête
+ * à elle, sans carte créée. Sans `atomic` (essais avec un faux `callFn`) : une création refusée arrête la suite (les copies déjà faites existent),
+ * un échec d'étiquette ou de case est dit pour la carte concernée.
  */
 export async function copyCards(
   items: readonly { item: Item; type: ObjectTypeDef }[],
   plan: PlacementPlan | null,
   rights: CopyRights,
   onEach?: (done: number, result: CopyResult) => void,
-  callFn: CopyCall = (m, p) => (call as (m: string, p: unknown) => Promise<unknown>)(m, p),
+  callFn?: CopyCall,
+  atomic: Atomic<CopyCall> | undefined = callFn ? undefined : (withBatch as unknown as Atomic<CopyCall>),
 ): Promise<CopyResult[]> {
-  const results: CopyResult[] = [];
-  for (const { item, type } of items) {
-    const result = await runCardCopy(callFn, item, type, plan?.byOriginal.get(item.id) ?? null, rights);
-    results.push(result);
-    onEach?.(results.length, result);
-    if (!result.item) break;
-  }
-  return results;
+  const run = async (c: CopyCall): Promise<CopyResult[]> => {
+    const results: CopyResult[] = [];
+    for (const { item, type } of items) {
+      const result = await runCardCopy(c, item, type, plan?.byOriginal.get(item.id) ?? null, rights);
+      results.push(result);
+      if (!atomic) onEach?.(results.length, result);
+      if (!result.item || (atomic && !cardCopyComplete(result))) break;
+    }
+    return results;
+  };
+  const base: CopyCall = callFn ?? ((m, p) => (call as (m: string, p: unknown) => Promise<unknown>)(m, p));
+  const { result, rolledBack } = await runAtomically(atomic, base, run, (rs) => rs.length === items.length && rs.every(cardCopyComplete));
+  const out = rolledBack ? result.map((r) => ({ ...r, item: null, placed: false, labelsDone: 0, entriesDone: 0 })) : result;
+  if (atomic) out.forEach((r, i) => onEach?.(i + 1, r));
+  return out;
 }

@@ -602,7 +602,7 @@ if (!app.requestSingleInstanceLock()) {
         }
       }
     });
-    ipcMain.handle(IPC_INVOKE_CHANNEL, async (event, payload: { method?: unknown; params?: unknown; expectedAccountId?: unknown }) => {
+    ipcMain.handle(IPC_INVOKE_CHANNEL, async (event, payload: { method?: unknown; params?: unknown; batch?: unknown }) => {
       if (!event.senderFrame || !isTrustedSender(event.senderFrame.url)) {
         return { ok: false, error: { code: 'FORBIDDEN', message: 'Origine non autorisée.' } };
       }
@@ -620,12 +620,12 @@ if (!app.requestSingleInstanceLock()) {
       if (measureIpcBytes(payload) > IPC_PARAMS_MAX_BYTES) {
         return { ok: false, error: { code: 'VALIDATION', message: `Charge utile trop volumineuse (${Math.round(IPC_PARAMS_MAX_BYTES / 1024 / 1024)} Mio au plus).` } };
       }
-      // Compte attendu (U-16 (a)) : absent, `null` ou identifiant borné ; toute autre forme refusée, jamais ignorée.
-      const expected = payload.expectedAccountId;
-      if (expected !== undefined && expected !== null && !(typeof expected === 'string' && expected.length > 0 && expected.length <= 64)) {
+      // Lot atomique (DATA-01, D-314) : absent ou numéro borné ; toute autre forme refusée, jamais ignorée.
+      const batch = payload.batch;
+      if (batch !== undefined && !(typeof batch === 'string' && batch.length > 0 && batch.length <= 64)) {
         return { ok: false, error: { code: 'VALIDATION', message: 'Appel invalide.' } };
       }
-      return b.invoke(payload.method, payload.params, expected === undefined ? undefined : { expectedAccountId: expected });
+      return b.invoke(payload.method, payload.params, batch === undefined ? undefined : { batch });
     });
     b.onChange((notices) => send('data.changed', notices));
     b.onWorkspaceChanged((info) => {

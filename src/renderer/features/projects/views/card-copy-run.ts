@@ -9,6 +9,7 @@
  * atomique : un échec laisse la carte créée et le résultat dit ce qui manque. Elle s'arrête au premier refus d'un lot (étiquettes,
  * cases) : un refus de confirmation de prêt se répéterait pour chaque appel.
  */
+import type { Atomic } from '../../../api/atomic';
 import type { Checklist } from '../../../../core/contracts/api/checklists';
 import type { LabelState } from '../../../../core/contracts/api/labels';
 import type { Item } from '../../../../core/contracts/entities';
@@ -401,13 +402,18 @@ const reasonOf = (e: unknown): string => {
   return typeof err?.message === 'string' ? err.message : 'échec inattendu';
 };
 
-/** Crée les cartes une à une. Ne lève jamais. `shouldStop` est relu avant chaque ligne ; `onProgress` après chaque carte créée. */
+/**
+ * Crée les cartes une à une. Ne lève jamais. `shouldStop` est relu avant chaque ligne ; `onProgress` après chaque carte créée. Avec `atomic`
+ * (lot de l'écran, DATA-01, D-314), chaque carte est créée **et** rangée en une fois : un rangement refusé ne laisse pas la carte de cette ligne
+ * (les cartes des lignes précédentes restent, comme pour « Arrêter »).
+ */
 export async function runPaste(
   call: PasteCall,
   target: PasteTarget,
   lines: readonly string[],
   shouldStop: () => boolean,
   onProgress?: (done: number) => void,
+  atomic?: Atomic<PasteCall>,
 ): Promise<PasteOutcome> {
   const out: PasteOutcome = {
     created: [],
@@ -415,10 +421,33 @@ export async function runPaste(
     stopped: false,
     failure: null,
   };
+  const placeHere = !!target.place && !target.place.first;
   for (let i = 0; i < lines.length; i++) {
     if (shouldStop()) {
       out.stopped = true;
       return out;
+    }
+    let stage: 'create' | 'place' = 'create';
+    const one = async (c: PasteCall): Promise<Item> => {
+      stage = 'create';
+      const item = (await c('items.create', { projectId: target.projectId, typeKey: target.typeKey, title: lines[i] })) as Item;
+      if (placeHere) {
+        stage = 'place';
+        await c('board.placeCard', { itemId: item.id, viewKey: target.viewKey, columnId: target.place!.columnId });
+      }
+      return item;
+    };
+    if (atomic) {
+      try {
+        const item = await atomic(one);
+        out.created.push(item);
+        out.placed += 1;
+        onProgress?.(out.created.length);
+      } catch (e) {
+        out.failure = { line: i + 1, stage, reason: reasonOf(e) };
+        return out;
+      }
+      continue;
     }
     let item: Item;
     try {
@@ -433,12 +462,12 @@ export async function runPaste(
     }
     out.created.push(item);
     onProgress?.(out.created.length);
-    if (target.place && !target.place.first) {
+    if (placeHere) {
       try {
         await call('board.placeCard', {
           itemId: item.id,
           viewKey: target.viewKey,
-          columnId: target.place.columnId,
+          columnId: target.place!.columnId,
         });
         out.placed += 1;
       } catch (e) {

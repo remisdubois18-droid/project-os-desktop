@@ -9,7 +9,6 @@
  * auteur, avec les identifiants imposés.
  */
 import { API_PARAM_SCHEMAS, type ApiResponse } from '../../core/contracts/api';
-import type { InvokeOptions } from '../../core/contracts/bridge';
 import {
   REPLAY_ONLY_METHODS,
   SECRET_METHOD_PATTERNS,
@@ -215,9 +214,9 @@ export class ApiDispatcher {
     return [...this.handlers.keys()].sort();
   }
 
-  /** `options.expectedAccountId` : compte attendu par l'écran (U-16 (a)), remis aux contrôles d'accès de cet appel seulement. */
-  invoke(method: string, rawParams: unknown, options?: InvokeOptions): Promise<ApiResponse> {
-    return this.dispatch(method, rawParams, null, options?.expectedAccountId);
+  /** Les options d'appel (lot atomique, D-314) sont traitées en amont par l'application (`BatchGate`). */
+  invoke(method: string, rawParams: unknown): Promise<ApiResponse> {
+    return this.dispatch(method, rawParams, null);
   }
 
   /**
@@ -287,7 +286,7 @@ export class ApiDispatcher {
     return this.dispatch(op.method, op.params, op);
   }
 
-  private async dispatch(method: string, rawParams: unknown, replay: ReplayRequest | null, expectedAccountId?: string | null): Promise<ApiResponse> {
+  private async dispatch(method: string, rawParams: unknown, replay: ReplayRequest | null): Promise<ApiResponse> {
     const schema = API_PARAM_SCHEMAS[method];
     const handler = this.handlers.get(method);
     if (!schema || !handler) {
@@ -356,9 +355,7 @@ export class ApiDispatcher {
     }
     const op = frame.operation!;
     const txBefore = op.transactions;
-    // Compte attendu : seulement pour l'appel de premier niveau d'un écran (jamais au rejeu ni pour un appel imbriqué).
-    const expected = !replay && frame.depth === 0 ? expectedAccountId : undefined;
-    const response = await runInCall(frame, () => this.execute(method, parsed.data, handler, frame, expected));
+    const response = await runInCall(frame, () => this.execute(method, parsed.data, handler, frame));
     if (frame.depth > 0) {
       // Appel imbriqué non capturable (secret, poste, chemin local, externe…) : toute l'opération devient non
       // capturable ; une lecture d'un module non déclaré (aucune écriture) ne change rien (revue P31-2).
@@ -391,11 +388,11 @@ export class ApiDispatcher {
    * Contrôles, gestionnaire, filtres. Les contrôles et les filtres s'exécutent en phase `control` : une écriture qu'ils
    * font (trace d'un refus) n'appartient pas à l'opération (revue P31-3) ; l'auteur reste celui de l'opération.
    */
-  private async execute(method: string, params: unknown, handler: HandlerFn, frame: CallFrame, expectedAccountId?: string | null): Promise<ApiResponse> {
+  private async execute(method: string, params: unknown, handler: HandlerFn, frame: CallFrame): Promise<ApiResponse> {
     const control: CallFrame = { ...frame, phase: 'control' };
     for (const guard of this.guards) {
       try {
-        await runInCall(control, () => guard(expectedAccountId === undefined ? { method, params } : { method, params, expectedAccountId }));
+        await runInCall(control, () => guard({ method, params }));
       } catch (e) {
         // Refus explicite (PosError) rendu tel quel ; toute autre erreur d'un contrôle est une panne : INTERNAL, refus.
         if (PosError.is(e)) return { ok: false, error: e.toData() };
