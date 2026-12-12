@@ -1,32 +1,20 @@
 /**
  * BAO-2 (D-259), étape 4 — import d'un planning qui garde la hiérarchie (UC-06, UC-16, UC-42). XML de projet et MPX réels
  * (`tests/fixtures/bao2/`) : aperçu (« sous la ligne N » avant toute écriture), exécution, saut de niveau, ligne ignorée,
- * parent rapproché d'un élément existant, réglage absent = import à plat comme avant, annulation du lot. Deux postes et un
- * point (montage de `imports-replication-deux-postes`) : même arbre au rejeu ; parent non appliqué sur un poste → enfant non
- * appliqué non plus, avec le même motif ; la création ignorée consomme son identifiant.
+ * parent rapproché d'un élément existant, réglage absent = import à plat comme avant, annulation du lot. (Les essais du
+ * rejeu sur un autre poste ont été retirés avec le mode équipe, D-313.)
  */
 import { readFileSync, writeFileSync } from 'node:fs';
-import type { Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { BackendApp } from '../../src/backend/app/backend-app';
 import { ImportService } from '../../src/backend/modules/imports/service';
-import { openPointWorkspace, PointAuthority } from '../../src/backend/sync-server/authority';
-import { createSyncServer } from '../../src/backend/sync-server/server';
 import type { ImportSettings } from '../../src/core/contracts/api/imports';
 import type { Item } from '../../src/core/contracts/entities';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 const FIXTURES = join(__dirname, '..', 'fixtures', 'bao2');
-const BOOT = 'jeton-d-amorcage-du-point-0123456789-abcdef';
 let env: TestEnv;
-let server: Server | null = null;
-afterEach(async () => {
-  if (server) await new Promise<void>((r) => server!.close(() => r()));
-  server = null;
-  env?.cleanup();
-});
+afterEach(() => env?.cleanup());
 
 async function single() {
   env = testEnv();
@@ -216,158 +204,4 @@ describe('BAO-2 — import qui garde la hiérarchie (un poste)', () => {
       Recetter: 'Lot realisation',
     });
   });
-});
-
-/* ------------------------------------------------------------------------------ Deux postes */
-
-function station(name: string): BackendApp {
-  return env.makeApp({ settingsDir: join(env.root, `reglages-${name}`), defaultWorkspacesDir: join(env.root, 'espaces'), defaultUserName: name });
-}
-async function montage() {
-  env = testEnv();
-  const a = station('Camille');
-  await a.call('workspace.create', { directory: join(env.root, 'espaces', 'A'), name: 'Équipe' });
-  const alpha = await a.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' });
-  const camille = (await a.call('access.enableTeam', { confirm: true })).currentAccount!;
-  const archive = join(env.root, 'etat-initial.zip');
-  await a.call('backup.create', { destination: archive });
-  const p = station('Point');
-  const pointDir = join(env.root, 'point');
-  await openPointWorkspace(p, pointDir, archive);
-  server = createSyncServer({ token: BOOT, host: '127.0.0.1', authority: new PointAuthority(p, pointDir) });
-  await new Promise<void>((r) => server!.listen(0, '127.0.0.1', () => r()));
-  const url = `http://127.0.0.1:${(server!.address() as AddressInfo).port}`;
-  await a.call('sync.configure', { url, profile: 'poste' });
-  const tok = await a.call('sync.issueAccountToken', { accountId: camille.id, bootstrapToken: BOOT });
-  await a.call('sync.setToken', { token: tok.token });
-  await a.call('sync.register');
-  const b = station('Camille-2');
-  await b.call('sync.join', { url, profile: 'poste', token: tok.token, directory: join(env.root, 'espaces', 'B') });
-  await b.call('access.selectAccount', { accountId: camille.id });
-  return { a, b, alpha };
-}
-const sync = async (...apps: BackendApp[]) => {
-  for (const x of apps) expect(await x.call('sync.syncNow')).toMatchObject({ ok: true });
-};
-const rows = (x: BackendApp) =>
-  x.requireSession().db.all<{ id: string; title: string; parent: string | null; deleted: number }>(
-    'SELECT i.id AS id, i.title AS title, p.title AS parent, i.deleted_at IS NOT NULL AS deleted FROM items i LEFT JOIN items p ON p.id = i.parent_id ORDER BY i.ref',
-  );
-
-describe('BAO-2 — import hiérarchique rejoué sur un autre poste', () => {
-  it('même arbre sur B ; l’opération journalisée porte parentIndex ; « Annuler le lot » retire aussi les sous-éléments partout', async () => {
-    const { a, b, alpha } = await montage();
-    const path = copy('decoupage.xml');
-    const p0 = await a.call('imports.preview', { target: { projectId: alpha.id }, sourcePath: path, typeKey: 'action' });
-    const settings: ImportSettings = { mapping: mappingOf(p0.columns.map((c) => c.header)), keepHierarchy: true };
-    const p = await a.call('imports.preview', { target: { projectId: alpha.id }, sourcePath: path, typeKey: 'action', settings });
-    const batch = await a.call('imports.execute', { target: { projectId: alpha.id }, sourcePath: path, typeKey: 'action', settings, fingerprint: p.fingerprint });
-    const op = a.requireSession().db.get<{ params: string }>("SELECT params FROM sync_ops WHERE method = 'imports.apply'")!;
-    const writes = (JSON.parse(op.params) as { rows: { write?: { parentIndex?: number } }[] }).rows.map((r) => r.write?.parentIndex ?? null);
-    expect(writes).toEqual([null, 0, 0, 2, null, 4, 4]);
-    await sync(a, b);
-    await sync(a, b);
-    expect(rows(b)).toEqual(rows(a));
-    expect(rows(b).filter((r) => r.parent).length).toBe(5);
-    await a.call('imports.revert', { id: batch.id, reason: 'Essai BAO-2' });
-    await sync(a, b);
-    await sync(a, b);
-    expect(rows(b).every((r) => r.deleted === 1)).toBe(true);
-    expect(rows(b)).toEqual(rows(a));
-  }, 120_000);
-
-  it('piège du rejeu : la ligne parent (création) ne s’applique pas sur B → l’enfant non plus, même motif ; identifiants consommés', async () => {
-    const { a, b, alpha } = await montage();
-    // B importe d'abord, hors ligne, un élément de numéro de ticket K1 : à son rejeu sur B, la création K1 de A est un doublon.
-    const mine = join(env.root, 'b.csv');
-    writeFileSync(mine, 'Titre;Niveau hiérarchique;Ticket\nDoublon;1;K1\n', 'utf8');
-    const settings: ImportSettings = { mapping: ['title', '', 'externalKey'], keepHierarchy: true };
-    const pb = await b.call('imports.preview', { target: { projectId: alpha.id }, sourcePath: mine, typeKey: 'action', settings });
-    await b.call('imports.execute', { target: { projectId: alpha.id }, sourcePath: mine, typeKey: 'action', settings, fingerprint: pb.fingerprint });
-    const csvPath = join(env.root, 'plan.csv');
-    writeFileSync(csvPath, 'Titre;Niveau hiérarchique;Ticket\nLot conception;1;K1\nCadrer;2;K2\nAutre lot;1;K3\nRecetter;2;K4\n', 'utf8');
-    const p = await a.call('imports.preview', { target: { projectId: alpha.id }, sourcePath: csvPath, typeKey: 'action', settings });
-    expect(p.rows.map((r) => [r.title, r.status, r.parentLine ?? null])).toEqual([
-      ['Lot conception', 'create', null],
-      ['Cadrer', 'create', 2],
-      ['Autre lot', 'create', null],
-      ['Recetter', 'create', 4],
-    ]);
-    const batch = await a.call('imports.execute', { target: { projectId: alpha.id }, sourcePath: csvPath, typeKey: 'action', settings, fingerprint: p.fingerprint });
-    expect(batch.counts).toMatchObject({ created: 4 });
-    await sync(a);
-    await sync(b);
-    const onB = await b.call('imports.get', { id: batch.id });
-    expect(onB.rows.find((r) => r.title === 'Lot conception')!.outcome).toBe('skipped');
-    const cadrer = onB.rows.find((r) => r.title === 'Cadrer')!;
-    expect(cadrer.outcome).toBe('skipped');
-    expect(cadrer.message).toContain('Non appliquée : parent non importé sur ce poste');
-    // Les autres lignes s'appliquent ; les identifiants suivent les lignes (mêmes que sur A).
-    const aIds = new Map(rows(a).map((r) => [r.title, r.id]));
-    const bRows = rows(b);
-    expect(bRows.find((r) => r.title === 'Cadrer')).toBeUndefined();
-    expect(bRows.find((r) => r.title === 'Recetter')).toMatchObject({ id: aIds.get('Recetter'), parent: 'Autre lot' });
-    expect(bRows.find((r) => r.title === 'Autre lot')!.id).toBe(aIds.get('Autre lot'));
-  }, 120_000);
-
-  it('relance 1 — parent rapproché supprimé sur B pendant l’import de A : l’enfant est rangé sous lui partout (rejeu)', async () => {
-    const { a, b, alpha } = await montage();
-    const lot = await a.call('items.create', { projectId: alpha.id, typeKey: 'action', title: 'Lot conception' });
-    await sync(a, b);
-    await sync(a, b);
-    await b.call('items.delete', { id: lot.id, rev: lot.rev });
-    const csvPath = join(env.root, 'plan.csv');
-    writeFileSync(csvPath, 'Titre;Niveau hiérarchique\nLot conception;1\nCadrer;2\n', 'utf8');
-    const settings: ImportSettings = { mapping: ['title', ''], keepHierarchy: true };
-    const p = await a.call('imports.preview', { target: { projectId: alpha.id }, sourcePath: csvPath, typeKey: 'action', settings });
-    expect(p.rows.map((r) => [r.title, r.status, r.parentLine ?? null])).toEqual([['Lot conception', 'unchanged', null], ['Cadrer', 'create', 2]]);
-    await a.call('imports.execute', { target: { projectId: alpha.id }, sourcePath: csvPath, typeKey: 'action', settings, fingerprint: p.fingerprint });
-    await sync(a, b);
-    await sync(a, b);
-    expect(rows(b)).toEqual(rows(a));
-    expect(rows(b).find((r) => r.title === 'Cadrer')).toMatchObject({ parent: 'Lot conception', deleted: 0 });
-  }, 120_000);
-
-  it('relance 1 — ligne parent « mettre à jour » refusée au rejeu sur B (élément modifié) : l’enfant est rangé sous l’élément, sur les deux postes', async () => {
-    const { a, b, alpha } = await montage();
-    const lot = await a.call('items.create', { projectId: alpha.id, typeKey: 'action', title: 'Lot conception' });
-    await sync(a, b);
-    await sync(a, b);
-    // B modifie le lot pendant que A l'importe en mise à jour : la garde du rejeu refuse la mise à jour sur B.
-    await b.call('items.update', { id: lot.id, rev: lot.rev, fields: { description: 'Modifié sur B' } });
-    const csvPath = join(env.root, 'plan.csv');
-    writeFileSync(csvPath, 'Titre;Niveau hiérarchique;Échéance\nLot conception;1;2031-10-24\nCadrer;2;2031-10-17\n', 'utf8');
-    const settings: ImportSettings = { mapping: ['title', '', 'field:echeance'], keepHierarchy: true };
-    const p = await a.call('imports.preview', { target: { projectId: alpha.id }, sourcePath: csvPath, typeKey: 'action', settings });
-    expect(p.rows.map((r) => [r.title, r.status, r.parentLine ?? null])).toEqual([['Lot conception', 'update', null], ['Cadrer', 'create', 2]]);
-    const batch = await a.call('imports.execute', { target: { projectId: alpha.id }, sourcePath: csvPath, typeKey: 'action', settings, fingerprint: p.fingerprint });
-    await sync(a);
-    await sync(b);
-    const onB = await b.call('imports.get', { id: batch.id });
-    expect(onB.rows.find((r) => r.title === 'Lot conception')!.outcome).toBe('skipped');
-    expect(onB.rows.find((r) => r.title === 'Cadrer')!.outcome).toBe('created');
-    await sync(a, b);
-    expect(rows(b).map((r) => [r.title, r.parent])).toEqual(rows(a).map((r) => [r.title, r.parent]));
-    expect(rows(b).find((r) => r.title === 'Cadrer')!.parent).toBe('Lot conception');
-  }, 120_000);
-
-  it('relance 1 — ligne parent refusée par les bornes du partage : l’aperçu le dit, l’enfant est rangé sous l’ancêtre importé, pareil sur les deux postes', async () => {
-    const { a, b, alpha } = await montage();
-    const csvPath = join(env.root, 'plan.csv');
-    writeFileSync(csvPath, `Titre;Niveau hiérarchique;Ticket\nLot;1;K1\nP;2;${'x'.repeat(600)}\nC;3;K3\n`, 'utf8');
-    const settings: ImportSettings = { mapping: ['title', '', 'externalKey'], keepHierarchy: true };
-    const p = await a.call('imports.preview', { target: { projectId: alpha.id }, sourcePath: csvPath, typeKey: 'action', settings });
-    const byTitle = Object.fromEntries(p.rows.map((r) => [r.title, r]));
-    expect(byTitle.P!.status).toBe('error');
-    expect(byTitle.C!.status).toBe('create');
-    expect(byTitle.C!.parentLine).toBe(byTitle.Lot!.line);
-    expect(byTitle.C!.warnings).toContain(`La ligne ${byTitle.P!.line} (parent) n’est pas importée : rattachée à la ligne ${byTitle.Lot!.line}.`);
-    // La hiérarchie refaite ne double pas l'avertissement.
-    expect(byTitle.C!.warnings.filter((m) => m.includes('(parent)'))).toHaveLength(1);
-    await a.call('imports.execute', { target: { projectId: alpha.id }, sourcePath: csvPath, typeKey: 'action', settings, fingerprint: p.fingerprint });
-    expect(rows(a).find((r) => r.title === 'C')!.parent).toBe('Lot');
-    await sync(a, b);
-    await sync(a, b);
-    expect(rows(b)).toEqual(rows(a));
-  }, 120_000);
 });

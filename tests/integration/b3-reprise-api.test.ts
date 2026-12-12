@@ -1,6 +1,6 @@
 /**
  * B3 : reprise des valeurs d'un document à un autre, via l'API réelle (SQLite temporaire).
- * Étape 2 : `documents.reusePlan` (lecture, droits, aucune écriture). Étape 3 : `documents.generate` avec `carryOver`.
+ * Étape 2 : `documents.reusePlan` (lecture, aucune écriture). Étape 3 : `documents.generate` avec `carryOver`.
  * UC-25 (génération), UC-27 (aucune version remplacée), UC-28 (écarts et provenance).
  */
 import { chmodSync, existsSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
@@ -8,10 +8,8 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { DocumentService } from '../../src/backend/modules/documents/service';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import { sha256 } from '../../src/backend/util/hash';
 import { editDocx, readPart, setControlText, writeDocx } from '../fixtures/documents/docx-builder';
-import { NOTE_METHOD_KEY } from '../fixtures/documents/method';
 import { montage, type Montage } from '../fixtures/reprise/montage';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
@@ -48,14 +46,7 @@ const planNew = (fromDocumentId: string, extra: Record<string, unknown> = {}) =>
   app.call('documents.reusePlan', { projectId: m.projectId, templateId: m.secondTemplateId, fromDocumentId, ...extra } as never);
 const line = <T extends { key: string }>(lines: T[], key: string) => lines.find((l) => l.key === key)!;
 
-type Outcome = { ok: true } | { ok: false; code: string; message: string; details: unknown };
-const outcome = (p: Promise<unknown>): Promise<Outcome> =>
-  p.then(
-    () => ({ ok: true as const }),
-    (e: { code: string; message: string; details?: unknown }) => ({ ok: false as const, code: e.code, message: e.message, details: e.details ?? null }),
-  );
-
-/** Tout ce qu'un plan ne doit pas écrire : lignes, fichiers, événements, opérations journalisées. */
+/** Tout ce qu'un plan ne doit pas écrire : lignes, fichiers, événements. */
 function footprint(): string {
   const s = app.requireSession();
   const n = (sql: string) => s.db.get<{ n: number }>(sql)!.n;
@@ -68,7 +59,6 @@ function footprint(): string {
     versions: n('SELECT COUNT(*) AS n FROM document_versions'),
     items: n('SELECT COUNT(*) AS n FROM items'),
     events: n('SELECT COUNT(*) AS n FROM events'),
-    ops: n('SELECT COUNT(*) AS n FROM sync_ops'),
     projectRev: s.db.get<{ rev: number }>('SELECT rev FROM projects')!.rev,
     files: files('files'),
   });
@@ -252,56 +242,6 @@ describe('plan de reprise — champ « référence » (voie ii) : aucun oracle',
   });
 });
 
-describe('plan de reprise — droits (mode équipe)', () => {
-  const WS = { kind: 'workspace' } as const;
-  const cap = (method: string): AccessPermission => ({ grant: { kind: 'capability', method }, scope: WS });
-  const readType = (typeKey: string, rule?: AccessPermission['rule']): AccessPermission => ({ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'type', typeKey }, ...(rule ? { rule } : {}) });
-  const mine = { op: 'eq', field: 'responsable', value: '@moi' } as unknown as NonNullable<AccessPermission['rule']>;
-
-  async function asAccount(name: string, perms: AccessPermission[]) {
-    const acc = await app.call('access.createAccount', { name });
-    const role = await app.call('access.createRole', { name: `Rôle ${name}`, permissions: perms });
-    await app.call('access.assign', { accountId: acc.id, roleId: role.id, scope: WS });
-    await app.call('access.selectAccount', { accountId: acc.id });
-  }
-
-  it('compte sans lecture du document d’origine : refus identique à celui d’un document inexistant', async () => {
-    const src = await generated('Source', { auteur: 'Alice' });
-    await app.call('access.enableTeam', { confirm: true });
-    await asAccount('Sans lecture', [cap('documents.reusePlan'), cap('projects.get'), readType('action')]);
-    const hidden = await outcome(planNew(src.document.item.id));
-    const missing = await outcome(planNew('identifiant-inexistant-0001'));
-    expect(hidden.ok).toBe(false);
-    expect(hidden).toEqual(missing);
-    expect(JSON.stringify(hidden)).not.toMatch(/Source|N-1/);
-  });
-
-  it('compte qui ne lit pas tout ce que lit le modèle cible : même refus que `documents.generate`, aucune valeur montrée', async () => {
-    const src = await generated('Source', { auteur: 'Alice' });
-    await app.call('items.create', { projectId: m.projectId, typeKey: 'action', title: 'Action de Rul', fields: { responsable: 'Rul' } });
-    await app.call('items.create', { projectId: m.projectId, typeKey: 'action', title: 'Action SECRET', fields: { responsable: 'Autre' } });
-    await app.call('access.enableTeam', { confirm: true });
-    // Le second modèle ne lit pas d'actions : il faut un modèle qui en lit une liste → modèle principal.
-    await asAccount('Lecteur partiel', [cap('documents.reusePlan'), cap('projects.get'), readType('note'), readType('action', mine)]);
-    const r = await outcome(app.call('documents.reusePlan', { projectId: m.projectId, templateId: m.templateId, fromDocumentId: src.document.item.id } as never));
-    expect(r).toMatchObject({ ok: false, code: 'FORBIDDEN', details: { reason: 'generation_unread' } });
-    expect(JSON.stringify(r)).not.toContain('SECRET');
-  });
-
-  it('cible d’accès : décidée sur le projet où l’on génère, jamais sur celui du document d’origine', async () => {
-    const src = await generated('Source', { auteur: 'Alice' });
-    const other = await app.call('projects.create', { name: 'Autre', methodKey: NOTE_METHOD_KEY, fields: { objectif: 'O' } });
-    await app.call('access.enableTeam', { confirm: true });
-    const acc = await app.call('access.createAccount', { name: 'Lecteur de l’autre projet' });
-    const role = await app.call('access.createRole', { name: 'Rôle autre', permissions: [cap('documents.reusePlan'), cap('projects.get'), readType('note')] });
-    await app.call('access.assign', { accountId: acc.id, roleId: role.id, scope: { kind: 'project', projectId: other.id } });
-    await app.call('access.selectAccount', { accountId: acc.id });
-    // Droits seulement sur « Autre » : générer dans le projet d'origine est décidé sur ce projet, donc refusé…
-    const refused = await outcome(app.call('documents.reusePlan', { projectId: m.projectId, templateId: m.secondTemplateId, fromDocumentId: src.document.item.id } as never));
-    expect(refused).toMatchObject({ ok: false, code: 'FORBIDDEN' });
-  });
-});
-
 /* ------------------------------------------------------------------ Étape 3 : générer avec reprise */
 
 const SENTINEL = 'SENTINELLE-OBJECTIF-7F3A';
@@ -474,15 +414,7 @@ describe('générer avec reprise — valeurs hostiles et bornes', () => {
   });
 });
 
-describe('générer avec reprise — mode individuel et génération sans reprise', () => {
-  it('aucune opération captée en mode individuel, avec ou sans reprise', async () => {
-    const { id, plan: pl } = await sourceWithTypedValue();
-    const ops = () => app.requireSession().db.get<{ n: number }>('SELECT COUNT(*) AS n FROM sync_ops')!.n;
-    const n = ops();
-    await secondGenerate({ fromDocumentId: id, fromVersionId: pl.fromVersionId!, slots: ['but2'] });
-    expect(ops()).toBe(n);
-  });
-
+describe('générer avec reprise — génération sans reprise', () => {
   it('sans `carryOver` : même rendu que la génération normale (aucune trace, aucune phrase)', async () => {
     const g = await secondGenerate(undefined);
     expect(g.report.carryOver).toBeUndefined();

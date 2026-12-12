@@ -44,11 +44,7 @@ const items = [
 
 beforeEach(() => {
   handlers = {
-    'access.status': () => ({ team: true, currentAccount: { id: 'acc-bruno', name: 'Bruno' }, selectableAccounts: [] }),
-    'access.myPermissions': () => ({
-      account: { id: 'acc-bruno', name: 'Bruno', active: true },
-      capabilities: ['projects.get', 'items.list', 'meetings.list', 'proposals.list', 'meetings.get'].map((method) => ({ method, decision: 'granted' })),
-    }),
+    'profile.get': () => ({ name: 'Bruno' }),
     'projects.list': () => [{ id: 'p1', name: 'Travaux', status: 'active' }],
     'projects.get': () => ({ project: { id: 'p1' }, method: { definition: simpleMethod_1_3_0 } }),
     'items.list': () => items,

@@ -84,24 +84,6 @@ describe('lecture des cartes du tableau', () => {
     expect((await load()).boardProjects[0]!.doneIds).toEqual(new Set(['1']));
   });
 
-  it('droit de lire la marque absent : aucun appel de board.getDone, projet compté parmi les sautés, aucune carte rappelée', async () => {
-    impl = world({ team: true, projects: [{ id: 'a', def: boardMethod_1_2_0, items: [item('1', 'a', 'carte', TODAY_CARD)], mayDone: false }] });
-    const r = await load();
-    expect(calls).not.toContain('board.getDone');
-    expect(r.skipped.doneUnread).toBe(1);
-    expect(r.boardProjects[0]!.doneIds).toBeNull(); // marque non lue, jamais prise pour « aucune cochée »
-    expect(r.skipped.projects).toBe(0);
-  });
-
-  it('projet déjà sauté faute de lire les éléments : compté une seule fois, aucune lecture de la marque', async () => {
-    impl = world({ team: true, projects: [{ id: 'a', def: boardMethod_1_2_0, items: [item('1', 'a', 'carte', TODAY_CARD)], mayItems: false, mayDone: false }] });
-    const r = await load();
-    expect(r.skipped).toMatchObject({ projects: 1 });
-    expect(r.skipped.doneUnread).toBeUndefined();
-    expect(r.boardProjects).toEqual([]);
-    expect(calls).not.toContain('board.getDone');
-  });
-
   it('une lecture de la marque en échec est comptée, jamais une exception', async () => {
     impl = world({ projects: [{ id: 'a', def: boardMethod_1_2_0, items: [item('1', 'a', 'carte', TODAY_CARD)], done: new Error('base illisible') }] });
     const r = await load();

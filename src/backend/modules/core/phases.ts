@@ -52,7 +52,6 @@ import {
   type RuleVersionChange,
   type UnevaluableRule,
 } from '../../../core/domain/obligations';
-import { historyModuleRuleOf } from '../../../core/access/history-module-rule';
 import { evaluateMilestone, evaluatePoint, missingRequiredPoints, phaseMilestoneLabel, pointState, suggestMilestoneDates, type CheckContext } from '../../../core/domain/phases';
 import type { StepCounting } from '../../../core/domain/step-durations';
 import { logTech, type TechEvent } from '../../app/tech-log';
@@ -363,13 +362,11 @@ export class PhaseService {
   }
 
   /**
-   * Le compte de l'appel lit-il le module Documents de ce projet ? Même règle que celle des événements du module dans l'historique
-   * (`historyModuleRuleOf`, inscrite par le module `access` : « Lister les documents » du projet ; poste seul ou espace individuel :
-   * oui). Sans règle inscrite : non (repli fermé). Un compte qui lit les versions et les visas d'un document dans l'historique lit
-   * donc les mêmes faits dans la raison du prérequis, et aucun autre.
+   * Le module Documents de ce projet est-il lu ? Toujours en V1 : un seul utilisateur, sans comptes ni droits (audit du
+   * 2026-12-11, D-312). Gardé comme point unique si une lecture par compte revient.
    */
-  private readsPieces(projectId: string): boolean {
-    return historyModuleRuleOf(this.s).readerFor(this.s.actor.id)({ projectId, entityKind: 'document' });
+  private readsPieces(_projectId: string): boolean {
+    return true;
   }
 
   /**
@@ -657,8 +654,8 @@ export class PhaseService {
       const person = params.person?.trim() || null;
       // Absence datée du titulaire (j4a) : l'appel n'écrit que l'absence, jamais l'attribution.
       if (params.absence) return this.writeAbsence(project, def, params.roleKey, role?.label ?? null, assigned, held, person, params.accountId, params.absence, record, params.absenceRecord);
-      // Compte associé : seulement un compte de l'espace d'équipe (revue MC11-R-4 ; table des comptes lue seule).
-      if (person !== null && params.accountId && !this.s.db.get('SELECT 1 AS x FROM access_accounts WHERE id = ?', params.accountId)) {
+      // Compte associé : V1 individuelle (D-313), l'espace n'a aucun compte.
+      if (person !== null && params.accountId) {
         throw new PosError('VALIDATION', `Compte inconnu dans cet espace : ${params.accountId}.`);
       }
       if (!role && (person !== null || !before)) throw new PosError('VALIDATION', `Rôle inconnu pour la méthode du projet : ${params.roleKey}.`);
@@ -1031,7 +1028,7 @@ export class PhaseService {
 
   /** Espace d'équipe (`access_settings.team`) : après un retour au mode individuel, les comptes restent en base mais n'agissent plus. */
   private isTeamSpace(): boolean {
-    return this.s.db.get<{ value: string }>(`SELECT value FROM access_settings WHERE key = 'team'`)?.value === '1';
+    return false;
   }
 
   /** L'auteur agit par un compte : espace d'équipe **et** compte existant (critère unique de la trace et de la garde du décideur). */

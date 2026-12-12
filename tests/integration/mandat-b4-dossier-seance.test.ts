@@ -199,29 +199,3 @@ function resolveFixture(p: string): string {
   return join(process.cwd(), p);
 }
 
-describe('B-4 · accès limité : joindre une version suppose de lire le document', () => {
-  it('compte qui écrit les réunions du projet sans lire le document : refus « fichier source », rien de joint ; lecteur du projet : permis', async () => {
-    const { app, alpha, meetingId, file } = await setup();
-    const doc = await app.call('documents.importFile', { projectId: alpha.id, typeKey: 'document', sourcePath: file('Support.pdf', makePdf(2)), title: 'Support confidentiel' });
-    const versionPath = doc.versions[0]!.absolutePath;
-    const owner = (await app.call('access.enableTeam', { confirm: true, accountName: 'Cheffe' })).currentAccount!;
-    const scope = { kind: 'project', projectId: alpha.id } as const;
-    const member = async (name: string, permissions: AccessPermission[]) => {
-      await app.call('access.selectAccount', { accountId: owner.id });
-      const acc = await app.call('access.createAccount', { name });
-      const role = await app.call('access.createRole', { name: `Rôle de ${name}`, permissions });
-      await app.call('access.assign', { accountId: acc.id, roleId: role.id, scope });
-      return acc;
-    };
-    const lou = await member('Lou', [{ grant: { kind: 'group', group: 'meetings' }, scope: { kind: 'workspace' } }]);
-    const dan = await member('Dan', [{ grant: { kind: 'group', group: 'meetings' }, scope: { kind: 'workspace' } }, { grant: { kind: 'nature', nature: 'read' }, scope }]);
-    await app.call('access.selectAccount', { accountId: lou.id });
-    const e = await rejects(app.call('meetings.addAttachment', { meetingId, sourcePath: versionPath }), 'FORBIDDEN');
-    expect(e.message).toContain('le fichier source dépend d’un élément');
-    await app.call('access.selectAccount', { accountId: dan.id });
-    const ok = await app.call('meetings.addAttachment', { meetingId, sourcePath: versionPath });
-    expect(ok.sha256).toBe(doc.versions[0]!.sha256);
-    await app.call('access.selectAccount', { accountId: owner.id });
-    expect((await app.call('meetings.get', { meetingId })).attachments.map((a) => a.fileName)).toEqual([ok.fileName]);
-  }, 60_000);
-});

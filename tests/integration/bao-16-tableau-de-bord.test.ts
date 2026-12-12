@@ -1,8 +1,8 @@
 /**
  * BAO-16, étape 1 (UC-15) — `documents.exportDashboard` sur l'API réelle (port d'impression `fakePrinter` : il rend un PDF
  * factice, l'essai lit le HTML reçu par le port ; le PDF réel est prouvé par l'e2e). Mêmes nombres que `computeCockpit`
- * sur le même jeu ; élément illisible absent du PDF et du classeur ; projet hors des droits refusé ; encarts facultatifs
- * lus seulement s'ils sont demandés (aucun refus inscrit pour voir, piège D-257) ; destination ; sans imprimeur.
+ * sur le même jeu ; encarts facultatifs lus seulement s'ils sont demandés ; destination ; sans imprimeur. (Les essais des
+ * comptes à lecture partielle ont été retirés avec le mode équipe, D-313.)
  * Aucun essai ne dépend du jour (date de situation fixée par l'appel).
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -11,7 +11,6 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { exportDashboard } from '../../src/backend/modules/documents/bao16-dashboard';
 import type { ModuleContext } from '../../src/backend/modules/types';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { computeCockpit } from '../../src/core/domain/cockpit';
 import { budgetCockpitChartModel, chartTable } from '../../src/core/documents/chart-svg';
@@ -74,18 +73,6 @@ const xlsxRows = (file: string) => {
   const sheet = zipEntries(file).find((e) => e.name === 'xl/worksheets/sheet1.xml')!.data.toString('utf8');
   return readSheet(sheet, [], new Set(), false).records.map((r) => r.cells.filter((c, i, all) => c !== '' || all.slice(i).some((x) => x !== '')));
 };
-const denials = () => app.requireSession().db.get<{ n: number }>("SELECT COUNT(*) AS n FROM events WHERE action = 'access.denied'")!.n;
-
-async function member(name: string, permissions: AccessPermission[], scope: { kind: 'workspace' } | { kind: 'project'; projectId: string } = WS) {
-  await app.call('access.enableTeam', { confirm: true });
-  const acc = await app.call('access.createAccount', { name });
-  const role = await app.call('access.createRole', { name: `Rôle de ${name}`, permissions });
-  await app.call('access.assign', { accountId: acc.id, roleId: role.id, scope });
-  await app.call('access.selectAccount', { accountId: acc.id });
-}
-const group = (g: string): AccessPermission => ({ grant: { kind: 'group', group: g, nature: 'read' }, scope: WS });
-const canExport: AccessPermission = { grant: { kind: 'capability', method: 'documents.exportDashboard' }, scope: WS };
-
 describe('tableau de bord exporté : les nombres du calcul unique', () => {
   it('PDF A4 portrait : mêmes nombres que `computeCockpit` sur le même jeu ; encarts de base ; date de situation', async () => {
     const r = await exportTo('tdb.pdf');
@@ -152,70 +139,6 @@ describe('tableau de bord exporté : les nombres du calcul unique', () => {
     expect(html).toMatch(/<td>Montant prévu<\/td><td>1\s500 €<\/td>/);
     expect(html).toContain('Risques principaux (1)');
     expect(html).toContain('Retard du prestataire');
-  });
-});
-
-describe('le serveur ne croit pas l’écran', () => {
-  it('compte qui ne lit qu’une partie des types : refus entier (`items.list`), aucun titre dans l’erreur, rien d’écrit', async () => {
-    await member('Limité', [group('projects'), canExport, { grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'type', typeKey: 'action' } }]);
-    const err = await exportTo('lim.pdf').catch((e: unknown) => e as { code: string });
-    expect(err).toMatchObject({ code: 'FORBIDDEN' });
-    for (const s of ['Recenser les besoins', 'Rédiger le cahier', 'Choisir l’hébergeur', 'Retard du prestataire']) expect(JSON.stringify(err)).not.toContain(s);
-    expect(existsSync(join(env.root, 'lim.pdf'))).toBe(false);
-    expect(printer.calls).toHaveLength(0);
-  });
-
-  it('lecture partielle servie par `items.list` (copie partielle) : élément illisible absent du PDF et du classeur ; les nombres sont ceux des éléments lus', async () => {
-    const detail = await app.call('projects.get', { id: projectId });
-    const full = await app.call('items.list', { projectId });
-    const shown = full.filter((i) => i.id === ids.late! || i.id === ids.meeting!);
-    const sent: string[] = [];
-    const calls: string[] = [];
-    const ctx = {
-      requireSession: () => ({ info: { directory: join(env.workspacesDir, 'ws') } }),
-      app: { call: async (m: string) => (calls.push(m), m === 'projects.get' ? detail : m === 'items.list' ? shown : m === 'ui.getPreferences' ? { entries: [] } : Promise.reject(new Error(`appel inattendu ${m}`))) },
-      print: { htmlToPdf: async (html: string) => (sent.push(html), new TextEncoder().encode('%PDF-1.7')) },
-    } as unknown as ModuleContext;
-    const base = { projectId, today: TODAY, sections: [] as never[], overwrite: false };
-    await exportDashboard(ctx, { ...base, format: 'pdf', targetPath: join(env.root, 'partiel.pdf') });
-    const x = await exportDashboard(ctx, { ...base, format: 'xlsx', targetPath: join(env.root, 'partiel.xlsx') });
-    const text = JSON.stringify(xlsxRows(x.path));
-    for (const hidden of ['Rédiger le cahier', 'Planifier la recette', 'Choisir l’hébergeur', 'Retard du prestataire', 'Licences', 'Secret ailleurs']) {
-      expect(sent[0]).not.toContain(hidden);
-      expect(text).not.toContain(hidden);
-    }
-    for (const seen of ['Recenser les besoins', 'Comité de pilotage']) {
-      expect(sent[0]).toContain(seen);
-      expect(text).toContain(seen);
-    }
-    expect(sent[0]).toContain('Blocages (0)');
-    expect(sent[0]).toContain('Décisions attendues (0)');
-    expect(sent[0]).toContain('<td>Actions</td><td>0</td><td>1</td><td>0</td><td>1</td>');
-    // Sans section demandée, seules les lectures de base partent (aucune lecture « pour voir ») : projet, disposition, éléments, et
-    // l'aperçu des droits (toujours permis, sans trace) qui décide la mention « lecture partielle » (1b-R1-D4, D-274, intégration).
-    // Mandat D-288, l3-4b : le tableau « Temps » est lu pour les mesures de l'avancement (lecture toujours permise, aucun refus).
-    expect([...new Set(calls)]).toEqual(['projects.get', 'ui.getPreferences', 'items.list', 'access.myPermissions', 'timesheets.summary']);
-  });
-
-  it('projet hors des droits du compte : refusé, rien d’écrit, port non appelé', async () => {
-    await member('Ailleurs', [{ grant: { kind: 'group', group: 'projects', nature: 'read' }, scope: WS }, { grant: { kind: 'group', group: 'documents', nature: 'read' }, scope: WS }, group('items')], { kind: 'project', projectId: otherId });
-    await expect(exportTo('x.pdf')).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    await expect(exportTo('x.xlsx', { format: 'xlsx' })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    expect(existsSync(join(env.root, 'x.pdf'))).toBe(false);
-    expect(existsSync(join(env.root, 'x.xlsx'))).toBe(false);
-    expect(printer.calls).toHaveLength(0);
-  });
-
-  it('piège D-257 : sans section demandée, aucun refus inscrit même pour un compte sans droit sur le budget, les risques ni les étapes', async () => {
-    await member('Sans budget', [group('projects'), group('items'), canExport]);
-    const before = denials();
-    await exportTo('a.pdf');
-    await exportTo('a.xlsx', { format: 'xlsx' });
-    expect(denials()).toBe(before);
-    // Une section demandée sans droit est une erreur claire, rien n'est écrit (et le refus est inscrit, comme tout appel refusé).
-    await expect(exportTo('b.pdf', { sections: ['budget'] })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    expect(existsSync(join(env.root, 'b.pdf'))).toBe(false);
-    expect(denials()).toBe(before + 1);
   });
 });
 
@@ -286,57 +209,6 @@ describe('disposition choisie (relance D-264, étape E1)', () => {
     await exportTo('ordre.pdf');
     return headings(lastHtml());
   };
-
-  it('la disposition est celle du compte qui exporte : deux comptes, deux dispositions, deux fichiers différents', async () => {
-    expect((await methodOrder()).slice(0, 3)).toEqual(['Avancement', 'Prochaine action', 'Prochaine réunion']);
-    const owner = await app.call('access.enableTeam', { confirm: true });
-    // Propriétaire : « En retard » en tête, « Blocages » masqué.
-    await app.call('ui.setPreferences', { scope: `dashboard:${methodKey}`, data: await overlayOf(first('builtin:retards'), ['builtin:blocages']) });
-    const bea = await app.call('access.createAccount', { name: 'Béa' });
-    const role = await app.call('access.createRole', { name: 'Lecture', permissions: [group('projects'), group('items'), canExport, { grant: { kind: 'group', group: 'default' }, scope: WS }] });
-    await app.call('access.assign', { accountId: bea.id, roleId: role.id, scope: WS });
-    await app.call('access.selectAccount', { accountId: bea.id });
-    // Béa : « Décisions attendues » en tête, « Avancement » et « En retard » masqués.
-    await app.call('ui.setPreferences', { scope: `dashboard:${methodKey}`, data: await overlayOf(first('builtin:decisions'), ['builtin:avancement', 'builtin:retards']) });
-    const before = denials();
-    await exportTo('bea.pdf');
-    const beaHeadings = headings(lastHtml());
-    expect(denials()).toBe(before);
-    await app.call('access.selectAccount', { accountId: owner.currentAccount!.id });
-    await exportTo('proprietaire.pdf');
-    const ownerHeadings = headings(lastHtml());
-    expect(ownerHeadings[0]).toBe('En retard');
-    expect(ownerHeadings).not.toContain('Blocages');
-    expect(ownerHeadings).toContain('Avancement');
-    expect(beaHeadings[0]).toBe('Décisions attendues');
-    expect(beaHeadings).not.toContain('Avancement');
-    expect(beaHeadings).not.toContain('En retard');
-    expect(beaHeadings).toContain('Blocages');
-    expect(readFileSync(join(env.root, 'bea.pdf'))).toBeDefined();
-  });
-
-  it('disposition gardée sur le poste (`ui.setStationPreferences`) : suivie, elle prime sur celle de l’espace', async () => {
-    const { BACKEND_MODULES } = await import('../../src/backend/modules/registry');
-    await app.call('access.enableTeam', { confirm: true });
-    await app.call('ui.setPreferences', { scope: `dashboard:${methodKey}`, data: await overlayOf(first('builtin:blocages'), []) });
-    await app.call('workspace.close');
-    // Même espace, même compte, poste inscrit dont le jeton appartient à un autre compte (modèle `ui-preferences.test.ts`).
-    const modules = BACKEND_MODULES.map((m) =>
-      m.id === 'sync'
-        ? { ...m, createHandlers: (ctx: Parameters<NonNullable<typeof m.createHandlers>>[0]) => ({ ...m.createHandlers!(ctx), 'sync.node': () => ({ state: 'registered', node: 'n1', since: null, tokenAccountId: 'compte-d-une-autre-personne' }) }) }
-        : m,
-    );
-    const station = env.makeApp({ modules, printer });
-    await station.call('workspace.open', { directory: join(env.workspacesDir, 'ws') });
-    expect((await station.call('ui.getPreferences')).writesTo).toBe('station');
-    const detail = await station.call('projects.get', { id: projectId });
-    await station.call('ui.setStationPreferences', { scope: `dashboard:${methodKey}`, data: { format: 'project-os/ui-dashboard', version: 1, methodKey, seenMethodVersion: detail.method.version, order: first('builtin:prochaine-reunion'), hidden: ['builtin:avancement'], known: BASE } });
-    await station.call('documents.exportDashboard', { projectId, today: TODAY, sections: [], format: 'pdf', targetPath: join(env.root, 'poste.pdf') });
-    const h = headings(lastHtml());
-    expect(h[0]).toBe('Prochaine réunion');
-    expect(h).not.toContain('Avancement');
-    expect(h[1]).not.toBe('Blocages');
-  });
 
   it('classeur : même ordre que le PDF, encart masqué absent', async () => {
     const base = await methodOrder();
@@ -475,20 +347,7 @@ describe('étape E2 : « Documents à examiner » (lecture `documents.list` sous
     expect(rows[at + 2]).toEqual(['Vous n’avez pas accès aux documents de ce projet.']);
   });
 
-  it('compte sans droit sur les documents : section non demandée par l’écran, aucun refus inscrit ; demandée quand même : erreur claire, rien d’écrit', async () => {
-    await documentsFixture();
-    await member('Sans documents', [group('projects'), group('items'), canExport]);
-    const before = denials();
-    const r = await exportTo('sans-droit.xlsx', { format: 'xlsx' });
-    expect(denials()).toBe(before);
-    const text = JSON.stringify(xlsxRows(r.path));
-    for (const t of ['Plan de recette', 'Note de cadrage']) expect(text).not.toContain(t);
-    expect(text).toContain('Vous n’avez pas accès aux documents de ce projet.');
-    await expect(exportTo('force.xlsx', { format: 'xlsx', sections: ['documents'] })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    expect(existsSync(join(env.root, 'force.xlsx'))).toBe(false);
-  });
 });
-
 
 describe('étape E3 : « Météo du projet » (lecture `report.latest` sous les droits)', () => {
   // Lignes du tableau `heading` (après sa ligne de colonnes), jusqu'au tableau suivant de cette méthode (« Risques
@@ -551,19 +410,6 @@ describe('étape E3 : « Météo du projet » (lecture `report.latest` sous les 
     expect(JSON.stringify(rows)).not.toContain('Caché');
   });
 
-  it('compte qui ne lit pas les points : section non demandée, aucun refus inscrit, « non lue » (BAO-7-D14, D-267) ; demandée quand même : erreur claire, rien d’écrit', async () => {
-    await app.call('report.create', { projectId, reportDate: '2031-01-28', weather: 'bad', weatherNote: 'Réservé' });
-    // `report.latest` est du groupe `projects` : ce compte lit le projet par la seule capacité `projects.get`.
-    await member('Sans météo', [{ grant: { kind: 'capability', method: 'projects.get' }, scope: WS }, group('items'), canExport]);
-    const before = denials();
-    const r = await exportTo('sans-meteo.xlsx', { format: 'xlsx' });
-    expect(denials()).toBe(before);
-    const rows = xlsxRows(r.path);
-    expect(rowsAfter(rows, 'Météo du projet')).toEqual([[WEATHER_CARD_UNREAD]]);
-    expect(JSON.stringify(rows)).not.toContain('Réservé');
-    await expect(exportTo('force-meteo.xlsx', { format: 'xlsx', sections: ['weather'] })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    expect(existsSync(join(env.root, 'force-meteo.xlsx'))).toBe(false);
-  });
 });
 
 describe('étape E4 : « Marchés et achats » (lecture `procurement.summary` sous les droits)', () => {
@@ -636,18 +482,6 @@ describe('étape E4 : « Marchés et achats » (lecture `procurement.summary` so
     expect(other.omitted).toEqual([]);
   });
 
-  it('compte qui ne lit pas les marchés : section non demandée, aucun refus inscrit, phrase de l’écran ; demandée quand même : erreur claire', async () => {
-    await member('Sans marchés', [group('projects'), group('items'), canExport]);
-    const before = denials();
-    const r = await exportP('sans-marches.xlsx', { format: 'xlsx' });
-    expect(denials()).toBe(before);
-    const rows = xlsxRows(r.path);
-    const at = rows.findIndex((x) => x[0] === 'Marchés et achats');
-    expect(rows[at + 2]).toEqual(['Lecture des marchés et achats non accordée à votre rôle.']);
-    expect(rows.some((x) => x[0]?.startsWith('Alertes des marchés'))).toBe(false);
-    await expect(exportP('force-marches.xlsx', { format: 'xlsx', sections: ['procurement'] })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    expect(existsSync(join(env.root, 'force-marches.xlsx'))).toBe(false);
-  });
 });
 
 describe('étape E5 : graphique du budget dans le PDF, ses valeurs en tableau dans le classeur', () => {
@@ -713,17 +547,4 @@ describe('étape E5 : graphique du budget dans le PDF, ses valeurs en tableau da
     expect(lastHtml()).not.toMatch(/<svg|Graphique|Totaux du budget|Licences/);
   });
 
-  it('droits : compte sans lecture du budget — ni graphique ni tableau, aucun signe d’existence, aucun refus inscrit ; demandé quand même : erreur claire, rien d’écrit', async () => {
-    await member('Sans budget', [group('projects'), group('items'), canExport]);
-    const before = denials();
-    const pdf = await exportTo('sans-budget.pdf');
-    const html = lastHtml();
-    expect(readFileSync(pdf.path).subarray(0, 5).toString('latin1')).toBe('%PDF-');
-    expect(html).not.toMatch(/<svg|Graphique|Totaux du budget|1\s500/);
-    const xlsx = await exportTo('sans-budget.xlsx', { format: 'xlsx' });
-    expect(JSON.stringify(xlsxRows(xlsx.path))).not.toMatch(/Graphique|Totaux du budget|Montant prévu/);
-    expect(denials()).toBe(before);
-    await expect(exportTo('force-graphique.pdf', { sections: ['budgetChart'] })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    expect(existsSync(join(env.root, 'force-graphique.pdf'))).toBe(false);
-  });
 });

@@ -6,6 +6,7 @@
  * Critères du plan : (1) impacts avant, rien perdu ; (2) cas « À compléter », « Non applicable » (repris, deux décisions gardées),
  * aucun élément nouveau, non proposé tant qu’un élément n’est pas tranché, clôture avec un « non applicable » ; (3) retour arrière
  * identique, dates prévues comprises ; (5) P1, R1, R2 ; (6) (J) sur un changement refusé.
+ * (Les essais du mode équipe — comptes, rôles, droits, postes, point — ont été retirés avec le mode équipe, D-313.)
  */
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -266,28 +267,6 @@ describe('SM-26 (2b) — « Non applicable » validé, repris en « À compléte
     const v = await publier((d) => AJOUTS_DERRIERE(d));
     await migrer(id, await rev(), v, TOUT('not_applicable'));
     expect((await refus(app.call('projects.resolveLeftBehind' as never, { id, rev: await rev(), key: 'deliverable:inconnu', decision: 'complete' } as never))).code).toBe('VALIDATION');
-  });
-});
-
-describe('SM-26 (2b bis) — la décision ne se reprend que par la personne qui l’a validée', () => {
-  it('une autre personne, même avec tous les droits, est refusée ; la personne qui a validé le peut', async () => {
-    const { id, rev } = await projetApresCadrage();
-    const WS = { kind: 'workspace' } as const;
-    const marc = (await app.call('access.enableTeam', { confirm: true, accountName: 'Marc' })).currentAccount!;
-    const paul = await app.call('access.createAccount', { name: 'Paul' });
-    const role = await app.call('access.createRole', { name: 'Tous droits', permissions: [{ grant: { kind: 'all' }, scope: WS }] });
-    await app.call('access.assign', { accountId: paul.id, roleId: role.id, scope: WS });
-    const v = await publier((d) => AJOUTS_DERRIERE(d));
-    await migrer(id, await rev(), v, TOUT('not_applicable'));
-    expect((await decisions(id))[0]).toMatchObject({ decidedBy: 'Marc', decision: 'not_applicable' });
-    await app.call('access.selectAccount', { accountId: paul.id });
-    const r = await refus(app.call('projects.resolveLeftBehind' as never, { id, rev: await rev(), key: 'deliverable:doc_charte', decision: 'complete' } as never));
-    expect(r.code).toBe('FORBIDDEN');
-    expect(r.message).toMatch(/Marc/);
-    expect((await decisions(id)).filter((x) => x.key === 'deliverable:doc_charte')).toHaveLength(1);
-    await app.call('access.selectAccount', { accountId: marc.id });
-    await app.call('projects.resolveLeftBehind' as never, { id, rev: await rev(), key: 'deliverable:doc_charte', decision: 'complete' } as never);
-    expect((await decisions(id)).filter((x) => x.key === 'deliverable:doc_charte')).toHaveLength(2);
   });
 });
 

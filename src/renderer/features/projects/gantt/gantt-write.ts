@@ -5,8 +5,9 @@
  *
  * GANTT-LIENS : un lien simple est envoyé **sans** `dependencyType` ni `lagDays` (lisible et rejouable par une version ancienne, B2) ; un geste qui
  * repousse des successeurs s'écrit élément par élément (la tâche du geste d'abord) et s'annule en **un seul** « Annuler » (`ShiftUndo`), à rebours,
- * chaque élément relu : un élément changé depuis n'est pas touché et la phrase le dit. Il n'existe pas d'écriture groupée atomique de plusieurs
- * éléments (limite écrite) : un échec en cours arrête l'écriture, dit ce qui est écrit, et garde « Annuler » pour la partie écrite.
+ * chaque élément relu : un élément changé depuis n'est pas touché et la phrase le dit. Avec `atomic` (lot de l'écran, audit du 2026-12-11, DATA-01,
+ * D-314), le geste s'écrit en entier ou pas du tout : un échec en cours, ou l'application fermée, n'écrit rien. Sans `atomic` (essais, appels
+ * isolés), un échec en cours arrête l'écriture, dit ce qui est écrit, et garde « Annuler » pour la partie écrite.
  *
  * Annulation (modèle de `views/automation-undo.ts`) : relire l'élément, comparer chaque champ à la valeur écrite, et réécrire l'ancienne valeur avec le
  * `rev` frais ; si un champ a changé depuis, rien n'est réécrit et la raison est dite. Un lien créé s'annule en le retirant ; un lien retiré s'annule en
@@ -15,7 +16,10 @@
 import type { Item, Link } from '../../../../core/contracts/entities';
 import { effectiveTiming, type DependencyType } from '../../../../core/domain/link-timing';
 import { DEPENDENCY_KIND } from '../../../../core/portfolio/dependencies';
+import type { Atomic } from '../../../api/atomic';
 import { CHANGED_BY_HAND, CHANGED_SINCE, LINK_CHANGED_SINCE, LINK_EXISTS, LINK_GONE, LINK_REPLACED_UNDONE, LINK_SAME } from './gantt-messages';
+
+export type { Atomic };
 
 /** Sous-ensemble de `call` employé ici (essais : un faux). */
 export type GanttCall = {
@@ -163,7 +167,31 @@ export async function writeShift(
   call: GanttCall,
   writes: readonly ShiftWrite[],
   onSaved?: (saved: Item) => void,
-): Promise<{ steps: DatesUndo[]; failed: { itemId: string; why: string } | null }> {
+  atomic?: Atomic<GanttCall>,
+): Promise<{ steps: DatesUndo[]; failed: { itemId: string; why: string } | null; rolledBack?: true }> {
+  if (atomic) {
+    // Lot (D-314) : le premier échec annule tout ; les éléments rendus ne sont remis à la vue qu'une fois le lot validé (leur `rev` n'existe qu'alors).
+    const saved: Item[] = [];
+    let stop: { itemId: string; why: string } | null = null;
+    try {
+      const steps = await atomic(async (inBatch) => {
+        const done: DatesUndo[] = [];
+        for (const w of writes) {
+          const r = await writeDates(inBatch, w.item, w.fields, w.before, (s) => saved.push(s));
+          if (!r.ok) {
+            stop = { itemId: w.item.id, why: r.why };
+            throw new Error(r.why);
+          }
+          done.push(r.value);
+        }
+        return done;
+      });
+      if (onSaved) for (const s of saved) onSaved(s);
+      return { steps, failed: null };
+    } catch (e) {
+      return { steps: [], failed: stop ?? { itemId: writes[0]?.item.id ?? '', why: why(e) }, rolledBack: true };
+    }
+  }
   const steps: DatesUndo[] = [];
   for (const w of writes) {
     const r = await writeDates(call, w.item, w.fields, w.before, onSaved);

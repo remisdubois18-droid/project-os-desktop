@@ -132,10 +132,7 @@ describe('bouton « Exporter en PDF… »', () => {
     expect(render(false)).toContain('Exporter en PDF…');
   });
 
-  it('droit lu par l’aperçu, sans appel `analysis.exportPdf` pour voir', async () => {
-    server.caps = { 'analysis.exportPdf': 'denied' };
-    expect(await canExportOpportunityPdf('p1')).toBe(false);
-    server.caps = { 'analysis.exportPdf': 'granted' };
+  it('permis en espace individuel, sans appel `analysis.exportPdf` pour voir', async () => {
     expect(await canExportOpportunityPdf('p1')).toBe(true);
     expect(server.calls).not.toContain('analysis.exportPdf');
   });
@@ -162,11 +159,7 @@ describe('lecture seule : projet clos, copie, compte lecteur', () => {
 });
 
 describe('matrices citables et saisies', () => {
-  it('lues par `callIfAllowed` : sans le droit, aucun appel ; avec, les matrices seulement', async () => {
-    server.caps = { 'analysis.list': 'denied' };
-    expect(await loadCitableMatrices('p1')).toBeNull();
-    expect(server.calls).not.toContain('analysis.list');
-    server.caps = { 'analysis.list': 'granted' };
+  it('lues par `callIfAllowed` : les matrices seulement', async () => {
     server.records = [RECORD, { ...RECORD, id: 'm1', kind: 'decision_matrix', title: 'Comparaison', archived: true }];
     expect(await loadCitableMatrices('p1')).toEqual([{ id: 'm1', title: 'Comparaison', archived: true }]);
   });

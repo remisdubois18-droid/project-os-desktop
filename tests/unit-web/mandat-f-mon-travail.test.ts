@@ -210,34 +210,9 @@ describe('EXT-F-1 — fin de l’étape courante à décider, une ligne par proj
     expect(exitCoverage(w)).toEqual({ rights: 0, errors: 1 });
   });
 
-  it('accès limité : sans le droit de lire les étapes, aucun appel, aucune ligne, et la limite est dite', async () => {
-    setup({ team: true, account: { id: 'acc-bruno', name: 'Bruno' }, phasesRight: false });
-    const w = await screen();
-    expect(calls).not.toContain('phases.overview');
-    const p = w.projects[0]!;
-    expect(p.exits).toEqual([]);
-    expect(p.exitsUnread).toBe('rights');
-    expect(p.skipped).toEqual([]); // jamais compté comme une lecture du contenu sautée
-    expect(exitCoverage(w)).toEqual({ rights: 1, errors: 0 });
-    expect(mineCoverage(w).rights).toBe(true); // « Ce qui me concerne » dit incomplet
-  });
 });
 
 describe('Relecture X-F1 — copie partielle, chargement dépassé, panne et « Ce qui me concerne »', () => {
-  it('copie partielle (choix 4) : même avec le droit, aucune lecture des étapes, aucune ligne, rien de « non lu »', async () => {
-    setup({ profile: 'Bruno', copy: true });
-    const w = await screen();
-    expect(w.projects[0]!.project.copy).toBe(true);
-    expect(calls).toContain('access.myPermissions'); // droits propres de la copie lus, `phases.overview` accordé
-    expect(calls).not.toContain('phases.overview');
-    const p = w.projects[0]!;
-    expect(p.exits).toEqual([]);
-    expect(p.exitsUnread).toBeUndefined();
-    expect(exitCoverage(w)).toEqual({ rights: 0, errors: 0 });
-    expect(scopeWork(w, 'mine').projects[0]!.exits).toEqual([]);
-    expect(p.decisions.map((e) => e.id).sort()).toEqual(['d1', 'd2', 'd3']); // le reste de la copie est lu comme avant
-  });
-
   it('écran quitté avant la lecture des étapes (chargement de l’écran, `stageExits`) : `phases.overview` n’est plus appelé', async () => {
     setup({ profile: 'Bruno', afterProposals: () => cancelMyWork() });
     await expect(screen()).rejects.toBeInstanceOf(SupersededLoadError);
@@ -291,15 +266,6 @@ describe('EXT-F-2b — le décideur retrouve ses décisions dans « Ce qui me co
     expect(all.deciding).toBeUndefined();
     expect(all.decisions.map((e) => e.id).sort()).toEqual(['d1', 'd2', 'd3']);
     expect(all.exits).toHaveLength(1);
-  });
-
-  it('équipe : fin d’étape reconnue par le compte quand le rôle en porte un, sinon par le nom exact', async () => {
-    setup({ team: true, account: { id: 'acc-bruno', name: 'Bruno' }, overview: overview({ person: 'Bruno D.', accountId: 'acc-bruno' }) });
-    expect(scopeWork(await screen(), 'mine').projects[0]!.exits).toHaveLength(1);
-    setup({ team: true, account: { id: 'acc-bruno', name: 'Bruno' }, overview: overview({ person: 'Bruno', accountId: 'acc-autre' }) });
-    expect(scopeWork(await screen(), 'mine').projects[0]!.exits).toEqual([]);
-    setup({ team: true, account: { id: 'acc-bruno', name: 'Bruno' }, overview: overview({ person: 'Bruno' }) });
-    expect(scopeWork(await screen(), 'mine').projects[0]!.exits).toHaveLength(1);
   });
 
   it('personne d’autre : rien ne la concerne, l’écran arrive sur « Tous mes projets »', async () => {

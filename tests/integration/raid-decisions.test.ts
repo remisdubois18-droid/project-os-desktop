@@ -25,7 +25,6 @@ type Data = {
   canWrite(method: string, projectId: string): Promise<boolean>;
 };
 let data: Data;
-let resetExpectedAccount: () => void;
 let current: BackendApp | null = null;
 const sent: string[] = [];
 (globalThis as unknown as { window: { projectOs: ProjectOsBridge } }).window = {
@@ -43,18 +42,14 @@ const WS = { kind: 'workspace' } as const;
 describe('décisions : réunion liée', () => {
   let env: TestEnv;
   let app: BackendApp;
-  let ownerId: string;
-  const accounts: Record<string, string> = {};
   let projectId: string;
   let otherProjectId: string;
   let def: MethodDefinition;
   let decisionId: string;
   let meetingId: string;
   let foreignMeetingId: string;
-  const denials = () => app.requireSession().db.all<{ seq: number }>(`SELECT seq FROM events WHERE action = 'access.denied'`).length;
 
   beforeAll(async () => {
-    ({ resetExpectedAccount } = (await import(RUNTIME.client)) as { resetExpectedAccount: () => void });
     data = (await import(RUNTIME.data)) as unknown as Data;
     env = testEnv();
     app = env.makeApp();
@@ -69,19 +64,6 @@ describe('décisions : réunion liée', () => {
     decisionId = (await app.call('items.create', { projectId, typeKey: 'decision', title: 'Choix du fournisseur' })).id;
     meetingId = (await app.call('items.create', { projectId, typeKey: 'reunion', title: 'Comité', fields: { date_reunion: '2026-11-27' } })).id;
     foreignMeetingId = (await app.call('items.create', { projectId: otherProjectId, typeKey: 'reunion', title: 'Comité ailleurs', fields: { date_reunion: '2026-11-27' } })).id;
-    ownerId = (await app.call('access.enableTeam', { confirm: true })).currentAccount!.id;
-    const noLinks = (key: string): AccessPermission[] => findPreset(key)!.permissions.filter((p) => !(p.grant.kind === 'group' && p.grant.group === 'links'));
-    for (const [name, perms] of [
-      ['Observateur', findPreset('observateur')!.permissions],
-      ['Lecteur sans liens', noLinks('observateur')],
-      ['Contributeur', findPreset('contributeur')!.permissions],
-    ] as const) {
-      await app.call('access.selectAccount', { accountId: ownerId });
-      const acc = await app.call('access.createAccount', { name });
-      const role = await app.call('access.createRole', { name: `Rôle ${name}`, permissions: [...perms] });
-      await app.call('access.assign', { accountId: acc.id, roleId: role.id, scope: WS });
-      accounts[name] = acc.id;
-    }
   }, 120_000);
   afterAll(() => {
     current = null;
@@ -89,8 +71,6 @@ describe('décisions : réunion liée', () => {
   });
   beforeEach(async () => {
     sent.length = 0;
-    resetExpectedAccount();
-    await app.call('access.selectAccount', { accountId: ownerId });
   });
 
   it('lier puis délier ; Journal : événement de lien « décision prise en réunion »', async () => {
@@ -117,32 +97,6 @@ describe('décisions : réunion liée', () => {
       code: 'VALIDATION',
       message: 'Les deux éléments doivent appartenir au même projet pour ce genre de lien.',
     });
-    expect(await data.loadDecisionLinks(projectId)).toEqual([]);
-  }, 60_000);
-
-  it('Observateur : liens lus, ni lier ni délier, aucun refus au Journal', async () => {
-    await app.call('access.selectAccount', { accountId: accounts.Observateur! });
-    const d0 = denials();
-    expect(await data.loadDecisionLinks(projectId)).toEqual([]);
-    expect(await data.canWrite('links.create', projectId)).toBe(false);
-    expect(await data.canWrite('links.delete', projectId)).toBe(false);
-    expect(sent).not.toContain('links.create');
-    expect(denials()).toBe(d0);
-  }, 60_000);
-
-  it('compte sans le groupe « Liens » : aucun appel de links.list, aucun refus au Journal', async () => {
-    await app.call('access.selectAccount', { accountId: accounts['Lecteur sans liens']! });
-    const d0 = denials();
-    expect(await data.loadDecisionLinks(projectId)).toBeNull();
-    expect(sent).not.toContain('links.list');
-    expect(denials()).toBe(d0);
-  }, 60_000);
-
-  it('Contributeur : lier et délier permis', async () => {
-    await app.call('access.selectAccount', { accountId: accounts.Contributeur! });
-    expect(await data.canWrite('links.create', projectId)).toBe(true);
-    const link = await data.linkMeeting(projectId, decisionId, meetingId);
-    await data.unlinkMeeting(link.id);
     expect(await data.loadDecisionLinks(projectId)).toEqual([]);
   }, 60_000);
 });

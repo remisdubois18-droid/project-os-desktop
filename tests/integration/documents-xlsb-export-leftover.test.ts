@@ -58,13 +58,13 @@ import * as xlsb from '../../src/backend/modules/documents/xlsb';
 import { exportXlsbValues, XLSB_WARNINGS, type XlsbPort } from '../../src/backend/modules/documents/xlsb';
 import * as exportTarget from '../../src/backend/util/export-target';
 import { removeTreeSync } from '../../src/backend/util/files';
-import { runExternal } from '../../src/backend/util/external-process';
+import { runNodeModule } from '../../src/backend/util/node-process';
 import { PosError } from '../../src/core/contracts/errors';
 import { NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 const root = mkdtempSync(join(tmpdir(), 'xlsb-export-leftover-')), component = join(root, 'component');
-const port: XlsbPort = { componentDirectory: component, executable: process.execPath, run: runExternal, tempRoot: root };
+const port: XlsbPort = { componentDirectory: component, run: (options) => runNodeModule(options), tempRoot: root };
 const leftovers = () => readdirSync(root).filter((name) => name.startsWith('project-os-xlsb-'));
 const LEFTOVER = 'Le dossier de travail temporaire n’a pas pu être supprimé : il contient une copie du classeur, supprimez-le (';
 beforeAll(() => { execFileSync(process.execPath, ['scripts/sheetjs/prepare.mjs', component]); });
@@ -180,51 +180,6 @@ describe('export XLSB par l’API : avertissement d’un dossier de travail rest
     const error = await app.call('documents.exportOfficeFile', params(document.item.id)).then(() => undefined, (e: unknown) => e as PosError);
     expectNoticeAfter(error, 'INTERNAL', 'Erreur interne inattendue.');
     expect(error!.details).toEqual({ systemCode: 'ENOSPC' });
-  });
-
-  it('retrait impossible, compte changé pendant l’export : FORBIDDEN inchangé, sans l’emplacement de la copie ; avertissement au journal du poste', async () => {
-    const document = await importDocument(); await app.call('access.enableTeam', { confirm: true });
-    const other = await app.call('access.createAccount', { name: 'Autre compte' });
-    fault.remaining = 1000;
-    const { error, path } = await heldExport(document.item.id, async () => { await app.call('access.selectAccount', { accountId: other.id }); });
-    expect(error).toMatchObject({ code: 'FORBIDDEN', message: 'L’espace ou le compte a changé pendant l’export XLSB. Rien n’a été écrit.' });
-    expect(existsSync(path)).toBe(false);
-    expect(leftovers()).toHaveLength(1);
-    expect(journalNotices()).toHaveLength(1);
-    expect(journalNotices()[0]).toContain(leftovers()[0]);
-  });
-
-  it('retrait impossible, droits retirés pendant l’export : refus des droits inchangé ; avertissement au journal du poste', async () => {
-    const document = await importDocument();
-    const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
-    const reader = await app.call('access.createAccount', { name: 'Lecture révoquée' });
-    const role = await app.call('access.createRole', { name: 'Lecture temporaire', permissions: [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'workspace' } }] });
-    const assignment = await app.call('access.assign', { accountId: reader.id, roleId: role.id, scope: { kind: 'workspace' } });
-    await app.call('access.selectAccount', { accountId: reader.id });
-    fault.remaining = 1000;
-    const { error } = await heldExport(document.item.id, async () => {
-      await app.call('access.selectAccount', { accountId: owner.id });
-      await app.call('access.unassign', { id: assignment.id });
-      await app.call('access.selectAccount', { accountId: reader.id });
-    });
-    expect(error).toMatchObject({ code: 'FORBIDDEN' });
-    expect(error!.message).not.toContain(LEFTOVER);
-    expect(error!.message).not.toContain(root);
-    expect(journalNotices()).toHaveLength(1);
-  });
-
-  it('retrait impossible, conversion refusée après la copie puis compte changé : FORBIDDEN seul, ni refus ni avertissement transmis ; journal du poste', async () => {
-    // Accepté à l'inspection, refusé par le moteur APRÈS la copie privée (même source que documents-xlsb-cleanup).
-    const document = await importDocument(xlsbFixture({ sheets: 1, sheet: simpleSheet('<c r="A1"><v>9007199254740991</v></c>') }));
-    await app.call('access.enableTeam', { confirm: true });
-    const other = await app.call('access.createAccount', { name: 'Sans accès au diagnostic' });
-    fault.remaining = 1000;
-    const { error, value } = await heldExport(document.item.id, async () => { await app.call('access.selectAccount', { accountId: other.id }); });
-    expect(value).toBeUndefined();
-    expect(error).toMatchObject({ code: 'FORBIDDEN', message: 'L’espace ou le compte a changé pendant l’export XLSB. Rien n’a été écrit.' });
-    expect(leftovers()).toHaveLength(1);
-    expect(journalNotices()).toHaveLength(1);
-    expect(journalNotices()[0]).toContain(leftovers()[0]);
   });
 
   it('retrait impossible, espace fermé pendant l’export : FORBIDDEN inchangé ; avertissement au journal du poste', async () => {

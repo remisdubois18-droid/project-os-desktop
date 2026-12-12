@@ -175,17 +175,6 @@ describe('accord d’enregistrement', () => {
   });
 });
 
-describe('espace d’équipe', () => {
-  it('le résumé n’est proposé qu’en espace individuel : refus, rien n’est lu ni envoyé', async () => {
-    await transcribed();
-    const c = await config('openai', ['meeting-summary']);
-    await app.call('access.enableTeam', { confirm: true, accountName: 'Camille' });
-    const before = chats();
-    await expect(app.call('providers.askPreview', input(c.id))).rejects.toMatchObject({ message: expect.stringMatching(/Espace d’équipe/) });
-    expect(chats()).toBe(before);
-  });
-});
-
 describe('reprise dans le compte rendu par un geste', () => {
   it('mode « résumé par une IA » : section vide, reprise explicite par l’enregistrement du brouillon, publication ; rien n’y entre sans ce geste', async () => {
     await transcribed();

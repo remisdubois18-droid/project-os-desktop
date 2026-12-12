@@ -9,8 +9,8 @@ import { UNSHARED_RECORDING_MENTION } from '../../../core/contracts/api/recordin
 import { AI_SUMMARY_SECTION_KEY, SPOKEN_SECTION_KEY } from '../../../core/meetings/spoken';
 import type { Db } from '../../db/sqlite';
 import { quoteIdent } from '../../db/sqlite';
-import { scopedTables } from '../sync/scopes';
-import { isStationHistory, stationDataOf } from '../sync/station';
+import { scopedTables } from './scopes';
+import { isStationHistory, stationDataOf } from './station-data';
 import type { BackendModule, ProjectPath, TableScope } from '../types';
 import { isBinaryType, primaryKeyOf, readSchema, type Schema, type TableInfo } from './schema-info';
 import { RELAY_TABLE } from './relay';
@@ -23,8 +23,6 @@ import { RELAY_TABLE } from './relay';
  */
 export const PRINCIPLE_EXCLUSIONS: Readonly<Record<string, string>> = {
   link_ends: 'extrémités de lien posées par la synchronisation d’équipe : jamais reprises, un espace individuel n’en a pas',
-  recording_shares: 'partage d’un enregistrement : propre à un espace d’équipe, jamais repris',
-  recording_share_grants: 'accord de partage d’un enregistrement : propre à un espace d’équipe, jamais repris',
   connector_mail_accounts: 'messagerie du projet : adresses, serveurs et libellés saisis ne voyagent pas, le mot de passe est au coffre du poste',
   connector_mail_proposals: 'messagerie du projet : correspondances de messages et d’auteurs qui ne voyagent pas',
   connector_mail_sends: 'messagerie du projet : destinataires et objets de messages envoyés qui ne voyagent pas',

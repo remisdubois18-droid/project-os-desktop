@@ -187,36 +187,3 @@ describe('doc-h2 — panne et demandes incohérentes', () => {
     expect((await app.call('documents.get', { documentId })).versions).toHaveLength(3);
   });
 });
-
-describe('doc-h2 — accès limité (espace d’équipe simulé)', () => {
-  it('un lecteur des documents lit et compare les versions mais n’enregistre aucune fusion ; un compte sans le projet ne lit aucune version', async () => {
-    const documentId = await generatePv();
-    const { detail } = await divergentVersions(documentId);
-    await app.call('access.enableTeam', { confirm: true });
-    const adminId = (await app.call('access.status')).currentAccount!.id;
-    const lou = await app.call('access.createAccount', { name: 'Lou' });
-    const perms: AccessPermission[] = [
-      { grant: { kind: 'capability', method: 'projects.get' }, scope: WS },
-      { grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'type', typeKey: 'document' } },
-    ];
-    const role = await app.call('access.createRole', { name: 'Lecteur des documents', permissions: perms });
-    await app.call('access.assign', { accountId: lou.id, roleId: role.id, scope: WS });
-    const max = await app.call('access.createAccount', { name: 'Max' });
-
-    await app.call('access.selectAccount', { accountId: lou.id });
-    const read = (n: number) => app.call('documents.readNative', { documentId, versionId: detail.versions[n - 1]!.id });
-    const plan = mergeSavedVersions(await read(1), await read(2), await read(3));
-    if ('refusal' in plan) throw new Error(plan.refusal);
-    const result = nativeMergeEdits(plan.merge, {}, mineEditOf(plan.mine));
-    if (!('edits' in result)) throw new Error('aucun choix attendu');
-    await expect(app.call('documents.saveNativeVersion', { documentId, baseVersion: 3, sourceVersion: 3, blocks: result.edits, merge: { other: 2, common: 1 } })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-
-    await app.call('access.selectAccount', { accountId: max.id });
-    await expect(app.call('documents.get', { documentId })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    for (const v of detail.versions) await expect(app.call('documents.readNative', { documentId, versionId: v.id })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    await expect(app.call('documents.saveNativeVersion', { documentId, baseVersion: 3, sourceVersion: 3, blocks: result.edits, merge: { other: 2, common: 1 } })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-
-    await app.call('access.selectAccount', { accountId: adminId });
-    expect((await app.call('documents.get', { documentId })).versions).toHaveLength(3);
-  });
-});

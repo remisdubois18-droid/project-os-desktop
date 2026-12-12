@@ -5,8 +5,8 @@
  * pendant que la page est ouverte → refus affiché, rien n'est écrit. Commentaire écrit sur la page du document, rattaché à la
  * version 1 (« À propos de la version 1 : … »), retrouvé dans le fil de la fiche (même stockage) ; sur une présentation à deux
  * versions, le choix de la personne est respecté (version 1, qui n'est pas la dernière, puis « Au document en général », sans
- * mention). Accès limité (API) : un compte
- * qui ne lit pas le document n'obtient ni la copie ni le fil. L'éditeur du poste (`shell.openPath`) n'est jamais appelé.
+ * mention). Le cas de l'accès limité (compte qui ne lit pas le document) a été retiré avec le travail en équipe (D-313).
+ * L'éditeur du poste (`shell.openPath`) n'est jamais appelé.
  */
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { createHash } from 'node:crypto';
@@ -29,18 +29,6 @@ async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
     },
     { method, params },
   ) as Promise<T>;
-}
-
-/** Code d'erreur d'un appel refusé (`null` s'il a réussi). */
-async function refusal(page: Page, method: string, params: unknown): Promise<string | null> {
-  return page.evaluate(
-    async ({ method, params }) => {
-      const b = (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs;
-      const r = await b.invoke(method as never, params as never);
-      return r.ok ? null : r.error.code;
-    },
-    { method, params },
-  );
 }
 
 async function observerOuverture(app: ElectronApplication): Promise<void> {
@@ -149,25 +137,6 @@ test('copie à l’identique de toute version et commentaire rattaché à une ve
   await filDeck.getByRole('button', { name: 'Publier' }).click();
   await expect(filDeck.locator('.card-comment-text').filter({ hasText: 'Présentation à diffuser' })).toHaveText('Présentation à diffuser après le comité.');
   await expect(filDeck.locator('.card-comment-text')).toHaveCount(2);
-
-  // 5. Accès limité : Max lit les actions du projet, pas les notes → ni copie, ni fil de commentaires.
-  await api(page, 'access.enableTeam', { confirm: true });
-  const admin = (await api<{ currentAccount: { id: string } }>(page, 'access.status', undefined)).currentAccount.id;
-  const role = await api<{ id: string }>(page, 'access.createRole', {
-    name: 'Lecteur des actions',
-    permissions: [
-      { grant: { kind: 'capability', method: 'projects.get' }, scope: { kind: 'workspace' } },
-      { grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'type', typeKey: 'action' } },
-    ],
-  });
-  const max = await api<{ id: string }>(page, 'access.createAccount', { name: 'Max' });
-  await api(page, 'access.assign', { accountId: max.id, roleId: role.id, scope: { kind: 'workspace' } });
-  await api(page, 'access.selectAccount', { accountId: max.id });
-  const fuite = join(envoi, 'fuite.pptx');
-  expect(await refusal(page, 'documents.exportNative', { documentId: comite.item.id, format: 'original', targetPath: fuite })).toBe('FORBIDDEN');
-  expect(existsSync(fuite)).toBe(false);
-  expect(await refusal(page, 'comment.list', { itemId: budget.item.id })).toBe('FORBIDDEN');
-  await api(page, 'access.selectAccount', { accountId: admin });
 
   expect(await ouvertures(app)).toEqual([]);
   expect(requests.filter((u) => /^https?:/.test(u) && !/^https?:\/\/(localhost|127\.0\.0\.1)/.test(u))).toEqual([]);

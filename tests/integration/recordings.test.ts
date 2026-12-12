@@ -10,7 +10,6 @@
  * après retrait de l'accord d'enregistrement ; retrait pendant la copie ; effacement réel dans la base ; nom long ;
  * signature du format).
  */
-import { RECORDING_SHARE_READ_METHODS } from '../../src/core/contracts/api/recordingShares';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -704,34 +703,6 @@ describe('actions extraites : propositions du noyau (D2-6)', () => {
     expect(await app.call('recordings.sendAllowed', { transcriptId: transcript.id, consentId: otherConsent.id })).toMatchObject({ allowed: false });
   });
 
-  it('M2R2-K-4 : jeton d’accord d’envoi lié au compte qui l’a émis : présenté par un autre compte, refusé, rien envoyé', async () => {
-    await granted();
-    const rec = await app.call('recordings.importAudio', { meetingId, sourcePath: audio });
-    const e = await config('transcription-external');
-    const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
-    const other = await app.call('access.createAccount', { name: 'Rémi' });
-    const role = await app.call('access.createRole', {
-      name: 'Tout',
-      permissions: [
-        { grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'workspace' } },
-        { grant: { kind: 'nature', nature: 'write' }, scope: { kind: 'workspace' } },
-      ],
-    });
-    await app.call('access.assign', { accountId: other.id, roleId: role.id, scope: { kind: 'workspace' } });
-    failBefore = true;
-    const pv = await app.call('recordings.previewSend', { recordingId: rec.id, configId: e.id });
-    await expect(app.call('recordings.transcribe', { recordingId: rec.id, configId: e.id, fingerprint: pv.fingerprint, consent: true })).rejects.toMatchObject({ code: 'CONFLICT' });
-    failBefore = false;
-    const token = captured.at(-1)!;
-    await app.call('access.selectAccount', { accountId: other.id });
-    await expect(direct('providers.transcribe', { recordingId: rec.id, configId: e.id, consentToken: token })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/émis par un autre compte/) });
-    expect(server.uploads).toHaveLength(0);
-    // Le compte émetteur, lui, peut s'en servir (le refus tient au compte, pas au jeton).
-    await app.call('access.selectAccount', { accountId: owner.id });
-    await direct('providers.transcribe', { recordingId: rec.id, configId: e.id, consentToken: token });
-    expect(server.uploads).toHaveLength(1);
-  });
-
   it('M2R4-M-1 : audio supprimé entre l’émission du jeton et sa remise : refus avec la cause exacte, rien envoyé, trace', async () => {
     now = new Date('2026-09-20T09:00:00Z'); // audio importé 12 jours avant l'envoi : échu pour une règle d'un jour
     await granted();
@@ -776,43 +747,6 @@ describe('actions extraites : propositions du noyau (D2-6)', () => {
     expect(server.uploads).toHaveLength(0);
     const ev = (await app.call('history.list', { projectId, limit: 30 })).find((x) => x.entityKind === 'recording_transcript' && x.action === 'failed')!;
     expect(ev.data).toMatchObject({ cause: 'audio supprimé (conservation)' });
-  });
-
-  it('M2R5-M-2 : jeton présenté par un autre compte ET audio supprimé : refus commun (jeton contrôlé d’abord) ; compte émetteur : suppression', async () => {
-    now = new Date('2026-09-20T09:00:00Z');
-    await granted();
-    const rec = await app.call('recordings.importAudio', { meetingId, sourcePath: audio });
-    now = new Date('2026-10-05T09:00:00Z');
-    const e = await config('transcription-external');
-    await app.call('recordings.setRetention', { kind: 'audio', days: 1, justification: 'Essai de la revue' });
-    const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
-    const other = await app.call('access.createAccount', { name: 'Rémi' });
-    const role = await app.call('access.createRole', {
-      name: 'Tout',
-      permissions: [
-        { grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'workspace' } },
-        { grant: { kind: 'nature', nature: 'write' }, scope: { kind: 'workspace' } },
-      ],
-    });
-    await app.call('access.assign', { accountId: other.id, roleId: role.id, scope: { kind: 'workspace' } });
-    failBefore = true;
-    const pv = await app.call('recordings.previewSend', { recordingId: rec.id, configId: e.id });
-    await expect(app.call('recordings.transcribe', { recordingId: rec.id, configId: e.id, fingerprint: pv.fingerprint, consent: true })).rejects.toMatchObject({ code: 'CONFLICT' });
-    failBefore = false;
-    const token = captured.at(-1)!;
-    const rp = await app.call('recordings.previewRetention', { kind: 'audio' });
-    await app.call('recordings.applyRetention', { kind: 'audio', fingerprint: rp.fingerprint });
-    await app.call('access.selectAccount', { accountId: other.id });
-    await expect(direct('recordings.redeemSendConsent', { recordingId: rec.id, configId: e.id, consentToken: token })).rejects.toMatchObject({
-      message: expect.stringMatching(/émis par un autre compte/),
-      details: { cause: 'accord d’envoi non valable' },
-    });
-    await app.call('access.selectAccount', { accountId: owner.id });
-    await expect(direct('recordings.redeemSendConsent', { recordingId: rec.id, configId: e.id, consentToken: token })).rejects.toMatchObject({
-      message: 'L’audio a été supprimé (conservation) le 2026-10-05 09:00 : rien n’est envoyé.',
-      details: { cause: 'audio supprimé (conservation)' },
-    });
-    expect(server.uploads).toHaveLength(0);
   });
 
   it('M2R4-M-2 : causes exactes de la trace « non conservée » : retrait, refus, retrait et refus pendant l’envoi', async () => {
@@ -1671,7 +1605,7 @@ describe('capture du micro (mission 3, point 1 ; R-31, D3-6)', () => {
 
   it('K-12 : tables et dossier propres au poste déclarés ; aucune méthode du module n’est captée', async () => {
     const mod = BACKEND_MODULES.find((m) => m.id === 'recordings')!;
-    expect(mod.replication).toMatchObject({ stationFileDirs: ['recordings'], uncapturedMethods: ['recordings.*', ...RECORDING_SHARE_READ_METHODS] });
+    expect(mod.replication).toMatchObject({ stationFileDirs: ['recordings'], uncapturedMethods: ['recordings.*'] });
     expect([...mod.replication!.stationTables!].sort()).toEqual([
       'recording_audio_purges',
       'recording_captures',
@@ -1680,8 +1614,6 @@ describe('capture du micro (mission 3, point 1 ; R-31, D3-6)', () => {
       'recording_extractions',
       'recording_retention_runs',
       'recording_settings',
-      'recording_share_contents',
-      'recording_share_outbox',
       'recording_transcripts',
       'recordings',
     ]);

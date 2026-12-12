@@ -3,7 +3,7 @@
  * SEC-H-9). Dans l'application installée, les variables qui désignent du code ou des chemins exécutables sont
  * ignorées, le moteur STT ne replie jamais sur le répertoire courant, et le processus de travail ne reçoit
  * qu'une liste blanche d'environnement, sans `execArgv` hérité. En développement (Electron lancé sur le dépôt,
- * essais unitaires, point servi par un Node du poste), les mêmes variables restent honorées — les essais de
+ * essais unitaires), les mêmes variables restent honorées — les essais de
  * bout en bout et les essais d'intégration en dépendent.
  */
 import { EventEmitter } from 'node:events';
@@ -19,8 +19,8 @@ vi.mock('node:child_process', async (importOriginal) => {
 import { fork } from 'node:child_process';
 
 import { appIsPackaged } from '../../src/backend/app/packaged';
+import { childProcessHost, registerNodeProcessHost } from '../../src/backend/util/node-process';
 import { engineDir, engineReadiness, LocalSttError, runLocalTranscription, workerPath } from '../../src/backend/modules/providers/localEngine';
-import { defaultPointEntry } from '../../src/backend/point-admin/process';
 import { CONVERTER_ENV, locateConverter } from '../../src/backend/modules/documents/converter';
 
 type Mutable = Omit<NodeJS.Process, 'versions'> & { versions: Record<string, string | undefined>; defaultApp?: boolean; resourcesPath?: string };
@@ -150,6 +150,7 @@ describe('processus de travail STT : environnement en liste blanche, execArgv vi
       setImmediate(() => {
         child.stdout.emit('data', Buffer.from('{"ok":true,"result":{"text":"x"}}\n'));
         child.emit('exit', 0);
+        child.emit('close', 0);
       });
       return child as never;
     });
@@ -173,12 +174,13 @@ describe('processus de travail STT : environnement en liste blanche, execArgv vi
     expect(env).not.toHaveProperty('SECRET_A_NE_PAS_FUITER');
     // Liste blanche : PATH + variables système nécessaires (comme le point) + clés métier + aiguillages d'essai POS_STUB_.
     const system = ['SystemRoot', 'TEMP', 'TMP', 'HOME', 'USERPROFILE', 'LANG', 'PATH'].filter((k) => process.env[k] !== undefined);
-    const expected = [...system, 'ELECTRON_RUN_AS_NODE', 'POS_STT_JOB', 'POS_STUB_DELAY_MS'].sort();
+    // SEC-02 : plus d'ELECTRON_RUN_AS_NODE (processus utilitaire d'Electron dans l'application).
+    const expected = [...system, 'POS_STT_JOB', 'POS_STUB_DELAY_MS'].sort();
     expect(Object.keys(env).sort()).toEqual(expected);
     const job = JSON.parse(env['POS_STT_JOB']!);
     expect(job.mode).toBe('transcribe');
     expect(env['POS_STT_JOB']).not.toBe('ne-doit-pas-passer-tel-quel');
-    expect(env['ELECTRON_RUN_AS_NODE']).toBe('1');
+    expect(env).not.toHaveProperty('ELECTRON_RUN_AS_NODE');
   });
 
   it('aiguillages du stub transmis hors empaquetage, retirés en empaqueté', async () => {
@@ -190,29 +192,26 @@ describe('processus de travail STT : environnement en liste blanche, execArgv vi
     expect(env['POS_STUB_CRASH']).toBe('1');
     forkMock.mockClear();
     simulatePackaged(join(dir(), 'resources'));
-    env = (await forkOptions()).env;
+    // Dans l'application, l'hôte du processus principal (utilityProcess) est installé ; ici, le même `fork` simulé.
+    registerNodeProcessHost({
+      fork: (m, a, o) => {
+        const saved = proc.versions.electron;
+        delete proc.versions.electron;
+        try {
+          return childProcessHost.fork(m, a, o);
+        } finally {
+          proc.versions.electron = saved;
+        }
+      },
+    });
+    try {
+      env = (await forkOptions()).env;
+    } finally {
+      registerNodeProcessHost(null);
+    }
     expect(env).not.toHaveProperty('POS_STUB_CRASH');
     expect(env).not.toHaveProperty('POS_STT_WORKER');
-    expect(env['ELECTRON_RUN_AS_NODE']).toBe('1');
-  });
-});
-
-describe('entrée du point : POS_POINT_ENTRY ignorée en empaqueté (SEC-A-2)', () => {
-  it('honorée hors empaquetage (essais d’intégration)', () => {
-    const fake = join(dir(), 'point.js');
-    setEnv('POS_POINT_ENTRY', fake);
-    delete proc.versions.electron;
-    expect(defaultPointEntry()).toBe(fake);
-    simulateDev();
-    expect(defaultPointEntry()).toBe(fake);
-  });
-
-  it('ignorée dans l’application installée : l’entrée livrée seule est cherchée', () => {
-    const fake = join(dir(), 'point.js');
-    setEnv('POS_POINT_ENTRY', fake);
-    simulatePackaged(join(dir(), 'resources'));
-    const found = defaultPointEntry();
-    expect(found).not.toBe(fake);
+    expect(env).not.toHaveProperty('ELECTRON_RUN_AS_NODE');
   });
 });
 

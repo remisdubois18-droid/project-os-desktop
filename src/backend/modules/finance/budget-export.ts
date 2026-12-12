@@ -38,13 +38,9 @@ import type { ModuleContext } from '../types';
 const FIRST_PART = '[Content_Types].xml';
 const FAILURE = 'Le fichier du budget n’a pas pu être écrit à cet emplacement.';
 
-/** Aperçu des droits du compte, lu par l'API (toujours permis, sans trace) : lit-il l'historique du projet, en entier ou selon l'élément ? */
-async function readsHistory(ctx: ModuleContext, projectId: string): Promise<boolean> {
-  const status = await ctx.app.call('access.status');
-  if (!status.team) return true;
-  const mine = await ctx.app.call('access.myPermissions', { projectId });
-  const decision = mine.capabilities.find((c) => c.method === 'history.list')?.decision;
-  return decision === 'always' || decision === 'granted' || decision === 'partial';
+/** L'historique du projet est-il lu ? Toujours en V1 (sans droits, D-312). */
+async function readsHistory(_ctx: ModuleContext, _projectId: string): Promise<boolean> {
+  return true;
 }
 
 /** Nature des décisions à blanc de l'export (lecture seule ; message jamais rendu). */

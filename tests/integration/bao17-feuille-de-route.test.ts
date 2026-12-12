@@ -2,26 +2,18 @@
  * BAO-17 (D-259), étape 1 — `portfolio.roadmap` sur le produit assemblé (backend réel, base réelle) :
  * - mode individuel : une ligne par projet actif, période, étapes et fins prévues, jalons datés, conflits égaux à ceux
  *   de `portfolio.overview` ; projet sans élément daté : « Aucune date » ; projet clôturé hors du filtre, puis avec ;
- * - deux comptes (modèle `sec-portfolio-lectures.test.ts`, `sec2a-portefeuille-totaux.test.ts`) : un compte qui lit
- *   le seul type « action » de Travaux voit la ligne de Travaux **sans** étape, fin prévue, jalon de phase ni code
- *   (« Étapes non lues »), ne voit ni la ligne ni les dates de Voirie ; l'appel n'écrit aucun `access.denied` ;
- * - compte sans le groupe portefeuille : refus (droit), la règle du catalogue tient ;
  * - lecture seule : rien n'est écrit en base par l'appel.
+ * (Les essais à deux comptes ont été retirés avec le mode équipe, D-313.)
  */
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { ROADMAP_METHOD_KEY, roadmapMethod } from '../fixtures/bao17/methods';
 
 let env: TestEnv;
 afterEach(() => env?.cleanup());
 
-const WS = { kind: 'workspace' } as const;
-const READ: AccessPermission['grant'] = { kind: 'nature', nature: 'read' };
-const group = (g: string): AccessPermission => ({ grant: { kind: 'group', group: g, nature: 'read' }, scope: WS });
-const readType = (typeKey: string, projectId: string): AccessPermission => ({ grant: READ, scope: { kind: 'type', typeKey, projectId } });
 const today = '2026-06-15';
 
 async function world() {
@@ -50,21 +42,10 @@ async function world() {
   return { app, travaux, voirie, vide, clos, j1 };
 }
 
-async function member(app: BackendApp, ownerId: string, name: string, permissions: AccessPermission[]) {
-  await app.call('access.selectAccount', { accountId: ownerId });
-  const acc = await app.call('access.createAccount', { name });
-  const role = await app.call('access.createRole', { name: `Rôle de ${name}`, permissions });
-  await app.call('access.assign', { accountId: acc.id, roleId: role.id, scope: WS });
-  await app.call('access.selectAccount', { accountId: acc.id });
-  return acc;
-}
-
 const stamp = (app: BackendApp) => {
   const s = app.requireSession();
   return `${s.db.get<{ n: number }>('SELECT total_changes() AS n')!.n}/${s.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM events')!.n}`;
 };
-const denials = (app: BackendApp) => app.requireSession().db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM events WHERE action = 'access.denied'`)!.n;
-
 describe('BAO-17 — portfolio.roadmap (feuille de route)', () => {
   it('mode individuel : lignes, période, étapes, jalons datés, conflits de la synthèse, filtre des clôturés ; rien d’écrit', async () => {
     const w = await world();
@@ -97,45 +78,4 @@ describe('BAO-17 — portfolio.roadmap (feuille de route)', () => {
     expect(all.excluded.count).toBe(0);
   }, 60_000);
 
-  it('deux comptes : le compte partiel ne voit ni la ligne ni les dates de Voirie ; Travaux sans étape ni code ; aucun refus inscrit', async () => {
-    const w = await world();
-    const owner = (await w.app.call('access.enableTeam', { confirm: true })).currentAccount!;
-    // Propriétaire : tout, comme en mode individuel.
-    const full = await w.app.call('portfolio.roadmap', { today });
-    expect(full.rows.map((r) => r.name)).toEqual(['Travaux', 'Vide', 'Voirie']);
-    await member(w.app, owner.id, 'Tia', [group('portfolio'), readType('action', w.travaux.id)]);
-    const refusals = denials(w.app);
-    const before = stamp(w.app);
-    const rm = await w.app.call('portfolio.roadmap', { today, includeClosed: true });
-    expect(denials(w.app)).toBe(refusals);
-    expect(stamp(w.app)).toBe(before);
-    expect(rm.rows.map((r) => r.name)).toEqual(['Travaux']);
-    const text = JSON.stringify(rm);
-    expect(text).not.toMatch(/SECRET|Voirie|Vide|"Clos"|TRV/);
-    // Dates de Voirie (action, jalon, fin prévue d'étape) : jamais rendues, ni dans l'échelle.
-    for (const d of ['2025-11-03', '2026-02-27', '2027-01-15', '2027-03-31']) expect(text).not.toContain(d);
-    const trv = rm.rows[0]!;
-    expect(trv.code).toBeNull();
-    expect(trv.phases).toEqual({ applicable: false, reason: 'Étapes non lues' });
-    // Jalons : Tia ne lit pas le type « jalon » ; période : ses seules actions.
-    expect(trv.milestones).toEqual([]);
-    expect(trv.span).toEqual({ start: '2026-03-02', end: '2026-09-30' });
-    expect(text).not.toContain('2026-03-31'); // fin prévue de l'étape de Travaux : fiche non lue
-    expect(trv.dependencyConflicts).toBe(1);
-    expect(rm.excluded.count).toBe(0);
-  }, 60_000);
-
-  it('compte qui lit la fiche et tout Travaux, rien de Voirie : étapes de Travaux rendues ; compte sans le groupe portefeuille : refus', async () => {
-    const w = await world();
-    const owner = (await w.app.call('access.enableTeam', { confirm: true })).currentAccount!;
-    await member(w.app, owner.id, 'Léo', [group('portfolio'), { grant: READ, scope: { kind: 'project', projectId: w.travaux.id } }]);
-    const rm = await w.app.call('portfolio.roadmap', { today });
-    expect(rm.rows.map((r) => r.name)).toEqual(['Travaux']);
-    const trv = rm.rows[0]!;
-    expect(trv.code).toBe('TRV');
-    expect(trv.phases.applicable && trv.phases.value[0]!.plannedEnd).toBe('2026-03-31');
-    expect(trv.milestones.map((m) => m.title)).toEqual(['Réception']);
-    await member(w.app, owner.id, 'Noé', [{ grant: READ, scope: { kind: 'project', projectId: w.travaux.id } }]);
-    await expect(w.app.call('portfolio.roadmap', { today })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-  }, 60_000);
 });

@@ -1,6 +1,5 @@
 /**
- * F1A étape 6 (d) et (f) — le module n'a ni migration ni table ; non-régressions : UC-36 (aucun compte, aucune règle de droit
- * modifiée ; aucun préréglage ne reçoit `projectfile.*`), UC-02 (aucun écran ni mot nouveau : le seul contenu visible est le
+ * F1A étape 6 (d) et (f) — le module n'a ni migration ni table ; non-régressions : UC-02 (aucun écran ni mot nouveau : le seul contenu visible est le
  * libellé du Journal), UC-14 (la méthode jointe est une version publiée, immuable) ; (e) aucune trace d'appel ne contient le
  * texte d'une ligne.
  */
@@ -9,7 +8,6 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
-import { ACCESS_PRESETS } from '../../src/core/access/presets';
 import { recognizes, forge, hostileKit, poste, setCell, spaceFingerprint, table, type Kit, type TestEnv } from './f1a-montage';
 
 const call = (x: BackendApp, m: string, p?: unknown): Promise<any> => (x.call as (m: string, p?: unknown) => Promise<any>).call(x, m, p);
@@ -22,8 +20,6 @@ beforeAll(async () => {
 }, 180_000);
 afterAll(() => env?.cleanup());
 
-const METHODS = ['projectfile.build', 'projectfile.inspect', 'projectfile.apply'] as const;
-
 describe('F1A — aucun schéma nouveau', () => {
   it('le module n’a que les migrations de F3 (projectfile.0001_project_relays) et de F1B (projectfile.0002_project_signers), deux tables propres au poste ; F1A elle-même n’en ajoute aucune', () => {
     const m = BACKEND_MODULES.find((x) => x.id === 'projectfile')!;
@@ -35,42 +31,6 @@ describe('F1A — aucun schéma nouveau', () => {
   });
   it('méthodes jamais captées (déclaration du module)', () => {
     expect(BACKEND_MODULES.find((x) => x.id === 'projectfile')!.replication?.uncapturedMethods).toEqual(['projectfile.*']);
-  });
-});
-
-describe('F1A — UC-36 : aucun compte, aucune règle de droit modifiée', () => {
-  it('les tables de droits et les réglages d’accès sont identiques avant et après fabrication, aperçu et application', async () => {
-    const accessTables = (x: BackendApp) => x.requireSession().db.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'access\\_%' ESCAPE '\\' ORDER BY name").map((t) => t.name);
-    const fp = (x: BackendApp) => {
-      const d = x.requireSession().db;
-      return JSON.stringify(accessTables(x).map((t) => [t, d.all(`SELECT * FROM "${t}" ORDER BY rowid`)]));
-    };
-    const before = { a: fp(kit.a), b: fp(kit.b) };
-    expect(accessTables(kit.a).length).toBeGreaterThan(3);
-    await call(kit.a, 'projectfile.build', { projectId: kit.seed.projectId, filePath: join(env.root, 'recus', 'uc36.posprojet'), plain: true });
-    expect(fp(kit.a)).toBe(before.a);
-    const insp = await call(kit.b, 'projectfile.inspect', { filePath: kit.goodPath });
-    expect(fp(kit.b)).toBe(before.b);
-    await call(kit.b, 'projectfile.apply', { filePath: kit.goodPath, expected: { bodySha256: insp.bodySha256, signerFingerprint: insp.signature.fingerprint } });
-    expect(fp(kit.b)).toBe(before.b);
-  });
-
-  it('aucun préréglage de rôle ne reçoit `projectfile.*` (seul « Administrateur », qui a toutes les capacités)', async () => {
-    const x = (await poste(env, 'Roger')).app;
-    const owner = (await call(x, 'access.enableTeam', { confirm: true, accountName: 'Roger' })).currentAccount;
-    const decisions: Record<string, Record<string, string>> = {};
-    for (const preset of ACCESS_PRESETS) {
-      await call(x, 'access.selectAccount', { accountId: owner.id });
-      const acc = await call(x, 'access.createAccount', { name: `Compte ${preset.key}` });
-      const role = await call(x, 'access.createRole', { name: `Rôle ${preset.key}`, permissions: preset.permissions });
-      await call(x, 'access.assign', { accountId: acc.id, roleId: role.id, scope: { kind: 'workspace' } });
-      await call(x, 'access.selectAccount', { accountId: acc.id });
-      const caps = (await call(x, 'access.myPermissions', {})).capabilities as { method: string; decision: string }[];
-      decisions[preset.key] = Object.fromEntries(METHODS.map((m) => [m, caps.find((c) => c.method === m)?.decision ?? 'absent']));
-    }
-    for (const [key, d] of Object.entries(decisions)) {
-      for (const m of METHODS) expect(d[m], `${key} / ${m}`).toBe(key === 'administrateur' ? 'granted' : 'denied');
-    }
   });
 });
 

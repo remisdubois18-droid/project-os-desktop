@@ -1,6 +1,6 @@
 /**
  * AUD-5 (D-216) : aucun pluriel « (s) » dans les textes d'écran du domaine plateforme. La règle commune est `plural()`
- * (`src/renderer/components/text.ts`), aperçu des droits (`PermissionsTable.tsx`) compris depuis EQUIPE-DROITS 3b.
+ * (`src/renderer/components/text.ts`).
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -10,9 +10,6 @@ const DOSSIERS: Record<string, string> = {
   coffre: 'src/renderer/features/vault',
   extensions: 'src/renderer/features/extensions',
   fournisseurs: 'src/renderer/features/providers',
-  acces: 'src/renderer/features/access',
-  equipe: 'src/renderer/features/team-setup',
-  hebergement: 'src/renderer/features/hosting',
   sauvegarde: 'src/renderer/features/backup',
   partage: 'src/renderer/features/sharing',
 };

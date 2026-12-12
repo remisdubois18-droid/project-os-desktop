@@ -7,10 +7,9 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
-import { ACCESS_PRESETS } from '../../src/core/access/presets';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
-import { launch, sandbox, sansCodeSurCePoste, shot } from './app';
+import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
@@ -112,74 +111,5 @@ test('« À replanifier » : alerte, propositions, « Appliquer cette date », �
   await expect(again.locator(`li[data-item="${ancien.ref}"]`)).toBeVisible();
   await expect(again.locator(`li[data-item="${migration.ref}"]`)).toHaveCount(0);
   expect((await api<{ fields: Record<string, unknown> }>(page, 'items.get', { id: migration.id })).fields.echeance).toBe(proposed);
-  await app.close();
-});
-
-/**
- * Relecture m6 — espace d'équipe : un compte **sans** droit de modifier les éléments (Observatrice) et un compte au droit **partiel**
- * (écriture des éléments limitée au type « Action » : l'aperçu des droits rend « partiel ») lisent la section et ses propositions, sans
- * aucun bouton « Appliquer » ; aucun refus n'est inscrit par l'écran. Le Responsable de projet a le bouton.
- */
-test('« À replanifier » en équipe : sans droit ou avec un droit partiel, aucun bouton « Appliquer », aucun refus inscrit', async () => {
-  test.setTimeout(300_000);
-  const s = sandbox();
-  const { app, page } = await launch(s);
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.getByLabel('Nom de l’espace').fill('Replanifier equipe');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'ReplanifierEquipe'));
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
-  await api(page, 'methods.importDefinition', { definition: pilotageSimpleMethod() });
-  const project = await api<{ id: string }>(page, 'projects.create', { name: 'Chantier', methodKey: 'exemple.simple_pilotage', fields: {} });
-  // « Migration » : en retard, sans aucun temps (relecture m1 : listée elle aussi), 10 j prévus du 6 au 17 janvier 2020.
-  const migration = await api<{ id: string; ref: string }>(page, 'items.create', { projectId: project.id, typeKey: 'action', title: 'Migration', fields: { responsable: 'Claire', charge: 10, debut: '2020-01-06', echeance: '2020-01-17' } });
-  await api(page, 'people.add', { name: 'Claire' });
-  await api(page, 'access.enableTeam', { confirm: true });
-  await sansCodeSurCePoste(page);
-  const account = async (name: string, permissions: unknown[]) => {
-    const acc = await api<{ id: string }>(page, 'access.createAccount', { name });
-    const role = await api<{ id: string }>(page, 'access.createRole', { name: `Rôle de ${name}`, permissions });
-    await api(page, 'access.assign', { accountId: acc.id, roleId: role.id, scope: { kind: 'workspace' } });
-    return acc.id;
-  };
-  const preset = (key: string) => ACCESS_PRESETS.find((p) => p.key === key)!.permissions;
-  const olga = await account('Olga', [...preset('observateur')]);
-  const theo = await account('Théo', [
-    { grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'workspace' } },
-    { grant: { kind: 'group', group: 'items', nature: 'write' }, scope: { kind: 'type', typeKey: 'action' } },
-  ]);
-  const paul = await account('Paul', [...preset('responsable-projet')]);
-  const denials = async () => (await api<{ entityKind: string }[]>(page, 'history.list', { limit: 500 })).filter((e) => e.entityKind === 'access_denial').length;
-
-  const section = page.locator('[data-timesheets="a-replanifier"]');
-  const li = section.locator(`li[data-item="${migration.ref}"]`);
-  const look = async (accountId: string, name: string) => {
-    await api(page, 'access.selectAccount', { accountId });
-    await expect(page.getByTestId('current-account')).toContainText(name);
-    await page.getByRole('button', { name: 'Projets', exact: true }).click();
-    await page.getByRole('button', { name: 'Chantier' }).first().click();
-    await ongletProjet(page, 'Temps', { exact: true });
-    await expect(section.locator('[data-timesheets="a-replanifier-phrase"]')).toHaveText('1 élément à replanifier : sa fin est passée et il lui reste du travail ; mettez sa date à jour pour réduire l’écart.');
-    await expect(li.locator('[data-proposition="rythme"]')).toContainText('Au rythme prévu : 10 j sur 10 jours de travail du 06/01/2020 au 17/01/2020');
-  };
-
-  const decision = async () =>
-    (await api<{ capabilities: { method: string; decision: string }[] }>(page, 'access.myPermissions', { projectId: project.id })).capabilities.find((c) => c.method === 'items.update')?.decision;
-  const before = await denials();
-  // Olga, Observatrice : aucun droit de modifier les éléments.
-  await look(olga, 'Olga');
-  expect(await decision()).toBe('denied');
-  await expect(section.getByRole('button', { name: /^Appliquer/ })).toHaveCount(0);
-  await expect(section.locator('[data-timesheets="a-replanifier-lecture"]')).toBeVisible();
-  // Théo : écriture des éléments limitée au type « Action » — droit partiel dans ce projet, donc aucun bouton (prudent).
-  await look(theo, 'Théo');
-  expect(await decision()).toBe('partial');
-  await expect(section.getByRole('button', { name: /^Appliquer/ })).toHaveCount(0);
-  await expect(section.locator('[data-timesheets="a-replanifier-lecture"]')).toBeVisible();
-  await shot(page, 'bao4-replanifier-03-lecture-seule', { hideNotifications: true });
-  // Paul, Responsable de projet : le bouton est offert.
-  await look(paul, 'Paul');
-  await expect(li.locator('[data-proposition="rythme"]').getByRole('button', { name: /^Appliquer le .* comme fin de/ })).toHaveCount(1);
-  await expect(section.locator('[data-timesheets="a-replanifier-lecture"]')).toHaveCount(0);
-  expect(await denials()).toBe(before);
   await app.close();
 });

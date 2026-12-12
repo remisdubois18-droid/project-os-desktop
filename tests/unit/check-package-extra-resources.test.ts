@@ -11,7 +11,7 @@ import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { inspectExtraResources, inspectFuses, inspectUnpacked, testFingerprints } from '../../scripts/check-package.mjs';
+import { EXPECTED_FUSES, RECETTE_FUSES, inspectExtraResources, inspectFuses, inspectUnpacked, isRecetteBuild, testFingerprints } from '../../scripts/check-package.mjs';
 // @ts-expect-error Script de préparation hors ligne en JavaScript.
 import { prepareSheetjs } from '../../scripts/sheetjs/prepare.mjs';
 
@@ -48,7 +48,7 @@ type Opts = { win?: boolean; engine?: boolean; real?: boolean; extra?: Record<st
  * « 0 » coupé. Valeur par défaut : le fil exigé par la décision 3B (RunAsNode et inspection actifs, NODE_OPTIONS
  * coupé, chargement depuis l'archive seulement).
  */
-const fused = (states = '100101011') =>
+const fused = (states = '000011011') =>
   Buffer.concat([Buffer.alloc(64, 7), Buffer.from('dL7pKGdnNz796PbbjQWNKmHXBZaB9tsX', 'latin1'), Buffer.from([1, states.length]), Buffer.from(states, 'latin1'), Buffer.alloc(16, 7)]);
 
 function unpacked(opts: Opts = {}): string {
@@ -178,22 +178,35 @@ describe('SEC-H-3 : garde des extraResources (resources/engine)', () => {
   });
 });
 
-describe('décision 3B (2026-10-15) : fusibles Electron du paquet', () => {
-  it('fil conforme : aucun constat ; NODE_OPTIONS actif, RunAsNode ou inspection coupés, archive non exigée : refusés et nommés', () => {
+describe('décision 3B (2026-10-15) et audit SEC-02 (2026-12-11) : fusibles Electron du paquet', () => {
+  it('fil conforme : aucun constat ; RunAsNode, NODE_OPTIONS ou débogueur actifs, intégrité ou archive non exigées : refusés et nommés', () => {
     const dir = unpacked({ win: true, real: true });
-    expect(inspectFuses(dir, true)).toEqual([]);
+    expect(inspectFuses(dir, true, EXPECTED_FUSES)).toEqual([]);
     const cases: [string, string][] = [
-      ['101101011', 'EnableNodeOptionsEnvironmentVariable'],
-      ['000101011', 'RunAsNode'],
-      ['100001011', 'EnableNodeCliInspectArguments'],
-      ['100100011', 'OnlyLoadAppFromAsar'],
+      ['001011011', 'EnableNodeOptionsEnvironmentVariable'],
+      ['100011011', 'RunAsNode'],
+      ['000111011', 'EnableNodeCliInspectArguments'],
+      ['000001011', 'EnableEmbeddedAsarIntegrityValidation'],
+      ['000010011', 'OnlyLoadAppFromAsar'],
     ];
     for (const [states, name] of cases) {
       writeFileSync(join(dir, 'Project OS.exe'), fused(states));
-      const problems = inspectFuses(dir, true);
+      const problems = inspectFuses(dir, true, EXPECTED_FUSES);
       expect(problems).toHaveLength(1);
       expect(problems[0]).toContain(name);
     }
+  });
+
+  it('paquet de recette (POS_DIST_RECETTE=1) : seul le débogueur de Node y est actif, RunAsNode reste refusé', () => {
+    expect(isRecetteBuild({ POS_DIST_RECETTE: '1' })).toBe(true);
+    expect(isRecetteBuild({})).toBe(false);
+    const dir = unpacked({ win: true, real: true });
+    writeFileSync(join(dir, 'Project OS.exe'), fused('000111011'));
+    expect(inspectFuses(dir, true, RECETTE_FUSES)).toEqual([]);
+    writeFileSync(join(dir, 'Project OS.exe'), fused('100111011'));
+    expect(inspectFuses(dir, true, RECETTE_FUSES)).toEqual([expect.stringContaining('RunAsNode')]);
+    writeFileSync(join(dir, 'Project OS.exe'), fused('000011011'));
+    expect(inspectFuses(dir, true, RECETTE_FUSES)).toEqual([expect.stringContaining('EnableNodeCliInspectArguments')]);
   });
 
   it('paquet réel : exécutable ou fil absents refusés ; dossier d’essai sans fil : non contrôlé', () => {
@@ -209,7 +222,7 @@ describe('décision 3B (2026-10-15) : fusibles Electron du paquet', () => {
   it('electron-builder.yml déclare exactement les fusibles contrôlés', async () => {
     const { getConfig } = await import('app-builder-lib/out/util/config/config');
     const config = (await getConfig(root, null, null)) as unknown as { electronFuses?: Record<string, boolean> };
-    expect(config.electronFuses).toEqual({ runAsNode: true, enableNodeOptionsEnvironmentVariable: false, enableNodeCliInspectArguments: true, onlyLoadAppFromAsar: true });
+    expect(config.electronFuses).toEqual({ runAsNode: false, enableNodeOptionsEnvironmentVariable: false, enableNodeCliInspectArguments: false, enableEmbeddedAsarIntegrityValidation: true, onlyLoadAppFromAsar: true });
   });
 });
 

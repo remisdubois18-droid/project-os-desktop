@@ -168,31 +168,19 @@ describe('t10 — états', () => {
   });
 });
 
-describe('t10 — droit sans trace avant le premier appel, aucun stockage', () => {
+describe('t10 — premier appel, aucun stockage', () => {
   function bridge(handler: (method: string, params: unknown) => unknown) {
     const sent: string[] = [];
     (globalThis as unknown as { window: object }).window = { projectOs: { invoke: async (m: string, p: unknown) => (sent.push(m), handler(m, p)), on: () => () => undefined } };
     return sent;
   }
-  it('individuel : access.status puis search.run (un seul droit lu, un seul appel)', async () => {
-    const sent = bridge((m) => ({ ok: true, data: m === 'access.status' ? { team: false, currentAccount: null } : result([hit('card', 'a')]) }));
+  it('individuel : search.run seul (aucun droit lu, un seul appel)', async () => {
+    const sent = bridge(() => ({ ok: true, data: result([hit('card', 'a')]) }));
     const h = new SearchController(realDeps(), () => undefined);
     h.setQuery('kiwi');
     h.submit();
     await new Promise((r) => setTimeout(r, 0));
-    expect(sent).toEqual(['access.status', 'search.run']);
-  });
-  it('équipe sans compte choisi : le droit est lu, search.run n’est JAMAIS appelé (donc aucun refus tracé)', async () => {
-    const sent = bridge((m) => ({
-      ok: true,
-      data: m === 'access.status' ? { team: true, currentAccount: null } : m === 'access.myPermissions' ? { capabilities: [{ method: 'search.run', decision: 'denied' }] } : null,
-    }));
-    const c = new SearchController(realDeps(), () => undefined);
-    c.setQuery('kiwi');
-    c.submit();
-    await new Promise((r) => setTimeout(r, 0));
-    expect(sent).not.toContain('search.run');
-    expect(c.state.status).toBe('no-account');
+    expect(sent).toEqual(['search.run']);
   });
   it('aucun stockage du navigateur n’est jamais appelé', async () => {
     const boom = new Proxy({}, { get: () => () => { throw new Error('stockage touché'); } });

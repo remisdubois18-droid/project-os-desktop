@@ -59,12 +59,8 @@ export async function exportOpportunityPdf(ctx: ModuleContext, p: ApiParams<'ana
   if (record.kind !== 'opportunity') throw new PosError('VALIDATION', notAnOpportunity(ANALYSIS_KIND_LABELS[record.kind]), [{ path: 'id', message: notAnOpportunity(ANALYSIS_KIND_LABELS[record.kind]) }]);
   const detail = await ctx.app.call('projects.get', { id: p.projectId });
   const data = record.data as OpportunityData;
-  // Rapprochement figé (EXT-D4) : montants imprimés en mode individuel seulement (règle de l'écran) ; mode lu seulement s'il y en a un.
-  let budgetReadable = false;
-  if (data.reconciliation) {
-    const status = await ctx.app.call('access.status');
-    budgetReadable = reconciliationAccess(!status.team, status.team ? null : 'yes') === 'open';
-  }
+  // Rapprochement figé (EXT-D4) : montants imprimés (V1 sans droits, D-312).
+  const budgetReadable = !!data.reconciliation && reconciliationAccess(true, 'yes') === 'open';
   const doc = opportunityPrintDocument({
     title: record.title,
     archived: record.archived,

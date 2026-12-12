@@ -11,7 +11,6 @@ import { writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { Db } from '../../src/backend/db/sqlite';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
-import { upgradeStationRangesForRealign } from '../../src/backend/modules/sync/station';
 import { encodeStartRank } from '../../src/backend/modules/core/migrations';
 import { frozenDefaultListId } from '../../src/backend/modules/checklists/migrations';
 import { cutStartName, planStartColumns, startColumnId, startViewsOf } from '../../src/backend/modules/boards/migrations';
@@ -127,8 +126,6 @@ const RELEASED_0_4_0: Record<string, string> = {
 
 /** Migrations intégrées à l'assemblage depuis 0.4.0, pas encore diffusées : figées dès l'intégration (règle 11). */
 const INTEGRATED: Record<string, string> = {
-  // Moment C du chantier K (2026-09-28 ; demande K-6).
-  'access.0001_initial': '15caa850996cb5e02a3ab0d8f55064d15fb61cc4c251c59dd4391d68d5c565ac',
   // Moment C du chantier M (2026-09-28 ; demande M-3).
   'providers.0001_init': '56ea9dc245109f69c37be6351d16544343dcf242bc1cb95366c9c4a32f54c29a',
   'connectors.0002_transport_politique': 'e9cd78fd8af1d89918e9d108dc223acf0d08ff22f3b064cef533a45a5dc40498',
@@ -138,8 +135,6 @@ const INTEGRATED: Record<string, string> = {
   'extensions.0003_x3': '8244d8e2386cbdb0279df6ca80066840906e38bc81d54fae8de963f012be853a',
   // Moment C de la mission 2 du chantier M (2026-09-28 ; demande M-5).
   'recordings.0001_init': '8604fe8c17964b7f9a0e47da4532a520375a229a1124ec8ccd00be8f1c4d97b5',
-  // Moment C de la mission 2 du chantier K (2026-09-28 ; sans `allow_insecure`, M2-K-2).
-  'sync.0001_point': '60374ed3819fb6e5035fb51c9c4010cbdae02129e58f2257f1fd2aaa67376f4e',
   // Moment C de la mission 2 du chantier G (2026-09-29 ; packs d'éléments, EC-39).
   'packs.0001_versions': '7e4d58fa58ecf4d521d7455c9bb62d7b1d0d25280f68c62877efbd4002f88661',
   // Pré-câblage P3-6 de la coordination (2026-09-29 ; propositions de modification et de transition, puis revue).
@@ -147,22 +142,13 @@ const INTEGRATED: Record<string, string> = {
   'core.0008_proposal_decision': '0abedf8c2a105e7c184667f05dbe37d28b83fd2e16922e5b2de8f581b903f27e',
   // Moment C de la mission 3 du chantier M (2026-09-29 ; capture du micro, point 1).
   'recordings.0002_captures': 'fe276caecc5cd2a3978f16ab11e82dc3dd6cca4f134d5f7ac76822c57176a5d4',
-  // Moment C de la mission 3 du chantier K (2026-09-29 ; journal du poste, points 1 à 3).
-  'sync.0002_journal': 'a2155e2e55510a6877ebcf02334ff36d798846dd7f28f119828559c7788a0479',
-  // Moment C de la relance de la mission 3 du chantier K (2026-09-29 ; références rendues par le point, M3-K-1).
-  'sync.0003_references': '99c0a4552c5d2a52369a30a128463ccb12e310cf66a0d7d8c23f369fc759dc43',
   // Moment C de la mission 3 du chantier N (2026-09-29 ; exécutions planifiées et panneaux, après la relance 1).
   'extensions.0004_schedule': '872c489474142bd0bb930aa9e865f4956a20a5b14c8649ea7382e55231ae501d',
-  // Moment C de la relance LK4 du chantier K (2026-09-30 ; heure d'origine gardée, LK4-7).
-  'sync.0004_origin_at': '041084f2f6ab9d5ac67f625027378c5fda1bb220bd31a074c41ce0ab959c30cb',
   // Moment C de la vague 7 (2026-09-30) : accords propres au poste (N, EC-46) ; provenance d'un pack (G).
   'extensions.0005_station_grants': 'a061e9db259a3e4e8a988df8586a474ba235db6fd5d40df008cee89d0793bd29',
   'packs.0002_source': '365fb130f2e51bc4cdd723bfdb2e523578562188f48f49d1e2b114cb3d0c455e',
   // Moment C du 2026-09-30 soir (K, M, O, R)
-  'sync.0005_conflicts': '12c8a4ca4e8e1990081552ad54606cf8ec25e727e3bf3a8ac3367ad6716817cf',
-  'sync.0006_conflict_memory': '6fb427f413403154fc791da63f6cc392bb74738d9a8a9f21cc3ee91a5c6381fc',
   'connectors.0003_messagerie': '9864f7af6fe33b56c92c10ee7698a6616acd6c2ef51ca86c7187b1f9fd8fe929',
-  'hosting.0001_point_du_poste': '39d8a7dcdb87fe6d44eb5c5c5f9a9513a1241c1289cae7baed0016e86665f580',
   'core.0009_project_roles': 'dadba74cf10472c99c772ef5033c1e5d16a71f14bfd2226e50a9e2d3d0334706',
   // Moment C du 2026-09-30 soir (N) : planifications propres au poste.
   'extensions.0006_station_data': 'e27f4181a056d6cc45bd0410bd501800a46dd5efb341c83191ac5967ce4a70b7',
@@ -170,16 +156,12 @@ const INTEGRATED: Record<string, string> = {
   'recordings.0003_author_account': '44b3d7d5b8ed5e0d218e72a8d16fed29d96bccf3433872a6eb87e402bcaf872b',
   'recordings.0004_excerpts': '3a6698bf500863ca5509dce0cd30b48ccc2642045ecb03124c7831e1fcf61a2e',
   // Moment C MC31 (2026-10-02, K) : compte emprunté lu au journal de réception (EC-56, EC56-1) ; relevé des numéros retirés (K14L-2).
-  'sync.0007_received_entities': 'ca5aa3ff2fd6b2d7e4b840ee375a7fdcf0ac57ebcd6a53f6501a69ee0b703f1c',
-  'sync.0008_station_event_ranges': '360182357a59694881681d1d6b55c14c21b7e688d2e84476a447b65454279f32',
   // Moment C MC34 (2026-10-02, M : lot K-14) : citations anciennes copiées (empreinte d'écriture vide sur la base factice :
   // protégée par ses empreintes de lecture et de texte ci-dessous) ; tables du partage des transcriptions.
   'recordings.0005_old_excerpts': 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
   'recordings.0006_shares': 'b021fecc68f11c51e19a7bf4497dcd01e1371ba32c6439c0d0d3f8b74c65e5b6',
   // Moment C MC35 (2026-10-02, K) : empreinte épinglée du certificat du point, gardée avec son adresse (O-3).
-  'sync.0009_point_certificate': 'c20c3a56999ef4d8da9dfd8abb8d0973ee789241bc8a1258702fa89076b40e87',
   // Moment C MC38 (2026-10-03, K) : contenus partagés côté poste (dépôts, premières attentes des copies, derniers essais de la file).
-  'sync.0010_shared_contents': '289a5ecaafad9b107b20bd4e62f9c0eee9564b4488f17d52ca81fc5e4dd69fc0',
   // Moment C MC73 (2026-10-05, U, lot U3) : préférences d'interface par compte, modèles d'équipe, fait du module et
   // préférences gardées sur le poste ; aucune lecture de table (empreinte « lectures » identique). Limites écrites au gel :
   // `ui_meta` propre au poste (MC72-U-2) ; une colonne de compte refusée par K se corrigerait par `ui.0002`, jamais ici.
@@ -196,27 +178,16 @@ const INTEGRATED: Record<string, string> = {
   'connectors.0005_syncs_no_delete': '3ed40b30a7feec2d8457d5f4c6d1a6419ef42c7586db8eafc7335f6425fece28',
   // Moment C local (2026-10-07, K, bloc L1 « état initial réduit ») : contexte `scope` et projet par plage dans le
   // relevé des lignes retirées ; INSERT SELECT dans le même `exec` (empreinte « lectures » identique).
-  'sync.0011_scope_ranges': '5e054f31edcaa4940b8272be15f1939838e83bf78609039078fa895228feafdc',
   // Moment C local (2026-10-08, K, suite L1 « tirage filtré par compte ») : mémoire des portées d'objets du journal
   // du point, propre au point (table station) ; CREATE TABLE simple, aucune lecture préalable.
-  'sync.0012_entity_scope': '1cca8ae5533747cb1a21779d435cf2ea2e2f1a048593c6a7ec836a754517a458',
   // Moment B local (2026-10-08, O, lot L6-c) : sauvegarde planifiée du point ; ALTER TABLE additifs, aucune lecture.
-  'hosting.0002_sauvegarde_planifiee': 'ed974e47dcbeb565c0045c6e574baf05a44e68dde4a1e46996fe1c61cb8ac861',
   // Moment C local (2026-10-08, coordination, sous-lot L5-1, gel L5-0 REP-20261008-1715 §D1) : extrémités de
   // remplacement des liens — reconstruction de `links` (`to_id` sans clé étrangère) et table `link_ends` posée et
   // retirée avec son lien ; INSERT SELECT dans le même `exec`, aucune lecture préalable (empreinte « lectures » identique).
   'core.0010_link_ends': 'c9c954433a411d69e23ef3a86c00e76ad247c22eb745273893d2efe6b2ab9d71',
-  // Moment C local (2026-10-08, K, lot L2-c « réalignement de la copie ») : contexte `realign` admis dans le
-  // relevé des plages d'historique — la migration lit `sqlite_master` puis reconstruit seulement si besoin
-  // (empreinte « écriture » vide sur la base factice ; protégée par son empreinte « lectures » ci-dessous).
-  'sync.0013_realign_ranges': 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
   // Moment C local (2026-10-08, K, lot L4.1 « réunions invitées ») : `account_id` NULL sur meeting_participants,
   // sans REFERENCES vers access_accounts ; ALTER + CREATE INDEX, aucune lecture (empreinte « lectures » identique).
   'meetings.0002_participant_account': 'c2d309786a65cff392ca9a9b117bb8f99756c2cdab8b1d62564e4ade34ea7feb',
-  // Moment C local (2026-10-08, K, lot L2-f « copies reçues ») : `sync_copy_documents`, table propre au poste des
-  // documents de copie du protocole 2 (réception prête ; le point ne les sert pas encore) ; CREATE TABLE simple,
-  // aucune lecture (empreinte « lectures » identique).
-  'sync.0014_copy_documents': '3cb9a3384e164e44ee3aee3f1cb9d6f9aadce17a2cb896f7aa78feb35f531795',
   // Moment C local (2026-10-09, K, lot L4.7 « pièces jointes par empreinte ») : `project_id` sur
   // `meeting_attachments` (clé (empreinte, projet) du contenu, remplie depuis meeting_details/items), index sha256
   // ; ALTER + UPDATE + CREATE INDEX dans le même `exec`, aucune lecture préalable (empreinte « lectures » identique).
@@ -232,9 +203,6 @@ const INTEGRATED: Record<string, string> = {
   // d'assistant — `provider_runs` (propre au poste) reconstruite sans perte ; INSERT SELECT dans le même `exec`,
   // aucune lecture préalable (empreinte « lectures » identique).
   'providers.0002_run_drafted': 'd01c633bc1d893931a2be13563ced384831681ddfe11748de56512132f8a140e',
-  // CH-99 (worktree sec-syncid) : `account_id` sur `sync_received` — journal filtré par identifiant, comptes
-  // homonymes séparés ; ALTER gardé par une lecture de schéma + backfill déductible (empreinte « lectures » ci-dessous).
-  'sync.0015_received_account': '9e4f8fbbfd5ca0f595e2da09e6cbd4a20ec9908ead91e771f7382849198db680',
   // Tranche CF0 (fiche `connecteurs-familles` §2.19, M, entrée de l'intégrateur) : barrière de version des familles de
   // connecteurs — CREATE INDEX IF NOT EXISTS seul, aucune lecture (empreinte « lectures » identique).
   'connectors.0006_barriere_familles': 'ce15218b599830aac3d4c9a0a284ae32a8f3505e6f95dacc0c868898303c02c4',
@@ -280,13 +248,7 @@ const INTEGRATED: Record<string, string> = {
   'docreviews.0001_init': '8acd0e06bb42cfb7df232440f525378625a3963c287eda1564a87498236e36a6',
   'docreviews.0002_visa_releve': 'c368b24450e36d8a9af040b23ddf916bffd565f134752c4815289d4d6efafcbf',
   // Moment C de la coordination (2026-10-25) : migrations intégrées non encore figées (règle 11), relevées par SD (demande 23).
-  'access.0002_station_settings': '98793e21edb05fd8d2f3316dffdc6598ed51367e0e6166653d5992ec56a51f27',
-  // P1a (2026-10-25) : insertion des trois rôles système du partage (règle 11).
-  'access.0003_sharing_roles': 'd79fa17b7e0abdc53a8fe4d9ca7fb51530387b85cd8d57b89b84b6d48d8c1316',
-  // P1b (2026-10-25) : responsable (N+1) d'un compte, colonne additive (règle 11).
-  'access.0004_manager': 'd8b3fb6a337f795c3d1549de56a51056139c52b7000e9686594f309f8efc9ec3',
   'recordings.0009_audio_purge': 'd187898b75bc29d7c6a12844dc4c33d13004a5bbb709227c6ee157d8dc50ca84',
-  'sync.0016_recovery': '920d48eddf434473acce014947aba6eb0fd2a2a8bdc19918d589f1790894b998',
   // Moment C de la coordination (2026-10-25, 05:34Z) : stu-T4 (migration réservée par REP-20261025-POINT-0158 §3).
   'core.0011_method_derivation': '32ad2226eabffbe4ba252b3a6b380d4c6767d1ca52242b85548659713b34f526',
   // D1A (2026-10-28) : colonne `items.rank` (ordre manuel des cartes), règle 11.
@@ -411,6 +373,8 @@ const INTEGRATED: Record<string, string> = {
   'analyses.0001_init': '159c10bad46cf893952d92302c83342f870b02e965113efd71a0f487566dce50',
   // BAO-9 (2026-11-20, relance D-264/D-265, R-2) : phrase d'envoi du compte rendu (`mailsend_phrases`), table créée vide (DDL seul, aucune lecture).
   'mailsend.0001_init': 'c5df79d43d8c017a4f48d47f1b3c9d797d6840c36f9bcf8753845d45699cbc85',
+  // Audit du 2026-12-11 (D-313) : V1 individuelle, tables du partage des transcriptions retirées (`DROP TABLE IF EXISTS`, DDL seul, aucune lecture).
+  'recordings.0013_drop_shares': 'b17799935d944952811d0daa7acaf461bde87618faf2daca0f34b364f6fc05e2',
 };
 
 /**
@@ -425,14 +389,7 @@ const INTEGRATED_READS: Record<string, string> = {
   // Moment C MC34 (lit les extractions d'une transcription non vidée avant de copier leurs citations).
   'recordings.0005_old_excerpts': '96e7fc9686bdd046a288cf524efb28a73d466a3b1c8897319ec0a017ca8c193b',
   'recordings.0006_shares': 'b021fecc68f11c51e19a7bf4497dcd01e1371ba32c6439c0d0d3f8b74c65e5b6',
-  // Moment C local (2026-10-08, K, lot L2-c) : la migration `sync.0013` ne fait qu'une lecture `sqlite_master`
-  // (puis une reconstruction conditionnelle) — son empreinte « lectures » est celle de cette seule requête.
-  'sync.0013_realign_ranges': '36ac8ce9278e2c49e4c2d1a42a1416dc65d0aeb7b4252653cbcbc9131b5d36fd',
-  // CH-99 : `sync.0015` lit `pragma_table_info('sync_received')` (colonne déjà présente ?) avant l'ALTER gardé,
-  // puis deux UPDATE de remplissage — son empreinte « lectures » couvre la lecture de schéma.
-  'sync.0015_received_account': 'aabbafa8bce5993bca03d8a9766bc08ad791fca2e91dff27818e568cbadc8a53',
   // Moment C de la coordination (2026-10-25) : migrations intégrées non encore figées (règle 11), relevées par SD (demande 23).
-  'sync.0016_recovery': 'f5f22dd11028431fa466f627ce89d33d14d531ec5c2c60704ec35d1dc1fc9685',
   // D1A (2026-10-28) : lit les éléments (projet, séquence, type, identifiant) avant d'écrire leur rang.
   'core.0012_item_rank': 'ae3a8207ef893d8de7e374b6dd417f027b774d05a8e2c7b7e0878fd1189fbfa5',
   // K-LIBRE (2026-10-29) : lit les projets avant d'écrire les colonnes de départ.
@@ -454,18 +411,10 @@ const INTEGRATED_SOURCES: Record<string, string> = {
   // Moment C MC73 : la valeur du fait (`installed_at`, heure du poste) est un paramètre, invisible dans l'empreinte du SQL.
   'ui.0001_preferences': '9e9ec9087fe437b70fa3cbbac536f55c2aa07b33b6155b7126609cc784b31893',
   // Revue du 2026-10-14 zone 2 m6 : logique conditionnelle en JS (lecture de schéma, reconstruction gardée).
-  'sync.0013_realign_ranges': '1a07eaea8e8b626ed77c8500c8c7a6d568e965eac1ecd81f9e332d1d7c8a1d82',
-  'sync.0015_received_account': '2c7cd62558601239100d5722b2af17c04de804021e281632abbe782d4aec5c74',
   // Moment C de la coordination (2026-10-25) : migrations intégrées non encore figées (règle 11), relevées par SD (demande 23).
-  'access.0002_station_settings': '2413374ef6760de007727dc38e629b1e40efd22f601feacd378e39fbb4c5bd2e',
   'recordings.0009_audio_purge': 'f527a1ea706de888924156b732a600878b0906bacf95c0d1d759b9df3a3ff028',
-  'sync.0016_recovery': '0317ca6e743c9c1b5c072b688039a7b95aa9a8a59cdcea1e55cded2028b28baf',
   // Moment C de la coordination (2026-10-25, 05:34Z) : stu-T4 (migration réservée par REP-20261025-POINT-0158 §3).
   'core.0011_method_derivation': '5be94e134224380d02037179c6ee693f4b74750576d8639ea38e69ca36cbdf58',
-  // P1a (2026-10-25) : rôles système du partage simple d'un projet, lignes à identifiants fixes (INSERT OR IGNORE).
-  'access.0003_sharing_roles': '16fdd1f73a2bf46deecf2535a785ab12cbaa3b6ae61b4085e1667d46dbb79d24',
-  // P1b (2026-10-25) : responsable (N+1) d'un compte, colonne additive (le texte, commentaires compris, est figé).
-  'access.0004_manager': '306c933c0f0a1f20fc468e697973cec82950c255a255be74fc8d8ab8e136fed3',
   // P4a (2026-10-25) : table des correspondances d'import enregistrées.
   'imports.0002_saved_mappings': '3983d68d4d2f69379dc97da8bc6f9993b1c7e18165671a6361aff3c81f529ec4',
   'imports.0003_numero_de_la_ligne': 'f9efafe947b59eba1080bbeb8aed9aa16aad522477e26397c384466758554273',
@@ -478,15 +427,11 @@ const INTEGRATED_SOURCES: Record<string, string> = {
 };
 
 /**
- * Fonctions partagées qui portent le DDL réel d'une migration livrée (revue du 2026-10-14 zone 2 m6) : `sync.0013`
- * n'écrit rien elle-même (empreinte d'écriture vide) et délègue à `upgradeStationRangesForRealign`, partagée avec le
- * report du réalignement. Modifier cette fonction change la migration livrée : une nouvelle migration est exigée.
+ * Fonctions partagées qui portent le DDL réel d'une migration livrée (revue du 2026-10-14 zone 2 m6) : la migration
+ * délègue tout ou partie de ses valeurs à ces fonctions. Modifier une de ces fonctions change la migration livrée : une
+ * nouvelle migration est exigée.
  */
 const INTEGRATED_HELPERS: Record<string, { fn: () => string; hash: string }> = {
-  'sync.0013_realign_ranges → upgradeStationRangesForRealign': {
-    fn: () => upgradeStationRangesForRealign.toString(),
-    hash: '0ff7f9fff4e9609e4a6706009e3cc755299d26f01eb3b9e2ef648f4ff063c244',
-  },
   // D1A : l'encodeur de la clé de départ porte la valeur écrite par `core.0012_item_rank`.
   'core.0012_item_rank → encodeStartRank': { fn: () => encodeStartRank.toString(), hash: '8f36c1c8f34cf78e34a42a505eebc4f9bc8a2cb72ec2e19f708725796d39afd1' },
   // K-LIBRE : les quatre fonctions autonomes qui portent les valeurs écrites par `boards.0004_free_columns` (lecture de la méthode,

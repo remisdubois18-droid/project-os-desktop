@@ -71,40 +71,6 @@ describe('x-e-run — dossier d’exploitation remis au support, accusé inscrit
   });
 });
 
-describe('x-e, relance 1 — action reliée lue sous les droits du compte', () => {
-  it('espace d’équipe : Lou lit les réserves, pas les actions : génération permise, cellules vides et dites, ni le titre ni le responsable de l’action ; aucun refus', async () => {
-    await app.call('methods.importDefinition', { definition: services_2_3_0 });
-    const projectId = (await app.call('projects.create', { name: 'Messagerie fictive', code: 'SVC', methodKey: services_2_3_0.key, methodVersion: services_2_3_0.version })).id;
-    const rs = await app.call('items.create', { projectId, typeKey: 'reserve', title: 'Sauvegarde non vérifiée' });
-    const a = await app.call('items.create', { projectId, typeKey: 'action', title: 'CACHE-XE levée secrète', fields: { responsable: 'Zoé Secret', echeance: '2026-12-18' } });
-    await app.call('links.create', { projectId, fromId: rs.id, toId: a.id, kind: 'relates' });
-    const r = await createDeliverable(stepCall, { libraryKey: 'generique.dossier_exploitation', def: services_2_3_0, docTypeKey: 'document', writeRefusal: null });
-    if (!r.ok) throw new Error('dossier non préparé');
-    await app.call('access.enableTeam', { confirm: true });
-    const WS = { kind: 'workspace' } as const;
-    const readType = (typeKey: string): AccessPermission => ({ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'type', typeKey } });
-    const perms: AccessPermission[] = [{ grant: { kind: 'capability', method: 'projects.get' }, scope: WS }, readType('document'), readType('reserve'), { grant: { kind: 'nature', nature: 'write' }, scope: WS }];
-    const acc = await app.call('access.createAccount', { name: 'Lou' });
-    const role = await app.call('access.createRole', { name: 'Réserves sans actions', permissions: perms });
-    await app.call('access.assign', { accountId: acc.id, roleId: role.id, scope: WS });
-    await app.call('access.selectAccount', { accountId: acc.id });
-    const denials = () => app.requireSession().db.get<{ n: number }>("SELECT COUNT(*) AS n FROM events WHERE entity_kind = 'access_denial'")!.n;
-    const before = denials();
-    const g = await app.call('documents.generate', { projectId, templateId: r.templateId, title: 'Dossier de Lou' });
-    const missing = g.report.missing.filter((m) => m.slot === 'reserves_suivies');
-    expect(missing.map((m) => [m.rowKey, m.column, m.reason])).toEqual([
-      ['RS-1', 'action', 'Aucun élément « Action » relié à reprendre'],
-      ['RS-1', 'responsable', 'Aucun élément « Action » relié à reprendre'],
-      ['RS-1', 'echeance', 'Aucun élément « Action » relié à reprendre'],
-    ]);
-    const v = await text(g.document.item.id);
-    expect(v).toContain('Sauvegarde non vérifiée');
-    for (const mot of ['CACHE-XE', 'Zoé Secret', '18/12/2026']) expect(v).not.toContain(mot);
-    expect(JSON.stringify(g)).not.toContain('CACHE-XE');
-    expect(denials()).toBe(before);
-  });
-});
-
 describe('x-e-rex — enseignements des projets clos de la même méthode, filtrés par droits', () => {
   async function seed() {
     const mk = async (name: string, methodKey: string, docs: string[], close = true) => {
@@ -136,50 +102,5 @@ describe('x-e-rex — enseignements des projets clos de la même méthode, filtr
     );
     expect(lessons).toHaveLength(2);
     expect(await readClosedLessons(services_2_3_0.key, reads(async () => true))).toEqual([]);
-  });
-
-  it('espace d’équipe : Lou lit seulement « Paie fictive » ; « Archives fictives » n’apparaît pas ; aucun refus inscrit', async () => {
-    const { paie, archives } = await seed();
-    await app.call('access.enableTeam', { confirm: true });
-    const readAll: AccessPermission = { grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'workspace' } };
-    const acc = await app.call('access.createAccount', { name: 'Lou' });
-    const role = await app.call('access.createRole', { name: 'Lecture d’un projet', permissions: [readAll] });
-    await app.call('access.assign', { accountId: acc.id, roleId: role.id, scope: { kind: 'project', projectId: paie } });
-    await app.call('access.selectAccount', { accountId: acc.id });
-    // Refus comptés en base (relecture : `history.list` est refusé à Lou, un compte nul ne prouverait rien).
-    const denials = async () => app.requireSession().db.get<{ n: number }>("SELECT COUNT(*) AS n FROM events WHERE entity_kind = 'access_denial'")!.n;
-    const before = await denials();
-    const permission = async (m: string, projectId: string) => {
-      const d = (await app.call('access.myPermissions', { projectId })).capabilities.find((c) => c.method === m)?.decision;
-      return d === 'always' || d === 'granted';
-    };
-    const lessons = await readClosedLessons('builtin.simple', reads(permission));
-    expect(lessons.map((l) => [l.projectId, l.title])).toEqual([[paie, 'Bilan de projet']]);
-    expect(JSON.stringify(lessons)).not.toContain(archives);
-    expect(JSON.stringify(lessons)).not.toContain('Archives fictives');
-    expect(await denials()).toBe(before);
-  });
-
-  it('espace d’équipe : Noé voit les projets clos mais ne peut pas lister leurs documents : aucun enseignement, aucun refus inscrit', async () => {
-    await seed();
-    await app.call('access.enableTeam', { confirm: true });
-    const WS = { kind: 'workspace' } as const;
-    const readProject: AccessPermission = { grant: { kind: 'capability', method: 'projects.get' }, scope: WS };
-    const acc = await app.call('access.createAccount', { name: 'Noé' });
-    const role = await app.call('access.createRole', { name: 'Lecture des fiches', permissions: [readProject] });
-    await app.call('access.assign', { accountId: acc.id, roleId: role.id, scope: WS });
-    await app.call('access.selectAccount', { accountId: acc.id });
-    const denials = () => app.requireSession().db.get<{ n: number }>("SELECT COUNT(*) AS n FROM events WHERE entity_kind = 'access_denial'")!.n;
-    const before = denials();
-    const asked: string[] = [];
-    const permission = async (m: string, projectId: string) => {
-      asked.push(projectId);
-      const d = (await app.call('access.myPermissions', { projectId })).capabilities.find((c) => c.method === m)?.decision;
-      return d === 'always' || d === 'granted';
-    };
-    expect((await app.call('projects.list', { status: ['closed', 'archived'] })).map((x) => x.name).sort()).toEqual(['Archives fictives', 'Paie fictive']);
-    expect(await readClosedLessons('builtin.simple', reads(permission))).toEqual([]);
-    expect(asked).toHaveLength(2);
-    expect(denials()).toBe(before);
   });
 });

@@ -63,7 +63,7 @@ describe('F3 — Rendre', () => {
     expect(entries.find((e: any) => e.fileName === r.fileName).summary.relay).toMatchObject({ kind: 'return', motiveRequired: false, addressedToMe: false });
   });
 
-  it('refuse, sans rien écrire : projet supprimé, espace d’équipe, dossier injoignable, identifiants forgés', async () => {
+  it('refuse, sans rien écrire : projet supprimé, dossier injoignable, identifiants forgés', async () => {
     await lent();
     const before = kit.state(kit.marie);
     for (const id of ['../x', '..\\x', '', 'x'.repeat(36), kit.seed.projectId.toUpperCase(), 'ffffffff-ffff-7fff-8fff-ffffffffffff']) {
@@ -131,16 +131,6 @@ describe('F3 — Reprendre la main', () => {
     // Restauré : tout redevient possible.
     await call(kit.paul.app, 'projects.restore', { id: kit.seed.projectId, rev: (await call(kit.paul.app, 'projects.get', { id: kit.seed.projectId })).project.rev });
     expect((await give('Léa', null)).fileName).toBeTruthy();
-  });
-
-  it('refuse en espace d’équipe sans rien écrire', async () => {
-    kit = await relayKit();
-    await give();
-    await call(kit.paul.app, 'access.enableTeam', { confirm: true, accountName: 'Paul' });
-    const before = JSON.stringify(lines(kit.paul));
-    await expect(call(kit.paul.app, 'projectfile.reclaim', { projectId: kit.seed.projectId, motive: 'équipe' })).rejects.toMatchObject({ details: { reason: 'team_space' } });
-    await expect(call(kit.paul.app, 'projectfile.relays', {})).rejects.toMatchObject({ details: { reason: 'team_space' } });
-    expect(JSON.stringify(lines(kit.paul))).toBe(before);
   });
 });
 

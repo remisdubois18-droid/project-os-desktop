@@ -157,34 +157,13 @@ function useProjectCapacities(projects: SharedWorkload['projects'] | undefined):
 }
 
 /** Aide du bouton « Enregistrer » sur une valeur inchangée, en espace d'équipe (tranche T6, relecture du second tour). */
-const RESEND_HELP = 'Enregistrer de nouveau envoie la valeur au point de synchronisation (après un refus, par exemple).';
 
-/**
- * Bouton « Enregistrer » d'une capacité partagée (tranche T6 de la fiche `sync-documents`, relectures du second et du
- * troisième tour). Espace d'équipe : actif aussi sur une valeur inchangée — une nouvelle saisie de la valeur affichée est
- * captée et envoyée au point (seule issue à l'écran après un refus « droit retiré » pris acte), aide dite au bouton ;
- * jamais pour un retrait d'une capacité absente (rien d'écrit ni d'envoyé : limite écrite). Mode individuel inchangé :
- * inactif tant que la valeur ne change pas. Le mode de l'espace est lu par le bouton lui-même (`access.status`, toujours
- * permis ; relu à un changement des accès) : rien d'autre de l'écran ne change.
- */
-function SaveCapacityButton({ id, unchanged, empty, disabled }: { id: string; unchanged: boolean; empty: boolean; disabled: boolean }) {
-  const team = useQuery(
-    () => call('access.status'),
-    [],
-    (n: ChangeNotice[]) => n.some((x) => x.entityKind.startsWith('access_') || x.entityKind === 'workspace'),
-  ).data?.team === true;
-  const resend = team && unchanged && !empty;
+/** Bouton « Enregistrer » d'une capacité : inactif tant que la valeur ne change pas. */
+function SaveCapacityButton({ unchanged, disabled }: { id: string; unchanged: boolean; empty: boolean; disabled: boolean }) {
   return (
-    <>
-      <Button type="submit" size="sm" disabled={disabled || (unchanged && !resend)} title={resend ? RESEND_HELP : undefined} aria-describedby={resend ? `${id}-resend` : undefined}>
-        Enregistrer
-      </Button>
-      {resend && (
-        <span id={`${id}-resend`} className="sr-only">
-          {RESEND_HELP}
-        </span>
-      )}
-    </>
+    <Button type="submit" size="sm" disabled={disabled || unchanged}>
+      Enregistrer
+    </Button>
   );
 }
 

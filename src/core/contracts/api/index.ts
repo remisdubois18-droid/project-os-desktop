@@ -17,14 +17,10 @@ import { portfolioParams, type PortfolioApi } from './portfolio';
 import { importsParams, type ImportsApi } from './imports';
 import { extensionsParams, type ExtensionsApi } from './extensions';
 import { connectorsParams, type ConnectorsApi } from './connectors';
-import { accessParams, type AccessApi } from './access';
 import { providersParams, type ProvidersApi } from './providers';
-import { syncParams, type SyncApi } from './sync';
 import { recordingsParams, type RecordingsApi } from './recordings';
 import { packsParams, type PacksApi } from './packs';
 import { techlogParams, type TechlogApi } from './techlog';
-import { hostingParams, type HostingApi } from './hosting';
-import { recordingSharesParams, type RecordingSharesApi } from './recordingShares';
 import { uiParams, type UiApi } from './ui';
 import { vaultParams, type VaultApi } from './vault';
 import { communicationsParams, type CommunicationsApi } from './communications';
@@ -53,8 +49,10 @@ import { mailsendParams, type MailsendApi } from './mailsend';
 import { activityParams, type ActivityApi } from './activity';
 import { analysisParams, type AnalysesApi } from './analyses';
 import { docReviewParams, type DocReviewsApi } from './docReviews';
+// Lot atomique de l'écran (audit du 2026-12-11, DATA-01, D-314).
+import { batchParams, type BatchApi } from './batch';
 
-export type ApiSpec = CoreApi & ShellApi & BackupApi & StudioApi & MeetingsApi & DocumentsApi & RisksApi & FinanceApi & PortfolioApi & ImportsApi & ExtensionsApi & ConnectorsApi & AccessApi & ProvidersApi & SyncApi & RecordingsApi & PacksApi & HostingApi & RecordingSharesApi & UiApi & VaultApi & CommunicationsApi & ChecklistApi & BoardApi & LabelApi & CommentApi & CardFileApi & AutomationApi & ProjectFileApi & SearchApi & BoardModelApi & RulesApi & WorkcalApi & PlanningApi & PeopleApi & TechlogApi & AssistantSettingsApi & AssistantFillApi & SurveysApi & TimesheetsApi & ResourcesApi & ReportsApi & ProcurementApi & ActivityApi & AnalysesApi & MailsendApi & DocReviewsApi;
+export type ApiSpec = CoreApi & ShellApi & BackupApi & StudioApi & MeetingsApi & DocumentsApi & RisksApi & FinanceApi & PortfolioApi & ImportsApi & ExtensionsApi & ConnectorsApi & ProvidersApi & RecordingsApi & PacksApi & UiApi & VaultApi & CommunicationsApi & ChecklistApi & BoardApi & LabelApi & CommentApi & CardFileApi & AutomationApi & ProjectFileApi & SearchApi & BoardModelApi & RulesApi & WorkcalApi & PlanningApi & PeopleApi & TechlogApi & AssistantSettingsApi & AssistantFillApi & SurveysApi & TimesheetsApi & ResourcesApi & ReportsApi & ProcurementApi & ActivityApi & AnalysesApi & MailsendApi & DocReviewsApi & BatchApi;
 export type ApiMethod = keyof ApiSpec & string;
 export type ApiParams<M extends ApiMethod> = ApiSpec[M]['params'];
 export type ApiParsedParams<M extends ApiMethod> = ApiSpec[M]['parsed'];
@@ -77,14 +75,10 @@ export const API_MODULE_PARAMS: Record<string, ParamSchemas> = {
   imports: importsParams,
   extensions: extensionsParams,
   connectors: connectorsParams,
-  access: accessParams,
   providers: providersParams,
-  sync: syncParams,
   recordings: recordingsParams,
   packs: packsParams,
-  hosting: hostingParams,
   // Squelette du lot de contrat K-14 (coordination, 2026-10-02), puis chantier M ; gestionnaires : module `recordings`.
-  recordingShares: recordingSharesParams,
   ui: uiParams,
   // Coffre des secrets du poste (CH-87, SEC-01) : méthodes du poste gérées par l'application elle-même.
   vault: vaultParams,
@@ -137,10 +131,12 @@ export const API_MODULE_PARAMS: Record<string, ParamSchemas> = {
   mailsend: mailsendParams,
   // Circuit de visa d'un document (BAO-21 étape 3, UC-27, UC-36, D-274) : module `docreviews`.
   docReview: docReviewParams,
+  // Lot atomique de l'écran (audit du 2026-12-11, DATA-01, D-314) : gestionnaires de l'application (`batch-gate.ts`).
+  batch: batchParams,
 };
 
 /** Toutes les méthodes connues → schéma de paramètres. */
 export const API_PARAM_SCHEMAS: ParamSchemas = Object.assign({}, ...Object.values(API_MODULE_PARAMS));
 
-export { coreParams, shellParams, backupParams, studioParams, meetingsParams, documentsParams, risksParams, financeParams, portfolioParams, importsParams, extensionsParams, connectorsParams, accessParams, providersParams, syncParams, recordingsParams, packsParams, hostingParams, recordingSharesParams, uiParams, vaultParams, communicationsParams, checklistParams, boardParams, labelParams, commentParams, cardfileParams, automationParams, projectfileParams, searchParams, boardModelParams, ruleParams, workcalParams, planningParams, peopleParams, techlogParams, assistantSettingsParams, assistantFillParams, surveyParams, timesheetsParams, resourcesParams, reportParams, procurementParams, activityParams, analysisParams, mailsendParams, docReviewParams };
-export type { CoreApi, ShellApi, BackupApi, StudioApi, MeetingsApi, DocumentsApi, RisksApi, FinanceApi, PortfolioApi, ImportsApi, ExtensionsApi, ConnectorsApi, AccessApi, ProvidersApi, SyncApi, RecordingsApi, PacksApi, HostingApi, RecordingSharesApi, UiApi, VaultApi, CommunicationsApi, ChecklistApi, BoardApi, LabelApi, CommentApi, CardFileApi, AutomationApi, ProjectFileApi, SearchApi, BoardModelApi, RulesApi, WorkcalApi, PlanningApi, PeopleApi, TechlogApi, AssistantSettingsApi, AssistantFillApi, SurveysApi, TimesheetsApi, ResourcesApi, ReportsApi, ProcurementApi, ActivityApi, AnalysesApi, MailsendApi, DocReviewsApi };
+export { coreParams, shellParams, backupParams, studioParams, meetingsParams, documentsParams, risksParams, financeParams, portfolioParams, importsParams, extensionsParams, connectorsParams, providersParams, recordingsParams, packsParams, uiParams, vaultParams, communicationsParams, checklistParams, boardParams, labelParams, commentParams, cardfileParams, automationParams, projectfileParams, searchParams, boardModelParams, ruleParams, workcalParams, planningParams, peopleParams, techlogParams, assistantSettingsParams, assistantFillParams, surveyParams, timesheetsParams, resourcesParams, reportParams, procurementParams, activityParams, analysisParams, mailsendParams, docReviewParams };
+export type { CoreApi, ShellApi, BackupApi, StudioApi, MeetingsApi, DocumentsApi, RisksApi, FinanceApi, PortfolioApi, ImportsApi, ExtensionsApi, ConnectorsApi, ProvidersApi, RecordingsApi, PacksApi, UiApi, VaultApi, CommunicationsApi, ChecklistApi, BoardApi, LabelApi, CommentApi, CardFileApi, AutomationApi, ProjectFileApi, SearchApi, BoardModelApi, RulesApi, WorkcalApi, PlanningApi, PeopleApi, TechlogApi, AssistantSettingsApi, AssistantFillApi, SurveysApi, TimesheetsApi, ResourcesApi, ReportsApi, ProcurementApi, ActivityApi, AnalysesApi, MailsendApi, DocReviewsApi };

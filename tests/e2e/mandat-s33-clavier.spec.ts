@@ -3,8 +3,7 @@
  * « Mon travail », il retrouve ses décisions à prendre, l'objet bloquant (le prédécesseur en retard d'un jalon) et l'action suivante, puis agit :
  *  - erreur : une décision incomplète ne peut pas être enregistrée ; le motif est la description accessible du bouton ;
  *  - annulation : une saisie quittée par Échap demande « Quitter sans enregistrer ? » ; « Continuer la saisie » la garde, « Abandonner les
- *    modifications » ne l'écrit pas ;
- *  - refus de droit : son compte (Valideur) ne modifie pas les éléments ; l'enregistrement refusé est dit dans une alerte, rien n'est écrit ;
+ *    modifications » ne l'écrit pas (le cas du refus de droit d'un compte Valideur a été retiré avec le travail en équipe, D-313) ;
  *  - geste permis : il enregistre la décision complète dont il est le décideur.
  * Chaque contrôle est atteint par Tab (`tabUntilFocused` échoue si un contrôle est hors de l'ordre de tabulation), activé par Entrée ou
  * Espace : aucun clic. Noms accessibles et ordre de tabulation vérifiés ; ce qu'un lecteur d'écran dit réellement n'est pas essayé (aucun
@@ -16,7 +15,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { addDays } from '../../src/core/domain/dates';
 import { simpleMethod_1_3_0 } from '../../src/core/methods/builtin/simple-1.3.0';
-import { isoToday, launch, sandbox, sansCodeSurCePoste } from './app';
+import { isoToday, launch, sandbox } from './app';
 import { tabUntilFocused } from './helpers/keyboard';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
@@ -63,7 +62,7 @@ async function clavier(page: Page, cible: Locator, touche = 'Enter'): Promise<vo
 const focusName = (page: Page) =>
   page.evaluate(`(() => { const a = document.activeElement; if (!a || a === document.body) return ''; return (a.getAttribute('aria-label') || a.textContent || '').trim().replace(/\\s+/g, ' '); })()`) as Promise<string>;
 
-test('S33-a — au clavier seul depuis « Mon travail » : décisions, objet bloquant, action suivante ; erreur, annulation, refus de droit, geste permis', async () => {
+test('S33-a — au clavier seul depuis « Mon travail » : décisions, objet bloquant, action suivante ; erreur, annulation, geste permis', async () => {
   test.setTimeout(300_000);
   const s = sandbox();
   const { app, page } = await launch(s);
@@ -77,23 +76,16 @@ test('S33-a — au clavier seul depuis « Mon travail » : décisions, objet blo
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
   await nav.getByRole('button', { name: 'Aide', exact: true }).click();
 
-  // Dossier repris (données fictives) : une décision incomplète et une décision complète dont Nina est décideuse, une action en retard
+  // Dossier repris (données fictives) : une décision incomplète et une décision complète dont Léa est décideuse, une action en retard
   // dont elle est responsable, un jalon qu'elle porte, menacé par cette action.
   const today = isoToday();
   await api(page, 'methods.importDefinition', { definition: jalonsMethod() });
   const projet = await api<{ id: string }>(page, 'projects.create', { name: 'Accueil numérique', methodKey: 'exemple.jalons_clavier', methodVersion: '1.0.0', fields: {} });
-  const budget = await api<{ id: string; rev: number }>(page, 'items.create', { projectId: projet.id, typeKey: 'decision', title: 'Valider le budget', fields: { decideur: 'Nina Roche' } });
-  const prestataire = await api<{ id: string }>(page, 'items.create', { projectId: projet.id, typeKey: 'decision', title: 'Choisir le prestataire', fields: { decideur: 'Nina Roche', date_decision: addDays(today, 3) } });
-  const cablage = await api<{ id: string; rev: number }>(page, 'items.create', { projectId: projet.id, typeKey: 'action', title: 'Livrer le câblage', fields: { responsable: 'Nina Roche', echeance: addDays(today, -4) } });
-  const ouverture = await api<{ id: string }>(page, 'items.create', { projectId: projet.id, typeKey: 'jalon', title: 'Ouverture au public', fields: { date_jalon: addDays(today, 45), porteur: 'Nina Roche' } });
+  const budget = await api<{ id: string; rev: number }>(page, 'items.create', { projectId: projet.id, typeKey: 'decision', title: 'Valider le budget', fields: { decideur: 'Léa Martin' } });
+  const prestataire = await api<{ id: string }>(page, 'items.create', { projectId: projet.id, typeKey: 'decision', title: 'Choisir le prestataire', fields: { decideur: 'Léa Martin', date_decision: addDays(today, 3) } });
+  const cablage = await api<{ id: string; rev: number }>(page, 'items.create', { projectId: projet.id, typeKey: 'action', title: 'Livrer le câblage', fields: { responsable: 'Léa Martin', echeance: addDays(today, -4) } });
+  const ouverture = await api<{ id: string }>(page, 'items.create', { projectId: projet.id, typeKey: 'jalon', title: 'Ouverture au public', fields: { date_jalon: addDays(today, 45), porteur: 'Léa Martin' } });
   await api(page, 'links.create', { projectId: projet.id, fromId: ouverture.id, toId: cablage.id, kind: 'depends_on' });
-  await api(page, 'access.enableTeam', { confirm: true });
-  await sansCodeSurCePoste(page);
-  const nina = await api<{ id: string }>(page, 'access.createAccount', { name: 'Nina Roche' });
-  const role = await api<{ id: string }>(page, 'access.createRole', { name: 'Valideur du projet', fromPreset: 'valideur' });
-  await api(page, 'access.assign', { accountId: nina.id, roleId: role.id, scope: { kind: 'project', projectId: projet.id } });
-  await api(page, 'access.selectAccount', { accountId: nina.id });
-  await expect(page.getByTestId('current-account')).toContainText('Nina Roche');
 
   // Arrivée au clavier sur « Mon travail ».
   await page.locator('body').click({ position: { x: 1, y: 1 } }); // départ en haut de la page (seul geste de souris : poser le point de départ)
@@ -111,7 +103,7 @@ test('S33-a — au clavier seul depuis « Mon travail » : décisions, objet blo
   const boutonJalon = jalons.getByRole('button', { name: /^J-\d+ Ouverture au public$/ });
   const boutonBloquant = jalons.getByRole('button', { name: /^Prédécesseur en retard : A-\d+ Livrer le câblage$/ });
   const boutonAction = retard.getByRole('button', { name: /^A-\d+ Livrer le câblage$/ });
-  await expect(decisions).toContainText('décideur : Nina Roche');
+  await expect(decisions).toContainText('décideur : Léa Martin');
   await expect(jalons.getByRole('list', { name: /Prédécesseurs en retard de J-\d+ Ouverture au public/ })).toBeVisible();
 
   // Ordre de tabulation : celui de la lecture (action suivante, décisions, jalon, puis son objet bloquant).
@@ -147,8 +139,8 @@ test('S33-a — au clavier seul depuis « Mon travail » : décisions, objet blo
   await expect(enregistrerDecision).toHaveAccessibleDescription(/date|Date/);
 
   // Annulation : une saisie quittée par Échap ; « Continuer la saisie » (focus par défaut) la garde, « Abandonner » ne l'écrit pas.
-  await clavier(page, ficheBudget.locator('#item-title'));
-  await page.keyboard.press('End');
+  // Le champ est atteint par Tab, puis Fin (Entrée y soumettrait la fiche, qui s'enregistrerait et se fermerait sans changement).
+  await clavier(page, ficheBudget.locator('#item-title'), 'End');
   await page.keyboard.type(' (révisé)');
   await expect(page.getByTestId('item-save-state')).toHaveText('Modifications non enregistrées');
   await page.keyboard.press('Escape');
@@ -160,11 +152,7 @@ test('S33-a — au clavier seul depuis « Mon travail » : décisions, objet blo
   await expect(page.getByTestId('item-save-state')).toHaveText('Modifications non enregistrées');
   await expect(ficheBudget.locator('#item-title')).toHaveValue('Valider le budget (révisé)');
 
-  // Refus de droit : le compte Valideur ne modifie pas les éléments — l'enregistrement est refusé et dit, rien n'est écrit.
-  await clavier(page, ficheBudget.getByRole('button', { name: 'Enregistrer', exact: true }));
-  const alerte = ficheBudget.getByRole('alert');
-  await expect(alerte).toBeVisible();
-  console.log(`CLAVIER S33-a | refus dit : ${(await alerte.innerText()).replace(/\s+/g, ' ')}`);
+  // Abandon : Échap rouvre « Quitter sans enregistrer ? » ; « Abandonner les modifications » n'écrit rien.
   await page.keyboard.press('Escape');
   await expect(quitter).toBeVisible();
   await clavier(page, quitter.getByRole('button', { name: 'Abandonner les modifications' }));
@@ -173,7 +161,7 @@ test('S33-a — au clavier seul depuis « Mon travail » : décisions, objet blo
   expect(relu.rev).toBe(budget.rev);
   expect(relu.title).toBe('Valider le budget');
 
-  // Geste permis : la décision complète dont Nina est décideuse est enregistrée au clavier.
+  // Geste permis : la décision complète dont Léa est décideuse est enregistrée au clavier.
   await clavier(page, nav.getByRole('button', { name: 'Mon travail', exact: true }));
   await clavier(page, boutonPrestataire);
   const fichePrestataire = page.getByRole('dialog', { name: /Choisir le prestataire/ });

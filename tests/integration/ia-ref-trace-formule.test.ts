@@ -135,19 +135,4 @@ describe('droit', () => {
     expect(entry!.label).toBe('Lister les demandes de formule (sans contenu)');
     expect({ ...entry, label: '' }).toEqual({ ...send, label: '' });
   });
-
-  it('un compte sans le droit d’administration du groupe de l’IA est refusé ; le propriétaire lit', async () => {
-    const c = await connect();
-    await ask(c.id);
-    const owner = (await app.call('access.enableTeam', { confirm: true, accountName: 'Camille' })).currentAccount!;
-    const lea = await app.call('access.createAccount', { name: 'Léa' });
-    const permissions: AccessPermission[] = [{ grant: { kind: 'nature', nature: 'read' }, scope: WS }, { grant: { kind: 'capability', method: 'providers.askPreview' }, scope: WS }];
-    const role = await app.call('access.createRole', { name: 'Lecture et usage de l’IA', permissions });
-    await app.call('access.assign', { accountId: lea.id, roleId: role.id, scope: WS });
-    await app.call('access.selectAccount', { accountId: lea.id });
-    const refusal = await rejected(app.call('assistantFill.formulaRuns', {}));
-    expect(refusal.code).toBe('FORBIDDEN');
-    await app.call('access.selectAccount', { accountId: owner.id });
-    expect(await app.call('assistantFill.formulaRuns', {})).toHaveLength(1);
-  });
 });

@@ -4,15 +4,14 @@
  * 1.1.0, vue « Registre des documents » : demande 3 de METHODES-BIBLIOTHEQUE-REGISTRE-DOCUMENTS), « Relier automatiquement
  * les champs de même nom » (liaison par le nom, par l'écran), génération dans un projet : version 1 et compte rendu qui
  * signale les valeurs absentes. Étape 2 : bilan v2 généré avec les étapes (une étape passée par une décision), les nombres
- * d'éléments et les totaux du budget ; la liste « Étapes du projet » est proposée par l'écran de liaison. Relance 1 (D4) :
- * en équipe, un compte sans « Lire le budget » génère le bilan par l'écran ; la fenêtre de génération lui dit que les totaux
- * ne sont pas repris ; la phrase n'est ni dans le document, ni dans le compte rendu rangé.
+ * d'éléments et les totaux du budget ; la liste « Étapes du projet » est proposée par l'écran de liaison. Le cas du
+ * compte sans « Lire le budget » a été retiré avec le travail en équipe (D-313).
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { hybride_1_1_0 } from '../../src/core/methods/library/hybride-1.1.0';
-import { launch, sandbox, sansCodeSurCePoste } from './app';
+import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
@@ -167,42 +166,5 @@ test('bilan de projet v2 : étapes, jalon, nombres d’éléments et totaux du b
   expect(text).toContain('Budget : prévu 120\u00a0000 €, commandé 104\u00a0000 €, payé 98\u00a0500 €');
   expect(text).toMatch(/Cadrage.*Passée.*Lancement décidé/s);
 
-  // Relance 1 (D4) : compte en équipe qui lit le projet, les étapes et chaque élément, mais pas le budget.
-  const PHRASE = 'Totaux du budget non repris : votre compte ne lit pas tout le budget du projet.';
-  const owner = (await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true })).currentAccount;
-  await sansCodeSurCePoste(page);
-  const bea = await api<{ id: string }>(page, 'access.createAccount', { name: 'Bea' });
-  const WS = { kind: 'workspace' };
-  const role = await api<{ id: string }>(page, 'access.createRole', {
-    name: 'Sans budget',
-    permissions: [
-      ...['projects', 'documents', 'templates', 'items', 'milestones'].map((group) => ({ grant: { kind: 'group', group, nature: 'read' }, scope: WS })),
-      ...['documents', 'items'].map((group) => ({ grant: { kind: 'group', group, nature: 'write' }, scope: WS })),
-    ],
-  });
-  await api(page, 'access.assign', { accountId: bea.id, roleId: role.id, scope: WS });
-  await api(page, 'access.selectAccount', { accountId: bea.id });
-  await expect(page.getByTestId('current-account')).toContainText('Bea');
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
-  await page.locator('.project-grid:not(.mark-grid) .project-card', { hasText: 'Projet bilan' }).click();
-  await ongletProjet(page, 'Documents', { exact: true });
-  await page.getByRole('button', { name: 'Générer un document' }).click();
-  const gen = page.getByRole('dialog', { name: 'Générer un document' });
-  await gen.getByLabel('Titre du document').fill('Bilan de Bea');
-  await gen.getByRole('button', { name: 'Générer', exact: true }).click();
-  await expect(gen).toBeHidden();
-  // La fenêtre de génération le dit au compte qui génère (message de fin).
-  await expect(page.getByText(PHRASE)).toBeVisible();
-  type Stored = { item: { id: string; title: string }; versions: { report: unknown }[] };
-  const docs = (await api<{ id: string; title: string }[]>(page, 'items.list', { projectId: project.id })).filter((d) => d.title === 'Bilan de Bea');
-  const beaDoc = docs.find((d) => d.title === 'Bilan de Bea')!;
-  // Ni dans le document, ni dans le compte rendu rangé (relu par elle, puis par le propriétaire).
-  const body = (await api<{ paragraphs: string[] }>(page, 'documents.previewFile', { documentId: beaDoc.id })).paragraphs.join('\n');
-  expect(body).not.toMatch(/Budget :|non repris|120\u00a0000/);
-  expect(JSON.stringify(await api<Stored>(page, 'documents.get', { documentId: beaDoc.id }))).not.toContain('non repris');
-  await api(page, 'access.selectAccount', { accountId: owner.id });
-  expect(JSON.stringify(await api<Stored>(page, 'documents.get', { documentId: beaDoc.id }))).not.toContain('non repris');
-  const denied = (await api<{ action: string; data: { capability?: string } }[]>(page, 'history.list', { limit: 200 })).filter((e) => e.action === 'access.denied' && /finance|budget/.test(e.data?.capability ?? ''));
-  expect(denied).toEqual([]);
   await app.close();
 });

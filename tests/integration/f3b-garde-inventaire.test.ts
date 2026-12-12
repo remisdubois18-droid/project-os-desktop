@@ -18,7 +18,6 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { buildRules } from '../../src/core/access/catalog';
 import { API_MODULE_PARAMS } from '../../src/core/contracts/api';
 import { matchesMethodPattern, STATION_METHOD_PATTERNS } from '../../src/core/contracts/capture';
-import { RECOVERY_FIELDS } from '../../src/backend/modules/sync/recovery-fields';
 import { call, relayKit, spaceFingerprint, type RelayKit } from './f3-montage';
 
 let kit: RelayKit;
@@ -144,8 +143,6 @@ const EXCEPTIONS: Record<string, string> = {
   'extensions.run': 'opération de service : ses écritures passent par les services (garde au service, refus sans jeton)',
   'extensions.panelAction': 'opération de service : ses écritures passent par les services (garde au service, refus sans jeton)',
   ...Object.fromEntries(['connectors.mailCreate', 'connectors.mailArchive', 'connectors.mailTest', 'connectors.mailMessages', 'connectors.mailPreviewSend'].map((m) => [m, 'connexion de messagerie du poste, aucune ligne de projet'])),
-  ...Object.fromEntries(['access.enableTeam', 'access.disableTeam', 'access.createAccount', 'access.updateAccount', 'access.createRole', 'access.updateRole', 'access.deleteRole', 'access.assign', 'access.unassign', 'access.shareProject', 'access.transferProjectOwner'].map((m) => [m, 'comptes et droits : n’existent qu’en équipe, où le garde est inactif (F3 : l’équipe ne donne ni ne reprend ni ne rend)'])),
-  ...Object.fromEntries(['recordingShares.setAuthorization', 'recordingShares.requestGrant', 'recordingShares.decideGrant', 'recordingShares.publish', 'recordingShares.stop', 'recordingShares.stopAsManager', 'recordingShares.purge', 'recordingShares.purgeAsManager', 'recordingShares.setAutoRetention', 'recordingShares.publishProposals'].map((m) => [m, 'partage d’enregistrements : fonction d’équipe, où le garde est inactif'])),
   ...Object.fromEntries(['ui.setPreferences', 'ui.resetPreferences', 'ui.adoptTemplate', 'ui.publishTeamTemplate', 'ui.retireTeamTemplate'].map((m) => [m, 'préférences d’affichage, aucune ligne de projet'])),
 };
 
@@ -162,11 +159,133 @@ EXCEPTIONS['portfolio.archiveCriterion'] = 'critère de priorité du portefeuill
 MODULE_DIR.mailsend = 'src/backend/modules/mailsend';
 BY_SERVICE.mailsend = ['mailsend.setProjectPhrase'];
 EXCEPTIONS['mailsend.setWorkspacePhrase'] = 'phrase d’envoi du compte rendu de l’espace (réglage de l’espace), pas une ligne de projet';
+// Lot atomique de l'écran (DATA-01, D-314) : ouvre, valide ou annule une transaction ; chaque appel du lot passe par son propre garde.
+for (const m of ['batch.begin', 'batch.commit', 'batch.abort']) EXCEPTIONS[m] = 'lot atomique de l’écran : aucune ligne écrite par lui-même, chaque appel du lot est gardé';
 
 // BAO-21 (ajout seul, étape 3, D-274) : circuit de visa d'un document — chaque écriture passe par `assertWritable` dans le service
 // (`docreviews/service.ts`, `writable`, balayage statique).
 MODULE_DIR.docReview = 'src/backend/modules/docreviews';
 BY_SERVICE.docReview = ['docReview.open', 'docReview.giveVisa', 'docReview.changeVisa', 'docReview.inscribeVisa', 'docReview.close', 'docReview.withdraw'];
+
+/**
+ * Méthodes d'écriture sans effet sur une ligne de projet transmise : jusqu'à D-313 (retrait du travail en équipe), elles étaient
+ * classées « no-replicated-effect » par la liste des champs saisis de la synchronisation (`sync/recovery-fields.ts`, retirée) ;
+ * la liste en est figée ici pour que l'inventaire reste fermé (une méthode nouvelle non classée fait toujours échouer l'essai).
+ */
+const NO_PROJECT_EFFECT: ReadonlySet<string> = new Set([
+  'meetings.savePrivateNotes',
+  'meetings.restoreAttachmentFile',
+  'meetings.setMinutesMode',
+  'meetings.setSpokenMark',
+  'meetings.logSession',
+  'extensions.grant',
+  'extensions.revoke',
+  'extensions.stop',
+  'connectors.create',
+  'connectors.update',
+  'connectors.archive',
+  'connectors.setSecret',
+  'connectors.clearSecret',
+  'connectors.testRemote',
+  'connectors.setPolicy',
+  'connectors.rekeyLinks',
+  'connectors.mailSetSecret',
+  'connectors.m365Create',
+  'connectors.m365Archive',
+  'connectors.m365Connect',
+  'connectors.m365Disconnect',
+  'connectors.m365Test',
+  'connectors.m365Agenda',
+  'connectors.m365InvitePreview',
+  'connectors.m365MailPreview',
+  'providers.create',
+  'providers.update',
+  'providers.archive',
+  'providers.setKey',
+  'providers.clearKey',
+  'providers.test',
+  'providers.enable',
+  'providers.disable',
+  'providers.transcribe',
+  'providers.ask',
+  'providers.deleteAnswer',
+  'recordings.setNotice',
+  'recordings.setRetention',
+  'recordings.setAutoRetention',
+  'recordings.applyRetention',
+  'recordings.recordConsent',
+  'recordings.importAudio',
+  'recordings.importTranscript',
+  'recordings.transcribe',
+  'recordings.cancelTranscription',
+  'recordings.setMeasure',
+  'recordings.redeemSendConsent',
+  'recordings.correctTranscript',
+  'recordings.startCapture',
+  'recordings.appendCapture',
+  'recordings.pauseCapture',
+  'recordings.resumeCapture',
+  'recordings.stopCapture',
+  'recordings.abortCapture',
+  'recordings.testMicrophone',
+  'recordings.recoverCapture',
+  'ui.setStationPreferences',
+  'projectfile.build',
+  'projectfile.inspect',
+  'projectfile.list',
+  'projectfile.deposit',
+  'projectfile.relays',
+  'projectfile.take',
+  'projectfile.givePreview',
+  'projectfile.give',
+  'projectfile.handBack',
+  'projectfile.reclaim',
+  'projectfile.extend',
+  'projectfile.confirmLentWrite',
+  'projectfile.endNotices',
+  'projectfile.dismissEndNotice',
+  'projectfile.signer',
+  'projectfile.createSigner',
+  'projectfile.signers',
+  'projectfile.recognize',
+  'projectfile.retire',
+  'projectfile.refreshOwn',
+  'projectfile.apply',
+  'boardmodel.save',
+  'boardmodel.archive',
+  'boardmodel.restore',
+  'people.add',
+  'people.rename',
+  'people.setAccount',
+  'people.remove',
+  'people.merge',
+  'people.unmerge',
+  'people.markDistinct',
+  'people.unmarkDistinct',
+  'assistantSettings.setDataClasses',
+  'assistantSettings.acceptDataClasses',
+  'assistantFill.formulaPreview',
+  'assistantFill.formula',
+  'assistantFill.formulaRuns',
+  'assistantFill.fill',
+  'assistantFill.undo',
+  'survey.responses',
+  'survey.castBallot',
+  'survey.exportResponses',
+  'survey.exportForm',
+  'survey.checkUrn',
+  'timesheets.set',
+  'timesheets.setFor',
+  'timesheets.setRemaining',
+  'timesheets.erasePerson',
+  'timesheets.setReviewSettings',
+  'timesheets.approve',
+  'timesheets.unapprove',
+  'timesheets.refuse',
+  'resources.setRate',
+  'resources.assign',
+  'activity.markSeen',
+]);
 
 const RULES = buildRules(API_MODULE_PARAMS);
 function writeMethods(): string[] {
@@ -176,8 +295,7 @@ function writeMethods(): string[] {
       const rule = RULES.get(method);
       if (!rule || rule.nature === 'read') continue;
       if (matchesMethodPattern(method, STATION_METHOD_PATTERNS)) continue;
-      const rf = (RECOVERY_FIELDS as Record<string, { kind: string } | undefined>)[method];
-      if (rf?.kind === 'no-replicated-effect') continue;
+      if (NO_PROJECT_EFFECT.has(method)) continue;
       out.push(method);
     }
   }

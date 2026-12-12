@@ -6,8 +6,7 @@
  * 2. nom entre apostrophes, ou suivi d'une apostrophe (« ’s » compris) ;
  * 3. nom suivi d'un trait d'union ; un nombre collé à un trait d'union reste ;
  * 4. clé d'un objet qui porte un nom relevé : remplacée par `deep`, deux clés gardées (suffixe) ;
- * 5. nom de plusieurs mots : toutes casses, tous blancs entre les mots, apostrophe U+02BC d'une élision ; une autre casse du
- *    nom d'un compte reçoit le numéro de ce compte ;
+ * 5. nom de plusieurs mots : toutes casses, tous blancs entre les mots, apostrophe U+02BC d'une élision ;
  * 6. segment d'un identifiant technique (constat écrit) ;
  * 7. date aaaa_mm_jj ; 8. nom de l'exportateur protégé dans ses autres écritures ; 9. espace gardée entre deux portées qui
  *    se chevauchent ; coût borné sur un long texte.
@@ -108,30 +107,6 @@ describe('cinquième passage — élision après un échappement, apostrophes, t
     expect(a.text('Octave\\\\nLemarchand2')).toBe('Octave\\\\nLemarchand2');
   });
 
-  it('5 — une autre casse du nom d’un compte reçoit le numéro de ce compte (texte, champ « personne », titre)', async () => {
-    await sp.app.call('access.createAccount', { name: 'Jean DUPONT' });
-    await sp.app.call('access.createAccount', { name: 'Dupuis' });
-    const { items, sections } = parties([
-      { title: 'Jean Dupont', fields: { personne: 'Jean Dupont' } },
-      { title: 'Riverain du lot 4', fields: { personne: 'jean dupont' } },
-      { title: 'DUPUIS', fields: { personne: 'DUPUIS' } },
-    ]);
-    const a = anonymizerOver(sp.app, [], sections);
-    const compte = a.text('Jean DUPONT');
-    expect(compte).toMatch(PSEUDONYM);
-    for (const written of ['Jean Dupont', 'jean dupont', 'JEAN DUPONT', 'Jean  dupont']) expect(a.text(written), written).toBe(compte);
-    const out = items.map((i) => a.deep(i));
-    expect(out[0]!.title).toBe(compte);
-    expect(out[0]!.fields.personne).toBe(compte);
-    expect(out[1]!.fields.personne).toBe(compte);
-    // Nom d'un seul mot : l'autre casse écrite dans une position de personne reçoit le numéro du compte, sous cette écriture exacte.
-    const dupuis = a.text('Dupuis');
-    expect(dupuis).toMatch(PSEUDONYM);
-    expect(out[2]!.title).toBe(dupuis);
-    expect(a.text('Voir DUPUIS demain.')).toBe(`Voir ${dupuis} demain.`);
-    expect(a.text('Voir dupuis demain.')).toBe('Voir dupuis demain.');
-  });
-
   it('6 — constat écrit : un titre égal à un segment d’un identifiant technique y est remplacé (clé et valeur)', () => {
     const { sections } = parties([{ title: 'people' }]);
     const a = anonymizerOver(sp.app, [], sections);
@@ -198,14 +173,11 @@ describe('cinquième passage — élision après un échappement, apostrophes, t
   });
 });
 
-describe('cinquième passage — le compte exportateur garde son nom dans ses autres écritures', () => {
+describe('cinquième passage — le profil exportateur garde son nom dans ses autres écritures', () => {
   let sp: Space;
   beforeAll(async () => {
     sp = await openSpace();
-    const noemie = await sp.app.call('access.createAccount', { name: 'Noémie Durand' });
-    const admin = (await sp.app.call('access.roles')).find((r) => r.fromPreset === 'administrateur')!;
-    await sp.app.call('access.assign', { accountId: noemie.id, roleId: admin.id, scope: { kind: 'workspace' } });
-    await sp.app.call('access.selectAccount', { accountId: noemie.id });
+    await sp.app.call('profile.update', { name: 'Noémie Durand' });
   }, 120_000);
   afterAll(() => sp?.env.cleanup());
 

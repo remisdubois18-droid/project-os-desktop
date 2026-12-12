@@ -860,14 +860,8 @@ export class ScheduleRunner {
   /* ---------------------------------------------------------------- contexte */
 
   private async accountId(): Promise<string | null> {
-    try {
-      const status = await this.ctx.app.call('access.status');
-      return status.team ? (status.currentAccount?.id ?? null) : this.ctx.app.profile().id;
-    } catch (e) {
-      // Module des droits absent (processus sans lui) : mode individuel, profil du poste.
-      if (PosError.is(e) && e.code === 'NOT_FOUND') return this.ctx.app.profile().id;
-      throw e;
-    }
+    // V1 sans comptes (D-312) : profil du poste.
+    return this.ctx.app.profile().id;
   }
 
   private async vaultState(): Promise<ScheduleVault> {
@@ -933,7 +927,6 @@ export class ScheduleRunner {
     const ev = await this.evaluate();
     const { entry } = ev;
     let status = ev.status;
-    if (status === 'ready' && entry && !(await this.allowedForView(entry))) status = 'not-allowed';
     const now = this.now();
     const synced = entry ? detectSyncedFolder(entry.destination) : null;
     const alternative = entry && synced ? suggestLocalAlternative(entry.destination, { name: 'Sauvegardes' }) : null;
@@ -956,17 +949,6 @@ export class ScheduleRunner {
       synced: synced ? { service: synced.service, root: synced.root } : null,
       localAlternative: alternative,
     };
-  }
-
-  /** Droit lu sans retracer de refus au journal : seul le mode équipe en a besoin ; le refus est mémorisé comme au passage. */
-  private async allowedForView(entry: ScheduleEntry): Promise<boolean> {
-    try {
-      const team = (await this.ctx.app.call('access.status')).team;
-      return team ? await this.allowed(entry) : true;
-    } catch (e) {
-      if (PosError.is(e) && e.code === 'NOT_FOUND') return true;
-      throw e;
-    }
   }
 
   /**
@@ -1080,6 +1062,8 @@ export class ScheduleRunner {
   /** Appelé par le minuteur : un passage si une sauvegarde est due ; jamais d'erreur ni de bruit quand rien n'est dû. */
   async tick(): Promise<'ran' | 'idle'> {
     if (!this.ctx.app.currentSession || this.ctx.app.currentSession.isClosed) return 'idle';
+    // Lot atomique ouvert (D-314) : la copie de la base (VACUUM INTO) ne peut pas se faire dans une transaction ; au passage suivant.
+    if (this.ctx.app.currentSession.inBatch) return 'idle';
     const ev = await this.evaluate();
     if (ev.status !== 'ready' || !ev.entry) return 'idle';
     if (!isDue(ev.entry, this.now()).due) return 'idle';
@@ -1134,6 +1118,9 @@ export class ScheduleRunner {
         password = null;
       }
       const fail = (failure: { kind: ScheduleFailureKind; message: string }) => {
+        // Geste de l'écran en cours (lot atomique, D-314) : l'échec n'est pas inscrit dans le lot (il serait annulé avec lui) ;
+        // le passage est retenté au suivant.
+        if (s.inBatch) throw new PosError('CONFLICT', 'Une opération en plusieurs étapes est en cours : la sauvegarde sera retentée.');
         const end = this.now().toISOString();
         let next: ScheduleEntry | null;
         try {

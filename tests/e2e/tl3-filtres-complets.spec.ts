@@ -8,7 +8,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
-import { isoToday, launch, sandbox, sansCodeSurCePoste, shot, type Sandbox } from './app';
+import { isoToday, launch, sandbox, shot, type Sandbox } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
 import { ongletProjet } from './helpers/onglets-projet';
 
@@ -215,50 +215,6 @@ test('filtres complets : mots, échéances, mes cartes, terminées ; gardé d’
   await expect(next.page.locator('.kanban-card')).toHaveCount(5);
   await expect(banner(next.page)).toHaveCount(0);
   await next.app.close();
-});
-
-test('filtre : posé sous un compte, jamais rendu sous un autre (dès le premier rendu)', async () => {
-  test.setTimeout(240_000);
-  const s = sandbox();
-  const { app, page } = await start(s);
-  const projectId = await createBoard(page, 'Alpha', [{ title: 'Texte confidentiel' }, { title: 'Autre carte' }]);
-  await ongletProjet(page, 'Kanban', { exact: true });
-  await expect(page.locator('.kanban-card')).toHaveCount(2);
-  const owner = await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true });
-  await sansCodeSurCePoste(page);
-  const lou = await api<{ id: string }>(page, 'access.createAccount', { name: 'Lou' });
-  const lecture = await api<{ id: string }>(page, 'access.createRole', {
-    name: 'Lecture des projets et des éléments',
-    permissions: [
-      { grant: { kind: 'group', group: 'projects', nature: 'read' }, scope: { kind: 'workspace' } },
-      { grant: { kind: 'group', group: 'items', nature: 'read' }, scope: { kind: 'workspace' } },
-    ],
-  });
-  await api(page, 'access.assign', { accountId: lou.id, roleId: lecture.id, scope: { kind: 'project', projectId } });
-  // Le passage en équipe change la clé du compte : l'écran revient à la première rubrique du projet.
-  await ongletProjet(page, 'Kanban', { exact: true });
-  await expect(page.locator('.kanban-card')).toHaveCount(2);
-
-  await withFilter(page, async (dlg) => dlg.locator('#kanban-filter-text').fill('confidentiel'));
-  await expect.poll(() => shown(page)).toEqual(['C-1']);
-
-  // Changement de compte depuis « Mon travail », retour dans le même projet : filtre vide.
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Mon travail', exact: true }).click();
-  await api(page, 'access.selectAccount', { accountId: lou.id });
-  await expect(page.getByTestId('current-account')).toContainText('Lou');
-  await page.locator('.sidebar-sub').getByRole('button', { name: 'Alpha' }).click();
-  await ongletProjet(page, 'Kanban', { exact: true });
-  await expect(page.locator('.kanban-card')).toHaveCount(2);
-  await expect(banner(page)).toHaveCount(0);
-
-  // Et le compte de départ ne retrouve pas non plus le texte de l’autre session.
-  await api(page, 'access.selectAccount', { accountId: owner.currentAccount.id });
-  await expect(page.getByTestId('current-account')).toContainText('Camille');
-  await page.locator('.sidebar-sub').getByRole('button', { name: 'Alpha' }).click();
-  await ongletProjet(page, 'Kanban', { exact: true });
-  await expect(page.locator('.kanban-card')).toHaveCount(2);
-  await expect(banner(page)).toHaveCount(0);
-  await app.close();
 });
 
 // ---------------------------------------------------------------------------------------------- Étape 3 : les trois autres vues

@@ -8,7 +8,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
-import { launch, sandbox, sansCodeSurCePoste } from './app';
+import { launch, sandbox } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
 import { ongletProjet } from './helpers/onglets-projet';
 
@@ -48,85 +48,6 @@ async function setup(name: string) {
   const items = await api<{ id: string; title: string; rank?: string }[]>(page, 'items.list', { projectId });
   return { app, page, projectId, columnId: col.id, items };
 }
-const sortParams = (projectId: string, columnId: string, items: { id: string }[]) => ({ projectId, viewKey: 'kanban', columnId, criterion: 'title', cards: items.map((c, i) => ({ itemId: c.id, rank: `W${i}` })) });
-const sortEvents = async (page: Page, projectId: string) => (await api<{ action: string }[]>(page, 'history.list', { projectId, limit: 500 })).filter((e) => e.action === 'board.columnSorted' || e.action === 'reordered').length;
-
-test('lecture limitée : repli sans colonne ni entrée ; board.sortColumn refusé en entier (phrase sans titre ni nombre), rien d’écrit, rien au Journal', async () => {
-  test.setTimeout(300_000);
-  const { app, page, projectId, columnId, items } = await setup('Lecture limitée');
-  const owner = (await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true })).currentAccount;
-  await sansCodeSurCePoste(page);
-  const lou = await api<{ id: string }>(page, 'access.createAccount', { name: 'Lou' });
-  const role = await api<{ id: string }>(page, 'access.createRole', {
-    name: 'Lecture d’une carte',
-    permissions: [
-      { grant: { kind: 'group', group: 'projects', nature: 'read' }, scope: { kind: 'workspace' } },
-      { grant: { kind: 'capability', method: 'items.list' }, scope: { kind: 'workspace' } },
-      { grant: { kind: 'capability', method: 'items.get' }, scope: { kind: 'workspace' } },
-    ],
-  });
-  await api(page, 'access.assign', { accountId: lou.id, roleId: role.id, scope: { kind: 'project', projectId } });
-  const before = await sortEvents(page, projectId);
-  await api(page, 'access.selectAccount', { accountId: lou.id });
-  await page.locator('.sidebar-sub').getByRole('button', { name: 'Lecture limitée' }).click();
-  await ongletProjet(page, 'Kanban', { exact: true });
-  await expect(page.getByTestId('kanban-filter-open')).toBeVisible();
-  // Aucune colonne ni entrée de colonne : tri, copie, déplacement, insertion, repli.
-  await expect(page.getByTestId('kanban-col-menu')).toHaveCount(0);
-  await expect(page.locator('.kanban-col .kanban-col-header [data-testid^="kanban-col-menu"]')).toHaveCount(0);
-  const menu = page.getByTestId('kanban-board-menu');
-  if ((await menu.count()) > 0) {
-    await menu.click();
-    for (const name of [/Tout replier/, /Tout déplier/]) await expect(page.getByRole('menuitem', { name })).toHaveCount(0);
-    await page.keyboard.press('Escape');
-  }
-  const rights = await api<{ capabilities: { method: string; decision: string }[] }>(page, 'access.myPermissions', { projectId });
-  expect(['granted', 'always']).not.toContain(rights.capabilities.find((c) => c.method === 'board.sortColumn')?.decision);
-  // Appel direct : refusé en entier, phrase unique, sans titre ni nombre ni nom de colonne.
-  const refused = await raw(page, 'board.sortColumn', sortParams(projectId, columnId, items));
-  expect(refused.ok).toBe(false);
-  expect(refused.error!.code).toBe('FORBIDDEN');
-  expect(refused.error!.message).not.toMatch(/secret|Zèbre|Abeille|Mouton|\b3\b/);
-  // La copie d'une colonne appelée directement est refusée de la même façon (phrase sans nom de colonne, ni titre, ni nombre).
-  const copyRefused = await raw(page, 'board.copyColumn', { projectId, viewKey: 'kanban', sourceId: columnId, label: 'Copie secrète', rank: '00000009V' });
-  expect(copyRefused.ok).toBe(false);
-  expect(copyRefused.error!.code).toBe('FORBIDDEN');
-  expect(copyRefused.error!.message).not.toMatch(/secret|Zèbre|Abeille|Mouton|\b3\b/);
-  await api(page, 'access.selectAccount', { accountId: owner.id });
-  expect(await sortEvents(page, projectId)).toBe(before);
-  expect((await api<{ action: string }[]>(page, 'history.list', { projectId, limit: 500 })).filter((e) => e.action === 'board.columnCopied')).toHaveLength(0);
-  expect((await api<{ columns: unknown[] }>(page, 'board.get', { projectId, viewKey: 'kanban' })).columns).toHaveLength(2);
-  await app.close();
-});
-
-test('écriture limitée à un objet : une carte non écrivable dans la liste fait refuser tout le tri, phrase dite, rien d’écrit', async () => {
-  test.setTimeout(300_000);
-  const { app, page, projectId, columnId, items } = await setup('Écriture limitée');
-  const owner = (await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true })).currentAccount;
-  await sansCodeSurCePoste(page);
-  const lou = await api<{ id: string }>(page, 'access.createAccount', { name: 'Lou' });
-  const role = await api<{ id: string }>(page, 'access.createRole', {
-    name: 'Écrit une carte',
-    permissions: [
-      { grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'workspace' } },
-      // Il peut trier (droit sur le projet) mais ne peut déplacer que la première carte : les autres refusent tout le tri, au service.
-      { grant: { kind: 'capability', method: 'board.sortColumn' }, scope: { kind: 'workspace' } },
-      { grant: { kind: 'capability', method: 'items.reorder' }, scope: { kind: 'object', objectId: items[0]!.id } },
-    ],
-  });
-  await api(page, 'access.assign', { accountId: lou.id, roleId: role.id, scope: { kind: 'project', projectId } });
-  const ranksBefore = JSON.stringify((await api<{ id: string; rank?: string }[]>(page, 'items.list', { projectId })).map((i) => [i.id, i.rank]));
-  const before = await sortEvents(page, projectId);
-  await api(page, 'access.selectAccount', { accountId: lou.id });
-  const refused = await raw(page, 'board.sortColumn', sortParams(projectId, columnId, items));
-  expect(refused.ok).toBe(false);
-  expect(refused.error!.code).toBe('FORBIDDEN');
-  expect(refused.error!.message).toBe('Vous ne pouvez pas modifier toutes les cartes de la colonne : rien n’a été trié.');
-  await api(page, 'access.selectAccount', { accountId: owner.id });
-  expect(await sortEvents(page, projectId)).toBe(before);
-  expect(JSON.stringify((await api<{ id: string; rank?: string }[]>(page, 'items.list', { projectId })).map((i) => [i.id, i.rank]))).toBe(ranksBefore);
-  await app.close();
-});
 
 test('projet clos : le menu de la colonne ne propose plus que « Replier la colonne » ; aucun tri', async () => {
   test.setTimeout(300_000);

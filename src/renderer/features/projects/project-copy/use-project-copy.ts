@@ -1,12 +1,12 @@
 /**
  * État de la fenêtre « Dupliquer un projet… » (BAO-18, étape B) : la source choisie, lue **sans trace** (`callIfAllowed` : jamais un appel « pour voir »,
- * un refus serait inscrit au Journal d'un compte limité), puis la suite de `project-copy-run.ts` **épinglée au compte** du statut lu au clic (`callFor`,
- * D-116 : un changement de compte pendant la duplication refuse l'appel suivant sans rien écrire). Démonté avec la fenêtre (tout repart à zéro).
+ * un refus serait inscrit au Journal d'un compte limité), puis la suite de `project-copy-run.ts` dans un lot de l'écran (DATA-01, D-314) : la copie
+ * s'enregistre en entier ou pas du tout. Démonté avec la fenêtre (tout repart à zéro).
  */
 import { useRef, useState } from 'react';
 import type { ProjectDetail, ProjectSummary } from '../../../../core/contracts/entities';
 import { copyableTypes, isLentToHere, sourceRefusal, SOURCE_UNREAD, type DateChoice } from '../../../../core/domain/project-copy';
-import { accountOfStatus, call, callFor } from '../../../api/client';
+import { call, withBatch, type Atomic } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
 import { callIfAllowed } from '../../../components/permissions';
 import { performProjectCopy, type CopyCall, type ProjectCopyProgress, type ProjectCopyResult } from './project-copy-run';
@@ -34,9 +34,8 @@ export function useCopySource(projectId: string | null): SourceView {
     if (!detail) return { ready: true, detail: null, refusal: SOURCE_UNREAD };
     const def = detail.method.definition;
     const p = detail.project;
-    // Prêt à ce poste : relais lus seulement hors équipe (un espace d'équipe n'a pas de prêt), et seulement si le droit est acquis (sans trace).
-    const team = (await call('access.status')).team === true;
-    const relays = team ? null : await callIfAllowed('projectfile.relays', {});
+    // Prêt à ce poste : relais lus seulement si le droit est acquis (sans trace).
+    const relays = await callIfAllowed('projectfile.relays', {});
     const lentHere = relays !== null && isLentToHere(relays, p.id);
     const refusal = sourceRefusal({ copy: p.copy, handedBack: p.handedBack, deletedAt: p.deletedAt, methodKey: p.methodKey, methodStatus: detail.method.status, methodVersion: p.methodVersion, phases: def.phases.length, types: def.objectTypes, lentHere });
     return { ready: true, detail, refusal };
@@ -76,9 +75,8 @@ export function useProjectCopyRun(): ProjectCopyRun {
       setRefusal(null);
       setPhase('running');
       try {
-        const account = accountOfStatus(await call('access.status'));
-        const pinned: CopyCall = (method, params) => (callFor as (a: unknown, m: string, p?: unknown) => Promise<unknown>)(account, method, params);
-        const out = await performProjectCopy(pinned, { ...args, shouldStop: () => stopping.current, onProgress: setProgress });
+        const pinned: CopyCall = (method, params) => (call as (m: string, p?: unknown) => Promise<unknown>)(method, params);
+        const out = await performProjectCopy(pinned, { ...args, shouldStop: () => stopping.current, onProgress: setProgress }, withBatch as unknown as Atomic<CopyCall>);
         if (out.refusal !== null) {
           setRefusal(out.refusal);
           setPhase('form');

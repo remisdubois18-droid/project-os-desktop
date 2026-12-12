@@ -59,7 +59,6 @@ import { checksumOf, sha256, sha256File } from '../../util/hash';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 import { audioPurgePending, retryAudioPurges } from './purge';
-import { enqueueConsentWithdrawn } from './shares';
 import type { TranscriptionSegment } from '../../../core/providers/catalog';
 
 export const RECORDING_ENTITY = 'recording';
@@ -1271,8 +1270,6 @@ export class RecordingService {
         this.s.actor.name,
       );
       const verb = p.decision === 'granted' ? 'accordé' : p.decision === 'refused' ? 'refusé' : 'retiré (l’audio déjà importé est conservé ; sa suppression suit la règle de conservation)';
-      // « Refusé » après un accord en vigueur lève l'accord comme « retiré » (AUD-7.9) : les partages actifs sont marqués aussi.
-      if (p.decision !== 'granted') enqueueConsentWithdrawn(this.s, m.id);
       this.record(m.projectId, RECORDING_CONSENT_ENTITY, id, `recording_${p.decision}`, `Enregistrement de la réunion « ${m.title} » ${verb}${p.participantsInformed ? ' — participants informés' : ''}`, { meetingId: m.id });
     });
     if (p.decision !== 'granted') await this.endCapturesOf(m.id, p.decision);
@@ -1488,10 +1485,6 @@ export class RecordingService {
     if (preview.fingerprint !== p.fingerprint) throw new PosError('CONFLICT', 'L’audio ou le réglage du moteur a changé depuis l’aperçu : rien n’a été envoyé. Revoyez l’aperçu.');
     this.requireRecordingConsent(r.meeting_id);
     if (p.consent !== true) throw new PosError('VALIDATION', 'L’accord explicite pour cet envoi est obligatoire.');
-    // Son non gardé (RD-4d) : refusé avant l'envoi si le son de cet enregistrement est partagé avec l'équipe.
-    if (p.dropAudio && this.s.db.get("SELECT 1 FROM recording_shares WHERE recording_id = ? AND kind = 'audio' AND state = 'active' LIMIT 1", r.id)) {
-      throw new PosError('VALIDATION', 'Le son de cet enregistrement est partagé avec l’équipe : arrêtez d’abord ce partage pour ne pas garder le son. Rien n’a été envoyé.');
-    }
     // Moteur embarqué (R-34) : l'audio décodé par l'écran (WAV 16 kHz mono, borné) est écrit dans le dossier des
     // enregistrements le temps de la transcription, puis effacé ; pour un moteur externe il est refusé.
     const embedded = preview.config.embedded;
@@ -1640,11 +1633,6 @@ export class RecordingService {
     } else if (p.dropAudio) {
       const at = this.s.now();
       const dropped = this.s.tx(() => {
-        // Partage du son publié pendant la transcription : le son est gardé (relu dans la transaction de la suppression).
-        if (this.s.db.get("SELECT 1 FROM recording_shares WHERE recording_id = ? AND kind = 'audio' AND state = 'active' LIMIT 1", r.id)) {
-          this.record(r.project_id, RECORDING_ENTITY, r.id, 'audio_kept', 'Son gardé : il a été partagé avec l’équipe pendant la transcription', { meetingId: r.meeting_id });
-          return false;
-        }
         this.s.db.run('INSERT INTO recording_audio_purges (recording_id, run_id, requested_at) VALUES (?, NULL, ?) ON CONFLICT (recording_id) DO NOTHING', r.id, at);
         this.s.db.run('UPDATE recordings SET audio_deleted_at = ?, audio_deleted_by = ? WHERE id = ? AND audio_deleted_at IS NULL', at, this.s.actor.name, r.id);
         this.record(r.project_id, RECORDING_ENTITY, r.id, 'audio_dropped', 'Son supprimé après la transcription (choix de la personne)', { meetingId: r.meeting_id });
@@ -2016,11 +2004,8 @@ export class RecordingService {
     if (previous.length && p.confirmRepeat !== true) {
       throw new PosError('VALIDATION', `Des actions ont déjà été extraites de cette version de la transcription (${previous.map((x) => `${x.at.slice(0, 16).replace('T', ' ')} par ${x.by}, ${plural(x.proposals, 'proposition', 'propositions')}`).join(' ; ')}) : confirmez pour recommencer (risque de doublons).`);
     }
-    // Mode équipe (EC-54) : cet appel n'est pas capté — les propositions n'y sont pas créées mais présentées
-    // (brouillons propres au poste), puis publiées par l'appel capté `recordingShares.publishProposals`.
-    // Mode individuel : propositions créées tout de suite, comme avant.
-    const team = (await this.call('access.status', undefined)).team;
-    const result = await this.call('providers.run', { ...this.extractionInput(t, p), fingerprint: p.fingerprint, recordingGuard: { transcriptId: t.id, consentId: consentAtStart.id, defer: team } });
+    // Propositions créées tout de suite (V1 sans équipe, D-312).
+    const result = await this.call('providers.run', { ...this.extractionInput(t, p), fingerprint: p.fingerprint, recordingGuard: { transcriptId: t.id, consentId: consentAtStart.id, defer: false } });
     if (result.run.outcome === 'proposed' || result.run.outcome === 'drafted') {
       const drafted = result.run.outcome === 'drafted';
       this.s.tx(() => {
@@ -2055,7 +2040,6 @@ export class RecordingService {
 
 /** Cible d'accès d'un appel `recordings.*` sur les tables du module (D2-2) : enregistrement, transcription, réunion. */
 export function resolveRecordingsAccessTarget(call: { method: string; params: unknown }, session: WorkspaceSession): { projectId: string | null; objectId?: string } | undefined {
-  if (call.method.startsWith('recordingShares.')) return resolveRecordingSharesAccessTarget(call.params, session);
   if (!call.method.startsWith('recordings.') || typeof call.params !== 'object' || call.params === null) return undefined;
   const p = call.params as Record<string, unknown>;
   const str = (k: string) => (typeof p[k] === 'string' && p[k] !== '' ? (p[k] as string) : undefined);
@@ -2088,30 +2072,6 @@ export function resolveRecordingsAccessTarget(call: { method: string; params: un
   return projectId ? { projectId } : undefined;
 }
 
-/**
- * Cible d'accès des méthodes `recordingShares.*` (docs/CONTRACTS.md §9.4 point 5, MC31-K14C-9) : seuls les paramètres
- * des règles `moduleEntity` du catalogue arrivent ici (`resolveCallTarget`) : `shareId` → projet de la ligne répliquée
- * (présente sur tous les postes) ; `recordingId` → projet de l'enregistrement (`preview`). Les branches `grantId` et
- * `projectId` sont retirées (MC32-M-8) : `decideGrant` est une méthode d'administration de l'espace, `publish` et
- * `requestGrant` suivent la règle `project()` (projet donné, l'appartenance de l'enregistrement est vérifiée par le
- * gestionnaire à l'origine, MC31-K14C-8). Sinon : aucune cible propre, règle du catalogue.
- */
-export function resolveRecordingSharesAccessTarget(params: unknown, session: WorkspaceSession): { projectId: string | null } | undefined {
-  if (typeof params !== 'object' || params === null) return undefined;
-  const p = params as Record<string, unknown>;
-  const str = (k: string) => (typeof p[k] === 'string' && p[k] !== '' ? (p[k] as string) : undefined);
-  const shareId = str('shareId');
-  if (shareId) {
-    const s = session.db.get<{ project_id: string }>('SELECT project_id FROM recording_shares WHERE id = ?', shareId);
-    return s ? { projectId: s.project_id } : undefined;
-  }
-  const recordingId = str('recordingId');
-  if (recordingId) {
-    const r = session.db.get<{ project_id: string }>('SELECT project_id FROM recordings WHERE id = ?', recordingId);
-    return r ? { projectId: r.project_id } : undefined;
-  }
-  return undefined;
-}
 import { activeTranscriptionRun, cancelTranscriptionRun, readTranscriptionRun } from '../../util/transcription-run';
 import type { PartialTranscriptKept, TranscriptionMeasure, TranscriptionMeasures, TranscriptionProgress } from '../../../core/contracts/api/recordings';
 import { LOCAL_STT_PASSAGES_SUFFIX, partialUntilLabel } from '../../../core/contracts/api/recordings';

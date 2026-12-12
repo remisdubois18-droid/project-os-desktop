@@ -86,15 +86,15 @@ sources locales vérifiées. Les six fichiers préparés sont livrés dans
 Depuis le 2026-10-14, `npm run build` les prépare à chaque construction et le contrôle
 du paquet les exige.
 
-Exécution (revue du 2026-10-14, zone 4) : la conversion tourne dans un processus séparé,
-lancé par l'exécutable de l'application en mode Node (`ELECTRON_RUN_AS_NODE=1`).
-**Le fusible Electron `RunAsNode` doit donc rester actif** tant que ce processus existe :
-le couper (`@electron/fuses`) casserait l'export XLSB, ce que les essais
-`documents-xlsb` (unitaires et e2e) font apparaître. Le processus est confiné par le
-modèle de permissions de Node (`--permission`, lecture et écriture limitées à son dossier
-de travail ; ni processus enfant, ni thread, ni module natif). Le réseau n'est pas
-couvert par ce modèle, et aucun bac à sable du système (bwrap, AppContainer) n'est
-appliqué : limite consignée.
+Exécution (revue du 2026-10-14, zone 4 ; reprise le 2026-12-11, audit SEC-02) : la conversion
+tourne dans un processus séparé lancé par `utilityProcess` d'Electron
+(`src/main/node-process-host.ts`, amorce `src/main/node-entry.ts`), sans recours à
+`ELECTRON_RUN_AS_NODE` : le fusible `RunAsNode` est **coupé**. Confinement : dossier de
+travail privé, environnement fixé, délai de 30 s et sorties bornées. Le modèle de
+permissions de Node (`--permission`) n'est appliqué que sous Node (essais) : un processus
+utilitaire d'Electron reçoit ces options mais ne les applique pas (essai du 2026-12-11 sur
+Electron 44.10.2, `docs/securite/SEC02_FUSIBLES.md`). Aucun bac à sable du système (bwrap,
+AppContainer) n'est appliqué : limite consignée.
 
 Apache-2.0 permet l'intégration commerciale propriétaire sous réserve de conserver
 le texte de licence, les notices pertinentes et les indications de modifications
@@ -112,6 +112,7 @@ et de transcription conservent leurs ressources et notices propres décrites ci-
 | Composant | Version | Licence | Rôle | Revue |
 |---|---|---|---|---|
 | Electron (Chromium + Node) | 44.10.2 | MIT (+ licences Chromium fournies dans `LICENSES.chromium.html`) | Shell desktop — épinglé exactement (politique « versions fixées exactement ») ; montée 44.4.5 → 44.7.0 pour les backports de correctifs amont (SEC-H-4, décision propriétaire actée) ; 44.7.0 → 44.10.2 (même majeure) le 2026-11-04 pour GHSA-jr5w-w6x2-84p9 (certificats intermédiaires eMudhra, faille haute), chantier MAJ-DEPENDANCES-SECURITE (D-144) | 2026-11-04 |
+| Dictionnaires Hunspell du correcteur (`fr-FR-3-0.bdic`, `en-US-10-1.bdic`, archive `hunspell_dictionaries.zip` d'Electron v44.10.2) | Electron 44.10.2 | fr-FR : MPL-2.0 (Dicollecte/Grammalecte) ; en-US : licence SCOWL (permissive) ; textes de l'archive livrés (`LICENSES-hunspell_dictionaries.txt`) | **Données distribuées** dans `resources/dictionaries` (SEC-03, audit du 2026-12-11) : le correcteur ne télécharge plus rien chez Google ; fichiers non modifiés, empreintes dans `resources/dictionaries/NOTICE.txt` ; copyleft MPL limité aux fichiers eux-mêmes | 2026-12-11 |
 | React, React DOM, scheduler | 19.3 / 0.28 | MIT | Interface | 2026-09-26 |
 | zod | 4.6.7 | MIT | Validation des contrats ; 4.6.5 → 4.6.7 le 2026-11-04 (GHSA-mrhx-c7xc-m3w5, mémoire sur collections bornées surdimensionnées, faille haute) | 2026-11-04 |
 | SQLite (via `node:sqlite` d'Electron) | 3.53 | Domaine public | Base locale | 2026-09-26 |

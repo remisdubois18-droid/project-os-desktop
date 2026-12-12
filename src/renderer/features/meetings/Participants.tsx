@@ -22,17 +22,8 @@ export function Participants({ detail }: { detail: MeetingDetail }) {
   const [role, setRole] = useState('');
   const [email, setEmail] = useState('');
   const [attendance, setAttendance] = useState<Attendance>('present');
-  const [accountId, setAccountId] = useState('');
   const { run, error, busy } = useRunner();
   const editable = detail.editable.content;
-
-  // Invitation (CH-53) : seulement en espace d'équipe, et seulement si le compte courant peut lister les
-  // comptes (`access.accounts`, droit lu sans trace — un compte qui ne peut pas les lister ne peut pas
-  // non plus les inviter correctement, la fonction est alors masquée plutôt qu'elle n'échoue à l'envoi).
-  const team = useQuery(() => call('access.status'), []);
-  const accounts = useQuery(() => (team.data?.team ? callIfAllowed('access.accounts', {}) : Promise.resolve(null)), [team.data?.team]);
-  const linked = new Set(detail.participants.map((p) => p.accountId).filter(Boolean));
-  const invitable = (accounts.data ?? []).filter((a) => a.active && !linked.has(a.id));
 
   const add = async (e: FormEvent) => {
     e.preventDefault();
@@ -44,11 +35,6 @@ export function Participants({ detail }: { detail: MeetingDetail }) {
       setAttendance('present'); // la présence choisie pour ce participant ne se reporte pas sur le suivant (W3-3)
     }
   };
-  const invite = async (e: FormEvent) => {
-    e.preventDefault();
-    if (await run(() => call('meetings.addParticipant', { meetingId: detail.meeting.id, accountId }), 'Membre invité — sa copie lui sera remise à la prochaine synchronisation')) setAccountId('');
-  };
-
   return (
     <section className="meetings-block" aria-labelledby="meetings-participants-h">
       <h3 id="meetings-participants-h">Participants</h3>
@@ -145,25 +131,6 @@ export function Participants({ detail }: { detail: MeetingDetail }) {
           <Button type="submit" disabled={busy || !name.trim()}>
             Ajouter le participant
           </Button>
-        </form>
-      )}
-      {editable && invitable.length > 0 && (
-        <form className="meetings-inline-form meetings-invite-form" onSubmit={invite}>
-          <div>
-            <label htmlFor="meetings-invite-account">Inviter un membre de l’équipe</label>
-            <select id="meetings-invite-account" value={accountId} onChange={(e) => setAccountId(e.target.value)}>
-              <option value="">Choisir un compte…</option>
-              {invitable.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name}
-                </option>
-              ))}
-            </select>
-          </div>
-          <Button type="submit" disabled={busy || !accountId}>
-            Inviter le membre
-          </Button>
-          <p className="small muted meetings-invite-note">Le membre reçoit une copie en lecture seule de la réunion à la prochaine synchronisation.</p>
         </form>
       )}
     </section>

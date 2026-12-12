@@ -26,7 +26,7 @@ import { formatDateFr, toIsoDate } from '../../../../core/domain/dates';
 import { planningSpan } from '../../../../core/domain/workday-spans';
 import { projectWritable } from '../../../../core/domain/project-writable';
 import { workParts, type WorkCalendar } from '../../../../core/domain/workdays';
-import { call } from '../../../api/client';
+import { call, withBatch } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
 import { callIfAllowed, decisionFor } from '../../../components/permissions';
 import type { ProjectContext } from '../../types';
@@ -42,7 +42,7 @@ import * as M from './gantt-messages';
 import { GanttFold } from './GanttFold';
 import { buildGanttModel, isPhaseRow, planMove, planResizeEnd, planResizeStart, type DatePlan, type GanttRow } from './gantt-model';
 import { ganttRights, isReadonly, NO_RIGHTS, readOnlySentence as readOnlyOf, type GanttRights } from './gantt-rights';
-import { createLink, deleteLink, undoChange, updateLink, writeShift, type GanttCall, type GanttUndo, type Outcome, type ShiftUndo, type Timing, type UndoReport } from './gantt-write';
+import { createLink, deleteLink, undoChange, updateLink, writeShift, type Atomic, type GanttCall, type GanttUndo, type Outcome, type ShiftUndo, type Timing, type UndoReport } from './gantt-write';
 import { accessChanged, accountUnreadSentence, dueDaysRefresh, gestureBlocked, mouseSpan, parseLag, shiftText, successorWrites, TYPE_TO_SVAR, typeOfSvar, withLink, type ShiftContext } from './gantt-shift';
 import { ganttTasks } from './gantt-tasks';
 import './gantt.css';
@@ -160,11 +160,13 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
     w: Extract<ReturnType<typeof successorWrites>, { ok: true }>,
   ): Promise<{ undo: ShiftUndo; written: { ref: string; days: number }[]; stopped: string | null; failedWhy: string | null }> => {
     const writes = [...(first ? [{ item: first.item, fields: first.fields, before: first.before }] : []), ...w.writes];
-    const r = await writeShift(gcall, writes, keep);
+    const r = await writeShift(gcall, writes, keep, withBatch as unknown as Atomic<GanttCall>);
     const offset = first ? 1 : 0;
     const written = w.writes.slice(0, Math.max(0, r.steps.length - offset)).map((x) => ({ ref: x.ref, days: x.days }));
     let stopped: string | null = null;
-    if (r.failed) {
+    // Sans tâche du geste (lien ajouté ou changé), le lien est déjà écrit avant le lot : la phrase le dit.
+    if (r.failed && r.rolledBack) stopped = M.shiftRefused(refOf(r.failed.itemId), r.failed.why, first === null);
+    else if (r.failed) {
       const failedAt = writes.findIndex((x) => x.item.id === r.failed!.itemId);
       const notWritten = writes.slice(failedAt).map((x) => refOf(x.item.id));
       stopped = M.shiftStopped(refOf(r.failed.itemId), r.failed.why, notWritten);

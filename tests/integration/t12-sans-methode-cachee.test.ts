@@ -1,8 +1,9 @@
 /**
- * T12a — balayage statique (D-66, D-69, D-112) : toute méthode d'écriture de T12 figure dans l'inventaire de la garde de prêt (F3B) et dans le classement de
- * récupération (`RECOVERY_FIELDS`), a sa règle de droit au catalogue ; le module, le noyau des règles et la suite d'exécution n'importent ni n'appellent
+ * T12a — balayage statique (D-66, D-69, D-112) : toute méthode d'écriture de T12 figure dans l'inventaire de la garde de prêt (F3B), a sa règle de
+ * droit au catalogue ; le module, le noyau des règles et la suite d'exécution n'importent ni n'appellent
  * `items.transition`, `projects.*`, `phases.*`, `items.update` (échéance, responsable) ni la suppression ; aucune exécution de code libre, aucune minuterie de fond
  * (« rien ne tourne application fermée ») ; les extensions n'ont aucun accès à `rule.*`.
+ * (Les essais du mode équipe — comptes, rôles, droits, postes, point — ont été retirés avec le mode équipe, D-313.)
  */
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -10,8 +11,6 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { buildRules } from '../../src/core/access/catalog';
 import { API_MODULE_PARAMS } from '../../src/core/contracts/api';
-import { RECOVERY_FIELDS } from '../../src/backend/modules/sync/recovery-fields';
-
 // `fileURLToPath` : sous Windows, `.pathname` rend `/D:/a/…`, que `join` transforme en `\D:\a\…` (introuvable). Sous Linux : même chaîne.
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const read = (rel: string): string => readFileSync(join(ROOT, rel), 'utf8');
@@ -36,12 +35,11 @@ describe('T12 : aucune méthode cachée', () => {
     const rules = buildRules(API_MODULE_PARAMS);
     for (const m of METHODS) expect(rules.get(m)?.status, m).toBe('precise');
   });
-  it('chaque méthode d’écriture est classée pour la récupération et figure dans l’inventaire de la garde de prêt', () => {
+  it('chaque méthode d’écriture figure dans l’inventaire de la garde de prêt', () => {
     const rules = buildRules(API_MODULE_PARAMS);
     const inventory = read('tests/integration/f3b-garde-inventaire.test.ts');
     for (const m of METHODS) {
       if (rules.get(m)!.nature === 'read') continue;
-      expect(Object.prototype.hasOwnProperty.call(RECOVERY_FIELDS, m), `récupération : ${m}`).toBe(true);
       expect(inventory.includes(`'${m}'`), `inventaire F3B : ${m}`).toBe(true);
     }
   });

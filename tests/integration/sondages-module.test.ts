@@ -1,15 +1,12 @@
 /**
  * SONDAGES, tranche 2 — module `surveys` (résultats attendus 5 et 6 de la fiche) : inscription, états, saisie par le chef de
  * projet (façon C), projet clos ou prêté.
+ * (Les essais du mode équipe — comptes, rôles, droits, postes, point — ont été retirés avec le mode équipe, D-313.)
  */
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
-import { RECOVERY_FIELDS } from '../../src/backend/modules/sync/recovery-fields';
-import { REPLAY_ONLY_METHODS } from '../../src/core/contracts/capture';
-import { buildRules } from '../../src/core/access/catalog';
-import { API_MODULE_PARAMS } from '../../src/core/contracts/api';
 import { surveyParams } from '../../src/core/contracts/api/surveys';
 import { PosError } from '../../src/core/contracts/errors';
 import { fromTemplate } from '../../src/core/surveys';
@@ -69,21 +66,6 @@ describe('SONDAGES — module inscrit', () => {
     const { app } = await setup();
     const tables = app.requireSession().db.all<{ name: string }>(`SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'survey_%' ORDER BY name`).map((t) => t.name);
     expect(tables).toEqual(['survey_ballot_answers', 'survey_ballot_counts', 'survey_defs', 'survey_responses']);
-  });
-
-  it('méthodes `survey.*`, droits du groupe « Projets », classement de récupération, rejeu seul', () => {
-    const rules = buildRules(API_MODULE_PARAMS);
-    for (const method of Object.keys(surveyParams)) {
-      const rule = rules.get(method)!;
-      expect(rule, method).toBeTruthy();
-      expect(rule.group, method).toBe('projects');
-      if (rule.nature !== 'read') expect((RECOVERY_FIELDS as Record<string, unknown>)[method], method).toBeTruthy();
-    }
-    expect(Object.keys(surveyParams).filter((m) => rules.get(m)!.nature === 'read').sort()).toEqual(['survey.exportResults', 'survey.get', 'survey.list', 'survey.readForm', 'survey.results', 'survey.writeResponseFile']);
-    expect((RECOVERY_FIELDS as Record<string, { kind: string }>)['survey.castBallot']!.kind).toBe('no-replicated-effect');
-    expect((RECOVERY_FIELDS as Record<string, { kind: string }>)['survey.answer']!.kind).toBe('none');
-    expect(Object.values(RECOVERY_FIELDS).filter((f) => f.kind === 'whole')).toHaveLength(Object.entries(RECOVERY_FIELDS).filter(([m, f]) => f.kind === 'whole' && !m.startsWith('survey.')).length);
-    expect(REPLAY_ONLY_METHODS).toContain('survey.recordClosing');
   });
 
   it('`survey.recordClosing` n’est jamais appelable directement', async () => {

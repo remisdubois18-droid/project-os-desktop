@@ -1,6 +1,5 @@
 /** Liste des projets de l'espace et création (UC-04, UC-05). */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { ProjectReach } from '../../../core/contracts/api/access';
 import type { ProjectSummary } from '../../../core/contracts/entities';
 import { toIsoDate } from '../../../core/domain/dates';
 import { matchesProjectSearch, searchFieldShown } from '../../../core/domain/project-marks';
@@ -29,18 +28,6 @@ import { ProjectCopyDialog } from './project-copy/ProjectCopyDialog';
 import { PROJECT_COPY_ENTRY } from './project-copy/project-copy-messages';
 
 const STATUS_LABEL = { active: 'Actif', closed: 'Clôturé', archived: 'Archivé' } as const;
-
-/**
- * Réception d'un projet par le poste du compte courant quand elle n'est pas entière (R-48, lot L3.4) : dit « partie »
- * ou « invité » en lecture seule sur la carte du projet — même donnée que la réception détaillée de « Membres et
- * rôles » (`EffectivePermissions.reach`). Un projet listé a toujours une réception `entire` ou `partial` (`guest` et
- * `none` gardés pour la forme ; un projet non listé n'a de toute façon pas de carte ici).
- */
-const REACH_BADGE: Record<Exclude<ProjectReach, 'entire'>, { label: string; tone: string }> = {
-  partial: { label: 'Partie en lecture seule', tone: 'warning' },
-  guest: { label: 'Invité : lecture seule', tone: 'info' },
-  none: { label: 'Non reçu par ce poste', tone: 'muted' },
-};
 
 /** Puce « Supprimés (N) » (A5) : n'existe que s'il y a au moins un projet supprimé ; le nombre est dans son nom. */
 export function TrashedChip({ count, pressed, onClick }: { count: number; pressed: boolean; onClick: () => void }) {
@@ -81,14 +68,6 @@ export function ProjectsPage() {
     boardTrigger.current = e.currentTarget;
     setNewBoard(true);
   };
-  // Réception par projet du compte courant (L3.4) : `access.myPermissions` est toujours permise — aucun refus inscrit.
-  // Mode individuel ou aucun compte choisi : `reach` vide, aucun badge.
-  const mine = useQuery(() => call('access.myPermissions', {}), []);
-  const reachByProject = useMemo(() => {
-    const map = new Map<string, ProjectReach>();
-    for (const e of mine.data?.reach ?? []) if (e.projectId !== null) map.set(e.projectId, e.reach);
-    return map;
-  }, [mine.data]);
   // Retards par projet (R1) : calcul du noyau servi par `portfolio.overview`, appelé seulement si le droit est acquis
   // (lecture sans trace, MC69-U-2) ; sinon les cartes restent sans mention (aucun calcul refait à l'écran).
   const overview = useQuery(() => callIfAllowed('portfolio.overview', { today: toIsoDate(new Date()), includeClosed: filter !== 'active' }), [filter]);
@@ -306,7 +285,6 @@ export function ProjectsPage() {
           const readsEach = copy ? null : (readsEachBy.get(p.id) ?? null);
           const open = p.counts.todo + p.counts.active;
           const late = overdueByProject.get(p.id) ?? 0;
-          const reach = reachByProject.get(p.id);
           const modified = neutralDateTime(p.updatedAt);
           return (
             <li key={p.id} className="project-item">
@@ -321,11 +299,6 @@ export function ProjectsPage() {
                   {copy && (
                     <Badge tone="warning" title="Rendue d’une copie reçue du point : éléments du périmètre seulement, lecture seule">
                       Copie partielle
-                    </Badge>
-                  )}
-                  {reach && reach !== 'entire' && (
-                    <Badge tone={REACH_BADGE[reach].tone} title="Ce que le poste reçoit de ce projet à la synchronisation">
-                      {REACH_BADGE[reach].label}
                     </Badge>
                   )}
                 </span>

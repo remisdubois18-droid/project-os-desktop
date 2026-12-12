@@ -1,7 +1,7 @@
 /**
  * Suite « Créer une carte depuis une case » (T7b, UC-16 partiel, UC-37, UC-42), sans React (importable par un essai du projet node : aucun
  * import de `react` ici). Modèle exact : `card-copy-run.ts` — `call` injecté, ne lève jamais, tout échec est dans `failures`. Trois opérations
- * existantes, **non atomiques** (dit à la personne) : (a) `items.create` (même type que la carte d'origine, titre = texte de la case tel quel,
+ * existantes, faites dans un lot par l'écran (DATA-01, D-314 : la carte n'existe que si la case est notée) : (a) `items.create` (même type que la carte d'origine, titre = texte de la case tel quel,
  * champs par `planCaseToCard`) ; (b) rangement juste sous la carte d'origine (`board.placeCard` avec rang, ou `items.reorder` dans la colonne
  * des cartes nouvelles) ; (c) `checklist.markConverted`. **Rien d'autre n'est copié** (pas d'étiquette, pas de commentaire, pas de case).
  * Aucune méthode du serveur ne crée de carte pour une case : un seul chemin de création (`items.create`).

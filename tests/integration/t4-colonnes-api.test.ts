@@ -4,6 +4,7 @@
  * l'origine, accepté au rejeu d'un poste ancien). Une colonne archivée est une ligne de `board_archived_columns` : son nom, sa
  * place, sa limite et ses rangements ne bougent pas, `Item` et `items.*` non plus (D-66). Essai écrit dans la même passe que le
  * code (écart à la règle « essais d'abord », dit au journal de la fiche).
+ * (Les essais du mode équipe — comptes, rôles, droits, postes, point — ont été retirés avec le mode équipe, D-313.)
  */
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -19,7 +20,6 @@ let env: TestEnv;
 afterEach(() => env?.cleanup());
 
 const VIEW = 'kanban';
-const WS = { kind: 'workspace' } as const;
 
 async function rejected(p: Promise<unknown>, code: string): Promise<PosError> {
   try {
@@ -181,41 +181,5 @@ describe('archiver et restaurer une colonne (UC-16, UC-37)', () => {
     await rejected(archiveColumn(app, libre.id, b.id), 'FORBIDDEN');
     await rejected(restoreColumn(app, libre.id, c.id), 'FORBIDDEN');
     expect((await getArchive(app, libre.id)).columns.map((x) => x.columnId)).toEqual([c.id]);
-  });
-});
-
-describe('droits (UC-37) : archiver ou restaurer une colonne est une configuration du projet', () => {
-  async function team() {
-    const x = await setup();
-    const { app, libre } = x;
-    await app.call('access.enableTeam', { confirm: true });
-    const accounts: Record<string, string> = {};
-    for (const p of await app.call('access.presets')) {
-      const acc = await app.call('access.createAccount', { name: `Compte ${p.name}` });
-      const role = await app.call('access.createRole', { name: `Rôle ${p.name}`, fromPreset: p.key });
-      const scopes = p.key === 'administrateur' ? [WS] : [{ kind: 'project' as const, projectId: libre.id }];
-      for (const scope of scopes) await app.call('access.assign', { accountId: acc.id, roleId: role.id, scope });
-      accounts[p.key] = acc.id;
-    }
-    return { ...x, as: (key: string) => app.call('access.selectAccount', { accountId: accounts[key]! }) };
-  }
-  it('administrateur et Responsable de projet archivent et restaurent ; Contributeur, Valideur et Observateur sont refusés (rien d’écrit) mais lisent l’archive', async () => {
-    const { app, libre, c, as } = await team();
-    for (const role of ['administrateur', 'responsable-projet']) {
-      await as(role);
-      await archiveColumn(app, libre.id, c.id);
-      expect((await getArchive(app, libre.id)).columns).toHaveLength(1);
-      await restoreColumn(app, libre.id, c.id);
-    }
-    await as('administrateur');
-    await archiveColumn(app, libre.id, c.id);
-    for (const role of ['contributeur', 'valideur', 'observateur']) {
-      await as(role);
-      await rejected(restoreColumn(app, libre.id, c.id), 'FORBIDDEN');
-      await rejected(archiveColumn(app, libre.id, c.id), 'FORBIDDEN');
-      expect((await getArchive(app, libre.id)).columns.map((x) => x.columnId), role).toEqual([c.id]);
-    }
-    await as('administrateur');
-    expect(rows(app).map((r) => r.column_id)).toEqual([c.id]);
   });
 });

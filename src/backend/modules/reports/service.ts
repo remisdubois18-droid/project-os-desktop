@@ -370,12 +370,7 @@ export class ReportService {
 
   /** Écritures retenues par le journal de synchronisation : espace d'équipe dont un point est configuré (comme les références). */
   private isJournaled(): boolean {
-    try {
-      if (this.s.db.get<{ value: string }>(`SELECT value FROM access_settings WHERE key = 'team'`)?.value !== '1') return false;
-      return !!this.s.db.get(`SELECT 1 AS x FROM sync_point WHERE id = 'point'`);
-    } catch {
-      return false;
-    }
+    return false; // V1 individuelle (D-313) : aucun journal de synchronisation
   }
 
   /* ------------------------------------------------------------------ lignes */

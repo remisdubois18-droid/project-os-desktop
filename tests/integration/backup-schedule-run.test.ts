@@ -1,5 +1,5 @@
 /**
- * Sauvegarde programmée branchée (P8b, UC-03) : réglage, passage, rotation, coffre, équipe, minuteur — sur le backend réel,
+ * Sauvegarde programmée branchée (P8b, UC-03) : réglage, passage, rotation, coffre, minuteur — sur le backend réel,
  * horloge injectée (aucune attente réelle). Les briques pures sont éprouvées par `backup-schedule-{echeances,rotation,store}`.
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
@@ -124,6 +124,20 @@ describe('réglage', () => {
 });
 
 describe('passage', () => {
+  it('lot atomique de l’écran ouvert (D-314) : pas de passage, ni échec inscrit ; la sauvegarde se fait après le lot', async () => {
+    const c = await setup();
+    await set(c);
+    c.clock.t += DAY;
+    const lot = (await c.app.invoke('batch.begin', {})) as { ok: true; data: { id: string } };
+    expect(lot.ok).toBe(true);
+    expect(await runScheduleTick(c.app)).toBe('idle');
+    expect(programmed(c.dest)).toHaveLength(0);
+    expect(await c.app.invoke('batch.abort', { id: lot.data.id }, { batch: lot.data.id })).toMatchObject({ ok: true });
+    expect(await c.app.call('backup.scheduleGet')).toMatchObject({ lastError: null, failureStreak: 0 });
+    expect(await runScheduleTick(c.app)).toBe('ran');
+    expect(programmed(c.dest)).toHaveLength(1);
+  });
+
   it('trois échéances manquées → une seule sauvegarde, relisible avec le mot de passe, nom rendu et état écrit', async () => {
     const c = await setup();
     await set(c);
@@ -291,42 +305,6 @@ describe('réglage d’un autre poste ou d’un espace déplacé', () => {
   });
 });
 
-describe('équipe', () => {
-  it('seul l’administrateur règle et lance ; un autre compte, même administrateur, ne déclenche pas la sauvegarde d’un autre', async () => {
-    const c = await setup();
-    const owner = (await c.app.call('access.enableTeam', { confirm: true })).currentAccount!;
-    await set(c);
-    // Compte sans droit d'administration : refus par la règle par défaut, pour chaque méthode.
-    const bob = await c.app.call('access.createAccount', { name: 'Bob' });
-    const reader = await c.app.call('access.createRole', { name: 'Lecteur', fromPreset: 'contributeur' });
-    await c.app.call('access.assign', { accountId: bob.id, roleId: reader.id, scope: { kind: 'workspace' } });
-    await c.app.call('access.selectAccount', { accountId: bob.id });
-    for (const m of ['backup.scheduleGet', 'backup.scheduleRunNow', 'backup.scheduleClear', 'backup.freshness'] as const) {
-      await expect(c.app.call(m)).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    }
-    await expect(set(c, { password: undefined })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    c.clock.t += DAY;
-    expect(await runScheduleTick(c.app)).toBe('idle');
-    expect(programmed(c.dest)).toEqual([]);
-    // Deuxième administrateur : peut lire l'état (autre compte), pas déclencher.
-    await c.app.call('access.selectAccount', { accountId: owner.id });
-    const carol = await c.app.call('access.createAccount', { name: 'Carol' });
-    const adminRole = (await c.app.call('access.roles'))[0]!;
-    await c.app.call('access.assign', { accountId: carol.id, roleId: adminRole.id, scope: { kind: 'workspace' } });
-    await c.app.call('access.selectAccount', { accountId: carol.id });
-    const view = await c.app.call('backup.scheduleGet');
-    expect(view).toMatchObject({ status: 'other-account' });
-    expect(view.statusMessage).toContain('autre compte');
-    expect(await runScheduleTick(c.app)).toBe('idle');
-    expect(programmed(c.dest)).toEqual([]);
-    await expect(c.app.call('backup.scheduleRunNow')).rejects.toMatchObject({ code: 'VALIDATION' });
-    // Le compte qui a programmé reprend la main : la sauvegarde manquée est faite.
-    await c.app.call('access.selectAccount', { accountId: owner.id });
-    expect(await runScheduleTick(c.app)).toBe('ran');
-    expect(programmed(c.dest)).toHaveLength(1);
-  });
-});
-
 describe('messages de rotation à l’écran (D-30, O-8 et O-11)', () => {
   type Raw = { workspaces: Record<string, { files: Array<Record<string, unknown>>; keep: number | null }> };
   const edit = (c: Ctx, change: (e: Raw['workspaces'][string]) => void) => {
@@ -391,57 +369,6 @@ describe('messages de rotation à l’écran (D-30, O-8 et O-11)', () => {
     expect(view).not.toHaveProperty('frozenCount');
     edit(c, (e) => (e.keep = null));
     expect(await c.app.call('backup.scheduleGet')).not.toHaveProperty('listFullCount');
-  });
-});
-
-describe('droit perdu (not-allowed)', () => {
-  it('le compte programmateur perd le droit de sauvegarder : état « suspendue », passage refusé, refus tracé une seule fois par heure', async () => {
-    const c = await setup();
-    const owner = (await c.app.call('access.enableTeam', { confirm: true })).currentAccount!;
-    const [adminRole] = await c.app.call('access.roles');
-    const carol = await c.app.call('access.createAccount', { name: 'Carol' });
-    const role = await c.app.call('access.createRole', { name: 'Programmeuse', fromRole: adminRole!.id });
-    await c.app.call('access.assign', { accountId: carol.id, roleId: role.id, scope: { kind: 'workspace' } });
-    await c.app.call('access.selectAccount', { accountId: carol.id });
-    await set(c);
-    c.clock.t += DAY;
-    expect(await c.app.call('backup.scheduleGet')).toMatchObject({ status: 'ready' });
-    // Le propriétaire retire à ce rôle le droit de créer des sauvegardes ; Carol garde la lecture et le lancement du réglage.
-    await c.app.call('access.selectAccount', { accountId: owner.id });
-    const cap = (method: string) => ({ grant: { kind: 'capability', method }, scope: { kind: 'workspace' } }) as const;
-    await c.app.call('access.updateRole', { id: role.id, rev: role.rev, permissions: [cap('backup.scheduleGet'), cap('backup.scheduleRunNow')] });
-    await c.app.call('access.selectAccount', { accountId: carol.id });
-    // Le contrôle du droit n'est refait qu'une fois par heure (le minuteur passe toutes les 5 minutes) : on compte ses appels.
-    const checks = vi.spyOn(c.app, 'checkAccess');
-    const asked = () => checks.mock.calls.filter((a) => a[0] === 'backup.create').length;
-    const view = await c.app.call('backup.scheduleGet');
-    expect(view).toMatchObject({ status: 'not-allowed' });
-    expect(view.statusMessage).toContain('pas le droit');
-    expect(await runScheduleTick(c.app)).toBe('idle');
-    await expect(c.app.call('backup.scheduleRunNow')).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    expect(programmed(c.dest)).toEqual([]);
-    const first = asked();
-    expect(first).toBe(1);
-    c.clock.t += 20 * MIN;
-    expect(await runScheduleTick(c.app)).toBe('idle');
-    expect(asked()).toBe(first);
-    c.clock.t += 61 * MIN;
-    expect(await runScheduleTick(c.app)).toBe('idle');
-    expect(asked()).toBe(first + 1);
-    // Le refus est inscrit au Journal (lu par le propriétaire), pas de sauvegarde.
-    await c.app.call('access.selectAccount', { accountId: owner.id });
-    const denials = (await c.app.call('history.list', { limit: 500 })).filter((e) => e.action === 'access.denied');
-    expect(denials.length).toBeGreaterThanOrEqual(1);
-    await c.app.call('access.selectAccount', { accountId: carol.id });
-    expect(programmed(c.dest)).toEqual([]);
-    // Le droit revient : la sauvegarde manquée est faite.
-    await c.app.call('access.selectAccount', { accountId: owner.id });
-    await c.app.call('access.updateRole', { id: role.id, rev: (await c.app.call('access.roles')).find((r) => r.id === role.id)!.rev, permissions: [{ grant: { kind: 'all' }, scope: { kind: 'workspace' } }] });
-    await c.app.call('access.selectAccount', { accountId: carol.id });
-    // Le refus mémorisé court jusqu'à la fin de l'heure, puis la sauvegarde manquée est faite.
-    c.clock.t += 61 * MIN;
-    expect(await runScheduleTick(c.app)).toBe('ran');
-    expect(programmed(c.dest)).toHaveLength(1);
   });
 });
 

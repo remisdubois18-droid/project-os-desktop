@@ -9,7 +9,6 @@ import { join, resolve, sep } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { CONVERTER_ENV, converterStatus, resetConverterCache } from '../../src/backend/modules/documents/converter';
-import { GUEST_READ_METHODS } from '../../src/backend/modules/access/reach';
 import { PosError } from '../../src/core/contracts/errors';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { exigerLibreOffice } from '../helpers/exigence-composants.mjs';
@@ -118,36 +117,3 @@ describe('meetings.slideDeck — notes par diapositive (E5c)', () => {
   }, 60_000);
 });
 
-describe('meetings.slideDeck — droits', () => {
-  async function accounts(app: BackendApp, alphaId: string) {
-    const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
-    const reader = await app.call('access.createAccount', { name: 'Lise' });
-    const readRole = await app.call('access.createRole', { name: 'Lecture Alpha', permissions: [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'project', projectId: alphaId } }] });
-    await app.call('access.assign', { accountId: reader.id, roleId: readRole.id, scope: { kind: 'project', projectId: alphaId } });
-    const none = await app.call('access.createAccount', { name: 'Noé' });
-    return { owner, reader, none };
-  }
-
-  it('lecteur du projet : permis (même droit que lire la réunion) ; compte sans accès : refusé', async () => {
-    const { app, alpha, deck } = await setup();
-    const { owner, reader, none } = await accounts(app, alpha.id);
-    await app.call('access.selectAccount', { accountId: reader.id });
-    // Le lecteur passe le contrôle d'accès : le refus attendu ici est celui du convertisseur absent, jamais `FORBIDDEN`.
-    await withConverter('none', () => rejects(app.call('meetings.slideDeck', { id: deck.id }), 'UNSUPPORTED'));
-    await app.call('access.selectAccount', { accountId: none.id });
-    await withConverter('none', () => rejects(app.call('meetings.slideDeck', { id: deck.id }), 'FORBIDDEN'));
-    await app.call('access.selectAccount', { accountId: owner.id });
-  });
-
-  it('lecteur d’un autre projet : refusé ; un invité ne dérive rien (la méthode n’est pas une lecture invité)', async () => {
-    const { app, alpha, beta, deck } = await setup();
-    const { owner } = await accounts(app, alpha.id);
-    const other = await app.call('access.createAccount', { name: 'Bao' });
-    const role = await app.call('access.createRole', { name: 'Lecture Bêta', permissions: [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'project', projectId: beta.id } }] });
-    await app.call('access.assign', { accountId: other.id, roleId: role.id, scope: { kind: 'project', projectId: beta.id } });
-    await app.call('access.selectAccount', { accountId: other.id });
-    await withConverter('none', () => rejects(app.call('meetings.slideDeck', { id: deck.id }), 'FORBIDDEN'));
-    await app.call('access.selectAccount', { accountId: owner.id });
-    expect(GUEST_READ_METHODS.has('meetings.slideDeck')).toBe(false);
-  });
-});

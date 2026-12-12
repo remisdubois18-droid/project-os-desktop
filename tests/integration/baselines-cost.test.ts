@@ -115,65 +115,7 @@ describe('comparaison du budget (fonctions pures)', () => {
   });
 });
 
-describe('coût prévu : droits et mesures absentes (revue MC10)', () => {
-  it('MC10-R-6 : en équipe, le budget n’est rendu qu’au compte qui peut lire le budget du projet', async () => {
-    const project = await app.call('projects.create', { name: 'Confidentiel', methodKey: 'exemple.simple_pilotage', methodVersion: '1.0.0' });
-    await app.call('items.create', { projectId: project.id, typeKey: 'ligne_budgetaire', title: 'Serveurs', fields: { montant_prevu: 1000 } });
-    const baseline = await app.call('baselines.capture', { projectId: project.id, label: 'Réf.' });
-    const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
-    expect((await app.call('baselines.compare', { projectId: project.id, baselineId: baseline.id })).budget).not.toBeNull();
-    const lou = await app.call('access.createAccount', { name: 'Lou' });
-    const role = await app.call('access.createRole', {
-      name: 'Références seulement',
-      permissions: [{ grant: { kind: 'capability', method: 'baselines.compare' }, scope: { kind: 'workspace' } }],
-    });
-    await app.call('access.assign', { accountId: lou.id, roleId: role.id, scope: { kind: 'project', projectId: project.id } });
-    await app.call('access.selectAccount', { accountId: lou.id });
-    // MC11-R-1, MC12-R-1 : dès la première consultation, sans appel préalable à `finance.budget` (dont le refus serait
-    // absorbé 60 s par la déduplication des traces), aucune ligne n'est ajoutée à l'historique.
-    const count = () => app.currentSession!.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM events')!.n;
-    const before = count();
-    for (let i = 0; i < 3; i++) {
-      const cmp = await app.call('baselines.compare', { projectId: project.id, baselineId: baseline.id });
-      expect(cmp).toMatchObject({ budgetCaptured: true, budget: null });
-    }
-    expect(count()).toBe(before);
-    // Témoin : un vrai appel refusé à `finance.budget` écrit bien une trace (le comptage détecterait l'ancien code).
-    await expect(app.call('finance.budget', { projectId: project.id })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    expect(count()).toBeGreaterThan(before);
-    void owner;
-  });
-
-  it('MC12-R-2 : décision au niveau du projet — droit sur le budget d’un projet seulement', async () => {
-    const a = await app.call('projects.create', { name: 'A', methodKey: 'exemple.simple_pilotage', methodVersion: '1.0.0' });
-    const b = await app.call('projects.create', { name: 'B', methodKey: 'exemple.simple_pilotage', methodVersion: '1.0.0' });
-    for (const p of [a, b]) await app.call('items.create', { projectId: p.id, typeKey: 'ligne_budgetaire', title: 'Serveurs', fields: { montant_prevu: 1000 } });
-    const refA = await app.call('baselines.capture', { projectId: a.id, label: 'Réf. A' });
-    const refB = await app.call('baselines.capture', { projectId: b.id, label: 'Réf. B' });
-    await app.call('access.enableTeam', { confirm: true });
-    const zoe = await app.call('access.createAccount', { name: 'Zoé' });
-    const compare = await app.call('access.createRole', {
-      name: 'Références',
-      permissions: [{ grant: { kind: 'capability', method: 'baselines.compare' }, scope: { kind: 'workspace' } }],
-    });
-    const budget = await app.call('access.createRole', {
-      name: 'Budget',
-      permissions: [{ grant: { kind: 'capability', method: 'finance.budget' }, scope: { kind: 'workspace' } }],
-    });
-    // COORD-FUITES-D268, relance 4 (m2 b, CH-204) : le coût prévu n'est rendu qu'à un compte qui lit chaque élément du projet —
-    // Zoé lit donc les éléments des deux projets ; seul le droit sur le budget distingue toujours A de B.
-    const items = await app.call('access.createRole', {
-      name: 'Éléments',
-      permissions: [{ grant: { kind: 'group', group: 'items', nature: 'read' }, scope: { kind: 'workspace' } }],
-    });
-    await app.call('access.assign', { accountId: zoe.id, roleId: compare.id, scope: { kind: 'workspace' } });
-    await app.call('access.assign', { accountId: zoe.id, roleId: items.id, scope: { kind: 'workspace' } });
-    await app.call('access.assign', { accountId: zoe.id, roleId: budget.id, scope: { kind: 'project', projectId: a.id } });
-    await app.call('access.selectAccount', { accountId: zoe.id });
-    expect((await app.call('baselines.compare', { projectId: a.id, baselineId: refA.id })).budget).toMatchObject({ baseline: { planned: 1000 } });
-    expect((await app.call('baselines.compare', { projectId: b.id, baselineId: refB.id })).budget).toBeNull();
-  });
-
+describe('coût prévu : mesures absentes (revue MC10)', () => {
   it('mesure non configurée : capturée comme absente (null), jamais comme 0 (mutation M12)', async () => {
     const def = pilotageSimpleMethod();
     const finance = def.modules!.finance as {

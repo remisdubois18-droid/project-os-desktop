@@ -3,11 +3,11 @@
  * milieu, `board.updateColumn` avec un rang. Rangs calculés par `board-arrange.ts` (tous les rangs, archivées comprises). Droits par rôle
  * (groupe « projects »), compte à lecture limitée, projet clos, archivé, supprimé, colonne archivée, colonne d'un autre projet, Journal :
  * une ligne par geste, sans titre de carte. Essai écrit dans la même passe que le code (écart à la règle « essais d'abord », dit au journal).
+ * (Les essais du mode équipe — comptes, rôles, droits, postes, point — ont été retirés avec le mode équipe, D-313.)
  */
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import { PosError } from '../../src/core/contracts/errors';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { compareFreeColumns } from '../../src/core/domain/board';
@@ -17,7 +17,6 @@ import { testEnv, type TestEnv } from '../helpers/backend';
 let env: TestEnv;
 afterEach(() => env?.cleanup());
 const VIEW = 'kanban';
-const WS = { kind: 'workspace' } as const;
 
 async function rejected(p: Promise<unknown>, code: string): Promise<PosError> {
   try {
@@ -125,60 +124,5 @@ describe('T6a : projet clos, archivé, supprimé', () => {
     const del = await w.app.call('projects.delete', { id: q.id, rev: q.rev });
     expect(del).toBeTruthy();
     await rejected(w.app.call('board.updateColumn', { projectId: q.id, id: w.two.ids[0], rank: 'zzzz' }), 'FORBIDDEN');
-  });
-});
-
-describe('T6a : droits', () => {
-  async function team() {
-    const x = await setup();
-    const status = await x.app.call('access.enableTeam', { confirm: true });
-    const accounts: Record<string, string> = {};
-    for (const p of await x.app.call('access.presets')) {
-      const acc = await x.app.call('access.createAccount', { name: `Compte ${p.name}` });
-      const role = await x.app.call('access.createRole', { name: `Rôle ${p.name}`, fromPreset: p.key });
-      const scopes = p.key === 'administrateur' ? [WS] : [{ kind: 'project' as const, projectId: x.one.project.id }];
-      for (const scope of scopes) await x.app.call('access.assign', { accountId: acc.id, roleId: role.id, scope });
-      accounts[p.key] = acc.id;
-    }
-    const as = (key: string) => x.app.call('access.selectAccount', { accountId: accounts[key]! });
-    return { ...x, as, owner: status.currentAccount!, accounts };
-  }
-  it('Responsable de projet et administrateur insèrent et déplacent ; Contributeur, Valideur et Observateur sont refusés, rien d’écrit', async () => {
-    const w = await team();
-    const pid = w.one.project.id;
-    for (const role of ['administrateur', 'responsable-projet']) {
-      await w.as(role);
-      await w.app.call('board.createColumns', { projectId: pid, viewKey: VIEW, columns: [{ label: `de ${role}`, rank: `m${role.length}` }] });
-      await w.app.call('board.updateColumn', { projectId: pid, id: w.one.ids[0], rank: `n${role.length}` });
-    }
-    const written = await order(w.app, pid);
-    for (const role of ['contributeur', 'valideur', 'observateur']) {
-      await w.as(role);
-      await rejected(w.app.call('board.createColumns', { projectId: pid, viewKey: VIEW, columns: [{ label: 'Non', rank: 'zzzz' }] }), 'FORBIDDEN');
-      await rejected(w.app.call('board.updateColumn', { projectId: pid, id: w.one.ids[1], rank: 'zzzz' }), 'FORBIDDEN');
-      await rejected(w.app.call('board.setIntakeColumn', { projectId: pid, viewKey: VIEW, columnId: w.one.ids[1], previousId: w.one.ids[0], cardIds: [] }), 'FORBIDDEN');
-    }
-    await w.app.call('access.selectAccount', { accountId: w.owner.id });
-    expect(await order(w.app, pid)).toEqual(written);
-  });
-  it('compte à lecture limitée : board.get est refusé, aucun nom de colonne n’est rendu, aucune écriture', async () => {
-    const w = await team();
-    const pid = w.one.project.id;
-    const acc = await w.app.call('access.createAccount', { name: 'Partiel' });
-    const role = await w.app.call('access.createRole', {
-      name: 'Rôle Partiel',
-      permissions: [
-        { grant: { kind: 'capability', method: 'items.get' }, scope: { kind: 'object', objectId: w.card.id } },
-        { grant: { kind: 'capability', method: 'items.list' }, scope: { kind: 'project', projectId: pid } },
-      ] satisfies AccessPermission[],
-    });
-    await w.app.call('access.assign', { accountId: acc.id, roleId: role.id, scope: WS });
-    await w.app.call('access.selectAccount', { accountId: acc.id });
-    const read = await rejected(w.app.call('board.get', { projectId: pid, viewKey: VIEW }), 'FORBIDDEN');
-    expect(read.message).not.toMatch(/Titre secret|\bA\b|\bB\b/);
-    await rejected(w.app.call('board.updateColumn', { projectId: pid, id: w.one.ids[0], rank: 'zzzz' }), 'FORBIDDEN');
-    await rejected(w.app.call('board.createColumns', { projectId: pid, viewKey: VIEW, columns: [{ label: 'Non', rank: 'zzzz' }] }), 'FORBIDDEN');
-    await w.app.call('access.selectAccount', { accountId: w.owner.id });
-    expect(await order(w.app, pid)).toEqual(['A', 'B', 'C']);
   });
 });

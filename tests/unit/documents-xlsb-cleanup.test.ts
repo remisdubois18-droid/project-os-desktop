@@ -52,10 +52,10 @@ vi.mock('node:fs/promises', async (importOriginal) => {
 import { PosError } from '../../src/core/contracts/errors';
 import { exportXlsbValues, XLSB_WARNINGS, type XlsbPort } from '../../src/backend/modules/documents/xlsb';
 import { removeTreeSync, removeWorkDirectory, runInWorkDirectory, WORK_DIRECTORY_REMOVAL_ATTEMPTS } from '../../src/backend/util/files';
-import { runExternal } from '../../src/backend/util/external-process';
+import { runNodeModule } from '../../src/backend/util/node-process';
 
 const root = mkdtempSync(join(tmpdir(), 'xlsb-cleanup-')), component = join(root, 'component');
-const port: XlsbPort = { componentDirectory: component, executable: process.execPath, run: runExternal, tempRoot: root };
+const port: XlsbPort = { componentDirectory: component, run: (options) => runNodeModule(options), tempRoot: root };
 const input = () => ({ source: xlsbFixture(), fileName: 'fictif.xlsx' });
 const leftovers = () => readdirSync(root).filter((name) => name.startsWith('project-os-xlsb-'));
 const LEFTOVER = /Le dossier de travail temporaire n’a pas pu être supprimé : il contient une copie du classeur, supprimez-le \(.*project-os-xlsb-/;

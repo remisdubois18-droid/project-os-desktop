@@ -10,8 +10,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AutomationState } from '../../../../core/contracts/api/automations';
 import type { MethodDefinition } from '../../../../core/contracts/method';
 import { toIsoDate } from '../../../../core/domain/dates';
-import { accountOfStatus, call, callFor, toApiError, type AccountPin } from '../../../api/client';
-import { capabilitiesFor } from '../../../components/permissions';
+import { call, callFor, toApiError, type AccountPin } from '../../../api/client';
 import { createMissed, isLentFromHere, LENT_PHRASE, needsDaysBeforePlan, needsDaysForMissed, openBlocker, planOpenings, runOpening, type OpenCall, type OpenCreated, type OpenMissed, type OpenResult, type OpenRights } from './automation-open';
 import { readButtonContext, type RunRights } from './automation-run';
 import { undoRun } from './automation-undo';
@@ -42,19 +41,15 @@ interface Rights {
 
 /** Droits lus **sans trace** (un seul `access.status`, un seul `access.myPermissions`) ; « selon l'élément » compte pour « non » : jamais appliqué à moitié. */
 export async function readOpenRights(projectId: string): Promise<Rights> {
-  const status = await call('access.status');
-  const account = accountOfStatus(status);
-  const decisions = status.team ? await capabilitiesFor(account, projectId) : [];
-  const ok = (m: string): boolean => {
-    if (!status.team) return true;
-    const d = decisions.find((c) => c.method === m)?.decision;
-    return d === 'always' || d === 'granted';
-  };
+  // V1 individuelle (D-313) : tout est permis sur ce poste.
+  void projectId;
+  const account: AccountPin = undefined;
+  const ok = (_m: string): boolean => true;
   const press = ok('automation.beginRun') && ok('automation.finishRun') && ok('automation.markUndone');
   const placeCard = ok('board.placeCard');
   return {
     account,
-    team: status.team === true,
+    team: false,
     list: ok('automation.list') && ok('board.getTemplates'),
     open: { create: ok('items.create') && placeCard, placeCard, readLabels: ok('label.get'), attachLabels: ok('label.attach'), addEntries: ok('checklist.add'), edit: ok('items.update'), press },
     run: { place: placeCard, setDone: ok('board.setDone'), labels: ok('label.attach') && ok('label.detach'), edit: ok('items.update'), archive: ok('board.archiveCards'), comment: ok('comment.add'), create: ok('items.create') && placeCard, press, restore: ok('board.restoreCards'), readLabels: ok('label.get'), readDone: ok('board.getDone') },

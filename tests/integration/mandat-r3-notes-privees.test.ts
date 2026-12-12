@@ -84,7 +84,6 @@ async function savePrivate() {
 describe('notes privées (RD-2g, D-299)', () => {
   it('écrites et relues à part ; jamais dans meetings.get ; aucun événement du Journal ; aucune opération captée', async () => {
     const eventsBefore = db().all('SELECT seq FROM events').length;
-    const opsBefore = db().all('SELECT rowid FROM sync_ops').length;
     const r = await savePrivate();
     expect(r).toEqual({ available: true, general: GENERAL, points: [{ agendaId: budget.id, text: POINT }] });
     expect(await call('meetings.privateNotes', { meetingId })).toEqual(r);
@@ -94,8 +93,6 @@ describe('notes privées (RD-2g, D-299)', () => {
     absent(await call('meetings.preparation', { meetingId }));
     expect(db().all('SELECT seq FROM events').length).toBe(eventsBefore);
     absent(db().all('SELECT * FROM events'));
-    expect(db().all('SELECT rowid FROM sync_ops').length).toBe(opsBefore);
-    absent(db().all('SELECT * FROM sync_ops'));
     // Règle de capture du répartiteur (un espace seul n'a pas de journal d'opérations : la règle elle-même est vérifiée) :
     // la note privée n'est jamais captée ni transportée ; la modalité et le lien, si (table répliquée).
     const dispatcher = dispatcherOf(app);
@@ -187,21 +184,5 @@ describe('notes privées (RD-2g, D-299)', () => {
     await call('projects.close', { id: projectId, rev: p.project.rev, kind: 'approved', comment: 'Fin de l’essai' });
     await expect(call('meetings.savePrivateNotes', { meetingId, agendaId: divers.id, text: 'après la clôture' })).rejects.toMatchObject({ code: 'FORBIDDEN' });
     expect((await call('meetings.privateNotes', { meetingId })).points).toEqual([{ agendaId: budget.id, text: POINT }]);
-  });
-
-  it('espace d’équipe simulé : lecture seule refusée à l’écriture ; rien n’est montré ni écrit en espace d’équipe', async () => {
-    await savePrivate();
-    const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
-    const reader = await app.call('access.createAccount', { name: 'Paul Durand' });
-    const READS: AccessPermission = { grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'workspace' } };
-    const role = await app.call('access.createRole', { name: 'Lecture seule', permissions: [READS] });
-    await app.call('access.assign', { accountId: reader.id, roleId: role.id, scope: { kind: 'project', projectId } });
-    await app.call('access.selectAccount', { accountId: reader.id });
-    await expect(call('meetings.savePrivateNotes', { meetingId, agendaId: null, text: 'x' })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    expect(await call('meetings.privateNotes', { meetingId })).toEqual({ available: false, general: '', points: [] });
-    await app.call('access.selectAccount', { accountId: owner.id });
-    expect(await call('meetings.privateNotes', { meetingId })).toEqual({ available: false, general: '', points: [] });
-    await expect(call('meetings.savePrivateNotes', { meetingId, agendaId: null, text: 'en équipe' })).rejects.toMatchObject({ code: 'VALIDATION' });
-    expect(db().all<{ text: string }>('SELECT text FROM meeting_private_notes').map((r) => r.text).sort()).toEqual([GENERAL, POINT].sort());
   });
 });

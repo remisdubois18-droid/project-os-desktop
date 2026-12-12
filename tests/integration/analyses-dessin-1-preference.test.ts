@@ -1,8 +1,8 @@
 /**
  * ANALYSES-DESSIN, étape AD-1 — préférence `analyses` sur l'application backend réelle (aucun passage dans
- * `src/backend/modules/ui/**`, hypothèse prouvée ici) : écriture et relecture par compte ; un autre compte ne la voit pas ;
- * poste « station » : `ui.setPreferences` refusé (`FORBIDDEN`), `ui.setStationPreferences` relu après relance ; document
- * inconnu refusé ; aucune trace au Journal ; la préférence n'entre pas dans le contenu d'une analyse.
+ * `src/backend/modules/ui/**`, hypothèse prouvée ici) : écriture et relecture en espace individuel ; document inconnu
+ * refusé ; aucune trace au Journal ; la préférence n'entre pas dans le contenu d'une analyse. (Les essais à deux comptes
+ * et du poste « station » ont été retirés avec le mode équipe, D-313.)
  */
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -36,53 +36,6 @@ describe('AD-1 : préférence `analyses` (module ui réel)', () => {
     await expect(app.call('ui.setPreferences', { scope: 'analyses', data: { ...drawingGrid, extra: 1 } } as never)).rejects.toMatchObject({ code: 'VALIDATION' });
     await expect(app.call('ui.setPreferences', { scope: 'menu', data: drawingGrid })).rejects.toMatchObject({ code: 'VALIDATION' });
     await expect(app.call('ui.setPreferences', { scope: 'analyses', data: { format: 'project-os/ui-projects', version: 1, favorites: [], recent: [] } })).rejects.toMatchObject({ code: 'VALIDATION' });
-  });
-
-  it('espace d’équipe à deux comptes : chacun sa préférence ; l’autre compte ne la voit pas', async () => {
-    const owner = await app.call('access.enableTeam', { confirm: true });
-    const role = await app.call('access.createRole', { name: 'Préférences', permissions: [{ grant: { kind: 'group', group: 'default' }, scope: { kind: 'workspace' } }] });
-    const bea = await app.call('access.createAccount', { name: 'Béa' });
-    await app.call('access.assign', { accountId: bea.id, roleId: role.id, scope: { kind: 'workspace' } });
-    await app.call('ui.setPreferences', { scope: 'analyses', data: drawingGrid });
-    await app.call('access.selectAccount', { accountId: bea.id });
-    const beaPrefs = await app.call('ui.getPreferences');
-    expect(beaPrefs.accountKey).toBe(bea.id);
-    expect(analysesViewOf(beaPrefs.entries)).toBeNull();
-    expect(resolveAnalysesView(analysesViewOf(beaPrefs.entries)).ishikawa).toBe('table');
-    await app.call('ui.setPreferences', { scope: 'analyses', data: withAnalysisView(null, 'decision_matrix', 'drawing') });
-    await app.call('access.selectAccount', { accountId: owner.currentAccount!.id });
-    expect(analysesViewOf((await app.call('ui.getPreferences')).entries)).toEqual(drawingGrid);
-  });
-
-  it('poste « station » : écriture dans l’espace refusée, écriture sur le poste relue après relance', async () => {
-    const { BACKEND_MODULES } = await import('../../src/backend/modules/registry');
-    await app.call('access.enableTeam', { confirm: true });
-    await app.call('workspace.close');
-    const modules = BACKEND_MODULES.map((m) =>
-      m.id === 'sync'
-        ? { ...m, createHandlers: (ctx: Parameters<NonNullable<typeof m.createHandlers>>[0]) => ({ ...m.createHandlers!(ctx), 'sync.node': () => ({ state: 'registered', node: 'n1', since: null, tokenAccountId: 'compte-d-une-autre-personne' }) }) }
-        : m,
-    );
-    const station = env.makeApp({ modules });
-    await station.call('workspace.open', { directory: join(env.workspacesDir, 'ws') });
-    const prefs = await station.call('ui.getPreferences');
-    expect(preferenceTarget(prefs)).toBe('station');
-    await expect(station.call('ui.setPreferences', { scope: 'analyses', data: drawingGrid })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    await station.call('ui.setStationPreferences', { scope: 'analyses', data: drawingGrid });
-    await station.call('workspace.close');
-    // Relance : une application neuve sur le même espace.
-    const again = env.makeApp({ modules });
-    await again.call('workspace.open', { directory: join(env.workspacesDir, 'ws') });
-    const got = await again.call('ui.getPreferences');
-    expect(got.entries.find((e) => e.scope === 'analyses')).toMatchObject({ savedOn: 'station', data: drawingGrid });
-  });
-
-  it('équipe sans compte choisi : aucune cible d’écriture (la bascule vaut pour la session)', async () => {
-    await app.call('access.enableTeam', { confirm: true });
-    await app.call('access.leaveAccount');
-    const prefs = await app.call('ui.getPreferences');
-    expect(prefs).toMatchObject({ accountKey: null, writesTo: null, entries: [] });
-    expect(preferenceTarget(prefs)).toBeNull();
   });
 
   it('la préférence n’entre pas dans une analyse : contenu refusé s’il porte une vue', async () => {

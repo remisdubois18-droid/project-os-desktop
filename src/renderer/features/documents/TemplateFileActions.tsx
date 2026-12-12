@@ -9,7 +9,6 @@ import { call } from '../../api/client';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 import { TEMPLATE_FILTERS, type useRunner } from './common';
 import { replaceDraft } from './replace-draft';
-import { ConnectionNote, DiffusionNotice } from './TemplateSharing';
 import { MOTS } from './mots-modeles';
 
 type Runner = ReturnType<typeof useRunner>;
@@ -208,8 +207,6 @@ export function ReplaceDraftFile({ t, draft, runner, onReplaced }: { t: Template
               </label>
             </div>
           )}
-          <DiffusionNotice shared={!!t.shared} keepsIdentifying={false} identifying={keeps} />
-          <ConnectionNote shared={t.shared} />
         </Modal>
       )}
     </>

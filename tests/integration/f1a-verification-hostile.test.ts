@@ -236,13 +236,6 @@ describe('F1A — obstacles : valide mais non applicable ici', () => {
     expect(same.homonyms.join(' ')).toMatch(/même nom que le vôtre \(« Marie »\)/);
     expect(same.blockers.map((x: any) => x.reason)).not.toContain('hostile');
   });
-  it('espace d’équipe : aucune application, aucun aperçu', async () => {
-    const x = (await poste(env, 'Camille')).app;
-    await x.call('access.enableTeam', { confirm: true, accountName: 'Camille' });
-    const e = await call(x, 'projectfile.inspect', { filePath: goodPath }).then(() => null, (y) => y);
-    expect(e.code).toBe('UNSUPPORTED');
-    expect(e.details.reason).toBe('team_space');
-  });
 });
 
 describe('F1A — la base de contrôle est libérée et le fichier lu n’est jamais modifié', () => {

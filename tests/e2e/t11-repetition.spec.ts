@@ -3,9 +3,10 @@
  * fixe ANCIENNE (6 janvier 2020, toutes les semaines) ; on n'affirme que ce qui est vrai quel que soit le jour : à l'ouverture, **exactement une carte** est créée (la plus
  * récente), les dates passées sont dites (plus de dix : on en propose dix), rouvrir ne crée **toujours** qu'une carte, « Annuler » range la carte (archive), une répétition
  * n'archive jamais. Les cases et les réglages se **cliquent** puis on **attend l'état** (L4). Essai écrit dans la même passe que le code (écart dit au journal de la fiche).
- */
+
+ * (Les cas de comptes à lecture limitée ont été retirés avec le travail en équipe, D-313.) */
 import { expect, test, type Page } from '@playwright/test';
-import { launch, sandbox, sansCodeSurCePoste, type Sandbox } from './app';
+import { launch, sandbox, type Sandbox } from './app';
 import { api, setupFree } from './helpers/t6-colonnes';
 import { ongletProjet } from './helpers/onglets-projet';
 
@@ -90,7 +91,7 @@ test('« Annuler » du bandeau range la carte créée (archivée, jamais supprim
   await run.app.close();
 });
 
-test('projet en pause : rien n’est créé, le bandeau dit pourquoi ; compte à lecture limitée : ni carte ni bandeau, aucun refus', async () => {
+test('projet en pause : rien n’est créé, le bandeau dit pourquoi', async () => {
   test.setTimeout(420_000);
   const { s, app, projectId } = await prepare('Pause', async (page, pid) => void (await api(page, 'automation.setPaused', { projectId: pid, paused: true })));
   let run = await reopen(s, 'Pause', app);
@@ -101,37 +102,7 @@ test('projet en pause : rien n’est créé, le bandeau dit pourquoi ; compte à
   await api(run.page, 'automation.setPaused', { projectId, paused: false });
   run = await reopen(s, 'Pause', run.app);
   await expect(banner(run.page)).toContainText('1 carte a été créée à l’ouverture : Point hebdo.');
-  // Compte à lecture limitée.
-  await api(run.page, 'access.enableTeam', { confirm: true });
-  await sansCodeSurCePoste(run.page);
-  const lou = await api<{ id: string }>(run.page, 'access.createAccount', { name: 'Lou' });
-  const role = await api<{ id: string }>(run.page, 'access.createRole', {
-    name: 'Lecture d’une carte',
-    permissions: [
-      { grant: { kind: 'group', group: 'projects', nature: 'read' }, scope: { kind: 'workspace' } },
-      { grant: { kind: 'capability', method: 'items.list' }, scope: { kind: 'workspace' } },
-      { grant: { kind: 'capability', method: 'items.get' }, scope: { kind: 'workspace' } },
-    ],
-  });
-  await api(run.page, 'access.assign', { accountId: lou.id, roleId: role.id, scope: { kind: 'project', projectId } });
-  await api(run.page, 'access.selectAccount', { accountId: lou.id });
-  const before = (await items(run.page, projectId)).length;
-  run = await reopen(s, 'Pause', run.app).catch(async () => {
-    // Un compte sans accès recharge sur une autre page : on revient au tableau.
-    return run;
-  });
-  await expect(run.page.getByTestId('kanban-filter-open')).toBeVisible();
-  await expect(banner(run.page)).toBeHidden();
-  const refused = await run.page.evaluate(
-    async ({ projectId }) => {
-      const b = (globalThis as unknown as { projectOs: { invoke: (m: never, p: never) => Promise<{ ok: boolean }> } }).projectOs;
-      return b.invoke('automation.list' as never, { projectId } as never);
-    },
-    { projectId },
-  );
-  expect(refused.ok).toBe(false);
   await run.app.close();
-  void before;
 });
 
 test('fenêtre « Automatisations » : créer une répétition (clic puis attendre l’état), la mettre en pause, la mettre de côté, la remettre ; focus rendu ; Échap', async () => {

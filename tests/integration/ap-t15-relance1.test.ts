@@ -8,10 +8,8 @@ import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
-import { ACCESS_PRESETS } from '../../src/core/access';
 import { buildRules } from '../../src/core/access/catalog';
 import { API_MODULE_PARAMS } from '../../src/core/contracts/api';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import type { AskInput } from '../../src/core/contracts/api/providers';
 import { PosError } from '../../src/core/contracts/errors';
 import { hybride_1_0_0 } from '../../src/core/methods/library/hybride-1.0.0';
@@ -205,42 +203,11 @@ describe('M2 — ligne enregistrée avec une clé inconnue', () => {
 });
 
 describe('I2 — la lecture du réglage est dans le groupe de l’IA', () => {
-  const cap = (method: string): AccessPermission => ({ grant: { kind: 'capability', method }, scope: WS });
-
-  async function accountWith(name: string, permissions: AccessPermission[]) {
-    const acc = await app.call('access.createAccount', { name });
-    const role = await app.call('access.createRole', { name: `Rôle de ${name}`, permissions });
-    await app.call('access.assign', { accountId: acc.id, roleId: role.id, scope: WS });
-    return acc;
-  }
-
   it('catalogue : lecture dans « Utilisation de l’IA », comme le réglage et l’accord (administration)', () => {
     const rules = buildRules(API_MODULE_PARAMS);
     expect(rules.get('assistantSettings.dataClasses')).toMatchObject({ nature: 'read', group: 'providers' });
     expect(rules.get('assistantSettings.setDataClasses')).toMatchObject({ nature: 'admin', group: 'providers' });
     expect(rules.get('assistantSettings.acceptDataClasses')).toMatchObject({ nature: 'admin', group: 'providers' });
-  });
-
-  it('un compte au préréglage « Observateur » (sans assistant) ne lit ni le réglage ni le nom de qui l’a fait', async () => {
-    await app.call('access.enableTeam', { confirm: true, accountName: 'Camille' });
-    await app.call('assistantSettings.setDataClasses', { classes: ['project.people'] });
-    const observateur = await accountWith('Léa', [...ACCESS_PRESETS.find((p) => p.key === 'observateur')!.permissions]);
-    await app.call('access.selectAccount', { accountId: observateur.id });
-    const refused = await rejected(app.call('assistantSettings.dataClasses', undefined));
-    expect(refused.code).toBe('FORBIDDEN');
-    expect(refused.message).not.toContain('Camille');
-  });
-
-  it('M6 — un compte qui lit le réglage sans lire les connexions voit le réglage, aucun accord listé', async () => {
-    const c = await connect();
-    await app.call('access.enableTeam', { confirm: true, accountName: 'Camille' });
-    await app.call('assistantSettings.setDataClasses', { classes: ['project.people'] });
-    await app.call('assistantSettings.acceptDataClasses', { configId: c.id, classes: ['project.people'], consent: true });
-    const noe = await accountWith('Noé', [cap('assistantSettings.dataClasses')]);
-    await app.call('access.selectAccount', { accountId: noe.id });
-    const state = await app.call('assistantSettings.dataClasses', undefined);
-    expect(state.classes.filter((x) => x.allowed).map((x) => x.key)).toEqual(['project.people']);
-    expect(state.accords).toEqual([]);
   });
 
   it('M6 — une autre erreur que le refus de droit n’est pas avalée : la lecture échoue', async () => {

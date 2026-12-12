@@ -1,22 +1,21 @@
 /**
  * SM-07 — aucune lecture n'écrit (ARB-R-22) ; la corbeille hors de « Utilisée par » (D-133, D-157).
  *
- * (1) projet sans lignes d'étapes : `total_changes()` inchangé, aucune opération répliquée, aucune ligne créée pour
+ * (1) projet sans lignes d'étapes : `total_changes()` inchangé, aucune ligne créée pour
  *     `phases.overview`, `projects.closureOverview` et les indicateurs du portefeuille ;
  * (2) étapes, clôture, portefeuille et cockpit identiques avant et après la réparation par un geste d'écriture ;
- * (3) un projet à la corbeille n'est pas compté dans « Utilisée par » (compte qui lit tout, ou à lecture partielle).
+ * (3) un projet à la corbeille n'est pas compté dans « Utilisée par ».
  * Aucune date du jour n'est lue.
+ * (Les essais du mode équipe — comptes, rôles, droits, postes, point — ont été retirés avec le mode équipe, D-313.)
  */
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 let env: TestEnv;
 afterEach(() => env?.cleanup());
 const TODAY = '2026-06-15';
-const WS = { kind: 'workspace' } as const;
 
 async function workspace() {
   env = testEnv();
@@ -27,7 +26,6 @@ async function workspace() {
 const num = (app: BackendApp, sql: string) => app.requireSession().db.get<{ n: number }>(sql)!.n;
 const stamp = (app: BackendApp) => ({
   changes: num(app, 'SELECT total_changes() AS n'),
-  ops: num(app, 'SELECT COUNT(*) AS n FROM sync_ops'),
   phases: num(app, 'SELECT COUNT(*) AS n FROM project_phases'),
 });
 /** Projet à étapes dont les lignes d'étapes n'existent pas (projet créé avant l'exécution des phases). */
@@ -111,27 +109,4 @@ describe('SM-07 (3) : la corbeille hors de « Utilisée par »', () => {
     expect((await app.call('methods.get', { key: m.key, version: m.version })).projectCount).toBe(1);
   });
 
-  it('compte à lecture partielle : le projet lu à la corbeille n’est pas compté, aucun projet non lu déduit', async () => {
-    const app = await workspace();
-    const a = await app.call('projects.create', { name: 'Alpha', methodKey: 'builtin.phases' });
-    await app.call('projects.create', { name: 'Bêta', methodKey: 'builtin.phases' });
-    const c = await app.call('projects.create', { name: 'Gamma', methodKey: 'builtin.phases' });
-    const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
-    await app.call('access.selectAccount', { accountId: owner.id });
-    const acc = await app.call('access.createAccount', { name: 'Lea' });
-    const grp: AccessPermission = { grant: { kind: 'group', group: 'projects', nature: 'read' }, scope: { kind: 'project', projectId: a.id } };
-    const role = await app.call('access.createRole', { name: 'Rôle de Lea', permissions: [grp] });
-    await app.call('access.assign', { accountId: acc.id, roleId: role.id, scope: { kind: 'project', projectId: a.id } });
-    // Gamma (non lu) à la corbeille, par le propriétaire.
-    await app.call('projects.delete', { id: c.id, rev: c.rev });
-    await app.call('access.selectAccount', { accountId: acc.id });
-    expect(await countOf(app)).toBe(1);
-    // Le projet lu va à la corbeille : plus compté ; les projets non lus n'y sont pour rien.
-    await app.call('access.selectAccount', { accountId: owner.id });
-    await app.call('projects.delete', { id: a.id, rev: (await app.call('projects.get', { id: a.id })).project.rev });
-    await app.call('access.selectAccount', { accountId: acc.id });
-    const rows = await app.call('methods.list', {});
-    expect(rows.find((m) => m.key === 'builtin.phases' && m.version === '1.3.0')?.projectCount ?? 0).toBe(0);
-    void WS;
-  });
 });

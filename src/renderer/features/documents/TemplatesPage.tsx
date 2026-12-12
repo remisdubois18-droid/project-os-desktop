@@ -15,7 +15,6 @@ import { ContentReviewDetails } from '../projects/content-review';
 import { concernsDocuments, CONTENT_REVIEW_WARNING, isTemplateFile, TEMPLATE_EXTENSIONS, TEMPLATE_FILTERS, useRunner, withoutTemplateExtension } from './common';
 import { TemplateView } from './TemplateView';
 import { useExtensionOrigins } from '../projects/extension-origins';
-import { DiffusionNotice, SharedBadge, useSharedWithTeam } from './TemplateSharing';
 
 export const ORIGIN_LABELS: Record<TemplateSummary['origin'], string> = {
   imported: 'Importé',
@@ -38,7 +37,6 @@ function ImportDialog({ onClose, onImported, minutes = false }: { onClose: () =>
   const [found, setFound] = useState<{ identifying: string[]; unreadable: string[]; blocking: boolean; slots: number; problems: string[]; activeContent: string[]; images: string[]; review: ContentReview; convertedFrom?: string } | null>(null);
   // Contenu actif (écart EC-31) : l'import exige une confirmation explicite.
   const [acceptActive, setAcceptActive] = useState(false);
-  const shared = useSharedWithTeam();
   const { run, error, busy } = useRunner();
 
   // Inspection préalable (rien n'est écrit) : ce qui sera retiré de la copie.
@@ -120,7 +118,6 @@ function ImportDialog({ onClose, onImported, minutes = false }: { onClose: () =>
       <ErrorBanner error={error} />
       <form id="documents-import" onSubmit={submit}>
         {/* Avertissement avant diffusion (D-49) : l'espace est partagé avec l'équipe, ce modèle parviendra à tous ses membres. */}
-        <DiffusionNotice shared={shared} keepsIdentifying={destination === 'private' && !anonymize} identifying={found?.identifying ?? []} />
         <FormField
           label={`Fichier modèle (${TEMPLATE_EXTENSIONS.join(', ')})`}
           htmlFor="documents-import-path"
@@ -444,7 +441,6 @@ export function TemplatesPage() {
                       {t.publishedVersion !== null ? <Badge tone="success">Publiée v{t.publishedVersion}</Badge> : <Badge tone="warning">Non publiée</Badge>}
                       {t.draftVersion !== null && <Badge tone="info">Brouillon v{t.draftVersion}</Badge>}
                       {t.archived && <Badge tone="muted">Archivé</Badge>}
-                      <SharedBadge shared={t.shared} />
                       {t.catalogNotices.length > 0 && (
                         <Badge tone="warning" title={t.catalogNotices.join('\n')}>
                           Catalogue à vérifier

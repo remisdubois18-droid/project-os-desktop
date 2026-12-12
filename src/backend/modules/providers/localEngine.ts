@@ -1,12 +1,12 @@
 /**
  * Pilote du moteur de transcription local (R-34, CH-T) : lance `src/backend/stt-worker.ts` en processus séparé
- * (`child_process.fork` — Node dans les tests, `ELECTRON_RUN_AS_NODE=1` sous le binaire Electron), une transcription
+ * (`child_process.fork` sous Node dans les essais, `utilityProcess` d'Electron dans l'application, SEC-02), une transcription
  * à la fois, délai borné, aucun réseau. Le modèle et le VAD vivent dans le dossier moteur :
  * `engine/models/whisper-small/` et `engine/vad/` (installateur : `resources/engine/` ; développement :
  * `build/engine/`). Remplaçables par `POS_STT_ENGINE_DIR` et `POS_STT_WORKER` (essais, moteur factice) —
  * ignorées dans l'application installée, où seul le moteur livré est admis (SEC-A-2).
  */
-import { fork, type ChildProcess } from 'node:child_process';
+import { nodeProcessHost, type NodeChild } from '../../util/node-process';
 import { appendFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { LOCAL_STT_PASSAGES_SUFFIX } from '../../../core/contracts/api/recordings';
@@ -105,7 +105,6 @@ let running: Promise<unknown> | null = null;
 function workerEnv(job: Record<string, unknown>): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = {
     PATH: process.env.PATH ?? '',
-    ELECTRON_RUN_AS_NODE: '1',
     POS_STT_JOB: JSON.stringify(job),
   };
   for (const k of ['SystemRoot', 'TEMP', 'TMP', 'HOME', 'USERPROFILE', 'LANG']) if (process.env[k]) env[k] = process.env[k];
@@ -130,13 +129,15 @@ function keepPassage(job: Record<string, unknown>, p: unknown): void {
 }
 
 /** Lance le processus de travail et lit son protocole JSON sur la sortie standard. */
-function spawnWorker(job: Record<string, unknown>, timeoutMs: number, hooks: LocalSttHooks = {}): Promise<{ line: Record<string, unknown>; child: ChildProcess }> {
+function spawnWorker(job: Record<string, unknown>, timeoutMs: number, hooks: LocalSttHooks = {}): Promise<{ line: Record<string, unknown>; child: NodeChild }> {
   return new Promise((resolve, reject) => {
-    const child = fork(workerPath(), [], {
-      env: workerEnv(job),
-      execArgv: [],
-      silent: true,
-    });
+    let child: NodeChild;
+    try {
+      child = nodeProcessHost().fork(workerPath(), [], { env: workerEnv(job), serviceName: 'Transcription locale' });
+    } catch (e) {
+      reject(new LocalSttError('spawn_failed', scrubPaths(`Le moteur de transcription n’a pas pu démarrer : ${e instanceof Error ? e.message : String(e)}`)));
+      return;
+    }
     // Le processus du moteur ne survit ni à l'application ni à une annulation (aucun processus orphelin).
     const killOnExit = () => child.kill();
     process.once('exit', killOnExit);
@@ -156,7 +157,7 @@ function spawnWorker(job: Record<string, unknown>, timeoutMs: number, hooks: Loc
       child.kill();
       reject(new LocalSttError('timeout', `Transcription arrêtée après ${Math.round(timeoutMs / 60000)} min (délai maximal).`));
     }, timeoutMs);
-    child.stdout!.on('data', (d: Buffer) => {
+    child.stdout.on('data', (d: Buffer) => {
       buf += d.toString('utf8');
       let i;
       while ((i = buf.indexOf('\n')) >= 0) {
@@ -177,7 +178,7 @@ function spawnWorker(job: Record<string, unknown>, timeoutMs: number, hooks: Loc
         }
       }
     });
-    child.stderr!.on('data', (d: Buffer) => {
+    child.stderr.on('data', (d: Buffer) => {
       stderr.push(d.toString('utf8'));
       if (stderr.join('').length > 64 * 1024) stderr.splice(0, 1);
     });
@@ -187,13 +188,9 @@ function spawnWorker(job: Record<string, unknown>, timeoutMs: number, hooks: Loc
       process.removeListener('exit', killOnExit);
       reject(new LocalSttError('spawn_failed', scrubPaths(`Le moteur de transcription n’a pas pu démarrer : ${e.message}`)));
     });
-    // Relance 2 : issue tranchée une fois la sortie lue en entier : à la fermeture des flux (`close`, après la dernière
-    // ligne), pas à la seule fin du processus (`exit`, qui peut précéder les dernières lignes) ; aucun passage reçu n'est
-    // perdu. `exit` ne tranche que si la sortie est déjà finie (ou n'est pas un flux, comme un enfant simulé).
-    child.on('exit', (code) => {
-      if ((child.stdout as { readableEnded?: boolean } | null)?.readableEnded !== false) finish(code);
-    });
-    child.on('close', (code) => finish(code));
+    // Relance 2 : issue tranchée une fois la sortie lue en entier ; l'hôte ne rend `exit` qu'après la fin des deux sorties
+    // (`node-process.ts`), aucun passage reçu n'est perdu.
+    child.on('exit', (code) => finish(code));
     function finish(code: number | null) {
       if (settled) return;
       settled = true;

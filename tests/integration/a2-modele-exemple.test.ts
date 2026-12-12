@@ -76,12 +76,4 @@ describe('A2 — modèle d’exemple « Tableau de suivi »', () => {
     const all = (await app.call('documents.listTemplates', {})).filter((t) => t.name === EXAMPLE_MODEL_NAME);
     expect(all).toHaveLength(1);
   });
-
-  it('mode individuel : aucune opération de réplication', async () => {
-    const r = await run();
-    if (!r.ok) throw new Error(r.message);
-    await app.call('documents.generate', { projectId, templateId: r.templateId, title: 'Suivi' });
-    const n = app.requireSession().db.get<{ n: number }>('SELECT COUNT(*) AS n FROM sync_ops')?.n ?? 0;
-    expect(n).toBe(0);
-  });
 });

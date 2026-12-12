@@ -302,7 +302,6 @@ const PERIMETRE = new Map<string, Entree>([
     'src/core/imports/plan.ts',
     'src/core/connectors/spreadsheet.ts',
     'src/renderer/features/imports/ImportWizard.tsx',
-    'src/backend/modules/sync/index.ts',
   ]),
   ...cercle(5, ['dérogation'], [
     'src/renderer/features/projects/views/kanban-messages.ts',
@@ -353,8 +352,12 @@ const CONSERVES: Record<string, Record<string, string>> = {
 /** « sans objet » : fichiers du périmètre où la locution se trouve (elle n'est jamais remplacée). */
 const AVEC_SANS_OBJET = ['src/renderer/features/finance/WorkloadTab.tsx'];
 
-/** Ancienne exception bornée (« Demandes » 12, fichier de U, CH-56), levée par SM-29 : l'historique d'une copie partielle dit « exception justifiée ». */
-const REMOTE_HISTORY = { fichier: 'src/renderer/features/projects/remote-history.tsx', mot: 'dérogation' as Mot };
+/** Ancienne exception bornée (« Demandes » 12, fichier de U, CH-56), levée par SM-29 : la table des événements de l'historique (venue de
+ * `remote-history.tsx`, retiré avec D-313) dit « exception justifiée ». */
+const HISTORY_TABLE = { fichier: 'src/renderer/features/projects/history-events-table.tsx', mot: 'dérogation' as Mot };
+
+/** Fichiers attribués par la fiche et retirés du code depuis (V1 individuelle, D-313) : hors de la comparaison. */
+const RETIRES = new Set(['src/backend/modules/sync/index.ts']);
 
 /* --------------------------------------------------------------------------------------------------------- Essais */
 
@@ -438,7 +441,7 @@ describe('extracteur de texte visible (auto-essai)', () => {
 
 describe('périmètre : identique à « Fichiers attribués » de la fiche', () => {
   const section = fiche.slice(fiche.indexOf('## Fichiers attribués'), fiche.indexOf('**Lus sans être modifiés'));
-  const attribues = new Set([...section.matchAll(/`(src\/[^`]+\.(?:ts|tsx))`/g)].map((m) => m[1]!));
+  const attribues = new Set([...section.matchAll(/`(src\/[^`]+\.(?:ts|tsx))`/g)].map((m) => m[1]!).filter((f) => !RETIRES.has(f)));
 
   it('chaque fichier de code attribué est dans la table, et la table n’en contient pas d’autre (hors fichiers lus)', () => {
     const table = [...PERIMETRE.entries()].filter(([, e]) => e.cercle !== 'lecture').map(([f]) => f);
@@ -449,10 +452,10 @@ describe('périmètre : identique à « Fichiers attribués » de la fiche', () 
     for (const f of PERIMETRE.keys()) expect(() => lire(f), f).not.toThrow();
   });
 
-  it('remote-history.tsx n’est pas attribué à M1 ; l’exception est levée (SM-29) : il dit « exception justifiée », plus « dérogation »', () => {
-    expect(attribues.has(REMOTE_HISTORY.fichier)).toBe(false);
-    const texte = visible(lire(REMOTE_HISTORY.fichier));
-    expect(EXPRESSIONS[REMOTE_HISTORY.mot].test(texte), 'le mot est revenu').toBe(false);
+  it('history-events-table.tsx n’est pas attribué à M1 ; l’exception est levée (SM-29) : il dit « exception justifiée », plus « dérogation »', () => {
+    expect(attribues.has(HISTORY_TABLE.fichier)).toBe(false);
+    const texte = visible(lire(HISTORY_TABLE.fichier));
+    expect(EXPRESSIONS[HISTORY_TABLE.mot].test(texte), 'le mot est revenu').toBe(false);
     expect(texte).toContain('exception justifiée');
   });
 

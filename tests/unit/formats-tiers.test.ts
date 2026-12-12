@@ -38,7 +38,7 @@ describe('fichiers d’essai tiers repris sous licence libre (R-44)', () => {
     expect(pkg['build'], 'clé build de package.json').toBeUndefined();
     // `extraResources` : transcription, Access et passerelle/sondes ODB, liste exhaustive des
     // seules ressources hors asar autorisées (modèles, worker, runtime sherpa-onnx — aucun fichier d'essai possible).
-    const ALLOWED_EXTRA = new Set(['build/sheetjs', 'build/one/linux-x64', 'build/engine', 'dist/stt-worker.js', 'build/access', 'resources/odb', 'scripts/odb/project_os_odb.py', 'node_modules/sherpa-onnx-node', 'node_modules/sherpa-onnx-win-x64']);
+    const ALLOWED_EXTRA = new Set(['build/sheetjs', 'build/one/linux-x64', 'build/engine', 'dist/stt-worker.js', 'build/access', 'resources/odb', 'scripts/odb/project_os_odb.py', 'node_modules/sherpa-onnx-node', 'node_modules/sherpa-onnx-win-x64', 'resources/dictionaries']);
     const extras: unknown[] = [];
     const collectExtras = (value: unknown) => {
       if (Array.isArray(value)) value.forEach(collectExtras);

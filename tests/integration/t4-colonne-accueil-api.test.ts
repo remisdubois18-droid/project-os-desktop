@@ -4,6 +4,7 @@
  * rangement dans l'ancienne colonne d'accueil, par la même opération : aucune carte ne change de place à l'écran. Liste comparée à
  * l'état réel (plafond 500), opérations forgées refusées en entier, la colonne d'accueil ne s'archive pas. Essai écrit dans la même
  * passe que le code (écart à la règle « essais d'abord », dit au journal de la fiche).
+ * (Les essais du mode équipe — comptes, rôles, droits, postes, point — ont été retirés avec le mode équipe, D-313.)
  */
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -185,25 +186,6 @@ describe('colonne des cartes nouvelles (UC-16, UC-37)', () => {
     expect((await archiveState(app, libre.id)).intakeColumnId).toBeNull();
   });
 
-  it('droits : un réglage du projet (Responsable de projet et administrateur) ; Contributeur, Valideur, Observateur refusés', async () => {
-    const { app, libre, a, b, l1, l2, l3 } = await setup();
-    await app.call('access.enableTeam', { confirm: true });
-    const accounts: Record<string, string> = {};
-    for (const p of await app.call('access.presets')) {
-      const acc = await app.call('access.createAccount', { name: `Compte ${p.name}` });
-      const role = await app.call('access.createRole', { name: `Rôle ${p.name}`, fromPreset: p.key });
-      await app.call('access.assign', { accountId: acc.id, roleId: role.id, scope: p.key === 'administrateur' ? { kind: 'workspace' } : { kind: 'project', projectId: libre.id } });
-      accounts[p.key] = acc.id;
-    }
-    for (const role of ['contributeur', 'valideur', 'observateur']) {
-      await app.call('access.selectAccount', { accountId: accounts[role]! });
-      await rejected(setIntake(app, libre.id, b.id, a.id, [l1.id, l2.id, l3.id]), 'FORBIDDEN');
-    }
-    await app.call('access.selectAccount', { accountId: accounts['responsable-projet']! });
-    await setIntake(app, libre.id, b.id, a.id, [l1.id, l2.id, l3.id]);
-    await app.call('access.selectAccount', { accountId: accounts.administrateur! });
-    expect((await archiveState(app, libre.id)).intakeColumnId).toBe(b.id);
-  });
 });
 
 describe('règle pure `freeBoardColumns` avec la colonne d’accueil (T4b)', () => {

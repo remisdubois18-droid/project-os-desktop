@@ -9,7 +9,7 @@
  * - l'accord couvre la pièce et la dernière version publiée (compte rendu republié, autre version, autre format, pièce
  *   retirée : refus) ;
  * - la réunion doit appartenir au projet du compte de messagerie : refus **avant toute lecture** de la réunion ;
- * - la réunion et le compte rendu sont lus avec les droits du compte qui envoie (appel imbriqué) ;
+ * - la réunion et le compte rendu sont lus par un appel imbriqué (V1 individuelle, D-313 : le cas en équipe est retiré) ;
  * - une pièce au-delà de `M365_ATTACHMENT_MAX_BYTES` est refusée (même limite que Microsoft 365) ;
  * - le dossier de travail privé est effacé dans tous les cas (succès, refus, erreur du serveur) ;
  * - limite écrite : la garde « déjà envoyé » ne connaît pas la pièce (même texte, mêmes destinataires, même minute,
@@ -411,30 +411,4 @@ describe('BAO-9 étape 2 — délai entre l’aperçu et l’envoi (demande D8 :
     }
     expect(workFolders()).toEqual([]);
   });
-});
-
-describe('BAO-9 étape 2 — pièce jointe par SMTP et droits du compte', () => {
-  it('en équipe : la réunion et le compte rendu sont lus avec les droits du compte qui envoie', async () => {
-    await publish();
-    const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!.id;
-    // Compte qui administre (envoi de nature « admin ») sans droit de lecture : il envoie un texte, pas le compte rendu.
-    const sender = await app.call('access.createAccount', { name: 'Envoi seul' });
-    const role = await app.call('access.createRole', { name: 'Administration sans lecture (essai)', permissions: [{ grant: { kind: 'nature', nature: 'admin' }, scope: { kind: 'workspace' } }] });
-    await app.call('access.assign', { accountId: sender.id, roleId: role.id, scope: { kind: 'workspace' } });
-    await app.call('access.selectAccount', { accountId: sender.id });
-    const plain = await preview(mail());
-    expect(plain.attachment ?? null).toBeNull();
-    const input = withPiece({ version: 1, format: 'html' }); // page web : export reproductible (Word : demande D8)
-    await expect(preview(input)).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    await expect(send(input, 'x')).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    expect(sim.received).toHaveLength(0);
-    expect(workFolders()).toEqual([]);
-    // L'Administrateur, qui lit la réunion, joint et envoie.
-    await app.call('access.selectAccount', { accountId: owner });
-    const shown = await preview(input);
-    await send(input, shown.fingerprint);
-    expect(sim.received).toHaveLength(1);
-    expect(sim.received[0]!.data).toBe(shown.message);
-    expect(workFolders()).toEqual([]);
-  }, 60_000);
 });

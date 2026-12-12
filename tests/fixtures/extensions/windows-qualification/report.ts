@@ -6,7 +6,7 @@ export const FUNCTIONAL_CASES = [
   'product_closed', 'account_standard', 'runtime_probe', 'broker_read_scope', 'ambient_apis', 'worker_files', 'worker_network',
   'session_network', 'revocation_replay', 'disable_replay', 'foreign_token', 'write_proposals', 'signatures', 'update_permissions',
   'chosen_file', 'file_reparse', 'broker_network', 'loop_limit', 'memory_limit', 'rate_limit', 'result_limit', 'parallel_limit',
-  'account_change', 'panel', 'schedule', 'native_identity', 'cleanup',
+  'panel', 'schedule', 'native_identity', 'cleanup',
 ] as const;
 export const REQUIRED_CASES = [...FUNCTIONAL_CASES, ...NATIVE_CASES.map((x) => `native_${x}` as const)] as const;
 export type CaseId = typeof REQUIRED_CASES[number];

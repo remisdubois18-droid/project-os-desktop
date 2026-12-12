@@ -5,7 +5,7 @@
 // (`tests/unit/dist-dossier-perime.test.ts`, MC26-COORD-P-13). Elle ne s'exécute que si ce fichier est le point d'entrée.
 import { spawnSync } from 'node:child_process';
 import { rmSync } from 'node:fs';
-import { isEntryPoint } from './check-package.mjs';
+import { isEntryPoint, isRecetteBuild } from './check-package.mjs';
 
 export const OUT = 'release/linux-unpacked';
 
@@ -14,11 +14,13 @@ export const OUT = 'release/linux-unpacked';
  * @param {string[]} argv options données à electron-builder
  * @param {{ run: (cmd: string, args: string[]) => { status: number | null }, rm: typeof rmSync }} fx effets
  */
-export function distLinux(argv, { run, rm }) {
+export function distLinux(argv, { run, rm, env = process.env }) {
   let r = run('node', ['scripts/build.mjs']);
   if (r.status !== 0) return r.status ?? 1;
   rm(OUT, { recursive: true, force: true });
-  r = run('npx', ['electron-builder', '--linux', 'dir', '--publish', 'never', ...argv]);
+  // Paquet de recette (SEC-02, jamais diffusé) : débogueur de Node gardé pour Playwright ; RunAsNode reste coupé.
+  const recette = isRecetteBuild(env) ? ['-c.electronFuses.enableNodeCliInspectArguments=true'] : [];
+  r = run('npx', ['electron-builder', '--linux', 'dir', '--publish', 'never', ...recette, ...argv]);
   if (r.status !== 0) return r.status ?? 1;
   r = run('node', ['scripts/check-package.mjs', OUT]);
   return r.status ?? 1;

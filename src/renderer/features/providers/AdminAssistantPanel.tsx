@@ -107,10 +107,7 @@ interface Readiness {
  */
 export function AdminAssistantPanel({ connections }: { connections: readonly ProviderConfig[] }) {
   const readiness = useQuery<Readiness>(
-    async () => {
-      const status = await call('access.status', undefined);
-      return { team: status.team, accountId: status.currentAccount?.id ?? null };
-    },
+    () => Promise.resolve({ team: false, accountId: null }),
     [],
     (n) => n.some((x) => x.entityKind.startsWith('access_') || x.entityKind === 'workspace'),
   );

@@ -292,23 +292,6 @@ describe('Refus et fichier du projet', () => {
     expect(db().all('SELECT seq FROM meeting_session_log')).toEqual([]);
   });
 
-  it('espace d’équipe simulé : un compte en lecture seule est refusé ; le propriétaire n’écrit rien, sans refus', async () => {
-    const [a] = await points();
-    const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
-    const reader = await app.call('access.createAccount', { name: 'Paul Durand' });
-    const READS: AccessPermission = { grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'workspace' } };
-    const role = await app.call('access.createRole', { name: 'Lecture seule', permissions: [READS] });
-    await app.call('access.assign', { accountId: reader.id, roleId: role.id, scope: { kind: 'project', projectId } });
-    await app.call('access.selectAccount', { accountId: reader.id });
-    await expect(call('meetings.logSession', { meetingId, kind: 'point', agendaId: a!.id })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    expect(db().all('SELECT seq FROM meeting_session_log')).toEqual([]);
-    await app.call('access.selectAccount', { accountId: owner.id });
-    await expect(call('meetings.logSession', { meetingId, kind: 'point', agendaId: a!.id })).resolves.toEqual({ written: false });
-    expect(db().all('SELECT seq FROM meeting_session_log')).toEqual([]);
-    // En équipe, rien des enregistrements n'est lu : pas de partie « séance ».
-    expect((await app.call('meetings.minutesSource', { meetingId })).session).toBeUndefined();
-  });
-
   it('le fichier du projet se construit avec un journal et des repères retirés (tables propres au poste déclarées)', async () => {
     const { c, rec } = await seance();
     await app.call('meetings.setSpokenMark', { meetingId, agendaId: c.id, recordingId: rec.id, startMs: null });

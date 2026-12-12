@@ -270,23 +270,6 @@ describe('real MDB/ACCDB via Java and the guarded API', () => {
     const imports = join(session.info.directory, 'files', 'imports');
     expect(existsSync(imports) ? readdirSync(imports) : []).toEqual([]);
   });
-  it('read permission is checked before preview and write permission before execute', async () => {
-    const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
-    const reader = await app.call('access.createAccount', { name: 'Lecteur Access' });
-    const role = await app.call('access.createRole', { name: 'Lecture', permissions: [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'workspace' } }] });
-    await app.call('access.assign', { accountId: reader.id, roleId: role.id, scope: { kind: 'workspace' } });
-    await app.call('access.selectAccount', { accountId: reader.id });
-    const p = params('V2010.accdb'), preview = await app.call('imports.preview', p);
-    await expect(app.call('imports.execute', { ...p, fingerprint: preview.fingerprint })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    await app.call('access.selectAccount', { accountId: owner.id });
-    const noRights = await app.call('access.createAccount', { name: 'Sans accès' });
-    await app.call('access.selectAccount', { accountId: noRights.id });
-    const read = vi.spyOn(accessReader, 'readAccess');
-    await expect(app.call('imports.preview', p)).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    expect(read).not.toHaveBeenCalled();
-    await app.call('access.selectAccount', { accountId: owner.id });
-    expect(await app.call('items.list', { projectId })).toEqual([]);
-  });
   it('a workspace closed while the actual reader runs cannot receive results or writes', async () => {
     const original = accessReader.readAccess;
     let release!: () => void, entered!: () => void;

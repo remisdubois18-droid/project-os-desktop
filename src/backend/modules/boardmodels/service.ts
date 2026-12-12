@@ -25,11 +25,9 @@ export class BoardModelService {
     return this.ctx.requireSession();
   }
 
-  /** Clé du compte : `local` en espace individuel, identifiant du compte en équipe, `null` sans compte choisi. */
+  /** Clé du compte : toujours `local` (V1 sans comptes, D-312). */
   private async key(): Promise<string | null> {
-    const status = await this.ctx.app.call('access.status');
-    if (!status.team) return 'local';
-    return status.currentAccount?.id ?? null;
+    return 'local';
   }
 
   private async requireKey(): Promise<string> {

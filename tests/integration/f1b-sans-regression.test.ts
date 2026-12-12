@@ -1,14 +1,13 @@
 /**
  * F1B — non-régressions prouvées par essais nommés (aucune fonction livrée pour elles) : UC-02 (une personne seule qui ne partage rien
- * ne voit rien de nouveau et n'a aucune clé), UC-25 et UC-27 (les documents ne voyagent pas), UC-36 (aucun compte, aucun code d'équipe,
- * aucune règle de droit modifiés), SEC-REPLAY-NOYAU et SEC-REPLAY-IDENTIFIANTS (la signature n'allège aucune garde de F1A),
+ * ne voit rien de nouveau et n'a aucune clé), UC-25 et UC-27 (les documents ne voyagent pas), SEC-REPLAY-NOYAU et SEC-REPLAY-IDENTIFIANTS (la signature n'allège aucune garde de F1A),
  * SEC-OUVERTURE-PROGRAMMES (un nom de programme n'est jamais ouvert, signé ou non). Écrit dans la même passe que le code.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { cell, forge, setCell, setForgeSigner, table } from './f1a-montage';
-import { call, failure, ownFingerprint, ownProject, plant, signKit, spaceFingerprint, stationState, type SignKit } from './f1b-montage';
+import { call, failure, ownProject, plant, signKit, spaceFingerprint, stationState, type SignKit } from './f1b-montage';
 
 let kit: SignKit;
 let paulFile = '';
@@ -43,21 +42,6 @@ describe('UC-25, UC-27 — les documents ne voyagent pas', () => {
     expect(bytes).not.toContain('Plan version deux');
     expect(bytes).not.toContain('cartons, scotch');
     expect(JSON.parse(bytes.split('\n')[1]!).files.length).toBeGreaterThan(0); // l'inventaire est là
-  });
-});
-
-describe('UC-36 — aucun compte, aucun code d’équipe, aucune règle de droit modifiés', () => {
-  it('reconnaître, ne plus reconnaître, signer et remettre à jour ne touchent à aucune table d’accès', async () => {
-    const db = kit.marie.app.requireSession().db;
-    const access = db.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'access_%' ORDER BY name").map((t) => t.name);
-    const snap = () => JSON.stringify(access.map((t) => db.all(`SELECT * FROM "${t}" ORDER BY rowid`)));
-    const before = snap();
-    await call(kit.marie.app, 'projectfile.retire', { fingerprint: ownFingerprint(kit.paul)! });
-    await call(kit.marie.app, 'projectfile.recognize', { filePath: paulFile, name: 'Paul' });
-    await call(kit.marie.app, 'projectfile.deposit', { projectId: await ownProject(kit.marie, 'Autre'), plain: true });
-    await call(kit.marie.app, 'projectfile.refreshOwn', {});
-    expect(snap()).toBe(before);
-    expect(access.length).toBeGreaterThan(0);
   });
 });
 

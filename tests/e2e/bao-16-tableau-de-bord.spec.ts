@@ -1,8 +1,8 @@
 /**
  * BAO-16, étape 1, résultat 3 (UC-15) — application construite : « Exporter… » du tableau de bord, à la souris réelle.
  * PDF réel A4 portrait produit par le port d'impression et relu par `pdfjs-dist` ; classeur `.xlsx` réel relu par le
- * lecteur du produit ; aucun refus (`access.denied`) inscrit pendant le parcours, compte sans droit sur le budget compris
- * (le budget n'est alors ni demandé ni écrit, et l'encart « Budget » de l'écran s'abstient). Dates fixes lointaines : aucun essai ne dépend du jour. Postes simulés,
+ * lecteur du produit ; aucun refus (`access.denied`) inscrit pendant le parcours. Le cas du compte sans droit sur le budget a été
+ * retiré avec le travail en équipe (D-313). Dates fixes lointaines : aucun essai ne dépend du jour. Postes simulés,
  * jamais Windows.
  *
  * Relance D-264, étape E1 : le fichier suit **la disposition choisie** — « Personnaliser le tableau de bord » à la souris
@@ -19,7 +19,7 @@
  * porte ses valeurs en tableau ; `omitted` est vide ; Lou, qui ne lit pas le budget, n'a ni graphique ni tableau.
  */
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
-import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { MethodDefinition } from '../../src/core/contracts/method';
@@ -30,7 +30,7 @@ import { withRecommendedRisks } from '../../src/core/risks/recommended';
 import { hybride_1_0_0 } from '../../src/core/methods/library/hybride-1.0.0';
 import { readSheet } from '../../src/core/imports/xlsx';
 import { zipEntries } from '../fixtures/formats/odf-builder';
-import { launch, sandbox, sansCodeSurCePoste, shot } from './app';
+import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
@@ -74,9 +74,6 @@ const xlsxRows = (file: string) => {
   const sheet = zipEntries(file).find((e) => e.name === 'xl/worksheets/sheet1.xml')!.data.toString('utf8');
   return readSheet(sheet, [], new Set(), false).records.map((r) => r.cells);
 };
-const lastSeq = async (page: Page) => (await api<{ seq: number }[]>(page, 'history.list', { limit: 1 }))[0]?.seq ?? 0;
-const deniedSince = async (page: Page, seq: number) =>
-  (await api<{ seq: number; action: string; entityId: string }[]>(page, 'history.list', { limit: 1000 })).filter((e) => e.seq > seq && e.action === 'access.denied').map((e) => e.entityId);
 
 test('tableau de bord : « Exporter… » en PDF réel et en Excel ; compte sans droit sur le budget : aucun refus inscrit par l’export', async () => {
   test.setTimeout(300_000);
@@ -177,53 +174,6 @@ test('tableau de bord : « Exporter… » en PDF réel et en Excel ; compte sans
   });
   expect(direct.omitted).toEqual([]);
   expect(readFileSync(join(out, 'direct.pdf')).subarray(0, 5).toString('latin1')).toBe('%PDF-');
-
-  // Compte en équipe sans droit sur le budget : l'export ne demande pas le budget et n'inscrit aucun refus.
-  const owner = await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true });
-  await sansCodeSurCePoste(page);
-  const lou = await api<{ id: string }>(page, 'access.createAccount', { name: 'Lou' });
-  const role = await api<{ id: string }>(page, 'access.createRole', {
-    name: 'Lecture sans budget',
-    permissions: ['projects', 'items', 'documents'].map((group) => ({ grant: { kind: 'group', group, nature: 'read' }, scope: { kind: 'workspace' } })),
-  });
-  await api(page, 'access.assign', { accountId: lou.id, roleId: role.id, scope: { kind: 'workspace' } });
-  // Point de départ relevé par le propriétaire (Lou ne lit pas l'historique) : tout le parcours de Lou est compté.
-  const seq = await lastSeq(page);
-  await api(page, 'access.selectAccount', { accountId: lou.id });
-  // Écran rechargé : le tableau de bord (et son encart « Budget ») est monté sous le compte de Lou, pas gardé de l'accès précédent.
-  await page.reload();
-  await expect(page.getByTestId('current-account')).toContainText('Lou');
-  await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
-  await ongletProjet(page, 'Tableau de bord');
-  await expect(open).toBeVisible();
-  // L'encart « Budget » s'abstient (`callIfAllowed`) : il le dit, sans appeler `finance.budget`.
-  await expect(page.locator('[data-cockpit="budget"]')).toContainText('Votre compte ne lit pas le budget de ce projet.');
-  // Relance 7 (m3) : de même l'encart « Risques principaux » (D9, `callIfAllowed`), sans appeler `risks.register`.
-  await expect(page.locator('[data-cockpit="risques"]')).toContainText('Votre compte ne lit pas les risques de ce projet.');
-  const limited = join(out, 'sans-budget.xlsx');
-  await stubSave(app, limited);
-  await open.click();
-  await dialog.getByRole('radio', { name: /^Excel/ }).check();
-  await dialog.locator('[data-export-submit="dashboard"]').click();
-  await expect(dialog.locator('[data-export-done="dashboard"]')).toBeVisible();
-  // Relance 3 (m3) : la boîte ne promet pas le graphique du budget à Lou (sections envoyées sans `budgetChart` ; relevé
-  // après l'envoi, qui attend la même décision que la note).
-  await expect(dialog).toContainText('Un encart que votre compte ne lit pas le dit dans le fichier.');
-  await expect(dialog).not.toContainText('graphique du budget');
-  await dialog.locator('[data-export-close="dashboard"]').click();
-  await api(page, 'access.selectAccount', { accountId: owner.currentAccount.id });
-  // Aucun refus pendant tout le parcours de Lou, encart « Budget » de l'écran compris (D5 acceptée, D-262).
-  expect(await deniedSince(page, seq)).toEqual([]);
-  expect(existsSync(limited)).toBe(true);
-  const limitedText = JSON.stringify(xlsxRows(limited));
-  expect(limitedText).toContain('Recenser les besoins');
-  expect(limitedText).not.toContain('Montant prévu');
-  // Étape E5 : sans lecture du budget, ni graphique ni tableau de ses valeurs.
-  expect(limitedText).not.toContain('Graphique du budget');
-  // Lou lit les points (groupe « projets ») mais pas les marchés (groupe « finance ») : météo écrite, marchés par la phrase de l'écran.
-  expect(limitedText).toContain('Recette décalée.');
-  expect(limitedText).toContain('Lecture des marchés et achats non accordée à votre rôle.');
-  expect(limitedText).not.toContain('Marchés ouverts');
   await app.close();
 });
 

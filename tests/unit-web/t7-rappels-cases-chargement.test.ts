@@ -79,14 +79,6 @@ describe('lecture des cases en retard', () => {
     expect(r.caseProjects[0]!.cards.map((x) => x.id)).toEqual(['3']);
   });
 
-  it('droit de counts absent : aucun appel, aucune ligne, aucune erreur', async () => {
-    impl = world({ team: true, mayCounts: false, counts: { '1': c([PAST]) } });
-    const r = await load();
-    expect(calls).not.toContain('checklist.counts');
-    expect(r.caseProjects).toEqual([]);
-    expect(r.skipped.failed).toBe(0);
-  });
-
   it('lecture en échec : pas de ligne, pas de levée, le reste du chargement est intact', async () => {
     impl = world({ countsFail: true });
     const r = await load();

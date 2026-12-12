@@ -3,9 +3,6 @@
  * Chaque assertion échoue si la limite vérifiée disparaît : elle devra être retirée délibérément,
  * avec la documentation qui la porte (`docs/securite/SEC91_LIMITES_VERIFIEES.md`).
  *
- * - ~~`sync_received` n'a pas de colonne `account_id`~~ — **levée par CH-99** (`sync.0015_received_account`) :
- *   le bloc ci-dessous est gardé comme garde-fou inverse — la colonne portée à l'écriture et le filtre par
- *   identifiant (deux comptes homonymes séparés, `sec-b17-journal-compte.test.ts`) ne doivent pas régresser ;
  * - une archive héritée en clair (`*.zip` pré-CH-85) reste acceptée à l'inspection et à la
  *   restauration, avec le constat de compatibilité explicite (`archive.ts`, « format ZIP hérité ») ;
  * - les exports JSON/CSV matérialisent le document entier en mémoire : vérifié à la lecture
@@ -26,18 +23,6 @@ beforeEach(async () => {
   await app.call('workspace.create', { directory: join(env.workspacesDir, 'espace'), name: 'Espace' });
 });
 afterEach(() => env.cleanup());
-
-describe('sync_received avec account_id (limite SEC-01 levée par CH-99, garde-fou)', () => {
-  it('la table porte l’identifiant du compte en plus du nom, comme sync_ops', () => {
-    const db = app.requireSession().db;
-    const received = db.all<{ name: string }>('PRAGMA table_info(sync_received)').map((c) => c.name);
-    // `account_id` est ajoutée en fin de table par l'ALTER de `sync.0015` (ordre SQLite des colonnes ajoutées).
-    expect(received).toEqual(['id', 'point_seq', 'method', 'account_name', 'outcome', 'error', 'received_at', 'account_id']);
-    expect(db.all<{ name: string }>('PRAGMA table_info(sync_ops)').map((c) => c.name)).toContain('account_id');
-    // Les entités des opérations reçues gardent l'identifiant dans une table dédiée (source du remplissage EC-56).
-    expect(db.all<{ name: string }>('PRAGMA table_info(sync_received_entities)').map((c) => c.name)).toContain('account_id');
-  });
-});
 
 describe('archive héritée en clair acceptée (compatibilité pré-CH-85)', () => {
   it('.zip en clair : inspection valide, constat de compatibilité explicite, restauration possible', async () => {

@@ -285,7 +285,7 @@ describe('rang dans le menu', () => {
 
   it('« Personne seule » : sous « Plus », juste après « Dossier des documents » ; individuel comme équipe', () => {
     for (const team of [false, true]) {
-      const plus = providedMenu('personne-seule', { team }).groups.find((g) => g.key === 'plus')!;
+      const plus = providedMenu('personne-seule').groups.find((g) => g.key === 'plus')!;
       const i = plus.entries.indexOf('documents-folder');
       expect(i, `team=${team}`).toBeGreaterThanOrEqual(0);
       expect(plus.entries[i + 1], `team=${team}`).toBe('disques-montes');
@@ -293,7 +293,7 @@ describe('rang dans le menu', () => {
   });
 
   it('« Complet » : pas rangée, donc dans « Autres rubriques », comme « Dossier des documents »', () => {
-    const complet = providedMenu('complet', { team: true });
+    const complet = providedMenu('complet');
     expect(complet.groups.flatMap((g) => g.entries)).not.toContain('disques-montes');
     const r = resolveMenu(complet, available(), () => 'yes');
     const autres = r.groups.find((g) => g.key === OTHER_GROUP.key);
@@ -303,7 +303,7 @@ describe('rang dans le menu', () => {
   });
 
   it('« Essentiel » : pas rangée non plus ; elle reste atteignable par « Toutes les rubriques » (masquée ou non, jamais perdue)', () => {
-    const r = resolveMenu(providedMenu('essentiel', { team: false }), available(), () => 'yes');
+    const r = resolveMenu(providedMenu('essentiel'), available(), () => 'yes');
     const quelquePart = [...r.groups.flatMap((g) => g.entries.map((e) => e.key)), ...r.outOfMenu.map((e) => e.key)];
     expect(quelquePart).toContain('disques-montes');
   });

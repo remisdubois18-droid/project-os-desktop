@@ -8,15 +8,13 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
-import { ACCESS_PRESETS } from '../../src/core/access/presets';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { TimesheetWeek } from '../../src/core/contracts/api/timesheets';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { dayLongName, shiftWeeks, weekOf } from '../../src/core/domain/calendar-weeks';
 import { toIsoDate } from '../../src/core/domain/dates';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
-import { launch, sandbox, sansCodeSurCePoste, shot } from './app';
+import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
@@ -167,52 +165,5 @@ test('« Mon travail » : saisir la semaine dans deux projets (h et j), totaux p
   await expect(panel(page).locator(`tbody[data-project="${beta.id}"]`)).toHaveCount(0);
   await expect(panel(page).locator('[data-timesheets="tous-total-semaine"]')).toHaveText('9 h');
   await shot(page, 'bao4-semaine-tous-03-echec-un-projet', { hideNotifications: true });
-  await app.close();
-});
-
-test('en équipe : un compte ne voit rien du projet qu’il ne lit pas — ni son nom, ni ses éléments, ni ses temps dans le total', async () => {
-  test.setTimeout(300_000);
-  const s = sandbox();
-  const { app, page } = await launch(s);
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.getByLabel('Nom de l’espace').fill('Semaine equipe');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Semaineequipe'));
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
-  await api(page, 'methods.importDefinition', { definition: pilotageSimpleMethod() });
-  const alpha = await api<{ id: string }>(page, 'projects.create', { name: 'Alpha', methodKey: 'exemple.simple_pilotage', fields: {} });
-  const beta = await api<{ id: string }>(page, 'projects.create', { name: 'Zeta secret', methodKey: 'exemple.simple_pilotage', fields: {} });
-  const migration = await api<{ id: string }>(page, 'items.create', { projectId: alpha.id, typeKey: 'action', title: 'Migration', fields: { responsable: 'Anna', charge: 10 } });
-  const hidden = await api<{ id: string }>(page, 'items.create', { projectId: beta.id, typeKey: 'action', title: 'Dossier confidentiel', fields: { responsable: 'Anna', charge: 3 } });
-  const anna = (await api<{ people: { id: string; name: string }[] }>(page, 'people.add', { name: 'Anna' })).people.find((x) => x.name === 'Anna')!.id;
-  await api(page, 'access.enableTeam', { confirm: true });
-  await sansCodeSurCePoste(page);
-  const account = await api<{ id: string }>(page, 'access.createAccount', { name: 'Anna' });
-  const permissions: readonly AccessPermission[] = ACCESS_PRESETS.find((x) => x.key === 'contributeur')!.permissions;
-  const role = await api<{ id: string }>(page, 'access.createRole', { name: 'Contributrice d’Alpha', permissions: [...permissions] });
-  await api(page, 'access.assign', { accountId: account.id, roleId: role.id, scope: { kind: 'project', projectId: alpha.id } });
-  await api(page, 'people.setAccount', { id: anna, accountId: account.id });
-  // L'administrateur saisit pour Anna : 2 j dans Alpha, 5 j dans le projet qu'elle ne lit pas.
-  await api(page, 'timesheets.setFor', { projectId: alpha.id, personId: anna, entries: [{ itemId: migration.id, day: MON, quantity: 2 }] });
-  await api(page, 'timesheets.setFor', { projectId: beta.id, personId: anna, entries: [{ itemId: hidden.id, day: MON, quantity: 5 }] });
-
-  await api(page, 'access.selectAccount', { accountId: account.id });
-  await expect(page.getByTestId('current-account')).toContainText('Anna');
-  await myWork(page);
-  const p = panel(page);
-  await expect(p.locator('[data-timesheets="tous-total-semaine"]')).toHaveText('2 j');
-  await p.getByRole('button', { name: 'Saisir mes temps de la semaine' }).click();
-  const grid = p.locator('[data-timesheets="tous-grille"]');
-  await expect(grid.locator('tbody[data-project]')).toHaveCount(1);
-  await expect(cell(page, 'Alpha', 'A-1 Migration', MON, 'j')).toHaveValue('2');
-  await expect(grid.locator(`[data-timesheets="tous-total-jour"][data-day="${MON}"]`)).toHaveText('2 j');
-  const text = (await p.innerText()).replace(/\s+/g, ' ');
-  for (const secret of ['Zeta', 'secret', 'confidentiel', '7 j', '5 j']) expect(text, secret).not.toContain(secret);
-  expect(await p.innerHTML()).not.toContain(beta.id);
-  // Elle saisit dans Alpha : enregistré pour elle, sans rien toucher ailleurs.
-  await cell(page, 'Alpha', 'A-1 Migration', TUE, 'j').fill('1');
-  await p.getByRole('button', { name: 'Enregistrer la semaine' }).click();
-  await expect(p.locator('[data-timesheets="tous-compte-rendu"]')).toContainText('Enregistré : Alpha (1 case).');
-  await expect(p.locator('[data-timesheets="tous-total-semaine"]')).toHaveText('3 j');
-  await shot(page, 'bao4-semaine-tous-04-equipe', { hideNotifications: true });
   await app.close();
 });

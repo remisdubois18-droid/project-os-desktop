@@ -6,7 +6,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
-import { launch, sandbox, sansCodeSurCePoste, shot } from './app';
+import { launch, sandbox, shot } from './app';
 import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
@@ -220,41 +220,5 @@ test('assistant : tableau libre (ni échéance ni début, calendrier et planning
   await page.getByRole('tab', { name: 'Simulation' }).click();
   await expect(page.locator('.studio-finding-info').filter({ hasText: remark })).toBeVisible();
   await expect(page.locator('.studio-finding-warning')).toHaveCount(0);
-  await app.close();
-});
-
-test('équipe : un compte limité à la lecture n’a pas le bouton « Créer ma méthode » et aucun refus n’est inscrit au Journal', async () => {
-  const s = sandbox();
-  const { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Équipe');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Equipe'));
-  await page.getByLabel('Votre nom').fill('Camille Test');
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
-  await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Aide', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Aide', exact: true })).toBeVisible();
-
-  const owner = await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true });
-  await sansCodeSurCePoste(page);
-  const lou = await api<{ id: string }>(page, 'access.createAccount', { name: 'Lou' });
-  const lecture = await api<{ id: string }>(page, 'access.createRole', { name: 'Lecture seule', permissions: [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'workspace' } }] });
-  await api(page, 'access.assign', { accountId: lou.id, roleId: lecture.id, scope: { kind: 'workspace' } });
-  const before = await api<{ seq: number }[]>(page, 'history.list', { limit: 1 });
-  const fromSeq = before[0]?.seq ?? 0;
-
-  await api(page, 'access.selectAccount', { accountId: lou.id });
-  await expect(page.getByTestId('current-account')).toContainText('Lou');
-  await openMethods(page);
-  await expect(page.locator('tr[data-method="builtin.simple@1.6.0"]')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Créer avec un assistant' })).toHaveCount(0);
-  await expect(page.locator('[data-gallery-paths]')).toHaveCount(0);
-
-  // Le compte qui a le droit voit le bouton.
-  await api(page, 'access.selectAccount', { accountId: owner.currentAccount.id });
-  await expect(page.getByTestId('current-account')).toContainText('Camille');
-  await expect(page.getByRole('button', { name: 'Créer avec un assistant' })).toBeVisible();
-
-  const events = await api<{ seq: number; entityKind: string; entityId: string }[]>(page, 'history.list', { limit: 1000 });
-  expect(events.filter((e) => e.seq > fromSeq && e.entityKind === 'access_denial').map((e) => e.entityId)).toEqual([]);
   await app.close();
 });

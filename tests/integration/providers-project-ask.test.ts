@@ -107,19 +107,6 @@ function leaksInWorkspace(fragments: readonly string[]): string[] {
   return [...new Set(out)];
 }
 
-/** Compte d'équipe avec ces permissions sur tout l'espace (le propriétaire reste le compte choisi à la sortie). */
-async function team() {
-  const owner = (await app.call('access.enableTeam', { confirm: true, accountName: 'Camille' })).currentAccount!;
-  const member = async (name: string, permissions: AccessPermission[], scope: { kind: 'workspace' } | { kind: 'project'; projectId: string } = WS) => {
-    await app.call('access.selectAccount', { accountId: owner.id });
-    const acc = await app.call('access.createAccount', { name });
-    const role = await app.call('access.createRole', { name: `Rôle de ${name}`, permissions });
-    const assignment = await app.call('access.assign', { accountId: acc.id, roleId: role.id, scope });
-    return { acc, role, assignment };
-  };
-  const as = (accountId: string) => app.call('access.selectAccount', { accountId });
-  return { owner, member, as };
-}
 
 const rejected = async (p: Promise<unknown>) => {
   try {
@@ -298,13 +285,6 @@ describe('envoi, réponse et traces', () => {
       expect(JSON.stringify(history), w).not.toContain(w);
       expect(runs, w).not.toContain(w);
     }
-    // Second compte (équipe) : même absence dans les traces qu'il lit.
-    const { member, as } = await team();
-    const lia = (await member('Lia', [cap('projects.get'), READ_ALL, ...ASK_CAPS])).acc;
-    await as(lia.id);
-    const seen = JSON.stringify(await app.call('providers.askRuns', { projectId }));
-    expect(JSON.parse(seen)).toHaveLength(1);
-    for (const w of witnesses) expect(seen, w).not.toContain(w);
   });
 
   it('serveur qui recopie la clé entière : jamais dans le résultat, les traces ni les tables ; en-tête reçu par ce seul serveur', async () => {
@@ -329,104 +309,18 @@ describe('envoi, réponse et traces', () => {
   });
 });
 
-describe('étendue des lectures et droits (mode équipe)', () => {
-  it('équipe sans compte choisi : message exact, ni lecture ni requête (service) ; refus du répartiteur (API)', async () => {
-    const c = await connect(server.base.openai);
-    await seed();
-    const fake = new AskService({} as never, new Proxy({}, { get: () => { throw new Error('registre appelé'); } }) as unknown as RunLedger, (async (method: string) => {
-      if (method === 'access.status') return { team: true, currentAccount: null };
-      throw new Error(`lecture inattendue : ${method}`);
-    }) as never);
-    expect(await rejected(fake.askPreview(askInput(c.id)))).toMatchObject({ message: PICK_ACCOUNT });
-    expect(await rejected(fake.ask({ ...askInput(c.id), fingerprint: 'f'.repeat(64) }))).toMatchObject({ message: PICK_ACCOUNT });
-    const { owner } = await team();
-    await app.call('access.leaveAccount');
-    expect((await rejected(app.call('providers.askPreview', askInput(c.id)))).code).toBe('FORBIDDEN');
-    expect(owner.id).toBeTruthy();
-    expect(chatsOf(server)).toEqual([]);
-  });
 
-  it('compte sans projects.get : message exact au service, aucune requête', async () => {
-    const c = await connect(server.base.openai);
-    await seed();
-    const { member, as } = await team();
-    const noe = (await member('Noé', [...ASK_CAPS, { grant: READ, scope: { kind: 'type', typeKey: 'decision' } }])).acc;
-    await as(noe.id);
-    expect(await rejected(app.call('providers.askPreview', askInput(c.id)))).toMatchObject({ message: WHOLE_PROJECT });
-    expect(await rejected(app.call('providers.ask', { ...askInput(c.id), fingerprint: 'f'.repeat(64) }))).toMatchObject({ message: WHOLE_PROJECT });
-    expect(chatsOf(server)).toEqual([]);
-  });
 
-  it('compte de portée partielle (lecture d’un type, d’un objet) : message exact, aucune requête ; par le répartiteur, refus sans requête', async () => {
-    const c = await connect(server.base.openai);
-    const { a1 } = await seed();
-    const { member, as } = await team();
-    const object = (await member('Léa', [...ASK_CAPS, { grant: READ, scope: { kind: 'object', objectId: a1.id } }])).acc;
-    await as(object.id);
-    expect(await rejected(app.call('providers.askPreview', askInput(c.id)))).toMatchObject({ message: WHOLE_PROJECT });
-    expect(chatsOf(server)).toEqual([]);
-    // Droits d'IA limités à un type : refus du répartiteur, sans requête.
-    const rui = (await member('Rui', [{ grant: { kind: 'capability', method: 'providers.askPreview' }, scope: { kind: 'type', typeKey: 'action' } }, { grant: READ, scope: { kind: 'type', typeKey: 'action' } }])).acc;
-    await as(rui.id);
-    expect((await rejected(app.call('providers.askPreview', askInput(c.id)))).code).toBe('FORBIDDEN');
-    expect(chatsOf(server)).toEqual([]);
-  });
 
-  it('compte qui lit « action » mais pas « décision » : interroge, « décision » nommée sans référence ni nombre', async () => {
-    const c = await connect(server.base.openai);
-    const { d1 } = await seed();
-    const { member, as } = await team();
-    const pia = (await member('Pia', [cap('projects.get'), ...ASK_CAPS, { grant: READ, scope: { kind: 'type', typeKey: 'action' } }])).acc;
-    await as(pia.id);
-    const { preview } = await askAll(askInput(c.id, 'Que reste-t-il ?', ['action', 'decision']));
-    expect(preview.sent).toEqual([{ label: 'Action', count: 2 }]);
-    expect(preview.notSent).toEqual([{ label: 'Décision', reason: 'unreadable', count: null }]);
-    const body = chatsOf(server).at(-1)!.body;
-    expect(body).toBe(preview.request.body);
-    expect(body).toContain('Action visible alpha');
-    expect(body).not.toContain('Décision confidentielle X');
-    expect(body).not.toContain(d1.ref);
-    expect(JSON.stringify(preview.notSent)).not.toMatch(/\d/);
-  });
+async function waitFor(condition: () => boolean, ms = 5000) {
+  const end = Date.now() + ms;
+  while (!condition()) {
+    if (Date.now() > end) throw new Error('Condition non atteinte à temps.');
+    await new Promise((r) => setTimeout(r, 10));
+  }
+}
 
-  it('compte sous « @moi » : types « non lisibles en entier », rien envoyé ; recherche brute des titres', async () => {
-    const c = await connect(server.base.openai);
-    await seed();
-    const { member, as, owner } = await team();
-    const mia = (await member('Mia', [cap('projects.get'), ...ASK_CAPS, { grant: READ, scope: WS, rule: MINE }])).acc;
-    await as(mia.id);
-    const input = askInput(c.id, 'Que reste-t-il ?', ['action', 'decision']);
-    const { preview, result } = await askAll(input);
-    expect(preview.sent).toEqual([]);
-    expect(preview.notSent).toEqual([
-      { label: 'Action', reason: 'unreadable', count: null },
-      { label: 'Décision', reason: 'unreadable', count: null },
-    ]);
-    expect(result.answer!.text).toContain('contexte partiel');
-    const body = chatsOf(server).at(-1)!.body;
-    for (const title of ['Action visible alpha', 'Action de Zoé', 'Décision confidentielle X']) expect(body, title).not.toContain(title);
-    // Contrôle positif : un compte qui lit tout reçoit ces titres.
-    await as(owner.id);
-    await askAll(input);
-    const full = chatsOf(server).at(-1)!.body;
-    for (const title of ['Action visible alpha', 'Action de Zoé', 'Décision confidentielle X']) expect(full, title).toContain(title);
-  });
-
-  it('projet en copie partielle : refus avec le message exact, aucune requête', async () => {
-    const c = await connect(server.base.openai);
-    await seed();
-    const real = app.requireSession();
-    const call = (async (method: string, params: unknown) => {
-      if (method === 'projects.get') return { project: { id: projectId, name: 'Copie', currentPhase: null, copy: true }, method: { definition: { objectTypes: [], workflows: [], phases: [] } } };
-      return (app.call as (m: string, p: unknown) => Promise<unknown>)(method, params);
-    }) as never;
-    const ledger = real.service<{ runLedger(): RunLedger }>('providers', () => { throw new Error('service absent'); }).runLedger();
-    const copy = new AskService(real, ledger, call);
-    expect(await rejected(copy.askPreview(askInput(c.id)))).toMatchObject({ message: WHOLE_PROJECT });
-    expect(await rejected(copy.ask({ ...askInput(c.id), fingerprint: 'f'.repeat(64) }))).toMatchObject({ message: WHOLE_PROJECT });
-    expect(chatsOf(server)).toEqual([]);
-  });
-
+describe('étendue des lectures', () => {
   it('A5 : au-delà des bornes, la plus grande liste est exclue en entier (type et nombre), jamais coupée', async () => {
     const c = await connect(server.base.openai);
     const long = 'x'.repeat(480);
@@ -439,43 +333,3 @@ describe('étendue des lectures et droits (mode équipe)', () => {
     expect(result.answer!.text).toContain('Réponse fondée sur un contexte partiel');
   }, 120_000);
 });
-
-describe('portée d’askRuns', () => {
-  it('sans projet : projets lus en entier, relu à chaque appel (retrait puis retour du droit) ; second compte sans contenu', async () => {
-    const c = await connect(server.base.openai);
-    await seed();
-    const beta = (await app.call('projects.create', { name: 'Bêta', methodKey: 'builtin.simple' })).id;
-    await app.call('items.create', { projectId: beta, typeKey: 'action', title: 'Action bêta secrète' });
-    const { member, as, owner } = await team();
-    const bob = await member('Bob', [cap('providers.askRuns')]);
-    const reader = await app.call('access.createRole', { name: 'Lecture de projet', permissions: [cap('projects.get'), READ_ALL] });
-    await app.call('access.assign', { accountId: bob.acc.id, roleId: reader.id, scope: { kind: 'project', projectId } });
-    const bobBeta = await app.call('access.assign', { accountId: bob.acc.id, roleId: reader.id, scope: { kind: 'project', projectId: beta } });
-    await as(owner.id);
-    const first = await app.call('providers.ask', { ...askInput(c.id, 'Question alpha 5521'), fingerprint: (await app.call('providers.askPreview', askInput(c.id, 'Question alpha 5521'))).fingerprint });
-    const betaInput = { ...askInput(c.id, 'Question bêta 5522'), projectId: beta };
-    const second = await app.call('providers.ask', { ...betaInput, fingerprint: (await app.call('providers.askPreview', betaInput)).fingerprint });
-    await as(bob.acc.id);
-    expect((await app.call('providers.askRuns', {})).map((r) => r.id).sort()).toEqual([first.run.id, second.run.id].sort());
-    expect((await app.call('providers.askRuns', { projectId: beta })).map((r) => r.id)).toEqual([second.run.id]);
-    expect(JSON.stringify(await app.call('providers.askRuns', {}))).not.toMatch(/Question alpha|Question bêta|Action bêta secrète|Réponse de test/);
-    await as(owner.id);
-    await app.call('access.unassign', { id: bobBeta.id });
-    await as(bob.acc.id);
-    expect((await app.call('providers.askRuns', {})).map((r) => r.id)).toEqual([first.run.id]);
-    expect((await rejected(app.call('providers.askRuns', { projectId: beta }))).code).toBe('FORBIDDEN');
-    await as(owner.id);
-    await app.call('access.assign', { accountId: bob.acc.id, roleId: reader.id, scope: { kind: 'project', projectId: beta } });
-    await as(bob.acc.id);
-    expect((await app.call('providers.askRuns', {})).map((r) => r.id).sort()).toEqual([first.run.id, second.run.id].sort());
-  });
-});
-
-
-async function waitFor(condition: () => boolean, ms = 5000) {
-  const end = Date.now() + ms;
-  while (!condition()) {
-    if (Date.now() > end) throw new Error('Condition non atteinte à temps.');
-    await new Promise((r) => setTimeout(r, 10));
-  }
-}

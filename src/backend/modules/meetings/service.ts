@@ -440,7 +440,7 @@ export class MeetingService {
    */
   private teamSpace(): boolean {
     try {
-      return this.s.db.get<{ value: string }>(`SELECT value FROM access_settings WHERE key = 'team'`)?.value === '1';
+      return false;
     } catch {
       return true;
     }
@@ -550,15 +550,12 @@ export class MeetingService {
   }
 
   /**
-   * Participants avec nom courant du compte relié : jointure sur `access_accounts` (table du module `access`,
-   * lue en SQL comme le fait `recordings` — aucun import inter-modules, frontière respectée). Un compte
-   * renommé est suivi ; un compte disparu laisse le nom stocké en repli.
+   * Participants de la réunion, dans l'ordre. V1 individuelle (D-313) : aucun compte relié, le nom stocké fait foi.
    */
   private participants(meetingId: string): Participant[] {
     return this.s.db
       .all<ParticipantRow>(
-        `SELECT p.*, a.name AS account_name FROM meeting_participants p
-         LEFT JOIN access_accounts a ON a.id = p.account_id
+        `SELECT p.*, NULL AS account_name FROM meeting_participants p
          WHERE p.meeting_id = ? ORDER BY p.position`,
         meetingId,
       )
@@ -1100,8 +1097,7 @@ export class MeetingService {
 
   private participantRow(id: string): ParticipantRow {
     const row = this.s.db.get<ParticipantRow>(
-      `SELECT p.*, a.name AS account_name FROM meeting_participants p
-       LEFT JOIN access_accounts a ON a.id = p.account_id
+      `SELECT p.*, NULL AS account_name FROM meeting_participants p
        WHERE p.id = ?`,
       id,
     );
@@ -1109,19 +1105,9 @@ export class MeetingService {
     return row;
   }
 
-  /**
-   * Compte à relier à un participant (invitation R-48, lot L4.2) : le compte doit exister et être **actif** —
-   * un compte inactif ne reçoit jamais d'accès dérivé, donc inviter un compte désactivé serait sans effet.
-   */
-  private accountForInvitation(accountId: string): { id: string; name: string } {
-    const account = this.s.db.get<{ id: string; name: string; active: number }>('SELECT id, name, active FROM access_accounts WHERE id = ?', accountId);
-    if (!account) throw new PosError('NOT_FOUND', 'Compte introuvable.', [{ path: 'accountId', message: 'Compte introuvable.' }]);
-    if (!account.active) {
-      throw new PosError('VALIDATION', `Le compte « ${account.name} » est désactivé : réactivez-le avant de l’inviter à une réunion.`, [
-        { path: 'accountId', message: 'Compte désactivé.' },
-      ]);
-    }
-    return { id: account.id, name: account.name };
+  /** Invitation d'un compte (R-48) : V1 individuelle (D-313), l'espace n'a pas de comptes. */
+  private accountForInvitation(_accountId: string): { id: string; name: string } {
+    throw new PosError('VALIDATION', 'Cet espace n’a pas de comptes : ajoutez le participant par son nom.', [{ path: 'accountId', message: 'Aucun compte dans cet espace.' }]);
   }
 
   private assertUniqueName(meetingId: string, name: string, selfId?: string): void {
@@ -1400,14 +1386,7 @@ export class MeetingService {
       throw new PosError('CONFLICT', 'Un élément occupe le chemin de cette pièce jointe : rétablissement impossible sans l’écraser.');
     }
     const files = this.deps?.files ?? null;
-    let present = files ? this.restorable(row) : false;
-    if (!present && this.deps?.invoke) {
-      // Une seule tentative, seulement quand le contenu manque : la méthode de K dépose le contenu au
-      // magasin de l'espace ; un échec lisible est confirmé par la présence réelle au magasin, pas au
-      // simple succès de l'appel (la forme de la réponse peut précéder la livraison de la méthode).
-      const r = await this.deps.invoke('sync.fetchContent', { sha256: row.sha256, size: Number(row.size) });
-      if (r.ok && files) present = this.restorable(row);
-    }
+    const present = files ? this.restorable(row) : false;
     if (!present || !files) {
       throw new PosError('CONFLICT', 'Le contenu de cette pièce jointe n’est pas sur ce poste : il ne peut pas être rétabli ici.');
     }

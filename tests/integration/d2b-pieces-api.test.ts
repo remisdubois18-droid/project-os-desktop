@@ -259,42 +259,6 @@ describe('lecture : états du fichier (f)', () => {
   });
 });
 
-describe('droits en équipe (g)', () => {
-  it('Contributeur et Responsable joignent et retirent ; Valideur et Observateur lisent ; lecture limitée : compteurs refusés ; compte sans écriture : aucun dépôt', async () => {
-    const { app, dir, alpha, a1 } = await setup();
-    const status = await app.call('access.enableTeam', { confirm: true });
-    const accounts: Record<string, string> = {};
-    for (const p of await app.call('access.presets')) {
-      const acc = await app.call('access.createAccount', { name: `Compte ${p.name}` });
-      const role = await app.call('access.createRole', { name: `Rôle ${p.name}`, fromPreset: p.key });
-      await app.call('access.assign', { accountId: acc.id, roleId: role.id, scope: p.key === 'administrateur' ? WS : { kind: 'project', projectId: alpha.id } });
-      accounts[p.key] = acc.id;
-    }
-    const as = (k: string) => app.call('access.selectAccount', { accountId: accounts[k]! });
-    await as('contributeur');
-    const f = (await app.call('cardfile.add', { itemId: a1.id, sourcePath: src('contrib.txt') })).files[0]!;
-    await as('responsable-projet');
-    await app.call('cardfile.add', { itemId: a1.id, sourcePath: src('chef.txt') });
-    await app.call('cardfile.remove', { id: f.id });
-    for (const k of ['valideur', 'observateur']) {
-      await as(k);
-      expect((await app.call('cardfile.list', { itemId: a1.id })).files.length).toBe(1);
-      expect((await app.call('cardfile.counts', { projectId: alpha.id })).counts[a1.id]).toBe(1);
-      const before = contents(dir);
-      await rejected(app.call('cardfile.add', { itemId: a1.id, sourcePath: src(`${k}.txt`, k) }), 'FORBIDDEN');
-      expect(contents(dir)).toBe(before);
-      await rejected(app.call('cardfile.remove', { id: (await app.call('cardfile.list', { itemId: a1.id })).files[0]!.id }), 'FORBIDDEN');
-    }
-    await app.call('access.selectAccount', { accountId: status.currentAccount!.id });
-    const acc = await app.call('access.createAccount', { name: 'Limité' });
-    const role = await app.call('access.createRole', { name: 'Lecture par type', permissions: [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'type', typeKey: 'action' } }] });
-    await app.call('access.assign', { accountId: acc.id, roleId: role.id, scope: WS });
-    await app.call('access.selectAccount', { accountId: acc.id });
-    await rejected(app.call('cardfile.counts', { projectId: alpha.id }), 'FORBIDDEN');
-    await rejected(app.call('cardfile.add', { itemId: a1.id, sourcePath: src('limite.txt') }), 'FORBIDDEN');
-  });
-});
-
 describe('trace (h), compteurs (i)', () => {
   it('libellés français, résumé avec le nom du fichier, aucun chemin du poste ni champ technique ; carte ou pièce invalide : aucun « identifiant »', async () => {
     const { app, dir, alpha, a1 } = await setup();
@@ -328,42 +292,5 @@ describe('trace (h), compteurs (i)', () => {
     expect(history).toMatch(/MODULE_KIND_LABELS[^=]*=\s*\{[\s\S]*?\bcard_file:\s*'Pièce jointe'/);
     const page = readFileSync(new URL('../../src/renderer/features/history/JournalPage.tsx', import.meta.url), 'utf8');
     expect(page).toMatch(/KIND_LABELS[^=]*=\s*\{[\s\S]*?\bcard_file:\s*'Pièce jointe'/);
-  });
-});
-
-describe('export, sauvegarde (j)', () => {
-  const PW = 'mot-de-passe-de-test';
-  it('la table et les fichiers sont présents ; added_by pseudonymisé dans l’export anonymisé ; sauvegarde restaurée : mêmes pièces, mêmes octets', async () => {
-    const { app, a1 } = await setup();
-    const status = await app.call('access.enableTeam', { confirm: true });
-    const bernard = await app.call('access.createAccount', { name: 'Bernard' });
-    const admin = (await app.call('access.roles')).find((r) => r.fromPreset === 'administrateur')!;
-    await app.call('access.assign', { accountId: bernard.id, roleId: admin.id, scope: WS });
-    await app.call('access.selectAccount', { accountId: bernard.id });
-    const bytes = Buffer.from('octets de la pièce de Bernard');
-    await app.call('cardfile.add', { itemId: a1.id, sourcePath: src('bernard.txt', bytes) });
-    await app.call('access.selectAccount', { accountId: status.currentAccount!.id });
-    const { decryptPayload } = await import('../../src/backend/modules/backup/crypto');
-    const out = join(env.root, 'sorties');
-    mkdirSync(out, { recursive: true });
-    const full = join(out, 'complet.json');
-    await app.call('backup.exportData', { destination: full, password: PW });
-    const doc = JSON.parse((await decryptPayload(full, { password: PW })).plain.toString('utf8')) as { tables: { name: string; rows: Record<string, unknown>[] }[] };
-    expect(doc.tables.find((t) => t.name === 'card_files')!.rows[0]).toMatchObject({ file_name: 'bernard.txt', added_by: 'Bernard' });
-    const anon = join(out, 'anonyme.json');
-    await app.call('backup.exportData', { destination: anon, password: PW, privacy: { anonymizeOthers: true } });
-    const raw = (await decryptPayload(anon, { password: PW })).plain.toString('utf8');
-    expect(raw).not.toContain('Bernard');
-    expect((JSON.parse(raw) as typeof doc).tables.find((t) => t.name === 'card_files')!.rows[0]!.added_by).toMatch(/^Personne \d+$/);
-    const archive = join(env.root, 'copie.posbackup');
-    await app.call('backup.create', { destination: archive, password: PW });
-    const restored = join(env.root, 'restauré');
-    await app.call('backup.restore', { path: archive, directory: restored, password: PW });
-    app.dispose();
-    const again = env.makeApp();
-    await again.call('workspace.open', { directory: restored });
-    const f = (await again.call('cardfile.list', { itemId: a1.id })).files[0]!;
-    expect(f).toMatchObject({ fileName: 'bernard.txt', state: 'available' });
-    expect(readFileSync(f.absolutePath!)).toEqual(bytes);
   });
 });

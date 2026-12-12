@@ -12,23 +12,9 @@ import { WorkcalService } from './service';
 
 function createWorkcalHandlers(ctx: ModuleContext): Handlers<keyof WorkcalApi & string> {
   const svc = () => ctx.requireSession().service('workcal', (s) => new WorkcalService(s));
-  /**
-   * `workcal.get` et `workcal.setPerson` sont toujours permises au catalogue : le dispatcher sort avant `callerAccount`. En équipe, ce garde en
-   * refait ce que toute méthode ordinaire subit (D-156) : sans compte choisi sur ce poste, aucun droit ; compte mémorisé dont le code a perdu
-   * son vérificateur (coffre vide ou verrouillé) : refus du contrôle d'accès (`callerChecked`, D-158). Lu par l'API publique `access.status` ; le rejeu
-   * garde l'auteur de l'opération (`callInfo().replayed`, décidé par le service pour `session.actor`).
-   */
+  /** Service des jours de travail (V1 sans comptes, D-312 : aucun garde de compte). */
   const guard = async (): Promise<WorkcalService> => {
-    const session = ctx.requireSession();
-    const service = svc();
-    if (!session.callInfo().replayed) {
-      const status = await ctx.app.call('access.status');
-      if (status.team) {
-        if (!status.currentAccount) throw new PosError('FORBIDDEN', 'Aucun compte n’est choisi sur ce poste : choisissez votre compte pour lire ou écrire les jours de travail.');
-        // Compte protégé dont le code a perdu son vérificateur : refusé par le contrôle d'accès lui-même (`callerChecked`, Demande 24, D-158).
-      }
-    }
-    return service;
+    return svc();
   };
   // Le service des demandes relit le service des jours de **sa** session (jamais celui d'une session d'avant, gardé par une fermeture).
   // Le garde est appelé ici, en clair, avant de rendre le service : aucune des quatre méthodes ne peut l'obtenir sans lui.

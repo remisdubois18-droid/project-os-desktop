@@ -11,7 +11,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { frenchHolidays } from '../../src/core/domain/public-holidays';
-import { isoToday, launch, sandbox, sansCodeSurCePoste, shot, type Sandbox } from './app';
+import { isoToday, launch, sandbox, shot, type Sandbox } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
 import { tabUntilFocused } from './helpers/keyboard';
 import { ongletProjet } from './helpers/onglets-projet';
@@ -245,55 +245,6 @@ test('projet clos ou archivé, carte supprimée : rien n’est rappelé ; rouver
   await app.close();
 });
 
-test('équipe : un compte à lecture partielle ne voit ni ligne, ni nombre, ni titre d’une carte qu’il ne lit pas, sans refus inscrit', async () => {
-  test.setTimeout(300_000);
-  const s = sandbox();
-  const { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Équipe');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Equipe'));
-  await page.getByLabel('Votre nom').fill('Camille Test');
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
-  await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Aide', exact: true }).click();
-  const t = await api<{ id: string }>(page, 'projects.create', { name: 'Tableau d’équipe', methodKey: 'builtin.board', fields: {} });
-  const lue = await api<{ id: string }>(page, 'items.create', { projectId: t.id, typeKey: 'carte', title: 'Carte lue de Lou', fields: { echeance: addDays(isoToday(), -2) } });
-  await api(page, 'items.create', { projectId: t.id, typeKey: 'carte', title: 'Carte SECRETE', fields: { echeance: addDays(isoToday(), -2) } });
-  const owner = await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true });
-  await sansCodeSurCePoste(page);
-  const lou = await api<{ id: string }>(page, 'access.createAccount', { name: 'Lou' });
-  const role = await api<{ id: string }>(page, 'access.createRole', {
-    name: 'Lecture partielle',
-    permissions: [
-      { grant: { kind: 'group', group: 'projects', nature: 'read' }, scope: { kind: 'workspace' } },
-      { grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'object', objectId: lue.id } },
-    ],
-  });
-  await api(page, 'access.assign', { accountId: lou.id, roleId: role.id, scope: { kind: 'workspace' } });
-  // Le compte complet voit les deux cartes.
-  await expect(button(page)).toHaveAccessibleName('Rappels du jour : aucun ; cartes du tableau : 2', { timeout: 20_000 });
-  const fromSeq = (await api<{ seq: number }[]>(page, 'history.list', { limit: 1 }))[0]?.seq ?? 0;
-
-  await api(page, 'access.selectAccount', { accountId: lou.id });
-  await expect(page.getByTestId('current-account')).toContainText('Lou');
-  await expect(button(page)).toBeVisible();
-  await button(page).click();
-  // Le projet est sauté par le message existant : ni ligne, ni nombre, ni titre.
-  await expect(panel(page)).toContainText('Votre compte ne lit pas 1 projet : ses rappels ne sont pas comptés.');
-  await expect(panel(page)).not.toContainText('SECRETE');
-  await expect(panel(page)).not.toContainText('Carte lue de Lou');
-  await expect(section(page)).toHaveCount(0);
-  await expect(button(page)).toHaveAccessibleName('Rappels du jour : aucun');
-  await expect(button(page).locator('.reminders-cards-count')).toHaveCount(0);
-  await shot(page, 'tl1b-rappels-04-droits', { hideNotifications: true });
-  await api(page, 'access.selectAccount', { accountId: owner.currentAccount.id });
-  await expect(page.getByTestId('current-account')).toContainText('Camille');
-  // Le retour au compte complet remontre les cartes.
-  await expect(button(page)).toHaveAccessibleName('Rappels du jour : aucun ; cartes du tableau : 2', { timeout: 20_000 });
-  const events = await api<{ seq: number; entityKind: string; entityId: string }[]>(page, 'history.list', { limit: 1000 });
-  expect(events.filter((e) => e.seq > fromSeq && e.entityKind === 'access_denial').map((e) => e.entityId)).toEqual([]);
-  await app.close();
-});
-
 // ───────────────────────── Étape 3 : la notification de bureau des cartes du tableau ─────────────────────────
 
 const CARDS_TITLE = 'Project OS · Cartes du tableau';
@@ -466,56 +417,6 @@ test('système sans notification : phrase propre à l’écran, distincte de cel
   await expect(page.getByText(/rappels de bureau ne sont pas pris en charge/)).toBeVisible({ timeout: 30_000 });
   expect(lines(file)).toEqual([]);
   await app.close();
-});
-
-test('équipe : un compte limité, relance sans état du jour : ni notification ni nombre pour la carte qu’il ne lit pas', async () => {
-  test.setTimeout(300_000);
-  const s = sandbox();
-  const { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Équipe');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Equipe'));
-  await page.getByLabel('Votre nom').fill('Camille Test');
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
-  await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Aide', exact: true }).click();
-  const t = await api<{ id: string }>(page, 'projects.create', { name: 'Tableau d’équipe', methodKey: 'builtin.board', fields: {} });
-  const lue = await api<{ id: string }>(page, 'items.create', { projectId: t.id, typeKey: 'carte', title: 'Carte lue de Lou', fields: { echeance: addDays(isoToday(), -2) } });
-  await api(page, 'items.create', { projectId: t.id, typeKey: 'carte', title: 'Carte SECRETE', fields: { echeance: addDays(isoToday(), -2) } });
-  const owner = await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true });
-  await sansCodeSurCePoste(page);
-  const lou = await api<{ id: string }>(page, 'access.createAccount', { name: 'Lou' });
-  const role = await api<{ id: string }>(page, 'access.createRole', {
-    name: 'Lecture partielle',
-    permissions: [
-      { grant: { kind: 'group', group: 'projects', nature: 'read' }, scope: { kind: 'workspace' } },
-      { grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'object', objectId: lue.id } },
-    ],
-  });
-  await api(page, 'access.assign', { accountId: lou.id, roleId: role.id, scope: { kind: 'workspace' } });
-  const fromSeq = (await api<{ seq: number }[]>(page, 'history.list', { limit: 1 }))[0]?.seq ?? 0;
-  await api(page, 'access.selectAccount', { accountId: lou.id });
-  await expect(page.getByTestId('current-account')).toContainText('Lou');
-  await app.close();
-
-  // Nouveau lancement sous le compte limité, jour non inscrit : aucune notification ni nombre.
-  writeFileSync(join(dossierReglages(s), 'settings.json'), JSON.stringify({ ...settingsOf(s), boardReminderDays: {}, reminderDays: {} }));
-  const file = join(s.root, 'notifications.jsonl');
-  const next = await launchWithFake(s, file);
-  await expect(next.page.getByTestId('reminders-button')).toBeVisible({ timeout: 30_000 });
-  await next.page.waitForTimeout(5_000);
-  // Application installée : le double de notification y est ignoré (aucun fichier à lire) ; le reste du parcours y est joué.
-  if (!SANS_DOUBLE_NOTIFICATION) {
-    expect(cardLines(file)).toEqual([]);
-    expect(JSON.stringify(lines(file))).not.toContain('SECRETE');
-  }
-  await expect(next.page.getByTestId('reminders-button')).toHaveAccessibleName('Rappels du jour : aucun');
-  await expect(next.page.getByTestId('current-account')).toContainText('Lou');
-  // Retour au compte complet pour lire le Journal (le compte limité ne le lit pas : l'essai ne l'interroge pas sous son nom).
-  await api(next.page, 'access.selectAccount', { accountId: owner.currentAccount.id });
-  await expect(next.page.getByTestId('current-account')).toContainText('Camille');
-  const events = await api<{ seq: number; entityKind: string; entityId: string }[]>(next.page, 'history.list', { limit: 1000 });
-  expect(events.filter((e) => e.seq > fromSeq && e.entityKind === 'access_denial').map((e) => e.entityId)).toEqual([]);
-  await next.app.close();
 });
 
 test('minuit application ouverte : le centre des cartes se recalcule', async () => {

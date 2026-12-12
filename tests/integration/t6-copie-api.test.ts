@@ -3,6 +3,7 @@
  * (`runCardCopy`, appelé carte par carte comme l'écran) sur l'API réelle. Colonne neuve (identifiant créé à l'origine, nom, rang à droite de la
  * source, limite copiée), ni archivée ni colonne des cartes nouvelles ; source archivée refusée ; plafond de 30 colonnes ; droits par rôle ;
  * projet clos ; ligne de Journal sans nombre ni titre ; cartes archivées non copiées ; ordre conservé ; aucune règle de copie de carte propre à T6.
+ * (Les essais du mode équipe — comptes, rôles, droits, postes, point — ont été retirés avec le mode équipe, D-313.)
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -92,37 +93,6 @@ describe('T6c : copier la colonne seule', () => {
     await app.call('projects.close', { id: one.project.id, rev: p.rev, kind: 'approved', comment: 'Projet terminé, bilan fait.' });
     await rejected(app.call('board.copyColumn', { projectId: one.project.id, viewKey: VIEW, sourceId: one.a.id, label: 'Copie', rank: '00000009V' }), 'FORBIDDEN');
     expect(await labels(app, one.project.id)).toEqual(['À faire', 'En cours', 'Fait']);
-  });
-});
-
-describe('T6c : droits par rôle (UC-37)', () => {
-  it('Responsable de projet et administrateur : oui ; Contributeur, Valideur et Observateur : FORBIDDEN, rien d’écrit', async () => {
-    const { app, one } = await make();
-    const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
-    const accounts: Record<string, string> = {};
-    for (const p of await app.call('access.presets')) {
-      const acc = await app.call('access.createAccount', { name: `Compte ${p.name}` });
-      const role = await app.call('access.createRole', { name: `Rôle ${p.name}`, fromPreset: p.key });
-      const scopes = p.key === 'administrateur' ? [{ kind: 'workspace' as const }] : [{ kind: 'project' as const, projectId: one.project.id }];
-      for (const scope of scopes) await app.call('access.assign', { accountId: acc.id, roleId: role.id, scope });
-      accounts[p.key] = acc.id;
-    }
-    const params = { projectId: one.project.id, viewKey: VIEW, sourceId: one.a.id, label: 'Copie', rank: '00000009V' };
-    const results: Record<string, string> = {};
-    for (const [key, id] of Object.entries(accounts)) {
-      await app.call('access.selectAccount', { accountId: id });
-      try {
-        await app.call('board.copyColumn', { ...params, label: `Copie ${key}`, rank: `0000009${key.length}V` });
-        results[key] = 'oui';
-      } catch (e) {
-        results[key] = (e as PosError).code;
-      }
-    }
-    const yes = Object.entries(results).filter(([, v]) => v === 'oui').map(([k]) => k).sort();
-    expect(yes).toEqual(['administrateur', 'responsable-projet']);
-    for (const [k, v] of Object.entries(results)) if (v !== 'oui') expect(v, k).toBe('FORBIDDEN');
-    await app.call('access.selectAccount', { accountId: owner.id });
-    expect((await labels(app, one.project.id)).length).toBe(3 + yes.length);
   });
 });
 

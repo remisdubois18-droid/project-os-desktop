@@ -1,13 +1,12 @@
 /**
  * A5 — supprimer un projet et le restaurer (UC-37, UC-42), sur l'API réelle : `projects.delete` / `projects.restore`,
- * paramètre `deleted` de `projects.list`, écritures refusées pendant la suppression, droits (Q4 A), Journal à texte fixe.
+ * paramètre `deleted` de `projects.list`, écritures refusées pendant la suppression, Journal à texte fixe.
  * Supprimer n'efface rien : ce que l'on supprime puis restaure se retrouve à l'identique (empreinte de toutes les tables).
  */
 import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 let env: TestEnv;
@@ -264,21 +263,6 @@ describe('restaurer un élément (Demande 7)', () => {
     expect(fingerprint(app)).toEqual(closedBefore);
   });
 
-  it('en équipe : un compte qui n’écrit pas dans le projet de la carte ne la restaure pas', async () => {
-    const { p, a } = await seed();
-    const delItem = await app.call('items.delete', { id: a.id, rev: a.rev });
-    await app.call('access.enableTeam', { confirm: true });
-    const acc = await app.call('access.createAccount', { name: 'Lou' });
-    const other = await app.call('projects.create', { name: 'Autre', methodKey: 'builtin.simple' });
-    const role = await app.call('access.createRole', { name: 'Écrit ailleurs', fromPreset: 'contributeur' });
-    await app.call('access.assign', { accountId: acc.id, roleId: role.id, scope: { kind: 'project', projectId: other.id } });
-    await app.call('access.selectAccount', { accountId: acc.id });
-    const before = fingerprint(app);
-    await expect(app.call('items.restore', { id: a.id, rev: delItem.rev })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    const now = fingerprint(app);
-    for (const t of Object.keys(before)) if (!/^(access_|audit|denials|events)/.test(t)) expect(now[t], t).toEqual(before[t]);
-    void p;
-  });
 });
 
 describe('relevé des documents modifiés hors de l’application (c)', () => {
@@ -329,110 +313,6 @@ describe('Journal (g)', () => {
     expect(texts).toContain('Projet supprimé');
     const src = readFileSync('src/backend/modules/core/projects.ts', 'utf8');
     expect(src).not.toMatch(/\b(unlink|rmSync|rm\(|DELETE FROM)/);
-  });
-});
-
-describe('droits en équipe (f)', () => {
-  async function team() {
-    const { p, a } = await seed();
-    const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
-    const accounts: Record<string, string> = {};
-    for (const preset of await app.call('access.presets')) {
-      const acc = await app.call('access.createAccount', { name: `Compte ${preset.name}` });
-      const role = await app.call('access.createRole', { name: `Rôle ${preset.name}`, fromPreset: preset.key });
-      const scope = preset.key === 'administrateur' ? WS : { kind: 'project' as const, projectId: p.id };
-      await app.call('access.assign', { accountId: acc.id, roleId: role.id, scope });
-      accounts[preset.key] = acc.id;
-    }
-    const as = (key: string) => app.call('access.selectAccount', { accountId: accounts[key]! });
-    return { p, a, owner, accounts, as };
-  }
-  const can = async (projectId: string, method: string) => {
-    const mine = await app.call('access.myPermissions', { projectId });
-    return /always|granted/.test(mine.capabilities.find((c) => c.method === method)?.decision ?? 'none');
-  };
-
-  it('administrateur et Responsable de projet suppriment et restaurent ; Contributeur, Valideur, Observateur : refus sans rien écrire', async () => {
-    const { p, as } = await team();
-    for (const key of ['administrateur', 'responsable-projet']) {
-      await as(key);
-      expect(await can(p.id, 'projects.delete')).toBe(true);
-      const cur = (await app.call('projects.get', { id: p.id })).project;
-      const d = await app.call('projects.delete', { id: p.id, rev: cur.rev });
-      expect((await app.call('projects.list', { deleted: 'only' })).map((x) => x.id)).toEqual([p.id]);
-      expect(await can(p.id, 'projects.restore')).toBe(true);
-      await app.call('projects.restore', { id: p.id, rev: d.rev });
-    }
-    const before = fingerprint(app);
-    for (const key of ['contributeur', 'valideur', 'observateur']) {
-      await as(key);
-      expect(await can(p.id, 'projects.delete'), key).toBe(false);
-      const cur = (await app.call('projects.get', { id: p.id })).project;
-      await expect(app.call('projects.delete', { id: p.id, rev: cur.rev })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    }
-    // le refus n'a rien écrit hors la trace de refus du journal d'accès
-    const after = fingerprint(app);
-    for (const t of Object.keys(before)) if (!/^(access_|audit|denials|events)/.test(t)) expect(after[t], t).toEqual(before[t]);
-  });
-
-  it('un compte sans le droit de restaurer ne voit pas la liste « supprimés » ; la lecture limitée ne reçoit ni nom ni résumé', async () => {
-    const { p, a, as, owner } = await team();
-    const cur = (await app.call('projects.get', { id: p.id })).project;
-    const d = await app.call('projects.delete', { id: p.id, rev: cur.rev });
-    const acc = await app.call('access.createAccount', { name: 'Lecteur partiel' });
-    const perms: AccessPermission[] = [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'object', objectId: a.id } }];
-    const role = await app.call('access.createRole', { name: 'Objet', permissions: perms });
-    await app.call('access.assign', { accountId: acc.id, roleId: role.id, scope: WS });
-    await app.call('access.selectAccount', { accountId: acc.id });
-    expect(JSON.stringify(await app.call('projects.list'))).not.toContain(p.id);
-    expect(await app.call('projects.list', { deleted: 'only' })).toEqual([]);
-    await as('observateur');
-    expect(await app.call('projects.list', { deleted: 'only' })).toEqual([]);
-    await as('responsable-projet');
-    const only = await app.call('projects.list', { deleted: 'only' });
-    expect(only).toHaveLength(1);
-    expect(only[0]).toMatchObject({ id: p.id, name: 'Alpha', deletedAt: d.deletedAt });
-    await app.call('access.selectAccount', { accountId: owner.id });
-  });
-
-  it('lecture limitée (type, objet, règle « @moi ») : projects.delete et projects.restore refusés, rien d’écrit', async () => {
-    const { p, a } = await team();
-    const before = fingerprint(app);
-    const scoped = async (name: string, permissions: AccessPermission[]) => {
-      const acc = await app.call('access.createAccount', { name });
-      const role = await app.call('access.createRole', { name: `Rôle ${name}`, permissions });
-      await app.call('access.assign', { accountId: acc.id, roleId: role.id, scope: WS });
-      return acc.id;
-    };
-    const ids = [
-      await scoped('Par type', [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'type', typeKey: 'action' } }]),
-      await scoped('Par objet', [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'object', objectId: a.id } }]),
-      await scoped('Par règle', [{ grant: { kind: 'nature', nature: 'read' }, scope: WS, rule: { op: 'eq', field: 'responsable', value: '@moi' } }]),
-    ];
-    const afterAccounts = fingerprint(app);
-    for (const id of ids) {
-      await app.call('access.selectAccount', { accountId: id });
-      await expect(app.call('projects.delete', { id: p.id, rev: 1 })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-      await expect(app.call('projects.restore', { id: p.id, rev: 1 })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    }
-    const drop = (t: string) => /^(access_|audit|denials|events)/.test(t);
-    const now = fingerprint(app);
-    for (const t of Object.keys(afterAccounts)) if (!drop(t)) expect(now[t], t).toEqual(afterAccounts[t]);
-    void before;
-  });
-
-  it('partage « Modification » sur ce projet : peut supprimer ; « Lecture » : non', async () => {
-    const { p, owner } = await team();
-    const w = await app.call('access.createAccount', { name: 'Éditeur' });
-    const r = await app.call('access.createAccount', { name: 'Lecteur' });
-    await app.call('access.shareProject', { projectId: p.id, accountId: w.id, level: 'write' });
-    await app.call('access.shareProject', { projectId: p.id, accountId: r.id, level: 'read' });
-    await app.call('access.selectAccount', { accountId: r.id });
-    await expect(app.call('projects.delete', { id: p.id, rev: (await app.call('projects.get', { id: p.id })).project.rev })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    await app.call('access.selectAccount', { accountId: w.id });
-    const d = await app.call('projects.delete', { id: p.id, rev: (await app.call('projects.get', { id: p.id })).project.rev });
-    await app.call('projects.restore', { id: p.id, rev: d.rev });
-    await app.call('access.selectAccount', { accountId: owner.id });
   });
 });
 

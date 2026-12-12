@@ -3,11 +3,11 @@
  * étiqueter des cartes choisies est un rangement : `Item`, `items.*`, l'étape et `rev` ne changent pas (D-66). Tout ou rien.
  * Essai écrit dans la même passe que le code (écart à la règle « essais d'abord », dit au journal de la fiche) ; les opérations
  * forgées sont dans `t5-forge`, les deux postes dans `t5-deux-postes`, la lecture partielle dans `t5-comptes`.
+ * (Les essais du mode équipe — comptes, rôles, droits, postes, point — ont été retirés avec le mode équipe, D-313.)
  */
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import { PosError } from '../../src/core/contracts/errors';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { call as rawCall, relayKit, type RelayKit } from './f3-montage';
@@ -22,7 +22,6 @@ afterEach(() => {
   kit = null;
 });
 
-const WS = { kind: 'workspace' } as const;
 const VIEW = 'kanban';
 
 async function rejected(p: Promise<unknown>, code: string): Promise<PosError> {
@@ -201,96 +200,6 @@ describe('label.setOnCards (UC-37)', () => {
     await app.call('items.delete', { id: c1.id, rev: g.rev });
     await rejected(app.call('label.setOnCards', { projectId: libre.id, labelId: mine.id, itemIds: [c1.id], attached: true }), 'IMMUTABLE');
     expect(poses(app)).toEqual([]);
-  });
-});
-
-describe('droits carte par carte (UC-37)', () => {
-  async function team() {
-    const x = await setup();
-    const { app, libre } = x;
-    const status = await app.call('access.enableTeam', { confirm: true });
-    const accounts: Record<string, string> = {};
-    for (const p of await app.call('access.presets')) {
-      const acc = await app.call('access.createAccount', { name: `Compte ${p.name}` });
-      const role = await app.call('access.createRole', { name: `Rôle ${p.name}`, fromPreset: p.key });
-      const scopes = p.key === 'administrateur' ? [WS] : [{ kind: 'project' as const, projectId: libre.id }];
-      for (const scope of scopes) await app.call('access.assign', { accountId: acc.id, roleId: role.id, scope });
-      accounts[p.key] = acc.id;
-    }
-    const as = (key: string) => app.call('access.selectAccount', { accountId: accounts[key]! });
-    const scoped = async (name: string, permissions: AccessPermission[]) => {
-      const acc = await app.call('access.createAccount', { name });
-      const role = await app.call('access.createRole', { name: `Rôle ${name}`, permissions });
-      await app.call('access.assign', { accountId: acc.id, roleId: role.id, scope: WS });
-      return acc.id;
-    };
-    const label = (await app.call('label.create', { projectId: libre.id, name: 'Urgent', color: 'rouge' })).labels[0]!;
-    return { ...x, as, scoped, owner: status.currentAccount!, label };
-  }
-  const poses = (app: BackendApp) => app.requireSession().db.all<{ item_id: string }>('SELECT item_id FROM label_assignments');
-
-  it('administrateur, Responsable et Contributeur déplacent et étiquettent ; Valideur et Observateur sont refusés, rien d’écrit', async () => {
-    const { app, libre, doing, c1, label, as } = await team();
-    for (const role of ['administrateur', 'responsable-projet', 'contributeur']) {
-      await as(role);
-      expect((await move(app, libre.id, [{ itemId: c1.id, columnId: doing.id, rank: `z${role.length}` }])).changedIds).toEqual([c1.id]);
-      await app.call('label.setOnCards', { projectId: libre.id, labelId: label.id, itemIds: [c1.id], attached: true });
-      await app.call('label.setOnCards', { projectId: libre.id, labelId: label.id, itemIds: [c1.id], attached: false });
-    }
-    await as('administrateur');
-    const frozen = JSON.stringify([placements(app), rankOf(app, c1.id)]);
-    for (const role of ['valideur', 'observateur']) {
-      await as(role);
-      await rejected(move(app, libre.id, [{ itemId: c1.id, columnId: doing.id, rank: 'zzzz' }]), 'FORBIDDEN');
-      await rejected(app.call('label.setOnCards', { projectId: libre.id, labelId: label.id, itemIds: [c1.id], attached: true }), 'FORBIDDEN');
-    }
-    await as('administrateur');
-    expect(JSON.stringify([placements(app), rankOf(app, c1.id)])).toBe(frozen);
-    expect(poses(app)).toEqual([]);
-  });
-
-  it('écriture limitée à un type, puis à un objet, liste mêlée de cartes permises et interdites : rien n’est écrit', async () => {
-    const { app, libre, doing, c1, c2, label, scoped, owner } = await team();
-    const reads: AccessPermission[] = [{ grant: { kind: 'nature', nature: 'read' }, scope: WS }];
-    const byType = await scoped('Écrit un type', [...reads, { grant: { kind: 'nature', nature: 'write' }, scope: { kind: 'type', typeKey: 'inexistant' } }]);
-    const byObject = await scoped('Écrit un objet', [...reads, { grant: { kind: 'nature', nature: 'write' }, scope: { kind: 'object', objectId: c1.id } }]);
-    const frozen = JSON.stringify([placements(app), rankOf(app, c1.id), rankOf(app, c2.id)]);
-    for (const id of [byType, byObject]) {
-      await app.call('access.selectAccount', { accountId: id });
-      await rejected(move(app, libre.id, [{ itemId: c1.id, columnId: doing.id, rank: 'zz1' }, { itemId: c2.id, columnId: doing.id, rank: 'zz2' }]), 'FORBIDDEN');
-      await rejected(app.call('label.setOnCards', { projectId: libre.id, labelId: label.id, itemIds: [c1.id, c2.id], attached: true }), 'FORBIDDEN');
-    }
-    await app.call('access.selectAccount', { accountId: owner.id });
-    expect(JSON.stringify([placements(app), rankOf(app, c1.id), rankOf(app, c2.id)])).toBe(frozen);
-    expect(poses(app)).toEqual([]);
-    expect(events(app, 'board.cardMoved')).toEqual([]);
-    expect(events(app, 'label.attached')).toEqual([]);
-  });
-
-  it('compte autorisé à poser mais pas à enlever : poser passe, enlever est refusé en entier', async () => {
-    const { app, libre, c1, label, scoped, owner } = await team();
-    await app.call('label.setOnCards', { projectId: libre.id, labelId: label.id, itemIds: [c1.id], attached: true });
-    const poseOnly = await scoped('Pose sans retrait', [
-      { grant: { kind: 'nature', nature: 'read' }, scope: WS },
-      { grant: { kind: 'capability', method: 'label.attach' }, scope: WS },
-    ]);
-    await app.call('access.selectAccount', { accountId: poseOnly });
-    await rejected(app.call('label.setOnCards', { projectId: libre.id, labelId: label.id, itemIds: [c1.id], attached: false }), 'FORBIDDEN');
-    await app.call('access.selectAccount', { accountId: owner.id });
-    expect(poses(app).map((p) => p.item_id)).toEqual([c1.id]);
-  });
-
-  it('aperçu des droits : les deux méthodes sont offertes à qui écrit, pas au Valideur ni à l’Observateur', async () => {
-    const { app, libre, as } = await team();
-    const decision = async (method: string) => (await app.call('access.myPermissions', { projectId: libre.id })).capabilities.find((c) => c.method === method)?.decision;
-    for (const role of ['administrateur', 'responsable-projet', 'contributeur']) {
-      await as(role);
-      for (const m of ['board.moveCards', 'label.setOnCards']) expect(['granted', 'always'], `${role} : ${m}`).toContain(await decision(m));
-    }
-    for (const role of ['valideur', 'observateur']) {
-      await as(role);
-      for (const m of ['board.moveCards', 'label.setOnCards']) expect(['granted', 'always'], `${role} : ${m}`).not.toContain(await decision(m));
-    }
   });
 });
 

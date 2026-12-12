@@ -181,10 +181,7 @@ export class SearchController {
 export function realDeps(): SearchDeps {
   return {
     search: (p) => callIfAllowed('search.run', p),
-    accountChosen: async () => {
-      const status = await call('access.status');
-      return !status.team || status.currentAccount !== null;
-    },
+    accountChosen: () => Promise.resolve(true),
     setTimer: (fn, ms) => setTimeout(fn, ms),
     clearTimer: (h) => clearTimeout(h as ReturnType<typeof setTimeout>),
   };

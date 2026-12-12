@@ -6,17 +6,13 @@
  * 2. titre d'une partie prenante écrit dans une proposition (toute source, en attente ou refusée) et dans ses événements ;
  * 3. un titre de partie prenante est remplacé partout, quelle que soit sa forme (règle de la seconde relecture, voir
  *    `sav-anon-relecture2.test.ts` ; la restriction « forme d'un nom de personne » de la première relecture est retirée) ;
- * 4. mineurs : personne citée dans le titre (borne de mot), opérations du journal restées sur le poste (`pending` comprise),
+ * 4. mineurs : personne citée dans le titre (borne de mot),
  *    port d'une adresse, nom entre guillemets doublement échappés (limite constatée) ;
  * 5. GANTT-LIENS : auteur (`createdBy`) gardé par l'événement d'un lien remplacé.
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import type { BackendApp } from '../../src/backend/app/backend-app';
-import { WITHHELD_SYNC_STATES } from '../../src/backend/modules/backup/anonymize';
-import { BACKEND_MODULES } from '../../src/backend/modules/registry';
-import type { BackendModule, ModuleContext } from '../../src/backend/modules/types';
 import { newId } from '../../src/core/domain/ids';
 import { methodeEssai } from '../fixtures/bao12/methode';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -121,24 +117,6 @@ describe('1 — nombre servant d’identifiant ou de libellé : JSON rangé en t
     const b = anonymizerOver(sp.app, [dump('connector_syncs', [deeper])]);
     const third = JSON.parse((JSON.parse((JSON.parse(b.deep(deeper).details) as { outer: string }).outer) as { inner: string }).inner) as { note: string };
     expect(third.note).toMatch(/^Reçu de "Morel, Paul" <personne-\d+@anonyme\.invalid> hier\.$/);
-  });
-});
-
-describe('4 — journal local des opérations : paramètres des opérations restées sur ce poste', () => {
-  let sp: Space;
-  beforeAll(async () => {
-    sp = await openSpace();
-  }, 120_000);
-  afterAll(() => sp?.env.cleanup());
-
-  it('`interrupted`, `pending`, `local`, `open` : paramètres retirés ; `applied` et `refused` (reçues par le point) : gardés', () => {
-    const a = anonymizerOver(sp.app, []);
-    const params = '{"amount":457.25}';
-    for (const state of ['interrupted', 'pending', 'local', 'open']) {
-      expect(WITHHELD_SYNC_STATES.has(state), state).toBe(true);
-      expect(a.row('sync_ops', { id: newId(), method: 'resources.setRate', state, params }), state).toMatchObject({ state, params: null, method: 'resources.setRate' });
-    }
-    for (const state of ['applied', 'refused']) expect(a.row('sync_ops', { id: newId(), method: 'items.create', state, params }).params, state).toBe(params);
   });
 });
 
@@ -255,49 +233,6 @@ describe('2, 3, 4 — parties prenantes : propositions, titres de groupe, person
 describe('5 — GANTT-LIENS : auteur gardé par l’événement d’un lien remplacé', () => {
   let env: TestEnv;
   afterEach(() => env?.cleanup());
-
-  it('lien remplacé au rejeu (API réelle) : `createdBy` de l’événement « retiré » est le pseudonyme de son auteur', async () => {
-    env = testEnv();
-    const contexts = new Map<string, ModuleContext>();
-    const modules: BackendModule[] = BACKEND_MODULES.map((m) => (m.createHandlers ? { ...m, createHandlers: (ctx: ModuleContext) => (contexts.set(m.id, ctx), m.createHandlers!(ctx)) } : m));
-    const app: BackendApp = env.makeApp({ settingsDir: join(env.root, 'reglages'), defaultWorkspacesDir: env.workspacesDir, defaultUserName: 'Profil', modules });
-    await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'Équipe' });
-    const camille = (await app.call('access.enableTeam', { confirm: true, accountName: 'Camille' })).currentAccount!;
-    const admin = (await app.call('access.roles')).find((r) => r.fromPreset === 'administrateur')!;
-    const author = await app.call('access.createAccount', { name: 'Barnabé Lienard' });
-    await app.call('access.assign', { accountId: author.id, roleId: admin.id, scope: { kind: 'workspace' } });
-    const alpha = (await app.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' })).id as string;
-    const aval = (await app.call('items.create', { projectId: alpha, typeKey: 'action', title: 'Aval' })).id as string;
-    const amont = (await app.call('items.create', { projectId: alpha, typeKey: 'action', title: 'Amont' })).id as string;
-    await app.call('access.selectAccount', { accountId: author.id });
-    const link = await app.call('links.create', { projectId: alpha, fromId: aval, toId: amont, kind: 'depends_on' });
-    await app.call('access.selectAccount', { accountId: camille.id });
-    // Pose rejouée d'un autre poste, plus petit identifiant, heure d'avant : elle remplace le lien d'ici.
-    const replayed = await contexts.get('sync')!.capture.replay({
-      id: 'op-relecture-1',
-      method: 'links.create',
-      params: { projectId: alpha, fromId: aval, toId: amont, kind: 'depends_on' },
-      createdIds: ['00000000-0000-7000-8000-000000000001'],
-      accountId: camille.id,
-      accountName: camille.name,
-      at: '2020-01-01T00:00:00.000Z',
-      source: 'received',
-    });
-    expect(replayed).toMatchObject({ ok: true });
-    const read = async (anonymize: boolean) => {
-      const dest = join(env.root, `export-${anonymize ? 'anonyme' : 'clair'}.json`);
-      await app.call('backup.exportData', { destination: dest, plain: true, ...(anonymize ? { privacy: { anonymizeOthers: true } } : {}) });
-      const raw = readFileSync(dest, 'utf8');
-      const doc = JSON.parse(raw) as Doc;
-      return { raw, superseded: doc.events.filter((e) => e.entityKind === 'link' && e.entityId === link.id && e.action === 'deleted' && e.data?.superseded === true) };
-    };
-    const clear = await read(false);
-    expect(clear.superseded.map((e) => e.data!.createdBy)).toEqual(['Barnabé Lienard']);
-    const anon = await read(true);
-    expect(anon.superseded.length).toBe(1);
-    expect(anon.superseded[0]!.data!.createdBy).toMatch(PSEUDONYM);
-    expectAbsent(anon.raw, ['Barnabé', 'Lienard']);
-  }, 120_000);
 
   it('auteur que l’espace ne connaît plus (lien venu d’ailleurs, écrit nulle part ailleurs) : relevé dans l’événement du lien', async () => {
     const sp = await openSpace();

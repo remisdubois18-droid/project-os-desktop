@@ -2,7 +2,6 @@
 import { describe, expect, it } from 'vitest';
 import { API_MODULE_PARAMS } from '../../src/core/contracts/api';
 import { buildRules } from '../../src/core/access';
-import { GUEST_READ_METHODS } from '../../src/backend/modules/access/reach';
 import { documentsModule } from '../../src/backend/modules/documents';
 
 const RULES = buildRules(API_MODULE_PARAMS);
@@ -15,10 +14,6 @@ describe('documents.viewVersion', () => {
     const p = RULES.get('documents.previewPdf')!;
     expect(r!.target).toEqual(p.target);
     expect(r!.status).toBe('precise');
-  });
-  it('absente des lectures d’un invité de réunion', () => {
-    expect(GUEST_READ_METHODS.has('documents.viewVersion')).toBe(false);
-    expect(GUEST_READ_METHODS.has('documents.previewFile')).toBe(true);
   });
   it('déclarée non captée', () => {
     expect(documentsModule.replication?.uncapturedMethods).toContain('documents.viewVersion');

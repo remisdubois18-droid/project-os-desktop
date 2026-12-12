@@ -499,14 +499,9 @@ function projectCalendar(ctx: WatchContext, projectId: string): { calendarOf?: C
   return { calendarOf: cals ? calendarOfPersons(cals, ctx.today) : null };
 }
 
-/**
- * Personne de l'écran : compte courant en équipe ; nom du profil hors équipe ; `null` en équipe sans compte choisi, sans nom, ou si
- * la lecture échoue (« Mon travail » reste affiché en entier plutôt que de tomber).
- */
+/** Personne de l'écran : le nom du profil ; `null` sans nom ou si la lecture échoue (« Mon travail » reste affiché en entier). */
 export async function currentPerson(): Promise<Me | null> {
   try {
-    const status = await call('access.status');
-    if (status.team) return status.currentAccount ? { name: status.currentAccount.name, accountId: status.currentAccount.id } : null;
     const name = (await call('profile.get')).name.trim();
     return name ? { name, accountId: null } : null;
   } catch {

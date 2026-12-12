@@ -77,12 +77,7 @@ export class BaselineService {
 
   /** Ce que le journal de synchronisation retient : espace d'équipe dont un point est configuré (comme les imports). */
   private isJournaled(): boolean {
-    try {
-      if (this.s.db.get<{ value: string }>(`SELECT value FROM access_settings WHERE key = 'team'`)?.value !== '1') return false;
-      return !!this.s.db.get(`SELECT 1 AS x FROM sync_point WHERE id = 'point'`);
-    } catch {
-      return false;
-    }
+    return false; // V1 individuelle (D-313) : aucun journal de synchronisation
   }
 
   /**

@@ -11,12 +11,11 @@ import type { RepeatUnit } from '../../../../core/domain/automation-dates';
 import { toIsoDate } from '../../../../core/domain/dates';
 import { newId } from '../../../../core/domain/ids';
 import { blockedSentence, needsPreview, STEP_RIGHT, type ButtonScope, type ButtonSpec, type DueDaysOf, type Plan } from '../../../../core/domain/automation-steps';
-import { accountOfStatus, call, callFor, type AccountPin } from '../../../api/client';
+import { call, callFor, type AccountPin } from '../../../api/client';
 import { loadCalendarsFor } from '../../../api/workcal';
-import { capabilitiesFor, decisionFor } from '../../../components/permissions';
+import { decisionFor } from '../../../components/permissions';
 import { useQuery } from '../../../api/hooks';
 import { readScreenScope } from './use-current-person';
-import { wholeProjectReadable } from '../../../../core/finance/earned-value';
 import { COLUMN_BUTTON_PARTIAL, dueDaysFrom, previewOf, readButtonContext, runButton, type ButtonContext, type ButtonRunResult, type RunCall, type RunRights } from './automation-run';
 import { undoRun, type UndoResult } from './automation-undo';
 import { undoDueRun } from './automation-due';
@@ -44,22 +43,17 @@ interface Loaded {
 /** Droits lus sans trace. Droit partiel = non : un bouton n'est jamais appliqué à moitié (le bouton est grisé avec sa phrase). */
 export async function readRights(projectId: string): Promise<{ account: AccountPin; list: boolean; manage: boolean; dueSet: boolean; rights: RunRights; readTemplates: boolean; /** EQUIPE-DROITS, relance 1 de 1b, décision (f) : le compte ne lit pas chaque élément du projet (un bouton de colonne ne s'applique pas). */ partial: boolean }> {
   const methods = ['automation.list', 'automation.saveButton', 'board.placeCard', 'board.setDone', 'label.attach', 'label.detach', 'items.update', 'board.archiveCards', 'comment.add', 'items.create', 'automation.beginRun', 'automation.finishRun', 'automation.markUndone', 'board.restoreCards', 'label.get', 'board.getDone', 'board.getTemplates', 'automation.setDueRepeat'];
-  // Deux lectures sans trace pour toute la liste (même règle que `permissionFor` : hors équipe tout est permis ; « selon l'élément » compte pour « non »).
-  const status = await call('access.status');
-  const decisions = status.team ? await capabilitiesFor(accountOfStatus(status), projectId) : [];
-  const ok = (m: string): boolean => {
-    if (!status.team) return true;
-    const d = decisions.find((c) => c.method === m)?.decision;
-    return d === 'always' || d === 'granted';
-  };
+  // V1 individuelle (D-313) : tout est permis sur ce poste.
+  void projectId;
+  void methods;
+  const ok = (_m: string): boolean => true;
   return {
-    account: accountOfStatus(status),
+    account: undefined,
     list: ok('automation.list'),
     manage: ok('automation.saveButton'),
     dueSet: ok('automation.setDueRepeat'),
     readTemplates: ok('board.getTemplates'),
-    // Décision (f) : même aperçu (aucun appel de plus), prédicat unique du noyau (`items.list` et `items.get` entiers). Hors équipe : tout est lu.
-    partial: status.team ? !wholeProjectReadable({ account: true, capabilities: decisions }) : false,
+    partial: false,
     rights: {
       place: ok('board.placeCard'),
       setDone: ok('board.setDone'),

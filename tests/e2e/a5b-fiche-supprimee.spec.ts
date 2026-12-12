@@ -21,9 +21,9 @@ import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
-import { launch, sandbox, sansCodeSurCePoste, shot } from './app';
+import { launch, sandbox, shot } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
-import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -233,92 +233,5 @@ test('trois chemins : Historique, onglet « Éléments supprimés », lien direc
   await expect(page.getByTestId('trashed-project-notice')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: /Alpha/ }).first()).toBeVisible();
   await expect(dialog).toHaveCount(0);
-  await app.close();
-});
-
-test('équipe : Observateur (fiche et phrase, sans bouton) ; lecture limitée (ni bouton ni refus) ; Contributeur (restaure, et reçoit une phrase s’il enregistre une fiche supprimée)', async () => {
-  const s = sandbox();
-  const { app, page } = await launch(s);
-  page.setDefaultTimeout(5_000);
-  await applyHostedDisplay(app);
-  await newWorkspace(page, join(s.workspaces, 'Equipe'), 'Équipe', true);
-  await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
-  await nav(page).getByRole('button', { name: 'Aide', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Aide', exact: true })).toBeVisible();
-
-  const made = await seed(page);
-  const owner = await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true });
-  await sansCodeSurCePoste(page);
-  const accounts: Record<string, string> = {};
-  for (const [key, name] of [['observateur', 'Olivia'], ['contributeur', 'Chloé']] as const) {
-    const acc = await api<{ id: string }>(page, 'access.createAccount', { name });
-    const role = await api<{ id: string }>(page, 'access.createRole', { name: `Rôle ${name}`, fromPreset: key });
-    await api(page, 'access.assign', { accountId: acc.id, roleId: role.id, scope: { kind: 'project', projectId: made.alphaId } });
-    accounts[key] = acc.id;
-  }
-  // Lecture limitée à un type (« décision ») sur tout l'espace : lit une partie des projets, jamais les éléments d'un autre type.
-  const limited = await api<{ id: string }>(page, 'access.createAccount', { name: 'Léa' });
-  const limitedRole = await api<{ id: string }>(page, 'access.createRole', {
-    name: 'Décisions seulement',
-    permissions: [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'type', typeKey: 'decision' } }],
-  });
-  await api(page, 'access.assign', { accountId: limited.id, roleId: limitedRole.id, scope: { kind: 'workspace' } });
-  const dialog = page.getByRole('dialog');
-  const fromSeq = ((await api<{ seq: number }[]>(page, 'history.list', { limit: 1 }))[0]?.seq ?? 0);
-  // Le Journal se lit sous le compte titulaire ; le compte courant est ensuite rétabli.
-  const denialsSince = async (current: string) => {
-    await api(page, 'access.selectAccount', { accountId: owner.currentAccount.id });
-    const refused = (await api<{ seq: number; entityKind: string; entityId: string }[]>(page, 'history.list', { limit: 1000 })).filter((e) => e.seq > fromSeq && e.entityKind === 'access_denial');
-    await api(page, 'access.selectAccount', { accountId: current });
-    return refused.map((e) => e.entityId);
-  };
-
-  // Observateur : la fiche s'ouvre par l'Historique, la phrase de droits, aucun bouton.
-  await api(page, 'access.selectAccount', { accountId: accounts['observateur'] });
-  await expect(page.getByTestId('current-account')).toContainText('Olivia');
-  await openProject(page, 'Alpha');
-  await ongletProjet(page, 'Historique');
-  await page.getByRole('button', { name: /A-1.*Première action/ }).first().click();
-  await expect(dialog.getByTestId('deleted-item-banner')).toContainText('Cet élément a été supprimé le');
-  await expect(dialog.getByRole('button', { name: 'Restaurer A-1' })).toHaveCount(0);
-  await expect(dialog.getByTestId('deleted-item-banner')).toContainText('Votre compte ne peut pas restaurer d’élément dans ce projet.');
-  await shot(page, 'a5b-fiche-supprimee-02-observateur', { hideNotifications: true });
-  await dialog.getByRole('button', { name: 'Annuler' }).click();
-  // Le même Observateur, dans Bêta qu'il ne lit pas : ni bouton ni fiche (le projet est refusé en entier).
-  await navigateTo(page, { kind: 'project', projectId: made.betaId, itemId: made.betaA1 });
-  await expect(dialog).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /Carte de Bêta/ })).toHaveCount(0);
-
-  // Lecture limitée : la page du projet n'est pas atteinte (PartialReadNotice) ; ni bouton ni fiche ; aucun refus inscrit.
-  const deniedBefore = (await denialsSince(accounts['observateur']!)).length;
-  await api(page, 'access.selectAccount', { accountId: limited.id });
-  await expect(page.getByTestId('current-account')).toContainText('Léa');
-  await navigateTo(page, { kind: 'project', projectId: made.alphaId, itemId: made.alpha.a1 });
-  await expect(page.getByText(/Votre compte ne lit/).first()).toBeVisible();
-  await expect(dialog).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /Restaurer|Ouvrir A-1|Première action/ })).toHaveCount(0);
-  await expect.poll(async () => (await ongletsProjet(page)).flatMap((f) => f.onglets).join('\n')).not.toContain('Éléments supprimés');
-  expect((await denialsSince(limited.id)).length).toBe(deniedBefore);
-
-  // Contributeur : restaure depuis l'onglet « Éléments supprimés » ; et, avant, enregistre le titre d'une fiche supprimée.
-  await api(page, 'access.selectAccount', { accountId: accounts['contributeur'] });
-  await expect(page.getByTestId('current-account')).toContainText('Chloé');
-  await openProject(page, 'Alpha');
-  await ongletProjet(page, 'Éléments supprimés');
-  await page.locator('.trash-panel').getByRole('button', { name: 'Ouvrir A-1' }).click();
-  const asRead = await api<{ rev: number; title: string }>(page, 'items.get', { id: made.alpha.a1 });
-  await dialog.getByLabel('Titre').fill('Titre modifié dans une fiche supprimée');
-  await dialog.getByRole('button', { name: 'Enregistrer' }).click();
-  await expect(dialog.getByText(/restaurez-le avant de le modifier/)).toBeVisible();
-  expect(await api(page, 'items.get', { id: made.alpha.a1 })).toMatchObject({ rev: asRead.rev, title: asRead.title });
-  await dialog.getByRole('button', { name: 'Annuler' }).click();
-  const discard = page.getByRole('button', { name: /Abandonner|Quitter sans enregistrer|Fermer sans enregistrer/ });
-  if (await discard.count()) await discard.first().click();
-  await expect(dialog).toBeHidden();
-  await page.locator('.trash-panel').getByRole('button', { name: 'Ouvrir A-1' }).click();
-  await dialog.getByRole('button', { name: 'Restaurer A-1' }).click();
-  await expect(page.getByText('A-1 « Première action » est revenu dans le projet « Alpha ».').first()).toBeVisible();
-  expect(await denialsSince(accounts['contributeur']!)).toEqual([]);
-  await api(page, 'access.selectAccount', { accountId: owner.currentAccount.id });
   await app.close();
 });

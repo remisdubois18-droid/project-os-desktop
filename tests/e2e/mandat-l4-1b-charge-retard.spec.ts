@@ -3,16 +3,14 @@
  * (fin passée) est listé à part, sous « En retard, à replanifier », et mène à l'onglet « Temps », section « À replanifier » ; la charge **sans date**
  * reste sous « Charge non planifiée (sans date) ». La colonne « Non planifiée » dit la part en retard de chaque personne, et la fiche ressource dit
  * le reste en retard de la personne dans le projet.
- * Accès limité, en espace d'équipe : un compte qui lit tout l'espace voit la même séparation ; depuis la tranche suites-v2, un compte qui ne lit que
- * ce projet (la charge partagée du portefeuille ne lui est pas permise) la voit aussi — la marque vient de la charge du projet — et ne voit rien de
- * l'autre projet ; aucun refus n'est inscrit par l'écran. La liste unique « en retard ou sans date » (marques incohérentes) est vérifiée en unit-web.
+ * (Le cas des comptes d'équipe à lecture limitée a été retiré avec le travail en équipe, D-313.) La liste unique « en retard ou sans date » (marques incohérentes) est vérifiée en unit-web.
  * Le jour du serveur est le vrai jour : la fin passée est écrite loin derrière (janvier 2020).
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
-import { launch, sandbox, sansCodeSurCePoste, shot } from './app';
+import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
@@ -97,38 +95,5 @@ test('onglet « Charge » : « En retard, à replanifier » séparé de la charg
   await expect(page.locator('[data-resources="reste-retard"]')).toHaveText('aucun reste en retard dans ce projet');
   await page.getByRole('button', { name: 'Fermer' }).click();
 
-  // Espace d'équipe : Olga lit tout l'espace ; Lou ne lit que le « Chantier » (la charge partagée du portefeuille ne lui est pas permise).
-  const owner = await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true });
-  await sansCodeSurCePoste(page);
-  const lecture = await api<{ id: string }>(page, 'access.createRole', { name: 'Lecture', permissions: [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'workspace' } }] });
-  const olga = await api<{ id: string }>(page, 'access.createAccount', { name: 'Olga' });
-  await api(page, 'access.assign', { accountId: olga.id, roleId: lecture.id, scope: { kind: 'workspace' } });
-  const lou = await api<{ id: string }>(page, 'access.createAccount', { name: 'Lou' });
-  await api(page, 'access.assign', { accountId: lou.id, roleId: lecture.id, scope: { kind: 'project', projectId: project.id } });
-  const denials = async () => (await api<{ entityKind: string }[]>(page, 'history.list', { limit: 500 })).filter((e) => e.entityKind === 'access_denial').length;
-  const before = await denials();
-
-  await api(page, 'access.selectAccount', { accountId: olga.id });
-  await expect(page.getByTestId('current-account')).toContainText('Olga');
-  await openChantier(page, 'Charge');
-  await expect(late.locator('li').filter({ hasText: 'Migration' })).toContainText(': 10 j');
-  await expect(undated.locator('li')).toHaveCount(2);
-
-  await api(page, 'access.selectAccount', { accountId: lou.id });
-  await expect(page.getByTestId('current-account')).toContainText('Lou');
-  await openChantier(page, 'Charge');
-  // Suites-v2 : sans lecture du portefeuille, la même séparation (marque de la charge du projet) ; rien de l'autre projet.
-  await expect(late.locator('li').filter({ hasText: 'Migration' })).toContainText(': 10 j');
-  await expect(undated.locator('li')).toHaveCount(2);
-  await expect(page.locator('[data-finance="non-planifiee-melee"]')).toHaveCount(0);
-  await expect(row('Claire').locator('[data-finance="dont-retard"]')).toHaveText('dont 10 j en retard');
-  await expect(page.locator('div.finance')).not.toContainText('Confidentiel');
-  await late.scrollIntoViewIfNeeded();
-  await shot(page, 'mandat-l4-1b-03-lecture-limitee', { hideNotifications: true });
-  await late.getByRole('button', { name: 'Ouvrir « À replanifier » (onglet « Temps »)', exact: true }).click();
-  await expect(replan.locator(`li[data-item="${migration.ref}"]`)).toBeVisible();
-  // Aucun refus inscrit par l'écran (la charge partagée n'est jamais demandée par l'onglet), relu par le propriétaire.
-  await api(page, 'access.selectAccount', { accountId: owner.currentAccount.id });
-  expect(await denials()).toBe(before);
   await app.close();
 });

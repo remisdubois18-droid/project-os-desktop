@@ -1,13 +1,11 @@
 /**
  * BAO-12, étape 4 — reprise de parties prenantes d'un autre projet par l'API réelle : les éléments choisis sont créés par
  * `items.create` dans le projet courant, un par un, visibles à l'historique ; par défaut le titre et la personne seulement ;
- * les appréciations sur choix explicite ; aucun lien RACI ni ligne du plan copié ; un compte ne voit ni la liste ni les éléments
- * d'un projet qu'il ne lit pas. Le projet d'origine n'est jamais modifié.
+ * les appréciations sur choix explicite ; aucun lien RACI ni ligne du plan copié. Le projet d'origine n'est jamais modifié.
  */
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import { cinqTemps_2_0_0 } from '../../src/core/methods/library/cinq-temps-2.0.0';
 import { RACI_KINDS, buildReuseCreations, planStakeholderReuse, resolveStakeholdersConfig, withRecommendedStakeholders } from '../../src/core/stakeholders';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -99,42 +97,5 @@ describe('reprise depuis un autre projet', () => {
     const { dropped } = await reprendre(autre, courant, { champs: ['personne', 'influence', 'interet'] });
     expect(dropped).toEqual([]);
     expect(await parties(courant)).toEqual([{ title: NOMS.ines, fields: { personne: NOMS.ines, influence: 'forte', interet: 'moyen' }, state: 'identifiee' }]);
-  });
-});
-
-describe('droits', () => {
-  it('un compte ne voit ni dans la liste des projets ni par ses éléments un projet qu’il ne lit pas ; il reprend d’un projet qu’il lit', async () => {
-    const lisible = (await app.call('projects.create', { name: 'Projet lisible', methodKey: 'test.parties' })).id;
-    await app.call('items.create', { projectId: lisible, typeKey: 'partie_prenante', title: NOMS.ines, fields: { personne: NOMS.ines, influence: 'forte' } });
-    await app.call('access.enableTeam', { confirm: true });
-    const lou = await app.call('access.createAccount', { name: 'Lou' });
-    const scope = (projectId: string) => ({ kind: 'project', projectId }) as const;
-    const permissions: AccessPermission[] = [
-      { grant: { kind: 'nature', nature: 'read' }, scope: scope(lisible) },
-      { grant: { kind: 'nature', nature: 'read' }, scope: scope(courant) },
-      { grant: { kind: 'nature', nature: 'write' }, scope: scope(courant) },
-    ];
-    const role = await app.call('access.createRole', { name: 'Rôle de Lou', permissions });
-    await app.call('access.assign', { accountId: lou.id, roleId: role.id, scope: { kind: 'workspace' } });
-    await app.call('access.selectAccount', { accountId: lou.id });
-
-    expect((await app.call('projects.list')).map((p) => p.name).sort()).toEqual(['Projet courant', 'Projet lisible']);
-    const droit = (await app.call('access.myPermissions', { projectId: origine })).capabilities.find((c) => c.method === 'items.list')?.decision;
-    expect(['partial', 'denied', 'none', 'no']).toContain(droit ?? 'none');
-    expect(['always', 'granted']).not.toContain(droit); // l'écran s'abstient donc d'appeler (`callIfAllowed`)
-    await expect(app.call('items.list', { projectId: origine })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-
-    const { created } = await reprendre(lisible, courant);
-    expect(created.map((i) => [i.title, i.fields, i.createdBy])).toEqual([[NOMS.ines, { personne: NOMS.ines }, 'Lou']]);
-  });
-
-  it('lecture seule sur le projet courant : rien n’est créé', async () => {
-    await app.call('access.enableTeam', { confirm: true });
-    const lise = await app.call('access.createAccount', { name: 'Lise' });
-    const role = await app.call('access.createRole', { name: 'Lecture', permissions: [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'workspace' } }] });
-    await app.call('access.assign', { accountId: lise.id, roleId: role.id, scope: { kind: 'workspace' } });
-    await app.call('access.selectAccount', { accountId: lise.id });
-    await expect(reprendre(origine, courant)).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    expect(await parties(courant)).toEqual([]);
   });
 });

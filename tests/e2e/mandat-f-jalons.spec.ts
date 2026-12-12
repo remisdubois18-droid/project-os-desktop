@@ -8,9 +8,7 @@
  *    visible dans « Tous mes projets » ; un jalon lointain sans menace n'apparaît pas. L'encart suit « Décisions à prendre ». La ligne du
  *    prédécesseur ouvre sa fiche.
  * 2. Donnée manquante : responsable retiré, date effacée — dits sur la ligne.
- * 3. Accès limité (espace d'équipe) : Carla lit ce projet et ses dépendances, pas l'autre projet : ni le jalon menacé par un objet qu'elle ne lit
- *    pas, ni le titre de cet objet, ni le nom de son projet. Eli ne lit pas les dépendances : la limite est dite, rien n'est appelé, aucun refus
- *    n'est inscrit au Journal.
+ * (Le 3e cas, accès limité d'un compte d'équipe, a été retiré avec le travail en équipe, D-313.)
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
@@ -18,7 +16,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { addDays, formatDateFr } from '../../src/core/domain/dates';
 import { simpleMethod_1_3_0 } from '../../src/core/methods/builtin/simple-1.3.0';
-import { isoToday, launch, sandbox, sansCodeSurCePoste } from './app';
+import { isoToday, launch, sandbox } from './app';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -123,50 +121,5 @@ test('X-F2 — « Jalons à surveiller » : dépassés, proches, menacés, avec 
   await expect(ligne('Réception du lot 1')).toContainText('Travaux de la médiathèque · responsable non renseigné · dépassé');
   await expect(ligne('Ouverture au public')).toContainText('menacé par un prédécesseur en retard · date non planifiée');
 
-  // 3. Accès limité.
-  await nav.getByRole('button', { name: 'Aide', exact: true }).click();
-  const owner = await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true });
-  await sansCodeSurCePoste(page);
-  const scope = { kind: 'project', projectId: travaux.id } as const;
-  const lectures = ['projects.get', 'items.list', 'items.get', 'meetings.list', 'meetings.get', 'proposals.list', 'phases.overview'];
-  const compte = async (nom: string, methodes: string[]) => {
-    const a = await api<{ id: string }>(page, 'access.createAccount', { name: nom });
-    const role = await api<{ id: string }>(page, 'access.createRole', { name: `Lecture de ${nom}`, permissions: methodes.map((method) => ({ grant: { kind: 'capability', method }, scope })) });
-    await api(page, 'access.assign', { accountId: a.id, roleId: role.id, scope });
-    return a.id;
-  };
-  const carla = await compte('Carla Petit', [...lectures, 'portfolio.dependencies']);
-  const eli = await compte('Eli Durand', lectures);
-  const before = await api<{ seq: number }[]>(page, 'history.list', { limit: 1 });
-  const fromSeq = before[0]?.seq ?? 0;
-
-  await api(page, 'access.selectAccount', { accountId: carla });
-  await expect(page.getByTestId('current-account')).toContainText('Carla Petit');
-  await nav.getByRole('button', { name: 'Mon travail', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Ce qui me concerne' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(ligne('Visite du chantier')).toContainText('responsable : Carla Petit');
-  await page.getByRole('button', { name: 'Tous mes projets' }).click();
-  await expect(ligne('Ouverture au public')).toContainText('Livrer le câblage');
-  await expect(ligne('Réception du lot 1')).toBeVisible();
-  await expect(encart).not.toContainText('Mise en service des bornes');
-  await expect(page.locator('.my-work')).not.toContainText('Commander les bornes');
-  await expect(page.locator('.my-work')).not.toContainText('Réseau des bornes');
-  await expect(encart.getByTestId('my-work-milestones-note')).toHaveCount(0);
-
-  await nav.getByRole('button', { name: 'Aide', exact: true }).click();
-  await api(page, 'access.selectAccount', { accountId: eli });
-  await expect(page.getByTestId('current-account')).toContainText('Eli Durand');
-  await nav.getByRole('button', { name: 'Mon travail', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Tous mes projets' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(encart.getByTestId('my-work-milestones-note')).toContainText('Jalons menacés non vérifiés pour 1 projet : votre compte ne lit pas les dépendances.');
-  await expect(ligne('Réception du lot 1')).toBeVisible();
-  await expect(encart).not.toContainText('Ouverture au public');
-  await expect(encart).not.toContainText('Mise en service des bornes');
-
-  // Aucun refus inscrit pendant les parcours de Carla et d'Eli.
-  await nav.getByRole('button', { name: 'Aide', exact: true }).click();
-  await api(page, 'access.selectAccount', { accountId: owner.currentAccount.id });
-  const events = await api<{ seq: number; entityKind: string; entityId: string; data?: unknown }[]>(page, 'history.list', { limit: 1000 });
-  expect(events.filter((e) => e.seq > fromSeq && e.entityKind === 'access_denial').map((e) => JSON.stringify(e.data ?? e.entityId))).toEqual([]);
   await app.close();
 });

@@ -102,13 +102,6 @@ describe('F2 — la liste : états du dossier', () => {
     writeFileSync(reserved, good);
     expect((await list()).folder.state).toBe('unreachable');
   });
-  it('refus en espace d’équipe, sans aucune lecture', async () => {
-    marie.app.requireSession().db.run("INSERT INTO access_settings (key, value) VALUES ('team', '1') ON CONFLICT (key) DO UPDATE SET value = '1'");
-    put('a.posprojet', good);
-    const e = await list().then(() => null, (x) => x);
-    expect(e?.details?.reason).toBe('team_space');
-    expect(e.message).toBe(PROJECT_FILE_PHRASES.team_space);
-  });
 });
 
 describe('F2 — la liste : un fichier valide', () => {

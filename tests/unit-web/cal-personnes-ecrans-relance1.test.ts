@@ -1,7 +1,7 @@
 /**
- * CAL-c, relance 1 (D-156) — écran « Mes jours de travail », points 3, 6, 7, 8, 9, 10 : personnes proposées par leur identité (compte ou nom),
- * jours retirés reconnus par l'identité de la ligne, brouillon gardé tant qu'il n'est pas enregistré, rythme sans date refusé en phrase,
- * liste des comptes lue par `callIfAllowed`. Essais écrits ROUGES avant le correctif. Dates écrites en dur.
+ * CAL-c, relance 1 (D-156) — écran « Mes jours de travail », points 3, 6, 7, 8, 10 : personnes proposées par leur identité (compte ou nom),
+ * jours retirés reconnus par l'identité de la ligne, brouillon gardé tant qu'il n'est pas enregistré, rythme sans date refusé en phrase.
+ * Essais écrits ROUGES avant le correctif. Dates écrites en dur.
  */
 import pageSource from '../../src/renderer/features/workdays/MyWorkDaysPage.tsx?raw';
 import { createElement } from 'react';
@@ -79,16 +79,6 @@ describe('point 8 : rythme sans date « À partir du »', () => {
     expect(draftProblem(existing)).toBeNull();
     existing.rhythms[0]!.from = '';
     expect(draftProblem(existing)).toMatch(/« À partir du »/);
-  });
-});
-
-describe('point 9 : liste des comptes lue par `callIfAllowed`', () => {
-  beforeEach(() => (calls.length = 0));
-  it('`access.accounts` est lue par `callIfAllowed`, jamais par un appel direct (aucun refus inscrit)', async () => {
-    const { loadAccountChoices } = await import('../../src/renderer/features/workdays/people-targets-load');
-    const list = await loadAccountChoices();
-    expect(list).toEqual([{ id: 'acc-paul', name: 'Paul', active: true }]);
-    expect(calls).toEqual(['allowed:access.accounts']);
   });
 });
 

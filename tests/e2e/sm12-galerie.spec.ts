@@ -1,7 +1,7 @@
 /**
  * SM-12 — Galerie des méthodes dans l'application assemblée (Electron réel, lancée avec `depliages: false` : l'écran est celui
  * d'une personne, « Plus d’options » replié). Parcours de la fiche : (i) espace neuf, (ii) quatre chemins, (iii) actions d'une
- * carte, (iv) liste « Versions », (v) droits de quatre comptes d'une équipe et aucun refus au Journal, (vi) noms accessibles
+ * carte, (iv) liste « Versions », (v) [droits de quatre comptes d'une équipe : retiré avec D-313], (vi) noms accessibles
  * distincts, (vii) clavier seul, (viii) petites fenêtres.
  *
  * (i) prouve que les cartes des méthodes de référence sont visibles sans geste ; il ne prouve pas l'usage d'office (critère (6)
@@ -14,7 +14,7 @@ import { checksumOf } from '../../src/backend/util/hash';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { phasesMethod_1_3_0 } from '../../src/core/methods/builtin';
 import { buildPack, serializePack } from '../../src/core/studio/pack';
-import { launch, sandbox, sansCodeSurCePoste, type Sandbox } from './app';
+import { launch, sandbox, type Sandbox } from './app';
 import { tabUntilFocused } from './helpers/keyboard';
 import { carte, cartesCompletes, ouvrirToutesLesVersions, rubrique } from './helpers/studio-galerie';
 
@@ -390,151 +390,6 @@ test('(iv) liste « Versions » : autre version, brouillon en cours, restaurer ;
   await app.close();
 });
 
-type Compte = { id: string };
-type Evenement = { seq: number; entityKind: string; entityId: string; action: string };
-
-test('(v) droits de quatre comptes d’une équipe ; aucun refus inscrit au Journal par les écrans du lot', async () => {
-  test.setTimeout(240_000);
-  const s = sandbox();
-  const { app, page } = await espace(s, 'Équipe', true);
-  await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
-  await publier(page, 'user.atelier', 'Méthode Atelier');
-  await api(page, 'methods.createDraft', { from: { key: 'builtin.simple', version: '1.6.0' }, key: 'user.essai', version: '1.0.0', name: 'Essai en cours' });
-  const localFile = fichierDeMethode(s, 'user.locale', 'Méthode Locale');
-  const sharedFile = fichierDeMethode(s, 'user.partagee', 'Méthode Partagée');
-
-  const owner = await api<{ currentAccount: Compte }>(page, 'access.enableTeam', { confirm: true });
-  await sansCodeSurCePoste(page);
-  const compte = async (name: string, grants: unknown[] | null): Promise<Compte> => {
-    const account = await api<Compte>(page, 'access.createAccount', { name });
-    if (grants) {
-      const role = await api<Compte>(page, 'access.createRole', { name: `Rôle de ${name}`, permissions: grants.map((grant) => ({ grant, scope: { kind: 'workspace' } })) });
-      await api(page, 'access.assign', { accountId: account.id, roleId: role.id, scope: { kind: 'workspace' } });
-    }
-    return account;
-  };
-  const LECTURES = { kind: 'nature', nature: 'read' };
-  const lou = await compte('Lou', [LECTURES]); // lecture seule
-  const sacha = await compte('Sacha', null); // sans attribution
-  const noe = await compte('Noé', [LECTURES, { kind: 'capability', method: 'studio.importPack' }]); // import local seul
-  const ines = await compte('Inès', [LECTURES, { kind: 'capability', method: 'methods.importDefinition' }]); // import partagé seul
-  const fromSeq = (await api<Evenement[]>(page, 'history.list', { limit: 1 }))[0]?.seq ?? 0;
-  const prendre = async (c: Compte, nom: string) => {
-    await api(page, 'access.selectAccount', { accountId: c.id });
-    await expect(page.getByTestId('current-account')).toContainText(nom);
-  };
-  const dialog = page.getByRole('dialog');
-  const band = page.locator('[data-gallery-paths]');
-  const aucunControleDesactive = async () => expect(await page.locator('main button:disabled, main input:disabled, main select:disabled, main [aria-disabled="true"]').count()).toBe(0);
-
-  // --- Lou, lecture seule : ni bandeau ni écriture ; Ouvrir, Utiliser, Exporter la version… ; export réussi, projet créé.
-  await prendre(lou, 'Lou');
-  await ouvrirMethodes(page);
-  await expect(band).toHaveCount(0);
-  await expect(page.getByRole('heading', { level: 2, name: 'Créer une méthode', exact: true })).toHaveCount(0);
-  const c = carte(page, 'Méthode Atelier');
-  await expect(c.getByRole('button')).toHaveText(['Utiliser', 'Ouvrir', 'Plus ▾']);
-  await bouton(page, 'Plus d’actions pour « Méthode Atelier »').click();
-  await expect(c.getByRole('group').getByRole('button')).toHaveText(['Exporter la version…']);
-  await expect(carte(page, 'Cycle en V').getByRole('button')).toHaveCount(0);
-  await expect(page.getByText(ADD_NOTE)).toHaveCount(0);
-  await expect(carte(page, 'Essai en cours').getByRole('button')).toHaveText(['Ouvrir']);
-  await aucunControleDesactive();
-  await bouton(page, 'Exporter la version 1.0.0 de « Méthode Atelier »').click();
-  const exportLou = join(s.root, 'export-lou.json');
-  await dialog.getByLabel('Fichier de destination').fill(exportLou);
-  await dialog.getByRole('button', { name: 'Exporter', exact: true }).click();
-  await expect(dialog).toBeHidden();
-  expect(existsSync(exportLou)).toBe(true);
-  // Tableau et page d'une version : ni « Copier », ni « Nouvelle version », ni « Modifier » ; « Ouvrir » à la place de « Modifier ».
-  await ouvrirToutesLesVersions(page);
-  const ligne = page.locator('tr[data-method="user.atelier@1.0.0"]');
-  await expect(ligne.getByRole('button')).toHaveText(['Consulter', 'Exporter']);
-  await expect(page.getByRole('button', { name: /^Copier «/ })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /^Nouvelle version de «/ })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /^Modifier «/ })).toHaveCount(0);
-  await expect(page.locator('tr[data-method="user.essai@1.0.0"]').getByRole('button')).toHaveText(['Ouvrir']);
-  await aucunControleDesactive();
-  await bouton(page, 'Ouvrir « Essai en cours » v1.0.0').click();
-  await expect(page.getByRole('heading', { name: /Essai en cours v1\.0\.0/ })).toBeVisible();
-  await page.getByRole('button', { name: 'Retour aux méthodes' }).click();
-  await bouton(page, 'Ouvrir la version 1.0.0 de « Méthode Atelier »').click();
-  await expect(page.getByRole('heading', { level: 1, name: /Méthode Atelier v1\.0\.0/ })).toBeVisible();
-  await expect(page.locator('header.page-header').getByRole('button')).toHaveText(['Retour aux méthodes', 'Exporter…']);
-  await aucunControleDesactive();
-  await page.getByRole('button', { name: 'Retour aux méthodes' }).click();
-  await bouton(page, 'Utiliser la version 1.0.0 de « Méthode Atelier »').click();
-  await expect(dialog).toContainText('Méthode : Méthode Atelier v1.0.0');
-  await creerLeProjet(page, 'Projet de Lou');
-
-  // --- Sacha, sans attribution : « Ouvrir » et « Utiliser » seulement ; projet créé.
-  await prendre(sacha, 'Sacha');
-  await ouvrirMethodes(page);
-  await expect(band).toHaveCount(0);
-  await expect(carte(page, 'Méthode Atelier').getByRole('button')).toHaveText(['Utiliser', 'Ouvrir']);
-  await expect(carte(page, 'Méthode simple').getByRole('button')).toHaveText(['Utiliser', 'Ouvrir']);
-  await expect(carte(page, 'Cycle en V').getByRole('button')).toHaveCount(0);
-  await aucunControleDesactive();
-  await bouton(page, 'Ouvrir la version 1.0.0 de « Méthode Atelier »').click();
-  await expect(page.getByRole('heading', { level: 1, name: /Méthode Atelier v1\.0\.0/ })).toBeVisible();
-  await expect(page.locator('header.page-header').getByRole('button')).toHaveText(['Retour aux méthodes']);
-  await page.getByRole('button', { name: 'Retour aux méthodes' }).click();
-  await bouton(page, 'Utiliser la version 1.0.0 de « Méthode Atelier »').click();
-  await expect(dialog).toContainText('Méthode : Méthode Atelier v1.0.0');
-  await creerLeProjet(page, 'Projet de Sacha');
-
-  // --- Noé, import local seul : « Importer un fichier » seul ; bandeau « sur ce poste seulement » ; méthode importée.
-  await prendre(noe, 'Noé');
-  await ouvrirMethodes(page);
-  await expect(band.getByRole('button')).toHaveText(['Importer un fichier']);
-  await bouton(band, 'Importer un fichier').click();
-  await dialog.getByLabel('Fichier du pack').fill(localFile);
-  await dialog.getByRole('button', { name: 'Lire le pack' }).click();
-  await expect(dialog.getByLabel('Aperçu du pack')).toContainText('Méthode Locale');
-  await expect(dialog.getByRole('note').filter({ hasText: 'sur ce poste seulement' })).toBeVisible();
-  await dialog.getByRole('button', { name: 'Importer', exact: true }).click();
-  await expect(dialog).toBeHidden();
-  await expect(page.getByRole('heading', { name: /Méthode Locale v1\.0\.0/ })).toBeVisible();
-  await page.getByRole('button', { name: 'Retour aux méthodes' }).click();
-  await cartesCompletes(page);
-  await expect(carte(page, 'Cycle en V').getByRole('button')).toHaveCount(0);
-
-  // --- Inès, import partagé seul : « Importer un fichier » seul, aucun bandeau « sur ce poste seulement », « Ajouter » offert.
-  await prendre(ines, 'Inès');
-  await ouvrirMethodes(page);
-  await expect(band.getByRole('button')).toHaveText(['Importer un fichier']);
-  await bouton(band, 'Importer un fichier').click();
-  await dialog.getByLabel('Fichier du pack').fill(sharedFile);
-  await dialog.getByRole('button', { name: 'Lire le pack' }).click();
-  await expect(dialog.getByLabel('Aperçu du pack')).toContainText('Méthode Partagée');
-  await expect(dialog.getByText('sur ce poste seulement')).toHaveCount(0);
-  await dialog.getByRole('button', { name: 'Importer', exact: true }).click();
-  await expect(dialog).toBeHidden();
-  await expect(page.getByRole('heading', { name: /Méthode Partagée v1\.0\.0/ })).toBeVisible();
-  await page.getByRole('button', { name: 'Retour aux méthodes' }).click();
-  await cartesCompletes(page);
-  await expect(bouton(page, 'Ajouter « Cycle en V » à l’espace')).toBeVisible();
-  await expect(page.getByText(ADD_NOTE)).toHaveCount(1);
-  await expect(carte(page, 'Méthode Atelier').getByRole('button')).toHaveText(['Utiliser', 'Ouvrir', 'Plus ▾']);
-
-  // --- Journal, relu sous le compte propriétaire : aucun refus entre l'ouverture de « Méthodes » et la création des projets.
-  await prendre(owner.currentAccount, 'Camille');
-  const events = (await api<Evenement[]>(page, 'history.list', { limit: 1000 })).filter((e) => e.seq > fromSeq).sort((a, b) => a.seq - b.seq);
-  const refus = events.filter((e) => e.entityKind === 'access_denial');
-  // Borne de l'assertion (fiche, essai (v)) : les écrans du lot, jusqu'à la création du projet. Un refus inscrit ensuite par
-  // l'écran du projet ouvert (hors lot) est relevé à part, jamais masqué.
-  const creations = events.filter((e) => e.entityKind === 'project' && e.action === 'created').map((e) => e.seq);
-  expect(creations, 'deux projets créés par « Utiliser » (Lou, Sacha)').toHaveLength(2);
-  const changements = events.filter((e) => e.action === 'access.account_selected').map((e) => e.seq);
-  /** Entre la création d'un projet par « Utiliser » et le changement de compte suivant : l'écran du projet ouvert, hors lot. */
-  const apresOuvertureDUnProjet = (seq: number) => creations.some((c0) => seq > c0 && seq < (changements.find((x) => x > c0) ?? Infinity));
-  const horsLot = refus.filter((e) => apresOuvertureDUnProjet(e.seq));
-  if (horsLot.length > 0) console.log(`RELEVE | refus inscrits après l'ouverture d'un projet créé (écran hors lot) : ${horsLot.map((e) => e.entityId).join(', ')}`);
-  expect(refus.filter((e) => !apresOuvertureDUnProjet(e.seq)).map((e) => e.entityId)).toEqual([]);
-  expect((await api<{ name: string }[]>(page, 'projects.list', {})).map((p) => p.name).sort()).toEqual(['Projet de Lou', 'Projet de Sacha']);
-  await app.close();
-});
-
 test('(vi) noms accessibles de la vue simple : tous distincts, deux méthodes de même nom comprises', async () => {
   const s = sandbox();
   const { app, page } = await espace(s, 'Noms');
@@ -565,7 +420,7 @@ test('(vi) noms accessibles de la vue simple : tous distincts, deux méthodes de
   expect(doublons, `noms en double : ${doublons.join(' | ')}`).toEqual([]);
   expect(noms).toContain('Ouvrir la version 1.0.0 de « Méthode Atelier », méthode de l’espace');
   expect(noms).toContain('Ouvrir la version 1.0.0 de « Méthode Atelier », méthode de l’espace, n° 2');
-  expect(noms).toContain('Utiliser la version 1.6.0 de « Méthode simple », méthode fournie');
+  expect(noms).toContain('Utiliser la version 1.7.0 de « Méthode simple », méthode fournie');
   expect(noms).toContain('Utiliser la version 1.0.0 de « Méthode simple », méthode de l’espace');
   expect(noms.join(' | ')).not.toMatch(/user\.|builtin\.|pret\./);
   // Chaque nom désigne un seul bouton pour `getByRole` exact.

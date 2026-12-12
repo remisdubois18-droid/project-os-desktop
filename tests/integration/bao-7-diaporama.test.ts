@@ -2,8 +2,8 @@
  * BAO-7, étape 4, résultat 14 : `report.exportDeck` sur une application réelle — mêmes données que le rapport (contexte refait
  * par le serveur), une diapositive par partie ; fichier écrit hors de l'espace (R-41), relu par l'adaptateur des
  * présentations du produit (`pptxAdapter`) : textes présents, contenu actif nul, aucun repère (la relecture des valeurs
- * refuse : rien n'est comparé) ; un élément que le compte ne lit pas est absent de son fichier ; ouverture par LibreOffice
- * si installé (sinon dit).
+ * refuse : rien n'est comparé) ; ouverture par LibreOffice si installé (sinon dit). (L'essai à deux comptes a été retiré
+ * avec le mode équipe, D-313.)
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync } from 'node:fs';
@@ -12,7 +12,6 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { pptxAdapter } from '../../src/backend/modules/documents/pptx';
 import { ZipReader } from '../../src/backend/util/zip';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 let env: TestEnv;
@@ -51,23 +50,6 @@ describe('BAO-7 — diaporama de comité', () => {
     expect(names.some((n) => n.startsWith('docProps/') || n.startsWith('ppt/media/'))).toBe(false);
     await expect(w.app.call('report.exportDeck', { projectId: w.p.id, reportId: w.point.id, targetPath: join(env.workspacesDir, 'ws', 'x.pptx') })).rejects.toMatchObject({ code: 'VALIDATION' });
     await expect(w.app.call('report.exportDeck', { projectId: w.p.id, reportId: w.point.id, targetPath: r.written.path })).rejects.toMatchObject({ code: 'CONFLICT' });
-  });
-
-  it('deux comptes : l’élément que B ne lit pas est absent de son diaporama', async () => {
-    const w = await setup();
-    await w.app.call('access.enableTeam', { confirm: true, accountName: 'Camille' });
-    const bob = await w.app.call('access.createAccount', { name: 'Bob' });
-    const perms: AccessPermission[] = [
-      { grant: { kind: 'group', group: 'projects', nature: 'read' }, scope: { kind: 'project', projectId: w.p.id } },
-      { grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'type', typeKey: 'action', projectId: w.p.id } },
-    ];
-    const role = await w.app.call('access.createRole', { name: 'Actions seulement', permissions: perms });
-    await w.app.call('access.assign', { accountId: bob.id, roleId: role.id, scope: { kind: 'project', projectId: w.p.id } });
-    await w.app.call('access.selectAccount', { accountId: bob.id });
-    const r = await w.app.call('report.exportDeck', { projectId: w.p.id, reportId: w.point.id, targetPath: join(w.out, 'b.pptx'), sections: ['risks', 'budget', 'baseline'] });
-    const text = pptxAdapter.read(r.written.path).text;
-    expect(text).not.toContain('Décision confidentielle');
-    expect(text).toContain('Relancer le fournisseur');
   });
 
   it('ouverture par LibreOffice si installé (conversion en PDF réussie)', async (t) => {

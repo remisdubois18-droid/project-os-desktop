@@ -43,8 +43,8 @@ import { useEffect, useRef, useState } from 'react';
 import type { DocumentCandidate, DocumentScan, ImportBatchDetail } from '../../../core/contracts/api/imports';
 import { normalizeLabel } from '../../../core/imports/convert';
 import { versionOrderNotes } from '../../../core/imports/plan';
-import { ApiError, call, isAccountChanged, toApiError } from '../../api/client';
-import { capabilitiesFor, loadGenerations, permissionFor, type Permission } from '../../components/permissions';
+import { ApiError, call, toApiError } from '../../api/client';
+import { loadGenerations, permissionFor, type Permission } from '../../components/permissions';
 import { plural } from '../../components/text';
 import { Button, ErrorBanner, FormField, Spinner } from '../../components/ui';
 import type { ProjectContext } from '../types';
@@ -230,18 +230,9 @@ interface Situation {
 }
 
 async function situation(projectId: string): Promise<Situation | null> {
-  try {
-    const status = await call('access.status');
-    if (!status.team) return { accountId: undefined, record: 'yes', create: 'yes', scan: 'yes', version: 'yes' };
-    const mine = { capabilities: await capabilitiesFor(status.currentAccount?.id ?? null, projectId) };
-    const of = (method: string): Permission => {
-      const decision = mine.capabilities.find((c) => c.method === method)?.decision;
-      return decision === 'always' || decision === 'granted' ? 'yes' : decision === 'partial' ? 'partial' : 'no';
-    };
-    return { accountId: status.currentAccount?.id ?? null, record: of(RECORD_METHOD), create: of(CREATE_METHOD), scan: of(SCAN_METHOD), version: of(VERSION_METHOD) };
-  } catch {
-    return null;
-  }
+  // V1 individuelle (D-313) : tout est permis sur ce poste.
+  void projectId;
+  return Promise.resolve({ accountId: undefined, record: 'yes', create: 'yes', scan: 'yes', version: 'yes' });
 }
 
 type DocMatch = { itemId: string; ref: string; title: string };
@@ -446,9 +437,7 @@ export async function importFolder(
       const err = toApiError(e);
       if (group) docOf.set(group, 'failed');
       report.rows.push({ fileName: f.fileName, outcome: 'error', message: err.message });
-      // Refus `account_changed` : arrêt ; le lot ne sera enregistré que si le compte relu à la fin est celui du clic.
-      if (isAccountChanged(err)) stop = { text: ACCOUNT_STOP, skipped: 'Non importé : import arrêté.' };
-      else if (err.code === 'FORBIDDEN') stop = { text: `Import arrêté après un refus : ${err.message}`, skipped: 'Non importé : import arrêté après un refus.' };
+      if (err.code === 'FORBIDDEN') stop = { text: `Import arrêté après un refus : ${err.message}`, skipped: 'Non importé : import arrêté après un refus.' };
     }
   }
   report.interrupted = stop?.text ?? null;
@@ -515,9 +504,7 @@ export function DocumentsImport({ ctx, onFinished }: { ctx: ProjectContext; onFi
     let live = true;
     void (async () => {
       try {
-        const status = await call('access.status');
-        const accountId = status.team ? status.currentAccount?.id : undefined;
-        if (status.team && !accountId) return;
+        const accountId = undefined;
         const reports = unrecordedFor(ctx.project.id, accountId);
         if (live && reports.length) setReminder({ accountId, reports });
       } catch {

@@ -71,19 +71,14 @@ export class UiService {
     return this.ctx.requireSession();
   }
 
-  /** Clé du compte et mode de l'espace (lecture `access.status`, toujours permise). */
+  /** Clé du compte et mode de l'espace : poste seul en V1 (D-312). */
   private async account(): Promise<{ team: boolean; key: string | null }> {
-    const status = await this.ctx.app.call('access.status');
-    if (!status.team) return { team: false, key: 'local' };
-    if (this.s.callInfo().replayed) return { team: true, key: this.s.actor.id };
-    return { team: true, key: status.currentAccount?.id ?? null };
+    return { team: false, key: 'local' };
   }
 
-  /** Où écrire pour ce compte sur ce poste (§4.3, lecture `sync.node`, toujours permise). */
+  /** Où écrire pour ce compte sur ce poste (§4.3). */
   private async target(team: boolean, key: string): Promise<Target> {
-    const replayed = this.s.callInfo().replayed;
-    if (!team || replayed) return writeTarget({ team, replayed, key, node: null });
-    return writeTarget({ team, replayed, key, node: await this.ctx.app.call('sync.node') });
+    return writeTarget({ team, replayed: this.s.callInfo().replayed, key, node: null });
   }
 
   private requireKey(key: string | null): string {
@@ -189,7 +184,7 @@ export class UiService {
     const key = await this.writableKey();
     const docs: [string, UiDocument][] = [];
     if (from === 'personne-seule' || from === 'essentiel' || from === 'complet') {
-      docs.push(['menu', providedMenu(from, { team })], ['home', providedHome(from)]);
+      docs.push(['menu', providedMenu(from)], ['home', providedHome(from)]);
     } else if (from === 'local') {
       for (const row of this.s.db.all<PrefRow>("SELECT scope, data, rev, updated_at FROM ui_preferences WHERE account_key = 'local'")) {
         const doc = readDocument(row.scope, row.data);
@@ -236,7 +231,7 @@ export class UiService {
       rev: null,
       publishedBy: null,
       publishedAt: null,
-      menu: providedMenu(ref, { team }),
+      menu: providedMenu(ref),
       home: providedHome(ref),
     }));
     const teamTemplates = this.s.db

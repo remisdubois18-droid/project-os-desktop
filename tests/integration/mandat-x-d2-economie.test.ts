@@ -47,7 +47,6 @@ let L: Record<string, AnyFn>;
 /** Phrase exportée par le code de l'écran. */
 const text = (k: string) => (B as unknown as Record<string, string>)[k]!;
 let call: AnyFn;
-let resetExpectedAccount: () => void;
 const RUNTIME = {
   budget: '../../src/renderer/features/changes/report-budget',
   load: '../../src/renderer/features/changes/load',
@@ -56,7 +55,7 @@ const RUNTIME = {
 beforeAll(async () => {
   B = (await import(RUNTIME.budget)) as typeof B;
   L = (await import(RUNTIME.load)) as typeof L;
-  ({ call, resetExpectedAccount } = (await import(RUNTIME.client)) as { call: AnyFn; resetExpectedAccount: () => void });
+  ({ call } = (await import(RUNTIME.client)) as { call: AnyFn });
 });
 
 let env: TestEnv;
@@ -549,80 +548,3 @@ describe('pannes', () => {
   });
 });
 
-describe('accès limité (espace d’équipe)', () => {
-  const WS = { kind: 'workspace' } as const;
-  const cap = (method: string): AccessPermission => ({ grant: { kind: 'capability', method }, scope: WS });
-  const object = (objectId: string): AccessPermission => ({ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'object', objectId } });
-  const READ = ['projects.get', 'items.get', 'items.list', 'links.list'].map(cap);
-
-  async function team(app: BackendApp, roles: Record<string, AccessPermission[]>) {
-    const admin = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
-    const ids: Record<string, string> = {};
-    for (const [name, permissions] of Object.entries(roles)) {
-      const role = await app.call('access.createRole', { name: `Rôle ${name}`, permissions });
-      const acc = await app.call('access.createAccount', { name });
-      await app.call('access.assign', { accountId: acc.id, roleId: role.id, scope: WS });
-      ids[name] = acc.id;
-    }
-    const as = async (name: string) => {
-      await app.call('access.selectAccount', { accountId: name === 'admin' ? admin.id : ids[name]! });
-      resetExpectedAccount();
-    };
-    return as;
-  }
-
-  it('sans items.update ou sans links.create : aucun bouton, aucun appel d’écriture, aucun refus inscrit ; sans projects.update : « Réaffecter » seul', async () => {
-    const { app, projectId, def, licences, b2, economie } = await scenario();
-    const as = await team(app, {
-      Lou: [...READ, cap('links.create'), cap('links.delete'), cap('projects.update')],
-      Max: [...READ, cap('items.update'), cap('links.delete'), cap('projects.update')],
-      Paul: [...READ, cap('items.update'), cap('links.create'), cap('links.delete')],
-    });
-    const before = denials(app);
-    for (const name of ['Lou', 'Max']) {
-      await as(name);
-      seen.length = 0;
-      const rights = (await (B.loadSavingRights as (p: string) => Promise<Rights>)(projectId))!;
-      expect(rights.effect).toBe(false);
-      const offer = await offerOf(app, def, projectId, economie.id, rights);
-      expect(offer).toEqual({ kind: 'blocked', text: text('SAVING_NO_RIGHTS') });
-      expect(seen.filter((m) => /^(items\.update|links\.create|links\.delete|projects\.update)$/.test(m))).toEqual([]);
-    }
-    expect(denials(app)).toBe(before);
-
-    // Paul : sans projects.update, « Libérer » n'est pas offert (phrase), « Réaffecter » l'est, et s'écrit.
-    await as('Paul');
-    const rights = (await (B.loadSavingRights as (p: string) => Promise<Rights>)(projectId))!;
-    expect(rights).toEqual({ effect: true, update: true, unlink: true, envelope: false });
-    expect((await offerOf(app, def, projectId, economie.id, rights)).kind).toBe('offered');
-    const p = await savingPreview(app, def, projectId, economie.id, rights.envelope);
-    expect(p.envelope).toEqual({ kind: 'no_right' });
-    expect((B.savingChoicesOf as AnyFn)(p as never)).toEqual({ release: 'Libérer n’est pas offert : votre compte ne peut pas modifier la fiche du projet.', reallocate: null });
-    expect(writeOf(projectId, p, 'release', licences.id).ok).toBe(false);
-    const out = await apply(writeOf(projectId, p, 'reallocate', licences.id, b2.id));
-    expect(out.why).toBeNull();
-    expect(await plannedOf(app, b2.id)).toBe(1500);
-    expect(denials(app)).toBe(before);
-  });
-
-  it('compte qui lit une partie des lignes : seules ses lignes sont proposées ; finance.budget jamais appelé par le code de l’écran', async () => {
-    const { app, projectId, def, licences, economie } = await scenario();
-    const as = await team(app, {
-      Pia: [cap('projects.get'), cap('items.list'), cap('links.list'), cap('items.update'), cap('links.create'), object(licences.id), object(economie.id)],
-    });
-    await as('Pia');
-    const before = denials(app);
-    seen.length = 0;
-    const items = (await app.call('items.list', { projectId })) as Item[];
-    expect(items.map((i) => i.id).sort()).toEqual([licences.id, economie.id].sort());
-    const p = await savingPreview(app, def, projectId, economie.id, false);
-    expect(p.lines.map((l) => l.ref)).toEqual(['B-1']);
-    // Une seule ligne : « Réaffecter » n'est pas offert.
-    expect((B.savingChoicesOf as AnyFn)(p as never)).toMatchObject({ reallocate: text('REALLOCATE_NEEDS_TWO') });
-    await (L.loadSavingLinks as AnyFn)(projectId as never);
-    await (B.loadSavingRights as AnyFn)(projectId as never);
-    await decisionsOf(app, def, projectId);
-    expect(seen).not.toContain('finance.budget');
-    expect(denials(app)).toBe(before);
-  });
-});

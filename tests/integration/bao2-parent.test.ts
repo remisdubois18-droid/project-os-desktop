@@ -1,14 +1,12 @@
 /**
  * BAO-2 (D-259) — parent d'un élément, API réelle (UC-16, UC-42) : `items.create` avec `parentId`, `items.setParent` ;
  * refus en VALIDATION (phrase en français, rien d'écrit), cycle, profondeur (`WBS_MAX_DEPTH`), suppression et restauration,
- * historique, droits, compte partiel, copie partielle, extensions.
+ * historique, extensions. (Les essais des droits par compte ont été retirés avec le mode équipe, D-313.)
  */
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { registerExtensionHost } from '../../src/backend/modules/extensions/host-port';
-import { partialWriteRule, type PartialWriteCall } from '../../src/core/access/partial-write';
-import type { AccessPermission, AccessScope } from '../../src/core/contracts/api/access';
 import type { Item } from '../../src/core/contracts/entities';
 import { WBS_MAX_DEPTH } from '../../src/core/domain/wbs-tree';
 import { buildCodeExtension } from '../fixtures/extensions/builder';
@@ -191,58 +189,6 @@ describe('items.setParent', () => {
     await refused(app.call('items.setParent', { id: c.id, parentId: a.id }), 'FORBIDDEN', /clôturé ou archivé/);
     await app.call('projects.archive', { id: projectId, rev: closed.rev });
     await refused(app.call('items.setParent', { id: c.id, parentId: a.id }), 'FORBIDDEN', /clôturé ou archivé/);
-  });
-
-  it('copie partielle : l’élément copié ne se range pas ; il ne sert pas de parent à un élément réel', async () => {
-    const db = app.requireSession().db;
-    const put = (kind: string, id: string, doc: unknown) =>
-      db.run('INSERT INTO sync_copy_documents (kind, id, seq, document, received_at) VALUES (?, ?, 1, ?, ?)', kind, id, JSON.stringify(doc), '2026-10-09T10:00:00Z');
-    put('project', 'p-copie', { projectId: 'p-copie', name: 'Projet copié', methodPart: { key: 'builtin.simple' } });
-    put('item', 'itm-c1', { id: 'itm-c1', projectId: 'p-copie', ref: 'C-1', typeKey: 'action', title: 'Copié', fields: {}, rev: 1, updatedAt: '2026-10-09T08:00:00Z' });
-    put('item', 'itm-c2', { id: 'itm-c2', projectId: 'p-copie', ref: 'C-2', typeKey: 'action', title: 'Copié 2', fields: {}, rev: 1, updatedAt: '2026-10-09T08:00:00Z' });
-    expect((await get('itm-c1')).copy).toBe(true);
-    const e = await refused(app.call('items.setParent', { id: 'itm-c1', parentId: 'itm-c2' }), 'FORBIDDEN');
-    expect(e.message).not.toMatch(/itm-c/);
-    await refused(app.call('items.create', { projectId: 'p-copie', typeKey: 'action', title: 'x', parentId: 'itm-c1' }), 'FORBIDDEN');
-    await refused(action('x', { parentId: 'itm-c1' }), 'VALIDATION', /introuvable/);
-  });
-});
-
-describe('droits (UC-37) et compte partiel', () => {
-  const WS: AccessScope = { kind: 'workspace' };
-  async function team() {
-    const status = await app.call('access.enableTeam', { confirm: true });
-    const scoped = async (name: string, permissions: AccessPermission[]) => {
-      const acc = await app.call('access.createAccount', { name });
-      const role = await app.call('access.createRole', { name: `Rôle ${name}`, permissions });
-      await app.call('access.assign', { accountId: acc.id, roleId: role.id, scope: WS });
-      return acc.id;
-    };
-    return { scoped, owner: status.currentAccount! };
-  }
-
-  it('compte sans le droit : FORBIDDEN, rien d’écrit ; compte qui n’a que items.update : setParent refusé (limite écrite) ; la nature « écriture » le donne', async () => {
-    const [a, c] = [await action('A'), await action('C')];
-    const { scoped, owner } = await team();
-    const lecteur = await scoped('Lecteur', [{ grant: { kind: 'nature', nature: 'read' }, scope: WS }]);
-    const modifie = await scoped('Modifie', [{ grant: { kind: 'nature', nature: 'read' }, scope: WS }, { grant: { kind: 'capability', method: 'items.update' }, scope: WS }]);
-    const ecrit = await scoped('Écrit', [{ grant: { kind: 'nature', nature: 'read' }, scope: WS }, { grant: { kind: 'nature', nature: 'write' }, scope: WS }]);
-    for (const acc of [lecteur, modifie]) {
-      await app.call('access.selectAccount', { accountId: acc });
-      await refused(app.call('items.setParent', { id: c.id, parentId: a.id }), 'FORBIDDEN');
-    }
-    await app.call('access.selectAccount', { accountId: ecrit });
-    expect((await app.call('items.setParent', { id: c.id, parentId: a.id })).parentId).toBe(a.id);
-    const caps = (await app.call('access.myPermissions', { projectId })).capabilities;
-    expect(caps.find((x) => x.method === 'items.setParent')).toMatchObject({ label: 'Changer le parent d’un objet' });
-    await app.call('access.selectAccount', { accountId: owner.id });
-  });
-
-  it('compte partiel : items.setParent refusé même dans sa réunion (règle 8) ; items.create avec parentId permis dans sa réunion (limite écrite)', () => {
-    const base: PartialWriteCall = { method: 'items.setParent', nature: 'write', always: false, designatedAction: false, targetIsMeeting: true, nested: false, serviceWrite: false } as PartialWriteCall;
-    expect(partialWriteRule(base)).toMatchObject({ refusal: expect.anything() });
-    expect('pass' in partialWriteRule({ ...base, designatedAction: true })).toBe(false);
-    expect(partialWriteRule({ ...base, method: 'items.create' })).toEqual({ pass: 'meeting' });
   });
 });
 

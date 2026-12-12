@@ -1,7 +1,6 @@
 /**
- * BAO-24, étape 2a (UC-18 ; D-264, D-265, D-274) contre le vrai serveur — `finance.earnedValue` : agrégats seuls, et **seulement**
- * pour un compte qui lit tout le projet, les ressources du projet (`resources.project`) et les taux (`resources.setRate` sur
- * l'espace). Le service décide les droits **avant toute autre lecture** (`access.myPermissions`, aucune trace de refus).
+ * BAO-24, étape 2a (UC-18 ; D-264, D-265, D-274) contre le vrai serveur — `finance.earnedValue` : agrégats seuls. (Les essais
+ * des droits par compte ont été retirés avec le mode équipe, D-313.)
  *
  * Cas chiffré de la fiche (« Règles de calcul »), joué par la méthode ; nombres écrits à la main. Méthode d'exemple, charge au
  * mois, lignes du budget datées par « Date de commande ». Jours de travail de départ : lundi au vendredi, fériés de métropole
@@ -22,7 +21,6 @@
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import type { EarnedValueSummary } from '../../src/core/contracts/api/finance';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { NO_VALUED_SOURCE, TIMESHEETS_VALUED_SERVICE, type TimesheetsValuedSource } from '../../src/core/timesheets';
@@ -54,9 +52,6 @@ const NO_WORKLOAD_METHOD: MethodDefinition = (() => {
   return m;
 })();
 
-const WS = { kind: 'workspace' } as const;
-type Scope = typeof WS | { kind: 'project'; projectId: string };
-type Role = { fromPreset: string } | { permissions: AccessPermission[] };
 const NAMES = ['Claire', 'Paul', 'Hugo', 'Migration', 'Recette', 'Pilote', 'Licences', 'Imprévu'];
 const END_MARCH = '2026-03-31';
 const MID_MARCH = '2026-03-16';
@@ -101,27 +96,7 @@ async function world(options: { method?: MethodDefinition; rates?: Record<string
   return { a, alpha, people, t1, t2, t3, line, setRates, time };
 }
 
-async function team(options: Parameters<typeof world>[0] = {}) {
-  const w = await world(options);
-  const admin = (await w.a.call('access.enableTeam', { confirm: true, accountName: 'Admin' })).currentAccount!;
-  const member = async (name: string, role: Role, scope: Scope = WS) => {
-    await w.a.call('access.selectAccount', { accountId: admin.id });
-    const acc = await w.a.call('access.createAccount', { name });
-    const r = await w.a.call('access.createRole', { name: `Rôle de ${name}`, ...role });
-    await w.a.call('access.assign', { accountId: acc.id, roleId: r.id, scope });
-    await w.a.call('access.selectAccount', { accountId: acc.id });
-    return acc;
-  };
-  const as = (accountId: string) => w.a.call('access.selectAccount', { accountId });
-  return { ...w, admin, member, as };
-}
-
-const denials = (a: BackendApp) => a.requireSession().db.get<{ n: number }>("SELECT COUNT(*) AS n FROM events WHERE action = 'access.denied'")!.n;
 const ev = (w: { a: BackendApp; alpha: { id: string } }, asOf: string = END_MARCH) => w.a.call('finance.earnedValue', { projectId: w.alpha.id, asOf });
-const group = (g: string): AccessPermission => ({ grant: { kind: 'group', group: g, nature: 'read' }, scope: WS });
-const capability = (method: string): AccessPermission => ({ grant: { kind: 'capability', method }, scope: WS });
-const typeOnly = (typeKey: string): AccessPermission => ({ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'type', typeKey } });
-
 /** Espions : méthodes appelées par l'API (appels imbriqués compris) et lectures de la source S1. */
 function spy(a: BackendApp) {
   const called: string[] = [];
@@ -300,7 +275,7 @@ describe('BAO-24 étape 2a — `finance.earnedValue` : cas chiffré de la fiche,
     expect(s.message).toBe('Valeur acquise non calculée : la méthode de ce projet ne configure pas à la fois le budget et la charge.');
     expectNoFigure(s);
     // Décidé avant la source S1 (qui rendrait `null` sans charge configurée) et avant toute lecture du projet.
-    expect(probe.called).toEqual(['finance.earnedValue', 'access.myPermissions', 'access.myPermissions', 'finance.config']);
+    expect(probe.called).toEqual(['finance.earnedValue', 'finance.config']);
     expect(probe.sourceReads()).toBe(0);
   }, 60_000);
 });
@@ -383,23 +358,6 @@ describe('BAO-24 étape 2a — lectures internes en échec : `unavailable`, jama
     expectNoFigure(s);
   }, 60_000);
 
-  it('`resources.project` qui lève : `unavailable`, aucun texte d’erreur dans la réponse, rien au Journal', async () => {
-    const t = await team();
-    const real = t.a.call.bind(t.a);
-    (t.a as { call: unknown }).call = (method: string, params: unknown) => {
-      if (method === 'resources.project') return Promise.reject(new Error('Taux de Claire illisible : 500 € par j'));
-      return (real as (m: string, p: unknown) => Promise<unknown>)(method, params);
-    };
-    const events = () => t.a.requireSession().db.get<{ n: number }>('SELECT COUNT(*) AS n FROM events')!.n;
-    const before = events();
-    const s = await ev(t);
-    (t.a as { call: unknown }).call = real;
-    expect(s.status).toBe('unavailable');
-    expectNoFigure(s);
-    expect(JSON.stringify(s)).not.toMatch(/illisible|Claire|500/);
-    expect(events()).toBe(before);
-  }, 60_000);
-
   it('jours de travail illisibles (`readCalendars` lève) : repli sur les jours du calendrier, `calendarDays` vrai, et c’est dit — jamais `unavailable`', async () => {
     const w = await world();
     // Les tables des jours de travail deviennent illisibles, elles seules, le temps de l'appel.
@@ -431,186 +389,4 @@ describe('BAO-24 étape 2a — lectures internes en échec : `unavailable`, jama
     expect(JSON.stringify(s)).not.toContain('illisibles');
   }, 60_000);
 
-  it('aperçu des droits illisible : `unavailable`, aucun autre appel', async () => {
-    const w = await world();
-    const called: string[] = [];
-    const real = w.a.call.bind(w.a);
-    (w.a as { call: unknown }).call = (method: string, params: unknown) => {
-      called.push(method);
-      if (method === 'access.myPermissions') return Promise.reject(new Error('aperçu illisible'));
-      return (real as (m: string, p: unknown) => Promise<unknown>)(method, params);
-    };
-    const s = await ev(w);
-    (w.a as { call: unknown }).call = real;
-    expect(s.status).toBe('unavailable');
-    expectNoFigure(s);
-    expect(called).toEqual(['finance.earnedValue', 'access.myPermissions']);
-  }, 60_000);
-});
-
-describe('BAO-24 étape 2a — en équipe : droits décidés avant toute lecture, aucun refus inscrit', () => {
-  it('Administrateur et Responsable de projet de l’espace : les chiffres, aucun refus', async () => {
-    const t = await team();
-    expectCase(await ev(t));
-    await t.member('Rose Pilote', { fromPreset: 'responsable-projet' });
-    const before = denials(t.a);
-    expectCase(await ev(t));
-    expect(denials(t.a)).toBe(before);
-  }, 60_000);
-
-  it('compte limité à un type : `partial_read`, aucun chiffre, aucun autre appel, aucun `access.denied` ; réponse égale quel que soit le taux', async () => {
-    const t = await team();
-    const acc = await t.member('Carla Partielle', { permissions: [group('projects'), group('finance'), capability('resources.setRate'), typeOnly('action')] });
-    const mine = await t.a.call('access.myPermissions', { projectId: t.alpha.id });
-    expect(mine.capabilities.find((c) => c.method === 'items.list')!.decision).toBe('partial');
-    expect(mine.capabilities.find((c) => c.method === 'finance.earnedValue')!.decision).toBe('granted');
-    const before = denials(t.a);
-    const probe = spy(t.a);
-    const s = await ev(t);
-    probe.restore();
-    expect(probe.called).toEqual(['finance.earnedValue', 'access.myPermissions']);
-    expect(probe.sourceReads()).toBe(0);
-    expect(s).toMatchObject({ status: 'partial_read', peopleReason: null, message: 'Valeur acquise non calculée : lecture partielle du projet.' });
-    expectNoFigure(s);
-    expect(denials(t.a)).toBe(before);
-    // Deux taux, même réponse.
-    await t.as(t.admin.id);
-    await t.setRates({ Claire: 900, Paul: 120, Hugo: 75 });
-    await t.as(acc.id);
-    expect(await ev(t)).toEqual(s);
-    expect(denials(t.a)).toBe(before);
-    // Contre-épreuve : la liste de tout le projet, elle, est refusée et inscrite à ce compte.
-    await expect(t.a.call('items.list', { projectId: t.alpha.id })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    expect(denials(t.a)).toBe(before + 1);
-  }, 60_000);
-
-  it.each(['observateur', 'contributeur', 'valideur'])('%s (lit le projet, pas les taux) : `no_right`, aucun chiffre, ni `resources.project`, ni `timesheets.summary`, ni la source S1 ; deux taux, même réponse', async (preset) => {
-    const t = await team();
-    const acc = await t.member('Sam Lecteur', { fromPreset: preset });
-    const before = denials(t.a);
-    const probe = spy(t.a);
-    const s = await ev(t);
-    probe.restore();
-    expect(probe.called).toEqual(['finance.earnedValue', 'access.myPermissions', 'access.myPermissions']);
-    expect(probe.sourceReads()).toBe(0);
-    expect(s).toMatchObject({ status: 'shown', peopleReason: 'no_right', message: 'Valeur acquise non calculée : votre compte ne lit pas le coût des personnes.' });
-    expectNoFigure(s);
-    expect(denials(t.a)).toBe(before);
-    await t.as(t.admin.id);
-    await t.setRates({ Claire: 900, Paul: 120, Hugo: 75 });
-    await t.as(acc.id);
-    expect(await ev(t)).toEqual(s);
-    expect(denials(t.a)).toBe(before);
-  }, 60_000);
-
-  /** Compte de la relecture du moment C : capacités données une à une (aucun groupe de lecture hors des éléments). */
-  const ONE_BY_ONE = ['projects.get', 'finance.earnedValue', 'finance.config', 'finance.budget', 'resources.project', 'resources.setRate'];
-  const oneByOne = (without?: string): AccessPermission[] => [group('items'), ...ONE_BY_ONE.filter((m) => m !== without).map(capability)];
-
-  it('R1, contre-épreuve : le compte aux capacités une à une, complet, lit les chiffres', async () => {
-    const t = await team();
-    await t.member('Tom Complet', { permissions: oneByOne() });
-    const before = denials(t.a);
-    expectCase(await ev(t));
-    expect(denials(t.a)).toBe(before);
-  }, 60_000);
-
-  it.each(['finance.config', 'finance.budget', 'projects.get'])('R1 : compte aux capacités une à une, sans `%s` : `partial_read`, aucun chiffre, aucun autre appel, aucun `access.denied` ; réponse égale quel que soit le taux', async (missing) => {
-    const t = await team();
-    const acc = await t.member('Tom Presque', { permissions: oneByOne(missing) });
-    const mine = await t.a.call('access.myPermissions', { projectId: t.alpha.id });
-    const decision = (method: string) => mine.capabilities.find((c) => c.method === method)?.decision;
-    expect(decision('items.list')).toBe('granted');
-    expect(decision('finance.earnedValue')).toBe('granted');
-    expect(['always', 'granted']).not.toContain(decision(missing));
-    const before = denials(t.a);
-    const probe = spy(t.a);
-    const s = await ev(t);
-    probe.restore();
-    expect(probe.called).toEqual(['finance.earnedValue', 'access.myPermissions']);
-    expect(probe.sourceReads()).toBe(0);
-    expect(s).toMatchObject({ status: 'partial_read', peopleReason: null, message: 'Valeur acquise non calculée : lecture partielle du projet.' });
-    expectNoFigure(s);
-    expect(denials(t.a)).toBe(before);
-    // Deux taux, même réponse.
-    await t.as(t.admin.id);
-    await t.setRates({ Claire: 900, Paul: 120, Hugo: 75 });
-    await t.as(acc.id);
-    expect(await ev(t)).toEqual(s);
-    expect(denials(t.a)).toBe(before);
-  }, 60_000);
-
-  it('Responsable limité au projet (taux accordés dans l’aperçu du projet, pas sur l’espace) : `no_right`', async () => {
-    const t = await team();
-    await t.member('Léa Limitée', { fromPreset: 'responsable-projet' }, { kind: 'project', projectId: t.alpha.id });
-    // L'aperçu demandé avec le projet accorde `resources.setRate` ; demandé sur l'espace, non : seul ce dernier compte.
-    const decision = async (projectId?: string) => (await t.a.call('access.myPermissions', projectId ? { projectId } : undefined)).capabilities.find((c) => c.method === 'resources.setRate')!.decision;
-    expect(await decision(t.alpha.id)).toBe('granted');
-    expect(await decision()).toBe('partial');
-    const before = denials(t.a);
-    const probe = spy(t.a);
-    const s = await ev(t);
-    probe.restore();
-    expect(probe.called).toEqual(['finance.earnedValue', 'access.myPermissions', 'access.myPermissions']);
-    expect(probe.sourceReads()).toBe(0);
-    expect(s.peopleReason).toBe('no_right');
-    expectNoFigure(s);
-    expect(denials(t.a)).toBe(before);
-  }, 60_000);
-
-  it('taux sur l’espace mais pas `resources.project` sur le projet : `no_right`, un seul aperçu lu, aucun refus', async () => {
-    const t = await team();
-    await t.member('Tom Taux', { permissions: [group('projects'), group('items'), capability('finance.earnedValue'), capability('finance.budget'), capability('finance.config'), capability('resources.setRate')] });
-    const mine = await t.a.call('access.myPermissions', { projectId: t.alpha.id });
-    expect(mine.capabilities.find((c) => c.method === 'items.list')!.decision).toBe('granted');
-    expect(mine.capabilities.find((c) => c.method === 'resources.project')!.decision).toBe('denied');
-    expect((await t.a.call('access.myPermissions')).capabilities.find((c) => c.method === 'resources.setRate')!.decision).toBe('granted');
-    const before = denials(t.a);
-    const probe = spy(t.a);
-    const s = await ev(t);
-    probe.restore();
-    expect(probe.called).toEqual(['finance.earnedValue', 'access.myPermissions']);
-    expect(probe.sourceReads()).toBe(0);
-    expect(s.peopleReason).toBe('no_right');
-    expectNoFigure(s);
-    expect(denials(t.a)).toBe(before);
-  }, 60_000);
-
-  it('sans le droit des taux **et** méthode sans charge : `no_right` (le compte ne distingue pas) ; lecture partielle et méthode sans charge : `partial_read`', async () => {
-    const t = await team({ method: NO_WORKLOAD_METHOD });
-    await t.member('Sam Lecteur', { fromPreset: 'observateur' });
-    const probe = spy(t.a);
-    const s = await ev(t);
-    probe.restore();
-    expect(s).toMatchObject({ status: 'shown', peopleReason: 'no_right' });
-    expectNoFigure(s);
-    expect(probe.called).toEqual(['finance.earnedValue', 'access.myPermissions', 'access.myPermissions']);
-    await t.member('Carla Partielle', { permissions: [group('projects'), group('finance'), typeOnly('action')] });
-    const before = denials(t.a);
-    expect((await ev(t)).status).toBe('partial_read');
-    expect(denials(t.a)).toBe(before);
-  }, 60_000);
-
-  it('`resources.project` qui rend `rateAccess: false` malgré l’aperçu : `no_right`, aucun chiffre, la source S1 n’est pas lue', async () => {
-    const t = await team();
-    const real = t.a.call.bind(t.a);
-    (t.a as { call: unknown }).call = async (method: string, params: unknown) => {
-      const result = await (real as (m: string, p: unknown) => Promise<unknown>)(method, params);
-      return method === 'resources.project' ? { ...(result as object), rateAccess: false, rates: null, cost: null } : result;
-    };
-    const probe = spy(t.a);
-    const s = await ev(t);
-    probe.restore();
-    (t.a as { call: unknown }).call = real;
-    expect(s).toMatchObject({ status: 'shown', peopleReason: 'no_right' });
-    expectNoFigure(s);
-    expect(probe.sourceReads()).toBe(0);
-    expect(probe.called).not.toContain('timesheets.summary');
-  }, 60_000);
-
-  it('compte sans « Lire la valeur acquise » : refusé par le contrôle d’accès (méthode au catalogue, groupe « Budget et charge »)', async () => {
-    const t = await team();
-    await t.member('Ida Éléments', { permissions: [group('projects'), group('items')] });
-    await expect(ev(t)).rejects.toMatchObject({ code: 'FORBIDDEN' });
-  }, 60_000);
 });

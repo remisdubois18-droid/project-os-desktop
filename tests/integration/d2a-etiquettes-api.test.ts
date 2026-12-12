@@ -232,104 +232,6 @@ describe('label.remove (e)', () => {
   });
 });
 
-describe('droits en équipe (f)', () => {
-  async function team() {
-    const x = await setup();
-    const { app, alpha, beta } = x;
-    const status = await app.call('access.enableTeam', { confirm: true });
-    const owner = status.currentAccount!;
-    const accounts: Record<string, string> = {};
-    for (const p of await app.call('access.presets')) {
-      const acc = await app.call('access.createAccount', { name: `Compte ${p.name}` });
-      const role = await app.call('access.createRole', { name: `Rôle ${p.name}`, fromPreset: p.key });
-      const scopes = p.key === 'administrateur' ? [WS] : [alpha, beta].map((project) => ({ kind: 'project' as const, projectId: project.id }));
-      for (const scope of scopes) await app.call('access.assign', { accountId: acc.id, roleId: role.id, scope });
-      accounts[p.key] = acc.id;
-    }
-    const as = (key: string) => app.call('access.selectAccount', { accountId: accounts[key]! });
-    return { ...x, as, owner, accounts };
-  }
-
-  it('Contributeur crée et pose sans renommer, recolorer ni retirer ; Responsable et administrateur font tout ; Valideur et Observateur refusés', async () => {
-    const { app, alpha, a1, a2, as } = await team();
-    await as('administrateur');
-    const idAdmin = (await create(app, alpha.id, 'Admin')).labels[0]!.id;
-    await as('responsable-projet');
-    const idChef = (await create(app, alpha.id, 'Chef')).labels.find((l) => l.name === 'Chef')!.id;
-    await app.call('label.update', { projectId: alpha.id, id: idChef, name: 'Chef 2', color: 'bleu' });
-    await app.call('label.attach', { itemId: a1.id, labelId: idChef });
-
-    await as('contributeur');
-    expect((await get(app, alpha.id)).labels).toHaveLength(2);
-    const idContrib = (await create(app, alpha.id, 'Contrib')).labels.find((l) => l.name === 'Contrib')!.id;
-    await app.call('label.attach', { itemId: a2.id, labelId: idContrib });
-    await app.call('label.detach', { itemId: a2.id, labelId: idContrib });
-    await rejected(app.call('label.update', { projectId: alpha.id, id: idContrib, name: 'Non' }), 'FORBIDDEN');
-    await rejected(app.call('label.update', { projectId: alpha.id, id: idContrib, color: 'vert' }), 'FORBIDDEN');
-    await rejected(app.call('label.remove', { projectId: alpha.id, id: idContrib }), 'FORBIDDEN');
-
-    await as('valideur');
-    await rejected(create(app, alpha.id, 'Valid'), 'FORBIDDEN');
-    await rejected(app.call('label.attach', { itemId: a1.id, labelId: idAdmin }), 'FORBIDDEN');
-    await rejected(app.call('label.detach', { itemId: a1.id, labelId: idChef }), 'FORBIDDEN');
-    await rejected(app.call('label.update', { projectId: alpha.id, id: idAdmin, name: 'Non' }), 'FORBIDDEN');
-
-    await as('observateur');
-    expect((await get(app, alpha.id)).labels).toHaveLength(3);
-    await rejected(create(app, alpha.id, 'Obs'), 'FORBIDDEN');
-    await rejected(app.call('label.attach', { itemId: a1.id, labelId: idAdmin }), 'FORBIDDEN');
-    await rejected(app.call('label.remove', { projectId: alpha.id, id: idAdmin }), 'FORBIDDEN');
-
-    await as('responsable-projet');
-    await app.call('label.remove', { projectId: alpha.id, id: idContrib });
-    await as('administrateur');
-    await app.call('label.remove', { projectId: alpha.id, id: idAdmin });
-  });
-
-  it('lecture limitée (type, objets, règle « @moi ») : label.get refusé, aucun nom ni pose rendus ; l’historique ne rend ni création, ni modification, ni retrait', async () => {
-    const { app, alpha, a1, a2, owner } = await team();
-    const secret = (await create(app, alpha.id, 'Secret')).labels[0]!.id;
-    await app.call('label.attach', { itemId: a1.id, labelId: secret });
-    await app.call('label.update', { projectId: alpha.id, id: secret, name: 'Secret 2' });
-    const scoped = async (name: string, permissions: AccessPermission[]) => {
-      const acc = await app.call('access.createAccount', { name });
-      const role = await app.call('access.createRole', { name: `Rôle ${name}`, permissions });
-      await app.call('access.assign', { accountId: acc.id, roleId: role.id, scope: WS });
-      return acc.id;
-    };
-    const byType = await scoped('Par type', [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'type', typeKey: 'action' } }]);
-    const byObject = await scoped('Par objet', [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'object', objectId: a1.id } }]);
-    const byRule = await scoped('Par règle', [{ grant: { kind: 'nature', nature: 'read' }, scope: WS, rule: { op: 'eq', field: 'responsable', value: '@moi' } }]);
-    for (const id of [byType, byObject, byRule]) {
-      await app.call('access.selectAccount', { accountId: id });
-      const e = await rejected(app.call('label.get', { projectId: alpha.id }), 'FORBIDDEN');
-      expect(JSON.stringify(e)).not.toMatch(/Secret/);
-      // toute écriture d'étiquette est refusée par défaut à un compte à lecture partielle (liste fermée de `partial-write.ts`)
-      await rejected(create(app, alpha.id, 'Interdite'), 'FORBIDDEN');
-      await rejected(app.call('label.attach', { itemId: a1.id, labelId: secret }), 'FORBIDDEN');
-      await rejected(app.call('label.detach', { itemId: a1.id, labelId: secret }), 'FORBIDDEN');
-      await rejected(app.call('label.update', { projectId: alpha.id, id: secret, name: 'Non' }), 'FORBIDDEN');
-      await rejected(app.call('label.remove', { projectId: alpha.id, id: secret }), 'FORBIDDEN');
-      const history = await app.call('history.list', { projectId: alpha.id, limit: 300 }).catch(() => []);
-      for (const ev of history.filter((x) => x.entityKind === 'label')) expect(ev.entityId).not.toBe(alpha.id);
-    }
-    await app.call('access.selectAccount', { accountId: owner.id });
-    await app.call('label.attach', { itemId: a2.id, labelId: secret });
-    const historian = await scoped('Historien', [
-      { grant: { kind: 'capability', method: 'history.list' }, scope: { kind: 'project', projectId: alpha.id } },
-      { grant: { kind: 'capability', method: 'items.get' }, scope: { kind: 'object', objectId: a1.id } },
-    ]);
-    await app.call('access.selectAccount', { accountId: historian });
-    const seen = (await app.call('history.list', { projectId: alpha.id, limit: 300 })).filter((ev) => ev.entityKind === 'label');
-    // la pose sur la carte lue, oui (limite écrite) ; ni création, ni modification, ni retrait ; rien de la carte qu'il ne lit pas
-    expect(seen.length).toBeGreaterThan(0);
-    expect(seen.every((ev) => ev.action === 'label.attached' && ev.entityId === a1.id)).toBe(true);
-    expect(JSON.stringify(seen)).not.toContain(a2.ref);
-    await rejected(app.call('label.get', { projectId: alpha.id }), 'FORBIDDEN');
-    await app.call('access.selectAccount', { accountId: owner.id });
-  });
-});
-
 describe('Journal (g)', () => {
   it('libellés français, résumé avec l’ancienne et la nouvelle valeur, aucun champ technique, aucun changes', async () => {
     const { app, alpha, a1 } = await setup();
@@ -392,47 +294,6 @@ describe('export, sauvegarde (h)', () => {
   const PW = 'mot-de-passe-de-test';
   const tableOf = (doc: { tables: { name: string; rows: Record<string, unknown>[] }[] }, name: string) => doc.tables.find((t) => t.name === name)!;
 
-  it('les deux tables figurent dans l’export des données ; created_by et updated_by pseudonymisés table par table dans l’export anonymisé', async () => {
-    const { app, alpha, a1 } = await setup();
-    const status = await app.call('access.enableTeam', { confirm: true });
-    const bernard = await app.call('access.createAccount', { name: 'Bernard' });
-    const admin = (await app.call('access.roles')).find((r) => r.fromPreset === 'administrateur')!;
-    await app.call('access.assign', { accountId: bernard.id, roleId: admin.id, scope: WS });
-    await app.call('access.selectAccount', { accountId: bernard.id });
-    const id = (await create(app, alpha.id, 'Urgent')).labels[0]!.id;
-    await app.call('label.attach', { itemId: a1.id, labelId: id });
-    await app.call('access.selectAccount', { accountId: status.currentAccount!.id });
-    const { mkdirSync } = await import('node:fs');
-    const { decryptPayload } = await import('../../src/backend/modules/backup/crypto');
-    const out = join(env.root, 'sorties');
-    mkdirSync(out, { recursive: true });
-
-    const full = join(out, 'complet.json');
-    await app.call('backup.exportData', { destination: full, password: PW });
-    const doc = JSON.parse((await decryptPayload(full, { password: PW })).plain.toString('utf8'));
-    for (const t of ['labels', 'label_assignments']) {
-      const rows = tableOf(doc, t).rows;
-      expect(rows.length, t).toBeGreaterThan(0);
-      expect(rows.every((r) => r.created_by === 'Bernard'), t).toBe(true);
-    }
-    expect(tableOf(doc, 'labels').rows.every((r) => r.updated_by === 'Bernard')).toBe(true);
-    expect(tableOf(doc, 'labels').rows.map((r) => r.name)).toEqual(['Urgent']);
-
-    const anon = join(out, 'anonyme.json');
-    await app.call('backup.exportData', { destination: anon, password: PW, privacy: { anonymizeOthers: true } });
-    const raw = (await decryptPayload(anon, { password: PW })).plain.toString('utf8');
-    expect(raw).not.toContain('Bernard');
-    const doc2 = JSON.parse(raw);
-    for (const t of ['labels', 'label_assignments']) {
-      const rows = tableOf(doc2, t).rows;
-      expect(rows.length, t).toBeGreaterThan(0);
-      for (const r of rows) {
-        expect(r.created_by, t).toMatch(/^Personne \d+$/);
-        if (t === 'labels') expect(r.updated_by, t).toMatch(/^Personne \d+$/);
-      }
-    }
-  });
-
   it('sauvegarde restaurée et espace rouvert : mêmes étiquettes et mêmes poses', async () => {
     const { app, alpha, a1, a2 } = await setup();
     const u = (await create(app, alpha.id, 'Urgent')).labels[0]!.id;
@@ -465,9 +326,6 @@ describe('la méthode et les éléments n’ont pas bougé (i)', () => {
     expect(Object.keys(itemAfter).sort()).toEqual(Object.keys(itemBefore).sort());
     expect(Object.keys(itemAfter).join(',')).not.toMatch(/label|etiquette/i);
     await app.call('items.reorder', { id: a1.id, rank: 'M' });
-    const { readFileSync } = await import('node:fs');
-    const rf = readFileSync(new URL('../../src/backend/modules/sync/recovery-fields.ts', import.meta.url), 'utf8');
-    expect(rf).toMatch(/'items\.reorder':\s*none\(/);
   });
 });
 

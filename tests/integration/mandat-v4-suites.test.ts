@@ -119,16 +119,7 @@ describe('v4-suites E — l’export du tableau de bord dit qu’une édition di
     expect(result.html).not.toContain(editionsExcludedText(1));
   }, 120_000);
 
-  it('relance 1 — aperçu des droits illisible (`access.myPermissions` en échec) : `report.list` non lu, le fichier le dit', async () => {
-    const w = await world();
-    await diffusePdf(w);
-    const { result, calls } = await spied(w, () => exportBoth(w, 'droits'), ['access.myPermissions']);
-    expect(calls).not.toContain('report.list');
-    expect(result.html).toContain(EDITIONS_UNREAD_TEXT);
-    expect(JSON.stringify(result.rows)).toContain(EDITIONS_UNREAD_TEXT);
-  }, 120_000);
-
-  it('encart « Avancement » non repris : `report.list` n’est pas lu, aucune phrase ; compte sans la lecture des points : rien lu, aucun refus', async () => {
+  it('encart « Avancement » non repris : `report.list` n’est pas lu, aucune phrase', async () => {
     const w = await world();
     await diffusePdf(w);
     const detail = await w.app.call('projects.get', { id: w.p.id });
@@ -139,23 +130,6 @@ describe('v4-suites E — l’export du tableau de bord dit qu’une édition di
     expect(hidden.result.html).not.toContain('<h2>Avancement');
     expect(hidden.result.html).not.toContain('édition');
     await w.app.call('ui.setPreferences', { scope: `dashboard:${detail.method.key}`, data: null } as never).catch(() => undefined);
-
-    // Accès limité (espace d'équipe simulé, D-291 Q25) : un compte qui lit les éléments sans la lecture des points.
-    const camille = (await w.app.call('access.enableTeam', { confirm: true, accountName: 'Camille' })).currentAccount!;
-    const scope = { kind: 'project', projectId: w.p.id } as const;
-    const perms: AccessPermission[] = [{ grant: { kind: 'capability', method: 'projects.get' }, scope }, { grant: { kind: 'group', group: 'items', nature: 'read' }, scope }, { grant: { kind: 'capability', method: 'documents.exportDashboard' }, scope }];
-    const sans = await w.app.call('access.createAccount', { name: 'Sans points' });
-    await w.app.call('access.assign', { accountId: sans.id, roleId: (await w.app.call('access.createRole', { name: 'Éléments sans points', permissions: perms })).id, scope });
-    await w.app.call('access.selectAccount', { accountId: sans.id });
-    const n = denials(w);
-    const limited = await spied(w, async () => {
-      const x = await w.app.call('documents.exportDashboard', { projectId: w.p.id, today: '2027-01-20', sections: [], format: 'xlsx', targetPath: join(w.out, 'sans.xlsx') });
-      return rowsOf(x.path);
-    });
-    expect(limited.calls).not.toContain('report.list');
-    expect(JSON.stringify(limited.result)).not.toContain('édition');
-    expect(denials(w)).toBe(n);
-    await w.app.call('access.selectAccount', { accountId: camille.id });
   }, 120_000);
 });
 

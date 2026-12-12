@@ -9,7 +9,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
-import { launch, sandbox, sansCodeSurCePoste, shot } from './app';
+import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { holidayDates } from '../../src/core/domain/public-holidays';
 
@@ -135,63 +135,5 @@ test('fiche ressource ouverte, taux saisi, affectation à deux personnes, charge
   await expect(page.locator('tr[data-resource="Marie Durand"] td').last()).toContainText('6 j');
   await expect(page.locator('tr[data-resource="Paul Petit"] td').last()).toContainText('4 j');
   await shot(page, 'bao5-03-charge-partagee');
-  await app.close();
-});
-
-test('en équipe : un Responsable limité à un projet voit les affectations et la charge, ni taux ni aucun coût ; aucun refus n’est inscrit au Journal', async () => {
-  test.setTimeout(300_000);
-  const s = sandbox();
-  const { app, page } = await launch(s);
-  const { chantier, serveurs, marie, paul } = await createSpace(page, join(s.workspaces, 'Equipe'), 'Équipe ressources', 'Marc Petit');
-  const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-  const owner = await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true });
-  await sansCodeSurCePoste(page);
-  await api(page, 'resources.setRate', { personId: marie, amount: 457, currency: '€', unit: 'j' });
-  await api(page, 'resources.setRate', { personId: paul, amount: 311, currency: '€', unit: 'j' });
-  await api(page, 'resources.assign', { projectId: chantier.id, itemId: serveurs.id, parts: [{ personId: marie, percent: 60 }, { personId: paul, percent: 40 }] });
-  const role = await api<{ id: string }>(page, 'access.createRole', { name: 'Responsable (essai)', fromPreset: 'responsable-projet' });
-  const rita = await api<{ id: string }>(page, 'access.createAccount', { name: 'Rita Chef' });
-  await api(page, 'access.assign', { accountId: rita.id, roleId: role.id, scope: { kind: 'project', projectId: chantier.id } });
-  const denials = async () => (await api<{ entityKind: string }[]>(page, 'history.list', { limit: 500 })).filter((e) => e.entityKind === 'access_denial').length;
-  const before = await denials();
-  const as = async (id: string, name: string) => {
-    await nav.getByRole('button', { name: 'Aide', exact: true }).click();
-    await api(page, 'access.selectAccount', { accountId: id });
-    await expect(page.getByTestId('current-account')).toContainText(name);
-  };
-
-  // L'Administrateur voit taux et coûts.
-  await openTab(page, 'Ressources');
-  const tab = page.locator('[data-resources="onglet"]');
-  await expect(tab.locator('[data-resources="cout-total"]')).toContainText(/Coût total : 3\s986 €/);
-
-  // Rita, Responsable du seul projet « Chantier ».
-  await as(rita.id, 'Rita Chef');
-  await openTab(page, 'Ressources');
-  await expect(tab.locator('tr[data-item="A-1"] [data-resources="parts-element"]')).toHaveText('Marie Durand 60 %, Paul Petit 40 %');
-  await expect(tab.getByText('Les taux et les coûts ne sont visibles que de l’Administrateur et du Responsable de projet de l’espace')).toBeVisible();
-  await expect(tab.locator('[data-resources="cout-prevu"]')).toHaveCount(0);
-  await expect(tab.locator('[data-resources="taux"]')).toHaveCount(0);
-  await expect(tab.locator('[data-resources="cout"]')).toHaveCount(0);
-  await expect(tab.locator('[data-resources="personnes"] tr[data-person="Marie Durand"]')).toContainText('6');
-  for (const secret of ['457', '311', '2 742', '1 244', '3 986', '2 742', '1 244', '3 986']) await expect(tab).not.toContainText(secret);
-  // Elle affecte dans son projet (même droit que « Modifier une capacité du projet »).
-  await expect(tab.getByRole('button', { name: 'Affecter A-1 Serveurs' })).toBeVisible();
-  // Sa fiche ressource : ni taux ni coût, pas de saisie.
-  await tab.getByRole('button', { name: 'Ouvrir la fiche ressource de Marie Durand' }).click();
-  const card = page.getByRole('dialog', { name: 'Fiche ressource — Marie Durand' });
-  await expect(card.locator('[data-resources="fiche-projets"] tr[data-project="Chantier"]')).toContainText('6 j');
-  await expect(card.getByText('Les taux et les coûts ne sont visibles que de l’Administrateur et du Responsable de projet de l’espace')).toBeVisible();
-  await expect(card.getByLabel('Taux (montant)')).toHaveCount(0);
-  await expect(card.locator('[data-resources="fiche-cout"]')).toHaveCount(0);
-  for (const secret of ['457', '2 742', '2 742']) await expect(card).not.toContainText(secret);
-  await shot(page, 'bao5-03-sans-le-droit-des-taux');
-  await card.getByRole('button', { name: 'Fermer' }).click();
-  await expect(card).toBeHidden();
-
-  // Aucun refus inscrit au Journal par l'onglet « Ressources » ni par la fiche ressource. (L'onglet « Charge », lui, lit la capacité partagée
-  // sans contrôle préalable et inscrit un refus pour ce compte : défaut d'avant ce chantier, hors de ses fichiers — demande D2 de la fiche.)
-  await as(owner.currentAccount.id, 'Marc Petit');
-  expect(await denials()).toBe(before);
   await app.close();
 });

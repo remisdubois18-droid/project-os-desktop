@@ -4,8 +4,8 @@
  * - Classeur relu par le lecteur du produit : montants en nombres au format de la devise, dates en dates, libellés en
  *   texte (« =1+1 » jamais une formule) ; somme d'une colonne (faite par l'essai) = total.
  * - PDF : `%PDF-` contrôlé ; le module `finance` imprime (BAO-8-D1, CH-159) ; sans imprimeur : `UNSUPPORTED`.
- * - Droits : lecture du groupe `finance` au périmètre du projet ; ne contient que les lignes et risques lus (compte qui ne
- *   lit qu'un type) ; compte sans le budget : rien n'est lu ni exporté ; risques lus seulement s'ils sont demandés.
+ * - Catalogue : lecture du groupe `finance` au périmètre du projet ; risques repris seulement s'ils sont demandés.
+ *   V1 individuelle (D-313) : les cas des comptes sont retirés.
  * - Destination : jamais dans l'espace ; remplacement seulement confirmé ; dossier absent : refus ; extension imposée.
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -13,7 +13,6 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { CAPABILITY_PRECISIONS } from '../../src/core/access/catalog';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import type { FinanceConfig } from '../../src/core/contracts/api/finance';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { RECOMMENDED_BUDGET_TYPE, withRecommendedFinance } from '../../src/core/finance';
@@ -61,16 +60,6 @@ const sheetOf = (file: string) => {
   return { sheet, styles, rows: readSheet(sheet, [], dateStyles(styles), false).records.map((r) => r.cells) };
 };
 const denials = () => app.requireSession().db.get<{ n: number }>("SELECT COUNT(*) AS n FROM events WHERE action = 'access.denied'")!.n;
-
-async function member(name: string, permissions: AccessPermission[]) {
-  await app.call('access.enableTeam', { confirm: true });
-  const acc = await app.call('access.createAccount', { name });
-  const role = await app.call('access.createRole', { name: `Rôle de ${name}`, permissions });
-  await app.call('access.assign', { accountId: acc.id, roleId: role.id, scope: WS });
-  await app.call('access.selectAccount', { accountId: acc.id });
-}
-const group = (g: string): AccessPermission => ({ grant: { kind: 'group', group: g, nature: 'read' }, scope: WS });
-const readType = (typeKey: string): AccessPermission => ({ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'type', typeKey } });
 
 describe('catalogue', () => {
   it('`finance.exportBudget` : lecture du groupe `finance`, au périmètre du projet', () => {
@@ -190,34 +179,12 @@ describe('classeur du budget : cellules typées', () => {
   });
 });
 
-describe('droits', () => {
-  it('compte qui ne lit qu’un type : le fichier ne contient que ses lignes', async () => {
-    await member('Lou', [group('projects'), group('finance'), readType('ligne_budgetaire')]);
-    const r = await exportTo('lou.xlsx');
-    const text = JSON.stringify(sheetOf(r.path).rows);
-    expect(text).toContain('Licences');
-    expect(text).not.toContain('SECRET-FRAIS');
-    const pdf = await exportTo('lou.pdf', { format: 'pdf' });
-    expect(readFileSync(pdf.path).subarray(0, 5).toString('latin1')).toBe('%PDF-');
-    expect(printer.calls[printer.calls.length - 1]!.html).not.toContain('SECRET-FRAIS');
-  });
-
-  it('compte sans le budget : refusé, rien n’est lu ni écrit', async () => {
-    await member('Max', [group('projects'), readType('ligne_budgetaire')]);
-    const target = join(env.root, 'max.xlsx');
-    await expect(exportTo('max.xlsx')).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    expect(existsSync(target)).toBe(false);
-  });
-
-  it('risques : seulement s’ils sont demandés ; non demandés, aucun appel au registre (aucun refus inscrit)', async () => {
-    await member('Zoé', [group('projects'), group('finance'), readType('ligne_budgetaire')]);
+describe('risques', () => {
+  it('non demandés : absents du classeur, aucun refus inscrit', async () => {
     const before = denials();
-    const r = await exportTo('zoe.xlsx');
+    const r = await exportTo('sans-risques.xlsx');
     expect(JSON.stringify(sheetOf(r.path).rows)).not.toContain('Risques');
     expect(denials()).toBe(before);
-    // Demandés sans le droit : refusés (l'écran ne les propose pas, `permissionFor`).
-    await expect(exportTo('zoe2.xlsx', { risks: true })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    expect(existsSync(join(env.root, 'zoe2.xlsx'))).toBe(false);
   });
 
   it('risques demandés et lus : le registre (tous les risques lus) est repris', async () => {

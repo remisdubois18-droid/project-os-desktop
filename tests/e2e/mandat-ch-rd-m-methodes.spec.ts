@@ -8,7 +8,7 @@
  * (b) projet resté en `pret.etapes` 2.2.0 (donnée manquante : la 2.3.0 n'est pas encore dans l'espace) : l'avis dit que
  *     l'administrateur peut ajouter la version depuis « Méthodes prêtes à l'emploi… » ; ajout de `pret.etapes` 2.3.0 par ce geste,
  *     projet neuf, même geste : la fenêtre s'ouvre ;
- * (c) projet existant en `builtin.phases` 1.3.0 : l'avis nomme la 1.4.0 et le geste exact ; « Examiner la migration vers 1.4.0 »,
+ * (c) projet existant en `builtin.phases` 1.3.0 : l'avis nomme la 1.5.0 et le geste exact ; « Examiner la migration vers 1.5.0 »,
  *     migration ; la décision suivante ouvre la fenêtre.
  */
 import { expect, test, type Page } from '@playwright/test';
@@ -71,7 +71,7 @@ test('(a)(c) méthode par phases : fenêtre d’office dans un projet neuf ; pro
   await espace(page, s, 'Reserves fournies');
   const dialog = page.getByRole('dialog');
 
-  // (a) Projet neuf par l'assistant : la méthode par phases la plus récente (1.4.0) est prise d'office.
+  // (a) Projet neuf par l'assistant : la méthode par phases la plus récente (1.5.0) est prise d'office.
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Méthode par phases/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
@@ -80,7 +80,7 @@ test('(a)(c) méthode par phases : fenêtre d’office dans un projet neuf ; pro
   await expect(page.getByRole('list', { name: 'Étapes du projet' }).locator('[aria-current="step"]')).toContainText('Cadrage');
   const projects = await api<{ id: string; name: string; methodVersion: string }[]>(page, 'projects.list', {});
   const neuf = projects.find((p) => p.name === 'Messagerie fictive')!;
-  expect(neuf.methodVersion).toBe('1.4.0');
+  expect(neuf.methodVersion).toBe('1.5.0');
   await livrableValide(page, neuf.id);
 
   // « Réserve » est un type d'élément du projet.
@@ -123,7 +123,7 @@ test('(a)(c) méthode par phases : fenêtre d’office dans un projet neuf ; pro
   await ongletProjet(page, 'Tableau de bord');
   await expect(page.locator('[data-cockpit="blocages"]')).toContainText('RS-1');
 
-  // (c) Projet existant resté en 1.3.0 (sans type réserve) : l'avis nomme la 1.4.0 et le geste exact.
+  // (c) Projet existant resté en 1.3.0 (sans type réserve) : l'avis nomme la 1.5.0 et le geste exact.
   const ancien = await api<{ id: string; methodVersion: string }>(page, 'projects.create', { name: 'Paie fictive', methodKey: 'builtin.phases', methodVersion: '1.3.0' });
   expect(ancien.methodVersion).toBe('1.3.0');
   await livrableValide(page, ancien.id);
@@ -134,19 +134,19 @@ test('(a)(c) méthode par phases : fenêtre d’office dans un projet neuf ; pro
   const notice = page.locator('[data-reserve-follow="avis"]');
   await expect(notice).toContainText('La méthode de ce projet n’a pas de type de réserve suivie');
   await expect(notice).toContainText(
-    'La version 1.4.0 de cette méthode a un type « Réserve » : changez de version depuis l’onglet « Fiche projet », section « Version de la méthode », bouton « Examiner la migration vers 1.4.0 », pour suivre vos réserves.',
+    'La version 1.5.0 de cette méthode a un type « Réserve » : changez de version depuis l’onglet « Fiche projet », section « Version de la méthode », bouton « Examiner la migration vers 1.5.0 », pour suivre vos réserves.',
   );
   await expect(page.getByRole('dialog', { name: 'Suivre ces réserves ?' })).toHaveCount(0);
   await shot(page, 'mandat-ch-rd-m-avis');
   expect((await api<ItemLite[]>(page, 'items.list', { projectId: ancien.id })).filter((i) => i.typeKey === 'reserve')).toEqual([]);
   await notice.getByRole('button', { name: 'Fermer l’avis' }).click();
 
-  // Le geste nommé : « Fiche projet », « Examiner la migration vers 1.4.0 », migration.
+  // Le geste nommé : « Fiche projet », « Examiner la migration vers 1.5.0 », migration.
   await ongletProjet(page, 'Fiche projet');
-  await page.getByRole('button', { name: 'Examiner la migration vers 1.4.0' }).click();
-  await dialog.getByRole('button', { name: 'Migrer vers la version 1.4.0' }).click();
+  await page.getByRole('button', { name: 'Examiner la migration vers 1.5.0' }).click();
+  await dialog.getByRole('button', { name: 'Migrer vers la version 1.5.0' }).click();
   await expect(dialog).toBeHidden();
-  await expect.poll(async () => (await api<{ project: { methodVersion: string } }>(page, 'projects.get', { id: ancien.id })).project.methodVersion).toBe('1.4.0');
+  await expect.poll(async () => (await api<{ project: { methodVersion: string } }>(page, 'projects.get', { id: ancien.id })).project.methodVersion).toBe('1.5.0');
 
   // Après la migration : la décision suivante ouvre la fenêtre d'office.
   await ongletProjet(page, 'Étapes et jalons');

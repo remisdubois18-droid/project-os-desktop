@@ -3,7 +3,6 @@
  * Table du choix 2 de la fiche, un essai par ligne : refus `VALIDATION` en entier (liste vide, identifiant vide, de plus de
  * 64 signes, non-chaîne, plus de `EXPORT_IDS_MAX`) ; ignoré, `rows` réduit (toute chaîne bien formée mais inconnue) ; dans tous les
  * cas rien n'est écrit quand rien n'est exporté. Essais écrits dans la même passe que le code de l'étape 1.
- * La méthode n'est ni captée ni rejouée : aucun second poste à forger (prouvé par lecture du module et balayage de `sync`).
  */
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -125,17 +124,5 @@ describe('ignorés sans erreur, `rows` réduit, aucune fuite', () => {
     const detail = await app.call('projects.get', { id: projectId });
     const closed = await (app.call as (m: string, p: unknown) => Promise<unknown>)('projects.close', { id: projectId, rev: (detail.project as { rev: number }).rev }).then(() => true, () => false);
     if (closed) expect((await call([keep], 'clos.csv')).rows).toBe(1);
-  });
-});
-
-describe('la méthode n’est ni captée ni rejouée : pas de second poste à forger', () => {
-  it('elle est dans `uncapturedMethods` du module et aucun fichier de `sync` ne la cite', () => {
-    const index = readFileSync(join(__dirname, '../../src/backend/modules/documents/index.ts'), 'utf8');
-    const block = index.slice(index.indexOf('uncapturedMethods'));
-    expect(block.slice(0, block.indexOf(']'))).toContain("'documents.exportView'");
-    const dir = join(__dirname, '../../src/backend/modules/sync');
-    const cites = (d: string): string[] =>
-      readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? cites(join(d, e.name)) : readFileSync(join(d, e.name), 'utf8').includes('documents.exportView') ? [e.name] : []));
-    expect(cites(dir)).toEqual([]);
   });
 });

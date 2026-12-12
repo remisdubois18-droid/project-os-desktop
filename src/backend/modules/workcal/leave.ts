@@ -58,7 +58,7 @@ export class LeaveService {
   }
 
   private accounts(): Map<string, AccountRow> {
-    return new Map(this.s.db.all<AccountRow>('SELECT id, name, manager_id FROM access_accounts').map((a) => [a.id, a]));
+    return new Map<string, AccountRow>(); // V1 individuelle (D-313) : aucun compte
   }
 
   /** Compte courant d'un espace d'équipe, sinon refus (espace individuel : ni demande ni validation). */

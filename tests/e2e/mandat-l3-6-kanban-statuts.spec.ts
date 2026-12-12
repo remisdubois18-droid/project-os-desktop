@@ -7,13 +7,13 @@
  *     d'avancement et l'historique disent « En cours » ; (b) refus : passage non prévu, condition `linked` puis exception justifiée (S09),
  *     commentaire exigé ; (c) Alt + ↑ réordonne seulement, Alt + → change le statut, focus rendu, refus au clavier et « Fermer » ; (d) colonne libre : statut inchangé ;
  *     (e) statut changé dans la fiche : la carte change de colonne sans écriture `board.*` ; (h) panne : version concurrente ;
- *     (f) retour à « Non » ; (g) relance ; (j) tableau sans statuts communs ; (i) espace d'équipe simulé.
+ *     (f) retour à « Non » ; (g) relance ; (j) tableau sans statuts communs ; (i) le cas de l'espace d'équipe simulé a été retiré avec D-313.
  */
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { MethodDefinition } from '../../src/core/contracts/method';
-import { launch, sandbox, sansCodeSurCePoste, shot, type Sandbox } from './app';
+import { launch, sandbox, shot, type Sandbox } from './app';
 import { applyHostedDisplay, dragCardToColumn } from './helpers/kanban';
 import { ongletProjet } from './helpers/onglets-projet';
 import { TERMINER_MESSAGE, methodeL36 } from '../fixtures/mandat-l3-6/methode';
@@ -234,7 +234,7 @@ test('« Oui » : glisser et clavier changent le statut comme la fiche ; refus, 
   await app.close();
 });
 
-test('« Plus tard » n’écrit rien ; tableau sans statuts communs : ni question ni ligne ; espace d’équipe simulé : bandeau seulement pour qui règle le projet', async () => {
+test('« Plus tard » n’écrit rien ; tableau sans statuts communs : ni question ni ligne', async () => {
   test.setTimeout(300_000);
   const s = sandbox();
   const { app, page } = await createSpace(s, 'Équipe statuts');
@@ -269,54 +269,5 @@ test('« Plus tard » n’écrit rien ; tableau sans statuts communs : ni questi
   await openProject(page, 'Refonte du site');
   await expect(question(page)).toBeVisible();
 
-  // (i) Espace d'équipe simulé (D-291 Q25 : en V1 sans comptes, l'accès limité n'est essayé que là).
-  await api(page, 'access.enableTeam', { confirm: true });
-  await sansCodeSurCePoste(page);
-  const role = (name: string, fromPreset: string) => api<{ id: string }>(page, 'access.createRole', { name, fromPreset });
-  const observateur = await role('Observation', 'observateur');
-  const contributeur = await role('Contribution', 'contributeur');
-  const responsable = await role('Pilotage', 'responsable-projet');
-  const account = async (name: string, roleId: string) => {
-    const a = await api<{ id: string }>(page, 'access.createAccount', { name });
-    await api(page, 'access.assign', { accountId: a.id, roleId, scope: { kind: 'workspace' } });
-    return a;
-  };
-  const olga = await account('Olga', observateur.id);
-  const marie = await account('Marie Martin', contributeur.id);
-  const remi = await account('Rémi', responsable.id);
-  const as = async (id: string, name: string) => {
-    await api(page, 'access.selectAccount', { accountId: id });
-    await expect(page.getByTestId('current-account')).toContainText(name);
-    await openProject(page, 'Refonte du site');
-    await expect(page.locator('.kanban-card')).toHaveCount(2);
-  };
-  await as(olga.id, 'Olga');
-  await expect(page.locator('.kanban-mode')).toHaveAttribute('data-status-follow', 'attente');
-  await expect(question(page)).toHaveCount(0);
-  await expect(page.getByTestId('kanban-status-change')).toHaveCount(0);
-  await as(marie.id, 'Marie Martin');
-  await expect(question(page)).toHaveCount(0);
-  await expect(page.getByTestId('kanban-status-change')).toHaveCount(0);
-  await as(remi.id, 'Rémi');
-  await expect(question(page)).toBeVisible();
-  await shot(page, 'l3-6-equipe-responsable-bandeau');
-  await question(page).getByRole('button', { name: 'Oui, le statut suit la colonne' }).click();
-  await expect(page.locator('.kanban-mode')).toHaveAttribute('data-status-follow', 'oui');
-  // Le Contributeur, en « Oui » : son dépôt passe par ses droits de statut (ceux de la fiche) ; ni bandeau ni « Changer… ».
-  await as(marie.id, 'Marie Martin');
-  await expect(page.locator('.kanban-mode')).toHaveAttribute('data-status-follow', 'oui');
-  await expect(page.getByTestId('kanban-status-change')).toHaveCount(0);
-  const t1 = (await api<{ id: string; ref: string }[]>(page, 'items.list', { projectId: projet.id })).find((i) => i.ref === 'T-1')!;
-  await dragCardToColumn(page, 'T-1', { name: 'En cours' });
-  // Selon ses droits de statut (ceux de la fiche) : le passage est écrit, ou refusé avec la phrase et la carte reste.
-  // Le profil Contributeur change le statut d'une tâche (même droit que dans la fiche) : une seule issue attendue, le passage écrit.
-  await expect.poll(() => stateOf(page, t1.id)).toBe('en_cours');
-  await expect(refusal(page)).toHaveCount(0);
-  // L'Observatrice : son dépôt vers une colonne-statut est refusé par le service (aucun droit de statut) ; la carte reste, la phrase le dit.
-  await as(olga.id, 'Olga');
-  const t2 = (await api<{ id: string; ref: string }[]>(page, 'items.list', { projectId: projet.id })).find((i) => i.ref === 'T-2')!;
-  await dragCardToColumn(page, 'T-2', { name: 'En cours' });
-  await expect(refusal(page)).toContainText('La carte reste dans « À faire ».');
-  expect(await stateOf(page, t2.id)).toBe('a_faire');
   await app.close();
 });

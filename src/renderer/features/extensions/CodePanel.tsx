@@ -128,13 +128,6 @@ export function toGrant(
   return { permission, scope };
 }
 
-/** En mode équipe : les accords valent pour tout l'espace, donc pour tous ses postes (D2-9). */
-export function TeamGrantNotice() {
-  const status = useQuery(() => call('access.status'), []);
-  if (!status.data?.team) return null;
-  return <p className="small text-warning">Accord valable pour tous les postes de l’espace (l’accord propre à un poste n’existe pas encore).</p>;
-}
-
 /** Champs d'un accord selon la permission : portée, hôtes déclarés, ou rien (fichier choisi). */
 export function GrantFields({
   idPrefix,
@@ -253,7 +246,6 @@ function GrantDialog({ ext, permission, onClose }: { ext: ExtensionDetail; permi
     >
       <ErrorBanner error={error} />
       <p>L’accord est tracé et peut être retiré à tout moment ; le retrait arrête aussitôt une exécution en cours.</p>
-      <TeamGrantNotice />
       {permission === 'data.apply' && (manifest?.permissions ?? []).includes('network.hosts') && (
         // SEC-G-1 (CH-86) : réseau + application sans confirmation — combinaison refusée ; atteignable seulement pour
         // une version installée avant la règle qui déclare encore les deux permissions.

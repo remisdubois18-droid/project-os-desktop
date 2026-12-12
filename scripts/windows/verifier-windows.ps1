@@ -265,7 +265,12 @@ if (-not $SansInstallateur) {
   # épinglées ; sans eux l'inspection du paquet refuse l'installateur (recette hébergée du 2026-10-15).
   Etape 'Moteur de transcription local (modèles épinglés)' { node scripts/fetch-local-stt.mjs }
   $debutConstruction = Get-Date
-  Etape 'Construction de l''installateur' { npm run dist:win }
+  # Paquet de recette (SEC-02) : seul le fusible du débogueur de Node y reste actif, pour que Playwright lance
+  # l'application installée ; RunAsNode reste coupé. Ce paquet n'est jamais diffusé (construire sans POS_DIST_RECETTE).
+  Etape 'Construction de l''installateur (paquet de recette)' {
+    $env:POS_DIST_RECETTE = '1'
+    try { npm run dist:win } finally { Remove-Item Env:POS_DIST_RECETTE -ErrorAction SilentlyContinue }
+  }
   $script:exe = $null
   Etape 'Installation silencieuse (profil utilisateur)' {
     $version = (Get-Content -Raw (Join-Path $racine 'package.json') | ConvertFrom-Json).version

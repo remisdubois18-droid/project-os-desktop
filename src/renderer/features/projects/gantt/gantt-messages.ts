@@ -147,6 +147,11 @@ export const SHIFT_NO_RIGHTS = 'Votre compte ne peut pas changer les dates : auc
 /** Arrêt en cours d'écriture : ce qui est écrit, ce qui ne l'est pas, et pourquoi ; « Annuler » reste offert pour la partie écrite. */
 export const shiftStopped = (failed: string, why: string, notWritten: readonly string[]) =>
   `Arrêt : ${failed} n’a pas été repoussé (${why}). Non écrits : ${notWritten.join(', ')}. « Annuler » remet ce qui a été écrit.`;
+/** Arrêt d'un geste écrit en une seule fois (DATA-01, D-314) : rien n'est écrit, rien à annuler. */
+export const shiftRefused = (failed: string, why: string, before = false) =>
+  before
+    ? `Arrêt : ${failed} n’a pas pu être repoussé (${why}). Aucun successeur n’a été repoussé ; « Annuler » remet ce qui a été fait avant.`
+    : `Arrêt : ${failed} n’a pas pu être repoussé (${why}). Rien n’a été écrit.`;
 /** Annulation d'un geste composé : « 3 remis, 1 gardé : R-15 changé à la main depuis. » */
 export const undoReport = (restored: number, kept: readonly { ref: string; why: string }[], linkWhy?: string, linkNote?: string): string => {
   const link = (linkWhy ? ` Le lien n’a pas été remis : ${linkWhy}.` : '') + (linkNote ? ` ${linkNote}` : '');

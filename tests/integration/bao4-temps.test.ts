@@ -10,7 +10,6 @@ import type { BackendApp } from '../../src/backend/app/backend-app';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import { classifyTables } from '../../src/backend/modules/projectfile/select';
 import { readSchema } from '../../src/backend/modules/projectfile/schema-info';
-import { RECOVERY_FIELDS } from '../../src/backend/modules/sync/recovery-fields';
 import { TimesheetsService } from '../../src/backend/modules/timesheets/service';
 import { calendarFor, calendarsOf } from '../../src/core/domain/workcal-resolve';
 import { timesheetsParams } from '../../src/core/contracts/api/timesheets';
@@ -349,12 +348,10 @@ describe('BAO-4 : Journal et tables propres au poste', () => {
     expect(lateItems(await candidates(), s.asOf).map((r) => [r.ref, r.remaining])).toEqual([[late.ref, 6]]);
     // L'onglet « Charge » renvoie à la section « À replanifier ».
     expect((await app.call('finance.workload', { projectId: alpha })).explanations.join(' ')).toContain('Voir l’onglet « Temps », section « À replanifier ».');
-    // La date validée : une modification ordinaire de l'élément (Journal et réplication d'un élément), pas une écriture du module.
+    // La date validée : une modification ordinaire de l'élément (Journal d'un élément), pas une écriture du module.
     const item = await app.call('items.get', { id: late.id });
     await app.call('items.update', { id: late.id, rev: item.rev, fields: { echeance: '2031-03-14' } });
     expect(lateItems(await candidates(), s.asOf)).toEqual([]);
-    expect(RECOVERY_FIELDS['items.update']).toBeDefined();
-    expect(RECOVERY_FIELDS['items.update']).not.toMatchObject({ kind: 'no-replicated-effect' });
     // Relance D-264, R-c : cinq méthodes du visa, aucune écriture hors du module.
     expect(Object.keys(timesheetsParams).sort()).toEqual([
       'timesheets.approve',
@@ -384,7 +381,6 @@ describe('BAO-4 : Journal et tables propres au poste', () => {
     expect(module.replication).toMatchObject({ stationTables: ['timesheets_entries', 'timesheets_remaining', 'timesheets_review_settings', 'timesheets_visas'], uncapturedMethods: ['timesheets.*'], stationEventKinds: ['timesheet', 'timesheet_remaining'] });
     expect(module.replication?.replicatedTables).toBeUndefined();
     expect(module.tableScopes).toBeUndefined();
-    for (const m of ['timesheets.set', 'timesheets.setFor', 'timesheets.setRemaining', 'timesheets.erasePerson', 'timesheets.setReviewSettings', 'timesheets.approve', 'timesheets.unapprove', 'timesheets.refuse']) expect(RECOVERY_FIELDS[m], m).toMatchObject({ kind: 'no-replicated-effect' });
     // Minimisation : colonnes des deux tables, aucune heure, aucun nom de personne ; depuis R-b (D-264, « Note facultative ») une note facultative.
     const columns = (t: string) => db().all<{ name: string }>(`SELECT name FROM pragma_table_info('${t}')`).map((c) => c.name);
     expect(columns('timesheets_entries')).toEqual(['project_id', 'item_id', 'person_id', 'day', 'quantity', 'unit', 'updated_at', 'updated_by', 'note']);

@@ -1,14 +1,12 @@
 /**
  * B4 : générer un document en reprenant les valeurs d'un document d'un AUTRE projet de la même méthode, via l'API réelle
- * (SQLite temporaire). Étape 2 : `documents.reuseSources` et `documents.reusePlan` (lecture, droits, aucune écriture, aucune
+ * (SQLite temporaire). Étape 2 : `documents.reuseSources` et `documents.reusePlan` (lecture, aucune écriture, aucune
  * lecture du fichier de l'autre document). UC-25 (cas 3), UC-27 et UC-28 (non-régressions).
  */
 import { existsSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import { REUSE_SOURCE_LIMITS } from '../../src/backend/modules/documents/service';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import { OTHER_PROJECT_NOTE } from '../../src/core/documents/reuse';
 import { editDocx, setControlText } from '../fixtures/documents/docx-builder';
 import { b4Montage, closeProject, SENTINELS, type B4Montage } from '../fixtures/b4-reprise/montage';
@@ -34,7 +32,7 @@ const plan = (fromDocumentId: string, extra: Record<string, unknown> = {}) =>
   app.call('documents.reusePlan', { projectId: m.targetId, templateId: m.templateId, fromDocumentId, ...extra } as never);
 const line = <T extends { key: string }>(lines: T[], key: string) => lines.find((l) => l.key === key)!;
 
-/** Tout ce qu'un plan ne doit pas écrire : lignes, fichiers, événements, opérations journalisées, révisions des projets. */
+/** Tout ce qu'un plan ne doit pas écrire : lignes, fichiers, événements, révisions des projets. */
 function footprint(): string {
   const s = app.requireSession();
   const n = (sql: string) => s.db.get<{ n: number }>(sql)!.n;
@@ -47,7 +45,6 @@ function footprint(): string {
     versions: n('SELECT COUNT(*) AS n FROM document_versions'),
     items: n('SELECT COUNT(*) AS n FROM items'),
     events: n('SELECT COUNT(*) AS n FROM events'),
-    ops: n('SELECT COUNT(*) AS n FROM sync_ops'),
     projects: s.db.all<{ id: string; rev: number }>('SELECT id, rev FROM projects ORDER BY id'),
     itemRevs: s.db.all<{ id: string; rev: number }>('SELECT id, rev FROM items ORDER BY id'),
     files: files('files'),
@@ -156,124 +153,6 @@ describe('B4 mode individuel — plan d’un autre projet', () => {
   });
 });
 
-describe('B4 mode équipe — comptes limités, aucune fuite', () => {
-  const WS = { kind: 'workspace' } as const;
-  const cap = (method: string, scope: AccessPermission['scope'] = WS): AccessPermission => ({ grant: { kind: 'capability', method }, scope });
-  const readType = (typeKey: string, projectId?: string): AccessPermission => ({ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'type', typeKey, ...(projectId ? { projectId } : {}) } });
-  const readObject = (objectId: string): AccessPermission => ({ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'object', objectId } });
-  const base = (): AccessPermission[] => [cap('documents.reusePlan'), cap('documents.reuseSources'), cap('projects.get', { kind: 'project', projectId: m.targetId }), readType('note', m.targetId)];
-
-  async function asAccount(name: string, perms: AccessPermission[], assignedTo: { kind: 'workspace' } | { kind: 'project'; projectId: string } = WS) {
-    const acc = await app.call('access.createAccount', { name });
-    const role = await app.call('access.createRole', { name: `Rôle ${name}`, permissions: perms });
-    await app.call('access.assign', { accountId: acc.id, roleId: role.id, scope: assignedTo });
-    await app.call('access.selectAccount', { accountId: acc.id });
-  }
-  const SENTINEL_RE = /SENTINELLE|Plan 2025|Archive 2024|DOC-\d|N-\d/;
-  const leaks = (v: unknown) => SENTINEL_RE.test(JSON.stringify(v));
-
-  it('compte qui ne lit rien de l’autre projet : liste vide, même refus qu’un identifiant inexistant ou d’une autre méthode', async () => {
-    await app.call('access.enableTeam', { confirm: true });
-    await asAccount('Sans lecture', base());
-    const list = await sources();
-    expect(list).toEqual({ projects: [], more: 0, partial: false });
-    const hidden = await outcome(plan(closedDoc));
-    const missing = await outcome(plan('identifiant-inexistant-0001'));
-    const foreign = await outcome(plan(foreignDoc));
-    const project = await outcome(plan(m.closedId));
-    expect(hidden.ok).toBe(false);
-    expect(hidden).toEqual(missing);
-    expect(foreign).toEqual(missing);
-    expect(project).toEqual(missing);
-    expect((hidden as { message: string }).message).toBe('Document d’origine introuvable.');
-    for (const x of [list, hidden, missing, foreign, project]) expect(leaks(x)).toBe(false);
-  });
-
-  it('compte qui lit un seul document d’un autre projet sans lire ce projet : liste vide, mais plan accordé par identifiant', async () => {
-    await app.call('access.enableTeam', { confirm: true });
-    await asAccount('Un document', [...base(), readObject(closedDoc)]);
-    const list = await sources();
-    expect(list.projects).toEqual([]);
-    expect(leaks(list)).toBe(false);
-    const p = await outcome(plan(closedDoc));
-    expect(p).toMatchObject({ ok: true });
-  });
-
-  it('compte qui lit le projet d’origine mais un seul de ses documents : seul celui-là est rendu', async () => {
-    await app.call('access.enableTeam', { confirm: true });
-    await asAccount('Un projet', [...base(), cap('projects.get', { kind: 'project', projectId: m.closedId }), readObject(closedDoc)]);
-    const list = await sources();
-    expect(list.projects.map((p) => p.id)).toEqual([m.closedId]);
-    expect(list.projects[0]!.documents.map((d) => d.id)).toEqual([closedDoc]);
-    expect(await outcome(plan(archivedDoc))).toMatchObject({ ok: false, code: 'NOT_FOUND' });
-  });
-
-  it('`more` ne compte jamais un document illisible ; bornes basses : « et N autres » et liste partielle', async () => {
-    const mk = async (name: string) => app.call('projects.create', { name, methodKey: 'test.documents', fields: { objectif: 'O', responsable: 'R' } });
-    const p1 = await mk('Lu un');
-    const p2 = await mk('Lu deux');
-    const doc = (projectId: string, title: string) => app.call('items.create', { projectId, typeKey: 'note', title, fields: { auteur: 'A' } });
-    const a1 = await doc(p1.id, 'A1');
-    const a2 = await doc(p2.id, 'A2');
-    const a3 = await doc(p2.id, 'A3');
-    const hidden: string[] = [];
-    for (let i = 0; i < 30; i++) hidden.push((await doc(p2.id, `Caché ${i} SENTINELLE-CACHE`)).id);
-    await app.call('access.enableTeam', { confirm: true });
-    const projectReads = [p1.id, p2.id].map((id) => cap('projects.get', { kind: 'project', projectId: id }));
-    await asAccount('Lecteur partiel', [...base(), ...projectReads, readObject(a1.id), readObject(a2.id), readObject(a3.id)]);
-    const normal = await sources();
-    const entry = (r: Awaited<ReturnType<typeof sources>>, id: string) => r.projects.find((p) => p.id === id)!;
-    expect(entry(normal, p2.id).documents.map((d) => d.title).sort()).toEqual(['A2', 'A3']);
-    expect(entry(normal, p2.id).more).toBe(0);
-    expect(normal.more).toBe(0);
-    expect(JSON.stringify(normal)).not.toContain('SENTINELLE-CACHE');
-    // Borne de documents par projet à 1 : « et 1 autre », jamais 31.
-    const restore = { ...REUSE_SOURCE_LIMITS };
-    try {
-      Object.assign(REUSE_SOURCE_LIMITS, { documentsPerProject: 1 });
-      const low = await sources();
-      expect(entry(low, p2.id).documents).toHaveLength(1);
-      expect(entry(low, p2.id).more).toBe(1);
-      // Borne de projets à 1 : un projet de moins montré, compté une fois.
-      Object.assign(REUSE_SOURCE_LIMITS, { documentsPerProject: 200, projects: 1 });
-      const fewer = await sources();
-      expect(fewer.projects).toHaveLength(1);
-      expect(fewer.more).toBe(1);
-      // Plafond de décisions : liste partielle, dite sans compte.
-      Object.assign(REUSE_SOURCE_LIMITS, { projects: 50, decisions: 3 });
-      const partial = await sources();
-      expect(partial.partial).toBe(true);
-      expect(JSON.stringify(partial)).not.toContain('SENTINELLE-CACHE');
-    } finally {
-      Object.assign(REUSE_SOURCE_LIMITS, restore);
-    }
-    // Sans document illisible dans le projet (0 caché) ou avec 30 : même `more` (voir plus haut, `normal`).
-    expect(hidden).toHaveLength(30);
-  }, 60_000);
-
-  it('aucune fuite : liste, plan refusé et détails d’erreur sérialisés ne contiennent aucune sentinelle', async () => {
-    await app.call('access.enableTeam', { confirm: true });
-    await asAccount('Sans lecture', base());
-    const results = [
-      await outcome(sources()),
-      await outcome(plan(closedDoc)),
-      await outcome(plan(archivedDoc)),
-      await outcome(plan(foreignDoc)),
-      await outcome(plan(m.closedId)),
-      await outcome(plan('../x')),
-    ];
-    for (const r of results) expect(leaks(r)).toBe(false);
-  });
-
-  it('un compte qui ne lit pas le projet où l’on génère n’a ni liste ni plan (cible d’accès)', async () => {
-    await app.call('access.enableTeam', { confirm: true });
-    const onClosed = { kind: 'project', projectId: m.closedId } as const;
-    await asAccount('Lecteur de l’autre projet', [cap('documents.reusePlan', onClosed), cap('documents.reuseSources', onClosed), cap('projects.get', onClosed), readType('note', m.closedId)], onClosed);
-    expect(await outcome(sources())).toMatchObject({ ok: false, code: 'FORBIDDEN' });
-    expect(await outcome(plan(closedDoc))).toMatchObject({ ok: false, code: 'FORBIDDEN' });
-  });
-});
-
 /* ------------------------------------------------------------------ Étape 3 : générer avec reprise */
 
 const carry = (fromDocumentId: string, fields: string[], extra: Record<string, unknown> = {}) => ({ fromDocumentId, fields, ...extra });
@@ -357,69 +236,5 @@ describe('B4 génération avec reprise (mode individuel)', () => {
     const g = await app.call('documents.generate', { projectId: m.targetId, templateId: m.templateId, title: 'Sans reprise', fields: { auteur: 'Z' } });
     expect(g.report.carryOver).toBeUndefined();
     expect((await eventsOf(g.document.item.id)).map((e) => e.summary).join()).not.toContain('reprise');
-  });
-});
-
-describe('B4 génération avec reprise (mode équipe)', () => {
-  const WS = { kind: 'workspace' } as const;
-  const onTarget = () => ({ kind: 'project', projectId: m.targetId }) as const;
-  const cap = (method: string, scope: AccessPermission['scope'] = WS): AccessPermission => ({ grant: { kind: 'capability', method }, scope });
-  const nature = (n: 'read' | 'write', scope: AccessPermission['scope']): AccessPermission => ({ grant: { kind: 'nature', nature: n }, scope });
-  /** Compte qui lit et écrit le projet cible (génère) et ne lit rien des autres projets. */
-  const generator = (): AccessPermission[] => [
-    cap('documents.generate', onTarget()),
-    cap('documents.reusePlan', onTarget()),
-    cap('projects.get', onTarget()),
-    nature('read', onTarget()),
-    nature('write', onTarget()),
-  ];
-  async function asAccount(name: string, perms: AccessPermission[]) {
-    const acc = await app.call('access.createAccount', { name });
-    const role = await app.call('access.createRole', { name: `Rôle ${name}`, permissions: perms });
-    await app.call('access.assign', { accountId: acc.id, roleId: role.id, scope: WS });
-    await app.call('access.selectAccount', { accountId: acc.id });
-    return acc.id;
-  }
-  const SENTINEL_RE = /SENTINELLE|Plan 2025|Archive 2024/;
-
-  it('opération forgée à l’origine : un compte qui ne lit pas l’autre projet ne peut pas s’en déclarer le repreneur ; refus uniforme, état identique', async () => {
-    await app.call('access.enableTeam', { confirm: true });
-    await asAccount('Générateur', generator());
-    const before = footprint();
-    const attempts = [closedDoc, archivedDoc, 'identifiant-inexistant-0001', '../../x', foreignDoc, m.closedId];
-    const results: Outcome[] = [];
-    for (const id of attempts) results.push(await outcome(generateFrom(carry(id, ['auteur']), { auteur: 'Alice' })));
-    for (const r of results) expect(r).toEqual(results[2]);
-    expect(results[2]).toMatchObject({ ok: false, code: 'NOT_FOUND', message: 'Document d’origine introuvable.' });
-    expect(SENTINEL_RE.test(JSON.stringify(results))).toBe(false);
-    expect(footprint()).toBe(before);
-  });
-
-  it('un compte qui lit le document d’origine peut reprendre ses valeurs (par identifiant), sans lire le projet', async () => {
-    await app.call('access.enableTeam', { confirm: true });
-    await asAccount('Lecteur du document', [...generator(), nature('read', { kind: 'object', objectId: closedDoc })]);
-    const g = await generateFrom(carry(closedDoc, ['auteur']), { auteur: 'Alice' });
-    expect(g.report.carryOver).toMatchObject({ kind: 'other_project', source: { documentId: closedDoc } });
-  });
-
-  it('phrase de reprise : invisible à qui ne lit pas le nouveau document, sans nom ni référence pour qui le lit', async () => {
-    const ownerId = (await app.call('access.enableTeam', { confirm: true })).currentAccount!.id;
-    await asAccount('Lecteur du document', [...generator(), nature('read', { kind: 'object', objectId: closedDoc })]);
-    const g = await generateFrom(carry(closedDoc, ['auteur']), { auteur: 'Alice' });
-    const newId = g.document.item.id;
-    const summaries = (await eventsOf(newId)).map((e) => e.summary).join('\n');
-    expect(summaries).toContain('un document d’un autre projet de la même méthode');
-    expect(SENTINEL_RE.test(JSON.stringify([g.report, summaries, await app.call('documents.get', { documentId: newId })]))).toBe(false);
-    // Un compte qui ne lit pas le nouveau document ne voit pas la phrase.
-    await app.call('access.selectAccount', { accountId: ownerId });
-    await asAccount('Sans lecture du document', [cap('projects.get', onTarget()), cap('documents.reusePlan', onTarget()), nature('read', { kind: 'type', typeKey: 'action', projectId: m.targetId })]);
-    const hist = JSON.stringify(await app.call('history.list', { projectId: m.targetId, limit: 1000 }).catch((e: { code: string }) => e.code));
-    expect(hist).not.toContain('autre projet de la même méthode');
-    expect(hist).not.toContain(newId);
-    const portfolio = JSON.stringify(await app.call('portfolio.overview', { today: '2026-10-29' }).catch((e: { code: string }) => e.code));
-    expect(portfolio).not.toContain('autre projet de la même méthode');
-    const detail = await outcome(app.call('documents.get', { documentId: newId }));
-    expect(detail.ok).toBe(false);
-    expect(SENTINEL_RE.test(JSON.stringify(detail))).toBe(false);
   });
 });

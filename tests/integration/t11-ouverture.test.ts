@@ -4,8 +4,8 @@
  * est une fonction pure (`openBlocker`, `isLentFromHere`) jugée ici sur de vraies données (`projectfile.relays` d'un poste qui a donné son projet) ; la suite
  * `runOpening` est rejouée contre un projet prêté pour prouver qu'elle s'arrête au premier refus de confirmation au lieu de le répéter. Horloge réelle ; dates relatives
  * (rien d'affirmé qui dépende du jour). Essai écrit dans la même passe que le code (écart dit au journal de la fiche).
+ * (Les essais du mode équipe — comptes, rôles, droits, postes, point — ont été retirés avec le mode équipe, D-313.)
  */
-import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { addDays, toIsoDate } from '../../src/core/domain/dates';
 import { isLentFromHere, openBlocker, runOpening, type OpenRights } from '../../src/renderer/features/projects/views/automation-open';
@@ -96,15 +96,4 @@ describe('T11c : la décision d’écrire à l’ouverture', () => {
     expect(isLentFromHere(await raw(marie.app, 'projectfile.relays', {}), pid)).toBe(false);
   }, 400_000);
 
-  it('espace d’équipe : projectfile.relays est refusée (l’écran ne l’appelle pas, il sait par access.status) ; la garde de prêt ne s’applique pas', async () => {
-    const w = await setup(1);
-    env = w.env;
-    await w.app.call('access.enableTeam', { confirm: true });
-    await expect(w.app.call('projectfile.relays', {})).rejects.toMatchObject({ code: 'UNSUPPORTED' });
-    const src = readFileSync(new URL('../../src/renderer/features/projects/views/use-open-repeats.ts', import.meta.url), 'utf8');
-    const code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
-    // L'appel de `projectfile.relays` n'existe que dans la branche « hors équipe ».
-    expect(code).toMatch(/if \(!r\.team\) \{[\s\S]{0,200}'projectfile\.relays'/);
-    expect(code.match(/projectfile\.relays/g)).toHaveLength(1);
-  }, 120_000);
 });

@@ -85,19 +85,4 @@ describe('SCHEMAS T2 — export SVG', () => {
     await expect(app.call('documents.exportDiagram', { documentId, format: 'svg', targetPath: target })).rejects.toMatchObject({ code: 'VALIDATION' });
     expect(existsSync(target)).toBe(false);
   });
-
-  it('droits : un lecteur du projet exporte ; un compte sans accès est refusé, rien n’est écrit', async () => {
-    const owner = await app.call('access.enableTeam', { confirm: true });
-    const lecture = await app.call('access.createRole', { name: 'Lecture', permissions: [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'project', projectId } }] });
-    const lecteur = await app.call('access.createAccount', { name: 'Lecteur' });
-    await app.call('access.assign', { accountId: lecteur.id, roleId: lecture.id, scope: { kind: 'project', projectId } });
-    const tiers = await app.call('access.createAccount', { name: 'Tiers' });
-    await app.call('access.selectAccount', { accountId: lecteur.id });
-    expect((await app.call('documents.exportDiagram', { documentId, format: 'svg', targetPath: join(env.root, 'lecteur.svg') })).version).toBe(1);
-    await app.call('access.selectAccount', { accountId: tiers.id });
-    const refused = join(env.root, 'tiers.svg');
-    await expect(app.call('documents.exportDiagram', { documentId, format: 'svg', targetPath: refused })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    expect(existsSync(refused)).toBe(false);
-    await app.call('access.selectAccount', { accountId: owner.currentAccount!.id });
-  });
 });
