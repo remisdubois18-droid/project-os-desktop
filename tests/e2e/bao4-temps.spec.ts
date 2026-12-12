@@ -8,11 +8,10 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
-import { ACCESS_PRESETS } from '../../src/core/access/presets';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { TimesheetWeek } from '../../src/core/contracts/api/timesheets';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
-import { launch, sandbox, sansCodeSurCePoste, shot } from './app';
+import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
@@ -243,145 +242,5 @@ test('R-a (D-265, question 14) : méthode qui coche « compter les terminés » 
   await expect(explain).toContainText('éléments terminés et annulés exclus : l’onglet montre le travail qui reste à faire (1 élément terminé ignoré).');
   await expect(explain).not.toContainText('réglage de la méthode');
   await shot(page, 'bao4-temps-08-termines-exclus', { hideNotifications: true });
-  await app.close();
-});
-
-test('espace d’équipe : chacun voit et saisit les siens, le Responsable de projet voit le détail, l’Observatrice lit seulement, la Valideuse saisit les siens ; aucun refus inscrit par l’écran', async () => {
-  test.setTimeout(300_000);
-  const s = sandbox();
-  const { app, page } = await launch(s);
-  const w = await openSpace(page, s, 'Temps equipe');
-  const olgaPerson = (await api<{ people: { id: string; name: string }[] }>(page, 'people.add', { name: 'Olga' })).people.find((p) => p.name === 'Olga')!.id;
-  const owner = await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true });
-  await sansCodeSurCePoste(page);
-  const veraPerson = (await api<{ people: { id: string; name: string }[] }>(page, 'people.add', { name: 'Véra' })).people.find((p) => p.name === 'Véra')!.id;
-  const account = async (name: string, preset: string, personId = w.person(name), more: readonly string[] = []) => {
-    const acc = await api<{ id: string }>(page, 'access.createAccount', { name });
-    const permissions = [...ACCESS_PRESETS.find((p) => p.key === preset)!.permissions, ...more.map((method) => ({ grant: { kind: 'capability', method }, scope: { kind: 'workspace' } }))];
-    const role = await api<{ id: string }>(page, 'access.createRole', { name: `Rôle de ${name}`, permissions });
-    await api(page, 'access.assign', { accountId: acc.id, roleId: role.id, scope: { kind: 'workspace' } });
-    // La personne de la liste, inscrite avant le passage en équipe, est liée à son compte.
-    await api(page, 'people.setAccount', { id: personId, accountId: acc.id });
-    return acc.id;
-  };
-  const paul = await account('Paul', 'responsable-projet');
-  const claire = await account('Claire', 'contributeur');
-  const olga = await account('Olga', 'observateur', olgaPerson);
-  // Véra : le rôle prédéfini « Valideur » seul, qui porte le droit nommé de saisir ses temps (D-261, demande D14 versée).
-  const vera = await account('Véra', 'valideur', veraPerson);
-  const before = await api<{ seq: number }[]>(page, 'history.list', { limit: 1 });
-  const fromSeq = before[0]?.seq ?? 0;
-
-  // Paul, Responsable de projet : il saisit ses temps, et choisit une autre personne.
-  await api(page, 'access.selectAccount', { accountId: paul });
-  await expect(page.getByTestId('current-account')).toContainText('Paul');
-  await openTab(page);
-  await expect(page.locator('[data-timesheets="grille"] caption')).toContainText('Temps de Paul');
-  await expect(page.getByLabel('Personne', { exact: true })).toHaveValue(w.person('Paul'));
-  await cell(page, 'A-1 Migration', 'lundi 16 novembre').fill('3');
-  await page.getByRole('button', { name: 'Enregistrer la semaine' }).click();
-  await expect(page.getByText('Temps de la semaine enregistrés (1 case modifiée)')).toBeVisible();
-
-  // Claire, Contributrice : sa grille seulement, aucun choix de personne ; le tableau donne le cumul et sa part, jamais le détail.
-  await api(page, 'access.selectAccount', { accountId: claire });
-  await expect(page.getByTestId('current-account')).toContainText('Claire');
-  await openTab(page);
-  await expect(page.locator('[data-timesheets="grille"] caption')).toContainText('Temps de Claire');
-  await expect(page.getByLabel('Personne', { exact: true })).toHaveCount(0);
-  await expect(page.locator('[data-timesheets="usage"]')).toContainText('Vous voyez et saisissez vos propres temps');
-  await expect(page.locator('[data-timesheets="usage"]')).toContainText('pour un élément porté par une seule personne, ce total est le sien');
-  await expect(cell(page, 'A-1 Migration', 'lundi 16 novembre')).toHaveValue('');
-  await cell(page, 'A-1 Migration', 'mardi 17 novembre').fill('1');
-  await page.getByRole('button', { name: 'Enregistrer la semaine' }).click();
-  // La notification de la saisie de Paul peut être encore affichée : deux notifications du même texte.
-  await expect(page.getByText('Temps de la semaine enregistrés (1 case modifiée)')).toHaveCount(2);
-  const table = page.locator('[data-timesheets="tableau"]');
-  const migration = table.locator('tbody tr[data-item="A-1"]');
-  await expect(migration.locator('[data-col="realise"]')).toHaveText('4');
-  await expect(migration.locator('[data-col="mes-temps"]')).toHaveText('1 sur 10 prévus pour moi');
-  await expect(table.locator('details')).toHaveCount(0);
-  await expect(table).not.toContainText('Paul');
-  // Claire est en charge de « Migration » : elle peut en réestimer le reste, pas celui de « Recette ».
-  await expect(migration.getByRole('button', { name: 'Réestimer' })).toBeVisible();
-  await expect(table.locator('tbody tr[data-item="A-2"]').getByRole('button', { name: 'Réestimer' })).toHaveCount(0);
-  await shot(page, 'bao4-temps-03-contributrice', { hideNotifications: true });
-
-  // Paul lit le détail par personne, et la semaine de Claire.
-  await api(page, 'access.selectAccount', { accountId: paul });
-  await expect(page.getByTestId('current-account')).toContainText('Paul');
-  await openTab(page);
-  const detail = page.locator('[data-timesheets="tableau"] tbody tr[data-item="A-1"] details');
-  await detail.locator('summary').click();
-  // Étape 2 : le prévu de la personne en charge (part × charge ; sans affectation, tout le prévu) à côté de son réalisé.
-  await expect(detail.locator('li')).toHaveText(['Claire : 1 j passé, 10 j prévus', 'Paul : 3 j']);
-  await page.getByLabel('Personne', { exact: true }).selectOption({ label: 'Claire' });
-  await expect(page.locator('[data-timesheets="grille"] caption')).toContainText('Temps de Claire');
-  await expect(cell(page, 'A-1 Migration', 'mardi 17 novembre')).toHaveValue('1');
-
-  // Paul saisit un temps pour Olga (Observatrice) ; elle le lit dans sa feuille, en lecture seule (réponse du propriétaire, D-260).
-  await page.getByLabel('Personne', { exact: true }).selectOption({ label: 'Olga' });
-  await expect(page.locator('[data-timesheets="grille"] caption')).toContainText('Temps de Olga');
-  await cell(page, 'A-2 Recette', 'lundi 16 novembre').fill('0,5');
-  await page.getByRole('button', { name: 'Enregistrer la semaine' }).click();
-  await expect(cell(page, 'A-2 Recette', 'lundi 16 novembre')).toHaveValue('0,5');
-  await expect(page.getByRole('button', { name: 'Enregistrer la semaine' })).toBeDisabled();
-  await api(page, 'access.selectAccount', { accountId: olga });
-  await expect(page.getByTestId('current-account')).toContainText('Olga');
-  await openTab(page);
-  const readOnly = page.locator('[data-timesheets="grille"]');
-  await expect(readOnly.locator('caption')).toContainText('Temps de Olga');
-  await expect(page.getByLabel('Personne', { exact: true })).toHaveCount(0);
-  await expect(cell(page, 'A-2 Recette', 'lundi 16 novembre')).toHaveValue('0,5');
-  // Toutes les cases sont désactivées ; la raison est dite à côté et rattachée à chaque case (`aria-describedby`), pas par une infobulle.
-  await expect(readOnly.locator('tbody input')).toHaveCount(14);
-  await expect(readOnly.locator('tbody input:disabled')).toHaveCount(14);
-  const reason = page.locator('[data-timesheets="lecture-seule"]');
-  await expect(reason).toContainText('Votre rôle permet de lire les temps de ce projet, pas d’en saisir');
-  const reasonId = await reason.getAttribute('id');
-  expect(reasonId).toBeTruthy();
-  await expect(readOnly.locator(`tbody input[aria-describedby="${reasonId}"]`)).toHaveCount(14);
-  await expect(cell(page, 'A-2 Recette', 'lundi 16 novembre')).toHaveAccessibleDescription(/pas d’en saisir/);
-  // Ni enregistrement, ni réestimation offerts ; le texte d'usage dit la lecture seule.
-  await expect(page.getByRole('button', { name: 'Enregistrer la semaine' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Annuler les modifications' })).toHaveCount(0);
-  await expect(page.locator('[data-timesheets="tableau"]').getByRole('button', { name: 'Réestimer' })).toHaveCount(0);
-  await expect(page.locator('[data-timesheets="usage"]')).toContainText('Vous voyez vos propres temps, sans pouvoir en saisir');
-  await expect(page.locator('[data-timesheets="tableau"] tbody tr[data-item="A-2"] [data-col="mes-temps"]')).toHaveText('0,5');
-  await shot(page, 'bao4-temps-05-observatrice', { hideNotifications: true });
-
-  // Véra, Valideuse (réponse du propriétaire, D-261 : « Oui, ses propres temps ») : elle ne modifie aucun élément, mais saisit ses temps
-  // et réestime le reste de l'élément dont elle a la charge ; aucun choix d'une autre personne.
-  await api(page, 'access.selectAccount', { accountId: owner.currentAccount.id });
-  await api(page, 'items.create', { projectId: w.project.id, typeKey: 'action', title: 'Visa', fields: { responsable: 'Véra', charge: 3 } });
-  await api(page, 'access.selectAccount', { accountId: vera });
-  await expect(page.getByTestId('current-account')).toContainText('Véra');
-  await openTab(page);
-  const own = page.locator('[data-timesheets="grille"]');
-  await expect(own.locator('caption')).toContainText('Temps de Véra');
-  await expect(page.getByLabel('Personne', { exact: true })).toHaveCount(0);
-  await expect(own.locator('tbody input')).toHaveCount(21);
-  await expect(own.locator('tbody input:disabled')).toHaveCount(0);
-  await expect(page.locator('[data-timesheets="lecture-seule"]')).toHaveCount(0);
-  await expect(page.locator('[data-timesheets="usage"]')).toContainText('Vous voyez et saisissez vos propres temps');
-  await cell(page, 'A-3 Visa', 'lundi 16 novembre').fill('1');
-  await cell(page, 'A-1 Migration', 'mercredi 18 novembre').fill('0,5');
-  await page.getByRole('button', { name: 'Enregistrer la semaine' }).click();
-  await expect(page.getByRole('button', { name: 'Enregistrer la semaine' })).toBeDisabled();
-  await expect(cell(page, 'A-3 Visa', 'lundi 16 novembre')).toHaveValue('1');
-  const veraTable = page.locator('[data-timesheets="tableau"]');
-  await expect(veraTable.locator('tbody tr[data-item="A-3"] [data-col="mes-temps"]')).toHaveText('1 sur 3 prévus pour moi');
-  await expect(veraTable.locator('tbody tr[data-item="A-1"] [data-col="mes-temps"]')).toHaveText('0,5');
-  // Réestimation : offerte sur « Visa » seulement ; le détail par personne ne lui est pas rendu.
-  await expect(veraTable.getByRole('button', { name: 'Réestimer' })).toHaveCount(1);
-  await page.getByLabel('Reste à faire réestimé de A-3 Visa, en j').fill('4');
-  await veraTable.locator('tbody tr[data-item="A-3"]').getByRole('button', { name: 'Réestimer' }).click();
-  await expect(veraTable.locator('tbody tr[data-item="A-3"] [data-col="reste"]')).toHaveText('4');
-  await expect(veraTable.locator('details')).toHaveCount(0);
-  await shot(page, 'bao4-temps-06-valideuse', { hideNotifications: true });
-
-  // Aucun refus inscrit au Journal par ces écrans.
-  await api(page, 'access.selectAccount', { accountId: owner.currentAccount.id });
-  const events = await api<{ seq: number; entityKind: string }[]>(page, 'history.list', { limit: 1000 });
-  expect(events.filter((e) => e.seq > fromSeq && e.entityKind === 'access_denial')).toEqual([]);
   await app.close();
 });

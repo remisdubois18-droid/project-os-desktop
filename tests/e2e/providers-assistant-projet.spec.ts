@@ -9,16 +9,15 @@
  * - relance : les réponses gardées sont retrouvées (`providers.answers`) après avoir quitté l'onglet, « Reposer cette
  *   question », effacement avec confirmation ;
  * - échec d'envoi : texte fixe, jamais le message du fournisseur ;
- * - compte de portée partielle : l'application l'arrête avant l'onglet (notice « vue partielle » de l'écran du projet) et le
- *   serveur refuse l'aperçu par « L'assistant Projet demande la lecture du projet entier. », sans requête au serveur
- *   simulé ; le message à la place du formulaire est éprouvé en rendu (`tests/unit-web/assistant-projet.test.ts`).
+ * (Le cas du compte de portée partielle, équipe, a été retiré avec le travail en équipe, D-313 ; le message à la place du
+ *   formulaire reste éprouvé en rendu, `tests/unit-web/assistant-projet.test.ts`.)
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { startSimulatedAssistantServer } from '../helpers/simulated/assistant-server';
-import { launch, sandbox, sansCodeSurCePoste, shot } from './app';
-import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
+import { launch, sandbox, shot } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -38,8 +37,6 @@ const reply = (userText: string): string => {
 };
 
 type Cfg = { id: string; consent: { assistants?: string[] } | null };
-const WS = { kind: 'workspace' } as const;
-const cap = (method: string) => ({ grant: { kind: 'capability', method }, scope: WS });
 
 test('assistant Projet : accord, question, aperçu, envoi, réponse en texte brut, sources, relance, échec, portée partielle', async () => {
   const server = await startSimulatedAssistantServer({ reply });
@@ -196,37 +193,6 @@ test('assistant Projet : accord, question, aperçu, envoi, réponse en texte bru
     await expect(panel).not.toContainText('Panne simulée');
     server.set({ mode: 'ok' });
     await shot(page, 'ap-t5-06-echec');
-
-    // 10. Compte de portée partielle (équipe) : aucune requête au serveur simulé.
-    const owner = await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true });
-    await sansCodeSurCePoste(page);
-    const lea = await api<{ id: string }>(page, 'access.createAccount', { name: 'Léa' });
-    const role = await api<{ id: string }>(page, 'access.createRole', {
-      name: 'Lecture d’un type',
-      permissions: [cap('providers.list'), cap('providers.askPreview'), cap('providers.ask'), cap('providers.askRuns'), cap('projects.list'), { grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'type', typeKey: 'action' } }],
-    });
-    await api(page, 'access.assign', { accountId: lea.id, roleId: role.id, scope: WS });
-    const before = chats().length;
-    await api(page, 'access.selectAccount', { accountId: lea.id });
-    await expect(page.getByTestId('current-account')).toContainText('Léa');
-    // L'application assemblée arrête ce compte avant l'onglet : l'écran du projet dit déjà qu'il n'en lit qu'une partie.
-    // Le message du panneau (« projet entier ») est éprouvé en rendu (`tests/unit-web/assistant-projet.test.ts`) ; ici, le
-    // serveur refuse l'aperçu avec ce même message exact et aucune requête n'atteint le serveur simulé.
-    await nav.getByRole('button', { name: 'Projets', exact: true }).click();
-    await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
-    await expect(page.getByText('Votre compte ne lit qu’une partie de ce projet.')).toBeVisible();
-    await expect.poll(async () => (await ongletsProjet(page)).flatMap((f) => f.onglets)).not.toContain('Assistants');
-    await expect(page.locator('[data-project-assistant]')).toHaveCount(0);
-    await shot(page, 'ap-t5-07-portee-partielle');
-    const config = (await configs())[0]!;
-    await expect(
-      api(page, 'providers.askPreview', { configId: config.id, assistant: 'project', task: 'project.question', projectId: project.id, perimeter: { typeKeys: ['action'] }, question: 'Que reste-t-il ?' }),
-    ).rejects.toThrow('L’assistant Projet demande la lecture du projet entier.');
-    expect(chats().length).toBe(before);
-    // Le propriétaire retrouve le formulaire ; la réponse gardée de Camille n'est jamais rendue à Léa.
-    expect(await api<unknown[]>(page, 'providers.answers', {})).toEqual([]);
-    await api(page, 'access.selectAccount', { accountId: owner.currentAccount.id });
-    await expect(page.getByTestId('current-account')).toContainText('Camille');
   } finally {
     await app.close();
     await server.close();

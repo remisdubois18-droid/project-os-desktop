@@ -7,9 +7,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ensureTestVault, launch, sandbox, sansCodeSurCePoste } from './app';
+import { ensureTestVault, launch, sandbox } from './app';
 import { api, setupFree } from './helpers/t6-colonnes';
-import { ongletProjet } from './helpers/onglets-projet';
 
 const menu = (page: Page) => page.getByTestId('kanban-board-menu');
 const toProjects = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
@@ -114,48 +113,5 @@ test('la galerie fournie : trois modèles neutres, non modifiables ; créer un t
   const made = (await api<{ id: string; name: string }[]>(page, 'projects.list', {})).find((p) => p.name === 'Cinq jours')!;
   const cols = await api<{ columns: { label: string; rank: string }[] }>(page, 'board.get', { projectId: made.id, viewKey: 'kanban' });
   expect([...cols.columns].sort((a, b) => (a.rank < b.rank ? -1 : 1)).map((c) => c.label)).toEqual(['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi']);
-  await app.close();
-});
-
-test('un autre compte ne voit pas mes modèles ; un compte à lecture partielle n’a ni « Copier le tableau… » ni « Garder comme modèle… » et aucun refus n’est inscrit', async () => {
-  test.setTimeout(300_000);
-  const s = sandbox();
-  const { app, page, projectId } = await setupFree(s, 'Équipe', 2);
-  const camille = (await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true })).currentAccount;
-  await sansCodeSurCePoste(page);
-  // Les modèles de l'espace individuel (clé `local`) ne suivent pas le premier compte : on garde celui-ci en tant que Camille.
-  await page.locator('.sidebar-sub').getByRole('button', { name: 'Équipe' }).click();
-  await ongletProjet(page, 'Kanban', { exact: true });
-  await keepModel(page, 'Modèle de Camille', false);
-  const lou = await api<{ id: string }>(page, 'access.createAccount', { name: 'Lou' });
-  const role = await api<{ id: string }>(page, 'access.createRole', {
-    name: 'Mes cartes',
-    permissions: [
-      { grant: { kind: 'group', group: 'projects', nature: 'read' }, scope: { kind: 'workspace' } },
-      { grant: { kind: 'capability', method: 'items.list' }, scope: { kind: 'workspace' } },
-      { grant: { kind: 'capability', method: 'items.get' }, scope: { kind: 'workspace' } },
-    ],
-  });
-  await api(page, 'access.assign', { accountId: lou.id, roleId: role.id, scope: { kind: 'project', projectId } });
-  const before = (await api<{ seq: number }[]>(page, 'history.list', { limit: 1000 })).length;
-  await api(page, 'access.selectAccount', { accountId: lou.id });
-  // Lou ne voit aucun modèle de Camille.
-  expect((await api<{ models: unknown[] }>(page, 'boardmodel.list', {})).models).toEqual([]);
-  await page.locator('.sidebar-sub').getByRole('button', { name: 'Équipe' }).click();
-  await ongletProjet(page, 'Kanban', { exact: true });
-  await expect(page.getByTestId('kanban-filter-open')).toBeVisible();
-  const menuCount = await menu(page).count();
-  if (menuCount > 0) {
-    await menu(page).click();
-    await expect(page.getByRole('menuitem', { name: 'Copier le tableau…' })).toHaveCount(0);
-    await expect(page.getByRole('menuitem', { name: 'Garder comme modèle de tableau…' })).toHaveCount(0);
-    await page.keyboard.press('Escape');
-  }
-  // Le Journal de Lou n'a gagné aucun refus.
-  await api(page, 'access.selectAccount', { accountId: camille.id });
-  const after = await api<{ action: string }[]>(page, 'history.list', { limit: 1000 });
-  expect(after.filter((e) => /refus|denied|forbidden/i.test(e.action))).toEqual([]);
-  expect(after.length).toBeGreaterThanOrEqual(before);
-  expect((await api<{ models: { name: string }[] }>(page, 'boardmodel.list', {})).models.map((m) => m.name)).toEqual(['Modèle de Camille']);
   await app.close();
 });

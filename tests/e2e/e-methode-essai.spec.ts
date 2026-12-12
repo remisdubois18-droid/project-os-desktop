@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { IPC_INVOKE_CHANNEL } from '../../src/core/contracts/bridge';
 import { buildGuidedDraft, emptyAnswers, type GuidedAnswers } from '../../src/core/studio/guided';
-import { launch, sandbox, sansCodeSurCePoste, shot } from './app';
+import { launch, sandbox, shot } from './app';
 import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
@@ -127,7 +127,7 @@ test('essai : deux cartes, un passage, un refus expliqué, les compteurs ; aucun
 
   // Rien n'est sorti de la fenêtre : aucun appel hors lectures de l'éditeur, aucun projet, aucun événement, brouillon intact.
   const made = await calls(app);
-  const reads = new Set(['methods.validate', 'access.status', 'access.myPermissions']);
+  const reads = new Set(['methods.validate']);
   expect(made.filter((m) => !reads.has(m)), `appels pendant l’essai : ${made.join(', ')}`).toEqual([]);
   expect(await api(page, 'projects.list', {})).toEqual(projectsBefore);
   expect(((await api<{ seq: number }[]>(page, 'history.list', { limit: 1 }))[0]?.seq ?? 0)).toBe(eventsBefore);
@@ -269,58 +269,5 @@ test('tableau libre : colonnes créées, carte placée, aucune étape changée, 
   await shot(page, 'e-methode-16-essai-tableau-libre');
   await dialog.locator('button.btn', { hasText: /^Fermer$/ }).click();
   expect(await api(page, 'projects.list', {})).toEqual([]);
-  await app.close();
-});
-
-test('équipe : un compte limité à la lecture garde « Essayer » mais n’a pas « Archiver ce brouillon… » ; aucun refus au Journal', async () => {
-  const s = sandbox();
-  const { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’espace').fill('Équipe');
-  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Equipe'));
-  await page.getByLabel('Votre nom').fill('Camille Test');
-  await page.getByRole('button', { name: 'Créer l’espace' }).click();
-  await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Aide', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Aide', exact: true })).toBeVisible();
-  await draftFromAnswers(page, WORK, 'user.essai_travaux');
-  const owner = await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true });
-  await sansCodeSurCePoste(page);
-  const lou = await api<{ id: string }>(page, 'access.createAccount', { name: 'Lou' });
-  const lecture = await api<{ id: string }>(page, 'access.createRole', { name: 'Lecture seule', permissions: [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'workspace' } }] });
-  await api(page, 'access.assign', { accountId: lou.id, roleId: lecture.id, scope: { kind: 'workspace' } });
-  const fromSeq = (await api<{ seq: number }[]>(page, 'history.list', { limit: 1 }))[0]?.seq ?? 0;
-
-  await api(page, 'access.selectAccount', { accountId: lou.id });
-  await expect(page.getByTestId('current-account')).toContainText('Lou');
-  await openMethods(page);
-  await expect(page.locator('tr[data-method="user.essai_travaux@1.0.0"]')).toBeVisible();
-  // Absences réécrites avec les nouveaux noms accessibles (SM-11) : sans le droit, aucun bouton d'archivage (REV-ST-3 (b)).
-  await expect(page.getByRole('button', { name: 'Archiver le brouillon « Essai travaux » v1.0.0' })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Ouvrir « Essai travaux » v1.0.0' }).click();
-  await expect(page.getByRole('heading', { name: /Essai travaux v1\.0\.0/ })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Essayer ma méthode' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Archiver ce brouillon…' })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Essayer ma méthode' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Essayer ma méthode' });
-  await expect(dialog.locator('button.btn', { hasText: /^Fermer$/ })).toBeVisible();
-  await expect(dialog.getByRole('button', { name: 'Archiver ce brouillon…' })).toHaveCount(0);
-  await dialog.locator('button.btn', { hasText: /^Fermer$/ }).click();
-
-  // Le compte qui a le droit voit le geste.
-  await api(page, 'access.selectAccount', { accountId: owner.currentAccount.id });
-  await expect(page.getByTestId('current-account')).toContainText('Camille');
-  await expect(page.getByRole('button', { name: 'Archiver ce brouillon…' })).toBeVisible();
-  const events = await api<{ seq: number; entityKind: string; entityId: string }[]>(page, 'history.list', { limit: 1000 });
-  expect(events.filter((e) => e.seq > fromSeq && e.entityKind === 'access_denial').map((e) => e.entityId)).toEqual([]);
-
-  // SM-10 (ARB-I-11, E11) : sans le droit de publier, « Publier… » est absent (jamais grisé, jamais refusé après coup) ; le
-  // brouillon reste un brouillon et aucun refus n'est inscrit au Journal.
-  await api(page, 'access.selectAccount', { accountId: lou.id });
-  await expect(page.getByTestId('current-account')).toContainText('Lou');
-  await expect(page.getByRole('button', { name: 'Essayer ma méthode' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Publier…' })).toHaveCount(0);
-  expect((await api<{ status: string }>(page, 'methods.get', { key: 'user.essai_travaux', version: '1.0.0' })).status).toBe('draft');
-  const after = await api<{ seq: number; entityKind: string; entityId: string }[]>(page, 'history.list', { limit: 1000 });
-  expect(after.filter((e) => e.seq > fromSeq && e.entityKind === 'access_denial').map((e) => e.entityId)).toEqual([]);
   await app.close();
 });

@@ -10,7 +10,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { chmodSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
-import { launch, sandbox, sansCodeSurCePoste, shot, type Sandbox } from './app';
+import { launch, sandbox, shot, type Sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
@@ -132,69 +132,6 @@ test('carte reliée : le libellé suit la tâche ; tâche supprimée ou inconnue
   expect(outside).toEqual([]);
   expect(await seen.violations()).toEqual([]);
   expect(seen.errors).toEqual([]);
-  await app.close();
-});
-
-test('équipe : une branche reliée à une tâche que le compte ne lit pas montre le libellé neutre, et aucun refus n’est inscrit au Journal', async () => {
-  test.setTimeout(240_000);
-  const s = sandbox();
-  const { app, page } = await launch(s);
-  const seen = await watch(page);
-  const projectId = await openProject(page, s, 'Refonte du site');
-  const a = await api<ItemLite>(page, 'items.create', { projectId, typeKey: 'action', title: 'Rédiger la note de cadrage' });
-  // Une tâche d'un autre projet, que Lou ne lira pas : son identifiant est rangé dans le schéma (fichier venu d'ailleurs).
-  const other = await api<{ id: string }>(page, 'projects.create', { name: 'Projet réservé', methodKey: 'builtin.simple', fields: {} });
-  const secret = await api<ItemLite>(page, 'items.create', { projectId: other.id, typeKey: 'action', title: 'Négocier le contrat secret' });
-  const doc = await api<Detail>(page, 'documents.createDiagram', { projectId, typeKey: 'document', title: 'Carte reliée', content: linked(a.id, secret.id) });
-  const owner = await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true });
-  await sansCodeSurCePoste(page);
-  const lou = await api<{ id: string }>(page, 'access.createAccount', { name: 'Lou' });
-  const role = await api<{ id: string }>(page, 'access.createRole', { name: 'Lecture', permissions: [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'workspace' } }] });
-  await api(page, 'access.assign', { accountId: lou.id, roleId: role.id, scope: { kind: 'project', projectId } });
-  const fromSeq = (await api<{ seq: number }[]>(page, 'history.list', { limit: 1 }))[0]?.seq ?? 0;
-
-  await api(page, 'access.selectAccount', { accountId: lou.id });
-  await expect(page.getByTestId('current-account')).toContainText('Lou');
-  // Lou n'a de droit que sur « Refonte du site » : la tâche de « Projet réservé » lui est illisible (aucun appel n'est fait pour le vérifier :
-  // un appel refusé serait inscrit au Journal, et l'essai compte justement ces inscriptions).
-  await expect(page.locator('.sidebar-sub').getByRole('button', { name: 'Projet réservé' })).toHaveCount(0);
-  await page.locator('.sidebar-sub').getByRole('button', { name: 'Refonte du site' }).click();
-  await ongletProjet(page, 'Schémas', { exact: true });
-  // Lecture seule : pas de création pour ce compte.
-  await expect(page.getByTestId('diagrams-tab')).toBeVisible();
-  await expect(page.locator(`[data-diagram-row="${doc.item.id}"]`)).toBeVisible();
-  await expect(page.getByTestId('diagram-new')).toHaveCount(0);
-  await page.locator(`[data-diagram-row="${doc.item.id}"]`).click();
-  const canvas = page.getByTestId('diagram-canvas');
-  await expect(canvas.locator('[data-diagram-node]')).toHaveCount(4);
-  // La tâche de son projet : son titre ; celle qu'il ne lit pas : le libellé neutre, rien de plus.
-  await expect(canvas.locator('[data-diagram-task="n2"]')).toHaveText(`${a.ref} Rédiger la note de cadrage`);
-  await expect(canvas.locator('[data-diagram-task="n4"]')).toHaveText('Tâche non accessible');
-  await expect(page.getByTestId('diagram-editor')).not.toContainText('contrat secret');
-  await expect(page.getByTestId('diagram-version')).toContainText('lecture seule');
-  await expect(page.getByTestId('diagram-save')).toHaveCount(0);
-  await expect(page.getByTestId('diagram-add')).toHaveCount(0);
-  await page.getByTestId('diagram-plan').locator('[data-plan-node="n4"]').click();
-  await expect(page.getByLabel('Tâche reliée')).toBeDisabled();
-  await expect(page.getByLabel('Libellé', { exact: true })).toHaveAttribute('readonly', '');
-  // Au clavier non plus, rien ne change en lecture seule.
-  await page.getByTestId('diagram-plan').focus();
-  await page.keyboard.press('Alt+KeyN');
-  await page.keyboard.press('Delete');
-  await expect(canvas.locator('[data-diagram-node]')).toHaveCount(4);
-  await shot(page, 'schemas-t2-carte-lecture-seule');
-  await page.getByTestId('diagram-close').click();
-
-  // Retour au compte administrateur : aucun refus inscrit pendant le passage de Lou.
-  await api(page, 'access.selectAccount', { accountId: owner.currentAccount.id });
-  await expect(page.getByTestId('current-account')).toContainText('Camille');
-  const since = (await api<{ seq: number; action: string }[]>(page, 'history.list', { limit: 200 })).filter((e) => e.seq > fromSeq);
-  expect(since.length).toBeGreaterThan(0);
-  expect(since.filter((e) => /denied|refus/i.test(e.action))).toEqual([]);
-
-  const outside = seen.requests.filter((u) => !/^(file|data|blob|devtools|chrome-extension|about):/i.test(u));
-  expect(outside).toEqual([]);
-  expect(await seen.violations()).toEqual([]);
   await app.close();
 });
 

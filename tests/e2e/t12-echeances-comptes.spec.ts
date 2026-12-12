@@ -8,8 +8,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
-import { ensureTestVault, launch, sandbox, sansCodeSurCePoste, type Sandbox } from './app';
-import { api, setupFree } from './helpers/t6-colonnes';
+import { ensureTestVault, launch, sandbox, type Sandbox } from './app';
+import { api } from './helpers/t6-colonnes';
 import { ongletProjet } from './helpers/onglets-projet';
 
 const dayOf = (page: Page, n = 0): Promise<string> =>
@@ -19,52 +19,6 @@ const dayOf = (page: Page, n = 0): Promise<string> =>
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   }, n);
 const comments = async (page: Page, itemId: string) => (await api<{ comments: { text: string }[] }>(page, 'comment.list', { itemId })).comments.map((c) => c.text);
-const historyCount = async (page: Page, projectId: string) => {
-  const h = await api<unknown>(page, 'history.list', { projectId, limit: 1000 });
-  return (Array.isArray(h) ? h : ((h as { events?: unknown[] }).events ?? [])).length;
-};
-/** Quitte la rubrique puis y revient : le tableau est monté de nouveau (un nouveau tour de l'ouverture). */
-async function remountBoard(page: Page) {
-  await ongletProjet(page, 'Liste', { exact: true });
-  await ongletProjet(page, 'Kanban', { exact: true });
-  await expect(page.getByTestId('kanban-filter-open')).toBeVisible();
-}
-
-test('compte qui ne peut pas écrire : la règle n’agit pas, aucune ligne de refus au Journal ; le compte qui peut a son propre tour', async () => {
-  test.setTimeout(420_000);
-  const s = sandbox();
-  const { app, page, projectId } = await setupFree(s, 'Équipe', 2, false);
-  const items = await api<{ id: string; title: string; rev: number }[]>(page, 'items.list', { projectId });
-  const c1 = items.find((i) => i.title === 'Carte 1')!;
-  await api(page, 'items.update', { id: c1.id, rev: c1.rev, fields: { echeance: await dayOf(page, 0) } });
-  await api(page, 'rule.create', { projectId, viewKey: 'kanban', name: 'Du jour', spec: { when: { kind: 'dueToday' }, only: [], then: [{ kind: 'comment', text: 'Pour aujourd’hui' }] } });
-  const team = await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true });
-  await sansCodeSurCePoste(page);
-  const owner = team.currentAccount.id;
-  const lou = await api<{ id: string }>(page, 'access.createAccount', { name: 'Lou' });
-  const role = await api<{ id: string }>(page, 'access.createRole', {
-    name: 'Lecture du projet',
-    permissions: [
-      { grant: { kind: 'group', group: 'projects', nature: 'read' }, scope: { kind: 'workspace' } },
-      { grant: { kind: 'group', group: 'items', nature: 'read' }, scope: { kind: 'workspace' } },
-    ],
-  });
-  await api(page, 'access.assign', { accountId: lou.id, roleId: role.id, scope: { kind: 'project', projectId } });
-  // Lou lit le projet entier mais ne peut rien écrire : il ouvre le tableau.
-  const linesBefore = await historyCount(page, projectId); // lu par le titulaire : Lou ne lit pas l'historique
-  await api(page, 'access.selectAccount', { accountId: lou.id });
-  await remountBoard(page);
-  await page.waitForTimeout(2500);
-  await expect(page.getByText(/Règles d’échéance/)).toHaveCount(0); // rien à dire : il n'a pas le droit d'écrire
-  await api(page, 'access.selectAccount', { accountId: owner });
-  expect(await comments(page, c1.id)).toEqual([]);
-  expect(await historyCount(page, projectId)).toBe(linesBefore); // pas une ligne de refus, ni de règle
-  expect((await api<{ fired: unknown[] }>(page, 'rule.listFired', { projectId })).fired).toEqual([]);
-  // Le compte qui peut écrire, dans la même session d'écran : son propre tour.
-  await remountBoard(page);
-  await expect.poll(() => comments(page, c1.id), { timeout: 30_000 }).toEqual(['Pour aujourd’hui']);
-  await app.close();
-});
 
 const paulBox = sandbox();
 const share = join(paulBox.root, 'partage');

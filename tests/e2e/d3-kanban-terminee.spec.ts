@@ -9,9 +9,9 @@ import { expect, test, type ElectronApplication, type Locator, type Page } from 
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { MethodDefinition } from '../../src/core/contracts/method';
-import { isoToday, launch, sandbox, sansCodeSurCePoste, shot, type Sandbox } from './app';
+import { isoToday, launch, sandbox, shot, type Sandbox } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
-import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
+import { ongletProjet } from './helpers/onglets-projet';
 
 /** Appelle l'API du noyau comme l'écran (pont du processus de rendu). */
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
@@ -345,36 +345,6 @@ test('deux tableaux d’un même projet : la marque suit la carte, aucun état d
   await expect(card(page, 'A-1')).toHaveAttribute('data-done', 'true');
   await expect(page.locator('.kanban-card[data-item-ref^="I-"]')).toHaveCount(0);
   await expect(page.locator('[data-done="true"]')).toHaveCount(1);
-  await app.close();
-});
-
-test('compte à lecture limitée : ni case, ni état, ni compteur, ni critère « Masquer… », aucune erreur ni message', async () => {
-  test.setTimeout(240_000);
-  const s = sandbox();
-  const { app, page, projectId } = await freeBoard(s, 'Lecture limitée', 3);
-  await doneBox(page, 'C-1', 'Carte 1').click();
-  await expect(doneBox(page, 'C-1', 'Carte 1')).toBeChecked();
-  const owner = (await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true })).currentAccount;
-  await sansCodeSurCePoste(page);
-  const account = await api<{ id: string }>(page, 'access.createAccount', { name: 'Lecteur du type' });
-  const role = await api<{ id: string }>(page, 'access.createRole', { name: 'Lecture du type', permissions: [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'type', typeKey: 'carte' } }] });
-  await api(page, 'access.assign', { accountId: account.id, roleId: role.id, scope: { kind: 'workspace' } });
-  await api(page, 'access.selectAccount', { accountId: account.id });
-  await page.getByRole('button', { name: 'Lecture limitée' }).first().click();
-  // Constat (comme D2A pour les étiquettes) : un compte à lecture limitée ne reçoit pas la vue Kanban — la page du projet dit que la
-  // vue partielle n'est pas disponible ; la marque n'est atteignable nulle part, sans erreur ni message de plus.
-  await expect(page.getByText('Votre compte ne lit qu’une partie de ce projet.')).toBeVisible();
-  await expect.poll(async () => (await ongletsProjet(page)).flatMap((f) => f.onglets)).not.toContain('Kanban');
-  await expect(page.getByTestId('kanban-done-box')).toHaveCount(0);
-  await expect(page.locator('[data-done], [data-testid="kanban-done-mark"], [data-testid="kanban-done-count"], [data-testid="item-done-section"], .kanban-card')).toHaveCount(0);
-  await shot(page, 'd3-lecture-limitee');
-  // Droit refusé : l'API refuse la lecture sans rien rendre.
-  await expect(api(page, 'board.getDone', { projectId })).rejects.toThrow();
-  // Le compte d'origine retrouve la marque.
-  await api(page, 'access.selectAccount', { accountId: owner.id });
-  await page.getByRole('button', { name: 'Lecture limitée' }).first().click();
-  await ongletProjet(page, 'Kanban', { exact: true });
-  await expect(doneBox(page, 'C-1', 'Carte 1')).toBeChecked();
   await app.close();
 });
 

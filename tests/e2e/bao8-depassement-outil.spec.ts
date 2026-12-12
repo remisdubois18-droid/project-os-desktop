@@ -4,8 +4,8 @@
  *   l'onglet et de l'encart « Budget » du tableau de bord ;
  * - « Marquer vu » sur une cause facultative ;
  * - payé augmenté dans la fiche de la ligne : l'alerte revient avec la somme nouvelle (« revenue : traitée pour 500 € ») ;
- * - export relu (cause, coût en nombre, origine, « vu ») ;
- * - projet en équipe : un compte qui ne lit pas la ligne ne voit ni la ligne ni sa cause.
+ * - export relu (cause, coût en nombre, origine, « vu »).
+ * Le cas du compte qui ne lit pas la ligne a été retiré avec le travail en équipe (D-313).
  * Relance 2 de 4a (D-271, réponse 15) : exemple 15 — « vu » pour 500 €, avoir saisi dans la fiche de la ligne (payé
  * 5 900 €), payé remonté (6 300 €) → alerte de 300 €, « nouveau : le précédent, traité pour 500 €, a disparu » ; l'historique
  * de la ligne montre le « vu », la somme d'avant et « Dépassement disparu ».
@@ -18,7 +18,7 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { withRecommendedFinance } from '../../src/core/finance/recommended';
 import { readSheet } from '../../src/core/imports/xlsx';
 import { zipEntries } from '../fixtures/formats/odf-builder';
-import { launch, sandbox, sansCodeSurCePoste, shot } from './app';
+import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 
 const api = async <T>(page: Page, method: string, params: unknown): Promise<T> =>
@@ -111,34 +111,6 @@ test('dépassement du payé : cause écrite dans l’onglet Budget, « vu », re
   expect([cell(licences.ref, 'Cause du dépassement'), cell(licences.ref, 'Coût du dépassement'), cell(licences.ref, 'Origine du coût du dépassement')]).toEqual(['Licences ajoutées en cours de projet', '450', 'Saisi dans l’outil']);
   expect([cell(serveurs.ref, 'Dépassement du commandé'), cell(serveurs.ref, 'Dépassement vu')]).toEqual(['Dépassement vu', 'Oui']);
 
-  // Projet en équipe : un compte qui lit seulement un autre type ne voit ni la ligne ni sa cause.
-  // Une action dans le projet : le compte la lit, donc voit le projet (sans lire ses lignes budgétaires).
-  await api(page, 'items.create', { projectId: project.id, typeKey: 'action', title: 'Préparer la commande', fields: {} });
-  const owner = await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true });
-  await sansCodeSurCePoste(page);
-  const noe = await api<{ id: string }>(page, 'access.createAccount', { name: 'Noé' });
-  const role = await api<{ id: string }>(page, 'access.createRole', {
-    name: 'Budget sans lignes',
-    permissions: [
-      ...['projects', 'finance'].map((group) => ({ grant: { kind: 'group', group, nature: 'read' }, scope: { kind: 'workspace' } })),
-      { grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'type', typeKey: 'action' } },
-    ],
-  });
-  await api(page, 'access.assign', { accountId: noe.id, roleId: role.id, scope: { kind: 'workspace' } });
-  await api(page, 'access.selectAccount', { accountId: noe.id });
-  await page.reload();
-  await expect(page.getByTestId('current-account')).toContainText('Noé');
-  const budget = await api<{ lines: unknown[] }>(page, 'finance.budget', { projectId: project.id });
-  expect(budget.lines).toEqual([]);
-  expect(JSON.stringify(budget)).not.toContain('Licences ajoutées');
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
-  await page.getByRole('button', { name: 'Tous', exact: true }).click();
-  await page.locator('.project-card', { hasText: 'Projet dépassement' }).click();
-  // Lecteur partiel : la page du projet n'en montre rien (règle en vigueur du produit) ; ni la ligne, ni sa cause.
-  await expect(page.getByText('Votre compte ne lit qu’une partie de ce projet.')).toBeVisible();
-  await expect(page.locator('main, body').first()).not.toContainText('Licences ajoutées');
-  await expect(page.locator('body')).not.toContainText('« Licences »');
-  await api(page, 'access.selectAccount', { accountId: owner.currentAccount.id });
   await app.close();
 });
 

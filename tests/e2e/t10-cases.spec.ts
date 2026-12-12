@@ -1,12 +1,12 @@
 /**
- * T10c — cases des listes à cocher dans « Rechercher », application assemblée, deux comptes : le compte qui lit la carte et sa liste
- * à cocher trouve la case (famille « Cases à cocher », ligne « sur la carte « … » ») et ouvre la fiche ; le compte qui lit la carte
- * sans sa liste à cocher la trouve par son titre, jamais par un mot d'une case (ni ligne, ni extrait, ni nombre).
+ * T10c — cases des listes à cocher dans « Rechercher », application assemblée : la case est trouvée (famille « Cases à cocher »,
+ * ligne « sur la carte « … » ») et un clic ouvre la fiche. Le cas du compte qui ne lit pas la liste à cocher a été retiré avec le
+ * travail en équipe (D-313).
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
-import { launch, sandbox, sansCodeSurCePoste } from './app';
+import { launch, sandbox } from './app';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -27,7 +27,7 @@ const options = (page: Page) => dialog(page).getByRole('listbox').getByRole('opt
 const status = (page: Page) => dialog(page).getByRole('status');
 const searchButton = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Rechercher', exact: true });
 
-test('cases à cocher : lues par qui lit la liste, absentes pour qui ne la lit pas', async () => {
+test('cases à cocher : trouvées par « Rechercher », un clic ouvre la fiche', async () => {
   const s = sandbox();
   const { app, page } = await launch(s);
   await page.getByLabel('Nom de l’espace').fill('Équipe');
@@ -38,15 +38,6 @@ test('cases à cocher : lues par qui lit la liste, absentes pour qui ne la lit p
   const p = await api<{ id: string }>(page, 'projects.create', { name: 'Projet pomme', methodKey: 'builtin.simple', methodVersion: '1.3.0', fields: {} });
   const carte = await api<{ id: string }>(page, 'items.create', { projectId: p.id, typeKey: 'action', title: 'Plan des cartons' });
   await api(page, 'checklist.add', { itemId: carte.id, text: 'Réserver le camion de déménagement' });
-
-  const owner = await api<{ currentAccount: { id: string } }>(page, 'access.enableTeam', { confirm: true });
-  await sansCodeSurCePoste(page);
-  const lou = await api<{ id: string }>(page, 'access.createAccount', { name: 'Lou' });
-  const role = await api<{ id: string }>(page, 'access.createRole', {
-    name: 'Cartes sans listes à cocher',
-    permissions: ['items.get', 'projects.get', 'items.list'].map((method) => ({ grant: { kind: 'capability', method }, scope: { kind: 'workspace' } })),
-  });
-  await api(page, 'access.assign', { accountId: lou.id, roleId: role.id, scope: { kind: 'workspace' } });
 
   await page.getByTestId('menu-model-choice').getByRole('button', { name: 'Décider plus tard' }).click();
   await expect(page.getByTestId('menu-model-choice')).toBeHidden();
@@ -61,19 +52,5 @@ test('cases à cocher : lues par qui lit la liste, absentes pour qui ne la lit p
   await expect(page.getByRole('dialog').getByLabel('Titre')).toHaveValue('Plan des cartons');
   await page.keyboard.press('Escape');
 
-  // Le compte qui lit la carte sans sa liste à cocher : la carte par son titre, jamais la case.
-  await api(page, 'access.selectAccount', { accountId: lou.id });
-  await expect(page.getByTestId('current-account')).toContainText('Lou');
-  await searchButton(page).click();
-  await field(page).fill('cartons');
-  await expect(status(page)).toHaveText('1 résultat');
-  await expect(options(page).first()).toContainText('Plan des cartons');
-  await field(page).fill('camion');
-  await expect(status(page)).toContainText('Aucun résultat pour « camion ».');
-  await field(page).fill('cartons camion');
-  await expect(status(page)).toContainText('Aucun résultat pour « cartons camion ».');
-  await expect(dialog(page)).not.toContainText(/déménagement/);
-  await page.keyboard.press('Escape');
-  await api(page, 'access.selectAccount', { accountId: owner.currentAccount.id });
   await app.close();
 });
