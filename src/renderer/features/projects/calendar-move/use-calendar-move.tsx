@@ -191,7 +191,7 @@ export function useCalendarMove(ctx: ProjectContext): CalendarMove {
       const steps = [pending.step, ...r.steps];
       const undo: GanttUndo = { kind: 'shift', steps };
       const written = w.writes.slice(0, r.steps.length).map((x) => ({ ref: x.ref, days: x.days }));
-      if (r.failed && r.rolledBack) return { text: G.shiftRefused(refOf(r.failed.itemId), r.failed.why), undo, push: null };
+      if (r.failed && r.rolledBack) return { text: G.shiftRefused(refOf(r.failed.itemId), r.failed.why, true), undo, push: null };
       if (r.failed) {
         const at = w.writes.findIndex((x) => x.item.id === r.failed!.itemId);
         return { text: G.shiftStopped(refOf(r.failed.itemId), r.failed.why, w.writes.slice(at).map((x) => x.ref)), undo, push: null };

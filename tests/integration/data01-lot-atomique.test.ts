@@ -145,6 +145,56 @@ describe('DATA-01 — lot abandonné (porte seule, délai court)', () => {
     expect(session.db.get<{ value: string }>(`SELECT value FROM workspace_meta WHERE key = 'name'`)!.value).toBe('Espace');
     expect(() => gate.commit(id)).toThrow();
   });
+
+  it('un appel ordinaire déjà en cours finit avant que le lot s’ouvre (ses écritures n’y entrent pas)', async () => {
+    const { app } = await open();
+    const session = app.requireSession();
+    const gate = new BatchGate(() => session);
+    const order: string[] = [];
+    let release!: () => void;
+    const slow = gate.run('projects.list', undefined, async () => {
+      await new Promise<void>((r) => (release = r));
+      order.push('ordinaire fini');
+      return { ok: true, data: null };
+    });
+    const begun = gate.run('batch.begin', undefined, async () => {
+      order.push('lot ouvert');
+      return { ok: true, data: gate.begin() };
+    });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(gate.openId).toBeNull();
+    release();
+    await slow;
+    const r = (await begun) as { ok: true; data: { id: string } };
+    expect(order).toEqual(['ordinaire fini', 'lot ouvert']);
+    gate.abort(r.data.id);
+    expect(gate.openId).toBeNull();
+  });
+
+  it('annulation pendant un appel du lot : faite à la fin de cet appel, les appels suivants du lot sont refusés', async () => {
+    const { app } = await open();
+    const session = app.requireSession();
+    const gate = new BatchGate(() => session);
+    const { id } = gate.begin();
+    let release!: () => void;
+    const inflight = gate.run('projects.create', id, async () => {
+      await new Promise<void>((r) => (release = r));
+      session.tx(() => session.db.run(`UPDATE workspace_meta SET value = 'Dans le lot' WHERE key = 'name'`));
+      return { ok: true, data: null };
+    });
+    await new Promise((r) => setTimeout(r, 10));
+    gate.abort(id);
+    expect(gate.openId).toBe(id);
+    expect(session.inBatch).toBe(true);
+    const refused = await gate.run('projects.create', id, async () => ({ ok: true, data: 'jamais' }));
+    expect(refused).toMatchObject({ ok: false, error: { code: 'CONFLICT', details: { batch: 'gone' } } });
+    release();
+    await inflight;
+    expect(gate.openId).toBeNull();
+    expect(session.inBatch).toBe(false);
+    expect(session.db.get<{ value: string }>(`SELECT value FROM workspace_meta WHERE key = 'name'`)!.value).toBe('Espace');
+  });
+
 });
 
 describe('DATA-01 — duplication d’un projet par l’écran, en entier ou pas du tout', () => {

@@ -286,7 +286,7 @@ export class WorkspaceSession {
    */
   outsideOperation<T>(fn: () => T): T {
     // Dans une transaction ouverte, les écritures appartiendraient quand même à la transaction de l'opération (LP31-3).
-    if (this.db.inTransaction && !this.batchOpen) throw new Error('outsideOperation() ne peut pas être appelée dans une transaction ouverte.');
+    if (this.db.inTransaction) throw new Error('outsideOperation() ne peut pas être appelée dans une transaction ouverte.');
     return runOutsideCall(fn);
   }
 
