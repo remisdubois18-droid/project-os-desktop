@@ -8,7 +8,7 @@ import { useRef, useState } from 'react';
 import type { ObjectTypeDef } from '../../../../core/contracts/method';
 import { boardContentFromSource, planBoardCopy } from '../../../../core/domain/board-copy';
 import type { BoardContent } from '../../../../core/domain/board-model';
-import { callFor, type AccountPin } from '../../../api/client';
+import { callFor, runAtomically, withBatch, type AccountPin, type Atomic } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
 import { decisionFor } from '../../../components/permissions';
 import { readBoardSource, runBoardCopy, type BoardCopyProgress, type BoardCopyResult } from './board-copy-run';
@@ -78,8 +78,8 @@ export async function performBoardCopy(args: CopyArgs): Promise<CopyOutcome> {
     } else content = args.source.content;
     const planned = planBoardCopy(content);
     if (!planned.ok) return { refusal: planned.message, result: null };
-    const result = await runBoardCopy(
-      pinned,
+    const { result, rolledBack } = await runAtomically(withBatch as unknown as Atomic<typeof pinned>, pinned, (c) => runBoardCopy(
+      c,
       { name: args.name, description: args.description, methodKey: args.methodKey, methodVersion: args.methodVersion, viewKey: args.viewKey },
       planned.plan,
       {
@@ -94,8 +94,9 @@ export async function performBoardCopy(args: CopyArgs): Promise<CopyOutcome> {
           return denied;
         },
       },
-    );
-    return { refusal: null, result };
+    ), (r) => r.complete);
+    // Lot (D-314) : une copie incomplète est annulée en entier, rien n'est écrit.
+    return { refusal: null, result: rolledBack ? { ...result, project: null, rolledBack: true } : result };
   } catch (e) {
     return { refusal: (e as { message?: string })?.message ?? 'La copie n’a pas pu commencer.', result: null };
   }

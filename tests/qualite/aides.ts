@@ -3,12 +3,10 @@
  * implémentation) ; ajoute seulement la création d'un espace, l'appel du pont et les dialogues natifs simulés.
  */
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
-import { build } from 'esbuild';
-import { spawn, type ChildProcess } from 'node:child_process';
-import { basename, join, resolve } from 'node:path';
+import type { ChildProcess } from 'node:child_process';
+import { join, resolve } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
-import { ensureTestVault, launch, sandbox, type Sandbox } from '../e2e/app';
-import { archiveInitiale } from '../e2e/helpers/archive-initiale';
+import { launch, sandbox, type Sandbox } from '../e2e/app';
 
 export { launch, sandbox, type Sandbox };
 
@@ -26,47 +24,6 @@ export async function api<T>(page: Page, method: string, params: unknown): Promi
 
 /** Code local fictif des comptes d'essai (jamais un secret réel). */
 export const CODE_QA = 'code-qa-fictif-D50';
-
-/**
- * Choisit un compte sur ce poste par le chemin réel de D-50 : quand l'exigence de code est effective et que le compte
- * n'a pas encore de code, coffre utilisable (`ensureTestVault`), invitation émise par l'administrateur courant, puis prise du compte.
- * Aucune dérogation n'est posée ; sur un poste sans coffre, c'est la dérogation automatique du produit qui joue (tracée).
- */
-export async function choisirCompte(page: Page, accountId: string): Promise<void> {
-  const st = await api<{
-    codeRequirement: { effective: boolean };
-    currentAccount: { id: string } | null;
-    selectableAccounts: { id: string; hasCode: boolean | null }[];
-  }>(page, 'access.status', undefined);
-  const compte = st.selectableAccounts.find((a) => a.id === accountId);
-  if (st.codeRequirement.effective && compte?.hasCode === false) {
-    await ensureTestVault(page);
-    // Chemins réels de C5 (`setAccountCode` d'un autre compte est refusé) : le jeton du point confirmé de ce poste suffit au
-    // titulaire du jeton (D-G, `claimAccount` sans invitation) ; sinon, un administrateur de ce poste émet l'invitation
-    // (avec son propre code s'il en a un) et la personne prend le compte avec la valeur remise.
-    const parJeton = await apiRaw(page, 'access.claimAccount', { accountId, secret: CODE_QA });
-    if (parJeton.ok) return;
-    if ((parJeton as { code?: string }).code !== 'VALIDATION' || !/invitation/i.test(parJeton.message ?? '')) throw new Error(`${parJeton.code}: ${parJeton.message}`);
-    const admin = st.currentAccount ? st.selectableAccounts.find((a) => a.id === st.currentAccount!.id) : undefined;
-    const issued = await api<{ invitation: string }>(page, 'access.issueInvitation', admin?.hasCode ? { accountId, secret: CODE_QA } : { accountId });
-    await api(page, 'access.claimAccount', { accountId, invitationSecret: issued.invitation, secret: CODE_QA });
-    return;
-  }
-  await api(page, 'access.selectAccount', compte?.hasCode ? { accountId, secret: CODE_QA } : { accountId });
-}
-
-/**
- * Poste d'origine : donne à un compte le seul droit de gérer les comptes (D-53 : « Modifier ou désactiver un compte »
- * suffit à inviter). Sur un second poste rejoint, aucun administrateur n'est choisi ; ce compte, une fois pris par le
- * jeton du point, y émet les invitations des autres comptes (`choisirCompte`).
- */
-export async function donnerLeDroitDInviter(pa: Page, accountId: string): Promise<void> {
-  const role = await api<{ id: string }>(pa, 'access.createRole', {
-    name: 'Gestion des comptes',
-    permissions: [{ grant: { kind: 'capability', method: 'access.updateAccount' }, scope: { kind: 'workspace' } }],
-  });
-  await api(pa, 'access.assign', { accountId, roleId: role.id, scope: { kind: 'workspace' } });
-}
 
 /** Appel du pont qui rend le résultat brut (réussite ou refus), pour prouver un refus. */
 export async function apiRaw(page: Page, method: string, params: unknown): Promise<{ ok: boolean; code?: string; message?: string; data?: unknown }> {
@@ -206,151 +163,4 @@ export function attendreFin(proc: ChildProcess, ms = 30_000): Promise<boolean> {
       r(true);
     });
   });
-}
-
-/** Jeton d'amorçage jetable du point de synchronisation des parcours de Q (aucun secret réel). */
-export const BOOT = 'jeton-amorcage-qualite-0123456789-abcdef-jetable';
-
-/**
- * Point de synchronisation réel : construit par esbuild depuis `src/backend/sync-server/main.ts` (sources jamais
- * modifiées), lancé en processus séparé sur la boucle locale, dossier `dir`, état initial = archive de sauvegarde.
- * `archive` absente : le dossier de données contient déjà l'espace du point (redémarrage, variante N1 de L7).
- * `opts.port` : port imposé (`POS_SYNC_PORT` fixe — redémarrage à la même adresse) ; défaut 0 : port libre.
- */
-export async function startPoint(dir: string, archive?: string, opts: { port?: number } = {}): Promise<{ proc: ChildProcess; url: string; log: string[]; stop: () => Promise<void> }> {
-  const entry = join(dir, 'point.cjs');
-  await build({
-    entryPoints: [resolve('src/backend/sync-server/main.ts')],
-    outfile: entry,
-    bundle: true,
-    platform: 'node',
-    format: 'cjs',
-    target: 'node22',
-    external: ['electron'],
-    logLevel: 'error',
-  });
-  const log: string[] = [];
-  const proc = spawn(process.execPath, [entry], {
-    env: { ...process.env, POS_SYNC_TOKEN: BOOT, POS_SYNC_HOST: '127.0.0.1', POS_SYNC_PORT: String(opts.port ?? 0), POS_SYNC_DATA: join(dir, 'donnees'), ...(archive === undefined ? {} : { POS_SYNC_ARCHIVE: archive }) },
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
-  // Point non démarré (délai de 30 s, arrêt) : le processus lancé ici est arrêté et attendu avant de propager l'erreur
-  // (MC56-Q-1), sinon il survivrait au test (l'appelant n'en reçoit jamais le numéro).
-  let port: number;
-  try {
-    port = await new Promise<number>((res, rej) => {
-      const t = setTimeout(() => rej(new Error(`point non démarré : ${log.join('')}`)), 30_000);
-      proc.stdout!.on('data', (b: Buffer) => {
-        log.push(b.toString());
-        const m = /LISTENING (\d+)/.exec(log.join(''));
-        if (m) {
-          clearTimeout(t);
-          res(Number(m[1]));
-        }
-      });
-      proc.stderr!.on('data', (b: Buffer) => log.push(b.toString()));
-      proc.on('exit', (code) => {
-        clearTimeout(t);
-        rej(new Error(`point arrêté (${code}) : ${log.join('')}`));
-      });
-    });
-  } catch (e) {
-    await arreterProcessus(proc);
-    throw e;
-  }
-  return { proc, url: `http://127.0.0.1:${port}`, log, stop: () => arreterProcessus(proc) };
-}
-
-
-export interface EquipeDeuxPostes {
-  pa: Page;
-  pb: Page;
-  project: { id: string };
-  camille: { id: string };
-  lou: { id: string };
-  obs: { id: string };
-  /**
-   * Point réel de l'équipe (processus séparé, dossier propre au test). `stop()` arrête le **processus** (coupure
-   * réseau simulée par disparition du point, variante N1 de L7 — pas l'arrêt par l'écran) ; `restart()` relance un
-   * point sur le MÊME dossier de données (`POS_SYNC_DATA`) et le MÊME port (`POS_SYNC_PORT` fixe) : même adresse,
-   * état repris. Le processus relancé est arrêté à la fin du scénario comme le premier.
-   */
-  point: {
-    /** Adresse du point (inchangée après `restart`). */
-    readonly url: string;
-    /** Dossier propre au point (`donnees/` : jetons et nœuds attribués — `jetons-des-comptes.json`, relu à chaque requête). */
-    readonly dir: string;
-    stop: () => Promise<void>;
-    restart: () => Promise<void>;
-  };
-}
-
-/**
- * Espace d'équipe à deux postes et un point réel : A (Camille, administrateur) crée l'espace, le projet « Alpha »
- * (méthode simple, ou `methode` importée), les comptes Lou (« Responsable de projet » sur Alpha) et Obs
- * (« Observateur » sur Alpha), s'inscrit ; B rejoint par `sync.join` sous Lou (dossier neuf, jamais une copie). Ignore
- * le test si le coffre du poste est indisponible (sans trousseau). Ferme tout à la fin, réussite ou échec.
- */
-export async function equipeDeuxPostes(
-  opts: { methode?: { key: string; version: string; definition: unknown } },
-  corps: (e: EquipeDeuxPostes) => Promise<void>,
-): Promise<void> {
-  const sA = sandbox();
-  const sB = sandbox();
-  const pointDir = join(sA.root, '..', `${basename(sA.root)}-point`);
-  const { mkdirSync } = await import('node:fs');
-  mkdirSync(pointDir, { recursive: true });
-  let point: Awaited<ReturnType<typeof startPoint>> | null = null;
-  const A = await launchAvecCoffre(sA);
-  // Second démarrage manqué : le premier poste est fermé avant de propager l'erreur (MC36-P-5).
-  const B = await launchAvecCoffre(sB).catch(async (e: unknown) => {
-    await A.close();
-    throw e;
-  });
-  try {
-    const pa = A.page;
-    const pb = B.page;
-    await createWorkspace(pa, sA, 'Équipe Q', 'Camille');
-    if (opts.methode) await api(pa, 'methods.importDefinition', { definition: opts.methode.definition });
-    const project = await api<{ id: string }>(pa, 'projects.create', opts.methode ? { name: 'Alpha', methodKey: opts.methode.key, methodVersion: opts.methode.version } : { name: 'Alpha', methodKey: 'builtin.simple' });
-    const camille = (await api<{ currentAccount: { id: string } }>(pa, 'access.enableTeam', { confirm: true })).currentAccount;
-    const lou = await api<{ id: string }>(pa, 'access.createAccount', { name: 'Lou' });
-    const obs = await api<{ id: string }>(pa, 'access.createAccount', { name: 'Obs' });
-    const rw = await api<{ id: string }>(pa, 'access.createRole', { name: 'Responsable', fromPreset: 'responsable-projet' });
-    const ro = await api<{ id: string }>(pa, 'access.createRole', { name: 'Lecture', fromPreset: 'observateur' });
-    await api(pa, 'access.assign', { accountId: lou.id, roleId: rw.id, scope: { kind: 'project', projectId: project.id } });
-    await api(pa, 'access.assign', { accountId: obs.id, roleId: ro.id, scope: { kind: 'project', projectId: project.id } });
-    await donnerLeDroitDInviter(pa, lou.id);
-    const archive = join(pointDir, 'etat-initial.zip');
-    await archiveInitiale(pa, archive);
-    point = await startPoint(pointDir, archive);
-    await api(pa, 'sync.configure', { url: point.url, profile: 'poste' });
-    const tokA = await api<{ token: string }>(pa, 'sync.issueAccountToken', { accountId: camille.id, bootstrapToken: BOOT });
-    const stored = await apiRaw(pa, 'sync.setToken', { token: tokA.token });
-    test.skip(!stored.ok && stored.code === 'UNSUPPORTED', `coffre du poste indisponible (${stored.message}) : lancer par tests/qualite/avec-trousseau.sh`);
-    await api(pa, 'sync.register', undefined);
-    const tokLou = await api<{ token: string }>(pa, 'sync.issueAccountToken', { accountId: lou.id, bootstrapToken: BOOT });
-    await api(pb, 'sync.join', { url: point.url, profile: 'poste', token: tokLou.token, directory: join(sB.workspaces, 'Équipe Q') });
-    await choisirCompte(pb, lou.id);
-    await pb.reload();
-    await expect(pb.locator('.sidebar-ws-name')).toHaveText('Équipe Q');
-    const url = point.url;
-    const controle = {
-      url,
-      dir: pointDir,
-      stop: async () => {
-        await point?.stop();
-      },
-      // Redémarrage à la même adresse : même dossier de données (l'espace du point y est déjà, aucune archive) et
-      // port imposé (`point` réassigné : le finally arrête le processus courant, quel qu'il soit).
-      restart: async () => {
-        point = await startPoint(pointDir, undefined, { port: Number(new URL(url).port) });
-      },
-    };
-    await corps({ pa, pb, project, camille, lou, obs, point: controle });
-  } finally {
-    await A.close();
-    await B.close();
-    await point?.stop();
-  }
 }

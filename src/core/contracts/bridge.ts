@@ -16,12 +16,12 @@ export interface AppEventMap {
 export type AppEventName = keyof AppEventMap;
 
 /**
- * Options d'un appel direct, transportées **hors des paramètres** (jamais captées ni rejouées).
- * `expectedAccountId` (U-16 (a), retenu par K pour L3) : compte sous lequel l'écran a lu ses droits (`access.status`) ;
- * `null` = mode équipe sans compte choisi ; absent = aucun contrôle (mode individuel, appel antérieur).
+ * Options d'un appel direct, transportées **hors des paramètres**.
+ * `batch` (audit du 2026-12-11, DATA-01, D-314) : numéro du lot atomique rendu par `batch.begin` ; l'appel écrit dans ce
+ * lot, validé ou annulé en entier. Absent : appel ordinaire (il attend la fin d'un lot ouvert).
  */
 export interface InvokeOptions {
-  expectedAccountId?: string | null;
+  batch?: string;
 }
 
 export interface ProjectOsBridge {

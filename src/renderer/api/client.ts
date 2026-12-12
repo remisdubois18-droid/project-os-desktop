@@ -3,6 +3,7 @@ import type { ApiMethod, ApiParams, ApiResult } from '../../core/contracts/api';
 import type { AppEventMap, AppEventName, ProjectOsBridge } from '../../core/contracts/bridge';
 import type { ErrorCode, Issue } from '../../core/contracts/errors';
 import { translateValidationMessage } from './issue-text';
+import type { Atomic } from './atomic';
 
 declare global {
   interface Window {
@@ -128,6 +129,38 @@ export async function call<M extends ApiMethod>(method: M, ...args: Args<M>): Pr
   return callOnce(method, args, true);
 }
 
+export { runAtomically, type Atomic } from './atomic';
+
+/** Appel typé injecté dans un geste en plusieurs appels (`call`, ou l'appel d'un lot rendu par `withBatch`). */
+export type CallFn = <M extends ApiMethod>(method: M, ...args: Args<M>) => Promise<ApiResult<M>>;
+
+/**
+ * Geste en plusieurs appels enregistré **en entier ou pas du tout** (audit du 2026-12-11, DATA-01, D-314) : ouvre un lot
+ * (`batch.begin`), passe à `fn` un appel qui écrit dans ce lot, valide le lot si `fn` aboutit, l'annule sinon (erreur,
+ * arrêt demandé). Pendant le lot, les autres appels de l'écran attendent ; l'application fermée en plein geste ne garde
+ * rien. `fn` n'appelle que l'appel reçu, jamais `call` (qui attendrait la fin du lot).
+ */
+export async function withBatch<T>(fn: (call: CallFn) => Promise<T>, invoke: (method: string, params?: unknown, batch?: string) => Promise<unknown> = defaultBatchInvoke): Promise<T> {
+  const { id } = (await invoke('batch.begin')) as { id: string };
+  const inBatch = ((method: ApiMethod, ...args: unknown[]) => invoke(method, args[0], id)) as CallFn;
+  let result: T;
+  try {
+    result = await fn(inBatch);
+  } catch (e) {
+    try {
+      await invoke('batch.abort', { id });
+    } catch {
+      /* lot déjà annulé (délai, espace fermé) : rien n'a été gardé */
+    }
+    throw e;
+  }
+  await invoke('batch.commit', { id });
+  return result;
+}
+
+const defaultBatchInvoke = (method: string, params?: unknown, batch?: string): Promise<unknown> =>
+  callOnce(method as ApiMethod, [params] as never, true, batch);
+
 /**
  * Compte sous lequel un droit a été décidé : toujours `undefined` en V1 (sans comptes ni droits, audit du 2026-12-11,
  * D-312). Gardé pour les écrans qui passent encore par `callFor`.
@@ -139,20 +172,20 @@ export async function callFor<M extends ApiMethod>(_account: AccountPin, method:
   return callOnce(method, args, true);
 }
 
-async function callOnce<M extends ApiMethod>(method: M, args: Args<M>, mayAskLent: boolean): Promise<ApiResult<M>> {
+async function callOnce<M extends ApiMethod>(method: M, args: Args<M>, mayAskLent: boolean, batch?: string): Promise<ApiResult<M>> {
   const trigger = typeof document !== 'undefined' && document.activeElement instanceof HTMLElement ? document.activeElement : null;
-  const r = await bridge().invoke(method, args[0]);
+  const r = await bridge().invoke(method, args[0], batch === undefined ? undefined : { batch });
   if (!r.ok) {
     // Jamais pour les méthodes du coffre elles-mêmes (vault.unlock échouant ne doit pas se relancer).
     if (isVaultLocked(r.error.code, r.error.details) && vaultUnlockHandler && !method.startsWith('vault.')) {
-      if (await vaultUnlockHandler()) return callOnce(method, args, true);
+      if (await vaultUnlockHandler()) return callOnce(method, args, true, batch);
     }
     // Projet donné (F3B) : jamais pour une méthode du relais, jamais en rejeu (pas de boucle), jamais sans fenêtre installée.
     const lent = mayAskLent && lentConfirmHandler && !method.startsWith('projectfile.') ? lentRefusalOf(r.error.code, r.error.details) : null;
     if (lent) {
       if (await askLent(lent, trigger)) {
-        const confirmed = await bridge().invoke('projectfile.confirmLentWrite', { projectId: lent.projectId, token: lent.token });
-        if (confirmed.ok) return callOnce(method, args, false);
+        const confirmed = await bridge().invoke('projectfile.confirmLentWrite', { projectId: lent.projectId, token: lent.token }, batch === undefined ? undefined : { batch });
+        if (confirmed.ok) return callOnce(method, args, false, batch);
         throw new ApiError(confirmed.error.code, confirmed.error.message, confirmed.error.details);
       }
       throw new ApiError('FORBIDDEN', LENT_DECLINED_MESSAGE, { reason: 'lent_declined' });
