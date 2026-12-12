@@ -8,7 +8,6 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { SendRoute } from '../../src/core/connectors/send-choice';
-import { resetExpectedAccount } from '../../src/renderer/api/client';
 import { askPreview, attemptSend, inputKeyOf, withConsent, type SendInput } from '../../src/renderer/components/send-by-mail/consent';
 import { ExactPreview, sentNotice } from '../../src/renderer/components/send-by-mail/ExactPreview';
 import { routesNotice } from '../../src/renderer/components/send-by-mail/routes';
@@ -132,42 +131,40 @@ const calls: { method: string; params: Record<string, unknown>; expected: string
 describe('aperçu et envoi du panneau : la pièce et la réunion partent à l’aperçu comme à l’envoi', () => {
   beforeEach(() => {
     calls.length = 0;
-    resetExpectedAccount();
   });
   const what: SendInput = { kind: 'smtp', input: { id: 'm1', to: ['alice@exemple.test'], subject: 'Compte rendu — Comité de pilotage', body: 'Bonjour', meetingId: 'r1', minutes: { version: 2, format: 'docx' } } };
 
-  it('sans accord : aucun appel d’envoi ; avec accord : même réunion, même pièce, empreinte de l’aperçu, compte épinglé', async () => {
-    const key = inputKeyOf('A', what);
-    const shown = await askPreview('A', key, what);
-    expect(calls).toEqual([{ method: 'connectors.mailPreviewSend', params: what.input, expected: 'A' }]);
-    expect((await attemptSend(shown, 'A', key, what)).sent).toBeNull();
+  it('sans accord : aucun appel d’envoi ; avec accord : même réunion, même pièce, empreinte de l’aperçu (espace individuel : aucun compte épinglé)', async () => {
+    const key = inputKeyOf(undefined, what);
+    const shown = await askPreview(undefined, key, what);
+    expect(calls).toEqual([{ method: 'connectors.mailPreviewSend', params: what.input, expected: undefined }]);
+    expect((await attemptSend(shown, undefined, key, what)).sent).toBeNull();
     expect(calls).toHaveLength(1);
-    const done = await attemptSend(withConsent(shown, key, true), 'A', key, what);
+    const done = await attemptSend(withConsent(shown, key, true), undefined, key, what);
     expect(done.sent).not.toBeNull();
-    expect(calls[1]).toEqual({ method: 'connectors.mailSend', params: { ...what.input, fingerprint: 'e-piece', consent: true }, expected: 'A' });
+    expect(calls[1]).toEqual({ method: 'connectors.mailSend', params: { ...what.input, fingerprint: 'e-piece', consent: true }, expected: undefined });
   });
 
   it('la pièce est dans la clé : autre version ou autre format, l’aperçu et l’accord ne valent plus', async () => {
-    const key = inputKeyOf('A', what);
-    const agreed = withConsent(await askPreview('A', key, what), key, true);
+    const key = inputKeyOf(undefined, what);
+    const agreed = withConsent(await askPreview(undefined, key, what), key, true);
     for (const minutes of [{ version: 1, format: 'docx' as const }, { version: 2, format: 'html' as const }]) {
       const changed: SendInput = { kind: 'smtp', input: { ...what.input, minutes } };
-      const other = inputKeyOf('A', changed);
+      const other = inputKeyOf(undefined, changed);
       expect(other).not.toBe(key);
       calls.length = 0;
-      expect((await attemptSend(agreed, 'A', other, changed)).sent).toBeNull();
+      expect((await attemptSend(agreed, undefined, other, changed)).sent).toBeNull();
       expect(calls).toEqual([]);
     }
   });
 });
 
 describe('relecture des voies : avis qui comptent', () => {
-  it('compte de messagerie ou Microsoft 365 créé, réglé ou retiré, compte ou droit modifié : voies relues ; autre avis : non', () => {
+  it('compte de messagerie ou Microsoft 365 créé, réglé ou retiré : voies relues ; autre avis : non', () => {
     // Les actions de la messagerie ne portent pas le nom de la méthode (`secret_set`, `created`…) : le genre compte.
     expect(routesNotice([{ action: 'secret_set', entityKind: 'mail_account' }])).toBe(true);
     expect(routesNotice([{ action: 'created', entityKind: 'mail_account' }])).toBe(true);
     expect(routesNotice([{ action: 'connected', entityKind: 'm365_account' as never }])).toBe(true);
-    expect(routesNotice([{ action: 'access.account_selected', entityKind: 'access_account' }])).toBe(true);
     expect(routesNotice([{ action: 'updated', entityKind: 'action' as never }])).toBe(false);
     expect(routesNotice([])).toBe(false);
     // La boîte commune et le panneau de réunion emploient cette même règle.

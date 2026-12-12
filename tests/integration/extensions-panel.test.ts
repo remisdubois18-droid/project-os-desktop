@@ -312,32 +312,3 @@ describe('retraits (T7, T8, T9, T13)', () => {
     expect((await only()).description).toBeNull();
   });
 });
-
-describe('compte (ADRN8-2, T11, T12)', () => {
-  it('mode équipe : description liée au compte ; rien pour un autre compte ; instance d’un autre compte refusée ; panneau de projet seulement si le projet est lisible', async () => {
-    await install([{ permission: 'ui.panel', scope: WS }, { permission: 'data.read', scope: WS }]);
-    const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
-    render({ blocks: [{ kind: 'link', itemId: a1 }] });
-    const mine = (await show('project', p1)).panel!;
-    expect(mine.description).toEqual({ blocks: [{ kind: 'link', itemId: a1 }] });
-    const bob = await app.call('access.createAccount', { name: 'Bob' });
-    const role = await app.call('access.createRole', {
-      name: 'Lecteur P2',
-      permissions: [
-        { grant: { kind: 'capability', method: 'projects.get' }, scope: { kind: 'project', projectId: p2 } },
-        { grant: { kind: 'capability', method: 'extensions.panels' }, scope: WS },
-        { grant: { kind: 'capability', method: 'extensions.panelAction' }, scope: WS },
-      ],
-    });
-    await app.call('access.assign', { accountId: bob.id, roleId: role.id, scope: WS });
-    await app.call('access.selectAccount', { accountId: bob.id });
-    // Projet illisible pour Bob : aucun panneau, aucune action.
-    expect(await panels('project', p1)).toEqual([]);
-    await expect(app.call('extensions.panelAction', { id: ID, placement: 'project', projectId: p1, instanceId: mine.instanceId, action: 'x' })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    // Projet lisible : panneau vide pour Bob (rien de ce qu'a produit le propriétaire).
-    expect((await only('project', p2)).description).toBeNull();
-    // Retour au propriétaire : ce qu'il avait produit a été retiré au changement de compte.
-    await app.call('access.selectAccount', { accountId: owner.id });
-    expect((await only('project', p1)).description).toBeNull();
-  });
-});

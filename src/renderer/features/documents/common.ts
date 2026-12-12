@@ -26,28 +26,6 @@ export const withoutTemplateExtension = (name: string) => {
 export const CONTENT_REVIEW_WARNING =
   'Retirer les métadonnées ne rend pas le modèle anonyme : son contenu visible (texte, noms, logos, images) est copié tel quel. Relisez-le avant de le partager ou de le verser dans la bibliothèque générique.';
 
-/**
- * Formats à macros (D-SD-6 A) : une version reçue d'un autre membre est ouverte après un avertissement, la première fois sur
- * ce poste (Project OS n'exécute jamais les macros ; l'éditeur du poste le peut). Mécanisme commun aux documents
- * (`DocumentView`) et aux versions de modèles (`TemplateView`) : l'accord est gardé par version, sur ce poste seulement.
- */
-export const MACRO_FILE = /\.(docm|xlsm|pptm|dotm|xltm|potm)$/i;
-const macroAckKey = (versionId: string) => `projectos.documents.macros-ok.${versionId}`;
-export const macroAcknowledged = (versionId: string): boolean => {
-  try {
-    return globalThis.localStorage.getItem(macroAckKey(versionId)) === '1';
-  } catch {
-    return false;
-  }
-};
-export const acknowledgeMacros = (versionId: string): void => {
-  try {
-    globalThis.localStorage.setItem(macroAckKey(versionId), '1');
-  } catch {
-    /* mémoire du poste indisponible : l'avertissement sera redonné */
-  }
-};
-
 export const SOURCE_LABELS: Record<VersionSource, string> = {
   generated: 'Générée depuis le modèle',
   external: 'Modifiée hors application',

@@ -7,8 +7,8 @@
  * - en clair : même document `project-os/export` v1 que l'export chiffré déchiffré (hors date d'export et
  *   ligne de journal de l'export précédent), sur plusieurs blocs d'écriture, aucun en-tête POSENC, fichier créé
  *   en 0600 sous Linux (un remplacement garde les droits du fichier remplacé) ; journal sans le chemin ;
- * - Observateur refusé en équipe ; extension d'un fichier chiffré refusée pour un export en clair ;
- * - anonymisation des autres comptes aussi en clair ; journal `data.exported` avec `encrypted` dans les deux cas ;
+ * - extension d'un fichier chiffré refusée pour un export en clair ; journal `data.exported` avec `encrypted` dans les
+ *   deux cas ;
  * - remplacement seulement confirmé (R-41) ; annulation : ni fichier ni temporaire.
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs';
@@ -87,42 +87,6 @@ describe('export au choix (SAV-1, REV-DE-2)', () => {
     const plainEvent = exported.find((e) => (e.data as { encrypted?: unknown }).encrypted === false)!;
     expect(plainEvent.data).toMatchObject({ fileName: 'export.json' });
     expect(JSON.stringify(plainEvent.data)).not.toContain(sorties);
-  });
-
-  it('en clair anonymisé : les autres comptes sont remplacés par des pseudonymes', async () => {
-    const { app, sorties } = await populate();
-    const status = await app.call('access.enableTeam', { confirm: true });
-    const bernard = await app.call('access.createAccount', { name: 'Bernadette' });
-    const admin = (await app.call('access.roles')).find((r) => r.fromPreset === 'administrateur')!;
-    await app.call('access.assign', { accountId: bernard.id, roleId: admin.id, scope: { kind: 'workspace' } });
-    await app.call('access.selectAccount', { accountId: bernard.id });
-    const p = (await app.call('projects.list'))[0]!;
-    await app.call('items.create', { projectId: p.id, typeKey: 'action', title: 'Écrite par elle' });
-    await app.call('access.selectAccount', { accountId: status.currentAccount!.id });
-    const dest = join(sorties, 'anonyme.json');
-    const r = await app.call('backup.exportData', { destination: dest, plain: true, privacy: { anonymizeOthers: true } });
-    expect(r).toMatchObject({ encrypted: false, anonymized: true });
-    const doc = JSON.parse(readFileSync(dest, 'utf8'));
-    expect(doc.anonymized).toBe(true);
-    // Portée garantie par EC-61 bis : comptes, auteurs et sections structurées (pas un texte libre quelconque).
-    const accounts = (doc.tables as { name: string; rows: { id: string; name: string }[] }[]).find((t) => t.name === 'access_accounts')!;
-    expect(accounts.rows.map((a) => a.name)).not.toContain('Bernadette');
-    expect(accounts.rows.map((a) => a.id)).not.toContain(bernard.id);
-    const item = (doc.items as { title: string; createdBy: string }[]).find((i) => i.title === 'Écrite par elle')!;
-    expect(item.createdBy).toMatch(/^Personne \d+$/);
-  });
-
-  it('en équipe, un Observateur ne peut exporter ni en clair ni chiffré : rien écrit', async () => {
-    const { app, sorties } = await populate();
-    const status = await app.call('access.enableTeam', { confirm: true });
-    const olga = await app.call('access.createAccount', { name: 'Olga' });
-    const observer = await app.call('access.createRole', { name: 'Observateur', fromPreset: 'observateur' });
-    await app.call('access.assign', { accountId: olga.id, roleId: observer.id, scope: { kind: 'workspace' } });
-    await app.call('access.selectAccount', { accountId: olga.id });
-    await expect(app.call('backup.exportData', { destination: join(sorties, 'o.json'), plain: true })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    await expect(app.call('backup.exportData', { destination: join(sorties, 'o.posexport'), password: PW })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    expect(readdirSync(sorties)).toEqual([]);
-    await app.call('access.selectAccount', { accountId: status.currentAccount!.id });
   });
 
   it('un export en clair ne porte jamais l’extension d’un fichier chiffré', async () => {

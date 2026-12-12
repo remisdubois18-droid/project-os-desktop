@@ -70,7 +70,6 @@ async function world(opts: { etapes?: boolean } = {}) {
 type W = Awaited<ReturnType<typeof world>>;
 
 const db = (w: W) => w.app.requireSession().db;
-const denials = (w: W) => db(w).get<{ n: number }>(`SELECT COUNT(*) AS n FROM events WHERE action = 'access.denied'`)!.n;
 
 /** « Diffuser… » en PDF, tel que l'écran l'enchaîne (étapes communes `diffuse-steps`) : export, rangement, rattachement. */
 async function diffusePdf(w: W, name: string) {
@@ -182,48 +181,5 @@ describe('mandat-l3-5c — l’« Avancement global » du Portefeuille ne baisse
     await w.app.call('report.remove', { id: w.point.id });
     expect(docsOf(await overview(w), w.p.id)).toMatchObject({ done: 1, counted: 3 });
     expect((await dashboard(w)).docs).toMatchObject({ done: 1, total: 3 });
-  }, 120_000);
-
-  it('accès limité : un lecteur partiel n’a d’exclusion que parmi les éléments qu’il lit ; aucun refus inscrit', async () => {
-    const w = await world();
-    const stored = await diffusePdf(w, 'e.pdf');
-    const camille = (await w.app.call('access.enableTeam', { confirm: true, accountName: 'Camille' })).currentAccount!;
-    const scope = { kind: 'project', projectId: w.p.id } as const;
-    const base: AccessPermission[] = [
-      { grant: { kind: 'group', group: 'portfolio', nature: 'read' }, scope: { kind: 'workspace' } },
-      { grant: { kind: 'group', group: 'projects', nature: 'read' }, scope },
-      { grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'type', typeKey: 'action', projectId: w.p.id } },
-    ];
-    const as = async (name: string, perms: AccessPermission[]) => {
-      const acc = await w.app.call('access.createAccount', { name });
-      const role = await w.app.call('access.createRole', { name: `Rôle ${name}`, permissions: perms });
-      await w.app.call('access.assign', { accountId: acc.id, roleId: role.id, scope: { kind: 'workspace' } });
-      await w.app.call('access.selectAccount', { accountId: acc.id });
-      const n = denials(w);
-      const o = await overview(w);
-      expect(denials(w)).toBe(n);
-      await w.app.call('access.selectAccount', { accountId: camille.id });
-      return o;
-    };
-    // Bob lit les actions seulement : aucun document, aucune exclusion à faire.
-    const bob = await as('Bob', base);
-    expect(docsOf(bob, w.p.id)).toBeUndefined();
-    expect(rowOf(bob, w.p.id).progress).toMatchObject({ applicable: true, value: { done: 1, counted: 2 } });
-    // Marie lit les actions et le seul plan : l'édition, qu'elle ne lit pas, n'est ni comptée ni dite.
-    const marie = await as('Marie Martin', [...base, { grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'object', objectId: w.plan.item.id } }]);
-    expect(docsOf(marie, w.p.id)).toMatchObject({ done: 1, counted: 1 });
-    expect(JSON.stringify(marie)).not.toContain(stored.documentId);
-    // Véra lit aussi l'édition : elle est retirée de son compte comme de celui de Claire.
-    const vera = await as('Véra', [...base, ...[w.plan.item.id, stored.documentId].map((objectId): AccessPermission => ({ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'object', objectId } }))]);
-    expect(docsOf(vera, w.p.id)).toMatchObject({ done: 1, counted: 1 });
-    // Relecture (constat 1) — Zoé lit le portefeuille et tous les documents, mais pas les points du projet (groupe « Projets ») : rien
-    // n'est retiré, comme à son tableau de bord (`report.list` non accordé), et elle n'apprend rien des points ; aucun refus inscrit.
-    const zoe = await as('Zoé', [
-      { grant: { kind: 'group', group: 'portfolio', nature: 'read' }, scope: { kind: 'workspace' } },
-      { grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'type', typeKey: 'document', projectId: w.p.id } },
-    ]);
-    expect(docsOf(zoe, w.p.id)).toMatchObject({ done: 1, counted: 3 });
-    // Camille (tout le projet) : l'édition est retirée.
-    expect(docsOf(await overview(w), w.p.id)).toMatchObject({ done: 1, counted: 2 });
   }, 120_000);
 });

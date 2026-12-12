@@ -88,25 +88,4 @@ describe('trace d’une dépendance dans l’historique du projet amont (EC-14)'
     expect(history().list({ projectId: amont, includeIncomingLinks: true, entityId: link.id })).toHaveLength(1);
     expect(history().list({ includeIncomingLinks: true })).toEqual(history().list({}));
   });
-
-  it('par l’API ; en équipe, une dépendance venue d’un projet non lisible reste masquée', async () => {
-    const a = await app.call('items.create', { projectId: amont, typeKey: 'action', title: 'Serveurs' });
-    const b = await app.call('items.create', { projectId: aval, typeKey: 'action', title: 'Bascule confidentielle' });
-    const link = await app.call('links.create', { projectId: aval, fromId: b.id, toId: a.id, kind: 'depends_on' });
-    const viaApi = await app.call('history.list', { projectId: amont, includeIncomingLinks: true });
-    expect(viaApi.filter((e) => e.entityKind === 'link').map((e) => e.entityId)).toEqual([link.id]);
-
-    const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
-    const reader = await app.call('access.createAccount', { name: 'Lou' });
-    const read: AccessPermission[] = [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'workspace' } }];
-    const role = await app.call('access.createRole', { name: 'Lecture', permissions: read });
-    await app.call('access.assign', { accountId: reader.id, roleId: role.id, scope: { kind: 'project', projectId: amont } });
-    // Le propriétaire voit la dépendance entrante ; Lou (lecture du seul projet amont) ne la voit pas.
-    expect((await app.call('history.list', { projectId: amont, includeIncomingLinks: true })).some((e) => e.entityId === link.id)).toBe(true);
-    await app.call('access.selectAccount', { accountId: reader.id });
-    const seen = await app.call('history.list', { projectId: amont, includeIncomingLinks: true });
-    expect(seen.some((e) => e.entityKind === 'item' && e.entityId === a.id)).toBe(true);
-    expect(seen.some((e) => e.entityKind === 'link')).toBe(false);
-    void owner;
-  });
 });

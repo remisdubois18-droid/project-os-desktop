@@ -115,9 +115,7 @@ export const LIBELLES_AUTRES_BARRES: readonly { libelle: string; fichier: string
   ...['Indicateurs', 'Charge partagée', 'Feuille de route', 'Priorités'].map((libelle) => ({ libelle, fichier: 'src/renderer/features/portfolio/PortfolioPage.tsx', barre: 'Portefeuille' })),
   ...['Registre et carte', 'Matrice RACI', 'Plan de communication'].map((libelle) => ({ libelle, fichier: 'src/renderer/features/stakeholders/StakeholdersTab.tsx', barre: 'Sous-onglets de « Parties prenantes »' })),
   ...['Préparation', 'Tenue', 'Compte rendu'].map((libelle) => ({ libelle, fichier: 'src/renderer/features/meetings/MeetingView.tsx', barre: 'Réunion' })),
-  ...['Mes permissions', 'Comptes', 'Rôles', 'Attributions', 'Aperçu des permissions'].map((libelle) => ({ libelle, fichier: 'src/renderer/features/access/MembersPage.tsx', barre: 'Comptes et droits' })),
   ...['Pour commencer', 'Les fonctions principales', 'Comprendre les champs', 'État de vérification'].map((libelle) => ({ libelle, fichier: 'src/renderer/features/help/HelpPage.tsx', barre: 'Aide' })),
-  ...['Faire de cet espace un espace d’équipe', 'Rejoindre une équipe'].map((libelle) => ({ libelle, fichier: 'src/renderer/features/team-setup/TeamSetupPage.tsx', barre: 'Espace d’équipe' })),
 ];
 
 const AUTRES_BARRES: ReadonlySet<string> = new Set(LIBELLES_AUTRES_BARRES.map((e) => e.libelle));

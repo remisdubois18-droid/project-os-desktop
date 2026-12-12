@@ -11,7 +11,6 @@ import { parseDescriptor } from '../../src/core/connectors/descriptor';
 import { REDMINE_DESCRIPTOR } from '../../src/core/connectors/descriptors/redmine';
 import { PROVIDED_DESCRIPTORS } from '../../src/core/connectors/descriptors/index';
 import { availableDescriptors } from '../../src/backend/modules/connectors/descriptor-source';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import { sourceCreateRequest, type SourceCreateInput } from '../../src/renderer/features/connectors/sources/source-choice';
 import { REDMINE_API_KEY, REDMINE_DONE, redmineIssues, startSimulatedRedmine, type SimulatedRedmine } from '../helpers/simulated/rest-profiles/redmine';
 import { useGuardEnvironment } from './connectors-usage-guard-commun';
@@ -132,36 +131,4 @@ describe('clé absente, refusée, API non activée : message clair, rien n’est
     expect(JSON.stringify(t)).toContain('accès refusé par l’outil (403). Vérifiez le jeton');
     expect(JSON.stringify(t)).not.toContain(REDMINE_API_KEY);
   });
-});
-
-describe('garde « compte partiel » (CONN-S2a) sur ce descripteur', () => {
-  const WS = { kind: 'workspace' } as const;
-  const cap = (method: string, rule?: AccessPermission['rule']): AccessPermission => ({ grant: { kind: 'capability', method }, scope: WS, ...(rule ? { rule } : {}) });
-
-  it('un compte qui ne voit pas tous les objets ne crée rien ; un compte complet crée', async () => {
-    redmine.issues.push(...redmineIssues(1));
-    const id = await createSource();
-    const first = await analyse(id);
-    await g.app.call('connectors.apply', { id, fingerprint: first.fingerprint, confirmDecisionsTaken: true });
-    await g.app.call('items.create', { projectId: g.projectId, typeKey: 'action', title: 'Cachée' });
-    const owner = (await g.app.call('access.enableTeam', { confirm: true })).currentAccount!;
-    const coline = await g.app.call('access.createAccount', { name: 'Coline' });
-    const partial = await g.app.call('access.createRole', {
-      name: 'Partiel',
-      permissions: [{ grant: { kind: 'group', group: 'connectors' }, scope: WS }, cap('items.get', { op: 'eq', field: 'title', value: 'Demande 1' }), cap('items.list'), cap('items.create'), cap('items.update'), cap('items.transition')],
-    });
-    await g.app.call('access.assign', { accountId: coline.id, roleId: partial.id, scope: WS });
-    redmine.issues.push(...redmineIssues(1, 2));
-    await g.app.call('access.selectAccount', { accountId: coline.id });
-    const a = await analyse(id);
-    const created = a.rows.find((r) => r.title === 'Demande 2')!;
-    expect(created.status).toBe('error');
-    expect(created.errors.join(' ')).toContain('ne voit pas tous les objets');
-    await g.app.call('connectors.apply', { id, fingerprint: a.fingerprint, confirmDecisionsTaken: true });
-    await g.app.call('access.selectAccount', { accountId: owner.id });
-    expect((await items()).map((i) => i.title).sort()).toEqual(['Cachée', 'Demande 1']);
-    // Propriétaire (voit tout) : la création est permise.
-    const b = await analyse(id);
-    expect(b.rows.find((r) => r.title === 'Demande 2')).toMatchObject({ status: 'create' });
-  }, 60_000);
 });

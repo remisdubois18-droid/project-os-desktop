@@ -442,7 +442,6 @@ describe('déclarations C5 et K-14 de tous les modules (garde-fou statique)', ()
       'fautif : méthode de partage rangée deux fois',
       'fautif : méthode « recordingShares.inconnue » absente du contrat d\'API',
       'fautif : méthode « recordingShares.stop » non captée',
-      'fautif : « recordingShares.publish » sans paramètre shareId',
       'fautif : méthode de file « recordingShares.retire » hors de methods',
       'fautif : colonne de texte « meeting_title » dans « parts »',
       'fautif : colonne de texte « transcript_text » dans « parts »',

@@ -3,6 +3,7 @@
  * `boardContentFromSource`, `planBoardCopy`, `runBoardCopy`) sur l'API réelle. Le tableau d'origine est identique avant et après ; la copie est un
  * projet neuf (identifiant neuf, créateur = la personne, aucun code) ; ni commentaires, ni marque « Terminé », ni archive, ni historique.
  * Aucun jour courant, aucun total du produit figé.
+ * (Les essais du mode équipe — comptes, rôles, droits, postes, point — ont été retirés avec le mode équipe, D-313.)
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import { PosError } from '../../src/core/contracts/errors';
@@ -210,40 +211,5 @@ describe('T9b : arrêt, échec, droits', () => {
     expect(rows(after).length).toBe(rows(before).length + 1);
     expect(rows(before).every((r) => same(r.projectId))).toBe(true);
     expect(rows(after).some((r) => r.projectId === result.project!.id)).toBe(true);
-  });
-});
-
-describe('T9b : compte à lecture partielle (leçon 1)', () => {
-  it('après une copie faite par le propriétaire, le compte limité ne voit ni la copie, ni son nom, ni un nombre de plus dans la liste ou les cartes qu’il lit ; le Journal de l’origine n’a aucune ligne de plus (`snapshot` ci-dessus)', async () => {
-    const { app, project, cards } = await make();
-    const camille = (await app.call('access.enableTeam', { confirm: true, accountName: 'Camille' })).currentAccount!;
-    const lou = await app.call('access.createAccount', { name: 'Lou' });
-    const role = await app.call('access.createRole', {
-      name: 'Mes cartes',
-      permissions: [
-        { grant: { kind: 'group', group: 'projects', nature: 'read' }, scope: { kind: 'workspace' } },
-        { grant: { kind: 'capability', method: 'items.list' }, scope: { kind: 'workspace' } },
-        { grant: { kind: 'capability', method: 'items.get' }, scope: { kind: 'workspace' } },
-      ],
-    });
-    await app.call('access.assign', { accountId: lou.id, roleId: role.id, scope: { kind: 'project', projectId: project.id } });
-    const read = async () => ({
-      items: JSON.stringify(await app.call('items.list', { projectId: project.id })),
-      list: JSON.stringify(await app.call('projects.list', {})),
-    });
-    await app.call('access.selectAccount', { accountId: lou.id });
-    const before = await read();
-    await app.call('access.selectAccount', { accountId: camille.id });
-    const { result } = await copyLikeTheScreen(app, project.id, { withCards: true, name: 'Copie confidentielle' });
-    expect(result.complete).toBe(true);
-    await app.call('access.selectAccount', { accountId: lou.id });
-    const after = await read();
-    expect(after.items).toBe(before.items);
-    for (const text of Object.values(after)) {
-      expect(text).not.toContain(result.project!.id);
-      expect(text).not.toContain('Copie confidentielle');
-    }
-    expect(after.list).toBe(before.list);
-    expect(cards.b1.id).toBeTruthy();
   });
 });

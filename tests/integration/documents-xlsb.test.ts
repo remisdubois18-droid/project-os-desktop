@@ -213,54 +213,10 @@ describe('XLSB real backend API and atomic publication', () => {
     expect(readFileSync(outside, 'utf8')).toBe('unchanged');
     expect(readFileSync(inside, 'utf8')).toBe('inside');
   });
-  it('checks object read permission: reader may export, account without rights cannot', async () => {
-    const document = await importDocument(), p = params(document.item.id);
-    const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
-    const reader = await app.call('access.createAccount', { name: 'Lecture XLSB' });
-    const role = await app.call('access.createRole', { name: 'Lecture seule XLSB', permissions: [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'workspace' } }] });
-    await app.call('access.assign', { accountId: reader.id, roleId: role.id, scope: { kind: 'workspace' } });
-    const denied = await app.call('access.createAccount', { name: 'Sans droits XLSB' });
-    await app.call('access.selectAccount', { accountId: reader.id });
-    await expect(app.call('documents.exportOfficeFile', p)).resolves.toMatchObject({ version: 1 });
-    await app.call('access.selectAccount', { accountId: owner.id });
-    await app.call('access.selectAccount', { accountId: denied.id });
-    const count = vi.mocked(xlsb.exportXlsbValues).mock.calls.length;
-    await expect(app.call('documents.exportOfficeFile', params(document.item.id, 'denied.xlsb'))).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    expect(vi.mocked(xlsb.exportXlsbValues).mock.calls).toHaveLength(count);
-    expect(existsSync(join(env.root, 'denied.xlsb'))).toBe(false);
-  });
-  it('rechecks permissions after conversion even if the same actor is selected again', async () => {
-    const document = await importDocument();
-    const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
-    const reader = await app.call('access.createAccount', { name: 'Lecture révoquée' });
-    const role = await app.call('access.createRole', { name: 'Lecture temporaire', permissions: [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'workspace' } }] });
-    const assignment = await app.call('access.assign', { accountId: reader.id, roleId: role.id, scope: { kind: 'workspace' } });
-    await app.call('access.selectAccount', { accountId: reader.id });
-    const result = await heldExport(document.item.id, async () => {
-      await app.call('access.selectAccount', { accountId: owner.id });
-      await app.call('access.unassign', { id: assignment.id });
-      await app.call('access.selectAccount', { accountId: reader.id });
-    });
-    expect(result.result).toMatchObject({ error: { code: 'FORBIDDEN' } }); expect(existsSync(result.path)).toBe(false);
-  });
-  it('refuses actor changes after conversion', async () => {
-    const document = await importDocument(); await app.call('access.enableTeam', { confirm: true });
-    const other = await app.call('access.createAccount', { name: 'Autre compte' });
-    const result = await heldExport(document.item.id, async () => { await app.call('access.selectAccount', { accountId: other.id }); });
-    expect(result.result).toMatchObject({ error: { code: 'FORBIDDEN' } }); expect(existsSync(result.path)).toBe(false);
-  });
   it('refuses a closed workspace after conversion', async () => {
     const document = await importDocument();
     const result = await heldExport(document.item.id, async () => { await app.call('workspace.close', {}); });
     expect(result.result).toMatchObject({ error: { code: 'FORBIDDEN' } }); expect(existsSync(result.path)).toBe(false);
-  });
-  it('rechecks the actor before returning a failed conversion diagnostic', async () => {
-    const document = await importDocument(xlsbFixture({ sheets: 1, sheet: simpleSheet('<c r="A1"><f>1+1</f><v>2</v></c>') }));
-    await app.call('access.enableTeam', { confirm: true });
-    const other = await app.call('access.createAccount', { name: 'Sans accès au diagnostic' });
-    const result = await heldExport(document.item.id, async () => { await app.call('access.selectAccount', { accountId: other.id }); });
-    expect(result.result).toMatchObject({ error: { code: 'FORBIDDEN' } });
-    expect(result.result).not.toHaveProperty('value'); expect(existsSync(result.path)).toBe(false);
   });
   it('refuses changed source bytes and preserves the destination', async () => {
     const document = await importDocument(), destination = join(env.root, 'existing.xlsb'); writeFileSync(destination, 'keep');

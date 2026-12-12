@@ -34,7 +34,6 @@ import { CORPUS_DIR } from '../fixtures/formats/corpus';
 import { writeFakeConverter } from '../fixtures/formats/fake-converter';
 import { redirectTmp } from '../fixtures/formats/private-tmp';
 import { testEnv, type TestEnv } from '../helpers/backend';
-import { banc, montage, nettoyer, rows } from './doc-versions-montage';
 
 const hook = vi.hoisted(() => ({
   /** Chemins surveillés (le chemin choisi, parfois le fichier visé) : leurs ouvertures en lecture sont comptées. */
@@ -156,10 +155,11 @@ const mk = (dir: string): string => {
   mkdirSync(dir, { recursive: true });
   return dir;
 };
+const rows = <T,>(x: BackendApp, sql: string, ...params: unknown[]): T[] => x.requireSession().db.all<T>(sql, ...params);
 const versionRows = (): { template_id: string; version: number; status: string; relative_path: string; sha256: string }[] =>
   rows(app, 'SELECT template_id, version, status, relative_path, sha256 FROM document_template_versions ORDER BY rowid');
 const versionShas = (): string[] => versionRows().map((r) => r.sha256);
-const count = (table: 'events' | 'sync_ops'): number => rows<{ n: number }>(app, `SELECT COUNT(*) AS n FROM ${table}`)[0]!.n;
+const count = (table: 'events'): number => rows<{ n: number }>(app, `SELECT COUNT(*) AS n FROM ${table}`)[0]!.n;
 const inspect = (sourcePath: string): Promise<Inspection> => app.call('documents.inspectFile', { sourcePath });
 const lastVersion = (t: TemplateDetail) => t.versions[t.versions.length - 1]!;
 const depotDocuments = (): string => mk(join(workspace, 'files', 'documents', 'depot'));
@@ -200,9 +200,9 @@ const leftovers = (): string[] => readdirSync(privateTmp).filter((name) => name.
 /** Copies privées créées depuis `arm` (ouvertures en création exclusive sous un dossier `project-os-import-document-…`). */
 const privateCopies = (): string[] => hook.exclusive.filter((path) => path.startsWith(join(privateTmp, PRIVATE_COPY)));
 
-interface Avant { templates: string; versions: string; events: number; ops: number }
-const snapshot = async (): Promise<Avant> => ({ templates: JSON.stringify(await app.call('documents.listTemplates', {})), versions: JSON.stringify(versionRows()), events: count('events'), ops: count('sync_ops') });
-/** Rien n'est entré : modèles et versions inchangés, aucune opération, aucune version à l'empreinte du fichier visé, aucun reste. */
+interface Avant { templates: string; versions: string; events: number }
+const snapshot = async (): Promise<Avant> => ({ templates: JSON.stringify(await app.call('documents.listTemplates', {})), versions: JSON.stringify(versionRows()), events: count('events') });
+/** Rien n'est entré : modèles et versions inchangés, aucun événement, aucune version à l'empreinte du fichier visé, aucun reste. */
 async function nothingKept(avant: Avant, secret?: string): Promise<void> {
   expect(await snapshot()).toEqual(avant);
   if (secret) expect(versionShas()).not.toContain(fileSha(secret));
@@ -655,42 +655,4 @@ describe('G1. Windows simulé (NO_FOLLOW_OPEN.flag = 0 et COPY_PLACE.platform = 
   it.skipIf(linkRefusal !== null)(`A1. .doc lié sous le « Dossier des documents » : importTemplate et importTemplateVersion refusés (CONFLICT), convertisseur jamais lancé${IGNORE}`, a1);
   it.skipIf(linkRefusal !== null)(`A2. .xls sous un dossier lié vers l’extérieur : refus (CONFLICT), convertisseur jamais lancé${IGNORE}`, a2);
   it.skipIf(linkRefusal !== null)(`I1. inspection d’un .docx lié sous le « Dossier des documents » : refus (CONFLICT), rien du fichier visé n’est rendu${IGNORE}`, i1);
-});
-
-/* -------------------------------------------------------------------- H. Le point d'abord */
-
-describe('H. nouvelle version d’un modèle dans un espace partagé : la connexion au point est exigée avant toute lecture de la source', () => {
-  afterEach(async () => {
-    resetHooks();
-    await nettoyer();
-  });
-
-  it('point injoignable, .doc sain sous la racine : refus du point (CONFLICT), chemin choisi jamais ouvert, aucune copie privée, convertisseur jamais lancé', async () => {
-    const { a, templateId, dirA } = await montage();
-    useConverter(banc.env.root);
-    privateTmp = mk(join(banc.env.root, 'tmp-systeme'));
-    restoreTmp = redirectTmp(privateTmp);
-    const versions = (): number => rows<{ n: number }>(a, 'SELECT COUNT(*) AS n FROM document_template_versions WHERE template_id = ?', templateId)[0]!.n;
-    const file = withWord(join(mk(join(dirA, 'files', 'documents', 'depot')), 'note-v2.doc'), 'motsain');
-    // Témoin, point joignable : le même geste aboutit, par la copie contrôlée (une ouverture du chemin choisi, une copie privée).
-    arm(file);
-    await a.call('documents.importTemplateVersion', { templateId, sourcePath: file });
-    expect(hook.opens).toBe(1);
-    expect(privateCopies()).toHaveLength(1);
-    expect(versions()).toBe(2);
-    // Le point disparaît (poste hors ligne), même montage que `doc-modeles-deux-postes` (D-SD-15 B).
-    banc.server!.closeAllConnections?.();
-    await new Promise<void>((r) => banc.server!.close(() => r()));
-    banc.server = null;
-    const spawned = vi.spyOn(converterProcess, 'spawn');
-    arm(file);
-    const e = await rejected(a.call('documents.importTemplateVersion', { templateId, sourcePath: file }));
-    expect(e).toMatchObject({ code: 'CONFLICT', message: expect.stringMatching(/connect.*point/i) });
-    expect(hook.opens).toBe(0);
-    expect(privateCopies()).toEqual([]);
-    expect(hook.converted).toEqual([]);
-    expect(spawned).not.toHaveBeenCalled();
-    expect(versions()).toBe(2);
-    expect(leftovers()).toEqual([]);
-  }, 120_000);
 });

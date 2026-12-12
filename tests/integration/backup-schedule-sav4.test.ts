@@ -4,13 +4,12 @@
  * de P8b (`backup-schedule-run.test.ts`) ne couvraient pas. Backend réel, horloge injectée ; un passage programmé est
  * retenu par une barrière posée devant `createArchive` (aucune attente réelle, aucune course de minutage).
  */
-import { mkdirSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { VaultManager } from '../../src/backend/app/vault';
-import { stopAllLocalPoints } from '../../src/backend/modules/hosting';
 import { runScheduleTick } from '../../src/backend/modules/backup/schedule';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { motsInterdits } from '../e2e/helpers/w4-3-mots';
@@ -78,7 +77,6 @@ afterEach(() => {
   gate.armed = false;
   gate.inspectArmed = false;
   gate.release();
-  stopAllLocalPoints();
   vi.unstubAllEnvs();
   env?.cleanup();
 });
@@ -157,13 +155,8 @@ describe('échecs et lignes de journal (SAV-4, § 4.A 12 et 13)', () => {
 });
 
 describe('une opération longue à la fois (SAV-4, § 4.A 6)', () => {
-  it('pendant un passage : une sauvegarde manuelle et `hosting.createLocal` reçoivent un refus qui nomme la sauvegarde programmée', async () => {
+  it('pendant un passage : une sauvegarde manuelle et un export reçoivent un refus qui nomme la sauvegarde programmée', async () => {
     const c = await setup();
-    await c.app.call('access.enableTeam', { confirm: true });
-    // Entrée du point présente (fichier quelconque) : le refus vient avant tout lancement du point.
-    const entry = join(env.root, 'point.js');
-    writeFileSync(entry, '');
-    vi.stubEnv('POS_POINT_ENTRY', entry);
     await set(c);
     gate.arm();
     const running = c.app.call('backup.scheduleRunNow');
@@ -172,7 +165,6 @@ describe('une opération longue à la fois (SAV-4, § 4.A 6)', () => {
     expect(await c.app.call('backup.progress')).toMatchObject({ operation: 'create', phase: 'Copie et compression', scheduled: true });
     const said = /sauvegarde programmée est en cours \(\d+ %\).*annulez-la depuis « Sauvegarde et restauration » ou attendez sa fin/i;
     await expect(c.app.call('backup.create', { destination: join(c.dest, 'Manuelle.posbackup'), password: PW })).rejects.toMatchObject({ code: 'CONFLICT', message: expect.stringMatching(said) });
-    await expect(c.app.call('hosting.createLocal', { directory: join(env.root, 'point-local') })).rejects.toMatchObject({ code: 'CONFLICT', message: expect.stringMatching(said) });
     const refus = await c.app.call('backup.exportData', { destination: join(env.root, 'export.posexport'), password: PW } as never).catch((e: Error) => e);
     expect(refus).toMatchObject({ code: 'CONFLICT', message: expect.stringMatching(said) });
     expect(motsInterdits((refus as Error).message)).toEqual([]);
@@ -218,29 +210,6 @@ describe('annulation d’une sauvegarde programmée (SAV-4, § 4.A 6)', () => {
     expect(programmed(c.dest)).toHaveLength(1);
   });
 
-  it('compte sans droit de sauvegarder : annulation d’une programmée refusée, le passage continue ; l’administrateur l’annule', async () => {
-    const c = await setup();
-    const owner = (await c.app.call('access.enableTeam', { confirm: true })).currentAccount!;
-    await set(c);
-    const bob = await c.app.call('access.createAccount', { name: 'Bob' });
-    const role = await c.app.call('access.createRole', { name: 'Observateur', fromPreset: 'observateur' });
-    await c.app.call('access.assign', { accountId: bob.id, roleId: role.id, scope: { kind: 'workspace' } });
-    gate.arm();
-    const running = c.app.call('backup.scheduleRunNow');
-    running.catch(() => {});
-    await gate.entered;
-    await c.app.call('access.selectAccount', { accountId: bob.id });
-    const refus = await c.app.call('backup.cancel').catch((e: Error) => e);
-    expect(refus).toMatchObject({ code: 'FORBIDDEN', message: expect.stringMatching(/sauvegarde programmée/) });
-    expect(motsInterdits((refus as Error).message)).toEqual([]);
-    // Le passage reste signalé « programmé » (§ 4.A 6), même pour le compte qui ne peut pas l'annuler.
-    expect(await c.app.call('backup.progress')).toMatchObject({ cancelling: false, scheduled: true });
-    await c.app.call('access.selectAccount', { accountId: owner.id });
-    expect(await c.app.call('backup.cancel')).toEqual({ cancelled: true });
-    await running;
-    expect(programmed(c.dest)).toEqual([]);
-  });
-
   it('opération lancée par la personne (non programmée) : annulation toujours permise', async () => {
     const c = await setup();
     await set(c);
@@ -270,42 +239,9 @@ describe('annulation d’une sauvegarde programmée (SAV-4, § 4.A 6)', () => {
     expect(await c.app.call('backup.progress')).toBeNull();
   });
 
-  it('en équipe, un Observateur annule sa propre vérification (opération non programmée) sans le droit de sauvegarder', async () => {
-    const c = await setup();
-    await c.app.call('access.enableTeam', { confirm: true });
-    await set(c);
-    await c.app.call('backup.scheduleRunNow');
-    const archive = join(c.dest, programmed(c.dest)[0]!);
-    const eve = await c.app.call('access.createAccount', { name: 'Ève' });
-    const role = await c.app.call('access.createRole', { name: 'Observateur', fromPreset: 'observateur' });
-    await c.app.call('access.assign', { accountId: eve.id, roleId: role.id, scope: { kind: 'workspace' } });
-    await c.app.call('access.selectAccount', { accountId: eve.id });
-    const seq0 = (await events(c))[0]?.seq ?? 0;
-    gate.armInspect();
-    const verification = c.app.call('backup.inspect', { path: archive, password: PW }).catch((e: unknown) => e);
-    await gate.entered;
-    // Opération lancée à la main : jamais signalée comme programmée.
-    expect(await c.app.call('backup.progress')).toMatchObject({ operation: 'inspect', scheduled: false });
-    expect(await c.app.call('backup.cancel')).toEqual({ cancelled: true });
-    expect(await verification).toMatchObject({ code: 'CANCELLED' });
-    expect(await c.app.call('backup.progress')).toBeNull();
-    // Aucun refus inscrit pour l'annulation de sa propre opération.
-    const denied = (await events(c)).filter((e) => e.seq > seq0 && e.action === 'access.denied');
-    expect(denied).toEqual([]);
-  });
 });
 
 describe('fraîcheur (SAV-4, § 4.A 8 et § 4.D)', () => {
-  it('Observateur : `backup.freshness` refusé par le serveur', async () => {
-    const c = await setup();
-    await c.app.call('access.enableTeam', { confirm: true });
-    await set(c);
-    const eve = await c.app.call('access.createAccount', { name: 'Ève' });
-    const role = await c.app.call('access.createRole', { name: 'Observateur', fromPreset: 'observateur' });
-    await c.app.call('access.assign', { accountId: eve.id, roleId: role.id, scope: { kind: 'workspace' } });
-    await c.app.call('access.selectAccount', { accountId: eve.id });
-    await expect(c.app.call('backup.freshness')).rejects.toMatchObject({ code: 'FORBIDDEN' });
-  });
 
   it('instantané en clair : ne compte pas comme une sauvegarde réussie', async () => {
     const c = await setup();

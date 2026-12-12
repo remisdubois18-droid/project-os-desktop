@@ -42,7 +42,7 @@ const knownMigrations = (ctx: ModuleContext) => ctx.app.modules.flatMap((m) => m
  * B-1 : une lecture tenue de la seule invitation n'ouvre pas le Journal — voir `audit.ts`).
  */
 const audit = (ctx: ModuleContext, s: WorkspaceSession) =>
-  s.service('backup.audit', (x) => new AuditService(x, ctx.app.modules.find((m) => m.meetingGuests)?.meetingGuests ?? null));
+  s.service('backup.audit', (x) => new AuditService(x));
 const autoDir = (directory: string) => join(directory, ...AUTO_BACKUP_DIR.split('/'));
 
 /** Causes liées à la longueur du chemin, pour lesquelles la longueur est citée (revue MC79-CO-9). */

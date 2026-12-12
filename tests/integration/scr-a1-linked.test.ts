@@ -1,12 +1,11 @@
 /**
- * SCR-A1 : condition de transition `linked` par genre de lien (table des liens), dérogation motivée, résultat identique
- * pour la synchronisation (`passageCheck`) et le tableur (`planSheetSync` n'est pas rejoué ici : voir la fiche).
+ * SCR-A1 : condition de transition `linked` par genre de lien (table des liens), dérogation motivée (le tableur,
+ * `planSheetSync`, n'est pas rejoué ici : voir la fiche).
  */
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { MethodDefinition } from '../../src/core/contracts/method';
-import { passageCheck } from '../../src/backend/modules/sync/service';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 let env: TestEnv;
@@ -51,11 +50,7 @@ describe('SCR-A1 : objets liés par la table des liens', () => {
       code: 'TRANSITION_BLOCKED',
       message: '1 action(s) à faire restent liées.',
     });
-    // Le même résultat vaut pour la synchronisation (« Garder la mienne »).
-    const session = app.currentSession!;
-    expect(passageCheck(session, m.meeting.id, 'planifiee', 'tenue')).toMatchObject({ allowed: false, reasons: ['1 action(s) à faire restent liées.'] });
     await app.call('items.transition', { id: liee.id, rev: liee.rev, to: 'terminee' });
-    expect(passageCheck(session, m.meeting.id, 'planifiee', 'tenue')).toMatchObject({ allowed: true });
     await expect(app.call('items.transition', { id: m.meeting.id, rev: m.meeting.rev, to: 'tenue' })).resolves.toMatchObject({ state: 'tenue' });
     expect(autre.state).toBe('a_faire');
   });

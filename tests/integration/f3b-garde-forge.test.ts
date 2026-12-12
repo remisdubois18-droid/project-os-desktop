@@ -101,14 +101,4 @@ describe('F3B — confirmLentWrite : formes forgées refusées en entier', () =>
     expect(caught.details).toMatchObject({ reason: REASON, token: null });
     expect(state()).toBe(before);
   });
-
-  it('confirmLentWrite est refusée en espace d’équipe, et le garde y est inactif', async () => {
-    kit = await relayKit();
-    await call(kit.paul.app, 'projectfile.give', { projectId: kit.seed.projectId, plain: true, to: 'Marie', until: '2026-11-14' });
-    const err = await fail(edit('E', kit.seed.items.a1));
-    await call(kit.paul.app, 'access.enableTeam', { confirm: true, accountName: 'Paul' });
-    const e = await fail(call(kit.paul.app, 'projectfile.confirmLentWrite', { projectId: kit.seed.projectId, token: err.details.token }));
-    expect(e.details?.reason).toBe('team_space');
-    await edit('Libre en équipe', kit.seed.items.a1);
-  });
 });

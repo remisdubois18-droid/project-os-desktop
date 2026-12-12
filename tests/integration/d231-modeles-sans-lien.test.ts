@@ -24,8 +24,6 @@ import type { Binding } from '../../src/core/contracts/api/documents';
 import { PosError } from '../../src/core/contracts/errors';
 import { adapterFor } from '../../src/backend/modules/documents/adapters';
 import { chosenNodeVerdict, COPY_PLACE, DocumentService } from '../../src/backend/modules/documents/service';
-import { BACKEND_MODULES } from '../../src/backend/modules/registry';
-import type { BackendModule, ModuleContext } from '../../src/backend/modules/types';
 import { NO_FOLLOW_OPEN } from '../../src/backend/util/bounded-file';
 import { removeTreeSync } from '../../src/backend/util/files';
 import { sha256 } from '../../src/backend/util/hash';
@@ -171,7 +169,6 @@ const hardLinkRefusal = ((): string | null => {
 /** Textes d'un fichier de version qui a plus d'un nom (lien physique), mot pour mot (relance 5, R1). */
 const OTHER_NAME_PUBLISH = 'Ce fichier a un autre nom ailleurs sur le disque (lien physique) : Project OS ne l’a ni protégé ni publié. Retirez l’autre nom, puis réessayez.';
 const OTHER_NAME_IMPORT = 'Ce fichier a un autre nom ailleurs sur le disque (lien physique) : Project OS ne l’a ni protégé ni importé. Retirez l’autre nom, puis réessayez.';
-const OTHER_NAME_HISTORY = 'ce fichier a un autre nom ailleurs sur le disque (lien physique) : rien protégé';
 const OTHER_NAME_DISCARD = 'Ce fichier a un autre nom ailleurs sur le disque (lien physique) : Project OS n’a rien retiré ni changé. Retirez l’autre nom, puis réessayez.';
 const OTHER_NAME_DISCARD_HISTORY = 'un autre nom existe : rien retiré ni changé';
 /** Refus d'une source choisie qui est un lien ou dont un dossier est un lien (`chosenSourceLink` du service), texte exact. */
@@ -188,11 +185,6 @@ let outside: string;
 let privateTmp: string;
 const TMP_VARIABLES = ['TMPDIR', 'TEMP', 'TMP'] as const;
 const savedTmp = new Map<string, string | undefined>();
-const contexts = new Map<string, ModuleContext>();
-function withContexts(): BackendModule[] {
-  return BACKEND_MODULES.map((m) => (m.createHandlers ? { ...m, createHandlers: (ctx: ModuleContext) => { contexts.set(m.id, ctx); return m.createHandlers!(ctx); } } : m));
-}
-
 const modelDir = (id: string) => join(workspace, 'files', 'documents', 'modeles', id);
 const versionRel = (id: string) => app.requireSession().db.all<{ relative_path: string }>('SELECT relative_path FROM document_template_versions WHERE template_id = ? ORDER BY version', id).map((r) => r.relative_path);
 const files = (dir: string): string[] => (existsSync(dir) ? (readdirSync(dir, { recursive: true }) as string[]).sort() : []);
@@ -222,8 +214,7 @@ describe.each(PLATFORMS)('modèles sans lien — %s', (_label, flag) => {
   beforeEach(async () => {
     NO_FOLLOW_OPEN.flag = flag;
     env = testEnv();
-    contexts.clear();
-    app = env.makeApp({ modules: withContexts() });
+    app = env.makeApp();
     // Dossier temporaire du système propre à cet essai : les dossiers de travail des modèles (`project-os-modele-*`) y sont comptés.
     privateTmp = join(env.root, 'tmp-systeme');
     mkdirSync(privateTmp);
@@ -396,7 +387,7 @@ describe.each(PLATFORMS)('modèles sans lien — %s', (_label, flag) => {
     expect(files(outside)).toEqual([]);
   });
 
-  /* ---------- Relance 1 : publication, abandon, course, rejeu reçu ---------- */
+  /* ---------- Relance 1 : publication, abandon, course ---------- */
 
   type Probe = { copyLink: (relativePath: string) => string | null; templateFile: (v: unknown) => string; assertTemplatePathInPlace: (...a: unknown[]) => void; versionRow: (id: string) => unknown; applyTemplateVersionRecord: (...a: unknown[]) => unknown };
   const proto = DocumentService.prototype as unknown as Probe;
@@ -417,10 +408,6 @@ describe.each(PLATFORMS)('modèles sans lien — %s', (_label, flag) => {
   const status = (versionId: string): string | undefined => app.requireSession().db.get<{ status: string }>('SELECT status FROM document_template_versions WHERE id = ?', versionId)?.status;
   const summaries = (templateId: string): string[] =>
     app.requireSession().db.all<{ data: string }>('SELECT data FROM events WHERE entity_id = ? ORDER BY rowid', templateId).map((r) => String((JSON.parse(r.data) as { summary?: string }).summary ?? ''));
-  const receive = async (method: string, params: Record<string, unknown>, source: 'received' | 'point' = 'received') => {
-    const actor = app.requireSession().actor;
-    return contexts.get('sync')!.capture.replay({ id: `op-${method}-${Math.random()}`, method, params, createdIds: [], accountId: actor.id, accountName: actor.name, at: new Date().toISOString(), source });
-  };
 
   it.skipIf(linkRefusal !== null)(`publication : dossier du modèle remplacé par un lien vers un dossier hors de l'espace : refus, le fichier visé garde son mode${IGNORE}`, async () => {
     const t = await draftWithTarget();
@@ -488,38 +475,6 @@ describe.each(PLATFORMS)('modèles sans lien — %s', (_label, flag) => {
     intact(t.target, t.modeBefore, t.sha);
   });
 
-  it.skipIf(linkRefusal !== null)(`rejeu reçu : fichier de la version remplacé par un lien : publié quand même (le point fait foi), rien protégé à travers le lien, l'historique le dit${IGNORE}`, async () => {
-    const t = await draftWithTarget();
-    unlinkSync(t.file);
-    symlinkSync(t.target, t.file);
-    const r = await receive('documents.publishTemplateVersion', { versionId: t.versionId });
-    expect(r.ok).toBe(true);
-    expect(status(t.versionId)).toBe('published');
-    intact(t.target, t.modeBefore, t.sha);
-    expect(lstatSync(t.file).isSymbolicLink()).toBe(true);
-    expect(summaries(t.id).some((m) => m.includes('publiée') && m.includes('lien') && m.includes('rien protégé'))).toBe(true);
-  });
-
-  it.skipIf(linkRefusal !== null)(`rejeu reçu : dossier du modèle remplacé par un lien : publié quand même, fichier visé intact${IGNORE}`, async () => {
-    const t = await draftWithTarget();
-    const moved = linkDir(modelDir(t.id), join(outside, 'deplace'));
-    const vise = join(moved, basename(t.file));
-    chmodSync(vise, 0o644);
-    const mode = statSync(vise).mode & 0o777;
-    const r = await receive('documents.publishTemplateVersion', { versionId: t.versionId });
-    expect(r.ok).toBe(true);
-    expect(status(t.versionId)).toBe('published');
-    expect(statSync(vise).mode & 0o777).toBe(mode);
-  });
-
-  it('rejeu reçu, cas sain : publié et protégé (lecture seule) comme avant', async () => {
-    const t = await draftWithTarget();
-    const r = await receive('documents.publishTemplateVersion', { versionId: t.versionId });
-    expect(r.ok).toBe(true);
-    expect(status(t.versionId)).toBe('published');
-    expect(statSync(t.file).mode & 0o200).toBe(0);
-  });
-
   it.skipIf(linkRefusal !== null)(`abandon d'un brouillon : dossier du modèle remplacé par un lien : refus, rien retiré ni rendu inscriptible${IGNORE}`, async () => {
     const t = await draftWithTarget();
     const moved = linkDir(modelDir(t.id), join(outside, 'deplace'));
@@ -560,27 +515,6 @@ describe.each(PLATFORMS)('modèles sans lien — %s', (_label, flag) => {
     await app.call('documents.discardTemplateDraft', { versionId: t.versionId });
     expect(lstatSync(t.file, { throwIfNoEntry: false })).toBeUndefined();
     intact(t.target, t.modeBefore, t.sha);
-  });
-
-  it.skipIf(linkRefusal !== null)(`rejeu reçu : abandon avec un dossier du modèle remplacé par un lien : ligne retirée, fichier visé ni retiré ni rendu inscriptible, l'historique le dit${IGNORE}`, async () => {
-    const t = await draftWithTarget();
-    const moved = linkDir(modelDir(t.id), join(outside, 'deplace'));
-    const vise = join(moved, basename(t.file));
-    chmodSync(vise, 0o444);
-    const mode = statSync(vise).mode & 0o777;
-    const r = await receive('documents.discardTemplateDraft', { versionId: t.versionId });
-    expect(r.ok).toBe(true);
-    expect(status(t.versionId)).toBeUndefined();
-    expect(existsSync(vise)).toBe(true);
-    expect(statSync(vise).mode & 0o777).toBe(mode);
-    expect(summaries(t.id).some((m) => m.includes('abandonné') && m.includes('lien') && m.includes('rien retiré'))).toBe(true);
-  });
-
-  it('rejeu reçu : abandon, cas sain : fichier retiré comme avant', async () => {
-    const t = await draftWithTarget();
-    const r = await receive('documents.discardTemplateDraft', { versionId: t.versionId });
-    expect(r.ok).toBe(true);
-    expect(existsSync(t.file)).toBe(false);
   });
 
   it.skipIf(linkRefusal !== null)(`échec de l'inscription d'une version : dossier remplacé par un lien pendant l'opération : rien retiré à travers le lien${IGNORE}`, async () => {
@@ -708,35 +642,6 @@ describe.each(PLATFORMS)('modèles sans lien — %s', (_label, flag) => {
     // Taille et emplacements viennent des octets lus de la source, jamais d'une relecture par chemin de la cible (MX8).
     expect(row.size).toBe(sourceSize);
     expect(row.slots).toBe(sourceSlots);
-  });
-
-  it.skipIf(linkRefusal !== null)(`rejeu reçu : lien posé après l'ouverture (descripteur déjà ouvert) : la publication réussit (jamais refusée), cible intacte${IGNORE}`, async () => {
-    const t = await draftWithTarget();
-    const original = proto.versionRow;
-    let calls = 0;
-    vi.spyOn(proto, 'versionRow').mockImplementation(function (this: unknown, id: string) {
-      const row = original.call(this, id);
-      if (++calls === 2) {
-        unlinkSync(t.file);
-        symlinkSync(t.target, t.file);
-      }
-      return row;
-    });
-    const r = await receive('documents.publishTemplateVersion', { versionId: t.versionId });
-    expect(calls).toBeGreaterThanOrEqual(2);
-    expect(r.ok).toBe(true);
-    expect(status(t.versionId)).toBe('published');
-    intact(t.target, t.modeBefore, t.sha);
-  });
-
-  it.skipIf(linkRefusal !== null)(`rejeu de source « point » : traité comme un geste local, refusé si le fichier est un lien (choix écrit : seule la réception du point fait foi)${IGNORE}`, async () => {
-    const t = await draftWithTarget();
-    unlinkSync(t.file);
-    symlinkSync(t.target, t.file);
-    const r = await receive('documents.publishTemplateVersion', { versionId: t.versionId }, 'point');
-    expect(r.ok).toBe(false);
-    expect(status(t.versionId)).toBe('draft');
-    intact(t.target, t.modeBefore, t.sha);
   });
 
   it.skipIf(linkRefusal !== null)(`échec de l'inscription d'un nouveau modèle : dossier remplacé par un lien pendant l'opération : rien retiré à travers le lien${IGNORE}`, async () => {
@@ -1041,19 +946,6 @@ describe.each(PLATFORMS)('modèles sans lien — %s', (_label, flag) => {
 
   /* Publication : relevé, ouverture et identité du descripteur (m3, m4) */
 
-  /** Plante `act` juste après le premier relevé (`copyLink`) d'un chemin de modèle. */
-  const afterFirstCopyLink = (act: () => void): void => {
-    const original = proto.copyLink;
-    let done = false;
-    vi.spyOn(proto, 'copyLink').mockImplementation(function (this: unknown, r: string) {
-      const out = original.call(this, r);
-      if (!done && r.includes('modeles')) {
-        done = true;
-        act();
-      }
-      return out;
-    });
-  };
   /** Dossier du modèle déplacé hors de l'espace, lien posé à sa place vers un dossier « victime » qui contient un fichier de même nom. */
   const victimDirectory = (t: { id: string; file: string }): { plant: () => void; fichier: string; mode: number } => {
     const dir = modelDir(t.id);
@@ -1070,33 +962,6 @@ describe.each(PLATFORMS)('modèles sans lien — %s', (_label, flag) => {
       },
     };
   };
-
-  it.skipIf(linkRefusal !== null)(`rejeu reçu : lien posé entre le relevé et l'ouverture (dans la transaction) : publié, cible intacte, l'historique dit « rien protégé »${IGNORE}`, async () => {
-    const t = await draftWithTarget();
-    afterFirstCopyLink(() => {
-      unlinkSync(t.file);
-      symlinkSync(t.target, t.file);
-    });
-    const r = await receive('documents.publishTemplateVersion', { versionId: t.versionId });
-    vi.restoreAllMocks();
-    expect(r.ok).toBe(true);
-    expect(status(t.versionId)).toBe('published');
-    intact(t.target, t.modeBefore, t.sha);
-    expect(summaries(t.id).some((m) => m.includes('publiée') && m.includes('rien protégé'))).toBe(true);
-  });
-
-  it.skipIf(linkRefusal !== null)(`rejeu reçu : dossier remplacé par un lien entre le relevé et l'ouverture (P2) : publié, fichier visé dans son mode d'origine, l'historique dit « rien protégé »${IGNORE}`, async () => {
-    const t = await draftWithTarget();
-    const v = victimDirectory(t);
-    afterFirstCopyLink(v.plant);
-    const r = await receive('documents.publishTemplateVersion', { versionId: t.versionId });
-    vi.restoreAllMocks();
-    expect(r.ok).toBe(true);
-    expect(status(t.versionId)).toBe('published');
-    expect(statSync(v.fichier).mode & 0o200).not.toBe(0);
-    expect(statSync(v.fichier).mode & 0o777).toBe(v.mode);
-    expect(summaries(t.id).some((m) => m.includes('publiée') && m.includes('rien protégé'))).toBe(true);
-  });
 
   it.skipIf(linkRefusal !== null)(`publication locale : dossier remplacé par un lien juste après le relevé (P2b) : refus CONFLICT, fichier visé dans son mode d'origine, version en brouillon${IGNORE}`, async () => {
     const t = await draftWithTarget();
@@ -1142,20 +1007,6 @@ describe.each(PLATFORMS)('modèles sans lien — %s', (_label, flag) => {
     expect(statSync(t.file).mode & 0o200).not.toBe(0);
   });
 
-  it('rejeu reçu : fichier remplacé par un autre nœud entre l’ouverture et le recoupement : publié (jamais refusé), rien protégé, l’historique le dit', async (ctx) => {
-    const t = await draftWithTarget();
-    const swap = replacedAtRecheck(t);
-    const r = await receive('documents.publishTemplateVersion', { versionId: t.versionId });
-    vi.restoreAllMocks();
-    if (swap.refus() !== null) ctx.skip(swap.refus()!);
-    expect(r.ok).toBe(true);
-    expect(status(t.versionId)).toBe('published');
-    expect(statSync(t.file).mode & 0o200).not.toBe(0);
-    expect(summaries(t.id).some((m) => m.includes('publiée') && m.includes('le fichier de cette version a changé pendant la publication : rien protégé'))).toBe(true);
-    // Aucun lien n'existe : l'historique ne parle pas d'un lien.
-    expect(summaries(t.id).some((m) => m.includes('publiée') && m.includes('est un lien'))).toBe(false);
-  });
-
   /* ---------- Relance 4 : lien physique, source sous la racine des documents, import anonymisé, messages ---------- */
 
   const hardLinkTo = (file: string, target: string): void => {
@@ -1171,17 +1022,6 @@ describe.each(PLATFORMS)('modèles sans lien — %s', (_label, flag) => {
     expect((e as PosError).message).not.toMatch(/remplacé par un lien|Remettez/);
     intact(t.target, t.modeBefore, t.sha);
     expect(status(t.versionId)).toBe('draft');
-  });
-
-  it.skipIf(hardLinkRefusal !== null)(`rejeu reçu : fichier de la version remplacé par un lien physique (PH2) : publié (jamais refusé), fichier visé dans son mode d'origine, l'historique dit « rien protégé »${IGNORE_PHYSIQUE}`, async () => {
-    const t = await draftWithTarget();
-    hardLinkTo(t.file, t.target);
-    const r = await receive('documents.publishTemplateVersion', { versionId: t.versionId });
-    expect(r.ok).toBe(true);
-    expect(status(t.versionId)).toBe('published');
-    intact(t.target, t.modeBefore, t.sha);
-    expect(summaries(t.id).some((m) => m.includes('publiée') && m.includes(OTHER_NAME_HISTORY))).toBe(true);
-    expect(summaries(t.id).some((m) => m.includes('est un lien') || m.includes('remplacé par un lien'))).toBe(false);
   });
 
   it.skipIf(hardLinkRefusal !== null)(`import d'une version : cible déjà présente qui a plus d'un nom (lien physique vers un fichier en lecture seule hors de l'espace, PH3) : refus CONFLICT avant toute écriture, fichier visé intact${IGNORE_PHYSIQUE}`, async () => {
@@ -1217,11 +1057,8 @@ describe.each(PLATFORMS)('modèles sans lien — %s', (_label, flag) => {
     expect(statSync(t.file).mode & 0o200).toBe(0);
   });
 
-  describe.each([
-    ['geste local', false],
-    ['rejeu reçu', true],
-  ] as const)('abandon d’un brouillon dont le fichier a un autre nom (HL-DISCARD) — %s', (_what, received) => {
-    const discard = (versionId: string) => (received ? receive('documents.discardTemplateDraft', { versionId }) : app.call('documents.discardTemplateDraft', { versionId }));
+  describe('abandon d’un brouillon dont le fichier a un autre nom (HL-DISCARD)', () => {
+    const discard = (versionId: string) => app.call('documents.discardTemplateDraft', { versionId });
     /** Brouillon dont le fichier est remplacé par un second nom d'un fichier en lecture seule hors de l'espace. */
     async function sharedDraft() {
       const t = await draftWithTarget();
@@ -1241,8 +1078,7 @@ describe.each(PLATFORMS)('modèles sans lien — %s', (_label, flag) => {
     it.skipIf(process.platform === 'win32')(`(D-232) hors Windows : un brouillon à un seul nom est retiré sans remise en écriture par chemin`, async () => {
       const t = await draftWithTarget();
       hook.writable = [];
-      const r = await discard(t.versionId);
-      if (received) expect((r as { ok: boolean }).ok).toBe(true);
+      await discard(t.versionId);
       expect(status(t.versionId)).toBeUndefined();
       expect(lstatSync(t.file, { throwIfNoEntry: false })).toBeUndefined();
       expect(hook.writable.filter((p) => p === t.file)).toEqual([]);
@@ -1250,28 +1086,20 @@ describe.each(PLATFORMS)('modèles sans lien — %s', (_label, flag) => {
 
     it.skipIf(hardLinkRefusal !== null || process.platform === 'win32')(`hors Windows : le nom du brouillon est retiré, l'autre nom garde son contenu et son mode (jamais remis en écriture)${IGNORE_PHYSIQUE}`, async () => {
       const t = await sharedDraft();
-      const r = await discard(t.versionId);
-      if (received) expect((r as { ok: boolean }).ok).toBe(true);
+      await discard(t.versionId);
       expect(status(t.versionId)).toBeUndefined();
       expect(lstatSync(t.file, { throwIfNoEntry: false })).toBeUndefined();
       victimIntact(t);
       expect(summaries(t.id).some((m) => m.includes(OTHER_NAME_DISCARD_HISTORY))).toBe(false);
     });
 
-    it.skipIf(hardLinkRefusal !== null)(`Windows simulé (COPY_PLACE.platform) : rien n'est retiré ni changé ; ${received ? 'la ligne est retirée et l’historique le dit' : 'refus CONFLICT, le brouillon reste'}${IGNORE_PHYSIQUE}`, async () => {
+    it.skipIf(hardLinkRefusal !== null)(`Windows simulé (COPY_PLACE.platform) : rien n'est retiré ni changé ; refus CONFLICT, le brouillon reste${IGNORE_PHYSIQUE}`, async () => {
       const t = await sharedDraft();
       COPY_PLACE.platform = 'win32';
-      if (received) {
-        const r = await discard(t.versionId);
-        expect((r as { ok: boolean }).ok).toBe(true);
-        expect(status(t.versionId)).toBeUndefined();
-        expect(summaries(t.id).some((m) => m.includes('abandonné') && m.includes(OTHER_NAME_DISCARD_HISTORY))).toBe(true);
-      } else {
-        const e = await rejected(discard(t.versionId));
-        expect(e).toMatchObject({ code: 'CONFLICT', message: OTHER_NAME_DISCARD });
-        expect((e as PosError).message).not.toMatch(/remplacé par un lien|Remettez/);
-        expect(status(t.versionId)).toBe('draft');
-      }
+      const e = await rejected(discard(t.versionId));
+      expect(e).toMatchObject({ code: 'CONFLICT', message: OTHER_NAME_DISCARD });
+      expect((e as PosError).message).not.toMatch(/remplacé par un lien|Remettez/);
+      expect(status(t.versionId)).toBe('draft');
       expect(lstatSync(t.file).isFile()).toBe(true);
       victimIntact(t);
     });

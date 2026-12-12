@@ -4,12 +4,12 @@
  * résultats ; le relevé complet (étape, cockpit, rappels, portefeuille, Journal) est pris avant et après, identique à l'octet près,
  * hors « dernière activité ». Un compte à lecture partielle ne reçoit aucun nom qu'il ne lit pas. Fichier `.ts`, aucun import d'un
  * `.tsx`. Complété à chaque lot (T8a Calendrier et Liste, T8b Planning).
+ * (Les essais du mode équipe — comptes, rôles, droits, postes, point — ont été retirés avec le mode équipe, D-313.)
  */
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import { computeCockpit } from '../../src/core/domain/cockpit';
 import { dayLongName, shiftMonths, shiftWeeks, weekOf, weekTitle } from '../../src/core/domain/calendar-weeks';
 import { distinctCount, groupCards } from '../../src/core/domain/card-groups';
@@ -21,7 +21,6 @@ import { testEnv, type TestEnv } from '../helpers/backend';
 let env: TestEnv;
 afterEach(() => env?.cleanup());
 const TODAY = '2026-11-02';
-const WS = { kind: 'workspace' } as const;
 
 function withoutActivity(v: unknown): unknown {
   if (Array.isArray(v)) return v.map(withoutActivity);
@@ -106,31 +105,6 @@ describe('lire pour afficher ne change rien (T8a Calendrier et Liste, T8b Planni
     void before;
   });
 
-  it('un compte qui ne lit pas les étiquettes ne reçoit aucun nom d’étiquette, et son usage n’écrit rien au Journal', async () => {
-    const { app, p } = await world();
-    const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!.id;
-    const readAll: AccessPermission = { grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'type', typeKey: 'action' } };
-    const acc = await app.call('access.createAccount', { name: 'Lectrice' });
-    const role = await app.call('access.createRole', { name: 'Lecture des actions', permissions: [readAll] });
-    await app.call('access.assign', { accountId: acc.id, roleId: role.id, scope: WS });
-    const countEvents = async () => {
-      await app.call('access.selectAccount', { accountId: owner });
-      const n = (await app.call('history.list', { projectId: p.id, limit: 1000 })).length;
-      await app.call('access.selectAccount', { accountId: acc.id });
-      return n;
-    };
-    await app.call('access.selectAccount', { accountId: acc.id });
-    const before = await countEvents();
-    const seen: string[] = [];
-    // Comme l'écran : le droit est demandé sans trace (`access.myPermissions`), l'appel ne part que s'il est acquis.
-    const mine = await app.call('access.myPermissions', { projectId: p.id });
-    const allowed = (m: string) => ['always', 'granted'].includes(mine.capabilities.find((c) => c.method === m)?.decision ?? 'no');
-    expect(allowed('label.get')).toBe(false);
-    if (allowed('items.list')) seen.push(JSON.stringify(await app.call('items.list', { projectId: p.id })));
-    if (allowed('label.get')) seen.push(JSON.stringify(await app.call('label.get', { projectId: p.id })));
-    expect(seen.join('\n')).not.toContain('Étiquette privée');
-    expect(await countEvents()).toBe(before);
-  });
 });
 
 function walk(dir: string, out: string[] = []): string[] {

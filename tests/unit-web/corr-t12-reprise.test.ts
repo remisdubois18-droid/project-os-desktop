@@ -2,7 +2,7 @@
  * CORR-T12-REPRISE (UC-16, UC-37 ; D-132 (3) et (5)) — les règles d'échéance font leur tour dès que la pause est levée ou que le projet est revenu.
  * Sans .tsx ni jsdom : le pilote d'écran (`startDueRules`) tourne contre un faux serveur ; le jour et le minuteur sont injectés (aucun essai ne dépend de la date).
  * (a) pause levée → tour le même jour ; (b) prêt rendu + nouvelle ouverture → tour ; (c) tour qui a agi : rien de plus ; (d) plafond : inchangé ;
- * (e) la phrase de blocage n'est dite qu'une fois par jour ; (f) un seul bouton : rien ne se réveille ; (g) compte changé : le tour part sous le compte décidé.
+ * (e) la phrase de blocage n'est dite qu'une fois par jour ; (f) un seul bouton : rien ne se réveille.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MethodDefinition } from '../../src/core/contracts/method';
@@ -159,22 +159,4 @@ describe('CORR-T12-REPRISE', () => {
     stop();
   });
 
-  it('(g) compte changé entre-temps : le tour part sous le compte décidé, jamais un refus au Journal', async () => {
-    S.team = true;
-    S.paused = true;
-    const stop = open([]);
-    await settle();
-    expect(writes()).toBe(0);
-    S.accountId = 'nina';
-    S.paused = false;
-    S.calls.length = 0;
-    wakeAfterPause({ projectId: 'p', paused: false });
-    await settle();
-    expect(count('rule.claimFired')).toBe(1);
-    const written = S.calls.filter((c: Rec) => ['rule.claimFired', 'rule.begin', 'comment.add', 'rule.finish'].includes(c.m));
-    expect(written.length).toBeGreaterThan(0);
-    for (const c of written) expect(c.account, c.m).toBe('nina');
-    expect(count('rule.skip')).toBe(0);
-    stop();
-  });
 });

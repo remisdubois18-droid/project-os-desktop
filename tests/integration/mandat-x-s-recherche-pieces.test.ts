@@ -12,7 +12,6 @@ import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import { SearchService } from '../../src/backend/modules/search/service';
 import type { NativeEditBlock } from '../../src/core/contracts/api/documents';
 import type { SearchHit, SearchResult } from '../../src/core/contracts/api/search';
 import { SEARCH_RAW_MAX } from '../../src/core/domain/search-rank';
@@ -170,24 +169,6 @@ describe('S32-a — une phrase d’une ancienne version visée', () => {
     const found = docs(await run(app, 'clause pénale'));
     expect(found.map((h) => h.typeLabel)).toEqual(['Version 9 · aucun circuit de visa']);
     expect(found[0]!.snippet).toContain('clause pénale');
-  });
-});
-
-describe('S32-a — espace d’équipe : aucune ligne « Documents » (Q4, choix de la session)', () => {
-  it('après le passage en équipe, même l’administratrice n’obtient aucune ligne Documents ; les autres familles restent', async () => {
-    const { app } = await monde();
-    expect(docs(await run(app, 'bordereau'))).toHaveLength(1);
-    // Résultat brut du module (avant le filtre de droits) : la famille est lue en mode individuel…
-    const raw = () => new SearchService(app.requireSession()).run({ query: 'bordereau', includeTrash: true });
-    expect((await raw()).rows.filter((r) => r.kind === 'document')).toHaveLength(1);
-    await app.call('access.enableTeam', { confirm: true });
-    // … et jamais lue dans un espace d'équipe : aucune ligne à filtrer, pour aucun compte (garde du module, pas seulement du filtre).
-    expect((await raw()).rows.filter((r) => r.kind === 'document')).toEqual([]);
-    const r = await run(app, 'bordereau');
-    expect(docs(r)).toEqual([]);
-    expect(docs(await run(app, 'bordereau', { kinds: ['document'], includeArchived: true, includeTrash: true }))).toEqual([]);
-    // Le document reste trouvable comme carte par son titre (comportement d'avant, filtré par les droits).
-    expect((await run(app, 'recette paie')).hits.some((h) => h.kind === 'card' && h.title === TITLE)).toBe(true);
   });
 });
 

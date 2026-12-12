@@ -168,25 +168,4 @@ describe('Mandat b3-notes — diaporama d’un point avec notes, frise et images
     const frise = read(bin, r.written.path).find((s) => s.title === MILESTONE_FRISE_TITLE)!;
     expect(frise.texts[1]).toContain('aucun type « Jalon »');
   }, 120_000);
-
-  it('accès limité : Bob (actions seulement) n’obtient aucun jalon sur la frise', async (t) => {
-    const bin = python();
-    if (!bin) return t.skip();
-    const w = await setup();
-    await w.app.call('access.enableTeam', { confirm: true, accountName: 'Camille' });
-    const bob = await w.app.call('access.createAccount', { name: 'Bob' });
-    const perms: AccessPermission[] = [
-      { grant: { kind: 'group', group: 'projects', nature: 'read' }, scope: { kind: 'project', projectId: w.p.id } },
-      { grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'type', typeKey: 'action', projectId: w.p.id } },
-    ];
-    const role = await w.app.call('access.createRole', { name: 'Actions seulement', permissions: perms });
-    await w.app.call('access.assign', { accountId: bob.id, roleId: role.id, scope: { kind: 'project', projectId: w.p.id } });
-    await w.app.call('access.selectAccount', { accountId: bob.id });
-    const r = await w.app.call('report.exportDeck', { projectId: w.p.id, reportId: w.point.id, targetPath: join(w.out, 'bob.pptx'), deck: { milestones: true } });
-    const slides = read(bin, r.written.path);
-    const all = JSON.stringify(slides);
-    expect(all).not.toContain('Recette');
-    expect(all).not.toContain('Mise en service');
-    expect(slides.find((s) => s.title === MILESTONE_FRISE_TITLE)!.texts).toEqual([MILESTONE_FRISE_TITLE, 'Aucun jalon daté au jour du point.']);
-  }, 120_000);
 });

@@ -3,16 +3,16 @@
  * l'API réelle et une base temporaire. Un modèle de carte est un repère du projet : aucune carte, aucune étape, aucun nombre ne change
  * (D-66). Les opérations forgées et le second poste sont dans `t5-modeles-forge` et `t5-modeles-deux-postes`, le fichier du projet dans
  * `t5-modeles-fichier`. Essai écrit dans la même passe que le code (écart à « essais d'abord », dit au journal de la fiche).
+ * (Les essais du mode équipe — comptes, rôles, droits, postes, point — ont été retirés avec le mode équipe, D-313.)
  */
 import { afterEach, describe, expect, it } from 'vitest';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { copyRecipe } from '../../src/core/domain/card-copy';
 import { TEMPLATE_ARCHIVED_SUMMARY, TEMPLATE_RESTORED_SUMMARY, TEMPLATE_SAVED_SUMMARY, TEMPLATES_MAX } from '../../src/core/domain/board-templates';
 import { PosError } from '../../src/core/contracts/errors';
 import { seedTableauLibre } from './f1a-montage';
 import { call as rawCall, relayKit, type RelayKit } from './f3-montage';
-import { eventsOf, montage, rejected, templateTables, WS, type Montage } from './t5-modeles-montage';
+import { eventsOf, montage, rejected, templateTables, type Montage } from './t5-modeles-montage';
 
 let m: Montage | null = null;
 let kit: RelayKit | null = null;
@@ -166,88 +166,6 @@ describe('bornes et validation', () => {
       m.env.cleanup();
     }
     m = null;
-  });
-});
-
-describe('droits (UC-37) : table de la fiche, cellule par cellule', () => {
-  async function team() {
-    const x = await montage();
-    const { app, libre } = x;
-    const status = await app.call('access.enableTeam', { confirm: true });
-    const accounts: Record<string, string> = {};
-    for (const p of await app.call('access.presets')) {
-      const acc = await app.call('access.createAccount', { name: `Compte ${p.name}` });
-      const role = await app.call('access.createRole', { name: `Rôle ${p.name}`, fromPreset: p.key });
-      const scopes = p.key === 'administrateur' ? [WS] : [{ kind: 'project' as const, projectId: libre.id }];
-      for (const scope of scopes) await app.call('access.assign', { accountId: acc.id, roleId: role.id, scope });
-      accounts[p.key] = acc.id;
-    }
-    const scoped = async (name: string, permissions: AccessPermission[]) => {
-      const acc = await app.call('access.createAccount', { name });
-      const role = await app.call('access.createRole', { name: `Rôle ${name}`, permissions });
-      await app.call('access.assign', { accountId: acc.id, roleId: role.id, scope: WS });
-      return acc.id;
-    };
-    return { ...x, as: (key: string) => app.call('access.selectAccount', { accountId: accounts[key]! }), scoped, owner: status.currentAccount! };
-  }
-
-  it('enregistrer, archiver, restaurer : administrateur, Responsable, Contributeur oui ; Valideur et Observateur non ; lire : tous les comptes à lecture entière', async () => {
-    m = await team();
-    const { app, libre, as } = m as Awaited<ReturnType<typeof team>>;
-    for (const role of ['administrateur', 'responsable-projet', 'contributeur']) {
-      await as(role);
-      const { id } = await app.call('board.saveTemplate', { projectId: libre.id, ...draftOf({ title: `Par ${role}` }) });
-      await app.call('board.archiveTemplate', { projectId: libre.id, id, typeKey: 'action' });
-      await app.call('board.restoreTemplate', { projectId: libre.id, id, typeKey: 'action' });
-      expect((await app.call('board.getTemplates', { projectId: libre.id })).templates.length).toBeGreaterThan(0);
-    }
-    await as('administrateur');
-    const { id } = await app.call('board.saveTemplate', { projectId: libre.id, ...draftOf({ title: 'Pour les refus' }) });
-    const frozen = templateTables(app);
-    for (const role of ['valideur', 'observateur']) {
-      await as(role);
-      await rejected(app.call('board.saveTemplate', { projectId: libre.id, ...draftOf({ title: 'Refusé' }) }), 'FORBIDDEN');
-      await rejected(app.call('board.archiveTemplate', { projectId: libre.id, id, typeKey: 'action' }), 'FORBIDDEN');
-      await rejected(app.call('board.restoreTemplate', { projectId: libre.id, id, typeKey: 'action' }), 'FORBIDDEN');
-    }
-    await as('observateur');
-    expect((await app.call('board.getTemplates', { projectId: libre.id })).templates.length).toBeGreaterThan(0);
-    await as('administrateur');
-    expect(templateTables(app)).toBe(frozen);
-  });
-
-  it('écriture limitée à un type : le modèle d’un autre type ne s’archive ni ne se restaure ; celui de son type, oui', async () => {
-    m = await team();
-    const { app, libre, scoped, owner } = m as Awaited<ReturnType<typeof team>>;
-    const note = await app.call('board.saveTemplate', { projectId: libre.id, ...draftOf({ typeKey: 'note', title: 'Une note' }) });
-    const action = await app.call('board.saveTemplate', { projectId: libre.id, ...draftOf({ title: 'Une action' }) });
-    const onlyAction = await scoped('Écrit les actions', [{ grant: { kind: 'nature', nature: 'read' }, scope: WS }, { grant: { kind: 'nature', nature: 'write' }, scope: { kind: 'type', typeKey: 'action' } }]);
-    await app.call('access.selectAccount', { accountId: onlyAction });
-    await rejected(app.call('board.saveTemplate', { projectId: libre.id, ...draftOf({ typeKey: 'note', title: 'Refusée' }) }), 'FORBIDDEN');
-    await rejected(app.call('board.archiveTemplate', { projectId: libre.id, id: note.id, typeKey: 'note' }), 'FORBIDDEN');
-    expect(await app.call('board.archiveTemplate', { projectId: libre.id, id: action.id, typeKey: 'action' })).toEqual({ changed: true });
-    expect(await app.call('board.restoreTemplate', { projectId: libre.id, id: action.id, typeKey: 'action' })).toEqual({ changed: true });
-    await app.call('access.selectAccount', { accountId: owner.id });
-    expect((await app.call('board.getTemplates', { projectId: libre.id })).templates.find((t) => t.id === note.id)!.archivedAt).toBeNull();
-  });
-
-  it('lecture partielle : le droit se lit sans appel refusé, l’appel est refusé sans rien révéler, le Journal du compte ne cite aucun modèle', async () => {
-    m = await team();
-    const { app, libre, scoped, owner } = m as Awaited<ReturnType<typeof team>>;
-    await app.call('board.saveTemplate', { projectId: libre.id, ...draftOf({ title: 'TITRE-SECRET-DU-MODÈLE', labelNames: ['NOM-SECRET'], entries: ['CASE-SECRÈTE'] }) });
-    const partial = await scoped('Partiel', [
-      { grant: { kind: 'capability', method: 'items.list' }, scope: { kind: 'project', projectId: libre.id } },
-      { grant: { kind: 'capability', method: 'history.list' }, scope: { kind: 'project', projectId: libre.id } },
-    ]);
-    await app.call('access.selectAccount', { accountId: partial });
-    const caps = (await app.call('access.myPermissions', { projectId: libre.id })).capabilities;
-    expect(['granted', 'always']).not.toContain(caps.find((c) => c.method === 'board.getTemplates')?.decision);
-    const error = await app.call('board.getTemplates', { projectId: libre.id }).then(() => null, (e: unknown) => e);
-    expect((error as { code?: string }).code).toBe('FORBIDDEN');
-    expect(JSON.stringify(error)).not.toMatch(/SECRET|SECRÈTE/);
-    const history = JSON.stringify(await app.call('history.list', { projectId: libre.id, limit: 300 }));
-    expect(history).not.toMatch(/SECRET|SECRÈTE/);
-    await app.call('access.selectAccount', { accountId: owner.id });
   });
 });
 

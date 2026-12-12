@@ -14,7 +14,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
-import { stationDataOf } from '../../src/backend/modules/sync/station';
+import { stationDataOf } from '../../src/backend/modules/projectfile/station-data';
 import { poste, seedDemenagement, sql, testEnv, type TestEnv } from './f1a-montage';
 
 let env: TestEnv;

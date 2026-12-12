@@ -276,37 +276,6 @@ describe('RD-4g — relance complète, correction, droits', () => {
     // Relance 2 : une correction à la main ne « remplace » pas la partielle d'origine (elle n'est pas rendue par le moteur).
     expect((await transcripts(rec.id))[0]).toMatchObject({ version: 1, replacedBy: null });
   }, 30000);
-
-  it('espace d’équipe simulé : un compte en lecture seule voit la partielle signalée mais ne peut ni la corriger ni annuler la transcription d’un autre', async () => {
-    const { rec, engine } = await setup();
-    stub({ passages: 10, stopAfter: 2, stop: 'crash' });
-    await settle(start(rec, engine));
-    const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
-    const reader = await app.call('access.createAccount', { name: 'Marie Martin' });
-    const READS: AccessPermission = { grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'workspace' } };
-    const role = await app.call('access.createRole', { name: 'Lecture seule', permissions: [READS] });
-    await app.call('access.assign', { accountId: reader.id, roleId: role.id, scope: { kind: 'project', projectId } });
-    await app.call('access.selectAccount', { accountId: reader.id });
-    const [p] = await transcripts(rec.id);
-    expect(p).toMatchObject({ partialUntilMs: 6 * MIN });
-    const d = await app.call('recordings.transcript', { id: p!.id });
-    await expect(app.call('recordings.correctTranscript', { transcriptId: p!.id, segments: d.segments.map((s, index) => ({ index, text: s.text })) })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    // Relance 2 : une transcription lancée par Claire ne s'annule pas depuis le compte de Marie Martin ; seule Claire l'arrête.
-    await app.call('access.selectAccount', { accountId: owner.id });
-    stub({ passages: 10, stopAfter: 3, stop: 'hang' });
-    const run = settle(start(rec, engine));
-    await waitPassages(rec.id, 3, 10);
-    await app.call('access.selectAccount', { accountId: reader.id });
-    await expect(app.call('recordings.cancelTranscription', { recordingId: rec.id })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    await app.call('access.selectAccount', { accountId: owner.id });
-    expect(await app.call('recordings.cancelTranscription', { recordingId: rec.id })).toEqual({ cancelled: true });
-    const r = await run;
-    expect(r.ok ? null : r.e.details).toMatchObject({ partialVersion: 2, partialUntilMs: 9 * MIN });
-    expect((await transcripts(rec.id)).map((t) => [t.version, t.replacedBy ?? null])).toEqual([
-      [1, 2],
-      [2, null],
-    ]);
-  }, 30000);
 });
 
 describe('RD-4g relance 2 — deux annulations successives', () => {
@@ -416,34 +385,5 @@ describe('RD-4g relance 1 — le compte rendu et le partage disent la partielle'
     } finally {
       server.close();
     }
-  }, 30000);
-
-  it('partage d’une partielle (espace d’équipe simulé) : l’aperçu le dit, la copie partagée aussi', async () => {
-    await app.call('access.enableTeam', { confirm: true });
-    const { rec, engine } = await setup();
-    stub({ passages: 10, stopAfter: 4, stop: 'crash' });
-    await settle(start(rec, engine));
-    const current = await app.call('recordingShares.authorization');
-    await app.call('recordingShares.setAuthorization', { future: true, past: true, ...authorizationSinces(current, { future: true, past: true }, new Date().toISOString()) });
-    const pv = await app.call('recordingShares.preview', { recordingId: rec.id, kind: 'transcript' });
-    expect(pv.allowed, String(pv.refusal)).toBe(true);
-    expect(pv.version).toBe(1);
-    expect(pv.limits.join(' ')).toContain('Transcription partielle (jusqu’à 12 min)');
-    const share = await app.call('recordingShares.publish', {
-      recordingId: rec.id,
-      projectId: pv.projectId,
-      kind: 'transcript',
-      version: pv.version!,
-      sizeBytes: pv.sizeBytes!,
-      contentSha256: pv.contentSha256!,
-      coveringScope: pv.coveringScope!,
-      authorizationRef: pv.authorizationRef!,
-      authorAccountId: app.requireSession().actor.id,
-      retention: { durationDays: null, justification: '', dueAt: null, automatic: false },
-    });
-    const content = app.requireSession().db.get<{ content: Uint8Array }>("SELECT content FROM recording_share_contents WHERE share_id = ? AND direction = 'published'", share.id)!;
-    const env = decodeRecordingShareEnvelope(content.content) as { text: string };
-    expect(env.text.startsWith('Transcription partielle (jusqu’à 12 min) : la suite de la réunion n’a pas été transcrite.')).toBe(true);
-    expect(env.text).toContain('Passage 4 :');
   }, 30000);
 });

@@ -237,25 +237,6 @@ export const SOURCE_READS = ['projects.get', 'items.list', 'items.get', 'phases.
 /** Méthodes appelées sur le projet neuf : leurs droits sont lus sur lui, juste après sa création. */
 export const NEW_PROJECT_METHODS = ['phases.plan', 'label.create', 'items.create', 'label.attach', 'checklist.addList', 'checklist.add', 'items.get', 'items.update', 'links.create'] as const;
 
-interface StatusRead {
-  team: boolean;
-  /** Compte du statut : `undefined` hors équipe, `null` sans compte choisi. */
-  account: string | null | undefined;
-}
-
-async function statusOf(call: CopyCall): Promise<StatusRead> {
-  const s = (await call('access.status')) as { team?: unknown; currentAccount?: { id?: unknown } | null };
-  const team = s.team === true;
-  return { team, account: team ? (typeof s.currentAccount?.id === 'string' ? s.currentAccount.id : null) : undefined };
-}
-
-/** Méthodes accordées (`always`, `granted`) par l'aperçu du compte attendu ; l'aperçu d'un autre compte n'accorde rien (D-235). */
-async function grantedFor(call: CopyCall, account: string | null | undefined, projectId: string | null): Promise<Set<string>> {
-  const mine = (await call('access.myPermissions', projectId ? { projectId } : {})) as { account?: { id: string } | null; capabilities: { method: string; decision: string }[] };
-  if ((mine.account?.id ?? null) !== account) return new Set();
-  return new Set(mine.capabilities.filter((c) => c.decision === 'always' || c.decision === 'granted').map((c) => c.method));
-}
-
 export interface CopyRights {
   team: boolean;
   account: string | null | undefined;
@@ -267,23 +248,15 @@ export interface CopyRights {
   lentHere: boolean;
 }
 
-/** Droits de la duplication, lus sans trace. Hors équipe : tout est permis ; les relais du poste sont lus (`projectfile.relays`, permise). */
+/** Droits de la duplication : V1 individuelle (D-313), tout est permis ; les relais du poste sont lus (`projectfile.relays`). */
 export async function readCopyRights(call: CopyCall, sourceId: string): Promise<CopyRights> {
-  const status = await statusOf(call);
-  if (!status.team) {
-    const relays = (await call('projectfile.relays', {})) as { projectId: string; role: string; kind: string; state: string }[];
-    return { team: false, account: undefined, create: true, readsAll: true, lentHere: isLentToHere(relays, sourceId) };
-  }
-  const space = await grantedFor(call, status.account, null);
-  const project = await grantedFor(call, status.account, sourceId);
-  return { team: true, account: status.account, create: space.has('projects.create'), readsAll: SOURCE_READS.every((m) => project.has(m)), lentHere: false };
+  const relays = (await call('projectfile.relays', {})) as { projectId: string; role: string; kind: string; state: string }[];
+  return { team: false, account: undefined, create: true, readsAll: true, lentHere: isLentToHere(relays, sourceId) };
 }
 
-/** Méthodes refusées sur le projet neuf (lues sans trace). Hors équipe : aucune. */
-export async function deniedOnNewProject(call: CopyCall, rights: Pick<CopyRights, 'team' | 'account'>, projectId: string): Promise<ReadonlySet<string>> {
-  if (!rights.team) return new Set();
-  const granted = await grantedFor(call, rights.account, projectId);
-  return new Set(NEW_PROJECT_METHODS.filter((m) => !granted.has(m)));
+/** Méthodes refusées sur le projet neuf : aucune en V1 individuelle. */
+export function deniedOnNewProject(_call: CopyCall, _rights: Pick<CopyRights, 'team' | 'account'>, _projectId: string): Promise<ReadonlySet<string>> {
+  return Promise.resolve(new Set());
 }
 
 /* --------------------------------------------------------------------------------------------------------- Lire la source */

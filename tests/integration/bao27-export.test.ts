@@ -8,70 +8,17 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { BackendApp } from '../../src/backend/app/backend-app';
 import { SqliteDb } from '../../src/backend/db/sqlite';
 import { readSchema } from '../../src/backend/modules/projectfile/schema-info';
 import { classifyTables } from '../../src/backend/modules/projectfile/select';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
-import { testEnv, type TestEnv } from '../helpers/backend';
+import { type TestEnv } from '../helpers/backend';
 
 const TABLE = 'workcal_leave_requests';
-/** Dates que seules des demandes portent : l'une refusée, l'autre en attente. */
-const REFUSED = '2031-08-18';
-const PENDING = '2031-07-07';
-const PASSWORD = 'mot-de-passe-d-essai-bao27';
-const span = (d: string) => ({ from: d, to: d, part: 'day' as const });
-
 let env: TestEnv | undefined;
 afterEach(() => {
   env?.cleanup();
   env = undefined;
-});
-
-async function teamWithRequests() {
-  env = testEnv();
-  const a = env.makeApp();
-  const directory = join(env.workspacesDir, 'ws');
-  await a.call('workspace.create', { directory, name: 'Équipe' });
-  const marc = (await a.call('access.enableTeam', { confirm: true, accountName: 'Marc' })).currentAccount!;
-  const marie = await a.call('access.createAccount', { name: 'Marie' });
-  await a.call('access.selectAccount', { accountId: marie.id });
-  await a.call('workcal.leaveRequest', span(PENDING));
-  const refused = (await a.call('workcal.leaveRequest', span(REFUSED))).requests.find((r) => r.from === REFUSED)!;
-  await a.call('access.selectAccount', { accountId: marc.id });
-  await a.call('workcal.leaveDecide', { id: refused.id, rev: refused.rev, decision: 'refuse' });
-  return { a, directory, marc, marie };
-}
-const rows = (a: BackendApp) => a.requireSession().db.all<{ from_day: string; status: string }>(`SELECT from_day, status FROM ${TABLE} ORDER BY from_day`);
-
-describe('BAO-27 : export', () => {
-  it('export JSON et export anonymisé : aucune demande (ni le nom de la table, ni une date de demande)', async () => {
-    const w = await teamWithRequests();
-    for (const [name, privacy] of [['complet', undefined], ['anonymise', { anonymizeOthers: true }]] as const) {
-      const destination = join(env!.root, `export-${name}.json`);
-      await w.a.call('backup.exportData', { destination, plain: true, ...(privacy ? { privacy } : {}) });
-      const text = readFileSync(destination, 'utf8');
-      expect(text.includes(TABLE), `${name} : nom de la table`).toBe(false);
-      expect(text.includes(REFUSED), `${name} : date d’une demande refusée`).toBe(false);
-      expect(text.includes(PENDING), `${name} : date d’une demande en attente`).toBe(false);
-    }
-  }, 120_000);
-
-  it('la sauvegarde complète, restaurée sur ce poste, rend les demandes telles quelles', async () => {
-    const w = await teamWithRequests();
-    const before = rows(w.a);
-    expect(before).toEqual([{ from_day: PENDING, status: 'pending' }, { from_day: REFUSED, status: 'refused' }]);
-    const archive = join(env!.root, 'sauvegarde.posbackup');
-    await w.a.call('backup.create', { destination: archive, password: PASSWORD });
-    const copy = join(env!.root, 'restaure');
-    await w.a.call('backup.restore', { path: archive, directory: copy, password: PASSWORD });
-    w.a.dispose();
-    const b = env!.makeApp({ settingsDir: join(env!.root, 'reglages-restaure') });
-    await b.call('workspace.open', { directory: copy });
-    expect(rows(b)).toEqual(before);
-    await b.call('access.selectAccount', { accountId: w.marie.id });
-    expect((await b.call('workcal.leaves')).requests.map((r) => [r.from, r.status, r.decidedByName]).sort()).toEqual([[PENDING, 'pending', null], [REFUSED, 'refused', 'Marc']]);
-  }, 120_000);
 });
 
 describe('BAO-27 : fichier de projet et assistant', () => {

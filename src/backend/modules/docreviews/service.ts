@@ -155,7 +155,7 @@ export class DocReviewService {
   }
 
   private isTeam(): boolean {
-    return this.s.db.get<{ value: string }>(`SELECT value FROM access_settings WHERE key = 'team'`)?.value === '1';
+    return false;
   }
 
   /** Comptes de l'équipe (aucun hors équipe : tout relecteur y est « sans compte »). */

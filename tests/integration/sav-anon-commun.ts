@@ -1,7 +1,7 @@
 /**
- * Chantier SAV-ANON-COURRIELS — outils communs des essais de l'export anonymisé (`sav-anon-*.test.ts`) : espace d'équipe
- * réel (« exportateur » et « Bernard », administrateur, qui saisit les données), comptes et envois par l'API réelle contre
- * les serveurs simulés existants, export déchiffré et relu. Aucune écriture directe dans les tables de traces.
+ * Chantier SAV-ANON-COURRIELS — outils communs des essais de l'export anonymisé (`sav-anon-*.test.ts`) : espace individuel
+ * réel (le profil du poste saisit et exporte), comptes et envois par l'API réelle contre les serveurs simulés existants,
+ * export déchiffré et relu. Aucune écriture directe dans les tables de traces.
  */
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -44,51 +44,34 @@ export interface Space {
   env: TestEnv;
   app: BackendApp;
   projectId: string;
-  /** Profil du poste, devenu le premier compte de l'équipe. */
+  /** Profil du poste (seul acteur de l'espace individuel). */
   creator: { id: string; name: string };
-  /** Compte qui exporte (le profil du poste, ou un troisième compte). */
+  /** Compte qui exporte : le profil du poste. */
   exporter: { id: string; name: string };
-  bernardId: string;
   sorties: string;
-  /** Compte actif : l'exportateur (avant un export) ou Bernard (pour saisir). */
-  as(who: 'exporter' | 'bernard'): Promise<void>;
   exported(anonymize: boolean): Promise<Exported>;
 }
 
 /**
- * Espace d'équipe neuf : méthode « hybride » (champ `responsable` de genre personne), Bernard actif à la sortie.
- * `before` : saisies faites **avant** le passage en équipe, par le profil du poste (l'assistant ne remplit un champ qu'en
- * espace individuel). `exporter: 'third'` : l'export est fait par un troisième compte (« Exportatrice »), si bien que le
- * profil du poste est lui aussi « un autre compte » ; par défaut, l'exportateur est le profil du poste.
+ * Espace individuel neuf : méthode « hybride » (champ `responsable` de genre personne). `before` : saisies faites juste
+ * après la création du projet, par le profil du poste. L'exportateur est le profil du poste.
  */
-export async function openSpace(opts: { before?: (app: BackendApp, projectId: string) => Promise<void>; exporter?: 'creator' | 'third' } = {}): Promise<Space> {
+export async function openSpace(opts: { before?: (app: BackendApp, projectId: string) => Promise<void> } = {}): Promise<Space> {
   const env = testEnv();
   const app = env.makeApp({ secrets: new MemorySecretStore() });
   await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'WS' });
   await app.call('methods.importDefinition', { definition: hybride_1_0_0 });
   const projectId = (await app.call('projects.create', { name: 'Refonte intranet', methodKey: 'pret.hybride' })).id;
   await opts.before?.(app, projectId);
-  const creator = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
-  const admin = (await app.call('access.roles')).find((r) => r.fromPreset === 'administrateur')!;
-  const account = async (name: string) => {
-    const a = await app.call('access.createAccount', { name });
-    await app.call('access.assign', { accountId: a.id, roleId: admin.id, scope: { kind: 'workspace' } });
-    return a;
-  };
-  const bernard = await account('Bernard');
-  const exporter = opts.exporter === 'third' ? await account('Exportatrice') : creator;
-  await app.call('access.selectAccount', { accountId: bernard.id });
+  const creator = await app.call('profile.get');
   const sorties = join(env.root, 'sorties');
   mkdirSync(sorties, { recursive: true });
   let n = 0;
-  const as = async (who: 'exporter' | 'bernard') => void (await app.call('access.selectAccount', { accountId: who === 'exporter' ? exporter.id : bernard.id }));
   const exported = async (anonymize: boolean): Promise<Exported> => {
-    await as('exporter');
     const dest = join(sorties, `${anonymize ? 'anonyme' : 'clair'}-${(n += 1)}.json`);
     await app.call('backup.exportData', { destination: dest, password: PW, ...(anonymize ? { privacy: { anonymizeOthers: true } } : {}) });
     const raw = (await decryptPayload(dest, { password: PW })).plain.toString('utf8');
     const doc = JSON.parse(raw) as Exported['doc'];
-    await as('bernard');
     return {
       raw,
       doc,
@@ -100,7 +83,8 @@ export async function openSpace(opts: { before?: (app: BackendApp, projectId: st
       eventsOf: (kind) => doc.events.filter((e) => e.entityKind === kind),
     };
   };
-  return { env, app, projectId, creator: { id: creator.id, name: creator.name }, exporter: { id: exporter.id, name: exporter.name }, bernardId: bernard.id, sorties, as, exported };
+  const me = { id: creator.id, name: creator.name };
+  return { env, app, projectId, creator: me, exporter: me, sorties, exported };
 }
 
 /** Relie un compte Microsoft 365 chez le faux fournisseur (le compte actif en devient le propriétaire). */

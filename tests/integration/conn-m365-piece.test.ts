@@ -256,34 +256,3 @@ describe('Microsoft 365 : compte rendu publié joint au courriel', () => {
     expect(workFolders()).toEqual([]);
   });
 });
-
-describe('Microsoft 365 : compte rendu joint et droits', () => {
-  it('un Responsable du projet A n’envoie pas le compte rendu d’une réunion du projet B', async () => {
-    const projectB = (await app.call('projects.create', { name: 'Projet B', methodKey: 'builtin.simple' })).id;
-    const meetingB = (await app.call('meetings.schedule', { projectId: projectB, title: 'Comité du projet B', date: '2026-11-17' })).meeting.id;
-    await publish(meetingB);
-    await publish();
-    await app.call('access.enableTeam', { confirm: true });
-    const lead = await app.call('access.createAccount', { name: 'Responsable de A' });
-    const role = await app.call('access.createRole', { name: 'Rôle responsable', fromPreset: 'responsable-projet' });
-    await app.call('access.assign', { accountId: lead.id, roleId: role.id, scope: { kind: 'project', projectId } });
-    await app.call('access.selectAccount', { accountId: lead.id });
-    const mine = await connected('Compte du responsable');
-    const base = { id: mine.id, to: ['alice@exemple.test'], subject: 'Compte rendu', body: 'Texte', minutes: { version: 1, format: 'docx' as const } };
-    const before = sim.graphLog.length;
-    // Réunion du projet B annoncée dans le projet A : contrôle du service.
-    const wrongProject = { code: 'VALIDATION', message: expect.stringMatching(/n’appartient pas à ce projet.*Rien n’a été envoyé/) };
-    await expect(app.call('connectors.m365MailPreview', { ...base, projectId, meetingId: meetingB })).rejects.toMatchObject(wrongProject);
-    await expect(app.call('connectors.m365MailSend', { ...base, projectId, meetingId: meetingB, fingerprint: 'x', consent: true })).rejects.toMatchObject(wrongProject);
-    // Réunion du projet B dans le projet B : refus des droits.
-    await expect(app.call('connectors.m365MailPreview', { ...base, projectId: projectB, meetingId: meetingB })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    await expect(app.call('connectors.m365MailSend', { ...base, projectId: projectB, meetingId: meetingB, fingerprint: 'x', consent: true })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    expect(sim.graphLog).toHaveLength(before);
-    expect(sim.mails).toHaveLength(0);
-    expect(workFolders()).toEqual([]);
-    // Dans son projet, il joint et envoie.
-    const ok = await app.call('connectors.m365MailPreview', { ...base, projectId, meetingId });
-    expect(await app.call('connectors.m365MailSend', { ...base, projectId, meetingId, fingerprint: ok.fingerprint, consent: true })).toMatchObject({ outcome: 'sent', attachment: { fileName: ok.attachment!.fileName } });
-    expect(sim.mails).toHaveLength(1);
-  });
-});

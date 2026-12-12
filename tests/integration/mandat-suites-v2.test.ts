@@ -76,36 +76,6 @@ describe('suites-v2 — marque « en retard » dans `finance.workload` (EXT-C-a)
     expect(JSON.stringify(w.resources)).not.toContain('"late":true');
     expect(events(s.a)).toBe(before);
   }, 60_000);
-
-  async function member(a: BackendApp, name: string, permissions: AccessPermission[]) {
-    const admin = (await a.call('access.enableTeam', { confirm: true, accountName: 'Marc Petit' })).currentAccount!;
-    await a.call('access.selectAccount', { accountId: admin.id });
-    const acc = await a.call('access.createAccount', { name });
-    const role = await a.call('access.createRole', { name: `Rôle de ${name}`, permissions });
-    await a.call('access.assign', { accountId: acc.id, roleId: role.id, scope: WS });
-    await a.call('access.selectAccount', { accountId: acc.id });
-  }
-
-  it('lecteur partiel (« Ancien » et « Sans date » seulement) : recalcul sur ses éléments, ses marques seules ; rien de « Vieux reste »', async () => {
-    const s = await seeded();
-    await member(s.a, 'Basile Partiel', [group('projects'), group('finance'), object(s.ancien.id), object(s.sansDate.id)]);
-    const w = await s.a.call('finance.workload', { projectId: s.alpha.id });
-    expect(w.unscheduled.map((u) => [u.title, u.load, u.late ?? false])).toEqual([
-      ['Ancien', 2, true],
-      ['Sans date', 1, false],
-    ]);
-    expect(w.resources.map((r) => [r.resource, r.late ?? 0, r.unscheduled])).toEqual([['Claire', 2, 3]]);
-    const text = JSON.stringify(w);
-    for (const hidden of ['Vieux reste', 'Câblage', s.vieux.id, s.cablage.id, 'Paul']) expect(text, hidden).not.toContain(hidden);
-  }, 60_000);
-
-  it('lecteur partiel qui ne lit que la charge sans date : aucune marque, aucun retard', async () => {
-    const s = await seeded();
-    await member(s.a, 'Basile Partiel', [group('projects'), group('finance'), object(s.sansDate.id)]);
-    const w = await s.a.call('finance.workload', { projectId: s.alpha.id });
-    expect(w.unscheduled.map((u) => u.title)).toEqual(['Sans date']);
-    expect(JSON.stringify(w)).not.toContain('"late"');
-  }, 60_000);
 });
 
 /* ------------------------------------------------------------------ PDF du dossier d'opportunité : montants du rapprochement figé */
@@ -163,7 +133,7 @@ describe('suites-v2 — montants du rapprochement figé au PDF, en mode individu
     throw new Error('un refus était attendu');
   };
 
-  it('mode individuel : le tableau du rapprochement figé et ses montants sont imprimés ; mode lu par `access.status` après la destination ; aucun `finance.*`', async () => {
+  it('mode individuel : le tableau du rapprochement figé et ses montants sont imprimés ; aucun `finance.*`', async () => {
     const d = await create();
     calls = [];
     const r = await exportTo(d.id, 'individuel.pdf');
@@ -174,37 +144,8 @@ describe('suites-v2 — montants du rapprochement figé au PDF, en mode individu
     expect(html).not.toContain(MENTION);
     // Montants tapés jamais remplacés.
     expect(html).toContain(`${formatAmount(12_000)} €`);
-    expect(exportCalls()).toEqual(['analysis.get', 'projects.get', 'access.status']);
+    expect(exportCalls()).toEqual(['analysis.get', 'projects.get']);
     expect(calls.filter((m) => m.startsWith('finance.'))).toEqual([]);
-  });
-
-  it('administrateur en équipe (il lit tout le budget) : la mention seule, aucun montant du budget', async () => {
-    const d = await create();
-    await app.call('access.enableTeam', { confirm: true });
-    calls = [];
-    await exportTo(d.id, 'equipe-admin.pdf');
-    const html = lastHtml();
-    expect(html).toContain(MENTION);
-    for (const amount of AMOUNTS) expect(html, amount).not.toContain(amount);
-    expect(html).toContain(`${formatAmount(12_000)} €`);
-    expect(exportCalls()).toContain('access.status');
-    expect(calls.filter((m) => m.startsWith('finance.'))).toEqual([]);
-  });
-
-  it('Lou (équipe, lit le projet, pas le budget) : la mention seule ; aucun refus inscrit par l’export', async () => {
-    const d = await create();
-    await app.call('access.enableTeam', { confirm: true });
-    const lou = await app.call('access.createAccount', { name: 'Lou' });
-    const role = await app.call('access.createRole', { name: 'Lecture du projet', permissions: [group('projects')] });
-    await app.call('access.assign', { accountId: lou.id, roleId: role.id, scope: WS });
-    await app.call('access.selectAccount', { accountId: lou.id });
-    const denials = () => app.requireSession().db.get<{ n: number }>("SELECT COUNT(*) AS n FROM events WHERE entity_kind = 'access_denial'")!.n;
-    const before = denials();
-    await exportTo(d.id, 'lou.pdf');
-    const html = lastHtml();
-    expect(html).toContain(MENTION);
-    for (const amount of AMOUNTS) expect(html, amount).not.toContain(amount);
-    expect(denials()).toBe(before);
   });
 
   it('dossier sans rapprochement : aucun `access.status`, aucun tableau du rapprochement', async () => {

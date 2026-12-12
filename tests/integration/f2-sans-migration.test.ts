@@ -8,7 +8,6 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
-import { ACCESS_PRESETS } from '../../src/core/access/presets';
 import { PROJECT_FILES_DIR } from '../../src/core/contracts/project-file';
 import { signerOf, forge, table } from './f1a-montage';
 import { call, depositKit, spaceFingerprint, tree, type DepositKit } from './f2-montage';
@@ -32,20 +31,6 @@ describe('F2 — aucune migration, aucun droit changé', () => {
     expect(migrationsOf(kit.paul)).toEqual(before);
     expect(migrationsOf(kit.marie)).toEqual(marieBefore);
     expect(before).toEqual(marieBefore);
-  });
-
-  it('aucun préréglage ne reçoit les méthodes nouvelles ; aucun compte ni aucune règle de droit n’est créé ou changé', async () => {
-    const NEW = ['projectfile.list', 'projectfile.deposit', 'profile.nameStatus', 'profile.confirmName'];
-    const text = JSON.stringify(ACCESS_PRESETS);
-    for (const m of NEW) expect(text, m).not.toContain(m);
-    kit = await depositKit();
-    const db = kit.paul.app.requireSession().db;
-    const count = (t: string): number => (db.get<{ n: number }>(`SELECT count(*) AS n FROM ${t}`)?.n ?? 0);
-    const tables = ['access_accounts', 'access_roles', 'access_assignments'].filter((t) => db.get("SELECT 1 AS x FROM sqlite_master WHERE type = 'table' AND name = ?", t));
-    const before = tables.map(count);
-    await kit.deposit();
-    await call(kit.paul.app, 'projectfile.list', {});
-    expect(tables.map(count)).toEqual(before);
   });
 });
 

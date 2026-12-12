@@ -46,7 +46,6 @@ let L: Record<string, AnyFn>;
 let P: Record<string, AnyFn>;
 let readScreenScope: () => Promise<{ me: string | null; accountKey: string | null }>;
 let call: AnyFn;
-let resetExpectedAccount: () => void;
 const RUNTIME = {
   budget: '../../src/renderer/features/changes/report-budget',
   load: '../../src/renderer/features/changes/load',
@@ -59,7 +58,7 @@ beforeAll(async () => {
   L = (await import(RUNTIME.load)) as typeof L;
   P = (await import(RUNTIME.permissions)) as typeof P;
   ({ readScreenScope } = (await import(RUNTIME.person)) as { readScreenScope: typeof readScreenScope });
-  ({ call, resetExpectedAccount } = (await import(RUNTIME.client)) as { call: AnyFn; resetExpectedAccount: () => void });
+  ({ call } = (await import(RUNTIME.client)) as { call: AnyFn });
 });
 
 let env: TestEnv;
@@ -124,7 +123,6 @@ async function decisionsOf(app: BackendApp, def: MethodDefinition, projectId: st
   return budgetDecisions(approved, tracesOf);
 }
 const initialOf = (projectId: string) => (L.loadInitialComparison as (p: string) => Promise<Initial>)(projectId);
-const denials = (app: BackendApp) => app.requireSession().db.all<{ n: number }>(`SELECT COUNT(*) AS n FROM events WHERE action = 'access.denied'`)[0]!.n;
 
 describe('EXT-D5 et S19 : hausse puis économie approuvées ; initial, révisé, réalisé et les deux décisions', () => {
   it('recette : écarts expliqués par la hausse reportée ; l’économie montrée sans effet ; totaux sans double comptage ; aucun négatif (EXT-D3)', async () => {
@@ -182,34 +180,6 @@ describe('EXT-D5 et S19 : hausse puis économie approuvées ; initial, révisé,
     expect(cmp.baseline.label).toBe('Après le report');
     const rows = budgetVariances(cmp.budget!, cmp.baseline.capturedAt, await decisionsOf(app, def, projectId));
     expect(rows[0]).toMatchObject({ measure: 'planned', initial: 2700, revised: 2700, delta: 0, byDecisions: 0, unexplained: 0 });
-  });
-
-  it('accès limité : lit le projet et ses références, pas le budget : aucun montant initial ni révisé ; sans les références : rien appelé ; aucun refus inscrit', async () => {
-    const { app, projectId, def, approve } = await setup();
-    await app.call('baselines.capture', { projectId, label: 'Référence initiale' });
-    const hausse = await approve('Mobilier en plus', 1000);
-    await report(app, def, projectId, hausse.id);
-    await app.call('access.enableTeam', { confirm: true });
-    const WS = { kind: 'workspace' } as const;
-    const group = (g: string): AccessPermission => ({ grant: { kind: 'group', group: g, nature: 'read' }, scope: WS });
-    const role = await app.call('access.createRole', { name: 'Lecteur sans budget', permissions: ['projects', 'items', 'links', 'milestones'].map(group) });
-    const noRef = await app.call('access.createRole', { name: 'Lecteur sans références', permissions: ['projects', 'items', 'links'].map(group) });
-    const lou = await app.call('access.createAccount', { name: 'Lou' });
-    const max = await app.call('access.createAccount', { name: 'Max' });
-    await app.call('access.assign', { accountId: lou.id, roleId: role.id, scope: WS });
-    await app.call('access.assign', { accountId: max.id, roleId: noRef.id, scope: WS });
-    const before = denials(app);
-    await app.call('access.selectAccount', { accountId: lou.id });
-    resetExpectedAccount();
-    const lim = (await initialOf(projectId)) as { status: string; comparison: BaselineComparison };
-    expect(lim.status).toBe('ok');
-    expect(lim.comparison.budget).toBeNull();
-    expect(await (P.permissionFor as (m: string, p: string) => Promise<string>)('finance.budget', projectId)).toBe('no');
-    expect(await (P.callIfAllowed as AnyFn)('finance.budget' as never, { projectId } as never, projectId as never)).toBeNull();
-    await app.call('access.selectAccount', { accountId: max.id });
-    resetExpectedAccount();
-    expect(await initialOf(projectId)).toEqual({ status: 'no_right' });
-    expect(denials(app)).toBe(before);
   });
 });
 
@@ -275,53 +245,16 @@ describe('EXT-D4 : rapprochement du dossier d’opportunité', () => {
 
   /** État de la section pour le compte courant, comme l'écran : personne de l'écran, puis aperçu du droit, puis la règle du noyau. */
   const screenAccess = async (projectId: string) => {
-    resetExpectedAccount();
     const { accountKey } = await readScreenScope();
     const right = await (P.permissionFor as (m: string, p: string) => Promise<'yes' | 'no' | 'partial'>)('finance.budget', projectId);
     return reconciliationAccess(accountKey === null ? null : accountKey === 'local', right);
   };
 
-  it('accès limité sur l’API : ouvert en mode individuel seulement ; en équipe rien n’est figé et Lou (sans « Lire le budget ») ne reçoit aucun montant par analysis.get, analysis.list ni history.list', async () => {
+  it('accès sur l’API : ouvert en mode individuel', async () => {
     const { app, projectId, def, approve } = await setup();
-    // Montant repérable du budget (fictif) : rien de lui ne doit sortir vers Lou.
     await app.call('items.create', { projectId, typeKey: 'ligne_budgetaire', title: 'Signalétique', fields: { montant_prevu: 7777 } });
     const hausse = await approve('Mobilier en plus', 1000);
     await report(app, def, projectId, hausse.id);
     expect(await screenAccess(projectId)).toBe('open');
-
-    await app.call('access.enableTeam', { confirm: true });
-    const WS = { kind: 'workspace' } as const;
-    const group = (g: string): AccessPermission => ({ grant: { kind: 'group', group: g, nature: 'read' }, scope: WS });
-    const role = await app.call('access.createRole', { name: 'Lecteur des analyses sans budget', permissions: ['projects', 'items', 'links', 'history'].map(group) });
-    const lou = await app.call('access.createAccount', { name: 'Lou' });
-    await app.call('access.assign', { accountId: lou.id, roleId: role.id, scope: WS });
-
-    // Compte qui lit le budget, en équipe : la section est fermée (aucun « Rapprocher », aucun « Figer »). Le dossier est enregistré
-    // comme l'écran le peut alors : sans rapprochement.
-    expect(await (P.permissionFor as (m: string, p: string) => Promise<string>)('finance.budget', projectId)).toBe('yes');
-    expect(await screenAccess(projectId)).toBe('team');
-    const dossier = await app.call('analysis.create', { projectId, kind: 'opportunity', title: 'Dossier de la médiathèque', data: DOSSIER });
-    await app.call('analysis.update', { projectId, id: dossier.id, rev: dossier.rev, title: dossier.title, data: { ...DOSSIER, recommendation: 'Retenir B.' } });
-
-    const before = denials(app);
-    await app.call('access.selectAccount', { accountId: lou.id });
-    expect(await screenAccess(projectId)).toBe('no_right');
-    expect(await (P.callIfAllowed as AnyFn)('finance.budget' as never, { projectId } as never, projectId as never)).toBeNull();
-    const got = await app.call('analysis.get', { projectId, id: dossier.id });
-    const listed = await app.call('analysis.list', { projectId });
-    // Historique : seuls les événements du dossier comptent ici (Lou lit les éléments, donc les lignes budgétaires une à une : règle
-    // existante des groupes, hors tranche).
-    const history = ((await app.call('history.list', { projectId } as never)) as { entityKind: string; entityId: string; action: string }[]).filter((e) => e.entityId === dossier.id);
-    expect(history.map((e) => e.action)).toEqual(expect.arrayContaining(['analysis.created', 'analysis.updated']));
-    expect((got.data as OpportunityData).reconciliation ?? null).toBeNull();
-    expect((got.data as OpportunityData).recommendation).toBe('Retenir B.');
-    for (const out of [got, listed, history]) {
-      const text = JSON.stringify(out);
-      expect(text).not.toContain('"reconciliation":{');
-      // Montant cherché comme nombre isolé : un identifiant tiré au hasard peut contenir « 7777 » (faux rouge vu à l'assemblage de
-      // la vague 8 du mandat D-288, coordination).
-      for (const n of ['7777', '10777', '11000']) expect(text).not.toMatch(new RegExp(`(?<![0-9a-f-])${n}(?![0-9a-f-])`));
-    }
-    expect(denials(app)).toBe(before);
   });
 });

@@ -1,15 +1,12 @@
 /**
  * SAV-6b (UC-02, UC-03, REV-DE-3 e ; chantier SAV-FINALISATION, tranche T-B) : `backup.checkDirectory` dit si le dossier
  * proposé pour un espace (création à l'accueil, restauration) est synchronisé par un service de nuage, et propose un dossier
- * du PC (`<profil>/Project OS/<nom>`). Jamais un refus ; sans espace ouvert (accueil) comme avec ; en équipe, toujours
- * permise (ligne `always(…, POSTE)` du catalogue) : un Observateur l'appelle sans qu'aucun refus soit inscrit au Journal.
+ * du PC (`<profil>/Project OS/<nom>`). Jamais un refus ; sans espace ouvert (accueil) comme avec.
  * Profil simulé : `HOME` du processus d'essai renvoyé vers un dossier temporaire (détection réelle, `os.homedir()`).
  */
 import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { buildRules } from '../../src/core/access/catalog';
-import { API_MODULE_PARAMS } from '../../src/core/contracts/api';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 let env: TestEnv;
@@ -66,27 +63,5 @@ describe('backup.checkDirectory (SAV-6b)', () => {
   it('paramètres contrôlés par le contrat : chemin vide refusé', async () => {
     const app = env.makeApp();
     await expect(app.call('backup.checkDirectory', { path: '' })).rejects.toMatchObject({ code: 'VALIDATION' });
-  });
-
-  it('catalogue : toujours permise, concerne le poste (comme `workspace.suggestDirectory`)', () => {
-    const rule = buildRules(API_MODULE_PARAMS).get('backup.checkDirectory');
-    expect(rule).toMatchObject({ status: 'always', nature: 'read', group: 'backup' });
-    expect(rule?.always).toBe(buildRules(API_MODULE_PARAMS).get('workspace.suggestDirectory')?.always);
-  });
-
-  it('en équipe, un Observateur l’appelle : réponse rendue, aucun refus inscrit au Journal', async () => {
-    const app = env.makeApp();
-    await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'Équipe' });
-    const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
-    const eve = await app.call('access.createAccount', { name: 'Ève' });
-    const role = await app.call('access.createRole', { name: 'Observateur', fromPreset: 'observateur' });
-    await app.call('access.assign', { accountId: eve.id, roleId: role.id, scope: { kind: 'workspace' } });
-    const seq0 = (await app.call('history.list', { limit: 1 }))[0]?.seq ?? 0;
-    await app.call('access.selectAccount', { accountId: eve.id });
-    const r = await app.call('backup.checkDirectory', { path: join(env.workspacesDir, 'Autre') });
-    expect(r).toEqual({ synced: null, alternative: null });
-    await app.call('access.selectAccount', { accountId: owner.id });
-    const denied = (await app.call('history.list', { limit: 500 })).filter((e) => e.seq > seq0 && e.action === 'access.denied');
-    expect(denied).toEqual([]);
   });
 });

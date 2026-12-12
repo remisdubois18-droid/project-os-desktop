@@ -71,22 +71,20 @@ export async function loadActivity(now: Date = new Date()): Promise<ActivityLoad
   const ensure = () => {
     if (!isLatest()) throw new SupersededLoadError();
   };
-  const access = await call('access.status');
-  ensure();
   const profile = await call('profile.get');
   ensure();
-  const team = access.team;
-  const accountId = team ? (access.currentAccount?.id ?? null) : null;
-  // Même règle que `readScreenScope`, sur cette lecture-ci : le compte choisi en équipe, le nom du profil hors équipe.
+  const team = false;
+  const accountId = null;
+  // Même règle que `readScreenScope` : le nom du profil.
   const profileName = profile.name.trim();
-  const meName = team ? (access.currentAccount?.name ?? null) : profileName ? profileName : null;
-  if (meName === null || (team && accountId === null)) return { ...EMPTY_ACTIVITY, team };
+  const meName = profileName ? profileName : null;
+  if (meName === null) return { ...EMPTY_ACTIVITY, team };
   const peopleList = await callIfAllowed('people.list', undefined).catch((e: unknown) => {
     if (e instanceof SupersededLoadError) throw e;
     return null;
   });
   ensure();
-  const people = withPeopleList(peopleFrom(access, profile.name), peopleList);
+  const people = withPeopleList(peopleFrom(profile), peopleList);
   let seenFailed = false;
   const seen = await call('activity.seen').catch(() => {
     seenFailed = true;

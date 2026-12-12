@@ -140,9 +140,9 @@ export class FillService {
     readonly call: AnonymizeCall,
   ) {}
 
+  /** V1 individuelle (D-313) : toujours permis. */
   async #individualOnly(): Promise<void> {
-    const status = (await this.call('access.status', undefined)) as { team: boolean };
-    if (status.team) throw new PosError('VALIDATION', FILL_TEAM_REFUSAL);
+    await Promise.resolve();
   }
 
   /**

@@ -1,7 +1,7 @@
 /**
  * IA-REF (UC-41) — tableau « Envois » de l'aide « Formule proposée par l'assistant » du Studio : mêmes colonnes que
  * celui de l'onglet Assistants, dit « envois faits depuis ce poste », sans contenu ; la lecture passe par
- * `callIfAllowed` : un compte sans le droit ne fait aucun appel (aucun refus inscrit au Journal).
+ * `callIfAllowed` (espace individuel, D-313 : la lecture part toujours).
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -9,8 +9,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FormulaRun } from '../../src/core/contracts/api/assistantFill';
 
 const calls: [string, unknown][] = [];
-let team = true;
-let decision: string | undefined = 'granted';
 let broken = false;
 const RUNS: FormulaRun[] = [
   { id: 'r3', configId: 'c1', configLabel: 'IA en ligne', model: 'modele-a', destination: 'ia.example:443', at: '2026-11-19T10:03:00.000Z', byName: 'Camille', sentChars: 812, outcome: 'failed', errorKind: 'server' },
@@ -23,8 +21,6 @@ vi.mock('../../src/renderer/api/client', async (importOriginal) => ({
   ...(await import('../helpers/client-pin-mock')).withPinned({
     call: vi.fn(async (method: string, params?: unknown) => {
       calls.push([method, params]);
-      if (method === 'access.status') return { team, currentAccount: team ? { id: 'acc' } : null };
-      if (method === 'access.myPermissions') return { account: { id: 'acc' }, capabilities: decision ? [{ method: 'assistantFill.formulaRuns', decision }] : [] };
       if (method === 'assistantFill.formulaRuns') {
         if (broken) throw new Error('lecture impossible');
         return RUNS;
@@ -39,37 +35,20 @@ const { FORMULA_RUNS_INTRO, FORMULA_RUNS_TITLE, FORMULA_RUNS_UNREADABLE, formula
 
 beforeEach(() => {
   calls.length = 0;
-  team = true;
-  decision = 'granted';
   broken = false;
 });
 
 describe('lecture des envois de demandes de formule', () => {
-  it('avec le droit : un appel à `assistantFill.formulaRuns`', async () => {
+  it('espace individuel : un appel à `assistantFill.formulaRuns`, sans lire aucun droit', async () => {
     expect(await readFormulaRuns()).toEqual(RUNS);
-    expect(calls.map((c) => c[0])).toEqual(['access.status', 'access.myPermissions', 'assistantFill.formulaRuns']);
-  });
-
-  it('sans le droit (refusé, partiel ou capacité absente) : aucun appel, rien à montrer', async () => {
-    for (const d of ['denied', 'partial', undefined]) {
-      calls.length = 0;
-      decision = d;
-      expect(await readFormulaRuns(), String(d)).toBeNull();
-      expect(calls.map((c) => c[0]), String(d)).not.toContain('assistantFill.formulaRuns');
-    }
-  });
-
-  it('espace individuel : la lecture part sans lire les droits détaillés', async () => {
-    team = false;
-    expect(await readFormulaRuns()).toEqual(RUNS);
-    expect(calls.map((c) => c[0])).toEqual(['access.status', 'assistantFill.formulaRuns']);
+    expect(calls.map((c) => c[0])).toEqual(['assistantFill.formulaRuns']);
   });
 });
 
-describe('relance 1 : erreur de lecture distinguée de l’absence de droit', () => {
+describe('relance 1 : erreur de lecture', () => {
   const html = (runs: FormulaRun[] | null | 'unreadable') => renderToStaticMarkup(createElement(FormulaRunsTable, { runs }));
 
-  it('avec le droit, la lecture échoue : « unreadable », et le tableau dit une phrase courte sous son titre', async () => {
+  it('la lecture échoue : « unreadable », et le tableau dit une phrase courte sous son titre', async () => {
     broken = true;
     expect(await readFormulaRuns()).toBe('unreadable');
     expect(calls.map((c) => c[0])).toContain('assistantFill.formulaRuns');
@@ -81,13 +60,6 @@ describe('relance 1 : erreur de lecture distinguée de l’absence de droit', ()
     expect(markup).not.toContain('Aucun envoi.');
   });
 
-  it('sans le droit : toujours `null`, aucun appel, rien d’affiché (pas la phrase d’erreur)', async () => {
-    broken = true;
-    decision = 'denied';
-    expect(await readFormulaRuns()).toBeNull();
-    expect(calls.map((c) => c[0])).not.toContain('assistantFill.formulaRuns');
-    expect(html(null)).toBe('');
-  });
 });
 
 describe('tableau « Envois » du Studio', () => {

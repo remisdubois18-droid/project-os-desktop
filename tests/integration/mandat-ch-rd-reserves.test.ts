@@ -34,7 +34,6 @@ type Snapshot = {
 type Run = { create(i: unknown): Promise<Snapshot>; resume(): Promise<Snapshot>; undo(): Promise<Snapshot> };
 type Rights = { create: string; link: string; remove: string; unlink: string };
 let call: (m: string, p?: unknown) => Promise<never>;
-let resetExpectedAccount: () => void;
 let newRun: () => Run;
 let readFollowRights: (projectId: string) => Promise<Rights>;
 let canFollow: (r: Rights | null) => boolean;
@@ -69,7 +68,6 @@ describe('réserves suivies sur une application réelle', () => {
   if (!types.ok) throw new Error(types.reason);
   let projectId: string;
   const ownerAccount: { id: string | null } = { id: null };
-  const denials = () => app.requireSession().db.all<{ seq: number }>(`SELECT seq FROM events WHERE action = 'access.denied'`).length;
   const items = async (includeDeleted = false) => (await app.call('items.list', { projectId, ...(includeDeleted ? { includeDeleted: true } : {}) })) as Item[];
   const relates = async () => (await app.call('links.list', { projectId })).filter((l) => l.kind === 'relates');
   const rev = async () => (await app.call('projects.get', { id: projectId })).project.rev;
@@ -98,8 +96,8 @@ describe('réserves suivies sur une application réelle', () => {
   }
 
   beforeAll(async () => {
-    const client = (await import(RUNTIME.client)) as { call: typeof call; resetExpectedAccount: () => void };
-    ({ call, resetExpectedAccount } = client);
+    const client = (await import(RUNTIME.client)) as { call: typeof call };
+    ({ call } = client);
     const f = (await import(RUNTIME.follow)) as {
       ReserveFollowRun: new (c: unknown) => Run;
       readFollowRights: typeof readFollowRights;
@@ -121,7 +119,6 @@ describe('réserves suivies sur une application réelle', () => {
   beforeEach(() => {
     sent.length = 0;
     failNext = null;
-    resetExpectedAccount();
   });
 
   it('décision → réserves et actions à l’état initial, reliées ; provenance retrouvée ; tableau sans rangement ; « Annuler »', async () => {
@@ -176,76 +173,4 @@ describe('réserves suivies sur une application réelle', () => {
     expect(links).toHaveLength(1);
     expect(sent.filter((m) => m === 'items.create')).toHaveLength(2);
   }, 60_000);
-
-  describe('espace d’équipe simulé', () => {
-    const accounts: Record<string, string> = {};
-    beforeAll(async () => {
-      ownerAccount.id = (await app.call('access.enableTeam', { confirm: true })).currentAccount!.id;
-      const actionsOnly: AccessPermission[] = [
-        ...withoutGroup('contributeur', 'items'),
-        ...reads(),
-        { grant: { kind: 'group', group: 'items', nature: 'write' }, scope: { kind: 'type', typeKey: 'action' } },
-      ];
-      for (const [name, perms] of [
-        ['Observatrice', findPreset('observateur')!.permissions],
-        ['Sans réserves', actionsOnly],
-        ['Sans liens', withoutGroup('contributeur', 'links')],
-      ] as const) {
-        await app.call('access.selectAccount', { accountId: ownerAccount.id });
-        const acc = await app.call('access.createAccount', { name });
-        const role = await app.call('access.createRole', { name: `Rôle ${name}`, permissions: [...perms] });
-        await app.call('access.assign', { accountId: acc.id, roleId: role.id, scope: WS });
-        accounts[name] = acc.id;
-      }
-      await app.call('access.selectAccount', { accountId: ownerAccount.id });
-    }, 120_000);
-
-    let decided: Awaited<ReturnType<typeof decide>>;
-    beforeAll(async () => {
-      decided = await decide('Former les agents ; Vérifier les droits');
-    }, 60_000);
-
-    it('Observatrice : aucun droit d’écrire, le geste n’est pas offert, aucun appel d’écriture, aucun refus inscrit', async () => {
-      await app.call('access.selectAccount', { accountId: accounts.Observatrice! });
-      const before = denials();
-      const r = await readFollowRights(projectId);
-      expect(r).toMatchObject({ create: 'no', link: 'no', remove: 'no', unlink: 'no' });
-      expect(canFollow(r)).toBe(false);
-      expect(sent.filter((m) => /\.(create|update|delete|transition)$/.test(m))).toEqual([]);
-      expect(denials()).toBe(before);
-    }, 60_000);
-
-    it('compte sans `items.create` sur le type réserve : offert selon le type, rien créé, motif dit', async () => {
-      await app.call('access.selectAccount', { accountId: accounts['Sans réserves']! });
-      const r = await readFollowRights(projectId);
-      expect(r.create).toBe('partial');
-      expect(canFollow(r)).toBe(true);
-      const before = (await app.call('items.list', { projectId })).length;
-      const s = await newRun().create(decided.input());
-      expect(s).toMatchObject({ phase: 'stopped', failed: { index: 0, step: 'reserve' } });
-      expect(s.failed!.error).not.toBe('');
-      expect(s.rows.every((x) => !x.reserve && !x.action)).toBe(true);
-      expect((await app.call('items.list', { projectId })).length).toBe(before);
-    }, 60_000);
-
-    it('compte sans `links.create` : non offert ; appel parti quand même : réserve et action gardées, « Relier à nouveau » au retour du droit', async () => {
-      await app.call('access.selectAccount', { accountId: accounts['Sans liens']! });
-      const r = await readFollowRights(projectId);
-      expect(r.link).toBe('no');
-      expect(canFollow(r)).toBe(false);
-      const run = newRun();
-      let s = await run.create(decided.input(['Vérifier les droits']));
-      expect(s).toMatchObject({ phase: 'stopped', failed: { index: 0, step: 'link' } });
-      const kept = s.rows[0]!;
-      expect(kept.reserve && kept.action).toBeTruthy();
-      // Le droit revient (propriétaire) : « Relier à nouveau » pose le seul lien manquant.
-      await app.call('access.selectAccount', { accountId: ownerAccount.id! });
-      resetExpectedAccount();
-      sent.length = 0;
-      s = await run.resume();
-      expect(s.phase).toBe('done');
-      expect(sent.filter((m) => /^(items|links)\.create$/.test(m))).toEqual(['links.create']);
-      expect((await relates()).filter((l) => l.toId === kept.reserve!.id)).toHaveLength(1);
-    }, 60_000);
-  });
 });

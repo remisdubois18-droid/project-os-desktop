@@ -2,10 +2,10 @@
  * T7a, étape 2 (UC-16 partiel, UC-37) : plusieurs listes à cocher par carte sur l'API réelle. Parcours complet, ancienne forme
  * de `checklist.add` (sans `listId`), bornes, carte supprimée en lecture seule, droits, trace au Journal sans texte dans le résumé,
  * sauvegarde. Aucune date du jour : seules des valeurs relatives à l'espace d'essai.
+ * (Les essais du mode équipe — comptes, rôles, droits, postes, point — ont été retirés avec le mode équipe, D-313.)
  */
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import { CHECKLIST_MAX_ENTRIES, CHECKLIST_MAX_LISTS } from '../../src/core/contracts/api/checklists';
 import { PosError } from '../../src/core/contracts/errors';
 import { defaultListId } from '../../src/core/domain/checklist-lists';
@@ -185,35 +185,6 @@ describe('T7a : plusieurs listes sur une carte', () => {
     expect(renamed.data).toMatchObject({ 'Texte avant': 'TEXTE-DE-CASE', 'Texte après': 'TEXTE-RENOMME' });
     const removedList = events.find((e) => e.action === 'checklist.listRemoved')!;
     expect(removedList.data).toMatchObject({ 'Titre avant': 'TITRE-RENOMME' });
-  });
-
-  it('droits : écrivain sur la carte accepté, lecteur seul refusé ; liste d’un autre projet refusée sans effet', async () => {
-    const { app, alpha, card, betaCard } = await setup();
-    const mine = (await app.call('checklist.addList', { itemId: card.id, title: 'Alpha' })).lists[0]!;
-    const theirs = (await app.call('checklist.addList', { itemId: betaCard.id, title: 'Bêta' })).lists[0]!;
-    const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
-    const ana = await app.call('access.createAccount', { name: 'Ana' });
-    const lea = await app.call('access.createAccount', { name: 'Léa' });
-    const ws = { kind: 'workspace' } as const;
-    const readItem: AccessPermission = { grant: { kind: 'capability', method: 'items.get' }, scope: ws };
-    const writerRole = await app.call('access.createRole', { name: 'Listes', permissions: [readItem, { grant: { kind: 'group', group: 'checklist' }, scope: ws }] });
-    const readerRole = await app.call('access.createRole', { name: 'Lecture des listes', permissions: [readItem, { grant: { kind: 'capability', method: 'checklist.list' }, scope: ws }] });
-    await app.call('access.assign', { accountId: ana.id, roleId: writerRole.id, scope: { kind: 'project', projectId: alpha.id } });
-    await app.call('access.assign', { accountId: lea.id, roleId: readerRole.id, scope: { kind: 'project', projectId: alpha.id } });
-    await app.call('access.selectAccount', { accountId: ana.id });
-    await app.call('checklist.renameList', { id: mine.id, title: 'Renommée par Ana' });
-    await app.call('checklist.moveList', { id: mine.id, direction: 'down' });
-    await rejected(app.call('checklist.renameList', { id: theirs.id, title: 'Piratée' }), 'FORBIDDEN');
-    await rejected(app.call('checklist.removeList', { id: theirs.id }), 'FORBIDDEN');
-    await rejected(app.call('checklist.addList', { itemId: betaCard.id, title: 'Piratée' }), 'FORBIDDEN');
-    await rejected(app.call('checklist.removeList', { id: '01990000-0000-7000-8000-00000000000c' }), 'FORBIDDEN');
-    await app.call('access.selectAccount', { accountId: lea.id });
-    expect((await app.call('checklist.list', { itemId: card.id })).lists[0]!.title).toBe('Renommée par Ana');
-    await rejected(app.call('checklist.addList', { itemId: card.id, title: 'Lecture seule' }), 'FORBIDDEN');
-    await rejected(app.call('checklist.renameList', { id: mine.id, title: 'Lecture seule' }), 'FORBIDDEN');
-    await rejected(app.call('checklist.removeList', { id: mine.id }), 'FORBIDDEN');
-    await app.call('access.selectAccount', { accountId: owner.id });
-    expect((await app.call('checklist.list', { itemId: betaCard.id })).lists[0]!.title).toBe('Bêta');
   });
 
   it('sauvegarde puis restauration comme copie : listes et cases relues à l’identique', async () => {

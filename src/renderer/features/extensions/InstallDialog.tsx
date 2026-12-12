@@ -10,7 +10,7 @@ import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 import { useToast } from '../../components/toast';
-import { EMPTY_GRANT, GrantFields, TeamGrantNotice, toGrant, type GrantDraft } from './CodePanel';
+import { EMPTY_GRANT, GrantFields, toGrant, type GrantDraft } from './CodePanel';
 import { grantText } from '../../../core/extensions/permissions';
 import { ACTION_LABELS, ACTION_TONES, FILE_FILTERS, KIND_LABELS, MODE_LABELS, SEVERITY_BANNERS, SEVERITY_LABELS, signatureText } from './labels';
 import { plural } from '../../components/text';
@@ -123,7 +123,6 @@ function PermissionConsent({
   return (
     <section className="extension-consent" aria-label="Accord des permissions">
       <h3>Accord explicite</h3>
-      <TeamGrantNotice />
       {inspection.permissionRequests.length === 0 && <p className="small">Aucune permission demandée : le code ne pourra rien lire.</p>}
       {inspection.permissionRequests.map((r) => {
         const c = choices[r.permission] ?? { granted: false, draft: EMPTY_GRANT };

@@ -1,21 +1,14 @@
 /**
  * A5 étape 2 — ce que lisent les consommateurs d'un projet supprimé (UC-37, UC-15, UC-08, UC-21, UC-03, UC-30) : l'export
  * complet le garde, le portefeuille, les listes de projets actifs (rappels, « Mon travail », réunions, formulaires) et les
- * enregistrements listés l'ignorent, la conservation des enregistrements continue de le voir, les listes d'administration
- * des droits ne le montrent plus. Restauré, tout revient.
+ * enregistrements listés l'ignorent, la conservation des enregistrements continue de le voir. Restauré, tout revient.
  */
-import type { Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import { SHARING_ROLE_IDS } from '../../src/core/access';
 import { addDays, toIsoDate } from '../../src/core/domain/dates';
-import { SYNC_CAP_LINK_END, SYNC_CAP_PARTIAL_V2, type PullResponseV2 } from '../../src/core/sync';
-import { openPointWorkspace, PointAuthority } from '../../src/backend/sync-server/authority';
-import { createSyncServer } from '../../src/backend/sync-server/server';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 let env: TestEnv;
@@ -27,12 +20,7 @@ beforeEach(async () => {
   app = env.makeApp();
   await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'WS' });
 });
-let server: Server | null = null;
-afterEach(async () => {
-  if (server) await new Promise<void>((r) => server!.close(() => r()));
-  server = null;
-  env.cleanup();
-});
+afterEach(() => env.cleanup());
 
 async function two() {
   const alpha = await app.call('projects.create', { name: 'Alpha', code: 'AL', methodKey: 'builtin.simple' });
@@ -175,88 +163,3 @@ function readdirRecursive(dir: string): string[] {
   }
   return out.sort();
 }
-
-describe('droits et listes d’administration (f)', () => {
-  it('l’aperçu de réception et la liste des projets sans propriétaire ne montrent plus le projet supprimé ; le journal d’audit le garde', async () => {
-    const alpha = await app.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' });
-    const admin = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
-    const nina = await app.call('access.createAccount', { name: 'Nina' });
-    const reachOf = async () => (await app.call('access.myPermissions')).reach.map((r) => r.projectName);
-    expect(await reachOf()).toContain('Alpha');
-    app.requireSession().db.exec('PRAGMA foreign_keys = OFF');
-    app.requireSession().db.run('UPDATE access_assignments SET account_id = ? WHERE project_id = ? AND role_id = ?', 'fantome', alpha.id, SHARING_ROLE_IDS.owner);
-    await app.call('access.createAccount', { name: 'Sonde' });
-    expect((await app.call('access.ownerlessProjects')).map((p) => p.projectName)).toEqual(['Alpha']);
-    const del = await app.call('projects.delete', { id: alpha.id, rev: alpha.rev });
-    expect(await reachOf()).not.toContain('Alpha');
-    expect(await app.call('access.ownerlessProjects')).toEqual([]);
-    const audit = await app.call('backup.auditQuery', {});
-    expect(JSON.stringify(audit)).toContain('Alpha');
-    await app.call('projects.restore', { id: alpha.id, rev: del.rev });
-    expect(await reachOf()).toContain('Alpha');
-    expect((await app.call('access.ownerlessProjects')).map((p) => p.projectName)).toEqual(['Alpha']);
-    void admin;
-    void nina;
-  });
-});
-
-const BOOT = 'jeton-d-amorcage-du-point-0123456789-abcdef';
-const CAPS = [SYNC_CAP_LINK_END, SYNC_CAP_PARTIAL_V2];
-
-describe('copies partielles et invités de réunion servis par le point (g) (g bis)', () => {
-  it('projet supprimé : copies partielles et document de réunion retirés au tirage suivant, rendus à la restauration', async () => {
-    const root = env.root;
-    const station = (name: string): BackendApp => env.makeApp({ settingsDir: join(root, `reglages-${name}`), defaultWorkspacesDir: join(root, 'espaces'), defaultUserName: name });
-    const a = station('Camille');
-    await a.call('workspace.create', { directory: join(root, 'espaces', 'A'), name: 'Équipe' });
-    const alpha = await a.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' });
-    const camille = (await a.call('access.enableTeam', { confirm: true, accountName: 'Camille' })).currentAccount!;
-    const lou = await a.call('access.createAccount', { name: 'Lou' });
-    const eve = await a.call('access.createAccount', { name: 'Ève' });
-    const mesObjets = await a.call('access.createRole', {
-      name: 'Mes objets',
-      permissions: [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'workspace' }, rule: { op: 'eq', field: 'responsable', value: '@moi' } }],
-    });
-    await a.call('access.assign', { accountId: lou.id, roleId: mesObjets.id, scope: { kind: 'workspace' } });
-    const i1 = await a.call('items.create', { projectId: alpha.id, typeKey: 'action', title: 'Objet de Lou', fields: { responsable: 'Lou' } });
-    const { meeting } = await a.call('meetings.schedule', { projectId: alpha.id, title: 'Copil', date: '2026-10-10' });
-    await a.call('meetings.addParticipant', { meetingId: meeting.id, accountId: eve.id });
-    const archive = join(root, 'etat-initial.zip');
-    await a.call('backup.create', { destination: archive });
-    const p = station('Point');
-    const pointDir = join(root, 'point');
-    await openPointWorkspace(p, pointDir, archive);
-    const authority = new PointAuthority(p, pointDir);
-    server = createSyncServer({ token: BOOT, host: '127.0.0.1', authority });
-    await new Promise<void>((r) => server!.listen(0, '127.0.0.1', () => r()));
-    const url = `http://127.0.0.1:${(server!.address() as AddressInfo).port}`;
-    await a.call('sync.configure', { url, profile: 'poste' });
-    await a.call('sync.setToken', { token: (await a.call('sync.issueAccountToken', { accountId: camille.id, bootstrapToken: BOOT })).token });
-    await a.call('sync.register');
-
-    const louAuth = { accountId: lou.id, accountName: 'Lou', active: true };
-    const eveAuth = { accountId: eve.id, accountName: 'Ève', active: true };
-    const nodeLou = (await authority.register(louAuth, {})).node;
-    const nodeEve = (await authority.register(eveAuth, {})).node;
-    const pull = async (auth: typeof louAuth, node: string) => ((await authority.pull(auth, 0, { v2: true, node, caps: CAPS })) as PullResponseV2).copies.map((c) => (c.kind === 'withdraw' ? `retire:${c.copyKind}:${c.id}` : `${c.kind}:${c.id}`)).sort();
-
-    expect(await pull(louAuth, nodeLou)).toEqual([`item:${i1.id}`, `project:${alpha.id}`].sort());
-    expect(await pull(eveAuth, nodeEve)).toEqual([`meeting:${meeting.id}`]);
-    expect(await pull(louAuth, nodeLou)).toEqual([]);
-
-    const del = await a.call('projects.delete', { id: alpha.id, rev: (await a.call('projects.get', { id: alpha.id })).project.rev });
-    expect(await a.call('sync.syncNow')).toMatchObject({ ok: true });
-    // `deleted_at` est l'instant du rejeu au point (comme `items.deleted_at`), pas celui de l'origine : on constate qu'il est posé.
-    expect(p.requireSession().db.get<{ deleted_at: string | null }>('SELECT deleted_at FROM projects WHERE id = ?', alpha.id)!.deleted_at).toMatch(/^\d{4}-\d\d-\d\dT/);
-    // retirées au tirage suivant, puis plus rien
-    expect(await pull(louAuth, nodeLou)).toEqual([`retire:item:${i1.id}`, `retire:project:${alpha.id}`].sort());
-    expect(await pull(eveAuth, nodeEve)).toEqual([`retire:meeting:${meeting.id}`]);
-    expect(await pull(louAuth, nodeLou)).toEqual([]);
-    expect(await pull(eveAuth, nodeEve)).toEqual([]);
-
-    await a.call('projects.restore', { id: alpha.id, rev: del.rev });
-    expect(await a.call('sync.syncNow')).toMatchObject({ ok: true });
-    expect(await pull(louAuth, nodeLou)).toEqual([`item:${i1.id}`, `project:${alpha.id}`].sort());
-    expect(await pull(eveAuth, nodeEve)).toEqual([`meeting:${meeting.id}`]);
-  }, 120_000);
-});

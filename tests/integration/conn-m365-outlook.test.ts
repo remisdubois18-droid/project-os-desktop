@@ -242,50 +242,6 @@ describe('Microsoft 365 : connexion OAuth', () => {
   });
 });
 
-describe('Microsoft 365 : compte personnel sur un poste partagé', () => {
-  it('seul le compte Project OS qui a relié le compte Microsoft 365 s’en sert ; un autre administrateur ne peut que le déconnecter', async () => {
-    const a = await connected();
-    expect(a.mine).toBe(true);
-    const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
-    // Le passage en équipe ne retire pas le compte à la personne qui l'a relié.
-    expect((await account(a.id)).mine).toBe(true);
-    const other = await app.call('access.createAccount', { name: 'Rémi' });
-    const role = await app.call('access.createRole', {
-      name: 'Tout',
-      permissions: [
-        { grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'workspace' } },
-        { grant: { kind: 'nature', nature: 'write' }, scope: { kind: 'workspace' } },
-        { grant: { kind: 'nature', nature: 'admin' }, scope: { kind: 'workspace' } },
-      ],
-    });
-    await app.call('access.assign', { accountId: other.id, roleId: role.id, scope: { kind: 'workspace' } });
-    await app.call('access.selectAccount', { accountId: other.id });
-    const before = [sim.idpLog.length, sim.graphLog.length];
-    expect(await account(a.id)).toMatchObject({ mine: false, state: 'connected' });
-    const refused = { code: 'FORBIDDEN', message: expect.stringMatching(/lui seul peut s’en servir.*Rien n’a été lu ni envoyé/) };
-    await expect(app.call('connectors.m365Connect', { id: a.id })).rejects.toMatchObject(refused);
-    await expect(app.call('connectors.m365MailPreview', { id: a.id, projectId, to: ['x@exemple.test'], subject: 's', body: 'b' })).rejects.toMatchObject(refused);
-    await expect(app.call('connectors.m365MailSend', { id: a.id, projectId, to: ['x@exemple.test'], subject: 's', body: 'b', fingerprint: 'x', consent: true })).rejects.toMatchObject(refused);
-    await expect(app.call('connectors.m365InvitePreview', { id: a.id, projectId, subject: 's', body: '', start: '2026-11-20T09:30', end: '2026-11-20T10:30', timeZone: 'Europe/Paris', attendees: ['x@exemple.test'] })).rejects.toMatchObject(refused);
-    await expect(app.call('connectors.m365Agenda', { id: a.id, projectId, from: '2026-11-01', to: '2026-11-30', filePath: join(env.root, 'a.ics') })).rejects.toMatchObject(refused);
-    expect(await app.call('connectors.m365Test', { id: a.id })).toMatchObject({ ok: false, error: expect.stringMatching(/lui seul peut s’en servir/) });
-    expect([sim.idpLog.length, sim.graphLog.length]).toEqual(before);
-    expect(existsSync(join(env.root, 'a.ics'))).toBe(false);
-    // Le propriétaire s'en sert toujours.
-    await app.call('access.selectAccount', { accountId: owner.id });
-    expect((await app.call('connectors.m365Test', { id: a.id })).ok).toBe(true);
-    // Un autre administrateur peut effacer les jetons (sens sûr), jamais s'en servir.
-    await app.call('access.selectAccount', { accountId: other.id });
-    expect(await app.call('connectors.m365Disconnect', { id: a.id })).toMatchObject({ state: 'disconnected', mine: false });
-    expect(store.keys()).toEqual([]);
-    // Connexion ouverte par le propriétaire : son adresse d'autorisation (qui porte le `state`) n'est rendue qu'à lui.
-    await app.call('access.selectAccount', { accountId: owner.id });
-    expect((await app.call('connectors.m365Connect', { id: a.id })).pending).not.toBeNull();
-    await app.call('access.selectAccount', { accountId: other.id });
-    expect(await account(a.id)).toMatchObject({ state: 'pending', mine: false, pending: null });
-  });
-});
-
 describe('Microsoft 365 : jetons renouvelés', () => {
   it('jeton proche de l’échéance : renouvelé avant l’appel, rotation écrite au coffre avant usage, ancien jamais renvoyé', async () => {
     sim.options.expiresIn = 30;

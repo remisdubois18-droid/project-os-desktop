@@ -105,11 +105,6 @@ describe.skipIf(!process.env.T10_MESURE)('X-S — mesure (hors preuve : écrit s
         out[`${world} · ${wname} · avec documents (ms)`] = Math.round(await median(() => run(app, q)));
         out[`${world} · ${wname} · total`] = (await run(app, q)).total;
       }
-      if (!identical) {
-        // Espace d'équipe : la famille n'est jamais lue (garde du module) ; mesuré pour le dire.
-        await app.call('access.enableTeam', { confirm: true });
-        out['équipe administrateur · mot courant · avec documents (ms)'] = Math.round(await median(() => run(app, 'courant')));
-      }
       out[`${world} · mémoire tas (Mo)`] = Math.round(process.memoryUsage().heapUsed / 1e6);
     }
     writeFileSync(process.env.T10_MESURE!, JSON.stringify(out, null, 2));

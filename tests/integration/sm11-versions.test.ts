@@ -1,8 +1,8 @@
 /**
  * SM-11 (critères (1) à (10) du plan) — versions des méthodes par l'API : archiver et restaurer, brouillon archivé, note de
  * version, auteur, identité et filiation, droits, Journal, export. Un bloc par critère. (Jamais d'import d'un module d'écran.)
+ * (Les essais du mode équipe — comptes, rôles, droits, postes, point — ont été retirés avec le mode équipe, D-313.)
  */
-import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -295,17 +295,6 @@ describe('(10) Journal : nouvelles actions, anciennes lignes inchangées', () =>
 });
 
 describe('droits et pack d’administration', () => {
-  it('methods.archivedDrafts : refusé à un compte sans attribution (jamais anyAccount)', async () => {
-    const d = await brouillon(app, { name: 'Secret' });
-    await app.call('methods.archiveDraft', { key: d.key, version: d.version, checksum: d.checksum });
-    const status = await app.call('access.enableTeam', { confirm: true });
-    const lou = await app.call('access.createAccount', { name: 'Lou' });
-    await app.call('access.selectAccount', { accountId: lou.id });
-    await expect(app.call('methods.archivedDrafts', {})).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    await app.call('access.selectAccount', { accountId: status.currentAccount!.id });
-    expect(await app.call('methods.archivedDrafts', {})).toHaveLength(1);
-  });
-
   it('buildAdminPack n’envoie ni note, ni auteur, ni uid, ni « À quels projets »', async () => {
     const v = await published('Pack', { releaseNote: 'NOTE-SECRETE' });
     const got = await app.call('methods.get', { key: v.key, version: '1.0.0' });
@@ -322,24 +311,4 @@ describe('droits et pack d’administration', () => {
     expect((await app.call('methods.restoreDraft', { id: a.id, version: a.restoreAs })).projectCount).toBe(0);
   });
 
-  it('export anonymisé : l’auteur d’une version et de son archive est pseudonymisé', async () => {
-    const status = await app.call('access.enableTeam', { confirm: true });
-    const bernard = await app.call('access.createAccount', { name: 'Bernard' });
-    const admin = (await app.call('access.roles')).find((r) => r.fromPreset === 'administrateur')!;
-    await app.call('access.assign', { accountId: bernard.id, roleId: admin.id, scope: { kind: 'workspace' } });
-    await app.call('access.selectAccount', { accountId: bernard.id });
-    const v = await published('Par Bernard');
-    const d = await brouillon(app, { name: 'Brouillon de Bernard' });
-    await app.call('methods.archiveDraft', { key: d.key, version: d.version, checksum: d.checksum });
-    await app.call('access.selectAccount', { accountId: status.currentAccount!.id });
-    mkdirSync(join(env.root, 'sorties'), { recursive: true });
-    const dest = join(env.root, 'sorties', 'export.json');
-    await app.call('backup.exportData', { destination: dest, plain: true, privacy: { anonymizeOthers: true } });
-    const text = readFileSync(dest, 'utf8');
-    expect(text).not.toContain('Bernard');
-    expect(text).toContain(v.key);
-    // La table des brouillons archivés part ligne à ligne (rien n'est perdu à l'export), colonnes d'auteur pseudonymisées par leur nom.
-    expect(text).toContain('method_draft_archive');
-    expect(text).toContain('Personne ');
-  });
 });

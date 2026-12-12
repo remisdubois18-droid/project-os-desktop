@@ -39,7 +39,7 @@ export function markPointSpace(db: Db): void {
 }
 /** Espace d'équipe (`access_settings.team`) et, en plus, espace du point (marque ci-dessus). Un espace individuel n'est jamais ni l'un ni l'autre. */
 function spaceKind(db: Db): { team: boolean; point: boolean } {
-  const team = columnsOf(db, 'access_settings').size > 0 && db.get<{ value: string }>(`SELECT value FROM access_settings WHERE key = 'team'`)?.value === '1';
+  const team = false; // V1 individuelle (D-313)
   const point = team && columnsOf(db, 'sync_state').size > 0 && db.get<{ value: string }>('SELECT value FROM sync_state WHERE key = ?', POINT_SPACE_KEY)?.value === '1';
   return { team, point };
 }

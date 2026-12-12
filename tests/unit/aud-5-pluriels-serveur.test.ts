@@ -11,7 +11,7 @@ const ZONES: Record<string, string[]> = {
   fournisseurs: ['src/core/providers', 'src/backend/modules/providers'],
   coffre: ['src/backend/app'],
   sauvegarde: ['src/core/backup', 'src/backend/modules/backup'],
-  autres: ['src/backend/workspace', 'src/main', 'src/preload', 'src/backend/modules/hosting', 'src/backend/modules/projectfile', 'src/backend/modules/shell'],
+  autres: ['src/backend/workspace', 'src/main', 'src/preload', 'src/backend/modules/projectfile', 'src/backend/modules/shell'],
 };
 
 function fichiers(dir: string): string[] {

@@ -1,10 +1,9 @@
 /**
  * RES-PERS, relance 1 — suites de la relecture adverse, contre le vrai serveur :
  *   B1 : l'export « sans les noms des autres » ne laisse passer ni un nom de la liste, ni une autre écriture, ni qui a confirmé ;
- *   B2 : renommer ne pose plus d'alias ; lier un compte dont le nom diffère est une fusion, donc confirmée ; « Aucun compte » défait le
- *        lien ; le nom d'un compte fait foi à l'inscription et au renommage ;
+ *   B2 : renommer ne pose plus d'alias ;
  *   B3 : une fusion ne déplace que l'écriture citée dans la fenêtre — un alias n'est ni gardé ni absorbé, une personne qui a d'autres
- *        écritures ou un compte lié n'est pas absorbée ; défaire rend cette écriture ;
+ *        écritures n'est pas absorbée ; défaire rend cette écriture ;
  *   I2 : une capacité appliquée depuis une autre écriture est dite, avec ce que l'effacement fait et ne fait pas ;
  *   jours de travail notés sous le nom et sous un alias : ceux du nom valent, au projet comme au portefeuille.
  * Dates écrites en dur (semaine du lundi 5 octobre 2026).
@@ -35,12 +34,6 @@ async function world() {
   const action = (projectId: string, title: string, fields: Record<string, string | number>) => a.call('items.create', { projectId, typeKey: 'action', title, fields });
   return { a, alpha, beta, action };
 }
-async function team() {
-  const w = await world();
-  const admin = (await w.a.call('access.enableTeam', { confirm: true, accountName: 'Marc Petit' })).currentAccount!;
-  const other = await w.a.call('access.createAccount', { name: 'Sophie Roy' });
-  return { ...w, admin, other };
-}
 const names = (s: { people: { name: string; aliases: { name: string }[] }[] }) => s.people.map((p) => [p.name, p.aliases.map((x) => x.name)]);
 const rows = (a: BackendApp) => ({
   people: a.requireSession().db.all<{ name: string; account_id: string | null }>('SELECT name, account_id FROM people ORDER BY name'),
@@ -68,19 +61,7 @@ describe('B1 : export anonymisé', () => {
   }, 60_000);
 });
 
-describe('B1 (suite, relecture de suivi) : variante de casse du nom d’un compte', () => {
-  it('« sophie roy », écriture fusionnée sous le compte « Sophie Roy », n’apparaît pas en clair dans l’export de Marc Petit', async () => {
-    const { a } = await team();
-    await a.call('people.merge', { keep: 'Sophie Roy', absorb: 'sophie roy', confirmed: true });
-    const dest = join(env!.root, 'export-casse.json');
-    const res = await a.call('backup.exportData', { destination: dest, plain: true, privacy: { anonymizeOthers: true } });
-    expect(res.anonymized).toBe(true);
-    const raw = readFileSync(dest, 'utf8');
-    for (const clear of ['sophie roy', 'Sophie Roy']) expect(raw, clear).not.toContain(clear);
-  }, 60_000);
-});
-
-describe('B2 : renommer et lier un compte ne fusionnent rien sans confirmation', () => {
+describe('B2 : renommer ne fusionne rien sans confirmation', () => {
   it('renommer ne pose aucun alias : l’ancien nom redevient un nom libre', async () => {
     const { a } = await world();
     const [jean] = (await a.call('people.add', { name: 'Jean Martin' })).people;
@@ -97,73 +78,6 @@ describe('B2 : renommer et lier un compte ne fusionnent rien sans confirmation',
     const swapped = await a.call('people.rename', { id: merged.people[0]!.id, name: 'J. Martin' });
     expect(swapped.people).toEqual([{ id: merged.people[0]!.id, name: 'J. Martin', accountId: null, aliases: [{ name: 'Jean Martin', confirmedAt: '2020-01-02T03:04:05.000Z', confirmedBy: 'Autre Personne' }] }]);
   });
-
-  it('lier un compte dont le nom diffère est une fusion : refusée sans `confirmed: true`, rien d’écrit ; confirmée, elle est signée ; « Aucun compte » la défait', async () => {
-    const { a, admin } = await team();
-    const [mp] = (await a.call('people.add', { name: 'M. Petit' })).people;
-    // EQUIPE-DROITS 5a (D-274, réponse 10) : on ne se relie pas soi-même — Marc Petit est relié par une autre responsable, Paule.
-    await expect(a.call('people.setAccount', { id: mp!.id, accountId: admin.id, confirmed: true })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    const paule = await a.call('access.createAccount', { name: 'Paule Adjointe' });
-    await a.call('access.assign', { accountId: paule.id, roleId: (await a.call('access.createRole', { name: 'Adjointe', fromPreset: 'responsable-projet' })).id, scope: { kind: 'workspace' } });
-    await a.call('access.selectAccount', { accountId: paule.id });
-    const before = rows(a);
-    await expect(a.call('people.setAccount', { id: mp!.id, accountId: admin.id })).rejects.toMatchObject({
-      code: 'VALIDATION',
-      message: 'Lier « M. Petit » au compte « Marc Petit » fusionne ces deux écritures : cela se confirme. Rien n’a été lié.',
-    });
-    for (const bad of [false, 'oui', 1]) await expect(a.call('people.setAccount', { id: mp!.id, accountId: admin.id, confirmed: bad } as never)).rejects.toMatchObject({ code: 'VALIDATION' });
-    expect(rows(a)).toEqual(before);
-    const linked = await a.call('people.setAccount', { id: mp!.id, accountId: admin.id, confirmed: true });
-    expect(linked.people).toEqual([{ id: mp!.id, name: 'Marc Petit', accountId: admin.id, aliases: [{ name: 'M. Petit', confirmedAt: expect.any(String), confirmedBy: 'Paule Adjointe' }] }]);
-    // Délier seulement : le nom et l'autre écriture restent.
-    expect(names(await a.call('people.setAccount', { id: mp!.id, accountId: null }))).toEqual([['Marc Petit', ['M. Petit']]]);
-    await a.call('people.setAccount', { id: mp!.id, accountId: admin.id });
-    // Délier et reprendre le nom d'avant : tout ce que le lien avait fait est défait.
-    await expect(a.call('people.setAccount', { id: mp!.id, accountId: null, restoreName: 'Inconnu' })).rejects.toMatchObject({ code: 'VALIDATION' });
-    const undone = await a.call('people.setAccount', { id: mp!.id, accountId: null, restoreName: 'M. Petit' });
-    expect(undone.people).toEqual([{ id: mp!.id, name: 'M. Petit', accountId: null, aliases: [] }]);
-    expect(rows(a)).toEqual(before);
-  }, 60_000);
-
-  it('lier un compte du même nom ne pose aucun alias et ne demande pas de confirmation ; `restoreName` ne va qu’avec « Aucun compte »', async () => {
-    const { a, admin, other } = await team();
-    // Écrite directement : inscrire le nom d'un compte le lie d'office (essai suivant).
-    a.requireSession().db.run("INSERT INTO people (id, name, account_id, created_at) VALUES ('p-sophie', 'Sophie Roy', NULL, '2026-10-05T08:00:00.000Z')");
-    const linked = await a.call('people.setAccount', { id: 'p-sophie', accountId: other.id });
-    expect(linked.people).toEqual([{ id: 'p-sophie', name: 'Sophie Roy', accountId: other.id, aliases: [] }]);
-    await expect(a.call('people.setAccount', { id: 'p-sophie', accountId: admin.id, restoreName: 'Sophie Roy' })).rejects.toMatchObject({ code: 'VALIDATION' });
-  }, 60_000);
-
-  it('le nom d’un compte fait foi à l’inscription et au renommage', async () => {
-    const { a, admin, other } = await team();
-    // Inscrire le nom d'un compte : la personne est ce compte (liée), comme à la fusion.
-    const added = await a.call('people.add', { name: 'Sophie Roy' });
-    expect(added.people).toMatchObject([{ name: 'Sophie Roy', accountId: other.id, aliases: [] }]);
-    const sophie = added.people[0]!;
-    // Une personne liée ne prend pas un autre nom que celui de son compte.
-    await expect(a.call('people.rename', { id: sophie.id, name: 'Sophie R.' })).rejects.toMatchObject({
-      code: 'VALIDATION',
-      message: '« Sophie Roy » est liée au compte « Sophie Roy » : le nom du compte fait foi. Pour lui donner un autre nom, déliez d’abord le compte.',
-    });
-    // Une personne sans ce compte ne prend pas le nom d'un compte.
-    const ana = (await a.call('people.add', { name: 'Ana' })).people.find((p) => p.name === 'Ana')!;
-    await expect(a.call('people.rename', { id: ana.id, name: 'Marc Petit' })).rejects.toMatchObject({
-      code: 'VALIDATION',
-      message: '« Marc Petit » est le nom d’un compte de l’équipe : pour donner ce nom à la personne, liez-la à ce compte.',
-    });
-    expect(names(await a.call('people.list'))).toEqual([['Ana', []], ['Sophie Roy', []]]);
-    // Le nom d'un compte ne devient pas l'autre écriture d'un nom sans compte par un lien : deux comptes ne se fusionnent pas.
-    // EQUIPE-DROITS 5a (D-274, réponse 10) : vers son propre compte, le refus est d'abord celui du lien à soi ; la règle des deux comptes est essayée par une autre responsable, Paule.
-    await expect(a.call('people.setAccount', { id: sophie.id, accountId: admin.id, confirmed: true })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    const paule = await a.call('access.createAccount', { name: 'Paule Adjointe' });
-    await a.call('access.assign', { accountId: paule.id, roleId: (await a.call('access.createRole', { name: 'Adjointe', fromPreset: 'responsable-projet' })).id, scope: { kind: 'workspace' } });
-    await a.call('access.selectAccount', { accountId: paule.id });
-    await expect(a.call('people.setAccount', { id: sophie.id, accountId: admin.id, confirmed: true })).rejects.toMatchObject({
-      code: 'VALIDATION',
-      message: '« Sophie Roy » et « Marc Petit » sont deux comptes de l’équipe : deux comptes ne se fusionnent pas.',
-    });
-    expect(rows(a).aliases).toEqual([]);
-  }, 60_000);
 });
 
 describe('B3 : une fusion ne déplace que l’écriture confirmée', () => {
@@ -209,21 +123,6 @@ describe('B3 : une fusion ne déplace que l’écriture confirmée', () => {
     expect(names(undone)).toEqual([['Jean Martin', ['J. Martin']]]);
     expect(undone.people[0]!.aliases[0]).toMatchObject({ confirmedAt: '2020-01-02T03:04:05.000Z', confirmedBy: 'Autre Personne' });
   });
-
-  it('en équipe : une personne liée à un compte n’est pas absorbée ; l’autre écriture d’un compte ne passe pas à un autre', async () => {
-    const { a } = await team();
-    await a.call('people.merge', { keep: 'Sophie Roy', absorb: 'S. Roy', confirmed: true });
-    const before = rows(a);
-    await expect(a.call('people.merge', { keep: 'Sophie R.', absorb: 'Sophie Roy', confirmed: true })).rejects.toMatchObject({
-      code: 'VALIDATION',
-      message: '« Sophie Roy » est liée à un compte de l’équipe : le nom du compte fait foi, gardez ce nom et fusionnez l’autre écriture avec lui.',
-    });
-    await expect(a.call('people.merge', { keep: 'Marc Petit', absorb: 'S. Roy', confirmed: true })).rejects.toMatchObject({
-      code: 'VALIDATION',
-      message: '« S. Roy » est déjà une autre écriture de « Sophie Roy » : défaites d’abord cette fusion dans la liste des personnes.',
-    });
-    expect(rows(a)).toEqual(before);
-  }, 60_000);
 });
 
 describe('I2 : capacité appliquée depuis une autre écriture', () => {

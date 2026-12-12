@@ -3,7 +3,7 @@
  * PDF : par le port d'impression existant ; la figure passe à `printHtml` sous forme de **modèle** relu par le service, jamais
  * de SVG venu de l'écran ; le plan textuel suit la figure ; `%PDF-` contrôlé avant écriture. (Imprimeur : double d'essai ;
  * l'impression réelle est éprouvée par `tests/e2e/schemas-t4-exports.spec.ts`.)
- * PNG : seule exception — dessiné dans la fenêtre ; le service contrôle le droit de lire le document, la signature, la
+ * PNG : seule exception — dessiné dans la fenêtre ; le service contrôle la signature, la
  * structure, les dimensions (celles du dessin du noyau, à un facteur entier près) et la taille avant d'écrire.
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -191,19 +191,12 @@ describe('SCHEMAS T4 — export PNG (dessiné dans la fenêtre, contrôlé par l
     expect(existsSync(join(env.root, 'lourd.png'))).toBe(false);
   });
 
-  it('droits et document : lecture du document exigée ; un document qui n’est pas un schéma est refusé', async () => {
+  it('document : un document qui n’est pas un schéma est refusé', async () => {
     const id = await create(sampleMindmap(), 'Carte');
     const { width, height } = dims(sampleMindmap(), 'Carte');
     const txt = join(env.root, 'note.txt');
     writeFileSync(txt, 'Une note.\n');
     const note = await app.call('documents.importFile', { projectId, typeKey: 'document', sourcePath: txt, title: 'Note' });
     expect((await refusal(png(note.item.id, makePng(width, height), 'note.png'))).message).toMatch(/n’est pas un schéma/);
-    const owner = await app.call('access.enableTeam', { confirm: true });
-    const tiers = await app.call('access.createAccount', { name: 'Tiers' });
-    await app.call('access.selectAccount', { accountId: tiers.id });
-    expect((await refusal(png(id, makePng(width, height), 'tiers.png'))).code).toBe('FORBIDDEN');
-    expect(existsSync(join(env.root, 'tiers.png'))).toBe(false);
-    expect((await refusal(app.call('documents.exportDiagram', { documentId: id, format: 'pdf', targetPath: join(env.root, 'tiers.pdf') }))).code).toBe('FORBIDDEN');
-    await app.call('access.selectAccount', { accountId: owner.currentAccount!.id });
   });
 });

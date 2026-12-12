@@ -1,21 +1,16 @@
 /**
  * BAO-5 (UC-18) contre le vrai serveur — ressources : taux d'une personne, affectations d'un élément à plusieurs personnes, charge du
- * projet répartie par part, coût prévu, fusion et retrait d'une personne, et **droits** (le taux et tout coût suivent le droit des taux).
+ * projet répartie par part, coût prévu, fusion et retrait d'une personne. V1 individuelle (D-313) : droits des comptes et préréglages retirés.
  * Semaine du lundi 5 octobre 2026 ; attendus écrits en dur, jamais recalculés par la fonction essayée.
  */
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
-import { RECOVERY_FIELDS } from '../../src/backend/modules/sync/recovery-fields';
 import { classifyTables } from '../../src/backend/modules/projectfile/select';
 import { readSchema } from '../../src/backend/modules/projectfile/schema-info';
-import { checkTableScopes } from '../../src/backend/modules/sync/scopes';
-import { stationDataOf } from '../../src/backend/modules/sync/station';
-import { buildRules, selectorCovers } from '../../src/core/access';
-import { ACCESS_PRESETS } from '../../src/core/access/presets';
+import { buildRules } from '../../src/core/access';
 import { API_MODULE_PARAMS } from '../../src/core/contracts/api';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
@@ -26,8 +21,6 @@ afterEach(() => {
 });
 
 const METHOD = pilotageSimpleMethod();
-const WS = { kind: 'workspace' } as const;
-type Scope = typeof WS | { kind: 'project'; projectId: string };
 const TABLES = ['resources_rates', 'resources_assignments', 'resources_known_people'];
 
 async function world() {
@@ -41,43 +34,19 @@ async function world() {
   const person = async (name: string) => (await a.call('people.add', { name })).people.find((p) => p.name === name)!.id;
   return { a, alpha, beta, action, person };
 }
-async function team() {
-  const w = await world();
-  const admin = (await w.a.call('access.enableTeam', { confirm: true, accountName: 'Marc Petit' })).currentAccount!;
-  const member = async (name: string, role: { fromPreset: string } | { permissions: AccessPermission[] } | null, scope: Scope = WS) => {
-    await w.a.call('access.selectAccount', { accountId: admin.id });
-    const acc = await w.a.call('access.createAccount', { name });
-    if (role) {
-      const r = await w.a.call('access.createRole', { name: `Rôle de ${name}`, ...role });
-      await w.a.call('access.assign', { accountId: acc.id, roleId: r.id, scope });
-    }
-    await w.a.call('access.selectAccount', { accountId: acc.id });
-    return acc;
-  };
-  const as = (accountId: string) => w.a.call('access.selectAccount', { accountId });
-  return { ...w, admin, member, as };
-}
 const db = (a: BackendApp) => a.requireSession().db;
 const table = (a: BackendApp, name: string) => db(a).all<Record<string, unknown>>(`SELECT * FROM ${name}`);
 const count = (a: BackendApp, name: string) => db(a).get<{ n: number }>(`SELECT COUNT(*) AS n FROM ${name}`)!.n;
-const denials = (a: BackendApp) => db(a).get<{ n: number }>("SELECT COUNT(*) AS n FROM events WHERE entity_kind = 'access_denial'")!.n;
 const rate = (a: BackendApp, personId: string, amount: number | null, unit = 'j', currency = '€') => a.call('resources.setRate', { personId, amount, currency, unit });
 const loads = (w: { resources: { resource: string | null; total: number }[] }) => w.resources.map((r) => [r.resource, r.total]);
 
 /* ============================================================================================ 1. Déclarations */
-describe('BAO-5 — module propre au poste, catalogue et préréglages', () => {
-  it('trois tables propres au poste, aucune méthode captée, événements du poste ; les deux écritures sont à l’inventaire de la reprise en `station`', () => {
+describe('BAO-5 — module propre au poste et catalogue', () => {
+  it('trois tables propres au poste, aucune méthode captée, événements du poste', () => {
     const m = BACKEND_MODULES.find((x) => x.id === 'resources')!;
     expect(m.replication).toEqual({ stationTables: TABLES, uncapturedMethods: ['resources.*'], stationEventKinds: ['resource_rate', 'resource_assignment'] });
     expect(m.tableScopes).toBeUndefined();
     expect(m.migrations.map((x) => x.id)).toEqual(['resources.0001_init']);
-    const station = stationDataOf(BACKEND_MODULES);
-    for (const t of TABLES) expect(station.tables, t).toContain(t);
-    expect(station.eventKinds).toEqual(expect.arrayContaining(['resource_rate', 'resource_assignment']));
-    const fields = RECOVERY_FIELDS as Record<string, { kind: string } | undefined>;
-    for (const w of ['resources.setRate', 'resources.assign']) expect(fields[w]?.kind, w).toBe('no-replicated-effect');
-    // Les lectures ne sont pas des écritures : elles ne sont pas à l'inventaire de la reprise.
-    for (const r of ['resources.project', 'resources.person']) expect(fields[r], r).toBeUndefined();
   });
 
   it('aucune colonne de nom dans les tables : des identifiants, des nombres, une empreinte, des colonnes « *_at » et « *_by »', async () => {
@@ -88,19 +57,12 @@ describe('BAO-5 — module propre au poste, catalogue et préréglages', () => {
     expect(columns('resources_known_people')).toEqual(['person_id', 'name_key']);
   });
 
-  it('fichier d’un projet : les trois tables sont classées « station » (jamais reprises), aucune table du schéma n’est « non classée » ; portées : aucun défaut', async () => {
+  it('fichier d’un projet : les trois tables sont classées « station » (jamais reprises), aucune table du schéma n’est « non classée »', async () => {
     const { a } = await world();
     const schema = readSchema(db(a));
     const { classes, unclassified } = classifyTables(BACKEND_MODULES, schema);
     for (const t of TABLES) expect(classes.get(t), t).toEqual({ kind: 'station' });
     expect(unclassified).toEqual([]);
-    const columnsOf = (table: string) => {
-      const rows = db(a).all<{ name: string }>('SELECT name FROM pragma_table_info(?)', table);
-      return rows.length ? rows.map((r) => r.name) : null;
-    };
-    const report = checkTableScopes(BACKEND_MODULES, columnsOf);
-    expect(report.problems.filter((p) => p.module === 'resources')).toEqual([]);
-    expect(report.unscoped.filter((u) => u.module === 'resources')).toEqual([]);
   });
 
   it('catalogue : quatre méthodes, groupe « Budget et charge » ; le taux s’écrit sur l’espace (jamais « sur une portée quelconque »), l’affectation sur le projet', () => {
@@ -115,16 +77,6 @@ describe('BAO-5 — module propre au poste, catalogue et préréglages', () => {
     for (const m of ['resources.assign', 'resources.person', 'resources.project', 'resources.setRate']) {
       expect(rules.get(m)!.always, m).toBeUndefined();
       expect(rules.get(m)!.anyAccount, m).toBeUndefined();
-    }
-  });
-
-  it('préréglages : Administrateur et Responsable de projet tiennent le taux et l’affectation ; Contributeur, Valideur et Observateur lisent sans jamais écrire', () => {
-    const rules = buildRules(API_MODULE_PARAMS);
-    const covers = (key: string, method: string) => ACCESS_PRESETS.find((p) => p.key === key)!.permissions.some((p) => p.scope.kind === 'workspace' && !p.rule && selectorCovers(p.grant, rules.get(method)!));
-    for (const key of ['administrateur', 'responsable-projet']) for (const m of ['resources.setRate', 'resources.assign', 'resources.project', 'resources.person']) expect(covers(key, m), `${key} ${m}`).toBe(true);
-    for (const key of ['contributeur', 'valideur', 'observateur']) {
-      for (const m of ['resources.setRate', 'resources.assign']) expect(covers(key, m), `${key} ${m}`).toBe(false);
-      for (const m of ['resources.project', 'resources.person']) expect(covers(key, m), `${key} ${m}`).toBe(true);
     }
   });
 });
@@ -400,141 +352,3 @@ describe('BAO-5 — fusion et retrait d’une personne de la liste', () => {
   });
 });
 
-/* ============================================================================================ 5. Droits (équipe) */
-describe('BAO-5 — droits : le taux et tout coût suivent le droit des taux sur l’espace', () => {
-  /** Alpha : « Serveurs » 10 j, Marie 60 % et Paul 40 % ; « Secret » 4 j, Marie. Beta : « Recette » 2 j, Marie 50 %. Taux de Marie 457 €, de Paul 311 €. */
-  async function seeded() {
-    const t = await team();
-    const { a, alpha, beta, action, person } = t;
-    const marie = await person('Marie Durand');
-    const paul = await person('Paul Petit');
-    const serveurs = await action(alpha.id, 'Serveurs', { responsable: 'Marie Durand', charge: 10, echeance: '2026-10-07' });
-    const secret = await action(alpha.id, 'Secret', { responsable: 'Marie Durand', charge: 4, echeance: '2026-10-08' });
-    const recette = await action(beta.id, 'Recette', { responsable: 'Paul Petit', charge: 2, echeance: '2026-10-06' });
-    await rate(a, marie, 457);
-    await rate(a, paul, 311);
-    await a.call('resources.assign', { projectId: alpha.id, itemId: serveurs.id, parts: [{ personId: marie, percent: 60 }, { personId: paul, percent: 40 }] });
-    await a.call('resources.assign', { projectId: beta.id, itemId: recette.id, parts: [{ personId: marie, percent: 50 }] });
-    return { ...t, marie, paul, serveurs, secret, recette };
-  }
-  /** Aucun taux, aucun coût : ni les montants des taux, ni un coût qui en découle (2742 = 6 × 457 ; 1244 = 4 × 311 ; 457 et 311). */
-  const SECRETS = ['457', '311', '2742', '1244', '1828', '4570', '5814', '228.5'];
-  const noMoney = (value: unknown) => {
-    // Identifiants et heures retirés avant la recherche : leurs chiffres sont quelconques.
-    const text = JSON.stringify(value).replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, 'ID').replace(/\d{4}-\d{2}-\d{2}T[\d:.]+Z/g, 'HEURE');
-    for (const s of SECRETS) expect(text, s).not.toContain(s);
-  };
-
-  it('Administrateur et Responsable de projet de l’espace : taux et coûts lus ; le responsable écrit un taux', async () => {
-    const s = await seeded();
-    const admin = await s.a.call('resources.project', { projectId: s.alpha.id });
-    expect(admin.rateAccess).toBe(true);
-    expect(admin.cost!.total).toEqual({ load: 14, cost: 5814, unratedLoad: 0 });
-    await s.member('Rose Pilote', { fromPreset: 'responsable-projet' });
-    const seen = await s.a.call('resources.project', { projectId: s.alpha.id });
-    expect(seen).toEqual(admin);
-    expect((await rate(s.a, s.paul, 320)).entries[0]).toMatchObject({ amount: 320, updatedBy: 'Rose Pilote' });
-  }, 60_000);
-
-  it('Responsable limité à un projet : ni taux ni aucun coût (par personne, par élément, total), aucun refus inscrit ; il affecte dans son projet, pas ailleurs ; il n’écrit aucun taux', async () => {
-    const s = await seeded();
-    await s.member('Léa Limitée', { fromPreset: 'responsable-projet' }, { kind: 'project', projectId: s.alpha.id });
-    const before = denials(s.a);
-    const r = await s.a.call('resources.project', { projectId: s.alpha.id });
-    expect(r).toMatchObject({ configured: true, rateAccess: false, rates: null, cost: null });
-    // La liste des personnes à affecter lui est rendue (il lit la liste des personnes) : des noms, rien d'autre.
-    expect(r.people).toEqual([{ personId: s.marie, name: 'Marie Durand' }, { personId: s.paul, name: 'Paul Petit' }]);
-    expect(r.items.map((i) => [i.title, i.load, i.parts.map((p) => [p.name, p.percent])])).toEqual([['Serveurs', 10, [['Marie Durand', 60], ['Paul Petit', 40]]], ['Secret', 4, []]]);
-    noMoney(r);
-    const card = await s.a.call('resources.person', { personId: s.marie });
-    expect(card).toMatchObject({ rateAccess: false, rate: null });
-    // Les seuls projets que le compte lit : Beta n'est ni rendu ni compté.
-    expect(card.projects).toEqual([{ projectId: s.alpha.id, name: 'Alpha', unit: 'j', currency: '€', load: 10, cost: null, assignments: [{ itemId: s.serveurs.id, ref: s.serveurs.ref, title: 'Serveurs', percent: 60, load: 6 }] }]);
-    noMoney(card);
-    expect(JSON.stringify(card)).not.toContain('Recette');
-    noMoney(await s.a.call('finance.workload', { projectId: s.alpha.id }));
-    expect(denials(s.a)).toBe(before);
-    // Affecter dans son projet : oui (même droit que « Modifier une capacité du projet »).
-    expect((await s.a.call('resources.assign', { projectId: s.alpha.id, itemId: s.secret.id, parts: [{ personId: s.paul, percent: 50 }] })).rest).toBe(50);
-    await expect(s.a.call('resources.assign', { projectId: s.beta.id, itemId: s.recette.id, parts: [] })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    await expect(rate(s.a, s.marie, 1)).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    expect(table(s.a, 'resources_rates').map((x) => x.amount).sort()).toEqual([311, 457]);
-  }, 60_000);
-
-  it.each(['contributeur', 'valideur', 'observateur'])('%s (sur l’espace) : affectations et charge lues, ni taux ni coût par élément, aucun refus inscrit ; aucune écriture', async (preset) => {
-    const s = await seeded();
-    await s.member('Sam Lecteur', { fromPreset: preset });
-    const before = denials(s.a);
-    const r = await s.a.call('resources.project', { projectId: s.alpha.id });
-    expect(r).toMatchObject({ rateAccess: false, rates: null, cost: null });
-    expect(r.items).toHaveLength(2);
-    noMoney(r);
-    const card = await s.a.call('resources.person', { personId: s.marie });
-    expect(card.projects.map((p) => [p.name, p.load, p.cost])).toEqual([['Alpha', 10, null], ['Beta', 1, null]]);
-    noMoney(card);
-    expect(denials(s.a)).toBe(before);
-    await expect(s.a.call('resources.assign', { projectId: s.alpha.id, itemId: s.secret.id, parts: [] })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    await expect(rate(s.a, s.marie, 1)).rejects.toMatchObject({ code: 'FORBIDDEN' });
-  }, 60_000);
-
-  it('compte limité à certains éléments : ni titre ni nombre d’un élément non lu (onglet, fiche ressource) ; même charge répartie que le lecteur complet sur les éléments qu’il lit', async () => {
-    const s = await seeded();
-    const group = (g: string): AccessPermission => ({ grant: { kind: 'group', group: g, nature: 'read' }, scope: WS });
-    const object = (objectId: string): AccessPermission => ({ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'object', objectId } });
-    const reader = await s.member('Basile Partiel', { permissions: [group('projects'), group('finance'), group('access'), object(s.serveurs.id), object(s.recette.id)] });
-    await expect(s.a.call('items.get', { id: s.secret.id })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    const before = denials(s.a);
-    const r = await s.a.call('resources.project', { projectId: s.alpha.id });
-    expect(r.items.map((i) => i.title)).toEqual(['Serveurs']);
-    expect(r).toMatchObject({ rateAccess: false, rates: null, cost: null });
-    const card = await s.a.call('resources.person', { personId: s.marie });
-    // « Secret » (4 j, Marie) n'est ni rendu ni compté : 6 j dans Alpha, pas 10.
-    expect(card.projects.map((p) => [p.name, p.load, p.assignments.map((x) => x.title)])).toEqual([['Alpha', 6, ['Serveurs']], ['Beta', 1, ['Recette']]]);
-    for (const view of [r, card]) expect(JSON.stringify(view)).not.toContain('Secret');
-    const seen = await s.a.call('finance.workload', { projectId: s.alpha.id });
-    expect(loads(seen)).toEqual([['Marie Durand', 6], ['Paul Petit', 4]]);
-    expect(JSON.stringify(seen)).not.toContain('Secret');
-    expect(denials(s.a)).toBe(before);
-    // Un élément qu'il ne lit pas : même réponse qu'un élément inconnu, rien d'écrit.
-    await s.as(s.admin.id);
-    const role = await s.a.call('access.createRole', { name: 'Affecter', permissions: [{ grant: { kind: 'capability', method: 'resources.assign' }, scope: WS }] });
-    await s.a.call('access.assign', { accountId: reader.id, roleId: role.id, scope: WS });
-    await s.as(reader.id);
-    await expect(s.a.call('resources.assign', { projectId: s.alpha.id, itemId: s.secret.id, parts: [{ personId: s.paul, percent: 10 }] })).rejects.toMatchObject({ code: 'NOT_FOUND', message: 'Élément introuvable dans ce projet.' });
-    // Même réponse qu'un lecteur complet sur les mêmes éléments : l'Administrateur, une fois l'élément caché supprimé.
-    await s.as(s.admin.id);
-    await s.a.call('items.delete', { id: s.secret.id, rev: (await s.a.call('items.get', { id: s.secret.id })).rev });
-    expect(seen).toEqual(await s.a.call('finance.workload', { projectId: s.alpha.id }));
-  }, 60_000);
-
-  it('compte limité à un type d’élément : seuls les éléments de ce type sont rendus et comptés', async () => {
-    const s = await seeded();
-    const perms: AccessPermission[] = [
-      { grant: { kind: 'group', group: 'projects', nature: 'read' }, scope: WS },
-      { grant: { kind: 'group', group: 'finance', nature: 'read' }, scope: WS },
-      { grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'type', projectId: s.alpha.id, typeKey: 'decision' } as never },
-    ];
-    await s.member('Tom Décisions', { permissions: perms });
-    const before = denials(s.a);
-    const r = await s.a.call('resources.project', { projectId: s.alpha.id });
-    expect(r.items).toEqual([]);
-    expect(r).toMatchObject({ rateAccess: false, rates: null, cost: null });
-    const card = await s.a.call('resources.person', { personId: s.marie });
-    expect(card.projects).toEqual([]);
-    for (const view of [r, card]) for (const title of ['Serveurs', 'Secret', 'Recette']) expect(JSON.stringify(view)).not.toContain(title);
-    expect(denials(s.a)).toBe(before);
-  }, 60_000);
-
-  it('historique : l’événement d’une affectation n’est rendu qu’à qui lit l’élément ; celui d’un taux, à l’Administrateur seul ; aucun ne porte de montant', async () => {
-    const s = await seeded();
-    const kinds = async (projectId?: string) => (await s.a.call('history.list', { limit: 200, ...(projectId ? { projectId } : {}) })).filter((e) => e.entityKind.startsWith('resource_')).map((e) => [e.entityKind, e.entityId]);
-    expect((await kinds()).sort()).toEqual([['resource_assignment', s.recette.id], ['resource_assignment', s.serveurs.id], ['resource_rate', s.marie], ['resource_rate', s.paul]].sort());
-    // Les identifiants et les heures contiennent des chiffres quelconques : seuls les changements et les données des événements sont lus.
-    noMoney((await s.a.call('history.list', { limit: 200 })).filter((e) => e.entityKind.startsWith('resource_')).map((e) => [e.changes, e.data]));
-    // Un compte qui n'administre pas l'espace : les affectations des éléments qu'il lit, jamais l'événement d'un taux.
-    await s.member('Sam Lecteur', { fromPreset: 'observateur' });
-    expect((await kinds()).sort()).toEqual([['resource_assignment', s.recette.id], ['resource_assignment', s.serveurs.id]].sort());
-    await s.member('Léa Limitée', { fromPreset: 'responsable-projet' }, { kind: 'project', projectId: s.alpha.id });
-    expect(await kinds(s.alpha.id)).toEqual([['resource_assignment', s.serveurs.id]]);
-  }, 60_000);
-});

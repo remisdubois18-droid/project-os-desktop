@@ -36,8 +36,6 @@ export function useExportOffer(projectId: string | null, skip = false): ExportOf
   const q = useQuery(
     async (): Promise<ExportOffer> => {
       if (skip) return { ready: true, allowed: false, lent: false };
-      const status = await call('access.status');
-      if (status.team) return { ready: true, allowed: false, lent: false };
       const d = await decisionFor('projectfile.build', projectId);
       if (d.permission !== 'yes') return { ready: true, allowed: false, lent: false };
       let lent = false;

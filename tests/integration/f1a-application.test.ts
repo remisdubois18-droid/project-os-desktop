@@ -242,12 +242,6 @@ describe('F1A — refus : rien n’est écrit', () => {
     await call(a, 'projectfile.build', { projectId: kit.extras.migratedProjectId, filePath: other, plain: true });
     expect(await refusedApply(nia, other, sha)).toMatchObject({ details: { reason: 'altered' } });
   });
-  it('espace d’équipe : aucune application', async () => {
-    const x = (await poste(env, 'Camille')).app;
-    await x.call('access.enableTeam', { confirm: true, accountName: 'Camille' });
-    const e = await refusedApply(x, kit.goodPath, 'a'.repeat(64));
-    expect(e).toMatchObject({ code: 'UNSUPPORTED', details: { reason: 'team_space' } });
-  });
   it('méthode « pret.* » inconnue du receveur : refusé, rien n’est écrit', async () => {
     const olga = (await poste(env, 'Olga')).app;
     await call(olga, 'documents.setFolder', { folderPath: join(env.root, 'partage') });

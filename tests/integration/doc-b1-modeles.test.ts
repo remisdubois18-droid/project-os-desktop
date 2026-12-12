@@ -114,41 +114,6 @@ describe('Doc-B1 — relevé de décisions (L2.3-b), génération réelle', () =
     expect(apercu).toContain('Dominique Exemple');
     expect(apercu).toContain('[Valeur absente : D-4 — Décideur]');
   });
-
-  it('accès limité : un compte qui ne lit pas les décisions ne génère pas le relevé, rien n’est écrit, rien n’est nommé', async () => {
-    const { templateId, versionId } = await prepare('generique.releve_decisions', RELEVE_BINDINGS);
-    await app.call('documents.publishTemplateVersion', { versionId });
-    await app.call('items.create', { projectId, typeKey: 'decision', title: 'Décision CACHEE-B1', fields: { decideur: 'Personne Cachée' } });
-    await app.call('access.enableTeam', { confirm: true });
-    const WS = { kind: 'workspace' } as const;
-    const readProject: AccessPermission = { grant: { kind: 'capability', method: 'projects.get' }, scope: WS };
-    const type = (nature: 'read', typeKey: string): AccessPermission => ({ grant: { kind: 'nature', nature }, scope: { kind: 'type', typeKey } });
-    const compte = async (name: string, permissions: AccessPermission[]) => {
-      const acc = await app.call('access.createAccount', { name });
-      const role = await app.call('access.createRole', { name: `Rôle ${name}`, permissions });
-      await app.call('access.assign', { accountId: acc.id, roleId: role.id, scope: WS });
-      return acc.id;
-    };
-    // Créer un document exige d'écrire dans le projet (comme `acces-regeneration`) ; seule la lecture des décisions diffère.
-    const writeAll: AccessPermission = { grant: { kind: 'nature', nature: 'write' }, scope: WS };
-    const sans = await compte('Lou', [readProject, type('read', 'document'), writeAll]);
-    const avec = await compte('Sam', [readProject, type('read', 'document'), type('read', 'decision'), writeAll]);
-    const n = () => app.requireSession().db.get<{ n: number }>('SELECT COUNT(*) AS n FROM document_versions')!.n;
-    const avant = n();
-    await app.call('access.selectAccount', { accountId: sans });
-    const refus = await app.call('documents.generate', { projectId, templateId, title: 'Relevé de Lou' }).then(
-      () => null,
-      (e: { code: string; message: string; details?: unknown }) => e,
-    );
-    expect(refus).toMatchObject({ code: 'FORBIDDEN', details: { capability: 'documents.generate', reason: 'generation_unread' } });
-    expect(refus!.message).not.toContain('CACHEE');
-    expect(refus!.message).not.toMatch(/décision/i);
-    expect(n()).toBe(avant);
-    // Le même modèle, pour un compte qui lit les décisions : accepté, décision comprise.
-    await app.call('access.selectAccount', { accountId: avec });
-    const g = await app.call('documents.generate', { projectId, templateId, title: 'Relevé de Sam' });
-    expect(relire(g.version.absolutePath).join('\n')).toContain('Décision CACHEE-B1');
-  });
 });
 
 describe('Doc-B1 — procès-verbal de mise en production (L2.3-c), génération réelle', () => {

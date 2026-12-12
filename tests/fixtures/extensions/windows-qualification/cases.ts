@@ -378,20 +378,6 @@ export async function runCases(root: string, input: string, record: (r: CaseResu
       const a = await backend.call('extensions.activity', { id: p.id }); assert.equal(a.runs[0]?.outcome, 'completed'); assert(a.runs[0]?.isolation?.verified);
       await backend.call('extensions.revoke', { id: p.id, grantId: p.installed.extension.grants.find((g) => g.permission === 'schedule')!.id });
     });
-    await scenario('account_change', async () => {
-      const owner = (await backend.call('access.enableTeam', { confirm: true })).currentAccount!;
-      const other = await backend.call('access.createAccount', { name: 'Synthetic account without rights' });
-      const p = await install(safeSource('revocation'));
-      let seen = false; host!.onCall = () => { seen = true; };
-      const pending = run(p.id); void pending.catch(() => undefined); await until(() => seen);
-      try {
-        await backend.call('access.selectAccount', { accountId: other.id });
-        const r = await pending; assert.equal(r.run.outcome, 'stopped');
-        await assert.rejects(backend.call('items.list', { projectId }), { code: 'FORBIDDEN' });
-        const capture = host!.observed.find((x) => x.request.extensionId === p.id)!;
-        const reply = await capture.broker(capture.calls[0]!, FIXED_CLOCK); assert.equal(reply.ok, false);
-      } finally { await backend.call('access.selectAccount', { accountId: owner.id }); }
-    });
   } catch (error) {
     if (error && typeof error === 'object') (error as { x4Step?: string }).x4Step = step;
     throw error;

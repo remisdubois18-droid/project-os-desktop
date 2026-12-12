@@ -1,14 +1,11 @@
 /**
  * RES-PERS (UC-18, UC-16, UC-36) — la liste des personnes contre le vrai serveur : inscription, renommage (aucun alias posé, relance 1),
  * fusion **confirmée** seulement, fusion défaite, aucun élément réécrit, aucun événement au Journal ; la charge du projet et la charge
- * partagée regroupent par personne, capacité et jours de travail compris ; en équipe, lecture pour tout compte, écriture pour
- * l'Administrateur (et, depuis RES-PERS2, les responsables de projet : `res-pers2-suite.test.ts`), et le nom d'un compte fait foi. Dates écrites en dur (semaine du lundi 5 octobre 2026).
+ * partagée regroupent par personne, capacité et jours de travail compris. Dates écrites en dur (semaine du lundi 5 octobre 2026).
  */
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import { buildRules } from '../../src/core/access/catalog';
-import { API_MODULE_PARAMS } from '../../src/core/contracts/api';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
@@ -167,84 +164,6 @@ describe('RES-PERS : la charge regroupe par personne', () => {
     // Les jours de travail eux-mêmes ne sont pas réécrits.
     expect((await a.call('workcal.get')).people.map((p) => p.name)).toEqual(['J. Martin']);
   });
-});
-
-describe('RES-PERS : en équipe', () => {
-  async function team() {
-    const w = await world();
-    const admin = (await w.a.call('access.enableTeam', { confirm: true, accountName: 'Marc Petit' })).currentAccount!;
-    const other = await w.a.call('access.createAccount', { name: 'Sophie Roy' });
-    return { ...w, admin, other };
-  }
-
-  // RES-PERS2 (D-255, « aussi les chefs de projet » ; D-256, retirer : « Oui, eux aussi ») : toutes les écritures sont des écritures ordinaires (voir `res-pers2-suite.test.ts`).
-  it('catalogue : lecture ordinaire (toute portée), écritures ordinaires de l’espace (retirer compris), jamais la règle par défaut, « toujours permise » ni « tout compte »', () => {
-    const rules = buildRules(API_MODULE_PARAMS);
-    expect(rules.get('people.list')).toMatchObject({ nature: 'read', group: 'access', anyScope: true });
-    expect(rules.get('people.list')!.anyAccount).toBeUndefined();
-    expect(rules.get('people.list')!.always).toBeUndefined();
-    for (const m of ['people.add', 'people.rename', 'people.setAccount', 'people.remove', 'people.merge', 'people.unmerge']) {
-      expect(rules.get(m), m).toMatchObject({ nature: 'write', group: 'access', anyScope: true });
-      expect(rules.get(m)!.always, m).toBeUndefined();
-      expect(rules.get(m)!.anyAccount, m).toBeUndefined();
-    }
-  });
-
-  it('un compte qui lit un seul projet lit la liste mais ne fusionne ni n’inscrit ; un compte sans attribution ne la lit pas ; l’Administrateur écrit', async () => {
-    const { a, alpha, admin, other } = await team();
-    await a.call('people.add', { name: 'Ana Prestataire' });
-    // Sans aucune attribution : ni lecture ni écriture.
-    await a.call('access.selectAccount', { accountId: other.id });
-    await expect(a.call('people.list')).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    // Lecture d'un seul projet : la liste est lue (les champs « personne » la proposent), rien ne s'écrit.
-    await a.call('access.selectAccount', { accountId: admin.id });
-    const role = await a.call('access.createRole', { name: 'Un projet', permissions: [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'project', projectId: alpha.id } }] });
-    await a.call('access.assign', { accountId: other.id, roleId: role.id, scope: { kind: 'project', projectId: alpha.id } });
-    await a.call('access.selectAccount', { accountId: other.id });
-    expect(names(await a.call('people.list'))).toEqual([['Ana Prestataire', []]]);
-    await expect(a.call('people.merge', { keep: 'Ana Prestataire', absorb: 'A. Prestataire', confirmed: true })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    await expect(a.call('people.add', { name: 'Autre' })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    expect(counts(a)).toMatchObject({ people: 1, aliases: 0 });
-    await a.call('access.selectAccount', { accountId: admin.id });
-    const merged = await a.call('people.merge', { keep: 'Ana Prestataire', absorb: 'A. Prestataire', confirmed: true });
-    expect(merged.people[0]!.aliases).toEqual([{ name: 'A. Prestataire', confirmedAt: expect.any(String), confirmedBy: 'Marc Petit' }]);
-  }, 60_000);
-
-  it('le nom d’un compte fait foi : garder le nom du compte lie la personne au compte ; en faire l’alias d’un autre nom est refusé ; deux comptes ne se fusionnent pas', async () => {
-    const { a, admin, other } = await team();
-    const linked = await a.call('people.merge', { keep: 'Sophie Roy', absorb: 'S. Roy', confirmed: true });
-    expect(linked.people).toMatchObject([{ name: 'Sophie Roy', accountId: other.id, aliases: [{ name: 'S. Roy' }] }]);
-    await expect(a.call('people.merge', { keep: 'M. Petit', absorb: 'Marc Petit', confirmed: true })).rejects.toMatchObject({
-      code: 'VALIDATION',
-      message: '« Marc Petit » est le nom d’un compte de l’équipe : gardez ce nom (le nom du compte fait foi), et fusionnez l’autre écriture avec lui.',
-    });
-    await expect(a.call('people.merge', { keep: 'Sophie Roy', absorb: 'Marc Petit', confirmed: true })).rejects.toMatchObject({ code: 'VALIDATION', message: '« Sophie Roy » et « Marc Petit » sont deux comptes de l’équipe : deux comptes ne se fusionnent pas.' });
-    expect(counts(a)).toMatchObject({ people: 1, aliases: 1 });
-    // Une personne déjà liée à un compte ne devient pas l'alias d'un nom sans compte, ni du nom d'un autre compte : rien n'est écrit.
-    await expect(a.call('people.merge', { keep: 'Sophie R.', absorb: 'Sophie Roy', confirmed: true })).rejects.toMatchObject({
-      code: 'VALIDATION',
-      message: '« Sophie Roy » est liée à un compte de l’équipe : le nom du compte fait foi, gardez ce nom et fusionnez l’autre écriture avec lui.',
-    });
-    await expect(a.call('people.merge', { keep: 'Marc Petit', absorb: 'S. Roy', confirmed: true })).rejects.toMatchObject({ code: 'VALIDATION', message: '« S. Roy » est déjà une autre écriture de « Sophie Roy » : défaites d’abord cette fusion dans la liste des personnes.' });
-    expect(names(await a.call('people.list'))).toEqual([['Sophie Roy', ['S. Roy']]]);
-    expect((await a.call('people.list')).people[0]!.accountId).toBe(other.id);
-    // Lier une personne sans compte à un compte d'un autre nom : c'est une fusion, confirmée (relance 1, B2) ; elle prend le nom du compte, son ancien nom devient un alias.
-    // EQUIPE-DROITS 5a (D-274, réponse 10) : on ne se relie pas soi-même — le lien au compte de Marc Petit est fait par une autre responsable, Paule.
-    const [mp] = (await a.call('people.add', { name: 'M. Petit' })).people.filter((p) => p.name === 'M. Petit');
-    await expect(a.call('people.setAccount', { id: mp!.id, accountId: admin.id, confirmed: true })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    const paule = await a.call('access.createAccount', { name: 'Paule Adjointe' });
-    await a.call('access.assign', { accountId: paule.id, roleId: (await a.call('access.createRole', { name: 'Adjointe', fromPreset: 'responsable-projet' })).id, scope: { kind: 'workspace' } });
-    await a.call('access.selectAccount', { accountId: paule.id });
-    await expect(a.call('people.setAccount', { id: mp!.id, accountId: admin.id })).rejects.toMatchObject({ code: 'VALIDATION' });
-    const set = await a.call('people.setAccount', { id: mp!.id, accountId: admin.id, confirmed: true });
-    expect(names(set)).toEqual([['Marc Petit', ['M. Petit']], ['Sophie Roy', ['S. Roy']]]);
-    expect(set.people[0]!.accountId).toBe(admin.id);
-    // Un compte n'est lié qu'à une personne ; un compte inconnu est refusé.
-    const [x] = (await a.call('people.add', { name: 'Autre' })).people.filter((p) => p.name === 'Autre');
-    await expect(a.call('people.setAccount', { id: x!.id, accountId: admin.id })).rejects.toMatchObject({ code: 'VALIDATION', message: 'Ce compte est déjà lié à « Marc Petit ».' });
-    await expect(a.call('people.setAccount', { id: x!.id, accountId: 'inconnu' })).rejects.toMatchObject({ code: 'VALIDATION', message: 'Ce compte n’est pas un compte actif de l’équipe.' });
-    expect((await a.call('people.setAccount', { id: set.people[0]!.id, accountId: null })).people[0]!.accountId).toBeNull();
-  }, 60_000);
 });
 
 describe('RES-PERS : propre au poste', () => {

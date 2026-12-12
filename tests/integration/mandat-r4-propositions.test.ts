@@ -157,29 +157,4 @@ describe('r4-propositions : propositions typées par point (assistant simulé, j
     expect(r.run.warnings.join('\n')).toMatch(/réserve non reprise : la méthode du projet ne déclare pas de type de réserve/);
     expect(projectId).not.toBe(simple);
   });
-
-  it('mode équipe (brouillons) : seules les actions fermes du type choisi sont présentées ; le reste est dit, jamais publié comme ferme', async () => {
-    const { app, meetingId } = await tablettes();
-    mkdirSync(join(env.root, 'sources'), { recursive: true });
-    const audio = join(env.root, 'sources', 'comite.wav');
-    writeFileSync(audio, Buffer.concat([Buffer.from('RIFF....WAVEfmt '), Buffer.alloc(4096, 7)]));
-    await app.call('recordings.setNotice', { notice: { purpose: 'Compte rendu', controller: 'Direction', recipients: 'Comité', contact: 'projet@exemple.invalid', other: '' } });
-    await app.call('recordings.recordConsent', { meetingId, decision: 'granted', participantsInformed: true });
-    const rec = await app.call('recordings.importAudio', { meetingId, sourcePath: audio });
-    let engine = await app.call('providers.create', { providerId: 'transcription-external', baseUrl: server.base.openai, model: 'modele-simule-a' });
-    engine = await app.call('providers.setKey', { id: engine.id, key: KEY });
-    await app.call('providers.test', { id: engine.id });
-    engine = await app.call('providers.get', { id: engine.id });
-    engine = await app.call('providers.enable', { id: engine.id, rev: engine.rev, consent: true });
-    const pv = await app.call('recordings.previewSend', { recordingId: rec.id, configId: engine.id });
-    const t = await app.call('recordings.transcribe', { recordingId: rec.id, configId: engine.id, fingerprint: pv.fingerprint, consent: true });
-    const config = (await app.call('providers.list')).find((c) => c.providerId === 'openai')!;
-    await app.call('access.enableTeam', { confirm: true });
-    const input = { transcriptId: t.id, configId: config.id, targetTypeKey: 'action' };
-    const ex = await app.call('recordings.previewExtraction', input);
-    const r = await app.call('recordings.extractActions', { ...input, fingerprint: ex.assistant.fingerprint });
-    expect(r.run.outcome).toBe('drafted');
-    expect(r.drafts.map((d) => d.title)).toEqual(['Relancer le transporteur']);
-    expect(r.run.warnings.join('\n')).toContain('5 propositions (décision, réserve, question ou « à confirmer ») non reprises en mode équipe');
-  });
 });

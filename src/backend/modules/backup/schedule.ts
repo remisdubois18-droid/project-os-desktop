@@ -860,14 +860,8 @@ export class ScheduleRunner {
   /* ---------------------------------------------------------------- contexte */
 
   private async accountId(): Promise<string | null> {
-    try {
-      const status = await this.ctx.app.call('access.status');
-      return status.team ? (status.currentAccount?.id ?? null) : this.ctx.app.profile().id;
-    } catch (e) {
-      // Module des droits absent (processus sans lui) : mode individuel, profil du poste.
-      if (PosError.is(e) && e.code === 'NOT_FOUND') return this.ctx.app.profile().id;
-      throw e;
-    }
+    // V1 sans comptes (D-312) : profil du poste.
+    return this.ctx.app.profile().id;
   }
 
   private async vaultState(): Promise<ScheduleVault> {
@@ -933,7 +927,6 @@ export class ScheduleRunner {
     const ev = await this.evaluate();
     const { entry } = ev;
     let status = ev.status;
-    if (status === 'ready' && entry && !(await this.allowedForView(entry))) status = 'not-allowed';
     const now = this.now();
     const synced = entry ? detectSyncedFolder(entry.destination) : null;
     const alternative = entry && synced ? suggestLocalAlternative(entry.destination, { name: 'Sauvegardes' }) : null;
@@ -956,17 +949,6 @@ export class ScheduleRunner {
       synced: synced ? { service: synced.service, root: synced.root } : null,
       localAlternative: alternative,
     };
-  }
-
-  /** Droit lu sans retracer de refus au journal : seul le mode équipe en a besoin ; le refus est mémorisé comme au passage. */
-  private async allowedForView(entry: ScheduleEntry): Promise<boolean> {
-    try {
-      const team = (await this.ctx.app.call('access.status')).team;
-      return team ? await this.allowed(entry) : true;
-    } catch (e) {
-      if (PosError.is(e) && e.code === 'NOT_FOUND') return true;
-      throw e;
-    }
   }
 
   /**

@@ -11,7 +11,6 @@
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import * as workcalRead from '../../src/backend/modules/workcal/read';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -193,76 +192,5 @@ describe('CAL-l 5 : charge partagée d’un projet emprunté (serveur)', () => {
     expect(withProject.map((c) => (c[1] as { projectId: string }).projectId).sort()).toEqual([P(), second.id].sort());
     expect(calendars).toHaveBeenCalledTimes(3);
     expect(states.mock.calls.map((c) => c[1]).sort()).toEqual([P(), second.id, own.id].sort());
-  });
-});
-
-/* ------------------------------------------------------------------------------------------------------ 5.7 : en équipe, la copie ne sert jamais */
-
-const WS = { kind: 'workspace' } as const;
-const READ: AccessPermission['grant'] = { kind: 'nature', nature: 'read' };
-const group = (g: string): AccessPermission => ({ grant: { kind: 'group', group: g, nature: 'read' }, scope: WS });
-const readProject = (projectId: string): AccessPermission => ({ grant: READ, scope: { kind: 'project', projectId } });
-const readObject = (objectId: string): AccessPermission => ({ grant: READ, scope: { kind: 'object', objectId } });
-
-async function member(app: BackendApp, ownerId: string, name: string, permissions: AccessPermission[]) {
-  await app.call('access.selectAccount', { accountId: ownerId });
-  const acc = await app.call('access.createAccount', { name });
-  const role = await app.call('access.createRole', { name: `Rôle de ${name}`, permissions });
-  await app.call('access.assign', { accountId: acc.id, roleId: role.id, scope: WS });
-  await app.call('access.selectAccount', { accountId: acc.id });
-  return acc;
-}
-
-describe('CAL-l 5.7 : en équipe, une copie restée en base ne sert jamais', () => {
-  it('5.7 réponse identique avec ou sans la copie (copie forgée : Claire absente toute la semaine du 10 mars 2031), pour l’administrateur, pour un lecteur de tout Beta et pour un lecteur d’un seul objet qui passe par le recalcul du filtre [témoin : vert avant et après]', async () => {
-    env = testEnv();
-    const app = env.makeApp();
-    await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'Équipe' });
-    await app.call('methods.importDefinition', { definition: pilotageSimpleMethod() });
-    const alpha = (await app.call('projects.create', { name: 'Alpha', methodKey: 'exemple.simple_pilotage' })).id as string;
-    const beta = (await app.call('projects.create', { name: 'Beta', methodKey: 'exemple.simple_pilotage' })).id as string;
-    // Claire : 6 j du vendredi 7 au mardi 11 mars 2031 dans Beta (vendredi, lundi, mardi : 2 et 4), absente les 13 et 14 mars dans l'espace.
-    const cloisons = (await app.call('items.create', { projectId: beta, typeKey: 'action', title: 'Cloisons', fields: { responsable: 'Claire', charge: 6, debut: '2031-03-07', echeance: '2031-03-11' } })).id as string;
-    // Un second élément de Claire dans Beta, que le lecteur d’un seul objet ne lit pas : 5 j du lundi 10 au vendredi 14 mars (semaine du 10 : 4 + 5 = 9 pour qui lit tout, 4 pour qui ne lit que « Cloisons »).
-    await app.call('items.create', { projectId: beta, typeKey: 'action', title: 'Cachée', fields: { responsable: 'Claire', charge: 5, debut: '2031-03-10', echeance: '2031-03-14' } });
-    await app.call('items.create', { projectId: alpha, typeKey: 'action', title: 'Étude', fields: { responsable: 'Eva', charge: 1, echeance: '2031-03-12' } });
-    await app.call('workcal.setPerson', { account: null, name: 'Claire', rhythms: [], off: [span('2031-03-13', '2031-03-14')], worked: [] });
-    const owner = (await app.call('access.enableTeam', { confirm: true, accountName: 'Marc' })).currentAccount!;
-    const bea = await member(app, owner.id, 'Bea', [group('portfolio'), readProject(beta)]);
-    const asOwner = async () => {
-      await app.call('access.selectAccount', { accountId: owner.id });
-      return JSON.stringify(await app.call('portfolio.workload', { period: 'week' }));
-    };
-    const asBea = async () => {
-      await app.call('access.selectAccount', { accountId: bea.id });
-      return JSON.stringify(await app.call('portfolio.workload', { period: 'week' }));
-    };
-    // Zoé : lit les groupes « portefeuille » et « projets » et le seul objet « Cloisons » ; ne lit ni « Cachée » ni « Étude » : sa réponse passe par le recalcul du filtre d'accès.
-    const zoe = await member(app, owner.id, 'Zoé', [group('portfolio'), group('projects'), readObject(cloisons)]);
-    const asZoe = async () => {
-      await app.call('access.selectAccount', { accountId: zoe.id });
-      return JSON.stringify(await app.call('portfolio.workload', { period: 'week' }));
-    };
-    const ownerBefore = await asOwner();
-    const beaBefore = await asBea();
-    const zoeBefore = await asZoe();
-    const cellsIn = (json: string) => JSON.parse(json).groups[0].resources.find((r: any) => r.resource === 'Claire').cells.map((c: any) => [c.period, c.load]);
-    // Contrôle : sans copie, Claire est comptée avec les jours de l'espace ; l'administrateur et le lecteur de tout Beta lisent « Cachée » (2 puis 9).
-    for (const json of [ownerBefore, beaBefore]) expect(cellsIn(json)).toEqual([['2031-03-03', 2], ['2031-03-10', 9]]);
-    // Le lecteur d'un seul objet a une réponse qui diffère de celle de l'administrateur (semaine du 10 : 4 contre 9) : le recalcul a bien tourné, et sans « Cachée ».
-    expect(cellsIn(zoeBefore)).toEqual([['2031-03-03', 2], ['2031-03-10', 4]]);
-    expect(zoeBefore).not.toBe(ownerBefore);
-    // La copie forgée est laissée en base (comme après un passage d'un poste individuel à l'équipe) avec le relais « tenu par un prêt » qui la rendrait lisible ailleurs.
-    const db = app.requireSession().db;
-    db.exec(
-      `INSERT INTO project_relays (id, project_id, role, kind, state, offer_id, opened_at) VALUES ('relais-sentinelle', '${beta}', 'holds', 'lend', 'open', 'offre-sentinelle', '2031-03-01T10:00:00.000Z')`,
-    );
-    const absent = JSON.stringify({ rhythm: null, closed: [], worked: [], alsaceMoselle: false, holidaysOff: [] });
-    db.exec(`INSERT INTO ${COPIES} (id, project_id, kind, name, data) VALUES ('copie-equipe', '${beta}', 'team', NULL, '${absent.replace(/'/g, "''")}')`);
-    const person = JSON.stringify({ name: 'Claire', rhythm: null, off: [span('2031-03-10', '2031-03-14')], worked: [], rhythms: [], account: null });
-    db.exec(`INSERT INTO ${COPIES} (id, project_id, kind, name, data) VALUES ('copie-claire', '${beta}', 'person', 'Claire', '${person.replace(/'/g, "''")}')`);
-    expect(await asOwner()).toBe(ownerBefore);
-    expect(await asBea()).toBe(beaBefore);
-    expect(await asZoe()).toBe(zoeBefore);
   });
 });

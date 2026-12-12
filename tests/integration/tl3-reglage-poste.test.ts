@@ -1,18 +1,16 @@
 /**
  * TL3, étape 4b (UC-16) — réglage « Touches f et x » du poste : lecture au départ = activé, écriture puis relecture après un
- * redémarrage, valeur illisible sans perte du profil ni des espaces récents, méthodes « toujours permises » pour un compte limité.
+ * redémarrage, valeur illisible sans perte du profil ni des espaces récents.
  * Que le réglage ne soit ni dans la sauvegarde de l'espace ni répliqué est prouvé par `recovery-fields-inventory.test.ts` (rejoué).
+ * (Les essais du mode équipe — comptes, rôles, droits, postes, point — ont été retirés avec le mode équipe, D-313.)
  */
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
 import { AppSettingsStore } from '../../src/backend/app/settings';
 import { readShortcutSettings, writeShortcutSettings } from '../../src/main/key-shortcuts';
-import { testEnv, type TestEnv } from '../helpers/backend';
 
-let env: TestEnv;
-afterEach(() => env?.cleanup());
 const dir = () => mkdtempSync(join(tmpdir(), 'pos-reglage-touches-'));
 
 it('lecture au départ = activé ; écriture puis relecture après un redémarrage', () => {
@@ -36,17 +34,4 @@ it('une valeur illisible ne fait perdre ni le profil ni les espaces récents ; e
   expect(r.get().profile).toEqual({ id: 'p1', name: 'Camille' });
   expect(r.get().recent).toHaveLength(1);
   expect(readShortcutSettings(r)).toEqual({ enabled: true });
-});
-
-it('compte limité : les deux méthodes sont « toujours permises » (donc jamais refusées ni inscrites au Journal)', async () => {
-  env = testEnv();
-  const app = env.makeApp();
-  await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'Équipe' });
-  await app.call('access.enableTeam', { confirm: true });
-  const tia = await app.call('access.createAccount', { name: 'Tia' });
-  const role = await app.call('access.createRole', { name: 'Lecture', permissions: [{ grant: { kind: 'group', group: 'portfolio', nature: 'read' }, scope: { kind: 'workspace' } }] });
-  await app.call('access.assign', { accountId: tia.id, roleId: role.id, scope: { kind: 'workspace' } });
-  await app.call('access.selectAccount', { accountId: tia.id });
-  const caps = (await app.call('access.myPermissions', {})).capabilities;
-  for (const m of ['shell.getShortcutSettings', 'shell.setShortcutSettings']) expect(caps.find((c) => c.method === m)?.decision, m).toBe('always');
 });

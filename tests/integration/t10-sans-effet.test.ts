@@ -3,6 +3,7 @@
  * « dernière activité »), ne change aucun nombre du portefeuille, et **rien de ce que l'on cherche n'est gardé** (balayage des octets
  * de l'espace et des réglages du poste après avoir cherché un mot qui n'existe nulle part). Le refus d'un appel direct d'un compte
  * non choisi est tracé sans les mots cherchés. Aucun essai ne dépend du jour.
+ * (Les essais du mode équipe — comptes, rôles, droits, postes, point — ont été retirés avec le mode équipe, D-313.)
  */
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
@@ -61,23 +62,6 @@ describe('t10 — aucune écriture, aucun nombre qui change', () => {
     expect(await observe()).toEqual(before);
   });
 
-  it('en équipe, avec un compte à lecture partielle : tables identiques ; compte non choisi : refus tracé sans les mots cherchés', async () => {
-    const { app } = await monde();
-    const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
-    const dana = await app.call('access.createAccount', { name: 'Dana' });
-    const role = await app.call('access.createRole', { name: 'Rôle', permissions: [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'type', typeKey: 'action' } }] });
-    await app.call('access.assign', { accountId: dana.id, roleId: role.id, scope: { kind: 'workspace' } });
-    await app.call('access.selectAccount', { accountId: dana.id });
-    const before = snapshot(app);
-    for (const sort of SEARCH_SORTS) await app.call('search.run', { query: 'pomme', sort, includeTrash: true, includeArchived: true });
-    expect(snapshot(app)).toEqual(before);
-    // Compte non choisi : l'appel direct est refusé ; la trace ne contient pas ce qui était cherché.
-    await app.call('access.leaveAccount');
-    await expect(app.call('search.run', { query: ABSENT })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    await app.call('access.selectAccount', { accountId: owner.id });
-    const dump = JSON.stringify(Object.keys(snapshot(app)).map((t) => app.requireSession().db.all(`SELECT * FROM "${t}"`)));
-    expect(dump).not.toContain(ABSENT);
-  });
 });
 
 describe('t10 — rien de ce que l’on cherche n’est gardé (balayage des octets)', () => {

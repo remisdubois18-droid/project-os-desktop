@@ -5,7 +5,7 @@
  * Preuves : seules les lignes de la campagne dans le fichier ; aucune décision écrite par le produit ; refus avec
  * `documentId` ; régénération qui garde la restriction (et le dit) ; écarts sans ligne hors campagne ; identifiants
  * rangés = ceux des lignes écrites seulement, sous une clé interne jamais rendue (lecture du document, de ses versions,
- * compte rendu, écarts), y compris sous un compte qui ne lit pas les exécutions (D-267) ; export anonymisé : nom d'un
+ * compte rendu, écarts) ; export anonymisé : nom d'un
  * signataire relié à un champ « personne » remplacé.
  */
 import { readFileSync } from 'node:fs';
@@ -14,7 +14,6 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { writeLibraryPackage } from '../../src/backend/modules/documents/docx';
 import { RESTRICTION_REPORT_KEY } from '../../src/backend/modules/documents/service';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import type { Binding } from '../../src/core/contracts/api/documents';
 import { libraryTemplate } from '../../src/core/documents/library';
 import { resolveQualityConfig } from '../../src/core/quality/config';
@@ -172,36 +171,6 @@ describe('documents.generate avec restrictLists', () => {
   });
 });
 
-describe('sous un compte qui ne lit pas les exécutions (D-267)', () => {
-  it('lecture du document, de ses versions et de ses écarts : aucun identifiant rangé, seulement le nombre par type', async () => {
-    const g = await app.call('documents.generate', { projectId, templateId, title: 'PV', restrictLists: restrictC1() });
-    await app.call('access.enableTeam', { confirm: true });
-    const lou = await app.call('access.createAccount', { name: 'Lou' });
-    const perms: AccessPermission[] = [
-      { grant: { kind: 'capability', method: 'projects.get' }, scope: WS },
-      { grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'type', typeKey: 'document' } },
-    ];
-    const role = await app.call('access.createRole', { name: 'Lecteur des documents', permissions: perms });
-    await app.call('access.assign', { accountId: lou.id, roleId: role.id, scope: WS });
-    await app.call('access.selectAccount', { accountId: lou.id });
-    await expect(app.call('items.get', { id: ids.e1! })).rejects.toMatchObject({ code: expect.stringMatching(/FORBIDDEN|NOT_FOUND/) });
-
-    const doc = await app.call('documents.get', { documentId: g.document.item.id });
-    expect(doc.versions[0]!.report!.restricted).toEqual([
-      { typeKey: 'execution', label: 'Exécution', rows: 2 },
-      { typeKey: 'reserve', label: 'Réserve', rows: 1 },
-    ]);
-    // Réponse ou refus : ni l'une ni l'autre ne rend un identifiant rangé.
-    const attempt = (r: Promise<unknown>) => r.catch((e: unknown) => e);
-    const seen: unknown[] = [doc, await attempt(app.call('documents.list', { projectId })), await attempt(app.call('documents.divergences', { documentId: g.document.item.id }))];
-    for (const r of seen) {
-      const json = JSON.stringify(r);
-      expect(json).not.toContain(RESTRICTION_REPORT_KEY);
-      for (const id of [ids.e1!, ids.e2!, ids.e3!, ids.r1!]) expect(json).not.toContain(id);
-    }
-  });
-});
-
 describe('export anonymisé', () => {
   it('le nom d’un signataire relié à un champ « personne » du type Document est remplacé', async () => {
     await app.call('documents.generate', { projectId, templateId, title: 'PV', restrictLists: restrictC1(), fields: { signataires: 'Sandrine Visa' } });
@@ -275,40 +244,6 @@ describe('procès-verbal version 2 : liste des réserves de la campagne', () => 
     expect(xml).not.toContain('Réserve C1 tardive');
     expect(reserveRows(r.report)).toBe(1);
     expect((storedReport(r.version.id)[RESTRICTION_REPORT_KEY] as { typeKey: string; itemIds: string[] }[]).find((x) => x.typeKey === 'reserve')).toEqual({ typeKey: 'reserve', itemIds: [ids.r1] });
-  });
-
-  it('Nadia lit les exécutions mais pas les réserves : procès-verbal version 2 refusé (refus d’aujourd’hui, même texte), rien écrit ; la copie version 1 se génère', async () => {
-    // Le modèle refusé est bien la version 2 (sa liste « reserves_campagne » est dans le fichier).
-    expect((await app.call('documents.getTemplate', { templateId })).originRef).toBe('generique.pv_recette v2');
-    const v1 = await copieV1();
-    const restriction = await restrictionOf(ids.c1!);
-    const st = await app.call('access.enableTeam', { confirm: true });
-    const adminId = st.currentAccount!.id;
-    const nadia = await app.call('access.createAccount', { name: 'Nadia' });
-    const readType = (typeKey: string): AccessPermission => ({ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'type', typeKey } });
-    const perms: AccessPermission[] = [
-      { grant: { kind: 'capability', method: 'projects.get' }, scope: WS },
-      ...['document', 'execution', 'cas_test', 'campagne'].map(readType),
-      // Écriture sur l'espace (comme « Zcr » d'acces-regeneration) : créer le document ; aucune lecture des réserves.
-      { grant: { kind: 'nature', nature: 'write' }, scope: WS },
-    ];
-    const role = await app.call('access.createRole', { name: 'Recette sans réserves', permissions: perms });
-    await app.call('access.assign', { accountId: nadia.id, roleId: role.id, scope: WS });
-    const db = app.requireSession().db;
-    const count = () => JSON.stringify(['document_details', 'document_versions', 'items', 'events'].map((t) => db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM ${t}`)!.n));
-    await app.call('access.selectAccount', { accountId: nadia.id });
-    await expect(app.call('items.get', { id: ids.r1! })).rejects.toMatchObject({ code: expect.stringMatching(/FORBIDDEN|NOT_FOUND/) });
-    const before = count();
-    await expect(app.call('documents.generate', { projectId, templateId, title: 'PV CP-1', restrictLists: restriction })).rejects.toMatchObject({
-      code: 'FORBIDDEN',
-      message: 'Génération refusée : le modèle reprend des éléments que le compte « Nadia » ne peut pas lire ; celui qui génère un document complet doit pouvoir lire tout ce qu’il reprend. Demandez cette lecture à une personne qui gère les droits de l’espace.',
-      details: { capability: 'documents.generate', reason: 'generation_unread' },
-    });
-    expect(count()).toBe(before);
-    // Témoin : la même personne, la même restriction, la copie version 1 (sans liste des réserves) : générée.
-    const ok = await app.call('documents.generate', { projectId, templateId: v1.templateId, title: 'PV CP-1 v1', restrictLists: restriction });
-    expect(readPart(ok.version.absolutePath)).not.toContain('Réserve C1');
-    await app.call('access.selectAccount', { accountId: adminId });
   });
 
   it('Hugo garde une copie ajoutée en version 1 : elle reste en version 1, le dit, et se génère comme avant (sans liste des réserves)', async () => {

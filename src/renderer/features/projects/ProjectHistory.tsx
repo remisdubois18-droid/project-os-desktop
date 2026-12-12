@@ -11,7 +11,7 @@
  * « aucun événement plus ancien ». Copie : ni la case ni le bouton (la liste du point a sa propre pagination).
  *
  * Copie partielle (`project.copy`, L5-3b) : sources distinguées — « Historique disponible sur ce poste » pour
- * `history.list` local, note permanente sur le périmètre, puis « Récupérer auprès du point » (`remote-history`).
+ * `history.list` local, note permanente sur le périmètre.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { call, callFor, toApiError, type ApiError } from '../../api/client';
@@ -23,7 +23,7 @@ import { HISTORY_PAGE, endState, historyMode, mergeOlder, oldestSeq } from '../.
 import type { ProjectContext } from '../types';
 import { COPY_HISTORY_NOTE, isCopy } from './copy-text';
 import { isDerogation } from './history-text';
-import { HistoryEventsTable, RemoteHistory } from './remote-history';
+import { HistoryEventsTable } from './history-events-table';
 import { createDeletedItemsLoader, withDeleted } from './deleted-items';
 import {
   HISTORY_COMMENTS_ONLY,
@@ -192,7 +192,6 @@ export function ProjectHistory({ ctx }: { ctx: ProjectContext }) {
       <p className="sr-only" role="status" aria-live="polite" data-testid="history-live">
         {live}
       </p>
-      {copy && <RemoteHistory projectId={ctx.project.id} method={ctx.method} byId={byId} projectName={projectName} openItem={ctx.openItem} />}
     </div>
   );
 }

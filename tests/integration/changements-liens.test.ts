@@ -7,7 +7,6 @@
 import { join } from 'node:path';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { Link } from '../../src/core/contracts/entities';
 import { phasesMethod } from '../../src/core/methods/builtin';
@@ -29,10 +28,8 @@ interface Load {
   loadChangeRights(projectId: string): Promise<{ link: boolean; unlink: boolean }>;
 }
 let load: Load;
-let resetExpectedAccount: () => void;
 beforeAll(async () => {
   load = (await import(RUNTIME.load)) as Load;
-  ({ resetExpectedAccount } = (await import(RUNTIME.client)) as { resetExpectedAccount: () => void });
 });
 
 let env: TestEnv;
@@ -54,7 +51,6 @@ async function setup() {
   return { app, project, change, action, foreign };
 }
 
-const denials = (app: BackendApp) => app.requireSession().db.all<{ entity_id: string }>(`SELECT entity_id FROM events WHERE action = 'access.denied'`).map((e) => e.entity_id);
 
 describe('lien changes.affects', () => {
   it('lier, lire par le chargeur de l’écran, délier', async () => {
@@ -72,33 +68,5 @@ describe('lien changes.affects', () => {
     const { app, project, change, foreign } = await setup();
     await expect(app.call('links.create', { projectId: project.id, fromId: change.id, toId: foreign.id, kind: load.AFFECTS_LINK })).rejects.toMatchObject({ code: 'VALIDATION' });
     expect(await load.loadAffectsLinks(project.id)).toEqual([]);
-  });
-
-  it('équipe : sans links.list, rien n’est lu ; sans links.create/delete, gestes absents ; aucun refus inscrit', async () => {
-    const { app, project, change, action } = await setup();
-    await app.call('links.create', { projectId: project.id, fromId: change.id, toId: action.id, kind: load.AFFECTS_LINK });
-    const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
-    const scope = { kind: 'project' as const, projectId: project.id };
-    const cap = (method: string): AccessPermission => ({ grant: { kind: 'capability', method }, scope });
-    const lou = await app.call('access.createAccount', { name: 'Lou' });
-    const role = await app.call('access.createRole', { name: 'Lecteur', permissions: [cap('projects.get'), cap('items.get'), cap('items.list')] });
-    await app.call('access.assign', { accountId: lou.id, roleId: role.id, scope: { kind: 'workspace' } });
-    const before = denials(app).length;
-    await app.call('access.selectAccount', { accountId: lou.id });
-    resetExpectedAccount();
-    expect(await load.loadAffectsLinks(project.id)).toBeNull();
-    expect(await load.loadChangeRights(project.id)).toEqual({ link: false, unlink: false });
-    expect(denials(app).length).toBe(before);
-
-    // Avec la lecture des liens mais sans écriture : la liste est lue, les gestes restent absents.
-    await app.call('access.selectAccount', { accountId: owner.id });
-    const zoe = await app.call('access.createAccount', { name: 'Zoé' });
-    const reader = await app.call('access.createRole', { name: 'Lecteur des liens', permissions: [cap('projects.get'), cap('items.get'), cap('items.list'), cap('links.list')] });
-    await app.call('access.assign', { accountId: zoe.id, roleId: reader.id, scope: { kind: 'workspace' } });
-    await app.call('access.selectAccount', { accountId: zoe.id });
-    resetExpectedAccount();
-    expect((await load.loadAffectsLinks(project.id))!.map((l) => l.toId)).toEqual([action.id]);
-    expect(await load.loadChangeRights(project.id)).toEqual({ link: false, unlink: false });
-    expect(denials(app).length).toBe(before);
   });
 });

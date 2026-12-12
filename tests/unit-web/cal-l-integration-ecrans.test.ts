@@ -1,8 +1,8 @@
 /**
  * Intégration de CAL-l après sa relance 2 (g30) — défauts « q2-q4-1 » et « textes-essais-1 » de la revue adverse (mineurs, même cause).
  *
- * « Créer aussi les cartes manquées » quand les jours de travail ne sont pas lus AU CLIC (compte qui ne lit pas les jours de la personne — D-184 QL-4 :
- * « Il ne la crée pas, il le dit » —, ou jours devenus illisibles depuis l'ouverture) : `createMissed` sautait la répétition « jours de travail » sans un mot,
+ * « Créer aussi les cartes manquées » quand les jours de travail ne sont pas lus AU CLIC (jours devenus illisibles depuis l'ouverture ; espace
+ * individuel, D-313) : `createMissed` sautait la répétition « jours de travail » sans un mot,
  * et le bandeau affichait la phrase vide « 0 carte manquée a été créée : . ».
  * Attendu : la répétition sautée est dite avec la phrase du plan d'ouverture (`unreadPeopleCard`, `unreadDaysCard`) ; aucune ligne du bandeau ne finit par
  * « : . » ; quand rien n'est créé et que tout est dit par ailleurs, aucune phrase de création vide.
@@ -18,7 +18,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CardRepeatRecord } from '../../src/core/contracts/api/automations';
 import type { DueDaysOf } from '../../src/core/domain/automation-steps';
 import { createWorkCalendar } from '../../src/core/domain/workdays';
-import { resetExpectedAccount } from '../../src/renderer/api/client';
 import { createMissed, type OpenMissed } from '../../src/renderer/features/projects/views/automation-open';
 import { missedCreated } from '../../src/renderer/features/projects/views/automation-repeat-messages';
 import { dueDaysFrom } from '../../src/renderer/features/projects/views/automation-run';
@@ -112,7 +111,6 @@ const def = {
 };
 
 const UNREAD_DAYS = 'La carte « Point » n’est pas créée : les jours de travail n’ont pas pu être lus.';
-const UNREAD_CLAIRE = 'La carte « Point » se compte avec les jours de travail de Claire, que votre compte ne lit pas : elle n’est créée qu’à l’ouverture du tableau par un compte qui les lit.';
 const NONE_CREATED = 'Aucune carte manquée n’a été créée.';
 /** La phrase vide que la revue interdit, et toute phrase de même forme. */
 const EMPTY_SENTENCE = /: \.$/;
@@ -147,8 +145,6 @@ describe('g30 (q2-q4-1, textes-essais-1) — createMissed dit la répétition «
   const rights = { create: true, placeCard: true, readLabels: true, attachLabels: true, addEntries: true, edit: true, press: true };
   const team = createWorkCalendar({ weekdays: [1, 2, 3, 4, 5], holidays: () => [] });
   const readDays: DueDaysOf = () => ({ ok: true, calendar: team, origin: 'jours de l’équipe' });
-  /** Le compte de Basile ne lit pas les jours des autres personnes (droit `workcal.people` refusé) : ceux de l'équipe et les siens seulement. */
-  const limitedDays = dueDaysFrom({ calendars: { team: null, people: [], project: null } as never, readsPeople: false, me: 'Basile' }, TODAY);
   /** Ce que rend `loadDueDays` quand la lecture des jours échoue ou est refusée. */
   const unreadDays = dueDaysFrom(null, TODAY);
   const ctxOf = (dueDays: DueDaysOf | undefined, pointFields: Record<string, unknown> = {}) =>
@@ -224,16 +220,6 @@ describe('g30 (q2-q4-1, textes-essais-1) — createMissed dit la répétition «
     expect(missedLinesOf(out)).toEqual([UNREAD_DAYS]);
   });
 
-  it('QL-4, compte qui ne lit pas les jours de Claire (responsable du modèle) : rien d’envoyé, la personne est nommée, jamais « jours de l’équipe » [rouge attendu]', async () => {
-    const { out, begun } = await run(ctxOf(limitedDays, { responsable: 'Claire' }));
-    expect(begun).toBe(0);
-    expect(out.created).toEqual([]);
-    expect(out.notApplicable).toEqual([{ repeatId: C_POINT, title: 'Point', why: UNREAD_CLAIRE, said: true }]);
-    expect(missedLinesOf(out)).toEqual([UNREAD_CLAIRE]);
-    expect(missedLinesOf(out).join('\n')).not.toContain('jours de l’équipe');
-    noEmptySentence(missedLinesOf(out));
-  });
-
   it('la répétition relue n’est plus au plan (sa première date est à venir) et les jours ne sont pas lus : rien d’envoyé, les deux raisons sont dites, jamais d’exception [rouge attendu]', async () => {
     const { out, begun } = await run(ctxOf(undefined), [repeatOf({ firstOn: '2026-08-10' })]);
     expect(begun).toBe(0);
@@ -264,12 +250,6 @@ describe('g30 (q2-q4-1, textes-essais-1) — createMissed dit la répétition «
     noEmptySentence(lines);
   });
 
-  it('témoin : le compte limité crée bien les cartes d’un modèle sans responsable (jours de l’équipe, que tout compte lit) [vert avant et après]', async () => {
-    const { out, begun } = await run(ctxOf(limitedDays));
-    expect(begun).toBe(2);
-    expect(out.notApplicable).toEqual([]);
-    expect(missedLinesOf(out)[0]).toBe('2 cartes manquées ont été créées : Point, Point.');
-  });
 });
 
 describe('g30 (textes-essais-1) — la phrase des cartes manquées créées n’est jamais vide', () => {
@@ -288,13 +268,9 @@ describe('g30 (textes-essais-1) — la phrase des cartes manquées créées n’
 type Reply = { ok: true; data: unknown } | { ok: false; error: { code: string; message: string; details: unknown } };
 const ok = (data: unknown): Reply => ({ ok: true, data });
 const ko = (code: string, message: string): Reply => ({ ok: false, error: { code, message, details: null } });
-/** Droits du compte de Basile en équipe ; `workcal.people` (lire les jours des autres personnes) est à part. */
-const GRANTED = ['automation.beginRun', 'automation.finishRun', 'automation.list', 'automation.markUndone', 'board.archiveCards', 'board.getDone', 'board.getTemplates', 'board.placeCard', 'board.restoreCards', 'board.setDone', 'checklist.add', 'comment.add', 'items.create', 'items.update', 'label.attach', 'label.detach', 'label.get', 'workcal.get'];
 
 /** Le monde que le pont simulé rend ; il peut changer entre l'ouverture et le clic. */
 const world = {
-  team: false,
-  readsPeople: true,
   failDays: false,
   repeats: [] as CardRepeatRecord[],
   templates: [] as ReturnType<typeof template>[],
@@ -306,10 +282,6 @@ const world = {
 };
 const answer = (method: string, p: Record<string, unknown>): Reply => {
   switch (method) {
-    case 'access.status':
-      return ok(world.team ? { team: true, currentAccount: { id: 'acc-basile', name: 'Basile' } } : { team: false });
-    case 'access.myPermissions':
-      return ok({ account: { id: 'acc-basile', name: 'Basile', active: true }, capabilities: [...GRANTED.map((m) => ({ method: m, decision: 'granted' })), { method: 'workcal.people', decision: world.readsPeople ? 'granted' : 'denied' }] });
     case 'profile.get':
       return ok({ name: 'Basile' });
     case 'automation.list':
@@ -396,13 +368,10 @@ describe('g30 (q2-q4-1, textes-essais-1) — le vrai crochet : « Créer aussi l
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-08-07T10:00:00+02:00') });
     (globalThis as unknown as { window: unknown }).window = { projectOs: { platform: 'linux', invoke, on: () => () => undefined } };
-    resetExpectedAccount();
     resetOpenedForTests();
     fake.slots = [];
     fake.i = 0;
     fake.effects = [];
-    world.team = false;
-    world.readsPeople = true;
     world.failDays = false;
     world.repeats = [repeatOf()];
     world.templates = [template(T_POINT, 'Point'), template(T_REVUE, 'Revue')];
@@ -413,7 +382,6 @@ describe('g30 (q2-q4-1, textes-essais-1) — le vrai crochet : « Créer aussi l
   });
   afterEach(() => {
     vi.useRealTimers();
-    resetExpectedAccount();
     (globalThis as unknown as { window: unknown }).window = {};
   });
 
@@ -448,19 +416,6 @@ describe('g30 (q2-q4-1, textes-essais-1) — le vrai crochet : « Créer aussi l
     expect(world.calls).toContain('workcal.get');
     expect(begun()).toBe(0);
     expect(linesOfNote(ui)).toEqual([UNREAD_DAYS]);
-    noEmptySentence(linesOfNote(ui));
-  });
-
-  it('QL-4 : en équipe, compte qui ne lit pas les jours des personnes ; le modèle reçoit Claire comme responsable entre l’ouverture et le clic → rien n’est envoyé, le bandeau nomme Claire [rouge attendu]', async () => {
-    world.team = true;
-    world.readsPeople = false;
-    const before = await opened();
-    world.templates = [template(T_POINT, 'Point', { responsable: 'Claire' }), template(T_REVUE, 'Revue')];
-    const ui = await clickMissed(before);
-    expect(world.calls).toContain('workcal.get');
-    expect(begun()).toBe(0);
-    expect(linesOfNote(ui)).toEqual([UNREAD_CLAIRE]);
-    expect(linesOfNote(ui).join('\n')).not.toContain('jours de l’équipe');
     noEmptySentence(linesOfNote(ui));
   });
 

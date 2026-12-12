@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { AppSettingsStore } from '../../src/backend/app/settings';
-import { isStationHistory } from '../../src/backend/modules/sync/station';
+import { isStationHistory } from '../../src/backend/modules/projectfile/station-data';
 import { NAME_PHRASES } from '../../src/core/domain/session-name';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
@@ -155,19 +155,6 @@ describe('F2 — nom de session : trace propre au poste, jamais fatale', () => {
       throw new Error('écriture refusée');
     };
     expect(await call(c, 'profile.confirmName', {})).toMatchObject({ confirmed: true });
-  });
-
-  it('espace d’équipe : aucun événement profile.*, le verrou du poste reste ; les comptes ne sont pas touchés', async () => {
-    const app = poste('Paul');
-    await withSpace(app);
-    const owner = (await call(app, 'access.enableTeam', { confirm: true })).currentAccount;
-    expect(owner).toBeTruthy();
-    const accountsBefore = await call(app, 'access.status', {});
-    await call(app, 'profile.confirmName', {});
-    await call(app, 'profile.update', { name: 'Pierre', acknowledged: true });
-    expect(nameEvents(app)).toEqual([]);
-    expect(await call(app, 'profile.nameStatus', {})).toMatchObject({ name: 'Pierre', locked: true });
-    expect(JSON.stringify((await call(app, 'access.status', {})).accounts)).toBe(JSON.stringify(accountsBefore.accounts));
   });
 });
 

@@ -210,8 +210,8 @@ describe('export anonymisé : nom de la pièce d’un envoi de la messagerie du 
     const sp = await openSpace();
     try {
       // Forme que l'API ne produit pas (le nom réel est `CR-<référence>-v<n>.<ext>`) : un nom de pièce qui porte un nom
-      // de compte de l'espace ou une adresse. Même règle que l'essai de SAV-ANON-COURRIELS sur « CR-<nom>-v2.docx ».
-      await sp.as('exporter');
+      // de la liste des personnes ou une adresse. Même règle que l'essai de SAV-ANON-COURRIELS sur « CR-<nom>-v2.docx ».
+      await sp.app.call('people.add', { name: 'Bernard' });
       const row = { id: newId(), account_id: newId(), by_name: 'Bernard', recipients: '[]', subject: 's', error: null, attachment_name: 'CR-Bernard-v2.docx', attachment_size: 2048, attachment_sha256: 'e'.repeat(64) };
       const other = { ...row, id: newId(), attachment_name: 'CR pour alice@exemple.test.docx' };
       const a = anonymizerOver(sp.app, [dump('connector_mail_sends', [row, other])]);
@@ -226,7 +226,6 @@ describe('export anonymisé : nom de la pièce d’un envoi de la messagerie du 
       expect(outOther.replace(/^CR pour /, '').replace(/\.docx$/, '')).toMatch(FICTITIOUS);
 
       // Export réel d'un envoi réel avec pièce : les trois colonnes sortent, le nom réel (sans nom de personne) reste.
-      await sp.as('bernard');
       const box = await mailAccount(sp.app, sim, sp.projectId, 'Boîte du projet');
       const meeting = (await sp.app.call('meetings.schedule', { projectId: sp.projectId, title: 'Comité', date: '2026-11-17' })).meeting;
       await sp.app.call('meetings.generateMinutes', { meetingId: meeting.id });

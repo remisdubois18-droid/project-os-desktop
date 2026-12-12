@@ -20,8 +20,8 @@ import { SqliteDb } from '../../db/sqlite';
 import { checksumOf } from '../../util/hash';
 import { documentsFolderOf, requireDataIntegrity, requiredFiles } from '../../workspace/integrity';
 import type { WorkspaceSession } from '../../workspace/session';
-import { isStationHistory, stationDataOf } from '../sync/station';
-import { rowVerdict, scopedTables, type ScopeReader } from '../sync/scopes';
+import { isStationHistory, stationDataOf } from './station-data';
+import { rowVerdict, scopedTables, type ScopeReader } from './scopes';
 import type { BackendModule } from '../types';
 import { fileError, type ReadFile } from './read';
 import { classifyTables, orderByDependencies, outgoingRefs, type OutgoingRef, type TableClass } from './select';
@@ -181,8 +181,8 @@ function judgeRows(control: SqliteDb, modules: readonly BackendModule[], header:
   const refs: string[] = [];
   const authors = new Map<string, { name: string; events: number }>();
   const reader: ScopeReader = { get: (sql, ...params) => control.get(sql, ...params) };
-  const inProject = { accountId: '', readableProjects: new Set([P]) };
-  const nowhere = { accountId: '', readableProjects: new Set<string>() };
+  const inProject = { readableProjects: new Set([P]) };
+  const nowhere = { readableProjects: new Set<string>() };
 
   for (const table of body.tables) {
     const cls = classes.get(table.name);

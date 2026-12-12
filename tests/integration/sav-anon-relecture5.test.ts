@@ -3,7 +3,6 @@
  * casse des noms de plusieurs mots (`backup/anonymize.ts`). La lecture ne passe plus par une alternance insensible à la
  * casse de tous les noms : premier mot cherché sur une copie du texte en minuscules, puis les seuls noms de ce premier mot.
  * Mêmes remplacements qu'avant ; si un nom porte un signe hors des signes sûrs (`CASE_UNSAFE`), l'ancienne lecture est gardée.
- * Mineur : identifiant de compte écrit en majuscules.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CASE_UNSAFE, loweredForNames } from '../../src/backend/modules/backup/anonymize';
@@ -133,13 +132,4 @@ describe('sixième passage — coût et identité de la lecture sans la casse', 
     expect(wrong).toEqual([]);
     expect(valued).toEqual(['17f', '1e9e', '212a', '212b']);
   }, 300_000);
-
-  it('identifiant de compte écrit en majuscules : remplacé comme en minuscules', async () => {
-    const compte = await sp.app.call('access.createAccount', { name: 'Hugo Lambert' });
-    const a = anonymizerOver(sp.app, []);
-    const p = a.text(compte.id);
-    expect(p).toMatch(PSEUDONYM);
-    expect(compte.id.toUpperCase()).not.toBe(compte.id);
-    expect(a.text(`Compte ${compte.id.toUpperCase()} retiré`)).toBe(`Compte ${p} retiré`);
-  });
 });

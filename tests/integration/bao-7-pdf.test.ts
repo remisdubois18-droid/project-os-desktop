@@ -2,19 +2,15 @@
  * BAO-7, étape 2 b, résultat 11 (UC-15, UC-29 en partie) : `report.exportPdf` sur une application réelle, avec l'imprimeur
  * d'essai (`tests/helpers/print.ts`) ; l'impression réelle est essayée dans l'application construite
  * (`tests/e2e/bao-7-rapport.spec.ts`). Le HTML reçu par le port est celui de la brique commune `printHtml`, tiré du même texte que
- * le Word : titres et retards présents ; un élément que le compte ne lit pas est absent (résultat 2 bis) ; la ligne du budget
- * d'un point relu par un lecteur partiel est absente (règle des fuites, D9) ; destination R-41 contrôlée **avant** toute
- * lecture ; sans imprimeur `UNSUPPORTED` ; sortie sans `%PDF-` refusée ; aucun refus inscrit.
+ * le Word : titres et retards présents ; un élément supprimé après le point est absent (résultat 2 bis) ; destination R-41
+ * contrôlée **avant** toute lecture ; sans imprimeur `UNSUPPORTED` ; sortie sans `%PDF-` refusée. (Les essais des comptes à
+ * lecture partielle ont été retirés avec le mode équipe, D-313.)
  */
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { docxAdapter } from '../../src/backend/modules/documents/docx';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
-import type { FinanceConfig } from '../../src/core/contracts/api/finance';
-import type { MethodDefinition } from '../../src/core/contracts/method';
-import { withRecommendedFinance } from '../../src/core/finance';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { FAKE_PDF, fakePrinter, type FakePrinter } from '../helpers/print';
 
@@ -36,9 +32,6 @@ const textOf = (html: string) =>
     .split('\n')
     .map((l) => l.trim())
     .filter(Boolean);
-
-const WS = { kind: 'workspace' } as const;
-const denials = (app: { requireSession(): { db: { get<T>(sql: string): T | undefined } } }) => app.requireSession().db.get<{ n: number }>("SELECT COUNT(*) AS n FROM events WHERE action = 'access.denied'")!.n;
 
 async function setup(withPrinter = true) {
   const env = testEnv();
@@ -130,28 +123,6 @@ describe('BAO-7 — rapport en PDF', () => {
     expect(existsSync(join(w.out, 'sans.pdf'))).toBe(false);
   });
 
-  it('deux comptes : l’élément que B ne lit pas est absent de son PDF (cliché, fait depuis, décisions) ; aucun refus inscrit', async () => {
-    const w = await setup();
-    const camille = (await w.app.call('access.enableTeam', { confirm: true, accountName: 'Camille' })).currentAccount!;
-    const bob = await w.app.call('access.createAccount', { name: 'Bob' });
-    const perms: AccessPermission[] = [
-      { grant: { kind: 'group', group: 'projects', nature: 'read' }, scope: { kind: 'project', projectId: w.p.id } },
-      { grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'type', typeKey: 'action', projectId: w.p.id } },
-    ];
-    const role = await w.app.call('access.createRole', { name: 'Actions seulement', permissions: perms });
-    await w.app.call('access.assign', { accountId: bob.id, roleId: role.id, scope: { kind: 'project', projectId: w.p.id } });
-    await exportPdf(w, 'a.pdf');
-    expect(textOf(lastHtml(w.printer)).join('\n')).toContain('Décision confidentielle');
-    await w.app.call('access.selectAccount', { accountId: bob.id });
-    const before = denials(w.app);
-    await exportPdf(w, 'b.pdf', { sections: ['risks', 'budget', 'baseline'] });
-    const text = textOf(lastHtml(w.printer)).join('\n');
-    expect(text).not.toContain('Décision confidentielle');
-    expect(text).toContain('Relancer le fournisseur');
-    expect(text).toContain('En difficulté');
-    expect(denials(w.app)).toBe(before);
-    await w.app.call('access.selectAccount', { accountId: camille.id });
-  });
 });
 
 describe('BAO-7 — rapport en PDF : élément du cliché que le lecteur ne lit plus (résultat 2 bis)', () => {
@@ -177,45 +148,4 @@ describe('BAO-7 — rapport en PDF : élément du cliché que le lecteur ne lit 
     expect(text).toContain('Action gardée');
     expect(text).not.toContain('Action retirée ensuite');
   });
-});
-
-describe('BAO-7 — rapport en PDF : ligne du budget et lecteur partiel (règle des fuites, D9)', () => {
-  /** Ce qui ne vient que de la ligne cachée « Matériel » et des totaux du projet entier. */
-  const HIDDEN = [/Matériel/, /7\s?777/, /8\s?277/, /3\s?000/, /\b333\b/, /\b433\b/];
-
-  it('point créé par un lecteur complet, relu par un lecteur partiel : aucune ligne du budget dans son PDF ; témoin : ligne présente', async () => {
-    const env = testEnv();
-    envs.push(env);
-    const printer = fakePrinter();
-    const app = env.makeApp({ printer });
-    await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'WS' });
-    const draft = await app.call('methods.createDraft', { from: { key: 'builtin.phases', version: '1.3.0' }, key: 'test.bao7pdf', name: 'Méthode PDF' });
-    const def: MethodDefinition = withRecommendedFinance(draft.definition);
-    (def.modules!.finance as FinanceConfig).budget!.types[0]!.dateField = 'date_commande';
-    await app.call('methods.updateDraft', { key: draft.key, version: draft.version, definition: def });
-    await app.call('methods.publish', { key: draft.key, version: draft.version });
-    const projectId = (await app.call('projects.create', { name: 'Refonte intranet', code: 'PRJ', methodKey: draft.key, fields: { enveloppe_budgetaire: 5000 } })).id;
-    const line = async (title: string, fields: Record<string, unknown>) => (await app.call('items.create', { projectId, typeKey: 'ligne_budgetaire', title, fields } as never)).id;
-    const licences = await line('Licences', { montant_prevu: 2000, montant_engage: 500, montant_realise: 100, categorie: 'logiciel', nature: 'fonctionnement', date_commande: '2026-03-12' });
-    await line('Matériel', { montant_prevu: 1000, montant_engage: 7777, montant_realise: 333, categorie: 'materiel', nature: 'investissement', date_commande: '2027-05-02' });
-    const admin = (await app.call('access.enableTeam', { confirm: true, accountName: 'Admin' })).currentAccount!;
-    const basile = await app.call('access.createAccount', { name: 'Basile' });
-    const group = (g: string): AccessPermission => ({ grant: { kind: 'group', group: g, nature: 'read' }, scope: WS });
-    const role = await app.call('access.createRole', { name: 'Licences seulement', permissions: [group('projects'), group('finance'), { grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'object', objectId: licences } }] });
-    await app.call('access.assign', { accountId: basile.id, roleId: role.id, scope: WS });
-    const created = await app.call('report.create', { projectId, reportDate: '2026-06-01', weather: 'good', weatherNote: '' } as never);
-    const pdf = (name: string) => app.call('report.exportPdf', { projectId, reportId: created.id, targetPath: join(env.root, name), sections: ['budget'] });
-    // Témoin : l'administrateur (lecteur de tout le projet) imprime la ligne d'écart du budget, totaux du projet entier.
-    await pdf('admin.pdf');
-    expect(textOf(printer.calls[0]!.html).join('\n')).toMatch(/Budget au 01\/06\/2026 : prévu 3\s000 €, commandé 8\s277 €, payé 433 €/);
-    await app.call('access.selectAccount', { accountId: basile.id });
-    const before = denials(app);
-    await pdf('basile.pdf');
-    const text = textOf(printer.calls[1]!.html).join('\n');
-    expect(text).toContain('Refonte intranet');
-    expect(text).not.toContain('Budget au');
-    for (const h of HIDDEN) expect(text, String(h)).not.toMatch(h);
-    expect(denials(app)).toBe(before);
-    await app.call('access.selectAccount', { accountId: admin.id });
-  }, 60_000);
 });

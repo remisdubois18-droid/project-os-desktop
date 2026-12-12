@@ -293,7 +293,7 @@ describe('sécurité : secrets absents, partiels, refusés, jamais dans une sort
     trello.cards.push(...trelloCards(2));
     const id = await createSource();
     // Même forme rangée, autre origine (comme une copie restaurée ou un réglage venu d'un autre poste).
-    const db = g.access.requireSession().db;
+    const db = g.context.requireSession().db;
     const row = db.get<{ remote: string }>('SELECT remote FROM connector_connections WHERE id = ?', id)!;
     db.run('UPDATE connector_connections SET remote = ? WHERE id = ?', JSON.stringify({ ...(JSON.parse(row.remote) as object), url: g.dav.url }), id);
     const out = await refusal(id);

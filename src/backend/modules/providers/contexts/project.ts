@@ -14,7 +14,6 @@
  */
 import { PosError } from '../../../../core/contracts/errors';
 import type { Item, ProjectDetail } from '../../../../core/contracts/entities';
-import type { EffectivePermissions } from '../../../../core/contracts/api/access';
 import type { AskInput } from '../../../../core/contracts/api/providers';
 import { isIsoDate } from '../../../../core/domain/dates';
 import { findState, findType, findWorkflow, roleValue } from '../../../../core/domain/method-model';
@@ -40,20 +39,10 @@ const DATE_ROLES: readonly (readonly [RoleKey, string])[] = [
 
 const isForbidden = (e: unknown) => PosError.is(e) && e.code === 'FORBIDDEN';
 
-/**
- * Types lus **en entier** par le compte courant : tous hors équipe ; en équipe, ceux que couvre une permission de
- * lecture d'objet (`items.get`) sans règle, de portée projet ou espace (tous les types) ou de portée de ce type.
- */
-async function entireReader(call: ContextCall, projectId: string): Promise<(typeKey: string) => boolean> {
-  const status = (await call('access.status', undefined)) as { team: boolean };
-  if (!status.team) return () => true;
-  const effective = (await call('access.myPermissions', { projectId })) as EffectivePermissions;
-  const items = effective.capabilities.find((c) => c.method === 'items.get');
-  if (!items || items.decision === 'denied') return () => false;
-  if (items.decision === 'always' || items.decision === 'granted') return () => true;
-  const projectName = effective.target.kind === 'project' ? effective.target.projectName : null;
-  const free = items.reasons.filter((r) => r.ruleText === null).map((r) => r.scopeText);
-  return (typeKey) => free.some((text) => text === `les objets de type « ${typeKey} »` || (projectName !== null && text === `les objets de type « ${typeKey} » du projet « ${projectName} »`));
+/** Types lus en entier : tous en V1 individuelle (D-313). */
+async function entireReader(_call: ContextCall, _projectId: string): Promise<(typeKey: string) => boolean> {
+  await Promise.resolve();
+  return () => true;
 }
 
 export const projectContext: ContextBuilder = {

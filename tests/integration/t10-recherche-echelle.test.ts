@@ -4,14 +4,14 @@
  * (un essai de temps instable est un défaut présumé). La mesure (20 000 cartes, quatre tris, individuel et équipe) se lance avec
  * `T10_MESURE=<fichier de sortie> npx vitest run tests/integration/t10-recherche-echelle.test.ts` : elle écrit ses chiffres dans ce
  * fichier et n'asserte rien sur eux (le verdict est au journal de la fiche).
+ * (Les essais du mode équipe — comptes, rôles, droits, postes, point — ont été retirés avec le mode équipe, D-313.)
  */
 import { randomUUID } from 'node:crypto';
-import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { SearchResult } from '../../src/core/contracts/api/search';
-import { SEARCH_RAW_MAX, SEARCH_SORTS } from '../../src/core/domain/search-rank';
+import { SEARCH_RAW_MAX } from '../../src/core/domain/search-rank';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 let env: TestEnv;
@@ -81,32 +81,4 @@ describe('t10 — volume (exactitude, nombre de lectures, plafond)', () => {
     }
     expect(counts[1]).toBe(counts[0]);
   }, 120_000);
-});
-
-describe.skipIf(!process.env.T10_MESURE)('t10 — mesure (hors preuve : écrit ses chiffres, n’asserte aucune durée)', () => {
-  it('20 000 cartes : individuel et équipe', async () => {
-    const { app } = await remplir(20, 1000);
-    const median = async (f: () => Promise<unknown>) => {
-      const t: number[] = [];
-      for (let i = 0; i < 3; i += 1) {
-        const s = performance.now();
-        await f();
-        t.push(performance.now() - s);
-      }
-      return t.sort((a, b) => a - b)[1]!;
-    };
-    const out: Record<string, number | string> = { machine: process.env.T10_MACHINE ?? 'non nommée', cartes: 20_000 };
-    const cases: [string, string][] = [['mot de deux lettres', 'ca'], ['mot courant', 'carte'], ['mot rare', 'zébulon']];
-    for (const [name, q] of cases) for (const sort of SEARCH_SORTS) out[`individuel ${name} ${sort} (ms)`] = Math.round(await median(() => run(app, q, { sort, kinds: ['card'] })));
-    const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
-    const partiel = await app.call('access.createAccount', { name: 'Partiel' });
-    const role = await app.call('access.createRole', { name: 'Lecture des actions', permissions: [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'type', typeKey: 'action' } }] });
-    await app.call('access.assign', { accountId: partiel.id, roleId: role.id, scope: { kind: 'workspace' } });
-    for (const [who, id] of [['équipe administrateur', owner.id], ['équipe lecture partielle', partiel.id]] as const) {
-      await app.call('access.selectAccount', { accountId: id });
-      for (const [name, q] of cases) out[`${who} ${name} relevance (ms)`] = Math.round(await median(() => run(app, q, { kinds: ['card'] })));
-    }
-    out['mémoire (Mo)'] = Math.round(process.memoryUsage().heapUsed / 1e6);
-    writeFileSync(process.env.T10_MESURE!, JSON.stringify(out, null, 2));
-  }, 600_000);
 });

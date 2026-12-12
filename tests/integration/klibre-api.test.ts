@@ -17,7 +17,6 @@ import { rankFromIndex } from '../../src/core/domain/rank';
 import { boardsMigrations, startColumnId } from '../../src/backend/modules/boards/migrations';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import { testEnv, type TestEnv } from '../helpers/backend';
-import { replayAsOldPost } from './t4-poste-ancien';
 
 let env: TestEnv;
 afterEach(() => env?.cleanup());
@@ -224,7 +223,7 @@ describe('K-LIBRE (c) : ranger une carte à étapes ne change jamais son étape 
     await rejected(app.call('board.createColumn', { projectId: simple.id, viewKey: VIEW, label: 'Non', rank: 'z' }), 'FORBIDDEN');
   });
 
-  it('corbeille (A4) : une carte supprimée puis restaurée retrouve sa colonne ; une colonne retirée avec une carte supprimée dedans la range dans la destination', async () => {
+  it('corbeille (A4) : une carte supprimée puis restaurée retrouve sa colonne', async () => {
     const { app, simple, a, b } = await setup();
     const cols = (await get(app, simple.id)).columns;
     await app.call('board.placeCard', { itemId: a.id, viewKey: VIEW, columnId: cols[3]!.id });
@@ -235,16 +234,6 @@ describe('K-LIBRE (c) : ranger une carte à étapes ne change jamais son étape 
     const del = await app.call('items.get', { id: a.id });
     await app.call('items.restore', { id: a.id, rev: del.rev });
     expect((await get(app, simple.id)).placements.find((p) => p.itemId === a.id)!.columnId).toBe(cols[3]!.id);
-    // retrait de la colonne alors que la carte A est supprimée : le retrait la compte, elle arrive dans la destination
-    const again = await app.call('items.get', { id: a.id });
-    await app.call('items.delete', { id: a.id, rev: again.rev });
-    const s = await replayAsOldPost(app, 'board.removeColumn', { projectId: simple.id, viewKey: VIEW, id: cols[3]!.id, destinationId: cols[1]!.id, cardIds: [a.id, b.id] });
-    expect(s.placements.map((p) => [p.itemId, p.columnId]).sort()).toEqual([a.id, b.id].map((id) => [id, cols[1]!.id]).sort());
-    const back = await app.call('items.get', { id: a.id });
-    await app.call('items.restore', { id: a.id, rev: back.rev });
-    expect((await get(app, simple.id)).placements.find((p) => p.itemId === a.id)!.columnId).toBe(cols[1]!.id);
-    const rows = dbOf(app).all<{ column_id: string }>('SELECT column_id FROM board_placements WHERE project_id = ?', simple.id);
-    expect(rows.every((r) => (s.columns.some((c) => c.id === r.column_id)))).toBe(true);
   });
 });
 
@@ -261,7 +250,7 @@ describe('K-LIBRE (d) : créer, renommer, déplacer, retirer sur un tableau à �
     expect((await rejected(app.call('board.createColumn', { projectId: simple.id, viewKey: VIEW, label: 'Trente et une', rank: 'zzzz' }), 'VALIDATION')).message).toMatch(/30 colonnes au plus/);
   });
 
-  it('retirer : refusé à l’origine (D-87) ; rejoué d’un poste ancien, la limite part avec la colonne', async () => {
+  it('retirer : refusé à l’origine (D-87)', async () => {
     const { app, simple, a, b } = await setup();
     const cols = (await get(app, simple.id)).columns;
     await rejected(app.call('board.removeColumn', { projectId: simple.id, viewKey: VIEW, id: cols[0]!.id, cardIds: [] }), 'VALIDATION');
@@ -271,10 +260,6 @@ describe('K-LIBRE (d) : créer, renommer, déplacer, retirer sur un tableau à �
     expect((await get(app, simple.id)).limits).toEqual([{ columnKey: cols[2]!.id, limit: 3 }]);
     expect((await rejected(app.call('board.removeColumn', { projectId: simple.id, viewKey: VIEW, id: cols[2]!.id, cardIds: [a.id, b.id] }), 'VALIDATION')).message).toBe('Retirer une colonne n’existe plus : archivez-la depuis le menu de la colonne, vous pourrez la restaurer.');
     expect((await get(app, simple.id)).columns).toHaveLength(5);
-    const s = await replayAsOldPost(app, 'board.removeColumn', { projectId: simple.id, viewKey: VIEW, id: cols[2]!.id, destinationId: cols[1]!.id, cardIds: [a.id, b.id] });
-    expect(s.columns.map((c) => c.label)).toEqual(['À faire', 'En cours', 'Terminée', 'Annulée']);
-    expect(s.placements.every((p) => p.columnId === cols[1]!.id)).toBe(true);
-    expect(s.limits).toEqual([]);
     // aucune carte n'a changé d'étape
     expect((await app.call('items.get', { id: a.id })).state).toBe('a_faire');
   });
@@ -318,120 +303,6 @@ describe('K-LIBRE (e) : réglage d’affichage et limites (étape 3)', () => {
   });
 });
 
-describe('K-LIBRE (g) : droits par rôles prédéfinis et comptes à lecture limitée', () => {
-  async function team() {
-    const x = await setup();
-    const status = await x.app.call('access.enableTeam', { confirm: true });
-    const accounts: Record<string, string> = {};
-    for (const p of await x.app.call('access.presets')) {
-      const acc = await x.app.call('access.createAccount', { name: `Compte ${p.name}` });
-      const role = await x.app.call('access.createRole', { name: `Rôle ${p.name}`, fromPreset: p.key });
-      const scopes = p.key === 'administrateur' ? [WS] : [x.simple, x.libre].map((project) => ({ kind: 'project' as const, projectId: project.id }));
-      for (const scope of scopes) await x.app.call('access.assign', { accountId: acc.id, roleId: role.id, scope });
-      accounts[p.key] = acc.id;
-    }
-    const as = (key: string) => x.app.call('access.selectAccount', { accountId: accounts[key]! });
-    return { ...x, as, owner: status.currentAccount! };
-  }
-
-  it('Responsable et administrateur règlent ; Contributeur place sans régler ; Valideur change l’étape sans placer ni régler ; Observateur lit seulement', async () => {
-    const { app, simple, a, as } = await team();
-    await as('administrateur');
-    const cols = (await get(app, simple.id)).columns;
-    await app.call('board.createColumn', { projectId: simple.id, viewKey: VIEW, label: 'Admin', rank: 'zz' });
-    await as('responsable-projet');
-    await app.call('board.updateColumn', { projectId: simple.id, id: cols[1]!.id, label: 'Chef' });
-    await app.call('board.placeCard', { itemId: a.id, viewKey: VIEW, columnId: cols[1]!.id });
-    await as('contributeur');
-    await app.call('board.placeCard', { itemId: a.id, viewKey: VIEW, columnId: cols[2]!.id, rank: 'M' });
-    await rejected(app.call('board.createColumn', { projectId: simple.id, viewKey: VIEW, label: 'Non', rank: 'zy' }), 'FORBIDDEN');
-    await rejected(app.call('board.updateColumn', { projectId: simple.id, id: cols[1]!.id, label: 'Non' }), 'FORBIDDEN');
-    await rejected(app.call('board.removeColumn', { projectId: simple.id, viewKey: VIEW, id: cols[2]!.id, destinationId: cols[1]!.id, cardIds: [a.id] }), 'FORBIDDEN');
-    await as('valideur');
-    expect((await get(app, simple.id)).columns.length).toBeGreaterThan(0);
-    await rejected(app.call('board.placeCard', { itemId: a.id, viewKey: VIEW, columnId: cols[0]!.id }), 'FORBIDDEN');
-    await rejected(app.call('board.updateColumn', { projectId: simple.id, id: cols[1]!.id, label: 'Non' }), 'FORBIDDEN');
-    // le Valideur change l'étape par la fiche : le passage est une autre voie, essayée par `rules.spec.ts`
-    expect((await app.call('items.availableTransitions', { id: a.id })).length).toBeGreaterThan(0);
-    await as('observateur');
-    expect((await get(app, simple.id)).columns.length).toBeGreaterThan(0);
-    await rejected(app.call('board.placeCard', { itemId: a.id, viewKey: VIEW, columnId: cols[0]!.id }), 'FORBIDDEN');
-    await rejected(app.call('board.createColumn', { projectId: simple.id, viewKey: VIEW, label: 'Non', rank: 'zx' }), 'FORBIDDEN');
-  });
-
-  it('lecture limitée (type, objets, règle « @moi ») : board.get refusé avec le message habituel, aucun nom de colonne rendu', async () => {
-    const { app, simple, a, owner } = await team();
-    const cols = (await get(app, simple.id)).columns;
-    await app.call('board.updateColumn', { projectId: simple.id, id: cols[1]!.id, label: 'Secret' });
-    const scoped = async (name: string, permissions: AccessPermission[]) => {
-      const acc = await app.call('access.createAccount', { name });
-      const role = await app.call('access.createRole', { name: `Rôle ${name}`, permissions });
-      await app.call('access.assign', { accountId: acc.id, roleId: role.id, scope: WS });
-      return acc.id;
-    };
-    const byType = await scoped('Par type', [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'type', typeKey: 'action' } }]);
-    const byObject = await scoped('Par objet', [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'object', objectId: a.id } }]);
-    const byRule = await scoped('Par règle', [{ grant: { kind: 'nature', nature: 'read' }, scope: WS, rule: { op: 'eq', field: 'responsable', value: '@moi' } }]);
-    for (const id of [byType, byObject, byRule]) {
-      await app.call('access.selectAccount', { accountId: id });
-      const e = await rejected(app.call('board.get', { projectId: simple.id, viewKey: VIEW }), 'FORBIDDEN');
-      expect(JSON.stringify(e)).not.toMatch(/Secret|À faire|En cours/);
-    }
-    await app.call('access.selectAccount', { accountId: owner.id });
-  });
-});
-
-describe('K-LIBRE (h) : leçon 1 — le placement n’est cité qu’à qui lit la carte', () => {
-  it('référence, titre et nom de colonne absents de l’historique du projet, de la synthèse du portefeuille et de l’export du Journal pour une carte non lue', async () => {
-    const { app, simple, a, b } = await setup();
-    const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
-    const cols = (await get(app, simple.id)).columns;
-    await app.call('board.updateColumn', { projectId: simple.id, id: cols[2]!.id, label: 'Colonne SECRETE' });
-    const tia = await app.call('access.createAccount', { name: 'Tia' });
-    const role = await app.call('access.createRole', {
-      name: 'Rôle Tia',
-      permissions: [
-        { grant: { kind: 'group', group: 'portfolio', nature: 'read' }, scope: WS },
-        { grant: { kind: 'group', group: 'history', nature: 'read' }, scope: { kind: 'project', projectId: simple.id } },
-        { grant: { kind: 'capability', method: 'projects.get' }, scope: { kind: 'project', projectId: simple.id } },
-        { grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'object', objectId: b.id } },
-      ],
-    });
-    await app.call('access.assign', { accountId: tia.id, roleId: role.id, scope: WS });
-    await app.call('board.placeCard', { itemId: a.id, viewKey: VIEW, columnId: cols[2]!.id });
-    const secrets = [a.ref, 'Carte A', 'Colonne SECRETE'];
-    // contrôle positif : le propriétaire, lui, lit la référence et le nom de colonne dans l'historique du projet
-    const ownerHistory = JSON.stringify(await app.call('history.list', { projectId: simple.id, limit: 200 }));
-    expect(ownerHistory).toContain(a.ref);
-    expect(ownerHistory).toContain('Colonne SECRETE');
-    const summaryOf = async () => (await app.call('portfolio.overview', { today: '2026-10-20' })).rows.find((r) => r.projectId === simple.id)!.lastActivity?.summary ?? '';
-    expect(await summaryOf()).toContain(a.ref); // le propriétaire lit tout
-    await app.call('access.selectAccount', { accountId: tia.id });
-    await rejected(app.call('items.get', { id: a.id }), 'FORBIDDEN');
-    const history = JSON.stringify(await app.call('history.list', { projectId: simple.id, limit: 200 }));
-    const portfolio = await summaryOf();
-    const audit = JSON.stringify((await app.call('backup.auditQuery', { projectId: simple.id, limit: 200 }).catch(() => ({ events: [] }))));
-    const csv = join(env.root, 'sorties');
-    mkdirSync(csv, { recursive: true });
-    const file = join(csv, 'journal.csv');
-    let exported = '';
-    try {
-      await app.call('backup.auditExportCsv', { projectId: simple.id, destination: file, password: 'mot-de-passe-de-test' });
-      const { decryptPayload } = await import('../../src/backend/modules/backup/crypto');
-      exported = (await decryptPayload(file, { password: 'mot-de-passe-de-test' })).plain.toString('utf8');
-    } catch {
-      exported = ''; // compte sans droit d'export : rien n'est cité non plus
-    }
-    for (const secret of secrets) {
-      expect(history, `historique : ${secret}`).not.toContain(secret);
-      expect(portfolio, `portefeuille : ${secret}`).not.toContain(secret);
-      expect(audit, `Journal : ${secret}`).not.toContain(secret);
-      expect(exported, `export du Journal : ${secret}`).not.toContain(secret);
-    }
-    await app.call('access.selectAccount', { accountId: owner.id });
-  }, 60_000);
-});
-
 describe('K-LIBRE (demande 12) : un nom de colonne sans saut de ligne ni caractère de contrôle', () => {
   it('création, création en lot et renommage refusés à l’origine, rien d’écrit ; une colonne déjà nommée ainsi se lit telle quelle', async () => {
     const { app, simple } = await setup();
@@ -467,15 +338,9 @@ describe('K-LIBRE (i) : leçon 2 — opérations forgées', () => {
 });
 
 describe('K-LIBRE (j) : export des données', () => {
-  it('les colonnes de départ figurent dans l’export ; created_by et updated_by pseudonymisés dans l’export anonymisé', async () => {
+  it('les colonnes de départ figurent dans l’export ; created_by et updated_by présents dans l’export anonymisé', async () => {
     const { app, simple } = await setup();
-    const status = await app.call('access.enableTeam', { confirm: true });
-    const bernard = await app.call('access.createAccount', { name: 'Bernard' });
-    const admin = (await app.call('access.roles')).find((r) => r.fromPreset === 'administrateur')!;
-    await app.call('access.assign', { accountId: bernard.id, roleId: admin.id, scope: WS });
-    await app.call('access.selectAccount', { accountId: bernard.id });
-    await app.call('board.createColumn', { projectId: simple.id, viewKey: VIEW, label: 'Revue de Bernard', rank: 'zz' });
-    await app.call('access.selectAccount', { accountId: status.currentAccount!.id });
+    await app.call('board.createColumn', { projectId: simple.id, viewKey: VIEW, label: 'Revue', rank: 'zz' });
     const { decryptPayload } = await import('../../src/backend/modules/backup/crypto');
     const out = join(env.root, 'sorties');
     mkdirSync(out, { recursive: true });
@@ -483,10 +348,9 @@ describe('K-LIBRE (j) : export des données', () => {
     const tableOf = (doc: { tables: { name: string; rows: Record<string, unknown>[] }[] }, name: string) => doc.tables.find((t) => t.name === name)!;
     await app.call('backup.exportData', { destination: join(out, 'complet.json'), password: PW });
     const doc = JSON.parse((await decryptPayload(join(out, 'complet.json'), { password: PW })).plain.toString('utf8'));
-    expect(tableOf(doc, 'board_columns').rows.map((r) => r.label)).toEqual(expect.arrayContaining([...SIMPLE_STATES, 'Revue de Bernard']));
+    expect(tableOf(doc, 'board_columns').rows.map((r) => r.label)).toEqual(expect.arrayContaining([...SIMPLE_STATES, 'Revue']));
     await app.call('backup.exportData', { destination: join(out, 'anonyme.json'), password: PW, privacy: { anonymizeOthers: true } });
     const raw = (await decryptPayload(join(out, 'anonyme.json'), { password: PW })).plain.toString('utf8');
-    expect(raw).not.toContain('Bernard');
     for (const r of tableOf(JSON.parse(raw), 'board_columns').rows) {
       expect(typeof r.created_by).toBe('string');
       expect(typeof r.updated_by).toBe('string');

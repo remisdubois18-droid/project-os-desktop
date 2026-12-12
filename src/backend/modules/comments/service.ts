@@ -100,7 +100,7 @@ export class CommentService {
   }
 
   private isTeam(): boolean {
-    return this.s.db.get<{ value: string }>(`SELECT value FROM access_settings WHERE key = 'team'`)?.value === '1';
+    return false;
   }
 
   /** Seul l'auteur modifie ou supprime : la phrase dit le nom de l'auteur en équipe, le profil du poste en espace individuel. */

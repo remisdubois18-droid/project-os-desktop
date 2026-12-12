@@ -26,6 +26,15 @@
       "~ Description de la méthode : modification"
     ]
   },
+  "builtin.simple@1.6.0→1.7.0": {
+    "synthese": "+ 1 nouveau type d’élément, + 1 nouveau réglage, ~ 2 réglages modifiés",
+    "detail": [
+      "+ Type d’élément « Risque » ajouté",
+      "+ Statuts de « Suivi des risques » : ajout",
+      "~ Description de la méthode : modification",
+      "~ Réglages des modules : modification"
+    ]
+  },
   "builtin.phases@1.0.0→1.3.0": {
     "synthese": "+ 1 nouveau type d’élément, + 1 nouveau réglage, ~ 1 réglage modifié",
     "detail": [
@@ -39,6 +48,33 @@
     "detail": [
       "+ Type d’élément « Réserve » ajouté",
       "+ Statuts de « Suivi des réserves » : ajout",
+      "~ Réglages des modules : modification"
+    ]
+  },
+  "builtin.phases@1.4.0→1.5.0": {
+    "synthese": "+ 1 nouveau type d’élément, + 15 nouveaux champs, − 2 champs supprimés, + 1 nouveau réglage, ~ 3 réglages modifiés",
+    "detail": [
+      "+ Type d’élément « Risque » ajouté",
+      "+ Champ « Objectifs » ajouté (Fiche du projet)",
+      "+ Champ « Chef de projet » ajouté (Fiche du projet)",
+      "+ Champ « Contexte » ajouté (Fiche du projet)",
+      "+ Champ « Besoin » ajouté (Fiche du projet)",
+      "+ Champ « Périmètre » ajouté (Fiche du projet)",
+      "+ Champ « Exclusions » ajouté (Fiche du projet)",
+      "+ Champ « Parties prenantes » ajouté (Fiche du projet)",
+      "+ Champ « Contraintes » ajouté (Fiche du projet)",
+      "+ Champ « Hypothèses » ajouté (Fiche du projet)",
+      "+ Champ « Jalons envisagés » ajouté (Fiche du projet)",
+      "+ Champ « Budget envisagé » ajouté (Fiche du projet)",
+      "+ Champ « Moyens » ajouté (Fiche du projet)",
+      "+ Champ « Organisation » ajouté (Fiche du projet)",
+      "+ Champ « Décisions attendues » ajouté (Fiche du projet)",
+      "+ Champ « Critères de réussite » ajouté (Fiche du projet)",
+      "− Champ « Objectif » supprimé (Fiche du projet)",
+      "− Champ « Responsable du projet » supprimé (Fiche du projet)",
+      "+ Statuts de « Suivi des risques » : ajout",
+      "~ Description de la méthode : modification",
+      "~ Mise en page de la fiche du projet : modification",
       "~ Réglages des modules : modification"
     ]
   },

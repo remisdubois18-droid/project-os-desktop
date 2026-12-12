@@ -77,9 +77,8 @@ interface Loaded {
 }
 
 async function load(): Promise<Loaded> {
-  const status = await call('access.status');
   const prefs = await callIfAllowed('ui.getPreferences', undefined);
-  return { team: status.team, prefs };
+  return { team: false, prefs };
 }
 
 export function usePreferences(): Preferences {

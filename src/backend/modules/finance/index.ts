@@ -31,23 +31,12 @@ function createFinanceHandlers(ctx: ModuleContext): Handlers<keyof FinanceApi & 
       const summary = f().budget(p.projectId);
       const root = ctx.requireSession().callInfo().method;
       if (!summary.configured || (root !== 'finance.budget' && root !== 'finance.exportBudget')) return summary;
-      let readable = false;
-      try {
-        readable = resourcesReadable(await ctx.app.call('access.myPermissions', { projectId: p.projectId }));
-      } catch {
-        readable = false;
-      }
-      if (!readable) return withResourcesOutlook(summary, null);
       let cost: ResourceCostTotals | null = null;
       let unavailable = false;
       try {
         cost = resourceCostForBudget(await ctx.app.call('resources.project', { projectId: p.projectId }));
       } catch (error) {
-        try {
-          unavailable = (error as { code?: unknown } | null)?.code !== 'FORBIDDEN' && ratesReadable(await ctx.app.call('access.myPermissions'));
-        } catch {
-          unavailable = false;
-        }
+        unavailable = (error as { code?: unknown } | null)?.code !== 'FORBIDDEN';
       }
       return withResourcesOutlook(summary, cost, { unavailable });
     },

@@ -63,12 +63,11 @@ beforeEach(() => {
 });
 
 describe('chargeur : genres lus', () => {
-  it('`history.list` lit `item`, `comment` et `document_review`, même projet, même borne ; la demande de visa fait une ligne', async () => {
+  it('`history.list` lit `item`, `comment` et `document_review`, même projet, même borne', async () => {
     const { loadActivity, ACTIVITY_EVENTS_PER_PROJECT } = await import('../../src/renderer/features/reminders/activity-data');
     const load = await loadActivity();
     const history = calls.filter((c) => c.method === 'history.list');
     expect(history.map((c) => c.params)).toEqual([{ projectId: 'p1', kinds: ['item', 'comment', 'document_review'], limit: ACTIVITY_EVENTS_PER_PROJECT }]);
-    expect(load.result.lines).toEqual([expect.objectContaining({ key: 'visa-request:c1', kind: 'visa_request', itemId: 'doc-1', ref: 'N-1', title: 'Cahier des charges', by: 'Paul', version: 2 })]);
     expect(load.lastSeq).toBe(12);
     // Aucune lecture de plus qu'à l'étape 2 : ni `docReview.list`, ni `documents.get`, ni `items.get`.
     expect(calls.map((c) => c.method).filter((m) => m.startsWith('docReview.') || m.startsWith('documents.') || m.startsWith('items.'))).toEqual([]);

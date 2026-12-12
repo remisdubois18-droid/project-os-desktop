@@ -1,10 +1,9 @@
 /**
  * AUD-8 — trous d’essais du client d’API, relevés par mutation (chaque cas passait aussi quand la fonction était cassée) :
- * `joinPath` n’avait aucun essai ; `lentRefusalOf` acceptait un genre de prêt inconnu ; `accountOfStatus` rendait
- * `undefined` au lieu de `null` pour une équipe sans compte choisi.
+ * `joinPath` n’avait aucun essai ; `lentRefusalOf` acceptait un genre de prêt inconnu.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { accountOfStatus, joinPath, lentRefusalOf } from '../../src/renderer/api/client';
+import { joinPath, lentRefusalOf } from '../../src/renderer/api/client';
 
 describe('AUD-8 — client d’API', () => {
   afterEach(() => vi.unstubAllGlobals());
@@ -24,12 +23,5 @@ describe('AUD-8 — client d’API', () => {
     expect(lentRefusalOf('FORBIDDEN', { ...base, relayKind: 'autre' })).toBeNull();
     expect(lentRefusalOf('FORBIDDEN', { ...base, relayKind: 'lend', token: '' })).toBeNull();
     expect(lentRefusalOf('VALIDATION', { ...base, relayKind: 'lend' })).toBeNull();
-  });
-
-  it('accountOfStatus : hors équipe `undefined`, équipe sans compte choisi `null`, sinon l’identifiant', () => {
-    expect(accountOfStatus({ team: false })).toBeUndefined();
-    expect(accountOfStatus({ team: true, currentAccount: null })).toBeNull();
-    expect(accountOfStatus({ team: true, currentAccount: {} })).toBeNull();
-    expect(accountOfStatus({ team: true, currentAccount: { id: 'acc-1' } })).toBe('acc-1');
   });
 });

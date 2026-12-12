@@ -21,7 +21,7 @@
  *   `STATION_ONLY_TABLES` de `src/backend/modules/backup/export.ts` et dans `HORS_EXPORT` ci-dessous.
  *
  * Intégration D-260 : tables des vagues D-258 et D-259 classées (sondages, rapports, analyses, portefeuille, ressources,
- * temps passés, marque « vu », demandes de congé) ; `sync_ops` classée colonne par colonne (paramètres des opérations locales).
+ * temps passés, marque « vu », demandes de congé). 
  */
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -45,26 +45,22 @@ const AIDE = 'src/backend/modules/backup/anonymize.ts';
 
 /** Tables d'un espace neuf, toutes migrations appliquées (relevé du 2026-11-19, tête de `claude/scr-integration` ; puis `integ-g54`, D-260). */
 const TABLES_FIGEES = [
-  '_migrations', 'access_accounts', 'access_assignments', 'access_local_choices', 'access_roles', 'access_settings', 'access_station_settings',
-  'actors', 'automation_buttons', 'automation_card_repeats', 'automation_due_occurrences', 'automation_due_repeats', 'automation_rules',
+  '_migrations',   'actors', 'automation_buttons', 'automation_card_repeats', 'automation_due_occurrences', 'automation_due_repeats', 'automation_rules',
   'automation_runs', 'automation_settings', 'board_archived_cards', 'board_archived_columns', 'board_card_template_entries',
   'board_card_template_labels', 'board_card_templates', 'board_columns', 'board_display', 'board_done', 'board_intake', 'board_limits', 'board_models',
   'board_placements', 'board_status_choice', 'card_comments', 'card_files', 'checklist_items', 'checklist_lists', 'communications', 'connector_connections', 'connector_links',
   'connector_m365_accounts', 'connector_m365_sends', 'connector_mail_accounts', 'connector_mail_proposals', 'connector_mail_sends', 'connector_syncs',
   'doc_review_circuits', 'doc_review_reviewers', 'document_details', 'document_template_links', 'document_template_versions', 'document_templates', 'document_versions', 'document_working_copies',
   'events', 'extension_calls', 'extension_contributions', 'extension_grants', 'extension_policy', 'extension_runs', 'extension_schedule_state',
-  'extension_versions', 'extensions', 'finance_capacities', 'hosting_local_point', 'import_batches', 'import_mappings', 'import_rows', 'items',
+  'extension_versions', 'extensions', 'finance_capacities', 'import_batches', 'import_mappings', 'import_rows', 'items',
   'label_assignments', 'labels', 'link_ends', 'links', 'meeting_agenda', 'meeting_attachments', 'meeting_details', 'meeting_minutes',
   'meeting_minutes_choice', 'meeting_minutes_drafts', 'meeting_participants', 'meeting_proposals', 'meeting_private_notes', 'meeting_session_log', 'meeting_session_mark_refusals', 'meeting_spoken_marks', 'method_draft_archive',
   'method_versions', 'migration_resolutions', 'milestone_decisions', 'packs_versions', 'people', 'people_aliases', 'people_distinct',
   'portfolio_capacities', 'project_baselines', 'project_migrations', 'project_phases', 'project_relays', 'project_signers', 'projects', 'proposals',
   'provider_answers', 'provider_configs', 'provider_data_consents', 'provider_data_settings', 'provider_fills', 'provider_formula_runs',
   'provider_runs', 'provider_tests', 'recording_audio_purges', 'recording_captures', 'recording_consents', 'recording_excerpts',
-  'recording_extractions', 'recording_retention_runs', 'recording_settings', 'recording_share_authorizations', 'recording_share_auto_retention',
-  'recording_share_contents', 'recording_share_grants', 'recording_share_outbox', 'recording_shares', 'recording_transcripts', 'recordings',
-  'ref_counters', 'rule_fired', 'rule_runs', 'rule_settings', 'sync_authority_log', 'sync_conflicts', 'sync_content_copies', 'sync_content_deposits',
-  'sync_copy_documents', 'sync_divergences', 'sync_entity_scope', 'sync_ops', 'sync_outbox_attempts', 'sync_point', 'sync_received',
-  'sync_received_entities', 'sync_recovery_items', 'sync_state', 'sync_station_event_ranges', 'ui_meta', 'ui_preferences', 'ui_station_preferences',
+  'recording_extractions', 'recording_retention_runs', 'recording_settings',   'recording_transcripts', 'recordings',
+  'ref_counters', 'rule_fired', 'rule_runs', 'rule_settings',     'ui_meta', 'ui_preferences', 'ui_station_preferences',
   'ui_team_templates', 'workcal_people', 'workcal_person_days', 'workcal_person_rhythms', 'workcal_project_copies', 'workcal_team', 'workcal_team_days',
   'workcal_team_rhythms', 'workspace_meta',
   // Vagues D-258 et D-259 (intégration D-260).
@@ -454,27 +450,7 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     state: ETAT,
     created_at: DATE,
   },
-  // Journal local des opérations du poste (BAO-4 D12, BAO-5 D8) : `params` est retiré pour une opération restée sur ce poste (en attente d'envoi comprise).
-  sync_ops: {
-    local_seq: technique('rang local de l’opération'),
-    id: ID,
-    method: technique('nom de la méthode appelée'),
-    created_ids: technique('JSON d’identifiants créés'),
-    base_revs: technique('JSON de numéros de révision'),
-    at: DATE,
-    hlc: technique('horloge logique'),
-    node: technique('identifiant du poste'),
-    state: ETAT,
-    reason: ETAT,
-    transactions: NOMBRE,
-    error: libre('cause d’un refus ou d’un échec'),
-    point_seq: technique('rang de l’opération au point'),
-    updated_at: DATE,
-    origin_at: DATE,
-    changes: libre('JSON des changements d’une opération envoyée (valeurs avant et après) : noms connus et adresses remplacés'),
-    base_seq: technique('rang de base au point'),
-    effect_absent: technique('marque d’un effet absent (0 ou 1)'),
-  },
+
   provider_formula_runs: {
     id: ID,
     config_id: ID,
@@ -627,11 +603,8 @@ describe('inventaire fermé de l’export anonymisé (R5)', () => {
     expect(treated('activity_seen', 'account_key')).toEqual(['identifiant de compte']);
     expect(treated('resources_rates', 'amount')).toEqual(['retirée de l’export anonymisé']);
     expect(treated('resources_known_people', 'name_key')).toEqual(['retirée de l’export anonymisé']);
-    expect(treated('sync_ops', 'params')).toEqual(['retirée de l’export anonymisé']);
     // Mandat D-288, suites-cr (D-310 Q6) : adresse facultative d'un participant de réunion.
     expect(treated('meeting_participants', 'email')).toEqual(['retirée de l’export anonymisé']);
-    expect(treated('sync_ops', 'account_id')).toEqual(['identifiant de compte']);
-    expect(treated('sync_ops', 'account_name')).toEqual(['nom de personne']);
     for (const t of ['timesheets_entries', 'timesheets_remaining', 'resources_rates', 'resources_assignments', 'progress_reports', 'survey_defs', 'analyses', 'portfolio_criteria', 'portfolio_scores', 'mailsend_phrases']) {
       expect(treated(t, 'updated_by'), t).toEqual(['nom de personne']);
     }

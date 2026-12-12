@@ -25,7 +25,7 @@ import { committeeIndicators } from '../../../core/reports/report-values';
 import { editionIdsOf, editionsOutOfProgress } from '../../../core/reports/edition-progress';
 import { DASHBOARD_ACTIVITY_LIMIT, dashboardExportPlan, dashboardPrintDocument, type DashboardPhaseMilestone } from '../../../core/documents/dashboard-print';
 import { printedBy } from '../../../core/documents/print-html';
-import { PARTIAL_READ_DASHBOARD_NOTE, wholeProjectReadable } from '../../../core/finance/earned-value';
+import { PARTIAL_READ_DASHBOARD_NOTE } from '../../../core/finance/earned-value';
 import type { DashboardOverlay } from '../../../core/ui/layout';
 import type { ModuleContext } from '../types';
 import { screenExportTarget, writeScreenExport } from './bao16-common';
@@ -42,19 +42,14 @@ export async function exportDashboard(ctx: ModuleContext, p: ApiParams<'document
   const wanted = new Set(plan.sections);
   const sections = new Set(p.sections.filter((s) => wanted.has(s)));
   const items = await ctx.app.call('items.list', { projectId: p.projectId });
-  // EQUIPE-DROITS, relance 1 de 1b, décision (f) (demande 1b-D5) : `items.list` ne rend que les éléments lus ; pour un compte qui ne lit pas
-  // chaque élément (aperçu des droits, sans trace ; prédicat unique `wholeProjectReadable`), le fichier le dit sous son titre.
-  // Aperçu illisible : tenu pour partiel (au plus prudent : la mention est écrite plutôt qu'un total présenté comme complet).
-  const mine = await ctx.app.call('access.myPermissions', { projectId: p.projectId }).catch(() => null);
-  const partial = mine ? !wholeProjectReadable(mine) : true;
+  // V1 sans droits (D-312) : tous les éléments sont lus.
+  const partial = false;
   const progressShown = plan.cards.some((c) => c.kind === 'builtin' && c.key === 'avancement');
   // Tranche l3-5 (D-291 Q26) : éditions diffusées des points hors de la méthode retirées de l'avancement, comme à l'écran — lues seulement
   // si l'encart est repris et que l'aperçu des droits permet `report.list` (aucun refus inscrit) ; sinon rien n'est retiré.
-  // Relecture (constat 7) : une décision entière (`always`, `granted`) est exigée dans tous les cas, compte choisi ou non.
-  const reportsReadable = !!mine && ['always', 'granted'].includes(mine.capabilities.find((c) => c.method === 'report.list')?.decision ?? '');
+  const reportsReadable = true;
   // Tranche v4-suites (E, passage l3-5 P1) : une lecture en échec est dite dans le fichier, comme à l'écran (`EDITIONS_UNREAD_TEXT`).
-  // Relance 1 : aperçu des droits illisible : `report.list` n'est pas lu (aucun refus inscrit), et le fichier le dit de même.
-  let editionsUnread = progressShown && !mine;
+  let editionsUnread = false;
   const editions = progressShown && reportsReadable
     ? await ctx.app.call('report.list', { projectId: p.projectId }).catch(() => {
         editionsUnread = true;

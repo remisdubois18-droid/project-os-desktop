@@ -19,7 +19,6 @@ const { TranscriptImportView, importFormProblems, EMPTY_IMPORT_FORM } = await im
 const { RecordingCard, TranscriptPanel, PublishedMinutesRetention } = await import('../../src/renderer/features/recordings/RecordingsPage');
 const { CaptureGapsView } = await import('../../src/renderer/features/recordings/TranscriptionPanel');
 const { TranscribeView } = await import('../../src/renderer/features/recordings/TranscribeStep');
-const { ShareBlock } = await import('../../src/renderer/features/recordings/RecordingShares');
 const model = await import('../../src/renderer/features/recordings/transcription-model');
 
 const noop = () => undefined;
@@ -95,17 +94,6 @@ describe('r1-sources — carte d’une transcription importée', () => {
     expect(strip(html)).toContain('Teams — autorisée par Marie Martin (hôte) le 08/12/2026');
     expect(html).not.toContain('data-transcribe');
     expect(html).not.toContain('Ko —');
-  });
-
-  it('partage en équipe : « Partager l’audio… » masqué pour une transcription importée, montré pour un son (relance 1)', () => {
-    const team = { team: true, canManage: false, currentAccount: { id: 'a1' } };
-    queue.results = [team, [], [], null];
-    const imported = renderToStaticMarkup(h(ShareBlock, { rec: rec() }));
-    expect(imported).toContain('Partager la transcription…');
-    expect(imported).not.toContain('Partager l’audio…');
-    queue.results = [team, [], [], null];
-    queue.index = 0;
-    expect(renderToStaticMarkup(h(ShareBlock, { rec: rec({ source: 'audio', provenance: null, fileName: 'comite.wav' }) }))).toContain('Partager l’audio…');
   });
 
   it('son supprimé après la transcription : badge distinct de la conservation', () => {

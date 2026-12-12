@@ -855,7 +855,7 @@ export class MethodService {
       return []; // espace sans module Documents
     }
     if (rows.length === 0) return [];
-    const team = this.readSetting(`SELECT value FROM access_settings WHERE key = 'team'`) === '1';
+    const team = false;
     const point = team && this.readSetting('SELECT value FROM sync_state WHERE key = ?', POINT_SPACE_KEY) === '1';
     const issues: Issue[] = [];
     for (const r of rows) {

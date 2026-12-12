@@ -32,19 +32,6 @@ async function individual() {
   return a;
 }
 
-async function team() {
-  env = testEnv();
-  const a = env.makeApp();
-  await a.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'Équipe' });
-  const p = await a.call('projects.create', { name: 'Travaux', methodKey: 'builtin.simple' });
-  const admin = (await a.call('access.enableTeam', { confirm: true, accountName: 'Marc' })).currentAccount!;
-  const paul = await a.call('access.createAccount', { name: 'Paul' });
-  const sophie = await a.call('access.createAccount', { name: 'Sophie' });
-  const role = await a.call('access.createRole', { name: 'Un projet', permissions: [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'project', projectId: p.id } }] });
-  for (const acc of [paul, sophie]) await a.call('access.assign', { accountId: acc.id, roleId: role.id, scope: { kind: 'project', projectId: p.id } });
-  return { a, admin, paul, sophie };
-}
-const as = (a: BackendApp, id: string) => a.call('access.selectAccount', { accountId: id });
 const events = (a: BackendApp) => a.requireSession().db.all<{ actor_name: string; project_id: string | null; entity_kind: string; entity_id: string; action: string; changes: string; data: string }>(`SELECT actor_name, project_id, entity_kind, entity_id, action, changes, data FROM events WHERE action LIKE 'workcal.person%'`);
 
 describe('CAL-c : mode individuel (la seule personne écrit tout)', () => {
@@ -77,59 +64,6 @@ describe('CAL-c : mode individuel (la seule personne écrit tout)', () => {
     for (const t of ['workcal_people', 'workcal_person_days', 'workcal_person_rhythms']) expect(db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM ${t}`)!.n, t).toBe(0);
     expect(events(a)).toEqual([]);
   });
-});
-
-describe('CAL-c : écriture en équipe (D-150)', () => {
-  it('une personne à compte écrit les siens, rattachés à son compte ; un tiers (même à compte) est refusé ; l’Administrateur écrit pour tout le monde', async () => {
-    const w = await team();
-    await as(w.a, w.paul.id);
-    const own = await w.a.call('workcal.setPerson', { account: w.paul.id, name: null, rhythms: [], off: [span('2031-03-10', '2031-03-14')], worked: [] });
-    expect(own.self).toMatchObject({ team: true, accountId: w.paul.id, name: 'Paul', admin: false });
-    expect(own.people).toEqual([expect.objectContaining({ name: 'Paul', account: w.paul.id })]);
-    const row = w.a.requireSession().db.get<{ account: string | null; name: string }>('SELECT account, name FROM workcal_people')!;
-    expect(row.account).toBe(w.paul.id);
-    // Un tiers : refusé, rien d'écrit.
-    await expect(w.a.call('workcal.setPerson', { account: w.sophie.id, name: null, ...empty, off: [day('2031-04-01')] })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    await expect(w.a.call('workcal.setPerson', { account: null, name: 'Prestataire', ...empty, off: [day('2031-04-01')] })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    expect(w.a.requireSession().db.get<{ n: number }>('SELECT COUNT(*) AS n FROM workcal_person_days')!.n).toBe(1);
-    // Le vrai refus est inscrit au Journal (qui, pour qui), sans aucune date ; une lecture permise ne laisse aucune trace de refus.
-    const refused = events(w.a).filter((e) => e.action === 'workcal.person_refused');
-    expect(refused).toHaveLength(2);
-    expect(refused[0]).toMatchObject({ actor_name: 'Paul', project_id: null, entity_kind: 'workcal_person' });
-    expect(JSON.parse(refused[0]!.data).summary).toContain('Sophie');
-    expect(JSON.stringify(refused)).not.toMatch(/20[3-9]\d-\d\d/);
-    // Sophie ne peut pas écrire ceux de Paul non plus.
-    await as(w.a, w.sophie.id);
-    await expect(w.a.call('workcal.setPerson', { account: w.paul.id, name: null, ...empty })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    // L'Administrateur : un compte, puis un nom sans compte.
-    await as(w.a, w.admin.id);
-    const byAdmin = await w.a.call('workcal.setPerson', { account: w.sophie.id, name: null, ...empty, off: [day('2031-05-02')] });
-    expect(byAdmin.self.admin).toBe(true);
-    await w.a.call('workcal.setPerson', { account: null, name: 'Prestataire Durand', ...empty, off: [day('2031-06-02')] });
-    expect((await w.a.call('workcal.get')).people.map((p) => [p.name, p.account === null ? 'nom' : 'compte']).sort()).toEqual([['Paul', 'compte'], ['Prestataire Durand', 'nom'], ['Sophie', 'compte']]);
-  }, 60_000);
-
-  it('un nom de compte ne se saisit pas comme une personne sans compte ; un compte inconnu est refusé', async () => {
-    const w = await team();
-    await expect(w.a.call('workcal.setPerson', { account: null, name: ' Paul ', ...empty })).rejects.toMatchObject({ code: 'VALIDATION' });
-    await expect(w.a.call('workcal.setPerson', { account: 'inconnu', name: null, ...empty })).rejects.toMatchObject({ code: 'NOT_FOUND' });
-  }, 60_000);
-
-  it('un compte qui change son nom affiché n’écrit jamais les jours d’un autre : ses jours le suivent, ceux du nom restent à l’Administrateur', async () => {
-    const w = await team();
-    await w.a.call('workcal.setPerson', { account: null, name: 'Zoé', ...empty, off: [day('2031-07-01')] });
-    await as(w.a, w.paul.id);
-    await w.a.call('workcal.setPerson', { account: w.paul.id, name: null, ...empty, off: [day('2031-07-02')] });
-    await as(w.a, w.admin.id);
-    const acc = (await w.a.call('access.accounts')).find((x) => x.id === w.paul.id)!;
-    await w.a.call('access.updateAccount', { id: w.paul.id, rev: acc.rev, name: 'Pierre' });
-    await as(w.a, w.paul.id);
-    const after = await w.a.call('workcal.get');
-    expect(after.self.name).toBe('Pierre');
-    expect(after.people.map((p) => p.name)).toEqual(['Pierre']);
-    // Le nom libre « Zoé » n'est à personne d'autre que l'Administrateur, même si Paul s'appelait « Zoé ».
-    await expect(w.a.call('workcal.setPerson', { account: null, name: 'Zoé', ...empty })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-  }, 60_000);
 });
 
 describe('CAL-c : rythme daté, retrait gardé (D-64), Journal sans dates', () => {
@@ -186,23 +120,4 @@ describe('CAL-c : rythme daté, retrait gardé (D-64), Journal sans dates', () =
     expect(again.withdrawn).toEqual([]);
     expect(again.people[0]!.rhythms).toEqual([{ from: '2031-09-01', rhythm: monToWed }]);
   });
-
-  it('Journal : qui a changé les jours de qui, sans projet et sans aucune date ; rien d’écrit si rien ne change', async () => {
-    const w = await team();
-    await as(w.a, w.paul.id);
-    const input = { account: w.paul.id, name: null, rhythms: [{ from: '2031-09-01', rhythm: monToWed }], off: [span('2031-03-10', '2031-03-14')], worked: [day('2031-03-15', 'pm')] };
-    await w.a.call('workcal.setPerson', input);
-    await w.a.call('workcal.setPerson', input);
-    await as(w.a, w.admin.id);
-    await w.a.call('workcal.setPerson', { account: null, name: 'Prestataire Durand', ...empty, off: [day('2031-06-02')] });
-    const rows = events(w.a);
-    expect(rows).toHaveLength(2);
-    expect(rows[0]).toMatchObject({ actor_name: 'Paul', project_id: null, entity_kind: 'workcal_person', action: 'workcal.person_set' });
-    expect(rows[1]).toMatchObject({ actor_name: 'Marc', project_id: null, entity_kind: 'workcal_person' });
-    expect(JSON.parse(rows[0]!.data).summary).toContain('Paul');
-    expect(JSON.parse(rows[1]!.data).summary).toContain('Prestataire Durand');
-    // C-5-7 (D-274, intégration) : les identifiants tirés au hasard sont retirés avant la recherche d'une date (« …-2055-… » la trompait).
-    for (const r of rows) expect(JSON.stringify(r).replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, ''), 'aucune date dans l’événement').not.toMatch(/20[3-9]\d-\d\d|\d{2}\/\d{2}\/20/);
-    for (const r of rows) expect(r.changes).toBe('[]');
-  }, 60_000);
 });

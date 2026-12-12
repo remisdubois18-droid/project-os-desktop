@@ -211,24 +211,6 @@ async function exportOriginal(ctx: ModuleContext, documents: DocumentService, p:
   return { path: w.path, version: v.version, fileName: v.fileName, sha256: w.sha256, size: w.size, replaced: w.replaced, identical: true as const };
 }
 
-/**
- * D-SD-15 B : dans un espace partagé avec l'équipe (équipe + point configuré), le geste attend la connexion au point — essai
- * de connexion (`sync.test`), sans écriture. Hors équipe, ou pendant un rejeu : rien n'est exigé. Message en français clair,
- * sans identifiant technique ; rien n'est modifié quand le geste est refusé.
- */
-async function requirePoint(ctx: ModuleContext, gesture: string): Promise<void> {
-  const session = ctx.requireSession();
-  if (session.callInfo().replayed || !session.service('documents', (s) => new DocumentService(s)).isShared()) return;
-  let why = '';
-  try {
-    const test = await session.outsideOperation(() => ctx.app.call('sync.test'));
-    if (test.ok) return;
-    why = test.message;
-  } catch (e) {
-    why = e instanceof Error ? e.message : '';
-  }
-  throw new PosError('CONFLICT', `Ce poste n’est pas connecté au point de l’équipe : pour ${gesture}, la connexion est nécessaire (créer un modèle reste possible hors ligne). Rien n’a été modifié.${why ? ` ${why}` : ''}`);
-}
 
 function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsApi & string> {
   const d = () => ctx.requireSession().service('documents', (s) => new DocumentService(s));
@@ -312,8 +294,6 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsAp
     'documents.dissociateTemplate': (p) => d().dissociateTemplate(p.templateId),
     'documents.setDeliverableTemplate': (p) => d().setDeliverableTemplate(p),
     'documents.importTemplateVersion': async (p) => {
-      // La connexion au point d'abord, avant toute lecture de la source (D235-MODELE-ANCIEN-FORMAT : copie contrôlée comprise).
-      await requirePoint(ctx, 'enregistrer une nouvelle version d’un modèle');
       const documents = d();
       const chain = (source: string) => withImportableSource(source, (sourcePath, c) => documents.importTemplateVersion({ ...p, sourcePath, ...(c ? { note: [p.note, conversionNote(c)].filter(Boolean).join('\n') } : {}) }));
       // D235-MODELE-ANCIEN-FORMAT : ancien format sous une racine, copie contrôlée d'abord, comme pour `documents.importTemplate`.
@@ -323,12 +303,7 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsAp
     'documents.setBindings': (p) => d().setBindings(p.versionId, p.bindings),
     'documents.validateBindings': (p) => d().validateBindingsOf(p.versionId, p.methodVersion),
     'documents.checkMethodVersion': (p) => d().checkMethodVersion(p.methodKey, p.version),
-    // D-SD-15 B : publier une version de modèle et en enregistrer une nouvelle pour un modèle existant exigent la connexion au
-    // point (aucune version concurrente à numéroter après coup) ; créer un modèle reste possible hors ligne. Jamais au rejeu.
-    'documents.publishTemplateVersion': async (p) => {
-      await requirePoint(ctx, 'publier une version de modèle');
-      return d().publishTemplateVersion(p.versionId, p.methodVersion);
-    },
+    'documents.publishTemplateVersion': (p) => d().publishTemplateVersion(p.versionId, p.methodVersion),
     'documents.discardTemplateDraft': (p) => d().discardTemplateDraft(p.versionId),
     // CR-MODELE (point 5) : aperçu sur une réunion lue par l'API sous le compte de l'appel.
     'documents.previewTemplate': async (p) => {

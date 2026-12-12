@@ -416,15 +416,3 @@ describe('CAL-i : copie réécrite ou retirée chez le prêteur pendant un retou
   it('prêt à Léa (copie remplacée) : le retour de Marie est accepté (`updated`), la ligne de Léa se ferme `superseded`', () => marieReturnsAfterPaulReclaimed('lend'));
   it('don définitif à Léa (copie retirée) : le retour de Marie est accepté de même', () => marieReturnsAfterPaulReclaimed('transfer'));
 });
-
-describe('CAL-i : `isTeamSpace` et le lecteur serveur s’accordent', () => {
-  it('individuel puis équipe : la même réponse des deux côtés', async () => {
-    const { isTeamSpace } = await import('../../src/backend/modules/projectfile/service');
-    const { isTeamDb } = await import('../../src/backend/modules/workcal/read');
-    kit = await relayKit({ start: '2026-08-01T09:00:00.000Z' });
-    const session = kit.paul.app.requireSession();
-    expect([isTeamSpace(session), isTeamDb(session.db)]).toEqual([false, false]);
-    await call(kit.paul.app, 'access.enableTeam', { confirm: true, accountName: 'Paul' });
-    expect([isTeamSpace(kit.paul.app.requireSession()), isTeamDb(kit.paul.app.requireSession().db)]).toEqual([true, true]);
-  });
-});

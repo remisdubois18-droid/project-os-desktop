@@ -28,10 +28,8 @@ beforeEach(() => {
 });
 
 const worlds: { name: string; fn: Fn }[] = [
-  { name: 'hors équipe, nom de session', fn: (m) => (m === 'access.status' ? { team: false } : { name: '  Marie  ' }) },
-  { name: 'hors équipe, nom vide', fn: (m) => (m === 'access.status' ? { team: false } : { name: '   ' }) },
-  { name: 'équipe, compte choisi', fn: (m) => (m === 'access.status' ? { team: true, currentAccount: { id: 'u1', name: 'Paul Durand' } } : { name: 'ignoré' }) },
-  { name: 'équipe, sans compte choisi', fn: (m) => (m === 'access.status' ? { team: true, currentAccount: null } : { name: 'ignoré' }) },
+  { name: 'nom de session', fn: () => ({ name: '  Marie  ' }) },
+  { name: 'nom vide', fn: () => ({ name: '   ' }) },
   { name: 'lecture en échec', fn: () => new Error('boom') },
 ];
 
@@ -44,20 +42,11 @@ describe('personne de l’écran', () => {
       expect(got.me).toBe(expected?.name ?? null);
     });
   }
-  it('clé de compte : « local » hors équipe, « account:<id> » en équipe, « account:none » sans compte, null si la lecture échoue', async () => {
+  it('clé de compte : « local » (espace individuel, D-313), null si la lecture échoue', async () => {
     impl = worlds[0]!.fn;
     expect((await readScreenScope()).accountKey).toBe('local');
     impl = worlds[2]!.fn;
-    expect((await readScreenScope()).accountKey).toBe('account:u1');
-    impl = worlds[3]!.fn;
-    expect((await readScreenScope()).accountKey).toBe('account:none');
-    impl = worlds[4]!.fn;
     expect(await readScreenScope()).toEqual({ me: null, accountKey: null });
-  });
-  it('en équipe, le nom de session du poste n’est pas lu (comme currentPerson)', async () => {
-    impl = worlds[2]!.fn;
-    await readScreenScope();
-    expect(calls).toEqual(['access.status']);
   });
   it('aucun import de features/my-work depuis features/projects/views', () => {
     expect(Object.keys(SOURCES)).toHaveLength(2);

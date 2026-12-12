@@ -3,6 +3,7 @@
  * sans version (dernière publiée), refus des versions inconnues ou hostiles, saisie du responsable et des dates (constatée
  * comme pour tout champ), migration de méthode 1.0.0 vers 1.2.0 et retour (aucune valeur retirée ; colonnes, placements,
  * étiquettes, commentaires et marque « Terminé » identiques octet pour octet), corbeille d'une carte, opérations forgées.
+ * (Les essais du mode équipe — comptes, rôles, droits, postes, point — ont été retirés avec le mode équipe, D-313.)
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -196,37 +197,4 @@ describe('fichier du projet de F1A (g)', () => {
     console.log('CONSTAT-TL1-g', res);
     expect(typeof res).toBe('string');
   }, 120_000);
-});
-
-describe('compte à lecture partielle (e, leçon 1)', () => {
-  const WS = { kind: 'workspace' } as const;
-  it('le nom du responsable et les dates d’une carte non lue ne sont cités ni par l’historique ni par le portefeuille', async () => {
-    const app = await setup();
-    const p = await app.call('projects.create', { name: 'Tableau', methodKey: 'builtin.board' });
-    const lue = await app.call('items.create', { projectId: p.id, typeKey: 'carte', title: 'Carte lue' });
-    const secrete = await app.call('items.create', { projectId: p.id, typeKey: 'carte', title: 'Carte réservée' });
-    await app.call('access.enableTeam', { confirm: true });
-    const tia = await app.call('access.createAccount', { name: 'Tia' });
-    const role = await app.call('access.createRole', {
-      name: 'Rôle Tia',
-      permissions: [
-        { grant: { kind: 'group', group: 'portfolio', nature: 'read' }, scope: WS },
-        { grant: { kind: 'group', group: 'history', nature: 'read' }, scope: { kind: 'project', projectId: p.id } },
-        { grant: { kind: 'capability', method: 'projects.get' }, scope: { kind: 'project', projectId: p.id } },
-        { grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'object', objectId: lue.id } },
-      ],
-    });
-    await app.call('access.assign', { accountId: tia.id, roleId: role.id, scope: WS });
-    await app.call('items.update', { id: secrete.id, rev: secrete.rev, fields: { responsable: 'SECRET-RESPONSABLE', debut: '2031-03-03', echeance: '2031-04-04' } });
-    const probe = async () => JSON.stringify([
-      (await app.call('history.list', { projectId: p.id, limit: 200 })),
-      (await app.call('portfolio.overview', { today: '2026-10-30' })).rows.find((r) => r.projectId === p.id),
-    ]);
-    const owner = await probe();
-    expect(owner).toMatch(/SECRET-RESPONSABLE|2031-04-04|echeance/); // contrôle positif : le propriétaire lit tout
-    await app.call('access.selectAccount', { accountId: tia.id });
-    const limited = await probe();
-    expect(limited).not.toMatch(/SECRET-RESPONSABLE/);
-    expect(limited).not.toMatch(/2031-0[34]-0[34]/);
-  }, 60_000);
 });

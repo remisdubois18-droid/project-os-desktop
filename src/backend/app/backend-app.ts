@@ -369,10 +369,6 @@ export class BackendApp {
     const session = this.session;
     if (!session) return;
     try {
-      const team = session.db.get("SELECT 1 AS x FROM sqlite_master WHERE type = 'table' AND name = 'access_settings'")
-        ? session.db.get<{ value: string }>("SELECT value FROM access_settings WHERE key = 'team'")?.value === '1'
-        : false;
-      if (team) return;
       session.tx(() => session.record({ projectId: null, entityKind: 'profile', entityId: profileId, action, changes: [{ field: 'name', before, after }], data: { summary } }));
     } catch {
       /* la trace est facultative : le changement du poste est déjà fait */

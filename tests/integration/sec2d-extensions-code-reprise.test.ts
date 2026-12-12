@@ -12,6 +12,7 @@
  *
  * Plateforme simulée par le double d'hôte (`FakeHost`, aucun code exécuté) et la fonction de production
  * `platformStatus` ; écran rendu en HTML statique (React chargé à l'exécution, voir l'essai `sec2d-…-plateformes`).
+ * (Les essais du mode équipe — comptes, rôles, droits, postes, point — ont été retirés avec le mode équipe, D-313.)
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -666,34 +667,4 @@ describe.each(['win32', 'darwin'] as const)('R-4 — accords et planification so
     expect([...new Set(tried)].sort()).toEqual([...ids].sort());
   });
 
-  it('NJ6 planification accordée par un AUTRE compte (mode équipe) : motif de plateforme, une seule trace sur plusieurs échéances, rien lancé', async () => {
-    const s = await setup(plat, hostWith(statusFor('linux')));
-    const path = buildCodeExtension(s.file('t.posext'), 'return 1;', { permissions: ['schedule'], sign: { key: publisherKey(), publisher: 'Éditeur' } });
-    const i = await s.app.call('extensions.inspect', { path });
-    await s.app.call('extensions.install', { path, checksum: i.checksum });
-    const owner = (await s.app.call('access.enableTeam', { confirm: true })).currentAccount!;
-    const bob = await s.app.call('access.createAccount', { name: 'Bob' });
-    const role = await s.app.call('access.createRole', {
-      name: 'Extensions',
-      permissions: [
-        { grant: { kind: 'capability', method: 'extensions.grant' }, scope: WS },
-        { grant: { kind: 'capability', method: 'extensions.get' }, scope: WS },
-        { grant: { kind: 'capability', method: 'methods.list' }, scope: WS },
-        { grant: { kind: 'capability', method: 'documents.listTemplates' }, scope: WS },
-      ],
-    });
-    await s.app.call('access.assign', { accountId: bob.id, roleId: role.id, scope: WS });
-    await s.app.call('access.selectAccount', { accountId: bob.id });
-    const g = (await s.app.call('extensions.grant', { id: 'exemple.lecture', grant: SCHED })).grants.find((x) => x.permission === 'schedule')!;
-    expect(g.grantedBy).toBe('Bob');
-    await s.app.call('access.selectAccount', { accountId: owner.id });
-    s.host!.isolation = statusFor(plat);
-    const t1 = await runScheduledTick(s.app, FAR);
-    const t2 = await runScheduledTick(s.app, FARTHER);
-    expect([t1.started, t2.started]).toEqual([[], []]);
-    for (const t of [t1, t2]) expect(t.skipped.map((x) => x.reason)).toEqual([expect.stringMatching(clear)]);
-    const traces = s.app.currentSession!.db.all<{ data: string }>("SELECT data FROM events WHERE action = 'extensions.schedule_skipped'").map((e) => JSON.parse(e.data) as { reason: string; platformDisabled?: boolean });
-    expect(traces).toEqual([expect.objectContaining({ reason: expect.stringMatching(clear), platformDisabled: true })]);
-    expect(s.host!.requests).toEqual([]);
-  });
 });

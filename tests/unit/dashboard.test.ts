@@ -10,11 +10,12 @@ import { MethodDefinitionSchema, type MethodDefinition } from '../../src/core/co
 import { viewCardEntries } from '../../src/core/domain/cockpit';
 import { MODULE_DASHBOARD_CARDS, dashboardCardLabel, defaultDashboard, moduleCardsFor } from '../../src/core/domain/dashboard';
 import { validateMethodDefinition } from '../../src/core/domain/method-validation';
-import { simpleMethod } from '../../src/core/methods/builtin';
+import { simpleMethod_1_6_0 } from '../../src/core/methods/builtin/simple-1.6.0';
 import { removeObjectType, withoutUnavailableCards } from '../../src/core/studio/editing';
 import { withRecommendedRisks } from '../../src/core/risks/recommended';
 
-const def: MethodDefinition = simpleMethod;
+// Méthode sans type « Risque » : la Méthode simple 1.6.0 (la 1.7.0 porte le registre des risques, D-312).
+const def: MethodDefinition = simpleMethod_1_6_0;
 const issuesOf = (d: MethodDefinition) => {
   const v = validateMethodDefinition(d);
   return v.ok ? [] : v.issues.map((i) => i.message);

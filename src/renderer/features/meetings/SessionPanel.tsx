@@ -117,16 +117,14 @@ function GeneralNotes({ detail, onPropose, words, onCreate, priv }: { detail: Me
  * une pièce manquante peut être reposée depuis le magasin de l'espace (`meetings.restoreAttachmentFile`).
  */
 
-/** Message de l'état, tel qu'arrêté par la décision (un seul par ligne). `pointConfigured` n'est demandé que si besoin. */
-function attachmentFileMessage(a: Attachment, pointConfigured: boolean): string | null {
+/** Message de l'état, tel qu'arrêté par la décision (un seul par ligne). */
+function attachmentFileMessage(a: Attachment): string | null {
   switch (a.file.state) {
     case 'modified':
-      return 'Le fichier a été modifié depuis son ajout ; les autres postes gardent la version jointe.';
+      return 'Le fichier a été modifié depuis son ajout ; Project OS garde la version jointe.';
     case 'missing':
       if (a.file.restorable) return 'Fichier supprimé du dossier de l’espace ; son contenu est conservé par Project OS.';
-      return pointConfigured
-        ? 'Pas encore reçu sur ce poste : il sera récupéré à la prochaine synchronisation.'
-        : 'Fichier introuvable : il a été supprimé du dossier de l’espace et son contenu n’est plus sur ce poste.';
+      return 'Fichier introuvable : il a été supprimé du dossier de l’espace et son contenu n’est plus sur ce poste.';
     case 'inaccessible':
       return a.file.detail ? `Fichier inaccessible : ${a.file.detail}.` : 'Fichier inaccessible.';
     default:
@@ -150,11 +148,6 @@ function Attachments({ detail, onRefresh }: { detail: MeetingDetail; onRefresh?:
     if (await run(() => call('meetings.restoreAttachmentFile', { id: a.id }), `Fichier rétabli : ${a.fileName}`)) onRefresh?.();
   };
   const missingCount = detail.attachments.filter((a) => a.file.state === 'missing' || a.file.state === 'inaccessible').length;
-  // « Point configuré » n'est demandé que si une pièce manque sans contenu local (décision : appelé seulement
-  // si besoin ; une erreur de l'appel laisse le texte « sans point »).
-  const needsSyncCheck = detail.attachments.some((a) => a.file.state === 'missing' && !a.file.restorable);
-  const sync = useQuery(() => (needsSyncCheck ? call('sync.status') : Promise.resolve(null)), [needsSyncCheck]);
-  const pointConfigured = !!sync.data && sync.data.available && sync.data.point !== null && sync.data.node.state === 'registered';
   return (
     <section className="meetings-block" aria-labelledby="meetings-att-h">
       <h3 id="meetings-att-h">
@@ -168,7 +161,7 @@ function Attachments({ detail, onRefresh }: { detail: MeetingDetail; onRefresh?:
         <ul className="meetings-attachments">
           {detail.attachments.map((a) => {
             const openable = a.file.state === 'available' || a.file.state === 'modified';
-            const message = attachmentFileMessage(a, pointConfigured);
+            const message = attachmentFileMessage(a);
             return (
               <li key={a.id} data-attachment={a.fileName} data-file-state={a.file.state}>
                 <span className="meetings-attachment-info">

@@ -2,6 +2,7 @@
  * T9c, étape 9 — `documents.exportBoardPdf` sur l'API réelle (port d'impression `fakePrinter` : il rend toujours un PDF factice, l'essai lit donc le HTML
  * reçu par le port et l'en-tête `%PDF-` du fichier écrit ; le PDF réel est prouvé par l'e2e). Croisement des identifiants, aucune carte restante,
  * destination existante, lecture seule (aucune écriture en base, aucun événement), compte à lecture partielle. Aucun essai ne dépend du jour.
+ * (Les essais du mode équipe — comptes, rôles, droits, postes, point — ont été retirés avec le mode équipe, D-313.)
  */
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -160,36 +161,7 @@ describe('compte à lecture partielle', () => {
   const WS = { kind: 'workspace' } as const;
   const READ: AccessPermission['grant'] = { kind: 'nature', nature: 'read' };
   const canPrint: AccessPermission = { grant: { kind: 'capability', method: 'documents.exportBoardPdf' }, scope: WS };
-  async function member(name: string, permissions: AccessPermission[]) {
-    const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!.id;
-    const acc = await app.call('access.createAccount', { name });
-    const role = await app.call('access.createRole', { name: `Rôle de ${name}`, permissions });
-    await app.call('access.assign', { accountId: acc.id, roleId: role.id, scope: WS });
-    await app.call('access.selectAccount', { accountId: acc.id });
-    return owner;
-  }
   const secrets = ['Rédiger le cahier', 'Planifier la recette', 'Valider le périmètre'];
-
-  it('par ÉLÉMENT : `items.list` est refusé (FORBIDDEN) : rien n’est écrit, le port d’impression n’est jamais appelé, aucun titre dans le refus', async () => {
-    await member('Limité', [{ grant: { kind: 'group', group: 'projects', nature: 'read' }, scope: WS }, canPrint, { grant: READ, scope: { kind: 'object', objectId: ids.a! } }]);
-    const err = await print('lim.pdf', [{ label: 'Tout', itemIds: [ids.a!, ids.b!, ids.c!] }]).catch((e: unknown) => e as { code: string });
-    expect(err).toMatchObject({ code: 'FORBIDDEN' });
-    expect(existsSync(join(env.root, 'lim.pdf'))).toBe(false);
-    expect(printer.calls).toHaveLength(0);
-    for (const s of [...secrets, 'Recenser les besoins']) expect(JSON.stringify(err)).not.toContain(s);
-  });
-
-  it('un compte sans aucune lecture : refus, rien d’écrit', async () => {
-    await member('Sans droit', []);
-    await expect(print('x.pdf', [{ label: 'Tout', itemIds: [ids.a!] }])).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    expect(existsSync(join(env.root, 'x.pdf'))).toBe(false);
-  });
-
-  it('un compte qui lit tout le projet imprime comme le propriétaire', async () => {
-    await member('Lecteur', [{ grant: { kind: 'group', group: 'projects', nature: 'read' }, scope: WS }, { grant: { kind: 'group', group: 'items', nature: 'read' }, scope: WS }, canPrint]);
-    const r = await print('lecteur.pdf', [{ label: 'Tout', itemIds: [ids.a!, ids.b!] }]);
-    expect(r.cards).toBe(2);
-  });
 
   it('lecture partielle servie par `items.list` (copie partielle) : seules les cartes lues sont imprimées, jamais le titre des autres', async () => {
     const detail = await app.call('projects.get', { id: projectId });

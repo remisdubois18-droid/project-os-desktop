@@ -29,15 +29,6 @@ describe('I1 : la liste n’est lue qu’avec le droit', () => {
 });
 
 describe('B2 : lier un compte et renommer', () => {
-  it('garde de source : le choix d’un compte n’écrit rien lui-même ; le lien à un compte d’un autre nom passe par une fenêtre de confirmation, seule à envoyer `confirmed: true`', () => {
-    // Plus aucun appel dans le `onChange` de la liste déroulante.
-    expect(pageSource).not.toMatch(/onChange=\{\(e\) => void run\(\(\) => call\('people\.setAccount'/);
-    // Un seul envoi de `confirmed: true` pour `people.setAccount`, après la réponse de la fenêtre.
-    expect(pageSource.split('confirmed: true').length - 1).toBe(1);
-    expect(pageSource).toMatch(/if \(!\(await askConfirm\(\{[\s\S]*?linkConfirmText[\s\S]*?\}\)\)\) return;\s*await run\(\(\) => call\('people\.setAccount', \{ id: p\.id, accountId: account\.id, confirmed: true \}\)/);
-    // « Aucun compte » propose de reprendre un ancien nom (`restoreName`).
-    expect(pageSource).toContain('restoreName');
-  });
   it('la confirmation du lien dit la fusion et comment la défaire ; renommer dit que l’ancien nom n’est plus compté avec la personne', () => {
     const m = messages as unknown as { linkConfirmText?: (person: string, account: string) => string; RENAME_NOTE?: string };
     expect(m.linkConfirmText?.('M. Petit', 'Marc Petit')).toBe(

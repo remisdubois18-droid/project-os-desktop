@@ -5,28 +5,19 @@
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import type { BackendModule, ModuleContext } from '../../src/backend/modules/types';
-import { BACKEND_MODULES } from '../../src/backend/modules/registry';
-import { newId } from '../../src/core/domain/ids';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { publishWithOwner, VIEW } from './t11-exec-montage';
 
 const at = (day: string) => Date.parse(`${day}T12:00:00.000Z`);
 const DUE = '2026-08-10';
 const clock = { t: at('2026-08-05') };
-const contexts = new Map<string, ModuleContext>();
 let env: TestEnv | undefined;
 afterEach(() => env?.cleanup());
-
-function withContexts(): BackendModule[] {
-  return BACKEND_MODULES.map((m) => (m.createHandlers ? { ...m, createHandlers: (ctx: ModuleContext) => (contexts.set(m.id, ctx), m.createHandlers!(ctx)) } : m));
-}
 
 async function world(start = '2026-08-05', due = DUE, days = 3, owner?: string) {
   clock.t = at(start);
   env = testEnv();
-  contexts.clear();
-  const app: BackendApp = env.makeApp({ clock: () => new Date(clock.t), modules: withContexts() });
+  const app: BackendApp = env.makeApp({ clock: () => new Date(clock.t) });
   await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'Équipe' });
   await publishWithOwner(app, 'essai.libre');
   const project = await app.call('projects.create', { name: 'Libre', methodKey: 'essai.libre' });
@@ -91,28 +82,6 @@ describe('CAL-d : le serveur compte les jours de travail', () => {
     const late = await w.app.call('rule.create', { projectId: w.projectId, viewKey: VIEW, name: 'Tard', spec: { when: { kind: 'dueIn', days: 2 }, only: [], then: [{ kind: 'comment', text: 'Tard' }] } as never, enabled: true });
     const lateId = [...late.rules].sort((a, b) => b.position - a.position)[0]!.id;
     await expect(claim(w, '2026-08-12', { ruleId: lateId }, `${DUE}:in2`)).rejects.toMatchObject({ code: 'IMMUTABLE' });
-  });
-
-  it('au rejeu, la marque est prise telle quelle : le calendrier du poste qui rejoue ne la refuse pas', async () => {
-    const w = await world('2026-08-06');
-    await claim(w, '2026-08-06');
-    const params = { projectId: w.projectId, ruleId: w.ruleId, itemId: w.itemId, fireKey: `${DUE}:in3`, today: '2026-08-06' };
-    // Le poste qui rejoue compte 5 jours de travail (samedi et dimanche travaillés) : jugée, la marque serait refusée.
-    await w.app.call('workcal.setTeam', { rhythm: null, closed: [], worked: [{ from: '2026-08-08', to: '2026-08-09', part: 'day' }], alsaceMoselle: false, holidaysOff: [] });
-    w.app.requireSession().db.run('DELETE FROM rule_fired');
-    const res = await contexts.get('sync')!.capture.replay({
-      id: newId(),
-      method: 'rule.claimFired',
-      params,
-      createdIds: [],
-      accountId: null,
-      accountName: '',
-      at: new Date(clock.t).toISOString(),
-      source: 'received',
-      scopes: [{ kind: 'project', projectId: w.projectId }],
-    } as never);
-    expect(res).toMatchObject({ ok: true });
-    expect(marks(w)).toEqual([{ fire_key: `${DUE}:in3` }]);
   });
 });
 

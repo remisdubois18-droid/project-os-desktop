@@ -1,7 +1,7 @@
 /**
  * F3B partie B — non-effet (D-66, D-69 appliqués) et UC-02 : lire les messages, puis en fermer un, n'écrit **aucune ligne** de
  * l'espace (octet pour octet), ne crée aucun événement, ne change ni compteur, ni retard, ni rappel, ni le prêt (la ligne reste
- * ouverte) ; une personne qui ne partage rien ne fait aucune lecture du dossier ; l'espace d'équipe n'a ni message ni fermeture.
+ * ouverte) ; une personne qui ne partage rien ne fait aucune lecture du dossier.
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import { endNotices } from '../../src/backend/modules/projectfile/end-notices';
@@ -56,19 +56,5 @@ describe('F3B partie B — sans effet', () => {
     kit = await relayKit();
     await lend(kit);
     expect(await notices(kit.paul)).toEqual([]);
-  });
-
-  it('espace d’équipe : ni message ni fermeture (refus team_space), rien écrit', async () => {
-    kit = await relayKit();
-    await lend(kit);
-    await take(kit);
-    await marieGivesBack(kit);
-    const [n] = await notices(kit.paul);
-    await call(kit.paul.app, 'access.enableTeam', { confirm: true });
-    const before = JSON.stringify(kit.paul.app.settings.get().endNoticesClosed);
-    // En équipe le prêt est inatteignable : ni lecture des messages, ni fermeture, et aucun nom ne sort.
-    await expect(call(kit.paul.app, 'projectfile.endNotices', {})).rejects.toMatchObject({ details: { reason: 'team_space' } });
-    await expect(call(kit.paul.app, 'projectfile.dismissEndNotice', { id: n!.id })).rejects.toMatchObject({ details: { reason: 'team_space' } });
-    expect(JSON.stringify(kit.paul.app.settings.get().endNoticesClosed)).toBe(before);
   });
 });

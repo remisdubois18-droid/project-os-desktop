@@ -8,7 +8,6 @@ import { join } from 'node:path';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { actualEnds, type ActualEndEvent } from '../../src/core/changes/actual-ends';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { toIsoDate } from '../../src/core/domain/dates';
 import { phasesMethod } from '../../src/core/methods/builtin';
@@ -29,10 +28,8 @@ const eventsOf = (r: ActualEndEvent[] | 'no' | 'partial'): ActualEndEvent[] => {
   if (!Array.isArray(r)) throw new Error(`historique non lu : ${r}`);
   return r;
 };
-let resetExpectedAccount: () => void;
 beforeAll(async () => {
   ({ loadItemEvents } = (await import(RUNTIME.load)) as { loadItemEvents: typeof loadItemEvents });
-  ({ resetExpectedAccount } = (await import(RUNTIME.client)) as { resetExpectedAccount: () => void });
 });
 
 let env: TestEnv;
@@ -57,7 +54,6 @@ const move = async (app: BackendApp, id: string, to: string) => {
   const it = await app.call('items.get', { id });
   return app.call('items.transition', { id, rev: it.rev, to });
 };
-const denials = (app: BackendApp) => app.requireSession().db.all<{ entity_id: string }>(`SELECT entity_id FROM events WHERE action = 'access.denied'`).length;
 const transitionDay = async (app: BackendApp, id: string) => {
   const events = await app.call('history.list', { entityId: id, limit: 1000 });
   const last = events.find((e) => e.action === 'transitioned' && e.changes.some((c) => c.field === 'state' && c.after === 'terminee'))!;
@@ -131,38 +127,4 @@ describe('dates réelles de fin', () => {
     const items = await app.call('items.list', { projectId: project.id });
     expect(actualEnds(phasesMethod, items, events).get(a.id)).toEqual({ kind: 'date', date: toIsoDate(new Date(done.at)) });
   }, 120_000);
-
-  it('équipe : élément que le compte ne lit pas → absent ; aucun refus inscrit', async () => {
-    const { app, project } = await setup();
-    const a = await app.call('items.create', { projectId: project.id, typeKey: 'action', title: 'Action lisible' });
-    const l = await app.call('items.create', { projectId: project.id, typeKey: 'livrable', title: 'Livrable caché' });
-    await move(app, a.id, 'terminee');
-    await move(app, l.id, 'valide');
-    const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
-    const scope = { kind: 'project' as const, projectId: project.id };
-    const cap = (method: string, s: AccessPermission['scope'] = scope): AccessPermission => ({ grant: { kind: 'capability', method }, scope: s });
-    const lou = await app.call('access.createAccount', { name: 'Lou' });
-    const role = await app.call('access.createRole', {
-      name: 'Actions seulement',
-      permissions: [cap('projects.get'), cap('history.list'), cap('items.list', { kind: 'type', typeKey: 'action', projectId: project.id }), cap('items.get', { kind: 'type', typeKey: 'action', projectId: project.id })],
-    });
-    await app.call('access.assign', { accountId: lou.id, roleId: role.id, scope: { kind: 'workspace' } });
-    const before = denials(app);
-    await app.call('access.selectAccount', { accountId: lou.id });
-    resetExpectedAccount();
-    // Les éléments que l'écran reçoit pour ce compte : les actions seulement ; le livrable lui est refusé.
-    const items = await app.call('items.list', { projectId: project.id, typeKeys: ['action'] });
-    expect(items.map((i) => i.id)).toEqual([a.id]);
-    const beforeProbe = denials(app);
-    await expect(app.call('items.get', { id: l.id })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    const probes = denials(app) - beforeProbe;
-    // Même en demandant l'historique du livrable, rien ne revient : le filtre existant le retire.
-    const events = eventsOf(await loadItemEvents(project.id, [a.id, l.id]));
-    expect(events.some((e) => e.entityId === l.id)).toBe(false);
-    const ends = actualEnds(phasesMethod, items, events);
-    expect([...ends.keys()]).toEqual([a.id]);
-    expect(ends.get(a.id)!.kind).toBe('date');
-    expect(denials(app) - probes).toBe(before);
-    await app.call('access.selectAccount', { accountId: owner.id });
-  });
 });

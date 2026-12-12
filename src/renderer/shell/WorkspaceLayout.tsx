@@ -33,8 +33,6 @@ import { closeWorkspaceGuarded, guardedNavigator, keyOfRoute, routeOf, SHELL_ENT
 import { useMenuRights } from './menu/rights';
 import { DEFAULT_LANDING, PreferencesContext, usePreferences } from './menu/usePreferences';
 import { startLaunchReminder } from './launch-reminder';
-import { CodeDefautNotices } from '../features/access/CodeDefaut';
-import { JoinFinish } from '../features/team-setup/JoinFinish';
 import { NavigationContext, type LeaveGuard, type Route } from './navigation';
 import { ReminderCenter } from '../features/reminders/ReminderCenter';
 import { startBoardCardsReminder } from './board-reminder';
@@ -118,18 +116,14 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
     setRoute(routeOf(landing));
   }, [prefs.loading, prefs.menu.landing, available]);
   const profile = useQuery(() => call('profile.get'), []);
-  // Mode équipe (demande K-2) : le compte courant sur ce poste est l'auteur des écritures ; `access.status` est toujours
-  // permise. Relue à chaque navigation et à chaque changement de compte ou de mode.
-  const access = useQuery(() => call('access.status'), [route], (n) => n.some((x) => x.entityKind.startsWith('access_') || x.entityKind === 'workspace'));
-  // Projets lisibles par le compte courant : relus aussi au changement de compte ou de droits (MC26-COORD-1 : la liste
-  // du compte précédent restait affichée jusqu'au rechargement de la fenêtre).
+  // Projets actifs, relus à chaque changement de projet ou d'espace.
   const projects = useQuery(
     () => call('projects.list', { status: ['active'] }),
     [],
-    (n) => n.some((x) => x.entityKind === 'project' || x.entityKind.startsWith('access_') || x.entityKind === 'workspace'),
+    (n) => n.some((x) => x.entityKind === 'project' || x.entityKind === 'workspace'),
   );
-  // Personnes proposées dans les champs « personne » (PIL-P) : comptes actifs de l'équipe, ou le nom du profil hors équipe.
-  const people = useMemo(() => peopleFrom(access.data, profile.data?.name), [access.data, profile.data?.name]);
+  // Personnes proposées dans les champs « personne » (PIL-P) : le nom du profil.
+  const people = useMemo(() => peopleFrom(profile.data), [profile.data]);
   const toast = useToast();
   // Recherche globale (T10) : fenêtre montée seulement ouverte (rien n'est gardé) ; Ctrl + K (Cmd + K) l'ouvre tant que l'espace
   // est ouvert, sauf dans un texte riche ou un commentaire, pendant une composition ou quand un autre dialogue est ouvert ; un
@@ -146,12 +140,8 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, []);
-  const accountId = access.data?.currentAccount?.id ?? null;
-  // Bandeaux des modules en tête de tout écran (D-3, fiche SAV) : rien tant que le compte actif est inconnu ; remontés à
-  // chaque changement de compte (rien de ce qu'un bandeau a lu sous un compte ne reste affiché pour un autre).
+  // Bandeaux des modules en tête de tout écran (D-3, fiche SAV).
   const banners = useMemo(() => FEATURES.flatMap((f) => f.moduleBanners ?? []).sort((a, b) => a.order - b.order), []);
-  const bannerAccount = access.data ? (access.data.team ? `account:${accountId ?? 'none'}` : 'local') : null;
-  useEffect(() => setSearchOpen(false), [accountId]);
   const [editingName, setEditingName] = useState<string | null>(null);
   // Rappel de bureau au lancement (P3a) : une fois après l'ouverture d'un espace, quel que soit l'écran d'arrivée.
   const sayRef = useRef(toast.info);
@@ -297,25 +287,12 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
             </li>
           </ul>
           <div className="sidebar-footer">
-            {access.data?.team ? (
-              <div className="muted small" data-testid="current-account">
-                {access.data.currentAccount ? (
-                  <>Compte : {access.data.currentAccount.name} </>
-                ) : (
-                  <>Aucun compte choisi sur ce poste : les opérations sont refusées. </>
-                )}
-                <button type="button" className="sidebar-link" onClick={() => go({ kind: 'section', key: 'access' })}>
-                  {access.data.currentAccount ? 'Changer de compte' : 'Choisir mon compte'}
-                </button>
-              </div>
-            ) : (
-              <div className="muted small">
-                Vous êtes : {profile.data?.name ?? '…'}{' '}
-                <button type="button" className="sidebar-link" onClick={() => setEditingName(profile.data?.name ?? '')}>
-                  Modifier mon nom
-                </button>
-              </div>
-            )}
+            <div className="muted small">
+              Vous êtes : {profile.data?.name ?? '…'}{' '}
+              <button type="button" className="sidebar-link" onClick={() => setEditingName(profile.data?.name ?? '')}>
+                Modifier mon nom
+              </button>
+            </div>
             <Button size="sm" variant="ghost" onClick={() => void close()}>
               Changer d’espace
             </Button>
@@ -355,10 +332,10 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
           >
             Menu ▾
           </button>
-          {bannerAccount !== null && banners.length > 0 && (
+          {banners.length > 0 && (
             <div className="module-banners" data-module-banners="">
               {banners.map((b) => (
-                <PanelBoundary key={`${bannerAccount}:${b.key}`} panelKey={b.key}>
+                <PanelBoundary key={b.key} panelKey={b.key}>
                   {b.render()}
                 </PanelBoundary>
               ))}
@@ -367,10 +344,8 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
           {workspace.networkShare && <NetworkShareNotice />}
           <ReminderCenter />
           <RelayEndNotices />
-          {searchOpen && <SearchDialog key={accountId ?? 'aucun'} team={access.data?.team === true} onClose={() => setSearchOpen(false)} />}
+          {searchOpen && <SearchDialog onClose={() => setSearchOpen(false)} />}
           <LentConfirmGate />
-          <JoinFinish status={access.data} reload={access.reload} quiet={showModelChoice(prefs, choiceDismissed)} />
-          <CodeDefautNotices status={access.data} reload={access.reload} quiet={showModelChoice(prefs, choiceDismissed)} />
           {showModelChoice(prefs, choiceDismissed) && <MenuModelChoice prefs={prefs} available={available} right={rights.right} onClose={dismissModelChoice} />}
           {/* Liste des personnes : écrans des projets, de « Mon travail » et des réunions seulement ; les rubriques (Studio
               compris) ne la reçoivent pas (D-PIL-13). */}

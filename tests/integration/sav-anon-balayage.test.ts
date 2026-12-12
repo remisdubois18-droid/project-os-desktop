@@ -1,11 +1,11 @@
 /**
  * Chantier SAV-ANON-COURRIELS, R6 — balayage du fichier exporté **entier**.
  *
- * Un espace d'équipe est rempli **par l'API réelle** (serveurs simulés existants : Microsoft 365, IMAP/SMTP, assistant,
+ * Un espace individuel est rempli **par l'API réelle** (serveurs simulés existants : Microsoft 365, IMAP/SMTP, assistant,
  * Jira, plus une connexion WebDAV et une connexion à un fichier local) avec toutes les données nominatives des tables de
- * l'inventaire (`sav-anon-inventaire.test.ts`). L'export est fait par un troisième compte : le profil du poste et Bernard
- * sont « les autres ». Deux listes séparées :
- * - `DISPARAIT` : noms, adresses, libellés, identifiants de connexion rangés en JSON, identifiants de comptes ; aucune ne
+ * l'inventaire (`sav-anon-inventaire.test.ts`). L'export est fait par le profil du poste (D-313) : son nom et son
+ * identifiant restent ; les personnes citées, adresses et libellés sont « les autres ». Deux listes séparées :
+ * - `DISPARAIT` : noms, adresses, libellés, identifiants de connexion rangés en JSON, identifiant du compte Microsoft 365 ; aucune ne
  *   doit rester dans le texte brut de l'export anonymisé, sous aucune casse ;
  * - `LIMITES` : valeurs **déclarées limite** (nom venu de Jira rangé dans un champ de texte, question Q3 ; nom de session
  *   dans le chemin d'un fichier local), dont l'essai **constate la présence**.
@@ -44,9 +44,8 @@ beforeAll(async () => {
   sim.user = { ...M365_USER };
   resetMail(mail);
   jira.reset();
-  // Avant le passage en équipe, par le profil du poste : liste des personnes, remplissage, formule, réglage et accord de l'IA.
+  // Par le profil du poste : liste des personnes, remplissage, formule, réglage et accord de l'IA.
   sp = await openSpace({
-    exporter: 'third',
     before: async (app, projectId) => {
       await seedPeople(app);
       await seedAssistant(app, assistant, projectId);
@@ -54,7 +53,7 @@ beforeAll(async () => {
   });
   const { app, projectId } = sp;
 
-  // Microsoft 365 (Bernard) : courriel, invitation, courriel avec le compte rendu joint, envoi en échec dont la cause cite une adresse.
+  // Microsoft 365 : courriel, invitation, courriel avec le compte rendu joint, envoi en échec dont la cause cite une adresse.
   const a = await linkM365(app, sim, 'Boîte de Noémie Durand');
   m365AccountId = a.id;
   await m365Mail(app, { id: a.id, projectId, to: ['alice@exemple.test', 'bruno@exemple.test'], subject: 'Point du projet' });
@@ -68,14 +67,14 @@ beforeAll(async () => {
   sim.options.graphRespond.push({ status: 400, body: JSON.stringify({ error: { code: 'ErrorInvalidRecipients', message: 'Destinataire refusé : dora.refusee@exemple.test' } }) });
   await expect(m365Mail(app, { id: a.id, projectId, to: ['dora.refusee@exemple.test'], subject: 'Relance' })).rejects.toMatchObject({ code: expect.any(String) });
 
-  // Messagerie (Bernard) : compte, message reçu transformé en proposition, envoi.
+  // Messagerie : compte, message reçu transformé en proposition, envoi.
   mail.inbox.push({ uid: 11, headers: 'From: Zoé Lambert <zoe.lambert@exemple.test>\r\nSubject: Relance du prestataire\r\nDate: Mon, 28 Sep 2026 09:00:00 +0200\r\nMessage-ID: <a1@exemple.test>\r\nContent-Type: text/plain; charset=utf-8', body: 'Merci de rappeler zoe.lambert@exemple.test avant vendredi.\r\n' });
   const box = await mailAccount(app, mail, projectId, 'Boîte Hervé Lemoine');
   const messages = await app.call('connectors.mailMessages', { id: box.id });
   await app.call('connectors.mailPropose', { id: box.id, key: messages.messages[0]!.key, targetTypeKey: 'action' });
   await mailSend(app, { id: box.id, to: ['emma@exemple.test', 'x@localhost', "o'brien@exemple.test"], subject: 'Compte rendu du comité' });
 
-  // Jira (Bernard) : « Auteur » relié à un champ de texte (limite, Q3), « Responsable » relié à un champ « personne » (remplacé).
+  // Jira : « Auteur » relié à un champ de texte (limite, Q3), « Responsable » relié à un champ « personne » (remplacé).
   jira.issues.push(...jiraIssues(3));
   const source = await app.call(
     'connectors.create',
@@ -109,13 +108,11 @@ beforeAll(async () => {
   writeFileSync(join(local, 'suivi.csv'), CSV_BOM + csvLines([['Référence', 'Titre']]));
   await app.call('connectors.create', { projectId, kind: 'spreadsheet', label: 'Suivi local de Hervé', filePath: join(local, 'suivi.csv'), spreadsheet: config });
 
-  // Texte libre : lien `mailto:`, adresse sous une autre casse, nom d'un compte.
-  await app.call('items.create', { projectId, typeKey: 'action', title: 'Écrire à Paul', fields: { description: 'Voir [le contact](mailto:paul.roux@exemple.test?subject=Point) ; copie à ALICE@EXEMPLE.TEST ; Bernard relance.' } });
+  // Texte libre : lien `mailto:`, adresse sous une autre casse.
+  await app.call('items.create', { projectId, typeKey: 'action', title: 'Écrire à Paul', fields: { description: 'Voir [le contact](mailto:paul.roux@exemple.test?subject=Point) ; copie à ALICE@EXEMPLE.TEST ; à relancer.' } });
 
   DISPARAIT = [
     // noms
-    'Bernard',
-    sp.creator.name,
     'Camille Essai',
     PERSON,
     'Ana Prestataire',
@@ -148,9 +145,7 @@ beforeAll(async () => {
     'Suivi local de Hervé',
     // identifiant de connexion rangé en JSON, et dans le chemin de l'adresse
     'h.lemoine',
-    // identifiants de comptes et ligne du compte Microsoft 365
-    sp.bernardId,
-    sp.creator.id,
+    // ligne du compte Microsoft 365
     m365AccountId,
   ];
   LIMITES = ['Alice Martin', 'session-hlemoine'];
@@ -218,7 +213,7 @@ describe('balayage de l’export entier (R6)', () => {
     expect(listOf(anon.table('connector_m365_sends').rows[1]!.recipients)[1]).toBe(alice);
     expect((JSON.parse(String(anon.table('connector_mail_accounts').rows[0]!.imap)) as { username: string }).username).toBe(alice);
     const item = anon.doc.items.find((i) => i.title.startsWith('Écrire à'))!;
-    expect(item.fields.description).toMatch(new RegExp(`^Voir \\[le contact\\]\\(mailto:personne-\\d+@anonyme\\.invalid\\?subject=Point\\) ; copie à ${alice.replace(/\./g, '\\.')} ; Personne \\d+ relance\\.$`));
+    expect(item.fields.description).toMatch(new RegExp(`^Voir \\[le contact\\]\\(mailto:personne-\\d+@anonyme\\.invalid\\?subject=Point\\) ; copie à ${alice.replace(/\./g, '\\.')} ; à relancer\\.$`));
     // Les JSON rangés en texte se relisent toujours.
     for (const r of anon.table('connector_connections').rows) {
       expect(() => JSON.parse(String(r.config))).not.toThrow();

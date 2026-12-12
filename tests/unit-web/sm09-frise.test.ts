@@ -1,7 +1,7 @@
 /**
  * SM-09 — Frise des étapes et panneau d'étape (§16, §17), rendu réel par `react-dom/server` : la vue simple n'affiche ni
  * clé ni JSON (critère 4) ; annonce « Étape déplacée en position 3 sur 4 » ; lecture seule : aucun bouton d'édition ;
- * l'écriture du brouillon lit le droit puis appelle par `decisionFor`/`callFor` (D-121). Le parcours au clavier dans
+ * l'écriture du brouillon appelle par `callFor`, sans lire aucun droit (D-121 ; espace individuel, D-313). Le parcours au clavier dans
  * l'application assemblée : `tests/e2e/sm09-frise-etapes.spec.ts`.
  */
 import { createElement } from 'react';
@@ -87,44 +87,27 @@ describe('panneau : ce qui existe aujourd’hui', () => {
   });
 });
 
-describe('écriture du brouillon : droit lu puis appel (D-121)', () => {
-  const mockClient = (calls: string[], status: unknown, permissions?: unknown) => {
+describe('écriture du brouillon (D-121)', () => {
+  const mockClient = (calls: string[]) => {
     vi.resetModules();
     vi.doMock('../../src/renderer/api/client', () => ({
       call: vi.fn(async (m: string) => {
         calls.push(`call:${m}`);
-        if (m === 'access.status') return status;
-        if (m === 'access.myPermissions') return permissions;
         return null;
       }),
       callFor: vi.fn(async (account: unknown, m: string) => {
         calls.push(`callFor:${String(account)}:${m}`);
         return { definition: {}, checksum: 'c' };
       }),
-      accountOfStatus: (st: { team?: unknown; currentAccount?: { id?: unknown } | null }) => (st.team === true ? (typeof st.currentAccount?.id === 'string' ? st.currentAccount.id : null) : undefined),
       onAppEvent: () => () => undefined,
       toApiError: (e: unknown) => e,
     }));
   };
-  it('lit le droit avec decisionFor puis appelle par callFor, jamais par call directement', async () => {
+  it('mode individuel : aucune lecture des droits, appel par callFor sans compte, brouillon rendu', async () => {
     const calls: string[] = [];
-    mockClient(calls, { team: true, currentAccount: { id: 'a1' } }, { account: { id: 'a1', name: 'Compte', active: true }, capabilities: [{ method: 'methods.updateDraft', decision: 'granted' }] });
+    mockClient(calls);
     const { writeDraft } = await import('../../src/renderer/features/studio/DraftEditor');
     expect(await writeDraft({ key: 'user.m', version: '1.0.0', definition: def() })).not.toBeNull();
-    expect(calls).toEqual(['call:access.status', 'call:access.myPermissions', 'callFor:a1:methods.updateDraft']);
-  });
-  it('mode individuel : droit acquis sans lecture des permissions, appel épinglé par callFor', async () => {
-    const calls: string[] = [];
-    mockClient(calls, { team: false });
-    const { writeDraft } = await import('../../src/renderer/features/studio/DraftEditor');
-    await writeDraft({ key: 'user.m', version: '1.0.0', definition: def() });
-    expect(calls).toEqual(['call:access.status', 'callFor:undefined:methods.updateDraft']);
-  });
-  it('sans droit, rien n’est écrit', async () => {
-    const calls: string[] = [];
-    mockClient(calls, { team: true, currentAccount: { id: 'a1' } }, { account: { id: 'a1', name: 'Compte', active: true }, capabilities: [{ method: 'methods.updateDraft', decision: 'denied' }] });
-    const { writeDraft } = await import('../../src/renderer/features/studio/DraftEditor');
-    expect(await writeDraft({ key: 'user.m', version: '1.0.0', definition: def() })).toBeNull();
-    expect(calls.some((c) => c.includes('methods.updateDraft'))).toBe(false);
+    expect(calls).toEqual(['callFor:undefined:methods.updateDraft']);
   });
 });

@@ -37,10 +37,8 @@ const bridge = {
 (globalThis as unknown as { window: { projectOs: ProjectOsBridge } }).window = { projectOs: bridge };
 
 let newRun: () => Run;
-let resetExpectedAccount: () => void;
 beforeAll(async () => {
-  const client = (await import(RUNTIME.client)) as { call: unknown; resetExpectedAccount: () => void };
-  resetExpectedAccount = client.resetExpectedAccount;
+  const client = (await import(RUNTIME.client)) as { call: unknown };
   const f = (await import(RUNTIME.follow)) as { ReserveFollowRun: new (c: unknown) => Run };
   newRun = () => new f.ReserveFollowRun(client.call);
 });
@@ -258,7 +256,6 @@ describe.each(ONZE)('%s : %s → %s', (key, vAvant, vNouv) => {
 
   it('projet neuf : « Validé avec réserves », réserve et action créées par le déroulé, liées, provenance retrouvée', async () => {
     current = app;
-    resetExpectedAccount();
     // builtin.phases : la version courante est la 1.5.0 depuis l'audit du 2026-12-11 ; l'essai vise la 1.4.0 de ce lot.
     const p = await app.call('projects.create', { name: 'Projet neuf', methodKey: key, methodVersion: vNouv });
     expect(p.methodVersion).toBe(vNouv); // `builtin.phases` sans version : la plus récente, d'office
@@ -290,7 +287,6 @@ describe.each(ONZE)('%s : %s → %s', (key, vAvant, vNouv) => {
 
   it('projet en version précédente : non éligible, migré sans bloquant ni perte, puis le geste marche ; un autre resté en arrière ne change pas', async () => {
     current = app;
-    resetExpectedAccount();
     const ancien = await app.call('projects.create', { name: 'Projet ancien', methodKey: key, methodVersion: vAvant });
     const reste = await app.call('projects.create', { name: 'Projet resté', methodKey: key, methodVersion: vAvant });
     const avantDef = (await app.call('methods.get', { key, version: vAvant })).definition;

@@ -172,17 +172,6 @@ describe('EXT-F-3 — jalons à surveiller dans « Mon travail »', () => {
     expect(calls).not.toContain('portfolio.dependencies');
   });
 
-  it('accès limité : sans le droit de lire les dépendances, aucun appel ; dépassés gardés, menaces non vérifiées et dites', async () => {
-    setup({ team: true, account: { id: 'acc-bruno', name: 'Bruno' }, depsRight: false });
-    const w = await screen();
-    expect(calls).not.toContain('portfolio.dependencies');
-    expect(watchRows(w).map(({ l }) => l.ref)).toEqual(['J1']);
-    expect(w.projects[0]!.watchUnread).toBe('rights');
-    expect(w.projects[0]!.skipped).toEqual([]); // jamais une lecture du contenu sautée
-    expect(watchCoverage(w).dependencies).toEqual({ rights: 1, errors: 0 });
-    expect(mineCoverage(w).rights).toBe(true);
-  });
-
   it('panne : dépendances en échec, jours de travail en échec — le reste est rendu, l’écran le dit', async () => {
     setup({
       profile: 'Bruno',
