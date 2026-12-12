@@ -62,6 +62,11 @@ export class SqliteDb implements Db {
   private readonly cache = new Map<string, StatementSync>();
   private depth = 0;
   private spCounter = 0;
+  /**
+   * Transaction de premier niveau annulée par SQLite lui-même (disque plein, erreur d'E/S…) pendant qu'elle était tenue ouverte
+   * (`begin`) : toute écriture suivante est refusée jusqu'à `rollback`, au lieu de s'enregistrer seule hors du lot (D-314).
+   */
+  private broken = false;
   readonly path: string;
 
   constructor(path: string, options: { readOnly?: boolean } = {}) {
@@ -118,6 +123,7 @@ export class SqliteDb implements Db {
   }
 
   transaction<T>(fn: () => T): T {
+    if (this.depth > 0 && this.broken) throw new Error('La transaction en cours a été annulée par la base : rien de plus n’est écrit.');
     if (this.depth > 0) {
       // Savepoint unique par appel imbriqué (D-10) : `fn` qui lève annule ses seules écritures — le
       // point de sauvegarde est toujours relâché, et le `depth` rendu quoi qu'il arrive.
@@ -134,7 +140,8 @@ export class SqliteDb implements Db {
           this.db.exec(`ROLLBACK TO SAVEPOINT ${quoteIdent(name)}`);
           this.db.exec(`RELEASE SAVEPOINT ${quoteIdent(name)}`);
         } catch {
-          /* transaction extérieure déjà annulée par SQLite : rien à relâcher */
+          // Transaction extérieure déjà annulée par SQLite : rien à relâcher ; le lot tenu ouvert est marqué perdu.
+          this.broken = true;
         }
         throw e;
       } finally {
@@ -157,6 +164,7 @@ export class SqliteDb implements Db {
       throw e;
     } finally {
       this.depth = 0;
+      this.broken = false;
     }
   }
 
@@ -168,6 +176,10 @@ export class SqliteDb implements Db {
 
   commit(): void {
     if (this.depth !== 1) throw new Error(this.depth === 0 ? 'Aucun lot ouvert à valider.' : 'Une transaction imbriquée est encore ouverte : le lot ne peut pas être validé.');
+    if (this.broken) {
+      this.rollback();
+      throw new Error('La transaction a été annulée par la base en cours de route : rien n’a été enregistré.');
+    }
     try {
       this.db.exec('COMMIT');
     } catch (e) {
@@ -184,6 +196,7 @@ export class SqliteDb implements Db {
       /* transaction déjà annulée par SQLite (ou jamais ouverte) */
     } finally {
       this.depth = 0;
+      this.broken = false;
     }
   }
 

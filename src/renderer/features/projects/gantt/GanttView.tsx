@@ -164,7 +164,8 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
     const offset = first ? 1 : 0;
     const written = w.writes.slice(0, Math.max(0, r.steps.length - offset)).map((x) => ({ ref: x.ref, days: x.days }));
     let stopped: string | null = null;
-    if (r.failed && r.rolledBack) stopped = M.shiftRefused(refOf(r.failed.itemId), r.failed.why);
+    // Sans tâche du geste (lien ajouté ou changé), le lien est déjà écrit avant le lot : la phrase le dit.
+    if (r.failed && r.rolledBack) stopped = M.shiftRefused(refOf(r.failed.itemId), r.failed.why, first === null);
     else if (r.failed) {
       const failedAt = writes.findIndex((x) => x.item.id === r.failed!.itemId);
       const notWritten = writes.slice(failedAt).map((x) => refOf(x.item.id));

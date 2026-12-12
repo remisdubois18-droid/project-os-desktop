@@ -1062,6 +1062,8 @@ export class ScheduleRunner {
   /** Appelé par le minuteur : un passage si une sauvegarde est due ; jamais d'erreur ni de bruit quand rien n'est dû. */
   async tick(): Promise<'ran' | 'idle'> {
     if (!this.ctx.app.currentSession || this.ctx.app.currentSession.isClosed) return 'idle';
+    // Lot atomique ouvert (D-314) : la copie de la base (VACUUM INTO) ne peut pas se faire dans une transaction ; au passage suivant.
+    if (this.ctx.app.currentSession.inBatch) return 'idle';
     const ev = await this.evaluate();
     if (ev.status !== 'ready' || !ev.entry) return 'idle';
     if (!isDue(ev.entry, this.now()).due) return 'idle';
@@ -1116,6 +1118,9 @@ export class ScheduleRunner {
         password = null;
       }
       const fail = (failure: { kind: ScheduleFailureKind; message: string }) => {
+        // Geste de l'écran en cours (lot atomique, D-314) : l'échec n'est pas inscrit dans le lot (il serait annulé avec lui) ;
+        // le passage est retenté au suivant.
+        if (s.inBatch) throw new PosError('CONFLICT', 'Une opération en plusieurs étapes est en cours : la sauvegarde sera retentée.');
         const end = this.now().toISOString();
         let next: ScheduleEntry | null;
         try {
