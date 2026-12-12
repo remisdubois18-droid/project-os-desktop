@@ -256,7 +256,7 @@ describe('plan d’écriture des successeurs (vue)', () => {
 
   it('la vue écrit tout en un geste : annonce dans la zone aria-live et « Annuler » unique', () => {
     expect(viewSource).toContain('const w = successorWrites(shiftCtx(), { id: row.id, start: plan.start, end: plan.end });');
-    expect(viewSource).toContain('const r = await writeShift(gcall, writes, keep);');
+    expect(viewSource).toContain('const r = await writeShift(gcall, writes, keep, withBatch as unknown as Atomic<GanttCall>);');
     expect(viewSource).toContain("return { undo: { kind: 'shift', steps: r.steps }");
     expect(viewSource).toContain('aria-live="polite"');
   });

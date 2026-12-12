@@ -124,6 +124,8 @@ export class WorkspaceSession {
   /** Crochets après création d'un projet, fournis par les modules installés (P1a). */
   readonly projectCreateHooks: ProjectCreateHooks;
   private pending: ChangeNotice[] = [];
+  /** Lot atomique ouvert (DATA-01) : transaction de premier niveau tenue entre plusieurs appels. */
+  private batchOpen = false;
   private readonly listeners = new Set<(notices: ChangeNotice[]) => void>();
   private readonly services = new Map<string, unknown>();
   private closed = false;
@@ -284,7 +286,7 @@ export class WorkspaceSession {
    */
   outsideOperation<T>(fn: () => T): T {
     // Dans une transaction ouverte, les écritures appartiendraient quand même à la transaction de l'opération (LP31-3).
-    if (this.db.inTransaction) throw new Error('outsideOperation() ne peut pas être appelée dans une transaction ouverte.');
+    if (this.db.inTransaction && !this.batchOpen) throw new Error('outsideOperation() ne peut pas être appelée dans une transaction ouverte.');
     return runOutsideCall(fn);
   }
 
@@ -408,6 +410,54 @@ export class WorkspaceSession {
     return result;
   }
 
+  /**
+   * Lot atomique (audit du 2026-12-11, DATA-01) : ouvre une transaction de premier niveau qui reste ouverte entre
+   * plusieurs appels. Chaque `tx` faite ensuite est un SAVEPOINT de ce lot ; ses notifications attendent la validation
+   * du lot. `commitBatch` valide tout et notifie ; `abortBatch` annule tout, sans notifier. Processus arrêté avant la
+   * validation : rien n'est gardé (annulation par SQLite à la réouverture). Une seule transaction ouverte à la fois.
+   */
+  beginBatch(): void {
+    if (this.closed) throw new PosError('WORKSPACE_NOT_OPEN', 'Aucun espace de travail n’est ouvert.');
+    if (this.batchOpen || this.db.inTransaction) throw new PosError('CONFLICT', 'Une autre opération est en cours : réessayez dans un instant.');
+    this.db.begin();
+    this.pending = [];
+    this.batchOpen = true;
+  }
+
+  get inBatch(): boolean {
+    return this.batchOpen;
+  }
+
+  commitBatch(): void {
+    if (!this.batchOpen) throw new PosError('CONFLICT', 'Aucune opération en plusieurs étapes n’est ouverte.');
+    try {
+      this.db.commit();
+    } catch (e) {
+      this.batchOpen = false;
+      this.pending = [];
+      throw e;
+    }
+    this.batchOpen = false;
+    const notices = this.pending;
+    this.pending = [];
+    if (notices.length > 0) {
+      for (const listener of [...this.listeners]) {
+        try {
+          listener(notices);
+        } catch {
+          /* même règle qu'après une transaction : la validation est acquise */
+        }
+      }
+    }
+  }
+
+  abortBatch(): void {
+    if (!this.batchOpen) return;
+    this.batchOpen = false;
+    this.pending = [];
+    this.db.rollback();
+  }
+
   /** Nombre cumulé de lignes modifiées par la connexion (SQLite `total_changes()`). */
   private totalChanges(): number {
     return Number(this.db.get<{ n: number }>('SELECT total_changes() AS n')?.n ?? 0);
@@ -512,6 +562,7 @@ export class WorkspaceSession {
     this.closed = true;
     this.listeners.clear();
     try {
+      this.abortBatch();
       this.disposeServices();
       this.db.close();
     } finally {

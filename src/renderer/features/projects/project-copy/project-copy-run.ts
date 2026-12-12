@@ -12,9 +12,11 @@
  * (`checklist.addList`, `checklist.add`) ; (5) champs `reference` vers un élément copié plus bas (`items.get` puis `items.update`) ; (6) dépendances
  * internes (`links.create`, `depends_on`, type et décalage de GANTT-LIENS).
  *
- * **Non atomique, et dit** : un échec, un refus ou un arrêt laisse un projet partiel que la personne ouvre, complète ou supprime ; rien de plus n'est
- * créé après. Ne lève jamais : tout est dans le résultat.
+ * **En entier ou pas du tout** (audit du 2026-12-11, DATA-01, D-314) : l'écran passe `atomic` (lot de l'écran) ; un échec, un refus, un arrêt ou
+ * l'application fermée en cours de copie n'écrivent rien (`rolledBack`). Sans `atomic` (essais), un échec laisse un projet partiel, et le dit.
+ * Ne lève jamais : tout est dans le résultat.
  */
+import type { Atomic } from '../../../api/atomic';
 import type { BoardArchiveState } from '../../../../core/contracts/api/boards';
 import type { Checklist, ChecklistCounts } from '../../../../core/contracts/api/checklists';
 import type { LabelState } from '../../../../core/contracts/api/labels';
@@ -59,6 +61,8 @@ export interface ProjectCopyResult {
   /** Ce qui n'est pas copié par choix ou par règle (dit avant le clic et au bilan). */
   skipped: PlanSkipped;
   complete: boolean;
+  /** Copie faite dans un lot (D-314) et annulée en entier (échec, refus ou arrêt) : rien n'est écrit, `project` est `null`. */
+  rolledBack?: true;
 }
 
 export interface ProjectCopyTarget {
@@ -333,7 +337,7 @@ export interface PerformArgs {
 export type PerformOutcome = { refusal: string; result: null } | { refusal: null; result: ProjectCopyResult };
 
 /** Droits, source, refus, plan, puis suite d'appels. Ne lève jamais. Ce que fait l'écran, et ce que rejouent les essais. */
-export async function performProjectCopy(call: CopyCall, args: PerformArgs): Promise<PerformOutcome> {
+export async function performProjectCopy(call: CopyCall, args: PerformArgs, atomic?: Atomic<CopyCall>): Promise<PerformOutcome> {
   try {
     const rights = await readCopyRights(call, args.sourceId);
     if (!rights.create) return { refusal: SOURCE_NO_CREATE, result: null };
@@ -354,17 +358,34 @@ export async function performProjectCopy(call: CopyCall, args: PerformArgs): Pro
     if (refusal) return { refusal, result: null };
     const planned = planProjectCopy({ ...source.input, typeKeys: args.typeKeys, dates: args.dates });
     if (!planned.ok) return { refusal: planned.message, result: null };
-    const result = await runProjectCopy(
-      call,
+    const copy = (c: CopyCall) => runProjectCopy(
+      c,
       { name: args.name, methodKey: project.methodKey, methodVersion: project.methodVersion, types: method.definition.objectTypes },
       planned.plan,
       {
         ...(args.shouldStop ? { shouldStop: args.shouldStop } : {}),
         ...(args.onProgress ? { onProgress: args.onProgress } : {}),
-        afterCreate: (made) => deniedOnNewProject(call, rights, made.id),
+        afterCreate: (made) => deniedOnNewProject(c, rights, made.id),
       },
     );
-    return { refusal: null, result };
+    if (!atomic) return { refusal: null, result: await copy(call) };
+    // Lot (D-314) : une copie qui n'est pas complète est annulée en entier ; le résultat dit ce qui s'est passé, sans projet.
+    let partial: ProjectCopyResult | null = null;
+    try {
+      const result = await atomic(async (inBatch) => {
+        const r = await copy(inBatch);
+        if (!r.complete) {
+          partial = r;
+          throw new Error(r.failure?.message ?? 'Duplication arrêtée.');
+        }
+        return r;
+      });
+      return { refusal: null, result };
+    } catch (e) {
+      const r = partial as ProjectCopyResult | null;
+      if (!r) throw e;
+      return { refusal: null, result: { ...r, project: null, rolledBack: true, phasesDone: 0, labelsDone: 0, itemsDone: 0, refsDone: 0, linksDone: 0 } };
+    }
   } catch (e) {
     return { refusal: (e as { message?: string })?.message ?? 'La duplication n’a pas pu commencer.', result: null };
   }

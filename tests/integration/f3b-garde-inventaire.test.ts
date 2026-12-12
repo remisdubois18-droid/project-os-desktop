@@ -159,6 +159,8 @@ EXCEPTIONS['portfolio.archiveCriterion'] = 'critère de priorité du portefeuill
 MODULE_DIR.mailsend = 'src/backend/modules/mailsend';
 BY_SERVICE.mailsend = ['mailsend.setProjectPhrase'];
 EXCEPTIONS['mailsend.setWorkspacePhrase'] = 'phrase d’envoi du compte rendu de l’espace (réglage de l’espace), pas une ligne de projet';
+// Lot atomique de l'écran (DATA-01, D-314) : ouvre, valide ou annule une transaction ; chaque appel du lot passe par son propre garde.
+for (const m of ['batch.begin', 'batch.commit', 'batch.abort']) EXCEPTIONS[m] = 'lot atomique de l’écran : aucune ligne écrite par lui-même, chaque appel du lot est gardé';
 
 // BAO-21 (ajout seul, étape 3, D-274) : circuit de visa d'un document — chaque écriture passe par `assertWritable` dans le service
 // (`docreviews/service.ts`, `writable`, balayage statique).

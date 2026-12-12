@@ -11,7 +11,7 @@ import type { Item } from '../../../../core/contracts/entities';
 import type { MethodDefinition, ViewDef } from '../../../../core/contracts/method';
 import { findType } from '../../../../core/domain/method-model';
 import { Button, Modal } from '../../../components/ui';
-import { call, toApiError } from '../../../api/client';
+import { call, runAtomically, toApiError, withBatch, type Atomic } from '../../../api/client';
 import { runTemplateCard, type CopyCall } from './card-copy-run';
 import { KanbanFromTemplateDialog, type FromTemplateOutcome } from './KanbanFromTemplateDialog';
 import type { TemplatesState } from './use-templates-state';
@@ -180,17 +180,24 @@ export function KanbanTemplateLayer({ open, onClose, state, def, view, projectId
   if (!info) return null;
   const usable = (state.templates ?? []).filter((t) => t.archivedAt === null && t.usable && view.typeKeys.includes(t.typeKey));
   const create = async (t: BoardTemplateRecord, title: string): Promise<FromTemplateOutcome> => {
-    const r = await runTemplateCard(
+    // Lot (DATA-01, D-314) : la carte, ses étiquettes et ses cases vont ensemble ; un refus en cours n'écrit rien (un rangement manqué la laisse
+    // où arrivent les cartes nouvelles, et c'est dit).
+    const { result: r, rolledBack } = await runAtomically(
+      withBatch as unknown as Atomic<CopyCall>,
       call as unknown as CopyCall,
-      projectId,
-      { typeKey: t.typeKey, fields: t.fields, labelNames: t.labelNames, entries: t.entries },
-      title,
-      { viewKey: view.key, columnId: info.first ? null : open.columnKey },
-      { readLabels: state.rights.readLabels, attachLabels: state.rights.attachLabels, addEntries: state.rights.addEntries, placeCard: state.rights.place },
+      (c) => runTemplateCard(
+        c,
+        projectId,
+        { typeKey: t.typeKey, fields: t.fields, labelNames: t.labelNames, entries: t.entries },
+        title,
+        { viewKey: view.key, columnId: info.first ? null : open.columnKey },
+        { readLabels: state.rights.readLabels, attachLabels: state.rights.attachLabels, addEntries: state.rights.addEntries, placeCard: state.rights.place },
+      ),
+      (res) => !!res.item && res.failures.every((f) => f.stage === 'place'),
     );
     const sentences: string[] = [];
-    if (!r.item) {
-      sentences.push(fromTemplateFailed(r.failures[0]?.message ?? 'échec inattendu'));
+    if (!r.item || rolledBack) {
+      sentences.push(fromTemplateFailed((r.failures.find((f) => f.stage !== 'place') ?? r.failures[0])?.message ?? 'échec inattendu'));
       return { sentences, created: false };
     }
     sentences.push(fromTemplateDone(r.item.ref));

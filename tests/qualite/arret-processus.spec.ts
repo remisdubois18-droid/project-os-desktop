@@ -3,14 +3,12 @@
  * enfants contrôlés (Node seul, aucune application, aucun trousseau). A : enfant vivant, arrêté et attendu, sans
  * attendre le secours (MC57-Q-1) ; B : enfant déjà sorti, retour immédiat ; C : enfant qui ignore SIGTERM, arrêté par le
  * SIGKILL de secours (sous Windows, `kill()` termine le processus sans signal interceptable : seule la fin est
- * vérifiée) ; D : enfant déjà terminé par un signal, retour immédiat (MC57-Q-2). E : point de synchronisation qui ne
- * démarre pas : `startPoint` rejette et le processus n'existe plus (MC56-Q-1, MC57-Q-3).
+ * vérifiée) ; D : enfant déjà terminé par un signal, retour immédiat (MC57-Q-2). (Le cas E, point de synchronisation, est retiré avec
+ * le mode équipe, D-313.)
  */
 import { expect, test } from '@playwright/test';
 import { spawn, type ChildProcess } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { arreterProcessus, sandbox, startPoint } from './aides';
+import { arreterProcessus } from './aides';
 
 /** Enfants lancés par ce fichier : arrêtés de force à la fin de chaque essai, même en échec (aucun orphelin). */
 const lances: ChildProcess[] = [];
@@ -76,49 +74,4 @@ test('D : enfant déjà terminé par un signal : retour immédiat', async () => 
   const debut = Date.now();
   await arreterProcessus(proc);
   expect(Date.now() - debut).toBeLessThan(1_000);
-});
-
-/** Vrai si un processus de ce numéro existe encore (signal 0 : aucun effet). */
-function existe(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-test('E : point qui ne démarre pas : startPoint rejette après avoir arrêté son processus', async () => {
-  test.setTimeout(90_000);
-  const s = sandbox();
-  const dossier = join(s.root, 'point');
-  mkdirSync(dossier, { recursive: true });
-  const numero = join(s.root, 'numero-du-point');
-  // Module chargé par `--require` dans le seul processus `point.cjs` : il écrit son numéro puis bloque le fil
-  // principal avant `main`, donc jamais de `LISTENING` (méthode de la sonde du relecteur, MC57-Q-3 ; ni `src/` ni
-  // `aides.ts` modifiés).
-  const crochet = join(s.root, 'crochet.cjs');
-  writeFileSync(
-    crochet,
-    `if (/point\\.cjs$/.test(process.argv[1] || '')) {
-  require('node:fs').writeFileSync(${JSON.stringify(numero)}, String(process.pid));
-  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 120000);
-}
-`,
-  );
-  const avant = process.env.NODE_OPTIONS;
-  process.env.NODE_OPTIONS = `${avant ? `${avant} ` : ''}--require ${JSON.stringify(crochet)}`;
-  let pid = 0;
-  try {
-    await expect(startPoint(dossier, join(s.root, 'archive-absente.zip'))).rejects.toThrow('point non démarré');
-  } finally {
-    if (avant === undefined) delete process.env.NODE_OPTIONS;
-    else process.env.NODE_OPTIONS = avant;
-    pid = Number(readFileSync(numero, 'utf8'));
-  }
-  expect(pid).toBeGreaterThan(0);
-  const vivant = existe(pid);
-  // Nettoyage par numéro si la garde échoue (aucun orphelin).
-  if (vivant) process.kill(pid, 'SIGKILL');
-  expect(vivant).toBe(false);
 });

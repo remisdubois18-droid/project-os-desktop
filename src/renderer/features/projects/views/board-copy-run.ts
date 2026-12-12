@@ -68,6 +68,8 @@ export interface BoardCopyResult {
   intakeDone: boolean;
   /** Un tableau complet : rien ne manque. */
   complete: boolean;
+  /** Copie faite dans un lot (D-314) et annulée en entier : rien n'est écrit, `project` est `null`. */
+  rolledBack?: true;
 }
 
 export interface BoardCopyOptions {

@@ -24,6 +24,15 @@ export interface Db {
    * vide qui laisserait croire qu'une annulation partielle n'a pas eu lieu.
    */
   transaction<T>(fn: () => T): T;
+  /**
+   * Transaction de premier niveau tenue **ouverte entre plusieurs appels** (lot atomique, audit du 2026-12-11, DATA-01) :
+   * `begin` ouvre (refus si une transaction est déjà ouverte), chaque `transaction` faite ensuite devient un SAVEPOINT,
+   * `commit` valide le tout, `rollback` annule le tout. Un arrêt du processus avant `commit` laisse la base telle
+   * qu'avant `begin` (annulation par SQLite à la réouverture).
+   */
+  begin(): void;
+  commit(): void;
+  rollback(): void;
   readonly inTransaction: boolean;
   readonly path: string;
   close(): void;
@@ -146,6 +155,33 @@ export class SqliteDb implements Db {
         /* transaction déjà annulée par SQLite */
       }
       throw e;
+    } finally {
+      this.depth = 0;
+    }
+  }
+
+  begin(): void {
+    if (this.depth > 0) throw new Error('Une transaction est déjà ouverte : le lot ne peut pas commencer.');
+    this.db.exec('BEGIN IMMEDIATE');
+    this.depth = 1;
+  }
+
+  commit(): void {
+    if (this.depth !== 1) throw new Error(this.depth === 0 ? 'Aucun lot ouvert à valider.' : 'Une transaction imbriquée est encore ouverte : le lot ne peut pas être validé.');
+    try {
+      this.db.exec('COMMIT');
+    } catch (e) {
+      this.rollback();
+      throw e;
+    }
+    this.depth = 0;
+  }
+
+  rollback(): void {
+    try {
+      this.db.exec('ROLLBACK');
+    } catch {
+      /* transaction déjà annulée par SQLite (ou jamais ouverte) */
     } finally {
       this.depth = 0;
     }

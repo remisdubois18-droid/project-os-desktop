@@ -10,7 +10,7 @@ import type { MethodDefinition } from '../../../core/contracts/method';
 import { cutColumnName } from '../../../core/domain/board';
 import { planCaseToCard } from '../../../core/domain/checklist-cases';
 import { formatDateFr } from '../../../core/domain/dates';
-import { call } from '../../api/client';
+import { call, runAtomically, withBatch, type Atomic } from '../../api/client';
 import { Button, Modal } from '../../components/ui';
 import { planCopyPlacements, type CopyCall } from './views/card-copy-run';
 import { missingConvertRights, runCaseConvert, type ConvertResult, type ConvertRights } from './views/case-convert-run';
@@ -77,8 +77,10 @@ export function ChecklistCaseConvert({
   const go = async () => {
     setBusy(true);
     try {
-      const result = await runCaseConvert((m, p) => (call as unknown as CopyCall)(m, p), item, type, entry, where, rights);
-      onDone(result);
+      // Lot (DATA-01, D-314) : la carte et la case notée vont ensemble ; un refus en cours n'écrit rien.
+      const base: CopyCall = (m, p) => (call as unknown as CopyCall)(m, p);
+      const { result, rolledBack } = await runAtomically(withBatch as unknown as Atomic<CopyCall>, base, (c) => runCaseConvert(c, item, type, entry, where, rights), (r) => !!r.item && r.marked);
+      onDone(rolledBack ? { ...result, item: null, placed: false, marked: false } : result);
     } finally {
       setBusy(false);
     }

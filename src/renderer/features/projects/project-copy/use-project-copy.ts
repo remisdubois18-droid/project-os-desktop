@@ -1,12 +1,12 @@
 /**
  * État de la fenêtre « Dupliquer un projet… » (BAO-18, étape B) : la source choisie, lue **sans trace** (`callIfAllowed` : jamais un appel « pour voir »,
- * un refus serait inscrit au Journal d'un compte limité), puis la suite de `project-copy-run.ts` **épinglée au compte** du statut lu au clic (`callFor`,
- * D-116 : un changement de compte pendant la duplication refuse l'appel suivant sans rien écrire). Démonté avec la fenêtre (tout repart à zéro).
+ * un refus serait inscrit au Journal d'un compte limité), puis la suite de `project-copy-run.ts` dans un lot de l'écran (DATA-01, D-314) : la copie
+ * s'enregistre en entier ou pas du tout. Démonté avec la fenêtre (tout repart à zéro).
  */
 import { useRef, useState } from 'react';
 import type { ProjectDetail, ProjectSummary } from '../../../../core/contracts/entities';
 import { copyableTypes, isLentToHere, sourceRefusal, SOURCE_UNREAD, type DateChoice } from '../../../../core/domain/project-copy';
-import { call } from '../../../api/client';
+import { call, withBatch, type Atomic } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
 import { callIfAllowed } from '../../../components/permissions';
 import { performProjectCopy, type CopyCall, type ProjectCopyProgress, type ProjectCopyResult } from './project-copy-run';
@@ -76,7 +76,7 @@ export function useProjectCopyRun(): ProjectCopyRun {
       setPhase('running');
       try {
         const pinned: CopyCall = (method, params) => (call as (m: string, p?: unknown) => Promise<unknown>)(method, params);
-        const out = await performProjectCopy(pinned, { ...args, shouldStop: () => stopping.current, onProgress: setProgress });
+        const out = await performProjectCopy(pinned, { ...args, shouldStop: () => stopping.current, onProgress: setProgress }, withBatch as unknown as Atomic<CopyCall>);
         if (out.refusal !== null) {
           setRefusal(out.refusal);
           setPhase('form');

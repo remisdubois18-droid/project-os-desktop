@@ -24,7 +24,7 @@ import { workloadDaysResolver } from '../../../core/finance/workload';
 import { levelTasksOf, proposeLeveling, type LevelingResult } from '../../../core/leveling/leveling';
 import { LEVEL_NO_CALENDAR, LEVEL_NO_OVERLOAD, LEVEL_NOT_CONFIGURED, LEVEL_RULES } from '../../../core/leveling/messages';
 import { assigneeOf } from '../../../core/reminders/work';
-import { call } from '../../api/client';
+import { call, withBatch } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { loadCalendarsFor } from '../../api/workcal';
 import { callIfAllowed, decisionFor } from '../../components/permissions';
@@ -34,7 +34,7 @@ import { isCopy } from '../projects/copy-text';
 import * as G from '../projects/gantt/gantt-messages';
 import { buildGanttModel, isMilestoneType } from '../projects/gantt/gantt-model';
 import { accessChanged } from '../projects/gantt/gantt-shift';
-import { undoChange, writeShift, type GanttCall, type GanttUndo } from '../projects/gantt/gantt-write';
+import { undoChange, writeShift, type Atomic, type GanttCall, type GanttUndo } from '../projects/gantt/gantt-write';
 import { planRefresh } from '../projects/views/use-plan-days';
 import type { ProjectContext } from '../types';
 import { levelingAccess, levelMentionOf, type ItemsUpdatePermission, type LevelDaysRead } from './leveling-access';
@@ -152,9 +152,10 @@ export function LevelingTab({ ctx }: { ctx: ProjectContext }) {
     const w = levelingWrites(def, result.proposals, checked, currentItem, (item) => calendarOf(item) ?? team);
     if (!w.ok) return setMessage((m) => ({ ...m, text: w.why }));
     void run(async () => {
-      const r = await writeShift(gcall, w.writes, keep);
+      const r = await writeShift(gcall, w.writes, keep, withBatch as unknown as Atomic<GanttCall>);
       const undo: GanttUndo = { kind: 'shift', steps: r.steps };
       setResult(null);
+      if (r.failed && r.rolledBack) return G.shiftRefused(refOf(r.failed.itemId), r.failed.why);
       if (r.failed) {
         const at = w.writes.findIndex((x) => x.item.id === r.failed!.itemId);
         const text = G.shiftStopped(refOf(r.failed.itemId), r.failed.why, w.writes.slice(at).map((x) => x.ref));
