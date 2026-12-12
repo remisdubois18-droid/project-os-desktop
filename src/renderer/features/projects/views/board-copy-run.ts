@@ -20,8 +20,6 @@ import type { FieldValues, Item, Project } from '../../../../core/contracts/enti
 import type { ObjectTypeDef } from '../../../../core/contracts/method';
 import type { BoardCopyPlan, SourceInput } from '../../../../core/domain/board-copy';
 import type { CopyList } from '../../../../core/domain/card-copy';
-import { SOURCE_UNREAD } from '../../../../core/domain/project-copy';
-import { wholeProjectReadable } from '../../../../core/finance/earned-value';
 
 export type BoardCopyCall = (method: string, params: unknown) => Promise<unknown>;
 
@@ -241,14 +239,9 @@ export async function runBoardCopy(call: BoardCopyCall, target: BoardCopyTarget,
 /**
  * Lit ce qu'il faut du tableau d'origine (lectures seulement : le tableau d'origine n'est jamais modifié). L'appelant a établi que le compte
  * **lit tout le projet** (sinon l'entrée n'est pas offerte) ; les listes à cocher ne sont lues que pour les cartes qui en ont (`checklist.counts`).
- * EQUIPE-DROITS, relance 1 de 1b, décision (f) : la suite le vérifie elle-même avant toute lecture — aperçu des droits (`access.myPermissions`,
- * toujours permise, sans trace), prédicat unique `wholeProjectReadable` (`items.list` **et** `items.get` entiers). Un compte qui liste tout sans
- * tout lire ne copierait que les cartes qu'il lit : refus, avec la phrase de la copie d'un projet (`SOURCE_UNREAD`) ; rien n'est lu ni écrit.
  */
 export async function readBoardSource(call: BoardCopyCall, input: { projectId: string; viewKey: string; typeKeys: readonly string[]; types: readonly ObjectTypeDef[]; withCards: boolean }): Promise<SourceInput> {
   const { projectId, viewKey } = input;
-  const mine = (await call('access.myPermissions', { projectId })) as { account?: unknown; capabilities: readonly { method: string; decision: string }[] };
-  if (!wholeProjectReadable({ account: mine.account ?? null, capabilities: mine.capabilities })) throw new Error(SOURCE_UNREAD);
   const board = (await call('board.get', { projectId, viewKey })) as BoardState;
   const archive = (await call('board.getArchive', { projectId, viewKey })) as BoardArchiveState;
   const labels = (await call('label.get', { projectId })) as LabelState;

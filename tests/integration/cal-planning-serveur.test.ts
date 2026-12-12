@@ -137,8 +137,4 @@ describe('CAL-h : planning.workdays compte avec les calendriers lus par le serve
     await days({ from: '2026-08-10', to: '2026-08-14' });
     expect(dbDump()).toBe(before);
   });
-  it('la méthode est au catalogue (groupe « Objets », nature lecture, cible projet), jamais « toujours permise »', async () => {
-    const entry = (await app.call('access.catalog')).capabilities.find((e) => e.method === 'planning.workdays')!;
-    expect(entry).toMatchObject({ group: 'items', nature: 'read', status: 'precise' });
-  });
 });

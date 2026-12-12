@@ -291,8 +291,8 @@ describe('SM-22 (8) — retirer une question lue par une règle de la méthode :
   it('une question que rien ne lit : retirée, la définition suit', () => {
     const recu: MethodDefinition[] = [];
     const { retirer } = monte(DEF, (d) => recu.push(d));
-    retirer('objectif');
-    expect(recu.at(-1)!.projectFields.some((f) => f.key === 'objectif')).toBe(false);
+    retirer('objectifs');
+    expect(recu.at(-1)!.projectFields.some((f) => f.key === 'objectifs')).toBe(false);
     expect(recu.at(-1)!.projectFields).toHaveLength(DEF.projectFields.length - 1);
   });
   it('les règles de la méthode ont leur onglet (SM-29, Demande D2) : plus montées sous les champs du projet', () => {

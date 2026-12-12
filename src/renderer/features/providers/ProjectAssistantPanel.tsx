@@ -136,10 +136,8 @@ export function ProjectAssistantPanel({ ctx, connections }: { ctx: ProjectContex
   const projectId = ctx.project.id;
   const readiness = useQuery<Readiness>(
     async () => {
-      const status = await call('access.status', undefined);
-      // Lecture du projet entier : sans le droit, aucun appel (aucun refus inscrit) ; `null` = non lisible.
-      const detail = status.team ? await callIfAllowed('projects.get', { id: projectId }, projectId) : true;
-      return { team: status.team, accountId: status.currentAccount?.id ?? null, readable: detail !== null };
+      await Promise.resolve();
+      return { team: false, accountId: null, readable: true };
     },
     [projectId],
     (n) => n.some((x) => x.entityKind.startsWith('access_') || x.entityKind === 'workspace'),

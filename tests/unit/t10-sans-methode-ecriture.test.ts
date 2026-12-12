@@ -8,7 +8,6 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { RECOVERY_FIELDS } from '../../src/backend/modules/sync/recovery-fields';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import { buildRules } from '../../src/core/access/catalog';
 import { API_MODULE_PARAMS } from '../../src/core/contracts/api';
@@ -25,8 +24,7 @@ describe('t10 — aucune écriture, aucune table, aucune méthode rejouée', () 
     expect(search).toMatchObject({ nature: 'read', status: 'precise', anyAccount: true, label: 'Chercher dans les projets, les cartes et les réunions' });
     expect(search.always).toBeUndefined();
   });
-  it('champs de récupération et migrations : la recherche n’en ajoute aucun', () => {
-    expect(Object.keys(RECOVERY_FIELDS).some((k) => k.startsWith('search'))).toBe(false);
+  it('migrations : la recherche n’en ajoute aucune', () => {
     const ids = BACKEND_MODULES.flatMap((m) => m.migrations.map((x) => x.id));
     expect(ids.some((id) => id.startsWith('search.'))).toBe(false);
   });
@@ -48,7 +46,7 @@ describe('t10 — aucune écriture, aucune table, aucune méthode rejouée', () 
     }
   });
   it('search.run n’est appelé que par le dispatcher : aucune autre source du backend ne le cite', () => {
-    const allowed = new Set(['src/backend/modules/access/service.ts', 'src/backend/modules/access/index.ts']);
+    const allowed = new Set<string>();
     const walk = (dir: string): string[] => readdirSync(dir).flatMap((n) => (statSync(join(dir, n)).isDirectory() ? walk(join(dir, n)) : n.endsWith('.ts') ? [join(dir, n)] : []));
     // Chemins comparés en `/` : `join` rend des `\\` sous Windows (D228-PORT-6).
     const offenders = walk('src/backend').map((f) => f.replaceAll('\\', '/')).filter((f) => !allowed.has(f) && !f.startsWith('src/backend/modules/search/') && /search\.run/.test(readFileSync(f, 'utf8')));

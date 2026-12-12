@@ -208,20 +208,6 @@ describe('rendu depuis la version publiée', () => {
     expect(pdf.digest).toBe(native.digest);
   }, 180_000);
 
-  it('compte qui ne lit pas la réunion : refusé par l’API, aucun fichier rendu', async () => {
-    const { meetingId } = await meetingWithVersions();
-    const t = await minutesTemplate('docx');
-    const beta = (await app.call('projects.create', { name: 'Bêta', code: 'B', methodKey: NOTE_METHOD_KEY })).id;
-    await app.call('access.enableTeam', { confirm: true });
-    const lou = await app.call('access.createAccount', { name: 'Lou' });
-    const role = await app.call('access.createRole', { name: 'Lecteur', permissions: [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'workspace' } }] });
-    await app.call('access.assign', { accountId: lou.id, roleId: role.id, scope: { kind: 'project', projectId: beta } });
-    await app.call('access.selectAccount', { accountId: lou.id });
-    await expect(renderer().render(reader, { templateId: t.id, meetingId, version: 2, format: 'docx' })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    await expect(app.call('documents.previewTemplate', { versionId: t.versions[0]!.id, meetingId })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    await expect(app.call('documents.sources', { usage: 'minutes', meetingId })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-  });
-
   it('modèle DOCM : publication refusée et rendu refusé avant toute lecture de la réunion', async () => {
     const { meetingId } = await meetingWithVersions();
     const t = await app.call('documents.importTemplate', { sourcePath: join(CORPUS_DIR, 'texte', 'note.docm'), name: 'CR macros', metadata: 'keep', acceptActiveContent: true });

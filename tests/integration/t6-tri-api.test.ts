@@ -3,13 +3,13 @@
  * droits par rôle et comptes à écriture limitée, projet clos, archivé, copie reçue, colonne archivée, carte archivée ou supprimée jamais
  * déplacée, une ligne de Journal du tableau sans titre ni nombre, événements `reordered` des seules cartes dont le rang change, `rev` et
  * `updated_*` des cartes inchangés, portefeuille et historique d'un compte à lecture limitée. Aucun essai ne dépend du jour.
+ * (Les essais du mode équipe — comptes, rôles, droits, postes, point — ont été retirés avec le mode équipe, D-313.)
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import { PosError } from '../../src/core/contracts/errors';
 import { planRestore } from '../../src/core/domain/board-sort';
-import { columnCards, orderOf, setupSort, sortLikeTheScreen, VIEW, WS } from './t6-tri-montage';
+import { columnCards, orderOf, setupSort, sortLikeTheScreen, VIEW } from './t6-tri-montage';
 import type { TestEnv } from '../helpers/backend';
 
 let env: TestEnv | undefined;
@@ -137,89 +137,5 @@ describe('T6b : trier une colonne', () => {
     const ranks = JSON.stringify((await app.call('items.list', { projectId: one.project.id })).map((i) => i.rank));
     await rejected(call(one.project.id, one.a.id), 'FORBIDDEN');
     expect(JSON.stringify((await app.call('items.list', { projectId: one.project.id })).map((i) => i.rank))).toBe(ranks);
-  });
-});
-
-describe('T6b : droits (UC-37)', () => {
-  async function team() {
-    const x = await make();
-    const { app } = x;
-    const status = await app.call('access.enableTeam', { confirm: true });
-    const scoped = async (name: string, permissions: AccessPermission[]) => {
-      const acc = await app.call('access.createAccount', { name });
-      const role = await app.call('access.createRole', { name: `Rôle ${name}`, permissions });
-      await app.call('access.assign', { accountId: acc.id, roleId: role.id, scope: WS });
-      return acc.id;
-    };
-    return { ...x, scoped, owner: status.currentAccount! };
-  }
-  const send = (app: BackendApp, projectId: string, columnId: string, cards: { id: string }[]) =>
-    app.call('board.sortColumn', { projectId, viewKey: VIEW, columnId, criterion: 'title', cards: cards.map((c, i) => ({ itemId: c.id, rank: `W${i}` })) });
-
-  it('compte à écriture limitée à un type, puis à un objet, liste mêlée de cartes permises et interdites : rien n’est écrit', async () => {
-    const { app, one, charlie, alice, bob, scoped, owner } = await team();
-    const reads: AccessPermission[] = [{ grant: { kind: 'nature', nature: 'read' }, scope: WS }];
-    const byType = await scoped('Écrit un type', [...reads, { grant: { kind: 'nature', nature: 'write' }, scope: { kind: 'type', typeKey: 'inexistant' } }]);
-    const byObject = await scoped('Écrit un objet', [...reads, { grant: { kind: 'nature', nature: 'write' }, scope: { kind: 'object', objectId: alice.id } }]);
-    const before = await revs(app, [charlie.id, alice.id, bob.id]);
-    const ranks = async () => (await app.call('items.list', { projectId: one.project.id })).map((i) => [i.id, i.rank]);
-    const rankBefore = JSON.stringify(await ranks());
-    for (const id of [byType, byObject]) {
-      await app.call('access.selectAccount', { accountId: id });
-      await rejected(send(app, one.project.id, one.a.id, [alice, bob, charlie]), 'FORBIDDEN');
-    }
-    await app.call('access.selectAccount', { accountId: owner.id });
-    expect(JSON.stringify(await ranks())).toBe(rankBefore);
-    expect(await revs(app, [charlie.id, alice.id, bob.id])).toEqual(before);
-    expect(await events(app, one.project.id, /^board\.columnSorted$/)).toHaveLength(0);
-  });
-  it('droit de trier le projet mais d’écrire une seule carte : la liste mêlée est refusée en entier par le service (phrase dite), rien n’est écrit', async () => {
-    const { app, one, charlie, alice, bob, scoped, owner } = await team();
-    const partial = await scoped('Trie mais écrit une carte', [
-      { grant: { kind: 'nature', nature: 'read' }, scope: WS },
-      { grant: { kind: 'capability', method: 'board.sortColumn' }, scope: WS },
-      { grant: { kind: 'capability', method: 'items.reorder' }, scope: { kind: 'object', objectId: alice.id } },
-    ]);
-    const ranks = async () => JSON.stringify((await app.call('items.list', { projectId: one.project.id })).map((i) => [i.id, i.rank]));
-    const before = await ranks();
-    await app.call('access.selectAccount', { accountId: partial });
-    const err = await rejected(send(app, one.project.id, one.a.id, [alice, bob, charlie]), 'FORBIDDEN');
-    expect(err.message).toBe('Vous ne pouvez pas modifier toutes les cartes de la colonne : rien n’a été trié.');
-    expect(err.message).not.toMatch(/Alice|Bob|Charlie/);
-    // Une liste d'une seule carte qu'il peut écrire passe (le droit est bien décidé carte par carte).
-    await app.call('access.selectAccount', { accountId: owner.id });
-    expect(await ranks()).toBe(before);
-    expect(await events(app, one.project.id, /^board\.columnSorted$/)).toHaveLength(0);
-  });
-  it('compte à lecture limitée : board.get refusé, et board.sortColumn appelé directement est refusé en entier, sans titre ni nombre, rien d’écrit', async () => {
-    const { app, one, charlie, alice, bob, scoped, owner } = await team();
-    const limited = await scoped('Lecture limitée', [{ grant: { kind: 'capability', method: 'items.get' }, scope: { kind: 'object', objectId: alice.id } }]);
-    await app.call('access.selectAccount', { accountId: limited });
-    await rejected(app.call('board.get', { projectId: one.project.id, viewKey: VIEW }), 'FORBIDDEN');
-    const err = await rejected(send(app, one.project.id, one.a.id, [alice, bob, charlie]), 'FORBIDDEN');
-    expect(err.message).not.toMatch(/Alice|Bob|Charlie|À faire/);
-    const caps = (await app.call('access.myPermissions', { projectId: one.project.id })).capabilities;
-    expect(['granted', 'always']).not.toContain(caps.find((c) => c.method === 'board.sortColumn')?.decision);
-    await app.call('access.selectAccount', { accountId: owner.id });
-    expect(await events(app, one.project.id, /^board\.columnSorted$/)).toHaveLength(0);
-  });
-  it('un compte qui ne lit pas le tableau n’apprend rien d’un tri : ni nom de colonne, ni titre, ni nombre dans l’historique ou le portefeuille', async () => {
-    const { app, one, scoped, owner } = await team();
-    await sortLikeTheScreen(app, one.project.id, one.a.id, 'title');
-    const limited = await scoped('Sans lecture', [{ grant: { kind: 'capability', method: 'projects.list' }, scope: WS }]);
-    await app.call('access.selectAccount', { accountId: limited });
-    let seen = '';
-    try {
-      seen += JSON.stringify(await app.call('history.list', { projectId: one.project.id, limit: 300 }));
-    } catch (e) {
-      expect(e).toBeInstanceOf(PosError);
-    }
-    try {
-      seen += JSON.stringify(await app.call('portfolio.overview', { today: '2026-10-29' }));
-    } catch (e) {
-      expect(e).toBeInstanceOf(PosError);
-    }
-    expect(seen).not.toMatch(/triée|columnSorted|Alice|Bob|Charlie|À faire/);
-    await app.call('access.selectAccount', { accountId: owner.id });
   });
 });

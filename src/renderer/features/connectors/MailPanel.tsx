@@ -20,13 +20,12 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { MailAccount, MailListing, ConnectorRemoteTest } from '../../../core/contracts/api/connectors';
 import { mailNeedsSecret } from '../../../core/connectors/send-choice';
-import { accountOfStatus, call, onAppEvent, toApiError, type AccountPin, type ApiError } from '../../api/client';
+import { call, onAppEvent, toApiError, type AccountPin, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { afterInput, afterNotices, askPreview, attemptSend, consentOf, inputKeyOf, NOTHING, previewOf, withConsent, type SendInput, type SendState } from '../../components/send-by-mail/consent';
 import { ExactPreview, sentNotice } from '../../components/send-by-mail/ExactPreview';
 import '../../components/send-by-mail/send-by-mail.css';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, formatDateTime } from '../../components/ui';
-import { TeamNotice } from './TeamNotice';
 
 type Security = 'tls' | 'starttls' | 'none';
 
@@ -199,8 +198,7 @@ function AccountCard({ a, onChanged }: { a: MailAccount; onChanged: () => void }
   const requestPreview = () =>
     run(async () => {
       setState(NOTHING);
-      // Compte du poste à cet instant (lecture sans trace) : l'aperçu puis l'envoi lui sont épinglés.
-      const account = accountOfStatus(await call('access.status'));
+      const account: AccountPin = undefined;
       const asked = currentWhat.current;
       const next = await askPreview(account, inputKeyOf(account, asked), asked);
       setPin(account);
@@ -371,7 +369,6 @@ export function MailPanel() {
         <h2 id={`${uid}-title`}>Messagerie</h2>
         <Button onClick={() => setCreating(true)}>Nouveau compte de messagerie</Button>
       </header>
-      <TeamNotice genre="mail" place="mail" />
       <p className="muted small">
         IMAP en lecture seule et SMTP (testés sur serveur simulé ; compatibilité avec votre serveur à vérifier par le test). Un message devient une proposition à
         valider ; chaque envoi est montré puis confirmé. Aucun texte de message n’est conservé, hors d’une proposition.

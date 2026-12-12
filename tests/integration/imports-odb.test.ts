@@ -268,21 +268,6 @@ describe.skipIf(!realOdbTests)('ODB through the guarded import API', () => {
     expect(await app.call('items.list', { projectId })).toEqual([]);
     expect(await app.call('imports.list', { projectId })).toEqual([]);
   }, 60_000);
-  it('an account change during the real reader invalidates preview and an unauthorized account cannot probe', async () => {
-    const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
-    const noRights = await app.call('access.createAccount', { name: 'Sans accès ODB' });
-    const real = readerForTest();
-    let release!: () => void, enter!: () => void;
-    const gate = new Promise<void>((r) => { release = r; }), entered = new Promise<void>((r) => { enter = r; });
-    vi.mocked(odbReader.readOdb).mockImplementationOnce(async (...args) => { const result = await real.read(...args); enter(); await gate; return result; });
-    const pending = app.call('imports.preview', params());
-    await entered;
-    await app.call('access.selectAccount', { accountId: noRights.id }); release();
-    await expect(pending).rejects.toMatchObject({ code: 'CONFLICT' });
-    await expect(app.call('imports.odbStatus', {})).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    await app.call('access.selectAccount', { accountId: owner.id });
-    expect(await app.call('items.list', { projectId })).toEqual([]);
-  }, 60_000);
   it('changed source between preview and execute is rejected without a partial batch', async () => {
     const sourcePath = join(env.root, 'mutable.odb');
     writeFileSync(sourcePath, readFileSync('resources/odb/probes/hsqldb.odb'));

@@ -1,15 +1,13 @@
 /**
- * Personnes proposées dans les champs « personne » (tranche PIL-P, décision REV-PI-3 : liste des comptes de l'équipe + saisie
- * libre). En équipe : comptes actifs lus par `access.status.selectableAccounts` (capacité `always`, aucune trace) ; en mode
- * individuel : le nom du profil. La valeur enregistrée reste le nom (champ `person` en texte, `core/contracts/method.ts`) :
- * choisir dans la liste garantit le nom exact du compte, une saisie libre reste permise (prestataire sans compte).
+ * Personnes proposées dans les champs « personne » (tranche PIL-P) : le nom du profil, complété par la liste des personnes
+ * (`withPeopleList`) ; une saisie libre reste permise. La V1 est individuelle (D-313) : aucun compte d'équipe. La valeur
+ * enregistrée reste le nom (champ `person` en texte, `core/contracts/method.ts`).
  *
  * Le contexte est posé par le cadre de l'espace (`WorkspaceLayout`) autour des écrans des projets, de « Mon travail » et des
  * réunions seulement ; le Studio ne le reçoit pas : aucun nom de compte réel n'entre dans une définition de méthode
  * (D-PIL-13). Sans contexte, un champ « personne » reste une simple saisie de texte.
  */
 import { createContext, createElement, useContext, useEffect, useSyncExternalStore, type ComponentType, type ReactNode } from 'react';
-import type { AccessStatus } from '../../core/contracts/api/access';
 import type { PeopleState } from '../../core/contracts/api/people';
 import { sameName } from '../../core/domain/workcal-resolve';
 import { closeNames } from '../../core/people';
@@ -31,22 +29,10 @@ export function usePeople(): readonly PersonChoice[] | null {
   return useContext(PeopleContext);
 }
 
-/**
- * Liste proposée : comptes actifs de l'équipe, triés par nom, ou le nom du profil hors équipe. `null` tant que l'état des
- * comptes n'est pas lu (rien n'est proposé plutôt qu'une liste fausse).
- */
-export function peopleFrom(
-  access: Pick<AccessStatus, 'team' | 'selectableAccounts'> | null | undefined,
-  profileName: string | null | undefined,
-): readonly PersonChoice[] | null {
-  if (!access) return null;
-  if (access.team) {
-    return access.selectableAccounts
-      .filter((a) => a.name.trim() !== '')
-      .map((a) => ({ name: a.name, accountId: a.id }))
-      .sort((a, b) => a.name.localeCompare(b.name, 'fr'));
-  }
-  const name = profileName?.trim();
+/** Liste proposée : le nom du profil ; `null` tant que le profil n'est pas lu (rien n'est proposé plutôt qu'une liste fausse). */
+export function peopleFrom(profile: { name: string | null | undefined } | null | undefined): readonly PersonChoice[] | null {
+  if (!profile) return null;
+  const name = profile.name?.trim();
   return name ? [{ name, accountId: null }] : [];
 }
 

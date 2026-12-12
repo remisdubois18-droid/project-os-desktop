@@ -111,7 +111,7 @@ describe('F3C — un message neutre pour une personne non reconnue', () => {
     }
   });
 
-  it('dossier qui ne répond pas ou absent : rien, aucune erreur ; espace d’équipe : refus comme F3B', async () => {
+  it('dossier qui ne répond pas ou absent : rien, aucune erreur', async () => {
     const kit4 = await signKit();
     try {
       await call(kit4.paul.app, 'projectfile.deposit', { projectId: kit4.seed.projectId, plain: true });
@@ -119,8 +119,6 @@ describe('F3C — un message neutre pour une personne non reconnue', () => {
       renameSync(kit4.shared, join(kit4.env.root, 'partage-parti')); // le dossier ne répond plus
       const r = await out(kit4.marie);
       expect(r.unknownFile).toBeUndefined();
-      await call(kit4.marie.app, 'access.enableTeam', { confirm: true });
-      await expect(out(kit4.marie)).rejects.toMatchObject({ details: { reason: 'team_space' } });
     } finally {
       kit4.env.cleanup();
     }

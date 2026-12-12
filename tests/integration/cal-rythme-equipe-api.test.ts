@@ -4,8 +4,6 @@
  * son sens (rythme de base, liste inchangée) ; refus pour un autre compte ; Journal avec les dates ; retrait gardé « retiré » et rétabli ;
  * deux postes et rejeu (la date reçue est prise telle quelle) ; poste sans `workcal.0003`. Dates écrites en dur ; aucune horloge lue.
  */
-import type { Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -14,13 +12,9 @@ import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import { workcalMigrations } from '../../src/backend/modules/workcal/migrations';
 import { workcalModule } from '../../src/backend/modules/workcal';
 import { readCalendarOf } from '../../src/backend/modules/workcal/read';
-import { differingTables, replicatedFingerprints } from '../../src/backend/modules/sync/concordance';
-import { openPointWorkspace, PointAuthority } from '../../src/backend/sync-server/authority';
-import { createSyncServer } from '../../src/backend/sync-server/server';
 import { countWorkdays, isWorkday } from '../../src/core/domain/workdays';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
-const BOOT = 'jeton-d-amorcage-du-point-0123456789-abcdef';
 const rh = (days: number[]) => ({ weeks: [days.map((day) => ({ day, part: 'day' as const }))], anchor: null });
 const MON_FRI = rh([1, 2, 3, 4, 5]);
 const MON_THU = rh([1, 2, 3, 4]);
@@ -28,16 +22,7 @@ const MON_WED = rh([1, 2, 3]);
 const base = { rhythm: MON_FRI, closed: [], worked: [], alsaceMoselle: false, holidaysOff: [] };
 
 let env: TestEnv | undefined;
-let server: Server | null = null;
-let authority: PointAuthority | null = null;
-afterEach(async () => {
-  if (server) {
-    server.closeAllConnections?.();
-    await new Promise<void>((r) => server!.close(() => r()));
-  }
-  server = null;
-  authority?.close();
-  authority = null;
+afterEach(() => {
   env?.cleanup();
   env = undefined;
 });
@@ -151,24 +136,6 @@ describe('CAL-k : retrait gardé et rétabli (D-64), changement, refus', () => {
 });
 
 describe('CAL-k : droit (Q8) et Journal avec les dates', () => {
-  it('un autre compte que l’administrateur est refusé et rien n’est écrit ; tout compte lit', async () => {
-    env = testEnv();
-    const a = env.makeApp();
-    await a.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'Équipe' });
-    const p = await a.call('projects.create', { name: 'Travaux', methodKey: 'builtin.simple' });
-    const admin = (await a.call('access.enableTeam', { confirm: true, accountName: 'Marc' })).currentAccount!;
-    const paul = await a.call('access.createAccount', { name: 'Paul' });
-    const role = await a.call('access.createRole', { name: 'Un projet', permissions: [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'project', projectId: p.id } }] });
-    await a.call('access.assign', { accountId: paul.id, roleId: role.id, scope: { kind: 'project', projectId: p.id } });
-    await a.call('workcal.setTeam', { ...base, rhythms: [{ from: '2031-09-08', rhythm: MON_THU }] });
-    await a.call('access.selectAccount', { accountId: paul.id });
-    await expect(a.call('workcal.setTeam', { ...base, rhythms: [] })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    await expect(a.call('workcal.setTeam', { ...base, rhythm: MON_WED })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    expect((await a.call('workcal.get')).team.rhythms).toEqual([{ from: '2031-09-08', rhythm: MON_THU }]);
-    expect(rhythmRows(a).map((r) => r.removed_at)).toEqual([null]);
-    await a.call('access.selectAccount', { accountId: admin.id });
-    expect((await a.call('workcal.get')).team.rhythms).toHaveLength(1);
-  });
   it('Journal : une ligne avec la date du rythme, sans projet ; une ressaisie identique n’écrit ni ne journalise rien', async () => {
     const a = await solo();
     await a.call('workcal.setTeam', { ...base, rhythms: [{ from: '2031-09-08', rhythm: MON_THU }] });
@@ -203,80 +170,4 @@ describe('CAL-k : stockage et migration', () => {
       db.close();
     }
   });
-});
-
-describe('CAL-k : deux postes et rejeu', () => {
-  const clock = { at: Date.now() - 3_600_000 };
-  const app = (name: string, modules?: typeof BACKEND_MODULES): BackendApp =>
-    env!.makeApp({ settingsDir: join(env!.root, `reglages-${name}`), defaultWorkspacesDir: join(env!.root, 'espaces'), defaultUserName: name, clock: () => new Date(clock.at), ...(modules ? { modules } : {}) });
-  const fp = (x: BackendApp) => replicatedFingerprints(x.requireSession().db, x.modules);
-
-  async function chain(pointModules?: typeof BACKEND_MODULES, authorModules?: typeof BACKEND_MODULES) {
-    env = testEnv();
-    clock.at = Date.now() - 3_600_000;
-    const a = app('Camille', authorModules);
-    const dir = join(env.root, 'espaces', 'A');
-    await a.call('workspace.create', { directory: dir, name: 'Équipe' });
-    const camille = (await a.call('access.enableTeam', { confirm: true, accountName: 'Camille' })).currentAccount!;
-    const lou = await a.call('access.createAccount', { name: 'Lou' });
-    const admin = await a.call('access.createRole', { name: 'Administration', permissions: [{ grant: { kind: 'all' }, scope: { kind: 'workspace' } }] });
-    await a.call('access.assign', { accountId: lou.id, roleId: admin.id, scope: { kind: 'workspace' } });
-    const archive = join(env.root, 'etat-initial.zip');
-    await a.call('backup.create', { destination: archive });
-    const p = app('Point', pointModules);
-    const pointDir = join(env.root, 'point');
-    await openPointWorkspace(p, pointDir, archive);
-    authority = new PointAuthority(p, pointDir);
-    server = createSyncServer({ token: BOOT, host: '127.0.0.1', authority });
-    server.keepAliveTimeout = 120_000;
-    await new Promise<void>((r) => server!.listen(0, '127.0.0.1', () => r()));
-    const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-    await a.call('sync.configure', { url, profile: 'poste' });
-    await a.call('sync.setToken', { token: (await a.call('sync.issueAccountToken', { accountId: camille.id, bootstrapToken: BOOT })).token });
-    await a.call('sync.register');
-    return { a, p, camille, lou, url, dir };
-  }
-
-  it('la date posée sur A arrive telle quelle sur B et au point (la date envoyée est prise telle quelle, jamais recalculée) ; trois espaces identiques ; le retrait voyage', async () => {
-    const s = await chain();
-    const token = (await s.a.call('sync.issueAccountToken', { accountId: s.lou.id, bootstrapToken: BOOT })).token;
-    const b = app('B');
-    await b.call('sync.join', { url: s.url, profile: 'poste', token, directory: join(env!.root, 'espaces', 'B') });
-    await b.call('access.selectAccount', { accountId: s.lou.id });
-    await s.a.call('workcal.setTeam', { ...base, rhythms: [{ from: '2031-09-08', rhythm: MON_THU }] });
-    expect(await s.a.call('sync.syncNow')).toMatchObject({ ok: true });
-    expect(await b.call('sync.syncNow')).toMatchObject({ ok: true, receivedFailed: 0 });
-    clock.at += 1000;
-    for (const x of [s.a, b]) expect(differingTables(fp(x), fp(s.p))).toEqual([]);
-    for (const x of [s.a, b, s.p]) expect(rhythmRows(x).map((r) => [r.from_day, r.removed_at])).toEqual([['2031-09-08', null]]);
-    expect((await b.call('workcal.get')).team.rhythms).toEqual([{ from: '2031-09-08', rhythm: MON_THU }]);
-    expect(count(b, '2031-09-01', '2031-09-14')).toBe(9);
-    await b.call('workcal.setTeam', { ...base, rhythms: [] });
-    expect(await b.call('sync.syncNow')).toMatchObject({ ok: true });
-    expect(await s.a.call('sync.syncNow')).toMatchObject({ ok: true, receivedFailed: 0 });
-    expect(rhythmRows(s.a).map((r) => r.removed_at !== null)).toEqual([true]);
-    expect((await s.a.call('workcal.get')).withdrawn.map((w) => w.kind)).toEqual(['rhythm']);
-  }, 300_000);
-
-  it('point sans `workcal.0003` : le rythme daté n’est pas enregistré au point, rien n’est perdu chez l’auteur mis à jour, la table n’existe pas au point', async () => {
-    const old = BACKEND_MODULES.map((m) => (m.id === 'workcal' ? { ...m, migrations: workcalMigrations.slice(0, 2) } : m));
-    const s = await chain(old, old);
-    // Poste d'origine mis à jour (il applique `workcal.0003_team_rhythms`), le point reste d'une version sans cette migration.
-    s.a.dispose();
-    const a = app('Camille-maj');
-    await a.call('workspace.open', { directory: s.dir });
-    await a.call('access.selectAccount', { accountId: s.camille.id });
-    const token = (await a.call('sync.issueAccountToken', { accountId: s.camille.id, bootstrapToken: BOOT })).token;
-    expect(a.requireSession().db.get<{ id: string }>(`SELECT id FROM _migrations WHERE id = 'workcal.0003_team_rhythms'`)).toBeDefined();
-    expect(s.p.requireSession().db.get<{ id: string }>(`SELECT id FROM _migrations WHERE id = 'workcal.0003_team_rhythms'`)).toBeUndefined();
-    await a.call('sync.setToken', { token });
-    await a.call('sync.register');
-    await a.call('workcal.setTeam', { ...base, rhythms: [{ from: '2031-09-08', rhythm: MON_THU }] });
-    const r = await a.call('sync.syncNow');
-    // Le point (ici : le code d'aujourd'hui sur un schéma d'avant 0003) n'enregistre rien et le dit ; l'opération reste chez l'auteur, nouvel essai possible.
-    expect(r).toMatchObject({ ok: false, sent: 0, received: 0 });
-    expect(r.message).toContain('rien n’est enregistré');
-    expect(rhythmRows(a).map((x) => x.from_day)).toEqual(['2031-09-08']);
-    expect(s.p.requireSession().db.get<{ n: number }>("SELECT COUNT(*) AS n FROM sqlite_master WHERE name = 'workcal_team_rhythms'")!.n).toBe(0);
-  }, 300_000);
 });

@@ -1,11 +1,8 @@
 /**
  * RESTES-D281, point 4 (BAO-9-D5 ; UC-39) — le panneau Microsoft 365 d'une réunion (`MicrosoftMeetingPanel`) lit `connectors.m365Accounts`
- * et `connectors.m365Sends` (domaine `import:view`) : un compte qui n'a pas ce droit ne doit voir aucun refus inscrit au Journal à
- * l'ouverture du panneau (toute lecture facultative d'un écran passe par `callIfAllowed`). Vrai backend (base temporaire), faux serveur
- * Microsoft 365 local (aucun compte réel). Le panneau est rendu pour de vrai ; `useQuery` est remplacé par un enregistreur qui rend les
- * lectures **du panneau** (ses fermetures), exécutées ensuite contre le backend : rendu statique, pas de DOM.
- * Témoin positif : un Responsable de projet avec son propre compte Microsoft 365 voit le panneau et ses envois.
- * Limite : une décision « partielle » vaut abstention (`permissions.ts` l. 7-10) ; ce panneau ne s'affiche alors pas.
+ * et `connectors.m365Sends` : son ouverture n'inscrit aucun refus au Journal. Espace individuel (D-313). Vrai backend (base temporaire),
+ * faux serveur Microsoft 365 local (aucun compte réel). Le panneau est rendu pour de vrai ; `useQuery` est remplacé par un enregistreur qui
+ * rend les lectures **du panneau** (ses fermetures), exécutées ensuite contre le backend : rendu statique, pas de DOM.
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -48,7 +45,6 @@ const { loadMeetingSends } = await import('../../src/renderer/components/send-by
 let sim: Sim;
 let env: TestEnv;
 let projectId: string;
-let accountIds: { admin: string; lecteur: string; responsable: string };
 const denials = () => app.requireSession().db.get<{ n: number }>("SELECT count(*) AS n FROM events WHERE action = 'access.denied'")!.n;
 
 beforeAll(async () => {
@@ -62,14 +58,6 @@ beforeEach(async () => {
   app = env.makeApp({ secrets: new MemorySecretStore() });
   await app.call('workspace.create', { directory: `${env.workspacesDir}/ws`, name: 'Espace' });
   projectId = (await app.call('projects.create', { name: 'Projet A', methodKey: 'builtin.simple' })).id;
-  const admin = (await app.call('access.enableTeam', { confirm: true })).currentAccount!.id;
-  const lecteur = (await app.call('access.createAccount', { name: 'Lecteur' })).id;
-  const roleLecteur = await app.call('access.createRole', { name: 'Lecture du projet sans import', permissions: ['projects.get', 'items.list', 'meetings.list'].map((method) => ({ grant: { kind: 'capability' as const, method }, scope: { kind: 'project' as const, projectId } })) });
-  await app.call('access.assign', { accountId: lecteur, roleId: roleLecteur.id, scope: { kind: 'project', projectId } });
-  const responsable = (await app.call('access.createAccount', { name: 'Responsable' })).id;
-  const roleResp = await app.call('access.createRole', { name: 'Responsable du projet', fromPreset: 'responsable-projet' });
-  await app.call('access.assign', { accountId: responsable, roleId: roleResp.id, scope: { kind: 'project', projectId } });
-  accountIds = { admin, lecteur, responsable };
 });
 afterEach(() => env.cleanup());
 
@@ -90,18 +78,7 @@ async function openPanel(): Promise<{ markup: string; reads: unknown[]; refusals
 }
 
 describe('panneau Microsoft 365 de la réunion — lectures facultatives', () => {
-  it('compte sans import:view : aucun refus inscrit au Journal à l’ouverture, panneau absent', async () => {
-    await app.call('access.selectAccount', { accountId: accountIds.lecteur });
-    const rights = await app.call('access.myPermissions', { projectId });
-    expect(rights.capabilities.find((c) => c.method === 'connectors.m365Accounts')?.decision).not.toBe('granted');
-    expect(rights.capabilities.find((c) => c.method === 'connectors.m365Sends')?.decision).not.toBe('granted');
-    const out = await openPanel();
-    expect(out.refusals).toBe(0);
-    expect(out.markup).not.toContain('data-m365-meeting');
-  });
-
-  it('témoin positif : un Responsable de projet avec son propre compte Microsoft 365 voit le panneau et ses envois', async () => {
-    await app.call('access.selectAccount', { accountId: accountIds.responsable });
+  it('la personne du poste avec son propre compte Microsoft 365 voit le panneau et ses envois, sans refus inscrit', async () => {
     const a = await app.call('connectors.m365Create', { label: 'Compte du responsable', clientId: sim.clientId, tenant: sim.tenant, uses: { invitation: true, mail: true }, authority: sim.authority, graph: sim.graph });
     const pending = await app.call('connectors.m365Connect', { id: a.id });
     expect((await sim.approve(pending.pending!.authorizationUrl)).status).toBe(200);

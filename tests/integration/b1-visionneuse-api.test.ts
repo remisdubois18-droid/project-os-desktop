@@ -287,35 +287,6 @@ describe('image aux dimensions démesurées', () => {
   });
 });
 
-describe('(h) droits et journal', () => {
-  it('compte sans lecture du document refusé, lecteur autorisé ; aucune opération journalisée', async () => {
-    const doc = await importBytes('d.pdf', makePdf(1));
-    const journal = () => app.requireSession().db.get<{ n: number }>('SELECT COUNT(*) AS n FROM sync_ops')?.n ?? 0;
-    const before = journal();
-    const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
-    const reader = await app.call('access.createAccount', { name: 'Lise' });
-    const role = await app.call('access.createRole', { name: 'Lecture', permissions: [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'project', projectId } }] });
-    await app.call('access.assign', { accountId: reader.id, roleId: role.id, scope: { kind: 'project', projectId } });
-    const none = await app.call('access.createAccount', { name: 'Noé' });
-    const mark = journal();
-    await app.call('access.selectAccount', { accountId: reader.id });
-    expect((await app.call('documents.viewVersion', { documentId: doc.item.id })).kind).toBe('pdf');
-    await app.call('access.selectAccount', { accountId: none.id });
-    await rejects(app.call('documents.viewVersion', { documentId: doc.item.id }), 'FORBIDDEN');
-    await app.call('access.selectAccount', { accountId: owner.id });
-    expect(journal()).toBe(mark);
-    expect(before).toBeLessThanOrEqual(mark);
-  });
-
-  it('mode individuel : aucune opération journalisée par la lecture', async () => {
-    const doc = await importBytes('i.pdf', makePdf(1));
-    const journal = () => app.requireSession().db.get<{ n: number }>('SELECT COUNT(*) AS n FROM sync_ops')?.n ?? 0;
-    const before = journal();
-    await app.call('documents.viewVersion', { documentId: doc.item.id });
-    expect(journal()).toBe(before);
-  });
-});
-
 describe('(f) LibreOffice réel : une conversion par extension présente dans les fixtures', () => {
   const FILES: Array<[string, string]> = [];
   for (const e of ['docx', 'dotx', 'docm', 'dotm', 'odt', 'ott', 'fodt', 'rtf']) FILES.push([`texte/note.${e}`, e]);

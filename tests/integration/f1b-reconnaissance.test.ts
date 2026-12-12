@@ -191,22 +191,6 @@ describe('F1B — ne plus reconnaître', () => {
   });
 });
 
-describe('F1B — espace d’équipe : refusé', () => {
-  it('les cinq méthodes refusent team_space, rien d’écrit', async () => {
-    await call(kit.lea!.app, 'access.enableTeam', { confirm: true });
-    const before = JSON.stringify(spaceFingerprint(kit.lea!.app.requireSession().db));
-    for (const [m, p] of [
-      ['projectfile.signer', {}],
-      ['projectfile.createSigner', {}],
-      ['projectfile.signers', {}],
-      ['projectfile.recognize', { filePath: paulFile, name: 'Paul' }],
-      ['projectfile.retire', { fingerprint: ownFingerprint(kit.paul)! }],
-    ] as const)
-      expect(await call(kit.lea!.app, m, p as never).catch((x) => x), m).toMatchObject({ details: { reason: 'team_space' } });
-    expect(JSON.stringify(spaceFingerprint(kit.lea!.app.requireSession().db))).toBe(before);
-  });
-});
-
 describe('F1B — Demande 7 traitée à l’intégration (D-88) : les personnes reconnues ne sont jamais exportées', () => {
   it('l’export (en clair, anonymisé, complet et en flux) ne porte ni la table project_signers ni les noms confirmés ni une empreinte', async () => {
     const out = join(kit.env.root, 'exports');

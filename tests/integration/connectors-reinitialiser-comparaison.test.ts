@@ -18,7 +18,6 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { FileSecretStore, MemorySecretStore, type SecretCipher } from '../../src/backend/app/secrets';
 import { AppVaultSecretStore, DelegatingSecretStore, VaultManager, refusedSecrets } from '../../src/backend/app/vault';
-import { ACCESS_RULES } from '../../src/backend/modules/access/service';
 import type { UsageContext } from '../../src/backend/modules/connectors/usable';
 import type { SyncChoices } from '../../src/core/contracts/api/connectors';
 import { connectorActivatable } from '../../src/core/connectors/catalog';
@@ -58,7 +57,7 @@ async function createSource(label = 'Tickets', projet = GENERIC_PROJECT): Promis
   );
   return c.id;
 }
-const db = () => g.access.requireSession().db;
+const db = () => g.context.requireSession().db;
 const keyName = (id: string) => `connectors/${id}.link-key`;
 const kidOf = (k: string) => createHmac('sha256', k).update('project-os/link-key-id').digest('base64url').slice(0, 8);
 const bases = (id: string) => db().all<{ base: string }>('SELECT base FROM connector_links WHERE connection_id = ? ORDER BY entry_key', id).map((l) => l.base);
@@ -302,41 +301,6 @@ describe('CF-Tb : réinitialiser la comparaison après une clé effacée', () =>
 });
 
 describe('CF-Tb : portée et accès', () => {
-  it('T-8 a : règle du catalogue : précisée, nature admin, groupe connectors, cible celle de connectors.setPolicy — D-T8a, D-T8c', () => {
-    const r = ACCESS_RULES.get('connectors.rekeyLinks');
-    expect(r, 'connectors.rekeyLinks absente de l’API').toBeDefined();
-    const policy = ACCESS_RULES.get('connectors.setPolicy')!;
-    expect([r!.status, r!.nature, r!.group, r!.always ?? null]).toEqual(['precise', 'admin', 'connectors', null]);
-    expect(r!.target).toEqual(policy.target);
-  });
-
-  it('T-8 b : compte non administrateur (lecture et écriture sur l’espace) → FORBIDDEN, refus inscrit, rien de changé ; le propriétaire réinitialise — mutation « action permise hors administrateur »', async () => {
-    g.rest!.issues.push(...genericIssues(1));
-    const id = await createSource();
-    await sync(id);
-    g.secrets.delete(keyName(id));
-    const owner = (await g.app.call('access.enableTeam', { confirm: true })).currentAccount!;
-    const paul = await g.app.call('access.createAccount', { name: 'Paul' });
-    const ws = { kind: 'workspace' } as const;
-    const role = await g.app.call('access.createRole', {
-      name: 'Contributeur',
-      permissions: [
-        { grant: { kind: 'nature', nature: 'read' }, scope: ws },
-        { grant: { kind: 'nature', nature: 'write' }, scope: ws },
-      ],
-    });
-    await g.app.call('access.assign', { accountId: paul.id, roleId: role.id, scope: ws });
-    await g.app.call('access.selectAccount', { accountId: paul.id });
-    const before = state(id);
-    const denials = () => db().all<{ data: string }>("SELECT data FROM events WHERE entity_kind = 'access_denial' AND entity_id = 'connectors.rekeyLinks'").length;
-    const d0 = denials();
-    expect(await rekey(id, before.rev)).toMatchObject({ resolved: false, code: 'FORBIDDEN' });
-    expect(denials()).toBe(d0 + 1);
-    expect(state(id)).toEqual(before);
-    await g.app.call('access.selectAccount', { accountId: owner.id });
-    expect(await rekey(id, before.rev)).toMatchObject({ resolved: true, value: { id, rev: before.rev + 1, reset: 1 } });
-  });
-
   it('T-10 : connexion qui n’est pas une source → VALIDATION ; connexion retirée → IMMUTABLE ; rien de changé', async () => {
     const file = join(g.env.root, 'local.csv');
     writeFileSync(file, CSV_BOM + csvLines([['Référence', 'Titre'], ['', 'Ligne locale']]));

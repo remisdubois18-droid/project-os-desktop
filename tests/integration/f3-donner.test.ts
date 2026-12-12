@@ -250,12 +250,6 @@ describe('F3 — Donner : aperçu', () => {
     expect(p.counts).toBeTruthy();
     expect(existsSync(kit.reserved)).toBe(false);
   });
-  it('refuse en espace d’équipe sans rien lire', async () => {
-    kit = await relayKit();
-    await call(kit.paul.app, 'access.enableTeam', { confirm: true, accountName: 'Paul' });
-    await expect(call(kit.paul.app, 'projectfile.givePreview', { projectId: kit.seed.projectId })).rejects.toMatchObject({ details: { reason: 'team_space' } });
-    await expect(give()).rejects.toMatchObject({ details: { reason: 'team_space' } });
-  });
 });
 
 describe('F3 — Donner : un détenteur définitif peut redonner, pas un prêt', () => {

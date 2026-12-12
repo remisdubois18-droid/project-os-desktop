@@ -9,8 +9,8 @@
  *
  * Essais (numéros de la fiche) : (1) import de 17 puis de 129 Mio, mémoire bornée ; (2) nouvelle version de 17 Mio ;
  * (3) copie de travail modifiée au-delà de 16 Mio ; (4) aperçu ; (5) recherche ; (6) 16 Mio : texte vérifié ;
- * (7) appels directs du service ; (8) `pathToOpen` ; (9) sauvegarde et restauration ; (10) espace d'équipe avant T3
- * (non-régression, non compté parmi les essais capables d'échouer). Deux groupes suivent la fiche sans numéro propre :
+ * (7) appels directs du service ; (8) `pathToOpen` ; (9) sauvegarde et restauration ((10), espace d'équipe, retiré avec le
+ * travail en équipe, D-313). Deux groupes suivent la fiche sans numéro propre :
  * la taille relevée « sans suivre les liens » (lien à l'import, copie de travail remplacée par un lien) et le « contrôle
  * sur les octets copiés » (gardes de course : fichier ou copie de travail qui rétrécit entre le relevé de sa taille et
  * sa copie ; copie de travail qui grossit au-delà de 16 Mio entre ce relevé et sa lecture par le chemin du lecteur ;
@@ -31,8 +31,6 @@
  */
 import { chmodSync, closeSync, existsSync, mkdtempSync, openSync, readdirSync, readSync, rmSync, symlinkSync, truncateSync, writeFileSync, writeSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import type { Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import v8 from 'node:v8';
@@ -47,8 +45,6 @@ import * as one from '../../src/backend/modules/documents/one';
 import * as bounded from '../../src/backend/util/bounded-file';
 import * as service from '../../src/backend/modules/documents/service';
 import { DocumentService } from '../../src/backend/modules/documents/service';
-import { openPointWorkspace, PointAuthority } from '../../src/backend/sync-server/authority';
-import { createSyncServer } from '../../src/backend/sync-server/server';
 import type { WorkspaceSession } from '../../src/backend/workspace/session';
 import { NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -665,58 +661,5 @@ describe('(9) sauvegarde et restauration sur place', () => {
     expect(fileSha(restored.workingPath!)).toBe(sha);
     expect(restored.workingCopy).toBe('unchanged');
     expect(await app.call('documents.pathToOpen', { documentId: doc.item.id })).toEqual({ path: restored.workingPath, readOnly: false });
-  }, 120_000);
-});
-
-describe('(10) espace d’équipe (DOC-1a : un .one de plus de 16 Mio voyage comme les autres documents)', () => {
-  const BOOT = 'jeton-d-amorcage-du-point-0123456789-abcdef';
-  let server: Server | null = null;
-  let authority: PointAuthority | null = null;
-  afterEach(async () => {
-    if (server) {
-      server.closeAllConnections?.();
-      await new Promise<void>((r) => server!.close(() => r()));
-    }
-    server = null;
-    authority?.close();
-    authority = null;
-  });
-
-  it('import d’un .one de 17 Mio accepté sur le poste, journalisé sous documents.recordCreation (plus « local / local-path »), envoyé au point', async () => {
-    const root = env.root;
-    const a = env.makeApp({ settingsDir: join(root, 'reglages-a'), defaultWorkspacesDir: join(root, 'espaces'), defaultUserName: 'Camille', secrets: new MemorySecretStore() });
-    await a.call('workspace.create', { directory: join(root, 'espaces', 'A'), name: 'Équipe' });
-    await a.call('methods.importDefinition', { definition: noteMethod() });
-    const alpha = (await a.call('projects.create', { name: 'Alpha', code: 'ALP', methodKey: NOTE_METHOD_KEY })).id;
-    const camille = (await a.call('access.enableTeam', { confirm: true, accountName: 'Camille' })).currentAccount!;
-    const archive = join(root, 'etat-initial.zip');
-    await a.call('backup.create', { destination: archive });
-    const p = env.makeApp({ settingsDir: join(root, 'reglages-point'), defaultWorkspacesDir: join(root, 'espaces'), defaultUserName: 'Point', secrets: new MemorySecretStore() });
-    const pointDir = join(root, 'point');
-    await openPointWorkspace(p, pointDir, archive);
-    authority = new PointAuthority(p, pointDir);
-    server = createSyncServer({ token: BOOT, host: '127.0.0.1', authority });
-    await new Promise<void>((r) => server!.listen(0, '127.0.0.1', () => r()));
-    const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-    await a.call('sync.configure', { url, profile: 'poste' });
-    await a.call('sync.setToken', { token: (await a.call('sync.issueAccountToken', { accountId: camille.id, bootstrapToken: BOOT })).token });
-    await a.call('sync.register');
-
-    const source = join(root, 'Gros carnet.one');
-    const sha = writeLarge(source, GROS, 19);
-    const doc = await a.call('documents.importFile', { projectId: alpha, typeKey: 'note', sourcePath: source, title: 'Gros carnet' });
-    expect(doc.versions.map((v) => [v.size, v.sha256, v.note])).toEqual([[GROS, sha, NOTE]]);
-    expect(reader).not.toHaveBeenCalled();
-    await a.call('sync.syncNow');
-    // Le journal ne liste que les opérations non acceptées : celle-ci l'est (« applied »), et aucune n'est « locale ».
-    const entries = (await a.call('sync.journal', { limit: 50 })).entries;
-    expect(entries.filter((e) => e.state === 'local')).toEqual([]);
-    expect(a.requireSession().db.all<{ method: string; state: string }>(`SELECT method, state FROM sync_ops WHERE method LIKE 'documents.%'`)).toEqual([{ method: 'documents.recordCreation', state: 'applied' }]);
-    // Ni chemin ni octets dans l'opération : le contenu est désigné par empreinte.
-    const sent = a.requireSession().db.get<{ params: string }>(`SELECT params FROM sync_ops WHERE method = 'documents.recordCreation'`)!.params;
-    expect(sent).not.toContain(source);
-    expect(JSON.parse(sent).fileRefs).toEqual([expect.objectContaining({ sha256: sha, size: GROS })]);
-    expect(p.requireSession().db.get('SELECT id FROM items WHERE id = ?', doc.item.id)).toBeDefined();
-    expect(p.requireSession().db.get('SELECT document_id FROM document_details WHERE document_id = ?', doc.item.id)).toBeDefined();
   }, 120_000);
 });

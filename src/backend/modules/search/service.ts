@@ -465,13 +465,9 @@ export class SearchService {
     return out;
   }
 
-  /**
-   * Espace d'équipe : même règle que `isTeamDb` (`workcal/read.ts`) ; un tout ancien espace sans la table n'est pas d'équipe. Toute
-   * autre erreur de lecture remonte (la recherche échoue) : jamais une famille montrée par défaut d'une lecture ratée.
-   */
+  /** Espace d'équipe : jamais en V1 individuelle (D-313). */
   private teamSpace(): boolean {
-    if (!this.s.db.get<{ x: number }>(SQL.accessSettingsTable)) return false;
-    return this.s.db.get<{ value: string }>(SQL.teamSetting)?.value === '1';
+    return false;
   }
 
   /**

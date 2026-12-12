@@ -388,4 +388,18 @@ export const recordingsMigrations: Migration[] = [
       db.exec(`ALTER TABLE recording_transcripts ADD COLUMN partial_until_ms INTEGER;`);
     },
   },
+  {
+    id: 'recordings.0013_drop_shares',
+    description: 'Audit du 2026-12-11 (D-313) : la V1 est individuelle ; les tables du partage des transcriptions dans l’équipe sont retirées',
+    up(db) {
+      db.exec(`
+        DROP TABLE IF EXISTS recording_share_auto_retention;
+        DROP TABLE IF EXISTS recording_share_outbox;
+        DROP TABLE IF EXISTS recording_share_contents;
+        DROP TABLE IF EXISTS recording_share_grants;
+        DROP TABLE IF EXISTS recording_share_authorizations;
+        DROP TABLE IF EXISTS recording_shares;
+      `);
+    },
+  },
 ];

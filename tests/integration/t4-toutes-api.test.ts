@@ -4,11 +4,11 @@
  * Journal par carte** (référence seulement, aucun titre, aucun nombre, aucune ligne récapitulative), liste affichée **comparée à
  * l'état réel** à l'origine, 500 cartes au plus, opérations forgées refusées **en entier**. Les cartes gardent leur étape (D-66).
  * Essai écrit dans la même passe que le code (écart à la règle « essais d'abord », dit au journal de la fiche).
+ * (Les essais du mode équipe — comptes, rôles, droits, postes, point — ont été retirés avec le mode équipe, D-313.)
  */
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import { PosError } from '../../src/core/contracts/errors';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { ranksToAppend } from '../../src/core/domain/board-archive';
@@ -18,7 +18,6 @@ let env: TestEnv;
 afterEach(() => env?.cleanup());
 
 const VIEW = 'kanban';
-const WS = { kind: 'workspace' } as const;
 
 async function rejected(p: Promise<unknown>, code: string): Promise<PosError> {
   try {
@@ -227,48 +226,5 @@ describe('déplacer toutes les cartes de la colonne', () => {
     expect(ranksToAppend(null, 3)).toHaveLength(3);
     const r = ranksToAppend('V', 4);
     expect([...r].sort()).toEqual(r);
-  });
-});
-
-describe('droits carte par carte (UC-37) : « tout archiver » et « tout déplacer »', () => {
-  async function team() {
-    const x = await setup();
-    const { app, libre } = x;
-    const status = await app.call('access.enableTeam', { confirm: true });
-    const scoped = async (name: string, permissions: AccessPermission[]) => {
-      const acc = await app.call('access.createAccount', { name });
-      const role = await app.call('access.createRole', { name: `Rôle ${name}`, permissions });
-      await app.call('access.assign', { accountId: acc.id, roleId: role.id, scope: WS });
-      return acc.id;
-    };
-    return { ...x, scoped, owner: status.currentAccount!, libre };
-  }
-  it('compte à écriture limitée à un type, puis à un objet, liste mêlée de cartes permises et interdites : rien n’est écrit', async () => {
-    const { app, libre, a, b, l1, l2, l3, scoped, owner } = await team();
-    const reads: AccessPermission[] = [{ grant: { kind: 'nature', nature: 'read' }, scope: WS }];
-    const byType = await scoped('Écrit un type', [...reads, { grant: { kind: 'nature', nature: 'write' }, scope: { kind: 'type', typeKey: 'inexistant' } }]);
-    const byObject = await scoped('Écrit un objet', [...reads, { grant: { kind: 'nature', nature: 'write' }, scope: { kind: 'object', objectId: l1.id } }]);
-    for (const id of [byType, byObject]) {
-      await app.call('access.selectAccount', { accountId: id });
-      await rejected(archiveAll(app, libre.id, a.id, [l1.id, l2.id, l3.id]), 'FORBIDDEN');
-      await rejected(moveAll(app, libre.id, a.id, b.id, [l1, l2, l3].map((x) => ({ itemId: x.id, rank: 'V' }))), 'FORBIDDEN');
-    }
-    await app.call('access.selectAccount', { accountId: owner.id });
-    expect(await archivedIds(app, libre.id)).toEqual([]);
-    expect(await events(app, libre.id, /^board\.(cardArchived|cardMoved)$/)).toHaveLength(0);
-    expect(placementOf(app, l1.id)).toBeNull();
-  });
-  it('compte à lecture partielle : ni lecture de l’archive ni écriture ; le Journal ne reçoit aucun refus du chemin « pour voir »', async () => {
-    const { app, libre, a, l1, l2, l3, scoped, owner } = await team();
-    const partial = await scoped('Partiel', [
-      { grant: { kind: 'capability', method: 'items.get' }, scope: { kind: 'object', objectId: l2.id } },
-      { grant: { kind: 'capability', method: 'items.list' }, scope: { kind: 'project', projectId: libre.id } },
-    ]);
-    await app.call('access.selectAccount', { accountId: partial });
-    await rejected(archiveAll(app, libre.id, a.id, [l1.id, l2.id, l3.id]), 'FORBIDDEN');
-    const caps = (await app.call('access.myPermissions', { projectId: libre.id })).capabilities;
-    for (const m of ['board.archiveColumnCards', 'board.moveAllCards', 'board.getArchive']) expect(['granted', 'always'], m).not.toContain(caps.find((c) => c.method === m)?.decision);
-    await app.call('access.selectAccount', { accountId: owner.id });
-    expect(await archivedIds(app, libre.id)).toEqual([]);
   });
 });

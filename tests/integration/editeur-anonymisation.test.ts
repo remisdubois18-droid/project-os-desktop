@@ -29,9 +29,8 @@ async function exported(): Promise<{ raw: string; descriptions: Record<string, s
   const app = env.makeApp();
   await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'Espace éditeur' });
   const project = await app.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' });
-  const status = await app.call('access.enableTeam', { confirm: true });
-  await app.call('access.createAccount', { name: 'Jean Dupont' });
-  await app.call('access.selectAccount', { accountId: status.currentAccount!.id });
+  // Mode individuel (D-313) : « Jean Dupont » est une personne de la liste, nom relevé par l'export anonymisé.
+  await app.call('people.add', { name: 'Jean Dupont' });
   const ids: Record<string, string> = {};
   for (const [key, description] of Object.entries(DESCRIPTIONS)) {
     ids[key] = (await app.call('items.create', { projectId: project.id, typeKey: 'action', title: `Carte ${key}`, fields: { description } })).id as string;

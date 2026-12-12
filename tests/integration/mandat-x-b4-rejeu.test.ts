@@ -216,43 +216,6 @@ describe('x-b4 — rejouer le diagnostic des pièces depuis l’espace ouvert', 
     expect(e?.message).toMatch(/fermé pendant le contrôle des pièces/);
   });
 
-  it('espace d’équipe simulé : un compte sans droit de sauvegarde n’obtient rien et rien n’est lu', async () => {
-    await origin(['PV de recette']);
-    const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
-    const bob = await app.call('access.createAccount', { name: 'Bob' });
-    const role = await app.call('access.createRole', { name: 'Observateur', fromPreset: 'observateur' });
-    await app.call('access.assign', { accountId: bob.id, roleId: role.id, scope: { kind: 'workspace' } });
-    await app.call('access.selectAccount', { accountId: bob.id });
-    hooks.hashed = [];
-    const e = await failure(app.call('backup.diagnoseDocuments'));
-    expect(e?.code).toBe('FORBIDDEN');
-    expect(hooks.hashed).toEqual([]);
-    // Même accordée nommément, la méthode exige encore le droit de sauvegarder l'espace (contrôle du gestionnaire).
-    await app.call('access.selectAccount', { accountId: owner.id });
-    const eve = await app.call('access.createAccount', { name: 'Ève' });
-    const only = await app.call('access.createRole', {
-      name: 'Rejeu seul',
-      permissions: [{ grant: { kind: 'capability', method: 'backup.diagnoseDocuments' }, scope: { kind: 'workspace' } }],
-    });
-    await app.call('access.assign', { accountId: eve.id, roleId: only.id, scope: { kind: 'workspace' } });
-    await app.call('access.selectAccount', { accountId: eve.id });
-    const e2 = await failure(app.call('backup.diagnoseDocuments'));
-    expect(e2?.code).toBe('FORBIDDEN');
-    expect(hooks.hashed).toEqual([]);
-    // Droit de sauvegarde donné par le groupe « backup » (catalogue, relance 1) : le rejeu est permis, sans la méthode nommée.
-    await app.call('access.selectAccount', { accountId: owner.id });
-    const paul = await app.call('access.createAccount', { name: 'Paul' });
-    const saver = await app.call('access.createRole', {
-      name: 'Sauvegardes',
-      permissions: [{ grant: { kind: 'group', group: 'backup' }, scope: { kind: 'workspace' } }],
-    });
-    await app.call('access.assign', { accountId: paul.id, roleId: saver.id, scope: { kind: 'workspace' } });
-    await app.call('access.selectAccount', { accountId: paul.id });
-    expect((await app.call('backup.diagnoseDocuments')).folder).toBe('reachable');
-    await app.call('access.selectAccount', { accountId: owner.id });
-    expect((await app.call('backup.diagnoseDocuments')).folder).toBe('reachable');
-  });
-
   it('même PC : sauvegarde sans liste exclue restaurée là où le dossier est réglé ; l’écran le dit, le rejeu lit le partage', async () => {
     await origin(['PV de recette'], { sharedFolder: false });
     await app.call('documents.setFolder', { folderPath: shared });

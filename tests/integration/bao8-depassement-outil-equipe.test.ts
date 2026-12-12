@@ -1,20 +1,16 @@
 /**
  * BAO-8, relance 1 de 4a (D-271 ; UC-18, UC-14, UC-21, UC-15) — données de l'outil du dépassement (cause, coût, « vu », somme
  * gardée) sur l'API réelle :
- * - écrites par `items.update` et relues par `items.get` et `items.list` (CH-211), sous le seul droit de la ligne ;
- * - un compte qui ne lit pas la ligne n'en reçoit rien (`items.list`, `finance.budget`, `finance.exportBudget`, historique) ;
- *   un compte sans écriture ne peut pas les poser ; aucun `access.denied` en trop ;
- * - m2 : l'explication « N lignes dont la valeur saisie est relevée au payé » d'un lecteur partiel égale celle d'un projet qui
- *   ne contiendrait que ses lignes ;
+ * - écrites par `items.update` et relues par `items.get` et `items.list` (CH-211) ;
  * - migration de version (CH-215) : gardées si le type reste budgétaire, sinon inscrites dans les pertes du plan ;
  * - égalité budget ↔ portefeuille des messages, deux sortes ; export du tableau de bord : libellé par `kind` ;
  * - copies (carte, projet) : payé et commandé copiés, aucune donnée de l'outil, alerte présente sur la copie (m5).
  * Le bloc Finance mal formé (m1) est prouvé au niveau de `budgetToolFields` (`tests/unit/bao8-depassement-outil.test.ts`) :
- * une version publiée ne se modifie pas en base (garde `IMMUTABLE`), le cas du relais n'est pas rejoué ici (limite au journal).
+ * une version publiée ne se modifie pas en base (garde `IMMUTABLE`).
+ * V1 individuelle (D-313) : droits de la ligne, lecteur partiel et rejeu entre postes retirés.
  */
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import { BUDGET_LINE_TOOL_FIELDS, type BudgetSummary, type FinanceConfig } from '../../src/core/contracts/api/finance';
 import type { Item } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
@@ -31,7 +27,6 @@ import { zipEntries } from '../fixtures/formats/odf-builder';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { fakePrinter } from '../helpers/print';
-import { sync as syncNow, world as teamWorld } from '../fixtures/sondages/monde';
 import { checksumOf } from '../../src/backend/util/hash';
 import { call as signedCall, signKit, takeFile } from './f1b-montage';
 
@@ -43,7 +38,6 @@ afterEach(() => {
 
 const T = BUDGET_LINE_TOOL_FIELDS;
 const TOOL_KEYS = Object.values(T);
-const WS = { kind: 'workspace' } as const;
 const TODAY = '2026-11-24';
 const money = (n: number) => `${formatAmount(n)} €`;
 const CAUSE = 'Cause-secrete-QZ71 : licences ajoutées';
@@ -77,21 +71,6 @@ async function world(opts: { required?: boolean } = {}) {
 }
 type World = Awaited<ReturnType<typeof world>>;
 
-const group = (g: string): AccessPermission => ({ grant: { kind: 'group', group: g, nature: 'read' }, scope: WS });
-const readType = (typeKey: string): AccessPermission => ({ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'type', typeKey } });
-const capability = (m: string): AccessPermission => ({ grant: { kind: 'capability', method: m }, scope: WS });
-
-async function member(w: World, name: string, permissions: AccessPermission[]) {
-  const admin = (await w.a.call('access.enableTeam', { confirm: true, accountName: 'Admin' })).currentAccount!;
-  await w.a.call('access.selectAccount', { accountId: admin.id });
-  const acc = await w.a.call('access.createAccount', { name });
-  const role = await w.a.call('access.createRole', { name: `Rôle de ${name}`, permissions });
-  await w.a.call('access.assign', { accountId: acc.id, roleId: role.id, scope: WS });
-  await w.a.call('access.selectAccount', { accountId: acc.id });
-  return admin;
-}
-
-const denials = (w: World) => w.a.requireSession().db.get<{ n: number }>("SELECT COUNT(*) AS n FROM events WHERE action = 'access.denied'")!.n;
 const budget = (w: World) => w.a.call('finance.budget', { projectId: w.projectId }) as Promise<BudgetSummary>;
 const kinds = (s: BudgetSummary) => s.alerts.filter((a) => a.kind).map((a) => [a.kind, a.itemId]);
 const cellsOf = (file: string) => readSheet(zipEntries(file).find((e) => e.name === 'xl/worksheets/sheet1.xml')!.data.toString('utf8'), [], new Set(), false).records.map((r) => r.cells);
@@ -134,55 +113,6 @@ describe('relance 1 — écriture et relecture des clés de l’outil (CH-211)',
     const alert = s.alerts.find((a) => a.itemId === w.licences.id && a.kind)!;
     expect([alert.kind, alert.message]).toEqual(['paid_overrun', `PRJ-B-1 « Licences » : payé ${money(6800)} au-delà du commandé ${money(6000)} — dépassement à expliquer (${money(800)})`.replace('PRJ-B-1', s.lines.find((l) => l.id === w.licences.id)!.ref)]);
   });
-});
-
-describe('relance 1 — droit de la ligne (règle des fuites, D-267)', () => {
-  const partial = [group('projects'), group('finance'), group('portfolio'), readType('frais'), capability('finance.exportBudget'), capability('history.list')];
-
-  it('compte qui ne lit pas la ligne : ni la cause, ni le coût, ni la marque, ni la somme (items, budget, export, historique)', async () => {
-    const w = await world();
-    await writeCause(w, { [T.seen]: true });
-    await member(w, 'Frais Seul', partial);
-    const before = denials(w);
-    const items = await w.a.call('items.list', { projectId: w.projectId, typeKeys: ['frais'] });
-    const s = await budget(w);
-    const file = ((await w.a.call('finance.exportBudget', { projectId: w.projectId, format: 'xlsx', targetPath: join(w.env.root, 'b.xlsx') } as never)) as { path: string }).path;
-    const history = (await w.a.call('history.list', { projectId: w.projectId } as never)) as unknown[];
-    expect(history.length).toBeGreaterThan(0);
-    const all = JSON.stringify({ items, s, cells: cellsOf(file), history });
-    expect(all).not.toContain('QZ71');
-    expect(all).not.toContain('Licences');
-    for (const k of TOOL_KEYS) expect(all, k).not.toContain(k);
-    expect(denials(w)).toBe(before);
-    // La ligne elle-même est refusée en entier ; le refus ne dit rien de ses données.
-    const err = await w.a.call('items.get', { id: w.licences.id }).catch((e: unknown) => e);
-    expect(err).toMatchObject({ code: 'FORBIDDEN' });
-    expect(JSON.stringify(err)).not.toContain('QZ71');
-  }, 60_000);
-
-  it('compte sans écriture : ne peut pas poser les clés, rien de changé', async () => {
-    const w = await world();
-    await member(w, 'Lecteur', [group('projects'), group('finance'), readType('ligne_budgetaire'), readType('frais')]);
-    const code = await w.a.call('items.update', { id: w.licences.id, rev: w.licences.rev, fields: { [T.seen]: true, [T.treated]: 500 } } as never).catch((e: { code: string }) => e.code);
-    expect(code).toBe('FORBIDDEN');
-    const cur = (await w.a.call('items.get', { id: w.licences.id })) as Item;
-    expect(TOOL_KEYS.map((k) => cur.fields[k])).toEqual([undefined, undefined, undefined, undefined, undefined, undefined]);
-  }, 60_000);
-
-  it('m2 : lecteur partiel → « lignes dont la valeur saisie est relevée au payé » comptée sur ses seules lignes', async () => {
-    const w = await world();
-    // Deux lignes dont la valeur saisie est relevée au payé : une « Licences » (non lue), une « Frais » (lue).
-    const lic = (await w.a.call('items.get', { id: w.licences.id })) as Item;
-    await w.a.call('items.update', { id: lic.id, rev: lic.rev, fields: { cout_saisi: 100 } } as never);
-    const fr = (await w.a.call('items.get', { id: w.frais.id })) as Item;
-    await w.a.call('items.update', { id: fr.id, rev: fr.rev, fields: { cout_saisi: 10 } } as never);
-    const full = (await budget(w)).outlook!.explanations.find((e) => e.key === 'forecast')!.text;
-    expect(full).toContain('2 lignes dont la valeur saisie est relevée au payé');
-    await member(w, 'Frais Seul', partial);
-    const text = (await budget(w)).outlook!.explanations.find((e) => e.key === 'forecast')!.text;
-    expect(text).toContain('1 ligne dont la valeur saisie est relevée au payé');
-    expect(text).not.toContain('2 lignes dont');
-  }, 60_000);
 });
 
 describe('relance 1 — migration de version (CH-215)', () => {
@@ -383,17 +313,6 @@ describe('relance 2 — marque « dépassement disparu » écrite par items.upda
     expect(c.fields[T.gone]).toBeUndefined();
     expect(licenceAlert(await budget(w))).toEqual([]);
   });
-
-  it('compte qui ne peut pas modifier la ligne : refus, ni modification ni marque', async () => {
-    const w = await world();
-    await markSeen(w);
-    const c = await cur(w);
-    await member(w, 'Lecteur', [group('projects'), group('finance'), readType('ligne_budgetaire'), readType('frais')]);
-    expect(await code(w.a.call('items.update', { id: c.id, rev: c.rev, fields: { montant_engage: 7000 } } as never))).toBe('FORBIDDEN');
-    const after = await cur(w);
-    expect([after.rev, after.fields.montant_engage, after.fields[T.gone]]).toEqual([c.rev, 6000, undefined]);
-  }, 60_000);
-
   it('une ligne modifiée par l’import (imports.execute) reçoit la marque de même', async () => {
     const w = await world();
     const seen = await markSeen(w);
@@ -408,7 +327,7 @@ describe('relance 2 — marque « dépassement disparu » écrite par items.upda
   });
 });
 
-describe('relance 2 — historique : rien n’est effacé (réponse 12), sous le droit de la ligne', () => {
+describe('relance 2 — historique : rien n’est effacé (réponse 12)', () => {
   it('cause « A » puis « B », coût vidé, « vu » retiré, marque posée puis retirée : chaque valeur gardée, libellés de l’outil', async () => {
     const w = await world();
     await upd(w, { [T.cause]: 'A', [T.cost]: 450, [T.treated]: 500 });
@@ -435,22 +354,6 @@ describe('relance 2 — historique : rien n’est effacé (réponse 12), sous le
     ]) expect(all, part).toContain(part);
     expect(all).not.toContain('outil_depassement');
   });
-
-  it('un compte qui ne lit pas la ligne n’en reçoit aucun événement (history.list du projet et de l’élément, Journal)', async () => {
-    const w = await world();
-    await upd(w, { [T.cause]: CAUSE, [T.treated]: 500 });
-    await upd(w, { montant_engage: 7000 });
-    await member(w, 'Frais Seul', [group('projects'), group('finance'), readType('frais'), capability('history.list'), capability('backup.auditQuery')]);
-    const projectEvents = (await w.a.call('history.list', { projectId: w.projectId } as never)) as HistoryEvent[];
-    const itemOnly = await w.a.call('history.list', { entityId: w.licences.id } as never).then((r) => r as HistoryEvent[], () => [] as HistoryEvent[]);
-    const journal = await w.a.call('backup.auditQuery', { projectId: w.projectId } as never).then((r) => r, () => ({ events: [] }));
-    const all = JSON.stringify({ projectEvents, itemOnly, journal });
-    expect(projectEvents.some((e) => e.entityId === w.licences.id)).toBe(false);
-    expect(itemOnly).toEqual([]);
-    expect(all).not.toContain('QZ71');
-    for (const k of TOOL_KEYS) expect(all, k).not.toContain(k);
-  }, 60_000);
-
   it('migration vers une version où le type n’est plus budgétaire : l’historique garde « Cause du dépassement » (CH-232), jamais la clé technique', async () => {
     const w = await world();
     await writeCause(w);
@@ -469,43 +372,6 @@ describe('relance 2 — historique : rien n’est effacé (réponse 12), sous le
     expect(changeLabel(ev, `fields.${T.gone}`, { definition: method2.definition } as never)).toBe('Dépassement disparu');
   }, 60_000);
 });
-
-describe('relance 2 — rejeu : l’opération reçue recalcule la marque (point 3, relais et rejeu (a))', () => {
-  it('poste A : « vu » puis commande relevée ; poste B et point : même marque, absente des paramètres de l’opération', async () => {
-    const t = await teamWorld();
-    try {
-      const def = method();
-      await t.a.call('methods.importDefinition', { definition: def });
-      const p = await t.a.call('projects.create', { name: 'Alpha', code: 'PRJ', methodKey: def.key, fields: {} });
-      await t.a.call('access.shareProject', { projectId: p.id, accountId: t.nina.id, level: 'write' });
-      const line = (await t.a.call('items.create', { projectId: p.id, typeKey: 'ligne_budgetaire', title: 'Licences', fields: { montant_prevu: 10000, montant_engage: 6000, montant_realise: 6500 } } as never)) as Item;
-      const seen = (await t.a.call('items.update', { id: line.id, rev: line.rev, fields: { [T.seen]: true, [T.treated]: 500 } } as never)) as Item;
-      const raised = (await t.a.call('items.update', { id: line.id, rev: seen.rev, fields: { montant_engage: 7000 } } as never)) as Item;
-      expect(raised.fields[T.gone]).toBe(true);
-      await syncNow(t.a);
-      await syncNow(t.n);
-      const onB = (await t.n.call('items.get', { id: line.id })) as Item;
-      expect([onB.rev, onB.fields.montant_engage, onB.fields[T.gone]]).toEqual([raised.rev, 7000, true]);
-      const onPoint = JSON.parse(t.p.requireSession().db.get<{ fields: string }>('SELECT fields FROM items WHERE id = ?', line.id)!.fields) as Record<string, unknown>;
-      expect(onPoint[T.gone]).toBe(true);
-      const ops = t.a.requireSession().db.all<{ params: string }>("SELECT params FROM sync_ops WHERE method = 'items.update'");
-      expect(ops.length).toBeGreaterThanOrEqual(2);
-      for (const o of ops) expect(o.params).not.toContain(T.gone);
-      // Sur B : payé 7 300 € → alerte de 300 € (geste d'avant qui ne vaut plus), comme sur A après synchronisation.
-      await t.n.call('items.update', { id: line.id, rev: onB.rev, fields: { montant_realise: 7300 } } as never);
-      await syncNow(t.n);
-      await syncNow(t.a);
-      for (const x of [t.a, t.n]) {
-        const s = (await x.call('finance.budget', { projectId: p.id })) as BudgetSummary;
-        const ref = s.lines.find((l) => l.id === line.id)!.ref;
-        expect(licenceAlert(s)).toEqual([['paid_overrun_optional', msg(ref, 300, 7000, 7300)]]);
-      }
-    } finally {
-      await t.close();
-    }
-  }, 120_000);
-});
-
 describe('relance 2 — demande BAO-8-D20 : ligne sous un bloc Finance mal formé, reçue par le relais du fichier du projet (CH-231)', () => {
   it('relue par items.list et items.get ; clé de l’outil refusée à l’écriture, autre champ accepté ; clé mal typée refusée à la lecture', async () => {
     const kit = await signKit();
@@ -566,9 +432,6 @@ async function importCommitted(w: World, ref: string, amount: number, name = 'co
   const preview = (await w.a.call('imports.preview', params as never)) as { fingerprint: string };
   return (await w.a.call('imports.execute', { ...params, fingerprint: preview.fingerprint } as never)) as { id: string };
 }
-/** Compte qui lit les lignes et peut importer, mais ne peut pas modifier une ligne : l'import atteint `items.update` sans la porte de l'API. */
-const READ_AND_IMPORT: AccessPermission[] = [group('projects'), group('finance'), group('imports'), { grant: { kind: 'group', group: 'imports', nature: 'write' }, scope: WS }, readType('ligne_budgetaire'), readType('frais')];
-
 describe('relance 3 — réponse 17 : retour exact aux montants du geste, par l’API (CH-233 étendu)', () => {
   it('items.update écrit et relit le commandé au geste ; valeur négative refusée', async () => {
     const w = await world();
@@ -675,29 +538,4 @@ describe('relance 3 — réponse 17 : retour exact aux montants du geste, par l�
     expect(changesOf(await lastUpdate(w))).toContainEqual([`fields.${T.gone}`, true, null]);
     expect(licenceAlert(await budget(w))).toEqual([]);
   });
-});
-
-describe('relance 3 — m1 et R3 : contrôle du service, par un appelant interne (import), sans la porte de l’API', () => {
-  it('m1 : compte qui lit la ligne sans l’écrire, import qui relève le commandé au-delà du payé : ni modification, ni marque, rev inchangé', async () => {
-    const w = await world();
-    const seen = await markSeen3(w);
-    await member(w, 'Importeur', READ_AND_IMPORT);
-    expect(((await cur(w)).fields)[T.seen]).toBe(true);
-    const result = await importCommitted(w, seen.ref, 7000).then(() => 'ok', (e: { code: string }) => e.code);
-    const after = await cur(w);
-    expect([after.rev, after.fields.montant_engage, after.fields[T.gone]]).toEqual([seen.rev, 6000, undefined]);
-    expect(result).not.toBe('ok');
-  }, 60_000);
-
-  it('R3 : marque posée, puis commandé remis à 6 000 € par l’import du même compte : ni modification, ni retrait, rev inchangé', async () => {
-    const w = await world();
-    await markSeen3(w);
-    const wrong = await upd(w, { montant_engage: 7000 });
-    expect(wrong.fields[T.gone]).toBe(true);
-    await member(w, 'Importeur', READ_AND_IMPORT);
-    const result = await importCommitted(w, wrong.ref, 6000).then(() => 'ok', (e: { code: string }) => e.code);
-    const after = await cur(w);
-    expect([after.rev, after.fields.montant_engage, after.fields[T.gone]]).toEqual([wrong.rev, 7000, true]);
-    expect(result).not.toBe('ok');
-  }, 60_000);
 });

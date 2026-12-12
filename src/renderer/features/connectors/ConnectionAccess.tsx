@@ -13,7 +13,6 @@ import type { ConnectorPolicyRun, ConnectorRemoteTest, ConnectorSummary } from '
 import { call, toApiError, type ApiError } from '../../api/client';
 import { Badge, Button, ErrorBanner, FormField } from '../../components/ui';
 import { policyPendingMessage } from './pending-rows';
-import { TeamNotice } from './TeamNotice';
 import { SOURCE_REMOTE_KINDS } from '../../../core/contracts/api/connectors';
 import { plural } from '../../components/text';
 
@@ -170,7 +169,6 @@ export function ConnectionAccess({ connection, onChanged }: { connection: Connec
             </span>
           )}
         </div>
-        <TeamNotice genre={c.kind} place="policy" />
         {current && (
           <div className="connectors-actions">
             <Button variant="primary" size="sm" disabled={busy} onClick={() => run(async () => setRunResult(await call('connectors.run', { id: c.id })))}>

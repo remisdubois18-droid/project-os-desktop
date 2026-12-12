@@ -37,18 +37,6 @@ const xlsxRows = (file: string) => {
   const sheet = zipEntries(file).find((e) => e.name === 'xl/worksheets/sheet1.xml')!.data.toString('utf8');
   return readSheet(sheet, [], new Set(), false).records.map((r) => r.cells);
 };
-const denials = () => app.requireSession().db.get<{ n: number }>("SELECT COUNT(*) AS n FROM events WHERE action = 'access.denied'")!.n;
-const group = (g: string): AccessPermission => ({ grant: { kind: 'group', group: g, nature: 'read' }, scope: WS });
-const capability = (method: string): AccessPermission => ({ grant: { kind: 'capability', method }, scope: WS });
-
-async function member(name: string, permissions: AccessPermission[], scope: { kind: 'workspace' } | { kind: 'project'; projectId: string } = WS) {
-  const admin = (await app.call('access.enableTeam', { confirm: true, accountName: 'Admin' })).currentAccount!;
-  const acc = await app.call('access.createAccount', { name });
-  const role = await app.call('access.createRole', { name: `Rôle de ${name}`, permissions });
-  await app.call('access.assign', { accountId: acc.id, roleId: role.id, scope });
-  await app.call('access.selectAccount', { accountId: acc.id });
-  return { admin, acc };
-}
 
 /** Rangées « Détails par projet » du HTML : [Projet, Météo]. */
 const detailCells = (html: string): string[][] => {
@@ -66,31 +54,5 @@ describe('F3 point 3 : « Météo » à l’export du portefeuille', () => {
     const head = rows.findIndex((r) => r[0] === 'Projet' && r[1] === 'Météo');
     expect(head).toBeGreaterThan(-1);
     expect(rows.slice(head + 1, head + 3).map((r) => r.slice(0, 3))).toEqual([['ALP — Alpha', '⛅ À surveiller', 'Méthode simple v1.7.0'], ['BET — Beta', '—', 'Méthode simple v1.7.0']]);
-  });
-
-  it('compte sans « report.latestByProject » : le fichier est écrit, « — » partout, aucun access.denied de plus', async () => {
-    await member('Lou', [group('portfolio'), capability('projects.list'), capability('projects.get'), capability('items.list')]);
-    const before = denials();
-    const r = await exportTo('lou.pdf');
-    expect(r.projects).toBe(2);
-    expect(detailCells(lastHtml())).toEqual([['Projet', 'Météo'], ['ALP — Alpha', '—'], ['BET — Beta', '—']]);
-    expect(denials()).toBe(before);
-    // Témoin : l'appel direct, lui, est refusé et inscrit (la décision à blanc évite cette trace).
-    await expect(app.call('report.latestByProject', { projectIds: [p.alpha!] })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    expect(denials()).toBe(before + 1);
-  });
-
-  it('lecteur d’un seul projet (« Lire » sur Alpha, export du portefeuille sur l’espace) : la météo de son projet, comme l’appel direct, sans access.denied', async () => {
-    const { admin, acc } = await member('Rea', [{ grant: { kind: 'nature', nature: 'read' }, scope: WS }], { kind: 'project', projectId: p.alpha! });
-    await app.call('access.selectAccount', { accountId: admin.id });
-    const pf = await app.call('access.createRole', { name: 'Portefeuille', permissions: [group('portfolio')] });
-    await app.call('access.assign', { accountId: acc.id, roleId: pf.id, scope: WS });
-    await app.call('access.selectAccount', { accountId: acc.id });
-    const before = denials();
-    expect((await app.call('report.latestByProject', { projectIds: [p.alpha!, p.beta!] })).map((w) => w.weather)).toEqual(['watch']);
-    const r = await exportTo('rea.pdf');
-    expect(r.projects).toBe(1);
-    expect(detailCells(lastHtml())).toEqual([['Projet', 'Météo'], ['ALP — Alpha', '⛅ À surveiller']]);
-    expect(denials()).toBe(before);
   });
 });

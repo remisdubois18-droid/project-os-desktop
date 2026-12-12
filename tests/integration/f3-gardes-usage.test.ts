@@ -187,7 +187,7 @@ describe('F3 — second cycle et deux relais successifs', () => {
   });
 });
 
-describe('F3 — dons croisés et passage en équipe avec un relais ouvert', () => {
+describe('F3 — dons croisés', () => {
   it('dons croisés : Paul donne définitivement, Marie redonne à Paul — Paul reprend la mise à jour, sa ligne « gave » se ferme « superseded »', async () => {
     kit = await relayKit();
     const g = await call(kit.paul.app, 'projectfile.give', { projectId: P(), plain: true, to: 'Marie', until: null });
@@ -204,16 +204,6 @@ describe('F3 — dons croisés et passage en équipe avec un relais ouvert', () 
       { role: 'holds', state: 'open', closed_reason: null },
     ]);
     expect(without(projected(kit.paul, P()), 'events')).toEqual(without(projected(kit.marie, P()), 'events'));
-  });
-
-  it('passage en équipe avec un relais ouvert : reprendre et mettre à jour sont refusés (team_space), rien d’écrit', async () => {
-    kit = await relayKit();
-    const { back } = await marieWorks(kit);
-    await call(kit.paul.app, 'access.enableTeam', { confirm: true });
-    const before = kit.state(kit.paul);
-    await expect(takeAt(pathIn(kit, back), kit.paul)).rejects.toMatchObject({ details: { reason: 'team_space' } });
-    await expect(call(kit.paul.app, 'projectfile.relays', {})).rejects.toMatchObject({ details: { reason: 'team_space' } });
-    expect(kit.state(kit.paul)).toBe(before);
   });
 });
 

@@ -6,24 +6,16 @@
  * - critère mis de côté : hors du score, notes gardées, « Remettre » ; noter sur un critère mis de côté : refus ;
  * - `setScore` : seule `portfolio_scores` change — empreinte des tables `projects` et `items` identique avant et après ;
  *   l'événement à l'historique du projet ne porte ni note ni critère (« Note de priorité modifiée », Q2) ;
- * - projet clôturé : note refusée (`assertWritable`) ;
- * - droits : lecture seule du groupe portefeuille → écritures refusées ; compte qui voit un projet par un type, sans sa
- *   fiche : ni note ni score (« non lues ») ; compte qui ne voit pas un projet : pas de ligne ; aucun refus inscrit par la
- *   lecture.
+ * - projet clôturé : note refusée (`assertWritable`).
+ * (Les essais des droits par compte ont été retirés avec le mode équipe, D-313.)
  */
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 let env: TestEnv;
 afterEach(() => env?.cleanup());
-
-const WS = { kind: 'workspace' } as const;
-const READ: AccessPermission['grant'] = { kind: 'nature', nature: 'read' };
-const group = (g: string, nature: 'read' | 'write' = 'read'): AccessPermission => ({ grant: { kind: 'group', group: g, nature }, scope: WS });
-const readType = (typeKey: string, projectId: string): AccessPermission => ({ grant: READ, scope: { kind: 'type', typeKey, projectId } });
 
 async function world() {
   env = testEnv();
@@ -40,17 +32,6 @@ const fingerprint = (app: BackendApp) => {
   const db = app.requireSession().db;
   return JSON.stringify([db.all('SELECT * FROM projects ORDER BY id'), db.all('SELECT * FROM items ORDER BY id')]);
 };
-const denials = (app: BackendApp) => app.requireSession().db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM events WHERE action = 'access.denied'`)!.n;
-
-async function member(app: BackendApp, ownerId: string, name: string, permissions: AccessPermission[]) {
-  await app.call('access.selectAccount', { accountId: ownerId });
-  const acc = await app.call('access.createAccount', { name });
-  const role = await app.call('access.createRole', { name: `Rôle de ${name}`, permissions });
-  await app.call('access.assign', { accountId: acc.id, roleId: role.id, scope: WS });
-  await app.call('access.selectAccount', { accountId: acc.id });
-  return acc;
-}
-
 describe('BAO-17 — priorités du portefeuille', () => {
   it('aucun critère d’office ; score pondéré, rang proposé, ex aequo, incomplet ; critère mis de côté puis remis', async () => {
     const w = await world();
@@ -180,34 +161,4 @@ describe('BAO-17 — priorités du portefeuille', () => {
     expect((await w.app.call('portfolio.priorities', { includeClosed: true })).rows.map((r) => r.name)).toEqual(['Alpha', 'Beta', 'Gamma']);
   }, 60_000);
 
-  it('droits : lecture seule → écritures refusées ; projet vu sans fiche → notes non lues ; projet non vu → pas de ligne ; aucun refus inscrit par la lecture', async () => {
-    const w = await world();
-    const c = await w.app.call('portfolio.saveCriterion', { name: 'Valeur', weight: 3, direction: 'higher_better', position: 0 });
-    await w.app.call('portfolio.setScore', { projectId: w.alpha.id, criterionId: c.id, score: 4 });
-    await w.app.call('portfolio.setScore', { projectId: w.beta.id, criterionId: c.id, score: 2 });
-    const owner = (await w.app.call('access.enableTeam', { confirm: true })).currentAccount!;
-    // Lecteur du portefeuille et de tout l'espace, sans écriture.
-    await member(w.app, owner.id, 'Léa', [group('portfolio'), { grant: READ, scope: WS }]);
-    const lea = await w.app.call('portfolio.priorities', {});
-    // Note 4 → (4 − 1) / 4 = 75 ; note 2 → 25.
-    expect(lea.rows.map((r) => [r.name, r.score])).toEqual([
-      ['Alpha', 75],
-      ['Beta', 25],
-      ['Gamma', null],
-    ]);
-    await expect(w.app.call('portfolio.setScore', { projectId: w.alpha.id, criterionId: c.id, score: 1 })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    await expect(w.app.call('portfolio.saveCriterion', { name: 'Autre', weight: 1, direction: 'higher_better', position: 1 })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    await expect(w.app.call('portfolio.archiveCriterion', { id: c.id, archived: true })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    // Tia : actions d'Alpha seulement (projet vu sans sa fiche) ; ni Beta ni Gamma.
-    await member(w.app, owner.id, 'Tia', [group('portfolio'), readType('action', w.alpha.id)]);
-    const refusals = denials(w.app);
-    const tia = await w.app.call('portfolio.priorities', { includeClosed: true });
-    expect(denials(w.app)).toBe(refusals);
-    expect(tia.rows).toEqual([{ projectId: w.alpha.id, code: null, name: 'Alpha', status: 'active', state: 'not_read', scores: {}, score: null, rated: 0, total: 1, rank: null, tied: false, detail: [] }]);
-    expect(JSON.stringify(tia)).not.toMatch(/Beta|Gamma|ALP/);
-    // Écriture d'une note par qui écrit le portefeuille et le projet.
-    await member(w.app, owner.id, 'Max', [group('portfolio'), group('portfolio', 'write'), { grant: READ, scope: WS }, { grant: { kind: 'nature', nature: 'write' }, scope: WS }]);
-    await w.app.call('portfolio.setScore', { projectId: w.gamma.id, criterionId: c.id, score: 3 });
-    expect((await w.app.call('portfolio.priorities', {})).rows.find((r) => r.name === 'Gamma')!.score).toBe(50);
-  }, 60_000);
 });

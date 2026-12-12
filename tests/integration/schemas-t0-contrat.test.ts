@@ -1,13 +1,12 @@
 /**
  * SCHEMAS T0 — contrat des documents : un schéma est un document du projet, chaque enregistrement fait une version.
  * Par l'API réelle : création (version 1), nouvelle version (`baseVersion` exigée), relecture, refus nommés en français,
- * aucune écriture après un refus, projet non modifiable, droits (équipe), libellés du Journal, texte de recherche.
+ * aucune écriture après un refus, projet non modifiable, libellés du Journal, texte de recherche.
  */
 import { existsSync, readFileSync, writeFileSync, chmodSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import { ACCESS_RULES } from '../../src/backend/modules/access/service';
 import { DocumentService } from '../../src/backend/modules/documents/service';
 import { DIAGRAM_LIMITS, parseDiagramBytes } from '../../src/core/diagrams';
 import { PROGRAM_EXTENSIONS } from '../../src/core/documents/program-files';
@@ -258,39 +257,5 @@ describe('SCHEMAS T0 — lecture d’un fichier hostile', () => {
     const d = await create(sampleMindmap());
     tamper(d.versions[0]!.absolutePath, JSON.stringify(sampleProcedure()));
     expect((await refusal(app.call('documents.readDiagram', { documentId: d.item.id }))).code).toBe('WORKSPACE_INVALID');
-  });
-});
-
-describe('SCHEMAS T0 — droits', () => {
-  it('règles : création comme `documents.importFile` (nouvel objet du type), version = écriture du document, lecture = lecture du document', () => {
-    const importFile = ACCESS_RULES.get('documents.importFile')!;
-    const createRule = ACCESS_RULES.get('documents.createDiagram')!;
-    expect([createRule.nature, createRule.group, createRule.target]).toEqual([importFile.nature, importFile.group, importFile.target]);
-    const importVersion = ACCESS_RULES.get('documents.importVersion')!;
-    const saveRule = ACCESS_RULES.get('documents.saveDiagramVersion')!;
-    expect([saveRule.nature, saveRule.group, saveRule.target]).toEqual([importVersion.nature, importVersion.group, importVersion.target]);
-    const get = ACCESS_RULES.get('documents.get')!;
-    const readRule = ACCESS_RULES.get('documents.readDiagram')!;
-    expect([readRule.nature, readRule.group, readRule.target]).toEqual([get.nature, get.group, get.target]);
-  });
-
-  it('équipe : un lecteur lit le schéma, ne crée ni n’enregistre ; un tiers ne lit pas ; rien n’est écrit', async () => {
-    const d = await create(sampleMindmap());
-    const owner = await app.call('access.enableTeam', { confirm: true });
-    const lecture = await app.call('access.createRole', { name: 'Lecture', permissions: [{ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'project', projectId } }] });
-    const lecteur = await app.call('access.createAccount', { name: 'Lecteur' });
-    await app.call('access.assign', { accountId: lecteur.id, roleId: lecture.id, scope: { kind: 'project', projectId } });
-    const tiers = await app.call('access.createAccount', { name: 'Tiers' });
-    const before = counts();
-    await app.call('access.selectAccount', { accountId: lecteur.id });
-    expect((await app.call('documents.readDiagram', { documentId: d.item.id })).content).toEqual(sampleMindmap());
-    expect((await refusal(create(sampleMindmap(), 'Interdit'))).code).toBe('FORBIDDEN');
-    expect((await refusal(app.call('documents.saveDiagramVersion', { documentId: d.item.id, baseVersion: 1, content: sampleMindmap() }))).code).toBe('FORBIDDEN');
-    expect((await app.call('documents.listDiagrams', { projectId })).map((x) => x.item.id)).toEqual([d.item.id]);
-    await app.call('access.selectAccount', { accountId: tiers.id });
-    expect((await refusal(app.call('documents.readDiagram', { documentId: d.item.id }))).code).toBe('FORBIDDEN');
-    expect((await refusal(app.call('documents.listDiagrams', { projectId }))).code).toBe('FORBIDDEN');
-    await app.call('access.selectAccount', { accountId: owner.currentAccount!.id });
-    expect(counts()).toEqual(before);
   });
 });

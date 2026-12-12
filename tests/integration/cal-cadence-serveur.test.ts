@@ -2,34 +2,28 @@
  * CAL-l (UC-16, UC-15 ; D-183 (1), D-184 QL-1 à QL-4 ; D-185) — cadence « tous les N jours de travail » et changement de la façon de compter d'une
  * répétition, contre les vrais modules. Le **serveur** décide : une carte qui se répète en jours de travail est contrôlée à l'origine avec le calendrier
  * qu'il résout lui-même (jamais un calendrier de l'écran) ; chaque date vient N jours de travail après la dernière carte faite ; le changement implicite
- * de la façon de compter est refusé (à l'origine et au point), le changement explicite (`modeChangeOn`, `modeChange: true`) est contrôlé sans calendrier.
+ * de la façon de compter est refusé, le changement explicite (`modeChangeOn`, `modeChange: true`) est contrôlé sans calendrier.
  *
- * Horloge injectée, dates écrites en dur, `TZ=Europe/Paris` ; calendrier lundi à vendredi (départ) sauf mention. « Au point » : rejeu de source `'point'`
- * joué par appels directs (`capture.replay`, précédent `cal-echeances-serveur.test.ts`) ; « reçu » : source `'received'`. Poste ancien : le module
- * `automations` sans sa dernière migration ; récepteur à contrat ancien : schémas d'avant (précédent `b2-champs-deux-postes.test.ts:129-160`).
+ * Horloge injectée, dates écrites en dur, `TZ=Europe/Paris` ; calendrier lundi à vendredi (départ) sauf mention. Poste ancien : le module
+ * `automations` sans sa dernière migration (échange par fichier de projet). Les essais « au point », « reçu », deux postes et droits ont été
+ * retirés avec le travail en équipe (D-313).
  *
  * Chaque essai neuf dit s'il est un rouge attendu ou un témoin (vert avant et après). Rouge attendu = le contrat refuse `'workday'`, `modeChangeOn` ou
  * `modeChange` avant le code, ou la phrase attendue n'est pas rendue.
  */
 import { join } from 'node:path';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { z } from 'zod';
+import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
-import { PosError } from '../../src/core/contracts/errors';
-import { SyncService } from '../../src/backend/modules/sync/service';
 import { collectProject, commonStateTables } from '../../src/backend/modules/projectfile/select';
 import { automationsMigrations } from '../../src/backend/modules/automations/migrations';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
-import type { BackendModule, ModuleContext } from '../../src/backend/modules/types';
-import { API_PARAM_SCHEMAS } from '../../src/core/contracts/api';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { nextWorkdayOccurrence } from '../../src/core/domain/automation-dates';
 import { DUE_DAYS_UNREAD } from '../../src/core/domain/automation-steps';
 import { DEPARTURE_DAYS } from '../../src/core/domain/workday-words';
 import { calendarsOf } from '../../src/core/domain/workcal-resolve';
 import { createWorkCalendar } from '../../src/core/domain/workdays';
-import { newId } from '../../src/core/domain/ids';
 import { canonicalRows } from '../../src/core/domain/project-relay';
 import { runDueRepeat, type DueRights } from '../../src/renderer/features/projects/views/automation-due';
 import { dueAdvanced, dueOffNote } from '../../src/renderer/features/projects/views/automation-due-messages';
@@ -40,7 +34,6 @@ import { dueDaysFrom, readButtonContext } from '../../src/renderer/features/proj
 import { demenagementMethod, introduce, seedDemenagement, testEnv as f1aTestEnv, type TestEnv as F1aEnv } from './f1a-montage';
 import { call as rawCall, clockAt, relayKit, spaceFingerprint, type RelayKit, type Station } from './f3-montage';
 import { pathIn, setDay, takeAt } from './f3-retour-montage';
-import { boards, refusedHere, settle, sync, VIEW as MVIEW, world as pairWorld } from './t11-montage';
 import { callOf, context, publishWithOwner, READ, setup as execSetup, spy, VIEW } from './t11-exec-montage';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
@@ -55,7 +48,6 @@ const SAME_DUE = 'Cette échéance compte déjà ainsi : rien n’a été modifi
 const PAST = 'La prochaine date ne peut pas être passée : rouvrez la répétition et refaites le changement.';
 const MOVED = 'La répétition a changé entre-temps (une carte a été faite) : rouvrez-la et refaites le changement.';
 const ASIDE = 'Cette répétition est mise de côté : remettez-la en service avant de changer sa façon de compter.';
-const ADVANCED = 'L’échéance de cette carte a avancé entre-temps : ouvrez la carte suivante et refaites le changement.';
 const NO_SERIES = 'Cochez d’abord « Répéter l’échéance » : il n’y a pas de façon de compter à changer.';
 const BOUNDS = 'Pour compter en jours de travail, la date va du 1er janvier 2000 au 31 décembre 2999.';
 const NOT_OCCURRENCE = 'Cette date n’est pas une date de la répétition : aucune carte n’est créée.';
@@ -71,11 +63,6 @@ const span = (from: string, to: string = from) => ({ from, to, part: 'day' as co
 const call = (app: BackendApp, method: string, params?: unknown): Promise<any> => (app.call as (m: string, p?: unknown) => Promise<unknown>)(method, params) as Promise<any>;
 const RIGHTS: OpenRights = { create: true, placeCard: true, readLabels: true, attachLabels: true, addEntries: true, edit: true, press: true };
 const DUE_RIGHTS: DueRights = { readLabels: true, readChecklist: true, attachLabels: true, addEntries: true, addLists: true, placeCard: true, reorder: true, create: true, archive: true, press: true };
-
-const contexts = new Map<string, ModuleContext>();
-function withContexts(modules: readonly BackendModule[] = BACKEND_MODULES): BackendModule[] {
-  return modules.map((m) => (m.createHandlers ? { ...m, createHandlers: (ctx: ModuleContext) => (contexts.set(m.id, ctx), m.createHandlers!(ctx)) } : m));
-}
 
 let env: TestEnv | undefined;
 let other: { cleanup(): void }[] = [];
@@ -111,8 +98,7 @@ interface WorldOptions {
 async function world(o: WorldOptions = {}) {
   const clock = { t: at(o.day ?? '2026-08-07') };
   env = testEnv();
-  contexts.clear();
-  const app: BackendApp = env.makeApp({ clock: () => new Date(clock.t), modules: withContexts() });
+  const app: BackendApp = env.makeApp({ clock: () => new Date(clock.t) });
   await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'Équipe' });
   await publish(app, 'essai.defaut', o.defaultAssignee ?? null);
   const project = await app.call('projects.create', { name: 'Libre', methodKey: 'essai.defaut' });
@@ -148,9 +134,6 @@ async function world(o: WorldOptions = {}) {
       await app.call('board.placeCard', { itemId: card!.id, viewKey: VIEW, columnId: col!.id });
       return card!;
     },
-    /** Rejeu d'une opération captée, comme le fait le module de synchronisation (source `'point'` ou `'received'`). */
-    replay: (method: string, params: unknown, source: 'point' | 'received', createdIds: string[] = []) =>
-      contexts.get('sync')!.capture.replay({ id: newId(), method, params, createdIds, accountId: app.requireSession().actor.id, accountName: app.requireSession().actor.name, at: new Date(clock.t).toISOString(), source, scopes: [{ kind: 'project', projectId: project.id }] } as never) as Promise<{ ok: boolean; data?: any; error?: { code: string; message: string } }>,
   };
   return w;
 }
@@ -166,13 +149,6 @@ async function refusal(p: Promise<unknown>): Promise<{ code: string; message: st
   }
   throw new Error('Un refus était attendu : l’appel a réussi.');
 }
-/** Le refus d'un rejeu (réponse `ok: false`). */
-async function refusalAt(p: Promise<{ ok: boolean; error?: { code: string; message: string } }>): Promise<{ code: string; message: string }> {
-  const res = await p;
-  if (res.ok) throw new Error('Un refus était attendu : le rejeu a réussi.');
-  return { code: res.error!.code, message: res.error!.message };
-}
-
 /** Une répétition « tous les 3 jours » depuis le lundi 2026-08-03, cartes du 03 et du jeudi 06 faites (horloge au vendredi 07). */
 async function threeDays(w: W): Promise<string> {
   const id = (await w.save()).cardRepeats[0].id as string;
@@ -203,19 +179,17 @@ describe('CAL-l 2.1 à 2.4 — l’unité « jours de travail » et le changemen
     await expect(w.begin(id, '2026-08-03')).resolves.toMatchObject({ occurrenceOn: '2026-08-03' });
   });
 
-  it('2.3 [rouge attendu] changement implicite refusé, à l’origine et au point : « jours » → « jours de travail » et « jours de travail » → « semaines »', async () => {
+  it('2.3 [rouge attendu] changement implicite refusé à l’origine : « jours » → « jours de travail » et « jours de travail » → « semaines »', async () => {
     const w = await world();
     const id = await threeDays(w);
     // Sans marque, « jours » → « jours de travail » : refusé avec la phrase du changement fait ailleurs, rien n'est écrit.
     const before = w.snapshot();
     expect((await refusal(w.save({ id, unit: 'workday', every: 2, firstOn: '2026-08-10' }))).message).toContain(IMPLICIT_CARD);
-    expect((await refusalAt(w.replay('automation.saveRepeat', w.values({ id, unit: 'workday', every: 2, firstOn: '2026-08-10' }), 'point'))).message).toContain(IMPLICIT_CARD);
     expect(w.snapshot()).toBe(before);
     // Une répétition « jours de travail » (changement explicite d'abord), puis « jours de travail » → « semaines » sans marque : refusé de même.
     await w.save(toWorkdays(w, id));
     const mid = w.snapshot();
     expect((await refusal(w.save({ id, unit: 'week', every: 1, firstOn: '2026-08-10' }))).message).toContain(IMPLICIT_CARD);
-    expect((await refusalAt(w.replay('automation.saveRepeat', w.values({ id, unit: 'week', every: 1, firstOn: '2026-08-10' }), 'point'))).message).toContain(IMPLICIT_CARD);
     expect(w.snapshot()).toBe(mid);
   });
 
@@ -226,18 +200,7 @@ describe('CAL-l 2.1 à 2.4 — l’unité « jours de travail » et le changemen
     expect((await w.save({ id, unit: 'week', every: 1, firstOn: '2026-08-10', paused: true })).cardRepeats[0]).toMatchObject({ unit: 'week', paused: true });
   });
 
-  it('2.3 ter [témoin : vert avant et après ; relance 1, R12, serveur-5] le changement implicite refusé au point est appliqué tel quel au rejeu « reçu » (le point décide, le rejeu reçu applique)', async () => {
-    const w = await world();
-    const id = await threeDays(w);
-    const implicit = w.values({ id, unit: 'workday', every: 2, firstOn: '2026-08-10' });
-    expect((await refusalAt(w.replay('automation.saveRepeat', implicit, 'point'))).message).toContain(IMPLICIT_CARD); // la prémisse : le point la refuse
-    expect(w.db().all('SELECT unit FROM automation_card_repeats')).toEqual([{ unit: 'day' }]);
-    const received = await w.replay('automation.saveRepeat', implicit, 'received');
-    expect(received.ok, JSON.stringify(received)).toBe(true);
-    expect(w.db().all('SELECT unit, every, first_on FROM automation_card_repeats')).toEqual([{ unit: 'workday', every: 2, first_on: '2026-08-10' }]);
-  });
-
-  it('2.4 [rouge attendu] échéance qui se répète : changement implicite refusé en service, à l’origine et au point ; libre après « Ne plus répéter »', async () => {
+  it('2.4 [rouge attendu] échéance qui se répète : changement implicite refusé en service, à l’origine ; libre après « Ne plus répéter »', async () => {
     const w = await world();
     const card = await w.card('Rapport', '2026-08-07');
     // Création directement en jours de travail : accepté (aucune série en service, rien à changer).
@@ -245,7 +208,6 @@ describe('CAL-l 2.1 à 2.4 — l’unité « jours de travail » et le changemen
     expect(st.dueRepeats[0]).toMatchObject({ unit: 'workday', every: 2 });
     const before = w.snapshot();
     expect((await refusal(call(w.app, 'automation.setDueRepeat', { projectId: w.projectId, itemId: card.id, rule: { unit: 'month', every: 1, anchorDay: 7 } }))).message).toContain(IMPLICIT_DUE);
-    expect((await refusalAt(w.replay('automation.setDueRepeat', { projectId: w.projectId, itemId: card.id, rule: { unit: 'month', every: 1, anchorDay: 7 } }, 'point'))).message).toContain(IMPLICIT_DUE);
     expect(w.snapshot()).toBe(before);
     // « Ne plus répéter » puis un réglage dans l'autre mode : une création, libre de tout mode.
     await call(w.app, 'automation.setDueRepeat', { projectId: w.projectId, itemId: card.id, rule: null });
@@ -329,23 +291,6 @@ describe('CAL-l 2.5 à 2.9 — le serveur juge la date avec ses propres jours', 
     const id = (await w.save({ unit: 'workday', every: 2 })).cardRepeats[0].id as string;
     await expect(w.begin(id, '2026-08-11')).resolves.toMatchObject({ occurrenceOn: '2026-08-11' });
     for (const d of ['2026-08-03', '2026-08-05', '2026-08-07']) await expect(w.begin(id, d), d).resolves.toMatchObject({ occurrenceOn: d });
-  });
-
-  it('2.7 quater [témoin : vert avant et après ; relance 1, R7, cas J1] un poste en retard de DEUX gestes (jours → jours de travail → semaines) : sa modification ordinaire « jours », rejouée au point, est acceptée et réécrit la répétition avec ses valeurs (D-60 (1))', async () => {
-    const w = await world({ day: '2026-08-07' });
-    const id = (await w.save({ unit: 'day', every: 3 })).cardRepeats[0].id as string;
-    await w.begin(id, '2026-08-03');
-    await w.begin(id, '2026-08-06');
-    await w.save({ id, unit: 'workday', every: 2, firstOn: '2026-08-10', paused: false, modeChangeOn: '2026-08-07' });
-    w.day('2026-08-10');
-    await w.begin(id, '2026-08-10');
-    w.day('2026-08-12');
-    await w.save({ id, unit: 'week', every: 1, firstOn: '2026-08-17', paused: false, modeChangeOn: '2026-08-12' });
-    const old = await w.replay('automation.saveRepeat', w.values({ id, unit: 'day', every: 3, firstOn: '2026-08-03' }), 'point');
-    expect(old.ok, JSON.stringify(old)).toBe(true);
-    expect(w.db().all('SELECT unit, every, first_on FROM automation_card_repeats')).toEqual([{ unit: 'day', every: 3, first_on: '2026-08-03' }]);
-    // la pause du même poste en retard est acceptée de la même façon
-    expect((await w.replay('automation.saveRepeat', w.values({ id, unit: 'day', every: 3, firstOn: '2026-08-03', paused: true }), 'point')).ok).toBe(true);
   });
 
   it('2.7 ter [témoin : vert avant et après ; relance 1, R6] absence de l’équipe jusqu’au 31/12/2999 notée le 07 : le serveur accepte les dates déjà venues (le 07, puis les manquées), et refuse celle du 10', async () => {
@@ -571,25 +516,6 @@ describe('CAL-l 2.10 à 2.13 — ouverture et avance par l’écran sur le vrai 
     expect(bout.created).toHaveLength(1);
     expect(JSON.stringify(bout.created[0])).toContain('jours de Basile');
   });
-
-  it('2.12 [rouge attendu] deux postes : B crée la carte du 07 ; A, qui a reçu la ligne de B, n’en crée pas de seconde', async () => {
-    const clk = { t: at('2026-08-07') };
-    const w = await pairWorld(BACKEND_MODULES, () => new Date(clk.t));
-    other.push({ cleanup: () => env?.cleanup() });
-    const b = await boards(w);
-    const pid = b.one.p.id as string;
-    const tpl = (await w.a.call('board.saveTemplate', { projectId: pid, typeKey: 'action', title: 'Point', fields: {}, labelNames: [], entries: [] })).id;
-    await settle(w);
-    await call(w.a, 'automation.saveRepeat', { projectId: pid, viewKey: MVIEW, templateId: tpl, column: b.one.b.id, unit: 'workday', every: 2, firstOn: '2026-08-03', dueOffset: null });
-    await settle(w);
-    const open = async (x: BackendApp) => runOpening(callOf(x), { ctx: await context(x, pid), repeats: (await x.call('automation.list', { projectId: pid })).cardRepeats, today: '2026-08-07', station, rights: RIGHTS });
-    expect((await open(w.n)).created).toHaveLength(1);
-    await settle(w);
-    expect((await open(w.a)).created).toEqual([]);
-    await settle(w);
-    const cards = (await w.a.call('items.list', { projectId: pid })).filter((i) => i.title === 'Point');
-    expect(cards).toHaveLength(1);
-  }, 400_000);
 
   it('2.13 [rouge attendu] échéance qui se répète « tous les 2 jours de travail » : vendredi 07 coché le 07 → mardi 11 ; Claire (valeur par défaut, responsable vidé) absente le 11 → mercredi 12, sans « tombe un jour non travaillé »', async () => {
     const w = await world({ defaultAssignee: 'Claire' });
@@ -863,17 +789,6 @@ describe('CAL-l 2.17 et 2.18 — barrière de version et poste resté ancien', (
     const lend2 = await rawCall(r.paul.app, 'projectfile.give', { projectId: r.seed.projectId, plain: true, to: 'Marie', until: '2026-11-20' });
     await expect(rawCall(r.marie.app, 'projectfile.inspect', { filePath: r.file(lend2) })).rejects.toMatchObject({ code: 'VALIDATION', details: { reason: 'schema_differs', side: 'here-newer' } });
   });
-
-  it('2.18 [rouge attendu] opération d’un poste resté ancien rejouée au point : `setDueRepeat` en « mois » sur une série en service « jours de travail » → refusé `VALIDATION`, série inchangée, aucun événement', async () => {
-    const w = await world();
-    const card = await w.card('Rapport', '2026-08-07');
-    await call(w.app, 'automation.setDueRepeat', { projectId: w.projectId, itemId: card.id, rule: { unit: 'workday', every: 2, anchorDay: 1 } });
-    const before = w.snapshot();
-    const r = await refusalAt(w.replay('automation.setDueRepeat', { projectId: w.projectId, itemId: card.id, rule: { unit: 'month', every: 1, anchorDay: 7 } }, 'point'));
-    expect(r.code).toBe('VALIDATION');
-    expect(r.message).toContain(IMPLICIT_DUE);
-    expect(w.snapshot()).toBe(before);
-  });
 });
 
 /* ================================================================================================ 2.19 à 2.22 : le changement explicite d'une carte qui se répète */
@@ -922,41 +837,15 @@ describe('CAL-l 2.19 à 2.22 — changer la façon de compter d’une carte qui 
     await expect(w.begin(id, '2026-08-19')).resolves.toMatchObject({ occurrenceOn: '2026-08-19' });
   });
 
-  it('2.21 [rouge attendu] sans la marque : refusé à l’origine et au rejeu de source « point », rien n’est écrit, aucun événement ; l’opération marquée, rejouée « reçue », est appliquée telle quelle', async () => {
+  it('2.21 [rouge attendu] sans la marque : refusé à l’origine, rien n’est écrit, aucun événement', async () => {
     const w = await world();
     const id = await threeDays(w);
     const before = w.snapshot();
     const unmarked = toWorkdays(w, id);
     delete unmarked.modeChangeOn;
     expect((await refusal(w.save(unmarked))).message).toContain(IMPLICIT_CARD);
-    expect((await refusalAt(w.replay('automation.saveRepeat', unmarked, 'point'))).message).toContain(IMPLICIT_CARD);
     expect(w.snapshot()).toBe(before);
     expect(w.events().filter((e) => e.action === 'automation.repeat_saved')).toEqual([]);
-    const received = await w.replay('automation.saveRepeat', toWorkdays(w, id), 'received');
-    expect(received.ok, JSON.stringify(received)).toBe(true);
-    expect((await w.list()).cardRepeats[0]).toMatchObject({ unit: 'workday', every: 2, firstOn: '2026-08-10' });
-  });
-
-  it('2.21 bis [rouge attendu ; relance 1, R12, serveur-3 et serveur-5] l’opération sans marque, refusée au point, et l’opération marquée que les gardes du point refuseraient (prochaine date = dernière carte) sont appliquées telles quelles au rejeu « reçu »', async () => {
-    const w = await world();
-    const id = await threeDays(w); // dernière carte faite : le jeudi 06
-    // (1) Marquée mais refusée par les gardes : prochaine date 06 = la dernière carte, geste le 05 (proche de l'horloge) → « une carte a été faite entre-temps » au point.
-    const stale = toWorkdays(w, id, { firstOn: '2026-08-06', modeChangeOn: '2026-08-05' });
-    const before = w.snapshot();
-    expect((await refusalAt(w.replay('automation.saveRepeat', stale, 'point'))).message).toBe(MOVED);
-    expect(w.snapshot()).toBe(before);
-    const applied = await w.replay('automation.saveRepeat', stale, 'received');
-    expect(applied.ok, JSON.stringify(applied)).toBe(true);
-    expect(w.db().all('SELECT unit, every, first_on FROM automation_card_repeats')).toEqual([{ unit: 'workday', every: 2, first_on: '2026-08-06' }]);
-    // (2) Sans marque, dans l'autre mode (refusée à l'origine et au point en 2.21) : appliquée telle quelle, sur une autre répétition « jours ».
-    const o = await world();
-    const oid = await threeDays(o);
-    const unmarked = toWorkdays(o, oid);
-    delete unmarked.modeChangeOn;
-    expect((await refusalAt(o.replay('automation.saveRepeat', unmarked, 'point'))).message).toContain(IMPLICIT_CARD);
-    const again = await o.replay('automation.saveRepeat', unmarked, 'received');
-    expect(again.ok, JSON.stringify(again)).toBe(true);
-    expect(o.db().all('SELECT unit, every, first_on FROM automation_card_repeats')).toEqual([{ unit: 'workday', every: 2, first_on: '2026-08-10' }]);
   });
 
   it('2.22 [rouge attendu] gardes du changement : chaque refus dit sa phrase et n’écrit rien', async () => {
@@ -986,13 +875,10 @@ describe('CAL-l 2.19 à 2.22 — changer la façon de compter d’une carte qui 
     expect(w.snapshot()).toBe(aside);
     await call(w.app, 'automation.restoreRepeat', { projectId: w.projectId, id });
     const restored = w.snapshot(); // la mise de côté et la remise en service écrivent deux événements que l'empreinte compte : on compare à cet état
-    // Le jour du geste loin de l'horloge : refusé à l'origine (phrase du poste), accepté au rejeu de source « point » (le point juge sur le jour du geste).
+    // Le jour du geste loin de l'horloge : refusé à l'origine (phrase du poste), rien n'est écrit.
     expect((await refusal(marked({ modeChangeOn: '2026-09-30', firstOn: '2026-10-02' }))).message).toMatch(/trop éloignée de l’horloge/);
     expect(w.snapshot()).toBe(restored);
     expect(w.db().all('SELECT unit FROM automation_card_repeats')).toEqual([{ unit: 'day' }]);
-    const atPoint = await w.replay('automation.saveRepeat', toWorkdays(w, id, { modeChangeOn: '2026-09-30', firstOn: '2026-10-02' }), 'point');
-    expect(atPoint.ok, JSON.stringify(atPoint)).toBe(true);
-    expect(w.db().all('SELECT unit, first_on FROM automation_card_repeats')).toEqual([{ unit: 'workday', first_on: '2026-10-02' }]);
   });
 
   it('2.22 bis [rouge attendu] répétition en pause : le changement est accepté et elle reste en pause', async () => {
@@ -1039,670 +925,5 @@ describe('CAL-l 2.23 — changer la façon de compter d’une échéance qui se 
     expect((await refusal(set(bare.id, { unit: 'workday', every: 2, anchorDay: 1 }, { modeChange: true }))).message).toBe(NO_SERIES);
     expect((await refusal(set(card.id, { unit: 'week', every: 1, anchorDay: 1 }, { modeChange: true }))).message).toBe(SAME_DUE);
     expect(w.snapshot()).toBe(before);
-  });
-});
-
-/* ================================================================================================ 2.24 : le droit d'écrire la répétition */
-
-describe('CAL-l 2.24 — droit d’écrire la répétition', () => {
-  it('2.24 [rouge attendu : le contrat refuse le champ avant le code] en équipe, seul qui écrit la répétition change sa façon de compter ; refus de droit, rien n’est écrit', async () => {
-    const x = await world();
-    const id = await threeDays(x);
-    const card = await x.card('Rapport', '2026-08-07');
-    await call(x.app, 'automation.setDueRepeat', { projectId: x.projectId, itemId: card.id, rule: { unit: 'day', every: 2, anchorDay: 1 } });
-    const owner = (await x.app.call('access.enableTeam', { confirm: true })).currentAccount!;
-    const accounts: Record<string, string> = {};
-    for (const p of await x.app.call('access.presets')) {
-      if (!['responsable-projet', 'contributeur', 'observateur'].includes(p.key)) continue;
-      const acc = await x.app.call('access.createAccount', { name: `Compte ${p.name}` });
-      const role = await x.app.call('access.createRole', { name: `Rôle ${p.name}`, fromPreset: p.key });
-      await x.app.call('access.assign', { accountId: acc.id, roleId: role.id, scope: { kind: 'project', projectId: x.projectId } });
-      accounts[p.key] = acc.id;
-    }
-    const as = (k: string) => x.app.call('access.selectAccount', { accountId: accounts[k]! });
-    const before = x.snapshot();
-    const change = () => x.save(toWorkdays(x, id));
-    const changeDue = () => call(x.app, 'automation.setDueRepeat', { projectId: x.projectId, itemId: card.id, rule: { unit: 'workday', every: 2, anchorDay: 1 }, modeChange: true });
-    await as('contributeur');
-    await expect(change()).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    await as('observateur');
-    await expect(change()).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    await expect(changeDue()).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    expect(x.snapshot()).toBe(before);
-    await as('responsable-projet');
-    expect((await change()).cardRepeats[0]).toMatchObject({ unit: 'workday' });
-    expect((await changeDue()).dueRepeats[0]).toMatchObject({ unit: 'workday' });
-    expect(owner.id).toBeTruthy();
-  });
-});
-
-/* ================================================================================================ 2.25 : deux postes et le point */
-
-describe('CAL-l 2.25 — deux postes et le point (vrais modules)', () => {
-  async function pair(day: string) {
-    const clk = { t: at(day) };
-    const w = await pairWorld(BACKEND_MODULES, () => new Date(clk.t));
-    other.push({ cleanup: () => env?.cleanup() });
-    const b = await boards(w);
-    const pid = b.one.p.id as string;
-    const tpl = (await w.a.call('board.saveTemplate', { projectId: pid, typeKey: 'action', title: 'Point', fields: {}, labelNames: [], entries: [] })).id as string;
-    await settle(w);
-    const id = (await call(w.a, 'automation.saveRepeat', { projectId: pid, viewKey: MVIEW, templateId: tpl, column: b.one.b.id, unit: 'day', every: 3, firstOn: '2026-08-03', dueOffset: null })).cardRepeats[0].id as string;
-    await call(w.a, 'automation.beginRun', { projectId: pid, sourceKind: 'repeat', sourceId: id, occurrenceOn: '2026-08-03', today: day, station });
-    await call(w.a, 'automation.beginRun', { projectId: pid, sourceKind: 'repeat', sourceId: id, occurrenceOn: '2026-08-06', today: day, station });
-    await settle(w);
-    const values = (over: Record<string, unknown> = {}) => ({ projectId: pid, id, viewKey: MVIEW, templateId: tpl, column: b.one.b.id, unit: 'day', every: 3, firstOn: '2026-08-03', dueOffset: null, ...over });
-    return { w, clk, pid, id, values, set: (d: string) => (clk.t = at(d)) };
-  }
-  const text = (x: BackendApp) => JSON.stringify(x.requireSession().db.all(`SELECT id, method, state, reason, error FROM sync_ops WHERE method LIKE 'automation.%' ORDER BY rowid`));
-
-  it('2.25 premier tiret [rouge attendu ; relance 1, R12, serveur-4 et couverture-8] B reçoit le changement de A, ouvre le 10 par `runOpening` sur le vrai module et crée UNE carte (le 09 de l’ancienne façon n’est pas proposé) ; A n’en crée pas de seconde', async () => {
-    const x = await pair('2026-08-07');
-    await call(x.w.a, 'automation.saveRepeat', x.values({ unit: 'workday', every: 2, firstOn: '2026-08-10', modeChangeOn: '2026-08-07' }));
-    await settle(x.w);
-    const shape = (a: BackendApp) => a.requireSession().db.all('SELECT unit, every, first_on FROM automation_card_repeats');
-    const expected = [{ unit: 'workday', every: 2, first_on: '2026-08-10' }];
-    expect(shape(x.w.n)).toEqual(expected); // B a reçu le changement
-    expect(shape(x.w.a)).toEqual(expected);
-    x.set('2026-08-10'); // sans cela le serveur refuse le 10 comme date à venir
-    const open = async (a: BackendApp) => runOpening(callOf(a), { ctx: await context(a, x.pid), repeats: (await a.call('automation.list', { projectId: x.pid })).cardRepeats, today: '2026-08-10', station, rights: RIGHTS });
-    const onB = await open(x.w.n);
-    expect(onB.failures).toEqual([]);
-    expect(onB.created.map((c) => c.date)).toEqual(['2026-08-10']);
-    expect(onB.missed).toEqual([]);
-    await settle(x.w);
-    const onA = await open(x.w.a);
-    expect(onA.failures).toEqual([]);
-    expect(onA.created).toEqual([]);
-    await settle(x.w);
-    const points = (await x.w.a.call('items.list', { projectId: x.pid })).filter((i) => i.title === 'Point');
-    expect(points).toHaveLength(1);
-    const runs = (a: BackendApp) => a.requireSession().db.all<{ occurrence_on: string }>(`SELECT occurrence_on FROM automation_runs WHERE source_kind = 'repeat' ORDER BY occurrence_on`).map((r) => r.occurrence_on);
-    expect(runs(x.w.p)).toEqual(['2026-08-03', '2026-08-06', '2026-08-10']);
-  }, 400_000);
-
-  it('2.25 course 1 [rouge attendu] B, qui n’a pas reçu le changement, met la répétition en pause : refusé au point (« … changée sur un autre poste … ») ; avec la vraie requête de l’écran (`paused` compris), les trois copies convergent', async () => {
-    const x = await pair('2026-08-07');
-    // Le geste de A, construit par l'aperçu de l'écran sur la ligne que A lit (relance 1, R8) : `paused` y est toujours.
-    const repeat = (await call(x.w.a, 'automation.list', { projectId: x.pid })).cardRepeats[0];
-    const days = dueDaysFrom({ calendars: calendarsOf(await call(x.w.a, 'workcal.get')), readsPeople: true, me: 'Camille' }, '2026-08-07')('');
-    const preview = previewRepeatModeChange({ repeat, newUnit: 'workday', newEvery: 2, today: '2026-08-07', who: null, days });
-    if (!preview.ok) throw new Error(preview.sentence);
-    expect(preview.request).toMatchObject({ unit: 'workday', every: 2, firstOn: '2026-08-10', paused: false, modeChangeOn: '2026-08-07' });
-    await call(x.w.a, 'automation.saveRepeat', { projectId: x.pid, viewKey: MVIEW, ...preview.request });
-    await sync(x.w.a);
-    await call(x.w.n, 'automation.saveRepeat', x.values({ paused: true })); // ancienne unité, sans marque
-    await settle(x.w);
-    expect(refusedHere(x.w.n).filter((r) => r.method === 'automation.saveRepeat')).toHaveLength(1);
-    expect(text(x.w.n)).toContain('La façon de compter de cette répétition a été changée sur un autre poste');
-    const own = (a: BackendApp) => a.requireSession().db.all('SELECT unit, every, first_on, paused FROM automation_card_repeats');
-    // Le changement de A porte `paused: false` : B le reçoit en entier et sa mise en pause refusée est levée. Les trois copies sont égales (R8 : le « constat » d'une pause restée appliquée ne valait que pour un geste sans `paused`, que l'écran n'envoie jamais ; il reste pour un poste ancien, L4).
-    const expected = [{ unit: 'workday', every: 2, first_on: '2026-08-10', paused: 0 }];
-    expect(own(x.w.p)).toEqual(expected);
-    expect(own(x.w.a)).toEqual(expected);
-    expect(own(x.w.n)).toEqual(expected);
-  }, 400_000);
-
-  it('2.25 course 2 [rouge attendu] B crée la carte du 12 (ancienne façon) ; A, sans l’avoir reçue, change avec la prochaine date 12 : refusé au point (« … a changé entre-temps … »)', async () => {
-    const x = await pair('2026-08-07');
-    x.set('2026-08-12');
-    await call(x.w.n, 'automation.beginRun', { projectId: x.pid, sourceKind: 'repeat', sourceId: x.id, occurrenceOn: '2026-08-12', today: '2026-08-12', station });
-    await call(x.w.a, 'automation.saveRepeat', x.values({ unit: 'workday', every: 2, firstOn: '2026-08-12', modeChangeOn: '2026-08-12' }));
-    await sync(x.w.n);
-    // Relance 1, R1 : le refus du point réaligne A (voir 2.28) ; sa copie reprend « jours » au lieu de garder l'écriture refusée.
-    expect((await x.w.a.call('sync.syncNow')).realigned).toBe(true);
-    await settle(x.w);
-    expect(text(x.w.a)).toContain('La répétition a changé entre-temps (une carte a été faite)');
-    expect(x.w.p.requireSession().db.all('SELECT unit FROM automation_card_repeats')).toEqual([{ unit: 'day' }]);
-    expect(x.w.a.requireSession().db.all('SELECT unit FROM automation_card_repeats')).toEqual([{ unit: 'day' }]);
-  }, 400_000);
-
-  it('2.25 course 3 (limite L2) [rouge attendu] B a créé au point une carte du 09, antérieure au geste de A : le changement de A est accepté et la suite part de sa prochaine date', async () => {
-    const x = await pair('2026-08-07');
-    x.set('2026-08-09');
-    await call(x.w.n, 'automation.beginRun', { projectId: x.pid, sourceKind: 'repeat', sourceId: x.id, occurrenceOn: '2026-08-09', today: '2026-08-09', station });
-    x.set('2026-08-12');
-    // Relance 1, R12 (serveur-15) : la prochaine date que calcule l'écran de A. Sa dernière carte connue est le jeudi 06 ; 2 jours de travail plus loin : le 10, puis le 12 ;
-    // le geste date du 12 (la date ne peut pas être passée) : D0 = le mercredi 12. Le 13 n'est pas une date de cette suite.
-    await call(x.w.a, 'automation.saveRepeat', x.values({ unit: 'workday', every: 2, firstOn: '2026-08-12', modeChangeOn: '2026-08-12' }));
-    await sync(x.w.n);
-    await settle(x.w);
-    const rows = (a: BackendApp) => a.requireSession().db.all('SELECT unit, first_on FROM automation_card_repeats');
-    expect(rows(x.w.p)).toEqual([{ unit: 'workday', first_on: '2026-08-12' }]);
-    expect(rows(x.w.a)).toEqual(rows(x.w.p));
-    expect(rows(x.w.n)).toEqual(rows(x.w.p));
-    expect(x.w.p.requireSession().db.all<{ occurrence_on: string }>(`SELECT occurrence_on FROM automation_runs WHERE source_kind = 'repeat' ORDER BY occurrence_on`).map((r) => r.occurrence_on)).toEqual(['2026-08-03', '2026-08-06', '2026-08-09']);
-    // La suite part de la prochaine date de A (le 12), pas de la carte du 09 de B (qui donnerait le 11) : le 11 est refusé, le 12 et le 14 sont acceptés à leur jour.
-    const begin = (on: string) => call(x.w.a, 'automation.beginRun', { projectId: x.pid, sourceKind: 'repeat', sourceId: x.id, occurrenceOn: on, today: on, station });
-    x.set('2026-08-12');
-    await expect(call(x.w.a, 'automation.beginRun', { projectId: x.pid, sourceKind: 'repeat', sourceId: x.id, occurrenceOn: '2026-08-11', today: '2026-08-12', station })).rejects.toMatchObject({ code: 'VALIDATION', message: NOT_OCCURRENCE });
-    // Relance 2, Q7 (essais-3) : le 13 serait la suite de la carte du 09 de B (le 11, puis le 13) ; il est refusé parce que la suite part de la première date, le 12 (garde « pas avant la première date » de `isWorkdayOccurrence`) ; le 11, lui, est refusé par la garde « avant la première date ».
-    x.set('2026-08-13');
-    await expect(call(x.w.a, 'automation.beginRun', { projectId: x.pid, sourceKind: 'repeat', sourceId: x.id, occurrenceOn: '2026-08-13', today: '2026-08-13', station })).rejects.toMatchObject({ code: 'VALIDATION', message: NOT_OCCURRENCE });
-    x.set('2026-08-12');
-    await expect(begin('2026-08-12')).resolves.toMatchObject({ occurrenceOn: '2026-08-12' });
-    x.set('2026-08-14');
-    await expect(begin('2026-08-14')).resolves.toMatchObject({ occurrenceOn: '2026-08-14' });
-  }, 400_000);
-});
-
-/* ================================================================================================ 2.28 : relance 1, R1 — un refus définitif du changement réaligne l'auteur */
-
-describe('CAL-l 2.28 — R1 : le point refuse le changement de la façon de compter ; l’auteur reprend l’état du point (vrais modules, deux postes et le point)', () => {
-  /** Synchronisation de l'auteur : le réalignement est attendu (contrairement à `sync` de `t11-montage`, qui l'interdit). */
-  const syncRealigned = async (x: BackendApp) => {
-    const run = await x.call('sync.syncNow');
-    expect(run.ok, JSON.stringify(run)).toBe(true);
-    return run;
-  };
-  const cardRows = (a: BackendApp) => a.requireSession().db.all('SELECT unit, every, first_on, paused FROM automation_card_repeats');
-  const dueRows = (a: BackendApp) => a.requireSession().db.all('SELECT unit, every, target_card FROM automation_due_repeats');
-  // Un seul changement refusé dans chaque scénario : forme exacte au singulier. Les `not.toMatch` gardent les deux nombres.
-  const REALIGN_SAID = /1 changement de la façon de compter refusé par le point : la copie reprend l’état du point/;
-  const REALIGN_SAID_ANY = /changements? de la façon de compter refusés? par le point : la copie reprend l’état du point/;
-
-  async function pair(day: string) {
-    const clk = { t: at(day) };
-    const w = await pairWorld(BACKEND_MODULES, () => new Date(clk.t));
-    other.push({ cleanup: () => env?.cleanup() });
-    const b = await boards(w);
-    return { w, clk, b, pid: b.one.p.id as string, set: (d: string) => (clk.t = at(d)) };
-  }
-  const readDays = async (x: BackendApp, today: string) => dueDaysFrom({ calendars: calendarsOf(await call(x, 'workcal.get')), readsPeople: true, me: 'Camille' }, today)('');
-
-  it('2.28 course 2 [rouge attendu] A change comme l’écran (aperçu, `paused` compris) ; B a créé la carte du 12 : le point refuse ; A reprend « tous les 3 jours », rien d’une seconde cadence, l’écriture refusée est au dossier de récupération et la synchronisation le dit', async () => {
-    const x = await pair('2026-08-07');
-    const tpl = (await call(x.w.a, 'board.saveTemplate', { projectId: x.pid, typeKey: 'action', title: 'Point', fields: {}, labelNames: [], entries: [] })).id as string;
-    await settle(x.w);
-    const id = (await call(x.w.a, 'automation.saveRepeat', { projectId: x.pid, viewKey: MVIEW, templateId: tpl, column: x.b.one.b.id, unit: 'day', every: 3, firstOn: '2026-08-03', dueOffset: null })).cardRepeats[0].id as string;
-    for (const on of ['2026-08-03', '2026-08-06']) await call(x.w.a, 'automation.beginRun', { projectId: x.pid, sourceKind: 'repeat', sourceId: id, occurrenceOn: on, today: '2026-08-07', station });
-    await settle(x.w);
-    x.set('2026-08-12');
-    await call(x.w.n, 'automation.beginRun', { projectId: x.pid, sourceKind: 'repeat', sourceId: id, occurrenceOn: '2026-08-12', today: '2026-08-12', station });
-    await sync(x.w.n);
-    // Le geste de A, construit par l'aperçu de l'écran sur la ligne que A lit (sans la carte du 12).
-    const repeat = (await call(x.w.a, 'automation.list', { projectId: x.pid })).cardRepeats[0];
-    const preview = previewRepeatModeChange({ repeat, newUnit: 'workday', newEvery: 2, today: '2026-08-12', who: null, days: await readDays(x.w.a, '2026-08-12') });
-    if (!preview.ok) throw new Error(preview.sentence);
-    expect(preview.request).toMatchObject({ unit: 'workday', every: 2, paused: false, modeChangeOn: '2026-08-12' });
-    await call(x.w.a, 'automation.saveRepeat', { projectId: x.pid, viewKey: MVIEW, ...preview.request });
-    const run = await syncRealigned(x.w.a);
-    expect(refusedHere(x.w.a).filter((r) => r.method === 'automation.saveRepeat')).toHaveLength(1); // la prémisse : le point a refusé (MOVED)
-    expect(run.realigned).toBe(true);
-    expect(run.message).toMatch(REALIGN_SAID);
-    await settle(x.w);
-    const point = cardRows(x.w.p);
-    expect(point).toEqual([{ unit: 'day', every: 3, first_on: '2026-08-03', paused: 0 }]);
-    expect(cardRows(x.w.a)).toEqual(point);
-    expect(cardRows(x.w.n)).toEqual(point);
-    // A réclame une date de la cadence refusée : refusée à l'origine ; au point, aucune carte d'une seconde cadence.
-    x.set('2026-08-14');
-    await expect(call(x.w.a, 'automation.beginRun', { projectId: x.pid, sourceKind: 'repeat', sourceId: id, occurrenceOn: '2026-08-14', today: '2026-08-14', station })).rejects.toMatchObject({ code: 'VALIDATION', message: NOT_OCCURRENCE });
-    await settle(x.w);
-    expect(x.w.p.requireSession().db.all<{ occurrence_on: string }>(`SELECT occurrence_on FROM automation_runs WHERE source_kind = 'repeat' ORDER BY occurrence_on`).map((r) => r.occurrence_on)).toEqual(['2026-08-03', '2026-08-06', '2026-08-12']);
-    const kept = (await call(x.w.a, 'sync.recoveryList')).items.filter((i: { method: string | null }) => i.method === 'automation.saveRepeat');
-    expect(kept).toHaveLength(1);
-    expect(kept[0]).toMatchObject({ kind: 'operation', reason: 'refused' });
-  }, 400_000);
-
-  it('2.28 échéance (RC1-7) [rouge attendu] B avance la série ; A, sans l’avoir reçu, change comme l’écran : le point refuse (« … a avancé entre-temps … ») ; la série de A reprend l’unité du point', async () => {
-    const x = await pair('2026-08-07');
-    const card = await call(x.w.a, 'items.create', { projectId: x.pid, typeKey: 'action', title: 'Rapport', fields: { echeance: '2026-08-07' } });
-    await call(x.w.a, 'board.placeCard', { itemId: card.id, viewKey: MVIEW, columnId: x.b.one.b.id });
-    await call(x.w.a, 'board.setDone', { itemId: card.id, done: true });
-    await settle(x.w);
-    const rule = { unit: 'day', every: 2, anchorDay: 1 };
-    const series = (await call(x.w.a, 'automation.setDueRepeat', { projectId: x.pid, itemId: card.id, rule })).dueRepeats[0].series as string;
-    await settle(x.w);
-    const run = await call(x.w.n, 'automation.beginRun', { projectId: x.pid, sourceKind: 'due', sourceId: series, cardId: card.id, occurrenceOn: '2026-08-07', today: '2026-08-07', station });
-    const next = await call(x.w.n, 'items.create', { projectId: x.pid, typeKey: 'action', title: 'Rapport', fields: { echeance: '2026-08-09' } });
-    await call(x.w.n, 'automation.finishRun', { projectId: x.pid, runId: run.id, status: 'done', effects: JSON.stringify({ cards: [{ id: next.id, created: true, changes: [] }] }), nextCard: next.id });
-    await sync(x.w.n);
-    const repeat = (await call(x.w.a, 'automation.list', { projectId: x.pid })).dueRepeats[0];
-    const preview = previewDueModeChange({ repeat, dueOn: '2026-08-07', newUnit: 'workday', newEvery: 2, who: null, days: await readDays(x.w.a, '2026-08-07') });
-    if (!preview.ok) throw new Error(preview.sentence);
-    await call(x.w.a, 'automation.setDueRepeat', { projectId: x.pid, itemId: card.id, ...preview.request });
-    const synced = await syncRealigned(x.w.a);
-    expect(refusedHere(x.w.a).filter((r) => r.method === 'automation.setDueRepeat')).toHaveLength(1); // la prémisse : le point a refusé (« a avancé entre-temps »)
-    expect(synced.realigned).toBe(true);
-    expect(synced.message).toMatch(REALIGN_SAID);
-    await settle(x.w);
-    const point = dueRows(x.w.p);
-    expect(point).toEqual([{ unit: 'day', every: 2, target_card: next.id }]);
-    expect(dueRows(x.w.a)).toEqual(point);
-    expect(dueRows(x.w.n)).toEqual(point);
-    const kept = (await call(x.w.a, 'sync.recoveryList')).items.filter((i: { method: string | null }) => i.method === 'automation.setDueRepeat');
-    expect(kept).toHaveLength(1);
-  }, 400_000);
-
-  /** Une répétition « tous les 3 jours » avec ses cartes du 03 et du 06, et le changement vers « 2 jours de travail » fait sur A puis reçu au point (`send` faux : fait sur A, pas encore envoyé). */
-  async function changedOnA(send = true) {
-    const x = await pair('2026-08-07');
-    const tpl = (await call(x.w.a, 'board.saveTemplate', { projectId: x.pid, typeKey: 'action', title: 'Point', fields: {}, labelNames: [], entries: [] })).id as string;
-    await settle(x.w);
-    const base = { projectId: x.pid, viewKey: MVIEW, templateId: tpl, column: x.b.one.b.id, dueOffset: null };
-    const id = (await call(x.w.a, 'automation.saveRepeat', { ...base, unit: 'day', every: 3, firstOn: '2026-08-03' })).cardRepeats[0].id as string;
-    for (const on of ['2026-08-03', '2026-08-06']) await call(x.w.a, 'automation.beginRun', { projectId: x.pid, sourceKind: 'repeat', sourceId: id, occurrenceOn: on, today: '2026-08-07', station });
-    await settle(x.w);
-    await call(x.w.a, 'automation.saveRepeat', { ...base, id, unit: 'workday', every: 2, firstOn: '2026-08-10', paused: false, modeChangeOn: '2026-08-07' });
-    if (send) await sync(x.w.a);
-    return { ...x, id, base };
-  }
-  const text = (x: BackendApp) => JSON.stringify(x.requireSession().db.all(`SELECT id, method, state, reason, error FROM sync_ops WHERE method LIKE 'automation.%' ORDER BY rowid`));
-  const realignEvents = (a: BackendApp) => a.requireSession().db.all<{ data: string }>(`SELECT data FROM events WHERE action = 'sync.realign_required'`).filter((e) => e.data.includes('modeChangesRefused'));
-
-  /**
-   * Relance 2, Q1 (r1-3) : A fait le geste (refusé par le point, B a créé la carte du 12) ; avant la synchronisation, A fait d'autres écritures dont l'heure d'origine
-   * est en avance de 10 min sur l'horloge du point : le point répond `retry` (CLOCK) et les garde « à envoyer » pendant le réalignement. Correctif d'ORCH à l'intégration
-   * g30 (`q1-q3-1`, `q1-q3-2`) : après le réalignement, un réglage de répétition en attente est rejoué AVEC le juge (`reapplyAfterRealign`, sans source « reçue ») ;
-   * les autres portes du même défaut (écriture pendant le cycle, réalignement en échec, autre compte, échéance passée sur une autre carte) sont dans `cal-l-integration.test.ts`.
-   */
-  async function gestureThenHeld(second: 'same-repeat' | 'other-repeat', aheadMs = 10 * 60_000) {
-    const x = await pair('2026-08-07');
-    const tpl = (await call(x.w.a, 'board.saveTemplate', { projectId: x.pid, typeKey: 'action', title: 'Point', fields: {}, labelNames: [], entries: [] })).id as string;
-    await settle(x.w);
-    const base = { projectId: x.pid, viewKey: MVIEW, templateId: tpl, column: x.b.one.b.id, dueOffset: null };
-    const make = async (unit: string, every: number) => (await call(x.w.a, 'automation.saveRepeat', { ...base, unit, every, firstOn: '2026-08-03' })).cardRepeats.at(-1).id as string;
-    const id = await make('day', 3);
-    const other = await make('week', 1);
-    for (const on of ['2026-08-03', '2026-08-06']) await call(x.w.a, 'automation.beginRun', { projectId: x.pid, sourceKind: 'repeat', sourceId: id, occurrenceOn: on, today: '2026-08-07', station });
-    await settle(x.w);
-    x.set('2026-08-12');
-    await call(x.w.n, 'automation.beginRun', { projectId: x.pid, sourceKind: 'repeat', sourceId: id, occurrenceOn: '2026-08-12', today: '2026-08-12', station });
-    await sync(x.w.n);
-    const repeat = (await call(x.w.a, 'automation.list', { projectId: x.pid })).cardRepeats.find((r: { id: string }) => r.id === id);
-    const preview = previewRepeatModeChange({ repeat, newUnit: 'workday', newEvery: 2, today: '2026-08-12', who: null, days: await readDays(x.w.a, '2026-08-12') });
-    if (!preview.ok) throw new Error(preview.sentence);
-    await call(x.w.a, 'automation.saveRepeat', { projectId: x.pid, viewKey: MVIEW, ...preview.request });
-    x.clk.t = at('2026-08-12') + aheadMs;
-    if (second === 'same-repeat') await call(x.w.a, 'automation.saveRepeat', { projectId: x.pid, viewKey: MVIEW, ...preview.request, paused: true, modeChangeOn: undefined });
-    else await call(x.w.a, 'automation.saveRepeat', { ...base, id: other, unit: 'week', every: 1, firstOn: '2026-08-03', paused: true });
-    // Horloge du point : 10:00 du jour 12 ; les écritures de 10:10 sont en avance de plus de 5 min (`aheadMs` nul : aucun écart, tout part dans le même lot et reçoit une réponse définitive).
-    const spy = vi.spyOn(Date, 'now').mockReturnValue(at('2026-08-12'));
-    let run: Awaited<ReturnType<typeof syncRealigned>>;
-    try {
-      run = await syncRealigned(x.w.a);
-    } finally {
-      spy.mockRestore();
-    }
-    return { ...x, id, other, run };
-  }
-
-  it('2.28 A3 [rouge attendu ; relance 2, Q1 ; correctif d’ORCH à l’intégration g30] une pause de la MÊME répétition gardée par `retry` CLOCK pendant l’envoi n’est pas réappliquée après le réalignement (rejeu avec le juge) : elle reste « à envoyer », puis le point la refuse ; les lignes de A, du point et de B sont égales, rien d’une seconde cadence, chaque écriture est comptée une fois', async () => {
-    const x = await gestureThenHeld('same-repeat');
-    // Les prémisses : le geste seul est refusé par le point (MOVED), la pause est gardée par CLOCK ; le bilan compte chaque écriture une fois.
-    expect(refusedHere(x.w.a).filter((r) => r.method === 'automation.saveRepeat')).toHaveLength(1);
-    expect(text(x.w.a)).toContain(MOVED.slice(0, 60));
-    expect(x.run.refused).toBe(1);
-    expect(x.run.waiting).toBe(1);
-    expect(x.run.message).toContain('1 refusée par le point');
-    expect(x.run.message).toContain('1 gardée à envoyer');
-    expect(x.run.realigned).toBe(true);
-    expect(x.run.message).toMatch(REALIGN_SAID);
-    expect(x.run.recovered).toBe(1);
-    // Dès la fin de ce cycle, avant tout autre échange : la pause n'est pas appliquée (la copie de A est celle du point) et elle n'est pas perdue (« à envoyer », avec la phrase du juge).
-    const point = cardRows(x.w.p);
-    expect(point.filter((r) => r.unit === 'day')).toEqual([{ unit: 'day', every: 3, first_on: '2026-08-03', paused: 0 }]);
-    expect(cardRows(x.w.a)).toEqual(point);
-    expect(x.run.message).not.toMatch(/écritures? en attente réappliquées?/);
-    const held = x.w.a.requireSession().db.all<{ reason: string | null; error: string }>(`SELECT reason, error FROM sync_ops WHERE method = 'automation.saveRepeat' AND state = 'pending'`);
-    expect(held).toHaveLength(1);
-    expect(held[0]!.reason).toBe('at-return');
-    expect(JSON.parse(held[0]!.error)).toEqual({ code: 'VALIDATION', message: IMPLICIT_CARD });
-    expect((await call(x.w.a, 'sync.recoveryList')).items.filter((i: { method: string | null }) => i.method === 'automation.saveRepeat')).toHaveLength(1); // le geste, versé par le réalignement
-    // Synchronisation suivante : la pause part, le point la refuse (changement implicite, sans marque : aucun réalignement de plus).
-    const next = await sync(x.w.a);
-    expect(next.refused).toBe(1);
-    expect(next.sent).toBe(0);
-    const refused = x.w.a.requireSession().db.all<{ error: string }>(`SELECT error FROM sync_ops WHERE method = 'automation.saveRepeat' AND state = 'refused' ORDER BY local_seq`);
-    expect(refused.map((r) => (JSON.parse(r.error) as { message: string }).message)).toEqual([MOVED, IMPLICIT_CARD]);
-    expect(x.w.a.requireSession().db.all(`SELECT 1 FROM sync_ops WHERE method = 'automation.saveRepeat' AND state = 'pending'`)).toEqual([]);
-    await settle(x.w);
-    expect(cardRows(x.w.p)).toEqual(point);
-    expect(cardRows(x.w.a)).toEqual(point);
-    expect(cardRows(x.w.n)).toEqual(point);
-    // A réclame une date de la cadence refusée : refusée à l'origine ; au point, aucune carte d'une seconde cadence.
-    x.set('2026-08-14');
-    await expect(call(x.w.a, 'automation.beginRun', { projectId: x.pid, sourceKind: 'repeat', sourceId: x.id, occurrenceOn: '2026-08-14', today: '2026-08-14', station })).rejects.toMatchObject({ code: 'VALIDATION', message: NOT_OCCURRENCE });
-    await settle(x.w);
-    expect(x.w.p.requireSession().db.all<{ occurrence_on: string }>(`SELECT occurrence_on FROM automation_runs WHERE source_kind = 'repeat' AND source_id = ? ORDER BY occurrence_on`, x.id).map((r) => r.occurrence_on)).toEqual(['2026-08-03', '2026-08-06', '2026-08-12']);
-  }, 400_000);
-
-  it('2.28 même lot [rouge attendu ; revue g30, q1-q3-4] le geste et une pause de la MÊME répétition partent dans le MÊME lot, sans écart d’horloge : le point refuse les deux et le bilan compte chaque écriture UNE fois (« 2 refusées par le point ») ; lignes égales, les deux écritures au dossier de récupération', async () => {
-    const x = await gestureThenHeld('same-repeat', 0);
-    expect(x.run.waiting).toBe(0); // la prémisse : rien n'est gardé, les deux écritures ont reçu une réponse définitive du point
-    expect(refusedHere(x.w.a).filter((r) => r.method === 'automation.saveRepeat')).toHaveLength(2);
-    expect(text(x.w.a)).toContain(MOVED.slice(0, 60)); // le geste
-    expect(text(x.w.a)).toContain(IMPLICIT_CARD.slice(0, 60)); // la pause, refusée par le point lui-même
-    expect(x.run.refused).toBe(2);
-    expect(x.run.message).toContain('2 refusées par le point');
-    expect(x.run.realigned).toBe(true);
-    expect(x.run.recovered).toBe(2);
-    await settle(x.w);
-    const point = cardRows(x.w.p);
-    expect(point.filter((r) => r.unit === 'day')).toEqual([{ unit: 'day', every: 3, first_on: '2026-08-03', paused: 0 }]);
-    expect(cardRows(x.w.a)).toEqual(point);
-    expect(cardRows(x.w.n)).toEqual(point);
-    const kept = (await call(x.w.a, 'sync.recoveryList')).items.filter((i: { method: string | null }) => i.method === 'automation.saveRepeat');
-    expect(kept).toHaveLength(2);
-    for (const k of kept) expect(k).toMatchObject({ kind: 'operation', reason: 'refused' });
-  }, 400_000);
-
-  it('2.28 A3 témoin neuf : une écriture en attente sur une AUTRE répétition reste réappliquée (jamais envoyée au dossier)', async () => {
-    const x = await gestureThenHeld('other-repeat');
-    expect(x.run.realigned).toBe(true);
-    expect(x.run.refused).toBe(1); // le geste seul
-    expect(x.run.message).toContain('1 écriture en attente réappliquée');
-    const row = x.w.a.requireSession().db.get<{ paused: number }>('SELECT paused FROM automation_card_repeats WHERE id = ?', x.other);
-    expect(row?.paused).toBe(1);
-    const kept = (await call(x.w.a, 'sync.recoveryList')).items.filter((i: { method: string | null }) => i.method === 'automation.saveRepeat');
-    expect(kept).toHaveLength(1); // le seul geste refusé
-    await settle(x.w);
-    expect(x.w.p.requireSession().db.get<{ paused: number }>('SELECT paused FROM automation_card_repeats WHERE id = ?', x.other)?.paused).toBe(1);
-  }, 400_000);
-
-  it('2.28 Q3 [rouge attendu ; relance 2, r1-4] le réalignement échoue (point injoignable pour l’état réduit) : la synchronisation ne promet PAS « la copie reprend l’état du point » ; elle dit que le poste garde le changement jusqu’au réalignement, essayé à chaque synchronisation, et que l’écriture refusée ira alors au dossier ; aucune phrase de portée', async () => {
-    const x = await pair('2026-08-07');
-    const tpl = (await call(x.w.a, 'board.saveTemplate', { projectId: x.pid, typeKey: 'action', title: 'Point', fields: {}, labelNames: [], entries: [] })).id as string;
-    await settle(x.w);
-    const id = (await call(x.w.a, 'automation.saveRepeat', { projectId: x.pid, viewKey: MVIEW, templateId: tpl, column: x.b.one.b.id, unit: 'day', every: 3, firstOn: '2026-08-03', dueOffset: null })).cardRepeats[0].id as string;
-    for (const on of ['2026-08-03', '2026-08-06']) await call(x.w.a, 'automation.beginRun', { projectId: x.pid, sourceKind: 'repeat', sourceId: id, occurrenceOn: on, today: '2026-08-07', station });
-    await settle(x.w);
-    x.set('2026-08-12');
-    await call(x.w.n, 'automation.beginRun', { projectId: x.pid, sourceKind: 'repeat', sourceId: id, occurrenceOn: '2026-08-12', today: '2026-08-12', station });
-    await sync(x.w.n);
-    const repeat = (await call(x.w.a, 'automation.list', { projectId: x.pid })).cardRepeats[0];
-    const preview = previewRepeatModeChange({ repeat, newUnit: 'workday', newEvery: 2, today: '2026-08-12', who: null, days: await readDays(x.w.a, '2026-08-12') });
-    if (!preview.ok) throw new Error(preview.sentence);
-    await call(x.w.a, 'automation.saveRepeat', { projectId: x.pid, viewKey: MVIEW, ...preview.request });
-    const down = vi.spyOn(SyncService.prototype, 'fetchReducedSnapshot').mockRejectedValue(new PosError('UNSUPPORTED', 'Point injoignable (essai).'));
-    let run: Awaited<ReturnType<typeof syncRealigned>>;
-    try {
-      run = await syncRealigned(x.w.a);
-    } finally {
-      down.mockRestore();
-    }
-    expect(run.realigned).toBe(false);
-    expect(refusedHere(x.w.a).filter((r) => r.method === 'automation.saveRepeat')).toHaveLength(1);
-    expect(run.message).not.toMatch(REALIGN_SAID_ANY);
-    expect(run.message).not.toContain('la copie reprend l’état du point');
-    expect(run.message).not.toContain('portée de la copie différente');
-    expect(run.message).toContain('1 changement de la façon de compter refusé par le point : ce poste garde encore le changement refusé');
-    expect(run.message).toContain('essayé à chaque synchronisation');
-    expect(run.message).toContain('dossier de récupération');
-    expect(cardRows(x.w.a)).toEqual([{ unit: 'workday', every: 2, first_on: '2026-08-12', paused: 0 }]); // la copie garde encore le changement : c'est ce que la phrase dit
-    // La synchronisation suivante, point rétabli : le réalignement aboutit et la phrase d'alors est celle d'un réalignement réussi.
-    const later = await syncRealigned(x.w.a);
-    expect(later.realigned).toBe(true);
-    expect(cardRows(x.w.a)).toEqual(cardRows(x.w.p));
-    expect((await call(x.w.a, 'sync.recoveryList')).items.filter((i: { method: string | null }) => i.method === 'automation.saveRepeat')).toHaveLength(1);
-  }, 400_000);
-
-  it('2.28 A2 témoin : le geste (10:00) et la même pause (10:10) partent dans le MÊME envoi ; le point ACCEPTE le geste et garde la pause par `retry` (CLOCK) : aucun réalignement, rien n’est versé au dossier, la pause reste « à envoyer » puis s’applique partout', async () => {
-    const x = await changedOnA(false);
-    x.clk.t = at('2026-08-07') + 10 * 60_000;
-    await call(x.w.a, 'automation.saveRepeat', { ...x.base, id: x.id, unit: 'workday', every: 2, firstOn: '2026-08-10', paused: true });
-    const spy = vi.spyOn(Date, 'now').mockReturnValue(at('2026-08-07'));
-    let run: Awaited<ReturnType<typeof syncRealigned>>;
-    try {
-      run = await syncRealigned(x.w.a);
-    } finally {
-      spy.mockRestore();
-    }
-    // Revue g30 (textes-essais-3) : la prémisse est assertée. Le geste est accepté dans cet envoi, et la pause y a bien été gardée par CLOCK (réponse `retry`) avant d'être appliquée.
-    const ops = x.w.a.requireSession().db.all<{ state: string; error: string | null }>(`SELECT state, error FROM sync_ops WHERE method = 'automation.saveRepeat' ORDER BY local_seq`);
-    expect(ops.map((o) => o.state)).toEqual(['applied', 'applied', 'pending']); // la création, le geste, la pause
-    expect(JSON.parse(ops[2]!.error ?? '{}')).toMatchObject({ code: 'CLOCK' });
-    expect(run.waiting).toBe(1);
-    expect(run.message).toContain('1 gardée à envoyer');
-    expect(run.refused).toBe(0);
-    expect(run.realigned).toBeUndefined();
-    expect(cardRows(x.w.p)).toEqual([{ unit: 'workday', every: 2, first_on: '2026-08-10', paused: 0 }]); // au point : le geste, pas encore la pause
-    expect(cardRows(x.w.a)).toEqual([{ unit: 'workday', every: 2, first_on: '2026-08-10', paused: 1 }]); // sur A : la pause est toujours là
-    x.clk.t = at('2026-08-08');
-    await settle(x.w);
-    expect(cardRows(x.w.a)).toEqual(cardRows(x.w.p));
-    expect(cardRows(x.w.n)).toEqual(cardRows(x.w.p));
-    expect(cardRows(x.w.p)[0]).toMatchObject({ unit: 'workday', paused: 1 });
-    expect((await call(x.w.a, 'sync.recoveryList')).items.filter((i: { method: string | null }) => i.method === 'automation.saveRepeat')).toEqual([]);
-  }, 400_000);
-
-  it('2.28 témoin : un refus (`VALIDATION`) d’une écriture SANS marque ne réaligne pas ; la copie garde son écriture (changement implicite, B met la répétition en pause avec l’ancienne unité)', async () => {
-    const x = await changedOnA();
-    await call(x.w.n, 'automation.saveRepeat', { ...x.base, id: x.id, unit: 'day', every: 3, firstOn: '2026-08-03', paused: true });
-    const run = await x.w.n.call('sync.syncNow');
-    expect(run.ok, JSON.stringify(run)).toBe(true);
-    expect(refusedHere(x.w.n).filter((r) => r.method === 'automation.saveRepeat')).toHaveLength(1);
-    expect(text(x.w.n)).toContain(IMPLICIT_CARD.slice(0, 60));
-    expect(run.message).not.toMatch(REALIGN_SAID_ANY);
-    expect(realignEvents(x.w.n)).toEqual([]);
-    expect(x.w.n.requireSession().db.get(`SELECT 1 AS x FROM sync_state WHERE key = 'realign_requested'`)).toBeUndefined();
-  }, 400_000);
-
-  it('2.28 témoin : un refus `FORBIDDEN` d’un changement marqué (droit retiré au point) ne passe pas par ce réalignement', async () => {
-    const x = await changedOnA();
-    await settle(x.w);
-    // B change à son tour (revenir aux jours) hors ligne, puis perd son droit sur le projet au point.
-    const repeat = (await call(x.w.n, 'automation.list', { projectId: x.pid })).cardRepeats[0];
-    const preview = previewRepeatModeChange({ repeat, newUnit: 'day', newEvery: 3, today: '2026-08-07', who: null, days: null });
-    if (!preview.ok) throw new Error(preview.sentence);
-    await call(x.w.n, 'automation.saveRepeat', { ...x.base, ...preview.request });
-    await call(x.w.a, 'access.shareProject', { projectId: x.pid, accountId: x.w.nina.id, level: 'none' });
-    await sync(x.w.a);
-    const run = await x.w.n.call('sync.syncNow');
-    expect(run.ok, JSON.stringify(run)).toBe(true);
-    expect(text(x.w.n)).toContain('FORBIDDEN');
-    expect(run.message).not.toMatch(REALIGN_SAID_ANY);
-    expect(realignEvents(x.w.n)).toEqual([]);
-  }, 400_000);
-});
-
-/* ================================================================================================ 2.26 : poste ancien (R-ANCIEN) */
-
-/** Schémas d'avant CAL-l (recopiés ici) : ni l'unité « jours de travail », ni `modeChangeOn`, ni `modeChange`. */
-const OLD_SAVE_REPEAT = z.strictObject({
-  projectId: z.string(),
-  id: z.string().optional(),
-  viewKey: z.string(),
-  templateId: z.string(),
-  column: z.string(),
-  unit: z.enum(['day', 'week', 'month']),
-  every: z.number().int().min(1).max(365),
-  firstOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  dueOffset: z.number().int().min(0).max(365).nullable(),
-  paused: z.boolean().optional(),
-});
-const OLD_SET_DUE_REPEAT = z.strictObject({
-  projectId: z.string(),
-  itemId: z.string(),
-  rule: z.strictObject({ unit: z.enum(['day', 'week', 'month']), every: z.number().int().min(1).max(365), anchorDay: z.number().int().min(1).max(31) }).nullable(),
-  paused: z.boolean().optional(),
-});
-
-describe('CAL-l 2.26 — poste ancien (R-ANCIEN)', () => {
-  it('2.26 [rouge attendu] récepteur à contrat ancien : les opérations marquées ou « jours de travail » sont reçues non appliquées, le rejeu continue', async () => {
-    const clk = { t: at('2026-08-07') };
-    const w = await pairWorld(BACKEND_MODULES, () => new Date(clk.t));
-    other.push({ cleanup: () => env?.cleanup() });
-    const b = await boards(w);
-    const pid = b.one.p.id as string;
-    const tpl = (await w.a.call('board.saveTemplate', { projectId: pid, typeKey: 'action', title: 'Point', fields: {}, labelNames: [], entries: [] })).id as string;
-    const card = b.cards[0]!;
-    await w.a.call('items.update', { id: card.id, rev: card.rev, fields: { echeance: '2026-08-07' } });
-    await w.a.call('board.placeCard', { itemId: card.id, viewKey: MVIEW, columnId: b.one.a.id });
-    // Relance 1, R12 (serveur-3, couverture-7) : une seconde carte avec une échéance et sans série, pour la création « jours de travail » du `setDueRepeat`.
-    const second = b.cards[1]!;
-    await w.a.call('items.update', { id: second.id, rev: second.rev, fields: { echeance: '2026-08-07' } });
-    await settle(w);
-    const id = (await call(w.a, 'automation.saveRepeat', { projectId: pid, viewKey: MVIEW, templateId: tpl, column: b.one.b.id, unit: 'day', every: 3, firstOn: '2026-08-03', dueOffset: null })).cardRepeats[0].id as string;
-    await call(w.a, 'automation.setDueRepeat', { projectId: pid, itemId: card.id, rule: { unit: 'day', every: 2, anchorDay: 1 } });
-    await settle(w);
-    // L'ancien contrat : le poste B ne sait ni l'unité, ni les marques. Les gestes de A (unité, marque de la carte, marque de l'échéance) lui arrivent.
-    const mark = w.a.requireSession().db.get<{ m: number | null }>(`SELECT MAX(rowid) AS m FROM sync_ops`)?.m ?? 0; // point de départ des opérations de A suivies ci-dessous
-    await call(w.a, 'automation.saveRepeat', { projectId: pid, id, viewKey: MVIEW, templateId: tpl, column: b.one.b.id, unit: 'workday', every: 2, firstOn: '2026-08-10', dueOffset: null, modeChangeOn: '2026-08-07' });
-    await call(w.a, 'automation.setDueRepeat', { projectId: pid, itemId: card.id, rule: { unit: 'workday', every: 2, anchorDay: 1 }, modeChange: true });
-    // Les créations « jours de travail » sans marque, une par méthode, et une création ordinaire « semaines » (acceptée par l'ancien contrat), puis une écriture ordinaire.
-    await call(w.a, 'automation.saveRepeat', { projectId: pid, viewKey: MVIEW, templateId: tpl, column: b.one.b.id, unit: 'workday', every: 2, firstOn: '2026-08-10', dueOffset: null });
-    await call(w.a, 'automation.setDueRepeat', { projectId: pid, itemId: second.id, rule: { unit: 'workday', every: 2, anchorDay: 1 } });
-    await call(w.a, 'automation.saveRepeat', { projectId: pid, viewKey: MVIEW, templateId: tpl, column: b.one.b.id, unit: 'week', every: 1, firstOn: '2026-08-10', dueOffset: null });
-    await w.a.call('items.create', { projectId: pid, typeKey: 'action', title: 'Après les refus', fields: {} });
-    await sync(w.a); // poussé sous le contrat d'aujourd'hui : le point accepte les opérations de A
-    const saved = { save: API_PARAM_SCHEMAS['automation.saveRepeat'], due: API_PARAM_SCHEMAS['automation.setDueRepeat'] };
-    try {
-      (API_PARAM_SCHEMAS as Record<string, unknown>)['automation.saveRepeat'] = OLD_SAVE_REPEAT;
-      (API_PARAM_SCHEMAS as Record<string, unknown>)['automation.setDueRepeat'] = OLD_SET_DUE_REPEAT;
-      await sync(w.n); // seul le récepteur B tire sous le contrat ancien
-    } finally {
-      (API_PARAM_SCHEMAS as Record<string, unknown>)['automation.saveRepeat'] = saved.save;
-      (API_PARAM_SCHEMAS as Record<string, unknown>)['automation.setDueRepeat'] = saved.due;
-    }
-    // Chaque opération de A est suivie par son id de `sync_ops` jusque dans `sync_received` de B (précédent `b2-champs-deux-postes.test.ts:150-155`) : son issue, pas « au moins une ».
-    const sentOps = w.a.requireSession().db.all<{ id: string; method: string; params: string }>(`SELECT id, method, params FROM sync_ops WHERE rowid > ? AND (method LIKE 'automation.%' OR method = 'items.create') ORDER BY rowid`, mark);
-    const shapeOf = (o: { method: string; params: string }) => {
-      const p = JSON.parse(o.params) as { unit?: string; id?: string; modeChangeOn?: string; modeChange?: boolean; itemId?: string; rule?: { unit: string } | null; title?: string };
-      return `${o.method} ${p.rule?.unit ?? p.unit ?? p.title}${p.id ? ' id' : ''}${p.modeChangeOn || p.modeChange ? ' marqué' : ''}${p.itemId === second.id ? ' autre carte' : ''}`;
-    };
-    expect(sentOps.map(shapeOf)).toEqual([
-      'automation.saveRepeat workday id marqué',
-      'automation.setDueRepeat workday marqué',
-      'automation.saveRepeat workday',
-      'automation.setDueRepeat workday autre carte',
-      'automation.saveRepeat week',
-      'items.create Après les refus',
-    ]);
-    const outcomeOf = new Map(w.n.requireSession().db.all<{ id: string; outcome: string }>(`SELECT id, outcome FROM sync_received`).map((r) => [r.id, r.outcome]));
-    expect(sentOps.map((o) => outcomeOf.get(o.id))).toEqual(['failed', 'failed', 'failed', 'failed', 'applied', 'applied']);
-    // Les répétitions de B restent en « jours » (la création « semaines » est acceptée) ; la série de l'échéance reste « jours », aucune sur l'autre carte.
-    expect(w.n.requireSession().db.all('SELECT unit, every, first_on FROM automation_card_repeats ORDER BY unit')).toEqual([
-      { unit: 'day', every: 3, first_on: '2026-08-03' },
-      { unit: 'week', every: 1, first_on: '2026-08-10' },
-    ]);
-    expect(w.n.requireSession().db.all('SELECT unit, every FROM automation_due_repeats')).toEqual([{ unit: 'day', every: 2 }]);
-    // Le rejeu continue : l'écriture ordinaire de A arrive sur B.
-    expect((await w.n.call('items.list', { projectId: pid })).some((i) => i.title === 'Après les refus')).toBe(true);
-  }, 400_000);
-
-  it('2.26 bis [rouge attendu] opération d’un poste ancien rejouée au point : ancienne unité et ancienne première date, sans marque, sur une répétition passée en jours de travail → refusé, rien n’est écrit', async () => {
-    const w = await world();
-    const id = await threeDays(w);
-    await w.save(toWorkdays(w, id));
-    const before = w.snapshot();
-    const r = await refusalAt(w.replay('automation.saveRepeat', w.values({ id, unit: 'day', every: 3, firstOn: '2026-08-03' }), 'point'));
-    expect(r.code).toBe('VALIDATION');
-    expect(r.message).toContain(IMPLICIT_CARD);
-    expect(w.snapshot()).toBe(before);
-  });
-
-  it('2.26 ter [rouge attendu ; relance 1, R12, couverture-9] carte créée par un poste ancien à une date de l’ancienne façon (vendredi 21 = 03 + 6 × 3) : acceptée au point ; la suite « jours de travail » repart d’elle (24 refusé, 25 accepté), non de la première date (10, 12, 14, 18, 20, 24)', async () => {
-    const w = await world();
-    const id = await threeDays(w);
-    await w.save(toWorkdays(w, id)); // « tous les 2 jours de travail » à partir du lundi 10
-    w.day('2026-08-21');
-    const old = await w.replay('automation.beginRun', { projectId: w.projectId, sourceKind: 'repeat', sourceId: id, occurrenceOn: '2026-08-21', today: '2026-08-21', station }, 'point');
-    expect(old.ok, JSON.stringify(old)).toBe(true);
-    // Depuis la première date (10), le lundi 24 serait une date de la suite ; depuis la carte du 21, il n'en est que le premier jour de travail : refusé.
-    w.day('2026-08-24');
-    expect((await refusal(w.begin(id, '2026-08-24'))).message).toBe(NOT_OCCURRENCE);
-    // Depuis la carte du 21, le mardi 25 est le 2e jour de travail ; depuis la première date, il ne serait pas une date de la suite.
-    w.day('2026-08-25');
-    await expect(w.begin(id, '2026-08-25')).resolves.toMatchObject({ occurrenceOn: '2026-08-25' });
-  });
-});
-
-/* ================================================================================================ 2.27 : échéance qui se répète, deux postes et poste ancien */
-
-describe('CAL-l 2.27 — échéance qui se répète : deux postes et poste ancien (appels directs, rejeu de source « point »)', () => {
-  const rule = (unit: string, every = 2, anchorDay = 1) => ({ unit, every, anchorDay });
-  /** Carte « Rapport » (vendredi 07), série S « tous les 2 jours » en service ; le jeudi 06, A passe aux jours de travail (accepté). */
-  async function changed() {
-    const w = await world({ day: '2026-08-06' });
-    const card = await w.card('Rapport', '2026-08-07');
-    const series = (await call(w.app, 'automation.setDueRepeat', { projectId: w.projectId, itemId: card.id, rule: rule('day') })).dueRepeats[0].series as string;
-    await call(w.app, 'automation.setDueRepeat', { projectId: w.projectId, itemId: card.id, rule: rule('workday'), modeChange: true });
-    return { w, card, series };
-  }
-  const setAt = (w: W, itemId: string, r: unknown, source: 'point' | 'received' = 'point', extra: Record<string, unknown> = {}) => w.replay('automation.setDueRepeat', { projectId: w.projectId, itemId, rule: r, ...extra }, source);
-
-  it('2.27 premier tiret [rouge attendu ; relance 1, R12, couverture-8] B reçoit le changement marqué (`modeChange: true`) de A et l’applique tel quel : la série passe aux jours de travail, l’échéance de la carte ne bouge pas', async () => {
-    const w = await world({ day: '2026-08-06' });
-    const card = await w.card('Rapport', '2026-08-07');
-    const series = (await call(w.app, 'automation.setDueRepeat', { projectId: w.projectId, itemId: card.id, rule: rule('day') })).dueRepeats[0].series as string;
-    const eventsBefore = w.events().length;
-    const received = await setAt(w, card.id, rule('workday'), 'received', { modeChange: true });
-    expect(received.ok, JSON.stringify(received)).toBe(true);
-    expect((await w.list()).dueRepeats).toEqual([expect.objectContaining({ series, unit: 'workday', every: 2 })]);
-    const added = w.events().slice(eventsBefore);
-    expect(added.map((e) => e.action)).toEqual(['automation.due_set']);
-    expect(JSON.parse(added[0]!.data!).summary).toBe(`Échéance qui se répète : compte désormais en jours de travail sur ${card.ref}`); // le Journal dit le changement de façon de compter
-    expect((await call(w.app, 'items.get', { id: card.id })).fields.echeance).toBe('2026-08-07');
-  });
-
-  it('2.27 reçu [rouge attendu ; relance 1, R12, serveur-3 et serveur-5] `setDueRepeat` sans marque, dans l’autre mode, sur une série en service : refusé au point, appliqué tel quel au rejeu « reçu » (la série repasse en « mois »)', async () => {
-    const { w, card } = await changed(); // la série est en jours de travail
-    const before = w.snapshot();
-    expect((await refusalAt(setAt(w, card.id, rule('month', 1, 7)))).message).toContain(IMPLICIT_DUE);
-    expect(w.snapshot()).toBe(before);
-    const received = await setAt(w, card.id, rule('month', 1, 7), 'received');
-    expect(received.ok, JSON.stringify(received)).toBe(true);
-    expect((await w.list()).dueRepeats).toEqual([expect.objectContaining({ unit: 'month', every: 1 })]);
-  });
-
-  it('2.27 B, sans avoir reçu le changement, met S en pause (ancienne unité, sans marque) : refusé au point, S inchangée, aucun événement', async () => {
-    const { w, card } = await changed();
-    const before = w.snapshot();
-    const r = await refusalAt(setAt(w, card.id, rule('day')));
-    expect(r.message).toContain(IMPLICIT_DUE);
-    expect(w.snapshot()).toBe(before);
-  });
-
-  it('2.27 bis B, sans avoir reçu le changement, coche « Terminé » le 07 et avance à l’ancienne façon : accepté au point (constat L2 et L4) ; S, passée sur la carte du 09, reste en jours de travail', async () => {
-    const { w, card, series } = await changed();
-    w.day('2026-08-07');
-    const run = await w.replay('automation.beginRun', { projectId: w.projectId, sourceKind: 'due', sourceId: series, cardId: card.id, occurrenceOn: '2026-08-07', today: '2026-08-07', station }, 'point');
-    expect(run.ok, JSON.stringify(run)).toBe(true);
-    const nextId = newId();
-    const created = await w.replay('items.create', { projectId: w.projectId, typeKey: 'action', title: 'Rapport', fields: { echeance: '2026-08-09' } }, 'point', [nextId]);
-    expect(created.ok, JSON.stringify(created)).toBe(true);
-    const fin = await w.replay('automation.finishRun', { projectId: w.projectId, runId: run.data.id, status: 'done', effects: JSON.stringify({ cards: [{ id: nextId, created: true, changes: [] }] }), nextCard: nextId }, 'point');
-    expect(fin.ok, JSON.stringify(fin)).toBe(true);
-    const repeat = (await w.list()).dueRepeats.find((d: { series: string }) => d.series === series);
-    expect(repeat).toMatchObject({ unit: 'workday', cardId: nextId });
-  });
-
-  it('2.27 ter poste ancien : « Ne plus répéter » puis un réglage en « mois », sans marque : acceptés ; S repasse en « mois » ; le Journal note une mise de côté puis un réglage (constat L4)', async () => {
-    const { w, card } = await changed();
-    const eventsBefore = w.events().length;
-    expect((await setAt(w, card.id, null)).ok).toBe(true);
-    expect((await setAt(w, card.id, rule('month', 1, 7))).ok).toBe(true);
-    expect((await w.list()).dueRepeats[0]).toMatchObject({ unit: 'month', every: 1 });
-    expect(w.events().slice(eventsBefore).map((e) => e.action)).toEqual(['automation.due_removed', 'automation.due_set']);
-  });
-
-  it('2.27 quater double création hors ligne sur « Bilan » : A règle « jours de travail », B « mois » ; la seconde arrivée est refusée (« … réglée ou changée sur un autre poste … »), une seule série', async () => {
-    const w = await world({ day: '2026-08-06' });
-    const bilan = await w.card('Bilan', '2026-08-07');
-    await call(w.app, 'automation.setDueRepeat', { projectId: w.projectId, itemId: bilan.id, rule: rule('workday') });
-    const r = await refusalAt(setAt(w, bilan.id, rule('month', 1, 7)));
-    expect(r.message).toContain(IMPLICIT_DUE);
-    expect(w.db().all('SELECT series FROM automation_due_repeats')).toHaveLength(1);
-  });
-
-  it('2.27 quinquies avance reçue au point avant le geste : le changement fait sur « Rapport » est refusé (« … a avancé entre-temps … ») ; rien n’est écrit, aucune série neuve', async () => {
-    const w = await world({ day: '2026-08-06' });
-    const card = await w.card('Rapport', '2026-08-07');
-    const series = (await call(w.app, 'automation.setDueRepeat', { projectId: w.projectId, itemId: card.id, rule: rule('day') })).dueRepeats[0].series as string;
-    w.day('2026-08-07');
-    // B avance S depuis « Rapport » : S passe sur la carte suivante.
-    const run = await w.replay('automation.beginRun', { projectId: w.projectId, sourceKind: 'due', sourceId: series, cardId: card.id, occurrenceOn: '2026-08-07', today: '2026-08-07', station }, 'point');
-    expect(run.ok, JSON.stringify(run)).toBe(true);
-    const nextId = newId();
-    expect((await w.replay('items.create', { projectId: w.projectId, typeKey: 'action', title: 'Rapport', fields: { echeance: '2026-08-09' } }, 'point', [nextId])).ok).toBe(true);
-    expect((await w.replay('automation.finishRun', { projectId: w.projectId, runId: run.data.id, status: 'done', effects: JSON.stringify({ cards: [{ id: nextId, created: true, changes: [] }] }), nextCard: nextId }, 'point')).ok).toBe(true);
-    const before = w.snapshot();
-    const change = { projectId: w.projectId, itemId: card.id, rule: rule('workday'), modeChange: true };
-    expect((await refusal(call(w.app, 'automation.setDueRepeat', change))).message).toBe(ADVANCED);
-    expect((await refusalAt(w.replay('automation.setDueRepeat', change, 'point'))).message).toBe(ADVANCED);
-    expect(w.snapshot()).toBe(before);
-    expect(w.db().all('SELECT series FROM automation_due_repeats')).toHaveLength(1);
   });
 });

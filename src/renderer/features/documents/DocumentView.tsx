@@ -8,7 +8,7 @@ import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, FormField, Modal, Spinner, formatDateTime } from '../../components/ui';
 import { StateBadge } from '../projects/StateBadge';
 import type { ProjectContext } from '../types';
-import { acknowledgeMacros, concernsDocuments, DIVERGENCE_LABELS, formatSize, MACRO_FILE, macroAcknowledged, SOURCE_LABELS, useRunner } from './common';
+import { concernsDocuments, DIVERGENCE_LABELS, formatSize, SOURCE_LABELS, useRunner } from './common';
 import { ExportCopyAction, ExportOfficeAction } from './ExportOfficeAction';
 import { ExportPdfAction } from './ExportPdfAction';
 import { ExportPlanningPdfAction, ExportProjectXmlAction, isPlanningFile } from './ExportProjectXmlAction';
@@ -374,8 +374,6 @@ function savedDrafts(doc: NativeDocument, mine: readonly NativeMergeMine[]): Dra
  */
 export function DocumentView({ documentId, ctx, openNative, initialVersionId }: { documentId: string; ctx: ProjectContext; openNative?: boolean; initialVersionId?: string | undefined }) {
   const detail = useQuery(() => call('documents.get', { documentId }), [documentId], concernsDocuments(ctx.project.id));
-  const access = useQuery(() => call('access.status'), [], () => false);
-  const [macroAsk, setMacroAsk] = useState<{ version: DocumentVersion; versionId?: string } | null>(null);
   // `initialVersionId` (mandat D-288, X-S, passage PI-3) : version trouvée par la recherche globale, choisie et ouverte dans la
   // visionneuse à l'arrivée ; une version qui n'existe plus retombe sur la dernière (rien n'est restauré).
   const [selectedVersion, setSelectedVersion] = useState<string | null>(initialVersionId ?? null);
@@ -399,22 +397,11 @@ export function DocumentView({ documentId, ctx, openNative, initialVersionId }: 
   // L'ouverture d'office (Doc-B3, livrable tout juste généré) reste réservée au document Word (relecture de Doc-G).
   const nativeAllowed = !!latest?.intact && NATIVE_EDITABLE.test(latest.fileName);
 
-  const openNow = async (versionId?: string) => {
+  const open = async (versionId?: string) => {
     const target = await run(() => call('documents.pathToOpen', { documentId, ...(versionId ? { versionId } : {}) }));
     if (target) await run(() => call('shell.openPath', { path: target.path }), target.readOnly ? 'Version ouverte en consultation (lecture seule)' : 'Document ouvert dans l’éditeur du poste');
   };
-  // D-SD-6 A : une version à macros reçue d'un autre membre de l'équipe est ouverte après un avertissement, la première fois
-  // sur ce poste (Project OS n'exécute jamais les macros ; l'éditeur du poste le peut). La copie de travail modifiée sur ce
-  // poste est celle de la personne : aucun avertissement.
-  const open = async (versionId?: string) => {
-    const me = access.data?.team ? access.data.currentAccount?.name : undefined;
-    const shown = versionId ? d.versions.find((v) => v.id === versionId) : d.workingCopy === 'modified' ? undefined : latest;
-    if (me && shown && MACRO_FILE.test(shown.fileName) && shown.createdBy !== me && !macroAcknowledged(shown.id)) {
-      setMacroAsk({ version: shown, ...(versionId ? { versionId } : {}) });
-      return;
-    }
-    await openNow(versionId);
-  };
+
 
   return (
     <article className="documents-document" data-document-ref={d.item.ref}>
@@ -474,34 +461,6 @@ export function DocumentView({ documentId, ctx, openNative, initialVersionId }: 
         </div>
       </header>
       <ErrorBanner error={error} title={error ? 'L’opération n’a pas abouti' : undefined} />
-      {macroAsk && (
-        <Modal
-          title="Cette version contient des macros"
-          onClose={() => setMacroAsk(null)}
-          footer={
-            <>
-              <Button onClick={() => setMacroAsk(null)}>Annuler</Button>
-              <Button
-                variant="primary"
-                disabled={busy}
-                onClick={async () => {
-                  acknowledgeMacros(macroAsk.version.id);
-                  const asked = macroAsk;
-                  setMacroAsk(null);
-                  await openNow(asked.versionId);
-                }}
-              >
-                Ouvrir quand même
-              </Button>
-            </>
-          }
-        >
-          <p>
-            La version {macroAsk.version.version} (« {macroAsk.version.fileName} ») a été ajoutée par {macroAsk.version.createdBy}. Elle contient des macros : Project OS ne les exécute jamais, mais l’éditeur de ce poste peut les exécuter à l’ouverture.
-          </p>
-          <p className="muted small">N’ouvrez ce fichier que si vous faites confiance à {macroAsk.version.createdBy}. Cet avertissement n’est donné qu’une fois pour cette version, sur ce poste.</p>
-        </Modal>
-      )}
 
       {d.workingCopy === 'modified' && writable && (
         <div className="banner banner-warning documents-banner" role="status">

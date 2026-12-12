@@ -1,15 +1,13 @@
 /**
  * BAO-4, demande D4 (UC-18, D-274) — temps passés d'une personne fusionnée : `people.merge` appelle le port du module des temps dans sa
  * transaction ; les temps de la personne absorbée suivent la personne gardée, **sauf** dans un projet qui ne se modifie plus (clôturé,
- * archivé, à la corbeille) et, en équipe, quand la personne gardée est celle du compte qui fusionne (règle des fuites D-267).
+ * archivé, à la corbeille). V1 individuelle (D-313) : les cas d'équipe sont retirés.
  * Toujours par `app.call('people.merge', …)`, jamais par le port directement. Dates écrites en dur (semaine du lundi 16 novembre 2026).
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import { ACCESS_PRESETS } from '../../src/core/access';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
@@ -17,8 +15,6 @@ const MON = '2026-11-16';
 const TUE = '2026-11-17';
 const WEEK = { start: '2026-11-16', end: '2026-11-22' } as const;
 const WS = { kind: 'workspace' } as const;
-type Scope = typeof WS | { kind: 'project'; projectId: string };
-
 let env: TestEnv | undefined;
 afterEach(() => {
   env?.cleanup();
@@ -272,154 +268,7 @@ describe('BAO-4 D4 : la fusion confirmée déplace les temps (espace individuel)
     await w.setFor(w.alpha, w.claire, [{ itemId: item.id, day: MON, quantity: 4 }]);
     // État laissé par un ancien lien : Paul porte l'identifiant de l'acteur du poste.
     w.db().run('UPDATE people SET account_id = ? WHERE id = ?', w.a.requireSession().actor.id, w.paul);
-    expect((await w.a.call('access.status')).team).toBe(false);
     await w.merge('Paul', 'Claire');
     expect(w.held()).toEqual([[w.paul, MON, 4]]);
-  }, 120_000);
-});
-
-/** Équipe : Marc (Administrateur), Paul (compte lié à la personne « Paul »), Rémi (rôles donnés par l'essai) ; Claire et Hugo sans compte. */
-async function team(remiRoles: (alpha: string, beta: string) => readonly [string, Scope][]) {
-  env = testEnv();
-  const a = env.makeApp();
-  await a.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'Équipe' });
-  await a.call('methods.importDefinition', { definition: pilotageSimpleMethod() });
-  const alpha = (await a.call('projects.create', { name: 'Alpha', methodKey: 'exemple.simple_pilotage' })).id;
-  const beta = (await a.call('projects.create', { name: 'Beta', methodKey: 'exemple.simple_pilotage' })).id;
-  const t = tools(a);
-  const a1 = await t.action(alpha, 'Migration');
-  const b1 = await t.action(beta, 'Ailleurs');
-  const marc = (await a.call('access.enableTeam', { confirm: true, accountName: 'Marc' })).currentAccount!.id;
-  const preset = (key: string): readonly AccessPermission[] => ACCESS_PRESETS.find((p) => p.key === key)!.permissions;
-  const account = async (name: string, roles: readonly [string, Scope][]) => {
-    const acc = await a.call('access.createAccount', { name });
-    for (const [key, scope] of roles) {
-      const role = await a.call('access.createRole', { name: `${key} de ${name} (${scope.kind === 'project' ? scope.projectId.slice(0, 6) : 'espace'})`, permissions: [...preset(key)] });
-      await a.call('access.assign', { accountId: acc.id, roleId: role.id, scope });
-    }
-    return acc.id;
-  };
-  const paulAccount = await account('Paul', [['contributeur', WS]]);
-  const remi = await account('Rémi', remiRoles(alpha, beta));
-  for (const name of ['Marc', 'Paul', 'Claire', 'Hugo']) await a.call('people.add', { name });
-  const claire = (await t.personId('Claire'))!;
-  const paul = (await t.personId('Paul'))!;
-  const as = (accountId: string) => a.call('access.selectAccount', { accountId });
-  const denials = () => t.db().get<{ n: number }>("SELECT COUNT(*) AS n FROM events WHERE entity_kind = 'access_denial'")!.n;
-  return { a, alpha, beta, a1, b1, marc, remi, paulAccount, claire, paul, as, denials, ...t };
-}
-
-/** Réponse sans identifiants ni dates (ils diffèrent d'un espace à l'autre). */
-const shape = (v: unknown): unknown => JSON.parse(JSON.stringify(v, (key, value: unknown) => (/^id$|Id$|At$|^at$/.test(key) && value !== null ? '…' : value)));
-
-describe('BAO-4 D4 : droits et fuites (équipe)', () => {
-  it('7. un Responsable d’Alpha seulement fusionne Claire (temps dans Beta, qu’il ne lit pas) avec Paul : réponse, historique et refus identiques à une fusion sans temps ; les temps de Beta suivent', async () => {
-    const run = async (withTimes: boolean) => {
-      const w = await team((alpha) => [['responsable-projet', { kind: 'project', projectId: alpha }]]);
-      if (withTimes) await w.setFor(w.beta, w.claire, [{ itemId: w.b1.id, day: MON, quantity: 3, note: 'Note Zéphyrin' }, { itemId: w.b1.id, day: TUE, quantity: 2 }]);
-      await w.as(w.remi);
-      // L'historique que ce compte lit : celui d'Alpha (celui de l'espace lui est refusé par ses droits, il n'est pas demandé) ; et, lu en
-      // base, tout l'historique de l'espace hors le changement de compte provoqué par l'essai.
-      const history = async () => JSON.stringify(await w.a.call('history.list', { projectId: w.alpha }));
-      const stored = () => w.db().all("SELECT * FROM events WHERE action <> 'access.account_selected' ORDER BY seq");
-      const [before, events, denials] = [await history(), stored(), w.denials()];
-      const answer = await w.merge('Paul', 'Claire');
-      expect(await history()).toBe(before);
-      expect(stored()).toEqual(events);
-      expect(w.denials()).toBe(denials);
-      expect(Object.keys(answer).sort()).toEqual(Object.keys(await w.a.call('people.list')).sort());
-      const out = { answer: shape(answer), held: w.held(w.beta), paul: w.paul };
-      env!.cleanup();
-      env = undefined;
-      return out;
-    };
-    const withTimes = await run(true);
-    const without = await run(false);
-    expect(withTimes.answer).toEqual(without.answer);
-    expect(JSON.stringify(withTimes.answer)).not.toContain('Zéphyrin');
-    expect(withTimes.held).toEqual([[withTimes.paul, MON, 3], [withTimes.paul, TUE, 2]]);
-    expect(without.held).toEqual([]);
-  }, 240_000);
-
-  const remiOfBoth = (alpha: string, beta: string): readonly [string, Scope][] => [
-    ['responsable-projet', { kind: 'project', projectId: alpha }],
-    ['observateur', { kind: 'project', projectId: beta }],
-  ];
-  /** Claire a des temps dans Alpha et dans Beta (avec une note), saisis par Marc. */
-  async function world() {
-    const w = await team(remiOfBoth);
-    await w.setFor(w.alpha, w.claire, [{ itemId: w.a1.id, day: MON, quantity: 2 }]);
-    await w.setFor(w.beta, w.claire, [{ itemId: w.b1.id, day: MON, quantity: 3, note: 'Note Zéphyrin' }]);
-    const stay = [[w.claire, MON, 2], [w.claire, MON, 3]].sort();
-    const follow = (id: string) => [[id, MON, 2], [id, MON, 3]];
-    return { ...w, stay, follow, sorted: () => w.held().sort() };
-  }
-
-  // EQUIPE-DROITS 5b (D-274, Q-5a-1, passage CH-272) : en équipe, la fusion dans sa propre personne est refusée (`FORBIDDEN`) ; un autre la fait.
-  // Ancienne attente de 8 (a) et 8 (b) : la fusion était faite (alias posé, personne créée liée), seuls les temps ne suivaient pas.
-  const SELF_MERGE = 'Vous ne pouvez pas fusionner un nom dans votre propre personne : demandez-le à un autre chef de projet ou à l’administrateur.';
-  it('8 (a). sa propre personne : Rémi (Responsable d’Alpha, Observateur de Beta) absorbe Claire — refusé (EQUIPE-DROITS 5b), rien d’écrit, les temps ne suivent pas, il ne lit rien de plus dans Beta', async () => {
-    const w = await world();
-    await w.a.call('people.add', { name: 'Rémi' });
-    const remiPerson = (await w.personId('Rémi'))!;
-    expect((await w.a.call('people.list')).people.find((p) => p.id === remiPerson)!.accountId).toBe(w.remi);
-    await w.as(w.remi);
-    const seen = async () => ({ week: await w.a.call('timesheets.week', { projectId: w.beta, weekOf: MON }), summary: await w.a.call('timesheets.summary', { projectId: w.beta }) });
-    const before = await seen();
-    const denials = w.denials();
-    const listBefore = await w.a.call('people.list');
-    expect(await refused(w.merge('Rémi', 'Claire'))).toMatchObject({ code: 'FORBIDDEN', message: SELF_MERGE });
-    // Rien n'est écrit : Claire reste dans la liste, la personne de Rémi n'a aucune autre écriture.
-    expect(await w.a.call('people.list')).toEqual(listBefore);
-    expect((await w.a.call('people.list')).people.find((p) => p.id === remiPerson)!.aliases).toEqual([]);
-    // Les temps de Claire ne suivent pas : ni dans Alpha, ni dans Beta.
-    expect(w.sorted()).toEqual(w.stay);
-    const after = await seen();
-    // Rien de plus lu : ni alias, ni jour, ni total.
-    expect(after).toEqual(before);
-    expect(after.week.person).toMatchObject({ id: remiPerson });
-    expect(after.week.rows.flatMap((r) => r.cells)).toEqual([]);
-    expect(after.summary.rows.find((r) => r.itemId === w.b1.id)).toMatchObject({ actual: 3 });
-    expect(after.summary.rows.every((r) => r.byPerson === undefined)).toBe(true);
-    expect(JSON.stringify(after)).not.toContain('Zéphyrin');
-    expect(w.denials()).toBe(denials);
-  }, 120_000);
-
-  it('8 (b). personne gardée créée par la fusion sous le nom du compte qui fusionne, et qui lui serait liée : refusé (EQUIPE-DROITS 5b), aucune personne créée, les temps ne suivent pas', async () => {
-    const w = await world();
-    await w.as(w.remi);
-    const listBefore = await w.a.call('people.list');
-    expect(await refused(w.merge('Rémi', 'Claire'))).toMatchObject({ code: 'FORBIDDEN', message: SELF_MERGE });
-    expect(await w.a.call('people.list')).toEqual(listBefore);
-    expect(listBefore.people.find((p) => p.name === 'Rémi')).toBeUndefined();
-    expect(w.sorted()).toEqual(w.stay);
-  }, 120_000);
-
-  it('8 (c). personne gardée créée sous ce nom alors que le compte qui fusionne est déjà lié à une autre personne : elle n’est pas la sienne, les temps suivent', async () => {
-    const w = await world();
-    // Robert est la personne du compte de Rémi (lien posé avant que le compte ne change de nom).
-    await w.a.call('people.add', { name: 'Robert' });
-    w.db().run('UPDATE people SET account_id = ? WHERE name = ?', w.remi, 'Robert');
-    await w.as(w.remi);
-    const state = await w.merge('Rémi', 'Claire');
-    const created = state.people.find((p) => p.name === 'Rémi')!;
-    expect(created.accountId).toBeNull();
-    expect(w.sorted()).toEqual(w.follow(created.id).sort());
-  }, 120_000);
-
-  it('8 (d). personne gardée liée à un autre compte — limite R1-2 : Marc, Responsable des deux projets, fusionne Claire vers « Rémi », les temps suivent Rémi', async () => {
-    const w = await world();
-    await w.a.call('people.add', { name: 'Rémi' });
-    const remiPerson = (await w.personId('Rémi'))!;
-    await w.merge('Rémi', 'Claire');
-    expect(w.sorted()).toEqual(w.follow(remiPerson).sort());
-  }, 120_000);
-
-  it('8 (e). personne gardée liée à aucun compte : les temps suivent', async () => {
-    const w = await world();
-    const hugo = (await w.personId('Hugo'))!;
-    await w.as(w.remi);
-    await w.merge('Hugo', 'Claire');
-    expect(w.sorted()).toEqual(w.follow(hugo).sort());
   }, 120_000);
 });

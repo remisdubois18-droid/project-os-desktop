@@ -217,24 +217,6 @@ describe('j4a — absence datée du titulaire, poste seul', () => {
     expect('suppleant' in (JSON.parse(rolesText(id)!) as Json)).toBe(false);
   });
 
-  it('équipe simulée : un compte qui tient le rôle délégataire ne déclare pas l’absence du titulaire (C7) ; un autre compte, si', async () => {
-    const id = await projet();
-    const claire = (await app.call('access.enableTeam', { confirm: true, accountName: 'Claire' })).currentAccount!;
-    const luc = await app.call('access.createAccount', { name: 'Luc Petit' });
-    const admin = (await app.call('access.roles')).find((r: Json) => r.preset === 'admin' || /admin/i.test(r.name))!;
-    await app.call('access.assign', { accountId: luc.id, roleId: admin.id, scope: { kind: 'workspace' } });
-    await app.call('phases.assignRole', { projectId: id, roleKey: 'suppleant', person: 'Luc Petit', accountId: luc.id });
-    const releve = { ...RELEVE, delegates: [{ ...RELEVE.delegates[0]!, accountId: luc.id }] };
-    await app.call('access.selectAccount', { accountId: luc.id });
-    const err = await refus(id, () => absent(id, { ...ABS, ...releve }));
-    expect(err.code).toBe('FORBIDDEN');
-    expect(err.message).toBe(
-      'Vous ne pouvez pas déclarer l’absence de Marie Martin : vous tenez le rôle « Suppléant », délégataire prévu de ce rôle. Un autre compte autorisé à attribuer les rôles du projet doit la déclarer.',
-    );
-    await app.call('access.selectAccount', { accountId: claire.id });
-    expect(role(await absent(id, { ...ABS, ...releve })).absences).toHaveLength(1);
-  });
-
   it('refus sans écriture : dates, début après fin, rôle non attribué, rôle absent de la méthode, autre personne, projet clôturé', async () => {
     const id = await projet();
     expect((await refus(id, () => absent(id, { from: '2026-12-21', to: '2026-12-20' }))).message).toBe('La date de début (21/12/2026) est après la date de fin (20/12/2026).');

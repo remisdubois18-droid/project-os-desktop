@@ -7,7 +7,6 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import { STANDARD_COMMUNICATIONS } from '../../src/core/communications';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
@@ -82,41 +81,6 @@ describe('cycle de vie', () => {
 
   it('la copie dans le presse-papiers exige l’application de bureau (le processus principal fournit le gestionnaire)', async () => {
     await expect(app.call('communications.copy', { projectId: alpha, text: 'x' })).rejects.toMatchObject({ code: 'UNSUPPORTED' });
-  });
-});
-
-describe('droits (mode équipe) : lecture et modification du projet', () => {
-  it('lire ≠ modifier ; chaque projet son droit ; la copie suit la lecture', async () => {
-    const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
-    const seeded = await app.call('communications.create', { projectId: alpha, title: 'Existante', subject: 's', body: 'b' });
-    const account = async (name: string, nature: 'read' | 'write') => {
-      await app.call('access.selectAccount', { accountId: owner.id });
-      const acc = await app.call('access.createAccount', { name });
-      const permissions: AccessPermission[] = [{ grant: { kind: 'nature', nature }, scope: { kind: 'workspace' } }];
-      const role = await app.call('access.createRole', { name: `Rôle ${name}`, permissions });
-      await app.call('access.assign', { accountId: acc.id, roleId: role.id, scope: { kind: 'project', projectId: alpha } });
-      return acc;
-    };
-    const reader = await account('Lecteur', 'read');
-    const writer = await account('Rédacteur', 'write');
-
-    await app.call('access.selectAccount', { accountId: reader.id });
-    expect(await verdict(app.call('communications.list', { projectId: alpha }))).toBe('permis');
-    expect(await verdict(app.call('communications.list', { projectId: beta }))).toBe('refusé');
-    expect(await verdict(app.call('communications.create', { projectId: alpha, title: 'T', subject: '', body: '' }))).toBe('refusé');
-    expect(await verdict(app.call('communications.copyStandard', { projectId: alpha, standardKey: 'relance' }))).toBe('refusé');
-    expect(await verdict(app.call('communications.update', { projectId: alpha, id: seeded.id, title: 'T', subject: '', body: '' }))).toBe('refusé');
-    expect(await verdict(app.call('communications.archive', { projectId: alpha, id: seeded.id, archived: true }))).toBe('refusé');
-    // Le lecteur peut copier le texte qu'il peut lire : passé le contrôle d'accès, seule l'absence du bureau répond.
-    expect(await verdict(app.call('communications.copy', { projectId: alpha, text: 'x' }))).toBe('autre : UNSUPPORTED');
-    expect(await verdict(app.call('communications.copy', { projectId: beta, text: 'x' }))).toBe('refusé');
-
-    await app.call('access.selectAccount', { accountId: writer.id });
-    expect(await verdict(app.call('communications.create', { projectId: alpha, title: 'T', subject: '', body: '' }))).toBe('permis');
-    expect(await verdict(app.call('communications.copyStandard', { projectId: alpha, standardKey: 'relance' }))).toBe('permis');
-    expect(await verdict(app.call('communications.update', { projectId: alpha, id: seeded.id, title: 'T', subject: '', body: '' }))).toBe('permis');
-    expect(await verdict(app.call('communications.create', { projectId: beta, title: 'T', subject: '', body: '' }))).toBe('refusé');
-    expect(await verdict(app.call('communications.archive', { projectId: alpha, id: seeded.id, archived: true }))).toBe('permis');
   });
 });
 

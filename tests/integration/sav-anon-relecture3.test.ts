@@ -3,7 +3,6 @@
  * indépendante (« à corriger ») corrigés dans `backup/anonymize.ts` :
  * 1. un nom ou un titre écrit juste après une élision (« l’ », « d’ », « qu' »…), collé derrière « _ » ou « - », ou suivi de
  *    « _ », est remplacé ;
- * 2. un titre de partie prenante qui est aussi la personne choisie, dans une autre casse que le nom d'un compte, est relevé ;
  * 3. mineurs : nom de l'exportateur protégé dans un texte ; « 2026/11 » et « 2026–2027 » protégés comme des dates ; lectures
  *    d'un JSON qui n'aboutissent pas comptées dans la borne ; limites constatées (liste de matricules, valeur de structure).
  */
@@ -73,27 +72,6 @@ describe('quatrième passage — élision, « _ », « - », titre qui est la pe
     for (const kept of ['19-11-2026', '2025-2026', 'REF-104233', '2026-11-19']) expect(a.text(kept), kept).toBe(kept);
   });
 
-  it('2 — titre qui est aussi la personne choisie, dans une autre casse que le nom d’un compte : titre, champ et événement remplacés', async () => {
-    await sp.app.call('access.createAccount', { name: 'Jean DUPONT' });
-    const { items, sections } = parties([{ title: 'Jean Dupont', fields: { personne: 'Jean Dupont' } }]);
-    const item = items[0]!;
-    const event = { id: newId(), entityKind: 'label', entityId: item.id, action: 'label.attached', actorName: 'Bernard', changes: [], data: { ref: 'PP-1', title: 'Jean Dupont', summary: 'PP-1 : étiquette posée' } };
-    const a = anonymizerOver(sp.app, [], { ...sections, events: [event as never] });
-    const compte = a.text('Jean DUPONT');
-    expect(compte).toMatch(PSEUDONYM);
-    const out = a.deep(item);
-    // Cinquième passage : l'autre casse reçoit le numéro du compte.
-    expect(out.title).toBe(compte);
-    expect(out.fields.personne).toBe(out.title);
-    expect(a.deep(event).data.title).toBe(out.title);
-    expect(a.text('Voir Jean Dupont demain.')).toBe(`Voir ${out.title} demain.`);
-    // Le champ « personne » seul (sans titre), dans une autre casse que le compte : relevé lui aussi.
-    const seul = parties([{ title: 'Riverain du lot 4', fields: { personne: 'jean dupont' } }]);
-    const b = anonymizerOver(sp.app, [], seul.sections);
-    expect(b.text('Jean DUPONT')).toMatch(PSEUDONYM);
-    expect(b.deep(seul.items[0]!).fields.personne).toBe(b.text('Jean DUPONT'));
-  });
-
   it('3 — « 2026/11 » (aaaa/mm) et « 2026–2027 » (tiret demi-cadratin) : la date reste entière ; hors de ces formes, remplacé', () => {
     const a = anonymizerOver(sp.app, [dump('connector_connections', [connection('bernard.lot', '2026')])]);
     const p = a.text('2026');
@@ -133,14 +111,11 @@ describe('quatrième passage — élision, « _ », « - », titre qui est la pe
   });
 });
 
-describe('quatrième passage — le compte exportateur garde son nom, même si un titre est un mot de ce nom', () => {
+describe('quatrième passage — le profil exportateur garde son nom, même si un titre est un mot de ce nom', () => {
   let sp: Space;
   beforeAll(async () => {
     sp = await openSpace();
-    const noemie = await sp.app.call('access.createAccount', { name: 'Noémie Durand' });
-    const admin = (await sp.app.call('access.roles')).find((r) => r.fromPreset === 'administrateur')!;
-    await sp.app.call('access.assign', { accountId: noemie.id, roleId: admin.id, scope: { kind: 'workspace' } });
-    await sp.app.call('access.selectAccount', { accountId: noemie.id });
+    await sp.app.call('profile.update', { name: 'Noémie Durand' });
   }, 120_000);
   afterAll(() => sp?.env.cleanup());
 

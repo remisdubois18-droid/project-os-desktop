@@ -1,18 +1,15 @@
 /**
  * A5B — fiche d'un élément supprimé, atteignable (UC-37) : fonctions pures et chargeur de `deleted-items.ts`, table des
  * événements avec un `byId` fusionné, bouton « Ouvrir » de l'onglet « Éléments supprimés ». Rendu statique, fichier `.ts`
- * (modèle `a4-corbeille-liste.test.ts`). Non-régressions UC-36 et UC-08 : droit non acquis ou copie partielle = aucun
- * appel ; texte seul comme aujourd'hui.
+ * (modèle `a4-corbeille-liste.test.ts`). Espace individuel (D-313) ; sans fusion, texte seul comme aujourd'hui.
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { HistoryEvent, Item, MethodVersionRecord, Project } from '../../src/core/contracts/entities';
 
-/** Réponses du pont simulé : droits (`access.status`, `access.myPermissions`) et `items.list`. */
+/** Réponses du pont simulé : `items.list`. */
 const bridge = {
-  team: false,
-  granted: new Set<string>(),
   items: [] as Item[],
   listError: null as Error | null,
   calls: [] as string[],
@@ -21,8 +18,6 @@ vi.mock('../../src/renderer/api/client', async (importOriginal) => (await import
   ...(await importOriginal<typeof import('../../src/renderer/api/client')>()),
   call: vi.fn(async (method: string, params?: { ids?: string[]; includeDeleted?: boolean }) => {
     bridge.calls.push(method);
-    if (method === 'access.status') return { team: bridge.team };
-    if (method === 'access.myPermissions') return { account: null, capabilities: [...bridge.granted].map((m) => ({ method: m, decision: 'granted' })) };
     if (method === 'items.list') {
       if (bridge.listError) throw bridge.listError;
       return bridge.items.filter((i) => (params?.includeDeleted || !i.deletedAt) && (!params?.ids || params.ids.includes(i.id)));
@@ -31,7 +26,7 @@ vi.mock('../../src/renderer/api/client', async (importOriginal) => (await import
   }),
 }));
 
-import { HistoryEventsTable } from '../../src/renderer/features/projects/remote-history';
+import { HistoryEventsTable } from '../../src/renderer/features/projects/history-events-table';
 import { createDeletedItemsLoader, deletedOnly, withDeleted } from '../../src/renderer/features/projects/deleted-items';
 import { TrashTable } from '../../src/renderer/features/trash/TrashPanel';
 
@@ -78,7 +73,7 @@ const foreign = item({ ref: 'A-1', projectId: 'p2', title: 'Autre projet', delet
 const alpha = project({ id: 'p1', name: 'Alpha' });
 
 beforeEach(() => {
-  Object.assign(bridge, { team: false, granted: new Set<string>(), items: [gone, alive, foreign], listError: null, calls: [] });
+  Object.assign(bridge, { items: [gone, alive, foreign], listError: null, calls: [] });
 });
 
 describe('fonctions pures', () => {
@@ -98,7 +93,7 @@ describe('fonctions pures', () => {
   });
 });
 
-describe('chargeur : aucune lecture sans droit acquis, jamais pour une copie', () => {
+describe('chargeur', () => {
   it('mode individuel : lit les éléments supprimés du projet, seulement eux', async () => {
     const loader = createDeletedItemsLoader();
     expect((await loader.load(alpha)).map((i) => i.id)).toEqual([gone.id]);
@@ -112,25 +107,8 @@ describe('chargeur : aucune lecture sans droit acquis, jamais pour une copie', (
     expect(await loader.load(alpha, [foreign.id])).toEqual([]);
   });
 
-  it('équipe, droit acquis pour le projet : la lecture part', async () => {
-    Object.assign(bridge, { team: true, granted: new Set(['items.list']) });
-    expect((await createDeletedItemsLoader().load(alpha)).map((i) => i.id)).toEqual([gone.id]);
-  });
-
-  it('équipe, droit non acquis : [] sans aucun appel de lecture (donc aucun refus inscrit)', async () => {
-    Object.assign(bridge, { team: true, granted: new Set<string>() });
-    expect(await createDeletedItemsLoader().load(alpha)).toEqual([]);
-    expect(bridge.calls).not.toContain('items.list');
-  });
-
-  it('copie partielle : [] sans aucun appel, même avec le droit', async () => {
-    Object.assign(bridge, { team: true, granted: new Set(['items.list']) });
-    expect(await createDeletedItemsLoader().load({ ...alpha, copy: true } as Project)).toEqual([]);
-    expect(bridge.calls).toEqual([]);
-  });
-
-  it('dégradation : items.list refusé après un droit lu « oui » donne [] sans lever d’erreur', async () => {
-    Object.assign(bridge, { team: true, granted: new Set(['items.list']), listError: new Error('Refusé') });
+  it('dégradation : items.list en échec donne [] sans lever d’erreur', async () => {
+    Object.assign(bridge, { listError: new Error('Refusé') });
     await expect(createDeletedItemsLoader().load(alpha)).resolves.toEqual([]);
     await expect(createDeletedItemsLoader().load(alpha, ['x'.repeat(65)])).resolves.toEqual([]);
   });
@@ -159,7 +137,7 @@ describe('Historique : byId fusionné', () => {
     expect(out).toMatch(/<button[^>]*class="link-button"[^>]*>[^<]*A-1/);
   });
 
-  it('droit non acquis (aucune fusion) : texte seul, comme aujourd’hui', () => {
+  it('aucune fusion : texte seul, comme aujourd’hui', () => {
     const out = render(new Map([alive].map((i) => [i.id, i])));
     expect(out).not.toContain('<button');
     expect(out).toContain('A-1');

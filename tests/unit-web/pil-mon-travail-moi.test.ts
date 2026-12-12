@@ -1,8 +1,8 @@
 /**
  * Tranche PIL-M (REV-PI-5 c : « Mon travail » montre d'abord ce qui vous concerne, bouton « Tous mes projets ») : chargement réel
  * (`loadMyWork`) sur une API simulée, puis vue par mode (`scopeWork`, `hasMine`). « Me concerne » = définition de la grille (D-PIL-3) :
- * action désignée par son champ « personne » au nom exact, réunion dont la personne est participante (compte en équipe, nom hors
- * équipe), proposition d'une telle réunion ; une décision dont la personne est seulement décideuse n'y est pas. Les lectures
+ * action désignée par son champ « personne » au nom exact, réunion dont la personne est participante (par son nom ; espace
+ * individuel, D-313), proposition d'une telle réunion ; une décision dont la personne est seulement décideuse n'y est pas. Les lectures
  * « sautées » et le mode « Tous mes projets » ne changent pas. L'écran (bascule, note de repli) est vérifié en e2e
  * (`tests/e2e/pil-mon-travail.spec.ts`).
  */
@@ -47,14 +47,8 @@ const participants: Record<string, { name: string; accountId: string | null }[]>
   m3: [{ name: 'Bruno', accountId: null }],
 };
 
-function setup(opts: { team: boolean; account?: { id: string; name: string } | null; profile?: string; meetingsGet?: boolean; itemsList?: 'granted' | 'partial' }) {
-  const granted = ['projects.get', 'meetings.list', 'proposals.list', ...(opts.meetingsGet === false ? [] : ['meetings.get'])];
+function setup(opts: { profile?: string }) {
   handlers = {
-    'access.status': () => ({ team: opts.team, currentAccount: opts.team ? (opts.account ?? null) : null, selectableAccounts: [] }),
-    'access.myPermissions': () => ({
-      account: opts.team && opts.account ? { ...opts.account, active: true } : null,
-      capabilities: [...granted.map((method) => ({ method, decision: 'granted' })), { method: 'items.list', decision: opts.itemsList ?? 'granted' }],
-    }),
     'profile.get': () => ({ name: opts.profile ?? '' }),
     'projects.list': () => [{ id: 'p1', name: 'Travaux', status: 'active' }],
     'projects.get': () => ({ project: { id: 'p1' }, method: { definition: simpleMethod_1_3_0 } }),
@@ -70,20 +64,8 @@ beforeEach(() => {
 });
 
 describe('PIL-M — « Mon travail » : ce qui me concerne', () => {
-  it('équipe : les actions désignées au nom exact, les réunions où le compte participe et leurs propositions', async () => {
-    setup({ team: true, account: { id: 'acc-bruno', name: 'Bruno' } });
-    const w = await loadMyWork(currentPerson);
-    expect(w.me).toEqual({ name: 'Bruno', accountId: 'acc-bruno' });
-    const mine = scopeWork(w, 'mine').projects[0]!;
-    expect(mine.overdue.map((e) => e.id)).toEqual(['a1']); // « bruno » (casse) ne désigne pas Bruno
-    expect(mine.decisions).toEqual([]); // seulement décideur : hors de « me concerne » (D-PIL-3)
-    expect(mine.meetings.map((m) => m.item.id)).toEqual(['m1']); // reconnu par son compte, nom affiché différent
-    expect(mine.proposals.map((p) => p.id)).toEqual(['x1']); // m3 lu comme source, Bruno par nom sans compte : non reconnu en équipe
-    expect(hasMine(w)).toBe(true);
-  });
-
   it('« Tous mes projets » : les données telles qu’avant PIL-M, lectures sautées inchangées', async () => {
-    setup({ team: true, account: { id: 'acc-bruno', name: 'Bruno' } });
+    setup({ profile: 'Bruno' });
     const w = await loadMyWork(currentPerson);
     const all = scopeWork(w, 'all').projects[0]!;
     expect(all.overdue.map((e) => e.id).sort()).toEqual(['a1', 'a2', 'a3']);
@@ -94,18 +76,8 @@ describe('PIL-M — « Mon travail » : ce qui me concerne', () => {
     expect(all.failed).toEqual([]);
   });
 
-  it('sans le droit `meetings.get` : aucun appel, aucune lecture sautée de plus, aucune réunion « à moi »', async () => {
-    setup({ team: true, account: { id: 'acc-bruno', name: 'Bruno' }, meetingsGet: false });
-    const w = await loadMyWork(currentPerson);
-    expect(calls).not.toContain('meetings.get');
-    const p = w.projects[0]!;
-    expect(p.skipped).toEqual([]);
-    expect(scopeWork(w, 'mine').projects[0]!.meetings).toEqual([]);
-    expect(scopeWork(w, 'mine').projects[0]!.overdue.map((e) => e.id)).toEqual(['a1']);
-  });
-
   it('individuel : le nom du profil désigne ; participant reconnu par son nom exact', async () => {
-    setup({ team: false, profile: 'Bruno' });
+    setup({ profile: 'Bruno' });
     const w = await loadMyWork(currentPerson);
     expect(w.me).toEqual({ name: 'Bruno', accountId: null });
     const mine = scopeWork(w, 'mine').projects[0]!;
@@ -114,10 +86,10 @@ describe('PIL-M — « Mon travail » : ce qui me concerne', () => {
     expect(mine.proposals.map((p) => p.id)).toEqual(['x3']); // m3 : « Bruno » sans compte
   });
 
-  it('rien ne concerne la personne, ou aucun compte choisi : `hasMine` faux (l’écran montre tous ses projets)', async () => {
-    setup({ team: false, profile: 'Zoé' });
+  it('rien ne concerne la personne, ou profil sans nom : `hasMine` faux (l’écran montre tous ses projets)', async () => {
+    setup({ profile: 'Zoé' });
     expect(hasMine(await loadMyWork(currentPerson))).toBe(false);
-    setup({ team: true, account: null });
+    setup({ profile: '' });
     calls.length = 0;
     const w = await loadMyWork(currentPerson);
     expect(w.me).toBeNull();
@@ -126,18 +98,15 @@ describe('PIL-M — « Mon travail » : ce qui me concerne', () => {
   });
 
   it('sans résolveur (autres appelants) : aucune lecture d’identité ni de participants, suite d’appels d’avant PIL-M', async () => {
-    setup({ team: true, account: { id: 'acc-bruno', name: 'Bruno' } });
+    setup({ profile: 'Bruno' });
     const w = await loadMyWork();
     expect(w.me).toBeNull();
     expect(calls).not.toContain('profile.get');
     expect(calls).not.toContain('meetings.get');
-    expect(calls.filter((c) => c === 'access.status')).toHaveLength(1); // celle de `readProjectRights` seulement
-    // Droits lus sans `meetings.get` (G5) : accordés pour l'espace, aucune relecture par projet (MC73-UB-7 gardé).
-    expect(calls.filter((c) => c === 'access.myPermissions')).toHaveLength(1);
   });
 
   it('lecture de l’identité en échec : rien ne concerne, l’écran reste chargé', async () => {
-    setup({ team: false, profile: 'Bruno' });
+    setup({ profile: 'Bruno' });
     handlers['profile.get'] = () => {
       throw new Error('profil illisible');
     };
@@ -147,26 +116,15 @@ describe('PIL-M — « Mon travail » : ce qui me concerne', () => {
     expect(hasMine(w)).toBe(false);
   });
 
-  it('lecteur partiel (`items.list` partiel) ou sans `meetings.get` : « me concerne » dit incomplet, jamais « rien ne vous est attribué »', async () => {
-    setup({ team: true, account: { id: 'acc-bruno', name: 'Bruno' }, itemsList: 'partial' });
-    const partial = await loadMyWork(currentPerson);
-    expect(partial.projects[0]!.skipped).toContain('items.list');
-    expect(mineCoverage(partial)).toEqual({ rights: true, errors: false });
-    setup({ team: true, account: { id: 'acc-bruno', name: 'Bruno' }, meetingsGet: false });
-    expect(mineCoverage(await loadMyWork(currentPerson)).rights).toBe(true);
-    setup({ team: true, account: { id: 'acc-bruno', name: 'Bruno' } });
-    expect(mineCoverage(await loadMyWork(currentPerson))).toEqual({ rights: false, errors: false });
-  });
-
   it('seuls les encarts affichés comptent pour le repli (disposition R-51)', async () => {
-    setup({ team: true, account: { id: 'acc-bruno', name: 'Bruno' } });
+    setup({ profile: 'Bruno' });
     const w = await loadMyWork(currentPerson);
     expect(hasMine(w, ['overdue'])).toBe(true);
     expect(hasMine(w, ['decisions'])).toBe(false); // seule la décision (non désignée) serait affichée
   });
 
   it('chargement dépassé pendant la lecture des participants : arrêt, aucune lecture de réunion de plus', async () => {
-    setup({ team: true, account: { id: 'acc-bruno', name: 'Bruno' } });
+    setup({ profile: 'Bruno' });
     let first = true;
     handlers['meetings.get'] = (p) => {
       if (first) {
@@ -179,16 +137,6 @@ describe('PIL-M — « Mon travail » : ce qui me concerne', () => {
     expect(calls.filter((c) => c === 'meetings.get')).toHaveLength(1);
   });
 
-  it('écran quitté pendant la lecture des droits : aucune lecture d’identité (G4)', async () => {
-    setup({ team: false, profile: 'Bruno' });
-    const status = handlers['access.status']!;
-    handlers['access.status'] = (p) => {
-      cancelMyWork();
-      return status(p);
-    };
-    await expect(loadMyWork(currentPerson)).rejects.toMatchObject({ name: 'SupersededLoadError' });
-    expect(calls).not.toContain('profile.get');
-  });
 });
 
 describe('PIL-M — mode de l’écran (mémoire par personne)', () => {

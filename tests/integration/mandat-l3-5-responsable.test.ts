@@ -46,7 +46,6 @@ async function world() {
 type W = Awaited<ReturnType<typeof world>>;
 
 const db = (w: W) => w.app.requireSession().db;
-const denials = (w: W) => db(w).get<{ n: number }>(`SELECT COUNT(*) AS n FROM events WHERE action = 'access.denied'`)!.n;
 const word = async (w: W, name: string) => docxAdapter.read((await w.app.call('report.exportWord', { projectId: w.p.id, reportId: w.point.id, targetPath: join(env.root, name), sections: [...ALL] })).written.path).text;
 const deck = async (w: W, name: string) => pptxAdapter.read((await w.app.call('report.exportDeck', { projectId: w.p.id, reportId: w.point.id, targetPath: join(env.root, name), sections: [...ALL] })).written.path).text;
 const pdfHtml = async (w: W, name: string) => {
@@ -97,26 +96,5 @@ describe('mandat-l3-5 — le point garde le nom du responsable d’un retard (Q1
     expect(pseudo).toMatch(/^Personne \d+$/);
     // Le cliché du point (colonne JSON `snapshot`) porte le même pseudonyme pour ce retard.
     expect(text.match(new RegExp(`\\\\"assignee\\\\":\\\\"${pseudo}\\\\"`, 'g'))?.length ?? 0).toBeGreaterThan(0);
-  }, 120_000);
-
-  it('accès limité : Bob ne lit que les tâches (« Commander les tablettes ») — il n’a que ce nom, aucun refus inscrit', async () => {
-    const w = await world();
-    await w.app.call('access.enableTeam', { confirm: true, accountName: 'Camille' });
-    const scope = { kind: 'project', projectId: w.p.id } as const;
-    const perms: AccessPermission[] = [
-      { grant: { kind: 'group', group: 'projects', nature: 'read' }, scope },
-      { grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'type', typeKey: 'tache', projectId: w.p.id } },
-      { grant: { kind: 'capability', method: 'report.get' }, scope },
-      { grant: { kind: 'capability', method: 'report.exportWord' }, scope },
-    ];
-    const bob = await w.app.call('access.createAccount', { name: 'Bob' });
-    await w.app.call('access.assign', { accountId: bob.id, roleId: (await w.app.call('access.createRole', { name: 'Une action', permissions: perms })).id, scope });
-    await w.app.call('access.selectAccount', { accountId: bob.id });
-    const n = denials(w);
-    const got = await w.app.call('report.get', { id: w.point.id });
-    expect(got.frozen?.overdue.map((e) => [e.title, e.assignee])).toEqual([['Commander les tablettes', 'Claire']]);
-    expect(JSON.stringify(got)).not.toContain('Marie Martin');
-    expect(JSON.stringify(got)).not.toContain('Relancer le fournisseur');
-    expect(denials(w)).toBe(n);
   }, 120_000);
 });

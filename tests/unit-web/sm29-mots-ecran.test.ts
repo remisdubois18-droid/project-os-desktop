@@ -3,7 +3,7 @@
  * identifiants (`isDerogation`, `row-derogation`) ne sont pas du texte affiché. Hors de ce garde, `e-methode-mots` lit les écrans de « Méthodes ».
  */
 import { describe, expect, it } from 'vitest';
-import remoteHistory from '../../src/renderer/features/projects/remote-history.tsx?raw';
+import historyTable from '../../src/renderer/features/projects/history-events-table.tsx?raw';
 
 const SOURCES = import.meta.glob('../../src/renderer/**/*.{ts,tsx,css}', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 
@@ -21,7 +21,7 @@ describe('SM-29 — « dérogation » n’est affiché nulle part dans les écra
     const trouves = Object.entries(SOURCES).flatMap(([f, source]) => affichages(source).map((l) => `${f} : ${l.trim()}`));
     expect(trouves).toEqual([]);
   });
-  it('l’historique d’un projet distant dit « exception justifiée »', () => {
-    expect(remoteHistory).toMatch(/isDerogation\(ev\) \? 'exception justifiée'/);
+  it('la table des événements de l’historique dit « exception justifiée »', () => {
+    expect(historyTable).toMatch(/isDerogation\(ev\) \? 'exception justifiée'/);
   });
 });

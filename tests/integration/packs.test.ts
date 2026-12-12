@@ -10,7 +10,7 @@ import type { BackendApp } from '../../src/backend/app/backend-app';
 import { resolvePacksAccessTarget } from '../../src/backend/modules/packs/access';
 import { packsModule } from '../../src/backend/modules/packs';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
-import { checkTableScopes } from '../../src/backend/modules/sync/scopes';
+import { checkTableScopes } from '../../src/backend/modules/projectfile/scopes';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { blankMethod } from '../../src/core/methods/builtin';
 import { insertForm } from '../../src/core/packs';

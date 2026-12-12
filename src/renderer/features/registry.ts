@@ -12,13 +12,9 @@ import { portfolioFeature } from './portfolio';
 import { importsFeature } from './imports';
 import { extensionsFeature } from './extensions';
 import { connectorsFeature } from './connectors';
-import { accessFeature } from './access';
 import { providersFeature } from './providers';
-import { syncFeature } from './sync';
 import { recordingsFeature } from './recordings';
 import { packsFeature } from './packs';
-import { hostingFeature } from './hosting';
-import { teamSetupFeature } from './team-setup';
 import { vaultFeature } from './vault';
 import { communicationsFeature } from './communications';
 import { trashFeature } from './trash';
@@ -56,10 +52,6 @@ export const FEATURES: FeatureModule[] = [
   providersFeature,
   recordingsFeature,
   extensionsFeature,
-  syncFeature,
-  hostingFeature,
-  teamSetupFeature,
-  accessFeature,
   historyFeature,
   backupFeature,
   vaultFeature,

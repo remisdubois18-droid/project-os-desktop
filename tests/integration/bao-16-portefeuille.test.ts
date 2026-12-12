@@ -8,7 +8,6 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { withRecommendedFinance } from '../../src/core/finance';
 import { readSheet } from '../../src/core/imports/xlsx';
@@ -131,45 +130,7 @@ describe('indicateurs du portefeuille exportés', () => {
   });
 });
 
-describe('droits', () => {
-  let owner: string | undefined;
-  async function member(name: string, permissions: AccessPermission[], scopes: ({ kind: 'workspace' } | { kind: 'project'; projectId: string })[]) {
-    owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!.id;
-    const acc = await app.call('access.createAccount', { name });
-    const role = await app.call('access.createRole', { name: `Rôle de ${name}`, permissions });
-    for (const scope of scopes) await app.call('access.assign', { accountId: acc.id, roleId: role.id, scope });
-    await app.call('access.selectAccount', { accountId: acc.id });
-  }
-
-  it('projet non lu : absent du fichier même si l’écran l’envoie', async () => {
-    // Lecture du portefeuille sur l'espace ; lecture des projets seulement sur deux projets (le troisième n'est pas lu).
-    const read = ['projects', 'items', 'finance', 'portfolio'].map((group) => ({ grant: { kind: 'group', group, nature: 'read' }, scope: WS }) as AccessPermission);
-    await member('Limité', read, [{ kind: 'project', projectId: p.eur! }, { kind: 'project', projectId: p.usd! }]);
-    const acc = (await app.call('access.status')).currentAccount!;
-    await app.call('access.selectAccount', { accountId: owner! });
-    const portfolioRole = await app.call('access.createRole', { name: 'Portefeuille', permissions: [{ grant: { kind: 'group', group: 'portfolio', nature: 'read' }, scope: WS }] });
-    await app.call('access.assign', { accountId: acc.id, roleId: portfolioRole.id, scope: WS });
-    await app.call('access.selectAccount', { accountId: acc.id });
-    expect((await app.call('portfolio.overview', { today: TODAY })).rows.map((r) => r.name).sort()).toEqual(['Filiale américaine', 'Refonte intranet']);
-    const pdf = await exportTo('lim.pdf', [p.eur!, p.usd!, p.secret!]);
-    const html = lastHtml();
-    const x = await exportTo('lim.xlsx', [p.eur!, p.secret!], { format: 'xlsx' });
-    const text = JSON.stringify(xlsxRows(x.path));
-    for (const hidden of ['Projet confidentiel', 'SEC', '99 €']) {
-      expect(html).not.toContain(hidden);
-      expect(text).not.toContain(hidden);
-    }
-    expect(pdf.projects).toBe(2);
-    expect(html).toContain('Refonte intranet');
-  });
-
-  it('sans droit sur le portefeuille : FORBIDDEN, rien d’écrit, port non appelé', async () => {
-    await member('Sans portefeuille', [{ grant: { kind: 'group', group: 'projects', nature: 'read' }, scope: WS }], [WS]);
-    await expect(exportTo('x.pdf', [p.eur!])).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    expect(existsSync(join(env.root, 'x.pdf'))).toBe(false);
-    expect(printer.calls).toHaveLength(0);
-  });
-
+describe('opérations forgées', () => {
   it('opérations forgées : refus entier avant toute écriture', async () => {
     await expect(exportTo('f.pdf', [p.eur!], { format: 'ods' })).rejects.toBeDefined();
     await expect(exportTo('f.pdf', ['pas un identifiant'.repeat(10)])).rejects.toBeDefined();

@@ -60,15 +60,6 @@ const send = (app: BackendApp, req: StarterRequest) => app.call(req.method, req.
 const meetingsOf = async (app: BackendApp, projectId: string) => app.call('items.list', { projectId, typeKeys: ['reunion'] });
 const actionsOf = async (app: BackendApp, id: string) => (await app.call('history.list', { entityId: id })).map((h) => h.action);
 
-/** Compte d'équipe aux seules permissions données (lecture de tout l'espace en plus). */
-async function account(app: BackendApp, name: string, extra: AccessPermission[]): Promise<{ id: string; roleId: string; roleRev: number }> {
-  const acc = await app.call('access.createAccount', { name });
-  const role = await app.call('access.createRole', { name: `Rôle ${name}`, permissions: [{ grant: { kind: 'nature', nature: 'read' }, scope: WS }, ...extra] });
-  await app.call('access.assign', { accountId: acc.id, roleId: role.id, scope: WS });
-  return { id: acc.id, roleId: role.id, roleRev: role.rev };
-}
-const cap = (method: string): AccessPermission => ({ grant: { kind: 'capability', method }, scope: WS });
-
 describe('L1-B : la réunion de départ est créée une fois, directement dans son étape', () => {
   it('l’envoi de l’assistant porte l’étape : une réunion, dans l’étape prévue, une seule création au Journal, aucun rattachement', async () => {
     const { app, projectId } = await workspace();
@@ -116,53 +107,5 @@ describe('L1-B : la réunion de départ est créée une fois, directement dans s
     expect(await app.call('items.list', { projectId: simple.id })).toHaveLength(0);
     // Sans étape : inchangé pour une méthode sans étapes.
     expect((await app.call('meetings.schedule', { projectId: simple.id, title: 'Copil', date: DATE })).meeting.phase).toBeNull();
-  });
-
-  it('compte qui planifie sans pouvoir modifier un élément : la réunion de départ est créée, une fois, dans son étape (cas reproduit)', async () => {
-    const { app, projectId } = await workspace();
-    await app.call('access.enableTeam', { confirm: true });
-    const ana = await account(app, 'Ana', [cap('meetings.schedule'), cap('items.create')]);
-    await app.call('access.selectAccount', { accountId: ana.id });
-    // Le compte ne peut pas rattacher une réunion après coup (ancien parcours) :
-    const temoin = (await app.call('meetings.schedule', { projectId, title: 'Témoin', date: DATE })).meeting;
-    await expect(app.call('items.update', { id: temoin.id, rev: temoin.rev, phase: 'realisation' })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-
-    await send(app, starterRequest(def, starter('lancement'), projectId, { date_reunion: DATE }));
-    const lancement = (await meetingsOf(app, projectId)).filter((m) => m.title === 'Réunion de lancement');
-    expect(lancement.map((m) => m.phase)).toEqual(['realisation']);
-    expect(await actionsOf(app, lancement[0]!.id)).toEqual(['meetings.scheduled', 'created']);
-  });
-
-  it('refus puis nouvel essai : rien n’est créé par l’essai refusé ; après le droit accordé, exactement une réunion', async () => {
-    const { app, projectId } = await workspace();
-    const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
-    const lou = await account(app, 'Lou', [cap('items.create')]);
-    await app.call('access.selectAccount', { accountId: lou.id });
-    const req = starterRequest(def, starter('lancement'), projectId, { date_reunion: DATE });
-    // Compte qui ne peut pas créer de réunion : refus, rien d'écrit (ni réunion, ni Journal).
-    await expect(send(app, req)).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    expect(await meetingsOf(app, projectId)).toHaveLength(0);
-    await app.call('access.selectAccount', { accountId: owner.id });
-    expect((await app.call('history.list', { projectId })).filter((h) => h.action === 'meetings.scheduled' || (h.action === 'created' && h.entityKind === 'item'))).toHaveLength(0);
-
-    // Droit accordé : le nouvel essai crée exactement une réunion, dans son étape.
-    await app.call('access.updateRole', { id: lou.roleId, rev: lou.roleRev, permissions: [{ grant: { kind: 'nature', nature: 'read' }, scope: WS }, cap('items.create'), cap('meetings.schedule')] });
-    await app.call('access.selectAccount', { accountId: lou.id });
-    await send(app, req);
-    await app.call('access.selectAccount', { accountId: owner.id });
-    const meetings = await meetingsOf(app, projectId);
-    expect(meetings.map((m) => [m.title, m.phase])).toEqual([['Réunion de lancement', 'realisation']]);
-    expect((await app.call('history.list', { projectId })).filter((h) => h.action === 'meetings.scheduled')).toHaveLength(1);
-  });
-
-  it('compte au seul droit de planifier une réunion : créée dans son étape (le droit de planifier couvre la création, étape comprise)', async () => {
-    const { app, projectId } = await workspace();
-    const owner = (await app.call('access.enableTeam', { confirm: true })).currentAccount!;
-    const eve = await account(app, 'Ève', [cap('meetings.schedule')]);
-    await app.call('access.selectAccount', { accountId: eve.id });
-    await send(app, starterRequest(def, starter('lancement'), projectId, { date_reunion: DATE }));
-    await expect(app.call('items.create', { projectId, typeKey: 'livrable', title: 'Hors droit' })).rejects.toMatchObject({ code: 'FORBIDDEN' });
-    await app.call('access.selectAccount', { accountId: owner.id });
-    expect((await meetingsOf(app, projectId)).map((m) => [m.title, m.phase])).toEqual([['Réunion de lancement', 'realisation']]);
   });
 });

@@ -8,7 +8,7 @@
  */
 import type { WorkcalLeave, WorkcalLeaves, WorkcalPart } from '../../../../core/contracts/api/workcal';
 import { leaveRecordBlocked, recordParamsWithLeave } from '../../../../core/domain/leave';
-import { accountOfStatus, ApiError, call, callFor, type AccountPin } from '../../../api/client';
+import { ApiError, call, callFor, type AccountPin } from '../../../api/client';
 
 export const NAME_LINE_PROBLEM =
   'Des jours de travail ont été saisis au nom de cette personne avant son compte : inscrire l’absence ici les masquerait. L’absence n’a pas été inscrite ; la demande reste « validée, à inscrire ». Si vous n’êtes pas Administrateur, demandez à un Administrateur de reporter d’abord ces jours sur le compte de la personne, dans « Mes jours de travail » ; l’absence pourra ensuite être inscrite.';
@@ -21,10 +21,9 @@ export interface LeaveView {
 }
 
 export async function loadLeaves(): Promise<LeaveView> {
-  const status = await call('access.status');
-  const account = accountOfStatus(status);
-  if (typeof account !== 'string') return { account, leaves: null };
-  return { account, leaves: await callFor(account, 'workcal.leaves') };
+  // V1 individuelle (D-313) : ni demande ni validation de congés entre personnes.
+  await Promise.resolve();
+  return { account: undefined, leaves: null };
 }
 
 export const askLeave = (view: LeaveView, span: { from: string; to: string; part: WorkcalPart }): Promise<WorkcalLeaves> => callFor(view.account, 'workcal.leaveRequest', span);

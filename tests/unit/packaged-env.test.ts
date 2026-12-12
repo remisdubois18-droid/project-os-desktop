@@ -3,7 +3,7 @@
  * SEC-H-9). Dans l'application installée, les variables qui désignent du code ou des chemins exécutables sont
  * ignorées, le moteur STT ne replie jamais sur le répertoire courant, et le processus de travail ne reçoit
  * qu'une liste blanche d'environnement, sans `execArgv` hérité. En développement (Electron lancé sur le dépôt,
- * essais unitaires, point servi par un Node du poste), les mêmes variables restent honorées — les essais de
+ * essais unitaires), les mêmes variables restent honorées — les essais de
  * bout en bout et les essais d'intégration en dépendent.
  */
 import { EventEmitter } from 'node:events';
@@ -21,7 +21,6 @@ import { fork } from 'node:child_process';
 import { appIsPackaged } from '../../src/backend/app/packaged';
 import { childProcessHost, registerNodeProcessHost } from '../../src/backend/util/node-process';
 import { engineDir, engineReadiness, LocalSttError, runLocalTranscription, workerPath } from '../../src/backend/modules/providers/localEngine';
-import { defaultPointEntry } from '../../src/backend/point-admin/process';
 import { CONVERTER_ENV, locateConverter } from '../../src/backend/modules/documents/converter';
 
 type Mutable = Omit<NodeJS.Process, 'versions'> & { versions: Record<string, string | undefined>; defaultApp?: boolean; resourcesPath?: string };
@@ -213,25 +212,6 @@ describe('processus de travail STT : environnement en liste blanche, execArgv vi
     expect(env).not.toHaveProperty('POS_STUB_CRASH');
     expect(env).not.toHaveProperty('POS_STT_WORKER');
     expect(env).not.toHaveProperty('ELECTRON_RUN_AS_NODE');
-  });
-});
-
-describe('entrée du point : POS_POINT_ENTRY ignorée en empaqueté (SEC-A-2)', () => {
-  it('honorée hors empaquetage (essais d’intégration)', () => {
-    const fake = join(dir(), 'point.js');
-    setEnv('POS_POINT_ENTRY', fake);
-    delete proc.versions.electron;
-    expect(defaultPointEntry()).toBe(fake);
-    simulateDev();
-    expect(defaultPointEntry()).toBe(fake);
-  });
-
-  it('ignorée dans l’application installée : l’entrée livrée seule est cherchée', () => {
-    const fake = join(dir(), 'point.js');
-    setEnv('POS_POINT_ENTRY', fake);
-    simulatePackaged(join(dir(), 'resources'));
-    const found = defaultPointEntry();
-    expect(found).not.toBe(fake);
   });
 });
 

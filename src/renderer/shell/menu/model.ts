@@ -29,8 +29,6 @@ export const WITNESS: Readonly<Record<string, string>> = {
   providers: 'providers.list',
   recordings: 'recordings.list',
   documents: 'documents.listTemplates',
-  sync: 'sync.status',
-  hosting: 'hosting.localStatus',
   journal: 'history.list',
   backup: 'backup.listAutomatic',
 };

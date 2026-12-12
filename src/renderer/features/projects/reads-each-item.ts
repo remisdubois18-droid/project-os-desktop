@@ -3,27 +3,19 @@
  * décision (f) de la coordination, D-274 ; fichier propre depuis l'étape 1b-suite, demande 1b-R1-D2). Une seule définition (CH-12) :
  * aucun autre fichier ne la réexporte.
  */
-import { wholeProjectReadable } from '../../../core/finance/earned-value';
-import { accountOfStatus, call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
-import { capabilitiesFor } from '../../components/permissions';
 import { plural } from '../../components/text';
 
 /**
  * **Aide commune des écrans : « le compte lit chaque élément du projet »** (EQUIPE-DROITS, relance 1 de l'étape 1b, décision (f) de la
  * coordination, D-274 ; CH-12 : aucune autre aide). Depuis 1b, une liste ne rend que ce que le compte lit : un écran qui compte, copie,
  * trie ou applique un geste à « toutes » les cartes ne le fait comme pour tout le projet que si cette aide répond oui.
- * Lu **sans trace** dans l'aperçu des droits (`access.status`, puis `access.myPermissions` du projet par `capabilitiesFor`, D-235) et jugé
- * par le prédicat unique du noyau, `wholeProjectReadable` (décisions entières sur `items.list` **et** `items.get`), le même que la valeur
- * acquise. Hors équipe : oui. Une copie reçue ne porte qu'une partie des éléments : non.
+ * V1 individuelle (D-313) : oui, sauf pour une copie reçue, qui ne porte qu'une partie des éléments.
  * `analyses/data.ts` (`readsAllItems`) la réemploie.
  */
 export async function readsEachItem(project: { id: string; copy?: true | undefined }): Promise<boolean> {
-  if (project.copy) return false;
-  const status = await call('access.status');
-  if (!status.team) return true;
-  const capabilities = await capabilitiesFor(accountOfStatus(status), project.id);
-  return wholeProjectReadable({ account: true, capabilities });
+  await Promise.resolve();
+  return !project.copy;
 }
 
 /**
@@ -34,7 +26,7 @@ export function useReadsEachItem(project: { id: string; copy?: true | undefined 
   const q = useQuery(
     () => readsEachItem({ id: project.id, copy: project.copy }),
     [project.id, project.copy === true],
-    (notices) => notices.some((n) => n.entityKind.startsWith('access') || n.entityKind === 'workspace'),
+    (notices) => notices.some((n) => n.entityKind === 'workspace'),
   );
   if (q.error) return false;
   return q.data ?? null;

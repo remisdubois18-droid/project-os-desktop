@@ -27,19 +27,9 @@ function guestsOf(session: WorkspaceSession, objectId: string): readonly string[
   const meetingIds = new Set<string>([objectId]);
   for (const r of db.all<{ to_id: string }>('SELECT to_id FROM links WHERE from_id = ? AND kind = ?', objectId, 'produced_by')) meetingIds.add(r.to_id);
   for (const r of db.all<{ meeting_id: string }>('SELECT meeting_id FROM meeting_attachments WHERE id = ?', objectId)) meetingIds.add(r.meeting_id);
-  const guests = new Set<string>();
-  for (const meetingId of [...meetingIds].sort()) {
-    for (const r of db.all<{ account_id: string }>(
-      `SELECT p.account_id FROM meeting_participants p
-       JOIN access_accounts a ON a.id = p.account_id
-       WHERE p.meeting_id = ? AND a.active = 1
-       ORDER BY p.position, p.id`,
-      meetingId,
-    )) {
-      guests.add(r.account_id);
-    }
-  }
-  return [...guests];
+  // V1 individuelle (D-313) : aucun compte, donc aucun invité.
+  void meetingIds;
+  return [];
 }
 
 export const meetingGuestPorts: MeetingGuestPorts = {

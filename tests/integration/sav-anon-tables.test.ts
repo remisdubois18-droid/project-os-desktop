@@ -2,8 +2,8 @@
  * Chantier SAV-ANON-COURRIELS, R7 — un cas par table **déjà couverte** par l'export anonymisé, qui prouve qu'elle le
  * reste : `people`, `people_aliases`, `people_distinct`, `provider_data_settings`, `provider_data_consents`,
  * `provider_fills`, `provider_formula_runs`. Données saisies par l'API réelle (assistant : serveur simulé local) par le
- * profil du poste, **avant** le passage en équipe (l'assistant ne remplit un champ qu'en espace individuel) ; l'export est
- * fait par un troisième compte : le profil du poste est donc « un autre compte ». Un seul espace pour le fichier.
+ * profil du poste, qui fait aussi l'export (espace individuel, D-313) : les personnes citées sont remplacées, le nom et
+ * l'identifiant de l'exportateur restent. Un seul espace pour le fichier.
  * (Les cinq tables des comptes, des connexions et des envois ont leur cas dans `sav-anon-courriels.test.ts`.)
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -14,14 +14,13 @@ let server: SimulatedAssistantServer;
 let sp: Space;
 let clear: Exported;
 let anon: Exported;
-/** Pseudonyme du profil du poste, auteur des saisies. */
+/** Nom rangé pour l'auteur des saisies : le profil du poste, qui exporte. */
 let author: string;
 let NAMES: string[];
 
 beforeAll(async () => {
   server = await startSimulatedAssistantServer(assistantServerOptions);
   sp = await openSpace({
-    exporter: 'third',
     before: async (app, projectId) => {
       await seedPeople(app);
       await seedAssistant(app, server, projectId);
@@ -30,7 +29,7 @@ beforeAll(async () => {
   clear = await sp.exported(false);
   anon = await sp.exported(true);
   author = String(anon.table('provider_fills').rows[0]!.by_name);
-  NAMES = [sp.creator.name, PERSON, 'Ana Prestataire', 'A. Prestataire', 'Jean Martin', 'J. Martin'];
+  NAMES = [PERSON, 'Ana Prestataire', 'A. Prestataire', 'Jean Martin', 'J. Martin'];
 }, 120_000);
 afterAll(async () => {
   sp.env.cleanup();
@@ -40,10 +39,10 @@ afterAll(async () => {
 const text = (name: string) => JSON.stringify(anon.table(name));
 
 describe('tables déjà couvertes : elles le restent (R7)', () => {
-  it('le pseudonyme de l’auteur des saisies est le même dans toutes ces tables, et son identifiant y est remplacé par ce pseudonyme', () => {
-    expect(author).toMatch(PSEUDONYM);
+  it('l’auteur des saisies est l’exportateur : son nom et son identifiant restent ; les personnes citées disparaissent', () => {
+    expect(author).toBe(sp.creator.name);
     expect(clear.raw).toContain(sp.creator.id);
-    expect(anon.raw).not.toContain(sp.creator.id);
+    expect(anon.raw).toContain(sp.creator.id);
     expectAbsent(anon.raw, NAMES);
     expect(anon.doc.anonymized).toBe(true);
   });
@@ -76,34 +75,33 @@ describe('tables déjà couvertes : elles le restent (R7)', () => {
     expectAbsent(text('people_distinct'), NAMES);
   });
 
-  it('provider_data_settings : auteur du réglage et son compte remplacés', () => {
+  it('provider_data_settings : auteur du réglage (l’exportateur) et son compte gardés', () => {
     const before = clear.table('provider_data_settings').rows[0]!;
     expect(before).toMatchObject({ set_by: sp.creator.name });
     const row = anon.table('provider_data_settings').rows[0]!;
-    // Identifiant du compte : absent quand le réglage a été fait en espace individuel ; présent, il est remplacé.
-    expect(row).toMatchObject({ set_by: author, set_by_account_id: before.set_by_account_id === null ? null : author });
+    expect(row).toMatchObject({ set_by: author, set_by_account_id: before.set_by_account_id });
     expect(JSON.parse(String(row.classes))).toEqual(JSON.parse(String(clear.table('provider_data_settings').rows[0]!.classes)));
   });
 
-  it('provider_data_consents : auteur de l’accord et son compte remplacés', () => {
+  it('provider_data_consents : auteur de l’accord (l’exportateur) et son compte gardés', () => {
     const before = clear.table('provider_data_consents').rows[0]!;
     expect(before).toMatchObject({ by_name: sp.creator.name });
     const row = anon.table('provider_data_consents').rows[0]!;
-    expect(row).toMatchObject({ by_name: author, account_id: before.account_id === null ? null : author });
+    expect(row).toMatchObject({ by_name: author, account_id: before.account_id });
     expect(row.destination).toBe(clear.table('provider_data_consents').rows[0]!.destination);
   });
 
-  it('provider_fills : auteur du remplissage et son compte remplacés ; aucune valeur de champ n’y est rangée', () => {
+  it('provider_fills : auteur du remplissage (l’exportateur) et son compte gardés ; aucune valeur de champ n’y est rangée', () => {
     expect(clear.table('provider_fills').rows[0]).toMatchObject({ by_name: sp.creator.name, account_id: sp.creator.id, outcome: 'filled' });
     const row = anon.table('provider_fills').rows[0]!;
-    expect(row).toMatchObject({ by_name: author, account_id: author, outcome: 'filled', field_label: clear.table('provider_fills').rows[0]!.field_label });
+    expect(row).toMatchObject({ by_name: author, account_id: sp.creator.id, outcome: 'filled', field_label: clear.table('provider_fills').rows[0]!.field_label });
     expectAbsent(text('provider_fills'), [...NAMES, 'Relancer le prestataire et confirmer']);
   });
 
-  it('provider_formula_runs : auteur de la demande et son compte remplacés', () => {
+  it('provider_formula_runs : auteur de la demande (l’exportateur) et son compte gardés', () => {
     expect(clear.table('provider_formula_runs').rows[0]).toMatchObject({ by_name: sp.creator.name, account_id: sp.creator.id, outcome: 'proposed' });
     const row = anon.table('provider_formula_runs').rows[0]!;
-    expect(row).toMatchObject({ by_name: author, account_id: author, outcome: 'proposed' });
+    expect(row).toMatchObject({ by_name: author, account_id: sp.creator.id, outcome: 'proposed' });
     expectAbsent(text('provider_formula_runs'), NAMES);
   });
 });

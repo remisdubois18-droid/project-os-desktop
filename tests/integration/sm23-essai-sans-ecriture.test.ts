@@ -17,7 +17,6 @@ afterEach(() => env?.cleanup());
 const num = (app: BackendApp, sql: string) => app.requireSession().db.get<{ n: number }>(sql)!.n;
 const stamp = (app: BackendApp) => ({
   changes: num(app, 'SELECT total_changes() AS n'),
-  ops: num(app, 'SELECT COUNT(*) AS n FROM sync_ops'),
   events: num(app, 'SELECT COUNT(*) AS n FROM events'),
   projects: num(app, 'SELECT COUNT(*) AS n FROM projects'),
   items: num(app, 'SELECT COUNT(*) AS n FROM items'),

@@ -76,7 +76,6 @@ type W = Awaited<ReturnType<typeof world>>;
 
 const db = (w: W) => w.app.requireSession().db;
 const rowOf = (w: W, id: string) => db(w).get<{ snapshot: string; annex: string | null; rev: number; weather: string; weather_note: string }>('SELECT snapshot, annex, rev, weather, weather_note FROM progress_reports WHERE id = ?', id)!;
-const denials = (w: W) => db(w).get<{ n: number }>(`SELECT COUNT(*) AS n FROM events WHERE action = 'access.denied'`)!.n;
 const word = async (w: W, name: string) => docxAdapter.read((await w.app.call('report.exportWord', { projectId: w.p.id, reportId: w.point.id, targetPath: join(w.out, name), sections: [...ALL] })).written.path).text;
 const deck = async (w: W, name: string) => pptxAdapter.read((await w.app.call('report.exportDeck', { projectId: w.p.id, reportId: w.point.id, targetPath: join(w.out, name), sections: [...ALL] })).written.path).text;
 
@@ -235,74 +234,6 @@ describe('mandat-l3-4b — édition diffusée et pièces ajoutées après le poi
     // Le rapport relu en mars garde les valeurs de janvier (seule l'annexe peut s'y ajouter).
     expect(await word(w, 'mars.docx')).toBe(janText);
   }, 90_000);
-
-  it('accès limité : Bob — éditions et pièces ajoutées vides, aucun refus inscrit ; Basile ne rattache rien (refus clair) ; lecteur de tout le projet : « 1 édition supprimée », sans titre ; Véra : rien dit', async () => {
-    const w = await world();
-    const ed = await diffuse(w, 'diffusee.docx');
-    await w.app.call('report.update', { id: w.point.id, weather: 'watch', weatherNote: 'Comité de janvier', rev: ed.summary.rev, addedPieces: [w.recette.item.id] });
-    const camille = (await w.app.call('access.enableTeam', { confirm: true, accountName: 'Camille' })).currentAccount!;
-    const scope = { kind: 'project', projectId: w.p.id } as const;
-    const actions: AccessPermission[] = [
-      { grant: { kind: 'group', group: 'projects', nature: 'read' }, scope },
-      { grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'type', typeKey: 'action', projectId: w.p.id } },
-    ];
-    const bob = await w.app.call('access.createAccount', { name: 'Bob' });
-    await w.app.call('access.assign', { accountId: bob.id, roleId: (await w.app.call('access.createRole', { name: 'Actions seulement', permissions: actions })).id, scope });
-    const basile = await w.app.call('access.createAccount', { name: 'Basile' });
-    const withUpdate = await w.app.call('access.createRole', { name: 'Actions et points', permissions: [...actions, { grant: { kind: 'capability', method: 'report.update' }, scope }] });
-    await w.app.call('access.assign', { accountId: basile.id, roleId: withUpdate.id, scope });
-
-    await w.app.call('access.selectAccount', { accountId: bob.id });
-    const n = denials(w);
-    const got = await w.app.call('report.get', { id: w.point.id });
-    expect(got.annex).toEqual({ editions: [], addedPieces: [] });
-    const all = JSON.stringify(got);
-    for (const t of ['Cahier de recette', 'Édition diffusée', ed.version.sha256, ed.detail.item.id]) expect(all, t).not.toContain(t);
-    const text = await word(w, 'bob.docx');
-    expect(text).not.toContain('Pièces ajoutées après le point');
-    expect(text).not.toContain('Cahier de recette');
-    expect(denials(w)).toBe(n);
-
-    // Basile peut changer le point mais ne lit pas les documents : refus clair, rien d'écrit, aucun refus inscrit.
-    await w.app.call('access.selectAccount', { accountId: basile.id });
-    const kept = rowOf(w, w.point.id);
-    await expect(w.app.call('report.update', { id: w.point.id, weather: 'watch', weatherNote: 'Comité de janvier', rev: kept.rev, edition: { documentId: ed.detail.item.id, versionId: ed.version.id } })).rejects.toMatchObject({
-      code: 'VALIDATION',
-      message: expect.stringContaining('ne lit pas les documents'),
-    });
-    expect(rowOf(w, w.point.id)).toEqual(kept);
-    expect(denials(w)).toBe(n);
-
-    // Le document de l'édition et la pièce ajoutée sont supprimés.
-    await w.app.call('access.selectAccount', { accountId: camille.id });
-    for (const id of [ed.detail.item.id, w.recette.item.id]) await w.app.call('items.delete', { id, rev: (await w.app.call('items.get', { id })).rev });
-    const whole = await w.app.call('report.get', { id: w.point.id });
-    expect(whole.annex).toEqual({ editions: [], addedPieces: [], editionsRemoved: 1, addedPiecesRemoved: 1 });
-    const wholeText = await word(w, 'camille.docx');
-    expect(wholeText).toContain('Pièces ajoutées après le point');
-    expect(wholeText).toContain('1 pièce supprimée depuis le point');
-    expect(wholeText).not.toContain('Cahier de recette');
-
-    // Véra lit chaque élément vivant, pas les supprimés : rien ne lui est dit des suppressions.
-    const vivants = (await w.app.call('items.list', { projectId: w.p.id })).map((i) => i.id);
-    const vera = await w.app.call('access.createAccount', { name: 'Véra' });
-    const veraRole = await w.app.call('access.createRole', {
-      name: 'Chaque élément vivant',
-      permissions: [
-        { grant: { kind: 'group', group: 'projects', nature: 'read' }, scope },
-        { grant: { kind: 'capability', method: 'items.list' }, scope },
-        ...vivants.map((objectId): AccessPermission => ({ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'object', objectId } })),
-      ],
-    });
-    await w.app.call('access.assign', { accountId: vera.id, roleId: veraRole.id, scope });
-    await w.app.call('access.selectAccount', { accountId: vera.id });
-    const m = denials(w);
-    const veraGot = await w.app.call('report.get', { id: w.point.id });
-    expect(veraGot.annex).toEqual({ editions: [], addedPieces: [] });
-    expect(JSON.stringify(veraGot)).not.toContain('supprimée');
-    expect(denials(w)).toBe(m);
-    await w.app.call('access.selectAccount', { accountId: camille.id });
-  }, 120_000);
 
   /** « Diffuser » par les étapes de l'écran, sur l'application réelle : document choisi comme l'écran le choisit (relecture B1). */
   async function diffuseAs(w: W, kind: ExportKind, name: string) {
