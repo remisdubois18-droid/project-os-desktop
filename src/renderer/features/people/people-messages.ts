@@ -5,9 +5,9 @@ import { closeReasonText, type MergeProposal } from '../../../core/people';
 export const PEOPLE_SECTION_LABEL = 'Liste des personnes';
 
 export const PEOPLE_INTRO =
-  'Les personnes proposées dans les champs « personne » des projets : en équipe, les comptes actifs, plus les personnes sans compte inscrites ici. Une personne n’a qu’un nom, un compte lié s’il y en a un, et ses autres écritures ; rien d’autre n’est gardé.';
+  'Les personnes proposées dans les champs « personne » des projets, en plus de votre nom. Une personne n’a qu’un nom et ses autres écritures ; rien d’autre n’est gardé.';
 export const PEOPLE_STATION_NOTE =
-  'Cette liste est gardée sur ce poste : elle n’est pas encore copiée sur les autres postes de l’équipe.';
+  'Cette liste est gardée sur ce poste.';
 export const PEOPLE_MERGE_RULE =
   'Deux écritures d’un même nom (« J. Martin » et « Jean Martin ») ne sont jamais rapprochées d’office : une fusion se propose, et ne s’applique qu’après votre confirmation. Les éléments des projets gardent le nom saisi ; la charge du projet et la charge partagée les comptent avec la personne. Une fusion ne déplace qu’une écriture à la fois, celle que la fenêtre de confirmation cite, et se défait ici : l’écriture redevient un nom à part.';
 /** RES-PERS2 (D-255) : la liste est tenue par l'Administrateur et par les responsables de projet ; l'écran lit le droit, il ne code aucun rôle. */

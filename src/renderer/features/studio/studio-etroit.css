@@ -1,0 +1,15 @@
+/*
+ * Studio sur écran étroit ou zoom fort (essai sm29, zoom 200 %) : les réglages du registre des risques, présents dans la
+ * Méthode simple 1.7.0 (FUN-01, D-312), ne débordent pas de la fenêtre. Chargée après `studio.css`, qu'elle complète.
+ */
+.studio-grid { grid-template-columns: repeat(auto-fill, minmax(min(210px, 100%), 1fr)); }
+.studio-grid select, .studio-grid input { min-width: 0; max-width: 100%; }
+
+@media (max-width: 820px) {
+  .studio-table thead { display: none; }
+  .studio-table, .studio-table tbody, .studio-table td { display: block; }
+  .studio-table tr { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 0; border-bottom: 1px solid var(--border); }
+  .studio-table td { border: none; padding: 0; }
+  .studio-table td.studio-row { flex-wrap: wrap; }
+  .studio-table input, .studio-table select { min-width: 0; width: 100%; max-width: 100%; }
+}

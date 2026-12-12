@@ -85,6 +85,8 @@ export class ElectronHtmlPrinter implements HtmlPrinter {
   private isolatedSession(): Promise<Session> {
     if (!shared.sessionReady) {
       const ses = session.fromPartition(PARTITION, { cache: false });
+      // Aucun correcteur dans cette session : Chromium y téléchargerait ses dictionnaires chez Google (SEC-03).
+      ses.setSpellCheckerEnabled(false);
       ses.protocol.handle(SCHEME, (request) => {
         const doc = shared.docs.get(request.url);
         if (doc === undefined) return new Response('', { status: 404 });

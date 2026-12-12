@@ -55,14 +55,14 @@ export interface Preferences {
 }
 
 /** Menu sans disposition enregistrée. */
-export const defaultMenuFor = (team: boolean): MenuLayout => ({ ...providedMenu(defaultTemplateFor(team), { team }), landing: DEFAULT_LANDING });
+export const defaultMenuFor = (team: boolean): MenuLayout => ({ ...providedMenu(defaultTemplateFor(team)), landing: DEFAULT_LANDING });
 
 /** « Mon travail » sans disposition enregistrée. */
 export const defaultHomeFor = (team: boolean): HomeLayout => providedHome(defaultTemplateFor(team));
 
 /** Documents d'un modèle fourni ou d'équipe, tels que `ui.adoptTemplate` les écrit (service du module `ui`). */
 async function templateDocuments(from: string, team: boolean): Promise<[string, UiDocument][]> {
-  if (from === 'personne-seule' || from === 'essentiel' || from === 'complet') return [['menu', providedMenu(from, { team })], ['home', providedHome(from)]];
+  if (from === 'personne-seule' || from === 'essentiel' || from === 'complet') return [['menu', providedMenu(from)], ['home', providedHome(from)]];
   const t = (await call('ui.listTemplates')).templates.find((x) => x.ref === from);
   if (!t || t.kind !== 'team') throw new Error('Ce modèle n’est plus proposé.');
   const docs: [string, UiDocument][] = [];

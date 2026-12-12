@@ -20,7 +20,7 @@ beforeEach(async () => {
 });
 afterEach(() => env.cleanup());
 
-const menu = (label: string) => ({ ...providedMenu('complet', { team: false }), groups: [{ key: 'g', label, entries: ['studio', 'shell:projects'] }] });
+const menu = (label: string) => ({ ...providedMenu('complet'), groups: [{ key: 'g', label, entries: ['studio', 'shell:projects'] }] });
 
 describe('préférences d’interface (module ui)', () => {
   it('espace individuel : clé `local`, rien d’enregistré au départ, écriture, lecture, retour au modèle', async () => {
