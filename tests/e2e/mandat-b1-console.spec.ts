@@ -237,7 +237,8 @@ test('mandat-b1 : écran de projection branché, débranché puis rebranché pen
   test.setTimeout(120_000);
   // Écrans simulés (x = 1440) sans moniteur réel derrière : Windows replace la fenêtre plein écran sur un moniteur existant ;
   // branchement et débranchement d'un vrai projecteur à vérifier sur un poste (recette physique).
-  test.skip(process.platform === 'win32', 'écran simulé sans moniteur réel : Windows replace la fenêtre ; à vérifier avec un vrai second écran');
+  // Seule la position x ≥ 1440 dépend du moniteur réel : sous Windows elle n'est pas jugée, le reste du parcours l'est.
+  const positionJugee = process.platform !== 'win32';
   const s = sandbox();
   const { app, page } = await launch(s);
   await preparer(page, s);
@@ -248,7 +249,7 @@ test('mandat-b1 : écran de projection branché, débranché puis rebranché pen
 
   // Projecteur branché après l'ouverture : la fenêtre s'y place en plein écran.
   await ecrans(app, true, 'display-added');
-  await expect.poll(async () => (await fenetrePublique(app)).x).toBeGreaterThanOrEqual(1440);
+  if (positionJugee) await expect.poll(async () => (await fenetrePublique(app)).x).toBeGreaterThanOrEqual(1440);
   await expect(r1.locator('[data-public-display]')).toHaveCount(0);
 
   // Câble débranché : repliée en fenêtre ordinaire sur l'écran de la console, avis ; l'état public est gardé.
@@ -256,7 +257,7 @@ test('mandat-b1 : écran de projection branché, débranché puis rebranché pen
   await ecrans(app, false, 'display-removed');
   await expect(r1.locator('[data-public-display="replie"]')).toContainText('L’écran de projection a été débranché');
   await expect.poll(async () => (await fenetrePublique(app)).plein).toBe(false);
-  expect((await fenetrePublique(app)).x).toBeLessThan(1440);
+  if (positionJugee) expect((await fenetrePublique(app)).x).toBeLessThan(1440);
   await expect(pub.locator('#titre')).toHaveText('Planning de déploiement');
   await shot(page, 'mandat-b1-ecran-debranche');
   // La séance continue pendant le débranchement.
@@ -266,7 +267,7 @@ test('mandat-b1 : écran de projection branché, débranché puis rebranché pen
   // Câble rebranché : retour en plein écran sur le projecteur, avis « rebranché ».
   await ecrans(app, true, 'display-added');
   await expect(r1.locator('[data-public-display="rebranche"]')).toContainText('Écran de projection rebranché');
-  await expect.poll(async () => (await fenetrePublique(app)).x).toBeGreaterThanOrEqual(1440);
+  if (positionJugee) await expect.poll(async () => (await fenetrePublique(app)).x).toBeGreaterThanOrEqual(1440);
   await expect(pub.locator('#titre')).toHaveText('Hébergement');
   // Arrêt de la projection : plus d'avis.
   const closed = pub.waitForEvent('close');
