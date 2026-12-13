@@ -104,12 +104,12 @@ jobs:
             # D-226 : liste facultative de fichiers Vitest (recette ciblée) ; absente ou vide = toute la suite, comme avant.
             # D-228 : motif ancré par \A et \z (début et fin exacts du texte) : « $ » admettrait un retour à la ligne final,
             # qui ouvrirait une ligne dans GITHUB_OUTPUT.
-            vitest_files=$(jq -r '(.vitest_files // []) | map(select(test("\\Atests/(unit|integration)/[A-Za-z0-9._-]+[.]test[.]ts\\z"))) | join(" ")' .github/recette-windows.demande.json)
+            vitest_files=$(jq -r '(.vitest_files // []) | map(select(test("\\Atests/(unit|unit-web|integration)/[A-Za-z0-9._-]+[.]test[.]ts\\z"))) | join(" ")' .github/recette-windows.demande.json)
             demandes=$(jq -r '(.vitest_files // []) | length' .github/recette-windows.demande.json)
-            retenus=$(jq -r '(.vitest_files // []) | map(select(test("\\Atests/(unit|integration)/[A-Za-z0-9._-]+[.]test[.]ts\\z"))) | length' .github/recette-windows.demande.json)
+            retenus=$(jq -r '(.vitest_files // []) | map(select(test("\\Atests/(unit|unit-web|integration)/[A-Za-z0-9._-]+[.]test[.]ts\\z"))) | length' .github/recette-windows.demande.json)
             # Une entrée hors du motif refuse toute la demande (jamais de repli silencieux sur toute la suite, plus coûteuse) ;
             # la liste refusée n'est pas recopiée dans les sorties.
-            if [ "$demandes" != "$retenus" ]; then echo "demande refusée : $((demandes - retenus)) entrée(s) de vitest_files hors du motif tests/(unit|integration)/<nom>.test.ts"; autorise=false; vitest_files=; fi
+            if [ "$demandes" != "$retenus" ]; then echo "demande refusée : $((demandes - retenus)) entrée(s) de vitest_files hors du motif tests/(unit|unit-web|integration)/<nom>.test.ts"; autorise=false; vitest_files=; fi
             # D-228 (contre-vérification) : une recette ciblée joue aussi les fichiers témoins des composants que la tâche
             # « tests » installe et exige (LibreOffice, composant OneNote) : sans eux, la part payée serait rouge par
             # construction (« aucun fichier témoin joué »). Liste recopiée de TEMOINS_VITEST
