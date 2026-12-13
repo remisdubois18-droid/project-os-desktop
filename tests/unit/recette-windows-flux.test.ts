@@ -540,7 +540,12 @@ describe('tâches : composant OneNote, parts, LibreOffice', () => {
     }
     // Plafonds des tâches : 180 et 210 min avant D-227, + 15 (LibreOffice) + 30 (seconde passe).
     expect(tache('e2e-sources')).toMatch(/^ {4}timeout-minutes: 225$/m);
-    expect(tache('installateur')).toMatch(/^ {4}timeout-minutes: 255$/m);
+    expect(tache('installateur')).toMatch(/^ {4}timeout-minutes: 270$/m);
+    // Recette de décembre 2026 : parcours sur le paquet de recette (débogueur gardé), après le contrôle du paquet diffusé.
+    const recette = etape('installateur', 'Recette package for the journeys');
+    expect(recette).toContain("$env:POS_DIST_RECETTE = '1'");
+    expect(recette).toContain('node scripts/check-package.mjs release/win-unpacked');
+    expect(etape('installateur', 'Silent per-user installation')).not.toContain('PROJECT_OS_E2E_EXECUTABLE');
     // La seconde passe de l'installateur tourne avant la désinstallation.
     const noms = etapes('installateur').map((e) => e.nom);
     expect(noms.findIndex((n) => n.startsWith('End-to-end journeys with LibreOffice'))).toBeLessThan(noms.indexOf('Silent uninstall and traces left behind'));
