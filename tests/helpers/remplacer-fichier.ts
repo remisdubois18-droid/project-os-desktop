@@ -43,14 +43,20 @@ export function onFakeDisk(disk: string, path: string): string {
 export function overwriteFile(path: string, data: string | Uint8Array): void {
   const mode = statSync(path).mode & 0o777;
   if ((mode & 0o200) === 0) chmodSync(path, mode | 0o200);
-  writeFileSync(path, data);
-  if ((mode & 0o200) === 0) chmodSync(path, mode);
+  try {
+    writeFileSync(path, data);
+  } finally {
+    if ((mode & 0o200) === 0) chmodSync(path, mode);
+  }
 }
 
 /** Ajoute `data` à la fin de `path`, même rangé en lecture seule (voir `overwriteFile`) ; le mode d'origine est remis. */
 export function appendToFile(path: string, data: string | Uint8Array): void {
   const mode = statSync(path).mode & 0o777;
   if ((mode & 0o200) === 0) chmodSync(path, mode | 0o200);
-  appendFileSync(path, data);
-  if ((mode & 0o200) === 0) chmodSync(path, mode);
+  try {
+    appendFileSync(path, data);
+  } finally {
+    if ((mode & 0o200) === 0) chmodSync(path, mode);
+  }
 }
