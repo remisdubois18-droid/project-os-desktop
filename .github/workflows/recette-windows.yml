@@ -620,7 +620,8 @@ jobs:
     # D-226 : même suite que les sources (668 parcours, un seul ouvrier), après construction et installation.
     # D-227 : + 15 min (plafond de l'étape LibreOffice, ≈ 5 min attendues) + 30 min (plafond de la seconde passe, avec
     # LibreOffice), même marge qu'avant (210 min auparavant).
-    timeout-minutes: 255
+    # Recette de décembre 2026 : + 15 min (paquet de recette construit et installé après le paquet diffusé).
+    timeout-minutes: 270
     steps:
       - name: Preserve verified source bytes
         shell: pwsh
@@ -708,12 +709,40 @@ jobs:
           $asarInstalled = (Get-FileHash (Join-Path $exe.DirectoryName 'resources/app.asar') -Algorithm SHA256).Hash
           Write-Host "[recette] app.asar built=$asarBuilt installed=$asarInstalled"
           if ($asarBuilt -ne $asarInstalled) { throw 'INSTALLED_CODE_DIFFERS_FROM_BUILT_CODE' }
-          "PROJECT_OS_E2E_EXECUTABLE=$($exe.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
       - name: Fuses of the installed executable
         shell: pwsh
         run: |
           node scripts/check-package.mjs release/win-unpacked
           exit $LASTEXITCODE
+      - name: Recette package for the journeys (Node debugger fuse kept for Playwright only; installed over, never uploaded)
+        # Recette de décembre 2026 (run 49052240207) : depuis SEC-02, le paquet diffusé coupe EnableNodeCliInspectArguments ;
+        # Playwright, qui lance l'application avec --inspect=0, ne s'y attache plus (« electron.launch: Timeout » sur chaque
+        # parcours). Le paquet diffusé est contrôlé ci-dessus (fusibles fermés) ; les parcours tournent sur le paquet de
+        # recette (POS_DIST_RECETTE=1, docs/securite/SEC02_FUSIBLES.md) : seul ce fusible y reste actif, RunAsNode coupé.
+        timeout-minutes: 30
+        shell: pwsh
+        run: |
+          $started = Get-Date
+          $env:POS_DIST_RECETTE = '1'
+          cmd /c "npm.cmd run dist:win 2>&1" | Tee-Object -FilePath (Join-Path $env:RUNNER_TEMP 'dist-win-recette.log')
+          $code = $LASTEXITCODE
+          Write-Host "[recette] dist:win (paquet de recette) exit=$code"
+          if ($code -ne 0) { exit $code }
+          node scripts/check-package.mjs release/win-unpacked
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Remove-Item Env:POS_DIST_RECETTE
+          $version = (Get-Content -Raw package.json | ConvertFrom-Json).version
+          $setup = Get-Item (Join-Path (Get-Location) "release/Project-OS-Setup-$version.exe")
+          if ($setup.LastWriteTime -lt $started) { throw 'INSTALLER_OLDER_THAN_BUILD' }
+          $p = Start-Process -FilePath $setup.FullName -ArgumentList '/S' -WindowStyle Hidden -Wait -PassThru
+          Write-Host "[recette] installer (paquet de recette) exit=$($p.ExitCode)"
+          if ($p.ExitCode -ne 0) { throw "INSTALLER_EXIT_$($p.ExitCode)" }
+          $exe = Get-Item (Join-Path $env:LOCALAPPDATA 'Programs/Project OS/Project OS.exe')
+          $asarBuilt = (Get-FileHash 'release/win-unpacked/resources/app.asar' -Algorithm SHA256).Hash
+          $asarInstalled = (Get-FileHash (Join-Path $exe.DirectoryName 'resources/app.asar') -Algorithm SHA256).Hash
+          Write-Host "[recette] app.asar (paquet de recette) built=$asarBuilt installed=$asarInstalled"
+          if ($asarBuilt -ne $asarInstalled) { throw 'INSTALLED_CODE_DIFFERS_FROM_BUILT_CODE' }
+          "PROJECT_OS_E2E_EXECUTABLE=$($exe.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
       - name: Screen size of the Linux runs (1440x900)
         # Recette de décembre 2026 : l'écran par défaut de l'ouvrier Windows (1024x768) rétrécit la fenêtre de l'application ;
         # des parcours écrits sous Xvfb 1440x900 (scripts/run-e2e.mjs) y trouvaient des onglets passés dans « Plus » ou une
