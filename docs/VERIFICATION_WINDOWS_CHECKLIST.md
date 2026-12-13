@@ -27,8 +27,8 @@ Règles :
 - **[Résultat vérifié]** Corrections de la PR 17. Les parcours sur l'application installée passent désormais par un
   paquet de recette (`POS_DIST_RECETTE=1`, fusible du débogueur gardé pour Playwright seulement, installé par-dessus,
   jamais diffusé) ; le paquet diffusé reste contrôlé fusibles fermés. Second passage ciblé (run 49091485208, 34 fichiers
-  corrigés et témoins) : 888 réussis, 56 ignorés, 4 échecs, corrigés ensuite (rejeu sous Windows soumis à l'accord du
-  propriétaire).
+  corrigés et témoins) : 888 réussis, 56 ignorés, 4 échecs, corrigés ensuite et repassés sous Windows (run 49109701113 :
+  les 3 fichiers et les témoins des composants, 0 échec).
 - **[Point ouvert]** Parcours de bout en bout et parcours sur l'application installée : les corrections ne sont
   prouvées que sous Linux ; seul un passage complet (portée « tout ») les rejoue sous Windows. Parcours
   `connectors-reinitialiser-comparaison` (message « coffre remplacé » non affiché sous Windows) : cause non établie, à
