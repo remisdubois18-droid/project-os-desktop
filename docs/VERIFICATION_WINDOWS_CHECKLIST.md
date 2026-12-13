@@ -16,6 +16,26 @@ Règles :
   par `644fd500` seulement ; le code a changé depuis, et la recette demandée sur `2a2dde1c` n'a pas démarré
   (facturation du compte GitHub, à régulariser par le propriétaire).
 
+## État au 2026-12-13 (recette QA-01 de l'audit du 2026-12-11)
+
+- **[Résultat vérifié]** Run 49052240207 sur `2d3ef794` (base `main` après la PR 16), portée « tout » : installateur
+  construit (`Project-OS-Setup-0.9.0.exe`, 321 Mo, jamais publié), installation silencieuse code 0, `app.asar` installé
+  identique au paquet, fusibles fermés (RunAsNode, débogueur Node) contrôlés, désinstallation code 0 et dossier retiré.
+  Échecs relevés : essais non portables (chemins `C:\…`, fichiers en lecture seule, encodage de Python, LibreOffice,
+  écran simulé, processus enfants), quota d'artefacts du compte, et parcours sur l'application installée impossibles
+  par construction (fusible du débogueur fermé, SEC-02).
+- **[Résultat vérifié]** Corrections de la PR 17. Les parcours sur l'application installée passent désormais par un
+  paquet de recette (`POS_DIST_RECETTE=1`, fusible du débogueur gardé pour Playwright seulement, installé par-dessus,
+  jamais diffusé) ; le paquet diffusé reste contrôlé fusibles fermés. Second passage ciblé (run 49091485208, 34 fichiers
+  corrigés et témoins) : 888 réussis, 56 ignorés, 4 échecs, corrigés ensuite (rejeu sous Windows soumis à l'accord du
+  propriétaire).
+- **[Point ouvert]** Parcours de bout en bout et parcours sur l'application installée : les corrections ne sont
+  prouvées que sous Linux ; seul un passage complet (portée « tout ») les rejoue sous Windows. Parcours
+  `connectors-reinitialiser-comparaison` (message « coffre remplacé » non affiché sous Windows) : cause non établie, à
+  observer en H8.
+- **[Décision confirmée]** D-313 (V1 sans travail en équipe) : les étapes à deux postes D1–D20 et le jeton copié (H9)
+  n'ont plus d'objet ; reste l'échange de projet par fichier entre deux postes (prêt, reprise, dépôt).
+
 ## a) Automatisable
 
 | Point | Où et comment | Dernier résultat consigné | Limite honnête |
@@ -43,9 +63,11 @@ Règles :
 | Micro réel | micro simulé par un fichier ; icône du micro de Windows, réglages de confidentialité, écoute | H6 |
 | Transcription locale mesurée en français | le moteur réel ne tourne dans aucune exécution hébergée ; qualité, vitesse, mémoire, impact bureautique ; choix du modèle par le propriétaire (R-34) | H7, annexe A |
 | Coffre de Windows sur un compte standard | DPAPI vérifié pour le compte du runner seulement ; persistance après relance, `secrets.json` sans clé en clair | H8 |
-| Historique du presse-papiers (Win+V) | aucun essai ne lit l'historique de Windows ; seul un humain voit Win+V | H9 |
+| ~~Historique du presse-papiers (Win+V)~~ | retiré par D-313 : le jeton d'équipe copié n'existe plus | ~~H9~~ |
 | Dialogues natifs | remplacés dans les e2e | H10 |
-| Deux postes réels | réseau, pare-feu, HTTPS épinglé entre machines, hors ligne, conflits, invitée, partages, sortie de l'équipe | D1–D20 |
+| Échange de projet par fichier entre deux postes réels | prêt, reprise et dépôt d'un projet par fichier copié d'un poste à l'autre (clé USB, partage) : un seul poste dans la recette hébergée ; étapes à écrire (point ouvert) | — |
+| Écran réel, second écran ou vidéoprojecteur | la recette hébergée simule l'écran (1440×900 imposé au runner, affichage de séance simulé) ; échelle d'affichage de Windows (125 %, 150 %) et vrai second écran jamais vus | H10 (à compléter) |
+| SmartScreen, antivirus, premier lancement | installateur non signé (SEC-04) : avertissement de Windows, éventuelle quarantaine de Defender, comportement au premier lancement | H1 |
 | Lecteur réseau, mise à jour d'un espace ancien, classeur synchronisé et agenda ICS dans un agenda réel | matériel, logiciels ou données que la recette hébergée n'a pas | H11, H12, H4.7, H4.8 |
 | Captures du guide | lisibilité, cadrage, exactitude | `docs/guide/CAPTURES_A_RELIRE.md` |
 
@@ -72,19 +94,20 @@ dans le document cité.
 | 12 | H7.1–H7.9 | auto-test réussi ; transcription **réseau coupé** ; mesures de l'annexe A remplies | ☐ PASS ☐ FAIL |
 | 13 | H7.10 | décision du propriétaire sur le modèle, écrite et datée | ☐ FAITE ☐ NON FAITE |
 | 14 | H8.1–H8.5 | clé jamais réaffichée ; conservée après relance ; absente en clair de `secrets.json` ; effacée | ☐ PASS ☐ FAIL |
-| 15 | H9.1–H9.9 | jeton collé après « Copier le jeton » puis effacé à la fermeture de la fenêtre, par le bouton (H9.5) comme d'elle-même vers 60 s après l'émission (H9.7) ; texte copié ensuite jamais effacé (H9.6) ; constat Win+V noté ; jeton révoqué | ☐ PASS ☐ FAIL |
+| ~~15~~ | ~~H9.1–H9.9~~ (retiré, D-313) | jeton collé après « Copier le jeton » puis effacé à la fermeture de la fenêtre, par le bouton (H9.5) comme d'elle-même vers 60 s après l'émission (H9.7) ; texte copié ensuite jamais effacé (H9.6) ; constat Win+V noté ; jeton révoqué | ☐ PASS ☐ FAIL |
 | 16 | H10.1–H10.7 | dialogues natifs observés et notés | ☐ PASS ☐ FAIL |
 | 17 | H11 | lecteur réseau et reprise | ☐ PASS ☐ FAIL ☐ PAS DE PARTAGE |
 | 18 | H12 | mise à jour d'une copie d'espace ancien | ☐ PASS ☐ FAIL ☐ NON FAIT |
 | 19 | H13.1–H13.3 | désinstallation sans élévation, espaces conservés, réinstallation | ☐ PASS ☐ FAIL |
-| 20 | D1–D7 | deux postes : HTTPS épinglé (deux refus puis jonction), écritures dans les deux sens | ☐ PASS ☐ FAIL |
-| 21 | D8 | conflit de champ présenté et arbitré | ☐ PASS ☐ FAIL |
-| 22 | D9–D12 | invitée limitée à sa réunion ; pièce jointe identique ; brouillon : deux sections écrites l'une après l'autre (B synchronisé avant d'écrire) présentes sur les deux postes, sans refus ; écritures concurrentes : une ligne refusée de plus au journal de B (`meetings.saveMinutesDraft`), rien d'écrasé de part et d'autre (la fusion à trois voies n'est pas jugée ici : `VERIFICATION_DEUX_PC.md` D11) | ☐ PASS ☐ FAIL |
-| 23 | D13–D14 | hors ligne puis reprise ; point arrêté puis relancé à la même adresse | ☐ PASS ☐ FAIL |
-| 24 | D15 | horloge décalée | ☐ PASS ☐ FAIL ☐ NON FAIT |
-| 25 | D16–D18 | transcription et audio partagés ; conservation et arrêt | ☐ PASS ☐ FAIL |
-| 26 | D19 | propositions publiées en équipe | ☐ PASS ☐ FAIL ☐ NON EXÉCUTÉE |
-| 27 | D20 | refus sans la capacité, puis sortie de l'équipe | ☐ PASS ☐ FAIL |
+| ~~20~~ | ~~D1–D7~~ (retiré, D-313) | deux postes : HTTPS épinglé (deux refus puis jonction), écritures dans les deux sens | ☐ PASS ☐ FAIL |
+| ~~21~~ | ~~D8~~ (retiré, D-313) | conflit de champ présenté et arbitré | ☐ PASS ☐ FAIL |
+| ~~22~~ | ~~D9–D12~~ (retiré, D-313) | invitée limitée à sa réunion ; pièce jointe identique ; brouillon : deux sections écrites l'une après l'autre (B synchronisé avant d'écrire) présentes sur les deux postes, sans refus ; écritures concurrentes : une ligne refusée de plus au journal de B (`meetings.saveMinutesDraft`), rien d'écrasé de part et d'autre (la fusion à trois voies n'est pas jugée ici : `VERIFICATION_DEUX_PC.md` D11) | ☐ PASS ☐ FAIL |
+| ~~23~~ | ~~D13–D14~~ (retiré, D-313) | hors ligne puis reprise ; point arrêté puis relancé à la même adresse | ☐ PASS ☐ FAIL |
+| ~~24~~ | ~~D15~~ (retiré, D-313) | horloge décalée | ☐ PASS ☐ FAIL ☐ NON FAIT |
+| ~~25~~ | ~~D16–D18~~ (retiré, D-313) | transcription et audio partagés ; conservation et arrêt | ☐ PASS ☐ FAIL |
+| ~~26~~ | ~~D19~~ (retiré, D-313) | propositions publiées en équipe | ☐ PASS ☐ FAIL ☐ NON EXÉCUTÉE |
+| ~~27~~ | ~~D20~~ (retiré, D-313) | refus sans la capacité, puis sortie de l'équipe | ☐ PASS ☐ FAIL |
+| 29 | échange par fichier | projet prêté sur un poste, repris sur l'autre, puis déposé : contenu identique, aucun reste | ☐ PASS ☐ FAIL ☐ NON FAIT |
 | 28 | `docs/guide/CAPTURES_A_RELIRE.md` | chaque capture jugée lisible, cadrée, exacte | ☐ PASS ☐ FAIL |
 
 **Transmettre à la coordination** : cette grille remplie (date, révision, empreinte de l'installateur, build de
