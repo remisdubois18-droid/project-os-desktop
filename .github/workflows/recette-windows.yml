@@ -10,6 +10,8 @@ on:
   push:
     branches:
       - claude/cool-curie-c6snmd
+      # Recette Windows de décembre 2026 (QA-01 de l'audit du 2026-12-11), accord du propriétaire du 2026-12-13.
+      - claude/project-thread-w3o9zj
     paths:
       - .github/recette-windows.demande.json
   workflow_dispatch:
