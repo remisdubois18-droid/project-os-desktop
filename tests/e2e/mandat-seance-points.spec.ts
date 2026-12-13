@@ -7,7 +7,7 @@
  * (aucune provenance inventée). Données fictives.
  */
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { appendFileSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { DocumentDetail } from '../../src/core/contracts/api/documents';
@@ -15,6 +15,7 @@ import type { MeetingDetail } from '../../src/core/contracts/api/meetings';
 import { makePdf } from '../fixtures/visionneuse/pdf-builder';
 import { isoToday, launch, sandbox, shot, type Sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { appendToFile } from '../helpers/remplacer-fichier';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -154,7 +155,7 @@ test('seance-points : panne — pièce du point altérée (dite, non jointe), sa
   const problems: string[] = [];
   page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
   const { projectId, support, planning } = await preparer(page, s);
-  appendFileSync(planning.versions[0]!.absolutePath, 'altération');
+  appendToFile(planning.versions[0]!.absolutePath, 'altération');
   const r1 = await preparerDepuisLePoint(page);
   await expect(page.getByText(/« Planning de déploiement » non jointe : le fichier de la version 1 a été altéré ou a disparu/)).toBeVisible();
   const dossier = r1.locator('[data-seance-dossier]');

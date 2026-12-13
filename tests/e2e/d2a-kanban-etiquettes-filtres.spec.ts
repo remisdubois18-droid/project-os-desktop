@@ -588,7 +588,7 @@ test('filtre : une pose qui fait sortir la carte du filtre, ajout rapide masqué
 
   // Deux tableaux d'un même projet : le filtre est commun au projet (TL3, D-84) — le second tableau le montre, et ce qui y est
   // changé se retrouve dans le premier.
-  await page.getByRole('tab', { name: 'Kanban bis' }).click();
+  await ongletProjet(page, 'Kanban bis');
   await expect(banner(page)).toContainText('1 carte masquée par le filtre');
   dlg = await filterOpen(page);
   await dlg.locator('#kanban-filter-text').fill('Autre');

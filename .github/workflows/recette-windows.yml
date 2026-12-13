@@ -477,6 +477,10 @@ jobs:
           npm.cmd ci --no-audit --no-fund
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           node node_modules/electron/install.js
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # Navigateur de Playwright (coquille sans interface) pour les quelques parcours qui essaient les aides de test sur une
+          # page seule (tests/e2e/onglets-plus-aide.spec.ts) ; l'application, elle, se lance par Electron.
+          node node_modules/playwright/cli.js install --only-shell chromium
           exit $LASTEXITCODE
       - name: Optional Access reader (Java 21 of the image, Jackcess pinned by SHA-256)
         id: access
@@ -510,6 +514,15 @@ jobs:
         run: |
           node scripts/build.mjs
           exit $LASTEXITCODE
+      - name: Screen size of the Linux runs (1440x900)
+        # Recette de décembre 2026 : l'écran par défaut de l'ouvrier Windows (1024x768) rétrécit la fenêtre de l'application ;
+        # des parcours écrits sous Xvfb 1440x900 (scripts/run-e2e.mjs) y trouvaient des onglets passés dans « Plus » ou une
+        # largeur d'impression bornée. Même taille d'écran ; un échec est écrit au journal, les parcours tournent quand même.
+        shell: pwsh
+        run: |
+          try { Set-DisplayResolution -Width 1440 -Height 900 -Force -ErrorAction Stop } catch { Write-Host "[recette] taille d'écran non modifiée : $($_.Exception.Message)" }
+          Add-Type -AssemblyName System.Windows.Forms
+          Write-Host ("[recette] écran : {0}" -f [System.Windows.Forms.Screen]::PrimaryScreen.Bounds)
       - name: End-to-end journeys on the sources
         id: parcours
         # D-226 : plafond de l'étape 150 min ; Playwright s'arrête de lui-même à 140 min (--global-timeout) et imprime alors
@@ -632,6 +645,10 @@ jobs:
           npm.cmd ci --no-audit --no-fund
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           node node_modules/electron/install.js
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # Navigateur de Playwright (coquille sans interface) pour les quelques parcours qui essaient les aides de test sur une
+          # page seule (tests/e2e/onglets-plus-aide.spec.ts) ; l'application, elle, se lance par Electron.
+          node node_modules/playwright/cli.js install --only-shell chromium
           exit $LASTEXITCODE
       - name: Optional Access reader (Java 21 of the image, Jackcess pinned by SHA-256; packaged, checked by the package inspection)
         id: access
@@ -697,6 +714,15 @@ jobs:
         run: |
           node scripts/check-package.mjs release/win-unpacked
           exit $LASTEXITCODE
+      - name: Screen size of the Linux runs (1440x900)
+        # Recette de décembre 2026 : l'écran par défaut de l'ouvrier Windows (1024x768) rétrécit la fenêtre de l'application ;
+        # des parcours écrits sous Xvfb 1440x900 (scripts/run-e2e.mjs) y trouvaient des onglets passés dans « Plus » ou une
+        # largeur d'impression bornée. Même taille d'écran ; un échec est écrit au journal, les parcours tournent quand même.
+        shell: pwsh
+        run: |
+          try { Set-DisplayResolution -Width 1440 -Height 900 -Force -ErrorAction Stop } catch { Write-Host "[recette] taille d'écran non modifiée : $($_.Exception.Message)" }
+          Add-Type -AssemblyName System.Windows.Forms
+          Write-Host ("[recette] écran : {0}" -f [System.Windows.Forms.Screen]::PrimaryScreen.Bounds)
       - name: End-to-end journeys on the installed application
         id: parcours
         # D-226 : même arrêt propre à 140 min que sur les sources (--global-timeout), sous le plafond de 150 min.
