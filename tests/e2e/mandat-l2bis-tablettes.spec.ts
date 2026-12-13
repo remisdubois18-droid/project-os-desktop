@@ -307,7 +307,9 @@ test('recette Tablettes sur un poste : deux comités d’un trait, support daté
     const pub = await pubOpened;
     await expect(pub.locator('#diapo')).toBeVisible({ timeout: 15_000 });
     await expect(pub.locator('#titre')).toHaveText('Recette métier');
-    await expect.poll(async () => (await fenetrePublique(app!))?.x ?? 0).toBeGreaterThanOrEqual(1440);
+    // Écran simulé (x = 1440) sans moniteur réel derrière : Windows replace la fenêtre plein écran sur un moniteur existant.
+    // Placement sur le second écran vérifié sous Linux ; sous Windows, il demande un vrai second écran (recette sur poste).
+    if (process.platform !== 'win32') await expect.poll(async () => (await fenetrePublique(app!))?.x ?? 0).toBeGreaterThanOrEqual(1440);
     const pvAttId = (await slides.getAttribute('data-presented-attachment'))!;
     expect(pvAttId).toBeTruthy();
     await expect.poll(async () => (await pub.locator('#diapo').getAttribute('src')) ?? '').toMatch(/^data:image\//);
