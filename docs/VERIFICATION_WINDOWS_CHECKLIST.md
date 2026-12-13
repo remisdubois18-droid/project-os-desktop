@@ -33,6 +33,12 @@ Règles :
   prouvées que sous Linux ; seul un passage complet (portée « tout ») les rejoue sous Windows. Parcours
   `connectors-reinitialiser-comparaison` (message « coffre remplacé » non affiché sous Windows) : cause non établie, à
   observer en H8.
+- **[Limites connues]** Le paquet diffusé (fusibles fermés) n'est plus parcouru de bout en bout sous Windows : il est
+  contrôlé (fusibles, contenu, `app.asar` identique), les parcours tournent sur le paquet de recette. La relecture
+  indépendante des PDF par Poppler (`mandat-doc-i`) est ignorée là où `pdfinfo` manque, donc sous Windows. Le parcours
+  `mandat-b4` du dossier de séance ne se joue qu'avec LibreOffice (seconde passe). La taille d'écran 1440×900 du runner
+  est demandée par `Set-DisplayResolution` ; si l'image la refuse, l'étape l'écrit au journal et les parcours tournent
+  dans la taille par défaut.
 - **[Décision confirmée]** D-313 (V1 sans travail en équipe) : les étapes à deux postes D1–D20 et le jeton copié (H9)
   n'ont plus d'objet ; reste l'échange de projet par fichier entre deux postes (prêt, reprise, dépôt).
 
