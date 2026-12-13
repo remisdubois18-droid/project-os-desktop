@@ -10,6 +10,7 @@ import { MATRIX_AID_NOTE, scoreDecisionMatrix } from '../../src/core/analyses/de
 import type { DecisionMatrixData } from '../../src/core/analyses/model';
 import { opportunityPrintDocument } from '../../src/core/analyses/opportunity-print';
 import { printHtml } from '../../src/core/documents/print-html';
+import { cheminDe } from './chemin-fichier';
 
 vi.mock('../../src/renderer/api/client', async () =>
   (await import('../helpers/client-pin-mock')).withPinned({ call: (m: string) => Promise.reject(new Error(`appel inattendu : ${m}`)), toApiError: (e: unknown) => e }),
@@ -70,7 +71,7 @@ describe('source unique de la phrase de l’aide', () => {
   });
 
   it('lecture des fichiers : la phrase n’est écrite entre guillemets de code que dans decision-matrix.ts', () => {
-    const root = decodeURIComponent(new URL('../../src', import.meta.url).pathname);
+    const root = cheminDe(new URL('../../src', import.meta.url));
     const quoted = new RegExp(`['"\`]${PHRASE.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}['"\`]`);
     const holders = fs
       .readdirSync(root, { recursive: true })

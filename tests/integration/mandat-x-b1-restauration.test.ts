@@ -8,7 +8,7 @@
  * Root lit tout fichier malgré ses droits : la lecture impossible est provoquée par l'empreinte (`sha256File`) qui lève
  * `EIO` pour un fichier marqué, comme un partage qui rend une erreur d'entrée-sortie.
  */
-import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -16,6 +16,7 @@ import type { Binding } from '../../src/core/contracts/api/documents';
 import { NOTE_BINDINGS, NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { CORPUS_DIR } from '../fixtures/formats/corpus';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { overwriteFile } from '../helpers/remplacer-fichier';
 
 const hooks = vi.hoisted(() => ({
   unreadable: new Set<string>(),
@@ -124,7 +125,7 @@ describe('x-b1 — diagnostic des pièces à la restauration', () => {
 
   it('panne 2 : une pièce réécrite est « autre contenu »', async () => {
     await origin(['PV de recette', 'Plan de câblage']);
-    writeFileSync(files.get('Plan de câblage')!, 'contenu remplacé');
+    overwriteFile(files.get('Plan de câblage')!, 'contenu remplacé');
     const r = await newStation().call('backup.restore', { path: archive, password: PASSWORD, directory: join(env.root, 'restauree'), documentsFolderPath: shared });
     expect(r.documents).toMatchObject({ present: 2, problems: 1, altered: 1 });
     expect(r.documents!.list[0]).toMatchObject({ title: 'Plan de câblage', state: 'altered' });
@@ -133,7 +134,7 @@ describe('x-b1 — diagnostic des pièces à la restauration', () => {
   it('la taille d’abord : une pièce d’une autre taille est « autre contenu » sans être lue', async () => {
     await origin(['PV de recette', 'Plan de câblage']);
     const plan = files.get('Plan de câblage')!;
-    writeFileSync(plan, 'contenu remplacé, plus court');
+    overwriteFile(plan, 'contenu remplacé, plus court');
     const r = await newStation().call('backup.restore', { path: archive, password: PASSWORD, directory: join(env.root, 'restauree'), documentsFolderPath: shared });
     expect(r.documents).toMatchObject({ present: 2, altered: 1 });
     expect(hooks.hashed).not.toContain(plan);
