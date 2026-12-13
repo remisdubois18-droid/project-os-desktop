@@ -161,7 +161,7 @@ app.whenReady().then(async () => {
 }
 
 describe('PDF natif avec en-tête et pied de page (L2.3-k)', () => {
-  it('formats:docx:edit — livrable généré depuis un modèle à en-tête et pied : le PDF les porte sur chaque page (lecteur indépendant)', async () => {
+  it('formats:docx:edit — livrable généré depuis un modèle à en-tête et pied : le PDF les porte sur chaque page (lecteur indépendant)', async (ctx) => {
     const templateId = await runningTemplate();
     const g = await app.call('documents.generate', { projectId, templateId, title: 'Note de suivi de novembre' });
     const documentId = g.document.item.id;
@@ -182,6 +182,9 @@ describe('PDF natif avec en-tête et pied de page (L2.3-k)', () => {
 
     const pdfPath = realPdf(html, out);
     expect(pdfPath, 'impression réelle par Electron (xvfb-run sous Linux sans affichage)').not.toBeNull();
+    // Lecteur indépendant (Poppler : pdfinfo, pdftotext) absent du poste (Windows hébergé) : l'impression réelle est faite
+    // ci-dessus, seule la relecture page par page est sautée, avec son motif.
+    if (spawnSync('pdfinfo', ['-v'], { encoding: 'utf8' }).error) return ctx.skip('Poppler (pdfinfo, pdftotext) absent : relecture indépendante du PDF non jouée sur ce poste');
     const info = spawnSync('pdfinfo', [pdfPath!], { encoding: 'utf8' });
     const pages = Number(/Pages:\s+(\d+)/.exec(info.stdout)?.[1]);
     expect(pages).toBeGreaterThanOrEqual(2);

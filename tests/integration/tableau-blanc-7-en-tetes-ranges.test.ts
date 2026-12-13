@@ -6,7 +6,6 @@
  * passent. Phrases entières.
  */
 import { createHash } from 'node:crypto';
-import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -16,6 +15,7 @@ import { STORED_JPEG_PASTED, STORED_PNG_PASTED, STORED_PNG_TRANSPARENT } from '.
 import { sampleWhiteboard } from '../fixtures/tableau-blanc/models';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { fakePrinter } from '../helpers/print';
+import { overwriteFile } from '../helpers/remplacer-fichier';
 
 let env: TestEnv;
 afterEach(() => env?.cleanup());
@@ -87,7 +87,7 @@ describe('TB-7, relance 2 — le service', () => {
     const d = await app.call('documents.createDiagram', { projectId, typeKey: 'document', title: 'Tableau', content: good });
     const v = d.versions[0]!;
     const forged = Buffer.from(JSON.stringify(board('image/png', png(40, 30, { ihdr: { depth: 16 } }))), 'utf8');
-    writeFileSync(v.absolutePath, forged);
+    overwriteFile(v.absolutePath, forged);
     // Fichier seul réécrit : l'empreinte de la version le dit avant toute lecture du contenu.
     const altered = { code: 'WORKSPACE_INVALID', message: 'Le fichier de la version 1 a été altéré sur le disque : il ne correspond plus à son empreinte.', details: { path: v.absolutePath } };
     expect(await refusal(app.call('documents.readDiagram', { documentId: d.item.id }))).toEqual(altered);

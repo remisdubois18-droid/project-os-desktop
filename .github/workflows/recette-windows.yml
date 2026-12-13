@@ -175,14 +175,15 @@ jobs:
         timeout-minutes: 15
         shell: bash
         run: bash scripts/windows/preparer-composant-one.sh "$ONE_WASM_MANIFEST_SHA256" "$ONE_WASM_MODULE_SHA256"
-      - name: Hand the component to the Windows unit-test parts (1-day retention; never an installer)
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      # Recette de décembre 2026 : transmis par le cache d'Actions (clé propre à la révision et au lancement), plus par un
+      # artefact : le quota de stockage des artefacts du compte, atteint le 2026-12-13 (run 49052240207), privait les parts
+      # Windows du composant. Jamais un installateur ; le cache n'est relu que par les parts Windows de ce lancement.
+      - name: Hand the component to the Windows unit-test parts (Actions cache, this run only; never an installer)
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25
         with:
-          name: composant-one-win32-x64-${{ github.sha }}-${{ github.run_id }}
-          path: build/one/win32-x64/
-          if-no-files-found: error
-          retention-days: 1
-          include-hidden-files: false
+          key: composant-one-win32-x64-${{ github.sha }}-${{ github.run_id }}
+          path: build/one/win32-x64
+          enableCrossOsArchive: true
 
   tests:
     name: Contrôles et tests unitaires et d'intégration (part ${{ matrix.part }}/${{ needs.demande.outputs.nb_parts }})
@@ -211,7 +212,8 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-          fetch-depth: 1
+          # Historique complet : tests/unit-web/ui-sombre-clair-identique.test.ts relit les feuilles de style de la base 990da057.
+          fetch-depth: 0
           submodules: false
           lfs: false
       - name: Node runtime
@@ -286,10 +288,12 @@ jobs:
           Write-Host '[recette] LibreOffice installé et contrôlé : PROJECT_OS_REQUIRE_LIBREOFFICE=1 pour la suite de la part'
       - name: Optional OneNote component (WebAssembly from the Ubuntu job; an unprepared component is never counted as a success)
         if: ${{ always() }}
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25
         with:
-          name: composant-one-win32-x64-${{ github.sha }}-${{ github.run_id }}
+          key: composant-one-win32-x64-${{ github.sha }}-${{ github.run_id }}
           path: build/one/win32-x64
+          enableCrossOsArchive: true
+          fail-on-cache-miss: true
       - name: Optional OneNote component check (pinned SHA-256 of the manifest and of the module)
         if: ${{ always() }}
         timeout-minutes: 5
@@ -427,6 +431,9 @@ jobs:
           }
       - name: Preserve bounded logs
         if: ${{ always() }}
+        # Journaux de confort (les extraits bornés sont déjà au journal de la tâche) : un quota d'artefacts atteint ne fait pas
+        # échouer la recette.
+        continue-on-error: true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: recette-windows-tests-${{ github.sha }}-${{ github.run_id }}-part${{ matrix.part }}
@@ -567,6 +574,9 @@ jobs:
           }
       - name: Preserve bounded logs
         if: ${{ always() }}
+        # Journaux de confort (les extraits bornés sont déjà au journal de la tâche) : un quota d'artefacts atteint ne fait pas
+        # échouer la recette.
+        continue-on-error: true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: recette-windows-e2e-${{ github.sha }}-${{ github.run_id }}
@@ -759,6 +769,9 @@ jobs:
           } else { Write-Host '[recette] no uninstaller found' }
       - name: Preserve bounded logs (never the installer)
         if: ${{ always() }}
+        # Journaux de confort (les extraits bornés sont déjà au journal de la tâche) : un quota d'artefacts atteint ne fait pas
+        # échouer la recette.
+        continue-on-error: true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: recette-windows-installateur-${{ github.sha }}-${{ github.run_id }}

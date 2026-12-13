@@ -12,6 +12,7 @@ import { computeBudget, formatAmount, resolveFinanceConfig, withRecommendedFinan
 import { simpleMethod_1_3_0 as simpleMethod } from '../../src/core/methods/builtin';
 import { describe } from '../../src/renderer/components/chart/model';
 import { BudgetOutlookNatures, BudgetOutlookSection, BudgetOutlookYears, budgetYearChartModel, hasLineDates, outlookColumns } from '../../src/renderer/features/finance/BudgetOutlookSection';
+import { cheminDe } from './chemin-fichier';
 
 const nodeFs = 'node:fs';
 const fs = (await import(nodeFs)) as { readFileSync(p: string, e: string): string };
@@ -107,7 +108,7 @@ group('BAO-8 — rendu de la prévision', () => {
 });
 
 group('BAO-8 — montage dans l’onglet Budget : ajouts seulement', () => {
-  const src = fs.readFileSync(new URL('../../src/renderer/features/finance/BudgetTab.tsx', import.meta.url).pathname, 'utf8');
+  const src = fs.readFileSync(cheminDe(new URL('../../src/renderer/features/finance/BudgetTab.tsx', import.meta.url)), 'utf8');
   it('Prévision après les chiffres et avant les alertes existantes ; par année après le graphique existant', () => {
     expect(src.indexOf('<BudgetOutlookSection summary={s} />')).toBeGreaterThan(src.indexOf('className="finance-kpis"'));
     expect(src.indexOf('<BudgetOutlookSection summary={s} />')).toBeLessThan(src.indexOf('data-finance="alertes"'));
@@ -143,14 +144,14 @@ group('BAO-8 — colonnes de prévision : un seul choix, pour les groupes et pou
   });
 
   it('BudgetTab ne redéfinit pas le choix des colonnes et n’affiche l’année qu’avec une date', () => {
-    const tab = fs.readFileSync(new URL('../../src/renderer/features/finance/BudgetTab.tsx', import.meta.url).pathname, 'utf8');
+    const tab = fs.readFileSync(cheminDe(new URL('../../src/renderer/features/finance/BudgetTab.tsx', import.meta.url)), 'utf8');
     expect(tab).toContain('outlookColumns(s)');
     expect(tab).toContain('hasLineDates(s)');
     expect(tab).not.toContain("label: 'Reste à engager'");
   });
 
   it('BudgetOutlookSection.tsx : guillemets simples comme le reste du renderer (hors attributs JSX)', () => {
-    const src = fs.readFileSync(new URL('../../src/renderer/features/finance/BudgetOutlookSection.tsx', import.meta.url).pathname, 'utf8');
+    const src = fs.readFileSync(cheminDe(new URL('../../src/renderer/features/finance/BudgetOutlookSection.tsx', import.meta.url)), 'utf8');
     expect(src.match(/(?<![=\w])"[^"\n]*"/g) ?? []).toEqual([]);
   });
 });

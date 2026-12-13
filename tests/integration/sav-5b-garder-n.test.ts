@@ -5,7 +5,7 @@
  * efface réellement au passage suivant. Une sauvegarde effacée à la main, gelée (incohérence de dates) ou mise en lecture
  * seule n'est pas comptée. Lecture à blanc : ni écriture du réglage, ni effacement. Backend réel, horloge injectée.
  */
-import { chmodSync, mkdirSync, readdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, readdirSync, readFileSync, renameSync, unlinkSync, writeFileSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -211,8 +211,9 @@ describe('T-C r1 : nombre exact, destination absente', () => {
 describe('calcul à blanc et horloge reculée (relecture C de T-C r1)', () => {
   it('une sauvegarde datée de 5 minutes dans le futur : le nombre annoncé ne tombe pas à 0 (il vaut ce que la rotation effacera)', () => {
     env = testEnv();
-    const dest = join(env.root, 'cle-horloge');
-    mkdirSync(dest, { recursive: true });
+    mkdirSync(join(env.root, 'cle-horloge'), { recursive: true });
+    // Chemin réel, comme le produit l'inscrit (`realPathOf`) : sous Windows, le dossier temporaire est souvent en nom court.
+    const dest = realpathSync.native(join(env.root, 'cle-horloge'));
     const now = new Date(2026, 11, 5, 12, 0, 0);
     const files = [-120, -60, 5].map((min, i) => {
       const name = `sauvegarde-${i}.projectos-backup`;

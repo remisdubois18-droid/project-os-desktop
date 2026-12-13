@@ -193,7 +193,9 @@ describe('deux postes sur le même dossier', () => {
     const dirB = join(env.root, 'poste-b', 'ws');
     cpSync(dir, dirB, { recursive: true, filter: (src) => !src.endsWith('.project-os.lock') });
     mkdirSync(join(dirB, 'files', 'documents'), { recursive: true });
-    cpSync(join(shared), localDocuments(dirB), { recursive: true });
+    // Fichiers déjà copiés avec l'espace gardés tels quels (`force: false`) : sous Windows, une version en lecture seule ne se
+    // réécrit pas (EIO, accès refusé) ; sous Linux, même contenu.
+    cpSync(join(shared), localDocuments(dirB), { recursive: true, force: false });
     const appB = env.makeApp({ settingsDir: join(env.root, 'reglages-b') });
     await appB.call('workspace.open', { directory: dirB });
     expect(await appB.call('documents.getFolder', {})).toMatchObject({ folder: null, status: 'none' });
