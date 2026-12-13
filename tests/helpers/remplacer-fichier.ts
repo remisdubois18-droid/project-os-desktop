@@ -9,7 +9,7 @@
  *   l'hôte est joint au volume sans sa lettre de lecteur : sous Linux, le résultat est celui de `disk + path` ; sous Windows, un
  *   chemin cohérent (même séparateur) au lieu de « /Volumes/…C:\… ».
  */
-import { chmodSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { appendFileSync, chmodSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 /** Rend `null` quand `target` désigne maintenant `source`, ou la raison du refus de Windows. */
@@ -44,5 +44,13 @@ export function overwriteFile(path: string, data: string | Uint8Array): void {
   const mode = statSync(path).mode & 0o777;
   if ((mode & 0o200) === 0) chmodSync(path, mode | 0o200);
   writeFileSync(path, data);
+  if ((mode & 0o200) === 0) chmodSync(path, mode);
+}
+
+/** Ajoute `data` à la fin de `path`, même rangé en lecture seule (voir `overwriteFile`) ; le mode d'origine est remis. */
+export function appendToFile(path: string, data: string | Uint8Array): void {
+  const mode = statSync(path).mode & 0o777;
+  if ((mode & 0o200) === 0) chmodSync(path, mode | 0o200);
+  appendFileSync(path, data);
   if ((mode & 0o200) === 0) chmodSync(path, mode);
 }

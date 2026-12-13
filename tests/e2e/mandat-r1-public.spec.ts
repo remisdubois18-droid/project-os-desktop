@@ -11,7 +11,7 @@
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
-import { launch, sandbox, shot, type Sandbox } from './app';
+import { launch, sandbox, shot, type Sandbox, arretBrutal } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
@@ -134,8 +134,7 @@ test('r1-public (c) : fermeture brutale pendant la capture → « Enregistrement
       await expect.poll(async () => (await caps()).at(-1)?.bytes ?? 0, { timeout: 20_000 }).toBeGreaterThan(0);
 
       // Panne : processus tué, sans fermeture propre.
-      app.process().kill('SIGKILL');
-      await app.waitForEvent('close').catch(() => undefined);
+      await arretBrutal(app);
       ({ app, page } = await launch(s, { fakeMedia: true }));
       await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace salle');
       const r1 = await ouvrirTenue(page);

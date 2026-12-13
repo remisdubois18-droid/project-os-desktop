@@ -13,7 +13,7 @@
  * (`ProposalDialog.tsx`, hors tranche) ne transmet pas encore `presented` : l'appel est fait ici comme elle le fera.
  */
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test';
-import { appendFileSync, rmSync, writeFileSync } from 'node:fs';
+import { rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { DocumentDetail } from '../../src/core/contracts/api/documents';
@@ -21,6 +21,30 @@ import type { MeetingDetail } from '../../src/core/contracts/api/meetings';
 import { makePdf } from '../fixtures/visionneuse/pdf-builder';
 import { isoToday, launch, sandbox, shot, type Sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { appendToFile } from '../helpers/remplacer-fichier';
+import { execFileSync } from 'node:child_process';
+import { exigerLibreOffice } from '../helpers/exigence-composants.mjs';
+
+/**
+ * LibreOffice du poste (`soffice` du PATH), même garde que `fmt-pptx2-export-pdf.spec.ts` : la répétition convertit la
+ * présentation PPTX (« converti par »). Exigé par la seconde passe de la recette Windows (PROJECT_OS_REQUIRE_LIBREOFFICE=1) ;
+ * la passe principale, sans LibreOffice, saute ce parcours avec son motif (constat de la recette Windows du 2026-12-13).
+ */
+function hasSoffice(): boolean {
+  let present = true;
+  try {
+    execFileSync('soffice', ['--version'], { stdio: 'ignore', timeout: 120_000 });
+  } catch {
+    present = false;
+  }
+  return annoterLibreOffice(exigerLibreOffice(present, 'soffice --version en échec ou introuvable dans le PATH'));
+}
+
+/** Annotation « libreoffice » relue par la seconde passe de la recette (parcours à branche joué avec LibreOffice). */
+function annoterLibreOffice(present: boolean): boolean {
+  if (present) test.info().annotations.push({ type: 'libreoffice', description: 'LibreOffice trouvé par hasSoffice()' });
+  return present;
+}
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -106,6 +130,7 @@ async function planifier(page: Page): Promise<Locator> {
 
 test('mandat-b4 : dossier de séance depuis le point d’avancement et la réunion précédente, V2 jointe, répétition et essai de l’écran, V2 projetée, version présentée', async () => {
   test.setTimeout(240_000);
+  test.skip(!hasSoffice(), 'LibreOffice (soffice) absent : pas de conversion réelle de la présentation PPTX.');
   const s = sandbox();
   const { app, page } = await launch(s);
   const problems: string[] = [];
@@ -175,7 +200,7 @@ test('mandat-b4 : dossier de séance depuis le point d’avancement et la réuni
   await essai.waitForLoadState('domcontentloaded');
   await expect(essai.locator('#titre')).toHaveText('Essai de projection — Comité Tablettes');
   await expect(essai.locator('#diapo')).toBeVisible({ timeout: 15_000 });
-  await expect.poll(async () => (await fenetrePublique(app))?.x ?? 0).toBeGreaterThanOrEqual(1440);
+  if (process.platform !== 'win32') await expect.poll(async () => (await fenetrePublique(app))?.x ?? 0).toBeGreaterThanOrEqual(1440); // écran simulé : voir mandat-l2bis-tablettes
   await shot(page, 'mandat-b4-repetition');
   const closed = essai.waitForEvent('close');
   await dossier.locator('[data-seance-screen-close]').click();
@@ -195,7 +220,7 @@ test('mandat-b4 : dossier de séance depuis le point d’avancement et la réuni
   await r2.locator('[data-public-start]').click();
   const pub = await pubOpened;
   await expect(pub.locator('#diapo')).toBeVisible({ timeout: 15_000 });
-  await expect.poll(async () => (await fenetrePublique(app))?.x ?? 0).toBeGreaterThanOrEqual(1440);
+  if (process.platform !== 'win32') await expect.poll(async () => (await fenetrePublique(app))?.x ?? 0).toBeGreaterThanOrEqual(1440); // écran simulé : voir mandat-l2bis-tablettes
   await r2.getByRole('button', { name: 'Diapositive suivante' }).click();
   await expect(slides.locator('[data-slide-number]')).toHaveText('Diapositive 2 sur 4');
   await expect(slides).toHaveAttribute('data-presented-slide', '2');
@@ -250,7 +275,7 @@ test('mandat-b4 : panne — fichier d’une pièce disparu (la répétition le d
   const piece = (await api<MeetingDetail>(page, 'meetings.get', { meetingId })).attachments[0]!;
   rmSync(piece.absolutePath);
   // Version 2 altérée sur le disque : elle n'est plus joignable (message), rien n'est joint.
-  appendFileSync(doc.versions.find((v) => v.version === 2)!.absolutePath, 'altération');
+  appendToFile(doc.versions.find((v) => v.version === 2)!.absolutePath, 'altération');
   await dossier.locator('[data-seance-document]').selectOption('');
   await dossier.locator('[data-seance-document]').selectOption(doc.item.id);
   await expect(dossier.locator('[data-seance-version] option').first()).toContainText('(fichier altéré)');

@@ -18,7 +18,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { DocumentDetail } from '../../src/core/contracts/api/documents';
 import { makePng } from '../fixtures/visionneuse/image-builder';
 import { makePdf } from '../fixtures/visionneuse/pdf-builder';
-import { isoToday, launch, sandbox, shot, type Sandbox } from './app';
+import { isoToday, launch, sandbox, shot, type Sandbox, arretBrutal } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
@@ -235,6 +235,9 @@ const fenetrePublique = (app: ElectronApplication) =>
 
 test('mandat-b1 : écran de projection branché, débranché puis rebranché pendant la séance (écrans simulés)', async () => {
   test.setTimeout(120_000);
+  // Écrans simulés (x = 1440) sans moniteur réel derrière : Windows replace la fenêtre plein écran sur un moniteur existant ;
+  // branchement et débranchement d'un vrai projecteur à vérifier sur un poste (recette physique).
+  test.skip(process.platform === 'win32', 'écran simulé sans moniteur réel : Windows replace la fenêtre ; à vérifier avec un vrai second écran');
   const s = sandbox();
   const { app, page } = await launch(s);
   await preparer(page, s);
@@ -292,8 +295,7 @@ test('mandat-b1 : reprise après un arrêt brutal au même point, au même minut
   const avant = await r1.locator('.meetings-console-time').innerText();
 
   // Plantage : processus tué, sans fermeture propre.
-  app.process().kill('SIGKILL');
-  await app.waitForEvent('close').catch(() => undefined);
+  await arretBrutal(app);
 
   ({ app, page } = await launch(s));
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace séance');
