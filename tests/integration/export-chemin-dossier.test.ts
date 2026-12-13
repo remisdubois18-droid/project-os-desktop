@@ -141,7 +141,8 @@ describe('Nadia : paquet de méthode vers un dossier existant', () => {
 });
 
 describe('Léa : ordre des contrôles gardé', () => {
-  it.each(['tableau', 'frise', 'schéma SVG', 'tableau de bord'])('%s : un dossier existant « a:b » est refusé par le nom, pas par le dossier', async (prefix) => {
+  // Sous Windows, un dossier « a:b » ne peut pas exister (« : » interdit dans un nom) : la situation n'a pas lieu, essai sauté.
+  it.skipIf(process.platform === 'win32').each(['tableau', 'frise', 'schéma SVG', 'tableau de bord'])('%s : un dossier existant « a:b » est refusé par le nom, pas par le dossier', async (prefix) => {
     const dir = join(env.root, 'a:b');
     mkdirSync(dir);
     const e = await refusal(byName(prefix).run(dir));

@@ -18,6 +18,7 @@ import { computeWorkload, resolveFinanceConfig, roundAmount, withRecommendedFina
 import { simpleMethod_1_3_0 as simpleMethod } from '../../src/core/methods/builtin';
 import { computeSharedWorkload } from '../../src/core/portfolio';
 import type { ReminderWork } from '../../src/core/reminders/work';
+import { fileURLToPath } from 'node:url';
 
 const def: MethodDefinition = withRecommendedFinance({ ...simpleMethod, key: 'test.suites-v2', version: '1.0.0' });
 const state = resolveFinanceConfig(def);
@@ -119,7 +120,7 @@ describe('suites-v2 — échéance en toutes lettres, une seule écriture dans l
   });
 
   it('garde de source : aucun corps `function lineDueLabel` ni `function dueLabel` hors du noyau ; le centre de rappels réexporte', () => {
-    const root = new URL('../../src/', import.meta.url).pathname;
+    const root = fileURLToPath(new URL('../../src/', import.meta.url));
     const files: string[] = [];
     const walk = (dir: string) => {
       for (const name of readdirSync(dir)) {

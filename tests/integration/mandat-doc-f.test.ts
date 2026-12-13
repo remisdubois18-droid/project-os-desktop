@@ -23,6 +23,7 @@ import { writeWordLikeDocx } from '../fixtures/documents/docx-builder';
 import { methodePV } from '../fixtures/bao14/methode';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { exigerLibreOffice } from '../helpers/exigence-composants.mjs';
+import { pathToFileURL } from 'node:url';
 
 let env: TestEnv;
 let app: BackendApp;
@@ -154,7 +155,7 @@ describe.skipIf(!available)('Original gardé d’un .doc importé par conversion
   function realDoc(name: string, o: Parameters<typeof writeWordLikeDocx>[1] = {}): string {
     const work = mkdtempSync(join(env.root, 'lo-'));
     const docx = writeWordLikeDocx(join(work, `${name}.docx`), o);
-    const out = spawnSync(soffice!, ['--headless', `-env:UserInstallation=file://${join(work, 'profil')}`, '--convert-to', 'doc', '--outdir', work, docx], { encoding: 'utf8', timeout: 120_000 });
+    const out = spawnSync(soffice!, ['--headless', `-env:UserInstallation=${pathToFileURL(join(work, 'profil')).href}`, '--convert-to', 'doc', '--outdir', work, docx], { encoding: 'utf8', timeout: 120_000 });
     const doc = join(work, `${name}.doc`);
     if (!existsSync(doc)) throw new Error(`LibreOffice n'a pas produit ${doc} : ${out.stderr}`);
     const dest = join(env.root, `${name}.doc`);

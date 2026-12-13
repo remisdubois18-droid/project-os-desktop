@@ -47,7 +47,7 @@ describe('EDITEUR : paquets Lexical interdits, dans tout le dépôt', () => {
   });
   it('Lexical n’est importé que par le dossier de l’éditeur', () => {
     for (const f of allSources('src')) {
-      if (f.startsWith(DIR)) continue;
+      if (f.replace(/\\/g, '/').startsWith(DIR)) continue;
       expect(readFileSync(f, 'utf8'), f).not.toMatch(/from ['"](lexical|@lexical\/[^'"]+)['"]/);
     }
   });

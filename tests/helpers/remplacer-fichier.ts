@@ -9,7 +9,7 @@
  *   l'hôte est joint au volume sans sa lettre de lecteur : sous Linux, le résultat est celui de `disk + path` ; sous Windows, un
  *   chemin cohérent (même séparateur) au lieu de « /Volumes/…C:\… ».
  */
-import { renameSync, unlinkSync } from 'node:fs';
+import { chmodSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 /** Rend `null` quand `target` désigne maintenant `source`, ou la raison du refus de Windows. */
@@ -32,4 +32,17 @@ export function replaceFile(source: string, target: string): string | null {
 /** Chemin réel simulé de `path` sous le volume `disk`. */
 export function onFakeDisk(disk: string, path: string): string {
   return join(disk, path.replace(/^[A-Za-z]:/, ''));
+}
+
+/**
+ * Réécrit `path` sur place (panne « fichier altéré hors de Project OS »), même s'il est rangé en lecture seule (versions, pièces
+ * du partage en 0o400) : sous Windows, l'attribut lecture seule refuse l'ouverture en écriture au propriétaire (EPERM), alors que
+ * sous Linux les essais tournent souvent en root, qui passe outre. Le mode d'origine est remis après l'écriture (recette Windows
+ * de décembre 2026).
+ */
+export function overwriteFile(path: string, data: string | Uint8Array): void {
+  const mode = statSync(path).mode & 0o777;
+  if ((mode & 0o200) === 0) chmodSync(path, mode | 0o200);
+  writeFileSync(path, data);
+  if ((mode & 0o200) === 0) chmodSync(path, mode);
 }

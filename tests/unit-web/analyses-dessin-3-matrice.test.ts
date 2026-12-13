@@ -11,6 +11,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MATRIX_SCORE_OPTIONS, scoreDecisionMatrix } from '../../src/core/analyses/decision-matrix';
 import type { DecisionMatrixData } from '../../src/core/analyses/model';
 import { weightedScores } from '../../src/core/domain/weighted-score';
+import { cheminDe } from './chemin-fichier';
 
 vi.mock('../../src/renderer/api/client', async () =>
   (await import('../helpers/client-pin-mock')).withPinned({ call: (m: string) => Promise.reject(new Error(`appel inattendu : ${m}`)), toApiError: (e: unknown) => e }),
@@ -145,7 +146,7 @@ describe('AD-3 : à l’écran', () => {
 });
 
 describe('AD-3 : jetons `--analysis-…` (clair et sombre)', () => {
-  const css = fs.readFileSync(new URL('../../src/renderer/styles.css', import.meta.url).pathname, 'utf8');
+  const css = fs.readFileSync(cheminDe(new URL('../../src/renderer/styles.css', import.meta.url)), 'utf8');
   const block = (start: string) => {
     const i = css.indexOf(start);
     return css.slice(i, css.indexOf('\n}', i));
