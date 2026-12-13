@@ -130,7 +130,7 @@ describe('suites-v2 — échéance en toutes lettres, une seule écriture dans l
       }
     };
     walk(root);
-    const bodies = files.filter((f) => /function\s+(lineDueLabel|dueLabel)\s*\(/.test(readFileSync(f, 'utf8'))).map((f) => f.slice(root.length));
+    const bodies = files.filter((f) => /function\s+(lineDueLabel|dueLabel)\s*\(/.test(readFileSync(f, 'utf8'))).map((f) => f.slice(root.length).replace(/\\/g, '/'));
     expect(bodies).toEqual(['core/reminders/due-label.ts']);
     const model = readFileSync(join(root, 'renderer/features/reminders/reminders-model.ts'), 'utf8');
     expect(model).toMatch(/export \{[^}]*\bdueLabel\b[^}]*\blineDueLabel\b[^}]*\} from '..\/..\/..\/core\/reminders\/due-label'/);
