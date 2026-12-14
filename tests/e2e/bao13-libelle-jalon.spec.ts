@@ -59,6 +59,7 @@ test('libellé du jalon : même texte dans « Étapes et jalons » et sur la feu
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Libellé du jalon'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Libellé du jalon');
 

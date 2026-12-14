@@ -33,6 +33,7 @@ async function freshWorkspace(page: Page, name: string, dir: string): Promise<vo
   await page.getByLabel('Dossier de l’espace').fill(dir);
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await page.getByTestId('menu-model-choice').getByRole('button', { name: 'Décider plus tard' }).click();
   await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
@@ -164,6 +165,7 @@ test('UI-16 — captures du guide : panneau compact, six familles, liste complè
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Captures'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
 
   // Panneau de premier choix compacté : choix visibles, aperçus repliés par défaut, hauteur bornée.

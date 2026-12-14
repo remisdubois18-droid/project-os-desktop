@@ -42,6 +42,7 @@ test('formulaire en sections : ordre, section repliée ouverte sur erreur, autre
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Formulaires'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await publishFormMethod(page);
   await page.getByRole('button', { name: 'Nouveau projet' }).click();

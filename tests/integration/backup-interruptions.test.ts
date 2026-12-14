@@ -73,7 +73,7 @@ function bigFile(path: string, mb: number): void {
 async function populated(r: string, mb = 48) {
   const dir = join(r, 'espaces', 'source');
   const app = makeApp(r, 'poste1');
-  await app.call('workspace.create', { password: 'essai-chiffrement', directory: dir, name: 'Espace' });
+  await app.call('workspace.create', { password: 'essai-chiffrement', rememberOnStation: true, directory: dir, name: 'Espace' });
   const p = await app.call('projects.create', { name: 'Projet', methodKey: 'builtin.simple' });
   await app.call('items.create', { projectId: p.id, typeKey: 'action', title: 'Avant interruption' });
   bigFile(join(dir, 'files', 'demo', 'gros.bin'), mb);
@@ -93,9 +93,9 @@ const demo = { id: 'demo', migrations: [{ id: 'demo.0001_table', description: 'x
 const app = new BackendApp({ settingsDir, appName: 'Project OS', appVersion: '0.0.0-test', platform: process.platform, desktop: false,
   defaultWorkspacesDir: settingsDir, defaultUserName: 'Enfant', modules: mode === 'open-migrate' ? [...BACKEND_MODULES, demo] : BACKEND_MODULES });
 async function main() {
-  if (mode === 'create') { await app.call('workspace.open', { password: 'essai-chiffrement', directory: a }); await app.call('backup.create', { destination: b, password: pw }); }
+  if (mode === 'create') { await app.call('workspace.open', { password: 'essai-chiffrement', rememberOnStation: true, directory: a }); await app.call('backup.create', { destination: b, password: pw }); }
   if (mode === 'restore') await app.call('backup.restore', { path: a, directory: b, password: pw });
-  if (mode === 'open-migrate') await app.call('workspace.open', { password: 'essai-chiffrement', directory: a });
+  if (mode === 'open-migrate') await app.call('workspace.open', { password: 'essai-chiffrement', rememberOnStation: true, directory: a });
   process.stdout.write('TERMINE');
 }
 main().catch((e) => { process.stdout.write('ERREUR ' + e.message); process.exit(3); });
@@ -185,7 +185,7 @@ describe('arrêt brutal pendant une opération (processus tué)', () => {
 
     // Relance : l'espace (verrou orphelin repris) et la sauvegarde fonctionnent ; les restes sont supprimés.
     const again = makeApp(r, 'poste1');
-    await again.call('workspace.open', { password: 'essai-chiffrement', directory: dir });
+    await again.call('workspace.open', { password: 'essai-chiffrement', rememberOnStation: true, directory: dir });
     const info = await again.call('backup.create', { destination: dest, password: PW });
     expect(info.summary.files).toBe(1);
     expect(readdirSync(sorties)).toEqual(['espace.posbackup']);
@@ -209,12 +209,12 @@ describe('arrêt brutal pendant une opération (processus tué)', () => {
     expect(leftovers).toHaveLength(1);
     // Le manifeste de l'espace n'est écrit qu'en dernier : le reste interrompu n'est jamais pris pour un espace.
     const other = makeApp(r, 'poste2');
-    await expect(other.call('workspace.open', { password: 'essai-chiffrement', directory: join(parent, leftovers[0]!) })).rejects.toMatchObject({ code: 'WORKSPACE_INVALID' });
+    await expect(other.call('workspace.open', { password: 'essai-chiffrement', rememberOnStation: true, directory: join(parent, leftovers[0]!) })).rejects.toMatchObject({ code: 'WORKSPACE_INVALID' });
 
     const restored = await other.call('backup.restore', { path: archive, directory: target, password: PW });
     expect(restored.directory).toBe(target);
     expect(readdirSync(parent)).toEqual(['Espace restauré']);
-    await other.call('workspace.open', { password: 'essai-chiffrement', directory: target });
+    await other.call('workspace.open', { password: 'essai-chiffrement', rememberOnStation: true, directory: target });
     expect((await other.call('items.list', { projectId })).map((i) => i.title)).toEqual(['Avant interruption']);
   });
 
@@ -228,7 +228,7 @@ describe('arrêt brutal pendant une opération (processus tué)', () => {
     await runAndKill(['open-migrate', join(r, 'reglages-enfant'), dir], () => tempDirs(auto, '.posbackup-en-cours-').some((t) => bytesUnder(join(auto, t)) > 4 * 1024 * 1024));
     // L'ouverture n'est pas allée jusqu'à la migration.
     const check = makeApp(r, 'poste1');
-    const info = await check.call('workspace.open', { password: 'essai-chiffrement', directory: dir });
+    const info = await check.call('workspace.open', { password: 'essai-chiffrement', rememberOnStation: true, directory: dir });
     expect(info.modules).not.toContain('demo');
     expect(await check.call('history.list', { limit: 1000 })).toEqual(eventsBefore);
     // Les restes de la sauvegarde interrompue sont supprimés à l'ouverture.
@@ -237,7 +237,7 @@ describe('arrêt brutal pendant une opération (processus tué)', () => {
 
     // Relance avec la nouvelle version : sauvegarde automatique complète puis migration.
     const v2 = makeApp(r, 'poste1', [...BACKEND_MODULES, demo]);
-    const migrated = await v2.call('workspace.open', { password: 'essai-chiffrement', directory: dir });
+    const migrated = await v2.call('workspace.open', { password: 'essai-chiffrement', rememberOnStation: true, directory: dir });
     expect(migrated.modules).toContain('demo');
     const autos = await v2.call('backup.listAutomatic');
     expect(autos).toHaveLength(1);
@@ -278,7 +278,7 @@ describe('espace ouvert préservé pendant les opérations longues', () => {
     const info = await running;
     expect(info.summary.items).toBe(1);
     await expect(app.call('backup.inspect', { path: dest, password: PW })).resolves.toMatchObject({ valid: true });
-    await app.call('workspace.open', { password: 'essai-chiffrement', directory: dir });
+    await app.call('workspace.open', { password: 'essai-chiffrement', rememberOnStation: true, directory: dir });
     expect((await app.call('items.list', { projectId })).map((i) => i.title)).toEqual(['Avant interruption']);
     // Pas d'inscription de la sauvegarde au journal : l'espace était fermé à la fin de l'opération.
     expect((await app.call('history.list', { limit: 1 }))[0]!.action).not.toBe('backup.created');

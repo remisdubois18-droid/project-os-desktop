@@ -61,8 +61,8 @@ function makeApp(r: string, poste: string, keyCipher: KeyCipher | null = null): 
   return app;
 }
 
-async function createWithProject(app: BackendApp, dir: string, password?: string) {
-  await app.call('workspace.create', { directory: dir, name: 'Espace chiffré', ...(password ? { password } : {}) });
+async function createWithProject(app: BackendApp, dir: string, password?: string, rememberOnStation?: boolean) {
+  await app.call('workspace.create', { directory: dir, name: 'Espace chiffré', ...(password ? { password } : {}), ...(rememberOnStation ? { rememberOnStation } : {}) });
   await app.call('projects.create', { name: MARQUE, methodKey: 'builtin.simple' });
 }
 
@@ -71,7 +71,7 @@ describe('SEC-01 : base de l’espace chiffrée au repos (D-315)', () => {
     const r = root();
     const dir = join(r, 'espaces', 'a');
     const app = makeApp(r, 'p1', fakeCipher);
-    await createWithProject(app, dir, PW);
+    await createWithProject(app, dir, PW, true);
     app.dispose();
 
     const raw = readFileSync(join(dir, DB_FILE));
@@ -103,26 +103,62 @@ describe('SEC-01 : base de l’espace chiffrée au repos (D-315)', () => {
     db.close();
   });
 
-  it('même poste : rouvert sans rien demander ; autre poste : mot de passe demandé, faux refusé, juste accepté puis retenu', async () => {
+  it('case « Se souvenir sur ce poste » décochée : mot de passe demandé à chaque ouverture, rien d’écrit sur le poste', async () => {
     const r = root();
     const dir = join(r, 'espaces', 'b');
     const p1 = makeApp(r, 'p1');
     await createWithProject(p1, dir, PW);
-    expect(await p1.call('workspace.keyStatus')).toEqual({ passwordSet: true, protection: 'none' });
+    expect(await p1.call('workspace.keyStatus')).toEqual({ passwordSet: true, remembered: false, protection: 'none' });
+    // Rien n'est écrit sur le poste : la clé n'est tenue qu'en mémoire tant que l'espace est ouvert.
+    const keyId = readKeyFile(dir)!.keyId;
+    expect(existsSync(join(r, 'reglages-p1', STATION_KEYS_FILE)) ? readFileSync(join(r, 'reglages-p1', STATION_KEYS_FILE), 'utf8') : '').not.toContain(keyId);
+    // Fermer l'espace oublie la clé : le rouvrir, même sans quitter l'application, redemande le mot de passe.
+    await p1.call('workspace.close');
+    await expect(p1.call('workspace.open', { directory: dir })).rejects.toMatchObject({ code: 'WORKSPACE_KEY_NEEDED', details: { passwordSet: true, wrongPassword: false } });
+    await p1.call('workspace.open', { directory: dir, password: PW });
     p1.dispose();
     const again = makeApp(r, 'p1');
-    expect((await again.call('workspace.open', { directory: dir })).name).toBe('Espace chiffré');
-    again.dispose();
-
-    const p2 = makeApp(r, 'p2');
-    await expect(p2.call('workspace.open', { directory: dir })).rejects.toMatchObject({ code: 'WORKSPACE_KEY_NEEDED', details: { passwordSet: true, wrongPassword: false } });
-    await expect(p2.call('workspace.open', { directory: dir, password: 'pas le bon mot de passe' })).rejects.toMatchObject({ code: 'WORKSPACE_KEY_NEEDED', details: { wrongPassword: true } });
+    await expect(again.call('workspace.open', { directory: dir })).rejects.toMatchObject({ code: 'WORKSPACE_KEY_NEEDED', details: { passwordSet: true } });
+    await expect(again.call('workspace.open', { directory: dir, password: 'pas le bon mot de passe' })).rejects.toMatchObject({ code: 'WORKSPACE_KEY_NEEDED', details: { wrongPassword: true } });
     expect(existsSync(join(dir, '.project-os.lock'))).toBe(false);
-    await p2.call('workspace.open', { directory: dir, password: PW });
-    expect((await p2.call('projects.list', {})).map((p) => p.name)).toContain(MARQUE);
+    await again.call('workspace.open', { directory: dir, password: PW });
+    expect((await again.call('projects.list', {})).map((p) => p.name)).toContain(MARQUE);
+    // Une sauvegarde reste possible avec la clé tenue en mémoire.
+    await again.call('backup.create', { destination: join(r, 'memoire.posbackup'), password: 'sauvegarde-essai' });
+    again.dispose();
+    expect(existsSync(join(r, 'reglages-p1', STATION_KEYS_FILE)) ? readFileSync(join(r, 'reglages-p1', STATION_KEYS_FILE), 'utf8') : '').not.toContain(keyId);
+  });
+
+  it('case cochée : le poste se souvient de l’espace ; « Oublier ce poste » redemande le mot de passe', async () => {
+    const r = root();
+    const dir = join(r, 'espaces', 'b2');
+    const p1 = makeApp(r, 'p1');
+    await createWithProject(p1, dir, PW);
+    p1.dispose();
+
+    // Autre poste : ouverture avec la case cochée, puis relance sans rien demander.
+    const p2 = makeApp(r, 'p2');
+    await p2.call('workspace.open', { directory: dir, password: PW, rememberOnStation: true });
+    expect(await p2.call('workspace.keyStatus')).toMatchObject({ passwordSet: true, remembered: true });
     p2.dispose();
     const p2bis = makeApp(r, 'p2');
     await p2bis.call('workspace.open', { directory: dir });
+    // « Oublier ce poste » : l'espace reste ouvert (clé en mémoire), mais la relance redemande le mot de passe.
+    expect(await p2bis.call('workspace.rememberOnStation', { remember: false })).toMatchObject({ remembered: false });
+    expect((await p2bis.call('projects.list', {})).map((p) => p.name)).toContain(MARQUE);
+    const journal = (await p2bis.call('history.list', { limit: 10 })).map((e) => e.action);
+    expect(journal).toContain('key_forgotten');
+    p2bis.dispose();
+    const p2ter = makeApp(r, 'p2');
+    await expect(p2ter.call('workspace.open', { directory: dir })).rejects.toMatchObject({ code: 'WORKSPACE_KEY_NEEDED' });
+    await p2ter.call('workspace.open', { directory: dir, password: PW });
+    // Se souvenir depuis le Coffre : le mot de passe est exigé, un faux est refusé.
+    await expect(p2ter.call('workspace.rememberOnStation', { remember: true })).rejects.toMatchObject({ code: 'VALIDATION' });
+    await expect(p2ter.call('workspace.rememberOnStation', { remember: true, password: 'pas le bon mot de passe' })).rejects.toMatchObject({ code: 'VALIDATION', details: { wrongPassword: true } });
+    expect(await p2ter.call('workspace.rememberOnStation', { remember: true, password: PW })).toMatchObject({ remembered: true });
+    p2ter.dispose();
+    const p2quater = makeApp(r, 'p2');
+    await p2quater.call('workspace.open', { directory: dir });
   });
 
   it('espace sans mot de passe : ouvert seulement sur son poste ; mot de passe choisi puis changé (ancien exigé), journal tenu', async () => {

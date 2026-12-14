@@ -64,6 +64,7 @@ test('marché, avenant, commande et facture ; alerte de plafond ; encart ; rappe
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Marchés'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await sevenDays(page);
   await publishMethod(page);
@@ -183,6 +184,7 @@ test('Studio : « Partir de l’exemple recommandé » et réglage guidé du blo
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Studio marchés'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Méthodes', exact: true }).click();
   await page.getByRole('button', { name: 'Créer une méthode vide' }).click();

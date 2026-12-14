@@ -79,6 +79,7 @@ test('diaporama d’un point avec notes, frise, graphique et photo : diffusé, p
   await page.getByLabel('Votre nom').fill('Claire');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await api(page, 'methods.importDefinition', { definition: comiteMethod() });
   const project = await api<{ id: string }>(page, 'projects.create', { name: 'Tablettes', methodKey: 'essai.b3notes', fields: {} });

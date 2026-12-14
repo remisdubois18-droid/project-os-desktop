@@ -28,6 +28,7 @@ for (const paused of [false, true]) for (const keep of [true, false]) {
       await page.getByLabel('Votre nom').fill('Test audio');
       await page.locator('#ws-password').fill('essai-chiffrement');
       await page.locator('#ws-password2').fill('essai-chiffrement');
+      await page.locator('#ws-remember').check();
       await page.getByRole('button', { name: 'Créer l’espace', exact: true }).click();
       await expect(page.locator('.sidebar-ws-name')).toBeVisible();
       if (await page.getByRole('button', { name: 'Choisir « Complet »' }).isVisible()) await page.getByRole('button', { name: 'Choisir « Complet »' }).click();

@@ -62,6 +62,7 @@ test('incidents d’espace : verrou, version plus récente, lecture seule, dossi
   await page.getByLabel('Votre nom').fill('Camille Test');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace B');
   await page.getByRole('button', { name: 'Nouveau projet' }).click();

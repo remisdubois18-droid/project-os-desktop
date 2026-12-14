@@ -68,6 +68,7 @@ test('Réunion — actions en ligne : aperçu masqué, corps reçu = aperçu, pr
     await page.getByLabel('Votre nom').fill('Camille Test');
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
+    await page.locator('#ws-remember').check();
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace réunion');
     await api(page, 'methods.importDefinition', { definition: hybride_1_0_0 });

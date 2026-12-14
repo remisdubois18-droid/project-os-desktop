@@ -65,6 +65,7 @@ test('r4-propositions : propositions par point, refus d’une réponse mal form�
     await page.getByLabel('Votre nom').fill('Claire');
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
+    await page.locator('#ws-remember').check();
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace tablettes');
     // Décor : méthode, projet, réunion, ordre du jour, compte rendu en notes.

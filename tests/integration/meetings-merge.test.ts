@@ -50,7 +50,7 @@ describe('fusion du brouillon au poste qui enregistre (L4.6)', () => {
   it('deux éditeurs sur des sections différentes : les deux textes fusionnent, révision incrémentée', async () => {
     env = testEnv();
     const a = fixedApp('a');
-    await a.call('workspace.create', { password: 'essai-chiffrement', directory: join(env.workspacesDir, 'ws'), name: 'WS' });
+    await a.call('workspace.create', { password: 'essai-chiffrement', rememberOnStation: true, directory: join(env.workspacesDir, 'ws'), name: 'WS' });
     const projectId = (await a.call('projects.create', { name: 'Projet', methodKey: 'builtin.simple' })).id;
     const m = await schedule(a, projectId);
     const draft = await a.call('meetings.generateMinutes', { meetingId: m.meeting.id });
@@ -71,7 +71,7 @@ describe('fusion du brouillon au poste qui enregistre (L4.6)', () => {
   it('même section, portions non recouvertes : le texte fusionné porte les deux éditions', async () => {
     env = testEnv();
     const a = fixedApp('a');
-    await a.call('workspace.create', { password: 'essai-chiffrement', directory: join(env.workspacesDir, 'ws'), name: 'WS' });
+    await a.call('workspace.create', { password: 'essai-chiffrement', rememberOnStation: true, directory: join(env.workspacesDir, 'ws'), name: 'WS' });
     const projectId = (await a.call('projects.create', { name: 'Projet', methodKey: 'builtin.simple' })).id;
     const m = await schedule(a, projectId);
     const p1 = await a.call('meetings.addAgendaPoint', { meetingId: m.meeting.id, title: 'Point un' });
@@ -93,7 +93,7 @@ describe('fusion du brouillon au poste qui enregistre (L4.6)', () => {
   it('même section, portions recouvertes : CONFLICT + rechargement, rien d’écrit', async () => {
     env = testEnv();
     const a = fixedApp('a');
-    await a.call('workspace.create', { password: 'essai-chiffrement', directory: join(env.workspacesDir, 'ws'), name: 'WS' });
+    await a.call('workspace.create', { password: 'essai-chiffrement', rememberOnStation: true, directory: join(env.workspacesDir, 'ws'), name: 'WS' });
     const projectId = (await a.call('projects.create', { name: 'Projet', methodKey: 'builtin.simple' })).id;
     const m = await schedule(a, projectId);
     const draft = await a.call('meetings.generateMinutes', { meetingId: m.meeting.id });
@@ -112,7 +112,7 @@ describe('fusion du brouillon au poste qui enregistre (L4.6)', () => {
   it('base introuvable (révision jamais mémorisée, ou mémoire perdue à la réouverture) : CONFLICT', async () => {
     env = testEnv();
     let a = fixedApp('a');
-    await a.call('workspace.create', { password: 'essai-chiffrement', directory: join(env.workspacesDir, 'ws'), name: 'WS' });
+    await a.call('workspace.create', { password: 'essai-chiffrement', rememberOnStation: true, directory: join(env.workspacesDir, 'ws'), name: 'WS' });
     const projectId = (await a.call('projects.create', { name: 'Projet', methodKey: 'builtin.simple' })).id;
     const m = await schedule(a, projectId);
     const draft = await a.call('meetings.generateMinutes', { meetingId: m.meeting.id });
@@ -126,7 +126,7 @@ describe('fusion du brouillon au poste qui enregistre (L4.6)', () => {
     // Mémoire propre à la session : après réouverture, la fusion demandée est refusée puis le brouillon rechargé.
     a.dispose();
     a = fixedApp('a-bis');
-    await a.call('workspace.open', { password: 'essai-chiffrement', directory: join(env.workspacesDir, 'ws') });
+    await a.call('workspace.open', { password: 'essai-chiffrement', rememberOnStation: true, directory: join(env.workspacesDir, 'ws') });
     await expect(
       a.call('meetings.saveMinutesDraft', { meetingId: m.meeting.id, rev: draft.rev, sections: [{ key: 'en_attente', body: 'X' }] }),
     ).rejects.toMatchObject({ code: 'CONFLICT' });
@@ -138,7 +138,7 @@ describe('fusion du brouillon au poste qui enregistre (L4.6)', () => {
   it('baseRev explicite : la fusion vise la révision désignée, pas la révision attendue', async () => {
     env = testEnv();
     const a = fixedApp('a');
-    await a.call('workspace.create', { password: 'essai-chiffrement', directory: join(env.workspacesDir, 'ws'), name: 'WS' });
+    await a.call('workspace.create', { password: 'essai-chiffrement', rememberOnStation: true, directory: join(env.workspacesDir, 'ws'), name: 'WS' });
     const projectId = (await a.call('projects.create', { name: 'Projet', methodKey: 'builtin.simple' })).id;
     const m = await schedule(a, projectId);
     const draft = await a.call('meetings.generateMinutes', { meetingId: m.meeting.id });
@@ -154,7 +154,7 @@ describe('fusion du brouillon au poste qui enregistre (L4.6)', () => {
   it('les versions publiées restent immuables pendant les fusions', async () => {
     env = testEnv();
     const a = fixedApp('a');
-    await a.call('workspace.create', { password: 'essai-chiffrement', directory: join(env.workspacesDir, 'ws'), name: 'WS' });
+    await a.call('workspace.create', { password: 'essai-chiffrement', rememberOnStation: true, directory: join(env.workspacesDir, 'ws'), name: 'WS' });
     const projectId = (await a.call('projects.create', { name: 'Projet', methodKey: 'builtin.simple' })).id;
     const m = await schedule(a, projectId);
     const draft = await a.call('meetings.generateMinutes', { meetingId: m.meeting.id });

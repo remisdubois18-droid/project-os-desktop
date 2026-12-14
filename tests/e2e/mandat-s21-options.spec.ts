@@ -42,6 +42,7 @@ test('situation 21 : deux options côte à côte, rien écrit avant la décision
     await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Options'));
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
+    await page.locator('#ws-remember').check();
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Options');
 

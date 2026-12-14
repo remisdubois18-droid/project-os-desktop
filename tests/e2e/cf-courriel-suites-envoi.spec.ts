@@ -43,6 +43,7 @@ test('messagerie du projet, page Connecteurs : aperçu exact, accord, envoi, lig
     await page.getByLabel('Votre nom').fill('Camille Essai');
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
+    await page.locator('#ws-remember').check();
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace envoi');
     await ensureTestVault(page);

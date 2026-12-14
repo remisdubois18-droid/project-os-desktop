@@ -36,6 +36,7 @@ test('rappels et cartes du tableau en jours de travail : fermeture de l’équip
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'RappelsJours'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   const today = isoToday();
   const year = Number(today.slice(0, 4));

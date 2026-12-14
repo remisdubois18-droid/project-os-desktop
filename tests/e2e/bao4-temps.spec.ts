@@ -35,6 +35,7 @@ async function openSpace(page: Page, s: { workspaces: string }, name: string) {
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, name.replace(/\s/g, '')));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await api(page, 'methods.importDefinition', { definition: pilotageSimpleMethod() });
   const project = await api<{ id: string }>(page, 'projects.create', { name: 'Chantier', methodKey: 'exemple.simple_pilotage', fields: {} });
@@ -223,6 +224,7 @@ test('R-a (D-265, question 14) : méthode qui coche « compter les terminés » 
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'TerminesComptes'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   const def = structuredClone(pilotageSimpleMethod()) as ReturnType<typeof pilotageSimpleMethod> & { modules: { finance: { workload: { includeDone?: boolean } } } };
   def.key = 'exemple.simple_pilotage_termines';

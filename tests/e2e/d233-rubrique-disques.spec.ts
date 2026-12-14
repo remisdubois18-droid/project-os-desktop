@@ -31,6 +31,7 @@ test('rubrique « Disques montés dans un dossier » : s’ouvre depuis « Plus 
     await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace disques'));
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
+    await page.locator('#ws-remember').check();
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace disques');
     await page.evaluate(async (definition) => {
@@ -119,6 +120,7 @@ test('rubrique « Disques montés dans un dossier » : « Autoriser » puis « R
     await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace gestes'));
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
+    await page.locator('#ws-remember').check();
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace gestes');
 

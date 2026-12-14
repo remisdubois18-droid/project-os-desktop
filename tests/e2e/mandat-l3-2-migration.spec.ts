@@ -122,6 +122,7 @@ test.describe('Mandat D-288, l3-2 — deux projets en 1.0.0, un seul migré vers
     await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Recette'));
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
+    await page.locator('#ws-remember').check();
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Recette l3-2');
     // Le pack d'exemple tel qu'il est versé au dépôt, et une copie abîmée (coupée en plein milieu).

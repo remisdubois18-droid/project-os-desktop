@@ -54,6 +54,7 @@ test('espace des dépassements : exemple de la réponse 14 dans l’onglet Budge
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace des dépassements'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   const method = await publishMethod(page);
   const project = await api<{ id: string }>(page, 'projects.create', { name: 'Projet espace', methodKey: method.key, fields: {} });

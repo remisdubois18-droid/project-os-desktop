@@ -40,6 +40,7 @@ test('plusieurs années : fin et répartition saisies sur la ligne, rangées par
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Années'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
 
   // Méthode : l'exemple du budget, qui désigne « Fin de la ligne » et « Répartition prévue » ; publiée.

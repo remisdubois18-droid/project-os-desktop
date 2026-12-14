@@ -77,6 +77,7 @@ test('analyses dessinées : Ishikawa en dessin, matrice en barres puis en grille
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Dessins'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await api(page, 'methods.importDefinition', { definition: hybride_1_0_0 });
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
