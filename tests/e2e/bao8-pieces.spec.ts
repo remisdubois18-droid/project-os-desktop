@@ -39,6 +39,9 @@ test('facture payée saisie dans « Marchés et achats », relue dans l’onglet
   page.on('dialog', (d) => void d.accept());
   await page.getByLabel('Nom de l’espace').fill('Pièces');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Pièces'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
 
   const draft = await api<{ key: string; version: string; definition: MethodDefinition }>(page, 'methods.createDraft', { from: { key: 'builtin.simple', version: '1.3.0' }, key: 'test.pieces', name: 'Méthode pièces' });

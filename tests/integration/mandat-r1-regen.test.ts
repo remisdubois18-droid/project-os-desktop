@@ -57,7 +57,7 @@ const body = (d: Pick<MinutesDraft, 'sections'>, key: string) => d.sections.find
 
 /** Espace, projet, réunion avec « Planning » (sans note) puis « Recette métier » (deux lignes de notes), brouillon généré. */
 async function prepare(a: BackendApp, dir = 'ws') {
-  await a.call('workspace.create', { directory: join(env.workspacesDir, dir), name: 'Espace' });
+  await a.call('workspace.create', { password: 'essai-chiffrement', rememberOnStation: true, directory: join(env.workspacesDir, dir), name: 'Espace' });
   const projectId = (await a.call('projects.create', { name: 'Refonte', methodKey: 'builtin.simple' })).id;
   const m = await a.call('meetings.schedule', { projectId, title: 'Comité', date: '2026-12-08' });
   const planning = await a.call('meetings.addAgendaPoint', { meetingId: m.meeting.id, title: 'Planning' });
@@ -172,7 +172,7 @@ describe('régénération qui garde les corrections (RD-3g)', () => {
     const saved = await correct(a, meetingId, draft);
     a.dispose();
     a = fixedApp('a-bis');
-    await a.call('workspace.open', { directory: join(env.workspacesDir, 'ws') });
+    await a.call('workspace.open', { password: 'essai-chiffrement', rememberOnStation: true, directory: join(env.workspacesDir, 'ws') });
     await a.call('meetings.updateAgendaPoint', { id: planning.id, notes: 'Jalon reporté' });
     const regen = await a.call('meetings.generateMinutes', { meetingId, expectedRev: saved.rev });
     expect(body(regen, 'faits')).toContain('Déploiement jeudi');
@@ -196,7 +196,7 @@ describe('régénération qui garde les corrections (RD-3g)', () => {
   it('type de réunion changé : sections nouvelles ajoutées, anciennes non corrigées retirées, corrigée → « Garder / Retirer »', async () => {
     env = testEnv();
     const a = fixedApp('a');
-    await a.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'Espace' });
+    await a.call('workspace.create', { password: 'essai-chiffrement', rememberOnStation: true, directory: join(env.workspacesDir, 'ws'), name: 'Espace' });
     const seed = (await a.call('projects.create', { name: 'Graine', methodKey: 'builtin.simple' })).id;
     const examples = await a.call('meetings.examples');
     const md = await a.call('methods.createDraft', { from: { key: 'builtin.simple', version: (await a.call('projects.get', { id: seed })).project.methodVersion }, key: 'user.types_r1', name: 'Types' });

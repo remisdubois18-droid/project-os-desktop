@@ -44,6 +44,9 @@ import { maskIfOutside, type MaskedForSend } from './anonymize';
 import { retentionNotice } from '../../../core/providers/retention';
 import { classNouns, DATA_CLASS_KEYS, sameClasses, type DataClassKey } from '../../../core/providers/data-classes';
 import { DATA_CLASS_ASSISTANT, DataClassStore, SETTING_CHANGED_DURING_SEND, type AccordTarget } from './data-classes';
+import type { Proposal } from '../../../core/contracts/entities';
+import { askProposalExcerpt, readAskProposals, type AskProposalDraft } from '../../../core/providers/ask-proposals';
+import { plural } from '../../../core/domain/text';
 
 export const ASK_PICK_ACCOUNT = ANSWERS_PICK_ACCOUNT;
 export const ASK_IN_FLIGHT = 'Une demande est déjà en cours.';
@@ -80,6 +83,8 @@ interface AskRunRow {
   warnings: string;
   /** Classes parties (`providers.0008_runs_classes`) : JSON de clés ; `NULL` sans objet ou pour une trace d'avant. */
   classes: string | null;
+  /** Propositions créées par l'envoi (D-324) : JSON d'identifiants. */
+  proposal_ids: string;
 }
 
 /**
@@ -102,6 +107,19 @@ function runClasses(stored: string | null): DataClassKey[] | null {
 /** Fin du résumé d'historique d'un envoi de l'assistant Projet : classes du réglage jointes (noms seulement, aucune valeur). */
 const classesSentLabel = (classes: readonly DataClassKey[]): string =>
   classes.length ? `données du réglage jointes à l’envoi : ${classNouns(classes)}` : 'aucune donnée du réglage jointe à l’envoi';
+
+/** Nombre d'identifiants d'une liste JSON gardée dans la trace ; 0 si elle est illisible. */
+function countIds(stored: string | null): number {
+  try {
+    const v: unknown = JSON.parse(stored ?? '[]');
+    return Array.isArray(v) ? v.length : 0;
+  } catch {
+    return 0;
+  }
+}
+
+/** Désignation d'un changement dans un avertissement rendu à l'appelant. */
+const draftLabel = (d: AskProposalDraft): string => (d.kind === 'create' ? `« ${d.title} »` : `[${d.ref}]`);
 
 /** Connexion vue par l'accord par classe : destination et date de son accord général. */
 const accordTarget = (conn: LedgerConnection): AccordTarget => ({ configId: conn.configId, destination: conn.destination, consentAt: conn.consent?.at ?? null });
@@ -236,7 +254,7 @@ export class AskService {
     };
     const fail = (raw: AssistantError, usage: string | null = null): AskResult => {
       const { shown } = this.ledger.recordFailedRun({ ...base, usage }, raw);
-      return { run: this.#runById(runId), answer: null, error: shown, warnings: [] };
+      return { run: this.#runById(runId), answer: null, error: shown, warnings: [], proposals: [] };
     };
 
     // Relecture juste avant l'envoi (T15, relance 1) : le réglage a été lu au début de la préparation, puis le contexte a
@@ -303,9 +321,14 @@ export class AskService {
 
     const summary = p.assistant === 'meeting-summary';
     // Réponse retraduite sur le poste avant toute lecture (IA-ANON) : la réponse rendue et la réponse gardée portent les vraies valeurs.
-    const read = readAnswer(masked ? masked.restore(reply.text) : reply.text, { entries: context.entries, partialNotice: context.partialNotice, assistant: p.assistant, ...(summary ? { plain: true } : {}) });
+    const restored = masked ? masked.restore(reply.text) : reply.text;
+    const read = readAnswer(restored, { entries: context.entries, partialNotice: context.partialNotice, assistant: p.assistant, ...(summary ? { plain: true } : {}) });
     if (!read.ok) return fail(read.error, usage);
     const { answer } = read;
+    // Changements proposés (D-324) : lus dans la même réponse retraduite, seulement quand les consignes sont parties.
+    const changes = context.proposable && context.projectId
+      ? readAskProposals(restored, { method: context.proposable.method, entries: context.entries })
+      : { drafts: [], warnings: [], dropped: 0 };
     // Réponse gardée pour son seul auteur, après l'envoi réussi : si l'écriture échoue, la réponse est rendue avec
     // l'avertissement « non gardée » (jamais perdue en silence) et la trace d'envoi est conservée, sans le message d'erreur.
     const warnings = [...answer.warnings];
@@ -332,23 +355,50 @@ export class AskService {
     } catch {
       warnings.push(ANSWER_NOT_KEPT);
     }
+    // Avertissements des changements : complets pour l'appelant (ils citent titres et références tirés de la réponse),
+    // sous une forme fixe et comptée dans la trace (jamais un contenu de la réponse, AP-FIN-C).
+    const callerWarnings = [...warnings, ...changes.warnings];
+    const keptWarnings = [...warnings];
+    const proposals: Proposal[] = [];
     try {
       // Trace et classes parties en une transaction (AP-FIN-B2) : pour l'assistant Projet, les clés des classes du
       // réglage jointes à cet envoi (`[]` : le minimum seul), jamais une valeur ; `NULL` pour les autres assistants.
-      this.session.db.transaction(() => {
-        this.ledger.insertRun({
-          ...base,
-          at,
-          outcome: 'answered',
-          error: null,
-          error_kind: null,
-          proposal_ids: '[]',
-          warnings: JSON.stringify(warnings),
-          usage,
+      // Les changements proposés deviennent des propositions du noyau dans la même transaction (D-324, D-08).
+      const write = () =>
+        this.session.tx(() => {
+          let refused = 0;
+          for (const d of changes.drafts) {
+            // Transaction imbriquée (point de sauvegarde) : un refus ne retire que ce changement.
+            try {
+              proposals.push(this.session.tx(() => this.#propose(context.projectId!, d)));
+            } catch (e) {
+              // Toute erreur ne retire que ce changement (point de sauvegarde annulé) : la réponse, déjà reçue, est gardée.
+              refused++;
+              callerWarnings.push(`${draftLabel(d)} : changement non proposé (${PosError.is(e) ? errorMessages(e).join(' ; ') : 'erreur inattendue'}).`);
+            }
+          }
+          const notProposed = refused + changes.dropped;
+          if (notProposed) keptWarnings.push(`${plural(notProposed, 'changement proposé par l’assistant écarté', 'changements proposés par l’assistant écartés')}.`);
+          this.ledger.insertRun({
+            ...base,
+            at,
+            outcome: 'answered',
+            error: null,
+            error_kind: null,
+            proposal_ids: JSON.stringify(proposals.map((x) => x.id)),
+            warnings: JSON.stringify(keptWarnings),
+            usage,
+          });
+          if (p.assistant === DATA_CLASS_ASSISTANT) this.session.db.run('UPDATE provider_runs SET classes = ? WHERE id = ?', JSON.stringify(DATA_CLASS_KEYS.filter((k) => applied.includes(k))), runId);
         });
-        if (p.assistant === DATA_CLASS_ASSISTANT) this.session.db.run('UPDATE provider_runs SET classes = ? WHERE id = ?', JSON.stringify(DATA_CLASS_KEYS.filter((k) => applied.includes(k))), runId);
-      });
+      if (changes.drafts.length) {
+        const label = `Assistant IA (${conn.providerLabel}, modèle ${conn.model})`;
+        this.session.runServiceOperation({ kind: 'assistant', operationId: runId, accountId: this.session.actor.id, accountName: this.session.actor.name, label }, write);
+      } else {
+        write();
+      }
     } catch (e) {
+      proposals.length = 0;
       // Pas de réponse gardée orpheline d'une trace qui n'a pas pu être écrite.
       if (keptId) {
         try {
@@ -363,8 +413,19 @@ export class AskService {
       run: this.#runById(runId),
       answer: { text: answer.text, sources: answer.sources, notices: answer.notices },
       error: null,
-      warnings,
+      warnings: callerWarnings,
+      proposals,
     };
+  }
+
+  /** Proposition du noyau pour un changement lu (D-324) : la révision de l'élément visé est lue maintenant. */
+  #propose(projectId: string, d: AskProposalDraft): Proposal {
+    const base = { projectId, sourceKind: 'ai', sourceId: null, sourceExcerpt: askProposalExcerpt(d.reason) };
+    if (d.kind === 'create') return this.session.proposals.create({ ...base, targetTypeKey: d.typeKey, payload: { title: d.title, fields: d.fields } });
+    const item = this.session.items.get(d.itemId);
+    if (item.projectId !== projectId || item.deletedAt) throw new PosError('VALIDATION', 'L’élément visé n’est plus dans le projet.');
+    if (d.kind === 'transition') return this.session.proposals.create({ ...base, kind: 'transition', itemId: item.id, baseRev: item.rev, to: d.to });
+    return this.session.proposals.create({ ...base, kind: 'update', itemId: item.id, baseRev: item.rev, payload: { fields: d.fields } });
   }
 
   /** Traces des demandes, sans contenu : projets que le compte lit en entier (relu à chaque appel) et Administration. */
@@ -385,7 +446,7 @@ export class AskService {
       args.push(p.projectId);
     }
     const rows = this.session.db.all<AskRunRow>(
-      `SELECT r.id, r.config_id, c.label AS config_label, r.project_id, r.assistant, r.task, r.at, r.outcome, r.error_kind, r.sent_chars, r.warnings, r.classes
+      `SELECT r.id, r.config_id, c.label AS config_label, r.project_id, r.assistant, r.task, r.at, r.outcome, r.error_kind, r.sent_chars, r.warnings, r.classes, r.proposal_ids
        FROM provider_runs r LEFT JOIN provider_configs c ON c.id = r.config_id
        WHERE ${where.join(' AND ')} ORDER BY r.at DESC, r.rowid DESC`,
       ...args,
@@ -416,7 +477,7 @@ export class AskService {
 
   #runById(id: string): AskRun {
     const row = this.session.db.get<AskRunRow>(
-      `SELECT r.id, r.config_id, c.label AS config_label, r.project_id, r.assistant, r.task, r.at, r.outcome, r.error_kind, r.sent_chars, r.warnings, r.classes
+      `SELECT r.id, r.config_id, c.label AS config_label, r.project_id, r.assistant, r.task, r.at, r.outcome, r.error_kind, r.sent_chars, r.warnings, r.classes, r.proposal_ids
        FROM provider_runs r LEFT JOIN provider_configs c ON c.id = r.config_id WHERE r.id = ?`,
       id,
     );
@@ -442,7 +503,7 @@ export class AskService {
       at: row.at,
       outcome: row.outcome,
       errorKind: row.error_kind as AskRun['errorKind'],
-      counts: { sentChars: row.sent_chars, warnings, proposals: 0 },
+      counts: { sentChars: row.sent_chars, warnings, proposals: countIds(row.proposal_ids) },
       classes: runClasses(row.classes),
     };
   }
