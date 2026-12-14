@@ -876,14 +876,6 @@ export class MethodService {
     return issues;
   }
 
-  private readSetting(sql: string, ...params: unknown[]): string | null {
-    try {
-      return this.s.db.get<{ value: string }>(sql, ...params)?.value ?? null;
-    } catch {
-      return null;
-    }
-  }
-
   publish(key: string, version: string, releaseNote?: string, checksum?: string): MethodVersionRecord {
     return this.s.tx(() => {
       const row = this.row(key, version);

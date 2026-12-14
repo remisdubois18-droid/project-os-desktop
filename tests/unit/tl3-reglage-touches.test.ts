@@ -8,7 +8,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { shellParams } from '../../src/core/contracts/api/shell';
-import { API_MODULE_PARAMS } from '../../src/core/contracts/api';
 import { AppSettingsStore } from '../../src/backend/app/settings';
 import { KeyShortcuts, readShortcutSettings, writeShortcutSettings } from '../../src/main/key-shortcuts';
 import { SecretClipboard } from '../../src/main/secret-clipboard';
