@@ -203,6 +203,8 @@ function oracleRow(input: ProjectInput, today: string): PortfolioProjectRow {
     code: project.code,
     name: project.name,
     status: project.status,
+    program: null,
+    direction: null,
     methodKey: project.methodKey,
     methodName: input.methodName,
     methodVersion: project.methodVersion,

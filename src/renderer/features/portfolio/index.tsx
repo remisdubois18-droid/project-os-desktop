@@ -8,11 +8,16 @@
 import type { FeatureModule } from '../types';
 import { DependenciesTab } from './DependenciesTab';
 import { PortfolioPage } from './PortfolioPage';
+import { RequestsPage } from './requests/RequestsPage';
 import './portfolio.css';
 
 export const portfolioFeature: FeatureModule = {
   id: 'portfolio',
-  sections: [{ key: 'portfolio', label: 'Portefeuille', order: 5, render: () => <PortfolioPage /> }],
+  sections: [
+    { key: 'portfolio', label: 'Portefeuille', order: 5, render: () => <PortfolioPage /> },
+    // Audit du 2026-12-11 (FUN-02) : demandes reçues avant tout projet.
+    { key: 'requests', label: 'Demandes', order: 4, render: () => <RequestsPage /> },
+  ],
   projectTabs: [
     {
       key: 'dependencies',

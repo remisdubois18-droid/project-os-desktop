@@ -15,6 +15,7 @@ const plus = (page: Page) => nav(page).locator('details.sidebar-more');
 
 const DIRECTES = ['Mon travail', 'Projets', 'Assistant IA', 'Registre des décisions', 'Réunions', 'Enregistrements', 'Modèles de documents', 'Méthodes', 'Sauvegarde et restauration'];
 const SOUS_PLUS = [
+  'Demandes',
   'Portefeuille',
   'Formats pris en charge',
   'Dossier des documents',
