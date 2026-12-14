@@ -1,19 +1,16 @@
 /** Projets : création rattachée à une version de méthode publiée (UC-04, UC-05). */
 import { PosError, type Issue } from '../../../core/contracts/errors';
-import type { FieldValues, MethodVersionRecord, ModuleColumnValues, Project, ProjectDetail, ProjectStatus, ProjectSummary } from '../../../core/contracts/entities';
+import type { FieldValues, ModuleColumnValues, Project, ProjectDetail, ProjectStatus, ProjectSummary } from '../../../core/contracts/entities';
 import type { FieldDef, MethodDefinition } from '../../../core/contracts/method';
-import type { PartialProjectDocument } from '../../../core/sync';
 import { diffRecords } from '../../../core/domain/diff';
 import { applyFormulas } from '../../../core/domain/expressions';
 import { applyFieldPatch, initialFieldValues, missingRequired } from '../../../core/domain/fields';
 import { stateCategory } from '../../../core/domain/method-model';
-import { readDeclared } from '../../../core/domain/method-reader';
 import { isBlankText } from '../../../core/domain/text';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { ServiceWriteAction } from '../types';
 import { notFound, requireRev } from './errors';
-import { emptyDefinition } from './methods';
 import { isProjectTrashed, projectWriteRefusal } from '../../../core/domain/project-trash';
 
 interface ProjectRow {
@@ -53,101 +50,6 @@ export function toProject(r: ProjectRow): Project {
     // Présent seulement quand il est posé (absent = pas supprimé) : ni les copies ni un projet entier comparé ne changent.
     ...(r.deleted_at ? { deletedAt: r.deleted_at } : {}),
   };
-}
-
-/**
- * Référence de méthode lue dans le `methodPart` d'une copie de projet (lot L5-3) : le document porte soit une
- * définition de méthode complète (embarquée, validée par le contrat), soit un pointeur `{ key, version? }` vers
- * le catalogue local — `method_versions` est de portée espace, détenue par tout poste.
- */
-function methodRefOfCopy(doc: PartialProjectDocument): { key: string; version: string | null; definition: MethodDefinition | null } {
-  // Lecteur (SM-13) : la définition embarquée est jugée telle qu'elle se déclare (format 1 ou 2). Une définition que ce poste ne
-  // sait pas lire (mal formée, ou d'un format inconnu) retombe, comme avant, sur le pointeur clé et version.
-  const embedded = readDeclared(doc.methodPart);
-  if (embedded.ok) return { key: embedded.definition.key, version: embedded.definition.version, definition: embedded.definition };
-  const part = doc.methodPart;
-  if (part !== null && typeof part === 'object') {
-    const key = (part as { key?: unknown }).key;
-    const version = (part as { version?: unknown }).version;
-    return { key: typeof key === 'string' ? key : '', version: typeof version === 'string' ? version : null, definition: null };
-  }
-  return { key: '', version: null, definition: null };
-}
-
-/**
- * Projet rendu d'une **copie partielle** (lot L5-3, REP-20261009-0930 point 1) : seuls les champs portés par le
- * document `project` du protocole 2 — identifiant, nom, référence de méthode quand `methodPart` en porte une.
- * Le reste est neutre : statut `active` (affichage ; toute écriture est refusée avant — la ligne réelle
- * n'existe pas), champs vides, pas de phase, d'auteurs ni d'horodatages. Jamais plus que la copie.
- */
-export function projectFromCopy(doc: PartialProjectDocument): Project {
-  const ref = methodRefOfCopy(doc);
-  return {
-    id: doc.projectId,
-    code: null,
-    name: doc.name,
-    description: '',
-    methodKey: ref.key,
-    methodVersion: ref.version ?? '',
-    status: 'active',
-    fields: {},
-    currentPhase: null,
-    createdAt: '',
-    createdBy: '',
-    updatedAt: '',
-    updatedBy: '',
-    rev: 1,
-    copy: true,
-  };
-}
-
-/**
- * Détail rendu d'une copie de projet (`projects.get`, lot L5-3) : le projet de la copie, la version de méthode
- * du catalogue local quand `methodPart` la désigne (référence, ou version embarquée) — sinon la définition
- * embarquée elle-même, sinon une définition vide — et aucune donnée de module (`moduleData` vide : les tables
- * des modules ne couvrent jamais une copie). La copie reste non résolvable quand le point n'a servi ni
- * référence ni définition connue : elle n'en rend pas moins le projet reçu.
- */
-export function projectDetailFromCopy(s: WorkspaceSession, doc: PartialProjectDocument): ProjectDetail {
-  const project = projectFromCopy(doc);
-  const embedded = methodRefOfCopy(doc).definition;
-  const version = project.methodVersion || (project.methodKey ? s.methods.latestPublished(project.methodKey) : null);
-  let method: MethodVersionRecord | null = null;
-  if (project.methodKey && version) {
-    try {
-      method = s.methods.get(project.methodKey, version);
-    } catch (e) {
-      if (!(PosError.is(e) && e.code === 'NOT_FOUND')) throw e;
-    }
-  }
-  if (!method) {
-    const def = embedded ?? emptyDefinition(project.methodKey || 'copie', project.methodVersion || '0.0.0', '');
-    method = {
-      key: def.key,
-      version: def.version,
-      name: def.name,
-      description: def.description,
-      status: 'published',
-      origin: 'imported',
-      createdAt: '',
-      publishedAt: null,
-      projectCount: 0,
-      deprecation: null,
-      definition: def,
-      checksum: '',
-    };
-  }
-  return { project: { ...project, methodKey: method.key, methodVersion: method.version }, method, moduleData: {} };
-}
-
-/**
- * Résumé d'une copie de projet pour `projects.list` (lot L5-3) : même projet que `projects.get`, nom de
- * méthode du catalogue local quand il est résolu ; `itemCount` = objets détenus en copie du projet — sans état
- * servi, ils comptent tous en `none` (comme les objets sans workflow).
- */
-export function projectSummaryFromCopy(s: WorkspaceSession, doc: PartialProjectDocument, itemCount: number): ProjectSummary {
-  const { project, method } = projectDetailFromCopy(s, doc);
-  return { ...project, methodName: method.name, counts: { total: itemCount, todo: 0, active: 0, done: 0, cancelled: 0, none: itemCount } };
 }
 
 function computedPatchIssues(defs: FieldDef[], patch: Record<string, unknown> | undefined): Issue[] {

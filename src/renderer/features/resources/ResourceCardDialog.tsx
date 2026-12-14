@@ -175,8 +175,6 @@ export function ResourceCardDialog({ personId, projectId, projectName, unit, cur
               <dd>{card.person.name}</dd>
               <dt>Autres écritures</dt>
               <dd>{card.person.aliases.length ? card.person.aliases.join(', ') : 'aucune'}</dd>
-              <dt>Compte lié</dt>
-              <dd>{card.person.accountId ? 'liée à un compte de l’équipe' : 'aucun compte lié'}</dd>
             </dl>
 
             <h3>Taux</h3>

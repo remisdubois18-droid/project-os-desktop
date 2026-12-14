@@ -58,7 +58,7 @@ describe('SM-13 (12) : un seul lecteur', () => {
     passe('src/backend/modules/core/methods.ts', /\bminimalForm\(/);
     passe('src/backend/modules/core/methods.ts', /\bstoredFormatRefusal\(/);
     passe('src/backend/modules/core/methods.ts', /formatVersion: METHOD_FORMAT_VERSION\b/);
-    passe('src/backend/modules/core/projects.ts', /\breadDeclared\(/);
+    // `core/projects.ts` : son appel lisait la méthode d'une copie partielle, retirée avec le mode équipe (D-313).
     passe('src/backend/modules/projectfile/verify.ts', /\bvalidateMethodDefinition\(/);
     passe('src/backend/modules/studio/packs.ts', /\bvalidateMethodDefinition\(/);
     passe('src/core/studio/pack.ts', /\bvalidateMethodDefinition\(/);

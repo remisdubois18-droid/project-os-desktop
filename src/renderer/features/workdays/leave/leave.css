@@ -1,8 +1,0 @@
-/* Demandes d'absence (BAO-27) — classes préfixées « workdays-leave- » ; le reste vient de workdays.css (non modifié). */
-.workdays-leave { display: grid; gap: 14px; max-width: 880px; margin-top: 28px; }
-.workdays-leave h2 { margin: 0; }
-.workdays-leave h3 { margin-top: 0; }
-.workdays-leave-form { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: end; }
-.workdays-leave-form label { display: grid; gap: 2px; font-size: 0.92em; }
-.workdays-leave-count { font-weight: 600; margin: 0 0 8px; }
-.workdays-leave h2:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }

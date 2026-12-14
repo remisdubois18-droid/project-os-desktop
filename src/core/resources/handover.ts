@@ -8,7 +8,7 @@
  * - l'élément est vivant (non supprimé) et ouvert : catégorie d'état « à faire », « en cours » ou sans workflow (`null`), comme le cockpit ;
  * - son type porte le trait `action` ;
  * - son champ « responsable » (`roles.assignee`) est **égal** au nom de la personne : égalité stricte, sans normalisation (règle de
- *   `designatedOn`, `core/access/designation.ts`) — « paul » ne désigne pas « Paul ».
+ *   `designatedOn`, `core/people/designation.ts`) — « paul » ne désigne pas « Paul ».
  *
  * Autres cas :
  * - la personne citée **seulement** dans un autre champ « personne » d'une action ouverte (`designatedOn`) : l'élément est listé « à revoir dans la
@@ -18,7 +18,7 @@
  *
  * Seul le champ « responsable » est réécrit (`handoverFields`) ; aucune autre valeur, aucun autre champ « personne ».
  */
-import { designatedOn, designationFieldsOf } from '../access/designation';
+import { designatedOn, designationFieldsOf } from '../people/designation';
 import type { Item, Project } from '../contracts/entities';
 import type { MethodDefinition, StateCategory } from '../contracts/method';
 import { personResolver, type PeopleDirectory } from '../people';

@@ -14,7 +14,6 @@
 import type { Item, Link, LinkEnd, Project } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import type { DependencyConflict, DependencyConflictKind, DependencyEdge, DependencyEnd } from '../contracts/api/portfolio';
-import { MASKED_PROJECT_LABEL } from '../access/masking';
 import { formatDateFr } from '../domain/dates';
 import { dependencyGap, isDefaultTiming, isMilestoneType, succSide, type TimedTask } from '../domain/link-timing';
 import { findState, findType, findWorkflow, roleDate } from '../domain/method-model';
@@ -52,6 +51,9 @@ export function dependencyEnd(item: Item, def: MethodDefinition, project: Projec
   };
 }
 
+/** Nom de projet neutre d'une extrémité de remplacement (son projet n'est pas dans cet espace). */
+const REPLACEMENT_PROJECT_LABEL = 'projet non accessible';
+
 /**
  * Extrémité de remplacement (lot L5-4, arbitrage REP-20261009-1030 §1-3) : la charge D8 servie par le lien
  * (`link_ends`, lue en base — ligne présente et objet absent d'`items`, même condition que `isReplacementEnd`,
@@ -70,7 +72,7 @@ export function replacementEnd(end: LinkEnd): DependencyEnd {
     start: null,
     due: null,
     projectId: end.projectId,
-    projectName: MASKED_PROJECT_LABEL,
+    projectName: REPLACEMENT_PROJECT_LABEL,
     projectStatus: 'active',
     nature: 'replacement',
   };

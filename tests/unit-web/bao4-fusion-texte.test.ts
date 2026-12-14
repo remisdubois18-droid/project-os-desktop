@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { mergeConfirmText, mergedToast } from '../../src/renderer/features/people/people-messages';
 
 const TIMES =
-  'Les temps passés saisis pour « Claire » suivront « Paul », sauf dans les projets clôturés ou archivés et, en équipe, si « Paul » est la personne de votre propre compte : ils y resteront comptés sans nom, comme ceux d’une personne retirée de la liste. Défaire la fusion ne les rend pas.';
+  'Les temps passés saisis pour « Claire » suivront « Paul », sauf dans les projets clôturés ou archivés : ils y resteront comptés sans nom, comme ceux d’une personne retirée de la liste. Défaire la fusion ne les rend pas.';
 
 describe('BAO-4 D4 : phrase de la fenêtre de fusion', () => {
   it('personne absorbée inscrite : la phrase est dite, en fin de texte, après les phrases d’avant', () => {

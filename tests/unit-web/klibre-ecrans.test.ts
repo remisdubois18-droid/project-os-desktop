@@ -10,7 +10,6 @@ import type { BoardState } from '../../src/core/contracts/api/boards';
 import type { Item } from '../../src/core/contracts/entities';
 import type { MethodDefinition, ViewDef, WorkflowDef } from '../../src/core/contracts/method';
 import { PROVISIONAL_COLUMN_ID, cutColumnName } from '../../src/core/domain/board';
-import { CAPABILITY_PRECISIONS as ACCESS_CATALOG } from '../../src/core/access/catalog';
 import { ToastProvider } from '../../src/renderer/components/toast';
 import { FUNCTION_TOPICS } from '../../src/renderer/features/help/functions-help';
 import { KanbanAddColumn } from '../../src/renderer/features/projects/views/KanbanAddColumn';
@@ -302,17 +301,6 @@ describe('textes : aucun mot interne, aucune promesse devenue fausse', () => {
   it('les phrases de refus du glisser, du mode fixe, de Masquer et de Regrouper n’existent plus', () => {
     for (const gone of ['NO_STEPS_MESSAGE', 'notAllowedTitle', 'notAllowedLines', 'addedInFirstColumn', 'DEROGATE_BUTTON', 'derogationHint']) expect(CARD_TEXTS, gone).not.toHaveProperty(gone);
     for (const gone of ['modeFixedLine', 'MODE_FIXED_WHY', 'LIMITED_FIXED', 'COLUMN_HIDE', 'COLUMN_SHOW', 'COLUMN_MERGE', 'COLUMNS_RESET', 'resetAsk', 'hideAsk', 'hiddenLine', 'mergeAsk', 'shownName', 'startColumnCannotHide']) expect(COLUMN_TEXTS, gone).not.toHaveProperty(gone);
-  });
-  it('libellés de droits de l’écran des rôles : plus de « tableau libre » ni de « colonnes de la méthode » ; les deux droits d’affichage disent qu’ils sont sans effet', () => {
-    const label = (key: string) => (ACCESS_CATALOG as Record<string, { label: string }>)[key]!.label;
-    expect(label('board.placeCard')).toBe('Ranger une carte dans une colonne du tableau');
-    expect(label('board.createColumn')).toBe('Ajouter une colonne au tableau');
-    expect(label('board.createColumns')).toBe('Ajouter plusieurs colonnes au tableau');
-    expect(label('board.updateColumn')).toBe('Renommer ou déplacer une colonne du tableau');
-    expect(label('board.removeColumn')).toBe('Retirer une colonne du tableau');
-    expect(label('board.setDisplay')).toBe('Réglage d’affichage ancien (sans effet)');
-    expect(label('board.resetDisplay')).toBe('Réglage d’affichage ancien (sans effet)');
-    for (const [key, entry] of Object.entries(ACCESS_CATALOG)) if (key.startsWith('board.')) expect(entry.label, key).not.toMatch(/tableau libre|colonnes? de la méthode/i);
   });
   it('aide du sujet « Kanban » : colonnes à soi, outil facultatif, l’étape se change en ouvrant la carte', () => {
     const kanban = FUNCTION_TOPICS.find((t) => t.id === 'kanban')!;

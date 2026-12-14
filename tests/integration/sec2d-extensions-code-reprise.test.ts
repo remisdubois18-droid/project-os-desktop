@@ -20,7 +20,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { declareQualificationHost, isQualificationHost } from '../../src/backend/modules/extensions/code-rule';
 import { registerExtensionHost, unregisterExtensionHost } from '../../src/backend/modules/extensions/host-port';
 import { runScheduledTick } from '../../src/backend/modules/extensions/scheduler';
-import type { AccessScope } from '../../src/core/contracts/api/access';
+import type { ExtensionScope } from '../../src/core/contracts/api/extensions';
 import { CODE_REFUSAL_NO_HOST, CODE_REFUSAL_UNREADABLE_STATUS } from '../../src/core/extensions';
 import { MECHANISM, platformStatus } from '../../src/main/extension-host/probe';
 import { buildCodeExtension, buildExtension, publisherKey } from '../fixtures/extensions/builder';
@@ -64,7 +64,7 @@ const buttonOf = (html: string, label: RegExp) => new RegExp(`<button[^>]*>${lab
 
 /* ------------------------------------------------------------------ Mise en place */
 
-const WS: AccessScope = { kind: 'workspace' };
+const WS: ExtensionScope = { kind: 'workspace' };
 const READ = { permission: 'data.read', scope: WS };
 const SCHED = { permission: 'schedule', scope: WS, schedule: { everyMinutes: 60 } };
 const PANEL = { permission: 'ui.panel', scope: WS };

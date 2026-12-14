@@ -27,7 +27,7 @@
  *   circuit retiré n'a plus de ligne. Un circuit dont l'ouverture n'est pas lue ne fait aucune ligne (rien n'est deviné).
  * Sur un poste seul, aucun relecteur n'a de compte et tous les gestes sont ceux du poste : aucune ligne, par construction.
  */
-import { designatedOn, designationFieldsOf } from '../access/designation';
+import { designatedOn, designationFieldsOf } from '../people/designation';
 import type { FieldValues, HistoryEvent } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { VISA_VERDICTS, type VisaVerdict } from '../doc-reviews';

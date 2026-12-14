@@ -13,7 +13,6 @@ import { readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import { MICROPHONE_TEST_MAX_MS } from '../../src/core/contracts/api/recordings';
 import { testEnv, type TestEnv } from '../helpers/backend';
 

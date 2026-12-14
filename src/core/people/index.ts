@@ -270,9 +270,6 @@ export function planMerge(dir: PeopleDirectory, keepRaw: string, absorbRaw: stri
   if (keepBearer && absorb && keepBearer.id === absorb.id) return { ok: false, message: `« ${keepName} » est déjà une autre écriture de « ${absorb.name} ».` };
   if (keepBearer) return { ok: false, message: `« ${keepName} » est une autre écriture de « ${keepBearer.name} » : pour fusionner avec cette personne, gardez le nom « ${keepBearer.name} ».` };
   if (absorbBearer) return { ok: false, message: `« ${absorbName} » est déjà une autre écriture de « ${absorbBearer.name} » : défaites d’abord cette fusion dans la liste des personnes.` };
-  if (absorb?.accountId) {
-    return { ok: false, message: `« ${absorb.name} » est liée à un compte de l’équipe : le nom du compte fait foi, gardez ce nom et fusionnez l’autre écriture avec lui.` };
-  }
   if (absorb && absorb.aliases.length > 0) {
     return {
       ok: false,
@@ -287,38 +284,6 @@ export function planMerge(dir: PeopleDirectory, keepRaw: string, absorbRaw: stri
     alias: absorbName,
     removePersonId: absorb?.id ?? null,
   };
-}
-
-/** Ce que la fusion fait de la personne gardée, **après** elle (`keptAfterMerge`). */
-export interface KeptAfterMerge {
-  /** Compte réellement lié à la personne gardée après la fusion ; `null` : aucun. */
-  link: string | null;
-  /** Vrai si, en équipe, c'est le compte donné : la personne gardée est, ou deviendrait, celle de ce compte. */
-  own: boolean;
-}
-
-/**
- * EQUIPE-DROITS 5b (D-274, Q-5a-1, par analogie avec la réponse 10 « Pas soi-même ») — **seule règle** de « la personne gardée est, ou
- * deviendrait, celle de ce compte », lue par le serveur (`people.merge`, refus et lien de la personne créée) et par la fenêtre de fusion
- * (`MergeDialog`). Lien réel, jamais un compte du même nom lié à une autre personne : celui de la personne inscrite ; pour une personne
- * créée par la fusion, le compte actif de son nom s'il est seul de ce nom et lié à aucune personne (le nom du compte fait foi). `accounts` :
- * comptes actifs de l'équipe, `null` hors équipe (`own` toujours faux : rien ne change sur un poste seul).
- */
-export function keptAfterMerge(
-  dir: PeopleDirectory,
-  plan: Extract<MergePlan, { ok: true }>,
-  accounts: readonly { readonly id: string; readonly name: string }[] | null,
-  accountId: string | null,
-): KeptAfterMerge {
-  let link: string | null;
-  if (plan.create) {
-    const named = (accounts ?? []).filter((a) => sameName(a.name, plan.keep.name));
-    const only = named.length === 1 ? named[0]! : null;
-    link = only && !dir.people.some((p) => p.accountId === only.id) ? only.id : null;
-  } else {
-    link = dir.people.find((p) => p.id === plan.keep.id)?.accountId ?? null;
-  }
-  return { link, own: accounts !== null && accountId !== null && link !== null && link === accountId };
 }
 
 /** « une initiale à la place d'un prénom » ou « casse, accents, ponctuation ou espaces » : la raison dite à l'écran. */

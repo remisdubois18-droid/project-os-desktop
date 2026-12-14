@@ -11,13 +11,10 @@
  */
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { buildRules } from '../../src/core/access';
-import { API_MODULE_PARAMS } from '../../src/core/contracts/api';
 import type { TimesheetReviewSettings } from '../../src/core/contracts/api/timesheets';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
-const RULES = buildRules(API_MODULE_PARAMS);
 const NOV = { start: '2026-11-01', end: '2026-11-30' };
 let env: TestEnv | undefined;
 beforeEach(() => {
@@ -38,14 +35,7 @@ const refused = async (p: Promise<unknown>) => {
   throw new Error('Un refus était attendu.');
 };
 
-describe('BAO-4 R-c : catalogue et espace individuel', () => {
-  it('`reviewSettings` toujours permise avec contrôle de l’appelant ; quatre écritures du groupe « Budget et charge », portée : le projet ; préréglages', () => {
-    expect(RULES.get('timesheets.reviewSettings')).toMatchObject({ status: 'always', nature: 'read', group: 'finance', callerChecked: true });
-    for (const m of ['timesheets.setReviewSettings', 'timesheets.approve', 'timesheets.unapprove', 'timesheets.refuse']) {
-      expect(RULES.get(m), m).toMatchObject({ status: 'precise', nature: 'write', group: 'finance', target: { kind: 'project', param: 'projectId' } });
-    }
-  });
-
+describe('BAO-4 R-c : espace individuel', () => {
   it('m3 : seul (espace individuel), la personne du poste vise, refuse et retire sur ses propres temps', async () => {
     env = testEnv();
     const a = env.makeApp();

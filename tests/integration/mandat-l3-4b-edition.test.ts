@@ -27,7 +27,6 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { docxAdapter } from '../../src/backend/modules/documents/docx';
 import { pptxAdapter } from '../../src/backend/modules/documents/pptx';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import { REPORT_EDITIONS_MAX } from '../../src/core/contracts/api/reports';
 import { documentReviewSignal } from '../../src/core/documents/columns';
 import { withRecommendedDocuments } from '../../src/core/documents/recommended';

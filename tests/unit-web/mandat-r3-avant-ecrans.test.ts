@@ -38,10 +38,9 @@ vi.mock('../../src/renderer/api/hooks', () => ({
 
 const { ToastProvider } = await import('../../src/renderer/components/toast');
 const renderToStaticMarkup = (el: ReactElement) => renderBare(h(ToastProvider, null, el));
-const { BeforeSession, BeforeSessionView, BEFORE_SESSION_TEXTS, TestTone, accessLinkProblem, copiedSentence, playTestTone } = await import('../../src/renderer/features/meetings/BeforeSession');
+const { BeforeSessionView, BEFORE_SESSION_TEXTS, TestTone, accessLinkProblem, copiedSentence, playTestTone } = await import('../../src/renderer/features/meetings/BeforeSession');
 const { MeetingPreparationChecksView } = await import('../../src/renderer/features/recordings/MeetingPreparationChecks');
 const { micTestUnavailableReason } = await import('../../src/renderer/features/recordings/TranscriptionPanel');
-const { meetingPreparationPanels } = await import('../../src/renderer/features/registry');
 const { PrivateNoteField, PRIVATE_NOTES_TEXTS } = await import('../../src/renderer/features/meetings/PrivateNotes');
 const { SessionConsole } = await import('../../src/renderer/features/meetings/SessionConsole');
 const { TranscriptionPanel } = await import('../../src/renderer/features/recordings/TranscriptionPanel');
@@ -146,24 +145,6 @@ describe('r3-avant — bloc « Avant la séance » (RD-1b)', () => {
     expect(strip(view({}, { canTestMic: false }))).toContain('Votre compte ne peut pas utiliser le micro pour cette réunion.');
   });
 
-  it('le bloc se lit sans écrire : ses lectures, réellement lancées, n’appellent que des méthodes de lecture', async () => {
-    // Ordre des lectures : mode du compte rendu (bloc), puis l'encart du module « recordings » (état, moteur, droits).
-    queue.results = [source('notes'), ready, engineReady, { prepare: true, micTest: true }];
-    queue.run = [];
-    const html = renderToStaticMarkup(h(BeforeSession, { detail: detail(), ctx: { project: { id: 'p1', status: 'active' } } as never }));
-    expect(html).toContain('data-before-session');
-    // L'encart vient du registre (`meetingPreparationPanels`), pas d'un import du module « recordings ».
-    expect(meetingPreparationPanels().map((p) => p.key)).toEqual(['recordings-preparation']);
-    expect(html).toContain('data-recordings-preparation="m1"');
-    expect(html).toMatch(/<button[^>]*>Tester le micro<\/button>/);
-    expect(queue.run.length).toBe(4);
-    await Promise.all(queue.run);
-    const { CAPABILITY_PRECISIONS } = await import('../../src/core/access/catalog');
-    const catalog = CAPABILITY_PRECISIONS as unknown as Record<string, { nature: string } | undefined>;
-    const methods = calls.map((c) => c.method);
-    expect(methods.length).toBeGreaterThan(0);
-    for (const m of methods) expect(catalog[m]?.nature ?? 'lecture inconnue', m).toBe('read');
-  });
 
   it('réunion en lecture seule : « Modifier la modalité et le lien » absent', () => {
     expect(view()).toContain('Modifier la modalité et le lien');

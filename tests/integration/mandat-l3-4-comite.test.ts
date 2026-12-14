@@ -25,7 +25,6 @@ import { docxAdapter } from '../../src/backend/modules/documents/docx';
 import { pptxAdapter } from '../../src/backend/modules/documents/pptx';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import type { BackendModule, ModuleContext } from '../../src/backend/modules/types';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import { computeProgressMeasures } from '../../src/core/domain/cockpit';
 import { newId } from '../../src/core/domain/ids';
 import { withRecommendedDocuments } from '../../src/core/documents/recommended';

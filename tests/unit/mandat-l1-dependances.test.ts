@@ -12,10 +12,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { DependencyOverview } from '../../src/core/contracts/api/portfolio';
 import type { Item, Link, Project } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
-import { MASKED_ITEM_LABEL, MASKED_PROJECT_LABEL, maskDependencyOverview } from '../../src/core/access/masking';
 import { criticalPath } from '../../src/core/domain/critical-path';
 import { dependencyGap, isMilestoneType } from '../../src/core/domain/link-timing';
 import { createWorkCalendar, type WorkCalendar } from '../../src/core/domain/workdays';
@@ -251,36 +249,6 @@ describe('informations manquantes : jamais de faux conflit', () => {
     expect(kinds([a, b], [dep('b', 'a')], plain)).toEqual([['upstream_after_start']]);
     const ends = portfolio([a, b], [dep('b', 'a')], plain)[0]!;
     expect(dependencyConflicts(ends.downstream, ends.upstream, TODAY).map((c) => c.kind)).toEqual(['upstream_after_start']);
-  });
-});
-
-describe('informations partiellement accessibles', () => {
-  const a = tache('a', '2026-12-07', '2026-12-08');
-  const b = tache('b', '2026-12-08', '2026-12-09');
-  const overview = (edges = portfolio([a, b], [dep('b', 'a')])): DependencyOverview => ({ today: TODAY, projectId: 'p', edges, conflictCount: 1, rules: [] });
-
-  it('amont masqué (même projet) : conflit signalé, sans titre, référence, date ni projet de l’amont', () => {
-    const masked = maskDependencyOverview(overview(), (e) => e.itemId !== 'a');
-    const edge = masked.edges[0]!;
-    expect(edge.conflicts.map((c) => c.kind)).toEqual(['upstream_after_start']);
-    expect(edge.conflicts[0]!.message).toBe(`Conflit de dépendance avec un ${MASKED_ITEM_LABEL}.`);
-    expect(edge.upstream).toMatchObject({ title: MASKED_ITEM_LABEL, projectName: MASKED_PROJECT_LABEL, start: null, due: null });
-    const text = JSON.stringify(edge);
-    expect(text).not.toContain('Tâche a');
-    expect(text).not.toContain('R-a');
-    expect(text).not.toContain('2026-12-07');
-    expect(text).not.toContain('08/12/2026');
-    expect(masked.conflictCount).toBe(1);
-  });
-
-  it('amont d’un autre projet non lu (extrémité réduite) : ni date ni nom de projet ; aucune date comparée sur des dates non lues', () => {
-    const aq = tache('a', '2026-12-07', '2026-12-08', { projectId: 'q' });
-    const reduced = maskDependencyOverview(overview(portfolio([aq, b], [dep('b', 'a')])), (e) => e.itemId !== 'a');
-    const edge = reduced.edges[0]!;
-    expect(edge.upstream).toMatchObject({ projectName: MASKED_PROJECT_LABEL, start: null, due: null, nature: 'replacement' });
-    expect(JSON.stringify(edge.upstream)).not.toMatch(/2026-12-0[78]|Bêta/);
-    expect(JSON.stringify(edge.conflicts)).not.toMatch(/2026|Bêta/);
-    expect(edge.conflicts).toEqual([]);
   });
 });
 

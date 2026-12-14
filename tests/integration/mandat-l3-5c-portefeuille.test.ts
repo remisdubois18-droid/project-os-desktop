@@ -15,7 +15,6 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import type { PortfolioOverview } from '../../src/core/contracts/api/portfolio';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { withRecommendedDocuments } from '../../src/core/documents/recommended';

@@ -140,7 +140,6 @@ import { ONE_TOO_LARGE_NOTE, oneBeyondReader } from './one';
 import type { z } from 'zod';
 import { DOCUMENT_RECORD_LIMITS, documentsParams } from '../../../core/contracts/api/documents';
 import type { FileRef } from '../../../core/contracts/capture';
-import { CONTENT_MAX_BYTES } from '../../../core/sync/protocol';
 import { documentsFolderOf } from '../../workspace/integrity';
 import { isProgramFile, PROGRAM_IMPORT_REFUSAL } from '../../../core/documents/program-files';
 import { keptBindings } from '../../../core/documents/auto-bindings';
@@ -3836,9 +3835,7 @@ export class DocumentService {
 
   /**
    * Versions décidées → forme de l'opération « enregistrer » : aucun chemin, aucun octet (le contenu est désigné par
-   * `fileRefs`, au premier niveau, déposé au magasin des contenus par la synchronisation). Au-delà de 128 Mio (D-SD-5),
-   * la version part sans contenu (`withoutContent`) : la ligne arrive, le fichier reste sur son poste. Texte de
-   * recherche > 1 Mio : `null`, recalculé par le récepteur.
+   * `fileRefs`, au premier niveau). Texte de recherche > 1 Mio : `null`, recalculé par le récepteur.
    */
   private recordedVersions(plans: readonly VersionPlan[]): { versions: RecordedVersion[]; fileRefs: FileRef[] } {
     const fileRefs: FileRef[] = [];
@@ -3856,7 +3853,6 @@ export class DocumentService {
         stateAtCreation: v.state,
         note: v.note,
       };
-      if (v.stored.size > CONTENT_MAX_BYTES) return { ...common, withoutContent: { size: v.stored.size, sha256: v.stored.sha256, reason: 'too-large' } };
       fileRefs.push({ sha256: v.stored.sha256, size: v.stored.size, fileName: v.fileName });
       return { ...common, contentIndex: fileRefs.length - 1 };
     });
@@ -3891,9 +3887,7 @@ export class DocumentService {
 
   /**
    * Version de modèle décidée → forme de l'opération « enregistrer » : aucun chemin, aucun octet (le contenu est désigné par
-   * `fileRefs`, déposé au magasin des contenus d'espace du point par la synchronisation). Au-delà de 128 Mio (D-SD-5), la
-   * version part sans contenu (`withoutContent`) : la ligne arrive, le fichier reste sur son poste. Les textes sont bornés
-   * comme le contrat (le même texte est écrit ici et chez les autres).
+   * `fileRefs`). Les textes sont bornés comme le contrat.
    */
   private recordedTemplateVersion(versionId: string, number: number, stored: Awaited<ReturnType<DocumentService['storeTemplateFile']>>, bindings: Binding[], note: string | null): { version: RecordedTemplateVersion; fileRefs: FileRef[] } {
     const clamp = (t: string) => (t.length > 2000 ? t.slice(0, 2000) : t);
@@ -3912,7 +3906,6 @@ export class DocumentService {
       bindings,
       note,
     };
-    if (stored.size > CONTENT_MAX_BYTES) return { version: { ...common, withoutContent: { size: stored.size, sha256: stored.sha, reason: 'too-large' } } as RecordedTemplateVersion, fileRefs: [] };
     return { version: { ...common, contentIndex: 0 } as RecordedTemplateVersion, fileRefs: [{ sha256: stored.sha, size: stored.size, fileName: stored.fileName }] };
   }
 
@@ -3935,11 +3928,10 @@ export class DocumentService {
 
   /** Fichier d'une version de modèle reçue : taille et empreinte du contenu désigné, ou de la mention « sans contenu » ; chemin dérivé, jamais reçu. */
   private recordedTemplateFile(templateId: string, v: RecordedTemplateVersion, fileRefs: readonly FileRef[]): { relativePath: string; size: number; sha256: string } {
-    const ref = v.contentIndex !== undefined ? fileRefs[v.contentIndex] : undefined;
-    if (ref && ref.fileName !== v.fileName) throw new PosError('VALIDATION', 'Le contenu désigné ne correspond pas au fichier de la version du modèle.', { versionId: v.versionId });
-    const file = ref ? { size: ref.size, sha256: ref.sha256 } : v.withoutContent ? { size: v.withoutContent.size, sha256: v.withoutContent.sha256 } : null;
-    if (!file) throw new PosError('VALIDATION', 'Version de modèle sans contenu ni mention « sans contenu ».', { versionId: v.versionId });
-    return { relativePath: `files/documents/modeles/${templateId}/v${v.number}-${v.fileName}`, ...file };
+    const ref = fileRefs[v.contentIndex];
+    if (!ref) throw new PosError('VALIDATION', 'Version de modèle sans contenu.', { versionId: v.versionId });
+    if (ref.fileName !== v.fileName) throw new PosError('VALIDATION', 'Le contenu désigné ne correspond pas au fichier de la version du modèle.', { versionId: v.versionId });
+    return { relativePath: `files/documents/modeles/${templateId}/v${v.number}-${v.fileName}`, size: ref.size, sha256: ref.sha256 };
   }
 
   private insertRecordedTemplateVersion(templateId: string, v: RecordedTemplateVersion, file: { relativePath: string; size: number; sha256: string }): void {
@@ -4947,10 +4939,6 @@ export class DocumentService {
       const path = this.abs(r.relative_path);
       // Contrôle avant ouverture, aperçu ou export (`versionFile`) : octets relus, jamais une empreinte mémorisée.
       const check = this.checkFile(path, r, false);
-      // Version de plus de 128 Mio (D-SD-5) : la ligne est arrivée, jamais le fichier — il est resté sur le poste de son auteur.
-      if (check === 'missing' && Number(r.size) > CONTENT_MAX_BYTES) {
-        throw new PosError('NOT_FOUND', `Le fichier de la version ${r.version} (${Math.ceil(Number(r.size) / 1024 / 1024)} Mio) est trop volumineux pour être transmis entre les postes : il est resté sur le poste de ${r.created_by}.`, { path });
-      }
       if (check === 'missing' || check === 'unreadable') throw new PosError('NOT_FOUND', `Le fichier de la version ${r.version} est ${check === 'missing' ? 'introuvable' : 'illisible'} ${whereMissing(this.s.db)}.`, { path });
       if (check !== 'same') throw new PosError('WORKSPACE_INVALID', `Le fichier de la version ${r.version} a été altéré sur le disque : il ne correspond plus à son empreinte.`, { path });
       return { path, readOnly: true };
@@ -5298,10 +5286,10 @@ export class DocumentService {
       if (v.fileName !== `v${v.number}-${working}`) throw new PosError('VALIDATION', 'Nom de fichier de version invalide : il ne correspond pas à la copie de travail du document.', { versionId: v.versionId });
       const id = this.s.newEntityId();
       if (id !== v.versionId) throw new PosError('CONFLICT', 'Rejeu divergent : la version créée n’a pas l’identifiant de l’original. Rien n’a été appliqué.', { versionId: v.versionId });
-      const ref = v.contentIndex !== undefined ? fileRefs[v.contentIndex] : undefined;
-      if (ref && ref.fileName !== v.fileName) throw new PosError('VALIDATION', 'Le contenu désigné ne correspond pas au fichier de la version.', { versionId: v.versionId });
-      const stored = ref ? { size: ref.size, sha256: ref.sha256 } : v.withoutContent ? { size: v.withoutContent.size, sha256: v.withoutContent.sha256 } : null;
-      if (!stored) throw new PosError('VALIDATION', 'Version sans contenu ni mention « sans contenu ».', { versionId: v.versionId });
+      const ref = fileRefs[v.contentIndex];
+      if (!ref) throw new PosError('VALIDATION', 'Version sans contenu.', { versionId: v.versionId });
+      if (ref.fileName !== v.fileName) throw new PosError('VALIDATION', 'Le contenu désigné ne correspond pas au fichier de la version.', { versionId: v.versionId });
+      const stored = { size: ref.size, sha256: ref.sha256 };
       const tv = v.templateVersionId ? this.s.db.get<{ template_id: string }>('SELECT template_id FROM document_template_versions WHERE id = ?', v.templateVersionId) : undefined;
       const rowsBefore = this.versionRows(item.id);
       this.insertVersion({

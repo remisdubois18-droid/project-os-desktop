@@ -12,7 +12,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { slideNotes } from '../../src/backend/modules/documents/pptx';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import { methodePV } from '../fixtures/bao14/methode';
 import { STORED_PNG_PASTED } from '../fixtures/tableau-blanc/images-rangees';
 import { testEnv, type TestEnv } from '../helpers/backend';

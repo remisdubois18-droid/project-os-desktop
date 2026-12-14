@@ -13,7 +13,6 @@
 import { join } from 'node:path';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import type { WorkloadScenarioRequest, WorkloadScenarioResult } from '../../src/core/contracts/api/portfolio';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { SHIFT_MAX } from '../../src/core/domain/successor-shift';
@@ -146,8 +145,4 @@ describe('mandat-l4-4b — charge après glissement sur le serveur, en lecture s
   }, 60_000);
 });
 
-const WS = { kind: 'workspace' } as const;
-const group = (g: string): AccessPermission => ({ grant: { kind: 'group', group: g, nature: 'read' }, scope: WS });
-const readProject = (projectId: string): AccessPermission => ({ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'project', projectId } });
-const object = (objectId: string): AccessPermission => ({ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'object', objectId } });
 

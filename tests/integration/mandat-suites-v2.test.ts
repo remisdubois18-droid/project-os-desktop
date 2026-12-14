@@ -14,7 +14,6 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { reconciliationOf, type OpportunityData } from '../../src/core/analyses/opportunity';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { withRecommendedFinance } from '../../src/core/finance';
 import { formatAmount } from '../../src/core/finance/format';
@@ -22,7 +21,6 @@ import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { fakePrinter, type FakePrinter } from '../helpers/print';
 
-const WS = { kind: 'workspace' } as const;
 let env: TestEnv | undefined;
 afterEach(() => {
   vi.useRealTimers();
@@ -31,8 +29,6 @@ afterEach(() => {
   env = undefined;
 });
 
-const group = (g: string): AccessPermission => ({ grant: { kind: 'group', group: g, nature: 'read' }, scope: WS });
-const object = (objectId: string): AccessPermission => ({ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'object', objectId } });
 
 /* ------------------------------------------------------------------ Charge du projet : marque par élément */
 

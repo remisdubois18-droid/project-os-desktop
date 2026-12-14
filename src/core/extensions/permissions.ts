@@ -1,7 +1,7 @@
 /**
  * Catalogue des permissions des extensions qui exécutent du code (R-17, R-29 ; ADR-N3 de la fiche du chantier N).
  * Logique pure : identifiants stables, capacités du courtier rattachées à chaque permission. La portée d'un accord suit le
- * modèle unique du produit (`AccessScope`, `scopeCovers`, `scopeText` de `src/core/access`, chantier K ; CH-35).
+ * modèle du produit (`ExtensionScope` du contrat, `scopeCovers`, `scopeText` de `src/core/extensions/scope.ts`).
  *
  * Lot X2 : lecture de données (`data.read`). Lot X3, partie 1 (mission 2) : propositions de création (`data.write`,
  * D2-8), lecture d'un fichier choisi dans le dialogue du système (`files.choose`), hôtes réseau déclarés et accordés

@@ -1,21 +1,11 @@
 /** B4 étape 2 : droit, cible d'accès, capture et paramètres de `documents.reuseSources`. */
 import { describe, expect, it } from 'vitest';
 import { API_MODULE_PARAMS } from '../../src/core/contracts/api';
-import { buildRules } from '../../src/core/access';
 import { documentsModule } from '../../src/backend/modules/documents';
 
-const RULES = buildRules(API_MODULE_PARAMS);
 const schema = (m: string) => API_MODULE_PARAMS.documents![m] as import('zod').ZodType;
 
 describe('documents.reuseSources', () => {
-  it('lecture précise, cible = le projet où l’on génère (comme la seconde règle de `documents.reusePlan`)', () => {
-    const r = RULES.get('documents.reuseSources');
-    expect(r).toBeDefined();
-    expect(r).toMatchObject({ nature: 'read', status: 'precise' });
-    const plan = RULES.get('documents.reusePlan')!;
-    expect(plan.target).toMatchObject({ kind: 'firstOf' });
-    expect(r!.target).toEqual({ kind: 'project', param: 'projectId' });
-  });
   it('déclarée non captée', () => {
     expect(documentsModule.replication?.uncapturedMethods).toContain('documents.reuseSources');
   });

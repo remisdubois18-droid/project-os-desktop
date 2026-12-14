@@ -5,12 +5,6 @@
  *
  * RES-PERS2 : la même fenêtre porte le refus mémorisé — « Ce sont deux personnes différentes » — pour une paire proposée : il n'écrit ni
  * alias ni personne (jamais une fusion), et la proposition ne revient plus pour ces deux noms. « Ne rien fusionner » n'écrit toujours rien.
- *
- * EQUIPE-DROITS 5b (D-274, Q-5a-1) : seule fenêtre qui appelle `people.merge` (ouverte depuis les propositions de la liste, la fusion libre
- * et les propositions au-dessus de la charge). En équipe, si l'une des deux écritures est la personne du compte courant, ou le deviendrait,
- * « Fusionner » est désactivé et la phrase du refus du serveur est dite (l'autre sens est déjà refusé par le serveur : une personne liée ne
- * s'absorbe pas, le nom d'un compte non plus) ; « Ce sont deux personnes différentes » et « Ne rien fusionner » restent. La règle n'est pas
- * recopiée : `keptAfterMerge` (noyau), la même que celle du serveur, qui décide.
  */
 import { useId, useState } from 'react';
 import { call, toApiError, type ApiError } from '../../api/client';
@@ -117,7 +111,7 @@ export function MergeDialog({
  * Droit du compte courant sur une écriture de la liste (lu au serveur, `permissionFor` : aucun rôle n'est codé à l'écran) ; `undefined` tant
  * qu'il n'est pas lu. Lecture en échec : refus non certain, le serveur décide à l'appel.
  */
-export type PeopleWrite = 'people.add' | 'people.rename' | 'people.setAccount' | 'people.remove' | 'people.merge' | 'people.unmerge' | 'people.markDistinct' | 'people.unmarkDistinct';
+export type PeopleWrite = 'people.add' | 'people.rename' | 'people.remove' | 'people.merge' | 'people.unmerge' | 'people.markDistinct' | 'people.unmarkDistinct';
 export function usePeopleRight(method: PeopleWrite): boolean | undefined {
   const q = useQuery(
     () => permissionFor(method),

@@ -7,7 +7,6 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { configureTechLog } from '../../src/backend/app/tech-log';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import { API_PARAM_SCHEMAS } from '../../src/core/contracts/api';
-import { CAPABILITY_PRECISIONS } from '../../src/core/access/catalog';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 /** Mêmes valeurs que l'essai d'injection de `tests/unit/sm05-journal-technique.test.ts` (réutilisable par les lots suivants). */
@@ -86,9 +85,8 @@ describe('SM-05 — export du journal par « techlog.export »', () => {
     expect(await app.call('techlog.export', { path: dest, overwrite: true })).toMatchObject({ replaced: true });
   });
 
-  it('inventaires : la méthode a son schéma, son gestionnaire et sa ligne au catalogue des droits', () => {
+  it('inventaires : la méthode a son schéma, et son gestionnaire', () => {
     expect(API_PARAM_SCHEMAS['techlog.export']).toBeDefined();
     expect(BACKEND_MODULES.some((m) => m.id === 'techlog')).toBe(true);
-    expect(CAPABILITY_PRECISIONS['techlog.export']).toBeDefined();
   });
 });
