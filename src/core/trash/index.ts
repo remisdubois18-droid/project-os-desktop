@@ -1,0 +1,99 @@
+/**
+ * Corbeille commune (audit du 2026-12-11, DATA-03 et DATA-05 ; D-326) : forme d'une ligne de la corbeille, partagée par le contrat
+ * `trash.*`, les modules qui gardent des objets supprimés (crochet `trash` de `src/backend/modules/types.ts`) et l'écran
+ * « Éléments supprimés ».
+ *
+ * Un objet supprimé reste en corbeille, restaurable, jusqu'à ce que le chef de projet le **supprime définitivement** (une ligne) ou
+ * **vide la corbeille** (tout le projet). Une suppression définitive efface l'objet, tout ce qui lui appartient (contenu, pièces,
+ * commentaires, listes, temps…), et remplace dans le journal le contenu des événements qui le concernent par un jeton : le journal
+ * garde son ordre et ses lignes (seq, date, auteur, nature de l'action), plus le texte effacé.
+ */
+
+/** Genre d'objet de la corbeille : élément d'un projet (`item`), point d'avancement (`report`), sondage (`survey`). */
+export type TrashKind = 'item' | 'report' | 'survey';
+
+export const TRASH_KINDS: readonly TrashKind[] = ['item', 'report', 'survey'];
+
+export interface TrashEntry {
+  kind: TrashKind;
+  id: string;
+  projectId: string;
+  /** Référence affichée (`A-12`), ou `null` pour un objet sans référence (point, sondage). */
+  ref: string | null;
+  title: string;
+  /** Libellé du genre ou du type (« Action », « Point d’avancement », « Sondage »). */
+  typeLabel: string;
+  deletedAt: string;
+  deletedBy: string;
+}
+
+export interface TrashTarget {
+  kind: TrashKind;
+  id: string;
+}
+
+/** Compte rendu d'une suppression définitive : ce qui a été effacé, sans aucun contenu. */
+export interface TrashPurgeResult {
+  /** Identifiant de la suppression (`trash_purges.id`), cité par les événements effacés. */
+  purgeId: string;
+  /** Objets de la corbeille effacés (genre et nombre). */
+  purged: { kind: TrashKind; count: number }[];
+  /** Événements du journal dont le contenu a été remplacé par le jeton. */
+  events: number;
+  /** Fichiers retirés du disque. */
+  files: number;
+  /** Fichiers qui n'ont pas pu être retirés (verrouillés par une autre application) : chemins relatifs à l'espace. */
+  filesLeft: string[];
+}
+
+/** Jeton posé dans `events.data` d'un événement effacé ; `changes` devient `[]`. */
+export interface PurgedEventData {
+  purged: string;
+}
+
+export const PURGED_EVENT_LABEL = 'Contenu effacé définitivement';
+
+export function isPurgedEventData(data: unknown): data is PurgedEventData {
+  return typeof data === 'object' && data !== null && typeof (data as Record<string, unknown>)['purged'] === 'string' && Object.keys(data).length === 1;
+}
+
+/**
+ * Retire d'une valeur JSON gardée (instantané, cliché, annexe) toute entrée de liste qui désigne un objet effacé : un objet d'une liste
+ * dont une propriété directe vaut l'un des identifiants donnés. Parcours en profondeur. Rend la valeur nettoyée et le nombre d'entrées
+ * retirées.
+ */
+export function scrubPurged(value: unknown, ids: ReadonlySet<string>): { value: unknown; removed: number } {
+  let removed = 0;
+  const cites = (o: object) => Object.values(o).some((v) => typeof v === 'string' && ids.has(v));
+  const walk = (v: unknown): unknown => {
+    if (Array.isArray(v)) {
+      const kept = v.filter((e) => {
+        const drop = typeof e === 'object' && e !== null && !Array.isArray(e) && cites(e);
+        if (drop) removed++;
+        return !drop;
+      });
+      return kept.map(walk);
+    }
+    if (typeof v === 'object' && v !== null) {
+      const out: Record<string, unknown> = {};
+      for (const [k, x] of Object.entries(v)) out[k] = walk(x);
+      return out;
+    }
+    return v;
+  };
+  const out = walk(value);
+  return { value: out, removed };
+}
+
+/** `scrubPurged` sur un texte JSON gardé : texte nettoyé, ou `null` s'il n'y avait rien à retirer (ou si le texte est illisible). */
+export function scrubPurgedJson(text: string | null, ids: ReadonlySet<string>): string | null {
+  if (text === null || ids.size === 0) return null;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  const r = scrubPurged(parsed, ids);
+  return r.removed === 0 ? null : JSON.stringify(r.value);
+}

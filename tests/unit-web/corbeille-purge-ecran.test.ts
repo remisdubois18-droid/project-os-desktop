@@ -1,0 +1,97 @@
+/**
+ * Corbeille commune et suppression définitive (D-326) : regroupement des points et sondages avec les éléments, boutons
+ * « Supprimer définitivement » et « Vider la corbeille » (rendu statique), phrases de confirmation et ligne du journal effacée.
+ */
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import type { Item, Project } from '../../src/core/contracts/entities';
+import { isPurgedEventData, PURGED_EVENT_LABEL, scrubPurged, scrubPurgedJson, type TrashEntry } from '../../src/core/trash';
+import { moduleSummary } from '../../src/renderer/features/projects/history-text';
+import { TrashTable } from '../../src/renderer/features/trash/TrashPanel';
+import { emptyConfirmMessage, groupTrash, purgeConfirmMessage } from '../../src/renderer/features/trash/trash-model';
+
+const project = (over: Partial<Project> & { id: string; name: string }): Project =>
+  ({ code: null, description: '', methodKey: 'builtin.simple', methodVersion: '1.7.0', status: 'active', fields: {}, currentPhase: null, createdAt: '', createdBy: 'Alex', updatedAt: '', updatedBy: 'Alex', rev: 1, ...over }) as Project;
+const item = (ref: string, deletedAt: string | null): Item =>
+  ({ id: `id-${ref}`, projectId: 'p1', typeKey: 'action', ref, title: `Titre ${ref}`, state: 'a_faire', fields: {}, phase: null, origin: { kind: 'manual' }, createdAt: '', createdBy: 'Alex', updatedAt: '', updatedBy: 'Alex', rev: 1, deletedAt }) as Item;
+const entry = (kind: TrashEntry['kind'], id: string, deletedAt: string): TrashEntry => ({ kind, id, projectId: 'p1', ref: null, title: `Objet ${id}`, typeLabel: kind === 'report' ? 'Point d’avancement' : 'Sondage', deletedAt, deletedBy: 'Camille' });
+
+describe('regroupement', () => {
+  it('un projet sans élément supprimé mais avec un point en corbeille est montré ; les lignes d’éléments de trash.list sont ignorées', () => {
+    const p1 = project({ id: 'p1', name: 'Alpha' });
+    const groups = groupTrash([{ project: p1, items: [item('A-1', null)], others: [entry('item', 'x', '2026-12-01'), entry('report', 'r1', '2026-12-01'), entry('survey', 's1', '2026-12-02')] }]);
+    expect(groups).toHaveLength(1);
+    expect(groups[0]!.items).toEqual([]);
+    expect(groups[0]!.others!.map((o) => o.id)).toEqual(['s1', 'r1']);
+  });
+});
+
+describe('rendu statique avec suppression définitive', () => {
+  const p1 = project({ id: 'p1', name: 'Alpha' });
+  const p2 = project({ id: 'p2', name: 'Beta', status: 'closed' });
+  const groups = [
+    { project: p1, items: [item('A-3', '2026-12-05T10:00:00.000Z')], others: [entry('report', 'r1', '2026-12-04T10:00:00.000Z')] },
+    { project: p2, items: [{ ...item('A-1', '2026-12-04T10:00:00.000Z'), projectId: 'p2' }] },
+  ];
+  const html = renderToStaticMarkup(
+    createElement(TrashTable, {
+      groups,
+      scope: 'all',
+      typeLabel: () => 'Action',
+      canRestore: true,
+      busyId: null,
+      onRestore: () => undefined,
+      onRestoreOther: () => undefined,
+      onPurge: () => undefined,
+      onEmpty: () => undefined,
+    }),
+  );
+
+  it('chaque ligne a son bouton nommé, chaque projet son « Vider la corbeille »', () => {
+    expect(html).toContain('aria-label="Supprimer définitivement A-3 Titre A-3"');
+    expect(html).toContain('aria-label="Supprimer définitivement Objet r1"');
+    expect(html).toContain('aria-label="Restaurer Objet r1"');
+    expect(html).toContain('Point d’avancement');
+    expect(html).toContain('aria-label="Vider la corbeille du projet Alpha"');
+  });
+
+  it('projet clôturé : suppression définitive et vidage désactivés', () => {
+    expect(html).toMatch(/aria-label="Supprimer définitivement A-1 Titre A-1"[^>]*disabled/);
+    expect(html).toMatch(/disabled=""[^>]*aria-label="Vider la corbeille du projet Beta"|aria-label="Vider la corbeille du projet Beta"[^>]*disabled/);
+  });
+
+  it('sans droit de supprimer définitivement : boutons désactivés', () => {
+    const h = renderToStaticMarkup(createElement(TrashTable, { groups: [groups[0]!], scope: 'project', typeLabel: () => 'Action', canRestore: true, canPurge: false, busyId: null, onRestore: () => undefined, onPurge: () => undefined }));
+    expect(h).toMatch(/aria-label="Supprimer définitivement A-3 Titre A-3"[^>]*disabled/);
+  });
+});
+
+describe('phrases', () => {
+  it('la confirmation dit ce qui part, que le geste ne se défait pas, et le sort des sauvegardes', () => {
+    const m = purgeConfirmMessage('A-1 Relancer');
+    expect(m).toContain('« A-1 Relancer » sera effacé définitivement');
+    expect(m).toContain('retiré du journal');
+    expect(m).toContain('ne se défait pas');
+    expect(m).toContain('sauvegardes déjà faites');
+    expect(emptyConfirmMessage(1, 'Alpha')).toMatch(/^1 objet de la corbeille du projet « Alpha » sera effacé définitivement/);
+    expect(emptyConfirmMessage(3, 'Alpha')).toMatch(/^3 objets .* seront effacés définitivement/);
+  });
+
+  it('un événement effacé se lit « Contenu effacé définitivement »', () => {
+    const ev = { data: { purged: 'x' } } as never;
+    expect(isPurgedEventData({ purged: 'x' })).toBe(true);
+    expect(isPurgedEventData({ purged: 'x', title: 'y' })).toBe(false);
+    expect(moduleSummary(ev)).toBe(PURGED_EVENT_LABEL);
+  });
+});
+
+describe('nettoyage des instantanés', () => {
+  it('retire toute entrée de liste qui cite un identifiant effacé, en profondeur ; rien à retirer : null', () => {
+    const ids = new Set(['a']);
+    const v = { items: [{ id: 'a', title: 'Secret' }, { id: 'b' }], frozen: { pieces: [{ documentId: 'a' }, { documentId: 'c' }] } };
+    expect(scrubPurged(v, ids)).toEqual({ value: { items: [{ id: 'b' }], frozen: { pieces: [{ documentId: 'c' }] } }, removed: 2 });
+    expect(scrubPurgedJson(JSON.stringify({ items: [{ id: 'b' }] }), ids)).toBeNull();
+    expect(scrubPurgedJson('pas du JSON', ids)).toBeNull();
+  });
+});
