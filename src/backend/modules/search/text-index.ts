@@ -17,6 +17,9 @@
  *   la recherche suivante relit les seules sources marquées. Une écriture faite par une autre connexion (`PRAGMA data_version`)
  *   fait tout relire.
  *
+ * Pièces jointes des cartes et des réunions : nom du fichier et texte lu en tâche de fond (`attachment-text.ts`) ; tant que le texte
+ * n'est pas lu, la pièce n'est trouvée que par son nom.
+ *
  * L'index ne décide de rien : il rend des **candidats** (un sur-ensemble des lignes trouvées) ; le service relit chaque candidat
  * et applique la règle de mots de toujours (`matchText`), les états (corbeille, archives) et le filtre. Un mot de deux lettres ne
  * passe pas par l'index (un trigramme en exige trois) : il est vérifié sur les candidats des autres mots ; une requête faite
@@ -30,9 +33,10 @@ import { renderPlain } from '../../../core/domain/rich-text';
 import { searchFold } from '../../../core/domain/search-text';
 import { meetingTypeOf, resolveMeetingsConfig } from '../../../core/meetings/config';
 import type { Db } from '../../db/sqlite';
+import type { AttachmentRef, AttachmentTexts } from './attachment-text';
 
 /** Familles de sources de l'index (une version de document est une source à part entière). */
-export type IndexKind = 'project' | 'item' | 'comment' | 'case' | 'version';
+export type IndexKind = 'project' | 'item' | 'comment' | 'case' | 'version' | 'cardfile' | 'meetingfile';
 
 /** Candidats d'une requête : par projet, identifiants des sources par famille. */
 export type Candidates = Map<string, Map<IndexKind, string[]>>;
@@ -70,6 +74,8 @@ const TRIGGERS: readonly TriggerSpec[] = [
   { table: 'checklist_items', marks: [mark('case', 'R.id')] },
   { table: 'checklist_lists', marks: ["INSERT OR IGNORE INTO search_dirty (kind, source_id) SELECT 'case', id FROM main.checklist_items WHERE list_id = R.id;"] },
   { table: 'document_versions', marks: [mark('version', 'R.id')] },
+  { table: 'card_files', marks: [mark('cardfile', 'R.id')] },
+  { table: 'meeting_attachments', marks: [mark('meetingfile', 'R.id')] },
   // Méthode installée ou changée après ses projets (reçue d'un poste plus récent) : rôles et libellés lus d'après elle.
   { table: 'method_versions', marks: ["INSERT OR IGNORE INTO search_dirty (kind, source_id) SELECT 'item', i.id FROM main.items i JOIN main.projects p ON p.id = i.project_id WHERE p.method_key = R.method_key AND p.method_version = R.version;"] },
 ];
@@ -81,6 +87,8 @@ const FULL: readonly { kind: IndexKind; sql: string; table: string }[] = [
   { kind: 'comment', table: 'card_comments', sql: "INSERT OR IGNORE INTO search_dirty (kind, source_id) SELECT 'comment', id FROM main.card_comments" },
   { kind: 'case', table: 'checklist_items', sql: "INSERT OR IGNORE INTO search_dirty (kind, source_id) SELECT 'case', id FROM main.checklist_items" },
   { kind: 'version', table: 'document_versions', sql: "INSERT OR IGNORE INTO search_dirty (kind, source_id) SELECT 'version', id FROM main.document_versions" },
+  { kind: 'cardfile', table: 'card_files', sql: "INSERT OR IGNORE INTO search_dirty (kind, source_id) SELECT 'cardfile', id FROM main.card_files" },
+  { kind: 'meetingfile', table: 'meeting_attachments', sql: "INSERT OR IGNORE INTO search_dirty (kind, source_id) SELECT 'meetingfile', id FROM main.meeting_attachments" },
 ];
 
 /** Texte d'un champ de rôle : une chaîne, ou une liste de chaînes jointes (même lecture que le service). */
@@ -100,10 +108,16 @@ export class SearchTextIndex {
   private readonly definitions = new Map<string, MethodDefinition | null>();
   private tables = new Set<string>();
 
+  /** Empreintes des pièces jointes lues depuis la dernière mise à jour : leurs pièces sont à relire. */
+  private readonly filesRead = new Set<string>();
+
   constructor(
     private readonly db: Db,
     private readonly definition: (key: string, version: string) => MethodDefinition,
-  ) {}
+    private readonly files: AttachmentTexts,
+  ) {
+    files.onRead = (sha256) => this.filesRead.add(sha256);
+  }
 
   private broken(): boolean {
     return this.state === 'broken';
@@ -204,6 +218,16 @@ export class SearchTextIndex {
       });
     }
     this.dataVersion = version;
+    if (this.filesRead.size > 0) {
+      const read = [...this.filesRead];
+      this.filesRead.clear();
+      this.tempWrite(() => {
+        for (const sha of read) {
+          if (this.hasTable('card_files')) this.db.run("INSERT OR IGNORE INTO temp.search_dirty (kind, source_id) SELECT 'cardfile', id FROM main.card_files WHERE sha256 = ?", sha);
+          if (this.hasTable('meeting_attachments')) this.db.run("INSERT OR IGNORE INTO temp.search_dirty (kind, source_id) SELECT 'meetingfile', id FROM main.meeting_attachments WHERE sha256 = ?", sha);
+        }
+      });
+    }
     this.definitions.clear();
     for (;;) {
       const batch = this.db.all<{ kind: IndexKind; source_id: string }>('SELECT kind, source_id FROM temp.search_dirty LIMIT ?', BATCH);
@@ -304,6 +328,15 @@ export class SearchTextIndex {
         );
         return c ? { projectId: c.project_id, text: [c.text, c.list_title ?? ''].join('\n') } : null;
       }
+      case 'cardfile':
+      case 'meetingfile': {
+        const f = this.fileRow(kind, id);
+        if (!f) return null;
+        const text = this.files.text(f.ref.sha256);
+        // Pas encore lue : trouvée par son nom, lecture demandée ; l'index la relira une fois le texte lu.
+        if (text === null) this.files.request(f.ref);
+        return { projectId: f.projectId, text: [f.ref.fileName, text ?? ''].join('\n') };
+      }
       case 'version': {
         const v = this.db.get<{ project_id: string; content_text: string; title: string | null }>(
           'SELECT v.project_id AS project_id, v.content_text AS content_text, i.title AS title FROM main.document_versions v LEFT JOIN main.items i ON i.id = v.document_id WHERE v.id = ?',
@@ -313,6 +346,20 @@ export class SearchTextIndex {
         return v && v.content_text !== '' ? { projectId: v.project_id, text: [v.content_text, v.title ?? ''].join('\n') } : null;
       }
     }
+  }
+
+  private fileRow(kind: 'cardfile' | 'meetingfile', id: string): { projectId: string; ref: AttachmentRef } | null {
+    const r = kind === 'cardfile'
+      ? this.db.get<{ project_id: string; item_id: string; file_name: string; relative_path: string; sha256: string }>(
+        'SELECT project_id, item_id, file_name, relative_path, sha256 FROM main.card_files WHERE id = ?',
+        id,
+      )
+      : this.db.get<{ project_id: string; item_id: string; file_name: string; relative_path: string; sha256: string }>(
+        'SELECT i.project_id AS project_id, a.meeting_id AS item_id, a.file_name AS file_name, a.relative_path AS relative_path, a.sha256 AS sha256 ' +
+          'FROM main.meeting_attachments a JOIN main.items i ON i.id = a.meeting_id WHERE a.id = ?',
+        id,
+      );
+    return r ? { projectId: r.project_id, ref: { kind, id, itemId: r.item_id, fileName: r.file_name, relativePath: r.relative_path, sha256: r.sha256 } } : null;
   }
 
   private methodOf(key: string, version: string): MethodDefinition | null {

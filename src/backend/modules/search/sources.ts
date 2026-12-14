@@ -37,6 +37,9 @@ export const SEARCH_SOURCES: readonly SearchSource[] = [
   { table: 'document_details', owner: 'documents', columns: ['document_id', 'project_id', 'archived_at'] },
   { table: 'doc_review_circuits', owner: 'docreviews', columns: ['id', 'project_id', 'document_id', 'version_id', 'state'] },
   { table: 'doc_review_reviewers', owner: 'docreviews', columns: ['circuit_id', 'project_id', 'verdict'] },
+  // Audit FUN-09 (D-322) : pièces jointes des cartes et des réunions (nom, chemin dérivé vérifié, empreinte pour la lecture du texte).
+  { table: 'card_files', owner: 'cardfiles', columns: ['id', 'item_id', 'project_id', 'file_name', 'relative_path', 'sha256', 'added_at'] },
+  { table: 'meeting_attachments', owner: 'meetings', columns: ['id', 'meeting_id', 'file_name', 'relative_path', 'sha256', 'added_at'] },
 ];
 
 /** Lignes lues par page : la lecture cède la main entre deux pages. */
@@ -99,6 +102,16 @@ export const SQL = {
   reviewVerdicts:
     'SELECT r.circuit_id AS circuit_id, r.verdict AS verdict FROM doc_review_reviewers r ' +
     'JOIN doc_review_circuits c ON c.id = r.circuit_id AND c.project_id = r.project_id WHERE r.project_id = ?',
+  /** Pièces jointes des cartes d'un projet (D-322), avec leur carte (jointure sur le même projet : une ligne forgée est ignorée). */
+  cardFilesPage:
+    'SELECT f.id AS id, f.item_id AS item_id, f.file_name AS file_name, f.relative_path AS relative_path, f.sha256 AS sha256, f.added_at AS added_at, ' +
+    'i.type_key AS type_key, i.ref AS ref, i.title AS title, i.deleted_at AS item_deleted_at ' +
+    'FROM card_files f JOIN items i ON i.id = f.item_id AND i.project_id = f.project_id WHERE f.project_id = ? AND f.id > ? ORDER BY f.id LIMIT ?',
+  /** Pièces jointes des réunions d'un projet (D-322) : projet lu sur la réunion (la colonne de la pièce est venue plus tard). */
+  meetingFilesPage:
+    'SELECT a.id AS id, a.meeting_id AS item_id, a.file_name AS file_name, a.relative_path AS relative_path, a.sha256 AS sha256, a.added_at AS added_at, ' +
+    'i.type_key AS type_key, i.ref AS ref, i.title AS title, i.deleted_at AS item_deleted_at ' +
+    'FROM meeting_attachments a JOIN items i ON i.id = a.meeting_id WHERE i.project_id = ? AND a.id > ? ORDER BY a.id LIMIT ?',
 } as const;
 
 /**
@@ -109,5 +122,7 @@ export const SQL_CANDIDATES = {
   itemsPage: 'SELECT id, type_key, ref, title, fields, updated_at, deleted_at FROM items WHERE project_id = ? AND id > ? AND id IN (SELECT value FROM json_each(?)) ORDER BY id LIMIT ?',
   commentsPage: SQL.commentsPage.replace('AND c.id > ? ORDER BY', 'AND c.id > ? AND c.id IN (SELECT value FROM json_each(?)) ORDER BY'),
   casesPage: SQL.casesPage.replace('AND c.id > ? ORDER BY', 'AND c.id > ? AND c.id IN (SELECT value FROM json_each(?)) ORDER BY'),
+  cardFilesPage: SQL.cardFilesPage.replace('AND f.id > ? ORDER BY', 'AND f.id > ? AND f.id IN (SELECT value FROM json_each(?)) ORDER BY'),
+  meetingFilesPage: SQL.meetingFilesPage.replace('AND a.id > ? ORDER BY', 'AND a.id > ? AND a.id IN (SELECT value FROM json_each(?)) ORDER BY'),
   documentVersionsPage: SQL.documentVersionsPage.replace('ORDER BY v.document_id', 'AND v.id IN (SELECT value FROM json_each(?5)) ORDER BY v.document_id'),
 } as const;
