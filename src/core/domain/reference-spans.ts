@@ -8,12 +8,14 @@
  * depuis la référence : aucune période (`absent`). Élément sans date à la référence : `null`.
  *
  * Parent (élément qui a des sous-éléments parmi `current`) : comme sa barre actuelle (`wbs-rollup.ts`), sa période à la référence va du début le plus
- * tôt à la fin la plus tardive de ses sous-éléments à la référence ; sans aucun sous-élément daté à la référence, ses propres dates.
+ * tôt à la fin la plus tardive de ses sous-éléments à la référence (annulés aujourd'hui exclus, arbre d'aujourd'hui) ; sans aucun sous-élément daté à la
+ * référence, ses propres dates.
  */
 import type { BaselineComparison, Item } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { snapshotItems } from './baselines';
 import { isIsoDate } from './dates';
+import { stateCategory } from './method-model';
 
 export type ReferenceSpan = { start: string; end: string } | null | 'absent';
 
@@ -39,7 +41,9 @@ export function referenceSpans(def: MethodDefinition, cmp: Pick<BaselineComparis
   }
   const ids = new Set(out.keys());
   const children = new Map<string, string[]>();
-  for (const i of current) if (ids.has(i.id) && i.parentId && i.parentId !== i.id && ids.has(i.parentId)) children.set(i.parentId, [...(children.get(i.parentId) ?? []), i.id]);
+  // Comme la barre actuelle (`wbs-rollup.ts`) : un sous-élément annulé ne compte pas dans la barre de son parent.
+  const cancelled = (i: Item): boolean => stateCategory(def, i.typeKey, i.state) === 'cancelled';
+  for (const i of current) if (ids.has(i.id) && !cancelled(i) && i.parentId && i.parentId !== i.id && ids.has(i.parentId)) children.set(i.parentId, [...(children.get(i.parentId) ?? []), i.id]);
   const done = new Map<string, ReferenceSpan>();
   const rolled = (id: string, path: Set<string>): ReferenceSpan => {
     if (done.has(id)) return done.get(id)!;

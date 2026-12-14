@@ -149,6 +149,12 @@ const ordered = (t: RescheduleTask): TimedTask | null => {
   return { start: t.milestone ? end : start, end, milestone: t.milestone };
 };
 
+/** Début le plus tôt, fin la plus tardive ; `null` sans période. */
+const rollup = (spans: readonly TimedTask[]): TimedTask | null =>
+  spans.length === 0
+    ? null
+    : { start: spans.reduce((m, x) => (x.start < m ? x.start : m), spans[0]!.start), end: spans.reduce((m, x) => (x.end > m ? x.end : m), spans[0]!.end), milestone: false };
+
 const fixedReason = (t: RescheduleTask): FixedReason | null =>
   t.hasChildren ? 'parent' : t.locked ? 'locked' : t.category === 'done' ? 'done' : t.category === 'active' ? 'started' : null;
 
@@ -158,16 +164,7 @@ export function reschedule(a: RescheduleInput): ReschedulePlan {
   const byId = new Map<string, RescheduleTask>();
   const order: string[] = [];
   const dates = new Map<string, TimedTask>();
-  for (const t of a.tasks) {
-    if (byId.has(t.id)) continue;
-    byId.set(t.id, t);
-    // Annulée : hors du calcul, comme pour le chemin critique (et comme une tâche inactive de Microsoft Project) ; ses liens sont ignorés.
-    const d = t.category === 'cancelled' ? null : ordered(t);
-    if (d) {
-      dates.set(t.id, d);
-      order.push(t.id);
-    }
-  }
+  for (const t of a.tasks) if (!byId.has(t.id)) byId.set(t.id, t);
   const calOf = (id: string): WorkCalendar => byId.get(id)?.calendar ?? team;
 
   // Arbre (D-329 (2)) : parent connu du calcul, sans boucle (une chaîne qui reboucle est coupée).
@@ -184,12 +181,29 @@ export function reschedule(a: RescheduleInput): ReschedulePlan {
     }
     return out;
   };
-  const ancestors = new Map<string, string[]>(order.map((id) => [id, ancestorsOf(id)]));
-  /** Sous-tâches calculées (directes) de chaque tâche. */
+  const ancestors = new Map<string, string[]>([...byId.keys()].map((id) => [id, ancestorsOf(id)]));
+  // Annulée : hors du calcul, comme pour le chemin critique (et comme une tâche inactive de Microsoft Project) ; ses liens sont ignorés. Une tâche
+  // récapitulative sans dates propres entre au calcul par le cumul de ses sous-tâches datées (à toute profondeur, annulées exclues ; relecture D-329).
+  const own = new Map<string, TimedTask>();
+  for (const [id, t] of byId) {
+    const d = t.category === 'cancelled' ? null : ordered(t);
+    if (d) own.set(id, d);
+  }
+  const datedBelow = new Map<string, TimedTask[]>();
+  for (const [id, d] of own) for (const anc of ancestors.get(id)!) datedBelow.set(anc, [...(datedBelow.get(anc) ?? []), d]);
+  for (const [id, t] of byId) {
+    if (t.category === 'cancelled') continue;
+    const d = own.get(id) ?? rollup(datedBelow.get(id) ?? []);
+    if (d) {
+      dates.set(id, d);
+      order.push(id);
+    }
+  }
+  /** Sous-tâches calculées de chaque tâche : rattachées au plus proche ancêtre calculé (un parent annulé est sauté). */
   const kids = new Map<string, string[]>();
   for (const id of order) {
-    const p = parentOf(id);
-    if (p !== null && dates.has(p)) kids.set(p, [...(kids.get(p) ?? []), id]);
+    const p = ancestors.get(id)!.find((x) => dates.has(x));
+    if (p !== undefined) kids.set(p, [...(kids.get(p) ?? []), id]);
   }
   const related = (a: string, b: string): boolean => (ancestors.get(a) ?? []).includes(b) || (ancestors.get(b) ?? []).includes(a);
 
@@ -261,11 +275,11 @@ export function reschedule(a: RescheduleInput): ReschedulePlan {
     if (children.length > 0) {
       // Tâche récapitulative calculée (D-329 (2)) : sa barre va du début le plus tôt à la fin la plus tardive de ses sous-tâches, jamais écrite. Un lien
       // « fin → fin » ou « début → fin » posé sur elle, qui ne contraint pas ses sous-tâches, est dit s'il n'est pas tenu.
-      const spans = children.map((k) => dates.get(k)!);
-      const roll: TimedTask = { start: spans.reduce((m, x) => (x.start < m ? x.start : m), spans[0]!.start), end: spans.reduce((m, x) => (x.end > m ? x.end : m), spans[0]!.end), milestone: false };
+      const roll = rollup(children.map((k) => dates.get(k)!))!;
       dates.set(id, roll);
       let worst = 0;
-      for (const e of incoming.get(id) ?? []) {
+      // Seuls « fin → fin » et « début → fin » : les autres liens sont portés par les sous-tâches (dites elles-mêmes si elles ne bougent pas).
+      for (const e of (incoming.get(id) ?? []).filter((x) => x.type === 'ff' || x.type === 'sf')) {
         const g = linkGap(linkCalendar(e, calOf(e.pred), cal), e.type, e.lag, dates.get(e.pred)!, roll);
         if (g !== null && g < worst) worst = g;
       }

@@ -36,7 +36,11 @@ describe('withParentLinks', () => {
 
   it('lien entre un parent et sa sous-tâche : retiré ; lien d’un autre projet : gardé tel quel ; tâche non calculée : aucun lien hérité', () => {
     const out = withParentLinks(parents, [{ pred: 'P', succ: 'C1' }, { pred: 'X', succ: 'P', external: true }, { pred: 'A', succ: 'P' }], new Set(['A', 'P', 'C1', 'S']));
-    expect(out).toEqual([{ pred: 'X', succ: 'P', external: true }, { pred: 'A', succ: 'P' }, { pred: 'A', succ: 'C1' }]);
+    expect(out).toEqual([{ pred: 'X', succ: 'P', external: true }, { pred: 'A', succ: 'P' }, { pred: 'A', succ: 'C1', inherited: true }]);
+  });
+
+  it('lien posé sur un parent hors du calcul (annulé) : aucun lien hérité', () => {
+    expect(withParentLinks(parents, [{ pred: 'A', succ: 'P' }], new Set(['A', 'C1', 'C2', 'S']))).toEqual([{ pred: 'A', succ: 'P' }]);
   });
 });
 
@@ -64,16 +68,30 @@ describe('chemin critique avec une tâche récapitulative', () => {
     expect(r.lateLinks).toEqual([]);
   });
 
-  it('une sous-tâche qui commence avant la fin du prédécesseur de son parent est en retard sur ce lien', () => {
+  it('une sous-tâche qui commence avant la fin du prédécesseur de son parent : seul le lien écrit est listé en retard', () => {
     const tasks = [
       { id: 'A', start: '2027-01-04', end: '2027-01-06' },
       { id: 'P', start: '2027-01-06', end: '2027-01-08' },
       { id: 'C1', start: '2027-01-06', end: '2027-01-08' },
     ];
     const r = criticalPath({ calendar: week, tasks, links: withParentLinks(parents, [{ pred: 'A', succ: 'P' }]) });
-    expect(r.lateLinks).toEqual([
-      { pred: 'A', succ: 'P', days: 1 },
-      { pred: 'A', succ: 'C1', days: 1 },
+    expect(r.lateLinks).toEqual([{ pred: 'A', succ: 'P', days: 1 }]);
+    expect(r.tasks.find((t) => t.id === 'C1')!.critical).toBe(true);
+  });
+
+  it('un lien écrit vers une sous-tâche et un lien hérité de son parent valent tous les deux', () => {
+    // A 4-8 ; A → C1 « début → début » (tenu) et A → P « fin → début » (hérité : C1 doit commencer après le 8). C1 6-7 : en retard sur le lien de P.
+    const tasks = [
+      { id: 'A', start: '2027-01-04', end: '2027-01-08' },
+      { id: 'P', start: '2027-01-11', end: '2027-01-12' },
+      { id: 'C1', start: '2027-01-06', end: '2027-01-07' },
+    ];
+    const links = withParentLinks(parents, [
+      { pred: 'A', succ: 'C1', type: 'ss' },
+      { pred: 'A', succ: 'P' },
     ]);
+    const r = criticalPath({ calendar: week, tasks, links });
+    // Marge libre de A : le plus petit écart de ses liens, dont le lien hérité A → C1 « fin → début » (C1 commence 3 jours trop tôt).
+    expect(r.tasks.find((t) => t.id === 'A')!.freeFloat).toBe(-3);
   });
 });

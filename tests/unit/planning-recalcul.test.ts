@@ -406,4 +406,49 @@ describe('D-329 : jalon relié au début, tâche récapitulative liée', () => {
     });
     expect(plan).toEqual({ status: 'cycle', ids: ['C', 'X'] });
   });
+
+  it('parent sans dates propres : il entre au calcul par ses sous-tâches, son lien les repousse (relecture D-329)', () => {
+    const plan = reschedule({
+      calendar: week,
+      tasks: [task('X', '2027-01-04', '2027-01-08'), task('P', null, null, { hasChildren: true }), task('A', '2027-01-04', '2027-01-05', { parentId: 'P' })],
+      links: [fs('X', 'P')],
+    });
+    expect(plan.status === 'ok' && plan.moves.map((m) => `${m.id} ${m.start} ${m.end}`)).toEqual(['A 2027-01-11 2027-01-12']);
+    expect(plan.status === 'ok' && plan.ignoredLinks).toBe(0);
+  });
+
+  it('parent intermédiaire sans dates : le grand-parent suit quand même ses sous-tâches, et son successeur avec', () => {
+    // G (4-5) ⊃ M (sans dates) ⊃ A (4-5) ; X 4-8 → G ; G → Y (6). A passe au 11-12 ; G va jusqu'au 12 ; Y passe au 13.
+    const plan = reschedule({
+      calendar: week,
+      tasks: [
+        task('X', '2027-01-04', '2027-01-08'),
+        task('G', '2027-01-04', '2027-01-05', { hasChildren: true }),
+        task('M', null, null, { hasChildren: true, parentId: 'G' }),
+        task('A', '2027-01-04', '2027-01-05', { parentId: 'M' }),
+        task('Y', '2027-01-06', '2027-01-06'),
+      ],
+      links: [fs('X', 'G'), fs('G', 'Y')],
+    });
+    expect(plan.status === 'ok' && plan.moves.map((m) => `${m.id} ${m.start}`)).toEqual(['A 2027-01-11', 'Y 2027-01-13']);
+    expect(plan.status === 'ok' && plan.fixed).toEqual([]);
+  });
+
+  it('sous-tâche terminée sous un parent lié : seule la sous-tâche est dite, pas le parent', () => {
+    const plan = reschedule({
+      calendar: week,
+      tasks: [task('X', '2027-01-04', '2027-01-08'), task('P', '2027-01-04', '2027-01-05', { hasChildren: true }), task('A', '2027-01-04', '2027-01-05', { parentId: 'P', category: 'done' })],
+      links: [fs('X', 'P')],
+    });
+    expect(plan.status === 'ok' && plan.fixed).toEqual([{ id: 'A', reason: 'done', days: 5 }]);
+  });
+
+  it('parent annulé : son lien ne vaut pour aucune sous-tâche', () => {
+    const plan = reschedule({
+      calendar: week,
+      tasks: [task('X', '2027-01-04', '2027-01-08'), task('P', '2027-01-04', '2027-01-05', { category: 'cancelled' }), task('A', '2027-01-04', '2027-01-05', { parentId: 'P' })],
+      links: [fs('X', 'P')],
+    });
+    expect(plan.status === 'ok' && plan.moves).toEqual([]);
+  });
 });
