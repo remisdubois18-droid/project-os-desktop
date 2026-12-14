@@ -111,6 +111,16 @@ describe('F1A — fabrication : contenu', () => {
     expect(rowsOf(f, 'finance_capacities') ?? null).toBeNull();
     expect(rowsOf(f, 'resources_capacities') ?? null).toBeNull();
   });
+  it('D-328 : un ancien événement de capacité par projet (identifiant « projet:nom ») reste au Journal du poste et ne part pas avec le fichier', async () => {
+    const w = await world();
+    const pid = w.seed.projectId;
+    w.app.requireSession().db.run(
+      "INSERT INTO events (id, at, actor_id, actor_name, project_id, entity_kind, entity_id, action, changes, data, correlation_id) VALUES (?, ?, NULL, 'Paul', ?, 'finance_capacity', ?, 'finance.capacity_set', '[]', NULL, NULL)",
+      '00000000-0000-4000-8000-0000000000c1', new Date().toISOString(), pid, `${pid}:Claire`,
+    );
+    const f = readFile((await build(w)).path);
+    expect((rowsOf(f, 'events') ?? []).filter((e) => e.entity_kind === 'finance_capacity')).toEqual([]);
+  });
   it('la méthode du projet est jointe, et un projet à méthode migrée emporte sa migration', async () => {
     const w = await world();
     const f = readFile((await build(w)).path);

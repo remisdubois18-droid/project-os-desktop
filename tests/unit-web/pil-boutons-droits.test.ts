@@ -19,7 +19,6 @@ let capturedReload: ((n: { entityKind: string; projectId?: string | null }[]) =>
 let rightsError: unknown = null;
 let workload: unknown = null;
 let shared: unknown = null;
-let portfolioRight: string | undefined;
 const handlers: Record<string, (p: unknown) => unknown> = {};
 
 vi.mock('../../src/renderer/api/hooks', () => ({
@@ -31,11 +30,10 @@ vi.mock('../../src/renderer/api/hooks', () => ({
       capturedReload = reloadOn ?? null;
       return { data: rights ? { can: rights } : undefined, error: rightsError, loading: rights === null && !rightsError, reload: () => undefined };
     }
-    if (src.includes('portfolio.setCapacity')) return { ...q(portfolioRight), error: rightsError };
     if (src.includes('portfolio.workload')) return q(shared);
     if (src.includes('finance.workload') && src.includes('configured')) return q([]); // rappel des capacités des projets
     if (src.includes('finance.workload')) return q(workload);
-    if (src.includes('portfolio.capacities')) return q([]);
+    if (src.includes('resources.capacities')) return q([]);
     if (src.includes('phases.overview')) return { data: overview, error: null, loading: false, reload: () => undefined };
     if (src.includes('closureOverview')) return { data: closure, error: null, loading: false, reload: () => undefined };
     if (src.includes('baselines.list')) return { data: [], error: null, loading: false, reload: () => undefined };
@@ -201,7 +199,7 @@ describe('PIL-B — lecture réelle des droits (`usePilotRights`)', () => {
 
   it('hors équipe : tout est permis', async () => {
     const can = await load({}, false);
-    expect(['phases.decide', 'projects.archive', 'finance.setCapacity'].every((m) => can(m))).toBe(true);
+    expect(['phases.decide', 'projects.archive', 'resources.setCapacity'].every((m) => can(m))).toBe(true);
   });
 
   it('droits relus au changement de compte, de droits, d’élément ou de réunion (B2, revu par PIL-V : voir tout le projet dépend des éléments)', () => {
@@ -252,10 +250,8 @@ describe('PIL-B — charge du projet et charge partagée', () => {
   });
 
   it('charge partagée (D-328) : la capacité de chaque personne se saisit ici aussi, pour tous les projets ; aucune note de droit', () => {
-    portfolioRight = 'yes';
     const html = render(createElement(WorkloadPanel, { includeClosed: false }));
     expect(html).toContain('Capacité de Lou (j par semaine, pour tous les projets)');
     expect(html).not.toContain('data-pilot-note');
-    portfolioRight = undefined;
   });
 });

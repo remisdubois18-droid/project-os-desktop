@@ -50,5 +50,8 @@ export const financeModule: BackendModule = {
   id: 'finance',
   validateMethodBlock: (block, definition) => validateFinanceBlock(block, definition),
   migrations: financeMigrations,
+  // D-328 : la capacité par projet est retirée (`finance.0003_drop_capacities`) ; ses événements d'avant restent au Journal (ajout seul), avec un
+  // identifiant « projet:nom » que le contrôle d'un fichier de projet refuse : ils sont de l'historique du poste, jamais emportés par le fichier.
+  replication: { stationEventKinds: ['finance_capacity'] },
   createHandlers: createFinanceHandlers,
 };

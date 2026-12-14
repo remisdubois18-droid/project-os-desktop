@@ -395,7 +395,7 @@ export class ResourcesService {
       if (kept !== null) sources.set(kept, [...(sources.get(kept) ?? []), r.person_id]);
     }
     for (const [kept, ids] of sources) if (ids.length === 1 && ids[0] !== kept) db.run('UPDATE resources_rates SET person_id = ? WHERE person_id = ?', kept, ids[0]!);
-    for (const c of db.all<CapacityRow>('SELECT * FROM resources_capacities')) {
+    for (const c of db.all<CapacityRow>('SELECT * FROM resources_capacities ORDER BY person_id, unit, period')) {
       if (listed.has(c.person_id)) continue;
       const kept = resolve(c.person_id);
       if (kept === null) continue;
