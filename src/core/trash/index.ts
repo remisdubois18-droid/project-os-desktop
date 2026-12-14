@@ -58,13 +58,19 @@ export function isPurgedEventData(data: unknown): data is PurgedEventData {
 }
 
 /**
- * Retire d'une valeur JSON gardée (instantané, cliché, annexe) toute entrée de liste qui désigne un objet effacé : un objet d'une liste
- * dont une propriété directe vaut l'un des identifiants donnés. Parcours en profondeur. Rend la valeur nettoyée et le nombre d'entrées
+ * Retire d'une valeur JSON gardée (instantané, cliché, annexe) toute entrée de liste qui **est** un objet effacé : son `id` vaut l'un
+ * des identifiants donnés ; une entrée sans `id` propre (pièce d'annexe, ligne de cliché) l'est si une propriété directe en `…Id`
+ * (`documentId`, `itemId`…) en vaut un. Une entrée qui a son propre `id` et ne fait que citer un objet effacé (`parentId`, `fromId`)
+ * reste : seul l'identifiant opaque demeure, sans contenu. Parcours en profondeur. Rend la valeur nettoyée et le nombre d'entrées
  * retirées.
  */
 export function scrubPurged(value: unknown, ids: ReadonlySet<string>): { value: unknown; removed: number } {
   let removed = 0;
-  const cites = (o: object) => Object.values(o).some((v) => typeof v === 'string' && ids.has(v));
+  const cites = (o: object) => {
+    const own = (o as Record<string, unknown>)['id'];
+    if (typeof own === 'string') return ids.has(own);
+    return Object.entries(o).some(([k, v]) => /Id$/.test(k) && typeof v === 'string' && ids.has(v));
+  };
   const walk = (v: unknown): unknown => {
     if (Array.isArray(v)) {
       const kept = v.filter((e) => {

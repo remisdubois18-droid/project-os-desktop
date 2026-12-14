@@ -72,7 +72,12 @@ export const recordingsModule: BackendModule = {
     const db = session.db;
     const recordings = db.all<{ id: string }>(`SELECT id FROM recordings WHERE meeting_id IN (${itemIds.map(() => '?').join(', ')})`, ...itemIds).map((r) => r.id);
     const transcripts = db.all<{ id: string }>(`SELECT id FROM recording_transcripts WHERE meeting_id IN (${itemIds.map(() => '?').join(', ')})`, ...itemIds).map((r) => r.id);
+    // Une capture interrompue ou en cours garde son audio dans `<fichier>.project-os-partial` (service.ts) : effacé aussi.
+    const partials = db
+      .all<{ file_path: string | null }>(`SELECT file_path FROM recording_captures WHERE meeting_id IN (${itemIds.map(() => '?').join(', ')})`, ...itemIds)
+      .flatMap((c) => (c.file_path ? [`${c.file_path}.project-os-partial`] : []));
     return owned(
+      { ids: [], files: partials, contents: [] },
       deleteRowsWhere(db, 'recording_excerpts', 'recording_id', recordings),
       deleteRowsWhere(db, 'recording_audio_purges', 'recording_id', recordings),
       deleteRowsWhere(db, 'recording_extractions', 'transcript_id', transcripts),

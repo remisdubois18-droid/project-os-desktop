@@ -16,8 +16,8 @@
  * - `secure_delete` est actif sur la base (`db/sqlite.ts`) : les pages libérées sont écrasées par des zéros.
  * - Les sauvegardes déjà faites ne sont pas réécrites : elles gardent leur copie jusqu'à leur remplacement (limite écrite, D-326).
  */
-import { existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, lstatSync, readdirSync, realpathSync, rmdirSync } from 'node:fs';
+import { join, sep } from 'node:path';
 import { PosError } from '../../../core/contracts/errors';
 import { newId } from '../../../core/domain/ids';
 import { TRASH_KINDS, type PurgedEventData, type TrashEntry, type TrashKind, type TrashPurgeResult, type TrashTarget } from '../../../core/trash';
@@ -26,6 +26,55 @@ import { removeQuietly } from '../../util/files';
 import { workspacePaths } from '../../workspace/layout';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, PurgeOwned, TrashSource } from '../types';
+
+export const TRASH_IN_BATCH_MESSAGE = 'Une opération en plusieurs étapes est en cours : la suppression définitive se fait en dehors, rien n’a été effacé.';
+
+/** Dossiers de fichiers rangés par objet : `files/<dossier>/<id de l'élément>/…` (cartes, réunions, documents, enregistrements). */
+const OBJECT_FILE_DIRS = new Set(['cards', 'meetings', 'documents', 'recordings']);
+
+/**
+ * Chemin relatif d'un fichier à effacer, ou `null` s'il ne doit pas être touché. Le chemin vient d'une ligne de la base, qui peut
+ * avoir été reçue d'un autre poste : il n'est retenu que s'il est **sous le dossier d'un élément effacé**
+ * (`files/<cards|meetings|documents|recordings>/<id effacé>/…`), sans segment vide, `.` ou `..` (séparateurs `/` et `\` admis,
+ * un enregistrement fait sous Windows s'écrit avec `\`).
+ */
+export function purgeableFile(rel: string, purgedItemIds: ReadonlySet<string>): string[] | null {
+  const parts = rel.split(/[\\/]/);
+  if (parts.length < 4 || parts.some((p) => p === '' || p === '.' || p === '..' || p.includes(':'))) return null;
+  if (parts[0] !== 'files' || !OBJECT_FILE_DIRS.has(parts[1]!) || !purgedItemIds.has(parts[2]!)) return null;
+  return parts;
+}
+
+/**
+ * Vrai si aucun maillon de `files/…/<fichier>` n'est un lien (lien symbolique, jonction Windows) et si le dossier parent réel reste
+ * sous le dossier `files/` réel de l'espace : un dossier remplacé par un lien ne fait jamais effacer un fichier hors de l'espace.
+ */
+function safeOnDisk(directory: string, parts: readonly string[]): boolean {
+  try {
+    let at = directory;
+    for (const p of parts) {
+      at = join(at, p);
+      if (!existsSync(at)) return false;
+      if (lstatSync(at).isSymbolicLink()) return false;
+    }
+    const root = realpathSync(join(directory, 'files'));
+    const parent = realpathSync(join(directory, ...parts.slice(0, -1)));
+    return parent === root || parent.startsWith(root + sep);
+  } catch {
+    return false;
+  }
+}
+
+/** Retire les dossiers **vides** laissés sous `files/<dossier>/<id effacé>/` (jamais un lien, jamais un dossier qui garde un fichier). */
+function removeEmptyDirs(abs: string): void {
+  try {
+    if (!existsSync(abs) || lstatSync(abs).isSymbolicLink() || !lstatSync(abs).isDirectory()) return;
+    for (const name of readdirSync(abs)) removeEmptyDirs(join(abs, name));
+    if (readdirSync(abs).length === 0) rmdirSync(abs);
+  } catch {
+    // Dossier verrouillé ou disparu : il reste, sans effet sur la suppression.
+  }
+}
 
 export const TRASH_NOT_IN_TRASH_MESSAGE = 'Seul un objet déjà dans la corbeille de ce projet peut être supprimé définitivement : rien n’a été effacé.';
 
@@ -116,6 +165,8 @@ function contentStillCited(db: Db, sha256: string): boolean {
 export function purgeTrash(s: WorkspaceSession, modules: readonly BackendModule[], projectId: string, targets: readonly TrashTarget[] | 'all'): TrashPurgeResult {
   const project = s.projects.get(projectId);
   s.projects.assertWritable(project);
+  // Dans un lot, la transaction n'est qu'un point de reprise : un lot annulé rendrait les lignes sans leurs fichiers déjà effacés.
+  if (s.inBatch) throw new PosError('CONFLICT', TRASH_IN_BATCH_MESSAGE);
   const sources = sourcesOf(modules);
   const inTrash = new Map<string, TrashKind>();
   for (const e of listTrash(s, modules, projectId)) inTrash.set(`${e.kind}:${e.id}`, e.kind);
@@ -166,14 +217,16 @@ export function purgeTrash(s: WorkspaceSession, modules: readonly BackendModule[
   const directory = s.info.directory;
   const filesLeft: string[] = [];
   let removed = 0;
+  const purgedItems = new Set(byKind.get('item') ?? []);
   for (const rel of files) {
-    if (rel.includes('..') || rel.startsWith('/') || rel.includes('\\')) continue;
-    const abs = join(directory, ...rel.split('/'));
-    if (!existsSync(abs)) continue;
+    const parts = purgeableFile(rel, purgedItems);
+    if (!parts || !safeOnDisk(directory, parts)) continue;
+    const abs = join(directory, ...parts);
     removeQuietly(abs);
-    if (existsSync(abs)) filesLeft.push(rel);
+    if (existsSync(abs)) filesLeft.push(parts.join('/'));
     else removed++;
   }
+  for (const id of purgedItems) for (const dir of OBJECT_FILE_DIRS) removeEmptyDirs(join(directory, 'files', dir, id));
   const store = workspacePaths(directory).contents;
   for (const sha of contents) {
     if (!/^[0-9a-f]{64}$/.test(sha) || contentStillCited(s.db, sha)) continue;
