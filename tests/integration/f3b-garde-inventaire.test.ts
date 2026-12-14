@@ -117,6 +117,9 @@ BY_SERVICE.core!.push('links.update');
 // BAO-2 (ajout seul) : `items.setParent` passe par `assertWritable` dans le service (`ItemService.setParent`).
 BY_SERVICE.core!.push('items.setParent');
 
+// D-333 (ajout seul) : `items.setProgress` passe par `assertWritable` dans le service (`ItemService.setProgress`).
+BY_SERVICE.core!.push('items.setProgress');
+
 const LIBRARY = 'bibliothèque de méthodes du poste : aucun projet n’est écrit';
 const EXCEPTIONS: Record<string, string> = {
   ...Object.fromEntries(['methods.createDraft', 'methods.updateDraft', 'methods.deleteDraft', 'methods.archiveDraft', 'methods.restoreDraft', 'methods.publish', 'methods.deprecate', 'methods.reinstate', 'methods.importDefinition'].map((m) => [m, LIBRARY])),

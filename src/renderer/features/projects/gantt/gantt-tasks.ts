@@ -3,7 +3,8 @@
  * porte ses dates calculées (celles de la ligne), une marque `posParent` (dessin à part, jamais déplacée : la vue refuse le geste) et, quand ses
  * dates propres ne couvrent pas ses sous-éléments, la mention de `wbs-rollup` dans son texte. Aucune hiérarchie de SVAR (`parent`) : la liste reste
  * à plat, dans l'ordre de l'arbre ; le pli est celui de la vue. Un projet sans sous-élément donne exactement les barres d'avant. D-329 : trait de
- * marge (`posFloatPx`) et barre de la référence choisie (`posRef`), voir `gantt-reference.ts`.
+ * marge (`posFloatPx`) et barre de la référence choisie (`posRef`), voir `gantt-reference.ts`. D-333 : part achevée (`posPercent`), voir
+ * `gantt-progress.ts`.
  */
 import type { ITask } from '@svar-ui/react-gantt';
 import type { ScheduledTask } from '../../../../core/domain/critical-path';
@@ -12,11 +13,13 @@ import { barExtras } from './gantt-reference';
 import { localDate, svarEnd } from './gantt-dates';
 import { OWN_OUTSIDE } from './gantt-messages';
 import type { GanttModel } from './gantt-model';
+import type { RowProgress } from './gantt-progress';
 
 export function ganttTasks(
   model: Pick<GanttModel, 'rows' | 'cancelled'>,
   scheduled: ReadonlyMap<string, ScheduledTask>,
   refSpans: ReadonlyMap<string, ReferenceSpan> | null = null,
+  progress: ReadonlyMap<string, RowProgress> | null = null,
 ): ITask[] {
   return model.rows.map((r) => {
     const s = scheduled.get(r.id);
@@ -35,6 +38,8 @@ export function ganttTasks(
       ...(r.hasChildren ? { posParent: true } : {}),
       // Marge et référence (D-329) : dessinées par le gabarit de la barre ; absentes d'un élément annulé.
       ...(model.cancelled.has(r.id) ? {} : barExtrasOf(r, s, refSpans)),
+      // Avancement réel (D-333) : part achevée dessinée dans la barre ; rien à 0 %, ni pour un jalon ou un élément annulé.
+      ...(!model.cancelled.has(r.id) && !r.milestone && (progress?.get(r.id)?.percent ?? 0) > 0 ? { posPercent: progress!.get(r.id)!.percent } : {}),
     };
   });
 }

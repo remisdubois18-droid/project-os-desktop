@@ -523,6 +523,14 @@ export const coreMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'core.0020_item_actuals',
+    description:
+      'Avancement réel des éléments (D-333, UC-16, UC-19, comme Microsoft Project) : colonnes facultatives `items.percent_complete` (entier de 0 à 100), `items.actual_start` et `items.actual_end` (AAAA-MM-JJ) ; nulles pour tout élément d’avant (rien de saisi) ; aucune ligne réécrite ; règles contrôlées par le service (`actual-progress.ts`) ; à sens unique (D-139)',
+    up(db) {
+      db.exec(`ALTER TABLE items ADD COLUMN percent_complete INTEGER; ALTER TABLE items ADD COLUMN actual_start TEXT; ALTER TABLE items ADD COLUMN actual_end TEXT;`);
+    },
+  },
 ];
 
 /** Clé de départ de `core.0012_item_rank` : entier en base 62 sur 8 signes (même résultat que `rankFromIndex`, copie voulue). */
