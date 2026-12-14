@@ -112,7 +112,7 @@ describe('mandat-l4-4b — fenêtre « Simuler un glissement » : charge de chaq
     expect(part).toContain('Charge de chaque personne après le glissement');
     expect(part).toContain('data-scenario="comparaison"');
     expect(part).toMatch(/<th scope="col" class="portfolio-num">Aujourd’hui<\/th><th scope="col" class="portfolio-num">Après glissement<\/th>/);
-    expect(part).toContain('Claire — capacité partagée 5 j par semaine');
+    expect(part).toContain('Claire — capacité 5 j par semaine');
     // Semaine du 27/10 : 4 j → 6 j, ▲ surcharge (cellules telles que le noyau les rend).
     const week = part.split('data-scenario-period="2031-10-27"')[1]!.split('</tr>')[0]!;
     expect(week).toContain('<td class="portfolio-num " data-scenario-col="0">4 j</td>');
