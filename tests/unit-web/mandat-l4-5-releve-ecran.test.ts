@@ -313,7 +313,7 @@ describe('mandat-l4-5 — fenêtre de relève', () => {
     expect(refused).toBeNull();
     // La fenêtre lit « liste illisible » quand les noms valent `null` (`names === null`).
     expect(dialog.replacementWarning!('Marie Martin', 'Paul', [], failing === null)).toBe(dialog.PEOPLE_UNREAD);
-    const ok = await load.loadPeopleNames!(async () => ({ people: [{ id: 'm', name: 'Marie Martin', accountId: null, aliases: [] }], distinct: [] }));
+    const ok = await load.loadPeopleNames!(async () => ({ people: [{ id: 'm', name: 'Marie Martin', accountId: null, aliases: [], me: false }], distinct: [] }));
     expect(ok).toEqual(['Marie Martin']);
   });
 

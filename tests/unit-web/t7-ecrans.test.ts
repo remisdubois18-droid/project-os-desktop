@@ -48,7 +48,9 @@ describe('T7b : repère « 1 case en retard »', () => {
     expect(panelSource).toContain('todayProp ?? toIsoDate(new Date())');
     expect(panelSource).toContain('CASE_LATE');
     expect(panelSource).toContain('useConvertRights(projectId, deleted || !convert)');
-    expect(panelSource).toContain('onBlur={save}');
+    // D-319 : la date s'enregistre au départ du champ ; la personne, choisie dans la liste, dès qu'elle est choisie.
+    expect(panelSource).toContain('onBlur={() => save()}');
+    expect(panelSource).toContain('save(v);');
   });
 });
 

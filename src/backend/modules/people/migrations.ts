@@ -79,4 +79,15 @@ export const peopleMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'people.0005_me',
+    description: 'Fiches de personnes uniques (D-319) : la fiche « moi » de ce poste, dont « Mon travail » lit les éléments',
+    up(db) {
+      db.exec(`
+        -- Une fiche au plus porte la marque (index unique partiel) ; la marque suit la fiche quand elle est renommée.
+        ALTER TABLE people ADD COLUMN me INTEGER NOT NULL DEFAULT 0 CHECK (me IN (0, 1));
+        CREATE UNIQUE INDEX people_me ON people (me) WHERE me = 1;
+      `);
+    },
+  },
 ];

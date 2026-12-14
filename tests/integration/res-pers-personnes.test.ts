@@ -36,19 +36,18 @@ const counts = (a: BackendApp) => ({
 });
 
 describe('RES-PERS : la liste des personnes', () => {
-  it('départ vide ; inscrire, refuser un doublon, renommer (aucun alias posé : l’ancien nom redevient libre), retirer', async () => {
+  it('départ vide ; inscrire, aucun doublon, renommer (D-319 : l’ancien nom reste une autre écriture), retirer', async () => {
     const { a } = await world();
     expect(await a.call('people.list')).toEqual({ people: [], distinct: [] });
     expect(names(await a.call('people.add', { name: '  Jean Martin ' }))).toEqual([['Jean Martin', []]]);
-    await expect(a.call('people.add', { name: 'Jean Martin' })).rejects.toMatchObject({ code: 'VALIDATION', message: 'Une personne de la liste s’appelle déjà « Jean Martin ».' });
+    // D-319 : une fiche du même nom existe déjà (peut-être inscrite depuis un champ « personne ») : rien ne change, aucun doublon.
+    expect(names(await a.call('people.add', { name: 'Jean Martin ' }))).toEqual([['Jean Martin', []]]);
     await expect(a.call('people.add', { name: '   ' })).rejects.toMatchObject({ code: 'VALIDATION' });
     const [jean] = (await a.call('people.list')).people;
     expect(jean).toMatchObject({ accountId: null, aliases: [] });
-    // Renommer ne fusionne rien (relance 1, B2) : aucun alias, aucune ligne signée.
-    expect(names(await a.call('people.rename', { id: jean!.id, name: 'Jean Martin-Dupont' }))).toEqual([['Jean Martin-Dupont', []]]);
-    expect(counts(a)).toMatchObject({ people: 1, aliases: 0 });
-    // Garder l'ancien nom compté avec la personne : une fusion confirmée ; il ne peut alors plus devenir une autre personne.
-    expect(names(await a.call('people.merge', { keep: 'Jean Martin-Dupont', absorb: 'Jean Martin', confirmed: true }))).toEqual([['Jean Martin-Dupont', ['Jean Martin']]]);
+    // D-319 : renommer garde l'ancien nom comme autre écriture de la fiche (alias signé) ; il ne peut alors plus devenir une autre personne.
+    expect(names(await a.call('people.rename', { id: jean!.id, name: 'Jean Martin-Dupont' }))).toEqual([['Jean Martin-Dupont', ['Jean Martin']]]);
+    expect(counts(a)).toMatchObject({ people: 1, aliases: 1 });
     await expect(a.call('people.add', { name: 'Jean Martin' })).rejects.toMatchObject({ message: '« Jean Martin » est déjà une autre écriture de « Jean Martin-Dupont ».' });
     // Reprendre comme nom cette écriture déjà fusionnée : les deux s'échangent, sans alias nouveau.
     expect(names(await a.call('people.rename', { id: jean!.id, name: 'Jean Martin' }))).toEqual([['Jean Martin', ['Jean Martin-Dupont']]]);
@@ -66,21 +65,23 @@ describe('RES-PERS : la liste des personnes', () => {
     expect(counts(a)).toMatchObject({ people: 0, aliases: 0 });
   });
 
-  it('fusion confirmée : la personne gardée est créée, l’autre écriture devient son alias, avec qui a confirmé et quand ; rien au Journal, aucun élément réécrit', async () => {
+  it('fusion confirmée : la personne gardée est créée, l’autre écriture devient son alias, avec qui a confirmé et quand ; la fiche absorbée est réécrite dans les éléments (D-319)', async () => {
     const { a, alpha, action } = await world();
+    // D-319 : « J. Martin », cité par l'élément, est inscrit comme fiche à la création de l'élément.
     const item = await action(alpha.id, 'Serveurs', { responsable: 'J. Martin', charge: 4, echeance: '2026-10-08' });
     const before = counts(a);
+    expect(before.people).toBe(1);
     const state = await a.call('people.merge', { keep: 'Jean Martin', absorb: 'J. Martin', confirmed: true });
-    expect(state.people).toEqual([{ id: expect.any(String), name: 'Jean Martin', accountId: null, aliases: [{ name: 'J. Martin', confirmedAt: expect.any(String), confirmedBy: 'Testeur' }] }]);
-    expect(counts(a)).toEqual({ events: before.events, people: 1, aliases: 1 });
-    // L'élément garde le nom saisi, sa révision et sa date de modification.
+    expect(state.people).toEqual([{ id: expect.any(String), name: 'Jean Martin', accountId: null, me: false, aliases: [{ name: 'J. Martin', confirmedAt: expect.any(String), confirmedBy: 'Testeur' }] }]);
+    // Un événement « modifié » pour l'élément réécrit ; aucun pour la liste elle-même.
+    expect(counts(a)).toEqual({ events: before.events + 1, people: 1, aliases: 1 });
     const after = await a.call('items.get', { id: item.id });
-    expect(after.fields.responsable).toBe('J. Martin');
-    expect({ rev: after.rev, updatedAt: after.updatedAt }).toEqual({ rev: item.rev, updatedAt: item.updatedAt });
+    expect(after.fields.responsable).toBe('Jean Martin');
+    expect(after.rev).toBe(item.rev + 1);
     // Refus : déjà fusionnées ; même écriture.
     await expect(a.call('people.merge', { keep: 'Jean Martin', absorb: 'J. Martin', confirmed: true })).rejects.toMatchObject({ code: 'VALIDATION', message: '« J. Martin » est déjà une autre écriture de « Jean Martin ».' });
     await expect(a.call('people.merge', { keep: 'Jean Martin', absorb: ' Jean Martin ', confirmed: true })).rejects.toMatchObject({ code: 'VALIDATION' });
-    expect(counts(a)).toEqual({ events: before.events, people: 1, aliases: 1 });
+    expect(counts(a)).toEqual({ events: before.events + 1, people: 1, aliases: 1 });
   });
 
   it('fusion de deux personnes inscrites : une écriture à la fois (relance 1, B3), la personne absorbée quitte la liste ; défaire une fusion rend l’écriture à elle-même', async () => {
@@ -118,9 +119,9 @@ describe('RES-PERS : la charge regroupe par personne', () => {
     expect(await rows()).toEqual([['Jean Martin', 7, 5, 1]]);
     const w = await a.call('finance.workload', { projectId: alpha.id });
     expect(w.alerts.map((x) => x.message)).toEqual([expect.stringContaining('Jean Martin — Semaine du 05/10/2026 : 7 j pour une capacité du projet de 5 j')]);
-    expect(w.explanations).toContain('Liste des personnes : « J. Martin » est comptée avec « Jean Martin » (fusion confirmée dans la liste des personnes ; les éléments gardent le nom saisi).');
+    // D-319 : la fiche absorbée est réécrite dans l'élément ; défaire la fusion libère l'écriture sans retoucher les éléments.
     await a.call('people.unmerge', { id: merged.people[0]!.id, alias: 'J. Martin' });
-    expect(await rows()).toEqual([['J. Martin', 4, null, 0], ['Jean Martin', 3, 5, 0]]);
+    expect(await rows()).toEqual([['Jean Martin', 7, 5, 1]]);
   });
 
   it('charge partagée : une personne sur deux projets, capacité partagée appliquée à la somme, signalement d’écritures voisines levé par la fusion', async () => {

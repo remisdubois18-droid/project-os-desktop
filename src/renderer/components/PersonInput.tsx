@@ -1,12 +1,20 @@
 /**
- * Saisie d'une personne (tranche PIL-P, REV-PI-3) : texte libre accompagné de la liste des personnes proposées
- * (`<datalist>` natif) et d'une aide « Vouliez-vous dire » quand la saisie ne diffère d'un nom proposé que par la casse,
- * les accents, la ponctuation ou les espaces. Sans liste (hors contexte), c'est une saisie de texte ordinaire.
+ * Choix d'une personne (tranche PIL-P, REV-PI-3 ; fiches de personnes uniques, D-319) : **aucune saisie libre**. La personne se choisit
+ * dans la liste des personnes proposées ; « Ajouter une personne… » ouvre une saisie qui inscrit une nouvelle fiche (par l'inscripteur
+ * posé par le module des personnes, `registerPersonAdder`) puis la choisit. Avant l'ajout, l'écran signale un nom qui ne diffère d'une
+ * personne de la liste que par la casse, les accents, la ponctuation, les espaces ou une initiale (« Vouliez-vous dire »), ou qui est une
+ * autre écriture confirmée d'une personne : il propose alors cette personne.
+ * Une valeur enregistrée qui n'est pas dans la liste (donnée ancienne) reste montrée, marquée « hors liste ».
+ * Sans liste (hors contexte : Studio, essais de méthode), c'est une saisie de texte ordinaire : aucune personne réelle n'y est proposée.
  */
-import type { InputHTMLAttributes } from 'react';
-import { aliasChoice, closeChoice, type PersonChoice } from './people-context';
+import { useId, useState, type InputHTMLAttributes, type KeyboardEvent } from 'react';
+import { aliasChoice, addPerson, closeChoice, type PersonChoice } from './people-context';
 
 type InputProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'list' | 'type'>;
+
+/** Valeur de l'option « Ajouter une personne… » (jamais un nom : une personne ne peut pas s'appeler ainsi, signes de contrôle). */
+const ADD = '\u0000add';
+export const PERSON_ADD_LABEL = 'Ajouter une personne…';
 
 export function PersonInput({
   id,
@@ -22,47 +30,123 @@ export function PersonInput({
   /** Personnes proposées ; `null` : aucune liste. */
   choices: readonly PersonChoice[] | null;
 }) {
-  const listId = `${id}-people`;
+  const [adding, setAdding] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const nearId = `${id}-person-near`;
-  const near = choices && !rest.disabled ? closeChoice(value, choices) : null;
-  // RES-PERS : la saisie est une autre écriture reconnue d'une personne de la liste (fusion confirmée) ; elle reste permise, l'écran le dit.
-  const alias = choices && !rest.disabled && !near ? aliasChoice(value, choices) : null;
-  // Zone d'annonce toujours présente (un lecteur d'écran annonce un changement de contenu, pas une zone qui apparaît) ;
-  // reliée à la saisie seulement quand elle propose un nom.
-  const described = [describedBy, near || alias ? nearId : null].filter(Boolean).join(' ') || undefined;
+  const addId = `${useId()}-person-add`;
+  if (!choices) {
+    return (
+      <>
+        <input {...rest} id={id} type="text" autoComplete="off" aria-describedby={describedBy} value={value} onChange={(e) => onChange(e.target.value)} />
+        <span className="person-near small" id={nearId} role="status" />
+      </>
+    );
+  }
+  const { disabled, required, className, onBlur, title } = rest;
+  const current = value.trim();
+  const listed = current === '' || choices.some((c) => c.name === current);
+  const typed = adding ?? '';
+  const near = adding !== null ? closeChoice(typed, choices) : null;
+  const alias = adding !== null && !near ? aliasChoice(typed, choices) : null;
+  const exact = adding !== null ? choices.find((c) => c.name === typed.trim()) ?? null : null;
+  const described = [describedBy, adding !== null ? nearId : null].filter(Boolean).join(' ') || undefined;
+
+  const choose = (name: string) => {
+    setAdding(null);
+    setError(null);
+    onChange(name);
+  };
+  const confirmAdd = async () => {
+    const name = typed.trim();
+    if (!name) return;
+    if (exact) return choose(exact.name);
+    setBusy(true);
+    setError(null);
+    try {
+      await addPerson(name);
+      choose(name);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const onAddKey = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      void confirmAdd();
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      setAdding(null);
+    }
+  };
+
   return (
     <>
-      <input
-        {...rest}
+      <select
         id={id}
-        type="text"
-        list={choices && choices.length > 0 ? listId : undefined}
-        autoComplete="off"
+        className={className}
+        title={title}
+        disabled={disabled}
+        required={required}
+        aria-label={rest['aria-label']}
         aria-describedby={described}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-      />
-      {choices && choices.length > 0 && (
-        <datalist id={listId}>
-          {choices.map((c) => (
-            <option key={c.accountId ?? c.name} value={c.name} />
-          ))}
-        </datalist>
+        aria-invalid={rest['aria-invalid']}
+        data-person-picker=""
+        value={adding !== null ? ADD : current}
+        onBlur={onBlur as never}
+        onChange={(e) => {
+          if (e.target.value === ADD) {
+            setAdding('');
+            setError(null);
+          } else choose(e.target.value);
+        }}
+      >
+        <option value="">—</option>
+        {!listed && <option value={current}>{current} (hors liste)</option>}
+        {choices.map((c) => (
+          <option key={c.accountId ?? c.name} value={c.name}>
+            {c.name}
+          </option>
+        ))}
+        <option value={ADD}>{PERSON_ADD_LABEL}</option>
+      </select>
+      {adding !== null && (
+        <span className="person-add" data-person-add="">
+          <label htmlFor={addId} className="small">
+            Nom de la nouvelle personne
+          </label>{' '}
+          <input id={addId} type="text" autoComplete="off" maxLength={200} value={typed} disabled={busy} onChange={(e) => setAdding(e.target.value)} onKeyDown={onAddKey} autoFocus />{' '}
+          <button type="button" className="btn btn-sm" disabled={busy || typed.trim() === ''} onClick={() => void confirmAdd()}>
+            {exact ? `Choisir « ${exact.name} »` : 'Ajouter à la liste'}
+          </button>{' '}
+          <button type="button" className="btn btn-sm" disabled={busy} onClick={() => setAdding(null)}>
+            Annuler
+          </button>
+          {error && (
+            <span className="small error" role="alert">
+              {' '}
+              {error}
+            </span>
+          )}
+        </span>
       )}
       <span className="person-near small" id={nearId} role="status" data-person-near={near?.name} data-person-alias={alias?.name}>
         {alias && (
           <>
-            « {value.trim()} » est une autre écriture de « {alias.name} » dans la liste des personnes : elle est comptée avec cette personne.{' '}
-            <button type="button" className="link-button" onClick={() => onChange(alias.name)}>
-              Utiliser « {alias.name} »
+            « {typed.trim()} » est une autre écriture de « {alias.name} » dans la liste des personnes.{' '}
+            <button type="button" className="link-button" onClick={() => choose(alias.name)}>
+              Choisir « {alias.name} »
             </button>
           </>
         )}
         {near && (
           <>
-            Vouliez-vous dire « {near.name} »{near.accountId ? ' (compte de l’équipe)' : ''} ?{' '}
-            <button type="button" className="link-button" onClick={() => onChange(near.name)}>
-              Utiliser « {near.name} »
+            Vouliez-vous dire « {near.name} » ?{' '}
+            <button type="button" className="link-button" onClick={() => choose(near.name)}>
+              Choisir « {near.name} »
             </button>
           </>
         )}
