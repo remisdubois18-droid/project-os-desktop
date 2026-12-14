@@ -148,7 +148,13 @@ export class RoleNames implements PersonNameHolder {
 
   usage(name: string): number {
     let n = 0;
-    for (const p of this.projects()) for (const entry of Object.values(p.roles)) if (typeof entry.person === 'string' && sameName(entry.person, name)) n += 1;
+    const cites = (v: unknown) => typeof v === 'string' && sameName(v, name);
+    for (const p of this.projects()) {
+      for (const entry of Object.values(p.roles)) {
+        // Le titulaire, et les titulaires et délégataires relevés dans les absences : `replace` les réécrit tous, `people.remove` les compte tous.
+        if (cites(entry.person) || (entry.absences ?? []).some((a) => cites(a.holder?.person) || (a.delegates ?? []).some((d) => cites(d.person)))) n += 1;
+      }
+    }
     return n;
   }
 
