@@ -10,6 +10,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot, type Sandbox } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
 import { ongletProjet } from './helpers/onglets-projet';
+import { pickPerson } from './helpers/personne';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -28,6 +29,9 @@ async function setup(s: Sandbox, projectName: string, count: number) {
   await applyHostedDisplay(app);
   await page.getByLabel('Nom de l’espace').fill('Cases');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Cases'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Méthode simple/ }).check();
@@ -63,7 +67,7 @@ test('responsable, échéance, « En retard », « 1 case en retard », créer u
   const due = block.getByLabel('Échéance de la case « Écrire le scénario »');
 
   // Enregistré au départ du champ : aucun bouton par case ; erreurs en clair.
-  await who.fill('Camille');
+  await pickPerson(who, 'Camille'); // D-319 : choisie dans la liste (ajoutée), enregistrée dès le choix
   await due.fill('2020-01-01');
   await due.blur(); // dans un champ de date, Tab passe d'un segment au suivant : on quitte le champ comme à la souris
   await expect(block.locator('[data-checklist-entry="Écrire le scénario"] [data-testid="checklist-case-late"]')).toHaveText('En retard');

@@ -27,6 +27,7 @@
  * Limite écrite : le fuseau du poste est lu par le moteur au démarrage ; un changement de fuseau pendant que l'application
  * tourne ne vaut qu'après son redémarrage (au pire une sauvegarde de plus ou un décalage de quelques heures).
  */
+import { stationKeyOf } from '../../workspace/keys';
 import { randomBytes } from 'node:crypto';
 import { type BigIntStats, closeSync, constants, fstatSync, lstatSync, openSync, readdirSync, readSync, renameSync, statSync, unlinkSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve } from 'node:path';
@@ -1162,6 +1163,8 @@ export class ScheduleRunner {
             reason: 'manual',
             now: started,
             encryption: { password },
+            // Clé de la base dans l'archive chiffrée (D-315) : restaurable sur un autre poste avec le seul mot de passe.
+            workspaceKey: stationKeyOf(this.ctx.app.keys, s.info.directory),
             // Jamais de remplacement : le nom est réservé, noté dans l'état, puis l'archive y est renommée.
             publish: (archive, destination) =>
               publishOnReservedName(archive, destination, (reserved) => {

@@ -9,6 +9,7 @@ import { isoToday, launch, sandbox, shot } from './app';
 import { appelPont as appel } from './helpers/pont';
 import { controlerEcran, fenetre, fenetreOuverteVisible, focusVisible } from './helpers/w3-1-ecran';
 import { ongletProjet } from './helpers/onglets-projet';
+import { pickPerson } from './helpers/personne';
 
 test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   test.setTimeout(420_000);
@@ -25,6 +26,9 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   await page.getByLabel('Nom de l’espace').fill('Cabinet DSI');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Cabinet DSI'));
   await page.getByLabel('Votre nom').fill('Camille Martin');
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Cabinet DSI');
   await controlerEcran(page, 'Mon travail (espace neuf)');
@@ -58,7 +62,7 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   await ongletProjet(page, 'Actions', { exact: true });
   await page.getByRole('button', { name: '+ Action' }).click();
   await dialog().getByLabel('Titre').fill('Recenser les boîtes aux lettres');
-  await dialog().getByLabel('Responsable', { exact: true }).fill('Alex');
+  await pickPerson(dialog().getByLabel('Responsable', { exact: true }), 'Alex');
   await dialog().getByLabel('Échéance').fill(today);
   await controlerEcran(page, 'Fenêtre de création d’une action');
   await fenetreOuverteVisible(page, 'Fenêtre de création d’une action');
@@ -173,7 +177,7 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   await point1.getByRole('button', { name: /Proposer une action ou une décision/ }).click();
   await dialog().getByLabel('Nature de l’élément proposé').selectOption('action');
   await dialog().getByLabel('Intitulé').fill('Vérifier les 12 boîtes restantes');
-  await dialog().getByLabel('Responsable', { exact: true }).fill('Alex');
+  await pickPerson(dialog().getByLabel('Responsable', { exact: true }), 'Alex');
   await dialog().getByLabel('Échéance').fill(today);
   await dialog().getByRole('button', { name: 'Enregistrer la proposition' }).click();
   await expect(dialog()).toBeHidden();
@@ -197,7 +201,7 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   // 7. Décision prise (décideur et date), puis relance de l'application au milieu du parcours.
   await ongletProjet(page, 'Registre des décisions', { exact: true });
   await page.getByRole('button', { name: 'Basculer le 15 décembre' }).click();
-  await dialog().getByLabel('Décideur').fill('Direction des systèmes d’information');
+  await pickPerson(dialog().getByLabel('Décideur'), 'Direction des systèmes d’information');
   await dialog().getByLabel('Date de décision').fill(today);
   await controlerEcran(page, 'Fiche de la décision');
   await fenetreOuverteVisible(page, 'Fiche de la décision');
@@ -343,6 +347,9 @@ test('W3-1 erreurs : refus rencontrés par un chef de projet, dits en français 
   const dialog = () => page.getByRole('dialog');
   await page.getByLabel('Nom de l’espace').fill('Erreurs');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Erreurs'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Erreurs');
   await page.getByRole('button', { name: 'Créer mon premier projet' }).click();
@@ -420,6 +427,9 @@ test('W3-1 clavier : chaque contrôle atteint par Tab a un focus visible (écran
   const dialog = () => page.getByRole('dialog');
   await page.getByLabel('Nom de l’espace').fill('Clavier');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Clavier'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Clavier');
   await page.getByRole('button', { name: 'Créer mon premier projet' }).click();
@@ -471,6 +481,9 @@ async function espaceAvecProjetArchive(nom: string) {
   await fenetre(app);
   await page.getByLabel('Nom de l’espace').fill(nom);
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, nom));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText(nom);
   const projet = await appel<{ id: string }>(page, 'projects.create', { name: 'Migration terminée', methodKey: 'builtin.simple', fields: {} });

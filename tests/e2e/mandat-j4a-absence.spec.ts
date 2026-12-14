@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { pickPerson } from './helpers/personne';
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -51,6 +52,9 @@ test('absence du titulaire : déclarée (panne « début après fin »), gardée
   page.on('pageerror', (e) => erreurs.push(e.message));
   await page.getByLabel('Nom de l’espace').fill('Quartiers');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Quartiers'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Quartiers');
 
@@ -66,12 +70,12 @@ test('absence du titulaire : déclarée (panne « début après fin »), gardée
 
   // Rôles attribués à l'écran.
   await ouvrirProjet(page);
-  await page.getByLabel('Personne du rôle « Responsable du budget »').fill('Marie Martin');
+  await pickPerson(page.getByLabel('Personne du rôle « Responsable du budget »'), 'Marie Martin');
   await ligne(page, 'resp_budget').getByRole('button', { name: 'Enregistrer' }).click();
   await expect(ligne(page, 'resp_budget').getByRole('button', { name: 'Enregistrer' })).toBeDisabled();
   // Rôle non attribué : aucun bouton d'absence.
   await expect(ligne(page, 'suppleant').getByRole('button', { name: 'Absence du titulaire…' })).toHaveCount(0);
-  await page.getByLabel('Personne du rôle « Suppléant »').fill('Luc Petit');
+  await pickPerson(page.getByLabel('Personne du rôle « Suppléant »'), 'Luc Petit');
   await ligne(page, 'suppleant').getByRole('button', { name: 'Enregistrer' }).click();
   await expect(ligne(page, 'suppleant').getByRole('button', { name: 'Enregistrer' })).toBeDisabled();
   await expect(page.locator('[data-approval="holder-absence"]')).toHaveCount(0);

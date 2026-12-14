@@ -7,12 +7,16 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { pickPerson } from './helpers/personne';
 
 test('rôles de projet : déclarés au Studio, cités par une phase, attribués dans le projet', async () => {
   const s = sandbox();
   const { app, page } = await launch(s);
   await page.getByLabel('Nom de l’espace').fill('Rôles');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Rôles'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Rôles');
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
@@ -50,7 +54,7 @@ test('rôles de projet : déclarés au Studio, cités par une phase, attribués 
   const roles = page.locator('[data-phases="roles"]');
   await expect(roles).toContainText('ils ne donnent ni ne retirent aucun droit');
   await expect(roles.locator('tr[data-role="sponsor"]')).toContainText('décide le jalon de');
-  await page.getByLabel('Personne du rôle « Sponsor »').fill('Dominique Durand');
+  await pickPerson(page.getByLabel('Personne du rôle « Sponsor »'), 'Dominique Durand');
   await roles.locator('tr[data-role="sponsor"]').getByRole('button', { name: 'Enregistrer' }).click();
   await expect(page.locator('[data-phases="roles-phase"]')).toContainText('Décideur attendu du jalon : Sponsor (Dominique Durand)');
   await expect(page.locator('[data-phases="roles-phase"]')).toContainText('Pilote : Chef de projet (non attribué)');
@@ -85,6 +89,9 @@ test('décideur d’un point de validation et de la clôture désigné au Studio
   page.on('pageerror', (e) => erreurs.push(e.message));
   await page.getByLabel('Nom de l’espace').fill('Décideurs');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Décideurs'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Décideurs');
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
@@ -140,7 +147,7 @@ test('décideur d’un point de validation et de la clôture désigné au Studio
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   await ongletProjet(page, 'Étapes et jalons');
   const roles = page.locator('[data-phases="roles"]');
-  await page.getByLabel('Personne du rôle « Sponsor »').fill('Dominique Durand');
+  await pickPerson(page.getByLabel('Personne du rôle « Sponsor »'), 'Dominique Durand');
   await roles.locator('tr[data-role="sponsor"]').getByRole('button', { name: 'Enregistrer' }).click();
   await page.getByRole('button', { name: 'Décider le point « Revue du dossier »…' }).click();
   await dialog.getByRole('radio', { name: 'Validé', exact: true }).check();

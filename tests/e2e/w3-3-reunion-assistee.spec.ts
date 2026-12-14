@@ -14,6 +14,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { LOCAL_STT_MODEL_FILES, LOCAL_STT_VAD_FILE } from '../../src/core/providers/localStt';
 import { isoToday, launch, sandbox, shot, type Sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { pickPerson } from './helpers/personne';
 
 // Le saut « application empaquetée » ne porte que sur le premier essai (faux moteur, POS_STT_*) : l'essai de la présence remise à « Présent » (D2) se joue aussi sur le produit empaqueté.
 
@@ -133,6 +134,9 @@ test('réunion assistée : préparer, tenir, enregistrer, transcrire, rédiger, 
     await page.getByLabel('Nom de l’espace').fill('Espace réunion');
     await page.getByLabel('Dossier de l’espace').fill(wsDir);
     await page.getByLabel('Votre nom').fill('Camille Test');
+    await page.locator('#ws-password').fill('essai-chiffrement');
+    await page.locator('#ws-password2').fill('essai-chiffrement');
+    await page.locator('#ws-remember').check();
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace réunion');
     await page.getByRole('button', { name: 'Nouveau projet' }).click();
@@ -234,7 +238,7 @@ test('réunion assistée : préparer, tenir, enregistrer, transcrire, rédiger, 
     await expect(panneau.getByRole('button', { name: 'Démarrer l’enregistrement' })).toBeDisabled();
     await expect(panneau).toContainText('À compléter avant d’enregistrer');
     await panneau.getByLabel('Finalité').fill('Rédiger le compte rendu de la réunion.');
-    await panneau.getByLabel('Responsable').fill('Direction de projet');
+    await pickPerson(panneau.getByLabel('Responsable'), 'Direction de projet');
     await panneau.getByLabel('À qui s’adresser').fill('Camille Test');
     await ecran(page, 'notice aux participants');
     await panneau.getByRole('button', { name: 'Enregistrer la notice' }).click();
@@ -280,7 +284,7 @@ test('réunion assistée : préparer, tenir, enregistrer, transcrire, rédiger, 
     await page.locator('.decision-register-table tr[data-item-ref="D-1"]').getByRole('button', { name: 'Héberger l’intranet en interne' }).click();
     await expect(dialog(page).getByLabel('Titre')).toBeVisible();
     await expect(dialog(page).locator('.transitions')).toContainText('Le champ « Décideur » doit être renseigné.'); // refus lisible, en français
-    await dialog(page).getByLabel('Décideur').fill('Camille Test');
+    await pickPerson(dialog(page).getByLabel('Décideur'), 'Camille Test');
     await dialog(page).getByLabel('Date de décision').fill(aujourdhui);
     await dialog(page).getByRole('button', { name: 'Enregistrer la décision' }).click();
     await expect(dialog(page).locator('.transitions')).not.toContainText('Le champ « Décideur » doit être renseigné.');
@@ -323,7 +327,7 @@ test('réunion assistée : préparer, tenir, enregistrer, transcrire, rédiger, 
     await r1b.locator('li.meetings-point').nth(0).getByRole('button', { name: /Proposer une action ou une décision/ }).click();
     await dialog(page).getByLabel('Nature de l’élément proposé').selectOption('action');
     await dialog(page).getByLabel('Intitulé').fill('Rédiger le cahier des charges');
-    await dialog(page).getByLabel('Responsable', { exact: true }).fill('Alex');
+    await pickPerson(dialog(page).getByLabel('Responsable', { exact: true }), 'Alex');
     await dialog(page).getByLabel('Échéance').fill('2099-01-15');
     await expect(dialog(page).getByLabel('Extrait source (note de réunion)')).toHaveValue('Alex rédige le cahier des charges à partir des besoins recensés.');
     await dialog(page).getByRole('button', { name: 'Enregistrer la proposition' }).click();
@@ -514,6 +518,9 @@ test('tenue : le formulaire d’ajout d’un participant revient à « Présent 
     await page.getByLabel('Nom de l’espace').fill('Espace présences');
     await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace présences'));
     await page.getByLabel('Votre nom').fill('Camille Test');
+    await page.locator('#ws-password').fill('essai-chiffrement');
+    await page.locator('#ws-password2').fill('essai-chiffrement');
+    await page.locator('#ws-remember').check();
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
     await page.getByRole('button', { name: 'Nouveau projet' }).click();
     await page.getByRole('radio', { name: /Méthode simple/ }).check();

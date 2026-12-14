@@ -14,6 +14,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { startSimulatedAssistantServer } from '../helpers/simulated/assistant-server';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { pickPerson } from './helpers/personne';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -43,6 +44,9 @@ test('enregistrements : pas de durée par défaut, notice, accord, import audio,
     await page.getByLabel('Nom de l’espace').fill('Espace enregistrements');
     await page.getByLabel('Dossier de l’espace').fill(wsDir);
     await page.getByLabel('Votre nom').fill('Camille Test');
+    await page.locator('#ws-password').fill('essai-chiffrement');
+    await page.locator('#ws-password2').fill('essai-chiffrement');
+    await page.locator('#ws-remember').check();
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace enregistrements');
     const project = await api<{ id: string }>(page, 'projects.create', { name: 'Refonte intranet', methodKey: 'builtin.simple' });
@@ -79,7 +83,7 @@ test('enregistrements : pas de durée par défaut, notice, accord, import audio,
     // 4. Notice rédigée par l'utilisateur (aucun texte fourni par Project OS).
     const form = page.getByRole('group', { name: 'Notice aux participants' });
     await form.getByLabel('Finalité', { exact: true }).fill('Rédiger le compte rendu du comité.');
-    await form.getByLabel('Responsable', { exact: true }).fill('Direction de projet');
+    await pickPerson(form.getByLabel('Responsable', { exact: true }), 'Direction de projet');
     await form.getByLabel('Destinataires (dont un moteur de transcription externe, s’il est utilisé)').fill('Équipe projet');
     await form.getByLabel('À qui s’adresser', { exact: true }).fill('Camille Test');
     await form.getByRole('button', { name: 'Enregistrer la notice' }).click();
@@ -170,6 +174,9 @@ test('capture du micro depuis l’écran de la réunion (source audio simulée) 
     await page.getByLabel('Nom de l’espace').fill('Espace capture');
     await page.getByLabel('Dossier de l’espace').fill(wsDir);
     await page.getByLabel('Votre nom').fill('Camille Test');
+    await page.locator('#ws-password').fill('essai-chiffrement');
+    await page.locator('#ws-password2').fill('essai-chiffrement');
+    await page.locator('#ws-remember').check();
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace capture');
     const project = await api<{ id: string }>(page, 'projects.create', { name: 'Refonte intranet', methodKey: 'builtin.simple' });

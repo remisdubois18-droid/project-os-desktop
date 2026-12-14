@@ -45,6 +45,8 @@ async function api<T>(page: Page, method: string, params?: unknown): Promise<T> 
   ) as Promise<T>;
 }
 
+// D-319 : les noms saisis sont des fiches ; « rien n'est fusionné » : deux fiches, aucune autre écriture.
+const NO_MERGE = [{ name: 'J. Martin', aliases: [] }, { name: 'Jean Martin', aliases: [] }];
 type People = {
   people: { id: string; name: string; accountId: string | null; aliases: { name: string; confirmedBy: string }[] }[];
   distinct: { names: [string, string]; decidedBy: string }[];
@@ -56,6 +58,9 @@ async function createSpace(page: Page, dir: string, space: string, profile: stri
   await page.getByLabel('Nom de l’espace').fill(space);
   await page.getByLabel('Dossier de l’espace').fill(dir);
   await page.getByLabel('Votre nom').fill(profile);
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
   await api(page, 'methods.importDefinition', { definition: pilotageSimpleMethod() });
@@ -99,7 +104,7 @@ test('refus mémorisé : refuser, recharger (la proposition ne revient pas), lev
   // « Ne rien fusionner » n'écrit toujours rien.
   await dialog.getByRole('button', { name: 'Ne rien fusionner' }).click();
   await expect(dialog).toBeHidden();
-  expect(await api<People>(page, 'people.list')).toEqual({ people: [], distinct: [] });
+  expect(await api<People>(page, 'people.list')).toMatchObject({ people: NO_MERGE, distinct: [] });
 
   // 2. « Ce sont deux personnes différentes » : la proposition disparaît, les deux ressources restent, rien n'est fusionné.
   await proposals.getByRole('button', { name: 'Fusionner « J. Martin » et « Jean Martin »…' }).click();
@@ -109,7 +114,7 @@ test('refus mémorisé : refuser, recharger (la proposition ne revient pas), lev
   await expect(page.locator(`tr[data-resource="J. Martin"] td[data-period="${W.mon}"]`)).toContainText('4 j');
   await expect(page.locator(`tr[data-resource="Jean Martin"] td[data-period="${W.mon}"]`)).toContainText('3 j');
   const refused = await api<People>(page, 'people.list');
-  expect(refused.people).toEqual([]);
+  expect(refused.people).toMatchObject(NO_MERGE);
   expect(refused.distinct).toMatchObject([{ names: ['J. Martin', 'Jean Martin'], decidedBy: 'Léa Test' }]);
   await shot(page, 'res-pers2-02-proposition-tue');
 
@@ -144,7 +149,7 @@ test('refus mémorisé : refuser, recharger (la proposition ne revient pas), lev
   await expect(people).toBeHidden();
   await expect(proposals.locator(`[data-people-proposal="${PAIR}"]`)).toBeVisible();
   await expect(page.getByText('Écritures voisines comptées comme des ressources distinctes')).toHaveCount(1);
-  expect(await api<People>(page, 'people.list')).toEqual({ people: [], distinct: [] });
+  expect(await api<People>(page, 'people.list')).toMatchObject({ people: NO_MERGE, distinct: [] });
 
   // 6. Un refus n'empêche pas une fusion volontaire, confirmée : refuser de nouveau, puis fusionner depuis la liste (saisie libre).
   await proposals.getByRole('button', { name: 'Fusionner « J. Martin » et « Jean Martin »…' }).click();

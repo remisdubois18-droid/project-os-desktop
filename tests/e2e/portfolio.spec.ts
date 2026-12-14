@@ -12,6 +12,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { pilotagePhasesMethod, pilotageSimpleMethod, sansDatesMethod } from '../fixtures/example-methods';
 import { isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { pickPerson } from './helpers/personne';
 
 async function createProject(page: Page, method: RegExp, name: string): Promise<void> {
   await page.getByRole('button', { name: 'Projets', exact: true }).click();
@@ -27,7 +28,7 @@ async function createAction(page: Page, title: string, fields: { start?: string;
   const dialog = page.getByRole('dialog');
   await page.getByRole('button', { name: '+ Action' }).click();
   await dialog.getByLabel('Titre').fill(title);
-  await dialog.getByLabel('Responsable').fill(fields.who);
+  await pickPerson(dialog.getByLabel('Responsable'), fields.who);
   if (fields.start) await dialog.getByLabel('Début').fill(fields.start);
   await dialog.getByLabel('Échéance').fill(fields.due);
   await dialog.getByLabel('Charge (j)').fill(fields.load);
@@ -43,6 +44,9 @@ test('portefeuille : dépendance entre projets en conflit, indicateurs, remonté
   let { app, page } = await launch(s);
   await page.getByLabel('Nom de l’espace').fill('Portefeuille');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Portefeuille'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
 
   // Méthodes d'exemple (risques, budget et charge non validés) importées explicitement : les méthodes fournies ne les

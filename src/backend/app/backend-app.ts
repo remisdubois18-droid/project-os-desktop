@@ -32,6 +32,7 @@ import { createVaultHandlers, type VaultManager } from './vault';
 import { MicrophoneGate, scopedMediaGate } from './media-gate';
 import { scopedPrintPort, type HtmlPrinter } from './print-gate';
 import { storeStationFolder } from '../workspace/station-folder';
+import { openKeyFile, readKeyFile, rewrapKeyFile, StationKeyStore, writeKeyFile, type KeyCipher } from '../workspace/keys';
 import type { NameStatus, StationMounts } from '../../core/contracts/api/core';
 import { attachMountPort, type MountPlace } from '../workspace/mount-port';
 import { MountPermits } from './mount-permits';
@@ -76,6 +77,12 @@ export interface BackendAppOptions {
    * principal ne la fournit jamais. Une exigence posée explicitement sur le poste reste appliquée.
    */
   codeRequirement?: 'by-team' | 'off';
+  /**
+   * Chiffrement du système pour les clés des espaces gardées sur ce poste (D-315) : le processus principal passe
+   * `safeStorage` (protection des données de Windows, trousseau macOS, libsecret). Absent (essais) ou indisponible
+   * (Linux sans trousseau) : clés gardées sans protection supplémentaire, ce que `workspace.keyStatus` dit.
+   */
+  keyCipher?: KeyCipher | null;
 }
 
 const INVALID_FILENAME = /[<>:"/\\|?*\u0000-\u001f]/g;
@@ -153,8 +160,9 @@ export class BackendApp {
   };
 
   constructor(options: BackendAppOptions) {
-    const { secrets, printer, vault, ...opts } = options;
+    const { secrets, printer, vault, keyCipher, ...opts } = options;
     this.opts = opts;
+    this.keys = new StationKeyStore(opts.settingsDir, keyCipher ?? null);
     this.vault = vault ?? null;
     this.settings = new AppSettingsStore(opts.settingsDir);
     this.mountPermits = new MountPermits(this.settings, () => ((opts.clock ? opts.clock() : new Date()).toISOString()));
@@ -166,6 +174,7 @@ export class BackendApp {
     const store = vault ? vault.store : (secrets ?? new MemorySecretStore());
     this.manager = new WorkspaceManager({
       appVersion: opts.appVersion,
+      keys: this.keys,
       modules: this.modules,
       // SEC-01 : le crochet `beforeMigrate` reçoit la même vue scopée que le contexte du module
       // (clé des sauvegardes automatiques dans le coffre du poste).
@@ -467,6 +476,12 @@ export class BackendApp {
     // (revue MC48-K-7). Un magasin refusé (lien, fichier, dossier non sûr) n'empêche pas l'ouverture : ses temporaires
     // restent, ses opérations le refusent (`has` et `pathOf` compris pour un lien ou un fichier, revues MC50-BR-1 et
     // MC51-BR-3). Un appel en cours garde le magasin de son début, même si l'espace est fermé entre-temps (MC50-BR-3).
+    // Clé de l'espace ouvert (D-315) : sa copie en mémoire est oubliée à la fermeture (`detach`).
+    try {
+      this.sessionKeyId = readKeyFile(session.info.directory)?.keyId ?? null;
+    } catch {
+      this.sessionKeyId = null;
+    }
     const store = new WorkspaceContentStore(session.info.directory, this.modules);
     try {
       store.cleanTemporaries();
@@ -507,6 +522,30 @@ export class BackendApp {
     // Une fermeture qui échoue (base ou verrou) ne laisse pas une session fermée mais encore attachée.
     this.session = null;
     session?.close();
+    // Case « Se souvenir sur ce poste » décochée (D-315) : la clé tenue en mémoire est oubliée avec l'espace ; rouvrir
+    // l'espace redemande son mot de passe. Une clé écrite sur le poste reste.
+    if (this.sessionKeyId) this.keys.release(this.sessionKeyId);
+    this.sessionKeyId = null;
+  }
+
+  private sessionKeyId: string | null = null;
+  /**
+   * Clé d'un espace restauré tenue en mémoire pour l'ouverture qui suit la restauration (D-315) : oubliée après la
+   * prochaine ouverture ou création si elle n'a pas servi (revue indépendante : un espace restauré jamais ouvert ne doit
+   * pas rester ouvrable sans mot de passe).
+   */
+  private pendingKeyId: string | null = null;
+
+  /** Note la clé d'un espace restauré, tenue en mémoire jusqu'à l'ouverture qui suit (réservé au module de sauvegarde). */
+  holdRestoredKey(keyId: string): void {
+    if (this.pendingKeyId && this.pendingKeyId !== keyId && this.pendingKeyId !== this.sessionKeyId) this.keys.release(this.pendingKeyId);
+    this.pendingKeyId = keyId;
+  }
+
+  private settlePendingKey(): void {
+    const pending = this.pendingKeyId;
+    this.pendingKeyId = null;
+    if (pending && pending !== this.sessionKeyId && !this.keys.remembered(pending)) this.keys.release(pending);
   }
 
   private refuseWhileOpening(): void {
@@ -515,11 +554,107 @@ export class BackendApp {
     }
   }
 
-  createWorkspace(directory: string, name: string): WorkspaceInfo {
+  /**
+   * État du chiffrement de l'espace ouvert (D-315) : `passwordSet` dit si un mot de passe permet de le rouvrir ;
+   * `remembered` si sa clé est écrite sur ce poste (case « Se souvenir sur ce poste ») ou seulement tenue en mémoire ;
+   * `protection` si une clé écrite sur ce poste y est (ou y serait) protégée par le chiffrement du système (`os`) ou non.
+   */
+  keyStatus(): { passwordSet: boolean; remembered: boolean; protection: 'os' | 'none' } {
+    const session = this.requireSession();
+    const file = readKeyFile(session.info.directory);
+    const kept = file ? this.keys.get(file.keyId) : null;
+    if (!file || !kept) throw new PosError('NOT_FOUND', 'La clé de cet espace n’est pas gardée sur ce poste.');
+    return { passwordSet: file.password !== null, remembered: kept.remembered, protection: kept.protection };
+  }
+
+  /**
+   * Case « Se souvenir sur ce poste » de l'espace ouvert (D-315). Cocher écrit sa clé sur ce poste : le mot de passe de
+   * l'espace est exigé, pour que quelqu'un qui passe devant un poste resté ouvert ne puisse pas s'y faire garder l'espace.
+   * Décocher (« Oublier ce poste ») efface la clé écrite sur ce poste : le mot de passe sera demandé à la prochaine
+   * ouverture ; il est donc exigé ici aussi, et le retrait est refusé tant qu'aucun mot de passe n'est choisi (l'espace ne
+   * se rouvrirait plus). Inscrit au journal.
+   */
+  setRememberOnStation(remember: boolean, password: string | undefined): { passwordSet: boolean; remembered: boolean; protection: 'os' | 'none' } {
+    const session = this.requireSession();
+    const file = readKeyFile(session.info.directory);
+    const kept = file ? this.keys.get(file.keyId) : null;
+    if (!file || !kept) throw new PosError('NOT_FOUND', 'La clé de cet espace n’est pas gardée sur ce poste.');
+    if (remember === kept.remembered) return this.keyStatus();
+    if (!remember && !file.password) {
+      throw new PosError('VALIDATION', 'Choisissez d’abord un mot de passe pour cet espace : sans lui, il ne pourrait plus être rouvert une fois ce poste oublié.');
+    }
+    // Mot de passe exigé dans les deux sens : pour se souvenir (quelqu'un devant un poste resté ouvert), et pour oublier
+    // (revue indépendante : oublier un poste sans connaître le mot de passe rendrait l'espace impossible à rouvrir).
+    const opened = password === undefined || !file.password ? null : openKeyFile(file, password);
+    if (file.password && (!opened || !Buffer.from(opened).equals(Buffer.from(kept.key)))) {
+      throw new PosError(
+        'VALIDATION',
+        password === undefined
+          ? remember
+            ? 'Saisissez le mot de passe de l’espace pour qu’il soit gardé sur ce poste.'
+            : 'Saisissez le mot de passe de l’espace pour que ce poste l’oublie : vérifiez que vous le connaissez, il sera demandé à la prochaine ouverture.'
+          : 'Ce mot de passe n’ouvre pas cet espace : rien n’a été changé.',
+        { wrongPassword: password !== undefined },
+      );
+    }
+    if (remember) {
+      this.keys.set(file.keyId, kept.key);
+    } else {
+      // L'espace reste ouvert : sa clé reste en mémoire jusqu'à sa fermeture.
+      this.keys.hold(file.keyId, kept.key);
+      this.keys.delete(file.keyId);
+    }
+    session.tx(() =>
+      session.record({
+        projectId: null,
+        entityKind: 'workspace',
+        entityId: session.info.id,
+        action: remember ? 'key_remembered' : 'key_forgotten',
+        data: { summary: remember ? 'Clé de l’espace gardée sur ce poste' : 'Clé de l’espace oubliée par ce poste : mot de passe demandé à chaque ouverture' },
+      }),
+    );
+    return this.keyStatus();
+  }
+
+  /**
+   * Choisit ou change le mot de passe de l'espace ouvert (D-315). Un mot de passe déjà choisi doit être donné
+   * (`current`) : quelqu'un qui passe devant un poste resté ouvert ne peut pas le remplacer. La clé de données ne change
+   * pas ; seul le fichier de clé de l'espace est réécrit. Inscrit au journal, sans le mot de passe.
+   */
+  setWorkspacePassword(current: string | undefined, next: string): { passwordSet: true; remembered: boolean; protection: 'os' | 'none' } {
+    const session = this.requireSession();
+    const directory = session.info.directory;
+    const file = readKeyFile(directory);
+    const kept = file ? this.keys.get(file.keyId) : null;
+    if (!file || !kept) throw new PosError('NOT_FOUND', 'La clé de cet espace n’est pas gardée sur ce poste.');
+    if (file.password) {
+      const opened = current === undefined ? null : openKeyFile(file, current);
+      if (!opened || !Buffer.from(opened).equals(Buffer.from(kept.key))) {
+        throw new PosError('VALIDATION', current === undefined ? 'Saisissez le mot de passe actuel de l’espace pour le changer.' : 'Le mot de passe actuel de l’espace est inexact : rien n’a été changé.', { wrongPassword: current !== undefined });
+      }
+    }
+    writeKeyFile(directory, rewrapKeyFile(file, kept.key, next));
+    session.tx(() =>
+      session.record({
+        projectId: null,
+        entityKind: 'workspace',
+        entityId: session.info.id,
+        action: file.password ? 'password_changed' : 'password_set',
+        data: { summary: file.password ? 'Mot de passe de l’espace changé' : 'Mot de passe de l’espace choisi' },
+      }),
+    );
+    return { passwordSet: true, remembered: kept.remembered, protection: kept.protection };
+  }
+
+  /** Clés des espaces gardées sur ce poste (D-315) : réservé aux modules du socle (sauvegarde, restauration). */
+  readonly keys: StationKeyStore;
+
+  createWorkspace(directory: string, name: string, password?: string, rememberOnStation = false): WorkspaceInfo {
     this.refuseWhileOpening();
     this.closeWorkspace();
     this.forgetReopenError();
-    return this.attach(this.manager.create(directory, name, this.profile()));
+    this.settlePendingKey();
+    return this.attach(this.manager.create(directory, name, this.profile(), password ?? null, rememberOnStation));
   }
 
   /**
@@ -534,7 +669,7 @@ export class BackendApp {
    * Ouvre un espace (UC-02). Asynchrone (EC-25) : une ouverture qui met l'espace à jour annonce sa progression
    * (`onWorkspaceOpening`, `app.startup`) et s'annule pendant la sauvegarde de sécurité (`cancelOpening`).
    */
-  async openWorkspace(directory: string, opts: { takeOverLock?: LockTakeOver; documentsFolderPath?: string } = {}): Promise<WorkspaceInfo> {
+  async openWorkspace(directory: string, opts: { takeOverLock?: LockTakeOver; documentsFolderPath?: string; password?: string; rememberOnStation?: boolean } = {}): Promise<WorkspaceInfo> {
     // Refus avant tout : l'espace courant n'est pas fermé pour un dossier sans chemin complet.
     const target = resolve(requireFullPath(directory));
     if (this.session && resolve(this.session.info.directory) === target) return this.currentInfo()!;
@@ -549,12 +684,15 @@ export class BackendApp {
       const session = await this.manager.open(target, this.profile(), {
         ...(opts.takeOverLock ? { takeOverLock: opts.takeOverLock } : {}),
         ...(opts.documentsFolderPath ? { documentsFolderPath: opts.documentsFolderPath } : {}),
+        ...(opts.password !== undefined ? { password: opts.password } : {}),
+        ...(opts.rememberOnStation ? { rememberOnStation: true } : {}),
         signal: opening.controller.signal,
         onProgress: (step) => this.reportOpening(opening, step),
       });
       return this.attach(session);
     } finally {
       this.opening = null;
+      this.settlePendingKey();
       if (opening.step) this.emitOpening(null);
       settle();
     }

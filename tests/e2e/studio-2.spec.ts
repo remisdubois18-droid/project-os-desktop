@@ -16,6 +16,7 @@ import { documentsSimpleMethod } from '../fixtures/example-methods';
 import { launch, sandbox, shot } from './app';
 import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
 import { ongletProjet } from './helpers/onglets-projet';
+import { pickPerson } from './helpers/personne';
 
 async function stubOpenDialog(app: ElectronApplication, path: string): Promise<void> {
   await app.evaluate(({ dialog }, file) => {
@@ -37,6 +38,9 @@ test('Studio 2 : sections, bloc Risques, impact documentaire, projet et relance'
   page.on('dialog', (d) => void d.accept());
   await page.getByLabel('Nom de l’espace').fill('Studio 2');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Studio 2'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Studio 2');
   const dialog = page.getByRole('dialog');
@@ -163,7 +167,7 @@ test('Studio 2 : sections, bloc Risques, impact documentaire, projet et relance'
   await dialog.getByLabel('Titre').fill('Chiffrer la solution');
   await dialog.getByLabel('Début').fill('2026-10-01');
   await dialog.getByLabel('Échéance').fill('2026-10-05');
-  await dialog.getByLabel('Responsable').fill('Claire');
+  await pickPerson(dialog.getByLabel('Responsable'), 'Claire');
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
   await ongletProjet(page, 'Actions');
@@ -199,6 +203,9 @@ test('Studio 2 : blocs Budget et charge et Réunions saisis sans JSON, conservé
   page.on('dialog', (d) => void d.accept());
   await page.getByLabel('Nom de l’espace').fill('Modules');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Modules'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await openMethods(page);
   await page.getByRole('button', { name: 'Créer une méthode vide' }).click();
