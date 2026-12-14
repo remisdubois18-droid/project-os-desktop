@@ -56,8 +56,11 @@ describe('D-335 — hypothèses du RAID', () => {
   });
   it('l’exemple ajoute un type d’hypothèse valide à une méthode qui n’en a pas', () => {
     const r = withAssumptionExample(structuredClone(simpleMethod_sansHypothese()));
-    expect(resolveRaidConfig(r.definition).issues).toEqual([]);
-    expect(resolveRaidConfig(r.definition).config?.assumptions?.[0]?.invalidState).toBe('invalidee');
+    expect(r.refusal).toBeNull();
+    expect(resolveRaidConfig(r.definition!).issues).toEqual([]);
+    expect(resolveRaidConfig(r.definition!).config?.assumptions?.[0]?.invalidState).toBe('invalidee');
+    // Seconde demande : refus écrit, rien n'est remplacé.
+    expect(withAssumptionExample(r.definition!).refusal).not.toBeNull();
   });
 });
 
