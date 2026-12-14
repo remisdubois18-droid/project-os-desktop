@@ -392,7 +392,7 @@ export function TranscriptPanel({ transcriptId, projectId, recordingId, afterTex
                             ? `Aucune proposition : ${r.run.error}`
                             : r.run.outcome === 'drafted'
                               ? `${plural(r.drafts.length, 'proposition présentée', 'propositions présentées')} ci-dessous : publiez-les dans l’équipe. Aucun élément ni proposition n’a été créé.`
-                              : `${plural(r.proposals.length, 'proposition', 'propositions')} à valider (onglet « Assistants » du projet). Aucun élément n’a été créé.`,
+                              : `${plural(r.proposals.length, 'proposition', 'propositions')} à valider (onglet « Assistant IA » du projet). Aucun élément n’a été créé.`,
                         );
                         setPreview(null);
                         setRepeat(false);

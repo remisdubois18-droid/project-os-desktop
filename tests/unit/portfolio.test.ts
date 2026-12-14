@@ -90,7 +90,7 @@ describe('indicateurs par projet', () => {
     expect(row.nextMilestone).toMatchObject({ applicable: false });
     expect(row.risks).toMatchObject({ applicable: true, value: { open: 2, unrated: 0, highest: { key: 'critique', count: 1, isTopOfScale: true } } });
     expect(row.budget).toMatchObject({ applicable: true, value: { currency: '€', planned: 1000, committed: 1500, overrun: true } });
-    expect(row.tabs.risks).toBe('tab:risks');
+    expect(row.tabs.risks).toBe('tab:raid');
     expect(row.tabs.budget).toBe('tab:finance');
   });
 

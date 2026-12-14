@@ -57,6 +57,8 @@ export interface ProjectInput {
   lastEventSummary?: string | undefined;
   /** Dépendances de ce projet en conflit (voir `dependencies.ts`). */
   dependencyConflicts: number;
+  /** Programme et direction du projet (audit FUN-03), lus par l'appelant ; absent : non classé. */
+  classification?: { program: { id: string; name: string } | null; direction: string | null } | undefined;
   /**
    * MANDAT-AUTONOMIE, tranche l3-5c (D-291 Q26) : éléments retirés de l'avancement seul — les éditions diffusées des points qui ne
    * portent aucun document attendu par la méthode, calculées par l'appelant sur les seuls éléments `items` (règle unique
@@ -475,6 +477,8 @@ export function computeProjectRow(input: ProjectInput, today: string): Portfolio
     budget: budgetIndicator(prep, budgetLines, project),
     dependencyConflicts: input.dependencyConflicts,
     lastActivity: activity(input.lastEvent, input.lastEventSummary),
+    program: input.classification?.program ?? null,
+    direction: input.classification?.direction ?? null,
     tabs: {
       phase: 'phases',
       nextMilestone: def.phases.length > 0 ? 'phases' : 'cockpit',
@@ -482,7 +486,7 @@ export function computeProjectRow(input: ProjectInput, today: string): Portfolio
       overdue: 'cockpit',
       blocked: 'cockpit',
       pendingDecisions: 'cockpit',
-      risks: 'tab:risks',
+      risks: 'tab:raid', // D-321 : les risques sont dans l'onglet « RAID »
       budget: 'tab:finance',
       dependencies: 'tab:dependencies',
       lastActivity: 'history',

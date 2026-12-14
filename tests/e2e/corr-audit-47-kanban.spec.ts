@@ -8,7 +8,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { MethodDefinition } from '../../src/core/contracts/method';
-import { isoToday, launch, sandbox, shot, type Sandbox } from './app';
+import { isoToday, kanbanSansStatut, launch, sandbox, shot, type Sandbox } from './app';
 import { applyHostedDisplay, dragCardToPosition, START_COLUMN } from './helpers/kanban';
 import { tabUntilFocused } from './helpers/keyboard';
 import { boardMenuEntries } from './helpers/tl2-menus';
@@ -163,6 +163,7 @@ test('plus de « Exception justifiée… » au tableau : déposer une carte vers
   test.setTimeout(180_000);
   const s = sandbox();
   const { app, page, projectId } = await setup(s, 'Projet refus', /Méthode d’essai refus/, publishRefusMethod);
+  await kanbanSansStatut(page, projectId); // ces essais portent sur le rangement libre (K-LIBRE)
   const make = (title: string) => api<{ id: string; ref: string }>(page, 'items.create', { projectId, typeKey: 'action', title });
   const put = async (id: string, to: string) => api(page, 'items.transition', { id, rev: (await api<{ rev: number }>(page, 'items.get', { id })).rev, to });
   const a1 = await make('Une');
@@ -194,6 +195,7 @@ test('filtre « En retard » : déplacer une carte au clavier ne la fait pas sor
   test.setTimeout(180_000);
   const s = sandbox();
   const { app, page, projectId } = await setup(s, 'Projet retard', /Méthode simple/);
+  await kanbanSansStatut(page, projectId); // ces essais portent sur le rangement libre (K-LIBRE)
   const old = '2020-01-01';
   for (const [n, due] of [[1, old], [2, isoToday()]] as const) await api(page, 'items.create', { projectId, typeKey: 'action', title: `Carte ${n}`, fields: { echeance: due, responsable: 'Alex' } });
   await ongletProjet(page, 'Kanban', { exact: true });

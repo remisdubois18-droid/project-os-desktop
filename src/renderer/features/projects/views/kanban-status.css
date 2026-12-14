@@ -1,19 +1,5 @@
-/* Tranche l3-6 (D-293 Q28) : bandeau du choix, fenêtre du choix, panneau de refus et fenêtre de commentaire d'un dépôt. Feuille neuve
+/* Tranche l3-6 (D-293 Q28) : ligne et fenêtre du choix, panneau de refus et fenêtre de commentaire d'un dépôt. Feuille neuve
    (garde UI-SOMBRE : aucune déclaration ajoutée aux feuilles qui existaient au commit 990da057) ; couleurs par les variables du thème. */
-.kanban-status-question {
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 0.6rem 0.8rem;
-  margin: 0.4rem 0;
-  background: var(--surface);
-}
-.kanban-status-title {
-  font-size: 1rem;
-  margin: 0 0 0.3rem;
-}
-.kanban-status-ask {
-  margin: 0 0 0.3rem;
-}
 .kanban-status-actions {
   display: flex;
   flex-wrap: wrap;

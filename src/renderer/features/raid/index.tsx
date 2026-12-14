@@ -2,10 +2,13 @@
  * Module d'interface « raid » — responsable : chantier BAO-11 (UC-17, UC-15).
  * Onglet de projet « RAID » (groupe « pilotage ») : disponible si la méthode a un type de trait `risk`, `action` ou
  * `decision`, ou un bloc `modules.raid`. Emplacement du Studio pour régler le bloc et ajouter l'exemple « Problème ».
+ * Audit US-020 (FUN-10) : l'ancien module « risks » y est fusionné. La section « Risques » porte la matrice probabilité × impact, et
+ * l'encart « Risques principaux » du tableau de bord mène ici.
  */
 import { typesWithTrait } from '../../../core/domain/method-model';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import type { FeatureModule } from '../types';
+import { RaidRisksCard } from './RaidRisksCard';
 import { RaidStudioInsert } from './RaidStudio';
 import { RaidTab } from './RaidTab';
 import './raid.css';
@@ -24,6 +27,14 @@ export const raidFeature: FeatureModule = {
       group: 'pilotage',
       isAvailable: (ctx) => raidAvailable(ctx.method.definition),
       render: (ctx) => <RaidTab ctx={ctx} />,
+    },
+  ],
+  cockpitCards: [
+    {
+      key: 'risks',
+      order: 20,
+      isAvailable: (ctx) => typesWithTrait(ctx.method.definition, 'risk').length > 0,
+      render: (ctx) => <RaidRisksCard ctx={ctx} />,
     },
   ],
   studioInserts: [{ key: 'raid-studio', target: 'types', order: 30, render: (ctx) => <RaidStudioInsert {...ctx} /> }],

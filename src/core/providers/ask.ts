@@ -39,6 +39,16 @@ export const SUMMARY_MAX_CHARS = 120_000;
 
 /** Taille maximale d'une question (caractères ; choix de coordination, §2.2). */
 export const ASK_QUESTION_MAX = 4000;
+/**
+ * Conversation avec l'assistant Projet (chantier ASSISTANT-IA-CLAUDE) : nombre maximal d'échanges précédents joints à
+ * une demande, et taille maximale d'une réponse précédente reçue de l'écran (caractères ; la réponse gardée en fait au
+ * plus 20 000). Le serveur n'en garde ensuite que ce qui tient dans `ASK_HISTORY_CHARS`, du plus récent au plus ancien.
+ */
+export const ASK_HISTORY_MAX = 10;
+export const ASK_HISTORY_ANSWER_MAX = 25_000;
+/** Part du texte envoyé réservée aux échanges précédents (caractères) ; chaque réponse y est raccourcie à `ASK_HISTORY_ANSWER_KEPT`. */
+export const ASK_HISTORY_CHARS = 12_000;
+export const ASK_HISTORY_ANSWER_KEPT = 2_000;
 /** Nombre maximal de types choisis dans le périmètre d'une demande de projet. */
 export const ASK_PERIMETER_TYPES_MAX = 50;
 
