@@ -10,7 +10,6 @@
  *     nombre ne bloque pas le jalon.
  */
 import { join } from 'node:path';
-import { writeFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { NativeDocument, NativeEditBlock } from '../../src/core/contracts/api/documents';
@@ -24,6 +23,7 @@ import { createDeliverable } from '../../src/renderer/features/documents/create-
 import type { StepCall } from '../../src/renderer/features/documents/example-model-steps';
 import { p, writeDocx } from '../fixtures/documents/docx-builder';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { overwriteFile } from '../helpers/remplacer-fichier';
 
 // Relance 1 : les vrais chargeurs de l'écran (`loadVisaPanel`, `loadVisaSections`, `readCarrierSections`) lisent sous l'aperçu des
 // droits ; ici, poste seul, chaque lecture part vers l'application réelle (`app.call`), sans rien simuler de la réponse.
@@ -228,7 +228,7 @@ describe('j2b (b) — sections « à rédiger » de la Note de cadrage (D-291, Q
     const detail = await app.call('documents.get', { documentId: pv.id });
     expect(await readCarrierSections(id, wanted, [pv as never], new Map([[pv.id, detail]]))).toEqual(new Map([[pv.id, { current: 1, counts: new Map([[1, 0]]) }]]));
 
-    writeFileSync(detail.versions[0]!.absolutePath, 'altéré');
+    overwriteFile(detail.versions[0]!.absolutePath, 'altéré');
     const after = await app.call('documents.get', { documentId: pv.id });
     expect(after.versions[0]!.intact).toBe(false);
     // Les vrais chargeurs : aucun nombre.

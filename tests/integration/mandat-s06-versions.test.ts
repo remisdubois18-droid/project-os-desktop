@@ -25,6 +25,7 @@ import { documentsSimpleMethod } from '../fixtures/example-methods';
 import { writeWordLikeDocx } from '../fixtures/documents/docx-builder';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { exigerLibreOffice } from '../helpers/exigence-composants.mjs';
+import { pathToFileURL } from 'node:url';
 
 /* Code de l'écran chargé à l'exécution (comme `sec2b-ecran-import-dossier`) : signatures recopiées de `DocumentsImport.tsx`. */
 const RUNTIME = { client: '../../src/renderer/api/client', screen: '../../src/renderer/features/imports/DocumentsImport' };
@@ -329,7 +330,7 @@ describe.skipIf(!available)('S06 — versions d’un ancien format (.doc convert
     const docs: Record<string, { day: number; path: string }> = {};
     ['v1', 'v2', 'final'].forEach((mark, i) => {
       const docx = writeWordLikeDocx(join(work, `src-${mark}.docx`), { title: `PV recette ${mark}` });
-      spawnSync(status!.path!, ['--headless', `-env:UserInstallation=file://${join(work, 'profil')}`, '--convert-to', 'doc', '--outdir', work, docx], { encoding: 'utf8', timeout: 120_000 });
+      spawnSync(status!.path!, ['--headless', `-env:UserInstallation=${pathToFileURL(join(work, 'profil')).href}`, '--convert-to', 'doc', '--outdir', work, docx], { encoding: 'utf8', timeout: 120_000 });
       const doc = join(work, `src-${mark}.doc`);
       if (!existsSync(doc)) throw new Error(`LibreOffice n'a pas produit ${doc}`);
       docs[`PV recette ${mark}.doc`] = { day: i + 1, path: doc };

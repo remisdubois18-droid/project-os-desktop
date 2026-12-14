@@ -23,6 +23,7 @@ import { formatDateFr } from '../../src/core/domain/dates';
 import { visaLine } from '../../src/core/doc-reviews';
 import { escapeXml } from '../../src/core/documents/xml';
 import { OLD_CITATION, SPOKEN_TEXT, MAIL_SUBJECT, poste, seedDemenagement, seedExtras, sql, testEnv, type TestEnv } from './f1a-montage';
+import { overwriteFile } from '../helpers/remplacer-fichier';
 
 let env: TestEnv;
 afterEach(() => env?.cleanup());
@@ -147,8 +148,8 @@ describe('s36a1 : exporter le dossier complet d’un projet', () => {
     // --- 2. Pannes du dossier partagé, puis forme en clair (archive ZIP standard).
     rmSync(removed.versions[0]!.absolutePath, { force: true });
     const ss = sameSize.versions[0]!;
-    writeFileSync(ss.absolutePath, 'Devis 9900 euros\n');
-    writeFileSync(otherSize.versions[0]!.absolutePath, 'Inventaire complété avec trois lignes\n');
+    overwriteFile(ss.absolutePath, 'Devis 9900 euros\n');
+    overwriteFile(otherSize.versions[0]!.absolutePath, 'Inventaire complété avec trois lignes\n');
     const target = join(env.root, 'hors-dossier-secret.txt');
     writeFileSync(target, 'SECRET-HORS-DOSSIER\n');
     const lk = linked.versions[0]!.absolutePath;

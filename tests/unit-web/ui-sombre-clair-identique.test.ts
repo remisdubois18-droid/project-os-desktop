@@ -4,12 +4,13 @@
  * Seules exceptions admises, écrites ci-dessous : des jetons nouveaux dans `:root`, et `.documents-preview { color }` (égale à `--text` en clair).
  */
 import { describe, expect, it } from 'vitest';
+import { cheminDe } from './chemin-fichier';
 
 const nodeCp = 'node:child_process';
 const nodeFs = 'node:fs';
 const cp = (await import(nodeCp)) as { execFileSync(c: string, a: string[], o: { encoding: 'utf8'; cwd: string; maxBuffer: number }): string };
 const fs = (await import(nodeFs)) as { readFileSync(p: string, e: string): string; readdirSync(p: string, o: { recursive: true }): string[] };
-const repo = new URL('../../', import.meta.url).pathname;
+const repo = cheminDe(new URL('../../', import.meta.url));
 const BASE = '990da057';
 
 type Decl = { key: string; value: string };

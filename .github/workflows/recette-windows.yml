@@ -102,12 +102,12 @@ jobs:
             # D-226 : liste facultative de fichiers Vitest (recette ciblée) ; absente ou vide = toute la suite, comme avant.
             # D-228 : motif ancré par \A et \z (début et fin exacts du texte) : « $ » admettrait un retour à la ligne final,
             # qui ouvrirait une ligne dans GITHUB_OUTPUT.
-            vitest_files=$(jq -r '(.vitest_files // []) | map(select(test("\\Atests/(unit|integration)/[A-Za-z0-9._-]+[.]test[.]ts\\z"))) | join(" ")' .github/recette-windows.demande.json)
+            vitest_files=$(jq -r '(.vitest_files // []) | map(select(test("\\Atests/(unit|unit-web|integration)/[A-Za-z0-9._-]+[.]test[.]ts\\z"))) | join(" ")' .github/recette-windows.demande.json)
             demandes=$(jq -r '(.vitest_files // []) | length' .github/recette-windows.demande.json)
-            retenus=$(jq -r '(.vitest_files // []) | map(select(test("\\Atests/(unit|integration)/[A-Za-z0-9._-]+[.]test[.]ts\\z"))) | length' .github/recette-windows.demande.json)
+            retenus=$(jq -r '(.vitest_files // []) | map(select(test("\\Atests/(unit|unit-web|integration)/[A-Za-z0-9._-]+[.]test[.]ts\\z"))) | length' .github/recette-windows.demande.json)
             # Une entrée hors du motif refuse toute la demande (jamais de repli silencieux sur toute la suite, plus coûteuse) ;
             # la liste refusée n'est pas recopiée dans les sorties.
-            if [ "$demandes" != "$retenus" ]; then echo "demande refusée : $((demandes - retenus)) entrée(s) de vitest_files hors du motif tests/(unit|integration)/<nom>.test.ts"; autorise=false; vitest_files=; fi
+            if [ "$demandes" != "$retenus" ]; then echo "demande refusée : $((demandes - retenus)) entrée(s) de vitest_files hors du motif tests/(unit|unit-web|integration)/<nom>.test.ts"; autorise=false; vitest_files=; fi
             # D-228 (contre-vérification) : une recette ciblée joue aussi les fichiers témoins des composants que la tâche
             # « tests » installe et exige (LibreOffice, composant OneNote) : sans eux, la part payée serait rouge par
             # construction (« aucun fichier témoin joué »). Liste recopiée de TEMOINS_VITEST
@@ -173,14 +173,15 @@ jobs:
         timeout-minutes: 15
         shell: bash
         run: bash scripts/windows/preparer-composant-one.sh "$ONE_WASM_MANIFEST_SHA256" "$ONE_WASM_MODULE_SHA256"
-      - name: Hand the component to the Windows unit-test parts (1-day retention; never an installer)
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      # Recette de décembre 2026 : transmis par le cache d'Actions (clé propre à la révision et au lancement), plus par un
+      # artefact : le quota de stockage des artefacts du compte, atteint le 2026-12-13 (run 49052240207), privait les parts
+      # Windows du composant. Jamais un installateur ; le cache n'est relu que par les parts Windows de ce lancement.
+      - name: Hand the component to the Windows unit-test parts (Actions cache, this run only; never an installer)
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25
         with:
-          name: composant-one-win32-x64-${{ github.sha }}-${{ github.run_id }}
-          path: build/one/win32-x64/
-          if-no-files-found: error
-          retention-days: 1
-          include-hidden-files: false
+          key: composant-one-win32-x64-${{ github.sha }}-${{ github.run_id }}
+          path: build/one/win32-x64
+          enableCrossOsArchive: true
 
   tests:
     name: Contrôles et tests unitaires et d'intégration (part ${{ matrix.part }}/${{ needs.demande.outputs.nb_parts }})
@@ -209,7 +210,8 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-          fetch-depth: 1
+          # Historique complet : tests/unit-web/ui-sombre-clair-identique.test.ts relit les feuilles de style de la base 990da057.
+          fetch-depth: 0
           submodules: false
           lfs: false
       - name: Node runtime
@@ -284,10 +286,12 @@ jobs:
           Write-Host '[recette] LibreOffice installé et contrôlé : PROJECT_OS_REQUIRE_LIBREOFFICE=1 pour la suite de la part'
       - name: Optional OneNote component (WebAssembly from the Ubuntu job; an unprepared component is never counted as a success)
         if: ${{ always() }}
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25
         with:
-          name: composant-one-win32-x64-${{ github.sha }}-${{ github.run_id }}
+          key: composant-one-win32-x64-${{ github.sha }}-${{ github.run_id }}
           path: build/one/win32-x64
+          enableCrossOsArchive: true
+          fail-on-cache-miss: true
       - name: Optional OneNote component check (pinned SHA-256 of the manifest and of the module)
         if: ${{ always() }}
         timeout-minutes: 5
@@ -425,6 +429,9 @@ jobs:
           }
       - name: Preserve bounded logs
         if: ${{ always() }}
+        # Journaux de confort (les extraits bornés sont déjà au journal de la tâche) : un quota d'artefacts atteint ne fait pas
+        # échouer la recette.
+        continue-on-error: true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: recette-windows-tests-${{ github.sha }}-${{ github.run_id }}-part${{ matrix.part }}
@@ -468,6 +475,10 @@ jobs:
           npm.cmd ci --no-audit --no-fund
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           node node_modules/electron/install.js
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # Navigateur de Playwright (coquille sans interface) pour les quelques parcours qui essaient les aides de test sur une
+          # page seule (tests/e2e/onglets-plus-aide.spec.ts) ; l'application, elle, se lance par Electron.
+          node node_modules/playwright/cli.js install --only-shell chromium
           exit $LASTEXITCODE
       - name: Optional Access reader (Java 21 of the image, Jackcess pinned by SHA-256)
         id: access
@@ -501,6 +512,15 @@ jobs:
         run: |
           node scripts/build.mjs
           exit $LASTEXITCODE
+      - name: Screen size of the Linux runs (1440x900)
+        # Recette de décembre 2026 : l'écran par défaut de l'ouvrier Windows (1024x768) rétrécit la fenêtre de l'application ;
+        # des parcours écrits sous Xvfb 1440x900 (scripts/run-e2e.mjs) y trouvaient des onglets passés dans « Plus » ou une
+        # largeur d'impression bornée. Même taille d'écran ; un échec est écrit au journal, les parcours tournent quand même.
+        shell: pwsh
+        run: |
+          try { Set-DisplayResolution -Width 1440 -Height 900 -Force -ErrorAction Stop } catch { Write-Host "[recette] taille d'écran non modifiée : $($_.Exception.Message)" }
+          Add-Type -AssemblyName System.Windows.Forms
+          Write-Host ("[recette] écran : {0}" -f [System.Windows.Forms.Screen]::PrimaryScreen.Bounds)
       - name: End-to-end journeys on the sources
         id: parcours
         # D-226 : plafond de l'étape 150 min ; Playwright s'arrête de lui-même à 140 min (--global-timeout) et imprime alors
@@ -565,6 +585,9 @@ jobs:
           }
       - name: Preserve bounded logs
         if: ${{ always() }}
+        # Journaux de confort (les extraits bornés sont déjà au journal de la tâche) : un quota d'artefacts atteint ne fait pas
+        # échouer la recette.
+        continue-on-error: true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: recette-windows-e2e-${{ github.sha }}-${{ github.run_id }}
@@ -595,7 +618,8 @@ jobs:
     # D-226 : même suite que les sources (668 parcours, un seul ouvrier), après construction et installation.
     # D-227 : + 15 min (plafond de l'étape LibreOffice, ≈ 5 min attendues) + 30 min (plafond de la seconde passe, avec
     # LibreOffice), même marge qu'avant (210 min auparavant).
-    timeout-minutes: 255
+    # Recette de décembre 2026 : + 15 min (paquet de recette construit et installé après le paquet diffusé).
+    timeout-minutes: 270
     steps:
       - name: Preserve verified source bytes
         shell: pwsh
@@ -620,6 +644,10 @@ jobs:
           npm.cmd ci --no-audit --no-fund
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           node node_modules/electron/install.js
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # Navigateur de Playwright (coquille sans interface) pour les quelques parcours qui essaient les aides de test sur une
+          # page seule (tests/e2e/onglets-plus-aide.spec.ts) ; l'application, elle, se lance par Electron.
+          node node_modules/playwright/cli.js install --only-shell chromium
           exit $LASTEXITCODE
       - name: Optional Access reader (Java 21 of the image, Jackcess pinned by SHA-256; packaged, checked by the package inspection)
         id: access
@@ -679,12 +707,49 @@ jobs:
           $asarInstalled = (Get-FileHash (Join-Path $exe.DirectoryName 'resources/app.asar') -Algorithm SHA256).Hash
           Write-Host "[recette] app.asar built=$asarBuilt installed=$asarInstalled"
           if ($asarBuilt -ne $asarInstalled) { throw 'INSTALLED_CODE_DIFFERS_FROM_BUILT_CODE' }
-          "PROJECT_OS_E2E_EXECUTABLE=$($exe.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
       - name: Fuses of the installed executable
         shell: pwsh
         run: |
           node scripts/check-package.mjs release/win-unpacked
           exit $LASTEXITCODE
+      - name: Recette package for the journeys (Node debugger fuse kept for Playwright only; installed over, never uploaded)
+        # Recette de décembre 2026 (run 49052240207) : depuis SEC-02, le paquet diffusé coupe EnableNodeCliInspectArguments ;
+        # Playwright, qui lance l'application avec --inspect=0, ne s'y attache plus (« electron.launch: Timeout » sur chaque
+        # parcours). Le paquet diffusé est contrôlé ci-dessus (fusibles fermés) ; les parcours tournent sur le paquet de
+        # recette (POS_DIST_RECETTE=1, docs/securite/SEC02_FUSIBLES.md) : seul ce fusible y reste actif, RunAsNode coupé.
+        timeout-minutes: 30
+        shell: pwsh
+        run: |
+          $started = Get-Date
+          $env:POS_DIST_RECETTE = '1'
+          cmd /c "npm.cmd run dist:win 2>&1" | Tee-Object -FilePath (Join-Path $env:RUNNER_TEMP 'dist-win-recette.log')
+          $code = $LASTEXITCODE
+          Write-Host "[recette] dist:win (paquet de recette) exit=$code"
+          if ($code -ne 0) { exit $code }
+          node scripts/check-package.mjs release/win-unpacked
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Remove-Item Env:POS_DIST_RECETTE
+          $version = (Get-Content -Raw package.json | ConvertFrom-Json).version
+          $setup = Get-Item (Join-Path (Get-Location) "release/Project-OS-Setup-$version.exe")
+          if ($setup.LastWriteTime -lt $started) { throw 'INSTALLER_OLDER_THAN_BUILD' }
+          $p = Start-Process -FilePath $setup.FullName -ArgumentList '/S' -WindowStyle Hidden -Wait -PassThru
+          Write-Host "[recette] installer (paquet de recette) exit=$($p.ExitCode)"
+          if ($p.ExitCode -ne 0) { throw "INSTALLER_EXIT_$($p.ExitCode)" }
+          $exe = Get-Item (Join-Path $env:LOCALAPPDATA 'Programs/Project OS/Project OS.exe')
+          $asarBuilt = (Get-FileHash 'release/win-unpacked/resources/app.asar' -Algorithm SHA256).Hash
+          $asarInstalled = (Get-FileHash (Join-Path $exe.DirectoryName 'resources/app.asar') -Algorithm SHA256).Hash
+          Write-Host "[recette] app.asar (paquet de recette) built=$asarBuilt installed=$asarInstalled"
+          if ($asarBuilt -ne $asarInstalled) { throw 'INSTALLED_CODE_DIFFERS_FROM_BUILT_CODE' }
+          "PROJECT_OS_E2E_EXECUTABLE=$($exe.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Screen size of the Linux runs (1440x900)
+        # Recette de décembre 2026 : l'écran par défaut de l'ouvrier Windows (1024x768) rétrécit la fenêtre de l'application ;
+        # des parcours écrits sous Xvfb 1440x900 (scripts/run-e2e.mjs) y trouvaient des onglets passés dans « Plus » ou une
+        # largeur d'impression bornée. Même taille d'écran ; un échec est écrit au journal, les parcours tournent quand même.
+        shell: pwsh
+        run: |
+          try { Set-DisplayResolution -Width 1440 -Height 900 -Force -ErrorAction Stop } catch { Write-Host "[recette] taille d'écran non modifiée : $($_.Exception.Message)" }
+          Add-Type -AssemblyName System.Windows.Forms
+          Write-Host ("[recette] écran : {0}" -f [System.Windows.Forms.Screen]::PrimaryScreen.Bounds)
       - name: End-to-end journeys on the installed application
         id: parcours
         # D-226 : même arrêt propre à 140 min que sur les sources (--global-timeout), sous le plafond de 150 min.
@@ -757,6 +822,9 @@ jobs:
           } else { Write-Host '[recette] no uninstaller found' }
       - name: Preserve bounded logs (never the installer)
         if: ${{ always() }}
+        # Journaux de confort (les extraits bornés sont déjà au journal de la tâche) : un quota d'artefacts atteint ne fait pas
+        # échouer la recette.
+        continue-on-error: true
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: recette-windows-installateur-${{ github.sha }}-${{ github.run_id }}

@@ -13,7 +13,10 @@ import { rankForNewItem, rankFromIndex } from '../../src/core/domain/rank';
 
 const ID = 'core.0012_item_rank';
 const dirs: string[] = [];
+// Bases fermées avant le retrait de leur dossier : sous Windows, un fichier SQLite ouvert ne se retire pas (EPERM).
+const bases: SqliteDb[] = [];
 afterEach(() => {
+  for (const b of bases.splice(0)) b.close();
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
 });
 
@@ -21,6 +24,7 @@ function upTo(stop: string | null): SqliteDb {
   const dir = mkdtempSync(join(tmpdir(), 'd1a-0012-'));
   dirs.push(dir);
   const db = new SqliteDb(join(dir, 'base.db'));
+  bases.push(db);
   db.exec('PRAGMA foreign_keys = OFF');
   for (const m of coreMigrations) {
     if (m.id === stop) break;

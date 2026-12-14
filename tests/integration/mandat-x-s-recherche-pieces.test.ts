@@ -140,17 +140,20 @@ describe('S32-a — une phrase d’une ancienne version visée', () => {
     await expect(run(app, 'bordereau', { kinds: ['piece'] })).rejects.toMatchObject({ code: 'VALIDATION' });
     // Versions fabriquées en nombre (essai d'échelle seulement : l'application n'écrit jamais ainsi).
     const db = app.requireSession().db;
-    for (let n = 0; n < SEARCH_RAW_MAX + 5; n++) {
-      db.run(
-        "INSERT INTO document_versions (id, document_id, version, source, file_name, relative_path, size, sha256, content_text, created_at, created_by, project_id) VALUES (?, ?, ?, 'imported', 'x.docx', ?, 1, 'x', ?, '2026-01-01T00:00:00.000Z', 'essai', ?)",
-        `ffffffff-0000-7000-8000-${String(n).padStart(12, '0')}`,
-        documentId,
-        100 + n,
-        `essai/${n}.docx`,
-        `Copie ${n} : bordereau à classer`,
-        project.id,
-      );
-    }
+    // Une seule transaction : sous Windows, une validation par ligne (synchronous FULL) dépasse le délai de l'essai.
+    db.transaction(() => {
+      for (let n = 0; n < SEARCH_RAW_MAX + 5; n++) {
+        db.run(
+          "INSERT INTO document_versions (id, document_id, version, source, file_name, relative_path, size, sha256, content_text, created_at, created_by, project_id) VALUES (?, ?, ?, 'imported', 'x.docx', ?, 1, 'x', ?, '2026-01-01T00:00:00.000Z', 'essai', ?)",
+          `ffffffff-0000-7000-8000-${String(n).padStart(12, '0')}`,
+          documentId,
+          100 + n,
+          `essai/${n}.docx`,
+          `Copie ${n} : bordereau à classer`,
+          project.id,
+        );
+      }
+    });
     const r = await run(app, 'bordereau', { kinds: ['document'] });
     expect(r.capped).toBe(true);
     expect(r.hits).toHaveLength(50);

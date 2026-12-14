@@ -24,6 +24,7 @@ import { buildCommunicationContext } from '../../src/core/communications';
 import { DECK_PROGRESS_SOURCE, reportDeckSlides } from '../../src/core/reports';
 import { STORED_JPEG_PASTED, STORED_PNG_PASTED, STORED_PNG_TRANSPARENT } from '../fixtures/tableau-blanc/images-rangees';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { pathToFileURL } from 'node:url';
 
 let env: TestEnv;
 afterEach(() => env?.cleanup());
@@ -62,7 +63,7 @@ const readIndependently = (bin: string, file: string): ReadSlide[] => JSON.parse
 const soffice = (): string | null => ['/usr/bin/soffice', '/usr/bin/libreoffice', '/usr/local/bin/soffice'].find((c) => existsSync(c)) ?? null;
 const openWithLibreOffice = (bin: string, file: string, dir: string) => {
   const profile = mkdtempSync(join(tmpdir(), 'mandat-b2-lo-'));
-  execFileSync(bin, [`-env:UserInstallation=file://${profile}`, '--headless', '--convert-to', 'pdf', '--outdir', dir, file], { timeout: 120_000, stdio: 'ignore' });
+  execFileSync(bin, [`-env:UserInstallation=${pathToFileURL(profile).href}`, '--headless', '--convert-to', 'pdf', '--outdir', dir, file], { timeout: 120_000, stdio: 'ignore' });
 };
 
 async function setup() {

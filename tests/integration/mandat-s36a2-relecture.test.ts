@@ -17,6 +17,10 @@ import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { encryptPayload } from '../../src/backend/modules/backup/crypto';
 import { DOSSIER_CHECK_PHASES } from '../../src/core/backup/dossier';
 import { poste, seedDemenagement, testEnv, type TestEnv } from './f1a-montage';
+import { overwriteFile } from '../helpers/remplacer-fichier';
+
+// Python écrit en UTF-8 sous Windows aussi (sinon la console cp1252 refuse les lettres accentuées de dossier.json).
+const PY_ENV = { ...process.env, PYTHONUTF8: '1' };
 
 let env: TestEnv;
 afterEach(() => env?.cleanup());
@@ -121,7 +125,7 @@ describe('s36a2 : ouvrir et vérifier un dossier exporté, sur un second poste s
     expect(plain).toMatchObject({ encrypted: false, output: null, index: null, counts: { conforming: total, altered: 0, missing: 0 } });
     expect(readdirSync(desk)).toEqual([]);
 
-    const data = JSON.parse(execFileSync('python3', ['-I', '-c', 'import sys,zipfile;print(zipfile.ZipFile(sys.argv[1]).read("dossier.json").decode())', clear.path], { encoding: 'utf8' }));
+    const data = JSON.parse(execFileSync('python3', ['-I', '-c', 'import sys,zipfile;sys.stdout.buffer.write(zipfile.ZipFile(sys.argv[1]).read("dossier.json"))', clear.path], { encoding: 'utf8', env: PY_ENV }));
     const [first, second] = data.pieces.filter((p: { entry: string | null }) => p.entry) as { entry: string; fileName: string; version: number }[];
     const altered = join(desk, 'altere.zip');
     rewriteZip(clear.path, altered, { replace: [first!.entry, 'Contenu remplacé après l’export\n'] });
@@ -229,7 +233,7 @@ describe('s36a2 : ouvrir et vérifier un dossier exporté, sur un second poste s
     // Pièce de même taille, autre contenu, avant l'export : copiée et marquée à l'export ; l'archive intacte est conforme.
     const plan = await callA('documents.get', { documentId: seed.items.document });
     const v1 = plan.versions[0];
-    writeFileSync(v1.absolutePath, 'Plan version UN\n');
+    overwriteFile(v1.absolutePath, 'Plan version UN\n');
     const marked = await callA('backup.exportProjectDossier', { projectId: seed.projectId, destination: join(out, 'marque.zip'), plain: true });
     expect(marked.counts.altered).toBe(1);
     const rm = await callB('backup.verifyProjectDossier', { path: marked.path });
@@ -239,7 +243,7 @@ describe('s36a2 : ouvrir et vérifier un dossier exporté, sur un second poste s
   it('relance 1 : taille d’abord, dossier.json trop volumineux, archive .zip refusée avec des entrées hors structure, pannes et messages', async () => {
     const { clear, enc, callB, desk } = await twoStations();
     // Taille différente de dossier.json : altérée sans être extraite.
-    const data = JSON.parse(execFileSync('python3', ['-I', '-c', 'import sys,zipfile;print(zipfile.ZipFile(sys.argv[1]).read("dossier.json").decode())', clear.path], { encoding: 'utf8' }));
+    const data = JSON.parse(execFileSync('python3', ['-I', '-c', 'import sys,zipfile;sys.stdout.buffer.write(zipfile.ZipFile(sys.argv[1]).read("dossier.json"))', clear.path], { encoding: 'utf8', env: PY_ENV }));
     const first = data.pieces.find((p: { entry: string | null }) => p.entry) as { entry: string };
     const other = join(desk, 'autre-taille.zip');
     rewriteZip(clear.path, other, { replace: [first.entry, 'Contenu nettement plus long que la pièce exportée, remplacé après l’export\n'] });
@@ -297,8 +301,8 @@ describe('s36a2 : ouvrir et vérifier un dossier exporté, sur un second poste s
     for (const bad of ['../evade/', '/abs/', 'C:/x/']) {
       const plain = join(desk, 'dir-hostile.zip');
       execFileSync('python3', ['-I', '-c', 'import sys,shutil,zipfile;shutil.copy(sys.argv[1],sys.argv[2]);z=zipfile.ZipFile(sys.argv[2],"a");z.writestr(zipfile.ZipInfo(sys.argv[3]),"");z.close()', clear.path, plain, bad]);
-      const names = execFileSync('python3', ['-I', '-c', 'import sys,zipfile;print("\\n".join(zipfile.ZipFile(sys.argv[1]).namelist()))', plain], { encoding: 'utf8' });
-      expect(names.split('\n'), bad).toContain(bad);
+      const names = execFileSync('python3', ['-X', 'utf8', '-I', '-c', 'import sys,zipfile;print("\\n".join(zipfile.ZipFile(sys.argv[1]).namelist()))', plain], { encoding: 'utf8', env: PY_ENV });
+      expect(names.split(/\r?\n/), bad).toContain(bad);
       const encPath = join(desk, 'dir-hostile.posdossier');
       writeFileSync(encPath, encryptPayload('dossier', PASSWORD, readFileSync(plain)));
       const copy = join(desk, 'dir-hostile-copie.zip');

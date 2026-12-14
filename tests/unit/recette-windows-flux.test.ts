@@ -157,6 +157,12 @@ describe.skipIf(!outils)(`demande : filtre réel de la tâche « demande », ex�
     expect(lireDemande({ cost_authorized: true, scope: 'tests' }).sorties.vitest_files).toBe('');
     expect(lireDemande({ cost_authorized: true, scope: 'tests', vitest_files: [...cibles, 'tests/unit/x.test.ts\n'] }).sorties).toMatchObject({ autorise: 'false', vitest_files: '' });
   });
+  it('vitest_files : les essais d’écran (tests/unit-web/) sont admis dans une recette ciblée ; un autre dossier reste refusé', () => {
+    const r = lireDemande({ cost_authorized: true, scope: 'tests', vitest_files: ['tests/unit-web/bao-6-graphiques.test.ts'] });
+    expect(r.sorties.autorise, r.journal).toBe('true');
+    expect(r.sorties.vitest_files!.split(' ')[0]).toBe('tests/unit-web/bao-6-graphiques.test.ts');
+    expect(lireDemande({ cost_authorized: true, scope: 'tests', vitest_files: ['tests/e2e/a.test.ts'] }).sorties.autorise).toBe('false');
+  });
   it('vitest_files invalide : demande refusée, avec ou sans parts (règle de D-226 inchangée)', () => {
     for (const demande of [{ vitest_files: ['tests/unit/../x.test.ts'] }, { vitest_files: ['x.ts'], vitest_shards: 2 }, { vitest_files: ['tests/unit/a.test.ts;rm'] }]) {
       const r = lireDemande({ cost_authorized: true, scope: 'tests', ...demande });
@@ -223,7 +229,7 @@ describe.skipIf(!outils)(`demande : filtre réel de la tâche « demande », ex�
 const PORTE_TESTS = "needs.demande.outputs.autorise == 'true' && (needs.demande.outputs.etendue == 'tests' || needs.demande.outputs.etendue == 'tout')";
 
 describe('tâches : composant OneNote, parts, LibreOffice', () => {
-  it('composant-one : Ubuntu, même autorisation que les tests, révision vérifiée, outils du dépôt, artefact d’un jour', () => {
+  it('composant-one : Ubuntu, même autorisation que les tests, révision vérifiée, outils du dépôt, cache propre au lancement', () => {
     const bloc = tache('composant-one');
     expect(bloc).toContain('runs-on: ubuntu-latest');
     expect(bloc).toContain(`if: \${{ ${PORTE_TESTS} }}`);
@@ -232,9 +238,9 @@ describe('tâches : composant OneNote, parts, LibreOffice', () => {
     expect(bloc).toContain('persist-credentials: false');
     expect(etape('composant-one', 'Build the OneNote')).toContain('run: bash scripts/windows/preparer-composant-one.sh "$ONE_WASM_MANIFEST_SHA256" "$ONE_WASM_MODULE_SHA256"');
     const depot = etape('composant-one', 'Hand the component');
-    expect(depot).toContain('path: build/one/win32-x64/');
-    expect(depot).toContain('retention-days: 1');
-    expect(depot).toContain('if-no-files-found: error');
+    expect(depot).toContain('path: build/one/win32-x64');
+    expect(depot).toContain('key: composant-one-win32-x64-${{ github.sha }}-${{ github.run_id }}');
+    expect(depot).toContain('enableCrossOsArchive: true');
     const preparation = lire('scripts/windows/preparer-composant-one.sh');
     expect(preparation).toContain('set -euo pipefail');
     // Chaîne hôte installée depuis les archives épinglées, SANS rustup (rustup exécute `rustc --version` pendant
@@ -456,8 +462,12 @@ describe('tâches : composant OneNote, parts, LibreOffice', () => {
     expect(telechargement).toBeGreaterThanOrEqual(0);
     expect(telechargement < controle && controle < essais).toBe(true);
     const bloc = etape('tests', 'Optional OneNote component (WebAssembly');
-    expect(bloc).toContain('uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093');
-    expect(bloc).toContain('name: composant-one-win32-x64-${{ github.sha }}-${{ github.run_id }}');
+    // Recette de décembre 2026 : cache d'Actions (le quota des artefacts du compte bloquait la transmission), clé propre au
+    // lancement ; absence = échec de l'étape (fail-on-cache-miss), jamais un composant d'un autre lancement.
+    expect(bloc).toContain('uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25');
+    expect(bloc).toContain('key: composant-one-win32-x64-${{ github.sha }}-${{ github.run_id }}');
+    expect(bloc).toContain('fail-on-cache-miss: true');
+    expect(etape('composant-one', 'Hand the component')).toContain('uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25');
     const verification = script(etape('tests', 'Optional OneNote component check'));
     expect(verification).toContain('node scripts/windows/verifier-composant-one.mjs build/one/win32-x64 $env:ONE_WASM_MANIFEST_SHA256 $env:ONE_WASM_MODULE_SHA256');
     expect(verification).toContain("Remove-Item -LiteralPath 'build/one/win32-x64' -Recurse -Force");
@@ -490,7 +500,10 @@ describe('tâches : composant OneNote, parts, LibreOffice', () => {
     // ou une vérification du composant OneNote ratée fait échouer la part : sans cela, la variable d'exigence n'est pas posée
     // et les essais du composant s'ignorent en silence (aucun verdict ne compense ici, à la différence des parcours).
     // Même règle pour la tâche qui construit le composant OneNote.
-    for (const id of ['tests', 'composant-one']) expect(tache(id).match(/continue-on-error.*/g) ?? [], id).toEqual([]);
+    // Seule exception (recette de décembre 2026) : le dépôt des journaux de confort, dont l'échec (quota d'artefacts) ne cache
+    // aucun essai ; les extraits bornés restent au journal de la tâche.
+    const sansJournaux = (bloc: string) => bloc.replace(etape('tests', 'Preserve bounded logs'), '');
+    for (const id of ['tests', 'composant-one']) expect(sansJournaux(tache(id)).match(/continue-on-error.*/g) ?? [], id).toEqual([]);
     for (const prefixe of ['Optional LibreOffice converter', 'Optional OneNote component (WebAssembly', 'Optional OneNote component check', 'Unit and integration tests']) {
       expect(etape('tests', prefixe), prefixe).not.toContain('continue-on-error');
     }
@@ -533,7 +546,12 @@ describe('tâches : composant OneNote, parts, LibreOffice', () => {
     }
     // Plafonds des tâches : 180 et 210 min avant D-227, + 15 (LibreOffice) + 30 (seconde passe).
     expect(tache('e2e-sources')).toMatch(/^ {4}timeout-minutes: 225$/m);
-    expect(tache('installateur')).toMatch(/^ {4}timeout-minutes: 255$/m);
+    expect(tache('installateur')).toMatch(/^ {4}timeout-minutes: 270$/m);
+    // Recette de décembre 2026 : parcours sur le paquet de recette (débogueur gardé), après le contrôle du paquet diffusé.
+    const recette = etape('installateur', 'Recette package for the journeys');
+    expect(recette).toContain("$env:POS_DIST_RECETTE = '1'");
+    expect(recette).toContain('node scripts/check-package.mjs release/win-unpacked');
+    expect(etape('installateur', 'Silent per-user installation')).not.toContain('PROJECT_OS_E2E_EXECUTABLE');
     // La seconde passe de l'installateur tourne avant la désinstallation.
     const noms = etapes('installateur').map((e) => e.nom);
     expect(noms.findIndex((n) => n.startsWith('End-to-end journeys with LibreOffice'))).toBeLessThan(noms.indexOf('Silent uninstall and traces left behind'));
@@ -682,7 +700,7 @@ describe('protections conservées (D-225, D-226)', () => {
   it('actions épinglées par empreinte, révision vérifiée, aucun identifiant persisté, permissions en lecture, aucun secret', () => {
     const usages = [...FLUX.matchAll(/uses: (\S+)/g)].map((m) => m[1]!);
     expect(usages.length).toBeGreaterThan(0);
-    for (const usage of usages) expect(usage, usage).toMatch(/^actions\/(checkout|setup-node|upload-artifact|download-artifact)@[0-9a-f]{40}$/);
+    for (const usage of usages) expect(usage, usage).toMatch(/^actions\/(checkout|setup-node|upload-artifact|cache\/save|cache\/restore)@[0-9a-f]{40}$/);
     const checkouts = blocsApres('uses: actions/checkout@');
     expect(checkouts).toHaveLength(5);
     for (const bloc of checkouts) expect(bloc).toContain('persist-credentials: false');
@@ -690,9 +708,9 @@ describe('protections conservées (D-225, D-226)', () => {
     expect(FLUX).toMatch(/^permissions:\n {2}contents: read$/m);
     expect(FLUX).not.toMatch(/secrets\.|id-token|contents:\s*write|persist-credentials: true/);
   });
-  it('artefacts : journaux bornés et composant OneNote seulement, jamais un installateur ; conservation courte', () => {
+  it('artefacts : journaux bornés seulement (le composant OneNote passe par le cache), jamais un installateur ; conservation courte', () => {
     const depots = blocsApres('uses: actions/upload-artifact@');
-    expect(depots).toHaveLength(4);
+    expect(depots).toHaveLength(3);
     for (const bloc of depots) {
       // Jamais un installateur : ni Project OS (release, .exe, Setup), ni LibreOffice (.msi, LibreOffice_…, son dossier).
       expect(bloc).not.toMatch(/release|\.exe|\.msi|Setup|LibreOffice_|project-os-libreoffice|Program Files/i);
