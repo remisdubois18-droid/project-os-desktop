@@ -38,15 +38,16 @@ const entry = (over: Partial<DecisionEntry> & { key: string }): DecisionEntry =>
 });
 
 describe('tri du registre', () => {
-  it('non datées d’abord, puis du plus récent au plus ancien (jour, horodatage), puis par référence', () => {
+  it('à prendre sans date d’abord, puis du plus récent au plus ancien (jour, horodatage, référence), enfin les prises sans date', () => {
     const sorted = sortDecisions([
+      entry({ key: 'f', date: null, outcome: 'taken' }),
       entry({ key: 'a', date: '2026-01-10', ref: 'D-2' }),
-      entry({ key: 'b', date: null, ref: 'D-9' }),
+      entry({ key: 'b', date: null, ref: 'D-9', outcome: 'pending' }),
       entry({ key: 'c', date: '2026-03-01', at: '2026-03-01T08:00:00Z' }),
       entry({ key: 'd', date: '2026-03-01', at: '2026-03-01T17:00:00Z' }),
       entry({ key: 'e', date: '2026-01-10', ref: 'D-10' }),
     ]);
-    expect(sorted.map((e) => e.key)).toEqual(['b', 'd', 'c', 'a', 'e']);
+    expect(sorted.map((e) => e.key)).toEqual(['b', 'd', 'c', 'a', 'e', 'f']);
   });
 });
 

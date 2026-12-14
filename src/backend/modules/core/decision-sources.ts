@@ -12,7 +12,9 @@ export function readCoreDecisions(s: WorkspaceSession, scope: { projectIds: read
   for (const projectId of scope.projectIds) {
     const project = s.projects.get(projectId);
     const def = s.projects.methodOf(project);
-    const items = s.items.list({ projectId });
+    // Seuls les types de trait `decision` et `meeting` servent (décisions et réunions où elles ont été prises).
+    const typeKeys = def.objectTypes.filter((t) => t.traits.includes('decision') || t.traits.includes('meeting')).map((t) => t.key);
+    const items = typeKeys.length ? s.items.list({ projectId, typeKeys }) : [];
     const links = s.links.list({ projectId, kind: DECIDED_IN });
     out.push(...itemDecisionEntries(def, projectId, items, links));
     out.push(...milestoneDecisionEntries(def, projectId, s.phases.listDecisions(projectId)));
