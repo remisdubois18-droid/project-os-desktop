@@ -1,6 +1,7 @@
 /**
  * Tranche l3-6 (D-293 Q28) : choix du chef de projet « déplacer une carte change son statut et l'avancement du projet », par projet
- * (table répliquée `board_status_choice`, une ligne par projet ; absence = pas encore répondu, le tableau reste libre, D-66).
+ * (table `board_status_choice`, une ligne par projet). Absence de ligne : le statut suit la colonne (audit US-029, `followsStatusOf`) ;
+ * seul un « Non » enregistré fait du tableau un simple rangement.
  *
  * Règles de rejeu (comme le reste du module, `service.ts`) : les gardes de **règle** (projet modifiable, statuts communs) ne valent qu'à
  * l'origine ; au rejeu, la valeur absolue reçue est appliquée. Même valeur : aucune écriture, aucun événement. Le choix ne touche aucun
@@ -14,7 +15,7 @@ import type { BoardStatusChoice } from '../../../core/contracts/api/boards';
 import type { Project } from '../../../core/contracts/entities';
 import type { MethodDefinition, ViewDef } from '../../../core/contracts/method';
 import { boardMode } from '../../../core/domain/board';
-import { STATUS_CHOICE_INELIGIBLE, statusChoiceSummary, statusEligibility, statusColumnPairs, type StatusColumn, type StatusLayout } from '../../../core/domain/board-status';
+import { STATUS_CHOICE_INELIGIBLE, followsStatusOf, statusChoiceSummary, statusEligibility, statusColumnPairs, type StatusColumn, type StatusLayout } from '../../../core/domain/board-status';
 import type { WorkspaceSession } from '../../workspace/session';
 import { startColumnId } from './migrations';
 
@@ -48,7 +49,7 @@ export function statusLayout(s: WorkspaceSession, project: Project, view: ViewDe
   const visible = all.filter((c) => !archived.has(c.columnId));
   return {
     choice,
-    follows: choice?.followsStatus === true,
+    follows: followsStatusOf(choice),
     all,
     visible,
     statusColumns: visible,
