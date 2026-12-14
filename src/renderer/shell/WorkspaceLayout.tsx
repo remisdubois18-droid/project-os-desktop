@@ -143,7 +143,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
   // Bandeaux des modules en tête de tout écran (D-3, fiche SAV).
   const banners = useMemo(() => FEATURES.flatMap((f) => f.moduleBanners ?? []).sort((a, b) => a.order - b.order), []);
   const [editingName, setEditingName] = useState<string | null>(null);
-  // Rappel de bureau au lancement (P3a) : une fois après l'ouverture d'un espace, quel que soit l'écran d'arrivée.
+  // Rappel de bureau (P3a, EP-14) : chaque jour à l'heure réglée (ou au lancement), quel que soit l'écran d'arrivée.
   const sayRef = useRef(toast.info);
   sayRef.current = toast.info;
   useEffect(
@@ -151,9 +151,10 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
       startLaunchReminder({
         load: () => loadRemindersShared().then((d) => d.reminders.counts),
         notify: (counts) => call('shell.notifyDesktop', counts),
-        frequency: () => call('shell.getReminderSettings').then((r) => r.frequency),
+        settings: () => call('shell.getReminderSettings'),
         say: (message) => sayRef.current(message),
         today: localToday,
+        hour: () => new Date().getHours(),
       }),
     [],
   );

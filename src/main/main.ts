@@ -2,7 +2,7 @@
  * Processus principal Electron : fenêtre sécurisée, pont IPC vers le backend, capacités natives.
  * Aucune logique métier ici : elle vit dans src/backend et src/core.
  */
-import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, Notification, safeStorage, screen, session, type MenuItemConstructorOptions } from 'electron';
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeImage, Notification, safeStorage, screen, session, Tray, type MenuItemConstructorOptions } from 'electron';
 import { userInfo } from 'node:os';
 import { join } from 'node:path';
 import { BackendApp } from '../backend/app/backend-app';
@@ -17,6 +17,7 @@ import { createExtensionHost } from './extension-host';
 import { BoardDesktopReminders, readBoardSettings, writeBoardSettings } from './board-reminders';
 import { KeyShortcuts, readShortcutSettings, writeShortcutSettings } from './key-shortcuts';
 import { DesktopReminders, electronNotificationPort, recordingNotificationPort } from './desktop-reminders';
+import { BackgroundMode, electronLoginItem, recordingLoginItem, startedInBackground, TRAY_ICON_16, TRAY_ICON_32, type LoginItemPort, type TrayFactory } from './background';
 import { ElectronHtmlPrinter } from './print-host';
 import { createCommunicationsHandlers, createShellHandlers } from './shell-handlers';
 import { documentsFolderOf } from '../backend/workspace/integrity';
@@ -48,7 +49,7 @@ app.commandLine.appendSwitch('lang', 'fr');
 
 // Aiguillages de développement présents mais ignorés en empaqueté : relevés, jamais honorés (SEC-A-1).
 if (app.isPackaged) {
-  const ignored = ['PROJECT_OS_DEV_URL', 'PROJECT_OS_USER_DATA', 'PROJECT_OS_WORKSPACES_DIR', 'PROJECT_OS_SIMULATE_ACL_FAILURE', 'PROJECT_OS_FAKE_NOTIFICATION'].filter((v) => process.env[v]);
+  const ignored = ['PROJECT_OS_DEV_URL', 'PROJECT_OS_USER_DATA', 'PROJECT_OS_WORKSPACES_DIR', 'PROJECT_OS_SIMULATE_ACL_FAILURE', 'PROJECT_OS_FAKE_NOTIFICATION', 'PROJECT_OS_FAKE_LOGIN_ITEM'].filter((v) => process.env[v]);
   if (ignored.length > 0) console.warn(`[securite] variables de développement ignorées en mode empaqueté : ${ignored.join(', ')}.`);
 }
 
@@ -83,6 +84,34 @@ function closeMainWindowNow(): void {
   clearCloseAskTimer();
   closeConfirmed = true;
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.close();
+}
+/**
+ * Arrêt demandé par « Quitter » (menu Fichier ou icône de la zone de notification) : la fenêtre se ferme vraiment (garde SM-10
+ * comprise) au lieu d'être cachée par le mode arrière-plan (EP-14). Remis à faux si la personne répond « pas maintenant ».
+ */
+let quitRequested = false;
+/** Arrière-plan des rappels (EP-14, US-048) : posé après la construction du backend (il lit le réglage du poste). */
+let background: BackgroundMode | null = null;
+/** Lancement à l'ouverture de la session Windows : fenêtre cachée tant que la personne ne l'ouvre pas. */
+const hiddenStart = startedInBackground(process.argv);
+
+/** Fenêtre principale montrée et au premier plan (icône, seconde instance, clic sur un rappel). */
+function showMainWindow(): void {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
+  mainWindow.focus();
+}
+
+/** « Quitter » : la fenêtre (montrée si elle était cachée, la garde peut poser sa question) se ferme, puis l'application. */
+function requestQuit(): void {
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    app.quit();
+    return;
+  }
+  quitRequested = true;
+  if (!mainWindow.isVisible()) showMainWindow();
+  mainWindow.close();
 }
 let backend: BackendApp | null = null;
 /** Hôte isolé des extensions à code (chantier N, demande N-1) : sans lui, toute exécution échoue explicitement. */
@@ -299,6 +328,40 @@ function fakeNotificationPort() {
   return recordingNotificationPort(unsupported ? raw.slice(0, -':unsupported'.length) : raw, { unsupported });
 }
 
+/** Réglages des rappels du poste tels que l'écran les lit (`shell.getReminderSettings`). */
+function reminderSettingsOf(s: { desktopReminders: boolean; reminderFrequency: 'launch' | 'daily'; reminderHour: number; backgroundMode: boolean }) {
+  return { enabled: s.desktopReminders, frequency: s.reminderFrequency, hour: s.reminderHour, background: s.backgroundMode };
+}
+
+/**
+ * Inscription au démarrage de la session (EP-14). Aiguillage de développement (ignoré en empaqueté) : `PROJECT_OS_FAKE_LOGIN_ITEM=<fichier>`
+ * écrit une ligne JSON par inscription. Hors empaqueté et sans double : rien n'est inscrit (jamais l'exécutable de développement).
+ */
+function loginItemPort(): LoginItemPort {
+  const fake = app.isPackaged ? undefined : process.env.PROJECT_OS_FAKE_LOGIN_ITEM;
+  if (fake) return recordingLoginItem(fake);
+  if (!app.isPackaged) return { set: () => undefined };
+  return electronLoginItem(app, process.platform);
+}
+
+/** Icône de la zone de notification : clic = ouvrir ; menu « Ouvrir Project OS », « Quitter Project OS ». */
+const electronTray: TrayFactory = (actions) => {
+  const icon = nativeImage.createEmpty();
+  icon.addRepresentation({ scaleFactor: 1, dataURL: TRAY_ICON_16 });
+  icon.addRepresentation({ scaleFactor: 2, dataURL: TRAY_ICON_32 });
+  const tray = new Tray(icon);
+  tray.setToolTip(APP_NAME);
+  tray.setContextMenu(
+    Menu.buildFromTemplate([
+      { label: `Ouvrir ${APP_NAME}`, click: actions.open },
+      { type: 'separator' },
+      { label: `Quitter ${APP_NAME}`, click: actions.quit },
+    ]),
+  );
+  tray.on('click', actions.open);
+  return { destroy: () => tray.destroy() };
+};
+
 function safeUserName(): string {
   try {
     return userInfo().username;
@@ -313,7 +376,8 @@ function buildMenu(): void {
     {
       label: 'Fichier',
       // « Quitter » passe par la fermeture de la fenêtre principale, donc par la garde de fermeture (SM-10) ; sans fenêtre, l'application s'arrête.
-      submenu: [{ label: 'Quitter', accelerator: process.platform === 'win32' ? undefined : 'CmdOrCtrl+Q', click: () => (mainWindow && !mainWindow.isDestroyed() ? mainWindow.close() : app.quit()) }],
+      // En arrière-plan (EP-14), la croix cache la fenêtre ; « Quitter » ferme vraiment (`requestQuit`).
+      submenu: [{ label: 'Quitter', accelerator: process.platform === 'win32' ? undefined : 'CmdOrCtrl+Q', click: requestQuit }],
     },
     {
       label: 'Édition',
@@ -380,7 +444,10 @@ function createWindow(): void {
       safeDialogs: true,
     },
   });
-  mainWindow.once('ready-to-show', () => mainWindow?.show());
+  // Lancement à l'ouverture de session (EP-14) : la fenêtre reste cachée si le mode arrière-plan est actif.
+  mainWindow.once('ready-to-show', () => {
+    if (!(hiddenStart && background?.hidesOnClose(false))) mainWindow?.show();
+  });
   const wc = mainWindow.webContents;
   wc.setWindowOpenHandler(() => ({ action: 'deny' }));
   wc.on('will-navigate', (e) => {
@@ -400,6 +467,13 @@ function createWindow(): void {
   wc.on('render-process-gone', () => backend?.abortOpenBatch());
   mainWindow.on('close', (e) => {
     if (closeConfirmed || appQuitting) return;
+    // Arrière-plan (EP-14) : la croix cache la fenêtre, rien n'est perdu, aucune question ; les rappels continuent.
+    if (background?.hidesOnClose(quitRequested) && mainWindow && !mainWindow.isDestroyed()) {
+      e.preventDefault();
+      mainWindow.hide();
+      background.hidden();
+      return;
+    }
     const w = mainWindow;
     if (!w || w.isDestroyed() || wc.isDestroyed() || wc.isCrashed() || wc.isLoading()) return;
     // Retenue : l'écran répond (fermer ou non) ; sans réponse en 3 s, la fenêtre se ferme.
@@ -427,8 +501,8 @@ if (!app.requestSingleInstanceLock()) {
   let shuttingDown = false;
   app.on('second-instance', () => {
     if (mainWindow) {
-      if (mainWindow.isMinimized()) mainWindow.restore();
-      mainWindow.focus();
+      // Fenêtre cachée dans la zone de notification (EP-14) : relancer l'application la montre.
+      showMainWindow();
     } else if (shuttingDown) {
       // Relance pendant l'arrêt (plus de fenêtre) : dite, au lieu d'être ignorée en silence (revue NOUVEAU-D-14).
       void dialog.showMessageBox({
@@ -534,6 +608,24 @@ if (!app.requestSingleInstanceLock()) {
       printer: new ElectronHtmlPrinter(),
     });
     const b = backend;
+    // Arrière-plan des rappels (EP-14, US-048) : icône de la zone de notification et démarrage avec la session Windows.
+    background = new BackgroundMode({
+      enabled: () => b.settings.get().backgroundMode,
+      loginItem: loginItemPort(),
+      tray: electronTray,
+      open: () => (mainWindow && !mainWindow.isDestroyed() ? showMainWindow() : createWindow()),
+      quit: requestQuit,
+      noticeShown: () => b.settings.get().backgroundNoticeShown,
+      markNoticeShown: () => void b.settings.update((draft) => void (draft.backgroundNoticeShown = true)),
+      notice: () => {
+        const port = fakeNotificationPort() ?? electronNotificationPort(Notification);
+        if (!port.isSupported()) return;
+        const n = port.create({ title: APP_NAME, body: `${APP_NAME} reste ouvert dans la zone de notification pour vos rappels. Pour le quitter : clic droit sur son icône, puis « Quitter ».` });
+        n.onClick(showMainWindow);
+        n.show();
+      },
+    });
+    background.apply();
     extensionHost = createExtensionHost();
     registerExtensionHost(b, extensionHost);
     b.registerHandlers(
@@ -545,24 +637,23 @@ if (!app.requestSingleInstanceLock()) {
         // remplace la notification du système par une ligne JSON écrite dans ce fichier (`…:unsupported` simule un poste sans notification).
         new DesktopReminders({
           port: fakeNotificationPort() ?? electronNotificationPort(Notification),
-          read: () => ({ enabled: b.settings.get().desktopReminders, frequency: b.settings.get().reminderFrequency }),
+          read: () => reminderSettingsOf(b.settings.get()),
           write: (patch) => {
             const next = b.settings.update((draft) => {
               if (patch.enabled !== undefined) draft.desktopReminders = patch.enabled;
               if (patch.frequency !== undefined) draft.reminderFrequency = patch.frequency;
+              if (patch.hour !== undefined) draft.reminderHour = patch.hour;
+              if (patch.background !== undefined) draft.backgroundMode = patch.background;
             });
-            return { enabled: next.desktopReminders, frequency: next.reminderFrequency };
+            // Icône et démarrage avec la session suivent le réglage aussitôt (EP-14).
+            if (patch.background !== undefined) background?.apply();
+            return reminderSettingsOf(next);
           },
           today: () => toIsoDate(new Date()),
           workspaceId: () => b.currentSession?.info.id ?? null,
           lastDay: (id) => b.settings.get().reminderDays[id] ?? null,
           setLastDay: (id, day) => void b.settings.update((draft) => void (draft.reminderDays[id] = day)),
-          focusWindow: () => {
-            if (!mainWindow) return;
-            if (mainWindow.isMinimized()) mainWindow.restore();
-            mainWindow.show();
-            mainWindow.focus();
-          },
+          focusWindow: showMainWindow,
           title: APP_NAME,
         }),
         // Dossier des documents réglé sur ce poste (P4B) : ses fichiers s'ouvrent comme ceux de l'espace.
@@ -576,12 +667,7 @@ if (!app.requestSingleInstanceLock()) {
           workspaceId: () => b.currentSession?.info.id ?? null,
           lastDay: (id) => b.settings.get().boardReminderDays[id] ?? null,
           setLastDay: (id, day) => void b.settings.update((draft) => void (draft.boardReminderDays[id] = day)),
-          focusWindow: () => {
-            if (!mainWindow) return;
-            if (mainWindow.isMinimized()) mainWindow.restore();
-            mainWindow.show();
-            mainWindow.focus();
-          },
+          focusWindow: showMainWindow,
           title: `${APP_NAME} · Cartes du tableau`,
         }),
         // Touches f et x du filtre (TL3) : réglage de ce poste.
@@ -598,6 +684,7 @@ if (!app.requestSingleInstanceLock()) {
       if (!isMainWindowSender(event.sender.id, mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents.id : null)) return;
       if (answer) closeMainWindowNow();
       else {
+        quitRequested = false;
         clearCloseAskTimer();
         // La fermeture venait peut-être de la barre des tâches : fenêtre réduite ou en arrière-plan, le dialogue serait invisible.
         if (mainWindow && !mainWindow.isDestroyed()) {
@@ -645,7 +732,10 @@ if (!app.requestSingleInstanceLock()) {
     const reopen = b.prepareReopen() !== null;
     buildMenu();
     createWindow();
-    if (reopen) mainWindow?.once('show', () => setImmediate(() => void b.reopenLast()));
+    // Lancement caché (EP-14) : la fenêtre ne sera pas montrée, la réouverture part dès qu'elle est prête.
+    const reopenNow = () => setImmediate(() => void b.reopenLast());
+    if (reopen && hiddenStart && background.hidesOnClose(false)) mainWindow?.once('ready-to-show', reopenNow);
+    else if (reopen) mainWindow?.once('show', reopenNow);
   }).catch((e: unknown) => {
     // Échec du démarrage (protections des codes illisibles, réglages du poste inaccessibles, construction du backend…) :
     // jamais un processus sans fenêtre ni message (revue du 2026-10-14 zone 1 m-6). Le motif est dit, puis l'application
@@ -668,6 +758,7 @@ if (!app.requestSingleInstanceLock()) {
       return;
     }
     extensionHost?.dispose();
+    background?.dispose();
     const b = backend;
     if (!b) return;
     if (b.isOpening && !shuttingDown) {
