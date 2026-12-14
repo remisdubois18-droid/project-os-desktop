@@ -116,7 +116,7 @@ export class SearchTextIndex {
     private readonly definition: (key: string, version: string) => MethodDefinition,
     private readonly files: AttachmentTexts,
   ) {
-    files.onRead = (sha256) => this.filesRead.add(sha256);
+    files.onRead((sha256) => this.filesRead.add(sha256));
   }
 
   private broken(): boolean {

@@ -157,7 +157,7 @@ export class SearchService {
    * déjà lus, partagés avec un autre service de la même session (essais).
    */
   constructor(private readonly s: WorkspaceSession, options: { index?: boolean; files?: AttachmentTexts } = {}) {
-    this.files = options.files ?? new AttachmentTexts(() => s.info.directory);
+    this.files = options.files ?? new AttachmentTexts(() => s.info.directory, () => s.isClosed);
     this.index = options.index === false ? null : new SearchTextIndex(s.db, (key, version) => s.methods.definition(key, version), this.files);
   }
 
