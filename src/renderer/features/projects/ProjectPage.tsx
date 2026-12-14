@@ -76,11 +76,14 @@ export function ProjectPage({
   projectId,
   initialTab,
   initialItemId,
+  initialAnchor,
 }: {
   projectId: string;
   initialTab?: string | undefined;
   /** Fiche à ouvrir à l'arrivée (panneaux des modules, P3-7) : ouverte seulement si l'objet appartient au projet. */
   initialItemId?: string | undefined;
+  /** D-332 : repère de la ligne à montrer dans `initialTab` à l'arrivée (paramètre d'ouverture de l'onglet). */
+  initialAnchor?: string | undefined;
 }) {
   const { navigate, route } = useNavigation();
   // Changement de compte ou d'espace : les lectures du projet repartent sous le nouveau compte (UI-10 —
@@ -276,8 +279,8 @@ export function ProjectPage({
   // Lien profond arrivé pendant que la page reste montée (autre onglet du même projet) ou changement de
   // projet : le repère demandé gagne ; sans lien, la mémoire du projet (vidée pour un autre projet).
   useEffect(() => {
-    goTab(initialTab ?? rememberedNavTab(projectId));
-  }, [projectId, initialTab]);
+    goTab(initialTab ?? rememberedNavTab(projectId), initialTab && initialAnchor ? { anchor: initialAnchor } : undefined);
+  }, [projectId, initialTab, initialAnchor]);
 
   // UI-06 : les onglets affichés sont rangés en six familles par l'adaptateur de présentation — les clés
   // restent celles attendues par `showTab`, `showView`, `initialTab` et les liens réunions/portefeuille.
@@ -382,8 +385,9 @@ export function ProjectPage({
         )}
         {active === 'elements' && <CopyItemsTable ctx={ctx} />}
         {active === 'sheet' && copy && <CopyProjectSheet project={project} method={ctx.method} />}
-        {active === 'sheet' && !copy && <ProjectSheet key={`${project.id}:${project.rev}`} project={project} method={ctx.method} ctx={ctx} />}
-        {active === 'phases' && <PhasesTab ctx={ctx} />}
+        {/* D-332 : « Fiche projet » et « Étapes et jalons » reçoivent aussi le paramètre d'ouverture (décision montrée depuis le registre). */}
+        {active === 'sheet' && !copy && <ProjectSheet key={`${project.id}:${project.rev}`} project={project} method={ctx.method} ctx={opening?.tab === active && openedCtx ? openedCtx : ctx} />}
+        {active === 'phases' && <PhasesTab ctx={opening?.tab === active && openedCtx ? openedCtx : ctx} />}
         {active === 'baselines' && <BaselinesTab ctx={ctx} />}
         {active === 'history' && <ProjectHistory ctx={ctx} />}
         {active === 'proposals' && <ProposalsTab ctx={ctx} />}
