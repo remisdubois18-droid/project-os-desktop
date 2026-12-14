@@ -14,6 +14,7 @@ import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { holidayDates } from '../../src/core/domain/public-holidays';
+import { setPersonCapacity } from './helpers/capacite';
 
 /**
  * R5-D1 (a), BAO-4 relance 6 : semaine d'essai calculée à partir du jour, mêmes jours de la semaine qu'avant (lundi à vendredi) :
@@ -67,8 +68,7 @@ test('liste des personnes, choix dans un champ, fusion confirmée, charge du pro
   await action(chantier.id, 'Serveurs', { responsable: 'Jean Martin', charge: 3, echeance: W.wed });
   const bascule = await action(chantier.id, 'Bascule', { responsable: 'J. Martin', charge: 4, echeance: W.thu });
   await action(autre.id, 'Recette', { responsable: 'J. Martin', charge: 2, echeance: W.tue });
-  await api(page, 'finance.setCapacity', { projectId: chantier.id, resource: 'Jean Martin', capacity: 5 });
-  await api(page, 'portfolio.setCapacity', { resource: 'Jean Martin', unit: 'j', period: 'week', capacity: 5 });
+  await setPersonCapacity(page, 'Jean Martin', 5);
 
   // 1. Charge du projet avant toute fusion : deux ressources, aucune surcharge, et la fusion est proposée (jamais faite).
   await nav.getByRole('button', { name: 'Projets', exact: true }).click();
@@ -104,7 +104,7 @@ test('liste des personnes, choix dans un champ, fusion confirmée, charge du pro
   await expect(jm).toHaveCount(0);
   await expect(jean.locator(`td[data-period="${W.mon}"]`)).toContainText('7 j');
   await expect(jean.locator(`td[data-period="${W.mon}"]`)).toContainText('surcharge');
-  await expect(page.locator('[data-finance="surcharges"]')).toContainText(`Jean Martin — Semaine du ${W.monFr} : 7 j pour une capacité du projet de 5 j`);
+  await expect(page.locator('[data-finance="surcharges"]')).toContainText(`Jean Martin — Semaine du ${W.monFr} : 7 j pour une capacité de 5 j`);
   await expect(proposals).toHaveCount(0);
   await shot(page, 'res-pers-03-charge-projet-regroupee');
   // D-319 : la fiche absorbée est réécrite dans l'élément (une révision de plus).
@@ -119,7 +119,7 @@ test('liste des personnes, choix dans un champ, fusion confirmée, charge du pro
   const sJean = page.locator('tr[data-resource="Jean Martin"]');
   await expect(sJean.locator(`td[data-period="${W.mon}"]`)).toContainText('9 j');
   await expect(page.locator('tr[data-resource="J. Martin"]')).toHaveCount(0);
-  await expect(page.locator('[data-portfolio="surcharges"]')).toContainText(`Jean Martin — Semaine du ${W.monFr} : 9 j sur 2 projets pour une capacité partagée de 5 j`);
+  await expect(page.locator('[data-portfolio="surcharges"]')).toContainText(`Jean Martin — Semaine du ${W.monFr} : 9 j sur 2 projets pour une capacité de 5 j`);
   await expect(page.locator('[data-people="propositions"]')).toHaveCount(0);
   await shot(page, 'res-pers-04-charge-partagee-regroupee');
 

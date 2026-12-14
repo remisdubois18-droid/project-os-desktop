@@ -311,7 +311,7 @@ export function computeSharedWorkload(
 
 /**
  * Mandat D-288, tranche l4-1 (EXT-C-a, L4.9-e) : phrase de la période du jour du serveur pour une ressource — disponible sur le plan (capacité
- * partagée de la période moins la charge prévue), surcharge, ou disponible non calculé faute de capacité. Les nombres viennent du calcul.
+ * de la période moins la charge prévue), surcharge, ou disponible non calculé faute de capacité. Les nombres viennent du calcul.
  */
 export function currentPeriodText(current: SharedCurrentPeriod, unit: string, kind: WorkloadPeriodKind): string {
   const when = kind === 'week' ? 'Cette semaine' : 'Ce mois-ci';

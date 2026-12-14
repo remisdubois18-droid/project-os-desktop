@@ -16,6 +16,7 @@ import { periodOf } from '../../src/core/finance/workload';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { setPersonCapacity } from './helpers/capacite';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -50,8 +51,8 @@ test('situation 08 : 6 j pour 4 j, report (A) et renfort (B) comparés, A appliq
   const cablage = await action(jaures.id, 'Câblage', { responsable: 'Claire', charge: 3, debut: today, echeance: today });
   const ancien = await action(jaures.id, 'Ancien relevé', { responsable: 'Claire', charge: 2, echeance: '2020-01-10' });
   const baies = await action(ferry.id, 'Baies', { responsable: 'Claire', charge: 3, debut: today, echeance: today });
-  await api(page, 'portfolio.setCapacity', { resource: 'Claire', unit: 'j', period: 'week', capacity: 4 });
-  await api(page, 'portfolio.setCapacity', { resource: 'Paul', unit: 'j', period: 'week', capacity: 4 });
+  await setPersonCapacity(page, 'Claire', 4, 'j', 'week');
+  await setPersonCapacity(page, 'Paul', 4, 'j', 'week');
 
   // 6 j pour 4 j : Claire est en surcharge dans la charge partagée.
   await page.getByRole('button', { name: 'Portefeuille', exact: true }).click();

@@ -18,6 +18,7 @@ import { periodOf } from '../../src/core/finance/workload';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { setPersonCapacity } from './helpers/capacite';
 
 const METROPOLE_KEYS = frenchHolidays(2000).map((h) => h.key);
 
@@ -76,8 +77,8 @@ test('lisser la charge : proposer, cocher, appliquer en une action, « Annuler �
   const a5 = await action('Support', { responsable: 'Eve', charge: 3, debut: d(16), echeance: d(18) });
   expect([a1.ref, a2.ref, a3.ref, a4.ref, a5.ref]).toEqual(['A-1', 'A-2', 'A-3', 'A-4', 'A-5']);
   await api(page, 'links.create', { projectId: project.id, fromId: a3.id, toId: a1.id, kind: 'depends_on' });
-  await api(page, 'finance.setCapacity', { projectId: project.id, resource: 'Claire', capacity: 5 });
-  await api(page, 'finance.setCapacity', { projectId: project.id, resource: 'Eve', capacity: 5 });
+  await setPersonCapacity(page, 'Claire', 5);
+  await setPersonCapacity(page, 'Eve', 5);
 
   // 0. Onglet « Charge » : deux surcharges.
   await openProject(page);
@@ -136,7 +137,7 @@ test('lisser la charge : proposer, cocher, appliquer en une action, « Annuler �
   expect(await dates(page, a5.id)).toEqual([d(16), d(18)]);
   await ongletProjet(page, 'Charge', { exact: true });
   await expect(page.locator('#finance-overload-title')).toHaveText('Surcharges (0)');
-  await expect(page.locator('[data-finance="surcharges"]')).toContainText('Aucune surcharge par rapport aux capacités du projet.');
+  await expect(page.locator('[data-finance="surcharges"]')).toContainText('Aucune surcharge par rapport à la capacité des personnes.');
   await shot(page, 'bao26-lissage-charge-apres');
   await app.close();
 
@@ -149,6 +150,6 @@ test('lisser la charge : proposer, cocher, appliquer en une action, « Annuler �
   await expect(page.locator('#finance-overload-title')).toHaveText('Surcharges (0)');
   await ongletProjet(page, 'Lissage', { exact: true });
   await page.getByTestId('leveling').getByRole('button', { name: 'Proposer un lissage' }).click();
-  await expect(page.getByTestId('leveling').locator('[data-leveling="statut"]')).toHaveText('Aucune surcharge par rapport aux capacités du projet : rien à lisser.');
+  await expect(page.getByTestId('leveling').locator('[data-leveling="statut"]')).toHaveText('Aucune surcharge par rapport à la capacité des personnes : rien à lisser.');
   await app.close();
 });

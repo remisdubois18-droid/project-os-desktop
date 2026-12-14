@@ -9,6 +9,7 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { withRecommendedFinance } from '../../src/core/finance/recommended';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { setPersonCapacity } from './helpers/capacite';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -38,7 +39,7 @@ test('capacité saisie dans une autre unité : signalée, non appliquée, ressai
   await api(page, 'methods.publish', { key: v1.key, version: v1.version });
   const project = await api<{ id: string }>(page, 'projects.create', { name: 'Projet chargé', methodKey: 'test.charge' });
   await api(page, 'items.create', { projectId: project.id, typeKey: 'action', title: 'Analyse', fields: { responsable: 'Alice', charge: 4, echeance: '2026-10-06' } });
-  await api(page, 'finance.setCapacity', { projectId: project.id, resource: 'Alice', capacity: 5 });
+  await setPersonCapacity(page, 'Alice', 5);
 
   // Version 1.1.0 : la charge se compte en heures par mois ; le projet y migre explicitement.
   const v2 = await api<Draft>(page, 'methods.createDraft', { from: { key: 'test.charge', version: '1.0.0' } });
@@ -56,12 +57,12 @@ test('capacité saisie dans une autre unité : signalée, non appliquée, ressai
   await expect(ignored).toContainText('Capacités non appliquées');
   await expect(ignored.locator('li[data-resource="Alice"]')).toHaveText('Alice : 5 j par semaine');
   const alice = page.locator('tr[data-resource="Alice"]');
-  await expect(alice.getByLabel('Capacité de Alice (h par mois)')).toHaveValue('');
+  await expect(alice.getByLabel('Capacité de Alice (h par mois, pour tous les projets)')).toHaveValue('');
 
   // Nouvelle saisie dans l'unité de la méthode : appliquée, le signalement disparaît.
-  await alice.getByLabel('Capacité de Alice (h par mois)').fill('120');
+  await alice.getByLabel('Capacité de Alice (h par mois, pour tous les projets)').fill('120');
   await alice.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(ignored).toHaveCount(0);
-  await expect(alice.getByLabel('Capacité de Alice (h par mois)')).toHaveValue('120');
+  await expect(alice.getByLabel('Capacité de Alice (h par mois, pour tous les projets)')).toHaveValue('120');
   await app.close();
 });

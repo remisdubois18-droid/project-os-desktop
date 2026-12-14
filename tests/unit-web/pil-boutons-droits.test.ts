@@ -243,35 +243,19 @@ describe('PIL-B — charge du projet et charge partagée', () => {
     explanations: [],
   };
 
-  it('charge du projet : saisie et « Ajouter une capacité » avec le droit ; valeur seule et note sans le droit', () => {
+  it('charge du projet (D-328) : la capacité de la personne se saisit quand le projet est modifiable ; aucun droit à part, aucune note', () => {
     rights = allow();
-    let html = render(createElement(WorkloadTab, { ctx: ctx('active') }));
-    expect(html).toContain('Ajouter une capacité');
+    const html = render(createElement(WorkloadTab, { ctx: ctx('active') }));
     expect(html).toMatch(/<input[^>]*type="number"/);
+    expect(html).toContain('Capacité de la personne');
     expect(html).not.toContain('data-pilot-note');
-    rights = allow('finance.setCapacity');
-    html = render(createElement(WorkloadTab, { ctx: ctx('active') }));
-    expect(html).not.toContain('Ajouter une capacité');
-    expect(html).not.toMatch(/<input[^>]*type="number"/);
-    expect(html).toContain('data-finance="capacite-lecture"');
-    expect(html).toContain('vous n’avez pas le droit de saisir les capacités du projet');
   });
 
-  it('charge partagée (portée espace) : saisie seulement avec le droit sur l’espace ; `partial` = refus certain', () => {
+  it('charge partagée (D-328) : la capacité de chaque personne se saisit ici aussi, pour tous les projets ; aucune note de droit', () => {
     portfolioRight = 'yes';
-    let html = render(createElement(WorkloadPanel, { includeClosed: false }));
-    expect(html).toContain('Capacité partagée de Lou');
+    const html = render(createElement(WorkloadPanel, { includeClosed: false }));
+    expect(html).toContain('Capacité de Lou (j par semaine, pour tous les projets)');
     expect(html).not.toContain('data-pilot-note');
-    for (const r of ['partial', 'no']) {
-      portfolioRight = r;
-      html = render(createElement(WorkloadPanel, { includeClosed: false }));
-      expect(html, r).not.toContain('Capacité partagée de Lou');
-      expect(html, r).toContain('data-portfolio="capacite-lecture"');
-      expect(html, r).toContain('vous n’avez pas le droit de saisir les capacités partagées');
-    }
     portfolioRight = undefined;
-    html = render(createElement(WorkloadPanel, { includeClosed: false }));
-    expect(html).not.toContain('Capacité partagée de Lou');
-    expect(html).not.toContain('data-pilot-note');
   });
 });
