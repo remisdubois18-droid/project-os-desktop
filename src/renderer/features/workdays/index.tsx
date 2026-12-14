@@ -3,13 +3,12 @@
  * absences de la personne, la vue de l'Administrateur (jours de tout le monde), puis les jours de l'équipe (les règles d'échéance du tableau les comptent).
  */
 import type { FeatureModule } from '../types';
+// Écran chargé à la demande (US-018, D-327) : déclaré à la place de son import, pour garder l'ordre des feuilles de style.
+const MyWorkDaysPage = lazyScreen(() => import('./MyWorkDaysPage'), 'MyWorkDaysPage');
+const WorkDaysPage = lazyScreen(() => import('./WorkDaysPage'), 'WorkDaysPage');
 import { MY_DAYS_SECTION, MY_DAYS_TITLE } from './people-workdays-messages';
 import './workdays.css';
 import { lazyScreen } from '../../components/lazy-screen';
-
-// Écrans chargés à la demande (US-018, D-327).
-const MyWorkDaysPage = lazyScreen(() => import('./MyWorkDaysPage'), 'MyWorkDaysPage');
-const WorkDaysPage = lazyScreen(() => import('./WorkDaysPage'), 'WorkDaysPage');
 
 export const workdaysFeature: FeatureModule = {
   id: 'workdays',

@@ -716,7 +716,13 @@ const methodsReader: MethodsReader = {
   get: async (key, version) => (await call('methods.get', { key, version })).definition,
 };
 /** Bibliothèque des méthodes prêtes à l'emploi (~1 Mo) : lue à la première demande, hors du démarrage (US-018). */
-const libraryDefinitions = async (): Promise<readonly MethodDefinition[]> => (await import('../../core/methods/library')).METHOD_LIBRARY.map((e) => e.definition);
+const libraryDefinitions = async (): Promise<readonly MethodDefinition[]> => {
+  try {
+    return (await import('../../core/methods/library')).METHOD_LIBRARY.map((e) => e.definition);
+  } catch {
+    return []; // Bibliothèque illisible : l'avis reste, sans proposition de la bibliothèque (jamais d'erreur à l'écran).
+  }
+};
 
 /**
  * Complément de l'avis (CH-RD-M) : versions publiées de la même clé, plus récentes que celle du projet, lues une fois après la
