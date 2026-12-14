@@ -53,6 +53,8 @@ export interface CriticalPathLink {
   type?: DependencyType;
   /** GANTT-LIENS : décalage en jours de travail (défaut 0). */
   lag?: number;
+  /** D-329 : lien qu'un lien posé sur une tâche récapitulative vaut pour une sous-tâche (`parent-links.ts`) ; gardé en plus d'un lien écrit. */
+  inherited?: boolean;
 }
 
 export interface ScheduledTask {
@@ -190,7 +192,7 @@ export function criticalPath(a: CriticalPathInput): CriticalPathResult {
   }
 
   // Liens retenus : deux extrémités calculables, sans doublon.
-  type Edge = { pred: string; succ: string; type: DependencyType; lag: number };
+  type Edge = { pred: string; succ: string; type: DependencyType; lag: number; inherited?: boolean };
   const edges: Edge[] = [];
   const seen = new Set<string>();
   const candidate: Edge[] = [];
@@ -207,10 +209,13 @@ export function criticalPath(a: CriticalPathInput): CriticalPathResult {
       excludedLinks.push({ pred: link.pred, succ: link.succ, reason: 'excluded_end' });
       continue;
     }
-    const key = `${link.pred}\u0000${link.succ}`;
-    if (seen.has(key)) continue;
+    const timing = effectiveTiming({ type: link.type, lag: link.lag });
+    // Un lien hérité (D-329) s'ajoute à un lien écrit entre les mêmes tâches ; deux liens d'une même sorte et de même règle n'en font qu'un.
+    const key = link.inherited ? `${link.pred}\u0000${link.succ}\u0000${timing.type}\u0000${timing.lag}` : `${link.pred}\u0000${link.succ}`;
+    if (seen.has(key) || (link.inherited && seen.has(`${link.pred}\u0000${link.succ}\u0000${timing.type}\u0000${timing.lag}`))) continue;
     seen.add(key);
-    candidate.push({ pred: link.pred, succ: link.succ, ...effectiveTiming({ type: link.type, lag: link.lag }) });
+    if (!link.inherited) seen.add(`${link.pred}\u0000${link.succ}\u0000${timing.type}\u0000${timing.lag}`);
+    candidate.push({ pred: link.pred, succ: link.succ, ...timing, ...(link.inherited ? { inherited: true } : {}) });
   }
   const succAll = new Map<string, string[]>();
   for (const e of candidate) succAll.set(e.pred, [...(succAll.get(e.pred) ?? []), e.succ]);
@@ -299,7 +304,8 @@ export function criticalPath(a: CriticalPathInput): CriticalPathResult {
     const g = edgeGap(e);
     gaps.set(e, g);
     if (g === null) outOfRangeLinks.push({ pred: e.pred, succ: e.succ });
-    else if (g < 0) lateLinks.push({ pred: e.pred, succ: e.succ, days: -g, ...(e.type !== 'fs' ? { type: e.type } : {}), ...(e.lag !== 0 ? { lag: e.lag } : {}) });
+    // Un lien hérité n'est pas listé : son retard est celui du lien écrit sur le parent (D-329).
+    else if (g < 0 && !e.inherited) lateLinks.push({ pred: e.pred, succ: e.succ, days: -g, ...(e.type !== 'fs' ? { type: e.type } : {}), ...(e.lag !== 0 ? { lag: e.lag } : {}) });
   }
 
   const tasks: ScheduledTask[] = ids.map((id) => {

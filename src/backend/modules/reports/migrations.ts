@@ -53,4 +53,15 @@ export const reportsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    // Audit du 2026-12-11, DATA-03 (D-326) : un point supprimé passe par la corbeille commune, restaurable avec son contenu.
+    id: 'reports.0004_trash',
+    description: 'Points d’avancement supprimés gardés en corbeille (date et auteur de la suppression), restaurables',
+    up(db) {
+      db.exec(`
+        ALTER TABLE progress_reports ADD COLUMN deleted_at TEXT;
+        ALTER TABLE progress_reports ADD COLUMN deleted_by TEXT;
+      `);
+    },
+  },
 ];
