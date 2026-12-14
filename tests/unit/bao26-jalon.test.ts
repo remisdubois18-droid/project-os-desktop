@@ -31,7 +31,8 @@ describe('BAO-26 étape 2 — type Jalon', () => {
       ['prevu', 'Prévu', 'todo'],
       ['atteint', 'Atteint', 'done'],
     ]);
-    expect(base().objectTypes.some((x) => x.traits.includes('milestone'))).toBe(false);
+    // Méthode simple 1.8.0 (audit US-037) : seul le type « Mise en production » porte déjà le trait ; le jalon ajouté est le second.
+    expect(base().objectTypes.filter((x) => x.traits.includes('milestone')).map((x) => x.key)).toEqual(['mise_en_production']);
   });
 
   it('clés libres : un second ajout prend jalon_2, un autre préfixe et un autre workflow', () => {

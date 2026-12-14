@@ -14,7 +14,8 @@ import { isCaseLate } from '../../../core/domain/checklist-cases';
 import { CHECKLIST_MAX_LISTS } from '../../../core/domain/checklist-lists';
 import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { CHECKLIST_MAX_ENTRIES, CHECKLIST_TEXT_MAX, type Checklist, type ChecklistEntry, type ChecklistList } from '../../../core/contracts/api/checklists';
-import { ApiError, call, toApiError } from '../../api/client';
+import { ApiError, call, toApiError, withBatch } from '../../api/client';
+import { missingTemplateLists, type ChecklistTemplate } from '../../../core/domain/checklist-templates';
 import { useQuery } from '../../api/hooks';
 import { PersonInput } from '../../components/PersonInput';
 import { usePeople } from '../../components/people-context';
@@ -381,7 +382,10 @@ export function ChecklistPanel({
   deleted,
   convert,
   today: todayProp,
+  template,
 }: {
+  /** Modèle de listes du type (bloc `modules.checklists` de la méthode, audit US-037) ; absent : aucune proposition. */
+  template?: ChecklistTemplate | null | undefined;
   itemId: string;
   projectId: string;
   deleted: boolean;
@@ -462,6 +466,21 @@ export function ChecklistPanel({
   const data = list.data;
   const lists = data?.lists ?? [];
   const canAddList = editable && lists.length < CHECKLIST_MAX_LISTS;
+  // Audit US-037 : listes du modèle encore absentes, ajoutées en une seule écriture (tout ou rien) ; une liste présente n'est jamais doublée.
+  const missing = template && data ? missingTemplateLists(template, lists.map((l) => l.title)) : [];
+  const missingCases = missing.reduce((n, l) => n + l.entries.length, 0);
+  const fitsTemplate = lists.length + missing.length <= CHECKLIST_MAX_LISTS && (data?.total ?? 0) + missingCases <= CHECKLIST_MAX_ENTRIES;
+  const addTemplate = () =>
+    run(() =>
+      withBatch(async (inBatch) => {
+        for (const l of missing) {
+          const after = await inBatch('checklist.addList', { itemId, title: l.title });
+          const created = after.lists.find((x) => x.title.trim().toLocaleLowerCase('fr') === l.title.trim().toLocaleLowerCase('fr') && !lists.some((y) => y.id === x.id));
+          if (!created) throw new Error(`La liste « ${l.title} » n’a pas été retrouvée après sa création.`);
+          for (const entry of l.entries) await inBatch('checklist.add', { itemId, text: entry, listId: created.id });
+        }
+      }),
+    );
   return (
     <section data-testid="checklist-block" aria-labelledby={`checklist-h-${itemId}`}>
       <h3 id={`checklist-h-${itemId}`}>
@@ -473,6 +492,21 @@ export function ChecklistPanel({
         )}
       </h3>
       <ErrorBanner error={list.error ?? error} />
+      {editable && missing.length > 0 && (
+        <div className="checklist-template" data-testid="checklist-template">
+          <p className="small">
+            La méthode prévoit {missing.length > 1 ? `${missing.length} listes` : 'une liste'} pour cet élément : {missing.map((l) => `« ${l.title} »`).join(', ')} ({missingCases}{' '}
+            {missingCases > 1 ? 'cases' : 'case'}).
+          </p>
+          {fitsTemplate ? (
+            <Button size="sm" disabled={busy} onClick={() => void addTemplate()}>
+              {lists.length === 0 ? 'Ajouter les listes de la méthode' : 'Ajouter les listes manquantes de la méthode'}
+            </Button>
+          ) : (
+            <p className="small muted">Les listes de la méthode ne tiennent plus sur cet élément (20 listes et 200 cases au plus) : ajoutez-les à la main.</p>
+          )}
+        </div>
+      )}
       {data && lists.length === 0 && <p className="small muted">{CHECKLIST_EMPTY}</p>}
       {data && lists.length === 0 && editable && (
         <form className="input-row" onSubmit={addFirst}>

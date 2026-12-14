@@ -1,5 +1,6 @@
 /**
- * Onglet « RAID » d'un projet (BAO-11 ; UC-17, UC-15) : risques, problèmes, décisions et actions en un seul endroit,
+ * Onglet « RAID » d'un projet (BAO-11 ; UC-17, UC-15 ; audit US-035) : risques, hypothèses, problèmes, dépendances, décisions et
+ * actions en un seul endroit,
  * calculés par la fonction pure `computeRaidOverview` sur les éléments déjà chargés du projet. Les niveaux des risques
  * viennent de `risks.register` (aucune seconde règle), lu par `callIfAllowed` : sans le droit, aucun appel, donc aucun
  * refus inscrit au Journal, et la section le dit.
@@ -8,22 +9,23 @@
  * matrice probabilité × impact (`RaidRiskMatrix`, mêmes risques que la liste), les colonnes de cotation et de traitement du registre,
  * et le bouton « Nouvel élément » du type de risque.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import type { ChangeNotice } from '../../../core/contracts/entities';
 import { formatDateFr } from '../../../core/domain/dates';
 import { findWorkflow, typesWithTrait } from '../../../core/domain/method-model';
-import { computeDecisions, computeRaidOverview, countMissingAmong, computeRiskReviews, resolveRaidConfig, type RaidRow, type RaidScope, type RaidSection, type RaidSort } from '../../../core/raid';
+import { computeDecisions, computeRaidDependencies, computeRaidOverview, countMissingAmong, computeRiskReviews, resolveRaidConfig, type RaidRow, type RaidScope, type RaidSection, type RaidSort } from '../../../core/raid';
 import { useQuery } from '../../api/hooks';
 import { plural } from '../../components/text';
 import { Button, ErrorBanner, FormField, Spinner } from '../../components/ui';
 import { projectWritable } from '../../../core/domain/project-writable';
 import { StateBadge } from '../projects/StateBadge';
-import { canWrite, loadDecisionLinks, loadReviewCalendar, loadRiskLevels, loadTreatments, msUntilMidnight, raidToday, type RiskLevels } from './raid-data';
+import { canWrite, loadDecisionLinks, loadDependencies, loadReviewCalendar, loadRiskLevels, loadTreatments, msUntilMidnight, raidToday, type RiskLevels } from './raid-data';
 import { treatmentColumn, TreatmentsNote } from './RaidTreatments';
 import { computeTreatments, treatmentTypes } from '../../../core/raid/treatments';
 import { decisionColumns } from './RaidDecisions';
 import { LevelTag, RaidRiskMatrix, RiskTypeChoice } from './RaidRiskMatrix';
 import { RaidReviews } from './RaidReviews';
+import { RaidDependenciesSection } from './RaidDependencies';
 import { resolveRisksConfig } from '../../../core/risks/config';
 import type { ProjectContext } from '../types';
 
@@ -186,13 +188,17 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
     [reviewsWanted, side.data, def, state.config, ctx.items, today],
   );
   const problemTypes = def.objectTypes.filter((t) => (state.config?.problems ?? []).some((p) => p.typeKey === t.key));
+  const assumptionTypes = def.objectTypes.filter((t) => (state.config?.assumptions ?? []).some((p) => p.typeKey === t.key));
   const riskTypes = typesWithTrait(def, 'risk');
   // Mandat D-288, X-Q : colonne « Traitement » (liens `relates`) et gestes de chaîne, si la vue a des risques et un type à créer.
   const chainTypes = useMemo(() => treatmentTypes(def, state), [def, state]);
-  const hasChains = view.sections.some((x) => x.key === 'risks' && x.configured) && chainTypes.actions.length + chainTypes.problems.length > 0;
+  const hasChains = view.sections.some((x) => x.key === 'risks' && x.configured) && chainTypes.actions.length + chainTypes.problems.length + assumptionTypes.length > 0;
   const treat = useQuery(() => (hasChains ? loadTreatments(ctx.project.id, writable) : Promise.resolve(null)), [ctx.project.id, hasChains, writable], concerns);
   const treatments = useMemo(() => (treat.data?.links ? computeTreatments(def, state, ctx.items, treat.data.links) : null), [treat.data, def, state, ctx.items]);
-  const chainColumn = (key: RaidSection['key']) => treatmentColumn(ctx, key, treatments, treat.data, chainTypes, writable);
+  const chainColumn = (key: RaidSection['key']) => treatmentColumn(ctx, key, treatments, treat.data, chainTypes, writable, state);
+  // Audit US-035 : dépendances du projet (règle unique `portfolio.dependencies`), lues sans trace ; sans droit, rien n'est appelé.
+  const deps = useQuery(() => loadDependencies(ctx.project.id, today), [ctx.project.id, today], (n) => n.length > 0);
+  const dependencies = useMemo(() => (deps.data ? computeRaidDependencies(deps.data.edges, ctx.project.id, scope) : null), [deps.data, ctx.project.id, scope]);
 
   return (
     <div className="raid" data-raid="vue">
@@ -223,14 +229,15 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
         </div>
       )}
       {view.sections.map((s) => (
-        <section key={s.key} className="raid-block" aria-labelledby={`raid-${s.key}-title`} data-raid-section={s.key}>
+        <Fragment key={s.key}>
+        <section className="raid-block" aria-labelledby={`raid-${s.key}-title`} data-raid-section={s.key}>
           <h2 id={`raid-${s.key}-title`}>
             {s.label} <span className="muted small">({s.rows.length === s.total ? s.total : `${s.rows.length} sur ${s.total}`})</span>
           </h2>
           {s.note && <p className="small muted">{s.note}</p>}
-          {s.key === 'problems' && create.data === true && (
+          {(s.key === 'problems' || s.key === 'assumptions') && create.data === true && (
             <div className="raid-create">
-              {problemTypes.map((t) => (
+              {(s.key === 'problems' ? problemTypes : assumptionTypes).map((t) => (
                 <Button key={t.key} onClick={() => ctx.createItem(t.key)}>
                   Nouvel élément : {t.label}
                 </Button>
@@ -288,9 +295,12 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
           )}
           {s.key === 'risks' && reviews && side.data && <RaidReviews ctx={ctx} reviews={reviews} today={today} canReview={side.data.canReview} />}
         </section>
+        {s.key === 'problems' && <RaidDependenciesSection ctx={ctx} data={dependencies} loading={deps.loading} error={deps.error} denied={deps.data === null && !deps.loading && !deps.error} />}
+        </Fragment>
       ))}
       <p className="small muted">
-        {plural(view.sections.reduce((n, s) => n + s.rows.length, 0), 'élément affiché', 'éléments affichés')} ; chaque élément n’apparaît qu’une fois (ordre : risque, problème, décision, action).
+        {plural(view.sections.reduce((n, s) => n + s.rows.length, 0), 'élément affiché', 'éléments affichés')} ; chaque élément n’apparaît qu’une fois (ordre : risque, hypothèse, problème,
+        décision, action).
       </p>
     </div>
   );
