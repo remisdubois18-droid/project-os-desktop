@@ -107,7 +107,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
   }, [model, team.data, dueDays.data]);
   const calOf = (id: string): WorkCalendar | null => rowDays.get(id)?.calendar ?? calendar;
   const cpm = useMemo(
-    () => criticalPath({ tasks: model.cpmTasks.map((x) => ({ ...x, calendar: rowDays.get(x.id)?.calendar ?? null })), links: model.cpmLinks, calendar }),
+    () => criticalPath({ tasks: model.cpmTasks.map((x) => ({ ...x, calendar: rowDays.get(x.id)?.calendar ?? null })), links: model.cpmTreeLinks, calendar }),
     [model, rowDays, calendar],
   );
   const scheduled = useMemo(() => new Map<string, ScheduledTask>(cpm.tasks.map((t) => [t.id, t])), [cpm]);

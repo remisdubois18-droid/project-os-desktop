@@ -13,6 +13,10 @@
  * - une tâche sans aucune borne (ni lien entrant, ni contrainte, ni début du projet) reste où elle est ;
  * - jamais déplacées, et dites quand un lien voudrait les repousser : tâche terminée, commencée (son début réel est acquis, comme dans
  *   Microsoft Project), récapitulative (sa barre suit ses sous-tâches) ; leurs dates réelles servent à leurs successeurs ;
+ * - tâche récapitulative (D-329 (2), comme Microsoft Project) : un lien « fin → début » ou « début → début » posé sur elle contraint **chacune de ses
+ *   sous-tâches** (à toute profondeur) ; vue comme prédécesseur, elle va du début le plus tôt à la fin la plus tardive de ses sous-tâches calculées
+ *   (sans sous-tâche calculée : ses dates propres). Un lien « fin → fin » ou « début → fin » vers elle (refusé par Microsoft Project) ne contraint
+ *   que sa barre : s'il n'est pas tenu, elle est dite. Un lien entre une tâche et l'une de ses sous-tâches (refusé par Microsoft Project) est ignoré ;
  * - tâche annulée ou sans dates : hors du calcul (comme le chemin critique) ; liens vers un autre projet, vers une tâche hors du calcul, ou en double
  *   entre les deux mêmes tâches : ignorés et comptés ;
  * - placement : le jour qui porte la tâche est calé sur un jour de travail de son calendrier, sa durée en jours de travail est gardée (au moins 1) ;
@@ -37,6 +41,8 @@ export interface RescheduleTask {
   calendar: WorkCalendar | null;
   /** Tâche récapitulative (ses sous-tâches portent le travail) : jamais déplacée. */
   hasChildren?: boolean;
+  /** Tâche récapitulative qui la contient (D-329 (2)) ; `null` ou absent : à la racine. Un parent inconnu du calcul est ignoré. */
+  parentId?: string | null;
   /** Dates qui ne peuvent pas être écrites (type sans date modifiable, élément introuvable) : jamais déplacée, ses successeurs partent de ses dates. */
   locked?: boolean;
   /** « Début au plus tôt le » (AAAA-MM-JJ) ; `null` ou absent : aucune. */
@@ -164,12 +170,35 @@ export function reschedule(a: RescheduleInput): ReschedulePlan {
   }
   const calOf = (id: string): WorkCalendar => byId.get(id)?.calendar ?? team;
 
+  // Arbre (D-329 (2)) : parent connu du calcul, sans boucle (une chaîne qui reboucle est coupée).
+  const parentOf = (id: string): string | null => {
+    const p = byId.get(id)?.parentId;
+    return p && p !== id && byId.has(p) ? p : null;
+  };
+  const ancestorsOf = (id: string): string[] => {
+    const out: string[] = [];
+    const seenUp = new Set<string>([id]);
+    for (let p = parentOf(id); p !== null && !seenUp.has(p); p = parentOf(p)) {
+      seenUp.add(p);
+      out.push(p);
+    }
+    return out;
+  };
+  const ancestors = new Map<string, string[]>(order.map((id) => [id, ancestorsOf(id)]));
+  /** Sous-tâches calculées (directes) de chaque tâche. */
+  const kids = new Map<string, string[]>();
+  for (const id of order) {
+    const p = parentOf(id);
+    if (p !== null && dates.has(p)) kids.set(p, [...(kids.get(p) ?? []), id]);
+  }
+  const related = (a: string, b: string): boolean => (ancestors.get(a) ?? []).includes(b) || (ancestors.get(b) ?? []).includes(a);
+
   type Edge = { pred: string; succ: string; type: DependencyType; lag: number };
   const edges: Edge[] = [];
   const seen = new Set<string>();
   let ignoredLinks = 0;
   for (const l of a.links) {
-    if (l.external || !dates.has(l.pred) || !dates.has(l.succ)) {
+    if (l.external || !dates.has(l.pred) || !dates.has(l.succ) || related(l.pred, l.succ)) {
       ignoredLinks += 1;
       continue;
     }
@@ -182,18 +211,24 @@ export function reschedule(a: RescheduleInput): ReschedulePlan {
     edges.push({ pred: l.pred, succ: l.succ, ...effectiveTiming({ type: l.type, lag: l.lag }) });
   }
 
+  // Contraintes de chaque tâche : ses liens entrants, plus les liens « fin → début » et « début → début » posés sur chacun de ses parents (D-329 (2)).
+  const incoming = new Map<string, Edge[]>();
+  for (const e of edges) incoming.set(e.succ, [...(incoming.get(e.succ) ?? []), e]);
+  const inherited = (id: string): Edge[] => (ancestors.get(id) ?? []).flatMap((a) => (incoming.get(a) ?? []).filter((e) => e.type === 'fs' || e.type === 'ss'));
+  // Ordre de calcul : chaque contrainte (propre ou héritée) après son prédécesseur, chaque parent après ses sous-tâches (sa barre en dépend).
   const succ = new Map<string, string[]>();
-  for (const e of edges) succ.set(e.pred, [...(succ.get(e.pred) ?? []), e.succ]);
+  const order2 = (from: string, to: string) => succ.set(from, [...(succ.get(from) ?? []), to]);
+  for (const e of edges) order2(e.pred, e.succ);
+  for (const id of order) {
+    for (const e of inherited(id)) order2(e.pred, id);
+    for (const k of kids.get(id) ?? []) order2(k, id);
+  }
   const inCycle = cycleMembers(order, succ);
   if (inCycle.size > 0) return { status: 'cycle', ids: order.filter((id) => inCycle.has(id)) };
 
-  // Ordre des liens (Kahn), stable sur l'ordre reçu.
-  const incoming = new Map<string, Edge[]>();
+  // Ordre (Kahn), stable sur l'ordre reçu.
   const indeg = new Map<string, number>(order.map((id) => [id, 0]));
-  for (const e of edges) {
-    incoming.set(e.succ, [...(incoming.get(e.succ) ?? []), e]);
-    indeg.set(e.succ, indeg.get(e.succ)! + 1);
-  }
+  for (const tos of succ.values()) for (const to of tos) indeg.set(to, indeg.get(to)! + 1);
   const queue = order.filter((id) => indeg.get(id) === 0);
   const topo: string[] = [];
   while (queue.length > 0) {
@@ -207,7 +242,8 @@ export function reschedule(a: RescheduleInput): ReschedulePlan {
 
   const finishOf = (): string | null => {
     let f: string | null = null;
-    for (const d of dates.values()) if (f === null || d.end > f) f = d.end;
+    // Une tâche récapitulative calculée ne compte que par ses sous-tâches (ses dates propres ne sont pas montrées).
+    for (const [id, d] of dates) if (!kids.has(id) && (f === null || d.end > f)) f = d.end;
     return f;
   };
   const finishBefore = finishOf();
@@ -221,7 +257,22 @@ export function reschedule(a: RescheduleInput): ReschedulePlan {
     const task = byId.get(id)!;
     const d = dates.get(id)!;
     const cal = calOf(id);
-    const linksIn = incoming.get(id) ?? [];
+    const children = kids.get(id) ?? [];
+    if (children.length > 0) {
+      // Tâche récapitulative calculée (D-329 (2)) : sa barre va du début le plus tôt à la fin la plus tardive de ses sous-tâches, jamais écrite. Un lien
+      // « fin → fin » ou « début → fin » posé sur elle, qui ne contraint pas ses sous-tâches, est dit s'il n'est pas tenu.
+      const spans = children.map((k) => dates.get(k)!);
+      const roll: TimedTask = { start: spans.reduce((m, x) => (x.start < m ? x.start : m), spans[0]!.start), end: spans.reduce((m, x) => (x.end > m ? x.end : m), spans[0]!.end), milestone: false };
+      dates.set(id, roll);
+      let worst = 0;
+      for (const e of incoming.get(id) ?? []) {
+        const g = linkGap(linkCalendar(e, calOf(e.pred), cal), e.type, e.lag, dates.get(e.pred)!, roll);
+        if (g !== null && g < worst) worst = g;
+      }
+      if (worst < 0) fixed.push({ id, reason: 'parent', days: -worst });
+      continue;
+    }
+    const linksIn = [...(incoming.get(id) ?? []), ...inherited(id)];
     const floors = [task.notBefore, projectStart].filter((f): f is string => isIsoDate(f));
     // Aucune borne (ni lien entrant, ni contrainte, ni début du projet) : la tâche reste où elle est.
     if (linksIn.length === 0 && floors.length === 0) continue;

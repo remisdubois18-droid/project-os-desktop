@@ -34,7 +34,7 @@ interface Reference {
   title: string;
   projectStart: string;
   calendar: WorkCalendar;
-  tasks: { id: string; name: string; days: number; milestone: boolean; notBefore: string | null; start: string; finish: string }[];
+  tasks: { id: string; name: string; days: number; milestone: boolean; notBefore: string | null; start: string; finish: string; parentId: string | null; summary: boolean }[];
   links: RescheduleLink[];
 }
 
@@ -53,8 +53,14 @@ function readReference(file: string): Reference {
   }
   const tasks: Reference['tasks'] = [];
   const links: RescheduleLink[] = [];
+  // Plan (D-329 (2)) : le parent d'une tâche est la dernière tâche lue d'un niveau de moins.
+  const outline: string[] = [];
   for (const t of elements(firstElement(root, 'Tasks')!, 'Task')) {
     const id = txt(t, 'UID');
+    const level = Number(txt(t, 'OutlineLevel') || '1');
+    outline.length = level - 1;
+    const parentId = outline[level - 2] ?? null;
+    outline[level - 1] = id;
     const hours = Number(/^PT(\d+)H/.exec(txt(t, 'Duration'))![1]);
     tasks.push({
       id,
@@ -64,6 +70,8 @@ function readReference(file: string): Reference {
       notBefore: txt(t, 'ConstraintType') === '4' ? day(txt(t, 'ConstraintDate')) : null,
       start: day(txt(t, 'Start')),
       finish: day(txt(t, 'Finish')),
+      parentId,
+      summary: txt(t, 'Summary') === '1',
     });
     for (const l of elements(t, 'PredecessorLink')) {
       expect(txt(l, 'LagFormat')).toBe('7'); // décalages en jours
@@ -83,9 +91,9 @@ const files = readdirSync(DIR)
   .filter((f) => f.endsWith('.xml'))
   .sort();
 
-describe('cinq plannings de référence (XML de Microsoft Project)', () => {
-  it('il y a bien cinq fichiers de référence', () => {
-    expect(files).toHaveLength(5);
+describe('six plannings de référence (XML de Microsoft Project)', () => {
+  it('il y a bien six fichiers de référence', () => {
+    expect(files).toHaveLength(6);
   });
 
   for (const file of files) {
@@ -100,12 +108,20 @@ describe('cinq plannings de référence (XML de Microsoft Project)', () => {
         category: 'todo',
         calendar: null,
         notBefore: t.notBefore,
+        parentId: t.parentId,
+        hasChildren: t.summary,
       }));
       const plan = reschedule({ tasks, links: ref.links, calendar: ref.calendar, projectStart: ref.projectStart });
       expect(plan.status).toBe('ok');
       if (plan.status !== 'ok') return;
       const after = new Map(tasks.map((t) => [t.id, { start: t.start, end: t.end }]));
       for (const m of plan.moves) after.set(m.id, { start: m.start, end: m.end });
+      // Tâche récapitulative : jamais écrite ; sa barre va du début le plus tôt à la fin la plus tardive de ses sous-tâches (comme Microsoft Project).
+      for (const t of [...ref.tasks].reverse().filter((x) => x.summary)) {
+        const kids = ref.tasks.filter((k) => k.parentId === t.id).map((k) => after.get(k.id)!);
+        expect(plan.moves.some((m) => m.id === t.id)).toBe(false);
+        after.set(t.id, { start: kids.map((k) => k.start).sort()[0]!, end: kids.map((k) => k.end).sort().pop()! });
+      }
       const got = ref.tasks.map((t) => `${t.name} ${after.get(t.id)!.start} ${after.get(t.id)!.end}`);
       const want = ref.tasks.map((t) => `${t.name} ${t.start} ${t.finish}`);
       expect(got).toEqual(want);
@@ -309,5 +325,85 @@ describe('liens, boucles et calendriers', () => {
       links: [fs('A', 'J')],
     });
     expect(plan.status === 'ok' && plan.moves.map((m) => `${m.id} ${m.start} ${m.end}`).sort()).toEqual(['J 2027-01-08 2027-01-08', 'K 2027-01-12 2027-01-12']);
+  });
+});
+
+describe('D-329 : jalon relié au début, tâche récapitulative liée', () => {
+  const ss = (pred: string, succ: string, extra: Partial<RescheduleLink> = {}): RescheduleLink => ({ pred, succ, type: 'ss', ...extra });
+
+  it('jalon en début → début : le jour du début du prédécesseur, plus la veille au soir (comme Microsoft Project)', () => {
+    const plan = reschedule({
+      calendar: week,
+      tasks: [task('B', '2027-01-06', '2027-01-07'), task('J', '2027-01-04', '2027-01-04', { milestone: true })],
+      links: [ss('B', 'J')],
+    });
+    expect(plan.status === 'ok' && plan.moves.map((m) => `${m.id} ${m.start}`)).toEqual(['J 2027-01-06']);
+    // Chemin critique : le jalon au jour du début de B est à l'heure ; la veille, il a 1 jour de retard.
+    const cal = { calendar: week, links: [{ pred: 'B', succ: 'J', type: 'ss' as const }] };
+    expect(criticalPath({ ...cal, tasks: [{ id: 'B', start: '2027-01-06', end: '2027-01-07' }, { id: 'J', start: '2027-01-06', end: '2027-01-06', milestone: true }] }).lateLinks).toEqual([]);
+    expect(criticalPath({ ...cal, tasks: [{ id: 'B', start: '2027-01-06', end: '2027-01-07' }, { id: 'J', start: '2027-01-05', end: '2027-01-05', milestone: true }] }).lateLinks).toEqual([
+      { pred: 'B', succ: 'J', days: 1, type: 'ss' },
+    ]);
+  });
+
+  it('un lien sur un parent repousse toutes ses sous-tâches, à toute profondeur ; le parent n’est jamais écrit', () => {
+    // A 4-8 ; P dépend de A ; Q sous P, C et D sous Q, E sous P (seulement repousser : dates écrites = début au plus tôt).
+    const push = (t: RescheduleTask): RescheduleTask => ({ ...t, notBefore: t.start });
+    const plan = reschedule({
+      calendar: week,
+      tasks: [
+        task('A', '2027-01-04', '2027-01-08'),
+        task('P', '2027-01-04', '2027-01-05', { hasChildren: true }),
+        task('Q', '2027-01-04', '2027-01-05', { hasChildren: true, parentId: 'P' }),
+        push(task('C', '2027-01-05', '2027-01-06', { parentId: 'Q' })),
+        push(task('D', '2027-01-13', '2027-01-14', { parentId: 'Q' })),
+        push(task('E', '2027-01-07', '2027-01-07', { parentId: 'P' })),
+      ].map((t) => (t.hasChildren ? t : push(t))),
+      links: [fs('A', 'P')],
+    });
+    expect(plan.status).toBe('ok');
+    if (plan.status !== 'ok') return;
+    expect(plan.moves.map((m) => `${m.id} ${m.start} ${m.end}`)).toEqual(['C 2027-01-11 2027-01-12', 'E 2027-01-11 2027-01-11']);
+    expect(plan.fixed).toEqual([]);
+    expect(plan.finishBefore).toBe('2027-01-14');
+    expect(plan.finishAfter).toBe('2027-01-14');
+  });
+
+  it('un parent vu comme prédécesseur va de sa première à sa dernière sous-tâche (une sous-tâche terminée compte à ses dates)', () => {
+    // P : C (terminée, 4-5) et D (6-12, en retard sur rien) ; S dépend de P (fin → début) → S après le 12, donc le 13.
+    const plan = reschedule({
+      calendar: week,
+      tasks: [
+        task('P', '2027-01-04', '2027-01-04', { hasChildren: true }),
+        task('C', '2027-01-04', '2027-01-05', { parentId: 'P', category: 'done' }),
+        task('D', '2027-01-06', '2027-01-12', { parentId: 'P' }),
+        task('S', '2027-01-05', '2027-01-05'),
+      ],
+      links: [fs('P', 'S')],
+    });
+    expect(plan.status === 'ok' && plan.moves.map((m) => `${m.id} ${m.start}`)).toEqual(['S 2027-01-13']);
+  });
+
+  it('fin → fin vers un parent : ne contraint pas ses sous-tâches, dit s’il n’est pas tenu ; lien parent ↔ sous-tâche ignoré', () => {
+    const plan = reschedule({
+      calendar: week,
+      tasks: [task('A', '2027-01-04', '2027-01-15'), task('P', '2027-01-04', '2027-01-04', { hasChildren: true }), task('C', '2027-01-04', '2027-01-05', { parentId: 'P' })],
+      links: [fs('A', 'P', { type: 'ff' }), fs('P', 'C'), fs('C', 'P')],
+    });
+    expect(plan.status).toBe('ok');
+    if (plan.status !== 'ok') return;
+    expect(plan.moves).toEqual([]);
+    expect(plan.fixed).toEqual([{ id: 'P', reason: 'parent', days: 8 }]);
+    expect(plan.ignoredLinks).toBe(2);
+  });
+
+  it('boucle passant par un parent : refus nommé', () => {
+    // C (sous P) précède X, et X précède P : C hérite du lien X → P et devrait suivre X, qui la suit.
+    const plan = reschedule({
+      calendar: week,
+      tasks: [task('P', '2027-01-04', '2027-01-04', { hasChildren: true }), task('C', '2027-01-04', '2027-01-05', { parentId: 'P' }), task('X', '2027-01-06', '2027-01-06')],
+      links: [fs('C', 'X'), fs('X', 'P')],
+    });
+    expect(plan).toEqual({ status: 'cycle', ids: ['C', 'X'] });
   });
 });
