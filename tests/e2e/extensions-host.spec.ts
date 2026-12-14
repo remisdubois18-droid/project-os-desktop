@@ -80,6 +80,8 @@ test.beforeAll(async () => {
     format: 'cjs',
     target: 'node22',
     external: ['electron'],
+    // Module natif de SQLite chiffrant (D-315) : le harnais regroupé ne le trouve pas seul, son chemin est inscrit.
+    define: { 'process.env.POS_HARNESS_SQLITE': JSON.stringify(resolve(`node_modules/better-sqlite3-multiple-ciphers/prebuilds/${process.platform}-${process.arch}.node`)) },
     outfile: bundle,
     logLevel: 'warning',
   });
