@@ -34,7 +34,7 @@ async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
 const TOUS = [
   { famille: 'Synthèse', onglets: ['Tableau de bord'] },
   { famille: 'Travail', onglets: ['Actions', 'Kanban', 'Planning', 'Calendrier'] }, // D-317 : « Décisions » remplacée par le registre
-  { famille: 'Pilotage', onglets: ['Points d’avancement', 'Risques', 'RAID', 'Registre des décisions', 'Dépendances', 'Sondages'] }, // « Risques » : registre de la Méthode simple 1.7.0 (FUN-01, D-312)
+  { famille: 'Pilotage', onglets: ['Points d’avancement', 'RAID', 'Registre des décisions', 'Dépendances', 'Sondages'] }, // « Risques » fusionné dans « RAID » (audit US-020, D-321)
   { famille: 'Réunions', onglets: ['Réunions', 'Registre des réunions'] },
   { famille: 'Documents', onglets: ['Documents', 'Schémas'] },
   { famille: 'Projet', onglets: ['Fiche projet', 'Historique', 'Éléments supprimés', 'Imports'] },

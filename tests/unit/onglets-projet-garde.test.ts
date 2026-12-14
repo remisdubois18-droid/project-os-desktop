@@ -113,7 +113,7 @@ export const LIBELLES_AUTRES_BARRES: readonly { libelle: string; fichier: string
   ...['Types d’éléments', 'Statuts'].map((libelle) => ({ libelle, fichier: 'src/renderer/features/studio/mots-methodes.ts', barre: 'Studio, réglages de l’éditeur de méthode' })),
   { libelle: 'Scénarios', fichier: 'src/renderer/features/studio/TrialPanel.tsx', barre: 'Studio, essai d’une méthode' },
   ...['Indicateurs', 'Charge partagée', 'Feuille de route', 'Priorités'].map((libelle) => ({ libelle, fichier: 'src/renderer/features/portfolio/PortfolioPage.tsx', barre: 'Portefeuille' })),
-  ...['Registre et carte', 'Matrice RACI', 'Plan de communication'].map((libelle) => ({ libelle, fichier: 'src/renderer/features/stakeholders/StakeholdersTab.tsx', barre: 'Sous-onglets de « Parties prenantes »' })),
+  ...['Registre et carte', 'Matrice RACI'].map((libelle) => ({ libelle, fichier: 'src/renderer/features/stakeholders/StakeholdersTab.tsx', barre: 'Sous-onglets de « Parties prenantes »' })),
   ...['Préparation', 'Tenue', 'Compte rendu'].map((libelle) => ({ libelle, fichier: 'src/renderer/features/meetings/MeetingView.tsx', barre: 'Réunion' })),
   ...['Pour commencer', 'Les fonctions principales', 'Comprendre les champs', 'État de vérification'].map((libelle) => ({ libelle, fichier: 'src/renderer/features/help/HelpPage.tsx', barre: 'Aide' })),
 ];
@@ -299,7 +299,9 @@ describe('ONGLETS-PLUS — garde : la barre du projet ne s’ouvre et ne se lit 
     expect(libellesEcran()).toEqual(expect.arrayContaining(['Tableau de bord', 'Étapes et jalons', 'Fiche projet', 'Historique', 'Propositions']));
     expect(libellesVues()).toEqual(expect.arrayContaining(['Liste', 'Kanban', 'Planning', 'Calendrier', 'Actions']));
     const tous = libellesProjet();
-    for (const l of ['Réunions', 'Documents', 'Risques', 'Budget', 'Schémas', 'RAID', 'Sondages']) expect(tous.has(l), l).toBe(true);
+    for (const l of ['Réunions', 'Documents', 'Budget', 'Schémas', 'RAID', 'Sondages']) expect(tous.has(l), l).toBe(true);
+    // Audit US-020 : l'onglet « Risques » est fusionné dans « RAID » (un seul lieu pour les risques).
+    expect(tous.has('Risques'), 'Risques').toBe(false);
   });
 
   it('l’aide commune existe et exporte ses deux fonctions', () => {

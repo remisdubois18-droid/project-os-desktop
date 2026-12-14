@@ -53,8 +53,8 @@ test('registre et matrice : mêmes risques, cotation modifiée, historique, rela
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   const dialog = page.getByRole('dialog');
 
-  await ongletProjet(page, 'Risques', { exact: true });
-  await expect(page.locator('[data-risks="registre"]')).toContainText('Aucun risque');
+  await ongletProjet(page, 'RAID', { exact: true });
+  await expect(page.locator('[data-raid-section="risks"]')).toContainText('Aucun élément dans cette sélection');
 
   const createRisk = async (title: string, probability?: string, impact?: string) => {
     await page.getByRole('button', { name: 'Nouvel élément : Risque' }).click();
@@ -69,12 +69,12 @@ test('registre et matrice : mêmes risques, cotation modifiée, historique, rela
   await createRisk('Budget incertain', 'Possible'); // RQ-3 : non coté
 
   // Même risque dans le registre et dans la matrice.
-  const register = page.locator('[data-risks="registre"]');
+  const register = page.locator('[data-raid-section="risks"]');
   const row = register.locator('tr[data-item-ref="RQ-1"]');
   await expect(row).toContainText('Retard de livraison du prestataire');
   await expect(row).toContainText('9');
   await expect(row).toContainText('Élevé');
-  await expect(register.locator('tbody tr')).toHaveCount(3);
+  await expect(register.locator('.raid-table tbody tr')).toHaveCount(3);
   const cell = (p: string, i: string) => page.locator(`td.risks-cell[data-probability="${p}"][data-impact="${i}"]`);
   await expect(cell('probable', 'fort')).toHaveAttribute('data-count', '1');
   await expect(cell('probable', 'fort')).toContainText('1 risque');
@@ -104,11 +104,11 @@ test('registre et matrice : mêmes risques, cotation modifiée, historique, rela
   await dialog.getByRole('button', { name: 'Annuler' }).click();
 
   // Sélection « tous » : un risque clos reste visible dans les deux présentations.
-  await register.getByRole('button', { name: 'Départ d’un expert' }).click();
+  await register.locator('.raid-table').getByRole('button', { name: 'Départ d’un expert' }).click();
   await dialog.getByLabel('Stratégie de traitement').selectOption({ label: 'Accepter' });
   await dialog.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(dialog).toBeHidden();
-  await register.getByRole('button', { name: 'Départ d’un expert' }).click();
+  await register.locator('.raid-table').getByRole('button', { name: 'Départ d’un expert' }).click();
   await dialog.getByRole('button', { name: 'Clore' }).click();
   await dialog.getByLabel(/Commentaire pour « Clore »/).fill('Binôme formé');
   await dialog.getByRole('button', { name: 'Confirmer' }).click();
@@ -125,8 +125,8 @@ test('registre et matrice : mêmes risques, cotation modifiée, historique, rela
   await app.close();
   ({ app, page } = await launch(s));
   await page.getByRole('button', { name: 'Projet à risques' }).first().click();
-  await ongletProjet(page, 'Risques', { exact: true });
-  await expect(page.locator('[data-risks="registre"] tr[data-item-ref="RQ-1"]')).toContainText('Critique');
+  await ongletProjet(page, 'RAID', { exact: true });
+  await expect(page.locator('[data-raid-section="risks"] tr[data-item-ref="RQ-1"]')).toContainText('Critique');
   await expect(page.locator('td.risks-cell[data-probability="probable"][data-impact="critique"]')).toHaveAttribute('data-count', '1');
   await expect(page.locator('[data-risks="non-cotes"]')).toContainText('RQ-3');
   await app.close();
@@ -149,7 +149,9 @@ test('exemple de pilotage appliqué explicitement : risques, budget et charge, s
   await page.getByLabel('Nom du projet').fill('Projet fourni');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   await expect(page.getByText('Méthode simple · v1.7.0')).toBeVisible();
-  await expect.poll(async () => (await ongletsProjet(page)).flatMap((f) => f.onglets)).toContain('Risques');
+  // Audit US-020 : les risques sont dans l'onglet « RAID » (l'onglet « Risques » y est fusionné).
+  await expect.poll(async () => (await ongletsProjet(page)).flatMap((f) => f.onglets)).toContain('RAID');
+  await expect.poll(async () => (await ongletsProjet(page)).flatMap((f) => f.onglets)).not.toContain('Risques');
   await expect.poll(async () => (await ongletsProjet(page)).flatMap((f) => f.onglets)).not.toContain('Budget');
   await expect(page.locator('[data-cockpit="budget"]')).toHaveCount(0);
 
@@ -169,7 +171,7 @@ test('exemple de pilotage appliqué explicitement : risques, budget et charge, s
 
   // Configuration d'exemple : probabilité « Probable » (3) × impact « Critique » (4) = 12 → niveau « Critique ».
   const dialog = page.getByRole('dialog');
-  await ongletProjet(page, 'Risques', { exact: true });
+  await ongletProjet(page, 'RAID', { exact: true });
   await page.getByRole('button', { name: 'Nouvel élément : Risque' }).click();
   await dialog.getByLabel('Titre').fill('Indisponibilité du prestataire');
   await dialog.getByLabel('Probabilité').selectOption({ label: 'Probable' });
@@ -177,7 +179,7 @@ test('exemple de pilotage appliqué explicitement : risques, budget et charge, s
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
   await expect(page.locator('td.risks-cell[data-probability="probable"][data-impact="critique"]')).toHaveAttribute('data-count', '1');
-  await expect(page.locator('[data-risks="registre"] tr[data-item-ref="RQ-1"]')).toContainText('12');
+  await expect(page.locator('[data-raid-section="risks"] tr[data-item-ref="RQ-1"]')).toContainText('12');
 
   // Budget et charge : onglets disponibles avec la méthode d'exemple ; une ligne dont l'engagé dépasse le prévu.
   await ongletProjet(page, 'Budget', { exact: true });
@@ -202,7 +204,8 @@ test('exemple de pilotage appliqué explicitement : risques, budget et charge, s
   await expect(budgetCard).toContainText('B-1 « Serveurs » : commandé');
   await shot(page, '15-cockpit-risques-budget');
   await risksCard.getByRole('button', { name: 'Voir la matrice et le registre' }).click();
-  await expect(page.getByRole('tab', { name: 'Risques', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tab', { name: 'RAID', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('[data-risks="matrice"]')).toBeVisible();
   await ongletProjet(page, 'Tableau de bord');
   await budgetCard.getByRole('button', { name: 'Voir le budget détaillé' }).click();
   await expect(page.getByRole('tab', { name: 'Budget', exact: true })).toHaveAttribute('aria-selected', 'true');

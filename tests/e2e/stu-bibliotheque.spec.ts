@@ -83,8 +83,8 @@ test('ajout de méthodes prêtes à l’emploi, projet réel, redémarrage', asy
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Passer cette étape' }).click();
   await expect(page.getByRole('list', { name: 'Étapes du projet' }).locator('[aria-current="step"]')).toContainText('Lancement');
-  await ongletProjet(page, 'Risques', { exact: true });
-  await expect(page.locator('[data-risks="registre"]')).toContainText('Aucun risque');
+  await ongletProjet(page, 'RAID', { exact: true });
+  await expect(page.locator('[data-raid-section="risks"]')).toContainText('Aucun élément dans cette sélection');
   await ongletProjet(page, 'Budget', { exact: true });
   await expect(page.locator('[data-finance="lignes"]')).toContainText('Aucune ligne budgétaire.');
   await page.getByRole('button', { name: 'Nouvel élément : Ligne budgétaire' }).click();

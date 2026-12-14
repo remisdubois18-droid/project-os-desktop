@@ -550,7 +550,7 @@ destination ».
 
 ## Assistant « Réunion — actions » — simulé seulement
 
-Si un assistant est activé, le projet affiche un onglet **Assistants**. Collez le texte d’un compte rendu, puis :
+Si un assistant est activé, le projet affiche un onglet **Assistant IA**. Collez le texte d’un compte rendu, puis :
 
 1. **Voir les données envoyées** : l’aperçu montre la destination et le contenu exact de la requête ;
 
@@ -571,6 +571,33 @@ cette réunion »).
 > Parcours testé avec un **serveur d’assistant simulé**. Aucun fournisseur réel (OpenAI, Anthropic, Gemini, Azure
 > OpenAI, Ollama) n’a été essayé avec un vrai compte.
 
+## Assistant IA avec Claude
+
+La rubrique **Assistant IA** du menu branche Claude en une fois, puis ouvre une conversation sur un projet.
+
+**Brancher Claude.** Il faut une **clé API Anthropic**, créée sur la console d’Anthropic
+(<https://platform.claude.com>) : l’abonnement Claude (Pro, Max) **ne donne pas** cet accès, l’usage de l’API est
+facturé à part par Anthropic. Collez la clé, puis **Vérifier la clé** : la clé est gardée dans le **coffre du poste**,
+la liste des modèles est lue, le plus récent des modèles Opus est choisi (modifiable dans **Modèle**), puis une demande
+d’essai est faite. Cochez ensuite ce qui peut partir en plus du minimum (textes longs, noms de personnes ; les montants
+restent à cocher dans **Fournisseurs**) et l’accord, puis **Activer l’assistant**. **Changer de clé** et **Désactiver
+l’assistant** restent sous **Réglages de la connexion**.
+
+**Converser.** Choisissez le projet (ou ouvrez l’onglet **Assistant IA** du projet), posez une question ou cliquez sur
+**Faire le point sur le projet**, **Actions en retard** ou **Décisions en attente**. À la **première question d’une
+conversation**, l’aperçu exact de ce qui part s’affiche et attend **Envoyer à …** ; les questions suivantes de la même
+conversation partent directement, avec les échanges précédents, et **Voir ce qui est parti** reste sous chaque
+question. **Nouvelle conversation** repart de zéro (et redemande l’aperçu). Les noms de personnes sont remplacés par
+des étiquettes avant l’envoi et remis dans la réponse.
+
+**Réponses citées, ou pas de réponse.** Chaque réponse cite les éléments du projet sur lesquels elle s’appuie (avec
+leur titre) ; une source reconnue ouvre la fiche. Si aucune source n’est reconnue, l’assistant **refuse de répondre** ;
+le texte reçu reste lisible sous **Voir quand même la réponse non sourcée**. Si Claude refuse lui-même une demande,
+l’écran le dit, sans rien créer.
+
+> **Limite.** Parcours essayé sur un **serveur Claude simulé** (même format de requête et de réponse) ; aucune clé
+> réelle n’a été essayée par les essais automatiques.
+
 ## Assistants de projet, d’administration et « Réunion — résumé »
 
 Trois assistants s’ajoutent à « Réunion — actions ». Tous sont facultatifs, **simulés seulement** (voir les limites
@@ -578,7 +605,7 @@ plus bas) et sans aucun effet sur vos données : leur réponse n’est jamais of
 
 | Assistant | Où le trouver | Ce qu’il fait |
 |---|---|---|
-| **Projet — questions et point** | Onglet **Assistants** du projet | **Question sur le projet** ou **Point sur le projet**, à partir des éléments listés à l’aperçu |
+| **Projet — questions et point** | Rubrique **Assistant IA** du menu, ou onglet **Assistant IA** du projet | Conversation sur le projet : questions de suite, **Faire le point sur le projet**, réponses citées |
 | **Administration — configuration** | Section **Fournisseurs** | Répond sur la configuration des méthodes publiées de l’espace : ni comptes, ni rôles, ni journal |
 | **Réunion — résumé** | Compte rendu d’une réunion, choix « Un résumé rédigé par une IA » | Rédige un résumé de la transcription de la réunion |
 
@@ -591,13 +618,13 @@ ajouté après l’accord, **Renouveler l’accord** apparaît.
 données envoyées** (pour le résumé : **Voir ce qui serait envoyé**). L’aperçu montre la destination, le modèle, si les
 données quittent ce poste, les éléments qui partent et ceux qui ne partent pas, les coûts et limites saisis (sinon
 « inconnu ») et le contenu exact de la requête. Rien ne part avant **Envoyer à …** (pour le résumé : **Envoyer**).
-Pour Projet et Administration, un aperçu ne sert qu’une fois : un nouvel envoi demande un nouvel aperçu.
+Pour Administration, un aperçu ne sert qu’une fois : un nouvel envoi demande un nouvel aperçu. Pour Projet, l’aperçu
+est montré à la première question de chaque conversation (voir plus haut).
 
 **La réponse.** Elle s’affiche en texte brut. Les sources citées n’ouvrent une fiche que si l’application les reconnaît
-dans le projet affiché ; une réponse sans aucune source reconnue porte un avertissement. Une source reconnue prouve que
+dans le projet affiché ; une réponse sans aucune source reconnue porte un avertissement (pour Projet, elle est refusée, voir plus haut). Une source reconnue prouve que
 la référence a été envoyée, pas que l’affirmation est exacte : relisez toujours. Pour Projet et Administration, la
-question et la réponse sont gardées **sur ce poste, pour vous seul** (liste « Réponses gardées pour vous sur ce
-poste ») ; **Effacer cette réponse** les efface après confirmation, la trace de l’envoi reste, sans contenu. Elles se
+question et la réponse sont gardées **sur ce poste, pour vous seul** (dépli « Réponses gardées sur ce poste ») ; **Effacer cette réponse** les efface après confirmation, la trace de l’envoi reste, sans contenu. Elles se
 retrouvent dans les sauvegardes de ce poste. Le résumé n’est **pas gardé** tant que vous ne cliquez pas sur **Reprendre
 dans le compte rendu** : il est alors écrit dans la section « Résumé proposé par une IA », avec le nom de l’assistant,
 le modèle, la destination, qui l’a repris et la date.
@@ -764,7 +791,7 @@ sans toucher à son titre, la change le plus souvent. La valeur actuelle du cham
 
 Le champ rempli est marqué **à côté de lui**, dans la fiche : « Rempli par l’assistant », avec la connexion et la
 date, et un bouton **Annuler**. La même marque figure dans la liste « Champs remplis par l’assistant » de la fiche et
-de l’onglet **Assistants** du projet. **Annuler** rend la valeur d’avant, par une modification ordinaire elle aussi
+de l’onglet **Assistant IA** du projet. **Annuler** rend la valeur d’avant, par une modification ordinaire elle aussi
 visible à l’historique. Si le champ a été modifié depuis, la marque à côté du champ disparaît, « Annuler » n’est plus
 proposé et rien n’est écrasé. La réponse de l’assistant n’est gardée nulle part ailleurs que dans le champ ; la marque
 ne contient aucune valeur. Limites : **tant que la fiche a des modifications non enregistrées, le remplissage et son

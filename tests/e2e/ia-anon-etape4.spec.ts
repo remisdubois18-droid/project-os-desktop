@@ -84,7 +84,7 @@ test('Réunion — actions en ligne : aperçu masqué, corps reçu = aperçu, pr
     const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
     await nav.getByRole('button', { name: 'Projets', exact: true }).click();
     await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
-    await ongletProjet(page, 'Assistants', { exact: true });
+    await ongletProjet(page, 'Assistant IA', { exact: true });
     await page.getByLabel('Compte rendu (texte envoyé)').fill(NOTES);
     await page.getByRole('button', { name: 'Voir les données envoyées' }).first().click();
     const preview = page.getByLabel('Données envoyées').first();

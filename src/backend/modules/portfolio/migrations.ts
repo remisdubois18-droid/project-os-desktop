@@ -52,4 +52,113 @@ export const portfolioMigrations: Migration[] = [
       `);
     },
   },
+  {
+    // Audit du 2026-12-11 (FUN-02, FUN-03, FUN-08) : demandes reçues et leur qualification, programmes et classement des
+    // projets (programme, direction), arbitrages de portefeuille enregistrés une fois pour toutes avec leurs données d'entrée.
+    id: 'portfolio.0003_demandes_programmes_arbitrages',
+    description: 'Portefeuille : demandes et leurs décisions, programmes et classement des projets, arbitrages enregistrés',
+    up(db) {
+      db.exec(`
+        CREATE TABLE portfolio_programs (
+          id TEXT PRIMARY KEY,
+          name TEXT NOT NULL,
+          description TEXT NOT NULL DEFAULT '',
+          archived_at TEXT,
+          archived_by TEXT,
+          created_at TEXT NOT NULL,
+          created_by TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          updated_by TEXT NOT NULL
+        );
+        CREATE TABLE portfolio_project_class (
+          project_id TEXT PRIMARY KEY REFERENCES projects (id),
+          program_id TEXT REFERENCES portfolio_programs (id),
+          direction TEXT,
+          updated_at TEXT NOT NULL,
+          updated_by TEXT NOT NULL,
+          CHECK (program_id IS NOT NULL OR direction IS NOT NULL)
+        );
+        CREATE INDEX portfolio_project_class_program ON portfolio_project_class (program_id);
+
+        CREATE TABLE portfolio_requests (
+          id TEXT PRIMARY KEY,
+          ref TEXT NOT NULL UNIQUE,
+          seq INTEGER NOT NULL UNIQUE,
+          title TEXT NOT NULL,
+          requester TEXT NOT NULL DEFAULT '',
+          direction TEXT NOT NULL DEFAULT '',
+          sponsor TEXT NOT NULL DEFAULT '',
+          need TEXT NOT NULL DEFAULT '',
+          expected_result TEXT NOT NULL DEFAULT '',
+          constraints TEXT NOT NULL DEFAULT '',
+          desired_date TEXT,
+          urgency TEXT NOT NULL DEFAULT 'normal' CHECK (urgency IN ('low', 'normal', 'high')),
+          estimate TEXT NOT NULL DEFAULT '',
+          program_id TEXT REFERENCES portfolio_programs (id),
+          status TEXT NOT NULL CHECK (status IN ('new', 'qualifying', 'accepted', 'simple', 'rejected', 'postponed', 'converted')),
+          project_id TEXT REFERENCES projects (id),
+          converted_at TEXT,
+          created_at TEXT NOT NULL,
+          created_by TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          updated_by TEXT NOT NULL,
+          rev INTEGER NOT NULL DEFAULT 1,
+          CHECK ((status = 'converted') = (project_id IS NOT NULL))
+        );
+        CREATE UNIQUE INDEX portfolio_requests_project ON portfolio_requests (project_id) WHERE project_id IS NOT NULL;
+        CREATE TABLE portfolio_request_scores (
+          request_id TEXT NOT NULL REFERENCES portfolio_requests (id),
+          criterion_id TEXT NOT NULL REFERENCES portfolio_criteria (id),
+          score INTEGER NOT NULL CHECK (score BETWEEN 1 AND 5),
+          updated_at TEXT NOT NULL,
+          updated_by TEXT NOT NULL,
+          PRIMARY KEY (request_id, criterion_id)
+        );
+        -- Décisions sur une demande : gardées telles quelles (jamais modifiées ni supprimées).
+        CREATE TABLE portfolio_request_decisions (
+          id TEXT PRIMARY KEY,
+          request_id TEXT NOT NULL REFERENCES portfolio_requests (id),
+          outcome TEXT NOT NULL CHECK (outcome IN ('accepted', 'simple', 'rejected', 'postponed')),
+          note TEXT NOT NULL,
+          decided_at TEXT NOT NULL,
+          decided_by TEXT NOT NULL
+        );
+        CREATE INDEX portfolio_request_decisions_request ON portfolio_request_decisions (request_id, decided_at);
+        CREATE TRIGGER portfolio_request_decisions_immutable BEFORE UPDATE ON portfolio_request_decisions
+        BEGIN SELECT RAISE(ABORT, 'IMMUTABLE: décision sur une demande'); END;
+        CREATE TRIGGER portfolio_request_decisions_no_delete BEFORE DELETE ON portfolio_request_decisions
+        BEGIN SELECT RAISE(ABORT, 'IMMUTABLE: décision sur une demande'); END;
+
+        -- Arbitrages : enregistrés une fois pour toutes, avec leurs données d'entrée figées.
+        CREATE TABLE portfolio_arbitrations (
+          id TEXT PRIMARY KEY,
+          ref TEXT NOT NULL UNIQUE,
+          seq INTEGER NOT NULL UNIQUE,
+          title TEXT NOT NULL,
+          decided_on TEXT NOT NULL,
+          decision TEXT NOT NULL,
+          rationale TEXT NOT NULL DEFAULT '',
+          inputs TEXT NOT NULL,
+          created_at TEXT NOT NULL,
+          created_by TEXT NOT NULL
+        );
+        CREATE TABLE portfolio_arbitration_projects (
+          arbitration_id TEXT NOT NULL REFERENCES portfolio_arbitrations (id),
+          project_id TEXT NOT NULL REFERENCES projects (id),
+          position INTEGER NOT NULL,
+          note TEXT NOT NULL DEFAULT '',
+          PRIMARY KEY (arbitration_id, project_id)
+        );
+        CREATE INDEX portfolio_arbitration_projects_project ON portfolio_arbitration_projects (project_id);
+        CREATE TRIGGER portfolio_arbitrations_immutable BEFORE UPDATE ON portfolio_arbitrations
+        BEGIN SELECT RAISE(ABORT, 'IMMUTABLE: arbitrage enregistré'); END;
+        CREATE TRIGGER portfolio_arbitrations_no_delete BEFORE DELETE ON portfolio_arbitrations
+        BEGIN SELECT RAISE(ABORT, 'IMMUTABLE: arbitrage enregistré'); END;
+        CREATE TRIGGER portfolio_arbitration_projects_immutable BEFORE UPDATE ON portfolio_arbitration_projects
+        BEGIN SELECT RAISE(ABORT, 'IMMUTABLE: arbitrage enregistré'); END;
+        CREATE TRIGGER portfolio_arbitration_projects_no_delete BEFORE DELETE ON portfolio_arbitration_projects
+        BEGIN SELECT RAISE(ABORT, 'IMMUTABLE: arbitrage enregistré'); END;
+      `);
+    },
+  },
 ];

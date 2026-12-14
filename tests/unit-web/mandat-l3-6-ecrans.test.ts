@@ -1,7 +1,6 @@
 /**
  * Tranche l3-6 (D-293 Q28) : écrans du choix « déplacer une carte change son statut ». Rendu statique (modèle : `klibre-ecrans.test.ts`)
- * et textes. Le bandeau n'est offert qu'avec le droit, sur un projet modifiable, éligible et sans réponse ; la ligne du tableau dit le
- * mode ; la fenêtre de commentaire ou d'exception et le panneau de refus nomment la carte et les raisons ; vocabulaire sans jargon ni
+ * et textes. Audit US-029 : sans réponse, le statut suit la colonne (aucun bandeau de question) ; la ligne du tableau dit le mode ; la fenêtre de commentaire ou d'exception et le panneau de refus nomment la carte et les raisons ; vocabulaire sans jargon ni
  * « (s) ». Le geste de bout en bout est essayé par `tests/e2e/mandat-l3-6-kanban-statuts.spec.ts`. Essai écrit avant le code.
  */
 import { createElement } from 'react';
@@ -10,42 +9,26 @@ import { describe, expect, it } from 'vitest';
 import { ToastProvider } from '../../src/renderer/components/toast';
 import { KanbanModeNote } from '../../src/renderer/features/projects/views/KanbanModeNote';
 import { KanbanStatusDialog } from '../../src/renderer/features/projects/views/KanbanStatusDialog';
-import { KanbanStatusQuestion } from '../../src/renderer/features/projects/views/KanbanStatusQuestion';
 import { KanbanTransitionDialog } from '../../src/renderer/features/projects/views/KanbanTransitionDialog';
 import * as T from '../../src/renderer/features/projects/views/kanban-status-messages';
 import { MODE_STEPS_WHY } from '../../src/renderer/features/projects/views/kanban-columns-messages';
-import { followMode, statusQuestionVisible } from '../../src/renderer/features/projects/views/use-status-follow';
+import { followMode } from '../../src/renderer/features/projects/views/use-status-follow';
 
 const INTERNAL = /(?<![\p{L}\p{N}])(?:flux|workflows?|transitions?|rangs?|revs?|dérogations?|clés?|identifiants?|builtin)(?![\p{L}\p{N}])|\(s\)/iu;
 const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/&#x27;|&#39;/g, '’').replace(/&quot;/g, '"').replace(/\s+/g, ' ');
 const render = (node: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(createElement(ToastProvider, null, node));
 
-describe('le bandeau de la première utilisation', () => {
-  const base = { choice: null, canSet: true, writable: true, copy: false, limited: false, eligible: true, later: false } as const;
-  it('offert seulement avec le droit, sur un projet modifiable, éligible, hors copie et lecture limitée, sans réponse ni « Plus tard »', () => {
-    expect(statusQuestionVisible(base)).toBe(true);
-    expect(statusQuestionVisible({ ...base, canSet: false })).toBe(false);
-    expect(statusQuestionVisible({ ...base, writable: false })).toBe(false);
-    expect(statusQuestionVisible({ ...base, copy: true })).toBe(false);
-    expect(statusQuestionVisible({ ...base, limited: true })).toBe(false);
-    expect(statusQuestionVisible({ ...base, eligible: false })).toBe(false);
-    expect(statusQuestionVisible({ ...base, later: true })).toBe(false);
-    expect(statusQuestionVisible({ ...base, choice: { followsStatus: false, setAt: 'x', setBy: 'Claire' } })).toBe(false);
-    expect(statusQuestionVisible({ ...base, choice: undefined })).toBe(false);
-  });
-  it('rendu : une région titrée, la question, trois réponses et l’aperçu', () => {
-    const html = render(createElement(KanbanStatusQuestion, { preview: ['A-1', 'A-4', 'A-7'], busy: false, error: null, onAnswer: () => undefined, onLater: () => undefined }));
-    expect(html).toContain('role="region"');
-    expect(html).toContain('data-testid="kanban-status-question"');
-    const t = text(html);
-    expect(t).toContain('Déplacer une carte doit-il changer le statut de l’action et l’avancement du projet ?');
-    for (const b of ['Oui, le statut suit la colonne', 'Non, le tableau reste un rangement', 'Plus tard']) expect(t).toContain(b);
-    expect(t).toContain('Avec « Oui », 3 cartes rejoindront la colonne de leur statut : A-1, A-4, A-7.');
-  });
-  it('mode dit à la ligne : « oui », « non », « attente »', () => {
-    expect(followMode(null)).toBe('attente');
+describe('le mode par défaut (audit US-029)', () => {
+  it('sans réponse, le statut suit la colonne ; « non » seulement après un choix explicite', () => {
+    expect(followMode(null)).toBe('oui');
+    expect(followMode(undefined)).toBe('oui');
     expect(followMode({ followsStatus: true, setAt: 'x', setBy: 'C' })).toBe('oui');
     expect(followMode({ followsStatus: false, setAt: 'x', setBy: 'C' })).toBe('non');
+  });
+  it('plus aucun bandeau de question ni réponse « Plus tard »', () => {
+    expect(Object.keys(T)).not.toContain('QUESTION_TEXT');
+    expect(Object.keys(T)).not.toContain('ANSWER_LATER');
+    expect(Object.keys(T)).not.toContain('FOLLOW_LINE_WAIT');
   });
 });
 
@@ -57,7 +40,8 @@ describe('la ligne du tableau', () => {
     expect(html).toContain('data-status-follow="oui"');
     expect(html).toContain('data-board-mode="free"');
     const t = text(html);
-    expect(t).toContain('Déplacer une carte change son statut (choix du chef de projet)');
+    expect(t).toContain('Déplacer une carte change son statut');
+    expect(t).not.toContain('choix du chef de projet');
     expect(t).toContain('Changer…');
     expect(t).toContain(T.MODE_FOLLOW_WHY);
     expect(t).not.toContain(MODE_STEPS_WHY);
@@ -71,7 +55,7 @@ describe('la ligne du tableau', () => {
     expect(t).toContain(MODE_STEPS_WHY);
   });
   it('aucune colonne ne correspond à un statut : le « Pourquoi ? » le dit', () => {
-    const t = text(note({ mode: 'attente', canChange: true, noStatusColumn: true, onChange: () => undefined }));
+    const t = text(note({ mode: 'oui', canChange: true, noStatusColumn: true, onChange: () => undefined }));
     expect(t).toContain('Aucune colonne de ce tableau ne correspond à un statut de la méthode : déplacer une carte ne fait que la ranger.');
   });
   it('sans `follow` (tableau sans statuts communs) : aucune ligne de choix', () => {

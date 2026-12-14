@@ -19,6 +19,7 @@ import { DraftEditor } from './DraftEditor';
 import { MethodViewer } from './MethodViewer';
 import { ExportDialog, ImportDialog } from './PackDialogs';
 import { LibraryDialog } from './LibraryDialog';
+import { ElementPacksPage } from './ElementPacksPage';
 import { isLibraryKey, libraryEntry } from '../../../core/studio/library';
 import { buildGallery, GALLERY, versionRows, type CardAction, type GalleryCard, type GalleryRights, type PathId, type VersionRow } from '../../../core/studio/gallery';
 import { callIfAllowed } from '../../components/permissions';
@@ -32,7 +33,7 @@ import './studio.css';
 import './studio-etroit.css';
 import { askConfirm } from '../../components/confirm-dialog';
 
-type Screen = { kind: 'catalog' } | { kind: 'view'; key: string; version: string } | { kind: 'edit'; key: string; version: string; tryOnOpen?: boolean };
+type Screen = { kind: 'catalog' } | { kind: 'packs' } | { kind: 'view'; key: string; version: string } | { kind: 'edit'; key: string; version: string; tryOnOpen?: boolean };
 
 const ORIGIN_ORDER = { builtin: 0, user: 1, imported: 2 } as const;
 
@@ -392,6 +393,15 @@ export function StudioPage() {
     );
   }
 
+  if (screen.kind === 'packs') {
+    return (
+      <>
+        <ElementPacksPage onBack={backToGallery} />
+        {dialogs}
+      </>
+    );
+  }
+
   const gallery = buildGallery({ methods: methods.data ?? [], contents, rights, extensionOrigin: origins.method });
 
   return (
@@ -402,6 +412,18 @@ export function StudioPage() {
             Méthodes
           </h1>
           <p className="muted">{GALLERY.lead}</p>
+        </div>
+        <div className="create-group">
+          {/* Audit US-020 : les packs d'éléments sont ici, plus dans le menu (un seul lieu pour les packs). */}
+          <Button
+            data-gallery-focus="packs"
+            onClick={() => {
+              remember();
+              setScreen({ kind: 'packs' });
+            }}
+          >
+            Packs d’éléments
+          </Button>
         </div>
       </header>
       <ErrorBanner error={methods.error} />

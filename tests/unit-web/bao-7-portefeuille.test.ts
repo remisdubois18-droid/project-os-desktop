@@ -41,6 +41,8 @@ const row = (name: string): PortfolioProjectRow => ({
   methodKey: 'builtin.simple',
   methodName: 'Méthode simple',
   methodVersion: '1.3.0',
+  program: null,
+  direction: null,
   phase: ok({ key: 'montage', label: 'Montage', position: 1, count: 3 }),
   nextMilestone: ok(null),
   progress: ok({ done: 4, counted: 10, ratio: 0.4, byType: [] }),

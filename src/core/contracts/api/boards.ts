@@ -40,7 +40,7 @@
  *   Aucune de ces méthodes ne change une carte, une étape ou un nombre du projet (D-66). L'enregistrement rend `{ id }`, l'archivage et la
  *   restauration `{ changed }` : jamais un état du projet (un compte à écriture limitée n'apprend rien des autres modèles).
  * - l3-6 (D-293 Q28, ajout seul) : le chef de projet choisit, pour son projet, si déplacer une carte change son statut. Table répliquée
- *   `board_status_choice` (portée projet, une ligne par projet ; absence = pas encore répondu, tableau libre, D-66). `board.setStatusChoice`
+ *   `board_status_choice` (portée projet, une ligne par projet ; absence = pas encore répondu : le statut suit la colonne, D-321). `board.setStatusChoice`
  *   pose une valeur absolue ; `BoardState.statusChoice` (le choix du projet) et `BoardState.statusColumns` (colonnes de départ existantes
  *   de la vue, archivées comprises) ne sont rendus que pour un tableau à statuts communs. Le dépôt lui-même passe par `items.transition`
  *   (mêmes droits et conditions que la fiche) : le tableau ne calcule rien au rejeu ; l'affichage dérive de `core/domain/board-status.ts`.

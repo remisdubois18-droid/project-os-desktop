@@ -88,7 +88,7 @@ test('UI-06/UI-10 — six familles, liens directs conservés, liste filtrée rep
     { famille: 'Synthèse', onglets: ['Tableau de bord'] },
     { famille: 'Travail', onglets: ['Actions', 'Kanban', 'Planning', 'Calendrier'] }, // D-317 : « Décisions » remplacée par le registre
     // Outils offerts à tout projet depuis D-259 (intégration D-260) ; « Analyses » selon la méthode depuis D-264 (BAO-22 R-1).
-    { famille: 'Pilotage', onglets: ['Points d’avancement', 'Risques', 'RAID', 'Registre des décisions', 'Dépendances', 'Sondages'] },
+    { famille: 'Pilotage', onglets: ['Points d’avancement', 'RAID', 'Registre des décisions', 'Dépendances', 'Sondages'] },
     { famille: 'Réunions', onglets: ['Réunions', 'Registre des réunions'] },
     { famille: 'Documents', onglets: ['Documents', 'Schémas'] },
     { famille: 'Projet', onglets: ['Fiche projet', 'Historique', 'Éléments supprimés', 'Imports'] },
