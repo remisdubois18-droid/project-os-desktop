@@ -375,6 +375,8 @@ const INTEGRATED: Record<string, string> = {
   'mailsend.0001_init': 'c5df79d43d8c017a4f48d47f1b3c9d797d6840c36f9bcf8753845d45699cbc85',
   // Audit du 2026-12-11 (D-313) : V1 individuelle, tables du partage des transcriptions retirées (`DROP TABLE IF EXISTS`, DDL seul, aucune lecture).
   'recordings.0013_drop_shares': 'b17799935d944952811d0daa7acaf461bde87618faf2daca0f34b364f6fc05e2',
+  // Nettoyage du mode équipe (D-313) : table des demandes d'absence entre comptes retirée (`DROP TABLE IF EXISTS`, DDL seul).
+  'workcal.0006_drop_leave_requests': '393549a09bf022e216e6ab1b78b840eb7a5e0039b48b2de7a13921c6aa0eec3f',
 };
 
 /**

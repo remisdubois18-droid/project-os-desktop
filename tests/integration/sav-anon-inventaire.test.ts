@@ -66,7 +66,6 @@ const TABLES_FIGEES = [
   // Vagues D-258 et D-259 (intégration D-260).
   'activity_seen', 'analyses', 'portfolio_criteria', 'portfolio_scores', 'progress_reports', 'resources_assignments', 'resources_known_people',
   'resources_rates', 'survey_ballot_answers', 'survey_ballot_counts', 'survey_defs', 'survey_responses', 'timesheets_entries', 'timesheets_remaining',
-  'workcal_leave_requests',
   // BAO-9 (relance D-264/D-265, R-2) : phrase d'envoi du compte rendu.
   'mailsend_phrases',
   // BAO-4, relance D-264 R-c1 (passage borné) : réglage de la validation des temps et visas, propres au poste.
@@ -82,7 +81,6 @@ const HORS_EXPORT: Record<string, string> = {
   project_signers: 'personnes que ce poste a reconnues (F1B, D-88)',
   survey_ballot_answers: 'réponses brutes d’un sondage anonyme encore ouvert (SONDAGES D2 ; réponse du propriétaire D-260 : « Garder et prévenir »)',
   survey_ballot_counts: 'nombre de bulletins d’un sondage anonyme encore ouvert (SONDAGES D2)',
-  workcal_leave_requests: 'demandes de congé, dates sans motif (BAO-27 D1 ; réponse du propriétaire D-260 : « Garder et le dire »)',
   meeting_private_notes: 'notes privées de l’animateur, propres au poste (r3-avant, D-299) ; la sauvegarde complète les garde',
 };
 

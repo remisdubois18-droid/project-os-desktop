@@ -123,9 +123,6 @@ const EXCEPTIONS: Record<string, string> = {
   'workcal.setTeam': 'jours de travail de l’équipe (espace), pas d’une ligne de projet',
   'workcal.setPerson': 'jours de travail d’une personne (espace), pas d’une ligne de projet',
   // BAO-27 (D-259) : demandes d'absence, propres au poste.
-  'workcal.leaveRequest': 'demande propre au poste, pas d’une ligne de projet',
-  'workcal.leaveWithdraw': 'demande propre au poste, pas d’une ligne de projet',
-  'workcal.leaveDecide': 'demande propre au poste, pas d’une ligne de projet',
   'documents.importTemplate': 'modèles de documents de l’espace (bibliothèque), pas d’un projet',
   'documents.updateTemplate': 'modèles de documents de l’espace (bibliothèque), pas d’un projet',
   'documents.setBindings': 'modèles de documents de l’espace (bibliothèque), pas d’un projet',

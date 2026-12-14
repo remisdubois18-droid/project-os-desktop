@@ -232,7 +232,6 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'ui.listTemplates',
   'vault.status',
   'workcal.get',
-  'workcal.leaves',
   'workcal.people',
   'workspace.cancelOpening',
   'workspace.close',
