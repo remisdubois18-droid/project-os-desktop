@@ -19,7 +19,7 @@ const proj: CaseCardProject = {
 const render = (cases: ReturnType<typeof computeCaseReminders>) =>
   renderToStaticMarkup(
     createElement(ReminderPanel, {
-      reminders: none, today: '2026-11-03', settings: { available: true, enabled: true, frequency: 'launch' as const },
+      reminders: none, today: '2026-11-03', settings: { available: true, enabled: true, frequency: 'launch' as const, hour: 9, background: false },
       skipped: { projects: 0, failed: 0, phases: 0 }, onOpen: () => undefined, onSettings: () => undefined, settingsError: null, cases,
       board: { groups: [{ key: 'overdue', lines: [] }, { key: 'soon', lines: [] }], counts: { overdue: 0, soon: 0 }, total: 0, skippedDone: 0 },
     }),

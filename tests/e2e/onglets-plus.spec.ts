@@ -33,8 +33,8 @@ async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
 /** Onglets de la méthode simple avec tous ses modules, dans l'ordre des familles (« Schémas » dans Documents, D-260). */
 const TOUS = [
   { famille: 'Synthèse', onglets: ['Tableau de bord'] },
-  { famille: 'Travail', onglets: ['Actions', 'Kanban', 'Planning', 'Calendrier', 'Décisions'] },
-  { famille: 'Pilotage', onglets: ['Points d’avancement', 'RAID', 'Dépendances', 'Sondages'] }, // « Risques » fusionné dans « RAID » (audit US-020)
+  { famille: 'Travail', onglets: ['Actions', 'Kanban', 'Planning', 'Calendrier'] }, // D-317 : « Décisions » remplacée par le registre
+  { famille: 'Pilotage', onglets: ['Points d’avancement', 'RAID', 'Registre des décisions', 'Dépendances', 'Sondages'] }, // « Risques » fusionné dans « RAID » (audit US-020, D-321)
   { famille: 'Réunions', onglets: ['Réunions', 'Registre des réunions'] },
   { famille: 'Documents', onglets: ['Documents', 'Schémas'] },
   { famille: 'Projet', onglets: ['Fiche projet', 'Historique', 'Éléments supprimés', 'Imports'] },

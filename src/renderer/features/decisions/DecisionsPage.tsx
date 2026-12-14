@@ -1,0 +1,34 @@
+/**
+ * Rubrique d'espace « Registre des décisions » (D-317) : les décisions de tous les projets vivants (copies partielles et projets
+ * supprimés exclus) et celles qui ne touchent aucun projet en particulier (portefeuille). Une ligne s'ouvre dans son projet.
+ */
+import type { DecisionEntry } from '../../../core/decisions';
+import { call } from '../../api/client';
+import { useQuery } from '../../api/hooks';
+import { ErrorBanner, Spinner } from '../../components/ui';
+import { useNavigation } from '../../shell/navigation';
+import { DecisionRegisterTable } from './DecisionRegister';
+
+export function DecisionsPage() {
+  const nav = useNavigation();
+  const reg = useQuery(() => call('decisions.register', {}), []);
+  const open = (e: DecisionEntry) => {
+    const t = e.target;
+    const projectId = e.projectIds[0];
+    if (!t) return;
+    if (t.kind === 'section') nav.navigate({ kind: 'section', key: t.section });
+    else if (projectId && t.kind === 'item') nav.navigate({ kind: 'project', projectId, tab: 'tab:decisions', itemId: t.itemId });
+    else if (projectId && t.kind === 'tab') nav.navigate({ kind: 'project', projectId, tab: t.tab });
+  };
+  return (
+    <div className="page decisions-page">
+      <header className="page-header">
+        <h1>Registre des décisions</h1>
+        <p className="muted">Toutes les décisions de vos projets en un seul endroit : décisions, jalons prononcés et visas de documents.</p>
+      </header>
+      <ErrorBanner error={reg.error} title="Registre des décisions non lu." />
+      {!reg.data && !reg.error && <Spinner />}
+      {reg.data && <DecisionRegisterTable register={reg.data} workspace onOpen={open} onOpenProject={(projectId) => nav.navigate({ kind: 'project', projectId, tab: 'tab:decisions' })} />}
+    </div>
+  );
+}

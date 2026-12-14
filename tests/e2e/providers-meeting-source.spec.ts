@@ -57,7 +57,7 @@ test('QA-04 : réunion source choisie dans « Assistants » → notes reprises, 
     // Assistant : réunion source choisie ; ses notes remplissent le texte ; envoi ; validation humaine.
     await nav.getByRole('button', { name: 'Projets', exact: true }).click();
     await page.getByRole('button', { name: 'Réunion assistée' }).first().click();
-    await ongletProjet(page, 'Assistants', { exact: true });
+    await ongletProjet(page, 'Assistant IA', { exact: true });
     await page.getByLabel('Réunion source (facultatif)').selectOption({ label: 'R-1 — Comité du lundi' });
     await expect(page.getByLabel('Compte rendu (texte envoyé)')).toHaveValue(NOTES);
     await page.getByRole('button', { name: 'Voir les données envoyées' }).click();

@@ -255,6 +255,15 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
             </>
           )}
           {s.key === 'risks' && s.configured && <TreatmentsNote data={treat.data} />}
+          {s.key === 'decisions' && s.configured && (
+            // D-321 : un seul lieu pour toutes les décisions du projet (jalons, visas, réunions comprises) : le registre (D-317).
+            <p className="small" data-raid="decisions-registre">
+              Cette section ne montre que les décisions saisies comme éléments. Toutes les décisions du projet, jalons et visas compris, sont dans le registre.{' '}
+              <Button size="sm" variant="ghost" onClick={() => ctx.showTab('decisions')}>
+                Ouvrir le registre des décisions
+              </Button>
+            </p>
+          )}
           {s.key === 'decisions' && decisions && (
             <p className="small muted" data-raid="decisions-note">
               {(() => {

@@ -26,6 +26,7 @@ export const WITNESS: Readonly<Record<string, string>> = {
   studio: 'methods.list',
   extensions: 'extensions.list',
   providers: 'providers.list',
+  'assistant-ia': 'providers.list',
   recordings: 'recordings.list',
   documents: 'documents.listTemplates',
   journal: 'history.list',

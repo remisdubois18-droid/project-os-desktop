@@ -53,7 +53,7 @@ async function preparer(
   // 3. Assistant : notes de la réunion envoyées, propositions à valider, validation humaine de l'une.
   await nav(page).getByRole('button', { name: 'Projets', exact: true }).click();
   await page.getByRole('button', { name: 'Réunion assistée' }).first().click();
-  await ongletProjet(page, 'Assistants', { exact: true });
+  await ongletProjet(page, 'Assistant IA', { exact: true });
   if (opts.reunionSource) {
     // Réunion source choisie à l'écran (correction de QA-04 par M, `cae13ed`) : ses notes remplissent le texte envoyé.
     await page.getByLabel('Réunion source (facultatif)').selectOption({ label: 'R-1 — Comité du lundi' });
