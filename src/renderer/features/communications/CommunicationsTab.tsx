@@ -9,6 +9,9 @@
  * règle « Modèle standard » sur lui pour « Ajouter ce standard » ; un bandeau dit « Rapport du point du JJ/MM/AAAA ». Point
  * disparu ou illisible : le bandeau le dit et les valeurs restent « à compléter », jamais le dernier point à sa place. Ouvert
  * directement, l'onglet garde son comportement d'avant (aucune sélection, premier standard, dernier point).
+ *
+ * Audit US-020 (FUN-10) : un seul lieu pour communiquer. Si la méthode porte un plan de communication (bloc `modules.stakeholders`,
+ * `plan`), il s'affiche en tête de l'onglet ; « Ouvrir » sur une ligne sélectionne sa communication dans « Vos communications ».
  */
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
@@ -22,6 +25,7 @@ import {
   type CommunicationFormat,
 } from '../../../core/communications';
 import type { CommunicationRecord } from '../../../core/contracts/api/communications';
+import { resolveStakeholdersConfig } from '../../../core/stakeholders';
 import { formatDateFr } from '../../../core/domain/dates';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -31,6 +35,7 @@ import { SendByMail } from '../../components/send-by-mail/SendByMail';
 // BAO-9 (relance D-264/D-265, R-2) : phrase d'envoi du compte rendu réglée pour ce projet.
 import { MinutesPhraseSettings } from '../../components/send-by-mail/PhraseSettings';
 import type { ProjectContext } from '../types';
+import { CommunicationPlanView } from './CommunicationPlan';
 import { REPORT_STANDARD_KEY, reportStandardCopy, useCanWrite, useChosenPoint, useCommunicationContext, type ChosenPointState } from './data';
 
 const variableLabel = (name: string) => COMMUNICATION_VARIABLES.find((v) => v.name === name)?.label ?? name;
@@ -109,9 +114,16 @@ export function CommunicationsTab({ ctx }: { ctx: ProjectContext }) {
 
   if (list.loading && !list.data) return <Spinner />;
   const standard = STANDARD_COMMUNICATIONS.find((s) => s.key === standardKey);
+  const planConfig = resolveStakeholdersConfig(ctx.method.definition).config;
+  // « Ouvrir » d'une ligne du plan : la communication trouvée (titre unique, non archivée) est sélectionnée dans la liste.
+  const openFromPlan = (title: string) => {
+    const found = records.find((r) => !r.archived && r.title === title);
+    if (found) setSelectedId(found.id);
+  };
 
   return (
     <div className="comm" data-comm="racine">
+      {planConfig?.plan && <CommunicationPlanView ctx={ctx} config={planConfig} onOpen={openFromPlan} />}
       <aside className="comm-side" aria-label="Vos communications">
         <h2>Vos communications</h2>
         <ErrorBanner error={list.error} />

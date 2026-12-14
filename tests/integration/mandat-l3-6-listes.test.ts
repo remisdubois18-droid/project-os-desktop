@@ -1,7 +1,8 @@
 /**
  * Tranche l3-6 (D-293 Q28) : en mode « Oui », les contrôles de liste du service (`archiveColumnCards`, `moveAllCards`, `sortColumn`,
  * `setIntakeColumn`) suivent la liste **affichée** (règle unique `effectivePlacement`, la même que l'écran) : la liste d'une colonne-statut
- * est acceptée, l'ancienne liste (rangement brut) est refusée. En mode « Non » ou sans réponse, rien ne change (liste brute). Les gestes
+ * est acceptée, l'ancienne liste (rangement brut) est refusée ; sans réponse, c'est le mode « Oui » (audit US-029). En mode « Non », rien
+ * ne change (liste brute). Les gestes
  * groupés ne font que ranger (D-66) : aucun statut n'est écrit. Essai écrit avant le code (rouge sur la base).
  */
 import { join } from 'node:path';
@@ -84,12 +85,19 @@ describe('mode « Oui » : listes affichées', () => {
   });
 });
 
-describe('mode « Non » et sans réponse : la liste brute, comme avant', () => {
-  for (const follows of [false, null]) {
-    it(`${follows === null ? 'sans réponse' : '« Non »'} : la colonne d’accueil montre les trois cartes, la liste brute passe`, async () => {
-      const { app, projet, t1, t2, t3, aFaire, enCours } = await setup(follows);
-      await rejected(call(app, 'board.archiveColumnCards', { projectId: projet.id, viewKey: VIEW, columnId: enCours, itemIds: [t1.id] }), 'VALIDATION');
-      await call(app, 'board.sortColumn', { projectId: projet.id, viewKey: VIEW, columnId: aFaire, criterion: 'title', cards: [t1, t2, t3].map((t, i) => ({ itemId: t.id, rank: `Y${i}` })) });
-    });
-  }
+describe('mode « Non » : la liste brute, comme avant', () => {
+  it('« Non » : la colonne d’accueil montre les trois cartes, la liste brute passe', async () => {
+    const { app, projet, t1, t2, t3, aFaire, enCours } = await setup(false);
+    await rejected(call(app, 'board.archiveColumnCards', { projectId: projet.id, viewKey: VIEW, columnId: enCours, itemIds: [t1.id] }), 'VALIDATION');
+    await call(app, 'board.sortColumn', { projectId: projet.id, viewKey: VIEW, columnId: aFaire, criterion: 'title', cards: [t1, t2, t3].map((t, i) => ({ itemId: t.id, rank: `Y${i}` })) });
+  });
+});
+
+describe('sans réponse : le mode « Oui » (audit US-029)', () => {
+  it('projet neuf : la liste affichée de la colonne-statut passe, la liste brute est refusée', async () => {
+    const { app, projet, t1, t2, t3, aFaire, enCours } = await setup(null);
+    await rejected(call(app, 'board.sortColumn', { projectId: projet.id, viewKey: VIEW, columnId: aFaire, criterion: 'title', cards: [t1, t2, t3].map((t, i) => ({ itemId: t.id, rank: `Y${i}` })) }), 'VALIDATION');
+    await call(app, 'board.sortColumn', { projectId: projet.id, viewKey: VIEW, columnId: aFaire, criterion: 'title', cards: [t3, t2].map((t, i) => ({ itemId: t.id, rank: `Y${i}` })) });
+    await call(app, 'board.archiveColumnCards', { projectId: projet.id, viewKey: VIEW, columnId: enCours, itemIds: [t1.id] });
+  });
 });

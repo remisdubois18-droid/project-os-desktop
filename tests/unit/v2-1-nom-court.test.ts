@@ -10,7 +10,6 @@ import { describe, expect, it } from 'vitest';
 
 const RACINES = [
   'src/renderer/features/studio',
-  'src/renderer/features/packs',
   'src/core/studio',
   'src/core/packs',
   'src/backend/modules/studio',

@@ -14,12 +14,12 @@ import { Button, EmptyState, FormField, Tabs } from '../../components/ui';
 import { StateBadge } from '../projects/StateBadge';
 import type { ProjectContext } from '../types';
 import { NewStakeholderDialog, UNMASKED_EXPLANATION, UNMASKED_MENTION } from './NewStakeholderDialog';
-import { CommunicationPlanView } from './CommunicationPlan';
-import { CreationNotice, useCreationRight } from './creation-right';
+import { CreationNotice, useCreationRight } from '../../components/creation-right';
 import { RaciMatrixView } from './RaciMatrix';
 import { ReuseDialog } from './ReuseDialog';
 
-type SubTab = 'registre' | 'raci' | 'plan';
+/** Audit US-020 : le plan de communication est dans l'onglet « Communications » (un seul lieu pour communiquer). */
+type SubTab = 'registre' | 'raci';
 
 function OpenButton({ row, ctx }: { row: StakeholderRow; ctx: ProjectContext }) {
   return (
@@ -205,15 +205,21 @@ export function StakeholdersTab({ ctx }: { ctx: ProjectContext }) {
   const tabs: { key: SubTab; label: string }[] = [
     { key: 'registre', label: 'Registre et carte' },
     ...(state.config.raci ? [{ key: 'raci' as const, label: 'Matrice RACI' }] : []),
-    ...(state.config.plan ? [{ key: 'plan' as const, label: 'Plan de communication' }] : []),
   ];
   const active = tabs.some((t) => t.key === tab) ? tab : 'registre';
 
   return (
     <div className="stk">
+      {state.config.plan && (
+        <p className="small muted" data-stk="plan-ailleurs">
+          Le plan de communication se trouve dans l’onglet « Communications », avec les textes à préparer.{' '}
+          <button type="button" className="link-button" onClick={() => ctx.showTab('communications')}>
+            Ouvrir les communications
+          </button>
+        </p>
+      )}
       {tabs.length > 1 && <Tabs tabs={tabs} active={active} onChange={setTab} label="Parties prenantes" />}
       {active === 'raci' && <RaciMatrixView ctx={ctx} config={state.config} />}
-      {active === 'plan' && <CommunicationPlanView ctx={ctx} config={state.config} />}
       {active === 'registre' && (
         <>
           <div className="stk-toolbar">

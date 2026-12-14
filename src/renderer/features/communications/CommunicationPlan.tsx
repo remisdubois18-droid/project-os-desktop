@@ -1,11 +1,12 @@
 /**
- * Chantier BAO-12 — plan de communication d'un projet. Une ligne = un élément du type que le bloc désigne, avec une échéance :
+ * Chantier BAO-12 — plan de communication d'un projet, en tête de l'onglet « Communications » (audit US-020 : un seul lieu pour
+ * communiquer ; il était un sous-onglet de « Parties prenantes »). Une ligne = un élément du type que le bloc désigne, avec une échéance :
  * les rappels existants la montrent sans rien changer (« Échéances proches », puis « En retard »). Calcul par la règle pure
  * `computeCommunicationPlan` sur `ctx.items`.
  *
- * Les communications du projet (module Communications, COM-1a) sont lues **sans trace** par `callIfAllowed` pour proposer leur
- * titre ; ce module n'importe pas celui des communications : « Ouvrir les communications » passe par `ctx.showTab`. Une
- * communication renommée, archivée ou en double est signalée, jamais devinée. L'application n'envoie rien.
+ * Les communications du projet sont lues **sans trace** par `callIfAllowed` pour proposer leur titre ; « Ouvrir » sélectionne la
+ * communication trouvée dans la liste de l'onglet (`onOpen`). Une communication renommée, archivée ou en double est signalée,
+ * jamais devinée. L'application n'envoie rien.
  */
 import { useMemo, useState } from 'react';
 import type { ChangeNotice } from '../../../core/contracts/entities';
@@ -19,9 +20,10 @@ import { callIfAllowed } from '../../components/permissions';
 import { Button, FormField, Modal, Spinner } from '../../components/ui';
 import { StateBadge } from '../projects/StateBadge';
 import type { ProjectContext } from '../types';
-import { CreationNotice, useCreationRight } from './creation-right';
+import { CreationNotice, useCreationRight } from '../../components/creation-right';
+import './comm-plan.css';
 
-function CommunicationCell({ row, ctx }: { row: PlanRow; ctx: ProjectContext }) {
+function CommunicationCell({ row, onOpen }: { row: PlanRow; onOpen: (title: string) => void }) {
   const c = row.communication;
   if (c.status === 'none') return <span className="muted">—</span>;
   const note =
@@ -37,12 +39,12 @@ function CommunicationCell({ row, ctx }: { row: PlanRow; ctx: ProjectContext }) 
   return (
     <span data-communication={c.status}>
       {c.title}
-      {note && <span className="stk-mention">{note}</span>}
+      {note && <span className="comm-plan-mention">{note}</span>}
       {c.status === 'found' && (
         <>
           {' '}
-          <button type="button" className="link-button small" aria-label={`Ouvrir les communications (pour « ${c.title} »)`} onClick={() => ctx.showTab('communications')}>
-            Ouvrir les communications
+          <button type="button" className="link-button small" aria-label={`Ouvrir la communication « ${c.title} »`} onClick={() => onOpen(c.title)}>
+            Ouvrir
           </button>
         </>
       )}
@@ -100,14 +102,14 @@ function NewLineDialog({
       }
     >
       <form
-        data-stk="nouvelle-ligne"
+        data-comm-plan="nouvelle-ligne"
         onSubmit={(e) => {
           e.preventDefault();
           submit();
         }}
       >
-        <FormField label={audienceField?.label ?? 'Destinataire'} htmlFor="stk-plan-audience" hint={stakeholders.length === 0 ? 'Aucune partie prenante : ajoutez-en dans « Registre et carte ».' : undefined}>
-          <select id="stk-plan-audience" value={audience} onChange={(e) => setAudience(e.target.value)} data-autofocus>
+        <FormField label={audienceField?.label ?? 'Destinataire'} htmlFor="comm-plan-audience" hint={stakeholders.length === 0 ? 'Aucune partie prenante : ajoutez-en dans l’onglet « Parties prenantes ».' : undefined}>
+          <select id="comm-plan-audience" value={audience} onChange={(e) => setAudience(e.target.value)} data-autofocus>
             <option value="">— aucun —</option>
             {stakeholders.map((i) => (
               <option key={i.id} value={i.id}>
@@ -119,16 +121,16 @@ function NewLineDialog({
         {plan.communicationField && (
           <FormField
             label={type.fields.find((f) => f.key === plan.communicationField)?.label ?? 'Communication'}
-            htmlFor="stk-plan-communication"
+            htmlFor="comm-plan-communication"
             hint={
               communications === null
                 ? 'Les communications du projet ne sont pas lues avec vos droits : vous pourrez écrire le titre dans la fiche.'
                 : live.length === 0
-                  ? 'Aucune communication dans ce projet : préparez-en une dans l’onglet « Communications ».'
-                  : 'Une communication du projet (onglet « Communications »). Le plan garde son titre.'
+                  ? 'Aucune communication dans ce projet : préparez-en une sous le plan, dans « Vos communications ».'
+                  : 'Une communication du projet (« Vos communications »). Le plan garde son titre.'
             }
           >
-            <select id="stk-plan-communication" value={communication} onChange={(e) => setCommunication(e.target.value)}>
+            <select id="comm-plan-communication" value={communication} onChange={(e) => setCommunication(e.target.value)}>
               <option value="">— aucune —</option>
               {[...new Set(live.map((c) => c.title))].map((t) => (
                 <option key={t} value={t}>
@@ -139,19 +141,19 @@ function NewLineDialog({
           </FormField>
         )}
         {dueKey && (
-          <FormField label={type.fields.find((f) => f.key === dueKey)?.label ?? 'Échéance'} htmlFor="stk-plan-due" hint="La ligne apparaîtra dans les rappels à l’approche de cette date.">
-            <input id="stk-plan-due" type="date" value={due} onChange={(e) => setDue(e.target.value)} />
+          <FormField label={type.fields.find((f) => f.key === dueKey)?.label ?? 'Échéance'} htmlFor="comm-plan-due" hint="La ligne apparaîtra dans les rappels à l’approche de cette date.">
+            <input id="comm-plan-due" type="date" value={due} onChange={(e) => setDue(e.target.value)} />
           </FormField>
         )}
-        <FormField label={type.titleLabel || 'Titre'} htmlFor="stk-plan-title" required hint="Proposé : le titre de la communication choisie. Modifiable.">
-          <input id="stk-plan-title" type="text" value={title} maxLength={300} onChange={(e) => setTypedTitle(e.target.value)} />
+        <FormField label={type.titleLabel || 'Titre'} htmlFor="comm-plan-title" required hint="Proposé : le titre de la communication choisie. Modifiable.">
+          <input id="comm-plan-title" type="text" value={title} maxLength={300} onChange={(e) => setTypedTitle(e.target.value)} />
         </FormField>
       </form>
     </Modal>
   );
 }
 
-export function CommunicationPlanView({ ctx, config }: { ctx: ProjectContext; config: StakeholdersConfig }) {
+export function CommunicationPlanView({ ctx, config, onOpen }: { ctx: ProjectContext; config: StakeholdersConfig; onOpen: (title: string) => void }) {
   const projectId = ctx.project.id;
   const def = ctx.method.definition;
   const [creating, setCreating] = useState(false);
@@ -172,30 +174,29 @@ export function CommunicationPlanView({ ctx, config }: { ctx: ProjectContext; co
   const late = plan.rows.filter((r) => r.late).length;
 
   return (
-    <section className="stk-block" aria-labelledby="stk-plan-title-h" data-stk="plan">
-      <h2 id="stk-plan-title-h">
+    <section className="comm-plan" aria-labelledby="comm-plan-title-h" data-comm-plan="plan">
+      <h2 id="comm-plan-title-h">
         {type.pluralLabel} ({plan.rows.length})
       </h2>
-      <div className="stk-toolbar">
+      <div className="comm-plan-toolbar">
         {offer.offered && (
           <Button variant="primary" onClick={() => setCreating(true)}>
             Nouvel élément : {type.label}
           </Button>
         )}
-        <Button onClick={() => ctx.showTab('communications')}>Ouvrir les communications</Button>
       </div>
       <CreationNotice offer={offer} />
-      <p className="small muted" data-stk="plan-avis">
+      <p className="small muted" data-comm-plan="plan-avis">
         Chaque ligne ouverte qui a une échéance apparaît dans les rappels : « Échéances proches » à l’approche de la date, puis « En retard ». L’application
-        n’envoie rien et ne répète aucune ligne : préparez le texte dans l’onglet « Communications », copiez-le, puis marquez la ligne comme faite.
+        n’envoie rien et ne répète aucune ligne : préparez le texte sous le plan, copiez-le, puis marquez la ligne comme faite.
       </p>
       {!q.loading && communications === null && (
-        <p className="banner banner-warning" role="status" data-stk="plan-communications-non-lues">
+        <p className="banner banner-warning" role="status" data-comm-plan="plan-communications-non-lues">
           Les communications du projet ne sont pas lues avec vos droits : le plan montre les titres tels qu’ils sont écrits, sans dire s’ils existent encore.
         </p>
       )}
       {late > 0 && (
-        <p role="status" data-stk="plan-retards">
+        <p role="status" data-comm-plan="plan-retards">
           <strong>En retard : {late}.</strong>
         </p>
       )}
@@ -203,7 +204,7 @@ export function CommunicationPlanView({ ctx, config }: { ctx: ProjectContext; co
         <p className="muted small">Aucune communication prévue pour l’instant.</p>
       ) : (
         <div className="table-wrap">
-          <table className="table stk-register">
+          <table className="table comm-plan-table">
             <thead>
               <tr>
                 <th scope="col">Réf.</th>
@@ -229,18 +230,18 @@ export function CommunicationPlanView({ ctx, config }: { ctx: ProjectContext; co
                         {r.audience.title}
                       </button>
                     ) : r.audience.status === 'missing' ? (
-                      <span className="stk-mention">partie prenante introuvable (supprimée, ou non lue avec vos droits)</span>
+                      <span className="comm-plan-mention">partie prenante introuvable (supprimée, ou non lue avec vos droits)</span>
                     ) : (
                       <span className="muted">—</span>
                     )}
                   </td>
                   <td>
                     {r.due ? formatDateFr(r.due) : <span className="muted">—</span>}
-                    {r.late && <span className="stk-mention">en retard</span>}
+                    {r.late && <span className="comm-plan-mention">en retard</span>}
                   </td>
                   {plan.communicationLabel && (
                     <td>
-                      <CommunicationCell row={r} ctx={ctx} />
+                      <CommunicationCell row={r} onOpen={onOpen} />
                     </td>
                   )}
                   <td>

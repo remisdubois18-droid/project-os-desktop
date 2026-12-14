@@ -42,7 +42,7 @@ const items = (): Item[] => {
   return all;
 };
 const ctx = { project: { id: 'p1', name: 'P', status: 'active' } as Project, method: { definition: def } as unknown as MethodVersionRecord, items: items(), moduleData: {}, openItem: () => undefined, createItem: () => undefined, showTab: () => undefined, showView: () => undefined } as never;
-const ready = { data: { status: 'ready', scoreLabel: 'Criticité', scores: new Map(), levels: new Map() }, error: null, loading: false };
+const ready = { data: { status: 'ready', register: { configured: true, issues: [], types: [], typeKey: null, scope: 'all', rows: [], matrix: null, legend: [], explanations: [], treatmentColumns: [], ownerLabel: null, scoreLabel: 'Criticité' }, rows: new Map(), scoreLabel: 'Criticité', scores: new Map(), levels: new Map() }, error: null, loading: false };
 const render = (levels: unknown, side: unknown) => {
   state.levels = levels;
   state.side = side;

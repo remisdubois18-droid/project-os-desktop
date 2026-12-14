@@ -19,7 +19,7 @@ vi.mock('../../src/renderer/api/client', async () =>
 (globalThis as unknown as { window: object }).window = { addEventListener: () => undefined, removeEventListener: () => undefined };
 
 const { MethodDefinitionView } = await import('../../src/renderer/features/studio/MethodViewer');
-const { PackWorkflowChoice, PackWorkflowsLine } = await import('../../src/renderer/features/packs/LibraryPage');
+const { PackWorkflowChoice, PackWorkflowsLine } = await import('../../src/renderer/features/studio/ElementPacksPage');
 const { statutsSansPrefixe } = await import('../../src/renderer/features/studio/mots-methodes');
 const plain = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/&quot;/g, '"').replace(/&#x27;/g, '’').replace(/\s+/g, ' ');
 
