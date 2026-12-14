@@ -5,7 +5,9 @@
 import { describe, expect, it } from 'vitest';
 import { simpleMethod_1_7_0 as method } from '../../src/core/methods/builtin/simple-1.7.0';
 import {
+  ASK_PEOPLE_MAX,
   ASK_PROPOSALS_MAX,
+  matchPerson,
   askProposalExcerpt,
   askProposalReason,
   isAskProposal,
@@ -104,5 +106,74 @@ describe('extrait source d’une proposition', () => {
     expect(readAssistantHeader(p)).toBeNull();
     expect(askProposalReason({ sourceKind: 'ai', sourceExcerpt: askProposalExcerpt(null) })).toBeNull();
     expect(isAskProposal({ sourceKind: 'meeting', sourceExcerpt: askProposalExcerpt('x') })).toBe(false);
+  });
+});
+
+describe('responsable proposé parmi les fiches de personnes (D-332)', () => {
+  const people = [
+    { name: 'Camille Martin', aliases: ['C. Martin'] },
+    { name: 'Dominique Leroy', aliases: [] },
+    { name: 'Dominique Léroy', aliases: [] },
+  ];
+  const readWith = (changements: unknown, withPeople = people) => readAskProposals(JSON.stringify({ answer: 'ok', sources: [], changements }), { method, entries, people: withPeople });
+
+  it('sans liste de personnes : aucune consigne de responsable ; avec : types concernés et noms', () => {
+    expect(proposalInstructions(method, ['action']).join('\n')).not.toContain('responsable');
+    const lines = proposalInstructions(method, ['action'], people).join('\n');
+    expect(lines).toContain('"nature": "responsable"');
+    expect(lines).toContain('"responsable": "nom d’une personne de la liste (facultatif)"');
+    expect(lines).toContain('Types qui ont un responsable : Action, Décision, Risque.');
+    expect(lines).toContain(' : Camille Martin, Dominique Leroy, Dominique Léroy.');
+    expect(lines).toContain('N’invente ni type, ni état, ni référence, ni personne.');
+  });
+
+  it('liste trop longue : coupée, et le modèle en est averti', () => {
+    const many = Array.from({ length: ASK_PEOPLE_MAX + 5 }, (_, i) => ({ name: `Personne numéro ${i}`, aliases: [] }));
+    const line = proposalInstructions(method, ['action'], many).find((l) => l.startsWith('Personnes que tu peux'))!;
+    expect(line).toContain('Liste coupée : ne désigne personne d’autre.');
+    expect(line.length).toBeLessThan(4000);
+  });
+
+  it('un nom de fiche, ou une autre écriture, est repris ; un nom voisin n’est repris que s’il désigne une seule fiche', () => {
+    expect(matchPerson(people, ' Camille Martin ')).toBe('Camille Martin');
+    expect(matchPerson(people, 'C. Martin')).toBe('Camille Martin');
+    expect(matchPerson(people, 'camille martin')).toBe('Camille Martin');
+    expect(matchPerson(people, 'Dominique Léroy')).toBe('Dominique Léroy');
+    expect(matchPerson(people, 'dominique leroy')).toBeNull();
+    expect(matchPerson(people, 'Camille')).toBeNull();
+  });
+
+  it('création avec responsable, désignation sur un élément envoyé ; nom hors liste ou type sans responsable écartés', () => {
+    const r = readWith([
+      { nature: 'creer', type: 'Action', titre: 'Préparer le comité', responsable: 'Camille Martin' },
+      { nature: 'creer', type: 'Action', titre: 'Sans fiche', responsable: 'Inconnu' },
+      { nature: 'responsable', reference: 'A-1', responsable: 'C. Martin', pourquoi: 'Suit le dossier' },
+      { nature: 'responsable', reference: 'A-1', responsable: 'Inconnu' },
+      { nature: 'responsable', reference: 'R-1', responsable: 'Camille Martin' },
+    ]);
+    expect(r.drafts).toEqual([
+      { kind: 'create', typeKey: 'action', title: 'Préparer le comité', fields: { responsable: 'Camille Martin' }, reason: null },
+      { kind: 'create', typeKey: 'action', title: 'Sans fiche', fields: {}, reason: null },
+      { kind: 'update', ref: 'A-1', itemId: 'id-a1', typeKey: 'action', fields: { responsable: 'Camille Martin' }, reason: 'Suit le dossier' },
+    ]);
+    expect(r.dropped).toBe(2);
+    expect(r.warnings).toEqual([
+      '« Sans fiche » : responsable « Inconnu » absent de la liste des personnes, non repris.',
+      'Changement n° 4 : responsable « Inconnu » absent de la liste des personnes pour [A-1], écarté.',
+      'Changement n° 5 : [R-1] : aucun responsable ne peut être proposé, écarté.',
+    ]);
+    expect(readWith([{ nature: 'responsable', reference: 'A-404', responsable: 'Camille Martin' }]).warnings).toEqual(['Changement n° 1 : référence « A-404 » absente des données envoyées, écarté.']);
+  });
+
+  it('sans liste de personnes (classe « Personnes » non cochée) : aucun responsable repris', () => {
+    const r = readWith(
+      [
+        { nature: 'creer', type: 'Action', titre: 'Préparer', responsable: 'Camille Martin' },
+        { nature: 'responsable', reference: 'A-1', responsable: 'Camille Martin' },
+      ],
+      [],
+    );
+    expect(r.drafts).toEqual([{ kind: 'create', typeKey: 'action', title: 'Préparer', fields: {}, reason: null }]);
+    expect(r.warnings).toEqual(['« Préparer » : responsable « Camille Martin » non repris.', 'Changement n° 2 : [A-1] : aucun responsable ne peut être proposé, écarté.']);
   });
 });

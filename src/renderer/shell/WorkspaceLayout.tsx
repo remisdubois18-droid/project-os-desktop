@@ -356,7 +356,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
             {route.kind === 'my-work' && <MyWorkPage />}
             {route.kind === 'meetings' && <AllMeetingsPage />}
             {route.kind === 'projects' && <ProjectsPage />}
-            {route.kind === 'project' && <ProjectPage key={route.projectId} projectId={route.projectId} initialTab={route.tab} initialItemId={route.itemId} />}
+            {route.kind === 'project' && <ProjectPage key={route.projectId} projectId={route.projectId} initialTab={route.tab} initialItemId={route.itemId} initialAnchor={route.anchor} />}
             </PeopleListProvider>
           </PeopleContext.Provider>
           {route.kind === 'all-sections' && (

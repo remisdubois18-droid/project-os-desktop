@@ -138,3 +138,86 @@ describe('changements proposés par l’assistant dans une conversation', () => 
     expect(await app.call('proposals.list', { projectId })).toEqual([]);
   });
 });
+
+/** Noms tels que la consigne des personnes les a envoyés (masqués « Personne N » quand le masquage s'applique), dans l'ordre. */
+const sentPeople = (userText: string): string[] => {
+  const line = userText.split('\n').find((l) => l.includes('Personnes que tu peux désigner comme responsable'));
+  if (!line) return [];
+  const list = line.slice(line.indexOf(' : ') + 3).replace(/\.( Liste coupée.*)?$/, '');
+  return list.split(', ');
+};
+
+describe('responsable proposé par l’assistant, choisi parmi les fiches de personnes (D-332)', () => {
+  async function withPeople(classes: boolean) {
+    const w = await workspace();
+    // Deux personnes déjà nommées dans le projet, une troisième seulement inscrite dans la liste de l'espace.
+    await w.app.call('people.add', { name: 'Hors Projet' });
+    await w.app.call('items.create', { projectId: w.projectId, typeKey: 'action', title: 'Suivre la recette', fields: { responsable: 'Dominique Leroy' } });
+    await w.app.call('items.create', { projectId: w.projectId, typeKey: 'decision', title: 'Choisir l’hébergeur', fields: { decideur: 'Camille Martin' } });
+    if (classes) {
+      const configId = (await w.app.call('providers.list')).find((c) => c.enabled)!.id;
+      await w.app.call('assistantSettings.setDataClasses', { classes: ['project.people'] });
+      await w.app.call('assistantSettings.acceptDataClasses', { configId, classes: ['project.people'], consent: true });
+    }
+    return w;
+  }
+
+  it('classe « Personnes » cochée : la liste part, le responsable revient en clair et n’est appliqué qu’à l’acceptation', async () => {
+    const { app, projectId, action, ask } = await withPeople(true);
+    let sent: string[] = [];
+    server.set({
+      reply: (text) => {
+        sent = sentPeople(text);
+        // Camille Martin, Dominique Leroy (ordre alphabétique de la liste) : le modèle ne voit que ce qui est parti.
+        return JSON.stringify({
+          answer: 'Voir [A-1].',
+          sources: ['A-1'],
+          changements: [
+            { nature: 'creer', type: 'Action', titre: 'Préparer le comité', responsable: sent[1], pourquoi: 'Elle anime le comité' },
+            { nature: 'responsable', reference: 'A-1', responsable: sent[0], pourquoi: 'Suit le prestataire' },
+            { nature: 'responsable', reference: 'A-1', responsable: 'Inconnu Total' },
+          ],
+        });
+      },
+    });
+    const { preview, result } = await ask('Qui devrait s’en occuper ?');
+    const body = (JSON.parse(preview.request.body) as { messages: { content: string }[] }).messages[0]!.content;
+    expect(body).toContain('Types qui ont un responsable : Action, Décision, Risque.');
+    expect(body).toContain('Personnes que tu peux désigner comme responsable (écris le nom exactement ainsi) : ');
+    expect(sent).toEqual(['Camille Martin', 'Dominique Leroy']);
+    // Seules les personnes déjà nommées dans les éléments envoyés partent : jamais toute la liste de l'espace.
+    expect(body).not.toContain('Hors Projet');
+
+    expect(result.error).toBeNull();
+    expect(result.proposals.map((p) => p.kind)).toEqual(['create', 'update']);
+    expect(result.proposals[0]!.payload.fields).toMatchObject({ responsable: 'Dominique Leroy' });
+    expect(result.proposals[1]).toMatchObject({ targetItemId: action.id, payload: { fields: { responsable: 'Camille Martin' } } });
+    expect(result.warnings.some((w) => w.includes('Inconnu Total') && w.includes('absent de la liste des personnes'))).toBe(true);
+
+    // Rien n'est appliqué avant l'acceptation ; accepter pose le nom exact de la fiche.
+    expect((await app.call('items.get', { id: action.id })).fields.responsable ?? null).toBeNull();
+    await app.call('proposals.accept', { id: result.proposals[1]!.id });
+    expect((await app.call('items.get', { id: action.id })).fields.responsable).toBe('Camille Martin');
+    const created = await app.call('proposals.accept', { id: result.proposals[0]!.id });
+    expect(created.item!.fields.responsable).toBe('Dominique Leroy');
+    // Aucune fiche n'a été inventée.
+    expect((await app.call('people.list')).people.map((p) => p.name).sort()).toEqual(['Camille Martin', 'Dominique Leroy', 'Hors Projet']);
+    expect((await app.call('items.list', { projectId })).length).toBe(4);
+  });
+
+  it('classe « Personnes » non cochée : aucune liste ne part, un responsable proposé n’est pas repris', async () => {
+    const { ask } = await withPeople(false);
+    replyWith([
+      { nature: 'creer', type: 'Action', titre: 'Sans responsable', responsable: 'Camille Martin' },
+      { nature: 'responsable', reference: 'A-1', responsable: 'Camille Martin' },
+    ]);
+    const { preview, result } = await ask('Qui ?');
+    expect(preview.request.body).not.toContain('Personnes que tu peux désigner');
+    expect(preview.request.body).not.toContain('Types qui ont un responsable');
+    for (const name of ['Camille Martin', 'Dominique Leroy', 'Hors Projet']) expect(preview.request.body, name).not.toContain(name);
+    expect(result.proposals.map((p) => p.kind)).toEqual(['create']);
+    expect(result.proposals[0]!.payload.fields).not.toHaveProperty('responsable');
+    expect(result.warnings.some((w) => w.includes('responsable « Camille Martin » non repris'))).toBe(true);
+    expect(result.warnings.some((w) => w.includes('aucun responsable ne peut être proposé'))).toBe(true);
+  });
+});
