@@ -11,6 +11,7 @@ import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { PortfolioProjectRow } from '../../src/core/contracts/api/portfolio';
 import { pilotagePhasesMethod, pilotageSimpleMethod } from '../fixtures/example-methods';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { setCapacity } from '../helpers/capacite';
 
 const TODAY = '2026-09-26';
 
@@ -165,26 +166,27 @@ describe('charge partagée', () => {
     expect(claire().unscheduled).toBe(1);
     expect(w.groups[0]!.unscheduled.map((u) => [u.projectName, u.title])).toEqual([['Messagerie', 'Recette']]);
 
-    const caps = await app.call('portfolio.setCapacity', { resource: ' Claire ', unit: 'j', period: 'week', capacity: 5 });
-    expect(caps).toMatchObject([{ resource: 'Claire', unit: 'j', period: 'week', capacity: 5, updatedBy: 'Testeur' }]);
+    await setCapacity((m, p) => app.call(m as never, p as never) as Promise<unknown>, ' Claire ', 5);
+    expect(await app.call('resources.capacities')).toMatchObject([{ name: 'Claire', unit: 'j', period: 'week', capacity: 5, updatedBy: 'Testeur' }]);
     w = await app.call('portfolio.workload', { period: 'week' });
     expect(claire().cells.find((c) => c.period === '2026-10-05')).toMatchObject({ load: 7, overload: true });
-    expect(w.alerts.map((a) => a.message)).toEqual(['Surcharge : Claire — Semaine du 05/10/2026 : 7 j sur 2 projets pour une capacité partagée de 5 j (dépassement de 2 j).']);
-    const ev = (await app.call('history.list', {})).find((x) => x.action === 'portfolio.capacity_set');
-    expect(ev?.data).toMatchObject({ summary: 'Capacité partagée de Claire : 5 j par semaine' });
+    expect(w.alerts.map((a) => a.message)).toEqual(['Surcharge : Claire — Semaine du 05/10/2026 : 7 j sur 2 projets pour une capacité de 5 j (dépassement de 2 j).']);
+    const ev = app.requireSession().db.get<{ data: string }>("SELECT data FROM events WHERE action = 'resources.capacity_set' ORDER BY rowid DESC LIMIT 1");
+    expect(JSON.parse(ev!.data)).toMatchObject({ summary: 'Capacité de Claire : 5 j par semaine' });
 
     // Mois : même charge, période commune ; la capacité hebdomadaire ne s'applique pas.
     const m = await app.call('portfolio.workload', { period: 'month' });
     expect(m.groups[0]!.resources.find((r) => r.resource === 'Claire')!.cells.map((c) => [c.period, c.load])).toEqual([['2026-10', 7]]);
     expect(m.alerts).toEqual([]);
 
-    await app.call('portfolio.setCapacity', { resource: 'Claire', unit: 'j', period: 'week', capacity: null });
-    expect(await app.call('portfolio.capacities')).toEqual([]);
+    await setCapacity((m, p) => app.call(m as never, p as never) as Promise<unknown>, 'Claire', null);
+    expect(await app.call('resources.capacities')).toEqual([]);
   });
 
-  it('refuse une capacité négative ou une ressource vide', async () => {
-    await expect(app.call('portfolio.setCapacity', { resource: 'Claire', unit: 'j', period: 'week', capacity: -1 })).rejects.toMatchObject({ code: 'VALIDATION' });
-    await expect(app.call('portfolio.setCapacity', { resource: '  ', unit: 'j', period: 'week', capacity: 1 })).rejects.toMatchObject({ code: 'VALIDATION' });
+  it('refuse une capacité négative ou une unité vide', async () => {
+    const claire = (await app.call('people.add', { name: 'Claire' })).people.find((x) => x.name === 'Claire')!.id;
+    await expect(app.call('resources.setCapacity', { personId: claire, unit: 'j', period: 'week', capacity: -1 })).rejects.toMatchObject({ code: 'VALIDATION' });
+    await expect(app.call('resources.setCapacity', { personId: claire, unit: '  ', period: 'week', capacity: 1 })).rejects.toMatchObject({ code: 'VALIDATION' });
     await expect(app.call('portfolio.overview', { today: '26/09/2026' })).rejects.toMatchObject({ code: 'VALIDATION' });
   });
 });
@@ -197,7 +199,7 @@ describe('persistance', () => {
     const up = await app.call('items.create', { projectId: simple, typeKey: 'action', title: 'Amont', fields: { echeance: '2026-09-01', responsable: 'Paul', charge: 2 } });
     const down = await app.call('items.create', { projectId: blank, typeKey: 'action', title: 'Aval' });
     await app.call('links.create', { projectId: blank, fromId: down.id, toId: up.id, kind: 'depends_on' });
-    await app.call('portfolio.setCapacity', { resource: 'Paul', unit: 'j', period: 'week', capacity: 1 });
+    await setCapacity((m, p) => app.call(m as never, p as never) as Promise<unknown>, 'Paul', 1);
     const o = await overview();
     const d = await app.call('portfolio.dependencies', { today: TODAY });
     const w = await app.call('portfolio.workload', { period: 'week' });

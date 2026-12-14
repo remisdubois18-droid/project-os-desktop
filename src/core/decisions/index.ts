@@ -43,11 +43,23 @@ export const DECISION_SOURCE_MILESTONE = 'milestone';
 export const DECISION_SOURCE_VISA = 'visa';
 
 /**
- * Où ouvrir une décision depuis le registre : la fiche d'un élément ou l'onglet « Étapes et jalons » de son projet (le premier de
- * `projectIds`), ou une rubrique de l'espace (`section` : clé de la rubrique du menu ; `anchor` : repère dans la rubrique, gardé
- * pour la rubrique qui saura s'y placer ; aujourd'hui la rubrique s'ouvre en tête).
+ * Où ouvrir une décision depuis le registre : la fiche d'un élément, un onglet de son projet (le premier de `projectIds`) —
+ * « Étapes et jalons » (`phases`) pour un jalon ou un point, « Fiche projet » (`sheet`) pour la clôture —, ou une rubrique de
+ * l'espace (`section` : clé de la rubrique du menu). `anchor` : repère de la ligne à montrer à l'arrivée (D-332) — l'écran
+ * d'arrivée s'y place, la met en évidence, ou ouvre la fiche qu'il désigne (demande) ; `null` : l'écran s'ouvre en tête.
  */
-export type DecisionTarget = { kind: 'item'; itemId: string } | { kind: 'tab'; tab: 'phases' } | { kind: 'section'; section: string; anchor: string | null };
+export type DecisionTarget =
+  | { kind: 'item'; itemId: string }
+  | { kind: 'tab'; tab: 'phases' | 'sheet'; anchor: string | null }
+  | { kind: 'section'; section: string; anchor: string | null };
+
+/** Repère d'un arbitrage de portefeuille dans l'onglet « Arbitrages » de la rubrique « Portefeuille » (D-320, D-332). */
+export const arbitrationDecisionAnchor = (arbitrationId: string): string => `arbitrage:${arbitrationId}`;
+/** Vrai pour le repère d'un arbitrage. */
+export const isArbitrationAnchor = (anchor: string | null): boolean => !!anchor && anchor.startsWith('arbitrage:');
+
+/** Repère d'une décision de jalon, de point ou de clôture dans l'historique des décisions (`DecisionHistory`). */
+export const milestoneDecisionAnchor = (decisionId: string): string => `${DECISION_SOURCE_MILESTONE}:${decisionId}`;
 
 /** Réunion (ou instance : comité de pilotage, comité de projet…) où la décision a été prise. */
 export interface DecisionMeeting {
@@ -189,7 +201,7 @@ export function milestoneDecisionEntries(def: MethodDefinition, projectId: strin
       reason: clean(d.comment),
       reserves: clean(d.reserves),
       meetings: [],
-      target: { kind: 'tab', tab: 'phases' },
+      target: { kind: 'tab', tab: d.phaseKey === null ? 'sheet' : 'phases', anchor: milestoneDecisionAnchor(d.id) },
     };
   });
 }
