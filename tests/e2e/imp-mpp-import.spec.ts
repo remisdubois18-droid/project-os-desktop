@@ -29,6 +29,7 @@ test('import d’un vrai .mpp (MPP14) : colonnes des liens proposées, 5 tâches
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace MPP'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
   await nav.getByRole('button', { name: 'Import', exact: true }).click();

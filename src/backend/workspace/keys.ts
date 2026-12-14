@@ -7,7 +7,10 @@
  *
  * 1. **Sur le poste** (`StationKeyStore`, fichier `workspace-keys.json` des réglages du poste) : protégée par le
  *    chiffrement du système (`safeStorage` d'Electron : protection des données de Windows liée au compte, trousseau de
- *    macOS, libsecret sous Linux). C'est elle qui ouvre l'espace au quotidien, sans rien demander.
+ *    macOS, libsecret sous Linux), **seulement si la personne a coché « Se souvenir sur ce poste »** (choix du
+ *    propriétaire du 2026-12-14, décochée par défaut, comme KeePass : rien n'est gardé sur un poste prêté). Elle ouvre
+ *    alors l'espace sans rien demander. Sinon la clé n'est tenue qu'en mémoire tant que l'espace est ouvert, et le mot
+ *    de passe est demandé à chaque ouverture. Un espace sans mot de passe garde toujours sa clé sur le poste.
  * 2. **Dans le dossier de l'espace** (`project-os-key.json`, format `docs/formats/WORKSPACE_KEY.md`) : chiffrée par le
  *    **mot de passe de l'espace**, choisi par la personne (décision du propriétaire du 2026-12-14). Ce fichier voyage avec
  *    l'espace (copie du dossier, sauvegarde) ; il permet d'ouvrir l'espace sur un autre poste, ou après une
@@ -173,6 +176,8 @@ const HEX_KEY = /^[0-9a-f]{64}$/;
 export interface StationKey {
   key: Uint8Array;
   protection: KeyProtection;
+  /** Vrai : la clé est écrite sur ce poste (case « Se souvenir sur ce poste ») ; faux : tenue en mémoire jusqu'à la fermeture de l'espace. */
+  remembered: boolean;
 }
 
 const unreadableStation = (file: string) =>
@@ -186,6 +191,12 @@ const unreadableStation = (file: string) =>
  */
 export class StationKeyStore {
   readonly file: string;
+  /**
+   * Clés tenues en mémoire seulement (D-315, choix du propriétaire du 2026-12-14 : case « Se souvenir sur ce poste »
+   * décochée par défaut) : la clé ouverte par le mot de passe sert le temps que l'espace reste ouvert, puis est oubliée
+   * (`release`) ; rien n'est écrit sur un poste prêté.
+   */
+  private readonly memory = new Map<string, Uint8Array>();
 
   constructor(
     settingsDir: string,
@@ -214,6 +225,29 @@ export class StationKeyStore {
   }
 
   get(keyId: string): StationKey | null {
+    const stored = this.stored(keyId);
+    if (stored) return stored;
+    const held = this.memory.get(keyId);
+    return held ? { key: held, protection: this.protection(), remembered: false } : null;
+  }
+
+  /** Vrai si la clé `keyId` est écrite sur ce poste (et lisible par lui). */
+  remembered(keyId: string): boolean {
+    return this.stored(keyId) !== null;
+  }
+
+  /** Tient la clé en mémoire seulement, sans rien écrire sur le poste. */
+  hold(keyId: string, key: Uint8Array): void {
+    if (key.length !== DB_KEY_BYTES) throw new TypeError('Clé invalide.');
+    this.memory.set(keyId, Buffer.from(key));
+  }
+
+  /** Oublie la copie en mémoire de la clé `keyId` (fermeture de l'espace) ; la copie écrite sur le poste, s'il y en a une, reste. */
+  release(keyId: string): void {
+    this.memory.delete(keyId);
+  }
+
+  private stored(keyId: string): StationKey | null {
     const entry = this.load().keys[keyId];
     if (!entry) return null;
     let plain: string;
@@ -228,11 +262,13 @@ export class StationKeyStore {
       plain = Buffer.from(entry.value, 'base64').toString('utf8');
     }
     if (!HEX_KEY.test(plain)) return null;
-    return { key: Buffer.from(plain, 'hex'), protection: entry.protection };
+    return { key: Buffer.from(plain, 'hex'), protection: entry.protection, remembered: true };
   }
 
+  /** Écrit la clé sur ce poste (« Se souvenir sur ce poste ») ; elle est aussi tenue en mémoire. */
   set(keyId: string, key: Uint8Array): KeyProtection {
     if (key.length !== DB_KEY_BYTES) throw new TypeError('Clé invalide.');
+    this.memory.set(keyId, Buffer.from(key));
     const data = this.load();
     const plain = Buffer.from(key).toString('hex');
     const protection = this.protection();
@@ -244,6 +280,7 @@ export class StationKeyStore {
     return protection;
   }
 
+  /** Efface la clé écrite sur ce poste (« Oublier ce poste ») ; la copie en mémoire reste jusqu'à `release`. */
   delete(keyId: string): boolean {
     const data = this.load();
     if (!(keyId in data.keys)) return false;
@@ -273,7 +310,7 @@ export const workspacePasswordNeededError = (directory: string, state: 'needed' 
 /**
  * Clé de données de l'espace décrit par `file` : celle gardée sur ce poste, sinon celle jointe à une sauvegarde chiffrée
  * (`archived`), sinon celle qu'ouvre le mot de passe `password`. Sans aucune : `WORKSPACE_KEY_NEEDED`. Rien n'est écrit
- * ici : `keep` dit que l'appelant garde la clé sur ce poste (`StationKeyStore.set`) une fois la base ouverte avec elle.
+ * ici : `keep` dit que l'appelant garde la clé (`keepWorkspaceKey`) une fois la base ouverte avec elle.
  */
 export function resolveWorkspaceKey(
   file: WorkspaceKeyFile,
@@ -296,13 +333,26 @@ export function resolveWorkspaceKey(
   return { key, fromPassword: true, keep: true };
 }
 
-/** Clé neuve d'un espace : clé de données et fichier de clé (chiffrée par `password`, ou sans) ; la clé est gardée sur ce poste. */
-export function newWorkspaceKey(store: StationKeyStore, now: string, password: string | null): { key: Uint8Array; file: WorkspaceKeyFile } {
+/**
+ * Clé neuve d'un espace : clé de données et fichier de clé (chiffrée par `password`, ou sans). La clé est écrite sur ce
+ * poste si `remember` est vrai, ou s'il n'y a pas de mot de passe (sinon l'espace ne se rouvrirait plus) ; sinon elle est
+ * seulement tenue en mémoire.
+ */
+export function newWorkspaceKey(store: StationKeyStore, now: string, password: string | null, remember = false): { key: Uint8Array; file: WorkspaceKeyFile } {
   if (password !== null) requireWorkspacePassword(password);
   const key = randomBytes(DB_KEY_BYTES);
   const file = sealKeyFile(key, password, now);
-  store.set(file.keyId, key);
+  keepWorkspaceKey(store, file, key, remember);
   return { key, file };
+}
+
+/**
+ * Garde la clé `key` de l'espace décrit par `file` une fois la base ouverte avec elle : écrite sur ce poste si `remember`
+ * est vrai ou si l'espace n'a pas de mot de passe (seul moyen de le rouvrir), sinon tenue en mémoire seulement.
+ */
+export function keepWorkspaceKey(store: StationKeyStore, file: WorkspaceKeyFile, key: Uint8Array, remember: boolean): void {
+  if (remember || file.password === null) store.set(file.keyId, key);
+  else store.hold(file.keyId, key);
 }
 
 /** Clé de données de l'espace du dossier `directory` gardée sur ce poste ; `null` si l'espace n'est pas chiffré ou si elle n'y est pas. */

@@ -49,6 +49,7 @@ test('jalon réservé : averti à l’essai, dit dans « Rôles du projet » et 
   await page.getByLabel('Votre nom').fill('Claire');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Quartiers');
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });

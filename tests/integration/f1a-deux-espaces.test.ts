@@ -155,7 +155,7 @@ describe('F1A — chaîne Paul → Marie → Léa', () => {
     await call(a, 'backup.restore', { path: backupS0, directory: dir, password: 'un-mot-de-passe-long' });
     expect(existsSync(dir)).toBe(true);
     const r = env.makeApp({ settingsDir: join(env.root, 'reglages-restaure'), defaultWorkspacesDir: join(env.root, 'espaces'), defaultUserName: 'Paul restauré' });
-    await call(r, 'workspace.open', { password: 'essai-chiffrement', directory: dir });
+    await call(r, 'workspace.open', { password: 'essai-chiffrement', rememberOnStation: true, directory: dir });
     await recognizes(r, f1);
     const insp = await call(r, 'projectfile.inspect', { filePath: f1 });
     expect(insp.relation).toBe('file-newer');

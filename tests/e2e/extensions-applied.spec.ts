@@ -68,7 +68,7 @@ test('activité : écritures appliquées sans confirmation signalées ; rien pou
   const backend = env.makeApp({ settingsDir: join(s.root, 'preparation'), defaultWorkspacesDir: s.workspaces, defaultUserName: 'Préparation' });
   const host = new FakeHost();
   registerExtensionHost(backend, host);
-  await backend.call('workspace.create', { directory, name: 'Appliquées', password: 'essai-chiffrement' });
+  await backend.call('workspace.create', { directory, name: 'Appliquées', password: 'essai-chiffrement', rememberOnStation: true });
   const p1 = (await backend.call('projects.create', { name: 'Projet appliqué', methodKey: 'builtin.simple' })).id;
   const action = (await backend.call('items.create', { projectId: p1, typeKey: 'action', title: 'Action à reformuler' })).id;
   const ext = buildCodeExtension(join(s.root, 'appliquer.posext'), 'return 1;', {

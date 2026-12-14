@@ -14,7 +14,7 @@ import { PosError } from '../../../core/contracts/errors';
 import { logTech } from '../../app/tech-log';
 import type { SecretStore } from '../../app/secrets';
 import { isVaultLockedError, vaultLockedError } from '../../app/secrets';
-import { readKeyFile, resolveWorkspaceKey, stationKeyOf, type WorkspaceKeyFile } from '../../workspace/keys';
+import { keepWorkspaceKey, readKeyFile, resolveWorkspaceKey, stationKeyOf, type WorkspaceKeyFile } from '../../workspace/keys';
 import { checkNewStationFolder, rangesDocumentsInSharedFolder, storeStationFolder } from '../../workspace/station-folder';
 import { prepareExportTarget } from '../../util/export-target';
 import { refuseInsideDirectory } from '../../util/paths';
@@ -407,10 +407,12 @@ export const backupModule: BackendModule = {
           // (et seulement si la sauvegarde range bien ses documents dans un dossier partagé).
           const offered = p.documentsFolderPath === undefined ? null : await checkNewStationFolder(p.documentsFolderPath, directory);
           const r = await restoreArchive(resolve(p.path), directory, knownMigrations(ctx), ctx.app.modules, ctl, copy, decrypt(p.password), (id) => offered ?? ctx.app.settings.get().documentsFolders[id] ?? null, dbKey(p.workspacePassword));
-          // Clé de la base restaurée (jointe à la sauvegarde ou ouverte par le mot de passe de l'espace) : gardée sur ce poste
-          // seulement maintenant que la base restaurée a été ouverte et contrôlée avec elle (D-315, revue I2).
+          // Clé de la base restaurée (jointe à la sauvegarde ou ouverte par le mot de passe de l'espace) : gardée seulement
+          // maintenant que la base restaurée a été ouverte et contrôlée avec elle (D-315, revue I2) ; écrite sur ce poste si
+          // l'espace n'a pas de mot de passe, sinon tenue en mémoire pour l'ouverture qui suit (case « Se souvenir sur ce
+          // poste » décochée par défaut : cochable ensuite dans le Coffre des secrets).
           const restoredKey = readKeyFile(r.directory);
-          if (restoredKey && r.dbKey && !ctx.app.keys.get(restoredKey.keyId)) ctx.app.keys.set(restoredKey.keyId, r.dbKey);
+          if (restoredKey && r.dbKey && !ctx.app.keys.get(restoredKey.keyId)) keepWorkspaceKey(ctx.app.keys, restoredKey, r.dbKey, false);
           if (offered !== null && rangesDocumentsInSharedFolder(r.directory, r.dbKey)) storeStationFolder(ctx.app.settings, r.workspace.id, offered);
           // Même PC (x-b4) : sauvegarde qui contient ses documents, restaurée à l'identique sur un poste qui a réglé un dossier
           // partagé pour cet espace ; l'ouverture y lira les pièces (`workspace/manager.ts`) : l'écran le dit.

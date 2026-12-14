@@ -57,6 +57,7 @@ test('budget : « Exporter… » en Excel (cellules typées, risques) et en PDF 
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Budget exporté'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   const draft = await api<{ key: string; version: string; definition: MethodDefinition }>(page, 'methods.createDraft', { from: { key: 'builtin.simple', version: '1.3.0' }, key: 'test.bao8e', name: 'Méthode export du budget' });
   const definition = withRecommendedRisks(withRecommendedFinance(draft.definition));

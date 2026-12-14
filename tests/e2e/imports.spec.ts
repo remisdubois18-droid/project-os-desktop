@@ -50,6 +50,7 @@ test('import d’un projet déjà commencé : correspondances, aperçu avec erre
   await page.getByLabel('Votre nom').fill('Camille Test');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace reprise');
 
@@ -176,6 +177,7 @@ test('projet existant : mise à jour rapprochée, annulation du lot, import de d
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace suite'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace suite');
   // Méthode d'exemple des tests : méthode simple + type « Document » (import de documents existants).
@@ -259,6 +261,7 @@ test('classeur XLSX : choix de la feuille, dates du tableur, import', async () =
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace classeur'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace classeur');
   await api(page, 'projects.create', { name: 'Postes de travail', methodKey: 'builtin.simple' });
@@ -292,6 +295,7 @@ test('décisions déjà prises : signalées, confirmation distincte obligatoire,
   await page.getByLabel('Votre nom').fill('Camille Test');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace décisions');
   await api(page, 'projects.create', { name: 'Refonte intranet', methodKey: 'builtin.simple' });
@@ -328,6 +332,7 @@ test('dates à barre oblique ambiguës : avertissement non bloquant dans l’ape
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace dates'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace dates');
   await api(page, 'projects.create', { name: 'Postes de travail', methodKey: 'builtin.simple' });

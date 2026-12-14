@@ -21,6 +21,7 @@ test('ajout de méthodes prêtes à l’emploi, projet réel, redémarrage', asy
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Prêtes'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Prêtes');
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });

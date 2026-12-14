@@ -72,6 +72,7 @@ test('DOCX reçu : commentaires et révisions lus ; livrable exporté en PDF ave
   await page.getByLabel('Votre nom').fill('Claire');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Portail');
   await api(page, 'methods.importDefinition', { definition: noteMethod() });

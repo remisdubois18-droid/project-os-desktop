@@ -48,6 +48,7 @@ test('Burndown : historique sous les droits, jours de travail, courbe et ligne i
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Burndown'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(nav(page)).toBeVisible();
   // Méthode : copie de la méthode fournie avec un bloc `modules.agile` (l'insertion par le Studio est couverte par bao19-sprints).

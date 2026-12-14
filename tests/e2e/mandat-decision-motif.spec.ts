@@ -46,6 +46,7 @@ test('decision-motif — clôture : étapes non passées, « Validé » non prop
     await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Portail'));
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
+    await page.locator('#ws-remember').check();
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
     await expect(nav(page)).toBeVisible();
     await api(page, 'methods.importDefinition', { definition: agile_1_3_0 });

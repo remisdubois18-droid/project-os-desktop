@@ -33,6 +33,7 @@ test('archivage du projet : archiver, retrouver, lire, relancer, sortir des arch
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Archives'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Archives');
 

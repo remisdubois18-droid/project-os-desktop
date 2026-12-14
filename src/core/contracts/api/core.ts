@@ -239,8 +239,10 @@ export const coreParams = {
   /**
    * `password` : mot de passe de l'espace (D-315), qui permet de le rouvrir sur un autre poste ; l'interface l'exige.
    * Absent : la clé de l'espace n'est gardée que sur ce poste, jusqu'au choix d'un mot de passe (`workspace.setPassword`).
+   * `rememberOnStation` : case « Se souvenir sur ce poste » (décochée par défaut) ; sans elle, la clé n'est tenue qu'en
+   * mémoire et le mot de passe est demandé à chaque ouverture.
    */
-  'workspace.create': z.strictObject({ directory: z.string().min(1).max(1024), name: shortText(120).min(1), password: workspacePassword.optional() }),
+  'workspace.create': z.strictObject({ directory: z.string().min(1).max(1024), name: shortText(120).min(1), password: workspacePassword.optional(), rememberOnStation: z.boolean().optional() }),
   /**
    * `takeOverLock` : reprise d'un espace ouvert sur un autre poste (écart EC-24), après confirmation explicite ; poste
    * et date du verrou tels qu'affichés (un verrou qui a changé entre-temps n'est pas repris). Reprise tracée.
@@ -256,9 +258,16 @@ export const coreParams = {
     documentsFolderPath: z.string().min(1).max(1024).optional(),
     /** Mot de passe de l'espace (D-315), saisi quand sa clé n'est pas encore sur ce poste (`WORKSPACE_KEY_NEEDED`). */
     password: z.string().min(1).max(1024).optional(),
+    /** Case « Se souvenir sur ce poste » (D-315) : la clé ouverte par `password` est écrite sur ce poste ; sinon tenue en mémoire jusqu'à la fermeture. */
+    rememberOnStation: z.boolean().optional(),
   }),
-  /** Chiffrement de l'espace ouvert (D-315) : mot de passe choisi ou non, protection de la clé gardée sur ce poste. */
+  /** Chiffrement de l'espace ouvert (D-315) : mot de passe choisi ou non, clé gardée sur ce poste ou non, protection. */
   'workspace.keyStatus': noParams,
+  /**
+   * Case « Se souvenir sur ce poste » de l'espace ouvert (D-315) : `remember` vrai écrit sa clé sur ce poste (`password`,
+   * le mot de passe de l'espace, exigé quand il en a un) ; faux l'en efface (« Oublier ce poste »).
+   */
+  'workspace.rememberOnStation': z.strictObject({ remember: z.boolean(), password: z.string().min(1).max(1024).optional() }),
   /** Choisit ou change le mot de passe de l'espace ouvert (D-315) ; `current` exigé quand un mot de passe existe déjà. */
   'workspace.setPassword': z.strictObject({ current: z.string().min(1).max(1024).optional(), password: workspacePassword }),
   'workspace.close': noParams,
@@ -672,8 +681,9 @@ export interface CoreResults {
   'workspace.suggestDirectory': string;
   'workspace.create': WorkspaceInfo;
   'workspace.open': WorkspaceInfo;
-  'workspace.keyStatus': { passwordSet: boolean; protection: 'os' | 'none' };
-  'workspace.setPassword': { passwordSet: true; protection: 'os' | 'none' };
+  'workspace.keyStatus': { passwordSet: boolean; remembered: boolean; protection: 'os' | 'none' };
+  'workspace.rememberOnStation': { passwordSet: boolean; remembered: boolean; protection: 'os' | 'none' };
+  'workspace.setPassword': { passwordSet: true; remembered: boolean; protection: 'os' | 'none' };
   'workspace.close': null;
   'workspace.cancelOpening': { cancelled: boolean };
   'workspace.forgetRecent': RecentWorkspace[];

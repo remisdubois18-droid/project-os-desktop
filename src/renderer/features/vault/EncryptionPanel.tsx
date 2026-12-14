@@ -1,7 +1,8 @@
 /**
  * Chiffrement de l'espace ouvert (SEC-01, D-315) : la base est toujours chiffrée ; ce panneau dit si un mot de passe
  * permet de rouvrir l'espace sur un autre poste, et permet de le choisir ou de le changer (l'ancien est exigé). Il dit
- * aussi si la clé gardée sur ce poste est protégée par le système (Windows) ou non (poste sans trousseau).
+ * aussi si la clé est gardée sur ce poste (case « Se souvenir sur ce poste », protégée par Windows) ou si le mot de passe
+ * est demandé à chaque ouverture, et permet de passer de l'un à l'autre (« Oublier ce poste »).
  * Le mot de passe n'est envoyé qu'au backend, une fois ; il n'est jamais gardé.
  */
 import { useState, type FormEvent } from 'react';
@@ -20,7 +21,27 @@ export function EncryptionPanel() {
   const [next2, setNext2] = useState('');
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
+  const [rememberPassword, setRememberPassword] = useState('');
+  const [rememberFailure, setRememberFailure] = useState<string | null>(null);
   const s = status.data;
+
+  const setRemembered = (remember: boolean) => {
+    setRememberFailure(null);
+    setBusy(true);
+    void call('workspace.rememberOnStation', { remember, ...(remember && rememberPassword ? { password: rememberPassword } : {}) })
+      .then(() => {
+        setRememberPassword('');
+        toast.success(remember ? 'Ce poste se souvient de l’espace : le mot de passe n’y sera plus demandé.' : 'Ce poste a oublié l’espace : le mot de passe sera demandé à la prochaine ouverture.');
+        status.reload();
+      })
+      .catch((err: unknown) => setRememberFailure(toApiError(err).message))
+      .finally(() => setBusy(false));
+  };
+
+  const remember = (e: FormEvent) => {
+    e.preventDefault();
+    setRemembered(true);
+  };
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -52,10 +73,42 @@ export function EncryptionPanel() {
           </p>
           <p className="muted">
             Les données de l’espace sont illisibles hors de Project OS.{' '}
-            {s.protection === 'os'
-              ? 'Sur ce poste, la clé est protégée par votre compte Windows : l’espace s’ouvre sans rien demander.'
-              : 'Sur ce poste, aucun trousseau du système ne protège la clé de l’espace : elle est gardée dans les réglages de votre compte, lisible par un programme lancé sous ce compte.'}
+            {!s.remembered
+              ? 'Ce poste ne garde pas la clé de l’espace : le mot de passe est demandé à chaque ouverture.'
+              : s.protection === 'os'
+                ? 'Ce poste se souvient de l’espace : sa clé est protégée par votre compte Windows et l’espace s’ouvre sans rien demander.'
+                : 'Ce poste se souvient de l’espace, mais aucun trousseau du système ne protège sa clé : elle est gardée dans les réglages de votre compte, lisible par un programme lancé sous ce compte.'}
           </p>
+          <div data-remember-station>
+            <h3>Ce poste</h3>
+            <p>{s.remembered ? <Badge tone="warn">Se souvient de l’espace</Badge> : <Badge tone="ok">Mot de passe à chaque ouverture</Badge>}</p>
+            {s.remembered ? (
+              <>
+                <p className="muted">
+                  {s.passwordSet
+                    ? 'Si ce poste est prêté ou partagé, faites-le oublier : le mot de passe sera demandé à la prochaine ouverture.'
+                    : 'Choisissez d’abord un mot de passe ci-dessous : sans lui, l’espace ne pourrait plus être rouvert une fois ce poste oublié.'}
+                </p>
+                <Button onClick={() => setRemembered(false)} disabled={busy || !s.passwordSet}>
+                  Oublier ce poste
+                </Button>
+              </>
+            ) : (
+              <form onSubmit={remember}>
+                <FormField label="Mot de passe, pour ce poste" htmlFor="enc-remember" required hint="Seulement sur votre poste personnel : le mot de passe n’y sera plus demandé.">
+                  <input id="enc-remember" type="password" autoComplete="current-password" value={rememberPassword} onChange={(e) => setRememberPassword(e.target.value)} required />
+                </FormField>
+                <Button type="submit" disabled={busy || !rememberPassword}>
+                  Se souvenir sur ce poste
+                </Button>
+              </form>
+            )}
+            {rememberFailure && (
+              <p className="banner banner-error" role="alert">
+                {rememberFailure}
+              </p>
+            )}
+          </div>
           {!s.passwordSet && (
             <p className="banner banner-warning" role="status">
               Cet espace n’a pas de mot de passe : il ne pourra pas être rouvert sur un autre poste ni après une réinstallation de Windows

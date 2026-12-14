@@ -4,7 +4,8 @@
  * 2. Rubrique « Coffre des secrets » : base chiffrée, mot de passe choisi ; un mauvais mot de passe actuel est refusé, le bon
  *    permet de le changer.
  * 3. Autre poste (réglages vierges, même dossier) : l'ouverture demande le mot de passe de l'espace ; l'ancien est refusé,
- *    le nouveau ouvre l'espace ; relancé sur ce poste, l'espace se rouvre sans rien demander.
+ *    le nouveau ouvre l'espace. Case « Se souvenir sur ce poste » décochée par défaut : relancé, le mot de passe est
+ *    redemandé ; cochée, l'espace se rouvre sans rien demander ; « Oublier ce poste » le fait redemander.
  */
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
@@ -67,12 +68,37 @@ test('espace chiffré : base illisible, mot de passe changé, ouverture sur un a
   await expect(prompt).toBeVisible();
   await shot(page, 'sec01-chiffrement-autre-poste');
   await prompt.getByLabel('Mot de passe de l’espace').fill('second-mot-de-passe');
+  // Case « Se souvenir sur ce poste » décochée par défaut (poste prêté) : rien n'est gardé ici.
+  await expect(prompt.getByLabel('Se souvenir sur ce poste')).not.toBeChecked();
   await prompt.getByRole('button', { name: 'Ouvrir l’espace' }).click();
+  await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace chiffré');
+  await nav(page, 'Coffre des secrets');
+  await expect(page.locator('[data-remember-station]').getByText('Mot de passe à chaque ouverture')).toBeVisible();
+  await app.close();
+
+  // Relance : comme KeePass, le mot de passe est redemandé ; cette fois la case est cochée.
+  ({ app, page } = await launch(autre));
+  await expect(page.locator('[data-workspace-key-prompt]')).toBeVisible();
+  await page.locator('[data-workspace-key-prompt]').getByLabel('Mot de passe de l’espace').fill('second-mot-de-passe');
+  await page.locator('[data-workspace-key-prompt]').getByLabel('Se souvenir sur ce poste').check();
+  await page.locator('[data-workspace-key-prompt]').getByRole('button', { name: 'Ouvrir l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace chiffré');
   await app.close();
 
-  // Relance sur ce poste : la clé y est gardée, l'espace se rouvre sans mot de passe.
+  // Relance : le poste se souvient, l'espace se rouvre sans rien demander ; puis « Oublier ce poste ».
   ({ app, page } = await launch(autre));
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace chiffré');
+  await nav(page, 'Coffre des secrets');
+  const station = page.locator('[data-remember-station]');
+  await expect(station.getByText('Se souvient de l’espace')).toBeVisible();
+  await station.getByRole('button', { name: 'Oublier ce poste' }).click();
+  await expect(page.getByText('Ce poste a oublié l’espace', { exact: false })).toBeVisible();
+  await expect(station.getByText('Mot de passe à chaque ouverture')).toBeVisible();
+  await shot(page, 'sec01-chiffrement-oublier-poste');
+  await app.close();
+
+  // Relance après l'oubli : le mot de passe est de nouveau demandé.
+  ({ app, page } = await launch(autre));
+  await expect(page.locator('[data-workspace-key-prompt]')).toBeVisible();
   await app.close();
 });

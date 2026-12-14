@@ -38,6 +38,7 @@ test('charge du projet et charge partagée en jours de travail : jours de la per
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'ChargeJours'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
 
   // Le calendrier posé par l'essai, ancré sur le lundi de la semaine **prochaine** (jamais sur le jour de la semaine) : depuis D-264/D-266,

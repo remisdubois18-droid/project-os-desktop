@@ -60,6 +60,7 @@ test('analyses : une SWOT créée, modifiée, archivée, restaurée, relue aprè
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Analyses'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   // Relance D-264 (R-1) : méthode de l'espace avec le bloc « modules.analyses » (règle 1 a). La méthode de la bibliothèque
   // (règle 1 b) est essayée par le dernier essai : sa clôture demande des prérequis que cet essai n'a pas à remplir.
@@ -147,6 +148,7 @@ test('analyses : une Pareto comptée depuis les éléments (corbeille et archiv�
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Analyses 2'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   // Relance D-264 (R-1) : méthode de l'espace copiée de la méthode simple, avec le bloc « modules.analyses » (règle 1 a).
   await publishWithAnalyses(page);
@@ -233,6 +235,7 @@ test('analyses : une matrice de décision saisie, score de l’aide de BAO-17 et
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Analyses 3'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   // Relance D-264 (R-1) : méthode de l'espace copiée de la méthode simple, avec le bloc « modules.analyses » (règle 1 a).
   await publishWithAnalyses(page);
@@ -312,6 +315,7 @@ test('analyses selon la méthode : absent sur la méthode simple, présent sur l
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Analyses 4'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
 
