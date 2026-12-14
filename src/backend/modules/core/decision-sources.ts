@@ -1,5 +1,5 @@
 /**
- * Décisions gardées par le noyau, pour le registre unique des décisions (audit du 2026-12-11, FUN-07, D-315) : les éléments de
+ * Décisions gardées par le noyau, pour le registre unique des décisions (audit du 2026-12-11, FUN-07, D-317) : les éléments de
  * trait `decision` (avec les réunions où ils ont été pris, lien `decided_in`) et les décisions de jalon, de point de validation et de
  * clôture (`milestone_decisions`). Lecture seule ; la mise en forme est la règle commune de `src/core/decisions`.
  */
