@@ -3,7 +3,6 @@
  * consigne fixe, lecture en texte brut, compte de portée partielle refusé). Aucun réseau.
  */
 import { describe, expect, it } from 'vitest';
-import { partialWriteRule, type PartialWriteCall } from '../../src/core/access/partial-write';
 import { ASK_ASSISTANTS, askTask, SUMMARY_MAX_CHARS } from '../../src/core/providers';
 import { assistantConsentKinds, checkConsent, consentCovers, requiredKinds, type StoredConsent } from '../../src/core/providers/consent';
 import { FAILURE_EMPTY, readAnswer } from '../../src/backend/modules/providers/answer';
@@ -53,12 +52,5 @@ describe('lecture de la réponse en texte brut', () => {
     const r = readAnswer(`A\u0007B${'x'.repeat(25_000)}`, { entries: [], plain: true });
     expect(r.ok && r.answer.text.startsWith('AB')).toBe(true);
     expect(r.ok && r.answer.warnings.join(' ')).toMatch(/raccourcie/);
-  });
-});
-
-describe('compte de portée partielle', () => {
-  it('la demande et l’aperçu passent par la règle existante : refus « assistant », hors extraction des actions', () => {
-    const call: PartialWriteCall = { method: 'providers.ask', nature: 'write', always: false, topLevelMethod: 'providers.ask', nested: false, serviceWrite: false, targetIsMeeting: false, designatedAction: false, callMeeting: null };
-    expect(partialWriteRule(call)).toMatchObject({ refusal: { refusalClass: 'assistant' } });
   });
 });

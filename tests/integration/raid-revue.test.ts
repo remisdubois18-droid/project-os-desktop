@@ -9,7 +9,6 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { InvokeOptions, ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { MethodDefinition } from '../../src/core/contracts/method';
-import { findPreset } from '../../src/core/access/presets';
 import { computeRiskReviews, markReviewedFields, resolveRaidConfig } from '../../src/core/raid';
 import { resolveRisksConfig } from '../../src/core/risks/config';
 import { raidMethod } from '../fixtures/raid/projet';

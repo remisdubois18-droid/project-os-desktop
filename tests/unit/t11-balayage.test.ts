@@ -7,7 +7,6 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { buildRules } from '../../src/core/access/catalog';
 import { API_MODULE_PARAMS } from '../../src/core/contracts/api';
 
 // `fileURLToPath` : sous Windows, `.pathname` rend `/D:/a/…`, que `join` transforme en `\D:\a\…` (introuvable). Sous Linux : même chaîne.
@@ -54,9 +53,8 @@ describe('T11a : ce que les boutons ne font jamais', () => {
     for (const m of called) expect(allowed.has(m), `méthode appelée hors du menu fermé : ${m}`).toBe(true);
     expect(called.size).toBeGreaterThan(10);
   });
-  it('les extensions n’ont aucun accès à automation.* : aucune méthode du module n’est dans les permissions d’extension', () => {
-    const rules = buildRules(API_MODULE_PARAMS);
-    const methods = [...rules.keys()].filter((m) => m.startsWith('automation.'));
+  it('les extensions n’ont aucun accès à automation.* : aucune méthode du module n’est nommée par les extensions', () => {
+    const methods = Object.keys(API_MODULE_PARAMS.automation!);
     expect(methods).toHaveLength(12); // T11a : huit ; T11b : `automation.setDueRepeat` ; T11c : `saveRepeat`, `archiveRepeat`, `restoreRepeat`
     const extensionSrc = filesIn('src/backend/modules/extensions').map((f) => read(f)).join('\n') + filesIn('src/core/extensions').map((f) => read(f)).join('\n');
     expect(extensionSrc).not.toMatch(/automation\./);

@@ -8,14 +8,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { shellParams } from '../../src/core/contracts/api/shell';
-import { buildRules } from '../../src/core/access';
 import { API_MODULE_PARAMS } from '../../src/core/contracts/api';
 import { AppSettingsStore } from '../../src/backend/app/settings';
 import { KeyShortcuts, readShortcutSettings, writeShortcutSettings } from '../../src/main/key-shortcuts';
 import { SecretClipboard } from '../../src/main/secret-clipboard';
 import { createShellHandlers } from '../../src/main/shell-handlers';
 
-const RULES = buildRules(API_MODULE_PARAMS);
 const store = () => new AppSettingsStore(mkdtempSync(join(tmpdir(), 'pos-touches-')));
 
 describe('contrat', () => {
@@ -43,17 +41,6 @@ describe('service', () => {
     expect(k.getSettings()).toEqual({ enabled: true });
     expect(k.setSettings({ enabled: false })).toEqual({ enabled: false });
     expect(k.getSettings()).toEqual({ enabled: false });
-  });
-});
-
-describe('catalogue', () => {
-  it('deux méthodes toujours permises, réglage de ce poste', () => {
-    for (const [m, nature] of [['shell.getShortcutSettings', 'read'], ['shell.setShortcutSettings', 'write']] as const) {
-      const r = RULES.get(m);
-      expect(r, m).toBeDefined();
-      expect([r!.status, r!.nature, r!.target.kind], m).toEqual(['always', nature, 'workspace']);
-      expect(r!.always, m).toMatch(/poste/);
-    }
   });
 });
 

@@ -10,7 +10,6 @@ import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
-import { authorizationSinces, decodeRecordingShareEnvelope } from '../../src/core/contracts/api/recordingShares';
 import { LOCAL_STT_SAMPLE_RATE } from '../../src/core/providers/localStt';
 import { encodeWavPcm16Mono } from '../../src/core/recordings/wav';
 import { startSimulatedAssistantServer } from '../helpers/simulated/assistant-server';
@@ -343,7 +342,7 @@ describe('RD-4g relance 2 — deux annulations successives', () => {
   }, 30000);
 });
 
-describe('RD-4g relance 1 — le compte rendu et le partage disent la partielle', () => {
+describe('RD-4g relance 1 — le compte rendu dit la partielle', () => {
   const draftText = async () => JSON.stringify((await app.call('meetings.generateMinutes', { meetingId })).sections);
   it('compte rendu préparé depuis une partielle seule : il le dit, à la fin du texte reçu ; plus rien après la relance complète', async () => {
     const { rec, engine } = await setup();

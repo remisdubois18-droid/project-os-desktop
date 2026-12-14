@@ -8,7 +8,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { AppSettingsStore } from '../../src/backend/app/settings';
-import { buildRules } from '../../src/core/access';
 import { API_MODULE_PARAMS } from '../../src/core/contracts/api';
 import { BOARD_LEAD_DAYS, REMINDER_COUNT_MAX, shellParams } from '../../src/core/contracts/api/shell';
 import { BoardDesktopReminders, boardReminderText, readBoardSettings, writeBoardSettings, type BoardReminderSettings } from '../../src/main/board-reminders';
@@ -140,17 +139,6 @@ describe('contrat : deux méthodes du poste, entiers d’une liste fermée', () 
       expect(set.safeParse(bad).success, JSON.stringify(bad)).toBe(false);
     }
   });
-  it('catalogue des droits : deux lignes « toujours permises », portée poste, lecture et écriture', () => {
-    const rules = buildRules(API_MODULE_PARAMS);
-    const get = rules.get('shell.getBoardReminderSettings')!;
-    const put = rules.get('shell.setBoardReminderSettings')!;
-    for (const r of [get, put]) {
-      expect(r).toBeDefined();
-      expect([r.status, r.target.kind]).toEqual(['always', 'workspace']);
-      expect(r.always).toMatch(/poste/);
-    }
-    expect([get.nature, put.nature]).toEqual(['read', 'write']);
-  });
   it('les gestionnaires appellent le service et n’écrivent que les champs reçus ; sans service : UNSUPPORTED', async () => {
     const store = new AppSettingsStore(dirWith(OLD));
     const svc = new BoardDesktopReminders({
@@ -268,11 +256,6 @@ describe('contrat shell.notifyBoardCards : deux entiers bornés, aucun texte', (
     for (const bad of [{ overdue: -1, soon: 0 }, { overdue: 3.5, soon: 0 }, { overdue: 100001, soon: 0 }, { overdue: '3', soon: 0 }, { overdue: NaN, soon: 0 }, { overdue: 1, soon: 0, title: 'Titre confidentiel' }, { overdue: 1, soon: 0, body: 'x' }, {}, { overdue: 1 }, undefined]) {
       expect(notify.safeParse(bad).success, JSON.stringify(bad)).toBe(false);
     }
-  });
-  it('catalogue : toujours permise, portée poste', () => {
-    const r = buildRules(API_MODULE_PARAMS).get('shell.notifyBoardCards')!;
-    expect([r.status, r.target.kind]).toEqual(['always', 'workspace']);
-    expect(r.always).toMatch(/poste|nombres/);
   });
   it('gestionnaire : appelle le service ; sans service : UNSUPPORTED', async () => {
     const s = service();
