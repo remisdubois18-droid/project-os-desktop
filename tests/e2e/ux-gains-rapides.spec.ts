@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { addDays } from '../../src/core/domain/dates';
 import { isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { pickPerson } from './helpers/personne';
 
 /** L'élément est visible et entièrement dans son conteneur (pas coupé par une ellipse). */
 async function expectInside(inner: Locator, outer: Locator): Promise<void> {
@@ -111,7 +112,7 @@ test('gains rapides U1 : retard visible, décision, réunion tenue, menu, tablea
   await ongletProjet(page, 'Décisions');
   await page.getByRole('button', { name: 'Choisir le prestataire' }).click();
   await expect(dialog.getByRole('button', { name: 'Enregistrer la décision' })).toBeDisabled();
-  await dialog.getByLabel('Décideur').fill('Alex Durand');
+  await pickPerson(dialog.getByLabel('Décideur'), 'Alex Durand');
   await dialog.getByLabel('Date de décision').fill(today);
   await expect(dialog.getByTestId('transition-dirty-hint')).toBeVisible();
   await expect(dialog.getByText('Selon la version enregistrée :')).toBeVisible();
