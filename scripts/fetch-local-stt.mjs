@@ -1,58 +1,87 @@
-// Télécharge les modèles du moteur de transcription local (R-34, CH-T) dans build/engine/ — empreintes sha256
-// épinglées ci-dessous : un fichier déjà présent avec la bonne empreinte n'est pas retéléchargé ; un fichier dont
-// l'empreinte diffère est refusé (jamais écrasé en silence). Sources : miroir Hugging Face csukuangfj (identique à
-// l'archive officielle sherpa-onnx-whisper-small.tar.bz2, empreintes vérifiées) pour le modèle, releases GitHub
-// k2-fsa pour le VAD.
-// Usage : node scripts/fetch-local-stt.mjs — nécessaire avant `npm run dist:win` ; le dépôt ne contient pas les
-// modèles (~390 Mo), ils sont téléchargés une fois par poste de construction.
+// Prépare build/engine/ pour le moteur de transcription local (R-34, CH-T ; D-334) — construction reproductible depuis
+// le dépôt : chaque fichier vient d'une adresse officielle épinglée et n'est gardé qu'avec la bonne taille et la bonne
+// empreinte sha256 (un fichier déjà présent et conforme n'est pas retéléchargé ; un fichier différent est refusé, jamais
+// gardé en silence).
+//
+// Contenu :
+//   - build/engine/vad/silero_vad.onnx (0,6 Mio) — livré dans l'installateur ;
+//   - build/engine/models/whisper-small/ (≈ 358 Mio) — pour le développement et l'essai du vrai moteur seulement :
+//     l'installateur ne le contient plus (D-334, filtre « !models/** » d'electron-builder.yml), le poste le télécharge au
+//     premier usage (src/backend/modules/providers/localModel.ts) ;
+//   - build/engine/THIRD_PARTY_NOTICES.txt.
+//
+// Sources du modèle :
+//   --source=github (défaut) : archive officielle sherpa-onnx-whisper-small.tar.bz2 des publications GitHub k2-fsa
+//     (≈ 610 Mio, gardée dans build/engine/dl/, jamais livrée), dont on extrait les trois fichiers int8 avec `tar` du
+//     système (GNU tar sous Linux, bsdtar fourni avec Windows 10 et suivants) ;
+//   --source=hf : les trois fichiers seuls depuis le dépôt Hugging Face de l'auteur (≈ 358 Mio, mêmes empreintes) ;
+//   --sans-modele : VAD et avis seulement (construction de l'installateur allégé sans télécharger le modèle).
+//
+// Les empreintes du modèle doivent rester celles de LOCAL_STT_MODEL_MANIFEST (src/core/providers/localStt.ts) : un essai
+// (tests/unit/fetch-local-stt.test.ts) le vérifie.
+//
+// Usage : node scripts/fetch-local-stt.mjs [--source=github|hf] [--sans-modele]
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { createReadStream, createWriteStream, existsSync, mkdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { createReadStream, createWriteStream, existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
+import { fileURLToPath } from 'node:url';
 
-const ENGINE = join('build', 'engine');
+export const ENGINE = join('build', 'engine');
 
-const FILES = [
+/** Fichiers du modèle (mêmes valeurs que LOCAL_STT_MODEL_MANIFEST). */
+export const MODEL_FILES = [
   {
+    name: 'small-encoder.int8.onnx',
     url: 'https://huggingface.co/csukuangfj/sherpa-onnx-whisper-small/resolve/main/small-encoder.int8.onnx',
-    to: 'models/whisper-small/small-encoder.int8.onnx',
     sha256: '4cbe7b22fa9026b843b60a68640c747de05bafb1a11b57edc0e66c232d9f33a9',
     bytes: 112442483,
-    name: 'Whisper « small » — encodeur int8 (licence MIT, OpenAI ; adaptation sherpa-onnx Apache-2.0)',
+    label: 'Whisper « small » — encodeur int8 (licence MIT, OpenAI ; adaptation sherpa-onnx Apache-2.0)',
   },
   {
+    name: 'small-decoder.int8.onnx',
     url: 'https://huggingface.co/csukuangfj/sherpa-onnx-whisper-small/resolve/main/small-decoder.int8.onnx',
-    to: 'models/whisper-small/small-decoder.int8.onnx',
     sha256: 'acad50b5c782696e91b55914cc5ab4f756f1532f76e22aa6fc615f39fb69a8ee',
     bytes: 262226114,
-    name: 'Whisper « small » — décodeur int8 (licence MIT, OpenAI ; adaptation sherpa-onnx Apache-2.0)',
+    label: 'Whisper « small » — décodeur int8 (licence MIT, OpenAI ; adaptation sherpa-onnx Apache-2.0)',
   },
   {
+    name: 'small-tokens.txt',
     url: 'https://huggingface.co/csukuangfj/sherpa-onnx-whisper-small/resolve/main/small-tokens.txt',
-    to: 'models/whisper-small/small-tokens.txt',
     sha256: 'b34b360dbb493e781e479794586d661700670d65564001f23024971d1f2fa126',
     bytes: 816730,
-    name: 'Whisper « small » — jetons (licence MIT)',
-  },
-  {
-    url: 'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx',
-    to: 'vad/silero_vad.onnx',
-    sha256: '9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6',
-    bytes: 643854,
-    name: 'Silero VAD (licence MIT, snakers4)',
+    label: 'Whisper « small » — jetons (licence MIT)',
   },
 ];
 
+/** Archive officielle (mêmes valeurs que LOCAL_STT_MODEL_ARCHIVE). */
+export const MODEL_ARCHIVE = {
+  url: 'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-small.tar.bz2',
+  sha256: '486a46afbb7ba798507190ffe02fea2dd726049af212e774537efac6afb210a6',
+  bytes: 639387718,
+  folder: 'sherpa-onnx-whisper-small',
+};
+
+export const VAD_FILE = {
+  url: 'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx',
+  to: 'vad/silero_vad.onnx',
+  sha256: '9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6',
+  bytes: 643854,
+  label: 'Silero VAD (licence MIT, snakers4)',
+};
+
 const NOTICES = `Project OS — avis des composants tiers du moteur de transcription local (resources/engine)
 
-Ce dossier est embarqué dans l'installateur ; il n'est pas regroupé dans app.asar (addon natif et modèles chargés
-à l'exécution par un processus de travail).
+Ce dossier est embarqué dans l'installateur ; il n'est pas regroupé dans app.asar (addon natif chargé à l'exécution
+par un processus de travail).
 
 - sherpa-onnx-node et sherpa-onnx-win-x64 (k2-fsa / csukuangfj) — Apache-2.0
   https://github.com/k2-fsa/sherpa-onnx — bibliothèque ONNX Runtime embarquée (Microsoft) — MIT
-- Modèle Whisper « small » int8 (OpenAI, adaptation ONNX sherpa-onnx) — MIT
 - Silero VAD (snakers4) — MIT
+- Modèle Whisper « small » int8 (OpenAI, adaptation ONNX sherpa-onnx) — MIT : non livré dans l'installateur (D-334),
+  téléchargé au premier usage ou copié depuis un dossier, dans le dossier des réglages du poste.
 Textes complets : licences Apache-2.0 et MIT (fichiers LICENSE des paquets npm correspondants) ;
 avis de l'application regroupée : dist/THIRD_PARTY_NOTICES.txt / resources/app.asar.
 `;
@@ -66,47 +95,106 @@ async function sha256File(path) {
   return h.digest('hex');
 }
 
-let failed = false;
-for (const f of FILES) {
-  const dest = join(ENGINE, f.to);
+/** Fichier présent et conforme (taille puis empreinte) ; un fichier non conforme est effacé. */
+async function conforming(path, f) {
+  if (!existsSync(path)) return false;
+  if (statSync(path).size === f.bytes && (await sha256File(path)) === f.sha256) return true;
+  rmSync(path, { force: true });
+  console.log(`  empreinte différente : ${path} — effacé, retéléchargement`);
+  return false;
+}
+
+/** Télécharge `url` vers `dest` (via `.part`), puis contrôle taille et empreinte ; lève une erreur lisible sinon. */
+async function download(url, dest, f) {
   mkdirSync(dirname(dest), { recursive: true });
-  if (existsSync(dest)) {
-    if ((await sha256File(dest)) === f.sha256) {
-      console.log(`  présent et conforme : ${f.to}`);
-      continue;
-    }
-    rmSync(dest, { force: true });
-    console.log(`  empreinte différente : ${f.to} — retéléchargement`);
-  }
   const tmp = `${dest}.part`;
   let res;
   try {
-    res = await fetch(f.url, { redirect: 'follow' });
+    res = await fetch(url, { redirect: 'follow' });
   } catch (e) {
-    failed = true;
-    console.error(`  ÉCHEC téléchargement ${f.url} : ${e instanceof Error ? e.message : e}`);
-    continue;
+    throw new Error(`téléchargement impossible ${url} : ${e instanceof Error ? e.message : e}`);
   }
-  if (!res.ok || !res.body) {
-    failed = true;
-    console.error(`  ÉCHEC téléchargement ${f.url} : HTTP ${res.status}`);
-    continue;
-  }
+  if (!res.ok || !res.body) throw new Error(`téléchargement refusé ${url} : HTTP ${res.status}`);
   await pipeline(Readable.fromWeb(res.body), createWriteStream(tmp));
-  const h = await sha256File(tmp);
   const size = statSync(tmp).size;
+  const h = await sha256File(tmp);
   if (h !== f.sha256 || size !== f.bytes) {
     rmSync(tmp, { force: true });
-    failed = true;
-    console.error(`  REFUSÉ ${f.to} : sha256 ${h} (attendu ${f.sha256}), ${size} octets (attendu ${f.bytes})`);
-    continue;
+    throw new Error(`REFUSÉ ${dest} : sha256 ${h} (attendu ${f.sha256}), ${size} octets (attendu ${f.bytes})`);
   }
   renameSync(tmp, dest);
-  console.log(`  téléchargé et vérifié : ${f.to} (${(size / 1024 / 1024).toFixed(1)} Mio) — ${f.name}`);
 }
-if (failed) {
-  console.error('\nModèles du moteur local incomplets : la transcription locale sera refusée jusqu’à un nouvel essai.');
-  process.exit(1);
+
+async function fetchVad() {
+  const dest = join(ENGINE, VAD_FILE.to);
+  if (await conforming(dest, VAD_FILE)) return console.log(`  présent et conforme : ${VAD_FILE.to}`);
+  await download(VAD_FILE.url, dest, VAD_FILE);
+  console.log(`  téléchargé et vérifié : ${VAD_FILE.to} — ${VAD_FILE.label}`);
 }
-writeFileSync(join(ENGINE, 'THIRD_PARTY_NOTICES.txt'), NOTICES);
-console.log(`\nModèles du moteur local complets dans ${ENGINE} (avis : THIRD_PARTY_NOTICES.txt).`);
+
+async function modelPresent(dir) {
+  for (const f of MODEL_FILES) if (!(await conforming(join(dir, f.name), f))) return false;
+  return true;
+}
+
+async function fetchModelHf(dir) {
+  for (const f of MODEL_FILES) {
+    const dest = join(dir, f.name);
+    if (await conforming(dest, f)) continue;
+    await download(f.url, dest, f);
+    console.log(`  téléchargé et vérifié : models/whisper-small/${f.name} (${(f.bytes / 1024 / 1024).toFixed(1)} Mio) — ${f.label}`);
+  }
+}
+
+async function fetchModelGithub(dir) {
+  const archive = join(ENGINE, 'dl', 'sherpa-onnx-whisper-small.tar.bz2');
+  if (await conforming(archive, MODEL_ARCHIVE)) console.log('  archive officielle présente et conforme (build/engine/dl/)');
+  else {
+    console.log(`  téléchargement de l'archive officielle (${(MODEL_ARCHIVE.bytes / 1024 / 1024).toFixed(0)} Mio) : ${MODEL_ARCHIVE.url}`);
+    await download(MODEL_ARCHIVE.url, archive, MODEL_ARCHIVE);
+  }
+  // Extraction des seuls fichiers int8 dans un dossier temporaire voisin, puis contrôle de chaque empreinte.
+  const tmp = mkdtempSync(join(ENGINE, 'dl', 'extraction-'));
+  try {
+    const members = MODEL_FILES.map((f) => `${MODEL_ARCHIVE.folder}/${f.name}`);
+    const r = spawnSync('tar', ['-xjf', archive, '-C', tmp, ...members], { stdio: 'inherit' });
+    if (r.status !== 0) throw new Error(`extraction impossible avec « tar » (code ${r.status ?? r.error?.message}) — réessayez avec --source=hf`);
+    mkdirSync(dir, { recursive: true });
+    for (const f of MODEL_FILES) {
+      const from = join(tmp, MODEL_ARCHIVE.folder, f.name);
+      const h = await sha256File(from);
+      if (h !== f.sha256 || statSync(from).size !== f.bytes) throw new Error(`REFUSÉ ${f.name} extrait de l'archive : sha256 ${h} (attendu ${f.sha256})`);
+      renameSync(from, join(dir, f.name));
+      console.log(`  extrait et vérifié : models/whisper-small/${f.name} — ${f.label}`);
+    }
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
+export async function main(argv = process.argv.slice(2)) {
+  const source = (argv.find((a) => a.startsWith('--source='))?.slice('--source='.length) ?? 'github').toLowerCase();
+  const withModel = !argv.includes('--sans-modele');
+  if (!['github', 'hf'].includes(source)) {
+    console.error(`Source inconnue « ${source} » : github (défaut) ou hf.`);
+    return 2;
+  }
+  try {
+    await fetchVad();
+    if (withModel) {
+      const dir = join(ENGINE, 'models', 'whisper-small');
+      if (await modelPresent(dir)) console.log('  modèle présent et conforme : models/whisper-small/');
+      else if (source === 'hf') await fetchModelHf(dir);
+      else await fetchModelGithub(dir);
+    }
+  } catch (e) {
+    console.error(`\n${e instanceof Error ? e.message : e}`);
+    console.error('Moteur local incomplet : la transcription locale sera refusée jusqu’à un nouvel essai.');
+    return 1;
+  }
+  writeFileSync(join(ENGINE, 'THIRD_PARTY_NOTICES.txt'), NOTICES);
+  console.log(`\nMoteur local prêt dans ${ENGINE}${withModel ? ' (modèle compris, non livré dans l’installateur — D-334)' : ' (sans modèle)'} ; avis : THIRD_PARTY_NOTICES.txt.`);
+  return 0;
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) process.exitCode = await main();
