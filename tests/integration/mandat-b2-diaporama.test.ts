@@ -17,7 +17,6 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { slideNotes } from '../../src/backend/modules/documents/pptx';
 import { ZipWriter } from '../../src/backend/util/zip';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import { formatDateFr } from '../../src/core/domain/dates';
 import { buildDeckParts, type DeckSlide } from '../../src/core/presentations/deck-build';
 import { buildCommunicationContext } from '../../src/core/communications';

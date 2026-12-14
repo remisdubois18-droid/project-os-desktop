@@ -9,8 +9,6 @@ import type { BackendApp } from '../../src/backend/app/backend-app';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import { classifyTables } from '../../src/backend/modules/projectfile/select';
 import { readSchema } from '../../src/backend/modules/projectfile/schema-info';
-import { buildRules } from '../../src/core/access';
-import { API_MODULE_PARAMS } from '../../src/core/contracts/api';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
@@ -65,20 +63,6 @@ describe('BAO-5 — module propre au poste et catalogue', () => {
     expect(unclassified).toEqual([]);
   });
 
-  it('catalogue : quatre méthodes, groupe « Budget et charge » ; le taux s’écrit sur l’espace (jamais « sur une portée quelconque »), l’affectation sur le projet', () => {
-    const rules = buildRules(API_MODULE_PARAMS);
-    expect([...rules.keys()].filter((m) => m.startsWith('resources.')).sort()).toEqual(['resources.assign', 'resources.person', 'resources.project', 'resources.setRate']);
-    expect(rules.get('resources.setRate')).toMatchObject({ nature: 'write', group: 'finance', target: { kind: 'workspace' } });
-    expect(rules.get('resources.setRate')!.anyScope).toBeUndefined();
-    expect(rules.get('resources.assign')).toMatchObject({ nature: 'write', group: 'finance', target: { kind: 'project', param: 'projectId' } });
-    expect(rules.get('resources.assign')!.target).toEqual(rules.get('finance.setCapacity')!.target);
-    expect(rules.get('resources.project')).toMatchObject({ nature: 'read', group: 'finance', target: { kind: 'project', param: 'projectId' } });
-    expect(rules.get('resources.person')).toMatchObject({ nature: 'read', group: 'finance', anyScope: true });
-    for (const m of ['resources.assign', 'resources.person', 'resources.project', 'resources.setRate']) {
-      expect(rules.get(m)!.always, m).toBeUndefined();
-      expect(rules.get(m)!.anyAccount, m).toBeUndefined();
-    }
-  });
 });
 
 /* ============================================================================================ 2. Taux */

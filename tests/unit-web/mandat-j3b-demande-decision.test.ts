@@ -20,7 +20,6 @@ import dialogSource from '../../src/renderer/features/projects/DecisionRequestDi
 import closureSource from '../../src/renderer/features/projects/ClosurePanel.tsx?raw';
 import phasesSource from '../../src/renderer/features/projects/PhasesTab.tsx?raw';
 import personSource from '../../src/renderer/features/projects/views/use-current-person.ts?raw';
-import { CAPABILITY_PRECISIONS } from '../../src/core/access/catalog';
 
 const calls: string[] = [];
 let copyFails = false;
@@ -196,7 +195,6 @@ describe('j3b â€” lecture seule : documents.get et communications.copy, rien dâ€
     expect(methodsOf(phasesSource)).toEqual(['phases.assignRole', 'phases.decide', 'phases.overview', 'phases.plan']);
     expect(methodsOf(closureSource)).toEqual(['phases.overview', 'projects.archive', 'projects.close', 'projects.closureOverview', 'projects.reopen', 'projects.unarchive']);
     expect(methodsOf(personSource)).toEqual(['profile.get']);
-    for (const m of [...dialog, 'phases.overview', 'profile.get']) expect(CAPABILITY_PRECISIONS[m]?.nature, m).toBe('read');
     for (const w of ['mailsend', 'connectors.', 'history.']) for (const src of [dialogSource, closureSource, phasesSource, personSource]) expect(src, w).not.toContain(w);
   });
 });

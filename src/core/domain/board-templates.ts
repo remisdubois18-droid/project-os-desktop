@@ -29,7 +29,6 @@ export const RESERVED_KEYS: ReadonlySet<string> = new Set(['__proto__', 'constru
 
 export const TEMPLATE_UNKNOWN_MESSAGE = 'Ce modèle de carte n’existe pas dans ce projet : rouvrez la fenêtre et recommencez.';
 export const TEMPLATE_UNKNOWN_TYPE_MESSAGE = 'Ce type de carte n’existe pas dans la méthode du projet.';
-export const TEMPLATE_NOT_WRITABLE_MESSAGE = 'Vous ne pouvez pas modifier les modèles de ce type de carte.';
 export const TEMPLATE_UNUSABLE_MESSAGE = 'Ce modèle de carte est illisible : enregistrez-le de nouveau depuis une carte, puis archivez celui-ci.';
 export const templatesTooMany = (): string => `Ce projet a déjà ${TEMPLATES_MAX} modèles de carte : archivez-en un avant d’en enregistrer un autre.`;
 

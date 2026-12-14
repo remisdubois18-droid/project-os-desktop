@@ -12,7 +12,6 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { DependencyEdge, DependencyEnd } from '../../src/core/contracts/api/portfolio';
 import type { HistoryEvent, LinkEnd } from '../../src/core/contracts/entities';
-import { isMaskedEnd } from '../../src/core/access/masking';
 import { replacementEnd, REPLACEMENT_END_LABEL } from '../../src/core/portfolio/dependencies';
 import { DependencyTable } from '../../src/renderer/features/portfolio/shared';
 import { linkEventDetail } from '../../src/renderer/features/projects/ProjectHistory';
@@ -79,7 +78,6 @@ describe('onglet « Dépendances » : extrémité de remplacement (L5-4)', () =>
     it(`amont servi par la charge, ${current ? 'onglet du projet' : 'vue du portefeuille'} : visible, non ouvrable, sans projet cible`, () => {
       const up = replacementEnd(charge());
       expect(up.nature).toBe('replacement');
-      expect(isMaskedEnd(up)).toBe(false);
       const html = render([edge(end({}), up)], current);
       const upCell = cell(html, 1);
       // Charge affichée : référence, titre, état, marque — mais jamais bouton ni projet cible, ni type ni dates.

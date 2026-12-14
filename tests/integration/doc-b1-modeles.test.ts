@@ -15,7 +15,6 @@
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import type { Binding } from '../../src/core/contracts/api/documents';
 import { paragraphTexts } from '../../src/core/documents/wordml';
 import { parseXml } from '../../src/core/documents/xml';

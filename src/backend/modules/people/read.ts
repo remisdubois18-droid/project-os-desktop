@@ -1,10 +1,10 @@
 /**
  * **Lecteur serveur unique** de la liste des personnes (RES-PERS) : toute lecture des tables `people`, `people_aliases`, `people_distinct`
- * (refus mémorisés, RES-PERS2) et `people_account_links` (historique du lien personne-compte, EQUIPE-DROITS 5) passe ici. Le
+ * (refus mémorisés, RES-PERS2) passe ici. Le
  * module l'inscrit à l'ouverture de l'espace sous la clé `PEOPLE_DIRECTORY_SERVICE` (`session.service`) : la charge du projet et la charge
  * partagée le retrouvent par cette clé, sans importer ce module.
  */
-import type { PeopleState, PersonAccountLinkRecord, PersonDistinctRecord, PersonRecord } from '../../../core/contracts/api/people';
+import type { PeopleState, PersonDistinctRecord, PersonRecord } from '../../../core/contracts/api/people';
 import { directoryOf, EMPTY_PEOPLE, type PeopleDirectory } from '../../../core/people';
 import type { Db } from '../../db/sqlite';
 
@@ -53,22 +53,4 @@ export function readPeopleDirectory(db: Db): PeopleDirectory {
   } catch {
     return EMPTY_PEOPLE;
   }
-}
-
-export interface AccountLinkRow {
-  person_id: string;
-  account_id: string;
-  by_account_id: string;
-  changed_at: string;
-  linked: number;
-}
-
-/**
- * EQUIPE-DROITS 5 (D-274, réponse 27) — historique du lien personne-compte, plus récent d'abord. Lecture à part : `readPeople` et
- * `readPeopleDirectory` ne la voient pas (ni la charge ni les temps) ; le service ne la rend qu'à qui tient la liste.
- */
-export function readAccountLinks(db: Db): PersonAccountLinkRecord[] {
-  return db
-    .all<AccountLinkRow>('SELECT person_id, account_id, by_account_id, changed_at, linked FROM people_account_links ORDER BY id DESC')
-    .map((l) => ({ personId: l.person_id, accountId: l.account_id, byAccountId: l.by_account_id, at: l.changed_at, linked: l.linked === 1 }));
 }

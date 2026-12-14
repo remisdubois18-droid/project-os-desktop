@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { registerExtensionHost } from '../../src/backend/modules/extensions/host-port';
 import { attachExtensionScheduler, runScheduledTick } from '../../src/backend/modules/extensions/scheduler';
-import type { AccessScope } from '../../src/core/contracts/api/access';
+import type { ExtensionScope } from '../../src/core/contracts/api/extensions';
 import { buildCodeExtension, publisherKey } from '../fixtures/extensions/builder';
 import { FakeHost } from '../fixtures/extensions/fake-host';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -34,9 +34,9 @@ beforeEach(async () => {
 afterEach(() => env.cleanup());
 
 const ID = 'exemple.lecture';
-const WS: AccessScope = { kind: 'workspace' };
+const WS: ExtensionScope = { kind: 'workspace' };
 const file = (n: string) => join(env.root, n);
-type Grant = { permission: string; scope: AccessScope; schedule?: { everyMinutes: number } };
+type Grant = { permission: string; scope: ExtensionScope; schedule?: { everyMinutes: number } };
 const plus = (iso: string, minutes: number) => new Date(Date.parse(iso) + minutes * 60_000).toISOString();
 
 async function install(grants: Grant[], permissions = ['schedule', 'data.read']) {
