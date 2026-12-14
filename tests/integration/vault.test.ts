@@ -1,10 +1,10 @@
 /**
  * Coffre des secrets du poste (CH-87, SEC-01, décision propriétaire) — intégration : `vault.*` par
  * l'API réelle, journal de l'espace (`security.vault.*`), sauvegarde automatique avant migration
- * conditionnée à l'état du coffre (chiffrée, erreur « verrouillé », échec « coffre requis », repli en
- * clair tracé seulement sous acceptation).
+ * conditionnée à l'état du coffre (chiffrée, erreur « verrouillé », échec « coffre requis » ; jamais de
+ * repli en clair : le mode « sans coffre » n'existe plus, D-325).
  */
-import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -69,8 +69,6 @@ describe('coffre du poste : états et opérations vault.*', () => {
     const os = new MemorySecretStore();
     const { app } = makeApp(r, 'p1', { osStore: os });
     expect(await app.call('vault.status')).toMatchObject({ status: 'os-keyring', osKeyring: true, vaultPath: null });
-    // Acceptation sans objet tant qu'un coffre chiffré est utilisable.
-    await expect(app.call('vault.acceptRisk')).rejects.toMatchObject({ code: 'VALIDATION' });
   });
 
   it('droits NTFS des réglages non durcis au lancement : rendus par vault.status, absents sinon (CH-102, revue zone 1 M-3)', async () => {
@@ -91,47 +89,23 @@ describe('coffre du poste : états et opérations vault.*', () => {
     apps.push(app);
     expect((await app.call('vault.status')).storageWarnings).toEqual([warning]);
     // Chaque opération du coffre rend le même état : la bannière ne disparaît pas après un geste sur le coffre.
-    await expect(app.call('vault.acceptRisk')).rejects.toMatchObject({ code: 'VALIDATION' });
+    expect((await app.call('vault.lock')).storageWarnings).toEqual([warning]);
     expect((await app.call('vault.status')).storageWarnings).toEqual([warning]);
     const { app: clean } = makeApp(r, 'sans-anomalie', { osStore: new MemorySecretStore() });
     expect(await clean.call('vault.status')).not.toHaveProperty('storageWarnings');
   });
 
-  it('aucun coffre : statut none, écritures de secrets refusées, puis acceptation tracée en vigueur', async () => {
+  it('aucun coffre : statut none, aucune méthode pour fonctionner sans coffre (D-325)', async () => {
     const r = root();
     const { app } = makeApp(r, 'p1', { osStore: refusedSecrets() });
-    expect(await app.call('vault.status')).toMatchObject({ status: 'none', osKeyring: false });
-    const accepted = await app.call('vault.acceptRisk');
-    expect(accepted.status).toBe('risk-accepted');
-    expect(accepted.riskAcceptedAt).not.toBeNull();
-    // L'acceptation persiste dans les réglages du poste (vault.json) : une nouvelle instance la retrouve.
-    app.dispose();
-    const { app: again } = makeApp(r, 'p1', { osStore: refusedSecrets() });
-    expect((await again.call('vault.status')).status).toBe('risk-accepted');
-    // Révocation tracée : secrets en clair supprimés, coffre requis à nouveau.
-    const revoked = await again.call('vault.revokeRisk', { plaintext: 'delete' });
-    expect(revoked.status).toBe('none');
-  });
-
-  it('acceptation et révocation tracées au journal de l’espace ouvert', async () => {
-    const r = root();
-    const { app } = makeApp(r, 'p1', { osStore: refusedSecrets() });
-    await app.call('workspace.create', { directory: join(r, 'espaces', 'e'), name: 'E' });
-    await app.call('vault.acceptRisk');
-    // Deuxième appel : idempotent, une seule trace.
-    await app.call('vault.acceptRisk');
-    await app.call('vault.revokeRisk', { plaintext: 'delete' });
-    const seen = await actions(app);
-    expect(seen.filter((a) => a === 'security.vault.risk_accepted')).toHaveLength(1);
-    expect(seen).toContain('security.vault.risk_revoked');
-  });
-
-  it('acceptation sans espace ouvert : l’événement est inscrit au journal du premier espace ouvert ensuite', async () => {
-    const r = root();
-    const { app } = makeApp(r, 'p1', { osStore: refusedSecrets() });
-    await app.call('vault.acceptRisk'); // aucun espace ouvert : l'événement attend
-    await app.call('workspace.create', { directory: join(r, 'espaces', 'e'), name: 'E' });
-    expect(await actions(app)).toContain('security.vault.risk_accepted');
+    const status = await app.call('vault.status');
+    expect(status).toMatchObject({ status: 'none', osKeyring: false });
+    expect(status).not.toHaveProperty('riskAcceptedAt');
+    expect(status).not.toHaveProperty('plaintextKeys');
+    // Les anciennes méthodes d'acceptation et de révocation n'existent plus dans l'API.
+    await expect(app.call('vault.acceptRisk' as never, {} as never)).rejects.toMatchObject({ code: expect.any(String) });
+    await expect(app.call('vault.revokeRisk' as never, { plaintext: 'delete' } as never)).rejects.toMatchObject({ code: expect.any(String) });
+    expect((await app.call('vault.status')).status).toBe('none');
   });
 
   it('coffre applicatif : création, verrouillage/déverrouillage, déclaration sur un autre poste', async () => {
@@ -202,7 +176,7 @@ describe('sauvegarde automatique avant migration : l’état du coffre tranche (
     return dir;
   };
 
-  it('aucun coffre et pas d’acceptation : l’ouverture échoue explicitement (vaultRequired), rien n’est modifié', async () => {
+  it('aucun coffre : l’ouverture échoue explicitement (vaultRequired), rien n’est modifié', async () => {
     const r = root();
     const dir = await prepare(r);
     const { app } = makeApp(r, 'p1', { osStore: refusedSecrets(), modules: [...BACKEND_MODULES, demo] });
@@ -215,19 +189,40 @@ describe('sauvegarde automatique avant migration : l’état du coffre tranche (
     // Pas d'écriture en clair silencieuse : aucune sauvegarde produite.
   });
 
-  it('repli en clair seulement sous acceptation tracée : archive en clair, journal de l’espace noté', async () => {
+  it('état du coffre non branché et coffre indisponible : échec explicite, jamais d’archive en clair (D-325)', async () => {
     const r = root();
     const dir = await prepare(r);
+    const app = new BackendApp({
+      settingsDir: join(r, 'reglages-sans-gestionnaire'),
+      appName: 'Project OS',
+      appVersion: '0.0.0-test',
+      platform: process.platform,
+      desktop: false,
+      defaultWorkspacesDir: join(r, 'espaces'),
+      defaultUserName: 'Testeur',
+      modules: [...BACKEND_MODULES, demo],
+      secrets: new MemorySecretStore(false),
+    });
+    apps.push(app);
+    await expect(app.call('workspace.open', { directory: dir })).rejects.toMatchObject({
+      code: 'VALIDATION',
+      details: expect.objectContaining({ vaultRequired: true }),
+    });
+    expect(existsSync(join(dir, 'files', 'backup'))).toBe(false);
+  });
+
+  it('ancienne acceptation « sans coffre » dans vault.json : ignorée, l’ouverture échoue (vaultRequired), aucune sauvegarde en clair', async () => {
+    const r = root();
+    const dir = await prepare(r);
+    const settingsDir = join(r, 'reglages-p1');
+    mkdirSync(settingsDir, { recursive: true });
+    writeFileSync(join(settingsDir, 'vault.json'), JSON.stringify({ version: 1, vault: null, risk: { acceptedAt: '2026-10-01T08:00:00.000Z' } }));
     const { app } = makeApp(r, 'p1', { osStore: refusedSecrets(), modules: [...BACKEND_MODULES, demo] });
-    await app.call('vault.acceptRisk');
-    const info = await app.call('workspace.open', { directory: dir });
-    expect(info.modules).toContain('demo');
-    const autos = await app.call('backup.listAutomatic');
-    expect(autos).toHaveLength(1);
-    expect(autos[0]!.encrypted).toBe(false);
-    const seen = await actions(app);
-    expect(seen).toContain('security.vault.cleartext_backup');
-    expect(seen).toContain('security.vault.risk_accepted');
+    await expect(app.call('workspace.open', { directory: dir })).rejects.toMatchObject({
+      code: 'VALIDATION',
+      details: expect.objectContaining({ vaultRequired: true }),
+    });
+    expect(existsSync(join(dir, 'files', 'backup'))).toBe(false);
   });
 
   it('coffre applicatif verrouillé : erreur dédiée vaultLocked (déverrouillage paresseux), jamais le repli', async () => {

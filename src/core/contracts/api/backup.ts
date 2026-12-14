@@ -469,7 +469,7 @@ export interface ScheduleView {
   /** Un mot de passe est gardé au coffre pour cet espace (jamais sa valeur) ; `null` : coffre verrouillé, on ne sait pas. */
   passwordSet: boolean | null;
   /** État du coffre du poste vu par la programmation. */
-  vault: 'usable' | 'locked' | 'risk-accepted' | 'none';
+  vault: 'usable' | 'locked' | 'none';
   /** Prochaine échéance de rythme (ISO) ; `null` sans réglage. */
   nextSlotAt: string | null;
   /** Une sauvegarde est due au prochain passage du minuteur (échéance manquée, nouvelle tentative). */

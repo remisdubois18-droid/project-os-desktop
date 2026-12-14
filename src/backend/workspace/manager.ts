@@ -60,7 +60,7 @@ export interface ManagerOptions {
    * dédiée quand le coffre applicatif est verrouillé. Absent : le module tranche par la seule
    * disponibilité du coffre (comportement CH-85).
    */
-  vaultInfo?: () => { usable: boolean; locked: boolean; riskAccepted: boolean };
+  vaultInfo?: () => { usable: boolean; locked: boolean };
   /** Dossier des documents réglé sur ce poste pour l'espace d'identifiant donné (P4B) ; `null` : documents dans l'espace. */
   documentsFolderOf?: (workspaceId: string) => string | null;
   /** Écrit le dossier des documents de ce poste pour l'espace (P4D) ; appelé seulement après une ouverture réussie. */
