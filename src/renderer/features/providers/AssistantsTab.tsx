@@ -217,6 +217,8 @@ export function AssistantsTab({ ctx }: { ctx: ProjectContext }) {
           projectId={projectId}
           typeKeys={ctx.method.definition.objectTypes.map((t) => t.key)}
           items={ctx.items}
+          project={ctx.project}
+          method={ctx.method}
           onOpenItem={(id) => ctx.openItem(id)}
           connections={projectConnections}
         />
