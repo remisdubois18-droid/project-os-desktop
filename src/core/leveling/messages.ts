@@ -19,7 +19,7 @@ export const levelBounded = (max: number): string =>
 
 export const LEVEL_NO_CALENDAR = 'Jours de travail de l’équipe non lus : aucun lissage ne peut être proposé.';
 export const LEVEL_NOT_CONFIGURED = 'La méthode de ce projet ne configure pas la charge : aucun lissage.';
-export const LEVEL_NO_OVERLOAD = 'Aucune surcharge par rapport aux capacités du projet : rien à lisser.';
+export const LEVEL_NO_OVERLOAD = 'Aucune surcharge par rapport à la capacité des personnes : rien à lisser.';
 
 /** Ligne d'une proposition d'élément déjà commencé (réponse 7 du propriétaire, D-274). */
 export const LEVEL_STARTED_NOTE = 'Déjà commencée : repoussée dans sa marge libre, sans toucher aux suivantes ni à la fin du projet.';

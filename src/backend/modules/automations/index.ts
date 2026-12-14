@@ -5,7 +5,8 @@
 import type { AutomationApi } from '../../../core/contracts/api';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
 import { automationsMigrations } from './migrations';
-import { AutomationService } from './service';
+import { AutomationService, ButtonPersonNames } from './service';
+import { PERSON_NAME_HOLDERS_SERVICE, PersonNameHolders } from '../../../core/people/fields';
 
 function createAutomationHandlers(ctx: ModuleContext): Handlers<keyof AutomationApi & string> {
   const c = () => ctx.requireSession().service('automations', (s) => new AutomationService(s));
@@ -27,6 +28,10 @@ function createAutomationHandlers(ctx: ModuleContext): Handlers<keyof Automation
 
 export const automationsModule: BackendModule = {
   id: 'automations',
+  /** D-328 : la personne d'une étape « responsable » d'un bouton suit sa fiche (renommage, fusion, retrait). */
+  onSessionOpen(session) {
+    session.service(PERSON_NAME_HOLDERS_SERVICE, () => new PersonNameHolders()).add('automations.buttons', new ButtonPersonNames(session));
+  },
   migrations: automationsMigrations,
   createHandlers: createAutomationHandlers,
   /**

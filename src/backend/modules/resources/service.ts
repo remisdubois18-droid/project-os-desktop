@@ -9,7 +9,11 @@
  *
  * **Écritures** : une transaction ; un événement **propre au poste** (genres `resource_rate` et `resource_assignment`, déclarés
  * `stationEventKinds`) — celui d'un taux dit qui l'a changé et pour qui, **jamais le montant** ; celui d'une affectation dit les
- * parts, jamais un taux ni un coût. Les éléments, la liste des personnes, les capacités et les jours de travail ne sont jamais écrits.
+ * parts, jamais un taux ni un coût. Les éléments, la liste des personnes et les jours de travail ne sont jamais écrits.
+ *
+ * **Capacité** (D-328, audit US-012) : une seule par personne, par unité de charge et par période (`resources_capacities`), lue par
+ * l'onglet « Charge » des projets et par la charge du portefeuille (clé `RESOURCE_CAPACITIES_SERVICE`). Événement propre au poste
+ * (genre `resource_capacity`) : qui, pour qui, la valeur avant et après.
  *
  * **Fusion et retrait d'une personne** (la liste est d'un autre module, sans crochet) : chaque écriture commence par `reconcile`,
  * qui fait suivre à la personne gardée les affectations et le taux d'une personne absorbée (deux taux : les deux lignes restent,
@@ -20,8 +24,8 @@
 import { createHash } from 'node:crypto';
 import { PosError } from '../../../core/contracts/errors';
 import type { Item, Project } from '../../../core/contracts/entities';
-import type { FinanceConfigState } from '../../../core/contracts/api/finance';
-import type { AssignmentPart, PersonAssignment, PersonLoad, PersonProject, PersonRate, ProjectResources, ResourceCard, ResourceItem } from '../../../core/contracts/api/resources';
+import type { FinanceConfigState, WorkloadPeriodKind } from '../../../core/contracts/api/finance';
+import type { AssignmentPart, PersonAssignment, PersonCapacity, PersonLoad, PersonProject, PersonRate, ProjectResources, ResourceCard, ResourceItem } from '../../../core/contracts/api/resources';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { newId } from '../../../core/domain/ids';
 import { projectWriteRefusal } from '../../../core/domain/project-trash';
@@ -29,7 +33,7 @@ import { findType, stateCategory } from '../../../core/domain/method-model';
 import { normalizeName } from '../../../core/domain/workcal-resolve';
 import { formatAmount, resolveFinanceConfig, roundAmount } from '../../../core/finance';
 import { NO_PEOPLE_SOURCE, PEOPLE_DIRECTORY_SERVICE, type PeopleDirectory, type PeopleDirectorySource } from '../../../core/people';
-import { NO_ASSIGNMENTS, personIdResolver, REMOVED_PERSON_LABEL, resolveParts, restOf, validateParts, type KnownPerson, type StoredPart, type StoredRate, type StoredRatesView, type WorkloadAssignments, type WorkloadPart } from '../../../core/resources';
+import { NO_ASSIGNMENTS, personIdResolver, type StoredPersonCapacity, REMOVED_PERSON_LABEL, resolveParts, restOf, validateParts, type KnownPerson, type StoredPart, type StoredRate, type StoredRatesView, type WorkloadAssignments, type WorkloadPart } from '../../../core/resources';
 import { budgetCurrencyOf, computeResourceCost, rateContextOf, type CostParts } from '../../../core/resources/cost';
 import type { ServiceOperationKind } from '../../workspace/call-context';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -40,6 +44,14 @@ interface RateRow {
   amount: number;
   currency: string;
   unit: string;
+  updated_at: string;
+  updated_by: string;
+}
+interface CapacityRow {
+  person_id: string;
+  unit: string;
+  period: WorkloadPeriodKind;
+  capacity: number;
   updated_at: string;
   updated_by: string;
 }
@@ -197,6 +209,43 @@ export class ResourcesService {
     }
   }
 
+  /**
+   * D-328 — capacités d'aujourd'hui, une par personne de la liste, unité et période : celle enregistrée sous la personne, sinon celle d'une
+   * personne qu'elle a absorbée (la première par identifiant, comme `reconcile` la ferait suivre). Personne retirée : aucune. Triées par nom.
+   */
+  storedCapacities(): StoredPersonCapacity[] {
+    const dir = this.directory();
+    const resolve = this.resolver(dir);
+    const names = new Map(dir.people.map((p) => [p.id, normalizeName(p.name)]));
+    const chosen = new Map<string, StoredPersonCapacity & { own: boolean }>();
+    for (const r of this.s.db.all<CapacityRow>('SELECT * FROM resources_capacities ORDER BY person_id, unit, period')) {
+      const id = resolve(r.person_id);
+      const name = id === null ? undefined : names.get(id);
+      if (id === null || name === undefined) continue;
+      const key = `${id}\u0000${r.unit}\u0000${r.period}`;
+      const own = id === r.person_id;
+      const before = chosen.get(key);
+      if (before && (before.own || !own)) continue;
+      chosen.set(key, { personId: id, name, unit: r.unit, period: r.period, capacity: r.capacity, updatedAt: r.updated_at, updatedBy: r.updated_by, own });
+    }
+    return [...chosen.values()]
+      .map(({ own: _own, ...c }) => c)
+      .sort((a, b) => byFrenchName(a, b) || a.unit.localeCompare(b.unit, 'fr') || a.period.localeCompare(b.period));
+  }
+
+  /** Lecteur des capacités pour la charge (clé `RESOURCE_CAPACITIES_SERVICE`) : jamais d'erreur, illisibles = aucune. */
+  workloadCapacities(): StoredPersonCapacity[] {
+    try {
+      return this.storedCapacities();
+    } catch {
+      return [];
+    }
+  }
+
+  capacities(): PersonCapacity[] {
+    return this.storedCapacities().map((c) => ({ ...c }));
+  }
+
   /* ------------------------------------------------------------------------------------------ Lectures de l'API */
 
   private static resourceItem(def: MethodDefinition, state: FinanceConfigState, it: Item, parts: readonly { personId: string | null; percent: number }[], names: ReadonlyMap<string, string>): ResourceItem {
@@ -301,6 +350,7 @@ export class ResourcesService {
       person: { id: entry.id, name, aliases: listed ? entry.aliases.map(normalizeName) : [], accountId: listed ? entry.accountId : null },
       rateAccess,
       rate: rateAccess ? ResourcesService.toPersonRate(personId, byPerson.get(personId) ?? []) : null,
+      capacities: this.capacities().filter((c) => c.personId === personId),
       projects: projects.sort(byFrenchName),
     };
   }
@@ -315,7 +365,9 @@ export class ResourcesService {
    *     réouverture, la prochaine écriture du module la réécrit (les temps, eux, restent sans nom : D4 point 3) ;
    *   - taux d'une personne absorbée : il passe à la personne gardée si elle n'en a pas ; sinon les deux lignes restent
    *     (aucun n'est appliqué tant qu'un seul n'est pas choisi — jamais d'addition ni de choix silencieux) ;
-   *   - taux d'une personne retirée de la liste : **gardé tel quel** (ni rendu ni appliqué ; jamais effacé ici — question 5) ;
+   *   - capacité d'une personne absorbée : elle passe à la personne gardée si celle-ci n'en a pas dans la même unité et la même période ;
+ *     sinon elle reste enregistrée sous l'identifiant absorbé et n'est jamais lue (celle de la personne gardée vaut) ;
+ *   - taux d'une personne retirée de la liste : **gardé tel quel** (ni rendu ni appliqué ; jamais effacé ici — question 5) ;
    *   - affectation d'une personne retirée : gardée, dite « personne retirée de la liste » à l'écran.
    */
   private reconcile(dir: PeopleDirectory): void {
@@ -343,17 +395,26 @@ export class ResourcesService {
       if (kept !== null) sources.set(kept, [...(sources.get(kept) ?? []), r.person_id]);
     }
     for (const [kept, ids] of sources) if (ids.length === 1 && ids[0] !== kept) db.run('UPDATE resources_rates SET person_id = ? WHERE person_id = ?', kept, ids[0]!);
+    for (const c of db.all<CapacityRow>('SELECT * FROM resources_capacities')) {
+      if (listed.has(c.person_id)) continue;
+      const kept = resolve(c.person_id);
+      if (kept === null) continue;
+      const own = db.get<{ n: number }>('SELECT 1 AS n FROM resources_capacities WHERE person_id = ? AND unit = ? AND period = ?', kept, c.unit, c.period);
+      if (!own) db.run('UPDATE resources_capacities SET person_id = ? WHERE person_id = ? AND unit = ? AND period = ?', kept, c.person_id, c.unit, c.period);
+    }
     this.syncKnown(dir, resolve);
   }
 
   /**
-   * Empreintes à jour : une ligne par personne qui a un taux ou une affectation et que la liste connaît encore (elle-même, ou la
+   * Empreintes à jour : une ligne par personne qui a un taux, une affectation ou une capacité et que la liste connaît encore (elle-même, ou la
    * personne qui l'a absorbée) ; l'empreinte d'une personne de la liste est celle de son nom d'aujourd'hui. Les autres sont retirées.
    */
   private syncKnown(dir: PeopleDirectory, resolve: (id: string) => string | null): void {
     const db = this.s.db;
     const names = new Map(dir.people.map((p) => [p.id, p.name]));
-    const used = new Set(db.all<{ person_id: string }>('SELECT person_id FROM resources_rates UNION SELECT person_id FROM resources_assignments').map((r) => r.person_id));
+    const used = new Set(
+      db.all<{ person_id: string }>('SELECT person_id FROM resources_rates UNION SELECT person_id FROM resources_assignments UNION SELECT person_id FROM resources_capacities').map((r) => r.person_id),
+    );
     for (const k of db.all<{ person_id: string }>('SELECT person_id FROM resources_known_people')) {
       if (!used.has(k.person_id) || resolve(k.person_id) === null) db.run('DELETE FROM resources_known_people WHERE person_id = ?', k.person_id);
     }
@@ -389,6 +450,54 @@ export class ResourcesService {
       // Aucun champ `changes`, aucun montant : l'événement dit qui et pour qui, rien d'autre.
       this.s.record({ projectId: null, entityKind: 'resource_rate', entityId: personId, action: 'resources.rate_set', changes: [], data: { summary, person: name } });
       return ResourcesService.toPersonRate(personId, this.ratesByPerson(this.resolver(dir)).get(personId) ?? []);
+    });
+  }
+
+  /**
+   * D-328 — capacité d'une personne de la liste dans une unité et par période ; `null` la retire. La même vaut pour tous les projets et pour
+   * le portefeuille. Même valeur que l'existante : rien n'est écrit ni inscrit au journal. Journal (propre au poste) : qui, pour qui, avant, après.
+   */
+  setCapacity(personId: string, rawUnit: string, period: WorkloadPeriodKind, capacity: number | null): PersonCapacity[] {
+    return this.s.tx(() => {
+      const dir = this.directory();
+      const person = dir.people.find((p) => p.id === personId);
+      if (!person) throw new PosError('NOT_FOUND', UNKNOWN_PERSON, { id: personId });
+      this.reconcile(dir);
+      const unit = rawUnit.trim();
+      const before = this.storedCapacities().find((c) => c.personId === personId && c.unit === unit && c.period === period);
+      if ((capacity === null && !before) || (capacity !== null && before?.capacity === capacity)) return this.capacities();
+      // Toute ligne qui se lit sous cette personne (la sienne, ou celle d'une personne absorbée) est remplacée : une seule capacité.
+      const resolve = this.resolver(dir);
+      for (const r of this.s.db.all<{ person_id: string }>('SELECT person_id FROM resources_capacities WHERE unit = ? AND period = ?', unit, period)) {
+        if (resolve(r.person_id) === personId) this.s.db.run('DELETE FROM resources_capacities WHERE person_id = ? AND unit = ? AND period = ?', r.person_id, unit, period);
+      }
+      if (capacity !== null) {
+        this.s.db.run(
+          'INSERT INTO resources_capacities (person_id, unit, period, capacity, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?)',
+          personId,
+          unit,
+          period,
+          capacity,
+          this.s.now(),
+          this.s.actor.name,
+        );
+      }
+      this.syncKnown(dir, this.resolver(dir));
+      const name = normalizeName(person.name);
+      const per = `${unit} par ${period === 'week' ? 'semaine' : 'mois'}`;
+      const summary =
+        capacity === null
+          ? `Capacité de ${name} retirée (${per})`
+          : `Capacité de ${name} : ${formatAmount(capacity)} ${per}${before ? ` (au lieu de ${formatAmount(before.capacity)})` : ''}`;
+      this.s.record({
+        projectId: null,
+        entityKind: 'resource_capacity',
+        entityId: personId,
+        action: 'resources.capacity_set',
+        changes: [{ field: 'capacity', before: before?.capacity ?? null, after: capacity }],
+        data: { summary, person: name, unit, period },
+      });
+      return this.capacities();
     });
   }
 

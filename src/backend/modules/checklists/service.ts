@@ -30,6 +30,8 @@ import { newId } from '../../../core/domain/ids';
 import { isBlankText } from '../../../core/domain/text';
 import { findType } from '../../../core/domain/method-model';
 import type { WorkspaceSession } from '../../workspace/session';
+import { NO_PEOPLE_REGISTRY, PEOPLE_REGISTRY_SERVICE, settlePersonName, type PeopleRegistry, type PersonNameHolder } from '../../../core/people/fields';
+import { sameName } from '../../../core/domain/workcal-resolve';
 
 /**
  * Position d'une case ou d'une liste ajoutée : une constante, jamais calculée sur l'état du poste. Deux ajouts simultanés sur
@@ -406,8 +408,15 @@ export class ChecklistService {
     return this.s.tx(() => {
       const row = this.row(id);
       const a = this.writable(row.item_id);
-      const who = normalizeAssignee(rawAssignee, { replayed: this.s.callInfo().replayed, kept: row.assignee ?? null });
-      if (!who.ok) throw new PosError('VALIDATION', who.message, [{ path: 'assignee', message: who.message }]);
+      const checked = normalizeAssignee(rawAssignee, { replayed: this.s.callInfo().replayed, kept: row.assignee ?? null });
+      if (!checked.ok) throw new PosError('VALIDATION', checked.message, [{ path: 'assignee', message: checked.message }]);
+      // D-328 : le responsable d'une case est une fiche de la liste des personnes (comme un champ « personne », D-319) ; une valeur inchangée ne bloque rien.
+      let who = checked;
+      if (checked.value !== null && checked.value !== (row.assignee ?? null)) {
+        const settled = settlePersonName(this.s.service<PeopleRegistry>(PEOPLE_REGISTRY_SERVICE, () => NO_PEOPLE_REGISTRY), checked.value, 'Responsable de la case', { lenient: this.s.callInfo().replayed });
+        if (!settled.ok) throw new PosError('VALIDATION', settled.message, [{ path: 'assignee', message: settled.message }]);
+        who = { ok: true, value: settled.name };
+      }
       const due = normalizeDueOn(rawDue);
       if (!due.ok) throw new PosError('VALIDATION', due.message, [{ path: 'dueOn', message: due.message }]);
       const assigneeChanged = who.value !== (row.assignee ?? null);
@@ -452,5 +461,51 @@ export class ChecklistService {
       this.record(a, 'converted', `Carte créée depuis une case de ${a.item.ref}`, id, { 'Case': row.text });
       return this.build(row.item_id);
     });
+  }
+}
+
+/**
+ * D-328 : responsables des cases de liste de contrôle — comptés avant le retrait d'une fiche, réécrits au renommage et à la fusion (un
+ * événement par carte touchée ; une copie rendue, en lecture seule, garde le nom de l'époque).
+ */
+export class ChecklistAssigneeNames implements PersonNameHolder {
+  readonly what = ['case de liste de contrôle', 'cases de liste de contrôle'] as const;
+  constructor(private readonly s: WorkspaceSession) {}
+
+  private rows(name: string): { id: string; item_id: string; project_id: string; assignee: string }[] {
+    return this.s.db
+      .all<{ id: string; item_id: string; project_id: string; assignee: string }>('SELECT id, item_id, project_id, assignee FROM checklist_items WHERE assignee IS NOT NULL ORDER BY item_id, position')
+      .filter((r) => sameName(r.assignee, name));
+  }
+
+  usage(name: string): number {
+    return this.rows(name).length;
+  }
+
+  replace(from: string, to: string, correlationId: string): number {
+    let n = 0;
+    const byItem = new Map<string, { project: string; ids: string[] }>();
+    for (const r of this.rows(from)) {
+      if (r.assignee === to || this.s.handedBack(r.project_id)) continue;
+      const entry = byItem.get(r.item_id) ?? { project: r.project_id, ids: [] };
+      entry.ids.push(r.id);
+      byItem.set(r.item_id, entry);
+    }
+    const at = this.s.now();
+    for (const [itemId, { project, ids }] of byItem) {
+      this.s.projects.assertLentConfirmed({ id: project });
+      for (const id of ids) this.s.db.run('UPDATE checklist_items SET assignee = ?, updated_at = ?, updated_by = ? WHERE id = ?', to, at, this.s.actor.name, id);
+      const ref = this.s.db.get<{ ref: string; title: string }>('SELECT ref, title FROM items WHERE id = ?', itemId);
+      this.s.record({
+        projectId: project,
+        entityKind: 'checklist',
+        entityId: itemId,
+        action: 'checklist.detailsSet',
+        data: { ref: ref?.ref ?? '', title: ref?.title ?? '', summary: `Responsable de case : « ${from} » renommée « ${to} »`, 'Responsable avant': from, 'Responsable après': to },
+        correlationId,
+      });
+      n += ids.length;
+    }
+    return n;
   }
 }
