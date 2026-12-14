@@ -157,7 +157,10 @@ async function fetchModelGithub(dir) {
   const tmp = mkdtempSync(join(ENGINE, 'dl', 'extraction-'));
   try {
     const members = MODEL_FILES.map((f) => `${MODEL_ARCHIVE.folder}/${f.name}`);
-    const r = spawnSync('tar', ['-xjf', archive, '-C', tmp, ...members], { stdio: 'inherit' });
+    // Windows : bsdtar du système d'abord (le GNU tar de Git ou MSYS lit « C:\… » comme un hôte distant).
+    const systemTar = process.platform === 'win32' && process.env.SystemRoot ? join(process.env.SystemRoot, 'System32', 'tar.exe') : null;
+    const tar = systemTar && existsSync(systemTar) ? systemTar : 'tar';
+    const r = spawnSync(tar, ['-xjf', archive, '-C', tmp, ...members], { stdio: 'inherit' });
     if (r.status !== 0) throw new Error(`extraction impossible avec « tar » (code ${r.status ?? r.error?.message}) — réessayez avec --source=hf`);
     mkdirSync(dir, { recursive: true });
     for (const f of MODEL_FILES) {

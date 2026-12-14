@@ -73,7 +73,7 @@ export function engineDir(): string {
     return join(res, 'engine');
   }
   if (process.env.POS_STT_ENGINE_DIR) return process.env.POS_STT_ENGINE_DIR;
-  if (res && existsSync(join(res, 'engine', 'models'))) return join(res, 'engine');
+  if (res && existsSync(join(res, 'engine', 'vad'))) return join(res, 'engine');
   return join(process.cwd(), 'build', 'engine');
 }
 
@@ -239,6 +239,11 @@ function spawnWorker(job: Record<string, unknown>, timeoutMs: number, hooks: Loc
       } else reject(new LocalSttError('crashed', scrubPaths(`Le moteur de transcription s’est arrêté sans résultat (code ${code}). ${stderr.join('').slice(-400)}`.trim())));
     }
   });
+}
+
+/** Transcription locale en cours sur ce poste (le modèle ne se remplace pas pendant ce temps, D-334). */
+export function localTranscriptionBusy(): boolean {
+  return running !== null;
 }
 
 async function exclusive<T>(fn: () => Promise<T>): Promise<T> {
