@@ -21,6 +21,7 @@ export function PersonInput({
   value,
   onChange,
   choices,
+  noAdd = false,
   'aria-describedby': describedBy,
   ...rest
 }: InputProps & {
@@ -29,6 +30,8 @@ export function PersonInput({
   onChange: (value: string) => void;
   /** Personnes proposées ; `null` : aucune liste. */
   choices: readonly PersonChoice[] | null;
+  /** Sans « Ajouter une personne… » : choix parmi les personnes proposées seulement (simulation, rien n'est inscrit). */
+  noAdd?: boolean;
 }) {
   const [adding, setAdding] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -111,7 +114,7 @@ export function PersonInput({
             {c.name}
           </option>
         ))}
-        <option value={ADD}>{PERSON_ADD_LABEL}</option>
+        {!noAdd && <option value={ADD}>{PERSON_ADD_LABEL}</option>}
       </select>
       {adding !== null && (
         <span className="person-add" data-person-add="">

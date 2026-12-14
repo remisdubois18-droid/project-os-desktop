@@ -119,6 +119,10 @@ export class PeopleService {
       const check = validatePersonName(rawName, directoryOf(state), id);
       if (!check.ok) throw new PosError('VALIDATION', check.message);
       if (check.name === person.name) return state;
+      const own0 = person.aliases.some((a) => sameName(a.name, check.name));
+      if (!own0 && person.aliases.length >= PERSON_ALIASES_MAX) {
+        throw new PosError('VALIDATION', `« ${person.name} » a déjà ${PERSON_ALIASES_MAX} autres écritures : l’ancien nom ne pourrait pas être gardé. Défaites d’abord une fusion de cette personne.`);
+      }
       // D-319 : la marque « moi » calculée par le nom du profil suit la fiche (enregistrée avant que le nom ne change).
       if (person.me) this.storeMe(id);
       const own = person.aliases.find((a) => sameName(a.name, check.name));
@@ -128,7 +132,7 @@ export class PeopleService {
         // D-319 : l'ancien nom reste une autre écriture de la fiche (le renommage, geste de la personne, en est la confirmation) : ce qui
         // est encore noté sous ce nom ailleurs que dans les champs « personne » (capacités, jours de travail) reste compté avec elle.
         // « Défaire la fusion » le libère.
-        if (person.aliases.length < PERSON_ALIASES_MAX) this.addAlias(id, person.name);
+        this.addAlias(id, person.name);
       }
       // D-319 : le nom enregistré suit la fiche dans tous les champs « personne ».
       this.names().replace(person.name, check.name, newId());
@@ -176,11 +180,10 @@ export class PeopleService {
       const absorbedMe = plan.removePersonId !== null && state.people.some((p) => p.id === plan.removePersonId && p.me);
       if (plan.removePersonId !== null) this.s.db.run('DELETE FROM people WHERE id = ?', plan.removePersonId);
       this.addAlias(keepId!, plan.alias);
-      // D-319 : la fiche absorbée disparaît ; ses champs « personne » prennent le nom de la fiche gardée, et la marque « moi » la suit.
-      if (plan.removePersonId !== null) {
-        this.names().replace(plan.alias, plan.keep.name, newId());
-        if (absorbedMe) this.storeMe(keepId!);
-      }
+      // D-319 : l'écriture absorbée (fiche ou nom hors liste) est remplacée par le nom de la fiche gardée dans tous les champs
+      // « personne » ; la marque « moi » d'une fiche absorbée la suit.
+      this.names().replace(plan.alias, plan.keep.name, newId());
+      if (absorbedMe) this.storeMe(keepId!);
       // BAO-4, demande D4 (D-274) : les temps passés de la personne absorbée suivent la personne gardée, par le port du module des temps
       // (clé de service, sans import du module), dans cette transaction : s'il échoue, toute la fusion est annulée. Le nombre qu'il rend
       // n'est ni rendu ni écrit (la réponse ne dit rien des temps).

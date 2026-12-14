@@ -86,7 +86,7 @@ test('cas 3 — document d’un autre projet : deux listes, états, prérempliss
 
   // Préremplissage visible, étiqueté ; le résumé (section repliée) ouvre sa section et est compté.
   const auteur = dialog.locator('[data-generation-field="auteur"]');
-  await expect(auteur.locator('input')).toHaveValue('Alice');
+  await expect(auteur.locator('select[data-person-picker]')).toHaveValue('Alice');
   await expect(auteur).toContainText('Repris d’un document d’un autre projet');
   await expect(dialog.locator('details[data-section="others"]')).toHaveAttribute('open', '');
   await expect(dialog.locator('[data-generation-field="resume"]').locator('input')).toHaveValue('Résumé de l’an dernier');
@@ -98,9 +98,9 @@ test('cas 3 — document d’un autre projet : deux listes, états, prérempliss
 
   // Décocher une ligne la laisse à sa valeur de départ (clic puis attente de l'état, jamais `uncheck()`).
   await panel.locator('[data-reuse-line="auteur"]').getByRole('checkbox').click();
-  await expect(auteur.locator('input')).toHaveValue('');
+  await expect(auteur.locator('select[data-person-picker]')).toHaveValue('');
   await panel.locator('[data-reuse-line="auteur"]').getByRole('checkbox').click();
-  await expect(auteur.locator('input')).toHaveValue('Alice');
+  await expect(auteur.locator('select[data-person-picker]')).toHaveValue('Alice');
 
   // Changement de projet au clavier : le document choisi et les cases sont remis à zéro, le focus reste sur la liste du projet.
   await projectSel.focus();
@@ -108,7 +108,7 @@ test('cas 3 — document d’un autre projet : deux listes, états, prérempliss
   await expect(projectSel).not.toHaveValue(old.id);
   await expect(docSel).toHaveValue('');
   await expect(panel.locator('[data-reuse-summary]')).toHaveCount(0);
-  await expect(auteur.locator('input')).toHaveValue('');
+  await expect(auteur.locator('select[data-person-picker]')).toHaveValue('');
   await expect(projectSel).toBeFocused();
 
   // Passer à un autre mode (clavier) démonte les listes : le focus reste sur le sélecteur de mode, visible.
@@ -135,7 +135,7 @@ test('cas 3 — document d’un autre projet : deux listes, états, prérempliss
   await d2.getByLabel('Reprendre depuis', { exact: true }).selectOption({ label: 'Un document d’un autre projet de la même méthode' });
   await d2.getByLabel('Projet d’origine', { exact: true }).selectOption({ label: 'Plan 2025' });
   await d2.getByLabel('Document d’origine', { exact: true }).selectOption({ label: 'N-1 — Plan de projet 2025' });
-  await expect(d2.locator('[data-generation-field="auteur"]').locator('input')).toHaveValue('Alice');
+  await expect(d2.locator('[data-generation-field="auteur"]').locator('select[data-person-picker]')).toHaveValue('Alice');
   await d2.getByRole('button', { name: 'Générer' }).click();
   await expect(d2).toBeHidden();
   const list = await api<{ item: { id: string; ref: string } }[]>(page, 'documents.list', { projectId: current.id });
