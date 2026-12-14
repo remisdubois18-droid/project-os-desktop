@@ -90,6 +90,8 @@ export interface GanttModel {
    * terminé ni un annulé), leur période (`planningSpan`) et s'ils sont des jalons.
    */
   planTasks: { id: string; start: string | null; end: string | null; milestone: boolean; category: StateCategory | null }[];
+  /** Éléments qui ont des sous-éléments dans le Planning (tâches récapitulatives : jamais déplacées par le recalcul, D-323). */
+  summaryIds: ReadonlySet<string>;
 }
 
 export interface GanttModelInput {
@@ -215,7 +217,8 @@ export function buildGanttModel(a: GanttModelInput): GanttModel {
     const span = planningSpan(a.def, item);
     cpmTasks.push({ id: item.id, start: span?.start ?? null, end: span?.end ?? null, milestone: isMilestoneType(a.def, item.typeKey), assignee: assigneeOf(a.def, item) });
   }
-  return { rows, unplanned, links, external, cpmTasks, cpmLinks, cancelled, planTasks };
+  const summaryIds = new Set([...tree.byId.values()].filter((n) => n.children.length > 0).map((n) => n.item.id));
+  return { rows, unplanned, links, external, cpmTasks, cpmLinks, cancelled, planTasks, summaryIds };
 }
 
 /* -------------------------------------------------------------------------------------------------- Plans d'écriture des dates */
