@@ -85,4 +85,15 @@ export const surveysMigrations: Migration[] = [
       `);
     },
   },
+  {
+    // Audit du 2026-12-11, DATA-03 (D-326) : un sondage retiré passe par la corbeille commune, restaurable avec ses réponses.
+    id: 'surveys.0003_trash',
+    description: 'Sondages retirés gardés en corbeille avec leurs réponses (date et auteur du retrait), restaurables',
+    up(db) {
+      db.exec(`
+        ALTER TABLE survey_defs ADD COLUMN deleted_at TEXT;
+        ALTER TABLE survey_defs ADD COLUMN deleted_by TEXT;
+      `);
+    },
+  },
 ];
