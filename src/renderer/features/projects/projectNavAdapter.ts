@@ -18,6 +18,7 @@
  * zéro, et l'écran le dit.
  */
 import { useState } from 'react';
+import { isDecisionListView } from '../../../core/decisions';
 import type { Item } from '../../../core/contracts/entities';
 import type { MethodDefinition, ViewDef } from '../../../core/contracts/method';
 import { findType } from '../../../core/domain/method-model';
@@ -126,7 +127,10 @@ export function projectNavGroups(input: ProjectNavInput): NavGroup[] {
 
   // Copie partielle : les vues kanban sont toujours vides (les éléments d'une copie ne portent pas d'état) —
   // retirées comme aujourd'hui ; les autres vues restent rangées selon leurs types.
-  const views = copy ? def.views.filter((v) => v.kind !== 'kanban') : def.views;
+  // Registre unique des décisions (D-317) : quand son onglet est là, la vue de liste « Décisions » de la méthode (éléments de trait
+  // `decision` seuls) fait double emploi et n'est plus proposée ; le registre crée et ouvre aussi ces éléments.
+  const register = input.moduleTabs.some((t) => t.key === 'decisions');
+  const views = (copy ? def.views.filter((v) => v.kind !== 'kanban') : def.views).filter((v) => !(register && isDecisionListView(def, v)));
   const viewsByFamily = new Map<ProjectNavFamily, ViewDef[]>();
   for (const v of views) {
     const f = viewNavFamily(def, v);
