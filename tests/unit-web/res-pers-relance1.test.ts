@@ -29,9 +29,9 @@ describe('I1 : la liste n’est lue qu’avec le droit', () => {
 });
 
 describe('B2 : renommer', () => {
-  it('renommer dit que l’ancien nom n’est plus compté avec la personne', () => {
+  it('renommer dit que le nouveau nom suit la fiche dans les champs « personne » (D-319)', () => {
     const m = messages as unknown as { RENAME_NOTE?: string };
-    expect(m.RENAME_NOTE).toBe('Renommer ne fusionne rien : les éléments qui portent l’ancien nom ne sont plus comptés avec la personne, sauf fusion confirmée ensuite.');
+    expect(m.RENAME_NOTE).toBe('Le nouveau nom remplace l’ancien dans tous les champs « personne » des projets (responsable, propriétaire…) ; l’ancien nom reste une autre écriture de la personne.');
     expect(pageSource).toContain('RENAME_NOTE');
   });
 });

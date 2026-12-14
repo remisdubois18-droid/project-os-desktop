@@ -7,6 +7,8 @@ import { useId, useState } from 'react';
 import { validateButtonName, validateSpec, type ButtonScope, type ButtonSpec, type Step, type StepKind, STEP_KINDS } from '../../../../core/domain/automation-steps';
 import { BUTTON_MAX_STEPS } from '../../../../core/domain/automation-limits';
 import { Button, Modal } from '../../../components/ui';
+import { PersonInput } from '../../../components/PersonInput';
+import { usePeople } from '../../../components/people-context';
 import {
   EDITOR_ADD_STEP, EDITOR_AIM, EDITOR_AIM_COLUMN, EDITOR_AIM_DONE, EDITOR_AIM_NEW, EDITOR_CANCEL, EDITOR_COLUMN, EDITOR_HELP, EDITOR_NAME, EDITOR_NO_STEP, EDITOR_REMOVE_STEP,
   EDITOR_SAVE, EDITOR_STEPS, EDITOR_TEMPLATE, EDITOR_TITLE_EDIT, EDITOR_TITLE_NEW, STEP_COMMENT_TEXT, STEP_DAYS, STEP_DONE_OFF, STEP_DONE_ON, STEP_DUE_CLEAR, STEP_LABEL_ADD,
@@ -82,6 +84,8 @@ function toStep(d: Draft): Record<string, unknown> {
 
 export function ButtonEditorDialog({ scope, initial, columns, templates, labelNames, onSave, onClose }: ButtonEditorProps) {
   const id = useId();
+  // D-319 : la personne d'une étape « attribuer à » se choisit dans la liste des personnes (aucune saisie libre).
+  const people = usePeople();
   const visible = columns.filter((c) => !c.archived);
   const firstColumn = visible[0]?.id ?? '';
   const firstLabel = labelNames[0] ?? '';
@@ -230,7 +234,7 @@ export function ButtonEditorDialog({ scope, initial, columns, templates, labelNa
                     <option value="none">{STEP_WHO_NONE}</option>
                     <option value="person">{STEP_WHO_PERSON}</option>
                   </select>
-                  {d.who === 'person' && <input aria-label={STEP_PERSON_NAME} type="text" value={d.person} onChange={(e) => setStep(i, { person: e.target.value })} />}
+                  {d.who === 'person' && <PersonInput id={`${id}-s${i}-person`} aria-label={STEP_PERSON_NAME} value={d.person} choices={people} onChange={(v) => setStep(i, { person: v })} />}
                 </>
               )}
               {d.kind === 'comment' && (

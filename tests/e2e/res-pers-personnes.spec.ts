@@ -1,9 +1,11 @@
 /**
- * RES-PERS sur l'application assemblée (UC-18, UC-16) — la liste des personnes (fenêtre ouverte depuis la charge), le choix dans un champ « personne », la fusion proposée
+ * RES-PERS et fiches de personnes uniques (D-319) sur l'application assemblée (UC-18, UC-16) — la liste des personnes (fenêtre ouverte depuis la charge), le choix dans un champ « personne », la fusion proposée
  * et **confirmée**, la charge du projet et la charge partagée regroupées par personne, la fusion défaite. Espace individuel, dates
  * calculées à partir du jour (semaine du prochain lundi, `testWeek`, R5-D1) : l'attendu est écrit, jamais recalculé par la fonction essayée.
  *   « Jean Martin » : 3 j dans Chantier ; « J. Martin » : 4 j dans Chantier et 2 j dans Autre ; capacité de « Jean Martin » : 5 j par semaine
  *   (projet et portefeuille). Avant la fusion : aucune surcharge. Après : 7 j dans Chantier (surcharge), 9 j au portefeuille (surcharge).
+ * D-319 : chaque nom choisi dans un champ « personne » est une fiche ; la fusion réécrit les champs de la fiche absorbée ; défaire la fusion
+ * libère l'écriture sans retoucher les éléments ; renommer une fiche réécrit ses champs, la charge suit.
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
@@ -86,12 +88,13 @@ test('liste des personnes, choix dans un champ, fusion confirmée, charge du pro
   await proposals.getByRole('button', { name: 'Fusionner « J. Martin » et « Jean Martin »…' }).click();
   await expect(dialog.getByRole('heading', { name: 'Fusionner ces deux écritures ?' })).toBeVisible();
   await expect(dialog.getByRole('radio', { name: 'Jean Martin', exact: true })).toBeChecked();
-  await expect(dialog.locator('[data-people="texte-fusion"]')).toContainText('Seule l’écriture « J. Martin » est déplacée : elle deviendra une autre écriture de « Jean Martin ». « Jean Martin » sera inscrite dans la liste des personnes. Les éléments des projets ne sont pas modifiés');
-  await expect(dialog.locator('[data-people="texte-fusion"]')).toContainText('« J. Martin » redeviendra un nom à part.');
+  await expect(dialog.locator('[data-people="texte-fusion"]')).toContainText('Seule l’écriture « J. Martin » est déplacée : elle deviendra une autre écriture de « Jean Martin ». « J. Martin » quittera la liste des personnes. Les champs « personne » des projets qui citent « J. Martin » prendront le nom « Jean Martin ».');
+  await expect(dialog.locator('[data-people="texte-fusion"]')).toContainText('« J. Martin » redeviendra un nom à part');
   await shot(page, 'res-pers-02-confirmation');
   await dialog.getByRole('button', { name: 'Ne rien fusionner' }).click();
   await expect(dialog).toBeHidden();
-  expect(await api<People>(page, 'people.list')).toEqual({ people: [], distinct: [] });
+  // D-319 : les deux noms choisis dans les champs sont deux fiches ; rien n'a changé.
+  expect((await api<People>(page, 'people.list')).people.map((p) => p.name)).toEqual(['J. Martin', 'Jean Martin']);
   await expect(jm).toHaveCount(1);
 
   // 3. Fusion confirmée : une seule ressource, 7 j pour 5 j de capacité, surcharge ; la proposition disparaît, la règle est dite.
@@ -102,12 +105,11 @@ test('liste des personnes, choix dans un champ, fusion confirmée, charge du pro
   await expect(jean.locator(`td[data-period="${W.mon}"]`)).toContainText('7 j');
   await expect(jean.locator(`td[data-period="${W.mon}"]`)).toContainText('surcharge');
   await expect(page.locator('[data-finance="surcharges"]')).toContainText(`Jean Martin — Semaine du ${W.monFr} : 7 j pour une capacité du projet de 5 j`);
-  await expect(page.locator('[data-finance="explications-charge"]')).toContainText('Liste des personnes : « J. Martin » est comptée avec « Jean Martin »');
   await expect(proposals).toHaveCount(0);
   await shot(page, 'res-pers-03-charge-projet-regroupee');
-  // L'élément garde le nom saisi (aucune réécriture).
+  // D-319 : la fiche absorbée est réécrite dans l'élément (une révision de plus).
   const kept = await api<{ rev: number; fields: Record<string, unknown> }>(page, 'items.get', { id: bascule.id });
-  expect({ rev: kept.rev, responsable: kept.fields.responsable }).toEqual({ rev: bascule.rev, responsable: 'J. Martin' });
+  expect({ rev: kept.rev, responsable: kept.fields.responsable }).toEqual({ rev: bascule.rev + 1, responsable: 'Jean Martin' });
   const merged = await api<People>(page, 'people.list');
   expect(merged.people).toMatchObject([{ name: 'Jean Martin', accountId: null, aliases: [{ name: 'J. Martin', confirmedBy: 'Léa Test' }] }]);
 
@@ -131,17 +133,18 @@ test('liste des personnes, choix dans un champ, fusion confirmée, charge du pro
   await page.getByLabel('Personne à inscrire').fill('Ana Prestataire');
   await page.getByRole('button', { name: 'Inscrire dans la liste' }).click();
   await expect(people.locator('[data-people="liste"] tr[data-person="Ana Prestataire"]')).toBeVisible();
-  // Renommer ne pose aucun alias (relance 1, B2) : la note le dit, l'ancien nom n'est pas une autre écriture ; il se reprend librement.
+  // D-319 : la note dit que le nouveau nom suit la fiche dans les champs et que l'ancien reste une autre écriture.
   await people.getByRole('button', { name: 'Renommer Ana Prestataire' }).click();
-  await expect(people.locator('[data-people="note-renommer"]')).toContainText('Renommer ne fusionne rien');
+  await expect(people.locator('[data-people="note-renommer"]')).toContainText('Le nouveau nom remplace l’ancien dans tous les champs « personne »');
   await people.getByLabel('Nouveau nom de Ana Prestataire').fill('Ana Presta');
   await people.getByRole('button', { name: 'Enregistrer le nom' }).click();
-  await expect(people.locator('[data-people="liste"] tr[data-person="Ana Presta"] [data-people="ecritures"]')).toHaveText('—');
-  expect((await api<People>(page, 'people.list')).people.find((p) => p.name === 'Ana Presta')).toMatchObject({ aliases: [] });
+  // D-319 : l'ancien nom reste une autre écriture de la fiche, signée.
+  await expect(people.locator('[data-people="liste"] tr[data-person="Ana Presta"] li[data-alias="Ana Prestataire"]')).toContainText('confirmée par Léa Test');
+  expect((await api<People>(page, 'people.list')).people.find((p) => p.name === 'Ana Presta')).toMatchObject({ aliases: [{ name: 'Ana Prestataire' }] });
   await people.getByRole('button', { name: 'Renommer Ana Presta' }).click();
   await people.getByLabel('Nouveau nom de Ana Presta').fill('Ana Prestataire');
   await people.getByRole('button', { name: 'Enregistrer le nom' }).click();
-  await expect(people.locator('[data-people="liste"] tr[data-person="Ana Prestataire"]')).toBeVisible();
+  await expect(people.locator('[data-people="liste"] tr[data-person="Ana Prestataire"] li[data-alias="Ana Presta"]')).toBeVisible();
   // Un doublon est refusé, en français.
   await page.getByLabel('Personne à inscrire').fill('J. Martin');
   await page.getByRole('button', { name: 'Inscrire dans la liste' }).click();
@@ -151,31 +154,35 @@ test('liste des personnes, choix dans un champ, fusion confirmée, charge du pro
   await people.getByRole('button', { name: 'Fermer' }).click();
   await expect(people).toBeHidden();
 
-  // 6. Champ « personne » d'une action : la liste propose le profil et les personnes inscrites ; une autre écriture est reconnue.
+  // 6. Champ « personne » d'une action (D-319) : une liste, sans saisie libre ; « Ajouter une personne… » reconnaît une autre écriture
+  //    et propose un nom voisin avant d'inscrire une fiche.
   await nav.getByRole('button', { name: 'Projets', exact: true }).click();
   await page.getByRole('button', { name: 'Chantier' }).first().click();
   await page.getByRole('button', { name: '+ Action' }).click();
   await dialog.getByLabel('Titre').fill('Câblage');
   const responsable = dialog.getByLabel('Responsable', { exact: true });
-  const listId = await responsable.getAttribute('list');
-  expect(listId).toBeTruthy();
-  expect(await page.locator(`datalist[id="${listId}"] option`).evaluateAll((os) => os.map((o) => o.getAttribute('value')))).toEqual(['Ana Prestataire', 'Jean Martin', 'Léa Test']);
-  await responsable.fill('J. Martin');
-  await expect(dialog.getByText('« J. Martin » est une autre écriture de « Jean Martin » dans la liste des personnes')).toBeVisible();
-  await dialog.getByRole('button', { name: 'Utiliser « Jean Martin »' }).click();
+  expect(await responsable.evaluate((el) => el.tagName)).toBe('SELECT');
+  expect(await responsable.locator('option').allTextContents()).toEqual(['—', 'Ana Prestataire', 'Jean Martin', 'Léa Test', 'Ajouter une personne…']);
+  const newName = dialog.getByLabel('Nom de la nouvelle personne');
+  await responsable.selectOption({ label: 'Ajouter une personne…' });
+  await newName.fill('J. Martin');
+  await expect(dialog.getByText('« J. Martin » est une autre écriture de « Jean Martin » dans la liste des personnes.')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Choisir « Jean Martin »' }).click();
   await expect(responsable).toHaveValue('Jean Martin');
   // Une initiale non fusionnée est seulement proposée.
-  await responsable.fill('A. Prestataire');
+  await responsable.selectOption({ label: 'Ajouter une personne…' });
+  await newName.fill('A. Prestataire');
   await expect(dialog.getByText('Vouliez-vous dire « Ana Prestataire » ?')).toBeVisible();
-  await dialog.getByRole('button', { name: 'Utiliser « Ana Prestataire »' }).click();
+  await dialog.getByRole('button', { name: 'Choisir « Ana Prestataire »' }).click();
   await expect(responsable).toHaveValue('Ana Prestataire');
+  await expect(newName).toHaveCount(0);
   await shot(page, 'res-pers-06-champ-personne');
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
   const items = await api<{ title: string; fields: Record<string, unknown> }[]>(page, 'items.list', { projectId: chantier.id });
   expect(items.find((i) => i.title === 'Câblage')?.fields.responsable).toBe('Ana Prestataire');
 
-  // 7. Fusion défaite dans la liste, ouverte depuis la charge du projet : la charge retrouve ses deux ressources, sans surcharge.
+  // 7. Fusion défaite dans la liste, ouverte depuis la charge du projet (D-319) : l'écriture est libérée, les éléments gardent « Jean Martin ».
   await ongletProjet(page, 'Charge', { exact: true });
   await page.locator('[data-people="barre"]').getByRole('button', { name: 'Liste des personnes…' }).click();
   await people.getByRole('button', { name: 'Défaire la fusion de « J. Martin » avec « Jean Martin »' }).click();
@@ -185,9 +192,20 @@ test('liste des personnes, choix dans un champ, fusion confirmée, charge du pro
   await expect(people.locator('[data-people="liste"] tr[data-person="Jean Martin"] li[data-alias="J. Martin"]')).toHaveCount(0);
   await people.getByRole('button', { name: 'Fermer' }).click();
   await expect(people).toBeHidden();
-  await expect(page.locator(`tr[data-resource="J. Martin"] td[data-period="${W.mon}"]`)).toContainText('4 j');
-  await expect(page.locator(`tr[data-resource="Jean Martin"] td[data-period="${W.mon}"]`)).toContainText('3 j');
-  await expect(page.locator('[data-finance="surcharges"]')).toContainText('Aucune surcharge');
-  await expect(page.locator('[data-people="propositions"] [data-people-proposal="J. Martin | Jean Martin"]')).toBeVisible();
+  await expect(page.locator('tr[data-resource="J. Martin"]')).toHaveCount(0);
+  await expect(page.locator(`tr[data-resource="Jean Martin"] td[data-period="${W.mon}"]`)).toContainText('7 j');
+
+  // 8. Renommer la fiche (D-319) : ses champs prennent le nouveau nom, la charge suit sans aucune ressource perdue.
+  await page.locator('[data-people="barre"]').getByRole('button', { name: 'Liste des personnes…' }).click();
+  await people.getByRole('button', { name: 'Renommer Jean Martin' }).click();
+  await people.getByLabel('Nouveau nom de Jean Martin').fill('Jean Martin-Durand');
+  await people.getByRole('button', { name: 'Enregistrer le nom' }).click();
+  await expect(people.locator('[data-people="liste"] tr[data-person="Jean Martin-Durand"]')).toBeVisible();
+  await people.getByRole('button', { name: 'Fermer' }).click();
+  await expect(page.locator(`tr[data-resource="Jean Martin-Durand"] td[data-period="${W.mon}"]`)).toContainText('7 j');
+  await expect(page.locator('tr[data-resource="Jean Martin"]')).toHaveCount(0);
+  const renamed = await api<{ fields: Record<string, unknown> }>(page, 'items.get', { id: bascule.id });
+  expect(renamed.fields.responsable).toBe('Jean Martin-Durand');
+  await shot(page, 'res-pers-07-fiche-renommee');
   await app.close();
 });
