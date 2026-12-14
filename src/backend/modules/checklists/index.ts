@@ -6,7 +6,8 @@ import type { ChecklistApi } from '../../../core/contracts/api';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
 import { resolveChecklistAccessTarget } from './access';
 import { checklistsMigrations } from './migrations';
-import { ChecklistService } from './service';
+import { ChecklistAssigneeNames, ChecklistService } from './service';
+import { PERSON_NAME_HOLDERS_SERVICE, PersonNameHolders } from '../../../core/people/fields';
 import { clearColumnWhere, deleteRowsWhere, owned } from '../../util/purge-rows';
 
 function createChecklistHandlers(ctx: ModuleContext): Handlers<keyof ChecklistApi & string> {
@@ -38,6 +39,10 @@ export const checklistsModule: BackendModule = {
   migrations: checklistsMigrations,
   createHandlers: createChecklistHandlers,
   resolveAccessTarget: resolveChecklistAccessTarget,
+  /** D-328 : le responsable d'une case suit sa fiche (renommage, fusion, retrait). */
+  onSessionOpen(session) {
+    session.service(PERSON_NAME_HOLDERS_SERVICE, () => new PersonNameHolders()).add('checklists.assignee', new ChecklistAssigneeNames(session));
+  },
   /**
    * Réplication : `checklist_items` et `checklist_lists` (T7a) sont répliquées, de portée projet (colonne `project_id` de la ligne, comme
    * `meeting_details`). Les écritures sont captées et rejouées ; les identifiants des cases sont créés par
