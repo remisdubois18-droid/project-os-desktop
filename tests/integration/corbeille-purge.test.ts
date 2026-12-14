@@ -4,7 +4,7 @@
  * l'objet et tout ce qui lui appartient, dans la base (balayage de toutes les colonnes de toutes les tables), dans le journal (jeton,
  * suite gardée) et sur le disque.
  */
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -177,5 +177,57 @@ describe('suppression définitive (DATA-05)', () => {
     // Historique : la suppression définitive se lit sur le projet.
     const hist = await app.call('history.list', { entityId: projectId });
     expect(hist.some((h) => h.action === 'purged')).toBe(true);
+  });
+  it('efface un élément né d’une proposition de réunion ; la réunion vivante perd seulement cette liaison', async () => {
+    const meeting = (await app.call('meetings.schedule', { projectId, title: 'Réunion vivante', date: '2026-10-01' })).meeting;
+    const p1 = await app.call('meetings.createProposal', { meetingId: meeting.id, targetTypeKey: 'action', title: 'Action issue Zorglub' });
+    const p2 = await app.call('meetings.createProposal', { meetingId: meeting.id, targetTypeKey: 'action', title: 'Autre proposition' });
+    const { item } = await app.call('meetings.acceptProposal', { id: p1.proposal.id });
+    await app.call('items.delete', { id: item.id, rev: (await app.call('items.get', { id: item.id })).rev });
+    const res = await app.call('trash.purge', { projectId, targets: [{ kind: 'item', id: item.id }] });
+    expect(res.purged).toEqual([{ kind: 'item', count: 1 }]);
+    expect(residue([item.id, 'Action issue Zorglub'])).toEqual([]);
+    // La réunion et son autre proposition restent.
+    const left = db().all<{ proposal_id: string }>('SELECT proposal_id FROM meeting_proposals WHERE meeting_id = ?', meeting.id).map((r) => r.proposal_id);
+    expect(left).toEqual([p2.proposal.id]);
+    expect((await app.call('items.get', { id: meeting.id })).title).toBe('Réunion vivante');
+  });
+
+  it('n’efface jamais un fichier hors du dossier de l’objet effacé ni à travers un lien', async () => {
+    const A = await app.call('items.create', { projectId, typeKey: 'action', title: 'À effacer' });
+    const B = await app.call('items.create', { projectId, typeKey: 'action', title: 'Vivante' });
+    await app.call('cardfile.add', { itemId: B.id, sourcePath: file('vivante.txt', 'Contenu vivant') });
+    const liveRel = db().get<{ p: string }>('SELECT relative_path AS p FROM card_files WHERE item_id = ?', B.id)!.p;
+    // Ligne empoisonnée : la pièce de A désigne le fichier de B, puis la base de l'espace.
+    await app.call('cardfile.add', { itemId: A.id, sourcePath: file('a.txt', 'Contenu A') });
+    db().run('UPDATE card_files SET relative_path = ? WHERE item_id = ?', liveRel, A.id);
+    // Dossier de A remplacé par un lien vers un dossier extérieur.
+    const outside = join(env.workspacesDir, 'dehors');
+    mkdirSync(outside, { recursive: true });
+    writeFileSync(join(outside, 'garde.txt'), 'à garder');
+    const C = await app.call('items.create', { projectId, typeKey: 'action', title: 'Lien' });
+    await app.call('cardfile.add', { itemId: C.id, sourcePath: file('c.txt', 'Contenu C') });
+    const cRel = db().get<{ p: string }>('SELECT relative_path AS p FROM card_files WHERE item_id = ?', C.id)!.p;
+    const cDir = join(dir, 'files', 'cards', C.id);
+    const { rmSync } = await import('node:fs');
+    rmSync(cDir, { recursive: true, force: true });
+    symlinkSync(outside, cDir, 'junction');
+    db().run('UPDATE card_files SET relative_path = ? WHERE item_id = ?', `files/cards/${C.id}/garde.txt`, C.id);
+    expect(cRel).toContain(C.id);
+    for (const id of [A.id, C.id]) await app.call('items.delete', { id, rev: (await app.call('items.get', { id })).rev });
+    await app.call('trash.purge', { projectId, targets: [{ kind: 'item', id: A.id }, { kind: 'item', id: C.id }] });
+    expect(readFileSync(join(dir, ...liveRel.split('/')), 'utf8')).toBe('Contenu vivant');
+    expect(readFileSync(join(outside, 'garde.txt'), 'utf8')).toBe('à garder');
+    expect((await app.call('items.get', { id: B.id })).title).toBe('Vivante');
+  });
+
+  it('refuse une suppression définitive pendant un lot ouvert, sans rien effacer', async () => {
+    const A = await app.call('items.create', { projectId, typeKey: 'action', title: 'En corbeille' });
+    await app.call('items.delete', { id: A.id, rev: (await app.call('items.get', { id: A.id })).rev });
+    const lot = (await app.invoke('batch.begin', {})) as { ok: true; data: { id: string } };
+    const r = await app.invoke('trash.purge', { projectId, targets: [{ kind: 'item', id: A.id }] }, { batch: lot.data.id });
+    expect(r).toMatchObject({ ok: false, error: { code: 'CONFLICT' } });
+    await app.invoke('batch.abort', { id: lot.data.id }, { batch: lot.data.id });
+    expect(db().get('SELECT 1 AS x FROM items WHERE id = ?', A.id)).toBeTruthy();
   });
 });
