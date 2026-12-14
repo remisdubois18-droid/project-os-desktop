@@ -1,0 +1,20 @@
+/* Recalcul du planning (D-323) : bouton, puis panneau de la proposition au-dessus du diagramme. */
+.gantt-recalc {
+  margin: 0.5rem 0;
+}
+.gantt-recalc-panel {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.75rem 1rem;
+}
+.gantt-recalc-panel fieldset {
+  border: 0;
+  margin: 0 0 0.5rem;
+  padding: 0;
+}
+.gantt-recalc-mode {
+  display: block;
+}
+.gantt-recalc-actions {
+  margin-top: 0.5rem;
+}
