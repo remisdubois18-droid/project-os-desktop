@@ -123,7 +123,8 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
   const refId = refChoice === undefined ? (references.data?.[0]?.id ?? null) : refChoice;
   const refShown = references.data?.find((x) => x.id === refId) ?? null;
   const refSpans = useQuery(() => (refShown ? loadReferenceSpans(def, projectId, refShown.id, ctx.items) : Promise.resolve(null)), [refShown?.id, def, projectId, ctx.items], concerns);
-  const refMap = refShown ? (refSpans.data ?? null) : null;
+  // Pendant une lecture, la réponse précédente (autre référence) n'est jamais montrée (relecture D-329).
+  const refMap = refShown && !refSpans.loading ? (refSpans.data ?? null) : null;
   const [capture, setCapture] = useState<string | null>(null);
   const planFinish = cpm.finish;
   const refFinish = refMap ? referenceFinish(cpm.tasks.map((t) => t.id).filter((id) => !model.parentIds.has(id)), refMap) : null;
@@ -533,7 +534,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
       <div className="gantt-plan-bar" data-testid="gantt-plan-bar">
         {calendar !== null && planFinish && (
           <p className="small" data-testid="gantt-plan-finish">
-            {M.planFinishText(planFinish, cpm.tasks.filter((t) => t.critical).length)}{' '}
+            {M.planFinishText(planFinish, cpm.tasks.filter((t) => t.critical && !model.parentIds.has(t.id)).length)}{' '}
             {refShown && refMap && <span data-testid="gantt-ref-finish">{M.refFinishText(refShown.number, refFinish, refFinishGap)}</span>}
           </p>
         )}
@@ -582,7 +583,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
           <p className="muted small">{M.REF_CAPTURE_HINT}</p>
         </form>
       )}
-      {refShown && refSpans.data === null && (
+      {refShown && !refSpans.loading && refSpans.data === null && (
         <p className="muted small" role="note" data-testid="gantt-ref-unread">
           {M.REF_UNREAD}
         </p>
