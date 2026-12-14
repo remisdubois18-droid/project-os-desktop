@@ -16,6 +16,7 @@ import type { MediaGate } from '../app/media-gate';
 import type { PrintPort } from '../app/print-gate';
 import type { ServiceOperation } from '../workspace/call-context';
 import type { WorkspaceSession } from '../workspace/session';
+import type { DecisionEntry } from '../../core/decisions';
 
 export type HandlerFn = (params: never) => unknown;
 export type HandlerTable = Record<string, HandlerFn>;
@@ -720,6 +721,14 @@ export interface BackendModule {
    * trait `document`). Lecture seule et peu coûteuse (une requête).
    */
   hasProjectData?(session: WorkspaceSession, projectId: string): boolean;
+  /**
+   * Registre unique des décisions (audit du 2026-12-11, FUN-07, D-317) : les décisions que le module garde pour les projets donnés,
+   * sous la forme commune du registre (`src/core/decisions`). Lecture seule, sans écriture ni événement ; le module lit ses propres
+   * tables. Une décision qui touche plusieurs projets (ou aucun) est rendue une fois, avec tous ses projets dans `projectIds` ; elle
+   * entre dans le registre d'un projet dès qu'elle le cite. `projectIds` ne contient que des projets vivants, hors copies partielles.
+   * Le module `decisions` réunit les lignes de tous les modules qui ont ce crochet (`decisions.register`).
+   */
+  readDecisions?(session: WorkspaceSession, scope: { projectIds: readonly string[]; wholeWorkspace: boolean }): DecisionEntry[];
   /**
    * Valeurs d'une colonne calculée par le module (`<id>.<colonne>`) pour les objets d'un projet (écarts EC-09,
    * EC-16) : même règle que l'écran du module, lecture seule. Colonne inconnue du module : `{}`.
