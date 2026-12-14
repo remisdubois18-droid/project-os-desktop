@@ -14,7 +14,6 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { PortfolioService } from '../../src/backend/modules/portfolio/service';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import type { WorkloadScenarioRequest } from '../../src/core/contracts/api/portfolio';
 import { SCENARIO_UNKNOWN_ITEM } from '../../src/core/portfolio/workload-scenario';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
@@ -24,7 +23,6 @@ const T0 = new Date(2026, 11, 9, 10, 0, 0);
 const TODAY = '2026-12-09';
 const W1 = '2026-12-07';
 const W2 = '2026-12-14';
-const WS = { kind: 'workspace' } as const;
 let env: TestEnv | undefined;
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'], now: T0 });
@@ -133,7 +131,4 @@ describe('mandat-l4-2 — simulation sur le serveur, en lecture seule', () => {
   }, 60_000);
 });
 
-const group = (g: string): AccessPermission => ({ grant: { kind: 'group', group: g, nature: 'read' }, scope: WS });
-const object = (objectId: string): AccessPermission => ({ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'object', objectId } });
-const BASE = [group('projects'), group('finance'), group('portfolio')];
 

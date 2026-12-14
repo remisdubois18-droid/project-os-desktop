@@ -10,7 +10,6 @@ import { describe, expect, it } from 'vitest';
 import type { DependencyEdge } from '../../src/core/contracts/api/portfolio';
 import type { Item, Link, Project } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
-import { maskDependencyOverview } from '../../src/core/access/masking';
 import { createWorkCalendar } from '../../src/core/domain/workdays';
 import { buildEdges, replacementEnd, type EdgeContext } from '../../src/core/portfolio/dependencies';
 import { computeMilestoneWatch, computeReminders, LATE_PREDECESSOR_KINDS, type ReminderProject } from '../../src/core/reminders/compute';
@@ -149,23 +148,6 @@ describe('EXT-F-3 — jalons menacés par un prédécesseur en retard (conflits 
     expect(lines[0]!.threats[0]!.message).toContain('(projet Réseau)');
   });
 
-  it('accès limité : amont masqué (même projet), réduit ou de remplacement (autre projet) — ni ligne, ni titre, ni retard', () => {
-    const secret = item('s1', 'tache', { echeance: '2026-12-01' }, { title: 'Amont confidentiel' } as Partial<Item>);
-    const secretQ = item('s2', 'tache', { echeance: '2026-12-01' }, { projectId: 'q', title: 'Amont d’un projet illisible' } as Partial<Item>);
-    const items = [secret, secretQ, jalon];
-    const overview = { today: TODAY, projectId: 'p', edges: edgesOf(items, [dep('j3', 's1'), dep('j3', 's2')]), conflictCount: 2, rules: [] };
-    expect(overview.edges.every((e) => e.conflicts.some((c) => c.kind === 'upstream_overdue'))).toBe(true);
-    // Le compte lit le jalon, pas les deux amonts : `portfolio.dependencies` les rend masqué (même projet) et réduit (autre projet).
-    const masked = maskDependencyOverview(overview, (end) => end.itemId === 'j3');
-    expect(masked.edges.map((e) => e.upstream.nature).sort()).toEqual(['masked', 'replacement']);
-    expect(masked.edges.find((e) => e.upstream.nature === 'masked')!.conflicts.map((c) => c.kind)).toEqual(['upstream_overdue']); // le genre reste (MC21-K-4)
-    const lines = computeMilestoneWatch([project(items)], TODAY, calOf, masked.edges);
-    expect(lines).toEqual([]);
-    expect(JSON.stringify(lines)).not.toContain('confidentiel');
-    // Extrémité de remplacement d'une copie (charge du lien) : jamais un retard.
-    const remplace: DependencyEdge = { ...overview.edges[0]!, upstream: replacementEnd({ itemId: 's1', projectId: 'p', ref: 'S1', title: 'Amont', stateLabel: null, category: 'todo', deleted: false, computedAt: '' }) };
-    expect(computeMilestoneWatch([project(items)], TODAY, calOf, [remplace])).toEqual([]);
-  });
 
   it('jalon menacé sans date : retenu, à la fin, sans compte de jours', () => {
     const sansDate = item('j9', 'jalon', { qui: 'Bruno Morel' });

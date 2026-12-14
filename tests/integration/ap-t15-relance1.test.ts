@@ -8,7 +8,6 @@ import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
-import { buildRules } from '../../src/core/access/catalog';
 import { API_MODULE_PARAMS } from '../../src/core/contracts/api';
 import type { AskInput } from '../../src/core/contracts/api/providers';
 import { PosError } from '../../src/core/contracts/errors';
@@ -203,12 +202,6 @@ describe('M2 — ligne enregistrée avec une clé inconnue', () => {
 });
 
 describe('I2 — la lecture du réglage est dans le groupe de l’IA', () => {
-  it('catalogue : lecture dans « Utilisation de l’IA », comme le réglage et l’accord (administration)', () => {
-    const rules = buildRules(API_MODULE_PARAMS);
-    expect(rules.get('assistantSettings.dataClasses')).toMatchObject({ nature: 'read', group: 'providers' });
-    expect(rules.get('assistantSettings.setDataClasses')).toMatchObject({ nature: 'admin', group: 'providers' });
-    expect(rules.get('assistantSettings.acceptDataClasses')).toMatchObject({ nature: 'admin', group: 'providers' });
-  });
 
   it('M6 — une autre erreur que le refus de droit n’est pas avalée : la lecture échoue', async () => {
     await connect();

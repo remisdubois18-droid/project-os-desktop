@@ -1,5 +1,5 @@
 /**
- * F3B — inventaire fermé des écritures (étape 3, R1). Chaque méthode d'écriture d'API (nature `write` ou `admin` du catalogue,
+ * F3B — inventaire fermé des écritures (étape 3, R1). Chaque méthode d'écriture d'API (toute méthode hors de la liste figée des lectures `f3b-lectures.ts`,
  * hors méthodes du poste et hors celles qui n'écrivent que le poste) est classée dans UNE des quatre listes ci-dessous ; une
  * méthode nouvelle non classée FAIT ÉCHOUER l'essai (même rôle que `recovery-fields-inventory`).
  *
@@ -15,10 +15,10 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { buildRules } from '../../src/core/access/catalog';
 import { API_MODULE_PARAMS } from '../../src/core/contracts/api';
 import { matchesMethodPattern, STATION_METHOD_PATTERNS } from '../../src/core/contracts/capture';
 import { call, relayKit, spaceFingerprint, type RelayKit } from './f3-montage';
+import { READ_METHODS } from './f3b-lectures';
 
 let kit: RelayKit;
 afterEach(() => kit?.env.cleanup());
@@ -287,13 +287,11 @@ const NO_PROJECT_EFFECT: ReadonlySet<string> = new Set([
   'activity.markSeen',
 ]);
 
-const RULES = buildRules(API_MODULE_PARAMS);
 function writeMethods(): string[] {
   const out: string[] = [];
   for (const schemas of Object.values(API_MODULE_PARAMS)) {
     for (const method of Object.keys(schemas)) {
-      const rule = RULES.get(method);
-      if (!rule || rule.nature === 'read') continue;
+      if (READ_METHODS.has(method)) continue;
       if (matchesMethodPattern(method, STATION_METHOD_PATTERNS)) continue;
       if (NO_PROJECT_EFFECT.has(method)) continue;
       out.push(method);

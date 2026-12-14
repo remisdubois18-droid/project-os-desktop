@@ -12,7 +12,6 @@
 import { join } from 'node:path';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { SlipResult } from '../../src/core/portfolio/dependency-slip';
 import { SLIP_UNREAD } from '../../src/core/portfolio/dependency-slip';
@@ -170,8 +169,4 @@ describe('mandat-l4-4 — glissement simulé sur le serveur, en lecture seule', 
   }, 60_000);
 });
 
-const WS = { kind: 'workspace' } as const;
-const group = (g: string): AccessPermission => ({ grant: { kind: 'group', group: g, nature: 'read' }, scope: WS });
-const readProject = (projectId: string): AccessPermission => ({ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'project', projectId } });
-const object = (objectId: string): AccessPermission => ({ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'object', objectId } });
 

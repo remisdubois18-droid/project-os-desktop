@@ -18,7 +18,6 @@ import type { BackendApp } from '../../src/backend/app/backend-app';
 import { readerFor } from '../../src/backend/modules/documents/readers';
 import type { DependencyEdge, DependencyEnd } from '../../src/core/contracts/api/portfolio';
 import type { LinkEnd } from '../../src/core/contracts/entities';
-import { isMaskedEnd } from '../../src/core/access/masking';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 let env: TestEnv;
@@ -105,7 +104,6 @@ describe('L5-4 : dépendances avec extrémité de remplacement', () => {
       nature: 'replacement',
     });
     expect(e.downstream).toMatchObject({ itemId: aval.id, ref: aval.ref, projectName: 'Alpha', nature: 'real' });
-    expect(isMaskedEnd(e.upstream)).toBe(false);
     // Rien d'autre du projet cible : ni son nom, ni son statut, ni des dates.
     expect(JSON.stringify(e.upstream)).not.toContain('Beta');
     // Vue d'ensemble du portefeuille : même arête servie.

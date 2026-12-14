@@ -8,7 +8,6 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import * as presets from '../../src/core/access/presets';
 import { call, relayKit, tree, type RelayKit } from './f3-montage';
 import { marieWorks, pathIn, takeAt } from './f3-retour-montage';
 
@@ -19,17 +18,6 @@ const ROOT = join(__dirname, '../..');
 const read = (p: string): string => readFileSync(join(ROOT, p), 'utf8');
 const MODULE = 'src/backend/modules/projectfile';
 const NEW_METHODS = ['projectfile.relays', 'projectfile.givePreview', 'projectfile.give', 'projectfile.take', 'projectfile.handBack', 'projectfile.reclaim', 'projectfile.extend'];
-
-describe('F3 — non-régression UC-36 : aucun préréglage ne reçoit les méthodes nouvelles', () => {
-  it('les préréglages ne citent aucune méthode projectfile', () => {
-    const text = JSON.stringify(Object.values(presets));
-    for (const m of [...NEW_METHODS, 'projectfile.']) expect(text, m).not.toContain(m);
-  });
-  it('le catalogue range les méthodes nouvelles en « administration », groupe « backup »', () => {
-    const catalog = read('src/core/access/catalog.ts');
-    for (const m of NEW_METHODS) expect(catalog, m).toMatch(new RegExp(`'${m.replace('.', '\\.')}': (\\{ \\.\\.\\.)?a\\([^\\n]*'backup'\\)`)); // `a(…)` : nature « administration »
-  });
-});
 
 describe('F3 — non-régression UC-25 et UC-27 : aucun octet de document ne voyage', () => {
   it('donner, reprendre, rendre, mettre à jour : le dossier partagé ne change que par les fichiers du projet', async () => {
