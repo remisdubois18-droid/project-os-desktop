@@ -52,6 +52,8 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'connectors.syncs',
   // Registre unique des décisions (D-317) : lecture seule.
   'decisions.register',
+  // Corbeille commune (D-326) : lecture seule.
+  'trash.list',
   'docReview.list',
   'documents.checkFolder',
   'documents.checkMethodVersion',

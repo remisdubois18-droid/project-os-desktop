@@ -55,8 +55,10 @@ import { docReviewParams, type DocReviewsApi } from './docReviews';
 import { batchParams, type BatchApi } from './batch';
 // Registre unique des décisions (audit du 2026-12-11, FUN-07, D-317).
 import { decisionsParams, type DecisionsApi } from './decisions';
+// Corbeille commune et suppression définitive (audit du 2026-12-11, DATA-03, DATA-05, D-326).
+import { trashParams, type TrashApi } from './trash';
 
-export type ApiSpec = CoreApi & ShellApi & BackupApi & StudioApi & MeetingsApi & DocumentsApi & RisksApi & FinanceApi & PortfolioApi & PortfolioDemandApi & ImportsApi & ExtensionsApi & ConnectorsApi & ProvidersApi & RecordingsApi & PacksApi & UiApi & VaultApi & CommunicationsApi & ChecklistApi & BoardApi & LabelApi & CommentApi & CardFileApi & AutomationApi & ProjectFileApi & SearchApi & BoardModelApi & RulesApi & WorkcalApi & PlanningApi & PeopleApi & TechlogApi & AssistantSettingsApi & AssistantFillApi & SurveysApi & TimesheetsApi & ResourcesApi & ReportsApi & ProcurementApi & ActivityApi & AnalysesApi & MailsendApi & DocReviewsApi & BatchApi & DecisionsApi;
+export type ApiSpec = CoreApi & ShellApi & BackupApi & StudioApi & MeetingsApi & DocumentsApi & RisksApi & FinanceApi & PortfolioApi & PortfolioDemandApi & ImportsApi & ExtensionsApi & ConnectorsApi & ProvidersApi & RecordingsApi & PacksApi & UiApi & VaultApi & CommunicationsApi & ChecklistApi & BoardApi & LabelApi & CommentApi & CardFileApi & AutomationApi & ProjectFileApi & SearchApi & BoardModelApi & RulesApi & WorkcalApi & PlanningApi & PeopleApi & TechlogApi & AssistantSettingsApi & AssistantFillApi & SurveysApi & TimesheetsApi & ResourcesApi & ReportsApi & ProcurementApi & ActivityApi & AnalysesApi & MailsendApi & DocReviewsApi & BatchApi & DecisionsApi & TrashApi;
 export type ApiMethod = keyof ApiSpec & string;
 export type ApiParams<M extends ApiMethod> = ApiSpec[M]['params'];
 export type ApiParsedParams<M extends ApiMethod> = ApiSpec[M]['parsed'];
@@ -139,6 +141,8 @@ export const API_MODULE_PARAMS: Record<string, ParamSchemas> = {
   batch: batchParams,
   // Registre unique des décisions, en lecture seule (audit du 2026-12-11, FUN-07, D-317) : module `decisions`.
   decisions: decisionsParams,
+  // Corbeille commune et suppression définitive (audit du 2026-12-11, DATA-03, DATA-05, D-326) : module `trash`.
+  trash: trashParams,
 };
 
 /** Toutes les méthodes connues → schéma de paramètres. */
