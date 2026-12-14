@@ -189,22 +189,16 @@ carte les remet d’accord.
 
 Le tableau Kanban est un **outil de rangement, facultatif**. Sur tous les projets, quelle que soit leur méthode, vous
 **créez, renommez, déplacez et archivez** les colonnes comme vous voulez, pour ce projet seulement et pour toutes les
-personnes qui y travaillent. **Sauf choix contraire du chef de projet (paragraphe suivant), déposer une carte dans une colonne
-ne change ni son étape, ni l’avancement du projet, ni le tableau de bord, ni les rappels, ni les retards** : une colonne nommée
-« Terminée » n’est qu’une colonne, la carte qui s’y trouve n’est pas terminée. Au-dessus des colonnes, une ligne « Vos
-colonnes : à votre idée. » le rappelle, avec un bouton **Pourquoi ?** et le **Menu du tableau** (voir « Menus du tableau et de
-la colonne »).
+personnes qui y travaillent. Sur un tableau dont les cartes ont des statuts, **les colonnes qui portent le nom d’un statut
+suivent ce statut** (paragraphe suivant) ; une colonne que vous ajoutez ne fait que ranger : une carte déposée dans une colonne
+libre ne change ni son statut, ni l’avancement du projet. Au-dessus des colonnes, une ligne « Vos colonnes : à votre idée. » le
+rappelle, avec un bouton **Pourquoi ?** et le **Menu du tableau** (voir « Menus du tableau et de la colonne »).
 
-**Le statut peut suivre la colonne : au choix du chef de projet, pour son projet.** La première fois que le chef de projet
-(ou un compte qui règle le projet) ouvre un tableau dont les cartes ont des statuts, un bandeau lui demande : « Déplacer une
-carte doit-il changer le statut de l’action et l’avancement du projet ? ». Trois réponses : **Oui, le statut suit la
-colonne**, **Non, le tableau reste un rangement**, **Plus tard** (rien n’est enregistré ; la question revient quand vous
-ouvrez ensuite le tableau d’un autre projet puis celui-ci, ou au prochain lancement de l’application). Le bandeau ne bloque rien : tant que personne n’a répondu, le tableau reste un rangement. Il montre
-les cartes qui changeraient de colonne avec « Oui » (« 3 cartes rejoindront la colonne de leur statut : A-1, A-4, A-7. ») :
-rien ne change en silence. La réponse vaut pour **tout le projet** et se change ensuite avec **Changer…**, sur la ligne du
-tableau, qui dit le mode (« Déplacer une carte change son statut (choix du chef de projet) » ou l’inverse) ; en revenant à
-« Non », la fenêtre dit quelles cartes reviennent dans la colonne où elles sont rangées. Un compte qui ne règle pas le projet
-(Contributeur, Observateur) ne voit pas la question ; la ligne lui dit le mode choisi.
+**Le statut suit la colonne, sauf si le chef de projet choisit « Non ».** Dès la création du projet, déposer une carte dans la
+colonne « Terminée » la passe au statut « Terminé » : l’avancement, le tableau de bord et les rappels suivent. Aucune question
+n’est posée. La ligne du tableau dit le mode (« Déplacer une carte change son statut ») ; **Changer…** permet de choisir
+**Non, le tableau reste un rangement** pour tout le projet, et la fenêtre dit quelles cartes reviendraient dans la colonne où
+elles sont rangées. Un compte qui ne règle pas le projet ne voit pas « Changer… » ; la ligne lui dit le mode.
 
 Avec **Oui**, les **colonnes de départ** (celles qui portent le nom d’un statut de la méthode, créées avec le projet ou à la
 mise à jour) suivent ce statut : une carte s’y affiche dans la colonne de son statut, et la **déposer** (ou **Alt + ←/→**) dans
@@ -241,7 +235,7 @@ glisser) et **Archiver la colonne** ; **+ Ajouter une colonne** est au bout du t
 ni caractère de contrôle ; deux colonnes peuvent porter le même nom (un lecteur d’écran dit alors « 2 sur 5 »). Un tableau
 compte 30 colonnes au plus, **colonnes archivées comprises**. La colonne qui reçoit les cartes nouvelles créées hors du tableau
 (fiche, import, réunion, connecteur, proposition) est, sans réglage, la **première colonne** ; vous pouvez en choisir une autre
-(voir « Archiver une colonne… ») ; elle ne s’archive pas, quelle que soit l’étape de la carte. Une action née d’une réserve apparaît dans la colonne des cartes nouvelles, ou dans la colonne de son statut si le projet l’a choisi. **Il n’y a plus de « Retirer »** :
+(voir « Archiver une colonne… ») ; elle ne s’archive pas, quelle que soit l’étape de la carte. Une action née d’une réserve apparaît dans la colonne de son statut, ou dans la colonne des cartes nouvelles si le projet a choisi « Non ». **Il n’y a plus de « Retirer »** :
 « Archiver la colonne » range la colonne **avec ses cartes**, sans rien perdre — son nom, sa place et sa limite de cartes
 restent — et on peut toujours la **restaurer** ; aucune suppression définitive.
 

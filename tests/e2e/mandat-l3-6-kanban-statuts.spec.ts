@@ -3,7 +3,7 @@
  * (glisser HTML5 natif) et clavier, sur l'application construite ; chaque `launch` est suivi de `applyHostedDisplay`. Lancé par
  * `PROJECT_OS_REQUIRE_ACCESS=1`. Données fictives (Claire, Marie Martin).
  *
- * (a) bandeau à la première ouverture, « Oui », glisser T-1 « À faire » → « En cours » : la carte, l'API, le tableau de bord, le point
+ * Audit US-029 : un projet neuf suit le statut par défaut, sans question. (a) aucune question à la première ouverture, « Oui » d'office, glisser T-1 « À faire » → « En cours » : la carte, l'API, le tableau de bord, le point
  *     d'avancement et l'historique disent « En cours » ; (b) refus : passage non prévu, condition `linked` puis exception justifiée (S09),
  *     commentaire exigé ; (c) Alt + ↑ réordonne seulement, Alt + → change le statut, focus rendu, refus au clavier et « Fermer » ; (d) colonne libre : statut inchangé ;
  *     (e) statut changé dans la fiche : la carte change de colonne sans écriture `board.*` ; (h) panne : version concurrente ;
@@ -52,6 +52,7 @@ async function openProject(page: Page, name: string, tab = BOARD) {
 
 const cardsIn = (page: Page, name: string) => page.locator(`.kanban-col[aria-label="Colonne ${name}"] .kanban-card .ref`).allTextContents();
 const live = (page: Page) => page.getByTestId('kanban-live');
+/** Ancien bandeau de question (retiré par l'audit US-029) : il ne doit plus jamais apparaître. */
 const question = (page: Page) => page.getByTestId('kanban-status-question');
 const refusal = (page: Page) => page.getByTestId('kanban-transition-refusal');
 const stateOf = async (page: Page, id: string) => (await api<{ state: string }>(page, 'items.get', { id })).state;
@@ -90,16 +91,12 @@ test('« Oui » : glisser et clavier changent le statut comme la fiche ; refus, 
   await openProject(page, 'Refonte du site');
   await expect(page.locator('.kanban-card')).toHaveCount(4);
 
-  // (a) Première ouverture : le bandeau, non bloquant, avec son aperçu ; le tableau est encore un rangement.
-  await expect(question(page)).toBeVisible();
-  await expect(question(page)).toContainText('Déplacer une carte doit-il changer le statut de l’action et l’avancement du projet ?');
-  await expect(page.locator('.kanban-mode')).toHaveAttribute('data-status-follow', 'attente');
-  await shot(page, 'l3-6-bandeau-premiere-utilisation');
-  const before = await avancement(page);
-  await question(page).getByRole('button', { name: 'Oui, le statut suit la colonne' }).click();
-  await expect(question(page)).toBeHidden();
+  // (a) Première ouverture (audit US-029) : aucune question ; les colonnes portent les statuts, le statut suit la colonne d'office.
+  await expect(question(page)).toHaveCount(0);
   await expect(page.locator('.kanban-mode')).toHaveAttribute('data-status-follow', 'oui');
-  await expect(page.getByTestId('kanban-status-line')).toHaveText('Déplacer une carte change son statut (choix du chef de projet)');
+  await expect(page.getByTestId('kanban-status-line')).toHaveText('Déplacer une carte change son statut');
+  await shot(page, 'l3-6-premiere-utilisation-statut-suivi');
+  const before = await avancement(page);
 
   await dragCardToColumn(page, 'T-1', { name: 'En cours' });
   await expect.poll(() => stateOf(page, t1.id)).toBe('en_cours');
@@ -112,7 +109,7 @@ test('« Oui » : glisser et clavier changent le statut comme la fiche ; refus, 
   const point = await api<{ snapshot: { ref: string; category: string | null }[] }>(page, 'report.create', { projectId, reportDate: '2026-12-08', weather: 'good', weatherNote: 'Comité du lundi' });
   expect(point.snapshot.find((x) => x.ref === 'T-1')?.category).toBe('active');
   const history = await historyActions(page, projectId);
-  expect(history).toContain('board.statusChoiceSet');
+  expect(history).not.toContain('board.statusChoiceSet');
   expect(history).toContain('transitioned');
   await shot(page, 'l3-6-carte-passee-en-cours');
 
@@ -228,13 +225,13 @@ test('« Oui » : glisser et clavier changent le statut comme la fiche ; refus, 
   // (g) Relance : le choix, les statuts et l'historique sont identiques ; aucun bandeau.
   ({ app, page } = await reopen(app, s, 'Refonte du site'));
   await expect(page.locator('.kanban-mode')).toHaveAttribute('data-status-follow', 'non');
-  await expect(question(page)).toBeHidden();
+  await expect(question(page)).toHaveCount(0);
   expect((await api<{ ref: string; state: string }[]>(page, 'items.list', { projectId })).map((i) => [i.ref, i.state])).toEqual(states.map((i) => [i.ref, i.state]));
   expect(await historyActions(page, projectId)).toEqual(historyBefore);
   await app.close();
 });
 
-test('« Plus tard » n’écrit rien ; tableau sans statuts communs : ni question ni ligne', async () => {
+test('projet neuf : aucune question, rien n’est écrit ; tableau sans statuts communs : ni question ni ligne', async () => {
   test.setTimeout(300_000);
   const s = sandbox();
   const { app, page } = await createSpace(s, 'Équipe statuts');
@@ -244,10 +241,10 @@ test('« Plus tard » n’écrit rien ; tableau sans statuts communs : ni questi
   await api(page, 'items.create', { projectId: projet.id, typeKey: 'tache', title: 'Maquette' });
   await api(page, 'items.create', { projectId: projet.id, typeKey: 'tache', title: 'Recette' });
 
-  // « Plus tard » : masqué, rien d'écrit ; la question revient à la prochaine ouverture du projet.
+  // Projet neuf (audit US-029) : aucune question, le statut suit la colonne, et rien n'est écrit tant que personne ne choisit.
   await openProject(page, 'Refonte du site');
-  await question(page).getByRole('button', { name: 'Plus tard' }).click();
-  await expect(question(page)).toBeHidden();
+  await expect(page.locator('.kanban-mode')).toHaveAttribute('data-status-follow', 'oui');
+  await expect(question(page)).toHaveCount(0);
   expect(await historyActions(page, projet.id)).not.toContain('board.statusChoiceSet');
   expect((await api<{ statusChoice: unknown }>(page, 'board.get', { projectId: projet.id, viewKey: VIEW })).statusChoice).toBeNull();
 
@@ -265,9 +262,10 @@ test('« Plus tard » n’écrit rien ; tableau sans statuts communs : ni questi
   await expect(page.locator('.kanban-mode')).not.toHaveAttribute('data-status-follow', /.*/);
   await page.getByTestId('kanban-why').click();
   await expect(page.getByTestId('kanban-mode-why')).toContainText('ne fixe pas de statuts');
-  // Retour au projet à statuts : « Plus tard » ne valait que jusqu'à cette nouvelle ouverture, la question revient.
+  // Retour au projet à statuts : toujours aucune question.
   await openProject(page, 'Refonte du site');
-  await expect(question(page)).toBeVisible();
+  await expect(page.locator('.kanban-mode')).toHaveAttribute('data-status-follow', 'oui');
+  await expect(question(page)).toHaveCount(0);
 
   await app.close();
 });

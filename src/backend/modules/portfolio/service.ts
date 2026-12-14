@@ -3,6 +3,7 @@
  * services du noyau (projets, objets, liens, phases, historique). Seule donnée propre : la capacité partagée des
  * ressources (table `portfolio_capacities`), dont chaque écriture est atomique et tracée dans l'historique.
  */
+import { classificationMap } from './demand';
 import type { WorkloadPeriodKind } from '../../../core/contracts/api/finance';
 import type {
   DependencyEdge,
@@ -626,6 +627,7 @@ export class PortfolioService {
         ...(notChecked.length ? [`Les éditions diffusées des points n’ont pas pu être vérifiées pour ${names(notChecked)} : ${counted(notChecked)}`] : []),
       ];
     };
+    const classes = classificationMap(this.s);
     const rows = seen.map(({ project: p, card, items }) => {
       const def = cache.def(p);
       const editionIds = editions && readsReports(p) ? editions.editionIdsOf(p.id) : [];
@@ -641,6 +643,7 @@ export class PortfolioService {
           lastEvent,
           lastEventSummary: lastEvent ? this.describeEvent(lastEvent, cache, reads, whole.has(p.id)) : undefined,
           dependencyConflicts: conflictsByProject.get(p.id) ?? 0,
+          classification: classes.get(p.id),
           progressExcluded: editionIds.length > 0 ? editionsOutOfProgress(def, items, editionIds) : undefined,
         },
         today,

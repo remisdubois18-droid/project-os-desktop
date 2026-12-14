@@ -22,6 +22,8 @@ const row = (b: PortfolioBudget): PortfolioProjectRow => ({
   methodKey: 'builtin.simple',
   methodName: 'Méthode simple',
   methodVersion: '1.3.0',
+  program: null,
+  direction: null,
   phase: ok({ key: 'montage', label: 'Montage', position: 1, count: 3 }),
   nextMilestone: ok({ label: 'Fin de l’étape « Montage »', date: '2026-12-01', late: false, item: null, source: 'phase' }),
   progress: ok({ done: 4, counted: 10, ratio: 0.4, byType: [{ typeKey: 'action', label: 'Actions', done: 4, counted: 10 }] }),
