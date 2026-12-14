@@ -35,7 +35,7 @@ test('UC-40, UC-41 : essentiel intact sans fournisseur ; aucun appel sans test, 
     await page.getByRole('button', { name: 'Projets', exact: true }).click();
     await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
     await expect(page.getByRole('heading', { level: 1, name: 'Refonte intranet' })).toBeVisible();
-    await expect.poll(async () => (await ongletsProjet(page)).flatMap((f) => f.onglets)).not.toContain('Assistants');
+    await expect.poll(async () => (await ongletsProjet(page)).flatMap((f) => f.onglets)).not.toContain('Assistant IA');
     // Sans connexion, aucun envoi n'est possible : refus du serveur de l'application.
     const fake = { configId: item.id, projectId: project.id, assistant: 'meeting-actions' as const, targetTypeKey: 'action', text: TEXT };
     await refused(page, 'providers.preview', fake);

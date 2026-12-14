@@ -300,6 +300,11 @@ function parseJson(bodyText: string): Record<string, unknown> {
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 
+/** Refus du modèle Anthropic (`stop_reason: "refusal"`). */
+export const ANTHROPIC_REFUSAL = 'Claude a refusé de répondre à cette demande : rien n’a été créé.';
+/** Limite de jetons atteinte avant le texte de la réponse (`stop_reason: "max_tokens"`). */
+export const ANTHROPIC_MAX_TOKENS = 'La limite de longueur de réponse a été atteinte avant tout texte : augmentez le nombre maximal de jetons de la connexion.';
+
 /** Lecture d'une réponse de conversation (statut HTTP 2xx attendu). */
 export function parseChatResponse(protocol: AssistantProtocol, status: number, bodyText: string, requestedModel: string): AssistantResponse {
   if (status < 200 || status >= 300) throw httpError(status, bodyText);
@@ -315,8 +320,13 @@ export function parseChatResponse(protocol: AssistantProtocol, status: number, b
     usage = { inputTokens: num(u.prompt_tokens), outputTokens: num(u.completion_tokens) };
   } else if (protocol === 'anthropic') {
     const blocks = Array.isArray(j.content) ? j.content : [];
+    // Blocs de réflexion (`thinking`) des modèles récents : jamais lus, seul le texte compte.
     const parts = blocks.map(obj).filter((b) => b.type === 'text' && typeof b.text === 'string').map((b) => b.text as string);
     text = parts.length ? parts.join('') : null;
+    // Refus du modèle (réponse 200, `stop_reason: "refusal"`) : message fixe, jamais un texte du fournisseur.
+    if (j.stop_reason === 'refusal') throw new AssistantError('invalid_response', ANTHROPIC_REFUSAL);
+    // Limite de jetons atteinte avant tout texte (la réflexion l'a consommée) : dit comme tel.
+    if (text === null && j.stop_reason === 'max_tokens') throw new AssistantError('too_large', ANTHROPIC_MAX_TOKENS);
     const u = obj(j.usage);
     usage = { inputTokens: num(u.input_tokens), outputTokens: num(u.output_tokens) };
   } else {
