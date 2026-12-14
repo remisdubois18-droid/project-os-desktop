@@ -10,8 +10,9 @@
  * - les deux à la fois (deux parents reliés par « fin → début ») : aussi de chaque sous-tâche de l'un vers chaque sous-tâche de l'autre.
  * Un lien « fin → fin » ou « début → fin » vers un parent, ou « début → … » depuis un parent, reste posé sur le parent seul (sa barre, calculée par
  * `wbs-rollup.ts`, est le début le plus tôt et la fin la plus tardive de ses sous-tâches). Un lien entre une tâche et l'une de ses sous-tâches (refusé par
- * Microsoft Project) est retiré. Les liens écrits restent les premiers : un lien écrit entre deux mêmes tâches l'emporte sur un lien hérité (le calcul
- * ne garde que le premier lien d'une paire).
+ * Microsoft Project) est retiré, de même qu'un lien posé sur une tâche hors du calcul (annulée). Un lien hérité est marqué `inherited` : le calcul
+ * l'applique **en plus** d'un lien écrit entre les deux mêmes tâches (les deux contraintes tiennent, comme dans Microsoft Project) ; la vue ne le liste
+ * pas parmi les retards (le lien écrit sur le parent l'est).
  */
 import type { CriticalPathLink } from './critical-path';
 
@@ -51,13 +52,15 @@ export function withParentLinks(parentOf: ReadonlyMap<string, string | null>, li
     }
     if (related(l.pred, l.succ)) continue;
     written.push(l);
+    // Lien posé sur une tâche hors du calcul (annulée) : comme une tâche inactive de Microsoft Project, il ne vaut pour personne.
+    if (computed && (!computed.has(l.pred) || !computed.has(l.succ))) continue;
     const type = l.type ?? 'fs';
     const timing = { ...(l.type ? { type: l.type } : {}), ...(l.lag ? { lag: l.lag } : {}) };
     const intoChildren = type === 'fs' || type === 'ss' ? descendants(l.succ) : [];
     const fromChildren = type === 'fs' || type === 'ff' ? descendants(l.pred) : [];
-    for (const d of intoChildren) inherited.push({ pred: l.pred, succ: d, ...timing });
-    for (const d of fromChildren) inherited.push({ pred: d, succ: l.succ, ...timing });
-    if (type === 'fs') for (const a of fromChildren) for (const b of intoChildren) inherited.push({ pred: a, succ: b, ...timing });
+    for (const d of intoChildren) inherited.push({ pred: l.pred, succ: d, ...timing, inherited: true });
+    for (const d of fromChildren) inherited.push({ pred: d, succ: l.succ, ...timing, inherited: true });
+    if (type === 'fs') for (const a of fromChildren) for (const b of intoChildren) inherited.push({ pred: a, succ: b, ...timing, inherited: true });
   }
   return [...written, ...inherited.filter((l) => !computed || (computed.has(l.pred) && computed.has(l.succ)))];
 }
