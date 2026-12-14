@@ -5,7 +5,6 @@
 import type { FeatureModule } from '../types';
 import { MyWorkDaysPage } from './MyWorkDaysPage';
 import { WorkDaysPage } from './WorkDaysPage';
-import { LeaveRequests } from './leave/LeaveRequests';
 import { MY_DAYS_SECTION, MY_DAYS_TITLE } from './people-workdays-messages';
 import './workdays.css';
 
@@ -20,7 +19,6 @@ export const workdaysFeature: FeatureModule = {
       render: () => (
         <>
           <MyWorkDaysPage />
-          <LeaveRequests />
           <WorkDaysPage />
         </>
       ),
