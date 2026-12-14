@@ -24,9 +24,9 @@ const { mergeConfirmText, preferredKeep, proposalText } = await import('../../sr
 const alias = (name: string) => ({ name, confirmedAt: '2026-11-18T10:00:00.000Z', confirmedBy: 'Marc' });
 const list: PeopleState = {
   people: [
-    { id: 'p1', name: 'Jean Martin', accountId: null, aliases: [alias('J. Martin')] },
-    { id: 'p2', name: 'Carla', accountId: 'acc-carla', aliases: [alias('C. Dupont')] },
-    { id: 'p3', name: 'Ancien nom de Zoé', accountId: 'acc-zoe', aliases: [] },
+    { id: 'p1', name: 'Jean Martin', accountId: null, aliases: [alias('J. Martin')], me: false },
+    { id: 'p2', name: 'Carla', accountId: 'acc-carla', aliases: [alias('C. Dupont')], me: false },
+    { id: 'p3', name: 'Ancien nom de Zoé', accountId: 'acc-zoe', aliases: [], me: false },
   ],
   distinct: [],
 };
@@ -79,15 +79,12 @@ describe('autre écriture reconnue, initiale proposée', () => {
     const two = [...choices, { name: 'Jacques Martin', accountId: null }];
     expect(closeChoice('J Martin', two)).toBeNull();
   });
-  it('le champ dit l’autre écriture et propose le nom de la personne ; la liste native ne propose que des noms de personnes', () => {
+  it('D-319 : la liste ne propose que des noms de personnes (jamais une autre écriture) ; une valeur enregistrée hors liste reste montrée', () => {
     const html = renderToStaticMarkup(createElement(PersonInput, { id: 'who', value: 'J. Martin', onChange: () => {}, choices }));
-    expect(html).toContain('« J. Martin » est une autre écriture de « Jean Martin » dans la liste des personnes : elle est comptée avec cette personne.');
-    expect(html).toContain('Utiliser « Jean Martin »');
-    expect(html).toContain('data-person-alias="Jean Martin"');
     expect(html).not.toContain('Vouliez-vous dire');
-    expect(html).toContain('aria-describedby="who-person-near"');
     const options = [...html.matchAll(/<option value="([^"]*)"/g)].map((m) => m[1]);
-    expect(options).toEqual(['Bruno', 'Carla', 'Jean Martin', 'Zoé']);
+    expect(options).toEqual(['', 'J. Martin', 'Bruno', 'Carla', 'Jean Martin', 'Zoé', '\u0000add']);
+    expect(html).toContain('J. Martin (hors liste)');
   });
   it('champ désactivé ou sans liste : aucune aide', () => {
     expect(renderToStaticMarkup(createElement(PersonInput, { id: 'who', value: 'J. Martin', onChange: () => {}, choices, disabled: true }))).not.toContain('autre écriture');
@@ -105,7 +102,9 @@ describe('fusion : textes et nom gardé proposé', () => {
   it('la confirmation dit ce qui change et ce qui ne change pas ; la proposition dit pourquoi', () => {
     const text = mergeConfirmText('Jean Martin', 'J. Martin');
     expect(text).toContain('Seule l’écriture « J. Martin » est déplacée : elle deviendra une autre écriture de « Jean Martin ».');
-    expect(text).toContain('Les éléments des projets ne sont pas modifiés');
+    // D-319 : une écriture hors liste n'est citée par aucun champ « personne » ; seule une fiche absorbée y est réécrite.
+    expect(text).toContain('Ce qui est encore noté sous « J. Martin » sera compté avec « Jean Martin »');
+    expect(mergeConfirmText('Jean Martin', 'J. Martin', { keepListed: true, absorbListed: true })).toContain('Les champs « personne » des projets qui citent « J. Martin » prendront le nom « Jean Martin ».');
     expect(text).toContain('Vous pourrez défaire cette fusion');
     expect(proposalText({ names: ['J. Martin', 'Jean Martin'], reason: 'initial' })).toBe('« J. Martin » et « Jean Martin » : écritures voisines (une initiale à la place d’un prénom).');
     expect(proposalText({ names: ['Zoe', 'Zoé'], reason: 'writing' })).toBe('« Zoe » et « Zoé » : écritures voisines (casse, accents, ponctuation ou espaces).');

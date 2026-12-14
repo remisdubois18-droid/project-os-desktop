@@ -21,6 +21,7 @@ import { LOCAL_STT_MODEL_FILES, LOCAL_STT_SAMPLE_RATE, LOCAL_STT_VAD_FILE } from
 import { encodeWavPcm16Mono } from '../../src/core/recordings/wav';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { pickPerson } from './helpers/personne';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -119,7 +120,7 @@ test('transcription, chemin court : import et micro, moteur préparé en un gest
     await expect(save).toBeDisabled(); // enregistrement refusé : trois passages à compléter
     await expect(panel).toContainText('À compléter avant d’enregistrer : Finalité, Responsable, À qui s’adresser.');
     await purpose.fill('Rédiger le compte rendu de la réunion.');
-    await panel.getByLabel('Responsable').fill('Direction de projet');
+    await pickPerson(panel.getByLabel('Responsable'), 'Direction de projet');
     await expect(save).toBeDisabled(); // un passage reste : le contact
     await expect(panel).toContainText('À compléter avant d’enregistrer : À qui s’adresser.');
     await panel.getByLabel('À qui s’adresser').fill('Camille Test');

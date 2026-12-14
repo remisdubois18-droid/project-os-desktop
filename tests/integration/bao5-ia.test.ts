@@ -50,9 +50,9 @@ describe('BAO-5 — envois à l’IA', () => {
     c = await app.call('providers.get', { id: c.id });
     await app.call('providers.enable', { id: c.id, rev: c.rev, consent: true, assistants: ['project'] });
 
+    const mia = (await app.call('people.add', { name: PERSON })).people[0]!.id;
     const action = await app.call('items.create', { projectId, typeKey: 'action', title: 'Action alpha', fields: { responsable: PERSON, charge: CHARGE, echeance: '2026-12-05' } });
     await app.call('items.create', { projectId, typeKey: 'ligne_budgetaire', title: 'Serveurs', fields: { montant_prevu: AMOUNT, categorie: 'materiel' } });
-    const mia = (await app.call('people.add', { name: PERSON })).people[0]!.id;
     const config = await app.call('finance.config', { projectId });
     const unit = config.config?.workload?.unit ?? 'j';
     const currency = config.config?.budget?.currency ?? '€';
