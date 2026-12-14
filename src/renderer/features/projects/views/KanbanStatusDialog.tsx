@@ -8,8 +8,8 @@ import './kanban-status.css';
 import { ANSWER_NO, ANSWER_YES, DIALOG_CANCEL, DIALOG_GROUPED, DIALOG_SAVE, DIALOG_TITLE, previewNo, previewYes } from './kanban-status-messages';
 
 export interface KanbanStatusDialogProps {
-  /** Choix en place ; `null` : pas encore répondu. Les aperçus sont calculés depuis ce choix (`switchPreview`). */
-  current: boolean | null;
+  /** Choix en place (vrai par défaut, audit US-029). Les aperçus sont calculés depuis ce choix (`switchPreview`). */
+  current: boolean;
   previewYes: readonly string[];
   previewNo: readonly string[];
   busy: boolean;
@@ -19,7 +19,7 @@ export interface KanbanStatusDialogProps {
 }
 
 export function KanbanStatusDialog({ current, previewYes: yes, previewNo: no, busy, error, onConfirm, onClose }: KanbanStatusDialogProps) {
-  const [value, setValue] = useState<boolean>(current ?? false);
+  const [value, setValue] = useState<boolean>(current);
   const name = useId();
   return (
     <Modal

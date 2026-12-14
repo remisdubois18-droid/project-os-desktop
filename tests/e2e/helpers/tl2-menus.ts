@@ -2,7 +2,7 @@
 import { expect, type ElectronApplication, type Locator, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../../src/core/contracts/bridge';
-import { launch, type Sandbox } from '../app';
+import { kanbanSansStatut, launch, type Sandbox } from '../app';
 import { applyHostedDisplay } from './kanban';
 import { ongletProjet } from './onglets-projet';
 
@@ -40,6 +40,7 @@ export async function setupBoard(s: Sandbox, projectName: string, count = 0): Pr
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   const projects = await api<{ id: string; name: string }[]>(page, 'projects.list', {});
   const projectId = projects.find((p) => p.name === projectName)!.id;
+  await kanbanSansStatut(page, projectId); // ces essais portent sur les menus du rangement libre (K-LIBRE)
   for (let n = 1; n <= count; n++) await api(page, 'items.create', { projectId, typeKey: 'action', title: `Carte ${n}` });
   await ongletProjet(page, 'Kanban', { exact: true });
   if (count > 0) await expect(page.locator('.kanban-card')).toHaveCount(count);
