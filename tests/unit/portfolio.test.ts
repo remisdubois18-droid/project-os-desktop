@@ -239,7 +239,7 @@ describe('charge partagée', () => {
     ]);
     expect(claire.unscheduled).toBe(2);
     expect(g.unscheduled.map((x) => x.title)).toEqual(['Sans date']);
-    expect(w.alerts[0]!.message).toBe('Surcharge : Claire — Semaine du 05/10/2026 : 7 j sur 2 projets pour une capacité partagée de 5 j (dépassement de 2 j).');
+    expect(w.alerts[0]!.message).toBe('Surcharge : Claire — Semaine du 05/10/2026 : 7 j sur 2 projets pour une capacité de 5 j (dépassement de 2 j).');
   });
 
   it('période mensuelle commune ; capacité d’une autre période ignorée', () => {

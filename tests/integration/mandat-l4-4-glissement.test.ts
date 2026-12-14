@@ -56,7 +56,7 @@ const fingerprint = (a: BackendApp) =>
   JSON.stringify([
     db(a).all('SELECT id, fields, state, rev, updated_at, deleted_at FROM items ORDER BY id'),
     db(a).all('SELECT id, from_id, to_id, kind FROM links ORDER BY id'),
-    db(a).all('SELECT * FROM portfolio_capacities ORDER BY resource'),
+    db(a).all('SELECT * FROM resources_capacities ORDER BY person_id, unit, period'),
   ]);
 
 async function seeded() {

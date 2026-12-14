@@ -5,14 +5,17 @@
  *   inscrit les nouvelles fiches par le registre du module `people` (clé de service, sans import du module) ;
  * - `PersonNames.replace` : renommage ou fusion d'une fiche — chaque champ qui porte l'ancien nom est réécrit, dans tous les projets
  *   (y compris clôturés, archivés ou à la corbeille : le nom suit la fiche), avec un événement « modifié » par élément ou projet ;
- * - `PersonNames.usage` : où une fiche est citée (retrait refusé tant qu'elle l'est).
+ * - `PersonNames.usage` : où une fiche est citée (retrait refusé tant qu'elle l'est) ;
+ * - D-328 : la personne d'un rôle de projet suit la même règle (`settleRolePerson` à l'attribution, `RoleNames` au renommage et à la fusion :
+ *   titulaire, et personnes relevées dans les absences datées).
  */
 import { PosError } from '../../../core/contracts/errors';
 import type { FieldValues } from '../../../core/contracts/entities';
 import type { FieldDef } from '../../../core/contracts/method';
 import { diffRecords } from '../../../core/domain/diff';
 import { findType } from '../../../core/domain/method-model';
-import { NO_PEOPLE_REGISTRY, PEOPLE_REGISTRY_SERVICE, replacePersonValues, settlePersonValues, usesPerson, type PeopleRegistry, type PersonNamesPort, type PersonUsage } from '../../../core/people/fields';
+import { NO_PEOPLE_REGISTRY, PEOPLE_REGISTRY_SERVICE, replacePersonValues, settlePersonName, settlePersonValues, usesPerson, type PeopleRegistry, type PersonNameHolder, type PersonNamesPort, type PersonUsage } from '../../../core/people/fields';
+import { sameName } from '../../../core/domain/workcal-resolve';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 
@@ -28,6 +31,13 @@ export function settlePersonFields(s: WorkspaceSession, defs: readonly FieldDef[
   if (!plan.ok) throw new PosError('VALIDATION', 'Certaines valeurs sont invalides.', plan.issues);
   if (plan.register.length) registry.register(plan.register);
   return plan.values;
+}
+
+/** D-328 : personne d'un rôle de projet réglée comme un champ « personne » (fiche gardée, alias remplacé, voisin refusé, nouveau inscrit). */
+export function settleRolePerson(s: WorkspaceSession, raw: string, label: string): string {
+  const plan = settlePersonName(registryOf(s), raw, label, { lenient: s.callInfo().replayed });
+  if (!plan.ok) throw new PosError('VALIDATION', plan.message, [{ path: 'person', message: plan.message }]);
+  return plan.name;
 }
 
 interface ProjectRow {
@@ -100,5 +110,73 @@ export class PersonNames implements PersonNamesPort {
       }
     }
     return out;
+  }
+}
+
+type RoleEntry = { person: string | null; absences?: { holder?: { person: string }; delegates?: { person: string | null }[] }[] } & Record<string, unknown>;
+
+/** D-328 : personnes des rôles de projet (colonne `projects.role_assignments`) — comptées avant un retrait, réécrites au renommage et à la fusion. */
+export class RoleNames implements PersonNameHolder {
+  readonly what = ['rôle de projet', 'rôles de projet'] as const;
+  constructor(private readonly s: WorkspaceSession) {}
+
+  private projects(): { id: string; roles: Record<string, RoleEntry> }[] {
+    return this.s.db
+      .all<{ id: string; role_assignments: string | null }>('SELECT id, role_assignments FROM projects WHERE role_assignments IS NOT NULL ORDER BY id')
+      .map((r) => ({ id: r.id, roles: parseJson<Record<string, RoleEntry>>(r.role_assignments, {}) }));
+  }
+
+  /** Les rôles réécrits (titulaire et relevés d'absence) ; `null` si rien ne change. */
+  private static rewrite(roles: Record<string, RoleEntry>, from: string, to: string): { next: Record<string, RoleEntry>; changed: { key: string; before: string | null; after: string | null }[] } | null {
+    const swap = (v: string | null | undefined) => (typeof v === 'string' && sameName(v, from) ? to : v);
+    let touched = false;
+    const changed: { key: string; before: string | null; after: string | null }[] = [];
+    const next: Record<string, RoleEntry> = {};
+    for (const [key, entry] of Object.entries(roles)) {
+      const person = swap(entry.person) ?? null;
+      if (person !== entry.person) changed.push({ key, before: entry.person, after: person });
+      const absences = entry.absences?.map((a) => ({
+        ...a,
+        ...(a.holder ? { holder: { ...a.holder, person: swap(a.holder.person)! } } : {}),
+        ...(a.delegates ? { delegates: a.delegates.map((d) => ({ ...d, person: swap(d.person) ?? null })) } : {}),
+      }));
+      if (JSON.stringify(absences) !== JSON.stringify(entry.absences)) touched = true;
+      next[key] = { ...entry, person, ...(absences ? { absences } : {}) };
+    }
+    return changed.length || touched ? { next, changed } : null;
+  }
+
+  usage(name: string): number {
+    let n = 0;
+    const cites = (v: unknown) => typeof v === 'string' && sameName(v, name);
+    for (const p of this.projects()) {
+      for (const entry of Object.values(p.roles)) {
+        // Le titulaire, et les titulaires et délégataires relevés dans les absences : `replace` les réécrit tous, `people.remove` les compte tous.
+        if (cites(entry.person) || (entry.absences ?? []).some((a) => cites(a.holder?.person) || (a.delegates ?? []).some((d) => cites(d.person)))) n += 1;
+      }
+    }
+    return n;
+  }
+
+  replace(from: string, to: string, correlationId: string): number {
+    let n = 0;
+    for (const p of this.projects()) {
+      const plan = RoleNames.rewrite(p.roles, from, to);
+      // Copie rendue (F3D) : lecture seule, elle garde le nom de l'époque.
+      if (!plan || this.s.handedBack(p.id)) continue;
+      this.s.projects.assertLentConfirmed({ id: p.id });
+      this.s.db.run('UPDATE projects SET role_assignments = ? WHERE id = ?', JSON.stringify(plan.next), p.id);
+      this.s.record({
+        projectId: p.id,
+        entityKind: 'project',
+        entityId: p.id,
+        action: 'role_assigned',
+        changes: plan.changed.map((c) => ({ field: `roles.${c.key}`, before: c.before, after: c.after })),
+        data: { summary: `Rôles du projet : « ${from} » renommée « ${to} »` },
+        correlationId,
+      });
+      n += plan.changed.length;
+    }
+    return n;
   }
 }

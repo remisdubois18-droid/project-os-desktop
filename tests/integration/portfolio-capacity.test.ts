@@ -1,14 +1,15 @@
 /**
  * Cohérence des chiffres de charge entre l'onglet « Charge » d'un projet (module Finance, chantier E) et la charge
- * partagée du portefeuille, sur les mêmes objets, via l'API réelle : mêmes valeurs affichées par cellule, capacité
- * par projet et capacité partagée distinctes (F-4), ressources identifiées par texte libre (homonymes, variantes
- * d'écriture) signalées plutôt que cachées derrière une somme.
+ * partagée du portefeuille, sur les mêmes objets, via l'API réelle : mêmes valeurs affichées par cellule, **une seule capacité
+ * par personne** (D-328, audit US-012 : saisie une fois, la même dans le projet et le portefeuille), ressources identifiées par
+ * leur nom (homonymes, variantes d'écriture) signalées plutôt que cachées derrière une somme.
  */
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { pilotagePhasesMethod, pilotageSimpleMethod } from '../fixtures/example-methods';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { setCapacity } from '../helpers/capacite';
 
 let env: TestEnv;
 let app: BackendApp;
@@ -56,26 +57,24 @@ describe('mêmes chiffres dans Finance et dans le Portefeuille', () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 9, 5, 10, 0, 0) });
     await action(alpha, 'Serveurs', { responsable: 'Claire', charge: 3, echeance: '2026-10-07' });
     await action(beta, 'Bascule', { responsable: 'Claire', charge: 4, echeance: '2026-10-08' });
-    // Capacité saisie dans chaque projet (Finance) : 5 j par semaine. Aucun projet n'est en surcharge.
-    await app.call('finance.setCapacity', { projectId: alpha, resource: 'Claire', capacity: 5 });
-    await app.call('finance.setCapacity', { projectId: beta, resource: 'Claire', capacity: 5 });
+    // D-328 : la capacité de Claire est saisie une fois, sur sa fiche (5 j par semaine).
+    const call = (m: string, p?: unknown) => app.call(m as never, p as never) as Promise<unknown>;
+    await setCapacity(call, 'Claire', 5);
     const a = await financeCell(alpha, 'Claire', '2026-10-05');
     const b = await financeCell(beta, 'Claire', '2026-10-05');
+    // Chaque projet seul tient dans la capacité ; la même capacité apparaît identique dans les deux projets et dans le portefeuille.
     expect([a?.load, a?.overload, b?.load, b?.overload]).toEqual([3, false, 4, false]);
-
-    // Portefeuille : la capacité par projet n'est pas reprise ; sans capacité partagée, pas de surcharge annoncée.
-    let claire = (await portfolioResource('Claire'))!;
-    expect(claire.capacity).toBeNull();
-    expect(claire.cells.find((c) => c.period === '2026-10-05')).toMatchObject({ load: 7, overload: false });
-    // Capacité partagée de 5 j : la surcharge n'apparaît qu'au niveau du portefeuille.
-    await app.call('portfolio.setCapacity', { resource: 'Claire', unit: 'j', period: 'week', capacity: 5 });
-    claire = (await portfolioResource('Claire'))!;
+    const capacityIn = async (projectId: string) => (await app.call('finance.workload', { projectId })).resources.find((r) => r.resource === 'Claire')!.capacity;
+    const claire = (await portfolioResource('Claire'))!;
+    expect([await capacityIn(alpha), await capacityIn(beta), claire.capacity]).toEqual([5, 5, 5]);
+    // La charge de tous les projets dépasse la capacité : la surcharge apparaît au niveau du portefeuille.
     expect(claire.cells.find((c) => c.period === '2026-10-05')).toMatchObject({ load: 7, overload: true });
-    // Les capacités par projet restent inchangées et sans surcharge.
-    expect((await financeCell(alpha, 'Claire', '2026-10-05'))?.overload).toBe(false);
-    // L'écart entre les deux capacités est expliqué.
+    // Modifiée une fois, elle change partout.
+    await setCapacity(call, 'Claire', 8);
+    expect([await capacityIn(alpha), await capacityIn(beta), (await portfolioResource('Claire'))!.capacity]).toEqual([8, 8, 8]);
+    expect((await portfolioResource('Claire'))!.cells.find((c) => c.period === '2026-10-05')).toMatchObject({ load: 7, overload: false });
     const w = await app.call('portfolio.workload', { period: 'week' });
-    expect(w.explanations.join(' ')).toContain('capacités saisies dans l’onglet « Charge » de chaque projet ne sont pas reprises');
+    expect(w.explanations.join(' ')).toContain('la même que dans l’onglet « Charge » de chaque projet');
   });
 });
 
@@ -102,14 +101,14 @@ describe('ressources identifiées par texte libre', () => {
     // D-319 : un nom voisin d'une fiche n'est enregistré qu'après l'inscription explicite d'une autre personne.
     await app.call('people.add', { name: 'helene martin' });
     await action(beta, 'Bascule', { responsable: 'helene martin', charge: 4, echeance: '2026-10-08' });
-    await app.call('portfolio.setCapacity', { resource: 'Hélène  Martin', unit: 'j', period: 'week', capacity: 5 });
+    await setCapacity((m, p) => app.call(m as never, p as never) as Promise<unknown>, 'Hélène  Martin', 5);
     const w = await app.call('portfolio.workload', { period: 'week' });
     const names = w.groups[0]!.resources.map((r) => [r.label, r.total, r.overloadedPeriods]);
     expect(names).toEqual([
       ['Hélène  Martin', 3, 0],
       ['helene martin', 4, 0],
     ]);
-    // La capacité partagée ne s'applique qu'à l'écriture exacte.
+    // La capacité de la fiche ne s'applique qu'à sa personne, pas à l'autre fiche voisine.
     expect(w.groups[0]!.resources.map((r) => r.capacity)).toEqual([5, null]);
     expect(w.nameWarnings).toContainEqual({
       unit: 'j',

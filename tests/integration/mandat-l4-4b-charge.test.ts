@@ -19,6 +19,7 @@ import { SHIFT_MAX } from '../../src/core/domain/successor-shift';
 import type { SlipResult } from '../../src/core/portfolio/dependency-slip';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { setCapacity } from '../helpers/capacite';
 
 let current: BackendApp | null = null;
 const bridge = {
@@ -61,7 +62,7 @@ const fingerprint = (a: BackendApp) =>
   JSON.stringify([
     db(a).all('SELECT id, fields, state, rev, updated_at, deleted_at FROM items ORDER BY id'),
     db(a).all('SELECT id, from_id, to_id, kind FROM links ORDER BY id'),
-    db(a).all('SELECT * FROM portfolio_capacities ORDER BY resource'),
+    db(a).all('SELECT * FROM resources_capacities ORDER BY person_id, unit, period'),
   ]);
 
 async function seeded() {
@@ -80,7 +81,7 @@ async function seeded() {
   const baies = await action(ferry.id, 'Baies', { responsable: 'Claire', charge: 5, debut: '2031-10-20', echeance: '2031-10-24' });
   const cablage = await action(jaures.id, 'Câblage', { responsable: 'Claire', charge: 4, debut: '2031-10-27', echeance: '2031-10-30' });
   await a.call('links.create', { projectId: ferry.id, fromId: baies.id, toId: fibre.id, kind: 'depends_on' });
-  await a.call('portfolio.setCapacity', { resource: 'Claire', unit: 'j', period: 'week', capacity: 5 });
+  await setCapacity((m, p) => a.call(m as never, p as never) as Promise<unknown>, 'Claire', 5);
   return { a, reseau, ferry, jaures, fibre, baies, cablage };
 }
 type Seed = Awaited<ReturnType<typeof seeded>>;

@@ -9,7 +9,7 @@
  *   **appliqué** à un projet que si l'unité de charge de la méthode du projet et la devise de son budget sont les mêmes. Sinon il
  *   n'est ni appliqué ni converti, et c'est dit (même règle que les capacités, écart EC-26, `splitCapacities`) ;
  * - **deux taux pour une même personne** (après une fusion) : aucun n'est appliqué tant qu'un seul n'est pas choisi ; jamais
- *   d'addition ni de choix silencieux (même esprit que `chooseCapacity`) ;
+ *   d'addition ni de choix silencieux ;
  * - une **affectation** donne à une personne une part (%) de la charge d'un élément ; total au plus 100 % ; le reste (100 % − total)
  *   reste sur la personne du champ « personne » de l'élément, sinon « sans ressource » ;
  * - **fusion** : l'identifiant d'une personne absorbée suit la personne gardée (`personIdResolver`) ; **retrait** : la part reste
@@ -81,6 +81,30 @@ export interface ResourceRatesSource {
   stored(): StoredRatesView | null;
 }
 export const NO_RATES_SOURCE: ResourceRatesSource = { stored: () => null };
+
+/**
+ * D-328 (audit US-012, DATA-04) — **une seule capacité par personne** : saisie une fois sur la fiche de la personne (identifiant de la
+ * liste des personnes), par unité de charge et par période, et lue telle quelle par l'onglet « Charge » de chaque projet et par la charge
+ * du portefeuille. Le module `resources` l'inscrit à l'ouverture de l'espace sous cette clé ; les consommateurs la retrouvent par la même
+ * clé, sans importer le module. `name` : nom d'aujourd'hui de la personne (une personne absorbée par une fusion suit la personne gardée,
+ * qui garde sa propre capacité si elle en a une ; une personne retirée de la liste n'a plus de capacité). Jamais d'erreur : illisibles, aucune.
+ */
+export const RESOURCE_CAPACITIES_SERVICE = 'resources.capacities';
+export interface StoredPersonCapacity {
+  readonly personId: string;
+  readonly name: string;
+  readonly unit: string;
+  readonly period: 'week' | 'month';
+  readonly capacity: number;
+  readonly updatedAt: string;
+  readonly updatedBy: string;
+}
+export interface ResourceCapacitiesSource {
+  list(): readonly StoredPersonCapacity[];
+}
+export const NO_CAPACITIES_SOURCE: ResourceCapacitiesSource = { list: () => [] };
+/** Borne d'une capacité (transport) : celle des anciennes saisies. */
+export const CAPACITY_MAX = 1_000_000;
 
 /* ------------------------------------------------------------------------------------------------ Taux */
 
