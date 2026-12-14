@@ -1,10 +1,10 @@
 /**
- * D-329 (2) : liens posés sur une tâche récapitulative, dans le chemin critique (`summary-links.ts` + `critical-path.ts`). Valeurs comptées à la main.
+ * D-329 (2) : liens posés sur une tâche récapitulative, dans le chemin critique (`parent-links.ts` + `critical-path.ts`). Valeurs comptées à la main.
  * Calendrier lundi à vendredi ; janvier 2027 : lundi 4, 11, 18.
  */
 import { describe, expect, it } from 'vitest';
 import { criticalPath } from '../../src/core/domain/critical-path';
-import { withSummaryLinks } from '../../src/core/domain/summary-links';
+import { withParentLinks } from '../../src/core/domain/parent-links';
 import { createWorkCalendar } from '../../src/core/domain/workdays';
 
 const week = createWorkCalendar({ weekdays: [1, 2, 3, 4, 5] });
@@ -16,9 +16,9 @@ const parents = new Map<string, string | null>([
   ['S', null],
 ]);
 
-describe('withSummaryLinks', () => {
+describe('withParentLinks', () => {
   it('fin → début arrivant sur un parent : vers chaque sous-tâche ; partant d’un parent : depuis chaque sous-tâche', () => {
-    const out = withSummaryLinks(parents, [
+    const out = withParentLinks(parents, [
       { pred: 'A', succ: 'P' },
       { pred: 'P', succ: 'S', type: 'fs', lag: 2 },
     ]);
@@ -26,7 +26,7 @@ describe('withSummaryLinks', () => {
   });
 
   it('début → début vers un parent : hérité ; fin → fin vers un parent ou début → début depuis un parent : laissé sur le parent', () => {
-    const out = withSummaryLinks(parents, [
+    const out = withParentLinks(parents, [
       { pred: 'A', succ: 'P', type: 'ss' },
       { pred: 'A', succ: 'P', type: 'ff' },
       { pred: 'P', succ: 'S', type: 'ss' },
@@ -35,7 +35,7 @@ describe('withSummaryLinks', () => {
   });
 
   it('lien entre un parent et sa sous-tâche : retiré ; lien d’un autre projet : gardé tel quel ; tâche non calculée : aucun lien hérité', () => {
-    const out = withSummaryLinks(parents, [{ pred: 'P', succ: 'C1' }, { pred: 'X', succ: 'P', external: true }, { pred: 'A', succ: 'P' }], new Set(['A', 'P', 'C1', 'S']));
+    const out = withParentLinks(parents, [{ pred: 'P', succ: 'C1' }, { pred: 'X', succ: 'P', external: true }, { pred: 'A', succ: 'P' }], new Set(['A', 'P', 'C1', 'S']));
     expect(out).toEqual([{ pred: 'X', succ: 'P', external: true }, { pred: 'A', succ: 'P' }, { pred: 'A', succ: 'C1' }]);
   });
 });
@@ -51,7 +51,7 @@ describe('chemin critique avec une tâche récapitulative', () => {
       { id: 'C2', start: '2027-01-07', end: '2027-01-13' },
       { id: 'S', start: '2027-01-14', end: '2027-01-15' },
     ];
-    const links = withSummaryLinks(parents, [
+    const links = withParentLinks(parents, [
       { pred: 'A', succ: 'P' },
       { pred: 'P', succ: 'S' },
     ]);
@@ -70,7 +70,7 @@ describe('chemin critique avec une tâche récapitulative', () => {
       { id: 'P', start: '2027-01-06', end: '2027-01-08' },
       { id: 'C1', start: '2027-01-06', end: '2027-01-08' },
     ];
-    const r = criticalPath({ calendar: week, tasks, links: withSummaryLinks(parents, [{ pred: 'A', succ: 'P' }]) });
+    const r = criticalPath({ calendar: week, tasks, links: withParentLinks(parents, [{ pred: 'A', succ: 'P' }]) });
     expect(r.lateLinks).toEqual([
       { pred: 'A', succ: 'P', days: 1 },
       { pred: 'A', succ: 'C1', days: 1 },
