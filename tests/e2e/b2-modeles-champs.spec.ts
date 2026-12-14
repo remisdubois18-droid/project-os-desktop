@@ -29,6 +29,9 @@ test('génération : un seul formulaire pour les champs du document, refus au cl
   await page.getByLabel('Nom de l’espace').fill('Espace champs');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace champs'));
   await page.getByLabel('Votre nom').fill('Camille Test');
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace champs');
 
@@ -95,6 +98,9 @@ test('le fichier d’un modèle : récupérer, renommer, remplacer le fichier d�
   await page.getByLabel('Nom de l’espace').fill('Espace fichiers');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace fichiers'));
   await page.getByLabel('Votre nom').fill('Camille Test');
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace fichiers');
   await api(page, 'methods.importDefinition', { definition: champsMethod() });
@@ -150,6 +156,9 @@ async function newSpace(name: string) {
   await page.getByLabel('Nom de l’espace').fill(name);
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, name));
   await page.getByLabel('Votre nom').fill('Camille Test');
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText(name);
   return { s, app, page };

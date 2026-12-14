@@ -50,6 +50,9 @@ test('supprimer A-1, ouvrir sa fiche depuis l’historique, « Restaurer A-1 » 
   await applyHostedDisplay(app);
   await page.getByLabel('Nom de l’espace').fill('Fiche');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Fiche'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   const alpha = await api<{ id: string }>(page, 'projects.create', { name: 'Alpha', methodKey: 'builtin.simple', methodVersion: '1.3.0', fields: {} });
   await api(page, 'items.create', { projectId: alpha.id, typeKey: 'action', title: 'Première action' });

@@ -42,6 +42,8 @@ Statuts : **Proposée** (hypothèse de travail de la coordination, réversible, 
 - Conséquences : aucune compilation native, construction simple sous Windows et en Cloud ; l'API `node:sqlite` est
   signalée « en développement actif » par Node : risque maîtrisé par le port `Db` (bascule vers `better-sqlite3` en
   un fichier).
+- Révision du 2026-12-14 (D-315, constat SEC-01 de l'audit) : `node:sqlite` ne chiffre pas ; le port `Db` passe à
+  `better-sqlite3-multiple-ciphers` (module N-API précompilé, embarqué dans `resources/sqlite`), base chiffrée par espace.
 
 ## ADR-0003 — Métamodèle : types configurables + traits + rôles + conditions déclaratives
 

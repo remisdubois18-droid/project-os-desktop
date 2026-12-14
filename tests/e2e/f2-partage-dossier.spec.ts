@@ -57,6 +57,9 @@ async function createSpace(page: Page, s: Sandbox, space: string, person: string
   await page.getByLabel('Nom de l’espace').fill(space);
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, space));
   await page.getByLabel('Votre nom').fill(person);
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText(space);
 }
@@ -320,6 +323,9 @@ test('Paul enregistre un projet dans le dossier partagé, Marie l’ouvre depuis
     await expect(page.getByLabel('Votre nom')).toHaveAttribute('readonly', '');
     await page.getByLabel('Nom de l’espace').fill('Second espace');
     await page.getByLabel('Dossier de l’espace').fill(join(marieBox.workspaces, 'Second espace'));
+    await page.locator('#ws-password').fill('essai-chiffrement');
+    await page.locator('#ws-password2').fill('essai-chiffrement');
+    await page.locator('#ws-remember').check();
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Second espace');
     expect((await invoke(marie.page, 'profile.nameStatus'))).toMatchObject({ name: 'Marie', confirmed: true, locked: false, changesLeft: 1 });

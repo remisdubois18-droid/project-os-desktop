@@ -19,7 +19,7 @@ import { expectedSchemaObjects } from '../../src/backend/modules/backup/schema';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import { workspacePaths } from '../../src/backend/workspace/layout';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import { testEnv, type TestEnv } from '../helpers/backend';
+import { openWorkspaceDbFile, testEnv, type TestEnv } from '../helpers/backend';
 
 let env: TestEnv;
 let tmp = '';
@@ -62,7 +62,7 @@ async function refused(a: BackendApp, path: string): Promise<PosError> {
 describe('objets de schéma hostiles refusés à la restauration (D-2)', () => {
   it('espace sain : le catalogue attendu égalise exactement le schéma réel (source : migrations)', async () => {
     const { dir } = await space();
-    const db = new SqliteDb(workspacePaths(dir).db, { readOnly: true });
+    const db = openWorkspaceDbFile(workspacePaths(dir).db, env.root, { readOnly: true });
     try {
       const applied = readMigrations(db).map((m) => m.id);
       const expected = expectedSchemaObjects(BACKEND_MODULES, applied);
