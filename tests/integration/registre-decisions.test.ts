@@ -81,6 +81,19 @@ describe('registre unique des décisions (FUN-07)', () => {
     expect(visa).toMatchObject({ decidedBy: 'Lucie Bernard', reserves: 'Dater l’annexe', reason: null, ref: doc.item.ref, target: { kind: 'item', itemId: doc.item.id } });
   });
 
+  it('jour d’une décision : sa date, sinon (prise) le jour de la réunion liée ; jamais une échéance', async () => {
+    const { app, alpha } = await base();
+    let d = await app.call('items.create', { projectId: alpha.id, typeKey: 'decision', title: 'Prise en comité sans date', fields: { decideur: 'Lou', date_decision: '2026-10-01' } });
+    d = await app.call('items.transition', { id: d.id, rev: d.rev, to: 'prise' });
+    d = await app.call('items.update', { id: d.id, rev: d.rev, fields: { date_decision: null } });
+    const r = await app.call('items.create', { projectId: alpha.id, typeKey: 'reunion', title: 'COPIL', fields: { date_reunion: '2026-10-03' } });
+    let reg = await app.call('decisions.register', { projectId: alpha.id });
+    expect(reg.entries[0]).toMatchObject({ title: 'Prise en comité sans date', date: null, outcome: 'taken' });
+    await app.call('links.create', { projectId: alpha.id, fromId: d.id, toId: r.id, kind: 'decided_in' });
+    reg = await app.call('decisions.register', { projectId: alpha.id });
+    expect(reg.entries[0]).toMatchObject({ title: 'Prise en comité sans date', date: '2026-10-03' });
+  });
+
   it('tout l’espace : les projets vivants seulement ; un projet supprimé sort du registre de l’espace et rend un registre vide', async () => {
     const { app, alpha, beta } = await base();
     await app.call('items.create', { projectId: alpha.id, typeKey: 'decision', title: 'A1' });

@@ -137,7 +137,9 @@ export function itemDecisionEntries(def: MethodDefinition, projectId: string, it
       source: DECISION_SOURCE_ITEM,
       sourceLabel: type?.label ?? 'Décision',
       projectIds: [projectId],
-      date: roleDate(type, it.fields, 'date', 'due'),
+      // Jour de la décision : sa date ; à défaut, pour une décision prise, le jour de la réunion où elle a été prise. Une échéance
+      // (rôle `due`) n'est pas un jour de décision : jamais lue ici.
+      date: roleDate(type, it.fields, 'date') ?? (state?.category === 'done' ? (row.meetings.map((m) => m.date).find((d) => d !== null) ?? null) : null),
       at: it.updatedAt,
       ref: it.ref,
       title: it.title,
@@ -238,13 +240,16 @@ export function visaDecisionEntry(v: VisaFact): DecisionEntry {
 
 const REF_ORDER = new Intl.Collator('fr', { numeric: true });
 
+/** Rang de tri : 0 décision à prendre sans date, 1 décision datée, 2 décision prise (ou close) sans date. */
+const rank = (e: DecisionEntry): number => (e.date !== null ? 1 : e.outcome === 'pending' ? 0 : 2);
+
 /**
- * Ordre du registre : d'abord les décisions sans date (à prendre), puis de la plus récente à la plus ancienne (jour, puis
- * horodatage) ; à égalité, par référence puis par clé (ordre stable).
+ * Ordre du registre : d'abord les décisions à prendre sans date, puis les décisions datées de la plus récente à la plus ancienne
+ * (jour, puis horodatage), enfin les décisions prises sans date ; à égalité, par référence puis par clé (ordre stable).
  */
 export function sortDecisions(entries: readonly DecisionEntry[]): DecisionEntry[] {
   return [...entries].sort((a, b) => {
-    if ((a.date === null) !== (b.date === null)) return a.date === null ? -1 : 1;
+    if (rank(a) !== rank(b)) return rank(a) - rank(b);
     const byDay = (b.date ?? '').localeCompare(a.date ?? '');
     if (byDay !== 0) return byDay;
     const byAt = (b.at ?? '').localeCompare(a.at ?? '');
@@ -296,7 +301,7 @@ export function filterDecisions(entries: readonly DecisionEntry[], f: DecisionFi
 export function decisionSources(entries: readonly DecisionEntry[]): { key: string; label: string }[] {
   const seen = new Map<string, string>();
   for (const e of entries) {
-    const key = e.source === DECISION_SOURCE_ITEM ? DECISION_SOURCE_ITEM : e.source;
+    const key = e.source;
     if (!seen.has(key)) seen.set(key, e.source === DECISION_SOURCE_ITEM ? 'Décisions' : e.source === DECISION_SOURCE_MILESTONE ? 'Jalons et points de validation' : e.sourceLabel);
   }
   return [...seen].map(([key, label]) => ({ key, label }));
