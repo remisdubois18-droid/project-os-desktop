@@ -9,7 +9,7 @@ import { expect, test, type ElectronApplication, type Locator, type Page } from 
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { IPC_INVOKE_CHANNEL } from '../../src/core/contracts/bridge';
-import { launch, sandbox, shot, type Sandbox } from './app';
+import { kanbanSansStatut, launch, sandbox, shot, type Sandbox } from './app';
 import { applyHostedDisplay, dragCardToPosition } from './helpers/kanban';
 import { ongletProjet } from './helpers/onglets-projet';
 
@@ -119,6 +119,7 @@ test('la fiche, puis le Kanban : raisons du refus, fenêtre d’exception justif
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
   // 2. Le Kanban : aucune fenêtre, aucune raison, aucun mot de la liste, rien d'écrit par un glisser.
+  await kanbanSansStatut(page, projectId); // le tableau en rangement libre (K-LIBRE) : le glisser n'écrit rien
   const a2 = await api<{ id: string; rev: number }>(page, 'items.create', { projectId, typeKey: 'action', title: 'Faire valider le plan' });
   await api(page, 'items.transition', { id: a2.id, rev: a2.rev, to: 'en_cours' });
   await expect(page.locator('.kanban-card[data-item-ref="A-2"]')).toBeVisible();
