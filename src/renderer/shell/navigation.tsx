@@ -8,9 +8,11 @@ export type Route =
   /** `filter` : filtre sur lequel « Projets » s'ouvre (« Actifs » sans paramètre). */
   | { kind: 'projects'; filter?: ProjectsFilter | undefined }
   /** `itemId` : fiche d'un objet à ouvrir à l'arrivée (panneaux des modules, P3-7), si l'objet appartient au projet.
-   * `returnTo` (mandat D-288, suites-v2, S33 ; ajout de la coordination) : écran où revenir à la fermeture de la fiche ouverte. */
-  | { kind: 'project'; projectId: string; tab?: string | undefined; itemId?: string | undefined; returnTo?: 'my-work' | undefined }
-  | { kind: 'section'; key: string }
+   * `returnTo` (mandat D-288, suites-v2, S33 ; ajout de la coordination) : écran où revenir à la fermeture de la fiche ouverte.
+   * `anchor` (D-332) : repère de la ligne à montrer dans l'onglet `tab` à l'arrivée (paramètre d'ouverture de l'onglet, `TabOpening`). */
+  | { kind: 'project'; projectId: string; tab?: string | undefined; itemId?: string | undefined; returnTo?: 'my-work' | undefined; anchor?: string | undefined }
+  /** `anchor` (D-332) : repère de la ligne à montrer à l'arrivée dans la rubrique (`useSectionAnchor`) ; sans lui, la rubrique s'ouvre en tête. */
+  | { kind: 'section'; key: string; anchor?: string | undefined }
   /** Entrées propres au cadre de l'espace (chantier U, lot U3 ; ajouts) : « Mon travail », « Réunions », « Toutes les
    * rubriques », « Aide ». */
   | { kind: 'my-work' }
@@ -48,6 +50,11 @@ export interface NavigationApi {
 /** Filtre demandé par la route (« Actifs » par défaut ou pour toute autre route). */
 export function projectsFilterOf(route: Route): ProjectsFilter {
   return route.kind === 'projects' ? (route.filter ?? 'active') : 'active';
+}
+
+/** Repère demandé à l'arrivée dans la rubrique `key` (D-332), lu par la rubrique à son montage ; `null` sans repère. */
+export function sectionAnchorOf(route: Route, key: string): string | null {
+  return route.kind === 'section' && route.key === key ? (route.anchor ?? null) : null;
 }
 
 export const NavigationContext = createContext<NavigationApi | null>(null);
