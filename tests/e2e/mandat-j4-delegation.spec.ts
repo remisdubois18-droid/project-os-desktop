@@ -17,6 +17,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { p, writeDocx } from '../fixtures/documents/docx-builder';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { pickPerson } from './helpers/personne';
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -182,7 +183,7 @@ test('visa par délégation : pannes dites, relance, absence corrigée, visa cha
   await expect.poll(async () => ((await api(page, 'phases.overview', { projectId: projet.id })).points as Json[]).find((x) => x.key === 'pt_arbitrage')!.checks.find((c: Json) => c.message === 'Documents obligatoires fournis').ok).toBe(true);
 
   // « Suppléant » passe de Luc à Paul : l'encart dit toujours ce que Luc tenait ; le document reste fourni (A+).
-  await page.getByLabel('Personne du rôle « Suppléant »').fill('Paul Durand');
+  await pickPerson(page.getByLabel('Personne du rôle « Suppléant »'), 'Paul Durand');
   await ligneRole(page, 'suppleant').getByRole('button', { name: 'Enregistrer' }).click();
   await expect(ligneRole(page, 'suppleant').getByRole('button', { name: 'Enregistrer' })).toBeDisabled();
   await expect(document(page)).toHaveAttribute('data-expected-document', 'provided');

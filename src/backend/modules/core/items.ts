@@ -23,6 +23,7 @@ import { judgeParentMove, WBS_MAX_DEPTH } from '../../../core/domain/wbs-tree';
 // BAO-8, relance 1 de 4a (D-271, CH-211) : données de l'outil d'une ligne budgétaire (cause, coût, « vu », somme gardée).
 // Relance 2 (CH-231) : lecture tolérante (`budgetToolReadFields`) ; (CH-233) : marque « dépassement disparu » à l'écriture.
 import { budgetToolFields, budgetToolReadFields, paidOverrunGoneMark } from '../../../core/finance/budget-outlook';
+import { settlePersonFields } from './person-names';
 
 interface ItemRow {
   id: string;
@@ -213,7 +214,7 @@ export class ItemService {
         if (requestedPhase === undefined && phase !== null) requestedPhase = phase;
       }
       const resolved = this.resolvePhase(def, project, requestedPhase);
-      const { title, state, values, issues } = decideCreation({
+      const { title, state, values: decided, issues } = decideCreation({
         type,
         workflow: findWorkflow(def, type.key),
         title: params.title,
@@ -223,6 +224,8 @@ export class ItemService {
       });
       if (!this.s.callInfo().replayed && isBlankText(params.title) && !issues.some((i) => i.path === 'title')) issues.push({ path: 'title', message: 'Le titre est obligatoire.' });
       if (issues.length) throw new PosError('VALIDATION', 'Certaines valeurs sont invalides.', issues);
+      // Fiches de personnes uniques (D-319) : un champ « personne » porte le nom exact d'une fiche ; une nouvelle fiche est inscrite ici.
+      const values = settlePersonFields(this.s, type.fields, {}, decided);
       // BAO-2 : parent contrôlé avant le droit, comme le document attendu. Un élément à créer n'a pas d'enfant (hauteur 1).
       if (params.parentId !== undefined) this.checkParent(project.id, { id: '', ref: 'le nouvel élément' }, params.parentId, 1);
 
@@ -292,7 +295,9 @@ export class ItemService {
       const issues = [...this.rejectComputed(type, params.fields), ...patched.issues];
       const computed = applyFormulas(defs, patched.values, title);
       // BAO-8, relances 2 et 3 de 4a (CH-233) : marque « dépassement disparu » posée ou retirée par l'outil dans la même opération.
-      const values = params.fields ? paidOverrunGoneMark(def, type.key, current.fields, computed, params.fields) : computed;
+      const marked = params.fields ? paidOverrunGoneMark(def, type.key, current.fields, computed, params.fields) : computed;
+      // Fiches de personnes uniques (D-319) : valeurs changées réglées (refus d'un nom voisin, nouvelle fiche inscrite).
+      const values = params.fields && !patched.issues.length ? settlePersonFields(this.s, type.fields, current.fields, marked) : marked;
       if (!title || (!this.s.callInfo().replayed && isBlankText(title))) issues.push({ path: 'title', message: 'Le titre est obligatoire.' });
       issues.push(...missingRequired(type.fields, values), ...this.checkReferences(type, project.id, values, current.id), ...resolved.issues);
       if (issues.length === 0) issues.push(...evaluateRules(type, { title, state: current.state, fields: values }).errors);

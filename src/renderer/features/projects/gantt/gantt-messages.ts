@@ -27,7 +27,7 @@ export const CALENDAR_UNREAD =
 export const CALENDAR_SENTENCE =
   'Marges et chemin critique comptés en jours de travail de la personne en charge de chaque élément (sinon de l’équipe), dits dans la colonne « Jours comptés » ; jours non travaillés de l’équipe hachurés.';
 export const RULE_SENTENCE =
-  'Le calcul ne déplace aucune date. Un geste du Gantt qui bouge un élément, ou un lien ajouté ou changé ici, repousse juste assez ses successeurs non terminés et non annulés (jamais avancés) ; un seul « Annuler » remet tout. Éléments annulés : hors du calcul. Éléments terminés : gardés avec leurs dates. Jalons d’étape : en lecture (ils se changent dans l’onglet « Étapes et jalons »).';
+  'Le calcul des marges ne déplace aucune date ; « Recalculer le planning… » place les tâches d’après leurs dépendances, après votre accord. Un geste du Gantt qui bouge un élément, ou un lien ajouté ou changé ici, repousse juste assez ses successeurs non terminés et non annulés (jamais avancés) ; un seul « Annuler » remet tout. Éléments annulés : hors du calcul. Éléments terminés : gardés avec leurs dates. Jalons d’étape : en lecture (ils se changent dans l’onglet « Étapes et jalons »).';
 export const CRITICAL_LEGEND = 'Barre à bord épais et marquée « ! » : élément critique (marge nulle ou négative).';
 
 export const TABLE_CAPTION = 'Éléments du Gantt';
@@ -176,3 +176,46 @@ export const OWN_OUTSIDE = 'dates propres plus courtes';
 export const ownDates = (own: { start: string; end: string } | null): string => (own ? `dates propres : ${formatDateFr(own.start)} → ${formatDateFr(own.end)}` : 'sans dates propres');
 export const OUT_OF_FILTER = 'hors filtre';
 export const foldLabel = (expanded: boolean, ref: string): string => (expanded ? `Replier ${ref}` : `Déplier ${ref}`);
+
+/* -------------------------------------------------------------------------------------------------- Recalcul du planning (D-323) */
+
+export const RESCHEDULE_BUTTON = 'Recalculer le planning…';
+export const RESCHEDULE_TITLE = 'Recalculer le planning';
+export const RESCHEDULE_INTRO =
+  'Place chaque tâche d’après ses dépendances (type et décalage de chaque lien), en gardant sa durée en jours de travail de la personne en charge, selon les règles de calcul de Microsoft Project. Rien n’est écrit avant « Appliquer ».';
+export const RESCHEDULE_MODE_LEGEND = 'Tâches qui pourraient commencer plus tôt';
+export const RESCHEDULE_MODE_PUSH = 'Les laisser à leur date (seulement repousser les tâches en retard sur leurs dépendances)';
+export const RESCHEDULE_MODE_ASAP = 'Les avancer aussi, dès que leurs liens le permettent (« dès que possible »), jamais avant la première date du planning';
+export const RESCHEDULE_FIXED_RULE =
+  'Jamais déplacées : tâches terminées ou commencées, tâches qui ont des sous-éléments, jalons d’étape. Tâches annulées : hors du calcul. Une tâche sans prédécesseur reste à sa date.';
+export const RESCHEDULE_CHANGED = 'Le planning a changé depuis l’ouverture de cette fenêtre : voici la proposition à jour. Rien n’a été écrit ; vérifiez puis appliquez.';
+export const RESCHEDULE_APPLY = 'Appliquer';
+export const RESCHEDULE_CLOSE = 'Fermer';
+export const RESCHEDULE_NOTHING = 'Le planning est déjà à jour : aucune tâche à déplacer.';
+export const RESCHEDULE_NO_CALENDAR = 'Jours de l’équipe non lus : le planning ne peut pas être recalculé.';
+export const RESCHEDULE_NO_RIGHTS = 'Votre compte ne peut pas changer les dates de ce projet : le recalcul est seulement montré.';
+export const rescheduleCycle = (refs: readonly string[]) => `Dépendances en boucle entre ${refs.join(', ')} : rien n’est calculé. Retirez un lien de la boucle, puis recommencez.`;
+export const RESCHEDULE_COL_TASK = 'Tâche';
+export const RESCHEDULE_COL_BEFORE = 'Avant';
+export const RESCHEDULE_COL_AFTER = 'Après';
+export const RESCHEDULE_COL_SHIFT = 'Écart';
+export const rescheduleSpan = (s: { start: string; end: string }) => (s.start === s.end ? formatDateFr(s.start) : `${formatDateFr(s.start)} → ${formatDateFr(s.end)}`);
+export const rescheduleShift = (n: number) => (n > 0 ? `+ ${days(n)} de travail` : n < 0 ? `− ${days(-n)} de travail` : 'durée recalée');
+export const rescheduleCount = (n: number) => `${n} ${n > 1 ? 'tâches à déplacer' : 'tâche à déplacer'}.`;
+export const rescheduleFinish = (before: string | null, after: string | null) =>
+  before === null || after === null ? '' : before === after ? `Fin du planning inchangée : ${formatDateFr(after)}.` : `Fin du planning : ${formatDateFr(before)} → ${formatDateFr(after)}.`;
+const FIXED_WORDS: Record<string, string> = {
+  done: 'est terminé',
+  started: 'est commencé',
+  parent: 'a des sous-éléments',
+  locked: 'n’a pas de dates modifiables ici',
+  out_of_range: 'sortirait de 2000 à 2999',
+};
+/** « R-14 est terminé, ses dépendances demandent 2 jours de travail plus tard : ses dates ne changent pas. » */
+export const rescheduleKept = (k: { ref: string; why: string | { text: string }; days: number }) =>
+  typeof k.why === 'string'
+    ? `${k.ref} ${FIXED_WORDS[k.why] ?? k.why}${k.days > 0 ? `, ses dépendances demandent ${days(k.days)} de travail plus tard` : ''} : ses dates ne changent pas.`
+    : `${k.ref} : ses dates ne changent pas (${k.why.text}).`;
+export const rescheduleIgnored = (n: number) =>
+  n === 0 ? '' : `${n} ${n > 1 ? 'liens ignorés' : 'lien ignoré'} (autre projet, élément hors de cette vue ou sans dates).`;
+export const rescheduleDone = (n: number, finish: string) => `Planning recalculé : ${n} ${n > 1 ? 'tâches déplacées' : 'tâche déplacée'}. ${finish}`.trim();

@@ -9,6 +9,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { pickPerson } from './helpers/personne';
 
 const METHOD: MethodDefinition = {
   format: 'project-os/method',
@@ -111,7 +112,7 @@ test('transition limitée à un type dans le Studio, puis appliquée aux éléme
 
   await page.getByRole('button', { name: '+ Action' }).click();
   await dialog.getByLabel('Titre').fill('Préparer le serveur');
-  await dialog.getByLabel('Responsable').fill('Alice');
+  await pickPerson(dialog.getByLabel('Responsable'), 'Alice');
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
   await page.locator('tr[data-item-ref="A-1"]').getByRole('button', { name: 'Préparer le serveur' }).click();
