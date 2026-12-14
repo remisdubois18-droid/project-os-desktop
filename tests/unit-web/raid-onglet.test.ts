@@ -88,12 +88,35 @@ describe('onglet RAID', () => {
   });
 
   it('avec le droit : criticité et niveau du registre (aucune seconde règle)', () => {
-    state.query.data = { status: 'ready', scoreLabel: 'Criticité', scores: new Map([['id-RQ-1', 9]]), levels: new Map([['id-RQ-1', { key: 'eleve', label: 'Élevé', color: '#ea580c' }]]) };
+    state.query.data = { status: 'ready', register: { configured: true, issues: [], types: [], typeKey: null, scope: 'all', rows: [], matrix: null, legend: [], explanations: [], treatmentColumns: [], ownerLabel: null, scoreLabel: 'Criticité' }, rows: new Map(), scoreLabel: 'Criticité', scores: new Map([['id-RQ-1', 9]]), levels: new Map([['id-RQ-1', { key: 'eleve', label: 'Élevé', color: '#ea580c' }]]) };
     const h = html();
     expect(h).toContain('>Criticité<');
     expect(h).toContain('>Niveau<');
     expect(h).toContain('data-level="eleve"');
     expect(h).not.toContain('Votre compte ne peut pas lire');
+  });
+
+  it('audit US-020 : la section « Risques » porte la matrice, la cotation et le traitement du registre (ancien onglet « Risques »)', () => {
+    const level = { key: 'eleve', label: 'Élevé', color: '#ea580c' };
+    const row = { id: 'id-RQ-1', ref: 'RQ-1', title: 'Fournisseur en retard', typeKey: 'risque', state: null, stateLabel: null, category: null, probability: { key: 'probable', label: 'Probable', rank: 3 }, impact: { key: 'majeur', label: 'Majeur', rank: 3 }, rated: true, score: 9, level, owner: null, treatment: [{ key: 'mesures', label: 'Mesures', value: 'Relance hebdomadaire' }] };
+    const matrix = {
+      probabilities: [{ key: 'probable', label: 'Probable', rank: 1 }],
+      impacts: [{ key: 'majeur', label: 'Majeur', rank: 1 }],
+      probabilityLabel: 'Probabilité',
+      impactLabel: 'Impact',
+      cells: [{ probability: 'probable', impact: 'majeur', score: 9, level, itemIds: ['id-RQ-1', 'id-absent'] }],
+      unratedIds: [],
+    };
+    const register = { configured: true, issues: [], types: [], typeKey: 'risque', scope: 'all', rows: [row], matrix, legend: [{ ...level, min: 6 }], explanations: ['Criticité = probabilité × impact.', 'Niveau = seuil.'], treatmentColumns: [{ key: 'mesures', label: 'Mesures' }], ownerLabel: null, scoreLabel: 'Criticité' };
+    state.query.data = { status: 'ready', register, rows: new Map([['id-RQ-1', row]]), scoreLabel: 'Criticité', scores: new Map([['id-RQ-1', 9]]), levels: new Map([['id-RQ-1', level]]) };
+    const h = html();
+    expect(h).toContain('data-risks="matrice"');
+    // La case ne compte que les risques affichés par la liste : « id-absent » n'est pas une ligne de la section.
+    expect(h).toContain('data-count="1"');
+    expect(h).toContain('>Probabilité<');
+    expect(h).toContain('>Mesures<');
+    expect(h).toContain('Relance hebdomadaire');
+    expect(h).toContain('La matrice et la liste portent sur les mêmes risques');
   });
 
   it('loadRiskLevels : passe par callIfAllowed ; refus = « denied », sans autre appel', async () => {
