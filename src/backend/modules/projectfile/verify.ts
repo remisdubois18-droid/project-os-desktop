@@ -249,8 +249,7 @@ function eventRule(r: Record<string, unknown>, P: string, eventKinds: ReadonlySe
   if (r.project_id !== P) throw hostile();
   if (isStationHistory({ action: String(r.action), entity_kind: String(r.entity_kind) }, eventKinds)) throw hostile();
   const entity = String(r.entity_id);
-  const kind = String(r.entity_kind);
-  if (!(kind === 'finance_capacity' ? new RegExp(`^${UUID_PATTERN.source.slice(1, -1)}:.{1,200}$`, 's').test(entity) : UUID_PATTERN.test(entity))) throw hostile();
+  if (!UUID_PATTERN.test(entity)) throw hostile();
   if (r.correlation_id !== null && !UUID_PATTERN.test(String(r.correlation_id))) throw hostile();
   const at = Date.parse(String(r.at));
   if (!Number.isFinite(at)) throw hostile();

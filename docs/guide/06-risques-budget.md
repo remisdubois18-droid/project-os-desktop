@@ -481,9 +481,11 @@ date d'état : sa « courbe » est aujourd'hui un point seul (les valeurs prévu
 ## Charge et capacité
 
 Onglet **Charge** : charge par ressource et par période (semaine ou mois, selon la méthode), à partir des éléments (responsable, dates, charge). Saisissez
-une **capacité** par ressource ; une surcharge est signalée avec son calcul. L’onglet indique toujours **quelle
-capacité est appliquée** : celle du projet ici ; la capacité partagée du portefeuille est rappelée sans être
-appliquée. Une capacité saisie dans une autre unité est signalée, jamais convertie.
+la **capacité** d’une personne ; une surcharge est signalée avec son calcul. **Une personne n’a qu’une capacité** (D-328) : elle est rangée
+sur sa fiche (liste des personnes) et vaut pour **tous les projets et pour le portefeuille** ; la saisir ou la modifier ici la change partout, et
+le message de confirmation le dit. Elle se saisit dans une unité (j, h…) et pour une période (semaine ou mois) : une capacité saisie dans une autre
+unité ou pour une autre période que celles de la méthode du projet est signalée, jamais convertie. Elle reste sur ce poste : un projet prêté ou
+envoyé à un autre poste ne l’emporte pas.
 
 **La charge se compte en jours de travail.** La charge d’un élément est répartie entre son début et sa fin au prorata des jours de travail de sa ressource
 (une journée compte 1, une demi-journée 0,5, un jour non travaillé 0) : 10 jours du vendredi 7 au lundi 10 août se répartissent 5 et 5 en lundi-vendredi, et non
@@ -498,9 +500,9 @@ définit la période pleine.
 
 Un élément dont la ressource n’a aucun jour de travail entre le début et la fin (ou dont les dates sortent des années 2000 à 2999) est réparti en jours du
 calendrier, et une phrase le dit : sa charge n’est jamais perdue. Une date antérieure à l’an 1001 ou postérieure à 9998 (faute de frappe) ne sert pas à placer
-la charge : une phrase le dit, et la charge reste « non planifiée » si aucune autre date ne la place. Une ressource sans aucun élément compté (capacité saisie
-seule), ou dont votre compte ne lit aucun élément, ne montre que sa capacité saisie, sans la capacité de la période ni l’origine de ses jours, quel que soit le
-compte ; jamais une date.
+la charge : une phrase le dit, et la charge reste « non planifiée » si aucune autre date ne la place. L’onglet ne montre que les personnes qui ont une charge
+dans le projet ; une personne dont votre compte ne lit aucun élément ne montre que sa capacité saisie, sans la capacité de la période ni l’origine de ses
+jours ; jamais une date.
 
 ![Charge et surcharge](images/e04-charge.webp)
 
@@ -512,7 +514,7 @@ absence, la case « Alsace-Moselle ») sur une date passée recompte aussi la ch
 *Section du chantier BAO-26, étape 4 (UC-18) : intégrée et vérifiée sur le produit assemblé (Linux, vérification complète du 2026-11-27) ; Windows non vérifié.*
 
 Onglet **Lissage** (présent quand la méthode configure la charge, comme l’onglet « Charge ») : le bouton **Proposer un lissage** cherche, pour chaque période en
-surcharge de l’onglet « Charge », des éléments à repousser pour que la charge de chaque personne tienne dans sa capacité du projet. Il ne fait que **proposer** :
+surcharge de l’onglet « Charge », des éléments à repousser pour que la charge de chaque personne tienne dans sa capacité. Il ne fait que **proposer** :
 chaque proposition dit l’élément, ses dates avant et après, la raison (« Surcharge de Claire — Semaine du 01/03/2027 : 8 j pour une capacité de 5 j ») et la marge
 employée. Cochez ce que vous acceptez, puis **Appliquer les propositions cochées** : les dates sont écrites en une seule action, qu’un seul **Annuler** défait
 (il reste offert si vous allez voir l’onglet « Charge » puis revenez). Après l’application, la charge est recalculée dans l’onglet « Charge ».
@@ -544,7 +546,7 @@ elle est dite sous « Surcharges qui restent » (« aucun jour où le repousser 
 n’est pas proposé, et il est hors du calcul de la fin du projet : cette fin peut alors être sous-estimée, et une proposition qui la dépasserait est classée
 « repousse la fin du projet », donc décochée.
 
-Limites : le lissage porte sur un projet ; la capacité partagée du portefeuille n’est pas lissée. Il n’existe pas d’écriture groupée de plusieurs éléments : si
+Limites : le lissage porte sur un projet ; la charge des autres projets n’est pas lissée. Il n’existe pas d’écriture groupée de plusieurs éléments : si
 une écriture échoue en cours, la phrase dit ce qui est écrit et « Annuler » remet cette partie. Un élément suivi par une tâche d’un autre projet, ou par une tâche sans
 dates, n’est jamais repoussé (le lien ne pourrait pas être vérifié). Les jours de travail sont ceux que lit votre compte : si vous ne lisez pas les jours d’une
 personne, ceux de l’équipe servent au calcul, la ligne le dit (« Calculé sur les jours de l’équipe : ceux de la personne ne sont pas lisibles par votre
@@ -566,8 +568,8 @@ sinon il est « sans ressource ». Exemple : 10 jours, Marie à 60 % et Paul à 
 alors l’élément par part, chaque part avec les jours de travail de sa personne. Sans affectation, rien ne change : la charge entière va à la personne du
 champ « personne », comme avant. L’élément lui-même n’est pas modifié.
 
-**Le taux d’une personne.** Le nom d’une personne ouvre sa **fiche ressource** : son nom, ses autres écritures, son compte lié s’il y en a un, la capacité du
-projet et la capacité partagée (montrées seulement : elles se modifient dans « Charge » et dans le portefeuille, et la fiche redit laquelle est appliquée),
+**Le taux d’une personne.** Le nom d’une personne ouvre sa **fiche ressource** : son nom, ses autres écritures, son compte lié s’il y en a un, sa **capacité**
+(la seule, valable pour tous les projets et le portefeuille : elle se saisit, se modifie ou se retire aussi depuis la fiche),
 ses jours de travail, et, par projet, sa charge prévue et ses affectations. On y saisit son **taux**, avec sa devise et son unité de charge : « 450 € par j ».
 Un taux vaut pour tous les projets. Il n’est **appliqué** à un projet que s’il est saisi dans l’unité de charge de la méthode du projet et dans la devise de son
 budget : un taux « par h » pour une charge en jours, ou en dollars pour un budget en euros, n’est ni appliqué ni converti, et l’écran le dit. Le taux n’a pas
@@ -581,7 +583,7 @@ affiché porte sur la seule charge qui a un taux, et l’écran dit combien de c
 **Qui voit les taux et les coûts.** Le taux d’une personne dit sa rémunération ou le prix d’un prestataire, et un coût divisé par une charge donne ce taux.
 En équipe, les taux et **tous** les coûts (par personne, par élément, total du projet) ne sont donc visibles et modifiables que par l’Administrateur et par
 un Responsable de projet **de tout l’espace**. Un responsable limité à un projet, un Contributeur, un Valideur ou un Observateur voient les affectations et la
-charge, sans taux ni coût, et l’écran le leur dit. Affecter demande le même droit que saisir une capacité du projet. Chacun ne voit que les projets et les
+charge, sans taux ni coût, et l’écran le leur dit. Affecter demande le même droit que modifier le projet. Chacun ne voit que les projets et les
 éléments qu’il lit. Le Journal dit qui a changé le taux de qui, jamais le montant ; aucun taux ni coût d’une personne n’est envoyé à un assistant d’IA.
 
 **Fusion et retrait d’une personne.** Quand deux personnes sont fusionnées dans la liste des personnes, les affectations et le taux de la personne absorbée
@@ -624,10 +626,10 @@ Limites :
 *Paragraphe du chantier RES-PERS (UC-18, UC-16) : intégré et vérifié sur le produit assemblé (Linux, vérification complète du 2026-11-18) ; Windows non vérifié
 (l’état fait foi dans `STATUS.md`).*
 
-La fenêtre **Liste des personnes** (lien « Liste des personnes… », au-dessus de la charge du projet et de la charge partagée du portefeuille) garde les
-personnes proposées dans les champs « personne » : en équipe, les comptes actifs
-comme auparavant, plus les **personnes sans compte** que vous y inscrivez (un prestataire, par exemple). Une personne n’a qu’un nom, un compte lié s’il y en a
-un, et ses autres écritures : rien d’autre n’est gardé. Dans un champ « personne », choisissez le nom dans la liste proposée : **la saisie libre n’est plus possible** (D-319, ci-dessous).
+La **Liste des personnes** (rubrique « Liste des personnes » du menu, dans « Travail », ou lien « Liste des personnes… » au-dessus de la charge du
+projet et de la charge partagée du portefeuille) garde les personnes proposées dans les champs « personne » : en équipe, les comptes actifs
+comme auparavant, plus les **personnes sans compte** que vous y inscrivez (un prestataire, par exemple). Une personne a un nom, un compte lié s’il y en a
+un, ses autres écritures et sa **capacité** (colonne « Capacité », D-328), qui vaut pour tous les projets et le portefeuille. Dans un champ « personne », choisissez le nom dans la liste proposée : **la saisie libre n’est plus possible** (D-319, ci-dessous).
 
 **Une personne, une fiche (D-319).** Chaque champ « personne » (responsable d’une action, propriétaire d’un risque, champs « personne » du projet) est
 une liste : « — », les personnes de la liste, puis « Ajouter une personne… », qui inscrit la personne dans la liste et la choisit. Un nom très proche
@@ -686,10 +688,8 @@ Après une fusion confirmée :
   une « autre écriture » de la personne, avec le nom de qui a confirmé et la date ;
 - la **charge du projet** et la **charge partagée** comptent les deux écritures avec la personne, sur une seule ligne ; une phrase le dit sous « Comment la
   charge est calculée » ;
-- la **capacité** saisie sous le nom de la personne vaut pour toute sa charge ; une capacité saisie seulement sous une autre écriture vaut pour la personne,
-  et une phrase dit sous quelle écriture elle est saisie (l’effacer sur la ligne de la personne est alors sans effet : saisissez-en une sous son nom, ou
-  défaites la fusion) ; si des capacités existent sous plusieurs écritures, celle du nom de la personne s’applique et les autres sont dites non appliquées
-  (jamais additionnées) — *règle provisoire, en attente de la décision du propriétaire* ;
+- la **capacité** est celle de la fiche gardée ; si elle n’en avait pas (dans une unité et pour une période), elle reprend celle de la fiche absorbée ;
+  les deux ne sont jamais additionnées (D-328) ;
 - les **jours de travail** notés sous une autre écriture valent pour la personne tant qu’elle n’en a pas sous son nom ; s’il y en a sous les deux, ceux
   de l’autre écriture ne sont pas comptés — *règle provisoire, en attente de la décision du propriétaire* ;
 - dans un champ « personne », une autre écriture est remplacée par le nom de la personne à l’enregistrement.
@@ -704,7 +704,9 @@ Une fusion se **défait** dans la liste des personnes (« Défaire la fusion »)
 Si cette écriture était une personne inscrite avant la fusion, défaire ne la réinscrit pas : réinscrivez-la au besoin.
 
 **Renommer** une personne remplace son nom dans tous les champs « personne » des projets, et son ancien nom reste une autre écriture de la personne
-(capacités et jours de travail notés sous l’ancien nom restent comptés) (D-319). En
+(jours de travail notés sous l’ancien nom restent comptés ; la capacité, rangée sur la fiche, ne bouge pas) (D-319, D-328). Le renommage
+réécrit aussi les rôles de projet et de jalon (et les absences et délégations), les responsables des cases de listes de contrôle et les personnes des
+étapes « Affecter » des boutons ; **retirer** une personne encore citée dans l’un d’eux est refusé, et le message dit où elle est citée. En
 équipe, **le nom d’un compte fait foi** : gardez-le lors d’une fusion ; deux comptes ne se fusionnent pas ; une personne inscrite sous le nom d’un compte lui
 est liée ; une personne liée ne prend pas un autre nom que celui de son compte. **Lier** une personne à un compte d’un autre nom est une fusion (elle prend
 le nom du compte, son ancien nom devient une autre écriture) : une fenêtre demande de la confirmer, et rien n’est lié sans cela. « Aucun compte » retire le
@@ -728,10 +730,9 @@ qui a relié ou délié la personne ; la date du lien reste, et l’identifiant 
 Un compte qui ne lit qu’**une partie des éléments** d’un projet voit lui aussi la charge **regroupée par personne** (charge du projet et charge partagée),
 calculée sur les seuls éléments qu’il lit.
 
-Limites : retirer une personne, comme toute écriture de la liste, ne laisse aucune trace au Journal ; la liste n’a pas d’entrée au menu ; la liste et les « personnes distinctes » sont **gardées sur ce poste** et ne sont pas encore copiées
+Limites : retirer une personne, comme toute écriture de la liste, ne laisse aucune trace au Journal ; la liste et les « personnes distinctes » sont **gardées sur ce poste** et ne sont pas encore copiées
 sur les autres postes de l’équipe ; « Mon travail » et la désignation d’une action lisent encore le nom exact, pas les autres écritures ; « deux personnes
-différentes » ne vaut que pour les deux noms écrits ainsi ; pour un compte qui ne lit qu’une partie d’un projet, la phrase qui dit sous quelle autre
-écriture une capacité est saisie n’est pas affichée (la capacité, elle, est appliquée) ; deux homonymes restent une seule ressource (signalé au portefeuille).
+différentes » ne vaut que pour les deux noms écrits ainsi ; deux homonymes restent une seule ressource (signalé au portefeuille).
 
 ## Temps passés
 
@@ -878,7 +879,7 @@ l’assistant —, avec la règle et les nombres employés :
 - **au rythme prévu** : le prévu divisé par les jours de travail de la période prévue (du début à la fin) donne un rythme par jour ; la date
   proposée est le jour de travail où le reste est épuisé à ce rythme, à partir d’aujourd’hui inclus. Par exemple, 10 jours prévus sur 10 jours
   de travail donnent 1 jour par jour : 6 jours restants finissent le 6e jour de travail à partir d’aujourd’hui, week-end sauté ;
-- **selon la capacité** : la capacité saisie pour la personne en charge dans l’onglet « Charge » (même unité, même période), divisée par les
+- **selon la capacité** : la capacité de la personne en charge (sa fiche, même unité, même période), divisée par les
   jours de travail d’une **semaine normale** (ou d’un mois normal) de son rythme de travail, sans fermeture ni jour férié — une semaine entamée,
   fermée ou réduite fausserait le rythme ; même calcul, et les jours fermés ne comptent pas pour épuiser le reste. Par exemple, 2 jours par
   semaine de 5 jours donnent 0,4 jour par jour de travail, même si la semaine suivante est fermée du lundi au jeudi. Un rythme de deux semaines

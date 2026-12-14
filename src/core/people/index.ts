@@ -19,7 +19,7 @@
 import { normalizeLabel } from '../domain/text';
 import { normalizeName, sameName } from '../domain/workcal-resolve';
 
-/** Longueur maximale d'un nom de personne (celle du nom d'une ressource à capacité, `finance.setCapacity`). */
+/** Longueur maximale d'un nom de personne (celle d’un nom de ressource). */
 export const PERSON_NAME_MAX = 200;
 /** Nombre maximal de personnes de la liste et d'alias d'une personne (bornes de transport, très au-delà de l'usage). */
 export const PEOPLE_MAX = 2000;
@@ -296,45 +296,3 @@ export function groupedText(alias: string, name: string): string {
   return `Liste des personnes : « ${alias} » est comptée avec « ${name} » (fusion confirmée dans la liste des personnes ; les éléments gardent le nom saisi).`;
 }
 
-/** Une capacité saisie sous un nom ou un alias : laquelle vaut pour la personne. */
-export interface CapacityChoice {
-  /** Capacité appliquée à la personne ; `null` : aucune. */
-  capacity: number | null;
-  /** Phrases à dire (capacité d'un alias non appliquée, capacités sous plusieurs alias). */
-  notes: string[];
-}
-
-/**
- * Capacités saisies sous plusieurs écritures d'une même personne — aucune n'est jamais additionnée ni convertie :
- *   1. celle saisie sous le **nom** de la personne s'applique ; celles des alias sont dites non appliquées ;
- *   2. sinon, saisie sous **un seul** alias : elle vaut pour la personne, et l'écran dit sous quelle écriture elle est saisie ;
- *   3. sinon (plusieurs alias, aucune sous le nom) : aucune n'est appliquée, et c'est dit.
- * `entries` : (écriture, capacité) d'une même personne, de même unité et de même période.
- */
-export function chooseCapacity(name: string, entries: readonly { resource: string; capacity: number }[]): CapacityChoice {
-  if (entries.length === 0) return { capacity: null, notes: [] };
-  const own = entries.find((e) => sameName(e.resource, name));
-  const others = entries.filter((e) => e !== own).sort((a, b) => a.resource.localeCompare(b.resource, 'fr'));
-  if (own) {
-    return {
-      capacity: own.capacity,
-      notes: others.map((o) => `Liste des personnes : la capacité saisie sous « ${o.resource} » n’est pas appliquée, celle saisie sous « ${name} » vaut pour la personne.`),
-    };
-  }
-  if (others.length === 1) {
-    const source = others[0]!.resource;
-    return {
-      capacity: others[0]!.capacity,
-      // I2 (relance 1) : la ligne de la personne affiche une capacité qui n'est pas saisie sous son nom — l'effacer là est sans effet ; dit à l'écran.
-      notes: [
-        `Liste des personnes : la capacité appliquée à « ${name} » est celle saisie sous son autre écriture « ${source} ». L’effacer sur la ligne de « ${name} » est sans effet : saisissez une capacité sous « ${name} » (elle la remplace), ou défaites la fusion pour modifier ou effacer celle de « ${source} ».`,
-      ],
-    };
-  }
-  return {
-    capacity: null,
-    notes: [
-      `Liste des personnes : des capacités sont saisies sous plusieurs écritures de « ${name} » (${others.map((o) => `« ${o.resource} »`).join(', ')}) et aucune sous son nom : aucune n’est appliquée ; saisissez la capacité sous « ${name} ».`,
-    ],
-  };
-}
