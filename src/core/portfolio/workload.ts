@@ -3,8 +3,8 @@
  * projet est calculée par la règle du module Finance (`computeWorkload`, configuration `modules.finance.workload`
  * de sa méthode) sur une période commune choisie dans le portefeuille ; aucune règle de calcul nouvelle.
  * Les charges d'unités différentes ne sont jamais additionnées (un groupe par unité). La capacité d'une
- * ressource est une donnée du portefeuille (par unité et par période) ; les capacités saisies dans chaque projet
- * ne sont pas utilisées ici. Hypothèse réversible E-5 : une ressource est la valeur libre d'un champ personne.
+ * ressource est celle de la fiche de la personne (D-328 : une seule, par unité et par période, la même que dans
+ * l'onglet « Charge » de chaque projet). Hypothèse réversible E-5 : une ressource est la valeur libre d'un champ personne.
  * Fonctions pures.
  */
 import type { Item, Project } from '../contracts/entities';
