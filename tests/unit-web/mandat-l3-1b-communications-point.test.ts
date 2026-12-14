@@ -60,7 +60,7 @@ const nodeUrl = 'node:url';
 const { fileURLToPath } = (await import(nodeUrl)) as { fileURLToPath(u: URL): string };
 
 const plain = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, '’').replace(/&quot;/g, '"').replace(/\s+/g, ' ');
-const ctxOf = (opening?: { reportId: string }) => ({ project: { id: 'p', name: 'Projet COPIL', code: null }, showTab: () => undefined, ...(opening ? { opening } : {}) }) as never;
+const ctxOf = (opening?: { reportId: string }) => ({ project: { id: 'p', name: 'Projet COPIL', code: null }, method: { definition: { objectTypes: [], workflows: [], views: [] } }, showTab: () => undefined, ...(opening ? { opening } : {}) }) as never;
 const tab = (opening?: { reportId: string }) => renderToStaticMarkup(createElement(ToastProvider, null, createElement(CommunicationsTab, { ctx: ctxOf(opening) })));
 const record = (over: Record<string, unknown>) => ({
   id: 'c',
