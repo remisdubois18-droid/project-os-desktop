@@ -18,7 +18,7 @@ import type { BackendModule, Handlers } from '../types';
 import { AskService } from './ask-service';
 import { providersMigrations } from './migrations';
 import { hasAssistantData, ProviderService } from './service';
-import { configureStationModels } from './localEngine';
+import { configureStationModels, localTranscriptionBusy } from './localEngine';
 import { cancelModelInstall, downloadModel, importModel, LocalModelError, modelInstallProgress } from './localModel';
 import { AnswerStore } from './answers';
 import { DataClassStore } from './data-classes';
@@ -84,6 +84,9 @@ export const providersModule: BackendModule = {
     };
     if (ctx.app.opts?.settingsDir) configureStationModels(ctx.app.opts.settingsDir);
     /** Erreur lisible de l'installation du modèle (annulation : `CANCELLED`). */
+    const notWhileTranscribing = (): void => {
+      if (localTranscriptionBusy()) throw new PosError('CONFLICT', 'Une transcription est en cours sur ce poste : le modèle s’installe une fois qu’elle est finie.', { kind: 'busy' });
+    };
     const modelError = (e: unknown): never => {
       if (e instanceof LocalModelError) throw new PosError(e.kind === 'cancelled' ? 'CANCELLED' : 'CONFLICT', e.message, { kind: e.kind });
       throw e;
@@ -133,11 +136,13 @@ export const providersModule: BackendModule = {
       'providers.localEngine': () => svc().localEngine(),
       'providers.localModelDownload': async () => {
         ctx.requireSession();
+        notWhileTranscribing();
         await downloadModel(settingsDir()).catch(modelError);
         return svc().localEngine();
       },
       'providers.localModelImport': async (p) => {
         ctx.requireSession();
+        notWhileTranscribing();
         await importModel(settingsDir(), p.directory).catch(modelError);
         return svc().localEngine();
       },
