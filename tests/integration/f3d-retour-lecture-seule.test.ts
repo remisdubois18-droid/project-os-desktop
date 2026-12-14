@@ -80,6 +80,19 @@ describe('F3D — la copie rendue ne se modifie plus', () => {
     expect(sql(kit.marie, "SELECT COUNT(*) AS n FROM events WHERE action LIKE '%denied%' OR action LIKE '%refus%'")[0].n).toBe(0);
   });
 
+  it('D-319 : renommer une personne citée dans la copie rendue passe ; la copie garde le nom de l’époque', async () => {
+    kit = await relayKit();
+    await marieWorks(kit);
+    const db = kit.marie.app.requireSession().db;
+    const item = await call(kit.marie.app, 'items.get', { id: kit.seed.items.a1 });
+    const key = Object.keys(item.fields).find((k) => k === 'responsable') ?? 'responsable';
+    db.run('UPDATE items SET fields = ? WHERE id = ?', JSON.stringify({ ...item.fields, [key]: 'Alice' }), item.id);
+    const state = await call(kit.marie.app, 'people.add', { name: 'Alice' });
+    const alice = state.people.find((p: { name: string }) => p.name === 'Alice');
+    await call(kit.marie.app, 'people.rename', { id: alice.id, name: 'Alice Martin' });
+    expect((await call(kit.marie.app, 'items.get', { id: item.id })).fields[key]).toBe('Alice');
+  });
+
   it('confirmLentWrite est « plus valable » ; les lectures passent', async () => {
     kit = await relayKit();
     await marieWorks(kit);

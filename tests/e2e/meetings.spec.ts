@@ -11,6 +11,7 @@ import { readdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { pickPerson } from './helpers/personne';
 
 /** Onglet du module (les onglets de module suivent les vues de la méthode, dont la liste « Réunions »). */
 
@@ -124,7 +125,7 @@ test('réunion manuelle : préparation, tenue, propositions, compte rendu, inté
   await expect(dialog.locator('[data-alert="duplicate_item"]')).toContainText('A-1');
   await dialog.getByLabel('Intitulé').fill('Rédiger le cahier des charges');
   await expect(dialog.locator('[data-alert]')).toHaveCount(0);
-  await dialog.getByLabel('Responsable', { exact: true }).fill('Alex');
+  await pickPerson(dialog.getByLabel('Responsable', { exact: true }), 'Alex');
   await dialog.getByLabel('Échéance', { exact: true }).fill('2099-01-15');
   await expect(dialog.getByLabel('Extrait source (note de réunion)')).toHaveValue('Alex rédige le cahier des charges à partir des besoins recensés.');
   await shot(page, 'c02-proposition');

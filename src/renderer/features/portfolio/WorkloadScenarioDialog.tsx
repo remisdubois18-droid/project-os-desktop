@@ -376,7 +376,7 @@ function ChangeForm({
         <>
           <div>
             <label htmlFor="scenario-to">À la personne</label>
-            <PersonInput id="scenario-to" value={to} onChange={setTo} choices={choices} />
+            <PersonInput id="scenario-to" value={to} onChange={setTo} choices={choices} noAdd />
             {outside && (
               <span className="portfolio-flag portfolio-flag-warning" data-scenario="personne-hors-liste" style={{ display: 'block' }}>
                 « {outside} » n’est pas une personne de l’unité « {result.unit} » dans la charge partagée : aucune capacité ne lui est connue, la comparaison ne

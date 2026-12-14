@@ -48,13 +48,14 @@ describe('PIL-P — personnes proposées', () => {
     expect(peopleFrom(undefined)).toBeNull();
   });
 
-  it('un champ « personne » sous le contexte propose la liste et garde la saisie libre', () => {
+  it('un champ « personne » sous le contexte se choisit dans la liste, sans saisie libre (D-319)', () => {
     const html = render(person, 'Sophie', listed);
-    expect(html).toContain('list="f-people"');
-    expect(html).toContain('<datalist id="f-people">');
-    for (const n of ['Bruno', 'Carla', 'Zoé']) expect(html).toContain(`<option value="${n}">`);
-    // Saisie libre (prestataire hors de la liste) : valeur gardée telle quelle, aucune aide.
-    expect(html).toContain('value="Sophie"');
+    expect(html).toContain('<select id="f" data-person-picker="">');
+    for (const n of ['Bruno', 'Carla', 'Zoé']) expect(html).toContain(`<option value="${n}">${n}</option>`);
+    expect(html).toContain('<option value="\u0000add">Ajouter une personne…</option>');
+    // Valeur enregistrée hors de la liste (donnée ancienne) : montrée, marquée « hors liste » ; aucune zone de saisie libre.
+    expect(html).toContain('<option value="Sophie" selected="">Sophie (hors liste)</option>');
+    expect(html).not.toContain('type="text"');
     expect(html).not.toContain('Vouliez-vous dire');
   });
 
@@ -84,10 +85,10 @@ describe('PIL-P — personnes proposées', () => {
       { name: 'LEA', accountId: 'b' },
     ];
     expect(closeChoice('lea', twins)).toBeNull();
+    // D-319 : l'aide est montrée pendant l'ajout d'une personne (essai à l'écran : d319-fiches-personnes.spec.ts) ; une valeur enregistrée
+    // voisine reste montrée « hors liste », sans rien corriger.
     const html = render(person, 'carla', people);
-    expect(html).toContain('Vouliez-vous dire « Carla » ?');
-    expect(html).toContain('aria-describedby="f-person-near"');
-    expect(html).toContain('Utiliser « Carla »');
+    expect(html).toContain('<option value="carla" selected="">carla (hors liste)</option>');
   });
 
   it('nom exact : la personne proposée ; deux personnes du même nom : ambigu, aucune', () => {
