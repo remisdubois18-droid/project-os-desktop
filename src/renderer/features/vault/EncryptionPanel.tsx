@@ -28,7 +28,7 @@ export function EncryptionPanel() {
   const setRemembered = (remember: boolean) => {
     setRememberFailure(null);
     setBusy(true);
-    void call('workspace.rememberOnStation', { remember, ...(remember && rememberPassword ? { password: rememberPassword } : {}) })
+    void call('workspace.rememberOnStation', { remember, ...(rememberPassword ? { password: rememberPassword } : {}) })
       .then(() => {
         setRememberPassword('');
         toast.success(remember ? 'Ce poste se souvient de l’espace : le mot de passe n’y sera plus demandé.' : 'Ce poste a oublié l’espace : le mot de passe sera demandé à la prochaine ouverture.');
@@ -38,9 +38,9 @@ export function EncryptionPanel() {
       .finally(() => setBusy(false));
   };
 
-  const remember = (e: FormEvent) => {
+  const toggleRemember = (e: FormEvent) => {
     e.preventDefault();
-    setRemembered(true);
+    setRemembered(!s?.remembered);
   };
 
   const submit = (e: FormEvent) => {
@@ -82,24 +82,24 @@ export function EncryptionPanel() {
           <div data-remember-station>
             <h3>Ce poste</h3>
             <p>{s.remembered ? <Badge tone="warn">Se souvient de l’espace</Badge> : <Badge tone="ok">Mot de passe à chaque ouverture</Badge>}</p>
-            {s.remembered ? (
-              <>
-                <p className="muted">
-                  {s.passwordSet
-                    ? 'Si ce poste est prêté ou partagé, faites-le oublier : le mot de passe sera demandé à la prochaine ouverture.'
-                    : 'Choisissez d’abord un mot de passe ci-dessous : sans lui, l’espace ne pourrait plus être rouvert une fois ce poste oublié.'}
-                </p>
-                <Button onClick={() => setRemembered(false)} disabled={busy || !s.passwordSet}>
-                  Oublier ce poste
-                </Button>
-              </>
+            {s.remembered && !s.passwordSet ? (
+              <p className="muted">Choisissez d’abord un mot de passe ci-dessous : sans lui, l’espace ne pourrait plus être rouvert une fois ce poste oublié.</p>
             ) : (
-              <form onSubmit={remember}>
-                <FormField label="Mot de passe, pour ce poste" htmlFor="enc-remember" required hint="Seulement sur votre poste personnel : le mot de passe n’y sera plus demandé.">
+              <form onSubmit={toggleRemember}>
+                <FormField
+                  label="Mot de passe, pour ce poste"
+                  htmlFor="enc-remember"
+                  required
+                  hint={
+                    s.remembered
+                      ? 'Si ce poste est prêté ou partagé, faites-le oublier. Saisissez le mot de passe pour vérifier que vous le connaissez : il sera demandé à la prochaine ouverture.'
+                      : 'Seulement sur votre poste personnel : le mot de passe n’y sera plus demandé.'
+                  }
+                >
                   <input id="enc-remember" type="password" autoComplete="current-password" value={rememberPassword} onChange={(e) => setRememberPassword(e.target.value)} required />
                 </FormField>
                 <Button type="submit" disabled={busy || !rememberPassword}>
-                  Se souvenir sur ce poste
+                  {s.remembered ? 'Oublier ce poste' : 'Se souvenir sur ce poste'}
                 </Button>
               </form>
             )}

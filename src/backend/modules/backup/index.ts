@@ -412,7 +412,10 @@ export const backupModule: BackendModule = {
           // l'espace n'a pas de mot de passe, sinon tenue en mémoire pour l'ouverture qui suit (case « Se souvenir sur ce
           // poste » décochée par défaut : cochable ensuite dans le Coffre des secrets).
           const restoredKey = readKeyFile(r.directory);
-          if (restoredKey && r.dbKey && !ctx.app.keys.get(restoredKey.keyId)) keepWorkspaceKey(ctx.app.keys, restoredKey, r.dbKey, false);
+          if (restoredKey && r.dbKey && !ctx.app.keys.get(restoredKey.keyId)) {
+            keepWorkspaceKey(ctx.app.keys, restoredKey, r.dbKey, false);
+            if (!ctx.app.keys.remembered(restoredKey.keyId)) ctx.app.holdRestoredKey(restoredKey.keyId);
+          }
           if (offered !== null && rangesDocumentsInSharedFolder(r.directory, r.dbKey)) storeStationFolder(ctx.app.settings, r.workspace.id, offered);
           // Même PC (x-b4) : sauvegarde qui contient ses documents, restaurée à l'identique sur un poste qui a réglé un dossier
           // partagé pour cet espace ; l'ouverture y lira les pièces (`workspace/manager.ts`) : l'écran le dit.

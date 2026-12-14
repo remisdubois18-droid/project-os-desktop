@@ -54,7 +54,8 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
   /** Dossier de la dernière tentative d'ouverture : sert à proposer la reprise d'un espace ouvert sur un autre poste. */
   const [attempted, setAttempted] = useState<string | null>(null);
   /** Espace dont les documents manquent (dossier partagé peut-être non réglé sur ce poste) : invite du dossier des documents. */
-  const [docsPrompt, setDocsPrompt] = useState<{ directory: string; original: ApiError } | null>(null);
+  /** `password`, `remember` : saisis à l'invite du mot de passe, renvoyés avec le dossier (la clé n'est pas gardée entre deux essais). */
+  const [docsPrompt, setDocsPrompt] = useState<{ directory: string; original: ApiError; password?: string; remember?: boolean } | null>(null);
   const [documentsFolder, setDocumentsFolder] = useState('');
   const docsId = useId();
   /** Mot de passe du nouvel espace (D-315), deux fois. */
@@ -156,12 +157,12 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
         await call('workspace.open', { directory: keyPrompt.directory, password: openPassword, ...(openRemember ? { rememberOnStation: true } : {}) });
         setKeyPrompt(null);
       } catch (err) {
-        // Clé ouverte (gardée au moins en mémoire) ; reste le dossier partagé des documents : même invite qu'à l'ouverture.
+        // Mot de passe juste ; reste le dossier partagé des documents : même invite qu'à l'ouverture, qui renverra le mot de passe.
         const e = toApiError(err);
         if (!missingDocumentsFile(e)) throw err;
         setKeyPrompt(null);
         setDocumentsFolder('');
-        setDocsPrompt({ directory: keyPrompt.directory, original: e });
+        setDocsPrompt({ directory: keyPrompt.directory, original: e, password: openPassword, remember: openRemember });
       }
     });
   };
@@ -175,7 +176,14 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
   const openWithDocumentsFolder = (e: FormEvent) => {
     e.preventDefault();
     if (docsPrompt && documentsFolder.trim()) {
-      void run(() => call('workspace.open', { directory: docsPrompt.directory, documentsFolderPath: documentsFolder.trim() }));
+      void run(() =>
+        call('workspace.open', {
+          directory: docsPrompt.directory,
+          documentsFolderPath: documentsFolder.trim(),
+          ...(docsPrompt.password ? { password: docsPrompt.password } : {}),
+          ...(docsPrompt.remember ? { rememberOnStation: true } : {}),
+        }),
+      );
     }
   };
 

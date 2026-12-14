@@ -225,9 +225,16 @@ export class StationKeyStore {
   }
 
   get(keyId: string): StationKey | null {
-    const stored = this.stored(keyId);
-    if (stored) return stored;
     const held = this.memory.get(keyId);
+    let stored: StationKey | null;
+    try {
+      stored = this.stored(keyId);
+    } catch (e) {
+      // Fichier des clés du poste illisible : une clé tenue en mémoire (espace ouvert) sert encore.
+      if (held) return { key: held, protection: this.protection(), remembered: false };
+      throw e;
+    }
+    if (stored) return stored;
     return held ? { key: held, protection: this.protection(), remembered: false } : null;
   }
 

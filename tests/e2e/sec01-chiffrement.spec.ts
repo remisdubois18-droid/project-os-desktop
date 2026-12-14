@@ -91,6 +91,11 @@ test('espace chiffré : base illisible, mot de passe changé, ouverture sur un a
   await nav(page, 'Coffre des secrets');
   const station = page.locator('[data-remember-station]');
   await expect(station.getByText('Se souvient de l’espace')).toBeVisible();
+  // Oublier exige le mot de passe (vérifie qu'on le connaît encore).
+  await station.getByLabel('Mot de passe, pour ce poste').fill('mauvais-mot-de-passe');
+  await station.getByRole('button', { name: 'Oublier ce poste' }).click();
+  await expect(station.getByRole('alert')).toContainText('n’ouvre pas cet espace');
+  await station.getByLabel('Mot de passe, pour ce poste').fill('second-mot-de-passe');
   await station.getByRole('button', { name: 'Oublier ce poste' }).click();
   await expect(page.getByText('Ce poste a oublié l’espace', { exact: false })).toBeVisible();
   await expect(station.getByText('Mot de passe à chaque ouverture')).toBeVisible();

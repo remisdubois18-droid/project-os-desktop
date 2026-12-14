@@ -15,7 +15,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { BackendApp } from '../../src/backend/app/backend-app';
 import { SqliteDb } from '../../src/backend/db/sqlite';
 import { KEY_FILE, readKeyFile, STATION_KEYS_FILE, StationKeyStore, type KeyCipher } from '../../src/backend/workspace/keys';
-import { DB_FILE } from '../../src/backend/workspace/layout';
+import { DB_FILE, MANIFEST_FILE } from '../../src/backend/workspace/layout';
 import { removeTreeSync } from '../../src/backend/util/files';
 
 const PW = 'mot-de-passe-espace-QA';
@@ -144,7 +144,10 @@ describe('SEC-01 : base de l’espace chiffrée au repos (D-315)', () => {
     const p2bis = makeApp(r, 'p2');
     await p2bis.call('workspace.open', { directory: dir });
     // « Oublier ce poste » : l'espace reste ouvert (clé en mémoire), mais la relance redemande le mot de passe.
-    expect(await p2bis.call('workspace.rememberOnStation', { remember: false })).toMatchObject({ remembered: false });
+    // Oublier exige le mot de passe (sinon l'espace pourrait devenir impossible à rouvrir), un faux est refusé.
+    await expect(p2bis.call('workspace.rememberOnStation', { remember: false })).rejects.toMatchObject({ code: 'VALIDATION' });
+    await expect(p2bis.call('workspace.rememberOnStation', { remember: false, password: 'pas le bon mot de passe' })).rejects.toMatchObject({ code: 'VALIDATION', details: { wrongPassword: true } });
+    expect(await p2bis.call('workspace.rememberOnStation', { remember: false, password: PW })).toMatchObject({ remembered: false });
     expect((await p2bis.call('projects.list', {})).map((p) => p.name)).toContain(MARQUE);
     const journal = (await p2bis.call('history.list', { limit: 10 })).map((e) => e.action);
     expect(journal).toContain('key_forgotten');
@@ -159,6 +162,25 @@ describe('SEC-01 : base de l’espace chiffrée au repos (D-315)', () => {
     p2ter.dispose();
     const p2quater = makeApp(r, 'p2');
     await p2quater.call('workspace.open', { directory: dir });
+  });
+
+  it('ouverture qui échoue après le mot de passe : la clé tenue en mémoire est oubliée (revue indépendante)', async () => {
+    const r = root();
+    const dir = join(r, 'espaces', 'b3');
+    const p1 = makeApp(r, 'p1');
+    await createWithProject(p1, dir, PW);
+    p1.dispose();
+    // Manifeste qui ne correspond plus à la base : l'ouverture échoue après le contrôle de la base, clé déjà ouverte.
+    const manifestPath = join(dir, MANIFEST_FILE);
+    const original = readFileSync(manifestPath, 'utf8');
+    const parsed = JSON.parse(original) as { id: string };
+    const otherId = parsed.id.slice(0, -1) + (parsed.id.endsWith('0') ? '1' : '0');
+    writeFileSync(manifestPath, JSON.stringify({ ...parsed, id: otherId }));
+    const p2 = makeApp(r, 'p1');
+    await expect(p2.call('workspace.open', { directory: dir, password: PW })).rejects.toMatchObject({ code: 'WORKSPACE_INVALID' });
+    writeFileSync(manifestPath, original);
+    await expect(p2.call('workspace.open', { directory: dir })).rejects.toMatchObject({ code: 'WORKSPACE_KEY_NEEDED' });
+    await p2.call('workspace.open', { directory: dir, password: PW });
   });
 
   it('espace sans mot de passe : ouvert seulement sur son poste ; mot de passe choisi puis changé (ancien exigé), journal tenu', async () => {
@@ -251,6 +273,31 @@ describe('SEC-01 : base de l’espace chiffrée au repos (D-315)', () => {
     expect(readFileSync(join(target, DB_FILE)).includes(Buffer.from(MARQUE))).toBe(false);
     await p2.call('workspace.open', { directory: target });
     expect((await p2.call('projects.list', {})).map((p) => p.name)).toContain(MARQUE);
+  });
+
+  it('espace avec mot de passe restauré ailleurs : clé en mémoire pour l’ouverture qui suit, oubliée si elle ne sert pas', async () => {
+    const r = root();
+    const dir = join(r, 'espaces', 'e2');
+    const p1 = makeApp(r, 'p1');
+    await createWithProject(p1, dir, PW);
+    const archive = join(r, 'sorties', 'e2.posbackup');
+    await p1.call('backup.create', { destination: archive, password: 'mot-de-passe-sauvegarde' });
+    p1.dispose();
+
+    const p2 = makeApp(r, 'p2');
+    const keyId = readKeyFile(dir)!.keyId;
+    // Restauré puis ouvert aussitôt : sans mot de passe d'espace, rien d'écrit sur le poste.
+    const a = join(r, 'restaure', 'e2a');
+    await p2.call('backup.restore', { path: archive, password: 'mot-de-passe-sauvegarde', directory: a });
+    await p2.call('workspace.open', { directory: a });
+    expect(new StationKeyStore(join(r, 'reglages-p2'), null).get(keyId)).toBeNull();
+    await p2.call('workspace.close');
+    await expect(p2.call('workspace.open', { directory: a })).rejects.toMatchObject({ code: 'WORKSPACE_KEY_NEEDED' });
+    // Restauré mais jamais ouvert : la clé est oubliée dès qu'un autre espace est créé ou ouvert.
+    const b = join(r, 'restaure', 'e2b');
+    await p2.call('backup.restore', { path: archive, password: 'mot-de-passe-sauvegarde', directory: b });
+    await p2.call('workspace.create', { directory: join(r, 'espaces', 'autre'), name: 'Autre' });
+    await expect(p2.call('workspace.open', { directory: b })).rejects.toMatchObject({ code: 'WORKSPACE_KEY_NEEDED' });
   });
 
   it('archive sans mot de passe (instantané interne) d’un espace chiffré : ne porte jamais la clé ; ailleurs, mot de passe de l’espace demandé', async () => {

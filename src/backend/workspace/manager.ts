@@ -258,8 +258,12 @@ export class WorkspaceManager {
       db?.close();
       lock?.release();
       if (keyId) {
-        this.opts.keys.delete(keyId);
         this.opts.keys.release(keyId);
+        try {
+          this.opts.keys.delete(keyId);
+        } catch {
+          /* fichier des clés du poste illisible : l'erreur d'origine de la création prime */
+        }
       }
       // Nettoyage borné à la tentative (revue MC66-CO-4) : la chaîne de dossiers qu'elle a créée, ou, dans un
       // dossier préexistant, seulement les éléments qu'elle y a laissés — un nouvel essai au même endroit n'est
@@ -311,6 +315,9 @@ export class WorkspaceManager {
     const acl = hardenDirectory(directory);
     let db: Db | null = null;
     let encryptedNow = false;
+    // Clé tenue en mémoire par cette ouverture (case « Se souvenir sur ce poste » décochée) : oubliée si l'ouverture
+    // échoue plus loin (intégrité, documents absents, mise à jour annulée), sinon l'espace se rouvrirait sans mot de passe.
+    let heldKeyId: string | null = null;
     try {
       // Clé de l'espace (D-315) : gardée sur ce poste, sinon ouverte par le mot de passe saisi, sinon refus
       // `WORKSPACE_KEY_NEEDED` (rien n'est modifié). Un espace créé avant le chiffrement est chiffré ici, une fois.
@@ -340,7 +347,10 @@ export class WorkspaceManager {
         if (check?.quick_check !== 'ok') throw new Error(check?.quick_check ?? 'contrôle impossible');
         // Clé ouverte par le mot de passe : gardée maintenant qu'elle ouvre la base, écrite sur ce poste seulement si la
         // case « Se souvenir sur ce poste » est cochée (sinon en mémoire jusqu'à la fermeture de l'espace).
-        if (keepKey && keyFile) keepWorkspaceKey(this.opts.keys, keyFile, key, opts.rememberOnStation === true);
+        if (keepKey && keyFile) {
+          keepWorkspaceKey(this.opts.keys, keyFile, key, opts.rememberOnStation === true);
+          if (!this.opts.keys.remembered(keyFile.keyId)) heldKeyId = keyFile.keyId;
+        }
       } catch (e) {
         if (PosError.is(e)) throw e;
         // Clé de ce `keyId` (gardée ou ouverte par le mot de passe) qui n'ouvre pas la base : les identifiants de clé sont
@@ -453,6 +463,7 @@ export class WorkspaceManager {
     } catch (e) {
       db?.close();
       lock.release();
+      if (heldKeyId) this.opts.keys.release(heldKeyId);
       // Base lisible mais première écriture refusée par le système (journal SQLite au-delà de la borne d'un chemin
       // Windows, recette du 2026-10-05 sur eef4ffcf, W2 à 238 caractères) : expliqué, jamais une erreur interne.
       throw explainWorkspaceFsFailure(e, directory, 'ouvert');
