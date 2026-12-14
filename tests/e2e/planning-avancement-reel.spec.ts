@@ -67,7 +67,7 @@ test('Planning : avancement réel saisi, écart au réel, recalcul aligné sur l
   await expect(bar(J).getByTestId('gantt-float')).toHaveAttribute('style', /width: 128px/);
   await expect(bar(J).getByTestId('gantt-ref-bar')).toHaveAttribute('style', /left: 0px/);
   await expect(bar(P).getByTestId('gantt-ref-bar')).toHaveCount(1);
-  expect(await bar(P).evaluate((el) => getComputedStyle(el).clipPath)).toBe('none');
+  expect(await bar(P).evaluate((el) => (globalThis as unknown as { getComputedStyle: (e: unknown) => { clipPath: string } }).getComputedStyle(el).clipPath)).toBe('none');
 
   // Saisie sur A : 100 % puis on quitte le champ → début et fin réels proposés aux dates prévues ; la fin réelle est corrigée au mercredi 15.
   await row(A).getByTestId('gantt-progress-open').click();
