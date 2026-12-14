@@ -46,7 +46,7 @@ import { lineDueLabel } from '../../../core/reminders/due-label';
 import { call, callFor } from '../../api/client';
 import { loadCalendarsByProject, type CalendarsByProject } from '../../api/workcal';
 import { plural } from '../../components/text';
-import { loadGenerations, readProjectRights, SupersededLoadError, type ProjectRights } from '../../components/permissions';
+import { callIfAllowed, loadGenerations, readProjectRights, SupersededLoadError, type ProjectRights } from '../../components/permissions';
 
 /**
  * Encart « À faire cette semaine » (MT-SEMAINE) : clé ajoutée ici, après les encarts du modèle (`MY_WORK_ENCARTS`, contrat d'un
@@ -499,9 +499,16 @@ function projectCalendar(ctx: WatchContext, projectId: string): { calendarOf?: C
   return { calendarOf: cals ? calendarOfPersons(cals, ctx.today) : null };
 }
 
-/** Personne de l'écran : le nom du profil ; `null` sans nom ou si la lecture échoue (« Mon travail » reste affiché en entier). */
+/**
+ * Personne de l'écran : la fiche « moi » de la liste des personnes (D-319 : sa marque suit la fiche quand elle est renommée, ses champs
+ * « personne » aussi) ; sans fiche « moi » ou liste illisible, le nom du profil ; `null` sans nom ou si la lecture échoue (« Mon travail »
+ * reste affiché en entier).
+ */
 export async function currentPerson(): Promise<Me | null> {
   try {
+    const list = await callIfAllowed('people.list', undefined).catch(() => null);
+    const own = list?.people.find((p) => p.me);
+    if (own) return { name: own.name, accountId: null };
     const name = (await call('profile.get')).name.trim();
     return name ? { name, accountId: null } : null;
   } catch {

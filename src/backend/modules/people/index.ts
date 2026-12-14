@@ -7,6 +7,7 @@
  */
 import type { PeopleApi } from '../../../core/contracts/api';
 import { PEOPLE_DIRECTORY_SERVICE, type PeopleDirectorySource } from '../../../core/people';
+import { PEOPLE_REGISTRY_SERVICE, type PeopleRegistry } from '../../../core/people/fields';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
 import { peopleMigrations } from './migrations';
 import { readPeopleDirectory } from './read';
@@ -23,6 +24,7 @@ function createPeopleHandlers(ctx: ModuleContext): Handlers<keyof PeopleApi & st
     'people.unmerge': (p) => svc().unmerge(p.id, p.alias),
     'people.markDistinct': (p) => svc().markDistinct(p.names[0], p.names[1]),
     'people.unmarkDistinct': (p) => svc().unmarkDistinct(p.names[0], p.names[1]),
+    'people.setMe': (p) => svc().setMe(p.id),
   };
 }
 
@@ -33,6 +35,11 @@ export const peopleModule: BackendModule = {
   /** Lecteur de la liste pour la charge du projet et la charge partagée (regroupement par personne), retrouvé par sa clé. */
   onSessionOpen(session) {
     session.service<PeopleDirectorySource>(PEOPLE_DIRECTORY_SERVICE, (s) => ({ directory: () => readPeopleDirectory(s.db) }));
+    // D-319 : registre des fiches pour les champs « personne » des éléments et des projets (inscription d'un nom inconnu).
+    session.service<PeopleRegistry>(PEOPLE_REGISTRY_SERVICE, (s) => ({
+      directory: () => readPeopleDirectory(s.db),
+      register: (names) => s.service('people', (x) => new PeopleService(x)).register(names),
+    }));
   },
   replication: { stationTables: ['people', 'people_aliases', 'people_distinct'], uncapturedMethods: ['people.*'] },
 };

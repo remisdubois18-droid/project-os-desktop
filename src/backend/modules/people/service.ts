@@ -5,8 +5,9 @@
  * réécrits (`src/backend/modules/core/**` reste intact) : une fusion pose un alias, que les lectures regroupées lisent.
  * Les temps passés suivent par le port du module des temps (BAO-4, demande D4, D-274).
  *
- * **Aucun alias sans confirmation** (relance 1, B2) : un alias n'est posé que par `merge`, confirmé ; `add` et `rename` n'en posent jamais (`rename` échange seulement deux écritures déjà fusionnées, en gardant
- * la confirmation d'origine). **Une fusion ne déplace que l'écriture confirmée** (B3, `planMerge`).
+ * **Aucun alias sans confirmation** (relance 1, B2) : un alias n'est posé que par `merge`, confirmé, ou — D-319 — par `rename`, qui garde
+ * l'ancien nom comme autre écriture de la fiche (le renommage en est la confirmation) ; `add` n'en pose jamais (`rename` vers une écriture
+ * déjà fusionnée échange seulement les deux écritures, en gardant la confirmation d'origine). **Une fusion ne déplace que l'écriture confirmée** (B3, `planMerge`).
  *
  * Le lien d'une personne à un compte de l'équipe a été retiré avec le mode équipe (D-313) : `account_id` reste `NULL`.
  *
@@ -16,10 +17,11 @@
  */
 import { PosError } from '../../../core/contracts/errors';
 import type { PeopleState, PersonDistinctRecord, PersonRecord } from '../../../core/contracts/api/people';
-import { directoryOf, distinctPairOf, PEOPLE_DISTINCT_MAX, PEOPLE_MAX, planDistinct, planMerge, validatePersonName } from '../../../core/people';
+import { directoryOf, distinctPairOf, PEOPLE_DISTINCT_MAX, PEOPLE_MAX, PERSON_ALIASES_MAX, planDistinct, planMerge, validatePersonName } from '../../../core/people';
 import { normalizeName, sameName } from '../../../core/domain/workcal-resolve';
 import { newId } from '../../../core/domain/ids';
 import { NO_TIMESHEETS_PEOPLE, TIMESHEETS_PEOPLE_SERVICE, type TimesheetsPeoplePort } from '../../../core/timesheets';
+import { NO_PERSON_NAMES, PERSON_NAMES_SERVICE, type PersonNamesPort } from '../../../core/people/fields';
 import type { WorkspaceSession } from '../../workspace/session';
 import { readPeople } from './read';
 
@@ -28,8 +30,53 @@ const UNKNOWN_PERSON = 'Cette personne n’est plus dans la liste : rouvrez la l
 export class PeopleService {
   constructor(private readonly s: WorkspaceSession) {}
 
+  /**
+   * La liste ; « moi » (D-319) : la fiche marquée, sinon — sans marque enregistrée — la fiche qui porte le nom du profil (calculé, rien
+   * n'est écrit par une lecture).
+   */
   list(): PeopleState {
-    return readPeople(this.s.db);
+    const state = readPeople(this.s.db);
+    if (state.people.some((p) => p.me)) return state;
+    const own = state.people.find((p) => sameName(p.name, this.s.actor.name));
+    return own ? { ...state, people: state.people.map((p) => (p === own ? { ...p, me: true } : p)) } : state;
+  }
+
+  /** Champs « personne » du noyau (D-319) : compter et réécrire, par le port inscrit par le module `core`. */
+  private names(): PersonNamesPort {
+    return this.s.service<PersonNamesPort>(PERSON_NAMES_SERVICE, () => NO_PERSON_NAMES);
+  }
+
+  /** La marque « moi » enregistrée sur cette fiche (la fiche qui la portait la perd). */
+  private storeMe(id: string): void {
+    this.s.db.run('UPDATE people SET me = 0 WHERE me = 1 AND id <> ?', id);
+    this.s.db.run('UPDATE people SET me = 1 WHERE id = ?', id);
+  }
+
+  /** D-319 — désigne la fiche « moi » de ce poste. */
+  setMe(id: string): PeopleState {
+    return this.s.tx(() => {
+      this.person(this.list(), id);
+      this.storeMe(id);
+      return this.list();
+    });
+  }
+
+  /**
+   * D-319 — inscrit de nouvelles fiches pour les noms qu'une écriture d'élément ou de projet cite (registre des champs « personne »),
+   * dans la transaction de cette écriture. Un nom déjà inscrit est ignoré.
+   */
+  register(names: readonly string[]): void {
+    let state = readPeople(this.s.db);
+    for (const raw of names) {
+      const check = validatePersonName(raw, directoryOf(state));
+      if (!check.ok) {
+        if (state.people.some((p) => sameName(p.name, raw))) continue;
+        throw new PosError('VALIDATION', check.message);
+      }
+      if (state.people.length >= PEOPLE_MAX) throw new PosError('VALIDATION', `La liste garde ${PEOPLE_MAX} personnes au plus.`);
+      this.s.db.run('INSERT INTO people (id, name, account_id, created_at) VALUES (?, ?, NULL, ?)', newId(), check.name, this.s.now());
+      state = readPeople(this.s.db);
+    }
   }
 
   private person(state: PeopleState, id: string) {
@@ -44,10 +91,14 @@ export class PeopleService {
     this.s.db.run('INSERT INTO people_aliases (alias, person_id, position, confirmed_at, confirmed_by) VALUES (?, ?, ?, ?, ?)', alias, personId, position, this.s.now(), this.s.actor.name);
   }
 
-  /** Inscrit une personne ; aucun alias. */
+  /**
+   * Inscrit une personne ; aucun alias. D-319 : une fiche du même nom exact (`sameName`) existe déjà — par exemple inscrite en la choisissant
+   * dans un champ « personne » — : rien ne change, la liste est rendue telle quelle.
+   */
   add(rawName: string): PeopleState {
     return this.s.tx(() => {
       const state = this.list();
+      if (state.people.some((p) => sameName(p.name, rawName))) return state;
       if (state.people.length >= PEOPLE_MAX) throw new PosError('VALIDATION', `La liste garde ${PEOPLE_MAX} personnes au plus.`);
       const check = validatePersonName(rawName, directoryOf(state));
       if (!check.ok) throw new PosError('VALIDATION', check.message);
@@ -57,8 +108,8 @@ export class PeopleService {
   }
 
   /**
-   * Renomme. **Aucun alias n'est posé** : l'ancien nom redevient un nom libre (le garder compté avec la personne est une fusion, à
-   * confirmer par `merge`). Reprendre comme nom une écriture déjà fusionnée avec la personne échange les deux écritures : rien de
+   * Renomme. D-319 : l'ancien nom devient une autre écriture de la fiche (alias signé par qui renomme) et les champs « personne » qui le
+   * citent sont réécrits. Reprendre comme nom une écriture déjà fusionnée avec la personne échange les deux écritures : rien de
    * nouveau n'est fusionné, la ligne de l'alias garde sa confirmation d'origine (date, auteur).
    */
   rename(id: string, rawName: string): PeopleState {
@@ -68,9 +119,23 @@ export class PeopleService {
       const check = validatePersonName(rawName, directoryOf(state), id);
       if (!check.ok) throw new PosError('VALIDATION', check.message);
       if (check.name === person.name) return state;
+      const own0 = person.aliases.some((a) => sameName(a.name, check.name));
+      if (!own0 && person.aliases.length >= PERSON_ALIASES_MAX) {
+        throw new PosError('VALIDATION', `« ${person.name} » a déjà ${PERSON_ALIASES_MAX} autres écritures : l’ancien nom ne pourrait pas être gardé. Défaites d’abord une fusion de cette personne.`);
+      }
+      // D-319 : la marque « moi » calculée par le nom du profil suit la fiche (enregistrée avant que le nom ne change).
+      if (person.me) this.storeMe(id);
       const own = person.aliases.find((a) => sameName(a.name, check.name));
       if (own) this.swapWithAlias(person, own.name);
-      else this.s.db.run('UPDATE people SET name = ? WHERE id = ?', check.name, id);
+      else {
+        this.s.db.run('UPDATE people SET name = ? WHERE id = ?', check.name, id);
+        // D-319 : l'ancien nom reste une autre écriture de la fiche (le renommage, geste de la personne, en est la confirmation) : ce qui
+        // est encore noté sous ce nom ailleurs que dans les champs « personne » (capacités, jours de travail) reste compté avec elle.
+        // « Défaire la fusion » le libère.
+        this.addAlias(id, person.name);
+      }
+      // D-319 : le nom enregistré suit la fiche dans tous les champs « personne ».
+      this.names().replace(person.name, check.name, newId());
       return this.list();
     });
   }
@@ -83,7 +148,13 @@ export class PeopleService {
 
   remove(id: string): PeopleState {
     return this.s.tx(() => {
-      this.person(this.list(), id);
+      const person = this.person(this.list(), id);
+      // D-319 : une fiche citée par un champ « personne » reste dans la liste.
+      const used = this.names().usage(person.name);
+      if (used.items + used.projects > 0) {
+        const where = [used.items ? `${used.items} élément${used.items > 1 ? 's' : ''}` : '', used.projects ? `${used.projects} projet${used.projects > 1 ? 's' : ''}` : ''].filter(Boolean).join(' et ');
+        throw new PosError('VALIDATION', `« ${person.name} » est citée dans ${where} : choisissez d’abord une autre personne dans ces champs, ou fusionnez cette fiche avec une autre.`, used);
+      }
       this.s.db.run('DELETE FROM people_aliases WHERE person_id = ?', id);
       this.s.db.run('DELETE FROM people WHERE id = ?', id);
       return this.list();
@@ -106,8 +177,13 @@ export class PeopleService {
         keepId = newId();
         this.s.db.run('INSERT INTO people (id, name, account_id, created_at) VALUES (?, ?, NULL, ?)', keepId, plan.keep.name, this.s.now());
       }
+      const absorbedMe = plan.removePersonId !== null && state.people.some((p) => p.id === plan.removePersonId && p.me);
       if (plan.removePersonId !== null) this.s.db.run('DELETE FROM people WHERE id = ?', plan.removePersonId);
       this.addAlias(keepId!, plan.alias);
+      // D-319 : l'écriture absorbée (fiche ou nom hors liste) est remplacée par le nom de la fiche gardée dans tous les champs
+      // « personne » ; la marque « moi » d'une fiche absorbée la suit.
+      this.names().replace(plan.alias, plan.keep.name, newId());
+      if (absorbedMe) this.storeMe(keepId!);
       // BAO-4, demande D4 (D-274) : les temps passés de la personne absorbée suivent la personne gardée, par le port du module des temps
       // (clé de service, sans import du module), dans cette transaction : s'il échoue, toute la fusion est annulée. Le nombre qu'il rend
       // n'est ni rendu ni écrit (la réponse ne dit rien des temps).

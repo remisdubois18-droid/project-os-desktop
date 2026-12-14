@@ -23,6 +23,8 @@ import {
   DISTINCT_AGAIN,
   DISTINCT_RULE,
   DISTINCT_SECTION_TITLE,
+  ME_BADGE,
+  ME_NOTE,
   PEOPLE_INTRO,
   PEOPLE_LIST_NO_RIGHT,
   PEOPLE_MERGE_RULE,
@@ -58,7 +60,7 @@ function PersonRow({
   const remove = async () => {
     const ok = await askConfirm({
       title: 'Retirer cette personne de la liste ?',
-      message: `« ${p.name} » ne sera plus proposée dans les champs « personne »${p.aliases.length ? ', et ses autres écritures ne seront plus comptées avec elle' : ''}. Les éléments des projets, les capacités et les jours de travail ne sont pas modifiés.`,
+      message: `« ${p.name} » ne sera plus proposée dans les champs « personne »${p.aliases.length ? ', et ses autres écritures ne seront plus comptées avec elle' : ''}. Une personne encore responsable d’éléments ne peut pas être retirée.`,
       confirmLabel: 'Retirer de la liste',
       cancelLabel: 'Garder',
     });
@@ -75,10 +77,20 @@ function PersonRow({
     if (ok) await run(() => call('people.unmerge', { id: p.id, alias }), unmergedToast(p.name, alias));
   };
   return (
-    <tr data-person={p.name}>
+    <tr data-person={p.name} data-person-me={p.me ? 'oui' : undefined}>
       <th scope="row">
         {renaming === null ? (
-          p.name
+          <>
+            {p.name}
+            {p.me && (
+              <>
+                {' '}
+                <span className="badge badge-info" data-people="moi">
+                  {ME_BADGE}
+                </span>
+              </>
+            )}
+          </>
         ) : (
           <form onSubmit={submitRename} className="people-form">
             <input aria-label={`Nouveau nom de ${p.name}`} value={renaming} maxLength={PERSON_NAME_MAX} onChange={(e) => setRenaming(e.target.value)} disabled={busy} />
@@ -121,6 +133,11 @@ function PersonRow({
             <Button size="sm" disabled={busy || renaming !== null} onClick={() => setRenaming(p.name)} aria-label={`Renommer ${p.name}`}>
               Renommer
             </Button>
+            {!p.me && (
+              <Button size="sm" disabled={busy} onClick={() => void run(() => call('people.setMe', { id: p.id }), `« ${p.name} » est marquée « moi »`)} aria-label={`Marquer ${p.name} comme moi`}>
+                C’est moi
+              </Button>
+            )}
             {canRemove && (
               <Button size="sm" disabled={busy} onClick={() => void remove()} aria-label={`Retirer ${p.name} de la liste`}>
                 Retirer
@@ -196,6 +213,9 @@ export function PeopleList() {
   return (
     <div className="people-page" data-people="page">
       <p>{PEOPLE_INTRO}</p>
+      <p className="small" data-people="moi-note">
+        {ME_NOTE}
+      </p>
       <p className="people-note small" role="note" data-people="poste">
         {PEOPLE_STATION_NOTE}
       </p>
@@ -208,7 +228,7 @@ export function PeopleList() {
           <section aria-labelledby="people-list-title" data-people="liste">
             <h3 id="people-list-title">Personnes ({people.length})</h3>
             {people.length === 0 ? (
-              <p className="muted">Aucune personne inscrite. Les champs « personne » gardent la saisie libre.</p>
+              <p className="muted">Aucune personne inscrite. Une personne choisie dans un champ « personne » y est inscrite.</p>
             ) : (
               <div className="table-wrap">
                 <table className="table">
