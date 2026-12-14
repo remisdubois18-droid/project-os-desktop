@@ -529,6 +529,24 @@ export class BackendApp {
   }
 
   private sessionKeyId: string | null = null;
+  /**
+   * Clé d'un espace restauré tenue en mémoire pour l'ouverture qui suit la restauration (D-315) : oubliée après la
+   * prochaine ouverture ou création si elle n'a pas servi (revue indépendante : un espace restauré jamais ouvert ne doit
+   * pas rester ouvrable sans mot de passe).
+   */
+  private pendingKeyId: string | null = null;
+
+  /** Note la clé d'un espace restauré, tenue en mémoire jusqu'à l'ouverture qui suit (réservé au module de sauvegarde). */
+  holdRestoredKey(keyId: string): void {
+    if (this.pendingKeyId && this.pendingKeyId !== keyId && this.pendingKeyId !== this.sessionKeyId) this.keys.release(this.pendingKeyId);
+    this.pendingKeyId = keyId;
+  }
+
+  private settlePendingKey(): void {
+    const pending = this.pendingKeyId;
+    this.pendingKeyId = null;
+    if (pending && pending !== this.sessionKeyId && !this.keys.remembered(pending)) this.keys.release(pending);
+  }
 
   private refuseWhileOpening(): void {
     if (this.opening) {
@@ -553,7 +571,8 @@ export class BackendApp {
    * Case « Se souvenir sur ce poste » de l'espace ouvert (D-315). Cocher écrit sa clé sur ce poste : le mot de passe de
    * l'espace est exigé, pour que quelqu'un qui passe devant un poste resté ouvert ne puisse pas s'y faire garder l'espace.
    * Décocher (« Oublier ce poste ») efface la clé écrite sur ce poste : le mot de passe sera demandé à la prochaine
-   * ouverture ; refusé tant qu'aucun mot de passe n'est choisi (l'espace ne se rouvrirait plus). Inscrit au journal.
+   * ouverture ; il est donc exigé ici aussi, et le retrait est refusé tant qu'aucun mot de passe n'est choisi (l'espace ne
+   * se rouvrirait plus). Inscrit au journal.
    */
   setRememberOnStation(remember: boolean, password: string | undefined): { passwordSet: boolean; remembered: boolean; protection: 'os' | 'none' } {
     const session = this.requireSession();
@@ -561,19 +580,29 @@ export class BackendApp {
     const kept = file ? this.keys.get(file.keyId) : null;
     if (!file || !kept) throw new PosError('NOT_FOUND', 'La clé de cet espace n’est pas gardée sur ce poste.');
     if (remember === kept.remembered) return this.keyStatus();
+    if (!remember && !file.password) {
+      throw new PosError('VALIDATION', 'Choisissez d’abord un mot de passe pour cet espace : sans lui, il ne pourrait plus être rouvert une fois ce poste oublié.');
+    }
+    // Mot de passe exigé dans les deux sens : pour se souvenir (quelqu'un devant un poste resté ouvert), et pour oublier
+    // (revue indépendante : oublier un poste sans connaître le mot de passe rendrait l'espace impossible à rouvrir).
+    const opened = password === undefined || !file.password ? null : openKeyFile(file, password);
+    if (file.password && (!opened || !Buffer.from(opened).equals(Buffer.from(kept.key)))) {
+      throw new PosError(
+        'VALIDATION',
+        password === undefined
+          ? remember
+            ? 'Saisissez le mot de passe de l’espace pour qu’il soit gardé sur ce poste.'
+            : 'Saisissez le mot de passe de l’espace pour que ce poste l’oublie : vérifiez que vous le connaissez, il sera demandé à la prochaine ouverture.'
+          : 'Ce mot de passe n’ouvre pas cet espace : rien n’a été changé.',
+        { wrongPassword: password !== undefined },
+      );
+    }
     if (remember) {
-      const opened = password === undefined || !file.password ? null : openKeyFile(file, password);
-      if (file.password && (!opened || !Buffer.from(opened).equals(Buffer.from(kept.key)))) {
-        throw new PosError('VALIDATION', password === undefined ? 'Saisissez le mot de passe de l’espace pour qu’il soit gardé sur ce poste.' : 'Ce mot de passe n’ouvre pas cet espace : rien n’a été changé.', { wrongPassword: password !== undefined });
-      }
       this.keys.set(file.keyId, kept.key);
     } else {
-      if (!file.password) {
-        throw new PosError('VALIDATION', 'Choisissez d’abord un mot de passe pour cet espace : sans lui, il ne pourrait plus être rouvert une fois ce poste oublié.');
-      }
-      this.keys.delete(file.keyId);
       // L'espace reste ouvert : sa clé reste en mémoire jusqu'à sa fermeture.
       this.keys.hold(file.keyId, kept.key);
+      this.keys.delete(file.keyId);
     }
     session.tx(() =>
       session.record({
@@ -624,6 +653,7 @@ export class BackendApp {
     this.refuseWhileOpening();
     this.closeWorkspace();
     this.forgetReopenError();
+    this.settlePendingKey();
     return this.attach(this.manager.create(directory, name, this.profile(), password ?? null, rememberOnStation));
   }
 
@@ -662,6 +692,7 @@ export class BackendApp {
       return this.attach(session);
     } finally {
       this.opening = null;
+      this.settlePendingKey();
       if (opening.step) this.emitOpening(null);
       settle();
     }
