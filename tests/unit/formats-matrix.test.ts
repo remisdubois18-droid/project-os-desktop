@@ -18,6 +18,7 @@ import { FORMAT_INVENTORY } from '../../src/core/formats/inventory';
 import { buildMatrix, convertedTemplateExtensions, templateExtensions, cellLabel, cellShortLabel, declarationProblems, renderMatrixMarkdown, requiredProofs } from '../../src/core/formats/matrix';
 import { FORMAT_OPERATIONS, proofTag, type FormatDeclaration, type FormatOperation, type InventoryFormat } from '../../src/core/formats/types';
 import { buildCorpusFile, CORPUS, CORPUS_DIR, corpusContent } from '../fixtures/formats/corpus';
+import { lecteurOnePret } from '../helpers/exigence-composants.mjs';
 
 const ROOT = join(__dirname, '..', '..');
 const MATRIX_FILE = join(ROOT, 'docs', 'formats', 'MATRICE.md');
@@ -69,7 +70,9 @@ const hasRun = (t: ProofTest) => t.state === 'passed' && !t.fails && t.mode === 
  * échec. `FORMATS_PROOF_STRICT=1` supprime toute exception (poste de référence qui doit tout prouver).
  * - « non éprouvée sur cette plate-forme » : composant actif sur une seule plate-forme à cette révision (ONE : Linux x64).
  *   Le produit répond « plate-forme non prise en charge » ailleurs (`documents/one.ts`) et les essais réels
- *   s'ignorent d'eux-mêmes (`documents-one.test.ts`). Sur Linux x64, la preuve reste exigée.
+ *   s'ignorent d'eux-mêmes (`documents-one.test.ts`). Sur Linux x64 (US-025), ONE suit la règle d'Access : « non éprouvée
+ *   sur ce poste » quand le lecteur n'est ni préparé (build/one/linux-x64) ni exigé (PROJECT_OS_REQUIRE_ONE=1) ;
+ *   préparé ou exigé, la preuve reste exigée (`lecteurOnePret`, `tests/helpers/exigence-composants.mts`).
  * - « non éprouvée sur ce poste » : composant facultatif qui se prépare sur le poste (Access : `npm run prepare:access`, JDK 21 ; ODB : lecteur désigné par
  *   PROJECT_OS_ODB_TEST_RUNTIME, exigé par PROJECT_OS_REQUIRE_ODB=1, Linux x64 seulement, ailleurs écarté).
  *   Exigé dès qu'il est préparé (`component.json` dans PROJECT_OS_ACCESS_DIR, sinon build/access, là où le produit le cherche
@@ -94,9 +97,12 @@ const ODB_ABSENT_HERE = () => {
 };
 type NotProvenHere = 'non éprouvée sur cette plate-forme' | 'non éprouvée sur ce poste';
 interface OptionalComponentProof { component: string; absentHere: () => boolean; verdict: NotProvenHere }
+const ONE_ABSENT_HERE = () => LINUX_X64_ONLY() || !lecteurOnePret();
+const ONE_VERDICT: NotProvenHere = LINUX_X64_ONLY() ? 'non éprouvée sur cette plate-forme' : 'non éprouvée sur ce poste';
+const ONE_COMPONENT = LINUX_X64_ONLY() ? 'lecteur OneNote, Linux x64 avec Bubblewrap' : 'lecteur OneNote non préparé : node scripts/one/build.mjs, Rust 1.90.0 et Bubblewrap';
 const OPTIONAL_COMPONENT_PROOFS: Readonly<Record<string, OptionalComponentProof>> = {
-  [proofTag('one', 'import')]: { component: 'lecteur OneNote, Linux x64 avec Bubblewrap', absentHere: LINUX_X64_ONLY, verdict: 'non éprouvée sur cette plate-forme' },
-  [proofTag('one', 'preview')]: { component: 'lecteur OneNote, Linux x64 avec Bubblewrap', absentHere: LINUX_X64_ONLY, verdict: 'non éprouvée sur cette plate-forme' },
+  [proofTag('one', 'import')]: { component: ONE_COMPONENT, absentHere: ONE_ABSENT_HERE, verdict: ONE_VERDICT },
+  [proofTag('one', 'preview')]: { component: ONE_COMPONENT, absentHere: ONE_ABSENT_HERE, verdict: ONE_VERDICT },
   [proofTag('odb', 'import')]: { component: 'lecteur de bases LibreOffice (.odb) non préparé, Debian 13 amd64', absentHere: ODB_ABSENT_HERE, verdict: 'non éprouvée sur ce poste' },
   [proofTag('accdb', 'import')]: { component: 'lecteur Access non préparé : npm run prepare:access, JDK 21', absentHere: ACCESS_ABSENT_HERE, verdict: 'non éprouvée sur ce poste' },
 };
@@ -200,13 +206,25 @@ describe('déclarations et preuves (formats:matrice)', () => {
     }
   });
 
-  it('les exceptions visent des marques réellement exigées ; ONE : Linux x64 strict ; Access et ODB : écartés seulement s’ils ne sont ni préparés ni exigés', () => {
+  it('les exceptions visent des marques réellement exigées ; ONE : hors Linux x64 écarté, sur Linux x64 écarté seulement s’il n’est ni préparé ni exigé ; Access et ODB : écartés seulement s’ils ne sont ni préparés ni exigés', () => {
     const required = new Set(requiredProofs().map((p) => p.tag));
     for (const tag of Object.keys(OPTIONAL_COMPONENT_PROOFS)) expect(required.has(tag), tag).toBe(true);
     const byVerdict = (verdict: NotProvenHere) => Object.keys(OPTIONAL_COMPONENT_PROOFS).filter((tag) => OPTIONAL_COMPONENT_PROOFS[tag]!.verdict === verdict).sort();
-    expect(byVerdict('non éprouvée sur cette plate-forme')).toEqual([proofTag('one', 'import'), proofTag('one', 'preview')].sort());
-    expect(byVerdict('non éprouvée sur ce poste')).toEqual([proofTag('accdb', 'import'), proofTag('odb', 'import')].sort());
+    const one = [proofTag('one', 'import'), proofTag('one', 'preview')];
+    expect(byVerdict('non éprouvée sur cette plate-forme')).toEqual(LINUX_X64_ONLY() ? one.sort() : []);
+    expect(byVerdict('non éprouvée sur ce poste')).toEqual([proofTag('accdb', 'import'), proofTag('odb', 'import'), ...(LINUX_X64_ONLY() ? [] : one)].sort());
     for (const tag of byVerdict('non éprouvée sur cette plate-forme')) expect(OPTIONAL_COMPONENT_PROOFS[tag]!.absentHere(), tag).toBe(LINUX_X64_ONLY());
+    // ONE sur Linux x64 (US-025) : écarté seulement si le lecteur n'est ni préparé ni exigé.
+    if (!LINUX_X64_ONLY()) {
+      const vide = mkdtempSync(join(tmp, 'one-absent-'));
+      try {
+        vi.stubEnv('PROJECT_OS_REQUIRE_ONE', '');
+        vi.stubEnv('PROJECT_OS_ONE_DIR', vide);
+        expect(ONE_ABSENT_HERE()).toBe(true);
+        writeFileSync(join(vide, 'manifest.json'), '{}'); writeFileSync(join(vide, 'project-os-one'), '');
+        expect(ONE_ABSENT_HERE()).toBe(false);
+      } finally { vi.unstubAllEnvs(); }
+    }
     const access = OPTIONAL_COMPONENT_PROOFS[proofTag('accdb', 'import')]!;
     const empty = mkdtempSync(join(tmp, 'access-absent-')), ready = mkdtempSync(join(tmp, 'access-pret-'));
     writeFileSync(join(ready, 'component.json'), '{}');

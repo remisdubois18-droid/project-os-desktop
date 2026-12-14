@@ -17,6 +17,7 @@ import { writeFakeConverter } from '../fixtures/formats/fake-converter';
 import { withPrivateTmp } from '../fixtures/formats/private-tmp';
 import { TIERS_DIR } from '../fixtures/formats/tiers';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { lecteurOnePret } from '../helpers/exigence-composants.mjs';
 
 let env: TestEnv;
 let app: BackendApp;
@@ -73,7 +74,8 @@ describe('aperçu d’un fichier de document', () => {
     const fake = Buffer.concat([Buffer.from([0xe4, 0x52, 0x5c, 0x7b, 0x8c, 0xd8, 0xa7, 0x4d]), Buffer.from('marqueur-ONE-refuse')]);
     writeFileSync(one, fake);
     const status = await app.call('documents.oneStatus', { refresh: true });
-    if (process.platform === 'linux' && process.arch === 'x64') expect(status.available, status.message).toBe(true);
+    // Lecteur préparé (ou exigé, US-025) sur Linux x64 : il doit être disponible ; sinon le refus atomique est vérifié avec la cause rendue.
+    if (process.platform === 'linux' && process.arch === 'x64' && lecteurOnePret()) expect(status.available, status.message).toBe(true);
     await expect(app.call('documents.importFile', { projectId, typeKey: 'note', sourcePath: one, title: 'Bloc-notes refusé' })).rejects.toMatchObject({
       code: 'UNSUPPORTED',
       details: { one: { reason: status.available ? 'UNREADABLE_OR_UNSUPPORTED_SECTION' : status.reason } },

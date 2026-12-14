@@ -5,7 +5,7 @@ import { formatDateFr } from '../../../core/domain/dates';
 
 export const TITLE = 'Lisser la charge';
 export const INTRO =
-  'Le lissage cherche, pour chaque période en surcharge de l’onglet « Charge », des éléments à repousser pour que la charge de chaque personne tienne dans sa capacité du projet. Il ne fait que proposer : cochez ce que vous acceptez, puis appliquez en une seule action, qu’un « Annuler » défait.';
+  'Le lissage cherche, pour chaque période en surcharge de l’onglet « Charge », des éléments à repousser pour que la charge de chaque personne tienne dans sa capacité. Il ne fait que proposer : cochez ce que vous acceptez, puis appliquez en une seule action, qu’un « Annuler » défait.';
 export const PROPOSE = 'Proposer un lissage';
 export const APPLY = 'Appliquer les propositions cochées';
 export const WORKING = 'Enregistrement…';
