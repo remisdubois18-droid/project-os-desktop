@@ -16,6 +16,7 @@ import type { BackendModule, Handlers, ModuleContext } from '../types';
 import type { WorkspaceSession } from '../../workspace/session';
 import { resourcesMigrations } from './migrations';
 import { ResourcesService } from './service';
+import { deleteRowsWhere, owned } from '../../util/purge-rows';
 
 const service = (s: WorkspaceSession): ResourcesService => s.service('resources', (x) => new ResourcesService(x));
 
@@ -31,6 +32,8 @@ function createResourcesHandlers(ctx: ModuleContext): Handlers<keyof ResourcesAp
 
 export const resourcesModule: BackendModule = {
   id: 'resources',
+  /** Suppression définitive (D-326) : affectations de personnes à un élément effacé. */
+  purgeItemData: (session, { itemIds }) => owned(deleteRowsWhere(session.db, 'resources_assignments', 'item_id', itemIds)),
   migrations: resourcesMigrations,
   createHandlers: createResourcesHandlers,
   /**
