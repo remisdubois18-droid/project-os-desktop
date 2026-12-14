@@ -63,8 +63,14 @@ Ordre de recherche de la clé :
 4. sinon : erreur `WORKSPACE_KEY_NEEDED`, détails `{ directory, passwordSet, wrongPassword }`. L'accueil demande alors le
    mot de passe si l'espace en a un ; sinon il explique que l'espace ne s'ouvre que sur le poste qui garde sa clé.
 
-Un espace dont la base est encore en clair (créé avant D-315) est chiffré en place à sa première ouverture : clé tirée,
-`project-os-key.json` écrit sans mot de passe, journal `encrypted`.
+Un espace dont la base est encore en clair (créé avant D-315) est chiffré à sa première ouverture : clé tirée,
+`project-os-key.json` écrit sans mot de passe, journal `encrypted`. La conversion ouvre d'abord la base en clair (un journal
+de reprise laissé par un arrêt est rejoué), chiffre une copie (`workspace.sqlite.chiffrement`), la contrôle, puis la renomme
+à la place de la base : un arrêt pendant la conversion laisse la base en clair intacte.
+
+La clé ouverte par un mot de passe, ou jointe à une sauvegarde, n'est gardée sur le poste qu'après l'ouverture réussie de la
+base (ouverture de l'espace, restauration) ; une simple vérification de sauvegarde n'écrit rien sur le poste. Les tables
+temporaires de SQLite sont gardées en mémoire (`temp_store = MEMORY`) : aucun fichier temporaire en clair.
 
 ## Sauvegardes
 
@@ -82,3 +88,8 @@ Un espace dont la base est encore en clair (créé avant D-315) est chiffré en 
 - Aucun délai entre deux essais de mot de passe ; seul le coût de scrypt freine un essai en série sur une copie du dossier.
 - Sous Linux sans trousseau, la clé du poste n'est pas protégée par le système.
 - Des restes en clair d'avant la conversion peuvent subsister sur le disque (anciens fichiers, secteurs non réécrits).
+- Changer le mot de passe ne change pas la clé de la base : une ancienne copie de `project-os-key.json` s'ouvre encore avec
+  l'ancien mot de passe.
+- Une base en clair déposée à la place de la base chiffrée est acceptée et chiffrée comme un espace d'avant D-315 (journal
+  `encrypted`).
+- Une version du logiciel antérieure à D-315 voit un espace chiffré comme endommagé.

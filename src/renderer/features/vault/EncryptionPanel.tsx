@@ -79,6 +79,12 @@ export function EncryptionPanel() {
                 {failure}
               </p>
             )}
+            {s.passwordSet && (
+              <p className="muted">
+                Changer le mot de passe ne rend pas illisibles les copies déjà faites du dossier de l’espace : elles s’ouvrent encore avec
+                l’ancien mot de passe.
+              </p>
+            )}
             <Button variant="primary" type="submit" disabled={busy || !next || !next2 || (s.passwordSet && !current)}>
               {s.passwordSet ? 'Changer le mot de passe' : 'Choisir ce mot de passe'}
             </Button>
