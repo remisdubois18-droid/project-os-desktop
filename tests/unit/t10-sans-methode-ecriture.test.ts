@@ -32,6 +32,15 @@ describe('t10 — aucune écriture, aucune table, aucune méthode rejouée', () 
   it('f3b-garde-inventaire : aucune méthode de recherche classée (elle ne classe que les écritures)', () => {
     expect(readFileSync('tests/integration/f3b-garde-inventaire.test.ts', 'utf8')).not.toMatch(/search\./);
   });
+  it('index plein texte (audit FUN-09) : toute écriture SQL vise la base temporaire de la connexion, jamais l’espace', () => {
+    const text = readFileSync('src/backend/modules/search/text-index.ts', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+    const targets = [...text.matchAll(/\b(?:INSERT(?: OR IGNORE)? INTO|DELETE FROM|UPDATE(?! OF)|CREATE (?:TEMP |VIRTUAL )?(?:TABLE|TRIGGER)|DROP (?:TABLE|TRIGGER)(?: IF EXISTS)?)\s+([^\s(]+)/g)].map((m) => m[1]!);
+    expect(targets.length).toBeGreaterThan(10);
+    for (const t of targets) expect(t, t).toMatch(/^(temp\.|search_docs$|search_dirty$|pos_search_|\$\{event|\$\{on)/);
+    // Chaque table créée l'est dans la base temporaire.
+    expect(text).not.toMatch(/CREATE TABLE(?! IF)/);
+    expect(text).toMatch(/PRAGMA temp_store = MEMORY/);
+  });
   it('le module de recherche ne contient aucun appel d’écriture SQL ni de création d’identifiant', () => {
     for (const f of ['index.ts', 'service.ts', 'sources.ts']) {
       const text = readFileSync(join('src/backend/modules/search', f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');

@@ -254,9 +254,11 @@ export interface DocumentOpening {
  * Où mène un résultat. Les familles d'avant gardent leur forme (`{ route, meetingId }`) ; une version d'un document (X-S) mène à
  * l'onglet « Documents » de son projet et porte en plus `document` (document et version), que l'écran dépose par `requestDocument`.
  */
-export function routeOfHit(hit: Pick<SearchHit, 'kind' | 'id' | 'projectId' | 'itemId'>): { route: Route; meetingId: string | null; document?: DocumentOpening } {
+export function routeOfHit(hit: Pick<SearchHit, 'kind' | 'id' | 'projectId' | 'itemId'> & { parent?: SearchHit['parent'] }): { route: Route; meetingId: string | null; document?: DocumentOpening } {
   if (hit.kind === 'project') return { route: { kind: 'project', projectId: hit.projectId }, meetingId: null };
   if (hit.kind === 'document' && hit.itemId) return { route: { kind: 'project', projectId: hit.projectId, tab: 'tab:documents' }, meetingId: null, document: { documentId: hit.itemId, versionId: hit.id } };
+  // Pièce jointe d'une réunion (D-322) : la réunion qui la porte ; d'une carte : la fiche de la carte (dernière ligne).
+  if (hit.kind === 'file' && hit.parent === 'meeting' && hit.itemId) return { route: { kind: 'project', projectId: hit.projectId, tab: 'tab:meetings' }, meetingId: hit.itemId };
   if (hit.kind === 'meeting' && hit.itemId) return { route: { kind: 'project', projectId: hit.projectId, tab: 'tab:meetings' }, meetingId: hit.itemId };
   return { route: { kind: 'project', projectId: hit.projectId, ...(hit.itemId ? { itemId: hit.itemId } : {}) }, meetingId: null };
 }
@@ -266,7 +268,7 @@ export function routeOfHit(hit: Pick<SearchHit, 'kind' | 'id' | 'projectId' | 'i
  * X-S) pour le projet visé, puis rend l'écran où aller. Seule implémentation du geste, appelée par `SearchDialog` ; l'ouverture ne
  * restaure ni ne désarchive rien.
  */
-export function requestOpening(hit: Pick<SearchHit, 'kind' | 'id' | 'projectId' | 'itemId'>): Route {
+export function requestOpening(hit: Pick<SearchHit, 'kind' | 'id' | 'projectId' | 'itemId'> & { parent?: SearchHit['parent'] }): Route {
   const { route, meetingId, document } = routeOfHit(hit);
   if (meetingId) requestMeeting(hit.projectId, meetingId);
   if (document) requestDocument(hit.projectId, document.documentId, document.versionId);
