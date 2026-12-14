@@ -40,9 +40,9 @@ const pv = hit('document', 'V1', {
 });
 
 describe('X-S — groupe « Documents »', () => {
-  it('libellé « Documents », famille rangée en dernier', () => {
+  it('libellé « Documents », famille rangée après les cases (puis les pièces jointes, D-322)', () => {
     expect(KIND_LABEL.document).toBe('Documents');
-    expect(KIND_ORDER[KIND_ORDER.length - 1]).toBe('document');
+    expect(KIND_ORDER.slice(-2)).toEqual(['document', 'file']);
     expect(KIND_ORDER.slice(0, 5)).toEqual(['project', 'card', 'meeting', 'comment', 'case']);
     expect(groupedHits([pv, hit('card', 'k1'), hit('case', 'c1')]).map((h) => h.kind)).toEqual(['card', 'case', 'document']);
   });
