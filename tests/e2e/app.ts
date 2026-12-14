@@ -167,6 +167,27 @@ export async function ensureTestVault(page: Page): Promise<void> {
 }
 
 /**
+ * Règle le tableau du projet sur « Non » : déplacer une carte la range sans changer son statut (D-321).
+ * Depuis D-321, un projet sans réponse suit le statut des colonnes ; les essais écrits pour le rangement libre
+ * (K-LIBRE, D-66) le demandent donc explicitement. Sans statuts communs (tableau libre), il n'y a rien à régler.
+ */
+export async function kanbanSansStatut(page: Page, project: string | { name: string }): Promise<void> {
+  await page.evaluate(async (p) => {
+    const bridge = (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs;
+    let id = typeof p === 'string' ? p : '';
+    if (typeof p !== 'string') {
+      const list = await bridge.invoke('projects.list', {} as never);
+      if (!list.ok) throw new Error(list.error.message);
+      const found = (list.data as { id: string; name: string }[]).find((x) => x.name === p.name);
+      if (!found) throw new Error(`Projet introuvable : ${p.name}`);
+      id = found.id;
+    }
+    const r = await bridge.invoke('board.setStatusChoice', { projectId: id, followsStatus: false });
+    if (!r.ok && !r.error.message.includes('pas de statuts communs')) throw new Error(r.error.message);
+  }, project);
+}
+
+/**
  * Arrêt brutal de l'application (panne : aucune fermeture propre), puis attente de sa fin.
  * Sous Windows, `kill('SIGKILL')` ne termine que le processus principal : ses processus d'Electron (GPU, rendu, utilitaires)
  * lui survivent un moment et le relancement immédiat échouait (« WebSocket error: read ECONNRESET », recette Windows du
