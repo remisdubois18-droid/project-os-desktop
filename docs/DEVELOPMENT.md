@@ -26,6 +26,12 @@
 | `npm run dist:win` | Installateur Windows `release/Project-OS-Setup-<version>.exe` |
 | `node scripts/split-installer.mjs` | Découpe l'installateur en morceaux < 30 Mo + script Windows de réassemblage vérifié |
 
+Vérifications automatiques (D-325) : `.github/workflows/verifications.yml` passe sous Linux, à chaque PR vers `main` et à chaque
+push sur `main`, types, frontières, chevauchements, `npm audit` (aucune vulnérabilité haute ni critique, aucune dans les
+dépendances livrées), licences puis `tests/unit` et `tests/unit-web` (préparation : `scripts/ci/preparer-linux.sh`). La suite
+Vitest complète (4 parts) se lance à la main depuis l'onglet Actions (« Run workflow », case « complete ») : le dépôt est privé
+et les minutes au-delà du quota gratuit sont facturables. Les parcours e2e restent à lancer en session (`npm run verify`).
+
 Variables utiles :
 - `PROJECT_OS_USER_DATA` : dossier des réglages du poste (isolement des tests, profil portable) ;
 - `PROJECT_OS_WORKSPACES_DIR` : dossier proposé par défaut pour les nouveaux espaces ;

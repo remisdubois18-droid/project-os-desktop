@@ -49,12 +49,9 @@ export interface BeforeMigrateInput {
    * - `usable` — un coffre chiffré est prêt (trousseau OS ou applicatif déverrouillé) : la clé d'espace
    *   y est gardée (comportement CH-85) ;
    * - `locked` — un coffre applicatif est déclaré mais verrouillé : le crochet rend l'erreur dédiée
-   *   « verrouillé » (`details.vaultLocked`) pour le déverrouillage paresseux, **jamais** le repli en clair ;
-   * - `riskAccepted` — l'utilisateur a accepté explicitement, choix tracé, de fonctionner sans coffre
-   *   chiffré : le repli en clair est permis et journalisé (`security.vault.cleartext_backup`).
-   * Sans `usable`, ni `locked`, ni `riskAccepted` : échec explicite (`details.vaultRequired`), aucune
-   * écriture en clair silencieuse. Absent : comportement CH-85 (le coffre tranche par sa disponibilité,
-   * repli en clair documenté) — seuls les appelants n'ayant pas branché l'état du coffre.
+   *   « verrouillé » (`details.vaultLocked`) pour le déverrouillage paresseux, **jamais** le repli en clair.
+   * Sans `usable` ni `locked`, ou absent (appelant n'ayant pas branché l'état du coffre) avec un coffre
+   * indisponible : échec explicite (`details.vaultRequired`) ; jamais d'écriture en clair (D-325).
    */
   vault?: BeforeMigrateVault;
 }
@@ -63,7 +60,6 @@ export interface BeforeMigrateInput {
 export interface BeforeMigrateVault {
   usable: boolean;
   locked: boolean;
-  riskAccepted: boolean;
 }
 
 /** Étape d'un crochet `beforeMigrate`, telle qu'affichée à l'ouverture. */

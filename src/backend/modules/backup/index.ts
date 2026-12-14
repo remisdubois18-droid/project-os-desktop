@@ -59,14 +59,11 @@ export const BEFORE_MIGRATE_PHASE = 'Sauvegarde de sécurité avant mise à jour
  * possible à l'ouverture. La clé n'est jamais dans l'archive ni l'espace : `keyId` dans l'en-tête
  * POSENC la référence seulement.
  *
- * Repli en clair (CH-87, décision propriétaire) : permis **seulement** quand l'état du coffre calculé
- * par l'application (`BeforeMigrateInput.vault`) dit `riskAccepted` — acceptation explicite tracée
- * « sans coffre chiffré » ; l'écriture en clair est alors relevée dans le journal de l'espace à
- * l'ouverture (`security.vault.cleartext_backup`). Coffre applicatif verrouillé : erreur dédiée
- * (`details.vaultLocked`), jamais le repli ; aucun coffre utilisable et aucune acceptation : échec
- * explicite (`details.vaultRequired`), aucune écriture en clair silencieuse. `input.vault` absent
- * (coffre non branché par l'appelant) : le coffre tranche par sa disponibilité et le repli en clair
- * documenté de CH-85 s'applique — une archive automatique lue sur un autre poste rend « clé absente ».
+ * Jamais de sauvegarde automatique en clair (D-325, constat SEC-05 de l'audit du 2026-12-11 ; le mode
+ * « sans coffre » de CH-87 est retiré) : coffre applicatif verrouillé → erreur dédiée (`details.vaultLocked`) ;
+ * aucun coffre utilisable, que l'état du coffre soit fourni (`BeforeMigrateInput.vault`) ou non → échec
+ * explicite (`details.vaultRequired`), l'ouverture est annulée et l'espace n'est pas modifié. Une archive
+ * automatique lue sur un autre poste rend « clé absente ».
  */
 const AUTO_KEY_ID_PREFIX = 'auto-';
 const autoKeyId = (workspaceId: string) => `${AUTO_KEY_ID_PREFIX}${workspaceId}`;
@@ -103,13 +100,6 @@ const resolveAutoKey = (ctx: ModuleContext) => (keyId: string): string | null =>
 };
 
 /**
- * Sauvegardes automatiques produites en clair sous acceptation de risque tracée (CH-87) : clé = dossier
- * de l'espace, valeur = nom du fichier. Le journal de l'espace en est noté à l'ouverture (`onSessionOpen`,
- * événement `security.vault.cleartext_backup`) : l'écriture en clair n'est jamais silencieuse.
- */
-const cleartextBackupsPending = new Map<string, string>();
-
-/**
  * Sauvegarde automatique avant migration (crochet `beforeMigrate`), asynchrone depuis l'écart EC-25 : l'application
  * reste réactive et affiche la progression ; l'annulation (`input.signal`) ou un échec annule l'ouverture, sans
  * rien laisser (sauvegarde partielle et dossier créé supprimés).
@@ -136,35 +126,26 @@ export async function backupBeforeMigrate(input: BeforeMigrateInput, now: Date =
     const stamp = now.toISOString().replace(/[:.]/g, '-');
     const destination = join(dir, `avant-migration-${stamp}.${BACKUP_EXTENSION}`);
     // Chiffrement par clé d'espace dans le coffre du poste (CH-85 / SEC-01), reçu dans
-    // `BeforeMigrateInput.secrets` (vue limitée au module). Repli en clair (CH-87) : seulement sous
-    // acceptation de risque tracée ; coffre verrouillé → l'erreur dédiée remonte (déverrouillage
-    // paresseux) ; sinon échec explicite. `input.vault` absent : le coffre tranche seul (CH-85).
+    // `BeforeMigrateInput.secrets` (vue limitée au module). Jamais de repli en clair (D-325) : coffre
+    // verrouillé → l'erreur dédiée remonte (déverrouillage paresseux) ; sinon échec explicite.
     const store = input.secrets ?? null;
     const workspaceId = store !== null ? (readMeta(input.db).id ?? '') : '';
     const v = input.vault;
-    // Sous acceptation tracée, le poste fonctionne « sans coffre chiffré » : la clé d'espace n'aurait
-    // nulle part chiffré où vivre (le coffre en clair n'en est pas un) — l'archive est produite en
-    // clair, le seul repli permis, journalisé à l'ouverture.
-    const encryption = v?.riskAccepted !== true && store !== null && store.available() && workspaceId !== '' ? workspaceAutoKey(store, workspaceId) : null;
-    if (encryption === null && v !== undefined) {
-      if (v.locked) {
+    const encryption = store !== null && store.available() && workspaceId !== '' ? workspaceAutoKey(store, workspaceId) : null;
+    if (encryption === null) {
+      if (v?.locked === true) {
         // En principe déjà jeté par workspaceAutoKey (un coffre déclaré rend available() vrai) ;
         // garde-fou si la vue limitée au module annonçait le coffre indisponible.
         throw vaultLockedError();
       }
-      if (v.riskAccepted) {
-        // Repli en clair permis : l'écriture en clair est relevée dans le journal de l'espace à
-        // l'ouverture (`onSessionOpen`, événement `security.vault.cleartext_backup`).
-        cleartextBackupsPending.set(input.directory, basename(destination));
-      } else if (!v.usable) {
-        throw new PosError(
-          'VALIDATION',
-          'La sauvegarde automatique de sécurité demande un coffre chiffré : aucun n’est utilisable sur ce poste et le repli en clair n’a pas été accepté. Ouvrez « Coffre des secrets » pour créer ou déclarer un coffre chiffré, ou acceptez explicitement le risque de fonctionner sans coffre.',
-          { vaultRequired: true, pending: input.pending },
-        );
-      } else {
+      if (v?.usable === true) {
         throw new PosError('INTERNAL', 'Le coffre des secrets du poste a refusé de garder la clé de sauvegarde alors qu’il est déclaré utilisable : ouverture annulée, l’espace n’a pas été modifié.', { pending: input.pending });
       }
+      throw new PosError(
+        'VALIDATION',
+        'La sauvegarde automatique de sécurité demande un coffre chiffré : aucun n’est utilisable sur ce poste. Ouvrez « Coffre des secrets » pour créer un coffre protégé par mot de passe ou rouvrir un coffre existant.',
+        { vaultRequired: true, pending: input.pending },
+      );
     }
     input.progress?.({ phase: BEFORE_MIGRATE_PHASE, detail: null, doneBytes: 0, totalBytes: 0, currentEntry: null });
     await createArchive(
@@ -308,22 +289,6 @@ export const backupModule: BackendModule = {
   },
   onSessionOpen: (session) => {
     cleanAutoTemps(session.info.directory);
-    // Repli en clair sous acceptation de risque tracée (CH-87) : la sauvegarde produite en clair pendant
-    // `beforeMigrate` est relevée ici — l'événement vit dans le journal de l'espace, la décision dans
-    // les réglages du poste. L'écriture en clair n'est jamais silencieuse.
-    const cleartext = cleartextBackupsPending.get(session.info.directory);
-    if (cleartext !== undefined) {
-      cleartextBackupsPending.delete(session.info.directory);
-      session.tx(() =>
-        session.record({
-          projectId: null,
-          entityKind: 'workspace',
-          entityId: session.info.id,
-          action: 'security.vault.cleartext_backup',
-          data: { fileName: cleartext },
-        }),
-      );
-    }
   },
   createHandlers: (ctx): Handlers<keyof BackupApi & string> => {
     const ops = new OperationTracker();

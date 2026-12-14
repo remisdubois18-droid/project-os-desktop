@@ -1,8 +1,8 @@
 /**
  * Porte du coffre (CH-87) : montée au niveau de l'application, visible à l'accueil comme dans
  * l'espace. Deux rôles :
- * - bannière persistante quand le coffre demande attention (applicatif verrouillé, aucun coffre,
- *   risque « sans coffre » accepté) — jamais masquée silencieusement : le risque accepté reste visible ;
+ * - bannière persistante quand le coffre demande attention (applicatif verrouillé, aucun coffre) — jamais
+ *   masquée silencieusement ;
  * - bannière des anomalies des réglages de sécurité relevées au lancement (`storageWarnings` : droits NTFS du dossier
  *   des réglages non durcis, CH-102 et revue du 2026-10-14 zone 1 M-3 ; déclaration du coffre illisible, m-7) :
  *   masquable par l'utilisateur jusqu'au lancement suivant seulement ;
@@ -82,7 +82,7 @@ export function VaultGate() {
 
   const s = status?.status;
   const storageWarnings = !loading && !storageDismissed ? (status?.storageWarnings ?? []) : [];
-  const showBanner = !loading && status !== null && (s === 'app-vault-locked' || s === 'none' || s === 'risk-accepted' || (s !== 'os-keyring' && status.vaultPath !== null && !status.vaultExists));
+  const showBanner = !loading && status !== null && (s === 'app-vault-locked' || s === 'none' || (s !== 'os-keyring' && status.vaultPath !== null && !status.vaultExists));
 
   return (
     <>
@@ -109,20 +109,9 @@ export function VaultGate() {
             <>
               <strong>Aucun coffre n’est prêt sur ce poste.</strong> Le coffre est l’endroit chiffré où ce logiciel range vos mots de
               passe et vos accès aux services ; sans lui, il ne peut pas les garder. Vous pouvez créer un coffre protégé par un mot de
-              passe, rouvrir un coffre déjà créé (fichier dont le nom se termine par « .posvault »), ou continuer sans coffre : vos mots
-              de passe seront alors gardés sans chiffrement, et ce choix est noté dans le journal.{' '}
+              passe, ou rouvrir un coffre déjà créé (fichier dont le nom se termine par « .posvault »).{' '}
               <Button size="sm" variant="secondary" onClick={() => setPanelOpen(true)}>
                 Coffre des secrets…
-              </Button>
-            </>
-          )}
-          {s === 'risk-accepted' && (
-            <>
-              <strong>Risque « sans coffre chiffré » accepté</strong>
-              {status.riskAcceptedAt ? ` le ${new Date(status.riskAcceptedAt).toLocaleString()}` : ''} : secrets gardés non chiffrés au
-              repos et sauvegardes automatiques en clair.{' '}
-              <Button size="sm" variant="secondary" onClick={() => setPanelOpen(true)}>
-                Gérer le coffre…
               </Button>
             </>
           )}
