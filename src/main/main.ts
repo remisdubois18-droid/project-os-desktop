@@ -17,7 +17,7 @@ import { createExtensionHost } from './extension-host';
 import { BoardDesktopReminders, readBoardSettings, writeBoardSettings } from './board-reminders';
 import { KeyShortcuts, readShortcutSettings, writeShortcutSettings } from './key-shortcuts';
 import { DesktopReminders, electronNotificationPort, recordingNotificationPort } from './desktop-reminders';
-import { BackgroundMode, electronLoginItem, recordingLoginItem, startedInBackground, TRAY_ICON_16, TRAY_ICON_32, type LoginItemPort, type TrayFactory } from './background';
+import { BackgroundMode, electronLoginItem, LOCKED_REMINDER_TEXT, lockedReminderDue, recordingLoginItem, startedInBackground, TRAY_ICON_16, TRAY_ICON_32, type LoginItemPort, type TrayFactory } from './background';
 import { ElectronHtmlPrinter } from './print-host';
 import { createCommunicationsHandlers, createShellHandlers } from './shell-handlers';
 import { documentsFolderOf } from '../backend/workspace/integrity';
@@ -644,6 +644,37 @@ if (!app.requestSingleInstanceLock()) {
       },
     });
     background.apply();
+    // Invitation de 9 h quand l'espace n'est pas déverrouillé (D-316) : une fois par jour, sans nombre ni titre.
+    let lockedDay: string | null = null;
+    const lockedTimer = setInterval(() => {
+      const st = b.settings.get();
+      const now = new Date();
+      const today = toIsoDate(now);
+      const due = lockedReminderDue({
+        background: st.backgroundMode && background?.hidesOnClose(false) === true,
+        enabled: st.desktopReminders,
+        daily: st.reminderFrequency === 'daily',
+        hour: st.reminderHour,
+        lastWorkspace: st.lastWorkspace !== null,
+        workspaceOpen: b.currentSession !== null,
+        opening: b.isOpening,
+        nowHour: now.getHours(),
+        today,
+        lastDay: lockedDay,
+      });
+      if (!due) return;
+      lockedDay = today;
+      const port = fakeNotificationPort() ?? electronNotificationPort(Notification);
+      if (!port.isSupported()) return;
+      try {
+        const n = port.create({ title: APP_NAME, body: LOCKED_REMINDER_TEXT });
+        n.onClick(showMainWindow);
+        n.show();
+      } catch {
+        // Système sans notification : rien de plus.
+      }
+    }, 60_000);
+    app.once('will-quit', () => clearInterval(lockedTimer));
     extensionHost = createExtensionHost();
     registerExtensionHost(b, extensionHost);
     b.registerHandlers(

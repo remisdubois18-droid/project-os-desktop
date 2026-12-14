@@ -7,7 +7,7 @@ import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { BACKGROUND_ARG, BackgroundMode, electronLoginItem, LOGIN_ITEM_NAME, recordingLoginItem, startedInBackground, TRAY_ICON_16, TRAY_ICON_32, type BackgroundModeDeps } from '../../src/main/background';
+import { BACKGROUND_ARG, BackgroundMode, electronLoginItem, LOCKED_REMINDER_TEXT, lockedReminderDue, LOGIN_ITEM_NAME, recordingLoginItem, startedInBackground, TRAY_ICON_16, TRAY_ICON_32, type BackgroundModeDeps } from '../../src/main/background';
 import { AppSettingsStore } from '../../src/backend/app/settings';
 
 function harness(over: Partial<BackgroundModeDeps> = {}) {
@@ -129,5 +129,20 @@ describe('arrière-plan des rappels (EP-14)', () => {
   it('réglages du poste : arrière-plan actif, chaque jour à 9 h par défaut', () => {
     const s = new AppSettingsStore(mkdtempSync(join(tmpdir(), 'pos-ep14-'))).get();
     expect([s.backgroundMode, s.reminderFrequency, s.reminderHour, s.backgroundNoticeShown]).toEqual([true, 'daily', 9, false]);
+  });
+});
+
+describe('invitation de 9 h, espace non déverrouillé (D-316)', () => {
+  const base = { background: true, enabled: true, daily: true, hour: 9, lastWorkspace: true, workspaceOpen: false, opening: false, nowHour: 9, today: '2026-12-15', lastDay: null };
+  it('due à l’heure réglée, une fois par jour, sans nombre', () => {
+    expect(lockedReminderDue(base)).toBe(true);
+    expect(lockedReminderDue({ ...base, lastDay: '2026-12-15' })).toBe(false);
+    expect(lockedReminderDue({ ...base, lastDay: '2026-12-14' })).toBe(true);
+    expect(LOCKED_REMINDER_TEXT).not.toMatch(/\d/);
+  });
+  it('jamais avant l’heure, ni espace ouvert ou en cours d’ouverture, ni sans dernier espace, ni réglages coupés', () => {
+    for (const over of [{ nowHour: 8 }, { workspaceOpen: true }, { opening: true }, { lastWorkspace: false }, { background: false }, { enabled: false }, { daily: false }]) {
+      expect(lockedReminderDue({ ...base, ...over }), JSON.stringify(over)).toBe(false);
+    }
   });
 });
