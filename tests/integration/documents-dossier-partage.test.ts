@@ -38,7 +38,7 @@ beforeEach(async () => {
   dir = join(env.workspacesDir, 'ws');
   shared = join(env.root, 'partage');
   mkdirSync(shared, { recursive: true });
-  await app.call('workspace.create', { directory: dir, name: 'WS' });
+  await app.call('workspace.create', { password: 'essai-chiffrement', rememberOnStation: true, directory: dir, name: 'WS' });
   await app.call('methods.importDefinition', { definition: noteMethod() });
   projectId = (await app.call('projects.create', { name: 'P', code: 'P', methodKey: NOTE_METHOD_KEY })).id;
   const t = await app.call('documents.importTemplate', { sourcePath: join(CORPUS_DIR, 'texte', 'note.odt'), name: 'Note', methodKey: NOTE_METHOD_KEY, typeKey: 'note' });
@@ -153,7 +153,7 @@ describe('dossier injoignable', () => {
     renameSync(shared, away);
 
     // Ouverture : le contrôle des fichiers conservés ne bloque pas, le dossier est signalé injoignable.
-    await app.call('workspace.open', { directory: dir });
+    await app.call('workspace.open', { password: 'essai-chiffrement', rememberOnStation: true, directory: dir });
     const state = await app.call('documents.getFolder', {});
     expect(state).toMatchObject({ folder: shared, status: 'unreachable' });
     expect(state.message).toMatch(/injoignable/);
@@ -177,7 +177,7 @@ describe('dossier injoignable', () => {
     const g = await app.call('documents.generate', { projectId, templateId, title: 'Local' });
     await app.call('workspace.close', {});
     rmSync(g.version.absolutePath);
-    expect(await codeOf(app.call('workspace.open', { directory: dir }))).toMatch(/^WORKSPACE_INVALID: .*absent/);
+    expect(await codeOf(app.call('workspace.open', { password: 'essai-chiffrement', rememberOnStation: true, directory: dir }))).toMatch(/^WORKSPACE_INVALID: .*absent/);
   });
 });
 
@@ -197,7 +197,7 @@ describe('deux postes sur le même dossier', () => {
     // réécrit pas (EIO, accès refusé) ; sous Linux, même contenu.
     cpSync(join(shared), localDocuments(dirB), { recursive: true, force: false });
     const appB = env.makeApp({ settingsDir: join(env.root, 'reglages-b') });
-    await appB.call('workspace.open', { directory: dirB });
+    await appB.call('workspace.open', { password: 'essai-chiffrement', rememberOnStation: true, directory: dirB });
     expect(await appB.call('documents.getFolder', {})).toMatchObject({ folder: null, status: 'none' });
     const set = await appB.call('documents.setFolder', { folderPath: shared });
     expect(set.copied).toBe(0);
@@ -222,14 +222,14 @@ describe('deux postes sur le même dossier', () => {
     expect(readdirSync(localDocuments(dirB))).toEqual(['modeles']); // aucun fichier de document, seulement l'ancien modèle
 
     const without = env.makeApp({ settingsDir: join(env.root, 'reglages-sans') });
-    expect(await codeOf(without.call('workspace.open', { directory: dirB }))).toMatch(/^WORKSPACE_INVALID: .*absent/);
+    expect(await codeOf(without.call('workspace.open', { password: 'essai-chiffrement', rememberOnStation: true, directory: dirB }))).toMatch(/^WORKSPACE_INVALID: .*absent/);
     without.dispose();
 
     new AppSettingsStore(join(env.root, 'reglages-b')).update((s) => {
       s.documentsFolders[workspaceId] = shared;
     });
     const appB = env.makeApp({ settingsDir: join(env.root, 'reglages-b') });
-    await appB.call('workspace.open', { directory: dirB });
+    await appB.call('workspace.open', { password: 'essai-chiffrement', rememberOnStation: true, directory: dirB });
     const v = (await appB.call('documents.get', { documentId: g.document.item.id })).versions[0]!;
     expect(v.intact).toBe(true);
     expect((await appB.call('documents.previewFile', { documentId: g.document.item.id })).paragraphs.length).toBeGreaterThan(0);

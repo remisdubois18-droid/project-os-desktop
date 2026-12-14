@@ -47,6 +47,9 @@ test('poste neuf : la restauration demande le dossier des documents, refuse un d
     try {
       await page.getByLabel('Nom de l’espace').fill('Espace partage');
       await page.getByLabel('Dossier de l’espace').fill(wsDir);
+      await page.locator('#ws-password').fill('essai-chiffrement');
+      await page.locator('#ws-password2').fill('essai-chiffrement');
+      await page.locator('#ws-remember').check();
       await page.getByRole('button', { name: 'Créer l’espace' }).click();
       await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace partage');
       await api(page, 'methods.importDefinition', { definition: noteMethod() });
@@ -72,6 +75,9 @@ test('poste neuf : la restauration demande le dossier des documents, refuse un d
     await page.getByRole('button', { name: 'Restaurer une sauvegarde…' }).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByLabel('Fichier de sauvegarde').fill(archive);
+    await dialog.getByRole('button', { name: 'Vérifier la sauvegarde' }).click();
+    // Sauvegarde sans clé jointe d'un espace chiffré (D-315) : le mot de passe de l'espace est demandé.
+    await dialog.getByLabel('Mot de passe de l’espace sauvegardé').fill('essai-chiffrement');
     await dialog.getByRole('button', { name: 'Vérifier la sauvegarde' }).click();
     await expect(dialog.getByText('Sauvegarde valide.')).toBeVisible();
     await dialog.getByRole('radio', { name: 'À l’identique' }).check();

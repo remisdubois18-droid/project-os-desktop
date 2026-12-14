@@ -85,6 +85,9 @@ async function createWorkspace(page: Page, s: Sandbox): Promise<{ projectId: str
   await page.getByLabel('Nom de l’espace').fill('Visionneuse');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Visionneuse'));
   await page.getByLabel('Votre nom').fill('Camille Test');
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await api(page, 'methods.importDefinition', { definition: noteMethod() });
   const project = await api<{ id: string }>(page, 'projects.create', { name: 'Archives', code: 'ARC', methodKey: 'test.documents' });

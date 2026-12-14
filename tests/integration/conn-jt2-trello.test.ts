@@ -114,8 +114,12 @@ describe('Trello de bout en bout (clé et jeton)', () => {
     expect(new URL(trello.log[0]!.path, 'http://x').searchParams.get('fields')).toBe('name,desc,idList,due,dueComplete,start,closed,dateLastActivity,labels,shortUrl');
     // Ni l'historique, ni les résumés, ni aucun fichier de l'espace ou des réglages ne portent la clé ou le jeton.
     expectNoSecret(await everythingKept(id), 'résumés et historique');
-    const bytes = filesUnder(g.env.root);
-    // Témoin : la recherche lit bien les fichiers de l'espace (un titre appliqué s'y trouve).
+    // La base est chiffrée (D-315) : son contenu en clair, table par table, est fouillé avec les fichiers.
+    const db = g.app.requireSession().db;
+    const tables = db.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table'").map((t) => t.name);
+    const plain = Buffer.from(JSON.stringify(tables.map((t) => db.all(`SELECT * FROM "${t.replaceAll('"', '""')}"`))), 'utf8');
+    const bytes = [...filesUnder(g.env.root), plain];
+    // Témoin : la recherche lit bien le contenu de l'espace (un titre appliqué s'y trouve).
     expect(bytes.some((b) => b.toString('latin1').includes('Carte 121'))).toBe(true);
     for (const b of bytes) expectNoSecret(b.toString('latin1'), 'fichiers de l’espace');
   }, 60_000);

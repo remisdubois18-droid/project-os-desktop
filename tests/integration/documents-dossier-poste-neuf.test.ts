@@ -41,7 +41,7 @@ beforeEach(async () => {
   dir = join(env.workspacesDir, 'ws');
   shared = join(env.root, 'partage');
   mkdirSync(shared, { recursive: true });
-  workspaceId = (await app.call('workspace.create', { directory: dir, name: 'WS' })).id;
+  workspaceId = (await app.call('workspace.create', { password: 'essai-chiffrement', rememberOnStation: true, directory: dir, name: 'WS' })).id;
   await app.call('methods.importDefinition', { definition: noteMethod() });
   projectId = (await app.call('projects.create', { name: 'P', code: 'P', methodKey: NOTE_METHOD_KEY })).id;
   const t = await app.call('documents.importTemplate', { sourcePath: join(CORPUS_DIR, 'texte', 'note.odt'), name: 'Note', methodKey: NOTE_METHOD_KEY, typeKey: 'note' });
@@ -63,15 +63,15 @@ describe('restauration sur un poste neuf', () => {
     const station = newStation();
     const target = join(env.root, 'restauree');
     // Sans dossier : l'impasse de P4B (rouge avant P4C pour le cas suivant).
-    expect((await failure(station.call('backup.restore', { path: archive, directory: target })))?.message).toMatch(/« Dossier des documents »/);
+    expect((await failure(station.call('backup.restore', { workspacePassword: 'essai-chiffrement', path: archive, directory: target })))?.message).toMatch(/« Dossier des documents »/);
     expect(station.settings.get().documentsFolders).toEqual({});
 
-    const r = await station.call('backup.restore', { path: archive, directory: target, documentsFolderPath: shared });
+    const r = await station.call('backup.restore', { workspacePassword: 'essai-chiffrement', path: archive, directory: target, documentsFolderPath: shared });
     expect(r.workspace.id).toBe(workspaceId);
     expect(station.settings.get().documentsFolders).toEqual({ [workspaceId]: shared });
     expect(existsSync(join(target, 'files', 'documents', documentId))).toBe(false);
 
-    await station.call('workspace.open', { directory: target });
+    await station.call('workspace.open', { password: 'essai-chiffrement', rememberOnStation: true, directory: target });
     const v = (await station.call('documents.get', { documentId })).versions[0]!;
     expect(v.absolutePath.startsWith(shared)).toBe(true);
     expect(v.intact).toBe(true);
@@ -80,11 +80,11 @@ describe('restauration sur un poste neuf', () => {
   it('refuse un dossier inaccessible, relatif ou situé dans l’espace restauré : rien créé, aucun réglage écrit', async () => {
     const station = newStation();
     const target = join(env.root, 'restauree');
-    const absent = await failure(station.call('backup.restore', { path: archive, directory: target, documentsFolderPath: join(env.root, 'absent') }));
+    const absent = await failure(station.call('backup.restore', { workspacePassword: 'essai-chiffrement', path: archive, directory: target, documentsFolderPath: join(env.root, 'absent') }));
     expect(absent?.code).toBe('VALIDATION');
     expect(absent?.message).toMatch(/injoignable.*introuvable/);
-    expect((await failure(station.call('backup.restore', { path: archive, directory: target, documentsFolderPath: 'relatif/partage' })))?.message).toMatch(/chemin complet/);
-    expect((await failure(station.call('backup.restore', { path: archive, directory: target, documentsFolderPath: join(target, 'docs') })))?.message).toMatch(/en dehors du dossier de l’espace/);
+    expect((await failure(station.call('backup.restore', { workspacePassword: 'essai-chiffrement', path: archive, directory: target, documentsFolderPath: 'relatif/partage' })))?.message).toMatch(/chemin complet/);
+    expect((await failure(station.call('backup.restore', { workspacePassword: 'essai-chiffrement', path: archive, directory: target, documentsFolderPath: join(target, 'docs') })))?.message).toMatch(/en dehors du dossier de l’espace/);
     expect(existsSync(target)).toBe(false);
     expect(station.settings.get().documentsFolders).toEqual({});
   });
@@ -94,11 +94,11 @@ describe('restauration sur un poste neuf', () => {
     const full = join(env.root, 'sans-dossier.zip');
     const solo = env.makeApp({ settingsDir: join(env.root, 'reglages-solo') });
     const soloDir = join(env.workspacesDir, 'solo');
-    await solo.call('workspace.create', { directory: soloDir, name: 'Solo' });
+    await solo.call('workspace.create', { password: 'essai-chiffrement', rememberOnStation: true, directory: soloDir, name: 'Solo' });
     await solo.call('backup.create', { destination: full });
     await solo.call('workspace.close', {});
     const station = newStation();
-    await station.call('backup.restore', { path: full, directory: join(env.root, 'restauree-solo'), documentsFolderPath: shared });
+    await station.call('backup.restore', { workspacePassword: 'essai-chiffrement', path: full, directory: join(env.root, 'restauree-solo'), documentsFolderPath: shared });
     expect(station.settings.get().documentsFolders).toEqual({});
   });
 });

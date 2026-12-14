@@ -41,6 +41,9 @@ test('messagerie d’envoi seul (AUTH LOGIN) ; envois de la réunion ; relais re
     await page.getByLabel('Nom de l’espace').fill('Espace envois');
     await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace envois'));
     await page.getByLabel('Votre nom').fill('Claire Essai');
+    await page.locator('#ws-password').fill('essai-chiffrement');
+    await page.locator('#ws-password2').fill('essai-chiffrement');
+    await page.locator('#ws-remember').check();
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace envois');
     await ensureTestVault(page);

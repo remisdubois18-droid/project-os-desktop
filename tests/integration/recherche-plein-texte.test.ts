@@ -18,6 +18,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { SqliteDb } from '../../src/backend/db/sqlite';
 import { SearchService } from '../../src/backend/modules/search/service';
+import { readKeyFile } from '../../src/backend/workspace/keys';
 import { PDF_TEXT_NOTES, readPdfText } from '../../src/backend/util/pdf-text';
 import type { SearchResult } from '../../src/core/contracts/api/search';
 import { makePdf, makeTruncatedPdf } from '../fixtures/visionneuse/pdf-builder';
@@ -197,7 +198,8 @@ describe('index : fraîcheur après chaque écriture', () => {
     // L'index existe bien (base temporaire) et couvre chaque famille : l'équivalence ci-dessus ne passe pas par un repli muet.
     expect(session.db.all<{ kind: string }>('SELECT DISTINCT kind FROM temp.search_docs ORDER BY kind').map((r) => r.kind)).toEqual(['case', 'comment', 'item', 'project', 'version']);
 
-    const other = new SqliteDb(session.db.path);
+    // Base chiffrée (D-315) : l'autre connexion ouvre la base avec la clé de l'espace ouvert.
+    const other = new SqliteDb(session.db.path, { key: app.keys.get(readKeyFile(session.info.directory)!.keyId)!.key });
     try {
       other.run('UPDATE projects SET description = ? WHERE id = ?', 'Restauration du clocher', alpha.id);
     } finally {
