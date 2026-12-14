@@ -10,7 +10,9 @@
  * - Rien n'est écrit dans l'espace : aucun objet de schéma ajouté au fichier, pages temporaires en mémoire.
  * - Écriture par une autre connexion : vue à la recherche suivante.
  */
-import { writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -73,6 +75,15 @@ describe('texte des PDF', () => {
     expect(await readPdfText(garbage)).toEqual({ text: '', note: PDF_TEXT_NOTES.unreadable });
     expect(await readPdfText(join(env.root, 'absent.pdf'))).toEqual({ text: '', note: PDF_TEXT_NOTES.unreadable });
   }, 60_000);
+
+  it.skipIf(!existsSync('dist/pdf-text-worker.js'))('fichier regroupé de l’application : lancé hors du dépôt (copie dans un dossier privé, comme dans l’application), il lit le texte', () => {
+    env = testEnv();
+    const dir = mkdtempSync(join(tmpdir(), 'pos-pdf-bundle-'));
+    copyFileSync('dist/pdf-text-worker.js', join(dir, 'pdf-text-worker.cjs'));
+    writeFileSync(join(dir, 'input.pdf'), makePdf(2));
+    const out = execFileSync(process.execPath, ['--no-warnings', join(dir, 'pdf-text-worker.cjs'), join(dir, 'input.pdf')], { cwd: dir, encoding: 'utf8' });
+    expect(JSON.parse(out.trim().split('\n').pop()!)).toEqual({ ok: true, pages: [['1', 'Page 1 sur 2 - ligne de test'], ['2', 'Page 2 sur 2 - ligne de test']], cut: false });
+  });
 
   it('un mot d’un PDF importé est trouvé ; une nouvelle version importée l’est aussi ; un PDF illisible est gardé, sa note le dit', async () => {
     const app = await espace();

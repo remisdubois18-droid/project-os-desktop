@@ -70,6 +70,8 @@ const TRIGGERS: readonly TriggerSpec[] = [
   { table: 'checklist_items', marks: [mark('case', 'R.id')] },
   { table: 'checklist_lists', marks: ["INSERT OR IGNORE INTO search_dirty (kind, source_id) SELECT 'case', id FROM main.checklist_items WHERE list_id = R.id;"] },
   { table: 'document_versions', marks: [mark('version', 'R.id')] },
+  // Méthode installée ou changée après ses projets (reçue d'un poste plus récent) : rôles et libellés lus d'après elle.
+  { table: 'method_versions', marks: ["INSERT OR IGNORE INTO search_dirty (kind, source_id) SELECT 'item', i.id FROM main.items i JOIN main.projects p ON p.id = i.project_id WHERE p.method_key = R.method_key AND p.method_version = R.version;"] },
 ];
 
 /** Tables dont toutes les lignes sont à indexer à la construction. */
@@ -107,22 +109,50 @@ export class SearchTextIndex {
     return this.state === 'broken';
   }
 
-  /** Index utilisable (construit puis tenu à jour) ; `false` : lecture directe. */
+  /**
+   * Index utilisable (construit puis tenu à jour) ; `false` : lecture directe, cette fois-ci. Jamais d'erreur rendue. Pendant un lot
+   * d'écritures encore ouvert sur la connexion (`session.begin`), l'index n'est pas touché : lecture directe. Un échec passager
+   * (fichier occupé, session qui se ferme) retire l'index, reconstruit à la recherche suivante ; seul un index impossible à créer
+   * (FTS5 absent) le coupe pour toute la session.
+   */
   async prepare(): Promise<boolean> {
-    if (this.state === 'broken') return false;
-    while (this.pending) await this.pending;
     if (this.broken()) return false;
+    while (this.pending) {
+      try {
+        await this.pending;
+      } catch {
+        // l'échec du travail attendu est traité par celui qui l'a lancé
+      }
+    }
+    if (this.broken() || this.db.inTransaction) return false;
     const job = this.refresh();
     this.pending = job;
     try {
       await job;
     } catch {
-      this.state = 'broken';
+      if (!this.broken()) this.state = 'none';
       this.drop();
     } finally {
       if (this.pending === job) this.pending = null;
     }
     return this.state === 'ready';
+  }
+
+  /** Écritures de la seule base temporaire, groupées : `BEGIN` différé, aucun verrou d'écriture pris sur le fichier de l'espace. */
+  private tempWrite(fn: () => void): void {
+    if (this.db.inTransaction) throw new Error('Lot d’écritures ouvert : index non mis à jour.');
+    this.db.exec('BEGIN');
+    try {
+      fn();
+      this.db.exec('COMMIT');
+    } catch (e) {
+      try {
+        this.db.exec('ROLLBACK');
+      } catch {
+        // transaction déjà annulée par SQLite
+      }
+      throw e;
+    }
   }
 
   /**
@@ -153,23 +183,32 @@ export class SearchTextIndex {
   /* ------------------------------------------------------------------ Construction et mise à jour */
 
   private async refresh(): Promise<void> {
+    // Relevé **avant** toute lecture : une écriture d'une autre connexion validée pendant la mise à jour (entre deux lots) change
+    // la marque et fait tout relire la fois suivante, au lieu d'être tenue pour vue.
+    const version = this.readDataVersion();
     if (this.state === 'none' || !this.installed()) {
-      this.install();
-      this.db.transaction(() => {
+      try {
+        this.install();
+      } catch (e) {
+        this.state = 'broken'; // FTS5 ou base temporaire indisponible : lecture directe pour toute la session
+        throw e;
+      }
+      this.tempWrite(() => {
         for (const f of FULL) if (this.hasTable(f.table)) this.db.run(f.sql);
       });
       this.state = 'ready';
-    } else if (this.readDataVersion() !== this.dataVersion) {
+    } else if (version !== this.dataVersion) {
       // Écriture d'une autre connexion : aucun déclencheur de celle-ci ne l'a vue, tout est relu.
-      this.db.transaction(() => {
+      this.tempWrite(() => {
         for (const f of FULL) if (this.hasTable(f.table)) this.db.run(f.sql);
       });
     }
+    this.dataVersion = version;
     this.definitions.clear();
     for (;;) {
       const batch = this.db.all<{ kind: IndexKind; source_id: string }>('SELECT kind, source_id FROM temp.search_dirty LIMIT ?', BATCH);
       if (batch.length === 0) break;
-      this.db.transaction(() => {
+      this.tempWrite(() => {
         for (const b of batch) {
           this.reindex(b.kind, b.source_id);
           this.db.run('DELETE FROM temp.search_dirty WHERE kind = ? AND source_id = ?', b.kind, b.source_id);
@@ -177,7 +216,6 @@ export class SearchTextIndex {
       });
       if (batch.length === BATCH) await yieldTurn();
     }
-    this.dataVersion = this.readDataVersion();
   }
 
   private readDataVersion(): number {
