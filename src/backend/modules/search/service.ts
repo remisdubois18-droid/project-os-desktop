@@ -152,8 +152,8 @@ export class SearchService {
 
   /** Candidats de l'index pour ces mots, ou `null` (index indisponible, ou aucun mot de trois signes) : lecture directe. */
   private async candidates(words: readonly string[], projectId: string | undefined): Promise<Candidates | null> {
-    if (!this.index || !(await this.index.prepare())) return null;
     try {
+      if (!this.index || !(await this.index.prepare())) return null;
       return this.index.candidates(words, projectId);
     } catch {
       return null; // requête refusée par l'index : lecture directe, jamais une erreur montrée
