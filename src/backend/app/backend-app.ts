@@ -32,6 +32,7 @@ import { createVaultHandlers, type VaultManager } from './vault';
 import { MicrophoneGate, scopedMediaGate } from './media-gate';
 import { scopedPrintPort, type HtmlPrinter } from './print-gate';
 import { storeStationFolder } from '../workspace/station-folder';
+import { openKeyFile, readKeyFile, rewrapKeyFile, StationKeyStore, writeKeyFile, type KeyCipher } from '../workspace/keys';
 import type { NameStatus, StationMounts } from '../../core/contracts/api/core';
 import { attachMountPort, type MountPlace } from '../workspace/mount-port';
 import { MountPermits } from './mount-permits';
@@ -76,6 +77,12 @@ export interface BackendAppOptions {
    * principal ne la fournit jamais. Une exigence posée explicitement sur le poste reste appliquée.
    */
   codeRequirement?: 'by-team' | 'off';
+  /**
+   * Chiffrement du système pour les clés des espaces gardées sur ce poste (D-315) : le processus principal passe
+   * `safeStorage` (protection des données de Windows, trousseau macOS, libsecret). Absent (essais) ou indisponible
+   * (Linux sans trousseau) : clés gardées sans protection supplémentaire, ce que `workspace.keyStatus` dit.
+   */
+  keyCipher?: KeyCipher | null;
 }
 
 const INVALID_FILENAME = /[<>:"/\\|?*\u0000-\u001f]/g;
@@ -153,8 +160,9 @@ export class BackendApp {
   };
 
   constructor(options: BackendAppOptions) {
-    const { secrets, printer, vault, ...opts } = options;
+    const { secrets, printer, vault, keyCipher, ...opts } = options;
     this.opts = opts;
+    this.keys = new StationKeyStore(opts.settingsDir, keyCipher ?? null);
     this.vault = vault ?? null;
     this.settings = new AppSettingsStore(opts.settingsDir);
     this.mountPermits = new MountPermits(this.settings, () => ((opts.clock ? opts.clock() : new Date()).toISOString()));
@@ -166,6 +174,7 @@ export class BackendApp {
     const store = vault ? vault.store : (secrets ?? new MemorySecretStore());
     this.manager = new WorkspaceManager({
       appVersion: opts.appVersion,
+      keys: this.keys,
       modules: this.modules,
       // SEC-01 : le crochet `beforeMigrate` reçoit la même vue scopée que le contexte du module
       // (clé des sauvegardes automatiques dans le coffre du poste).
@@ -515,11 +524,56 @@ export class BackendApp {
     }
   }
 
-  createWorkspace(directory: string, name: string): WorkspaceInfo {
+  /**
+   * État du chiffrement de l'espace ouvert (D-315) : `passwordSet` dit si un mot de passe permet de le rouvrir sur un
+   * autre poste ; `protection` si la clé gardée sur ce poste est protégée par le chiffrement du système (`os`) ou non.
+   */
+  keyStatus(): { passwordSet: boolean; protection: 'os' | 'none' } {
+    const session = this.requireSession();
+    const file = readKeyFile(session.info.directory);
+    const kept = file ? this.keys.get(file.keyId) : null;
+    if (!file || !kept) throw new PosError('NOT_FOUND', 'La clé de cet espace n’est pas gardée sur ce poste.');
+    return { passwordSet: file.password !== null, protection: kept.protection };
+  }
+
+  /**
+   * Choisit ou change le mot de passe de l'espace ouvert (D-315). Un mot de passe déjà choisi doit être donné
+   * (`current`) : quelqu'un qui passe devant un poste resté ouvert ne peut pas le remplacer. La clé de données ne change
+   * pas ; seul le fichier de clé de l'espace est réécrit. Inscrit au journal, sans le mot de passe.
+   */
+  setWorkspacePassword(current: string | undefined, next: string): { passwordSet: true; protection: 'os' | 'none' } {
+    const session = this.requireSession();
+    const directory = session.info.directory;
+    const file = readKeyFile(directory);
+    const kept = file ? this.keys.get(file.keyId) : null;
+    if (!file || !kept) throw new PosError('NOT_FOUND', 'La clé de cet espace n’est pas gardée sur ce poste.');
+    if (file.password) {
+      const opened = current === undefined ? null : openKeyFile(file, current);
+      if (!opened || !Buffer.from(opened).equals(Buffer.from(kept.key))) {
+        throw new PosError('VALIDATION', current === undefined ? 'Saisissez le mot de passe actuel de l’espace pour le changer.' : 'Le mot de passe actuel de l’espace est inexact : rien n’a été changé.', { wrongPassword: current !== undefined });
+      }
+    }
+    writeKeyFile(directory, rewrapKeyFile(file, kept.key, next));
+    session.tx(() =>
+      session.record({
+        projectId: null,
+        entityKind: 'workspace',
+        entityId: session.info.id,
+        action: file.password ? 'password_changed' : 'password_set',
+        data: { summary: file.password ? 'Mot de passe de l’espace changé' : 'Mot de passe de l’espace choisi' },
+      }),
+    );
+    return { passwordSet: true, protection: kept.protection };
+  }
+
+  /** Clés des espaces gardées sur ce poste (D-315) : réservé aux modules du socle (sauvegarde, restauration). */
+  readonly keys: StationKeyStore;
+
+  createWorkspace(directory: string, name: string, password?: string): WorkspaceInfo {
     this.refuseWhileOpening();
     this.closeWorkspace();
     this.forgetReopenError();
-    return this.attach(this.manager.create(directory, name, this.profile()));
+    return this.attach(this.manager.create(directory, name, this.profile(), password ?? null));
   }
 
   /**
@@ -534,7 +588,7 @@ export class BackendApp {
    * Ouvre un espace (UC-02). Asynchrone (EC-25) : une ouverture qui met l'espace à jour annonce sa progression
    * (`onWorkspaceOpening`, `app.startup`) et s'annule pendant la sauvegarde de sécurité (`cancelOpening`).
    */
-  async openWorkspace(directory: string, opts: { takeOverLock?: LockTakeOver; documentsFolderPath?: string } = {}): Promise<WorkspaceInfo> {
+  async openWorkspace(directory: string, opts: { takeOverLock?: LockTakeOver; documentsFolderPath?: string; password?: string } = {}): Promise<WorkspaceInfo> {
     // Refus avant tout : l'espace courant n'est pas fermé pour un dossier sans chemin complet.
     const target = resolve(requireFullPath(directory));
     if (this.session && resolve(this.session.info.directory) === target) return this.currentInfo()!;
@@ -549,6 +603,7 @@ export class BackendApp {
       const session = await this.manager.open(target, this.profile(), {
         ...(opts.takeOverLock ? { takeOverLock: opts.takeOverLock } : {}),
         ...(opts.documentsFolderPath ? { documentsFolderPath: opts.documentsFolderPath } : {}),
+        ...(opts.password !== undefined ? { password: opts.password } : {}),
         signal: opening.controller.signal,
         onProgress: (step) => this.reportOpening(opening, step),
       });
