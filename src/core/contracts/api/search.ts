@@ -25,8 +25,12 @@ import type { ModuleApi } from './common';
  * **version** d'un document dont le texte porte au moins un mot. Pour cette famille, `id` est la version, `itemId` le document,
  * `title` le titre du document et `typeLabel` « Version n · état des visas de cette version » (décompte, jamais « validé »).
  * Famille **jamais proposée dans un espace d'équipe** (choix de la session, à confirmer : aucune ligne, sans fuite).
+ * `file` (audit FUN-09, D-322, ajout en fin) : une ligne par **pièce jointe** d'une carte ou d'une réunion, trouvée par son nom ou
+ * par son texte (lu en tâche de fond, gardé en mémoire seulement). `id` est la pièce, `itemId` sa carte ou sa réunion (`parent`
+ * le dit), `title` le nom du fichier, `ref` la référence de la carte ou de la réunion, `typeLabel` « sur la carte « … » » ou « sur
+ * la réunion « … » ».
  */
-export const SEARCH_KINDS = ['project', 'card', 'meeting', 'comment', 'case', 'document'] as const;
+export const SEARCH_KINDS = ['project', 'card', 'meeting', 'comment', 'case', 'document', 'file'] as const;
 export type SearchKind = (typeof SEARCH_KINDS)[number];
 export type SearchState = 'archived' | 'trash' | null;
 
@@ -74,6 +78,8 @@ export interface SearchRawRow {
   projectDeleted: boolean;
   updatedAt: string;
   fields: SearchRawField[];
+  /** Pièce jointe (`file`) seulement : élément qui la porte. */
+  parent?: 'card' | 'meeting';
 }
 
 export interface SearchRawResult {
@@ -99,6 +105,8 @@ export interface SearchHit {
   /** Extrait d'un champ lisible (120 signes au plus) ; vide si le mot est dans le titre ou le nom. */
   snippet: string;
   snippetField: SearchField | null;
+  /** Pièce jointe (`file`) seulement : élément qui la porte (ouverture de la carte ou de la réunion). */
+  parent?: 'card' | 'meeting';
 }
 
 export interface SearchResult {
