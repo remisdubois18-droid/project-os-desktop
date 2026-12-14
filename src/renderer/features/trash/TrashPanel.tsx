@@ -1,7 +1,7 @@
 /**
  * Onglet de projet « Éléments supprimés » (A4, UC-37, UC-16 ; D-326) : éléments supprimés depuis leur fiche, avec « Ouvrir » (la fiche,
  * A5B) et « Restaurer » en un clic ; points d'avancement et sondages supprimés (`trash.list`), « Restaurer » (`trash.restore`).
- * « Supprimer définitivement » (une ligne, `trash.purge`) et « Vider la corbeille » (le projet, `trash.empty`) demandent une
+ * « Supprimer définitivement » (une ligne, `trash.purge`) et « Vider la corbeille » (les objets affichés du projet, `trash.purge`) demandent une
  * confirmation qui dit ce qui est effacé et que le geste ne se défait pas. Droits lus sans trace (`readProjectRights`) : aucun appel
  * refusé n'est inscrit au Journal par l'ouverture de l'onglet.
  */
@@ -24,6 +24,7 @@ import {
   TRASH_SCOPE_NOTE,
   emptyConfirmMessage,
   groupCount,
+  groupTargets,
   groupTrash,
   purgeConfirmMessage,
   restoreBlockedReason,
@@ -269,7 +270,7 @@ export function TrashPanel({ ctx }: { ctx: ProjectContext }) {
   const onEmpty = async (group: TrashGroup) => {
     const n = groupCount(group);
     const ok = await askConfirm({ title: 'Vider la corbeille ?', message: emptyConfirmMessage(n, group.project.name), confirmLabel: 'Vider la corbeille', cancelLabel: 'Garder la corbeille' });
-    if (ok) await act(`empty:${group.project.id}`, () => call('trash.empty', { projectId: group.project.id }), 'Corbeille vidée');
+    if (ok) await act(`empty:${group.project.id}`, () => call('trash.purge', { projectId: group.project.id, targets: groupTargets(group) }), 'Corbeille vidée');
   };
   const rows = () => Array.from(tableRef.current?.querySelectorAll<HTMLElement>('tr[data-item-id]') ?? []);
   // Ligne d'où la fiche a été ouverte : si sa restauration la fait disparaître, le focus passe à la ligne qui prend sa place.

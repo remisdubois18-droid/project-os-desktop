@@ -4,7 +4,7 @@
  * supprime définitivement (`trash.purge`, `trash.empty`), après confirmation.
  */
 import type { Item, Project } from '../../../core/contracts/entities';
-import type { TrashEntry } from '../../../core/trash';
+import type { TrashEntry, TrashTarget } from '../../../core/trash';
 import { plural } from '../../components/text';
 
 /** Ce que l'écran liste : seulement les éléments supprimés depuis leur fiche. */
@@ -31,6 +31,15 @@ export interface TrashGroup {
 
 /** Nombre d'objets d'un groupe (éléments et autres genres). */
 export const groupCount = (g: TrashGroup) => g.items.length + (g.others?.length ?? 0);
+
+/**
+ * Objets **affichés** d'un groupe, envoyés tels quels par « Vider la corbeille » (`trash.purge`) : le compte confirmé est celui
+ * effacé ; un objet mis à la corbeille après l'affichage n'est pas emporté (D-326).
+ */
+export const groupTargets = (g: TrashGroup): TrashTarget[] => [
+  ...g.items.map((i) => ({ kind: 'item' as const, id: i.id })),
+  ...(g.others ?? []).map((e) => ({ kind: e.kind, id: e.id })),
+];
 
 const byRef = (a: Item, b: Item) => a.ref.localeCompare(b.ref, 'fr', { numeric: true });
 

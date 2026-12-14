@@ -132,7 +132,7 @@ export const meetingsModule: BackendModule = {
   /**
    * Suppression définitive (D-326) : tout ce qui appartient à une réunion effacée (fiche, ordre du jour, participants, pièces et leurs
    * fichiers, propositions, comptes rendus brouillons et publiés, marques, notes) ; un point d'ordre du jour d'une autre réunion qui
-   * citait un élément effacé le perd ; liaisons de propositions orphelines retirées.
+   * citait un élément effacé le perd ; liaisons de réunion des propositions effacées avec l'élément retirées.
    */
   purgeItemData: (session, { itemIds }) => {
     const db = session.db;
@@ -142,7 +142,17 @@ export const meetingsModule: BackendModule = {
       ...['meeting_agenda', 'meeting_participants', 'meeting_proposals', 'meeting_minutes_drafts', 'meeting_minutes', 'meeting_minutes_choice', 'meeting_spoken_marks', 'meeting_session_mark_refusals', 'meeting_private_notes', 'meeting_details'].map((t) => deleteRowsWhere(db, t, 'meeting_id', itemIds)),
     ];
     clearColumnWhere(db, 'meeting_agenda', 'item_id', itemIds);
-    db.run('DELETE FROM meeting_proposals WHERE proposal_id NOT IN (SELECT id FROM proposals)');
+    // Les propositions qui visent, ont produit ou proviennent d'un élément effacé sont retirées par le noyau juste après ce crochet :
+    // leurs liaisons de réunion partent d'abord (clé étrangère, sans cascade), y compris celles d'une réunion encore vivante.
+    if (itemIds.length > 0) {
+      const m = itemIds.map(() => '?').join(', ');
+      db.run(
+        `DELETE FROM meeting_proposals WHERE proposal_id IN (SELECT id FROM proposals WHERE target_item_id IN (${m}) OR result_item_id IN (${m}) OR source_id IN (${m}))`,
+        ...itemIds,
+        ...itemIds,
+        ...itemIds,
+      );
+    }
     return owned(...parts);
   },
   validateMethodBlock: (block) => validateMeetingsConfig(block).issues,

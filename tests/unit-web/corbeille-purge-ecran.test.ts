@@ -87,11 +87,14 @@ describe('phrases', () => {
 });
 
 describe('nettoyage des instantanés', () => {
-  it('retire toute entrée de liste qui cite un identifiant effacé, en profondeur ; rien à retirer : null', () => {
+  it('retire toute entrée de liste qui est un objet effacé, en profondeur ; rien à retirer : null', () => {
     const ids = new Set(['a']);
     const v = { items: [{ id: 'a', title: 'Secret' }, { id: 'b' }], frozen: { pieces: [{ documentId: 'a' }, { documentId: 'c' }] } };
     expect(scrubPurged(v, ids)).toEqual({ value: { items: [{ id: 'b' }], frozen: { pieces: [{ documentId: 'c' }] } }, removed: 2 });
     expect(scrubPurgedJson(JSON.stringify({ items: [{ id: 'b' }] }), ids)).toBeNull();
+    // Une entrée vivante qui cite seulement l'objet effacé reste (aucun contenu de l'objet effacé n'y figure).
+    const live = { items: [{ id: 'b', parentId: 'a', title: 'Vivant' }], pieces: [{ title: 'x', note: 'a' }] };
+    expect(scrubPurged(live, ids)).toEqual({ value: live, removed: 0 });
     expect(scrubPurgedJson('pas du JSON', ids)).toBeNull();
   });
 });
