@@ -32,6 +32,8 @@ import {
   BACKUP_MANIFEST_ENTRY,
   DB_ENTRY,
   FILES_PREFIX,
+  KEY_FILE_ENTRY,
+  KEY_SECRET_ENTRY,
   WORKSPACE_MANIFEST_ENTRY,
   compareEntries,
   isExcludedFromBackup,
@@ -52,6 +54,7 @@ import { quoteIdent, SqliteDb, type Db } from '../../db/sqlite';
 import { removeWorkDirectory, WORK_DIRECTORY_REMOVAL_ATTEMPTS } from '../../util/files';
 import { expectedSchemaObjects, requireExpectedSchema, type MigrationsModule } from './schema';
 import { CONTENTS_DIR, FILES_DIR, ManifestSchema, WORKSPACE_FORMAT_VERSION, workspacePaths } from '../../workspace/layout';
+import { parseKeyFile, type WorkspaceKeyFile } from '../../workspace/keys';
 import { MARKER_FILE, cleanStaleTemps, runAsync, throwIfAborted, writeMarker, yieldToLoop, type RunControl } from './operation';
 import { StreamZipReader, StreamZipWriter, type StreamZipEntry } from './stream-zip';
 import { PosencEncryptor, PosencReader, PosencSink, peekPosencHeader } from './crypto';
@@ -267,6 +270,11 @@ export interface CreateArchiveInput {
    * passe `publishOnReservedName` : jamais de remplacement. Rend le chemin final.
    */
   publish?: (archive: string, destination: string) => string;
+  /**
+   * Clé de la base de l'espace (D-315), écrite dans l'archive (`KEY_SECRET_ENTRY`) **seulement si elle est chiffrée**
+   * (`encryption`) : la sauvegarde se restaure alors sur un autre poste avec son seul mot de passe. Ignorée sinon.
+   */
+  workspaceKey?: { keyId: string; key: Uint8Array } | null;
 }
 
 /** Message de sauvegarde : documents du dossier partagé de l'entreprise, absents de l'archive (P4B). */
@@ -378,7 +386,8 @@ function* createSteps(input: CreateArchiveInput, ctl?: RunControl): Generator<vo
     // Documents rangés dans le dossier partagé de l'entreprise (P4B) : sauvegardés par l'entreprise, non inclus ici.
     // Leurs chemins sont notés dans l'instantané (empreinte du manifeste) pour que la restauration sache ce qui manque.
     const sharedFolder = documentsFolderOf(input.db);
-    const marking = new SqliteDb(snapshot);
+    // Instantané d'une base chiffrée : chiffré avec la même clé (D-315), jamais en clair sur le disque.
+    const marking = input.db.openWithSameKey(snapshot);
     try {
       // Sans dossier réglé, une note héritée d'une restauration ne doit pas survivre : tout est dans l'archive.
       const shared = sharedFolder === null ? [] : [...new Set(requiredFiles(marking).filter((f) => f.path.startsWith(DOCUMENTS_FILES_PREFIX) && f.table.startsWith('document_')).map((f) => f.path))].sort();
@@ -391,7 +400,7 @@ function* createSteps(input: CreateArchiveInput, ctl?: RunControl): Generator<vo
     } finally {
       marking.close();
     }
-    const snap = new SqliteDb(snapshot, { readOnly: true });
+    const snap = input.db.openWithSameKey(snapshot, { readOnly: true });
     try {
       quickCheck(snap);
       requireDataIntegrity(snap);
@@ -403,12 +412,19 @@ function* createSteps(input: CreateArchiveInput, ctl?: RunControl): Generator<vo
       snap.close();
     }
     const wsManifestRaw = readFileSync(workspacePaths(input.directory).manifest);
+    // Fichier de clé de l'espace (D-315) : voyage avec la base, qu'il ouvre par la clé de secours ; absent d'un espace en clair.
+    const keyFilePath = join(input.directory, KEY_FILE_ENTRY);
+    const keyFileRaw = existsSync(keyFilePath) ? readFileSync(keyFilePath) : null;
+    const keySecretRaw =
+      input.encryption && keyFileRaw && input.workspaceKey
+        ? Buffer.from(JSON.stringify({ keyId: input.workspaceKey.keyId, key: Buffer.from(input.workspaceKey.key).toString('hex') }), 'utf8')
+        : null;
     const wsManifest = ManifestSchema.parse(JSON.parse(wsManifestRaw.toString('utf8')));
     yield;
 
     // 2. Archive en flux : manifeste de l'espace, base, fichiers, puis manifeste de sauvegarde.
     const dbSize = statSync(snapshot).size;
-    const total = wsManifestRaw.length + dbSize + files.reduce((n, f) => n + f.stat.size, 0);
+    const total = wsManifestRaw.length + (keyFileRaw?.length ?? 0) + (keySecretRaw?.length ?? 0) + dbSize + files.reduce((n, f) => n + f.stat.size, 0);
     let done = 0;
     const zipPath = join(tmp, 'archive.zip');
     const entries: BackupEntry[] = [];
@@ -434,6 +450,8 @@ function* createSteps(input: CreateArchiveInput, ctl?: RunControl): Generator<vo
         entries.push({ path, size: w.size, sha256: hash.digest('hex') });
       };
       yield* add(WORKSPACE_MANIFEST_ENTRY, { kind: 'buffer', data: wsManifestRaw }, now);
+      if (keyFileRaw) yield* add(KEY_FILE_ENTRY, { kind: 'buffer', data: keyFileRaw }, now);
+      if (keySecretRaw) yield* add(KEY_SECRET_ENTRY, { kind: 'buffer', data: keySecretRaw }, now);
       yield* add(DB_ENTRY, { kind: 'file', path: snapshot, size: dbSize }, now);
       for (const f of files) yield* add(f.rel, { kind: 'file', path: f.abs, size: f.stat.size }, f.stat.mtime);
       requireFileInventory(required, new Map(entries.map((entry) => [entry.path, entry])));
@@ -552,6 +570,12 @@ export interface VerifyOptions {
    * documents sont dans le dossier partagé : refusée sans ce réglage (absent = aucun réglage).
    */
   documentsFolderOf?: ((workspaceId: string) => string | null) | undefined;
+  /**
+   * Clé de la base d'une sauvegarde chiffrée (D-315), à partir de son fichier de clé : clé gardée sur ce poste, ou ouverte
+   * par la clé de secours saisie ; lève `WORKSPACE_KEY_NEEDED` si aucune ne convient. Absente : une sauvegarde chiffrée
+   * est refusée (clé de secours demandée).
+   */
+  dbKey?: ((file: WorkspaceKeyFile, archived: Uint8Array | undefined) => Uint8Array) | undefined;
 }
 
 export interface VerifiedArchive {
@@ -562,6 +586,8 @@ export interface VerifiedArchive {
   checks: string[];
   /** Documents du dossier partagé de l'entreprise, non inclus dans l'archive (P4B). */
   sharedDocuments: number;
+  /** Clé de la base (sauvegarde d'un espace chiffré) ; absente pour une sauvegarde faite avant le chiffrement. */
+  dbKey?: Uint8Array;
 }
 
 /**
@@ -698,6 +724,8 @@ async function verifyArchiveContent(reader: StreamZipReader, encrypted: boolean,
   const dbPath = opts.extractTo ? join(opts.extractTo, DB_ENTRY) : join(opts.workDir, `controle-${DB_ENTRY}`);
   const actual: BackupEntry[] = [];
   let wsManifestRaw: Buffer | null = null;
+  let keyFileRaw: Buffer | null = null;
+  let keySecretRaw: Buffer | null = null;
   let done = 0;
   // `files/` en 0o755 avant toute entrée, quel que soit l'ordre de l'archive (revue MC52-CO-1) : sous un umask permissif,
   // une entrée ordinaire rangée avant le magasin (`files/-x`, `files/.DS_Store`…) le créerait inscriptible par tous, et le
@@ -710,7 +738,8 @@ async function verifyArchiveContent(reader: StreamZipReader, encrypted: boolean,
     // Magasin des contenus (C5) : dossier en 0o700 et contenus en 0o400, comme le magasin de K les crée, quel que soit
     // l'umask (revue MC51-K-10) ; tout autre fichier suit l'umask du poste.
     const inStore = !!opts.extractTo && entry.name.startsWith(`${CONTENTS_DIR}/`);
-    if (opts.extractTo) {
+    // La clé de la base portée par une sauvegarde chiffrée n'est jamais écrite sur le disque (D-315) : lue en mémoire seulement.
+    if (opts.extractTo && entry.name !== KEY_SECRET_ENTRY) {
       target = join(opts.extractTo, ...entry.name.split('/'));
       // Le manifeste de l'espace est écrit sous un nom provisoire : renommé en tout dernier.
       if (entry.name === WORKSPACE_MANIFEST_ENTRY) target += PARTIAL_SUFFIX;
@@ -718,7 +747,7 @@ async function verifyArchiveContent(reader: StreamZipReader, encrypted: boolean,
     } else if (entry.name === DB_ENTRY) {
       target = dbPath;
     }
-    const keep = entry.name === WORKSPACE_MANIFEST_ENTRY ? ([] as Buffer[]) : null;
+    const keep = entry.name === WORKSPACE_MANIFEST_ENTRY || entry.name === KEY_FILE_ENTRY || entry.name === KEY_SECRET_ENTRY ? ([] as Buffer[]) : null;
     const fh = target ? await openAsync(target, 'wx', inStore ? 0o400 : 0o666) : null;
     try {
       await reader.readEntry(
@@ -736,7 +765,9 @@ async function verifyArchiveContent(reader: StreamZipReader, encrypted: boolean,
     } finally {
       await fh?.close();
     }
-    if (keep) wsManifestRaw = Buffer.concat(keep);
+    if (keep && entry.name === KEY_FILE_ENTRY) keyFileRaw = Buffer.concat(keep);
+    else if (keep && entry.name === KEY_SECRET_ENTRY) keySecretRaw = Buffer.concat(keep);
+    else if (keep) wsManifestRaw = Buffer.concat(keep);
     actual.push({ path: entry.name, size: entry.size, sha256: hash.digest('hex') });
   }
   const issues = compareEntries(manifest.entries, actual);
@@ -757,10 +788,28 @@ async function verifyArchiveContent(reader: StreamZipReader, encrypted: boolean,
   }
   if (wsManifest.id !== manifest.workspace.id) throw invalid('Le manifeste de l’espace ne correspond pas à la sauvegarde.');
 
+  // Clé de la base (D-315) : résolue hors du contrôle de lecture, pour que la demande de clé de secours arrive telle quelle.
+  let dbKey: Uint8Array | undefined;
+  if (keyFileRaw) {
+    const keyFile = parseKeyFile(keyFileRaw, 'sauvegarde');
+    if (!opts.dbKey) throw new PosError('WORKSPACE_KEY_NEEDED', 'Cette sauvegarde est chiffrée : saisissez le mot de passe de l’espace pour la lire.', { wrongPassword: false, passwordSet: keyFile.password !== null });
+    // Clé portée par l'archive : admise seulement dans une archive chiffrée (déjà ouverte par son mot de passe) et pour ce fichier de clé.
+    let archived: Uint8Array | undefined;
+    if (keySecretRaw && encrypted) {
+      try {
+        const parsed = JSON.parse(keySecretRaw.toString('utf8')) as { keyId?: unknown; key?: unknown };
+        if (parsed.keyId === keyFile.keyId && typeof parsed.key === 'string' && /^[0-9a-f]{64}$/.test(parsed.key)) archived = Buffer.from(parsed.key, 'hex');
+      } catch {
+        /* entrée illisible : ignorée, la clé est cherchée ailleurs */
+      }
+    }
+    dbKey = opts.dbKey(keyFile, archived);
+    checks.push('Base chiffrée, clé de l’espace reconnue.');
+  }
   // Base : intégrité, identité, migrations, résumé.
   let db: SqliteDb;
   try {
-    db = new SqliteDb(dbPath, { readOnly: true });
+    db = new SqliteDb(dbPath, { readOnly: true, ...(dbKey ? { key: dbKey } : {}) });
   } catch (e) {
     throw invalid('La base de données contenue dans la sauvegarde est illisible.', { message: errMessage(e) });
   }
@@ -817,7 +866,7 @@ async function verifyArchiveContent(reader: StreamZipReader, encrypted: boolean,
   } finally {
     db.close();
   }
-  return { manifest, encrypted, migrationsToApply, checks, sharedDocuments };
+  return { manifest, encrypted, migrationsToApply, checks, sharedDocuments, ...(dbKey ? { dbKey } : {}) };
 }
 
 /** Vérification complète sans rien modifier (extraction de contrôle de la base dans le dossier temporaire du système). */
@@ -827,12 +876,13 @@ export async function inspectArchive(
   modules?: readonly MigrationsModule[],
   ctl?: RunControl,
   decrypt?: { password?: string; resolveKey?: (keyId: string) => string | null | Promise<string | null> },
+  dbKey?: (file: WorkspaceKeyFile, archived: Uint8Array | undefined) => Uint8Array,
 ): Promise<VerifiedArchive> {
   cleanStaleTemps(tmpdir(), 'pos-controle-');
   const work = mkdtempSync(join(tmpdir(), 'pos-controle-'));
   writeMarker(work, 'vérification');
   try {
-    return await verifyArchive(resolve(path), { known, workDir: work, modules, ctl, ...(decrypt?.password !== undefined ? { password: decrypt.password } : {}), ...(decrypt?.resolveKey !== undefined ? { resolveKey: decrypt.resolveKey } : {}) });
+    return await verifyArchive(resolve(path), { known, workDir: work, modules, ctl, dbKey, ...(decrypt?.password !== undefined ? { password: decrypt.password } : {}), ...(decrypt?.resolveKey !== undefined ? { resolveKey: decrypt.resolveKey } : {}) });
   } catch (e) {
     throw explain(e, 'La vérification n’a pas pu être menée', { path });
   } finally {
@@ -863,6 +913,8 @@ export interface RestoredArchive {
   copiedFrom: { id: string; name: string } | null;
   /** Diagnostic des pièces du dossier partagé (x-b1, EXT-B1), calculé une fois avant la publication de l'espace. */
   documents: RestoredDocumentsDiagnostic;
+  /** Clé de la base restaurée (D-315) ; absente pour une sauvegarde faite avant le chiffrement. */
+  dbKey?: Uint8Array;
 }
 
 export const copyName = (name: string) => `${name} (copie)`.slice(0, 120);
@@ -873,10 +925,10 @@ export const copyName = (name: string) => `${name} (copie)`.slice(0, 120);
  * copie d'un espace sauvegardé par une version antérieure reçoit la même inscription). Les événements antérieurs
  * sont conservés tels quels.
  */
-function makeCopy(staging: string, path: string, manifest: BackupManifest, copy: RestoreCopy): { id: string; name: string } {
+function makeCopy(staging: string, path: string, manifest: BackupManifest, copy: RestoreCopy, dbKey: Uint8Array | undefined): { id: string; name: string } {
   const id = newId();
   const name = (copy.name?.trim() || copyName(manifest.workspace.name)).slice(0, 120);
-  const db = new SqliteDb(join(staging, DB_ENTRY));
+  const db = new SqliteDb(join(staging, DB_ENTRY), dbKey ? { key: dbKey } : {});
   try {
     db.transaction(() => {
       const set = (key: string, value: string) =>
@@ -919,6 +971,7 @@ export async function restoreArchive(
   copy?: RestoreCopy,
   decrypt?: { password?: string; resolveKey?: (keyId: string) => string | null | Promise<string | null> },
   documentsFolderOf?: (workspaceId: string) => string | null,
+  dbKey?: (file: WorkspaceKeyFile, archived: Uint8Array | undefined) => Uint8Array,
 ): Promise<RestoredArchive> {
   const target = resolve(directoryInput);
   if (existsSync(target)) {
@@ -949,6 +1002,7 @@ export async function restoreArchive(
       ...(decrypt?.password !== undefined ? { password: decrypt.password } : {}),
       ...(decrypt?.resolveKey !== undefined ? { resolveKey: decrypt.resolveKey } : {}),
       documentsFolderOf,
+      dbKey,
     });
     throwIfAborted(ctl);
     const { manifest } = verified;
@@ -958,13 +1012,13 @@ export async function restoreArchive(
     let workspace = { id: manifest.workspace.id, name: manifest.workspace.name };
     if (copy) {
       ctl?.onProgress?.({ phase: 'Création de la copie', doneBytes: 0, totalBytes: 0, currentEntry: null });
-      workspace = makeCopy(staging, path, manifest, copy);
+      workspace = makeCopy(staging, path, manifest, copy, verified.dbKey);
       throwIfAborted(ctl);
     }
     // Diagnostic des pièces (x-b1, EXT-B1) : informatif, calculé avant le manifeste et le renommage final — une annulation
     // pendant la lecture des pièces annule toute la restauration, sans rien laisser. Une pièce illisible est « non vérifiée ».
     let documents: RestoredDocumentsDiagnostic;
-    const preparedDb = new SqliteDb(join(staging, DB_ENTRY), { readOnly: true });
+    const preparedDb = new SqliteDb(join(staging, DB_ENTRY), { readOnly: true, ...(verified.dbKey ? { key: verified.dbKey } : {}) });
     try {
       const excluded = excludedDocuments(preparedDb);
       const folder = excluded.length > 0 ? (documentsFolderOf?.(manifest.workspace.id) ?? null) : null;
@@ -983,7 +1037,7 @@ export async function restoreArchive(
     if (existsSync(target)) rmdirSync(target); // dossier vide vérifié ci-dessus ; rmdir échoue s'il ne l'est plus
     await renameWithRetry(staging, target);
     staging = null;
-    return { directory: target, manifest, workspace, copiedFrom: copy ? { id: manifest.workspace.id, name: manifest.workspace.name } : null, documents };
+    return { directory: target, manifest, workspace, copiedFrom: copy ? { id: manifest.workspace.id, name: manifest.workspace.name } : null, documents, ...(verified.dbKey ? { dbKey: verified.dbKey } : {}) };
   } catch (e) {
     // Préparation retirée par le contrat partagé, qui ne lève jamais (constat M1 de l'audit des retraits récursifs) :
     // après l'extraction, elle contient les contenus du magasin en 0o400. Constaté sous Windows (recette XLSB du

@@ -1,9 +1,157 @@
 /**
- * Adaptateur SQLite (port `Db`). Implémentation : module intégré `node:sqlite` de Node/Electron,
- * sans dépendance native à compiler. Remplaçable par better-sqlite3 derrière la même interface
- * (voir docs/ARCHITECTURE_DECISIONS.md, ADR-0002).
+ * Adaptateur SQLite (port `Db`). Implémentation : `better-sqlite3-multiple-ciphers` (SQLite 3 et SQLite3 Multiple Ciphers,
+ * licence MIT), binaire N-API précompilé pour Windows, macOS et Linux, indépendant de la version d'Electron. Choisi pour
+ * le chiffrement au repos de la base de l'espace (constat SEC-01 de l'audit du 2026-12-11, décision D-315) : schéma
+ * compatible SQLCipher 4 (AES-256 par page, authentifiée par HMAC-SHA512), clé brute de 256 bits, jamais une phrase.
+ * Une base ouverte sans clé, ou avec une autre clé, est illisible (« file is not a database »).
+ *
+ * Le module natif est chargé depuis le chemin réglé par `configureSqliteBinding` (processus principal : ressources de
+ * l'installateur ou `node_modules` en développement) ; sans réglage (essais sous Node), depuis le paquet installé.
+ * Les erreurs du moteur sont rendues sous la forme de celles de `node:sqlite` (`code: 'ERR_SQLITE_ERROR'`, `errcode`
+ * numérique étendu, `errstr`), seule forme que connaît le reste du logiciel (`workspace/fs-failure.ts`).
  */
-import { DatabaseSync, type StatementSync } from 'node:sqlite';
+import Database from 'better-sqlite3-multiple-ciphers';
+
+type NativeDb = Database.Database;
+type NativeStatement = Database.Statement<unknown[], unknown>;
+
+/** Clé de chiffrement d'une base : exactement 32 octets aléatoires (AES-256). */
+export const DB_KEY_BYTES = 32;
+
+let bindingPath: string | null = null;
+
+/** Chemin du module natif de SQLite (`*.node`), réglé une fois par le processus principal avant toute ouverture. */
+export function configureSqliteBinding(path: string | null): void {
+  bindingPath = path;
+}
+
+/** Codes de résultat de SQLite (primaires et étendus), d'après `sqlite3.h` de la version embarquée (3.54.1). */
+const SQLITE_RESULT_CODES: Readonly<Record<string, number>> = {
+  SQLITE_OK: 0,
+  SQLITE_ERROR: 1,
+  SQLITE_INTERNAL: 2,
+  SQLITE_PERM: 3,
+  SQLITE_ABORT: 4,
+  SQLITE_BUSY: 5,
+  SQLITE_LOCKED: 6,
+  SQLITE_NOMEM: 7,
+  SQLITE_READONLY: 8,
+  SQLITE_INTERRUPT: 9,
+  SQLITE_IOERR: 10,
+  SQLITE_CORRUPT: 11,
+  SQLITE_NOTFOUND: 12,
+  SQLITE_FULL: 13,
+  SQLITE_CANTOPEN: 14,
+  SQLITE_PROTOCOL: 15,
+  SQLITE_EMPTY: 16,
+  SQLITE_SCHEMA: 17,
+  SQLITE_TOOBIG: 18,
+  SQLITE_CONSTRAINT: 19,
+  SQLITE_MISMATCH: 20,
+  SQLITE_MISUSE: 21,
+  SQLITE_NOLFS: 22,
+  SQLITE_AUTH: 23,
+  SQLITE_FORMAT: 24,
+  SQLITE_RANGE: 25,
+  SQLITE_NOTADB: 26,
+  SQLITE_NOTICE: 27,
+  SQLITE_WARNING: 28,
+  SQLITE_ROW: 100,
+  SQLITE_DONE: 101,
+  SQLITE_OK_LOAD_PERMANENTLY: 256,
+  SQLITE_ERROR_MISSING_COLLSEQ: 257,
+  SQLITE_READONLY_RECOVERY: 264,
+  SQLITE_IOERR_READ: 266,
+  SQLITE_CORRUPT_VTAB: 267,
+  SQLITE_CANTOPEN_NOTEMPDIR: 270,
+  SQLITE_CONSTRAINT_CHECK: 275,
+  SQLITE_AUTH_USER: 279,
+  SQLITE_NOTICE_RECOVER_WAL: 283,
+  SQLITE_WARNING_AUTOINDEX: 284,
+  SQLITE_OK_SYMLINK: 512,
+  SQLITE_ERROR_RETRY: 513,
+  SQLITE_ABORT_ROLLBACK: 516,
+  SQLITE_READONLY_CANTLOCK: 520,
+  SQLITE_IOERR_SHORT_READ: 522,
+  SQLITE_CORRUPT_SEQUENCE: 523,
+  SQLITE_CANTOPEN_ISDIR: 526,
+  SQLITE_CONSTRAINT_COMMITHOOK: 531,
+  SQLITE_NOTICE_RECOVER_ROLLBACK: 539,
+  SQLITE_ERROR_SNAPSHOT: 769,
+  SQLITE_READONLY_ROLLBACK: 776,
+  SQLITE_IOERR_WRITE: 778,
+  SQLITE_CORRUPT_INDEX: 779,
+  SQLITE_CANTOPEN_FULLPATH: 782,
+  SQLITE_CONSTRAINT_FOREIGNKEY: 787,
+  SQLITE_NOTICE_RBU: 795,
+  SQLITE_ERROR_RESERVESIZE: 1025,
+  SQLITE_READONLY_DBMOVED: 1032,
+  SQLITE_IOERR_FSYNC: 1034,
+  SQLITE_CANTOPEN_CONVPATH: 1038,
+  SQLITE_CONSTRAINT_FUNCTION: 1043,
+  SQLITE_ERROR_KEY: 1281,
+  SQLITE_READONLY_CANTINIT: 1288,
+  SQLITE_IOERR_DIR_FSYNC: 1290,
+  SQLITE_CANTOPEN_DIRTYWAL: 1294,
+  SQLITE_CONSTRAINT_NOTNULL: 1299,
+  SQLITE_ERROR_UNABLE: 1537,
+  SQLITE_READONLY_DIRECTORY: 1544,
+  SQLITE_IOERR_TRUNCATE: 1546,
+  SQLITE_CANTOPEN_SYMLINK: 1550,
+  SQLITE_CONSTRAINT_PRIMARYKEY: 1555,
+  SQLITE_IOERR_FSTAT: 1802,
+  SQLITE_CONSTRAINT_TRIGGER: 1811,
+  SQLITE_IOERR_UNLOCK: 2058,
+  SQLITE_CONSTRAINT_UNIQUE: 2067,
+  SQLITE_IOERR_RDLOCK: 2314,
+  SQLITE_CONSTRAINT_VTAB: 2323,
+  SQLITE_IOERR_DELETE: 2570,
+  SQLITE_IOERR_BLOCKED: 2826,
+  SQLITE_IOERR_NOMEM: 3082,
+  SQLITE_IOERR_ACCESS: 3338,
+  SQLITE_IOERR_CHECKRESERVEDLOCK: 3594,
+  SQLITE_IOERR_LOCK: 3850,
+  SQLITE_IOERR_CLOSE: 4106,
+  SQLITE_IOERR_DIR_CLOSE: 4362,
+  SQLITE_IOERR_SHMOPEN: 4618,
+  SQLITE_IOERR_SHMSIZE: 4874,
+  SQLITE_IOERR_SHMLOCK: 5130,
+  SQLITE_IOERR_SHMMAP: 5386,
+  SQLITE_IOERR_SEEK: 5642,
+  SQLITE_IOERR_DELETE_NOENT: 5898,
+  SQLITE_IOERR_MMAP: 6154,
+  SQLITE_IOERR_GETTEMPPATH: 6410,
+  SQLITE_IOERR_CONVPATH: 6666,
+  SQLITE_IOERR_VNODE: 6922,
+  SQLITE_IOERR_AUTH: 7178,
+  SQLITE_IOERR_BEGIN_ATOMIC: 7434,
+  SQLITE_IOERR_COMMIT_ATOMIC: 7690,
+  SQLITE_IOERR_ROLLBACK_ATOMIC: 7946,
+  SQLITE_IOERR_DATA: 8202,
+  SQLITE_IOERR_CORRUPTFS: 8458,
+  SQLITE_IOERR_IN_PAGE: 8714,
+  SQLITE_IOERR_BADKEY: 8970,
+  SQLITE_IOERR_CODEC: 9226
+};
+
+/**
+ * Erreur du moteur rendue sous la forme de `node:sqlite` : `code` vaut `ERR_SQLITE_ERROR`, `errcode` le code étendu
+ * numérique, `errstr` le nom du code ; le message natif est gardé. Toute autre erreur est rendue telle quelle.
+ */
+function normalized(e: unknown): unknown {
+  if (!(e instanceof Error) || e.name !== 'SqliteError') return e;
+  const name = (e as { code?: unknown }).code;
+  const errcode = typeof name === 'string' ? (SQLITE_RESULT_CODES[name] ?? SQLITE_RESULT_CODES[name.replace(/^(SQLITE_[A-Z]+)_.*$/, '$1')] ?? 1) : 1;
+  return Object.assign(new Error(e.message, { cause: e }), { code: 'ERR_SQLITE_ERROR', errcode, errstr: typeof name === 'string' ? name : 'SQLITE_ERROR' });
+}
+
+function guarded<T>(fn: () => T): T {
+  try {
+    return fn();
+  } catch (e) {
+    throw normalized(e);
+  }
+}
 
 export type SqlValue = string | number | bigint | null | Uint8Array;
 export type Row = Record<string, SqlValue>;
@@ -35,6 +183,11 @@ export interface Db {
   rollback(): void;
   readonly inTransaction: boolean;
   readonly path: string;
+  /**
+   * Ouvre une autre base avec la clé de celle-ci (D-315) : instantané `VACUUM INTO` d'une base chiffrée, qui l'est avec
+   * la même clé. Base en clair : ouverte sans clé.
+   */
+  openWithSameKey(path: string, options?: { readOnly?: boolean }): Db;
   close(): void;
 }
 
@@ -57,9 +210,53 @@ function bind(params: unknown[]): SqlValue[] {
   });
 }
 
+export interface SqliteOpenOptions {
+  readOnly?: boolean;
+  /**
+   * Clé de la base (32 octets) : la base est chiffrée (schéma SQLCipher 4, D-315). Absente : base en clair (bases en
+   * mémoire, bases de travail des essais). Une clé fausse, ou une base chiffrée ouverte sans clé, rend une erreur
+   * `SQLITE_NOTADB` à l'ouverture, jamais plus tard.
+   */
+  key?: Uint8Array;
+}
+
+/** Applique la clé `key` à une connexion tout juste ouverte, avant toute lecture (schéma SQLCipher 4, clé brute). */
+function applyKey(db: NativeDb, key: Uint8Array): void {
+  if (key.length !== DB_KEY_BYTES) throw new TypeError('La clé d’une base doit faire 32 octets.');
+  db.pragma("cipher = 'sqlcipher'");
+  db.pragma('legacy = 4');
+  db.pragma(`key = "x'${Buffer.from(key).toString('hex')}'"`);
+}
+
+/**
+ * Chiffre en place une base en clair avec `key` (D-315). La base ne doit être ouverte par aucune autre connexion ; elle
+ * doit être en journal classique (jamais WAL). Sert à la conversion d'un espace créé avant le chiffrement.
+ */
+export function encryptPlainDatabase(path: string, key: Uint8Array): void {
+  if (key.length !== DB_KEY_BYTES) throw new TypeError('La clé d’une base doit faire 32 octets.');
+  guarded(() => {
+    const db = new Database(path, bindingPath ? { nativeBinding: bindingPath, fileMustExist: true } : { fileMustExist: true });
+    try {
+      db.pragma("cipher = 'sqlcipher'");
+      db.pragma('legacy = 4');
+      db.pragma(`rekey = "x'${Buffer.from(key).toString('hex')}'"`);
+    } finally {
+      db.close();
+    }
+  });
+}
+
+/**
+ * Vrai si le fichier `path` est une base SQLite **en clair** (en-tête « SQLite format 3 ») ; faux pour une base
+ * chiffrée, dont les 16 premiers octets sont un sel aléatoire.
+ */
+export function isPlainDatabaseHeader(header: Uint8Array): boolean {
+  return Buffer.from(header.subarray(0, 16)).toString('latin1') === 'SQLite format 3\0';
+}
+
 export class SqliteDb implements Db {
-  private readonly db: DatabaseSync;
-  private readonly cache = new Map<string, StatementSync>();
+  private readonly db: NativeDb;
+  private readonly cache = new Map<string, NativeStatement>();
   private depth = 0;
   private spCounter = 0;
   /**
@@ -68,11 +265,21 @@ export class SqliteDb implements Db {
    */
   private broken = false;
   readonly path: string;
+  /** Clé de la base (copie), gardée pour ouvrir ses instantanés ; jamais exposée. */
+  readonly #key: Buffer | undefined;
 
-  constructor(path: string, options: { readOnly?: boolean } = {}) {
+  constructor(path: string, options: SqliteOpenOptions = {}) {
     this.path = path;
-    this.db = new DatabaseSync(path, { readOnly: options.readOnly ?? false });
+    this.#key = options.key ? Buffer.from(options.key) : undefined;
+    const readonly = options.readOnly ?? false;
+    // Comme `node:sqlite` : une base absente est créée, sauf en lecture seule (refus « unable to open database file »).
+    this.db = guarded(() => new Database(path, { readonly, fileMustExist: readonly, ...(bindingPath ? { nativeBinding: bindingPath } : {}) }));
     try {
+      if (options.key) {
+        applyKey(this.db, options.key);
+        // Clé contrôlée dès l'ouverture : une clé fausse rend SQLITE_NOTADB ici, jamais à la première requête.
+        guarded(() => this.db.prepare('SELECT count(*) FROM sqlite_master').get());
+      }
       this.db.exec('PRAGMA foreign_keys = ON');
       this.db.exec('PRAGMA busy_timeout = 5000');
       if (!options.readOnly) {
@@ -88,34 +295,66 @@ export class SqliteDb implements Db {
       // Le constructeur peut échouer sur une base endommagée : aucun appelant ne possède alors
       // cette connexion. La fermer ici libère immédiatement le fichier, notamment sous Windows.
       this.db.close();
-      throw error;
+      throw normalized(error);
     }
   }
 
-  private stmt(sql: string): StatementSync {
+  private stmt(sql: string): NativeStatement {
     let s = this.cache.get(sql);
     if (!s) {
-      s = this.db.prepare(sql);
+      s = guarded(() => this.db.prepare(sql));
       this.cache.set(sql, s);
     }
     return s;
   }
 
   exec(sql: string): void {
-    this.db.exec(sql);
+    guarded(() => this.db.exec(sql));
   }
 
   run(sql: string, ...params: unknown[]): RunResult {
-    const r = this.stmt(sql).run(...bind(params));
+    const s = this.stmt(sql);
+    const values = bind(params);
+    const r = guarded(() => s.run(...values));
     return { changes: Number(r.changes), lastInsertRowid: Number(r.lastInsertRowid) };
   }
 
+  /** Lecture d'une ligne ; une instruction qui ne rend rien (écriture, réglage) est exécutée et rend `undefined`, comme `node:sqlite`. */
   get<T = Row>(sql: string, ...params: unknown[]): T | undefined {
-    return this.stmt(sql).get(...bind(params)) as T | undefined;
+    const s = this.stmt(sql);
+    const values = bind(params);
+    return guarded(() => {
+      if (!s.reader) {
+        s.run(...values);
+        return undefined;
+      }
+      return s.get(...values) as T | undefined;
+    });
   }
 
+  /** Lecture de toutes les lignes ; une instruction qui ne rend rien est exécutée et rend `[]`, comme `node:sqlite`. */
   all<T = Row>(sql: string, ...params: unknown[]): T[] {
-    return this.stmt(sql).all(...bind(params)) as T[];
+    const s = this.stmt(sql);
+    const values = bind(params);
+    return guarded(() => {
+      if (!s.reader) {
+        s.run(...values);
+        return [];
+      }
+      return s.all(...values) as T[];
+    });
+  }
+
+  openWithSameKey(path: string, options: { readOnly?: boolean } = {}): SqliteDb {
+    return new SqliteDb(path, { ...options, ...(this.#key ? { key: this.#key } : {}) });
+  }
+
+  /** Change la clé de la base ouverte (`null` : la base est remise en clair). Hors transaction seulement. */
+  rekey(key: Uint8Array | null): void {
+    if (this.depth > 0) throw new Error('Changement de clé impossible pendant une transaction.');
+    if (key && key.length !== DB_KEY_BYTES) throw new TypeError('La clé d’une base doit faire 32 octets.');
+    this.cache.clear();
+    guarded(() => this.db.pragma(key ? `rekey = "x'${Buffer.from(key).toString('hex')}'"` : "rekey = ''"));
   }
 
   get inTransaction(): boolean {
@@ -202,6 +441,6 @@ export class SqliteDb implements Db {
 
   close(): void {
     this.cache.clear();
-    if (this.db.isOpen) this.db.close();
+    if (this.db.open) this.db.close();
   }
 }
