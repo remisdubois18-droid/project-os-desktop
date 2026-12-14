@@ -93,10 +93,10 @@ test('nom de famille seul : masqué à l’aperçu, rendu tel qu’il était éc
     const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
     await nav.getByRole('button', { name: 'Projets', exact: true }).click();
     await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
-    await ongletProjet(page, 'Assistants', { exact: true });
+    await ongletProjet(page, 'Assistant IA', { exact: true });
     const panel = page.locator('[data-project-assistant]');
     await panel.getByLabel('Votre question').fill('Qui faut-il rappeler ?');
-    await panel.getByRole('button', { name: 'Voir les données envoyées' }).click();
+    await panel.getByRole('button', { name: 'Envoyer', exact: true }).click();
 
     // Aperçu : « Martin » seul et l'IBAN sont sous étiquettes ; « Sophie », inconnue du poste, reste (limite dite à l'écran).
     const preview = panel.locator('[data-ask-preview]');

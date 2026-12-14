@@ -17,6 +17,7 @@ import { Button, formatDateTime } from '../../components/ui';
 import { NotApplicable, Rules, SourceLink, useOpenProject } from './shared';
 import { plural } from '../../components/text';
 import { ProgressChart } from './ProgressChart';
+import { groupTotals, matchesGroups, NO_GROUP } from '../../../core/portfolio/programs';
 // BAO-7, étape 3 (CH-259, ajout) : colonne « Météo » de « Détails par projet » (lecture et cellule : fichier de BAO-7).
 import { PortfolioWeatherCell, usePortfolioWeather, type PortfolioWeatherData } from './PortfolioWeather';
 
@@ -320,7 +321,12 @@ export function IndicatorsPanel({
   const open = useOpenProject();
   const [query, setQuery] = useState(initialQuery);
   const [filters, setFilters] = useState<ReadonlySet<PriorityFilter>>(() => new Set(initialFilters));
-  const shown = filterProjects(data.rows, query, filters);
+  // Audit du 2026-12-11 (FUN-03) : filtre par programme et par direction (clés de `groupOf` ; `undefined` = tous).
+  const [program, setProgram] = useState<string | undefined>(undefined);
+  const [direction, setDirection] = useState<string | undefined>(undefined);
+  const programChoices = groupTotals(data.rows, 'program');
+  const directionChoices = groupTotals(data.rows, 'direction');
+  const shown = filterProjects(data.rows, query, filters).filter((r) => matchesGroups(r, { program, direction }));
   // BAO-16 (ajout) : la page lit les projets affichés par ce rappel ; la clé ne change que si la liste change.
   const shownKey = shown.map((r) => r.projectId).join(',');
   useEffect(() => {
@@ -328,7 +334,7 @@ export function IndicatorsPanel({
   }, [shownKey, onShownChange]);
   // BAO-7, étape 3 (CH-259, ajout) : météo des projets affichés, lue par `callIfAllowed` (aucun refus inscrit).
   const weather = usePortfolioWeather(shown.map((r) => r.projectId));
-  const filtering = query.trim() !== '' || filters.size > 0;
+  const filtering = query.trim() !== '' || filters.size > 0 || program !== undefined || direction !== undefined;
   const nameOf = (id: string) => data.rows.find((r) => r.projectId === id)?.name ?? id;
   const editionNotes = editionNotesOf(data.rules);
   const toggle = (key: PriorityFilter) =>
@@ -341,6 +347,8 @@ export function IndicatorsPanel({
   const reset = () => {
     setQuery('');
     setFilters(new Set());
+    setProgram(undefined);
+    setDirection(undefined);
   };
 
   return (
@@ -350,6 +358,32 @@ export function IndicatorsPanel({
           Rechercher un projet par nom ou code
         </label>
         <input id="portfolio-search" type="search" placeholder="Rechercher un projet (nom ou code)" value={query} onChange={(e) => setQuery(e.target.value)} />
+        {(programChoices.some((g) => g.key !== NO_GROUP) || directionChoices.some((g) => g.key !== NO_GROUP)) && (
+          <>
+            <label className="sr-only" htmlFor="portfolio-program">
+              Programme
+            </label>
+            <select id="portfolio-program" value={program ?? '*'} onChange={(e) => setProgram(e.target.value === '*' ? undefined : e.target.value)}>
+              <option value="*">Tous les programmes</option>
+              {programChoices.map((g) => (
+                <option key={g.key || '—'} value={g.key}>
+                  {g.label} ({g.projectIds.length})
+                </option>
+              ))}
+            </select>
+            <label className="sr-only" htmlFor="portfolio-direction">
+              Direction
+            </label>
+            <select id="portfolio-direction" value={direction ?? '*'} onChange={(e) => setDirection(e.target.value === '*' ? undefined : e.target.value)}>
+              <option value="*">Toutes les directions</option>
+              {directionChoices.map((g) => (
+                <option key={g.key || '—'} value={g.key}>
+                  {g.label} ({g.projectIds.length})
+                </option>
+              ))}
+            </select>
+          </>
+        )}
         <fieldset className="portfolio-filters">
           <legend className="sr-only">Filtrer par indicateur</legend>
           {PRIORITY_FILTERS.map((f) => (

@@ -1,6 +1,6 @@
 /**
  * Audit du 2026-12-11, FUN-01 et FUN-04, dans l'application assemblée : un projet neuf de la Méthode simple et un de la
- * Méthode par phases ont un onglet « Risques » (registre et cotation par les échelles d'exemple) ; le projet « par phases »
+ * Méthode par phases ont des risques dans l'onglet « RAID » (liste et cotation par les échelles d'exemple) ; le projet « par phases »
  * propose les champs de cadrage qui remplissent la note de cadrage.
  */
 import { expect, test, type Page } from '@playwright/test';
@@ -18,9 +18,9 @@ async function nouveauProjet(page: Page, methode: RegExp, nom: string): Promise<
 }
 
 async function coterUnRisque(page: Page, titre: string): Promise<void> {
-  await ongletProjet(page, 'Risques', { exact: true });
-  const registre = page.locator('[data-risks="registre"]');
-  await expect(registre).toContainText('Aucun risque');
+  await ongletProjet(page, 'RAID', { exact: true });
+  const registre = page.locator('[data-raid-section="risks"]');
+  await expect(registre).toContainText('Aucun élément dans cette sélection');
   const dialog = page.getByRole('dialog');
   await page.getByRole('button', { name: 'Nouvel élément : Risque' }).click();
   await dialog.getByLabel('Titre').fill(titre);
@@ -28,13 +28,13 @@ async function coterUnRisque(page: Page, titre: string): Promise<void> {
   await dialog.getByLabel('Impact', { exact: true }).selectOption({ label: 'Fort' });
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
-  const ligne = registre.locator('tbody tr').first();
+  const ligne = registre.locator('.raid-table tbody tr').first();
   await expect(ligne).toContainText(titre);
   await expect(ligne).toContainText('9'); // 3 × 3
   await expect(ligne).toContainText('Élevé');
 }
 
-test('méthodes fournies : onglet Risques dans les deux méthodes, champs de cadrage dans la Méthode par phases', async () => {
+test('méthodes fournies : risques dans l’onglet RAID des deux méthodes, champs de cadrage dans la Méthode par phases', async () => {
   const s = sandbox();
   const { app, page } = await launch(s);
   try {

@@ -147,6 +147,13 @@ const EXCEPTIONS: Record<string, string> = {
 // module) ; les critères sont une ressource de l'espace, comme la capacité partagée.
 MODULE_DIR.portfolio = 'src/backend/modules/portfolio';
 BY_SERVICE.portfolio = ['portfolio.setScore'];
+// Audit du 2026-12-11 (FUN-02, FUN-03, FUN-08, ajout seul) : rattacher une demande à son projet passe par `assertWritable` ; classer un
+// projet et enregistrer un arbitrage écrivent à l'historique du projet et passent par `assertLentConfirmed` (balayage statique de
+// `demand.ts`, essai réel : `demandes-programmes-arbitrages.test.ts`). Demandes et programmes sont des ressources de l'espace.
+BY_SERVICE.portfolio.push('portfolio.convertRequest', 'portfolio.classifyProject', 'portfolio.recordArbitration');
+for (const m of ['portfolio.createRequest', 'portfolio.updateRequest', 'portfolio.setRequestScore', 'portfolio.decideRequest', 'portfolio.reopenRequest'])
+  EXCEPTIONS[m] = 'demande reçue avant tout projet (ressource de l’espace), pas une ligne de projet';
+for (const m of ['portfolio.saveProgram', 'portfolio.archiveProgram']) EXCEPTIONS[m] = 'programme du portefeuille (ressource de l’espace), pas une ligne de projet';
 EXCEPTIONS['portfolio.saveCriterion'] = 'critère de priorité du portefeuille (ressource de l’espace), pas une ligne de projet';
 EXCEPTIONS['portfolio.archiveCriterion'] = 'critère de priorité du portefeuille (ressource de l’espace), pas une ligne de projet';
 
@@ -199,6 +206,7 @@ const NO_PROJECT_EFFECT: ReadonlySet<string> = new Set([
   'providers.update',
   'providers.archive',
   'providers.setKey',
+  'providers.connectClaude',
   'providers.clearKey',
   'providers.test',
   'providers.enable',

@@ -19,7 +19,8 @@ import type {
   ProviderTestResult,
 } from '../../../core/contracts/api/providers';
 import type { ApiMethod, ApiParams, ApiResult } from '../../../core/contracts/api';
-import type { TranscribeResult } from '../../../core/contracts/api/providers';
+import type { ClaudeConnection, TranscribeResult } from '../../../core/contracts/api/providers';
+import { CLAUDE_CONNECTION_LABEL, CLAUDE_MAX_TOKENS, CLAUDE_PROVIDER_ID, CLAUDE_TEST_MAX_TOKENS, CLAUDE_TIMEOUT_SECONDS, preferredClaudeModel } from '../../../core/providers/claude';
 import type { FieldValues, Proposal } from '../../../core/contracts/entities';
 import { PosError, errorMessages } from '../../../core/contracts/errors';
 import { newId } from '../../../core/domain/ids';
@@ -714,7 +715,9 @@ export class ProviderService {
           // Transcription : le test n'envoie aucun audio ; la transcription se vérifie au premier envoi, après accord.
           steps.push({ label: 'Modèle', ok: true, detail: `Modèle « ${r.model} » retenu. Le test n’envoie aucun audio : la transcription se vérifie au premier envoi, après votre accord.` });
         } else {
-          const chat = buildChatRequest(d.protocol, settings, secret, { system: 'Test de connexion.', messages: [{ role: 'user', content: TEST_PROMPT }], maxTokens: 16 });
+          // Anthropic : les modèles récents réfléchissent avant de répondre et la réflexion compte dans la limite (16 ne suffit pas).
+          const testMax = d.protocol === 'anthropic' ? CLAUDE_TEST_MAX_TOKENS : 16;
+          const chat = buildChatRequest(d.protocol, settings, secret, { system: 'Test de connexion.', messages: [{ role: 'user', content: TEST_PROMPT }], maxTokens: testMax });
           const res = await sendHttp(chat, timeoutMs);
           const answer = parseChatResponse(d.protocol, res.status, res.text, r.model);
           measured = true;
@@ -764,6 +767,70 @@ export class ProviderService {
     const saved = this.toTest(this.s.db.get<TestRow>('SELECT * FROM provider_tests WHERE id = ?', testId)!, this.row(id));
     // Réponse de l'appel seulement (rien n'est stocké) : étapes et erreur avec le message du fournisseur, épurés.
     return { ...saved, steps: shownSteps, error: errorShown };
+  }
+
+  /* ------------------------------------------------------------------ Connexion simplifiée à Claude */
+
+  /**
+   * Connexion à Claude en une étape (chantier ASSISTANT-IA-CLAUDE) : la connexion Anthropic de l'espace est reprise (la
+   * plus ancienne non retirée) ou créée désactivée avec les réglages de `core/providers/claude.ts` ; la clé est
+   * enregistrée dans le coffre du poste ; la liste des modèles est lue (aucune donnée de l'espace n'est envoyée) ; le
+   * modèle demandé, sinon le modèle proposé, est retenu ; le test de connexion est lancé et enregistré. Rien n'est
+   * activé : l'accord reste à donner par `enable`.
+   */
+  async connectClaude(p: { key: string; model?: string | undefined; baseUrl?: string | undefined }): Promise<ClaudeConnection> {
+    let cfg = this.list().find((c) => c.providerId === CLAUDE_PROVIDER_ID) ?? null;
+    const claudeOptions = (o: ProviderOptions): ProviderOptions => ({ ...o, maxTokens: Math.max(o.maxTokens ?? 0, CLAUDE_MAX_TOKENS), timeoutSeconds: Math.max(o.timeoutSeconds ?? 0, CLAUDE_TIMEOUT_SECONDS) });
+    if (!cfg) {
+      cfg = this.create({ providerId: CLAUDE_PROVIDER_ID, label: CLAUDE_CONNECTION_LABEL, ...(p.baseUrl ? { baseUrl: p.baseUrl } : {}), options: claudeOptions({}) });
+    } else {
+      const wanted = claudeOptions(cfg.options);
+      const urlChanged = p.baseUrl !== undefined && checkEndpoint(p.baseUrl).url !== cfg.baseUrl;
+      if (urlChanged || JSON.stringify(wanted) !== JSON.stringify(cfg.options)) cfg = this.update({ id: cfg.id, rev: cfg.rev, ...(urlChanged ? { baseUrl: p.baseUrl } : {}), options: wanted });
+    }
+    cfg = this.setKey({ id: cfg.id, key: p.key });
+    const models = await this.#listModelIds(cfg.id);
+    cfg = this.get(cfg.id);
+    // Modèle demandé, sinon celui déjà choisi s'il est toujours offert (changer de clé ne change pas de modèle), sinon le
+    // plus récent.
+    const model = p.model ?? (cfg.model && models.includes(cfg.model) ? cfg.model : preferredClaudeModel(models));
+    if (!model) throw new PosError('VALIDATION', 'Anthropic n’a rendu aucun modèle pour cette clé : vérifiez la clé dans la console Anthropic.');
+    if (model !== cfg.model) cfg = this.update({ id: cfg.id, rev: cfg.rev, model });
+    const test = await this.test(cfg.id);
+    return { config: this.get(cfg.id), test, models };
+  }
+
+  /**
+   * Liste des modèles lue auprès du fournisseur (sans test enregistré, sans aucune donnée de l'espace) ; fusionnée dans
+   * les modèles connus de la connexion. Une erreur rend le seul texte fixe (`kept`), épuré de la clé.
+   */
+  async #listModelIds(id: string): Promise<string[]> {
+    const r = this.row(id);
+    const d = this.descriptor(r);
+    const o = this.options(r);
+    if (!d.protocol || !r.base_url) throw new PosError('VALIDATION', 'Cette connexion ne lit pas de liste de modèles.');
+    const endpoint = checkEndpoint(r.base_url, o.allowInsecure ?? false);
+    if (!endpoint.ok) throw new PosError('VALIDATION', endpoint.problems.join(' '));
+    const req = buildModelsRequest(d.protocol, { baseUrl: endpoint.url! }, this.#secretFor(r, d));
+    if (!req) return [];
+    let listed: ModelInfo[];
+    try {
+      const res = await sendHttp(req, Math.min(o.timeoutSeconds ?? DEFAULT_TIMEOUT_SECONDS, TEST_TIMEOUT_SECONDS) * 1000);
+      listed = parseModelsResponse(d.protocol, res.status, res.text);
+    } catch (e) {
+      if (isVaultLockedError(e)) throw e;
+      const kept = e instanceof AssistantError ? e.kept : errorMessages(e).join(' ');
+      throw new PosError('VALIDATION', this.#scrub(id, kept));
+    }
+    this.s.tx(() => {
+      const now = this.row(id);
+      const opts = this.options(now);
+      const merged = mergeModels(opts.models ?? [], listed, null);
+      if (JSON.stringify(merged) !== JSON.stringify(opts.models ?? [])) {
+        this.s.db.run('UPDATE provider_configs SET options = ?, rev = rev + 1, updated_at = ?, updated_by = ? WHERE id = ?', JSON.stringify({ ...opts, models: merged }), this.s.now(), this.s.actor.name, id);
+      }
+    });
+    return listed.map((m) => m.id);
   }
 
   /* ---------------------------------------------------------------------------------- Activation */

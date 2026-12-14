@@ -10,6 +10,8 @@ const tabs = Object.fromEntries(['phase', 'nextMilestone', 'progress', 'overdue'
 const row = (over: Partial<PortfolioProjectRow>): PortfolioProjectRow => ({
   projectId: 'p1',
   code: 'P1',
+  program: null,
+  direction: null,
   name: 'Projet',
   status: 'active',
   methodKey: 'm',
