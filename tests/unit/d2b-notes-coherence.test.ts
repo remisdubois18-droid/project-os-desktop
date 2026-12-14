@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { commentParams } from '../../src/core/contracts/api/comments';
 import { cardfileParams } from '../../src/core/contracts/api/cardfiles';
-import { CARD_FILE_MAX_BYTES, CARD_FILE_MAX_PER_ITEM, COMMENT_MAX_PER_ITEM, COMMENT_TEXT_MAX } from '../../src/core/domain/card-notes';
+import { CARD_FILE_MAX_PER_ITEM, COMMENT_MAX_PER_ITEM, COMMENT_TEXT_MAX } from '../../src/core/domain/card-notes';
 import { CHECKLIST_MAX_ENTRIES } from '../../src/core/contracts/api/checklists';
 
 describe('D2B : cohérence des bornes des commentaires', () => {

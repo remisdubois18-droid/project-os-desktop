@@ -18,12 +18,11 @@ import { sensitiveOperationLabel } from '../../../core/contracts/sensitive-opera
 import { PosError } from '../../../core/contracts/errors';
 import type { FieldValues, Item, Proposal, ProposalDecisionMode, ProposalExpected, ProposalKind, ProposalStatus, Provenance } from '../../../core/contracts/entities';
 import { jsonEqual } from '../../../core/domain/canonical';
-import { applyFormulas } from '../../../core/domain/expressions';
 import { applyFieldPatch, initialFieldValues } from '../../../core/domain/fields';
 import { findState, findType, findWorkflow } from '../../../core/domain/method-model';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
-import type { ServiceWriteAction, ServiceWriteInput, ServiceWriteTarget } from '../types';
+import type { ServiceWriteTarget } from '../types';
 import { notFound } from './errors';
 
 interface ProposalRow {

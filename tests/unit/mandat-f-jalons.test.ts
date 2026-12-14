@@ -11,7 +11,7 @@ import type { DependencyEdge } from '../../src/core/contracts/api/portfolio';
 import type { Item, Link, Project } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { createWorkCalendar } from '../../src/core/domain/workdays';
-import { buildEdges, replacementEnd, type EdgeContext } from '../../src/core/portfolio/dependencies';
+import { buildEdges, type EdgeContext } from '../../src/core/portfolio/dependencies';
 import { computeMilestoneWatch, computeReminders, LATE_PREDECESSOR_KINDS, type ReminderProject } from '../../src/core/reminders/compute';
 
 const TODAY = '2026-12-07';

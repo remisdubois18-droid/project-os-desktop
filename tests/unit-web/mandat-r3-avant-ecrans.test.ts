@@ -38,10 +38,9 @@ vi.mock('../../src/renderer/api/hooks', () => ({
 
 const { ToastProvider } = await import('../../src/renderer/components/toast');
 const renderToStaticMarkup = (el: ReactElement) => renderBare(h(ToastProvider, null, el));
-const { BeforeSession, BeforeSessionView, BEFORE_SESSION_TEXTS, TestTone, accessLinkProblem, copiedSentence, playTestTone } = await import('../../src/renderer/features/meetings/BeforeSession');
+const { BeforeSessionView, BEFORE_SESSION_TEXTS, TestTone, accessLinkProblem, copiedSentence, playTestTone } = await import('../../src/renderer/features/meetings/BeforeSession');
 const { MeetingPreparationChecksView } = await import('../../src/renderer/features/recordings/MeetingPreparationChecks');
 const { micTestUnavailableReason } = await import('../../src/renderer/features/recordings/TranscriptionPanel');
-const { meetingPreparationPanels } = await import('../../src/renderer/features/registry');
 const { PrivateNoteField, PRIVATE_NOTES_TEXTS } = await import('../../src/renderer/features/meetings/PrivateNotes');
 const { SessionConsole } = await import('../../src/renderer/features/meetings/SessionConsole');
 const { TranscriptionPanel } = await import('../../src/renderer/features/recordings/TranscriptionPanel');

@@ -8,7 +8,6 @@ import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
-import { API_MODULE_PARAMS } from '../../src/core/contracts/api';
 import type { AskInput } from '../../src/core/contracts/api/providers';
 import { PosError } from '../../src/core/contracts/errors';
 import { hybride_1_0_0 } from '../../src/core/methods/library/hybride-1.0.0';
