@@ -18,7 +18,7 @@
 import { Gantt, type IApi, type ITask } from '@svar-ui/react-gantt';
 import '@svar-ui/react-gantt/style.css';
 import './gantt-recalc.css';
-import { useCallback, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { DEPENDENCY_TYPES, effectiveTiming, type DependencyType } from '../../../../core/domain/link-timing';
 import type { ChangeNotice, Item } from '../../../../core/contracts/entities';
 import type { ViewDef } from '../../../../core/contracts/method';
@@ -44,7 +44,7 @@ import { GanttFold } from './GanttFold';
 import { buildGanttModel, isPhaseRow, planMove, planResizeEnd, planResizeStart, type DatePlan, type GanttRow } from './gantt-model';
 import { ganttRights, isReadonly, NO_RIGHTS, readOnlySentence as readOnlyOf, type GanttRights } from './gantt-rights';
 import { createLink, deleteLink, undoChange, updateLink, writeShift, type Atomic, type GanttCall, type GanttUndo, type Outcome, type ShiftUndo, type Timing, type UndoReport } from './gantt-write';
-import { proposeReschedule, type RescheduleMode, type RescheduleProposal } from './gantt-reschedule';
+import { proposeReschedule, sameProposal, type RescheduleMode, type RescheduleProposal } from './gantt-reschedule';
 import { accessChanged, accountUnreadSentence, dueDaysRefresh, gestureBlocked, mouseSpan, parseLag, shiftText, successorWrites, TYPE_TO_SVAR, typeOfSvar, withLink, type ShiftContext } from './gantt-shift';
 import { ganttTasks } from './gantt-tasks';
 import './gantt.css';
@@ -239,14 +239,25 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
   };
 
   // Recalcul du planning (D-323) : proposé d'abord, écrit en un seul lot sur « Appliquer », un seul « Annuler ».
-  const [recalc, setRecalc] = useState<{ mode: RescheduleMode; proposal: RescheduleProposal } | null>(null);
-  const openRecalc = (mode: RescheduleMode) => setRecalc({ mode, proposal: proposeReschedule({ ...shiftCtx(), summaryIds: model.summaryIds }, mode) });
+  const [recalc, setRecalc] = useState<{ mode: RescheduleMode; proposal: RescheduleProposal; changed?: boolean } | null>(null);
+  const recalcTitle = useRef<HTMLHeadingElement>(null);
+  const recalcOpen = useRef<HTMLButtonElement>(null);
+  const recalcWasOpen = useRef(false);
+  // Accessibilité : le focus va au titre du panneau à l'ouverture, et revient au bouton à la fermeture.
+  useEffect(() => {
+    if (recalc !== null && !recalcWasOpen.current) recalcTitle.current?.focus();
+    if (recalc === null && recalcWasOpen.current) recalcOpen.current?.focus();
+    recalcWasOpen.current = recalc !== null;
+  }, [recalc]);
+  const proposeNow = (mode: RescheduleMode) => proposeReschedule({ ...shiftCtx(), parentIds: model.parentIds }, mode);
+  const openRecalc = (mode: RescheduleMode) => setRecalc({ mode, proposal: proposeNow(mode) });
   const applyRecalc = () => {
     if (!recalc) return;
-    // Proposition relue au moment d'appliquer (une date a pu changer depuis l'ouverture).
-    const p = proposeReschedule({ ...shiftCtx(), summaryIds: model.summaryIds }, recalc.mode);
-    setRecalc(null);
+    // Relue au moment d'appliquer : si elle diffère de ce qui est montré, elle est remontrée et rien n'est écrit.
+    const p = proposeNow(recalc.mode);
+    if (!sameProposal(p, recalc.proposal)) return setRecalc({ mode: recalc.mode, proposal: p, changed: true });
     if (!p.ok) return say(p.why);
+    setRecalc(null);
     if (p.writes.length === 0) return say(M.RESCHEDULE_NOTHING);
     void run(
       async () => {
@@ -479,12 +490,12 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
       {!readonly && calendar !== null && (
         <div className="gantt-recalc" data-testid="gantt-recalc">
           {recalc === null ? (
-            <button type="button" className="btn btn-secondary btn-sm" onClick={() => openRecalc('push')} disabled={busy} data-testid="gantt-recalc-open">
+            <button type="button" ref={recalcOpen} className="btn btn-secondary btn-sm" onClick={() => openRecalc('push')} disabled={busy} data-testid="gantt-recalc-open">
               {M.RESCHEDULE_BUTTON}
             </button>
           ) : (
-            <section role="region" aria-labelledby={`gantt-recalc-title-${view.key}`} className="gantt-recalc-panel" data-testid="gantt-recalc-panel">
-              <h3 className="small" id={`gantt-recalc-title-${view.key}`}>
+            <section aria-labelledby={`gantt-recalc-title-${view.key}`} className="gantt-recalc-panel" data-testid="gantt-recalc-panel">
+              <h3 className="small" id={`gantt-recalc-title-${view.key}`} ref={recalcTitle} tabIndex={-1}>
                 {M.RESCHEDULE_TITLE}
               </h3>
               <p className="muted small">{M.RESCHEDULE_INTRO}</p>
@@ -492,19 +503,24 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
                 <legend className="small">{M.RESCHEDULE_MODE_LEGEND}</legend>
                 {(['push', 'asap'] as const).map((mode) => (
                   <label key={mode} className="small gantt-recalc-mode">
-                    <input type="radio" name={`gantt-recalc-mode-${view.key}`} value={mode} checked={recalc.mode === mode} onChange={() => openRecalc(mode)} data-testid={`gantt-recalc-${mode}`} />{' '}
+                    <input type="radio" name={`gantt-recalc-mode-${view.key}`} value={mode} checked={recalc.mode === mode} disabled={busy} onChange={() => openRecalc(mode)} data-testid={`gantt-recalc-${mode}`} />{' '}
                     {mode === 'push' ? M.RESCHEDULE_MODE_PUSH : M.RESCHEDULE_MODE_ASAP}
                   </label>
                 ))}
               </fieldset>
               <p className="muted small">{M.RESCHEDULE_FIXED_RULE}</p>
+              {recalc.changed && (
+                <p role="alert" data-testid="gantt-recalc-changed">
+                  {M.RESCHEDULE_CHANGED}
+                </p>
+              )}
               {!recalc.proposal.ok ? (
                 <p role="alert" data-testid="gantt-recalc-refused">
                   {recalc.proposal.why}
                 </p>
               ) : (
                 <div data-testid="gantt-recalc-result">
-                  <p data-testid="gantt-recalc-summary">
+                  <p data-testid="gantt-recalc-sentence">
                     {recalc.proposal.lines.length === 0 ? M.RESCHEDULE_NOTHING : M.rescheduleCount(recalc.proposal.lines.length)} {M.rescheduleFinish(recalc.proposal.finishBefore, recalc.proposal.finishAfter)}
                   </p>
                   {recalc.proposal.lines.length > 0 && (
@@ -520,7 +536,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
                       </thead>
                       <tbody>
                         {recalc.proposal.lines.map((l) => (
-                          <tr key={l.ref}>
+                          <tr key={l.id}>
                             <th scope="row">{l.ref}</th>
                             <td>{M.rescheduleSpan(l.before)}</td>
                             <td>{M.rescheduleSpan(l.after)}</td>

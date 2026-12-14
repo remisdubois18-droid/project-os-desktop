@@ -195,7 +195,6 @@ describe('mode « seulement repousser » : la date écrite sert de début au plu
 describe('tâches jamais déplacées', () => {
   for (const [category, reason] of [
     ['done', 'done'],
-    ['cancelled', 'cancelled'],
     ['active', 'started'],
   ] as const) {
     it(`tâche ${category} : dite, pas déplacée, et ses successeurs partent de ses dates réelles`, () => {
@@ -210,13 +209,29 @@ describe('tâches jamais déplacées', () => {
     });
   }
 
+  it('tâche annulée : hors du calcul, elle ne retient plus ses successeurs (liens ignorés)', () => {
+    const plan = reschedule({
+      calendar: week,
+      tasks: [task('A', '2027-01-04', '2027-01-29', { category: 'cancelled' }), task('B', '2027-01-06', '2027-01-07')],
+      links: [fs('A', 'B')],
+    });
+    expect(plan.status === 'ok' && plan.moves).toEqual([]);
+    expect(plan.status === 'ok' && plan.fixed).toEqual([]);
+    expect(plan.status === 'ok' && plan.ignoredLinks).toBe(1);
+  });
+
+  it('dates non modifiables (locked) : jamais déplacée, dite', () => {
+    const plan = reschedule({ calendar: week, tasks: [task('A', '2027-01-04', '2027-01-08'), task('B', '2027-01-06', '2027-01-07', { locked: true })], links: [fs('A', 'B')] });
+    expect(plan.status === 'ok' && plan.fixed).toEqual([{ id: 'B', reason: 'locked', days: 3 }]);
+  });
+
   it('tâche récapitulative : jamais déplacée', () => {
     const plan = reschedule({
       calendar: week,
-      tasks: [task('A', '2027-01-04', '2027-01-08'), task('P', '2027-01-06', '2027-01-07', { summary: true })],
+      tasks: [task('A', '2027-01-04', '2027-01-08'), task('P', '2027-01-06', '2027-01-07', { hasChildren: true })],
       links: [fs('A', 'P')],
     });
-    expect(plan.status === 'ok' && plan.fixed).toEqual([{ id: 'P', reason: 'summary', days: 3 }]);
+    expect(plan.status === 'ok' && plan.fixed).toEqual([{ id: 'P', reason: 'parent', days: 3 }]);
     expect(plan.status === 'ok' && plan.moves).toEqual([]);
   });
 
@@ -235,6 +250,27 @@ describe('liens, boucles et calendriers', () => {
     });
     expect(plan.status === 'ok' && plan.ignoredLinks).toBe(3);
     expect(plan.status === 'ok' && plan.moves.map((m) => `${m.id} ${m.start}`)).toEqual(['B 2027-01-11']);
+  });
+
+  it('un second lien entre les deux mêmes tâches est ignoré et compté', () => {
+    const plan = reschedule({ calendar: week, tasks: [task('A', '2027-01-04', '2027-01-08'), task('B', '2027-01-04', '2027-01-04')], links: [fs('A', 'B', { type: 'ss' }), fs('A', 'B')] });
+    expect(plan.status === 'ok' && plan.ignoredLinks).toBe(1);
+    expect(plan.status === 'ok' && plan.moves).toEqual([]);
+  });
+
+  it('date écrite un jour non travaillé : le début est calé sur un jour de travail et la durée en jours de travail est gardée', () => {
+    // B écrite du samedi 9 au vendredi 15 (5 jours de travail), après A qui finit le mardi 12 : du mercredi 13 au mardi 19 (5 jours).
+    const plan = reschedule({ calendar: week, tasks: [task('A', '2027-01-04', '2027-01-12'), task('B', '2027-01-09', '2027-01-15')], links: [fs('A', 'B')] });
+    expect(plan.status === 'ok' && plan.moves.map((m) => `${m.start} ${m.end}`)).toEqual(['2027-01-13 2027-01-19']);
+  });
+
+  it('calendrier très creux et dates lointaines : réponse rapide et juste (recherche par bonds, jamais un jour à la fois)', () => {
+    // B : personne qui ne travaille que le lundi ; A finit le vendredi 6 février 2060 ; B (1 jour) passe au lundi 9 février 2060.
+    const monday = createWorkCalendar({ weekdays: [1] });
+    const t0 = Date.now();
+    const plan = reschedule({ calendar: week, tasks: [task('A', '2060-02-02', '2060-02-06'), task('B', '2027-01-04', '2027-01-04', { calendar: monday })], links: [fs('A', 'B')] });
+    expect(plan.status === 'ok' && plan.moves.map((m) => `${m.start} ${m.end}`)).toEqual(['2060-02-09 2060-02-09']);
+    expect(Date.now() - t0).toBeLessThan(3000);
   });
 
   it('dépendances en boucle : refus, avec les tâches de la boucle', () => {
