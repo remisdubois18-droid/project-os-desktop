@@ -53,6 +53,11 @@ export interface PackInput {
   history?: readonly { question: string; answer: string }[];
   /** Jeton du délimiteur : réservé aux essais ; hors essai, aléatoire à chaque requête. */
   token?: string;
+  /**
+   * Consignes pour proposer des changements (D-324, `proposalInstructions`) : structure de la méthode seulement, placées
+   * avec les autres consignes, avant les données ; absentes pour un projet qu'on ne peut pas modifier.
+   */
+  proposals?: readonly string[];
 }
 
 export interface ContextPack {
@@ -134,7 +139,7 @@ export function buildContextPack(input: PackInput): ContextPack {
           if (it.state) parts.push(`état : ${clean(it.state)}`);
           if (it.phase) parts.push(`étape : ${clean(it.phase)}`);
           for (const d of it.dates ?? []) parts.push(`${clean(d.role, 80)} : ${clean(d.value, 40)}`);
-          return { ref, itemId: it.id, line: parts.join(' | ') };
+          return { ref, itemId: it.id, typeKey: t.key, line: parts.join(' | ') };
         })
         .sort((a, b) => COLLATOR.compare(a.ref, b.ref));
       return { label, entries, chars: entries.reduce((n, e) => n + e.line.length + 1, 0) };
@@ -142,7 +147,7 @@ export function buildContextPack(input: PackInput): ContextPack {
 
   const past = historyLines(input.history ?? [], clean);
   const pastBlock = past.length ? [`<echanges-${token}>`, ...past, `</echanges-${token}>`] : [];
-  const head = [...instructions, ...(past.length ? [HISTORY_INSTRUCTION] : []), `Projet : ${clean(input.project.name)}${input.project.phase ? ` | étape en cours : ${clean(input.project.phase)}` : ''}`];
+  const head = [...instructions, ...(input.proposals ?? []).map((l) => neutralize(l, token, 4000)), ...(past.length ? [HISTORY_INSTRUCTION] : []), `Projet : ${clean(input.project.name)}${input.project.phase ? ` | étape en cours : ${clean(input.project.phase)}` : ''}`];
   const question = flatten(input.question).split(token).join('').trim();
   const render = (kept: typeof readable, partial: boolean) =>
     [

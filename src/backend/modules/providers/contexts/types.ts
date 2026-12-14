@@ -11,6 +11,7 @@
 import type { AskInput } from '../../../../core/contracts/api/providers';
 import type { AskAssistantKind, DataKind } from '../../../../core/providers';
 import type { DataClassKey } from '../../../../core/providers/data-classes';
+import type { MethodDefinition } from '../../../../core/contracts/method';
 
 /** Lecture faite pour assembler le contexte, notée sans contenu (relue par `ctx.app.checkAccess`). */
 export interface ContextRead {
@@ -23,6 +24,8 @@ export interface ContextEntry {
   ref: string;
   /** Objet du projet ouvrable depuis une source vérifiée ; `null` pour une clé de méthode. */
   itemId: string | null;
+  /** Type de l'objet (changements proposés, D-324) ; absent pour une clé de méthode. */
+  typeKey?: string;
   /** Ligne envoyée (données entre balises, ordre stable). */
   line: string;
 }
@@ -57,6 +60,11 @@ export interface AskContext {
    * permis, `null` si l'envoi reste permis. Appelée avant l'envoi puis après la réponse (réponse alors non conservée).
    */
   sendGuard?: (call: ContextCall) => Promise<string | null>;
+  /**
+   * Changements que l'assistant Projet peut proposer (D-324) : méthode du projet, présente seulement si le projet se
+   * modifie et que les consignes sont parties. Absent : la réponse n'est lue que comme une réponse.
+   */
+  proposable?: { method: MethodDefinition };
 }
 
 /** Appel imbriqué par le dispatcher (contrôles et filtres du compte appelant compris). */
