@@ -223,11 +223,12 @@ describe('charge par ressource', () => {
       ['A-2', 2],
     ]);
     expect(alice).toMatchObject({ capacity: 5, total: 9, overloadedPeriods: 1, unscheduled: 0 });
-    expect(w.resources.map((r) => r.label)).toEqual(['Alice', 'Bob', 'Carole', 'Sans ressource']);
+    // D-328 : seules les personnes chargées dans le projet ont une ligne (Carole, capacité seule, n'en a pas).
+    expect(w.resources.map((r) => r.label)).toEqual(['Alice', 'Bob', 'Sans ressource']);
     expect(w.resources.find((r) => r.resource === 'Bob')).toMatchObject({ capacity: null, total: 6, unscheduled: 5 });
     expect(w.unscheduled.map((u) => u.ref)).toEqual(['A-4']);
     expect(w.alerts).toEqual([
-      { resource: 'Alice', period: '2026-10-05', message: 'Surcharge : Alice — Semaine du 05/10/2026 : 6 j pour une capacité du projet de 5 j (dépassement de 1 j).' },
+      { resource: 'Alice', period: '2026-10-05', message: 'Surcharge : Alice — Semaine du 05/10/2026 : 6 j pour une capacité de 5 j (dépassement de 1 j).' },
     ]);
     expect(w.explanations.join(' ')).toContain('éléments terminés et annulés exclus : l’onglet montre le travail qui reste à faire (1 élément terminé ignoré)');
   });
@@ -241,7 +242,7 @@ describe('charge par ressource', () => {
   it('sans aucune charge : aucune période', () => {
     const w = computeWorkload(def, state, [], { Alice: 5 });
     expect(w.periods).toEqual([]);
-    expect(w.resources.map((r) => r.label)).toEqual(['Alice']);
+    expect(w.resources).toEqual([]);
   });
 });
 

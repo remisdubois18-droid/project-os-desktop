@@ -7,7 +7,7 @@
  * Lecture (`portfolio.priorities`) : projets vus par la règle de la synthèse (`PortfolioService.seenForPlanning`, aucun
  * refus inscrit) ; notes et score seulement pour un projet dont la fiche est lue (`card`), sinon « non lues ».
  * Écritures :
- * - `saveCriterion`, `archiveCriterion` : ressource de l'espace (comme `portfolio.setCapacity`), tracées par
+ * - `saveCriterion`, `archiveCriterion` : ressource de l'espace (comme les critères du portefeuille), tracées par
  *   `record({ projectId: null, … })` avec auteur, heure, avant et après ; un critère n'est jamais supprimé (« mis de
  *   côté », puis « Remettre ») ; aucun critère n'est créé d'office (R-06, Q1) ;
  * - `setScore` : `assertWritable` du projet (projet clos ou archivé : refus dit ; projet que ce poste a prêté ou donné : accord de la personne, sinon refus) ; événement à l'historique du projet **sans

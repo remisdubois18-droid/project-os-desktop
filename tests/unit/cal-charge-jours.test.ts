@@ -197,7 +197,7 @@ describe('computeWorkload : capacité de la période', () => {
 
   it('le message d’alerte reste mot pour mot quand la capacité n’est pas réduite', () => {
     const w = run([itemIn('Claire', '2026-08-12', 7)], cals(), { Claire: 5 });
-    expect(w.alerts).toEqual([{ resource: 'Claire', period: '2026-08-10', message: 'Surcharge : Claire — Semaine du 10/08/2026 : 7 j pour une capacité du projet de 5 j (dépassement de 2 j).' }]);
+    expect(w.alerts).toEqual([{ resource: 'Claire', period: '2026-08-10', message: 'Surcharge : Claire — Semaine du 10/08/2026 : 7 j pour une capacité de 5 j (dépassement de 2 j).' }]);
   });
 
   it('la surcharge se juge sur la capacité de la période : 4 j sur 3 de capacité de période (5 saisis) → surcharge ; 4 j sur 5 → aucune', () => {

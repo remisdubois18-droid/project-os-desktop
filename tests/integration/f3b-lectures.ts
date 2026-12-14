@@ -105,7 +105,6 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'extensions.panels',
   'extensions.policy',
   'finance.budget',
-  'finance.capacities',
   'finance.config',
   'finance.earnedValue',
   'finance.exportBudget',
@@ -153,7 +152,6 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'planning.workdays',
   // Audit du 2026-12-11 (FUN-02, FUN-03, FUN-08) : lectures des demandes, programmes et arbitrages.
   'portfolio.arbitrations',
-  'portfolio.capacities',
   'portfolio.dependencies',
   'portfolio.exportDependenciesVsdx',
   'portfolio.overview',
@@ -205,6 +203,7 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'report.latestByProject',
   'report.list',
   'resources.person',
+  'resources.capacities',
   'resources.project',
   'risks.config',
   'risks.register',

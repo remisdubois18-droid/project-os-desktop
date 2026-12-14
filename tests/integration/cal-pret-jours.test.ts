@@ -13,6 +13,7 @@ import { demenagementMethod } from './f1a-montage';
 import { call, relayKit, spaceFingerprint, type RelayKit } from './f3-montage';
 import { pathIn, setDay, sql, takeAt } from './f3-retour-montage';
 import { publishWithOwner, VIEW } from './t11-exec-montage';
+import { setCapacity } from '../helpers/capacite';
 
 let kit: RelayKit;
 afterEach(() => kit?.env.cleanup());
@@ -318,11 +319,13 @@ describe('CAL-i : charge et règles du projet prêté', () => {
     await call(kit.paul.app, 'workcal.setPerson', { account: null, name: 'Lou', rhythms: [], off: [span('2026-08-17', '2026-08-21')], worked: [] });
     await call(kit.paul.app, 'items.create', { projectId: pid, typeKey: 'action', title: 'Poser les cloisons', fields: { responsable: 'Paul', intervenant: 'Claire', debut: '2026-08-03', echeance: '2026-08-21', charge: 10 } });
     const doomed = await call(kit.paul.app, 'items.create', { projectId: pid, typeKey: 'action', title: 'Démonter les étagères', fields: { responsable: 'Paul', intervenant: 'Lou', debut: '2026-08-10', echeance: '2026-08-28', charge: 6 } });
-    for (const resource of ['Claire', 'Lou']) await call(kit.paul.app, 'finance.setCapacity', { projectId: pid, resource, capacity: 5 });
+    for (const resource of ['Claire', 'Lou']) await setCapacity((m, p) => call(kit.paul.app, m as never, p as never) as Promise<unknown>, resource, 5);
     await call(kit.paul.app, 'items.delete', { id: doomed.id, rev: doomed.rev });
     const gift = await call(kit.paul.app, 'projectfile.give', { projectId: pid, plain: true, to: 'Marie', until: '2026-11-20' });
     setDay(kit, '2026-08-02');
     await takeAt(pathIn(kit, gift), kit.marie);
+    // D-328 : la capacité est sur la fiche de la personne, propre au poste ; Marie saisit la même chez elle.
+    for (const resource of ['Claire', 'Lou']) await setCapacity((m, p) => call(kit.marie.app, m as never, p as never) as Promise<unknown>, resource, 5);
     const withoutOrigin = (v: unknown): string => JSON.stringify(v, (k, x) => (k === 'origin' ? undefined : x));
     const workload = (s: typeof kit.paul) => call(s.app, 'finance.workload', { projectId: pid });
     // 1. Ressource en champ texte : même répartition et même capacité de la période qu'avec les jours de Paul.

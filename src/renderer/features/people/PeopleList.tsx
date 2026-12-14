@@ -1,13 +1,16 @@
 /**
  * « Liste des personnes » (RES-PERS ; UC-18, UC-16, UC-36) : les personnes proposées dans les champs « personne » (personnes
  * inscrites), leurs autres écritures, les fusions proposées et confirmées.
- * Contenu d'une fenêtre ouverte depuis la charge du projet et la charge partagée (`PeopleListDialog`) : pas une rubrique du menu, les
- * modèles de menu n'étant pas attribués au chantier (demande écrite dans la fiche).
+ * Rubrique « Personnes » du menu (D-328), et fenêtre ouverte depuis la charge du projet et la charge partagée (`PeopleListDialog`).
+ * D-328 : la capacité de chaque personne (une seule, commune à tous les projets et au portefeuille) se lit et se modifie ici aussi.
  * Minimisation : un nom et les autres écritures ; rien d'autre. Chaque écriture relit la liste et prévient les
  * champs « personne » et la charge (`notifyPeopleChanged`), le module n'écrivant aucun événement.
  */
 import { useMemo, useState, type FormEvent } from 'react';
 import type { PeopleState, PersonRecord } from '../../../core/contracts/api/people';
+import type { PersonCapacity } from '../../../core/contracts/api/resources';
+import { capacityChanged } from '../../components/person-capacity';
+import { capacityText, PersonCapacityEditor } from '../../components/PersonCapacityEditor';
 import { directoryOf, mergeProposals, PERSON_NAME_MAX, type MergeProposal } from '../../../core/people';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -43,8 +46,11 @@ function PersonRow({
   canRemove,
   busy,
   run,
+  capacities,
 }: {
   p: PersonRecord;
+  /** D-328 : capacités de la personne ; `null` : illisibles. */
+  capacities: readonly PersonCapacity[] | null;
   canEdit: boolean;
   /** RES-PERS2 : droit de retirer lu à part (`people.remove`) — qui tient la liste l'a d'ordinaire (D-256), mais un rôle fait main peut ne pas l'accorder. */
   canRemove: boolean;
@@ -127,6 +133,16 @@ function PersonRow({
           </ul>
         )}
       </td>
+      <td data-people="capacite">
+        {capacities === null ? (
+          <span className="muted">—</span>
+        ) : (
+          <details>
+            <summary>{capacities.length === 0 ? 'Aucune' : capacities.map(capacityText).join(' ; ')}</summary>
+            <PersonCapacityEditor person={p} capacities={capacities} disabled={!canEdit} />
+          </details>
+        )}
+      </td>
       {canEdit && (
         <td>
           <div className="people-actions">
@@ -159,11 +175,26 @@ export function PeopleListDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
+/** D-328 : rubrique « Liste des personnes » du menu. */
+export function PeoplePage() {
+  return (
+    <div className="page people-section">
+      <header className="page-header">
+        <h1>{PEOPLE_SECTION_LABEL}</h1>
+      </header>
+      <PeopleList />
+    </div>
+  );
+}
+
 export function PeopleList() {
   const toast = useToast();
   // I1 (relance 1) : lue seulement avec le droit (`null` : pas le droit — l'écran le dit, aucun refus inscrit au Journal).
   const list = useQuery(() => callIfAllowed('people.list', undefined), [], (n) => n.some((x) => x.entityKind === 'workspace'));
   usePeopleChanged(list.reload);
+  // D-328 : la capacité unique de chaque personne.
+  const caps = useQuery(() => callIfAllowed('resources.capacities', undefined), [], capacityChanged);
+  usePeopleChanged(caps.reload);
   const canMerge = useCanMerge();
   const canEdit = canMerge === true;
   // RES-PERS2 : droits lus à part, capacité par capacité — retirer, lever un refus mémorisé.
@@ -236,12 +267,21 @@ export function PeopleList() {
                     <tr>
                       <th scope="col">Personne</th>
                       <th scope="col">Autres écritures (fusions confirmées)</th>
+                      <th scope="col">Capacité (tous les projets)</th>
                       {canEdit && <th scope="col">Gestes</th>}
                     </tr>
                   </thead>
                   <tbody>
                     {people.map((p) => (
-                      <PersonRow key={p.id} p={p} canEdit={canEdit} canRemove={canRemove} busy={busy} run={run} />
+                      <PersonRow
+                        key={p.id}
+                        p={p}
+                        canEdit={canEdit}
+                        canRemove={canRemove}
+                        busy={busy}
+                        run={run}
+                        capacities={caps.data ? caps.data.filter((c) => c.personId === p.id) : null}
+                      />
                     ))}
                   </tbody>
                 </table>
