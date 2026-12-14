@@ -36,7 +36,7 @@ const soon = line({ group: 'soon', itemId: 'c2', ref: 'C-2', title: 'Réserver l
 const render = (r: Reminders, extra: Record<string, unknown> = {}, settingsAvailable = true) =>
   renderToStaticMarkup(
     createElement(ReminderPanel, {
-      reminders: r, today: '2026-10-30', settings: { available: settingsAvailable, enabled: true, frequency: 'launch' as const },
+      reminders: r, today: '2026-10-30', settings: { available: settingsAvailable, enabled: true, frequency: 'launch' as const, hour: 9, background: false },
       skipped: { projects: 0, failed: 0, phases: 0 }, onOpen: () => undefined, onSettings: () => undefined, settingsError: null, ...extra,
     }),
   );
@@ -113,7 +113,8 @@ describe('liste « Me prévenir »', () => {
     expect(html).toMatch(/<label[^>]*for="([^"]+)"[^>]*>Me prévenir<\/label>/);
     expect(html).toMatch(/<select[^>]*id="[^"]+"/);
     expect(Object.values(LEAD_LABELS)).toEqual(['le jour même', '1 jour avant', '3 jours avant', '7 jours avant']);
-    expect((html.match(/<option/g) ?? []).length).toBe(4);
+    // Seule la liste « Me prévenir » (celle qui a un `id`) : l'heure du rappel quotidien (EP-14) est une autre liste.
+    expect((html.match(/<select[^>]*id="[^"]+"[^>]*>(.*?)<\/select>/)?.[1]?.match(/<option/g) ?? []).length).toBe(4);
     expect(html).toMatch(/<option value="3" selected="">3 jours avant<\/option>/);
     for (const v of Object.keys(LEAD_LABELS)) expect(shellParams['shell.setBoardReminderSettings'].safeParse({ leadDays: Number(v) }).success).toBe(true);
   });

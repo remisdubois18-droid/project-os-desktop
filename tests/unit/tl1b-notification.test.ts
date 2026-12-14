@@ -227,7 +227,7 @@ describe('BoardDesktopReminders.notify : une fois par jour et par espace', () =>
   it('indépendance : la garde et l’interrupteur de la notification existante n’ont aucun effet sur elle, et inversement', () => {
     const f = fakePort();
     const old = new DesktopReminders({
-      port: f.port, read: () => ({ enabled: false, frequency: 'launch' }), write: () => ({ enabled: false, frequency: 'launch' }), today: () => '2026-10-30',
+      port: f.port, read: () => ({ enabled: false, frequency: 'launch', hour: 9, background: false }), write: () => ({ enabled: false, frequency: 'launch', hour: 9, background: false }), today: () => '2026-10-30',
       workspaceId: () => 'ws-1', lastDay: () => null, setLastDay: () => undefined, focusWindow: () => undefined, title: 'Project OS',
     });
     expect(old.notify({ overdue: 1, soon: 0, milestones: 0, meetings: 0, decisions: 0 })).toEqual({ shown: false, reason: 'disabled' }); // existante coupée
@@ -236,7 +236,7 @@ describe('BoardDesktopReminders.notify : une fois par jour et par espace', () =>
     expect(f.shown.map((n) => n.title)).toEqual(['Project OS · Cartes du tableau']);
     // Garde de l'existante épuisée (au lancement) : la nouvelle n'en dépend pas.
     const on = new DesktopReminders({
-      port: f.port, read: () => ({ enabled: true, frequency: 'launch' }), write: () => ({ enabled: true, frequency: 'launch' }), today: () => '2026-10-30',
+      port: f.port, read: () => ({ enabled: true, frequency: 'launch', hour: 9, background: false }), write: () => ({ enabled: true, frequency: 'launch', hour: 9, background: false }), today: () => '2026-10-30',
       workspaceId: () => 'ws-1', lastDay: () => null, setLastDay: () => undefined, focusWindow: () => undefined, title: 'Project OS',
     });
     expect(on.notify({ overdue: 1, soon: 0, milestones: 0, meetings: 0, decisions: 0 }).shown).toBe(true);

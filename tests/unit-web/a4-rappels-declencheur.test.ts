@@ -25,6 +25,8 @@ function harness(over: Partial<Parameters<Mod['startLaunchReminder']>[0]> = {}) 
   let day = '2026-10-28';
   let frequency: 'launch' | 'daily' = 'launch';
   let frequencyReads = 0;
+  let hour = 10;
+  let reminderHour = 9;
   let tick: (() => void) | null = null;
   let timerStopped = false;
   const io: Parameters<Mod['startLaunchReminder']>[0] = {
@@ -33,12 +35,13 @@ function harness(over: Partial<Parameters<Mod['startLaunchReminder']>[0]> = {}) 
       calls.push(c);
       return { shown: true };
     },
-    frequency: async () => {
+    settings: async () => {
       frequencyReads++;
-      return frequency;
+      return { frequency, hour: reminderHour };
     },
     say: (m) => void said.push(m),
     today: () => day,
+    hour: () => hour,
     every: (fn) => {
       tick = fn;
       return () => void (timerStopped = true);
@@ -51,6 +54,8 @@ function harness(over: Partial<Parameters<Mod['startLaunchReminder']>[0]> = {}) 
     said,
     setDay: (d: string) => void (day = d),
     setFrequency: (f: 'launch' | 'daily') => void (frequency = f),
+    setHour: (h: number) => void (hour = h),
+    setReminderHour: (h: number) => void (reminderHour = h),
     frequencyReads: () => frequencyReads,
     tick: async () => {
       tick?.();
@@ -114,6 +119,55 @@ describe('déclencheur du rappel de bureau', () => {
     await h.tick();
     expect(h.calls).toHaveLength(2);
     expect(h.frequencyReads()).toBeGreaterThanOrEqual(2);
+  });
+
+  it('« chaque jour » (EP-14) : rien avant l’heure réglée, un tour à l’heure, puis plus rien du jour ; le lendemain, de nouveau à l’heure', async () => {
+    const h = harness();
+    h.setFrequency('daily');
+    h.setHour(7);
+    mod.startLaunchReminder(h.io);
+    await flush();
+    expect(h.calls).toEqual([]); // lancé à 7 h (ouverture de session) : rien encore
+    h.setHour(8);
+    await h.tick();
+    expect(h.calls).toEqual([]);
+    h.setHour(9);
+    await h.tick();
+    expect(h.calls).toHaveLength(1); // 9 h : le rappel du jour
+    const reads = h.frequencyReads();
+    h.setHour(10);
+    await h.tick();
+    await h.tick();
+    expect(h.calls).toHaveLength(1);
+    expect(h.frequencyReads()).toBe(reads); // jour réglé : plus aucune lecture du réglage
+    h.setDay('2026-10-29');
+    h.setHour(0);
+    await h.tick();
+    expect(h.calls).toHaveLength(1); // minuit : pas encore
+    h.setHour(9);
+    await h.tick();
+    expect(h.calls).toHaveLength(2);
+  });
+
+  it('« chaque jour » lancé après l’heure réglée : le tour part aussitôt ; heure réglée relue tant que le tour n’est pas fait', async () => {
+    const late = harness();
+    late.setFrequency('daily');
+    late.setHour(14);
+    mod.startLaunchReminder(late.io);
+    await flush();
+    expect(late.calls).toHaveLength(1);
+
+    vi.resetModules();
+    mod = await import('../../src/renderer/shell/launch-reminder');
+    const h = harness();
+    h.setFrequency('daily');
+    h.setHour(8);
+    mod.startLaunchReminder(h.io);
+    await flush();
+    expect(h.calls).toEqual([]);
+    h.setReminderHour(8); // réglé à 8 h dans la matinée : la minute suivante suffit
+    await h.tick();
+    expect(h.calls).toHaveLength(1);
   });
 
   it('système sans notification : le message est dit ; réglage coupé ou déjà fait : rien à l’écran', async () => {

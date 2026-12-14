@@ -133,4 +133,9 @@ FunctionEnd
       !insertmacro posKeepShortcutIfForeign $oldStartMenuLink
     !endif
   ${EndIf}
+  ; Démarrage avec la session Windows (EP-14, US-048) : l'application inscrit elle-même la valeur « Project OS » de la clé
+  ; Run du compte (`app.setLoginItemSettings`, nom fixé dans src/main/background.ts) ; la désinstallation la retire, avec son
+  ; état « approuvé » du gestionnaire des tâches. Une mise à jour la retire aussi : l'application la réinscrit à son lancement.
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Project OS"
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run" "Project OS"
 !macroend
