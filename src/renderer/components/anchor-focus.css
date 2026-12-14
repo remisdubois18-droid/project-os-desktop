@@ -1,0 +1,3 @@
+/* Ligne montrée à l'arrivée depuis le registre des décisions (D-332) — feuille nouvelle, jetons de styles.css seulement, aucune
+   couleur en dur (garde UI-SOMBRE) ; classe préfixée « anchor-target ». */
+.anchor-target { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 4px; }

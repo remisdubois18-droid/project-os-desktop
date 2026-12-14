@@ -237,7 +237,7 @@ export function ClosurePanel({ ctx, project }: { ctx: ProjectContext; project: P
       )}
       {project.status === 'archived' && can && !can('projects.unarchive') && <NoRightNote>Vous n’avez pas le droit de sortir le projet des archives.</NoRightNote>}
       <h3>Décisions de clôture</h3>
-      <DecisionHistory decisions={o.decisions} label={() => 'clôture'} follow={follow.summary} />
+      <DecisionHistory decisions={o.decisions} label={() => 'clôture'} follow={follow.summary} anchor={ctx.opening} />
       {follow.dialog}
       {closing && <ClosureDialog project={project} kinds={kinds} why={closureWhy(o, kinds)} onClose={() => setClosing(false)} />}
       {requesting !== null && expected.data?.open === requesting && requestTarget && (
