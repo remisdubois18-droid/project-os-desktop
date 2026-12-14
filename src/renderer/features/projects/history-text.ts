@@ -9,6 +9,7 @@ import { REPLACEMENT_END_LABEL } from '../../../core/portfolio/dependencies';
 import { budgetToolFieldDef, budgetToolFields } from '../../../core/finance/budget-outlook';
 import { ACTION_LABELS as JOURNAL_ACTION_LABELS, KIND_ACTION_LABELS, journalActionText } from './action-labels';
 import { parentChangeText, parentRefsOf } from './wbs/wbs-history';
+import { isPurgedEventData, PURGED_EVENT_LABEL } from '../../../core/trash';
 
 export const ACTION_LABELS: Record<string, string> = {
   created: 'création',
@@ -103,6 +104,8 @@ export function actionLabel(ev: HistoryEvent): string {
 
 /** Résumé en français fourni par un module dans `data.summary`, s'il existe. */
 export function moduleSummary(ev: HistoryEvent): string | null {
+  // Événement d'un objet supprimé définitivement (D-326) : sa ligne reste, son contenu est effacé.
+  if (isPurgedEventData(ev.data)) return PURGED_EVENT_LABEL;
   const summary = (ev.data as { summary?: unknown } | null)?.summary;
   if (!(typeof summary === 'string' && summary.trim())) return null;
   // T12 : la ligne de la règle (lue par qui lit le projet entier) dit « par la règle … » ; la ligne de la carte, « par une règle » (aucun nom : leçon 1).

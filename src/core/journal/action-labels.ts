@@ -11,6 +11,8 @@ export const ACTION_LABELS: Record<string, string> = {
   reordered: 'Changement de place',
   deleted: 'Suppression',
   restored: 'Restauration',
+  // Corbeille commune (D-326) : suppression définitive depuis la corbeille (événement du projet).
+  purged: 'Suppression définitive',
   accepted: 'Proposition acceptée',
   policy_applied: 'Proposition appliquée par une politique',
   rejected: 'Proposition rejetée',
