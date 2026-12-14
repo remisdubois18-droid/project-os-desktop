@@ -75,6 +75,9 @@ test('agenda entrant : configuration, import réel, mises à jour, conflit et re
     await page.getByLabel('Nom de l’espace').fill('Espace agenda');
     await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Agenda'));
     await page.getByLabel('Votre nom').fill('Recette fictive');
+    await page.locator('#ws-password').fill('essai-chiffrement');
+    await page.locator('#ws-password2').fill('essai-chiffrement');
+    await page.locator('#ws-remember').check();
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace agenda');
     const project = await api<{ id: string }>(page, 'projects.create', { name: 'Projet agenda', methodKey: 'builtin.simple' });
@@ -144,6 +147,9 @@ test('tableur d’échange : export, modifications des deux côtés, conflit tra
   await page.getByLabel('Nom de l’espace').fill('Espace connecteurs');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace connecteurs'));
   await page.getByLabel('Votre nom').fill('Camille Test');
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace connecteurs');
   const project = await api<{ id: string }>(page, 'projects.create', { name: 'Refonte intranet', methodKey: 'builtin.simple' });
@@ -322,6 +328,9 @@ test('classeur XLSX : feuille choisie, seules les cellules synchronisées change
   await page.getByLabel('Nom de l’espace').fill('Espace classeur');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace classeur'));
   await page.getByLabel('Votre nom').fill('Camille Test');
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace classeur');
   const project = await api<{ id: string }>(page, 'projects.create', { name: 'Refonte intranet', methodKey: 'builtin.simple' });

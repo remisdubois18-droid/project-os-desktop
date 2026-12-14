@@ -29,6 +29,9 @@ test('plan de communication : ligne créée, rappels, lien vers les communicatio
   const { app, page } = await launch(s);
   await page.getByLabel('Nom de l’espace').fill('Plan');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Plan'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Plan');
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });

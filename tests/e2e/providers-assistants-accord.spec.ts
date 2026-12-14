@@ -38,6 +38,9 @@ test('accord par assistant : cases non cochées, refus sans case, « Projet » s
     await page.getByLabel('Nom de l’espace').fill('Espace accord');
     await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace accord'));
     await page.getByLabel('Votre nom').fill('Camille Test');
+    await page.locator('#ws-password').fill('essai-chiffrement');
+    await page.locator('#ws-password2').fill('essai-chiffrement');
+    await page.locator('#ws-remember').check();
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace accord');
     const project = await api<{ id: string }>(page, 'projects.create', { name: 'Refonte intranet', methodKey: 'builtin.simple' });
@@ -173,6 +176,9 @@ test('« Modifier l’accord » : un ajout redemande l’accord, un retrait est 
     await page.getByLabel('Nom de l’espace').fill('Espace Marc');
     await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace Marc'));
     await page.getByLabel('Votre nom').fill('Marc');
+    await page.locator('#ws-password').fill('essai-chiffrement');
+    await page.locator('#ws-password2').fill('essai-chiffrement');
+    await page.locator('#ws-remember').check();
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace Marc');
     const project = await api<{ id: string }>(page, 'projects.create', { name: 'Refonte intranet', methodKey: 'builtin.simple' });

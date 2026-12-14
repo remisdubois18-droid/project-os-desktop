@@ -74,6 +74,9 @@ test('rejouer le diagnostic des pièces : partage injoignable, rétabli incomple
       await page.getByLabel('Nom de l’espace').fill('Interventions réseau');
       await page.getByLabel('Dossier de l’espace').fill(join(a.workspaces, 'Interventions réseau'));
       await page.getByLabel('Votre nom').fill('Claire');
+      await page.locator('#ws-password').fill('essai-chiffrement');
+      await page.locator('#ws-password2').fill('essai-chiffrement');
+      await page.locator('#ws-remember').check();
       await page.getByRole('button', { name: 'Créer l’espace' }).click();
       await expect(page.locator('.sidebar-ws-name')).toHaveText('Interventions réseau');
       await api(page, 'documents.setFolder', { folderPath: share });

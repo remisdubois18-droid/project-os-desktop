@@ -63,6 +63,9 @@ async function firstProject(page: Page, s: Sandbox): Promise<void> {
   await page.getByLabel('Nom de l’espace').fill('Espace seul');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace seul'));
   await page.getByLabel('Votre nom').fill('Camille Test');
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace seul');
   // « Nouveau projet » par l'assistant réel : la méthode simple est présélectionnée, on continue sans la changer.
@@ -233,6 +236,9 @@ test('méthode vierge : onglet et ajout de fichier, mais pas de carte « modèle
   await page.getByLabel('Nom de l’espace').fill('Espace vierge');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace vierge'));
   await page.getByLabel('Votre nom').fill('Camille Test');
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Méthode vierge/ }).check();
@@ -362,6 +368,9 @@ test('projet resté en 1.3.0 : pas d’onglet « Documents » ; la migration de 
   page.on('dialog', (d) => void d.accept());
   await page.getByLabel('Nom de l’espace').fill('Ancien projet');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Ancien projet'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Méthode simple/ }).check();

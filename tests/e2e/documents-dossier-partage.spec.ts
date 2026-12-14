@@ -46,6 +46,9 @@ test('dossier des documents : réglage, document dans le partage, partage coupé
   try {
     await page.getByLabel('Nom de l’espace').fill('Espace partage');
     await page.getByLabel('Dossier de l’espace').fill(wsDir);
+    await page.locator('#ws-password').fill('essai-chiffrement');
+    await page.locator('#ws-password2').fill('essai-chiffrement');
+    await page.locator('#ws-remember').check();
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace partage');
     await page.evaluate(async (definition) => {

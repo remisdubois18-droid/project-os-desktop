@@ -36,6 +36,9 @@ test('vue Liste : « Exporter… » en .csv puis .xlsx, avec la recherche et le 
   await page.getByLabel('Nom de l’espace').fill('Espace export');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace export'));
   await page.getByLabel('Votre nom').fill('Camille Test');
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   const definition = noteMethod();
   // Vue avec la description (texte long) : troncature à 32 767 caractères affichée (R1-L-8).

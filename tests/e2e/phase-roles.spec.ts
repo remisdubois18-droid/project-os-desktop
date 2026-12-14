@@ -14,6 +14,9 @@ test('rôles de projet : déclarés au Studio, cités par une phase, attribués 
   const { app, page } = await launch(s);
   await page.getByLabel('Nom de l’espace').fill('Rôles');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Rôles'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Rôles');
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
@@ -86,6 +89,9 @@ test('décideur d’un point de validation et de la clôture désigné au Studio
   page.on('pageerror', (e) => erreurs.push(e.message));
   await page.getByLabel('Nom de l’espace').fill('Décideurs');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Décideurs'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Décideurs');
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });

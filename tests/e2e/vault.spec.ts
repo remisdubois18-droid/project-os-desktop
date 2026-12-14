@@ -68,6 +68,9 @@ test('poste sans trousseau : aucun coffre, aucun mode « sans coffre » → coff
     // Espace ouvert : la section « Coffre des secrets » montre le même panneau.
     await page.getByLabel('Nom de l’espace').fill('Coffre');
     await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Coffre'));
+    await page.locator('#ws-password').fill('essai-chiffrement');
+    await page.locator('#ws-password2').fill('essai-chiffrement');
+    await page.locator('#ws-remember').check();
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
     await nav(page, 'Coffre des secrets');
     await expect(page.getByText('Coffre applicatif — déverrouillé')).toBeVisible();
@@ -147,6 +150,9 @@ test('empaqueté : trousseau du système (DPAPI) en service → coffre applicati
     // Espace ouvert : la section « Coffre des secrets » montre le même panneau.
     await page.getByLabel('Nom de l’espace').fill('Coffre');
     await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Coffre'));
+    await page.locator('#ws-password').fill('essai-chiffrement');
+    await page.locator('#ws-password2').fill('essai-chiffrement');
+    await page.locator('#ws-remember').check();
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
     await nav(page, 'Coffre des secrets');
     await expect(page.getByText('Coffre applicatif — déverrouillé')).toBeVisible();

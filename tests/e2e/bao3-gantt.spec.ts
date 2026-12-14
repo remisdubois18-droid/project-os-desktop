@@ -41,6 +41,9 @@ test('Gantt : bascule, chemin critique, clavier, souris, liens, Annuler, thème 
   await page.getByLabel('Nom de l’espace').fill('Gantt');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Gantt'));
   await page.getByLabel('Votre nom').fill('Camille');
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Tableau libre/ }).check();
@@ -245,6 +248,9 @@ test('Gantt : marges et gestes aux jours de la personne en charge (vendredi chô
   await page.getByLabel('Nom de l’espace').fill('Gantt');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Gantt'));
   await page.getByLabel('Votre nom').fill('Camille');
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Tableau libre/ }).check();
