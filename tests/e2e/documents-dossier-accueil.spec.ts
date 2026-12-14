@@ -70,6 +70,10 @@ test('accueil : l’espace dont les documents sont dans un dossier partagé non 
   try {
     await page.getByLabel('Chemin d’un espace existant').fill(wsDir);
     await page.getByRole('button', { name: 'Ouvrir', exact: true }).click();
+    // Espace chiffré venu d'un autre poste (D-315) : mot de passe de l'espace d'abord, puis l'invite du dossier.
+    const keyPrompt = page.locator('[data-workspace-key-prompt]');
+    await keyPrompt.getByLabel('Mot de passe de l’espace').fill('essai-chiffrement');
+    await keyPrompt.getByRole('button', { name: 'Ouvrir l’espace' }).click();
 
     // 1. Plus d'impasse : l'invite remplace le message d'erreur, qui reste lisible à part.
     const prompt = page.getByRole('region', { name: 'Les documents de cet espace sont-ils dans un dossier partagé de l’entreprise ?' });

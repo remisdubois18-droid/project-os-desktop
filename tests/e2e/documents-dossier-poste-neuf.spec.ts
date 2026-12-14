@@ -75,6 +75,9 @@ test('poste neuf : la restauration demande le dossier des documents, refuse un d
     const dialog = page.getByRole('dialog');
     await dialog.getByLabel('Fichier de sauvegarde').fill(archive);
     await dialog.getByRole('button', { name: 'Vérifier la sauvegarde' }).click();
+    // Sauvegarde sans clé jointe d'un espace chiffré (D-315) : le mot de passe de l'espace est demandé.
+    await dialog.getByLabel('Mot de passe de l’espace sauvegardé').fill('essai-chiffrement');
+    await dialog.getByRole('button', { name: 'Vérifier la sauvegarde' }).click();
     await expect(dialog.getByText('Sauvegarde valide.')).toBeVisible();
     await dialog.getByRole('radio', { name: 'À l’identique' }).check();
 

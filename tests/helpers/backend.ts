@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import { BackendApp, type BackendAppOptions } from '../../src/backend/app/backend-app';
 import { removeTreeSync } from '../../src/backend/util/files';
 import { SqliteDb } from '../../src/backend/db/sqlite';
-import { STATION_KEYS_FILE, StationKeyStore, readKeyFile, type WorkspaceKeyFile } from '../../src/backend/workspace/keys';
+import { STATION_KEYS_FILE, StationKeyStore, openKeyFile, readKeyFile, type WorkspaceKeyFile } from '../../src/backend/workspace/keys';
 
 export interface TestEnv {
   root: string;
@@ -126,4 +126,12 @@ export function keptDbKey(roots: readonly string[]): (file: WorkspaceKeyFile, ar
 export function openWorkspaceDbFile(dbPath: string, root: string, options: { readOnly?: boolean } = {}): SqliteDb {
   const file = readKeyFile(dirname(dbPath));
   return new SqliteDb(dbPath, { ...options, ...(file ? { key: keptDbKey([root])(file, undefined) } : {}) });
+}
+
+/** Base d'un espace ouverte directement avec le mot de passe de l'espace (D-315), sans passer par un poste. */
+export function openWorkspaceDbWithPassword(directory: string, password: string, options: { readOnly?: boolean } = {}): SqliteDb {
+  const file = readKeyFile(directory);
+  const key = file ? openKeyFile(file, password) : null;
+  if (!key) throw new Error(`mot de passe de l’espace ${directory} refusé`);
+  return new SqliteDb(join(directory, 'workspace.sqlite'), { ...options, key });
 }

@@ -15,8 +15,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import { ensureTestVault, launch, sandbox } from './app';
+import { openWorkspaceDbWithPassword } from '../helpers/backend';
 import { controlerEcran } from './helpers/w3-4-controles';
 import { ongletProjet } from './helpers/onglets-projet';
 
@@ -62,7 +62,8 @@ test('« Mise à jour de l’espace » : le focus entre dans la fenêtre, puis r
   await ensureTestVault(page);
   await app.close();
   // Espace « d’une version antérieure » : même décor que opening-progress.spec.ts (migration livrée retirée, nombreux petits fichiers).
-  const db = new DatabaseSync(join(dir, 'workspace.sqlite'));
+  // Base chiffrée (D-315) : ouverte avec le mot de passe de l'espace.
+  const db = openWorkspaceDbWithPassword(dir, 'essai-chiffrement');
   db.exec(`DROP TABLE portfolio_capacities; DELETE FROM _migrations WHERE id = 'portfolio.0001_capacities';`);
   db.close();
   const pieces = join(dir, 'files', 'pieces');
