@@ -28,6 +28,8 @@ describe('export anonymisé d’un espace qui tient la copie des jours portés p
     const off = [{ from: '2026-08-10', to: '2026-08-14', part: 'day' as const }];
     // Chez Paul : deux personnes sans compte, avec des jours, nommées dans le projet. « paul » est une autre personne que le poste « Paul ».
     for (const name of ['Claire', 'paul']) await call(kit.paul.app, 'workcal.setPerson', { account: null, name, rhythms: [], off, worked: [] });
+    // D-319 : « paul » ne diffère de la fiche « Paul » que par la casse : la personne l'inscrit d'abord comme une autre personne.
+    await call(kit.paul.app, 'people.add', { name: 'paul' });
     const claire = await call(kit.paul.app, 'items.create', { projectId, typeKey: 'action', title: 'Commander les licences', fields: { responsable: 'Claire' } });
     await call(kit.paul.app, 'items.create', { projectId, typeKey: 'action', title: 'Câbler la salle', fields: { responsable: 'paul' } });
     const gift = await call(kit.paul.app, 'projectfile.give', { projectId, plain: true, to: 'Marie', until: '2026-11-20' });

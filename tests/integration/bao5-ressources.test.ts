@@ -239,7 +239,8 @@ describe('BAO-5 — affectations d’un élément à plusieurs personnes', () =>
       { projectId: alpha.id, name: 'Alpha', unit: 'j', currency: '€', load: 6, cost: { cost: 2700, unratedLoad: 0, rateNote: null }, assignments: [{ itemId: item.id, ref: item.ref, title: 'Serveurs', percent: 60, load: 6 }] },
       { projectId: beta.id, name: 'Beta', unit: 'j', currency: '€', load: 2, cost: { cost: 900, unratedLoad: 0, rateNote: null }, assignments: [] },
     ]);
-    expect(recette.fields.responsable).toBe('M. Durand');
+    // D-319 : une autre écriture confirmée est enregistrée sous le nom de sa personne.
+    expect(recette.fields.responsable).toBe('Marie Durand');
     const other = await a.call('resources.person', { personId: paul });
     expect(other.projects.map((p) => [p.name, p.load, p.cost])).toEqual([['Alpha', 4, { cost: 0, unratedLoad: 4, rateNote: null }]]);
     await expect(a.call('resources.person', { personId: 'inconnue' })).rejects.toMatchObject({ code: 'NOT_FOUND' });

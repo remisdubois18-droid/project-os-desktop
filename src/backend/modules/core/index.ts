@@ -1,12 +1,18 @@
+import { PERSON_NAMES_SERVICE, type PersonNamesPort } from '../../../core/people/fields';
 import type { BackendModule } from '../types';
 import { createCoreHandlers } from './handlers';
 import { coreMigrations } from './migrations';
+import { PersonNames } from './person-names';
 import { readCoreDecisions } from './decision-sources';
 
 export const coreModule: BackendModule = {
   id: 'core',
   migrations: coreMigrations,
   createHandlers: (ctx) => createCoreHandlers(ctx),
+  /** Fiches de personnes uniques (D-319) : le module `people` réécrit et compte les champs « personne » par ce port, sans importer le noyau. */
+  onSessionOpen(session) {
+    session.service<PersonNamesPort>(PERSON_NAMES_SERVICE, (s) => new PersonNames(s));
+  },
   // Registre unique des décisions (D-317) : éléments de trait `decision` et décisions de jalon.
   readDecisions: (session, scope) => readCoreDecisions(session, scope),
   /**

@@ -194,7 +194,8 @@ describe('j3b — lecture seule : documents.get et communications.copy, rien d�
     // Écritures d'avant la tranche (décider, planifier, nommer, clôturer…) inchangées ; la seule méthode ajoutée est une lecture.
     expect(methodsOf(phasesSource)).toEqual(['phases.assignRole', 'phases.decide', 'phases.overview', 'phases.plan']);
     expect(methodsOf(closureSource)).toEqual(['phases.overview', 'projects.archive', 'projects.close', 'projects.closureOverview', 'projects.reopen', 'projects.unarchive']);
-    expect(methodsOf(personSource)).toEqual(['profile.get']);
+    // D-319 : la fiche « moi » de la liste des personnes est lue d'abord (lecture).
+    expect(methodsOf(personSource)).toEqual(['people.list', 'profile.get']);
     for (const w of ['mailsend', 'connectors.', 'history.']) for (const src of [dialogSource, closureSource, phasesSource, personSource]) expect(src, w).not.toContain(w);
   });
 });

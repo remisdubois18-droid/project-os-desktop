@@ -91,12 +91,12 @@ test('simuler un arbitrage : report et reprise du retard (A) contre réaffectati
   await form.getByLabel('Scénario').selectOption('1');
   await form.getByLabel('Élément de Claire').selectOption(baies.id);
   await form.getByLabel('Changement').selectOption('reassign');
-  // L4.9-c : la personne se choisit dans la liste de l'unité ; une faute de frappe est signalée avant tout ajout.
-  await expect(form.locator('#scenario-to-people option[value="Paul"]')).toHaveCount(1);
-  await expect(form.locator('#scenario-to-people option[value="Claire"]')).toHaveCount(0);
-  await form.getByLabel('À la personne').fill('Pual');
-  await expect(form.locator('[data-scenario="personne-hors-liste"]')).toContainText('« Pual » n’est pas une personne de l’unité « j »');
-  await form.getByLabel('À la personne').fill('Paul');
+  // L4.9-c, D-319 : la personne se choisit dans la liste de l'unité, sans saisie libre ni ajout de fiche (simulation).
+  const to = form.getByLabel('À la personne');
+  await expect(to.locator('option[value="Paul"]')).toHaveCount(1);
+  await expect(to.locator('option[value="Claire"]')).toHaveCount(0);
+  await expect(to.locator('option', { hasText: 'Ajouter une personne' })).toHaveCount(0);
+  await to.selectOption('Paul');
   await expect(form.locator('[data-scenario="personne-hors-liste"]')).toHaveCount(0);
   await form.getByRole('button', { name: 'Ajouter au scénario' }).click();
   await expect(dialog.locator('[data-scenario-outcome="B"]')).toContainText('réaffecté de Claire à Paul');
