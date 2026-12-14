@@ -56,8 +56,8 @@ test('Planning : recalcul proposé, appliqué en un lot, « dès que possible »
   await view.getByRole('button', { name: 'Recalculer le planning…' }).click();
   const panel = view.getByTestId('gantt-recalc-panel');
   await expect(panel.getByTestId('gantt-recalc-push')).toBeChecked();
-  await expect(panel.getByTestId('gantt-recalc-summary')).toHaveText('1 tâche à déplacer. Fin du planning inchangée : 28/10/2031.');
-  await expect(panel.getByTestId('gantt-recalc-table').locator('tbody tr')).toHaveText([`${B.ref}15/10/2031 → 16/10/2031${'20/10/2031 → 21/10/2031'}repoussée de 3 jours`]);
+  await expect(panel.getByTestId('gantt-recalc-sentence')).toHaveText('1 tâche à déplacer. Fin du planning inchangée : 28/10/2031.');
+  await expect(panel.getByTestId('gantt-recalc-table').locator('tbody tr')).toHaveText([`${B.ref}15/10/2031 → 16/10/2031${'20/10/2031 → 21/10/2031'}+ 3 jours de travail`]);
   expect(await fields(B)).toMatchObject({ debut: '2031-10-15', echeance: '2031-10-16' });
   await shot(page, 'planning-recalcul-proposition');
   await panel.getByRole('button', { name: 'Appliquer' }).click();
@@ -69,8 +69,8 @@ test('Planning : recalcul proposé, appliqué en un lot, « dès que possible »
   // « Dès que possible » : C est avancée juste après B (22-23) ; la fin du planning passe du 28 au 23.
   await view.getByRole('button', { name: 'Recalculer le planning…' }).click();
   await panel.getByTestId('gantt-recalc-asap').check();
-  await expect(panel.getByTestId('gantt-recalc-summary')).toHaveText('1 tâche à déplacer. Fin du planning : 28/10/2031 → 23/10/2031.');
-  await expect(panel.getByTestId('gantt-recalc-table').locator('tbody tr')).toHaveText([`${C.ref}27/10/2031 → 28/10/2031${'22/10/2031 → 23/10/2031'}avancée de 3 jours`]);
+  await expect(panel.getByTestId('gantt-recalc-sentence')).toHaveText('1 tâche à déplacer. Fin du planning : 28/10/2031 → 23/10/2031.');
+  await expect(panel.getByTestId('gantt-recalc-table').locator('tbody tr')).toHaveText([`${C.ref}27/10/2031 → 28/10/2031${'22/10/2031 → 23/10/2031'}− 3 jours de travail`]);
   await panel.getByRole('button', { name: 'Appliquer' }).click();
   await expect(announce).toHaveText('Planning recalculé : 1 tâche déplacée. Fin du planning : 28/10/2031 → 23/10/2031.');
   await expect.poll(() => fields(C)).toMatchObject({ debut: '2031-10-22', echeance: '2031-10-23' });
@@ -83,7 +83,7 @@ test('Planning : recalcul proposé, appliqué en un lot, « dès que possible »
   await expect(announce).toHaveText('Changement annulé.');
   await expect.poll(() => fields(C)).toMatchObject({ debut: '2031-10-27', echeance: '2031-10-28' });
   await view.getByRole('button', { name: 'Recalculer le planning…' }).click();
-  await expect(panel.getByTestId('gantt-recalc-summary')).toHaveText('Le planning est déjà à jour : aucune tâche à déplacer. Fin du planning inchangée : 28/10/2031.');
+  await expect(panel.getByTestId('gantt-recalc-sentence')).toHaveText('Le planning est déjà à jour : aucune tâche à déplacer. Fin du planning inchangée : 28/10/2031.');
   await expect(panel.getByRole('button', { name: 'Appliquer' })).toHaveCount(0);
   await panel.getByRole('button', { name: 'Fermer' }).click();
   await expect(panel).toHaveCount(0);
