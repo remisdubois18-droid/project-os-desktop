@@ -18,6 +18,8 @@ import { ProgramsPanel } from './programs/ProgramsPanel';
 import { ArbitrationsPanel } from './arbitrations/ArbitrationsPanel';
 import { PortfolioExportButton } from '../../components/print/PortfolioExportButton';
 import { PrintButton, PrintHeading } from '../../components/print/PrintButton';
+import { sectionAnchorOf, useNavigation } from '../../shell/navigation';
+import { isArbitrationAnchor } from '../../../core/decisions';
 
 type PanelKey = 'indicators' | 'dependencies' | 'workload' | 'roadmap' | 'priorities' | 'programs' | 'arbitrations';
 
@@ -46,7 +48,13 @@ function DependenciesPanel({ includeClosed }: { includeClosed: boolean }) {
 }
 
 export function PortfolioPage() {
-  const [panel, setPanel] = useState<PanelKey>('indicators');
+  // D-332 : arrivée depuis le registre des décisions sur un arbitrage → onglet « Arbitrages », placé sur sa fiche.
+  const { route } = useNavigation();
+  const [opening] = useState(() => {
+    const anchor = sectionAnchorOf(route, 'portfolio');
+    return anchor && isArbitrationAnchor(anchor) ? { anchor } : null;
+  });
+  const [panel, setPanel] = useState<PanelKey>(opening ? 'arbitrations' : 'indicators');
   const [includeClosed, setIncludeClosed] = useState(false);
   const today = todayIso();
   const overview = useQuery<PortfolioOverview>(() => call('portfolio.overview', { today, includeClosed }), [today, includeClosed]);
@@ -97,7 +105,7 @@ export function PortfolioPage() {
         {panel === 'roadmap' && <RoadmapPanel today={today} includeClosed={includeClosed} onShowDependencies={() => setPanel('dependencies')} />}
         {panel === 'priorities' && <PrioritiesPanel includeClosed={includeClosed} />}
         {panel === 'programs' && (overview.error ? <ErrorBanner error={overview.error} /> : <ProgramsPanel overview={overview.data} />)}
-        {panel === 'arbitrations' && <ArbitrationsPanel />}
+        {panel === 'arbitrations' && <ArbitrationsPanel anchor={opening} />}
       </Tabs>
     </div>
   );
