@@ -12,7 +12,7 @@
  *   sa barre est **calculée** par `computeWbsRollups` (début le plus tôt, fin la plus tardive des sous-éléments), jamais écrite, et ne se déplace
  *   pas (proposition de la question 2 de BAO-2, ouverte chez le propriétaire). Un élément retenu par le filtre garde ses ancêtres, « hors filtre ».
  *   Le calcul du chemin critique prend la barre calculée d'un parent et les liens posés sur lui valent pour ses sous-éléments (D-329 (2),
- *   `summary-links.ts`) ; le plan de repoussement d'un geste reste sur les dates propres de chaque élément.
+ *   `parent-links.ts`) ; le plan de repoussement d'un geste reste sur les dates propres de chaque élément.
  */
 import type { Item, Link, PhaseState } from '../../../../core/contracts/entities';
 import type { MethodDefinition, StateCategory } from '../../../../core/contracts/method';
@@ -26,7 +26,7 @@ import { assigneeOf } from '../../../../core/reminders/compute';
 import { planningSpan } from '../../../../core/domain/workday-spans';
 import { computeWbsRollups } from '../../../../core/domain/wbs-rollup';
 import { buildWbsTree, type WbsNode } from '../../../../core/domain/wbs-tree';
-import { withSummaryLinks } from '../../../../core/domain/summary-links';
+import { withParentLinks } from '../../../../core/domain/parent-links';
 import { END_BEFORE_START, NO_DATE_ROLE, NO_START_ROLE, NO_START_VALUE } from './gantt-messages';
 
 export interface GanttRow {
@@ -228,9 +228,9 @@ export function buildGanttModel(a: GanttModelInput): GanttModel {
     cpmTasks.push({ id: item.id, start: span?.start ?? null, end: span?.end ?? null, milestone: !parent && isMilestoneType(a.def, item.typeKey), assignee: assigneeOf(a.def, item) });
   }
   const parentIds = new Set([...tree.byId.values()].filter((n) => n.children.length > 0).map((n) => n.item.id));
-  // Liens posés sur un parent : valent pour ses sous-éléments dans le calcul (D-329 (2), `summary-links.ts`).
+  // Liens posés sur un parent : valent pour ses sous-éléments dans le calcul (D-329 (2), `parent-links.ts`).
   const parentOf = new Map<string, string | null>(a.viewItems.map((i) => [i.id, i.parentId && viewIds.has(i.parentId) ? i.parentId : null]));
-  const cpmTreeLinks = parentIds.size > 0 ? withSummaryLinks(parentOf, cpmLinks, new Set(cpmTasks.map((t) => t.id))) : cpmLinks;
+  const cpmTreeLinks = parentIds.size > 0 ? withParentLinks(parentOf, cpmLinks, new Set(cpmTasks.map((t) => t.id))) : cpmLinks;
   return { rows, unplanned, links, external, cpmTasks, cpmLinks, cpmTreeLinks, cancelled, planTasks, parentIds };
 }
 
