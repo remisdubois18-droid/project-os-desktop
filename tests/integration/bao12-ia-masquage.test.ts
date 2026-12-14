@@ -88,9 +88,9 @@ describe('parties prenantes et envoi à une IA en ligne', () => {
     for (const r of chats()) expect(r.body).not.toContain('Vasselin');
   });
 
-  it('personne hors de la liste des personnes, mais choisie dans le champ : masquée aussi', async () => {
+  it('personne ajoutée depuis le champ (D-319 : sa fiche est inscrite à l’enregistrement) : masquée aussi', async () => {
     await app.call('items.create', { projectId, typeKey: 'partie_prenante', title: NOMS.ines, fields: { personne: NOMS.ines, influence: 'moyenne' } });
-    expect((await app.call('people.list')).people.map((p) => p.name)).not.toContain(NOMS.ines);
+    expect((await app.call('people.list')).people.map((p) => p.name)).toContain(NOMS.ines);
     const text = await sentText('Qui est concerné ?');
     expect(text).not.toContain(NOMS.ines);
     expect(text).not.toContain('Rochebrune');

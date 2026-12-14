@@ -22,6 +22,7 @@ import { agile_1_0_0 } from '../../src/core/methods/library/agile-1.0.0';
 import { services_2_2_0 } from '../../src/core/methods/library/services-2.2.0';
 import { launch, sandbox, shot, type Sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { pickPerson } from './helpers/personne';
 
 /** Marqueur d'une section « à rédiger » : il nomme la section (relecture R2). */
 const MARK = (slot: string) => `[Valeur absente : À rédiger — ${slot}]`;
@@ -198,7 +199,7 @@ test('relevé de décisions (Agile 1.0.0, sans « chef de projet ») : créé, �
   // Responsable sans donnée de même nom dans la méthode : à compléter, jamais deviné.
   await expect(editor.getByTestId('native-read')).toContainText('Responsable : (à compléter)');
   await modifier(editor);
-  await editor.getByLabel('Responsable', { exact: true }).fill('Alex Exemple');
+  await pickPerson(editor.getByLabel('Responsable', { exact: true }), 'Alex Exemple');
   const table = editor.locator('[data-native-table]').first();
   const n = Number(await table.getAttribute('data-native-table')) + 1;
   await table.getByLabel(`Décideur — ligne 1 du tableau ${n}`).fill('Comité fictif');

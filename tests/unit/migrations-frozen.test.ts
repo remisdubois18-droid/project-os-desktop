@@ -379,6 +379,8 @@ const INTEGRATED: Record<string, string> = {
   'workcal.0006_drop_leave_requests': '393549a09bf022e216e6ab1b78b840eb7a5e0039b48b2de7a13921c6aa0eec3f',
   // Nettoyage du mode équipe (D-313) : lien personne-compte effacé et son historique retiré (DDL et mise à jour, aucune lecture).
   'people.0004_drop_account_links': 'a6277a094d308526cc9c1b7d788f05069f74dd5db44592a0c5b4517b8a32d64b',
+  // Fiches de personnes uniques (D-319) : la fiche « moi » de ce poste (colonne et index unique partiel, aucune lecture).
+  'people.0005_me': 'b4da8010d0b5fb5cc3b3dddfa0bf9d9e59a592328f6d65a60f3f2241c5add4c5',
 };
 
 /**

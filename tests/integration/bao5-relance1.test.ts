@@ -69,7 +69,7 @@ describe('BAO-5 relance 1 — point 1 : la charge par personne vient du serveur,
     expect((await s.a.call('finance.workload', { projectId: s.alpha.id })).resources.map((x) => [x.resource, x.total])).toEqual([['Marie Durand', 1.34], ['Paul Petit', 0.66]]);
   }, 60_000);
 
-  it('nom hors de la liste, charge sans ressource et personne retirée : rendus à part, jamais sous une personne de la liste', async () => {
+  it('responsable ajouté depuis le champ (D-319 : fiche inscrite), charge sans ressource et personne retirée : rendus à part, jamais sous une autre personne', async () => {
     const s = await solo();
     const paul = await s.person('Paul Petit');
     const jean = await s.person('Jean Martin');
@@ -79,7 +79,8 @@ describe('BAO-5 relance 1 — point 1 : la charge par personne vient du serveur,
     await s.a.call('people.remove', { id: jean });
     const r = await s.a.call('resources.project', { projectId: s.alpha.id });
     // Sans ressource : 4 j de « Câblage » et 3 j de la personne retirée.
-    expect(r.loads).toEqual([{ personId: paul, name: 'Paul Petit', load: 2 }, { personId: null, name: 'Zoé Externe', load: 5 }, { personId: null, name: null, load: 7 }]);
+    const zoe = (await s.a.call('people.list')).people.find((p) => p.name === 'Zoé Externe')!.id;
+    expect(r.loads).toEqual([{ personId: paul, name: 'Paul Petit', load: 2 }, { personId: zoe, name: 'Zoé Externe', load: 5 }, { personId: null, name: null, load: 7 }]);
   }, 60_000);
 });
 

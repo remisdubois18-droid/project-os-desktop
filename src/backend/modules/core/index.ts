@@ -1,11 +1,17 @@
+import { PERSON_NAMES_SERVICE, type PersonNamesPort } from '../../../core/people/fields';
 import type { BackendModule } from '../types';
 import { createCoreHandlers } from './handlers';
 import { coreMigrations } from './migrations';
+import { PersonNames } from './person-names';
 
 export const coreModule: BackendModule = {
   id: 'core',
   migrations: coreMigrations,
   createHandlers: (ctx) => createCoreHandlers(ctx),
+  /** Fiches de personnes uniques (D-319) : le module `people` réécrit et compte les champs « personne » par ce port, sans importer le noyau. */
+  onSessionOpen(session) {
+    session.service<PersonNamesPort>(PERSON_NAMES_SERVICE, (s) => new PersonNames(s));
+  },
   /**
    * Déclarations de réplication du noyau (pré-câblage P3-1, D3-2) : tables du contenu de l'espace, qui convergent par le
    * rejeu des opérations ; l'historique (`events`) est **reproduit** par le rejeu, avec ses propres identifiants, jamais

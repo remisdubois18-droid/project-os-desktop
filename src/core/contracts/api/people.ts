@@ -4,7 +4,7 @@
  *
  * Principes :
  * - une **personne** : un nom, un compte lié facultatif, ses autres écritures (**alias**) ; aucune autre donnée personnelle (minimisation) ;
- * - les éléments ne sont **jamais réécrits** : une fusion pose un alias, les lectures qui regroupent par personne (charge du projet,
+ * - (avant D-319) les éléments n'étaient jamais réécrits ; voir plus bas. Une fusion pose un alias, les lectures qui regroupent par personne (charge du projet,
  *   charge partagée) le lisent (`core/people`, `personResolver`) ; retirer l'alias rend l'écriture à elle-même (une personne
  *   inscrite absorbée par la fusion n'est pas réinscrite) ;
  * - **aucun alias sans confirmation** : seul `people.merge` pose un alias, et il exige `confirmed: true`, posé par l'écran après la
@@ -19,6 +19,17 @@
  *   n'est plus proposée pour ces deux noms écrits ainsi ; `people.unmarkDistinct` lève le refus. **Un refus n'est jamais une fusion, sa
  *   levée non plus** : ni alias, ni personne, ni élément touché. Il n'empêche pas une fusion volontaire faite plus tard (`people.merge`,
  *   toujours confirmée), qui ne l'efface pas. `PeopleState.distinct` rend les refus ;
+ *
+ * Fiches de personnes uniques (audit 2026-12-11, DATA-02, D-319) — ce qui remplace « les éléments ne sont jamais réécrits » :
+ * - un champ « personne » (éléments, informations du projet) porte **le nom exact d'une fiche** de la liste : l'écriture d'un élément
+ *   ou d'un projet inscrit une nouvelle fiche pour un nom inconnu, remplace une autre écriture confirmée par le nom de sa personne, et
+ *   refuse un nom qui ne diffère d'une fiche que par la casse, les accents, la ponctuation ou les espaces (`core/people/fields.ts`) ;
+ * - `people.rename` **réécrit** l'ancien nom dans tous les champs « personne » (un événement « modifié » par élément ou projet) et garde
+ *   l'ancien nom comme autre écriture de la fiche (capacités et jours de travail notés sous lui restent comptés avec elle) ; une
+ *   fusion qui absorbe une fiche inscrite réécrit son nom en celui de la fiche gardée ;
+ * - `people.remove` est **refusé** tant qu'un champ « personne » cite la fiche (le message dit combien d'éléments et de projets) ;
+ * - **« moi »** : une fiche au plus est la personne de ce poste (`PersonRecord.me`, `people.setMe`) ; « Mon travail » lit ses éléments.
+ *   Sans fiche choisie, c'est la fiche qui porte le nom du profil. La marque suit la fiche quand elle est renommée.
  */
 import { z } from 'zod';
 import { PERSON_NAME_MAX } from '../../people';
@@ -38,6 +49,8 @@ export interface PersonRecord {
   /** Ancien lien à un compte de l'équipe (retiré avec le mode équipe, D-313) : toujours `null`. */
   accountId: string | null;
   aliases: PersonAliasRecord[];
+  /** La personne de ce poste (« moi », D-319) : celle dont « Mon travail » lit les éléments. Une fiche au plus. */
+  me: boolean;
 }
 
 /** Refus mémorisé (RES-PERS2) : deux écritures dites « deux personnes différentes », pour lesquelles la fusion n'est plus proposée. */
@@ -59,15 +72,18 @@ const name = z.string().trim().min(1, 'Le nom de la personne est obligatoire.').
 
 export const peopleParams = {
   'people.list': noParams,
-  /** Inscrit une personne. Aucun alias. */
+  /** Inscrit une personne. Aucun alias. Une fiche du même nom exact existe déjà (D-319) : rien ne change. */
   'people.add': z.strictObject({ name }),
   /**
-   * Renomme une personne. **Aucun alias n'est posé** : l'ancien nom redevient un nom libre (pour qu'il reste compté avec la personne,
-   * une fusion confirmée, `people.merge`). Seule exception, qui ne fusionne rien de nouveau : reprendre comme nom une écriture déjà
-   * fusionnée avec la personne échange les deux écritures, en gardant la confirmation d'origine.
+   * Renomme une personne. D-319 : l'ancien nom devient une autre écriture de la fiche (alias signé par qui renomme ; « défaire la fusion »
+   * le libère) et tous les champs « personne » qui le citent prennent le nouveau nom. Reprendre comme nom une écriture déjà fusionnée
+   * avec la personne échange les deux écritures, en gardant la confirmation d'origine.
    */
   'people.rename': z.strictObject({ id: idSchema, name }),
-  /** Retire la personne et ses alias de la liste ; aucun élément, aucune capacité, aucun jour de travail n'est touché. */
+  /**
+   * Retire la personne et ses alias de la liste ; aucun élément, aucune capacité, aucun jour de travail n'est touché. Refusé tant qu'un
+   * champ « personne » d'un élément non supprimé ou d'un projet cite la fiche (D-319).
+   */
   'people.remove': z.strictObject({ id: idSchema }),
   /**
    * Fusion **confirmée** : l'écriture `absorb` (nom saisi hors liste, ou nom d'une personne inscrite sans autre écriture, qui quitte
@@ -89,6 +105,8 @@ export const peopleParams = {
   'people.markDistinct': z.strictObject({ names: z.tuple([name, name]) }),
   /** RES-PERS2 — lève un refus mémorisé (« Proposer à nouveau ») : la proposition peut revenir ; rien n'est fusionné. */
   'people.unmarkDistinct': z.strictObject({ names: z.tuple([name, name]) }),
+  /** D-319 — désigne la fiche « moi » de ce poste (la marque quitte l'ancienne). */
+  'people.setMe': z.strictObject({ id: idSchema }),
 };
 
 export interface PeopleResults {
@@ -100,6 +118,7 @@ export interface PeopleResults {
   'people.unmerge': PeopleState;
   'people.markDistinct': PeopleState;
   'people.unmarkDistinct': PeopleState;
+  'people.setMe': PeopleState;
 }
 
 export type PeopleApi = ModuleApi<typeof peopleParams, PeopleResults>;

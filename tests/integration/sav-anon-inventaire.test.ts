@@ -218,6 +218,8 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
   people: {
     id: ID,
     created_at: DATE,
+    // D-319 : marque « moi » de la fiche de ce poste (0 ou 1).
+    me: ETAT,
   },
   people_aliases: {
     person_id: ID,
