@@ -64,6 +64,10 @@ jobs:
       - name: Préparer Electron, Bubblewrap et le lecteur OneNote
         run: ./scripts/ci/preparer-linux.sh
       - name: Tests unitaires
+        env:
+          # Lecteurs OneNote construits par la préparation : un lecteur absent ou cassé fait échouer les essais (US-025, D-330).
+          PROJECT_OS_REQUIRE_ONE: '1'
+          PROJECT_OS_REQUIRE_ONE_WASM: '1'
         run: xvfb-run -a npx vitest run tests/unit tests/unit-web
 
   complet:
@@ -88,4 +92,8 @@ jobs:
       - name: Préparer Electron, Bubblewrap et le lecteur OneNote
         run: ./scripts/ci/preparer-linux.sh
       - name: Vitest, part ${{ matrix.part }}/4
+        env:
+          # Lecteurs OneNote construits par la préparation : un lecteur absent ou cassé fait échouer les essais (US-025, D-330).
+          PROJECT_OS_REQUIRE_ONE: '1'
+          PROJECT_OS_REQUIRE_ONE_WASM: '1'
         run: xvfb-run -a npx vitest run --shard=${{ matrix.part }}/4

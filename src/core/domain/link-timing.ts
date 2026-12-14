@@ -28,7 +28,9 @@
  * Pv = `sh(c, jour du bout de P, d)` (le bout de P, décalé). La contrainte est « instant du bout de S ≥ instant de Pv » :
  * - soir de Pv → matin du bout de S (`fs`, ou `ss` depuis un jalon) : jour du bout de S ≥ `lendemain(Pv)` ;
  * - même moment (`ss`, `ff`, et tout lien vers un jalon depuis un bout au soir) : jour du bout de S ≥ Pv ;
- * - matin de Pv → soir du bout de S (`sf`, et `ss` ou `sf` vers un jalon) : jour du bout de S ≥ `veille(Pv)`.
+ * - matin de Pv → soir du bout de S (`sf` entre deux tâches) : jour du bout de S ≥ `veille(Pv)` ;
+ * - matin de Pv → jalon (`ss` ou `sf` vers un jalon, D-329 (1)) : jour du jalon ≥ Pv, comme Microsoft Project qui place le jalon au jour du début de
+ *   P (avant D-329 : la veille au soir).
  *
  * Avec d = 0 : `fs` = aucun chevauchement ; `ss` = même jour de début permis ; `ff` = même jour de fin permis ; `sf` = S peut finir la veille du début de P
  * (le soir d'avant est le même instant que le matin du début). **Proposition de la session** pour `sf` (la fiche proposait « fin de S ≥ début de P ») :
@@ -39,14 +41,14 @@
  * Écart = jours de travail de c entre la borne et le bout de S, par `workdayGap` (]de, à], négatif dans l'autre sens) :
  * - soir → matin : `workdayGap(c, Pv, veille(début de S))` — pour `fs`, 0 jour, **exactement** la formule de BAO-3 ;
  * - même moment : `workdayGap(c, Pv, jour du bout de S)` ;
- * - matin → soir : `workdayGap(c, veille(Pv), jour du bout de S)`.
+ * - matin → soir : `workdayGap(c, veille(Pv), jour du bout de S)` ; matin → jalon : `workdayGap(c, Pv, jour du jalon)` (D-329 (1)).
  * Écart négatif : retard sur le lien (`lateLinks`), en jours de travail du calendrier du lien. Marge libre de P = le plus petit écart de ses liens sortants
  * (sans successeur : jusqu'à la fin du projet, comme BAO-3).
  *
  * ## Passage arrière (borne pour P)
  *
  * L = jour au plus tard du bout de S : début au plus tard (bout au matin), fin au plus tard (bout au soir ; jalon : sa fin au plus tard). Borne B sur Pv :
- * soir → matin : `veille(L)` ; même moment : L ; matin → soir : `lendemain(L)`. Puis le jour du bout de P :
+ * soir → matin : `veille(L)` ; même moment et matin → jalon : L ; matin → soir : `lendemain(L)`. Puis le jour du bout de P :
  * - d = 0 : B tel quel (BAO-3 : le dernier jour de travail de P au plus tard B est pris ensuite sur le calendrier de P) ;
  * - d ≠ 0 : `sh(c, dernier jour de travail de c au plus tard B, −d)`.
  * Bout de P à la fin : la fin au plus tard de P ≤ ce jour. Bout de P au début : le début au plus tard de P ≤ ce jour, donc fin au plus tard ≤ le dernier jour
@@ -175,6 +177,13 @@ export const succSide = (type: DependencyType, s: Pick<TimedTask, 'milestone'>):
 
 const dayOf = (t: TimedTask, side: Side): string => (side === 'start' ? t.start : t.end);
 
+/**
+ * Jalon relié au **début** de P (« début → début », « début → fin ») : comme Microsoft Project, le jalon prend le jour du début (décalé) de P, et non la
+ * veille au soir (D-329 (1)). Lu « même moment » : jour du jalon ≥ Pv, écart `workdayGap(c, Pv, jour du jalon)`, borne arrière = jour au plus tard du
+ * jalon. Un jalon reste au soir de sa date pour tous les autres liens.
+ */
+const startToMilestone = (ps: Side, s: Pick<TimedTask, 'milestone'>): boolean => ps === 'start' && s.milestone;
+
 /** Calendrier du lien : celui du successeur, sauf « fin → début, 0 jour » (celui du prédécesseur, BAO-3). */
 export function linkCalendar(t: { type?: DependencyType | null | undefined; lag?: number | null | undefined }, predCal: WorkCalendar, succCal: WorkCalendar): WorkCalendar {
   return isDefaultTiming(t) ? predCal : succCal;
@@ -196,7 +205,7 @@ export function linkGap(c: WorkCalendar, type: DependencyType, lag: number, p: T
   if (pv === null) return null;
   const sDay = dayOf(s, ss);
   if (ps === 'end' && ss === 'start') return gapTo(c, pv, dayBefore(sDay));
-  if (ps === ss) return gapTo(c, pv, sDay);
+  if (ps === ss || startToMilestone(ps, s)) return gapTo(c, pv, sDay);
   const from = dayBefore(pv);
   return from === null ? null : gapTo(c, from, sDay);
 }
@@ -242,7 +251,7 @@ export function predLateBound(
   const ps = predSide(type, p);
   const ss = succSide(type, s);
   const late = ss === 'start' ? sLate.start : sLate.end;
-  const bound = ps === 'end' && ss === 'start' ? dayBefore(late) : ps === ss ? late : dayAfter(late);
+  const bound = ps === 'end' && ss === 'start' ? dayBefore(late) : ps === ss || startToMilestone(ps, s) ? late : dayAfter(late);
   if (bound === null) return { side: ps, day: null };
   if (lag === 0) return { side: ps, day: bound };
   const last = lastWorkdayAtOrBefore(c, bound);

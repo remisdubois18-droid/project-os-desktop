@@ -65,7 +65,7 @@ test('« Mise à jour de l’espace » : le focus entre dans la fenêtre, puis r
   // Espace « d’une version antérieure » : même décor que opening-progress.spec.ts (migration livrée retirée, nombreux petits fichiers).
   // Base chiffrée (D-315) : ouverte avec le mot de passe de l'espace.
   const db = openWorkspaceDbWithPassword(dir, 'essai-chiffrement');
-  db.exec(`DROP TABLE portfolio_capacities; DELETE FROM _migrations WHERE id = 'portfolio.0001_capacities';`);
+  db.exec(`DROP TABLE resources_capacities; DELETE FROM _migrations WHERE id = 'resources.0002_capacities';`);
   db.close();
   const pieces = join(dir, 'files', 'pieces');
   mkdirSync(pieces, { recursive: true });

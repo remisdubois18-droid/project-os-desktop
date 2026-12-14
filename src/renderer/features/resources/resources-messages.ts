@@ -35,9 +35,6 @@ export const REST_RULE =
 export const RATE_RULE =
   'Un taux vaut pour tous les projets. Il n’est appliqué à un projet que s’il est saisi dans l’unité de charge de sa méthode et dans la devise de son budget ; sinon il n’est ni appliqué ni converti. Il n’a pas de date d’effet : le coût prévu prend le taux actuel.';
 
-export const CAPACITY_RULE =
-  'Capacité appliquée dans la charge d’un projet : la capacité du projet, saisie dans son onglet « Charge ». La capacité partagée, saisie dans le portefeuille, ne s’applique qu’à la charge partagée. Cette fiche les montre seulement ; elles se modifient là où elles sont saisies.';
-
 /** « Marie Durand 60 %, Paul Petit 40 % » ; aucune part : « — ». */
 export function partsText(parts: readonly AssignmentPart[]): string {
   return parts.length === 0 ? '—' : parts.map((p) => `${p.name ?? REMOVED_PERSON_LABEL} ${formatAmount(p.percent)} %`).join(', ');

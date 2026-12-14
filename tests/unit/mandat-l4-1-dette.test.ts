@@ -79,7 +79,7 @@ describe('mandat-l4-1 — recette de l’extension C : 1 j disponible sur le pla
     expect(claire.current).toMatchObject({ load: 5, capacity: 4, available: -1 });
     expect(claire.cells.find((c) => c.period === WEEK)).toMatchObject({ load: 5, overload: true, available: -1 });
     expect(claire.byProject.map((p) => [p.projectName, p.total])).toEqual([['Alpha', 5], ['Beta', 2]]);
-    expect(s.alerts.map((a) => a.message)).toEqual(['Surcharge : Claire — Semaine du 07/12/2026 : 5 j sur 2 projets pour une capacité partagée de 4 j (dépassement de 1 j).']);
+    expect(s.alerts.map((a) => a.message)).toEqual(['Surcharge : Claire — Semaine du 07/12/2026 : 5 j sur 2 projets pour une capacité de 4 j (dépassement de 1 j).']);
   });
 
   it('sans le jour du serveur (absent, null, illisible) : ni retard, ni période courante — résultat d’avant', () => {

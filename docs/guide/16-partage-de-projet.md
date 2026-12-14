@@ -171,7 +171,7 @@ L’échéance d’un prêt et son retard se comptent aussi en jours de travail 
 - **Après « Rendre le projet »** la copie reste lisible chez celui qui a rendu, en lecture seule ; chez celui qui a prêté, le retour n’y change rien.
 - **En espace d’équipe**, rien de tout cela : un espace d’équipe ne donne, ne prête, ne reprend ni ne rend aucun projet par le dossier partagé, et la copie n’est jamais envoyée au point de synchronisation ni aux autres postes.
 - **La charge partagée (portefeuille)** compte la charge d’un projet emprunté avec les jours de travail portés par le prêt, comme l’onglet « Charge » du projet ; la capacité
-  partagée et les jours dits sous chaque nom restent ceux de votre espace.
+  de chaque personne et les jours dits sous chaque nom restent ceux de votre espace (la capacité, rangée sur la fiche de la personne, ne voyage pas avec le projet).
 
 ## Reprendre la main
 

@@ -19,7 +19,7 @@ afterEach(() => {
 });
 
 const METHOD = pilotageSimpleMethod();
-const TABLES = ['resources_rates', 'resources_assignments', 'resources_known_people'];
+const TABLES = ['resources_rates', 'resources_assignments', 'resources_known_people', 'resources_capacities'];
 
 async function world() {
   env = testEnv();
@@ -40,11 +40,11 @@ const loads = (w: { resources: { resource: string | null; total: number }[] }) =
 
 /* ============================================================================================ 1. Déclarations */
 describe('BAO-5 — module propre au poste et catalogue', () => {
-  it('trois tables propres au poste, aucune méthode captée, événements du poste', () => {
+  it('quatre tables propres au poste, aucune méthode captée, événements du poste', () => {
     const m = BACKEND_MODULES.find((x) => x.id === 'resources')!;
-    expect(m.replication).toEqual({ stationTables: TABLES, uncapturedMethods: ['resources.*'], stationEventKinds: ['resource_rate', 'resource_assignment'] });
+    expect(m.replication).toEqual({ stationTables: TABLES, uncapturedMethods: ['resources.*'], stationEventKinds: ['resource_rate', 'resource_assignment', 'resource_capacity'] });
     expect(m.tableScopes).toBeUndefined();
-    expect(m.migrations.map((x) => x.id)).toEqual(['resources.0001_init']);
+    expect(m.migrations.map((x) => x.id)).toEqual(['resources.0001_init', 'resources.0002_capacities']);
   });
 
   it('aucune colonne de nom dans les tables : des identifiants, des nombres, une empreinte, des colonnes « *_at » et « *_by »', async () => {
@@ -55,7 +55,7 @@ describe('BAO-5 — module propre au poste et catalogue', () => {
     expect(columns('resources_known_people')).toEqual(['person_id', 'name_key']);
   });
 
-  it('fichier d’un projet : les trois tables sont classées « station » (jamais reprises), aucune table du schéma n’est « non classée »', async () => {
+  it('fichier d’un projet : les quatre tables sont classées « station » (jamais reprises), aucune table du schéma n’est « non classée »', async () => {
     const { a } = await world();
     const schema = readSchema(db(a));
     const { classes, unclassified } = classifyTables(BACKEND_MODULES, schema);
@@ -245,7 +245,7 @@ describe('BAO-5 — affectations d’un élément à plusieurs personnes', () =>
     expect(other.projects.map((p) => [p.name, p.load, p.cost])).toEqual([['Alpha', 4, { cost: 0, unratedLoad: 4, rateNote: null }]]);
     await expect(a.call('resources.person', { personId: 'inconnue' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
     // Ni classement, ni note, ni comparaison : la fiche ne porte aucune autre clé.
-    expect(Object.keys(card).sort()).toEqual(['person', 'projects', 'rate', 'rateAccess']);
+    expect(Object.keys(card).sort()).toEqual(['capacities', 'person', 'projects', 'rate', 'rateAccess']);
   });
 });
 
