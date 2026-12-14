@@ -169,7 +169,7 @@ export class BackendApp {
     this.modules = opts.modules ?? BACKEND_MODULES;
     // Coffre complet gardé dans cette seule fermeture : aucun champ ni aucune API ne l'expose ; chaque module reçoit son
     // propre contexte avec une vue limitée à ses clés `<id>/…` (revue du moment A du 2026-09-28, NOUVEAU-KLMN-10).
-    // CH-87 : le gestionnaire du coffre délègue au coffre actif (OS, applicatif, clair accepté) — les
+    // CH-87 : le gestionnaire du coffre délègue au coffre actif (OS ou applicatif, jamais de clair, D-325) — les
     // vues des modules suivent un changement de coffre en session sans recâblage.
     const store = vault ? vault.store : (secrets ?? new MemorySecretStore());
     this.manager = new WorkspaceManager({
@@ -179,8 +179,8 @@ export class BackendApp {
       // SEC-01 : le crochet `beforeMigrate` reçoit la même vue scopée que le contexte du module
       // (clé des sauvegardes automatiques dans le coffre du poste).
       secretsForModule: (moduleId) => scopedSecrets(store, moduleId),
-      // CH-87 : et l'état du coffre au moment de l'appel (repli en clair seulement sous acceptation
-      // tracée ; coffre verrouillé → erreur dédiée, déverrouillage paresseux).
+      // CH-87 : et l'état du coffre au moment de l'appel (jamais de repli en clair, D-325 ; coffre
+      // verrouillé → erreur dédiée, déverrouillage paresseux).
       ...(vault ? { vaultInfo: () => vault.state() } : {}),
       documentsFolderOf: (workspaceId) => this.settings.get().documentsFolders[workspaceId] ?? null,
       storeDocumentsFolder: (workspaceId, folder) => storeStationFolder(this.settings, workspaceId, folder),

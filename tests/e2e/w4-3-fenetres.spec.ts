@@ -142,8 +142,9 @@ test('bandeau « aucun coffre » : écrit pour une personne non informaticienne,
     await expect(bandeau).toBeVisible();
     await expect(bandeau).toContainText('Aucun coffre n’est prêt sur ce poste.');
     await expect(bandeau).toContainText('Le coffre est l’endroit chiffré où ce logiciel range vos mots de passe et vos accès aux services ; sans lui, il ne peut pas les garder.');
-    // Ce que la personne peut faire : créer un coffre à mot de passe, rouvrir un fichier de coffre existant, ou continuer sans (choix noté).
-    await expect(bandeau).toContainText('Vous pouvez créer un coffre protégé par un mot de passe, rouvrir un coffre déjà créé (fichier dont le nom se termine par « .posvault »), ou continuer sans coffre : vos mots de passe seront alors gardés sans chiffrement, et ce choix est noté dans le journal.');
+    // Ce que la personne peut faire : créer un coffre à mot de passe ou rouvrir un fichier de coffre existant (aucun mode sans coffre, D-325).
+    await expect(bandeau).toContainText('Vous pouvez créer un coffre protégé par un mot de passe, ou rouvrir un coffre déjà créé (fichier dont le nom se termine par « .posvault »).');
+    await expect(bandeau).not.toContainText('sans chiffrement');
     const texte = await bandeau.innerText();
     expect(texte).not.toMatch(/applicatif|chiffré en service|secrets du poste/);
     await expect(bandeau.getByRole('button', { name: 'Coffre des secrets…' })).toBeVisible();

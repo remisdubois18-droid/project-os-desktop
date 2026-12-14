@@ -623,9 +623,9 @@ if (!app.requestSingleInstanceLock()) {
       defaultUserName: safeUserName(),
       // Coffre des secrets du poste (CH-87, SEC-01, décision propriétaire) : le gestionnaire délègue au
       // coffre actif — trousseau du système (`secrets.json`, chiffrement safeStorage réel, jamais le
-      // repli « texte simple » de Linux), coffre applicatif `.posvault` déclaré/créé, ou clair seulement
-      // sous acceptation de risque tracée. Aiguillage de développement (ignoré en empaqueté) :
-      // `PROJECT_OS_NO_KEYRING=1` simule un poste sans trousseau (coffre applicatif, acceptation du risque).
+      // repli « texte simple » de Linux), coffre applicatif `.posvault` déclaré/créé ; jamais de clair
+      // (D-325). Aiguillage de développement (ignoré en empaqueté) :
+      // `PROJECT_OS_NO_KEYRING=1` simule un poste sans trousseau (coffre applicatif seul).
       // `keyringStore` est aussi le magasin historique (`legacyStore`, CH-101) : même simulé absent, un
       // `secrets.json` existant peut être basculé — sur consentement — dans le coffre applicatif.
       vault: new VaultManager({

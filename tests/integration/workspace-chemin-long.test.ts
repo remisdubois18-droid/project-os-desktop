@@ -10,6 +10,7 @@ import { PosError } from '../../src/core/contracts/errors';
 import { DB_FILE, LOCK_FILE } from '../../src/backend/workspace/layout';
 import { SqliteDb, type Db } from '../../src/backend/db/sqlite';
 import { backupBeforeMigrate } from '../../src/backend/modules/backup';
+import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { restoreArchive } from '../../src/backend/modules/backup/archive';
 import { LONG_WORKSPACE_PATH, explainWorkspaceFsFailure } from '../../src/backend/workspace/fs-failure';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -177,19 +178,25 @@ describe('EC-60 : création et ouverture d’un espace refusées par le système
 
   describe('sauvegarde préalable à une mise à jour (MC78-CO-2, MC79-CO-2, MC79-CO-9)', () => {
     const longDir = () => join(env.root, ...Array<string>(12).fill('Dossier très long'), 'Espace');
+    // Base factice : lit l'identifiant de l'espace (clé de sauvegarde gardée au coffre, D-325 : jamais de sauvegarde en
+    // clair), puis échoue à l'instantané.
     const failing = (error: unknown) =>
       ({
+        get: () => ({ x: 1 }),
+        all: () => [{ key: 'id', value: 'espace-essai' }],
         run: () => {
           throw error;
         },
       }) as unknown as Db;
+    /** Coffre du poste disponible : la sauvegarde automatique est chiffrée par une clé d'espace qu'il garde. */
+    const secrets = () => new MemorySecretStore();
     const prefix = 'La sauvegarde automatique préalable à la mise à jour de l’espace (sous-dossier « files/backup/auto ») n’a pas pu être menée : ouverture annulée, l’espace n’a pas été modifié. ';
 
     it('sauvegarde préalable refusée par le système sur un chemin long : expliquée, rien laissé', async () => {
       const dir = longDir();
       mkdirSync(join(dir, 'files'), { recursive: true });
       const cantOpen = Object.assign(new Error('unable to open database file'), { code: 'ERR_SQLITE_ERROR', errcode: 14 });
-      const err = await backupBeforeMigrate({ directory: dir, db: failing(cantOpen), pending: ['demo.0001_table'], appVersion: '0.0.0-test' }).then(
+      const err = await backupBeforeMigrate({ directory: dir, db: failing(cantOpen), pending: ['demo.0001_table'], appVersion: '0.0.0-test', secrets: secrets() }).then(
         () => null,
         (e: unknown) => e as PosError,
       );
@@ -220,7 +227,7 @@ describe('EC-60 : création et ouverture d’un espace refusées par le système
       const dir = longDir();
       mkdirSync(join(dir, 'files'), { recursive: true });
       writeFileSync(join(dir, 'files', 'backup'), 'obstacle');
-      const err = await backupBeforeMigrate({ directory: dir, db: failing(new Error('inutilisé')), pending: ['demo.0001_table'], appVersion: '0.0.0-test' }).then(
+      const err = await backupBeforeMigrate({ directory: dir, db: failing(new Error('inutilisé')), pending: ['demo.0001_table'], appVersion: '0.0.0-test', secrets: secrets() }).then(
         () => null,
         (e: unknown) => e as PosError,
       );
@@ -239,8 +246,9 @@ describe('EC-60 : création et ouverture d’un espace refusées par le système
       const db = new SqliteDb(':memory:');
       // Un espace ouvrable a toujours `workspace_meta` (core.0001_init, appliquée avant l'écriture du manifeste).
       db.exec('CREATE TABLE workspace_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+      db.run("INSERT INTO workspace_meta (key, value) VALUES ('id', 'espace-essai')");
       try {
-        const err = await backupBeforeMigrate({ directory: dir, db, pending: ['demo.0001_table'], appVersion: '0.0.0-test' }).then(
+        const err = await backupBeforeMigrate({ directory: dir, db, pending: ['demo.0001_table'], appVersion: '0.0.0-test', secrets: secrets() }).then(
           () => null,
           (e: unknown) => e as PosError,
         );
@@ -267,7 +275,7 @@ describe('EC-60 : création et ouverture d’un espace refusées par le système
       // Le message du défaut simulé est exigé : un refus plus tôt, d'une autre cause, donnerait aussi INTERNAL
       // (revue MC80-CO-4).
       await expect(
-        backupBeforeMigrate({ directory: dir, db: failing(new TypeError('Cannot read properties of undefined')), pending: ['demo.0001_table'], appVersion: '0.0.0-test' }),
+        backupBeforeMigrate({ directory: dir, db: failing(new TypeError('Cannot read properties of undefined')), pending: ['demo.0001_table'], appVersion: '0.0.0-test', secrets: secrets() }),
       ).rejects.toMatchObject({ code: 'INTERNAL', message: expect.stringContaining('Cannot read properties of undefined') });
       expect(existsSync(join(dir, 'files', 'backup'))).toBe(false);
     });
@@ -279,7 +287,7 @@ describe('EC-60 : création et ouverture d’un espace refusées par le système
       const dir = join(env.root, 'Espace');
       mkdirSync(join(dir, 'files'), { recursive: true });
       const readOnly = Object.assign(new Error('attempt to write a readonly database'), { code: 'ERR_SQLITE_ERROR', errcode: 8 });
-      await expect(backupBeforeMigrate({ directory: dir, db: failing(readOnly), pending: ['demo.0001_table'], appVersion: '0.0.0-test' })).rejects.toMatchObject({
+      await expect(backupBeforeMigrate({ directory: dir, db: failing(readOnly), pending: ['demo.0001_table'], appVersion: '0.0.0-test', secrets: secrets() })).rejects.toMatchObject({
         code: 'INTERNAL',
         message: expect.stringContaining('readonly'),
       });
