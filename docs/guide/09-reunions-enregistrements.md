@@ -434,7 +434,7 @@ texte retenu ; sinon « passage non retrouvé ».
 
 ### Propositions de l’assistant, point par point (facultatif)
 
-Un assistant reste facultatif : sans lui, tout ce qui précède se fait à la main. Avec lui (onglet **Assistants** du projet,
+Un assistant reste facultatif : sans lui, tout ce qui précède se fait à la main. Avec lui (onglet **Assistant IA** du projet,
 **Réunion source** choisie, ou extraction depuis la transcription), le compte rendu envoyé revient sous forme de propositions de
 quatre natures : **action**, **décision**, **réserve** et **question**. Elles apparaissent dans l’onglet **Propositions** de la
 réunion, section **Propositions de l’assistant, point par point**, rangées sous le point de l’ordre du jour d’où elles viennent
@@ -453,7 +453,7 @@ réunion, section **Propositions de l’assistant, point par point**, rangées s
 - **Date remplacée** : la carte montre la date retenue, relevée dans le texte (« à confirmer : date remplacée, date retenue
   « jeudi » »). Si l’assistant a aussi proposé une échéance, un avertissement le dit à l’envoi : vérifiez-la avant d’accepter.
 - **Accepter** crée l’élément ; pour une proposition « à confirmer », un second geste est demandé (**Je confirme : accepter**),
-  ici comme dans l’onglet **Assistants**. Un doublon possible d’un élément ou d’une autre proposition est signalé ; accepter
+  ici comme dans l’onglet **Assistant IA**. Un doublon possible d’un élément ou d’une autre proposition est signalé ; accepter
   demande alors **J’ai vérifié : accepter**. **Corriger puis accepter** ouvre la fiche à corriger. **Écarter** la retire, avec
   un motif facultatif.
 - Tant qu’elle n’est pas acceptée, une proposition « à confirmer » figure au compte rendu dans la section des points à confirmer

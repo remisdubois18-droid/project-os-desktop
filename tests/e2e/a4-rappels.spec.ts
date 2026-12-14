@@ -12,7 +12,7 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { addDays } from '../../src/core/domain/dates';
 import { frenchHolidays } from '../../src/core/domain/public-holidays';
 import { simpleMethod_1_3_0 } from '../../src/core/methods/builtin';
-import { isoToday, launch, sandbox, shot, type Sandbox } from './app';
+import { isoToday, launch, sandbox, shot, type Sandbox, reglerRappels } from './app';
 
 // D228-PORT-7 : l'application installée ignore PROJECT_OS_FAKE_NOTIFICATION (src/main/main.ts, `app.isPackaged`) ; les parcours qui lisent
 // le fichier du double de notification n'y ont rien à lire. Ils ne sont donc joués que sur l'application construite depuis les sources.
@@ -55,6 +55,7 @@ async function sevenDays(page: Page): Promise<void> {
 /** Espace créé par le formulaire de l'accueil, projet « Méthode simple » : une action en retard (−3 jours) et une échéance dans 2 jours (sept jours sur sept posés : 3 jours de travail, aujourd'hui et l'échéance compris). */
 async function prepare(s: Sandbox): Promise<void> {
   const { app, page } = await launch(s);
+  await reglerRappels(page, { frequency: 'launch' }); // ce parcours éprouve le mode « au lancement » (défaut : chaque jour à 9 h, EP-14)
   await page.getByLabel('Nom de l’espace').fill('Rappels');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Rappels'));
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
@@ -144,7 +145,8 @@ test('interrupteur et fréquence réglés à l’écran, écrits par l’applica
   await page.getByTestId('reminders-button').click();
   const settings = page.getByTestId('reminders-settings');
   await expect(settings.getByLabel('Notification de bureau')).toBeChecked();
-  await expect(settings).toContainText('Les rappels ne s’affichent que lorsque l’application est ouverte. Rien n’est envoyé hors de ce poste.');
+  // Arrière-plan actif par défaut (EP-14) : la phrase dit que les rappels arrivent fenêtre fermée.
+  await expect(settings).toContainText('Fermer la fenêtre la range dans la zone de notification : les rappels arrivent même fenêtre fermée. Rien n’est envoyé hors de ce poste.');
   await expect(settings).toContainText('Ce réglage vaut pour ce poste.');
   await shot(page, 'a4-rappels-02-reglages', { hideNotifications: true });
   await settings.getByLabel('Notification de bureau').uncheck();
@@ -164,6 +166,9 @@ test('interrupteur et fréquence réglés à l’écran, écrits par l’applica
   // « Une fois par jour ».
   await page.getByTestId('reminders-settings').getByLabel('Une fois par jour').check();
   await expect.poll(() => settingsOf(s).reminderFrequency).toBe('daily');
+  // Heure du rappel quotidien (EP-14) : minuit, pour que le parcours ne dépende pas de l'heure à laquelle il tourne.
+  await page.getByTestId('reminders-settings').getByLabel('Heure du rappel quotidien').selectOption('0');
+  await expect.poll(() => (settingsOf(s) as { reminderHour?: number }).reminderHour).toBe(0);
   await app.close();
 
   // Même jour : le jour est déjà inscrit (notification du premier lancement) : aucune seconde notification.

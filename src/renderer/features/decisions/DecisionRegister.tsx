@@ -1,0 +1,206 @@
+/**
+ * Registre unique des décisions (audit du 2026-12-11, FUN-07, D-317) : table filtrable commune à l'onglet du projet et à la rubrique
+ * de l'espace. Lignes lues par `decisions.register` (lecture seule) ; filtres calculés par `filterDecisions` (`src/core/decisions`).
+ */
+import { useMemo, useState, type ReactNode } from 'react';
+import { DECISION_OUTCOMES, DECISION_OUTCOME_LABELS, decisionSources, filterDecisions, type DecisionEntry, type DecisionOutcome, type DecisionRegister } from '../../../core/decisions';
+import { formatDateFr } from '../../../core/domain/dates';
+import { plural } from '../../components/text';
+import { Badge, FormField } from '../../components/ui';
+
+const TONES: Readonly<Record<DecisionOutcome, string>> = {
+  pending: 'neutral',
+  taken: 'success',
+  reserves: 'warning',
+  refused: 'danger',
+  exception: 'warning',
+  abandoned: 'neutral',
+};
+
+export interface DecisionRegisterProps {
+  register: DecisionRegister;
+  /** Vue de l'espace : colonne et filtre « Projet ». */
+  workspace: boolean;
+  /** Ouvre la décision là où elle vit (fiche, onglet ou rubrique). */
+  onOpen(entry: DecisionEntry): void;
+  /** Ouvre un projet (colonne « Projet » de la vue de l'espace). */
+  onOpenProject?(projectId: string): void;
+  /** Boutons au-dessus de la table (création d'une décision). */
+  actions?: ReactNode;
+}
+
+export function DecisionRegisterTable({ register, workspace, onOpen, onOpenProject, actions }: DecisionRegisterProps) {
+  const [text, setText] = useState('');
+  const [source, setSource] = useState('');
+  const [outcome, setOutcome] = useState<DecisionOutcome | ''>('');
+  const [projectId, setProjectId] = useState('');
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [inMeeting, setInMeeting] = useState(false);
+  const sources = useMemo(() => decisionSources(register.entries), [register.entries]);
+  const names = useMemo(() => new Map(register.projects.map((p) => [p.id, p.name])), [register.projects]);
+  const shown = useMemo(
+    () =>
+      filterDecisions(register.entries, {
+        text,
+        sources: source ? [source] : [],
+        outcomes: outcome ? [outcome] : [],
+        projectId: projectId || null,
+        from: from || null,
+        to: to || null,
+        inMeeting,
+      }),
+    [register.entries, text, source, outcome, projectId, from, to, inMeeting],
+  );
+  const filtered = shown.length !== register.entries.length;
+  const reset = () => {
+    setText('');
+    setSource('');
+    setOutcome('');
+    setProjectId('');
+    setFrom('');
+    setTo('');
+    setInMeeting(false);
+  };
+
+  return (
+    <div className="decision-register">
+      <div className="decision-register-toolbar" role="search" aria-label="Filtrer les décisions">
+        <FormField label="Rechercher" htmlFor="decisions-text">
+          <input id="decisions-text" type="search" value={text} placeholder="Titre, pourquoi, décideur, réunion…" onChange={(e) => setText(e.target.value)} />
+        </FormField>
+        <FormField label="Origine" htmlFor="decisions-source">
+          <select id="decisions-source" value={source} onChange={(e) => setSource(e.target.value)}>
+            <option value="">Toutes</option>
+            {sources.map((s) => (
+              <option key={s.key} value={s.key}>
+                {s.label}
+              </option>
+            ))}
+          </select>
+        </FormField>
+        <FormField label="Issue" htmlFor="decisions-outcome">
+          <select id="decisions-outcome" value={outcome} onChange={(e) => setOutcome(e.target.value as DecisionOutcome | '')}>
+            <option value="">Toutes</option>
+            {DECISION_OUTCOMES.map((o) => (
+              <option key={o} value={o}>
+                {DECISION_OUTCOME_LABELS[o]}
+              </option>
+            ))}
+          </select>
+        </FormField>
+        {workspace && (
+          <FormField label="Projet" htmlFor="decisions-project">
+            <select id="decisions-project" value={projectId} onChange={(e) => setProjectId(e.target.value)}>
+              <option value="">Tous</option>
+              {register.projects.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </FormField>
+        )}
+        <FormField label="Du" htmlFor="decisions-from">
+          <input id="decisions-from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+        </FormField>
+        <FormField label="Au" htmlFor="decisions-to">
+          <input id="decisions-to" type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+        </FormField>
+        <label className="decision-register-check">
+          <input type="checkbox" checked={inMeeting} onChange={(e) => setInMeeting(e.target.checked)} /> Prises en réunion seulement
+        </label>
+        {actions && <div className="decision-register-actions">{actions}</div>}
+      </div>
+      <p className="muted small" aria-live="polite" data-decisions="compte">
+        {filtered ? `${shown.length} sur ${plural(register.entries.length, 'décision', 'décisions')}` : plural(register.entries.length, 'décision', 'décisions')}
+        {filtered && (
+          <>
+            {' '}
+            <button type="button" className="link-button" onClick={reset}>
+              Retirer les filtres
+            </button>
+          </>
+        )}
+      </p>
+      {register.entries.length === 0 ? (
+        <p className="muted">Aucune décision pour l’instant. Les décisions, les jalons prononcés et les visas de documents apparaîtront ici.</p>
+      ) : shown.length === 0 ? (
+        <p className="muted">Aucune décision ne correspond à ces filtres.</p>
+      ) : (
+        <div className="table-wrap">
+          <table className="table decision-register-table">
+            <thead>
+              <tr>
+                <th scope="col">Date</th>
+                {workspace && <th scope="col">Projet</th>}
+                <th scope="col">Origine</th>
+                <th scope="col">Décision</th>
+                <th scope="col">Issue</th>
+                <th scope="col">Décideur</th>
+                <th scope="col">Pourquoi</th>
+                <th scope="col">Réunion</th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((e) => (
+                <tr key={e.key} data-decision={e.key} data-decision-source={e.source} data-item-ref={e.ref ?? undefined}>
+                  <td>{e.date ? formatDateFr(e.date) : <span className="muted">Non datée</span>}</td>
+                  {workspace && (
+                    <td>
+                      {e.projectIds.length === 0 ? (
+                        <span className="muted">Portefeuille</span>
+                      ) : (
+                        e.projectIds.map((id, i) => (
+                          <span key={id}>
+                            {i > 0 && ', '}
+                            {onOpenProject ? (
+                              <button type="button" className="link-button" onClick={() => onOpenProject(id)}>
+                                {names.get(id) ?? 'Projet'}
+                              </button>
+                            ) : (
+                              (names.get(id) ?? 'Projet')
+                            )}
+                          </span>
+                        ))
+                      )}
+                    </td>
+                  )}
+                  <td>{e.sourceLabel}</td>
+                  <td>
+                    {e.target ? (
+                      <button type="button" className="link-button" aria-label={`${e.ref ? `${e.ref} ` : ''}${e.title} — ouvrir`} onClick={() => onOpen(e)}>
+                        {e.ref && <span className="ref">{e.ref} </span>}
+                        {e.title}
+                      </button>
+                    ) : (
+                      <>
+                        {e.ref && <span className="ref">{e.ref} </span>}
+                        {e.title}
+                      </>
+                    )}
+                  </td>
+                  <td>
+                    <Badge tone={TONES[e.outcome]} title={DECISION_OUTCOME_LABELS[e.outcome]}>
+                      {e.outcomeLabel}
+                    </Badge>
+                  </td>
+                  <td>{e.decidedBy ?? <span className="muted">—</span>}</td>
+                  <td className="decision-register-why">
+                    {e.reason ?? (e.reserves ? null : <span className="muted">—</span>)}
+                    {e.reserves && (
+                      <div className="small">
+                        <strong>Réserves :</strong> {e.reserves}
+                      </div>
+                    )}
+                  </td>
+                  <td>{e.meetings.length === 0 ? <span className="muted">—</span> : e.meetings.map((m) => `${m.ref} ${m.title}`).join(', ')}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}

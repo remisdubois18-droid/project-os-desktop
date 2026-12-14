@@ -3,6 +3,7 @@ import type { BackendModule } from '../types';
 import { createCoreHandlers } from './handlers';
 import { coreMigrations } from './migrations';
 import { PersonNames } from './person-names';
+import { readCoreDecisions } from './decision-sources';
 
 export const coreModule: BackendModule = {
   id: 'core',
@@ -12,6 +13,8 @@ export const coreModule: BackendModule = {
   onSessionOpen(session) {
     session.service<PersonNamesPort>(PERSON_NAMES_SERVICE, (s) => new PersonNames(s));
   },
+  // Registre unique des décisions (D-317) : éléments de trait `decision` et décisions de jalon.
+  readDecisions: (session, scope) => readCoreDecisions(session, scope),
   /**
    * Déclarations de réplication du noyau (pré-câblage P3-1, D3-2) : tables du contenu de l'espace, qui convergent par le
    * rejeu des opérations ; l'historique (`events`) est **reproduit** par le rejeu, avec ses propres identifiants, jamais

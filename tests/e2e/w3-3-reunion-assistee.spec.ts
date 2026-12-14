@@ -277,8 +277,8 @@ test('réunion assistée : préparer, tenir, enregistrer, transcrire, rédiger, 
     await shot(page, 'w3-3-04-transcription');
 
     // La décision D-1 est prise en réunion : la cheffe de projet la passe à « décidée » dans la liste des décisions.
-    await ongletProjet(page, 'Décisions', { exact: true });
-    await page.locator('.view-list tr[data-item-ref="D-1"]').getByRole('button', { name: 'Héberger l’intranet en interne' }).click();
+    await ongletProjet(page, 'Registre des décisions', { exact: true });
+    await page.locator('.decision-register-table tr[data-item-ref="D-1"]').getByRole('button', { name: 'Héberger l’intranet en interne' }).click();
     await expect(dialog(page).getByLabel('Titre')).toBeVisible();
     await expect(dialog(page).locator('.transitions')).toContainText('Le champ « Décideur » doit être renseigné.'); // refus lisible, en français
     await pickPerson(dialog(page).getByLabel('Décideur'), 'Camille Test');
@@ -385,8 +385,8 @@ test('réunion assistée : préparer, tenir, enregistrer, transcrire, rédiger, 
     await expect(page.locator('.timeline-row[data-item-ref="A-2"] .timeline-bar')).toBeVisible();
     await ongletProjet(page, 'Calendrier', { exact: true });
     await expect(page.locator(`td[data-date="${aujourdhui}"] [data-item-ref="A-2"]`)).toContainText('Rédiger le cahier des charges');
-    await ongletProjet(page, 'Décisions', { exact: true });
-    await expect(page.locator('.view-list tr[data-item-ref="D-2"]')).toContainText('Héberger l’intranet chez un prestataire');
+    await ongletProjet(page, 'Registre des décisions', { exact: true });
+    await expect(page.locator('.decision-register-table tr[data-item-ref="D-2"]')).toContainText('Héberger l’intranet chez un prestataire');
     await ecran(page, 'décisions');
     await ongletProjet(page, 'Actions', { exact: true });
     await page.locator('.view-list tr[data-item-ref="A-2"]').getByRole('button', { name: 'Rédiger le cahier des charges' }).click();
