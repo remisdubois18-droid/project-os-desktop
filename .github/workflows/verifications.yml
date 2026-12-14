@@ -1,0 +1,99 @@
+name: Vérifications automatiques
+
+# QA-02 / SEC-06 (audit du 2026-12-11), décision D-325.
+# - Chaque PR vers main et chaque push sur main : contrôles (types, frontières, chevauchements, npm audit, licences)
+#   puis tests unitaires (tests/unit + tests/unit-web). Linux seulement, environ 15 min ; un échec bloque la fusion
+#   dès que la règle de protection de main exige le statut « Vérifications automatiques / contrôles et tests unitaires ».
+# - Suite Vitest complète (unitaires + intégration) en 4 parts : seulement sur demande (onglet Actions, « Run workflow »,
+#   case « complete »). Le dépôt est privé : chaque minute au-delà du quota gratuit de GitHub est facturable, d'où ce choix.
+# - Aucun runner Windows ici : les workflows Windows restent manuels avec accord de coût (cost_authorized).
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      complete:
+        description: Lancer aussi la suite Vitest complète (unitaires + intégration, 4 parts, environ 4 x 25 min)
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  # Une PR mise à jour annule son passage précédent ; sur main, chaque fusion garde son propre passage.
+  group: verifications-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  NODE_VERSION: '24.21.0'
+  RUST_TOOLCHAIN: '1.90.0'
+
+jobs:
+  rapide:
+    name: contrôles et tests unitaires
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Récupérer le dépôt (historique complet, requis par ui-sombre-clair-identique)
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # même révision que les workflows Windows
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # même révision que les workflows Windows
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - name: Dépendances exactes (sans scripts d'installation)
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      # Toutes les dépendances sont en devDependencies (l'application est regroupée par esbuild) : l'audit porte sur tout.
+      - name: Vulnérabilités connues (aucune haute ni critique)
+        run: npm audit --audit-level=high
+      - name: Types
+        run: npm run typecheck
+      - name: Frontières d'architecture
+        run: npm run lint:boundaries
+      - name: Chevauchements entre chantiers (statique)
+        run: npm run lint:overlaps
+      - name: Licences
+        run: npm run licenses
+      - name: Préparer Electron, Bubblewrap et le lecteur OneNote
+        run: ./scripts/ci/preparer-linux.sh
+      - name: Tests unitaires
+        env:
+          # Lecteurs OneNote construits par la préparation : un lecteur absent ou cassé fait échouer les essais (US-025, D-330).
+          PROJECT_OS_REQUIRE_ONE: '1'
+          PROJECT_OS_REQUIRE_ONE_WASM: '1'
+        run: xvfb-run -a npx vitest run tests/unit tests/unit-web
+
+  complet:
+    name: suite Vitest complète (part ${{ matrix.part }}/4)
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.complete }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # même révision que les workflows Windows
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # même révision que les workflows Windows
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Préparer Electron, Bubblewrap et le lecteur OneNote
+        run: ./scripts/ci/preparer-linux.sh
+      - name: Vitest, part ${{ matrix.part }}/4
+        env:
+          # Lecteurs OneNote construits par la préparation : un lecteur absent ou cassé fait échouer les essais (US-025, D-330).
+          PROJECT_OS_REQUIRE_ONE: '1'
+          PROJECT_OS_REQUIRE_ONE_WASM: '1'
+        run: xvfb-run -a npx vitest run --shard=${{ matrix.part }}/4

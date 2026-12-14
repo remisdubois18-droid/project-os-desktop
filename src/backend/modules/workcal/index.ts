@@ -33,7 +33,7 @@ export const workcalModule: BackendModule = {
    * à D-60 (14) et D-114 accordée par le propriétaire pour ces seules dates). `workcal.setTeam` est captée telle quelle, en valeurs absolues,
    * sans identifiant créé (lignes déterministes tirées de la date) ; événement `workcal.team_set` avec ses changements (dates comprises), de genre `workcal_team`.
    * CAL-c : `workcal.setPerson` est captée telle quelle (valeurs absolues, identifiants déterministes) ; l'événement `workcal.person_set`, de
-   * genre `workcal_person`, n'a ni projet ni date. Aucune portée `account` : les tables sont de portée **espace**, comme `portfolio_capacities`
+   * genre `workcal_person`, n'a ni projet ni date. Aucune portée `account` : les tables sont de portée **espace**, comme `resources_capacities`
    * (les dates d'une personne sont sur le disque de tous les postes : exception accordée, D-136 Q2 ; jamais à l'écran d'un compte qui ne lit pas tout).
    * CAL-k : `workcal_team_rhythms` (rythmes datés de l'équipe, migration `workcal.0003_team_rhythms`) est de même portée ; un poste sans cette migration
    * refuse l'opération qui la porte et ne rejoint pas l'équipe tant qu'il n'est pas mis à jour (comme CAL-b).

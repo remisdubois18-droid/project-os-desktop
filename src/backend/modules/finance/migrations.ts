@@ -45,4 +45,11 @@ export const financeMigrations: Migration[] = [
       }
     },
   },
+  {
+    id: 'finance.0003_drop_capacities',
+    description: 'Audit US-012 (D-328) : la capacité par projet est retirée ; la capacité unique de chaque personne est sur sa fiche (module resources)',
+    up(db) {
+      db.exec('DROP TABLE IF EXISTS finance_capacities;');
+    },
+  },
 ];

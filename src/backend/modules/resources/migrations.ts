@@ -42,4 +42,23 @@ export const resourcesMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'resources.0002_capacities',
+    description: 'Capacité unique d’une personne de la liste, par unité de charge et par période (D-328, audit US-012) : lue par les projets et le portefeuille',
+    up(db) {
+      db.exec(`
+        -- D-328 : remplace la capacité par projet (finance_capacities) et la capacité partagée (portfolio_capacities), rangées par nom.
+        -- Rangée par identifiant de personne, jamais par un nom ; aucune clé étrangère (la liste est d'un autre module), comme les taux.
+        CREATE TABLE resources_capacities (
+          person_id TEXT NOT NULL,
+          unit TEXT NOT NULL,
+          period TEXT NOT NULL CHECK (period IN ('week', 'month')),
+          capacity REAL NOT NULL CHECK (capacity >= 0),
+          updated_at TEXT NOT NULL,
+          updated_by TEXT NOT NULL,
+          PRIMARY KEY (person_id, unit, period)
+        );
+      `);
+    },
+  },
 ];
