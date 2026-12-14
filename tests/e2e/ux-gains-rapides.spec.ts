@@ -28,6 +28,9 @@ test('gains rapides U1 : retard visible, décision, réunion tenue, menu, tablea
   const { app, page } = await launch(s);
   await page.getByLabel('Nom de l’espace').fill('Ergonomie');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Ergonomie'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
 
   // R4 : la méthode simple est proposée d'abord ; Objectif et Responsable visibles sans « Paramètres avancés ».

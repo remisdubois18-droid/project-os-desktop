@@ -2,13 +2,13 @@
  * Création et ouverture d'espaces de travail (UC-02). Un espace invalide, verrouillé ou trop
  * récent est refusé sans être modifié.
  */
-import { chmodSync, existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { chmodSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, readSync, rmSync, statSync } from 'node:fs';
 import { isAbsolute, join, resolve } from 'node:path';
 import { PosError } from '../../core/contracts/errors';
 import type { Actor, WorkspaceInfo } from '../../core/contracts/entities';
 import { newId } from '../../core/domain/ids';
 import { migrate, pendingMigrations, type ModuleMigrations } from '../db/migrations';
-import { SqliteDb, type Db } from '../db/sqlite';
+import { encryptPlainDatabase, isPlainDatabaseHeader, SqliteDb, type Db } from '../db/sqlite';
 import type { SecretStore } from '../app/secrets';
 import type { BackendModule, BeforeMigrateStep } from '../modules/types';
 import { ACL_MARKER_FILE, aclJournalAction, aclStatusMessage, hardenDirectory } from '../util/acl';
@@ -27,6 +27,7 @@ import {
 } from './layout';
 import { WorkspaceSession, type Clock } from './session';
 import { checkNewStationFolder, folderHoldsDocument } from './station-folder';
+import { KEY_FILE, keepWorkspaceKey, newWorkspaceKey, readKeyFile, resolveWorkspaceKey, workspacePasswordNeededError, writeKeyFile, type StationKeyStore } from './keys';
 
 /** Étape d'une ouverture qui met l'espace à jour (EC-25). */
 export type OpeningStep = BeforeMigrateStep & { cancellable: boolean };
@@ -40,6 +41,16 @@ export interface OpenOptions {
   signal?: AbortSignal;
   /** Dossier des documents proposé pour ce poste (P4D, accueil) : pris en compte seulement si les documents manquent dans l'espace. */
   documentsFolderPath?: string;
+  /**
+   * Mot de passe de l'espace saisi (D-315) : ouvre la clé de l'espace quand elle n'est pas gardée sur ce poste. Sans lui,
+   * un tel espace est refusé `WORKSPACE_KEY_NEEDED`.
+   */
+  password?: string;
+  /**
+   * Case « Se souvenir sur ce poste » (D-315) : la clé ouverte par `password` est écrite sur ce poste pour les ouvertures
+   * suivantes. Faux ou absent : elle n'est tenue qu'en mémoire jusqu'à la fermeture de l'espace.
+   */
+  rememberOnStation?: boolean;
 }
 
 export const openingCancelledError = () =>
@@ -47,6 +58,8 @@ export const openingCancelledError = () =>
 
 export interface ManagerOptions {
   appVersion: string;
+  /** Clés des espaces gardées sur ce poste (D-315) : chaque espace est chiffré, sa clé y est rangée à la création. */
+  keys: StationKeyStore;
   modules: BackendModule[];
   clock?: Clock;
   /**
@@ -83,6 +96,24 @@ export function workspaceInfo(db: Db, directory: string): WorkspaceInfo {
     modules,
     networkShare: isNetworkDirectory(directory),
   };
+}
+
+/** Vrai si la base `path` existe et est en clair (espace créé avant le chiffrement, ou conversion interrompue). */
+function plainDatabase(path: string): boolean {
+  // Pas un fichier ordinaire lisible (absent, dossier, accès refusé) : l'ouverture par SQLite dira pourquoi, expliqué (EC-60).
+  let fd: number;
+  try {
+    if (!statSync(path).isFile()) return false;
+    fd = openSync(path, 'r');
+  } catch {
+    return false;
+  }
+  try {
+    const head = Buffer.alloc(16);
+    return readSync(fd, head, 0, 16, 0) === 16 && isPlainDatabaseHeader(head);
+  } finally {
+    closeSync(fd);
+  }
 }
 
 /** Même phrase que l'écran d'accueil (`FULL_PATH_NEEDED`) : un dossier relatif se lirait depuis le dossier de travail du processus. */
@@ -142,16 +173,20 @@ export class WorkspaceManager {
     return session;
   }
 
-  create(directoryInput: string, name: string, actor: Actor): WorkspaceSession {
+  /**
+   * Crée un espace chiffré (D-315). `password` : mot de passe de l'espace, qui permet de le rouvrir sur un autre poste
+   * (l'interface l'exige) ; `null` : clé gardée sur ce poste seulement, jusqu'au choix d'un mot de passe.
+   */
+  create(directoryInput: string, name: string, actor: Actor, password: string | null = null, rememberOnStation = false): WorkspaceSession {
     const directory = resolve(requireFullPath(directoryInput));
     try {
-      return this.createIn(directory, name, actor);
+      return this.createIn(directory, name, actor, password, rememberOnStation);
     } catch (e) {
       throw explainWorkspaceFsFailure(e, directory, 'créé');
     }
   }
 
-  private createIn(directory: string, name: string, actor: Actor): WorkspaceSession {
+  private createIn(directory: string, name: string, actor: Actor, password: string | null, rememberOnStation: boolean): WorkspaceSession {
     const paths = workspacePaths(directory);
     // Premier dossier créé par cette tentative (mkdir récursif le rend) : en cas d'échec, toute la chaîne créée ici
     // est retirée, jamais un dossier préexistant (revue MC66-CO-4) — même règle que la restauration
@@ -178,11 +213,17 @@ export class WorkspaceManager {
     // créé ici (mkdir rend le nom seulement s'il l'a créé), manifeste posé ici.
     let filesCreated: string | undefined;
     let manifestWritten = false;
+    let keyId: string | null = null;
     try {
       const now = this.now();
       lock = WorkspaceLock.acquire(paths.lock, this.opts.appVersion, now, { user: actor.name });
       filesCreated = mkdirSync(paths.files, { recursive: true, mode: 0o700 });
-      db = new SqliteDb(paths.db);
+      // Chiffrement au repos (D-315) : clé tirée au hasard, gardée sur ce poste et, chiffrée par le mot de passe de
+      // l'espace, dans son dossier ; la base est chiffrée dès sa première page.
+      const sealed = newWorkspaceKey(this.opts.keys, now, password, rememberOnStation);
+      keyId = sealed.file.keyId;
+      writeKeyFile(directory, sealed.file);
+      db = new SqliteDb(paths.db, { key: sealed.key });
       migrate(db, this.migrations(), this.opts.appVersion, now);
       const manifest: WorkspaceManifest = { format: WORKSPACE_FORMAT, formatVersion: WORKSPACE_FORMAT_VERSION, id: newId(), createdAt: now };
       const database = db;
@@ -216,6 +257,14 @@ export class WorkspaceManager {
     } catch (e) {
       db?.close();
       lock?.release();
+      if (keyId) {
+        this.opts.keys.release(keyId);
+        try {
+          this.opts.keys.delete(keyId);
+        } catch {
+          /* fichier des clés du poste illisible : l'erreur d'origine de la création prime */
+        }
+      }
       // Nettoyage borné à la tentative (revue MC66-CO-4) : la chaîne de dossiers qu'elle a créée, ou, dans un
       // dossier préexistant, seulement les éléments qu'elle y a laissés — un nouvel essai au même endroit n'est
       // alors pas refusé « dossier pas vide ». Jamais un dossier ni un fichier préexistant.
@@ -231,6 +280,8 @@ export class WorkspaceManager {
         rmSync(`${paths.db}-shm`, { force: true });
         rmSync(`${paths.manifest}${TEMP_SUFFIX}`, { force: true });
         if (manifestWritten) rmSync(paths.manifest, { force: true });
+        rmSync(join(directory, KEY_FILE), { force: true });
+        rmSync(join(directory, `${KEY_FILE}${TEMP_SUFFIX}`), { force: true });
         // Marqueur de durcissement posé par cette tentative (CH-102) : il ferait échouer l'essai suivant
         // (« dossier pas vide ») — retiré comme tout ce que la tentative a laissé.
         rmSync(join(directory, ACL_MARKER_FILE), { force: true });
@@ -263,13 +314,48 @@ export class WorkspaceManager {
     // résultat est tracé dans le journal (`security.acl.*`), jamais ignoré en silence.
     const acl = hardenDirectory(directory);
     let db: Db | null = null;
+    let encryptedNow = false;
+    // Clé tenue en mémoire par cette ouverture (case « Se souvenir sur ce poste » décochée) : oubliée si l'ouverture
+    // échoue plus loin (intégrité, documents absents, mise à jour annulée), sinon l'espace se rouvrirait sans mot de passe.
+    let heldKeyId: string | null = null;
     try {
+      // Clé de l'espace (D-315) : gardée sur ce poste, sinon ouverte par le mot de passe saisi, sinon refus
+      // `WORKSPACE_KEY_NEEDED` (rien n'est modifié). Un espace créé avant le chiffrement est chiffré ici, une fois.
+      const keyFile = readKeyFile(directory);
+      let key: Uint8Array;
+      let keepKey = false;
+      if (keyFile) {
+        const resolved = resolveWorkspaceKey(keyFile, this.opts.keys, directory, opts.password);
+        key = resolved.key;
+        keepKey = resolved.keep;
+      } else {
+        if (!plainDatabase(paths.db)) {
+          throw new PosError('WORKSPACE_INVALID', 'Le fichier de clé de l’espace (project-os-key.json) est absent : sa base chiffrée ne peut pas être ouverte. Restaurez une sauvegarde de l’espace.', { directory });
+        }
+        const sealed = newWorkspaceKey(this.opts.keys, this.now(), null);
+        writeKeyFile(directory, sealed.file);
+        key = sealed.key;
+      }
+      // Base encore en clair (espace antérieur, ou conversion interrompue après l'écriture du fichier de clé) : chiffrée en place.
+      if (plainDatabase(paths.db)) {
+        encryptPlainDatabase(paths.db, key);
+        encryptedNow = true;
+      }
       try {
-        db = new SqliteDb(paths.db);
+        db = new SqliteDb(paths.db, { key });
         const check = db.get<{ quick_check: string }>('PRAGMA quick_check');
         if (check?.quick_check !== 'ok') throw new Error(check?.quick_check ?? 'contrôle impossible');
+        // Clé ouverte par le mot de passe : gardée maintenant qu'elle ouvre la base, écrite sur ce poste seulement si la
+        // case « Se souvenir sur ce poste » est cochée (sinon en mémoire jusqu'à la fermeture de l'espace).
+        if (keepKey && keyFile) {
+          keepWorkspaceKey(this.opts.keys, keyFile, key, opts.rememberOnStation === true);
+          if (!this.opts.keys.remembered(keyFile.keyId)) heldKeyId = keyFile.keyId;
+        }
       } catch (e) {
         if (PosError.is(e)) throw e;
+        // Clé de ce `keyId` (gardée ou ouverte par le mot de passe) qui n'ouvre pas la base : les identifiants de clé sont
+        // tirés au hasard et une clé n'est jamais remplacée sous le même identifiant ; la base est donc endommagée ou
+        // remplacée par celle d'un autre espace (WORKSPACE_INVALID ci-dessous).
         // Base impossible à ouvrir par le système (chemin trop long, accès refusé) : expliqué (EC-60, revue MC66-CO-1) ;
         // une base lue mais endommagée reste `WORKSPACE_INVALID`.
         const explained = explainWorkspaceFsFailure(e, directory, 'ouvert');
@@ -338,6 +424,17 @@ export class WorkspaceManager {
           throw e;
         }
       }
+      if (encryptedNow) {
+        session.tx(() =>
+          session.record({
+            projectId: null,
+            entityKind: 'workspace',
+            entityId: session.info.id,
+            action: 'encrypted',
+            data: { summary: 'Base de l’espace chiffrée sur ce poste (elle était en clair) ; mot de passe de l’espace à choisir dans les réglages (Coffre des secrets)' },
+          }),
+        );
+      }
       const aclAction = aclJournalAction(acl);
       if (aclAction) {
         session.tx(() =>
@@ -366,6 +463,7 @@ export class WorkspaceManager {
     } catch (e) {
       db?.close();
       lock.release();
+      if (heldKeyId) this.opts.keys.release(heldKeyId);
       // Base lisible mais première écriture refusée par le système (journal SQLite au-delà de la borne d'un chemin
       // Windows, recette du 2026-10-05 sur eef4ffcf, W2 à 238 caractères) : expliqué, jamais une erreur interne.
       throw explainWorkspaceFsFailure(e, directory, 'ouvert');

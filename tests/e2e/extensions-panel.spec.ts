@@ -61,7 +61,7 @@ test('panneau d’extension dans l’accueil : cadre de l’application, rien av
     const env = testEnv();
     const backend = env.makeApp({ settingsDir: join(s.root, 'preparation'), defaultWorkspacesDir: s.workspaces, defaultUserName: 'Préparation' });
     registerExtensionHost(backend, new FakeHost());
-    await backend.call('workspace.create', { directory, name: 'Panneaux' });
+    await backend.call('workspace.create', { directory, name: 'Panneaux', password: 'essai-chiffrement', rememberOnStation: true });
     const prepared = await backend.call('extensions.inspect', { path: ext });
     await backend.call('extensions.install', { path: ext, checksum: prepared.checksum, grants: [{ permission: 'ui.panel', scope: { kind: 'workspace' } }] });
     env.cleanup();
@@ -70,12 +70,18 @@ test('panneau d’extension dans l’accueil : cadre de l’application, rien av
   if (codeRefusal === null) {
     await page.getByLabel('Nom de l’espace').fill('Panneaux');
     await page.getByLabel('Dossier de l’espace').fill(directory);
+    await page.locator('#ws-password').fill('essai-chiffrement');
+    await page.locator('#ws-password2').fill('essai-chiffrement');
+    await page.locator('#ws-remember').check();
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
     const i = await api<{ checksum: string }>(page, 'extensions.inspect', { path: ext });
     await api(page, 'extensions.install', { path: ext, checksum: i.checksum, grants });
   } else {
     await page.getByLabel('Chemin d’un espace existant').fill(directory);
     await page.getByRole('button', { name: 'Ouvrir', exact: true }).click();
+    // Espace préparé sous d'autres réglages (D-315) : son mot de passe est demandé une fois sur ce poste.
+    await page.locator('[data-workspace-key-prompt]').getByLabel('Mot de passe de l’espace').fill('essai-chiffrement');
+    await page.locator('[data-workspace-key-prompt]').getByRole('button', { name: 'Ouvrir l’espace' }).click();
     // L'application refuse d'installer une extension de panneau (ici une seconde, distincte) : `UNSUPPORTED`, texte de la règle.
     const other = buildCodeExtension(join(s.root, 'panneau-b.posext'), 'return 1;', { id: 'exemple.panneau_b', name: 'Panneau B', permissions: ['ui.panel'], sign: { key: publisherKey(), publisher: 'Éditeur de démonstration' } });
     const ib = await api<{ checksum: string; installable: boolean }>(page, 'extensions.inspect', { path: other });

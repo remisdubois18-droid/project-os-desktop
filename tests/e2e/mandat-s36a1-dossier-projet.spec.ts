@@ -111,6 +111,9 @@ test('exporter le dossier d’un projet : chiffré, en clair après l’avertiss
       await page.getByLabel('Nom de l’espace').fill('Services numériques');
       await page.getByLabel('Dossier de l’espace').fill(join(poste.workspaces, 'Services numériques'));
       await page.getByLabel('Votre nom').fill('Claire');
+      await page.locator('#ws-password').fill('essai-chiffrement');
+      await page.locator('#ws-password2').fill('essai-chiffrement');
+      await page.locator('#ws-remember').check();
       await page.getByRole('button', { name: 'Créer l’espace' }).click();
       await expect(page.locator('.sidebar-ws-name')).toHaveText('Services numériques');
       await api(page, 'documents.setFolder', { folderPath: share });
