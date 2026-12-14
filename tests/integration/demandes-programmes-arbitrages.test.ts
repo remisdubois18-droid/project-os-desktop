@@ -177,5 +177,11 @@ describe('Demandes, programmes et arbitrages du portefeuille', () => {
     const db = app.requireSession().db;
     expect(() => db.run(`UPDATE portfolio_arbitrations SET decision = 'autre'`)).toThrow(/IMMUTABLE/);
     expect(() => db.run(`DELETE FROM portfolio_arbitration_projects`)).toThrow(/IMMUTABLE/);
+
+    // Projet clos cité : il garde sa ligne de priorité dans les données figées (relecture indépendante, constat 6).
+    const beta = await app.call('projects.get', { id: b.id });
+    await app.call('projects.close', { id: b.id, rev: beta.project.rev, kind: 'approved', comment: 'Fin' });
+    const closedArb = await app.call('portfolio.recordArbitration', { title: 'Bilan', decidedOn: '2026-12-15', decision: 'Beta arrêté.', projects: [{ projectId: b.id, note: 'Arrêté' }] });
+    expect(closedArb.inputs.priorities.map((r) => r.name).sort()).toEqual(['Alpha', 'Beta']);
   });
 });
