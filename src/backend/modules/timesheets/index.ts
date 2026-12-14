@@ -21,6 +21,7 @@ import {
 import type { BackendModule, Handlers, ModuleContext } from '../types';
 import { timesheetsMigrations } from './migrations';
 import { TimesheetsService, type Caller } from './service';
+import { deleteRowsWhere, owned } from '../../util/purge-rows';
 
 const SERVICE = 'timesheets';
 /** R-c (m16) : réglage et visas sont propres au poste comme les temps. */
@@ -52,6 +53,8 @@ function createTimesheetsHandlers(ctx: ModuleContext): Handlers<keyof Timesheets
 
 export const timesheetsModule: BackendModule = {
   id: 'timesheets',
+  /** Suppression définitive (D-326) : temps passés et reste à faire saisis sur un élément effacé. */
+  purgeItemData: (session, { itemIds }) => owned(deleteRowsWhere(session.db, 'timesheets_entries', 'item_id', itemIds), deleteRowsWhere(session.db, 'timesheets_remaining', 'item_id', itemIds)),
   migrations: timesheetsMigrations,
   createHandlers: createTimesheetsHandlers,
   /** Port de la liste des personnes : après une fusion confirmée, les temps suivent la personne gardée (clé de service, sans import). */

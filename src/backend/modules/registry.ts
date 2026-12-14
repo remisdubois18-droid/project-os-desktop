@@ -50,6 +50,8 @@ import { resourcesModule } from './resources';
 import { mailsendModule } from './mailsend';
 // Registre unique des décisions, en lecture seule (audit du 2026-12-11, FUN-07, D-317).
 import { decisionsModule } from './decisions';
+// Corbeille commune et suppression définitive (audit du 2026-12-11, DATA-03, DATA-05, D-326).
+import { trashModule } from './trash';
 import type { BackendModule } from './types';
 
 export const BACKEND_MODULES: BackendModule[] = [
@@ -99,4 +101,5 @@ export const BACKEND_MODULES: BackendModule[] = [
   resourcesModule,
   mailsendModule,
   decisionsModule,
+  trashModule,
 ];

@@ -1,19 +1,36 @@
 /**
- * Corbeille (A4, UC-37, UC-16) : fonctions pures de l'onglet « Éléments supprimés ». Aucune suppression définitive :
- * l'écran ne fait que lister et restaurer (`items.restore`).
+ * Corbeille (A4, UC-37, UC-16 ; D-326) : fonctions pures de l'onglet « Éléments supprimés ». L'écran liste les éléments supprimés
+ * depuis leur fiche, les points d'avancement et les sondages supprimés ; il les restaure (`items.restore`, `trash.restore`) ou les
+ * supprime définitivement (`trash.purge`, `trash.empty`), après confirmation.
  */
 import type { Item, Project } from '../../../core/contracts/entities';
+import type { TrashEntry } from '../../../core/trash';
 import { plural } from '../../components/text';
 
 /** Ce que l'écran liste : seulement les éléments supprimés depuis leur fiche. */
-export const TRASH_SCOPE_NOTE = 'Seuls les éléments supprimés depuis leur fiche se retrouvent ici.';
+export const TRASH_SCOPE_NOTE = 'Éléments, points d’avancement et sondages supprimés restent ici jusqu’à leur suppression définitive.';
+
+/** Confirmation d'une suppression définitive (une ligne). */
+export function purgeConfirmMessage(label: string): string {
+  return `« ${label} » sera effacé définitivement, avec tout ce qui lui appartient (commentaires, pièces jointes, listes, temps, réponses…), et son contenu sera retiré du journal. Ce geste ne se défait pas. Les sauvegardes déjà faites en gardent une copie jusqu’à leur remplacement.`;
+}
+
+/** Confirmation du vidage de la corbeille d'un projet. */
+export function emptyConfirmMessage(count: number, projectName: string): string {
+  return `${plural(count, 'objet', 'objets')} de la corbeille du projet « ${projectName} » ${count > 1 ? 'seront effacés' : 'sera effacé'} définitivement, avec tout ce qui leur appartient, et leur contenu sera retiré du journal. Ce geste ne se défait pas. Les sauvegardes déjà faites en gardent une copie jusqu’à leur remplacement.`;
+}
 
 export type TrashScope = 'project' | 'all';
 
 export interface TrashGroup {
   project: Project;
   items: Item[];
+  /** Points d'avancement et sondages en corbeille (`trash.list`, genres autres que `item`), le plus récent d'abord. */
+  others?: TrashEntry[];
 }
+
+/** Nombre d'objets d'un groupe (éléments et autres genres). */
+export const groupCount = (g: TrashGroup) => g.items.length + (g.others?.length ?? 0);
 
 const byRef = (a: Item, b: Item) => a.ref.localeCompare(b.ref, 'fr', { numeric: true });
 
@@ -25,11 +42,14 @@ export function trashedItems(items: readonly Item[]): Item[] {
 }
 
 /** Regroupe par projet pour « Tous les projets » : projets sans élément supprimé omis, copies partielles ignorées. */
-export function groupTrash(entries: readonly { project: Project; items: readonly Item[] }[]): TrashGroup[] {
+export function groupTrash(entries: readonly { project: Project; items: readonly Item[]; others?: readonly TrashEntry[] }[]): TrashGroup[] {
   return entries
     .filter((e) => !e.project.copy)
-    .map((e) => ({ project: e.project, items: trashedItems(e.items.filter((i) => !i.copy)) }))
-    .filter((g) => g.items.length > 0);
+    .map((e) => {
+      const others = (e.others ?? []).filter((o) => o.kind !== 'item').sort((a, b) => b.deletedAt.localeCompare(a.deletedAt));
+      return { project: e.project, items: trashedItems(e.items.filter((i) => !i.copy)), ...(others.length > 0 ? { others } : {}) };
+    })
+    .filter((g) => groupCount(g) > 0);
 }
 
 // Réexportés du composant partagé (A5, Demande 7) : la fiche d'un élément supprimé s'en sert aussi.
