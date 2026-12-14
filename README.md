@@ -1,66 +1,54 @@
-# Project OS Desktop — référentiel de conception
+# Project OS
 
-Corrections locales de l’audit du candidat `6d2fb072` intégrées le **13 octobre 2026** :
-qualification composée Linux sur `88be8801` (4141 tests backend et 136 parcours Electron réussis ; 34 et 2 ignorés),
-contre-revue indépendante favorable. Access MDB/ACCDB, agenda ICS entrant manuel
-et lecteur ODB limité à Debian 13 amd64 sont intégrés ; les lecteurs facultatifs
-annoncent leur disponibilité réelle. Le paquet Linux est construit, inspecté et
-testé avec import/annulation et persistance. Détails dans `docs/STATUS.md`.
-La matrice conserve 115 opérations couvertes, cinq partielles et trois à faire
-(ONE import/aperçu, XLSB export). ONE attend un moteur compatible avec la politique
-de licence ; l’accès aux sources officielles SheetJS reste bloqué dans le cloud.
-La recette Windows reste à faire et les extensions à code y restent désactivées.
-Aucune publication ni validation globale des 42 UC n’est revendiquée.
+Logiciel de bureau de gestion de projets, **local et réservé au chef de projet** : tout tient sur le poste, sans
+serveur, sans abonnement ni service obligatoire. Des méthodes prêtes à l'emploi permettent de démarrer vite ; le
+Studio permet d'adapter données, formulaires, étapes, règles et modèles de documents. Planning, Kanban, risques,
+budget, documents, réunions et décisions partagent le même projet. L'IA (Claude) et les connecteurs sont facultatifs.
 
-Ce dépôt rassemble le contexte nécessaire pour concevoir et développer le futur logiciel desktop de gestion de projets. Il ne reprend pas automatiquement le code de l'application actuelle de la DSI.
+## Où en est-on (14 décembre 2026)
 
-## État au 2026-09-26
+- Application Electron complète, version 0.9.0, construite pour Windows (installateur NSIS) et Linux.
+- Recette Windows de décembre jugée bonne par le propriétaire ; la vérification détaillée reste celle de Linux
+  (parcours de bout en bout dans l'application assemblée).
+- **V1 sans travail en équipe** (D-312, D-313) : ni synchronisation, ni comptes, ni droits. Un projet s'échange entre
+  postes par fichier.
+- Suites de l'audit du 11 décembre fusionnées : demandes et programmes, registre unique des décisions, recherche plein
+  texte (PDF compris), rappels quotidiens, fiches de personnes uniques, recalcul du planning, assistant Claude qui
+  propose des changements validés un par un.
+- En cours : chiffrement des données de l'espace (D-315), coffre et vérifications automatiques (D-325).
 
-Le dépôt contient désormais le **code de la première tranche** (branche `claude/cool-curie-c6snmd`) : application
-Electron lançable, espace de travail local persistant, méthodes « simple » et « vierge », projets, actions, décisions et
-réunions en Liste, Kanban, Planning et Calendrier, workflow configurable avec blocages expliqués, historique en ajout
-seul. Vérifiée par tests automatisés et parcours de bout en bout avec redémarrage réel sous Linux ; installateur Windows
-construit, **exécution sur Windows à vérifier** ([procédure](docs/VERIFICATION_WINDOWS.md)). La stack est une
-hypothèse de travail en attente de votre arbitrage ([ADR-0001](docs/ARCHITECTURE_DECISIONS.md)).
+État par cas d'usage : [docs/STATUS.md](docs/STATUS.md). Décisions : [docs/DECISIONS.md](docs/DECISIONS.md).
+
+## Démarrer
 
 ```bash
-npm ci            # dépendances (Node.js ≥ 22.13)
-npm run dev       # construire et lancer l'application
-npm run verify    # types, frontières, tests, parcours de bout en bout
-npm run dist:win  # installateur Windows (release/)
+npm ci                # dépendances (Node.js ≥ 22.13)
+npm run dev           # construire et lancer l'application
+npm run test:rapide   # essais rapides (noyau et interface, quelques minutes)
+npm run check         # types, frontières, suite Vitest complète
+npm run test:e2e      # parcours de bout en bout dans l'application réelle
+npm run dist:win      # installateur Windows (release/)
 ```
 
-Suivi détaillé : [STATUS.md](docs/STATUS.md) · arbitrages attendus : [ANALYSE.md §5](docs/ANALYSE.md) ·
-chantiers parallèles : [docs/chantiers](docs/chantiers/README.md).
+Détail des commandes, des essais et des composants facultatifs (OneNote, Access, LibreOffice) :
+[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
-## Point de départ
+## À lire
 
-Le produit visé est un logiciel de projet tout-en-un, installable sur un PC et utilisable localement sans serveur obligatoire. Il fournit des méthodes prêtes à l'emploi pour démarrer vite, et un Studio permettant de définir ses propres données, formulaires, workflows, règles et modèles documentaires. Planning, Kanban, risques, budget, documents, réunions et décisions partagent un même contexte projet. Les extensions et l'IA sont facultatives.
+1. [Vision produit](docs/PRODUCT_VISION.md) : problème, utilisateurs, principes.
+2. [Cas d'usage](docs/USE_CASES.md) : UC-01 à UC-42, le périmètre cible.
+3. [État](docs/STATUS.md) : chaque cas d'usage, son état et sa preuve.
+4. [Décisions](docs/DECISIONS.md) : choix confirmés, hypothèses et points ouverts.
+5. [Garde-fous d'architecture](docs/ARCHITECTURE_GUARDRAILS.md) et [architecture](docs/ARCHITECTURE.md).
+6. [Stratégie de réalisation](docs/DELIVERY_PLAN.md).
+7. [Guide de l'utilisateur](docs/guide/README.md).
 
-## À lire dans cet ordre
+Consignes des agents : [CLAUDE.md](CLAUDE.md). L'historique des livraisons avant décembre 2026 est dans
+[docs/LIVRAISONS.md](docs/LIVRAISONS.md).
 
-1. [Vision produit](docs/PRODUCT_VISION.md) — problème, utilisateurs, principes et parcours.
-2. [Décisions et statut](docs/DECISIONS.md) — choix confirmés, propositions et éléments à arbitrer.
-3. [Catalogue des cas d'usage](docs/USE_CASES.md) — UC-01 à UC-42 et critères de vérification.
-4. [Garde-fous d'architecture](docs/ARCHITECTURE_GUARDRAILS.md) — invariants et frontières du système.
-5. [Stratégie de réalisation](docs/DELIVERY_PLAN.md) — dépendances, travail parallèle et qualité.
-6. [Exécution Cloud avec Claude](docs/CLAUDE_CLOUD.md) — lancement et coordination des sessions.
+## Règles qui ne bougent pas
 
-Les consignes toujours applicables aux agents sont dans [CLAUDE.md](CLAUDE.md).
-
-Documents produits par la réalisation :
-
-7. [Analyse des exigences et dépendances](docs/ANALYSE.md) — dépendances entre UC, découpage, arbitrages attendus.
-8. [Architecture](docs/ARCHITECTURE.md) et [registre des décisions d'architecture](docs/ARCHITECTURE_DECISIONS.md).
-9. [Contrats communs](docs/CONTRACTS.md) — modèle de données, persistance, méthodes, interfaces, critères de qualité.
-10. [Développement](docs/DEVELOPMENT.md), [vérification sur Windows](docs/VERIFICATION_WINDOWS.md), [dépendances et licences](docs/DEPENDENCIES.md).
-11. [Suivi UC → preuve](docs/STATUS.md) et [chantiers parallèles](docs/chantiers/README.md).
-
-## Statut des informations
-
-Ce référentiel synthétise les choix exprimés dans les échanges de septembre 2026. Il distingue les décisions de produit des exemples et des pistes techniques. Les détails du logiciel actuel, les modèles officiels Montluçon, les licences et les choix de stack doivent être vérifiés sur leurs sources avant toute migration ou intégration. Une ancienne mention dans une conversation ou une archive ne rétablit pas une décision abandonnée.
-
-## Premier résultat attendu
-
-Avant de répartir le codage entre plusieurs sessions, obtenir une application lançable et une première tranche complète : créer un espace local, choisir une méthode simple, créer un projet, créer une action, la consulter dans plusieurs vues, fermer puis rouvrir le logiciel sans perdre les données. Le reste du catalogue demeure la cible globale et se développe par tranches vérifiables.
-
+- Fonctions essentielles sans serveur, sans cloud et sans modèle IA.
+- Aucune validation officielle ni décision métier prise à la place d'une personne.
+- La méthodologie Montluçon est un pack facultatif, jamais une règle du noyau.
+- « Expression de besoin » n'est plus un livrable autonome : son contenu est dans la note de cadrage.
