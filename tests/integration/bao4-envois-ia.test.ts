@@ -42,8 +42,8 @@ beforeEach(async () => {
   await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'WS' });
   await app.call('methods.importDefinition', { definition: hybride_1_0_0 });
   projectId = (await app.call('projects.create', { name: 'Refonte', methodKey: 'pret.hybride' })).id;
-  const action = await app.call('items.create', { projectId, typeKey: 'action', title: 'Préparer la recette', fields: { responsable: 'Claire', charge: 10 } });
   const people = (await app.call('people.add', { name: 'Claire' })).people;
+  const action = await app.call('items.create', { projectId, typeKey: 'action', title: 'Préparer la recette', fields: { responsable: 'Claire', charge: 10 } });
   await app.call('timesheets.setFor', { projectId, personId: people[0]!.id, entries: [{ itemId: action.id, day: DAY, quantity: QUANTITY, note: NOTE }] });
   await app.call('timesheets.setRemaining', { projectId, itemId: action.id, remaining: REMAINING });
   server.set({ mode: 'ok', delayMs: 0, reply: () => JSON.stringify({ answer: `Voir [${action.ref}].`, sources: [action.ref] }) });
