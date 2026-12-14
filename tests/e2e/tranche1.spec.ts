@@ -113,7 +113,7 @@ test('parcours complet de la tranche 1 avec redémarrage réel', async () => {
   await dialog.getByLabel('Titre').fill('Choisir l’hébergement');
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
-  await ongletProjet(page, 'Décisions');
+  await ongletProjet(page, 'Registre des décisions');
   await page.getByRole('button', { name: 'Choisir l’hébergement' }).click();
   await expect(dialog.getByRole('button', { name: 'Enregistrer la décision' })).toBeDisabled();
   await expect(dialog.getByText('Le champ « Décideur » doit être renseigné.')).toBeVisible();
@@ -194,7 +194,7 @@ test('méthode vierge : projet utilisable sans configuration (UC-04)', async () 
   await expect.poll(async () => ongletsProjet(page)).toEqual([
     { famille: 'Synthèse', onglets: ['Tableau de bord'] },
     { famille: 'Travail', onglets: ['Liste', 'Kanban', 'Calendrier'] },
-    { famille: 'Pilotage', onglets: ['Points d’avancement', 'RAID', 'Dépendances', 'Sondages'] },
+    { famille: 'Pilotage', onglets: ['Points d’avancement', 'RAID', 'Registre des décisions', 'Dépendances', 'Sondages'] }, // D-317 : visas de documents
     { famille: 'Documents', onglets: ['Documents', 'Schémas'] },
     { famille: 'Projet', onglets: ['Fiche projet', 'Historique', 'Éléments supprimés', 'Imports'] },
     { famille: 'Suivi', onglets: ['Communications'] },
