@@ -186,6 +186,7 @@ describe('partie locale servie à part, vue du processus principal', () => {
     let printer: HtmlPrinter | null = null;
     let printed: string | null = null;
     let exited = false;
+    const parentAlive = { value: true };
     const chosen: unknown[] = [];
     const service = serveBackend(backendSide, {
       build: (init, deps) => {
@@ -194,6 +195,8 @@ describe('partie locale servie à part, vue du processus principal', () => {
         return built;
       },
       exit: () => void (exited = true),
+      alive: () => parentAlive.value,
+      watchMs: 10,
     });
     const hostHandlers: Record<string, (p: unknown) => unknown> = {
       'shell.chooseFile': (p: unknown) => {
@@ -227,8 +230,10 @@ describe('partie locale servie à part, vue du processus principal', () => {
       noKeyring: false,
       storageWarnings: [],
       extensionStatus: { available: false, platform: 'linux', mechanism: null, reason: 'essai' },
+      parentPid: null,
+      testRequire: null,
     };
-    return { root, hostHandlers, client, service, init, built: () => built!, printer: () => printer!, printed: () => printed, exited: () => exited, chosen, start: () => client.start(init, ['shell.chooseFile']) };
+    return { root, parentAlive, hostHandlers, client, service, init, built: () => built!, printer: () => printer!, printed: () => printed, exited: () => exited, chosen, start: () => client.start({ ...init, parentPid: process.pid }, ['shell.chooseFile']) };
   }
 
   it('appels relayés ; espace créé : miroir à jour avant la réponse ; réglage écrit par le principal enregistré par la partie locale', async () => {
@@ -345,6 +350,16 @@ describe('partie locale servie à part, vue du processus principal', () => {
     await s.start();
     await invoke(s.client, 'workspace.create', { directory: join(s.root, 'workspaces', 'Fin'), name: 'Fin', password: 'mot-de-passe-solide-1' });
     s.client.dispose();
+    await until(() => s.exited());
+    expect(s.built().currentSession).toBeNull();
+  });
+
+  it('processus principal disparu sans prévenir : espace fermé (verrou libéré), puis arrêt', async () => {
+    const s = setup();
+    await s.start();
+    await invoke(s.client, 'workspace.create', { directory: join(s.root, 'workspaces', 'Orphelin'), name: 'Orphelin', password: 'mot-de-passe-solide-1' });
+    expect(s.built().currentSession).not.toBeNull();
+    s.parentAlive.value = false;
     await until(() => s.exited());
     expect(s.built().currentSession).toBeNull();
   });

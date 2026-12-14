@@ -37,8 +37,18 @@ export interface BackendInit {
   storageWarnings: string[];
   /** Méthodes de l'API servies par le processus principal (dialogues, presse-papiers, rappels…). */
   hostMethods: string[];
+  /**
+   * Processus principal : s'il disparaît sans prévenir (arrêt brutal, plantage), la partie locale ferme l'espace (verrou et
+   * base libérés) puis s'arrête, au lieu de survivre seule. `null` : aucune surveillance (essais).
+   */
+  parentPid: number | null;
   /** Disponibilité de l'isolation des extensions à code, connue du processus principal (fixe pendant la session). */
   extensionStatus: IsolationStatus;
+  /**
+   * Aiguillage d'essai (sources seulement, ignoré si `packaged`) : module chargé dans la partie locale avant tout, ex.
+   * horloge décalée des essais de bout en bout (`tests/e2e/helpers/horloge-decalee.cjs`). `null` en usage normal.
+   */
+  testRequire: string | null;
 }
 
 /**

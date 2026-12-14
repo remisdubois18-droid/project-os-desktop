@@ -5,6 +5,7 @@
  * le canal ; le reste vit ici, base chiffrée comprise. Sans Electron : essayé sous Node avec un `MessageChannel`.
  */
 import { EventEmitter } from 'node:events';
+import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { PassThrough } from 'node:stream';
 import type { ApiResponse } from '../../core/contracts/api';
@@ -34,6 +35,20 @@ export interface ServeOptions {
   build?: (init: BackendInit, deps: { printer: HtmlPrinter; vault: VaultManager; keyCipher: ReturnType<typeof stationCipher> }) => BackendApp;
   /** Fin du processus (`dispose` du principal) ; par défaut `process.exit(0)`. */
   exit?: () => void;
+  /** Le processus donné est-il encore en vie ? (essais) */
+  alive?: (pid: number) => boolean;
+  /** Intervalle de surveillance du processus principal, en ms (défaut 250). */
+  watchMs?: number;
+}
+
+/** Processus en vie (signal 0 : rien n'est envoyé) ; un refus de droits veut dire qu'il existe. */
+function processAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === 'EPERM';
+  }
 }
 
 export function serveBackend(peer: RpcPeer, options: ServeOptions = {}): BackendService {
@@ -66,6 +81,7 @@ export function serveBackend(peer: RpcPeer, options: ServeOptions = {}): Backend
   peer.handle<BackendInit, BackendMirror>('init', (init) => {
     if (app) throw new Error('Partie locale déjà démarrée.');
     declarePackaged(init.packaged);
+    if (init.testRequire && !init.packaged) createRequire(__filename)(init.testRequire);
     configureTechLog(init.techLogDir);
     configureSqliteBinding(init.sqliteBinding);
     registerNodeProcessHost(relayedNodeHost(peer));
@@ -112,6 +128,25 @@ export function serveBackend(peer: RpcPeer, options: ServeOptions = {}): Backend
       pushMirror();
       peer.emit('workspace.opening', opening);
     });
+    // Processus principal disparu sans prévenir (arrêt brutal ; sous Linux, un processus utilitaire lui survit) : l'espace
+    // est fermé, verrou et base libérés, puis ce processus s'arrête ; une relance rouvre l'espace aussitôt.
+    if (init.parentPid !== null) {
+      const parent = init.parentPid;
+      // Sous Linux, un principal tué reste un moment « zombie » (le signal 0 le dit vivant) ; ce processus-ci est alors aussitôt
+      // rattaché à un autre parent : le changement de parent suffit à conclure.
+      const ownParent = process.ppid === parent;
+      const alive = options.alive ?? ((pid: number) => (!ownParent || process.ppid === pid) && processAlive(pid));
+      const watch = setInterval(() => {
+        if (alive(parent)) return;
+        clearInterval(watch);
+        try {
+          built.dispose();
+        } finally {
+          (options.exit ?? (() => process.exit(0)))();
+        }
+      }, options.watchMs ?? 250);
+      watch.unref();
+    }
     const m = mirror()!;
     lastMirror = JSON.stringify(m);
     return m;

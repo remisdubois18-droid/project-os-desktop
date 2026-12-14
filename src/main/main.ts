@@ -706,6 +706,9 @@ if (!app.requestSingleInstanceLock()) {
         noKeyring: !app.isPackaged && process.env.PROJECT_OS_NO_KEYRING === '1',
         storageWarnings,
         extensionStatus: extensionHost.status(),
+        parentPid: process.pid,
+        // Aiguillage d'essai (ignoré en empaqueté, comme `PROJECT_OS_NO_KEYRING`) : module chargé dans la partie locale.
+        testRequire: app.isPackaged ? null : process.env.PROJECT_OS_E2E_BACKEND_REQUIRE || null,
       },
       Object.keys(hostHandlers),
     );
