@@ -79,7 +79,7 @@ test('temps saisis pour Claire, fusion confirmée « garder Paul » : la fenêtr
   const text = dialog.locator('[data-people="texte-fusion"]');
   await expect(text).toContainText('« Claire » quittera la liste des personnes.');
   await expect(text).toContainText(
-    'Les temps passés saisis pour « Claire » suivront « Paul », sauf dans les projets clôturés ou archivés et, en équipe, si « Paul » est la personne de votre propre compte : ils y resteront comptés sans nom, comme ceux d’une personne retirée de la liste. Défaire la fusion ne les rend pas.',
+    'Les temps passés saisis pour « Claire » suivront « Paul », sauf dans les projets clôturés ou archivés : ils y resteront comptés sans nom, comme ceux d’une personne retirée de la liste. Défaire la fusion ne les rend pas.',
   );
   await shot(page, 'bao4-fusion-01-fenetre', { hideNotifications: true });
   await dialog.locator('[data-people="confirmer-fusion"]').click();
