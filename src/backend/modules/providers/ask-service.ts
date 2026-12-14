@@ -321,12 +321,13 @@ export class AskService {
 
     const summary = p.assistant === 'meeting-summary';
     // Réponse retraduite sur le poste avant toute lecture (IA-ANON) : la réponse rendue et la réponse gardée portent les vraies valeurs.
-    const read = readAnswer(masked ? masked.restore(reply.text) : reply.text, { entries: context.entries, partialNotice: context.partialNotice, assistant: p.assistant, ...(summary ? { plain: true } : {}) });
+    const restored = masked ? masked.restore(reply.text) : reply.text;
+    const read = readAnswer(restored, { entries: context.entries, partialNotice: context.partialNotice, assistant: p.assistant, ...(summary ? { plain: true } : {}) });
     if (!read.ok) return fail(read.error, usage);
     const { answer } = read;
     // Changements proposés (D-324) : lus dans la même réponse retraduite, seulement quand les consignes sont parties.
     const changes = context.proposable && context.projectId
-      ? readAskProposals(masked ? masked.restore(reply.text) : reply.text, { method: context.proposable.method, entries: context.entries })
+      ? readAskProposals(restored, { method: context.proposable.method, entries: context.entries })
       : { drafts: [], warnings: [], dropped: 0 };
     // Réponse gardée pour son seul auteur, après l'envoi réussi : si l'écriture échoue, la réponse est rendue avec
     // l'avertissement « non gardée » (jamais perdue en silence) et la trace d'envoi est conservée, sans le message d'erreur.
@@ -371,9 +372,9 @@ export class AskService {
             try {
               proposals.push(this.session.tx(() => this.#propose(context.projectId!, d)));
             } catch (e) {
-              if (!PosError.is(e)) throw e;
+              // Toute erreur ne retire que ce changement (point de sauvegarde annulé) : la réponse, déjà reçue, est gardée.
               refused++;
-              callerWarnings.push(`${draftLabel(d)} : changement non proposé (${errorMessages(e).join(' ; ')}).`);
+              callerWarnings.push(`${draftLabel(d)} : changement non proposé (${PosError.is(e) ? errorMessages(e).join(' ; ') : 'erreur inattendue'}).`);
             }
           }
           const notProposed = refused + changes.dropped;
