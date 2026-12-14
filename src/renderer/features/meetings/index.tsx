@@ -4,8 +4,11 @@
  */
 import { typesWithTrait } from '../../../core/domain/method-model';
 import type { FeatureModule } from '../types';
-import { MeetingsTab } from './MeetingsTab';
 import './meetings.css';
+import { lazyScreen } from '../../components/lazy-screen';
+
+// Écrans chargés à la demande (US-018, D-327).
+const MeetingsTab = lazyScreen(() => import('./MeetingsTab'), 'MeetingsTab');
 
 export const meetingsFeature: FeatureModule = {
   id: 'meetings',

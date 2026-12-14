@@ -5,9 +5,12 @@
  * documents existants (si la méthode a un type de trait `document`).
  */
 import type { FeatureModule } from '../types';
-import { ImportsPage } from './ImportsPage';
-import { ImportsTab } from './ImportsTab';
 import './imports.css';
+import { lazyScreen } from '../../components/lazy-screen';
+
+// Écrans chargés à la demande (US-018, D-327).
+const ImportsPage = lazyScreen(() => import('./ImportsPage'), 'ImportsPage');
+const ImportsTab = lazyScreen(() => import('./ImportsTab'), 'ImportsTab');
 
 export const importsFeature: FeatureModule = {
   id: 'imports',

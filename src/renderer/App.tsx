@@ -6,8 +6,13 @@ import { Spinner } from './components/ui';
 import { ToastProvider } from './components/toast';
 import { OpeningOverlay } from './shell/OpeningOverlay';
 import { Welcome } from './shell/Welcome';
-import { WorkspaceLayout } from './shell/WorkspaceLayout';
 import { VaultGate } from './features/vault/VaultGate';
+import { lazyScreen, preloadScreen } from './components/lazy-screen';
+
+// Écrans chargés à la demande (US-018, D-327).
+// Le cadre de l'espace est lu dès le démarrage, en même temps que l'espace rouvert : il n'attend pas la réponse du backend.
+const WorkspaceLayout = lazyScreen(() => import('./shell/WorkspaceLayout'), 'WorkspaceLayout');
+if (hasBridge()) preloadScreen(WorkspaceLayout);
 
 export function App() {
   const [workspace, setWorkspace] = useState<WorkspaceInfo | null | undefined>(undefined);

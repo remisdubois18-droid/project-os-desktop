@@ -8,9 +8,12 @@
  */
 import { resolveStakeholdersConfig } from '../../../core/stakeholders';
 import type { FeatureModule } from '../types';
-import { StakeholdersTab } from './StakeholdersTab';
 import { RecommendedInsert } from './StudioInsert';
 import './stakeholders.css';
+import { lazyScreen } from '../../components/lazy-screen';
+
+// Écrans chargés à la demande (US-018, D-327).
+const StakeholdersTab = lazyScreen(() => import('./StakeholdersTab'), 'StakeholdersTab');
 
 export const stakeholdersFeature: FeatureModule = {
   id: 'stakeholders',

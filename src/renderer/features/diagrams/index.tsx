@@ -5,7 +5,10 @@
  */
 import { typesWithTrait } from '../../../core/domain/method-model';
 import type { FeatureModule } from '../types';
-import { DiagramsTab } from './DiagramsTab';
+import { lazyScreen } from '../../components/lazy-screen';
+
+// Écrans chargés à la demande (US-018, D-327).
+const DiagramsTab = lazyScreen(() => import('./DiagramsTab'), 'DiagramsTab');
 
 /** Clé de l'onglet (`ProjectContext.showTab`). */
 export const DIAGRAMS_TAB_KEY = 'diagrams';

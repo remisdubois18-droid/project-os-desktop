@@ -7,8 +7,11 @@
 import { analysesTabAvailable } from '../../../core/analyses/config';
 import type { FeatureModule } from '../types';
 import { AnalysesStudioInsert } from './AnalysesStudioInsert';
-import { AnalysesTab } from './AnalysesTab';
 import './analyses.css';
+import { lazyScreen } from '../../components/lazy-screen';
+
+// Écrans chargés à la demande (US-018, D-327).
+const AnalysesTab = lazyScreen(() => import('./AnalysesTab'), 'AnalysesTab');
 
 export const analysesFeature: FeatureModule = {
   id: 'analyses',

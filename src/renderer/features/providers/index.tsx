@@ -8,13 +8,16 @@
  */
 import type { FeatureModule } from '../types';
 import { AssistantFillPanel, FieldFillMark } from './AssistantFillPanel';
-import { AssistantsTab } from './AssistantsTab';
 import { FormulaByAssistant } from './FormulaByAssistant';
-import { MeetingProposalsPanel } from './MeetingProposalsPanel';
-import { ProvidersPage } from './ProvidersPage';
-import { AssistantPage } from './AssistantPage';
 import './providers.css';
 import './assistant.css';
+import { lazyScreen } from '../../components/lazy-screen';
+
+// Écrans chargés à la demande (US-018, D-327).
+const AssistantsTab = lazyScreen(() => import('./AssistantsTab'), 'AssistantsTab');
+const ProvidersPage = lazyScreen(() => import('./ProvidersPage'), 'ProvidersPage');
+const AssistantPage = lazyScreen(() => import('./AssistantPage'), 'AssistantPage');
+const MeetingProposalsPanel = lazyScreen(() => import('./MeetingProposalsPanel'), 'MeetingProposalsPanel');
 
 export const providersFeature: FeatureModule = {
   id: 'providers',

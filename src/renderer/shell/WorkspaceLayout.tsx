@@ -17,12 +17,7 @@ import { PeopleContext, peopleFrom } from '../components/people-context';
 import { PeopleListProvider } from '../features/people/PeopleListProvider'; // RES-PERS
 import { FEATURES, workspaceSections } from '../features/registry';
 import { PanelBoundary } from '../features/projects/module-panel-list';
-import { ProjectPage } from '../features/projects/ProjectPage';
-import { ProjectsPage } from '../features/projects/ProjectsPage';
-import { AllMeetingsPage } from '../features/meetings/AllMeetingsPage';
 import { loadRemindersShared, localToday } from '../features/reminders/data';
-import { MyWorkPage } from '../features/my-work/MyWorkPage';
-import { HelpPage } from '../features/help/HelpPage';
 import { resolveMenu } from '../../core/ui/resolve';
 import { SHELL_KEYS } from '../../core/ui/templates';
 import { AllSectionsPage } from './menu/AllSectionsPage';
@@ -40,6 +35,16 @@ import { LentConfirmGate } from '../features/sharing/LentConfirmGate';
 import { RelayEndNotices } from '../features/sharing/RelayEndNotices';
 import { SearchButton, SearchDialog } from '../features/search/SearchDialog';
 import { otherDialogOpen, shortcutOpensSearch } from '../features/search/use-search';
+import { lazyScreen, preloadLazyScreens, preloadScreen } from '../components/lazy-screen';
+
+// Écrans chargés à la demande (US-018, D-327).
+const ProjectPage = lazyScreen(() => import('../features/projects/ProjectPage'), 'ProjectPage');
+const ProjectsPage = lazyScreen(() => import('../features/projects/ProjectsPage'), 'ProjectsPage');
+const AllMeetingsPage = lazyScreen(() => import('../features/meetings/AllMeetingsPage'), 'AllMeetingsPage');
+const MyWorkPage = lazyScreen(() => import('../features/my-work/MyWorkPage'), 'MyWorkPage');
+const HelpPage = lazyScreen(() => import('../features/help/HelpPage'), 'HelpPage');
+// Écran d'arrivée par défaut (`DEFAULT_LANDING`, « Mon travail ») : lu avec le cadre, sans attendre son premier affichage.
+preloadScreen(MyWorkPage);
 
 export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
   // Fermeture de la fenêtre (V2-6, D-9 d'AUD-8) : une saisie non enregistrée gardée par `dirtyGuards()` pose la question
@@ -47,6 +52,8 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
   const [closeAsk, setCloseAsk] = useState(false);
   const [closeBusy, setCloseBusy] = useState(false);
   useEffect(() => registerGeneralClosePresenter(() => setCloseAsk(true)), []);
+  // Premier écran monté : les morceaux des autres écrans sont lus en tâche de fond (US-018), la navigation reste immédiate.
+  useEffect(() => preloadLazyScreens(), []);
   // Écran d'arrivée : celui de la disposition du compte ; sans disposition enregistrée, « Mon travail »
   // (`DEFAULT_LANDING`, R-50 Q2). Le premier écran monté est celui de `DEFAULT_LANDING` (MC73-UB-11).
   const [route, setRoute] = useState<Route>(() => routeOf(DEFAULT_LANDING));

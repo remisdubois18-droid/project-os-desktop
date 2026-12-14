@@ -6,10 +6,13 @@
  * ne change pas.
  */
 import type { FeatureModule } from '../types';
-import { ConnectorsPage } from './ConnectorsPage';
 import { microsoftMeetingPanels } from './microsoft';
-import { ProjectConnectorsTab } from './ProjectConnectorsTab';
 import './connectors.css';
+import { lazyScreen } from '../../components/lazy-screen';
+
+// Écrans chargés à la demande (US-018, D-327).
+const ConnectorsPage = lazyScreen(() => import('./ConnectorsPage'), 'ConnectorsPage');
+const ProjectConnectorsTab = lazyScreen(() => import('./ProjectConnectorsTab'), 'ProjectConnectorsTab');
 
 export const connectorsFeature: FeatureModule = {
   id: 'connectors',

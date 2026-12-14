@@ -6,9 +6,12 @@
  * modèle « Complet », et toujours dans « Toutes les rubriques ». Pas d'icône propre : repli neutre du menu.
  */
 import type { FeatureModule } from '../types';
-import { MountsPage } from './MountsPage';
 import { MOUNTS_SECTION_KEY, MOUNTS_SECTION_LABEL } from './mounts-model';
 import './mounts.css';
+import { lazyScreen } from '../../components/lazy-screen';
+
+// Écrans chargés à la demande (US-018, D-327).
+const MountsPage = lazyScreen(() => import('./MountsPage'), 'MountsPage');
 
 export const mountsFeature: FeatureModule = {
   id: 'mounts',
