@@ -205,7 +205,12 @@ export function createShellHandlers(
     },
     'shell.setReminderSettings': (p) => {
       if (!reminders) throw new PosError('UNSUPPORTED', 'Les rappels de bureau ne sont pas disponibles ici.');
-      return reminders.setSettings({ ...(p.enabled !== undefined ? { enabled: p.enabled } : {}), ...(p.frequency !== undefined ? { frequency: p.frequency } : {}) });
+      return reminders.setSettings({
+        ...(p.enabled !== undefined ? { enabled: p.enabled } : {}),
+        ...(p.frequency !== undefined ? { frequency: p.frequency } : {}),
+        ...(p.hour !== undefined ? { hour: p.hour } : {}),
+        ...(p.background !== undefined ? { background: p.background } : {}),
+      });
     },
     'shell.getBoardReminderSettings': () => {
       if (!boardReminders) throw new PosError('UNSUPPORTED', 'Les rappels des cartes du tableau ne sont pas disponibles ici.');
