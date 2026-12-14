@@ -4,6 +4,7 @@ import { createCoreHandlers } from './handlers';
 import { coreMigrations } from './migrations';
 import { PersonNames, RoleNames } from './person-names';
 import { readCoreDecisions } from './decision-sources';
+import { coreItemTrashSource } from './trash-source';
 
 export const coreModule: BackendModule = {
   id: 'core',
@@ -17,6 +18,8 @@ export const coreModule: BackendModule = {
   },
   // Registre unique des décisions (D-317) : éléments de trait `decision` et décisions de jalon.
   readDecisions: (session, scope) => readCoreDecisions(session, scope),
+  // Corbeille commune (D-326) : éléments supprimés depuis leur fiche, et leur suppression définitive.
+  trashSources: [coreItemTrashSource],
   /**
    * Déclarations de réplication du noyau (pré-câblage P3-1, D3-2) : tables du contenu de l'espace, qui convergent par le
    * rejeu des opérations ; l'historique (`events`) est **reproduit** par le rejeu, avec ses propres identifiants, jamais

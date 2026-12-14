@@ -114,6 +114,8 @@ import { prepareExportTarget, writeExportFile, type ExportTarget } from '../../u
 import { ZipWriter } from '../../util/zip';
 import type { ServiceOperationKind } from '../../workspace/call-context';
 import type { WorkspaceSession } from '../../workspace/session';
+import { scrubPurgedJson, type TrashEntry } from '../../../core/trash';
+import type { PurgeOwned } from '../types';
 
 type RecordParams = ReportsApi['report.record']['parsed'];
 
@@ -140,6 +142,9 @@ interface Row {
   updated_at: string;
   updated_by: string;
   rev: number;
+  /** D-326 : point en corbeille (date, auteur), ou `NULL`. */
+  deleted_at?: string | null;
+  deleted_by?: string | null;
 }
 
 const toSummary = (r: Row): ProgressReportSummary => ({
@@ -254,7 +259,7 @@ const LIST_COLUMNS = 'id, project_id, report_date, weather, weather_note, snapsh
  */
 export function editionDocumentIdsOf(s: WorkspaceSession, projectId: string): string[] {
   // Relecture (constat 2) : seule la colonne `annex` des points qui en ont une est lue (ni cliché ni budget), dans l'ordre des points.
-  const rows = s.db.all<Pick<Row, 'annex'>>(`SELECT annex FROM progress_reports WHERE project_id = ? AND annex IS NOT NULL ${ORDER}`, projectId);
+  const rows = s.db.all<Pick<Row, 'annex'>>(`SELECT annex FROM progress_reports WHERE project_id = ? AND annex IS NOT NULL AND deleted_at IS NULL ${ORDER}`, projectId);
   return rows.flatMap((r) => storedAnnex(r)?.editions.map((e) => e.documentId) ?? []);
 }
 
@@ -375,15 +380,15 @@ export class ReportService {
 
   /* ------------------------------------------------------------------ lignes */
 
-  private row(id: string): Row {
-    const row = this.s.db.get<Row>('SELECT * FROM progress_reports WHERE id = ?', id);
+  private row(id: string, opts: { deleted?: boolean } = {}): Row {
+    const row = this.s.db.get<Row>(`SELECT * FROM progress_reports WHERE id = ? AND deleted_at IS ${opts.deleted ? 'NOT NULL' : 'NULL'}`, id);
     if (!row) throw new PosError('NOT_FOUND', 'Ce point d’avancement n’existe pas (il a peut-être été supprimé).', { id });
     return row;
   }
 
   private rows(projectId: string): Row[] {
     // Tranche b3-editeur : les choix du diaporama (images comprises, plusieurs Mio) ne sont lus que pour un point (`row`), jamais en liste.
-    return this.s.db.all<Row>(`SELECT ${LIST_COLUMNS} FROM progress_reports WHERE project_id = ? ${ORDER}`, projectId);
+    return this.s.db.all<Row>(`SELECT ${LIST_COLUMNS} FROM progress_reports WHERE project_id = ? AND deleted_at IS NULL ${ORDER}`, projectId);
   }
 
   private async full(r: Row): Promise<ProgressReport> {
@@ -502,7 +507,7 @@ export class ReportService {
   /** Dernier point et ses valeurs de rapport, pour les seules sections demandées et permises (décision à blanc). */
   async latest(projectId: string, sections: readonly ReportSection[] = []): Promise<LatestReport | null> {
     const project = this.s.projects.get(projectId);
-    const r = this.s.db.get<Row>(`SELECT * FROM progress_reports WHERE project_id = ? ${ORDER} LIMIT 1`, projectId);
+    const r = this.s.db.get<Row>(`SELECT * FROM progress_reports WHERE project_id = ? AND deleted_at IS NULL ${ORDER} LIMIT 1`, projectId);
     if (!r) return null;
     const reader = await this.readableItems(project);
     return { report: toSummary(r), context: await this.contextOf(project, r, sections, { ids: new Set(reader.items.map((i) => i.id)), scope: reader.scope }) };
@@ -517,7 +522,7 @@ export class ReportService {
     for (const id of new Set(projectIds)) {
       if (!this.s.db.get('SELECT 1 AS x FROM projects WHERE id = ?', id)) continue;
       if (!this.may('report.latest', id)) continue;
-      const r = this.s.db.get<Row>(`SELECT * FROM progress_reports WHERE project_id = ? ${ORDER} LIMIT 1`, id);
+      const r = this.s.db.get<Row>(`SELECT * FROM progress_reports WHERE project_id = ? AND deleted_at IS NULL ${ORDER} LIMIT 1`, id);
       if (r) out.push({ projectId: id, reportId: r.id, reportDate: r.report_date, weather: r.weather });
     }
     return out;
@@ -526,7 +531,7 @@ export class ReportService {
   /** Point qui précède celui-ci dans l'ordre des points (jour, puis création), ou `undefined` pour le premier. */
   private previousRow(r: Row): Row | undefined {
     return this.s.db.get<Row>(
-      `SELECT * FROM progress_reports WHERE project_id = ? AND (report_date < ? OR (report_date = ? AND (created_at < ? OR (created_at = ? AND id < ?)))) ${ORDER} LIMIT 1`,
+      `SELECT * FROM progress_reports WHERE project_id = ? AND deleted_at IS NULL AND (report_date < ? OR (report_date = ? AND (created_at < ? OR (created_at = ? AND id < ?)))) ${ORDER} LIMIT 1`,
       r.project_id,
       r.report_date,
       r.report_date,
@@ -1028,19 +1033,80 @@ export class ReportService {
     });
   }
 
+  /** Suppression (DATA-03, D-326) : le point passe en corbeille, restaurable avec son contenu (`trash.restore`). */
   remove(id: string): { removed: true } {
     return this.s.tx(() => {
       const before = this.row(id);
       this.s.projects.assertWritable(this.s.projects.get(before.project_id));
-      this.s.db.run('DELETE FROM progress_reports WHERE id = ?', id);
+      this.s.db.run('UPDATE progress_reports SET deleted_at = ?, deleted_by = ?, rev = rev + 1 WHERE id = ?', this.s.now(), this.s.actor.name, id);
       this.s.record({
         projectId: before.project_id,
         entityKind: ENTITY,
         entityId: id,
         action: 'deleted',
-        data: { ref: REF, title: formatDateFr(before.report_date), summary: `Point d’avancement du ${formatDateFr(before.report_date)} supprimé` },
+        data: { ref: REF, title: formatDateFr(before.report_date), summary: `Point d’avancement du ${formatDateFr(before.report_date)} mis à la corbeille` },
       });
       return { removed: true as const };
     });
   }
+
+
+
+}
+
+/* ------------------------------------------------------------------ corbeille commune (DATA-03, D-326) */
+
+function reportTrashEntry(r: Row): TrashEntry {
+  return {
+    kind: 'report',
+    id: r.id,
+    projectId: r.project_id,
+    ref: null,
+    title: `Point d’avancement du ${formatDateFr(r.report_date)}`,
+    typeLabel: REF,
+    deletedAt: r.deleted_at ?? r.updated_at,
+    deletedBy: r.deleted_by ?? r.updated_by,
+  };
+}
+
+/** Points d'avancement en corbeille d'un projet. */
+export function reportsInTrash(s: WorkspaceSession, projectId: string): TrashEntry[] {
+  return s.db.all<Row>(`SELECT ${LIST_COLUMNS}, deleted_at, deleted_by FROM progress_reports WHERE project_id = ? AND deleted_at IS NOT NULL`, projectId).map(reportTrashEntry);
+}
+
+/** Suppression définitive de points en corbeille (appelée par `trash`, dans sa transaction). */
+export function purgeReports(s: WorkspaceSession, projectId: string, ids: readonly string[]): PurgeOwned {
+  for (const id of ids) s.db.run('DELETE FROM progress_reports WHERE id = ? AND project_id = ? AND deleted_at IS NOT NULL', id, projectId);
+  return {};
+}
+
+/** Éléments effacés définitivement : retirés des clichés, annexes et choix du diaporama des points du projet. */
+export function purgeReportItemData(s: WorkspaceSession, projectId: string, itemIds: readonly string[]): PurgeOwned {
+  const ids = new Set(itemIds);
+  for (const r of s.db.all<{ id: string; snapshot: string; annex: string | null; deck: string | null }>('SELECT id, snapshot, annex, deck FROM progress_reports WHERE project_id = ?', projectId)) {
+    const snapshot = scrubPurgedJson(r.snapshot, ids);
+    const annex = scrubPurgedJson(r.annex, ids);
+    const deck = scrubPurgedJson(r.deck, ids);
+    if (snapshot === null && annex === null && deck === null) continue;
+    s.db.run('UPDATE progress_reports SET snapshot = ?, annex = ?, deck = ? WHERE id = ?', snapshot ?? r.snapshot, annex ?? r.annex, deck ?? r.deck, r.id);
+  }
+  return {};
+}
+
+/** Restauration depuis la corbeille (D-326) : le point revient tel qu'il était. */
+export function restoreReport(s: WorkspaceSession, id: string): TrashEntry {
+  return s.tx(() => {
+    const before = s.db.get<Row>('SELECT * FROM progress_reports WHERE id = ? AND deleted_at IS NOT NULL', id);
+    if (!before) throw new PosError('NOT_FOUND', 'Ce point d’avancement n’est pas dans la corbeille.', { id });
+    s.projects.assertWritable(s.projects.get(before.project_id));
+    s.db.run('UPDATE progress_reports SET deleted_at = NULL, deleted_by = NULL, rev = rev + 1 WHERE id = ?', id);
+    s.record({
+      projectId: before.project_id,
+      entityKind: ENTITY,
+      entityId: id,
+      action: 'restored',
+      data: { ref: REF, title: formatDateFr(before.report_date), summary: `Point d’avancement du ${formatDateFr(before.report_date)} restauré` },
+    });
+    return reportTrashEntry(before);
+  });
 }
