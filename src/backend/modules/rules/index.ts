@@ -6,6 +6,7 @@ import type { RulesApi } from '../../../core/contracts/api';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
 import { rulesMigrations } from './migrations';
 import { RuleService } from './service';
+import { deleteRowsWhere, owned } from '../../util/purge-rows';
 
 function createRuleHandlers(ctx: ModuleContext): Handlers<keyof RulesApi & string> {
   const c = () => ctx.requireSession().service('rules', (s) => new RuleService(s));
@@ -26,6 +27,8 @@ function createRuleHandlers(ctx: ModuleContext): Handlers<keyof RulesApi & strin
 
 export const rulesModule: BackendModule = {
   id: 'rules',
+  /** Suppression définitive (D-326) : exécutions et déclenchements des règles sur la carte d'un élément effacé. */
+  purgeItemData: (session, { itemIds }) => owned(deleteRowsWhere(session.db, 'rule_runs', 'card', itemIds), deleteRowsWhere(session.db, 'rule_fired', 'card', itemIds)),
   migrations: rulesMigrations,
   createHandlers: createRuleHandlers,
   /**

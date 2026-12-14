@@ -22,6 +22,7 @@ import { AnswerStore } from './answers';
 import { DataClassStore } from './data-classes';
 import { FillService } from './fill';
 import { FormulaService } from './formula';
+import { deleteRowsWhere, owned } from '../../util/purge-rows';
 
 // Le coffre (vue du module) est passé par le contexte ; la session ne le connaît pas.
 const service = (s: WorkspaceSession, secrets: SecretStore, call: ConstructorParameters<typeof ProviderService>[2]) =>
@@ -46,6 +47,8 @@ const formulaService = (s: WorkspaceSession, ask: AskService, call: NonNullable<
 
 export const providersModule: BackendModule = {
   id: 'providers',
+  /** Suppression définitive (D-326) : traces des remplissages par l'assistant d'un élément effacé. */
+  purgeItemData: (session, { itemIds }) => owned(deleteRowsWhere(session.db, 'provider_fills', 'item_id', itemIds)),
   migrations: providersMigrations,
   // Tables **propres au poste** (R-48, lot L0 de K ; M-19 répondue, REP-20261006-1720-M-19 ; choix réversible de M,
   // écrit dans sa fiche) : la clé de chaque connexion est dans le coffre de ce poste, l'adresse vise souvent ce poste

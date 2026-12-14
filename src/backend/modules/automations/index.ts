@@ -6,6 +6,7 @@ import type { AutomationApi } from '../../../core/contracts/api';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
 import { automationsMigrations } from './migrations';
 import { AutomationService } from './service';
+import { deleteRowsWhere, owned } from '../../util/purge-rows';
 
 function createAutomationHandlers(ctx: ModuleContext): Handlers<keyof AutomationApi & string> {
   const c = () => ctx.requireSession().service('automations', (s) => new AutomationService(s));
@@ -27,6 +28,14 @@ function createAutomationHandlers(ctx: ModuleContext): Handlers<keyof Automation
 
 export const automationsModule: BackendModule = {
   id: 'automations',
+  /** Suppression définitive (D-326) : exécutions, répétitions et échéances visant la carte d'un élément effacé. */
+  purgeItemData: (session, { itemIds }) =>
+    owned(
+      deleteRowsWhere(session.db, 'automation_runs', 'target_card', itemIds),
+      deleteRowsWhere(session.db, 'automation_due_occurrences', 'card', itemIds),
+      deleteRowsWhere(session.db, 'automation_due_occurrences', 'next_card', itemIds),
+      deleteRowsWhere(session.db, 'automation_due_repeats', 'target_card', itemIds),
+    ),
   migrations: automationsMigrations,
   createHandlers: createAutomationHandlers,
   /**
