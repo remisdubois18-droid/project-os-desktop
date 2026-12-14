@@ -4,7 +4,7 @@
  * du PC (`<profil>/Project OS/<nom>`). Jamais un refus ; sans espace ouvert (accueil) comme avec.
  * Profil simulé : `HOME` du processus d'essai renvoyé vers un dossier temporaire (détection réelle, `os.homedir()`).
  */
-import { existsSync, mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -14,8 +14,10 @@ let home: string;
 
 beforeEach(() => {
   env = testEnv();
-  home = join(env.root, 'profil');
-  mkdirSync(join(home, 'Dropbox'), { recursive: true });
+  mkdirSync(join(env.root, 'profil', 'Dropbox'), { recursive: true });
+  // Profil sous son chemin réel : sous Windows, le dossier temporaire est souvent écrit en nom court (RUNNER~1) et la détection
+  // rend la racine du service sous le chemin réel (nom long) ; les attendus partent donc du chemin réel.
+  home = realpathSync.native(join(env.root, 'profil'));
   vi.stubEnv('HOME', home);
   vi.stubEnv('USERPROFILE', home);
 });

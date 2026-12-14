@@ -2,6 +2,7 @@
 import { _electron as electron, type ElectronApplication, type Page } from '@playwright/test';
 import type { VaultStatusInfo } from '../../src/core/contracts/api/vault';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
+import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -163,4 +164,17 @@ export async function ensureTestVault(page: Page): Promise<void> {
     if (!ready.ok) throw new Error(ready.error.message);
     if (!['os-keyring', 'app-vault-unlocked'].includes((ready.data as VaultStatusInfo).status)) throw new Error('Le scénario exige un coffre chiffré utilisable.');
   });
+}
+
+/**
+ * Arrêt brutal de l'application (panne : aucune fermeture propre), puis attente de sa fin.
+ * Sous Windows, `kill('SIGKILL')` ne termine que le processus principal : ses processus d'Electron (GPU, rendu, utilitaires)
+ * lui survivent un moment et le relancement immédiat échouait (« WebSocket error: read ECONNRESET », recette Windows du
+ * 2026-12-13). Un plantage réel emporte toute l'application : l'arbre entier est donc terminé (`taskkill /T /F`).
+ */
+export async function arretBrutal(app: ElectronApplication): Promise<void> {
+  const child = app.process();
+  if (process.platform === 'win32' && child.pid !== undefined) spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
+  else child.kill('SIGKILL');
+  await app.waitForEvent('close').catch(() => undefined);
 }

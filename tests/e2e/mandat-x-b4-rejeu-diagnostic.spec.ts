@@ -13,12 +13,13 @@
  * espace d'équipe simulé (D-291 Q25 : pas de comptes en V1).
  */
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
-import { copyFileSync, mkdirSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { writeDocx } from '../fixtures/documents/docx-builder';
 import { NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { launch, sandbox } from './app';
+import { overwriteFile } from '../helpers/remplacer-fichier';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -139,7 +140,7 @@ test('rejouer le diagnostic des pièces : partage injoignable, rétabli incomple
 
     // 4. La DSI rétablit le partage, incomplet : PV retiré, plan d'un autre contenu.
     rmSync(paths['PV de recette']!);
-    writeFileSync(paths['Plan de câblage']!, 'plan remplacé');
+    overwriteFile(paths['Plan de câblage']!, 'plan remplacé');
     const before = snapshot(share);
     await replay.click();
     const diag = card.getByTestId('restore-diagnostic');

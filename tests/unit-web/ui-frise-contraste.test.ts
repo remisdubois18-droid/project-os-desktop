@@ -5,12 +5,13 @@
  * `lum` et `ratio` reprennent la méthode de `ui-sombre-couleurs.test.ts` (non exportés là-bas : copie de la méthode, signalée au journal).
  */
 import { describe, expect, it } from 'vitest';
+import { cheminDe } from './chemin-fichier';
 
 const nodeFs = 'node:fs';
 const nodeCp = 'node:child_process';
 const fs = (await import(nodeFs)) as { readFileSync(p: string, e: string): string };
 const cp = (await import(nodeCp)) as { execFileSync(c: string, a: string[], o: { encoding: 'utf8' }): string };
-const styles = fs.readFileSync(new URL('../../src/renderer/styles.css', import.meta.url).pathname, 'utf8');
+const styles = fs.readFileSync(cheminDe(new URL('../../src/renderer/styles.css', import.meta.url)), 'utf8');
 
 const nocomment = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, '');
 function block(css: string, selector: string): string {

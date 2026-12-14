@@ -13,6 +13,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { pptxAdapter } from '../../src/backend/modules/documents/pptx';
 import { ZipReader } from '../../src/backend/util/zip';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { pathToFileURL } from 'node:url';
 
 let env: TestEnv;
 afterEach(() => env?.cleanup());
@@ -61,7 +62,7 @@ describe('BAO-7 — diaporama de comité', () => {
     const w = await setup();
     const r = await w.app.call('report.exportDeck', { projectId: w.p.id, reportId: w.point.id, targetPath: join(w.out, 'lo.pptx') });
     const profile = mkdtempSync(join(tmpdir(), 'bao7-lo-'));
-    execFileSync(bin, [`-env:UserInstallation=file://${profile}`, '--headless', '--convert-to', 'pdf', '--outdir', w.out, r.written.path], { timeout: 120_000, stdio: 'ignore' });
+    execFileSync(bin, [`-env:UserInstallation=${pathToFileURL(profile).href}`, '--headless', '--convert-to', 'pdf', '--outdir', w.out, r.written.path], { timeout: 120_000, stdio: 'ignore' });
     expect(readdirSync(w.out)).toContain('lo.pdf');
   }, 180_000);
 });

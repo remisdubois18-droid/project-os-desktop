@@ -14,7 +14,7 @@ import { join, resolve } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { LOCAL_STT_MODEL_FILES, LOCAL_STT_SAMPLE_RATE, LOCAL_STT_VAD_FILE } from '../../src/core/providers/localStt';
 import { encodeWavPcm16Mono } from '../../src/core/recordings/wav';
-import { launch, sandbox, shot } from './app';
+import { arretBrutal, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 
 const FIX = resolve('tests/fixtures/mandat-r1-sources');
@@ -142,7 +142,7 @@ test('(a)(b)(d)(f) transcription d’un tiers importée avec sa provenance, repr
     const caps = () => api<Cap[]>(page, 'recordings.captures', { meetingId: meeting.id });
     await expect.poll(async () => (await caps())[0]?.bytes ?? 0, { timeout: 15_000 }).toBeGreaterThan(0);
     await page.waitForTimeout(1_500);
-    app.process().kill('SIGKILL');
+    await arretBrutal(app);
     ({ app, page } = await launch(s, { fakeMedia: true }));
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace partenaire');
     const after = (await api<Cap[]>(page, 'recordings.captures', { meetingId: meeting.id }))[0]!;

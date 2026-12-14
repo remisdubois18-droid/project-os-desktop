@@ -9,6 +9,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { withRecommendedRisks } from '../../src/core/risks/recommended';
 import { launch, sandbox, shot } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function publishTestMethod(page: Page): Promise<string> {
   const draft = await page.evaluate(async () => {
@@ -95,7 +96,7 @@ test('niveau de risque dans une vue Liste et sur les cartes Kanban : mis à jour
   await expect(level('RQ-1')).toHaveText('Critique');
 
   // Même niveau sur les cartes du Kanban.
-  await page.getByRole('tab', { name: 'Suivi des risques', exact: true }).click();
+  await ongletProjet(page, 'Suivi des risques', { exact: true });
   const card = page.locator('.kanban[data-view="suivi_risques"] .kanban-card[data-item-ref="RQ-1"]');
   await expect(card.locator('[data-module-column="risks.level"]')).toHaveText('Critique');
   await expect(page.locator('.kanban-card[data-item-ref="RQ-3"] [data-module-column="risks.level"]')).toHaveText('Non coté');

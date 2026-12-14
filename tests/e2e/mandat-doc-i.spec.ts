@@ -171,6 +171,9 @@ test('DOCX reçu : commentaires et révisions lus ; livrable exporté en PDF ave
   await expect(page.getByText(/Version 1 exportée en PDF par Project OS, sans programme tiers/)).toBeVisible({ timeout: 60_000 });
   await shot(page, 'doc-i-03-pdf-en-tete');
   expect(readFileSync(pdfPath).subarray(0, 5).toString('latin1')).toBe('%PDF-');
+  // Lecteur indépendant (Poppler : pdfinfo, pdftotext) absent du poste (Windows hébergé) : l'export réel est fait ci-dessus,
+  // seule la relecture page par page est sautée, avec son motif.
+  test.skip(Boolean(spawnSync('pdfinfo', ['-v'], { encoding: 'utf8' }).error), 'Poppler (pdfinfo, pdftotext) absent : relecture indépendante du PDF non jouée sur ce poste');
   const pages = Number(/Pages:\s+(\d+)/.exec(spawnSync('pdfinfo', [pdfPath], { encoding: 'utf8' }).stdout)?.[1]);
   expect(pages).toBeGreaterThanOrEqual(2);
   for (let i = 1; i <= pages; i++) {

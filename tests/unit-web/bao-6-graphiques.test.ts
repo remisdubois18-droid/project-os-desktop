@@ -20,6 +20,7 @@ import { IndicatorsPanel } from '../../src/renderer/features/portfolio/Indicator
 import { progressChartModel } from '../../src/renderer/features/portfolio/ProgressChart';
 import { NavigationContext } from '../../src/renderer/shell/navigation';
 import { setThemeChoice, subscribeTheme } from '../../src/renderer/shell/theme';
+import { cheminDe } from './chemin-fichier';
 
 const nodeFs = 'node:fs';
 const fs = (await import(nodeFs)) as { readFileSync(p: string, e: string): string; readdirSync(p: string): string[] };
@@ -129,7 +130,7 @@ group('option ECharts (fonction pure)', () => {
 });
 
 group('jetons de couleur des graphiques dans styles.css', () => {
-  const css = fs.readFileSync(new URL('../../src/renderer/styles.css', import.meta.url).pathname, 'utf8');
+  const css = fs.readFileSync(cheminDe(new URL('../../src/renderer/styles.css', import.meta.url)), 'utf8');
   const lightBlock = css.slice(css.indexOf(':root {'), css.indexOf('\n}', css.indexOf(':root {')));
   const darkBlock = css.slice(css.indexOf(":root[data-theme='dark'] {"), css.indexOf('\n}', css.indexOf(":root[data-theme='dark'] {")));
   const names = ['--chart-planned', '--chart-committed', '--chart-actual', '--chart-envelope', '--chart-progress', '--chart-text', '--chart-axis', '--chart-grid', '--chart-surface', '--chart-border', '--chart-decal'];
@@ -426,7 +427,7 @@ group('avancement du portefeuille', () => {
 });
 
 group('montage dans les écrans existants : ajout seulement', () => {
-  const read = (p: string) => fs.readFileSync(new URL(`../../src/renderer/features/${p}`, import.meta.url).pathname, 'utf8');
+  const read = (p: string) => fs.readFileSync(cheminDe(new URL(`../../src/renderer/features/${p}`, import.meta.url)), 'utf8');
   it('onglet Budget : entre les alertes (totaux) et les lignes', () => {
     const s = read('finance/BudgetTab.tsx');
     expect(s.indexOf('<BudgetChart summary={s} />')).toBeGreaterThan(s.indexOf('data-finance="alertes"'));
@@ -438,7 +439,7 @@ group('montage dans les écrans existants : ajout seulement', () => {
     expect(s.indexOf('<BudgetCockpitChart summary={s} />')).toBeGreaterThan(s.indexOf('</dl>'));
   });
   it('seul echarts-setup.ts importe ECharts ; aucun écran ne le connaît', () => {
-    const chartDir = new URL('../../src/renderer/components/chart/', import.meta.url).pathname;
+    const chartDir = cheminDe(new URL('../../src/renderer/components/chart/', import.meta.url));
     for (const f of fs.readdirSync(chartDir)) {
       const text = fs.readFileSync(chartDir + f, 'utf8');
       if (f === 'echarts-setup.ts' || f.endsWith('.d.ts')) continue;

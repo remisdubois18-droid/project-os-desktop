@@ -21,6 +21,7 @@ import { methodePV } from '../fixtures/bao14/methode';
 import { writeRecuPptx } from '../fixtures/formats/recus-builder';
 import { STORED_PNG_PASTED } from '../fixtures/tableau-blanc/images-rangees';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { pathToFileURL } from 'node:url';
 
 let env: TestEnv;
 afterEach(() => env?.cleanup());
@@ -126,7 +127,7 @@ describe('Mandat b3-editeur — réordonner, dupliquer, retirer dans Project OS'
     if (lo) {
       const profile = mkdtempSync(join(tmpdir(), 'mandat-b3-editeur-lo-'));
       const pdfDir = mkdtempSync(join(tmpdir(), 'mandat-b3-editeur-pdf-'));
-      execFileSync(lo, [`-env:UserInstallation=file://${profile}`, '--headless', '--convert-to', 'pdf', '--outdir', pdfDir, v2], { timeout: 120_000, stdio: 'ignore' });
+      execFileSync(lo, [`-env:UserInstallation=${pathToFileURL(profile).href}`, '--headless', '--convert-to', 'pdf', '--outdir', pdfDir, v2], { timeout: 120_000, stdio: 'ignore' });
       expect(readdirSync(pdfDir).some((f) => f.endsWith('.pdf'))).toBe(true);
     } else t.annotate('LibreOffice absent : ouverture non essayée');
   }, 240_000);

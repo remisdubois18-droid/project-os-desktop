@@ -12,12 +12,12 @@
  * Panne : la version 2 est altérée sur le disque ; le nombre n'est plus dit, l'encart et la ligne restent comme avant.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { p, writeDocx } from '../fixtures/documents/docx-builder';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { overwriteFile } from '../helpers/remplacer-fichier';
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -171,7 +171,7 @@ test('visa avec réserves exclu par la méthode, sections « à rédiger » mont
   await expect(page.locator('.project-history')).toContainText('Preuve gardée avec la décision : « PV de recette » version 2');
 
   // Panne : la version 2 est altérée sur le disque. L'encart ne dit plus de nombre (jamais 0) ; le circuit et ses visas restent.
-  writeFileSync(v2.absolutePath, 'fichier altéré');
+  overwriteFile(v2.absolutePath, 'fichier altéré');
   await ongletProjet(page, 'Documents');
   await page.getByRole('button', { name: /PV-1 PV de recette/ }).first().click();
   await page.getByRole('button', { name: 'Fiche et statut' }).click();

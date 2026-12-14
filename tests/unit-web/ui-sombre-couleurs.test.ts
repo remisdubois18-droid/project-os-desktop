@@ -4,13 +4,14 @@
  * texte, 3 pour les contours de contrôle) calculés sur les valeurs réelles des jetons, dans les deux thèmes.
  */
 import { describe, expect, it } from 'vitest';
+import { cheminDe } from './chemin-fichier';
 
 const nodeFs = 'node:fs';
 const fs = (await import(nodeFs)) as {
   readFileSync(p: string, e: string): string;
   readdirSync(p: string, o: { recursive: true }): string[];
 };
-const root = new URL('../../src/renderer/', import.meta.url).pathname;
+const root = cheminDe(new URL('../../src/renderer/', import.meta.url));
 const sheets: Record<string, string> = {};
 for (const f of fs.readdirSync(root, { recursive: true })) if (f.endsWith('.css')) sheets[`src/renderer/${f}`] = fs.readFileSync(root + f, 'utf8');
 const styles = sheets['src/renderer/styles.css']!;

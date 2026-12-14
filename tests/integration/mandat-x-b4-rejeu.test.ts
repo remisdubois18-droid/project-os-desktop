@@ -8,7 +8,7 @@
  * Panne : partage encore injoignable (état distinct, rien d'autre). Espace d'équipe simulé : un compte sans droit de
  * sauvegarde n'obtient rien. Même PC : une sauvegarde sans liste exclue, restaurée sur le poste qui a réglé le dossier, le dit.
  */
-import { copyFileSync, mkdirSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -16,6 +16,7 @@ import type { Binding } from '../../src/core/contracts/api/documents';
 import { NOTE_BINDINGS, NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { CORPUS_DIR } from '../fixtures/formats/corpus';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { overwriteFile } from '../helpers/remplacer-fichier';
 
 const hooks = vi.hoisted(() => ({ hashed: [] as string[], onHash: null as null | ((path: string) => Promise<void>) }));
 vi.mock('../../src/backend/util/hash', async (importOriginal) => {
@@ -148,7 +149,7 @@ describe('x-b4 — rejouer le diagnostic des pièces depuis l’espace ouvert', 
     // La DSI rétablit le partage, mais d'une sauvegarde incomplète : le PV manque, le plan a un autre contenu.
     renameSync(away, shared);
     rmSync(pv.path);
-    writeFileSync(plan.path, 'plan de câblage remplacé');
+    overwriteFile(plan.path, 'plan de câblage remplacé');
     const before = await settledSnapshot(shared);
     const events = eventCount(station);
     const partial = await station.call('backup.diagnoseDocuments');
@@ -169,7 +170,8 @@ describe('x-b4 — rejouer le diagnostic des pièces depuis l’espace ouvert', 
 
     // La DSI restaure les deux pièces : plus rien ne manque, plus de date.
     copyFileSync(join(keep, 'pv'), pv.path);
-    copyFileSync(join(keep, 'plan'), plan.path);
+    // Plan altéré sur place, rangé en lecture seule : réécrit comme la DSI le ferait (copyFileSync refuse sous Windows).
+    overwriteFile(plan.path, readFileSync(join(keep, 'plan')));
     const whole = await station.call('backup.diagnoseDocuments');
     expect(whole.documents).toMatchObject({ present: 3, problems: 0 });
     expect(whole.documents!.requestFrom).toBeUndefined();

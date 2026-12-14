@@ -19,6 +19,7 @@ import { noteMethod, NOTE_METHOD_KEY } from '../fixtures/documents/method';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { exigerLibreOffice } from '../helpers/exigence-composants.mjs';
+import { pathToFileURL } from 'node:url';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -65,7 +66,7 @@ async function importVersion(page: Page, docView: ReturnType<Page['locator']>, p
 function realDoc(root: string, name: string, o: Parameters<typeof writeWordLikeDocx>[1] = {}): string {
   const work = mkdtempSync(join(root, 'lo-'));
   const docx = writeWordLikeDocx(join(work, `${name}.docx`), o);
-  const out = spawnSync('soffice', ['--headless', `-env:UserInstallation=file://${join(work, 'profil')}`, '--convert-to', 'doc', '--outdir', work, docx], { encoding: 'utf8', timeout: 120_000 });
+  const out = spawnSync('soffice', ['--headless', `-env:UserInstallation=${pathToFileURL(join(work, 'profil')).href}`, '--convert-to', 'doc', '--outdir', work, docx], { encoding: 'utf8', timeout: 120_000 });
   const doc = join(work, `${name}.doc`);
   if (!existsSync(doc)) throw new Error(`LibreOffice n'a pas produit ${doc} : ${out.stderr}`);
   const dir = mkdtempSync(join(root, 'recu-'));

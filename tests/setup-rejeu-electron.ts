@@ -20,7 +20,10 @@
  * Refus explicites, avant tout essai (jamais un rejeu qui paraîtrait prouver sans le pouvoir) : montage chargé sans la
  * variable, ou hors du Node d'Electron (`process.versions.electron` absent, ou ELECTRON_RUN_AS_NODE différent de 1).
  */
+import { fork } from 'node:child_process';
+import { EventEmitter } from 'node:events';
 import { appIsPackaged } from '../src/backend/app/packaged';
+import { registerNodeProcessHost, type NodeChild } from '../src/backend/util/node-process';
 
 const VARIABLE = 'POS_TEST_REJEU_ELECTRON';
 
@@ -35,3 +38,35 @@ if (!process.versions.electron || process.env.ELECTRON_RUN_AS_NODE !== '1') {
 (process as NodeJS.Process & { defaultApp?: boolean }).defaultApp = true;
 // Le montage n'a de sens que tant que le produit lit cette valeur : sinon, échec ici plutôt qu'essais refusés plus loin.
 if (appIsPackaged()) throw new Error('Montage du rejeu : process.defaultApp posé, mais appIsPackaged() rend encore vrai (règle du produit changée ?).');
+
+// Processus fils des essais (passerelle XLSB, lecteur ONE…) : depuis SEC-02, le produit refuse `child_process.fork` sous
+// Electron (il exigerait ELECTRON_RUN_AS_NODE, donc le fusible RunAsNode, coupé dans l'application, qui passe par
+// `utilityProcess`). Ce rejeu ne vise que les retraits du processus principal (Node d'Electron, libc++) : les fils y sont
+// lancés par le binaire d'Electron des dépendances de développement (fusibles d'origine), avec ELECTRON_RUN_AS_NODE=1, par un
+// hôte propre au rejeu installé comme le serait celui de l'application. Le produit installé n'en sait rien (job « Installateur »).
+registerNodeProcessHost({
+  fork(modulePath, args, options) {
+    const child = fork(modulePath, [...args], {
+      cwd: options.cwd,
+      env: { ...options.env, ELECTRON_RUN_AS_NODE: '1' },
+      execArgv: [...(options.execArgv ?? [])],
+      stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
+    });
+    const events = new EventEmitter() as EventEmitter & NodeChild;
+    let ended = false;
+    child.on('error', (e) => events.emit('error', e));
+    child.on('close', (code) => {
+      if (ended) return;
+      ended = true;
+      events.emit('exit', code);
+    });
+    return Object.assign(events, {
+      stdout: child.stdout!,
+      stderr: child.stderr!,
+      pid: child.pid,
+      kill: () => {
+        if (child.exitCode === null && child.signalCode === null) child.kill();
+      },
+    });
+  },
+});

@@ -282,7 +282,7 @@ test('« Commencer avec les statuts de la méthode » : un tableau à étapes sa
   await api(page, 'projects.migrate', { id: projectId, rev: project.rev, toVersion: published.version, toKey: draft.key, acceptDataLoss: true });
   for (const t of ['Une', 'Deux']) await api(page, 'items.create', { projectId, typeKey: 'action', title: t });
   await page.getByRole('button', { name: 'Projet sans colonne' }).first().click();
-  await page.getByRole('tab', { name: 'Second tableau', exact: true }).click();
+  await ongletProjet(page, 'Second tableau', { exact: true });
   await expect(page.getByTestId('kanban-add-column')).toContainText('Ce tableau n’a pas encore de colonnes.');
   await expect(page.locator('.kanban-col')).toHaveCount(1);
   await expect(page.locator('.kanban-col[data-column-id=""] .kanban-card')).toHaveCount(2);
