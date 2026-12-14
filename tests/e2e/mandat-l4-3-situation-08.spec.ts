@@ -38,6 +38,8 @@ test('situation 08 : 6 j pour 4 j, report (A) et renfort (B) comparés, A appliq
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.getByLabel('Nom de l’espace').fill('Situation 08');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Situation08'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await api(page, 'methods.importDefinition', { definition: pilotageSimpleMethod() });
   const jaures = await api<{ id: string }>(page, 'projects.create', { name: 'École Jaurès', methodKey: 'exemple.simple_pilotage', fields: {} });

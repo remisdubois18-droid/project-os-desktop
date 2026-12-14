@@ -47,6 +47,8 @@ test('DOCX en anglais (langue notée par Word) : modifiable dans Project OS, lan
   await page.getByLabel('Nom de l’espace').fill('Portail');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Portail'));
   await page.getByLabel('Votre nom').fill('Claire');
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Portail');
   await api(page, 'methods.importDefinition', { definition: noteMethod() });

@@ -115,6 +115,8 @@ test('graphiques du budget, du tableau de bord et du portefeuille : à la demand
   });
   await page.getByLabel('Nom de l’espace').fill('Graphiques');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Graphiques'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await publishTestMethod(page);
 

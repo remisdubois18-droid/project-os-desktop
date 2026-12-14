@@ -39,6 +39,8 @@ test('vue et planning exportés en PDF par l’impression intégrée de l’appl
   await page.getByLabel('Nom de l’espace').fill('Espace PDF');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace PDF'));
   await page.getByLabel('Votre nom').fill('Camille Test');
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await api(page, 'methods.importDefinition', { definition: noteMethod() });
   const project = await api<{ id: string }>(page, 'projects.create', { name: 'Refonte intranet', code: 'PRJ', methodKey: 'test.documents' });

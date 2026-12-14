@@ -13,6 +13,8 @@ test('RAID : bloc réglé dans le Studio, problème créé et vu dans l’onglet
   const { app, page } = await launch(s);
   await page.getByLabel('Nom de l’espace').fill('RAID');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'RAID'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('RAID');
 

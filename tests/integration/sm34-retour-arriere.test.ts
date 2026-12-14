@@ -15,12 +15,11 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { SqliteDb } from '../../src/backend/db/sqlite';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import { workspacePaths } from '../../src/backend/workspace/layout';
 import type { ContenuEspace } from '../fixtures/espace-reference/construire';
 import { NOM_ARCHIVE, NOM_CONTENU } from '../fixtures/espace-reference/construire';
-import { testEnv, type TestEnv } from '../helpers/backend';
+import { openWorkspaceDbFile, testEnv, type TestEnv } from '../helpers/backend';
 import { sansFourniesAjoutees } from '../helpers/fournies-depuis-archive';
 
 const DOSSIER = join(__dirname, '..', 'fixtures', 'espace-reference');
@@ -44,7 +43,7 @@ const TABLES: Record<string, string> = {
 };
 
 function lire(directory: string) {
-  const db = new SqliteDb(workspacePaths(directory).db);
+  const db = openWorkspaceDbFile(workspacePaths(directory).db, env.root);
   try {
     const lignes: Record<string, unknown[]> = {};
     for (const [nom, sql] of Object.entries(TABLES)) lignes[nom] = db.all(sql);

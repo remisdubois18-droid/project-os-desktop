@@ -32,6 +32,8 @@ test('commentaires et notes de réunion : trouvés par « Rechercher », un clic
   await page.getByLabel('Nom de l’espace').fill('Équipe');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Equipe'));
   await page.getByLabel('Votre nom').fill('Camille Test');
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
   const p = await api<{ id: string }>(page, 'projects.create', { name: 'Projet pomme', methodKey: 'builtin.simple', methodVersion: '1.3.0', fields: {} });

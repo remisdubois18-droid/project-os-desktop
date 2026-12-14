@@ -60,6 +60,8 @@ test('gestes du Studio sur la méthode volumineuse : ouverture, essai, publicati
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.getByLabel('Nom de l’espace').fill('Mesure');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Mesure'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Mesure');
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });

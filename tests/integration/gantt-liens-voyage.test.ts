@@ -43,7 +43,7 @@ describe('fichier du projet (.posprojet)', () => {
     env = testEnv();
     const sans = BACKEND_MODULES.map((m) => (m.id === 'core' ? { ...m, migrations: m.migrations.filter((x) => !/^core\.0018_/.test(x.id)) } : m));
     const ancien = env.makeApp({ settingsDir: join(env.root, 'reglages-ancien'), defaultWorkspacesDir: join(env.root, 'espaces'), defaultUserName: 'Ancien', secrets: new MemorySecretStore(), modules: sans });
-    await ancien.call('workspace.create', { directory: join(env.root, 'espaces', 'Ancien'), name: 'Espace ancien' });
+    await ancien.call('workspace.create', { password: 'essai-chiffrement', directory: join(env.root, 'espaces', 'Ancien'), name: 'Espace ancien' });
     const marie = (await poste(env, 'Marie')).app;
     const pr = await ancien.call('projects.create', { name: 'Avant', methodKey: 'builtin.simple' });
     const a = await ancien.call('items.create', { projectId: pr.id, typeKey: 'action', title: 'A' });
@@ -63,7 +63,7 @@ describe('fichier du projet (.posprojet)', () => {
     // Le même espace, ouvert par la version à jour (migration), lit le lien « fin → début, 0 jour » (voir aussi `gantt-liens-contrat`).
     await ancien.call('workspace.close');
     const neuf = env.makeApp({ settingsDir: join(env.root, 'reglages-neuf'), secrets: new MemorySecretStore() });
-    await neuf.call('workspace.open', { directory: join(env.root, 'espaces', 'Ancien') });
+    await neuf.call('workspace.open', { password: 'essai-chiffrement', directory: join(env.root, 'espaces', 'Ancien') });
     expect(await neuf.call('links.list', { projectId: pr.id })).toEqual([
       { id: 'lien-avant', projectId: pr.id, fromId: b.id, toId: a.id, kind: 'depends_on', createdAt: '2026-11-01T08:00:00.000Z', createdBy: 'Ancien' },
     ]);
@@ -74,7 +74,7 @@ describe('export JSON', () => {
   it('en clair, anonymisé ou non : le lien typé porte ses deux champs ; un lien « fin → début, 0 jour » n’en porte aucun', async () => {
     env = testEnv();
     const x = env.makeApp();
-    await x.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'WS' });
+    await x.call('workspace.create', { password: 'essai-chiffrement', directory: join(env.workspacesDir, 'ws'), name: 'WS' });
     const pr = await x.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' });
     const a = await x.call('items.create', { projectId: pr.id, typeKey: 'action', title: 'A' });
     const b = await x.call('items.create', { projectId: pr.id, typeKey: 'action', title: 'B' });

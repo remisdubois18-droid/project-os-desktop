@@ -24,6 +24,8 @@ test('dépendance entre projets visible dans l’historique du projet amont, cr�
   const { app, page } = await launch(s);
   await page.getByLabel('Nom de l’espace').fill('Espace amont');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace amont'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.getByRole('button', { name: 'Projets', exact: true })).toBeVisible();
 

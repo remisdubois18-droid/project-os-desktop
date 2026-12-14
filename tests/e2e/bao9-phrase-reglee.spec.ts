@@ -67,6 +67,8 @@ test('phrase réglée par l’espace puis par le projet : refus de la liste ferm
     await page.getByLabel('Nom de l’espace').fill('Espace phrase réglée');
     await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Phrase reglee'));
     await page.getByLabel('Votre nom').fill('Camille Essai');
+    await page.locator('#ws-password').fill('essai-chiffrement');
+    await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace phrase réglée');
     await ensureTestVault(page);

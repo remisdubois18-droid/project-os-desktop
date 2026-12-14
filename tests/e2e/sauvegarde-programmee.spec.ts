@@ -24,6 +24,8 @@ test('réglage → passage forcé → fichier chiffré → bandeau après 7 jour
     await page.getByLabel('Nom de l’espace').fill('Espace programmé');
     await page.getByLabel('Dossier de l’espace').fill(join(poste.workspaces, 'Espace programmé'));
     await page.getByLabel('Votre nom').fill('Camille Test');
+    await page.locator('#ws-password').fill('essai-chiffrement');
+    await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace programmé');
     await ensureTestVault(page);

@@ -17,6 +17,8 @@ test('captures du guide : Réunions de tous les projets, Aide « Pour commencer 
   const { app, page } = await launch(s);
   await page.getByLabel('Nom de l’espace').fill('Démonstration');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Demonstration'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
 

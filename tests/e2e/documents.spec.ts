@@ -54,6 +54,8 @@ test('document géré : modèle, génération, ouverture, modification externe, 
   await page.getByLabel('Nom de l’espace').fill('Espace documents');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace documents'));
   await page.getByLabel('Votre nom').fill('Camille Test');
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace documents');
 
@@ -214,6 +216,8 @@ test('bibliothèque générique : aperçu, ajout sans association, copie, associ
   let { app, page } = await launch(s);
   await page.getByLabel('Nom de l’espace').fill('Espace bibliothèque');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace bibliotheque'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace bibliothèque');
   await api(page, 'methods.importDefinition', { definition: noteMethod() });
@@ -285,6 +289,8 @@ test('tableau de bord : encart « Documents à examiner » pour une nouvelle ver
   const { app, page } = await launch(s);
   await page.getByLabel('Nom de l’espace').fill('Espace examen');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace examen'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace examen');
   await api(page, 'methods.importDefinition', { definition: noteMethod() });

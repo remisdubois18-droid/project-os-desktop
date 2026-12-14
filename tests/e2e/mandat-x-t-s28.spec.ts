@@ -61,6 +61,8 @@ test('S28 : réserve suivie par un ticket GLPI repris en CSV ; statut repris ; t
     await page.getByLabel('Nom de l’espace').fill('Recette accueil');
     await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Recette accueil'));
     await page.getByLabel('Votre nom').fill('Claire Petit');
+    await page.locator('#ws-password').fill('essai-chiffrement');
+    await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Recette accueil');
     const project = (await api<{ id: string }>(page, 'projects.create', { name: 'Accueil du public', methodKey: 'builtin.phases' })).id;

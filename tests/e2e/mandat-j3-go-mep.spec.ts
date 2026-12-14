@@ -28,6 +28,8 @@ async function api<T = Json>(page: Page, method: string, params?: unknown): Prom
 async function espace(page: Page, nom: string, dossier: string) {
   await page.getByLabel('Nom de l’espace').fill(nom);
   await page.getByLabel('Dossier de l’espace').fill(dossier);
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText(nom);
 }

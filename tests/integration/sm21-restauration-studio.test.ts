@@ -59,7 +59,7 @@ describe('SM-21 (1) — restauration dans un dossier vide : mêmes nombres et em
     await expect(b.call('backup.inspect', { path: archive, password: MOT_DE_PASSE })).resolves.toMatchObject({ valid: true });
     const r = await b.call('backup.restore', { path: archive, directory: dossier, password: MOT_DE_PASSE });
     expect(r.summary).toEqual(info.summary);
-    await b.call('workspace.open', { directory: dossier });
+    await b.call('workspace.open', { password: 'essai-chiffrement', directory: dossier });
     const apres = empreintesDe(b);
     expect(apres.nombres).toEqual(avant.nombres);
     expect(apres.empreintes).toEqual(avant.empreintes);
@@ -81,12 +81,15 @@ describe('SM-21 (1) — restauration dans un dossier vide : mêmes nombres et em
 
 /* ------------------------------------------------------------------ (3) arrêt brutal pendant une sauvegarde */
 
+// Le module natif de SQLite chiffrant (D-315) est désigné par son chemin : le script regroupé ne le trouve pas seul.
 const CHILD_SOURCE = `
+import { configureSqliteBinding } from './src/backend/db/sqlite';
 import { BackendApp } from './src/backend/app/backend-app';
+configureSqliteBinding(${JSON.stringify(resolve(`node_modules/better-sqlite3-multiple-ciphers/prebuilds/${process.platform}-${process.arch}.node`))});
 const [settingsDir, dir, destination, pw] = process.argv.slice(2);
 const app = new BackendApp({ settingsDir, appName: 'Project OS', appVersion: '0.0.0-test', platform: process.platform, desktop: false,
   defaultWorkspacesDir: settingsDir, defaultUserName: 'Enfant' });
-app.call('workspace.open', { directory: dir }).then(() => app.call('backup.create', { destination, password: pw }))
+app.call('workspace.open', { password: 'essai-chiffrement', directory: dir }).then(() => app.call('backup.create', { destination, password: pw }))
   .then(() => process.stdout.write('TERMINE'), (e) => { process.stdout.write('ERREUR ' + e.message); process.exit(3); });
 `;
 let childDir: string;
@@ -160,13 +163,14 @@ describe('SM-21 (3) — arrêt brutal pendant une sauvegarde : l’espace reste 
     mkdirSync(sorties, { recursive: true });
     const dest = join(sorties, 'studio.posbackup');
 
-    await lancerEtTuer([join(env.root, 'reglages-enfant'), espace.directory, dest, MOT_DE_PASSE], () => temporaires(sorties).some((t) => bytesUnder(join(sorties, t)) > 4 * 1024 * 1024));
+    // Même poste que l'auteur (D-315 : la clé de l'espace y est gardée) ; seul le processus diffère.
+    await lancerEtTuer([join(env.root, 'reglages-Auteur'), espace.directory, dest, MOT_DE_PASSE], () => temporaires(sorties).some((t) => bytesUnder(join(sorties, t)) > 4 * 1024 * 1024));
     expect(existsSync(dest)).toBe(false);
     expect(temporaires(sorties)).toHaveLength(1);
 
     // Relance : verrou orphelin repris, espace utilisable, mêmes empreintes, écriture possible.
     const b = poste('Auteur');
-    await b.call('workspace.open', { directory: espace.directory });
+    await b.call('workspace.open', { password: 'essai-chiffrement', directory: espace.directory });
     const apres = empreintesDe(b);
     expect(apres.nombres).toEqual(avant.nombres);
     expect(apres.empreintes).toEqual(avant.empreintes);
@@ -178,7 +182,7 @@ describe('SM-21 (3) — arrêt brutal pendant une sauvegarde : l’espace reste 
     const c = poste('Receveur');
     const dossier = join(env.root, 'restaure');
     await c.call('backup.restore', { path: dest, directory: dossier, password: MOT_DE_PASSE });
-    await c.call('workspace.open', { directory: dossier });
+    await c.call('workspace.open', { password: 'essai-chiffrement', directory: dossier });
     const restaure = empreintesDe(c);
     expect(restaure.nombres.method_draft_archive).toBe(avant.nombres.method_draft_archive);
     expect(restaure.nombres.items_documents).toBe(avant.nombres.items_documents! + 1);

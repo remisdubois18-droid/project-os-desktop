@@ -37,6 +37,8 @@ test('simuler un glissement : la Fibre du Réseau glisse de 3 jours de travail ;
   await page.getByLabel('Nom de l’espace').fill('Programme');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Programme'));
   await page.getByLabel('Votre nom').fill('Camille');
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await api(page, 'methods.importDefinition', { definition: pilotageSimpleMethod() });
   const create = (name: string) => api<{ id: string }>(page, 'projects.create', { name, methodKey: 'exemple.simple_pilotage', fields: {} });

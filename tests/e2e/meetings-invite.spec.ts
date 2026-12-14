@@ -14,6 +14,8 @@ async function createWorkspace(page: Page, workspaces: string) {
   await page.getByLabel('Nom de l’espace').fill('Équipe');
   await page.getByLabel('Dossier de l’espace').fill(join(workspaces, 'Equipe'));
   await page.getByLabel('Votre nom').fill('Camille Test');
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
 }
 

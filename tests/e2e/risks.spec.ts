@@ -40,6 +40,8 @@ test('registre et matrice : mêmes risques, cotation modifiée, historique, rela
   let { app, page } = await launch(s);
   await page.getByLabel('Nom de l’espace').fill('Risques');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Risques'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await publishTestMethod(page);
 
@@ -134,6 +136,8 @@ test('exemple de pilotage appliqué explicitement : risques, budget et charge, s
   const { app, page } = await launch(s);
   await page.getByLabel('Nom de l’espace').fill('Simple');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Simple'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
 
   // La méthode simple fournie (1.7.0) a le registre des risques, échelles d'exemple (FUN-01, D-312), mais pas de budget.

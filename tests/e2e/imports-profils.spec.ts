@@ -56,6 +56,8 @@ test('profils d’outils : Jira puis Asana, second export, mises à jour sans do
   await page.getByLabel('Nom de l’espace').fill('Profils d’outils');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Profils d’outils'));
   await page.getByLabel('Votre nom').fill('Camille Test');
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Profils d’outils');
   const projectJira = (await api<{ id: string }>(page, 'projects.create', { name: 'Suivi Jira', methodKey: 'builtin.simple' })).id;
@@ -160,6 +162,8 @@ test('profils d’outils : numéro de ticket (clé externe), titre modifié retr
   await page.getByLabel('Nom de l’espace').fill('Numéros de ticket');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Numéros de ticket'));
   await page.getByLabel('Votre nom').fill('Camille Test');
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Numéros de ticket');
   const project = (await api<{ id: string }>(page, 'projects.create', { name: 'Tickets Jira', methodKey: 'builtin.simple' })).id;
@@ -215,6 +219,8 @@ test('profil Redmine (CONN-S1a2) : numéro « # » en clé externe, second expor
   await page.getByLabel('Nom de l’espace').fill('Demandes Redmine');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Demandes Redmine'));
   await page.getByLabel('Votre nom').fill('Camille Test');
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Demandes Redmine');
   const project = (await api<{ id: string }>(page, 'projects.create', { name: 'Portail Redmine', methodKey: 'builtin.simple' })).id;

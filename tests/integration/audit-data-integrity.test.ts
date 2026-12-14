@@ -6,7 +6,8 @@ import { SqliteDb } from '../../src/backend/db/sqlite';
 import { requiredFiles, requireFilesOnDisk } from '../../src/backend/workspace/integrity';
 import { ZipReader, ZipWriter } from '../../src/backend/util/zip';
 import { BACKUP_MANIFEST_ENTRY, DB_ENTRY } from '../../src/core/backup/format';
-import { testEnv, type TestEnv } from '../helpers/backend';
+import { openWorkspaceDb, testEnv, type TestEnv } from '../helpers/backend';
+import { StationKeyStore } from '../../src/backend/workspace/keys';
 import { NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { writeDocx } from '../fixtures/documents/docx-builder';
 
@@ -43,7 +44,9 @@ function corruptArchive(source: string, destination: string, fault: string, vers
   else {
     const dbPath = join(env.root, `injection-${fault}.sqlite`);
     writeFileSync(dbPath, entries.get(DB_ENTRY)!);
-    const db = new SqliteDb(dbPath);
+    // Base chiffrée (D-315) : clé de l'espace sauvegardé, gardée sur le poste des essais.
+    const keyId = (JSON.parse(entries.get('project-os-key.json')!.toString()) as { keyId: string }).keyId;
+    const db = new SqliteDb(dbPath, { key: new StationKeyStore(env.settingsDir, null).get(keyId)!.key });
     try {
       if (fault === 'clé étrangère') {
         db.exec('PRAGMA foreign_keys=OFF');
@@ -76,7 +79,7 @@ describe('ARCH-001 : intégrité référentielle et fichiers conservés', () => 
     expect(existsSync(destination)).toBe(false);
     await app.call('workspace.close');
     await expect(app.call('workspace.open', { directory })).rejects.toMatchObject({ code: 'WORKSPACE_INVALID', details: { integrity: 'foreign_keys' } });
-    const raw = new SqliteDb(join(directory, 'workspace.sqlite'), { readOnly: true });
+    const raw = openWorkspaceDb(directory, env.settingsDir, { readOnly: true });
     try { expect(raw.get('SELECT project_id, title FROM items WHERE id = ?', item.id)).toMatchObject({ project_id: 'projet-absent', title: 'Avant' }); }
     finally { raw.close(); }
   });

@@ -33,6 +33,8 @@ test('réinitialiser la comparaison d’une source Redmine après un coffre remp
     await page.getByLabel('Nom de l’espace').fill('Espace sources');
     await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Sources'));
     await page.getByLabel('Votre nom').fill('Recette fictive');
+    await page.locator('#ws-password').fill('essai-chiffrement');
+    await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace sources');
     await ensureTestVault(page);

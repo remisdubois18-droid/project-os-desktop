@@ -101,6 +101,8 @@ async function etat(page: Page, projectName: string) {
 async function espaceEtMethode(page: Page, dossier: string): Promise<void> {
   await page.getByLabel('Nom de l’espace').fill('Espace fictif');
   await page.getByLabel('Dossier de l’espace').fill(join(dossier, 'Espace fictif'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace fictif');
   await api(page, 'methods.importDefinition', { definition });
@@ -223,6 +225,8 @@ test('projet existant d’une méthode de la bibliothèque : la réunion de dép
   const { app, page } = await launch(s);
   await page.getByLabel('Nom de l’espace').fill('Espace fictif');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace fictif'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace fictif');
   await api(page, 'methods.importDefinition', { definition: etapes_2_2_0 });

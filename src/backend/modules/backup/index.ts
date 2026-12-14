@@ -263,7 +263,7 @@ async function listAutomatic(s: WorkspaceSession, ctx: ModuleContext): Promise<A
       // Archives automatiques chiffrées (clé d'espace du coffre) comme héritées en clair.
       // « valide » porte sur l'archive entière : lire son seul manifeste ne prouve
       // ni les fichiers, ni les relations SQL (audit ARCH-001).
-      const checked = await inspectArchive(path, knownMigrations(ctx), ctx.app.modules, undefined, { resolveKey }, (file, archived) => resolveWorkspaceKey(file, ctx.app.keys, path, undefined, false, archived).key);
+      const checked = await inspectArchive(path, knownMigrations(ctx), ctx.app.modules, undefined, { resolveKey }, (file, archived) => resolveWorkspaceKey(file, ctx.app.keys, path, undefined, archived).key);
       const m = checked.manifest;
       out.push({
         path,
@@ -337,7 +337,7 @@ export const backupModule: BackendModule = {
     });
     // Clé de la base d'une sauvegarde d'espace chiffré (D-315) : gardée sur ce poste, sinon ouverte par le mot de passe de l'espace saisi.
     const dbKey = (workspacePassword: string | undefined) => (file: WorkspaceKeyFile, archived: Uint8Array | undefined) =>
-      resolveWorkspaceKey(file, ctx.app.keys, 'sauvegarde', workspacePassword, false, archived).key;
+      resolveWorkspaceKey(file, ctx.app.keys, 'sauvegarde', workspacePassword, archived).key;
     return {
       'backup.create': (p) =>
         ops.run('create', 'Préparation de la sauvegarde', async (ctl) => {
