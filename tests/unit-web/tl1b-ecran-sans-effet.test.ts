@@ -39,7 +39,7 @@ describe('l’écran des rappels du projet ne bouge pas', () => {
     const r = computeReminders([{ id: 'p', name: 'Projet à étapes', definition: simpleMethod, items: steps }], '2026-10-30');
     const render = () =>
       renderToStaticMarkup(
-        createElement(ReminderPanel, { reminders: r, today: '2026-10-30', settings: { available: true, enabled: true, frequency: 'launch' }, skipped: { projects: 0, failed: 0, phases: 0 }, onOpen: () => undefined, onSettings: () => undefined, settingsError: null }),
+        createElement(ReminderPanel, { reminders: r, today: '2026-10-30', settings: { available: true, enabled: true, frequency: 'launch', hour: 9, background: false }, skipped: { projects: 0, failed: 0, phases: 0 }, onOpen: () => undefined, onSettings: () => undefined, settingsError: null }),
       );
     const html = render();
     expect(html).toBe(render());

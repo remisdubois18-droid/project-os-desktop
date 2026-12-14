@@ -25,7 +25,8 @@ async function run(counts: ReminderCounts): Promise<ReminderCounts[]> {
   const stop = mod.startLaunchReminder({
     load: async () => counts,
     notify: async (c) => (calls.push(c), { shown: true }),
-    frequency: async () => 'launch',
+    settings: async () => ({ frequency: 'launch', hour: 9 }),
+    hour: () => 10,
     say: () => undefined,
     today: () => '2026-11-19',
     every: () => () => undefined,
