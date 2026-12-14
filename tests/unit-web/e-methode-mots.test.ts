@@ -246,7 +246,7 @@ const ETAPE_DE_CARTE: [string, RegExp][] = [
 /** Fichiers dont un titre « Étapes » / « Les étapes » dit les états d’un type (jeu d’états) : à dire « Statuts ». Ailleurs, « Étapes » est la grande étape. */
 const TITRES_DE_STATUTS = [
   'src/core/packs/format.ts',
-  'src/renderer/features/packs/LibraryPage.tsx',
+  'src/renderer/features/studio/ElementPacksPage.tsx',
   'src/renderer/features/studio/WorkflowsEditor.tsx',
   'src/renderer/features/studio/mots-methodes.ts',
   'src/renderer/features/studio/guided-flow.ts',
