@@ -1,12 +1,12 @@
 /**
  * Chantier BAO-12 — droit de créer un élément dans le projet (`items.create`), lu **sans trace** (`decisionFor` : aperçu des
- * droits, aucun appel « pour voir ») avec le compte pour lequel il a été décidé. Les boutons de création du registre, du plan et
- * de la reprise en dépendent (`creationOffer`) : refusé → pas de bouton, et la raison est dite ; « selon l'élément » → bouton
+ * droits, aucun appel « pour voir ») avec le compte pour lequel il a été décidé. Les boutons de création du registre des parties
+ * prenantes, de la reprise et du plan de communication (onglet « Communications », audit US-020) en dépendent (`creationOffer`) : refusé → pas de bouton, et la raison est dite ; « selon l'élément » → bouton
  * offert avec un avertissement (un rôle limité au type « Partie prenante » doit pouvoir créer).
  */
-import type { CreationOffer } from '../../../core/stakeholders';
-import { useQuery } from '../../api/hooks';
-import { decisionFor, type Decision } from '../../components/permissions';
+import type { CreationOffer } from '../../core/stakeholders';
+import { useQuery } from '../api/hooks';
+import { decisionFor, type Decision } from './permissions';
 
 /** `undefined` tant que le droit n'est pas lu (aucun bouton de création n'est alors montré). */
 export function useCreationRight(projectId: string): Decision | undefined {
