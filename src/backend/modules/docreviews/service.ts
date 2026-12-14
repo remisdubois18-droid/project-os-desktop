@@ -278,7 +278,7 @@ export class DocReviewService {
       const docs = new Map(this.s.items.list({ projectId, ids: [...new Set(rows.map((r) => r.document_id))] }).map((i) => [i.id, i]));
       for (const r of rows) {
         const doc = docs.get(r.document_id);
-        if (!doc || doc.deletedAt || r.verdict === null) continue;
+        if (!doc || doc.deletedAt || doc.copy || r.verdict === null) continue;
         out.push({
           reviewerId: r.id,
           projectId,

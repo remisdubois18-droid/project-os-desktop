@@ -17,8 +17,8 @@
  * rien d'un autre compte n'est repris. Un tri mémorisé devenu incompatible (colonne retirée) est remis à
  * zéro, et l'écran le dit.
  */
-import { isDecisionListView } from '../../../core/decisions';
 import { useState } from 'react';
+import { isDecisionListView } from '../../../core/decisions';
 import type { Item } from '../../../core/contracts/entities';
 import type { MethodDefinition, ViewDef } from '../../../core/contracts/method';
 import { findType } from '../../../core/domain/method-model';
