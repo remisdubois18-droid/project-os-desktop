@@ -265,7 +265,7 @@ export const portfolioDemandParams = {
       .array(z.strictObject({ projectId: idSchema, note: line('Effet sur le projet', 300).optional() }))
       .max(200, 'Au plus 200 projets.')
       .refine((ps) => new Set(ps.map((p) => p.projectId)).size === ps.length, 'Un projet est cité deux fois.'),
-    workload: z.strictObject({ period: z.enum(['week', 'month']), scenario: workloadScenarioSchema }).optional(),
+    workload: z.strictObject({ period: z.enum(['week', 'month']), includeClosed: z.boolean().optional(), scenario: workloadScenarioSchema }).optional(),
   }),
 } as const;
 

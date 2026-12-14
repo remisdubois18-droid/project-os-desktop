@@ -254,7 +254,7 @@ export function WorkloadScenarioDialog({
                 draft={{
                   title: `Arbitrage de charge — ${resource}`,
                   projectIds: [...new Set(options.flat().map((c) => result.candidates.find((x) => x.itemId === c.itemId)?.projectId).filter((id): id is string => !!id))],
-                  workload: { period, scenario: asked, label: `${resource}, ${plural(options.filter((l) => l.length > 0).length, 'scénario', 'scénarios')}` },
+                  workload: { period, includeClosed, scenario: asked, label: `${resource}, ${plural(options.filter((l) => l.length > 0).length, 'scénario', 'scénarios')}` },
                 }}
                 onClose={() => setArbitrating(false)}
                 onSaved={(a) => {
