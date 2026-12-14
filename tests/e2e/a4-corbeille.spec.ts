@@ -25,6 +25,9 @@ async function api<T>(page: Page, method: string, params?: unknown): Promise<T> 
 async function createSpace(page: Page, dir: string, name: string) {
   await page.getByLabel('Nom de l’espace').fill(name);
   await page.getByLabel('Dossier de l’espace').fill(dir);
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
 }
 
@@ -67,8 +70,9 @@ test('supprimer, retrouver dans « Éléments supprimés », restaurer, relancer
   await expect(trash.locator('tr[data-item-ref="A-1"]')).toContainText('Première action');
   await expect(trash.locator('tr[data-item-ref="A-1"]')).toContainText(/le .* par /);
   await expect(trash.locator('tr[data-item-ref="A-2"]')).toHaveCount(0);
-  await expect(trash).toContainText('Seuls les éléments supprimés depuis leur fiche se retrouvent ici.');
-  await expect(page.getByRole('button', { name: /Vider|définitivement/ })).toHaveCount(0);
+  await expect(trash).toContainText('Éléments, points d’avancement et sondages supprimés restent ici jusqu’à leur suppression définitive.');
+  // D-326 : la suppression définitive est offerte, jamais faite sans confirmation (essai `corbeille-purge.spec.ts`).
+  await expect(page.getByRole('button', { name: 'Supprimer définitivement A-1 Première action' })).toBeVisible();
   await shot(page, 'a4-corbeille-01-liste', { hideNotifications: true });
 
   // Restaurer : message clair, ligne retirée, retour dans la Liste sous la même référence, avec son échéance.

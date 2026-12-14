@@ -11,7 +11,6 @@
  *   (Node) ; la mesure dans le moteur d'Electron : `node scripts/bench/portfolio-electron.mjs` ; sous Windows : propriétaire.
  */
 import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import { performance } from 'node:perf_hooks';
 import { afterAll, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -33,8 +32,7 @@ import { computeBudget, resolveFinanceConfig } from '../../src/core/finance';
 import { buildEdges, computeProjectRow, computeTotals, DEPENDENCY_KIND, type PortfolioPhasesView, type ProjectInput } from '../../src/core/portfolio';
 import { computeRiskRegister, resolveRisksConfig } from '../../src/core/risks';
 import { buildPortfolioBench, BENCH_TODAY } from '../../scripts/bench/portfolio-data';
-import { DB_FILE } from '../../src/backend/workspace/layout';
-import { testEnv, type TestEnv } from '../helpers/backend';
+import { openWorkspaceDb, testEnv, type TestEnv } from '../helpers/backend';
 
 const ENABLED = !!process.env.PORTFOLIO_BENCH;
 const SIZES = (process.env.PORTFOLIO_BENCH_SIZES ?? '30x400').split(',').map((s) => s.split('x').map(Number) as [number, number]);
@@ -43,11 +41,13 @@ const envs: TestEnv[] = [];
 afterAll(() => envs.forEach((e) => e.cleanup()));
 
 let lastDir = '';
+let lastSettings = '';
 async function freshApp(): Promise<BackendApp> {
   const env = testEnv();
   envs.push(env);
   const app = env.makeApp();
   lastDir = join(env.workspacesDir, 'ws');
+  lastSettings = env.settingsDir;
   await app.call('workspace.create', { directory: lastDir, name: 'Bench' });
   return app;
 }
@@ -292,9 +292,9 @@ describe('portefeuille : synthèse gardée tant que la base ne change pas (EC-19
     expect((await app.call('portfolio.overview', { today: BENCH_TODAY })).rows.map((r) => r.name)).toContain('Projet renommé');
 
     // Écriture validée par une autre connexion SQLite sur le même fichier : prise en compte.
-    const other = new DatabaseSync(join(lastDir, DB_FILE));
+    const other = openWorkspaceDb(lastDir, lastSettings);
     try {
-      other.prepare('UPDATE projects SET name = ? WHERE id = ?').run('Renommé ailleurs', data.ids[1]!);
+      other.run('UPDATE projects SET name = ? WHERE id = ?', 'Renommé ailleurs', data.ids[1]!);
     } finally {
       other.close();
     }

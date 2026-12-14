@@ -56,7 +56,9 @@ export interface ProjectContext {
  * l'onglet « Communications » prépare le rapport (texte « Rapport d'avancement ou de comité », valeurs de ce point seul).
  */
 export interface TabOpening {
-  reportId: string;
+  reportId?: string;
+  /** D-332 : repère de la ligne à montrer à l'arrivée (décision de jalon ouverte depuis le registre des décisions, `useAnchorFocus`). */
+  anchor?: string;
 }
 
 /** D-274 (demande 5 de BAO-14) : demande d'ouverture de la fenêtre de génération (modèle choisi d'avance, listes restreintes). */

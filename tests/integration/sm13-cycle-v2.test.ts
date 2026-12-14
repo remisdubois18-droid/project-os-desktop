@@ -35,7 +35,7 @@ afterAll(() => configureTechLog(null));
 async function espace(nom = 'ws'): Promise<BackendApp> {
   env ??= testEnv();
   const app = env.makeApp();
-  await app.call('workspace.create', { directory: join(env.workspacesDir, nom), name: 'Espace' });
+  await app.call('workspace.create', { password: 'essai-chiffrement', rememberOnStation: true, directory: join(env.workspacesDir, nom), name: 'Espace' });
   return app;
 }
 const journal = (): Record<string, unknown>[] => readTechLog().trim().split('\n').filter(Boolean).map((l) => JSON.parse(l) as Record<string, unknown>);
@@ -95,7 +95,7 @@ describe('SM-13 (8) : cycle v2 complet par l’API', () => {
     // Fermeture puis réouverture de l'espace : même définition, même empreinte, `durationUnit` relu.
     const dir = app.requireSession().info.directory;
     await app.call('workspace.close');
-    await app.call('workspace.open', { directory: dir });
+    await app.call('workspace.open', { password: 'essai-chiffrement', rememberOnStation: true, directory: dir });
     const relue = await app.call('methods.get', { key: def.key, version: def.version });
     expect(relue.definition).toEqual(modifiee);
     expect(relue.checksum).toBe(pub.checksum);
@@ -126,7 +126,7 @@ describe('SM-13 (8) : cycle v2 complet par l’API', () => {
     await app.call('backup.create', { destination: sauvegarde });
 
     const autre = env!.makeApp({ settingsDir: join(env!.root, 'reglages-autre') });
-    await autre.call('workspace.create', { directory: join(env!.root, 'autre'), name: 'Autre' });
+    await autre.call('workspace.create', { password: 'essai-chiffrement', rememberOnStation: true, directory: join(env!.root, 'autre'), name: 'Autre' });
     const apercu = await autre.call('studio.readPack', { path: fichier });
     expect(apercu.issues).toEqual([]);
     expect(apercu.checksum).toBe(exporte.checksum);
@@ -137,8 +137,8 @@ describe('SM-13 (8) : cycle v2 complet par l’API', () => {
 
     // Sauvegarde restaurée dans un dossier vide : même empreinte, même définition.
     const restaure = env!.makeApp({ settingsDir: join(env!.root, 'reglages-restaure') });
-    await restaure.call('backup.restore', { path: sauvegarde, directory: join(env!.root, 'restaure') });
-    await restaure.call('workspace.open', { directory: join(env!.root, 'restaure') });
+    await restaure.call('backup.restore', { path: sauvegarde, directory: join(env!.root, 'restaure'), workspacePassword: 'essai-chiffrement' });
+    await restaure.call('workspace.open', { password: 'essai-chiffrement', rememberOnStation: true, directory: join(env!.root, 'restaure') });
     const rendue = await restaure.call('methods.get', { key: def.key, version: def.version });
     expect(rendue.checksum).toBe(pub.checksum);
     expect(rendue.definition).toEqual(modifiee);
@@ -354,7 +354,7 @@ describe('SM-13 (4) (J) : format inconnu — phrase unique, rien d’écrit, une
     const exportComplet = await app.call('backup.exportData', { destination: join(env!.root, 'export-complet.zip'), plain: true }).then(() => 'accepté', (e: Refus) => `refusé (${e.code}) : ${e.message}`);
     const fichier = join(env!.root, 'meme-cle.json');
     const autre = env!.makeApp({ settingsDir: join(env!.root, 'reglages-autre') });
-    await autre.call('workspace.create', { directory: join(env!.root, 'autre'), name: 'Autre' });
+    await autre.call('workspace.create', { password: 'essai-chiffrement', rememberOnStation: true, directory: join(env!.root, 'autre'), name: 'Autre' });
     await autre.call('methods.importDefinition', { definition: { ...v1('user.sm13_futur'), version: '2.0.0' } });
     await autre.call('studio.exportPack', { key: 'user.sm13_futur', version: '2.0.0', path: fichier });
     const apercu = await app.call('studio.readPack', { path: fichier }).then(() => 'accepté', (e: Refus) => `refusé (${e.code}) : ${e.message}`);
@@ -462,7 +462,7 @@ describe('SM-13 (13) (14) : jeu ×3 v2 et unité des durées', () => {
     await app.call('methods.importDefinition', { definition: v1('user.sm13_v1') });
     const dir = app.requireSession().info.directory;
     await app.call('workspace.close');
-    await app.call('workspace.open', { directory: dir });
+    await app.call('workspace.open', { password: 'essai-chiffrement', rememberOnStation: true, directory: dir });
     const methods = app.requireSession().methods;
     expect((await app.call('methods.get', { key: 'user.sm13', version: '1.0.0' })).definition).toMatchObject({ durationUnit: 'work' });
     expect(methods.model('user.sm13', '1.0.0').durationUnit).toBe('work');

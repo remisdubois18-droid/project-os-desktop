@@ -39,6 +39,9 @@ test('charte appliquée et icônes du menu : règles des icônes, captures des �
   let { app, page } = await launch(s);
   await page.getByLabel('Nom de l’espace').fill('Démonstration');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Demonstration'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   // Nom fictif à la place du compte système dans les captures (MC86-U-5), avant toute modification de l'espace.
   await page.getByRole('button', { name: 'Modifier mon nom' }).click();
