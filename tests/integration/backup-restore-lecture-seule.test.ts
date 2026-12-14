@@ -130,7 +130,7 @@ async function archiveWithContent(r: string, modules: BackendModule[] = BACKEND_
   const dir = join(r, 'espaces', 'source');
   const app = makeApp(r, 'poste1', modules);
   // Mot de passe de l'espace (D-315) : une archive en clair se restaure sur un autre poste avec lui.
-  await app.call('workspace.create', { directory: dir, name: 'Espace', password: 'essai-chiffrement' });
+  await app.call('workspace.create', { directory: dir, name: 'Espace', password: 'essai-chiffrement', rememberOnStation: true });
   const p = await app.call('projects.create', { name: 'Projet', methodKey: 'builtin.simple' });
   await app.call('items.create', { projectId: p.id, typeKey: 'action', title: 'Avant restauration' });
   const source = join(r, 'piece-jointe.txt');

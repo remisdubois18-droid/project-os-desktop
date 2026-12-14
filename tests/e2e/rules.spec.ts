@@ -14,6 +14,7 @@ test('durée calculée, contrôle bloquant, alerte au tableau de bord, dérogati
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Regles'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
 
   // Méthode de l'espace dérivée de la méthode simple, avec une transition dérogeable (préparée par l'API).

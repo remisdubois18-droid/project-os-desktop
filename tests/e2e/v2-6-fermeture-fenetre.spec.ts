@@ -18,6 +18,7 @@ test('fermer la fenêtre avec un assistant modifié pose la question ; rien n’
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Fermeture'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Fermeture');
   const wizard = page.getByRole('dialog', { name: /Nouveau projet/ });
@@ -50,6 +51,7 @@ test('fermer la fenêtre avec « Personnaliser le menu » modifié pose la quest
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'FermetureMenu'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Fermeture menu');
   const dialogue = page.getByRole('dialog', { name: 'Personnaliser le menu' });

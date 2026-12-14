@@ -29,6 +29,7 @@ test('méthode d’exemple documentaire : modèle, génération et statut d’un
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Documents'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Documents');
   await page.evaluate(async (definition) => {

@@ -97,6 +97,7 @@ test('transcription, chemin court : import et micro, moteur préparé en un gest
     await page.getByLabel('Votre nom').fill('Camille Test');
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
+    await page.locator('#ws-remember').check();
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace court');
     const project = await api<{ id: string }>(page, 'projects.create', { name: 'Méthode simple', methodKey: 'builtin.simple' });
@@ -277,6 +278,7 @@ test('moteur non installé : la phrase, la marche à suivre et les détails tech
     await page.getByLabel('Votre nom').fill('Camille Test');
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
+    await page.locator('#ws-remember').check();
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace sans moteur');
     const project = await api<{ id: string }>(page, 'projects.create', { name: 'Méthode simple', methodKey: 'builtin.simple' });

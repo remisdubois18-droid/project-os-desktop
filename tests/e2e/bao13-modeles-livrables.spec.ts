@@ -32,6 +32,7 @@ test('modèles de livrables : dix modèles, aperçu, ajout, méthode, générati
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace livrables'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace livrables');
   await api(page, 'methods.importDefinition', { definition: hybride_1_1_0 });
@@ -108,6 +109,7 @@ test('bilan de projet v2 : étapes, jalon, nombres d’éléments et totaux du b
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace bilan'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace bilan');
   await api(page, 'methods.importDefinition', { definition: hybride_1_1_0 });

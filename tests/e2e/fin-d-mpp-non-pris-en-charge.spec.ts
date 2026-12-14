@@ -24,6 +24,7 @@ test('import d’un .mpp binaire : refus expliqué à l’écran, aucune table d
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace MPP'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
   await nav.getByRole('button', { name: 'Import', exact: true }).click();

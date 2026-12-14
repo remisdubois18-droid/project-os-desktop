@@ -60,9 +60,12 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
   /** Mot de passe du nouvel espace (D-315), deux fois. */
   const [wsPassword, setWsPassword] = useState('');
   const [wsPassword2, setWsPassword2] = useState('');
+  /** Case « Se souvenir sur ce poste » (D-315) : décochée par défaut, rien n'est gardé sur un poste prêté. */
+  const [wsRemember, setWsRemember] = useState(false);
   /** Espace chiffré à ouvrir dont la clé n'est pas sur ce poste : saisie de son mot de passe (D-315). */
   const [keyPrompt, setKeyPrompt] = useState<{ directory: string } | null>(null);
   const [openPassword, setOpenPassword] = useState('');
+  const [openRemember, setOpenRemember] = useState(false);
   const keyId = useId();
   // Réouverture du démarrage refusée faute de clé sur ce poste (D-315) : même saisie, pour le dernier espace.
   useEffect(() => {
@@ -109,7 +112,7 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
       if (wsPassword.length < WORKSPACE_PASSWORD_MIN) throw new ApiError('VALIDATION', `Le mot de passe de l’espace fait au moins ${WORKSPACE_PASSWORD_MIN} caractères.`);
       if (wsPassword !== wsPassword2) throw new ApiError('VALIDATION', 'Les deux saisies du mot de passe de l’espace ne sont pas identiques.');
       if (!nameConfirmed && userName.trim()) await call('profile.update', { name: userName.trim() });
-      await call('workspace.create', { directory: directory.trim(), name: name.trim(), password: wsPassword });
+      await call('workspace.create', { directory: directory.trim(), name: name.trim(), password: wsPassword, ...(wsRemember ? { rememberOnStation: true } : {}) });
     });
   };
 
@@ -133,6 +136,7 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
       // Espace chiffré venu d'un autre poste (D-315) : saisie du mot de passe de l'espace au lieu de l'impasse.
       if (keyNeeded(err)?.passwordSet) {
         setOpenPassword('');
+        setOpenRemember(false);
         setKeyPrompt({ directory });
         return null;
       }
@@ -149,10 +153,10 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
     if (!keyPrompt || !openPassword) return;
     void run(async () => {
       try {
-        await call('workspace.open', { directory: keyPrompt.directory, password: openPassword });
+        await call('workspace.open', { directory: keyPrompt.directory, password: openPassword, ...(openRemember ? { rememberOnStation: true } : {}) });
         setKeyPrompt(null);
       } catch (err) {
-        // Clé désormais gardée sur ce poste ; reste le dossier partagé des documents : même invite qu'à l'ouverture.
+        // Clé ouverte (gardée au moins en mémoire) ; reste le dossier partagé des documents : même invite qu'à l'ouverture.
         const e = toApiError(err);
         if (!missingDocumentsFile(e)) throw err;
         setKeyPrompt(null);
@@ -219,13 +223,13 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
         <section className="card" aria-labelledby="ws-key-title" data-workspace-key-prompt>
           <h2 id="ws-key-title">Mot de passe de l’espace</h2>
           <p className="muted">
-            L’espace « {keyPrompt.directory} » est chiffré et sa clé n’est pas encore sur ce poste. Saisissez le mot de passe choisi pour
-            lui : il ne sera plus demandé sur ce poste.
+            L’espace « {keyPrompt.directory} » est chiffré. Saisissez le mot de passe choisi pour lui.
           </p>
           <form onSubmit={openWithPassword}>
             <FormField label="Mot de passe de l’espace" htmlFor={keyId} required>
               <input id={keyId} type="password" autoComplete="current-password" value={openPassword} onChange={(e) => setOpenPassword(e.target.value)} required />
             </FormField>
+            <RememberOnStation id="ws-key-remember" checked={openRemember} onChange={setOpenRemember} />
             <Button variant="primary" type="submit" disabled={busy || !openPassword}>
               Ouvrir l’espace
             </Button>
@@ -320,6 +324,7 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
             <FormField label="Confirmer le mot de passe" htmlFor="ws-password2" required>
               <input id="ws-password2" type="password" autoComplete="new-password" value={wsPassword2} onChange={(e) => setWsPassword2(e.target.value)} required minLength={WORKSPACE_PASSWORD_MIN} />
             </FormField>
+            <RememberOnStation id="ws-remember" checked={wsRemember} onChange={setWsRemember} />
             <FormField
               label="Votre nom"
               htmlFor="ws-user"
@@ -389,5 +394,24 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
         {info.data && `${info.data.name} ${info.data.version} · fonctionne hors ligne · nom de produit provisoire`}
       </footer>
     </main>
+  );
+}
+
+/**
+ * Case « Se souvenir sur ce poste » (D-315, choix du propriétaire du 2026-12-14) : décochée par défaut, comme KeePass.
+ * Cochée, la clé de l'espace est gardée sur ce poste (protégée par Windows) et le mot de passe n'est plus demandé ici ;
+ * décochée, il est demandé à chaque ouverture et rien ne reste sur un poste prêté.
+ */
+function RememberOnStation({ id, checked, onChange }: { id: string; checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <div>
+      <label className="checkbox" htmlFor={id}>
+        <input id={id} type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} /> Se souvenir sur ce poste
+      </label>
+      <p className="muted">
+        Cochée, le mot de passe ne sera plus demandé sur ce poste. Ne la cochez pas sur un poste prêté ou partagé : le mot de passe est alors
+        demandé à chaque ouverture et rien ne reste sur le poste.
+      </p>
+    </div>
   );
 }

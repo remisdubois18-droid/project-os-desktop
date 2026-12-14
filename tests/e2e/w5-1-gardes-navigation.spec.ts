@@ -22,6 +22,7 @@ test('changer d’écran avec une saisie non enregistrée : fenêtre de l’appl
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Gardes'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Gardes');
   await page.getByRole('button', { name: 'Nouveau projet' }).click();

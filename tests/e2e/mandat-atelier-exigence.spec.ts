@@ -39,6 +39,7 @@ test('atelier-exigence : depuis la synthèse d’un sondage, proposer une exigen
   await page.getByLabel('Votre nom').fill('Léa Test');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
   // « Ajouter à l’espace » de la bibliothèque (LibraryDialog) : même appel.

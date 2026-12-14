@@ -51,6 +51,7 @@ test('mandat-doc-h — deux brouillons concurrents : refus, « Comparer et fusio
   await page.getByLabel('Votre nom').fill('Camille');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Recette paie');
 
@@ -173,6 +174,7 @@ test('mandat-doc-h — panne : version arrivée pendant la fusion, refus sans é
   await page.getByLabel('Votre nom').fill('Camille');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Recette paie');
   await api(page, 'methods.importDefinition', { definition: methodePV('test.pv') });
@@ -252,6 +254,7 @@ test('mandat-doc-h — version reçue : « Comparer avec la version 1 » en lect
   await page.getByLabel('Votre nom').fill('Camille');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Recette paie');
   await api(page, 'methods.importDefinition', { definition: methodePV('test.pv') });

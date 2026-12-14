@@ -61,6 +61,7 @@ test('transcription annulée puis coupée : partielles signalées, relance compl
     await page.getByLabel('Votre nom').fill('Claire');
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
+    await page.locator('#ws-remember').check();
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace rd-4g');
     const project = await api<{ id: string }>(page, 'projects.create', { name: 'Refonte du portail', methodKey: 'builtin.simple' });

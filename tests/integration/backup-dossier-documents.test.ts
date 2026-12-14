@@ -34,7 +34,7 @@ beforeEach(async () => {
   dir = join(env.workspacesDir, 'ws');
   shared = join(env.root, 'partage');
   mkdirSync(shared, { recursive: true });
-  await app.call('workspace.create', { password: 'essai-chiffrement', directory: dir, name: 'WS' });
+  await app.call('workspace.create', { password: 'essai-chiffrement', rememberOnStation: true, directory: dir, name: 'WS' });
   await app.call('methods.importDefinition', { definition: noteMethod() });
   projectId = (await app.call('projects.create', { name: 'P', code: 'P', methodKey: NOTE_METHOD_KEY })).id;
   const t = await app.call('documents.importTemplate', { sourcePath: join(CORPUS_DIR, 'texte', 'note.odt'), name: 'Note', methodKey: NOTE_METHOD_KEY, typeKey: 'note' });
@@ -65,7 +65,7 @@ describe('sauvegarde avec le dossier des documents réglé', () => {
     await app.call('backup.restore', { workspacePassword: 'essai-chiffrement', path: archive, directory: restored });
     expect(existsSync(join(restored, 'files', 'documents', id))).toBe(false);
     await app.call('workspace.close', {});
-    await app.call('workspace.open', { password: 'essai-chiffrement', directory: restored });
+    await app.call('workspace.open', { password: 'essai-chiffrement', rememberOnStation: true, directory: restored });
     const v = (await app.call('documents.get', { documentId: id })).versions[0]!;
     expect(v.absolutePath.startsWith(shared)).toBe(true);
     expect(v.intact).toBe(true);

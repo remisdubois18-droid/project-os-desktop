@@ -34,7 +34,7 @@ async function setup() {
   env = testEnv();
   const app = env.makeApp();
   const dir = join(env.workspacesDir, 'ws');
-  await app.call('workspace.create', { password: 'essai-chiffrement', directory: dir, name: 'Équipe' });
+  await app.call('workspace.create', { password: 'essai-chiffrement', rememberOnStation: true, directory: dir, name: 'Équipe' });
   const alpha = await app.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' });
   const beta = await app.call('projects.create', { name: 'Bêta', methodKey: 'builtin.simple' });
   const a1 = await app.call('items.create', { projectId: alpha.id, typeKey: 'action', title: 'Carte 1' });
@@ -250,7 +250,7 @@ describe('export, sauvegarde (i)', () => {
     await app.call('backup.restore', { path: archive, directory: restored, password: PW });
     app.dispose();
     const again = env.makeApp();
-    await again.call('workspace.open', { password: 'essai-chiffrement', directory: restored });
+    await again.call('workspace.open', { password: 'essai-chiffrement', rememberOnStation: true, directory: restored });
     expect([await again.call('comment.list', { itemId: a1.id }), await again.call('comment.counts', { projectId: alpha.id })]).toEqual(expected);
   });
 });
@@ -261,7 +261,7 @@ describe('auteur en espace individuel (j)', () => {
     const c = (await app.call('comment.add', { itemId: a1.id, text: 'Écrit sous le premier profil' })).comments[0]!;
     app.dispose();
     const other = env.makeApp({ settingsDir: join(env.root, 'autres-reglages'), defaultUserName: 'Testeur' });
-    await other.call('workspace.open', { password: 'essai-chiffrement', directory: dir });
+    await other.call('workspace.open', { password: 'essai-chiffrement', rememberOnStation: true, directory: dir });
     const t = await other.call('comment.list', { itemId: a1.id });
     expect(t.comments[0]).toMatchObject({ id: c.id, mine: false });
     const e = await rejected(other.call('comment.edit', { id: c.id, text: 'Modifié' }), 'FORBIDDEN');

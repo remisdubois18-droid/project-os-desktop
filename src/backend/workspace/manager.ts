@@ -27,7 +27,7 @@ import {
 } from './layout';
 import { WorkspaceSession, type Clock } from './session';
 import { checkNewStationFolder, folderHoldsDocument } from './station-folder';
-import { KEY_FILE, newWorkspaceKey, readKeyFile, resolveWorkspaceKey, workspacePasswordNeededError, writeKeyFile, type StationKeyStore } from './keys';
+import { KEY_FILE, keepWorkspaceKey, newWorkspaceKey, readKeyFile, resolveWorkspaceKey, workspacePasswordNeededError, writeKeyFile, type StationKeyStore } from './keys';
 
 /** Étape d'une ouverture qui met l'espace à jour (EC-25). */
 export type OpeningStep = BeforeMigrateStep & { cancellable: boolean };
@@ -42,10 +42,15 @@ export interface OpenOptions {
   /** Dossier des documents proposé pour ce poste (P4D, accueil) : pris en compte seulement si les documents manquent dans l'espace. */
   documentsFolderPath?: string;
   /**
-   * Mot de passe de l'espace saisi (D-315) : ouvre la clé de l'espace quand elle n'est pas encore sur ce poste ; la clé
-   * est alors gardée sur ce poste pour les ouvertures suivantes. Sans lui, un tel espace est refusé `WORKSPACE_KEY_NEEDED`.
+   * Mot de passe de l'espace saisi (D-315) : ouvre la clé de l'espace quand elle n'est pas gardée sur ce poste. Sans lui,
+   * un tel espace est refusé `WORKSPACE_KEY_NEEDED`.
    */
   password?: string;
+  /**
+   * Case « Se souvenir sur ce poste » (D-315) : la clé ouverte par `password` est écrite sur ce poste pour les ouvertures
+   * suivantes. Faux ou absent : elle n'est tenue qu'en mémoire jusqu'à la fermeture de l'espace.
+   */
+  rememberOnStation?: boolean;
 }
 
 export const openingCancelledError = () =>
@@ -172,16 +177,16 @@ export class WorkspaceManager {
    * Crée un espace chiffré (D-315). `password` : mot de passe de l'espace, qui permet de le rouvrir sur un autre poste
    * (l'interface l'exige) ; `null` : clé gardée sur ce poste seulement, jusqu'au choix d'un mot de passe.
    */
-  create(directoryInput: string, name: string, actor: Actor, password: string | null = null): WorkspaceSession {
+  create(directoryInput: string, name: string, actor: Actor, password: string | null = null, rememberOnStation = false): WorkspaceSession {
     const directory = resolve(requireFullPath(directoryInput));
     try {
-      return this.createIn(directory, name, actor, password);
+      return this.createIn(directory, name, actor, password, rememberOnStation);
     } catch (e) {
       throw explainWorkspaceFsFailure(e, directory, 'créé');
     }
   }
 
-  private createIn(directory: string, name: string, actor: Actor, password: string | null): WorkspaceSession {
+  private createIn(directory: string, name: string, actor: Actor, password: string | null, rememberOnStation: boolean): WorkspaceSession {
     const paths = workspacePaths(directory);
     // Premier dossier créé par cette tentative (mkdir récursif le rend) : en cas d'échec, toute la chaîne créée ici
     // est retirée, jamais un dossier préexistant (revue MC66-CO-4) — même règle que la restauration
@@ -215,7 +220,7 @@ export class WorkspaceManager {
       filesCreated = mkdirSync(paths.files, { recursive: true, mode: 0o700 });
       // Chiffrement au repos (D-315) : clé tirée au hasard, gardée sur ce poste et, chiffrée par le mot de passe de
       // l'espace, dans son dossier ; la base est chiffrée dès sa première page.
-      const sealed = newWorkspaceKey(this.opts.keys, now, password);
+      const sealed = newWorkspaceKey(this.opts.keys, now, password, rememberOnStation);
       keyId = sealed.file.keyId;
       writeKeyFile(directory, sealed.file);
       db = new SqliteDb(paths.db, { key: sealed.key });
@@ -252,7 +257,10 @@ export class WorkspaceManager {
     } catch (e) {
       db?.close();
       lock?.release();
-      if (keyId) this.opts.keys.delete(keyId);
+      if (keyId) {
+        this.opts.keys.delete(keyId);
+        this.opts.keys.release(keyId);
+      }
       // Nettoyage borné à la tentative (revue MC66-CO-4) : la chaîne de dossiers qu'elle a créée, ou, dans un
       // dossier préexistant, seulement les éléments qu'elle y a laissés — un nouvel essai au même endroit n'est
       // alors pas refusé « dossier pas vide ». Jamais un dossier ni un fichier préexistant.
@@ -330,8 +338,9 @@ export class WorkspaceManager {
         db = new SqliteDb(paths.db, { key });
         const check = db.get<{ quick_check: string }>('PRAGMA quick_check');
         if (check?.quick_check !== 'ok') throw new Error(check?.quick_check ?? 'contrôle impossible');
-        // Clé ouverte par le mot de passe : gardée sur ce poste maintenant qu'elle ouvre la base.
-        if (keepKey && keyFile) this.opts.keys.set(keyFile.keyId, key);
+        // Clé ouverte par le mot de passe : gardée maintenant qu'elle ouvre la base, écrite sur ce poste seulement si la
+        // case « Se souvenir sur ce poste » est cochée (sinon en mémoire jusqu'à la fermeture de l'espace).
+        if (keepKey && keyFile) keepWorkspaceKey(this.opts.keys, keyFile, key, opts.rememberOnStation === true);
       } catch (e) {
         if (PosError.is(e)) throw e;
         // Clé de ce `keyId` (gardée ou ouverte par le mot de passe) qui n'ouvre pas la base : les identifiants de clé sont

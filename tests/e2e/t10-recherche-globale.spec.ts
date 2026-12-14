@@ -38,6 +38,7 @@ async function monde() {
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Recherche'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
   const alpha = await api<{ id: string }>(page, 'projects.create', { name: 'Déménagement des bureaux', code: 'DEM', description: 'Relocalisation du site nord', methodKey: 'builtin.simple', methodVersion: '1.3.0', fields: {} });

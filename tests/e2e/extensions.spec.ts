@@ -39,6 +39,7 @@ test('extension : inspection, installation confirmée, projet, désactivation, d
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Extensions'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
 
   await nav(page, 'Extensions');
@@ -168,6 +169,7 @@ test('créer une extension depuis l’espace puis l’inspecter : contributions 
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Partage'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.getByRole('navigation', { name: 'Navigation de l’espace' })).toBeVisible();
   // Méthode publiée de l'espace (import d'une définition par l'API du noyau).

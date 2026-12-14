@@ -72,6 +72,7 @@ test('accueil : dossier sous ~/Dropbox signalé, « Utiliser <dossier du PC> » 
     await page.getByLabel('Votre nom').fill('Camille Test');
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
+    await page.locator('#ws-remember').check();
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Mon espace');
   } finally {
@@ -91,6 +92,7 @@ test('restauration : dossier sous ~/Dropbox signalé, « Utiliser <dossier du PC
       await page.getByLabel('Votre nom').fill('Camille Test');
       await page.locator('#ws-password').fill('essai-chiffrement');
       await page.locator('#ws-password2').fill('essai-chiffrement');
+      await page.locator('#ws-remember').check();
       await page.getByRole('button', { name: 'Créer l’espace' }).click();
       await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace DSI');
       await api(page, 'backup.create', { destination: archive, password: PW });

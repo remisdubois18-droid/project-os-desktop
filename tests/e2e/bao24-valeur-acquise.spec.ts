@@ -50,6 +50,7 @@ test('budget : section « Valeur acquise » (4 j sur 4, plafond à 5 j, compte s
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Valeur acquise'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   const draft = await api<{ key: string; version: string; definition: MethodDefinition }>(page, 'methods.createDraft', { from: { key: 'builtin.simple', version: '1.3.0' }, key: 'test.bao24e', name: 'Méthode valeur acquise' });
   await api(page, 'methods.updateDraft', { key: draft.key, version: draft.version, definition: withRecommendedFinance(draft.definition) });

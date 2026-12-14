@@ -50,6 +50,7 @@ test('niveau de risque dans une vue Liste et sur les cartes Kanban : mis à jour
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Colonnes'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   const version = await publishTestMethod(page);
 

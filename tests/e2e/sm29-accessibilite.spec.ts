@@ -92,6 +92,7 @@ test('§60 au clavier seul : méthode créée, essayée, publiée, projet, nouve
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Clavier'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Clavier');
 
@@ -217,6 +218,7 @@ test('focus visible, contraste, états en mots, erreurs claires : écrans du Stu
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Releve'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Relevé');
   await api(page, 'methods.importDefinition', { definition: atelier() });

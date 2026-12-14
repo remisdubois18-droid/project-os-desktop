@@ -45,6 +45,7 @@ test('rôles de projet : attribuer, retirer, relancer, rôle absent de la versio
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Rôles FIN-B1'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.getByRole('button', { name: 'Projets', exact: true })).toBeVisible();
   await api(page, 'methods.importDefinition', { definition: methode('1.0.0', true) });

@@ -88,6 +88,7 @@ test('galerie : espace neuf, 30 méthodes, grosse méthode ×1 et ×3 (mesures �
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Mesure galerie'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Mesure galerie');
   console.log(`POSTE | ${process.platform} ${process.arch}, un seul ouvrier, Electron réel sous serveur X virtuel`);

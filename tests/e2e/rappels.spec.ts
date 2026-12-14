@@ -19,6 +19,7 @@ async function prepareWorkspaceWithOverdue(s: Sandbox): Promise<void> {
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Rappels'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Méthode simple/ }).check();

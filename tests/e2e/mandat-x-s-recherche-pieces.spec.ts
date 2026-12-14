@@ -40,6 +40,7 @@ test('Ctrl + K, phrase de la version 1, groupe « Documents », Entrée : onglet
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Recette'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
 

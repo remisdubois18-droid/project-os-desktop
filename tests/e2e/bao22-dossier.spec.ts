@@ -67,6 +67,7 @@ test('dossier d’opportunité : saisi, relu après relance, PDF réel enregistr
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Dossier'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   const draft = await api<{ key: string; version: string; definition: MethodDefinition }>(page, 'methods.createDraft', {
     from: { key: simpleMethod.key, version: simpleMethod.version },

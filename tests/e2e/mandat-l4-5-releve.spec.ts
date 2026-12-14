@@ -46,6 +46,7 @@ test('relève de Paul par Marie Martin : révision dépassée, « Annuler », re
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Releve'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await api(page, 'methods.importDefinition', { definition: pilotageSimpleMethod() });
   const project = (name: string) => api<{ id: string; rev: number }>(page, 'projects.create', { name, methodKey: 'exemple.simple_pilotage', fields: {} });

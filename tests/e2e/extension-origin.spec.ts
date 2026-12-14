@@ -31,6 +31,7 @@ test('origine « extension » visible dans les méthodes, l’assistant de proje
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Origines'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Origines');
 

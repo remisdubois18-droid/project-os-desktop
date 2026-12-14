@@ -54,6 +54,7 @@ test('dépassement du payé : cause écrite dans l’onglet Budget, « vu », re
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Dépassement'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   const methodKey = await publishMethod(page);
   const project = await api<{ id: string }>(page, 'projects.create', { name: 'Projet dépassement', methodKey, fields: {} });
@@ -124,6 +125,7 @@ test('relance 2 — exemple 15 : « vu », avoir, payé remonté → alerte de 3
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Avoir'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   const methodKey = await publishMethod(page);
   const project = await api<{ id: string }>(page, 'projects.create', { name: 'Projet avoir', methodKey, fields: {} });

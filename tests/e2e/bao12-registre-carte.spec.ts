@@ -33,6 +33,7 @@ test('exemple recommandé depuis le Studio, puis registre et carte dans un proje
   await page.getByLabel('Votre nom').fill('Léa Test');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Parties');
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });

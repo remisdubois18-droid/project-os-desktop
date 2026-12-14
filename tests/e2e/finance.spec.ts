@@ -64,6 +64,7 @@ test('budget expliqué, dépassements, annulation, charge au-delà de la capacit
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Finances'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await publishTestMethod(page);
 
@@ -172,6 +173,7 @@ test('capacité : deux ressources dont les noms ne diffèrent que par un accent 
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Accents'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   // Les méthodes fournies n'ont plus de charge d'exemple (retrait avant diffusion) : méthode de test publiée explicitement.
   await publishTestMethod(page);

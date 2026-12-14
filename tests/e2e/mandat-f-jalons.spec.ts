@@ -61,6 +61,7 @@ test('X-F2 — « Jalons à surveiller » : dépassés, proches, menacés, avec 
   await page.getByLabel('Votre nom').fill('Bruno Morel');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });

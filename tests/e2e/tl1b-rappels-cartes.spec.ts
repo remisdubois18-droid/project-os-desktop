@@ -73,6 +73,7 @@ async function start(s: Sandbox, name = 'Cartes') {
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, name));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await page.getByTestId('menu-model-choice').getByRole('button', { name: 'Décider plus tard' }).click();
   await sevenDays(page);
