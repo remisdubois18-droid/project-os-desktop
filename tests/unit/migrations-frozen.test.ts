@@ -359,6 +359,8 @@ const INTEGRATED: Record<string, string> = {
   'timesheets.0004_visa_author': '310964e71fa75bcc7190f21021aa2a0035457c2e9e252d5d5ba43940e6799d21',
   // BAO-17 (2026-11-19, D-259) : critères de priorité de l'espace et notes par projet (DDL seul, aucune lecture).
   'portfolio.0002_priorites': '8b72c6415dd0a545ba83dacbd776660e658db7d02f83f513b606b03115ef9910',
+  // Audit du 2026-12-11 (FUN-02, FUN-03, FUN-08) : demandes, programmes et classement des projets, arbitrages enregistrés.
+  'portfolio.0003_demandes_programmes_arbitrages': '17c2eda8746de5b01f4cd1bc5412978e4beb9e30fcc0231ddadd60efc9b12f47',
   // BAO-27 (2026-11-19, D-259) : demandes d'absence, table propre au poste (DDL seul, aucune lecture).
   'workcal.0005_leave_requests': 'bd6f4e94e77f6a954393c6742bb6a429d2f582e14419ce84d163661d261934fd',
   // SONDAGES (2026-11-19, D-258) : sondages, réponses et décomptes, quatre tables créées vides (DDL seul, aucune lecture).

@@ -48,13 +48,16 @@ test('plan de communication : ligne créée, rappels, lien vers les communicatio
 
   await nav.getByRole('button', { name: 'Projets', exact: true }).click();
   await page.getByRole('button', { name: 'Refonte' }).first().click();
+  // Audit US-020 : le plan est en tête de l'onglet « Communications » ; « Parties prenantes » y renvoie.
   await ongletProjet(page, 'Parties prenantes', { exact: true });
-  await page.getByRole('tab', { name: 'Plan de communication', exact: true }).click();
-  const plan = page.locator('[data-stk="plan"]');
-  await expect(plan.locator('[data-stk="plan-avis"]')).toContainText('L’application n’envoie rien');
+  await expect(page.getByRole('tab', { name: 'Plan de communication', exact: true })).toHaveCount(0);
+  await page.locator('[data-stk="plan-ailleurs"]').getByRole('button', { name: 'Ouvrir les communications' }).click();
+  await expect(page.getByRole('tab', { name: 'Communications', exact: true })).toHaveAttribute('aria-selected', 'true');
+  const plan = page.locator('[data-comm-plan="plan"]');
+  await expect(plan.locator('[data-comm-plan="plan-avis"]')).toContainText('L’application n’envoie rien');
   await expect(plan.locator('tr[data-item-ref="CP-1"]')).toHaveAttribute('data-late', 'true');
   await expect(plan.locator('tr[data-item-ref="CP-1"]')).toContainText('en retard');
-  await expect(plan.locator('[data-stk="plan-retards"]')).toHaveText('En retard : 1.');
+  await expect(plan.locator('[data-comm-plan="plan-retards"]')).toHaveText('En retard : 1.');
 
   // 1. Nouvelle ligne : destinataire parmi les parties prenantes, communication parmi celles du projet, titre proposé.
   await plan.getByRole('button', { name: 'Nouvel élément : Communication prévue' }).click();
@@ -85,16 +88,14 @@ test('plan de communication : ligne créée, rappels, lien vers les communicatio
   await shot(page, 'bao12-e3-rappels');
   await page.keyboard.press('Escape');
 
-  // 3. « Ouvrir les communications » affiche l'onglet du module Communications.
-  await ligne.getByRole('button', { name: 'Ouvrir les communications (pour « Point d’avancement mensuel »)' }).click();
-  await expect(page.getByRole('tab', { name: 'Communications', exact: true })).toHaveAttribute('aria-selected', 'true');
+  // 3. « Ouvrir » sélectionne la communication de la ligne dans « Vos communications », au même endroit.
+  await ligne.getByRole('button', { name: 'Ouvrir la communication « Point d’avancement mensuel »' }).click();
+  await expect(page.locator('[data-comm="liste"] .comm-item[aria-current="true"]')).toHaveText('Point d’avancement mensuel');
 
   // 4. Communication renommée : signalée « introuvable », jamais devinée ; archivée : dite « archivée ».
   const renamed = await api<{ rev: number }>(page, 'communications.update', { projectId: project.id, id: com.id, title: 'Bilan mensuel', subject: com.subject, body: com.body, rev: com.rev });
-  await ongletProjet(page, 'Parties prenantes', { exact: true });
-  await page.getByRole('tab', { name: 'Plan de communication', exact: true }).click();
   await expect(ligne.locator('[data-communication="missing"]')).toContainText('communication introuvable');
-  await expect(ligne.getByRole('button', { name: /Ouvrir les communications/ })).toHaveCount(0);
+  await expect(ligne.getByRole('button', { name: /Ouvrir la communication/ })).toHaveCount(0);
   await api(page, 'communications.update', { projectId: project.id, id: com.id, title: 'Point d’avancement mensuel', subject: com.subject, body: com.body, rev: renamed.rev });
   await api(page, 'communications.archive', { projectId: project.id, id: com.id, archived: true });
   await expect(ligne.locator('[data-communication="archived"]')).toContainText('communication archivée');

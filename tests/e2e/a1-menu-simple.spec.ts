@@ -15,13 +15,13 @@ const plus = (page: Page) => nav(page).locator('details.sidebar-more');
 
 const DIRECTES = ['Mon travail', 'Projets', 'Assistant IA', 'Registre des décisions', 'Réunions', 'Enregistrements', 'Modèles de documents', 'Méthodes', 'Sauvegarde et restauration'];
 const SOUS_PLUS = [
+  'Demandes',
   'Portefeuille',
   'Formats pris en charge',
   'Dossier des documents',
   'Disques montés dans un dossier', // D233 : rubrique rangée sous « Plus », juste après « Dossier des documents »
   'Partage de projets', // F2 : rubrique rangée sous « Plus », juste après « Disques montés dans un dossier »
   'Mes jours de travail', // CAL-c : rubrique rangée sous « Plus », juste après « Partage de projets »
-  'Packs d’éléments',
   'Extensions',
   'Connecteurs',
   'Fournisseurs',

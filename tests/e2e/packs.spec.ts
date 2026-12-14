@@ -22,6 +22,12 @@ async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
 }
 
 const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' });
+/** Audit US-020 : les packs d'éléments s'ouvrent depuis la page « Méthodes » (plus de rubrique du menu). */
+async function openElementPacks(page: Page): Promise<void> {
+  await nav(page).getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await page.locator('.page-header').getByRole('button', { name: 'Packs d’éléments', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Packs d’éléments', exact: true })).toBeVisible();
+}
 
 async function createWorkspace(page: Page, dir: string, name: string) {
   await page.getByLabel('Nom de l’espace').fill(name);
@@ -91,7 +97,7 @@ test('packs d’éléments : créer, exporter, importer dans un autre espace, in
   await api(page, 'methods.importDefinition', { definition: SOURCE });
 
   // 1. Créer un pack depuis la méthode : un workflow et un formulaire.
-  await nav(page).getByRole('button', { name: 'Packs d’éléments', exact: true }).click();
+  await openElementPacks(page);
   await expect(page.getByRole('heading', { name: 'Packs d’éléments', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Créer un pack…' }).click();
   await dialog.getByLabel('Méthode d’origine').selectOption({ label: 'Méthode source (1.0.0)' });
@@ -130,7 +136,7 @@ test('packs d’éléments : créer, exporter, importer dans un autre espace, in
   // 3. Autre espace : aperçu puis import par copie.
   await page.getByRole('button', { name: 'Changer d’espace' }).click();
   await createWorkspace(page, join(s.workspaces, 'Cible'), 'Cible');
-  await nav(page).getByRole('button', { name: 'Packs d’éléments', exact: true }).click();
+  await openElementPacks(page);
   await page.getByRole('button', { name: 'Importer un pack…' }).click();
   await dialog.getByLabel('Fichier du pack').fill(file);
   await dialog.getByRole('button', { name: 'Lire le pack' }).click();
@@ -145,8 +151,7 @@ test('packs d’éléments : créer, exporter, importer dans un autre espace, in
   // Import par une extension (chemin de N) : provenance affichée dans la liste et le détail (MC10-G-2).
   const read = await api<{ pack: { checksum: string } }>(page, 'packs.read', { path: fileExt });
   await api(page, 'packs.import', { path: fileExt, checksum: read.pack.checksum, via: { extensionId: 'ext.suivi', extensionVersion: '2.1.0' } });
-  await nav(page).getByRole('button', { name: 'Méthodes', exact: true }).click();
-  await nav(page).getByRole('button', { name: 'Packs d’éléments', exact: true }).click();
+  await openElementPacks(page);
   const extRow = page.locator('tr[data-pack="suivi_des_taches@1.1.0"]');
   await expect(extRow).toContainText('Extension « ext.suivi »');
   await expect(page.locator('tr[data-pack="suivi_des_taches@1.0.0"]')).toContainText('Importé');
@@ -154,7 +159,7 @@ test('packs d’éléments : créer, exporter, importer dans un autre espace, in
   await expect(page.getByRole('region', { name: 'Pack Suivi des tâches v1.1.0' })).toContainText('importé par l’extension « ext.suivi » version 2.1.0');
   // MC74-G-1 : textes de la bibliothèque au terme du glossaire (« Méthodes », jamais « le Studio »).
   await expect(page.getByRole('region', { name: 'Pack Suivi des tâches v1.1.0' })).toContainText('rien n’est appliqué aux méthodes sans votre choix dans Méthodes.');
-  await expect(page.getByText('insérés par copie dans un brouillon de méthode depuis Méthodes.')).toBeVisible();
+  await expect(page.getByText('insérés par copie dans le brouillon d’une méthode.')).toBeVisible();
   await expect(page.locator('.packs-page')).not.toContainText('Studio');
   await page.locator('tr[data-pack="suivi_des_taches@1.0.0"]').getByRole('button', { name: 'Suivi des tâches' }).click();
   await expect(page.getByRole('region', { name: 'Pack Suivi des tâches v1.0.0' })).not.toContainText('extension');
@@ -227,7 +232,7 @@ test('packs d’éléments : créer, exporter, importer dans un autre espace, in
   // 7. Relance : la bibliothèque de l'espace est conservée.
   ({ app, page } = await launch(s));
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Cible');
-  await nav(page).getByRole('button', { name: 'Packs d’éléments', exact: true }).click();
+  await openElementPacks(page);
   await expect(page.locator('tr[data-pack="suivi_des_taches@1.0.0"]')).toContainText('Importé');
   await app.close();
 });

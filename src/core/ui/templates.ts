@@ -34,11 +34,11 @@ interface GroupDef {
 }
 
 const COMPLET: GroupDef[] = [
-  { key: 'principal', label: 'Travail', entries: [SHELL_KEYS.myWork, SHELL_KEYS.projects, 'assistant-ia', 'portfolio', 'decisions'] },
+  { key: 'principal', label: 'Travail', entries: [SHELL_KEYS.myWork, SHELL_KEYS.projects, 'assistant-ia', 'requests', 'portfolio', 'decisions'] },
   { key: 'reunions', label: 'Réunions', entries: [SHELL_KEYS.meetings, 'recordings'] },
   { key: 'documents', label: 'Documents', entries: ['documents', 'documents-formats'] },
   { key: 'calendrier', label: 'Calendrier', entries: ['workdays'] },
-  { key: 'reglages', label: 'Réglages', entries: ['studio', 'packs', 'extensions', 'connectors', 'providers', 'imports', 'backup', 'journal'] },
+  { key: 'reglages', label: 'Réglages', entries: ['studio', 'extensions', 'connectors', 'providers', 'imports', 'backup', 'journal'] },
 ];
 
 const ESSENTIEL: GroupDef[] = [
@@ -56,13 +56,13 @@ const PERSONNE_SEULE: GroupDef[] = [
   {
     ...PLUS_GROUP,
     entries: [
+      'requests',
       'portfolio',
       'documents-formats',
       'documents-folder',
       'disques-montes',
       'sharing',
       'workdays',
-      'packs',
       'extensions',
       'connectors',
       'providers',

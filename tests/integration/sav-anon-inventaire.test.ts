@@ -68,6 +68,9 @@ const TABLES_FIGEES = [
   'resources_rates', 'survey_ballot_answers', 'survey_ballot_counts', 'survey_defs', 'survey_responses', 'timesheets_entries', 'timesheets_remaining',
   // BAO-9 (relance D-264/D-265, R-2) : phrase d'envoi du compte rendu.
   'mailsend_phrases',
+  // Audit du 2026-12-11 (FUN-02, FUN-03, FUN-08) : demandes, programmes, classement des projets, arbitrages.
+  'portfolio_arbitration_projects', 'portfolio_arbitrations', 'portfolio_programs', 'portfolio_project_class', 'portfolio_request_decisions',
+  'portfolio_request_scores', 'portfolio_requests',
   // BAO-4, relance D-264 R-c1 (passage borné) : réglage de la validation des temps et visas, propres au poste.
   'timesheets_review_settings', 'timesheets_visas',
 ];
@@ -292,6 +295,44 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     score: NOMBRE,
     updated_at: DATE,
   },
+  // Audit du 2026-12-11 (FUN-02, FUN-03, FUN-08) : auteurs (`created_by`, `updated_by`, `decided_by`, `archived_by`) déjà traités ;
+  // demandeur et sponsor d'une demande : colonnes de noms de la table (`PERSON_NAME_TABLE_COLUMNS`).
+  portfolio_requests: {
+    id: ID,
+    ref: technique('référence lisible (DEM-001)'),
+    seq: NOMBRE,
+    title: libre('intitulé de la demande, saisi'),
+    direction: libre('direction ou service demandeur, saisi'),
+    need: libre('besoin exprimé, saisi'),
+    expected_result: libre('résultat attendu, saisi'),
+    constraints: libre('contraintes connues, saisies'),
+    desired_date: DATE,
+    urgency: ETAT,
+    estimate: libre('première estimation, saisie'),
+    program_id: ID,
+    status: ETAT,
+    project_id: ID,
+    converted_at: DATE,
+    created_at: DATE,
+    updated_at: DATE,
+    rev: REV,
+  },
+  portfolio_request_scores: { request_id: ID, criterion_id: ID, score: NOMBRE, updated_at: DATE },
+  portfolio_request_decisions: { id: ID, request_id: ID, outcome: ETAT, note: libre('justification de la décision, saisie'), decided_at: DATE },
+  portfolio_programs: { id: ID, name: libre('nom du programme, saisi'), description: libre('description du programme, saisie'), archived_at: DATE, created_at: DATE, updated_at: DATE },
+  portfolio_project_class: { project_id: ID, program_id: ID, direction: libre('direction ou service du projet, saisi'), updated_at: DATE },
+  portfolio_arbitrations: {
+    id: ID,
+    ref: technique('référence lisible (ARB-001)'),
+    seq: NOMBRE,
+    title: libre('intitulé de l’arbitrage, saisi'),
+    decided_on: DATE,
+    decision: libre('texte de la décision, saisi'),
+    rationale: libre('motifs, saisis'),
+    inputs: libre('données d’entrée figées (JSON : noms de projets, de programmes, de directions, de critères, personnes de la simulation de charge) : noms connus et adresses remplacés ; un nom inconnu de l’espace reste'),
+    created_at: DATE,
+  },
+  portfolio_arbitration_projects: { arbitration_id: ID, project_id: ID, position: technique('rang du projet dans l’arbitrage'), note: libre('effet sur le projet, saisi') },
   // BAO-9 (relance D-264/D-265, R-2 ; passage CH-130) : phrase d'envoi du compte rendu de l'espace et des projets ; `updated_by` déjà traité.
   mailsend_phrases: {
     id: ID,

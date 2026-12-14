@@ -6,11 +6,11 @@ import { describe, expect, it } from 'vitest';
 import { resolveMenu } from '../../src/core/ui/resolve';
 import { FIXED_BOTTOM, OTHER_GROUP, PLUS_GROUP, providedHome, providedMenu, SHELL_KEYS } from '../../src/core/ui/templates';
 
-// Les 22 rubriques connues (3 du cadre + 19 des modules ; D-317 ajoute « decisions » ; ASSISTANT-IA-CLAUDE ajoute « assistant-ia » dans « Travail » ; F2 ajoute « sharing », D233 ajoute « disques-montes », sous « Plus » ; D-313 retire les quatre rubriques d'équipe). Le registre réel des rubriques vit côté interface : il est
+// Les 22 rubriques connues (3 du cadre + 19 des modules ; D-317 ajoute « decisions » ; ASSISTANT-IA-CLAUDE ajoute « assistant-ia » dans « Travail » ; F2 ajoute « sharing », D233 ajoute « disques-montes », sous « Plus » ; D-313 retire les quatre rubriques d'équipe ; D-321 range les packs d'éléments dans « Méthodes » ; audit FUN-02 ajoute « requests », sous « Plus »). Le registre réel des rubriques vit côté interface : il est
 // contrôlé dans `tests/unit-web/a1-menu-defaut.test.ts` (le projet TypeScript « node » n'a pas la bibliothèque DOM).
 const KNOWN = [
-  SHELL_KEYS.myWork, SHELL_KEYS.projects, 'assistant-ia', 'decisions', SHELL_KEYS.meetings, 'portfolio', 'recordings', 'documents', 'documents-formats', 'documents-folder', 'disques-montes', 'sharing', 'workdays',
-  'studio', 'packs', 'extensions', 'connectors', 'providers', 'imports', 'backup', 'journal', 'vault',
+  SHELL_KEYS.myWork, SHELL_KEYS.projects, 'assistant-ia', 'decisions', SHELL_KEYS.meetings, 'requests', 'portfolio', 'recordings', 'documents', 'documents-formats', 'documents-folder', 'disques-montes', 'sharing', 'workdays',
+  'studio', 'extensions', 'connectors', 'providers', 'imports', 'backup', 'journal', 'vault',
 ];
 const available = () => [...KNOWN, ...FIXED_BOTTOM].map((key) => ({ key, label: key }));
 
@@ -34,7 +34,7 @@ describe('modèle « Personne seule »', () => {
       [SHELL_KEYS.meetings, 'recordings'],
       ['documents'],
       ['studio', 'backup'],
-      ['portfolio', 'documents-formats', 'documents-folder', 'disques-montes', 'sharing', 'workdays', 'packs', 'extensions', 'connectors', 'providers', 'imports', 'journal', 'vault'],
+      ['requests', 'portfolio', 'documents-formats', 'documents-folder', 'disques-montes', 'sharing', 'workdays', 'extensions', 'connectors', 'providers', 'imports', 'journal', 'vault'],
     ]);
   });
 
@@ -59,7 +59,7 @@ describe('modèle « Personne seule »', () => {
   });
 
   it('« Essentiel » et « Complet » : « Assistant IA » ajouté dans « Travail » (ASSISTANT-IA-CLAUDE)', () => {
-    expect(providedMenu('complet').groups.flatMap((g) => g.entries)).toHaveLength(18); // D-317 : registre des décisions ; D-318 : assistant IA
+    expect(providedMenu('complet').groups.flatMap((g) => g.entries)).toHaveLength(18); // D-317 : registre des décisions ; D-318 : assistant IA ; D-321 : packs dans « Méthodes » ; D-320 : « Demandes »
     expect(providedMenu('essentiel').groups.flatMap((g) => g.entries)).toEqual([SHELL_KEYS.myWork, SHELL_KEYS.projects, 'assistant-ia', SHELL_KEYS.meetings, 'documents']);
   });
 });

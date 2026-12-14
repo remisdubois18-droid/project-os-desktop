@@ -65,7 +65,6 @@ async function prepare(s: Sandbox) {
   await page.locator('.project-card', { hasText: 'Refonte du site' }).first().click();
   await ongletProjet(page, BOARD, { exact: true });
   await expect(page.locator('.kanban-card')).toHaveCount(4);
-  await page.getByTestId('kanban-status-question').getByRole('button', { name: 'Oui, le statut suit la colonne' }).click();
   await expect(page.locator('.kanban-mode')).toHaveAttribute('data-status-follow', 'oui');
   return { app, page, t1, t2, t3, t4 };
 }
