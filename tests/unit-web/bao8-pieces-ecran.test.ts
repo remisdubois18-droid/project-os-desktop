@@ -81,7 +81,7 @@ const row = (html: string, ref: string) => html.match(new RegExp(`<tr data-item-
 const part = (html: string, name: string) => plain(html.match(new RegExp(`<p[^>]*data-finance="${name}"[^>]*>([\\s\\S]*?)</p>`))?.[1] ?? '');
 const section = (html: string, name: string) => html.match(new RegExp(`<section[^>]*data-finance="${name}"[\\s\\S]*?</section>`))?.[0] ?? '';
 const EXPLANATION_B1 =
-  'Commandé selon les pièces : 1 commande non annulée liée ; facturé selon les pièces : 3 000 € (2 factures non annulées liées), dont payé : 2 000 € ; champ lu : « Montant ». Montants saisis de la ligne inchangés.';
+  'Commandé selon les pièces : 1 commande non annulée liée ; facturé selon les pièces : 3 000 € (2 factures non annulées liées), dont payé : 2 000 € ; champ lu : « Montant ». Montants saisis gardés sur la ligne ; les pièces liées comptent à leur place.';
 
 describe('BAO-8 4c-3 — pièces d’achat sous la ligne, à l’écran', () => {
   const html = render(summary);
@@ -94,8 +94,9 @@ describe('BAO-8 4c-3 — pièces d’achat sous la ligne, à l’écran', () => 
   });
 
   it('écart : « Écart avec les pièces : … », commandé et payé dans la même forme ; rien sans écart ; rien sur une ligne annulée', () => {
-    expect(part(row(html, 'B-1'), 'ecart-pieces')).toBe('Écart avec les pièces : payé saisi 3 000 €, factures liées payées 2 000 €');
-    expect(part(row(html, 'B-2'), 'ecart-pieces')).toBe('Écart avec les pièces : commandé saisi 6 000 €, commandes liées 5 000 €');
+    // Audit US-036 (D-335) : les pièces comptent à la place de la saisie, qui est dite « non comptée ».
+    expect(part(row(html, 'B-1'), 'ecart-pieces')).toBe('Écart avec les pièces : payé compté d’après les factures liées 2 000 € (saisi sur la ligne 3 000 €, non compté)');
+    expect(part(row(html, 'B-2'), 'ecart-pieces')).toBe('Écart avec les pièces : commandé compté d’après les commandes liées 5 000 € (saisi sur la ligne 6 000 €, non compté)');
     expect(row(html, 'B-3')).not.toContain('data-finance="ecart-pieces"');
     expect(row(html, 'B-4')).not.toContain('data-finance="ecart-pieces"');
     expect(part(row(html, 'B-5'), 'pieces')).toContain('1 commande non annulée liée');
@@ -135,7 +136,7 @@ describe('BAO-8 4c-3 — pièces d’achat à l’export : mêmes mots qu’à l
     const cell = (ref: string, i: number) => plain(String(t.rows.find((r) => r[iRef] === ref)![i]));
     for (const ref of ['B-1', 'B-2', 'B-3', 'B-5']) expect(cell(ref, iPieces)).toBe(part(row(html, ref), 'pieces'));
     expect(cell('B-1', iGap)).toBe(part(row(html, 'B-1'), 'ecart-pieces'));
-    expect(cell('B-2', iGap)).toBe('Écart avec les pièces : commandé saisi 6 000 €, commandes liées 5 000 €');
+    expect(cell('B-2', iGap)).toBe('Écart avec les pièces : commandé compté d’après les commandes liées 5 000 € (saisi sur la ligne 6 000 €, non compté)');
     for (const ref of ['B-3', 'B-4', 'B-5']) expect(cell(ref, iGap)).toBe('—');
     expect(cell('B-4', iPieces)).toBe('—');
   });

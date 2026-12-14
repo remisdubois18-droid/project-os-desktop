@@ -104,7 +104,7 @@ test('facture payée saisie dans « Marchés et achats », relue dans l’onglet
   // Rangée des pièces, juste sous la ligne.
   const row = page.locator(`[data-finance="lignes"] tr[data-item-ref="${line.ref}"] + tr[data-pieces-of="${line.ref}"]`);
   expect(plain(await row.locator('[data-finance="pieces"]').innerText())).toBe(
-    'Commandé selon les pièces : 1 commande non annulée liée ; facturé selon les pièces : 3 000 € (2 factures non annulées liées), dont payé : 2 000 € ; champ lu : « Montant ». Montants saisis de la ligne inchangés.',
+    'Commandé selon les pièces : 1 commande non annulée liée ; facturé selon les pièces : 3 000 € (2 factures non annulées liées), dont payé : 2 000 € ; champ lu : « Montant ». Montants saisis gardés sur la ligne ; les pièces liées comptent à leur place.',
   );
   expect(plain(await row.locator('[data-finance="ecart-pieces"]').innerText())).toBe('Écart avec les pièces : payé saisi 3 000 €, factures liées payées 2 000 €');
   // Écart sur la ligne seulement (D-274, réponse 5) : aucune alerte du projet, totaux inchangés.
