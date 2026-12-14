@@ -76,8 +76,13 @@ export const providersModule: BackendModule = {
     const call: NonNullable<ConstructorParameters<typeof ProviderService>[2]> = (method, params) => (ctx.app.call as (m: string, p: unknown) => Promise<never>)(method, params);
     const svc = () => service(ctx.requireSession(), ctx.secrets, call);
     // Modèle de transcription rangé sur le poste (D-334) : dossier des réglages du poste, jamais l'espace.
-    const settingsDir = ctx.app.opts.settingsDir;
-    configureStationModels(settingsDir);
+    // (Lu à l'appel : un contexte d'essai sans options d'application crée aussi ses gestionnaires.)
+    const settingsDir = (): string => {
+      const dir = ctx.app.opts.settingsDir;
+      configureStationModels(dir);
+      return dir;
+    };
+    if (ctx.app.opts?.settingsDir) configureStationModels(ctx.app.opts.settingsDir);
     /** Erreur lisible de l'installation du modèle (annulation : `CANCELLED`). */
     const modelError = (e: unknown): never => {
       if (e instanceof LocalModelError) throw new PosError(e.kind === 'cancelled' ? 'CANCELLED' : 'CONFLICT', e.message, { kind: e.kind });
@@ -128,12 +133,12 @@ export const providersModule: BackendModule = {
       'providers.localEngine': () => svc().localEngine(),
       'providers.localModelDownload': async () => {
         ctx.requireSession();
-        await downloadModel(settingsDir).catch(modelError);
+        await downloadModel(settingsDir()).catch(modelError);
         return svc().localEngine();
       },
       'providers.localModelImport': async (p) => {
         ctx.requireSession();
-        await importModel(settingsDir, p.directory).catch(modelError);
+        await importModel(settingsDir(), p.directory).catch(modelError);
         return svc().localEngine();
       },
       'providers.localModelProgress': () => modelInstallProgress(),
