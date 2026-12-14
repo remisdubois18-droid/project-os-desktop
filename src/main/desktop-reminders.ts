@@ -1,8 +1,9 @@
 /**
  * Rappel de bureau (P3a, RC-14/RC-15 ; A4) : le moteur de rendu ne fournit que cinq entiers bornés (ceux du centre de
  * notifications) ; la phrase est composée ici (nombres seulement, jamais un titre d'objet : écran verrouillé, partage
- * d'écran) et la notification émise par le processus principal : une fois par lancement (défaut) ou une fois par jour
- * et par espace, selon le réglage du poste. Aucune planification, aucun service : rien n'est émis application fermée.
+ * d'écran) et la notification émise par le processus principal : une fois par jour et par espace (défaut, à l'heure réglée :
+ * l'écran attend cette heure) ou une fois par lancement, selon le réglage du poste. Aucun service du système : la fenêtre
+ * cachée dans la zone de notification (mode arrière-plan, `background.ts`, EP-14) garde l'écran vivant application « fermée ».
  */
 import { appendFileSync } from 'node:fs';
 import type { DesktopReminderSkip, ReminderCounts, ReminderSettings } from '../core/contracts/api/shell';

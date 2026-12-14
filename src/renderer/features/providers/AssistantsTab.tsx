@@ -17,7 +17,8 @@ import { proposalAlerts } from '../../../core/meetings/similarity';
 import { AlertList } from '../projects/AlertList';
 import type { ProviderConfig } from '../../../core/contracts/api/providers';
 import { consentAssistants } from '../../../core/providers/consent';
-import { ProjectAssistantPanel } from './ProjectAssistantPanel';
+import { AssistantConversation } from './AssistantConversation';
+import { AssistantFillMarks } from './AssistantFillPanel';
 import { plural } from '../../components/text';
 import { localFirst } from '../../../core/providers/local-first';
 import { CONFIRM_REASON_LABELS, readAssistantHeader } from '../../../core/providers/assistants';
@@ -211,7 +212,17 @@ export function AssistantsTab({ ctx }: { ctx: ProjectContext }) {
 
   return (
     <div className="providers-tab">
-      {projectConnections.length > 0 && <ProjectAssistantPanel ctx={ctx} connections={projectConnections} />}
+      {projectConnections.length > 0 && (
+        <AssistantConversation
+          projectId={projectId}
+          typeKeys={ctx.method.definition.objectTypes.map((t) => t.key)}
+          items={ctx.items}
+          onOpenItem={(id) => ctx.openItem(id)}
+          connections={projectConnections}
+        />
+      )}
+      {/* Chantier IA-ANON (étape 3) : champs du projet remplis par l'assistant, avec « Annuler ». */}
+      <AssistantFillMarks projectId={projectId} refOf={(id) => ctx.items.find((i) => i.id === id)?.ref ?? null} />
       <section className="card" aria-labelledby={`${uid}-title`}>
         <h2 id={`${uid}-title`}>Assistant « Réunion — actions »</h2>
         <p className="muted small">

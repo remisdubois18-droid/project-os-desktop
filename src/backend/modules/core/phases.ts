@@ -262,6 +262,11 @@ export class PhaseService {
     return this.s.db.all<PhaseRow>('SELECT * FROM project_phases WHERE project_id = ? ORDER BY position', projectId);
   }
 
+  /** Décisions de jalon, de point et de clôture d'un projet, les plus récentes d'abord (registre des décisions, D-317). Lecture seule. */
+  listDecisions(projectId: string): MilestoneDecision[] {
+    return this.decisions(projectId);
+  }
+
   private decisions(projectId: string): MilestoneDecision[] {
     return this.s.db.all<DecisionRow>('SELECT * FROM milestone_decisions WHERE project_id = ? ORDER BY decided_at DESC, rowid DESC', projectId).map(toDecision);
   }

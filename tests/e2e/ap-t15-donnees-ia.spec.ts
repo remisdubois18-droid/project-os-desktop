@@ -65,12 +65,12 @@ test('données envoyées à l’IA : minimum par défaut, case cochée refusée 
     const openTab = async () => {
       await nav.getByRole('button', { name: 'Projets', exact: true }).click();
       await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
-      await ongletProjet(page, 'Assistants', { exact: true });
+      await ongletProjet(page, 'Assistant IA', { exact: true });
     };
     const askPreview = async () => {
       const panel = page.locator('[data-project-assistant]');
       await panel.getByLabel('Votre question').fill('Où en est le budget ?');
-      await panel.getByRole('button', { name: 'Voir les données envoyées' }).click();
+      await panel.getByRole('button', { name: 'Envoyer', exact: true }).click();
       return panel;
     };
 

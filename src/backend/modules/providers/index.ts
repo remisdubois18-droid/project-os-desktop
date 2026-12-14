@@ -118,6 +118,7 @@ export const providersModule: BackendModule = {
       'providers.update': (p) => svc().update(p),
       'providers.archive': (p) => svc().archive(p),
       'providers.setKey': (p) => svc().setKey(p),
+      'providers.connectClaude': (p) => svc().connectClaude(p),
       'providers.clearKey': (p) => svc().clearKey(p),
       'providers.test': (p) => svc().test(p.id),
       'providers.enable': (p) => svc().enable(p),

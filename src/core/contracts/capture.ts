@@ -88,7 +88,7 @@ export const LOCAL_PATH_PARAM = /^(path|paths|directory|destination)$|Path$/;
  * Méthodes qui portent un **secret** (clé, jeton, mot de passe du coffre du poste) : jamais captées ; le crochet reçoit
  * leurs transactions **sans les paramètres** (revue P31-1). Motifs `*.nom` : cette méthode dans tout espace.
  */
-export const SECRET_METHOD_PATTERNS: readonly string[] = ['*.setKey', '*.clearKey', '*.setSecret', '*.clearSecret', '*.setToken', '*.clearToken'];
+export const SECRET_METHOD_PATTERNS: readonly string[] = ['*.setKey', '*.clearKey', '*.setSecret', '*.clearSecret', '*.setToken', '*.clearToken', 'providers.connectClaude'];
 
 /**
  * Noms de paramètres qui désignent un secret : une méthode dont les paramètres validés de premier niveau en contiennent

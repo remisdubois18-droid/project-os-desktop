@@ -95,10 +95,10 @@ test('assistant Projet en ligne : aperçu sous étiquettes, corps reçu = aperç
     const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
     await nav.getByRole('button', { name: 'Projets', exact: true }).click();
     await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
-    await ongletProjet(page, 'Assistants', { exact: true });
+    await ongletProjet(page, 'Assistant IA', { exact: true });
     const panel = page.locator('[data-project-assistant]');
     await panel.getByLabel('Votre question').fill(`Que doit faire ${PERSON} ?`);
-    await panel.getByRole('button', { name: 'Voir les données envoyées' }).click();
+    await panel.getByRole('button', { name: 'Envoyer', exact: true }).click();
 
     // L'aperçu : texte exact, sous étiquettes, lisible sans ouvrir le détail ; aucune donnée masquée à l'écran de l'aperçu.
     const preview = panel.locator('[data-ask-preview]');

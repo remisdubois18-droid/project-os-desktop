@@ -24,7 +24,7 @@ const panel = (extra?: unknown) =>
     createElement(ReminderPanel, {
       reminders: none,
       today: '2026-11-19',
-      settings: { available: true, enabled: true, frequency: 'launch' as const },
+      settings: { available: true, enabled: true, frequency: 'launch' as const, hour: 9, background: false },
       skipped: { projects: 0, failed: 0, phases: 0 },
       onOpen: () => undefined,
       onSettings: () => undefined,

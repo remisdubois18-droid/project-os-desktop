@@ -196,7 +196,7 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   await shot(page, 'w3-1-11-compte-rendu', { hideNotifications: true });
 
   // 7. Décision prise (décideur et date), puis relance de l'application au milieu du parcours.
-  await ongletProjet(page, 'Décisions', { exact: true });
+  await ongletProjet(page, 'Registre des décisions', { exact: true });
   await page.getByRole('button', { name: 'Basculer le 15 décembre' }).click();
   await pickPerson(dialog().getByLabel('Décideur'), 'Direction des systèmes d’information');
   await dialog().getByLabel('Date de décision').fill(today);
@@ -215,7 +215,7 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   await controlerEcran(page, 'Mon travail après la relance');
   await page.getByRole('button', { name: 'Déploiement messagerie' }).first().click();
   await expect(etapes.locator('[aria-current="step"]')).toContainText('Réalisation');
-  await ongletProjet(page, 'Décisions', { exact: true });
+  await ongletProjet(page, 'Registre des décisions', { exact: true });
   await expect(page.locator('tr[data-item-ref="D-1"]')).toContainText('Prise');
   await ongletProjet(page, 'Actions', { exact: true });
   await expect(page.locator('tr[data-item-ref="A-1"]')).toContainText('Recenser les boîtes aux lettres');

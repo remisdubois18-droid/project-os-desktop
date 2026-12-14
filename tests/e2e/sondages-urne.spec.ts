@@ -5,7 +5,7 @@
  * événement — en particulier aucun `access.denied` — pendant une urne.
  */
 import { expect, test } from '@playwright/test';
-import { shot } from './app';
+import { reglerRappels, shot } from './app';
 import { api, evenements, ouvrirSondages, type SurveyLite } from '../fixtures/sondages/e2e';
 import { fromTemplate } from '../../src/core/surveys';
 import { URN_NOTICE } from '../../src/renderer/features/surveys/messages';
@@ -87,7 +87,13 @@ test('urne : réponse enregistrée puis page vide, sortie protégée par le code
   await expect(page.getByRole('dialog')).toHaveCount(1); // l'urne seule
   // Un clic derrière l'urne n'atteint pas l'application.
   expect(await page.evaluate<boolean>(`document.elementFromPoint(40, 170)?.closest('[data-survey="urne"]') !== null`)).toBe(true);
-  // Fermeture de la fenêtre demandée : refusée, l'urne dit pourquoi.
+  // Arrière-plan actif (EP-14, défaut) : la croix cache la fenêtre ; rouverte, elle montre toujours l'urne, rien n'est sorti.
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.close());
+  await expect.poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.isVisible())).toBe(false);
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.show());
+  await expect(urn).toBeVisible();
+  // Arrière-plan coupé : la fermeture de la fenêtre demandée est refusée, l'urne dit pourquoi.
+  await reglerRappels(page, { background: false });
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.close());
   await expect(urn.locator('[data-survey="urne-fenetre"]')).toBeVisible();
   expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)).toBe(1);
