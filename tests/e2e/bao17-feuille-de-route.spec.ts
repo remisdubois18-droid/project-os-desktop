@@ -50,7 +50,7 @@ test('feuille de route : lignes, marques, aujourd’hui, conflit, ouverture du p
   await page.getByRole('button', { name: 'Portefeuille', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Portefeuille' })).toBeVisible();
   // Les trois onglets d'avant gardent leur nom et leur ordre ; le nouveau vient après.
-  await expect(page.getByRole('tab')).toHaveText(['Indicateurs', 'Dépendances', 'Charge partagée', 'Feuille de route', 'Priorités']);
+  await expect(page.getByRole('tab')).toHaveText(['Indicateurs', 'Dépendances', 'Charge partagée', 'Feuille de route', 'Priorités', 'Programmes', 'Arbitrages']);
   await page.getByRole('tab', { name: 'Feuille de route' }).click();
 
   const rows = page.locator('[data-roadmap-row]');
