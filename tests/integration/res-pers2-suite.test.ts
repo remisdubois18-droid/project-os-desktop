@@ -192,6 +192,6 @@ describe('RES-PERS2 — données personnelles : export anonymisé, propre au pos
     const m = BACKEND_MODULES.find((x) => x.id === 'people')!;
     expect(m.replication).toEqual({ stationTables: ['people', 'people_aliases', 'people_distinct'], uncapturedMethods: ['people.*'] });
     expect(m.tableScopes).toBeUndefined();
-    expect(m.migrations!.map((x) => x.id)).toEqual(['people.0001_init', 'people.0002_distinct', 'people.0003_account_links', 'people.0004_drop_account_links']);
+    expect(m.migrations!.map((x) => x.id)).toEqual(['people.0001_init', 'people.0002_distinct', 'people.0003_account_links', 'people.0004_drop_account_links', 'people.0005_me']);
   });
 });
