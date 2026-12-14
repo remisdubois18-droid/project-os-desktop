@@ -66,6 +66,8 @@ async function createSpace(page: Page, s: Sandbox, space: string, person: string
   await page.getByLabel('Nom de l’espace').fill(space);
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, space));
   await page.getByLabel('Votre nom').fill(person);
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText(space);
   await ensureTestVault(page); // le sceau de ce poste vit dans le coffre

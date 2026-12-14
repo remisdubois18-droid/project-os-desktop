@@ -111,6 +111,8 @@ test('« Imprimer » : tableau de bord puis portefeuille ; zone seule, menu cach
   page.on('pageerror', (e) => erreurs.push(e.message));
   await page.getByLabel('Nom de l’espace').fill('Impression');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Impression'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Méthode simple/ }).check();

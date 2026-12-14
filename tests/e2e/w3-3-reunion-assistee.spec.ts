@@ -133,6 +133,8 @@ test('réunion assistée : préparer, tenir, enregistrer, transcrire, rédiger, 
     await page.getByLabel('Nom de l’espace').fill('Espace réunion');
     await page.getByLabel('Dossier de l’espace').fill(wsDir);
     await page.getByLabel('Votre nom').fill('Camille Test');
+    await page.locator('#ws-password').fill('essai-chiffrement');
+    await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace réunion');
     await page.getByRole('button', { name: 'Nouveau projet' }).click();
@@ -514,6 +516,8 @@ test('tenue : le formulaire d’ajout d’un participant revient à « Présent 
     await page.getByLabel('Nom de l’espace').fill('Espace présences');
     await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace présences'));
     await page.getByLabel('Votre nom').fill('Camille Test');
+    await page.locator('#ws-password').fill('essai-chiffrement');
+    await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
     await page.getByRole('button', { name: 'Nouveau projet' }).click();
     await page.getByRole('radio', { name: /Méthode simple/ }).check();

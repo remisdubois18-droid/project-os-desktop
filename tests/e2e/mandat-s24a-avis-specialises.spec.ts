@@ -71,6 +71,8 @@ test('avis SSI puis visa métier : rôle dit dans l’encart, document fourni ; 
     page.on('pageerror', (e) => erreurs.push(e.message));
     await page.getByLabel('Nom de l’espace').fill('Avis');
     await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Avis'));
+    await page.locator('#ws-password').fill('essai-chiffrement');
+    await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Avis');
 

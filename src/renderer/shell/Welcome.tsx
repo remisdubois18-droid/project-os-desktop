@@ -17,6 +17,19 @@ function missingDocumentsFile(e: ApiError): boolean {
   return e.code === 'WORKSPACE_INVALID' && d?.integrity === 'missing_file' && typeof d.path === 'string' && d.path.startsWith('files/documents/');
 }
 
+/**
+ * Espace chiffré dont la clé n'est pas sur ce poste (D-315) : mot de passe de l'espace à saisir. `passwordSet` faux : aucun
+ * mot de passe n'existe, l'espace ne s'ouvre que sur le poste qui l'a créé (message seul, sans saisie).
+ */
+function keyNeeded(e: { code: string; details?: unknown } | null | undefined): { passwordSet: boolean; wrong: boolean } | null {
+  if (e?.code !== 'WORKSPACE_KEY_NEEDED') return null;
+  const d = e.details as { passwordSet?: unknown; wrongPassword?: unknown } | undefined;
+  return { passwordSet: d?.passwordSet !== false, wrong: d?.wrongPassword === true };
+}
+
+/** Longueur minimale du mot de passe de l'espace (même règle que les sauvegardes et le coffre). */
+const WORKSPACE_PASSWORD_MIN = 8;
+
 /** Chemin complet : lettre de lecteur, chemin réseau ou racine. Un chemin relatif se lirait depuis le dossier de travail de l'application. */
 const ABSOLUTE_PATH = /^([a-zA-Z]:[\\/]|\\\\|\/)/;
 export const FULL_PATH_NEEDED = 'Indiquez le chemin complet du dossier, depuis la racine du disque (ou utilisez « Parcourir… »).';
@@ -44,6 +57,17 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
   const [docsPrompt, setDocsPrompt] = useState<{ directory: string; original: ApiError } | null>(null);
   const [documentsFolder, setDocumentsFolder] = useState('');
   const docsId = useId();
+  /** Mot de passe du nouvel espace (D-315), deux fois. */
+  const [wsPassword, setWsPassword] = useState('');
+  const [wsPassword2, setWsPassword2] = useState('');
+  /** Espace chiffré à ouvrir dont la clé n'est pas sur ce poste : saisie de son mot de passe (D-315). */
+  const [keyPrompt, setKeyPrompt] = useState<{ directory: string } | null>(null);
+  const [openPassword, setOpenPassword] = useState('');
+  const keyId = useId();
+  // Réouverture du démarrage refusée faute de clé sur ce poste (D-315) : même saisie, pour le dernier espace.
+  useEffect(() => {
+    if (startupDirectory && keyNeeded(startupError)?.passwordSet) setKeyPrompt({ directory: startupDirectory });
+  }, [startupError, startupDirectory]);
   /** Dossier synchronisé par un service de nuage (SAV-6b) : dit sous le champ, avec un dossier du PC proposé. */
   const synced = useSyncedFolderCheck(directory);
 
@@ -82,8 +106,10 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
     e.preventDefault();
     void run(async () => {
       if (!ABSOLUTE_PATH.test(directory.trim())) throw new ApiError('VALIDATION', FULL_PATH_NEEDED);
+      if (wsPassword.length < WORKSPACE_PASSWORD_MIN) throw new ApiError('VALIDATION', `Le mot de passe de l’espace fait au moins ${WORKSPACE_PASSWORD_MIN} caractères.`);
+      if (wsPassword !== wsPassword2) throw new ApiError('VALIDATION', 'Les deux saisies du mot de passe de l’espace ne sont pas identiques.');
       if (!nameConfirmed && userName.trim()) await call('profile.update', { name: userName.trim() });
-      await call('workspace.create', { directory: directory.trim(), name: name.trim() });
+      await call('workspace.create', { directory: directory.trim(), name: name.trim(), password: wsPassword });
     });
   };
 
@@ -99,16 +125,41 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
   const open = async (directory: string) => {
     setAttempted(directory);
     setDocsPrompt(null);
+    setKeyPrompt(null);
     try {
       return await call('workspace.open', { directory });
     } catch (e) {
       const err = toApiError(e);
+      // Espace chiffré venu d'un autre poste (D-315) : saisie du mot de passe de l'espace au lieu de l'impasse.
+      if (keyNeeded(err)?.passwordSet) {
+        setOpenPassword('');
+        setKeyPrompt({ directory });
+        return null;
+      }
       // Au lieu de l'impasse : l'invite du dossier partagé ; le message d'origine reste lisible dans l'invite.
       if (!missingDocumentsFile(err)) throw e;
       setDocumentsFolder('');
       setDocsPrompt({ directory, original: err });
       return null;
     }
+  };
+
+  const openWithPassword = (e: FormEvent) => {
+    e.preventDefault();
+    if (!keyPrompt || !openPassword) return;
+    void run(async () => {
+      try {
+        await call('workspace.open', { directory: keyPrompt.directory, password: openPassword });
+        setKeyPrompt(null);
+      } catch (err) {
+        // Clé désormais gardée sur ce poste ; reste le dossier partagé des documents : même invite qu'à l'ouverture.
+        const e = toApiError(err);
+        if (!missingDocumentsFile(e)) throw err;
+        setKeyPrompt(null);
+        setDocumentsFolder('');
+        setDocsPrompt({ directory: keyPrompt.directory, original: e });
+      }
+    });
   };
 
   const browseDocumentsFolder = () =>
@@ -164,6 +215,26 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
           <ErrorBanner error={startupError} title="Le dernier espace utilisé n’a pas pu être rouvert." />
         ))}
       <ErrorBanner error={error} />
+      {keyPrompt && (
+        <section className="card" aria-labelledby="ws-key-title" data-workspace-key-prompt>
+          <h2 id="ws-key-title">Mot de passe de l’espace</h2>
+          <p className="muted">
+            L’espace « {keyPrompt.directory} » est chiffré et sa clé n’est pas encore sur ce poste. Saisissez le mot de passe choisi pour
+            lui : il ne sera plus demandé sur ce poste.
+          </p>
+          <form onSubmit={openWithPassword}>
+            <FormField label="Mot de passe de l’espace" htmlFor={keyId} required>
+              <input id={keyId} type="password" autoComplete="current-password" value={openPassword} onChange={(e) => setOpenPassword(e.target.value)} required />
+            </FormField>
+            <Button variant="primary" type="submit" disabled={busy || !openPassword}>
+              Ouvrir l’espace
+            </Button>
+            <Button onClick={() => setKeyPrompt(null)} disabled={busy}>
+              Ne pas ouvrir
+            </Button>
+          </form>
+        </section>
+      )}
       {docsPrompt && (
         <section className="card" aria-labelledby="docs-folder-title">
           <h2 id="docs-folder-title">Les documents de cet espace sont-ils dans un dossier partagé de l’entreprise ?</h2>
@@ -238,6 +309,17 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
                 setDirEdited(true);
               }}
             />
+            <FormField
+              label="Mot de passe de l’espace"
+              htmlFor="ws-password"
+              required
+              hint="Il chiffre l’espace et sert à le rouvrir sur un autre poste ou après une réinstallation de Windows. Notez-le en lieu sûr : sans lui, aucune récupération n’est possible."
+            >
+              <input id="ws-password" type="password" autoComplete="new-password" value={wsPassword} onChange={(e) => setWsPassword(e.target.value)} required minLength={WORKSPACE_PASSWORD_MIN} />
+            </FormField>
+            <FormField label="Confirmer le mot de passe" htmlFor="ws-password2" required>
+              <input id="ws-password2" type="password" autoComplete="new-password" value={wsPassword2} onChange={(e) => setWsPassword2(e.target.value)} required minLength={WORKSPACE_PASSWORD_MIN} />
+            </FormField>
             <FormField
               label="Votre nom"
               htmlFor="ws-user"

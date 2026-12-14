@@ -25,6 +25,8 @@ test('référence : coût prévu capturé puis comparé à l’état actuel (éc
   const { app, page } = await launch(s);
   await page.getByLabel('Nom de l’espace').fill('Espace budget');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace budget'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.getByRole('button', { name: 'Projets', exact: true })).toBeVisible();
 

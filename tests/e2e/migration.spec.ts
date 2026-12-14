@@ -19,6 +19,8 @@ test('examiner, accepter puis annuler une migration de méthode', async () => {
   page.on('dialog', (d) => void d.accept());
   await page.getByLabel('Nom de l’espace').fill('Migration');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Migration'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
 
   // Projet volontairement créé sur l'ancienne version 1.0.0 (paramètres avancés).
@@ -73,6 +75,8 @@ test('impact documentaire de la version cible affiché avant la migration (D-3)'
   const { app, page } = await launch(s);
   await page.getByLabel('Nom de l’espace').fill('Migration documents');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Migration documents'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Migration documents');
 
@@ -109,6 +113,8 @@ test('usage retiré d’un type utilisé : signalé sans blocage, éléments con
   const { app, page } = await launch(s);
   await page.getByLabel('Nom de l’espace').fill('Migration usages');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Migration usages'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Migration usages');
 

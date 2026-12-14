@@ -37,6 +37,8 @@ async function openSpace(page: Page, s: { workspaces: string }, name: string) {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.getByLabel('Nom de l’espace').fill(name);
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, name.replace(/\s/g, '')));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await api(page, 'methods.importDefinition', { definition: pilotageSimpleMethod() });
   const project = await api<{ id: string }>(page, 'projects.create', { name: 'Chantier', methodKey: 'exemple.simple_pilotage', fields: {} });

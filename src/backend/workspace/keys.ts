@@ -280,15 +280,13 @@ export function resolveWorkspaceKey(
   store: StationKeyStore,
   where: string,
   password?: string,
-  ignoreKept = false,
   archived?: Uint8Array,
 ): { key: Uint8Array; fromPassword: boolean } {
-  if (!ignoreKept && password === undefined) {
-    const kept = store.get(file.keyId);
-    if (kept) return { key: kept.key, fromPassword: false };
-  }
+  // La clé gardée sur ce poste prime : une clé n'est jamais remplacée sous le même identifiant.
+  const kept = store.get(file.keyId);
+  if (kept) return { key: kept.key, fromPassword: false };
   // Clé portée par une sauvegarde chiffrée par mot de passe (déjà ouverte par ce mot de passe) : gardée sur ce poste.
-  if (archived && password === undefined) {
+  if (archived) {
     store.set(file.keyId, archived);
     return { key: archived, fromPassword: false };
   }

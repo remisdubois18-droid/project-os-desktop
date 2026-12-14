@@ -38,14 +38,14 @@ beforeEach(async () => {
   const dir = join(r, 'espaces', 'e');
   // Deux personnes travaillent tour à tour dans le même espace (deux postes).
   const a = make('poste1', 'Camille');
-  await a.call('workspace.create', { directory: dir, name: 'Espace audité' });
+  await a.call('workspace.create', { password: 'essai-chiffrement', directory: dir, name: 'Espace audité' });
   p1 = (await a.call('projects.create', { name: 'Refonte intranet', methodKey: 'builtin.simple' })).id;
   const act = await a.call('items.create', { projectId: p1, typeKey: 'action', title: 'Rédiger la note', fields: { priorite: 'haute' } });
   await a.call('items.update', { id: act.id, rev: act.rev, title: 'Rédiger la note de cadrage' });
   camille = (await a.call('profile.get')).id;
   a.dispose();
   app = make('poste2', 'Dominique');
-  await app.call('workspace.open', { directory: dir });
+  await app.call('workspace.open', { password: 'essai-chiffrement', directory: dir });
   dominique = (await app.call('profile.get')).id;
   p2 = (await app.call('projects.create', { name: 'Déménagement', methodKey: 'builtin.simple' })).id;
   const dec = await app.call('items.create', { projectId: p2, typeKey: 'decision', title: 'Retenir le prestataire' });

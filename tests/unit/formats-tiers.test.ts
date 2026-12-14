@@ -36,9 +36,9 @@ describe('fichiers d’essai tiers repris sous licence libre (R-44)', () => {
     expect(config['files']).toEqual([{ filter: ['dist/**/*', '!dist/**/*.map', 'package.json'] }]);
     const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as Record<string, unknown>;
     expect(pkg['build'], 'clé build de package.json').toBeUndefined();
-    // `extraResources` : transcription, Access et passerelle/sondes ODB, liste exhaustive des
+    // `extraResources` : transcription, Access, passerelle/sondes ODB et module SQLite chiffrant (D-315), liste exhaustive des
     // seules ressources hors asar autorisées (modèles, worker, runtime sherpa-onnx — aucun fichier d'essai possible).
-    const ALLOWED_EXTRA = new Set(['build/sheetjs', 'build/one/linux-x64', 'build/engine', 'dist/stt-worker.js', 'build/access', 'resources/odb', 'scripts/odb/project_os_odb.py', 'node_modules/sherpa-onnx-node', 'node_modules/sherpa-onnx-win-x64', 'resources/dictionaries']);
+    const ALLOWED_EXTRA = new Set(['build/sheetjs', 'build/one/linux-x64', 'build/engine', 'dist/stt-worker.js', 'build/access', 'resources/odb', 'scripts/odb/project_os_odb.py', 'node_modules/sherpa-onnx-node', 'node_modules/sherpa-onnx-win-x64', 'resources/dictionaries', 'node_modules/better-sqlite3-multiple-ciphers/prebuilds/win32-x64.node', 'node_modules/better-sqlite3-multiple-ciphers/prebuilds/linux-x64.node']);
     const extras: unknown[] = [];
     const collectExtras = (value: unknown) => {
       if (Array.isArray(value)) value.forEach(collectExtras);

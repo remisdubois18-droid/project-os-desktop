@@ -46,6 +46,8 @@ async function tenue(page: Page, s: Sandbox): Promise<Locator> {
   await page.getByLabel('Nom de l’espace').fill('Espace diapositives');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace diapositives'));
   await page.getByLabel('Votre nom').fill('Camille Test');
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Méthode simple/ }).check();

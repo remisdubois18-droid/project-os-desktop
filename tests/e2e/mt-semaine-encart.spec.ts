@@ -27,6 +27,8 @@ test('« À faire cette semaine » : compté, borné à la semaine, sans doublon
   await page.getByLabel('Nom de l’espace').fill('Semaine');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Semaine'));
   await page.getByLabel('Votre nom').fill('Léa Martin');
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   const choice = page.getByTestId('menu-model-choice');
   if (await choice.isVisible().catch(() => false)) await choice.getByRole('button', { name: 'Décider plus tard' }).click();

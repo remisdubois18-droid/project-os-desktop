@@ -70,6 +70,8 @@ test('panneau d’extension dans l’accueil : cadre de l’application, rien av
   if (codeRefusal === null) {
     await page.getByLabel('Nom de l’espace').fill('Panneaux');
     await page.getByLabel('Dossier de l’espace').fill(directory);
+    await page.locator('#ws-password').fill('essai-chiffrement');
+    await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
     const i = await api<{ checksum: string }>(page, 'extensions.inspect', { path: ext });
     await api(page, 'extensions.install', { path: ext, checksum: i.checksum, grants });

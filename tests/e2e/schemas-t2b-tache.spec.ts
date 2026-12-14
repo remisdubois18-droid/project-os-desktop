@@ -33,6 +33,8 @@ test('créer une tâche depuis une branche : tâche créée et branche reliée ;
   await page.getByLabel('Nom de l’espace').fill('Schémas');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Schemas'));
   await page.getByLabel('Votre nom').fill('Camille');
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Méthode simple/ }).check();

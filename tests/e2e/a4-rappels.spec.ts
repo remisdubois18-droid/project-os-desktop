@@ -57,6 +57,8 @@ async function prepare(s: Sandbox): Promise<void> {
   const { app, page } = await launch(s);
   await page.getByLabel('Nom de l’espace').fill('Rappels');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Rappels'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Méthode simple/ }).check();
@@ -273,6 +275,8 @@ test('rien à signaler : le centre le dit', async () => {
   const { app, page } = await launch(s);
   await page.getByLabel('Nom de l’espace').fill('Vide');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Vide'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await waitReady(page);
   await expect(page.getByTestId('reminders-button')).toHaveAccessibleName('Rappels du jour : aucun');

@@ -155,7 +155,25 @@ export function inspectUnpacked(dir, prints) {
   const win = readdirSync(dir).some((n) => n.toLowerCase().endsWith('.exe'));
   problems.push(...inspectExtraResources(dir, { win, required: win || basename(dir).endsWith('-unpacked') }));
   problems.push(...inspectAccessComponent(join(dir, 'resources', 'access')));
+  problems.push(...inspectSqliteComponent(join(dir, 'resources', 'sqlite'), win ? 'win32-x64.node' : 'linux-x64.node', win || basename(dir).endsWith('-unpacked')));
   problems.push(...inspectFuses(dir, basename(dir).endsWith('-unpacked')));
+  return problems;
+}
+
+/**
+ * Module natif de SQLite chiffrant (D-315, `electron-builder.yml`, chargé par `src/main/main.ts`) : `resources/sqlite`
+ * ne contient que le module de la plateforme du paquet, identique octet pour octet à celui du paquet npm installé
+ * (`better-sqlite3-multiple-ciphers`, version figée dans `package.json`). Sans lui, aucun espace ne s'ouvre.
+ * `required` : paquet réel ; sinon un dossier absent n'est pas un constat.
+ */
+export function inspectSqliteComponent(root, expected, required) {
+  if (!existsSync(root)) return required ? [`resources/sqlite : dossier absent (module SQLite chiffrant non embarqué, aucun espace ne s'ouvrirait).`] : [];
+  const problems = [];
+  const names = readdirSync(root);
+  for (const n of names) if (n !== expected) problems.push(`resources/sqlite/${n} : fichier inattendu (seul ${expected} est embarqué).`);
+  if (!names.includes(expected)) return [...problems, `resources/sqlite/${expected} : module absent.`];
+  const source = fileURLToPath(new URL(`../node_modules/better-sqlite3-multiple-ciphers/prebuilds/${expected}`, import.meta.url));
+  if (existsSync(source) && sha256(readFileSync(join(root, expected))) !== sha256(readFileSync(source))) problems.push(`resources/sqlite/${expected} : contenu différent du module du paquet npm installé.`);
   return problems;
 }
 

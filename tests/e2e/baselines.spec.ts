@@ -13,6 +13,8 @@ test('changement majeur : nouvelle référence sans écraser l’état initial',
   let { app, page } = await launch(s);
   await page.getByLabel('Nom de l’espace').fill('Changements');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Changements'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Méthode par phases/ }).check();
