@@ -3,10 +3,11 @@
  * déterministe (graines fixes, octets recréés à chaque exécution), plus robustesse de l'hôte sur un échantillon.
  * La référence est le binaire natif Linux x64 (build/one/linux-x64, exécutable ELF) : hors Linux x64, la comparaison est
  * impossible par conception et le fichier s'ignore avec ce motif (D-228 : recette Windows, composant wasm présent, natif
- * absent ; le module y est éprouvé par one-wasm-component.test.ts). Sous Linux x64 : inchangé, un natif ou un module
- * absent fait échouer le fichier.
+ * absent ; le module y est éprouvé par one-wasm-component.test.ts). Sous Linux x64 : la parité tourne quand le natif et le
+ * module sont tous deux préparés ; sinon elle s'ignore avec son motif (US-025), sauf exigence (PROJECT_OS_REQUIRE_ONE=1 ou
+ * PROJECT_OS_REQUIRE_ONE_WASM=1) qui fait échouer le fichier.
  */
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
@@ -14,6 +15,7 @@ import { describe, expect, it } from 'vitest';
 import { ONE_LIMITS, oneReadResultSchema } from '../../src/core/documents/one';
 import { ONE_WASM_FILE, runOneWasm } from '../../src/backend/util/one-wasm-host';
 import { createHash } from 'node:crypto';
+import { exigerComposantOne, exigerLecteurOne } from '../helpers/exigence-composants.mjs';
 
 /** Le projet de types Node n'embarque pas les types WebAssembly : interface minimale des seuls appels utilisés. */
 interface WasmApi {
@@ -36,8 +38,16 @@ function nativeRun(bytes: Buffer) {
   return { status: r.status, signal: r.signal, stdout: r.stdout.toString() };
 }
 
-const referenceNative = process.platform === 'linux' && process.arch === 'x64';
-const MOTIF = `parité D-57 : la référence est le binaire natif Linux x64 (ELF), non exécutable sur ${process.platform}-${process.arch} ; le module wasm y est éprouvé par one-wasm-component.test.ts`;
+const linuxX64 = process.platform === 'linux' && process.arch === 'x64';
+// US-025 : sur Linux x64, natif et module non préparés (clone propre) : le fichier s'ignore avec son motif ; préparés ou
+// exigés (PROJECT_OS_REQUIRE_ONE=1, PROJECT_OS_REQUIRE_ONE_WASM=1), un absent le fait échouer.
+const composantsPrets = linuxX64
+  && exigerLecteurOne(existsSync(native), `${native} absent`)
+  && exigerComposantOne(existsSync(join(wasmDirectory, ONE_WASM_FILE)), `${ONE_WASM_FILE} absent de ${wasmDirectory}`);
+const referenceNative = linuxX64 && composantsPrets;
+const MOTIF = linuxX64
+  ? 'parité D-57 : binaire natif (build/one/linux-x64) et module wasm (build/one/win32-x64) non préparés sur ce poste : node scripts/one/build.mjs, natif puis --target wasm'
+  : `parité D-57 : la référence est le binaire natif Linux x64 (ELF), non exécutable sur ${process.platform}-${process.arch} ; le module wasm y est éprouvé par one-wasm-component.test.ts`;
 
 describe.skipIf(!referenceNative)(referenceNative ? 'parité natif Linux / module wasm' : `parité natif Linux / module wasm — ignorée : ${MOTIF}`, () => {
   it('sur au moins 10 000 mutants (deux graines), le natif refuse si et seulement si le module refuse, avec le même code', async () => {
