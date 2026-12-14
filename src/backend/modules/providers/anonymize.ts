@@ -152,8 +152,8 @@ export function checkedWithoutMask(sent: string, reply: string): Restored {
   return unmaskText(reply, writtenIn(sent));
 }
 
-/** Balises du délimiteur d'un texte de contexte (`<donnees-…>`), à ne jamais masquer. */
-const delimiterTags = (text: string): string[] => [...new Set(text.match(/<\/?donnees-[0-9A-Za-z]+>/g) ?? [])];
+/** Balises des délimiteurs d'un texte de contexte (`<donnees-…>`, `<echanges-…>` de la conversation), à ne jamais masquer. */
+const delimiterTags = (text: string): string[] => [...new Set(text.match(/<\/?(?:donnees|echanges)-[0-9A-Za-z]+>/g) ?? [])];
 
 /** Ce qui est masqué : le texte entier, ou la seule question de la personne (assistant « Administration »). */
 export interface MaskScope {

@@ -68,6 +68,13 @@ describe('connexion à Claude en une étape', () => {
     expect((await app.call('providers.list', {})).filter((c) => c.providerId === 'anthropic')).toHaveLength(1);
   });
 
+  it('changer de clé garde le modèle choisi s’il est toujours offert', async () => {
+    const { app } = await workspace();
+    await app.call('providers.connectClaude', { key: KEY, baseUrl: server.base.anthropic, model: 'claude-sonnet-simule' });
+    const again = await app.call('providers.connectClaude', { key: KEY });
+    expect(again.config.model).toBe('claude-sonnet-simule');
+  });
+
   it('une clé refusée : erreur claire, sans la clé, rien d’activé', async () => {
     const { app } = await workspace();
     await expect(app.call('providers.connectClaude', { key: 'sk-ant-mauvaise-cle-0000', baseUrl: server.base.anthropic })).rejects.toThrow(/Accès refusé par le fournisseur/);

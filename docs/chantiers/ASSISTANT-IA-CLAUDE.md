@@ -3,7 +3,7 @@
 - **Branche** : `claude/project-thread-iu2frk` (PR vers `main`)
 - **UC** : UC-40 (fournisseurs), UC-41 (assistants IA) ; EP-15 « assistant cité » de l'audit du 2026-12-11
   (US-049 / AI-02 : réponses citant leurs sources, refus si aucune source ; US-050 / SEC-08 : masquage)
-- **Décision** : D-316 (propriétaire, 2026-12-14 : assistant en premier, Claude par clé API, aperçu une fois par
+- **Décision** : D-318 (propriétaire, 2026-12-14 : assistant en premier, Claude par clé API, aperçu une fois par
   conversation)
 - **Niveau** : 2 (Opus, effort moyen) : nouvelle fonction sur le moteur existant des assistants, données envoyées
   hors du poste
@@ -27,6 +27,15 @@
   `providers.connectClaude` à l'inventaire F3B.
 - e2e (après `node scripts/build.mjs`) : `assistant-ia-claude` (nouveau, serveur Claude simulé), les 15 parcours des
   fournisseurs et assistants, et 13 parcours du menu et des rubriques : tous verts.
+
+## Relecture indépendante (Opus, distincte de la session)
+
+Aucun point bloquant. Corrigé : balises `<echanges-…>` protégées du masquage (un jeton pris pour un IBAN les
+altérait, ~5 % des envois hors du poste) ; `providers.connectClaude` dans `SECRET_METHOD_PATTERNS` ; « Changer de
+clé » garde le modèle choisi ; clé jamais vérifiée dite comme telle (champ de la clé rouvert) ; aperçu remontré si la
+connexion, la destination, le modèle ou les données changent, et sélecteur de connexion inactif pendant un envoi ;
+tour retiré (question rendue au champ) si l'envoi est refusé avant de partir. Gardé tel quel (mineur) : les crochets
+des références sont retirés des échanges neutralisés ; l'historique compte dans la limite de taille du contexte.
 
 ## Limites et points ouverts
 

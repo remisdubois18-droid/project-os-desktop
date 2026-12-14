@@ -791,7 +791,9 @@ export class ProviderService {
     cfg = this.setKey({ id: cfg.id, key: p.key });
     const models = await this.#listModelIds(cfg.id);
     cfg = this.get(cfg.id);
-    const model = p.model ?? preferredClaudeModel(models);
+    // Modèle demandé, sinon celui déjà choisi s'il est toujours offert (changer de clé ne change pas de modèle), sinon le
+    // plus récent.
+    const model = p.model ?? (cfg.model && models.includes(cfg.model) ? cfg.model : preferredClaudeModel(models));
     if (!model) throw new PosError('VALIDATION', 'Anthropic n’a rendu aucun modèle pour cette clé : vérifiez la clé dans la console Anthropic.');
     if (model !== cfg.model) cfg = this.update({ id: cfg.id, rev: cfg.rev, model });
     const test = await this.test(cfg.id);
