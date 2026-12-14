@@ -6,7 +6,7 @@
  */
 import { expect, test, type ElectronApplication } from '@playwright/test';
 import { join } from 'node:path';
-import { launch, sandbox } from './app';
+import { launch, sandbox, reglerRappels } from './app';
 
 const closeMainWindow = (app: ElectronApplication) => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.close());
 
@@ -14,6 +14,7 @@ test('fermer la fenêtre avec un assistant modifié pose la question ; rien n’
   test.setTimeout(120_000);
   const s = sandbox();
   const { app, page } = await launch(s);
+  await reglerRappels(page, { background: false }); // EP-14 : la croix ferme (sinon elle cache la fenêtre)
   await page.getByLabel('Nom de l’espace').fill('Fermeture');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Fermeture'));
   await page.locator('#ws-password').fill('essai-chiffrement');
@@ -47,6 +48,7 @@ test('fermer la fenêtre avec « Personnaliser le menu » modifié pose la quest
   test.setTimeout(120_000);
   const s = sandbox();
   const { app, page } = await launch(s);
+  await reglerRappels(page, { background: false }); // EP-14 : la croix ferme (sinon elle cache la fenêtre)
   await page.getByLabel('Nom de l’espace').fill('Fermeture menu');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'FermetureMenu'));
   await page.locator('#ws-password').fill('essai-chiffrement');

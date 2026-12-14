@@ -28,10 +28,13 @@ export const SEARCH_PLACEHOLDER_HINT = 'Tapez au moins deux lettres.';
 
 export const STATE_LABEL: Record<Exclude<SearchState, null>, string> = { archived: 'Archivée', trash: 'Dans la corbeille' };
 
-/** « Documents » (mandat D-288, X-S) : versions des documents, ajoutées en fin ; jamais proposées dans un espace d'équipe. */
-export const KIND_LABEL: Record<SearchKind, string> = { project: 'Projets', card: 'Cartes', meeting: 'Réunions', comment: 'Commentaires', case: 'Cases à cocher', document: 'Documents' };
+/**
+ * « Documents » (mandat D-288, X-S) : versions des documents, ajoutées en fin ; jamais proposées dans un espace d'équipe.
+ * « Pièces jointes » (audit FUN-09, D-322) : pièces des cartes et des réunions, ajoutées en fin.
+ */
+export const KIND_LABEL: Record<SearchKind, string> = { project: 'Projets', card: 'Cartes', meeting: 'Réunions', comment: 'Commentaires', case: 'Cases à cocher', document: 'Documents', file: 'Pièces jointes' };
 /** Ordre des familles à l'écran. */
-export const KIND_ORDER: readonly SearchKind[] = ['project', 'card', 'meeting', 'comment', 'case', 'document'];
+export const KIND_ORDER: readonly SearchKind[] = ['project', 'card', 'meeting', 'comment', 'case', 'document', 'file'];
 
 export const SORT_LABEL: Record<SearchSort, string> = {
   relevance: 'Les plus utiles d’abord',

@@ -5,7 +5,7 @@
  * la liste du jour est recalculée à chaque lecture, au changement de données et à minuit.
  */
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import type { BoardLeadDays, ReminderFrequency, ReminderSettings } from '../../../core/contracts/api/shell';
+import { REMINDER_HOUR_DEFAULT, type BoardLeadDays, type ReminderFrequency, type ReminderSettings } from '../../../core/contracts/api/shell';
 import { computeBoardCardReminders, computeCaseReminders, type BoardCardReminders, type CaseReminders } from '../../../core/reminders/board-cards';
 import type { Reminders } from '../../../core/reminders/compute';
 import { call, onAppEvent, toApiError, type ApiError } from '../../api/client';
@@ -18,6 +18,8 @@ import {
   NO_SKIPPED,
   REMINDERS_EMPTY,
   SETTINGS_NOTE,
+  BACKGROUND_LABEL,
+  BACKGROUND_NOTE,
   WORKDAYS_NOTE,
   SETTINGS_UNAVAILABLE,
   STATION_NOTE,
@@ -39,9 +41,16 @@ export interface SettingsView {
   available: boolean;
   enabled: boolean;
   frequency: ReminderFrequency;
+  /** Heure du rappel « Chaque jour » (EP-14). */
+  hour: number;
+  /** Arrière-plan : zone de notification et démarrage avec Windows (EP-14). */
+  background: boolean;
 }
 
-const UNAVAILABLE: SettingsView = { available: false, enabled: true, frequency: 'launch' };
+const UNAVAILABLE: SettingsView = { available: false, enabled: true, frequency: 'daily', hour: REMINDER_HOUR_DEFAULT, background: false };
+const viewOf = (s: ReminderSettings): SettingsView => ({ available: true, enabled: s.enabled, frequency: s.frequency, hour: s.hour, background: s.background });
+/** Heures proposées pour le rappel quotidien. */
+const HOURS = Array.from({ length: 24 }, (_, h) => h);
 
 /** Panneau (présentation seule, rendu statique testé). */
 export function ReminderPanel({
@@ -157,15 +166,29 @@ export function ReminderPanel({
           Notification de bureau
         </label>
         <label className="reminders-choice">
+          <input type="radio" name={name} checked={settings.frequency === 'daily'} disabled={off} onChange={() => onSettings({ frequency: 'daily' })} />
+          Une fois par jour
+        </label>
+        <label className="reminders-choice">
+          à
+          <select aria-label="Heure du rappel quotidien" value={settings.hour} disabled={off || settings.frequency !== 'daily'} onChange={(e) => onSettings({ hour: Number(e.target.value) })}>
+            {HOURS.map((h) => (
+              <option key={h} value={h}>
+                {h} h
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="reminders-choice">
           <input type="radio" name={name} checked={settings.frequency === 'launch'} disabled={off} onChange={() => onSettings({ frequency: 'launch' })} />
           Au lancement de l’application
         </label>
         <label className="reminders-choice">
-          <input type="radio" name={name} checked={settings.frequency === 'daily'} disabled={off} onChange={() => onSettings({ frequency: 'daily' })} />
-          Une fois par jour
+          <input type="checkbox" checked={settings.background} disabled={off} onChange={(e) => onSettings({ background: e.target.checked })} />
+          {BACKGROUND_LABEL}
         </label>
         {off && <p className="muted small reminders-note">{SETTINGS_UNAVAILABLE}</p>}
-        <p className="muted small reminders-note">{SETTINGS_NOTE}</p>
+        <p className="muted small reminders-note">{settings.background && !off ? BACKGROUND_NOTE : SETTINGS_NOTE}</p>
         {/* Jours non lus : la phrase des lectures manquantes dit « jours du calendrier » ; jamais les deux phrases à la fois (D-163). */}
         {!skipped.workdaysUnread && <p className="muted small reminders-note" data-testid="reminders-workdays-note">{WORKDAYS_NOTE}</p>}
         <p className="muted small reminders-note">{STATION_NOTE}</p>
@@ -314,7 +337,7 @@ export function ReminderCenter() {
 
   const readSettings = () =>
     call('shell.getReminderSettings').then(
-      (s) => setSettings({ available: true, enabled: s.enabled, frequency: s.frequency }),
+      (s) => setSettings(viewOf(s)),
       () => setSettings(UNAVAILABLE),
     );
   // « Me prévenir » : réglage du poste, relu avec les autres ; non pris en charge (hors application de bureau) : 3 jours.
@@ -336,7 +359,7 @@ export function ReminderCenter() {
     setSettingsError(null);
     setSettings((prev) => ({ ...prev, ...patch }));
     call('shell.setReminderSettings', patch).then(
-      (s) => setSettings({ available: true, enabled: s.enabled, frequency: s.frequency }),
+      (s) => setSettings(viewOf(s)),
       (e) => {
         setSettingsError(toApiError(e));
         void readSettings();

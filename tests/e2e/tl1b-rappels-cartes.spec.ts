@@ -11,7 +11,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { frenchHolidays } from '../../src/core/domain/public-holidays';
-import { isoToday, launch, sandbox, shot, type Sandbox } from './app';
+import { isoToday, launch, sandbox, shot, type Sandbox, reglerRappels } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
 import { tabUntilFocused } from './helpers/keyboard';
 import { ongletProjet } from './helpers/onglets-projet';
@@ -268,6 +268,7 @@ async function launchWithFake(s: Sandbox, file: string, suffix = '') {
 /** Espace préparé, application fermée : un Tableau libre (C-1 en retard, C-2 proche, …) et, si demandé, un projet à étapes avec une action en retard. */
 async function prepared(s: Sandbox, withLateAction: boolean) {
   const { app, page } = await start(s);
+  await reglerRappels(page, { frequency: 'launch' }); // la notification existante « au lancement » (défaut : chaque jour à 9 h, EP-14)
   const { ids } = await board(page);
   if (withLateAction) {
     const p = await api<{ id: string }>(page, 'projects.create', { name: 'Projet à étapes', methodKey: 'builtin.simple', fields: {} });

@@ -66,7 +66,7 @@ test('liste à cocher d’une action : créée, cochée, conservée après relan
   await page.getByRole('dialog').getByLabel('Titre').fill('Choisir le prestataire');
   await page.getByRole('dialog').getByRole('button', { name: 'Créer' }).click();
   await expect(page.getByRole('dialog')).toBeHidden();
-  await ongletProjet(page, 'Décisions');
+  await ongletProjet(page, 'Registre des décisions');
   await page.getByRole('button', { name: 'Choisir le prestataire' }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await expect(page.getByTestId('checklist-block')).toHaveCount(0);
