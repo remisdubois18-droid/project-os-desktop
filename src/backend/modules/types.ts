@@ -17,6 +17,7 @@ import type { PrintPort } from '../app/print-gate';
 import type { ServiceOperation } from '../workspace/call-context';
 import type { WorkspaceSession } from '../workspace/session';
 import type { DecisionEntry } from '../../core/decisions';
+import type { TrashEntry, TrashKind } from '../../core/trash';
 
 export type HandlerFn = (params: never) => unknown;
 export type HandlerTable = Record<string, HandlerFn>;
@@ -726,6 +727,18 @@ export interface BackendModule {
    */
   readDecisions?(session: WorkspaceSession, scope: { projectIds: readonly string[]; wholeWorkspace: boolean }): DecisionEntry[];
   /**
+   * Corbeille commune (audit du 2026-12-11, DATA-03, DATA-05 ; D-326) : genres d'objets que le module met en corbeille (suppression
+   * logique, `deleted_at`). Le module `trash` réunit leurs lignes (`trash.list`), les restaure (`trash.restore`) et les supprime
+   * définitivement (`trash.purge`, `trash.empty`) sans importer le module.
+   */
+  trashSources?: readonly TrashSource[];
+  /**
+   * Suppression définitive d'éléments (D-326) : le module efface **ses** lignes rattachées aux éléments donnés (déjà en corbeille,
+   * contrôlé par `trash`), y compris dans ses tables en ajout seul (protections levées le temps de la purge, dans sa transaction).
+   * Appelé dans la transaction de la purge, avant l'effacement des éléments eux-mêmes. Rend ce qu'il faut encore effacer.
+   */
+  purgeItemData?(session: WorkspaceSession, scope: { projectId: string; itemIds: readonly string[] }): PurgeOwned;
+  /**
    * Valeurs d'une colonne calculée par le module (`<id>.<colonne>`) pour les objets d'un projet (écarts EC-09,
    * EC-16) : même règle que l'écran du module, lecture seule. Colonne inconnue du module : `{}`.
    */
@@ -811,3 +824,29 @@ export type ViewColumnProviders = ReadonlyMap<
   string,
   (session: WorkspaceSession, project: Project, definition: MethodDefinition, column: string) => Record<string, ModuleCell>
 >;
+
+/* ------------------------------------------------------------------ Corbeille commune (D-326) */
+
+/** Ce qu'une suppression définitive laisse à effacer hors des tables du module. */
+export interface PurgeOwned {
+  /** Identifiants d'entités effacées (commentaire, pièce, liste…) dont les événements du journal perdent leur contenu. */
+  entityIds?: readonly string[];
+  /** Fichiers à retirer, chemins relatifs au dossier de l'espace (`files/…`), après la validation de la transaction. */
+  files?: readonly string[];
+  /** Empreintes des contenus effacés : le contenu rangé (`files/.contents/<sha256>`) est retiré s'il n'est plus cité. */
+  contents?: readonly string[];
+}
+
+/** Genre d'objet mis en corbeille par un module (crochet `trashSources`). */
+export interface TrashSource {
+  kind: TrashKind;
+  /** Objets du genre en corbeille dans le projet (lecture seule). */
+  list(session: WorkspaceSession, projectId: string): TrashEntry[];
+  /** Remet un objet en corbeille ; contrôles et événement à la charge du module. Absent : restauration par une méthode propre. */
+  restore?(session: WorkspaceSession, id: string): TrashEntry;
+  /**
+   * Efface définitivement des objets du genre, déjà en corbeille dans le projet (contrôlé avant l'appel), et tout ce qui leur
+   * appartient dans le module. Appelé dans la transaction de la purge, protections d'ajout seul levées.
+   */
+  purge(session: WorkspaceSession, projectId: string, ids: readonly string[]): PurgeOwned;
+}
