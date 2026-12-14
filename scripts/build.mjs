@@ -42,6 +42,18 @@ net.checkMetafile((await build({ ...common, entryPoints: ['src/preload/preload-p
 // Processus de travail de la transcription locale (R-34) : lancé par child_process.fork ; sherpa-onnx-node n'est
 // pas regroupé (createRequire à l'exécution, résolu depuis le dossier moteur — installateur ou node_modules).
 await build({ ...common, entryPoints: ['src/backend/stt-worker.ts'], outfile: 'dist/stt-worker.js' });
+// Lecture du texte des PDF (recherche plein texte, audit FUN-09) : processus séparé, pdf.js regroupé dedans. Copié hors de
+// l'archive de l'application avant chaque lecture (`src/backend/util/pdf-text.ts`) ; `import.meta.url` de pdf.js rendu par le
+// chemin du fichier (sortie CommonJS).
+net.checkMetafile(
+  (await build({
+    ...common,
+    entryPoints: ['src/backend/pdf-text-worker.ts'],
+    outfile: 'dist/pdf-text-worker.js',
+    define: { ...common.define, 'import.meta.url': '__pos_import_meta_url' },
+    banner: { js: "const __pos_import_meta_url = require('node:url').pathToFileURL(__filename).href;" },
+  })).metafile,
+);
 // Amorce des processus séparés lancés par `utilityProcess` (SEC-02) : arrête le processus quand son module a fini.
 await build({ ...common, entryPoints: ['src/main/node-entry.ts'], outfile: 'dist/main/node-entry.js' });
 await viteBuild({ configFile: 'vite.config.mts', logLevel: 'warn', plugins: [net.vitePlugin] });

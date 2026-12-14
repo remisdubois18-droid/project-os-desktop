@@ -91,7 +91,7 @@ test('objets liés : transition refusée et expliquée tant qu’une décision l
   await page.keyboard.press('Escape');
 
   // La décision est prise : la condition est satisfaite, le passage est accordé et tracé.
-  await ongletProjet(page, 'Décisions');
+  await ongletProjet(page, 'Registre des décisions');
   await page.locator('tr[data-item-ref="D-1"]').getByRole('button', { name: 'Choisir la solution' }).click();
   await dialog2.getByLabel('Décideur').fill('Alex');
   await dialog2.getByLabel('Date de décision').fill('2026-11-12');

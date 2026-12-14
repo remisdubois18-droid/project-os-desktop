@@ -74,7 +74,7 @@ test('durée calculée, contrôle bloquant, alerte au tableau de bord, dérogati
   await dialog.getByLabel('Titre').fill('Lancer la consultation');
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
-  await ongletProjet(page, 'Décisions');
+  await ongletProjet(page, 'Registre des décisions');
   await page.getByRole('button', { name: 'Lancer la consultation' }).dispatchEvent('click');
   await expect(dialog.getByRole('button', { name: 'Enregistrer la décision' })).toBeDisabled();
   await dialog.getByRole('button', { name: 'Exception justifiée…' }).click();
