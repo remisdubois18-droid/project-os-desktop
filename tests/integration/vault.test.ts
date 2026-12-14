@@ -16,6 +16,8 @@ import type { BackendModule } from '../../src/backend/modules/types';
 import { peekPosencHeader, PosencReader } from '../../src/backend/modules/backup/crypto';
 
 const PW = 'mot-de-passe-de-test';
+/** Mot de passe de l'espace chiffré (D-315). */
+const WORKSPACE_PW = 'essai-chiffrement';
 
 const roots: string[] = [];
 const apps: BackendApp[] = [];
@@ -171,7 +173,7 @@ describe('sauvegarde automatique avant migration : l’état du coffre tranche (
   const prepare = async (r: string) => {
     const dir = join(r, 'espaces', 'e');
     const { app } = makeApp(r, 'p1', { osStore: new MemorySecretStore() });
-    await app.call('workspace.create', { directory: dir, name: 'E' });
+    await app.call('workspace.create', { directory: dir, name: 'E', password: WORKSPACE_PW, rememberOnStation: true });
     app.dispose();
     return dir;
   };
@@ -204,7 +206,8 @@ describe('sauvegarde automatique avant migration : l’état du coffre tranche (
       secrets: new MemorySecretStore(false),
     });
     apps.push(app);
-    await expect(app.call('workspace.open', { directory: dir })).rejects.toMatchObject({
+    // Autre poste (réglages distincts) : la clé de l'espace est donnée par son mot de passe (D-315).
+    await expect(app.call('workspace.open', { directory: dir, password: WORKSPACE_PW })).rejects.toMatchObject({
       code: 'VALIDATION',
       details: expect.objectContaining({ vaultRequired: true }),
     });
