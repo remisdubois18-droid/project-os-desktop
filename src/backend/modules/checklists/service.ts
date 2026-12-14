@@ -29,6 +29,7 @@ import {
 import { newId } from '../../../core/domain/ids';
 import { isBlankText } from '../../../core/domain/text';
 import { findType } from '../../../core/domain/method-model';
+import { checklistTemplateOf } from '../../../core/domain/checklist-templates';
 import type { WorkspaceSession } from '../../workspace/session';
 import { NO_PEOPLE_REGISTRY, PEOPLE_REGISTRY_SERVICE, settlePersonName, type PeopleRegistry, type PersonNameHolder } from '../../../core/people/fields';
 import { sameName } from '../../../core/domain/workcal-resolve';
@@ -133,12 +134,18 @@ export class ChecklistService {
     return { itemId, lists, entries, done: entries.filter((e) => e.done).length, total: entries.length };
   }
 
-  /** Action concernée : élément existant de trait `action`. La lecture accepte un élément supprimé (consultation). */
+  /**
+   * Élément concerné : existant, de trait `action`, ou d'un type qui a un modèle de listes dans la méthode (`modules.checklists`, audit
+   * US-037). La lecture accepte un élément supprimé (consultation).
+   */
   private action(itemId: string): { item: Item; project: Project } {
     const item = this.s.items.get(itemId);
     const project = this.s.projects.get(item.projectId);
-    const type = findType(this.s.projects.methodOf(project), item.typeKey);
-    if (!type?.traits.includes('action')) throw new PosError('VALIDATION', 'Une liste à cocher se pose sur une action : cet élément n’en est pas une.');
+    const def = this.s.projects.methodOf(project);
+    const type = findType(def, item.typeKey);
+    if (!type?.traits.includes('action') && !checklistTemplateOf(def, item.typeKey)) {
+      throw new PosError('VALIDATION', 'Une liste à cocher se pose sur une action, ou sur un élément dont la méthode prévoit des listes : cet élément n’en est pas un.');
+    }
     return { item, project };
   }
 
