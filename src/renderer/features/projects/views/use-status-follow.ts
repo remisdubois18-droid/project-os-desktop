@@ -3,8 +3,9 @@
  * `items.transition`** (garde de `klibre-ecrans.test.ts`) : c'est la même opération que la fiche (`ItemEditor.tsx`), avec les mêmes droits,
  * conditions, commentaire et exception justifiée ; aucun droit nouveau n'est lu pour le dépôt.
  *
- * - fonctions pures (essayées sans écran) : mode de la ligne, bandeau de la première utilisation, disposition lue du tableau ;
- * - `useStatusChoice` : enregistrer le choix (`board.setStatusChoice`) et « Plus tard » (état d'écran, rien n'est écrit) ;
+ * - fonctions pures (essayées sans écran) : mode de la ligne, disposition lue du tableau ;
+ * - `useStatusChoice` : enregistrer le choix (`board.setStatusChoice`). Audit US-029 : sans réponse, le statut suit la colonne ;
+ *   aucune question n'est posée, « Changer… » sur la ligne du tableau permet de choisir « Non » ;
  * - `useStatusDrop` : dépôt ou Alt + flèche vers une colonne-statut d'un autre statut. Lire les passages offerts ; refuser (non prévu,
  *   conditions non remplies : raisons du noyau, exception si la méthode la permet) ; commentaire exigé ; confirmation de limite ; puis
  *   `items.transition` avec le rang, et `board.placeCard` sans rang si le rangement brut diffère (pour un retour à « Non »). En cas
@@ -13,7 +14,7 @@
 import { useEffect, useState } from 'react';
 import type { BoardState, BoardStatusChoice } from '../../../../core/contracts/api/boards';
 import type { Item, TransitionOption } from '../../../../core/contracts/entities';
-import { effectivePlacements, stateOfColumn, type StatusLayout } from '../../../../core/domain/board-status';
+import { effectivePlacements, followsStatusOf, stateOfColumn, type StatusLayout } from '../../../../core/domain/board-status';
 import { call, toApiError } from '../../../api/client';
 import { publishStatusReached } from '../status-repeat/status-events';
 import { publishCardMoved } from './rules-events';
@@ -22,24 +23,17 @@ import type { KanbanTransitionDialogProps, TransitionDialogKind } from './Kanban
 
 /* -------------------------------------------------------------------------------------------------------------- Pur */
 
-export type FollowMode = 'oui' | 'non' | 'attente';
+export type FollowMode = 'oui' | 'non';
 
-export const followMode = (choice: BoardStatusChoice | null | undefined): FollowMode => (!choice ? 'attente' : choice.followsStatus ? 'oui' : 'non');
-
-/**
- * Le bandeau de la première utilisation : seulement pour un compte qui a le droit de régler le choix, sur un projet modifiable, hors copie
- * et lecture limitée, sur un tableau éligible (au moins une colonne-statut), tant que personne n'a répondu et sans « Plus tard ».
- */
-export function statusQuestionVisible(a: { choice: BoardStatusChoice | null | undefined; canSet: boolean; writable: boolean; copy: boolean; limited: boolean; eligible: boolean; later: boolean }): boolean {
-  return a.choice === null && a.canSet && a.writable && !a.copy && !a.limited && a.eligible && !a.later;
-}
+/** Audit US-029 : sans réponse, le statut suit la colonne (règle unique `followsStatusOf`) ; « non » seulement après un choix explicite. */
+export const followMode = (choice: BoardStatusChoice | null | undefined): FollowMode => (followsStatusOf(choice) ? 'oui' : 'non');
 
 /** Disposition que lit la règle d'affichage, d'après l'état lu du tableau ; `null` : tableau sans statuts communs (ou non lu). */
 export function layoutFromBoard(board: BoardState | null, archived: ReadonlySet<string>): StatusLayout | null {
   if (!board || !board.statusColumns) return null;
   const known = board.columns.map((c) => c.id);
   return {
-    follows: board.statusChoice?.followsStatus === true,
+    follows: followsStatusOf(board.statusChoice),
     statusColumns: board.statusColumns.filter((c) => !archived.has(c.columnId)),
     visibleIds: new Set(known.filter((id) => !archived.has(id))),
     knownIds: new Set(known),
@@ -70,19 +64,10 @@ export function groupedMoveSplit(cards: readonly { state: string | null }[], tar
 
 /* ------------------------------------------------------------------------------------------------------- Le choix */
 
-/**
- * « Plus tard » : projet dont la question est remise, gardé en mémoire de l'écran (jamais écrit) pour survivre au passage d'un onglet à
- * l'autre du projet (la vue Kanban est démontée) ; oublié dès qu'un tableau d'un autre projet s'ouvre, ou à la fermeture.
- */
-let postponedFor: string | null = null;
-
 export function useStatusChoice(projectId: string, say: (text: string) => void) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  if (postponedFor !== null && postponedFor !== projectId) postponedFor = null;
-  const [later, setLater] = useState(postponedFor === projectId);
   useEffect(() => {
-    setLater(postponedFor === projectId);
     setError(null);
   }, [projectId]);
   const set = async (follows: boolean): Promise<boolean> => {
@@ -101,11 +86,7 @@ export function useStatusChoice(projectId: string, say: (text: string) => void) 
       setBusy(false);
     }
   };
-  const postpone = () => {
-    postponedFor = projectId;
-    setLater(true);
-  };
-  return { busy, error, later, set, postpone, clearError: () => setError(null) };
+  return { busy, error, set, clearError: () => setError(null) };
 }
 
 /* ------------------------------------------------------------------------------------------------------- Le dépôt */
