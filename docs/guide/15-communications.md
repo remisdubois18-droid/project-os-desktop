@@ -243,15 +243,16 @@ Limites de cette étape :
 
 ### Plan de communication
 
-Sous-onglet **Plan de communication** de l’onglet « Parties prenantes », présent si la configuration de la méthode désigne un
-type pour le plan (l’exemple recommandé ajoute le type « Communication prévue »).
+Le plan s’affiche **en tête de l’onglet « Communications »**, au-dessus de vos textes : un seul endroit pour communiquer. Il est
+présent si la configuration de la méthode désigne un type pour le plan (l’exemple recommandé ajoute le type « Communication
+prévue »). L’onglet « Parties prenantes » garde le registre, la carte et la matrice RACI, avec un lien vers le plan.
 
 - Une **ligne du plan** dit quoi communiquer, **à qui** (une partie prenante du registre) et **pour quand** (une échéance).
   « Nouvel élément : Communication prévue » propose les parties prenantes du projet et les **communications du projet**
-  (celles de l’onglet « Communications ») ; le titre de la communication choisie est proposé comme objet.
+  (celles de « Vos communications », juste en dessous) ; le titre de la communication choisie est proposé comme objet.
 - **Rappels** : une ligne ouverte apparaît dans les rappels comme tout élément qui a une échéance — « Échéances proches » à
   l’approche de la date, puis « En retard » une fois la date passée. Marquez la ligne **faite** : elle en sort.
-- **Ouvrir les communications** affiche l’onglet « Communications », où vous copiez le texte prêt à coller.
+- **Ouvrir**, sur une ligne, sélectionne sa communication dans « Vos communications », où vous copiez le texte prêt à coller.
 - Le plan garde le **titre** de la communication. Si elle est renommée, supprimée, archivée, ou si deux communications portent
   le même titre, la ligne le dit (« communication introuvable », « communication archivée »…) : rien n’est deviné.
 

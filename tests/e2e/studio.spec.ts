@@ -5,7 +5,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
-import { launch, sandbox, shot } from './app';
+import { kanbanSansStatut, launch, sandbox, shot } from './app';
 import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
 import { applyHostedDisplay, dragCardToColumn } from './helpers/kanban';
 import { ongletProjet } from './helpers/onglets-projet';
@@ -125,6 +125,7 @@ test('parcours 2 : méthode personnalisée, de la copie à la nouvelle version',
   await page.getByLabel('Nom du projet').fill('Projet personnalisé');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   await expect(page.getByText('Méthode simple (copie) · v1.0.0')).toBeVisible();
+  await kanbanSansStatut(page, { name: 'Projet personnalisé' }); // le parcours vérifie le rangement libre du tableau (K-LIBRE)
   await page.getByRole('button', { name: '+ Action' }).click();
   await dialog.getByLabel('Titre').fill('Chiffrer la solution');
   await dialog.getByLabel('Charge (j)').fill('2.5');

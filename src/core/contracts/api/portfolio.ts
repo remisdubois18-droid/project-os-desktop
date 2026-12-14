@@ -24,7 +24,7 @@ import { noParams, type ModuleApi } from './common';
 
 /**
  * Onglet du projet source où retrouver une valeur : `cockpit`, `phases`, `history`, `view:<clé>`,
- * `tab:<clé d'onglet de module>` (ex. `tab:risks`, `tab:finance`, `tab:workload`, `tab:dependencies`).
+ * `tab:<clé d'onglet de module>` (ex. `tab:raid`, `tab:finance`, `tab:workload`, `tab:dependencies`).
  */
 export type PortfolioTab = string;
 

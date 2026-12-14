@@ -225,7 +225,7 @@ function oracleRow(input: ProjectInput, today: string): PortfolioProjectRow {
       overdue: 'cockpit',
       blocked: 'cockpit',
       pendingDecisions: 'cockpit',
-      risks: 'tab:risks',
+      risks: 'tab:raid',
       budget: 'tab:finance',
       dependencies: 'tab:dependencies',
       lastActivity: 'history',

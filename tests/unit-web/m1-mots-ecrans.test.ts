@@ -19,7 +19,8 @@ const SOURCES = import.meta.glob(
     '../../src/core/{domain,finance,risks,meetings,documents,packs,extensions,imports,connectors,reminders}/*.ts',
     '../../src/main/desktop-reminders.ts',
     '../../src/backend/modules/{core,packs,providers,backup,documents,imports,sync}/*.ts',
-    '../../src/renderer/features/{projects,projects/views,finance,meetings,recordings,providers,history,backup,documents,imports,packs,extensions,help}/*.{ts,tsx}',
+    '../../src/renderer/features/{projects,projects/views,finance,meetings,recordings,providers,history,backup,documents,imports,extensions,help}/*.{ts,tsx}',
+    '../../src/renderer/features/studio/ElementPack*.tsx',
   ],
   { query: '?raw', import: 'default', eager: true },
 ) as Record<string, string>;
@@ -269,8 +270,8 @@ const PERIMETRE = new Map<string, Entree>([
     'src/core/packs/insert.ts',
     'src/core/packs/format.ts',
     'src/backend/modules/packs/service.ts',
-    'src/renderer/features/packs/StudioInsert.tsx',
-    'src/renderer/features/packs/LibraryPage.tsx',
+    'src/renderer/features/studio/ElementPackInserts.tsx',
+    'src/renderer/features/studio/ElementPacksPage.tsx',
   ]),
   // Attribution limitée à la phrase qui compte les « workflow(s) » d'un pack : seul ce mot est contrôlé (l'« empreinte » de l'extension
   // elle-même, hors de la phrase du pack, reste : « Limites »).
@@ -358,6 +359,11 @@ const HISTORY_TABLE = { fichier: 'src/renderer/features/projects/history-events-
 
 /** Fichiers attribués par la fiche et retirés du code depuis (V1 individuelle, D-313) : hors de la comparaison. */
 const RETIRES = new Set(['src/backend/modules/sync/index.ts']);
+/** Fichiers attribués par la fiche et déplacés depuis (audit US-020 : le module « packs » fusionné dans « studio ») : ancien → nouveau chemin. */
+const DEPLACES = new Map([
+  ['src/renderer/features/packs/LibraryPage.tsx', 'src/renderer/features/studio/ElementPacksPage.tsx'],
+  ['src/renderer/features/packs/StudioInsert.tsx', 'src/renderer/features/studio/ElementPackInserts.tsx'],
+]);
 
 /* --------------------------------------------------------------------------------------------------------- Essais */
 
@@ -441,7 +447,7 @@ describe('extracteur de texte visible (auto-essai)', () => {
 
 describe('périmètre : identique à « Fichiers attribués » de la fiche', () => {
   const section = fiche.slice(fiche.indexOf('## Fichiers attribués'), fiche.indexOf('**Lus sans être modifiés'));
-  const attribues = new Set([...section.matchAll(/`(src\/[^`]+\.(?:ts|tsx))`/g)].map((m) => m[1]!).filter((f) => !RETIRES.has(f)));
+  const attribues = new Set([...section.matchAll(/`(src\/[^`]+\.(?:ts|tsx))`/g)].map((m) => m[1]!).filter((f) => !RETIRES.has(f)).map((f) => DEPLACES.get(f) ?? f));
 
   it('chaque fichier de code attribué est dans la table, et la table n’en contient pas d’autre (hors fichiers lus)', () => {
     const table = [...PERIMETRE.entries()].filter(([, e]) => e.cercle !== 'lecture').map(([f]) => f);
