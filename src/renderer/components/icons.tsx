@@ -36,6 +36,7 @@ import {
   Plug,
   Puzzle,
   RefreshCw,
+  Scale,
   Server,
   TriangleAlert,
   UserPlus,
@@ -59,6 +60,7 @@ const MENU_ICONS: Record<string, LucideIcon> = {
   portfolio: Briefcase,
   // Audit du 2026-12-11 (FUN-02) : rubrique « Demandes ».
   requests: Inbox,
+  decisions: Scale,
   imports: Import,
   connectors: Plug,
   studio: Workflow,
