@@ -14,7 +14,7 @@ import type { BackendApp } from '../../src/backend/app/backend-app';
 import { registerExtensionHost, unregisterExtensionHost } from '../../src/backend/modules/extensions/host-port';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import type { BackendModule } from '../../src/backend/modules/types';
-import type { AccessScope } from '../../src/core/contracts/api/access';
+import type { ExtensionScope } from '../../src/core/contracts/api/extensions';
 import { PosError } from '../../src/core/contracts/errors';
 import { DEFAULT_RUN_LIMITS } from '../../src/core/extensions';
 import { buildCodeExtension, buildExtension, publisherKey } from '../fixtures/extensions/builder';
@@ -76,14 +76,14 @@ afterEach(() => env.cleanup());
 const file = (name: string) => join(env.root, name);
 const CODE = 'return await pos.call("items.list", { projectId: input.projectId });';
 
-async function installCode(path: string, opts: { grants?: { permission: string; scope: AccessScope }[]; acceptUnsigned?: boolean } = {}) {
+async function installCode(path: string, opts: { grants?: { permission: string; scope: ExtensionScope }[]; acceptUnsigned?: boolean } = {}) {
   const inspection = await app.call('extensions.inspect', { path });
   expect(inspection.findings.filter((f) => f.severity === 'blocking')).toEqual([]);
   return app.call('extensions.install', { path, checksum: inspection.checksum, acceptUnsigned: opts.acceptUnsigned ?? true, grants: opts.grants ?? [] });
 }
 
 /** Portée du modèle de K (CH-35) : les objets de type « action » de tous les projets. */
-const grantP1Actions: { permission: string; scope: AccessScope } = { permission: 'data.read', scope: { kind: 'type', typeKey: 'action' } };
+const grantP1Actions: { permission: string; scope: ExtensionScope } = { permission: 'data.read', scope: { kind: 'type', typeKey: 'action' } };
 
 describe('manifeste additif et inspection', () => {
   it('extension déclarative inchangée : aucune exigence nouvelle, aucun constat nouveau, statut « non signée » affiché', async () => {
@@ -196,7 +196,7 @@ describe('accord explicite des permissions', () => {
     await expect(
       app.call('extensions.install', { path, checksum: i.checksum, acceptUnsigned: true, grants: [{ permission: 'data.read' } as never] }),
     ).rejects.toMatchObject({ code: 'VALIDATION' });
-    const scope: AccessScope = { kind: 'type', typeKey: 'action', projectId: p1 };
+    const scope: ExtensionScope = { kind: 'type', typeKey: 'action', projectId: p1 };
     const r = await installCode(path, { grants: [{ permission: 'data.read', scope }, { permission: 'data.read', scope: { projectId: p1, typeKey: 'action', kind: 'type' } }] });
     // Deux accords identiques (ordre des clés près) : un seul enregistré, dans le modèle de K.
     expect(r.extension.grants).toEqual([expect.objectContaining({ permission: 'data.read', scope, revokedAt: null })]);
@@ -458,7 +458,7 @@ describe('modèles de l’espace : un refus n’est pas une absence (contre-revu
 
 describe('accords, désinstallation et mises à jour (R-29, R1-N-2) ; même version (R1-N-3) ; exécutions interrompues (R1-N-4)', () => {
   beforeEach(() => registerExtensionHost(app, host));
-  const workspace: { permission: string; scope: AccessScope } = { permission: 'data.read', scope: { kind: 'workspace' } };
+  const workspace: { permission: string; scope: ExtensionScope } = { permission: 'data.read', scope: { kind: 'workspace' } };
 
   it('désinstaller retire et trace tous les accords ; une réinstallation (autre paquet non signé) n’en retrouve aucun (essai E3)', async () => {
     await installCode(buildCodeExtension(file('v1.posext'), 'return 1;'), { grants: [workspace] });

@@ -9,7 +9,6 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
-import { buildRules } from '../../src/core/access/catalog';
 import { API_MODULE_PARAMS } from '../../src/core/contracts/api';
 import type { AskInput } from '../../src/core/contracts/api/providers';
 import { matchesMethodPattern } from '../../src/core/contracts/capture';
@@ -301,12 +300,6 @@ describe('enregistrement du réglage', () => {
 
 describe('droits et équipe', () => {
 
-  it('catalogue : lecture, réglage et accord dans « Utilisation de l’IA » ; réglage et accord en administration (relance 1, I2)', () => {
-    const rules = buildRules(API_MODULE_PARAMS);
-    expect(rules.get('assistantSettings.dataClasses')).toMatchObject({ nature: 'read', group: 'providers', anyScope: true });
-    expect(rules.get('assistantSettings.setDataClasses')).toMatchObject({ nature: 'admin', group: 'providers' });
-    expect(rules.get('assistantSettings.acceptDataClasses')).toMatchObject({ nature: 'admin', group: 'providers' });
-  });
 
   it('sans réplication : tables propres au poste, méthodes jamais captées (un poste qui rejoint part du plus strict)', () => {
     const providers = BACKEND_MODULES.find((m) => m.id === 'providers')!;

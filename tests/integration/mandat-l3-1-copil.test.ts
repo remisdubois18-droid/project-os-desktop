@@ -25,7 +25,6 @@ import { pptxAdapter } from '../../src/backend/modules/documents/pptx';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import type { BackendModule, ModuleContext } from '../../src/backend/modules/types';
 import { readCalendarOf } from '../../src/backend/modules/workcal/read';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { newId } from '../../src/core/domain/ids';
 import { workdayGap } from '../../src/core/domain/workday-spans';

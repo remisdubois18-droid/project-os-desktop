@@ -11,7 +11,6 @@
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import type { WorkloadScenarioRequest } from '../../src/core/contracts/api/portfolio';
 import {
   applyScenario,
@@ -32,7 +31,6 @@ const T0 = new Date(2026, 11, 9, 10, 0, 0);
 const TODAY = '2026-12-09';
 const W1 = '2026-12-07';
 const W2 = '2026-12-14';
-const WS = { kind: 'workspace' } as const;
 let env: TestEnv | undefined;
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'], now: T0 });
@@ -199,7 +197,4 @@ describe('mandat-l4-3 — pannes : rien n’est écrit, ou tout est défait', ()
   }, 60_000);
 });
 
-const read: AccessPermission = { grant: { kind: 'nature', nature: 'read' }, scope: WS };
-const object = (objectId: string): AccessPermission => ({ grant: { kind: 'nature', nature: 'read' }, scope: { kind: 'object', objectId } });
-const capability = (method: string, scope: AccessPermission['scope']): AccessPermission => ({ grant: { kind: 'capability', method }, scope });
 

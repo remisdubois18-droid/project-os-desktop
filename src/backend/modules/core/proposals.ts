@@ -14,17 +14,15 @@
  * RC-01, RC-04) distincte d'une validation humaine (mode, politique, opération, compte ; jamais pour une proposition
  * d'IA ni vers un état terminé ; événement `policy_applied`) ; source lisible écrite par le module qui ouvre l'opération de service.
  */
-import { CAPABILITY_PRECISIONS, resolveTarget, type CallTarget, type TargetLookup } from '../../../core/access';
 import { sensitiveOperationLabel } from '../../../core/contracts/sensitive-operations';
 import { PosError } from '../../../core/contracts/errors';
 import type { FieldValues, Item, Proposal, ProposalDecisionMode, ProposalExpected, ProposalKind, ProposalStatus, Provenance } from '../../../core/contracts/entities';
 import { jsonEqual } from '../../../core/domain/canonical';
-import { applyFormulas } from '../../../core/domain/expressions';
 import { applyFieldPatch, initialFieldValues } from '../../../core/domain/fields';
 import { findState, findType, findWorkflow } from '../../../core/domain/method-model';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
-import type { ServiceWriteAction, ServiceWriteInput, ServiceWriteTarget } from '../types';
+import type { ServiceWriteTarget } from '../types';
 import { notFound } from './errors';
 
 interface ProposalRow {
@@ -75,210 +73,8 @@ export type ProposalCreateParams =
   | (ProposalSource & { kind: 'update'; itemId: string; baseRev: number; payload: { title?: string | undefined; fields?: FieldValues | undefined } })
   | (ProposalSource & { kind: 'transition'; itemId: string; baseRev: number; to: string });
 
-/* ------------------------------------------------------------------ Rattachement à une réunion (tranche uc08-E2) */
-
-/**
- * Tranche `uc08-E2` (sécurité en lecture ; UC-08 M1, M3, UC-30, R-21, 10A ; fiche `uc08-visibilite` v14 §3, C-18 (i)) :
- * un lien `produced_by` d'un objet vers une réunion ouvre la lecture de l'objet aux invités de la réunion (port
- * `meetingGuests`, `guestsOf`). Trois contrôles le réservent à qui peut proposer depuis la réunion — règle 1 (genre
- * réservé à la création par l'API) et règle 2 (retrait) dans `handlers.ts`, règle 3 (source d'une proposition) ici.
- *
- * Communs aux trois règles :
- * - **ils ne font que resserrer** : la décision ordinaire de la méthode (dispatcher, ou décision des écritures de service)
- *   reste faite et inchangée ; un contrôle d'E2 ne peut que refuser en plus ;
- * - **à l'origine et au point, jamais au rejeu d'une opération reçue** (« le point fait foi », MC34-M-3 ; même règle
- *   que `checkedHere` de `recordings/shares.ts`) : un poste applique ce que le point a accepté, même si son propre état
- *   des droits diffère ou si le point ne connaît pas E2 ;
- * - **décision « à blanc »** (`checkServiceWrite`, sans rien écrire ni tracer) pour le compte de l'appel, sur une cible
- *   résolue par le noyau, jamais sur `sourceKind` ; **opération qui la porte** (règles 2 et 3) : l'opération de service
- *   en cours telle quelle s'il y en a une (assistant de `providers.run`…), sinon une opération formée pour le compte de
- *   l'appel, de nature `'meeting'` comme `meetings.addAgendaPoint` (nature absente de `ServiceOperationKind`, point
- *   ouvert du contrat de la coordination ; la décision ne s'en sert que pour le libellé de son message, jamais rendu
- *   ici) ; en mode individuel la décision à blanc est toujours accordée : comportement inchangé.
- *
- * **Critère « est une réunion »** : le type de l'objet porte le trait `meeting` dans la méthode de **son** projet.
- * **Limite écrite** (mineur 1 de la relecture de la v14) : ce n'est pas exactement ce qui ouvre la lecture — `guestsOf`
- * lit les participants (`meeting_participants`) de tout `to_id` d'un lien `produced_by`, sans regarder le trait. Après
- * une migration de méthode qui retire le trait d'un type conservé (EC-22 : signalé, jamais bloquant ; les éléments et
- * leurs données restent), une ancienne réunion garde ses participants et ouvre encore la lecture à ses invités, mais E2
- * la traite comme un autre élément : la règle 3 n'y demande que « Lire un objet », la règle 2 aucune décision de plus.
- * Aligner le critère sur le port `meetingGuests` demanderait que le service des propositions atteigne ce port (session
- * ou `modules/types.ts`, hors des fichiers de la tranche) ; case relevée dans `acces-rattachement-reunion.test.ts`.
- */
+/** Genre du lien posé de l'élément créé vers la source de la proposition (réunion, document…). */
 export const PRODUCED_BY_LINK_KIND = 'produced_by';
-
-/** Message unique de la règle 3 : même refus pour une source inconnue et une source non accessible (aucun oracle). */
-export const UNCITABLE_SOURCE_MESSAGE = 'La source indiquée n’existe pas ou ce compte ne peut pas y rattacher une proposition.';
-
-/** Contrôles d'E2 : à l'origine et au point ; jamais au rejeu d'une opération reçue (le point fait foi). */
-export function attachmentCheckedHere(s: WorkspaceSession): boolean {
-  const info = s.callInfo();
-  return !(info.replayed && info.replaySource === 'received');
-}
-
-/**
- * Objet désigné par un identifiant fourni par le client (source d'une proposition, `to_id` d'un lien) : `found` s'il est
- * dans la table des éléments (supprimé logiquement compris) ; `meeting` vrai si son type porte le trait `meeting` dans
- * la méthode de son projet ; `target` : cible de la décision à blanc (cible non résolue `{ projectId: null, objectId }`
- * pour un identifiant absent, comme `meetings.addAgendaPoint` : seule une permission sur tout l'espace la couvre).
- *
- * Ligne **brute**, mêmes colonnes que `lookup.item` du module `access` (finition de la relecture d'E2) : jamais
- * `ItemService.get`, qui confronte les valeurs enregistrées à la méthode et lèverait `WORKSPACE_INVALID` **avant** la
- * décision sur une ligne corrompue (la règle 2 bloquerait alors le retrait pour tous, administrateur compris, et la
- * règle 3 répondrait autrement que par le refus commun). Champs illisibles : cible sans sujet — une permission à
- * condition ne la couvre pas (refus prudent), une permission sans condition décide comme pour toute autre cible ; la
- * ligne corrompue est signalée ensuite par le service ordinaire, après la décision.
- */
-export function designatedObject(s: WorkspaceSession, objectId: string): { found: boolean; meeting: boolean; target: ServiceWriteTarget } {
-  const row = s.db.get<{ project_id: string; type_key: string; title: string; state: string | null; fields: string }>(
-    'SELECT project_id, type_key, title, state, fields FROM items WHERE id = ?',
-    objectId,
-  );
-  if (!row) return { found: false, meeting: false, target: { projectId: null, objectId } };
-  let fields: FieldValues | null = null;
-  try {
-    const parsed: unknown = JSON.parse(row.fields);
-    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) fields = parsed as FieldValues;
-  } catch {
-    fields = null;
-  }
-  const def = s.projects.methodOf(s.projects.get(row.project_id));
-  return {
-    found: true,
-    meeting: !!findType(def, row.type_key)?.traits.includes('meeting'),
-    target: {
-      projectId: row.project_id,
-      typeKey: row.type_key,
-      objectId,
-      ...(fields ? { subject: { title: row.title, state: row.state, fields } } : {}),
-    },
-  };
-}
-
-/**
- * Décision à blanc de `method` sur `target` pour le compte de l'appel (opération décrite plus haut) ; vrai si accordée.
- * Lecture seule : ni écriture, ni trace de refus.
- */
-export function decidedForCaller(s: WorkspaceSession, action: ServiceWriteAction, method: string, target: ServiceWriteTarget, label: string): boolean {
-  const info = s.callInfo();
-  const actor = s.actor;
-  const operation: ServiceWriteInput['operation'] = info.service ?? {
-    kind: 'meeting' as string as ServiceWriteInput['operation']['kind'],
-    operationId: info.operationId ?? target.objectId ?? 'rattachement',
-    accountId: actor.id,
-    accountName: actor.name,
-    label,
-  };
-  return s.checkServiceWrite({ operation, action, method, target }).allowed;
-}
-
-/* ------------------------------------------------------------------ Acceptation (tranche uc08-ACCEPT) */
-
-/** Modifications apportées à l'acceptation (titre, champs). */
-export type AcceptanceOverrides = { title?: string | undefined; fields?: FieldValues | undefined } | undefined;
-
-/** Refus unique de l'acceptation, par voie : aucun titre, aucune référence, aucune valeur (aucun oracle). */
-export const ACCEPTANCE_REFUSED = {
-  meeting:
-    'Acceptation refusée : accepter cette proposition demande « Accepter une proposition » ou de pouvoir faire soi-même l’écriture qu’elle porte (créer, modifier ou changer l’état de l’élément), et de pouvoir lire cet élément. Demandez ces permissions à une personne qui gère les droits de l’espace.',
-  core: 'Acceptation refusée : accepter cette proposition demande « Accepter une proposition » sur l’élément tel qu’il est et tel qu’il sera écrit, et de pouvoir le lire. Demandez ces permissions à une personne qui gère les droits de l’espace.',
-} as const;
-
-/**
- * Recherches de la règle de cible `proposal` du catalogue (`resolveTarget`) pour une proposition déjà lue : mêmes lignes
- * que `lookup` du module `access` (élément brut par `designatedObject` ; champs illisibles : élément sans sujet, donc
- * cible non typée du projet, refus prudent pour une permission de type ou à règle).
- */
-function acceptanceLookup(s: WorkspaceSession, p: Proposal): TargetLookup {
-  return {
-    item: (id) => {
-      const t = designatedObject(s, id).target;
-      return t.projectId && t.typeKey && t.subject ? { projectId: t.projectId, typeKey: t.typeKey, subject: t.subject } : null;
-    },
-    isProject: (id) => !!s.db.get('SELECT 1 AS x FROM projects WHERE id = ?', id),
-    projectOfEntity: () => null,
-    proposal: (id) =>
-      id === p.id
-        ? { projectId: p.projectId, kind: p.kind, targetItemId: p.targetItemId, targetTypeKey: p.targetTypeKey, title: p.payload.title ?? '', fields: p.payload.fields ?? {} }
-        : null,
-  };
-}
-
-function writeTarget(t: CallTarget): ServiceWriteTarget {
-  if (t.projectId === null) return t.unresolved || t.objectId ? { projectId: null, objectId: (t.unresolved ?? t.objectId)! } : { projectId: null };
-  return { projectId: t.projectId, ...(t.typeKey ? { typeKey: t.typeKey } : {}), ...(t.objectId ? { objectId: t.objectId } : {}), ...(t.subject ? { subject: t.subject } : {}) };
-}
-
-/**
- * Élément visé tel qu'il est (`current`, absent pour une création) et tel qu'il serait écrit (`next`) avec les valeurs
- * retenues : proposition et modifications de l'acceptation ; création : état initial du workflow et champs calculés ;
- * modification : valeurs après modification (titre seulement s'il est proposé ou retenu, comme `decide`) ; transition :
- * l'élément tel qu'il est (`next === current`, voir plus bas). Élément visé introuvable : cible non résolue (seule une
- * permission sur tout l'espace la couvre).
- */
-function acceptanceStates(s: WorkspaceSession, p: Proposal, overrides: AcceptanceOverrides): { current: ServiceWriteTarget | null; next: ServiceWriteTarget } {
-  if (p.kind === 'create') {
-    const def = s.projects.methodOf(s.projects.get(p.projectId));
-    const type = findType(def, p.targetTypeKey);
-    const title = overrides?.title?.trim() || p.payload.title;
-    const given = { ...p.payload.fields, ...(overrides?.fields ?? {}) };
-    const fields = type ? applyFormulas(type.fields, initialFieldValues(type.fields, given).values, title) : given;
-    const state = type ? (findWorkflow(def, type.key)?.initial ?? null) : null;
-    return { current: null, next: { projectId: p.projectId, typeKey: p.targetTypeKey, subject: { title, state, fields } } };
-  }
-  // Ligne brute (`designatedObject`) : jamais `ItemService.get`, qui répondrait autrement (introuvable, ligne corrompue)
-  // avant la décision.
-  const current: ServiceWriteTarget = p.targetItemId ? designatedObject(s, p.targetItemId).target : { projectId: null, objectId: p.id };
-  // Transition (choix de la session, finition `uc08-ACCEPT-f`, n-2) : décidée sur l'élément **tel qu'il est**, comme
-  // l'appel direct `items.transition` (dispatcher, cible `item`) ; décider aussi sur l'état visé empêcherait un compte
-  // sous la règle « état = à faire » de faire avancer la moindre action.
-  if (p.kind === 'transition') return { current, next: current };
-  let next: ServiceWriteTarget = current;
-  if (current.subject && current.projectId && current.typeKey) {
-    const type = findType(s.projects.methodOf(s.projects.get(current.projectId)), current.typeKey);
-    const title = overrides?.title?.trim() || (p.expected?.title !== undefined ? p.payload.title : current.subject.title);
-    const patch = { ...p.payload.fields, ...(overrides?.fields ?? {}) };
-    const fields = type ? applyFormulas(type.fields, applyFieldPatch(type.fields, current.subject.fields, patch).values, title) : { ...current.subject.fields, ...patch };
-    next = { ...current, subject: { title, state: current.subject.state, fields } };
-  }
-  return { current, next };
-}
-
-/**
- * Tranche `uc08-ACCEPT` (UC-08 ; REV-RE-1, REV-DR-8, UC08-E1-LIRE ; plan de reprise du 2026-10-20, §a ; relecture
- * hostile de `91c19b20`). Décision à blanc, pour le compte de l'appel (`decidedForCaller` : décision ordinaire, permissions
- * dérivées comprises pour la lecture, toujours accordée en mode individuel), **avant toute écriture** ; jamais refaite au
- * rejeu d'une opération reçue (le point fait foi), faite à l'origine et au point. Accordée si :
- * - « Lire un objet » (`items.get`) est accordé sur l'élément tel qu'il est (modification, transition) **et** tel qu'il
- *   serait écrit (valeurs retenues ; création comprise : REV-DR-8, « Modifier comprend Voir ») ; une transition est
- *   décidée, partout, sur l'élément tel qu'il est seulement (comme `items.transition` en appel direct) ;
- * - **et** l'une des branches (REV-RE-1 : « Valider » ou « Modifier ») :
- *   - « Valider » : la décision de `proposals.accept` sur sa cible du catalogue (règle de cible du catalogue elle-même,
- *     `resolveTarget` : élément visé, ou projet, type et valeurs proposées d'une création) **et** sur la même cible avec
- *     l'élément tel qu'il serait écrit (valeurs retenues, modifications de l'acceptation comprises) ;
- *   - « écriture » (voie `meeting` seulement ; la voie du noyau est déjà décidée sur « Accepter une proposition » par le
- *     dispatcher) : `items.create` sur l'élément à créer ; `items.update` sur l'élément tel qu'il est **et** tel qu'il
- *     serait ; `items.transition` sur l'élément tel qu'il est.
- * Refus : `FORBIDDEN`, un message unique par voie (`ACCEPTANCE_REFUSED`), `reason: 'proposal_acceptance'`.
- */
-export function assertAcceptance(s: WorkspaceSession, p: Proposal, overrides: AcceptanceOverrides, path: 'meeting' | 'core'): void {
-  if (!attachmentCheckedHere(s)) return;
-  const label = `Acceptation d’une proposition (${p.id})`;
-  const allowed = (action: ServiceWriteAction, method: string, target: ServiceWriteTarget) => decidedForCaller(s, action, method, target, label);
-  const { current, next } = acceptanceStates(s, p, overrides);
-  const states = current ? (next === current ? [current] : [current, next]) : [next];
-  const catalog = writeTarget(resolveTarget(CAPABILITY_PRECISIONS['proposals.accept']!.target, { id: p.id }, acceptanceLookup(s, p)));
-  const written: ServiceWriteTarget = catalog.subject && next.subject ? { ...catalog, subject: next.subject } : catalog;
-  const reads = () => states.every((t) => allowed('update', 'items.get', t));
-  const validates = () => allowed('decide', 'proposals.accept', catalog) && allowed('decide', 'proposals.accept', written);
-  const writes = () =>
-    path === 'meeting' &&
-    (p.kind === 'create'
-      ? allowed('create', 'items.create', next)
-      : states.every((t) => (p.kind === 'transition' ? allowed('transition', 'items.transition', t) : allowed('update', 'items.update', t))));
-  if (reads() && (validates() || writes())) return;
-  throw new PosError('FORBIDDEN', ACCEPTANCE_REFUSED[path], { reason: 'proposal_acceptance' });
-}
 
 const STALE_MESSAGE = 'Proposition périmée : l’élément a changé depuis la proposition. Rien n’a été modifié ; rejetez-la ou demandez une nouvelle proposition.';
 
@@ -346,9 +142,6 @@ export class ProposalService {
       this.s.projects.assertWritable(project);
       const def = this.s.projects.methodOf(project);
       if (params.sourceId) {
-        // Règle 3 d'E2 : avant « introuvable » et « La source doit appartenir au projet. », qui diraient l'existence ou
-        // le projet d'une source que le compte ne peut pas citer.
-        this.assertCitableSource(project.id, params.sourceId);
         const source = this.s.items.get(params.sourceId);
         if (source.projectId !== project.id) throw new PosError('VALIDATION', 'La source doit appartenir au projet.');
       }
@@ -454,24 +247,6 @@ export class ProposalService {
     });
   }
 
-  /**
-   * Règle 3 d'E2 : la source d'une proposition (`sourceId`, quel que soit `sourceKind`) est contrôlée par le noyau, car
-   * l'acceptation d'une création pose un lien `produced_by` vers elle (`decide`). Source dont le type porte le trait
-   * `meeting` : décision à blanc de « Créer une proposition depuis une réunion » (`meetings.createProposal`) sur elle ;
-   * autre source : décision à blanc de « Lire un objet » (`items.get`, permissions dérivées comprises) ; source absente :
-   * `items.get` sur la cible non résolue. Refus : `FORBIDDEN` (refus d'une seule proposition pour `providers.run`),
-   * **un seul message** pour une source inconnue et une source non accessible, sans titre ni référence, détails sans
-   * capacité (elle dirait si la source est une réunion). Jamais au rejeu d'une opération reçue ; en mode individuel,
-   * toujours accordée. Réemployée par E2-b (refus avant l'envoi d'un appel direct à l'assistant).
-   */
-  assertCitableSource(projectId: string, sourceId: string): void {
-    if (!attachmentCheckedHere(this.s)) return;
-    const source = designatedObject(this.s, sourceId);
-    const method = source.meeting ? 'meetings.createProposal' : 'items.get';
-    if (decidedForCaller(this.s, 'propose', method, source.target, `Source d’une proposition du projet ${projectId}`)) return;
-    throw new PosError('FORBIDDEN', UNCITABLE_SOURCE_MESSAGE, { reason: 'proposal_source' });
-  }
-
   /** Objet visé par une modification ou une transition : du projet, non supprimé, à la révision lue par l'auteur. */
   private targetOf(projectId: string, itemId: string, baseRev: number): Item {
     const item = this.s.items.get(itemId);
@@ -488,21 +263,11 @@ export class ProposalService {
     return { projectId: p.projectId, typeKey: p.targetTypeKey, ...(p.targetItemId ? { objectId: p.targetItemId } : {}), proposalKind: p.kind };
   }
 
-  /**
-   * Validation par une personne (D-08) : l'acteur courant accepte, avec ou sans modification. Tranche `uc08-ACCEPT` :
-   * décision de l'acceptation (`assertAcceptance`, voie du noyau) avant toute écriture — « Accepter une proposition »
-   * aussi sur l'élément tel qu'il sera écrit (valeurs retenues), et lecture de l'élément. `acceptanceDecided` : réservé
-   * au module Réunions, qui vient de prendre cette décision pour sa voie (jamais passé par l'API : le gestionnaire
-   * `proposals.accept` ne transmet que les paramètres).
-   */
-  accept(
-    params: { id: string; overrides?: { title?: string | undefined; fields?: FieldValues | undefined } | undefined; note?: string | undefined },
-    options?: { acceptanceDecided?: boolean },
-  ): { proposal: Proposal; item: Item } {
+  /** Validation par une personne (D-08) : l'acteur courant accepte, avec ou sans modification. */
+  accept(params: { id: string; overrides?: { title?: string | undefined; fields?: FieldValues | undefined } | undefined; note?: string | undefined }): { proposal: Proposal; item: Item } {
     this.assertHumanDecision();
     return this.s.tx(() => {
       const p = this.get(params.id);
-      if (!options?.acceptanceDecided) assertAcceptance(this.s, p, params.overrides, 'core');
       return this.decide(p, { mode: 'human', decidedBy: this.s.actor.name, note: params.note?.trim() || null, overrides: params.overrides });
     });
   }
@@ -599,8 +364,7 @@ export class ProposalService {
         ...(d.policy ? { policy: d.policy.ref } : {}),
       };
       item = this.s.items.create({ projectId: p.projectId, typeKey: p.targetTypeKey, title, fields, origin, correlationId: p.id });
-      // Lien posé par le service (règle 1 d'E2 : réservé au noyau). Limite écrite (fiche §2.8) : une proposition déjà en
-      // attente avec une source posée avant E2, ou reçue d'un point ancien, crée encore le lien à son acceptation.
+      // Lien « produit par » vers la source, posé par le service.
       if (p.sourceId) this.s.links.create({ projectId: p.projectId, fromId: item.id, toId: p.sourceId, kind: PRODUCED_BY_LINK_KIND });
     } else {
       // Périmée (objet changé ou supprimé depuis la proposition) : refus, rien n'est écrasé. La lecture et l'écriture sont

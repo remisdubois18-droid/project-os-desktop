@@ -5,8 +5,6 @@
 import { PosError } from '../../../core/contracts/errors';
 import type { WorkcalApi } from '../../../core/contracts/api';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
-import { LeaveService } from './leave';
-import { LEAVE_REQUESTS_TABLE } from './leave-migration';
 import { workcalMigrations } from './migrations';
 import { WorkcalService } from './service';
 
@@ -16,22 +14,11 @@ function createWorkcalHandlers(ctx: ModuleContext): Handlers<keyof WorkcalApi & 
   const guard = async (): Promise<WorkcalService> => {
     return svc();
   };
-  // Le service des demandes relit le service des jours de **sa** session (jamais celui d'une session d'avant, gardé par une fermeture).
-  // Le garde est appelé ici, en clair, avant de rendre le service : aucune des quatre méthodes ne peut l'obtenir sans lui.
-  const leave = async (): Promise<LeaveService> => {
-    await guard();
-    return ctx.requireSession().service('workcal.leave', (s) => new LeaveService(s, () => s.service('workcal', (x) => new WorkcalService(x))));
-  };
   return {
     'workcal.get': async () => (await guard()).get(),
     'workcal.people': () => svc().people(),
     'workcal.setTeam': (p) => svc().setTeam(p),
     'workcal.setPerson': async (p) => (await guard()).setPerson(p),
-    // BAO-27 (D-259) : demandes d'absence, propres au poste. Toujours permises au catalogue, donc par le même garde ; le service décide qui lit et qui valide.
-    'workcal.leaves': async () => (await leave()).list(),
-    'workcal.leaveRequest': async (p) => (await leave()).request(p),
-    'workcal.leaveWithdraw': async (p) => (await leave()).withdraw(p),
-    'workcal.leaveDecide': async (p) => (await leave()).decide(p),
   };
 }
 
@@ -51,12 +38,9 @@ export const workcalModule: BackendModule = {
    * CAL-k : `workcal_team_rhythms` (rythmes datés de l'équipe, migration `workcal.0003_team_rhythms`) est de même portée ; un poste sans cette migration
    * refuse l'opération qui la porte et ne rejoint pas l'équipe tant qu'il n'est pas mis à jour (comme CAL-b).
    */
-  // BAO-27 (D-259) : la table des demandes d'absence est propre au poste et ses quatre méthodes, nommées une à une, ne sont jamais captées (`setTeam` et `setPerson` le restent).
   replication: {
     replicatedTables: [...TABLES],
     unservedTables: ['workcal_project_copies'],
-    stationTables: [LEAVE_REQUESTS_TABLE],
-    uncapturedMethods: ['workcal.leaves', 'workcal.leaveRequest', 'workcal.leaveWithdraw', 'workcal.leaveDecide'],
   },
   tableScopes: {
     ...Object.fromEntries(TABLES.map((t) => [t, { kind: 'workspace' as const }])),

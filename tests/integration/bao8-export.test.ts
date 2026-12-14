@@ -12,7 +12,6 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import { CAPABILITY_PRECISIONS } from '../../src/core/access/catalog';
 import type { FinanceConfig } from '../../src/core/contracts/api/finance';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { RECOMMENDED_BUDGET_TYPE, withRecommendedFinance } from '../../src/core/finance';
@@ -60,17 +59,6 @@ const sheetOf = (file: string) => {
   return { sheet, styles, rows: readSheet(sheet, [], dateStyles(styles), false).records.map((r) => r.cells) };
 };
 const denials = () => app.requireSession().db.get<{ n: number }>("SELECT COUNT(*) AS n FROM events WHERE action = 'access.denied'")!.n;
-
-describe('catalogue', () => {
-  it('`finance.exportBudget` : lecture du groupe `finance`, au périmètre du projet', () => {
-    const entry = CAPABILITY_PRECISIONS['finance.exportBudget'];
-    expect(entry).toBeDefined();
-    expect(entry!.nature).toBe('read');
-    expect(entry!.group).toBe('finance');
-    expect(entry!.target).toEqual({ kind: 'project', param: 'projectId' });
-    expect(entry!.target).toEqual(CAPABILITY_PRECISIONS['finance.budget']!.target);
-  });
-});
 
 describe('classeur du budget : cellules typées', () => {
   it('montants en nombres au format « € », date en date, libellé en texte ; somme des prévus = total', async () => {

@@ -18,7 +18,6 @@
  * - la résolution (personne → projet porté → équipe → départ) est `calendarFor` (`core/domain/workcal-resolve.ts`), jamais refaite ailleurs ;
  * - le serveur résout lui-même le calendrier d'une carte ; il ne fait jamais confiance à un calendrier envoyé par l'écran ;
  * - tous les schémas sont stricts ; les bornes de date (2000 à 2999) et la forme du rythme sont jugées par le noyau avec leur phrase.
- * - demande d'absence et validation (BAO-27, D-259 « Sans motif, sur un poste ») : `workcal.leave*`, **propres au poste** (jamais captées, table jamais répliquée) ; « jamais de motif » gardé ; seule l'absence inscrite par `workcal.setPerson`, inchangée, compte et voyage.
  */
 import { z } from 'zod';
 import type { Timestamp } from '../entities';
@@ -219,64 +218,6 @@ export const lentPersonCopySchema = z.strictObject({
   worked: z.array(copySpan).max(WORKCAL_LIST_MAX),
 });
 
-/* ------------------------------------------------------------------ Demande d'absence et validation (BAO-27, D-259) ----------- */
-
-/** État gardé d'une demande : en attente, validée, refusée, retirée par la personne. Rien n'est supprimé (D-64). */
-export type WorkcalLeaveStatus = 'pending' | 'approved' | 'refused' | 'withdrawn';
-
-/**
- * Une demande d'absence, **propre au poste** où elle a été faite : dates et partie de journée, **jamais de motif** (ni texte, ni catégorie, ni
- * commentaire de refus). Rendue seulement à la personne elle-même et à qui a, à cet instant, le droit de la valider.
- */
-export interface WorkcalLeave {
-  id: string;
-  /** Compte de la personne qui demande (toujours pour elle-même). */
-  account: string;
-  /** Nom affiché de ce compte, relu à chaque lecture (jamais recopié dans la demande). */
-  accountName: string;
-  from: string;
-  to: string;
-  part: WorkcalPart;
-  status: WorkcalLeaveStatus;
-  /**
-   * L'absence validée est-elle **inscrite** dans les jours de la personne ? Calculé à chaque lecture en relisant ses jours non travaillés actifs
-   * (mêmes dates, même partie de journée) ; toujours `false` hors de l'état `approved`. Tant que c'est faux, la demande ne change aucun calcul.
-   */
-  recorded: boolean;
-  /**
-   * Des jours sont saisis **par le nom** de la personne, sans ligne de son compte : inscrire l'absence créerait la ligne du compte, qui masquerait
-   * ces jours. Le service ne rend que ce oui ou non, **jamais la ligne ni ses dates** (un compte non administrateur ne lit pas cette ligne), et
-   * seulement à qui peut inscrire (la personne, l'Administrateur) une demande validée et pas encore inscrite ; `false` sinon. L'écran refuse alors
-   * l'inscription et dit quoi faire.
-   */
-  nameLine: boolean;
-  /** Qui a validé ou refusé (identifiant du compte, nom relu), et quand ; `null` tant que la demande n'est pas décidée. */
-  decidedBy: string | null;
-  decidedByName: string | null;
-  decidedAt: Timestamp | null;
-  rev: number;
-  createdAt: Timestamp;
-  /** La demande est celle du compte qui lit. */
-  mine: boolean;
-  /** Le compte qui lit peut la valider ou la refuser maintenant (en attente, et il en a le droit à cet instant ; jamais la sienne). */
-  canDecide: boolean;
-}
-
-/** Demandes que le compte courant lit : les siennes, et celles qu'il a le droit de valider à cet instant. Jamais celles d'autrui sinon. */
-export interface WorkcalLeaves {
-  /** Espace d'équipe ? En espace individuel : ni demande ni validation (`requests` vide). */
-  team: boolean;
-  /** Compte courant (équipe), sinon `null`. */
-  accountId: string | null;
-  /** Le compte courant écrit les jours de tout le monde (l'Administrateur) : il inscrit lui-même l'absence qu'il vient de valider. */
-  admin: boolean;
-  /** Le compte courant a un responsable (N+1) renseigné. */
-  hasManager: boolean;
-  requests: WorkcalLeave[];
-}
-
-const leaveRef = z.strictObject({ id: z.string().min(1).max(100), rev: z.number().int().min(1) });
-
 export const workcalParams = {
   /** Jours de l'équipe (tout compte) et jours des personnes que ce compte lit ; l'identité de l'appelant (`self`). */
   'workcal.get': noParams,
@@ -312,24 +253,6 @@ export const workcalParams = {
     alsaceMoselle: z.boolean(),
     holidaysOff: z.array(holidayOff).max(WORKCAL_LIST_MAX),
   }),
-  /**
-   * BAO-27 (D-259) — demandes que ce compte lit : les siennes et celles qu'il peut valider à cet instant. Permise à tout compte au catalogue ;
-   * le **service** filtre (aucun préréglage, aucune lecture de tout l'espace ne donne les demandes d'autrui). Propre au poste, jamais captée.
-   */
-  'workcal.leaves': noParams,
-  /**
-   * Demande une absence **pour soi-même** : dates et partie de journée, rien d'autre (schéma strict : un `reason`, `comment` ou `note` est
-   * refusé). Espace d'équipe seulement. Ne change aucun calcul. Propre au poste, jamais captée, aucun événement au Journal.
-   */
-  'workcal.leaveRequest': z.strictObject({ from: isoDate, to: isoDate, part }),
-  /** La personne retire sa demande tant qu'elle n'est pas décidée (elle reste gardée, marquée « retirée »). */
-  'workcal.leaveWithdraw': leaveRef,
-  /**
-   * Valide ou refuse la demande d'un **autre** compte, sans texte : un Administrateur, ou le responsable (N+1) direct du compte, droit relu à
-   * chaque appel. Change **seulement** l'état de la demande : l'absence n'existe que lorsqu'elle est inscrite ensuite par `workcal.setPerson`,
-   * appelée par un compte qui en a déjà le droit. Même refus `FORBIDDEN` pour « n'existe pas » et « pas le droit ».
-   */
-  'workcal.leaveDecide': z.strictObject({ id: z.string().min(1).max(100), rev: z.number().int().min(1), decision: z.enum(['approve', 'refuse']) }),
 };
 
 export interface WorkcalResults {
@@ -337,10 +260,6 @@ export interface WorkcalResults {
   'workcal.people': Pick<WorkcalState, 'people' | 'withdrawn'>;
   'workcal.setPerson': WorkcalState;
   'workcal.setTeam': WorkcalState;
-  'workcal.leaves': WorkcalLeaves;
-  'workcal.leaveRequest': WorkcalLeaves;
-  'workcal.leaveWithdraw': WorkcalLeaves;
-  'workcal.leaveDecide': WorkcalLeaves;
 }
 
 export type WorkcalApi = ModuleApi<typeof workcalParams, WorkcalResults>;

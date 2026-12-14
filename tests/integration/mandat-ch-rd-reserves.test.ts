@@ -14,10 +14,8 @@
 import { join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import type { InvokeOptions, ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { Item, Link, MilestoneDecision } from '../../src/core/contracts/entities';
-import { findPreset } from '../../src/core/access/presets';
 import { decisionOrigin, decisionPlace, followedFrom, followTypes, latestDecision, reserveLines } from '../../src/core/quality/reserve-follow';
 import { methodeSuivi } from '../fixtures/mandat-ch-rd/methode';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -55,10 +53,6 @@ const bridge = {
 } as unknown as ProjectOsBridge;
 (globalThis as unknown as { window: { projectOs: ProjectOsBridge } }).window = { projectOs: bridge };
 
-const WS = { kind: 'workspace' } as const;
-const reads = (): AccessPermission[] => findPreset('observateur')!.permissions;
-const withoutGroup = (key: string, group: string): AccessPermission[] =>
-  findPreset(key)!.permissions.filter((p) => !(p.grant.kind === 'group' && p.grant.group === group));
 
 describe('réserves suivies sur une application réelle', () => {
   let env: TestEnv;

@@ -15,7 +15,6 @@ import { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { openWorkspaceDb } from '../helpers/backend';
 import { MeetingService } from '../../src/backend/modules/meetings/service';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import { fileContains } from '../fixtures/sondages/fichiers';
 import { dispatcherOf } from '../helpers/backend-internals';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';

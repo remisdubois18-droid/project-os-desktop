@@ -11,7 +11,6 @@
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import type { DeliverableEvidence } from '../../src/core/contracts/method-v2';
 import { phasesMethod } from '../../src/core/methods/builtin';

@@ -148,4 +148,11 @@ export const workcalMigrations: Migration[] = [
       db.exec(LEAVE_REQUESTS_SQL);
     },
   },
+  {
+    id: 'workcal.0006_drop_leave_requests',
+    description: 'Audit du 2026-12-11 (D-313) : la V1 est individuelle ; la table des demandes d’absence entre comptes est retirée',
+    up(db) {
+      db.exec(`DROP TABLE IF EXISTS workcal_leave_requests;`);
+    },
+  },
 ];

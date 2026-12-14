@@ -231,7 +231,7 @@ describe('copier une carte : les deltas exacts (P2, choix 9)', () => {
 /** Fichiers où une mention d'une méthode de T5 n'est pas une lecture (registres, libellés). */
 // La grille fine des droits (EQUIPE-DROITS G1a) et les profils de droits (S2a, S2c) classent chaque méthode du catalogue : simple
 // mention, comme le catalogue.
-const MENTION_ONLY = new Set(['src/core/access/catalog.ts', 'src/core/access/domains.ts', 'src/core/access/grid.ts', 'src/core/access/profiles.ts', 'src/backend/modules/sync/recovery-fields.ts', 'src/core/journal/action-labels.ts']);
+const MENTION_ONLY = new Set(['src/core/journal/action-labels.ts']);
 const WRITERS = [
   // T9b : copie d'un tableau vers un projet neuf et modèles de tableau (lectures du tableau d'origine, écritures sur le projet neuf).
   'src/core/domain/board-copy.ts',

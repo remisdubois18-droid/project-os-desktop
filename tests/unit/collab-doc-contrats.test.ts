@@ -1,13 +1,11 @@
 /**
  * DOC-0 — contrats additifs de la réplication des documents, modèles et packs
  * (`docs/conception/COLLAB_DOCUMENTS_2026-10-27.md` §3.2, §4 lignes 1 à 4) : cinq méthodes « enregistrer » (rejeu seul,
- * sans gestionnaire : « à venir »), leurs lignes du catalogue d'accès (`equivalentTo` en liste), `REPLAY_ONLY_METHODS`,
+ * sans gestionnaire : « à venir »), `REPLAY_ONLY_METHODS`,
  * et les deux champs facultatifs de `modules/types.ts`. Aucun module ne change de comportement.
  */
 import { afterEach, describe, expect, it } from 'vitest';
-import type { CapabilityRule } from '../../src/core/access';
-import { buildRules, selectorCovers } from '../../src/core/access';
-import { API_MODULE_PARAMS, API_PARAM_SCHEMAS } from '../../src/core/contracts/api';
+import { API_PARAM_SCHEMAS } from '../../src/core/contracts/api';
 import { DOCUMENT_RECORD_LIMITS, DOCUMENT_RECORD_METHODS_PENDING } from '../../src/core/contracts/api/documents';
 import { PACK_RECORD_METHODS_PENDING } from '../../src/core/contracts/api/packs';
 import { REPLAY_ONLY_METHODS, fileRefsOf, localPathKeys, matchesMethodPattern, secretKeys } from '../../src/core/contracts/capture';
@@ -15,7 +13,6 @@ import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 const RECORD_METHODS = ['documents.recordCreation', 'documents.recordVersion', 'documents.recordTemplate', 'documents.recordTemplateVersion', 'packs.record'] as const;
-const RULES = buildRules(API_MODULE_PARAMS);
 const ID = '01a17d0b-2e67-74b2-84f0-e000e6a3d6cb';
 const SHA = 'a'.repeat(64);
 const REF = { sha256: SHA, size: 12, fileName: 'rapport.docx' };
@@ -73,11 +70,11 @@ describe('DOC-0 : méthodes « enregistrer » (contrats posés, rien d’implém
     expect(creation.safeParse({ ...base, versions: [version({ content: new Uint8Array(4) })] }).success).toBe(false);
   });
 
-  it('une version porte soit son contenu (contentIndex), soit « sans contenu » (withoutContent), jamais les deux ni aucun', () => {
+  it('une version porte toujours son contenu (contentIndex) ; « sans contenu » n’existe plus (V1 locale, D-313)', () => {
     const creation = API_PARAM_SCHEMAS['documents.recordCreation']!;
     const base = SAMPLES['documents.recordCreation'] as object;
     const without = { size: 200 * 1024 * 1024, sha256: SHA, reason: 'too-large' };
-    expect(creation.safeParse({ ...base, versions: [version({ contentIndex: undefined, withoutContent: without })], fileRefs: [] }).success).toBe(true);
+    expect(creation.safeParse({ ...base, versions: [version({ contentIndex: undefined, withoutContent: without })], fileRefs: [] }).success).toBe(false);
     expect(creation.safeParse({ ...base, versions: [version({ withoutContent: without })] }).success).toBe(false);
     expect(creation.safeParse({ ...base, versions: [version({ contentIndex: undefined })] }).success).toBe(false);
     expect(creation.safeParse({ ...base, versions: [version({ contentIndex: DOCUMENT_RECORD_LIMITS.versions })] }).success).toBe(false);
@@ -128,56 +125,6 @@ describe('DOC-0 : méthodes « enregistrer » (contrats posés, rien d’implém
     const docs = BACKEND_MODULES.find((m) => m.id === 'documents')!;
     expect((docs.replication?.managedFiles ?? []).some((d) => 'locate' in d)).toBe(true);
     expect((docs.objectFileDirs ?? []).some((d) => 'servedSubdir' in d)).toBe(true);
-  });
-});
-
-describe('DOC-0 : catalogue d’accès — `equivalentTo` accepte une liste, le type `string` reste accepté', () => {
-  const EXPECTED: Record<(typeof RECORD_METHODS)[number], string[]> = {
-    'documents.recordCreation': ['documents.importFile', 'documents.generate'],
-    'documents.recordVersion': ['documents.generate', 'documents.importVersion', 'documents.syncExternal', 'documents.setArchived'],
-    'documents.recordTemplate': ['documents.importTemplate', 'documents.addFromLibrary', 'documents.copyTemplate'],
-    'documents.recordTemplateVersion': ['documents.importTemplateVersion'],
-    'packs.record': ['packs.create', 'packs.import'],
-  };
-
-  it('chaque méthode « enregistrer » est une écriture, suit le droit des gestes qu’elle remplace, et seulement eux', () => {
-    for (const m of RECORD_METHODS) {
-      const rule = RULES.get(m)!;
-      expect(rule, m).toBeDefined();
-      expect(rule.nature, m).toBe('write');
-      const eq = ([] as string[]).concat(rule.equivalentTo ?? []);
-      expect(eq.sort(), m).toEqual([...EXPECTED[m]].sort());
-      for (const original of eq) {
-        expect(RULES.get(original), `${m} → ${original} existe`).toBeDefined();
-        expect(selectorCovers({ kind: 'capability', method: original }, rule), `${original} couvre ${m}`).toBe(true);
-        // Jamais l'inverse : accorder le rejeu n'ouvre pas le geste d'origine.
-        expect(selectorCovers({ kind: 'capability', method: m }, RULES.get(original)!), `${m} ne couvre pas ${original}`).toBe(false);
-      }
-      expect(selectorCovers({ kind: 'capability', method: m }, rule), m).toBe(true);
-      expect(selectorCovers({ kind: 'capability', method: 'documents.list' }, rule), `documents.list ne couvre pas ${m}`).toBe(false);
-    }
-  });
-
-  it('une capacité voisine ne couvre pas une méthode « enregistrer » qu’elle ne remplace pas', () => {
-    expect(selectorCovers({ kind: 'capability', method: 'documents.importVersion' }, RULES.get('documents.recordCreation')!)).toBe(false);
-    expect(selectorCovers({ kind: 'capability', method: 'documents.importFile' }, RULES.get('documents.recordVersion')!)).toBe(false);
-    expect(selectorCovers({ kind: 'capability', method: 'packs.export' }, RULES.get('packs.record')!)).toBe(false);
-  });
-
-  it('la forme `string` reste acceptée : imports.apply, et une règle construite à la main', () => {
-    expect(RULES.get('imports.apply')!.equivalentTo).toBe('imports.execute');
-    const byHand = { ...RULES.get('imports.apply')!, equivalentTo: 'x.autre' } as CapabilityRule;
-    expect(selectorCovers({ kind: 'capability', method: 'x.autre' }, byHand)).toBe(true);
-    expect(selectorCovers({ kind: 'capability', method: 'imports.execute' }, byHand)).toBe(false);
-  });
-
-  it('les équivalences du catalogue ne désignent que des méthodes existantes ; seules les méthodes de rejeu en ont', () => {
-    const withEq = [...RULES.values()].filter((r) => r.equivalentTo !== undefined);
-    expect(withEq.map((r) => r.method).sort()).toEqual(['baselines.apply', 'imports.apply', 'report.record', 'survey.recordClosing', ...RECORD_METHODS].sort());
-    for (const r of withEq) {
-      expect(matchesMethodPattern(r.method, REPLAY_ONLY_METHODS), r.method).toBe(true);
-      for (const e of ([] as string[]).concat(r.equivalentTo!)) expect(RULES.has(e), `${r.method} → ${e}`).toBe(true);
-    }
   });
 });
 

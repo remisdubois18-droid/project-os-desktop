@@ -15,7 +15,6 @@
 import { copyFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import { PosError } from '../../src/core/contracts/errors';
 import { converterStatus, CONVERTER_ENV, resetConverterCache } from '../../src/backend/modules/documents/converter';
 import { documentsSimpleMethod } from '../fixtures/example-methods';
