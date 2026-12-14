@@ -64,10 +64,12 @@ describe('t10 — volume (exactitude, nombre de lectures, plafond)', () => {
     expect(SEARCH_RAW_MAX).toBe(5000);
   }, 120_000);
 
-  it('le nombre de lectures SQL ne dépend pas du nombre de cartes (une lecture par page de 1 000)', async () => {
+  it('le nombre de lectures SQL ne dépend pas du nombre de cartes (une lecture par page de 1 000), index construit', async () => {
     const counts: number[] = [];
     for (const per of [20, 250]) {
       const { app } = await remplir(5, per);
+      // Index plein texte (FUN-09) : construit à la première recherche de l'ouverture, par lots ; compté ensuite.
+      await run(app, 'carte', { kinds: ['card'] });
       const db = app.requireSession().db;
       let n = 0;
       const all = db.all.bind(db);

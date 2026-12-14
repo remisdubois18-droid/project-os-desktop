@@ -17,7 +17,9 @@ export const LAYER_EXTERNAL = {
 // - node-diff3 : fusion à trois points du brouillon partagé (R-48, lot L4), fonction pure (noyau ou backend).
 // - imapflow, nodemailer : clients IMAP et SMTP des connecteurs de messagerie (chantier M).
 // - pdfjs-dist : rendu d'une page de PDF en image fixe (SCR-E5a, décision D-42) ; moteur partagé de la séance et de la
-//   visionneuse de l'onglet Documents (B1-VISIONNEUSE-DOCUMENTS, D-59), rangé dans `renderer/components/viewer/` seulement.
+//   visionneuse de l'onglet Documents (B1-VISIONNEUSE-DOCUMENTS, D-59), rangé dans `renderer/components/viewer/` ; lecture du
+//   texte d'un PDF importé pour la recherche plein texte (audit FUN-09), dans le seul processus séparé `backend/pdf-text-worker.ts`
+//   (version « legacy » de pdf.js, prévue pour Node).
 // - echarts : graphiques (BAO-6, D-255), import découpé et français dans un seul fichier chargé à la demande
 //   (`renderer/components/chart/echarts-setup.ts`) ; jamais `echarts` entier (toute la bibliothèque entrerait).
 // - @xyflow/react, @dagrejs/dagre : canevas et disposition automatique des schémas (SCHEMAS, D-258), dans `renderer/components/diagram/` seulement.
@@ -26,7 +28,7 @@ export const SCOPED_EXTERNAL = [
   { pkg: 'node-diff3', re: /^node-diff3$/, where: 'core/ ou backend/', allows: (f) => f.startsWith('core/') || f.startsWith('backend/') },
   { pkg: 'imapflow', re: /^imapflow$/, where: 'backend/modules/connectors/', allows: (f) => f.startsWith('backend/modules/connectors/') },
   { pkg: 'nodemailer', re: /^nodemailer$/, where: 'backend/modules/connectors/', allows: (f) => f.startsWith('backend/modules/connectors/') },
-  { pkg: 'pdfjs-dist', re: /^pdfjs-dist(\/build\/pdf(\.worker)?\.min\.mjs(\?url)?)?$/, where: 'renderer/components/viewer/', allows: (f) => f.startsWith('renderer/components/viewer/') },
+  { pkg: 'pdfjs-dist', re: /^pdfjs-dist(\/build\/pdf(\.worker)?\.min\.mjs(\?url)?|\/legacy\/build\/pdf(\.worker)?\.mjs)?$/, where: 'renderer/components/viewer/ ou backend/pdf-text-worker.ts', allows: (f) => f.startsWith('renderer/components/viewer/') || f === 'backend/pdf-text-worker.ts' },
   { pkg: 'echarts', re: /^echarts\/(core|charts|components|renderers|lib\/i18n\/langFR\.js)$/, where: 'renderer/components/chart/echarts-setup.ts', allows: (f) => f === 'renderer/components/chart/echarts-setup.ts' },
   // @svar-ui/react-gantt : vue Gantt du Planning (BAO-3), composant `Gantt` et sa feuille sans police (`style.css`), dans `renderer/features/projects/gantt/` seulement.
   { pkg: '@svar-ui/react-gantt', re: /^@svar-ui\/react-gantt(\/style\.css)?$/, where: 'renderer/features/projects/gantt/', allows: (f) => f.startsWith('renderer/features/projects/gantt/') },
