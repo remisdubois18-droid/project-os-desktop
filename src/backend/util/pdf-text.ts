@@ -1,0 +1,94 @@
+/**
+ * Texte d'un PDF pour la recherche plein texte (audit du 2026-12-11, FUN-09 / US-038 : « extraction texte PDF avec pdf.js à
+ * l'import »). La lecture se fait dans un **processus séparé** (`src/backend/pdf-text-worker.ts`) lancé par l'hôte des processus
+ * Node (SEC-02 : `utilityProcess` dans l'application, `child_process` dans les essais), sur une **copie privée** du fichier,
+ * avec un délai, une mémoire et une sortie bornés. Un échec ne refuse jamais le document : il est gardé sans texte cherchable et
+ * la note de sa version le dit.
+ */
+import { copyFileSync, existsSync, mkdtempSync, realpathSync, rmSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { nodeProcessHost, runNodeModule, type NodeProcessHost } from './node-process';
+
+/** Taille au-delà de laquelle un PDF n'est pas lu (même capacité que les autres lecteurs, `READ_TOOL_MAX_BYTES`). */
+export const PDF_TEXT_MAX_BYTES = 50 * 1024 * 1024;
+const TIMEOUT_MS = 60_000;
+const MAX_STDOUT = 48 * 1024 * 1024;
+
+export const PDF_TEXT_NOTES = {
+  unreadable: 'Le texte de ce PDF n’a pas pu être lu : le document est gardé, mais son contenu n’est pas trouvé par la recherche.',
+  password: 'Ce PDF est protégé par un mot de passe : le document est gardé, mais son contenu n’est pas trouvé par la recherche.',
+  noText: 'Ce PDF ne contient pas de texte lisible (page scannée ou image) : son contenu n’est pas trouvé par la recherche.',
+  cut: 'Ce PDF est très long : seul son début est trouvé par la recherche.',
+  tooLarge: 'Ce PDF dépasse la capacité de lecture (50 Mio) : le document est gardé, mais son contenu n’est pas trouvé par la recherche.',
+} as const;
+
+export interface PdfText {
+  /** Texte lu, une ligne par ligne du PDF, pages séparées par une ligne vide ; `''` si rien n'est lu. */
+  text: string;
+  /** Note de version (pourquoi le texte manque ou est partiel), `null` si tout est lu. */
+  note: string | null;
+}
+
+/** Processus de lecture : le fichier regroupé de l'application (`dist/pdf-text-worker.js`), sinon la source (essais, Node). */
+function workerSource(): { path: string; built: boolean } {
+  for (const dir of [join(__dirname, '..'), join(process.cwd(), 'dist')]) {
+    const built = join(dir, 'pdf-text-worker.js');
+    if (existsSync(built)) return { path: built, built: true };
+  }
+  return { path: join(process.cwd(), 'src', 'backend', 'pdf-text-worker.ts'), built: false };
+}
+
+export async function readPdfText(file: string, host: NodeProcessHost = nodeProcessHost()): Promise<PdfText> {
+  let size: number;
+  try {
+    size = statSync(file).size;
+  } catch {
+    return { text: '', note: PDF_TEXT_NOTES.unreadable };
+  }
+  if (size > PDF_TEXT_MAX_BYTES) return { text: '', note: PDF_TEXT_NOTES.tooLarge };
+  const directory = mkdtempSync(join(tmpdir(), 'project-os-pdf-text-'));
+  try {
+    const real = realpathSync.native(directory);
+    const input = join(real, 'input.pdf');
+    copyFileSync(file, input);
+    const source = workerSource();
+    // Le fichier regroupé est copié hors de l'archive de l'application (il y est chargé comme un fichier ordinaire) ; la source
+    // des essais est lue en place (ses importations se résolvent depuis le dépôt).
+    let modulePath = source.path;
+    if (source.built) {
+      modulePath = join(real, 'pdf-text-worker.cjs');
+      copyFileSync(source.path, modulePath);
+    }
+    const env: NodeJS.ProcessEnv = { LANG: 'C.UTF-8', TZ: 'UTC' };
+    if (process.platform === 'win32' && process.env.SystemRoot) env.SystemRoot = process.env.SystemRoot;
+    const result = await runNodeModule({
+      modulePath,
+      args: [input],
+      execArgv: ['--no-warnings', '--max-old-space-size=512'],
+      cwd: real,
+      env,
+      serviceName: 'Lecture des PDF',
+      timeoutMs: TIMEOUT_MS,
+      maxStdoutBytes: MAX_STDOUT,
+      maxStderrBytes: 64 * 1024,
+    }, host);
+    if (result.timedOut || result.outputExceeded) return { text: '', note: PDF_TEXT_NOTES.unreadable };
+    const line = result.stdout.trim().split('\n').pop() ?? '';
+    let parsed: { ok?: unknown; pages?: unknown; cut?: unknown; error?: unknown };
+    try {
+      parsed = JSON.parse(line) as typeof parsed;
+    } catch {
+      return { text: '', note: PDF_TEXT_NOTES.unreadable };
+    }
+    if (parsed.ok !== true || !Array.isArray(parsed.pages)) return { text: '', note: parsed.error === 'password' ? PDF_TEXT_NOTES.password : PDF_TEXT_NOTES.unreadable };
+    const pages = parsed.pages.map((p) => (Array.isArray(p) ? p.filter((l): l is string => typeof l === 'string').join('\n') : '')).filter((p) => p !== '');
+    const text = pages.join('\n\n');
+    if (text.trim() === '') return { text: '', note: PDF_TEXT_NOTES.noText };
+    return { text, note: parsed.cut === true ? PDF_TEXT_NOTES.cut : null };
+  } catch {
+    return { text: '', note: PDF_TEXT_NOTES.unreadable };
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+}

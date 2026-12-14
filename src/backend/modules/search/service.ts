@@ -1,6 +1,7 @@
 /**
- * Service de la recherche globale (T10) : **lecture seule, lecture directe, par projet et par pages**. Aucune écriture, aucun
- * cache entre deux appels, aucune trace de la requête. Rend un résultat **brut non coupé** que le filtre de droits (module
+ * Service de la recherche globale (T10) : **lecture seule, par projet et par pages**, restreinte aux candidats de l'index plein
+ * texte en mémoire quand il sert (`text-index.ts`, audit FUN-09 ; sinon lecture directe de tout). Aucune écriture dans l'espace,
+ * aucun résultat gardé entre deux appels, aucune trace de la requête. Rend un résultat **brut non coupé** que le filtre de droits (module
  * `access`) réduit avant toute sortie (`contracts/api/search.ts`, `sources.ts`).
  *
  * Ce que l'on cherche : projet (nom, code, description) ; carte (titre, référence, description et responsable, **par les rôles
@@ -21,7 +22,8 @@ import { resolveMeetingsConfig, meetingTypeOf } from '../../../core/meetings/con
 import { SEARCH_RAW_MAX, type SearchField } from '../../../core/domain/search-rank';
 import { matchText, parseQuery, SEARCH_FIELD_TEXT_MAX, SEARCH_TOO_SHORT } from '../../../core/domain/search-text';
 import type { WorkspaceSession } from '../../workspace/session';
-import { DOCUMENT_PAGE_SIZE, PAGE_SIZE, SQL } from './sources';
+import { DOCUMENT_PAGE_SIZE, PAGE_SIZE, SQL, SQL_CANDIDATES } from './sources';
+import { SearchTextIndex, type Candidates, type IndexKind } from './text-index';
 
 export interface SearchRunParams {
   query: string;
@@ -128,8 +130,35 @@ function textOf(value: unknown): string {
   return '';
 }
 
+/** Identifiants candidats d'une famille dans un projet : `null` = pas d'index (tout est lu) ; liste vide = rien à lire. */
+type Ids = readonly string[] | null;
+
 export class SearchService {
-  constructor(private readonly s: WorkspaceSession) {}
+  private readonly index: SearchTextIndex | null;
+
+  /** `index: false` : lecture directe seulement (essais d'équivalence entre les deux chemins). */
+  constructor(private readonly s: WorkspaceSession, options: { index?: boolean } = {}) {
+    this.index = options.index === false ? null : new SearchTextIndex(s.db, (key, version) => s.methods.definition(key, version));
+  }
+
+  /** Construit (ou met à jour) l'index sans chercher ; jamais d'erreur rendue (index indisponible : lecture directe ensuite). */
+  async warm(): Promise<void> {
+    try {
+      await this.index?.prepare();
+    } catch {
+      // session fermée pendant la construction : rien à faire
+    }
+  }
+
+  /** Candidats de l'index pour ces mots, ou `null` (index indisponible, ou aucun mot de trois signes) : lecture directe. */
+  private async candidates(words: readonly string[], projectId: string | undefined): Promise<Candidates | null> {
+    if (!this.index || !(await this.index.prepare())) return null;
+    try {
+      return this.index.candidates(words, projectId);
+    } catch {
+      return null; // requête refusée par l'index : lecture directe, jamais une erreur montrée
+    }
+  }
 
   async run(p: SearchRunParams): Promise<SearchRawResult> {
     const parsed = parseQuery(p.query);
@@ -152,13 +181,17 @@ export class SearchService {
     // Versions des documents (X-S) : jamais dans un espace d'équipe (choix de la session, à confirmer, Q4 / D-289) ; aucune ligne,
     // donc rien à filtrer ni à deviner, pour aucun compte.
     const documents = wants('document') && !this.teamSpace();
+    const candidates = await this.candidates(words, p.projectId);
+    const ids = (projectId: string, kind: IndexKind): Ids => (candidates === null ? null : (candidates.get(projectId)?.get(kind) ?? []));
     const projects = p.projectId === undefined ? this.s.db.all<ProjectRow>(SQL.projects) : this.s.db.all<ProjectRow>(SQL.project, p.projectId);
     for (const row of projects) {
       if (capped) break;
+      // Index : un projet sans aucun candidat n'est pas lu (ni lui, ni ses éléments).
+      if (candidates !== null && !candidates.has(row.id)) continue;
       const projectDeleted = row.deleted_at !== null;
       // Un projet supprimé n'est cherché qu'avec la case « corbeille » ; ses éléments suivent.
       if (projectDeleted && !p.includeTrash) continue;
-      if (wants('project')) this.projectRow(row, projectDeleted, words, add);
+      if (wants('project') && ids(row.id, 'project')?.length !== 0) this.projectRow(row, projectDeleted, words, add);
       if (wants('card') || wants('meeting') || wants('comment') || wants('case') || documents) {
         let def: MethodDefinition | null = null;
         try {
@@ -168,10 +201,10 @@ export class SearchService {
         }
         if (def) {
           const archived = this.archivedIds(row.id, def);
-          if (wants('card') || wants('meeting')) await this.itemRows(row, def, projectDeleted, words, p, wants, add, () => capped, archived);
-          if (wants('comment') && !capped) await this.commentRows(row, def, projectDeleted, words, p, add, () => capped, archived);
-          if (wants('case') && !capped) await this.caseRows(row, def, projectDeleted, words, p, add, () => capped, archived);
-          if (documents && !capped) await this.documentRows(row, def, projectDeleted, words, p, add, () => capped);
+          if (wants('card') || wants('meeting')) await this.itemRows(row, def, projectDeleted, words, p, wants, add, () => capped, archived, ids(row.id, 'item'));
+          if (wants('comment') && !capped) await this.commentRows(row, def, projectDeleted, words, p, add, () => capped, archived, ids(row.id, 'comment'));
+          if (wants('case') && !capped) await this.caseRows(row, def, projectDeleted, words, p, add, () => capped, archived, ids(row.id, 'case'));
+          if (documents && !capped) await this.documentRows(row, def, projectDeleted, words, p, add, () => capped, ids(row.id, 'version'));
         }
       }
       await yieldTurn();
@@ -212,7 +245,9 @@ export class SearchService {
     add: (r: SearchRawRow) => boolean,
     isCapped: () => boolean,
     archivedSet: Set<string>,
+    only: Ids,
   ): Promise<void> {
+    if (only?.length === 0) return;
     const meetingConfig = resolveMeetingsConfig(def).config;
     const details = new Map(this.s.db.all<{ meeting_id: string; meeting_type: string; general_notes: string }>(SQL.meetingTypes, project.id).map((r) => [r.meeting_id, r]));
     const meetingTypes = new Map([...details].map(([id, r]) => [id, r.meeting_type]));
@@ -220,9 +255,10 @@ export class SearchService {
     const agenda = new Map<string, { title: string; notes: string }[]>();
     if (wants('meeting')) for (const a of this.s.db.all<{ meeting_id: string; title: string; notes: string }>(SQL.agendaPoints, project.id)) (agenda.get(a.meeting_id) ?? agenda.set(a.meeting_id, []).get(a.meeting_id)!).push(a);
     const archived = archivedSet;
+    const onlyJson = only === null ? null : JSON.stringify(only);
     let after = '';
     for (;;) {
-      const page = this.s.db.all<ItemRow>(SQL.itemsPage, project.id, after, PAGE_SIZE);
+      const page = only === null ? this.s.db.all<ItemRow>(SQL.itemsPage, project.id, after, PAGE_SIZE) : this.s.db.all<ItemRow>(SQL_CANDIDATES.itemsPage, project.id, after, onlyJson, PAGE_SIZE);
       if (page.length === 0) return;
       after = page[page.length - 1]!.id;
       for (const item of page) {
@@ -300,10 +336,13 @@ export class SearchService {
     add: (r: SearchRawRow) => boolean,
     isCapped: () => boolean,
     archived: Set<string>,
+    only: Ids,
   ): Promise<void> {
+    if (only?.length === 0) return;
+    const onlyJson = only === null ? null : JSON.stringify(only);
     let after = '';
     for (;;) {
-      const page = this.s.db.all<CommentRow>(SQL.commentsPage, project.id, after, PAGE_SIZE);
+      const page = only === null ? this.s.db.all<CommentRow>(SQL.commentsPage, project.id, after, PAGE_SIZE) : this.s.db.all<CommentRow>(SQL_CANDIDATES.commentsPage, project.id, after, onlyJson, PAGE_SIZE);
       if (page.length === 0) return;
       after = page[page.length - 1]!.id;
       for (const c of page) {
@@ -349,10 +388,13 @@ export class SearchService {
     add: (r: SearchRawRow) => boolean,
     isCapped: () => boolean,
     archived: Set<string>,
+    only: Ids,
   ): Promise<void> {
+    if (only?.length === 0) return;
+    const onlyJson = only === null ? null : JSON.stringify(only);
     let after = '';
     for (;;) {
-      const page = this.s.db.all<CaseRow>(SQL.casesPage, project.id, after, PAGE_SIZE);
+      const page = only === null ? this.s.db.all<CaseRow>(SQL.casesPage, project.id, after, PAGE_SIZE) : this.s.db.all<CaseRow>(SQL_CANDIDATES.casesPage, project.id, after, onlyJson, PAGE_SIZE);
       if (page.length === 0) return;
       after = page[page.length - 1]!.id;
       for (const c of page) {
@@ -409,13 +451,18 @@ export class SearchService {
     p: SearchRunParams,
     add: (r: SearchRawRow) => boolean,
     isCapped: () => boolean,
+    only: Ids,
   ): Promise<void> {
+    if (only?.length === 0) return;
+    const onlyJson = only === null ? null : JSON.stringify(only);
     let circuits: Map<string, VersionCircuit> | null = null;
     let afterDocument = '';
     let afterVersion = 0;
     let previous: { documentId: string; text: string; fields: SearchRawField[] | null } | null = null;
     for (;;) {
-      const page = this.s.db.all<DocumentVersionRow>(SQL.documentVersionsPage, project.id, afterDocument, afterVersion, DOCUMENT_PAGE_SIZE);
+      const page = onlyJson === null
+        ? this.s.db.all<DocumentVersionRow>(SQL.documentVersionsPage, project.id, afterDocument, afterVersion, DOCUMENT_PAGE_SIZE)
+        : this.s.db.all<DocumentVersionRow>(SQL_CANDIDATES.documentVersionsPage, project.id, afterDocument, afterVersion, DOCUMENT_PAGE_SIZE, onlyJson);
       if (page.length === 0) return;
       afterDocument = page[page.length - 1]!.document_id;
       afterVersion = Number(page[page.length - 1]!.version);
