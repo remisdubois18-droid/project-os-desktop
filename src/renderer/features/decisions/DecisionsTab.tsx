@@ -1,0 +1,53 @@
+/**
+ * Onglet de projet « Registre des décisions » (D-317) : toutes les décisions du projet, quelle que soit leur origine (décisions,
+ * jalons et points de validation, visas de documents, et toute source ajoutée par un module). Il remplace la vue de liste
+ * « Décisions » de la méthode (retirée de la barre d'onglets quand cet onglet est là, `isDecisionListView`) : on y crée aussi une
+ * décision. Relu après chaque écriture du projet.
+ */
+import { decisionTypes, type DecisionEntry } from '../../../core/decisions';
+import { projectWritable } from '../../../core/domain/project-writable';
+import { call } from '../../api/client';
+import { useQuery } from '../../api/hooks';
+import { Button, ErrorBanner, Spinner } from '../../components/ui';
+import { useNavigation } from '../../shell/navigation';
+import type { ProjectContext } from '../types';
+import { DecisionRegisterTable } from './DecisionRegister';
+
+export function DecisionsTab({ ctx }: { ctx: ProjectContext }) {
+  const nav = useNavigation();
+  const projectId = ctx.project.id;
+  const reg = useQuery(() => call('decisions.register', { projectId }), [projectId, ctx.items]);
+  const types = decisionTypes(ctx.method.definition);
+  const writable = projectWritable(ctx.project);
+  const open = (e: DecisionEntry) => {
+    const t = e.target;
+    if (!t) return;
+    if (t.kind === 'item') ctx.openItem(t.itemId);
+    else if (t.kind === 'tab') ctx.showTab(t.tab);
+    else nav.navigate({ kind: 'section', key: t.section });
+  };
+  return (
+    <section className="decisions-tab" aria-labelledby="decisions-tab-title">
+      <h2 id="decisions-tab-title" className="sr-only">
+        Registre des décisions
+      </h2>
+      <ErrorBanner error={reg.error} title="Registre des décisions non lu." />
+      {!reg.data && !reg.error && <Spinner />}
+      {reg.data && (
+        <DecisionRegisterTable
+          register={reg.data}
+          workspace={false}
+          onOpen={open}
+          actions={
+            writable &&
+            types.map((t) => (
+              <Button key={t.key} variant="primary" onClick={() => ctx.createItem(t.key)}>
+                {types.length === 1 ? 'Nouvelle décision' : `Nouveau : ${t.label}`}
+              </Button>
+            ))
+          }
+        />
+      )}
+    </section>
+  );
+}

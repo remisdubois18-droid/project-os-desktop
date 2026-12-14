@@ -6,7 +6,8 @@
  *   du programme ; une conversion annulée ne laisse rien ;
  * - chaque décision reste en base telle quelle (reprise, nouvelle décision) ; la base refuse de la modifier ;
  * - un portefeuille se filtre et se totalise par programme et par direction (champs de `portfolio.overview`) ;
- * - un arbitrage enregistré est consultable avec ses données d'entrée figées et ne change plus.
+ * - un arbitrage enregistré est consultable avec ses données d'entrée figées et ne change plus ;
+ * - arbitrages et suites données aux demandes paraissent au registre unique des décisions (D-317), sans copie.
  */
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -183,5 +184,48 @@ describe('Demandes, programmes et arbitrages du portefeuille', () => {
     await app.call('projects.close', { id: b.id, rev: beta.project.rev, kind: 'approved', comment: 'Fin' });
     const closedArb = await app.call('portfolio.recordArbitration', { title: 'Bilan', decidedOn: '2026-12-15', decision: 'Beta arrêté.', projects: [{ projectId: b.id, note: 'Arrêté' }] });
     expect(closedArb.inputs.priorities.map((r) => r.name).sort()).toEqual(['Alpha', 'Beta']);
+  });
+
+  it('registre unique des décisions : arbitrages et suites données aux demandes, au bon périmètre', async () => {
+    const { app } = await world();
+    const a = await app.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' });
+    const b = await app.call('projects.create', { name: 'Beta', methodKey: 'builtin.simple' });
+    await app.call('portfolio.recordArbitration', { title: 'Comité', decidedOn: '2026-12-10', decision: 'Alpha d’abord', rationale: 'Charge', projects: [{ projectId: a.id }] });
+
+    // Demande reportée (encore à prendre), puis une autre refusée, une troisième acceptée et devenue projet.
+    const later = await app.call('portfolio.createRequest', { title: 'Plus tard' });
+    await app.call('portfolio.decideRequest', { id: later.id, rev: later.rev, outcome: 'postponed', note: 'Budget 2027' });
+    const no = await app.call('portfolio.createRequest', { title: 'Refusée' });
+    await app.call('portfolio.decideRequest', { id: no.id, rev: no.rev, outcome: 'rejected', note: 'Hors périmètre' });
+    const yes = await app.call('portfolio.createRequest', { title: 'Acceptée' });
+    const acc = await app.call('portfolio.decideRequest', { id: yes.id, rev: yes.rev, outcome: 'accepted', note: 'Utile' });
+    await app.call('portfolio.convertRequest', { id: yes.id, rev: acc.rev, projectId: b.id });
+
+    const all = await app.call('decisions.register', {});
+    const pick = (src: string) => all.entries.filter((e) => e.source === src).map((e) => [e.ref, e.outcome, e.outcomeLabel, e.projectIds, e.reason]);
+    expect(pick('arbitrage')).toEqual([['ARB-001', 'taken', 'Arbitré', [a.id], 'Charge']]);
+    expect(pick('demande').sort()).toEqual(
+      [
+        ['DEM-001', 'pending', 'Reportée', [], 'Budget 2027'],
+        ['DEM-002', 'refused', 'Refusée', [], 'Hors périmètre'],
+        ['DEM-003', 'taken', 'Acceptée', [b.id], 'Utile'],
+      ].sort(),
+    );
+    const arb = all.entries.find((e) => e.source === 'arbitrage')!;
+    expect([arb.date, arb.target]).toEqual(['2026-12-10', { kind: 'section', section: 'portfolio', anchor: expect.stringMatching(/^arbitrage:/) }]);
+
+    // Registre d'un projet : seulement les décisions qui le citent.
+    expect((await app.call('decisions.register', { projectId: a.id })).entries.map((e) => e.ref)).toEqual(['ARB-001']);
+    expect((await app.call('decisions.register', { projectId: b.id })).entries.map((e) => e.ref)).toEqual(['DEM-003']);
+
+    // Report repris puis décidé : l'ancien report n'est plus « à prendre ».
+    const cur = (await app.call('portfolio.requests')).requests.find((r) => r.id === later.id)!;
+    const re = await app.call('portfolio.reopenRequest', { id: later.id, rev: cur.rev });
+    await app.call('portfolio.decideRequest', { id: later.id, rev: re.rev, outcome: 'simple', note: 'Fait par le support' });
+    const again = (await app.call('decisions.register', {})).entries.filter((e) => e.ref === 'DEM-001').map((e) => [e.outcome, e.outcomeLabel]);
+    expect(again.sort()).toEqual([
+      ['taken', 'Reportée'],
+      ['taken', 'Traitée sans projet'],
+    ]);
   });
 });

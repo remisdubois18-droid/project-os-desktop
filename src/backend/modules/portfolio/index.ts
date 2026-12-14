@@ -20,6 +20,7 @@ import {
   setRequestScore,
   updateRequest,
 } from './demand';
+import { portfolioDecisions } from './decisions';
 import { exportDependenciesVsdx } from './export-vsdx';
 import { portfolioMigrations } from './migrations';
 import { archiveCriterion, portfolioPriorities, saveCriterion, setScore } from './priorities';
@@ -66,6 +67,8 @@ function createPortfolioHandlers(ctx: ModuleContext): Handlers<(keyof PortfolioA
 export const portfolioModule: BackendModule = {
   id: 'portfolio',
   migrations: portfolioMigrations,
+  /** Registre unique des décisions (D-317) : arbitrages enregistrés et suites données aux demandes (D-320). */
+  readDecisions: (session, scope) => portfolioDecisions(session, scope),
   createHandlers: createPortfolioHandlers,
   /**
    * Réplication (tranche T6 de la fiche `sync-documents` §2.15 ; R-03/D-13, R-12/D-18 capacité partagée) : la capacité
