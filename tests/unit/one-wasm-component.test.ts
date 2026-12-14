@@ -24,8 +24,12 @@ const sha = (bytes: Uint8Array | string) => createHash('sha256').update(bytes).d
 const windows = { platform: 'win32', arch: 'x64' } as const;
 const wasmDirectory = process.env.PROJECT_OS_ONE_WASM_COMPONENT ?? join(root, 'build/one/win32-x64');
 // D-228 : recette Windows, composant vérifié (PROJECT_OS_REQUIRE_ONE_WASM=1) : son absence fait échouer le fichier dès le
-// chargement, avec la cause. Sans la variable : comme avant (chaque essai du module réel échoue sur « Module absent »).
-exigerComposantOne(existsSync(join(wasmDirectory, 'manifest.json')) && existsSync(join(wasmDirectory, ONE_WASM_FILE)), `manifest.json ou ${ONE_WASM_FILE} absent de ${wasmDirectory}`);
+// chargement, avec la cause. Sans la variable (US-025) : les essais du module réel s'ignorent avec leur motif ; ceux des
+// modules fabriqués à la main tournent toujours.
+const moduleReel = exigerComposantOne(existsSync(join(wasmDirectory, 'manifest.json')) && existsSync(join(wasmDirectory, ONE_WASM_FILE)), `manifest.json ou ${ONE_WASM_FILE} absent de ${wasmDirectory}`);
+const MOTIF_MODULE = `module OneNote WebAssembly non préparé (${wasmDirectory}) : node scripts/one/build.mjs --target wasm`;
+/** Essai du module réel : ignoré avec son motif quand le composant n'est pas préparé (et pas exigé). */
+const itReel = moduleReel ? it : (titre: string, ..._reste: unknown[]) => it.skip(`${titre} — ignoré : ${MOTIF_MODULE}`, () => {});
 const fixtureNames = ['probe', 'multipage', 'page-levels', 'table', 'unsupported-ink', 'unsupported-unknown', 'unsupported-warning'] as const;
 const expectedOf = (name: string) => JSON.parse(readFileSync(join(fixtures, `${name}.expected.json`), 'utf8'));
 const snapshot = (bytes: Buffer): OneSourceSnapshot => ({ bytes, sha256: sha(bytes), sourceName: 'section.one' });
@@ -92,7 +96,7 @@ describe('contrat : quota du module et cible wasm', () => {
     }
     expect(oneCapabilitiesSchema.safeParse(capabilities({ installed: true, kind: 'posix-rlimit', memoryBytes: ONE_LIMITS.memoryBytes, cpuSeconds: 5 })).success).toBe(true);
   });
-  it('le manifeste wasm garde le même schéma : cible win32-x64', () => {
+  itReel('le manifeste wasm garde le même schéma : cible win32-x64', () => {
     const manifest = JSON.parse(readFileSync(join(wasmDirectory, 'manifest.json'), 'utf8'));
     expect(oneComponentManifestSchema.safeParse(manifest).success).toBe(true);
     expect(manifest.target).toEqual({ platform: 'win32', arch: 'x64', triple: 'wasm32-unknown-unknown', qualified: true });
@@ -100,7 +104,7 @@ describe('contrat : quota du module et cible wasm', () => {
 });
 
 describe('chargement par plateforme (la plateforme est un paramètre interne, jamais une variable d’environnement)', () => {
-  it('loadComponent accepte win32-x64 avec le manifeste wasm épinglé et la sonde réelle passe par l’hôte', async () => {
+  itReel('loadComponent accepte win32-x64 avec le manifeste wasm épinglé et la sonde réelle passe par l’hôte', async () => {
     const status = await oneStatusForTarget(windows, { expectedManifestSha256: realManifestHash() });
     expect(status).toMatchObject({ available: true, reason: 'AVAILABLE', component: { platform: 'win32', arch: 'x64', binarySha256: sha(realModule()) } });
   });
@@ -151,7 +155,7 @@ describe('hôte : processus séparé, sept fichiers fictifs, échecs fermés', (
   const run = (mode: '--capabilities' | '--read-section', input?: Uint8Array, module = realModule(), timeoutMs?: number, port?: processRunner.NodeProcessHost) =>
     runOneWasm({ module, moduleSha256: sha(module), mode, ...(input ? { input } : {}), ...(timeoutMs ? { timeoutMs } : {}) }, port);
 
-  it('rend les attendus des sept fichiers fictifs, avec le code de sortie du binaire natif', async () => {
+  itReel('rend les attendus des sept fichiers fictifs, avec le code de sortie du binaire natif', async () => {
     for (const name of fixtureNames) {
       const r = await run('--read-section', readFileSync(join(fixtures, `${name}.one`)));
       const expected = expectedOf(name);
@@ -162,12 +166,12 @@ describe('hôte : processus séparé, sept fichiers fictifs, échecs fermés', (
       expect(oneReadResultSchema.safeParse(JSON.parse(r.stdout)).success).toBe(true);
     }
   });
-  it('déclare ses capacités (plafond de mémoire du module, sans quota de CPU)', async () => {
+  itReel('déclare ses capacités (plafond de mémoire du module, sans quota de CPU)', async () => {
     const r = await run('--capabilities');
     expect(r.code).toBe(0);
     expect(oneCapabilitiesSchema.parse(JSON.parse(r.stdout)).osLimits).toEqual({ installed: true, kind: 'wasm-memory', memoryBytes: ONE_LIMITS.memoryBytes });
   });
-  it('le module livré n’a aucun import et son plafond de mémoire est écrit dans le module', () => {
+  itReel('le module livré n’a aucun import et son plafond de mémoire est écrit dans le module', () => {
     const module = realModule();
     const info = inspectWasmModule(module);
     expect(info.imports).toBe(0);
@@ -180,7 +184,7 @@ describe('hôte : processus séparé, sept fichiers fictifs, échecs fermés', (
     expect(() => memory.grow(1)).not.toThrow();
     expect(oneWasmModuleProblem(module)).toBeNull();
   });
-  it('lit une entrée de 16 Mio (limite exacte) et refuse 16 Mio + 1 sans plantage', async () => {
+  itReel('lit une entrée de 16 Mio (limite exacte) et refuse 16 Mio + 1 sans plantage', async () => {
     const limit = Buffer.alloc(ONE_LIMITS.inputBytes, 65), over = Buffer.alloc(ONE_LIMITS.inputBytes + 1, 65);
     const exact = await run('--read-section', limit);
     expect(exact.code).toBe(2);
@@ -211,7 +215,7 @@ describe('hôte : processus séparé, sept fichiers fictifs, échecs fermés', (
     }
     expect(alive).toBe(false);
   }, 30_000);
-  it('lance l’hôte avec le modèle de permissions de Node : lecture du seul dossier privé, aucune écriture, aucun module natif', async () => {
+  itReel('lance l’hôte avec le modèle de permissions de Node : lecture du seul dossier privé, aucune écriture, aucun module natif', async () => {
     let launched: readonly string[] = [];
     const port: processRunner.NodeProcessHost = { fork: (file, args, options) => { launched = options.execArgv ?? []; return processRunner.childProcessHost.fork(file, args, options); } };
     expect((await run('--capabilities', undefined, realModule(), undefined, port)).code).toBe(0);
@@ -220,7 +224,7 @@ describe('hôte : processus séparé, sept fichiers fictifs, échecs fermés', (
     expect(launched.filter((arg) => arg.startsWith('--allow-fs-read='))).toHaveLength(1);
     expect(launched.some((arg) => /^--allow-(fs-write|child-process|worker|wasi|addons)/.test(arg))).toBe(false);
   });
-  it('refuse à l’hôte un module d’une autre empreinte que celle annoncée', async () => {
+  itReel('refuse à l’hôte un module d’une autre empreinte que celle annoncée', async () => {
     const module = realModule();
     await expect(runOneWasm({ module, moduleSha256: 'b'.repeat(64), mode: '--capabilities' })).rejects.toThrow();
   });
@@ -228,7 +232,7 @@ describe('hôte : processus séparé, sept fichiers fictifs, échecs fermés', (
     const r = await run('--capabilities', undefined, fakeModule({ imports: 1 }));
     expect(r.code).toBe(71); expect(r.stdout).toBe('');
   });
-  it('lit à travers le chemin complet de lecture (loadComponent, sonde puis lecture) : texte et pertes du binaire natif', async () => {
+  itReel('lit à travers le chemin complet de lecture (loadComponent, sonde puis lecture) : texte et pertes du binaire natif', async () => {
     const source = snapshot(readFileSync(join(fixtures, 'table.one')));
     const read = await readOneForTarget(windows, source, { expectedManifestSha256: realManifestHash() });
     expect(read.one.fidelity).toBe('F1');
@@ -236,7 +240,7 @@ describe('hôte : processus séparé, sept fichiers fictifs, échecs fermés', (
     await expect(readOneForTarget(windows, snapshot(readFileSync(join(fixtures, 'unsupported-ink.one'))), { expectedManifestSha256: realManifestHash() }))
       .rejects.toMatchObject({ code: 'UNSUPPORTED' });
   }, 60_000);
-  it('copie de travail : aucun dossier privé ne subsiste après les appels', async () => {
+  itReel('copie de travail : aucun dossier privé ne subsiste après les appels', async () => {
     const before = new Set((await import('node:fs')).readdirSync(tmpdir()).filter((name) => name.startsWith('project-os-one-wasm-')));
     await run('--capabilities');
     const after = (await import('node:fs')).readdirSync(tmpdir()).filter((name) => name.startsWith('project-os-one-wasm-') && !before.has(name));
