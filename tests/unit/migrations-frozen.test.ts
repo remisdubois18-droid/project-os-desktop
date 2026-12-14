@@ -376,6 +376,8 @@ const INTEGRATED: Record<string, string> = {
   'reports.0004_trash': '504835cad49747ffe0b292d7e4b724639a8ad5f9941e8e4e09c92f7f757d8525',
   'surveys.0003_trash': '19bda38db25d3d76710235b7b9026110e400001347a0811c30f5cce579d13755',
   'trash.0001_purges': '2ffe63fa34c48729bf62ac9e04747a254e7a48b19f722d33c193abff555b60c2',
+  // D-333 (2026-12-14) : avancement réel des éléments, trois colonnes facultatives de `items` (DDL seul, aucune lecture).
+  'core.0020_item_actuals': 'cf113ea19f98fb6d5ca9ba24bebc7ccf6708670a392a7350bdaca264469bad0b',
   // BAO-22 (2026-11-19, D-259 ; demande D2) : analyses (`analyses`), table créée vide (DDL seul, aucune lecture).
   'analyses.0001_init': '159c10bad46cf893952d92302c83342f870b02e965113efd71a0f487566dce50',
   // BAO-9 (2026-11-20, relance D-264/D-265, R-2) : phrase d'envoi du compte rendu (`mailsend_phrases`), table créée vide (DDL seul, aucune lecture).
