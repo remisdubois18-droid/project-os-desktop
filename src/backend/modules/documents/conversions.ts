@@ -13,6 +13,7 @@ import type { ConverterFamily } from '../../../core/contracts/api/documents';
 import { PosError } from '../../../core/contracts/errors';
 import { openCfb } from '../../../core/documents/cfb';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
+import { readPdfText } from '../../util/pdf-text';
 import type { ModuleContext } from '../types';
 import { convertFile, converterFamilyOf, requireConverter } from './converter';
 import { readerFor } from './readers';
@@ -343,6 +344,7 @@ async function convertedPieceText(sourcePath: string, what: string, preview?: st
  * par sa conversion. La lecture doit réussir avant toute création ; le service synchrone reçoit seulement son texte.
  */
 export async function withPublisherText<T>(sourcePath: string, fn: (path: string, read?: ConvertedPieceText) => T | Promise<T>): Promise<T> {
+  if (extname(sourcePath).toLowerCase() === '.pdf') return withPdfText(sourcePath, fn);
   if (extname(sourcePath).toLowerCase() !== '.pub') return fn(sourcePath);
   // Publication plus grosse que la capacité de sa lecture (D-SD-5) : document accepté sans texte, copié en flux par le
   // service depuis le fichier choisi ; le convertisseur n'est pas lancé.
@@ -356,6 +358,32 @@ export async function withPublisherText<T>(sourcePath: string, fn: (path: string
     return await fn(snapshot, { text: read.paragraphs.filter((p) => p.trim() !== '').join('\n'), note: `${PUB_TEXT_NOTICE} Convertisseur : ${read.converter}.` });
   } finally {
     rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+/**
+ * Import d'un PDF (recherche plein texte, audit FUN-09 / US-038) : son texte est lu par pdf.js dans un processus séparé
+ * (`util/pdf-text.ts`) sur un **instantané privé**, le même que celui que le service enregistre (aucun écart entre le texte
+ * cherché et le fichier gardé). Une lecture qui échoue ne refuse jamais le document : il est importé sans texte et la note de
+ * sa version le dit. Au-delà de la capacité de lecture, le fichier choisi part tel quel au service (copie en flux, sans texte).
+ */
+async function withPdfText<T>(sourcePath: string, fn: (path: string, read?: ConvertedPieceText) => T | Promise<T>): Promise<T> {
+  const size = regularFileSize(sourcePath);
+  if (size === null) return fn(sourcePath);
+  if (size > READ_TOOL_MAX_BYTES) return fn(sourcePath, { text: '', note: textTooLargeNote() });
+  const content = readFileSync(sourcePath);
+  const dir = mkdtempSync(join(tmpdir(), 'project-os-pdf-'));
+  try {
+    const snapshot = join(dir, basename(sourcePath));
+    writeFileSync(snapshot, content, { mode: 0o600 });
+    const read = await readPdfText(snapshot);
+    return await fn(snapshot, { text: read.text, note: read.note ?? '' });
+  } finally {
+    try {
+      rmSync(dir, { recursive: true, force: true });
+    } catch {
+      // instantané encore tenu (antivirus, Windows) : l'import reste valable
+    }
   }
 }
 

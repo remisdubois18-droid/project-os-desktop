@@ -1,11 +1,13 @@
 /**
- * Rappel de bureau (P3a, RC-14/RC-15 ; A4) : après l'ouverture d'un espace, une lecture partagée avec le centre de
+ * Rappel de bureau (P3a, RC-14/RC-15 ; A4 ; EP-14) : après l'ouverture d'un espace, une lecture partagée avec le centre de
  * rappels (les nombres sont ceux du centre : même fonction) puis, s'il y a quelque chose à signaler, un appel
  * `shell.notifyDesktop` avec cinq entiers — jamais de texte. Le processus principal compose la phrase et garde « une
  * fois par lancement » ou « une fois par jour et par espace » selon le réglage du poste.
  *
- * En mode « une fois par jour », l'interface relance le calcul quand la date change application ouverte ; en mode
- * « au lancement », la date n'y change rien. Aucun rappel application fermée : rien ne tourne en arrière-plan.
+ * Mode « Chaque jour » (défaut, EP-14) : un tour par jour, dès que l'heure réglée est atteinte (9 h par défaut) ; lancé après
+ * cette heure, le tour part aussitôt (le processus principal répond `already` si le jour est déjà notifié). Mode « au
+ * lancement » : un tour au montage, la date n'y change rien. Application « fermée » en mode arrière-plan, la fenêtre est
+ * seulement cachée : ce déclencheur continue de tourner.
  */
 import type { ReminderCounts, ReminderFrequency } from '../../core/contracts/api/shell';
 import { REMINDER_COUNT_MAX } from '../../core/contracts/api/shell';
@@ -26,13 +28,15 @@ export interface LaunchReminderDeps {
   /** Nombres du centre (lecture partagée avec lui) ; une lecture dépassée lève `SupersededLoadError` (une reprise). */
   load: () => Promise<ReminderCounts>;
   notify: (counts: ReminderCounts) => Promise<{ shown: boolean; reason?: string }>;
-  /** Fréquence du poste, relue à chaque changement de date. */
-  frequency: () => Promise<ReminderFrequency>;
+  /** Fréquence et heure du poste, relues tant que le tour du jour n'est pas fait. */
+  settings: () => Promise<{ frequency: ReminderFrequency; hour: number }>;
   /** Message à l'écran (système sans notification). */
   say: (message: string) => void;
   /** Jour local (AAAA-MM-JJ). */
   today: () => string;
-  /** Minuteur de la date : rend l'arrêt. */
+  /** Heure locale (0 à 23). */
+  hour: () => number;
+  /** Minuteur : rend l'arrêt. */
   every?: (fn: () => void, ms: number) => () => void;
 }
 
@@ -79,24 +83,39 @@ export function startLaunchReminder(d: LaunchReminderDeps): () => void {
   if (started) return () => undefined;
   started = true;
   let alive = true;
-  let lastDay = d.today();
   let busy = false;
-  void round(d, () => alive);
-  const stopTimer = (d.every ?? everyMinute)(() => {
-    if (!alive || busy || d.today() === lastDay) return;
+  /** Premier tour (celui du montage) déjà traité : en mode « au lancement », c'est le seul. */
+  let mounted = false;
+  /** Jour dont le tour est réglé (fait, ou sans objet en mode « au lancement ») : plus aucune lecture ce jour-là. */
+  let settledDay: string | null = null;
+  const tick = () => {
+    if (!alive || busy) return;
     const day = d.today();
+    if (mounted && settledDay === day) return;
     busy = true;
     void d
-      .frequency()
-      .then(async (frequency) => {
-        lastDay = day;
-        if (frequency === 'daily' && alive) await round(d, () => alive);
+      .settings()
+      .then(async (s) => {
+        if (!alive) return;
+        const first = !mounted;
+        mounted = true;
+        if (s.frequency === 'launch') {
+          settledDay = day;
+          if (first) await round(d, () => alive);
+          return;
+        }
+        // « Chaque jour » : avant l'heure réglée, rien ; la minute suivante relit. Un tour abandonné (lecture impossible, par
+        // exemple pendant la réouverture de l'espace) laisse le jour ouvert : la minute suivante réessaie.
+        if (d.hour() < s.hour) return;
+        if ((await round(d, () => alive)) !== 'abandoned') settledDay = day;
       })
       .catch(() => undefined)
       .finally(() => {
         busy = false;
       });
-  }, 60_000);
+  };
+  tick();
+  const stopTimer = (d.every ?? everyMinute)(tick, 60_000);
   return () => {
     alive = false;
     stopTimer();

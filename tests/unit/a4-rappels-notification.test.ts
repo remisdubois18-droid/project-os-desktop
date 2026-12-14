@@ -38,11 +38,11 @@ function service(opts: { frequency?: ReminderSettings['frequency']; enabled?: bo
   let focused = 0;
   const r = new DesktopReminders({
     port: f.port,
-    read: () => ({ enabled: state.enabled, frequency: state.frequency }),
+    read: () => ({ enabled: state.enabled, frequency: state.frequency, hour: 9, background: false }),
     write: (patch) => {
       if (patch.enabled !== undefined) state.enabled = patch.enabled;
       if (patch.frequency !== undefined) state.frequency = patch.frequency;
-      return { enabled: state.enabled, frequency: state.frequency };
+      return { enabled: state.enabled, frequency: state.frequency, hour: 9, background: false };
     },
     today: () => state.today,
     workspaceId: () => state.workspace,
@@ -101,8 +101,8 @@ describe('« Une fois par jour » : par jour et par espace, jour injecté', () =
     // Nouveau processus (garde en mémoire vide), jour déjà inscrit : pas de seconde notification.
     const again = new DesktopReminders({
       port: s.f.port,
-      read: () => ({ enabled: true, frequency: 'daily' }),
-      write: () => ({ enabled: true, frequency: 'daily' }),
+      read: () => ({ enabled: true, frequency: 'daily', hour: 9, background: false }),
+      write: () => ({ enabled: true, frequency: 'daily', hour: 9, background: false }),
       today: () => '2026-10-29',
       workspaceId: () => 'ws-1',
       lastDay: (id) => s.days.get(id) ?? null,
@@ -161,29 +161,30 @@ describe('réglages du poste (settings.json)', () => {
     expect(got.recent).toEqual(old.recent);
     expect(got.documentsFolders).toEqual(old.documentsFolders);
     expect(got.desktopReminders).toBe(false);
-    expect(got.reminderFrequency).toBe('launch');
+    expect(got.reminderFrequency).toBe('daily'); // EP-14 : chaque jour à 9 h par défaut, arrière-plan actif
+    expect([got.reminderHour, got.backgroundMode, got.backgroundNoticeShown]).toEqual([9, true, false]);
     expect(got.reminderDays).toEqual({});
   });
   it('une valeur illisible des nouveaux champs ne fait perdre ni le profil ni les espaces récents', () => {
     const dir = mkdtempSync(join(tmpdir(), 'pos-reglages-'));
-    const old = { version: 1, profile: { id: 'p1', name: 'Alex' }, recent: [{ directory: '/x', name: 'X', lastOpenedAt: '2026-10-01T00:00:00.000Z' }], lastWorkspace: '/x', reminderFrequency: 'hourly', reminderDays: { w: 'hier' } };
+    const old = { version: 1, profile: { id: 'p1', name: 'Alex' }, recent: [{ directory: '/x', name: 'X', lastOpenedAt: '2026-10-01T00:00:00.000Z' }], lastWorkspace: '/x', reminderFrequency: 'hourly', reminderDays: { w: 'hier' }, reminderHour: 25, backgroundMode: 'oui' };
     writeFileSync(join(dir, 'settings.json'), JSON.stringify(old));
     const got = new AppSettingsStore(dir).get();
     expect(got.profile).toEqual(old.profile);
     expect(got.recent).toEqual(old.recent);
-    expect([got.reminderFrequency, got.reminderDays]).toEqual(['launch', {}]);
+    expect([got.reminderFrequency, got.reminderDays, got.reminderHour, got.backgroundMode]).toEqual(['daily', {}, 9, true]);
   });
-  it('fréquence et dernier jour sont écrits puis relus ; sans fichier : au lancement, aucun jour', () => {
+  it('fréquence et dernier jour sont écrits puis relus ; sans fichier : chaque jour, aucun jour', () => {
     const dir = mkdtempSync(join(tmpdir(), 'pos-reglages-'));
     const fresh = new AppSettingsStore(dir).get();
-    expect([fresh.reminderFrequency, fresh.reminderDays]).toEqual(['launch', {}]);
+    expect([fresh.reminderFrequency, fresh.reminderDays]).toEqual(['daily', {}]);
     new AppSettingsStore(dir).update((s) => {
-      s.reminderFrequency = 'daily';
+      s.reminderFrequency = 'launch';
       s.reminderDays['ws-1'] = '2026-10-28';
     });
     const raw = JSON.parse(readFileSync(join(dir, 'settings.json'), 'utf8'));
-    expect([raw.reminderFrequency, raw.reminderDays]).toEqual(['daily', { 'ws-1': '2026-10-28' }]);
-    expect(new AppSettingsStore(dir).get().reminderFrequency).toBe('daily');
+    expect([raw.reminderFrequency, raw.reminderDays]).toEqual(['launch', { 'ws-1': '2026-10-28' }]);
+    expect(new AppSettingsStore(dir).get().reminderFrequency).toBe('launch');
   });
 });
 
@@ -209,8 +210,8 @@ describe('contrat des rappels : entiers bornés, aucun texte', () => {
   it('réglages : booléen et deux fréquences ; tout autre champ ou valeur refusé', () => {
     const set = shellParams['shell.setReminderSettings'];
     expect(set.safeParse({ enabled: false }).success).toBe(true);
-    expect(set.safeParse({ frequency: 'daily' }).success).toBe(true);
-    for (const bad of [{ frequency: 'hourly' }, { enabled: 'oui' }, { enabled: true, extra: 1 }, { day: '2026-10-28' }]) expect(set.safeParse(bad).success, JSON.stringify(bad)).toBe(false);
+    expect(set.safeParse({ frequency: 'daily', hour: 9, background: false }).success).toBe(true);
+    for (const bad of [{ frequency: 'hourly' }, { enabled: 'oui' }, { enabled: true, extra: 1 }, { day: '2026-10-28' }, { hour: 24 }, { hour: -1 }, { hour: 8.5 }, { hour: '9' }, { background: 'oui' }]) expect(set.safeParse(bad).success, JSON.stringify(bad)).toBe(false);
     expect(shellParams['shell.getReminderSettings'].safeParse(undefined).success).toBe(true);
   });
   it('les gestionnaires du processus principal appellent le service ; sans service : UNSUPPORTED', async () => {
@@ -218,9 +219,9 @@ describe('contrat des rappels : entiers bornés, aucun texte', () => {
     const clip = new SecretClipboard({ readText: () => '', writeText: () => undefined, clear: () => undefined }, { setTimeout: () => 0, clearTimeout: () => undefined });
     const h = createShellHandlers(() => null, () => null, clip, s.r);
     await expect(Promise.resolve(h['shell.notifyDesktop']!({ ...counts({ overdue: 1 }) } as never))).resolves.toEqual({ shown: true });
-    await expect(Promise.resolve(h['shell.getReminderSettings']!(undefined as never))).resolves.toEqual({ enabled: true, frequency: 'launch' });
-    await expect(Promise.resolve(h['shell.setReminderSettings']!({ frequency: 'daily' } as never))).resolves.toEqual({ enabled: true, frequency: 'daily' });
-    await expect(Promise.resolve(h['shell.setReminderSettings']!({ enabled: false } as never))).resolves.toEqual({ enabled: false, frequency: 'daily' });
+    await expect(Promise.resolve(h['shell.getReminderSettings']!(undefined as never))).resolves.toEqual({ enabled: true, frequency: 'launch', hour: 9, background: false });
+    await expect(Promise.resolve(h['shell.setReminderSettings']!({ frequency: 'daily' } as never))).resolves.toEqual({ enabled: true, frequency: 'daily', hour: 9, background: false });
+    await expect(Promise.resolve(h['shell.setReminderSettings']!({ enabled: false } as never))).resolves.toEqual({ enabled: false, frequency: 'daily', hour: 9, background: false });
     const bare = createShellHandlers(() => null, () => null, clip);
     for (const m of ['shell.notifyDesktop', 'shell.getReminderSettings', 'shell.setReminderSettings'] as const) {
       await expect(Promise.resolve().then(() => bare[m]!({} as never))).rejects.toMatchObject({ code: 'UNSUPPORTED' });
