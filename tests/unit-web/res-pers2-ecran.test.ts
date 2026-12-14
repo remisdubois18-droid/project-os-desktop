@@ -25,9 +25,11 @@ vi.mock('../../src/renderer/api/client', async () => (await import('../helpers/c
 type Right = 'yes' | 'no';
 const screen: { rights: Record<string, Right>; list: unknown; plain: number } = { rights: {}, list: null, plain: 0 };
 vi.mock('../../src/renderer/api/hooks', () => ({
-  useQuery: (_fetcher: unknown, deps: unknown[]) => {
+  useQuery: (fetcher: () => unknown, deps: unknown[]) => {
     const state = (data: unknown) => ({ data, error: null, loading: false, reload: () => undefined });
     if (deps.length === 1 && typeof deps[0] === 'string') return state(screen.rights[deps[0]]);
+    // D-328 : la colonne « Capacité » lit les capacités des fiches (aucune ici).
+    if (fetcher.toString().includes('resources.capacities')) return state([]);
     screen.plain += 1;
     // Dans `PeopleList` : d'abord la liste, puis `access.status`.
     return state(screen.plain % 2 === 1 ? screen.list : { team: false });

@@ -13,7 +13,7 @@ const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation de 
 const entry = (page: Page, name: string) => nav(page).getByRole('button', { name, exact: true });
 const plus = (page: Page) => nav(page).locator('details.sidebar-more');
 
-const DIRECTES = ['Mon travail', 'Projets', 'Assistant IA', 'Registre des décisions', 'Réunions', 'Enregistrements', 'Modèles de documents', 'Méthodes', 'Sauvegarde et restauration'];
+const DIRECTES = ['Mon travail', 'Projets', 'Assistant IA', 'Registre des décisions', 'Liste des personnes', 'Réunions', 'Enregistrements', 'Modèles de documents', 'Méthodes', 'Sauvegarde et restauration'];
 const SOUS_PLUS = [
   'Demandes',
   'Portefeuille',
