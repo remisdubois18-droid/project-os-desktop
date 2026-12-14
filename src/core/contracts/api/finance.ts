@@ -252,9 +252,18 @@ export interface BudgetLinkedAmounts {
    * D-274, 4c-3 : écart entre le montant saisi de la ligne et les pièces liées, saisi − pièces : `committed` = commandé saisi − commandé
    * selon les pièces ; `paid` = payé saisi − payé selon les pièces. Chaque part vaut `null` en cas d'égalité ou si elle n'est pas connue
    * (mesure non suivie par le type ; pour `paid`, au moins une facture liée d'un type sans date de paiement). Montré à côté de la ligne ;
-   * n'entre dans aucun total ; **jamais d'alerte du projet** (réponse 5 du propriétaire, D-274 : « Écart sur la ligne seulement »).
+   * n'entre dans aucun total ; jamais d'alerte du projet (réponse 5 du propriétaire, D-274). Audit US-036 (D-335) : les totaux comptent
+   * désormais les pièces à la place de la saisie (`counted`), l'écart dit seulement la saisie qui n'est plus comptée.
    */
   gap?: { committed: number | null; paid: number | null };
+  /**
+   * Audit US-036 (DATA-07, D-335) : une seule source par montant. `committed` vrai : la ligne compte le commandé des commandes liées
+   * (au moins une commande liée) ; `paid` vrai : elle compte le payé des factures liées (au moins une facture liée, toutes d'un type
+   * qui désigne la date de paiement). Faux : le montant saisi compte. Les montants saisis restent dans `entered`.
+   */
+  counted?: { committed: boolean; paid: boolean };
+  /** Audit US-036 : montants saisis sur la ligne, gardés pour l'affichage quand les pièces comptent à leur place. */
+  entered?: { committed: number | null; actual: number | null };
   sources: BudgetLinkedSource[];
 }
 

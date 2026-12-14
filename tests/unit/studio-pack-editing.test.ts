@@ -162,7 +162,7 @@ describe('aides d’édition', () => {
     def = removeTypeField(simpleMethod, 'action', 'priorite');
     expect(validateMethodDefinition(def).ok).toBe(true);
     def = removeObjectType(def, 'reunion');
-    expect(def.views.find((v) => v.key === 'calendrier')!.typeKeys).toEqual(['action']);
+    expect(def.views.find((v) => v.key === 'calendrier')!.typeKeys).toEqual(['action', 'mise_en_production']);
     expect(def.views.some((v) => v.key === 'reunions')).toBe(false);
     def = removeWorkflow(def, 'reunion');
     expect(validateMethodDefinition(def).ok).toBe(true);
