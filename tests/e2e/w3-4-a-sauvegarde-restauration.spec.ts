@@ -193,6 +193,11 @@ test('sauvegarde chiffrée, installation propre, restauration : données, relati
 
   // ---------------------------------------------------------------- Relance de l’application restaurée : rien de perdu.
   ({ app, page } = await launch(poste2));
+  // D-315 : restauré sans cocher « Se souvenir sur ce poste » : relancé, l'espace demande son mot de passe.
+  const keyPrompt = page.locator('[data-workspace-key-prompt]');
+  await expect(keyPrompt).toBeVisible();
+  await keyPrompt.getByLabel('Mot de passe de l’espace').fill('essai-chiffrement');
+  await keyPrompt.getByRole('button', { name: 'Ouvrir l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace DSI');
   await verifier();
   await app.close();
