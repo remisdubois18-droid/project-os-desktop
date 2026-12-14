@@ -13,7 +13,7 @@ import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner } from '../../components/ui';
 import type { StudioDraftContext } from '../types';
-import { TemplateRefs } from './LibraryPage';
+import { TemplateRefs } from './ElementPacksPage';
 
 function usePacks() {
   return useQuery(() => call('packs.list'), []);
@@ -22,7 +22,7 @@ function usePacks() {
 function PackPicker({ id, value, onChange, filter }: { id: string; value: string; onChange: (v: string) => void; filter: (p: { counts: PackDetail['counts'] }) => boolean }) {
   const packs = usePacks();
   const list = (packs.data ?? []).filter(filter);
-  if (packs.data && list.length === 0) return <p className="muted small">Aucun pack d’éléments adapté dans la bibliothèque de l’espace (rubrique « Packs d’éléments »).</p>;
+  if (packs.data && list.length === 0) return <p className="muted small">Aucun pack d’éléments adapté dans la bibliothèque de l’espace (bouton « Packs d’éléments » de la page « Méthodes »).</p>;
   return (
     <div className="studio-label">
       <label htmlFor={id}>Pack d’éléments</label>

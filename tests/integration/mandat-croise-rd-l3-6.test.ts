@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { BoardState } from '../../src/core/contracts/api/boards';
-import { effectivePlacement } from '../../src/core/domain/board-status';
+import { effectivePlacement, followsStatusOf } from '../../src/core/domain/board-status';
 import { CHAIN_LINK_KIND } from '../../src/core/raid/treatments';
 import { actionFollowDraft, followTypes, reserveFollowDraft } from '../../src/core/quality/reserve-follow';
 import { methodeSuivi } from '../fixtures/mandat-ch-rd/methode';
@@ -50,7 +50,7 @@ function shownColumn(board: BoardState, item: { id: string; state: string | null
   // Aucune colonne archivée dans cet essai : toutes les colonnes du tableau sont visibles.
   const ids = new Set(board.columns.map((c) => c.id));
   return effectivePlacement({
-    follows: board.statusChoice?.followsStatus === true,
+    follows: followsStatusOf(board.statusChoice),
     statusColumns: board.statusColumns ?? [],
     visibleIds: ids,
     knownIds: ids,
@@ -60,11 +60,11 @@ function shownColumn(board: BoardState, item: { id: string; state: string | null
 }
 
 describe('action née d’une réserve et choix « le statut suit la colonne » (CH-RD × l3-6)', () => {
-  it('sans réponse ou « Non » : aucun rangement, colonne des cartes nouvelles', async () => {
+  it('sans réponse (D-321 : le statut suit la colonne) : colonne de son statut ; « Non » : aucun rangement, colonne des cartes nouvelles', async () => {
     const { app, projectId, action } = await setup();
     let board = (await call(app, 'board.get', { projectId, viewKey: VIEW })) as BoardState;
     expect(board.statusChoice).toBeNull();
-    expect(shownColumn(board, action)).toBeUndefined();
+    expect(shownColumn(board, action)).toBe(board.statusColumns!.find((c) => c.stateKey === action.state)!.columnId);
     await call(app, 'board.setStatusChoice', { projectId, followsStatus: false });
     board = (await call(app, 'board.get', { projectId, viewKey: VIEW })) as BoardState;
     expect(board.placements.filter((p) => p.itemId === action.id)).toEqual([]);

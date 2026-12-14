@@ -1,18 +1,19 @@
 /**
  * Encart « Risques principaux » du tableau de bord (UC-15, UC-17) : risques ouverts les plus critiques, avec leur
- * niveau écrit, issus du même calcul que le registre (`risks.register`, sélection « ouverts »).
+ * niveau écrit, issus du même calcul que le registre (`risks.register`, sélection « ouverts »). Audit US-020 : le bouton mène à la
+ * section « Risques » de l'onglet « RAID », seul lieu des risques (l'onglet « Risques » est fusionné dedans).
  */
 import type { ChangeNotice } from '../../../core/contracts/entities';
 import { useQuery } from '../../api/hooks';
 import { callIfAllowed } from '../../components/permissions';
 import { Button, DashboardCard, ErrorBanner, Spinner } from '../../components/ui';
 import type { ProjectContext } from '../types';
-import { LevelTag } from './RisksTab';
+import { LevelTag } from './RaidRiskMatrix';
 import { plural } from '../../components/text';
 
 const MAX = 5;
 
-export function RisksCockpitCard({ ctx }: { ctx: ProjectContext }) {
+export function RaidRisksCard({ ctx }: { ctx: ProjectContext }) {
   const concerns = (n: ChangeNotice[]) => n.some((x) => x.projectId === ctx.project.id);
   // `callIfAllowed` : un compte sans droit sur les risques n'appelle pas `risks.register`, donc aucun refus inscrit (D9, D-267).
   const reg = useQuery(() => callIfAllowed('risks.register', { projectId: ctx.project.id, scope: 'open' }, ctx.project.id), [ctx.project.id], concerns);
@@ -67,7 +68,7 @@ export function RisksCockpitCard({ ctx }: { ctx: ProjectContext }) {
           </p>
         </>
       )}
-      <Button size="sm" variant="ghost" onClick={() => ctx.showTab('risks')}>
+      <Button size="sm" variant="ghost" onClick={() => ctx.showTab('raid')}>
         Voir la matrice et le registre
       </Button>
     </DashboardCard>
