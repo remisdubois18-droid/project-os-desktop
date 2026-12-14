@@ -339,7 +339,7 @@ describe('anon-v2, étape 2 — noms écrits seulement dans les rôles du projet
     expect(holderIn(anon.summaries, 'Suppléant')).toMatch(PSEUDO);
   });
 
-  it('relance 1 : un titulaire écrit comme un mot courant (« DSI ») est remplacé partout où ce mot est écrit ; un mot gardé (« Le ») reste en clair', async () => {
+  it('relance 1 : un titulaire écrit comme un mot courant (« DSI ») est remplacé partout où ce mot est écrit ; « Le », devenu une fiche (D-328), est remplacé lui aussi', async () => {
     const id = await roles();
     await app.call('phases.assignRole', { projectId: id, roleKey: 'resp_budget', person: 'DSI' });
     await app.call('phases.assignRole', { projectId: id, roleKey: 'suppleant', person: 'Le' });
@@ -349,8 +349,8 @@ describe('anon-v2, étape 2 — noms écrits seulement dans les rôles du projet
     expect(anon.raw).toMatch(/"Validation Personne \d+"/);
     expect(anon.raw).not.toMatch(/\bDSI\b/);
     expect(anon.summaries.some((x) => /^Rôle « Responsable du budget » attribué à Personne \d+ \(au lieu de Personne \d+\)$/.test(x))).toBe(true);
-    // Mot gardé (`columnOnlyWord`) : jamais relevé, il reste écrit tel quel.
-    expect(anon.summaries.some((x) => x.startsWith('Rôle « Suppléant » attribué à Le (au lieu de Personne '))).toBe(true);
+    // D-328 : le titulaire d'un rôle est une fiche de la liste des personnes ; une fiche est toujours remplacée, même nommée d'un mot gardé (« Le »).
+    expect(anon.summaries.some((x) => /^Rôle « Suppléant » attribué à Personne \d+ \(au lieu de Personne \d+\)$/.test(x))).toBe(true);
   });
 
   it('forme inattendue des rôles (JSON illisible, valeurs qui ne sont pas des textes) : l’export anonymisé ne tombe pas', async () => {

@@ -61,7 +61,7 @@ test('« Mise à jour de l’espace » : le focus entre dans la fenêtre, puis r
   await app.close();
   // Espace « d’une version antérieure » : même décor que opening-progress.spec.ts (migration livrée retirée, nombreux petits fichiers).
   const db = new DatabaseSync(join(dir, 'workspace.sqlite'));
-  db.exec(`DROP TABLE portfolio_capacities; DELETE FROM _migrations WHERE id = 'portfolio.0001_capacities';`);
+  db.exec(`DROP TABLE resources_capacities; DELETE FROM _migrations WHERE id = 'resources.0002_capacities';`);
   db.close();
   const pieces = join(dir, 'files', 'pieces');
   mkdirSync(pieces, { recursive: true });
