@@ -6,13 +6,12 @@
  * « Charge », `features/finance/index.tsx`) ; l'aide pure est `src/core/leveling/**`.
  */
 import type { FeatureModule } from '../types';
+// Écran chargé à la demande (US-018, D-327) : déclaré à la place de son import, pour garder l'ordre des feuilles de style.
+const LevelingTab = lazyScreen(() => import('./LevelingTab'), 'LevelingTab');
 import { MilestoneTypeInsert } from './MilestoneTypeInsert';
 import { ThreePointInsert } from './ThreePointInsert';
 import './complements.css';
 import { lazyScreen } from '../../components/lazy-screen';
-
-// Écrans chargés à la demande (US-018, D-327).
-const LevelingTab = lazyScreen(() => import('./LevelingTab'), 'LevelingTab');
 
 /** Même règle que l'onglet « Charge » (`features/finance/index.tsx`, lue sans la modifier) : la méthode a un bloc `modules.finance.workload`. */
 const hasWorkloadBlock = (modules: Record<string, unknown> | undefined): boolean => {

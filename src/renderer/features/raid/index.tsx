@@ -10,11 +10,10 @@ import type { MethodDefinition } from '../../../core/contracts/method';
 import type { FeatureModule } from '../types';
 import { RaidRisksCard } from './RaidRisksCard';
 import { RaidStudioInsert } from './RaidStudio';
+// Écran chargé à la demande (US-018, D-327) : déclaré à la place de son import, pour garder l'ordre des feuilles de style.
+const RaidTab = lazyScreen(() => import('./RaidTab'), 'RaidTab');
 import './raid.css';
 import { lazyScreen } from '../../components/lazy-screen';
-
-// Écrans chargés à la demande (US-018, D-327).
-const RaidTab = lazyScreen(() => import('./RaidTab'), 'RaidTab');
 
 export function raidAvailable(def: MethodDefinition): boolean {
   return def.modules?.raid !== undefined || (['risk', 'action', 'decision'] as const).some((t) => typesWithTrait(def, t).length > 0);

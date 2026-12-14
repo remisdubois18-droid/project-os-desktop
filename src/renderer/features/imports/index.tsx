@@ -5,12 +5,11 @@
  * documents existants (si la méthode a un type de trait `document`).
  */
 import type { FeatureModule } from '../types';
-import './imports.css';
-import { lazyScreen } from '../../components/lazy-screen';
-
-// Écrans chargés à la demande (US-018, D-327).
+// Écran chargé à la demande (US-018, D-327) : déclaré à la place de son import, pour garder l'ordre des feuilles de style.
 const ImportsPage = lazyScreen(() => import('./ImportsPage'), 'ImportsPage');
 const ImportsTab = lazyScreen(() => import('./ImportsTab'), 'ImportsTab');
+import './imports.css';
+import { lazyScreen } from '../../components/lazy-screen';
 
 export const importsFeature: FeatureModule = {
   id: 'imports',
