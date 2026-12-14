@@ -12,7 +12,7 @@
  * renommé ; une coupure en cours de route ne laisse jamais un modèle à moitié en place.
  */
 import { createHash } from 'node:crypto';
-import { createReadStream, createWriteStream, existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { createReadStream, createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
@@ -55,7 +55,14 @@ export function modelFileProblems(dir: string): string[] {
  */
 export function stationModelReady(settingsDir: string): boolean {
   const dir = stationModelDir(settingsDir);
-  return existsSync(join(dir, MODEL_STAMP)) && modelFileProblems(dir).length === 0;
+  if (!existsSync(join(dir, MODEL_STAMP)) || modelFileProblems(dir).length > 0) return false;
+  // Témoin d'une autre version du modèle (empreintes différentes du manifeste actuel) : à réinstaller.
+  try {
+    const stamp = JSON.parse(readFileSync(join(dir, MODEL_STAMP), 'utf8')) as { files?: { name?: string; sha256?: string }[] };
+    return LOCAL_STT_MODEL_MANIFEST.every((f) => stamp.files?.some((x) => x.name === f.name && x.sha256 === f.sha256));
+  } catch {
+    return false;
+  }
 }
 
 async function sha256Of(path: string): Promise<string> {
@@ -114,18 +121,41 @@ function stagingDir(settingsDir: string): string {
 }
 
 /** Met le dossier contrôlé à la place de l'ancien modèle (s'il existait) et écrit le témoin. */
-function install(settingsDir: string, staged: string, source: string): void {
-  writeFileSync(join(staged, MODEL_STAMP), `${JSON.stringify({ source, at: new Date().toISOString(), files: LOCAL_STT_MODEL_MANIFEST.map((f) => ({ name: f.name, bytes: f.bytes, sha256: f.sha256 })) }, null, 2)}\n`);
+async function install(settingsDir: string, staged: string, source: string, manifest: readonly LocalSttModelFile[], signal: AbortSignal): Promise<void> {
+  if (signal.aborted) throw new LocalModelError('cancelled', 'Installation annulée : rien n’a été gardé.');
+  writeFileSync(join(staged, MODEL_STAMP), `${JSON.stringify({ source, at: new Date().toISOString(), files: manifest.map((f) => ({ name: f.name, bytes: f.bytes, sha256: f.sha256 })) }, null, 2)}\n`);
   const target = stationModelDir(settingsDir);
-  if (existsSync(target)) rmSync(target, { recursive: true, force: true });
-  renameSync(staged, target);
+  // L'ancien modèle est mis de côté (jamais effacé avant que le nouveau soit en place), puis rétabli si le renommage échoue.
+  const aside = existsSync(target) ? `${target}.ancien-${process.pid}-${Date.now()}` : null;
+  if (aside) await renameRetry(target, aside);
+  try {
+    await renameRetry(staged, target);
+  } catch (e) {
+    if (aside) await renameRetry(aside, target).catch(() => undefined);
+    throw new LocalModelError('io', `Mise en place du modèle impossible : ${e instanceof Error ? e.message : String(e)}. Réessayez.`);
+  }
+  if (aside) rmSync(aside, { recursive: true, force: true });
+}
+
+/** Renommage avec quelques nouveaux essais (Windows : dossier tenu un instant par l'antivirus ou l'indexation). */
+async function renameRetry(from: string, to: string): Promise<void> {
+  for (let i = 0; ; i++) {
+    try {
+      renameSync(from, to);
+      return;
+    } catch (e) {
+      const code = (e as NodeJS.ErrnoException).code;
+      if (i >= 5 || !['EPERM', 'EBUSY', 'EACCES'].includes(code ?? '')) throw e;
+      await new Promise((r) => setTimeout(r, 200 * (i + 1)));
+    }
+  }
 }
 
 /** Efface les dossiers temporaires laissés par une installation coupée (arrêt brutal de l'application). */
 function sweepStaging(settingsDir: string): void {
   const parent = join(settingsDir, 'transcription');
   if (!existsSync(parent)) return;
-  for (const n of readdirSync(parent)) if (n.startsWith('.whisper-small-')) rmSync(join(parent, n), { recursive: true, force: true });
+  for (const n of readdirSync(parent)) if (n.startsWith('.whisper-small-') || n.startsWith('whisper-small.ancien-')) rmSync(join(parent, n), { recursive: true, force: true });
 }
 
 export interface DownloadOptions {
@@ -186,7 +216,7 @@ export function downloadModel(settingsDir: string, opts: DownloadOptions = {}): 
         if (got !== f.bytes || h.digest('hex') !== f.sha256) throw new LocalModelError('integrity', `${f.name} : contenu différent du modèle attendu (taille ou empreinte), refusé.`);
         done += f.bytes;
       }
-      install(settingsDir, staged, 'téléchargement');
+      await install(settingsDir, staged, 'téléchargement', manifest, signal);
       return { bytes: done };
     } finally {
       if (existsSync(staged)) rmSync(staged, { recursive: true, force: true });
@@ -245,7 +275,7 @@ export function importModel(settingsDir: string, chosen: string, onProgress: Mod
         }
         if (statSync(to).size !== f.bytes || (await sha256Of(to)) !== f.sha256) throw new LocalModelError('integrity', `${f.name} : contenu différent du modèle attendu (empreinte), refusé. Le dossier contient peut-être une autre version du modèle.`);
       }
-      install(settingsDir, staged, 'copie depuis un dossier');
+      await install(settingsDir, staged, 'copie depuis un dossier', manifest, signal);
       return { bytes: total };
     } finally {
       if (existsSync(staged)) rmSync(staged, { recursive: true, force: true });

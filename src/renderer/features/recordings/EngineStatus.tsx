@@ -59,6 +59,35 @@ export function ModelInstallActions() {
     },
     [],
   );
+  // Installation déjà en cours (écran rouvert pendant le téléchargement) : l'avancement reprend, sans second lancement.
+  useEffect(() => {
+    call('providers.localModelProgress').then(
+      (p) => {
+        if (mounted.current && p) {
+          setProgress(p);
+          setRunning(true);
+          watchUntilDone();
+        }
+      },
+      () => undefined,
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  /** Suit une installation lancée ailleurs jusqu'à sa fin, puis relit l'état du moteur. */
+  const watchUntilDone = () => {
+    const t = setInterval(() => {
+      call('providers.localModelProgress').then(
+        (p) => {
+          if (!mounted.current) return clearInterval(t);
+          if (p) return setProgress(p);
+          clearInterval(t);
+          if (mounted.current) setRunning(false);
+          window.dispatchEvent(new Event(MODEL_INSTALLED));
+        },
+        () => clearInterval(t),
+      );
+    }, 1000);
+  };
   useEffect(() => {
     if (!running) return;
     const t = setInterval(() => {

@@ -74,6 +74,13 @@ describe('D-334 — téléchargement au premier usage', () => {
     expect(modelInstallProgress()).toBeNull();
   });
 
+  it('réinstallation : le nouveau modèle remplace l’ancien, aucun dossier mis de côté ne reste', async () => {
+    await downloadModel(settings(), { fetchImpl: fakeFetch(), manifest });
+    await importModel(settings(), stationModelDir(settings()), null, manifest);
+    expect(existsSync(join(stationModelDir(settings()), 'a.onnx'))).toBe(true);
+    expect(readdirSync(join(settings(), 'transcription'))).toEqual(['whisper-small']);
+  });
+
   it('contenu différent (empreinte) : refusé, rien gardé, ancien modèle intact', async () => {
     await downloadModel(settings(), { fetchImpl: fakeFetch(), manifest });
     const bad = Buffer.from(contents['b.txt']!);
@@ -170,7 +177,10 @@ describe('D-334 — état du moteur : model_missing, puis prêt avec le modèle 
     }
     expect(stationModelReady(settings())).toBe(false); // sans témoin : non vérifié
     expect((await app.call('providers.localEngine')).state).toBe('model_missing');
-    writeFileSync(join(dir, MODEL_STAMP), '{}');
+    // Témoin d'une autre version du modèle (empreintes différentes) : refusé ; témoin du manifeste actuel : accepté.
+    writeFileSync(join(dir, MODEL_STAMP), JSON.stringify({ files: LOCAL_STT_MODEL_MANIFEST.map((f) => ({ name: f.name, sha256: '0'.repeat(64) })) }));
+    expect(stationModelReady(settings())).toBe(false);
+    writeFileSync(join(dir, MODEL_STAMP), JSON.stringify({ files: LOCAL_STT_MODEL_MANIFEST.map((f) => ({ name: f.name, sha256: f.sha256 })) }));
     expect(stationModelReady(settings())).toBe(true);
     expect((await app.call('providers.localEngine')).state).toBe('to_prepare');
     const c = await app.call('providers.create', { providerId: 'transcription-local' });
