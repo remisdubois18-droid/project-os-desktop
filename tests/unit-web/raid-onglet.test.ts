@@ -123,8 +123,8 @@ describe('onglet RAID', () => {
     state.allowed = null;
     expect(await loadRiskLevels('p1')).toEqual({ status: 'denied' });
     expect(state.calls).toEqual(['risks.register']);
-    state.allowed = { configured: false, explanations: ['Non configuré.'], rows: [] };
-    expect(await loadRiskLevels('p1')).toEqual({ status: 'unconfigured', explanation: 'Non configuré.' });
+    state.allowed = { configured: false, explanations: ['Non configuré.'], issues: [{ path: 'modules.risks', message: 'Bloc absent.' }], rows: [] };
+    expect(await loadRiskLevels('p1')).toEqual({ status: 'unconfigured', explanation: 'Non configuré.', issues: ['Bloc absent.'] });
   });
 
   it('« Nouvel élément » : seulement si le droit de créer est « oui » (jamais pour un Observateur)', () => {

@@ -20,7 +20,7 @@ import { callIfAllowed, decisionFor, permissionFor } from '../../components/perm
  */
 export type RiskLevels =
   | { status: 'denied' }
-  | { status: 'unconfigured'; explanation: string }
+  | { status: 'unconfigured'; explanation: string; issues: string[] }
   | {
       status: 'ready';
       register: RiskRegister;
@@ -33,13 +33,19 @@ export type RiskLevels =
 export async function loadRiskLevels(projectId: string, typeKey?: string): Promise<RiskLevels> {
   const reg = await callIfAllowed('risks.register', { projectId, scope: 'all', ...(typeKey ? { typeKey } : {}) }, projectId);
   if (reg === null) return { status: 'denied' };
-  if (!reg.configured) return { status: 'unconfigured', explanation: reg.explanations[0] ?? '' };
+  if (!reg.configured) return { status: 'unconfigured', explanation: reg.explanations[0] ?? '', issues: reg.issues.map((i) => i.message) };
+  // La liste de la section montre tous les types de risque : chaque ligne garde la cotation de son propre type (un registre par type) ;
+  // la matrice, elle, ne montre que le type choisi (`register`).
+  const others = await Promise.all(
+    reg.types.filter((t) => t.typeKey !== reg.typeKey).map((t) => callIfAllowed('risks.register', { projectId, scope: 'all', typeKey: t.typeKey }, projectId)),
+  );
+  const allRows = [...reg.rows, ...others.flatMap((o) => (o?.configured ? o.rows : []))];
   return {
     status: 'ready',
     register: reg,
-    rows: new Map(reg.rows.map((r) => [r.id, r])),
-    levels: new Map(reg.rows.map((r) => [r.id, r.level])),
-    scores: new Map(reg.rows.map((r) => [r.id, r.score])),
+    rows: new Map(allRows.map((r) => [r.id, r])),
+    levels: new Map(allRows.map((r) => [r.id, r.level])),
+    scores: new Map(allRows.map((r) => [r.id, r.score])),
     scoreLabel: reg.scoreLabel,
   };
 }
