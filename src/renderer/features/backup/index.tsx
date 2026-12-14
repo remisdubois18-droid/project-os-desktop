@@ -9,6 +9,8 @@
 import { callFor } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import type { FeatureModule } from '../types';
+// Écran chargé à la demande (US-018, D-327) : déclaré à la place de son import, pour garder l'ordre des feuilles de style.
+const BackupPage = lazyScreen(() => import('./BackupPage'), 'BackupPage');
 import { useScheduleAccess } from './common';
 import { ScheduledProgressBanner } from './ScheduledBanner';
 import './backup.css';
@@ -16,9 +18,6 @@ import './backup.css';
 import { ProjectDossierShortcut } from './ProjectDossierExport';
 import { WelcomeDossierOpen } from './ProjectDossierOpen';
 import { lazyScreen } from '../../components/lazy-screen';
-
-// Écrans chargés à la demande (US-018, D-327).
-const BackupPage = lazyScreen(() => import('./BackupPage'), 'BackupPage');
 
 export { RestoreBackupDialog } from './RestoreBackupDialog';
 

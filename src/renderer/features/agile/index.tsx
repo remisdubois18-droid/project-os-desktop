@@ -8,8 +8,7 @@ import { resolveAgileConfig } from '../../../core/agile/config';
 import type { FeatureModule } from '../types';
 import { AgileStudioInsert } from './AgileStudioInsert';
 import { lazyScreen } from '../../components/lazy-screen';
-
-// Écrans chargés à la demande (US-018, D-327).
+// Écran chargé à la demande (US-018, D-327) : déclaré à la place de son import, pour garder l'ordre des feuilles de style.
 const SprintsTab = lazyScreen(() => import('./SprintsTab'), 'SprintsTab');
 
 export const agileFeature: FeatureModule = {

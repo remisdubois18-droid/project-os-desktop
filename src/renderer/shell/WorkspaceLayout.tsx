@@ -17,7 +17,15 @@ import { PeopleContext, peopleFrom } from '../components/people-context';
 import { PeopleListProvider } from '../features/people/PeopleListProvider'; // RES-PERS
 import { FEATURES, workspaceSections } from '../features/registry';
 import { PanelBoundary } from '../features/projects/module-panel-list';
+// Écrans chargés à la demande (US-018, D-327) : déclarés à la place de leur import, pour garder l'ordre des feuilles de style.
+const ProjectPage = lazyScreen(() => import('../features/projects/ProjectPage'), 'ProjectPage');
+const ProjectsPage = lazyScreen(() => import('../features/projects/ProjectsPage'), 'ProjectsPage');
+const AllMeetingsPage = lazyScreen(() => import('../features/meetings/AllMeetingsPage'), 'AllMeetingsPage');
 import { loadRemindersShared, localToday } from '../features/reminders/data';
+const MyWorkPage = lazyScreen(() => import('../features/my-work/MyWorkPage'), 'MyWorkPage');
+// Écran d'arrivée par défaut (`DEFAULT_LANDING`, « Mon travail ») : lu avec le cadre, sans attendre son premier affichage.
+preloadScreen(MyWorkPage);
+const HelpPage = lazyScreen(() => import('../features/help/HelpPage'), 'HelpPage');
 import { resolveMenu } from '../../core/ui/resolve';
 import { SHELL_KEYS } from '../../core/ui/templates';
 import { AllSectionsPage } from './menu/AllSectionsPage';
@@ -36,15 +44,6 @@ import { RelayEndNotices } from '../features/sharing/RelayEndNotices';
 import { SearchButton, SearchDialog } from '../features/search/SearchDialog';
 import { otherDialogOpen, shortcutOpensSearch } from '../features/search/use-search';
 import { lazyScreen, preloadLazyScreens, preloadScreen } from '../components/lazy-screen';
-
-// Écrans chargés à la demande (US-018, D-327).
-const ProjectPage = lazyScreen(() => import('../features/projects/ProjectPage'), 'ProjectPage');
-const ProjectsPage = lazyScreen(() => import('../features/projects/ProjectsPage'), 'ProjectsPage');
-const AllMeetingsPage = lazyScreen(() => import('../features/meetings/AllMeetingsPage'), 'AllMeetingsPage');
-const MyWorkPage = lazyScreen(() => import('../features/my-work/MyWorkPage'), 'MyWorkPage');
-const HelpPage = lazyScreen(() => import('../features/help/HelpPage'), 'HelpPage');
-// Écran d'arrivée par défaut (`DEFAULT_LANDING`, « Mon travail ») : lu avec le cadre, sans attendre son premier affichage.
-preloadScreen(MyWorkPage);
 
 export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
   // Fermeture de la fenêtre (V2-6, D-9 d'AUD-8) : une saisie non enregistrée gardée par `dirtyGuards()` pose la question

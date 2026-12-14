@@ -7,15 +7,14 @@
 import { call } from '../../api/client';
 import type { FeatureModule } from '../types';
 import { decodeAudioToWav } from './decodeAudio';
+// Écran chargé à la demande (US-018, D-327) : déclaré à la place de son import, pour garder l'ordre des feuilles de style.
+const MeetingPreparationChecks = lazyScreen(() => import('./MeetingPreparationChecks'), 'MeetingPreparationChecks');
+const RecordingsPage = lazyScreen(() => import('./RecordingsPage'), 'RecordingsPage');
+const TranscriptionPanel = lazyScreen(() => import('./TranscriptionPanel'), 'TranscriptionPanel');
 import { failureOf, transcribeOnPoste, type CallFn } from './transcription-model';
 import './recordings.css';
 import './transcription.css';
 import { lazyScreen } from '../../components/lazy-screen';
-
-// Écrans chargés à la demande (US-018, D-327).
-const RecordingsPage = lazyScreen(() => import('./RecordingsPage'), 'RecordingsPage');
-const MeetingPreparationChecks = lazyScreen(() => import('./MeetingPreparationChecks'), 'MeetingPreparationChecks');
-const TranscriptionPanel = lazyScreen(() => import('./TranscriptionPanel'), 'TranscriptionPanel');
 
 export const recordingsFeature: FeatureModule = {
   id: 'recordings',

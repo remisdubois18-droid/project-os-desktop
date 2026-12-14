@@ -7,8 +7,7 @@
 import type { FeatureModule } from '../types';
 import { FormInsert, WorkflowInsert } from './ElementPackInserts';
 import { lazyScreen } from '../../components/lazy-screen';
-
-// Écrans chargés à la demande (US-018, D-327).
+// Écran chargé à la demande (US-018, D-327) : déclaré à la place de son import, pour garder l'ordre des feuilles de style.
 const StudioPage = lazyScreen(() => import('./StudioPage'), 'StudioPage');
 
 export const studioFeature: FeatureModule = {

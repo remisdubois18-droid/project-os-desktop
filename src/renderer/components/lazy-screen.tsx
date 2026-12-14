@@ -7,8 +7,42 @@
  * `lazyScreen(() => import('./BudgetTab'), 'BudgetTab')` rend un composant de même signature que `BudgetTab`. Tant que son
  * morceau n'est pas lu, il affiche « Chargement… » à sa place ; une fois lu, il s'affiche directement (aucun clignotement).
  */
-import { lazy, Suspense, useState, type ComponentType } from 'react';
-import { Spinner } from './ui';
+import { Component, lazy, Suspense, useState, type ComponentType, type ReactNode } from 'react';
+import { Button, Spinner } from './ui';
+
+/** Morceau d'un écran illisible (fichiers de l'application remplacés pendant qu'elle tourne, disque indisponible…). */
+class ScreenLoadError extends Error {}
+
+/**
+ * Lecture manquée : « Cet écran n'a pas pu être chargé. » et « Réessayer », à la place de l'écran seul (le reste de la fenêtre
+ * reste utilisable). Toute autre erreur suit son chemin habituel, vers la barrière d'erreur la plus proche.
+ */
+class LoadBoundary extends Component<{ render: () => ReactNode }, { error: unknown; attempt: number }> {
+  override state = { error: null as unknown, attempt: 0 };
+  static getDerivedStateFromError(error: unknown) {
+    return { error };
+  }
+  override render() {
+    const { error, attempt } = this.state;
+    if (error && !(error instanceof ScreenLoadError)) throw error;
+    if (error) {
+      return (
+        <div className="banner banner-error" role="alert" data-lazy-screen="echec">
+          <span>Cet écran n’a pas pu être chargé.</span>{' '}
+          <Button size="sm" onClick={() => this.setState({ error: null, attempt: attempt + 1 })}>
+            Réessayer
+          </Button>
+        </div>
+      );
+    }
+    // `render` relit l'écran différé courant : après un échec, c'en est un neuf (React garde l'échec d'un `lazy`).
+    return (
+      <Suspense key={attempt} fallback={<Spinner />}>
+        {this.props.render()}
+      </Suspense>
+    );
+  }
+}
 
 type AnyComponent = ComponentType<Record<string, unknown>>;
 
@@ -22,21 +56,23 @@ export function lazyScreen<M, K extends keyof M>(load: () => Promise<M>, name: K
     pending ??= load().then(
       (m) => {
         const component = m[name] as unknown as AnyComponent | undefined;
-        if (!component) throw new Error(`Écran « ${String(name)} » introuvable dans son morceau.`);
+        if (!component) throw new ScreenLoadError(`Écran « ${String(name)} » introuvable dans son morceau.`);
         loaded = component;
         return component;
       },
       (error: unknown) => {
-        // Lecture manquée : un affichage suivant réessaie.
+        // Lecture manquée : un affichage suivant réessaie (React garde l'échec d'un `lazy` : il est remplacé).
         pending = null;
-        throw error;
+        Deferred = deferred();
+        throw new ScreenLoadError(`Écran « ${String(name)} » : lecture impossible.`, { cause: error });
       },
     );
     return pending;
   };
   loaders.push(ensure);
   continuePreload();
-  const Deferred = lazy(() => ensure().then((component) => ({ default: component })));
+  const deferred = () => lazy(() => ensure().then((component) => ({ default: component })));
+  let Deferred = deferred();
 
   function Screen(props: Record<string, unknown>) {
     // Choix figé au montage : passer de l'attente à l'affichage direct démonterait l'écran (son état serait perdu).
@@ -45,11 +81,7 @@ export function lazyScreen<M, K extends keyof M>(load: () => Promise<M>, name: K
       const Ready = ready;
       return <Ready {...props} />;
     }
-    return (
-      <Suspense fallback={<Spinner />}>
-        <Deferred {...props} />
-      </Suspense>
-    );
+    return <LoadBoundary render={() => <Deferred {...props} />} />;
   }
   Screen.displayName = `Différé(${String(name)})`;
   ensures.set(Screen, ensure);
