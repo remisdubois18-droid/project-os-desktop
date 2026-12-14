@@ -108,8 +108,8 @@ describe('grande réponse emballée en texte (traversée du processus principal 
     expect(packResponse(fail)).toBe(fail);
   });
 
-  it('la moindre valeur que JSON altérerait laisse la réponse telle quelle (octets, date, nombre non fini, case vide, objet de classe)', () => {
-    for (const extra of [{ bytes: new Uint8Array([1, 2]) }, { buf: Buffer.from('x') }, { when: new Date(0) }, { n: Number.NaN }, { inf: Infinity }, { list: [1, undefined, 2] }, { map: new Map() }]) {
+  it('la moindre valeur que JSON altérerait laisse la réponse telle quelle (undefined, -0, octets, date, nombre non fini, case vide, objet de classe)', () => {
+    for (const extra of [{ absent: undefined }, { zero: -0 }, { bytes: new Uint8Array([1, 2]) }, { buf: Buffer.from('x') }, { when: new Date(0) }, { n: Number.NaN }, { inf: Infinity }, { list: [1, undefined, 2] }, { map: new Map() }]) {
       const r = big(extra);
       expect(packResponse(r)).toBe(r);
     }
@@ -150,13 +150,21 @@ describe('clé du poste et chiffrement des secrets', () => {
     expect(new FileSecretStore(join(dir, 'secrets.json'), stationCipher(new Uint8Array(STATION_KEY_BYTES).fill(3))).get('ai/anthropic')).toBe('sk-ant-essai');
   });
 
-  it('clé créée une fois, scellée, relue à l’identique ; illisible : mise de côté (jamais effacée), nouvelle clé, avertissement', () => {
+  it('clé créée une fois, scellée, relue à l’identique ; ouverture refusée : aucune clé, rien remplacé ; contenu abîmé : mis de côté (jamais effacé), nouvelle clé', () => {
     const dir = tempRoot();
     const first = loadStationKey(dir, system());
     expect(first.key?.length).toBe(STATION_KEY_BYTES);
-    expect(readFileSync(join(dir, STATION_KEY_FILE)).toString().startsWith('OS:')).toBe(true);
+    const sealed = readFileSync(join(dir, STATION_KEY_FILE));
+    expect(sealed.toString().startsWith('OS:')).toBe(true);
     expect(Buffer.from(loadStationKey(dir, system()).key!).equals(Buffer.from(first.key!))).toBe(true);
-    writeFileSync(join(dir, STATION_KEY_FILE), 'abîmé');
+    // Trousseau pas encore déverrouillé, invite refusée : échec peut-être passager, la clé n'est jamais remplacée.
+    const refused = loadStationKey(dir, { ...system(), decrypt: () => { throw new Error('trousseau verrouillé'); } });
+    expect(refused.key).toBeNull();
+    expect(refused.warning).toMatch(/Rien n'a été remplacé/);
+    expect(readFileSync(join(dir, STATION_KEY_FILE)).equals(sealed)).toBe(true);
+    expect(Buffer.from(loadStationKey(dir, system()).key!).equals(Buffer.from(first.key!))).toBe(true);
+    // Ouverte mais abîmée : mise de côté, nouvelle clé.
+    writeFileSync(join(dir, STATION_KEY_FILE), 'OS:AAAA');
     const again = loadStationKey(dir, system(), () => new Date('2026-12-14T10:00:00Z'));
     expect(again.warning).toMatch(/mise de côté/);
     expect(Buffer.from(again.key!).equals(Buffer.from(first.key!))).toBe(false);
@@ -187,13 +195,14 @@ describe('partie locale servie à part, vue du processus principal', () => {
       },
       exit: () => void (exited = true),
     });
-    const client = new BackendClient(mainSide, {
-      hostHandlers: {
-        'shell.chooseFile': (p: unknown) => {
-          chosen.push(p);
-          return '/chemin/choisi.txt';
-        },
+    const hostHandlers: Record<string, (p: unknown) => unknown> = {
+      'shell.chooseFile': (p: unknown) => {
+        chosen.push(p);
+        return '/chemin/choisi.txt';
       },
+    };
+    const client = new BackendClient(mainSide, {
+      hostHandlers,
       printer: {
         htmlToPdf: async (html) => {
           printed = html;
@@ -219,7 +228,7 @@ describe('partie locale servie à part, vue du processus principal', () => {
       storageWarnings: [],
       extensionStatus: { available: false, platform: 'linux', mechanism: null, reason: 'essai' },
     };
-    return { root, client, service, init, built: () => built!, printer: () => printer!, printed: () => printed, exited: () => exited, chosen, start: () => client.start(init, ['shell.chooseFile']) };
+    return { root, hostHandlers, client, service, init, built: () => built!, printer: () => printer!, printed: () => printed, exited: () => exited, chosen, start: () => client.start(init, ['shell.chooseFile']) };
   }
 
   it('appels relayés ; espace créé : miroir à jour avant la réponse ; réglage écrit par le principal enregistré par la partie locale', async () => {
@@ -244,6 +253,20 @@ describe('partie locale servie à part, vue du processus principal', () => {
     expect(s.built().settings.get().reminderDays[s.client.currentInfo!.id]).toBe('2026-12-14');
     await s.client.shutdown();
     expect(s.built().currentSession).toBeNull();
+  });
+
+  it('réglage écrit par une méthode du principal et refusé par la partie locale : l’écran reçoit l’erreur, le miroir reprend la valeur enregistrée', async () => {
+    const s = setup();
+    s.hostHandlers['shell.chooseFile'] = () => {
+      s.client.settings.update((d) => void ((d as unknown as { desktopReminders: string }).desktopReminders = 'oui'));
+      return 'ok';
+    };
+    await s.start();
+    const before = s.client.settings.get().desktopReminders;
+    const r = await invoke(s.client, 'shell.chooseFile', { title: 'x' });
+    expect(r.ok).toBe(false);
+    await until(() => s.client.settings.get().desktopReminders === before);
+    expect(s.built().settings.get().desktopReminders).toBe(before);
   });
 
   it('méthode servie par le principal : appelée par la partie locale comme les autres, rendue par le principal', async () => {

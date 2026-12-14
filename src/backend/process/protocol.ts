@@ -3,7 +3,7 @@
  * responsable : ce fichier ; `entry.ts` (côté partie locale) et `src/main/backend-host.ts` (côté principal) s'y tiennent.
  *
  * Demandes du principal vers la partie locale : `init`, `invoke`, `prepareReopen`, `reopenLast`, `shutdown`,
- * `ext.broker`. Avis du principal : `abortBatch`, `settings.patch`, `dispose`, `node.out`, `node.exit`, `node.error`.
+ * `settings.patch`, `ext.broker`. Avis du principal : `abortBatch`, `dispose`, `node.out`, `node.exit`, `node.error`.
  *
  * Demandes de la partie locale vers le principal (capacités qui n'existent que là) : `host` (méthodes servies par le
  * principal : dialogues, presse-papiers, notifications…), `print`, `ext.run`. Avis de la partie locale : `mirror`,

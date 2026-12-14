@@ -713,6 +713,7 @@ if (!app.requestSingleInstanceLock()) {
     const b = started;
     // Arrêt inattendu de la partie locale : dit, puis l'application se ferme (rien n'est réparé à la place de la personne).
     void proc.exited.then((code) => {
+      started.closed();
       if (backend === started) backend = null;
       backendProcess = null;
       if (appQuitting) return;

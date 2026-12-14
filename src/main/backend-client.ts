@@ -19,7 +19,7 @@ import type { ExtensionHost, HostCall, HostReply, HostRunRequest, RunClock } fro
 import type { HandlerTable } from '../backend/modules/types';
 import type { NodeChild, NodeProcessHost } from '../backend/util/node-process';
 import type { BackendInit, BackendMirror, InvokeRequest, NodeForkRequest, NodeOut, SettingsPatch } from '../backend/process/protocol';
-import type { RpcPeer } from '../backend/process/rpc';
+import { RpcClosedError, type RpcPeer } from '../backend/process/rpc';
 
 export interface BackendClientDeps {
   /** Méthodes servies ici (shell, communications) : leurs noms sont remis à la partie locale. */
@@ -40,6 +40,9 @@ export class BackendClient {
   private readonly changeListeners = new Set<(n: ChangeNotice[]) => void>();
   private readonly workspaceListeners = new Set<(w: WorkspaceInfo | null) => void>();
   private readonly openingListeners = new Set<(o: WorkspaceOpening | null) => void>();
+  /** Écritures de réglages envoyées et pas encore confirmées par la partie locale. */
+  private readonly patches = new Set<Promise<unknown>>();
+  private readonly stopNodeChildren: () => void;
 
   constructor(
     private readonly peer: RpcPeer,
@@ -55,14 +58,28 @@ export class BackendClient {
     peer.on<WorkspaceOpening | null>('workspace.opening', (o) => {
       for (const l of this.openingListeners) l(o);
     });
-    peer.handle<{ method: string; params: unknown }>('host', ({ method, params }) => {
+    peer.handle<{ method: string; params: unknown }>('host', async ({ method, params }) => {
       const fn = Object.prototype.hasOwnProperty.call(deps.hostHandlers, method) ? deps.hostHandlers[method] : undefined;
       if (!fn) throw new PosError('UNSUPPORTED', `Méthode non servie par le processus principal : ${method}.`);
-      return (fn as (p: unknown) => unknown)(params);
+      const result = await (fn as (p: unknown) => unknown)(params);
+      // Réglage du poste écrit par la méthode (rappels, raccourcis) : sa réussite est attendue, son refus rendu à l'écran.
+      await this.settledSettings();
+      return result;
     });
     peer.handle<{ html: string; options: PrintOptions }>('print', ({ html, options }) => deps.printer.htmlToPdf(html, options));
     serveExtensionHost(peer, deps.extensionHost);
-    serveNodeHost(peer, deps.nodeHost);
+    this.stopNodeChildren = serveNodeHost(peer, deps.nodeHost);
+  }
+
+  /** Partie locale arrêtée : les processus Node lancés pour elle sont arrêtés aussi (aucun orphelin). */
+  closed(): void {
+    this.stopNodeChildren();
+  }
+
+  /** Attend les écritures de réglages en cours ; lève la première refusée. */
+  private async settledSettings(): Promise<void> {
+    const waiting = [...this.patches];
+    if (waiting.length > 0) await Promise.all(waiting);
   }
 
   /** Construit la partie locale (réglages, coffre, modules) ; rend quand elle est prête. */
@@ -96,7 +113,12 @@ export class BackendClient {
       if (Object.keys(patch).length === 0) return structuredClone(draft);
       const seq = ++this.patchSeq;
       this.m = { ...this.mirror(), settings: draft };
-      this.peer.emit('settings.patch', { seq, patch } satisfies SettingsPatch);
+      const sent = this.peer.request('settings.patch', { seq, patch } satisfies SettingsPatch);
+      this.patches.add(sent);
+      // Écriture sans appel de l'écran pour l'attendre (minuterie, icône) : un refus est dit sur la console.
+      sent
+        .catch((e: unknown) => console.warn(`[partie-locale] réglage du poste non enregistré : ${e instanceof Error ? e.message : String(e)}`))
+        .finally(() => this.patches.delete(sent));
       return structuredClone(draft);
     },
   };
@@ -124,8 +146,9 @@ export class BackendClient {
   async invoke(method: string, params: unknown, options?: { batch: string }): Promise<ApiResponse | PackedResponse> {
     try {
       return await this.peer.request<ApiResponse | PackedResponse>('invoke', { method, params, ...(options ? { batch: options.batch } : {}) } satisfies InvokeRequest);
-    } catch {
-      return { ok: false, error: GONE };
+    } catch (e) {
+      if (e instanceof RpcClosedError) return { ok: false, error: GONE };
+      return { ok: false, error: { code: 'INTERNAL', message: e instanceof Error ? e.message : String(e) } };
     }
   }
 
@@ -196,7 +219,7 @@ function serveExtensionHost(peer: RpcPeer, host: ExtensionHost): void {
 
 /* ------------------------------------------------------------------ processus Node séparés, lancés ici */
 
-function serveNodeHost(peer: RpcPeer, host: NodeProcessHost): void {
+function serveNodeHost(peer: RpcPeer, host: NodeProcessHost): () => void {
   const children = new Map<number, NodeChild>();
   peer.on<NodeForkRequest>('node.fork', ({ id, modulePath, args, options }) => {
     let child: NodeChild;
@@ -221,4 +244,8 @@ function serveNodeHost(peer: RpcPeer, host: NodeProcessHost): void {
     });
   });
   peer.on<{ id: number }>('node.kill', ({ id }) => children.get(id)?.kill());
+  return () => {
+    for (const child of children.values()) child.kill();
+    children.clear();
+  };
 }

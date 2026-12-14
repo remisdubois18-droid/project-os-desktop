@@ -5,7 +5,8 @@
  * en un seul texte JSON (en octets), il n'y est plus qu'un bloc recopié d'un coup ; le préchargement de l'écran le déballe.
  *
  * Seule une réponse réussie, assez grande et **exactement** représentable en JSON est emballée : la moindre valeur que
- * JSON altérerait (octets, date, nombre non fini, case vide d'une liste, objet d'une classe) la laisse telle quelle.
+ * JSON altérerait (octets, date, nombre non fini ou -0, `undefined` dans une liste ou un objet, objet d'une classe) la
+ * laisse telle quelle.
  */
 import type { ApiResponse } from './api';
 
@@ -32,9 +33,10 @@ export function packResponse(res: ApiResponse, minChars = PACK_MIN_CHARS): ApiRe
       // Valeur d'origine (avant `toJSON` : une date ou un Buffer arriveraient ici déjà convertis).
       const raw = (this as Record<string, unknown>)[key];
       const t = typeof raw;
-      if (t === 'number' && !Number.isFinite(raw as number)) unsafe = true;
+      if (t === 'number' && (!Number.isFinite(raw as number) || Object.is(raw, -0))) unsafe = true;
       else if (t === 'bigint' || t === 'function' || t === 'symbol') unsafe = true;
-      else if (raw === undefined && Array.isArray(this)) unsafe = true;
+      // `undefined` : case vide d'une liste, ou propriété qui disparaîtrait (`'cle' in objet` changerait).
+      else if (raw === undefined && key !== '') unsafe = true;
       else if (t === 'object' && raw !== null && !Array.isArray(raw)) {
         const proto = Object.getPrototypeOf(raw) as unknown;
         if (proto !== Object.prototype && proto !== null) unsafe = true;

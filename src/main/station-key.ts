@@ -4,8 +4,10 @@
  * en chiffre les secrets du poste et les clés des espaces gardées ici (`src/backend/app/station-cipher.ts`).
  *
  * Protection du système indisponible : aucune clé (`null`), rien n'est écrit ; le coffre du système le dit comme avant.
- * Fichier présent mais illisible (session du système changée, fichier abîmé) : il est mis de côté, jamais effacé, et une
- * nouvelle clé est créée ; les valeurs scellées par l'ancienne restent illisibles, ce que le coffre dit à leur lecture.
+ * Ouverture refusée par la protection du système (trousseau pas encore déverrouillé, invite refusée, autre session) :
+ * aucune clé pour cette fois et un avertissement, **rien n'est remplacé** (l'échec peut n'être que passager).
+ * Fichier ouvert mais de contenu inattendu (abîmé) : il est mis de côté, jamais effacé, et une nouvelle clé est créée ;
+ * les valeurs scellées par l'ancienne restent illisibles, ce que le coffre dit à leur lecture.
  */
 import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync, renameSync } from 'node:fs';
@@ -27,15 +29,20 @@ export function loadStationKey(dir: string, system: SecretCipher, now: () => Dat
   const file = join(dir, STATION_KEY_FILE);
   let warning: string | null = null;
   if (existsSync(file)) {
+    let opened: string;
     try {
-      const key = Buffer.from(system.decrypt(readFileSync(file)), 'base64');
-      if (key.length === STATION_KEY_BYTES) return { key, warning: null };
-      throw new Error('taille inattendue');
+      opened = system.decrypt(readFileSync(file));
     } catch (e) {
-      const aside = `${file}.illisible-${now().toISOString().replace(/[:.]/g, '-')}`;
-      renameSync(file, aside);
-      warning = `Clé du poste illisible (${e instanceof Error ? e.message : String(e)}) : mise de côté dans ${aside}, nouvelle clé créée. Les secrets enregistrés avant ne peuvent plus être lus sur ce poste.`;
+      return {
+        key: null,
+        warning: `Clé du poste non ouverte par la protection du système (${e instanceof Error ? e.message : String(e)}) : les secrets du poste et les espaces mémorisés sur ce poste ne sont pas lisibles pendant cette session. Rien n'a été remplacé ; relancez Project OS une fois la session du système déverrouillée.`,
+      };
     }
+    const key = Buffer.from(opened, 'base64');
+    if (key.length === STATION_KEY_BYTES) return { key, warning: null };
+    const aside = `${file}.illisible-${now().toISOString().replace(/[:.]/g, '-')}`;
+    renameSync(file, aside);
+    warning = `Clé du poste abîmée (taille inattendue) : mise de côté dans ${aside}, nouvelle clé créée. Les secrets enregistrés avant ne peuvent plus être lus sur ce poste.`;
   }
   const key = randomBytes(STATION_KEY_BYTES);
   writePrivateFileDurable(file, system.encrypt(key.toString('base64')));
