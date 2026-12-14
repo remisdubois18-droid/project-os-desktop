@@ -1,6 +1,6 @@
 /**
  * Personne de l'écran et clé du compte, pour « Mes cartes » (TL3, UC-16) et pour la mémoire du filtre. Même lecture que
- * `currentPerson` de « Mon travail » (`access.status`, puis `profile.get` hors équipe) : en équipe le compte choisi, sinon le nom de
+ * `currentPerson` de « Mon travail » (fiche « moi » de la liste des personnes, D-319, sinon `profile.get`) : le nom de la fiche, sinon le nom de
  * session du poste ; `null` si rien ou si la lecture échoue. le dossier des projets n'importe pas celui de « Mon travail » (frontières) :
  * la lecture est refaite ici, un essai compare les deux. Aucune écriture.
  */
@@ -16,6 +16,9 @@ export interface ScreenScope {
 
 export async function readScreenScope(): Promise<ScreenScope> {
   try {
+    // D-319 : la fiche « moi » de la liste des personnes, sinon le nom du profil (même lecture que `currentPerson`).
+    const own = (await call('people.list', undefined).catch(() => null))?.people.find((p) => p.me);
+    if (own) return { me: own.name, accountKey: 'local' };
     const name = (await call('profile.get')).name.trim();
     return { me: name ? name : null, accountKey: 'local' };
   } catch {

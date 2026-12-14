@@ -99,6 +99,8 @@ describe('ressources identifiées par texte libre', () => {
 
   it('variantes d’écriture (casse, accents, espaces) : jamais additionnées, signalées', async () => {
     await action(alpha, 'Serveurs', { responsable: 'Hélène  Martin', charge: 3, echeance: '2026-10-07' });
+    // D-319 : un nom voisin d'une fiche n'est enregistré qu'après l'inscription explicite d'une autre personne.
+    await app.call('people.add', { name: 'helene martin' });
     await action(beta, 'Bascule', { responsable: 'helene martin', charge: 4, echeance: '2026-10-08' });
     await app.call('portfolio.setCapacity', { resource: 'Hélène  Martin', unit: 'j', period: 'week', capacity: 5 });
     const w = await app.call('portfolio.workload', { period: 'week' });

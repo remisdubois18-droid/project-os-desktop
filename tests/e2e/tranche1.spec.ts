@@ -9,6 +9,7 @@ import { isoToday, kanbanSansStatut, launch, sandbox, shot } from './app';
 import { applyHostedDisplay, dragCardToColumn } from './helpers/kanban';
 import { tabUntilFocused } from './helpers/keyboard';
 import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
+import { pickPerson } from './helpers/personne';
 
 test('parcours complet de la tranche 1 avec redémarrage réel', async () => {
   const s = sandbox();
@@ -50,7 +51,7 @@ test('parcours complet de la tranche 1 avec redémarrage réel', async () => {
   await page.getByRole('button', { name: '+ Action' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Titre').fill('Recenser les besoins');
-  await dialog.getByLabel('Responsable', { exact: true }).fill('Alex');
+  await pickPerson(dialog.getByLabel('Responsable', { exact: true }), 'Alex');
   await dialog.getByLabel('Début').fill(today);
   await dialog.getByLabel('Échéance').fill(today);
   await dialog.getByLabel('Priorité').selectOption('haute');
