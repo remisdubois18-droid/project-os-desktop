@@ -41,9 +41,10 @@ function nativeRun(bytes: Buffer) {
 const linuxX64 = process.platform === 'linux' && process.arch === 'x64';
 // US-025 : sur Linux x64, natif et module non préparés (clone propre) : le fichier s'ignore avec son motif ; préparés ou
 // exigés (PROJECT_OS_REQUIRE_ONE=1, PROJECT_OS_REQUIRE_ONE_WASM=1), un absent le fait échouer.
-const composantsPrets = linuxX64
-  && exigerLecteurOne(existsSync(native), `${native} absent`)
-  && exigerComposantOne(existsSync(join(wasmDirectory, ONE_WASM_FILE)), `${ONE_WASM_FILE} absent de ${wasmDirectory}`);
+// Les deux gardes sont évaluées (pas de court-circuit) : chaque exigence posée est contrôlée.
+const nativePret = linuxX64 && exigerLecteurOne(existsSync(native), `${native} absent`);
+const modulePret = linuxX64 && exigerComposantOne(existsSync(join(wasmDirectory, ONE_WASM_FILE)), `${ONE_WASM_FILE} absent de ${wasmDirectory}`);
+const composantsPrets = nativePret && modulePret;
 const referenceNative = linuxX64 && composantsPrets;
 const MOTIF = linuxX64
   ? 'parité D-57 : binaire natif (build/one/linux-x64) et module wasm (build/one/win32-x64) non préparés sur ce poste : node scripts/one/build.mjs, natif puis --target wasm'
