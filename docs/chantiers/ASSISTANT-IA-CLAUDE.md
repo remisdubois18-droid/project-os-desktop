@@ -42,4 +42,5 @@ des références sont retirés des échanges neutralisés ; l'historique compte 
 - **Serveur simulé seulement** : aucune clé Anthropic réelle n'a été essayée. Le premier essai réel est à faire par
   le propriétaire (rubrique « Assistant IA », sa clé).
 - Les montants (classe « Montants ») restent à cocher dans « Fournisseurs » (accord de classe propre).
-- L'assistant ne crée ni ne modifie rien ; pas de propositions d'actions depuis la conversation (hors périmètre).
+- L'assistant ne crée ni ne modifie rien lui-même ; les changements qu'il propose depuis la conversation sont traités par
+  le chantier ASSISTANT-IA-ACTIONS (D-324).
