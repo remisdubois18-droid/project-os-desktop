@@ -48,7 +48,8 @@ export function claudeState(c: ProviderConfig | null): { tone: 'success' | 'warn
   if (!c) return { tone: 'neutral', text: 'Claude n’est pas encore branché.' };
   if (c.enabled && consentAssistants(c.consent).includes('project')) return { tone: 'success', text: `Assistant prêt : Claude, modèle « ${c.model} ».` };
   if (!c.hasKey) return { tone: 'warning', text: 'Clé à saisir.' };
-  if (c.lastTest && !c.lastTest.ok) return { tone: 'warning', text: 'Le dernier test de la clé a échoué.' };
+  if (!c.lastTest) return { tone: 'warning', text: 'Clé pas encore vérifiée : saisissez-la de nouveau puis « Vérifier la clé ».' };
+  if (!c.lastTest.ok) return { tone: 'warning', text: 'Le dernier test de la clé a échoué.' };
   return { tone: 'warning', text: 'Clé vérifiée : il reste à donner votre accord pour activer l’assistant.' };
 }
 
@@ -108,7 +109,8 @@ function ClaudeSetup({ config, onChanged }: { config: ProviderConfig | null; onC
     }
   };
 
-  const showKeyForm = !config || !config.hasKey || editKey;
+  // Clé absente, jamais vérifiée ou refusée au dernier essai : le champ de la clé reste ouvert.
+  const showKeyForm = !config || !config.hasKey || !config.lastTest?.ok || editKey;
   const modelChoice = (
     <>
       {config?.hasKey && models.length > 0 && (
@@ -221,7 +223,7 @@ function ClaudeSetup({ config, onChanged }: { config: ProviderConfig | null; onC
       )}
       {config && (
         <div className="providers-actions">
-          {config.hasKey && !editKey && (
+          {!showKeyForm && (
             <Button size="sm" disabled={busy} onClick={() => setEditKey(true)}>
               Changer de clé
             </Button>

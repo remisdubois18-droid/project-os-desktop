@@ -7,6 +7,8 @@ import { preferredClaudeModel } from '../../src/core/providers/claude';
 import { ANTHROPIC_MAX_TOKENS, ANTHROPIC_REFUSAL, parseChatResponse } from '../../src/core/providers/protocols';
 import { ASK_HISTORY_CHARS } from '../../src/core/providers/ask';
 import { buildContextPack, HISTORY_INSTRUCTION } from '../../src/backend/modules/providers/context-pack';
+import { maskForSend } from '../../src/backend/modules/providers/anonymize';
+import { NO_KNOWN_DATA } from '../../src/core/providers/anonymize';
 
 describe('modèle Claude proposé', () => {
   it('« Opus » de numéro le plus élevé, sinon « Sonnet », sinon le premier, sinon rien', () => {
@@ -83,5 +85,16 @@ describe('réponse Anthropic', () => {
   });
   it('limite atteinte avant tout texte : dit comme tel', () => {
     expect(() => read({ content: [{ type: 'thinking', thinking: '' }], stop_reason: 'max_tokens' })).toThrow(ANTHROPIC_MAX_TOKENS);
+  });
+});
+
+describe('masquage d’une demande avec conversation (relecture indépendante)', () => {
+  it('les balises du bloc des échanges ne sont jamais masquées, même quand leur jeton ressemble à un IBAN', () => {
+    const token = 'FR7630006000011234567890189';
+    const text = `<donnees-${token}>\nA-1 Relancer\n</donnees-${token}>\n<echanges-${token}>\nQuestion précédente : où en est-on ?\n</echanges-${token}>\nQuestion : et ensuite ?`;
+    const masked = maskForSend(text, NO_KNOWN_DATA).text;
+    expect(masked).toContain(`<echanges-${token}>`);
+    expect(masked).toContain(`</echanges-${token}>`);
+    expect(masked).toContain(`<donnees-${token}>`);
   });
 });
