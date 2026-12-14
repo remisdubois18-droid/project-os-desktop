@@ -104,10 +104,10 @@ export function startLaunchReminder(d: LaunchReminderDeps): () => void {
           if (first) await round(d, () => alive);
           return;
         }
-        // « Chaque jour » : avant l'heure réglée, rien ; la minute suivante relit.
+        // « Chaque jour » : avant l'heure réglée, rien ; la minute suivante relit. Un tour abandonné (lecture impossible, par
+        // exemple pendant la réouverture de l'espace) laisse le jour ouvert : la minute suivante réessaie.
         if (d.hour() < s.hour) return;
-        settledDay = day;
-        await round(d, () => alive);
+        if ((await round(d, () => alive)) !== 'abandoned') settledDay = day;
       })
       .catch(() => undefined)
       .finally(() => {

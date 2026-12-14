@@ -94,6 +94,11 @@ let quitRequested = false;
 let background: BackgroundMode | null = null;
 /** Lancement à l'ouverture de la session Windows : fenêtre cachée tant que la personne ne l'ouvre pas. */
 const hiddenStart = startedInBackground(process.argv);
+/**
+ * Lancement caché effectif : demandé, mode arrière-plan actif (icône posée) **et** un dernier espace à rouvrir. Sans espace à
+ * rouvrir, ou si la réouverture échoue, la fenêtre est montrée : un processus caché sans espace n'enverrait aucun rappel.
+ */
+let startHidden = false;
 
 /** Fenêtre principale montrée et au premier plan (icône, seconde instance, clic sur un rappel). */
 function showMainWindow(): void {
@@ -446,7 +451,7 @@ function createWindow(): void {
   });
   // Lancement à l'ouverture de session (EP-14) : la fenêtre reste cachée si le mode arrière-plan est actif.
   mainWindow.once('ready-to-show', () => {
-    if (!(hiddenStart && background?.hidesOnClose(false))) mainWindow?.show();
+    if (!startHidden) mainWindow?.show();
   });
   const wc = mainWindow.webContents;
   wc.setWindowOpenHandler(() => ({ action: 'deny' }));
@@ -470,6 +475,9 @@ function createWindow(): void {
     // Arrière-plan (EP-14) : la croix cache la fenêtre, rien n'est perdu, aucune question ; les rappels continuent.
     if (background?.hidesOnClose(quitRequested) && mainWindow && !mainWindow.isDestroyed()) {
       e.preventDefault();
+      // Une projection en cours ne reste pas à l'écran sans sa console (L2bis) : elle est arrêtée avec la fenêtre.
+      closePublicWindow();
+      sendPublicState();
       mainWindow.hide();
       background.hidden();
       return;
@@ -481,6 +489,15 @@ function createWindow(): void {
     wc.send(CLOSE_REQUEST_CHANNEL);
     clearCloseAskTimer();
     closeAskTimer = setTimeout(closeMainWindowNow, CLOSE_ANSWER_TIMEOUT_MS);
+  });
+  // Fin de session Windows (arrêt, redémarrage, déconnexion) : Electron n'émet ni `before-quit` ni `will-quit`. L'application
+  // reste désormais ouverte toute la journée (arrière-plan, EP-14) : l'espace est fermé ici, verrou et base libérés.
+  mainWindow.on('session-end', () => {
+    appQuitting = true;
+    extensionHost?.dispose();
+    background?.dispose();
+    backend?.dispose();
+    backend = null;
   });
   mainWindow.on('closed', () => {
     clearCloseAskTimer();
@@ -613,7 +630,8 @@ if (!app.requestSingleInstanceLock()) {
       enabled: () => b.settings.get().backgroundMode,
       loginItem: loginItemPort(),
       tray: electronTray,
-      open: () => (mainWindow && !mainWindow.isDestroyed() ? showMainWindow() : createWindow()),
+      // Pendant l'arrêt (fenêtre déjà fermée), l'icône ne recrée rien.
+      open: () => (appQuitting ? undefined : mainWindow && !mainWindow.isDestroyed() ? showMainWindow() : createWindow()),
       quit: requestQuit,
       noticeShown: () => b.settings.get().backgroundNoticeShown,
       markNoticeShown: () => void b.settings.update((draft) => void (draft.backgroundNoticeShown = true)),
@@ -730,12 +748,21 @@ if (!app.requestSingleInstanceLock()) {
     // Réouverture annoncée avant la fenêtre, lancée une fois la fenêtre affichée (EC-25, revue NOUVEAU-C-5) : son
     // premier pas synchrone (contrôle et instantané de la base) ne retarde plus l'affichage.
     const reopen = b.prepareReopen() !== null;
+    startHidden = hiddenStart && reopen && background.hidesOnClose(false);
     buildMenu();
     createWindow();
     // Lancement caché (EP-14) : la fenêtre ne sera pas montrée, la réouverture part dès qu'elle est prête.
     const reopenNow = () => setImmediate(() => void b.reopenLast());
-    if (reopen && hiddenStart && background.hidesOnClose(false)) mainWindow?.once('ready-to-show', reopenNow);
-    else if (reopen) mainWindow?.once('show', reopenNow);
+    if (startHidden) {
+      // Réouverture en échec (espace verrouillé, mot de passe demandé sur un poste neuf…) : la fenêtre est montrée, qui le dit.
+      mainWindow?.once('ready-to-show', () =>
+        setImmediate(() =>
+          void b.reopenLast().then((r) => {
+            if (r.error) showMainWindow();
+          }),
+        ),
+      );
+    } else if (reopen) mainWindow?.once('show', reopenNow);
   }).catch((e: unknown) => {
     // Échec du démarrage (protections des codes illisibles, réglages du poste inaccessibles, construction du backend…) :
     // jamais un processus sans fenêtre ni message (revue du 2026-10-14 zone 1 m-6). Le motif est dit, puis l'application

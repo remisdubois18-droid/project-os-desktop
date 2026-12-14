@@ -170,6 +170,20 @@ describe('déclencheur du rappel de bureau', () => {
     expect(h.calls).toHaveLength(1);
   });
 
+  it('« chaque jour » : un tour abandonné (lecture impossible) est repris la minute suivante, puis le jour est réglé', async () => {
+    let fail = true;
+    const h = harness({ load: async () => (fail ? Promise.reject(new Error('espace en cours d’ouverture')) : counts()) });
+    h.setFrequency('daily');
+    mod.startLaunchReminder(h.io);
+    await flush();
+    expect(h.calls).toEqual([]);
+    fail = false;
+    await h.tick();
+    expect(h.calls).toHaveLength(1);
+    await h.tick();
+    expect(h.calls).toHaveLength(1);
+  });
+
   it('système sans notification : le message est dit ; réglage coupé ou déjà fait : rien à l’écran', async () => {
     const unsupported = harness({ notify: async () => ({ shown: false, reason: 'unsupported' }) });
     mod.startLaunchReminder(unsupported.io);

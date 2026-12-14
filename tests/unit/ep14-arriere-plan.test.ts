@@ -92,11 +92,18 @@ describe('arrière-plan des rappels (EP-14)', () => {
     expect(startedInBackground(['Project OS.exe', BACKGROUND_ARG])).toBe(true);
     expect(startedInBackground(['Project OS.exe'])).toBe(false);
     const calls: unknown[] = [];
-    const fakeApp = { setLoginItemSettings: (s: unknown) => void calls.push(s) };
+    let current = false;
+    const fakeApp = { setLoginItemSettings: (s: { openAtLogin: boolean }) => void (calls.push(s), (current = s.openAtLogin)), getLoginItemSettings: () => ({ openAtLogin: current }) };
     electronLoginItem(fakeApp, 'win32').set(true);
     electronLoginItem(fakeApp, 'linux').set(true);
     expect(calls).toEqual([{ openAtLogin: true, args: ['--background'], name: LOGIN_ITEM_NAME }]);
+    // Déjà inscrite (peut-être désactivée par la personne dans le Gestionnaire des tâches) : rien n'est réécrit au lancement suivant.
+    electronLoginItem(fakeApp, 'win32').set(true);
+    expect(calls).toHaveLength(1);
+    electronLoginItem(fakeApp, 'win32').set(false);
+    expect(calls).toHaveLength(2);
     // Le désinstallateur retire cette même valeur de la clé Run.
+    expect(readFileSync('build/installer.nsh', 'utf8')).toMatch(/\$\{IfNot\} \$\{isUpdated\}\s*DeleteRegValue HKCU/);
     expect(readFileSync('build/installer.nsh', 'utf8')).toContain(`DeleteRegValue HKCU "Software\\Microsoft\\Windows\\CurrentVersion\\Run" "${LOGIN_ITEM_NAME}"`);
   });
 

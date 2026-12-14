@@ -101,10 +101,19 @@ export class BackgroundMode {
 }
 
 /** Inscription réelle (Windows seulement : ailleurs, sans effet). */
-export function electronLoginItem(app: { setLoginItemSettings(s: { openAtLogin: boolean; args?: string[]; name?: string }): void }, platform: NodeJS.Platform): LoginItemPort {
+export function electronLoginItem(
+  app: {
+    setLoginItemSettings(s: { openAtLogin: boolean; args?: string[]; name?: string }): void;
+    getLoginItemSettings(o?: { args?: string[] }): { openAtLogin: boolean };
+  },
+  platform: NodeJS.Platform,
+): LoginItemPort {
   return {
     set: (openAtLogin) => {
       if (platform !== 'win32') return;
+      // Déjà dans l'état voulu : rien n'est réécrit. Une entrée désactivée par la personne dans le Gestionnaire des tâches
+      // (« Applications de démarrage ») reste désactivée : réécrire l'approuverait de nouveau à chaque lancement.
+      if (app.getLoginItemSettings({ args: [BACKGROUND_ARG] }).openAtLogin === openAtLogin) return;
       app.setLoginItemSettings({ openAtLogin, args: [BACKGROUND_ARG], name: LOGIN_ITEM_NAME });
     },
   };
