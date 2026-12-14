@@ -388,6 +388,10 @@ const INTEGRATED: Record<string, string> = {
   'people.0004_drop_account_links': 'a6277a094d308526cc9c1b7d788f05069f74dd5db44592a0c5b4517b8a32d64b',
   // Fiches de personnes uniques (D-319) : la fiche « moi » de ce poste (colonne et index unique partiel, aucune lecture).
   'people.0005_me': 'b4da8010d0b5fb5cc3b3dddfa0bf9d9e59a592328f6d65a60f3f2241c5add4c5',
+  // Capacité unique sur la fiche de la personne (D-328) : nouvelle table, anciennes tables de capacité retirées (aucune lecture, rien de repris).
+  'resources.0002_capacities': '7b9a56f6fe150839501d7545f07236b309434c74c581627c923b19392d3bd61e',
+  'finance.0003_drop_capacities': '349edbf21203e628fc3aabe5d291f8e3808805b329007fac449f798b4c39b736',
+  'portfolio.0004_drop_capacities': '6b7f1e785d58e1dbaade26b934ee0ceba99b1c94b0d333a6b24093429796a8c1',
 };
 
 /**

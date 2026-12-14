@@ -1,0 +1,59 @@
+/**
+ * Capacité d'une personne (D-328, audit US-012) : **une seule** par personne, par unité de charge et par période, enregistrée sur sa fiche
+ * (`resources.setCapacity`) et lue telle quelle par l'onglet « Charge » de chaque projet, la charge du portefeuille et la liste des
+ * personnes. Les écrans de charge désignent une personne par le nom de sa fiche (D-319) : `save` retrouve la fiche par son nom (ou une
+ * de ses autres écritures) ; un nom qui n'a pas encore de fiche l'inscrit d'abord, comme « Ajouter une personne… » d'un champ « personne ».
+ */
+import { useState } from 'react';
+import type { WorkloadPeriodKind } from '../../core/contracts/api/finance';
+import type { PeopleState } from '../../core/contracts/api/people';
+import type { ChangeNotice } from '../../core/contracts/entities';
+import { sameName } from '../../core/domain/workcal-resolve';
+import { call, toApiError, type ApiError } from '../api/client';
+import { useToast } from './toast';
+import { notifyPeopleChanged } from './people-context';
+
+/** Une écriture qui change une capacité, une fiche ou la liste : les écrans de charge relisent. */
+export const capacityChanged = (n: readonly ChangeNotice[]): boolean => n.some((x) => x.entityKind === 'resource_capacity');
+
+export const periodWordOf = (period: WorkloadPeriodKind): string => (period === 'week' ? 'semaine' : 'mois');
+
+/** Fiche qui porte ce nom (nom exact, sinon une autre écriture confirmée) ; `null` : aucune. */
+export function personIdNamed(state: PeopleState, name: string): string | null {
+  return state.people.find((p) => sameName(p.name, name))?.id ?? state.people.find((p) => p.aliases.some((a) => sameName(a.name, name)))?.id ?? null;
+}
+
+/** Fiche de ce nom, inscrite si elle n'existe pas encore. */
+export async function personIdFor(name: string): Promise<string> {
+  const known = personIdNamed(await call('people.list', undefined), name);
+  if (known !== null) return known;
+  const state = await call('people.add', { name: name.trim() });
+  notifyPeopleChanged();
+  const added = personIdNamed(state, name);
+  if (added === null) throw new Error(`« ${name.trim()} » n’a pas pu être ajoutée à la liste des personnes.`);
+  return added;
+}
+
+/** Enregistre (ou retire avec `null`) la capacité d'une personne désignée par son nom ou par sa fiche. */
+export function useSavePersonCapacity() {
+  const toast = useToast();
+  const [error, setError] = useState<ApiError | null>(null);
+  const [busy, setBusy] = useState(false);
+  const save = async (person: { name: string; id?: string | null }, unit: string, period: WorkloadPeriodKind, capacity: number | null): Promise<boolean> => {
+    setBusy(true);
+    setError(null);
+    try {
+      const personId = person.id ?? (await personIdFor(person.name));
+      await call('resources.setCapacity', { personId, unit, period, capacity });
+      const name = person.name.trim();
+      toast.success(capacity === null ? `Capacité de ${name} retirée` : `Capacité de ${name} enregistrée : elle vaut pour tous les projets`);
+      return true;
+    } catch (e) {
+      setError(toApiError(e));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+  return { save, error, busy };
+}

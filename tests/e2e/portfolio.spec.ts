@@ -119,9 +119,9 @@ test('portefeuille : dépendance entre projets en conflit, indicateurs, remonté
 
   // Charge partagée : Claire, 3 j + 4 j sur deux projets.
   await page.getByRole('tab', { name: 'Charge partagée' }).click();
-  // Capacité appliquée nommée (R-12, EC-36) : la capacité partagée ; celles des projets ne sont pas appliquées ici.
-  await expect(page.locator('[data-portfolio="capacite-appliquee"]')).toContainText('Capacité appliquée ici : la capacité partagée');
-  await expect(page.getByRole('columnheader', { name: 'Capacité partagée, appliquée ici (j / semaine)' })).toBeVisible();
+  // D-328 : une seule capacité, celle de la personne, la même que dans l'onglet « Charge » de chaque projet.
+  await expect(page.locator('[data-portfolio="capacite-appliquee"]')).toContainText('Capacité : celle de la personne');
+  await expect(page.getByRole('columnheader', { name: 'Capacité de la personne (j / semaine)' })).toBeVisible();
   const claire = page.locator('tr[data-resource="Claire"]');
   await expect(claire.locator('th')).toContainText('Claire');
   await expect(claire.locator('td').last()).toContainText('7 j');
@@ -131,7 +131,7 @@ test('portefeuille : dépendance entre projets en conflit, indicateurs, remonté
   await page.getByText(/^Détail de Claire/).click();
   await expect(page.locator('[data-detail="Claire"]')).toContainText('Infrastructure · A-1 Installer les serveurs');
   await expect(page.locator('[data-detail="Claire"]')).toContainText('Messagerie · A-1 Basculer la messagerie');
-  await claire.getByLabel('Capacité partagée de Claire (j par semaine)').fill('0.5');
+  await claire.getByLabel('Capacité de Claire (j par semaine, pour tous les projets)').fill('0.5');
   await claire.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(page.locator('[data-portfolio="surcharges"]')).toContainText('Surcharge : Claire');
   await expect(claire.locator('th')).toContainText('Surcharge');
@@ -152,21 +152,21 @@ test('portefeuille : dépendance entre projets en conflit, indicateurs, remonté
   // Le projet amont voit la dépendance entrante ; résoudre le conflit en avançant l'échéance amont.
   await page.getByRole('button', { name: 'Projets', exact: true }).click();
   await page.getByRole('button', { name: 'Infrastructure' }).first().click();
-  // Onglet « Charge » du projet (R-12, EC-36) : capacité du projet appliquée, capacité partagée rappelée sans être
-  // appliquée ; une capacité du projet plus haute que la charge ne signale aucune surcharge ici.
+  // Onglet « Charge » du projet (D-328) : la même capacité, saisie une fois au portefeuille ; la changer ici la change partout.
   await ongletProjet(page, 'Charge', { exact: true });
-  await expect(page.locator('[data-finance="capacite-appliquee"]')).toContainText('Capacité appliquée ici : la capacité du projet');
+  await expect(page.locator('[data-finance="capacite-appliquee"]')).toContainText('Capacité : celle de la personne');
   const claireProjet = page.locator('tr[data-resource="Claire"]');
-  await expect(claireProjet.locator('[data-finance="capacite-partagee"]')).toHaveText('Capacité partagée (portefeuille) : 0,5 j — non appliquée ici');
-  await claireProjet.getByLabel('Capacité de Claire (j par semaine)').fill('5');
+  await expect(claireProjet.getByLabel('Capacité de Claire (j par semaine, pour tous les projets)')).toHaveValue('0.5');
+  await expect(page.locator('[data-finance="surcharges"]')).toContainText('Claire');
+  await claireProjet.getByLabel('Capacité de Claire (j par semaine, pour tous les projets)').fill('5');
   await claireProjet.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(page.locator('[data-finance="surcharges"]')).toContainText('Aucune surcharge');
   await shot(page, 'f04-capacite-appliquee-projet');
-  // Retour à la charge partagée : la capacité du projet est rappelée, la surcharge partagée demeure.
+  // Retour à la charge partagée : la même capacité, 5 j.
   await page.getByRole('button', { name: 'Portefeuille', exact: true }).click();
   await page.getByRole('tab', { name: 'Charge partagée' }).click();
-  await expect(claire.locator('[data-portfolio="capacites-projet"]')).toHaveText('Dans les projets (non appliquées ici) : Infrastructure 5 j / semaine');
-  await expect(page.locator('[data-portfolio="surcharges"]')).toContainText('Surcharge : Claire');
+  await expect(claire.getByLabel('Capacité de Claire (j par semaine, pour tous les projets)')).toHaveValue('5');
+  await expect(claire.locator('[data-portfolio="capacites-projet"]')).toHaveCount(0);
   await shot(page, 'f05-capacite-appliquee-portefeuille');
   await page.getByRole('button', { name: 'Projets', exact: true }).click();
   await page.getByRole('button', { name: 'Infrastructure' }).first().click();
@@ -196,7 +196,6 @@ test('portefeuille : dépendance entre projets en conflit, indicateurs, remonté
   await expect(page.locator('tr[data-project="Messagerie"] [data-portfolio-link="dependencies"]')).toContainText('⚠ 1');
   await expect(page.locator('tr[data-project="Infrastructure"]')).toContainText('Méthode simple');
   await page.getByRole('tab', { name: 'Charge partagée' }).click();
-  await expect(page.getByLabel('Capacité partagée de Claire (j par semaine)')).toHaveValue('0.5');
-  await expect(page.locator('[data-portfolio="surcharges"]')).toContainText('Surcharge : Claire');
+  await expect(page.getByLabel('Capacité de Claire (j par semaine, pour tous les projets)')).toHaveValue('5');
   await app.close();
 });

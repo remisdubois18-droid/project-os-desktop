@@ -26,6 +26,7 @@ import {
 } from '../../src/renderer/features/portfolio/scenario-writes';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { setCapacity } from '../helpers/capacite';
 
 const T0 = new Date(2026, 11, 9, 10, 0, 0);
 const TODAY = '2026-12-09';
@@ -66,8 +67,8 @@ async function seeded() {
   const baies = await action(ferry.id, 'Baies', { responsable: 'Claire', charge: 3, debut: W1, echeance: '2026-12-11' });
   const recette = await action(ferry.id, 'Recette des baies', { responsable: 'Claire', charge: 1, debut: W2, echeance: '2026-12-15' });
   await a.call('links.create', { projectId: ferry.id, fromId: recette.id, toId: baies.id, kind: 'depends_on' });
-  await a.call('portfolio.setCapacity', { resource: 'Claire', unit: 'j', period: 'week', capacity: 4 });
-  await a.call('portfolio.setCapacity', { resource: 'Paul', unit: 'j', period: 'week', capacity: 4 });
+  await setCapacity((m, p) => a.call(m as never, p as never) as Promise<unknown>, 'Claire', 4);
+  await setCapacity((m, p) => a.call(m as never, p as never) as Promise<unknown>, 'Paul', 4);
   return { a, jaures, ferry, cablage, ancien, baies, recette };
 }
 type Change = WorkloadScenarioRequest['options'][number]['changes'][number];

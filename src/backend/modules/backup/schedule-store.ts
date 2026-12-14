@@ -348,7 +348,7 @@ export class ScheduleStore {
  * Sinon (processus du point, essais), le coffre de l'application tranche par sa disponibilité. Le chemin du coffre n'est
  * jamais rendu ; un état inconnu vaut « aucun ».
  */
-export type ScheduleVault = 'usable' | 'locked' | 'risk-accepted' | 'none';
+export type ScheduleVault = 'usable' | 'locked' | 'none';
 
 export async function scheduleVaultState(
   call: (method: 'vault.status') => Promise<{ status?: string }>,
@@ -359,6 +359,5 @@ export async function scheduleVaultState(
   const status = (await call('vault.status')).status;
   if (status === 'os-keyring' || status === 'app-vault-unlocked') return 'usable';
   if (status === 'app-vault-locked') return 'locked';
-  if (status === 'risk-accepted') return 'risk-accepted';
   return 'none';
 }

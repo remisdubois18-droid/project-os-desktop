@@ -134,7 +134,8 @@ describe('BAO-5 — garde-fous lus dans les sources', () => {
     const rowsCode = messagesSource.slice(messagesSource.indexOf('export function personRows'));
     for (const sign of ['Math.round', '* p.percent', 'it.load', 'r.items']) expect(rowsCode, sign).not.toContain(sign);
     expect(cardSource).toContain("callIfAllowed('resources.person'");
-    expect(cardSource).toContain("callIfAllowed('portfolio.capacities'");
+    // D-328 : la capacité vient de la fiche (`resources.person`), plus de lecture du portefeuille.
+    expect(cardSource).not.toContain('portfolio.capacities');
     expect(cardSource).toContain("callIfAllowed('finance.workload'");
   });
   it('aucun mot d’évaluation ni de comparaison entre personnes dans les écrans', () => {
