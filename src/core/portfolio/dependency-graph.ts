@@ -9,7 +9,6 @@
  * REP-20261009-1030).
  */
 import type { DependencyEnd, DependencyOverview } from '../contracts/api/portfolio';
-import { MASKED_ITEM_LABEL, isMaskedEnd } from '../access/masking';
 import { REPLACEMENT_END_LABEL } from './dependencies';
 import { VSDX_LIMITS, type VsdxGraph, type VsdxNode } from '../formats/vsdx-writer';
 
@@ -20,9 +19,6 @@ export function dependencyGraph(overview: DependencyOverview, title: string): Vs
   for (const e of overview.edges) projects.add(e.downstream.projectId).add(e.upstream.projectId);
   const several = projects.size > 1;
   const label = (end: DependencyEnd) => {
-    // Extrémité masquée (projet que le compte ne lit pas, MC19-K-8) : le seul libellé neutre, sans référence ni projet.
-    // Reconnue aussi à sa référence « — » : un vrai objet a toujours une référence `préfixe-numéro` (MC20-COORD-1).
-    if (isMaskedEnd(end)) return MASKED_ITEM_LABEL;
     const head = `${oneLine(end.ref)} — `;
     // Extrémité de remplacement : la charge D8 seule, marquée — pas de nom de projet cible (la charge n'en porte pas).
     const tail = `${end.nature === 'replacement' ? ` (${REPLACEMENT_END_LABEL})` : several ? ` (${oneLine(end.projectName)})` : ''}${end.deleted ? ' [supprimé]' : ''}`;

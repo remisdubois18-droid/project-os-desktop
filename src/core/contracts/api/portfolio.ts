@@ -171,10 +171,9 @@ export interface PortfolioOverview {
  * - `replacement` : extrémité de remplacement, charge D8 servie par le lien (`link_ends`) quand l'objet cible est
  *   hors de la copie — référence, titre, état, catégorie, « supprimé » seulement : jamais de nom ni de statut de
  *   projet, de type ni de dates (champs neutres ci-dessous) ; non ouvrable à l'écran ;
- * - `masked` : objet d'un projet que le compte ne lit pas, remplacé par la règle neutre (MC19-K-8/MC20-K-2).
  * Champ absent : `real` (compatibilité des lectures antérieures au lot).
  */
-export type DependencyEndNature = 'real' | 'replacement' | 'masked';
+export type DependencyEndNature = 'real' | 'replacement';
 
 export interface DependencyEnd {
   itemId: Id;

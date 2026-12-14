@@ -1,9 +1,7 @@
 /** Gestionnaires de l'API du noyau : traduction directe vers les services. */
 import type { ApiParsedParams, CoreApi } from '../../../core/contracts/api';
 import type { ProjectDetail, ProjectSummary } from '../../../core/contracts/entities';
-import { PosError } from '../../../core/contracts/errors';
 import type { Handlers, ModuleContext } from '../types';
-import { attachmentCheckedHere, decidedForCaller, designatedObject, PRODUCED_BY_LINK_KIND } from './proposals';
 
 export function createCoreHandlers(ctx: ModuleContext): Handlers<keyof CoreApi & string> {
   const s = () => ctx.requireSession();
@@ -26,32 +24,6 @@ export function createCoreHandlers(ctx: ModuleContext): Handlers<keyof CoreApi &
     const detail = session.projects.detail(id);
     const back = session.handedBack(id);
     return back ? { ...detail, project: { ...detail.project, handedBack: { to: back.to, at: back.at } } } : detail;
-  };
-
-  /**
-   * Règle 2 de la tranche `uc08-E2` : retirer un lien `produced_by` vers une réunion retire aux invités de la réunion la
-   * lecture de l'objet produit ; il faut **aussi** pouvoir proposer depuis cette réunion. S'ajoute à la décision
-   * ordinaire de `links.delete` (dispatcher, cible résolue au lien, sans type : jamais accordée à une permission limitée
-   * à des types), faite d'abord et inchangée ; n'ouvre `links.delete` à personne. Lien introuvable ou d'un autre genre :
-   * rien de plus (le service répond comme avant). `to_id` dont le type porte le trait `meeting` : décision à blanc de
-   * « Créer une proposition depuis une réunion » sur elle ; `to_id` absent des éléments : même décision sur la cible non
-   * résolue ; autre élément : aucune décision de plus (critère et limite : `proposals.ts`). Décision portée par la même
-   * opération que la règle 3 (`decidedForCaller` : opération de service en cours, sinon opération « meeting » du compte
-   * de l'appel) ; toujours accordée en mode individuel. Jamais au rejeu d'une opération reçue.
-   */
-  const assertProducedByRemovable = (linkId: string): void => {
-    const session = s();
-    if (!attachmentCheckedHere(session)) return;
-    const link = session.db.get<{ kind: string; to_id: string }>('SELECT kind, to_id FROM links WHERE id = ?', linkId);
-    if (!link || link.kind !== PRODUCED_BY_LINK_KIND) return;
-    const to = designatedObject(session, link.to_id);
-    if (to.found && !to.meeting) return;
-    if (decidedForCaller(session, 'delete', 'meetings.createProposal', to.target, 'Retrait d’un lien vers une réunion')) return;
-    throw new PosError(
-      'FORBIDDEN',
-      'Retrait refusé : ce lien rattache un élément à la réunion qui l’a produit ; le retirer demande aussi « Créer une proposition depuis une réunion » sur cette réunion.',
-      { capability: 'meetings.createProposal', reason: 'produced_by_link' },
-    );
   };
 
   return {
@@ -146,16 +118,9 @@ export function createCoreHandlers(ctx: ModuleContext): Handlers<keyof CoreApi &
     'items.restore': (p) => s().items.restore(p),
 
     'links.list': (p) => s().links.list(p),
-    'links.create': (p) => s().links.create(p, { targetRead: true }),
-    // GANTT-LIENS (relance 1) : même garde que le retrait d'un lien `produced_by` vers une réunion, avant le service.
-    'links.update': (p) => {
-      assertProducedByRemovable(p.id);
-      return s().links.update(p);
-    },
-    'links.delete': (p) => {
-      assertProducedByRemovable(p.id);
-      return s().links.delete(p.id);
-    },
+    'links.create': (p) => s().links.create(p),
+    'links.update': (p) => s().links.update(p),
+    'links.delete': (p) => s().links.delete(p.id),
 
     'proposals.list': (p) => s().proposals.list(p),
     'proposals.create': (p) => s().proposals.create(p),

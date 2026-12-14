@@ -14,7 +14,6 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { computeChangeImpacts, type ChangeRow } from '../../src/core/changes/impacts';
 import type { OptionsComparison, ReportPlan } from '../../src/core/changes/report-plan';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { Item, Link } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';

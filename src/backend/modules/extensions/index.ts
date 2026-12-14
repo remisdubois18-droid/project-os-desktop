@@ -50,7 +50,7 @@ export const extensionsModule: BackendModule = {
   createHandlers: (ctx): Handlers<keyof ExtensionsApi & string> => {
     // Exécutions planifiées (mission 3) : échéances vérifiées pendant que l'application est ouverte.
     attachExtensionScheduler(ctx.app);
-    return withStation(ctx, {
+    return {
     'extensions.inspect': (p) => service(ctx).inspect(p.path),
     'extensions.install': (p) => service(ctx).install(p),
     'extensions.list': (p) => service(ctx).list(p?.includeUninstalled ?? true),
@@ -71,25 +71,9 @@ export const extensionsModule: BackendModule = {
     'extensions.isolation': () => ctx.app.currentSession ? service(ctx).isolation() : isolationWithoutSession(ctx),
     'extensions.panels': (p) => service(ctx).panels(p.placement, p.projectId ?? null),
     'extensions.panelAction': (p) => service(ctx).panelAction(p),
-    });
+    };
   },
 };
-
-/**
- * Nœud de ce poste relu (par `sync.node`, A3L-3) avant chaque appel `extensions.*` qui touche l'espace ouvert, dès qu'un
- * accord existe : les accords en vigueur en dépendent (EC-46). Sans aucun accord, rien à décider (aucun appel imbriqué) ;
- * un nouvel accord relit toujours le nœud (`checkGrant`).
- */
-function withStation<H extends Record<string, (p: never) => unknown>>(ctx: ModuleContext, handlers: H): H {
-  const out: Record<string, (p: never) => unknown> = {};
-  for (const [name, fn] of Object.entries(handlers)) {
-    out[name] = async (p: never) => {
-      if (name !== 'extensions.isolation' && ctx.app.currentSession) await service(ctx).refreshStationIfGranted();
-      return fn(p);
-    };
-  }
-  return out as H;
-}
 
 function isolationWithoutSession(ctx: ModuleContext) {
   return codeRuleFor(ctx.app).status;
