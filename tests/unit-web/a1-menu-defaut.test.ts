@@ -29,11 +29,11 @@ describe('modèle par défaut calculé', () => {
 });
 
 describe('registre réel des rubriques', () => {
-  it('« Personne seule » range les 19 rubriques réelles : aucune dans « Autres rubriques »', () => {
+  it('« Personne seule » range les 21 rubriques réelles : aucune dans « Autres rubriques »', () => {
     const available = [...SHELL_ENTRIES.map((e) => ({ key: e.key, label: e.label })), ...workspaceSections().map((s) => ({ key: s.key, label: s.label }))];
-    expect(workspaceSections()).toHaveLength(16); // D-313 : rubriques d'équipe retirées ; D-321 : packs d'éléments rangés dans « Méthodes »
+    expect(workspaceSections()).toHaveLength(18); // D-313 : rubriques d'équipe retirées ; D-317 : registre des décisions ; D-318 : « Assistant IA » ; D-321 : packs d'éléments rangés dans « Méthodes »
     const r = resolveMenu(providedMenu('personne-seule'), available, () => 'yes');
     expect(r.groups.find((g) => g.key === OTHER_GROUP.key)).toBeUndefined();
-    expect(r.groups.flatMap((g) => g.entries)).toHaveLength(19);
+    expect(r.groups.flatMap((g) => g.entries)).toHaveLength(21);
   });
 });

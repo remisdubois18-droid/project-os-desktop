@@ -106,6 +106,7 @@ export const projectContext: ContextBuilder = {
         project: { name: detail.project.name, phase },
         types,
         question: input.question,
+        ...(input.history?.length ? { history: input.history } : {}),
         ...(options?.token ? { token: options.token } : {}),
       }),
       classValues,

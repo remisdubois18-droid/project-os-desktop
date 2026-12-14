@@ -34,8 +34,17 @@ const SettingsSchema = z.object({
   lastWorkspace: z.string().nullable(),
   /** « Rappels de bureau » (P3a) : réglage de ce poste, jamais synchronisé ; absent d'un ancien fichier = activé. */
   desktopReminders: z.boolean().default(true),
-  /** Fréquence des rappels de bureau (A4 ; `.catch` : une valeur illisible ne fait pas perdre le profil ni les espaces récents) : au lancement de l'application (défaut) ou une fois par jour ; réglage de ce poste. */
-  reminderFrequency: z.enum(['launch', 'daily']).catch('launch'),
+  /** Fréquence des rappels de bureau (A4 ; `.catch` : une valeur illisible ne fait pas perdre le profil ni les espaces récents) : chaque jour à l'heure réglée (défaut, EP-14) ou au lancement de l'application ; réglage de ce poste. */
+  reminderFrequency: z.enum(['launch', 'daily']).catch('daily'),
+  /** Heure locale du rappel « Chaque jour » (EP-14, US-048) ; absente ou illisible = 9 h. */
+  reminderHour: z.number().int().min(0).max(23).catch(9),
+  /**
+   * Arrière-plan (EP-14, US-048) : fermer la fenêtre la cache dans la zone de notification et l'application démarre avec la session
+   * Windows, fenêtre cachée, pour que les rappels arrivent application « fermée ». Absent ou illisible = activé. Réglage de ce poste.
+   */
+  backgroundMode: z.boolean().catch(true),
+  /** Message « Project OS reste dans la zone de notification » déjà montré une fois sur ce poste. */
+  backgroundNoticeShown: z.boolean().catch(false),
   /** Dernier jour (AAAA-MM-JJ, date locale du poste) où un rappel de bureau a été affiché, par identifiant d'espace (A4) ; jamais synchronisé. */
   reminderDays: z.record(z.string(), z.string().regex(/^\d{4}-\d{2}-\d{2}$/)).catch({}),
   /**
@@ -86,7 +95,7 @@ const SettingsSchema = z.object({
 });
 export type AppSettings = z.infer<typeof SettingsSchema>;
 
-const DEFAULTS: AppSettings = { version: 1, profile: null, recent: [], lastWorkspace: null, desktopReminders: true, reminderFrequency: 'launch', reminderDays: {}, boardReminderDays: {}, documentsFolders: {}, profileNameLock: null, nameHistory: [], endNoticesClosed: {}, mountPermits: {} };
+const DEFAULTS: AppSettings = { version: 1, profile: null, recent: [], lastWorkspace: null, desktopReminders: true, reminderFrequency: 'daily', reminderHour: 9, backgroundMode: true, backgroundNoticeShown: false, reminderDays: {}, boardReminderDays: {}, documentsFolders: {}, profileNameLock: null, nameHistory: [], endNoticesClosed: {}, mountPermits: {} };
 export const MAX_RECENT = 10;
 
 export class AppSettingsStore {
