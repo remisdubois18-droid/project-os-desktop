@@ -51,15 +51,15 @@ export function dependencyEnd(item: Item, def: MethodDefinition, project: Projec
   };
 }
 
+/** Nom de projet neutre d'une extrémité de remplacement (son projet n'est pas dans cet espace). */
+const REPLACEMENT_PROJECT_LABEL = 'projet non accessible';
+
 /**
  * Extrémité de remplacement (lot L5-4, arbitrage REP-20261009-1030 §1-3) : la charge D8 servie par le lien
  * (`link_ends`, lue en base — ligne présente et objet absent d'`items`, même condition que `isReplacementEnd`,
  * MC108) et rien d'autre — référence, titre, état, catégorie, « supprimé » ; jamais de nom ni de statut de projet,
  * de type ni de dates (champs neutres). Non ouvrable à l'écran : `nature: 'replacement'` le dit aux affichages.
  */
-/** Nom de projet neutre d'une extrémité de remplacement (son projet n'est pas dans cet espace). */
-const REPLACEMENT_PROJECT_LABEL = 'projet non accessible';
-
 export function replacementEnd(end: LinkEnd): DependencyEnd {
   return {
     itemId: end.itemId,
