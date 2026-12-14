@@ -11,7 +11,8 @@
  *   lignes sont exactement celles d'avant. Chaque parent est suivi de ses sous-éléments (même ordre des frères qu'avant : numéro de la référence) ;
  *   sa barre est **calculée** par `computeWbsRollups` (début le plus tôt, fin la plus tardive des sous-éléments), jamais écrite, et ne se déplace
  *   pas (proposition de la question 2 de BAO-2, ouverte chez le propriétaire). Un élément retenu par le filtre garde ses ancêtres, « hors filtre ».
- *   Le calcul (chemin critique, marges) et le plan de repoussement restent sur les dates propres de chaque élément, inchangés.
+ *   Le calcul du chemin critique prend la barre calculée d'un parent et les liens posés sur lui valent pour ses sous-éléments (D-329 (2),
+ *   `summary-links.ts`) ; le plan de repoussement d'un geste reste sur les dates propres de chaque élément.
  */
 import type { Item, Link, PhaseState } from '../../../../core/contracts/entities';
 import type { MethodDefinition, StateCategory } from '../../../../core/contracts/method';
@@ -25,6 +26,7 @@ import { assigneeOf } from '../../../../core/reminders/compute';
 import { planningSpan } from '../../../../core/domain/workday-spans';
 import { computeWbsRollups } from '../../../../core/domain/wbs-rollup';
 import { buildWbsTree, type WbsNode } from '../../../../core/domain/wbs-tree';
+import { withSummaryLinks } from '../../../../core/domain/summary-links';
 import { END_BEFORE_START, NO_DATE_ROLE, NO_START_ROLE, NO_START_VALUE } from './gantt-messages';
 
 export interface GanttRow {
@@ -82,7 +84,10 @@ export interface GanttModel {
   external: { id: string; itemId: string; otherRef: string | null; direction: 'pred' | 'succ' }[];
   /** Entrée du calcul : tous les éléments datés du Planning (indépendamment du filtre d'affichage), annulés exclus. */
   cpmTasks: (CriticalPathTask & { assignee: string | null })[];
+  /** Liens écrits (recalcul, repoussement d'un geste). */
   cpmLinks: CriticalPathLink[];
+  /** Entrée du chemin critique : liens écrits, plus ceux qu'un lien posé sur un parent vaut pour ses sous-éléments (D-329 (2)). */
+  cpmTreeLinks: CriticalPathLink[];
   /** Éléments annulés, hors du calcul. */
   cancelled: Set<string>;
   /**
@@ -130,6 +135,7 @@ export function buildGanttModel(a: GanttModelInput): GanttModel {
   });
   const viewIds = new Set(a.viewItems.map((i) => i.id));
   const tree = buildWbsTree(a.viewItems, { outsideIds: new Set(a.projectItems.filter((i) => !viewIds.has(i.id)).map((i) => i.id)) });
+  let rollups: ReturnType<typeof computeWbsRollups> | null = null;
   if (![...tree.byId.values()].some((n) => n.children.length > 0)) {
     // Aucun sous-élément : exactement les lignes d'avant.
     for (const item of [...a.kept].sort(byRef)) {
@@ -141,13 +147,14 @@ export function buildGanttModel(a: GanttModelInput): GanttModel {
       rows.push(rowOf(item, span, isMilestoneType(a.def, item.typeKey)));
     }
   } else {
-    const rollups = computeWbsRollups(a.def, tree.roots);
+    const roll = computeWbsRollups(a.def, tree.roots);
+    rollups = roll;
     const keptIds = new Set(a.kept.map((i) => i.id));
     const collapsed = a.collapsed ?? new Set<string>();
     const keepNode = (n: WbsNode<Item>): boolean => keptIds.has(n.item.id) || n.children.some(keepNode);
     /** Période montrée : celle des sous-éléments pour un parent (sinon ses dates propres), `planningSpan` pour une feuille. */
     const spanOf = (n: WbsNode<Item>): { start: string; end: string } | null => {
-      const computed = n.children.length > 0 ? rollups.byId.get(n.item.id)?.dates : undefined;
+      const computed = n.children.length > 0 ? roll.byId.get(n.item.id)?.dates : undefined;
       return computed ? { start: computed.start, end: computed.end } : planningSpan(a.def, n.item);
     };
     const hasRows = (n: WbsNode<Item>): boolean => n.children.some((c) => keepNode(c) && (spanOf(c) !== null || hasRows(c)));
@@ -167,7 +174,7 @@ export function buildGanttModel(a: GanttModelInput): GanttModel {
         if (hasKids) {
           row.hasChildren = true;
           row.own = planningSpan(a.def, n.item);
-          row.ownOutside = rollups.byId.get(n.item.id)?.dates?.ownOutside ?? false;
+          row.ownOutside = roll.byId.get(n.item.id)?.dates?.ownOutside ?? false;
           if (hasRows(n)) row.expanded = !collapsed.has(n.item.id);
         }
         if (!keptIds.has(n.item.id)) row.outOfFilter = true;
@@ -214,11 +221,17 @@ export function buildGanttModel(a: GanttModelInput): GanttModel {
       cancelled.add(item.id);
       continue;
     }
-    const span = planningSpan(a.def, item);
-    cpmTasks.push({ id: item.id, start: span?.start ?? null, end: span?.end ?? null, milestone: isMilestoneType(a.def, item.typeKey), assignee: assigneeOf(a.def, item) });
+    // Parent (D-329 (2)) : sa barre calculée (début le plus tôt, fin la plus tardive de ses sous-éléments), comme la ligne ; sinon ses dates propres.
+    const roll = tree.byId.get(item.id)?.children.length ? rollups?.byId.get(item.id)?.dates : undefined;
+    const span = roll ? { start: roll.start, end: roll.end } : planningSpan(a.def, item);
+    const parent = !!roll;
+    cpmTasks.push({ id: item.id, start: span?.start ?? null, end: span?.end ?? null, milestone: !parent && isMilestoneType(a.def, item.typeKey), assignee: assigneeOf(a.def, item) });
   }
   const parentIds = new Set([...tree.byId.values()].filter((n) => n.children.length > 0).map((n) => n.item.id));
-  return { rows, unplanned, links, external, cpmTasks, cpmLinks, cancelled, planTasks, parentIds };
+  // Liens posés sur un parent : valent pour ses sous-éléments dans le calcul (D-329 (2), `summary-links.ts`).
+  const parentOf = new Map<string, string | null>(a.viewItems.map((i) => [i.id, i.parentId && viewIds.has(i.parentId) ? i.parentId : null]));
+  const cpmTreeLinks = parentIds.size > 0 ? withSummaryLinks(parentOf, cpmLinks, new Set(cpmTasks.map((t) => t.id))) : cpmLinks;
+  return { rows, unplanned, links, external, cpmTasks, cpmLinks, cpmTreeLinks, cancelled, planTasks, parentIds };
 }
 
 /* -------------------------------------------------------------------------------------------------- Plans d'écriture des dates */

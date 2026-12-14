@@ -95,9 +95,20 @@ describe('proposeReschedule', () => {
     expect(started.ok && started.kept).toEqual([{ ref: 'R-B', why: 'started', days: 3 }]);
   });
 
-  it('tâche qui a des sous-éléments : jamais déplacée', () => {
+  it('tâche qui a des sous-éléments : jamais déplacée, mais le lien posé sur elle repousse ses sous-tâches (D-329 (2))', () => {
+    // A 13-17 ; P dépend de A (fin → début) ; sa sous-tâche E écrite le mercredi 15 → lundi 20 (+ 3 jours de travail). P n'est pas écrite.
     const parent = item('P', '2031-10-15', '2031-10-16');
     const child = item('E', '2031-10-15', '2031-10-15', { parentId: 'P' } as Partial<Item>);
+    const p = proposeReschedule(ctxOf([A, parent, child], [dep('l1', 'P', 'A')]), 'push');
+    if (!p.ok) throw new Error(p.why);
+    expect(p.lines).toEqual([{ id: 'E', ref: 'R-E', days: 3, before: { start: '2031-10-15', end: '2031-10-15' }, after: { start: '2031-10-20', end: '2031-10-20' } }]);
+    expect(p.writes.map((w) => w.item.id)).toEqual(['E']);
+    expect(p.kept).toEqual([]);
+  });
+
+  it('tâche qui a des sous-éléments sans sous-tâche calculée : jamais déplacée, dite', () => {
+    const parent = item('P', '2031-10-15', '2031-10-16');
+    const child = { ...item('E', '2031-10-15', '2031-10-15', { parentId: 'P' } as Partial<Item>), fields: {} } as Item;
     const p = proposeReschedule(ctxOf([A, parent, child], [dep('l1', 'P', 'A')]), 'push');
     if (!p.ok) throw new Error(p.why);
     expect(p.writes).toEqual([]);
