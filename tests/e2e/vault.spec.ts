@@ -1,7 +1,7 @@
 /**
  * CH-87 (SEC-01, décision propriétaire) — parcours assemblé du coffre des secrets sur un poste sans
  * trousseau (`PROJECT_OS_NO_KEYRING`, aiguillage de développement) : bannière « aucun coffre »,
- * acceptation du risque explicite et visible, création d'un coffre applicatif `.posvault`,
+ * aucun chemin vers un mode « sans coffre » (D-325, SEC-05), création d'un coffre applicatif `.posvault`,
  * verrouillage/déverrouillage — dont la bannière persistante —, section d'espace et action d'accueil.
  * CH-93 : second parcours, joué seulement sur l'exécutable empaqueté — trousseau du système réel (DPAPI)
  * et coffre applicatif créé par choix, avec `PROJECT_OS_NO_KEYRING` posé mais inerte.
@@ -14,7 +14,7 @@ import { launch, sandbox } from './app';
 const PW = 'mot-de-passe-coffre-e2e';
 const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name, exact: true }).click();
 
-test('poste sans trousseau : aucun coffre → risque accepté tracé → coffre applicatif créé puis verrouillé/déverrouillé', async () => {
+test('poste sans trousseau : aucun coffre, aucun mode « sans coffre » → coffre applicatif créé puis verrouillé/déverrouillé', async () => {
   // CH-88 : `PROJECT_OS_NO_KEYRING` est un aiguillage de développement ignoré en empaqueté (SEC-A-1) — le
   // parcours « poste sans trousseau » n'y est pas rejouable ; le chemin empaqueté est couvert par le test
   // dédié ci-dessous (CH-93). Aucune assertion n'est affaiblie : chaque mode joue son propre parcours.
@@ -31,15 +31,13 @@ test('poste sans trousseau : aucun coffre → risque accepté tracé → coffre 
     await expect(dialog).toBeVisible();
     await expect(dialog).toContainText('Aucun coffre');
 
-    // Acceptation explicite et tracée du risque « sans coffre chiffré » : la bannière le dit ensuite.
-    await dialog.getByRole('button', { name: 'Fonctionner sans coffre chiffré…' }).click();
-    await dialog.getByRole('button', { name: 'J’accepte le risque (choix tracé)' }).click();
-    await expect(dialog).toContainText('Sans coffre — risque accepté');
-    await expect(banner).toContainText('Risque « sans coffre chiffré » accepté');
+    // D-325 (SEC-05) : aucun chemin d'interface ne mène à un stockage en clair — ni dans la bannière, ni dans le panneau.
+    await expect(dialog.getByRole('button', { name: /sans coffre/i })).toHaveCount(0);
+    await expect(dialog.getByRole('button', { name: /risque/i })).toHaveCount(0);
+    await expect(dialog).not.toContainText('sans chiffrement');
+    await expect(banner).not.toContainText('continuer sans coffre');
 
-    // Retrait de l'acceptation (tracée) puis création d'un coffre applicatif à l'emplacement par défaut.
-    await dialog.getByRole('radio', { name: /Supprimer les secrets/ }).check();
-    await dialog.getByRole('button', { name: 'Retirer l’acceptation (choix tracé)' }).click();
+    // Création d'un coffre applicatif à l'emplacement par défaut.
     await dialog.getByLabel('Mot de passe du coffre (8 caractères au moins)').fill(PW);
     await dialog.getByRole('button', { name: 'Créer le coffre' }).click();
     await expect(dialog).toContainText('Coffre applicatif — déverrouillé');

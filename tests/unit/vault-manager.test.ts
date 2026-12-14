@@ -1,8 +1,8 @@
 /**
  * Gestionnaire du coffre des secrets du poste (CH-87, SEC-01, décision propriétaire) : sélection du coffre
- * actif (applicatif déclaré, trousseau OS, stockage en clair sous acceptation tracée, ou refus), persistance
- * de la déclaration et de l'acceptation dans les réglages du poste (`vault.json`), migration des secrets en
- * clair, et vues scoppées (`scopedSecrets`) qui restent valides après un changement de coffre.
+ * actif (applicatif déclaré, trousseau OS, ou refus — aucun mode « sans coffre », D-325), persistance de la
+ * déclaration dans les réglages du poste (`vault.json`), et vues scoppées (`scopedSecrets`) qui restent valides
+ * après un changement de coffre.
  */
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -41,7 +41,6 @@ describe('gestionnaire du coffre du poste', () => {
     expect(s.status).toBe('none');
     expect(s.osKeyring).toBe(false);
     expect(s.vaultPath).toBeNull();
-    expect(s.riskAcceptedAt).toBeNull();
     expect(mgr.store.available()).toBe(false);
     expect(() => mgr.store.set('providers/x', 'y')).toThrow(expect.objectContaining({ code: 'UNSUPPORTED' }));
     expect(mgr.store.get('providers/x')).toBeNull();
@@ -73,7 +72,7 @@ describe('gestionnaire du coffre du poste', () => {
     view.set('providers/openai', 'sk');
     mgr.lock();
     expect(mgr.status().status).toBe('app-vault-locked');
-    expect(mgr.state()).toEqual({ usable: false, locked: true, riskAccepted: false });
+    expect(mgr.state()).toEqual({ usable: false, locked: true });
     let thrown: unknown;
     try {
       view.get('providers/openai');
@@ -122,84 +121,32 @@ describe('gestionnaire du coffre du poste', () => {
     expect(mgr.status().status).toBe('none');
   });
 
-  it('acceptation du risque : tracée dans vault.json, secrets gardés en clair lisibles, refusée avec un coffre', () => {
+  it('aucun mode « sans coffre » (D-325, SEC-05) : une ancienne acceptation dans vault.json est ignorée, rien n’est gardé en clair', () => {
     const settings = dir();
+    // Réglage laissé par une version antérieure : coffre non déclaré mais risque « sans coffre » accepté.
+    writeFileSync(join(settings, 'vault.json'), JSON.stringify({ version: 1, vault: null, risk: { acceptedAt: '2026-10-01T08:00:00.000Z' } }));
+    // Ancien fichier de secrets en clair : jamais relu.
+    writeFileSync(join(settings, 'secrets.plaintext.json'), JSON.stringify({ 'providers/openai': Buffer.from('sk').toString('base64') }));
     const mgr = make(settings, false);
-    const accepted = mgr.acceptRisk();
-    expect(accepted.recorded).toBe(true);
-    expect(mgr.status().status).toBe('risk-accepted');
-    expect(mgr.status().riskAcceptedAt).not.toBeNull();
-    expect(mgr.state()).toEqual({ usable: false, locked: false, riskAccepted: true });
-    // Sous acceptation : les secrets sont gardés (non chiffrés) — le poste reste utilisable.
-    mgr.store.set('providers/openai', 'sk');
-    expect(mgr.store.get('providers/openai')).toBe('sk');
-    expect(mgr.status().plaintextKeys).toBe(1);
-    // Idempotent : une seconde acceptation ne réécrit pas la trace.
-    expect(mgr.acceptRisk().recorded).toBe(false);
-    // Persistante : un autre gestionnaire sur les mêmes réglages revoit l'acceptation et le secret.
-    const again = make(settings, false);
-    expect(again.status().status).toBe('risk-accepted');
-    expect(again.store.get('providers/openai')).toBe('sk');
-    // Refusée quand un coffre chiffré est utilisable ou déclaré.
-    expect(() => make(dir(), true).acceptRisk()).toThrow(expect.objectContaining({ code: 'VALIDATION' }));
-    const withVault = make(dir(), false);
-    withVault.create({ password: PW });
-    expect(() => withVault.acceptRisk()).toThrow(expect.objectContaining({ code: 'VALIDATION' }));
-  });
-
-  it('révocation « migrate » : secrets en clair migrés vers le coffre, fichier en clair supprimé, trace retirée', () => {
-    const settings = dir();
-    const mgr = make(settings, false);
-    mgr.acceptRisk();
-    mgr.store.set('providers/openai', 'sk');
-    mgr.store.set('connectors/agenda', 'jeton');
-    // Coffre créé ensuite : l'acceptation reste enregistrée mais inactive ; la migration la termine.
-    mgr.create({ password: PW });
-    expect(mgr.status().status).toBe('app-vault-unlocked');
-    expect(mgr.status().riskAcceptedAt).not.toBeNull();
-    const revoked = mgr.revokeRisk({ plaintext: 'migrate' });
-    expect(revoked.migratedKeys).toBe(2);
-    expect(mgr.status().status).toBe('app-vault-unlocked');
-    expect(mgr.status().riskAcceptedAt).toBeNull();
-    expect(mgr.status().plaintextKeys).toBe(0);
-    expect(mgr.store.get('providers/openai')).toBe('sk');
-    expect(mgr.store.get('connectors/agenda')).toBe('jeton');
-    // Une seconde révocation sans acceptation en vigueur : refusée.
-    expect(() => mgr.revokeRisk({ plaintext: 'delete' })).toThrow(expect.objectContaining({ code: 'VALIDATION' }));
-  });
-
-  it('révocation « delete » : secrets en clair supprimés sans migration', () => {
-    const settings = dir();
-    const mgr = make(settings, false);
-    mgr.acceptRisk();
-    mgr.store.set('providers/openai', 'sk');
-    const revoked = mgr.revokeRisk({ plaintext: 'delete' });
-    expect(revoked.migratedKeys).toBe(0);
-    expect(mgr.status().status).toBe('none');
-    expect(mgr.status().plaintextKeys).toBe(0);
+    const s = mgr.status();
+    expect(s.status).toBe('none');
+    expect(s).not.toHaveProperty('storageWarnings'); // réglage lisible : le champ hérité est simplement ignoré.
+    expect(s).not.toHaveProperty('riskAcceptedAt');
+    expect(s).not.toHaveProperty('plaintextKeys');
+    expect(mgr.state()).toEqual({ usable: false, locked: false });
     expect(mgr.store.get('providers/openai')).toBeNull();
-  });
-
-  it('révocation « migrate » sans coffre déverrouillé : refusée, rien ne bouge', () => {
-    const settings = dir();
-    const mgr = make(settings, false);
-    mgr.acceptRisk();
-    mgr.store.set('providers/openai', 'sk');
-    expect(() => mgr.revokeRisk({ plaintext: 'migrate' })).toThrow(expect.objectContaining({ code: 'VALIDATION' }));
-    expect(mgr.status().status).toBe('risk-accepted');
-    expect(mgr.store.get('providers/openai')).toBe('sk');
-  });
-
-  it('migration à la création : `migratePlaintext` copie les secrets en clair et supprime leur fichier', () => {
-    const settings = dir();
-    const mgr = make(settings, false);
-    mgr.acceptRisk();
-    mgr.store.set('providers/openai', 'sk');
-    mgr.store.set('connectors/agenda', 'jeton');
-    const created = mgr.create({ password: PW, migratePlaintext: true });
-    expect(created.migratedKeys).toBe(2);
-    expect(mgr.store.get('providers/openai')).toBe('sk');
-    expect(mgr.status().plaintextKeys).toBe(0);
+    expect(() => mgr.store.set('providers/openai', 'sk')).toThrow(expect.objectContaining({ code: 'UNSUPPORTED' }));
+    expect(() => mgr.store.set('providers/openai', 'sk')).toThrow(/créez un coffre protégé par mot de passe/);
+    expect(mgr.store.keys()).toEqual([]);
+    // Le gestionnaire n'expose plus ni acceptation ni révocation.
+    expect('acceptRisk' in mgr).toBe(false);
+    expect('revokeRisk' in mgr).toBe(false);
+    // Un coffre créé ensuite réécrit vault.json sans le champ hérité.
+    mgr.create({ password: PW });
+    expect(JSON.parse(readFileSync(join(settings, 'vault.json'), 'utf8'))).not.toHaveProperty('risk');
+    mgr.store.set('providers/openai', 'sk-coffre');
+    const plain = readFileSync(join(settings, 'secrets.plaintext.json'), 'utf8');
+    expect(plain).not.toContain(Buffer.from('sk-coffre').toString('base64'));
   });
 
   it('création à un emplacement choisi ; un fichier existant n’est jamais écrasé', () => {
@@ -250,15 +197,15 @@ describe('vault.json illisible : fail-closed, jamais en silence (revue du 2026-1
     writeFileSync(join(settingsDir, 'vault.json'), original);
     const vault = make(settingsDir, false, () => new Date('2026-10-14T21:00:00.000Z'));
     const status = vault.status();
-    expect(status).toMatchObject({ status: 'none', vaultPath: null, riskAcceptedAt: null });
+    expect(status).toMatchObject({ status: 'none', vaultPath: null });
     expect(status.storageWarnings).toHaveLength(1);
     expect(status.storageWarnings![0]).toMatch(/déclaration du coffre .* est illisible/);
     const kept = readdirSync(settingsDir).filter((n) => n.startsWith('vault.json.illisible-'));
     expect(kept).toEqual(['vault.json.illisible-2026-10-14T21-00-00-000Z']);
     expect(readFileSync(join(settingsDir, kept[0]!), 'utf8')).toBe(original);
     expect(status.storageWarnings![0]).toContain(kept[0]!);
-    // Une écriture ultérieure (acceptation du risque) remplace vault.json : la copie gardée reste intacte.
-    vault.acceptRisk();
+    // Une écriture ultérieure (création d'un coffre) remplace vault.json : la copie gardée reste intacte.
+    vault.create({ password: PW });
     expect(readFileSync(join(settingsDir, kept[0]!), 'utf8')).toBe(original);
   });
 

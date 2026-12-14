@@ -1,8 +1,8 @@
 /**
  * Panneau « Coffre des secrets » (CH-87, SEC-01, décision propriétaire) : état du coffre du poste et
  * ses choix — trousseau du système quand il existe, coffre applicatif `.posvault` chiffré par mot de
- * passe (créé à l'emplacement choisi, ou déclaré/incorporé depuis un fichier existant), ou risque
- * « sans coffre chiffré » accepté explicitement et tracé. Aucune valeur de secret ne transite ici ;
+ * passe (créé à l'emplacement choisi, ou déclaré/incorporé depuis un fichier existant). Aucun mode
+ * « sans coffre » (D-325) : les secrets ne sont jamais gardés en clair. Aucune valeur de secret ne transite ici ;
  * le mot de passe n'est envoyé qu'au backend, une fois par demande.
  */
 import { useState, type FormEvent } from 'react';
@@ -17,7 +17,6 @@ const STATUS_LABEL: Record<VaultStatus, string> = {
   'app-vault-unlocked': 'Coffre applicatif — déverrouillé',
   'app-vault-locked': 'Coffre applicatif — verrouillé',
   none: 'Aucun coffre',
-  'risk-accepted': 'Sans coffre — risque accepté',
 };
 
 const STATUS_TONE: Record<VaultStatus, string> = {
@@ -25,7 +24,6 @@ const STATUS_TONE: Record<VaultStatus, string> = {
   'app-vault-unlocked': 'ok',
   'app-vault-locked': 'warn',
   none: 'warn',
-  'risk-accepted': 'warn',
 };
 
 const VAULT_FILTERS = [{ name: 'Coffre Project OS', extensions: ['posvault'] }];
@@ -41,9 +39,7 @@ function describe(s: VaultStatusInfo): string {
     case 'none':
       return s.osKeyring
         ? 'Aucun coffre ne garde les secrets en ce moment alors que le trousseau du système est disponible.'
-        : 'Aucun coffre chiffré n’est en service : créez un coffre applicatif (mot de passe), déclarez un fichier « .posvault » existant, ou acceptez explicitement le risque « sans coffre ».';
-    case 'risk-accepted':
-      return `Choix tracé${s.riskAcceptedAt ? ` le ${new Date(s.riskAcceptedAt).toLocaleString()}` : ''} : les secrets sont gardés non chiffrés au repos et les sauvegardes automatiques sont écrites en clair, jusqu’à révocation.`;
+        : 'Aucun coffre chiffré n’est en service : créez un coffre protégé par mot de passe ou rouvrez un fichier « .posvault » existant. Sans coffre, les mots de passe des connexions ne peuvent pas être enregistrés.';
   }
 }
 
@@ -56,10 +52,7 @@ export function VaultPanel({ onDone }: { onDone?: () => void }) {
   const [password, setPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [createPath, setCreatePath] = useState('');
-  const [migratePlaintext, setMigratePlaintext] = useState(true);
   const [confirmForget, setConfirmForget] = useState(false);
-  const [confirmRisk, setConfirmRisk] = useState(false);
-  const [revokeChoice, setRevokeChoice] = useState<'migrate' | 'delete'>('migrate');
   /** Invitation de migration `secrets.json` → coffre masquée pour la session (« Plus tard » = refus, rien n'est touché). */
   const [migrationDismissed, setMigrationDismissed] = useState(false);
 
@@ -89,7 +82,6 @@ export function VaultPanel({ onDone }: { onDone?: () => void }) {
         call('vault.create', {
           password: newPassword,
           ...(createPath.trim() !== '' ? { path: createPath.trim() } : {}),
-          ...(status !== null && status.plaintextKeys > 0 ? { migratePlaintext } : {}),
         }),
       'Coffre applicatif créé et déverrouillé',
     );
@@ -108,18 +100,6 @@ export function VaultPanel({ onDone }: { onDone?: () => void }) {
     if (path) setCreatePath(path);
   };
 
-  const acceptRisk = async () => {
-    await run(() => call('vault.acceptRisk'), 'Risque « sans coffre chiffré » accepté : choix tracé dans le journal et les réglages du poste');
-    setConfirmRisk(false);
-  };
-
-  const revokeRisk = async () => {
-    await run(
-      () => call('vault.revokeRisk', { plaintext: revokeChoice }),
-      revokeChoice === 'migrate' ? 'Acceptation retirée : secrets en clair migrés vers le coffre' : 'Acceptation retirée : secrets en clair supprimés',
-    );
-  };
-
   if (loading) return <p className="muted">Lecture de l’état du coffre…</p>;
   if (error) {
     return (
@@ -135,7 +115,6 @@ export function VaultPanel({ onDone }: { onDone?: () => void }) {
 
   const declared = status.vaultPath !== null;
   const locked = status.status === 'app-vault-locked';
-  const usableEncrypted = status.status === 'os-keyring' || status.status === 'app-vault-unlocked';
 
   return (
     <div className="vault-panel">
@@ -236,14 +215,6 @@ export function VaultPanel({ onDone }: { onDone?: () => void }) {
             <FormField label="Mot de passe du coffre (8 caractères au moins)" htmlFor="vault-create-password" required>
               <input id="vault-create-password" type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} autoComplete="new-password" required minLength={8} />
             </FormField>
-            {status.plaintextKeys > 0 && (
-              <FormField label="Secrets gardés en clair" htmlFor="vault-migrate-plaintext">
-                <label className="check">
-                  <input id="vault-migrate-plaintext" type="checkbox" checked={migratePlaintext} onChange={(e) => setMigratePlaintext(e.target.checked)} /> Migrer{' '}
-                  {status.plaintextKeys > 1 ? `les ${status.plaintextKeys} secrets en clair` : 'le secret en clair'} vers le nouveau coffre puis supprimer leur fichier
-                </label>
-              </FormField>
-            )}
             <Button type="submit" variant="primary" disabled={busy || newPassword.length < 8}>
               Créer le coffre
             </Button>
@@ -259,50 +230,6 @@ export function VaultPanel({ onDone }: { onDone?: () => void }) {
         </>
       )}
 
-      {!declared && !status.osKeyring && status.status !== 'risk-accepted' && (
-        <div className="vault-block">
-          <h3>Sans coffre chiffré</h3>
-          {confirmRisk ? (
-            <>
-              <p>
-                <strong>Vous acceptez explicitement le risque</strong> : les secrets du poste seront gardés non chiffrés au repos et les
-                sauvegardes automatiques seront écrites en clair. Ce choix est tracé dans le journal et les réglages du poste ; vous pourrez le
-                retirer ici.
-              </p>
-              <div className="actions">
-                <Button variant="danger" disabled={busy} onClick={() => void acceptRisk()}>
-                  J’accepte le risque (choix tracé)
-                </Button>
-                <Button variant="ghost" onClick={() => setConfirmRisk(false)}>
-                  Annuler
-                </Button>
-              </div>
-            </>
-          ) : (
-            <Button variant="secondary" disabled={busy} onClick={() => setConfirmRisk(true)}>
-              Fonctionner sans coffre chiffré…
-            </Button>
-          )}
-        </div>
-      )}
-
-      {status.status === 'risk-accepted' && (
-        <div className="vault-block">
-          <h3>Retirer l’acceptation du risque</h3>
-          <label className="check">
-            <input type="radio" name="vault-revoke" checked={revokeChoice === 'migrate'} onChange={() => setRevokeChoice('migrate')} disabled={!usableEncrypted} /> Migrer{' '}
-            {status.plaintextKeys > 1 ? `les ${status.plaintextKeys} secrets en clair` : status.plaintextKeys === 1 ? 'le secret en clair' : 'les secrets en clair'} vers le coffre
-            {!usableEncrypted ? ' (demande un coffre déverrouillé)' : ''}
-          </label>
-          <label className="check">
-            <input type="radio" name="vault-revoke" checked={revokeChoice === 'delete'} onChange={() => setRevokeChoice('delete')} /> Supprimer les secrets
-            gardés en clair sans les copier
-          </label>
-          <Button variant="danger" disabled={busy} onClick={() => void revokeRisk()}>
-            Retirer l’acceptation (choix tracé)
-          </Button>
-        </div>
-      )}
       {onDone && (
         <p>
           <Button variant="ghost" onClick={onDone}>
