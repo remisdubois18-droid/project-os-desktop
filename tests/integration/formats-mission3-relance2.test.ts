@@ -6,7 +6,6 @@
  * un message clair).
  */
 import { chmodSync, copyFileSync, existsSync, readFileSync } from 'node:fs';
-import { DatabaseSync } from 'node:sqlite';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -18,7 +17,7 @@ import { readSheet } from '../../src/core/imports/xlsx';
 import { NOTE_BINDINGS, NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { CORPUS_DIR } from '../fixtures/formats/corpus';
 import { zipEntries } from '../fixtures/formats/odf-builder';
-import { testEnv, type TestEnv } from '../helpers/backend';
+import { openWorkspaceDb, testEnv, type TestEnv } from '../helpers/backend';
 
 let env: TestEnv;
 let app: BackendApp;
@@ -99,10 +98,10 @@ describe('R1-L-10 : modèle .docm sans type à macros importé sous l’ancienne
     copyFileSync(join(CORPUS_DIR, 'texte/note.docx'), stored);
     // Simulation de l'état hérité : le déclencheur qui fige une version publiée est levé le temps de la mise à jour, puis
     // recréé à l'identique (migration du module).
-    const db = new DatabaseSync(join(wsDir, 'workspace.sqlite'));
-    const trigger = (db.prepare("SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = 'document_template_versions_frozen'").get() as { sql: string }).sql;
+    const db = openWorkspaceDb(wsDir, env.settingsDir);
+    const trigger = db.get<{ sql: string }>("SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = 'document_template_versions_frozen'")!.sql;
     db.exec('DROP TRIGGER document_template_versions_frozen');
-    db.prepare('UPDATE document_template_versions SET sha256 = ?, size = ? WHERE id = ?').run(sha256(readFileSync(stored)), readFileSync(stored).length, t.versions[0]!.id);
+    db.run('UPDATE document_template_versions SET sha256 = ?, size = ? WHERE id = ?', sha256(readFileSync(stored)), readFileSync(stored).length, t.versions[0]!.id);
     db.exec(trigger);
     db.close();
     app = env.makeApp();

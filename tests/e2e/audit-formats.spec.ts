@@ -28,6 +28,8 @@ test('audit formats : export Office depuis la version et avertissement MPP visib
     await page.getByLabel('Nom de l’espace').fill('Audit formats');
     await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Audit formats'));
     await page.getByLabel('Votre nom').fill('Camille Test');
+    await page.locator('#ws-password').fill('essai-chiffrement');
+    await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Audit formats');
     await api(page, 'methods.importDefinition', { definition: noteMethod() });

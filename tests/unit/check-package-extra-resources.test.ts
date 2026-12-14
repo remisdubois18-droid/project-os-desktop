@@ -11,7 +11,7 @@ import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { EXPECTED_FUSES, RECETTE_FUSES, inspectExtraResources, inspectFuses, inspectUnpacked, isRecetteBuild, testFingerprints } from '../../scripts/check-package.mjs';
+import { EXPECTED_FUSES, RECETTE_FUSES, inspectExtraResources, inspectFuses, inspectSqliteComponent, inspectUnpacked, isRecetteBuild, testFingerprints } from '../../scripts/check-package.mjs';
 // @ts-expect-error Script de préparation hors ligne en JavaScript.
 import { prepareSheetjs } from '../../scripts/sheetjs/prepare.mjs';
 
@@ -36,7 +36,7 @@ function asar(): Buffer {
   return Buffer.concat([size, header, Buffer.alloc(8, 1)]);
 }
 
-type Opts = { win?: boolean; engine?: boolean; real?: boolean; extra?: Record<string, Buffer> };
+type Opts = { win?: boolean; engine?: boolean; real?: boolean; sqlite?: boolean; extra?: Record<string, Buffer> };
 
 /**
  * Dossier dépaqueté factice : resources/app.asar (+ `Project OS.exe` si `win`, ce qui marque un paquet Windows)
@@ -59,6 +59,12 @@ function unpacked(opts: Opts = {}): string {
   writeFileSync(join(dir, 'resources', 'app.asar'), asar());
   if (opts.win) writeFileSync(join(dir, 'Project OS.exe'), opts.real ? fused() : Buffer.alloc(64, 7));
   else if (opts.real) writeFileSync(join(dir, 'project-os'), fused());
+  // Module SQLite chiffrant (D-315) : exigé dans un paquet réel ou Windows, copié du paquet npm installé.
+  if (opts.sqlite !== false && (opts.win || opts.real)) {
+    const name = opts.win ? 'win32-x64.node' : 'linux-x64.node';
+    mkdirSync(join(dir, 'resources', 'sqlite'), { recursive: true });
+    cpSync(join(root, 'node_modules/better-sqlite3-multiple-ciphers/prebuilds', name), join(dir, 'resources', 'sqlite', name));
+  }
   if (opts.engine !== false) {
     const engine: Record<string, Buffer> = {
       'models/whisper-small/small-encoder.int8.onnx': Buffer.from('encodeur'),
@@ -217,6 +223,19 @@ describe('décision 3B (2026-10-15) et audit SEC-02 (2026-12-11) : fusibles Elec
     expect(inspectFuses(real, true)).toEqual(['Fusibles : exécutable de l’application introuvable dans le paquet.']);
     const essai = unpacked({ win: true });
     expect(inspectFuses(essai)).toEqual([]);
+  });
+
+  it('D-315 : module SQLite chiffrant exigé, seul et identique à celui du paquet npm installé', () => {
+    const win = unpacked({ win: true, real: true });
+    expect(inspectSqliteComponent(join(win, 'resources', 'sqlite'), 'win32-x64.node', true)).toEqual([]);
+    writeFileSync(join(win, 'resources', 'sqlite', 'linux-x64.node'), Buffer.alloc(128, 1));
+    expect(inspectSqliteComponent(join(win, 'resources', 'sqlite'), 'win32-x64.node', true)).toEqual([expect.stringContaining('linux-x64.node : fichier inattendu')]);
+    writeFileSync(join(win, 'resources', 'sqlite', 'win32-x64.node'), Buffer.alloc(128, 2));
+    expect(inspectSqliteComponent(join(win, 'resources', 'sqlite'), 'win32-x64.node', true)).toContainEqual(expect.stringContaining('contenu différent'));
+    const sans = unpacked({ real: true, sqlite: false });
+    expect(inspectUnpacked(sans, prints)).toContainEqual(expect.stringContaining('resources/sqlite : dossier absent'));
+    const essai = unpacked({ sqlite: false });
+    expect(inspectSqliteComponent(join(essai, 'resources', 'sqlite'), 'linux-x64.node', false)).toEqual([]);
   });
 
   it('electron-builder.yml déclare exactement les fusibles contrôlés', async () => {

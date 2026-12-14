@@ -92,6 +92,8 @@ async function newWorkspace(page: Page, dir: string, name: string, team = false)
   await page.getByLabel('Nom de l’espace').fill(name);
   await page.getByLabel('Dossier de l’espace').fill(dir);
   if (team) await page.getByLabel('Votre nom').fill('Camille Test');
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
 }
 

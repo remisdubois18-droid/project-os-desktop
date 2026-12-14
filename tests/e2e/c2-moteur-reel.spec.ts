@@ -65,6 +65,8 @@ test('vrai moteur : silence, puis courte phrase en français si une voix de synt
   await page.getByLabel('Nom de l’espace').fill('Espace moteur réel');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace moteur réel'));
   await page.getByLabel('Votre nom').fill('Camille Test');
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace moteur réel');
   const project = await api<{ id: string }>(page, 'projects.create', { name: 'Méthode simple', methodKey: 'builtin.simple' });

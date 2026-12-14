@@ -12,6 +12,8 @@ test('Aide : « Exporter le journal technique » écrit un fichier de lignes JSO
   await page.getByLabel('Nom de l’espace').fill('Espace journal');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace journal'));
   await page.getByLabel('Votre nom').fill('Camille Test');
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace journal');
 

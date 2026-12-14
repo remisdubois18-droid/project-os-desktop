@@ -118,6 +118,8 @@ test('S33-b — Mon travail, fiche, Rappels et recherche : trois tailles d’éc
   await page.getByLabel('Nom de l’espace').fill('Petit écran');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'PetitEcran'));
   await page.getByLabel('Votre nom').fill('Bruno Morel');
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
 

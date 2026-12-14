@@ -35,6 +35,8 @@ test('S35-b : reprise coupée au milieu d’« Appliquer », rejeu sans doublon,
     await page.getByLabel('Nom de l’espace').fill('Déménagement');
     await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Demenagement'));
     await page.getByLabel('Votre nom').fill('Claire Petit');
+    await page.locator('#ws-password').fill('essai-chiffrement');
+    await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Déménagement');
     const project = await api<{ id: string }>(page, 'projects.create', { name: 'Déménagement des services', methodKey: 'builtin.simple' });

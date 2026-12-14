@@ -36,6 +36,8 @@ const readClipboard = (app: ElectronApplication) => app.evaluate(({ clipboard })
 async function preparer(page: Page, dossier: string) {
   await page.getByLabel('Nom de l’espace').fill('Go MEP');
   await page.getByLabel('Dossier de l’espace').fill(dossier);
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Go MEP');
   const key = 'user.go_mep_demande';

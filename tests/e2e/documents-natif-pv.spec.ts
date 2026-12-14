@@ -64,6 +64,8 @@ test('PV de recette de bout en bout dans Project OS : générer, viser V1, compl
   await page.getByLabel('Nom de l’espace').fill('Recette paie');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Recette paie'));
   await page.getByLabel('Votre nom').fill('Camille');
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Recette paie');
 
@@ -224,6 +226,8 @@ test('PV : mise à jour depuis les données, puis copie modifiée dans l’édit
   await page.getByLabel('Nom de l’espace').fill('Recette paie');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Recette paie'));
   await page.getByLabel('Votre nom').fill('Camille');
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Recette paie');
 

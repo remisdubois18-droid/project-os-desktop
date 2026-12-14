@@ -22,7 +22,7 @@ const call = (x: BackendApp, m: string, p?: unknown): Promise<any> => (x.call as
 beforeEach(async () => {
   env = testEnv();
   app = env.makeApp();
-  await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'WS' });
+  await app.call('workspace.create', { password: 'essai-chiffrement', directory: join(env.workspacesDir, 'ws'), name: 'WS' });
   p1 = (await app.call('projects.create', { name: 'Infrastructure', methodKey: 'builtin.simple' })).id;
   p2 = (await app.call('projects.create', { name: 'Messagerie', methodKey: 'builtin.simple' })).id;
 });
@@ -66,7 +66,7 @@ describe('base d’avant la migration', () => {
     const sans = BACKEND_MODULES.map((m) => (m.id === 'core' ? { ...m, migrations: m.migrations.filter((x) => !/^core\.0018_/.test(x.id)) } : m));
     const ancien = env.makeApp({ settingsDir: join(env.root, 'reglages-ancien'), modules: sans });
     const dir = join(env.root, 'ancien');
-    await ancien.call('workspace.create', { directory: dir, name: 'Ancien' });
+    await ancien.call('workspace.create', { password: 'essai-chiffrement', directory: dir, name: 'Ancien' });
     const p = (await ancien.call('projects.create', { name: 'Avant', methodKey: 'builtin.simple' })).id;
     const a = (await ancien.call('items.create', { projectId: p, typeKey: 'action', title: 'A' })).id;
     const b = (await ancien.call('items.create', { projectId: p, typeKey: 'action', title: 'B' })).id;
@@ -77,7 +77,7 @@ describe('base d’avant la migration', () => {
     const before = { id: 'lien-ancien', projectId: p, fromId: b, toId: a, kind: 'depends_on', createdAt: '2026-11-01T08:00:00.000Z', createdBy: 'Ancien' };
     await ancien.call('workspace.close');
     const neuf = env.makeApp({ settingsDir: join(env.root, 'reglages-neuf') });
-    await neuf.call('workspace.open', { directory: dir });
+    await neuf.call('workspace.open', { password: 'essai-chiffrement', directory: dir });
     const db = neuf.requireSession().db;
     expect(db.all<{ id: string }>('SELECT id FROM _migrations').some((m) => m.id === 'core.0018_link_timing')).toBe(true);
     expect(db.all<{ id: string; dep_type: string | null; lag_days: number | null }>('SELECT id, dep_type, lag_days FROM links')).toEqual([{ id: before.id, dep_type: null, lag_days: null }]);

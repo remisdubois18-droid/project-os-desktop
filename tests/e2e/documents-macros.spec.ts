@@ -28,6 +28,8 @@ test('modèle .docm : le document généré signale qu’il contient les macros 
   await page.getByLabel('Nom de l’espace').fill('Espace macros');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace macros'));
   await page.getByLabel('Votre nom').fill('Camille Test');
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await api(page, 'methods.importDefinition', { definition: noteMethod() });
   await api(page, 'projects.create', { name: 'Refonte intranet', code: 'PRJ', methodKey: 'test.documents', fields: { objectif: 'Moderniser l’intranet' } });

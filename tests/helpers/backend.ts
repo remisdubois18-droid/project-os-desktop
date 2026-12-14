@@ -1,9 +1,11 @@
 /** Outils de test : application backend réelle sur un dossier temporaire. */
-import { mkdtempSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { BackendApp, type BackendAppOptions } from '../../src/backend/app/backend-app';
 import { removeTreeSync } from '../../src/backend/util/files';
+import { SqliteDb } from '../../src/backend/db/sqlite';
+import { STATION_KEYS_FILE, StationKeyStore, readKeyFile, type WorkspaceKeyFile } from '../../src/backend/workspace/keys';
 
 export interface TestEnv {
   root: string;
@@ -84,4 +86,44 @@ export function retirerAvecReprises(root: string, options: OptionsRetrait = {}):
       attendre(100 * attempt);
     }
   }
+}
+
+/**
+ * Base d'un espace ouverte directement (hors application), avec la clé gardée sur le poste de réglages `settingsDir`
+ * (D-315 : `workspace.sqlite` est chiffrée). Espace sans fichier de clé (base en clair d'avant le chiffrement) : sans clé.
+ */
+export function openWorkspaceDb(directory: string, settingsDir: string, options: { readOnly?: boolean } = {}): SqliteDb {
+  const file = readKeyFile(directory);
+  const kept = file ? new StationKeyStore(settingsDir, null).get(file.keyId) : null;
+  if (file && !kept) throw new Error(`clé de l’espace ${directory} absente du poste ${settingsDir}`);
+  return new SqliteDb(join(directory, 'workspace.sqlite'), { ...options, ...(kept ? { key: kept.key } : {}) });
+}
+
+/**
+ * Résolveur de la clé de base d'une sauvegarde (D-315), pour les essais qui appellent `inspectArchive`/`restoreArchive`
+ * directement : clé jointe à une sauvegarde chiffrée, sinon clé gardée sur l'un des postes d'essai trouvés dans `roots`
+ * (le dossier lui-même ou ses sous-dossiers directs qui contiennent `workspace-keys.json`).
+ */
+export function keptDbKey(roots: readonly string[]): (file: WorkspaceKeyFile, archived: Uint8Array | undefined) => Uint8Array {
+  return (file, archived) => {
+    if (archived) return archived;
+    for (const r of roots) {
+      const candidates = [r, ...(existsSync(r) ? readdirSync(r).map((n) => join(r, n)) : [])];
+      for (const dir of candidates) {
+        if (!existsSync(join(dir, STATION_KEYS_FILE))) continue;
+        const kept = new StationKeyStore(dir, null).get(file.keyId);
+        if (kept) return kept.key;
+      }
+    }
+    throw new Error(`clé ${file.keyId} absente des postes d’essai`);
+  };
+}
+
+/**
+ * Base `dbPath` d'un espace ouverte directement, avec la clé gardée sur l'un des postes d'essai trouvés sous `root`
+ * (`keptDbKey`) ; espace sans fichier de clé (base en clair) : sans clé.
+ */
+export function openWorkspaceDbFile(dbPath: string, root: string, options: { readOnly?: boolean } = {}): SqliteDb {
+  const file = readKeyFile(dirname(dbPath));
+  return new SqliteDb(dbPath, { ...options, ...(file ? { key: keptDbKey([root])(file, undefined) } : {}) });
 }

@@ -33,6 +33,8 @@ const SOUS_PLUS = [
 async function creerEspace(page: Page, s: { workspaces: string }, nom: string): Promise<void> {
   await page.getByLabel('Nom de l’espace').fill(nom);
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, nom));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
 }
 

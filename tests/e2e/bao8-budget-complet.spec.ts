@@ -65,6 +65,8 @@ test('prévision du budget : champs choisis au Studio, coût final estimé, rest
   page.on('dialog', (d) => void d.accept());
   await page.getByLabel('Nom de l’espace').fill('Budget complet');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Budget complet'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   const draft = await draftWithoutNature(page);
 

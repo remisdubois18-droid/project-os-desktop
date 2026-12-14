@@ -8,11 +8,10 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import { SqliteDb } from '../../src/backend/db/sqlite';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import { DB_FILE } from '../../src/backend/workspace/layout';
 import type { BoardContent } from '../../src/core/domain/board-model';
-import { testEnv, type TestEnv } from '../helpers/backend';
+import { openWorkspaceDbFile, testEnv, type TestEnv } from '../helpers/backend';
 
 let env: TestEnv;
 let app: BackendApp;
@@ -60,7 +59,7 @@ describe('T9b : sauvegarde, restauration, jonction à une équipe', () => {
     const copy = join(env.root, 'restauration');
     await app.call('backup.create', { destination: archive });
     await app.call('backup.restore', { path: archive, directory: copy });
-    const db = new SqliteDb(join(copy, DB_FILE));
+    const db = openWorkspaceDbFile(join(copy, DB_FILE), env.root);
     const rows = db.all<{ id: string; archived_at: string | null }>('SELECT id, archived_at FROM board_models ORDER BY created_at, id');
     db.close();
     expect(rows.map((r) => [r.id, r.archived_at !== null])).toEqual([[a.id, false], [b.id, true]]);

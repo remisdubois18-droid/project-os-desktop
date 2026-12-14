@@ -15,6 +15,8 @@ test('espace ouvert sur un autre poste : reprise confirmée, tracée, puis réou
   const wsDir = join(s.workspaces, 'Partage');
   await page.getByLabel('Nom de l’espace').fill('Espace partagé');
   await page.getByLabel('Dossier de l’espace').fill(wsDir);
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.getByRole('navigation', { name: 'Navigation de l’espace' })).toContainText('Espace partagé');
   // Espace local : aucun avertissement « dossier réseau ».

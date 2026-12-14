@@ -31,6 +31,8 @@ async function actionBoard(s: Sandbox, projectName: string) {
   await page.getByLabel('Nom de l’espace').fill('Copie');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Copie'));
   await page.getByLabel('Votre nom').fill('Camille');
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await page.getByTestId('menu-model-choice').getByRole('button', { name: 'Décider plus tard' }).click();
   const draft = await api<{ key: string; version: string; definition: MethodDefinition }>(page, 'methods.createDraft', { from: { key: 'builtin.blank', version: '1.0.0' }, key: 'essai.copie', name: 'Essai copie' });

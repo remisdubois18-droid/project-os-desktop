@@ -38,6 +38,8 @@ const reminders = (page: Page) =>
 async function createSpace(page: Page, dir: string, name: string) {
   await page.getByLabel('Nom de l’espace').fill(name);
   await page.getByLabel('Dossier de l’espace').fill(dir);
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
 }
 

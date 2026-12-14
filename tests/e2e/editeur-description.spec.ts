@@ -29,6 +29,8 @@ async function setup(s: Sandbox, name: string) {
   await applyHostedDisplay(app);
   await page.getByLabel('Nom de l’espace').fill('Éditeur');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Editeur'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Méthode simple/ }).check();
@@ -435,6 +437,8 @@ test('éditeur : description obligatoire dans une section repliée — l’erreu
   await applyHostedDisplay(app);
   await page.getByLabel('Nom de l’espace').fill('Formulaires');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Formulaires'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   // Même montage que `forms.spec.ts` : la description devient obligatoire, dans une section repliée.
   const draft = await api<{ key: string; version: string; definition: { objectTypes: { key: string; fields: { key: string; required?: boolean }[]; form?: unknown }[] } }>(page, 'methods.createDraft', {

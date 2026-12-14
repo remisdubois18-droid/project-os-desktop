@@ -53,6 +53,8 @@ test('diaporama de comité : KPI daté, sans note d’orateur, relu par un lecte
   page.on('pageerror', (e) => erreurs.push(e.message));
   await page.getByLabel('Nom de l’espace').fill('Comité');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Comite'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Méthode simple/ }).check();

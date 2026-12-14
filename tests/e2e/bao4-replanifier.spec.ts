@@ -38,6 +38,8 @@ test('« À replanifier » : alerte, propositions, « Appliquer cette date », �
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.getByLabel('Nom de l’espace').fill('Replanifier');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Replanifier'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await api(page, 'methods.importDefinition', { definition: pilotageSimpleMethod() });
   const project = await api<{ id: string }>(page, 'projects.create', { name: 'Chantier', methodKey: 'exemple.simple_pilotage', fields: {} });

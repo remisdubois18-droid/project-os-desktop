@@ -59,6 +59,8 @@ test('ouvrir avec l’éditeur : copie de travail ouverte, retour modifié → v
   let { app, page } = await launch(s);
   await page.getByLabel('Nom de l’espace').fill('Éditeur');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Éditeur'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Éditeur');
   await api(page, 'methods.importDefinition', { definition: noteMethod() });

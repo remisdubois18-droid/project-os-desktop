@@ -29,6 +29,8 @@ test('message .eml importé comme pièce : « Aperçu du texte » de la version 
   await page.getByLabel('Nom de l’espace').fill('Espace pièces');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace pièces'));
   await page.getByLabel('Votre nom').fill('Camille Test');
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await api(page, 'methods.importDefinition', { definition: noteMethod() });
   const project = await api<{ id: string }>(page, 'projects.create', { name: 'Refonte intranet', code: 'PRJ', methodKey: 'test.documents' });
@@ -62,6 +64,8 @@ test('planning MPX trop long importé comme pièce : coupure annoncée en tête 
   await page.getByLabel('Nom de l’espace').fill('Espace planning');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace planning'));
   await page.getByLabel('Votre nom').fill('Camille Test');
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await api(page, 'methods.importDefinition', { definition: noteMethod() });
   const project = await api<{ id: string }>(page, 'projects.create', { name: 'Refonte intranet', code: 'PRJ', methodKey: 'test.documents' });
@@ -90,6 +94,8 @@ test('planning coupé par la lecture partagée de R : coupure annoncée dans le 
   await page.getByLabel('Nom de l’espace').fill('Espace planning coupé');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace planning coupé'));
   await page.getByLabel('Votre nom').fill('Camille Test');
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await api(page, 'methods.importDefinition', { definition: noteMethod() });
   const project = await api<{ id: string }>(page, 'projects.create', { name: 'Refonte intranet', code: 'PRJ', methodKey: 'test.documents' });
@@ -115,6 +121,8 @@ test('planning MPX importé comme pièce : « Exporter en XML de projet… » é
   await page.getByLabel('Nom de l’espace').fill('Espace export');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace export'));
   await page.getByLabel('Votre nom').fill('Camille Test');
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await api(page, 'methods.importDefinition', { definition: noteMethod() });
   const project = await api<{ id: string }>(page, 'projects.create', { name: 'Refonte intranet', code: 'PRJ', methodKey: 'test.documents' });

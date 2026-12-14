@@ -37,6 +37,8 @@ test('règles de la méthode : composées sans syntaxe, enregistrées, publiées
   page.on('pageerror', (e) => erreurs.push(e.message));
   await page.getByLabel('Nom de l’espace').fill('Regles');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Regles'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Regles');
 

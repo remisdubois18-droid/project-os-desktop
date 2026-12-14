@@ -27,6 +27,8 @@ async function preparer(page: Page, s: Sandbox, accord: boolean): Promise<string
   await page.getByLabel('Nom de l’espace').fill('Espace salle');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace salle'));
   await page.getByLabel('Votre nom').fill('Claire Exemple');
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.getByRole('button', { name: 'Créer l’espace', exact: true }).click();
   await expect(page.locator('.sidebar-ws-name')).toBeVisible();
   if (await page.getByRole('button', { name: 'Choisir « Complet »' }).isVisible()) await page.getByRole('button', { name: 'Choisir « Complet »' }).click();

@@ -308,11 +308,9 @@ export class WorkspaceManager {
       // `WORKSPACE_KEY_NEEDED` (rien n'est modifié). Un espace créé avant le chiffrement est chiffré ici, une fois.
       const keyFile = readKeyFile(directory);
       let key: Uint8Array;
-      let keptKey = false;
       if (keyFile) {
         const resolved = resolveWorkspaceKey(keyFile, this.opts.keys, directory, opts.password);
         key = resolved.key;
-        keptKey = !resolved.fromPassword;
       } else {
         if (!plainDatabase(paths.db)) {
           throw new PosError('WORKSPACE_INVALID', 'Le fichier de clé de l’espace (project-os-key.json) est absent : sa base chiffrée ne peut pas être ouverte. Restaurez une sauvegarde de l’espace.', { directory });
@@ -332,10 +330,9 @@ export class WorkspaceManager {
         if (check?.quick_check !== 'ok') throw new Error(check?.quick_check ?? 'contrôle impossible');
       } catch (e) {
         if (PosError.is(e)) throw e;
-        // Clé gardée sur ce poste qui n'ouvre pas la base (fichier de clé remplacé, profil restauré) : le mot de passe est demandé.
-        if (keptKey && keyFile && (e as { errstr?: unknown }).errstr === 'SQLITE_NOTADB') {
-          throw workspacePasswordNeededError(directory, keyFile.password ? 'needed' : 'none');
-        }
+        // Clé de ce `keyId` (gardée ou ouverte par le mot de passe) qui n'ouvre pas la base : les identifiants de clé sont
+        // tirés au hasard et une clé n'est jamais remplacée sous le même identifiant ; la base est donc endommagée ou
+        // remplacée par celle d'un autre espace (WORKSPACE_INVALID ci-dessous).
         // Base impossible à ouvrir par le système (chemin trop long, accès refusé) : expliqué (EC-60, revue MC66-CO-1) ;
         // une base lue mais endommagée reste `WORKSPACE_INVALID`.
         const explained = explainWorkspaceFsFailure(e, directory, 'ouvert');

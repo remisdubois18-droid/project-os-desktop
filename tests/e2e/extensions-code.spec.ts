@@ -60,6 +60,8 @@ test('extension à code : signature affichée, accord explicite, échec explicit
   const { app, page } = await launch(s);
   await page.getByLabel('Nom de l’espace').fill('Extensions à code');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Code'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   const project = await api<{ id: string }>(page, 'projects.create', { name: 'Projet de démonstration', methodKey: 'builtin.simple' });
   await api(page, 'items.create', { projectId: project.id, typeKey: 'action', title: 'Action de démonstration' });

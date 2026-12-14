@@ -23,6 +23,8 @@ test('aperçu d’un fichier refusé (octets nuls) : seul le refus est affiché'
   const { app, page } = await launch(s);
   await page.getByLabel('Nom de l’espace').fill('Espace refus');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace refus'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Import', exact: true }).click();
   await page.getByRole('radio', { name: /Nouveau projet/ }).check();
@@ -52,6 +54,8 @@ test('MC18-R-9 : CSV de plus de 5 000 lignes refusé, sans « Détecté : … »
   const { app, page } = await launch(s);
   await page.getByLabel('Nom de l’espace').fill('Espace long');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace long'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Import', exact: true }).click();
   await page.getByRole('radio', { name: /Nouveau projet/ }).check();

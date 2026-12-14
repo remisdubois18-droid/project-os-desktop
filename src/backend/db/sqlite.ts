@@ -11,6 +11,7 @@
  * numérique étendu, `errstr`), seule forme que connaît le reste du logiciel (`workspace/fs-failure.ts`).
  */
 import Database from 'better-sqlite3-multiple-ciphers';
+import { PosError } from '../../core/contracts/errors';
 
 type NativeDb = Database.Database;
 type NativeStatement = Database.Statement<unknown[], unknown>;
@@ -201,6 +202,79 @@ export function quoteIdent(name: string): string {
   return `"${name.replaceAll('"', '""')}"`;
 }
 
+/**
+ * Paramètres numérotés (`?1`, `?2`…) : `node:sqlite` les lie par position, le moteur chiffrant les traite comme des noms.
+ * L'instruction est réécrite avec des noms (`@p1`, `@p2`…) hors des chaînes, identifiants entre guillemets et
+ * commentaires ; `numbered` liste les numéros employés. Le mélange `?` et `?N` est refusé (aucune requête n'en fait).
+ */
+function numberedParameters(sql: string): { sql: string; numbered: number[] } | null {
+  let out = '';
+  let i = 0;
+  const used = new Set<number>();
+  let anonymous = false;
+  while (i < sql.length) {
+    const c = sql[i]!;
+    if (c === "'" || c === '"' || c === '`' || c === '[') {
+      const close = c === '[' ? ']' : c;
+      let j = i + 1;
+      while (j < sql.length) {
+        if (sql[j] === close) {
+          if (close !== ']' && sql[j + 1] === close) j += 2;
+          else break;
+        } else j++;
+      }
+      out += sql.slice(i, j + 1);
+      i = j + 1;
+    } else if (c === '-' && sql[i + 1] === '-') {
+      const j = sql.indexOf('\n', i);
+      const end = j < 0 ? sql.length : j;
+      out += sql.slice(i, end);
+      i = end;
+    } else if (c === '/' && sql[i + 1] === '*') {
+      const j = sql.indexOf('*/', i + 2);
+      const end = j < 0 ? sql.length : j + 2;
+      out += sql.slice(i, end);
+      i = end;
+    } else if (c === '?') {
+      const m = /^\?(\d+)/.exec(sql.slice(i));
+      if (m) {
+        used.add(Number(m[1]));
+        out += `@p${Number(m[1])}`;
+        i += m[0].length;
+      } else {
+        anonymous = true;
+        out += c;
+        i++;
+      }
+    } else {
+      out += c;
+      i++;
+    }
+  }
+  if (used.size === 0) return null;
+  if (anonymous) throw new TypeError('Paramètres « ? » et « ?N » mêlés dans une même instruction : non pris en charge.');
+  return { sql: out, numbered: [...used] };
+}
+
+/**
+ * Entiers lus : le moteur les rend en `bigint` (`safeIntegers`), convertis ici en nombres. Au-delà de ±2^53, refus
+ * `ERR_OUT_OF_RANGE`, comme `node:sqlite` : jamais d'arrondi silencieux.
+ */
+function safeRow<T>(row: T): T {
+  if (row === null || typeof row !== 'object') return row;
+  const r = row as Record<string, unknown>;
+  for (const k in r) {
+    const v = r[k];
+    if (typeof v === 'bigint') {
+      if (v > BigInt(Number.MAX_SAFE_INTEGER) || v < BigInt(Number.MIN_SAFE_INTEGER)) {
+        throw Object.assign(new RangeError(`Valeur entière hors de ±2^53 dans la colonne « ${k} » : ${v}`), { code: 'ERR_OUT_OF_RANGE' });
+      }
+      r[k] = Number(v);
+    }
+  }
+  return row;
+}
+
 function bind(params: unknown[]): SqlValue[] {
   return params.map((p) => {
     if (p === undefined || p === null) return null;
@@ -257,6 +331,7 @@ export function isPlainDatabaseHeader(header: Uint8Array): boolean {
 export class SqliteDb implements Db {
   private readonly db: NativeDb;
   private readonly cache = new Map<string, NativeStatement>();
+  private readonly numbered = new WeakMap<NativeStatement, number[]>();
   private depth = 0;
   private spCounter = 0;
   /**
@@ -273,7 +348,18 @@ export class SqliteDb implements Db {
     this.#key = options.key ? Buffer.from(options.key) : undefined;
     const readonly = options.readOnly ?? false;
     // Comme `node:sqlite` : une base absente est créée, sauf en lecture seule (refus « unable to open database file »).
-    this.db = guarded(() => new Database(path, { readonly, fileMustExist: readonly, ...(bindingPath ? { nativeBinding: bindingPath } : {}) }));
+    this.db = guarded(() => {
+      try {
+        return new Database(path, { readonly, fileMustExist: readonly, ...(bindingPath ? { nativeBinding: bindingPath } : {}) });
+      } catch (e) {
+        // Module natif absent ou refusé par le système : défaut de l'installation, jamais présenté comme une base endommagée.
+        const code = (e as { code?: unknown }).code;
+        if (code === 'MODULE_NOT_FOUND' || code === 'ERR_DLOPEN_FAILED') {
+          throw new PosError('INTERNAL', 'Le moteur de base de données du logiciel est absent ou endommagé : réinstallez Project OS.', { message: e instanceof Error ? e.message : String(e) });
+        }
+        throw e;
+      }
+    });
     try {
       if (options.key) {
         applyKey(this.db, options.key);
@@ -302,10 +388,22 @@ export class SqliteDb implements Db {
   private stmt(sql: string): NativeStatement {
     let s = this.cache.get(sql);
     if (!s) {
-      s = guarded(() => this.db.prepare(sql));
+      const numbered = numberedParameters(sql);
+      s = guarded(() => this.db.prepare(numbered ? numbered.sql : sql));
+      if (s.reader) s.safeIntegers(true);
+      if (numbered) this.numbered.set(s, numbered.numbered);
       this.cache.set(sql, s);
     }
     return s;
+  }
+
+  /** Valeurs à lier : par position, ou par nom pour une instruction à paramètres numérotés (`numberedParameters`). */
+  private args(s: NativeStatement, params: unknown[]): unknown[] {
+    const values = bind(params);
+    const numbered = this.numbered.get(s);
+    if (!numbered) return values;
+    if (values.length > Math.max(...numbered)) throw new RangeError('Too many parameter values were provided');
+    return [Object.fromEntries(numbered.map((n) => [`p${n}`, n <= values.length ? values[n - 1] : null]))];
   }
 
   exec(sql: string): void {
@@ -314,7 +412,7 @@ export class SqliteDb implements Db {
 
   run(sql: string, ...params: unknown[]): RunResult {
     const s = this.stmt(sql);
-    const values = bind(params);
+    const values = this.args(s, params);
     const r = guarded(() => s.run(...values));
     return { changes: Number(r.changes), lastInsertRowid: Number(r.lastInsertRowid) };
   }
@@ -322,26 +420,28 @@ export class SqliteDb implements Db {
   /** Lecture d'une ligne ; une instruction qui ne rend rien (écriture, réglage) est exécutée et rend `undefined`, comme `node:sqlite`. */
   get<T = Row>(sql: string, ...params: unknown[]): T | undefined {
     const s = this.stmt(sql);
-    const values = bind(params);
+    const values = this.args(s, params);
     return guarded(() => {
       if (!s.reader) {
         s.run(...values);
         return undefined;
       }
-      return s.get(...values) as T | undefined;
+      return safeRow(s.get(...values) as T | undefined);
     });
   }
 
   /** Lecture de toutes les lignes ; une instruction qui ne rend rien est exécutée et rend `[]`, comme `node:sqlite`. */
   all<T = Row>(sql: string, ...params: unknown[]): T[] {
     const s = this.stmt(sql);
-    const values = bind(params);
+    const values = this.args(s, params);
     return guarded(() => {
       if (!s.reader) {
         s.run(...values);
         return [];
       }
-      return s.all(...values) as T[];
+      const rows = s.all(...values) as T[];
+      for (const row of rows) safeRow(row);
+      return rows;
     });
   }
 

@@ -88,6 +88,8 @@ async function preparer(page: Page, s: Sandbox): Promise<Prepared> {
   await page.getByLabel('Nom de l’espace').fill('Espace B-4');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace B-4'));
   await page.getByLabel('Votre nom').fill('Camille Test');
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Méthode simple/ }).check();

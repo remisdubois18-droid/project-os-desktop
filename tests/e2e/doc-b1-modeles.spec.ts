@@ -52,6 +52,8 @@ test('relevé de décisions et PV de mise en production : ajout à mes modèles,
   const { app, page } = await launch(s);
   await page.getByLabel('Nom de l’espace').fill('Espace décisions');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace decisions'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace décisions');
   await api(page, 'methods.importDefinition', { definition: services_2_2_0 });

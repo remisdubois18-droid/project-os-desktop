@@ -21,6 +21,8 @@ test('personnalisation : Mon travail, menu rangé, modèles, Toutes les rubrique
   let { app, page } = await launch(s);
   await page.getByLabel('Nom de l’espace').fill('Personnalisation');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Perso'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
 
   // UI-08 : sans disposition de menu enregistrée, le choix du modèle est proposé — trois modèles (A1 : « Personne

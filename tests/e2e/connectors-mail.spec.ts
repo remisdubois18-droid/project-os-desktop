@@ -20,6 +20,8 @@ test('messagerie : compte créé depuis l’écran ; mot de passe selon le coffr
     await page.getByLabel('Nom de l’espace').fill('Espace messagerie');
     await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace messagerie'));
     await page.getByLabel('Votre nom').fill('Camille Test');
+    await page.locator('#ws-password').fill('essai-chiffrement');
+    await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace messagerie');
     // Disponibilité du coffre lue par l'application (même coffre du poste que la messagerie) : connexion d'essai créée

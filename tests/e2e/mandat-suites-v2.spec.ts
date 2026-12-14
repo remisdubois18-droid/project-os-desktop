@@ -44,6 +44,8 @@ test('charge : séparation par la marque de `finance.workload`', async () => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.getByLabel('Nom de l’espace').fill('Charge marquée');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'ChargeMarquee'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await api(page, 'methods.importDefinition', { definition: pilotageSimpleMethod() });
   const project = await api<{ id: string }>(page, 'projects.create', { name: 'Chantier', methodKey: 'exemple.simple_pilotage', fields: {} });
@@ -93,6 +95,8 @@ test('« Mon travail » : échéance en jours de travail à part ; retour à « 
   await page.getByLabel('Nom de l’espace').fill('Retour');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Retour'));
   await page.getByLabel('Votre nom').fill('Bruno Morel');
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
   const today = isoToday();
@@ -237,6 +241,8 @@ test('PDF du dossier d’opportunité : montants du rapprochement figé en mode 
   const { app, page } = await launch(s);
   await page.getByLabel('Nom de l’espace').fill('Dossier');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Dossier'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   const draft = await api<{ key: string; version: string; definition: MethodDefinition }>(page, 'methods.createDraft', { from: { key: simpleMethod.key, version: simpleMethod.version }, key: 'test.dossier', name: 'Méthode simple avec analyses' });
   const fin = withRecommendedFinance(draft.definition);

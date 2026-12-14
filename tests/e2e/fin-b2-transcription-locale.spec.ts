@@ -33,6 +33,8 @@ test('UC-31 moteur local factice : accord retiré → aucun texte ; accord redon
     await page.getByLabel('Nom de l’espace').fill('Local');
     await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Local'));
     await page.getByLabel('Votre nom').fill('Camille Test');
+    await page.locator('#ws-password').fill('essai-chiffrement');
+    await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Local');
     const project = await ok<{ id: string }>(page, 'projects.create', { name: 'Refonte', methodKey: 'builtin.simple' });

@@ -35,6 +35,8 @@ test('planification MPX importée depuis l’assistant : table choisie, dates co
   const { app, page } = await launch(s);
   await page.getByLabel('Nom de l’espace').fill('Espace MPX');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace MPX'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
   await nav.getByRole('button', { name: 'Import', exact: true }).click();
