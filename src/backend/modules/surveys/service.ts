@@ -59,6 +59,8 @@ import {
   type SurveySummary,
 } from '../../../core/surveys';
 import type { WorkspaceSession } from '../../workspace/session';
+import type { TrashEntry } from '../../../core/trash';
+import type { PurgeOwned } from '../types';
 
 export const URN_ELSEWHERE = 'Les bulletins sont tenus sur le poste qui a ouvert le sondage.';
 const ANONYMOUS_NO_NAMED = 'Ce sondage est anonyme : une réponse y entre par l’urne ou par la recopie d’un bulletin, jamais sous un nom.';
@@ -94,6 +96,9 @@ interface DefRow {
   updated_at: string;
   updated_by: string;
   meeting_id: string | null;
+  /** D-326 : sondage en corbeille (date, auteur), ou `NULL`. */
+  deleted_at?: string | null;
+  deleted_by?: string | null;
 }
 
 interface ResponseRow {
@@ -138,7 +143,7 @@ export class SurveyService {
   /* ------------------------------------------------------------------ lectures de lignes */
 
   private row(id: string): DefRow {
-    const row = this.s.db.get<DefRow>('SELECT * FROM survey_defs WHERE id = ?', id);
+    const row = this.s.db.get<DefRow>('SELECT * FROM survey_defs WHERE id = ? AND deleted_at IS NULL', id);
     if (!row) throw new PosError('NOT_FOUND', 'Sondage introuvable : rouvrez la liste des sondages et recommencez.', { id });
     return row;
   }
@@ -408,8 +413,8 @@ export class SurveyService {
     const seen = new Map<string, boolean>();
     const rows =
       meetingId === undefined
-        ? this.s.db.all<DefRow>('SELECT * FROM survey_defs WHERE project_id = ? ORDER BY created_at DESC, id', projectId)
-        : this.s.db.all<DefRow>('SELECT * FROM survey_defs WHERE project_id = ? AND meeting_id = ? ORDER BY created_at DESC, id', projectId, meetingId);
+        ? this.s.db.all<DefRow>('SELECT * FROM survey_defs WHERE project_id = ? AND deleted_at IS NULL ORDER BY created_at DESC, id', projectId)
+        : this.s.db.all<DefRow>('SELECT * FROM survey_defs WHERE project_id = ? AND meeting_id = ? AND deleted_at IS NULL ORDER BY created_at DESC, id', projectId, meetingId);
     return rows.map((r) => ({
       id: r.id,
       projectId: r.project_id,
@@ -759,7 +764,7 @@ export class SurveyService {
   }
 
   /**
-   * Retrait : réponses, bulletins, compteur et sondage. **La révision est contrôlée à l'origine et au point** (relance 4) : un
+   * Retrait (D-326) : le sondage passe en corbeille, avec ses réponses, bulletins et compteur (effacés seulement par la suppression définitive). **La révision est contrôlée à l'origine et au point** (relance 4) : un
    * retrait fait sur une version que l'équipe n'a plus est refusé au point — il supprimerait, au rejeu, les réponses et les
    * bulletins de tous les postes. **Et le sondage vu** (relance 5, `requireSeen`) : à révision égale, un retrait qui porte une
    * autre définition que celle de la ligne est refusé de même. Reçu du point, il s'applique sans ces contrôles. *Limite* : le poste dont le retrait est refusé
@@ -774,10 +779,9 @@ export class SurveyService {
         this.requireSeen(row, p.definition);
       }
       if (!this.replayed) this.writableProject(row.project_id);
-      this.s.db.run('DELETE FROM survey_responses WHERE survey_id = ?', row.id);
-      this.dropBallots(row.id);
-      this.s.db.run('DELETE FROM survey_defs WHERE id = ?', row.id);
-      this.record(row, 'removed', `Sondage retiré : « ${row.title} »`);
+      // DATA-03 (D-326) : le sondage passe en corbeille avec ses réponses et ses bulletins ; seule la suppression définitive les efface.
+      this.s.db.run('UPDATE survey_defs SET deleted_at = ?, deleted_by = ?, rev = rev + 1 WHERE id = ?', this.s.now(), this.s.actor.name, row.id);
+      this.record(row, 'removed', `Sondage mis à la corbeille : « ${row.title} »`);
       return { id: row.id };
     });
   }
@@ -910,4 +914,56 @@ export class SurveyService {
     );
     return { recorded: true };
   }
+}
+
+/* ------------------------------------------------------------------ corbeille commune (DATA-03, D-326) */
+
+function surveyTrashEntry(r: DefRow): TrashEntry {
+  return {
+    kind: 'survey',
+    id: r.id,
+    projectId: r.project_id,
+    ref: null,
+    title: r.title,
+    typeLabel: 'Sondage',
+    deletedAt: r.deleted_at ?? r.updated_at,
+    deletedBy: r.deleted_by ?? r.updated_by,
+  };
+}
+
+/** Sondages en corbeille d'un projet. */
+export function surveysInTrash(s: WorkspaceSession, projectId: string): TrashEntry[] {
+  return s.db.all<DefRow>('SELECT * FROM survey_defs WHERE project_id = ? AND deleted_at IS NOT NULL', projectId).map(surveyTrashEntry);
+}
+
+/** Restauration depuis la corbeille (D-326) : le sondage revient avec ses réponses et dans son état. */
+export function restoreSurvey(s: WorkspaceSession, id: string): TrashEntry {
+  return s.tx(() => {
+    const row = s.db.get<DefRow>('SELECT * FROM survey_defs WHERE id = ? AND deleted_at IS NOT NULL', id);
+    if (!row) throw new PosError('NOT_FOUND', 'Ce sondage n’est pas dans la corbeille.', { id });
+    s.projects.assertWritable(s.projects.get(row.project_id));
+    s.db.run('UPDATE survey_defs SET deleted_at = NULL, deleted_by = NULL, rev = rev + 1 WHERE id = ?', id);
+    s.record({ projectId: row.project_id, entityKind: 'survey', entityId: row.id, action: 'survey.restored', data: { title: row.title, summary: `Sondage restauré : « ${row.title} »` } });
+    return surveyTrashEntry(row);
+  });
+}
+
+/** Suppression définitive de sondages en corbeille : réponses nominatives, bulletins, compteur, sondage (appelée par `trash`). */
+export function purgeSurveys(s: WorkspaceSession, projectId: string, ids: readonly string[]): PurgeOwned {
+  const entityIds: string[] = [];
+  for (const id of ids) {
+    if (!s.db.get('SELECT 1 AS x FROM survey_defs WHERE id = ? AND project_id = ? AND deleted_at IS NOT NULL', id, projectId)) continue;
+    entityIds.push(...s.db.all<{ id: string }>('SELECT id FROM survey_responses WHERE survey_id = ?', id).map((r) => r.id));
+    s.db.run('DELETE FROM survey_responses WHERE survey_id = ?', id);
+    s.db.run('DELETE FROM survey_ballot_answers WHERE survey_id = ?', id);
+    s.db.run('DELETE FROM survey_ballot_counts WHERE survey_id = ?', id);
+    s.db.run('DELETE FROM survey_defs WHERE id = ?', id);
+  }
+  return { entityIds };
+}
+
+/** Réunions effacées définitivement : les sondages qui y étaient rattachés restent, sans réunion. */
+export function purgeSurveyItemData(s: WorkspaceSession, projectId: string, itemIds: readonly string[]): PurgeOwned {
+  for (const id of itemIds) s.db.run('UPDATE survey_defs SET meeting_id = NULL WHERE project_id = ? AND meeting_id = ?', projectId, id);
+  return {};
 }
