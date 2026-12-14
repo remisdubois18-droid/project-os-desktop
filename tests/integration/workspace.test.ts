@@ -2,9 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { SqliteDb } from '../../src/backend/db/sqlite';
 import { DB_FILE, LOCK_FILE, MANIFEST_FILE } from '../../src/backend/workspace/layout';
-import { testEnv, type TestEnv } from '../helpers/backend';
+import { openWorkspaceDbFile, testEnv, type TestEnv } from '../helpers/backend';
 
 let env: TestEnv;
 beforeEach(() => {
@@ -106,7 +105,7 @@ describe('espace de travail local (UC-02)', () => {
     const a = env.makeApp();
     await a.call('workspace.create', { directory: dir, name: 'Futur' });
     a.dispose();
-    const db = new SqliteDb(join(dir, DB_FILE));
+    const db = openWorkspaceDbFile(join(dir, DB_FILE), env.root);
     db.run(`INSERT INTO _migrations (id, module, description, applied_at, app_version) VALUES ('core.9999_futur', 'core', 'x', 'x', '9.0.0')`);
     db.close();
     const b = env.makeApp();

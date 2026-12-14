@@ -23,7 +23,9 @@ export const LAYER_EXTERNAL = {
 // - echarts : graphiques (BAO-6, D-255), import découpé et français dans un seul fichier chargé à la demande
 //   (`renderer/components/chart/echarts-setup.ts`) ; jamais `echarts` entier (toute la bibliothèque entrerait).
 // - @xyflow/react, @dagrejs/dagre : canevas et disposition automatique des schémas (SCHEMAS, D-258), dans `renderer/components/diagram/` seulement.
+// - better-sqlite3-multiple-ciphers : moteur SQLite chiffré de la base de l'espace (SEC-01, D-315), dans l'adaptateur `backend/db/sqlite.ts` seulement.
 export const SCOPED_EXTERNAL = [
+  { pkg: 'better-sqlite3-multiple-ciphers', re: /^better-sqlite3-multiple-ciphers$/, where: 'backend/db/sqlite.ts', allows: (f) => f === 'backend/db/sqlite.ts' },
   { pkg: 'lucide-react', re: /^lucide-react$/, where: 'renderer/components/icons.tsx', allows: (f) => f === 'renderer/components/icons.tsx', names: (list) => list.length > 0 && list.every((n) => /^[A-Z]\w*$/.test(n) && n !== 'Icon') },
   { pkg: 'node-diff3', re: /^node-diff3$/, where: 'core/ ou backend/', allows: (f) => f.startsWith('core/') || f.startsWith('backend/') },
   { pkg: 'imapflow', re: /^imapflow$/, where: 'backend/modules/connectors/', allows: (f) => f.startsWith('backend/modules/connectors/') },

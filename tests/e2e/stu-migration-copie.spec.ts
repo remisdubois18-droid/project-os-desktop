@@ -17,6 +17,9 @@ test('passage d’un projet à une copie de sa méthode, puis annulation', async
   page.on('dialog', (d) => void d.accept());
   await page.getByLabel('Nom de l’espace').fill('Structure');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Structure'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Structure');
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
@@ -97,6 +100,9 @@ test('copie déjà utilisée par un projet : disposition non reprise, tableau de
   page.on('dialog', (d) => void d.accept());
   await page.getByLabel('Nom de l’espace').fill('Structure');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Structure'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Structure');
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });

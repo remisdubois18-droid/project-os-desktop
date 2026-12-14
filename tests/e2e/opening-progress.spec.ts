@@ -8,15 +8,16 @@
 import { expect, test } from '@playwright/test';
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 import { ensureTestVault, launch, sandbox, shot } from './app';
+import { openWorkspaceDbWithPassword } from '../helpers/backend';
 
 const MIGRATION = 'portfolio.0001_capacities';
 
 function pendingMigrationPresent(dir: string): boolean {
-  const db = new DatabaseSync(join(dir, 'workspace.sqlite'), { readOnly: true });
+  // Base chiffrée (D-315) : ouverte avec le mot de passe de l'espace.
+  const db = openWorkspaceDbWithPassword(dir, 'essai-chiffrement', { readOnly: true });
   try {
-    return db.prepare('SELECT id FROM _migrations WHERE id = ?').get(MIGRATION) !== undefined;
+    return db.get('SELECT id FROM _migrations WHERE id = ?', MIGRATION) !== undefined;
   } finally {
     db.close();
   }
@@ -31,6 +32,9 @@ test('mise à jour d’un espace à l’ouverture : progression, annulation sans
   let { app, page } = await launch(s);
   await page.getByLabel('Nom de l’espace').fill('Ancien espace');
   await page.getByLabel('Dossier de l’espace').fill(dir);
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Ancien espace');
   await ensureTestVault(page);
@@ -41,7 +45,7 @@ test('mise à jour d’un espace à l’ouverture : progression, annulation sans
   });
   await app.close();
 
-  const db = new DatabaseSync(join(dir, 'workspace.sqlite'));
+  const db = openWorkspaceDbWithPassword(dir, 'essai-chiffrement');
   db.exec(`DROP TABLE portfolio_capacities; DELETE FROM _migrations WHERE id = '${MIGRATION}';`);
   db.close();
   const many = join(dir, 'files', 'pieces');

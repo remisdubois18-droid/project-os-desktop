@@ -13,6 +13,8 @@ export function inspectFormatResources(dir: string): Promise<string[]>;
 export function inspectSheetjsComponent(dir: string, required?: boolean): string[];
 /** Répertoire du composant Access ; absence permise sauf required=true. */
 export function inspectAccessComponent(dir: string, required?: boolean): string[];
+/** Module SQLite chiffrant (D-315) : `resources/sqlite` ne contient que `expected`, identique au module du paquet npm. */
+export function inspectSqliteComponent(root: string, expected: string, required: boolean): string[];
 /** Ressources ODB ; source=true lit la passerelle canonique sous scripts/odb, absence permise sauf required=true. */
 export function inspectOdbComponent(dir: string, opts?: { required?: boolean; source?: boolean }): string[];
 /** Options de `inspectExtraResources` (garde SEC-H-3) : `win` paquet Windows (sherpa-onnx exigé), `required` moteur

@@ -38,7 +38,7 @@ beforeEach(async () => {
   dir = join(env.workspacesDir, 'ws');
   shared = join(env.root, 'partage');
   mkdirSync(shared, { recursive: true });
-  workspaceId = (await app.call('workspace.create', { directory: dir, name: 'WS' })).id;
+  workspaceId = (await app.call('workspace.create', { password: 'essai-chiffrement', rememberOnStation: true, directory: dir, name: 'WS' })).id;
   await app.call('methods.importDefinition', { definition: noteMethod() });
   const projectId = (await app.call('projects.create', { name: 'P', code: 'P', methodKey: NOTE_METHOD_KEY })).id;
   const t = await app.call('documents.importTemplate', { sourcePath: join(CORPUS_DIR, 'texte', 'note.odt'), name: 'Note', methodKey: NOTE_METHOD_KEY, typeKey: 'note' });
@@ -53,7 +53,7 @@ afterEach(() => env.cleanup());
 describe('ouverture à l’accueil d’un espace dont les documents sont dans un dossier partagé non réglé', () => {
   it('sans dossier : refus qui désigne le fichier de document manquant (impasse de P4B, signal utilisé par l’écran)', async () => {
     const station = otherStation();
-    const refused = await failure(station.call('workspace.open', { directory: dir }));
+    const refused = await failure(station.call('workspace.open', { password: 'essai-chiffrement', rememberOnStation: true, directory: dir }));
     expect(refused?.code).toBe('WORKSPACE_INVALID');
     expect(refused?.details).toMatchObject({ integrity: 'missing_file' });
     expect(String(refused?.details?.path)).toMatch(/^files\/documents\//);
@@ -63,7 +63,7 @@ describe('ouverture à l’accueil d’un espace dont les documents sont dans un
 
   it('avec le dossier partagé : l’espace s’ouvre, le réglage est écrit sous l’identifiant de l’espace et les documents sont relus dans le partage', async () => {
     const station = otherStation();
-    const info = await station.call('workspace.open', { directory: dir, documentsFolderPath: shared });
+    const info = await station.call('workspace.open', { password: 'essai-chiffrement', rememberOnStation: true, directory: dir, documentsFolderPath: shared });
     expect(info.id).toBe(workspaceId);
     expect(station.settings.get().documentsFolders).toEqual({ [workspaceId]: shared });
     const v = (await station.call('documents.get', { documentId })).versions[0]!;
@@ -75,7 +75,7 @@ describe('ouverture à l’accueil d’un espace dont les documents sont dans un
     const station = otherStation();
     const wrong = join(env.root, 'autre-partage');
     mkdirSync(wrong, { recursive: true });
-    const refused = await failure(station.call('workspace.open', { directory: dir, documentsFolderPath: wrong }));
+    const refused = await failure(station.call('workspace.open', { password: 'essai-chiffrement', rememberOnStation: true, directory: dir, documentsFolderPath: wrong }));
     expect(refused?.code).toBe('VALIDATION');
     expect(refused?.message).toMatch(/ne contient pas les documents de cet espace/);
     expect(station.settings.get().documentsFolders).toEqual({});
@@ -84,11 +84,11 @@ describe('ouverture à l’accueil d’un espace dont les documents sont dans un
 
   it('refuse un dossier inaccessible, relatif ou situé dans l’espace : rien n’est écrit', async () => {
     const station = otherStation();
-    const absent = await failure(station.call('workspace.open', { directory: dir, documentsFolderPath: join(env.root, 'absent') }));
+    const absent = await failure(station.call('workspace.open', { password: 'essai-chiffrement', rememberOnStation: true, directory: dir, documentsFolderPath: join(env.root, 'absent') }));
     expect(absent?.code).toBe('VALIDATION');
     expect(absent?.message).toMatch(/injoignable/);
-    expect((await failure(station.call('workspace.open', { directory: dir, documentsFolderPath: 'relatif/partage' })))?.message).toMatch(/chemin complet/);
-    expect((await failure(station.call('workspace.open', { directory: dir, documentsFolderPath: join(dir, 'docs') })))?.message).toMatch(/en dehors du dossier de l’espace/);
+    expect((await failure(station.call('workspace.open', { password: 'essai-chiffrement', rememberOnStation: true, directory: dir, documentsFolderPath: 'relatif/partage' })))?.message).toMatch(/chemin complet/);
+    expect((await failure(station.call('workspace.open', { password: 'essai-chiffrement', rememberOnStation: true, directory: dir, documentsFolderPath: join(dir, 'docs') })))?.message).toMatch(/en dehors du dossier de l’espace/);
     expect(station.settings.get().documentsFolders).toEqual({});
     expect(station.currentSession).toBeNull();
   });
@@ -96,9 +96,9 @@ describe('ouverture à l’accueil d’un espace dont les documents sont dans un
   it('ignore le dossier proposé quand l’espace contient ses documents (aucun réglage inutile)', async () => {
     const solo = otherStation();
     const soloDir = join(env.workspacesDir, 'solo');
-    await solo.call('workspace.create', { directory: soloDir, name: 'Solo' });
+    await solo.call('workspace.create', { password: 'essai-chiffrement', rememberOnStation: true, directory: soloDir, name: 'Solo' });
     await solo.call('workspace.close', {});
-    await solo.call('workspace.open', { directory: soloDir, documentsFolderPath: shared });
+    await solo.call('workspace.open', { password: 'essai-chiffrement', rememberOnStation: true, directory: soloDir, documentsFolderPath: shared });
     expect(solo.settings.get().documentsFolders).toEqual({});
   });
 });

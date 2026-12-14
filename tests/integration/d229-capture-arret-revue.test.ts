@@ -11,11 +11,12 @@
  * Le reste de l'en-tête est celui de `d229-capture-arret.test.ts`.
  */
 import { appendFileSync, existsSync, linkSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
-import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BackendApp } from '../../src/backend/app/backend-app';
+import type { SqliteDb } from '../../src/backend/db/sqlite';
+import { openWorkspaceDb } from '../helpers/backend';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 
 const NOTICE = { purpose: 'Rédiger le compte rendu du comité', controller: 'Direction de projet', recipients: 'Membres du comité', contact: 'projet@exemple.invalid', other: '' };
@@ -225,10 +226,10 @@ describe('D229-CAPTURE-ARRET — revue adverse (R1 à R5)', () => {
     const { captureId, first } = await captureWith300(meetingId);
     const w = writerOf(captureId);
     const finish = w.finish.bind(w);
-    let other: DatabaseSync | null = null;
+    let other: SqliteDb | null = null;
     w.finish = async () => {
       const done = await finish();
-      other = new DatabaseSync(join(wsDir, 'workspace.sqlite'));
+      other = openWorkspaceDb(wsDir, join(root, 'settings'));
       other.exec('PRAGMA busy_timeout = 0');
       other.exec('BEGIN IMMEDIATE');
       return done;
@@ -236,8 +237,8 @@ describe('D229-CAPTURE-ARRET — revue adverse (R1 à R5)', () => {
     const t0 = Date.now();
     const err = await app.call('recordings.stopCapture', { captureId }).then(() => null, (e: Error) => e);
     console.log('R4 erreur de l’arrêt :', err?.message, (err as { code?: string })?.code, `${Date.now() - t0} ms`);
-    (other as DatabaseSync | null)?.exec('ROLLBACK');
-    (other as DatabaseSync | null)?.close();
+    (other as SqliteDb | null)?.exec('ROLLBACK');
+    (other as SqliteDb | null)?.close();
     console.log('R4 fichiers :', filesOf(meetingId, captureId));
     const st = await app.call('recordings.meeting', { meetingId });
     console.log('R4 capture (même session) :', JSON.stringify(st.captures.map((c) => ({ status: c.status, bytes: c.bytes, keepable: c.keepable }))));

@@ -9,10 +9,9 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import { SqliteDb } from '../../src/backend/db/sqlite';
 import { DB_FILE } from '../../src/backend/workspace/layout';
 import { createMarksQueue, EMPTY_MARKS, type MarksIO, type MarksSnapshot, type ProjectMarks } from '../../src/core/domain/project-marks';
-import { testEnv, type TestEnv } from '../helpers/backend';
+import { openWorkspaceDbFile, testEnv, type TestEnv } from '../helpers/backend';
 
 let env: TestEnv;
 let app: BackendApp;
@@ -115,7 +114,7 @@ describe('sauvegarde puis restauration', () => {
     const copy = join(env.root, 'restauration');
     await app.call('backup.create', { destination: archive });
     await app.call('backup.restore', { path: archive, directory: copy });
-    const db = new SqliteDb(join(copy, DB_FILE));
+    const db = openWorkspaceDbFile(join(copy, DB_FILE), env.root);
     const row = db.get<{ data: string }>("SELECT data FROM ui_preferences WHERE account_key = 'local' AND scope = 'projects'");
     db.close();
     expect(JSON.parse(row!.data)).toMatchObject({ favorites: [uuid(1)], recent: [uuid(2)] });
