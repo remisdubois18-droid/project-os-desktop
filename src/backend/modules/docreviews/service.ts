@@ -34,6 +34,7 @@ import type { DocReviewCircuit, DocReviewList, DocReviewReviewer } from '../../.
 import { dayOfInstant, visaStandingOf, type EvidenceReviewer } from '../../../core/domain/obligations';
 import type { DocumentDetail } from '../../../core/contracts/api/documents';
 import type { Item, Project } from '../../../core/contracts/entities';
+import type { VisaFact } from '../../../core/decisions';
 import {
   checkCause,
   checkReviewers,
@@ -259,6 +260,41 @@ export class DocReviewService {
       action: `docReview.${action}`,
       data: { ref: d.item.ref, title: d.item.title, summary, circuitId: c.id, version: Number(c.version), ...more },
     });
+  }
+
+  /**
+   * Visas posés ou reçus des projets donnés, pour le registre unique des décisions (D-315). Lecture seule. Exclus : visas attendus
+   * (sans avis), circuits retirés (annulés pour être rouverts autrement) et documents supprimés.
+   */
+  visaFacts(projectIds: readonly string[]): VisaFact[] {
+    const out: VisaFact[] = [];
+    for (const projectId of projectIds) {
+      const rows = this.s.db.all<ReviewerRow & { document_id: string; version: number }>(
+        `SELECT r.*, c.document_id AS document_id, c.version AS version FROM doc_review_reviewers r JOIN doc_review_circuits c ON c.id = r.circuit_id
+         WHERE r.project_id = ? AND r.verdict IS NOT NULL AND c.state <> 'withdrawn' ORDER BY r.id`,
+        projectId,
+      );
+      if (rows.length === 0) continue;
+      const docs = new Map(this.s.items.list({ projectId, ids: [...new Set(rows.map((r) => r.document_id))] }).map((i) => [i.id, i]));
+      for (const r of rows) {
+        const doc = docs.get(r.document_id);
+        if (!doc || doc.deletedAt || r.verdict === null) continue;
+        out.push({
+          reviewerId: r.id,
+          projectId,
+          documentId: doc.id,
+          documentRef: doc.ref,
+          documentTitle: doc.title,
+          version: Number(r.version),
+          reviewerName: r.reviewer_name,
+          verdict: r.verdict,
+          reason: r.reason,
+          givenAt: r.given_at,
+          receivedOn: r.received_on,
+        });
+      }
+    }
+    return out;
   }
 
   list(documentId: string): DocReviewList {
