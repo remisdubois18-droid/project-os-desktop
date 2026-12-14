@@ -36,7 +36,7 @@ export const docReviewsModule: BackendModule = {
   migrations: docReviewsMigrations,
   createHandlers: createDocReviewHandlers,
   resolveAccessTarget: resolveDocReviewAccessTarget,
-  // Registre unique des décisions (D-315) : chaque visa posé ou reçu est une décision sur une version du document.
+  // Registre unique des décisions (D-317) : chaque visa posé ou reçu est une décision sur une version du document.
   readDecisions: (session, scope) => session.service('docreviews', (s) => new DocReviewService(s)).visaFacts(scope.projectIds).map(visaDecisionEntry),
   /**
    * Réplication : les deux tables sont répliquées, de portée projet (colonne `project_id` de la ligne, comme `card_comments`).

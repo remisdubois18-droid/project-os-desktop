@@ -7,7 +7,7 @@ export const coreModule: BackendModule = {
   id: 'core',
   migrations: coreMigrations,
   createHandlers: (ctx) => createCoreHandlers(ctx),
-  // Registre unique des décisions (D-315) : éléments de trait `decision` et décisions de jalon.
+  // Registre unique des décisions (D-317) : éléments de trait `decision` et décisions de jalon.
   readDecisions: (session, scope) => readCoreDecisions(session, scope),
   /**
    * Déclarations de réplication du noyau (pré-câblage P3-1, D3-2) : tables du contenu de l'espace, qui convergent par le

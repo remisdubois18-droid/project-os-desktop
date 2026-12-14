@@ -1,5 +1,5 @@
 /**
- * Module backend « decisions » — responsable : chantier REGISTRE-DECISIONS (audit du 2026-12-11, FUN-07, US-032 ; D-315).
+ * Module backend « decisions » — responsable : chantier REGISTRE-DECISIONS (audit du 2026-12-11, FUN-07, US-032 ; D-317).
  * **Lecture seule** : aucune migration, aucune table, aucune réplication, aucune écriture, aucun événement. Méthode d'API :
  * `decisions.register` (contrat : src/core/contracts/api/decisions.ts).
  *

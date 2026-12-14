@@ -1,6 +1,6 @@
 /**
  * Registre unique des décisions (audit du 2026-12-11, constat FUN-07, story US-032 ; UC-17, UC-20, UC-27, UC-35 en lien) —
- * responsable : chantier REGISTRE-DECISIONS (D-315).
+ * responsable : chantier REGISTRE-DECISIONS (D-317).
  *
  * Les décisions vivaient en quatre lieux sans vue commune : les éléments de trait `decision` (dont ceux nés d'une proposition de
  * réunion validée, liés à la réunion par `decided_in`), les décisions de jalon et de point de validation (`milestone_decisions`, en
@@ -42,8 +42,12 @@ export const DECISION_SOURCE_ITEM = 'item';
 export const DECISION_SOURCE_MILESTONE = 'milestone';
 export const DECISION_SOURCE_VISA = 'visa';
 
-/** Où ouvrir une décision depuis le registre : la fiche d'un élément, ou un onglet du projet. */
-export type DecisionTarget = { kind: 'item'; itemId: string } | { kind: 'tab'; tab: 'phases' };
+/**
+ * Où ouvrir une décision depuis le registre : la fiche d'un élément ou l'onglet « Étapes et jalons » de son projet (le premier de
+ * `projectIds`), ou une rubrique de l'espace (`section` : clé de la rubrique du menu ; `anchor` : repère dans la rubrique, gardé
+ * pour la rubrique qui saura s'y placer ; aujourd'hui la rubrique s'ouvre en tête).
+ */
+export type DecisionTarget = { kind: 'item'; itemId: string } | { kind: 'tab'; tab: 'phases' } | { kind: 'section'; section: string; anchor: string | null };
 
 /** Réunion (ou instance : comité de pilotage, comité de projet…) où la décision a été prise. */
 export interface DecisionMeeting {

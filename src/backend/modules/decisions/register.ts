@@ -1,5 +1,5 @@
 /**
- * Calcul du registre unique des décisions (D-315) : périmètre des projets, lecture des sources, tri. Projets supprimés et copies
+ * Calcul du registre unique des décisions (D-317) : périmètre des projets, lecture des sources, tri. Projets supprimés et copies
  * partielles exclus (une copie partielle ne porte pas de décision réelle) ; un projet demandé qui est l'un ou l'autre rend un
  * registre vide, jamais une erreur.
  */

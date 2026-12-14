@@ -722,7 +722,7 @@ export interface BackendModule {
    */
   hasProjectData?(session: WorkspaceSession, projectId: string): boolean;
   /**
-   * Registre unique des décisions (audit du 2026-12-11, FUN-07, D-315) : les décisions que le module garde pour les projets donnés,
+   * Registre unique des décisions (audit du 2026-12-11, FUN-07, D-317) : les décisions que le module garde pour les projets donnés,
    * sous la forme commune du registre (`src/core/decisions`). Lecture seule, sans écriture ni événement ; le module lit ses propres
    * tables. Une décision qui touche plusieurs projets (ou aucun) est rendue une fois, avec tous ses projets dans `projectIds` ; elle
    * entre dans le registre d'un projet dès qu'elle le cite. `projectIds` ne contient que des projets vivants, hors copies partielles.

@@ -1,5 +1,5 @@
 /**
- * CONTRAT DE MODULE « decisions » — responsable : chantier REGISTRE-DECISIONS (audit du 2026-12-11, FUN-07, US-032 ; D-315).
+ * CONTRAT DE MODULE « decisions » — responsable : chantier REGISTRE-DECISIONS (audit du 2026-12-11, FUN-07, US-032 ; D-317).
  * Les méthodes de ce module sont préfixées par `decisions.`. Seul le responsable du module modifie ce fichier.
  *
  * Une seule méthode, de **lecture** : `decisions.register`, le registre unique des décisions d'un projet (`projectId`) ou de tout
