@@ -30,7 +30,7 @@ import type { DataKind } from '../../providers/consent';
 import type { DataClassKey } from '../../providers/data-classes';
 import type { AssistantErrorKind, AssistantUsage, CapabilitySource, ModelCapabilityKey } from '../../providers/protocols';
 import { ASSISTANT_KINDS } from '../../providers/assistants';
-import { ADMIN_ASK_TASKS, ASK_ASSISTANT_KINDS, ASK_PERIMETER_TYPES_MAX, ASK_QUESTION_MAX, MEETING_SUMMARY_TASKS, PROJECT_ASK_TASKS } from '../../providers/ask';
+import { ADMIN_ASK_TASKS, ASK_ASSISTANT_KINDS, ASK_HISTORY_ANSWER_MAX, ASK_HISTORY_MAX, ASK_PERIMETER_TYPES_MAX, ASK_QUESTION_MAX, MEETING_SUMMARY_TASKS, PROJECT_ASK_TASKS } from '../../providers/ask';
 import { MODEL_CAPABILITY_KEYS } from '../../providers/protocols';
 import type { FieldValues, Proposal } from '../entities';
 import { idSchema, noParams, revSchema, type ModuleApi } from './common';
@@ -96,6 +96,14 @@ const askPerimeter = z.strictObject({
     .max(ASK_PERIMETER_TYPES_MAX)
     .refine((keys) => new Set(keys).size === keys.length, 'Un type figure deux fois dans le périmètre.'),
 });
+/**
+ * Échanges précédents d'une conversation avec l'assistant Projet (chantier ASSISTANT-IA-CLAUDE) : du plus ancien au plus
+ * récent, tels que l'écran les a reçus. Ils partent dans la même demande, neutralisés et bornés par le serveur
+ * (`context-pack.ts`), et entrent dans l'empreinte de l'aperçu comme le reste du corps envoyé.
+ */
+const askHistory = z
+  .array(z.strictObject({ question: z.string().trim().min(1).max(ASK_QUESTION_MAX), answer: z.string().max(ASK_HISTORY_ANSWER_MAX) }))
+  .max(ASK_HISTORY_MAX);
 /** Demande à l'assistant Projet : un seul projet. */
 const askProjectInput = {
   configId: idSchema,
@@ -104,6 +112,7 @@ const askProjectInput = {
   projectId: idSchema,
   perimeter: askPerimeter,
   question: askQuestion,
+  history: askHistory.optional(),
 };
 /** Demande à l'assistant Administration : l'espace, jamais un projet (aucun `projectId`). */
 const askAdminInput = {
@@ -163,6 +172,17 @@ export const providersParams = {
     key: z.string().min(4, 'La clé fait moins de 4 caractères : elle ne pourrait pas être masquée dans les messages du fournisseur.').max(4000),
   }),
   'providers.clearKey': z.strictObject({ id: idSchema }),
+  /**
+   * Connexion à Claude en une étape (chantier ASSISTANT-IA-CLAUDE) : reprend la connexion Anthropic de l'espace (ou la
+   * crée, désactivée), enregistre la clé dans le coffre du poste, lit la liste des modèles, retient le modèle demandé
+   * (sinon le plus récent des modèles « Opus », puis « Sonnet », puis le premier de la liste) et lance le test de
+   * connexion. N'active rien : l'activation reste `providers.enable`, avec l'accord explicite.
+   */
+  'providers.connectClaude': z.strictObject({
+    key: z.string().min(4, 'La clé fait moins de 4 caractères : elle ne pourrait pas être masquée dans les messages du fournisseur.').max(4000),
+    model: z.string().trim().min(1).max(200).optional(),
+    baseUrl: urlParam.optional(),
+  }),
   /** Test de connexion (appel réseau explicite) : liste des modèles si possible, puis courte requête au modèle choisi. */
   'providers.test': z.strictObject({ id: idSchema }),
   /**
@@ -322,6 +342,13 @@ export interface ProviderConfig {
   createdBy: string;
   updatedAt: string;
   archivedAt: string | null;
+}
+
+/** Résultat de la connexion à Claude : la connexion, le test lancé et les modèles lus (identifiants). */
+export interface ClaudeConnection {
+  config: ProviderConfig;
+  test: ProviderTestResult;
+  models: string[];
 }
 
 export interface ProvidersCatalog {
@@ -523,6 +550,7 @@ export interface ProvidersResults {
   'providers.archive': ProviderConfig;
   'providers.setKey': ProviderConfig;
   'providers.clearKey': ProviderConfig;
+  'providers.connectClaude': ClaudeConnection;
   'providers.test': ProviderTestResult;
   'providers.enable': ProviderConfig;
   'providers.disable': ProviderConfig;

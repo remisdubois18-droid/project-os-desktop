@@ -13,7 +13,7 @@ const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation de 
 const entry = (page: Page, name: string) => nav(page).getByRole('button', { name, exact: true });
 const plus = (page: Page) => nav(page).locator('details.sidebar-more');
 
-const DIRECTES = ['Mon travail', 'Projets', 'Registre des décisions', 'Réunions', 'Enregistrements', 'Modèles de documents', 'Méthodes', 'Sauvegarde et restauration'];
+const DIRECTES = ['Mon travail', 'Projets', 'Assistant IA', 'Registre des décisions', 'Réunions', 'Enregistrements', 'Modèles de documents', 'Méthodes', 'Sauvegarde et restauration'];
 const SOUS_PLUS = [
   'Demandes',
   'Portefeuille',
@@ -65,7 +65,7 @@ test('menu « Personne seule », « Plus » replié, accueil replié, menu gard�
   await shot(page, 'a1-03-premier-choix', { hideNotifications: true });
   await choix.getByRole('button', { name: 'Décider plus tard' }).click();
 
-  // Menu par défaut : exactement les sept rubriques, plus « Plus » replié ; les treize autres n'y sont pas visibles.
+  // Menu par défaut : exactement les huit rubriques (dont « Assistant IA », chantier ASSISTANT-IA-CLAUDE), plus « Plus » replié ; les treize autres n'y sont pas visibles.
   await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
   for (const nom of DIRECTES) await expect(entry(page, nom)).toBeVisible();
   await expect(plus(page)).toHaveCount(1);
