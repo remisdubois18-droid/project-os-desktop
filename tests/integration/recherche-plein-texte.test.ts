@@ -10,7 +10,7 @@
  * - Rien n'est écrit dans l'espace : aucun objet de schéma ajouté au fichier, pages temporaires en mémoire.
  * - Écriture par une autre connexion : vue à la recherche suivante.
  */
-import { chmodSync, copyFileSync, existsSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -22,6 +22,7 @@ import { PDF_TEXT_NOTES, readPdfText } from '../../src/backend/util/pdf-text';
 import type { SearchResult } from '../../src/core/contracts/api/search';
 import { makePdf, makeTruncatedPdf } from '../fixtures/visionneuse/pdf-builder';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { p as para, writeDocx } from '../fixtures/documents/docx-builder';
 
 let env: TestEnv;
 afterEach(() => env?.cleanup());
@@ -240,6 +241,37 @@ describe('pièces jointes des cartes et des réunions (D-322)', () => {
     expect((await run(app, 'façade')).total).toBe(0);
     expect((await run(app, 'façade', { includeTrash: true })).hits.map((h) => [h.kind, h.state])).toEqual([['file', 'trash']]);
   }, 120_000);
+
+  it('pièce Word : texte lu par le lecteur du module Documents ; lecture ratée (fichier absent) retentée quand le fichier revient', async () => {
+    const app = await espace();
+    const project = await app.call('projects.create', { name: 'Chantier', methodKey: 'builtin.simple' });
+    const carte = await app.call('items.create', { projectId: project.id, typeKey: 'action', title: 'Carte' });
+    const docx = writeDocx(join(env.root, 'compte-rendu.docx'), para('Le géomètre passera jeudi pour le bornage.'));
+    await app.call('cardfile.add', { itemId: carte.id, sourcePath: docx });
+    const service = app.requireSession().service<SearchService>('search', (s) => new SearchService(s));
+    expect((await run(app, 'compte')).total).toBe(1);
+    await service.filesSettled();
+    expect((await run(app, 'géomètre bornage')).hits.map((h) => h.kind)).toEqual(['file']);
+
+    const txt = join(env.root, 'absent.txt');
+    writeFileSync(txt, 'arpenteur attendu');
+    await app.call('cardfile.add', { itemId: carte.id, sourcePath: txt });
+    const row = app.requireSession().db.get<{ id: string; relative_path: string }>("SELECT id, relative_path FROM card_files WHERE file_name = 'absent.txt'")!;
+    const abs = join(app.requireSession().info.directory, ...row.relative_path.split('/'));
+    const keep = join(env.root, 'garde.txt');
+    copyFileSync(abs, keep);
+    chmodSync(abs, 0o644);
+    rmSync(abs);
+    expect((await run(app, 'absent')).total).toBe(1);
+    await service.filesSettled();
+    expect((await run(app, 'arpenteur')).total).toBe(0);
+    copyFileSync(keep, abs);
+    // La pièce est relue à sa prochaine écriture (ou à la prochaine ouverture) : ici, la ligne est touchée sans changer.
+    app.requireSession().db.run('UPDATE card_files SET file_name = file_name WHERE id = ?', row.id);
+    await run(app, 'absent');
+    await service.filesSettled();
+    expect((await run(app, 'arpenteur')).total).toBe(1);
+  }, 60_000);
 
   it('un fichier remplacé sur le disque (empreinte différente) n’est pas lu : nom seulement', async () => {
     const app = await espace();
