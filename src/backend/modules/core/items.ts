@@ -6,7 +6,6 @@
 import { PosError, type Issue } from '../../../core/contracts/errors';
 import type { FieldValues, Item, Project, Provenance, TransitionOption } from '../../../core/contracts/entities';
 import type { MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
-import type { PartialItemDocument } from '../../../core/sync';
 import { diffRecords } from '../../../core/domain/diff';
 import { applyFormulas } from '../../../core/domain/expressions';
 import { applyFieldPatch, missingRequired } from '../../../core/domain/fields';
@@ -79,35 +78,6 @@ export function toItem(r: ItemRow): Item {
     ...(r.rank ? { rank: r.rank } : {}),
     ...(r.method_element ? { methodElement: r.method_element } : {}),
     ...(r.parent_id ? { parentId: r.parent_id } : {}),
-  };
-}
-
-/**
- * Objet rendu d'une **copie partielle** (lot L5-3, REP-20261009-0930 point 1 ; forme v2 REP-20261009-2230 §1) :
- * seuls les champs portés par le document `item` du protocole 2 — identifiant, projet, référence, type, titre,
- * valeurs, `rev`, `updatedAt`, et l'état quand le nœud annonce `partial-v2` (clé de l'état, `null` sinon ; le
- * libellé est calculé par la méthode de la copie). Le reste est neutre : pas de phase ni de provenance (le
- * document n'en porte pas), pas d'auteurs ni d'horodatage de création, jamais supprimé. Jamais plus que la
- * copie ; la lecture seule est garantie par l'absence de ligne réelle (aucune écriture ne vise ces objets).
- */
-export function itemFromCopy(doc: PartialItemDocument): Item {
-  return {
-    id: doc.id,
-    projectId: doc.projectId,
-    typeKey: doc.typeKey,
-    ref: doc.ref,
-    title: doc.title,
-    state: doc.state ?? null,
-    fields: doc.fields as FieldValues,
-    phase: null,
-    origin: { kind: 'manual' },
-    createdAt: '',
-    createdBy: '',
-    updatedAt: doc.updatedAt,
-    updatedBy: '',
-    rev: doc.rev,
-    deletedAt: null,
-    copy: true,
   };
 }
 

@@ -10,7 +10,6 @@ import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import { projectDetailFromCopy, projectFromCopy } from '../../src/backend/modules/core/projects';
 import { checksumOf } from '../../src/backend/util/hash';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { canonicalJson } from '../../src/core/domain/canonical';
@@ -89,38 +88,6 @@ describe('SM-13 (9) : configuration des risques et du budget contre une définit
     const k = await app.call('methods.createDraft', { key: fautive.key, version: '1.0.0', name: 'KO', definition: fautive as never });
     await expect(app.call('methods.publish', { key: k.key, version: k.version })).rejects.toMatchObject({ code: 'VALIDATION', message: 'La configuration d’un module contient des erreurs à corriger avant publication.' });
   }, 60_000);
-});
-
-describe('SM-13 (10) : copie partielle (L5-3)', () => {
-  it('`methodPart` = définition v2 embarquée : définition gardée, clé et version lues', async () => {
-    const app = await espace();
-    const def = v2Simple();
-    const doc = { projectId: 'p-copie', name: 'Projet copié', methodPart: def };
-    expect(projectFromCopy(doc as never)).toMatchObject({ methodKey: 'user.sm13_copie', methodVersion: '1.0.0', copy: true });
-    const detail = projectDetailFromCopy(app.requireSession(), doc as never);
-    expect(detail.method.key).toBe('user.sm13_copie');
-    expect(detail.method.definition).toEqual(def);
-    expect((detail.method.definition as Json).durationUnit).toBe('work');
-  });
-
-  it('pointeur vers une version v2 du catalogue : résolu', async () => {
-    const app = await espace();
-    const def = v2Simple('user.sm13_catalogue');
-    const r = await app.call('methods.importDefinition', { definition: def });
-    const detail = projectDetailFromCopy(app.requireSession(), { projectId: 'p-copie', name: 'Projet copié', methodPart: { key: def.key, version: '1.0.0' } } as never);
-    expect(detail.method.checksum).toBe(r.record.checksum);
-    expect(detail.method.definition).toEqual(def);
-  });
-
-  it('LIMITE constatée — définition embarquée d’un format inconnu (3, ou clé inconnue) : comme aujourd’hui, pointeur clé et version, aucune définition', async () => {
-    const app = await espace();
-    for (const part of [{ ...v2Simple(), formatVersion: 3 }, { ...v2Simple(), cleFuture: 1 }]) {
-      const doc = { projectId: 'p-copie', name: 'Projet copié', methodPart: part };
-      expect(projectFromCopy(doc as never)).toMatchObject({ methodKey: 'user.sm13_copie', methodVersion: '1.0.0' });
-      const detail = projectDetailFromCopy(app.requireSession(), doc as never);
-      expect(detail.method.definition.objectTypes).toEqual([]);
-    }
-  });
 });
 
 describe('SM-13 : TÉMOINS — ce qui reste en v1', () => {
