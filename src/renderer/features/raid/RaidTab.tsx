@@ -112,7 +112,21 @@ function RisksNote({ levels }: { levels: RiskLevels | undefined }) {
       </p>
     );
   }
-  if (levels.status === 'unconfigured') return <p className="small muted">{levels.explanation}</p>;
+  if (levels.status === 'unconfigured') {
+    return (
+      <div className="small muted" data-risks="non-configure">
+        <p>{levels.explanation}</p>
+        {levels.issues.length > 0 && (
+          <ul>
+            {levels.issues.map((m, k) => (
+              <li key={k}>{m}</li>
+            ))}
+          </ul>
+        )}
+        <p>Un bloc « modules.risks » de la méthode désigne les types de risque, les champs de probabilité, d’impact et de criticité, et les seuils de niveau (Méthodes, onglet « Modules »).</p>
+      </div>
+    );
+  }
   return null;
 }
 

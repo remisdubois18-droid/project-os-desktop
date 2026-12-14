@@ -11,6 +11,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { compareFreeColumns } from '../../src/core/domain/board';
+import { followsStatusOf, needsIntake } from '../../src/core/domain/board-status';
 import { planArrangement, runArrangement, type ArrangeAction } from '../../src/core/domain/board-arrange';
 import { copyColumnName, rankAfterSource } from '../../src/core/domain/board-arrange';
 import { planSort } from '../../src/core/domain/board-sort';
@@ -82,8 +83,14 @@ async function arrange(app: BackendApp, projectId: string, action: ArrangeAction
   const s = await app.call('board.get', { projectId, viewKey: VIEW });
   const arch = await app.call('board.getArchive', { projectId, viewKey: VIEW });
   const known = new Set(s.columns.map((c) => c.id));
-  const placed = new Set(s.placements.filter((p) => known.has(p.columnId)).map((p) => p.itemId));
-  const unplaced = (await app.call('items.list', { projectId })).map((i) => i.id).filter((id) => !placed.has(id)).sort();
+  // Même règle que l'écran (`KanbanView`, `unplacedIds`) : en mode « Oui » (D-321 : sans réponse), seules les cartes sans colonne-statut
+  // visible ni rangement valable vont à la colonne des cartes nouvelles.
+  const raw = new Map(s.placements.map((p) => [p.itemId, p.columnId]));
+  const layout = s.statusColumns && followsStatusOf(s.statusChoice) ? { follows: true, statusColumns: s.statusColumns, visibleIds: known, knownIds: known } : null;
+  const unplaced = (await app.call('items.list', { projectId }))
+    .filter((i) => (layout ? needsIntake({ ...layout, raw: raw.get(i.id), state: i.state }) : !known.has(raw.get(i.id) ?? '')))
+    .map((i) => i.id)
+    .sort();
   const plan = planArrangement({ all: s.columns, visible: s.columns, chosen: arch.intakeColumnId, unplaced, action });
   if (!plan.ok) throw new Error(plan.message);
   const ran = await runArrangement(

@@ -14,7 +14,7 @@ const U_DIRS = [
   'src/renderer/shell/menu',
   'src/renderer/features/meetings',
   'src/renderer/features/portfolio',
-  'src/renderer/features/risks',
+  'src/renderer/features/raid',
   'src/renderer/features/finance',
   'src/renderer/features/history',
   'src/renderer/features/backup',

@@ -8,7 +8,7 @@
  * recalculé ici : le noyau n'a pas `node:crypto`) qui existe encore dans le tableau. En mode « Oui », une carte s'affiche dans la
  * colonne-statut de son statut, sauf si elle est rangée dans une colonne libre visible (la colonne libre l'emporte) ou dans une colonne
  * archivée (elle reste masquée avec elle). Rien n'est écrit par cette règle : c'est un affichage dérivé, identique sur tous les postes
- * qui ont le même état. En mode « Non » ou sans réponse, la règle d'avant s'applique (D-66).
+ * qui ont le même état. En mode « Non », la règle d'avant s'applique (D-66) ; sans réponse, c'est « Oui » (D-321, `followsStatusOf`).
  */
 import type { MethodDefinition, ViewDef, WorkflowDef } from '../contracts/method';
 import { boardMode } from './board';
