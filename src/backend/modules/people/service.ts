@@ -16,7 +16,7 @@
  */
 import { PosError } from '../../../core/contracts/errors';
 import type { PeopleState, PersonDistinctRecord, PersonRecord } from '../../../core/contracts/api/people';
-import { directoryOf, distinctPairOf, PEOPLE_DISTINCT_MAX, PEOPLE_MAX, PERSON_ALIASES_MAX, planDistinct, planMerge, validatePersonName } from '../../../core/people';
+import { directoryOf, distinctPairOf, PEOPLE_DISTINCT_MAX, PEOPLE_MAX, planDistinct, planMerge, validatePersonName } from '../../../core/people';
 import { normalizeName, sameName } from '../../../core/domain/workcal-resolve';
 import { newId } from '../../../core/domain/ids';
 import { NO_TIMESHEETS_PEOPLE, TIMESHEETS_PEOPLE_SERVICE, type TimesheetsPeoplePort } from '../../../core/timesheets';

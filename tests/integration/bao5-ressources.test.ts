@@ -9,7 +9,6 @@ import type { BackendApp } from '../../src/backend/app/backend-app';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import { classifyTables } from '../../src/backend/modules/projectfile/select';
 import { readSchema } from '../../src/backend/modules/projectfile/schema-info';
-import { API_MODULE_PARAMS } from '../../src/core/contracts/api';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { testEnv, type TestEnv } from '../helpers/backend';
 

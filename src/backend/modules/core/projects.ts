@@ -1,18 +1,16 @@
 /** Projets : création rattachée à une version de méthode publiée (UC-04, UC-05). */
 import { PosError, type Issue } from '../../../core/contracts/errors';
-import type { FieldValues, MethodVersionRecord, ModuleColumnValues, Project, ProjectDetail, ProjectStatus, ProjectSummary } from '../../../core/contracts/entities';
+import type { FieldValues, ModuleColumnValues, Project, ProjectDetail, ProjectStatus, ProjectSummary } from '../../../core/contracts/entities';
 import type { FieldDef, MethodDefinition } from '../../../core/contracts/method';
 import { diffRecords } from '../../../core/domain/diff';
 import { applyFormulas } from '../../../core/domain/expressions';
 import { applyFieldPatch, initialFieldValues, missingRequired } from '../../../core/domain/fields';
 import { stateCategory } from '../../../core/domain/method-model';
-import { readDeclared } from '../../../core/domain/method-reader';
 import { isBlankText } from '../../../core/domain/text';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { ServiceWriteAction } from '../types';
 import { notFound, requireRev } from './errors';
-import { emptyDefinition } from './methods';
 import { isProjectTrashed, projectWriteRefusal } from '../../../core/domain/project-trash';
 
 interface ProjectRow {

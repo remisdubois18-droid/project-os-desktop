@@ -20,7 +20,6 @@ import { testEnv, type TestEnv } from '../helpers/backend';
 const KEY = 'sk-cle-factice-ADMN-QXZW-0042';
 const WHOLE_PROJECT = 'L’assistant Projet demande la lecture du projet entier.';
 const IN_FLIGHT = 'Une demande est déjà en cours.';
-const WS = { kind: 'workspace' } as const;
 
 const REPLY = JSON.stringify({ answer: 'Réponse Administration : voir builtin.simple.', sources: ['builtin.simple', 'cle.inexistante'], proposals: [{ title: 'Proposition à ignorer 7711' }] });
 

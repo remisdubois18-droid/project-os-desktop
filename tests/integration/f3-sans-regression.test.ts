@@ -17,7 +17,6 @@ afterEach(() => kit?.env.cleanup());
 const ROOT = join(__dirname, '../..');
 const read = (p: string): string => readFileSync(join(ROOT, p), 'utf8');
 const MODULE = 'src/backend/modules/projectfile';
-const NEW_METHODS = ['projectfile.relays', 'projectfile.givePreview', 'projectfile.give', 'projectfile.take', 'projectfile.handBack', 'projectfile.reclaim', 'projectfile.extend'];
 
 describe('F3 — non-régression UC-25 et UC-27 : aucun octet de document ne voyage', () => {
   it('donner, reprendre, rendre, mettre à jour : le dossier partagé ne change que par les fichiers du projet', async () => {

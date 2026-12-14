@@ -7,7 +7,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { AppSettingsStore } from '../../src/backend/app/settings';
-import { API_MODULE_PARAMS } from '../../src/core/contracts/api';
 import { REMINDER_COUNT_MAX, shellParams } from '../../src/core/contracts/api/shell';
 import { DesktopReminders, reminderText, type NotificationPort, type ReminderCounts, type ReminderSettings } from '../../src/main/desktop-reminders';
 import { createShellHandlers } from '../../src/main/shell-handlers';

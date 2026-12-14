@@ -157,7 +157,6 @@ describe('lecture seule', () => {
 });
 
 describe('compte à lecture partielle', () => {
-  const WS = { kind: 'workspace' } as const;
   const secrets = ['Rédiger le cahier', 'Planifier la recette', 'Valider le périmètre'];
 
   it('lecture partielle servie par `items.list` (copie partielle) : seules les cartes lues sont imprimées, jamais le titre des autres', async () => {

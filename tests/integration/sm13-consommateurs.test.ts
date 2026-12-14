@@ -19,7 +19,6 @@ import { buildElementPack, contentFromMethod, parseElementPack, serializeElement
 import { buildGuidedDraft, emptyAnswers } from '../../src/core/studio/guided';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
-type Json = Record<string, any>;
 /** Définition d'essai : forme libre (membres neufs posés et lus sans contrainte de type) ; le contrat la juge à l'exécution. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Souple = any;

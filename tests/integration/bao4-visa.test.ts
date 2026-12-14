@@ -11,7 +11,6 @@
  */
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { API_MODULE_PARAMS } from '../../src/core/contracts/api';
 import type { TimesheetReviewSettings } from '../../src/core/contracts/api/timesheets';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { testEnv, type TestEnv } from '../helpers/backend';

@@ -5,7 +5,7 @@
  * et les deux champs facultatifs de `modules/types.ts`. Aucun module ne change de comportement.
  */
 import { afterEach, describe, expect, it } from 'vitest';
-import { API_MODULE_PARAMS, API_PARAM_SCHEMAS } from '../../src/core/contracts/api';
+import { API_PARAM_SCHEMAS } from '../../src/core/contracts/api';
 import { DOCUMENT_RECORD_LIMITS, DOCUMENT_RECORD_METHODS_PENDING } from '../../src/core/contracts/api/documents';
 import { PACK_RECORD_METHODS_PENDING } from '../../src/core/contracts/api/packs';
 import { REPLAY_ONLY_METHODS, fileRefsOf, localPathKeys, matchesMethodPattern, secretKeys } from '../../src/core/contracts/capture';
