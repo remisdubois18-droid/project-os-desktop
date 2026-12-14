@@ -69,11 +69,10 @@ export interface ManagerOptions {
   secretsForModule?: (moduleId: string) => SecretStore;
   /**
    * État du coffre chiffré du poste au moment de l'appel (CH-87) : `BeforeMigrateInput.vault` —
-   * repli en clair des sauvegardes automatiques permis seulement sous acceptation tracée, erreur
-   * dédiée quand le coffre applicatif est verrouillé. Absent : le module tranche par la seule
-   * disponibilité du coffre (comportement CH-85).
+   * erreur dédiée quand le coffre applicatif est verrouillé. Absent : le module tranche par la seule
+   * disponibilité du coffre ; jamais de sauvegarde automatique en clair (D-325).
    */
-  vaultInfo?: () => { usable: boolean; locked: boolean; riskAccepted: boolean };
+  vaultInfo?: () => { usable: boolean; locked: boolean };
   /** Dossier des documents réglé sur ce poste pour l'espace d'identifiant donné (P4B) ; `null` : documents dans l'espace. */
   documentsFolderOf?: (workspaceId: string) => string | null;
   /** Écrit le dossier des documents de ce poste pour l'espace (P4D) ; appelé seulement après une ouverture réussie. */

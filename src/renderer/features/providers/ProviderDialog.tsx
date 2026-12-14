@@ -254,8 +254,7 @@ export function ProviderDialog({
           ) : !current.vaultAvailable ? (
             <p className="providers-error" role="alert">
               Aucun coffre n’est en service sur ce poste : aucune clé ne peut être enregistrée. Ouvrez « Coffre des secrets » pour
-              créer ou déclarer un coffre chiffré — trousseau du système ou applicatif à mot de passe — ou acceptez explicitement le
-              risque « sans coffre » (choix tracé).
+              créer ou déclarer un coffre chiffré — trousseau du système ou applicatif à mot de passe.
             </p>
           ) : (
             <>
