@@ -20,7 +20,6 @@ vi.mock('../../src/renderer/api/hooks', () => ({
     const src = fn.toString();
     const q = (data: unknown) => ({ data, error: null, loading: false, reload: () => undefined });
     if (src.includes('readProjectRights')) return q({ can: () => true });
-    if (src.includes('portfolio.setCapacity')) return q('yes');
     if (src.includes('portfolio.workload')) {
       reloadShared = (reloadOn as typeof reloadShared) ?? null;
       return q(shared);
@@ -30,7 +29,7 @@ vi.mock('../../src/renderer/api/hooks', () => ({
       reloadWorkload = (reloadOn as typeof reloadWorkload) ?? null;
       return q(workload);
     }
-    if (src.includes('portfolio.capacities')) return q([]);
+    if (src.includes('resources.capacities')) return q([]);
     return q(undefined);
   },
 }));

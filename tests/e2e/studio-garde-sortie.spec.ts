@@ -39,6 +39,9 @@ test('Studio : garde de sortie d’un brouillon modifié (autre rubrique, nouvea
 
   await page.getByLabel('Nom de l’espace').fill('Garde');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Garde'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Garde');
 

@@ -16,6 +16,9 @@ test('choisir « jours de travail » au Studio : la date proposée compte les jo
   const { page } = await launch(s);
   await page.getByLabel('Nom de l’espace').fill('Durées');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Durées'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Durées');
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });

@@ -98,6 +98,9 @@ win:
       to: engine/node_modules/sherpa-onnx-node
     - from: node_modules/sherpa-onnx-win-x64
       to: engine/node_modules/sherpa-onnx-win-x64
+    # SQLite chiffrant (D-315) : module natif N-API de better-sqlite3-multiple-ciphers, chargé par src/main/main.ts.
+    - from: node_modules/better-sqlite3-multiple-ciphers/prebuilds/win32-x64.node
+      to: sqlite/win32-x64.node
   # Pas de signature ni d'édition des métadonnées de l'exécutable tant que la politique de
   # distribution n'est pas décidée (permet aussi la construction depuis Linux sans Wine).
   signAndEditExecutable: false
@@ -122,3 +125,5 @@ linux:
       to: one/linux-x64
       filter:
         - '**/*'
+    - from: node_modules/better-sqlite3-multiple-ciphers/prebuilds/linux-x64.node
+      to: sqlite/linux-x64.node

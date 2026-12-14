@@ -23,8 +23,9 @@ export function DecisionsTab({ ctx }: { ctx: ProjectContext }) {
     const t = e.target;
     if (!t) return;
     if (t.kind === 'item') ctx.openItem(t.itemId);
-    else if (t.kind === 'tab') ctx.showTab(t.tab);
-    else nav.navigate({ kind: 'section', key: t.section });
+    // D-332 : l'onglet ou la rubrique d'arrivée se place sur la ligne de la décision (repère), au lieu de s'ouvrir en tête.
+    else if (t.kind === 'tab') ctx.showTab(t.tab, t.anchor ? { anchor: t.anchor } : undefined);
+    else nav.navigate({ kind: 'section', key: t.section, anchor: t.anchor ?? undefined });
   };
   return (
     <section className="decisions-tab" aria-labelledby="decisions-tab-title">

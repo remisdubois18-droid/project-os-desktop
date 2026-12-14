@@ -51,6 +51,9 @@ async function createSpace(page: Page, dir: string, space: string, profile: stri
   await page.getByLabel('Nom de l’espace').fill(space);
   await page.getByLabel('Dossier de l’espace').fill(dir);
   await page.getByLabel('Votre nom').fill(profile);
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
   await api(page, 'methods.importDefinition', { definition: pilotageSimpleMethod() });
@@ -79,12 +82,13 @@ test('fiche ressource ouverte, taux saisi, affectation à deux personnes, charge
   await expect(tab.locator('tr[data-item="A-1"] [data-resources="parts-element"]')).toHaveText('—');
   await expect(tab.locator('tr[data-item="A-1"] [data-resources="reste-element"]')).toContainText('100 % à Marie Durand');
 
-  // 1. Fiche ressource de Marie : identité, capacités en lecture, saisie du taux.
+  // 1. Fiche ressource de Marie : identité, capacité, saisie du taux.
   await tab.getByRole('button', { name: 'Ouvrir la fiche ressource de Marie Durand' }).click();
   const card = page.getByRole('dialog', { name: 'Fiche ressource — Marie Durand' });
   await expect(card.locator('[data-resources="identite"]')).toContainText('Marie Durand');
-  await expect(card.locator('[data-resources="capacite-projet"]')).toContainText('aucune capacité saisie');
-  await expect(card.locator('[data-resources="capacite-appliquee"]')).toContainText('Capacité appliquée dans la charge d’un projet : la capacité du projet');
+  // D-328 : la capacité de la personne (une seule) se lit et se saisit sur sa fiche.
+  await expect(card.locator('[data-resources="capacite"] [data-person-capacity="aucune"]')).toHaveText('Aucune capacité saisie.');
+  await expect(card.locator('[data-resources="capacite"]')).toContainText('la même dans l’onglet « Charge » de chaque projet et dans la charge partagée du portefeuille');
   await expect(card.locator('[data-resources="fiche-projets"] tr[data-project="Chantier"]')).toContainText('10 j');
   await card.getByLabel('Taux (montant)').fill('450');
   await expect(card.getByLabel('Devise')).toHaveValue('€');

@@ -46,7 +46,6 @@ const PROBES: Record<string, Probe> = {
   'rule.create': (k) => call(k.paul.app, 'rule.create', { projectId: P(k), viewKey: 'kanban', spec: { when: { kind: 'done' }, only: [], then: [{ kind: 'archive' }] } }),
   'automation.saveButton': (k) => call(k.paul.app, 'automation.saveButton', { projectId: P(k), viewKey: 'kanban', scope: 'card', title: 'Sonde', spec: { target: { kind: 'card' }, steps: [{ kind: 'done', done: true }] } }),
   'communications.create': (k) => call(k.paul.app, 'communications.create', { projectId: P(k), title: 'Sonde', subject: 'Sonde', body: 'Sonde' }),
-  'finance.setCapacity': (k) => call(k.paul.app, 'finance.setCapacity', { projectId: P(k), resource: 'Claire', capacity: 3 }),
   'meetings.addAgendaPoint': (k) => call(k.paul.app, 'meetings.addAgendaPoint', { meetingId: k.seed.items.meeting, title: 'Sonde' }),
 };
 
@@ -105,6 +104,12 @@ BY_SERVICE.report = ['report.create', 'report.record', 'report.update', 'report.
 MODULE_DIR.analysis = 'src/backend/modules/analyses';
 BY_SERVICE.analysis = ['analysis.create', 'analysis.update', 'analysis.archive', 'analysis.restore'];
 
+// CORBEILLE-PURGE (D-326, ajout seul) : restauration et suppression définitive depuis la corbeille commune — `trash/purge.ts` passe par
+// `assertWritable` avant toute suppression définitive ; `trash.restore` délègue aux restaurations des modules (`restoreReport`,
+// `restoreSurvey`), qui passent par `assertWritable` (balayages de `reports` et `surveys` ci-dessus).
+MODULE_DIR.trash = 'src/backend/modules/trash';
+BY_SERVICE.trash = ['trash.restore', 'trash.purge', 'trash.empty'];
+
 // GANTT-LIENS (ajout seul) : `links.update` contrôle `assertWritable` dans le service (`core/links.ts`).
 BY_SERVICE.core!.push('links.update');
 
@@ -119,7 +124,7 @@ const EXCEPTIONS: Record<string, string> = {
   'packs.create': 'paquet de méthode : aucun projet n’est écrit',
   'packs.import': 'paquet de méthode : aucun projet n’est écrit',
   'packs.record': 'paquet de méthode : aucun projet n’est écrit',
-  'portfolio.setCapacity': 'capacité du portefeuille (ressource de l’espace), pas d’une ligne de projet',
+  'resources.setCapacity': 'capacité d’une personne (fiche de la liste, propre au poste), pas d’une ligne de projet',
   'workcal.setTeam': 'jours de travail de l’équipe (espace), pas d’une ligne de projet',
   'workcal.setPerson': 'jours de travail d’une personne (espace), pas d’une ligne de projet',
   // BAO-27 (D-259) : demandes d'absence, propres au poste.

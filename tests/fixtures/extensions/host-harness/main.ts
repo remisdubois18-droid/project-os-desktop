@@ -17,6 +17,7 @@ import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { BrowserWindow, app } from 'electron';
 import { BackendApp } from '../../../../src/backend/app/backend-app';
+import { configureSqliteBinding } from '../../../../src/backend/db/sqlite';
 import { registerExtensionHost } from '../../../../src/backend/modules/extensions/host-port';
 import { runScheduledTick } from '../../../../src/backend/modules/extensions/scheduler';
 import { PosError } from '../../../../src/core/contracts/errors';
@@ -82,6 +83,7 @@ async function main(): Promise<Record<string, unknown>> {
   const secretsFile = join(settingsDir, 'secrets.json');
   writeFileSync(secretsFile, '{"version":1,"entries":{"providers/essai":"CANARY-SECRET"}}');
 
+  configureSqliteBinding(process.env.POS_HARNESS_SQLITE ?? null);
   const backend = new BackendApp({
     settingsDir,
     appName: 'Project OS',

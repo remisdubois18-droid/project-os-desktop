@@ -32,6 +32,9 @@ test('sauvegarde, restauration sur une nouvelle installation et journal filtré'
   await page.getByLabel('Nom de l’espace').fill('Espace DSI');
   await page.getByLabel('Dossier de l’espace').fill(join(poste1.workspaces, 'Espace DSI'));
   await page.getByLabel('Votre nom').fill('Camille Test');
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace DSI');
 
@@ -180,6 +183,13 @@ test('sauvegarde, restauration sur une nouvelle installation et journal filtré'
 
   // ---------------------------------------------------------------- Relance du poste 2 : espace restauré rouvert
   ({ app, page } = await launch(poste2));
+  // D-315 : restauré sans cocher « Se souvenir sur ce poste » : relancé, l'espace demande son mot de passe ; cette fois
+  // le poste s'en souvient.
+  const keyPrompt = page.locator('[data-workspace-key-prompt]');
+  await expect(keyPrompt).toBeVisible();
+  await keyPrompt.getByLabel('Mot de passe de l’espace').fill('essai-chiffrement');
+  await keyPrompt.getByLabel('Se souvenir sur ce poste').check();
+  await keyPrompt.getByRole('button', { name: 'Ouvrir l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace DSI');
   await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
   await ongletProjet(page, 'Actions');

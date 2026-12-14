@@ -41,6 +41,9 @@ async function prepare(s: Sandbox): Promise<void> {
   await reglerRappels(page, { enabled: false });
   await page.getByLabel('Nom de l’espace').fill('Rappels');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Rappels'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Rappels');
   const p = await api<{ id: string }>(page, 'projects.create', { name: 'Projet rappels', methodKey: 'builtin.simple', fields: {} });

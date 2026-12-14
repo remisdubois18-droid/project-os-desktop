@@ -59,7 +59,7 @@ describe('F1A — fabrication : contenu', () => {
     expect(rowsOf(f, 'projects')!.map((x) => x.id)).toEqual([P]);
     expect(rowsOf(f, 'items')!.map((x) => x.id).sort()).toEqual(ids('items', 'project_id = ?', P));
     expect(rowsOf(f, 'events')!.length).toBe(db.get<{ n: number }>("SELECT count(*) AS n FROM events WHERE project_id = ? AND action NOT LIKE 'sync.%' AND action NOT LIKE 'backup.%' AND action NOT LIKE 'security.%'", P)!.n);
-    for (const t of ['card_comments', 'card_files', 'labels', 'checklist_items', 'board_limits', 'board_display', 'finance_capacities', 'document_versions', 'import_batches', 'import_mappings', 'proposals', 'ref_counters'])
+    for (const t of ['card_comments', 'card_files', 'labels', 'checklist_items', 'board_limits', 'board_display', 'document_versions', 'import_batches', 'import_mappings', 'proposals', 'ref_counters'])
       expect(rowsOf(f, t)!.length, t).toBe(db.get<{ n: number }>(`SELECT count(*) AS n FROM ${t} WHERE project_id = ?`, P)!.n);
     expect(rowsOf(f, 'meeting_agenda')!.length).toBe(1);
     expect(rowsOf(f, 'meeting_participants')!.length).toBe(1);
@@ -105,11 +105,21 @@ describe('F1A — fabrication : contenu', () => {
     // Les autres propositions gardent leur texte.
     expect(rowsOf(f, 'proposals')!.some((x) => x.id !== w.extras.citedProposalId)).toBe(true);
   });
-  it('une capacité de ressource du budget voyage', async () => {
+  it('D-328 : la capacité d’une personne est sur sa fiche, propre au poste : elle ne voyage pas avec le projet', async () => {
     const w = await world();
     const f = readFile((await build(w)).path);
-    expect(rowsOf(f, 'finance_capacities')).toMatchObject([{ resource: 'Claire', capacity: 2 }]);
-    expect(rowsOf(f, 'events')!.some((e) => e.entity_kind === 'finance_capacity' && /^[0-9a-f-]{36}:Claire$/.test(e.entity_id))).toBe(true);
+    expect(rowsOf(f, 'finance_capacities') ?? null).toBeNull();
+    expect(rowsOf(f, 'resources_capacities') ?? null).toBeNull();
+  });
+  it('D-328 : un ancien événement de capacité par projet (identifiant « projet:nom ») reste au Journal du poste et ne part pas avec le fichier', async () => {
+    const w = await world();
+    const pid = w.seed.projectId;
+    w.app.requireSession().db.run(
+      "INSERT INTO events (id, at, actor_id, actor_name, project_id, entity_kind, entity_id, action, changes, data, correlation_id) VALUES (?, ?, NULL, 'Paul', ?, 'finance_capacity', ?, 'finance.capacity_set', '[]', NULL, NULL)",
+      '00000000-0000-4000-8000-0000000000c1', new Date().toISOString(), pid, `${pid}:Claire`,
+    );
+    const f = readFile((await build(w)).path);
+    expect((rowsOf(f, 'events') ?? []).filter((e) => e.entity_kind === 'finance_capacity')).toEqual([]);
   });
   it('la méthode du projet est jointe, et un projet à méthode migrée emporte sa migration', async () => {
     const w = await world();

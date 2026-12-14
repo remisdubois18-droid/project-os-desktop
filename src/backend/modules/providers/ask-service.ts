@@ -327,7 +327,7 @@ export class AskService {
     const { answer } = read;
     // Changements proposés (D-324) : lus dans la même réponse retraduite, seulement quand les consignes sont parties.
     const changes = context.proposable && context.projectId
-      ? readAskProposals(restored, { method: context.proposable.method, entries: context.entries })
+      ? readAskProposals(restored, { method: context.proposable.method, entries: context.entries, people: context.proposable.people })
       : { drafts: [], warnings: [], dropped: 0 };
     // Réponse gardée pour son seul auteur, après l'envoi réussi : si l'écriture échoue, la réponse est rendue avec
     // l'avertissement « non gardée » (jamais perdue en silence) et la trace d'envoi est conservée, sans le message d'erreur.

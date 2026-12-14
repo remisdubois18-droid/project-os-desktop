@@ -14,6 +14,7 @@ import { periodOf } from '../../src/core/finance/workload';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { setPersonCapacity } from './helpers/capacite';
 
 const METROPOLE_KEYS = frenchHolidays(2000).map((h) => h.key);
 
@@ -36,6 +37,9 @@ test('charge du projet et charge partagée en jours de travail : jours de la per
   await page.setViewportSize({ width: 1280, height: 813 });
   await page.getByLabel('Nom de l’espace').fill('Charge jours');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'ChargeJours'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
 
   // Le calendrier posé par l'essai, ancré sur le lundi de la semaine **prochaine** (jamais sur le jour de la semaine) : depuis D-264/D-266,
@@ -58,8 +62,7 @@ test('charge du projet et charge partagée en jours de travail : jours de la per
   const action = (title: string, fields: Record<string, string | number>) => api(page, 'items.create', { projectId: project.id, typeKey: 'action', title, fields });
   await action('Recette', { responsable: 'Claire', charge: 4, echeance: d(2) });
   await action('Migration', { responsable: 'Dan', charge: 6, debut: d(4), echeance: d(8) });
-  await api(page, 'finance.setCapacity', { projectId: project.id, resource: 'Claire', capacity: 5 });
-  await api(page, 'portfolio.setCapacity', { resource: 'Claire', unit: 'j', period: 'week', capacity: 5 });
+  await setPersonCapacity(page, 'Claire', 5);
 
   const week1 = formatDateFr(d(0));
   // Onglet « Charge » du projet.
@@ -94,7 +97,7 @@ test('charge du projet et charge partagée en jours de travail : jours de la per
   await expect(sClaire.locator(`td[data-period="${d(0)}"] [data-portfolio="capacite-periode"]`)).toHaveText('capacité de la période : 3 j');
   await expect(sDan.locator(`td[data-period="${d(0)}"]`)).toContainText('2 j');
   await expect(sDan.locator(`td[data-period="${d(7)}"]`)).toContainText('4 j');
-  await expect(page.locator('[data-portfolio="surcharges"]')).toContainText(`Claire — Semaine du ${week1} : 4 j sur 1 projet pour une capacité partagée de la période de 3 j`);
+  await expect(page.locator('[data-portfolio="surcharges"]')).toContainText(`Claire — Semaine du ${week1} : 4 j sur 1 projet pour une capacité de la période de 3 j`);
   await shot(page, 'cal-g-charge-partagee');
 
   // Les jours de travail changent : la charge se met à jour sans rien recharger (Claire travaille le mercredi et le jeudi).

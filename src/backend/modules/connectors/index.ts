@@ -16,12 +16,16 @@ import { MailService } from './mail-service';
 import { M365_STATION_EVENT_KINDS, microsoftHandlers, ports } from './microsoft/handlers';
 import type { MinutesPiecePorts } from './minutes-piece';
 import { connectorCatalog, ConnectorService } from './service';
+import { deleteRowsWhere, owned } from '../../util/purge-rows';
 
 const service = (s: WorkspaceSession, secrets: SecretStore) => s.service('connectors', (x) => new ConnectorService(x, secrets));
 const mail = (s: WorkspaceSession, secrets: SecretStore, p: MinutesPiecePorts) => s.service('connectors.mail', (x) => new MailService(x, secrets, p));
 
 export const connectorsModule: BackendModule = {
   id: 'connectors',
+  /** Suppression définitive (D-326) : liens de synchronisation d'un élément effacé, envois de courriel d'une réunion effacée. */
+  purgeItemData: (session, { itemIds }) =>
+    owned(deleteRowsWhere(session.db, 'connector_links', 'item_id', itemIds), deleteRowsWhere(session.db, 'connector_mail_sends', 'meeting_id', itemIds), deleteRowsWhere(session.db, 'connector_m365_sends', 'meeting_id', itemIds)),
   // Onglet de projet « Connecteurs » affiché seulement pour un projet qui a une connexion (écart EC-21).
   hasProjectData: (session, projectId) => !!session.db.get('SELECT 1 FROM connector_connections WHERE project_id = ? LIMIT 1', projectId),
   migrations: connectorsMigrations,

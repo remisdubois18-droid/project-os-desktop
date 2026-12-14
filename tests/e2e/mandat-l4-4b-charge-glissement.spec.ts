@@ -14,6 +14,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { setPersonCapacity } from './helpers/capacite';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -36,6 +37,9 @@ test('charge après glissement : la Fibre glisse de 2 jours de travail, Claire p
   await page.getByLabel('Nom de l’espace').fill('Programme');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Programme'));
   await page.getByLabel('Votre nom').fill('Camille');
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await api(page, 'methods.importDefinition', { definition: pilotageSimpleMethod() });
   const create = (name: string) => api<{ id: string }>(page, 'projects.create', { name, methodKey: 'exemple.simple_pilotage', fields: {} });
@@ -47,14 +51,14 @@ test('charge après glissement : la Fibre glisse de 2 jours de travail, Claire p
   const baies = await action(ferry.id, 'Baies', { responsable: 'Claire', charge: 5, debut: '2031-10-20', echeance: '2031-10-24' });
   const cablage = await action(jaures.id, 'Câblage', { responsable: 'Claire', charge: 4, debut: '2031-10-27', echeance: '2031-10-30' });
   await api(page, 'links.create', { projectId: ferry.id, fromId: baies.id, toId: fibre.id, kind: 'depends_on' });
-  await api(page, 'portfolio.setCapacity', { resource: 'Claire', unit: 'j', period: 'week', capacity: 5 });
+  await setPersonCapacity(page, 'Claire', 5, 'j', 'week');
   const ids = [fibre, baies, cablage].map((x) => x.id);
   const snapshot = async () =>
     JSON.stringify([
       await Promise.all(ids.map((id) => api<{ fields: unknown; rev: number; state: unknown }>(page, 'items.get', { id }))),
       await api(page, 'portfolio.dependencies', { today: isoToday() }),
       await api(page, 'portfolio.workload', { period: 'week' }),
-      await api(page, 'portfolio.capacities'),
+      await api(page, 'resources.capacities'),
     ]);
   const before = await snapshot();
 
@@ -82,7 +86,7 @@ test('charge après glissement : la Fibre glisse de 2 jours de travail, Claire p
   const region = after.getByRole('region', { name: 'Comparaison — unité « j »' });
   await expect(region).toHaveCount(1);
   const claire = region.locator('[data-scenario-person="Claire"]');
-  await expect(claire.locator('caption')).toHaveText('Claire — capacité partagée 5 j par semaine');
+  await expect(claire.locator('caption')).toHaveText('Claire — capacité 5 j par semaine');
   await expect(claire.locator('thead th')).toHaveText(['Période', 'Aujourd’hui', 'Après glissement']);
   // Semaine suivante (27/10) : 4 j → 6 j, ▲ surcharge ; semaine du 20/10 : 5 j → 3 j.
   const w27 = claire.locator('tr[data-scenario-period="2031-10-27"]');

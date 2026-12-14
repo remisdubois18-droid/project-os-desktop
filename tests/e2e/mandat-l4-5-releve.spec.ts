@@ -18,6 +18,7 @@ import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
+import { setPersonCapacity } from './helpers/capacite';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -45,6 +46,9 @@ test('relève de Paul par Marie Martin : révision dépassée, « Annuler », re
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.getByLabel('Nom de l’espace').fill('Relève');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Releve'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await api(page, 'methods.importDefinition', { definition: pilotageSimpleMethod() });
   const project = (name: string) => api<{ id: string; rev: number }>(page, 'projects.create', { name, methodKey: 'exemple.simple_pilotage', fields: {} });
@@ -64,7 +68,7 @@ test('relève de Paul par Marie Martin : révision dépassée, « Annuler », re
   const reception = await action(ancien.id, 'Réception', { responsable: 'Paul' });
   expect([baies.ref, fibre.ref, reception.ref]).toEqual(['A-3', 'A-7', 'A-9']);
   await api(page, 'projects.close', { id: ancien.id, rev: (await api<{ project: { rev: number } }>(page, 'projects.get', { id: ancien.id })).project.rev, kind: 'approved', comment: 'Terminé' });
-  for (const resource of ['Paul', 'Marie Martin']) await api(page, 'portfolio.setCapacity', { resource, unit: 'j', period: 'week', capacity: 4 });
+  for (const resource of ['Paul', 'Marie Martin']) await setPersonCapacity(page, resource, 4, 'j', 'week');
 
   // 1. « Relève… » sur la ligne de Paul : A-3 et A-7 cochées, A-9 comptée (projet clos).
   await openPortfolio(page);

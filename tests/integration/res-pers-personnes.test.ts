@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { setCapacity } from '../helpers/capacite';
 
 let env: TestEnv | undefined;
 afterEach(() => vi.useRealTimers()); // R5-D1 (a), BAO-4 relance 6 : horloge rendue après chaque essai.
@@ -112,26 +113,26 @@ describe('RES-PERS : la charge regroupe par personne', () => {
     const { a, alpha, action } = await world();
     await action(alpha.id, 'Serveurs', { responsable: 'Jean Martin', charge: 3, echeance: '2026-10-07' });
     await action(alpha.id, 'Bascule', { responsable: 'J. Martin', charge: 4, echeance: '2026-10-08' });
-    await a.call('finance.setCapacity', { projectId: alpha.id, resource: 'Jean Martin', capacity: 5 });
+    await setCapacity((m, p) => a.call(m as never, p as never) as Promise<unknown>, 'Jean Martin', 5);
     const rows = async () => (await a.call('finance.workload', { projectId: alpha.id })).resources.map((r) => [r.resource, r.total, r.capacity, r.overloadedPeriods]);
     expect(await rows()).toEqual([['J. Martin', 4, null, 0], ['Jean Martin', 3, 5, 0]]);
     const merged = await a.call('people.merge', { keep: 'Jean Martin', absorb: 'J. Martin', confirmed: true });
     expect(await rows()).toEqual([['Jean Martin', 7, 5, 1]]);
     const w = await a.call('finance.workload', { projectId: alpha.id });
-    expect(w.alerts.map((x) => x.message)).toEqual([expect.stringContaining('Jean Martin — Semaine du 05/10/2026 : 7 j pour une capacité du projet de 5 j')]);
+    expect(w.alerts.map((x) => x.message)).toEqual([expect.stringContaining('Jean Martin — Semaine du 05/10/2026 : 7 j pour une capacité de 5 j')]);
     // D-319 : la fiche absorbée est réécrite dans l'élément ; défaire la fusion libère l'écriture sans retoucher les éléments.
     await a.call('people.unmerge', { id: merged.people[0]!.id, alias: 'J. Martin' });
     expect(await rows()).toEqual([['Jean Martin', 7, 5, 1]]);
   });
 
-  it('charge partagée : une personne sur deux projets, capacité partagée appliquée à la somme, signalement d’écritures voisines levé par la fusion', async () => {
+  it('charge partagée : une personne sur deux projets, capacité de la fiche appliquée à la somme, signalement d’écritures voisines levé par la fusion', async () => {
     // R5-D1 (b), BAO-4 relance 6 : horloge fixée (seule `Date`), lundi 5 octobre 2026, 10 h du poste — l’essai suppose ce jour ; depuis que la
     // charge partagée suit la règle du retard, ses dates passées rendraient l’élément « non planifié » (D-264, question 4).
     vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 9, 5, 10, 0, 0) });
     const { a, alpha, beta, action } = await world();
     await action(alpha.id, 'Serveurs', { responsable: 'Jean Martin', charge: 3, echeance: '2026-10-07' });
     await action(beta.id, 'Bascule', { responsable: 'J. Martin', charge: 4, echeance: '2026-10-08' });
-    await a.call('portfolio.setCapacity', { resource: 'Jean Martin', unit: 'j', period: 'week', capacity: 5 });
+    await setCapacity((m, p) => a.call(m as never, p as never) as Promise<unknown>, 'Jean Martin', 5);
     const before = await a.call('portfolio.workload', { period: 'week' });
     expect(before.groups[0]!.resources.map((r) => [r.resource, r.total, r.overloadedPeriods])).toEqual([['J. Martin', 4, 0], ['Jean Martin', 3, 0]]);
     expect(before.nameWarnings.filter((n) => n.kind === 'variants').map((n) => n.names)).toEqual([['J. Martin', 'Jean Martin']]);
@@ -149,7 +150,7 @@ describe('RES-PERS : la charge regroupe par personne', () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 9, 5, 10, 0, 0) });
     const { a, alpha, action } = await world();
     await action(alpha.id, 'Recette', { responsable: 'Jean Martin', charge: 4, echeance: '2026-10-06' });
-    await a.call('finance.setCapacity', { projectId: alpha.id, resource: 'Jean Martin', capacity: 5 });
+    await setCapacity((m, p) => a.call(m as never, p as never) as Promise<unknown>, 'Jean Martin', 5);
     await a.call('workcal.setPerson', { account: null, name: 'J. Martin', rhythms: [], off: [{ from: '2026-10-07', to: '2026-10-08', part: 'day' }], worked: [] });
     const jean = async () => (await a.call('finance.workload', { projectId: alpha.id })).resources.find((r) => r.resource === 'Jean Martin')!;
     expect((await jean()).cells[0]).toMatchObject({ load: 4, overload: false });

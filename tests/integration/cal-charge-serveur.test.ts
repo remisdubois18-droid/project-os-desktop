@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { pilotagePhasesMethod, pilotageSimpleMethod } from '../fixtures/example-methods';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { setCapacity } from '../helpers/capacite';
 
 let env: TestEnv;
 let app: BackendApp;
@@ -63,8 +64,8 @@ describe('CAL-g : la charge se répartit en jours de travail, lus par le serveur
     // sans elle, ses dates passées rendent l’élément « non planifié » (D-264, question 4).
     vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 7, 3, 10, 0, 0) });
     await action(alpha, 'Recette', { responsable: 'Claire', charge: 2, echeance: '2026-08-12' });
-    await app.call('finance.setCapacity', { projectId: alpha, resource: 'Claire', capacity: 5 });
-    await app.call('portfolio.setCapacity', { resource: 'Claire', unit: 'j', period: 'week', capacity: 5 });
+    await setCapacity((m, p) => app.call(m as never, p as never) as Promise<unknown>, 'Claire', 5);
+    await setCapacity((m, p) => app.call(m as never, p as never) as Promise<unknown>, 'Claire', 5);
     expect((await fin(alpha, 'Claire')).cells[0]!.capacity).toBeUndefined();
     await away('Claire', [span('2026-08-13', '2026-08-14')]);
     const f = await fin(alpha, 'Claire');
@@ -109,9 +110,8 @@ describe('CAL-g : la charge se répartit en jours de travail, lus par le serveur
   it('lire n’écrit rien : les capacités saisies et le tableau des capacités sont inchangés après plusieurs lectures', async () => {
     await action(alpha, 'Recette', { responsable: 'Claire', charge: 2, echeance: '2026-08-12' });
     await away('Claire', [span('2026-08-13', '2026-08-14')]);
-    await app.call('finance.setCapacity', { projectId: alpha, resource: 'Claire', capacity: 5 });
-    await app.call('portfolio.setCapacity', { resource: 'Claire', unit: 'j', period: 'week', capacity: 5 });
-    const snapshot = async () => ({ f: await app.call('finance.capacities', { projectId: alpha }), p: await app.call('portfolio.capacities', {}) });
+    await setCapacity((m, p) => app.call(m as never, p as never) as Promise<unknown>, 'Claire', 5);
+    const snapshot = async () => ({ c: await app.call('resources.capacities') });
     const before = await snapshot();
     await app.call('finance.workload', { projectId: alpha });
     await app.call('portfolio.workload', { period: 'week' });
@@ -126,7 +126,7 @@ describe('CAL-g : la charge se répartit en jours de travail, lus par le serveur
     // cellule de la semaine du 30 mars). Attentes inchangées.
     vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 3, 6, 10, 0, 0) });
     await action(alpha, 'Passé', { responsable: 'Dan', charge: 1, debut: '2026-03-30', echeance: '2026-04-10' });
-    await app.call('finance.setCapacity', { projectId: alpha, resource: 'Dan', capacity: 5 });
+    await setCapacity((m, p) => app.call(m as never, p as never) as Promise<unknown>, 'Dan', 5);
     expect((await fin(alpha, 'Dan')).cells[0]!.capacity).toBeUndefined();
     await team({ alsaceMoselle: true });
     expect((await fin(alpha, 'Dan')).cells[0]).toMatchObject({ period: '2026-03-30', capacity: 4 });
@@ -140,7 +140,7 @@ describe('CAL-g : la charge se répartit en jours de travail, lus par le serveur
     // sans elle, ses dates passées rendent l’élément « non planifié » (D-264, question 4).
     vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 2, 13, 10, 0, 0) });
     await action(alpha, 'Passé', { responsable: 'Dan', charge: 10, debut: '2026-03-02', echeance: '2026-03-13' });
-    await app.call('finance.setCapacity', { projectId: alpha, resource: 'Dan', capacity: 5 });
+    await setCapacity((m, p) => app.call(m as never, p as never) as Promise<unknown>, 'Dan', 5);
     expect((await fin(alpha, 'Dan')).cells.map((c) => c.load)).toEqual([5, 5]);
     await team({ closed: [span('2026-03-09', '2026-03-13')] });
     const w = await fin(alpha, 'Dan');
