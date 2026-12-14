@@ -559,12 +559,14 @@ export class ItemService {
       if (!verdict.ok) throw new PosError('VALIDATION', verdict.message, [{ path: verdict.field, message: verdict.message }]);
       const before = progressOf(current);
       if (before.percentComplete === wanted.percentComplete && before.actualStart === wanted.actualStart && before.actualEnd === wanted.actualEnd) return current;
-      const child = this.s.db.get<{ ref: string }>('SELECT ref FROM items WHERE project_id = ? AND parent_id = ? AND deleted_at IS NULL LIMIT 1', project.id, current.id);
+      this.s.authorizeServiceWrite('update', 'items.setProgress', { projectId: project.id, typeKey: current.typeKey, objectId: current.id });
+      // Tâche parente : refusée, sauf pour tout vider (un avancement saisi avant qu'elle ait des sous-éléments s'efface ; relecture D-333).
+      const clearing = wanted.percentComplete === 0 && wanted.actualStart === null && wanted.actualEnd === null;
+      const child = clearing ? undefined : this.s.db.get<{ ref: string }>('SELECT ref FROM items WHERE project_id = ? AND parent_id = ? AND deleted_at IS NULL LIMIT 1', project.id, current.id);
       if (child) {
         const message = `L’avancement de ${current.ref} se calcule depuis ses sous-éléments (dont ${child.ref}) : saisissez-le sur chacun d’eux.`;
         throw new PosError('VALIDATION', message, [{ path: 'percentComplete', message }]);
       }
-      this.s.authorizeServiceWrite('update', 'items.setProgress', { projectId: project.id, typeKey: current.typeKey, objectId: current.id });
       this.s.db.run(
         'UPDATE items SET percent_complete = ?, actual_start = ?, actual_end = ? WHERE id = ?',
         wanted.percentComplete === 0 ? null : wanted.percentComplete,

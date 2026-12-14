@@ -11,6 +11,7 @@
 import type { Item } from '../../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../../core/contracts/method';
 import { checkProgress, progressOf, rollupPercent, suggestProgress, type ActualProgress } from '../../../../core/domain/actual-progress';
+import { isMilestoneType } from '../../../../core/domain/link-timing';
 import { stateCategory } from '../../../../core/domain/method-model';
 import { planningSpan } from '../../../../core/domain/workday-spans';
 import { countWorkdays, type WorkCalendar } from '../../../../core/domain/workdays';
@@ -44,7 +45,8 @@ export function progressByItem(
     const cal = calOf(item.id);
     let duration = 0;
     try {
-      duration = cal ? countWorkdays(cal, span.start, span.end) : 0;
+      // Un jalon dure 0 jour : il ne compte pas dans le pourcentage du parent (comme Microsoft Project).
+      duration = cal && !isMilestoneType(def, item.typeKey) ? countWorkdays(cal, span.start, span.end) : 0;
     } catch {
       duration = 0;
     }

@@ -15,6 +15,7 @@ import {
   isEmptyProgress,
   PERCENT_RANGE_MESSAGE,
   PERCENT_WITHOUT_START_MESSAGE,
+  RANGE_MESSAGE,
   progressOf,
   rollupPercent,
   suggestProgress,
@@ -46,6 +47,8 @@ describe('règles de saisie (checkProgress)', () => {
     expect(ok(0, '2027-01-21', null)).toEqual({ ok: false, field: 'actualStart', message: FUTURE_MESSAGE });
     expect(ok(100, '2027-01-04', '2027-01-21')).toEqual({ ok: false, field: 'actualEnd', message: FUTURE_MESSAGE });
     expect(ok(0, '2027-02-30', null)).toMatchObject({ ok: false, field: 'actualStart' });
+    // Relecture D-333 : bornes du calcul des jours de travail.
+    expect(ok(10, '1999-12-27', null)).toEqual({ ok: false, field: 'actualStart', message: RANGE_MESSAGE });
   });
   it('lecture d’un élément : champs absents = rien de saisi', () => {
     expect(progressOf({})).toEqual({ percentComplete: 0, actualStart: null, actualEnd: null });
@@ -70,6 +73,8 @@ describe('valeurs proposées comme Microsoft Project (suggestProgress)', () => {
     expect(suggestProgress({ percentComplete: 100, actualStart: '2027-01-12', actualEnd: null }, planned, TODAY).actualEnd).toBe('2027-01-12');
     expect(suggestProgress({ percentComplete: 20, actualStart: '2027-01-06', actualEnd: null }, planned, TODAY).actualStart).toBe('2027-01-06');
     expect(suggestProgress({ percentComplete: 0, actualStart: null, actualEnd: null }, planned, TODAY)).toEqual({ percentComplete: 0, actualStart: null, actualEnd: null });
+    // Un pourcentage tapé n'est jamais remplacé par 100 : la règle le refuse au bon champ (relecture D-333).
+    expect(suggestProgress({ percentComplete: 50, actualStart: '2027-01-04', actualEnd: '2027-01-08' }, planned, TODAY).percentComplete).toBe(50);
   });
 });
 
@@ -148,6 +153,18 @@ describe('recalcul qui respecte le réel (reschedule)', () => {
   it('dates non modifiables (locked) : la tâche n’est pas écrite, mais ses successeurs partent de son réel', () => {
     const p = push([task('A', '2027-01-04', '2027-01-08', { locked: true, actualStart: '2027-01-04', actualEnd: '2027-01-12' }), task('B', '2027-01-11', '2027-01-15')], [fs('A', 'B')]);
     expect(moved(p)).toEqual({ B: ['2027-01-13', '2027-01-19', 2, false] });
+    // Dite dans la proposition : la cause du déplacement de B est visible (relecture D-333).
+    expect(okPlan(p).fixed).toEqual([{ id: 'A', reason: 'locked', days: 0 }]);
+  });
+
+  it('tâche parente avec un réel resté d’avant : jamais déplacée (sa barre suit ses sous-tâches)', () => {
+    const p = push([task('P', '2027-01-11', '2027-01-15', { hasChildren: true, actualStart: '2027-01-04' }), task('P1', '2027-01-11', '2027-01-15', { parentId: 'P' })], []);
+    expect(moved(p)).toEqual({});
+  });
+
+  it('date réelle hors de 2000 à 2999 : ignorée, jamais d’exception', () => {
+    expect(() => push([task('A', '2027-01-04', '2027-01-08', { actualStart: '1999-12-27' })], [])).not.toThrow();
+    expect(moved(push([task('A', '2027-01-04', '2027-01-08', { actualStart: '1999-12-27' })], []))).toEqual({});
   });
 
   it('réel identique aux dates écrites : rien à déplacer ; tâche annulée : hors du calcul même avec un réel', () => {

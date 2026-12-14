@@ -32,7 +32,7 @@ import { cycleMembers } from './critical-path';
 import { isIsoDate } from './dates';
 import { effectiveTiming, linkCalendar, linkGap, shiftWorkdays, type DependencyType, type TimedTask } from './link-timing';
 import { workdayGap } from './workday-spans';
-import { countWorkdays, isWorkday, type WorkCalendar } from './workdays';
+import { countWorkdays, isWorkday, MAX_DATE, MIN_DATE, type WorkCalendar } from './workdays';
 
 export interface RescheduleTask {
   id: string;
@@ -173,9 +173,12 @@ const fixedReason = (t: RescheduleTask): FixedReason | null =>
  * Sans fin réelle, la durée écrite (`days` jours de travail, au moins 1) est gardée depuis le début réel ; une date hors de 2000 à 2999 : `null`.
  */
 function actualSpan(t: RescheduleTask, d: TimedTask, cal: WorkCalendar, days: number): TimedTask | null {
-  const s = isIsoDate(t.actualStart) ? t.actualStart : null;
+  // Une tâche récapitulative n'a pas de réel propre (sa barre suit ses sous-tâches, jamais écrite ; relecture D-333).
+  if (t.hasChildren) return null;
+  const inBounds = (x: string | null | undefined): x is string => isIsoDate(x) && x >= MIN_DATE && x <= MAX_DATE;
+  const s = inBounds(t.actualStart) ? t.actualStart : null;
   if (s === null) return null;
-  const e = isIsoDate(t.actualEnd) && t.actualEnd >= s ? t.actualEnd : null;
+  const e = inBounds(t.actualEnd) && t.actualEnd >= s ? t.actualEnd : null;
   if (d.milestone) return { start: e ?? s, end: e ?? s, milestone: true };
   if (e !== null) return { start: s, end: e, milestone: false };
   // Le jour réel est gardé tel quel (même un jour non travaillé : c'est ce qui s'est passé) ; la fin compte les jours de travail qui suivent.
@@ -325,7 +328,11 @@ export function reschedule(a: RescheduleInput): ReschedulePlan {
       if (worst < 0) fixed.push({ id, reason: 'actual', days: -worst });
       if (real.start === d.start && real.end === d.end) continue;
       dates.set(id, real);
-      if (task.locked) continue;
+      // Dates non modifiables : non écrite, mais dite (ses successeurs partent de son réel ; relecture D-333).
+      if (task.locked) {
+        fixed.push({ id, reason: 'locked', days: 0 });
+        continue;
+      }
       moves.push({ id, actual: true, days: workdayGap(cal, anchorOf(d), anchorOf(real)) ?? 0, before: { start: d.start, end: d.end }, start: real.start, end: real.end });
       continue;
     }

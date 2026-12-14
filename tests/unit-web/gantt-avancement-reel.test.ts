@@ -63,6 +63,10 @@ describe('formulaire de saisie', () => {
     expect(completeDraft({ percent: '100', actualStart: '', actualEnd: '' }, planned, TODAY)).toEqual({ percent: '100', actualStart: '2031-10-13', actualEnd: '2031-10-17' });
     expect(completeDraft({ percent: '', actualStart: '2031-10-14', actualEnd: '2031-10-16' }, planned, TODAY)).toEqual({ percent: '100', actualStart: '2031-10-14', actualEnd: '2031-10-16' });
     expect(completeDraft({ percent: 'beaucoup', actualStart: '', actualEnd: '' }, planned, TODAY)).toEqual({ percent: 'beaucoup', actualStart: '', actualEnd: '' });
+    // Tâche finie rouverte à 50 % : le pourcentage tapé reste, la lecture refuse au champ du pourcentage (relecture D-333).
+    const reopened = completeDraft({ percent: '50', actualStart: '2031-10-13', actualEnd: '2031-10-16' }, planned, TODAY);
+    expect(reopened.percent).toBe('50');
+    expect(readDraft(reopened, TODAY)).toMatchObject({ ok: false, field: 'percent' });
   });
   it('lecture : refus au champ visé avec la phrase du noyau ; vide = 0 %', () => {
     expect(readDraft({ percent: '', actualStart: '', actualEnd: '' }, TODAY)).toEqual({ ok: true, value: { percentComplete: 0, actualStart: null, actualEnd: null } });
