@@ -171,6 +171,10 @@ BY_SERVICE.mailsend = ['mailsend.setProjectPhrase'];
 EXCEPTIONS['mailsend.setWorkspacePhrase'] = 'phrase d’envoi du compte rendu de l’espace (réglage de l’espace), pas une ligne de projet';
 // Lot atomique de l'écran (DATA-01, D-314) : ouvre, valide ou annule une transaction ; chaque appel du lot passe par son propre garde.
 for (const m of ['batch.begin', 'batch.commit', 'batch.abort']) EXCEPTIONS[m] = 'lot atomique de l’écran : aucune ligne écrite par lui-même, chaque appel du lot est gardé';
+// D-334 : modèle de transcription rangé dans le dossier des réglages du poste (jamais l'espace ni un projet) ; essais réels :
+// `tests/integration/d334-modele-poste.test.ts`.
+for (const m of ['providers.localModelDownload', 'providers.localModelImport', 'providers.localModelCancel'])
+  EXCEPTIONS[m] = 'modèle de transcription du poste (dossier des réglages du poste) : aucune ligne de l’espace ni de projet';
 
 // BAO-21 (ajout seul, étape 3, D-274) : circuit de visa d'un document — chaque écriture passe par `assertWritable` dans le service
 // (`docreviews/service.ts`, `writable`, balayage statique).

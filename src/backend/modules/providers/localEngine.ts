@@ -1,10 +1,12 @@
 /**
  * Pilote du moteur de transcription local (R-34, CH-T) : lance `src/backend/stt-worker.ts` en processus séparé
  * (`child_process.fork` sous Node dans les essais, `utilityProcess` d'Electron dans l'application, SEC-02), une transcription
- * à la fois, délai borné, aucun réseau. Le modèle et le VAD vivent dans le dossier moteur :
- * `engine/models/whisper-small/` et `engine/vad/` (installateur : `resources/engine/` ; développement :
- * `build/engine/`). Remplaçables par `POS_STT_ENGINE_DIR` et `POS_STT_WORKER` (essais, moteur factice) —
- * ignorées dans l'application installée, où seul le moteur livré est admis (SEC-A-2).
+ * à la fois, délai borné, aucun réseau. Le VAD vit dans le dossier moteur `engine/vad/` (installateur :
+ * `resources/engine/` ; développement : `build/engine/`). Le modèle (D-334) : `engine/models/whisper-small/` s'il est
+ * livré (installateur complet, développement), sinon le modèle rangé sur le poste (`localModel.ts`, téléchargé au premier
+ * usage ou copié depuis un dossier). Dossier moteur et processus remplaçables par `POS_STT_ENGINE_DIR` et
+ * `POS_STT_WORKER` (essais, moteur factice) — ignorées dans l'application installée, où seul le moteur livré est admis
+ * (SEC-A-2).
  */
 import { nodeProcessHost, type NodeChild } from '../../util/node-process';
 import { appendFileSync, existsSync } from 'node:fs';
@@ -12,6 +14,13 @@ import { join } from 'node:path';
 import { LOCAL_STT_PASSAGES_SUFFIX } from '../../../core/contracts/api/recordings';
 import { LOCAL_STT_DEFAULT_TIMEOUT_MS, LOCAL_STT_MODEL_FILES, LOCAL_STT_VAD_FILE } from '../../../core/providers/localStt';
 import { appIsPackaged } from '../../app/packaged';
+import { stationModelDir, stationModelReady } from './localModel';
+
+/** Dossier des réglages du poste (modèle rangé sur le poste, D-334) : posé par le module à la création des gestionnaires. */
+let stationDir: string | null = null;
+export function configureStationModels(settingsDir: string | null): void {
+  stationDir = settingsDir;
+}
 
 export interface LocalSttJob {
   wavPath: string;
@@ -77,20 +86,46 @@ export function workerPath(): string {
   return join(process.cwd(), 'dist', 'stt-worker.js');
 }
 
-/** Présence lisible des fichiers du moteur embarqué (étapes du « test de connexion » local). */
-export function engineReadiness(): { ok: boolean; detail: string } {
+const BUNDLED_MODEL = join('models', 'whisper-small');
+
+/** Modèle livré avec le moteur (installateur complet, `build/engine` en développement) : présence des trois fichiers. */
+function bundledModelDir(dir: string): string | null {
+  const m = join(dir, BUNDLED_MODEL);
+  return Object.values(LOCAL_STT_MODEL_FILES).every((f) => existsSync(join(m, f))) ? m : null;
+}
+
+/** Dossier du modèle utilisé : le modèle livré d'abord, sinon celui rangé sur le poste s'il est complet et vérifié ; `null` sinon. */
+export function modelDir(): string | null {
+  let dir: string;
+  try {
+    dir = engineDir();
+  } catch {
+    return null;
+  }
+  return bundledModelDir(dir) ?? (stationDir && stationModelReady(stationDir) ? stationModelDir(stationDir) : null);
+}
+
+/**
+ * Présence lisible des fichiers du moteur (étapes du « test de connexion » local). `runtime` : moteur, VAD et processus de
+ * travail présents (livrés par l'installateur) ; `model` : modèle présent (livré ou rangé sur le poste). Sans modèle, le
+ * moteur est installé mais le modèle reste à télécharger ou à copier (D-334).
+ */
+export function engineReadiness(): { ok: boolean; detail: string; runtime: boolean; model: boolean } {
   let dir: string;
   try {
     dir = engineDir();
   } catch (e) {
-    return { ok: false, detail: e instanceof Error ? e.message : String(e) };
+    return { ok: false, detail: e instanceof Error ? e.message : String(e), runtime: false, model: false };
   }
-  const expected = [join('models', 'whisper-small', LOCAL_STT_MODEL_FILES.encoder), join('models', 'whisper-small', LOCAL_STT_MODEL_FILES.decoder), join('models', 'whisper-small', LOCAL_STT_MODEL_FILES.tokens), join('vad', LOCAL_STT_VAD_FILE)];
-  const missing = expected.filter((p) => !existsSync(join(dir, p)));
+  const missing = [join('vad', LOCAL_STT_VAD_FILE)].filter((p) => !existsSync(join(dir, p)));
   if (!existsSync(workerPath())) missing.push('stt-worker.js');
-  return missing.length
-    ? { ok: false, detail: `fichiers manquants dans ${dir} : ${missing.join(', ')}` }
-    : { ok: true, detail: `le moteur et le modèle sont présents (${dir})` };
+  if (missing.length) return { ok: false, detail: `fichiers manquants dans ${dir} : ${missing.join(', ')}`, runtime: false, model: false };
+  const model = modelDir();
+  if (!model) {
+    const where = stationDir ? stationModelDir(stationDir) : 'dossier des réglages du poste';
+    return { ok: false, detail: `modèle de transcription absent (ni dans ${join(dir, BUNDLED_MODEL)}, ni dans ${where}) : à télécharger ou à copier depuis un dossier`, runtime: true, model: false };
+  }
+  return { ok: true, detail: `le moteur et le modèle sont présents (${dir} ; modèle : ${model})`, runtime: true, model: true };
 }
 
 /** Une seule transcription locale à la fois (mémoire et processeur bornés, conception M). */
@@ -220,7 +255,7 @@ async function exclusive<T>(fn: () => Promise<T>): Promise<T> {
 /** Transcription par le moteur du poste ; `hooks` (facultatif) reçoit l'avancement et la fermeture d'annulation. */
 export async function runLocalTranscription(job: LocalSttJob, timeoutMs = LOCAL_STT_DEFAULT_TIMEOUT_MS, hooks: LocalSttHooks = {}): Promise<LocalSttOutput> {
   return exclusive(async () => {
-    const { line } = await spawnWorker({ mode: 'transcribe', engineDir: engineDir(), ...job }, timeoutMs, hooks);
+    const { line } = await spawnWorker({ mode: 'transcribe', engineDir: engineDir(), modelDir: modelDir(), ...job }, timeoutMs, hooks);
     return (line.result ?? {}) as LocalSttOutput;
   });
 }
@@ -228,7 +263,7 @@ export async function runLocalTranscription(job: LocalSttJob, timeoutMs = LOCAL_
 /** Contrôle du moteur du poste (« test de connexion » d'une connexion locale) : fichiers, chargement, essai sur un court silence. */
 export async function localSelfTest(timeoutMs = 5 * 60 * 1000): Promise<{ ok: boolean; detail: string; engine: Record<string, unknown> | null }> {
   try {
-    const { line } = await spawnWorker({ mode: 'selftest', engineDir: engineDir(), maxSeconds: 0, threads: 2 }, timeoutMs);
+    const { line } = await spawnWorker({ mode: 'selftest', engineDir: engineDir(), modelDir: modelDir(), maxSeconds: 0, threads: 2 }, timeoutMs);
     const r = line.result as { engine?: Record<string, unknown> } | undefined;
     // Les versions du moteur restent en donnée (`engine`), pas dans la phrase montrée.
     return { ok: true, detail: 'Le contrôle du moteur a réussi.', engine: r?.engine ?? null };
