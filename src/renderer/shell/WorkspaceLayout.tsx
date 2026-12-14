@@ -23,9 +23,12 @@ const ProjectsPage = lazyScreen(() => import('../features/projects/ProjectsPage'
 const AllMeetingsPage = lazyScreen(() => import('../features/meetings/AllMeetingsPage'), 'AllMeetingsPage');
 import { loadRemindersShared, localToday } from '../features/reminders/data';
 const MyWorkPage = lazyScreen(() => import('../features/my-work/MyWorkPage'), 'MyWorkPage');
-// Écran d'arrivée par défaut (`DEFAULT_LANDING`, « Mon travail ») : lu avec le cadre, sans attendre son premier affichage.
-preloadScreen(MyWorkPage);
 const HelpPage = lazyScreen(() => import('../features/help/HelpPage'), 'HelpPage');
+// Écran d'arrivée par défaut (`DEFAULT_LANDING`, « Mon travail ») et pages des projets : lus avec le cadre, sans attendre leur
+// premier affichage ni la lecture en tâche de fond (ouvrir un projet est le geste le plus courant).
+preloadScreen(MyWorkPage);
+preloadScreen(ProjectsPage);
+preloadScreen(ProjectPage);
 import { resolveMenu } from '../../core/ui/resolve';
 import { SHELL_KEYS } from '../../core/ui/templates';
 import { AllSectionsPage } from './menu/AllSectionsPage';
