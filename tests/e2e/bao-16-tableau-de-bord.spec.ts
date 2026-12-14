@@ -81,6 +81,9 @@ test('tableau de bord : « Exporter… » en PDF réel et en Excel ; compte sans
   const { app, page } = await launch(s);
   await page.getByLabel('Nom de l’espace').fill('Exports');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Exports'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   const draft = await api<{ key: string; version: string; definition: MethodDefinition }>(page, 'methods.createDraft', { from: { key: 'builtin.simple', version: '1.3.0' }, key: 'test.bao16', name: 'Méthode BAO-16' });
   // Étape E5 : tous les encarts (budget, risques, documents, météo, marchés).
@@ -183,6 +186,9 @@ test('tableau de bord : le fichier suit la disposition choisie (encart masqué, 
   const { app, page } = await launch(s);
   await page.getByLabel('Nom de l’espace').fill('Disposition');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Disposition'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.getByRole('button', { name: 'Nouveau projet' })).toBeVisible();
   const out = join(s.root, 'sorties');

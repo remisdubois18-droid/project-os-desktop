@@ -48,6 +48,9 @@ test('transition limitée à un type dans le Studio, puis appliquée aux éléme
   const { app, page } = await launch(s);
   await page.getByLabel('Nom de l’espace').fill('Portée');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Portée'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await page.evaluate(async (definition) => {
     const b = (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs;

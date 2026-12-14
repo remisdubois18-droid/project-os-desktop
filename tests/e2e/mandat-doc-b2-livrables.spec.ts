@@ -58,6 +58,9 @@ test('« Créer ce livrable » : arrêt nommé de la note de cadrage, relevé et
   page.on('request', (r) => requests.push(r.url()));
   await page.getByLabel('Nom de l’espace').fill('Espace livrables');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace livrables'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace livrables');
   await observerOuverture(app);

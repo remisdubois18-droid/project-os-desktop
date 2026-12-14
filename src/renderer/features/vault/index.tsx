@@ -9,6 +9,7 @@ import { useState } from 'react';
 import type { FeatureModule } from '../types';
 import { Button, Modal } from '../../components/ui';
 import { VaultPanel } from './VaultPanel';
+import { EncryptionPanel } from './EncryptionPanel';
 
 /** Accès au panneau du coffre depuis l'accueil sans espace ouvert (déclarer un coffre reçu, acceptation tracée…). */
 function VaultWelcomeAction() {
@@ -30,6 +31,19 @@ function VaultWelcomeAction() {
 
 export const vaultFeature: FeatureModule = {
   id: 'vault',
-  sections: [{ key: 'vault', label: 'Coffre des secrets', order: 91, render: () => <VaultPanel /> }],
+  sections: [
+    {
+      key: 'vault',
+      label: 'Coffre des secrets',
+      order: 91,
+      render: () => (
+        <>
+          {/* Chiffrement de l'espace ouvert (SEC-01, D-315), au-dessus du coffre du poste. */}
+          <EncryptionPanel />
+          <VaultPanel />
+        </>
+      ),
+    },
+  ],
   welcomeActions: [{ key: 'vault', order: 20, render: () => <VaultWelcomeAction /> }],
 };

@@ -45,7 +45,7 @@ export async function poste(env: TestEnv, userName: string, name = `Espace de ${
   const secrets = new MemorySecretStore();
   const app = env.makeApp({ settingsDir: join(env.root, `reglages-${userName}`), defaultWorkspacesDir: join(env.root, 'espaces'), defaultUserName: userName, secrets });
   const directory = join(env.root, 'espaces', userName);
-  await app.call('workspace.create', { directory, name });
+  await app.call('workspace.create', { directory, name, password: 'essai-chiffrement', rememberOnStation: true });
   await app.call('methods.importDefinition', { definition: demenagementMethod() });
   const known = colleagues.get(env.root) ?? [];
   for (const other of known) {

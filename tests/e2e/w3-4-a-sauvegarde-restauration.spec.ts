@@ -54,6 +54,9 @@ test('sauvegarde chiffrée, installation propre, restauration : données, relati
   await page.getByLabel('Nom de l’espace').fill('Espace DSI');
   await page.getByLabel('Dossier de l’espace').fill(join(poste1.workspaces, 'Espace DSI'));
   await page.getByLabel('Votre nom').fill('Camille Test');
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace DSI');
   await controlerEcran(page, 'accueil de l’espace');
@@ -190,6 +193,11 @@ test('sauvegarde chiffrée, installation propre, restauration : données, relati
 
   // ---------------------------------------------------------------- Relance de l’application restaurée : rien de perdu.
   ({ app, page } = await launch(poste2));
+  // D-315 : restauré sans cocher « Se souvenir sur ce poste » : relancé, l'espace demande son mot de passe.
+  const keyPrompt = page.locator('[data-workspace-key-prompt]');
+  await expect(keyPrompt).toBeVisible();
+  await keyPrompt.getByLabel('Mot de passe de l’espace').fill('essai-chiffrement');
+  await keyPrompt.getByRole('button', { name: 'Ouvrir l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace DSI');
   await verifier();
   await app.close();
