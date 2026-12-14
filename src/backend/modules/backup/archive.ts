@@ -412,7 +412,7 @@ function* createSteps(input: CreateArchiveInput, ctl?: RunControl): Generator<vo
       snap.close();
     }
     const wsManifestRaw = readFileSync(workspacePaths(input.directory).manifest);
-    // Fichier de clé de l'espace (D-315) : voyage avec la base, qu'il ouvre par la clé de secours ; absent d'un espace en clair.
+    // Fichier de clé de l'espace (D-315) : voyage avec la base, qu'il ouvre par le mot de passe de l'espace ; absent d'un espace en clair.
     const keyFilePath = join(input.directory, KEY_FILE_ENTRY);
     const keyFileRaw = existsSync(keyFilePath) ? readFileSync(keyFilePath) : null;
     const keySecretRaw =
@@ -572,8 +572,8 @@ export interface VerifyOptions {
   documentsFolderOf?: ((workspaceId: string) => string | null) | undefined;
   /**
    * Clé de la base d'une sauvegarde chiffrée (D-315), à partir de son fichier de clé : clé gardée sur ce poste, ou ouverte
-   * par la clé de secours saisie ; lève `WORKSPACE_KEY_NEEDED` si aucune ne convient. Absente : une sauvegarde chiffrée
-   * est refusée (clé de secours demandée).
+   * par le mot de passe de l'espace saisi ; lève `WORKSPACE_KEY_NEEDED` si aucune ne convient. Absente : une sauvegarde chiffrée
+   * est refusée (mot de passe de l'espace demandé).
    */
   dbKey?: ((file: WorkspaceKeyFile, archived: Uint8Array | undefined) => Uint8Array) | undefined;
 }
@@ -788,7 +788,7 @@ async function verifyArchiveContent(reader: StreamZipReader, encrypted: boolean,
   }
   if (wsManifest.id !== manifest.workspace.id) throw invalid('Le manifeste de l’espace ne correspond pas à la sauvegarde.');
 
-  // Clé de la base (D-315) : résolue hors du contrôle de lecture, pour que la demande de clé de secours arrive telle quelle.
+  // Clé de la base (D-315) : résolue hors du contrôle de lecture, pour que la demande du mot de passe de l'espace arrive telle quelle.
   let dbKey: Uint8Array | undefined;
   if (keyFileRaw) {
     const keyFile = parseKeyFile(keyFileRaw, 'sauvegarde');

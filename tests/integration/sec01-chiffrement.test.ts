@@ -7,7 +7,8 @@
  * restaurable ailleurs avec son seul mot de passe, clé jamais écrite en clair dans le dossier.
  */
 import { DatabaseSync } from 'node:sqlite';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -166,11 +167,25 @@ describe('SEC-01 : base de l’espace chiffrée au repos (D-315)', () => {
     db.close();
     rmSync(join(dir, KEY_FILE));
     expect(readFileSync(join(dir, DB_FILE)).subarray(0, 15).toString()).toBe('SQLite format 3');
+    // Conversion précédente interrompue (revue B1) : copie de travail abandonnée, et un processus arrêté en pleine écriture
+    // laisse un journal de reprise. La conversion travaille sur une copie : la base d'origine reste lisible jusqu'au bout.
+    writeFileSync(join(dir, `${DB_FILE}.chiffrement`), 'copie abandonnée');
+    const killed = spawnSync(process.execPath, ['--disable-warning=ExperimentalWarning', '-e', `
+      const { DatabaseSync } = require('node:sqlite');
+      const db = new DatabaseSync(${JSON.stringify(join(dir, DB_FILE))});
+      db.exec("PRAGMA cache_size = 1; BEGIN; UPDATE projects SET name = 'écrasé'; CREATE TABLE lest (x); INSERT INTO lest SELECT randomblob(4096) FROM (WITH RECURSIVE c(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM c WHERE n < 500) SELECT n FROM c);");
+      process.exit(9);
+    `]);
+    expect(killed.status).toBe(9);
+    expect(existsSync(join(dir, `${DB_FILE}-journal`)), 'journal de reprise laissé').toBe(true);
 
     const p2 = makeApp(r, 'p2');
     await p2.call('workspace.open', { directory: dir });
     expect(readFileSync(join(dir, DB_FILE)).includes(Buffer.from(MARQUE))).toBe(false);
     expect(existsSync(join(dir, KEY_FILE))).toBe(true);
+    expect(readdirSync(dir).filter((n) => n.startsWith(DB_FILE) && n !== DB_FILE)).toEqual([]);
+    // Écriture interrompue annulée (journal rejoué avant la copie), puis base chiffrée.
+    expect((await p2.call('projects.list', {})).map((p) => p.name)).toContain(MARQUE);
     expect((await p2.call('history.list', { limit: 5 })).map((e) => e.action)).toContain('encrypted');
     expect(await p2.call('workspace.keyStatus')).toMatchObject({ passwordSet: false });
     p2.dispose();
@@ -190,7 +205,11 @@ describe('SEC-01 : base de l’espace chiffrée au repos (D-315)', () => {
 
     const p2 = makeApp(r, 'p2');
     const target = join(r, 'restaure', 'e');
+    const keyId = (await p2.call('backup.inspect', { path: archive, password: 'mot-de-passe-sauvegarde' })) && readKeyFile(dir)!.keyId;
+    // Une vérification n'écrit rien sur le poste (revue I2) : la clé n'y est gardée qu'après une restauration réussie.
+    expect(new StationKeyStore(join(r, 'reglages-p2'), null).get(keyId)).toBeNull();
     await p2.call('backup.restore', { path: archive, password: 'mot-de-passe-sauvegarde', directory: target });
+    expect(new StationKeyStore(join(r, 'reglages-p2'), null).get(keyId)).not.toBeNull();
     expect(existsSync(join(target, 'project-os-dbkey.json'))).toBe(false);
     expect(existsSync(join(target, KEY_FILE))).toBe(true);
     expect(readFileSync(join(target, DB_FILE)).includes(Buffer.from(MARQUE))).toBe(false);

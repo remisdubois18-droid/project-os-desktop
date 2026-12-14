@@ -271,9 +271,9 @@ export const workspacePasswordNeededError = (directory: string, state: 'needed' 
   );
 
 /**
- * Clé de données de l'espace décrit par `file` : celle gardée sur ce poste, sinon celle qu'ouvre le mot de passe
- * `password` (alors gardée sur ce poste pour les ouvertures suivantes). Sans l'une ni l'autre : `WORKSPACE_KEY_NEEDED`.
- * `ignoreKept` : la clé gardée a déjà été essayée et n'ouvre pas la base (profil restauré, fichier remplacé).
+ * Clé de données de l'espace décrit par `file` : celle gardée sur ce poste, sinon celle jointe à une sauvegarde chiffrée
+ * (`archived`), sinon celle qu'ouvre le mot de passe `password`. Sans aucune : `WORKSPACE_KEY_NEEDED`. Rien n'est écrit
+ * ici : `keep` dit que l'appelant garde la clé sur ce poste (`StationKeyStore.set`) une fois la base ouverte avec elle.
  */
 export function resolveWorkspaceKey(
   file: WorkspaceKeyFile,
@@ -281,21 +281,19 @@ export function resolveWorkspaceKey(
   where: string,
   password?: string,
   archived?: Uint8Array,
-): { key: Uint8Array; fromPassword: boolean } {
+): { key: Uint8Array; fromPassword: boolean; keep: boolean } {
   // La clé gardée sur ce poste prime : une clé n'est jamais remplacée sous le même identifiant.
   const kept = store.get(file.keyId);
-  if (kept) return { key: kept.key, fromPassword: false };
-  // Clé portée par une sauvegarde chiffrée par mot de passe (déjà ouverte par ce mot de passe) : gardée sur ce poste.
-  if (archived) {
-    store.set(file.keyId, archived);
-    return { key: archived, fromPassword: false };
-  }
+  if (kept) return { key: kept.key, fromPassword: false, keep: false };
+  // Clé portée par une sauvegarde chiffrée par mot de passe (déjà ouverte par ce mot de passe). Elle n'est gardée sur ce
+  // poste (`keepWorkspaceKey`) qu'une fois la base ouverte avec elle (revue indépendante, I2 : une archive fabriquée
+  // ne doit pas inscrire une fausse clé sur le poste).
+  if (archived) return { key: archived, fromPassword: false, keep: true };
   if (!file.password) throw workspacePasswordNeededError(where, 'none');
   if (password === undefined) throw workspacePasswordNeededError(where, 'needed');
   const key = openKeyFile(file, password);
   if (!key) throw workspacePasswordNeededError(where, 'wrong');
-  store.set(file.keyId, key);
-  return { key, fromPassword: true };
+  return { key, fromPassword: true, keep: true };
 }
 
 /** Clé neuve d'un espace : clé de données et fichier de clé (chiffrée par `password`, ou sans) ; la clé est gardée sur ce poste. */

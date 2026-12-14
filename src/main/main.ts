@@ -44,7 +44,6 @@ if (rawDevUrl && DEV_ORIGIN === null) {
 // Isolation des tests de bout en bout et des profils portables (développement seulement, SEC-A-1).
 if (!app.isPackaged && process.env.PROJECT_OS_USER_DATA) app.setPath('userData', process.env.PROJECT_OS_USER_DATA);
 app.setName(APP_NAME);
-// Interface en français : formats de date et libellés natifs de Chromium.
 /**
  * Module natif de SQLite (D-315) : `resources/sqlite/<plateforme>-<architecture>.node` en empaqueté (hors de app.asar :
  * un module natif ne se charge pas depuis l'archive), le binaire précompilé du paquet en développement.
@@ -54,6 +53,7 @@ function sqliteBindingPath(): string {
   return app.isPackaged ? join(process.resourcesPath, 'sqlite', name) : join(__dirname, '..', '..', 'node_modules', 'better-sqlite3-multiple-ciphers', 'prebuilds', name);
 }
 
+// Interface en français : formats de date et libellés natifs de Chromium.
 app.commandLine.appendSwitch('lang', 'fr');
 
 // Aiguillages de développement présents mais ignorés en empaqueté : relevés, jamais honorés (SEC-A-1).

@@ -10,6 +10,7 @@
  * Les erreurs du moteur sont rendues sous la forme de celles de `node:sqlite` (`code: 'ERR_SQLITE_ERROR'`, `errcode`
  * numérique étendu, `errstr`), seule forme que connaît le reste du logiciel (`workspace/fs-failure.ts`).
  */
+import { closeSync, copyFileSync, fsyncSync, openSync, renameSync, rmSync } from 'node:fs';
 import Database from 'better-sqlite3-multiple-ciphers';
 import { PosError } from '../../core/contracts/errors';
 
@@ -300,24 +301,66 @@ function applyKey(db: NativeDb, key: Uint8Array): void {
   db.pragma("cipher = 'sqlcipher'");
   db.pragma('legacy = 4');
   db.pragma(`key = "x'${Buffer.from(key).toString('hex')}'"`);
+  // Tables et index temporaires (tris volumineux) gardés en mémoire : SQLite3MC ne chiffre pas les fichiers temporaires.
+  db.pragma('temp_store = MEMORY');
 }
 
 /**
- * Chiffre en place une base en clair avec `key` (D-315). La base ne doit être ouverte par aucune autre connexion ; elle
- * doit être en journal classique (jamais WAL). Sert à la conversion d'un espace créé avant le chiffrement.
+ * Chiffre une base en clair avec `key` (D-315), pour la conversion d'un espace créé avant le chiffrement. La base ne doit
+ * être ouverte par aucune autre connexion ; elle doit être en journal classique (jamais WAL).
+ *
+ * Jamais en place (revue indépendante, B1) : un arrêt pendant `PRAGMA rekey` laissait un en-tête déjà chiffré et un
+ * journal de reprise en clair, base alors illisible par le logiciel. Ici : la base est d'abord ouverte en clair (un journal
+ * de reprise laissé par un arrêt est rejoué par SQLite), copiée à côté, la copie est chiffrée, contrôlée, mise sur disque,
+ * puis remplace la base par un renommage. Un arrêt avant le renommage laisse la base en clair intacte (conversion refaite
+ * à la prochaine ouverture, copie abandonnée retirée) ; après, la base est chiffrée.
  */
 export function encryptPlainDatabase(path: string, key: Uint8Array): void {
   if (key.length !== DB_KEY_BYTES) throw new TypeError('La clé d’une base doit faire 32 octets.');
+  const options = bindingPath ? { nativeBinding: bindingPath, fileMustExist: true } : { fileMustExist: true };
+  const temp = `${path}.chiffrement`;
+  for (const f of [temp, `${temp}-journal`]) rmSync(f, { force: true });
   guarded(() => {
-    const db = new Database(path, bindingPath ? { nativeBinding: bindingPath, fileMustExist: true } : { fileMustExist: true });
+    const plain = new Database(path, options);
     try {
-      db.pragma("cipher = 'sqlcipher'");
-      db.pragma('legacy = 4');
-      db.pragma(`rekey = "x'${Buffer.from(key).toString('hex')}'"`);
+      // Lecture complète : rejoue un journal de reprise éventuel et vérifie que la base est saine avant de la copier.
+      const check = plain.pragma('quick_check', { simple: true });
+      if (check !== 'ok') throw Object.assign(new Error(`Base en clair endommagée : ${String(check)}`), { name: 'SqliteError', code: 'SQLITE_CORRUPT' });
     } finally {
-      db.close();
+      plain.close();
     }
   });
+  copyFileSync(path, temp);
+  try {
+    guarded(() => {
+      const db = new Database(temp, options);
+      try {
+        db.pragma("cipher = 'sqlcipher'");
+        db.pragma('legacy = 4');
+        db.pragma(`rekey = "x'${Buffer.from(key).toString('hex')}'"`);
+      } finally {
+        db.close();
+      }
+    });
+    // La copie chiffrée s'ouvre avec la clé et est saine, avant de remplacer quoi que ce soit.
+    const check = new SqliteDb(temp, { key });
+    try {
+      if (check.get<{ quick_check: string }>('PRAGMA quick_check')?.quick_check !== 'ok') throw new Error('Copie chiffrée invalide.');
+    } finally {
+      check.close();
+    }
+    const fd = openSync(temp, 'r+');
+    try {
+      fsyncSync(fd);
+    } finally {
+      closeSync(fd);
+    }
+    rmSync(`${path}-journal`, { force: true });
+    renameSync(temp, path);
+  } catch (e) {
+    for (const f of [temp, `${temp}-journal`]) rmSync(f, { force: true });
+    throw e;
+  }
 }
 
 /**

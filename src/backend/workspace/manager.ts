@@ -308,9 +308,11 @@ export class WorkspaceManager {
       // `WORKSPACE_KEY_NEEDED` (rien n'est modifié). Un espace créé avant le chiffrement est chiffré ici, une fois.
       const keyFile = readKeyFile(directory);
       let key: Uint8Array;
+      let keepKey = false;
       if (keyFile) {
         const resolved = resolveWorkspaceKey(keyFile, this.opts.keys, directory, opts.password);
         key = resolved.key;
+        keepKey = resolved.keep;
       } else {
         if (!plainDatabase(paths.db)) {
           throw new PosError('WORKSPACE_INVALID', 'Le fichier de clé de l’espace (project-os-key.json) est absent : sa base chiffrée ne peut pas être ouverte. Restaurez une sauvegarde de l’espace.', { directory });
@@ -328,6 +330,8 @@ export class WorkspaceManager {
         db = new SqliteDb(paths.db, { key });
         const check = db.get<{ quick_check: string }>('PRAGMA quick_check');
         if (check?.quick_check !== 'ok') throw new Error(check?.quick_check ?? 'contrôle impossible');
+        // Clé ouverte par le mot de passe : gardée sur ce poste maintenant qu'elle ouvre la base.
+        if (keepKey && keyFile) this.opts.keys.set(keyFile.keyId, key);
       } catch (e) {
         if (PosError.is(e)) throw e;
         // Clé de ce `keyId` (gardée ou ouverte par le mot de passe) qui n'ouvre pas la base : les identifiants de clé sont
@@ -408,7 +412,7 @@ export class WorkspaceManager {
             entityKind: 'workspace',
             entityId: session.info.id,
             action: 'encrypted',
-            data: { summary: 'Base de l’espace chiffrée sur ce poste (elle était en clair) ; clé de secours à noter dans les réglages de l’espace' },
+            data: { summary: 'Base de l’espace chiffrée sur ce poste (elle était en clair) ; mot de passe de l’espace à choisir dans les réglages (Coffre des secrets)' },
           }),
         );
       }
