@@ -19,11 +19,13 @@ export interface ArbitrationDraft {
   title?: string;
   decision?: string;
   projectIds?: string[];
-  workload?: { period: 'week' | 'month'; scenario: WorkloadScenarioRequest; label: string };
+  workload?: { period: 'week' | 'month'; includeClosed: boolean; scenario: WorkloadScenarioRequest; label: string };
 }
 
 export function ArbitrationForm({ draft, onClose, onSaved }: { draft?: ArbitrationDraft; onClose: () => void; onSaved: (a: PortfolioArbitration) => void }) {
-  const overview = useQuery<PortfolioOverview>(() => call('portfolio.overview', { today: todayIso() }), []);
+  // Simulation qui compte les projets clos : ils restent proposés (et cochés) ici.
+  const includeClosed = draft?.workload?.includeClosed === true;
+  const overview = useQuery<PortfolioOverview>(() => call('portfolio.overview', { today: todayIso(), includeClosed }), [includeClosed]);
   const [title, setTitle] = useState(draft?.title ?? '');
   const [decidedOn, setDecidedOn] = useState(todayIso());
   const [decision, setDecision] = useState(draft?.decision ?? '');
@@ -38,14 +40,16 @@ export function ArbitrationForm({ draft, onClose, onSaved }: { draft?: Arbitrati
     setBusy(true);
     setError(null);
     try {
-      const order = (overview.data?.rows ?? []).map((r) => r.projectId).filter((id) => id in chosen);
+      // Ordre de la liste affichée, puis tout projet coché absent de la liste : aucun projet choisi n'est perdu.
+      const listed = (overview.data?.rows ?? []).map((r) => r.projectId);
+      const order = [...listed.filter((id) => id in chosen), ...Object.keys(chosen).filter((id) => !listed.includes(id))];
       const saved = await call('portfolio.recordArbitration', {
         title,
         decidedOn,
         decision,
         rationale,
         projects: order.map((projectId) => ({ projectId, note: chosen[projectId] ?? '' })),
-        ...(withWorkload && draft?.workload ? { workload: { period: draft.workload.period, scenario: draft.workload.scenario } } : {}),
+        ...(withWorkload && draft?.workload ? { workload: { period: draft.workload.period, includeClosed: draft.workload.includeClosed, scenario: draft.workload.scenario } } : {}),
       });
       onSaved(saved);
     } catch (err) {
@@ -70,7 +74,7 @@ export function ArbitrationForm({ draft, onClose, onSaved }: { draft?: Arbitrati
         <>
           <span className="muted small footer-left">Un arbitrage enregistré ne se modifie plus.</span>
           <Button onClick={onClose}>Annuler</Button>
-          <Button variant="primary" type="submit" form="arbitration-form" disabled={busy || !title.trim() || !decision.trim()}>
+          <Button variant="primary" type="submit" form="arbitration-form" disabled={busy || !overview.data || !title.trim() || !decision.trim()}>
             Enregistrer l’arbitrage
           </Button>
         </>

@@ -586,14 +586,21 @@ export function listArbitrations(s: WorkspaceSession, projectId?: string): Portf
 }
 
 /** Données d'entrée figées : critères actifs, priorités des projets actifs (avec programme et direction), simulation de charge jointe. */
-function snapshotInputs(s: WorkspaceSession, svc: PortfolioService, workload: { period: 'week' | 'month'; scenario: WorkloadScenarioRequest } | undefined): ArbitrationInputs {
-  const prio = portfolioPriorities(s, svc, false);
+function snapshotInputs(
+  s: WorkspaceSession,
+  svc: PortfolioService,
+  workload: { period: 'week' | 'month'; includeClosed?: boolean | undefined; scenario: WorkloadScenarioRequest } | undefined,
+  includeClosed: boolean,
+): ArbitrationInputs {
+  const prio = portfolioPriorities(s, svc, includeClosed);
   const classes = classificationMap(s);
   const priorities: ArbitrationPriorityRow[] = prio.rows.map((r) => {
     const c = classes.get(r.projectId);
     return { projectId: r.projectId, code: r.code, name: r.name, program: c?.program?.name ?? null, direction: c?.direction ?? null, score: r.score, rank: r.rank, scores: r.scores };
   });
-  const scenario = workload ? (svc.workload(workload.period, false, workload.scenario).scenario ?? null) : null;
+  // La simulation jointe est recalculée avec les mêmes réglages que l'écran qui l'a montrée (projets clos compris ou non).
+  const scenario = workload ? (svc.workload(workload.period, workload.includeClosed === true, workload.scenario).scenario ?? null) : null;
+  if (workload && !scenario) throw new PosError('VALIDATION', 'La simulation de charge ne peut plus être recalculée : rouvrez-la puis recommencez. Rien n’a été enregistré.');
   return {
     at: s.now(),
     criteria: prio.criteria.filter((c) => c.archivedAt === null).map((c) => ({ id: c.id, name: c.name, weight: c.weight, direction: c.direction })),
@@ -611,11 +618,14 @@ export function recordArbitration(
     decision: string;
     rationale?: string | undefined;
     projects: { projectId: string; note?: string | undefined }[];
-    workload?: { period: 'week' | 'month'; scenario: WorkloadScenarioRequest } | undefined;
+    workload?: { period: 'week' | 'month'; includeClosed?: boolean | undefined; scenario: WorkloadScenarioRequest } | undefined;
   },
 ): PortfolioArbitration {
-  // Données d'entrée relevées avant la transaction d'écriture (lecture seule, même état : un seul fil).
-  const inputs = snapshotInputs(s, svc, p.workload);
+  // Données d'entrée relevées avant la transaction d'écriture (lecture seule ; les autres appels attendent leur tour, lot compris).
+  // Les priorités figées couvrent aussi les projets clos dès qu'un projet cité est clos, ou que la simulation jointe les compte.
+  const cited = p.projects.map((x) => s.projects.get(x.projectId));
+  const includeClosed = p.workload?.includeClosed === true || cited.some((x) => x.status !== 'active');
+  const inputs = snapshotInputs(s, svc, p.workload, includeClosed);
   return s.tx(() => {
     const projects = p.projects.map((x) => ({ project: s.projects.get(x.projectId), note: x.note?.trim() ?? '' }));
     // L'arbitrage s'inscrit à l'historique de chaque projet cité : même garde qu'une écriture de projet prêté ou donné (F3B).

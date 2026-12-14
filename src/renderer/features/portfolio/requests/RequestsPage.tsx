@@ -282,7 +282,10 @@ function Detail({ label, value }: { label: string; value: string }) {
   );
 }
 
-function RequestDialog({ request: r, criteria, programs, onClose }: { request: PortfolioRequest; criteria: PortfolioCriterion[]; programs: PortfolioPrograms | null; onClose: () => void }) {
+function RequestDialog({ request, criteria, programs, onClose }: { request: PortfolioRequest; criteria: PortfolioCriterion[]; programs: PortfolioPrograms | null; onClose: () => void }) {
+  // Dernière version renvoyée par un geste de cette fenêtre : le geste suivant part de la bonne révision sans attendre le rechargement de la liste.
+  const [fresh, setFresh] = useState<PortfolioRequest | null>(null);
+  const r = fresh && fresh.id === request.id && fresh.rev > request.rev ? fresh : request;
   const [editing, setEditing] = useState(false);
   const [converting, setConverting] = useState(false);
   const [outcome, setOutcome] = useState<RequestOutcome | ''>('');
@@ -310,7 +313,7 @@ function RequestDialog({ request: r, criteria, programs, onClose }: { request: P
     e.preventDefault();
     if (!outcome) return;
     void run(async () => {
-      await call('portfolio.decideRequest', { id: r.id, rev: r.rev, outcome, note });
+      setFresh(await call('portfolio.decideRequest', { id: r.id, rev: r.rev, outcome, note }));
       setOutcome('');
       setNote('');
     });
@@ -326,7 +329,7 @@ function RequestDialog({ request: r, criteria, programs, onClose }: { request: P
           <>
             {editable && <Button onClick={() => setEditing(true)}>Modifier</Button>}
             {r.status !== 'converted' && !editable && (
-              <Button disabled={busy} onClick={() => void run(() => call('portfolio.reopenRequest', { id: r.id, rev: r.rev }))}>
+              <Button disabled={busy} onClick={() => void run(async () => setFresh(await call('portfolio.reopenRequest', { id: r.id, rev: r.rev })))}>
                 Reprendre en qualification
               </Button>
             )}
@@ -391,7 +394,7 @@ function RequestDialog({ request: r, criteria, programs, onClose }: { request: P
                         aria-label={`Note « ${c.name} »`}
                         disabled={!editable || busy}
                         value={r.scores[c.id] ?? ''}
-                        onChange={(e) => void run(() => call('portfolio.setRequestScore', { id: r.id, criterionId: c.id, score: e.target.value ? Number(e.target.value) : null }))}
+                        onChange={(e) => void run(async () => setFresh(await call('portfolio.setRequestScore', { id: r.id, criterionId: c.id, score: e.target.value ? Number(e.target.value) : null })))}
                       >
                         <option value="">—</option>
                         {[1, 2, 3, 4, 5].map((n) => (
