@@ -10,7 +10,6 @@ import { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { AskService } from '../../src/backend/modules/providers/ask-service';
 import type { RunLedger } from '../../src/backend/modules/providers/service';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import type { AskInput } from '../../src/core/contracts/api/providers';
 import { startEchoAssistantServer, type EchoAssistantServer } from '../helpers/simulated/assistant-echo';
 import { startSimulatedAssistantServer, type SimulatedAssistantServer } from '../helpers/simulated/assistant-server';
@@ -20,12 +19,6 @@ const KEY = 'sk-cle-factice-ASKP-QXZW-0042';
 const WHOLE_PROJECT = 'L’assistant Projet demande la lecture du projet entier.';
 const PICK_ACCOUNT = 'Choisissez votre compte pour utiliser l’assistant.';
 const IN_FLIGHT = 'Une demande est déjà en cours.';
-const WS = { kind: 'workspace' } as const;
-const READ: AccessPermission['grant'] = { kind: 'nature', nature: 'read' };
-const cap = (method: string): AccessPermission => ({ grant: { kind: 'capability', method }, scope: WS });
-const ASK_CAPS = ['providers.askPreview', 'providers.ask', 'providers.askRuns'].map(cap);
-const READ_ALL: AccessPermission = { grant: READ, scope: WS };
-const MINE: AccessPermission['rule'] = { op: 'eq', field: 'responsable', value: '@moi' };
 
 const REPLY = JSON.stringify({ answer: 'Réponse de test : voir A-1.', sources: ['A-1', 'A-12', 'Z-99'], proposals: [{ title: 'Proposition à ignorer 9911' }] });
 

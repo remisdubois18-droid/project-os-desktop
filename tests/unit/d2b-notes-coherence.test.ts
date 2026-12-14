@@ -4,7 +4,6 @@
  */
 import { describe, expect, it } from 'vitest';
 import { commentParams } from '../../src/core/contracts/api/comments';
-import { CONTENT_MAX_BYTES } from '../../src/core/sync/protocol';
 import { cardfileParams } from '../../src/core/contracts/api/cardfiles';
 import { CARD_FILE_MAX_BYTES, CARD_FILE_MAX_PER_ITEM, COMMENT_MAX_PER_ITEM, COMMENT_TEXT_MAX } from '../../src/core/domain/card-notes';
 import { CHECKLIST_MAX_ENTRIES } from '../../src/core/contracts/api/checklists';
@@ -22,9 +21,6 @@ describe('D2B : cohérence des bornes des commentaires', () => {
 });
 
 describe('D2B : cohérence des bornes des pièces jointes', () => {
-  it('la borne d’une pièce (128 Mio, D-SD-5) ne dépasse pas la borne de transport', () => {
-    expect(CARD_FILE_MAX_BYTES).toBeLessThanOrEqual(CONTENT_MAX_BYTES);
-  });
   it('le nombre de pièces par carte reste très inférieur au nombre de commentaires', () => {
     expect(CARD_FILE_MAX_PER_ITEM).toBeLessThan(COMMENT_MAX_PER_ITEM);
   });

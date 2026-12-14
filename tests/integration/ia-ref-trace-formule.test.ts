@@ -8,7 +8,6 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { hybride_1_0_0 } from '../../src/core/methods/library/hybride-1.0.0';
-import { CAPABILITY_PRECISIONS } from '../../src/core/access/catalog';
 import { startSimulatedAssistantServer, type SimulatedAssistantServer } from '../helpers/simulated/assistant-server';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
@@ -121,17 +120,5 @@ describe('traces des demandes de formule', () => {
     expect(runs).toHaveLength(200);
     expect(runs[0]!.sentChars).toBe(204);
     expect(runs.at(-1)!.sentChars).toBe(5);
-  });
-});
-
-describe('droit', () => {
-  const WS = { kind: 'workspace' } as const;
-
-  it('inscrite au catalogue comme un acte d’administration du groupe « Utilisation de l’IA », comme l’envoi', () => {
-    const entry = CAPABILITY_PRECISIONS['assistantFill.formulaRuns'];
-    const send = CAPABILITY_PRECISIONS['assistantFill.formula']!;
-    expect(entry).toBeDefined();
-    expect(entry!.label).toBe('Lister les demandes de formule (sans contenu)');
-    expect({ ...entry, label: '' }).toEqual({ ...send, label: '' });
   });
 });

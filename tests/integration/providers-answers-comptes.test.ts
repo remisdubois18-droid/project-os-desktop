@@ -9,7 +9,6 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { ANSWER_MASKED, ANSWER_NOT_KEPT } from '../../src/backend/modules/providers/answers';
-import { CAPABILITY_PRECISIONS } from '../../src/core/access/catalog';
 import type { AskInput } from '../../src/core/contracts/api/providers';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { startSimulatedAssistantServer, type SimulatedAssistantServer } from '../helpers/simulated/assistant-server';
@@ -122,14 +121,6 @@ describe('effacement, schéma et fuites', () => {
     expect(db().get<{ n: number }>('SELECT COUNT(*) AS n FROM provider_answers WHERE account_id IS NULL')!.n).toBe(1);
   });
 
-  it('catalogue : deux méthodes toujours permises, réservées au compte choisi', () => {
-    for (const [method, nature] of [['providers.answers', 'read'], ['providers.deleteAnswer', 'write']] as const) {
-      const p = CAPABILITY_PRECISIONS[method]!;
-      expect(p, method).toBeDefined();
-      expect([p.nature, p.group], method).toEqual([nature, 'providers']);
-      expect(p.always, method).toMatch(/réservées au compte choisi.*jamais celle d’un autre compte/);
-    }
-  });
 });
 
 describe('réponse non gardée (A8)', () => {

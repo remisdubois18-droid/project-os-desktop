@@ -1,6 +1,6 @@
 /**
- * T12a — balayage statique (D-66, D-69, D-112) : toute méthode d'écriture de T12 figure dans l'inventaire de la garde de prêt (F3B), a sa règle de
- * droit au catalogue ; le module, le noyau des règles et la suite d'exécution n'importent ni n'appellent
+ * T12a — balayage statique (D-66, D-69, D-112) : toute méthode d'écriture de T12 figure dans l'inventaire de la garde de prêt (F3B) ;
+ * le module, le noyau des règles et la suite d'exécution n'importent ni n'appellent
  * `items.transition`, `projects.*`, `phases.*`, `items.update` (échéance, responsable) ni la suppression ; aucune exécution de code libre, aucune minuterie de fond
  * (« rien ne tourne application fermée ») ; les extensions n'ont aucun accès à `rule.*`.
  * (Les essais du mode équipe — comptes, rôles, droits, postes, point — ont été retirés avec le mode équipe, D-313.)
@@ -9,7 +9,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { buildRules } from '../../src/core/access/catalog';
+import { READ_METHODS } from './f3b-lectures';
 import { API_MODULE_PARAMS } from '../../src/core/contracts/api';
 // `fileURLToPath` : sous Windows, `.pathname` rend `/D:/a/…`, que `join` transforme en `\D:\a\…` (introuvable). Sous Linux : même chaîne.
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
@@ -30,16 +30,13 @@ const SCANNED = [
 const METHODS = Object.keys(API_MODULE_PARAMS.rule!).sort();
 
 describe('T12 : aucune méthode cachée', () => {
-  it('le module expose exactement ses méthodes, chacune avec une règle de droit au catalogue', () => {
+  it('le module expose exactement ses méthodes', () => {
     expect(METHODS).toEqual(['rule.archive', 'rule.begin', 'rule.claimFired', 'rule.create', 'rule.finish', 'rule.list', 'rule.listFired', 'rule.restore', 'rule.setCap', 'rule.skip', 'rule.update']);
-    const rules = buildRules(API_MODULE_PARAMS);
-    for (const m of METHODS) expect(rules.get(m)?.status, m).toBe('precise');
   });
   it('chaque méthode d’écriture figure dans l’inventaire de la garde de prêt', () => {
-    const rules = buildRules(API_MODULE_PARAMS);
     const inventory = read('tests/integration/f3b-garde-inventaire.test.ts');
     for (const m of METHODS) {
-      if (rules.get(m)!.nature === 'read') continue;
+      if (READ_METHODS.has(m)) continue;
       expect(inventory.includes(`'${m}'`), `inventaire F3B : ${m}`).toBe(true);
     }
   });

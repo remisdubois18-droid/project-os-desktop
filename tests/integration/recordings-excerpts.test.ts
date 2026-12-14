@@ -13,7 +13,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { recordingsMigrations } from '../../src/backend/modules/recordings/migrations';
-import { UNSHARED_RECORDING_MENTION } from '../../src/core/contracts/api/recordingShares';
+import { UNSHARED_RECORDING_MENTION } from '../../src/core/contracts/api/recordings';
 import { startSimulatedAssistantServer, type SimulatedAssistantServer } from '../helpers/simulated/assistant-server';
 import { testEnv, type TestEnv } from '../helpers/backend';
 

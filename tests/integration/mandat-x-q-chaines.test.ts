@@ -14,11 +14,9 @@
 import { join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import type { InvokeOptions, ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { Item, Link } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
-import { findPreset } from '../../src/core/access/presets';
 import { resolveQualityConfig } from '../../src/core/quality/config';
 import { failedExecutions, pvBlockingReserves, reserveDraft } from '../../src/core/quality/chains';
 import { traceabilityMatrix } from '../../src/core/quality/traceability';
@@ -63,8 +61,6 @@ const bridge = {
 } as unknown as ProjectOsBridge;
 (globalThis as unknown as { window: { projectOs: ProjectOsBridge } }).window = { projectOs: bridge };
 
-const WS = { kind: 'workspace' } as const;
-const withoutGroup = (key: string, group: string): AccessPermission[] => findPreset(key)!.permissions.filter((p) => !(p.grant.kind === 'group' && p.grant.group === group));
 
 describe('chaînes X-Q sur une application réelle', () => {
   let env: TestEnv;

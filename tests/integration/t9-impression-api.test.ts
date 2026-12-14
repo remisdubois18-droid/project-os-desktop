@@ -11,7 +11,6 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { exportBoard } from '../../src/backend/modules/documents/export-board';
 import type { ModuleContext } from '../../src/backend/modules/types';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -159,8 +158,6 @@ describe('lecture seule', () => {
 
 describe('compte à lecture partielle', () => {
   const WS = { kind: 'workspace' } as const;
-  const READ: AccessPermission['grant'] = { kind: 'nature', nature: 'read' };
-  const canPrint: AccessPermission = { grant: { kind: 'capability', method: 'documents.exportBoardPdf' }, scope: WS };
   const secrets = ['Rédiger le cahier', 'Planifier la recette', 'Valider le périmètre'];
 
   it('lecture partielle servie par `items.list` (copie partielle) : seules les cartes lues sont imprimées, jamais le titre des autres', async () => {
