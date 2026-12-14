@@ -20,6 +20,8 @@ import { notFound, requireRev } from './errors';
 import { instantOfId, isValidRank, rankForNewItem } from '../../../core/domain/rank';
 import { decideCreation, decideTransition, rejectComputedFields } from '../../../core/domain/item-decisions';
 import { judgeParentMove, WBS_MAX_DEPTH } from '../../../core/domain/wbs-tree';
+import { checkProgress, progressOf } from '../../../core/domain/actual-progress';
+import { toIsoDate } from '../../../core/domain/dates';
 // BAO-8, relance 1 de 4a (D-271, CH-211) : données de l'outil d'une ligne budgétaire (cause, coût, « vu », somme gardée).
 // Relance 2 (CH-231) : lecture tolérante (`budgetToolReadFields`) ; (CH-233) : marque « dépassement disparu » à l'écriture.
 import { budgetToolFields, budgetToolReadFields, paidOverrunGoneMark } from '../../../core/finance/budget-outlook';
@@ -48,6 +50,10 @@ interface ItemRow {
   method_element?: string | null;
   /** Parent dans le découpage du projet (BAO-2) ; nul : à la racine. */
   parent_id?: string | null;
+  /** Avancement réel (D-333) ; nuls : rien de saisi. */
+  percent_complete?: number | null;
+  actual_start?: string | null;
+  actual_end?: string | null;
 }
 
 export function toItem(r: ItemRow): Item {
@@ -79,6 +85,9 @@ export function toItem(r: ItemRow): Item {
     ...(r.rank ? { rank: r.rank } : {}),
     ...(r.method_element ? { methodElement: r.method_element } : {}),
     ...(r.parent_id ? { parentId: r.parent_id } : {}),
+    ...(r.percent_complete !== null && r.percent_complete !== undefined && Number(r.percent_complete) !== 0 ? { percentComplete: Number(r.percent_complete) } : {}),
+    ...(r.actual_start ? { actualStart: r.actual_start } : {}),
+    ...(r.actual_end ? { actualEnd: r.actual_end } : {}),
   };
 }
 
@@ -526,6 +535,53 @@ export class ItemService {
         action: 'updated',
         changes: [{ field: 'parentId', before, after: params.parentId }],
         data: { ref: current.ref, parentRefs: { before: beforeRef, after: afterRef } },
+        correlationId: params.correlationId ?? null,
+      });
+      return this.get(current.id);
+    });
+  }
+
+  /**
+   * Avancement réel d'un élément (D-333, comme le suivi de Microsoft Project) : pourcentage achevé, début réel, fin réelle, écrits ensemble. Comme
+   * `setParent`, ni `rev`, ni `updated_at`, ni `updated_by` ne changent (une fiche ouverte ailleurs s'enregistre encore) ; mêmes valeurs : rien
+   * d'écrit, rien d'inscrit. Règles du noyau (`checkProgress`), au jour **local** du poste ; refus `VALIDATION` sur le champ visé, jamais corrigé.
+   * Une tâche récapitulative (qui a des sous-éléments) est refusée : son avancement se calcule depuis ses sous-tâches. L'événement porte les trois
+   * changements (`percentComplete`, `actualStart`, `actualEnd`) et la référence.
+   */
+  setProgress(params: { id: string; percentComplete: number; actualStart: string | null; actualEnd: string | null; correlationId?: string | undefined }): Item {
+    return this.s.tx(() => {
+      const current = this.get(params.id);
+      if (current.deletedAt) throw new PosError('IMMUTABLE', 'Cet élément est supprimé : restaurez-le avant de saisir son avancement.');
+      const project = this.s.projects.get(current.projectId);
+      this.s.projects.assertWritable(project);
+      const wanted = { percentComplete: params.percentComplete, actualStart: params.actualStart, actualEnd: params.actualEnd };
+      const verdict = checkProgress(wanted, toIsoDate(new Date(this.s.now())));
+      if (!verdict.ok) throw new PosError('VALIDATION', verdict.message, [{ path: verdict.field, message: verdict.message }]);
+      const before = progressOf(current);
+      if (before.percentComplete === wanted.percentComplete && before.actualStart === wanted.actualStart && before.actualEnd === wanted.actualEnd) return current;
+      const child = this.s.db.get<{ ref: string }>('SELECT ref FROM items WHERE project_id = ? AND parent_id = ? AND deleted_at IS NULL LIMIT 1', project.id, current.id);
+      if (child) {
+        const message = `L’avancement de ${current.ref} se calcule depuis ses sous-éléments (dont ${child.ref}) : saisissez-le sur chacun d’eux.`;
+        throw new PosError('VALIDATION', message, [{ path: 'percentComplete', message }]);
+      }
+      this.s.authorizeServiceWrite('update', 'items.setProgress', { projectId: project.id, typeKey: current.typeKey, objectId: current.id });
+      this.s.db.run(
+        'UPDATE items SET percent_complete = ?, actual_start = ?, actual_end = ? WHERE id = ?',
+        wanted.percentComplete === 0 ? null : wanted.percentComplete,
+        wanted.actualStart,
+        wanted.actualEnd,
+        current.id,
+      );
+      const changes = (['percentComplete', 'actualStart', 'actualEnd'] as const)
+        .filter((k) => before[k] !== wanted[k])
+        .map((k) => ({ field: k, before: before[k], after: wanted[k] }));
+      this.s.record({
+        projectId: project.id,
+        entityKind: 'item',
+        entityId: current.id,
+        action: 'updated',
+        changes,
+        data: { ref: current.ref },
         correlationId: params.correlationId ?? null,
       });
       return this.get(current.id);

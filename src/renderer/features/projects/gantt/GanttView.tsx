@@ -19,6 +19,7 @@ import { Gantt, type IApi, type ITask } from '@svar-ui/react-gantt';
 import '@svar-ui/react-gantt/style.css';
 import './gantt-recalc.css';
 import './gantt-plan.css';
+import './gantt-actual.css';
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { DEPENDENCY_TYPES, effectiveTiming, type DependencyType } from '../../../../core/domain/link-timing';
 import type { ChangeNotice, Item } from '../../../../core/contracts/entities';
@@ -44,11 +45,14 @@ import * as M from './gantt-messages';
 import { GanttFold } from './GanttFold';
 import { buildGanttModel, isPhaseRow, planMove, planResizeEnd, planResizeStart, type DatePlan, type GanttRow } from './gantt-model';
 import { ganttRights, isReadonly, NO_RIGHTS, readOnlySentence as readOnlyOf, type GanttRights } from './gantt-rights';
-import { createLink, deleteLink, undoChange, updateLink, writeShift, type Atomic, type GanttCall, type GanttUndo, type Outcome, type ShiftUndo, type Timing, type UndoReport } from './gantt-write';
+import { createLink, deleteLink, undoChange, updateLink, writeProgress, writeShift, type Atomic, type GanttCall, type GanttUndo, type Outcome, type ShiftUndo, type Timing, type UndoReport } from './gantt-write';
 import { proposeReschedule, sameProposal, type RescheduleMode, type RescheduleProposal } from './gantt-reschedule';
 import { accessChanged, accountUnreadSentence, dueDaysRefresh, gestureBlocked, mouseSpan, parseLag, shiftText, successorWrites, TYPE_TO_SVAR, typeOfSvar, withLink, type ShiftContext } from './gantt-shift';
 import { ganttTasks } from './gantt-tasks';
 import { endGap, referenceFinish } from './gantt-reference';
+import { draftOf, endForGap, progressByItem } from './gantt-progress';
+import { GanttProgressForm } from './GanttProgressForm';
+import { progressOf } from '../../../../core/domain/actual-progress';
 import { capturePlanReference, loadPlanReferences, loadReferenceSpans } from '../views/use-plan-reference';
 import './gantt.css';
 
@@ -114,6 +118,13 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
     [model, rowDays, calendar],
   );
   const scheduled = useMemo(() => new Map<string, ScheduledTask>(cpm.tasks.map((t) => [t.id, t])), [cpm]);
+  // Avancement réel (D-333) : saisi pour une feuille, calculé pour un parent (durées en jours de travail de la personne en charge).
+  const progress = useMemo(
+    () => progressByItem(def, viewItems, model.parentIds, (id) => rowDays.get(id)?.calendar ?? calendar),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [def, viewItems, model.parentIds, rowDays, calendar],
+  );
+  const [progressEdit, setProgressEdit] = useState<string | null>(null);
   // « Chemin critique seulement » (D-329) : état de l'écran, rien d'enregistré ; le calcul reste fait sur tout le planning.
   const [criticalOnly, setCriticalOnly] = useState(false);
   const shownRows = useMemo(() => (criticalOnly ? model.rows.filter((r) => scheduled.get(r.id)?.critical === true) : model.rows), [criticalOnly, model.rows, scheduled]);
@@ -318,6 +329,18 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
       (v) => v,
     );
   };
+  // Avancement réel (D-333) : écrit seul, un « Annuler » qui ne remet l'avant que si rien n'a changé depuis.
+  const saveProgress = (id: string, value: { percentComplete: number; actualStart: string | null; actualEnd: string | null }) => {
+    const item = currentItem(id);
+    if (!item) return say(M.ITEM_GONE);
+    void run(
+      () => writeProgress(gcall, item, value),
+      (undo) => {
+        setProgressEdit(null);
+        return { text: M.progressSaved(item.ref, value), undo };
+      },
+    );
+  };
   const removeLink = (linkId: string, pred: string, succ: string, timing?: Timing) => {
     void run(() => deleteLink(gcall, { projectId, linkId, pred, succ, ...(timing ? { timing } : {}) }), (undo) => ({ text: M.announceUnlinked(refOf(succ), refOf(pred)), undo }));
   };
@@ -410,7 +433,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
   const undoLabel = busy ? M.WORKING : M.UNDO;
 
   // Données passées à SVAR (mémorisées : un changement d'identité réinitialise son magasin).
-  const tasks = useMemo<ITask[]>(() => ganttTasks({ rows: shownRows, cancelled: model.cancelled }, scheduled, refMap), [shownRows, model.cancelled, scheduled, refMap]);
+  const tasks = useMemo<ITask[]>(() => ganttTasks({ rows: shownRows, cancelled: model.cancelled }, scheduled, refMap, progress), [shownRows, model.cancelled, scheduled, refMap, progress]);
   // Chaque flèche prend son vrai type (GANTT-LIENS) ; SVAR ne dessine pas le décalage : la liste et la phrase de l'annonce le disent en texte.
   const svarLinks = useMemo(() => {
     const shown = new Set(shownRows.map((r) => r.id));
@@ -647,7 +670,10 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
                             <th scope="row">{l.ref}</th>
                             <td>{M.rescheduleSpan(l.before)}</td>
                             <td>{M.rescheduleSpan(l.after)}</td>
-                            <td>{M.rescheduleShift(l.days)}</td>
+                            <td>
+                              {M.rescheduleShift(l.days)}
+                              {l.actual && <span className="muted"> ({M.ACTUAL_MOVE})</span>}
+                            </td>
                           </tr>
                         ))}
                       </tbody>
@@ -695,7 +721,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
       {shownRows.length > 0 && (
         <div className="pos-gantt" role="region" aria-label={M.GANTT_REGION} aria-describedby={`gantt-hint-${view.key}`} data-testid="gantt-chart">
           <p id={`gantt-hint-${view.key}`} className="muted small">
-            {readonly ? readOnlySentence : M.GANTT_CHART_HINT} {M.REF_LEGEND}
+            {readonly ? readOnlySentence : M.GANTT_CHART_HINT} {M.REF_LEGEND} {M.PROGRESS_LEGEND}
           </p>
           <Gantt
             tasks={tasks}
@@ -730,11 +756,16 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
               <th scope="col">{M.COL_CRITICAL}</th>
               <th scope="col">{M.COL_PREDECESSORS}</th>
               <th scope="col">{M.COL_DAYS}</th>
+              <th scope="col">{M.COL_PERCENT}</th>
+              <th scope="col">{M.COL_ACTUAL_START}</th>
+              <th scope="col">{M.COL_ACTUAL_END}</th>
               {refMap && (
                 <>
                   <th scope="col">{M.COL_REF_START}</th>
                   <th scope="col">{M.COL_REF_END}</th>
-                  <th scope="col">{M.COL_REF_GAP}</th>
+                  <th scope="col" title={M.REAL_GAP_NOTE}>
+                    {M.COL_REF_GAP}
+                  </th>
                 </>
               )}
             </tr>
@@ -878,11 +909,44 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
                       </>
                     )}
                   </td>
+                  <td data-testid="gantt-percent">
+                    {r.phase ? '—' : M.percentText(progress.get(r.id)?.percent ?? 0)}
+                    {progress.get(r.id)?.computed && <span className="muted small"> ({M.PERCENT_COMPUTED})</span>}
+                    {!r.phase && !r.hasChildren && can.progress && !model.cancelled.has(r.id) && (
+                      <>
+                        {' '}
+                        <button
+                          type="button"
+                          className="btn btn-link btn-sm"
+                          onClick={() => setProgressEdit(progressEdit === r.id ? null : r.id)}
+                          disabled={busy}
+                          aria-expanded={progressEdit === r.id}
+                          aria-label={M.progressEditLabel(r.ref)}
+                          data-testid="gantt-progress-open"
+                        >
+                          {M.PROGRESS_EDIT}
+                        </button>
+                      </>
+                    )}
+                    {progressEdit === r.id && (
+                      <GanttProgressForm
+                        refText={r.ref}
+                        initial={draftOf(progressOf(currentItem(r.id) ?? {}))}
+                        planned={r.milestone ? { start: r.end, end: r.end } : { start: r.start, end: r.end }}
+                        today={toIsoDate(new Date())}
+                        busy={busy}
+                        onSubmit={(value) => saveProgress(r.id, value)}
+                        onClose={() => setProgressEdit(null)}
+                      />
+                    )}
+                  </td>
+                  <td data-testid="gantt-actual-start">{r.phase ? '—' : formatDateFr(progress.get(r.id)?.actualStart ?? null) || '—'}</td>
+                  <td data-testid="gantt-actual-end">{r.phase ? '—' : formatDateFr(progress.get(r.id)?.actualEnd ?? null) || '—'}</td>
                   {refMap && (
                     <>
                       <td data-testid="gantt-ref-start">{refCell(r, 'start')}</td>
                       <td data-testid="gantt-ref-end">{refCell(r, 'end')}</td>
-                      <td data-testid="gantt-ref-gap">{r.phase || model.cancelled.has(r.id) ? '—' : M.refGapText(endGap(calOf(r.id), r, refMap.get(r.id)))}</td>
+                      <td data-testid="gantt-ref-gap">{r.phase || model.cancelled.has(r.id) ? '—' : M.refGapText(endGap(calOf(r.id), endForGap(r, progress.get(r.id)), refMap.get(r.id)))}</td>
                     </>
                   )}
                 </tr>
@@ -1005,15 +1069,30 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
 function GanttBarText({ data }: { data: ITask }) {
   const cls = `pos-gantt-bar${data.posCritical ? ' is-critical' : ''}${data.posPhase ? ' is-step' : ''}${data.posCancelled ? ' is-cancelled' : ''}${data.posParent ? ' is-parent' : ''}`;
   const floatPx = typeof data.posFloatPx === 'number' ? data.posFloatPx : 0;
+  const percent = typeof data.posPercent === 'number' ? data.posPercent : 0;
   const ref = data.posRef as { left: number; width: number } | undefined;
   return (
     <>
       <span className={cls} data-pos-critical={data.posCritical ? 'true' : 'false'} {...(data.posParent ? { 'data-pos-parent': 'true' } : {})} title={String(data.text ?? '')}>
         {data.type === 'milestone' ? '' : String(data.text ?? '')}
       </span>
-      {/* D-329 : marge totale après la barre, référence sous la barre ; décoratifs (la liste sous le diagramme dit les mêmes valeurs). */}
-      {floatPx > 0 && <span className="pos-gantt-float" style={{ width: `${floatPx}px` }} aria-hidden="true" data-testid="gantt-float" title={M.floatTitle(Number(data.posFloatDays))} />}
-      {ref && <span className="pos-gantt-ref" style={{ left: `${ref.left}px`, width: `${ref.width}px` }} aria-hidden="true" data-testid="gantt-ref-bar" />}
+      {/* D-329 : marge totale après la barre, référence sous la barre ; décoratifs (la liste sous le diagramme dit les mêmes valeurs). Jalon (D-333) :
+          dessinés dans un repère remis droit au centre du losange (SVAR le tourne de 45°). */}
+      {data.type === 'milestone' ? (
+        (floatPx > 0 || ref) && (
+          <span className="pos-gantt-ms" aria-hidden="true">
+            {floatPx > 0 && <span className="pos-gantt-ms-float" style={{ width: `${floatPx}px` }} data-testid="gantt-float" title={M.floatTitle(Number(data.posFloatDays))} />}
+            {ref && <span className="pos-gantt-ms-ref" style={{ left: `${ref.left}px` }} data-testid="gantt-ref-bar" />}
+          </span>
+        )
+      ) : (
+        <>
+          {floatPx > 0 && <span className="pos-gantt-float" style={{ width: `${floatPx}px` }} aria-hidden="true" data-testid="gantt-float" title={M.floatTitle(Number(data.posFloatDays))} />}
+          {ref && <span className="pos-gantt-ref" style={{ left: `${ref.left}px`, width: `${ref.width}px` }} aria-hidden="true" data-testid="gantt-ref-bar" />}
+        </>
+      )}
+      {/* D-333 : part achevée, trait sombre dans la barre (la colonne « % achevé » de la liste dit la même valeur). */}
+      {percent > 0 && data.type !== 'milestone' && <span className="pos-gantt-done" style={{ width: `${percent}%` }} aria-hidden="true" data-testid="gantt-done" />}
     </>
   );
 }

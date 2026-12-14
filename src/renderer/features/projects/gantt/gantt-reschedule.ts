@@ -28,6 +28,8 @@ export interface RescheduleLine {
   days: number;
   before: { start: string; end: string };
   after: { start: string; end: string };
+  /** Dates alignées sur l'avancement réel (D-333). */
+  actual?: true;
 }
 
 export type RescheduleProposal =
@@ -71,6 +73,9 @@ export function proposeReschedule(ctx: ShiftContext & { parentIds: ReadonlySet<s
       parentId: parentOf(item),
       locked: !writable,
       notBefore: mode === 'push' ? (t.milestone ? end : start) : null,
+      // Avancement réel (D-333) : le réel fait foi (dates alignées, successeurs repoussés d'après lui).
+      actualStart: item?.actualStart ?? null,
+      actualEnd: item?.actualEnd ?? null,
     };
   });
   // « Dès que possible » : la première date du planning tient lieu de début du projet (aucune tâche ne passe avant).
@@ -87,7 +92,7 @@ export function proposeReschedule(ctx: ShiftContext & { parentIds: ReadonlySet<s
     // Vérifié avant le calcul : un refus ici serait une incohérence ; il est dit, jamais écrit à moitié.
     if (!p.ok) return { ok: false, why: `${ctx.refOf(m.id)} : ${p.why}` };
     writes.push({ item, fields: p.fields, before: p.before, ref: ctx.refOf(m.id), days: m.days });
-    lines.push({ id: m.id, ref: ctx.refOf(m.id), days: m.days, before: m.before, after: { start: m.start, end: m.end } });
+    lines.push({ id: m.id, ref: ctx.refOf(m.id), days: m.days, before: m.before, after: { start: m.start, end: m.end }, ...(m.actual ? { actual: true as const } : {}) });
   }
   const mentions = plan.moves.map((m) => ({ mention: ctx.rowDays.get(m.id)?.mention ?? null }));
   return { ok: true, mode, writes, lines, kept, ignoredLinks: plan.ignoredLinks, finishBefore: plan.finishBefore, finishAfter: plan.finishAfter, note: daysNote(mentions) };
