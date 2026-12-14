@@ -188,8 +188,11 @@ test('PV visé rouvert après restauration : diagnostic des pièces, PV et visa 
   {
     const { app, page } = await launch(b);
     try {
-      const restored = page.getByRole('button', { name: /Interventions réseau/ }).first();
-      if (!(await page.locator('.sidebar-ws-name').isVisible().catch(() => false))) await restored.click();
+      // D-315 : restauré sans cocher « Se souvenir sur ce poste » : relancé, l'espace demande son mot de passe.
+      const keyPrompt = page.locator('[data-workspace-key-prompt]');
+      await expect(keyPrompt).toBeVisible();
+      await keyPrompt.getByLabel('Mot de passe de l’espace').fill('essai-chiffrement');
+      await keyPrompt.getByRole('button', { name: 'Ouvrir l’espace' }).click();
       await expect(page.locator('.sidebar-ws-name')).toHaveText('Interventions réseau');
       await expectPvVise(page, pvRef);
 
