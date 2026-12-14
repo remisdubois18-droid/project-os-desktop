@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { addDays } from '../../src/core/domain/dates';
-import { isoToday, launch, sandbox, shot, type Sandbox } from './app';
+import { isoToday, kanbanSansStatut, launch, sandbox, shot, type Sandbox } from './app';
 import { applyHostedDisplay, dragCardToColumn, dragCardToPosition } from './helpers/kanban';
 import { tabUntilFocused } from './helpers/keyboard';
 import { boardMenuButton, boardMenuEntries, openColumnsPanel } from './helpers/tl2-menus';
@@ -44,6 +44,7 @@ async function setup(s: Sandbox, projectName: string, method: RegExp = /Méthode
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   const projects = await api<{ id: string; name: string }[]>(page, 'projects.list', {});
   const projectId = projects.find((p) => p.name === projectName)!.id;
+  await kanbanSansStatut(page, projectId); // ces essais portent sur le rangement libre (K-LIBRE)
   return { app, page, projectId };
 }
 

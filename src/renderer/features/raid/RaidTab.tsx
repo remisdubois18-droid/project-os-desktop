@@ -3,12 +3,15 @@
  * calculés par la fonction pure `computeRaidOverview` sur les éléments déjà chargés du projet. Les niveaux des risques
  * viennent de `risks.register` (aucune seconde règle), lu par `callIfAllowed` : sans le droit, aucun appel, donc aucun
  * refus inscrit au Journal, et la section le dit.
+ *
+ * Audit US-020 (FUN-10) : un seul lieu pour les risques. L'ancien onglet « Risques » est fusionné ici : la section « Risques » porte la
+ * matrice probabilité × impact (`RaidRiskMatrix`, mêmes risques que la liste), les colonnes de cotation et de traitement du registre,
+ * et le bouton « Nouvel élément » du type de risque.
  */
 import { useEffect, useMemo, useState } from 'react';
-import type { RiskLevelRef } from '../../../core/contracts/api/risks';
 import type { ChangeNotice } from '../../../core/contracts/entities';
 import { formatDateFr } from '../../../core/domain/dates';
-import { findWorkflow } from '../../../core/domain/method-model';
+import { findWorkflow, typesWithTrait } from '../../../core/domain/method-model';
 import { computeDecisions, computeRaidOverview, countMissingAmong, computeRiskReviews, resolveRaidConfig, type RaidRow, type RaidScope, type RaidSection, type RaidSort } from '../../../core/raid';
 import { useQuery } from '../../api/hooks';
 import { plural } from '../../components/text';
@@ -19,19 +22,10 @@ import { canWrite, loadDecisionLinks, loadReviewCalendar, loadRiskLevels, loadTr
 import { treatmentColumn, TreatmentsNote } from './RaidTreatments';
 import { computeTreatments, treatmentTypes } from '../../../core/raid/treatments';
 import { decisionColumns } from './RaidDecisions';
+import { LevelTag, RaidRiskMatrix, RiskTypeChoice } from './RaidRiskMatrix';
 import { RaidReviews } from './RaidReviews';
 import { resolveRisksConfig } from '../../../core/risks/config';
 import type { ProjectContext } from '../types';
-
-function LevelText({ level }: { level: RiskLevelRef | null | undefined }) {
-  if (!level) return <span className="muted small">Non classé</span>;
-  return (
-    <span className="raid-level" data-level={level.key}>
-      {level.color && <span className="raid-swatch" aria-hidden="true" style={{ background: level.color }} />}
-      {level.label}
-    </span>
-  );
-}
 
 function Rows({ section, ctx, extra }: { section: RaidSection; ctx: ProjectContext; extra?: { head: string[]; cells: (r: RaidRow) => React.ReactNode[] } }) {
   if (section.rows.length === 0) return <p className="muted small">Aucun élément dans cette sélection.</p>;
@@ -86,9 +80,27 @@ function joinExtra(...parts: (Extra | undefined)[]): Extra | undefined {
   return { head: present.flatMap((x) => x.head), cells: (r) => present.flatMap((x) => x.cells(r)) };
 }
 
+/** Colonnes du registre des risques : probabilité, impact, criticité, niveau, puis les champs de traitement de la méthode. */
 function RisksExtra(levels: RiskLevels | undefined): { head: string[]; cells: (r: RaidRow) => React.ReactNode[] } | undefined {
   if (levels?.status !== 'ready') return undefined;
-  return { head: [levels.scoreLabel, 'Niveau'], cells: (r) => [levels.scores.get(r.id) ?? <span className="muted">—</span>, <LevelText level={levels.levels.get(r.id)} />] };
+  const reg = levels.register;
+  const none = <span className="muted">—</span>;
+  return {
+    head: [reg.matrix?.probabilityLabel ?? 'Probabilité', reg.matrix?.impactLabel ?? 'Impact', levels.scoreLabel, 'Niveau', ...reg.treatmentColumns.map((c) => c.label)],
+    cells: (r) => {
+      const row = levels.rows.get(r.id);
+      return [
+        row?.probability?.label ?? none,
+        row?.impact?.label ?? none,
+        levels.scores.get(r.id) ?? none,
+        <LevelTag level={levels.levels.get(r.id)} />,
+        ...reg.treatmentColumns.map((c) => {
+          const v = row?.treatment.find((t) => t.key === c.key)?.value;
+          return v ? <span className="risks-treatment">{v}</span> : none;
+        }),
+      ];
+    },
+  };
 }
 
 function RisksNote({ levels }: { levels: RiskLevels | undefined }) {
@@ -100,7 +112,21 @@ function RisksNote({ levels }: { levels: RiskLevels | undefined }) {
       </p>
     );
   }
-  if (levels.status === 'unconfigured') return <p className="small muted">{levels.explanation}</p>;
+  if (levels.status === 'unconfigured') {
+    return (
+      <div className="small muted" data-risks="non-configure">
+        <p>{levels.explanation}</p>
+        {levels.issues.length > 0 && (
+          <ul>
+            {levels.issues.map((m, k) => (
+              <li key={k}>{m}</li>
+            ))}
+          </ul>
+        )}
+        <p>Un bloc « modules.risks » de la méthode désigne les types de risque, les champs de probabilité, d’impact et de criticité, et les seuils de niveau (Méthodes, onglet « Modules »).</p>
+      </div>
+    );
+  }
   return null;
 }
 
@@ -126,7 +152,8 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
   const state = useMemo(() => resolveRaidConfig(def), [def]);
   const view = useMemo(() => computeRaidOverview(def, state, ctx.items, { scope, sort }), [def, state, ctx.items, scope, sort]);
   const concerns = (n: ChangeNotice[]) => n.some((x) => x.projectId === ctx.project.id || x.entityKind.startsWith('access'));
-  const levels = useQuery(() => loadRiskLevels(ctx.project.id), [ctx.project.id], concerns);
+  const [riskType, setRiskType] = useState<string | undefined>(undefined);
+  const levels = useQuery(() => loadRiskLevels(ctx.project.id, riskType), [ctx.project.id, riskType], concerns);
   const writable = projectWritable(ctx.project);
   const today = useRaidToday();
   // Bouton « Nouvel élément » : seulement si le droit de créer est « oui » (un Observateur ne le voit pas, rien n'est appelé).
@@ -159,6 +186,7 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
     [reviewsWanted, side.data, def, state.config, ctx.items, today],
   );
   const problemTypes = def.objectTypes.filter((t) => (state.config?.problems ?? []).some((p) => p.typeKey === t.key));
+  const riskTypes = typesWithTrait(def, 'risk');
   // Mandat D-288, X-Q : colonne « Traitement » (liens `relates`) et gestes de chaîne, si la vue a des risques et un type à créer.
   const chainTypes = useMemo(() => treatmentTypes(def, state), [def, state]);
   const hasChains = view.sections.some((x) => x.key === 'risks' && x.configured) && chainTypes.actions.length + chainTypes.problems.length > 0;
@@ -209,9 +237,33 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
               ))}
             </div>
           )}
+          {s.key === 'risks' && create.data === true && (
+            <div className="raid-create">
+              {riskTypes.map((t) => (
+                <Button key={t.key} onClick={() => ctx.createItem(t.key)}>
+                  Nouvel élément : {t.label}
+                </Button>
+              ))}
+            </div>
+          )}
           {s.key === 'risks' && levels.error && <ErrorBanner error={levels.error} title="Impossible de lire le registre des risques." />}
           {s.key === 'risks' && s.configured && <RisksNote levels={levels.data} />}
+          {s.key === 'risks' && s.configured && levels.data?.status === 'ready' && (
+            <>
+              <RiskTypeChoice register={levels.data.register} onChange={setRiskType} />
+              <RaidRiskMatrix register={levels.data.register} rows={levels.data.rows} shownIds={s.rows.map((r) => r.id)} ctx={ctx} />
+            </>
+          )}
           {s.key === 'risks' && s.configured && <TreatmentsNote data={treat.data} />}
+          {s.key === 'decisions' && s.configured && (
+            // D-321 : un seul lieu pour toutes les décisions du projet (jalons, visas, réunions comprises) : le registre (D-317).
+            <p className="small" data-raid="decisions-registre">
+              Cette section ne montre que les décisions saisies comme éléments. Toutes les décisions du projet, jalons et visas compris, sont dans le registre.{' '}
+              <Button size="sm" variant="ghost" onClick={() => ctx.showTab('decisions')}>
+                Ouvrir le registre des décisions
+              </Button>
+            </p>
+          )}
           {s.key === 'decisions' && decisions && (
             <p className="small muted" data-raid="decisions-note">
               {(() => {

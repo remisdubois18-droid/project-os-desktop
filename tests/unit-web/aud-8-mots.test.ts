@@ -9,7 +9,7 @@ const SOURCES = import.meta.glob(
     '../../src/renderer/shell/**/*.{ts,tsx}',
     '../../src/renderer/components/**/*.{ts,tsx}',
     '../../src/renderer/api/**/*.{ts,tsx}',
-    '../../src/renderer/features/packs/**/*.{ts,tsx}',
+    '../../src/renderer/features/studio/ElementPack*.tsx',
     '../../src/renderer/App.tsx',
     '../../src/core/ui/**/*.ts',
     '../../src/core/journal/**/*.ts',

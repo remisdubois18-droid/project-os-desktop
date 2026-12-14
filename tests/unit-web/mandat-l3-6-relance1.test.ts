@@ -53,8 +53,12 @@ describe('passage 7 : une seule lecture de colonne, la règle d’affichage en �
     expect((await readColumn('p', 'k', 'k1', def, ['tache'], archive)).map((c) => c.id)).toEqual(['t2']);
     expect((await readColumn('p', 'k', 'k3', def, ['tache'], archive)).map((c) => c.id)).toEqual(['t3']);
   });
-  it('« Non » et sans réponse : les rangements lus, une lecture de `board.get` et une de `items.list`', async () => {
-    for (const follows of [false, null]) {
+  it('sans réponse, comme « Oui » (audit US-029) : la carte passée « En cours » est lue dans « En cours »', async () => {
+    S.board = board(null);
+    expect((await readColumn('p', 'k', 'k2', def, ['tache'], archive)).map((c) => c.id)).toEqual(['t1']);
+  });
+  it('« Non » : les rangements lus, une lecture de `board.get` et une de `items.list`', async () => {
+    for (const follows of [false]) {
       S.board = board(follows);
       S.calls = [];
       expect((await readColumn('p', 'k', 'k1', def, ['tache'], archive)).map((c) => c.id)).toEqual(['t1', 't2']);

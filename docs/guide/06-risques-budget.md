@@ -15,11 +15,11 @@ Cas d’usage : UC-17, UC-18. [Retour au sommaire](README.md)
 
 ## Risques
 
-Onglet **Risques** du projet :
+Les risques se suivent dans l’onglet **RAID** du projet, section **Risques** (un seul lieu pour les risques) :
 
 - **Nouvel élément : Risque** : titre, **Probabilité**, **Impact** (listes définies par la méthode), stratégie de
   traitement ;
-- la **matrice** probabilité × impact et le **registre** montrent les mêmes risques ; chaque niveau est écrit et
+- la **matrice** probabilité × impact et la liste de la section montrent les mêmes risques ; chaque niveau est écrit et
   coloré ; un clic sur une référence ouvre la fiche ;
 - un risque incomplet apparaît parmi les « non cotés » ;
 - l’explication du calcul (score, seuils) est affichée.
@@ -27,7 +27,7 @@ Onglet **Risques** du projet :
 ![Registre et matrice](images/e01-risques-matrice.webp)
 
 Un risque clos (dans la méthode d’exemple : transition **Clore**, commentaire obligatoire) sort de la sélection par
-défaut (« Risques ouverts ») ; le champ **Sélection** « Tous les états (y compris terminés et annulés) »
+défaut (« Ouverts ») ; le champ **Sélection** « Tous les états (y compris terminés et annulés) »
 le montre. Le niveau de risque peut aussi figurer en colonne dans une liste ou sur les cartes d’un Kanban.
 
 ![Niveau de risque dans une liste](images/ec09-liste-niveau.webp)
@@ -42,8 +42,8 @@ RAID.
   (par exemple « 3 sur 4 » : trois ouverts sur quatre).
 - **Tri** : par date (les éléments sans date à la fin) ou par référence.
 - Chaque élément n’apparaît qu’une fois : un type de risque reste dans « Risques », même s’il est aussi une action.
-- Colonnes : référence (un clic ouvre la fiche), titre, type, état, personne en charge, date. Pour les risques, la
-  **criticité** et le **niveau** sont ceux de l’onglet « Risques ». Un compte qui ne peut pas lire le registre des risques
+- Colonnes : référence (un clic ouvre la fiche), titre, type, état, personne en charge, date. Pour les risques, s’y
+  ajoutent la **probabilité**, l’**impact**, la **criticité**, le **niveau** et les champs de traitement du registre. Un compte qui ne peut pas lire le registre des risques
   voit les risques sans criticité ni niveau, avec une phrase qui le dit.
 
 **Traitement.** La colonne **Traitement** relie risques, actions et problèmes : pour un risque, ses actions et ses

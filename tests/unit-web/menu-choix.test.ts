@@ -28,7 +28,6 @@ const AVAILABLE: AvailableEntry[] = [
   { key: 'documents', label: 'Modèles de documents' },
   { key: 'documents-formats', label: 'Formats pris en charge' },
   { key: 'studio', label: 'Méthodes' },
-  { key: 'packs', label: 'Packs d’éléments' },
   { key: 'extensions', label: 'Extensions' },
   { key: 'connectors', label: 'Connecteurs' },
   { key: 'providers', label: 'Fournisseurs' },
@@ -123,7 +122,7 @@ describe('aperçu des rubriques (UI-08)', () => {
     expect(essentiel.flatMap((g) => g.entries.map((e) => e.label))).toEqual(['Mon travail', 'Projets', 'Réunions', 'Modèles de documents']);
     const complet = previewOf(providedMenu('complet'), AVAILABLE, yes);
     expect(complet.flatMap((g) => g.entries.map((e) => e.label))).toContain('Méthodes');
-    expect(complet.find((g) => g.key === 'reglages')!.entries).toHaveLength(8);
+    expect(complet.find((g) => g.key === 'reglages')!.entries).toHaveLength(7);
     const seule = previewOf(providedMenu('personne-seule'), AVAILABLE, yes);
     expect(seule.map((g) => g.label)).toEqual(['Travail', 'Réunions', 'Documents', 'Réglages', 'Plus']);
   });

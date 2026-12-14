@@ -4,11 +4,11 @@
  * n'avance le projet (D-66) ; l'étape se change dans la fiche, volet « Statut ». Les valeurs calculées par un module pour les types
  * de la vue (niveau de risque, document à examiner : écarts EC-09, EC-16) s'affichent sur les cartes.
  *
- * l3-6 (D-293 Q28) : le chef de projet choisit, pour son projet, si déplacer une carte change son statut (bandeau à la première
- * utilisation, « Changer… » sur la ligne du tableau). En « Oui », déposer une carte (ou Alt + ← →) dans une colonne-statut d'un autre
+ * l3-6 (D-293 Q28) : le chef de projet choisit, pour son projet, si déplacer une carte change son statut (« Changer… » sur la ligne du
+ * tableau). Audit US-029 : sans réponse, c'est « Oui » (les colonnes portent les statuts). En « Oui », déposer une carte (ou Alt + ← →) dans une colonne-statut d'un autre
  * statut change son statut par `use-status-follow.ts` (mêmes droits et conditions que la fiche) ; les cartes s'affichent selon la
- * règle unique du noyau (`board-status.ts`). Les gestes groupés, les règles et les copies ne font que ranger (D-66). En « Non » ou sans
- * réponse, rien ne change.
+ * règle unique du noyau (`board-status.ts`). Les gestes groupés, les règles et les copies ne font que ranger (D-66). En « Non », le
+ * tableau ne fait que ranger.
  */
 import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent } from 'react';
 import type { Item } from '../../../../core/contracts/entities';
@@ -107,11 +107,10 @@ import { ExportProjectPanel, useExportOffer } from '../../../components/ExportPr
 import { EXPORT_CLOSE, EXPORT_TITLE } from '../../../components/export-project-messages';
 import { projectWritable } from '../../../../core/domain/project-writable';
 import { dropIntent, needsIntake, stateOfColumn, statusEligibility, switchPreview } from '../../../../core/domain/board-status';
-import { KanbanStatusQuestion } from './KanbanStatusQuestion';
 import { KanbanStatusDialog } from './KanbanStatusDialog';
 import { KanbanTransitionDialog } from './KanbanTransitionDialog';
-import { LATER_SAID, groupedKept } from './kanban-status-messages';
-import { followMode, groupedMoveSplit, layoutFromBoard, shownPlacements, statusQuestionVisible, useStatusChoice, useStatusDrop } from './use-status-follow';
+import { groupedKept } from './kanban-status-messages';
+import { followMode, groupedMoveSplit, layoutFromBoard, shownPlacements, useStatusChoice, useStatusDrop } from './use-status-follow';
 
 /** Pistes de la grille posées en ligne seulement quand une colonne est repliée : la règle de `styles.css` pour les autres, une bande étroite pour les repliées. */
 const OPEN_TRACK = 'minmax(min(200px, 100%), 1fr)';
@@ -429,15 +428,6 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const statusEligibilityHere = statusLayout ? statusEligibility(def, [view], { [view.key]: statusLayout.statusColumns }) : 'no-shared-status';
   const statusPreview = (next: boolean): string[] =>
     statusLayout && board.board ? switchPreview(items, board.board.placements, { ...statusLayout, intakeId: intakeKey }, next) : [];
-  const showQuestion = statusQuestionVisible({
-    choice: board.board?.statusChoice,
-    canSet: board.canChooseStatus,
-    writable: !moveLocked,
-    copy,
-    limited: board.fallback,
-    eligible: statusEligibilityHere === 'ok',
-    later: statusChoice.later,
-  });
   const { stateLabels } = built;
   // Les cartes terminées ne comptent pas dans la limite de cartes d'une colonne : chaque colonne porte l'ensemble.
   const columns: DoneColumn[] = built.columns.map((c) => ({ ...c, done: doneIds }));
@@ -1145,22 +1135,10 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
             }
           : {})}
         menu={<KanbanBoardMenu keys={boardKeys} status={ctx.project.status} copy={copy} onSelect={onBoardEntry} archivedCount={archive.cards.length + archive.columns.length} rulesPaused={rulesUi.state?.paused === true} />} />
-      {showQuestion && (
-        <KanbanStatusQuestion
-          preview={statusPreview(true)}
-          busy={statusChoice.busy}
-          error={statusChoice.error}
-          onAnswer={(follows) => void statusChoice.set(follows)}
-          onLater={() => {
-            statusChoice.postpone();
-            setLive(LATER_SAID);
-          }}
-        />
-      )}
       {statusDrop.dialog && <KanbanTransitionDialog key={`${statusDrop.dialog.cardRef}:${statusDrop.dialog.kind}`} {...statusDrop.dialog} />}
       {statusDialog && statusLayout && (
         <KanbanStatusDialog
-          current={board.board?.statusChoice?.followsStatus ?? null}
+          current={followMode(board.board?.statusChoice) === 'oui'}
           previewYes={statusPreview(true)}
           previewNo={statusPreview(false)}
           busy={statusChoice.busy}

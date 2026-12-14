@@ -588,7 +588,7 @@ nouveaux projets, ou ceux que vous migrez.
 
 ![Aperçu de l’import d’un pack](images/studio-08-apercu-import.webp)
 
-- **Packs d’éléments** (menu **Packs d’éléments**) : partagez seulement des statuts ou des formulaires. **Créer un
+- **Packs d’éléments** (bouton **Packs d’éléments** en haut de la page **Méthodes**) : partagez seulement des statuts ou des formulaires. **Créer un
   pack…** depuis une méthode, **Exporter…**, puis **Importer un pack…** ailleurs ; au Studio, « Insérer un formulaire
   (ou des statuts) depuis un pack d’éléments » montre ce que fera l’insertion avant de l’appliquer.
 

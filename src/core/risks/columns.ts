@@ -21,7 +21,7 @@ export function riskViewColumns(def: MethodDefinition): ModuleColumnDef[] {
       module: RISKS_MODULE_ID,
       label: 'Niveau de risque',
       typeKeys,
-      description: 'Niveau calculé par le module Risques à partir de la criticité et des seuils de la méthode, comme dans l’onglet « Risques ».',
+      description: 'Niveau calculé par le module Risques à partir de la criticité et des seuils de la méthode, comme dans la section « Risques » de l’onglet « RAID ».',
     },
   ];
 }
