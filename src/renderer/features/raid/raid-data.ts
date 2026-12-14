@@ -2,7 +2,7 @@
  * Lectures de l'onglet « RAID » (BAO-11), sans JSX : droits lus sans trace (`callIfAllowed`, `permissionFor`), jamais un
  * appel « pour voir » qui inscrirait un refus au Journal.
  */
-import type { RiskLevelRef } from '../../../core/contracts/api/risks';
+import type { RiskLevelRef, RiskRegister, RiskRow } from '../../../core/contracts/api/risks';
 import type { Link } from '../../../core/contracts/entities';
 import { toIsoDate } from '../../../core/domain/dates';
 import { DECIDED_IN } from '../../../core/raid/decisions';
@@ -13,17 +13,35 @@ import { call } from '../../api/client';
 import { loadCalendarsFor } from '../../api/workcal';
 import { callIfAllowed, decisionFor, permissionFor } from '../../components/permissions';
 
-/** Niveaux des risques lus dans le registre (même règle que l'onglet « Risques ») ; `denied` : droit absent, rien n'a été appelé. */
+/**
+ * Registre des risques (règle unique `risks.register`, tous les états) : cotation, niveau, matrice et colonnes de traitement de la
+ * section « Risques » du RAID, qui remplace l'ancien onglet « Risques » (audit US-020). `denied` : droit absent, rien n'a été appelé.
+ * `typeKey` : type de risque choisi quand la méthode en a plusieurs (sinon le premier).
+ */
 export type RiskLevels =
   | { status: 'denied' }
   | { status: 'unconfigured'; explanation: string }
-  | { status: 'ready'; levels: Map<string, RiskLevelRef | null>; scores: Map<string, number | null>; scoreLabel: string };
+  | {
+      status: 'ready';
+      register: RiskRegister;
+      rows: Map<string, RiskRow>;
+      levels: Map<string, RiskLevelRef | null>;
+      scores: Map<string, number | null>;
+      scoreLabel: string;
+    };
 
-export async function loadRiskLevels(projectId: string): Promise<RiskLevels> {
-  const reg = await callIfAllowed('risks.register', { projectId, scope: 'all' }, projectId);
+export async function loadRiskLevels(projectId: string, typeKey?: string): Promise<RiskLevels> {
+  const reg = await callIfAllowed('risks.register', { projectId, scope: 'all', ...(typeKey ? { typeKey } : {}) }, projectId);
   if (reg === null) return { status: 'denied' };
   if (!reg.configured) return { status: 'unconfigured', explanation: reg.explanations[0] ?? '' };
-  return { status: 'ready', levels: new Map(reg.rows.map((r) => [r.id, r.level])), scores: new Map(reg.rows.map((r) => [r.id, r.score])), scoreLabel: reg.scoreLabel };
+  return {
+    status: 'ready',
+    register: reg,
+    rows: new Map(reg.rows.map((r) => [r.id, r])),
+    levels: new Map(reg.rows.map((r) => [r.id, r.level])),
+    scores: new Map(reg.rows.map((r) => [r.id, r.score])),
+    scoreLabel: reg.scoreLabel,
+  };
 }
 
 /* ------------------------------------------------------------------ Étape 2 : revues des risques */

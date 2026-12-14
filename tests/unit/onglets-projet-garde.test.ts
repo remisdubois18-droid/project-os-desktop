@@ -299,7 +299,9 @@ describe('ONGLETS-PLUS — garde : la barre du projet ne s’ouvre et ne se lit 
     expect(libellesEcran()).toEqual(expect.arrayContaining(['Tableau de bord', 'Étapes et jalons', 'Fiche projet', 'Historique', 'Propositions']));
     expect(libellesVues()).toEqual(expect.arrayContaining(['Liste', 'Kanban', 'Planning', 'Calendrier', 'Actions']));
     const tous = libellesProjet();
-    for (const l of ['Réunions', 'Documents', 'Risques', 'Budget', 'Schémas', 'RAID', 'Sondages']) expect(tous.has(l), l).toBe(true);
+    for (const l of ['Réunions', 'Documents', 'Budget', 'Schémas', 'RAID', 'Sondages']) expect(tous.has(l), l).toBe(true);
+    // Audit US-020 : l'onglet « Risques » est fusionné dans « RAID » (un seul lieu pour les risques).
+    expect(tous.has('Risques'), 'Risques').toBe(false);
   });
 
   it('l’aide commune existe et exporte ses deux fonctions', () => {
