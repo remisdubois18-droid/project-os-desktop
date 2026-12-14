@@ -11,7 +11,7 @@
 import { useId, useState, type ReactNode } from 'react';
 import { Button } from '../../../components/ui';
 import { LIMITED_FREE, LIMITED_STEPS, MODE_LINE, MODE_STEPS_WHY, WHY_BUTTON, modeFreeWhy } from './kanban-columns-messages';
-import { CHANGE_BUTTON, FOLLOW_LINE_NO, FOLLOW_LINE_WAIT, FOLLOW_LINE_YES, MODE_FOLLOW_WHY, NO_STATUS_COLUMN_WHY } from './kanban-status-messages';
+import { CHANGE_BUTTON, FOLLOW_LINE_NO, FOLLOW_LINE_YES, MODE_FOLLOW_WHY, NO_STATUS_COLUMN_WHY } from './kanban-status-messages';
 import type { FollowMode } from './use-status-follow';
 import './kanban-status.css';
 
@@ -57,7 +57,7 @@ export function KanbanModeNote({ steps, methodName, limited, menu, defaultWhyOpe
       {follow && !follow.noStatusColumn && (
         <div className="kanban-status-follow">
           <span className="small" data-testid="kanban-status-line">
-            {follow.mode === 'oui' ? FOLLOW_LINE_YES : follow.mode === 'non' ? FOLLOW_LINE_NO : FOLLOW_LINE_WAIT}
+            {follow.mode === 'oui' ? FOLLOW_LINE_YES : FOLLOW_LINE_NO}
           </span>
           {follow.canChange && (
             <Button size="sm" variant="ghost" data-testid="kanban-status-change" onClick={follow.onChange}>

@@ -1,5 +1,6 @@
 /**
- * Bibliothèque des packs d'éléments de l'espace (UC-13, EC-39, ADR G-2) : créer un pack depuis des éléments d'une
+ * Bibliothèque des packs d'éléments de l'espace (UC-13, EC-39, ADR G-2), ouverte depuis la page « Méthodes » (audit US-020 : un seul
+ * lieu pour les packs, ceux de méthode comme ceux d'éléments ; plus de rubrique « Packs d'éléments » dans le menu) : créer un pack depuis des éléments d'une
  * méthode, l'exporter, inspecter un fichier, l'importer **par copie** (jamais de remplacement), comparer deux versions
  * d'une même clé, voir la situation des modèles référencés (aucune association automatique).
  */
@@ -15,6 +16,7 @@ import { Badge, Button, EmptyState, ErrorBanner, FormField, Modal, Spinner, form
 import { statutsSansPrefixe } from '../../components/text';
 import { useToast } from '../../components/toast';
 import { plural } from '../../components/text';
+import './element-packs.css';
 
 const FILTERS = [{ name: 'Pack d’éléments Project OS', extensions: ['json'] }];
 
@@ -444,7 +446,7 @@ function PackDetailPanel({ pack, all, onExport }: { pack: PackSummary; all: Pack
   );
 }
 
-export function LibraryPage() {
+export function ElementPacksPage({ onBack }: { onBack: () => void }) {
   const packs = useQuery(() => call('packs.list'), []);
   const [dialog, setDialog] = useState<'create' | 'import' | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
@@ -456,9 +458,10 @@ export function LibraryPage() {
       <header className="page-header">
         <div>
           <h1>Packs d’éléments</h1>
-          <p className="muted">Jeux de statuts et formulaires réutilisables, partagés par fichier ; insérés par copie dans un brouillon de méthode depuis Méthodes.</p>
+          <p className="muted">Jeux de statuts et formulaires réutilisables, partagés par fichier ; insérés par copie dans le brouillon d’une méthode.</p>
         </div>
         <div className="create-group">
+          <Button onClick={onBack}>Retour aux méthodes</Button>
           <Button onClick={() => setDialog('import')}>Importer un pack…</Button>
           <Button variant="primary" onClick={() => setDialog('create')}>
             Créer un pack…

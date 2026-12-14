@@ -1,5 +1,5 @@
 /**
- * Textes du choix « déplacer une carte change son statut » (tranche l3-6, D-293 Q28) : bandeau de la première utilisation, ligne du
+ * Textes du choix « déplacer une carte change son statut » (tranche l3-6, D-293 Q28 ; « Oui » par défaut, audit US-029) : ligne du
  * tableau, fenêtre du choix, refus, commentaire et exception justifiée d'un dépôt. Français clair, sans jargon interne (ni « workflow »,
  * « transition », « rang », « clé », « identifiant »…), pluriels par `plural`, jamais « (s) ».
  */
@@ -9,13 +9,9 @@ export { DEROGATE_BUTTON, DEROGATION_HINT, SUBMIT_COMMENT, SUBMIT_DEROGATION, co
 
 const list = (refs: readonly string[]): string => refs.join(', ');
 
-/* ------------------------------------------------------------------------------------------- Bandeau de la première utilisation */
-export const QUESTION_TITLE = 'Le tableau et le statut des cartes';
-export const QUESTION_TEXT = 'Déplacer une carte doit-il changer le statut de l’action et l’avancement du projet ?';
-export const QUESTION_HELP = 'Votre réponse vaut pour tout le projet ; vous pourrez la changer ensuite depuis la ligne du tableau.';
+/* ------------------------------------------------------------------------------------------------------------- Réponses */
 export const ANSWER_YES = 'Oui, le statut suit la colonne';
 export const ANSWER_NO = 'Non, le tableau reste un rangement';
-export const ANSWER_LATER = 'Plus tard';
 
 /** Aperçu de « Oui » : les cartes qui rejoindront la colonne de leur statut. */
 export const previewYes = (refs: readonly string[]): string =>
@@ -27,9 +23,8 @@ export const previewNo = (refs: readonly string[]): string =>
   refs.length === 0 ? 'Avec « Non », aucune carte ne change de colonne.' : `Avec « Non », les cartes reviennent dans la colonne où elles sont rangées : ${list(refs)}.`;
 
 /* ------------------------------------------------------------------------------------------------------- Ligne du tableau */
-export const FOLLOW_LINE_YES = 'Déplacer une carte change son statut (choix du chef de projet)';
+export const FOLLOW_LINE_YES = 'Déplacer une carte change son statut';
 export const FOLLOW_LINE_NO = 'Déplacer une carte ne change pas son statut (choix du chef de projet)';
-export const FOLLOW_LINE_WAIT = 'Déplacer une carte ne change pas son statut : le chef de projet n’a pas encore choisi';
 export const CHANGE_BUTTON = 'Changer…';
 /** « Pourquoi ? » en mode « Oui » (l'explication d'avant reste pour « Non »). */
 export const MODE_FOLLOW_WHY =
@@ -45,7 +40,6 @@ export const DIALOG_CANCEL = 'Annuler';
 export const choiceSaved = (follows: boolean): string =>
   follows ? 'Choix enregistré : déplacer une carte change désormais son statut.' : 'Choix enregistré : déplacer une carte ne change plus son statut.';
 export const choiceFailed = (reason: string): string => `Le choix n’a pas été enregistré : ${reason}`;
-export const LATER_SAID = 'La question vous sera reposée à la prochaine ouverture du projet.';
 
 /* ------------------------------------------------------------------------------------------- Dépôt : refus, commentaire, exception */
 export const notPlanned = (ref: string, from: string, to: string, column: string = from): string =>

@@ -16,7 +16,7 @@ import { applyFormulas } from '../../../core/domain/expressions';
 import { initialFieldValues, isEmpty, missingRequired } from '../../../core/domain/fields';
 import { compareSemver } from '../../../core/domain/semver';
 import { plural } from '../../../core/domain/text';
-import { ApiError, call, toApiError } from '../../api/client';
+import { ApiError, call, toApiError, withBatch, type CallFn } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { FieldInput } from '../../components/FieldInput';
 import { Button, ConfirmClose, ErrorBanner, FormField, Modal, Spinner } from '../../components/ui';
@@ -404,9 +404,15 @@ export function NewProjectWizard({
   onClose,
   onCreated,
   initialMethod,
+  fromRequest,
 }: {
   onClose: () => void;
   onCreated: (id: string) => void;
+  /**
+   * Projet créé pour une demande acceptée (audit du 2026-12-11, FUN-02) : nom et description préremplis ; `link` rattache le
+   * projet à la demande **dans le même lot** que sa création (D-314) — le projet n'existe que si le rattachement réussit.
+   */
+  fromRequest?: { ref: string; name: string; description: string; link: (call: CallFn, projectId: string) => Promise<void> } | undefined;
   /**
    * Méthode et version déjà choisies (SM-12, E13 : « Utiliser » d'une carte de la page « Méthodes ») : la création s'ouvre à
    * l'étape des informations ; « Retour » permet d'en changer. Si la version n'est plus proposée, l'étape du choix s'ouvre comme
@@ -429,9 +435,9 @@ export function NewProjectWizard({
     setMethodKey(null);
     setVersion(null);
   }, [methods.data, initialMethod]);
-  const [name, setName] = useState('');
+  const [name, setName] = useState(fromRequest?.name ?? '');
   const [code, setCode] = useState('');
-  const [description, setDescription] = useState('');
+  const [description, setDescription] = useState(fromRequest?.description ?? '');
   const [advanced, setAdvanced] = useState(false);
   const [fields, setFields] = useState<Record<string, FieldValue>>({});
   const [error, setError] = useState<ApiError | null>(null);
@@ -462,9 +468,9 @@ export function NewProjectWizard({
 
   // Garde de sortie (UI-02) : diff effectif — nom, code, description ou un champ de la fiche projet renseigné.
   const dirty =
-    name !== '' ||
+    name !== (fromRequest?.name ?? '') ||
     code !== '' ||
-    description !== '' ||
+    description !== (fromRequest?.description ?? '') ||
     Object.keys(fields).some((k) => fieldDiffers(undefined, fields[k]));
   const inFlight = useRef(false);
   const createdOk = useRef(false); // projet créé : plus rien à perdre — la navigation qui suit part sans dialogue
@@ -490,14 +496,22 @@ export function NewProjectWizard({
     setBusy(true);
     setError(null);
     try {
-      const p = await call('projects.create', {
+      const params = {
         name,
         methodKey: selectedKey,
         methodVersion: selectedVersion,
         ...(code.trim() ? { code } : {}),
         ...(description.trim() ? { description } : {}),
         fields,
-      });
+      };
+      const link = fromRequest?.link;
+      const p = link
+        ? await withBatch(async (inBatch) => {
+            const created = await inBatch('projects.create', params);
+            await link(inBatch, created.id);
+            return created;
+          })
+        : await call('projects.create', params);
       createdOk.current = true;
       return p.id;
     } catch (err) {
@@ -553,7 +567,7 @@ export function NewProjectWizard({
   return (
     <>
     <Modal
-      title={step === 1 ? 'Nouveau projet — choisir une méthode' : 'Nouveau projet — informations'}
+      title={`${fromRequest ? `Projet pour la demande ${fromRequest.ref}` : 'Nouveau projet'} — ${step === 1 ? 'choisir une méthode' : 'informations'}`}
       onClose={requestClose}
       wide
       footer={
