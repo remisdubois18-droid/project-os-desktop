@@ -1736,8 +1736,10 @@ bureau, ces réglages sont grisés.
   dernier espace : la notification du jour arrive à l’heure réglée. Décochez la case pour revenir à l’ancien comportement
   (la croix quitte, rien ne démarre avec Windows, rien n’est rappelé application fermée). Aucun service ni tâche planifiée
   n’est installé, et rien n’est envoyé hors de ce poste.
-- Un espace protégé par un mot de passe et ouvert pour la première fois sur ce poste n’est pas rouvert sans fenêtre : ouvrez
-  la fenêtre et saisissez le mot de passe une fois.
+- Quand l’espace demande son mot de passe, Project OS montre sa fenêtre à l’ouverture de session pour que vous le saisissiez ;
+  il reste ensuite ouvert dans la zone de notification. Si le mot de passe n’est pas saisi à l’heure du rappel, une seule
+  notification vous y invite, sans aucun nombre : « Ouvrez Project OS et saisissez le mot de passe de l’espace pour voir vos
+  rappels du jour. »
 - La notification de bureau ne contient que des nombres (par exemple « 1 élément en retard, 1 échéance proche »), jamais
   un titre : les titres ne se lisent que dans l’application. Elle ne compte jamais les cartes d’un tableau, qui ont la leur.
 - Il n’y a ni report ni acquittement d’un rappel, ni courriel : la liste du jour est recalculée à chaque lecture.
