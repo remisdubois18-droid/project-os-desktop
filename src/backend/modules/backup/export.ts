@@ -55,10 +55,9 @@ const STRUCTURED_TABLES = new Set(['method_versions', 'projects', 'items', 'link
  * anonymisé ; la **sauvegarde complète** les garde, et l'écran de sauvegarde le dit :
  * - `survey_ballot_answers`, `survey_ballot_counts` (SONDAGES D2) : réponses brutes et nombre de bulletins d'un sondage anonyme encore
  *   ouvert, propres au poste de l'urne ;
- * - `workcal_leave_requests` (BAO-27 D1) : demandes de congé (dates, sans motif), propres au poste ;
  * - `meeting_private_notes` (r3-avant, D-299) : notes privées de l'animateur, propres au poste.
  */
-export const STATION_ONLY_TABLES: ReadonlySet<string> = new Set(['project_signers', 'survey_ballot_answers', 'survey_ballot_counts', 'workcal_leave_requests', 'meeting_private_notes']);
+export const STATION_ONLY_TABLES: ReadonlySet<string> = new Set(['project_signers', 'survey_ballot_answers', 'survey_ballot_counts', 'meeting_private_notes']);
 
 type TableDump = { name: string; columns: string[]; rows: Record<string, unknown>[] };
 

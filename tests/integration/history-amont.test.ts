@@ -8,7 +8,6 @@
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 let env: TestEnv;

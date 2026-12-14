@@ -19,7 +19,6 @@ import {
   type UiDocument,
 } from '../../../core/ui/layout';
 import { providedHome, providedMenu } from '../../../core/ui/templates';
-import type { SyncNode } from '../../../core/contracts/api/sync';
 import type { ModuleContext } from '../types';
 
 export type Target = 'workspace' | 'station';
@@ -42,20 +41,6 @@ interface TemplateRow {
   retired_at: string | null;
 }
 
-/**
- * Décision « espace ou poste » (ADR-U1 v3 §4.3 ; MC71-UC-1, UC-3) : au rejeu, jamais de garde de poste ; pour un appel
- * direct, écriture dans l'espace si l'espace est individuel, d'équipe sans inscription au point, ou si le poste est
- * inscrit et que son jeton appartient à ce compte ; sinon (titulaire autre ou non confirmé, coffre indisponible), sur le
- * poste seulement.
- */
-export function writeTarget(input: { team: boolean; replayed: boolean; key: string; node: Pick<SyncNode, 'state' | 'tokenAccountId'> | null }): Target {
-  if (!input.team || input.replayed) return 'workspace';
-  const node = input.node;
-  if (!node || node.state === 'individual' || node.state === 'not-registered') return 'workspace';
-  if (node.state === 'registered' && node.tokenAccountId === input.key) return 'workspace';
-  return 'station';
-}
-
 /** Vrai si l'espace a été créé nettement avant l'installation du module (fait servant au modèle par défaut, §6.1). */
 export function existedBeforeModule(workspaceCreatedAt: string, installedAt: string): boolean {
   return Date.parse(installedAt) - Date.parse(workspaceCreatedAt) > EXISTED_BEFORE_MS;
@@ -76,9 +61,9 @@ export class UiService {
     return { team: false, key: 'local' };
   }
 
-  /** Où écrire pour ce compte sur ce poste (§4.3). */
-  private async target(team: boolean, key: string): Promise<Target> {
-    return writeTarget({ team, replayed: this.s.callInfo().replayed, key, node: null });
+  /** Où écrire : toujours dans l'espace en V1 (poste seul, D-313) ; la ligne « du poste » ne sert plus. */
+  private async target(_team: boolean, _key: string): Promise<Target> {
+    return 'workspace';
   }
 
   private requireKey(key: string | null): string {

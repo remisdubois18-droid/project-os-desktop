@@ -15,7 +15,6 @@ import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import { gapSentence, localClock } from '../../src/core/recordings/collection-gaps';
 import { startSimulatedAssistantServer, type SimulatedAssistantServer } from '../helpers/simulated/assistant-server';
 import { SESSION_LOG_MAX_ENTRIES } from '../../src/core/meetings/session-log';

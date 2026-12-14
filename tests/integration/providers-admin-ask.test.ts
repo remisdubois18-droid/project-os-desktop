@@ -11,7 +11,6 @@ import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { ADMIN_RAW_TEXT_NOTICE } from '../../src/backend/modules/providers/admin-context';
 import { AskService } from '../../src/backend/modules/providers/ask-service';
 import type { RunLedger } from '../../src/backend/modules/providers/service';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import type { AskInput } from '../../src/core/contracts/api/providers';
 import { PROVIDER_CATALOG } from '../../src/core/providers';
 import { startEchoAssistantServer, type EchoAssistantServer } from '../helpers/simulated/assistant-echo';
@@ -21,9 +20,6 @@ import { testEnv, type TestEnv } from '../helpers/backend';
 const KEY = 'sk-cle-factice-ADMN-QXZW-0042';
 const WHOLE_PROJECT = 'L’assistant Projet demande la lecture du projet entier.';
 const IN_FLIGHT = 'Une demande est déjà en cours.';
-const WS = { kind: 'workspace' } as const;
-const READ: AccessPermission['grant'] = { kind: 'nature', nature: 'read' };
-const cap = (method: string): AccessPermission => ({ grant: { kind: 'capability', method }, scope: WS });
 
 const REPLY = JSON.stringify({ answer: 'Réponse Administration : voir builtin.simple.', sources: ['builtin.simple', 'cle.inexistante'], proposals: [{ title: 'Proposition à ignorer 7711' }] });
 

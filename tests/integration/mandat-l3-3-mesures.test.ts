@@ -11,7 +11,6 @@
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import { computeProgressMeasures, MEASURE_NO_PLANNED_TEXT } from '../../src/core/domain/cockpit';
 import { otherUnitText, unknownRemainingText } from '../../src/core/timesheets';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';

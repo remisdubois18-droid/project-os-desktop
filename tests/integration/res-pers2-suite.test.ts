@@ -45,10 +45,10 @@ const count = (a: BackendApp, name: string) => a.requireSession().db.get<{ n: nu
 describe('RES-PERS2 — refus mémorisé : « ce sont deux personnes différentes »', () => {
   it('départ : aucun refus ; refuser enregistre la paire (ordre des propositions), qui et quand ; rien au Journal, aucune personne, aucun alias : un refus n’est jamais une fusion', async () => {
     const { a } = await world();
-    expect(await a.call('people.list')).toEqual({ people: [], distinct: [], accountLinks: [] });
+    expect(await a.call('people.list')).toEqual({ people: [], distinct: [] });
     const events = count(a, 'events');
     const state = await mark(a, ' Jean Martin ', 'J. Martin');
-    expect(state).toEqual({ people: [], distinct: [{ names: ['J. Martin', 'Jean Martin'], decidedAt: expect.any(String), decidedBy: 'Testeur' }], accountLinks: [] });
+    expect(state).toEqual({ people: [], distinct: [{ names: ['J. Martin', 'Jean Martin'], decidedAt: expect.any(String), decidedBy: 'Testeur' }] });
     expect(table(a, 'people_distinct')).toEqual([{ name_a: 'J. Martin', name_b: 'Jean Martin', decided_at: state.distinct![0]!.decidedAt, decided_by: 'Testeur' }]);
     expect({ events: count(a, 'events'), people: count(a, 'people'), aliases: count(a, 'people_aliases') }).toEqual({ events, people: 0, aliases: 0 });
     // Redit, dans l'autre sens : rien de nouveau, la date d'origine est gardée.
@@ -190,8 +190,8 @@ describe('RES-PERS2 — données personnelles : export anonymisé, propre au pos
   it('le module déclare ses tables propres au poste et aucune méthode captée', async () => {
     const { BACKEND_MODULES } = await import('../../src/backend/modules/registry');
     const m = BACKEND_MODULES.find((x) => x.id === 'people')!;
-    expect(m.replication).toEqual({ stationTables: ['people', 'people_aliases', 'people_distinct', 'people_account_links'], uncapturedMethods: ['people.*'] });
+    expect(m.replication).toEqual({ stationTables: ['people', 'people_aliases', 'people_distinct'], uncapturedMethods: ['people.*'] });
     expect(m.tableScopes).toBeUndefined();
-    expect(m.migrations!.map((x) => x.id)).toEqual(['people.0001_init', 'people.0002_distinct', 'people.0003_account_links']);
+    expect(m.migrations!.map((x) => x.id)).toEqual(['people.0001_init', 'people.0002_distinct', 'people.0003_account_links', 'people.0004_drop_account_links']);
   });
 });

@@ -20,7 +20,7 @@ import type { Server } from 'node:http';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NO_HOST_STATUS, registerExtensionHost } from '../../src/backend/modules/extensions/host-port';
 import { runScheduledTick } from '../../src/backend/modules/extensions/scheduler';
-import type { AccessScope } from '../../src/core/contracts/api/access';
+import type { ExtensionScope } from '../../src/core/contracts/api/extensions';
 import { CODE_EXTENSIONS_DISABLED_PLATFORMS, CODE_EXTENSIONS_SUPPORTED_PLATFORMS, codeExtensionsDisabledMessage, codePlatformRefusal } from '../../src/core/extensions';
 import { platformStatus } from '../../src/main/extension-host/probe';
 import { EXT_METHOD_KEY, buildCodeExtension, buildExtension } from '../fixtures/extensions/builder';
@@ -78,7 +78,7 @@ async function refus(p: Promise<unknown>): Promise<string | null> {
 }
 
 const ID = 'exemple.lecture';
-const WS: AccessScope = { kind: 'workspace' };
+const WS: ExtensionScope = { kind: 'workspace' };
 const READ = { permission: 'data.read', scope: WS };
 const PANEL = { permission: 'ui.panel', scope: WS };
 const SCHED = { permission: 'schedule', scope: WS, schedule: { everyMinutes: 60 } };
@@ -107,7 +107,7 @@ async function setup(platform: Plat | 'linux', noSandbox = false) {
   registerExtensionHost(app, host);
   const file = (n: string) => join(env!.root, n);
   /** Extension à code installée comme sur un poste Linux (espace d'avant, ou reçu), puis plateforme simulée rendue. */
-  const installedOnLinux = async (permissions: string[], grants: { permission: string; scope: AccessScope; schedule?: { everyMinutes: number } }[]) => {
+  const installedOnLinux = async (permissions: string[], grants: { permission: string; scope: ExtensionScope; schedule?: { everyMinutes: number } }[]) => {
     const keep = host.isolation;
     host.isolation = statusFor('linux');
     const path = buildCodeExtension(file(`code-${permissions.join('-')}.posext`), 'return 1;', { permissions });

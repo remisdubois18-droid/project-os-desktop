@@ -12,7 +12,6 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import type { UncapturedReason } from '../../core/contracts/capture';
 import { PosError } from '../../core/contracts/errors';
 import type { Actor } from '../../core/contracts/entities';
-import type { RowScope } from '../../core/sync';
 
 /** Nature d'une opération de service (D3-3, EC-44) : écritures faites au nom d'un compte par un module. */
 export type ServiceOperationKind = 'connector' | 'import' | 'extension' | 'assistant';
@@ -48,13 +47,6 @@ export interface ReplayState {
   readonly at: string | null;
   /** Source du rejeu (`ReplayRequest.source`, K14L-4) : `'point'`, `'received'` ou `null` si elle n'est pas dite. */
   readonly source?: 'point' | 'received' | null;
-  /**
-   * Portée transmise par l'opération tirée (`ReplayRequest.scopes`, champ `scopes` de `pulledOperationV2Schema`,
-   * R-48 lot L1 ; propagation complétée au lot L3.3) : un rejeu reçu « le point fait foi » ne refait ni décision,
-   * ni délégation, ni existence quand elle couvre la cible. Transportée par l'opération, jamais déduite de la
-   * méthode ; absente hors tirage (rejeu local) ou si elle n'est pas dite.
-   */
-  readonly scopes?: readonly RowScope[];
   /** Rang du prochain identifiant imposé. */
   next: number;
   /** Vrai dès qu'un identifiant a manqué (même si l'erreur a été rattrapée) : le rejeu finit en `CONFLICT` (P31-10). */

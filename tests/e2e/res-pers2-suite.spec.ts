@@ -101,7 +101,7 @@ test('refus mémorisé : refuser, recharger (la proposition ne revient pas), lev
   // « Ne rien fusionner » n'écrit toujours rien.
   await dialog.getByRole('button', { name: 'Ne rien fusionner' }).click();
   await expect(dialog).toBeHidden();
-  expect(await api<People>(page, 'people.list')).toEqual({ people: [], distinct: [], accountLinks: [] });
+  expect(await api<People>(page, 'people.list')).toEqual({ people: [], distinct: [] });
 
   // 2. « Ce sont deux personnes différentes » : la proposition disparaît, les deux ressources restent, rien n'est fusionné.
   await proposals.getByRole('button', { name: 'Fusionner « J. Martin » et « Jean Martin »…' }).click();
@@ -146,7 +146,7 @@ test('refus mémorisé : refuser, recharger (la proposition ne revient pas), lev
   await expect(people).toBeHidden();
   await expect(proposals.locator(`[data-people-proposal="${PAIR}"]`)).toBeVisible();
   await expect(page.getByText('Écritures voisines comptées comme des ressources distinctes')).toHaveCount(1);
-  expect(await api<People>(page, 'people.list')).toEqual({ people: [], distinct: [], accountLinks: [] });
+  expect(await api<People>(page, 'people.list')).toEqual({ people: [], distinct: [] });
 
   // 6. Un refus n'empêche pas une fusion volontaire, confirmée : refuser de nouveau, puis fusionner depuis la liste (saisie libre).
   await proposals.getByRole('button', { name: 'Fusionner « J. Martin » et « Jean Martin »…' }).click();

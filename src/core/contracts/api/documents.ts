@@ -1009,13 +1009,11 @@ const portableName = z
   .max(255)
   .refine(isSafeFileRefName, 'Nom de fichier portable attendu (sans dossier, caractère interdit, point final ni nom réservé).');
 
-const withoutContentSchema = z.strictObject({ size: z.number().int().min(0), sha256: z.string().regex(/^[0-9a-f]{64}$/), reason: z.literal('too-large') });
-
 /**
  * Une version portée par une opération « enregistrer ». Aucun chemin, aucun octet : le contenu est désigné par
  * `contentIndex`, rang dans `fileRefs` du premier niveau de l'opération (une référence imbriquée n'est pas vue par la
  * synchronisation, règle `FILE_REF_PARAM`) ; le récepteur dérive lui-même le chemin de `documentId`, `number` et
- * `fileName`. Sans `contentIndex` : fichier non transmis (`withoutContent`, décision D-SD-5 : trop volumineux).
+ * `fileName`.
  */
 const recordedVersionSchema = z
   .strictObject({
@@ -1024,8 +1022,7 @@ const recordedVersionSchema = z
     number: z.number().int().min(1).max(1_000_000),
     source: z.enum(VERSION_SOURCES),
     fileName: portableName,
-    contentIndex: z.number().int().min(0).max(DOCUMENT_RECORD_LIMITS.versions - 1).optional(),
-    withoutContent: withoutContentSchema.optional(),
+    contentIndex: z.number().int().min(0).max(DOCUMENT_RECORD_LIMITS.versions - 1),
     templateVersionId: idSchema.nullable().optional(),
     bindings: z.array(bindingSchema).max(500).nullable().optional(),
     referenceValues: z.record(z.string().max(300), z.unknown()).nullable().optional(),
@@ -1034,13 +1031,12 @@ const recordedVersionSchema = z
     text: z.string().max(DOCUMENT_RECORD_LIMITS.textBytes).nullable().optional(),
     stateAtCreation: z.string().max(120).nullable().optional(),
     note: text(DOCUMENT_RECORD_LIMITS.note).nullable().optional(),
-  })
-  .refine((v) => (v.contentIndex === undefined) !== (v.withoutContent === undefined), 'Une version porte soit son contenu (contentIndex), soit la mention « sans contenu » (withoutContent).');
+  });
 
 const recordedVersions = z.array(recordedVersionSchema).max(DOCUMENT_RECORD_LIMITS.versions);
 const CONTENT_OUT_OF_RANGE = 'Une version désigne un contenu absent de fileRefs.';
 /** Chaque `contentIndex` désigne une référence existante de `fileRefs` (jamais un rang dans le vide). */
-const contentsInRange = (p: { versions: { contentIndex?: number | undefined }[]; fileRefs: unknown[] }) => p.versions.every((v) => v.contentIndex === undefined || v.contentIndex < p.fileRefs.length);
+const contentsInRange = (p: { versions: { contentIndex: number }[]; fileRefs: unknown[] }) => p.versions.every((v) => v.contentIndex < p.fileRefs.length);
 const recordedFileRefs = z.array(fileRefSchema).max(DOCUMENT_RECORD_LIMITS.versions);
 
 /** Version d'un modèle portée par une opération « enregistrer » (même règle que `recordedVersionSchema`). */
@@ -1049,15 +1045,13 @@ const recordedTemplateVersionSchema = z
     versionId: idSchema,
     number: z.number().int().min(1).max(1_000_000),
     fileName: portableName,
-    contentIndex: z.literal(0).optional(),
-    withoutContent: withoutContentSchema.optional(),
+    contentIndex: z.literal(0),
     slots: z.array(z.unknown()).max(2000),
     problems: z.array(z.string().max(2000)).max(500),
     notices: z.array(z.string().max(2000)).max(500).optional(),
     bindings: z.array(bindingSchema).max(500),
     note: text(DOCUMENT_RECORD_LIMITS.note).nullable().optional(),
-  })
-  .refine((v) => (v.contentIndex === undefined) !== (v.withoutContent === undefined), 'Une version de modèle porte soit son contenu (contentIndex), soit la mention « sans contenu » (withoutContent).');
+  });
 
 export const documentsParams = {
   /** Données disponibles pour un type de document (version de méthode : dernière publiée par défaut). */

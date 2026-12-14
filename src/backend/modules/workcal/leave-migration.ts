@@ -1,9 +1,7 @@
 /**
  * Texte de la migration `workcal.0005_leave_requests` — chantier BAO-27 (D-259, « Sans motif, sur un poste »). Appelé depuis `migrations.ts`.
- * Ne jamais modifier une migration livrée : en ajouter une nouvelle.
+ * Ne jamais modifier une migration livrée : en ajouter une nouvelle. La table est retirée par `workcal.0006_drop_leave_requests` (D-313).
  */
-export const LEAVE_REQUESTS_TABLE = 'workcal_leave_requests';
-
 export const LEAVE_REQUESTS_DESCRIPTION =
   'Demandes d’absence et leur validation (BAO-27) : table propre au poste, dates seules, aucun motif, rien de supprimé';
 

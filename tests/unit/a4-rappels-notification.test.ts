@@ -7,8 +7,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { AppSettingsStore } from '../../src/backend/app/settings';
-import { buildRules } from '../../src/core/access';
-import { API_MODULE_PARAMS } from '../../src/core/contracts/api';
 import { REMINDER_COUNT_MAX, shellParams } from '../../src/core/contracts/api/shell';
 import { DesktopReminders, reminderText, type NotificationPort, type ReminderCounts, type ReminderSettings } from '../../src/main/desktop-reminders';
 import { createShellHandlers } from '../../src/main/shell-handlers';
@@ -214,18 +212,6 @@ describe('contrat des rappels : entiers bornés, aucun texte', () => {
     expect(set.safeParse({ frequency: 'daily' }).success).toBe(true);
     for (const bad of [{ frequency: 'hourly' }, { enabled: 'oui' }, { enabled: true, extra: 1 }, { day: '2026-10-28' }]) expect(set.safeParse(bad).success, JSON.stringify(bad)).toBe(false);
     expect(shellParams['shell.getReminderSettings'].safeParse(undefined).success).toBe(true);
-  });
-  it('catalogue des droits : toujours permis, concernent le poste, lecture et écriture', () => {
-    const rules = buildRules(API_MODULE_PARAMS);
-    const get = rules.get('shell.getReminderSettings')!;
-    const set = rules.get('shell.setReminderSettings')!;
-    for (const r of [get, set]) {
-      expect(r).toBeDefined();
-      expect([r.status, r.target.kind]).toEqual(['always', 'workspace']);
-      expect(r.always).toMatch(/poste/);
-    }
-    expect([get.nature, set.nature]).toEqual(['read', 'write']);
-    expect(rules.get('shell.notifyDesktop')!.status).toBe('always');
   });
   it('les gestionnaires du processus principal appellent le service ; sans service : UNSUPPORTED', async () => {
     const s = service();

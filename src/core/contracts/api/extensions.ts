@@ -20,8 +20,24 @@
 import { z } from 'zod';
 import type { Timestamp } from '../entities';
 import type { MethodStatus } from '../method';
-import { accessScopeSchema, type AccessScope } from './access';
-import { type ModuleApi } from './common';
+import { idSchema, type ModuleApi } from './common';
+
+/**
+ * Portée d'un accord d'extension : tout l'espace, un projet, les objets d'un type (éventuellement d'un projet) ou un
+ * objet. Seul modèle de portée du produit depuis le retrait du travail en équipe (D-313).
+ */
+export type ExtensionScope =
+  | { kind: 'workspace' }
+  | { kind: 'project'; projectId: string }
+  | { kind: 'type'; typeKey: string; projectId?: string | undefined }
+  | { kind: 'object'; objectId: string; projectId?: string | undefined };
+
+export const extensionScopeSchema: z.ZodType<ExtensionScope> = z.union([
+  z.strictObject({ kind: z.literal('workspace') }),
+  z.strictObject({ kind: z.literal('project'), projectId: idSchema }),
+  z.strictObject({ kind: z.literal('type'), typeKey: z.string().trim().min(1).max(120), projectId: idSchema.optional() }),
+  z.strictObject({ kind: z.literal('object'), objectId: idSchema }),
+]);
 
 const pathSchema = z.string().min(1).max(4096);
 const extensionIdSchema = z.string().min(1).max(120);
@@ -29,12 +45,12 @@ const reasonSchema = z.string().trim().min(1, 'Indiquez un motif.').max(1000);
 const entityIdSchema = z.string().min(1).max(64);
 const fingerprintSchema = z.string().regex(/^[0-9a-f]{64}$/, 'Empreinte de clé attendue (64 caractères hexadécimaux).');
 /**
- * Accord : permission et portée, dans le modèle de portée UNIQUE du produit (`AccessScope`, chantier K, CH-35) :
+ * Accord : permission et portée, dans le modèle de portée UNIQUE du produit (`ExtensionScope`, chantier K, CH-35) :
  * tout l'espace, un projet, un type d'objet (éventuellement d'un projet) ou un objet. Toujours choisie explicitement.
  */
 const grantInputSchema = z.strictObject({
   permission: z.string().min(1).max(64),
-  scope: accessScopeSchema,
+  scope: extensionScopeSchema,
   /**
    * `network.hosts` : origines accordées, parmi celles que déclare le manifeste (au moins une). Une chaîne vaut
    * `{ origin, local: false }` ; `local: true` (accès au réseau local) seulement pour une origine déclarée « hôte local »
@@ -169,8 +185,8 @@ export interface ExtensionPermissionRequest {
 export interface ExtensionGrant {
   id: string;
   permission: string;
-  /** Portée, dans le modèle de K (`AccessScope`) ; `null` si l'accord enregistré est illisible (il n'ouvre alors rien). */
-  scope: AccessScope | null;
+  /** Portée, dans le modèle de K (`ExtensionScope`) ; `null` si l'accord enregistré est illisible (il n'ouvre alors rien). */
+  scope: ExtensionScope | null;
   /** Libellé lisible de la portée. */
   scopeText: string;
   /** `network.hosts` : origines accordées, chacune avec l'accès local accordé ou non ; `null` pour les autres permissions. */
@@ -184,13 +200,6 @@ export interface ExtensionGrant {
   revokedAt: Timestamp | null;
   revokedBy: string | null;
   revokeReason: string | null;
-  /**
-   * Accord propre au poste (EC-46, mission 4 ; ajout) : nœud du poste inscrit qui l'a donné, `null` pour un accord de
-   * l'espace (mode individuel ou poste non inscrit).
-   */
-  node: string | null;
-  /** Vrai si l'accord s'applique sur ce poste (de l'espace hors inscription, ou de ce nœud) ; sinon il est inerte ici. */
-  onThisStation: boolean;
 }
 
 /** Politique de signature de l'espace (R-29) : décidée par le propriétaire de l'espace en attendant les comptes. */
@@ -200,7 +209,7 @@ export interface ExtensionPolicy {
    * `null` = aucun plafond ; sinon chaque accord doit être contenu dans une entrée de même permission (`scopeContains`
    * de K). Une permission absente de la liste ne peut pas être accordée.
    */
-  ceiling: { permission: string; scope: AccessScope }[] | null;
+  ceiling: { permission: string; scope: ExtensionScope }[] | null;
   requireSignature: boolean;
   /** Éditeurs approuvés (empreintes de clé) ; liste vide = tout éditeur dont la signature est valide. */
   approvedPublishers: { fingerprint: string; name: string }[];
@@ -501,7 +510,7 @@ export const extensionsParams = {
   'extensions.policy': z.strictObject({}).optional(),
   'extensions.setPolicy': z.strictObject({
     /** Plafond des accords ; absent = inchangé ; `null` = aucun plafond. */
-    ceiling: z.array(z.strictObject({ permission: z.string().min(1).max(64), scope: accessScopeSchema })).max(100).nullable().optional(),
+    ceiling: z.array(z.strictObject({ permission: z.string().min(1).max(64), scope: extensionScopeSchema })).max(100).nullable().optional(),
     requireSignature: z.boolean(),
     approvedPublishers: z.array(z.strictObject({ fingerprint: fingerprintSchema, name: z.string().trim().min(1).max(200) })).max(100),
   }),

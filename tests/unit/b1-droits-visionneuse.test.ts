@@ -1,20 +1,10 @@
 /** B1-VISIONNEUSE-DOCUMENTS, étape 1 : droit, portée, capture et paramètres de `documents.viewVersion`. */
 import { describe, expect, it } from 'vitest';
 import { API_MODULE_PARAMS } from '../../src/core/contracts/api';
-import { buildRules } from '../../src/core/access';
 import { documentsModule } from '../../src/backend/modules/documents';
 
-const RULES = buildRules(API_MODULE_PARAMS);
 
 describe('documents.viewVersion', () => {
-  it('lecture, portée « le document », comme l’aperçu PDF', () => {
-    const r = RULES.get('documents.viewVersion');
-    expect(r).toBeDefined();
-    expect(r).toMatchObject({ nature: 'read' });
-    const p = RULES.get('documents.previewPdf')!;
-    expect(r!.target).toEqual(p.target);
-    expect(r!.status).toBe('precise');
-  });
   it('déclarée non captée', () => {
     expect(documentsModule.replication?.uncapturedMethods).toContain('documents.viewVersion');
   });

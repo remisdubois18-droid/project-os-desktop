@@ -4,10 +4,8 @@ import { closeSync, lstatSync, openSync, readSync } from 'node:fs';
 import { isAbsolute, join, relative as pathRelative, sep } from 'node:path';
 import { PosError } from '../../core/contracts/errors';
 import { quoteIdent, type Db } from '../db/sqlite';
-import { CONTENT_MAX_BYTES } from '../../core/sync';
 
-/** `absentOk` : l'absence du fichier est voulue et dite (voir `requiredFiles`) ; l'empreinte d'un fichier présent est toujours vérifiée. */
-export interface RequiredFile { path: string; sha256: string | null; size: number | null; table: string; absentOk?: boolean }
+export interface RequiredFile { path: string; sha256: string | null; size: number | null; table: string }
 
 /** Dossier des documents (P4B) : fichiers de documents rangés hors de l'espace, sous `files/documents/`. */
 export const DOCUMENTS_FILES_PREFIX = 'files/documents/';
@@ -28,21 +26,6 @@ export const documentsFolderOf = (db: Db): string | null => documentsFolders.get
 export type SkippedDocuments = boolean | ReadonlySet<string>;
 const isSkipped = (file: RequiredFile, skip: SkippedDocuments | undefined): boolean =>
   !!skip && DOCUMENT_TABLES.includes(file.table) && file.path.startsWith(DOCUMENTS_FILES_PREFIX) && (skip === true || (skip as ReadonlySet<string>).has(file.path));
-/**
- * Marque l'espace du **point** (`sync_state`, table propre au poste : jamais servie dans un état, retirée des états initiaux).
- * Le point ne tient pas dans son espace les fichiers des versions de documents répliquées (ses contenus sont dans son magasin
- * propre, `contenus-du-point/`) : seule cette marque, posée par l'autorité à l'ouverture de l'espace du point, tolère leur absence.
- */
-export const POINT_SPACE_KEY = 'point_space';
-export function markPointSpace(db: Db): void {
-  db.run('INSERT INTO sync_state (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value', POINT_SPACE_KEY, '1');
-}
-/** Espace d'équipe (`access_settings.team`) et, en plus, espace du point (marque ci-dessus). Un espace individuel n'est jamais ni l'un ni l'autre. */
-function spaceKind(db: Db): { team: boolean; point: boolean } {
-  const team = false; // V1 individuelle (D-313)
-  const point = team && columnsOf(db, 'sync_state').size > 0 && db.get<{ value: string }>('SELECT value FROM sync_state WHERE key = ?', POINT_SPACE_KEY)?.value === '1';
-  return { team, point };
-}
 const invalid = (message: string, details: unknown) => new PosError('WORKSPACE_INVALID',
   `${message} Les données originales ont été conservées. Faites une copie du dossier de l’espace pour sa récupération ; cette copie ne constitue pas une sauvegarde validée.`, details);
 const columnsOf = (db: Db, table: string) => new Set(db.all<{ name: string }>(`PRAGMA table_info(${quoteIdent(table)})`).map((r) => r.name));
@@ -101,13 +84,6 @@ export function requireDataIntegrity(db: Db): void {
  * réunion matérialisées à la demande, partages et copies partielles restent exclus.
  * Audio purgé explicitement et captures inachevées ne sont pas des fichiers conservés.
  * Les copies de travail régénérables ne remplacent jamais une version manquante.
- *
- * Versions de documents répliquées (DOC-1d) : le fichier d'une ligne `document_versions` peut être absent sans corruption dans
- * deux cas seulement, marqués `absentOk` (un fichier **présent** est toujours vérifié par taille et empreinte) : (a) l'espace
- * du point (marque `POINT_SPACE_KEY`), dont les contenus sont dans le magasin du point ; (b) une version de plus de
- * `CONTENT_MAX_BYTES` (D-SD-5 : « sans contenu », le fichier reste sur le poste de son auteur) dans un espace d'équipe. Un
- * espace individuel et toute autre ligne gardent l'exigence entière. DOC-2 : même règle, mêmes deux cas, pour une ligne
- * `document_template_versions` (fichier de modèle de portée espace : contenu d'espace du magasin du point, dossier à part).
  */
 export function requiredFiles(db: Db, skipDocuments?: SkippedDocuments): RequiredFile[] {
   const declarations = [
@@ -118,7 +94,6 @@ export function requiredFiles(db: Db, skipDocuments?: SkippedDocuments): Require
     { table: 'extension_versions', path: 'stored_path', hash: 'sha256', prefix: 'files/' },
   ];
   const out: RequiredFile[] = [];
-  const kind = spaceKind(db);
   for (const d of declarations) {
     const columns = columnsOf(db, d.table);
     if (!columns.has(d.path)) continue;
@@ -132,8 +107,7 @@ export function requiredFiles(db: Db, skipDocuments?: SkippedDocuments): Require
         throw invalid('Le chemin d’un fichier conservé est invalide.', { integrity: 'file_path', table: d.table });
       }
       const bytes = row.size === null ? null : Number(row.size);
-      const absentOk = (d.table === 'document_versions' || d.table === 'document_template_versions') && (kind.point || (kind.team && bytes !== null && bytes > CONTENT_MAX_BYTES));
-      const file: RequiredFile = { path: rel, sha256: row.sha256, size: bytes, table: d.table, ...(absentOk ? { absentOk } : {}) };
+      const file: RequiredFile = { path: rel, sha256: row.sha256, size: bytes, table: d.table };
       if (!isSkipped(file, skipDocuments)) out.push(file);
     }
   }
@@ -143,7 +117,6 @@ export function requiredFiles(db: Db, skipDocuments?: SkippedDocuments): Require
 export function requireFileInventory(required: readonly RequiredFile[], actual: ReadonlyMap<string, { size: number; sha256: string }>): void {
   for (const file of required) {
     const found = actual.get(file.path);
-    if (!found && file.absentOk) continue;
     if (!found) throw invalid('Un fichier conservé référencé par la base est absent.', { integrity: 'missing_file', table: file.table, path: file.path });
     if ((file.size !== null && file.size !== found.size) || (file.sha256 !== null && file.sha256 !== found.sha256)) {
       throw invalid('Un fichier conservé ne correspond plus à son empreinte ou à sa taille enregistrée.', { integrity: 'altered_file', table: file.table, path: file.path });

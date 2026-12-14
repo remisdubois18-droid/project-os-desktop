@@ -15,13 +15,13 @@ import { FIXED_CLOCK, registerExtensionHost } from '../../../../src/backend/modu
 import { pinnedFetch, registerExtensionFetch } from '../../../../src/backend/modules/extensions/network';
 import { runScheduledTick } from '../../../../src/backend/modules/extensions/scheduler';
 import { runExternal } from '../../../../src/backend/util/external-process';
-import type { AccessScope } from '../../../../src/core/contracts/api/access';
+import type { ExtensionScope } from '../../../../src/core/contracts/api/extensions';
 import { createExtensionHost } from '../../../../src/main/extension-host';
 import { buildCodeExtension, publisherKey, type ExtensionSpec } from '../builder';
 import { QualificationHost } from './qualification-host';
 import { missingCase, tokenSchema, type CaseId, type CaseResult, type NativeToken } from './report';
 
-type Grant = { permission: string; scope: AccessScope; hosts?: (string | { origin: string; local?: boolean })[]; schedule?: { everyMinutes: number } };
+type Grant = { permission: string; scope: ExtensionScope; hosts?: (string | { origin: string; local?: boolean })[]; schedule?: { everyMinutes: number } };
 const WS = { kind: 'workspace' } as const;
 /** Issue d'une exécution en code fermé, pour les preuves jointes à un échec (aucun texte libre). */
 const outcomeCode = (o?: string): number => ({ completed: 1, failed: 2, stopped: 3, limit: 4, refused: 5, isolation_unavailable: 6 } as Record<string, number>)[o ?? ''] ?? 9;

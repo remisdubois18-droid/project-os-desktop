@@ -17,7 +17,6 @@ import { CONVERTER_ENV, locateConverter, resetConverterCache } from '../../src/b
 import { exportMinutes } from '../../src/backend/modules/meetings/minutes-export';
 import type { ModuleContext } from '../../src/backend/modules/types';
 import type { WorkspaceSession } from '../../src/backend/workspace/session';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import type { Binding } from '../../src/core/contracts/api/documents';
 import { p, readPart, writeDocx } from '../fixtures/documents/docx-builder';
 import { NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';

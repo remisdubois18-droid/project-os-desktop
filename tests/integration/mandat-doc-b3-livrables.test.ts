@@ -17,7 +17,6 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import type { NativeBlock, NativeDocument, NativeEditBlock } from '../../src/core/contracts/api/documents';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { agile_1_0_0 } from '../../src/core/methods/library/agile-1.0.0';

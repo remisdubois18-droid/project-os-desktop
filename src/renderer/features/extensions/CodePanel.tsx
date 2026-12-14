@@ -3,8 +3,7 @@
  * explicite, arrêt, accords de permissions (accorder, retirer), activité (exécutions et appels au courtier tracés).
  */
 import { useState } from 'react';
-import type { AccessScope } from '../../../core/contracts/api/access';
-import type { ExtensionDetail, ExtensionRunRecord } from '../../../core/contracts/api/extensions';
+import type { ExtensionDetail, ExtensionRunRecord, ExtensionScope } from '../../../core/contracts/api/extensions';
 import type { ProjectSummary } from '../../../core/contracts/entities';
 import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -20,7 +19,7 @@ const refreshOn = (n: { entityKind: string }[]) => n.some((x) => x.entityKind ==
 
 /** Portée en cours de saisie : rien n'est choisi par défaut (aucune portée « tout » implicite). */
 export interface ScopeDraft {
-  kind: '' | AccessScope['kind'];
+  kind: '' | ExtensionScope['kind'];
   projectId: string;
   typeKey: string;
   objectId: string;
@@ -28,8 +27,8 @@ export interface ScopeDraft {
 
 export const EMPTY_SCOPE: ScopeDraft = { kind: '', projectId: '', typeKey: '', objectId: '' };
 
-/** Portée du modèle de K (`AccessScope`) d'après la saisie, ou `null` tant qu'elle est incomplète. */
-export function toScope(d: ScopeDraft): AccessScope | null {
+/** Portée d’accord (`ExtensionScope`) d'après la saisie, ou `null` tant qu'elle est incomplète. */
+export function toScope(d: ScopeDraft): ExtensionScope | null {
   switch (d.kind) {
     case 'workspace':
       return { kind: 'workspace' };
@@ -112,7 +111,7 @@ export const EMPTY_GRANT: GrantDraft = { scope: EMPTY_SCOPE, hosts: [], localHos
 export function toGrant(
   permission: string,
   d: GrantDraft,
-): { permission: string; scope: AccessScope; hosts?: { origin: string; local: boolean }[]; schedule?: { everyMinutes: number } } | null {
+): { permission: string; scope: ExtensionScope; hosts?: { origin: string; local: boolean }[]; schedule?: { everyMinutes: number } } | null {
   if (permission === 'schedule') {
     const every = Number(d.everyMinutes);
     return d.everyMinutes.trim() && Number.isInteger(every) && every >= SCHEDULE_MIN_MINUTES && every <= SCHEDULE_MAX_MINUTES
@@ -272,7 +271,7 @@ export function CodePanel({ ext }: { ext: ExtensionDetail }) {
   const manifest = ext.versions.find((v) => v.version === ext.version)?.manifest;
   const activeGrants = ext.grants.filter((g) => g.revokedAt === null);
   // Accord d'un autre poste (ou de l'espace sur un poste inscrit) : inerte ici, la permission reste à accorder (EC-46).
-  const ungranted = (manifest?.permissions ?? []).filter((p) => !activeGrants.some((g) => g.permission === p && g.onThisStation));
+  const ungranted = (manifest?.permissions ?? []).filter((p) => !activeGrants.some((g) => g.permission === p));
   // REV-IA-5 (a) : plateforme où le code est refusé — refus affiché, ni exécution ni accord proposés. Fermé par défaut
   // (reprise SEC-2d, m-4) : tant que le statut de l'isolation n'a pas répondu, rien de cela n'est proposé non plus.
   const platformRefusal = gate.refusal;
@@ -351,19 +350,6 @@ export function CodePanel({ ext }: { ext: ExtensionDetail }) {
                   </td>
                   <td className="small">
                     {formatDateTime(g.grantedAt)} par {g.grantedBy}
-                    {g.revokedAt === null && (
-                      <div>
-                        {g.onThisStation ? (
-                          g.node ? (
-                            'Propre à ce poste'
-                          ) : (
-                            'Accord de l’espace'
-                          )
-                        ) : (
-                          <Badge tone="warning">{g.node ? 'Donnée sur un autre poste : sans effet ici' : 'Accord de l’espace : sans effet sur ce poste inscrit, à redonner'}</Badge>
-                        )}
-                      </div>
-                    )}
                     {g.revokedAt && (
                       <div>
                         Retirée le {formatDateTime(g.revokedAt)} par {g.revokedBy}

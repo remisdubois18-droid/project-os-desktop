@@ -9,8 +9,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { AppSettingsStore } from '../../src/backend/app/settings';
-import { buildRules } from '../../src/core/access';
-import { API_MODULE_PARAMS } from '../../src/core/contracts/api';
 import { REMINDER_COUNT_MAX, shellParams } from '../../src/core/contracts/api/shell';
 import { DesktopReminders, reminderText, type NotificationPort, type ReminderCounts } from '../../src/main/desktop-reminders';
 import { createShellHandlers } from '../../src/main/shell-handlers';
@@ -100,12 +98,6 @@ describe('contrat shell.notifyDesktop : entiers bornés, aucun texte', () => {
     ]) {
       expect(schema.safeParse(bad).success, JSON.stringify(bad)).toBe(false);
     }
-  });
-  it('catalogue des droits : toujours permis, concerne le poste', () => {
-    const r = buildRules(API_MODULE_PARAMS).get('shell.notifyDesktop')!;
-    expect(r).toBeDefined();
-    expect([r.status, r.target.kind]).toEqual(['always', 'workspace']);
-    expect(r.always).toMatch(/poste/);
   });
   it('le gestionnaire du processus principal appelle le service ; sans service : UNSUPPORTED', async () => {
     const f = fakePort();

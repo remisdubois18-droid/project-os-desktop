@@ -16,7 +16,6 @@
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import type { NativeBlock, NativeEditBlock } from '../../src/core/contracts/api/documents';
 import { services_2_2_0 } from '../../src/core/methods/library/services-2.2.0';
 import { methodeDeuxDocuments, methodeLivrables } from '../fixtures/mandat-doc-b2/methode-livrables';

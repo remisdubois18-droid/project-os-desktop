@@ -19,7 +19,6 @@ import {
   micLevelPercent,
   rmsOf,
 } from '../../src/core/recordings/mic-level';
-import { CAPABILITY_PRECISIONS } from '../../src/core/access/catalog';
 
 const ID = '0f8fad5b-d9cb-469f-a165-70867728950e';
 
@@ -93,12 +92,4 @@ describe('r3-micro — contrat recordings.testMicrophone (D-304)', () => {
     expect(schema!.safeParse({ action: 'start' }).success).toBe(false);
   });
 
-  it('droit : une écriture des enregistrements, portée par la réunion (comme startCapture)', () => {
-    const entry = CAPABILITY_PRECISIONS['recordings.testMicrophone'];
-    expect(entry).toBeDefined();
-    const capture = CAPABILITY_PRECISIONS['recordings.startCapture']!;
-    expect(entry!.nature).toBe('write');
-    expect(entry!.group).toBe('recordings');
-    expect(entry!.target).toEqual(capture.target);
-  });
 });
