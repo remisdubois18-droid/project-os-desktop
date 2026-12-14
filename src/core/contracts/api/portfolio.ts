@@ -132,6 +132,10 @@ export interface PortfolioProjectRow {
   /** Dépendances de ce projet (objets de ce projet qui dépendent d'autres objets) en conflit. */
   dependencyConflicts: number;
   lastActivity: PortfolioActivity | null;
+  /** Programme du projet (audit FUN-03) ; null : aucun. */
+  program: { id: Id; name: string } | null;
+  /** Direction (service) du projet (audit FUN-03) ; null : aucune. */
+  direction: string | null;
   /** Onglet du projet source pour chaque indicateur. */
   tabs: Record<'phase' | 'nextMilestone' | 'progress' | 'overdue' | 'blocked' | 'pendingDecisions' | 'risks' | 'budget' | 'dependencies' | 'lastActivity', PortfolioTab>;
 }
@@ -671,7 +675,7 @@ const scenarioChange = z.discriminatedUnion('kind', [
       .max(SLIP_SCENARIO_MAX_MOVES, `Au plus ${SLIP_SCENARIO_MAX_MOVES} éléments déplacés.`),
   }),
 ]);
-const workloadScenario = z.strictObject({
+export const workloadScenarioSchema = z.strictObject({
   resource: z.string().trim().min(1, 'Personne obligatoire.').max(200),
   unit: z.string().trim().min(1, 'Unité obligatoire.').max(20),
   options: z.array(z.strictObject({ changes: z.array(scenarioChange).max(20, 'Au plus 20 changements par scénario.') })).min(1).max(2, 'Deux scénarios au plus.'),
@@ -709,7 +713,7 @@ export const portfolioParams = {
    * Charge partagée par ressource et par période, sur l'ensemble des projets. Mandat D-288, tranche l4-2 (ajout) : avec `scenario`, la réponse porte
    * aussi la simulation (`SharedWorkload.scenario`) — calculée en mémoire, sur les seuls éléments lus ; rien n'est écrit.
    */
-  'portfolio.workload': z.strictObject({ period: periodKind.default('week'), includeClosed: z.boolean().optional(), scenario: workloadScenario.optional() }),
+  'portfolio.workload': z.strictObject({ period: periodKind.default('week'), includeClosed: z.boolean().optional(), scenario: workloadScenarioSchema.optional() }),
   'portfolio.capacities': noParams,
   /** Saisit (ou retire avec `null`) la capacité partagée d'une ressource, dans une unité et par période. */
   'portfolio.setCapacity': z.strictObject({

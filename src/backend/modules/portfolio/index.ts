@@ -3,15 +3,30 @@
  * Migrations : identifiants `portfolio.NNNN_nom`. Méthodes d'API : `portfolio.*` (contrat : src/core/contracts/api/portfolio.ts).
  * Indicateurs, dépendances et charge partagée sont recalculés à la lecture ; seule la capacité partagée est stockée.
  */
-import type { PortfolioApi } from '../../../core/contracts/api';
+import type { PortfolioApi, PortfolioDemandApi } from '../../../core/contracts/api';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
+import {
+  archiveProgram,
+  classifyProject,
+  convertRequest,
+  createRequest,
+  decideRequest,
+  listArbitrations,
+  listPrograms,
+  listRequests,
+  recordArbitration,
+  reopenRequest,
+  saveProgram,
+  setRequestScore,
+  updateRequest,
+} from './demand';
 import { exportDependenciesVsdx } from './export-vsdx';
 import { portfolioMigrations } from './migrations';
 import { archiveCriterion, portfolioPriorities, saveCriterion, setScore } from './priorities';
 import { portfolioRoadmap } from './roadmap';
 import { PortfolioService } from './service';
 
-function createPortfolioHandlers(ctx: ModuleContext): Handlers<keyof PortfolioApi & string> {
+function createPortfolioHandlers(ctx: ModuleContext): Handlers<(keyof PortfolioApi | keyof PortfolioDemandApi) & string> {
   // Port des invitations (module des réunions), le même que celui du contrôle d'accès (`ctx.app.modules`) : la règle
   // « projet vu » du portefeuille ne tient jamais une lecture d'invité pour une lecture ordinaire (SEC-2a, AC-1).
   const guests = () => ctx.app.modules.find((m) => m.meetingGuests)?.meetingGuests ?? null;
@@ -31,6 +46,20 @@ function createPortfolioHandlers(ctx: ModuleContext): Handlers<keyof PortfolioAp
     'portfolio.saveCriterion': (p) => saveCriterion(ctx.requireSession(), p),
     'portfolio.archiveCriterion': (p) => archiveCriterion(ctx.requireSession(), p.id, p.archived),
     'portfolio.setScore': (p) => setScore(ctx.requireSession(), p.projectId, p.criterionId, p.score),
+    // Audit du 2026-12-11 (FUN-02, FUN-03, FUN-08) : demandes, programmes, arbitrages (`demand.ts`).
+    'portfolio.requests': () => listRequests(ctx.requireSession()),
+    'portfolio.createRequest': (p) => createRequest(ctx.requireSession(), p),
+    'portfolio.updateRequest': (p) => updateRequest(ctx.requireSession(), p),
+    'portfolio.setRequestScore': (p) => setRequestScore(ctx.requireSession(), p.id, p.criterionId, p.score),
+    'portfolio.decideRequest': (p) => decideRequest(ctx.requireSession(), p),
+    'portfolio.reopenRequest': (p) => reopenRequest(ctx.requireSession(), p.id, p.rev),
+    'portfolio.convertRequest': (p) => convertRequest(ctx.requireSession(), p),
+    'portfolio.programs': () => listPrograms(ctx.requireSession()),
+    'portfolio.saveProgram': (p) => saveProgram(ctx.requireSession(), p),
+    'portfolio.archiveProgram': (p) => archiveProgram(ctx.requireSession(), p.id, p.archived),
+    'portfolio.classifyProject': (p) => classifyProject(ctx.requireSession(), p),
+    'portfolio.arbitrations': (p) => listArbitrations(ctx.requireSession(), p?.projectId),
+    'portfolio.recordArbitration': (p) => recordArbitration(ctx.requireSession(), svc(), p),
   };
 }
 
@@ -55,5 +84,18 @@ export const portfolioModule: BackendModule = {
    */
   replication: { replicatedTables: ['portfolio_capacities', 'portfolio_criteria', 'portfolio_scores'] },
   /** Portée de la table (R-48 ; proposée par K au lot L0) : tous les postes de l'équipe (noms de ressources partagés). */
-  tableScopes: { portfolio_capacities: { kind: 'workspace' }, portfolio_criteria: { kind: 'workspace' }, portfolio_scores: { kind: 'project', project: { column: 'project_id' } } },
+  tableScopes: {
+    portfolio_capacities: { kind: 'workspace' },
+    portfolio_criteria: { kind: 'workspace' },
+    portfolio_scores: { kind: 'project', project: { column: 'project_id' } },
+    // Audit du 2026-12-11 (FUN-02, FUN-03, FUN-08) : demandes, programmes, classement des projets et arbitrages sont le pilotage de
+    // l'espace ; ils restent dans l'espace et ne voyagent pas avec le fichier d'un projet.
+    portfolio_programs: { kind: 'workspace' },
+    portfolio_project_class: { kind: 'workspace' },
+    portfolio_requests: { kind: 'workspace' },
+    portfolio_request_scores: { kind: 'workspace' },
+    portfolio_request_decisions: { kind: 'workspace' },
+    portfolio_arbitrations: { kind: 'workspace' },
+    portfolio_arbitration_projects: { kind: 'workspace' },
+  },
 };

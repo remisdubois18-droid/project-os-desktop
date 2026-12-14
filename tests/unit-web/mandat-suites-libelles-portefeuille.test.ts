@@ -13,7 +13,7 @@ import { NavigationContext } from '../../src/renderer/shell/navigation';
 
 const row = (name: string): PortfolioProjectRow =>
   ({
-    projectId: `p-${name}`, code: null, name, status: 'active', methodKey: 'builtin.simple', methodName: 'Méthode simple', methodVersion: '1.3.0',
+    projectId: `p-${name}`, code: null, name, status: 'active', methodKey: 'builtin.simple', methodName: 'Méthode simple', methodVersion: '1.3.0', program: null, direction: null,
     phase: { applicable: false, reason: 'Sans étape' }, nextMilestone: { applicable: false, reason: 'Sans jalon' },
     progress: { applicable: true, value: { done: 2, counted: 4, ratio: 0.5, byType: [] } },
     overdue: { applicable: true, value: [] }, blocked: { applicable: true, value: [] }, pendingDecisions: { applicable: true, value: [] },
