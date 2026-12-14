@@ -14,6 +14,7 @@
  * pourcentage pondéré par la durée en jours de travail de chaque sous-tâche (une sous-tâche annulée ou sans dates ne compte pas).
  */
 import { isIsoDate } from './dates';
+import { MAX_DATE, MIN_DATE } from './workdays';
 
 export interface ActualProgress {
   percentComplete: number;
@@ -23,6 +24,7 @@ export interface ActualProgress {
 
 export const PERCENT_RANGE_MESSAGE = 'Le pourcentage achevé est un nombre entier de 0 à 100.';
 export const DATE_MESSAGE = 'Cette date n’existe pas au calendrier.';
+export const RANGE_MESSAGE = 'Une date réelle va du 1er janvier 2000 au 31 décembre 2999.';
 export const END_WITHOUT_START_MESSAGE = 'Une fin réelle demande un début réel : indiquez d’abord le jour où la tâche a commencé.';
 export const END_BEFORE_START_MESSAGE = 'La fin réelle ne peut pas précéder le début réel.';
 export const END_NOT_FULL_MESSAGE = 'Une tâche qui a une fin réelle est achevée à 100 %.';
@@ -32,11 +34,17 @@ export const FUTURE_MESSAGE = 'Une date réelle ne peut pas être après aujourd
 
 export type ProgressCheck = { ok: true } | { ok: false; field: 'percentComplete' | 'actualStart' | 'actualEnd'; message: string };
 
+/** Date réelle dans les bornes du calcul des jours de travail (2000 à 2999). */
+export const inRange = (iso: string): boolean => iso >= MIN_DATE && iso <= MAX_DATE;
+
 /** Contrôle des trois valeurs voulues, au jour du poste `today` (AAAA-MM-JJ). Le premier refus est rendu, avec le champ qu'il vise. */
 export function checkProgress(p: ActualProgress, today: string): ProgressCheck {
   if (!Number.isInteger(p.percentComplete) || p.percentComplete < 0 || p.percentComplete > 100) return { ok: false, field: 'percentComplete', message: PERCENT_RANGE_MESSAGE };
   if (p.actualStart !== null && !isIsoDate(p.actualStart)) return { ok: false, field: 'actualStart', message: DATE_MESSAGE };
   if (p.actualEnd !== null && !isIsoDate(p.actualEnd)) return { ok: false, field: 'actualEnd', message: DATE_MESSAGE };
+  // Bornes du calcul des jours de travail (relecture D-333) : hors de 2000 à 2999, le recalcul ne saurait pas placer la tâche.
+  if (p.actualStart !== null && !inRange(p.actualStart)) return { ok: false, field: 'actualStart', message: RANGE_MESSAGE };
+  if (p.actualEnd !== null && !inRange(p.actualEnd)) return { ok: false, field: 'actualEnd', message: RANGE_MESSAGE };
   if (p.actualEnd !== null && p.actualStart === null) return { ok: false, field: 'actualStart', message: END_WITHOUT_START_MESSAGE };
   if (p.actualEnd !== null && p.actualStart !== null && p.actualEnd < p.actualStart) return { ok: false, field: 'actualEnd', message: END_BEFORE_START_MESSAGE };
   if (p.actualEnd !== null && p.percentComplete !== 100) return { ok: false, field: 'percentComplete', message: END_NOT_FULL_MESSAGE };
@@ -58,11 +66,12 @@ export const isEmptyProgress = (p: ActualProgress): boolean => p.percentComplete
 /**
  * Valeurs que Microsoft Project met d'office quand on saisit un pourcentage (la vue les **propose**, la personne les garde ou les change) : au-dessus de
  * 0 % sans début réel, le début prévu ; à 100 % sans fin réelle, la fin prévue (jamais après `today` : alors aujourd'hui) ; une fin réelle saisie sans
- * pourcentage met 100 %. Une valeur déjà saisie n'est jamais remplacée.
+ * pourcentage (0 %) met 100 %. Une valeur déjà saisie n'est jamais remplacée.
  */
 export function suggestProgress(p: ActualProgress, planned: { start: string; end: string } | null, today: string): ActualProgress {
   const out = { ...p };
-  if (out.actualEnd !== null && out.percentComplete < 100) out.percentComplete = 100;
+  // Seulement sans pourcentage (0) : un pourcentage tapé n'est jamais remplacé, la règle le refuse au bon champ (relecture D-333).
+  if (out.actualEnd !== null && out.percentComplete === 0) out.percentComplete = 100;
   if (out.percentComplete > 0 && out.actualStart === null && planned) out.actualStart = planned.start <= today ? planned.start : today;
   if (out.percentComplete === 100 && out.actualEnd === null && planned) {
     const end = planned.end <= today ? planned.end : today;

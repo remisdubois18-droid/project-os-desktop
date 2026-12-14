@@ -74,8 +74,8 @@ export function proposeReschedule(ctx: ShiftContext & { parentIds: ReadonlySet<s
       locked: !writable,
       notBefore: mode === 'push' ? (t.milestone ? end : start) : null,
       // Avancement réel (D-333) : le réel fait foi (dates alignées, successeurs repoussés d'après lui).
-      actualStart: item?.actualStart ?? null,
-      actualEnd: item?.actualEnd ?? null,
+      actualStart: ctx.parentIds.has(t.id) ? null : (item?.actualStart ?? null),
+      actualEnd: ctx.parentIds.has(t.id) ? null : (item?.actualEnd ?? null),
     };
   });
   // « Dès que possible » : la première date du planning tient lieu de début du projet (aucune tâche ne passe avant).

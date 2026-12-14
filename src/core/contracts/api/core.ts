@@ -59,7 +59,8 @@ const methodLocalKey = z.string().min(1).max(200);
 const actualDate = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, 'Date attendue au format AAAA-MM-JJ.')
-  .refine((v) => isIsoDate(v), 'Cette date n’existe pas au calendrier.');
+  .refine((v) => isIsoDate(v), 'Cette date n’existe pas au calendrier.')
+  .refine((v) => v >= '2000-01-01' && v <= '2999-12-31', 'Une date réelle va du 1er janvier 2000 au 31 décembre 2999.');
 
 /** Longueur maximale du motif de dépréciation d'une version de méthode (`methods.deprecate`) et du motif d'archivage d'un brouillon. */
 export const METHOD_DEPRECATION_REASON_MAX = 1000;

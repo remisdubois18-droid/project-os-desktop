@@ -102,6 +102,20 @@ describe('items.setProgress', () => {
     await setProgress(c.id, 50, '2020-01-06', null);
   });
 
+  it('avancement saisi avant de devenir parent : il peut être vidé (seul geste permis sur un parent)', async () => {
+    const p = await action('Lot');
+    await setProgress(p.id, 40, '2020-01-06', null);
+    await action('Tâche', p.id);
+    await refused(setProgress(p.id, 60, '2020-01-06', null), p.id, /se calcule depuis ses sous-éléments/);
+    const cleared = await setProgress(p.id, 0, null, null);
+    expect('percentComplete' in cleared || 'actualStart' in cleared).toBe(false);
+  });
+
+  it('date réelle hors de 2000 à 2999 : refusée', async () => {
+    const a = await action('A');
+    await refused(setProgress(a.id, 10, '1999-12-27', null), a.id, /2000/);
+  });
+
   it('élément supprimé : refusé (IMMUTABLE), restauré : accepté', async () => {
     const a = await action('A');
     const del = await app.call('items.delete', { id: a.id, rev: a.rev });
