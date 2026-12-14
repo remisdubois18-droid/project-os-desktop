@@ -14,6 +14,7 @@
  * Réaffectation (L4.9-c) : la personne se choisit parmi celles de l'unité (liste proposée) ; un autre nom reste permis, mais l'écran prévient.
  */
 import { plural } from '../../components/text';
+import { ArbitrationForm } from './arbitrations/ArbitrationsPanel';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { WorkloadPeriodKind } from '../../../core/contracts/api/finance';
 import type { WorkloadScenarioChange, WorkloadScenarioRequest, WorkloadScenarioResult, WorkloadScenarioWrite } from '../../../core/contracts/api/portfolio';
@@ -93,6 +94,7 @@ export function WorkloadScenarioDialog({
   const [writing, setWriting] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [last, setLast] = useState<AppliedState | null>(null);
+  const [arbitrating, setArbitrating] = useState(false);
 
   const key = JSON.stringify(options);
   // La demande des changements composés à l'écran ; la simulation montrée (`asked`) ne s'applique que si elle en est issue.
@@ -238,6 +240,29 @@ export function WorkloadScenarioDialog({
                 </div>
               ))}
             </section>
+            {/* Audit du 2026-12-11 (FUN-08) : garder la simulation comme donnée d'entrée d'un arbitrage enregistré (rien n'est appliqué). */}
+            {asked && shownIsCurrent(asked, composed) && options.some((list) => list.length > 0) && (
+              <p data-scenario="arbitrage">
+                <Button disabled={busy || writing} onClick={() => setArbitrating(true)}>
+                  Enregistrer comme arbitrage
+                </Button>{' '}
+                <span className="muted small">La décision est gardée avec cette simulation ; aucun élément n’est modifié.</span>
+              </p>
+            )}
+            {arbitrating && asked && (
+              <ArbitrationForm
+                draft={{
+                  title: `Arbitrage de charge — ${resource}`,
+                  projectIds: [...new Set(options.flat().map((c) => result.candidates.find((x) => x.itemId === c.itemId)?.projectId).filter((id): id is string => !!id))],
+                  workload: { period, scenario: asked, label: `${resource}, ${plural(options.filter((l) => l.length > 0).length, 'scénario', 'scénarios')}` },
+                }}
+                onClose={() => setArbitrating(false)}
+                onSaved={(a) => {
+                  setArbitrating(false);
+                  setMessage(`Arbitrage ${a.ref} enregistré avec la simulation (onglet « Arbitrages »).`);
+                }}
+              />
+            )}
             {busy && <Spinner label="Simulation…" />}
             <Comparison result={result} columns={columns} period={period} />
             <ul className="muted small" data-scenario="regles">

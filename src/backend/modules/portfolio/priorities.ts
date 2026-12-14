@@ -27,7 +27,7 @@ export const PRIORITY_BOUNDS = { score: { min: 1, max: 5 }, weight: { min: 1, ma
 /** Nombre maximal de critères actifs [H]. */
 export const MAX_ACTIVE_CRITERIA = 20;
 /** Paramètres du score (titulaire : `weighted-score.ts`) : note manquante → score incomplet, égalités partagées. */
-const SCORE_OPTIONS: WeightedScoreOptions = { scoreBounds: PRIORITY_BOUNDS.score, weightBounds: PRIORITY_BOUNDS.weight, missing: 'incomplete', ties: { mode: 'competition', epsilon: 1e-9 } };
+export const SCORE_OPTIONS: WeightedScoreOptions = { scoreBounds: PRIORITY_BOUNDS.score, weightBounds: PRIORITY_BOUNDS.weight, missing: 'incomplete', ties: { mode: 'competition', epsilon: 1e-9 } };
 /** Résumé de l'événement de `setScore` : ni note ni critère (Q2). */
 export const SCORE_EVENT_SUMMARY = 'Note de priorité modifiée';
 
@@ -73,7 +73,7 @@ const toCriterion = (r: CriterionRow): PortfolioCriterion => ({
 
 const DIRECTION_WORD: Record<PortfolioCriterionDirection, string> = { higher_better: 'plus haut = mieux', higher_worse: 'plus haut = moins bien' };
 
-function readCriteria(s: WorkspaceSession): PortfolioCriterion[] {
+export function readCriteria(s: WorkspaceSession): PortfolioCriterion[] {
   return s.db.all<CriterionRow>('SELECT * FROM portfolio_criteria ORDER BY (archived_at IS NOT NULL), position, created_at, id').map(toCriterion);
 }
 

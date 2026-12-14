@@ -224,6 +224,8 @@ export const PERSON_NAME_TABLE_COLUMNS: Readonly<Record<string, ReadonlySet<stri
   doc_review_reviewers: new Set(['reviewer_name']),
   // Mandat D-288, r1-sources (CH-345) : nom saisi de la personne qui a autorisé la collecte d'une transcription importée.
   recordings: new Set(['authorized_by']),
+  // Audit du 2026-12-11 (FUN-02) : demandeur et sponsor pressenti d'une demande, saisis (souvent une personne sans compte).
+  portfolio_requests: new Set(['requester', 'sponsor']),
 };
 
 /**
