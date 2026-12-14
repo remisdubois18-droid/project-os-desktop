@@ -6,6 +6,7 @@ import type { LabelApi } from '../../../core/contracts/api';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
 import { labelsMigrations } from './migrations';
 import { LabelService } from './service';
+import { deleteRowsWhere, owned } from '../../util/purge-rows';
 
 function createLabelHandlers(ctx: ModuleContext): Handlers<keyof LabelApi & string> {
   const l = () => ctx.requireSession().service('labels', (s) => new LabelService(s));
@@ -22,6 +23,8 @@ function createLabelHandlers(ctx: ModuleContext): Handlers<keyof LabelApi & stri
 
 export const labelsModule: BackendModule = {
   id: 'labels',
+  /** Suppression définitive (D-326) : étiquettes posées sur un élément effacé (les étiquettes du projet restent). */
+  purgeItemData: (session, { itemIds }) => owned(deleteRowsWhere(session.db, 'label_assignments', 'item_id', itemIds)),
   migrations: labelsMigrations,
   createHandlers: createLabelHandlers,
   /**

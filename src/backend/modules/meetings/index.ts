@@ -19,6 +19,7 @@ import { viewKindOf } from '../../../core/documents/view-formats';
 import { lstatSync } from 'node:fs';
 import { extname, resolve, sep } from 'node:path';
 import { PosError } from '../../../core/contracts/errors';
+import { clearColumnWhere, deleteRowsWhere, owned } from '../../util/purge-rows';
 
 type SlideDeckResult = MeetingsApi['meetings.slideDeck']['result'];
 
@@ -128,6 +129,22 @@ const viaMeeting = (column: string): ProjectPath => ({ column, via: [{ table: 'i
 
 export const meetingsModule: BackendModule = {
   id: 'meetings',
+  /**
+   * Suppression définitive (D-326) : tout ce qui appartient à une réunion effacée (fiche, ordre du jour, participants, pièces et leurs
+   * fichiers, propositions, comptes rendus brouillons et publiés, marques, notes) ; un point d'ordre du jour d'une autre réunion qui
+   * citait un élément effacé le perd ; liaisons de propositions orphelines retirées.
+   */
+  purgeItemData: (session, { itemIds }) => {
+    const db = session.db;
+    const parts = [
+      deleteRowsWhere(db, 'meeting_attachments', 'meeting_id', itemIds, { fileColumns: ['relative_path'], sha256Columns: ['sha256'] }),
+      deleteRowsWhere(db, 'meeting_session_log', 'meeting_id', itemIds, { sha256Columns: ['sha256'] }),
+      ...['meeting_agenda', 'meeting_participants', 'meeting_proposals', 'meeting_minutes_drafts', 'meeting_minutes', 'meeting_minutes_choice', 'meeting_spoken_marks', 'meeting_session_mark_refusals', 'meeting_private_notes', 'meeting_details'].map((t) => deleteRowsWhere(db, t, 'meeting_id', itemIds)),
+    ];
+    clearColumnWhere(db, 'meeting_agenda', 'item_id', itemIds);
+    db.run('DELETE FROM meeting_proposals WHERE proposal_id NOT IN (SELECT id FROM proposals)');
+    return owned(...parts);
+  },
   validateMethodBlock: (block) => validateMeetingsConfig(block).issues,
   migrations: meetingsMigrations,
   createHandlers: createMeetingsHandlers,

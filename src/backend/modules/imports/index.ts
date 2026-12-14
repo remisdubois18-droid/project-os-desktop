@@ -14,6 +14,7 @@ import { odbStatus } from './odb';
 import { PosError } from '../../../core/contracts/errors';
 import { SavedMappingService } from './mappings';
 import { createHash, randomBytes } from 'node:crypto';
+import { deleteRowsWhere, owned } from '../../util/purge-rows';
 
 const service = (s: WorkspaceSession, active: () => WorkspaceSession, guests: GuestPort) => s.service('imports', (x) => new ImportService(x, () => {
   if (active() !== s) throw new PosError('CONFLICT', 'L’espace actif a changé pendant la lecture ; relancez l’aperçu.');
@@ -30,6 +31,8 @@ function probeId(id: string): string {
 
 export const importsModule: BackendModule = {
   id: 'imports',
+  /** Suppression définitive (D-326) : lignes d'un rapport d'import qui ont créé ou modifié un élément effacé. */
+  purgeItemData: (session, { itemIds }) => owned(deleteRowsWhere(session.db, 'import_rows', 'item_id', itemIds)),
   migrations: importsMigrations,
   createHandlers: (ctx): Handlers<keyof ImportsApi & string> => {
     // Port des invitations du poste (module des réunions), comme le portefeuille : règle « projet listé » (SEC-2f).

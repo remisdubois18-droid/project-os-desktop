@@ -457,8 +457,8 @@ function SurveyDetail({ id, projectId, canWrite, onGone, onSelect }: { id: strin
     }
   };
   const remove = async () => {
-    const message = `Le sondage, ses réponses et sa synthèse seront retirés du projet.${anonymous && survey.state === 'open' ? ` ${REMOVE_OPEN_ANONYMOUS}` : heldRaw ? ` ${heldBallotsRemovedNote(heldRaw)}` : ''}`;
-    if (!(await askConfirm({ title: 'Retirer ce sondage ?', message, confirmLabel: 'Retirer le sondage', cancelLabel: 'Garder le sondage' }))) return;
+    const message = `Le sondage passe à la corbeille avec ses réponses et sa synthèse : vous pourrez le restaurer depuis l’onglet « Éléments supprimés ».${anonymous && survey.state === 'open' ? ` ${REMOVE_OPEN_ANONYMOUS}` : ''}`;
+    if (!(await askConfirm({ title: 'Mettre ce sondage à la corbeille ?', message, confirmLabel: 'Mettre à la corbeille', cancelLabel: 'Garder le sondage', danger: false }))) return;
     // Le retrait dit aussi le sondage montré : le point ne retire jamais, pour l'équipe, un sondage que ce poste n'a pas vu.
     if (await run(() => call('survey.remove', { id: survey.id, rev: survey.rev, definition: surveyDefinition(survey) }))) onGone();
   };
