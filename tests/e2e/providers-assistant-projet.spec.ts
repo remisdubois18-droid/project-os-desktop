@@ -3,7 +3,7 @@
  * aucune clé réelle, aucun réseau extérieur ; statut maximal « intégré (Linux), serveur simulé ») :
  * - accord : la conversation n'existe que pour une connexion accordée à « Projet » ; la connexion utilisée est nommée ;
  * - première question : aperçu exact (rien n'est envoyé avant la confirmation), envoi (un double clic n'envoie qu'une
- *   fois), focus sur la réponse ; question suivante envoyée directement avec l'échange précédent (D-316) ;
+ *   fois), focus sur la réponse ; question suivante envoyée directement avec l'échange précédent (D-318) ;
  * - réponse rendue en texte brut (balisage, image piégée et lien markdown non interprétés) ; source vérifiée qui ouvre la
  *   fiche, source non vérifiée sans bouton ; sans aucune source vérifiée, refus de répondre (texte consultable) ;
  * - relance : les réponses gardées sont retrouvées (`providers.answers`) après avoir quitté l'onglet, « Reposer cette

@@ -49,6 +49,12 @@ export function conversationHistory(turns: readonly Turn[]): { question: string;
     .slice(-ASK_HISTORY_MAX);
 }
 
+/** Ce qui, dans un aperçu, a été accepté une fois pour la conversation : un changement redemande l'aperçu. */
+export function previewSignature(p: AskPreview): string {
+  const c = p.config;
+  return JSON.stringify([c.id, c.destination, c.model, c.sendsOutside, p.dataKinds.map((k) => k.label)]);
+}
+
 export interface AssistantConversationProps {
   projectId: string;
   /** Types d'objets de la méthode du projet (tous partent, dans la limite des bornes du serveur). */
@@ -67,7 +73,11 @@ export function AssistantConversation({ projectId, typeKeys, items, onOpenItem, 
   const [turns, setTurns] = useState<Turn[]>([]);
   // Aperçu en attente de la confirmation (première question de la conversation seulement).
   const [pending, setPending] = useState<{ question: string; task: Task; preview: AskPreview } | null>(null);
-  const [approved, setApproved] = useState(false);
+  // Ce que la personne a vu et accepté à la première question (connexion, destination, modèle, données) : tant que l'aperçu
+  // d'une question suivante dit la même chose, elle part directement ; sinon l'aperçu est remontré.
+  const [approved, setApproved] = useState<string | null>(null);
+  // Numéro de la conversation : un envoi parti avant « Nouvelle conversation » ne touche pas la suivante.
+  const conversation = useRef(0);
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
   const nextKey = useRef(1);
@@ -116,13 +126,26 @@ export function AssistantConversation({ projectId, typeKeys, items, onOpenItem, 
   /** Envoi d'une demande dont l'aperçu vient d'être fait (jamais sans aperçu : l'empreinte l'exige). */
   const send = async (q: string, task: Task, preview: AskPreview) => {
     const key = nextKey.current++;
+    const conv = conversation.current;
     const input = inputFor(q, task);
     setTurns((t) => [...t, { key, question: q, task, preview, result: null }]);
     setQuestion('');
-    const result = await call('providers.ask', { ...input, fingerprint: preview.fingerprint });
+    let result: AskResult;
+    try {
+      result = await call('providers.ask', { ...input, fingerprint: preview.fingerprint });
+    } catch (e) {
+      // Refus avant tout envoi (aperçu périmé, accord retiré…) : la question revient dans le champ, le tour disparaît.
+      if (conv === conversation.current) {
+        setTurns((t) => t.filter((x) => x.key !== key));
+        setQuestion(q);
+      }
+      throw e;
+    } finally {
+      kept.reload();
+    }
+    if (conv !== conversation.current) return;
     setTurns((t) => t.map((x) => (x.key === key ? { ...x, result } : x)));
-    setApproved(true);
-    kept.reload();
+    setApproved(previewSignature(preview));
     setFocusAnswer((n) => n + 1);
   };
 
@@ -132,7 +155,7 @@ export function AssistantConversation({ projectId, typeKeys, items, onOpenItem, 
       if (!text || !chosen) return;
       const preview = await call('providers.askPreview', inputFor(text, task));
       dataClasses.reload();
-      if (!approved) {
+      if (approved !== previewSignature(preview)) {
         setPending({ question: text, task, preview });
         return;
       }
@@ -140,9 +163,10 @@ export function AssistantConversation({ projectId, typeKeys, items, onOpenItem, 
     });
 
   const restart = () => {
+    conversation.current += 1;
     setTurns([]);
     setPending(null);
-    setApproved(false);
+    setApproved(null);
     setError(null);
   };
 
@@ -167,6 +191,7 @@ export function AssistantConversation({ projectId, typeKeys, items, onOpenItem, 
           <select
             id={`${uid}-config`}
             value={chosen?.id ?? ''}
+            disabled={busy}
             onChange={(e) => {
               setConfigId(e.target.value);
               restart();

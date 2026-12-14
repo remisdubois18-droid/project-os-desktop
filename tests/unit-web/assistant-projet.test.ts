@@ -9,6 +9,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { AskPreview } from '../../src/core/contracts/api/providers';
 import { AnswerView, UNSOURCED_REFUSAL } from '../../src/renderer/features/providers/AnswerView';
+import { previewSignature } from '../../src/renderer/features/providers/AssistantConversation';
 import { PreviewView, failureText } from '../../src/renderer/features/providers/ProjectAssistantPanel';
 
 const noop = () => undefined;
@@ -152,5 +153,18 @@ describe('AnswerView dans la conversation (chantier ASSISTANT-IA-CLAUDE)', () =>
     const html = view({ sources: [{ ref: 'A-1', verified: true, itemId: 'i1' }], refuseUnsourced: true, titleOf: (id) => (id === 'i1' ? 'Commander les tablettes' : null) });
     expect(html).not.toContain('data-unsourced-refusal');
     expect(html).toContain('A-1 · Commander les tablettes');
+  });
+});
+
+describe('aperçu accepté une fois par conversation', () => {
+  const base = { config: { id: 'c1', label: 'Claude', providerLabel: 'Anthropic', model: 'claude-opus-x', destination: 'Anthropic', sendsOutside: true }, dataKinds: [{ label: 'Textes longs' }] };
+  const sig = (over: object = {}) => previewSignature({ ...base, ...over } as unknown as AskPreview);
+  it('même connexion, même modèle, mêmes données : même signature (la question suivante part directement)', () => {
+    expect(sig({ fingerprint: 'a' })).toBe(sig({ fingerprint: 'b' }));
+  });
+  it('un autre modèle, une autre destination ou d’autres données redemandent l’aperçu', () => {
+    expect(sig({ config: { ...base.config, model: 'claude-sonnet-x' } })).not.toBe(sig());
+    expect(sig({ config: { ...base.config, sendsOutside: false } })).not.toBe(sig());
+    expect(sig({ dataKinds: [{ label: 'Textes longs' }, { label: 'Personnes' }] })).not.toBe(sig());
   });
 });
