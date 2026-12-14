@@ -1,0 +1,323 @@
+/**
+ * Index plein texte de la recherche globale (audit du 2026-12-11, FUN-09 / US-038 ; architecture cible A4) : **en mémoire,
+ * propre à la connexion**, jamais écrit dans l'espace.
+ *
+ * Pourquoi en mémoire : l'index ne contient que des textes déjà dans la base (dérivés, recalculables). Gardé hors du fichier de
+ * l'espace, il n'ajoute ni table, ni migration, ni objet au schéma contrôlé par la sauvegarde et le fichier de projet, et ne
+ * laisse aucun texte en clair à côté d'une base chiffrée (`PRAGMA temp_store = MEMORY` : même les pages temporaires restent en
+ * mémoire). Il est reconstruit à la première recherche de chaque ouverture, par lots qui cèdent la main.
+ *
+ * Forme : base `temp` de la connexion.
+ * - `search_docs` : une ligne par source cherchée (`project`, `item`, `comment`, `case`, `version`) ;
+ * - `search_fts` : FTS5 sans contenu, découpe en **trigrammes**, sur le texte **déjà plié** par `searchFold` (sans accents ni
+ *   casse, « œ → oe », apostrophes droites) : un mot plié de trois signes ou plus est trouvé partout où `matchText` le trouverait
+ *   (morceau de mot compris, « union » trouve « réunion ») ;
+ * - `search_dirty` : sources à relire, tenue par des **déclencheurs temporaires** posés sur les tables lues (`sources.ts`) :
+ *   toute écriture de cette connexion, quel que soit le module qui la fait (saisie, import, rejeu, corbeille), marque la source ;
+ *   la recherche suivante relit les seules sources marquées. Une écriture faite par une autre connexion (`PRAGMA data_version`)
+ *   fait tout relire.
+ *
+ * L'index ne décide de rien : il rend des **candidats** (un sur-ensemble des lignes trouvées) ; le service relit chaque candidat
+ * et applique la règle de mots de toujours (`matchText`), les états (corbeille, archives) et le filtre. Un mot de deux lettres ne
+ * passe pas par l'index (un trigramme en exige trois) : il est vérifié sur les candidats des autres mots ; une requête faite
+ * seulement de mots de deux lettres est lue comme avant, sans index. Index indisponible (FTS5 absent, erreur) : lecture directe,
+ * jamais une erreur montrée.
+ */
+import type { MethodDefinition } from '../../../core/contracts/method';
+import type { FieldValues } from '../../../core/contracts/entities';
+import { findType, roleValue } from '../../../core/domain/method-model';
+import { renderPlain } from '../../../core/domain/rich-text';
+import { searchFold } from '../../../core/domain/search-text';
+import { meetingTypeOf, resolveMeetingsConfig } from '../../../core/meetings/config';
+import type { Db } from '../../db/sqlite';
+
+/** Familles de sources de l'index (une version de document est une source à part entière). */
+export type IndexKind = 'project' | 'item' | 'comment' | 'case' | 'version';
+
+/** Candidats d'une requête : par projet, identifiants des sources par famille. */
+export type Candidates = Map<string, Map<IndexKind, string[]>>;
+
+/** Nombre minimal de signes d'un mot pour passer par l'index (trigrammes). */
+export const INDEX_WORD_MIN = 3;
+/** Sources relues par lot ; la main est rendue entre deux lots. */
+const BATCH = 500;
+
+const yieldTurn = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
+
+interface TriggerSpec {
+  table: string;
+  /** Instructions `INSERT OR IGNORE INTO search_dirty …` du corps, `R` remplacé par `NEW` ou `OLD`. */
+  marks: string[];
+  /** Colonnes dont la modification déclenche (UPDATE OF) ; toutes par défaut. */
+  updateOf?: string[];
+}
+
+const mark = (kind: IndexKind, idExpr: string): string => `INSERT OR IGNORE INTO search_dirty (kind, source_id) VALUES ('${kind}', ${idExpr});`;
+
+/**
+ * Déclencheurs posés sur les tables lues par la recherche. Chaque écriture marque la source dont le texte cherché peut changer :
+ * la carte d'une note de réunion, les versions d'un document dont le titre change, les cases d'une liste renommée, les éléments
+ * d'un projet qui change de méthode (rôles et libellés lus d'après la méthode).
+ */
+const TRIGGERS: readonly TriggerSpec[] = [
+  { table: 'projects', marks: [mark('project', 'R.id')] },
+  { table: 'projects', updateOf: ['method_key', 'method_version'], marks: ["INSERT OR IGNORE INTO search_dirty (kind, source_id) SELECT 'item', id FROM main.items WHERE project_id = R.id;"] },
+  { table: 'items', marks: [mark('item', 'R.id')] },
+  { table: 'items', updateOf: ['title'], marks: ["INSERT OR IGNORE INTO search_dirty (kind, source_id) SELECT 'version', id FROM main.document_versions WHERE document_id = R.id;"] },
+  { table: 'meeting_details', marks: [mark('item', 'R.meeting_id')] },
+  { table: 'meeting_agenda', marks: [mark('item', 'R.meeting_id')] },
+  { table: 'card_comments', marks: [mark('comment', 'R.id')] },
+  { table: 'checklist_items', marks: [mark('case', 'R.id')] },
+  { table: 'checklist_lists', marks: ["INSERT OR IGNORE INTO search_dirty (kind, source_id) SELECT 'case', id FROM main.checklist_items WHERE list_id = R.id;"] },
+  { table: 'document_versions', marks: [mark('version', 'R.id')] },
+];
+
+/** Tables dont toutes les lignes sont à indexer à la construction. */
+const FULL: readonly { kind: IndexKind; sql: string; table: string }[] = [
+  { kind: 'project', table: 'projects', sql: "INSERT OR IGNORE INTO search_dirty (kind, source_id) SELECT 'project', id FROM main.projects" },
+  { kind: 'item', table: 'items', sql: "INSERT OR IGNORE INTO search_dirty (kind, source_id) SELECT 'item', id FROM main.items" },
+  { kind: 'comment', table: 'card_comments', sql: "INSERT OR IGNORE INTO search_dirty (kind, source_id) SELECT 'comment', id FROM main.card_comments" },
+  { kind: 'case', table: 'checklist_items', sql: "INSERT OR IGNORE INTO search_dirty (kind, source_id) SELECT 'case', id FROM main.checklist_items" },
+  { kind: 'version', table: 'document_versions', sql: "INSERT OR IGNORE INTO search_dirty (kind, source_id) SELECT 'version', id FROM main.document_versions" },
+];
+
+/** Texte d'un champ de rôle : une chaîne, ou une liste de chaînes jointes (même lecture que le service). */
+function textOf(value: unknown): string {
+  if (typeof value === 'string') return value;
+  if (Array.isArray(value)) return value.filter((v): v is string => typeof v === 'string').join(' ');
+  return '';
+}
+
+/** Phrase FTS5 d'un mot plié : entre guillemets, guillemets doublés (aucun signe de la requête n'est un opérateur). */
+const phrase = (word: string): string => `"${word.replace(/"/g, '""')}"`;
+
+export class SearchTextIndex {
+  private state: 'none' | 'ready' | 'broken' = 'none';
+  private pending: Promise<void> | null = null;
+  private dataVersion = -1;
+  private readonly definitions = new Map<string, MethodDefinition | null>();
+  private tables = new Set<string>();
+
+  constructor(
+    private readonly db: Db,
+    private readonly definition: (key: string, version: string) => MethodDefinition,
+  ) {}
+
+  private broken(): boolean {
+    return this.state === 'broken';
+  }
+
+  /** Index utilisable (construit puis tenu à jour) ; `false` : lecture directe. */
+  async prepare(): Promise<boolean> {
+    if (this.state === 'broken') return false;
+    while (this.pending) await this.pending;
+    if (this.broken()) return false;
+    const job = this.refresh();
+    this.pending = job;
+    try {
+      await job;
+    } catch {
+      this.state = 'broken';
+      this.drop();
+    } finally {
+      if (this.pending === job) this.pending = null;
+    }
+    return this.state === 'ready';
+  }
+
+  /**
+   * Candidats des mots pliés `words` ; `null` : aucun mot assez long pour l'index (lecture directe). À appeler après `prepare`.
+   */
+  candidates(words: readonly string[], projectId?: string): Candidates | null {
+    const long = words.filter((w) => [...w].length >= INDEX_WORD_MIN);
+    if (long.length === 0 || this.state !== 'ready') return null;
+    const query = long.map(phrase).join(' AND ');
+    const rows = projectId === undefined
+      ? this.db.all<{ kind: IndexKind; id: string; project_id: string }>(
+        'SELECT d.kind AS kind, d.source_id AS id, d.project_id AS project_id FROM temp.search_fts JOIN temp.search_docs d ON d.rowid = search_fts.rowid WHERE search_fts MATCH ?',
+        query,
+      )
+      : this.db.all<{ kind: IndexKind; id: string; project_id: string }>(
+        'SELECT d.kind AS kind, d.source_id AS id, d.project_id AS project_id FROM temp.search_fts JOIN temp.search_docs d ON d.rowid = search_fts.rowid WHERE search_fts MATCH ? AND d.project_id = ?',
+        query,
+        projectId,
+      );
+    const out: Candidates = new Map();
+    for (const r of rows) {
+      const kinds = out.get(r.project_id) ?? out.set(r.project_id, new Map()).get(r.project_id)!;
+      (kinds.get(r.kind) ?? kinds.set(r.kind, []).get(r.kind)!).push(r.id);
+    }
+    return out;
+  }
+
+  /* ------------------------------------------------------------------ Construction et mise à jour */
+
+  private async refresh(): Promise<void> {
+    if (this.state === 'none' || !this.installed()) {
+      this.install();
+      this.db.transaction(() => {
+        for (const f of FULL) if (this.hasTable(f.table)) this.db.run(f.sql);
+      });
+      this.state = 'ready';
+    } else if (this.readDataVersion() !== this.dataVersion) {
+      // Écriture d'une autre connexion : aucun déclencheur de celle-ci ne l'a vue, tout est relu.
+      this.db.transaction(() => {
+        for (const f of FULL) if (this.hasTable(f.table)) this.db.run(f.sql);
+      });
+    }
+    this.definitions.clear();
+    for (;;) {
+      const batch = this.db.all<{ kind: IndexKind; source_id: string }>('SELECT kind, source_id FROM temp.search_dirty LIMIT ?', BATCH);
+      if (batch.length === 0) break;
+      this.db.transaction(() => {
+        for (const b of batch) {
+          this.reindex(b.kind, b.source_id);
+          this.db.run('DELETE FROM temp.search_dirty WHERE kind = ? AND source_id = ?', b.kind, b.source_id);
+        }
+      });
+      if (batch.length === BATCH) await yieldTurn();
+    }
+    this.dataVersion = this.readDataVersion();
+  }
+
+  private readDataVersion(): number {
+    return Number(this.db.get<{ data_version: number }>('PRAGMA main.data_version')?.data_version ?? -1);
+  }
+
+  private installed(): boolean {
+    return !!this.db.get("SELECT 1 AS x FROM temp.sqlite_master WHERE type = 'table' AND name = 'search_docs'");
+  }
+
+  /** Tables de l'espace, relevées à l'installation (un module absent n'a ni déclencheur ni lecture). */
+  private hasTable(name: string): boolean {
+    return this.tables.has(name);
+  }
+
+  private install(): void {
+    // Pages temporaires en mémoire, jamais dans un fichier du poste (base chiffrée : aucun texte en clair à côté). Changer ce
+    // réglage efface les objets temporaires de la connexion : posé seulement s'il diffère, avant toute création.
+    if (Number(this.db.get<{ temp_store: number }>('PRAGMA temp_store')?.temp_store) !== 2) this.db.exec('PRAGMA temp_store = MEMORY');
+    this.drop();
+    this.tables = new Set(this.db.all<{ name: string }>("SELECT name FROM main.sqlite_master WHERE type = 'table'").map((r) => r.name));
+    this.db.exec(`
+      CREATE TEMP TABLE search_docs (rowid INTEGER PRIMARY KEY, kind TEXT NOT NULL, source_id TEXT NOT NULL, project_id TEXT NOT NULL, UNIQUE (kind, source_id));
+      CREATE TEMP TABLE search_dirty (kind TEXT NOT NULL, source_id TEXT NOT NULL, PRIMARY KEY (kind, source_id)) WITHOUT ROWID;
+      CREATE VIRTUAL TABLE temp.search_fts USING fts5(body, content = '', contentless_delete = 1, tokenize = 'trigram');
+    `);
+    TRIGGERS.forEach((t, n) => {
+      if (!this.hasTable(t.table)) return;
+      for (const [event, row] of [['INSERT', 'NEW'], ['UPDATE', 'NEW'], ['UPDATE', 'OLD'], ['DELETE', 'OLD']] as const) {
+        if (t.updateOf && event !== 'UPDATE') continue;
+        const on = event === 'UPDATE' && t.updateOf ? `UPDATE OF ${t.updateOf.join(', ')}` : event;
+        const body = t.marks.map((m) => m.replace(/\bR\./g, `${row}.`)).join(' ');
+        this.db.exec(`CREATE TEMP TRIGGER pos_search_${n}_${event.toLowerCase()}_${row.toLowerCase()} AFTER ${on} ON main.${t.table} BEGIN ${body} END`);
+      }
+    });
+  }
+
+  private drop(): void {
+    try {
+      for (const t of this.db.all<{ name: string }>("SELECT name FROM temp.sqlite_master WHERE type = 'trigger' AND name LIKE 'pos\\_search\\_%' ESCAPE '\\'")) {
+        this.db.exec(`DROP TRIGGER IF EXISTS temp."${t.name}"`);
+      }
+      this.db.exec('DROP TABLE IF EXISTS temp.search_fts; DROP TABLE IF EXISTS temp.search_docs; DROP TABLE IF EXISTS temp.search_dirty;');
+    } catch {
+      // connexion fermée : rien à retirer
+    }
+  }
+
+  /** Relit une source et remplace sa ligne de l'index (retirée si la source n'existe plus ou n'a plus de texte). */
+  private reindex(kind: IndexKind, id: string): void {
+    const found = this.sourceText(kind, id);
+    const existing = this.db.get<{ rowid: number }>('SELECT rowid FROM temp.search_docs WHERE kind = ? AND source_id = ?', kind, id);
+    if (existing) this.db.run('DELETE FROM temp.search_fts WHERE rowid = ?', existing.rowid);
+    if (!found || found.text.trim() === '') {
+      if (existing) this.db.run('DELETE FROM temp.search_docs WHERE rowid = ?', existing.rowid);
+      return;
+    }
+    let rowid: number;
+    if (existing) {
+      rowid = existing.rowid;
+      this.db.run('UPDATE temp.search_docs SET project_id = ? WHERE rowid = ?', found.projectId, rowid);
+    } else {
+      rowid = this.db.run('INSERT INTO temp.search_docs (kind, source_id, project_id) VALUES (?, ?, ?)', kind, id, found.projectId).lastInsertRowid;
+    }
+    this.db.run('INSERT INTO temp.search_fts (rowid, body) VALUES (?, ?)', rowid, searchFold(found.text));
+  }
+
+  /** Texte cherchable d'une source : au moins tout ce que le service lit pour elle (sur-ensemble, jamais moins). */
+  private sourceText(kind: IndexKind, id: string): { projectId: string; text: string } | null {
+    switch (kind) {
+      case 'project': {
+        const p = this.db.get<{ name: string; code: string | null; description: string }>('SELECT name, code, description FROM main.projects WHERE id = ?', id);
+        return p ? { projectId: id, text: [p.name, p.code ?? '', p.description].join('\n') } : null;
+      }
+      case 'item':
+        return this.itemText(id);
+      case 'comment': {
+        const c = this.db.get<{ project_id: string; text: string }>('SELECT project_id, text FROM main.card_comments WHERE id = ? AND deleted_at IS NULL', id);
+        return c ? { projectId: c.project_id, text: c.text } : null;
+      }
+      case 'case': {
+        const c = this.db.get<{ project_id: string; text: string; list_title: string | null }>(
+          'SELECT c.project_id AS project_id, c.text AS text, l.title AS list_title FROM main.checklist_items c ' +
+            'LEFT JOIN main.checklist_lists l ON l.id = c.list_id AND l.item_id = c.item_id AND l.project_id = c.project_id WHERE c.id = ?',
+          id,
+        );
+        return c ? { projectId: c.project_id, text: [c.text, c.list_title ?? ''].join('\n') } : null;
+      }
+      case 'version': {
+        const v = this.db.get<{ project_id: string; content_text: string; title: string | null }>(
+          'SELECT v.project_id AS project_id, v.content_text AS content_text, i.title AS title FROM main.document_versions v LEFT JOIN main.items i ON i.id = v.document_id WHERE v.id = ?',
+          id,
+        );
+        // Une version sans texte n'est jamais trouvée (le titre seul ne fait pas trouver une version).
+        return v && v.content_text !== '' ? { projectId: v.project_id, text: [v.content_text, v.title ?? ''].join('\n') } : null;
+      }
+    }
+  }
+
+  private methodOf(key: string, version: string): MethodDefinition | null {
+    const k = `${key}\u0000${version}`;
+    if (!this.definitions.has(k)) {
+      let def: MethodDefinition | null = null;
+      try {
+        def = this.definition(key, version);
+      } catch {
+        def = null;
+      }
+      this.definitions.set(k, def);
+    }
+    return this.definitions.get(k)!;
+  }
+
+  private itemText(id: string): { projectId: string; text: string } | null {
+    const item = this.db.get<{ project_id: string; type_key: string; ref: string; title: string; fields: string; method_key: string; method_version: string }>(
+      'SELECT i.project_id AS project_id, i.type_key AS type_key, i.ref AS ref, i.title AS title, i.fields AS fields, p.method_key AS method_key, p.method_version AS method_version ' +
+        'FROM main.items i JOIN main.projects p ON p.id = i.project_id WHERE i.id = ?',
+      id,
+    );
+    if (!item) return null;
+    const parts = [item.title, item.ref];
+    const def = this.methodOf(item.method_key, item.method_version);
+    const type = def ? findType(def, item.type_key) : undefined;
+    if (def && type?.traits.includes('meeting')) {
+      const details = this.hasTable('meeting_details')
+        ? this.db.get<{ meeting_type: string; general_notes: string }>('SELECT meeting_type, general_notes FROM main.meeting_details WHERE meeting_id = ? AND project_id = ?', id, item.project_id)
+        : undefined;
+      const config = resolveMeetingsConfig(def).config;
+      parts.push(meetingTypeOf(config ?? ({ meetingTypes: [] } as never), details?.meeting_type).label, details?.general_notes ?? '');
+      if (this.hasTable('meeting_agenda')) for (const a of this.db.all<{ title: string; notes: string }>('SELECT title, notes FROM main.meeting_agenda WHERE meeting_id = ?', id)) parts.push(a.title, a.notes);
+    } else if (type && item.fields !== '{}') {
+      let values: FieldValues | null = null;
+      try {
+        const parsed = JSON.parse(item.fields) as unknown;
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) values = parsed as FieldValues;
+      } catch {
+        values = null;
+      }
+      if (values) parts.push(renderPlain(textOf(roleValue(type, 'description', values))), textOf(roleValue(type, 'assignee', values)));
+    }
+    return { projectId: item.project_id, text: parts.join('\n') };
+  }
+}

@@ -5,7 +5,10 @@
  *
  * Principes :
  * - **lecture seule** : aucune table, aucune migration, aucune écriture, aucune méthode rejouée, aucun identifiant créé ;
- * - **lecture directe** (pas d'index) : le module lit les tables d'un projet à la fois et plie en mémoire ;
+ * - **lecture directe, aidée d'un index en mémoire** (audit du 2026-12-11, FUN-09) : un index plein texte propre à la connexion
+ *   (base temporaire en mémoire, jamais dans l'espace : `backend/modules/search/text-index.ts`) désigne les lignes candidates ; le
+ *   module relit chacune et applique la même règle de mots. Sans index (mots de deux lettres seulement, index indisponible), il lit
+ *   les tables d'un projet à la fois et plie en mémoire, comme avant. Résultat identique dans les deux cas ;
  * - `search.run` rend, côté module, un résultat **brut non coupé** (`SearchRawResult`) qui **ne sort jamais tel quel** : le
  *   filtre de droits (`filterResult`, module `access`) le transforme en `SearchResult` — il retire les lignes et les champs que
  *   le compte ne lit pas, recalcule score, extrait et ordre sur les seuls champs lisibles, **puis** coupe. `search.run` n'est

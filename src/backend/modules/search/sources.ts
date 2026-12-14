@@ -100,3 +100,14 @@ export const SQL = {
     'SELECT r.circuit_id AS circuit_id, r.verdict AS verdict FROM doc_review_reviewers r ' +
     'JOIN doc_review_circuits c ON c.id = r.circuit_id AND c.project_id = r.project_id WHERE r.project_id = ?',
 } as const;
+
+/**
+ * Mêmes lectures, **restreintes aux candidats de l'index** (`text-index.ts`) : liste JSON des identifiants retenus pour ce projet
+ * (`json_each`), lue en plus des conditions d'origine, jamais à leur place. Mêmes colonnes, même ordre, mêmes pages.
+ */
+export const SQL_CANDIDATES = {
+  itemsPage: 'SELECT id, type_key, ref, title, fields, updated_at, deleted_at FROM items WHERE project_id = ? AND id > ? AND id IN (SELECT value FROM json_each(?)) ORDER BY id LIMIT ?',
+  commentsPage: SQL.commentsPage.replace('AND c.id > ? ORDER BY', 'AND c.id > ? AND c.id IN (SELECT value FROM json_each(?)) ORDER BY'),
+  casesPage: SQL.casesPage.replace('AND c.id > ? ORDER BY', 'AND c.id > ? AND c.id IN (SELECT value FROM json_each(?)) ORDER BY'),
+  documentVersionsPage: SQL.documentVersionsPage.replace('ORDER BY v.document_id', 'AND v.id IN (SELECT value FROM json_each(?5)) ORDER BY v.document_id'),
+} as const;

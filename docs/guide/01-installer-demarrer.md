@@ -203,7 +203,7 @@ Le bouton **Rechercher**, en haut de la barre latérale (sur la ligne « Espace 
   et son responsable. Une réunion : son titre, sa référence, son type, ses notes générales et les points de son ordre du jour (titre et
   notes) — les comptes rendus ne sont pas cherchés. Un commentaire : son texte (jamais le nom de son auteur) ; la ligne
   dit « sur la carte « … » » et un clic ouvre la carte ; un commentaire supprimé ne se trouve plus, un commentaire modifié se
-  trouve par son nouveau texte. Une case d’une liste à cocher : son texte, avec le titre de sa liste pour aider (le titre d’une liste ne fait pas trouver une case à lui seul) ; la ligne dit « sur la carte « … » », un clic ouvre la carte, et que la case soit cochée ou non ne change rien. Un document : le texte de **chacune de ses versions**, pas seulement de la dernière, avec son titre pour aider (le titre ne fait pas trouver une version à lui seul) ; une ligne par version trouvée, qui dit « Version 1 · 1 visa sur 1 » : le numéro de la version et le décompte des visas de **cette** version (« aucun circuit de visa » s’il n’y en a pas), jamais « validé » — une phrase changée en version 2 se retrouve ainsi sur la version 1 qui la portait. L’onglet **Documents** d’un projet garde sa propre recherche, sur la dernière version ; les enregistrements et leurs transcriptions, les pièces jointes, les noms de colonnes,
+  trouve par son nouveau texte. Une case d’une liste à cocher : son texte, avec le titre de sa liste pour aider (le titre d’une liste ne fait pas trouver une case à lui seul) ; la ligne dit « sur la carte « … » », un clic ouvre la carte, et que la case soit cochée ou non ne change rien. Un document : le texte de **chacune de ses versions**, pas seulement de la dernière (le texte d’un **PDF** importé compris ; un PDF fait d’images scannées, protégé par un mot de passe ou illisible est gardé sans texte, et la note de sa version le dit), avec son titre pour aider (le titre ne fait pas trouver une version à lui seul) ; une ligne par version trouvée, qui dit « Version 1 · 1 visa sur 1 » : le numéro de la version et le décompte des visas de **cette** version (« aucun circuit de visa » s’il n’y en a pas), jamais « validé » — une phrase changée en version 2 se retrouve ainsi sur la version 1 qui la portait. L’onglet **Documents** d’un projet garde sa propre recherche, sur la dernière version ; les enregistrements et leurs transcriptions, les pièces jointes, les noms de colonnes,
   les étiquettes et les modèles de carte ne sont pas cherchés. Les projets que ce poste ne détient qu’en copie partielle ne
   sont pas cherchés non plus.
 - **Comment les mots sont compris.** Tous les mots tapés doivent se trouver (ils peuvent être dans le titre et dans la
@@ -234,8 +234,11 @@ Le bouton **Rechercher**, en haut de la barre latérale (sur la ligne « Espace 
 - **Ce qui ne change pas.** Chercher n’écrit rien : ni l’avancement ni l’étape d’un projet, ni les rappels, ni le tableau de
   bord, ni le portefeuille, ni la dernière activité, ni le Journal, ni le fichier du projet. **Rien de ce que vous cherchez
   n’est gardé** : pas de recherches récentes, et la fenêtre se rouvre vide.
-- **Les grands espaces.** La recherche relit vos projets à chaque fois (elle est toujours à jour, sans rien à reconstruire) et
-  s’arrête à 5 000 lignes qui correspondent : elle le dit (« Affinez votre recherche pour voir la suite. »).
+- **Les grands espaces.** Quelques secondes après l’ouverture d’un espace, Project OS prépare un index de tout le texte cherché,
+  gardé en mémoire seulement (rien n’est ajouté à vos fichiers, et il disparaît à la fermeture) : une recherche répond alors en
+  quelques centièmes de seconde, même sur des dizaines de milliers d’éléments. Il suit chaque modification aussitôt : la
+  recherche est toujours à jour. Une recherche faite seulement de mots de deux lettres relit les projets, comme avant. La
+  recherche s’arrête à 5 000 lignes qui correspondent : elle le dit (« Affinez votre recherche pour voir la suite. »).
 
 ## Créer un premier projet
 
