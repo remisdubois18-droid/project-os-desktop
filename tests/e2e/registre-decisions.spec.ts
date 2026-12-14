@@ -9,6 +9,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { writeDocx } from '../fixtures/documents/docx-builder';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
+import { pickPerson } from './helpers/personne';
 
 async function api(page: Page, steps: [string, unknown][]): Promise<unknown[]> {
   return page.evaluate(async (steps) => {
@@ -88,7 +89,7 @@ test('registre des décisions : une seule liste pour les décisions, les jalons 
 
   // Ouvrir la fiche depuis le registre, prendre la décision : l'issue suit.
   await table.locator('tr[data-item-ref="D-1"]').getByRole('button', { name: /Héberger l’intranet en interne/ }).click();
-  await dialog.getByLabel('Décideur').fill('Camille Test');
+  await pickPerson(dialog.getByLabel('Décideur'), 'Camille Test');
   await dialog.getByLabel('Date de décision').fill('2026-12-01');
   await dialog.getByRole('button', { name: 'Enregistrer la décision' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'D-1 : Prise' })).toBeVisible();
