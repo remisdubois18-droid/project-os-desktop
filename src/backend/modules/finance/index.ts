@@ -41,8 +41,6 @@ function createFinanceHandlers(ctx: ModuleContext): Handlers<keyof FinanceApi & 
       return withResourcesOutlook(summary, cost, { unavailable });
     },
     'finance.workload': (p) => f().workload(p.projectId),
-    'finance.capacities': (p) => f().capacities(p.projectId),
-    'finance.setCapacity': (p) => f().setCapacity(p.projectId, p.resource, p.capacity, { unit: p.unit, period: p.period }),
     'finance.earnedValue': (p) => earnedValue(ctx, p),
     'finance.exportBudget': (p) => exportBudget(ctx, p),
   };
@@ -53,8 +51,4 @@ export const financeModule: BackendModule = {
   validateMethodBlock: (block, definition) => validateFinanceBlock(block, definition),
   migrations: financeMigrations,
   createHandlers: createFinanceHandlers,
-  /** Les capacités sont du contenu du projet : elles partent avec lui dans le fichier d'échange. */
-  replication: { replicatedTables: ['finance_capacities'] },
-  /** Portée de la table (R-48 ; proposée par K au lot L0) : remise aux postes dont le compte lit le projet. */
-  tableScopes: { finance_capacities: { kind: 'project', project: { column: 'project_id' } } },
 };

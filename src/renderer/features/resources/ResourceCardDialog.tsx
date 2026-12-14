@@ -1,7 +1,7 @@
 /**
  * Fiche ressource (BAO-5, UC-18) : fenêtre ouverte depuis l'onglet « Ressources » d'un projet. Elle réunit ce qui existe déjà — nom,
- * autres écritures, compte lié, capacités du projet et partagée **en lecture**, jours de travail — et ce que le chantier ajoute : taux,
- * affectations, charge et coût prévus. Aucune troisième source de capacité ; ni classement, ni note, ni comparaison entre personnes.
+ * autres écritures, compte lié, capacité de la personne (D-328 : la seule, commune à tous les projets, modifiable ici), jours de travail — et
+ * ce que le chantier ajoute : taux, affectations, charge et coût prévus. Ni classement, ni note, ni comparaison entre personnes.
  * Le taux et les coûts ne s'affichent qu'avec le droit des taux (le serveur ne les rend pas sinon) ; toute lecture facultative passe
  * par `callIfAllowed` : jamais un appel « pour voir », qui inscrirait un refus au Journal.
  */
@@ -14,13 +14,13 @@ import { rateText, RATE_CURRENCY_MAX, RATE_UNIT_MAX } from '../../../core/resour
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { usePeopleChanged } from '../../components/people-context';
+import { PersonCapacityEditor } from '../../components/PersonCapacityEditor';
 import { callIfAllowed } from '../../components/permissions';
 import { NoRightNote } from '../../components/pilot-rights';
 import { useToast } from '../../components/toast';
 import { Button, ErrorBanner, formatDateTime, Modal, Spinner } from '../../components/ui';
-import { CAPACITY_RULE, costText, NO_RATE_ACCESS, parseAmount, RATE_RULE, RESOURCES_STATION_NOTE } from './resources-messages';
+import { costText, NO_RATE_ACCESS, parseAmount, RATE_RULE, RESOURCES_STATION_NOTE } from './resources-messages';
 
-const periodWord = (p: string | null) => (p === 'week' ? 'semaine' : p === 'month' ? 'mois' : 'période');
 
 /** Saisie du taux : montant, devise, unité de charge (proposées : celles du projet d'où la fiche est ouverte). */
 function RateForm({ card, rate, unit, currency, onSaved }: { card: ResourceCard; rate: PersonRate; unit: string; currency: string; onSaved: () => void }) {
@@ -111,29 +111,19 @@ function RateForm({ card, rate, unit, currency, onSaved }: { card: ResourceCard;
   );
 }
 
-/** Capacités existantes de la personne, en lecture : celle du projet (appliquée dans sa charge) et la capacité partagée du portefeuille. */
+/** Capacité de la personne (D-328 : la seule, celle de sa fiche) ; jours de travail et reste en retard dans ce projet. */
 function Capacities({ card, projectId, projectName }: { card: ResourceCard; projectId: string; projectName: string }) {
   const names = [card.person.name, ...card.person.aliases];
   const mine = (resource: string | null) => resource !== null && names.some((n) => sameName(n, resource));
   const workload = useQuery(() => callIfAllowed('finance.workload', { projectId }, projectId), [projectId, card.person.id], (n) => n.some((x) => x.projectId === projectId || x.entityKind.startsWith('workcal')));
-  const shared = useQuery(() => callIfAllowed('portfolio.capacities', undefined), [card.person.id], (n) => n.some((x) => x.entityKind === 'portfolio_capacity'));
   const w = workload.data;
   const row = w?.configured ? w.resources.find((r) => mine(r.resource)) : undefined;
-  const sharedRows = (shared.data ?? []).filter((c) => mine(c.resource));
   return (
     <>
       <dl data-resources="capacites">
-        <dt>Capacité du projet « {projectName} »</dt>
-        <dd data-resources="capacite-projet">
-          {!w || !w.configured ? 'non lue' : row && row.capacity !== null ? `${formatAmount(row.capacity)} ${w.unit} par ${periodWord(w.period)} — appliquée dans la charge de ce projet` : 'aucune capacité saisie dans l’onglet « Charge »'}
-        </dd>
-        <dt>Capacité partagée (portefeuille)</dt>
-        <dd data-resources="capacite-partagee">
-          {shared.data === null || shared.data === undefined
-            ? 'non lue'
-            : sharedRows.length === 0
-              ? 'aucune capacité partagée saisie'
-              : sharedRows.map((c) => `${formatAmount(c.capacity)} ${c.unit} par ${periodWord(c.period)}`).join(' ; ') + ' — appliquée dans la charge partagée seulement'}
+        <dt>Capacité</dt>
+        <dd data-resources="capacite">
+          <PersonCapacityEditor person={card.person} capacities={card.capacities} unit={w?.configured ? w.unit : undefined} period={w?.configured && w.period ? w.period : undefined} />
         </dd>
         <dt>Jours de travail</dt>
         <dd data-resources="jours">{row?.days ? workloadDaysLabel(row.days) : 'dits dans l’onglet « Charge » dès que la personne porte un élément du projet'}</dd>
@@ -147,9 +137,6 @@ function Capacities({ card, projectId, projectName }: { card: ResourceCard; proj
               : 'aucun reste en retard dans ce projet'}
         </dd>
       </dl>
-      <p className="small muted" role="note" data-resources="capacite-appliquee">
-        {CAPACITY_RULE}
-      </p>
     </>
   );
 }

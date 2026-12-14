@@ -163,7 +163,6 @@ describe('écritures refusées pendant la suppression (c)', () => {
       ['comment.edit', () => app.call('comment.edit', { id: cm.comments[0]!.id, text: 'Changé' })],
       ['board.createColumn', () => app.call('board.createColumn', { projectId: p.id, viewKey: 'kanban', label: 'Col', rank: 'M' })],
       ['label.create', () => app.call('label.create', { projectId: p.id, name: 'Étiquette', color: 'red' } as never)],
-      ['finance.setCapacity', () => app.call('finance.setCapacity', { projectId: p.id, resource: 'Alex', capacity: 3 } as never)],
       ['communications.create', () => app.call('communications.create', { projectId: p.id, title: 'T', subject: 'S', body: 'B' })],
       ['meetings.schedule', () => app.call('meetings.schedule', { projectId: p.id, typeKey: 'reunion', title: 'Point', fields: {} } as never)],
     ];

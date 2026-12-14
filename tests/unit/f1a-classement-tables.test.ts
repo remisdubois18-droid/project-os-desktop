@@ -30,7 +30,7 @@ describe('F1A — classement des tables', () => {
     const db = migrated();
     try {
       const { classes } = classifyTables(BACKEND_MODULES, readSchema(db));
-      for (const t of ['projects', 'items', 'events', 'proposals', 'links', 'document_versions', 'card_files', 'board_columns', 'finance_capacities', 'meeting_minutes_drafts', 'import_rows', 'project_migrations', 'checklist_items', 'workcal_project_copies'])
+      for (const t of ['projects', 'items', 'events', 'proposals', 'links', 'document_versions', 'card_files', 'board_columns', 'meeting_minutes_drafts', 'import_rows', 'project_migrations', 'checklist_items', 'workcal_project_copies'])
         expect(classes.get(t)?.kind, t).toBe('carried');
     } finally {
       db.close();
@@ -53,8 +53,8 @@ describe('F1A — classement des tables', () => {
     const db = migrated();
     try {
       const { classes } = classifyTables(BACKEND_MODULES, readSchema(db));
-      for (const t of ['actors', 'recordings', 'provider_configs', 'connector_connections', 'document_working_copies', 'meeting_minutes_choice', 'ui_station_preferences']) expect(classes.get(t)?.kind, t).toBe('station');
-      for (const t of ['workspace_meta', 'method_versions', 'document_templates', 'extensions', 'portfolio_capacities', 'packs_versions']) expect(classes.get(t)?.kind, t).toBe('workspace');
+      for (const t of ['actors', 'recordings', 'provider_configs', 'connector_connections', 'document_working_copies', 'meeting_minutes_choice', 'ui_station_preferences', 'resources_capacities']) expect(classes.get(t)?.kind, t).toBe('station');
+      for (const t of ['workspace_meta', 'method_versions', 'document_templates', 'extensions', 'portfolio_criteria', 'packs_versions']) expect(classes.get(t)?.kind, t).toBe('workspace');
     } finally {
       db.close();
     }
