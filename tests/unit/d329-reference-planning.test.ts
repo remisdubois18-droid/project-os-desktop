@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Item } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
-import { referenceSpans } from '../../src/core/domain/reference-spans';
+import { referenceSpans, type ReferenceSpan } from '../../src/core/domain/reference-spans';
 import { createWorkCalendar } from '../../src/core/domain/workdays';
 import { barExtras, endGap, referenceFinish } from '../../src/renderer/features/projects/gantt/gantt-reference';
 
@@ -76,6 +76,6 @@ describe('dessin et écarts', () => {
     expect(endGap(week, { end: '2031-10-20' }, { start: '2031-10-16', end: '2031-10-17' })).toBe(1);
     expect(endGap(week, { end: '2031-10-16' }, { start: '2031-10-16', end: '2031-10-17' })).toBe(-1);
     expect(endGap(week, { end: '2031-10-16' }, 'absent')).toBeNull();
-    expect(referenceFinish(['A', 'B', 'N'], new Map([['A', { start: '2031-10-01', end: '2031-10-09' }], ['B', null], ['N', 'absent' as const]]))).toBe('2031-10-09');
+    expect(referenceFinish(['A', 'B', 'N'], new Map<string, ReferenceSpan>([['A', { start: '2031-10-01', end: '2031-10-09' }], ['B', null], ['N', 'absent']]))).toBe('2031-10-09');
   });
 });
