@@ -20,7 +20,6 @@ import { cleanLine } from '../../../core/domain/board-paste';
 import {
   readTemplate,
   TEMPLATE_ARCHIVED_SUMMARY,
-  TEMPLATE_NOT_WRITABLE_MESSAGE,
   TEMPLATE_RESTORED_SUMMARY,
   TEMPLATE_SAVED_SUMMARY,
   TEMPLATE_UNKNOWN_MESSAGE,
@@ -32,7 +31,6 @@ import {
 import { decideCreation } from '../../../core/domain/item-decisions';
 import { findType, findWorkflow } from '../../../core/domain/method-model';
 import type { WorkspaceSession } from '../../workspace/session';
-import { decidedForCaller } from '../core/proposals';
 
 interface TemplateRow {
   id: string;
@@ -51,12 +49,6 @@ export class BoardTemplateService {
 
   private get replayed(): boolean {
     return this.s.callInfo().replayed;
-  }
-
-  /** Le point (ou l'origine) décide des droits ; un poste qui rejoue une opération reçue ne les refait pas. */
-  private get decidesRights(): boolean {
-    const info = this.s.callInfo();
-    return !(info.replayed && info.replaySource === 'received');
   }
 
   private project(projectId: string, write: boolean): { project: Project; def: MethodDefinition } {
@@ -136,8 +128,6 @@ export class BoardTemplateService {
     const row = this.s.db.get<{ id: string; project_id: string; type_key: string; archived_at: string | null; archived_by: string | null }>('SELECT id, project_id, type_key, archived_at, archived_by FROM board_card_templates WHERE id = ?', p.id);
     // Un type annoncé qui n'est pas celui du modèle est une opération forgée (le droit se décide sur ce type) : refusée en entier, à l'origine comme au rejeu.
     if (!row || row.project_id !== project.id || row.type_key !== p.typeKey) throw new PosError('NOT_FOUND', TEMPLATE_UNKNOWN_MESSAGE);
-    // Droit : celui de créer une carte du type du modèle, évalué modèle par modèle (un compte limité à un type n'archive pas le modèle d'un autre type).
-    if (this.decidesRights && !decidedForCaller(this.s, 'create', 'items.create', { projectId: project.id, typeKey: row.type_key }, 'modèle de carte')) throw new PosError('FORBIDDEN', TEMPLATE_NOT_WRITABLE_MESSAGE);
     if (archive && row.archived_at !== null) {
       // Deux postes archivent le même modèle avant de se synchroniser : le geste le plus récent (instant, puis nom) donne la date et l'auteur
       // affichés — même résultat partout, quel que soit l'ordre de rejeu. Aucune ligne de Journal : l'état « archivé » ne change pas.

@@ -3,7 +3,6 @@ import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import { PosError } from '../../src/core/contracts/errors';
 import * as one from '../../src/backend/modules/documents/one';
 import { sha256 } from '../../src/backend/util/hash';

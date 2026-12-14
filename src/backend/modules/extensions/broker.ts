@@ -4,7 +4,7 @@ import { parseGrantScope } from './grant-scope';
  * code isolé vers l'application. Pour chaque appel, dans cet ordre : jeton de l'exécution active, forme de l'appel,
  * limites, capacité connue du catalogue, état de l'extension, permission demandée par la version exécutée ET accordée
  * (relue en base à chaque appel : un retrait est effectif immédiatement), portée dans le modèle UNIQUE du produit
- * (`AccessScope` et `scopeCovers` du chantier K, CH-35 : une portée « type » ou « objet » ne couvre pas la fiche du
+ * (`ExtensionScope` et `scopeCovers` du chantier K, CH-35 : une portée « type » ou « objet » ne couvre pas la fiche du
  * projet), compte inchangé depuis le début de l'exécution. Un objet hors portée et un objet absent reçoivent la même
  * réponse. Les appels refusés comptent dans la limite d'appels. Les lectures
  * passent par l'API (`app.call`) : le contrôle d'accès du compte (chantier K) s'applique aussi. Chaque appel, accepté ou
@@ -15,11 +15,10 @@ import { z } from 'zod';
 import type { Item } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
 import { plural } from '../../../core/domain/text';
-import { intersectScope, scopeCovers, type EffectiveScope } from '../../../core/access';
-import type { AccessScope } from '../../../core/contracts/api/access';
+import { scopeCovers } from '../../../core/extensions/scope';
 import { closeSync, constants as fsConstants, fstatSync, lstatSync, openSync, readSync } from 'node:fs';
 import { basename } from 'node:path';
-import type { ExtensionGrantHost, ExtensionNetwork } from '../../../core/contracts/api/extensions';
+import type { ExtensionGrantHost, ExtensionNetwork, ExtensionScope } from '../../../core/contracts/api/extensions';
 import {
   CALL_PARAMS_MAX_BYTES,
   CAPABILITY_NAME_PATTERN,
@@ -49,7 +48,6 @@ import { boundedFetch, scrubSecrets, TransportError } from '../../../core/provid
 import { originOf } from '../../../core/providers/endpoint';
 import { isWithinDirectory, realPathOf } from '../../util/paths';
 import { withinCeiling, type Ceiling } from './ceiling';
-import { INDIVIDUAL_STATION, grantOnStation, type StationView } from './station';
 import { extensionFetchFor, type AddressRefusal } from './network';
 import { parseGrantHosts } from './grant-hosts';
 import { readDecider } from './reads';
@@ -201,8 +199,6 @@ export class RunBroker {
       network?: ExtensionNetwork | null;
       /** La version exécutée déclare relayer la sortie d'une IA (EC-53) : jamais d'application par politique. */
       relaysAiOutput?: boolean;
-      /** Nœud de ce poste au lancement (EC-46) : seuls les accords en vigueur sur ce poste ouvrent quelque chose. */
-      station?: StationView;
       /** Lancement de l'exécution (mission 3) : décide des capacités liées à une personne présente. */
       trigger?: 'manual' | 'schedule' | 'panel';
       /** Panneau d'où l'exécution est lancée (`trigger: 'panel'`) : emplacement et projet affiché. */
@@ -331,16 +327,15 @@ export class RunBroker {
    * Accords en vigueur, relus en base (jamais mis en cache), dans le modèle de K, **limités au plafond** de l'espace
    * (`scopeContains` de K) : un accord hors plafond n'ouvre rien.
    */
-  private activeGrants(permission: string): { scope: EffectiveScope; hosts: ExtensionGrantHost[] | null }[] {
+  private activeGrants(permission: string): { scope: ExtensionScope; hosts: ExtensionGrantHost[] | null }[] {
     const ceiling = this.ceiling();
     return this.s.db
       .all<GrantRow>('SELECT id, scope, hosts, node FROM extension_grants WHERE extension_id = ? AND permission = ? AND revoked_at IS NULL', this.run.extensionId, permission)
       .flatMap((g) => {
-        if (!grantOnStation(g.node, this.run.station ?? INDIVIDUAL_STATION)) return [];
+        if (g.node !== null) return [];
         const scope = parseGrantScope(g.scope);
-        const effective = scope ? intersectScope({ kind: 'workspace' }, scope) : null;
-        if (!effective || !withinCeiling(this.s, ceiling, permission, scope!)) return [];
-        return [{ scope: effective, hosts: parseGrantHosts(g.hosts) }];
+        if (!scope || !withinCeiling(this.s, ceiling, permission, scope)) return [];
+        return [{ scope, hosts: parseGrantHosts(g.hosts) }];
       });
   }
 
@@ -351,19 +346,19 @@ export class RunBroker {
   }
 
   /** Accords en vigueur d'une permission avec leur identifiant (politique d'application, `data.apply`). */
-  private activeGrantRows(permission: string): { id: string; scope: EffectiveScope | null }[] {
+  private activeGrantRows(permission: string): { id: string; scope: ExtensionScope | null }[] {
     const ceiling = this.ceiling();
     return this.s.db
       .all<GrantRow>('SELECT id, scope, hosts, node FROM extension_grants WHERE extension_id = ? AND permission = ? AND revoked_at IS NULL ORDER BY granted_at, id', this.run.extensionId, permission)
       .flatMap((g) => {
-        if (!grantOnStation(g.node, this.run.station ?? INDIVIDUAL_STATION)) return [];
+        if (g.node !== null) return [];
         const scope = parseGrantScope(g.scope);
         if (!scope || !withinCeiling(this.s, ceiling, permission, scope)) return [];
-        return [{ id: g.id, scope: intersectScope({ kind: 'workspace' }, scope) }];
+        return [{ id: g.id, scope }];
       });
   }
 
-  private scopes(permission: string): EffectiveScope[] {
+  private scopes(permission: string): ExtensionScope[] {
     return this.activeGrants(permission).map((g) => g.scope);
   }
 
@@ -381,13 +376,13 @@ export class RunBroker {
   private async perform(
     capability: string,
     p: Record<string, unknown>,
-    scopes: EffectiveScope[],
+    scopes: ExtensionScope[],
     setTarget: (t: string) => void,
     permission: string,
     clock: RunClock,
-  ): Promise<{ data: unknown; coveredBy: (fresh: EffectiveScope[]) => boolean; note?: string; served?: { id: string; rev: number }[] }> {
+  ): Promise<{ data: unknown; coveredBy: (fresh: ExtensionScope[]) => boolean; note?: string; served?: { id: string; rev: number }[] }> {
     const outOfScope = () => new Refusal('scope', 'Donnée hors du périmètre accordé : l’appel est refusé.');
-    const coversIn = (list: EffectiveScope[], target: { projectId: string; typeKey?: string; objectId?: string }) => list.some((s) => scopeCovers(s, target));
+    const coversIn = (list: ExtensionScope[], target: { projectId: string; typeKey?: string; objectId?: string }) => list.some((s) => scopeCovers(s, target));
     /** Projets des objets désignés par des portées « objet » (lus en base, sans API). */
     const objectProjects = new Map<string, string | null>();
     const objectProject = (objectId: string) => {
@@ -468,7 +463,7 @@ export class RunBroker {
     }
     if (this.renders >= PANEL_RENDERS_PER_RUN) throw new Refusal('limit', `Au plus ${PANEL_RENDERS_PER_RUN} rendus de panneau par exécution.`);
     this.renders++;
-    const covered = (fresh: EffectiveScope[]) => fresh.some((x) => x.kind === 'workspace' || (panel.placement === 'project' && x.kind === 'project' && x.projectId === panel.projectId));
+    const covered = (fresh: ExtensionScope[]) => fresh.some((x) => x.kind === 'workspace' || (panel.placement === 'project' && x.kind === 'project' && x.projectId === panel.projectId));
     if (!covered(this.scopes('ui.panel'))) throw new Refusal('scope', 'Panneau hors de la portée accordée : le rendu est refusé.');
     const parsed = panelDescriptionSchema.safeParse(p);
     if (!parsed.success) {
@@ -500,7 +495,7 @@ export class RunBroker {
    * officiel, sauf application par une politique accordée (`data.apply`, RC-01, RC-04) hors des catégories sensibles de
    * la liste commune (`sensitive.ts`) ; sinon, la proposition attend la validation d'une personne.
    */
-  private async proposeCreation(p: Record<string, unknown>, scopes: EffectiveScope[], setTarget: (t: string) => void) {
+  private async proposeCreation(p: Record<string, unknown>, scopes: ExtensionScope[], setTarget: (t: string) => void) {
     const kind = (p.kind as ExtensionWriteKind | undefined) ?? 'create';
     let target: { projectId: string; typeKey: string; objectId?: string };
     let params: Record<string, unknown>;
@@ -543,7 +538,7 @@ export class RunBroker {
       accountName: this.s.actor.name,
       label: `Extension « ${this.run.extensionName ?? this.run.extensionId} » ${this.run.version}`,
     };
-    const covered = (fresh: EffectiveScope[]) => fresh.some((x) => scopeCovers(x, target));
+    const covered = (fresh: ExtensionScope[]) => fresh.some((x) => scopeCovers(x, target));
     const outcome = await this.s.runServiceOperation(operation, async () => {
       const proposal = await this.app.call('proposals.create', { ...params, sourceKind: 'extension', sourceId: null, sourceExcerpt: excerpt.slice(0, 10_000) } as never);
       const applied = this.applyByPolicy(proposal, kind, target, kind === 'create' ? null : (p.baseRev as number));
@@ -646,11 +641,11 @@ export class RunBroker {
     }
     if (!chosen) {
       setTarget('fichier : aucun choisi');
-      return { data: { chosen: false }, coveredBy: (fresh: EffectiveScope[]) => fresh.length > 0 };
+      return { data: { chosen: false }, coveredBy: (fresh: ExtensionScope[]) => fresh.length > 0 };
     }
     const name = basename(chosen);
     setTarget(`fichier « ${name} »`);
-    return { data: this.readChosen(chosen, name), coveredBy: (fresh: EffectiveScope[]) => fresh.length > 0 };
+    return { data: this.readChosen(chosen, name), coveredBy: (fresh: ExtensionScope[]) => fresh.length > 0 };
   }
 
   /**

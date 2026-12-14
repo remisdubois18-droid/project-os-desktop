@@ -73,11 +73,11 @@ describe('DOC-0 : méthodes « enregistrer » (contrats posés, rien d’implém
     expect(creation.safeParse({ ...base, versions: [version({ content: new Uint8Array(4) })] }).success).toBe(false);
   });
 
-  it('une version porte soit son contenu (contentIndex), soit « sans contenu » (withoutContent), jamais les deux ni aucun', () => {
+  it('une version porte toujours son contenu (contentIndex) ; « sans contenu » n’existe plus (V1 locale, D-313)', () => {
     const creation = API_PARAM_SCHEMAS['documents.recordCreation']!;
     const base = SAMPLES['documents.recordCreation'] as object;
     const without = { size: 200 * 1024 * 1024, sha256: SHA, reason: 'too-large' };
-    expect(creation.safeParse({ ...base, versions: [version({ contentIndex: undefined, withoutContent: without })], fileRefs: [] }).success).toBe(true);
+    expect(creation.safeParse({ ...base, versions: [version({ contentIndex: undefined, withoutContent: without })], fileRefs: [] }).success).toBe(false);
     expect(creation.safeParse({ ...base, versions: [version({ withoutContent: without })] }).success).toBe(false);
     expect(creation.safeParse({ ...base, versions: [version({ contentIndex: undefined })] }).success).toBe(false);
     expect(creation.safeParse({ ...base, versions: [version({ contentIndex: DOCUMENT_RECORD_LIMITS.versions })] }).success).toBe(false);

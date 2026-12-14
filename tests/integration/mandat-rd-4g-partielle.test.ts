@@ -10,7 +10,6 @@ import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import { authorizationSinces, decodeRecordingShareEnvelope } from '../../src/core/contracts/api/recordingShares';
 import { LOCAL_STT_SAMPLE_RATE } from '../../src/core/providers/localStt';
 import { encodeWavPcm16Mono } from '../../src/core/recordings/wav';

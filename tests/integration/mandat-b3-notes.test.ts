@@ -14,7 +14,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { slideNotes } from '../../src/backend/modules/documents/pptx';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { simpleMethod_1_3_0 } from '../../src/core/methods/builtin/simple-1.3.0';
 import { MILESTONE_FRISE_TITLE } from '../../src/core/reports';

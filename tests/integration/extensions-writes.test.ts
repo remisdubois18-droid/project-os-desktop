@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { registerExtensionHost } from '../../src/backend/modules/extensions/host-port';
 import { runScheduledTick } from '../../src/backend/modules/extensions/scheduler';
-import type { AccessScope } from '../../src/core/contracts/api/access';
+import type { ExtensionScope } from '../../src/core/contracts/api/extensions';
 import { buildCodeExtension, publisherKey } from '../fixtures/extensions/builder';
 import { FakeHost } from '../fixtures/extensions/fake-host';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -51,7 +51,7 @@ afterEach(() => env.cleanup());
 const ID = 'exemple.lecture';
 const file = (n: string) => join(env.root, n);
 type Reply = { ok: boolean; data?: Record<string, unknown>; error?: { code: string; message: string } };
-type Grant = { permission: string; scope: AccessScope };
+type Grant = { permission: string; scope: ExtensionScope };
 
 async function install(grants: Grant[], permissions = ['data.write', 'data.read']) {
   const path = buildCodeExtension(file(`w${Math.random().toString(36).slice(2)}.posext`), 'return 1;', { permissions });
@@ -63,7 +63,7 @@ const run = async (program: (ctx: Parameters<FakeHost['program']>[0]) => Promise
   host.program = program;
   return (await app.call('extensions.run', { id: ID })).result as Record<string, Reply>;
 };
-const proj = (projectId: string): AccessScope => ({ kind: 'project', projectId });
+const proj = (projectId: string): ExtensionScope => ({ kind: 'project', projectId });
 
 /**
  * SEC-G-1 (CH-86) : accord « network.hosts » posé en base, hôtes non vides (copie de l'accord data.write en vigueur,

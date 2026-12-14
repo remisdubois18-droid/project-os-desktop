@@ -11,7 +11,6 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { docxAdapter } from '../../src/backend/modules/documents/docx';
 import { pptxAdapter } from '../../src/backend/modules/documents/pptx';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import { overdueAssignees } from '../../src/core/communications/context';
 import { frozenCockpit, pointCommunicationContext } from '../../src/core/reports';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';

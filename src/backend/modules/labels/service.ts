@@ -29,7 +29,6 @@ import {
 } from '../../../core/domain/labels';
 import { validateSelection } from '../../../core/domain/board-selection';
 import type { WorkspaceSession } from '../../workspace/session';
-import { decidedForCaller, designatedObject } from '../core/proposals';
 
 interface LabelRow {
   id: string;
@@ -46,8 +45,6 @@ const UNKNOWN_LABEL = 'Cette étiquette n’existe plus : rouvrez la fenêtre et
 const OTHER_PROJECT = 'Cette étiquette et cette carte ne sont pas du même projet.';
 const UNKNOWN_CARD = 'Une carte de la liste n’existe pas dans ce projet : rouvrez le tableau et recommencez.';
 const DELETED_CARD = 'Une carte de la liste est supprimée : restaurez-la d’abord depuis les éléments supprimés.';
-const NOT_WRITABLE_POSE = 'Vous ne pouvez pas modifier toutes les cartes de la liste : aucune étiquette n’a été posée.';
-const NOT_WRITABLE_REMOVE = 'Vous ne pouvez pas modifier toutes les cartes de la liste : aucune étiquette n’a été enlevée.';
 const BAD_COLOR = 'Choisissez une couleur de la palette.';
 
 const toRecord = (r: LabelRow): LabelRecord => ({ id: r.id, name: r.name, color: r.color });
@@ -210,16 +207,7 @@ export class LabelService {
       const cards = p.itemIds.map((id) => this.s.db.get<{ id: string; project_id: string; ref: string; deleted_at: string | null }>('SELECT id, project_id, ref, deleted_at FROM items WHERE id = ?', id));
       if (cards.some((c) => c === undefined || c.project_id !== project.id)) throw new PosError('NOT_FOUND', UNKNOWN_CARD);
       const rows = cards as { id: string; project_id: string; ref: string; deleted_at: string | null }[];
-      const info = this.s.callInfo();
-      const decides = !(info.replayed && info.replaySource === 'received');
       if (!this.replayed && rows.some((c) => c.deleted_at !== null)) throw new PosError('IMMUTABLE', DELETED_CARD);
-      if (decides) {
-        const method = p.attached ? 'label.attach' : 'label.detach';
-        for (const card of rows) {
-          const { target } = designatedObject(this.s, card.id);
-          if (!decidedForCaller(this.s, 'update', method, target, 'label')) throw new PosError('FORBIDDEN', p.attached ? NOT_WRITABLE_POSE : NOT_WRITABLE_REMOVE);
-        }
-      }
       const has = (id: string): boolean => this.s.db.get('SELECT 1 AS x FROM label_assignments WHERE item_id = ? AND label_id = ?', id, label.id) !== undefined;
       const todo = rows.filter((c) => has(c.id) !== p.attached);
       if (p.attached && !this.replayed) {

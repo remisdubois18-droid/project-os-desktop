@@ -30,9 +30,8 @@ import { isBarringMilestonePath } from '../../../core/studio/issue-text';
 import { simulateMethod } from '../../../core/studio/simulation';
 import { starterPublicationIssues } from '../../../core/studio/starter-items';
 import { ARCHIVED_NAME_TAKEN, restoreTarget, RESTORE_OTHER_METHOD, RESTORE_VERSION_CHANGED } from '../../../core/studio/versions';
-import { CONTENT_MAX_BYTES } from '../../../core/sync';
 import { checksumOf, sha256 } from '../../util/hash';
-import { POINT_SPACE_KEY, resolveDocumentPath } from '../../workspace/integrity';
+import { resolveDocumentPath } from '../../workspace/integrity';
 import { logTech } from '../../app/tech-log';
 import type { WorkspaceSession } from '../../workspace/session';
 import { notFound } from './errors';
@@ -855,8 +854,6 @@ export class MethodService {
       return []; // espace sans module Documents
     }
     if (rows.length === 0) return [];
-    const team = false;
-    const point = team && this.readSetting('SELECT value FROM sync_state WHERE key = ?', POINT_SPACE_KEY) === '1';
     const issues: Issue[] = [];
     for (const r of rows) {
       const index = deliverables.findIndex((d) => d.id === r.deliverableId && d.typeKey === r.typeKey);
@@ -871,7 +868,6 @@ export class MethodService {
         bytes = null;
       }
       if (bytes === null) {
-        if (point || (team && Number(r.size) > CONTENT_MAX_BYTES)) continue;
         issues.push({ path: `deliverables[${index}]`, message: `${where} est introuvable : son fichier a disparu. Importez-le de nouveau dans « Modèles de documents » avant de publier.` });
       } else if (sha256(bytes) !== r.sha256) {
         issues.push({ path: `deliverables[${index}]`, message: `${where} est abîmé : son fichier ne correspond plus à son code de contrôle. Importez-le de nouveau dans « Modèles de documents » avant de publier.` });

@@ -14,7 +14,6 @@
 import type { Item, Link, LinkEnd, Project } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import type { DependencyConflict, DependencyConflictKind, DependencyEdge, DependencyEnd } from '../contracts/api/portfolio';
-import { MASKED_PROJECT_LABEL } from '../access/masking';
 import { formatDateFr } from '../domain/dates';
 import { dependencyGap, isDefaultTiming, isMilestoneType, succSide, type TimedTask } from '../domain/link-timing';
 import { findState, findType, findWorkflow, roleDate } from '../domain/method-model';
@@ -58,6 +57,9 @@ export function dependencyEnd(item: Item, def: MethodDefinition, project: Projec
  * MC108) et rien d'autre — référence, titre, état, catégorie, « supprimé » ; jamais de nom ni de statut de projet,
  * de type ni de dates (champs neutres). Non ouvrable à l'écran : `nature: 'replacement'` le dit aux affichages.
  */
+/** Nom de projet neutre d'une extrémité de remplacement (son projet n'est pas dans cet espace). */
+const REPLACEMENT_PROJECT_LABEL = 'projet non accessible';
+
 export function replacementEnd(end: LinkEnd): DependencyEnd {
   return {
     itemId: end.itemId,
@@ -70,7 +72,7 @@ export function replacementEnd(end: LinkEnd): DependencyEnd {
     start: null,
     due: null,
     projectId: end.projectId,
-    projectName: MASKED_PROJECT_LABEL,
+    projectName: REPLACEMENT_PROJECT_LABEL,
     projectStatus: 'active',
     nature: 'replacement',
   };

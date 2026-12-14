@@ -1,10 +1,10 @@
 /**
  * Désignation d'un compte sur une action (UC-08, Q-DES (b), tranche ACC-1a de `uc08-visibilite` v14) : tout champ
  * `person` d'un type porteur du trait `action`, selon la méthode du projet, comparé à l'égalité stricte (sans
- * normalisation). Fonctions pures de `src/core/access/designation.ts`, importées directement (pas par `index.ts`).
+ * normalisation). Fonctions pures de `src/core/people/designation.ts`, importées directement (pas par `index.ts`).
  */
 import { describe, expect, it } from 'vitest';
-import { designatedOn, designationFieldsOf } from '../../src/core/access/designation';
+import { designatedOn, designationFieldsOf } from '../../src/core/people/designation';
 import type { FieldValues } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { simpleMethod_1_3_0 } from '../../src/core/methods/builtin/simple-1.3.0';

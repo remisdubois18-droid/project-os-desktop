@@ -10,7 +10,6 @@ import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { decryptPayload } from '../../src/backend/modules/backup/crypto';
 import { findPreset } from '../../src/core/access/presets';
 import { DESIGNATED_WRITES } from '../../src/core/access/partial-write';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import type { Item } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { journalActionText } from '../../src/core/journal/action-labels';

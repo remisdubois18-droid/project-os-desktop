@@ -16,7 +16,6 @@ import type { MediaGate } from '../app/media-gate';
 import type { PrintPort } from '../app/print-gate';
 import type { ServiceOperation } from '../workspace/call-context';
 import type { WorkspaceSession } from '../workspace/session';
-import type { RowScope } from '../../core/sync';
 
 export type HandlerFn = (params: never) => unknown;
 export type HandlerTable = Record<string, HandlerFn>;
@@ -235,17 +234,6 @@ export interface ReplayRequest {
    * jamais un droit : le contrôle d'accès est le même quelle que soit la source.
    */
   source?: ReplaySource;
-  /**
-   * Portée transmise par l'opération tirée (champ `scopes` de `pulledOperationV2Schema`, R-48 lot L1 ; propagation
-   * au contexte de rejeu complétée au lot L3.3, additif consigné) : les lignes qu'elle a écrites, d'après le schéma
-   * de portée des tables — le point l'a déjà décidée ; sur le poste qui la reçoit, un rejeu de source `'received'`
-   * dont la portée couvre la cible ne refait ni décision, ni délégation, ni existence (« le point fait foi »).
-   * Transportée par l'opération, **jamais déduite du nom de la méthode** ; absente pour un rejeu local. Forme du
-   * fil : un tableau de portées de ligne (`rowScopeSchema`, 1000 au plus) ; toute autre valeur refuse le rejeu
-   * (`VALIDATION`, rien n'est écrit). Une portée `account` ne couvre aucune cible d'accès (donnée propre au
-   * compte du poste) ; portée absente ou vide : contrôles inchangés.
-   */
-  scopes?: readonly RowScope[];
 }
 
 /** Sources d'un rejeu (`ReplayRequest.source`, K14L-4). */

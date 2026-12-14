@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { registerExtensionHost } from '../../src/backend/modules/extensions/host-port';
-import type { AccessScope } from '../../src/core/contracts/api/access';
+import type { ExtensionScope } from '../../src/core/contracts/api/extensions';
 import type { ExtensionPanelView } from '../../src/core/contracts/api/extensions';
 import { buildCodeExtension } from '../fixtures/extensions/builder';
 import { FakeHost } from '../fixtures/extensions/fake-host';
@@ -27,9 +27,9 @@ beforeEach(async () => {
 afterEach(() => env.cleanup());
 
 const ID = 'exemple.lecture';
-const WS: AccessScope = { kind: 'workspace' };
+const WS: ExtensionScope = { kind: 'workspace' };
 type Reply = { ok: boolean; data?: unknown; error?: { code: string; message: string } };
-type Grant = { permission: string; scope: AccessScope };
+type Grant = { permission: string; scope: ExtensionScope };
 
 async function install(grants: Grant[], permissions: string[]) {
   const path = buildCodeExtension(join(env.root, `p${Math.random().toString(36).slice(2)}.posext`), 'return 1;', { permissions });
