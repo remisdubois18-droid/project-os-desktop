@@ -20,8 +20,8 @@ const c = (over: Partial<ReminderCounts> = {}): ReminderCounts => ({ overdue: 0,
 const make = (port: NotificationPort, enabled: () => boolean, focusWindow: () => void = () => undefined) =>
   new DesktopReminders({
     port,
-    read: () => ({ enabled: enabled(), frequency: 'launch' }),
-    write: () => ({ enabled: enabled(), frequency: 'launch' }),
+    read: () => ({ enabled: enabled(), frequency: 'launch', hour: 9, background: false }),
+    write: () => ({ enabled: enabled(), frequency: 'launch', hour: 9, background: false }),
     today: () => '2026-10-28',
     workspaceId: () => 'ws-1',
     lastDay: () => null,

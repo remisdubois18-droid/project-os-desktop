@@ -12,15 +12,21 @@ import { AssistantsTab } from './AssistantsTab';
 import { FormulaByAssistant } from './FormulaByAssistant';
 import { MeetingProposalsPanel } from './MeetingProposalsPanel';
 import { ProvidersPage } from './ProvidersPage';
+import { AssistantPage } from './AssistantPage';
 import './providers.css';
+import './assistant.css';
 
 export const providersFeature: FeatureModule = {
   id: 'providers',
-  sections: [{ key: 'providers', label: 'Fournisseurs', order: 16, render: () => <ProvidersPage /> }],
+  sections: [
+    // Chantier ASSISTANT-IA-CLAUDE : brancher Claude et interroger un projet, en une page.
+    { key: 'assistant-ia', label: 'Assistant IA', order: 3, render: () => <AssistantPage /> },
+    { key: 'providers', label: 'Fournisseurs', order: 16, render: () => <ProvidersPage /> },
+  ],
   projectTabs: [
     {
       key: 'assistants',
-      label: 'Assistants',
+      label: 'Assistant IA',
       order: 96,
       group: 'projet',
       isAvailable: (ctx) => ctx.moduleData.providers === true,

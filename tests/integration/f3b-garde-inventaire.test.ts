@@ -199,6 +199,7 @@ const NO_PROJECT_EFFECT: ReadonlySet<string> = new Set([
   'providers.update',
   'providers.archive',
   'providers.setKey',
+  'providers.connectClaude',
   'providers.clearKey',
   'providers.test',
   'providers.enable',

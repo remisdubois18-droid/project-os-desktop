@@ -22,6 +22,10 @@ const CORE_FORBIDDEN_GLOBALS = [/\bprocess\./, /\bwindow\./, /\bdocument\./, /\b
 // §9.1 point 8 : le contrôle d'intégrité du journal (coordination) lit le relevé des lignes propres au poste retirées
 // par la fonction exportée par K (un seul responsable, K14L-2) ; choix réversible R-42 du moment C MC36 (revue MC36-C-5).
 const MODULE_IMPORT_EXCEPTIONS = [
+  // D-322 (audit FUN-09) : le texte d'une pièce jointe, pour la recherche plein texte, est lu par les lecteurs du module des
+  // documents (une seule lecture de chaque format, jamais recopiée).
+  { from: 'backend/modules/search/attachment-text.ts', to: 'backend/modules/documents/readers.ts', names: ['readerFor'] },
+  { from: 'backend/modules/search/attachment-text.ts', to: 'backend/modules/documents/adapters.ts', names: ['adapterFor'] },
   { from: 'backend/modules/backup/audit.ts', to: 'backend/modules/sync/station.ts', names: ['retiredStationEventRanges', 'RetiredStationEventRange'] },
   // D-42 (SCR-E5b) : le module des réunions dérive le PDF d'une pièce jointe par le convertisseur facultatif du module des documents.
   { from: 'backend/modules/meetings/index.ts', to: 'backend/modules/documents/conversions.ts', names: ['PreviewStore', 'deriveSlideDeckPdf'] },
