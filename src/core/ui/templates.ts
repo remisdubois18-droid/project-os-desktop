@@ -34,7 +34,7 @@ interface GroupDef {
 }
 
 const COMPLET: GroupDef[] = [
-  { key: 'principal', label: 'Travail', entries: [SHELL_KEYS.myWork, SHELL_KEYS.projects, 'portfolio', 'decisions'] },
+  { key: 'principal', label: 'Travail', entries: [SHELL_KEYS.myWork, SHELL_KEYS.projects, 'assistant-ia', 'portfolio', 'decisions'] },
   { key: 'reunions', label: 'Réunions', entries: [SHELL_KEYS.meetings, 'recordings'] },
   { key: 'documents', label: 'Documents', entries: ['documents', 'documents-formats'] },
   { key: 'calendrier', label: 'Calendrier', entries: ['workdays'] },
@@ -42,14 +42,14 @@ const COMPLET: GroupDef[] = [
 ];
 
 const ESSENTIEL: GroupDef[] = [
-  { key: 'principal', label: 'Travail', entries: [SHELL_KEYS.myWork, SHELL_KEYS.projects] },
+  { key: 'principal', label: 'Travail', entries: [SHELL_KEYS.myWork, SHELL_KEYS.projects, 'assistant-ia'] },
   { key: 'reunions', label: 'Réunions', entries: [SHELL_KEYS.meetings] },
   { key: 'documents', label: 'Documents', entries: ['documents'] },
 ];
 
 const PERSONNE_SEULE: GroupDef[] = [
   // Registre unique des décisions (D-317) : à portée de main pour un chef de projet seul.
-  { key: 'principal', label: 'Travail', entries: [SHELL_KEYS.myWork, SHELL_KEYS.projects, 'decisions'] },
+  { key: 'principal', label: 'Travail', entries: [SHELL_KEYS.myWork, SHELL_KEYS.projects, 'assistant-ia', 'decisions'] },
   { key: 'reunions', label: 'Réunions', entries: [SHELL_KEYS.meetings, 'recordings'] },
   { key: 'documents', label: 'Documents', entries: ['documents'] },
   { key: 'reglages', label: 'Réglages', entries: ['studio', 'backup'] },

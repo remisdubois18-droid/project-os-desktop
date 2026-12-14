@@ -90,13 +90,13 @@ test('IA du PC en priorité : connexion locale par défaut ; en ligne, l’aper�
     const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
     await nav.getByRole('button', { name: 'Projets', exact: true }).click();
     await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
-    await ongletProjet(page, 'Assistants', { exact: true });
+    await ongletProjet(page, 'Assistant IA', { exact: true });
     const panel = page.locator('[data-project-assistant]');
     const select = panel.getByLabel('Connexion de l’assistant');
     // Choix par défaut : la connexion de ce poste, bien qu'elle soit seconde dans la liste.
     await expect(select).toHaveValue(local.id);
     await panel.getByLabel('Votre question').fill('Où en est le projet ?');
-    await panel.getByRole('button', { name: 'Voir les données envoyées' }).click();
+    await panel.getByRole('button', { name: 'Envoyer', exact: true }).click();
     const preview = panel.locator('[data-ask-preview]');
     await expect(preview).toContainText('Les données restent sur ce poste.');
     await expect(preview.locator('[data-anonymized-preview="local"]')).toBeVisible();
@@ -105,7 +105,7 @@ test('IA du PC en priorité : connexion locale par défaut ; en ligne, l’aper�
 
     // La personne garde le choix : connexion hors du poste, l'aperçu dit qu'aucune demande « ne rien conserver » ne part.
     await select.selectOption(online.id);
-    await panel.getByRole('button', { name: 'Voir les données envoyées' }).click();
+    await panel.getByRole('button', { name: 'Envoyer', exact: true }).click();
     await expect(preview).toContainText('Les données quittent ce poste.');
     await expect(preview).toContainText('Aucune demande « ne rien conserver » n’est envoyée à ce service');
     await expect(preview).toContainText('ses conditions de conservation s’appliquent');
