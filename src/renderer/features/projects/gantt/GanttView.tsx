@@ -17,6 +17,7 @@
  */
 import { Gantt, type IApi, type ITask } from '@svar-ui/react-gantt';
 import '@svar-ui/react-gantt/style.css';
+import './gantt-recalc.css';
 import { useCallback, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { DEPENDENCY_TYPES, effectiveTiming, type DependencyType } from '../../../../core/domain/link-timing';
 import type { ChangeNotice, Item } from '../../../../core/contracts/entities';
@@ -43,6 +44,7 @@ import { GanttFold } from './GanttFold';
 import { buildGanttModel, isPhaseRow, planMove, planResizeEnd, planResizeStart, type DatePlan, type GanttRow } from './gantt-model';
 import { ganttRights, isReadonly, NO_RIGHTS, readOnlySentence as readOnlyOf, type GanttRights } from './gantt-rights';
 import { createLink, deleteLink, undoChange, updateLink, writeShift, type Atomic, type GanttCall, type GanttUndo, type Outcome, type ShiftUndo, type Timing, type UndoReport } from './gantt-write';
+import { proposeReschedule, type RescheduleMode, type RescheduleProposal } from './gantt-reschedule';
 import { accessChanged, accountUnreadSentence, dueDaysRefresh, gestureBlocked, mouseSpan, parseLag, shiftText, successorWrites, TYPE_TO_SVAR, typeOfSvar, withLink, type ShiftContext } from './gantt-shift';
 import { ganttTasks } from './gantt-tasks';
 import './gantt.css';
@@ -234,6 +236,26 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
     // Sans le droit de changer les dates : le lien est écrit, aucun successeur n'est repoussé, et la phrase le dit.
     if (w.ok && w.writes.length > 0 && !can.items) return { ok: true, writes: [], kept: w.kept, note: M.SHIFT_NO_RIGHTS };
     return w;
+  };
+
+  // Recalcul du planning (D-323) : proposé d'abord, écrit en un seul lot sur « Appliquer », un seul « Annuler ».
+  const [recalc, setRecalc] = useState<{ mode: RescheduleMode; proposal: RescheduleProposal } | null>(null);
+  const openRecalc = (mode: RescheduleMode) => setRecalc({ mode, proposal: proposeReschedule({ ...shiftCtx(), summaryIds: model.summaryIds }, mode) });
+  const applyRecalc = () => {
+    if (!recalc) return;
+    // Proposition relue au moment d'appliquer (une date a pu changer depuis l'ouverture).
+    const p = proposeReschedule({ ...shiftCtx(), summaryIds: model.summaryIds }, recalc.mode);
+    setRecalc(null);
+    if (!p.ok) return say(p.why);
+    if (p.writes.length === 0) return say(M.RESCHEDULE_NOTHING);
+    void run(
+      async () => {
+        const r = await writeShift(gcall, p.writes, keep, withBatch as unknown as Atomic<GanttCall>);
+        if (r.failed) return { ok: false as const, why: `${refOf(r.failed.itemId)} : ${r.failed.why}. Rien n’a été écrit.` };
+        return { ok: true as const, value: r.steps };
+      },
+      (steps) => ({ text: M.rescheduleDone(steps.length, M.rescheduleFinish(p.finishBefore, p.finishAfter)), undo: { kind: 'shift', steps } as ShiftUndo }),
+    );
   };
 
   const addLink = (pred: string, succ: string, timing: Timing = { type: 'fs', lag: 0 }) => {
@@ -452,6 +474,88 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
         <p className="muted small" role="note" data-testid="gantt-account-unread">
           {accountUnread}
         </p>
+      )}
+
+      {!readonly && calendar !== null && (
+        <div className="gantt-recalc" data-testid="gantt-recalc">
+          {recalc === null ? (
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => openRecalc('push')} disabled={busy} data-testid="gantt-recalc-open">
+              {M.RESCHEDULE_BUTTON}
+            </button>
+          ) : (
+            <section role="region" aria-labelledby={`gantt-recalc-title-${view.key}`} className="gantt-recalc-panel" data-testid="gantt-recalc-panel">
+              <h3 className="small" id={`gantt-recalc-title-${view.key}`}>
+                {M.RESCHEDULE_TITLE}
+              </h3>
+              <p className="muted small">{M.RESCHEDULE_INTRO}</p>
+              <fieldset>
+                <legend className="small">{M.RESCHEDULE_MODE_LEGEND}</legend>
+                {(['push', 'asap'] as const).map((mode) => (
+                  <label key={mode} className="small gantt-recalc-mode">
+                    <input type="radio" name={`gantt-recalc-mode-${view.key}`} value={mode} checked={recalc.mode === mode} onChange={() => openRecalc(mode)} data-testid={`gantt-recalc-${mode}`} />{' '}
+                    {mode === 'push' ? M.RESCHEDULE_MODE_PUSH : M.RESCHEDULE_MODE_ASAP}
+                  </label>
+                ))}
+              </fieldset>
+              <p className="muted small">{M.RESCHEDULE_FIXED_RULE}</p>
+              {!recalc.proposal.ok ? (
+                <p role="alert" data-testid="gantt-recalc-refused">
+                  {recalc.proposal.why}
+                </p>
+              ) : (
+                <div data-testid="gantt-recalc-result">
+                  <p data-testid="gantt-recalc-summary">
+                    {recalc.proposal.lines.length === 0 ? M.RESCHEDULE_NOTHING : M.rescheduleCount(recalc.proposal.lines.length)} {M.rescheduleFinish(recalc.proposal.finishBefore, recalc.proposal.finishAfter)}
+                  </p>
+                  {recalc.proposal.lines.length > 0 && (
+                    <table className="table gantt-table" data-testid="gantt-recalc-table">
+                      <caption className="small">{M.RESCHEDULE_TITLE}</caption>
+                      <thead>
+                        <tr>
+                          <th scope="col">{M.RESCHEDULE_COL_TASK}</th>
+                          <th scope="col">{M.RESCHEDULE_COL_BEFORE}</th>
+                          <th scope="col">{M.RESCHEDULE_COL_AFTER}</th>
+                          <th scope="col">{M.RESCHEDULE_COL_SHIFT}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {recalc.proposal.lines.map((l) => (
+                          <tr key={l.ref}>
+                            <th scope="row">{l.ref}</th>
+                            <td>{M.rescheduleSpan(l.before)}</td>
+                            <td>{M.rescheduleSpan(l.after)}</td>
+                            <td>{M.rescheduleShift(l.days)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+                  {recalc.proposal.kept.length > 0 && (
+                    <ul className="small" data-testid="gantt-recalc-kept">
+                      {recalc.proposal.kept.map((k) => (
+                        <li key={k.ref}>{M.rescheduleKept(k)}</li>
+                      ))}
+                    </ul>
+                  )}
+                  {(recalc.proposal.ignoredLinks > 0 || recalc.proposal.note) && (
+                    <p className="muted small">{[M.rescheduleIgnored(recalc.proposal.ignoredLinks), recalc.proposal.note ?? ''].filter((x) => x !== '').join(' ')}</p>
+                  )}
+                  {!can.items && <p className="muted small">{M.RESCHEDULE_NO_RIGHTS}</p>}
+                </div>
+              )}
+              <div className="gantt-recalc-actions">
+                {recalc.proposal.ok && recalc.proposal.lines.length > 0 && can.items && (
+                  <button type="button" className="btn btn-primary btn-sm" onClick={applyRecalc} disabled={busy} data-testid="gantt-recalc-apply">
+                    {M.RESCHEDULE_APPLY}
+                  </button>
+                )}{' '}
+                <button type="button" className="btn btn-link btn-sm" onClick={() => setRecalc(null)} data-testid="gantt-recalc-close">
+                  {M.RESCHEDULE_CLOSE}
+                </button>
+              </div>
+            </section>
+          )}
+        </div>
       )}
 
       <div className="gantt-status" data-testid="gantt-status">
