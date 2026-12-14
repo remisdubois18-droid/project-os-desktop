@@ -68,7 +68,8 @@ export class PersonNames implements PersonNamesPort {
   }
 
   /**
-   * Réécrit `from` en `to` dans tous les champs « personne » (éléments, supprimés compris, et informations des projets). Un événement
+   * Réécrit `from` en `to` dans tous les champs « personne » (éléments, supprimés compris, et informations des projets ; une copie
+   * rendue, en lecture seule, n'est pas réécrite). Un événement
    * « modifié » par élément ou projet changé, relié par `correlationId`. Rend le nombre d'éléments et de projets réécrits.
    */
   replace(from: string, to: string, correlationId: string): PersonUsage {
@@ -79,6 +80,8 @@ export class PersonNames implements PersonNamesPort {
     for (const { project, projectDefs, items } of this.rows()) {
       const current = parseJson<FieldValues>(project.fields, {});
       const next = replacePersonValues(projectDefs, current, from, to);
+      // Copie rendue (F3D) : lecture seule, instantané de ce qui a été rendu ; elle garde le nom de l'époque.
+      if (this.s.handedBack(project.id)) continue;
       const touched = items.filter(({ row, defs }) => replacePersonValues(defs, parseJson<FieldValues>(row.fields, {}), from, to) !== null);
       // Projet donné à un autre poste (F3B) : la réécriture demande la même confirmation que toute écriture.
       if (next || touched.length) this.s.projects.assertLentConfirmed({ id: project.id });

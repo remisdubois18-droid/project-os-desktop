@@ -109,6 +109,23 @@ describe('D-319 : un champ « personne » porte le nom exact d’une fiche', () 
     expect((await a.call('people.list')).people.map((p) => [p.name, p.aliases.map((x) => x.name)])).toEqual([['Jean Martin', ['J. Martin']]]);
   });
 
+  it('fusion d’un nom hors liste (valeur ancienne) : les champs qui le portent prennent le nom de la fiche gardée', async () => {
+    const { a, alpha, action } = await world();
+    await a.call('people.add', { name: 'Camille Auditrice' });
+    const item = await action(alpha.id, 'Audit');
+    a.requireSession().db.run('UPDATE items SET fields = ? WHERE id = ?', JSON.stringify({ responsable: 'C. Auditrice' }), item.id);
+    await a.call('people.merge', { keep: 'Camille Auditrice', absorb: 'C. Auditrice', confirmed: true });
+    expect((await a.call('items.get', { id: item.id })).fields.responsable).toBe('Camille Auditrice');
+  });
+
+  it('renommer une fiche au plafond d’autres écritures est refusé (l’ancien nom ne serait pas gardé)', async () => {
+    const { a } = await world();
+    await a.call('people.add', { name: 'Paul' });
+    for (let i = 0; i < 50; i += 1) await a.call('people.merge', { keep: 'Paul', absorb: `P${i}`, confirmed: true });
+    const paul = (await a.call('people.list')).people[0]!;
+    await expect(a.call('people.rename', { id: paul.id, name: 'Paul Durand' })).rejects.toMatchObject({ code: 'VALIDATION' });
+  });
+
   it('une fiche citée ne se retire pas ; libérée, elle se retire', async () => {
     const { a, alpha, action } = await world();
     const item = await action(alpha.id, 'Câblage', 'Paul');
