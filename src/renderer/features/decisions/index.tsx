@@ -7,9 +7,12 @@ import type { MethodDefinition } from '../../../core/contracts/method';
 import { decisionTypes } from '../../../core/decisions';
 import { typesWithTrait } from '../../../core/domain/method-model';
 import type { FeatureModule } from '../types';
-import { DecisionsPage } from './DecisionsPage';
-import { DecisionsTab } from './DecisionsTab';
 import './decisions.css';
+import { lazyScreen } from '../../components/lazy-screen';
+
+// Écrans chargés à la demande (US-018, D-327).
+const DecisionsPage = lazyScreen(() => import('./DecisionsPage'), 'DecisionsPage');
+const DecisionsTab = lazyScreen(() => import('./DecisionsTab'), 'DecisionsTab');
 
 /** Clé de l'onglet du registre (onglet de module : `tab:decisions` dans la barre du projet). */
 export const DECISIONS_TAB_KEY = 'decisions';

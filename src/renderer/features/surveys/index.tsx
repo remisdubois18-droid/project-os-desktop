@@ -4,9 +4,12 @@
  * méthode du projet.
  */
 import type { FeatureModule } from '../types';
-import { MeetingSurveysPanel } from './MeetingSurveysPanel';
-import { SurveysTab } from './SurveysTab';
 import './surveys.css';
+import { lazyScreen } from '../../components/lazy-screen';
+
+// Écrans chargés à la demande (US-018, D-327).
+const SurveysTab = lazyScreen(() => import('./SurveysTab'), 'SurveysTab');
+const MeetingSurveysPanel = lazyScreen(() => import('./MeetingSurveysPanel'), 'MeetingSurveysPanel');
 
 export const surveysFeature: FeatureModule = {
   id: 'surveys',

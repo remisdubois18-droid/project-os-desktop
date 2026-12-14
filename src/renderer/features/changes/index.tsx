@@ -6,9 +6,12 @@
  */
 import { changeTypeKeys } from '../../../core/changes/impacts';
 import type { FeatureModule } from '../types';
-import { ChangesTab } from './ChangesTab';
 import { ChangesStudioInsert } from './StudioInsert';
 import './changes.css';
+import { lazyScreen } from '../../components/lazy-screen';
+
+// Écrans chargés à la demande (US-018, D-327).
+const ChangesTab = lazyScreen(() => import('./ChangesTab'), 'ChangesTab');
 
 export const changesFeature: FeatureModule = {
   id: 'changes',

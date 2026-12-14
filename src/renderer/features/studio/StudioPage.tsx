@@ -12,7 +12,6 @@ import { Badge, Button, EmptyState, ErrorBanner, formatDateTime, Spinner } from 
 import { useToast } from '../../components/toast';
 import { NavigationContext } from '../../shell/navigation';
 import { useExtensionOrigins } from '../projects/extension-origins';
-import { NewProjectWizard } from '../projects/NewProjectWizard';
 import { CreateDialog, type CreateRequest } from './CreateDialogs';
 import { CreateMethodWizard, type CreatedMethod } from './CreateMethodWizard';
 import { DraftEditor } from './DraftEditor';
@@ -32,6 +31,10 @@ import { ORIGIN_LABELS, STATUS_LABELS, STATUS_TONES } from './labels';
 import './studio.css';
 import './studio-etroit.css';
 import { askConfirm } from '../../components/confirm-dialog';
+import { lazyScreen } from '../../components/lazy-screen';
+
+// Écrans chargés à la demande (US-018, D-327).
+const NewProjectWizard = lazyScreen(() => import('../projects/NewProjectWizard'), 'NewProjectWizard');
 
 type Screen = { kind: 'catalog' } | { kind: 'packs' } | { kind: 'view'; key: string; version: string } | { kind: 'edit'; key: string; version: string; tryOnOpen?: boolean };
 

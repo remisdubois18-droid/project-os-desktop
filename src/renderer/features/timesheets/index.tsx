@@ -5,9 +5,12 @@
  * Étape 3 (D-274) : panneau « Mes temps de la semaine, tous projets », rendu sur « Mon travail » seulement.
  */
 import type { FeatureModule } from '../types';
-import { TimesheetTab } from './TimesheetTab';
 import { WeekAllProjectsPanel } from './WeekAllProjects';
 import './timesheets.css';
+import { lazyScreen } from '../../components/lazy-screen';
+
+// Écrans chargés à la demande (US-018, D-327).
+const TimesheetTab = lazyScreen(() => import('./TimesheetTab'), 'TimesheetTab');
 
 /**
  * Même signe que l'onglet « Charge » : le bloc `workload` de la méthode. Copie de `features/finance/index.tsx` (l. 13-16), qui ne
