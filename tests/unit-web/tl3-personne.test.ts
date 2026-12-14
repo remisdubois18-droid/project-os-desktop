@@ -27,10 +27,13 @@ beforeEach(() => {
   calls.length = 0;
 });
 
+const NO_PEOPLE = { people: [], distinct: [] };
 const worlds: { name: string; fn: Fn }[] = [
-  { name: 'nom de session', fn: () => ({ name: '  Marie  ' }) },
-  { name: 'nom vide', fn: () => ({ name: '   ' }) },
+  { name: 'nom de session', fn: (m) => (m === 'people.list' ? NO_PEOPLE : { name: '  Marie  ' }) },
+  { name: 'nom vide', fn: (m) => (m === 'people.list' ? NO_PEOPLE : { name: '   ' }) },
   { name: 'lecture en échec', fn: () => new Error('boom') },
+  // D-319 : la fiche « moi » de la liste des personnes passe avant le nom du profil.
+  { name: 'fiche « moi »', fn: (m) => (m === 'people.list' ? { people: [{ id: 'p', name: 'Marie Durand', accountId: null, aliases: [], me: true }], distinct: [] } : { name: 'Marie' }) },
 ];
 
 describe('personne de l’écran', () => {
@@ -47,6 +50,8 @@ describe('personne de l’écran', () => {
     expect((await readScreenScope()).accountKey).toBe('local');
     impl = worlds[2]!.fn;
     expect(await readScreenScope()).toEqual({ me: null, accountKey: null });
+    impl = worlds[3]!.fn;
+    expect(await readScreenScope()).toEqual({ me: 'Marie Durand', accountKey: 'local' });
   });
   it('aucun import de features/my-work depuis features/projects/views', () => {
     expect(Object.keys(SOURCES)).toHaveLength(2);

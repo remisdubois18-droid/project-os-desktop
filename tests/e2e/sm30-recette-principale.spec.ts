@@ -112,6 +112,9 @@ test.describe('SM-30 — recette principale du Studio : les 20 étapes du §39 s
     await l.page.setViewportSize({ width: 1366, height: 768 });
     await l.page.getByLabel('Nom de l’espace').fill('Recette');
     await l.page.getByLabel('Dossier de l’espace').fill(join(etat.sandbox.workspaces, 'Recette'));
+    await l.page.locator('#ws-password').fill('essai-chiffrement');
+    await l.page.locator('#ws-password2').fill('essai-chiffrement');
+    await l.page.locator('#ws-remember').check();
     await l.page.getByRole('button', { name: 'Créer l’espace' }).click();
     await expect(l.page.locator('.sidebar-ws-name')).toHaveText('Recette');
   });

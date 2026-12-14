@@ -15,6 +15,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { p, writeDocx } from '../fixtures/documents/docx-builder';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { pickPerson } from './helpers/personne';
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -71,6 +72,9 @@ test('avis SSI puis visa métier : rôle dit dans l’encart, document fourni ; 
     page.on('pageerror', (e) => erreurs.push(e.message));
     await page.getByLabel('Nom de l’espace').fill('Avis');
     await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Avis'));
+    await page.locator('#ws-password').fill('essai-chiffrement');
+    await page.locator('#ws-password2').fill('essai-chiffrement');
+    await page.locator('#ws-remember').check();
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Avis');
 
@@ -101,9 +105,9 @@ test('avis SSI puis visa métier : rôle dit dans l’encart, document fourni ; 
 
     // À l'écran : nommer les deux personnes dans « Rôles du projet ».
     const roles = page.locator('[data-phases="roles"]');
-    await page.getByLabel('Personne du rôle « RSSI »').fill('Paul Durand');
+    await pickPerson(page.getByLabel('Personne du rôle « RSSI »'), 'Paul Durand');
     await roles.locator('tr[data-role="rssi"]').getByRole('button', { name: 'Enregistrer' }).click();
-    await page.getByLabel('Personne du rôle « Référent métier »').fill('Sophie Bernard');
+    await pickPerson(page.getByLabel('Personne du rôle « Référent métier »'), 'Sophie Bernard');
     await roles.locator('tr[data-role="metier"]').getByRole('button', { name: 'Enregistrer' }).click();
     const ligne = page.locator('[data-expected-documents] [data-evidence-level="visa"]');
     await expect(ligne.locator('[data-evidence-gaps]')).toContainText('visa de Paul Durand (« RSSI ») manquant sur la version 2');

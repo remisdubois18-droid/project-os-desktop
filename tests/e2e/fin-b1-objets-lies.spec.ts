@@ -9,12 +9,16 @@ import { join } from 'node:path';
 import { launch, sandbox } from './app';
 import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
 import { ongletProjet } from './helpers/onglets-projet';
+import { pickPerson } from './helpers/personne';
 
 test('objets liés : transition refusée et expliquée tant qu’une décision liée reste à instruire, puis accordée', async () => {
   const s = sandbox();
   let { app, page } = await launch(s);
   await page.getByLabel('Nom de l’espace').fill('Objets liés');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Objets liés'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Objets liés');
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
@@ -90,7 +94,7 @@ test('objets liés : transition refusée et expliquée tant qu’une décision l
   // La décision est prise : la condition est satisfaite, le passage est accordé et tracé.
   await ongletProjet(page, 'Registre des décisions');
   await page.locator('tr[data-item-ref="D-1"]').getByRole('button', { name: 'Choisir la solution' }).click();
-  await dialog2.getByLabel('Décideur').fill('Alex');
+  await pickPerson(dialog2.getByLabel('Décideur'), 'Alex');
   await dialog2.getByLabel('Date de décision').fill('2026-11-12');
   await dialog2.getByRole('button', { name: 'Enregistrer', exact: true }).click();
   await expect(dialog2).toBeHidden();

@@ -21,12 +21,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { BackendApp } from '../../src/backend/app/backend-app';
 import { restoreArchive } from '../../src/backend/modules/backup/archive';
+import { keptDbKey } from '../helpers/backend';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import { removeTreeSync } from '../../src/backend/util/files';
 import { PosError } from '../../src/core/contracts/errors';
 
 const KNOWN = BACKEND_MODULES.flatMap((m) => m.migrations.map((x) => x.id));
 const roots: string[] = [];
+/** D-315 : base sauvegardée chiffrée ; sa clé est celle gardée sur le poste d'essai qui l'a sauvegardée. */
+const restoreKept = (path: string, directory: string, known: string[], modules?: Parameters<typeof restoreArchive>[3], ctl?: Parameters<typeof restoreArchive>[4]) =>
+  restoreArchive(path, directory, known, modules, ctl, undefined, undefined, undefined, keptDbKey(roots));
 afterEach(() => {
   for (const r of roots.splice(0)) removeTreeSync(r);
 });
@@ -87,7 +91,7 @@ describe('restoreArchive : dossiers créés par l’appel, retirés seulement vi
     const created = join(r, 'Projets2026');
     const target = join(created, 'espace');
     const doc = join(created, 'compte-rendu.docx');
-    const err = await failure(restoreArchive(archive, target, KNOWN, undefined, personWritesDuringExtraction(doc, true)));
+    const err = await failure(restoreKept(archive, target, KNOWN, undefined, personWritesDuringExtraction(doc, true)));
     expect(PosError.is(err)).toBe(true);
     expect(err).toMatchObject({ code: 'CANCELLED', message: 'Opération annulée à votre demande. Aucun fichier partiel n’a été conservé.' });
     expect(existsSync(doc), 'document de la personne conservé').toBe(true);
@@ -102,7 +106,7 @@ describe('restoreArchive : dossiers créés par l’appel, retirés seulement vi
     const created = join(r, 'A');
     const target = join(created, 'B', 'C', 'espace');
     const note = join(created, 'note.txt');
-    const err = await failure(restoreArchive(archive, target, [], undefined, personWritesDuringExtraction(note, false)));
+    const err = await failure(restoreKept(archive, target, [], undefined, personWritesDuringExtraction(note, false)));
     expect(err).toMatchObject({ code: 'WORKSPACE_TOO_NEW' });
     expect(readFileSync(note, 'utf8')).toBe('compte rendu de la personne');
     expect(readdirSync(created), 'B et C (créés, vides) retirés ; note conservée').toEqual(['note.txt']);
@@ -113,7 +117,7 @@ describe('restoreArchive : dossiers créés par l’appel, retirés seulement vi
     const archive = await backup(r);
     const parent = join(r, 'X', 'Y');
     const doc = join(parent, 'releve.xlsx');
-    const err = await failure(restoreArchive(archive, join(parent, 'espace'), KNOWN, undefined, personWritesDuringExtraction(doc, true)));
+    const err = await failure(restoreKept(archive, join(parent, 'espace'), KNOWN, undefined, personWritesDuringExtraction(doc, true)));
     expect(err).toMatchObject({ code: 'CANCELLED' });
     expect(readFileSync(doc, 'utf8')).toBe('compte rendu de la personne');
     expect(readdirSync(parent)).toEqual(['releve.xlsx']);
@@ -133,7 +137,7 @@ describe('restoreArchive : dossiers créés par l’appel, retirés seulement vi
         if (p.phase === 'Extraction et contrôle' && p.doneBytes === p.totalBytes) controller.abort();
       },
     };
-    const err = await failure(restoreArchive(archive, join(existing, 'N1', 'N2', 'espace'), KNOWN, undefined, ctl));
+    const err = await failure(restoreKept(archive, join(existing, 'N1', 'N2', 'espace'), KNOWN, undefined, ctl));
     expect(err).toMatchObject({ code: 'CANCELLED' });
     expect(readdirSync(existing), 'N1 et N2 retirés ; le voisin et le dossier existant restent').toEqual(['voisin.txt']);
   }, 60_000);
@@ -152,7 +156,7 @@ describe('restoreArchive : dossiers créés par l’appel, retirés seulement vi
         if (p.phase === 'Extraction et contrôle' && p.doneBytes === p.totalBytes) controller.abort();
       },
     };
-    const err = await failure(restoreArchive(archive, join(empty, 'N1', 'N2', 'espace'), KNOWN, undefined, ctl));
+    const err = await failure(restoreKept(archive, join(empty, 'N1', 'N2', 'espace'), KNOWN, undefined, ctl));
     expect(err).toMatchObject({ code: 'CANCELLED' });
     expect(existsSync(empty), 'dossier existant vide conservé').toBe(true);
     expect(readdirSync(empty), 'N1 et N2 retirés').toEqual([]);
@@ -164,7 +168,7 @@ describe('restoreArchive : dossiers créés par l’appel, retirés seulement vi
     const parent = join(r, 'deja');
     mkdirSync(parent);
     const doc = join(parent, 'pendant.txt');
-    const err = await failure(restoreArchive(archive, join(parent, 'espace'), KNOWN, undefined, personWritesDuringExtraction(doc, true)));
+    const err = await failure(restoreKept(archive, join(parent, 'espace'), KNOWN, undefined, personWritesDuringExtraction(doc, true)));
     expect(err).toMatchObject({ code: 'CANCELLED' });
     expect(readdirSync(parent).filter((n) => PREPARATION.test(n))).toEqual([]);
     expect(readdirSync(parent)).toEqual(['pendant.txt']);

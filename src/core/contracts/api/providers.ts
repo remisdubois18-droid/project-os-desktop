@@ -507,6 +507,11 @@ export interface AskResult {
   error: string | null;
   /** Avertissements complets, rendus au seul appelant (la trace n'en garde que le nombre). */
   warnings: string[];
+  /**
+   * Changements proposés par l'assistant Projet (D-324), devenus des propositions du noyau en attente de validation
+   * (`proposals.accept`, `proposals.reject`) ; vide pour les autres assistants et en cas d'échec.
+   */
+  proposals: Proposal[];
 }
 
 /**

@@ -52,6 +52,9 @@ test('lot X3 : accord des propositions, du fichier choisi et des hôtes ; plafon
   const { app, page } = await launch(s);
   await page.getByLabel('Nom de l’espace').fill('X3');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'X3'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await api(page, 'projects.create', { name: 'Projet de démonstration', methodKey: 'builtin.simple' });
 
@@ -143,6 +146,9 @@ test('M2R1-N-2 : « déjà accordée » et « Reconduire » affichent « origine
   const { app, page } = await launch(s);
   await page.getByLabel('Nom de l’espace').fill('Textes');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Textes'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   const hosts = ['https://api.exemple.org', { origin: 'https://nas.exemple.lan', local: true }];
   const i1 = await api<{ checksum: string }>(page, 'extensions.inspect', { path: v1 });

@@ -39,6 +39,9 @@ test('Recette : préparer et annuler une campagne, réserve levée dans sa fiche
   await page.getByLabel('Nom de l’espace').fill('Recette');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Recette'));
   await page.getByLabel('Votre nom').fill('Camille');
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Recette');
 
@@ -118,6 +121,9 @@ test('Matrice de traçabilité : lue à l’écran, tableau accessible, exigence
   await page.getByLabel('Nom de l’espace').fill('Matrice');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Matrice'));
   await page.getByLabel('Votre nom').fill('Camille');
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Matrice');
 
@@ -172,6 +178,9 @@ test('Procès-verbal d’une campagne : bouton par campagne, fenêtre de génér
   await page.getByLabel('Nom de l’espace').fill('Procès-verbal');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'PV'));
   await page.getByLabel('Votre nom').fill('Camille');
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Procès-verbal');
 

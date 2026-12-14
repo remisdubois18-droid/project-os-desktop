@@ -11,6 +11,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { isoToday, launch, sandbox, shot, type Sandbox } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
 import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
+import { pickPerson } from './helpers/personne';
 
 // D228-PORT-7 : l'application installée ignore PROJECT_OS_FAKE_NOTIFICATION (src/main/main.ts, `app.isPackaged`) ; les parcours qui lisent
 // le fichier du double de notification n'y ont rien à lire. Ils ne sont donc joués que sur l'application construite depuis les sources.
@@ -56,6 +57,9 @@ async function start(s: Sandbox) {
   await applyHostedDisplay(app);
   await page.getByLabel('Nom de l’espace').fill('Dates');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Dates'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await page.getByTestId('menu-model-choice').getByRole('button', { name: 'Décider plus tard' }).click();
   return { app, page };
@@ -76,7 +80,7 @@ test('carte datée : fiche, « Échéance dépassée », case « Terminé », fi
   // 1. La fiche reçoit les trois champs ; le tableau les écrit.
   await card(page, 'C-1').locator('.kanban-card-open').click();
   const dialog = page.getByRole('dialog');
-  await dialog.getByLabel('Responsable').fill('Camille');
+  await pickPerson(dialog.getByLabel('Responsable'), 'Camille');
   await dialog.getByLabel('Début').fill(addDays(today, -20));
   await dialog.getByLabel('Échéance', { exact: true }).fill(addDays(today, -5));
   await dialog.getByRole('button', { name: 'Enregistrer' }).first().click();

@@ -8,6 +8,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { pickPerson } from './helpers/personne';
 
 async function publishFormMethod(page: Page): Promise<void> {
   await page.evaluate(async () => {
@@ -40,6 +41,9 @@ test('formulaire en sections : ordre, section repliée ouverte sur erreur, autre
   const { app, page } = await launch(s);
   await page.getByLabel('Nom de l’espace').fill('Formulaires');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Formulaires'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await publishFormMethod(page);
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
@@ -62,7 +66,7 @@ test('formulaire en sections : ordre, section repliée ouverte sur erreur, autre
 
   // Champ obligatoire d'une section repliée : l'erreur ouvre la section.
   await dialog.getByLabel('Titre').fill('Préparer le comité');
-  await pilotage.getByLabel('Responsable', { exact: true }).fill('Alex');
+  await pickPerson(pilotage.getByLabel('Responsable', { exact: true }), 'Alex');
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(details).toHaveAttribute('open', '');
   await expect(dialog.getByTestId('rich-editor-input')).toBeVisible();

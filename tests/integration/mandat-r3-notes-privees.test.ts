@@ -13,7 +13,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
-import { SqliteDb } from '../../src/backend/db/sqlite';
+import { openWorkspaceDb } from '../helpers/backend';
 import { MeetingService } from '../../src/backend/modules/meetings/service';
 import { fileContains } from '../fixtures/sondages/fichiers';
 import { dispatcherOf } from '../helpers/backend-internals';
@@ -160,10 +160,11 @@ describe('notes privées (RD-2g, D-299)', () => {
     await savePrivate();
     const archive = join(root, 'sauvegarde.zip');
     await call('backup.create', { destination: archive });
-    expect(fileContains(archive, MARK_G)).toBe(true);
+    // Base de la sauvegarde chiffrée (D-315) : la note n'y est pas lisible en clair ; sa présence est prouvée par la restauration.
+    expect(fileContains(archive, MARK_G)).toBe(false);
     const copy = join(root, 'restaure');
     await call('backup.restore', { path: archive, directory: copy });
-    const restored = new SqliteDb(join(copy, 'workspace.sqlite'));
+    const restored = openWorkspaceDb(copy, join(root, 'settings'));
     try {
       expect(restored.all<{ text: string }>('SELECT text FROM meeting_private_notes ORDER BY text').map((r) => r.text)).toEqual([POINT, GENERAL].sort());
     } finally {

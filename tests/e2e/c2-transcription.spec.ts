@@ -21,6 +21,7 @@ import { LOCAL_STT_MODEL_FILES, LOCAL_STT_SAMPLE_RATE, LOCAL_STT_VAD_FILE } from
 import { encodeWavPcm16Mono } from '../../src/core/recordings/wav';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { pickPerson } from './helpers/personne';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -95,6 +96,9 @@ test('transcription, chemin court : import et micro, moteur préparé en un gest
     await page.getByLabel('Nom de l’espace').fill('Espace court');
     await page.getByLabel('Dossier de l’espace').fill(wsDir);
     await page.getByLabel('Votre nom').fill('Camille Test');
+    await page.locator('#ws-password').fill('essai-chiffrement');
+    await page.locator('#ws-password2').fill('essai-chiffrement');
+    await page.locator('#ws-remember').check();
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace court');
     const project = await api<{ id: string }>(page, 'projects.create', { name: 'Méthode simple', methodKey: 'builtin.simple' });
@@ -119,7 +123,7 @@ test('transcription, chemin court : import et micro, moteur préparé en un gest
     await expect(save).toBeDisabled(); // enregistrement refusé : trois passages à compléter
     await expect(panel).toContainText('À compléter avant d’enregistrer : Finalité, Responsable, À qui s’adresser.');
     await purpose.fill('Rédiger le compte rendu de la réunion.');
-    await panel.getByLabel('Responsable').fill('Direction de projet');
+    await pickPerson(panel.getByLabel('Responsable'), 'Direction de projet');
     await expect(save).toBeDisabled(); // un passage reste : le contact
     await expect(panel).toContainText('À compléter avant d’enregistrer : À qui s’adresser.');
     await panel.getByLabel('À qui s’adresser').fill('Camille Test');
@@ -273,6 +277,9 @@ test('moteur non installé : la phrase, la marche à suivre et les détails tech
     await page.getByLabel('Nom de l’espace').fill('Espace sans moteur');
     await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace sans moteur'));
     await page.getByLabel('Votre nom').fill('Camille Test');
+    await page.locator('#ws-password').fill('essai-chiffrement');
+    await page.locator('#ws-password2').fill('essai-chiffrement');
+    await page.locator('#ws-remember').check();
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace sans moteur');
     const project = await api<{ id: string }>(page, 'projects.create', { name: 'Méthode simple', methodKey: 'builtin.simple' });

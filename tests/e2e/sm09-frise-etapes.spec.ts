@@ -16,6 +16,9 @@ async function ouvrirBrouillon(copie: string | RegExp, nom: string, options: { d
   const { app, page } = await launch(s, options);
   await page.getByLabel('Nom de l’espace').fill('Frise');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Frise'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Frise');
   await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Méthodes', exact: true }).click();

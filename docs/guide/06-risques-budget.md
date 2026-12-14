@@ -627,7 +627,15 @@ Limites :
 La fenêtre **Liste des personnes** (lien « Liste des personnes… », au-dessus de la charge du projet et de la charge partagée du portefeuille) garde les
 personnes proposées dans les champs « personne » : en équipe, les comptes actifs
 comme auparavant, plus les **personnes sans compte** que vous y inscrivez (un prestataire, par exemple). Une personne n’a qu’un nom, un compte lié s’il y en a
-un, et ses autres écritures : rien d’autre n’est gardé. Dans un champ « personne », choisissez le nom dans la liste proposée ; la saisie libre reste permise.
+un, et ses autres écritures : rien d’autre n’est gardé. Dans un champ « personne », choisissez le nom dans la liste proposée : **la saisie libre n’est plus possible** (D-319, ci-dessous).
+
+**Une personne, une fiche (D-319).** Chaque champ « personne » (responsable d’une action, propriétaire d’un risque, champs « personne » du projet) est
+une liste : « — », les personnes de la liste, puis « Ajouter une personne… », qui inscrit la personne dans la liste et la choisit. Un nom très proche
+d’une personne déjà inscrite (« camille auditrice » face à « Camille Auditrice ») est refusé : la fenêtre propose la personne de la liste. Une valeur
+ancienne qui n’est pas dans la liste reste affichée « (hors liste) » jusqu’au prochain choix. Renommer une personne ou fusionner deux personnes met le
+nom à jour partout, si bien que **Mon travail** garde toutes ses tâches ; une personne encore citée ne peut pas être retirée de la liste (choisissez une
+autre personne dans ces champs, ou fusionnez). « C’est moi » marque votre propre fiche, celle que suit Mon travail (par défaut, la fiche qui porte le
+nom de votre profil).
 
 Quand un même nom est écrit de deux façons (« J. Martin » et « Jean Martin », ou une différence de casse, d’accents, de ponctuation), Project OS **propose**
 de les fusionner : au-dessus de la charge du projet, de la charge partagée du portefeuille, et dans la liste des personnes. **Rien n’est jamais fusionné
@@ -674,8 +682,8 @@ bloc : chaque écriture se fusionne et se confirme une à une.
 
 Après une fusion confirmée :
 
-- les éléments des projets **ne sont pas modifiés** : ils gardent le nom saisi ; l’autre écriture devient une « autre écriture » de la personne, avec le nom
-  de qui a confirmé et la date ;
+- dans les éléments et les projets, le nom absorbé est **remplacé par le nom gardé** dans tous les champs « personne » (D-319) ; l’autre écriture devient
+  une « autre écriture » de la personne, avec le nom de qui a confirmé et la date ;
 - la **charge du projet** et la **charge partagée** comptent les deux écritures avec la personne, sur une seule ligne ; une phrase le dit sous « Comment la
   charge est calculée » ;
 - la **capacité** saisie sous le nom de la personne vaut pour toute sa charge ; une capacité saisie seulement sous une autre écriture vaut pour la personne,
@@ -684,7 +692,7 @@ Après une fusion confirmée :
   (jamais additionnées) — *règle provisoire, en attente de la décision du propriétaire* ;
 - les **jours de travail** notés sous une autre écriture valent pour la personne tant qu’elle n’en a pas sous son nom ; s’il y en a sous les deux, ceux
   de l’autre écriture ne sont pas comptés — *règle provisoire, en attente de la décision du propriétaire* ;
-- dans un champ « personne », taper une autre écriture le signale et propose le nom de la personne.
+- dans un champ « personne », une autre écriture est remplacée par le nom de la personne à l’enregistrement.
 - les **temps passés** saisis pour une personne inscrite qui est absorbée **suivent la personne gardée** (deux temps du même élément et du même jour
   sont additionnés), sauf dans un projet **clôturé, archivé ou supprimé** : rien n’y est réécrit, ces temps restent comptés sans nom, comme ceux d’une
   personne retirée de la liste. En équipe, une fusion dans **votre propre personne** n’est plus possible (voir plus bas) ; une fusion de ce genre faite
@@ -695,7 +703,8 @@ Après une fusion confirmée :
 Une fusion se **défait** dans la liste des personnes (« Défaire la fusion ») : l’écriture redevient un nom à part et une ressource à part dans la charge.
 Si cette écriture était une personne inscrite avant la fusion, défaire ne la réinscrit pas : réinscrivez-la au besoin.
 
-**Renommer** une personne ne fusionne rien : son ancien nom n’est plus compté avec elle (pour le garder, fusionnez-le ensuite, avec confirmation). En
+**Renommer** une personne remplace son nom dans tous les champs « personne » des projets, et son ancien nom reste une autre écriture de la personne
+(capacités et jours de travail notés sous l’ancien nom restent comptés) (D-319). En
 équipe, **le nom d’un compte fait foi** : gardez-le lors d’une fusion ; deux comptes ne se fusionnent pas ; une personne inscrite sous le nom d’un compte lui
 est liée ; une personne liée ne prend pas un autre nom que celui de son compte. **Lier** une personne à un compte d’un autre nom est une fusion (elle prend
 le nom du compte, son ancien nom devient une autre écriture) : une fenêtre demande de la confirmer, et rien n’est lié sans cela. « Aucun compte » retire le

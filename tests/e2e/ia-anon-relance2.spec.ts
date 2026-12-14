@@ -67,6 +67,9 @@ test('nom de famille seul : masqué à l’aperçu, rendu tel qu’il était éc
     await page.getByLabel('Nom de l’espace').fill('Espace nom seul');
     await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace nom seul'));
     await page.getByLabel('Votre nom').fill('Zoé Qi');
+    await page.locator('#ws-password').fill('essai-chiffrement');
+    await page.locator('#ws-password2').fill('essai-chiffrement');
+    await page.locator('#ws-remember').check();
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace nom seul');
     await api(page, 'methods.importDefinition', { definition: hybride_1_0_0 });

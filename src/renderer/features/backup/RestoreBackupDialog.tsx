@@ -16,6 +16,8 @@ import { BACKUP_FILTERS, InspectionSummary, OperationProgress, SummaryLine, canc
 
 /** Erreur « mot de passe requis » d'un fichier chiffré (details.passwordRequired, module backup). */
 const asksPassword = (e: unknown) => !!(e as { details?: { passwordRequired?: unknown } } | null)?.details?.passwordRequired;
+/** Sauvegarde sans clé de base jointe (zip non chiffré) : le mot de passe de l'espace sauvegardé est requis (D-315). */
+const asksWorkspacePassword = (e: unknown) => (e as { code?: unknown } | null)?.code === 'WORKSPACE_KEY_NEEDED';
 
 /** Documents dans le dossier partagé de l'entreprise : la restauration « comme copie » est refusée par le service (D-44). */
 export const copyRefusedForSharedDocuments = (info: BackupInspection): boolean => (info.sharedDocuments ?? 0) > 0;
@@ -138,6 +140,10 @@ export function RestoreBackupDialog({ initialPath, onClose }: { initialPath?: st
   // SEC-01 : mot de passe de l'enveloppe chiffrée, demandé avant vérification puis réutilisé à la restauration.
   const [pwNeeded, setPwNeeded] = useState(false);
   const [password, setPassword] = useState('');
+  // D-315 : sauvegarde qui ne joint pas la clé de la base (zip non chiffré) ; le mot de passe de l'espace sauvegardé la remplace.
+  const [wsPwNeeded, setWsPwNeeded] = useState(false);
+  const [wsPassword, setWsPassword] = useState('');
+  const wsPwId = useId();
   // Poste neuf (P4C, D-33) : la sauvegarde range ses documents dans un dossier partagé de l'entreprise ; dossier de ce poste demandé.
   const [needsDocumentsFolder, setNeedsDocumentsFolder] = useState(false);
   const [documentsFolder, setDocumentsFolder] = useState('');
@@ -165,11 +171,11 @@ export function RestoreBackupDialog({ initialPath, onClose }: { initialPath?: st
     }
   };
 
-  const check = (p: string, pw?: string) =>
+  const check = (p: string, pw?: string, wsPw?: string) =>
     run('Vérification de la sauvegarde…', async () => {
       setInspection(null);
       try {
-        const info = await call('backup.inspect', pw !== undefined ? { path: p, password: pw } : { path: p });
+        const info = await call('backup.inspect', { path: p, ...(pw !== undefined ? { password: pw } : {}), ...(wsPw !== undefined ? { workspacePassword: wsPw } : {}) });
         setInspection(info);
         // Vrai seulement si l'enveloppe est chiffrée par un mot de passe : le même mot de passe servira à la restauration.
         setPwNeeded(pw !== undefined);
@@ -180,6 +186,10 @@ export function RestoreBackupDialog({ initialPath, onClose }: { initialPath?: st
         // Enveloppe chiffrée sans mot de passe : afficher le champ ; mot de passe faux ou clé absente : l'erreur reste visible.
         if (pw === undefined && asksPassword(e)) {
           setPwNeeded(true);
+          return;
+        }
+        if (wsPw === undefined && asksWorkspacePassword(e)) {
+          setWsPwNeeded(true);
           return;
         }
         throw e;
@@ -198,6 +208,8 @@ export function RestoreBackupDialog({ initialPath, onClose }: { initialPath?: st
       setPath(p);
       setPwNeeded(false);
       setPassword('');
+      setWsPwNeeded(false);
+      setWsPassword('');
       setBusy(null);
       await check(p);
     });
@@ -217,7 +229,7 @@ export function RestoreBackupDialog({ initialPath, onClose }: { initialPath?: st
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (!inspection) {
-      void check(path.trim(), pwNeeded ? password : undefined);
+      void check(path.trim(), pwNeeded ? password : undefined, wsPwNeeded ? wsPassword : undefined);
       return;
     }
     void run('Restauration en cours…', async () => {
@@ -226,6 +238,7 @@ export function RestoreBackupDialog({ initialPath, onClose }: { initialPath?: st
         path: inspection.path,
         directory: directory.trim(),
         ...(pwNeeded ? { password } : {}),
+        ...(wsPwNeeded ? { workspacePassword: wsPassword } : {}),
         ...(asCopy ? { copy: { name: name.trim() } } : {}),
         ...(needsDocumentsFolder && documentsFolder.trim() ? { documentsFolderPath: documentsFolder.trim() } : {}),
       };
@@ -281,7 +294,7 @@ export function RestoreBackupDialog({ initialPath, onClose }: { initialPath?: st
             variant="primary"
             type="submit"
             form={`${fileId}-form`}
-            disabled={!!busy || !path.trim() || (pwNeeded && !password) || (!!inspection && (!directory.trim() || (asCopy && (!name.trim() || copyRefusedForSharedDocuments(inspection))) || (needsDocumentsFolder && !documentsFolder.trim())))}
+            disabled={!!busy || !path.trim() || (pwNeeded && !password) || (wsPwNeeded && !wsPassword) || (!!inspection && (!directory.trim() || (asCopy && (!name.trim() || copyRefusedForSharedDocuments(inspection))) || (needsDocumentsFolder && !documentsFolder.trim())))}
           >
             {inspection ? 'Restaurer' : 'Vérifier la sauvegarde'}
           </Button>
@@ -299,6 +312,8 @@ export function RestoreBackupDialog({ initialPath, onClose }: { initialPath?: st
                 setInspection(null);
                 setPwNeeded(false);
                 setPassword('');
+                setWsPwNeeded(false);
+                setWsPassword('');
               }}
               required
             />
@@ -315,6 +330,16 @@ export function RestoreBackupDialog({ initialPath, onClose }: { initialPath?: st
             hint="Cette sauvegarde est chiffrée : le mot de passe choisi à sa création est requis pour la vérifier et la restaurer."
           >
             <input id={pwId} type="password" autoComplete="off" value={password} onChange={(e) => setPassword(e.target.value)} required />
+          </FormField>
+        )}
+        {wsPwNeeded && (
+          <FormField
+            label="Mot de passe de l’espace sauvegardé"
+            htmlFor={wsPwId}
+            required
+            hint="Cette sauvegarde ne contient pas la clé des données de l’espace : le mot de passe de l’espace, choisi à sa création, permet de l’ouvrir."
+          >
+            <input id={wsPwId} type="password" autoComplete="off" value={wsPassword} onChange={(e) => setWsPassword(e.target.value)} required />
           </FormField>
         )}
         {inspection && (

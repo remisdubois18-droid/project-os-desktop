@@ -20,6 +20,13 @@ import type { ProjectContext } from '../types';
 import { PROPOSAL_SOURCE_LABELS } from './history-text';
 import { projectWritable } from '../../../core/domain/project-writable';
 import { CONFIRM_REASON_LABELS, readAssistantHeader } from '../../../core/providers/assistants';
+import { askProposalReason, isAskProposal } from '../../../core/providers/ask-proposals';
+
+/**
+ * Ce qu'il faut savoir du projet pour montrer et valider une proposition : l'onglet « Propositions » passe le contexte du
+ * projet, la conversation avec l'assistant IA le projet, sa méthode et ses éléments (D-324).
+ */
+export type ProposalScope = Pick<ProjectContext, 'project' | 'method' | 'items'>;
 
 /** Sources dont les propositions de **création** se valident dans un écran dédié (alertes de doublon, contexte). */
 const OWN_SCREEN: Record<string, string> = {
@@ -27,7 +34,7 @@ const OWN_SCREEN: Record<string, string> = {
   ai: 'À valider dans l’onglet « Assistant IA ».',
 };
 
-function stateLabel(ctx: ProjectContext, typeKey: string, state: string | null | undefined): string {
+function stateLabel(ctx: ProposalScope, typeKey: string, state: string | null | undefined): string {
   if (!state) return '—';
   return findWorkflow(ctx.method.definition, typeKey)?.states.find((s) => s.key === state)?.label ?? state;
 }
@@ -37,7 +44,7 @@ function itemLabel(item: Item | undefined, fallback: string): string {
 }
 
 /** Valeur lisible : libellé d'option, date jj/mm/aaaa, objet référencé par sa référence et son titre. */
-function fieldText(ctx: ProjectContext, def: FieldDef | undefined, v: FieldValue | undefined): string {
+function fieldText(ctx: ProposalScope, def: FieldDef | undefined, v: FieldValue | undefined): string {
   if (def?.type === 'reference' && typeof v === 'string' && v) {
     const ref = ctx.items.find((i) => i.id === v);
     return ref ? `${ref.ref} « ${ref.title} »` : v;
@@ -45,7 +52,7 @@ function fieldText(ctx: ProjectContext, def: FieldDef | undefined, v: FieldValue
   return displayValue(def, v) || '(vide)';
 }
 
-function Details({ p, ctx, target }: { p: Proposal; ctx: ProjectContext; target: Item | undefined }) {
+function Details({ p, ctx, target }: { p: Proposal; ctx: ProposalScope; target: Item | undefined }) {
   const type = findType(ctx.method.definition, p.targetTypeKey);
   const def = (key: string) => type?.fields.find((f) => f.key === key);
   const label = (key: string) => def(key)?.label ?? key;
@@ -118,7 +125,8 @@ function useTransitionCheck(p: Proposal) {
   return pending ? options.data?.find((o) => o.to === p.toState) : undefined;
 }
 
-function ProposalRow({ p, ctx, onDone }: { p: Proposal; ctx: ProjectContext; onDone: () => void }) {
+/** Une proposition : détail, source, et pour une proposition en attente, note, « Accepter » et « Rejeter ». */
+export function ProposalRow({ p, ctx, onDone }: { p: Proposal; ctx: ProposalScope; onDone: () => void }) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
@@ -139,7 +147,9 @@ function ProposalRow({ p, ctx, onDone }: { p: Proposal; ctx: ProjectContext; onD
   };
   const target = p.targetItemId ? ctx.items.find((i) => i.id === p.targetItemId) : undefined;
   const heading = p.kind === 'create' ? p.payload.title : itemLabel(target, p.payload.title);
-  const own = p.kind === 'create' ? OWN_SCREEN[p.sourceKind] : undefined;
+  // Une proposition née d'une conversation avec l'assistant IA se valide ici comme ailleurs (D-324).
+  const fromConversation = isAskProposal(p);
+  const own = p.kind === 'create' && !fromConversation ? OWN_SCREEN[p.sourceKind] : undefined;
   // Mandat D-288, r4-propositions : une proposition d'assistant « à confirmer » ne s'accepte qu'après un second geste.
   const header = readAssistantHeader(p);
   const toConfirm = header?.confirm ? `${CONFIRM_REASON_LABELS[header.confirm]}${header.keptDate ? `, date retenue « ${header.keptDate} »` : ''}` : null;
@@ -160,8 +170,23 @@ function ProposalRow({ p, ctx, onDone }: { p: Proposal; ctx: ProjectContext; onD
       )}
       <Details p={p} ctx={ctx} target={target} />
       {p.sourceLabel && <p className="small">Source : {p.sourceLabel}</p>}
-      {p.sourceExcerpt && <p className="small muted">{p.sourceKind === 'ai' ? 'Justification de l’assistant : ' : 'Extrait : '}{p.sourceExcerpt}</p>}
-      {p.sourceKind === 'ai' && <p className="small muted" role="note">Vérifiez le passage dans sa source avant de valider. Une citation retrouvée ne prouve pas que l’action en découle ; les anciennes propositions peuvent contenir une citation non vérifiée.</p>}
+      {fromConversation ? (
+        <>
+          {askProposalReason(p) && (
+            <p className="small muted" data-testid="proposal-reason">
+              Pourquoi, selon l’assistant : {askProposalReason(p)}
+            </p>
+          )}
+          <p className="small muted" role="note">
+            Proposé par l’assistant IA dans une conversation. Vérifiez avant de valider : rien n’est appliqué sans vous.
+          </p>
+        </>
+      ) : (
+        <>
+          {p.sourceExcerpt && <p className="small muted">{p.sourceKind === 'ai' ? 'Justification de l’assistant : ' : 'Extrait : '}{p.sourceExcerpt}</p>}
+          {p.sourceKind === 'ai' && <p className="small muted" role="note">Vérifiez le passage dans sa source avant de valider. Une citation retrouvée ne prouve pas que l’action en découle ; les anciennes propositions peuvent contenir une citation non vérifiée.</p>}
+        </>
+      )}
       <p className="small muted">
         Proposée par {p.createdBy} le {formatDateTime(p.createdAt)}
       </p>

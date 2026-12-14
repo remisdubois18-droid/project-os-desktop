@@ -107,6 +107,9 @@ test('W3-2 — de « Créer une méthode » au projet migré, par l’écran seu
   await test.step('01 — l’espace, le menu Méthodes, le bandeau « Créer une méthode »', async () => {
     await page.getByLabel('Nom de l’espace').fill('Atelier');
     await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Atelier'));
+    await page.locator('#ws-password').fill('essai-chiffrement');
+    await page.locator('#ws-password2').fill('essai-chiffrement');
+    await page.locator('#ws-remember').check();
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Atelier');
     await ouvrirMethodes(page);
@@ -580,6 +583,9 @@ test('W3-2 — de « Créer une méthode » au projet migré, par l’écran seu
     await page.getByRole('button', { name: 'Changer d’espace' }).click();
     await page.getByLabel('Nom de l’espace').fill('Autre atelier');
     await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Autre atelier'));
+    await page.locator('#ws-password').fill('essai-chiffrement');
+    await page.locator('#ws-password2').fill('essai-chiffrement');
+    await page.locator('#ws-remember').check();
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Autre atelier');
     await ouvrirMethodes(page);

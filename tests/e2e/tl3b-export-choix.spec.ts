@@ -35,6 +35,9 @@ async function start(s: Sandbox) {
   await page.getByLabel('Nom de l’espace').fill('Export');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Export'));
   await page.getByLabel('Votre nom').fill('Camille');
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   return { app, page };
 }

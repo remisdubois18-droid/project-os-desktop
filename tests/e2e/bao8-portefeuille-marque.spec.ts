@@ -45,6 +45,9 @@ test('portefeuille : « Dépassement du commandé » (facultative) et « Dépass
   page.on('dialog', (d) => void d.accept());
   await page.getByLabel('Nom de l’espace').fill('Marque');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Marque'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   const optional = await publishMethod(page, 'test.bao8.marque.facultative', 'Méthode cause facultative', false);
   const required = await publishMethod(page, 'test.bao8.marque.obligatoire', 'Méthode cause obligatoire', true);

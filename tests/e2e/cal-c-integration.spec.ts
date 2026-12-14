@@ -25,6 +25,9 @@ test('mes jours de travail : enregistrer sans changement ne laisse aucune fausse
   await page.setViewportSize({ width: 1280, height: 813 });
   await page.getByLabel('Nom de l’espace').fill('Seule');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Seule'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await page.getByTestId('menu-model-choice').getByRole('button', { name: 'Décider plus tard' }).click();
   await nav(page).getByRole('button', { name: 'Mes jours de travail', exact: true }).click();

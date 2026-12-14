@@ -74,6 +74,9 @@ test('changement de dossier avec le dossier d’un document remplacé par un lie
   try {
     await page.getByLabel('Nom de l’espace').fill('Espace partage');
     await page.getByLabel('Dossier de l’espace').fill(wsDir);
+    await page.locator('#ws-password').fill('essai-chiffrement');
+    await page.locator('#ws-password2').fill('essai-chiffrement');
+    await page.locator('#ws-remember').check();
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace partage');
     await page.evaluate(async (definition) => {
@@ -200,6 +203,9 @@ test('retour dans l’espace : une version refusée, la liste seule ; la seule c
   try {
     await page.getByLabel('Nom de l’espace').fill('Espace partage');
     await page.getByLabel('Dossier de l’espace').fill(wsDir);
+    await page.locator('#ws-password').fill('essai-chiffrement');
+    await page.locator('#ws-password2').fill('essai-chiffrement');
+    await page.locator('#ws-remember').check();
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace partage');
     await page.evaluate(async (definition) => {

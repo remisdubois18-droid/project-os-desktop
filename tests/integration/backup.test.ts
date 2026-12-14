@@ -159,7 +159,8 @@ describe('sauvegarde et restauration sur une nouvelle installation (UC-03)', () 
     // Enveloppe POSENC : le ZIP n'apparaît pas en clair ; le manifeste se lit avec le mot de passe.
     expect(readFileSync(archive).subarray(0, 4)).not.toEqual(Buffer.from('PK\x03\x04'));
     const entries = (await readArchiveManifest(archive, { password: PW })).entries.map((e) => e.path).sort();
-    expect(entries).toEqual(['files/demo/compte-rendu.txt', 'files/demo/sous-dossier/image.bin', 'project-os-workspace.json', 'workspace.sqlite']);
+    // D-315 : fichier de clé de l'espace, et clé de la base dans cette sauvegarde chiffrée (restaurable ailleurs avec son seul mot de passe).
+    expect(entries).toEqual(['files/demo/compte-rendu.txt', 'files/demo/sous-dossier/image.bin', 'project-os-dbkey.json', 'project-os-key.json', 'project-os-workspace.json', 'workspace.sqlite']);
     // Sans mot de passe : refus explicite « mot de passe requis » ; faux mot de passe : erreur normalisée.
     await expect(app1.call('backup.inspect', { path: archive })).rejects.toMatchObject({ code: 'VALIDATION', details: { passwordRequired: true } });
     app1.dispose();
@@ -479,16 +480,17 @@ describe('archives invalides : refusées avant toute écriture, espace ouvert in
     const future: BackendModule = { id: 'futur', migrations: [{ id: 'futur.0001_table', description: 'x', up: (db) => db.exec('CREATE TABLE futur_x (id TEXT)') }] };
     const newer = makeApp(r, 'poste1', [...BACKEND_MODULES, future]);
     await newer.call('workspace.open', { directory: source });
-    const fromFuture = join(r, 'sorties', 'future.zip');
-    await newer.call('backup.create', { destination: fromFuture });
+    // Sauvegarde chiffrée (D-315) : elle porte la clé de la base, lisible sur un autre poste avec son seul mot de passe.
+    const fromFuture = join(r, 'sorties', 'future.posbackup');
+    await newer.call('backup.create', { destination: fromFuture, password: PW });
     newer.dispose();
 
     const current = makeApp(r, 'poste3');
     await current.call('workspace.create', { directory: join(r, 'espaces', 'courant'), name: 'Courant' });
     const pc = await current.call('projects.create', { name: 'P', methodKey: 'builtin.simple' });
     const eventsBefore = await current.call('history.list', { limit: 1000 });
-    await expect(current.call('backup.inspect', { path: fromFuture })).rejects.toMatchObject({ code: 'WORKSPACE_TOO_NEW', details: { unknownMigrations: ['futur.0001_table'] } });
-    await expect(current.call('backup.restore', { path: fromFuture, directory: join(r, 'cibles', 'futur') })).rejects.toMatchObject({ code: 'WORKSPACE_TOO_NEW' });
+    await expect(current.call('backup.inspect', { path: fromFuture, password: PW })).rejects.toMatchObject({ code: 'WORKSPACE_TOO_NEW', details: { unknownMigrations: ['futur.0001_table'] } });
+    await expect(current.call('backup.restore', { path: fromFuture, password: PW, directory: join(r, 'cibles', 'futur') })).rejects.toMatchObject({ code: 'WORKSPACE_TOO_NEW' });
     expect(existsSync(join(r, 'cibles'))).toBe(false);
     // L'espace ouvert n'a pas été altéré par ces tentatives.
     expect(await current.call('history.list', { limit: 1000 })).toEqual(eventsBefore);
@@ -555,7 +557,8 @@ describe('sauvegarde automatique avant migration (crochet beforeMigrate)', () =>
     expect(copyEvents[0]).toMatchObject({ action: 'backup.restored_as_copy', entityId: copy.workspace.id });
     expect(copyEvents.slice(1)).toEqual(dataHistory(eventsV1));
     v3.dispose();
-    const old = makeApp(r, 'poste2');
+    // Version d'avant sur le même poste (D-315 : la clé de l'espace, sans mot de passe, n'est gardée que sur ce poste).
+    const old = makeApp(r, 'poste1');
     const reopened = await old.call('workspace.open', { directory: restored });
     expect(reopened.modules).not.toContain('demo');
     expect(dataHistory(await old.call('history.list', { limit: 1000 }))).toEqual(dataHistory(eventsV1));
