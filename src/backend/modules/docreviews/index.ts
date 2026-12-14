@@ -12,6 +12,7 @@ import { resolveDocReviewAccessTarget } from './access';
 import { docReviewsMigrations } from './migrations';
 import { DocReviewService } from './service';
 import { visaDecisionEntry } from '../../../core/decisions';
+import { deleteRowsWhere, owned } from '../../util/purge-rows';
 
 function createDocReviewHandlers(ctx: ModuleContext): Handlers<keyof DocReviewsApi & string> {
   const c = () => ctx.requireSession().service('docreviews', (s) => new DocReviewService(s));
@@ -33,6 +34,12 @@ function createDocReviewHandlers(ctx: ModuleContext): Handlers<keyof DocReviewsA
 
 export const docReviewsModule: BackendModule = {
   id: 'docreviews',
+  /** Suppression définitive (D-326) : circuits de visa d'un document effacé et leurs relecteurs. */
+  purgeItemData: (session, { itemIds }) => {
+    const db = session.db;
+    const circuits = db.all<{ id: string }>(`SELECT id FROM doc_review_circuits WHERE document_id IN (${itemIds.map(() => '?').join(', ')})`, ...itemIds).map((r) => r.id);
+    return owned(deleteRowsWhere(db, 'doc_review_reviewers', 'circuit_id', circuits), deleteRowsWhere(db, 'doc_review_circuits', 'document_id', itemIds));
+  },
   migrations: docReviewsMigrations,
   createHandlers: createDocReviewHandlers,
   resolveAccessTarget: resolveDocReviewAccessTarget,

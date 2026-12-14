@@ -68,6 +68,8 @@ const TABLES_FIGEES = [
   'resources_rates', 'survey_ballot_answers', 'survey_ballot_counts', 'survey_defs', 'survey_responses', 'timesheets_entries', 'timesheets_remaining',
   // BAO-9 (relance D-264/D-265, R-2) : phrase d'envoi du compte rendu.
   'mailsend_phrases',
+  // Corbeille commune (D-326) : trace minimale des suppressions définitives.
+  'trash_purges',
   // Audit du 2026-12-11 (FUN-02, FUN-03, FUN-08) : demandes, programmes, classement des projets, arbitrages.
   'portfolio_arbitration_projects', 'portfolio_arbitrations', 'portfolio_programs', 'portfolio_project_class', 'portfolio_request_decisions',
   'portfolio_request_scores', 'portfolio_requests',
@@ -341,6 +343,13 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     updated_at: DATE,
     rev: REV,
   },
+  trash_purges: {
+    id: ID,
+    project_id: ID,
+    at: DATE,
+    counts: technique('JSON des genres et nombres d’objets effacés (D-326) : aucun titre, aucune référence'),
+    events: NOMBRE,
+  },
   progress_reports: {
     id: ID,
     project_id: ID,
@@ -352,6 +361,7 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     budget: libre('JSON des totaux du budget au jour du point (devise, montants) : contenu du projet, gardé comme les montants des éléments'),
     deck: limite('JSON des choix du diaporama du point (MANDAT-AUTONOMIE b3-editeur, CH-387) : notes de l’orateur, textes de remplacement et légendes saisis (noms connus et adresses remplacés par le passage général) ; photo ou schéma choisis gardés tels quels : une personne visible sur une photo reste (écrit au guide 02)'),
     annex: libre('JSON de l’annexe du point (MANDAT-AUTONOMIE l3-4b) : éditions diffusées (document, version, nom de fichier, empreinte, taille, date) et pièces ajoutées (références, titres et versions de documents) — titres traités comme ceux des éléments ; aucun nom de personne'),
+    deleted_at: DATE,
     created_at: DATE,
     updated_at: DATE,
     rev: REV,
@@ -394,6 +404,7 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     updated_at: DATE,
   },
   survey_defs: {
+    deleted_at: DATE,
     id: ID,
     project_id: ID,
     meeting_id: ID,

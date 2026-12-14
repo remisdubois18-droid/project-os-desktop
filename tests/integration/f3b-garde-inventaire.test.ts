@@ -105,6 +105,12 @@ BY_SERVICE.report = ['report.create', 'report.record', 'report.update', 'report.
 MODULE_DIR.analysis = 'src/backend/modules/analyses';
 BY_SERVICE.analysis = ['analysis.create', 'analysis.update', 'analysis.archive', 'analysis.restore'];
 
+// CORBEILLE-PURGE (D-326, ajout seul) : restauration et suppression définitive depuis la corbeille commune — `trash/purge.ts` passe par
+// `assertWritable` avant toute suppression définitive ; `trash.restore` délègue aux restaurations des modules (`restoreReport`,
+// `restoreSurvey`), qui passent par `assertWritable` (balayages de `reports` et `surveys` ci-dessus).
+MODULE_DIR.trash = 'src/backend/modules/trash';
+BY_SERVICE.trash = ['trash.restore', 'trash.purge', 'trash.empty'];
+
 // GANTT-LIENS (ajout seul) : `links.update` contrôle `assertWritable` dans le service (`core/links.ts`).
 BY_SERVICE.core!.push('links.update');
 
