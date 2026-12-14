@@ -12,6 +12,7 @@ import type { WorkspaceSession } from '../../workspace/session';
 import type { ServiceWriteAction } from '../types';
 import { notFound, requireRev } from './errors';
 import { isProjectTrashed, projectWriteRefusal } from '../../../core/domain/project-trash';
+import { settlePersonFields } from './person-names';
 
 interface ProjectRow {
   id: string;
@@ -227,9 +228,11 @@ export class ProjectService {
       }
       const initial = initialFieldValues(method.definition.projectFields, params.fields ?? {});
       const issues = [...initial.issues, ...computedPatchIssues(method.definition.projectFields, params.fields)];
-      const values = applyFormulas(method.definition.projectFields, initial.values, params.name);
-      issues.push(...missingRequired(method.definition.projectFields, values));
+      const formulas = applyFormulas(method.definition.projectFields, initial.values, params.name);
+      issues.push(...missingRequired(method.definition.projectFields, formulas));
       if (issues.length) throw new PosError('VALIDATION', 'Certaines informations du projet sont invalides.', issues);
+      // Fiches de personnes uniques (D-319) : un champ « personne » du projet porte le nom exact d'une fiche.
+      const values = settlePersonFields(this.s, method.definition.projectFields, {}, formulas);
       if (!call.replayed && isBlankText(params.name)) throw new PosError('VALIDATION', 'Le nom du projet est obligatoire.');
       const code = params.code?.trim() || null;
       const taken = code ? this.codeTaken(code) : null;
@@ -283,9 +286,11 @@ export class ProjectService {
       const def = this.methodOf(current);
       const patched = params.fields ? applyFieldPatch(def.projectFields, current.fields, params.fields) : { values: current.fields, issues: [] as Issue[] };
       const issues = [...patched.issues, ...computedPatchIssues(def.projectFields, params.fields)];
-      const values = applyFormulas(def.projectFields, patched.values, params.name ?? current.name);
-      issues.push(...missingRequired(def.projectFields, values));
+      const formulas = applyFormulas(def.projectFields, patched.values, params.name ?? current.name);
+      issues.push(...missingRequired(def.projectFields, formulas));
       if (issues.length) throw new PosError('VALIDATION', 'Certaines informations du projet sont invalides.', issues);
+      // Fiches de personnes uniques (D-319) : valeurs changées réglées (refus d'un nom voisin, nouvelle fiche inscrite).
+      const values = settlePersonFields(this.s, def.projectFields, current.fields, formulas);
       const next = {
         name: params.name?.trim() ?? current.name,
         code: params.code === undefined ? current.code : params.code?.trim() || null,

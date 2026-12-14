@@ -16,6 +16,7 @@ import { documentsSimpleMethod } from '../fixtures/example-methods';
 import { launch, sandbox, shot } from './app';
 import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
 import { ongletProjet } from './helpers/onglets-projet';
+import { pickPerson } from './helpers/personne';
 
 async function stubOpenDialog(app: ElectronApplication, path: string): Promise<void> {
   await app.evaluate(({ dialog }, file) => {
@@ -163,7 +164,7 @@ test('Studio 2 : sections, bloc Risques, impact documentaire, projet et relance'
   await dialog.getByLabel('Titre').fill('Chiffrer la solution');
   await dialog.getByLabel('Début').fill('2026-10-01');
   await dialog.getByLabel('Échéance').fill('2026-10-05');
-  await dialog.getByLabel('Responsable').fill('Claire');
+  await pickPerson(dialog.getByLabel('Responsable'), 'Claire');
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
   await ongletProjet(page, 'Actions');
