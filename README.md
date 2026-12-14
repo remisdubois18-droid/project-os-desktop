@@ -14,8 +14,9 @@ budget, documents, réunions et décisions partagent le même projet. L'IA (Clau
   postes par fichier.
 - Suites de l'audit du 11 décembre fusionnées : demandes et programmes, registre unique des décisions, recherche plein
   texte (PDF compris), rappels quotidiens, fiches de personnes uniques, recalcul du planning, assistant Claude qui
-  propose des changements validés un par un.
-- En cours : chiffrement des données de l'espace (D-315), coffre et vérifications automatiques (D-325).
+  propose des changements validés un par un, chiffrement des données de l'espace, corbeille commune, chemin critique et
+  planning de référence, capacité unique par personne.
+- En cours : coffre sans mode en clair et vérifications automatiques sur GitHub (D-325).
 
 État par cas d'usage : [docs/STATUS.md](docs/STATUS.md). Décisions : [docs/DECISIONS.md](docs/DECISIONS.md).
 

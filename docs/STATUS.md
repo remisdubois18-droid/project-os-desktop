@@ -72,6 +72,11 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | 26 | Fiches de personnes uniques | D-319 |
 | 28 | Recalcul du planning à la manière de Microsoft Project | D-323 |
 | 29 | Assistant IA : changements proposés, validés un par un | D-324 |
+| 24 | Chiffrement des données de l'espace sur le poste | D-315 |
+| 30 | Corbeille commune et suppression définitive | D-326 |
+| 31 | Planning : chemin critique, marges et planning de référence | D-329 |
+| 32 | Une seule capacité par personne, sur sa fiche | D-328 |
+| 33 | Registre : ouvrir la décision elle-même ; responsable proposé par l'assistant | D-332 |
 
 Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre-decisions.spec.ts`,
 `recherche-plein-texte.spec.ts`, `ep14-rappels-arriere-plan.spec.ts`, `planning-recalcul.spec.ts`,
@@ -85,5 +90,4 @@ Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre
   LibreOffice. Sans eux, les essais concernés sont **ignorés avec leur motif** ; `docs/DEVELOPMENT.md` dit comment
   les préparer.
 - `.mpp` binaire non pris en charge (message clair à l'import).
-- Points ouverts de l'audit : chiffrement de l'espace (D-315, en cours), signature de l'installateur, recette Windows
-  détaillée par cas d'usage.
+- Points ouverts de l'audit : signature de l'installateur, recette Windows détaillée par cas d'usage.
