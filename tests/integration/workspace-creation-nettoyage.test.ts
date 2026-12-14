@@ -1,7 +1,7 @@
 /**
  * EC-60, revue MC66-CO-4 : une création refusée ne laisse rien derrière — ni les dossiers parents créés par la
  * tentative, ni `files/`, la base ou le verrou dans un dossier vide préexistant ; un nouvel essai au même endroit
- * n'est pas refusé « dossier pas vide ». Le refus est simulé par un `node:sqlite` qui refuse les chemins marqués
+ * n'est pas refusé « dossier pas vide ». Le refus est simulé par un moteur SQLite qui refuse les chemins marqués
  * (comme la sonde S2 de la revue) : le verrou posé et `files/` créé avant l'échec sont alors réels. Tout autre
  * chemin utilise le vrai SQLite.
  */
@@ -12,15 +12,15 @@ import { testEnv, type TestEnv } from '../helpers/backend';
 
 const MARK = 'BLOQUE';
 
-vi.mock('node:sqlite', async (orig) => {
-  const m = await orig<typeof import('node:sqlite')>();
-  const DatabaseSync = function (this: unknown, path: unknown, options?: unknown): InstanceType<typeof m.DatabaseSync> {
+vi.mock('better-sqlite3-multiple-ciphers', async (orig) => {
+  const m = (await orig<{ default: new (path: string, options?: unknown) => unknown }>()).default;
+  const Database = function (path: unknown, options?: unknown): unknown {
     if (String(path).includes(MARK)) {
-      throw Object.assign(new Error('unable to open database file'), { code: 'ERR_SQLITE_ERROR', errcode: 14 });
+      throw Object.assign(new Error('unable to open database file'), { name: 'SqliteError', code: 'SQLITE_CANTOPEN' });
     }
-    return new m.DatabaseSync(path as ConstructorParameters<typeof m.DatabaseSync>[0], options as ConstructorParameters<typeof m.DatabaseSync>[1]);
-  } as unknown as typeof m.DatabaseSync;
-  return { ...m, DatabaseSync };
+    return new m(path as string, options);
+  };
+  return { default: Database };
 });
 
 let env: TestEnv;

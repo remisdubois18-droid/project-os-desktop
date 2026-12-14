@@ -48,6 +48,9 @@ async function setup(s: Sandbox, projectName: string, count: number, method: Reg
   await applyHostedDisplay(app);
   await page.getByLabel('Nom de l’espace').fill('Terminé');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Termine'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   // Panneau de premier lancement (UI-08) : écarté pour garder la géométrie aux coordonnées.
   await page.getByTestId('menu-model-choice').getByRole('button', { name: 'Décider plus tard' }).click();

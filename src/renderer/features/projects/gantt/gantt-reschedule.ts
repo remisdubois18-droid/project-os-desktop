@@ -1,0 +1,97 @@
+/**
+ * « Recalculer le planning » dans la vue Gantt (D-323 ; audit du 2026-12-11, FUN-05), sans React : entrée du recalcul du noyau (`reschedule.ts`) lue
+ * sur les éléments les plus récents, puis plan d'écriture sur les clés réelles des rôles (`planMove`). Aucune écriture ici : la vue montre le
+ * résultat, puis l'écrit en un seul lot (`writeShift` avec `atomic`) et un seul « Annuler ».
+ *
+ * Deux façons de recalculer, au choix de la personne à chaque fois :
+ * - par défaut, **seulement repousser** (même règle que les gestes du Gantt, D-258) : la date écrite de chaque tâche est son début au plus tôt, comme
+ *   une contrainte « Ne pas commencer avant » de Microsoft Project ; une tâche n'est jamais avancée ;
+ * - **dès que possible** : chaque tâche qui a des prédécesseurs se place dès que ses liens le permettent, plus tôt s'il le faut (comportement par
+ *   défaut de Microsoft Project), jamais avant la première date du planning (tenue pour le début du projet) ; une tâche sans prédécesseur reste à sa date.
+ *
+ * Une tâche dont les dates ne peuvent pas être écrites (type sans date modifiable, élément introuvable) est vérifiée **avant** le calcul et tenue
+ * fixe : ses successeurs partent de ses dates réelles (relecture indépendante : jamais de successeur écrit d'après une date qui ne l'est pas).
+ */
+import type { Item } from '../../../../core/contracts/entities';
+import { reschedule, type FixedReason, type RescheduleTask } from '../../../../core/domain/reschedule';
+import { planningSpan } from '../../../../core/domain/workday-spans';
+import * as M from './gantt-messages';
+import { planMove } from './gantt-model';
+import { daysNote, type ShiftContext } from './gantt-shift';
+import type { ShiftWrite } from './gantt-write';
+
+export type RescheduleMode = 'push' | 'asap';
+
+export interface RescheduleLine {
+  id: string;
+  ref: string;
+  days: number;
+  before: { start: string; end: string };
+  after: { start: string; end: string };
+}
+
+export type RescheduleProposal =
+  | {
+      ok: true;
+      mode: RescheduleMode;
+      writes: (ShiftWrite & { ref: string; days: number })[];
+      lines: RescheduleLine[];
+      /** Tâches non déplacées : raison du recalcul (`FixedReason`) ou refus du plan d'écriture (texte). */
+      kept: { ref: string; why: FixedReason | { text: string }; days: number }[];
+      ignoredLinks: number;
+      finishBefore: string | null;
+      finishAfter: string | null;
+      note: string | null;
+    }
+  | { ok: false; why: string };
+
+/** Les dates d'un élément `from` deviennent `to` (début et fin, chacun sur sa clé réelle). */
+const moveTo = (from: { start: string; end: string }, to: { start: string; end: string }) => (iso: string) => (iso === from.start ? to.start : iso === from.end ? to.end : null);
+
+export function proposeReschedule(ctx: ShiftContext & { parentIds: ReadonlySet<string> }, mode: RescheduleMode): RescheduleProposal {
+  if (ctx.team === null) return { ok: false, why: M.RESCHEDULE_NO_CALENDAR };
+  // Dates fraîches : l'élément le plus récent plutôt que la ligne du modèle (comme `successorWrites`).
+  const fresh = new Map<string, Item | undefined>(ctx.model.planTasks.map((t) => [t.id, ctx.currentItem(t.id)]));
+  const tasks: RescheduleTask[] = ctx.model.planTasks.map((t) => {
+    const item = fresh.get(t.id);
+    const span = item ? planningSpan(ctx.def, item) : { start: t.start, end: t.end };
+    const start = span?.start ?? null;
+    const end = span?.end ?? null;
+    const writable = !!item && planMove(ctx.def, item, (iso) => iso).ok;
+    return {
+      id: t.id,
+      start,
+      end,
+      milestone: t.milestone,
+      category: t.category,
+      calendar: ctx.rowDays.get(t.id)?.calendar ?? null,
+      hasChildren: ctx.parentIds.has(t.id),
+      locked: !writable,
+      notBefore: mode === 'push' ? (t.milestone ? end : start) : null,
+    };
+  });
+  // « Dès que possible » : la première date du planning tient lieu de début du projet (aucune tâche ne passe avant).
+  const firstDay = tasks.reduce<string | null>((m, t) => (t.category === 'cancelled' || !t.start || !t.end ? m : [t.start, t.end].reduce((x, y) => (x === null || y < x ? y : x), m)), null);
+  const plan = reschedule({ tasks, links: ctx.model.cpmLinks, calendar: ctx.team, projectStart: mode === 'asap' ? firstDay : null });
+  if (plan.status === 'no_calendar') return { ok: false, why: M.RESCHEDULE_NO_CALENDAR };
+  if (plan.status === 'cycle') return { ok: false, why: M.rescheduleCycle(plan.ids.map(ctx.refOf)) };
+  const writes: Extract<RescheduleProposal, { ok: true }>['writes'] = [];
+  const lines: RescheduleLine[] = [];
+  const kept: Extract<RescheduleProposal, { ok: true }>['kept'] = plan.fixed.map((f) => ({ ref: ctx.refOf(f.id), why: f.reason, days: f.days }));
+  for (const m of plan.moves) {
+    const item = fresh.get(m.id)!;
+    const p = planMove(ctx.def, item, moveTo(planningSpan(ctx.def, item)!, { start: m.start, end: m.end }));
+    // Vérifié avant le calcul : un refus ici serait une incohérence ; il est dit, jamais écrit à moitié.
+    if (!p.ok) return { ok: false, why: `${ctx.refOf(m.id)} : ${p.why}` };
+    writes.push({ item, fields: p.fields, before: p.before, ref: ctx.refOf(m.id), days: m.days });
+    lines.push({ id: m.id, ref: ctx.refOf(m.id), days: m.days, before: m.before, after: { start: m.start, end: m.end } });
+  }
+  const mentions = plan.moves.map((m) => ({ mention: ctx.rowDays.get(m.id)?.mention ?? null }));
+  return { ok: true, mode, writes, lines, kept, ignoredLinks: plan.ignoredLinks, finishBefore: plan.finishBefore, finishAfter: plan.finishAfter, note: daysNote(mentions) };
+}
+
+/** Même proposition ? (mêmes tâches aux mêmes dates) : sinon le planning a changé depuis qu'elle a été montrée. */
+export const sameProposal = (a: RescheduleProposal, b: RescheduleProposal): boolean =>
+  a.ok && b.ok
+    ? a.lines.length === b.lines.length && a.lines.every((l, i) => l.id === b.lines[i]!.id && l.after.start === b.lines[i]!.after.start && l.after.end === b.lines[i]!.after.end)
+    : !a.ok && !b.ok && a.why === b.why;

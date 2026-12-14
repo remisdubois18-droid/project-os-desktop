@@ -9,6 +9,7 @@ import { BackendApp } from '../backend/app/backend-app';
 import { displayMediaGrant } from '../backend/app/media-gate';
 import { configureTechLog, logTech } from '../backend/app/tech-log';
 import { FileSecretStore, safeStorageCipher } from '../backend/app/secrets';
+import { configureSqliteBinding } from '../backend/db/sqlite';
 import { aclStatusMessage, hardenStationStorage, stationAclNotices } from '../backend/util/acl';
 import { refusedSecrets, VaultManager } from '../backend/app/vault';
 import { registerExtensionHost } from '../backend/modules/extensions/host-port';
@@ -44,6 +45,15 @@ if (rawDevUrl && DEV_ORIGIN === null) {
 // Isolation des tests de bout en bout et des profils portables (développement seulement, SEC-A-1).
 if (!app.isPackaged && process.env.PROJECT_OS_USER_DATA) app.setPath('userData', process.env.PROJECT_OS_USER_DATA);
 app.setName(APP_NAME);
+/**
+ * Module natif de SQLite (D-315) : `resources/sqlite/<plateforme>-<architecture>.node` en empaqueté (hors de app.asar :
+ * un module natif ne se charge pas depuis l'archive), le binaire précompilé du paquet en développement.
+ */
+function sqliteBindingPath(): string {
+  const name = `${process.platform}-${process.arch}.node`;
+  return app.isPackaged ? join(process.resourcesPath, 'sqlite', name) : join(__dirname, '..', '..', 'node_modules', 'better-sqlite3-multiple-ciphers', 'prebuilds', name);
+}
+
 // Interface en français : formats de date et libellés natifs de Chromium.
 app.commandLine.appendSwitch('lang', 'fr');
 
@@ -599,6 +609,9 @@ if (!app.requestSingleInstanceLock()) {
       storageWarnings.push(aclStatusMessage(app.getPath('userData'), { kind: 'failed', reason: 'échec simulé (aiguillage de développement)' }));
     }
     const keyringStore = new FileSecretStore(join(app.getPath('userData'), 'secrets.json'), safeStorageCipher(safeStorage, process.platform));
+    // Moteur SQLite chiffré (D-315) : module natif N-API livré hors de l'archive (`resources/sqlite/`, electron-builder.yml),
+    // ou pris dans node_modules en développement.
+    configureSqliteBinding(sqliteBindingPath());
     backend = new BackendApp({
       settingsDir: app.getPath('userData'),
       appName: APP_NAME,
@@ -623,6 +636,8 @@ if (!app.requestSingleInstanceLock()) {
       }),
       // Impression en PDF des documents produits en HTML (L-17) : fenêtre cachée sur une session dédiée, sans réseau.
       printer: new ElectronHtmlPrinter(),
+      // Clés des espaces gardées sur ce poste (D-315) : protégées par le chiffrement du système (DPAPI sous Windows).
+      keyCipher: safeStorageCipher(safeStorage, process.platform),
     });
     const b = backend;
     // Arrière-plan des rappels (EP-14, US-048) : icône de la zone de notification et démarrage avec la session Windows.

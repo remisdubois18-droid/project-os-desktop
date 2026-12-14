@@ -77,6 +77,7 @@ vi.mock('node:fs/promises', async (importOriginal) => {
 import { BackendApp } from '../../src/backend/app/backend-app';
 import { WorkspaceContentStore } from '../../src/backend/content-store/store';
 import { restoreArchive } from '../../src/backend/modules/backup/archive';
+import { keptDbKey } from '../helpers/backend';
 import { cleanStaleTemps, MARKER_FILE } from '../../src/backend/modules/backup/operation';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import type { BackendModule } from '../../src/backend/modules/types';
@@ -89,6 +90,9 @@ const PREPARATION = /\.espace\.restauration-/;
 const LEFTOVER = /Le dossier de préparation de la restauration n’a pas pu être supprimé : il contient une copie des données de la sauvegarde, supprimez-le \(.*\.espace\.restauration-/;
 
 const roots: string[] = [];
+/** D-315 : base sauvegardée chiffrée ; sa clé est celle gardée sur le poste d'essai qui l'a sauvegardée. */
+const restoreKept = (path: string, directory: string, known: string[], modules?: Parameters<typeof restoreArchive>[3], ctl?: Parameters<typeof restoreArchive>[4]) =>
+  restoreArchive(path, directory, known, modules, ctl, undefined, undefined, undefined, keptDbKey(roots));
 const apps: BackendApp[] = [];
 beforeEach(() => Object.assign(fault, { libcxx: false, locked: null, sorted: false, refusals: 0, lockedCalls: 0 }));
 afterEach(() => {
@@ -125,7 +129,8 @@ function makeApp(r: string, installation: string, modules: BackendModule[] = BAC
 async function archiveWithContent(r: string, modules: BackendModule[] = BACKEND_MODULES): Promise<{ archive: string; sha256: string }> {
   const dir = join(r, 'espaces', 'source');
   const app = makeApp(r, 'poste1', modules);
-  await app.call('workspace.create', { directory: dir, name: 'Espace' });
+  // Mot de passe de l'espace (D-315) : une archive en clair se restaure sur un autre poste avec lui.
+  await app.call('workspace.create', { directory: dir, name: 'Espace', password: 'essai-chiffrement', rememberOnStation: true });
   const p = await app.call('projects.create', { name: 'Projet', methodKey: 'builtin.simple' });
   await app.call('items.create', { projectId: p.id, typeKey: 'action', title: 'Avant restauration' });
   const source = join(r, 'piece-jointe.txt');
@@ -180,7 +185,7 @@ describe('M1 — restoreArchive : erreur d’origine jamais masquée par le retr
     const { archive } = await archiveWithContent(r);
     fault.libcxx = true;
     const target = join(r, 'cibles', 'nouveau', 'espace');
-    const err = await failure(restoreArchive(archive, target, []));
+    const err = await failure(restoreKept(archive, target, []));
     expect(PosError.is(err)).toBe(true);
     expect(err).toMatchObject({ code: 'WORKSPACE_TOO_NEW', message: expect.stringMatching(/version plus récente du logiciel/) });
     expect((err as PosError).message).not.toMatch(/supprimez-le/);
@@ -196,7 +201,7 @@ describe('M1 — restoreArchive : erreur d’origine jamais masquée par le retr
     const current = makeApp(r, 'poste2');
     const target = join(r, 'restaurations', 'espace');
     mkdirSync(dirname(target), { recursive: true });
-    await expect(current.call('backup.restore', { path: archive, directory: target })).rejects.toMatchObject({ code: 'WORKSPACE_TOO_NEW', details: { unknownMigrations: ['futur.0001_table'] } });
+    await expect(current.call('backup.restore', { path: archive, directory: target, workspacePassword: 'essai-chiffrement' })).rejects.toMatchObject({ code: 'WORKSPACE_TOO_NEW', details: { unknownMigrations: ['futur.0001_table'] } });
     expect(readdirSync(dirname(target))).toEqual([]);
     expect(fault.refusals).toBe(0);
   });
@@ -207,7 +212,7 @@ describe('M1 — restoreArchive : erreur d’origine jamais masquée par le retr
     const bad = tampered(archive, sha256);
     fault.libcxx = true;
     const target = join(r, 'cibles', 'nouveau', 'espace');
-    await expect(restoreArchive(bad, target, KNOWN)).rejects.toMatchObject({ code: 'WORKSPACE_INVALID', message: expect.stringMatching(/^La sauvegarde a été modifiée ou est endommagée : .*(Empreinte|Taille) incorrecte/) });
+    await expect(restoreKept(bad, target, KNOWN)).rejects.toMatchObject({ code: 'WORKSPACE_INVALID', message: expect.stringMatching(/^La sauvegarde a été modifiée ou est endommagée : .*(Empreinte|Taille) incorrecte/) });
     expect(existsSync(join(r, 'cibles'))).toBe(false);
     expect(fault.refusals).toBe(0);
   });
@@ -218,7 +223,7 @@ describe('M1 — restoreArchive : erreur d’origine jamais masquée par le retr
     fault.libcxx = true;
     const parent = join(r, 'cibles');
     mkdirSync(parent);
-    const err = await failure(restoreArchive(archive, join(parent, 'espace'), KNOWN, undefined, abortAfterExtraction()));
+    const err = await failure(restoreKept(archive, join(parent, 'espace'), KNOWN, undefined, abortAfterExtraction()));
     expect(err).toMatchObject({ code: 'CANCELLED', message: 'Opération annulée à votre demande. Aucun fichier partiel n’a été conservé.', details: { cancelled: true } });
     expect(readdirSync(parent)).toEqual([]);
     expect(fault.refusals).toBe(0);
@@ -230,7 +235,7 @@ describe('M1 — restoreArchive : erreur d’origine jamais masquée par le retr
     fault.libcxx = true;
     fault.locked = PREPARATION;
     const target = join(r, 'cibles', 'nouveau', 'espace');
-    const err = (await failure(restoreArchive(archive, target, []))) as PosError;
+    const err = (await failure(restoreKept(archive, target, []))) as PosError;
     expect(PosError.is(err)).toBe(true);
     expect(err.code).toBe('WORKSPACE_TOO_NEW');
     expect(err.message.startsWith('Cette sauvegarde provient d’une version plus récente du logiciel (migrations inconnues). Mettez le logiciel à jour pour la restaurer. ')).toBe(true);
@@ -246,7 +251,7 @@ describe('M1 — restoreArchive : erreur d’origine jamais masquée par le retr
     expect(existsSync(target)).toBe(false);
     // Verrou levé : la restauration suivante vers la même cible réussit.
     fault.locked = null;
-    await expect(restoreArchive(archive, target, KNOWN)).resolves.toMatchObject({ directory: target });
+    await expect(restoreKept(archive, target, KNOWN)).resolves.toMatchObject({ directory: target });
   });
 
   it('annulation et retrait impossible : CANCELLED gardé, mais le message ne prétend plus que rien n’a été conservé', async () => {
@@ -256,7 +261,7 @@ describe('M1 — restoreArchive : erreur d’origine jamais masquée par le retr
     fault.locked = PREPARATION;
     const parent = join(r, 'cibles');
     mkdirSync(parent);
-    const err = (await failure(restoreArchive(archive, join(parent, 'espace'), KNOWN, undefined, abortAfterExtraction()))) as PosError;
+    const err = (await failure(restoreKept(archive, join(parent, 'espace'), KNOWN, undefined, abortAfterExtraction()))) as PosError;
     expect(err).toMatchObject({ code: 'CANCELLED', details: { cancelled: true, leftoverDirectory: expect.stringMatching(PREPARATION) } });
     expect(err.message.startsWith('Opération annulée à votre demande. ')).toBe(true);
     expect(err.message).not.toMatch(/Aucun fichier partiel/);
@@ -269,7 +274,7 @@ describe('M1 — restoreArchive : erreur d’origine jamais masquée par le retr
     const { archive, sha256 } = await archiveWithContent(r);
     fault.libcxx = true;
     const target = join(r, 'cibles', 'espace');
-    await expect(restoreArchive(archive, target, KNOWN)).resolves.toMatchObject({ directory: target });
+    await expect(restoreKept(archive, target, KNOWN)).resolves.toMatchObject({ directory: target });
     expect(statSync(join(target, 'files', '.contents', sha256)).mode & 0o200).toBe(0);
     expect(preparations(dirname(target))).toEqual([]);
   });
@@ -329,7 +334,7 @@ describe('essais réels (aucune panne injectée) : vrais fichiers en lecture seu
     const r = root();
     const { archive } = await archiveWithContent(r);
     const target = join(r, 'cibles', 'nouveau', 'espace');
-    await expect(restoreArchive(archive, target, [])).rejects.toMatchObject({ code: 'WORKSPACE_TOO_NEW' });
+    await expect(restoreKept(archive, target, [])).rejects.toMatchObject({ code: 'WORKSPACE_TOO_NEW' });
     expect(existsSync(join(r, 'cibles'))).toBe(false);
   });
 
@@ -337,7 +342,7 @@ describe('essais réels (aucune panne injectée) : vrais fichiers en lecture seu
     const r = root();
     const { archive, sha256 } = await archiveWithContent(r);
     const target = join(r, 'cibles', 'nouveau', 'espace');
-    await expect(restoreArchive(tampered(archive, sha256), target, KNOWN)).rejects.toMatchObject({ code: 'WORKSPACE_INVALID', message: expect.stringMatching(/modifiée ou est endommagée/) });
+    await expect(restoreKept(tampered(archive, sha256), target, KNOWN)).rejects.toMatchObject({ code: 'WORKSPACE_INVALID', message: expect.stringMatching(/modifiée ou est endommagée/) });
     expect(existsSync(join(r, 'cibles'))).toBe(false);
   });
 
@@ -346,7 +351,7 @@ describe('essais réels (aucune panne injectée) : vrais fichiers en lecture seu
     const { archive } = await archiveWithContent(r);
     const parent = join(r, 'cibles');
     mkdirSync(parent);
-    await expect(restoreArchive(archive, join(parent, 'espace'), KNOWN, undefined, abortAfterExtraction())).rejects.toMatchObject({ code: 'CANCELLED' });
+    await expect(restoreKept(archive, join(parent, 'espace'), KNOWN, undefined, abortAfterExtraction())).rejects.toMatchObject({ code: 'CANCELLED' });
     expect(readdirSync(parent)).toEqual([]);
   });
 
