@@ -9,6 +9,7 @@ import { isoToday, launch, sandbox, shot } from './app';
 import { appelPont as appel } from './helpers/pont';
 import { controlerEcran, fenetre, fenetreOuverteVisible, focusVisible } from './helpers/w3-1-ecran';
 import { ongletProjet } from './helpers/onglets-projet';
+import { pickPerson } from './helpers/personne';
 
 test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   test.setTimeout(420_000);
@@ -61,7 +62,7 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   await ongletProjet(page, 'Actions', { exact: true });
   await page.getByRole('button', { name: '+ Action' }).click();
   await dialog().getByLabel('Titre').fill('Recenser les boîtes aux lettres');
-  await dialog().getByLabel('Responsable', { exact: true }).fill('Alex');
+  await pickPerson(dialog().getByLabel('Responsable', { exact: true }), 'Alex');
   await dialog().getByLabel('Échéance').fill(today);
   await controlerEcran(page, 'Fenêtre de création d’une action');
   await fenetreOuverteVisible(page, 'Fenêtre de création d’une action');
@@ -176,7 +177,7 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   await point1.getByRole('button', { name: /Proposer une action ou une décision/ }).click();
   await dialog().getByLabel('Nature de l’élément proposé').selectOption('action');
   await dialog().getByLabel('Intitulé').fill('Vérifier les 12 boîtes restantes');
-  await dialog().getByLabel('Responsable', { exact: true }).fill('Alex');
+  await pickPerson(dialog().getByLabel('Responsable', { exact: true }), 'Alex');
   await dialog().getByLabel('Échéance').fill(today);
   await dialog().getByRole('button', { name: 'Enregistrer la proposition' }).click();
   await expect(dialog()).toBeHidden();
@@ -200,7 +201,7 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   // 7. Décision prise (décideur et date), puis relance de l'application au milieu du parcours.
   await ongletProjet(page, 'Registre des décisions', { exact: true });
   await page.getByRole('button', { name: 'Basculer le 15 décembre' }).click();
-  await dialog().getByLabel('Décideur').fill('Direction des systèmes d’information');
+  await pickPerson(dialog().getByLabel('Décideur'), 'Direction des systèmes d’information');
   await dialog().getByLabel('Date de décision').fill(today);
   await controlerEcran(page, 'Fiche de la décision');
   await fenetreOuverteVisible(page, 'Fiche de la décision');
