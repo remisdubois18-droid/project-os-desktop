@@ -7,12 +7,16 @@ import { join } from 'node:path';
 import { launch, sandbox, shot } from './app';
 import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
 import { ongletProjet } from './helpers/onglets-projet';
+import { pickPerson } from './helpers/personne';
 
 test('RAID : bloc réglé dans le Studio, problème créé et vu dans l’onglet RAID', async () => {
   const s = sandbox();
   const { app, page } = await launch(s);
   await page.getByLabel('Nom de l’espace').fill('RAID');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'RAID'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('RAID');
 
@@ -53,7 +57,7 @@ test('RAID : bloc réglé dans le Studio, problème créé et vu dans l’onglet
   await expect(problems).toContainText('Aucun élément dans cette sélection.');
   await problems.getByRole('button', { name: 'Nouvel élément : Problème' }).click();
   await dialog.getByLabel('Titre').fill('Matériau non conforme');
-  await dialog.getByLabel('Personne en charge').fill('Carla');
+  await pickPerson(dialog.getByLabel('Personne en charge'), 'Carla');
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
   const row = problems.locator('tr[data-item-ref="PB-1"]');

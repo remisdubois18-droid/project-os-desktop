@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { addDays } from '../../src/core/domain/dates';
 import { isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { pickPerson } from './helpers/personne';
 
 /** L'élément est visible et entièrement dans son conteneur (pas coupé par une ellipse). */
 async function expectInside(inner: Locator, outer: Locator): Promise<void> {
@@ -27,6 +28,9 @@ test('gains rapides U1 : retard visible, décision, réunion tenue, menu, tablea
   const { app, page } = await launch(s);
   await page.getByLabel('Nom de l’espace').fill('Ergonomie');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Ergonomie'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
 
   // R4 : la méthode simple est proposée d'abord ; Objectif et Responsable visibles sans « Paramètres avancés ».
@@ -111,7 +115,7 @@ test('gains rapides U1 : retard visible, décision, réunion tenue, menu, tablea
   await ongletProjet(page, 'Décisions');
   await page.getByRole('button', { name: 'Choisir le prestataire' }).click();
   await expect(dialog.getByRole('button', { name: 'Enregistrer la décision' })).toBeDisabled();
-  await dialog.getByLabel('Décideur').fill('Alex Durand');
+  await pickPerson(dialog.getByLabel('Décideur'), 'Alex Durand');
   await dialog.getByLabel('Date de décision').fill(today);
   await expect(dialog.getByTestId('transition-dirty-hint')).toBeVisible();
   await expect(dialog.getByText('Selon la version enregistrée :')).toBeVisible();

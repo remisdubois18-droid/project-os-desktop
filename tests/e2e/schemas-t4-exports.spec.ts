@@ -88,6 +88,9 @@ test('exports PNG et PDF d’un schéma : image contrôlée et relue, PDF imprim
   await page.getByLabel('Nom de l’espace').fill('Schémas');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Schemas'));
   await page.getByLabel('Votre nom').fill('Camille');
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Méthode simple/ }).check();

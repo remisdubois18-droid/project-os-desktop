@@ -11,6 +11,7 @@ import { withRecommendedFinance } from '../../src/core/finance/recommended';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { holidayDates } from '../../src/core/domain/public-holidays';
+import { pickPerson } from './helpers/personne';
 
 /**
  * R5-D1 (a), BAO-4 relance 6 : semaine d'essai calculée à partir du jour, mêmes jours de la semaine qu'avant (lundi à vendredi) :
@@ -62,6 +63,9 @@ test('budget expliqué, dépassements, annulation, charge au-delà de la capacit
   let { app, page } = await launch(s);
   await page.getByLabel('Nom de l’espace').fill('Finances');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Finances'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await publishTestMethod(page);
 
@@ -125,7 +129,7 @@ test('budget expliqué, dépassements, annulation, charge au-delà de la capacit
   const createAction = async (title: string, start: string | null, due: string, load: string) => {
     await page.getByRole('button', { name: '+ Action' }).click();
     await dialog.getByLabel('Titre').fill(title);
-    await dialog.getByLabel('Responsable').fill('Alice');
+    await pickPerson(dialog.getByLabel('Responsable'), 'Alice');
     if (start) await dialog.getByLabel('Début').fill(start);
     await dialog.getByLabel('Échéance').fill(due);
     await dialog.getByLabel('Charge (j)').fill(load);
@@ -168,6 +172,9 @@ test('capacité : deux ressources dont les noms ne diffèrent que par un accent 
   const { app, page } = await launch(s);
   await page.getByLabel('Nom de l’espace').fill('Accents');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Accents'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   // Les méthodes fournies n'ont plus de charge d'exemple (retrait avant diffusion) : méthode de test publiée explicitement.
   await publishTestMethod(page);
@@ -180,7 +187,7 @@ test('capacité : deux ressources dont les noms ne diffèrent que par un accent 
   for (const who of ['Chloé', 'Chloë']) {
     await page.getByRole('button', { name: '+ Action' }).click();
     await dialog.getByLabel('Titre').fill(`Travail de ${who}`);
-    await dialog.getByLabel('Responsable').fill(who);
+    await pickPerson(dialog.getByLabel('Responsable'), who);
     await dialog.getByLabel('Échéance').fill(W.fri);
     await dialog.getByLabel('Charge (j)').fill('3');
     await dialog.getByRole('button', { name: 'Créer' }).click();

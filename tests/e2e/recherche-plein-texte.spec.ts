@@ -66,6 +66,9 @@ test('texte d’un PDF de Documents et des pièces jointes d’une carte et d’
   const { app, page } = await launch(s);
   await page.getByLabel('Nom de l’espace').fill('Recherche');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Recherche'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
   const project = await api<{ id: string }>(page, 'projects.create', { name: 'Rénovation de l’école', code: 'ECO', methodKey: 'builtin.simple' });

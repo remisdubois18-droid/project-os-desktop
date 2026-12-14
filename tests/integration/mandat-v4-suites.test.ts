@@ -273,6 +273,9 @@ describe('v4-suites F — l’export anonymisé ne laisse en clair aucun nom sai
     const { app, p, anonyme } = await comite('essai.v4r3', { type: 'text' });
     const a = await app.call('items.create', { projectId: p.id, typeKey: 'action', title: 'Qui relance ?', fields: { responsable: '?' } });
     await reaffecter(app, a.id, { responsable: 'Claire' });
+    // D-319 : « ? » choisi dans le champ a été inscrit comme fiche ; plus cité, il est retiré de la liste des personnes.
+    const fiche = (await app.call('people.list')).people.find((x) => x.name === '?')!;
+    await app.call('people.remove', { id: fiche.id });
     const text = await anonyme();
     expect(text).toContain('Qui relance ?');
     expect(text).not.toContain('Qui relance Personne');
@@ -282,6 +285,9 @@ describe('v4-suites F — l’export anonymisé ne laisse en clair aucun nom sai
     const { app, p, anonyme } = await comite('essai.v4r4', { type: 'text' });
     const a = await app.call('items.create', { projectId: p.id, typeKey: 'action', title: 'Livraison du 01/03/2027', fields: { responsable: '01/03/2027' } });
     await reaffecter(app, a.id, { responsable: 'Claire' });
+    // D-319 : « 01/03/2027 » choisi dans le champ a été inscrit comme fiche ; plus cité, il est retiré de la liste des personnes.
+    const fiche = (await app.call('people.list')).people.find((x) => x.name === '01/03/2027')!;
+    await app.call('people.remove', { id: fiche.id });
     const text = await anonyme();
     expect(text).toContain('Livraison du 01/03/2027');
   }, 120_000);

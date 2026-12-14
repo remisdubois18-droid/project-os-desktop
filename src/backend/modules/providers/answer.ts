@@ -6,7 +6,8 @@
  *   de contrôle et les marques de sens d'écriture sont retirés.
  * - Une source n'est **vérifiée** que si sa référence est égale à l'une des références envoyées (jamais par
  *   sous-chaîne) ; seule une source vérifiée porte un objet.
- * - Toute autre clé que `answer` et `sources` est ignorée (`proposals` comprise : aucune proposition en v1).
+ * - Toute autre clé que `answer` et `sources` est ignorée ici ; la clé `changements` (changements proposés, D-324) est lue à
+ *   part par `readAskProposals` (`src/core/providers/ask-proposals.ts`).
  * - Aucun message du fournisseur n'est recopié dans un texte à garder.
  */
 import { CONTROL_CHARS } from '../../../core/domain/text';
