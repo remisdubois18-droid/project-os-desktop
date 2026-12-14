@@ -10,7 +10,6 @@ import type { DependencyEdge, DependencyEnd, DependencyOverview, SharedWorkload 
 import type { Item, Link, Project } from '../../src/core/contracts/entities';
 import { simpleMethod as def } from '../../src/core/methods/builtin';
 import { calendarFor } from '../../src/core/domain/workcal-resolve';
-import { MASKED_ITEM_LABEL, MASKED_PROJECT_LABEL } from '../../src/core/access/masking';
 import { SHIFT_MAX } from '../../src/core/domain/successor-shift';
 import { SLIP_MAX_PROJECTS, SLIP_NOTHING_WRITTEN, SLIP_RULES, SLIP_UNREAD } from '../../src/core/portfolio/dependency-slip';
 
@@ -135,21 +134,10 @@ describe('mandat-l4-4 — bouton « Simuler un glissement » dans l’onglet « 
     expect(render(createElement(DependenciesTab, { ctx: ctxOf(RESEAU, [fibre, local]) }))).not.toContain('Simuler un glissement');
   });
 
-  it('amont de remplacement ou masqué : pas de bouton (l’élément n’est pas consultable ici)', () => {
+  it('amont de remplacement : pas de bouton (l’élément n’est pas consultable ici)', () => {
     const replaced = { ...end(fibre, RESEAU), nature: 'replacement' } as DependencyEnd;
     overview = { edges: [edge('lien-1', end(baies, FERRY), replaced)], rules: [] } as unknown as DependencyOverview;
     expect(render(createElement(DependenciesTab, { ctx: ctxOf(RESEAU, [fibre]) }))).not.toContain('Simuler un glissement');
-    // Amont masqué, sous ses deux formes (`isMaskedEnd`) : la marque `nature: 'masked'`, ou le triplet neutre (réf. « — », titre et projet
-    // masqués) sur une extrémité `nature: 'real'`. Une ligne en clair à côté : la table est bien rendue, seul son bouton paraît.
-    const soudure = action('soudure', RESEAU.id, 'R-2', 'Soudure', '2026-12-15', '2026-12-16');
-    const neutral = { ...end(soudure, RESEAU), ref: '—', title: MASKED_ITEM_LABEL, projectName: MASKED_PROJECT_LABEL } as DependencyEnd;
-    for (const masked of [{ ...neutral, nature: 'real' }, { ...neutral, nature: 'masked' }] as DependencyEnd[]) {
-      overview = { edges: [edge('lien-2', end(cablage, JAURES), end(fibre, RESEAU)), edge('lien-9', end(baies, FERRY), masked)], rules: [] } as unknown as DependencyOverview;
-      const incoming = render(createElement(DependenciesTab, { ctx: ctxOf(RESEAU, [fibre, soudure]) })).split('data-portfolio="necessaire-a"')[1]!.split('</table>')[0]!;
-      expect(incoming, masked.nature).toContain(MASKED_ITEM_LABEL);
-      expect(incoming.match(/data-portfolio="simuler-glissement"/g), masked.nature).toHaveLength(1);
-      expect(incoming, masked.nature).toContain('aria-label="Simuler un glissement de R-1 Fibre"');
-    }
   });
 });
 

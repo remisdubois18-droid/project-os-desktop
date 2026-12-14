@@ -1,19 +1,11 @@
 /** B3 étape 2 : droit, portée, capture et paramètres de `documents.reusePlan` ; paramètre `carryOver` de `documents.generate`. */
 import { describe, expect, it } from 'vitest';
 import { API_MODULE_PARAMS } from '../../src/core/contracts/api';
-import { buildRules } from '../../src/core/access';
 import { documentsModule } from '../../src/backend/modules/documents';
 
-const RULES = buildRules(API_MODULE_PARAMS);
 const schema = (m: string) => API_MODULE_PARAMS.documents![m] as import('zod').ZodType;
 
 describe('documents.reusePlan', () => {
-  it('lecture, cible « le document avant le projet » comme la génération', () => {
-    const r = RULES.get('documents.reusePlan');
-    expect(r).toBeDefined();
-    expect(r).toMatchObject({ nature: 'read', status: 'precise' });
-    expect(r!.target).toEqual(RULES.get('documents.generate')!.target);
-  });
   it('déclarée non captée', () => {
     expect(documentsModule.replication?.uncapturedMethods).toContain('documents.reusePlan');
   });

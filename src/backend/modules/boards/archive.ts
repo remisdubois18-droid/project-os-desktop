@@ -36,7 +36,6 @@ import {
 } from '../../../core/domain/board-archive';
 import { validateSelection } from '../../../core/domain/board-selection';
 import type { WorkspaceSession } from '../../workspace/session';
-import { decidedForCaller, designatedObject } from '../core/proposals';
 import { effectivePlacement, needsIntake } from '../../../core/domain/board-status';
 import { statusLayout } from './status-choice';
 
@@ -58,11 +57,7 @@ const UNKNOWN_CARD = 'Une carte de la liste n’existe pas dans ce projet : rouv
 const NOT_IN_BOARD = 'Une carte de la liste n’est pas dans ce tableau.';
 const DELETED_CARD = 'Une carte de la liste est supprimée : restaurez-la d’abord depuis les éléments supprimés.';
 const UNKNOWN_COLUMN = COLUMN_UNKNOWN_MESSAGE;
-const NOT_WRITABLE = 'Vous ne pouvez pas modifier toutes les cartes de la liste : aucune n’a été archivée.';
-const NOT_WRITABLE_RESTORE = 'Vous ne pouvez pas modifier toutes les cartes de la liste : aucune n’a été restaurée.';
-const NOT_WRITABLE_INTAKE = 'Vous ne pouvez pas modifier toutes les cartes sans colonne : la colonne des cartes nouvelles n’a pas été changée.';
 const ARCHIVE_MAX = 500;
-const NOT_WRITABLE_MOVE = 'Vous ne pouvez pas modifier toutes les cartes de la liste : aucune n’a été déplacée.';
 const ARCHIVED_CARD = 'Une carte de la liste est archivée : restaurez-la d’abord.';
 const MIXED_MESSAGE = 'Ce tableau mélange des cartes avec et sans statuts : il ne peut pas s’afficher. Corrigez la méthode (menu Méthodes).';
 
@@ -79,12 +74,6 @@ export class BoardArchiveService {
 
   private get replayed(): boolean {
     return this.s.callInfo().replayed;
-  }
-
-  /** Le point (ou l'origine) décide des droits ; un poste qui rejoue une opération reçue ne les refait pas. */
-  private get decidesRights(): boolean {
-    const info = this.s.callInfo();
-    return !(info.replayed && info.replaySource === 'received');
   }
 
   private board(projectId: string, viewKey: string, write: boolean): Board {
@@ -105,15 +94,6 @@ export class BoardArchiveService {
     const rows = ids.map((id) => this.s.db.get<CardRow>('SELECT id, project_id, type_key, ref, deleted_at FROM items WHERE id = ?', id));
     if (rows.some((r) => r === undefined || r.project_id !== projectId)) throw new PosError('NOT_FOUND', UNKNOWN_CARD);
     return rows as CardRow[];
-  }
-
-  /** Droit d'écrire sur **chaque** carte (type et objet) : une seule carte refusée refuse la liste entière. */
-  private assertMayWrite(cards: readonly CardRow[], message: string): void {
-    if (!this.decidesRights) return;
-    for (const card of cards) {
-      const { target } = designatedObject(this.s, card.id);
-      if (!decidedForCaller(this.s, 'update', 'board.placeCard', target, 'archive')) throw new PosError('FORBIDDEN', message);
-    }
   }
 
   /** Cartes archivées du projet (non supprimées), dans l'ordre de l'archivage ; avec `view`, celles dont le type est dans ce tableau. */
@@ -196,7 +176,6 @@ export class BoardArchiveService {
     const cards = this.cards(b.project.id, itemIds);
     if (cards.some((c) => !b.view.typeKeys.includes(c.type_key))) throw new PosError('VALIDATION', NOT_IN_BOARD);
     if (!this.replayed && cards.some((c) => c.deleted_at !== null)) throw new PosError('IMMUTABLE', DELETED_CARD);
-    this.assertMayWrite(cards, NOT_WRITABLE);
     const now = this.s.now();
     const who = this.s.actor.name;
     for (const card of cards) {
@@ -220,7 +199,6 @@ export class BoardArchiveService {
       // Au rejeu, une colonne qui existe ailleurs (autre projet ou autre tableau) est une opération forgée : refusée en entier.
       const foreign = (id: string) => !columns.has(id) && this.s.db.get('SELECT 1 AS x FROM board_columns WHERE id = ?', id) !== undefined;
       if (p.cards.some((c) => c.columnId !== null && (this.replayed ? foreign(c.columnId) : !columns.has(c.columnId)))) throw new PosError('NOT_FOUND', UNKNOWN_COLUMN);
-      this.assertMayWrite(rows, NOT_WRITABLE_RESTORE);
       const now = this.s.now();
       const who = this.s.actor.name;
       p.cards.forEach((c, i) => {
@@ -333,7 +311,6 @@ export class BoardArchiveService {
       }
       const cards = p.cardIds.length === 0 ? [] : this.cards(b.project.id, p.cardIds);
       if (cards.some((c) => !b.view.typeKeys.includes(c.type_key))) throw new PosError('VALIDATION', NOT_IN_BOARD);
-      this.assertMayWrite(cards, NOT_WRITABLE_INTAKE);
       const now = this.s.now();
       const who = this.s.actor.name;
       if (p.previousId !== null && known(p.previousId)) for (const card of cards) this.upsertPlacement(b.project.id, b.view.key, card.id, p.previousId, now, who);
@@ -433,7 +410,6 @@ export class BoardArchiveService {
       const cards = this.cards(b.project.id, ids);
       if (cards.some((c) => !b.view.typeKeys.includes(c.type_key))) throw new PosError('VALIDATION', NOT_IN_BOARD);
       if (!this.replayed && cards.some((c) => c.deleted_at !== null)) throw new PosError('IMMUTABLE', DELETED_CARD);
-      this.assertMayWrite(cards, NOT_WRITABLE_MOVE);
       const now = this.s.now();
       const who = this.s.actor.name;
       p.cards.forEach((c, i) => {
@@ -476,7 +452,6 @@ export class BoardArchiveService {
         if (cards.some((c) => c.deleted_at !== null)) throw new PosError('IMMUTABLE', DELETED_CARD);
         if (cards.some((c) => this.isArchived(c.id))) throw new PosError('VALIDATION', ARCHIVED_CARD);
       }
-      this.assertMayWrite(cards, NOT_WRITABLE_MOVE);
       const now = this.s.now();
       const who = this.s.actor.name;
       const changedIds: string[] = [];

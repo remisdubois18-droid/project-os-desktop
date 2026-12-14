@@ -69,4 +69,14 @@ export const peopleMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'people.0004_drop_account_links',
+    description: 'Audit du 2026-12-11 (D-313) : la V1 est individuelle ; le lien personne-compte et son historique sont retirés',
+    up(db) {
+      db.exec(`
+        UPDATE people SET account_id = NULL;
+        DROP TABLE IF EXISTS people_account_links;
+      `);
+    },
+  },
 ];

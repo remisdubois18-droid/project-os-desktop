@@ -200,14 +200,3 @@ describe('T6a : ordre d’écriture et rejeu partiel', () => {
     expect((await layout(w2))['Libre 1']).toBe('C');
   });
 });
-
-describe('T6a : droits', () => {
-  it('le droit de board.setIntakeColumn est celui de board.updateColumn (groupe « projects »)', async () => {
-    const { CAPABILITY_PRECISIONS } = await import('../../src/core/access/catalog');
-    const a = CAPABILITY_PRECISIONS['board.setIntakeColumn'];
-    const b = CAPABILITY_PRECISIONS['board.updateColumn'];
-    expect(a).toBeDefined();
-    expect({ group: a!.group, nature: a!.nature }).toEqual({ group: b!.group, nature: b!.nature });
-    expect(a!.group).toBe('projects');
-  });
-});

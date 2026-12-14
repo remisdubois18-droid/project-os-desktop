@@ -27,23 +27,6 @@ export const distinctToast = (names: readonly [string, string]): string => `La f
 export const againToast = (names: readonly [string, string]): string => `La fusion de « ${names[0]} » et « ${names[1]} » peut de nouveau être proposée`;
 /** Compte sans le droit de lire la liste : l'écran s'abstient d'appeler (aucun refus inscrit au Journal) et le dit. */
 export const PEOPLE_LIST_NO_RIGHT = 'Vous n’avez pas le droit de consulter la liste des personnes.';
-/** EQUIPE-DROITS 5a (D-274, réponse 10) : le texte du refus du serveur (`people.setAccount`), mot pour mot. */
-export const SELF_LINK_NOTE = 'Vous ne pouvez pas vous relier vous-même à une personne de la liste : demandez-le à un autre chef de projet ou à l’administrateur.';
-/** EQUIPE-DROITS 5b (D-274, Q-5a-1) : le texte du refus du serveur (`people.merge`), mot pour mot ; dit dans la fenêtre de fusion. */
-export const SELF_MERGE_NOTE = 'Vous ne pouvez pas fusionner un nom dans votre propre personne : demandez-le à un autre chef de projet ou à l’administrateur.';
-/**
- * EQUIPE-DROITS 5 (D-274, réponse 27) — seul texte de l'historique du lien personne-compte. `null` : lien sans ligne (posé avant cette
- * version). `current` : sous « compte de l'équipe », qui a posé le lien en cours. Sinon une ligne de l'historique. Un nom `null` est celui
- * d'un compte qui n'est plus parmi les comptes actifs lus par l'écran ; `when` est la date déjà mise en forme.
- */
-export function accountLinkText(link: { linked: boolean; account: string | null; by: string | null; when: string } | null, form: 'current' | 'history' = 'history'): string {
-  if (link === null) return 'lien posé avant cette version';
-  const gone = 'un compte qui n’est plus actif';
-  const by = `par ${link.by ?? gone}, le ${link.when}`;
-  if (form === 'current') return `liée ${by}`;
-  if (link.linked) return `reliée ${link.account === null ? `à ${gone}` : `au compte de ${link.account}`} ${by}`;
-  return `déliée ${link.account === null ? `d’${gone}` : `du compte de ${link.account}`} ${by}`;
-}
 /** Dit sous le champ de renommage : renommer ne pose aucun alias. */
 export const RENAME_NOTE = 'Renommer ne fusionne rien : les éléments qui portent l’ancien nom ne sont plus comptés avec la personne, sauf fusion confirmée ensuite.';
 
@@ -60,7 +43,7 @@ export interface MergeContext {
  * ne dit pas si des temps existent), ajoutée en fin de fenêtre seulement quand la personne absorbée est inscrite dans la liste.
  */
 const mergeTimesText = (keep: string, absorb: string): string =>
-  `Les temps passés saisis pour « ${absorb} » suivront « ${keep} », sauf dans les projets clôturés ou archivés et, en équipe, si « ${keep} » est la personne de votre propre compte : ils y resteront comptés sans nom, comme ceux d’une personne retirée de la liste. Défaire la fusion ne les rend pas.`;
+  `Les temps passés saisis pour « ${absorb} » suivront « ${keep} », sauf dans les projets clôturés ou archivés : ils y resteront comptés sans nom, comme ceux d’une personne retirée de la liste. Défaire la fusion ne les rend pas.`;
 
 /**
  * Phrase de la fenêtre de confirmation : **tout** ce que la fusion fait (une seule écriture déplacée ; la personne gardée inscrite si
@@ -68,10 +51,6 @@ const mergeTimesText = (keep: string, absorb: string): string =>
  */
 export const mergeConfirmText = (keep: string, absorb: string, ctx: MergeContext = { keepListed: true, absorbListed: false }): string =>
   `Seule l’écriture « ${absorb} » est déplacée : elle deviendra une autre écriture de « ${keep} ».${ctx.keepListed ? '' : ` « ${keep} » sera inscrite dans la liste des personnes.`}${ctx.absorbListed ? ` « ${absorb} » quittera la liste des personnes.` : ''} Les éléments des projets ne sont pas modifiés : ceux qui portent « ${absorb} » seront comptés avec « ${keep} » dans la charge du projet et la charge partagée, et les jours de travail notés sous « ${absorb} » vaudront pour « ${keep} » si cette personne n’en a pas sous son nom. Vous pourrez défaire cette fusion dans la liste des personnes : « ${absorb} » redeviendra un nom à part${ctx.absorbListed ? ', hors liste : défaire la fusion ne la réinscrit pas' : ''}.${ctx.absorbListed ? ` ${mergeTimesText(keep, absorb)}` : ''}`;
-
-/** Fenêtre de confirmation du lien à un compte d'un autre nom : c'est une fusion (B2). */
-export const linkConfirmText = (person: string, account: string): string =>
-  `« ${person} » prendra le nom du compte, « ${account} », et « ${person} » deviendra une autre écriture de ce compte : c’est une fusion de deux écritures. Les éléments des projets ne sont pas modifiés : ceux qui portent « ${person} » seront comptés avec « ${account} ». Pour la défaire : « Aucun compte », en reprenant le nom « ${person} ».`;
 
 export const mergedToast = (keep: string, absorb: string): string => `« ${absorb} » est maintenant comptée avec « ${keep} »`;
 export const unmergedToast = (name: string, alias: string): string => `« ${alias} » n’est plus comptée avec « ${name} »`;

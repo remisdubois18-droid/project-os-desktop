@@ -13,7 +13,6 @@
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import { STARTER_MODULE_ID, type MethodDefinition } from '../../src/core/contracts/method';
 import { phasesMethod_1_0_0 } from '../../src/core/methods/builtin';
 import { starterItems, starterRequest, type StarterRequest } from '../../src/core/studio/starter-items';

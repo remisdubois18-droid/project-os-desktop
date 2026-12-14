@@ -31,7 +31,7 @@
  * ou une sortie d'étape dont elle est le décideur attendu. Affichage seulement.
  */
 import type { MeetingSummary } from '../../../core/contracts/api/meetings';
-import { designatedOn } from '../../../core/access/designation';
+import { designatedOn } from '../../../core/people/designation';
 import { MY_WORK_ENCARTS } from '../../../core/ui/templates';
 import type { DependencyEdge } from '../../../core/contracts/api/portfolio';
 import type { Item, PhaseOverview, ProjectSummary, Proposal } from '../../../core/contracts/entities';

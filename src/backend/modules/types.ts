@@ -4,11 +4,10 @@
  */
 import type { ApiMethod, ApiParsedParams, ApiResponse, ApiResult } from '../../core/contracts/api';
 import type { FileRef, UncapturedReason } from '../../core/contracts/capture';
-import type { Actor, FieldValues, Item, LinkEnd, ModuleCell, Project, WorkspaceOpening } from '../../core/contracts/entities';
+import type { Actor, FieldValues, Item, ModuleCell, Project, WorkspaceOpening } from '../../core/contracts/entities';
 import type { Issue, PosErrorData } from '../../core/contracts/errors';
 import type { GuestMeetingDocument } from '../../core/contracts/api/meetings';
 import type { MethodDefinition } from '../../core/contracts/method';
-import type { PartialItemDocument, PartialProjectDocument } from '../../core/sync';
 import type { Migration } from '../db/migrations';
 import type { Db } from '../db/sqlite';
 import type { BackendApp } from '../app/backend-app';
@@ -17,7 +16,6 @@ import type { MediaGate } from '../app/media-gate';
 import type { PrintPort } from '../app/print-gate';
 import type { ServiceOperation } from '../workspace/call-context';
 import type { WorkspaceSession } from '../workspace/session';
-import type { RowScope } from '../../core/sync';
 
 export type HandlerFn = (params: never) => unknown;
 export type HandlerTable = Record<string, HandlerFn>;
@@ -236,17 +234,6 @@ export interface ReplayRequest {
    * jamais un droit : le contrôle d'accès est le même quelle que soit la source.
    */
   source?: ReplaySource;
-  /**
-   * Portée transmise par l'opération tirée (champ `scopes` de `pulledOperationV2Schema`, R-48 lot L1 ; propagation
-   * au contexte de rejeu complétée au lot L3.3, additif consigné) : les lignes qu'elle a écrites, d'après le schéma
-   * de portée des tables — le point l'a déjà décidée ; sur le poste qui la reçoit, un rejeu de source `'received'`
-   * dont la portée couvre la cible ne refait ni décision, ni délégation, ni existence (« le point fait foi »).
-   * Transportée par l'opération, **jamais déduite du nom de la méthode** ; absente pour un rejeu local. Forme du
-   * fil : un tableau de portées de ligne (`rowScopeSchema`, 1000 au plus) ; toute autre valeur refuse le rejeu
-   * (`VALIDATION`, rien n'est écrit). Une portée `account` ne couvre aucune cible d'accès (donnée propre au
-   * compte du poste) ; portée absente ou vide : contrôles inchangés.
-   */
-  scopes?: readonly RowScope[];
 }
 
 /** Sources d'un rejeu (`ReplayRequest.source`, K14L-4). */
@@ -477,40 +464,6 @@ export interface MeetingGuestPorts {
   guestsOf(session: WorkspaceSession, objectId: string): readonly string[];
   /** Document de la réunion pour un invité (Q-14, Q-7, Q-21 (b)) ; `null` si l'identifiant n'est pas une réunion. */
   guestDocument(session: WorkspaceSession, meetingId: string): GuestMeetingDocument | null;
-}
-
-/**
- * Port de lecture d'une extrémité de remplacement pour le point (lot L5-2, gel L5-0 §D8 ; précédent
- * `MeetingGuestPorts` — écart borné consigné par REP-20261008-2130 point 5 : le fichier du module noyau qui la
- * fournira est attribué à COORD ; la déclaration est posée ici en additif minimal). Lecture seule, dans la
- * session donnée ; `null` : objet absent.
- */
-export interface LinkEndPorts {
-  /**
-   * Charge D8 de l'extrémité de remplacement de `itemId` (cible `links.to_id` hors portée du poste) : référence,
-   * titre, état, catégorie, suppression, `computedAt` — jamais de nom ni de statut de projet, de type ni de dates.
-   */
-  linkEnd(session: WorkspaceSession, itemId: string): LinkEnd | null;
-}
-
-/**
- * Port de lecture des **copies partielles** détenues par le poste (lot L5-3, REP-20261009-0930 point 2 —
- * additif minimal autorisé, précédent `MeetingGuestPorts`/`LinkEndPorts`) : fourni par le module `sync`, seul
- * lecteur de `sync_copy_documents` (table propre au poste, écrite par la synchronisation seule — lot L2-f), et
- * consulté par le noyau quand la ligne réelle est absente (`projects.get`/`list`, `items.get`/`list`). Le réel
- * prime toujours ; sans le port, comportement antérieur (`NOT_FOUND` ou liste inchangée). **Lecture seule** :
- * aucune méthode d'écriture ne vise les tables des copies ; les documents rendus sont validés par les schémas
- * du protocole 2 (fail-closed : une ligne corrompue lève `INTERNAL`, jamais une absence silencieuse).
- */
-export interface StationCopiesPorts {
-  /** Copie partielle d'un projet (document `project` du tirage v2) ; `null` si le poste n'en détient pas. */
-  projectCopy(session: WorkspaceSession, projectId: string): PartialProjectDocument | null;
-  /** Copies partielles de projets détenues par le poste (tous les documents `project`), ordre déterministe. */
-  projectCopies(session: WorkspaceSession): readonly PartialProjectDocument[];
-  /** Copie partielle d'un objet (document `item`) ; `null` si le poste n'en détient pas. */
-  itemCopy(session: WorkspaceSession, itemId: string): PartialItemDocument | null;
-  /** Objets détenus en copie partielle d'un projet donné (documents `item` dont `projectId` vaut celui demandé). */
-  itemCopies(session: WorkspaceSession, projectId: string): readonly PartialItemDocument[];
 }
 
 /* ------------------------------------------------------------------ Contenus : fichiers gérés (C5) et partages (ADR-K8) */
@@ -825,13 +778,6 @@ export interface BackendModule {
   objectFileDirs?: readonly ObjectFileDirDeclaration[];
   /** Ports des réunions pour R-48 (lot L0) ; fournis par le seul module des réunions, en L4. */
   meetingGuests?: MeetingGuestPorts;
-  /** Port de l'extrémité de remplacement des liens pour le point (lot L5-2, gel §D8) ; à fournir par le module noyau. */
-  linkEnds?: LinkEndPorts;
-  /**
-   * Port de lecture des copies partielles détenues par le poste (lot L5-3, REP-20261009-0930 point 2) ; fourni
-   * par le seul module `sync`, consulté par le noyau quand la ligne réelle est absente.
-   */
-  stationCopies?: StationCopiesPorts;
 }
 
 /** Contrôleurs des blocs de modules d'une définition de méthode, par identifiant de module. */

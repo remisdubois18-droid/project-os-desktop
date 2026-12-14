@@ -8,7 +8,6 @@ import type { StateCategory } from '../../../core/contracts/method';
 import { effectiveTiming, isDependencyType, isValidLag, LAG_MAX, LAG_MIN } from '../../../core/domain/link-timing';
 import type { WorkspaceSession } from '../../workspace/session';
 import { notFound } from './errors';
-import { attachmentCheckedHere, decidedForCaller, designatedObject } from './proposals';
 
 /** Ligne `links` ; exportée avec `toLink` pour le portefeuille (une seule lecture du type et du décalage, CH-12). */
 export interface LinkRow {
@@ -154,17 +153,8 @@ export class LinkService {
     return { type, lag, given };
   }
 
-  /**
-   * `opts.targetRead` (EQUIPE-DROITS, relance 1 de 1b, décision (d) de la coordination, CH-283 ; étape 1b-suite, décision (i), CH-293) : posé par
-   * la seule méthode d'API `links.create` (`handlers.ts`, appels imbriqués d'un assistant ou d'une extension compris) — la **source et la cible**
-   * doivent être lues par le compte de l'appel (`items.get`), sinon la réponse est **exactement** celle d'un identifiant inconnu. Sans cela, un
-   * lien posé par le compte lui rendrait l'extrémité réduite (référence, titre, état) d'un élément qu'il ne lit pas, et une source non lue
-   * répondrait autrement qu'une source inconnue (« doit appartenir au projet du lien » : elle existe). L'option garde son nom. Appels internes
-   * du noyau (acceptation d'une proposition, réunions) : inchangés.
-   */
   create(
     params: { projectId: string; fromId: string; toId: string; kind: string; dependencyType?: string | undefined; lagDays?: number | undefined },
-    opts: { targetRead?: boolean } = {},
   ): Link {
     // Un seul instant pour l'opération (relance 2) : l'heure de pose écrite ici est celle que les autres postes et le point reprennent au rejeu ; la règle
     // du retrait (`pairMemory`) compare ces heures, qui doivent donc être les mêmes partout.
@@ -175,17 +165,7 @@ export class LinkService {
       const project = this.s.projects.getForWrite(params.projectId, 'link', 'links.create');
       this.s.projects.assertWritable(project);
       const from = this.s.items.get(params.fromId);
-      // Décision (i) : la source d'abord, **avant** de lire la cible — une source non lue répond comme une source inconnue, quelle que soit la
-      // cible. Même garde, même aide et même décision à blanc que (d) ci-dessous (CH-12), sans trace de refus.
-      if (opts.targetRead && attachmentCheckedHere(this.s) && !decidedForCaller(this.s, 'link', 'items.get', designatedObject(this.s, from.id).target, 'Source d’un lien')) {
-        throw notFound('Élément', params.fromId);
-      }
       const to = this.s.items.get(params.toId);
-      // Décision (d) : avant tout autre contrôle sur `to` (aucun refus ne doit dire qu'il existe, ni son projet, ni qu'il est supprimé). Décision à
-      // blanc (`decidedForCaller`, CH-12 : la même aide que les règles d'E2), sans trace de refus ; à l'origine et au point, jamais au rejeu reçu.
-      if (opts.targetRead && attachmentCheckedHere(this.s) && !decidedForCaller(this.s, 'link', 'items.get', designatedObject(this.s, to.id).target, 'Cible d’un lien')) {
-        throw notFound('Élément', params.toId);
-      }
       if (from.projectId !== project.id) throw new PosError('VALIDATION', 'L’élément source doit appartenir au projet du lien.');
       if (to.projectId !== project.id && !(CROSS_PROJECT_LINK_KINDS as readonly string[]).includes(params.kind)) {
         throw new PosError('VALIDATION', 'Les deux éléments doivent appartenir au même projet pour ce genre de lien.');

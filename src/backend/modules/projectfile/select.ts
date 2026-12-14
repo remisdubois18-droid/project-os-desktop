@@ -5,7 +5,7 @@
  * fabrication si elle peut porter des données d'un projet (garde de complétude, aussi à l'essai).
  */
 import { PosError } from '../../../core/contracts/errors';
-import { UNSHARED_RECORDING_MENTION } from '../../../core/contracts/api/recordingShares';
+import { UNSHARED_RECORDING_MENTION } from '../../../core/contracts/api/recordings';
 import { AI_SUMMARY_SECTION_KEY, SPOKEN_SECTION_KEY } from '../../../core/meetings/spoken';
 import type { Db } from '../../db/sqlite';
 import { quoteIdent } from '../../db/sqlite';

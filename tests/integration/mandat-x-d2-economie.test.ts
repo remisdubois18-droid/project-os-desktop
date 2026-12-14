@@ -19,7 +19,6 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { computeChangeImpacts } from '../../src/core/changes/impacts';
 import { budgetLineParams, budgetVariances, type BudgetDecision, type BudgetLineType } from '../../src/core/changes/report-budget';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { BaselineComparison, Item, Link } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';

@@ -9,20 +9,14 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
-import { buildRules } from '../../src/core/access/catalog';
 import { API_MODULE_PARAMS } from '../../src/core/contracts/api';
+import { READ_METHODS } from '../integration/f3b-lectures';
 
 
 describe('t10 — aucune écriture, aucune table, aucune méthode rejouée', () => {
-  const rules = [...buildRules(API_MODULE_PARAMS).values()];
-  // Les totaux du catalogue relevés avant T10 (304 écritures, 199 lectures) ne sont plus figés : d'autres chantiers ajoutent leurs méthodes
-  // (T7a et T7b, D-118). La propriété de T10 est locale : la recherche n'apporte qu'une ligne, de lecture.
-  it('catalogue : la recherche n’apporte qu’une ligne, de nature lecture, à tout compte actif ; aucune écriture ni administration', () => {
-    expect(rules.filter((r) => r.method.startsWith('search.')).map((r) => r.method)).toEqual(['search.run']);
-    expect(rules.filter((r) => r.method.startsWith('search.') && (r.nature === 'write' || r.nature === 'admin'))).toEqual([]);
-    const search = rules.find((r) => r.method === 'search.run')!;
-    expect(search).toMatchObject({ nature: 'read', status: 'precise', anyAccount: true, label: 'Chercher dans les projets, les cartes et les réunions' });
-    expect(search.always).toBeUndefined();
+  it('la recherche n’apporte qu’une méthode, une lecture', () => {
+    expect(Object.keys(API_MODULE_PARAMS.search!)).toEqual(['search.run']);
+    expect(READ_METHODS.has('search.run')).toBe(true);
   });
   it('migrations : la recherche n’en ajoute aucune', () => {
     const ids = BACKEND_MODULES.flatMap((m) => m.migrations.map((x) => x.id));

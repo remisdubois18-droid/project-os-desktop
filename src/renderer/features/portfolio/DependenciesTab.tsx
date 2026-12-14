@@ -17,7 +17,6 @@ import { projectWritable, readOnlyNote } from '../../../core/domain/project-writ
 import { isDefaultTiming, timingShort } from '../../../core/domain/link-timing';
 import { callIfAllowed } from '../../components/permissions';
 import { DependencySlipDialog } from './DependencySlipDialog';
-import { isMaskedEnd } from '../../../core/access/masking';
 
 function AddDependency({ ctx }: { ctx: ProjectContext }) {
   const toast = useToast();
@@ -189,7 +188,7 @@ export function DependenciesTab({ ctx }: { ctx: ProjectContext }) {
               caption="Éléments d’autres projets qui dépendent de ce projet"
               testId="necessaire-a"
               actions={(e) =>
-                e.upstream.nature !== 'replacement' && !isMaskedEnd(e.upstream) ? (
+                e.upstream.nature !== 'replacement' ? (
                   <Button size="sm" variant="ghost" data-portfolio="simuler-glissement" onClick={() => setSlip(e.upstream)} aria-label={`Simuler un glissement de ${e.upstream.ref} ${e.upstream.title}`}>
                     Simuler un glissement
                   </Button>

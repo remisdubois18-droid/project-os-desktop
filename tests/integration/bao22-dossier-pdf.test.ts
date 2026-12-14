@@ -12,7 +12,6 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import { CAPABILITY_PRECISIONS } from '../../src/core/access/catalog';
 import { opportunityPrintDocument } from '../../src/core/analyses/opportunity-print';
 import { OPPORTUNITY_MATRIX_PROBLEM, type OpportunityData } from '../../src/core/analyses/opportunity';
 import type { MethodDefinition } from '../../src/core/contracts/method';
@@ -88,16 +87,6 @@ const failure = async (p: Promise<unknown>): Promise<{ code: string; message: st
 };
 const lastHtml = () => printer.calls[printer.calls.length - 1]!.html;
 const euros = (n: number) => `${formatAmount(n)} €`;
-
-describe('catalogue', () => {
-  it('`analysis.exportPdf` : lecture du groupe `projects`, au périmètre du projet (comme `analysis.get`)', () => {
-    const entry = CAPABILITY_PRECISIONS['analysis.exportPdf'];
-    expect(entry).toBeDefined();
-    expect(entry!.nature).toBe('read');
-    expect(entry!.group).toBe('projects');
-    expect(entry!.target).toEqual(CAPABILITY_PRECISIONS['analysis.get']!.target);
-  });
-});
 
 describe('dossier d’opportunité : création, modification, matrice citée', () => {
   it('se crée vide puis se modifie ; aucun appel `finance.*`', async () => {

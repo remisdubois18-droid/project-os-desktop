@@ -10,7 +10,6 @@
 import { join } from 'node:path';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { handoverMessages } from '../../src/core/communications/handover-message';
 import { REFUSED_DELETED, REFUSED_STALE, type HandoverPlan } from '../../src/core/resources/handover';

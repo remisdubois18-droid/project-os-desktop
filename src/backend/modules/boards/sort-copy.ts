@@ -19,7 +19,6 @@ import { columnCopiedSummary, copyColumnProblem } from '../../../core/domain/boa
 import { COLUMN_ARCHIVED_MESSAGE, COLUMN_UNKNOWN_MESSAGE, intakeColumnId, validateArchiveCards } from '../../../core/domain/board-archive';
 import { columnSortedSummary, type SortCriterion } from '../../../core/domain/board-sort';
 import type { WorkspaceSession } from '../../workspace/session';
-import { decidedForCaller, designatedObject } from '../core/proposals';
 import { effectivePlacement } from '../../../core/domain/board-status';
 import { statusLayout } from './status-choice';
 
@@ -39,7 +38,6 @@ interface CardRow {
 
 /** Phrase unique d'une liste de cartes refusée : elle ne dit pas si la carte existe ailleurs (autre projet, autre colonne, supprimée, archivée). */
 export const SORT_STALE_MESSAGE = 'Une carte de la liste n’est plus dans cette colonne : rouvrez le tableau, rien n’a été trié.';
-const NOT_WRITABLE_SORT = 'Vous ne pouvez pas modifier toutes les cartes de la colonne : rien n’a été trié.';
 const MIXED_MESSAGE = 'Ce tableau mélange des cartes avec et sans statuts : il ne peut pas s’afficher. Corrigez la méthode (menu Méthodes).';
 
 interface Board {
@@ -53,12 +51,6 @@ export class BoardSortCopyService {
 
   private get replayed(): boolean {
     return this.s.callInfo().replayed;
-  }
-
-  /** Le point (ou l'origine) décide des droits ; un poste qui rejoue une opération reçue ne les refait pas. */
-  private get decidesRights(): boolean {
-    const info = this.s.callInfo();
-    return !(info.replayed && info.replaySource === 'received');
   }
 
   private board(projectId: string, viewKey: string): Board {
@@ -130,12 +122,6 @@ export class BoardSortCopyService {
       if (!this.replayed) {
         const shown = this.shownIn(b, column.id);
         if (cards.some((c) => c.deleted_at !== null || !shown.has(c.id))) throw new PosError('VALIDATION', SORT_STALE_MESSAGE);
-      }
-      if (this.decidesRights) {
-        for (const card of cards) {
-          const { target } = designatedObject(this.s, card.id);
-          if (!decidedForCaller(this.s, 'update', 'items.reorder', target, 'sort')) throw new PosError('FORBIDDEN', NOT_WRITABLE_SORT);
-        }
       }
       const changedIds: string[] = [];
       p.cards.forEach((c, i) => {
