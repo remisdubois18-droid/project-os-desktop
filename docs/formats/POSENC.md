@@ -88,9 +88,8 @@ fin de fichier pile sur un bloc. Toute entorse, mauvaise clé ou étiquette inva
   V2-4) : les deux formes Unicode d'un même mot de passe (« é » en un ou en deux signes) ouvrent la même sauvegarde.
 - **Sauvegardes automatiques** : clé d'espace de 32 octets tirée au sort, conservée dans le coffre du poste
   sous `backup/auto-<id d'espace>` ; l'en-tête porte seulement `keyId`. Sur un poste sans coffre chiffré
-  **utilisable** (CH-87) : le repli en clair n'existe que sous **acceptation explicite et tracée** du risque
-  « sans coffre » — l'archive en clair produite est alors relevée dans le journal de l'espace
-  (`security.vault.cleartext_backup`) ; sans acceptation, l'ouverture échoue (`details.vaultRequired`) ; coffre
+  **utilisable** (CH-87) : jamais de repli en clair (D-325, le mode « sans coffre » est retiré) ; l'ouverture
+  échoue (`details.vaultRequired`) ; coffre
   applicatif verrouillé : erreur dédiée (`details.vaultLocked`), jamais le repli. Sur un
   autre poste, une archive automatique chiffrée rend « clé absente du coffre ».
 - **Instantanés internes** (état initial d'un point de synchronisation, transport hébergement) : produits en
