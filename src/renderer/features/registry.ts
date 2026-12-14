@@ -13,7 +13,6 @@ import { extensionsFeature } from './extensions';
 import { connectorsFeature } from './connectors';
 import { providersFeature } from './providers';
 import { recordingsFeature } from './recordings';
-import { packsFeature } from './packs';
 import { vaultFeature } from './vault';
 import { communicationsFeature } from './communications';
 import { trashFeature } from './trash';
@@ -38,7 +37,6 @@ import type { CockpitCard, DocumentGenerator, FeatureModule, ItemFieldMarks, Mee
 
 export const FEATURES: FeatureModule[] = [
   studioFeature,
-  packsFeature,
   meetingsFeature,
   documentsFeature,
   diagramsFeature,
