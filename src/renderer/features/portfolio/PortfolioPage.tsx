@@ -14,10 +14,12 @@ import { WorkloadPanel } from './WorkloadPanel';
 import { plural } from '../../components/text';
 import { RoadmapPanel } from './roadmap/RoadmapPanel';
 import { PrioritiesPanel } from './priorities/PrioritiesPanel';
+import { ProgramsPanel } from './programs/ProgramsPanel';
+import { ArbitrationsPanel } from './arbitrations/ArbitrationsPanel';
 import { PortfolioExportButton } from '../../components/print/PortfolioExportButton';
 import { PrintButton, PrintHeading } from '../../components/print/PrintButton';
 
-type PanelKey = 'indicators' | 'dependencies' | 'workload' | 'roadmap' | 'priorities';
+type PanelKey = 'indicators' | 'dependencies' | 'workload' | 'roadmap' | 'priorities' | 'programs' | 'arbitrations';
 
 function DependenciesPanel({ includeClosed }: { includeClosed: boolean }) {
   const today = todayIso();
@@ -79,6 +81,9 @@ export function PortfolioPage() {
           { key: 'workload', label: 'Charge partagée' },
           { key: 'roadmap', label: 'Feuille de route' },
           { key: 'priorities', label: 'Priorités' },
+          // Audit du 2026-12-11 (FUN-03, FUN-08) : programmes et directions, arbitrages enregistrés.
+          { key: 'programs', label: 'Programmes' },
+          { key: 'arbitrations', label: 'Arbitrages' },
         ]}
       >
         {panel === 'indicators' && (
@@ -91,6 +96,8 @@ export function PortfolioPage() {
         {panel === 'workload' && <WorkloadPanel includeClosed={includeClosed} />}
         {panel === 'roadmap' && <RoadmapPanel today={today} includeClosed={includeClosed} onShowDependencies={() => setPanel('dependencies')} />}
         {panel === 'priorities' && <PrioritiesPanel includeClosed={includeClosed} />}
+        {panel === 'programs' && (overview.error ? <ErrorBanner error={overview.error} /> : <ProgramsPanel overview={overview.data} />)}
+        {panel === 'arbitrations' && <ArbitrationsPanel />}
       </Tabs>
     </div>
   );
