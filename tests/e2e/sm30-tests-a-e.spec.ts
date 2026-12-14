@@ -37,6 +37,9 @@ const frise = (page: Page) => page.getByRole('region', { name: 'Frise des étape
 async function creerEspace(page: Page, dossier: string, nom: string) {
   await page.getByLabel('Nom de l’espace').fill(nom);
   await page.getByLabel('Dossier de l’espace').fill(dossier);
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText(nom);
 }

@@ -72,7 +72,7 @@ describe('espace individuel : sondages, ressources, temps passés, rapport, comm
   beforeAll(async () => {
     env = testEnv();
     a = env.makeApp();
-    await a.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'Espace' });
+    await a.call('workspace.create', { password: 'essai-chiffrement', rememberOnStation: true, directory: join(env.workspacesDir, 'ws'), name: 'Espace' });
     await a.call('methods.importDefinition', { definition: pilotageSimpleMethod() });
     alpha = (await a.call('projects.create', { name: 'Alpha', methodKey: 'exemple.simple_pilotage' })).id;
     const a1 = await a.call('items.create', { projectId: alpha, typeKey: 'action', title: 'Migration', fields: { responsable: 'Claire Vasseur', charge: 10 } });
@@ -143,7 +143,7 @@ describe('espace individuel : sondages, ressources, temps passés, rapport, comm
     await a.call('backup.restore', { path: archive, directory: copy, password: 'mot-de-passe-d-essai-vague' });
     const b = env.makeApp({ settingsDir: join(env.root, 'reglages-restaure') });
     try {
-      await b.call('workspace.open', { directory: copy });
+      await b.call('workspace.open', { password: 'essai-chiffrement', rememberOnStation: true, directory: copy });
       expect(ballots(b)).toEqual(before);
       expect(b.requireSession().db.get<{ count: number }>('SELECT count FROM survey_ballot_counts')!.count).toBe(5);
     } finally {

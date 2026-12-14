@@ -26,6 +26,9 @@ test('impacts réglés dans le Studio, demande approuvée à la main, cumul et �
   try {
     await page.getByLabel('Nom de l’espace').fill('Changements suivis');
     await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Changements suivis'));
+    await page.locator('#ws-password').fill('essai-chiffrement');
+    await page.locator('#ws-password2').fill('essai-chiffrement');
+    await page.locator('#ws-remember').check();
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Changements suivis');
 

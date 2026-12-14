@@ -31,6 +31,9 @@ test('une case en retard apparaît dans « Cartes du tableau », sans toucher le
   await applyHostedDisplay(app);
   await page.getByLabel('Nom de l’espace').fill('Cases');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Cases'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await page.getByTestId('menu-model-choice').getByRole('button', { name: 'Décider plus tard' }).click();
 

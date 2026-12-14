@@ -29,6 +29,9 @@ test('ONE réel : import de dossier, refus, pages et pertes visibles, original e
     await page.getByLabel('Nom de l’espace').fill('Espace OneNote fictif');
     await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace OneNote fictif'));
     await page.getByLabel('Votre nom').fill('Camille Test');
+    await page.locator('#ws-password').fill('essai-chiffrement');
+    await page.locator('#ws-password2').fill('essai-chiffrement');
+    await page.locator('#ws-remember').check();
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
     await api(page, 'methods.importDefinition', { definition: noteMethod() });
     const project = await api<{ id: string }>(page, 'projects.create', { name: 'Carnets du projet', methodKey: NOTE_METHOD_KEY });

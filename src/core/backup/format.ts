@@ -7,7 +7,9 @@
  *
  *   project-os-backup.json       manifeste de sauvegarde (ce fichier) — écrit en dernier
  *   project-os-workspace.json    manifeste de l'espace (copie exacte)
- *   workspace.sqlite             instantané cohérent de la base (VACUUM INTO)
+ *   project-os-key.json          fichier de clé de l'espace (D-315) : clé de la base chiffrée par le mot de passe de l'espace
+ *   project-os-dbkey.json        clé de la base, seulement dans une sauvegarde chiffrée (POSENC) : restaurable ailleurs
+ *   workspace.sqlite             instantané cohérent de la base (VACUUM INTO), chiffré avec la clé de l'espace
  *   files/…                      fichiers gérés, hors sauvegardes automatiques (files/backup/auto/)
  *
  * Le verrou d'ouverture n'est jamais inclus. Une archive décompressée avec un outil ZIP quelconque
@@ -23,6 +25,13 @@ export const BACKUP_EXTENSION = 'posbackup';
 export const BACKUP_MANIFEST_ENTRY = 'project-os-backup.json';
 export const WORKSPACE_MANIFEST_ENTRY = 'project-os-workspace.json';
 export const DB_ENTRY = 'workspace.sqlite';
+/** Fichier de clé de l'espace (D-315) ; absent d'une sauvegarde faite avant le chiffrement (base en clair). */
+export const KEY_FILE_ENTRY = 'project-os-key.json';
+/**
+ * Clé de la base, portée **seulement** par une sauvegarde chiffrée (POSENC, mot de passe de la sauvegarde) : une telle
+ * sauvegarde se restaure sur un autre poste avec son seul mot de passe (D-315). Jamais dans une archive en clair.
+ */
+export const KEY_SECRET_ENTRY = 'project-os-dbkey.json';
 export const FILES_PREFIX = 'files/';
 /** Emplacement des sauvegardes automatiques, relatif au dossier de l'espace (exclu des sauvegardes). */
 export const AUTO_BACKUP_DIR = 'files/backup/auto';
@@ -112,7 +121,7 @@ export function parseBackupManifest(raw: unknown): ManifestParse {
  */
 export function isSafeEntryPath(path: string): boolean {
   if (!isSafeArchivePath(path, 1024)) return false;
-  if (path === BACKUP_MANIFEST_ENTRY || path === WORKSPACE_MANIFEST_ENTRY || path === DB_ENTRY) return true;
+  if (path === BACKUP_MANIFEST_ENTRY || path === WORKSPACE_MANIFEST_ENTRY || path === DB_ENTRY || path === KEY_FILE_ENTRY || path === KEY_SECRET_ENTRY) return true;
   return path.startsWith(FILES_PREFIX) && path.split('/').length >= 2;
 }
 

@@ -14,6 +14,10 @@ test('rubrique « Liste des personnes » : capacité saisie une fois, la même d
   const { app, page } = await launch(s);
   await page.getByLabel('Nom de l’espace').fill('Personnes');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Personnes'));
+  // Espace chiffré (D-315) : mot de passe d'essai, retenu sur ce poste.
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
   await api(page, 'methods.importDefinition', { definition: pilotageSimpleMethod() });

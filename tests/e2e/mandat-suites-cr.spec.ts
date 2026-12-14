@@ -151,6 +151,9 @@ test('suites du compte rendu : adresse facultative et « Ajouter les participant
     await page.getByLabel('Nom de l’espace').fill('Espace Suites');
     await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace Suites'));
     await page.getByLabel('Votre nom').fill('Claire');
+    await page.locator('#ws-password').fill('essai-chiffrement');
+    await page.locator('#ws-password2').fill('essai-chiffrement');
+    await page.locator('#ws-remember').check();
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace Suites');
     const methodKey = await methodeReserves(page);

@@ -17,7 +17,7 @@ responsables dans [CONTRACTS.md](CONTRACTS.md).
 │  │  features/projects  vues, fiches     │ canal      │   api/dispatcher  validation zod des paramètres    │  │
 │  │  features/<module>  modules          │◄─────────► │   modules/<id>    services + migrations + API      │  │
 │  │  api/client  appel typé              │ pos:invoke │   workspace/      espace, verrou, session, tx      │  │
-│  └───────────────▲──────────────────────┘ pos:event  │   db/             SQLite intégré (node:sqlite)     │  │
+│  └───────────────▲──────────────────────┘ pos:event  │   db/             SQLite chiffré (D-315)           │  │
 │                  │ window.projectOs (preload)         └──────────────────────────┬────────────────────────┘  │
 │                  │                                                               │                           │
 │         src/core  noyau pur TypeScript : contrats, validation, workflow, conditions, méthodes fournies       │
@@ -115,8 +115,8 @@ configuré dans le Studio ne demande aucune migration de schéma.
 - Un espace = un **dossier** (sauvegardable, déplaçable) : manifeste `project-os-workspace.json`
   (`format`, `formatVersion`, `id`), base `workspace.sqlite`, dossier `files/` pour les fichiers gérés,
   verrou `.project-os.lock` pendant l'ouverture.
-- SQLite via le module intégré `node:sqlite` (aucune compilation native) derrière le port `Db`
-  (`src/backend/db/sqlite.ts`), remplaçable par `better-sqlite3` sans toucher aux services.
+- SQLite chiffré (SQLite3 Multiple Ciphers via `better-sqlite3-multiple-ciphers`, module natif précompilé, D-315) derrière
+  le port `Db` (`src/backend/db/sqlite.ts`) ; clé par espace : `src/backend/workspace/keys.ts`, `docs/formats/WORKSPACE_KEY.md`.
 - `journal_mode = DELETE` et `synchronous = FULL` : durabilité maximale et fonctionnement sur lecteur réseau
   (le mode WAL y est déconseillé) ; `foreign_keys = ON` ; `quick_check` à chaque ouverture.
 - **Migrations par module**, identifiants `module.NNNN_nom`, jamais modifiées après livraison. Un espace contenant une
@@ -198,7 +198,7 @@ configuré dans le Studio ne demande aucune migration de schéma.
 | Sujet | État | Suite prévue |
 |---|---|---|
 | Le backend s'exécute dans le processus principal (SQLite synchrone) | Suffisant à l'échelle visée (quelques milliers d'objets) ; non mesuré à grande échelle | Déplacer le backend dans un `utilityProcess` si nécessaire : le contrat IPC ne change pas |
-| `node:sqlite` est marqué « en développement actif » par Node | Fonctionne dans Electron 44 (Node 24) et Node 22 ; API minimale utilisée | Bascule vers `better-sqlite3` possible derrière le port `Db` |
+| Module natif de SQLite chiffrant (D-315) absent ou différent dans le paquet | Contrôlé par `scripts/check-package.mjs` (`resources/sqlite`) | Version figée dans `package.json` ; module N-API, indépendant de la version d'Electron |
 | Droits et rôles | Non implémentés (mode local individuel) | UC-36, après arbitrage A5 |
 | Glisser-déposer du Kanban | Alternative clavier par la fiche de l'objet (boutons de transition) | Raccourcis clavier dédiés à étudier |
 | Internationalisation | Interface en français uniquement | Non demandé à ce stade |

@@ -13,7 +13,6 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { configureTechLog, readTechLog } from '../../src/backend/app/tech-log';
-import { SqliteDb } from '../../src/backend/db/sqlite';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import type { BackendModule } from '../../src/backend/modules/types';
 import { workspacePaths } from '../../src/backend/workspace/layout';
@@ -21,7 +20,7 @@ import { AUTO_BACKUP_DIR } from '../../src/core/backup/format';
 import { checksumOf } from '../../src/backend/util/hash';
 import type { ContenuEspace } from '../fixtures/espace-reference/construire';
 import { NOM_ARCHIVE, NOM_CONTENU } from '../fixtures/espace-reference/construire';
-import { testEnv, type TestEnv } from '../helpers/backend';
+import { openWorkspaceDbFile, testEnv, type TestEnv } from '../helpers/backend';
 import { methodesAttendues, sansFourniesAjoutees } from '../helpers/fournies-depuis-archive';
 
 const DOSSIER = join(__dirname, '..', 'fixtures', 'espace-reference');
@@ -51,7 +50,7 @@ const TABLES_AVANT: Record<string, string> = {
 };
 
 function lireBase(directory: string): { lignes: Record<string, Record<string, unknown>[]>; migrations: string[] } {
-  const db = new SqliteDb(workspacePaths(directory).db);
+  const db = openWorkspaceDbFile(workspacePaths(directory).db, env.root);
   try {
     const lignes: Record<string, Record<string, unknown>[]> = {};
     for (const [nom, sql] of Object.entries(TABLES_AVANT)) lignes[nom] = db.all<Record<string, unknown>>(sql);
@@ -114,7 +113,7 @@ describe('SM-21 (2) — l’espace « avant Studio » est mis à jour sans perte
       }
     }
     // Colonnes neuves : vides pour tout l'existant.
-    const db = new SqliteDb(workspacePaths(directory).db);
+    const db = openWorkspaceDbFile(workspacePaths(directory).db, env.root);
     try {
       expect(db.all('SELECT 1 FROM items WHERE method_element IS NOT NULL')).toEqual([]);
       expect(db.all('SELECT 1 FROM milestone_decisions WHERE point_key IS NOT NULL')).toEqual([]);
@@ -170,7 +169,7 @@ describe('SM-21 (4) — migration forcée à échouer sur une copie de l’espac
     expect(apres.migrations).toEqual(avant.migrations);
     expect(apres.migrations.some((m) => /^core\.00(1[4-6]|99)_/.test(m))).toBe(false);
     expect(apres.lignes).toEqual(avant.lignes);
-    const db = new SqliteDb(workspacePaths(directory).db);
+    const db = openWorkspaceDbFile(workspacePaths(directory).db, env.root);
     try {
       expect(db.all("SELECT name FROM sqlite_master WHERE name IN ('essai_sm21', 'method_draft_archive')")).toEqual([]);
     } finally {
