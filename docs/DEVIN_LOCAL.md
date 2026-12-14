@@ -51,10 +51,11 @@ Elle exécute `npm.cmd ci --no-audit --no-fund`, l'installateur du moteur Electr
 `npm ci` seul n'a pas installé l'exécutable Electron 44 dans l'environnement constaté ; le lanceur exécute donc
 explicitement `node node_modules/electron/install.js`.
 
-Le moteur de transcription local (R-34, sherpa-onnx + Whisper small int8) télécharge ses modèles (~390 Mo)
-dans `build/engine/` — dossier local non suivi — par `npm run fetch:local-stt` (empreintes sha256 épinglées
-dans `scripts/fetch-local-stt.mjs`) ; c'est un prérequis de `npm run dist:win` et de l'auto-test « Tester le
-moteur embarqué » dans Fournisseurs.
+Le moteur de transcription local (R-34, sherpa-onnx + Whisper small int8) se prépare dans `build/engine/` — dossier
+local non suivi — par `npm run fetch:local-stt` (archive officielle GitHub k2-fsa, empreintes sha256 épinglées dans
+`scripts/fetch-local-stt.mjs`). Le VAD est un prérequis de `npm run dist:win` ; le modèle (≈ 358 Mio) ne sert qu'au
+développement et aux essais du vrai moteur : l'installateur ne le contient plus, le poste le télécharge au premier
+usage ou le copie depuis un dossier (D-334). `node scripts/fetch-local-stt.mjs --sans-modele` suffit pour construire.
 Ne pas préparer pendant que des tests, un build ou l'application du même clone utilisent `node_modules` :
 Windows peut verrouiller les composants natifs. Fermer uniquement les processus de ce clone avant de recommencer.
 Les lanceurs partagent un verrou local : une préparation, un démarrage et une vérification ne peuvent pas tourner

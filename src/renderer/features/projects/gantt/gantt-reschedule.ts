@@ -28,6 +28,8 @@ export interface RescheduleLine {
   days: number;
   before: { start: string; end: string };
   after: { start: string; end: string };
+  /** Dates alignées sur l'avancement réel (D-333). */
+  actual?: true;
 }
 
 export type RescheduleProposal =
@@ -52,6 +54,8 @@ export function proposeReschedule(ctx: ShiftContext & { parentIds: ReadonlySet<s
   if (ctx.team === null) return { ok: false, why: M.RESCHEDULE_NO_CALENDAR };
   // Dates fraîches : l'élément le plus récent plutôt que la ligne du modèle (comme `successorWrites`).
   const fresh = new Map<string, Item | undefined>(ctx.model.planTasks.map((t) => [t.id, ctx.currentItem(t.id)]));
+  // Parent dans le Planning : un lien posé sur lui contraint ses sous-tâches (D-329 (2)).
+  const parentOf = (item: Item | undefined): string | null => (item?.parentId && fresh.has(item.parentId) ? item.parentId : null);
   const tasks: RescheduleTask[] = ctx.model.planTasks.map((t) => {
     const item = fresh.get(t.id);
     const span = item ? planningSpan(ctx.def, item) : { start: t.start, end: t.end };
@@ -66,8 +70,12 @@ export function proposeReschedule(ctx: ShiftContext & { parentIds: ReadonlySet<s
       category: t.category,
       calendar: ctx.rowDays.get(t.id)?.calendar ?? null,
       hasChildren: ctx.parentIds.has(t.id),
+      parentId: parentOf(item),
       locked: !writable,
       notBefore: mode === 'push' ? (t.milestone ? end : start) : null,
+      // Avancement réel (D-333) : le réel fait foi (dates alignées, successeurs repoussés d'après lui).
+      actualStart: ctx.parentIds.has(t.id) ? null : (item?.actualStart ?? null),
+      actualEnd: ctx.parentIds.has(t.id) ? null : (item?.actualEnd ?? null),
     };
   });
   // « Dès que possible » : la première date du planning tient lieu de début du projet (aucune tâche ne passe avant).
@@ -84,7 +92,7 @@ export function proposeReschedule(ctx: ShiftContext & { parentIds: ReadonlySet<s
     // Vérifié avant le calcul : un refus ici serait une incohérence ; il est dit, jamais écrit à moitié.
     if (!p.ok) return { ok: false, why: `${ctx.refOf(m.id)} : ${p.why}` };
     writes.push({ item, fields: p.fields, before: p.before, ref: ctx.refOf(m.id), days: m.days });
-    lines.push({ id: m.id, ref: ctx.refOf(m.id), days: m.days, before: m.before, after: { start: m.start, end: m.end } });
+    lines.push({ id: m.id, ref: ctx.refOf(m.id), days: m.days, before: m.before, after: { start: m.start, end: m.end }, ...(m.actual ? { actual: true as const } : {}) });
   }
   const mentions = plan.moves.map((m) => ({ mention: ctx.rowDays.get(m.id)?.mention ?? null }));
   return { ok: true, mode, writes, lines, kept, ignoredLinks: plan.ignoredLinks, finishBefore: plan.finishBefore, finishAfter: plan.finishAfter, note: daysNote(mentions) };

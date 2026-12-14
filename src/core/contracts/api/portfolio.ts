@@ -12,7 +12,7 @@
  * - dépendances : liens `depends_on` du noyau (`links.create` / `links.delete`) ; le module ne crée aucune autre
  *   forme de lien, il les lit et signale les conflits ;
  * - charge partagée : somme, sur les projets, de la charge calculée par la configuration `modules.finance.workload`
- *   de chaque méthode ; la capacité partagée d'une ressource est la seule donnée propre au module.
+ *   de chaque méthode ; la capacité d'une personne est celle de sa fiche (D-328, `resources.setCapacity`), la même que dans chaque projet.
  */
 import { z } from 'zod';
 import type { Id, ProjectStatus, Timestamp } from '../entities';
@@ -271,21 +271,21 @@ export interface SharedCell {
   load: number;
   overload: boolean;
   contributions: SharedContribution[];
-  /** Capacité partagée de cette période (CAL-g, Q6 (a)) : la capacité saisie réduite des jours non travaillés ; absente tant que la période est pleine. */
+  /** Capacité de cette période (CAL-g, Q6 (a)) : la capacité saisie réduite des jours non travaillés ; absente tant que la période est pleine. */
   capacity?: number;
-  /** Mandat D-288, tranche l4-1 (L4.9-e ; ajout) : capacité partagée de la période moins la charge (`periodAvailable`) ; négatif = surcharge ; absent sans capacité. */
+  /** Mandat D-288, tranche l4-1 (L4.9-e ; ajout) : capacité de la personne de la période moins la charge (`periodAvailable`) ; négatif = surcharge ; absent sans capacité. */
   available?: number;
 }
 
 /**
  * Mandat D-288, tranche l4-1 (EXT-C-a, L4.9-e ; ajout) : la période qui contient le jour du serveur, pour une ressource — charge déjà prévue
- * sur le plan, capacité partagée de la période et disponible (capacité − charge, négatif = surcharge). Dite même sans charge cette période-là.
+ * sur le plan, capacité de la personne de la période et disponible (capacité − charge, négatif = surcharge). Dite même sans charge cette période-là.
  * Seul son libellé la désigne (aucune date AAAA-MM-JJ de plus dans la réponse) ; quand elle a une charge, c'est la période de même libellé de `periods`.
  */
 export interface SharedCurrentPeriod {
   label: string;
   load: number;
-  /** Capacité partagée de la période (réduite des jours non travaillés) ; null si aucune capacité partagée n'est saisie. */
+  /** Capacité de la période (réduite des jours non travaillés) ; null si aucune capacité de la personne n'est saisie. */
   capacity: number | null;
   /** `capacity − load` au centième ; null sans capacité. */
   available: number | null;
@@ -295,7 +295,7 @@ export interface SharedResource {
   /** Valeur du champ ressource ; null = objets sans ressource. */
   resource: string | null;
   label: string;
-  /** Capacité partagée (par période, dans l'unité du groupe) ; null si non saisie. */
+  /** Capacité (par période, dans l'unité du groupe) ; null si non saisie. */
   capacity: number | null;
   cells: SharedCell[];
   total: number;
@@ -382,7 +382,7 @@ export interface WorkloadScenarioRequest {
 
 /** Chiffres d'une personne dans un état (actuel ou simulé), calculés par la règle de la charge partagée. */
 export interface WorkloadScenarioFigures {
-  /** Capacité partagée saisie (par période) ; null sans capacité. */
+  /** Capacité saisie (par période) ; null sans capacité. */
   capacity: number | null;
   /** Période du jour du serveur (charge, capacité de la période, disponible) ; null sans ce jour. */
   current: SharedCurrentPeriod | null;
@@ -714,14 +714,6 @@ export const portfolioParams = {
    * aussi la simulation (`SharedWorkload.scenario`) — calculée en mémoire, sur les seuls éléments lus ; rien n'est écrit.
    */
   'portfolio.workload': z.strictObject({ period: periodKind.default('week'), includeClosed: z.boolean().optional(), scenario: workloadScenarioSchema.optional() }),
-  'portfolio.capacities': noParams,
-  /** Saisit (ou retire avec `null`) la capacité partagée d'une ressource, dans une unité et par période. */
-  'portfolio.setCapacity': z.strictObject({
-    resource: z.string().trim().min(1, 'Ressource obligatoire.').max(200),
-    unit: z.string().trim().min(1, 'Unité obligatoire.').max(20),
-    period: periodKind,
-    capacity: z.number().finite().min(0, 'La capacité ne peut pas être négative.').max(1_000_000).nullable(),
-  }),
   /** Feuille de route (BAO-17) : une ligne par projet vu, période, étapes, jalons datés, conflits ; lecture seule. */
   'portfolio.roadmap': z.strictObject({ today: isoDate, includeClosed: z.boolean().optional() }),
   /** Priorités (BAO-17) : critères de l'espace, notes des projets vus dont la fiche est lue, score pondéré et rang proposé. */
@@ -758,8 +750,6 @@ export interface PortfolioResults {
   'portfolio.exportDependenciesVsdx': DependencyGraphExport;
   'portfolio.targets': DependencyTarget[];
   'portfolio.workload': SharedWorkload;
-  'portfolio.capacities': SharedCapacity[];
-  'portfolio.setCapacity': SharedCapacity[];
   'portfolio.roadmap': PortfolioRoadmap;
   'portfolio.priorities': PortfolioPriorities;
   'portfolio.saveCriterion': PortfolioCriterion;

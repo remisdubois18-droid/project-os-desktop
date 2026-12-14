@@ -19,7 +19,6 @@ let capturedReload: ((n: { entityKind: string; projectId?: string | null }[]) =>
 let rightsError: unknown = null;
 let workload: unknown = null;
 let shared: unknown = null;
-let portfolioRight: string | undefined;
 const handlers: Record<string, (p: unknown) => unknown> = {};
 
 vi.mock('../../src/renderer/api/hooks', () => ({
@@ -31,11 +30,10 @@ vi.mock('../../src/renderer/api/hooks', () => ({
       capturedReload = reloadOn ?? null;
       return { data: rights ? { can: rights } : undefined, error: rightsError, loading: rights === null && !rightsError, reload: () => undefined };
     }
-    if (src.includes('portfolio.setCapacity')) return { ...q(portfolioRight), error: rightsError };
     if (src.includes('portfolio.workload')) return q(shared);
     if (src.includes('finance.workload') && src.includes('configured')) return q([]); // rappel des capacités des projets
     if (src.includes('finance.workload')) return q(workload);
-    if (src.includes('portfolio.capacities')) return q([]);
+    if (src.includes('resources.capacities')) return q([]);
     if (src.includes('phases.overview')) return { data: overview, error: null, loading: false, reload: () => undefined };
     if (src.includes('closureOverview')) return { data: closure, error: null, loading: false, reload: () => undefined };
     if (src.includes('baselines.list')) return { data: [], error: null, loading: false, reload: () => undefined };
@@ -201,7 +199,7 @@ describe('PIL-B — lecture réelle des droits (`usePilotRights`)', () => {
 
   it('hors équipe : tout est permis', async () => {
     const can = await load({}, false);
-    expect(['phases.decide', 'projects.archive', 'finance.setCapacity'].every((m) => can(m))).toBe(true);
+    expect(['phases.decide', 'projects.archive', 'resources.setCapacity'].every((m) => can(m))).toBe(true);
   });
 
   it('droits relus au changement de compte, de droits, d’élément ou de réunion (B2, revu par PIL-V : voir tout le projet dépend des éléments)', () => {
@@ -243,35 +241,17 @@ describe('PIL-B — charge du projet et charge partagée', () => {
     explanations: [],
   };
 
-  it('charge du projet : saisie et « Ajouter une capacité » avec le droit ; valeur seule et note sans le droit', () => {
+  it('charge du projet (D-328) : la capacité de la personne se saisit quand le projet est modifiable ; aucun droit à part, aucune note', () => {
     rights = allow();
-    let html = render(createElement(WorkloadTab, { ctx: ctx('active') }));
-    expect(html).toContain('Ajouter une capacité');
+    const html = render(createElement(WorkloadTab, { ctx: ctx('active') }));
     expect(html).toMatch(/<input[^>]*type="number"/);
+    expect(html).toContain('Capacité de la personne');
     expect(html).not.toContain('data-pilot-note');
-    rights = allow('finance.setCapacity');
-    html = render(createElement(WorkloadTab, { ctx: ctx('active') }));
-    expect(html).not.toContain('Ajouter une capacité');
-    expect(html).not.toMatch(/<input[^>]*type="number"/);
-    expect(html).toContain('data-finance="capacite-lecture"');
-    expect(html).toContain('vous n’avez pas le droit de saisir les capacités du projet');
   });
 
-  it('charge partagée (portée espace) : saisie seulement avec le droit sur l’espace ; `partial` = refus certain', () => {
-    portfolioRight = 'yes';
-    let html = render(createElement(WorkloadPanel, { includeClosed: false }));
-    expect(html).toContain('Capacité partagée de Lou');
-    expect(html).not.toContain('data-pilot-note');
-    for (const r of ['partial', 'no']) {
-      portfolioRight = r;
-      html = render(createElement(WorkloadPanel, { includeClosed: false }));
-      expect(html, r).not.toContain('Capacité partagée de Lou');
-      expect(html, r).toContain('data-portfolio="capacite-lecture"');
-      expect(html, r).toContain('vous n’avez pas le droit de saisir les capacités partagées');
-    }
-    portfolioRight = undefined;
-    html = render(createElement(WorkloadPanel, { includeClosed: false }));
-    expect(html).not.toContain('Capacité partagée de Lou');
+  it('charge partagée (D-328) : la capacité de chaque personne se saisit ici aussi, pour tous les projets ; aucune note de droit', () => {
+    const html = render(createElement(WorkloadPanel, { includeClosed: false }));
+    expect(html).toContain('Capacité de Lou (j par semaine, pour tous les projets)');
     expect(html).not.toContain('data-pilot-note');
   });
 });

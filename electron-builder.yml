@@ -31,10 +31,11 @@ electronFuses:
   enableNodeCliInspectArguments: false
   enableEmbeddedAsarIntegrityValidation: true
   onlyLoadAppFromAsar: true
-# Moteur de transcription local (R-34, CH-T) : hors asar — addon natif et modèles chargés à l'exécution par un
-# processus de travail (fork). resources/engine/ = modèles + VAD + worker compilé (+ sherpa par plateforme ci-dessous)
-# + avis des licences. build/engine est produit par scripts/fetch-local-stt.mjs (empreintes sha256 épinglées) ;
-# absent → la construction échoue.
+# Moteur de transcription local (R-34, CH-T) : hors asar — addon natif chargé à l'exécution par un processus de
+# travail (fork). resources/engine/ = VAD + worker compilé (+ sherpa par plateforme ci-dessous) + avis des licences.
+# Installateur allégé (D-334) : le modèle Whisper (≈ 358 Mio, build/engine/models/) n'est PAS livré ; il est téléchargé
+# au premier usage ou copié depuis un dossier, empreintes contrôlées. build/engine est produit par
+# scripts/fetch-local-stt.mjs (empreintes sha256 épinglées) ; absent → la construction échoue.
 extraResources:
   # Official Apache-2.0 SheetJS CE, prepared and fixed locally for offline XLSB export.
   - from: build/sheetjs
@@ -50,9 +51,11 @@ extraResources:
     to: engine
     # build/engine/dl/ = cache de téléchargement des modèles (fetch-local-stt.mjs), jamais livré :
     # archives brutes et échantillons de test refusés par scripts/check-package.mjs.
+    # build/engine/models/ = modèle pour le développement et les essais du vrai moteur, jamais livré (D-334).
     filter:
       - '**/*'
       - '!dl/**'
+      - '!models/**'
   - from: dist/stt-worker.js
     to: engine/stt-worker.js
   # Composant facultatif préparé par npm run prepare:access ; Java installé séparément.

@@ -14,6 +14,10 @@ import { decodeHeader, htmlText, MAX_MAIL_DEPTH, parseMail } from '../../src/cor
 import { FORMAT_INVENTORY } from '../../src/core/formats/inventory';
 import { PIECES_FORMATS } from '../../src/core/formats/pieces';
 import { CORPUS_DIR } from '../fixtures/formats/corpus';
+import { MOTIF_LECTEUR_ONE, lecteurOnePret } from '../helpers/exigence-composants.mjs';
+
+// US-025 : sur Linux x64 sans lecteur préparé (clone propre), l'essai du vrai lecteur s'ignore avec son motif.
+const lecteurAbsent = process.platform === 'linux' && process.arch === 'x64' && !lecteurOnePret();
 
 const dir = mkdtempSync(join(tmpdir(), 'formats-pieces-'));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -43,7 +47,7 @@ describe('lecteurs : chaque déclaration a son lecteur (et ses extensions)', () 
     expect(FORMAT_INVENTORY.find((format) => format.key === 'one')!.extensions).toContain('.one');
   });
 
-  it('ONE passe par le vrai lecteur asynchrone, qualifié seulement sur Linux x64', async () => {
+  it.skipIf(lecteurAbsent)(`ONE passe par le vrai lecteur asynchrone, qualifié seulement sur Linux x64${lecteurAbsent ? ` — ignoré : ${MOTIF_LECTEUR_ONE}` : ''}`, async () => {
     const path = join(CORPUS_DIR, 'one', 'probe.one');
     const source = snapshotOne(path);
     const pending = readOne(source);
