@@ -10,7 +10,6 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import { MEETING_ACCESS_LINK_REFUSAL } from '../../src/core/contracts/api/meetings';
 
 const LINK = 'https://teams.example.invalid/l/meetup-join/19%3Acopil?pwd=CodeFictif42';

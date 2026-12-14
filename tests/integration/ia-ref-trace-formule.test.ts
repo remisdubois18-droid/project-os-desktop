@@ -7,7 +7,6 @@ import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import { hybride_1_0_0 } from '../../src/core/methods/library/hybride-1.0.0';
 import { CAPABILITY_PRECISIONS } from '../../src/core/access/catalog';
 import { startSimulatedAssistantServer, type SimulatedAssistantServer } from '../helpers/simulated/assistant-server';

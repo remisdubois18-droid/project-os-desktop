@@ -3,7 +3,7 @@
  * poste » (§4.3 ; MC71-UC-1 garde jamais au rejeu, UC-3 condition exacte), fait « espace antérieur au module » (§6.1).
  */
 import { describe, expect, it } from 'vitest';
-import { writeTarget, existedBeforeModule } from '../../src/backend/modules/ui/service';
+import { existedBeforeModule } from '../../src/backend/modules/ui/service';
 import { documentFitsScope, readDocument, uiScopeSchema } from '../../src/core/ui/layout';
 import { resolveMenu, type EntryRight } from '../../src/core/ui/resolve';
 import { FIXED_BOTTOM, providedHome, providedMenu, SHELL_KEYS } from '../../src/core/ui/templates';
@@ -103,22 +103,6 @@ describe('résolution du menu', () => {
     const entries = r.groups.flatMap((g) => g.entries);
     expect(entries.find((e) => e.key === 'extension.demo')?.isNew).toBe(true);
     expect(entries.find((e) => e.key === 'studio')?.isNew).toBe(false);
-  });
-});
-
-describe('espace ou poste (§4.3)', () => {
-  const reg = (tokenAccountId: string | null) => ({ state: 'registered' as const, tokenAccountId });
-  it('appel direct : espace si individuel, non inscrit, ou jeton de ce compte ; poste sinon', () => {
-    expect(writeTarget({ team: false, replayed: false, key: 'local', node: null })).toBe('workspace');
-    expect(writeTarget({ team: true, replayed: false, key: 'A', node: { state: 'not-registered', tokenAccountId: null } })).toBe('workspace');
-    expect(writeTarget({ team: true, replayed: false, key: 'A', node: reg('A') })).toBe('workspace');
-    expect(writeTarget({ team: true, replayed: false, key: 'A', node: reg('B') })).toBe('station');
-    expect(writeTarget({ team: true, replayed: false, key: 'A', node: reg(null) })).toBe('station');
-    expect(writeTarget({ team: true, replayed: false, key: 'A', node: { state: 'unavailable', tokenAccountId: null } })).toBe('station');
-  });
-
-  it('au rejeu, jamais de garde de poste (MC71-UC-1) : l’opération de X s’applique sur le poste de Y', () => {
-    expect(writeTarget({ team: true, replayed: true, key: 'X', node: reg('Y') })).toBe('workspace');
   });
 });
 

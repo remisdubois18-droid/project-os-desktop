@@ -2,7 +2,7 @@
  * Port « éditions diffusées des points » (MANDAT-AUTONOMIE, tranche l3-5c ; D-288, D-291 Q26 : une édition diffusée « n'entre pas dans
  * l'avancement ni dans les indicateurs ») — contrat d'un service de session, partagé par le module qui le fournit (`reports`) et par
  * ceux qui le lisent (`portfolio` : « Avancement global » et ligne du projet ; `documents` : « éléments terminés » et « ouverts » d'un
- * document généré), sans import entre modules. Même forme que `core/access/history-last-kept.ts`.
+ * document généré), sans import entre modules.
  *
  * La lecture n'a qu'une implémentation : celle des annexes des points (`editionDocumentIdsOf`, `src/backend/modules/reports/service.ts`),
  * aussi employée par le service des points à la création d'un point. Le lecteur applique ensuite la règle unique

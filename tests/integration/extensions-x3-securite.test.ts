@@ -18,7 +18,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { registerExtensionHost } from '../../src/backend/modules/extensions/host-port';
 import { pinnedFetch, registerExtensionFetch, type AddressRefusal, type LookupFn } from '../../src/backend/modules/extensions/network';
-import type { AccessScope } from '../../src/core/contracts/api/access';
+import type { ExtensionScope } from '../../src/core/contracts/api/extensions';
 import { CHOICE_WAIT_MAX_MS, DEFAULT_RUN_LIMITS, NETWORK_REQUEST_BODY_MAX_BYTES } from '../../src/core/extensions';
 import { buildCodeExtension, publisherKey } from '../fixtures/extensions/builder';
 import { FakeHost } from '../fixtures/extensions/fake-host';
@@ -46,7 +46,7 @@ const ID = 'exemple.lecture';
 const API = 'https://api.exemple.org';
 const file = (name: string) => join(env.root, name);
 type Reply = { ok: boolean; data?: Record<string, unknown>; error?: { code: string; message: string } };
-type Grant = { permission: string; scope: AccessScope; hosts?: (string | { origin: string; local?: boolean })[] };
+type Grant = { permission: string; scope: ExtensionScope; hosts?: (string | { origin: string; local?: boolean })[] };
 const run = async (program: FakeHost['program']) => {
   host.program = program;
   return (await app.call('extensions.run', { id: ID })).result as Record<string, Reply>;

@@ -21,7 +21,6 @@ import type { BackendApp } from '../../src/backend/app/backend-app';
 import { reconciliationAccess, reconciliationBudgetOf, reconciliationOf, type OpportunityData } from '../../src/core/analyses/opportunity';
 import { computeChangeImpacts } from '../../src/core/changes/impacts';
 import { budgetDecisions, budgetLineParams, budgetVariances, type BudgetLineType, type BudgetTrace } from '../../src/core/changes/report-budget';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { BaselineComparison, Item, Link } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';

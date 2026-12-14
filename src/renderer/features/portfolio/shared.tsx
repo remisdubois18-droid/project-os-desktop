@@ -1,7 +1,6 @@
 /** Éléments communs de l'interface du portefeuille : liens vers le projet source, table des dépendances. */
 import type { ReactNode } from 'react';
 import type { DependencyEdge, DependencyEnd } from '../../../core/contracts/api/portfolio';
-import { isMaskedEnd } from '../../../core/access/masking';
 import { REPLACEMENT_END_LABEL } from '../../../core/portfolio/dependencies';
 import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { useNavigation } from '../../shell/navigation';
@@ -41,19 +40,8 @@ export function ConflictFlag({ count }: { count: number }) {
 
 function EndCell({ end, currentProjectId, onItem }: { end: DependencyEnd; currentProjectId: string | null; onItem?: ((id: string) => void) | undefined }) {
   const open = useOpenProject();
-  // Extrémité masquée (projet que le compte ne lit pas, MC19-K-8, MC20-K-2) : le seul libellé neutre, sans bouton (il
-  // mènerait au refus), sans projet, statut du projet, type, état, dates ni indicateur « supprimé ».
-  if (isMaskedEnd(end)) {
-    return (
-      <div className="portfolio-end" data-masked-end="">
-        <span className="muted">{end.title}</span>
-      </div>
-    );
-  }
-  // Extrémité de remplacement (lot L5-4, arbitrage REP-20261009-1030 §3) : la charge servie par le lien — référence,
-  // titre, état, « supprimé » — affichée mais **non ouvrable** (l'objet n'est pas consultable ici : absent de la copie
-  // détenue, ou, depuis l'étape 1b d'EQUIPE-DROITS, objet d'un autre projet que le compte ne lit pas — extrémité réduite,
-  // même forme) ; jamais de nom ni de statut de projet cible, de type ni de dates. Visuellement distincte de l'extrémité masquée.
+  // Extrémité de remplacement : l'objet lié n'est pas dans cet espace (projet reçu par fichier, lien vers un autre projet) —
+  // référence, titre, état, « supprimé » affichés, **non ouvrable** ; jamais de nom ni de statut de projet, de type ni de dates.
   if (end.nature === 'replacement') {
     return (
       <div className="portfolio-end" data-replacement-end="">

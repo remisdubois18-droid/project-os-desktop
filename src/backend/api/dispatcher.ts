@@ -21,7 +21,6 @@ import {
 } from '../../core/contracts/capture';
 import { PosError, type PosErrorData } from '../../core/contracts/errors';
 import { newId } from '../../core/domain/ids';
-import { rowScopeSchema } from '../../core/sync';
 import { REPLAY_SOURCES, type ApiGuard, type ApiResultFilter, type HandlerFn, type HandlerTable, type ReplayRequest } from '../modules/types';
 import { currentCall, runInCall, type CallFrame, type OperationState } from '../workspace/call-context';
 import { logTech, sanitizeTechEvent } from '../app/tech-log';
@@ -275,14 +274,6 @@ export class ApiDispatcher {
         error: { code: 'VALIDATION', message: 'Source du rejeu invalide (« point » ou « received » attendu).', details: { operationId: op.id, fields: ['source'] } },
       });
     }
-    // Portée transmise par l'opération tirée (L3.3) : forme du fil (`rowScopeSchema`, bornée comme `scopes` de
-    // `pulledOperationV2Schema`), jamais ignorée en silence — le court-circuit « le point fait foi » en dépend.
-    if (op.scopes !== undefined && !(Array.isArray(op.scopes) && op.scopes.length <= 1000 && op.scopes.every((s) => rowScopeSchema.safeParse(s).success))) {
-      return Promise.resolve({
-        ok: false,
-        error: { code: 'VALIDATION', message: 'Portée du rejeu invalide (tableau de portées de ligne attendu).', details: { operationId: op.id, fields: ['scopes'] } },
-      });
-    }
     return this.dispatch(op.method, op.params, op);
   }
 
@@ -341,7 +332,6 @@ export class ApiDispatcher {
               imposedIds: [...replay.createdIds],
               at: replay.at ?? null,
               source: replay.source ?? null,
-              scopes: replay.scopes ? [...replay.scopes] : undefined,
               next: 0,
               diverged: false,
             }

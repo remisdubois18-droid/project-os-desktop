@@ -26,13 +26,11 @@ import type { WorkCalendar } from '../../../core/domain/workdays';
 import { planPhaseRows } from '../../../core/domain/phase-rows';
 import { phaseMilestoneLabel } from '../../../core/domain/phases';
 import { foldText, plural } from '../../../core/domain/text';
-import { noteUnrecordedWrite } from '../../../core/sync';
 import { toEvent } from '../core/history';
 // GANTT-LIENS (relance 1) : même lecture des liens que `links.list`, type et décalage compris (CH-12 : plus de copie locale).
 import { toLink, type LinkRow } from '../core/links';
 import { parseJson } from '../../util/json';
 import { buildEdges, type EdgeContext, computeProjectRow, computeSharedWorkload, computeTotals, DEPENDENCY_KIND, DEPENDENCY_RULES, portfolioRules, REPLACEMENT_END_LABEL, type PortfolioPhasesView } from '../../../core/portfolio';
-import { historyLastKeptOf } from '../../../core/access/history-last-kept';
 import { reportEditionsOf } from '../../../core/reports/edition-port';
 import { editionsOutOfProgress } from '../../../core/reports/edition-progress';
 import { NO_PEOPLE_SOURCE, PEOPLE_DIRECTORY_SERVICE, type PeopleDirectorySource } from '../../../core/people';
@@ -596,11 +594,7 @@ export class PortfolioService {
 
     const cards = seen.filter((x) => x.card).map((x) => x.project);
     const phases = this.phaseViews(cards, cache);
-    // COORD-FUITES-D268, relance 3, B1 : en équipe, le dernier événement que le filtre de l'historique garde au compte de l'appel
-    // (port d'`access` : même règle que `history.list`, une seule implémentation) — jamais le dernier événement brut du projet, qui
-    // peut être celui d'un module non lu ou la trace d'un refus. Hors équipe (`null`) ou sans module `access` : lecture par lot.
-    const cardIds = cards.map((p) => p.id);
-    const lastEvents = historyLastKeptOf(this.s)?.lastOf(this.s.actor.id, cardIds) ?? cache.lastEvents(cardIds);
+    const lastEvents = cache.lastEvents(cards.map((p) => p.id));
     // MANDAT-AUTONOMIE, tranche l3-5c (D-291 Q26) : éditions diffusées des points hors de la méthode retirées de l'avancement, parmi les
     // seuls éléments que le compte lit (`items`), règle unique du tableau de bord. Port des points absent : rien n'est retiré. Relecture
     // (constat 1) : comme le tableau de bord (`CockpitView`, export BAO-16), seulement si le compte lit les points du projet (`report.list`,
@@ -876,18 +870,8 @@ export class PortfolioService {
 
   /**
    * Capacité partagée d'une ressource pour une unité et une période (clé naturelle, paramètres de l'appel) ; `null` la
-   * retire. Écriture captée telle quelle en équipe (tranche T6 de la fiche `sync-documents`).
-   *
-   * Même capacité que la ligne existante (défaut R6 de la relecture du tour 2) : aucune valeur n'est changée et rien
-   * n'est inscrit à l'historique (comme avant), mais la ligne est réécrite avec l'heure et l'auteur **de cette saisie**
-   * (`session.now()`, `session.actor`, comme toute écriture ; au rejeu, ceux de l'opération), ce qui la fait capter en
-   * équipe : une nouvelle saisie de la valeur affichée sur ce poste part au point, qui peut en avoir une autre.
-   * L'écriture, sans événement, est déclarée à la synchronisation (`noteUnrecordedWrite` : capacité visée, valeur, résumé
-   * neutre), comme en finance ; le point la refuse sans conflit quand un autre poste a écrit sur la même capacité depuis
-   * la lecture de l'auteur (relecture du troisième tour, sondes Z3 et Z3b ; défaut C10) — heure et auteur de la dernière
-   * saisie appliquée par le point, partout. Unité et période sont des paramètres, jamais relues dans une méthode : rien
-   * dont le sens puisse changer au rejeu, rien à figer dans l'opération distribuée. Mode individuel : même limite écrite
-   * qu'en finance (une saisie identique par l'API y change l'heure et l'auteur, rien à l'historique ni au journal).
+   * retire. Même capacité que la ligne existante : aucune valeur n'est changée et rien n'est inscrit à l'historique ;
+   * seules l'heure et l'auteur de la dernière saisie sont réécrits.
    */
   setCapacity(resource: string, unit: string, period: WorkloadPeriodKind, capacity: number | null): SharedCapacity[] {
     const name = resource.trim();
@@ -901,17 +885,6 @@ export class PortfolioService {
       } else if (before?.capacity === capacity) {
         // Même valeur : rien de changé ni d'inscrit à l'historique ; heure et auteur de cette saisie, ligne réécrite (captée).
         this.s.db.run('UPDATE portfolio_capacities SET updated_at = ?, updated_by = ? WHERE resource = ? AND unit = ? AND period = ?', this.s.now(), this.s.actor.name, name, u, period);
-        // Entité écrite sans événement, déclarée à la synchronisation : dernière instruction de la transaction, jamais
-        // suivie d'une erreur qui l'annulerait. Résumé neutre (lu aussi par le point : sonde Z4 de la relecture du
-        // troisième tour).
-        noteUnrecordedWrite(this.s, {
-          entityKind: 'portfolio_capacity',
-          entityId: `${name}:${u}:${period}`,
-          projectId: null,
-          changes: [{ key: 'capacity', before: capacity, after: capacity }],
-          summary: `Capacité partagée de ${name} : ${formatAmount(capacity)} ${u} par ${periodWord}`,
-          operationId: this.s.callInfo().operationId,
-        });
         return;
       } else {
         this.s.db.run(

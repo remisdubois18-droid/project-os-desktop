@@ -645,3 +645,9 @@ export function partialSpokenSentence(untilMs: number): string {
   const until = partialUntilLabel(untilMs);
   return `Transcription partielle (${until}) : la suite de la réunion n’a pas été transcrite.`;
 }
+
+/**
+ * Mention portée par une proposition tirée d'une transcription, à la place de la citation (R-35, Q3) : le texte de
+ * l'enregistrement ne quitte jamais le poste, ni dans un fichier d'échange de projet.
+ */
+export const UNSHARED_RECORDING_MENTION = 'issue d’un enregistrement non partagé';

@@ -8,7 +8,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { join } from 'node:path';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import type { Binding, NativeBlock, NativeEditBlock } from '../../src/core/contracts/api/documents';
 import { mergeSavedVersions, nativeMergeEdits, type NativeMergeMine } from '../../src/core/documents/native-merge';
 import { readPart } from '../fixtures/documents/docx-builder';
