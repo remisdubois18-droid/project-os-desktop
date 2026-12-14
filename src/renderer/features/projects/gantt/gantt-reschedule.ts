@@ -52,6 +52,8 @@ export function proposeReschedule(ctx: ShiftContext & { parentIds: ReadonlySet<s
   if (ctx.team === null) return { ok: false, why: M.RESCHEDULE_NO_CALENDAR };
   // Dates fraîches : l'élément le plus récent plutôt que la ligne du modèle (comme `successorWrites`).
   const fresh = new Map<string, Item | undefined>(ctx.model.planTasks.map((t) => [t.id, ctx.currentItem(t.id)]));
+  // Parent dans le Planning : un lien posé sur lui contraint ses sous-tâches (D-329 (2)).
+  const parentOf = (item: Item | undefined): string | null => (item?.parentId && fresh.has(item.parentId) ? item.parentId : null);
   const tasks: RescheduleTask[] = ctx.model.planTasks.map((t) => {
     const item = fresh.get(t.id);
     const span = item ? planningSpan(ctx.def, item) : { start: t.start, end: t.end };
@@ -66,6 +68,7 @@ export function proposeReschedule(ctx: ShiftContext & { parentIds: ReadonlySet<s
       category: t.category,
       calendar: ctx.rowDays.get(t.id)?.calendar ?? null,
       hasChildren: ctx.parentIds.has(t.id),
+      parentId: parentOf(item),
       locked: !writable,
       notBefore: mode === 'push' ? (t.milestone ? end : start) : null,
     };
