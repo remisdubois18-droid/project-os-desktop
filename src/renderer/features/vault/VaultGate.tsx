@@ -28,7 +28,7 @@ export function VaultGate() {
   pendingRef.current = pending;
 
   // État initial, puis relecture aux changements d'espace (ouverture, fermeture) : un `vaultRequired`
-  // de la sauvegarde automatique ou un repli en clair accepté entre-temps s'y reflète.
+  // de la sauvegarde automatique entre-temps s'y reflète.
   useEffect(() => {
     void refreshVaultStatus();
     return onAppEvent('workspace.changed', () => void refreshVaultStatus());

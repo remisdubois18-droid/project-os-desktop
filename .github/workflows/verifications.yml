@@ -24,8 +24,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: verifications-${{ github.ref }}
-  cancel-in-progress: true
+  # Une PR mise à jour annule son passage précédent ; sur main, chaque fusion garde son propre passage.
+  group: verifications-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   NODE_VERSION: '24.21.0'
@@ -38,21 +39,20 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Récupérer le dépôt (historique complet, requis par ui-sombre-clair-identique)
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # même révision que les workflows Windows
         with:
           persist-credentials: false
           fetch-depth: 0
       - name: Node
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # même révision que les workflows Windows
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
       - name: Dépendances exactes (sans scripts d'installation)
         run: npm ci --ignore-scripts --no-audit --no-fund
-      - name: Vulnérabilités connues (aucune haute ni critique, aucune dans les dépendances livrées)
-        run: |
-          npm audit --audit-level=high
-          npm audit --omit=dev
+      # Toutes les dépendances sont en devDependencies (l'application est regroupée par esbuild) : l'audit porte sur tout.
+      - name: Vulnérabilités connues (aucune haute ni critique)
+        run: npm audit --audit-level=high
       - name: Types
         run: npm run typecheck
       - name: Frontières d'architecture
@@ -76,11 +76,11 @@ jobs:
       matrix:
         part: [1, 2, 3, 4]
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # même révision que les workflows Windows
         with:
           persist-credentials: false
           fetch-depth: 0
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # même révision que les workflows Windows
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm

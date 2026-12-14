@@ -125,9 +125,10 @@ describe('gestionnaire du coffre du poste', () => {
     const settings = dir();
     // Réglage laissé par une version antérieure : coffre non déclaré mais risque « sans coffre » accepté.
     writeFileSync(join(settings, 'vault.json'), JSON.stringify({ version: 1, vault: null, risk: { acceptedAt: '2026-10-01T08:00:00.000Z' } }));
-    // Ancien fichier de secrets en clair : jamais relu.
+    // Ancien fichier de secrets en clair : jamais relu, supprimé au lancement.
     writeFileSync(join(settings, 'secrets.plaintext.json'), JSON.stringify({ 'providers/openai': Buffer.from('sk').toString('base64') }));
     const mgr = make(settings, false);
+    expect(existsSync(join(settings, 'secrets.plaintext.json'))).toBe(false);
     const s = mgr.status();
     expect(s.status).toBe('none');
     expect(s).not.toHaveProperty('storageWarnings'); // réglage lisible : le champ hérité est simplement ignoré.
@@ -145,8 +146,7 @@ describe('gestionnaire du coffre du poste', () => {
     mgr.create({ password: PW });
     expect(JSON.parse(readFileSync(join(settings, 'vault.json'), 'utf8'))).not.toHaveProperty('risk');
     mgr.store.set('providers/openai', 'sk-coffre');
-    const plain = readFileSync(join(settings, 'secrets.plaintext.json'), 'utf8');
-    expect(plain).not.toContain(Buffer.from('sk-coffre').toString('base64'));
+    expect(existsSync(join(settings, 'secrets.plaintext.json'))).toBe(false);
   });
 
   it('création à un emplacement choisi ; un fichier existant n’est jamais écrasé', () => {
