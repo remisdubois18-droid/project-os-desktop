@@ -34,7 +34,7 @@ interface GroupDef {
 }
 
 const COMPLET: GroupDef[] = [
-  { key: 'principal', label: 'Travail', entries: [SHELL_KEYS.myWork, SHELL_KEYS.projects, 'portfolio'] },
+  { key: 'principal', label: 'Travail', entries: [SHELL_KEYS.myWork, SHELL_KEYS.projects, 'assistant-ia', 'portfolio'] },
   { key: 'reunions', label: 'Réunions', entries: [SHELL_KEYS.meetings, 'recordings'] },
   { key: 'documents', label: 'Documents', entries: ['documents', 'documents-formats'] },
   { key: 'calendrier', label: 'Calendrier', entries: ['workdays'] },
@@ -42,13 +42,13 @@ const COMPLET: GroupDef[] = [
 ];
 
 const ESSENTIEL: GroupDef[] = [
-  { key: 'principal', label: 'Travail', entries: [SHELL_KEYS.myWork, SHELL_KEYS.projects] },
+  { key: 'principal', label: 'Travail', entries: [SHELL_KEYS.myWork, SHELL_KEYS.projects, 'assistant-ia'] },
   { key: 'reunions', label: 'Réunions', entries: [SHELL_KEYS.meetings] },
   { key: 'documents', label: 'Documents', entries: ['documents'] },
 ];
 
 const PERSONNE_SEULE: GroupDef[] = [
-  { key: 'principal', label: 'Travail', entries: [SHELL_KEYS.myWork, SHELL_KEYS.projects] },
+  { key: 'principal', label: 'Travail', entries: [SHELL_KEYS.myWork, SHELL_KEYS.projects, 'assistant-ia'] },
   { key: 'reunions', label: 'Réunions', entries: [SHELL_KEYS.meetings, 'recordings'] },
   { key: 'documents', label: 'Documents', entries: ['documents'] },
   { key: 'reglages', label: 'Réglages', entries: ['studio', 'backup'] },

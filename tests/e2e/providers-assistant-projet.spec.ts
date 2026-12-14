@@ -1,11 +1,11 @@
 /**
  * UC-41, tranche ap-T5 — écran de l'assistant Projet, dans l'application assemblée (serveur simulé local par protocole,
  * aucune clé réelle, aucun réseau extérieur ; statut maximal « intégré (Linux), serveur simulé ») :
- * - accord : le panneau n'existe que pour une connexion accordée à « Projet » ; la limite « par poste » est écrite ;
- * - question, aperçu exact (rien n'est envoyé avant la confirmation), envoi (un double clic n'envoie qu'une fois), focus
- *   sur la réponse ;
+ * - accord : la conversation n'existe que pour une connexion accordée à « Projet » ; la connexion utilisée est nommée ;
+ * - première question : aperçu exact (rien n'est envoyé avant la confirmation), envoi (un double clic n'envoie qu'une
+ *   fois), focus sur la réponse ; question suivante envoyée directement avec l'échange précédent (D-316) ;
  * - réponse rendue en texte brut (balisage, image piégée et lien markdown non interprétés) ; source vérifiée qui ouvre la
- *   fiche, source non vérifiée sans bouton ; réponse sans aucune source vérifiée affichée comme telle ;
+ *   fiche, source non vérifiée sans bouton ; sans aucune source vérifiée, refus de répondre (texte consultable) ;
  * - relance : les réponses gardées sont retrouvées (`providers.answers`) après avoir quitté l'onglet, « Reposer cette
  *   question », effacement avec confirmation ;
  * - échec d'envoi : texte fixe, jamais le message du fournisseur ;
@@ -67,7 +67,7 @@ test('assistant Projet : accord, question, aperçu, envoi, réponse en texte bru
     const openTab = async () => {
       await nav.getByRole('button', { name: 'Projets', exact: true }).click();
       await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
-      await ongletProjet(page, 'Assistants', { exact: true });
+      await ongletProjet(page, 'Assistant IA', { exact: true });
     };
 
     // 1. Accord à « Réunion — actions » seul : l'onglet n'offre pas l'assistant Projet.
@@ -83,7 +83,7 @@ test('assistant Projet : accord, question, aperçu, envoi, réponse en texte bru
     await row.getByRole('button', { name: 'Désactiver' }).click();
     await expect(row).toContainText('Désactivée');
 
-    // 2. Accord à « Projet » : le panneau apparaît, avec la limite « par poste » et sans mot « vérifié » pour le fournisseur.
+    // 2. Accord à « Projet » : la conversation apparaît, avec la connexion utilisée et où partent les données.
     await row.getByRole('button', { name: 'Activer…' }).click();
     await consent.getByLabel('Projet — questions et point', { exact: true }).check();
     await consent.getByRole('button', { name: 'Activer', exact: true }).click();
@@ -92,17 +92,17 @@ test('assistant Projet : accord, question, aperçu, envoi, réponse en texte bru
     await openTab();
     const panel = page.locator('[data-project-assistant]');
     await expect(panel).toBeVisible();
-    await expect(panel.locator('[data-device-limit]')).toContainText('Réglages et clés par poste');
-    await expect(panel.locator('[data-device-limit]')).toContainText('testé sur serveur simulé');
-    await expect(panel.locator('[data-device-limit]')).not.toContainText('vérifié');
+    await expect(panel.locator('[data-connection-line]')).toContainText('Ollama (local), modèle « modele-simule-a »');
+    await expect(panel.locator('[data-connection-line]')).toContainText('les données restent sur ce poste');
     await shot(page, 'ap-t5-01-panneau-vide');
 
-    // 3. Question et aperçu : rien n'est envoyé avant la confirmation.
+    // 3. Première question de la conversation : aperçu exact, rien n'est envoyé avant la confirmation.
     const ask = panel.getByLabel('Votre question');
-    await expect(panel.getByRole('button', { name: 'Voir les données envoyées' })).toBeDisabled();
+    const sendBtn = panel.getByRole('button', { name: 'Envoyer', exact: true });
+    await expect(sendBtn).toBeDisabled();
     await ask.fill('Quelles actions restent à faire ?');
-    await panel.getByRole('button', { name: 'Voir les données envoyées' }).click();
-    const preview = panel.locator('[data-ask-preview]');
+    await sendBtn.click();
+    const preview = panel.locator('[data-pending-preview] [data-ask-preview]');
     await expect(preview).toBeVisible();
     await expect(preview).toContainText('Classes de données autorisées');
     await expect(preview).toContainText('Action : 1');
@@ -132,35 +132,47 @@ test('assistant Projet : accord, question, aperçu, envoi, réponse en texte bru
     await expect(current.locator('a')).toHaveCount(0);
     await expect(current.locator('b')).toHaveCount(0);
     expect(await page.evaluate(() => (globalThis as unknown as { __pwned?: number }).__pwned)).toBeUndefined();
-    // Sources : A-1 vérifiée et ouvrante ; Z-99 non vérifiée, sans bouton.
-    await expect(current.locator('[data-source="A-1"]')).toContainText('vérifiée');
+    // Sources : A-1 vérifiée, avec son titre, et ouvrante ; Z-99 non vérifiée, sans bouton.
+    await expect(current.locator('[data-source="A-1"]')).toContainText('A-1 · Action visible alpha — vérifiée');
     await expect(current.locator('[data-source="Z-99"]')).toContainText('non vérifiée');
     await expect(current.getByRole('button', { name: 'Voir Z-99' })).toHaveCount(0);
     await expect(current.locator('[data-no-verified-source="non"]')).toHaveCount(1);
     await expect(current).toContainText('pas qu’elle est exacte');
     await shot(page, 'ap-t5-03-reponse-sourcee');
-    await current.getByRole('button', { name: 'Voir A-1' }).click();
-    await expect(page.getByText('Action visible alpha').last()).toBeVisible();
-    await expect(page.getByRole('button', { name: /Enregistrer|Fermer|Annuler/ }).first()).toBeVisible();
-    await page.keyboard.press('Escape');
 
-    // 6. Réponse sans aucune source vérifiée : affichée comme telle.
-    await openTab();
+    // 6. Question suivante de la même conversation : partie directement (sans nouvel aperçu), avec l'échange précédent ;
+    //    aucune source vérifiée : l'assistant refuse de répondre, le texte reste consultable à la demande.
     await ask.fill('SANS-SOURCE : et les décisions ?');
-    await panel.getByRole('button', { name: 'Voir les données envoyées' }).click();
-    await panel.getByRole('button', { name: 'Envoyer à Ollama (local)' }).click();
+    await sendBtn.click();
+    await expect(panel.locator('[data-turn]')).toHaveCount(2);
+    await expect(panel.locator('[data-pending-preview]')).toHaveCount(0);
     const bare = panel.locator('[data-answer-current]');
-    await expect(bare.locator('[data-no-verified-source="oui"]')).toBeVisible();
-    await expect(bare).toContainText('Aucune source vérifiée : cette réponse ne s’appuie sur aucun élément du projet envoyé.');
+    await expect(bare.locator('[data-unsourced-refusal]')).toBeVisible();
+    await expect(bare.locator('[data-no-verified-source="oui"]')).toHaveCount(1);
+    await expect(bare.locator('[data-answer-text]')).toBeHidden();
+    await bare.getByText('Voir quand même la réponse non sourcée').click();
+    await expect(bare.locator('[data-answer-text]')).toContainText('Je ne sais pas, rien de précis.');
     await expect(bare.getByRole('button', { name: /^Voir / })).toHaveCount(0);
     await shot(page, 'ap-t5-04-sans-source');
     expect(chats()).toHaveLength(2);
+    expect(chats()[1]!.body).toContain('Quelles actions restent à faire ?');
+    // Ce qui est parti pour chaque question reste consultable.
+    await panel.locator('[data-turn]').last().getByText('Voir ce qui est parti').click();
+    await expect(panel.locator('[data-turn]').last().locator('[data-ask-preview]')).toBeVisible();
+
+    // La source vérifiée de la première réponse ouvre la fiche.
+    await panel.locator('[data-turn]').first().getByRole('button', { name: 'Voir A-1' }).click();
+    await expect(page.getByText('Action visible alpha').last()).toBeVisible();
+    await expect(page.getByRole('button', { name: /Enregistrer|Fermer|Annuler/ }).first()).toBeVisible();
+    await page.keyboard.press('Escape');
 
     // 7. Relance : après avoir quitté l'onglet, les réponses gardées sont retrouvées (`providers.answers`).
     const keptApi = await api<{ id: string; question: string; answer: { text: string } | null }[]>(page, 'providers.answers', { projectId: project.id });
     expect(keptApi).toHaveLength(2);
     await nav.getByRole('button', { name: 'Fournisseurs', exact: true }).click();
     await openTab();
+    await expect(panel.locator('[data-turn]')).toHaveCount(0);
+    await panel.getByText('Réponses gardées sur ce poste').click();
     const list = panel.locator('[data-kept-answers] [data-kept-answer]');
     await expect(list).toHaveCount(2);
     await expect(list.first()).toContainText('SANS-SOURCE : et les décisions ?');
@@ -182,9 +194,9 @@ test('assistant Projet : accord, question, aperçu, envoi, réponse en texte bru
     expect(await api<unknown[]>(page, 'providers.answers', { projectId: project.id })).toHaveLength(1);
     expect(await api<unknown[]>(page, 'providers.askRuns', { projectId: project.id })).toHaveLength(2);
 
-    // 9. Échec d'envoi : texte fixe, jamais le message du fournisseur.
+    // 9. Échec d'envoi : texte fixe, jamais le message du fournisseur (nouvelle conversation : aperçu, puis envoi).
     server.set({ mode: 'server-error' });
-    await panel.getByRole('button', { name: 'Voir les données envoyées' }).click();
+    await sendBtn.click();
     await panel.getByRole('button', { name: 'Envoyer à Ollama (local)' }).click();
     const failed = panel.locator('[data-answer-failed]');
     await expect(failed).toBeVisible();

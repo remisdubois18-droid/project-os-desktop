@@ -16,14 +16,29 @@ export interface AnswerViewProps {
   /** Objets du projet affiché : seuls ceux-là peuvent être ouverts. */
   knownItemIds: readonly string[];
   onOpenItem: (id: string) => void;
+  /** Titre d'un objet du projet (montré à côté de sa référence), `null` s'il est inconnu. */
+  titleOf?: (itemId: string) => string | null;
+  /**
+   * Conversation de l'assistant IA (chantier ASSISTANT-IA-CLAUDE) : une réponse sans aucune source vérifiée est
+   * **refusée** à l'écran (critère du constat AI-02) ; son texte reste consultable sous un dépli, signalé comme tel.
+   */
+  refuseUnsourced?: boolean;
 }
+
+/** Texte de la réponse refusée faute de source vérifiée. */
+export const UNSOURCED_REFUSAL = 'Je ne trouve aucun élément de ce projet qui appuie une réponse : je préfère ne pas répondre. Reformulez la question, ou vérifiez que les éléments utiles sont bien dans le projet.';
 
 /** Source tenue pour vérifiée à l'écran : vérifiée par le serveur et, si elle porte un objet, un objet du projet affiché. */
 const effectivelyVerified = (s: AskSourceRef, known: ReadonlySet<string>) => s.verified && (s.itemId === null || known.has(s.itemId));
 
-export function AnswerView({ text, sources, notices, warnings, knownItemIds, onOpenItem }: AnswerViewProps) {
+export function AnswerView({ text, sources, notices, warnings, knownItemIds, onOpenItem, titleOf, refuseUnsourced }: AnswerViewProps) {
   const known = new Set(knownItemIds);
   const noVerified = !sources.some((s) => effectivelyVerified(s, known));
+  const body = (
+    <p className="providers-answer-text" data-answer-text style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+      {text}
+    </p>
+  );
   return (
     <div className="providers-answer" data-no-verified-source={noVerified ? 'oui' : 'non'}>
       {noVerified && (
@@ -31,9 +46,17 @@ export function AnswerView({ text, sources, notices, warnings, knownItemIds, onO
           <Badge tone="warning">Aucune source vérifiée</Badge>
         </p>
       )}
-      <p className="providers-answer-text" data-answer-text style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
-        {text}
-      </p>
+      {noVerified && refuseUnsourced ? (
+        <>
+          <p data-unsourced-refusal>{UNSOURCED_REFUSAL}</p>
+          <details className="providers-details">
+            <summary>Voir quand même la réponse non sourcée</summary>
+            {body}
+          </details>
+        </>
+      ) : (
+        body
+      )}
       {sources.length > 0 && (
         <div>
           <strong className="small">Sources citées</strong>
@@ -42,7 +65,8 @@ export function AnswerView({ text, sources, notices, warnings, knownItemIds, onO
               const verified = effectivelyVerified(s, known);
               return (
                 <li key={s.ref} data-source={s.ref}>
-                  {s.ref} — {verified ? 'vérifiée' : 'non vérifiée'}
+                  {s.ref}
+                  {verified && s.itemId !== null && titleOf?.(s.itemId) ? ` · ${titleOf(s.itemId)}` : ''} — {verified ? 'vérifiée' : 'non vérifiée'}
                   {verified && s.itemId !== null && (
                     <>
                       {' '}

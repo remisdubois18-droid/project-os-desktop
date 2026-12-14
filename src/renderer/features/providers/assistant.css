@@ -1,0 +1,14 @@
+/* Assistant IA (chantier ASSISTANT-IA-CLAUDE) : conversation et rubrique « Assistant IA ». Feuille neuve (règle de
+   `tests/unit-web/ui-sombre-clair-identique.test.ts`) ; couleurs par les variables du thème seulement. */
+.assistant-page { display: grid; gap: 14px; }
+.assistant-page .card, .assistant-conversation { display: grid; gap: 10px; }
+.assistant-page h2, .assistant-conversation h2 { font-size: 1.1rem; margin: 0; }
+.assistant-page h3 { font-size: 1rem; margin: 0; }
+.assistant-conversation-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.assistant-turns { display: grid; gap: 12px; }
+.assistant-turn { display: grid; gap: 6px; border-left: 3px solid var(--border); padding-left: 12px; }
+.assistant-question { margin: 0; }
+.assistant-pending { border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 14px; display: grid; gap: 8px; }
+.assistant-consent { display: grid; gap: 6px; }
+.assistant-consent .checkbox-row { display: flex; gap: 6px; align-items: flex-start; }
+.assistant-ask { display: grid; gap: 10px; }
