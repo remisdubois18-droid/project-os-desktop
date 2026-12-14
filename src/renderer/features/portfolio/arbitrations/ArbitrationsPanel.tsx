@@ -12,6 +12,8 @@ import { call, toApiError, type ApiError } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
 import { plural } from '../../../components/text';
 import { Button, ErrorBanner, FormField, Modal, Spinner, formatDateTime } from '../../../components/ui';
+import { useAnchorFocus } from '../../../components/anchor-focus';
+import { arbitrationDecisionAnchor } from '../../../../core/decisions';
 import { todayIso, useOpenProject } from '../shared';
 import '../demand.css';
 
@@ -140,7 +142,7 @@ function ArbitrationCard({ a }: { a: PortfolioArbitration }) {
   const [shown, setShown] = useState(false);
   const w = a.inputs.workload;
   return (
-    <article className="demand-arbitration" data-arbitrage={a.ref}>
+    <article className="demand-arbitration" data-arbitrage={a.ref} data-anchor={arbitrationDecisionAnchor(a.id)} aria-label={`${a.ref} — ${a.title}`}>
       <header>
         <h3>
           {a.ref} — {a.title}
@@ -234,8 +236,13 @@ function ArbitrationCard({ a }: { a: PortfolioArbitration }) {
   );
 }
 
-export function ArbitrationsPanel() {
+/**
+ * `anchor` (D-332, facultatif) : demande d'ouverture de l'arbitrage choisi dans le registre des décisions (repère
+ * `arbitrationDecisionAnchor`), montré une fois à l'arrivée, pas à chaque retour sur l'onglet.
+ */
+export function ArbitrationsPanel({ anchor = null }: { anchor?: { anchor: string } | null } = {}) {
   const list = useQuery<PortfolioArbitration[]>(() => call('portfolio.arbitrations', {}), []);
+  useAnchorFocus(anchor?.anchor, (list.data?.length ?? 0) > 0, anchor);
   const [creating, setCreating] = useState(false);
   return (
     <div className="portfolio-panel demand-arbitrations">
