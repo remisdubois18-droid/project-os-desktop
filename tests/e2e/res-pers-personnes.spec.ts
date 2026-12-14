@@ -91,7 +91,7 @@ test('liste des personnes, choix dans un champ, fusion confirmée, charge du pro
   await shot(page, 'res-pers-02-confirmation');
   await dialog.getByRole('button', { name: 'Ne rien fusionner' }).click();
   await expect(dialog).toBeHidden();
-  expect(await api<People>(page, 'people.list')).toEqual({ people: [], distinct: [], accountLinks: [] });
+  expect(await api<People>(page, 'people.list')).toEqual({ people: [], distinct: [] });
   await expect(jm).toHaveCount(1);
 
   // 3. Fusion confirmée : une seule ressource, 7 j pour 5 j de capacité, surcharge ; la proposition disparaît, la règle est dite.

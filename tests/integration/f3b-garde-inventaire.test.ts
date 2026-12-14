@@ -253,7 +253,6 @@ const NO_PROJECT_EFFECT: ReadonlySet<string> = new Set([
   'boardmodel.restore',
   'people.add',
   'people.rename',
-  'people.setAccount',
   'people.remove',
   'people.merge',
   'people.unmerge',

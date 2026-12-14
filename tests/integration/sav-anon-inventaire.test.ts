@@ -70,7 +70,6 @@ const TABLES_FIGEES = [
   'mailsend_phrases',
   // BAO-4, relance D-264 R-c1 (passage borné) : réglage de la validation des temps et visas, propres au poste.
   'timesheets_review_settings', 'timesheets_visas',
-  'people_account_links', // EQUIPE-DROITS 5 (D-274, réponse 27) : historique du lien personne-compte, propre au poste.
 ];
 
 /**
@@ -227,12 +226,6 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
   },
   people_distinct: {
     decided_at: DATE,
-  },
-  people_account_links: {
-    id: technique('rang de la ligne'),
-    person_id: ID,
-    changed_at: DATE,
-    linked: technique('sens : lien posé (1) ou retiré (0)'),
   },
   provider_data_settings: {
     id: technique('clé fixe « space »'),
