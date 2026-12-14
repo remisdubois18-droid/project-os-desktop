@@ -6,7 +6,10 @@
  */
 import type { FeatureModule } from '../types';
 import { FormInsert, WorkflowInsert } from './ElementPackInserts';
-import { StudioPage } from './StudioPage';
+import { lazyScreen } from '../../components/lazy-screen';
+
+// Écrans chargés à la demande (US-018, D-327).
+const StudioPage = lazyScreen(() => import('./StudioPage'), 'StudioPage');
 
 export const studioFeature: FeatureModule = {
   id: 'studio',

@@ -23,9 +23,12 @@ import { call, toApiError, type ApiError } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
 import { plural } from '../../../components/text';
 import { Button, EmptyState, ErrorBanner, FormField, Modal, Spinner, formatDateTime } from '../../../components/ui';
-import { NewProjectWizard } from '../../projects/NewProjectWizard';
 import { Rules, useOpenProject } from '../shared';
 import '../demand.css';
+import { lazyScreen } from '../../../components/lazy-screen';
+
+// Écrans chargés à la demande (US-018, D-327).
+const NewProjectWizard = lazyScreen(() => import('../../projects/NewProjectWizard'), 'NewProjectWizard');
 
 type StatusFilter = 'open' | 'all' | RequestStatus;
 const OPEN: ReadonlySet<RequestStatus> = new Set(['new', 'qualifying', 'postponed', 'accepted']);

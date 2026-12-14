@@ -6,10 +6,13 @@
  * dates, l'onglet le dit et seuls les conflits d'état (amont supprimé ou annulé) sont détectés.
  */
 import type { FeatureModule } from '../types';
-import { DependenciesTab } from './DependenciesTab';
-import { PortfolioPage } from './PortfolioPage';
-import { RequestsPage } from './requests/RequestsPage';
 import './portfolio.css';
+import { lazyScreen } from '../../components/lazy-screen';
+
+// Écrans chargés à la demande (US-018, D-327).
+const DependenciesTab = lazyScreen(() => import('./DependenciesTab'), 'DependenciesTab');
+const PortfolioPage = lazyScreen(() => import('./PortfolioPage'), 'PortfolioPage');
+const RequestsPage = lazyScreen(() => import('./requests/RequestsPage'), 'RequestsPage');
 
 export const portfolioFeature: FeatureModule = {
   id: 'portfolio',

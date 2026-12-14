@@ -5,8 +5,11 @@
  * (BAO-9, facultatif : par une voie existante, toujours après aperçu exact et accord).
  */
 import type { FeatureModule } from '../types';
-import { CommunicationsTab } from './CommunicationsTab';
 import './communications.css';
+import { lazyScreen } from '../../components/lazy-screen';
+
+// Écrans chargés à la demande (US-018, D-327).
+const CommunicationsTab = lazyScreen(() => import('./CommunicationsTab'), 'CommunicationsTab');
 
 export const communicationsFeature: FeatureModule = {
   id: 'communications',
