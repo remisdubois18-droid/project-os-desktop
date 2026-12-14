@@ -30,7 +30,7 @@ describe('modèle « Personne seule »', () => {
       ['plus', 'Plus'],
     ]);
     expect(m.groups.map((g) => g.entries)).toEqual([
-      [SHELL_KEYS.myWork, SHELL_KEYS.projects],
+      [SHELL_KEYS.myWork, SHELL_KEYS.projects, 'decisions'], // D-317 : registre des décisions
       [SHELL_KEYS.meetings, 'recordings'],
       ['documents'],
       ['studio', 'backup'],
@@ -59,7 +59,7 @@ describe('modèle « Personne seule »', () => {
   });
 
   it('« Essentiel » et « Complet » inchangés', () => {
-    expect(providedMenu('complet').groups.flatMap((g) => g.entries)).toHaveLength(16);
+    expect(providedMenu('complet').groups.flatMap((g) => g.entries)).toHaveLength(17); // D-317 : + registre des décisions
     expect(providedMenu('essentiel').groups.flatMap((g) => g.entries)).toEqual([SHELL_KEYS.myWork, SHELL_KEYS.projects, SHELL_KEYS.meetings, 'documents']);
   });
 });

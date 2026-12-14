@@ -263,7 +263,7 @@ export class DocReviewService {
   }
 
   /**
-   * Visas posés ou reçus des projets donnés, pour le registre unique des décisions (D-315). Lecture seule. Exclus : visas attendus
+   * Visas posés ou reçus des projets donnés, pour le registre unique des décisions (D-317). Lecture seule. Exclus : visas attendus
    * (sans avis), circuits retirés (annulés pour être rouverts autrement) et documents supprimés.
    */
   visaFacts(projectIds: readonly string[]): VisaFact[] {
