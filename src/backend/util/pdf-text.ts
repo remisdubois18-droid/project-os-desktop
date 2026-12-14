@@ -89,6 +89,10 @@ export async function readPdfText(file: string, host: NodeProcessHost = nodeProc
   } catch {
     return { text: '', note: PDF_TEXT_NOTES.unreadable };
   } finally {
-    rmSync(directory, { recursive: true, force: true });
+    try {
+      rmSync(directory, { recursive: true, force: true });
+    } catch {
+      // dossier privé encore tenu (antivirus, Windows) : le résultat reste valable, le dossier temporaire du système le reprendra
+    }
   }
 }

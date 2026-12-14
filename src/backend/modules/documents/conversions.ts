@@ -379,7 +379,11 @@ async function withPdfText<T>(sourcePath: string, fn: (path: string, read?: Conv
     const read = await readPdfText(snapshot);
     return await fn(snapshot, { text: read.text, note: read.note ?? '' });
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    try {
+      rmSync(dir, { recursive: true, force: true });
+    } catch {
+      // instantané encore tenu (antivirus, Windows) : l'import reste valable
+    }
   }
 }
 
