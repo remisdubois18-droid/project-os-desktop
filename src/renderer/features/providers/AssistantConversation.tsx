@@ -10,10 +10,15 @@
  *   parti ». Le serveur exige toujours l'empreinte de l'aperçu : le corps envoyé est celui de l'aperçu.
  * - **Réponse citée ou refusée** : les sources vérifiées ouvrent la fiche ; une réponse sans source vérifiée est
  *   refusée à l'écran, son texte reste consultable sous un dépli (`AnswerView`, `refuseUnsourced`).
- * - Rien ici ne modifie le projet ; la réponse n'est pas officielle.
+ * - **Changements proposés** (D-324) : l'assistant peut proposer de créer une action, une décision ou un risque, de
+ *   changer un état ou une échéance. Chacun est une proposition du noyau, montrée sous la réponse avec « Accepter » et
+ *   « Rejeter » (et dans l'onglet « Propositions ») ; rien n'est appliqué sans la personne.
+ * - La réponse n'est pas officielle.
  */
 import { useEffect, useId, useRef, useState } from 'react';
 import type { AskPreview, AskResult, ProviderAnswer, ProviderConfig } from '../../../core/contracts/api/providers';
+import type { Item, MethodVersionRecord, Project, Proposal } from '../../../core/contracts/entities';
+import { ProposalRow } from '../projects/ProposalsTab';
 import { ASK_HISTORY_MAX, ASK_QUESTION_MAX } from '../../../core/providers/ask';
 import { localFirst } from '../../../core/providers/local-first';
 import { call, toApiError, type ApiError } from '../../api/client';
@@ -30,6 +35,11 @@ export const STARTERS: readonly { label: string; question: string; task: Task }[
   { label: 'Faire le point sur le projet', question: 'Fais le point sur le projet : avancement, retards, risques et décisions à prendre.', task: 'project.status' },
   { label: 'Actions en retard', question: 'Quelles actions sont en retard ou proches de leur échéance ?', task: 'project.question' },
   { label: 'Décisions en attente', question: 'Quelles décisions restent à prendre ?', task: 'project.question' },
+  {
+    label: 'Proposer les prochaines actions',
+    question: 'Propose les actions à créer, et les états ou échéances à mettre à jour, pour faire avancer le projet.',
+    task: 'project.question',
+  },
 ];
 
 export interface Turn {
@@ -59,14 +69,17 @@ export interface AssistantConversationProps {
   projectId: string;
   /** Types d'objets de la méthode du projet (tous partent, dans la limite des bornes du serveur). */
   typeKeys: readonly string[];
-  /** Objets du projet : identifiants ouvrables et titres montrés à côté des sources. */
-  items: readonly { id: string; title: string }[];
+  /** Objets du projet : identifiants ouvrables, titres montrés à côté des sources, éléments visés par une proposition. */
+  items: Item[];
+  /** Projet et méthode : montrer et valider les changements proposés (D-324). */
+  project: Project;
+  method: MethodVersionRecord;
   onOpenItem: (id: string) => void;
   /** Connexions activées dont l'accord couvre l'assistant Projet (au moins une). */
   connections: readonly ProviderConfig[];
 }
 
-export function AssistantConversation({ projectId, typeKeys, items, onOpenItem, connections }: AssistantConversationProps) {
+export function AssistantConversation({ projectId, typeKeys, items, project, method, onOpenItem, connections }: AssistantConversationProps) {
   const uid = useId();
   const [configId, setConfigId] = useState('');
   const [question, setQuestion] = useState('');
@@ -93,6 +106,15 @@ export function AssistantConversation({ projectId, typeKeys, items, onOpenItem, 
   // Données que le réglage de l'espace laisse partir en plus du minimum (relu à chaque aperçu).
   const dataClasses = useQuery(() => call('assistantSettings.dataClasses', undefined).catch(() => null), [projectId], () => false);
 
+  // Propositions de l'assistant, relues à chaque changement du projet : l'état d'une proposition (acceptée, rejetée,
+  // périmée) suit ce qui a été fait ici ou ailleurs.
+  const aiProposals = useQuery(
+    () => call('proposals.list', { projectId, sourceKind: 'ai' }).catch(() => [] as Proposal[]),
+    [projectId],
+    (n) => n.some((x) => x.projectId === projectId),
+  );
+  const freshProposal = (p: Proposal) => aiProposals.data?.find((x) => x.id === p.id) ?? p;
+  const scope = { project, method, items };
   const chosen = connections.find((c) => c.id === configId) ?? localFirst(connections);
   const knownItemIds = items.map((i) => i.id);
   const titles = new Map(items.map((i) => [i.id, i.title]));
@@ -183,8 +205,8 @@ export function AssistantConversation({ projectId, typeKeys, items, onOpenItem, 
         )}
       </div>
       <p className="muted small">
-        Posez vos questions sur ce projet : l’assistant répond à partir des éléments du projet et cite ses sources (actions, décisions, livrables, réunions…). Sa réponse n’est pas officielle et ne
-        modifie rien.
+        Posez vos questions sur ce projet : l’assistant répond à partir des éléments du projet et cite ses sources (actions, décisions, livrables, réunions…). Il peut aussi proposer des
+        changements (créer une action ou une décision, changer un état ou une échéance) : rien n’est appliqué sans votre accord.
       </p>
       {connections.length > 1 && (
         <FormField label="Connexion de l’assistant" htmlFor={`${uid}-config`}>
@@ -237,6 +259,18 @@ export function AssistantConversation({ projectId, typeKeys, items, onOpenItem, 
                   titleOf={titleOf}
                   refuseUnsourced
                 />
+                {t.result.proposals.length > 0 && (
+                  <section className="assistant-proposals" aria-label="Changements proposés par l’assistant" data-turn-proposals>
+                    <p className="small">
+                      <strong>Changements proposés</strong> : rien n’est appliqué sans vous. Acceptez ou rejetez chacun ; ils restent aussi dans l’onglet « Propositions ».
+                    </p>
+                    <ul className="cockpit-list">
+                      {t.result.proposals.map((p) => (
+                        <ProposalRow key={p.id} p={freshProposal(p)} ctx={scope} onDone={() => aiProposals.reload()} />
+                      ))}
+                    </ul>
+                  </section>
+                )}
               </div>
             ) : (
               <div className="banner banner-error" role="alert" data-answer-failed {...(t === lastAnswered ? { 'data-answer-current': '' } : {})}>
