@@ -18,7 +18,7 @@ import { resolveSurveyAccessTarget } from './access';
 import { exportResponses, exportResults } from './export';
 import { readForm, readSurveyFile, writeFormFile, writeResponseFile } from './files';
 import { surveysMigrations } from './migrations';
-import { SurveyService } from './service';
+import { purgeSurveyItemData, purgeSurveys, restoreSurvey, surveysInTrash, SurveyService } from './service';
 
 function createSurveyHandlers(ctx: ModuleContext): Handlers<keyof SurveysApi & string> {
   const svc = () => ctx.requireSession().service('surveys', (s) => new SurveyService(s));
@@ -65,6 +65,9 @@ export const surveysModule: BackendModule = {
   migrations: surveysMigrations,
   createHandlers: createSurveyHandlers,
   resolveAccessTarget: resolveSurveyAccessTarget,
+  // Corbeille commune (DATA-03, D-326) : sondages retirés, restaurés ou supprimés définitivement par le module `trash`.
+  trashSources: [{ kind: 'survey', list: surveysInTrash, restore: restoreSurvey, purge: purgeSurveys }],
+  purgeItemData: (session, scope) => purgeSurveyItemData(session, scope.projectId, scope.itemIds),
   replication: {
     replicatedTables: ['survey_defs', 'survey_responses'],
     stationTables: ['survey_ballot_answers', 'survey_ballot_counts'],

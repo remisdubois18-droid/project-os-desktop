@@ -371,6 +371,11 @@ const INTEGRATED: Record<string, string> = {
   'reports.0002_point_annex': 'fdab07ce9977696368890e102bb98ca2820556c2653d34a61af6cb86c3b30123',
   // MANDAT-AUTONOMIE, tranche b3-editeur (D-288) : choix du diaporama d'un point (colonne `deck`), DDL seul.
   'reports.0003_deck_choices': '67d55f288b9effe4b09666a631d87ab400fa9610091844e83a03c2e5a46a33b0',
+  // Audit du 2026-12-11, DATA-03 et DATA-05 (D-326) : corbeille commune. Points et sondages en corbeille (deux colonnes chacun),
+  // trace minimale des suppressions définitives (`trash_purges`, table créée vide). DDL seul, aucune lecture.
+  'reports.0004_trash': '504835cad49747ffe0b292d7e4b724639a8ad5f9941e8e4e09c92f7f757d8525',
+  'surveys.0003_trash': '19bda38db25d3d76710235b7b9026110e400001347a0811c30f5cce579d13755',
+  'trash.0001_purges': '2ffe63fa34c48729bf62ac9e04747a254e7a48b19f722d33c193abff555b60c2',
   // BAO-22 (2026-11-19, D-259 ; demande D2) : analyses (`analyses`), table créée vide (DDL seul, aucune lecture).
   'analyses.0001_init': '159c10bad46cf893952d92302c83342f870b02e965113efd71a0f487566dce50',
   // BAO-9 (2026-11-20, relance D-264/D-265, R-2) : phrase d'envoi du compte rendu (`mailsend_phrases`), table créée vide (DDL seul, aucune lecture).

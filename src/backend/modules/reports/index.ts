@@ -8,7 +8,7 @@ import { provideReportEditions } from '../../../core/reports/edition-port';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
 import { resolveReportAccessTarget } from './access';
 import { reportsMigrations } from './migrations';
-import { editionDocumentIdsOf, ReportService } from './service';
+import { editionDocumentIdsOf, purgeReportItemData, purgeReports, reportsInTrash, ReportService, restoreReport } from './service';
 
 function createReportHandlers(ctx: ModuleContext): Handlers<keyof ReportsApi & string> {
   const r = () => ctx.requireSession().service('reports', (s) => new ReportService(s, ctx.app, ctx.print));
@@ -34,6 +34,16 @@ export const reportsModule: BackendModule = {
   migrations: reportsMigrations,
   createHandlers: createReportHandlers,
   resolveAccessTarget: resolveReportAccessTarget,
+  // Corbeille commune (DATA-03, D-326) : points supprimés, restaurés ou supprimés définitivement par le module `trash`.
+  trashSources: [
+    {
+      kind: 'report',
+      list: (session, projectId) => reportsInTrash(session, projectId),
+      restore: (session, id) => restoreReport(session, id),
+      purge: (session, projectId, ids) => purgeReports(session, projectId, ids),
+    },
+  ],
+  purgeItemData: (session, scope) => purgeReportItemData(session, scope.projectId, scope.itemIds),
   /**
    * MANDAT-AUTONOMIE, tranche l3-5c (D-291 Q26) : port de session des éditions diffusées des points (`core/reports/edition-port.ts`),
    * lu par le portefeuille et par la génération des documents sans import entre modules. Lecture unique des annexes
