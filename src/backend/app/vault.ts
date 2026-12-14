@@ -42,6 +42,11 @@ import { assertSecretKey, FileSecretStore, isVaultLockedError, vaultLockedError,
 
 /** Coffre applicatif par défaut, dans les réglages du poste. */
 export const DEFAULT_VAULT_FILE = 'secrets.posvault';
+/**
+ * Fichier de secrets en clair de l'ancien mode « sans coffre » (retiré par D-325) : jamais relu ; supprimé au lancement
+ * s'il subsiste, pour ne pas laisser sur le poste des secrets en clair que plus rien ne gère.
+ */
+const LEGACY_PLAINTEXT_SECRETS_FILE = 'secrets.plaintext.json';
 /** Réglage du coffre (déclaration du coffre applicatif), dans les réglages du poste, privé 0o600. */
 export const VAULT_CONFIG_FILE = 'vault.json';
 
@@ -596,6 +601,12 @@ export class VaultManager {
     this.accountProtections = new AccountCodeProtections(join(opts.settingsDir, 'account-code-protections.json'));
     this.legacy = opts.legacyStore ?? (opts.osStore instanceof FileSecretStore ? opts.osStore : null);
     this.config = this.loadConfig();
+    // D-325 : un fichier de secrets en clair laissé par une version antérieure est supprimé (best effort, jamais relu).
+    try {
+      rmSync(join(opts.settingsDir, LEGACY_PLAINTEXT_SECRETS_FILE), { force: true });
+    } catch {
+      /* suppression impossible (droits) : le fichier n'est de toute façon plus lu */
+    }
     if (this.config.vault !== null) this.appVault = this.newAppVault(this.config.vault.path);
     this.store = new DelegatingSecretStore(new ProtectedAccountSecretStore(this.activeStore(), this.accountProtections));
     // Un coffre ancien verrouillé/illisible reste indéterminé. Le statut et la reprise restent accessibles ;
