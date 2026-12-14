@@ -145,7 +145,9 @@ describe('garde de fermeture : rien d’autre qu’une notification et une répo
     expect(preloadSource).toMatch(/send\(CLOSE_ANSWER_CHANNEL, close === true\)/);
   });
   it('la croix et « Fichier > Quitter » passent par la garde ; un arrêt de l’application (app.quit) ferme sans question', () => {
-    expect(mainSource).toMatch(/click: \(\) => \(mainWindow && !mainWindow\.isDestroyed\(\) \? mainWindow\.close\(\) : app\.quit\(\)\)/);
+    // EP-14 : « Quitter » passe par `requestQuit`, qui ferme vraiment la fenêtre (garde comprise) au lieu de la cacher ; sans fenêtre, l'application s'arrête.
+    expect(mainSource).toMatch(/label: 'Quitter', [^\n]*click: requestQuit/);
+    expect(mainSource).toMatch(/function requestQuit\(\): void \{\s*if \(!mainWindow \|\| mainWindow\.isDestroyed\(\)\) \{\s*app\.quit\(\);[\s\S]*?quitRequested = true;[\s\S]*?mainWindow\.close\(\);/);
     expect(mainSource).not.toMatch(/role: 'quit'/);
     expect(mainSource).toMatch(/app\.on\('before-quit', \(\) => \{\s*appQuitting = true;/);
     expect(mainSource).toMatch(/if \(closeConfirmed \|\| appQuitting\) return;/);

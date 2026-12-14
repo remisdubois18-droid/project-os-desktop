@@ -344,9 +344,10 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsAp
       }
       // D-288 (Doc-F, ajout) : un ancien format converti garde son fichier d'origine (`original`, la source avant conversion).
       const chain = (source: string) => withImportableSource(source, (sourcePath, c) => withPublisherText(sourcePath, (snapshot, read) => documents.importFile({ ...p, sourcePath: snapshot, ...(c ? { conversionNote: conversionNote(c), original: source } : {}) }, read)));
-      // D234-IMPORT-DOCUMENT-SANS-LIEN : un ancien format et une publication sont lus par leur chemin avant le service ; sous le dossier
-      // des documents ou celui de l'espace, toute la chaîne part d'une copie contrôlée. Les autres formats : contrôle au service.
-      return LEGACY_FORMATS[ext] !== undefined || ext === '.pub' ? documents.withChosenSourceCopy(p.sourcePath, chain) : chain(p.sourcePath);
+      // D234-IMPORT-DOCUMENT-SANS-LIEN : un ancien format, une publication et un PDF (texte lu par pdf.js, audit FUN-09) sont lus par
+      // leur chemin avant le service ; sous le dossier des documents ou celui de l'espace, toute la chaîne part d'une copie
+      // contrôlée. Les autres formats : contrôle au service.
+      return LEGACY_FORMATS[ext] !== undefined || ext === '.pub' || ext === '.pdf' ? documents.withChosenSourceCopy(p.sourcePath, chain) : chain(p.sourcePath);
     },
     'documents.importVersion': (p) => {
       const documents = d();
@@ -376,8 +377,8 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsAp
       }
       // D-288 (Doc-F, ajout) : même chose pour une nouvelle version (original gardé avec elle).
       const chain = (source: string) => withImportableSource(source, (sourcePath, c) => withPublisherText(sourcePath, (snapshot, read) => documents.importVersion({ ...p, sourcePath: snapshot, ...(c ? { note: [p.note, conversionNote(c)].filter(Boolean).join('\n'), original: source } : {}) }, read)));
-      // D234-IMPORT-DOCUMENT-SANS-LIEN : ancien format ou publication sous une racine, la chaîne part d'une copie contrôlée.
-      return LEGACY_FORMATS[ext] !== undefined || ext === '.pub' ? documents.withChosenSourceCopy(p.sourcePath, chain) : chain(p.sourcePath);
+      // D234-IMPORT-DOCUMENT-SANS-LIEN : ancien format, publication ou PDF sous une racine, la chaîne part d'une copie contrôlée.
+      return LEGACY_FORMATS[ext] !== undefined || ext === '.pub' || ext === '.pdf' ? documents.withChosenSourceCopy(p.sourcePath, chain) : chain(p.sourcePath);
     },
     'documents.syncExternal': (p) => {
       const documents = d();

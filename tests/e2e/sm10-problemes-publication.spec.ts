@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { buildGuidedDraft, emptyAnswers } from '../../src/core/studio/guided';
-import { launch, sandbox, type Sandbox } from './app';
+import { launch, sandbox, type Sandbox, reglerRappels } from './app';
 import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
@@ -57,6 +57,7 @@ async function openMethods(page: Page) {
 
 async function start(s: Sandbox) {
   const { app, page } = await launch(s);
+  await reglerRappels(page, { background: false }); // EP-14 : la croix ferme (sinon elle cache la fenêtre)
   await page.getByLabel('Nom de l’espace').fill('Problèmes');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Problèmes'));
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
