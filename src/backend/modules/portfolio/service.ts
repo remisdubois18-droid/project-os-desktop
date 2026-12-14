@@ -1,7 +1,7 @@
 /**
  * Service du module Portefeuille (UC-21) : tout est recalculé à la lecture à partir des projets sources, via les
- * services du noyau (projets, objets, liens, phases, historique). Seule donnée propre : la capacité partagée des
- * ressources (table `portfolio_capacities`), dont chaque écriture est atomique et tracée dans l'historique.
+ * services du noyau (projets, objets, liens, phases, historique). La capacité de chaque personne est celle de sa fiche
+ * (D-328, module `resources`), la même que dans l'onglet « Charge » des projets.
  */
 import { classificationMap } from './demand';
 import type { WorkloadPeriodKind } from '../../../core/contracts/api/finance';
@@ -38,27 +38,10 @@ import { NO_PEOPLE_SOURCE, PEOPLE_DIRECTORY_SERVICE, type PeopleDirectorySource 
 import { NO_ASSIGNMENTS_SOURCE, RESOURCE_ASSIGNMENTS_SERVICE, type ResourceAssignmentsSource } from '../../../core/resources';
 import { NO_REMAINING_SOURCE, TIMESHEETS_REMAINING_SERVICE, type WorkloadRemainingSource } from '../../../core/timesheets';
 import { simulateWorkloadScenario, type WorkloadScenarioBase } from '../../../core/portfolio/workload-scenario';
+import { NO_CAPACITIES_SOURCE, RESOURCE_CAPACITIES_SERVICE, type ResourceCapacitiesSource } from '../../../core/resources';
 import type { WorkspaceSession } from '../../workspace/session';
 import { PORTFOLIO_READ, readDecider, type GuestPort, type ReadDecider } from './reads';
 import { carriedStateOf, readCalendars } from '../workcal/read';
-
-interface CapacityRow {
-  resource: string;
-  unit: string;
-  period: WorkloadPeriodKind;
-  capacity: number;
-  updated_at: string;
-  updated_by: string;
-}
-
-const toCapacity = (r: CapacityRow): SharedCapacity => ({
-  resource: r.resource,
-  unit: r.unit,
-  period: r.period,
-  capacity: r.capacity,
-  updatedAt: r.updated_at,
-  updatedBy: r.updated_by,
-});
 
 /** Repli quand le résumé d'un événement n'est pas montré et que l'action n'a pas de libellé. */
 const NEUTRAL_ACTIVITY = 'Activité';
@@ -867,54 +850,12 @@ export class PortfolioService {
     }
   }
 
+  /** D-328 : la capacité de chaque personne, celle de sa fiche (module `resources`, par sa clé) ; la même que l'onglet « Charge » des projets. */
   capacities(): SharedCapacity[] {
-    return this.s.db.all<CapacityRow>('SELECT * FROM portfolio_capacities ORDER BY resource, unit, period').map(toCapacity);
-  }
-
-  /**
-   * Capacité partagée d'une ressource pour une unité et une période (clé naturelle, paramètres de l'appel) ; `null` la
-   * retire. Même capacité que la ligne existante : aucune valeur n'est changée et rien n'est inscrit à l'historique ;
-   * seules l'heure et l'auteur de la dernière saisie sont réécrits.
-   */
-  setCapacity(resource: string, unit: string, period: WorkloadPeriodKind, capacity: number | null): SharedCapacity[] {
-    const name = resource.trim();
-    const u = unit.trim();
-    const periodWord = period === 'week' ? 'semaine' : 'mois';
-    this.s.tx(() => {
-      const before = this.s.db.get<CapacityRow>('SELECT * FROM portfolio_capacities WHERE resource = ? AND unit = ? AND period = ?', name, u, period);
-      if (capacity === null) {
-        if (!before) return;
-        this.s.db.run('DELETE FROM portfolio_capacities WHERE resource = ? AND unit = ? AND period = ?', name, u, period);
-      } else if (before?.capacity === capacity) {
-        // Même valeur : rien de changé ni d'inscrit à l'historique ; heure et auteur de cette saisie, ligne réécrite (captée).
-        this.s.db.run('UPDATE portfolio_capacities SET updated_at = ?, updated_by = ? WHERE resource = ? AND unit = ? AND period = ?', this.s.now(), this.s.actor.name, name, u, period);
-        return;
-      } else {
-        this.s.db.run(
-          `INSERT INTO portfolio_capacities (resource, unit, period, capacity, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?)
-           ON CONFLICT (resource, unit, period) DO UPDATE SET capacity = excluded.capacity, updated_at = excluded.updated_at, updated_by = excluded.updated_by`,
-          name,
-          u,
-          period,
-          capacity,
-          this.s.now(),
-          this.s.actor.name,
-        );
-      }
-      const summary =
-        capacity === null
-          ? `Capacité partagée de ${name} retirée (${u} par ${periodWord})`
-          : `Capacité partagée de ${name} : ${formatAmount(capacity)} ${u} par ${periodWord}${before ? ` (au lieu de ${formatAmount(before.capacity)})` : ''}`;
-      this.s.record({
-        projectId: null,
-        entityKind: 'portfolio_capacity',
-        entityId: `${name}:${u}:${period}`,
-        action: 'portfolio.capacity_set',
-        changes: [{ field: 'capacity', before: before?.capacity ?? null, after: capacity }],
-        data: { summary, resource: name, unit: u, period },
-      });
-    });
-    return this.capacities();
+    return this.s
+      .service<ResourceCapacitiesSource>(RESOURCE_CAPACITIES_SERVICE, () => NO_CAPACITIES_SOURCE)
+      .list()
+      .map((c) => ({ resource: c.name, unit: c.unit, period: c.period, capacity: c.capacity, updatedAt: c.updatedAt, updatedBy: c.updatedBy }));
   }
 
   /**
