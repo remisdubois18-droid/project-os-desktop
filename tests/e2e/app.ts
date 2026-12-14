@@ -61,6 +61,8 @@ export interface LaunchOptions {
    * le repliement réel. Chaque élément n'est ouvert qu'une fois : un parcours qui le referme le garde fermé.
    */
   depliages?: boolean;
+  /** Arguments de lancement ajoutés (EP-14 : `--background`, lancement à l'ouverture de session). */
+  args?: string[];
 }
 
 /**
@@ -91,6 +93,7 @@ export async function launch(s: Sandbox, opts: LaunchOptions = {}): Promise<{ ap
   const args = executablePath ? [] : [resolve('dist/main/main.js')];
   if (process.platform === 'linux') args.unshift('--no-sandbox');
   if (opts.fakeMedia) args.unshift('--use-fake-device-for-media-stream');
+  if (opts.args) args.push(...opts.args);
   const app = await electron.launch({
     ...(executablePath ? { executablePath } : {}),
     args,
@@ -177,4 +180,17 @@ export async function arretBrutal(app: ElectronApplication): Promise<void> {
   if (process.platform === 'win32' && child.pid !== undefined) spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
   else child.kill('SIGKILL');
   await app.waitForEvent('close').catch(() => undefined);
+}
+
+/**
+ * Réglages des rappels de ce poste écrits par l'application (`shell.setReminderSettings`). EP-14 : par défaut, la croix cache la
+ * fenêtre (arrière-plan) et le rappel part chaque jour à 9 h ; les parcours qui éprouvent la garde de fermeture ou le rappel « au
+ * lancement » le disent ici explicitement.
+ */
+export async function reglerRappels(page: Page, patch: { enabled?: boolean; frequency?: 'launch' | 'daily'; hour?: number; background?: boolean }): Promise<void> {
+  await page.evaluate(async (p) => {
+    const bridge = (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs;
+    const r = await bridge.invoke('shell.setReminderSettings', p);
+    if (!r.ok) throw new Error(r.error.message);
+  }, patch);
 }
