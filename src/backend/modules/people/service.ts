@@ -21,7 +21,7 @@ import { directoryOf, distinctPairOf, PEOPLE_DISTINCT_MAX, PEOPLE_MAX, PERSON_AL
 import { normalizeName, sameName } from '../../../core/domain/workcal-resolve';
 import { newId } from '../../../core/domain/ids';
 import { NO_TIMESHEETS_PEOPLE, TIMESHEETS_PEOPLE_SERVICE, type TimesheetsPeoplePort } from '../../../core/timesheets';
-import { NO_PERSON_NAMES, PERSON_NAMES_SERVICE, type PersonNamesPort } from '../../../core/people/fields';
+import { NO_PERSON_NAMES, PERSON_NAME_HOLDERS_SERVICE, PERSON_NAMES_SERVICE, PersonNameHolders, type PersonNamesPort } from '../../../core/people/fields';
 import type { WorkspaceSession } from '../../workspace/session';
 import { readPeople } from './read';
 
@@ -44,6 +44,18 @@ export class PeopleService {
   /** Champs « personne » du noyau (D-319) : compter et réécrire, par le port inscrit par le module `core`. */
   private names(): PersonNamesPort {
     return this.s.service<PersonNamesPort>(PERSON_NAMES_SERVICE, () => NO_PERSON_NAMES);
+  }
+
+  /** D-328 : autres endroits où un module garde un nom de personne (rôles de projet, cases de liste, boutons), inscrits à l'ouverture. */
+  private holders() {
+    return this.s.service(PERSON_NAME_HOLDERS_SERVICE, () => new PersonNameHolders()).all();
+  }
+
+  /** Réécrit le nom partout : champs « personne » (noyau) et autres endroits (D-328), dans la transaction en cours. */
+  private replaceEverywhere(from: string, to: string): void {
+    const correlationId = newId();
+    this.names().replace(from, to, correlationId);
+    for (const h of this.holders()) h.replace(from, to, correlationId);
   }
 
   /** La marque « moi » enregistrée sur cette fiche (la fiche qui la portait la perd). */
@@ -134,8 +146,8 @@ export class PeopleService {
         // « Défaire la fusion » le libère.
         this.addAlias(id, person.name);
       }
-      // D-319 : le nom enregistré suit la fiche dans tous les champs « personne ».
-      this.names().replace(person.name, check.name, newId());
+      // D-319 : le nom enregistré suit la fiche dans tous les champs « personne » ; D-328 : et dans les rôles, cases et boutons.
+      this.replaceEverywhere(person.name, check.name);
       return this.list();
     });
   }
@@ -151,9 +163,16 @@ export class PeopleService {
       const person = this.person(this.list(), id);
       // D-319 : une fiche citée par un champ « personne » reste dans la liste.
       const used = this.names().usage(person.name);
-      if (used.items + used.projects > 0) {
-        const where = [used.items ? `${used.items} élément${used.items > 1 ? 's' : ''}` : '', used.projects ? `${used.projects} projet${used.projects > 1 ? 's' : ''}` : ''].filter(Boolean).join(' et ');
-        throw new PosError('VALIDATION', `« ${person.name} » est citée dans ${where} : choisissez d’abord une autre personne dans ces champs, ou fusionnez cette fiche avec une autre.`, used);
+      // D-328 : rôles de projet, cases de liste de contrôle et boutons comptent aussi.
+      const elsewhere = this.holders().map((h) => ({ what: h.what, n: h.usage(person.name) })).filter((x) => x.n > 0);
+      if (used.items + used.projects > 0 || elsewhere.length > 0) {
+        const parts = [
+          used.items ? `${used.items} élément${used.items > 1 ? 's' : ''}` : '',
+          used.projects ? `${used.projects} projet${used.projects > 1 ? 's' : ''}` : '',
+          ...elsewhere.map((x) => `${x.n} ${x.what[x.n > 1 ? 1 : 0]}`),
+        ].filter(Boolean);
+        const where = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} et ${parts[parts.length - 1]}` : parts[0]!;
+        throw new PosError('VALIDATION', `« ${person.name} » est citée dans ${where} : choisissez d’abord une autre personne à ces endroits, ou fusionnez cette fiche avec une autre.`, used);
       }
       this.s.db.run('DELETE FROM people_aliases WHERE person_id = ?', id);
       this.s.db.run('DELETE FROM people WHERE id = ?', id);
@@ -182,7 +201,7 @@ export class PeopleService {
       this.addAlias(keepId!, plan.alias);
       // D-319 : l'écriture absorbée (fiche ou nom hors liste) est remplacée par le nom de la fiche gardée dans tous les champs
       // « personne » ; la marque « moi » d'une fiche absorbée la suit.
-      this.names().replace(plan.alias, plan.keep.name, newId());
+      this.replaceEverywhere(plan.alias, plan.keep.name);
       if (absorbedMe) this.storeMe(keepId!);
       // BAO-4, demande D4 (D-274) : les temps passés de la personne absorbée suivent la personne gardée, par le port du module des temps
       // (clé de service, sans import du module), dans cette transaction : s'il échoue, toute la fusion est annulée. Le nombre qu'il rend

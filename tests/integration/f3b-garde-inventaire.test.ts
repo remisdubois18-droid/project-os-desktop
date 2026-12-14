@@ -46,7 +46,6 @@ const PROBES: Record<string, Probe> = {
   'rule.create': (k) => call(k.paul.app, 'rule.create', { projectId: P(k), viewKey: 'kanban', spec: { when: { kind: 'done' }, only: [], then: [{ kind: 'archive' }] } }),
   'automation.saveButton': (k) => call(k.paul.app, 'automation.saveButton', { projectId: P(k), viewKey: 'kanban', scope: 'card', title: 'Sonde', spec: { target: { kind: 'card' }, steps: [{ kind: 'done', done: true }] } }),
   'communications.create': (k) => call(k.paul.app, 'communications.create', { projectId: P(k), title: 'Sonde', subject: 'Sonde', body: 'Sonde' }),
-  'finance.setCapacity': (k) => call(k.paul.app, 'finance.setCapacity', { projectId: P(k), resource: 'Claire', capacity: 3 }),
   'meetings.addAgendaPoint': (k) => call(k.paul.app, 'meetings.addAgendaPoint', { meetingId: k.seed.items.meeting, title: 'Sonde' }),
 };
 
@@ -128,7 +127,7 @@ const EXCEPTIONS: Record<string, string> = {
   'packs.create': 'paquet de méthode : aucun projet n’est écrit',
   'packs.import': 'paquet de méthode : aucun projet n’est écrit',
   'packs.record': 'paquet de méthode : aucun projet n’est écrit',
-  'portfolio.setCapacity': 'capacité du portefeuille (ressource de l’espace), pas d’une ligne de projet',
+  'resources.setCapacity': 'capacité d’une personne (fiche de la liste, propre au poste), pas d’une ligne de projet',
   'workcal.setTeam': 'jours de travail de l’équipe (espace), pas d’une ligne de projet',
   'workcal.setPerson': 'jours de travail d’une personne (espace), pas d’une ligne de projet',
   // BAO-27 (D-259) : demandes d'absence, propres au poste.

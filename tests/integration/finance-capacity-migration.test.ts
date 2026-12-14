@@ -44,6 +44,9 @@ describe('migration finance.0002 (EC-26)', () => {
       ]);
       // Une période inconnue est refusée par le schéma.
       expect(() => db.run("UPDATE finance_capacities SET period = 'day' WHERE resource = 'Alice'")).toThrow();
+      // D-328 (audit US-012) : la capacité par projet est retirée, la capacité unique est sur la fiche de la personne.
+      financeMigrations.find((m) => m.id === 'finance.0003_drop_capacities')!.up(db);
+      expect(db.all("SELECT name FROM sqlite_master WHERE name = 'finance_capacities'")).toEqual([]);
     } finally {
       db.close();
     }

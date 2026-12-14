@@ -19,7 +19,8 @@ import { isIsoDate } from '../../../../core/domain/dates';
 import { findState, findType, findWorkflow, roleValue } from '../../../../core/domain/method-model';
 import type { RoleKey } from '../../../../core/contracts/method';
 import type { DataClassKey } from '../../../../core/providers/data-classes';
-import { proposalInstructions } from '../../../../core/providers/ask-proposals';
+import { proposalInstructions, type AskPersonChoice } from '../../../../core/providers/ask-proposals';
+import type { PeopleState } from '../../../../core/contracts/api/people';
 import { projectWritable } from '../../../../core/domain/project-writable';
 import { buildContextPack, type PackItem, type PackType } from '../context-pack';
 import { applyDataClasses, classValuesOf, type ClassValue } from './classes';
@@ -104,19 +105,45 @@ export const projectContext: ContextBuilder = {
     const phase = method.phases.find((p) => p.key === detail.project.currentPhase)?.label ?? detail.project.currentPhase;
     const classes = [...(options?.classes ?? [])];
     // Changements proposables (D-324) : seulement pour un projet que la personne peut modifier, et sur les types envoyés.
-    const proposals = projectWritable(detail.project) ? proposalInstructions(method, types.filter((t) => t.readEntire).map((t) => t.key)) : [];
-    const { pack } = applyDataClasses(
-      buildContextPack({
-        project: { name: detail.project.name, phase },
-        types,
-        question: input.question,
-        ...(input.history?.length ? { history: input.history } : {}),
-        ...(options?.token ? { token: options.token } : {}),
-        ...(proposals.length ? { proposals } : {}),
-      }),
-      classValues,
-      classes,
-    );
+    const writable = projectWritable(detail.project);
+    // Responsable proposé (D-332) : seulement si la classe « Personnes » est cochée (et couverte par l'accord de la
+    // connexion), et parmi les seules fiches de personnes déjà nommées dans un champ « personne » des éléments envoyés —
+    // ce que l'accord décrit ; jamais toute la liste de l'espace. Masquées comme le reste à l'envoi. Refus de lecture : aucune.
+    let people: AskPersonChoice[] = [];
+    if (writable && classes.includes('project.people')) {
+      const named = new Set([...classValues.values()].flat().filter((v) => v.key === 'project.people').map((v) => v.value.trim()));
+      try {
+        const listed = named.size ? await read<PeopleState>('people.list', undefined) : { people: [] };
+        people = listed.people
+          .filter((p) => named.has(p.name.trim()) || p.aliases.some((a) => named.has(a.name.trim())))
+          .map((p) => ({ name: p.name, aliases: p.aliases.map((a) => a.name) }));
+      } catch (e) {
+        if (!isForbidden(e)) throw e;
+      }
+    }
+    const assemble = (choices: AskPersonChoice[]) => {
+      const proposals = writable ? proposalInstructions(method, types.filter((t) => t.readEntire).map((t) => t.key), choices) : [];
+      const applied = applyDataClasses(
+        buildContextPack({
+          project: { name: detail.project.name, phase },
+          types,
+          question: input.question,
+          ...(input.history?.length ? { history: input.history } : {}),
+          ...(options?.token ? { token: options.token } : {}),
+          ...(proposals.length ? { proposals } : {}),
+        }),
+        classValues,
+        classes,
+      );
+      return { proposals, pack: applied.pack, cut: applied.outcome.cut };
+    };
+    let assembled = assemble(people);
+    // Classe « Personnes » retirée par la borne d'une demande : ses noms ne partent pas non plus dans les consignes.
+    if (people.length && assembled.cut.includes('project.people')) {
+      people = [];
+      assembled = assemble(people);
+    }
+    const { proposals, pack } = assembled;
     return {
       assistant: 'project',
       projectId: input.projectId,
@@ -129,7 +156,7 @@ export const projectContext: ContextBuilder = {
       notSent: pack.notSent,
       reads,
       classes,
-      ...(proposals.length ? { proposable: { method } } : {}),
+      ...(proposals.length ? { proposable: { method, ...(people.length ? { people } : {}) } } : {}),
     };
   },
 };
