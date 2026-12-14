@@ -8,15 +8,8 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { AskPreview } from '../../src/core/contracts/api/providers';
-import { AnswerView } from '../../src/renderer/features/providers/AnswerView';
-import {
-  DEVICE_LIMIT_TEXT,
-  PICK_ACCOUNT_TEXT,
-  PROJECT_WHOLE_TEXT,
-  PreviewView,
-  failureText,
-  projectPanelBlock,
-} from '../../src/renderer/features/providers/ProjectAssistantPanel';
+import { AnswerView, UNSOURCED_REFUSAL } from '../../src/renderer/features/providers/AnswerView';
+import { PreviewView, failureText } from '../../src/renderer/features/providers/ProjectAssistantPanel';
 
 const noop = () => undefined;
 const view = (over: Partial<Parameters<typeof AnswerView>[0]> = {}) =>
@@ -137,26 +130,6 @@ describe('PreviewView : aperçu exact avant envoi', () => {
   });
 });
 
-describe('projectPanelBlock : rien n’est demandé au fournisseur', () => {
-  const ok = { team: false, hasAccount: true, copy: false, readable: true };
-  it('formulaire seulement quand tout est en ordre', () => {
-    expect(projectPanelBlock(ok)).toBeNull();
-    expect(projectPanelBlock({ ...ok, team: true })).toBeNull();
-  });
-  it('équipe sans compte choisi', () => {
-    expect(projectPanelBlock({ ...ok, team: true, hasAccount: false })).toBe(PICK_ACCOUNT_TEXT);
-    expect(PICK_ACCOUNT_TEXT).toBe('Choisissez votre compte pour utiliser l’assistant.');
-  });
-  it('projet non lisible en entier ou copie partielle', () => {
-    expect(projectPanelBlock({ ...ok, readable: false })).toBe(PROJECT_WHOLE_TEXT);
-    expect(projectPanelBlock({ ...ok, copy: true })).toBe(PROJECT_WHOLE_TEXT);
-    expect(PROJECT_WHOLE_TEXT).toBe('L’assistant Projet demande la lecture du projet entier.');
-  });
-  it('le compte à choisir passe avant', () => {
-    expect(projectPanelBlock({ team: true, hasAccount: false, copy: true, readable: false })).toBe(PICK_ACCOUNT_TEXT);
-  });
-});
-
 describe('failureText : jamais le message du fournisseur', () => {
   it('chaque nature d’échec a un texte fixe en français', () => {
     for (const kind of ['auth', 'rate_limit', 'not_found', 'bad_request', 'server', 'invalid_response', 'network', 'timeout', 'too_large', 'redirect', null] as const) {
@@ -167,10 +140,17 @@ describe('failureText : jamais le message du fournisseur', () => {
   });
 });
 
-describe('limites affichées', () => {
-  it('la limite « réglages et clés par poste » est écrite, sans le mot « vérifié » pour le fournisseur', () => {
-    expect(DEVICE_LIMIT_TEXT).toContain('par poste');
-    expect(DEVICE_LIMIT_TEXT).toContain('testé sur serveur simulé');
-    expect(DEVICE_LIMIT_TEXT).not.toMatch(/vérifié/);
+describe('AnswerView dans la conversation (chantier ASSISTANT-IA-CLAUDE)', () => {
+  it('sans aucune source vérifiée, l’assistant refuse de répondre ; le texte reste consultable à la demande', () => {
+    const html = view({ text: 'Une réponse inventée.', sources: [{ ref: 'Z-9', verified: false, itemId: null }], refuseUnsourced: true });
+    expect(html).toContain('data-unsourced-refusal');
+    expect(html).toContain(UNSOURCED_REFUSAL);
+    expect(html).toMatch(/<details[^>]*>.*Voir quand même la réponse non sourcée.*Une réponse inventée\./s);
+  });
+
+  it('avec une source vérifiée, pas de refus, et le titre de l’élément suit sa référence', () => {
+    const html = view({ sources: [{ ref: 'A-1', verified: true, itemId: 'i1' }], refuseUnsourced: true, titleOf: (id) => (id === 'i1' ? 'Commander les tablettes' : null) });
+    expect(html).not.toContain('data-unsourced-refusal');
+    expect(html).toContain('A-1 · Commander les tablettes');
   });
 });

@@ -24,7 +24,7 @@ import { CONFIRM_REASON_LABELS, readAssistantHeader } from '../../../core/provid
 /** Sources dont les propositions de **création** se valident dans un écran dédié (alertes de doublon, contexte). */
 const OWN_SCREEN: Record<string, string> = {
   meeting: 'À valider dans l’écran de la réunion.',
-  ai: 'À valider dans l’onglet « Assistants ».',
+  ai: 'À valider dans l’onglet « Assistant IA ».',
 };
 
 function stateLabel(ctx: ProjectContext, typeKey: string, state: string | null | undefined): string {

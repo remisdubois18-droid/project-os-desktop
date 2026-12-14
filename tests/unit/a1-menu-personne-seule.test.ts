@@ -6,10 +6,10 @@ import { describe, expect, it } from 'vitest';
 import { resolveMenu } from '../../src/core/ui/resolve';
 import { FIXED_BOTTOM, OTHER_GROUP, PLUS_GROUP, providedHome, providedMenu, SHELL_KEYS } from '../../src/core/ui/templates';
 
-// Les 20 rubriques connues (3 du cadre + 17 des modules ; F2 ajoute « sharing », D233 ajoute « disques-montes », sous « Plus » ; D-313 retire les quatre rubriques d'équipe). Le registre réel des rubriques vit côté interface : il est
+// Les 21 rubriques connues (3 du cadre + 18 des modules ; ASSISTANT-IA-CLAUDE ajoute « assistant-ia » dans « Travail » ; F2 ajoute « sharing », D233 ajoute « disques-montes », sous « Plus » ; D-313 retire les quatre rubriques d'équipe). Le registre réel des rubriques vit côté interface : il est
 // contrôlé dans `tests/unit-web/a1-menu-defaut.test.ts` (le projet TypeScript « node » n'a pas la bibliothèque DOM).
 const KNOWN = [
-  SHELL_KEYS.myWork, SHELL_KEYS.projects, SHELL_KEYS.meetings, 'portfolio', 'recordings', 'documents', 'documents-formats', 'documents-folder', 'disques-montes', 'sharing', 'workdays',
+  SHELL_KEYS.myWork, SHELL_KEYS.projects, 'assistant-ia', SHELL_KEYS.meetings, 'portfolio', 'recordings', 'documents', 'documents-formats', 'documents-folder', 'disques-montes', 'sharing', 'workdays',
   'studio', 'packs', 'extensions', 'connectors', 'providers', 'imports', 'backup', 'journal', 'vault',
 ];
 const available = () => [...KNOWN, ...FIXED_BOTTOM].map((key) => ({ key, label: key }));
@@ -30,7 +30,7 @@ describe('modèle « Personne seule »', () => {
       ['plus', 'Plus'],
     ]);
     expect(m.groups.map((g) => g.entries)).toEqual([
-      [SHELL_KEYS.myWork, SHELL_KEYS.projects],
+      [SHELL_KEYS.myWork, SHELL_KEYS.projects, 'assistant-ia'],
       [SHELL_KEYS.meetings, 'recordings'],
       ['documents'],
       ['studio', 'backup'],
@@ -43,11 +43,11 @@ describe('modèle « Personne seule »', () => {
     expect(new Set(all).size).toBe(all.length);
   });
 
-  it('les 20 rubriques connues sont toutes placées, aucune dans « Autres rubriques »', () => {
+  it('les 21 rubriques connues sont toutes placées, aucune dans « Autres rubriques »', () => {
     const r = resolveMenu(m, available(), () => 'yes');
     expect(r.groups.find((g) => g.key === OTHER_GROUP.key)).toBeUndefined();
     const placed = r.groups.flatMap((g) => g.entries.map((e) => e.key));
-    expect(placed).toHaveLength(20);
+    expect(placed).toHaveLength(21);
     for (const e of available().filter((x) => !(FIXED_BOTTOM as readonly string[]).includes(x.key))) expect(placed, e.key).toContain(e.key);
     expect(r.bottom.map((e) => e.key)).toEqual([...FIXED_BOTTOM]);
     expect(r.outOfMenu).toEqual([]);
@@ -58,8 +58,8 @@ describe('modèle « Personne seule »', () => {
     expect(providedHome('personne-seule').encarts).toEqual(providedHome('complet').encarts);
   });
 
-  it('« Essentiel » et « Complet » inchangés', () => {
-    expect(providedMenu('complet').groups.flatMap((g) => g.entries)).toHaveLength(16);
-    expect(providedMenu('essentiel').groups.flatMap((g) => g.entries)).toEqual([SHELL_KEYS.myWork, SHELL_KEYS.projects, SHELL_KEYS.meetings, 'documents']);
+  it('« Essentiel » et « Complet » : « Assistant IA » ajouté dans « Travail » (ASSISTANT-IA-CLAUDE)', () => {
+    expect(providedMenu('complet').groups.flatMap((g) => g.entries)).toHaveLength(17);
+    expect(providedMenu('essentiel').groups.flatMap((g) => g.entries)).toEqual([SHELL_KEYS.myWork, SHELL_KEYS.projects, 'assistant-ia', SHELL_KEYS.meetings, 'documents']);
   });
 });
