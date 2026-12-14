@@ -1714,16 +1714,26 @@ le dit au lieu d’afficher une liste vide.
 
 **Les nombres de jours sont des jours de travail.** « Dans 3 jours de travail » compte les jours travaillés d’aujourd’hui à l’échéance, les deux compris (échéance le lundi 10, aujourd’hui le jeudi 6 : jeudi, vendredi, lundi) ; « en retard de N jours de travail » compte les jours travaillés après l’échéance jusqu’à aujourd’hui, sans aucun nombre tant qu’aucun jour travaillé n’a suivi l’échéance. « En retard » ne change pas : c’est toujours une échéance passée. Une échéance qui tombe un jour non travaillé le dit (« tombe un jour non travaillé ») et sa date n’est jamais déplacée. Les jours comptés sont ceux de la personne écrite dans « Responsable » si votre compte les lit, sinon ceux de l’équipe ; il en va de même pour les cartes du tableau (« Me prévenir » compte aussi des jours de travail) et pour les retards des communications (« 3 jours de travail de retard »). Si vos jours de travail ne peuvent pas être lus, le panneau le dit et les nombres restent en jours du calendrier. La préparation de réunion et les durées d’étape restent en jours du calendrier.
 
-Dans le même panneau, **Réglages des rappels** : la case **Notification de bureau** (l’interrupteur) et deux choix,
-**Au lancement de l’application** (une notification à chaque lancement) et **Une fois par jour** (une par jour et par
-espace, au premier moment où l’application est ouverte ce jour-là, y compris si elle reste ouverte la nuit). Le texte du
-panneau le précise : « Les rappels ne s’affichent que lorsque l’application est ouverte. Rien n’est envoyé hors de ce
-poste. » et « Ce réglage vaut pour ce poste. » Hors de l’application de bureau, ces réglages sont grisés.
+Dans le même panneau, **Réglages des rappels** : la case **Notification de bureau** (l’interrupteur), deux choix,
+**Une fois par jour à 9 h** (par défaut ; l’heure se règle dans la liste, de 0 h à 23 h : une notification par jour et
+par espace, dès que l’heure est atteinte ; si l’application est lancée plus tard, aussitôt) et **Au lancement de
+l’application** (une notification à chaque lancement), puis la case **Garder Project OS dans la zone de notification et le
+lancer à l’ouverture de session Windows** (cochée par défaut). « Ce réglage vaut pour ce poste. » Hors de l’application de
+bureau, ces réglages sont grisés.
 
 À savoir :
 
-- **Rien n’est rappelé quand l’application est fermée** : aucun service, aucun démarrage automatique, aucune tâche
-  planifiée.
+- **Les rappels arrivent même fenêtre fermée.** Avec la case de la zone de notification cochée, la croix de la fenêtre la
+  range dans la zone de notification (près de l’horloge) au lieu de quitter : rien n’est perdu, et un message le dit la
+  première fois. Un clic sur l’icône rouvre la fenêtre ; clic droit, puis **Quitter Project OS**, ou **Fichier > Quitter**,
+  ferme vraiment l’application. À l’ouverture de votre session Windows, Project OS démarre sans fenêtre et rouvre votre
+  dernier espace : la notification du jour arrive à l’heure réglée. Décochez la case pour revenir à l’ancien comportement
+  (la croix quitte, rien ne démarre avec Windows, rien n’est rappelé application fermée). Aucun service ni tâche planifiée
+  n’est installé, et rien n’est envoyé hors de ce poste.
+- Quand l’espace demande son mot de passe, Project OS montre sa fenêtre à l’ouverture de session pour que vous le saisissiez ;
+  il reste ensuite ouvert dans la zone de notification. Si le mot de passe n’est pas saisi à l’heure du rappel, une seule
+  notification vous y invite, sans aucun nombre : « Ouvrez Project OS et saisissez le mot de passe de l’espace pour voir vos
+  rappels du jour. »
 - La notification de bureau ne contient que des nombres (par exemple « 1 élément en retard, 1 échéance proche »), jamais
   un titre : les titres ne se lisent que dans l’application. Elle ne compte jamais les cartes d’un tableau, qui ont la leur.
 - Il n’y a ni report ni acquittement d’un rappel, ni courriel : la liste du jour est recalculée à chaque lecture.

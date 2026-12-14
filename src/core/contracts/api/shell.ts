@@ -34,10 +34,20 @@ export interface ReminderCounts {
   modules?: number;
 }
 
+/** Heure du rappel quotidien (EP-14, US-048) : 9 h par défaut. */
+export const REMINDER_HOUR_DEFAULT = 9;
+
 /** Réglages des rappels de ce poste. */
 export interface ReminderSettings {
   enabled: boolean;
   frequency: ReminderFrequency;
+  /** Heure locale (0 à 23) du rappel « Chaque jour » : avant elle, rien n'est émis ce jour-là ; après elle, au premier tour. */
+  hour: number;
+  /**
+   * Arrière-plan (EP-14, US-048) : fermer la fenêtre la cache (l'application reste dans la zone de notification, les rappels
+   * continuent) et l'application démarre, fenêtre cachée, à l'ouverture de la session Windows. Faux : fermer la fenêtre quitte.
+   */
+  background: boolean;
 }
 
 /** Avances proposées pour « Me prévenir » des cartes du tableau (TL1B) : liste fermée, aucune valeur hostile ne passe. */
@@ -98,7 +108,12 @@ export const shellParams = {
   }),
   /** Réglages des rappels de ce poste (A4) : jamais synchronisés, jamais lus pour un autre compte. */
   'shell.getReminderSettings': noParams,
-  'shell.setReminderSettings': z.strictObject({ enabled: z.boolean().optional(), frequency: z.enum(REMINDER_FREQUENCIES).optional() }),
+  'shell.setReminderSettings': z.strictObject({
+    enabled: z.boolean().optional(),
+    frequency: z.enum(REMINDER_FREQUENCIES).optional(),
+    hour: z.number().int().min(0).max(23).optional(),
+    background: z.boolean().optional(),
+  }),
   /** Réglages des rappels des cartes du tableau de ce poste (TL1B) : la notification, activée ou coupée, et l'avance « Me prévenir ». Jamais synchronisés. */
   'shell.getBoardReminderSettings': noParams,
   'shell.setBoardReminderSettings': z.strictObject({ enabled: z.boolean().optional(), leadDays: boardLead.optional() }),

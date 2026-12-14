@@ -78,6 +78,14 @@ describe('onglet RAID', () => {
     expect(h).toContain('9 éléments affichés');
   });
 
+  it('D-321 : la section « Décisions » mène au registre unique des décisions (D-317)', () => {
+    state.query.data = { status: 'denied' };
+    const h = html();
+    expect(h).toContain('data-raid="decisions-registre"');
+    expect(h).toContain('Ouvrir le registre des décisions');
+    expect(h.match(/data-raid="decisions-registre"/g)).toHaveLength(1);
+  });
+
   it('sans droit de lire le registre : la phrase, ni criticité ni niveau', () => {
     state.query.data = { status: 'denied' };
     const h = html();
