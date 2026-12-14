@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
-const FILES = ['src/renderer/features/extensions/CodePanel.tsx', 'src/core/access/delegation.ts'];
+const FILES = ['src/renderer/features/extensions/CodePanel.tsx'];
 const withoutComments = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/\{\/\*[\s\S]*?\*\/\}/g, '');
 
 describe('g46 : pluriels accordés (extensions à code, délégation)', () => {

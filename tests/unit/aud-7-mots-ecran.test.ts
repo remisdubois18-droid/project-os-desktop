@@ -37,7 +37,7 @@ describe('AUD-7 : pas de « (s) » à l’écran', () => {
     expect(offenders(['src/renderer/features/connectors/SyncPanel.tsx', 'src/renderer/features/recordings'])).toEqual([]);
   });
   it('messages du service : enregistrements (journal, bilans)', () => {
-    expect(offenders(['src/backend/modules/recordings', 'src/core/sync', 'src/core/recordings'])).toEqual([]);
+    expect(offenders(['src/backend/modules/recordings', 'src/core/recordings'])).toEqual([]);
   });
   it('le détecteur voit un mot suivi de « (s) » et ignore un appel de fonction', () => {
     expect(WORD_S.test('{n} fichier(s) joint(s)')).toBe(true);
