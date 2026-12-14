@@ -13,7 +13,7 @@ import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner } from '../../components/ui';
 import type { StudioDraftContext } from '../types';
-import { TemplateRefs } from './LibraryPage';
+import { TemplateRefs } from './ElementPacksPage';
 
 function usePacks() {
   return useQuery(() => call('packs.list'), []);

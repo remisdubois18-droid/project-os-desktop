@@ -21,7 +21,6 @@ const SOUS_PLUS = [
   'Disques montés dans un dossier', // D233 : rubrique rangée sous « Plus », juste après « Dossier des documents »
   'Partage de projets', // F2 : rubrique rangée sous « Plus », juste après « Disques montés dans un dossier »
   'Mes jours de travail', // CAL-c : rubrique rangée sous « Plus », juste après « Partage de projets »
-  'Packs d’éléments',
   'Extensions',
   'Connecteurs',
   'Fournisseurs',
