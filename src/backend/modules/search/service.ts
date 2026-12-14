@@ -24,6 +24,7 @@ import { matchText, parseQuery, SEARCH_FIELD_TEXT_MAX, SEARCH_TOO_SHORT } from '
 import type { WorkspaceSession } from '../../workspace/session';
 import { DOCUMENT_PAGE_SIZE, PAGE_SIZE, SQL, SQL_CANDIDATES } from './sources';
 import { SearchTextIndex, type Candidates, type IndexKind } from './text-index';
+import { AttachmentTexts } from './attachment-text';
 
 export interface SearchRunParams {
   query: string;
@@ -71,6 +72,19 @@ interface CaseRow {
   text: string;
   updated_at: string;
   list_title: string | null;
+  type_key: string;
+  ref: string;
+  title: string;
+  item_deleted_at: string | null;
+}
+
+interface FileRow {
+  id: string;
+  item_id: string;
+  file_name: string;
+  relative_path: string;
+  sha256: string;
+  added_at: string;
   type_key: string;
   ref: string;
   title: string;
@@ -135,10 +149,16 @@ type Ids = readonly string[] | null;
 
 export class SearchService {
   private readonly index: SearchTextIndex | null;
+  /** Textes des pièces jointes lus en tâche de fond (mémoire de la session seulement). */
+  readonly files: AttachmentTexts;
 
-  /** `index: false` : lecture directe seulement (essais d'équivalence entre les deux chemins). */
-  constructor(private readonly s: WorkspaceSession, options: { index?: boolean } = {}) {
-    this.index = options.index === false ? null : new SearchTextIndex(s.db, (key, version) => s.methods.definition(key, version));
+  /**
+   * `index: false` : lecture directe seulement (essais d'équivalence entre les deux chemins) ; `files` : textes des pièces jointes
+   * déjà lus, partagés avec un autre service de la même session (essais).
+   */
+  constructor(private readonly s: WorkspaceSession, options: { index?: boolean; files?: AttachmentTexts } = {}) {
+    this.files = options.files ?? new AttachmentTexts(() => s.info.directory);
+    this.index = options.index === false ? null : new SearchTextIndex(s.db, (key, version) => s.methods.definition(key, version), this.files);
   }
 
   /** Construit (ou met à jour) l'index sans chercher ; jamais d'erreur rendue (index indisponible : lecture directe ensuite). */
@@ -192,7 +212,7 @@ export class SearchService {
       // Un projet supprimé n'est cherché qu'avec la case « corbeille » ; ses éléments suivent.
       if (projectDeleted && !p.includeTrash) continue;
       if (wants('project') && ids(row.id, 'project')?.length !== 0) this.projectRow(row, projectDeleted, words, add);
-      if (wants('card') || wants('meeting') || wants('comment') || wants('case') || documents) {
+      if (wants('card') || wants('meeting') || wants('comment') || wants('case') || documents || wants('file')) {
         let def: MethodDefinition | null = null;
         try {
           def = this.s.methods.definition(row.method_key, row.method_version);
@@ -205,6 +225,8 @@ export class SearchService {
           if (wants('comment') && !capped) await this.commentRows(row, def, projectDeleted, words, p, add, () => capped, archived, ids(row.id, 'comment'));
           if (wants('case') && !capped) await this.caseRows(row, def, projectDeleted, words, p, add, () => capped, archived, ids(row.id, 'case'));
           if (documents && !capped) await this.documentRows(row, def, projectDeleted, words, p, add, () => capped, ids(row.id, 'version'));
+          if (wants('file') && !capped) await this.fileRows(row, def, projectDeleted, words, p, add, () => capped, archived, 'card', ids(row.id, 'cardfile'));
+          if (wants('file') && !capped) await this.fileRows(row, def, projectDeleted, words, p, add, () => capped, archived, 'meeting', ids(row.id, 'meetingfile'));
         }
       }
       await yieldTurn();
@@ -496,6 +518,74 @@ export class SearchService {
       if (isCapped()) return;
       await yieldTurn();
     }
+  }
+
+  /**
+   * Pièces jointes des cartes et des réunions (audit FUN-09, D-322) : une ligne par pièce dont le nom ou le texte (lu en tâche de
+   * fond, `attachment-text.ts` ; pas encore lu : le nom seul) porte les mots. L'état suit celui de sa carte ou de sa réunion
+   * (supprimée, archivée). Une pièce dont l'élément est d'un type inconnu de la méthode est ignorée.
+   */
+  private async fileRows(
+    project: ProjectRow,
+    def: MethodDefinition,
+    projectDeleted: boolean,
+    words: readonly string[],
+    p: SearchRunParams,
+    add: (r: SearchRawRow) => boolean,
+    isCapped: () => boolean,
+    archived: Set<string>,
+    parent: 'card' | 'meeting',
+    only: Ids,
+  ): Promise<void> {
+    if (only?.length === 0) return;
+    const onlyJson = only === null ? null : JSON.stringify(only);
+    const sql = parent === 'card' ? (only === null ? SQL.cardFilesPage : SQL_CANDIDATES.cardFilesPage) : only === null ? SQL.meetingFilesPage : SQL_CANDIDATES.meetingFilesPage;
+    let after = '';
+    for (;;) {
+      const page = only === null ? this.s.db.all<FileRow>(sql, project.id, after, PAGE_SIZE) : this.s.db.all<FileRow>(sql, project.id, after, onlyJson, PAGE_SIZE);
+      if (page.length === 0) return;
+      after = page[page.length - 1]!.id;
+      for (const f of page) {
+        const trashed = projectDeleted || f.item_deleted_at !== null;
+        if (trashed && !p.includeTrash) continue;
+        const type = findType(def, f.type_key);
+        if (!type || type.traits.includes('meeting') !== (parent === 'meeting')) continue;
+        const fields: SearchRawField[] = [];
+        const name = matchText(f.file_name, words);
+        if (name.hits.length > 0) fields.push({ field: 'title', hits: name.hits, snippet: name.snippet });
+        const text = this.files.text(f.sha256);
+        if (text) {
+          for (const chunk of contentChunks(text)) {
+            const m = matchText(chunk, words);
+            if (m.hits.length > 0) fields.push({ field: 'content', hits: m.hits, snippet: m.snippet });
+          }
+        }
+        if (!covers(fields, words.length)) continue;
+        const state: SearchState = trashed ? 'trash' : archived.has(f.item_id) ? 'archived' : null;
+        if (!add({
+          kind: 'file',
+          id: f.id,
+          projectId: project.id,
+          itemId: f.item_id,
+          projectName: project.name,
+          title: f.file_name,
+          ref: f.ref,
+          typeLabel: `sur ${parent === 'card' ? 'la carte' : 'la réunion'} « ${f.title} »`,
+          state,
+          projectDeleted,
+          updatedAt: f.added_at,
+          fields,
+          parent,
+        })) return;
+      }
+      if (isCapped()) return;
+      await yieldTurn();
+    }
+  }
+
+  /** Fin des lectures de pièces jointes en cours (essais). */
+  async filesSettled(): Promise<void> {
+    await this.files.settled();
   }
 
   /** Circuit le plus récent de chaque version d'un projet, avec les seuls visas (ni nom, ni motif). */

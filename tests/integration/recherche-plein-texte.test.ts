@@ -10,7 +10,7 @@
  * - Rien n'est écrit dans l'espace : aucun objet de schéma ajouté au fichier, pages temporaires en mémoire.
  * - Écriture par une autre connexion : vue à la recherche suivante.
  */
-import { copyFileSync, existsSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -204,4 +204,58 @@ describe('index : fraîcheur après chaque écriture', () => {
     }
     expect((await run(app, 'clocher')).hits.map((h) => h.id)).toEqual([alpha.id]);
   }, 120_000);
+});
+
+describe('pièces jointes des cartes et des réunions (D-322)', () => {
+  it('trouvées par leur nom tout de suite, par leur texte une fois lu (PDF, texte) ; suppression et carte à la corbeille suivies ; même résultat sans index', async () => {
+    const app = await espace();
+    const project = await app.call('projects.create', { name: 'Chantier', methodKey: 'builtin.simple' });
+    const carte = await app.call('items.create', { projectId: project.id, typeKey: 'action', title: 'Réception des travaux' });
+    const reunion = (await app.call('meetings.schedule', { projectId: project.id, title: 'Réunion de chantier', date: '2026-10-10' })).meeting;
+    const pdf = join(env.root, 'pv-reception.pdf');
+    writeFileSync(pdf, pdfWith(['Proces-verbal de reception', 'Reserve : fissure sur la facade nord.']));
+    const note = join(env.root, 'consignes.txt');
+    writeFileSync(note, 'Accès au chantier par le portail ouest, casque obligatoire.');
+    await app.call('cardfile.add', { itemId: carte.id, sourcePath: pdf });
+    const piece = await app.call('meetings.addAttachment', { meetingId: reunion.id, sourcePath: note });
+    const service = app.requireSession().service<SearchService>('search', (s) => new SearchService(s));
+    // Nom du fichier : trouvé dès la première recherche ; le texte est lu ensuite, en tâche de fond.
+    const parNom = (await run(app, 'reception')).hits.filter((h) => h.kind === 'file');
+    expect(parNom).toMatchObject([{ kind: 'file', itemId: carte.id, title: 'pv-reception.pdf', typeLabel: 'sur la carte « Réception des travaux »', parent: 'card' }]);
+    await service.filesSettled();
+    const facade = (await run(app, 'façade fissure')).hits;
+    expect(facade).toMatchObject([{ kind: 'file', itemId: carte.id, parent: 'card', snippetField: 'content' }]);
+    expect(facade[0]!.snippet).toContain('fissure sur la facade nord');
+    const portail = (await run(app, 'portail casque')).hits;
+    expect(portail).toMatchObject([{ kind: 'file', id: piece.id, itemId: reunion.id, parent: 'meeting', typeLabel: 'sur la réunion « Réunion de chantier »' }]);
+    // Même résultat sans index, avec les textes déjà lus.
+    const direct = new SearchService(app.requireSession(), { index: false, files: service.files });
+    for (const q of ['reception', 'façade fissure', 'portail casque', 'chantier', 'nord']) {
+      expect(await service.run({ query: q, includeTrash: true }), q).toEqual(await direct.run({ query: q, includeTrash: true }));
+    }
+    await app.call('meetings.removeAttachment', { id: piece.id });
+    expect((await run(app, 'portail casque')).total).toBe(0);
+    const fresh = await app.call('items.get', { id: carte.id });
+    await app.call('items.delete', { id: carte.id, rev: fresh.rev });
+    expect((await run(app, 'façade')).total).toBe(0);
+    expect((await run(app, 'façade', { includeTrash: true })).hits.map((h) => [h.kind, h.state])).toEqual([['file', 'trash']]);
+  }, 120_000);
+
+  it('un fichier remplacé sur le disque (empreinte différente) n’est pas lu : nom seulement', async () => {
+    const app = await espace();
+    const project = await app.call('projects.create', { name: 'Chantier', methodKey: 'builtin.simple' });
+    const carte = await app.call('items.create', { projectId: project.id, typeKey: 'action', title: 'Carte' });
+    const src = join(env.root, 'note.txt');
+    writeFileSync(src, 'contenu original');
+    await app.call('cardfile.add', { itemId: carte.id, sourcePath: src });
+    const row = app.requireSession().db.get<{ relative_path: string }>('SELECT relative_path FROM card_files WHERE item_id = ?', carte.id)!;
+    const abs = join(app.requireSession().info.directory, ...row.relative_path.split('/'));
+    chmodSync(abs, 0o644);
+    writeFileSync(abs, 'contenu substitué');
+    const service = app.requireSession().service<SearchService>('search', (s) => new SearchService(s));
+    expect((await run(app, 'note')).total).toBe(1);
+    await service.filesSettled();
+    expect((await run(app, 'substitué')).total).toBe(0);
+    expect((await run(app, 'original')).total).toBe(0);
+  }, 60_000);
 });
