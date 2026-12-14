@@ -149,6 +149,8 @@ export const CAPABILITY_PRECISIONS: Readonly<Record<string, CapabilityPrecision>
   'workspace.suggestDirectory': always('Proposer un dossier', 'workspace', POSTE),
   'workspace.create': always('Créer un espace', 'workspace', OPENING, 'write'),
   'workspace.open': always('Ouvrir un espace', 'workspace', OPENING),
+  'workspace.keyStatus': always('Voir le chiffrement de l’espace', 'workspace', OPENING),
+  'workspace.setPassword': always('Choisir le mot de passe de l’espace', 'workspace', OPENING, 'write'),
   'workspace.close': always('Fermer l’espace', 'workspace', OPENING),
   'workspace.cancelOpening': always('Annuler une ouverture', 'workspace', OPENING),
   'workspace.forgetRecent': always('Oublier un espace récent', 'workspace', POSTE, 'write'),
