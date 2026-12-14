@@ -13,7 +13,7 @@ export async function pickPerson(field: Locator, name: string): Promise<void> {
     await field.selectOption('');
     return;
   }
-  const listed = await field.evaluate((el, n) => Array.from((el as HTMLSelectElement).options).some((o) => o.value === n && !o.text.endsWith('(hors liste)')), wanted);
+  const listed = await field.evaluate((el, n) => Array.from((el as unknown as { options: ArrayLike<{ value: string; text: string }> }).options).some((o) => o.value === n && !o.text.endsWith('(hors liste)')), wanted);
   if (listed) {
     await field.selectOption(wanted);
     return;
