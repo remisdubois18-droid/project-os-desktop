@@ -106,7 +106,7 @@ describe('suppression définitive (DATA-05)', () => {
     const simpleId = projectId;
     await app.call('methods.importDefinition', { definition: pilotageSimpleMethod() });
     projectId = (await app.call('projects.create', { name: 'Pilotage', methodKey: 'exemple.simple_pilotage' })).id;
-    const A = await app.call('items.create', { projectId, typeKey: 'action', title: 'Action Zorglub', fields: { responsable: 'Zorglub Martin' } });
+    const A = await app.call('items.create', { projectId, typeKey: 'action', title: 'Action Zorglub', fields: { responsable: 'Personne Témoin' } });
     const B = await app.call('items.create', { projectId, typeKey: 'action', title: 'Voisine' });
     await app.call('comment.add', { itemId: A.id, text: 'Commentaire Zorglub' });
     await app.call('checklist.add', { itemId: A.id, text: 'Case Zorglub' });
@@ -119,7 +119,8 @@ describe('suppression définitive (DATA-05)', () => {
     await app.call('resources.assign', { projectId, itemId: A.id, parts: [{ personId: zorglub, percent: 40 }] });
     await app.call('baselines.capture', { projectId, label: 'Référence' });
     const meeting = (await app.call('meetings.schedule', { projectId, title: 'Réunion Zorglub', date: '2026-10-01' })).meeting;
-    await app.call('meetings.addParticipant', { meetingId: meeting.id, name: 'Zorglub Participant', role: 'Invité' });
+    // Un participant est une fiche de la liste des personnes (D-319), commune à l'espace : elle reste ; seule sa présence à la réunion part.
+    await app.call('meetings.addParticipant', { meetingId: meeting.id, name: 'Participant Témoin', role: 'Invité' });
     await app.call('meetings.addAgendaPoint', { meetingId: meeting.id, title: 'Point Zorglub' });
     await app.call('meetings.addAttachment', { meetingId: meeting.id, sourcePath: file('annexe-zorglub.txt', 'Contenu Zorglub unique 2') });
     await app.call('recordings.setNotice', { notice: { purpose: 'CR', controller: 'Direction', recipients: 'Membres', contact: 'p@x.invalid', other: '' } });
