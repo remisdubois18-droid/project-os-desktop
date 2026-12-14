@@ -24,8 +24,23 @@ export interface LockInfo {
 export interface LockTakeOver { host: string; since: string }
 
 function processAlive(pid: number): boolean {
-  try { process.kill(pid, 0); return true; }
+  try { process.kill(pid, 0); }
   catch (e) { return (e as NodeJS.ErrnoException).code === 'EPERM'; }
+  return !zombie(pid);
+}
+/**
+ * Processus terminé mais pas encore ramassé (Linux, état « Z ») : le signal 0 le dit vivant. Depuis US-017 (D-331), le
+ * verrou est tenu par le processus de la partie locale ; quand l'application est tuée, il reste un instant à l'état de
+ * zombie, rattaché à un autre parent qui le ramasse plus tard : son verrou est bien périmé.
+ */
+function zombie(pid: number): boolean {
+  if (process.platform !== 'linux') return false;
+  try {
+    const stat = readFileSync(`/proc/${pid}/stat`, 'utf8');
+    return stat.slice(stat.lastIndexOf(')') + 2).startsWith('Z');
+  } catch {
+    return false;
+  }
 }
 const codeOf = (e: unknown) => (e as NodeJS.ErrnoException).code;
 const incomplete = () => new PosError('WORKSPACE_LOCKED', 'Le verrou de cet espace est incomplet ou illisible. Il peut être en cours de publication : aucune reprise automatique n’a été faite. Fermez les autres instances avant de faire examiner ce verrou.');
