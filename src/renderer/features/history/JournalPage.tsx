@@ -51,6 +51,9 @@ export const KIND_LABELS: Record<string, string> = {
   portfolio_capacity: 'Capacité partagée',
   // BAO-17 (DEM-BAO17-5) : priorités du portefeuille.
   portfolio_criterion: 'Critère de priorité',
+  portfolio_request: 'Demande',
+  portfolio_program: 'Programme',
+  portfolio_arbitration: 'Arbitrage de portefeuille',
   portfolio_priority: 'Note de priorité',
   import: 'Import',
   extension: 'Extension',
