@@ -59,6 +59,9 @@ async function createRefusMethod(page: Page, publish: boolean): Promise<{ key: s
 async function createWorkspace(s: Sandbox, page: Page): Promise<void> {
   await page.getByLabel('Nom de l’espace').fill('Refus');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Refus'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await page.getByTestId('menu-model-choice').getByRole('button', { name: 'Décider plus tard' }).click();
 }

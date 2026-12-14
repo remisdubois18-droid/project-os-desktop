@@ -27,5 +27,5 @@ gardée) ; texte retraduit calculé une seule fois pour la réponse et les chang
 
 ## Limites
 
-- Pas de responsable proposé (champ « personne ») ni d'autre champ que titre, description et échéance.
+- Responsable proposé depuis D-332 (parmi les fiches nommées dans le projet) ; aucun autre champ que titre, description, échéance et responsable.
 - Serveur Claude simulé seulement : premier essai réel à faire avec la clé du propriétaire.

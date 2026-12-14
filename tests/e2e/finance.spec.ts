@@ -1,7 +1,7 @@
 /**
  * UC-18 — budget, achats, ressources et charge dans l'application assemblée : méthode de test créée par l'API
  * (configuration recommandée), totaux et dépassement affichés avec leur explication, annulation exclue des
- * totaux, charge au-delà de la capacité signalée, enveloppe de la fiche projet, fermeture et relance.
+ * totaux, charge au-delà de la capacité signalée (capacité de la personne, D-328), enveloppe de la fiche projet, fermeture et relance.
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
@@ -63,6 +63,9 @@ test('budget expliqué, dépassements, annulation, charge au-delà de la capacit
   let { app, page } = await launch(s);
   await page.getByLabel('Nom de l’espace').fill('Finances');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Finances'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await publishTestMethod(page);
 
@@ -136,16 +139,16 @@ test('budget expliqué, dépassements, annulation, charge au-delà de la capacit
   await createAction('Analyse des besoins', W.mon, W.tue, '4');
   await createAction('Recette', null, W.fri, '3');
   await ongletProjet(page, 'Charge', { exact: true });
-  // Capacité appliquée nommée (R-12, EC-36) : celle du projet ; la capacité partagée n'est pas appliquée ici.
-  await expect(page.locator('[data-finance="capacite-appliquee"]')).toContainText('Capacité appliquée ici : la capacité du projet');
-  await expect(page.getByRole('columnheader', { name: 'Capacité du projet, appliquée ici (j / semaine)' })).toBeVisible();
-  await expect(page.locator('[data-finance="explications-charge"]')).toContainText('La capacité partagée saisie dans le portefeuille (charge de tous les projets) n’est pas appliquée ici.');
+  // D-328 : une seule capacité, celle de la personne, la même dans tous les projets et dans le portefeuille.
+  await expect(page.locator('[data-finance="capacite-appliquee"]')).toContainText('Capacité : celle de la personne');
+  await expect(page.getByRole('columnheader', { name: 'Capacité de la personne (j / semaine)' })).toBeVisible();
+  await expect(page.locator('[data-finance="explications-charge"]')).toContainText('La capacité est celle de la fiche de la personne : une seule, la même dans tous les projets');
   const alice = page.locator('tr[data-resource="Alice"]');
   await expect(alice.locator(`td[data-period="${W.mon}"]`)).toContainText('7 j');
   await expect(page.locator('[data-finance="surcharges"]')).toContainText('Aucune surcharge');
-  await alice.getByLabel('Capacité de Alice (j par semaine)').fill('5');
+  await alice.getByLabel('Capacité de Alice (j par semaine, pour tous les projets)').fill('5');
   await alice.getByRole('button', { name: 'Enregistrer' }).click();
-  await expect(page.locator('[data-finance="surcharges"]')).toContainText(`Alice — Semaine du ${W.monFr} : 7 j pour une capacité du projet de 5 j (dépassement de 2 j).`);
+  await expect(page.locator('[data-finance="surcharges"]')).toContainText(`Alice — Semaine du ${W.monFr} : 7 j pour une capacité de 5 j (dépassement de 2 j).`);
   await expect(alice.locator(`td[data-period="${W.mon}"]`)).toContainText('surcharge');
   await expect(alice.locator('th')).toContainText('Surcharge');
   await expect(page.locator('[data-finance="explications-charge"]')).toContainText('au prorata des jours de travail de la ressource');
@@ -159,8 +162,8 @@ test('budget expliqué, dépassements, annulation, charge au-delà de la capacit
   await expect(page.locator('[data-finance="total-planned"]')).toContainText(eur('10 000'));
   await expect(page.locator('[data-finance="alertes"]')).toContainText('B-1 « Serveurs » : commandé');
   await ongletProjet(page, 'Charge', { exact: true });
-  await expect(page.getByLabel('Capacité de Alice (j par semaine)')).toHaveValue('5');
-  await expect(page.locator('[data-finance="surcharges"]')).toContainText('7 j pour une capacité du projet de 5 j');
+  await expect(page.getByLabel('Capacité de Alice (j par semaine, pour tous les projets)')).toHaveValue('5');
+  await expect(page.locator('[data-finance="surcharges"]')).toContainText('7 j pour une capacité de 5 j');
   await app.close();
 });
 
@@ -169,6 +172,9 @@ test('capacité : deux ressources dont les noms ne diffèrent que par un accent 
   const { app, page } = await launch(s);
   await page.getByLabel('Nom de l’espace').fill('Accents');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Accents'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   // Les méthodes fournies n'ont plus de charge d'exemple (retrait avant diffusion) : méthode de test publiée explicitement.
   await publishTestMethod(page);
@@ -190,10 +196,10 @@ test('capacité : deux ressources dont les noms ne diffèrent que par un accent 
   await ongletProjet(page, 'Charge', { exact: true });
   // Avant correction, les deux champs partageaient l'identifiant « finance-capacity-Chlo- » : la capacité
   // saisie pour Chloë était enregistrée pour Chloé.
-  await page.getByLabel('Capacité de Chloë (j par semaine)').fill('1');
+  await page.getByLabel('Capacité de Chloë (j par semaine, pour tous les projets)').fill('1');
   await page.locator('tr[data-resource="Chloë"]').getByRole('button', { name: 'Enregistrer' }).click();
-  await expect(page.locator('[data-finance="surcharges"]')).toContainText(`Chloë — Semaine du ${W.monFr} : 3 j pour une capacité du projet de 1 j`);
+  await expect(page.locator('[data-finance="surcharges"]')).toContainText(`Chloë — Semaine du ${W.monFr} : 3 j pour une capacité de 1 j`);
   await expect(page.locator('[data-finance="surcharges"]')).not.toContainText('Chloé');
-  await expect(page.getByLabel('Capacité de Chloé (j par semaine)')).toHaveValue('');
+  await expect(page.getByLabel('Capacité de Chloé (j par semaine, pour tous les projets)')).toHaveValue('');
   await app.close();
 });

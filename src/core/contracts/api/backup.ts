@@ -48,7 +48,8 @@ export const backupParams = {
    * `password` exigé pour une archive chiffrée (sinon erreur « mot de passe requis ») ; ignoré pour
    * une archive héritée en clair — une sauvegarde automatique chiffrée se lit par la clé du coffre.
    */
-  'backup.inspect': z.strictObject({ path: filePath, password: z.string().min(1).max(1024).optional() }),
+  /** `workspacePassword` : mot de passe de l'espace sauvegardé (D-315), quand sa clé n'est pas sur ce poste (`WORKSPACE_KEY_NEEDED`). */
+  'backup.inspect': z.strictObject({ path: filePath, password: z.string().min(1).max(1024).optional(), workspacePassword: z.string().min(1).max(1024).optional() }),
   /**
    * Restaure une archive dans un dossier vide ou inexistant ; n'ouvre pas l'espace restauré. Sans `copy` : à
    * l'identique (même identifiant d'espace). Avec `copy` : comme copie (R-14, écart EC-35) — nouvel identifiant,
@@ -59,6 +60,8 @@ export const backupParams = {
     path: filePath,
     directory: filePath,
     password: z.string().min(1).max(1024).optional(),
+    /** Mot de passe de l'espace sauvegardé (D-315), quand sa clé n'est pas sur ce poste (`WORKSPACE_KEY_NEEDED`). */
+    workspacePassword: z.string().min(1).max(1024).optional(),
     copy: z.strictObject({ name: z.string().trim().min(1).max(120).optional() }).optional(),
     /**
      * Poste neuf (P4C, D-33) : « Dossier des documents » partagé de l'entreprise pour ce poste, chemin absolu choisi par

@@ -14,6 +14,7 @@ import { PosError } from '../../../core/contracts/errors';
 import { logTech } from '../../app/tech-log';
 import type { SecretStore } from '../../app/secrets';
 import { isVaultLockedError, vaultLockedError } from '../../app/secrets';
+import { keepWorkspaceKey, readKeyFile, resolveWorkspaceKey, stationKeyOf, type WorkspaceKeyFile } from '../../workspace/keys';
 import { checkNewStationFolder, rangesDocumentsInSharedFolder, storeStationFolder } from '../../workspace/station-folder';
 import { prepareExportTarget } from '../../util/export-target';
 import { refuseInsideDirectory } from '../../util/paths';
@@ -262,7 +263,7 @@ async function listAutomatic(s: WorkspaceSession, ctx: ModuleContext): Promise<A
       // Archives automatiques chiffrées (clé d'espace du coffre) comme héritées en clair.
       // « valide » porte sur l'archive entière : lire son seul manifeste ne prouve
       // ni les fichiers, ni les relations SQL (audit ARCH-001).
-      const checked = await inspectArchive(path, knownMigrations(ctx), ctx.app.modules, undefined, { resolveKey });
+      const checked = await inspectArchive(path, knownMigrations(ctx), ctx.app.modules, undefined, { resolveKey }, (file, archived) => resolveWorkspaceKey(file, ctx.app.keys, path, undefined, archived).key);
       const m = checked.manifest;
       out.push({
         path,
@@ -334,6 +335,9 @@ export const backupModule: BackendModule = {
       ...(password !== undefined ? { password } : {}),
       resolveKey: resolveAutoKey(ctx),
     });
+    // Clé de la base d'une sauvegarde d'espace chiffré (D-315) : gardée sur ce poste, sinon ouverte par le mot de passe de l'espace saisi.
+    const dbKey = (workspacePassword: string | undefined) => (file: WorkspaceKeyFile, archived: Uint8Array | undefined) =>
+      resolveWorkspaceKey(file, ctx.app.keys, 'sauvegarde', workspacePassword, archived).key;
     return {
       'backup.create': (p) =>
         ops.run('create', 'Préparation de la sauvegarde', async (ctl) => {
@@ -365,6 +369,7 @@ export const backupModule: BackendModule = {
               reason: 'manual',
               now: new Date(s.now()),
               ...(p.password !== undefined ? { encryption: { password: p.password } } : {}),
+              workspaceKey: stationKeyOf(ctx.app.keys, s.info.directory),
             },
             ctl,
           );
@@ -388,7 +393,7 @@ export const backupModule: BackendModule = {
       'backup.inspect': (p) =>
         ops.run('inspect', 'Vérification de la sauvegarde', async (ctl) => {
           const path = resolve(p.path);
-          const v = await inspectArchive(path, knownMigrations(ctx), ctx.app.modules, ctl, decrypt(p.password));
+          const v = await inspectArchive(path, knownMigrations(ctx), ctx.app.modules, ctl, decrypt(p.password), dbKey(p.workspacePassword));
           return { ...toInfo(path, v.manifest, v.encrypted), valid: true as const, migrationsToApply: v.migrationsToApply, checks: v.checks, ...(v.sharedDocuments > 0 ? { sharedDocuments: v.sharedDocuments } : {}) };
         }),
       'backup.restore': (p) =>
@@ -401,8 +406,17 @@ export const backupModule: BackendModule = {
           // Poste neuf (P4C, D-33) : le dossier peut être donné ici ; contrôlé avant toute restauration, réglé après sa réussite
           // (et seulement si la sauvegarde range bien ses documents dans un dossier partagé).
           const offered = p.documentsFolderPath === undefined ? null : await checkNewStationFolder(p.documentsFolderPath, directory);
-          const r = await restoreArchive(resolve(p.path), directory, knownMigrations(ctx), ctx.app.modules, ctl, copy, decrypt(p.password), (id) => offered ?? ctx.app.settings.get().documentsFolders[id] ?? null);
-          if (offered !== null && rangesDocumentsInSharedFolder(r.directory)) storeStationFolder(ctx.app.settings, r.workspace.id, offered);
+          const r = await restoreArchive(resolve(p.path), directory, knownMigrations(ctx), ctx.app.modules, ctl, copy, decrypt(p.password), (id) => offered ?? ctx.app.settings.get().documentsFolders[id] ?? null, dbKey(p.workspacePassword));
+          // Clé de la base restaurée (jointe à la sauvegarde ou ouverte par le mot de passe de l'espace) : gardée seulement
+          // maintenant que la base restaurée a été ouverte et contrôlée avec elle (D-315, revue I2) ; écrite sur ce poste si
+          // l'espace n'a pas de mot de passe, sinon tenue en mémoire pour l'ouverture qui suit (case « Se souvenir sur ce
+          // poste » décochée par défaut : cochable ensuite dans le Coffre des secrets).
+          const restoredKey = readKeyFile(r.directory);
+          if (restoredKey && r.dbKey && !ctx.app.keys.get(restoredKey.keyId)) {
+            keepWorkspaceKey(ctx.app.keys, restoredKey, r.dbKey, false);
+            if (!ctx.app.keys.remembered(restoredKey.keyId)) ctx.app.holdRestoredKey(restoredKey.keyId);
+          }
+          if (offered !== null && rangesDocumentsInSharedFolder(r.directory, r.dbKey)) storeStationFolder(ctx.app.settings, r.workspace.id, offered);
           // Même PC (x-b4) : sauvegarde qui contient ses documents, restaurée à l'identique sur un poste qui a réglé un dossier
           // partagé pour cet espace ; l'ouverture y lira les pièces (`workspace/manager.ts`) : l'écran le dit.
           const d = r.documents;

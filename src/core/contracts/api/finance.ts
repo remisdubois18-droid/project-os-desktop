@@ -7,8 +7,8 @@
  *   workflow de ce type (configurable) ; les montants sont des champs `number` désignés par le bloc
  *   `modules.finance` ; sans bloc, le module se déclare non configuré pour la méthode ;
  * - chaque total est accompagné de son explication (champ, objets retenus, valeurs vides, exclusions) ;
- * - ressources et charge : faute de comptes (UC-36, arbitrage A5), une ressource est la valeur d'un champ
- *   `person` ; la capacité par période est saisie dans le module (seule donnée propre au module).
+ * - ressources et charge : une ressource est la valeur d'un champ `person` (nom d'une fiche, D-319) ; la capacité par
+ *   période est celle de la fiche de la personne (`resources.setCapacity`, D-328 : une seule, commune à tous les projets).
  */
 import { z } from 'zod';
 import type { Timestamp } from '../entities';
@@ -463,7 +463,7 @@ export interface WorkloadResource {
   /** Valeur du champ ressource ; null = objets sans ressource. */
   resource: string | null;
   label: string;
-  /** Capacité par période saisie dans le module ; null si non saisie. */
+  /** Capacité par période de la personne (sa fiche, D-328) dans l'unité et la période de la méthode ; null si non saisie. */
   capacity: number | null;
   cells: WorkloadCell[];
   total: number;
@@ -482,7 +482,7 @@ export interface WorkloadResource {
   days?: WorkloadDays;
 }
 
-/** Capacité saisie dans une autre unité ou pour une autre période que la méthode actuelle du projet (EC-26). */
+/** Capacité d'une personne chargée dans ce projet, saisie seulement dans une autre unité ou pour une autre période que la méthode du projet (EC-26). */
 export interface IgnoredCapacity {
   resource: string;
   capacity: number;
@@ -502,20 +502,6 @@ export interface WorkloadSummary {
   alerts: { resource: string | null; period: string; message: string }[];
   /** Capacités non appliquées (jamais converties) : unité ou période différentes de la méthode du projet (EC-26). */
   ignoredCapacities: IgnoredCapacity[];
-}
-
-export interface ResourceCapacity {
-  projectId: string;
-  resource: string;
-  capacity: number;
-  /**
-   * Unité et période dans lesquelles la capacité a été saisie (EC-26) ; `null` si la méthode du projet ne configurait
-   * pas la charge lors de la saisie (capacité appliquée telle quelle).
-   */
-  unit: string | null;
-  period: WorkloadPeriodKind | null;
-  updatedAt: Timestamp;
-  updatedBy: string;
 }
 
 /* ------------------------------------------------------------------ Valeur acquise (BAO-24, étape 2 ; agrégats seuls ; D-274) */
@@ -585,7 +571,6 @@ export interface EarnedValueSummary {
 
 /* ------------------------------------------------------------------ Méthodes */
 
-const resourceSchema = z.string().trim().min(1, 'Ressource obligatoire.').max(200);
 
 export const financeParams = {
   /** Configuration effective du module pour la méthode du projet. */
@@ -599,24 +584,6 @@ export const financeParams = {
   'finance.budget': z.strictObject({ projectId: idSchema }),
   /** Charge par ressource et par période, avec capacités et surcharges. */
   'finance.workload': z.strictObject({ projectId: idSchema }),
-  'finance.capacities': z.strictObject({ projectId: idSchema }),
-  /** Saisit (ou retire avec `null`) la capacité d'une ressource par période. */
-  'finance.setCapacity': z.strictObject({
-    projectId: idSchema,
-    resource: resourceSchema,
-    capacity: z.number().finite().min(0, 'La capacité ne peut pas être négative.').max(1_000_000).nullable(),
-    /**
-     * Unité et période de la saisie (facultatives ; ajout de la tranche T6 de la fiche `sync-documents`, quatrième tour).
-     * Saisie directe : celles de la configuration de charge de la méthode du projet (EC-26), seules admises — une autre
-     * valeur est refusée (`VALIDATION`), jamais une capacité enregistrée dans une autre unité ni convertie ; absentes :
-     * celles de la méthode (comportement inchangé). Posées par le point de synchronisation dans l'opération qu'il
-     * distribue (valeurs qu'il a appliquées) : un poste qui la rejoue après réception les reprend telles quelles, quelle
-     * que soit la méthode de son projet à ce moment (« le point fait foi » ; jamais une capacité réinterprétée).
-     * Retrait (`capacity: null`) : sans effet.
-     */
-    unit: z.string().trim().min(1).max(20).nullable().optional(),
-    period: z.enum(WORKLOAD_PERIODS).nullable().optional(),
-  }),
   /** BAO-24 : valeur acquise du projet à la date d'état (par défaut, la date du jour lue par le serveur). Lecture seule. */
   'finance.earnedValue': z.strictObject({ projectId: idSchema, asOf: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date attendue au format AAAA-MM-JJ.').optional() }),
   /**
@@ -648,8 +615,6 @@ export interface FinanceResults {
   'finance.validateConfig': { issues: Issue[] };
   'finance.budget': BudgetSummary;
   'finance.workload': WorkloadSummary;
-  'finance.capacities': ResourceCapacity[];
-  'finance.setCapacity': ResourceCapacity[];
   'finance.earnedValue': EarnedValueSummary;
   /** BAO-8 : fichier écrit (même forme que les exports d'écran de BAO-16). */
   'finance.exportBudget': ScreenExportResult;

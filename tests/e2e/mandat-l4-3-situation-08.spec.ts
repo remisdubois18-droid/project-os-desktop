@@ -16,6 +16,7 @@ import { periodOf } from '../../src/core/finance/workload';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { setPersonCapacity } from './helpers/capacite';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -38,6 +39,9 @@ test('situation 08 : 6 j pour 4 j, report (A) et renfort (B) comparés, A appliq
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.getByLabel('Nom de l’espace').fill('Situation 08');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Situation08'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await api(page, 'methods.importDefinition', { definition: pilotageSimpleMethod() });
   const jaures = await api<{ id: string }>(page, 'projects.create', { name: 'École Jaurès', methodKey: 'exemple.simple_pilotage', fields: {} });
@@ -50,8 +54,8 @@ test('situation 08 : 6 j pour 4 j, report (A) et renfort (B) comparés, A appliq
   const cablage = await action(jaures.id, 'Câblage', { responsable: 'Claire', charge: 3, debut: today, echeance: today });
   const ancien = await action(jaures.id, 'Ancien relevé', { responsable: 'Claire', charge: 2, echeance: '2020-01-10' });
   const baies = await action(ferry.id, 'Baies', { responsable: 'Claire', charge: 3, debut: today, echeance: today });
-  await api(page, 'portfolio.setCapacity', { resource: 'Claire', unit: 'j', period: 'week', capacity: 4 });
-  await api(page, 'portfolio.setCapacity', { resource: 'Paul', unit: 'j', period: 'week', capacity: 4 });
+  await setPersonCapacity(page, 'Claire', 4, 'j', 'week');
+  await setPersonCapacity(page, 'Paul', 4, 'j', 'week');
 
   // 6 j pour 4 j : Claire est en surcharge dans la charge partagée.
   await page.getByRole('button', { name: 'Portefeuille', exact: true }).click();

@@ -16,9 +16,10 @@ export function DecisionsPage() {
     const t = e.target;
     const projectId = e.projectIds[0];
     if (!t) return;
-    if (t.kind === 'section') nav.navigate({ kind: 'section', key: t.section });
+    // D-332 : l'écran d'arrivée se place sur la ligne de la décision (repère `anchor`), ou ouvre sa fiche.
+    if (t.kind === 'section') nav.navigate({ kind: 'section', key: t.section, anchor: t.anchor ?? undefined });
     else if (projectId && t.kind === 'item') nav.navigate({ kind: 'project', projectId, tab: 'tab:decisions', itemId: t.itemId });
-    else if (projectId && t.kind === 'tab') nav.navigate({ kind: 'project', projectId, tab: t.tab });
+    else if (projectId && t.kind === 'tab') nav.navigate({ kind: 'project', projectId, tab: t.tab, anchor: t.anchor ?? undefined });
   };
   return (
     <div className="page decisions-page">

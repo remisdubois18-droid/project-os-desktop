@@ -38,8 +38,8 @@ export function storeStationFolder(settings: AppSettingsStore, workspaceId: stri
 }
 
 /** Vrai si l'espace restauré dans `directory` porte la note « documents non inclus » (ses documents sont dans un dossier partagé). */
-export function rangesDocumentsInSharedFolder(directory: string): boolean {
-  const db = new SqliteDb(workspacePaths(directory).db, { readOnly: true });
+export function rangesDocumentsInSharedFolder(directory: string, key?: Uint8Array): boolean {
+  const db = new SqliteDb(workspacePaths(directory).db, { readOnly: true, ...(key ? { key } : {}) });
   try {
     return db.get('SELECT 1 FROM workspace_meta WHERE key = ?', EXCLUDED_DOCUMENTS_META) !== undefined;
   } finally {

@@ -44,6 +44,9 @@ test('projet prêté depuis ce poste : la règle d’échéance n’agit pas, la
     await page.getByLabel('Nom de l’espace').fill('Espace de Paul');
     await page.getByLabel('Dossier de l’espace').fill(join(paulBox.workspaces, 'Espace de Paul'));
     await page.getByLabel('Votre nom').fill('Paul');
+    await page.locator('#ws-password').fill('essai-chiffrement');
+    await page.locator('#ws-password2').fill('essai-chiffrement');
+    await page.locator('#ws-remember').check();
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace de Paul');
     await ensureTestVault(page);

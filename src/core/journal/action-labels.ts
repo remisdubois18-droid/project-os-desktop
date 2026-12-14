@@ -11,6 +11,8 @@ export const ACTION_LABELS: Record<string, string> = {
   reordered: 'Changement de place',
   deleted: 'Suppression',
   restored: 'Restauration',
+  // Corbeille commune (D-326) : suppression définitive depuis la corbeille (événement du projet).
+  purged: 'Suppression définitive',
   accepted: 'Proposition acceptée',
   policy_applied: 'Proposition appliquée par une politique',
   rejected: 'Proposition rejetée',
@@ -56,6 +58,10 @@ export const ACTION_LABELS: Record<string, string> = {
   // Mandat D-288, s36a1 : dossier complet d'un projet (événement d'espace ; forme, projet et nom du fichier dans les données).
   'dossier.exported': 'Export du dossier d’un projet',
   lock_taken_over: 'Reprise de l’espace',
+  // Chiffrement de l'espace (D-315).
+  encrypted: 'Chiffrement de l’espace',
+  password_set: 'Mot de passe de l’espace choisi',
+  password_changed: 'Mot de passe de l’espace changé',
   // Fournisseurs et connecteurs (demande M-1).
   tested: 'Test de connexion',
   enabled: 'Activation',

@@ -13,7 +13,7 @@ const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation de 
 const entry = (page: Page, name: string) => nav(page).getByRole('button', { name, exact: true });
 const plus = (page: Page) => nav(page).locator('details.sidebar-more');
 
-const DIRECTES = ['Mon travail', 'Projets', 'Assistant IA', 'Registre des décisions', 'Réunions', 'Enregistrements', 'Modèles de documents', 'Méthodes', 'Sauvegarde et restauration'];
+const DIRECTES = ['Mon travail', 'Projets', 'Assistant IA', 'Registre des décisions', 'Liste des personnes', 'Réunions', 'Enregistrements', 'Modèles de documents', 'Méthodes', 'Sauvegarde et restauration'];
 const SOUS_PLUS = [
   'Demandes',
   'Portefeuille',
@@ -33,6 +33,9 @@ const SOUS_PLUS = [
 async function creerEspace(page: Page, s: { workspaces: string }, nom: string): Promise<void> {
   await page.getByLabel('Nom de l’espace').fill(nom);
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, nom));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
 }
 

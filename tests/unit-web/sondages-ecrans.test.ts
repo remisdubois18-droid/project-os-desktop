@@ -354,10 +354,10 @@ describe('SONDAGES — relance 4', () => {
     expect(tab).toMatch(/data-survey="non-comptes"[\s\S]{0,120}!anonymous \? uncountedNamedNote\(survey\.uncounted, survey\.state, survey\.uncountedRaw\)/);
     // Ouvrir un brouillon nominatif ne supprime aucun bulletin : la suppression n'est annoncée et demandée qu'en anonyme.
     expect(tab).toMatch(/const held = anonymous \? survey\.uncounted : null;/);
-    // Clore et retirer disent ce que deviennent les bulletins tenus ici.
+    // Clore dit ce que deviennent les bulletins tenus ici ; retirer les garde en corbeille avec le sondage (D-326).
     expect(messages.heldBallotsRemovedNote(3)).toBe('Les 3 bulletins anonymes tenus sur ce poste seront supprimés sans être comptés.');
     expect(messages.heldBallotsRemovedNote(1)).toBe('Le bulletin anonyme tenu sur ce poste sera supprimé sans être compté.');
-    expect(tab.match(/heldBallotsRemovedNote\(heldRaw\)/g)).toHaveLength(2);
+    expect(tab.match(/heldBallotsRemovedNote\(heldRaw\)/g)).toHaveLength(1);
   });
 
   it('nominatif en équipe : l’écran dit qu’une réponse refusée par le point reste sur ce poste seulement', () => {

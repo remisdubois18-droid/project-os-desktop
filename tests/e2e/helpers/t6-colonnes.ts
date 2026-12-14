@@ -50,6 +50,9 @@ export async function setupFree(s: Sandbox, projectName: string, count: number, 
   await page.getByLabel('Nom de l’espace').fill('Colonnes');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Colonnes'));
   await page.getByLabel('Votre nom').fill('Camille');
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await page.getByTestId('menu-model-choice').getByRole('button', { name: 'Décider plus tard' }).click();
   await page.getByRole('button', { name: 'Nouveau projet' }).click();

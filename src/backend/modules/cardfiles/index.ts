@@ -7,6 +7,7 @@ import type { BackendModule, Handlers, ModuleContext } from '../types';
 import { resolveCardFileAccessTarget } from './access';
 import { cardfilesMigrations } from './migrations';
 import { CardFileService } from './service';
+import { deleteRowsWhere, owned } from '../../util/purge-rows';
 
 function createCardFileHandlers(ctx: ModuleContext): Handlers<keyof CardFileApi & string> {
   // Le service est gardé en cache par session ; `attachDeps` pose le canal contenus (magasin de l'espace + appel capturable).
@@ -25,6 +26,8 @@ function createCardFileHandlers(ctx: ModuleContext): Handlers<keyof CardFileApi 
 
 export const cardfilesModule: BackendModule = {
   id: 'cardfiles',
+  /** Suppression définitive (D-326) : pièces jointes d'un élément effacé, et leurs fichiers. */
+  purgeItemData: (session, { itemIds }) => owned(deleteRowsWhere(session.db, 'card_files', 'item_id', itemIds, { fileColumns: ['relative_path'], sha256Columns: ['sha256'] })),
   migrations: cardfilesMigrations,
   createHandlers: createCardFileHandlers,
   resolveAccessTarget: resolveCardFileAccessTarget,

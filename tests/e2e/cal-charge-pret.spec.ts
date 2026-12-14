@@ -52,6 +52,9 @@ async function createSpace(page: Page, s: Sandbox, space: string, person: string
   await page.getByLabel('Nom de l’espace').fill(space);
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, space));
   await page.getByLabel('Votre nom').fill(person);
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText(space);
 }
@@ -163,7 +166,7 @@ test('charge partagée d’un projet emprunté : chez Marie, 10 et 0 comme dans 
     // La phrase est dans le bloc replié « Règles de calcul » : cachée d’office, visible une fois le bloc ouvert au clavier (focus sur le résumé, Entrée).
     const phrase = shared
       .locator('details.portfolio-rules li')
-      .filter({ hasText: 'Projet emprunté « Déménagement » : sa charge est répartie avec les jours de travail portés par le prêt, comme dans son onglet « Charge » ; les jours dits sous chaque nom sont ceux de votre espace : ils réduisent la capacité partagée de chaque période, pas la charge de ce projet.' });
+      .filter({ hasText: 'Projet emprunté « Déménagement » : sa charge est répartie avec les jours de travail portés par le prêt, comme dans son onglet « Charge » ; les jours dits sous chaque nom sont ceux de votre espace : ils réduisent la capacité de chaque période, pas la charge de ce projet.' });
     await expect(phrase).toHaveCount(1);
     await expect(phrase).toBeHidden();
     await shared.locator('details.portfolio-rules > summary', { hasText: 'Règles de calcul' }).focus();
