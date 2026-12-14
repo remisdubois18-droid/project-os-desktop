@@ -50,14 +50,19 @@ vi.mock('../../src/backend/util/odb-isolation', () => ({
   ].map((slot) => Object.freeze(slot))),
 }));
 vi.mock('../../src/backend/modules/imports/odb', async () => {
-  const { mkdirSync, writeFileSync } = await vi.importActual<typeof import('node:fs')>('node:fs');
+  const { mkdirSync, rmSync, writeFileSync } = await vi.importActual<typeof import('node:fs')>('node:fs');
   const path = await vi.importActual<typeof import('node:path')>('node:path');
   return {
     writeOdbPrivateConfiguration: (directory: string) => {
       etat.calls.push({ operation: 'privateConfiguration', path: directory });
       mkdirSync(directory, { recursive: true });
       const engine = path.join(directory, 'firebird'); mkdirSync(engine, { recursive: true });
-      for (const name of ['plugins.conf', 'fbintl.conf']) writeFileSync(path.join(engine, name), 'placeholder\n');
+      // Un second passage sur le même dossier trouve les copies en mode 0o400 posées par `runtimeForTest` : elles sont
+      // retirées avant réécriture (sinon EACCES hors compte root, relevé par la CI Linux du 2026-12-14).
+      for (const name of ['plugins.conf', 'fbintl.conf']) {
+        rmSync(path.join(engine, name), { force: true });
+        writeFileSync(path.join(engine, name), 'placeholder\n');
+      }
       const passwd = path.join(directory, 'passwd'); writeFileSync(passwd, 'fixture:x:1000:1000::/work:\n');
       return { firebirdConfiguration: engine, passwd };
     },
