@@ -151,17 +151,18 @@ export function serveBackend(peer: RpcPeer, options: ServeOptions = {}): Backend
     }
   });
   peer.on('abortBatch', () => app?.abortOpenBatch());
-  peer.on<SettingsPatch>('settings.patch', ({ seq, patch }) => {
-    if (!app) return;
+  // Réglage écrit par le principal : enregistré ici (seul écrivain de `settings.json`). Refusé (schéma, disque plein, fichier
+  // en lecture seule) : l'erreur est rendue au principal, qui la rend à l'appel de l'écran, et il reprend la valeur d'ici.
+  peer.handle<SettingsPatch, null>('settings.patch', ({ seq, patch }) => {
+    const a = need();
     try {
-      app.settings.update((draft) => void Object.assign(draft, patch));
-    } catch (e) {
-      // Valeur refusée par le schéma ou écriture impossible : dite, et le principal reprend la valeur d'ici.
-      console.warn(`[partie-locale] réglage du poste non enregistré : ${e instanceof Error ? e.message : String(e)}`);
+      a.settings.update((draft) => void Object.assign(draft, patch));
+      return null;
+    } finally {
+      settingsAck = Math.max(settingsAck, seq);
+      lastMirror = '';
+      pushMirror();
     }
-    settingsAck = Math.max(settingsAck, seq);
-    lastMirror = '';
-    pushMirror();
   });
 
   return {
