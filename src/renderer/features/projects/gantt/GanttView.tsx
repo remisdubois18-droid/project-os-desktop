@@ -910,7 +910,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
                     )}
                   </td>
                   <td data-testid="gantt-percent">
-                    {r.phase ? '—' : M.percentText(progress.get(r.id)?.percent ?? 0)}
+                    {r.phase ? '—' : M.percentText(progress.get(r.id)?.computed ? (progress.get(r.id)?.percent ?? null) : (progress.get(r.id)?.percent ?? 0))}
                     {progress.get(r.id)?.computed && <span className="muted small"> ({M.PERCENT_COMPUTED})</span>}
                     {!r.phase && !r.hasChildren && can.progress && !model.cancelled.has(r.id) && (
                       <>
