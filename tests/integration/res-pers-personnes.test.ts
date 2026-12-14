@@ -38,7 +38,7 @@ const counts = (a: BackendApp) => ({
 describe('RES-PERS : la liste des personnes', () => {
   it('départ vide ; inscrire, refuser un doublon, renommer (aucun alias posé : l’ancien nom redevient libre), retirer', async () => {
     const { a } = await world();
-    expect(await a.call('people.list')).toEqual({ people: [], distinct: [], accountLinks: [] });
+    expect(await a.call('people.list')).toEqual({ people: [], distinct: [] });
     expect(names(await a.call('people.add', { name: '  Jean Martin ' }))).toEqual([['Jean Martin', []]]);
     await expect(a.call('people.add', { name: 'Jean Martin' })).rejects.toMatchObject({ code: 'VALIDATION', message: 'Une personne de la liste s’appelle déjà « Jean Martin ».' });
     await expect(a.call('people.add', { name: '   ' })).rejects.toMatchObject({ code: 'VALIDATION' });
@@ -53,7 +53,7 @@ describe('RES-PERS : la liste des personnes', () => {
     // Reprendre comme nom cette écriture déjà fusionnée : les deux s'échangent, sans alias nouveau.
     expect(names(await a.call('people.rename', { id: jean!.id, name: 'Jean Martin' }))).toEqual([['Jean Martin', ['Jean Martin-Dupont']]]);
     expect(counts(a)).toMatchObject({ people: 1, aliases: 1 });
-    expect(await a.call('people.remove', { id: jean!.id })).toEqual({ people: [], distinct: [], accountLinks: [] });
+    expect(await a.call('people.remove', { id: jean!.id })).toEqual({ people: [], distinct: [] });
     expect(counts(a)).toMatchObject({ people: 0, aliases: 0 });
     await expect(a.call('people.remove', { id: jean!.id })).rejects.toMatchObject({ code: 'NOT_FOUND' });
   });
@@ -101,12 +101,6 @@ describe('RES-PERS : la liste des personnes', () => {
     expect(names(await a.call('people.add', { name: 'Martin Jean' }))).toEqual([['Jean Martin', ['J. Martin', 'M. Jean']], ['Martin Jean', []]]);
   });
 
-  it('hors équipe : lier un compte est refusé, rien n’est écrit', async () => {
-    const { a } = await world();
-    const [p] = (await a.call('people.add', { name: 'Ana' })).people;
-    await expect(a.call('people.setAccount', { id: p!.id, accountId: 'compte-inconnu' })).rejects.toMatchObject({ code: 'VALIDATION', message: 'Lier une personne à un compte demande un espace en équipe.' });
-    expect((await a.call('people.list')).people[0]!.accountId).toBeNull();
-  });
 });
 
 describe('RES-PERS : la charge regroupe par personne', () => {
@@ -170,7 +164,7 @@ describe('RES-PERS : propre au poste', () => {
   it('le module déclare ses tables propres au poste (RES-PERS2 : les refus mémorisés aussi) et aucune méthode captée', async () => {
     const { BACKEND_MODULES } = await import('../../src/backend/modules/registry');
     const m = BACKEND_MODULES.find((x) => x.id === 'people')!;
-    expect(m.replication).toEqual({ stationTables: ['people', 'people_aliases', 'people_distinct', 'people_account_links'], uncapturedMethods: ['people.*'] });
+    expect(m.replication).toEqual({ stationTables: ['people', 'people_aliases', 'people_distinct'], uncapturedMethods: ['people.*'] });
     expect(m.tableScopes).toBeUndefined();
   });
 });
