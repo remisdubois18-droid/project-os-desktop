@@ -15,7 +15,7 @@ import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner, FormField } from '../../components/ui';
 import { callIfAllowed, permissionFor } from '../../components/permissions';
 import { decodeAudioToWav } from './decodeAudio';
-import { EngineStatusView } from './EngineStatus';
+import { EngineStatusView, useOnModelInstalled } from './EngineStatus';
 import { durationNote, engineView, failureOf, needsPreviewAndCheckbox, transcribeOnPoste, type CallFn, type DurationNote, type EngineView, type FailureView } from './transcription-model';
 import { keptPartialSentence, progressView, type ProgressView } from './transcription-progress';
 import { CANCEL_CONFIRM, DEFAULT_LANGUAGE, LANGUAGE_NOTE, LANGUAGES, LOCAL_SENTENCE, ONLINE_CANNOT_CANCEL, PREPARING_ENGINE, PREPARING_SOUND } from './transcription-text';
@@ -286,6 +286,7 @@ export function TranscribeStep({
   onChanged: () => void;
 }) {
   const engineQ = useQuery(() => callIfAllowed('providers.localEngine', {}), []);
+  useOnModelInstalled(engineQ.reload);
   const rightsQ = useQuery(async () => (await permissionFor('providers.create')) === 'yes' && (await permissionFor('providers.enable')) === 'yes', []);
   const configsQ = useQuery(() => callIfAllowed('providers.list', undefined), []);
   const measuresQ = useQuery(() => callIfAllowed('recordings.measures', {}), []);
@@ -488,7 +489,7 @@ export function TranscribeStep({
         keptPartial={phase === 'cancelled' || phase === 'failed' ? keptPartialSentence(rec.transcripts, versionBefore.current) : null}
         online={local ? null : { preview, checked }}
         busy={busy || noRight}
-        localUsable={!!engineState && engineState.state !== 'not_installed' && (engineState.state === 'ready' || canPrepare)}
+        localUsable={!!engineState && engineState.state !== 'not_installed' && engineState.state !== 'model_missing' && (engineState.state === 'ready' || canPrepare)}
         onChoice={(id) => (setChoiceId(id), setPreview(null), setChecked(false))}
         onLanguage={(c) => (setLanguage(c), setPreview(null), setChecked(false))}
         onTranscribe={() => void (local ? runLocal() : runOnline())}

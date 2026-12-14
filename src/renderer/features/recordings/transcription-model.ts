@@ -14,7 +14,7 @@ export type CallFn = <M extends ApiMethod>(method: M, ...args: ApiParams<M> exte
 
 /* ------------------------------------------------------------------------------------------ État du moteur */
 
-export type EngineAction = 'none' | 'prepare' | 'ask_admin' | 'install';
+export type EngineAction = 'none' | 'prepare' | 'ask_admin' | 'install' | 'install_model';
 
 export interface EngineView {
   tone: 'success' | 'warning' | 'danger' | 'neutral';
@@ -36,6 +36,15 @@ export function engineView(state: LocalEngineState | null, canPrepare: boolean):
     return { tone: 'neutral', title: 'Moteur de transcription : état inconnu', text: `Votre compte ne peut pas lire l’état du moteur. ${ASK_ADMIN}`, steps: [], technical: null, action: 'ask_admin' };
   }
   switch (state.state) {
+    case 'model_missing':
+      return {
+        tone: 'warning',
+        title: 'Transcription sur ce poste : modèle à installer',
+        text: `Le modèle de transcription n’est pas encore sur ce poste (${formatModelSize(state.modelBytes)}, une seule fois). Téléchargez-le, ou copiez-le depuis un dossier si ce poste n’a pas internet. Ensuite, la transcription se fait sans internet : rien ne quitte le poste.`,
+        steps: [],
+        technical: state.detail,
+        action: 'install_model',
+      };
     case 'not_installed':
       return {
         tone: 'warning',
@@ -62,6 +71,18 @@ export function engineView(state: LocalEngineState | null, canPrepare: boolean):
   }
 }
 
+/** Taille lisible du modèle (« environ 358 Mo ») ; inconnue : « environ 360 Mo ». */
+export function formatModelSize(bytes: number | undefined): string {
+  if (!bytes) return 'environ 360 Mo';
+  return `environ ${Math.round(bytes / 1024 / 1024)} Mo`;
+}
+
+/** Avancement lisible de l'installation du modèle (« 120 Mo sur 358 Mo »). */
+export function modelProgressText(p: { mode: 'download' | 'import'; done: number; of: number }): string {
+  const mb = (n: number) => Math.round(n / 1024 / 1024);
+  return `${p.mode === 'download' ? 'Téléchargement' : 'Copie'} du modèle : ${mb(p.done)} Mo sur ${mb(p.of)} Mo`;
+}
+
 /* ------------------------------------------------------------------------- Préparation du moteur en un geste */
 
 /** Échec de la préparation : porte la cause lisible et le détail technique. */
@@ -83,6 +104,7 @@ export class PrepareError extends Error {
 export async function prepareEngine(call: CallFn, state: LocalEngineState): Promise<string> {
   if (state.state === 'ready' && state.configId) return state.configId;
   if (state.state === 'not_installed') throw new PrepareError('Le moteur de transcription n’est pas installé sur ce poste.', state.detail);
+  if (state.state === 'model_missing') throw new PrepareError('Le modèle de transcription n’est pas encore sur ce poste : téléchargez-le ou copiez-le depuis un dossier (bouton au-dessus).', state.detail);
   let id = state.configId;
   if (!id) id = (await call('providers.create', { providerId: 'transcription-local' })).id;
   const tested = await call('providers.test', { id });
