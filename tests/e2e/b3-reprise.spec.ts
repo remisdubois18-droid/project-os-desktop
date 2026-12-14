@@ -174,7 +174,7 @@ test('cas 2 — nouveau document à partir d’un autre : champs préremplis vis
   await expect(panel.locator('[data-reuse-line="lie"]')).toContainText('Manque dans le document d’origine');
   // Préremplissage visible, modifiable, étiqueté comme repris.
   const auteur = dialog.locator('[data-generation-field="auteur"]');
-  await expect(auteur.locator('input')).toHaveValue('Alice');
+  await expect(auteur.locator('select[data-person-picker]')).toHaveValue('Alice');
   await expect(auteur).toContainText('Repris du document N-1');
   // Le résumé est dans la section repliée : elle s'ouvre, et le panneau compte la valeur.
   const others = dialog.locator('details[data-section="others"]');
@@ -188,7 +188,7 @@ test('cas 2 — nouveau document à partir d’un autre : champs préremplis vis
 
   // Obligatoire manquant refusé en français : décocher « Auteur » le laisse vide.
   await panel.locator('[data-reuse-line="auteur"]').getByRole('checkbox').uncheck();
-  await expect(auteur.locator('input')).toHaveValue('');
+  await expect(auteur.locator('select[data-person-picker]')).toHaveValue('');
   await dialog.getByRole('button', { name: 'Générer' }).click();
   await expect(dialog).toBeVisible();
   await expect(dialog.getByText('Ce champ est obligatoire.')).toBeVisible();
@@ -196,7 +196,7 @@ test('cas 2 — nouveau document à partir d’un autre : champs préremplis vis
 
   // On recoche, puis on génère : valeurs du fichier et champs repris, trace dans le compte rendu.
   await panel.locator('[data-reuse-line="auteur"]').getByRole('checkbox').check();
-  await expect(auteur.locator('input')).toHaveValue('Alice');
+  await expect(auteur.locator('select[data-person-picker]')).toHaveValue('Alice');
   await dialog.getByRole('button', { name: 'Générer' }).click();
   await expect(dialog).toBeHidden();
   const list = await api<{ item: { id: string; ref: string } }[]>(page, 'documents.list', { projectId });

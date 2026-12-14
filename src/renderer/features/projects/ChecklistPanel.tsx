@@ -95,8 +95,8 @@ function CaseDetails({ entry, editable, busy, run, ctx }: { entry: ChecklistEntr
   // « Au départ du champ » : l'enregistrement part quand la personne quitte le champ, jamais à chaque touche ni par un bouton par case.
   // Les champs ne sont jamais désactivés pendant un enregistrement (le champ qui a le focus le perdrait) : chaque enregistrement porte les
   // deux valeurs courantes, le dernier est donc complet.
-  const save = () => {
-    const assignee = who.trim() === '' ? null : who.trim();
+  const save = (whoNow: string = who) => {
+    const assignee = whoNow.trim() === '' ? null : whoNow.trim();
     const dueOn = due === '' ? null : due;
     if (assignee === entry.assignee && dueOn === entry.dueOn) return;
     void run(() => call('checklist.setDetails', { id: entry.id, assignee, dueOn }));
@@ -108,11 +108,22 @@ function CaseDetails({ entry, editable, busy, run, ctx }: { entry: ChecklistEntr
           <label htmlFor={`checklist-who-${entry.id}`} className="small">
             {CASE_WHO_LABEL}
           </label>
-          <PersonInput id={`checklist-who-${entry.id}`} aria-label={caseWhoField(entry.text)} value={who} maxLength={200} choices={people} onChange={setWho} onBlur={save} />
+          <PersonInput
+            id={`checklist-who-${entry.id}`}
+            aria-label={caseWhoField(entry.text)}
+            value={who}
+            maxLength={200}
+            choices={people}
+            onChange={(v) => {
+              // D-319 : une personne se choisit dans la liste (aucune frappe) : le choix s'enregistre aussitôt.
+              setWho(v);
+              save(v);
+            }}
+          />
           <label htmlFor={`checklist-due-${entry.id}`} className="small">
             {CASE_DUE_LABEL}
           </label>
-          <input id={`checklist-due-${entry.id}`} type="date" aria-label={caseDueField(entry.text)} value={due} onChange={(e) => setDue(e.target.value)} onBlur={save} />
+          <input id={`checklist-due-${entry.id}`} type="date" aria-label={caseDueField(entry.text)} value={due} onChange={(e) => setDue(e.target.value)} onBlur={() => save()} />
         </>
       ) : (
         <>

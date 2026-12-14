@@ -11,6 +11,7 @@ import { NOMS } from '../fixtures/bao12/methode';
 import { launch, sandbox, shot } from './app';
 import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
 import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
+import { pickPerson } from './helpers/personne';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -90,10 +91,10 @@ test('exemple recommandé depuis le Studio, puis registre et carte dans un proje
 
   // 3. Création : la personne d'abord, proposée par la liste des personnes ; son nom devient le titre proposé.
   await page.getByRole('button', { name: 'Nouvel élément : Partie prenante' }).click();
-  const proposes = await dialog.locator('datalist option').evaluateAll((os) => os.map((o) => (o as unknown as { value: string }).value));
+  const proposes = await dialog.locator('select[data-person-picker] option').evaluateAll((os) => os.map((o) => (o as unknown as { value: string }).value));
   expect(proposes).toContain(NOMS.claire); // venu de la liste des personnes
   expect(proposes).toContain('Léa Test'); // et du profil, comme tout champ « personne »
-  await dialog.getByLabel('Personne', { exact: true }).fill(NOMS.claire);
+  await pickPerson(dialog.getByLabel('Personne', { exact: true }), NOMS.claire);
   await expect(dialog.getByLabel('Personne ou groupe')).toHaveValue(NOMS.claire);
   await expect(dialog.locator('[data-stk="non-masque"]')).toHaveCount(0);
   await dialog.getByRole('button', { name: 'Continuer' }).click();

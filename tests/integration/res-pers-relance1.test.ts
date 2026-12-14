@@ -62,12 +62,13 @@ describe('B1 : export anonymisé', () => {
 });
 
 describe('B2 : renommer ne fusionne rien sans confirmation', () => {
-  it('renommer ne pose aucun alias : l’ancien nom redevient un nom libre', async () => {
+  it('D-319 : renommer garde l’ancien nom comme autre écriture de la fiche ; défaire la fusion le libère', async () => {
     const { a } = await world();
     const [jean] = (await a.call('people.add', { name: 'Jean Martin' })).people;
-    expect(names(await a.call('people.rename', { id: jean!.id, name: 'Jean Martin-Dupont' }))).toEqual([['Jean Martin-Dupont', []]]);
-    expect(rows(a).aliases).toEqual([]);
-    // L'ancien nom ne désigne plus personne : il peut être inscrit comme une autre personne.
+    expect(names(await a.call('people.rename', { id: jean!.id, name: 'Jean Martin-Dupont' }))).toEqual([['Jean Martin-Dupont', ['Jean Martin']]]);
+    expect(rows(a).aliases).toHaveLength(1);
+    // Libéré par « défaire la fusion », l'ancien nom peut être inscrit comme une autre personne.
+    await a.call('people.unmerge', { id: jean!.id, alias: 'Jean Martin' });
     expect(names(await a.call('people.add', { name: 'Jean Martin' }))).toEqual([['Jean Martin', []], ['Jean Martin-Dupont', []]]);
   });
 
@@ -76,7 +77,7 @@ describe('B2 : renommer ne fusionne rien sans confirmation', () => {
     const merged = await a.call('people.merge', { keep: 'Jean Martin', absorb: 'J. Martin', confirmed: true });
     a.requireSession().db.run("UPDATE people_aliases SET confirmed_at = '2020-01-02T03:04:05.000Z', confirmed_by = 'Autre Personne'");
     const swapped = await a.call('people.rename', { id: merged.people[0]!.id, name: 'J. Martin' });
-    expect(swapped.people).toEqual([{ id: merged.people[0]!.id, name: 'J. Martin', accountId: null, aliases: [{ name: 'Jean Martin', confirmedAt: '2020-01-02T03:04:05.000Z', confirmedBy: 'Autre Personne' }] }]);
+    expect(swapped.people).toEqual([{ id: merged.people[0]!.id, name: 'J. Martin', accountId: null, me: false, aliases: [{ name: 'Jean Martin', confirmedAt: '2020-01-02T03:04:05.000Z', confirmedBy: 'Autre Personne' }] }]);
   });
 });
 
@@ -113,6 +114,7 @@ describe('B3 : une fusion ne déplace que l’écriture confirmée', () => {
         id: expect.any(String),
         name: 'Jean Martin',
         accountId: null,
+        me: false,
         aliases: [
           { name: 'J. Martin', confirmedAt: '2020-01-02T03:04:05.000Z', confirmedBy: 'Autre Personne' },
           { name: 'Martin Jean', confirmedAt: expect.any(String), confirmedBy: 'Testeur' },

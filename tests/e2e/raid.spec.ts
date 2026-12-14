@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { launch, sandbox, shot } from './app';
 import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
 import { ongletProjet } from './helpers/onglets-projet';
+import { pickPerson } from './helpers/personne';
 
 test('RAID : bloc réglé dans le Studio, problème créé et vu dans l’onglet RAID', async () => {
   const s = sandbox();
@@ -56,7 +57,7 @@ test('RAID : bloc réglé dans le Studio, problème créé et vu dans l’onglet
   await expect(problems).toContainText('Aucun élément dans cette sélection.');
   await problems.getByRole('button', { name: 'Nouvel élément : Problème' }).click();
   await dialog.getByLabel('Titre').fill('Matériau non conforme');
-  await dialog.getByLabel('Personne en charge').fill('Carla');
+  await pickPerson(dialog.getByLabel('Personne en charge'), 'Carla');
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
   const row = problems.locator('tr[data-item-ref="PB-1"]');

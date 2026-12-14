@@ -17,6 +17,7 @@ import { periodBounds } from '../../src/core/timesheets';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { pickPerson } from './helpers/personne';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -78,7 +79,7 @@ test('relève de Paul par Marie Martin : révision dépassée, « Annuler », re
   await expect(candidate('A-3').getByRole('checkbox')).toBeChecked();
   await expect(dialog.getByRole('group', { name: '2 actions de Paul à réaffecter' })).toBeVisible();
   await expect(dialog.locator('[data-handover="non-proposees"]')).toHaveText('Non proposées : 1 action dans un projet clos, archivé ou une copie (Ancien site : A-9).');
-  await dialog.getByLabel('Reprise par').fill('Marie Martin');
+  await pickPerson(dialog.getByLabel('Reprise par'), 'Marie Martin');
   await expect(dialog.locator('[data-handover="hors-liste"]')).toHaveCount(0);
   await shot(page, 'mandat-l4-5-01-releve', { hideNotifications: true });
 
@@ -146,7 +147,7 @@ test('relève de Paul par Marie Martin : révision dépassée, « Annuler », re
   const j = await api<{ project: { rev: number } }>(page, 'projects.get', { id: jaures.id });
   const closed = await api<{ rev: number }>(page, 'projects.close', { id: jaures.id, rev: j.project.rev, kind: 'approved', comment: 'Terminé' });
   await api(page, 'projects.archive', { id: jaures.id, rev: closed.rev });
-  await back.getByLabel('Reprise par').fill('Paul');
+  await pickPerson(back.getByLabel('Reprise par'), 'Paul');
   await back.getByRole('button', { name: 'Réaffecter' }).click();
   await expect(back.locator('[data-handover="message"]')).toHaveText('Rien n’est écrit : ce projet n’est pas modifiable (clos, archivé, ou copie) (« École Jaurès »).');
   expect(await responsable(page, baies.id)).toBe('Marie Martin');

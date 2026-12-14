@@ -1,6 +1,6 @@
 /**
  * Personnes proposées dans les champs « personne » (tranche PIL-P) : le nom du profil, complété par la liste des personnes
- * (`withPeopleList`) ; une saisie libre reste permise. La V1 est individuelle (D-313) : aucun compte d'équipe. La valeur
+ * (`withPeopleList`) ; aucune saisie libre (D-319) : on choisit une personne ou on en ajoute une (`PersonInput`). La V1 est individuelle (D-313) : aucun compte d'équipe. La valeur
  * enregistrée reste le nom (champ `person` en texte, `core/contracts/method.ts`).
  *
  * Le contexte est posé par le cadre de l'espace (`WorkspaceLayout`) autour des écrans des projets, de « Mon travail » et des
@@ -105,6 +105,20 @@ export function usePeopleChanged(onChange: () => void): void {
       peopleListeners.delete(onChange);
     };
   }, [onChange]);
+}
+
+/* ------------------------------------------------------------------------------------- D-319 : inscription d'une nouvelle fiche */
+/**
+ * Inscripteur d'une nouvelle fiche, posé par le module d'interface des personnes à son chargement (`features/people/index.ts`) : ce fichier
+ * n'appelle aucune méthode lui-même. Sans inscripteur, le nom choisi est inscrit par le noyau à l'enregistrement du champ.
+ */
+let personAdder: ((name: string) => Promise<void>) | null = null;
+export function registerPersonAdder(adder: ((name: string) => Promise<void>) | null): void {
+  personAdder = adder;
+}
+/** Inscrit `name` comme nouvelle fiche (erreur lisible si la liste le refuse). */
+export async function addPerson(name: string): Promise<void> {
+  if (personAdder) await personAdder(name);
 }
 
 /* ------------------------------------------------------------------------------------------------ RES-PERS : propositions de fusion */

@@ -30,6 +30,7 @@ import { IPC_INVOKE_CHANNEL, type ProjectOsBridge } from '../../src/core/contrac
 import { p, writeDocx } from '../fixtures/documents/docx-builder';
 import { launch, sandbox } from './app';
 import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
+import { pickPerson } from './helpers/personne';
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -487,7 +488,7 @@ test.describe('Mandat D-288, s05 — un jalon budgétaire et une consultation aj
     const roles = page.locator('[data-phases="roles"]');
     for (const [role, personne] of [['Responsable du budget', 'Marie Martin'], ['Suppléant', 'Luc Petit']] as const) {
       const ligne = roles.locator('tr[data-role]', { hasText: role });
-      await ligne.getByLabel(`Personne du rôle « ${role} »`).fill(personne);
+      await pickPerson(ligne.getByLabel(`Personne du rôle « ${role} »`), personne);
       await ligne.getByRole('button', { name: 'Enregistrer' }).click();
       await expect(ligne.getByRole('button', { name: 'Enregistrer' })).toBeDisabled();
     }

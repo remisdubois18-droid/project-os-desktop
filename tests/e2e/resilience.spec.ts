@@ -9,6 +9,7 @@ import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { pickPerson } from './helpers/personne';
 
 /** Remplace les dialogues natifs du processus principal (enregistrement, ouverture de fichier ou dossier). */
 async function stubDialogs(app: ElectronApplication, paths: { save?: string; open?: string }): Promise<void> {
@@ -47,7 +48,7 @@ test('sauvegarde, restauration sur une nouvelle installation et journal filtré'
   await page.getByRole('button', { name: '+ Action' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Titre').fill('Recenser les besoins');
-  await dialog.getByLabel('Responsable', { exact: true }).fill('Alex');
+  await pickPerson(dialog.getByLabel('Responsable', { exact: true }), 'Alex');
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
   const row = page.locator('.view-list tr[data-item-ref="A-1"]');

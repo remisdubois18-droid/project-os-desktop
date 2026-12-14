@@ -11,6 +11,7 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { phasesMethod_1_0_0 as phasesMethod } from '../../src/core/methods/builtin';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { pickPerson } from './helpers/personne';
 
 function methode(version: string, avecSponsor: boolean): MethodDefinition {
   const d = structuredClone(phasesMethod);
@@ -58,15 +59,15 @@ test('rôles de projet : attribuer, retirer, relancer, rôle absent de la versio
 
   // Attribuer deux rôles.
   await expect(page.getByLabel('Personne du rôle « Sponsor »')).toHaveValue('');
-  await page.getByLabel('Personne du rôle « Sponsor »').fill('Dominique Durand');
+  await pickPerson(page.getByLabel('Personne du rôle « Sponsor »'), 'Dominique Durand');
   await ligne(page, 'sponsor').getByRole('button', { name: 'Enregistrer' }).click();
-  await page.getByLabel('Personne du rôle « Chef de projet »').fill('Alex Martin');
+  await pickPerson(page.getByLabel('Personne du rôle « Chef de projet »'), 'Alex Martin');
   await ligne(page, 'chef').getByRole('button', { name: 'Enregistrer' }).click();
   await expect(page.locator('[data-phases="roles-phase"]')).toContainText('Décideur attendu du jalon : Sponsor (Dominique Durand)');
   await expect(page.locator('[data-phases="roles-phase"]')).toContainText('Pilote : Chef de projet (Alex Martin)');
 
   // Retirer l'attribution du chef (champ vidé, enregistré) ; le sponsor reste.
-  await page.getByLabel('Personne du rôle « Chef de projet »').fill('');
+  await pickPerson(page.getByLabel('Personne du rôle « Chef de projet »'), '');
   await ligne(page, 'chef').getByRole('button', { name: 'Enregistrer' }).click();
   await expect(page.locator('[data-phases="roles-phase"]')).toContainText('Pilote : Chef de projet (non attribué)');
   await expect(page.locator('[data-phases="roles-phase"]')).toContainText('Décideur attendu du jalon : Sponsor (Dominique Durand)');
@@ -94,7 +95,7 @@ test('rôles de projet : attribuer, retirer, relancer, rôle absent de la versio
   await expect(ligne(page, 'sponsor')).toContainText('Dominique Durand');
   await expect(page.getByLabel('Personne du rôle « Sponsor »')).toHaveCount(0);
   await expect(ligne(page, 'chef')).not.toContainText('absent de la version');
-  await page.getByLabel('Personne du rôle « Chef de projet »').fill('Camille Roy');
+  await pickPerson(page.getByLabel('Personne du rôle « Chef de projet »'), 'Camille Roy');
   await ligne(page, 'chef').getByRole('button', { name: 'Enregistrer' }).click();
   await expect(page.locator('[data-phases="roles-phase"]')).toContainText('Pilote : Chef de projet (Camille Roy)');
   await roles(page).getByRole('button', { name: 'Retirer l’attribution du rôle « Sponsor »' }).click();

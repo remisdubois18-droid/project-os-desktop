@@ -74,7 +74,7 @@ test('situation 08 : 6 j pour 4 j, report (A) et renfort (B) comparés, A appliq
   await form.getByLabel('Scénario').selectOption('1');
   await form.getByLabel('Élément de Claire').selectOption(baies.id);
   await form.getByLabel('Changement').selectOption('reassign');
-  await form.getByLabel('À la personne').fill('Paul');
+  await form.getByLabel('À la personne').selectOption('Paul');
   await form.getByLabel('Part (%)').fill('50');
   await form.getByRole('button', { name: 'Ajouter au scénario' }).click();
   await expect(dialog.locator('[data-scenario-outcome="B"]')).toContainText('renfort de Paul pour 50 %');

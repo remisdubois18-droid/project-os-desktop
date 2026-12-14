@@ -6,11 +6,22 @@
  * (`MergeProposals`, `components/people-context.tsx`) que la charge du projet et la charge partagée posent au-dessus de leur tableau.
  */
 import type { FeatureModule } from '../types';
-import { registerMergeProposals } from '../../components/people-context';
+import { call, toApiError } from '../../api/client';
+import { notifyPeopleChanged, registerMergeProposals, registerPersonAdder } from '../../components/people-context';
 import { MergeProposalsBlock } from './merge';
 import './people.css';
 
 // Le bloc des propositions de fusion rejoint l'emplacement commun que la charge du projet et la charge partagée posent.
 registerMergeProposals(MergeProposalsBlock);
+
+// D-319 : « Ajouter une personne… » d'un champ « personne » inscrit la fiche, puis les champs et la charge relisent la liste.
+registerPersonAdder(async (name) => {
+  try {
+    await call('people.add', { name });
+  } catch (e) {
+    throw new Error(toApiError(e).message);
+  }
+  notifyPeopleChanged();
+});
 
 export const peopleFeature: FeatureModule = { id: 'people' };

@@ -109,7 +109,7 @@ interface Node {
 }
 
 /** Composantes fortement connexes (Tarjan, itératif) : les nœuds d'un cycle (taille > 1, ou boucle sur soi). */
-function cycleMembers(ids: readonly string[], succ: ReadonlyMap<string, readonly string[]>): Set<string> {
+export function cycleMembers(ids: readonly string[], succ: ReadonlyMap<string, readonly string[]>): Set<string> {
   const index = new Map<string, number>();
   const low = new Map<string, number>();
   const onStack = new Set<string>();
