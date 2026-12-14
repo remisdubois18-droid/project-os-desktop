@@ -51,9 +51,9 @@ async function opened(app: BackendApp, projectId: string, mode: 'named' | 'anony
 }
 
 describe('SONDAGES — module inscrit', () => {
-  it('migrations `surveys.0001_init` puis `surveys.0002_meeting` (SONDAGES-REUNIONS), quatre tables, tables de bulletins propres au poste', async () => {
+  it('migrations `surveys.0001_init`, `surveys.0002_meeting` (SONDAGES-REUNIONS) puis `surveys.0003_trash` (D-326), quatre tables, tables de bulletins propres au poste', async () => {
     const mod = BACKEND_MODULES.find((m) => m.id === 'surveys')!;
-    expect(mod.migrations!.map((m) => m.id)).toEqual(['surveys.0001_init', 'surveys.0002_meeting']);
+    expect(mod.migrations!.map((m) => m.id)).toEqual(['surveys.0001_init', 'surveys.0002_meeting', 'surveys.0003_trash']);
     expect(mod.replication).toMatchObject({
       replicatedTables: ['survey_defs', 'survey_responses'],
       stationTables: ['survey_ballot_answers', 'survey_ballot_counts'],
@@ -128,7 +128,8 @@ describe('SONDAGES — états', () => {
     expect(count(app, 'survey_defs')).toBe(0);
   });
 
-  it('retirer un sondage retire ses réponses et ses bulletins', async () => {
+  // D-326 (DATA-03) : retirer met le sondage en corbeille avec ses réponses et ses bulletins ; seule la suppression définitive les efface.
+  it('retirer un sondage le met en corbeille avec ses réponses et ses bulletins ; la suppression définitive les efface', async () => {
     const { app, project } = await setup();
     const named = await opened(app, project.id, 'named');
     await app.call('survey.answer', { surveyId: named.id, respondentName: 'Ana', answers: ANSWERS });
@@ -137,8 +138,12 @@ describe('SONDAGES — états', () => {
     expect([count(app, 'survey_responses'), count(app, 'survey_ballot_answers'), count(app, 'survey_ballot_counts')]).toEqual([1, 3, 1]);
     await app.call('survey.remove', { id: named.id, rev: named.rev });
     await app.call('survey.remove', { id: anonymous.id, rev: anonymous.rev });
-    expect([count(app, 'survey_defs'), count(app, 'survey_responses'), count(app, 'survey_ballot_answers'), count(app, 'survey_ballot_counts')]).toEqual([0, 0, 0, 0]);
+    expect([count(app, 'survey_defs'), count(app, 'survey_responses'), count(app, 'survey_ballot_answers'), count(app, 'survey_ballot_counts')]).toEqual([2, 1, 3, 1]);
     await rejected(app.call('survey.get', { id: named.id }), 'NOT_FOUND');
+    await rejected(app.call('survey.castBallot', { id: anonymous.id, answers: ANSWERS }), 'NOT_FOUND');
+    expect(await app.call('survey.list', { projectId: project.id })).toEqual([]);
+    await app.call('trash.empty', { projectId: project.id });
+    expect([count(app, 'survey_defs'), count(app, 'survey_responses'), count(app, 'survey_ballot_answers'), count(app, 'survey_ballot_counts')]).toEqual([0, 0, 0, 0]);
   });
 });
 

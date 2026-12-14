@@ -75,7 +75,7 @@ describe('CAL-i : fichiers selon leur genre', () => {
     expect(chez(kit.marie)).toHaveLength(2);
   });
 
-  it('la table de copie est la seule différence de tables reprises : 61 au lieu de 60, sur 64 au plus', async () => {
+  it('la table de copie est la seule différence de tables reprises : 62 au lieu de 61, sur 64 au plus', async () => {
     kit = await relayKit({ start: '2026-08-01T09:00:00.000Z' });
     await setDays();
     const lend = await call(kit.paul.app, 'projectfile.give', { projectId: P(), plain: true, to: 'Marie', until: '2026-11-20' });
@@ -85,8 +85,9 @@ describe('CAL-i : fichiers selon leur genre', () => {
     // + 1 : `mailsend_phrases` (BAO-9 R-2, la ligne du projet seulement).
     // + 2 : `doc_review_circuits` et `doc_review_reviewers` (BAO-21 étape 3 ; D-274, réponse 9 : les visas partent avec le fichier).
     // + 1 : `board_status_choice` (l3-6, D-293 Q28 : le choix « le statut suit la colonne » part avec le fichier ; passage de la coordination, CH-341).
-    expect(tables.map((t) => t.name)).toEqual(expect.arrayContaining(['survey_defs', 'survey_responses', 'progress_reports', 'analyses', 'mailsend_phrases', 'doc_review_circuits', 'doc_review_reviewers', 'board_status_choice']));
-    expect(tables).toHaveLength(61);
+    // + 1 : `trash_purges` (D-326 : trace minimale des suppressions définitives, citée par les événements effacés du journal).
+    expect(tables.map((t) => t.name)).toEqual(expect.arrayContaining(['survey_defs', 'survey_responses', 'progress_reports', 'analyses', 'mailsend_phrases', 'doc_review_circuits', 'doc_review_reviewers', 'board_status_choice', 'trash_purges']));
+    expect(tables).toHaveLength(62);
     expect(tables.length).toBeLessThanOrEqual(64);
   });
 });
