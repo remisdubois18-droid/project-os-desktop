@@ -26,6 +26,7 @@ import { Button, EmptyState, ErrorBanner, FormField, Modal, Spinner, formatDateT
 // Écran chargé à la demande (US-018, D-327) : déclaré à la place de son import, pour garder l'ordre des feuilles de style.
 const NewProjectWizard = lazyScreen(() => import('../../projects/NewProjectWizard'), 'NewProjectWizard');
 import { Rules, useOpenProject } from '../shared';
+import { sectionAnchorOf, useNavigation } from '../../../shell/navigation';
 import '../demand.css';
 import { lazyScreen } from '../../../components/lazy-screen';
 
@@ -52,7 +53,9 @@ export function RequestsPage() {
   const [status, setStatus] = useState<StatusFilter>('open');
   const [query, setQuery] = useState('');
   const [creating, setCreating] = useState(false);
-  const [openId, setOpenId] = useState<string | null>(null);
+  // D-332 : arrivée depuis le registre des décisions (suite donnée à une demande) → la fiche de la demande s'ouvre d'emblée.
+  const { route } = useNavigation();
+  const [openId, setOpenId] = useState<string | null>(() => sectionAnchorOf(route, 'requests'));
   const shown = useMemo(() => filterRequests(requests.data?.requests ?? [], status, query), [requests.data, status, query]);
   const opened = requests.data?.requests.find((r) => r.id === openId) ?? null;
 

@@ -210,6 +210,7 @@ const FIXED_WORDS: Record<string, string> = {
   parent: 'a des sous-éléments',
   locked: 'n’a pas de dates modifiables ici',
   out_of_range: 'sortirait de 2000 à 2999',
+  actual: 'suit ses dates réelles',
 };
 /** « R-14 est terminé, ses dépendances demandent 2 jours de travail plus tard : ses dates ne changent pas. » */
 export const rescheduleKept = (k: { ref: string; why: string | { text: string }; days: number }) =>
@@ -219,3 +220,54 @@ export const rescheduleKept = (k: { ref: string; why: string | { text: string };
 export const rescheduleIgnored = (n: number) =>
   n === 0 ? '' : `${n} ${n > 1 ? 'liens ignorés' : 'lien ignoré'} (autre projet, élément hors de cette vue ou sans dates).`;
 export const rescheduleDone = (n: number, finish: string) => `Planning recalculé : ${n} ${n > 1 ? 'tâches déplacées' : 'tâche déplacée'}. ${finish}`.trim();
+
+/* D-329 : marge dessinée, chemin critique seul, planning de référence. */
+export const floatTitle = (n: number): string => `Marge totale : ${days(n)}`;
+export const CRITICAL_ONLY = 'Chemin critique seulement';
+export const CRITICAL_ONLY_EMPTY = 'Aucun élément critique : le chemin critique est vide.';
+export const REF_LABEL = 'Comparer à la référence';
+export const REF_NONE = 'aucune';
+export const refOption = (number: number, label: string, at: string): string => `n° ${number} — ${label} (${formatDateFr(at.slice(0, 10))})`;
+export const REF_UNREAD = 'La référence choisie ne se lit pas : aucune barre de référence.';
+export const REF_LEGEND = 'Trait fin après une barre : marge totale. Barre grise sous la barre : dates de la référence.';
+export const REF_CAPTURE = 'Enregistrer une référence…';
+export const REF_CAPTURE_TITLE = 'Enregistrer le planning actuel comme référence';
+export const REF_CAPTURE_NAME = 'Nom de la référence';
+export const REF_CAPTURE_SUBMIT = 'Enregistrer';
+export const REF_CAPTURE_CLOSE = 'Fermer';
+export const REF_CAPTURE_HINT = 'La référence garde les dates de tous les éléments du projet ; elle ne sera jamais modifiée. Retrouvez-la aussi dans l’onglet « Références ».';
+export const refDefaultName = (today: string): string => `Planning du ${formatDateFr(today)}`;
+export const refCaptured = (number: number, label: string): string => `Référence n° ${number} « ${label} » enregistrée ; le Gantt la montre sous les barres.`;
+export const refCaptureFailed = (why: string): string => `La référence n’a pas été enregistrée : ${why}`;
+export const COL_REF_START = 'Début réf.';
+export const COL_REF_END = 'Fin réf.';
+export const COL_REF_GAP = 'Écart de fin';
+export const REF_ADDED = 'ajouté depuis';
+export const refGapText = (n: number | null): string => (n === null ? '—' : n === 0 ? 'à l’heure' : n > 0 ? `${days(n)} de retard` : `${days(-n)} d’avance`);
+export const planFinishText = (finish: string | null, critical: number): string =>
+  finish === null ? '' : `Fin du planning : ${formatDateFr(finish)} ; ${critical} élément${critical > 1 ? 's' : ''} critique${critical > 1 ? 's' : ''}.`;
+export const refFinishText = (number: number, finish: string | null, gap: number | null): string =>
+  finish === null ? `Référence n° ${number} : aucune date.` : `Référence n° ${number} : fin le ${formatDateFr(finish)}${gap === null ? '' : ` (${refGapText(gap)})`}.`;
+
+/* D-333 : avancement réel (pourcentage achevé, début réel, fin réelle), comme le suivi de Microsoft Project. */
+export const COL_PERCENT = '% achevé';
+export const COL_ACTUAL_START = 'Début réel';
+export const COL_ACTUAL_END = 'Fin réelle';
+export const percentText = (p: number | null): string => (p === null ? '—' : `${p} %`);
+export const PERCENT_COMPUTED = 'calculé';
+export const PROGRESS_EDIT = 'Avancement';
+export const progressEditLabel = (ref: string): string => `Saisir l’avancement réel de ${ref}`;
+export const progressTitle = (ref: string): string => `Avancement réel de ${ref}`;
+export const PROGRESS_PERCENT = '% achevé';
+export const PROGRESS_START = 'Début réel';
+export const PROGRESS_END = 'Fin réelle';
+export const PROGRESS_SUBMIT = 'Enregistrer';
+export const PROGRESS_CLOSE = 'Fermer';
+export const PROGRESS_HINT =
+  'Comme Microsoft Project : au-dessus de 0 %, le début réel est proposé au début prévu ; à 100 %, la fin réelle à la fin prévue (jamais après aujourd’hui). Dates au format AAAA-MM-JJ. « Recalculer le planning… » aligne ensuite les dates prévues sur le réel et repousse les successeurs.';
+export const PROGRESS_PARENT = 'Calculé depuis ses sous-éléments : saisissez l’avancement de chacun d’eux.';
+export const progressSaved = (ref: string, p: { percentComplete: number; actualStart: string | null; actualEnd: string | null }): string =>
+  `Avancement de ${ref} : ${p.percentComplete} %${p.actualStart ? `, commencé le ${formatDateFr(p.actualStart)}` : ''}${p.actualEnd ? `, fini le ${formatDateFr(p.actualEnd)}` : ''}.`;
+export const ACTUAL_MOVE = 'aligné sur le réel';
+export const REAL_GAP_NOTE = 'L’écart de fin compare la référence à la fin réelle quand elle est saisie, sinon à la fin prévue.';
+export const PROGRESS_LEGEND = 'Trait sombre dans une barre : part achevée.';

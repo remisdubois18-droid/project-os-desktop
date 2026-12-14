@@ -1,12 +1,11 @@
 /**
  * Charge partagée : charge par ressource et par période sur l'ensemble des projets (règle de l'onglet « Charge »
- * de chaque projet), détail par projet et par objet, capacité partagée saisie ici, surcharge signalée par un texte
+ * de chaque projet), détail par projet et par objet, capacité de chaque personne, surcharge signalée par un texte
  * et une marque (jamais la seule couleur), charge non planifiée visible.
- * Capacité appliquée (décision R-12, écart EC-36) : la capacité partagée ; l'écran le dit, et rappelle à titre
- * d'information la capacité de chaque projet pour la même ressource (celle de son onglet « Charge »), jamais appliquée ici.
- * Mandat D-288, tranche l4-1 (EXT-C-a, L4.9-e) : sous chaque personne, le disponible de la période du jour (capacité partagée moins charge
- * prévue) et, à part, le reste en retard « à replanifier » ; disponible par période dans les cellules ; enveloppe de chaque projet (sa capacité,
- * R-12 ; choix de la session, à confirmer) avec sa charge et son disponible de la période ; liste « En retard, à replanifier » séparée de la charge
+ * Capacité (D-328, audit US-012) : une seule par personne, celle de sa fiche, la même que dans l'onglet « Charge » de chaque projet ; la
+ * modifier ici la modifie partout (la capacité par projet et l'« enveloppe » de chaque projet sont retirées).
+ * Mandat D-288, tranche l4-1 (EXT-C-a, L4.9-e) : sous chaque personne, le disponible de la période du jour (capacité moins charge
+ * prévue) et, à part, le reste en retard « à replanifier » ; disponible par période dans les cellules ; liste « En retard, à replanifier » séparée de la charge
  * sans date, chaque ligne menant à l'onglet « Temps » du projet (section « À replanifier »). Aucun calcul à l'écran : les nombres viennent du serveur.
  * Mandat D-288, tranche l4-2 (L4.9-b, c, d, f, EXT-C-b) : « Simuler un arbitrage » sous chaque personne chargée ouvre la simulation (report,
  * réaffectation, reprise du retard) comparée à l'état actuel ; rien n'est écrit. À côté du reste en retard d'une personne, « Simuler la reprise cette
@@ -17,73 +16,21 @@
 import { useState, type FormEvent } from 'react';
 import type { WorkloadPeriodKind } from '../../../core/contracts/api/finance';
 import type { SharedContribution, SharedResource, SharedWorkload, SharedWorkloadGroup } from '../../../core/contracts/api/portfolio';
-import type { ChangeNotice } from '../../../core/contracts/entities';
 import { formatAmount } from '../../../core/finance/format';
 import { workloadCapacityLabel, workloadDaysLabel } from '../../../core/finance/workload';
 import { currentPeriodText, lateRemainingText } from '../../../core/portfolio/workload';
-import { call, toApiError, type ApiError } from '../../api/client';
-import { MergeProposals, usePeopleChanged } from '../../components/people-context';
+import { call } from '../../api/client';
+import { MergeProposals, usePeople, usePeopleChanged } from '../../components/people-context';
+import { PersonInput } from '../../components/PersonInput';
+import { useSavePersonCapacity } from '../../components/person-capacity';
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner, Spinner } from '../../components/ui';
-import { useToast } from '../../components/toast';
 import { NotApplicable, Rules, SourceLink } from './shared';
-import { permissionFor } from '../../components/permissions';
-import { NoRightNote } from '../../components/pilot-rights';
 import { WorkloadScenarioDialog } from './WorkloadScenarioDialog';
 import { HandoverDialog, type HandoverDone } from './HandoverDialog';
 import { takenOverLine } from '../../../core/resources/handover';
 
-function useSaveCapacity() {
-  const toast = useToast();
-  const [error, setError] = useState<ApiError | null>(null);
-  const [busy, setBusy] = useState(false);
-  const save = async (resource: string, unit: string, period: WorkloadPeriodKind, capacity: number | null): Promise<boolean> => {
-    setBusy(true);
-    setError(null);
-    try {
-      await call('portfolio.setCapacity', { resource, unit, period, capacity });
-      toast.success(capacity === null ? `Capacité partagée de ${resource.trim()} retirée` : `Capacité partagée de ${resource.trim()} enregistrée`);
-      return true;
-    } catch (e) {
-      setError(toApiError(e));
-      return false;
-    } finally {
-      setBusy(false);
-    }
-  };
-  return { save, error, busy };
-}
-
 const slug = (s: string) => s.replace(/\W+/g, '-');
-
-/**
- * Mandat D-288, tranche l4-1 (L4.9-e) : enveloppe de chaque projet pour la période du jour — sa capacité (onglet « Charge » du projet, R-12),
- * sa charge prévue et son disponible, tels que l'onglet « Charge » du projet les calcule ; seulement pour un projet de même unité et de même
- * période que le tableau. Information : la capacité appliquée ici reste la capacité partagée.
- */
-function EnvelopeLine({ r, unit, period, periods, capacities }: { r: SharedResource; unit: string; period: WorkloadPeriodKind; periods: SharedWorkloadGroup['periods']; capacities: ProjectCapacity[] }) {
-  if (!r.current) return null;
-  const current = r.current;
-  const same = capacities.filter((c) => c.period === period);
-  if (same.length === 0) return null;
-  // Période du jour dans le tableau (même libellé) ; absente : aucune charge prévue sur cette période, dans aucun projet.
-  const key = periods.find((p) => p.label === current.label)?.key;
-  return (
-    <span className="portfolio-project-capacity muted small" data-portfolio="enveloppes" style={{ display: 'block' }}>
-      Enveloppe de chaque projet, {current.label.charAt(0).toLowerCase() + current.label.slice(1)} (capacité du projet, non appliquée ici) :{' '}
-      {same
-        .map((c) => {
-          const cell = key === undefined ? undefined : c.cells.find((x) => x.period === key);
-          const envelope = `${formatAmount(cell?.capacity ?? c.capacity)} ${unit}`;
-          if (!cell || cell.load === 0) return `${c.projectName} : enveloppe ${envelope}, aucune charge prévue`;
-          const rest =
-            cell.available === undefined ? '' : cell.available >= 0 ? `, ${formatAmount(cell.available)} ${unit} disponible` : `, dépassement de ${formatAmount(-cell.available)} ${unit}`;
-          return `${c.projectName} : ${formatAmount(cell.load)} ${unit} prévus pour une enveloppe de ${envelope}${rest}`;
-        })
-        .join(' · ')}
-    </span>
-  );
-}
 
 /**
  * Mandat D-288, tranche l4-1 (EXT-C-a) : éléments dont le reste est en retard (fin passée) — chacun mène à l'onglet « Temps » de son projet, section
@@ -112,50 +59,6 @@ function LateList({ items, unit }: { items: SharedContribution[]; unit: string }
   );
 }
 
-/** Capacité appliquée dans un projet (onglet « Charge » du projet) pour une ressource. */
-interface ProjectCapacity {
-  resource: string;
-  projectId: string;
-  projectName: string;
-  capacity: number;
-  unit: string;
-  period: WorkloadPeriodKind | null;
-  /**
-   * Mandat D-288, tranche l4-1 (L4.9-e) : cellules de la ressource dans l'onglet « Charge » du projet (charge du projet, capacité de la période si
-   * réduite, disponible calculé par le serveur) — l'enveloppe du projet est sa capacité existante (R-12 ; choix de la session, à confirmer).
-   */
-  cells: { period: string; load: number; capacity?: number | undefined; available?: number | undefined }[];
-}
-
-/**
- * Capacités appliquées dans chaque projet retenu, lues par l'API du module Budget et charge (règle de l'onglet
- * « Charge », unité et période de la méthode du projet) ; information seulement. Un projet illisible est omis.
- */
-function useProjectCapacities(projects: SharedWorkload['projects'] | undefined): ProjectCapacity[] {
-  const configured = (projects ?? []).filter((p) => p.configured);
-  const q = useQuery<ProjectCapacity[]>(
-    async () => {
-      const out: ProjectCapacity[] = [];
-      for (const p of configured) {
-        try {
-          const wl = await call('finance.workload', { projectId: p.projectId });
-          if (!wl.configured) continue;
-          for (const r of wl.resources) {
-            if (r.resource === null || r.capacity === null) continue;
-            out.push({ resource: r.resource.trim(), projectId: p.projectId, projectName: p.projectName, capacity: r.capacity, unit: wl.unit, period: wl.period, cells: r.cells });
-          }
-        } catch {
-          // Information seulement : la charge partagée reste juste sans ce rappel.
-        }
-      }
-      return out;
-    },
-    [configured.map((p) => p.projectId).join('|')],
-    (n: ChangeNotice[]) => n.some((x) => x.entityKind === 'finance_capacity' || x.entityKind === 'project'),
-  );
-  return q.data ?? [];
-}
-
 /** Aide du bouton « Enregistrer » sur une valeur inchangée, en espace d'équipe (tranche T6, relecture du second tour). */
 
 /** Bouton « Enregistrer » d'une capacité : inactif tant que la valeur ne change pas. */
@@ -180,7 +83,7 @@ function CapacityInput({ r, unit, periodWord, disabled, onSave }: { r: SharedRes
   return (
     <form className="portfolio-capacity" onSubmit={submit}>
       <label htmlFor={id} className="sr-only">
-        Capacité partagée de {r.label} ({unit} par {periodWord})
+        Capacité de {r.label} ({unit} par {periodWord}, pour tous les projets)
       </label>
       <input id={id} type="number" min={0} step="0.5" value={value} onChange={(e) => setValue(e.target.value)} disabled={disabled} placeholder="—" />
       <SaveCapacityButton id={id} unchanged={value.trim() === initial} empty={initial === ''} disabled={disabled} />
@@ -192,8 +95,6 @@ function GroupTable({
   g,
   period,
   warned,
-  projectCapacities,
-  canEdit,
   onSimulate,
   onHandover,
   taken,
@@ -201,17 +102,14 @@ function GroupTable({
   g: SharedWorkloadGroup;
   period: WorkloadPeriodKind;
   warned: Set<string>;
-  projectCapacities: ProjectCapacity[];
-  canEdit: boolean;
   onSimulate: (resource: string, unit: string, catchUpLate?: boolean) => void;
   /** Mandat D-288, tranche l4-5 : relève de la personne de la ligne. */
   onHandover: (resource: string) => void;
   /** Dernière relève faite depuis cet écran (dite sur la ligne de la personne qui reprend), `null` sans relève ou après « Annuler ». */
   taken: HandoverDone | null;
 }) {
-  const { save, error, busy } = useSaveCapacity();
+  const { save, error, busy } = useSavePersonCapacity();
   const periodWord = period === 'week' ? 'semaine' : 'mois';
-  const perProject = (resource: string) => projectCapacities.filter((c) => c.unit === g.unit && c.resource === resource.trim());
   const label = (key: string) => g.periods.find((p) => p.key === key)?.label ?? key;
   return (
     <section className="portfolio-block" data-portfolio-unit={g.unit} aria-labelledby={`portfolio-wl-${slug(g.unit)}`}>
@@ -225,7 +123,7 @@ function GroupTable({
             <tr>
               <th scope="col">Ressource</th>
               <th scope="col">
-                Capacité partagée, appliquée ici ({g.unit} / {periodWord})
+                Capacité de la personne ({g.unit} / {periodWord})
               </th>
               {g.periods.map((p) => (
                 <th scope="col" key={p.key} className="portfolio-num">
@@ -304,23 +202,7 @@ function GroupTable({
                   {r.resource === null ? (
                     <span className="muted small">sans objet</span>
                   ) : (
-                    <>
-                      {canEdit ? (
-                        <CapacityInput key={`${r.label}:${r.capacity}`} r={r} unit={g.unit} periodWord={periodWord} disabled={busy} onSave={(v) => save(r.resource!, g.unit, period, v)} />
-                      ) : (
-                        // Sans le droit de saisir (PIL-B) : la valeur seule, sans champ ni bouton.
-                        <span data-portfolio="capacite-lecture">{r.capacity === null ? '—' : `${formatAmount(r.capacity)} ${g.unit}`}</span>
-                      )}
-                      {perProject(r.resource).length > 0 && (
-                        <span className="portfolio-project-capacity muted small" data-portfolio="capacites-projet">
-                          Dans les projets (non appliquées ici) :{' '}
-                          {perProject(r.resource)
-                            .map((c) => `${c.projectName} ${formatAmount(c.capacity)} ${c.unit}${c.period ? ` / ${c.period === 'week' ? 'semaine' : 'mois'}` : ''}`)
-                            .join(' · ')}
-                        </span>
-                      )}
-                      <EnvelopeLine r={r} unit={g.unit} period={period} periods={g.periods} capacities={perProject(r.resource)} />
-                    </>
+                    <CapacityInput key={`${r.label}:${r.capacity}`} r={r} unit={g.unit} periodWord={periodWord} disabled={busy} onSave={(v) => save({ name: r.resource! }, g.unit, period, v)} />
                   )}
                 </td>
                 {r.cells.map((c) => (
@@ -332,13 +214,13 @@ function GroupTable({
                   >
                     {c.load === 0 ? <span className="muted">—</span> : `${formatAmount(c.load)} ${g.unit}`}
                     {c.overload && <span className="portfolio-overload-mark"> ▲ surcharge</span>}
-                    {/* Mandat D-288, tranche l4-1 (L4.9-e) : disponible de la période (capacité partagée − charge), calculé par le serveur. */}
+                    {/* Mandat D-288, tranche l4-1 (L4.9-e) : disponible de la période (capacité − charge), calculé par le serveur. */}
                     {c.available !== undefined && !c.overload && (
                       <span className="muted small" data-portfolio="disponible-periode" style={{ display: 'block' }}>
                         disponible {formatAmount(c.available)} {g.unit}
                       </span>
                     )}
-                    {/* Capacité partagée de la période, dite seulement quand elle est réduite des jours non travaillés (CAL-g, Q6 (a)). */}
+                    {/* Capacité de la période, dite seulement quand elle est réduite des jours non travaillés (CAL-g, Q6 (a)). */}
                     {c.capacity !== undefined && (
                       <span className="portfolio-period-capacity muted small" data-portfolio="capacite-periode" style={{ display: 'block' }}>
                         {workloadCapacityLabel(c.capacity, g.unit)}
@@ -406,7 +288,7 @@ function GroupTable({
           </ul>
         </div>
       )}
-      {canEdit && <NewCapacity unit={g.unit} periodWord={periodWord} busy={busy} onSave={(name, v) => save(name, g.unit, period, v)} />}
+      <NewCapacity unit={g.unit} periodWord={periodWord} busy={busy} onSave={(name, v) => save({ name }, g.unit, period, v)} />
     </section>
   );
 }
@@ -424,15 +306,17 @@ function NewCapacity({ unit, periodWord, busy, onSave }: { unit: string; periodW
     }
   };
   const id = `portfolio-new-${slug(unit)}`;
+  // D-319 : la personne se choisit dans la liste (ou s'y ajoute) ; jamais un nom libre.
+  const people = usePeople();
   return (
     <form className="portfolio-new-capacity" onSubmit={submit}>
       <div>
-        <label htmlFor={`${id}-name`}>Ressource</label>
-        <input id={`${id}-name`} value={name} onChange={(e) => setName(e.target.value)} />
+        <label htmlFor={`${id}-name`}>Personne</label>
+        <PersonInput id={`${id}-name`} value={name} onChange={setName} choices={people} />
       </div>
       <div>
         <label htmlFor={`${id}-value`}>
-          Capacité partagée ({unit} par {periodWord})
+          Capacité ({unit} par {periodWord}, pour tous les projets)
         </label>
         <input id={`${id}-value`} type="number" min={0} step="0.5" value={value} onChange={(e) => setValue(e.target.value)} />
       </div>
@@ -454,23 +338,11 @@ export function WorkloadPanel({ includeClosed }: { includeClosed: boolean }) {
   const w = q.data;
   // RES-PERS : la charge partagée regroupe par personne ; elle se relit quand la liste des personnes change (fusion confirmée ou défaite).
   usePeopleChanged(q.reload);
-  const projectCapacities = useProjectCapacities(w?.projects);
-  // Capacité partagée (portée espace) : saisie seulement avec le droit sur l'espace entier ; un droit limité à un projet (`partial`)
-  // est refusé à l'appel (PIL-B, D-UC08-3). Aucune saisie tant que le droit n'est pas lu.
-  const rightQuery = useQuery(
-    () => permissionFor('portfolio.setCapacity'),
-    [],
-    (n) => n.some((x) => x.entityKind.startsWith('access_') || x.entityKind === 'workspace'),
-  );
-  const right = rightQuery.data;
-  // Lecture du droit en échec : refus non certain, saisie gardée (le noyau décide à l'appel).
-  const canEdit = right === 'yes' || (right === undefined && !!rightQuery.error);
   return (
     <div className="portfolio-panel" data-portfolio="charge">
       <p className="portfolio-applied" role="note" data-portfolio="capacite-appliquee">
-        <strong>Capacité appliquée ici : la capacité partagée</strong>, saisie dans cet écran par ressource, unité et période, pour la charge de tous
-        les projets retenus. Les surcharges de cet écran ne tiennent compte que d’elle. Chaque projet a aussi sa propre capacité (onglet « Charge »
-        du projet), appliquée seulement dans ce projet ; elle est rappelée sous la capacité partagée quand elle existe.
+        <strong>Capacité : celle de la personne</strong>, une seule par unité et par période, la même que dans l’onglet « Charge » de chaque
+        projet. La modifier ici la modifie partout. Les surcharges de cet écran lui comparent la charge de tous les projets retenus.
       </p>
       <div className="portfolio-toolbar">
         <label htmlFor="portfolio-period">Période</label>
@@ -511,9 +383,6 @@ export function WorkloadPanel({ includeClosed }: { includeClosed: boolean }) {
           )}
           {/* RES-PERS : écritures voisines parmi les ressources — fusion proposée, jamais faite sans confirmation. */}
           <MergeProposals names={[...new Set(w.groups.flatMap((g) => g.resources.flatMap((r) => (r.resource === null ? [] : [r.resource]))))]} />
-          {right !== undefined && !canEdit && w.groups.length > 0 && (
-            <NoRightNote>Vous pouvez consulter la charge partagée ; vous n’avez pas le droit de saisir les capacités partagées.</NoRightNote>
-          )}
           {w.groups.length === 0 ? (
             <p className="muted">Aucune charge renseignée dans les projets retenus.</p>
           ) : (
@@ -523,8 +392,6 @@ export function WorkloadPanel({ includeClosed }: { includeClosed: boolean }) {
                 g={g}
                 period={period}
                 warned={new Set(w.nameWarnings.filter((n) => n.unit === g.unit && n.kind === 'variants').flatMap((n) => n.names))}
-                projectCapacities={projectCapacities}
-                canEdit={canEdit}
                 onSimulate={(resource, unit, catchUpLate) => setSimulated({ resource, unit, catchUpLate: catchUpLate === true })}
                 onHandover={(person) => setHandover({ person })}
                 taken={taken}

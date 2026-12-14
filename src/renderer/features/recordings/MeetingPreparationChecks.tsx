@@ -18,7 +18,7 @@ import { useQuery } from '../../api/hooks';
 import { callIfAllowed } from '../../components/permissions';
 import { ReadyLine, ReadyList } from '../../components/ready-line';
 import type { MeetingPanelContext } from '../types';
-import { EngineStatusView } from './EngineStatus';
+import { EngineStatusView, useOnModelInstalled } from './EngineStatus';
 import { CaptureSourceChoice } from './MeetingRecordingPanel';
 import { MicrophoneTest } from './MicrophoneTest';
 import { meetingRecordingRead } from './reads';
@@ -78,6 +78,7 @@ export function MeetingPreparationChecks({ ctx }: { ctx: MeetingPanelContext }) 
   const recording = useQuery(() => meetingRecordingRead(ctx.meetingId, projectId), [ctx.meetingId], (n) => n.some((x) => x.entityKind.startsWith('recording')));
   const engine = useQuery(() => callIfAllowed('providers.localEngine', {}), [], (n) => n.some((x) => x.entityKind.startsWith('provider')));
   const rights = useQuery(() => transcriptionRights(projectId), [projectId]);
+  useOnModelInstalled(engine.reload);
   return (
     <MeetingPreparationChecksView
       ctx={ctx}

@@ -46,7 +46,6 @@ const PROBES: Record<string, Probe> = {
   'rule.create': (k) => call(k.paul.app, 'rule.create', { projectId: P(k), viewKey: 'kanban', spec: { when: { kind: 'done' }, only: [], then: [{ kind: 'archive' }] } }),
   'automation.saveButton': (k) => call(k.paul.app, 'automation.saveButton', { projectId: P(k), viewKey: 'kanban', scope: 'card', title: 'Sonde', spec: { target: { kind: 'card' }, steps: [{ kind: 'done', done: true }] } }),
   'communications.create': (k) => call(k.paul.app, 'communications.create', { projectId: P(k), title: 'Sonde', subject: 'Sonde', body: 'Sonde' }),
-  'finance.setCapacity': (k) => call(k.paul.app, 'finance.setCapacity', { projectId: P(k), resource: 'Claire', capacity: 3 }),
   'meetings.addAgendaPoint': (k) => call(k.paul.app, 'meetings.addAgendaPoint', { meetingId: k.seed.items.meeting, title: 'Sonde' }),
 };
 
@@ -105,11 +104,20 @@ BY_SERVICE.report = ['report.create', 'report.record', 'report.update', 'report.
 MODULE_DIR.analysis = 'src/backend/modules/analyses';
 BY_SERVICE.analysis = ['analysis.create', 'analysis.update', 'analysis.archive', 'analysis.restore'];
 
+// CORBEILLE-PURGE (D-326, ajout seul) : restauration et suppression définitive depuis la corbeille commune — `trash/purge.ts` passe par
+// `assertWritable` avant toute suppression définitive ; `trash.restore` délègue aux restaurations des modules (`restoreReport`,
+// `restoreSurvey`), qui passent par `assertWritable` (balayages de `reports` et `surveys` ci-dessus).
+MODULE_DIR.trash = 'src/backend/modules/trash';
+BY_SERVICE.trash = ['trash.restore', 'trash.purge', 'trash.empty'];
+
 // GANTT-LIENS (ajout seul) : `links.update` contrôle `assertWritable` dans le service (`core/links.ts`).
 BY_SERVICE.core!.push('links.update');
 
 // BAO-2 (ajout seul) : `items.setParent` passe par `assertWritable` dans le service (`ItemService.setParent`).
 BY_SERVICE.core!.push('items.setParent');
+
+// D-333 (ajout seul) : `items.setProgress` passe par `assertWritable` dans le service (`ItemService.setProgress`).
+BY_SERVICE.core!.push('items.setProgress');
 
 const LIBRARY = 'bibliothèque de méthodes du poste : aucun projet n’est écrit';
 const EXCEPTIONS: Record<string, string> = {
@@ -119,7 +127,7 @@ const EXCEPTIONS: Record<string, string> = {
   'packs.create': 'paquet de méthode : aucun projet n’est écrit',
   'packs.import': 'paquet de méthode : aucun projet n’est écrit',
   'packs.record': 'paquet de méthode : aucun projet n’est écrit',
-  'portfolio.setCapacity': 'capacité du portefeuille (ressource de l’espace), pas d’une ligne de projet',
+  'resources.setCapacity': 'capacité d’une personne (fiche de la liste, propre au poste), pas d’une ligne de projet',
   'workcal.setTeam': 'jours de travail de l’équipe (espace), pas d’une ligne de projet',
   'workcal.setPerson': 'jours de travail d’une personne (espace), pas d’une ligne de projet',
   // BAO-27 (D-259) : demandes d'absence, propres au poste.
@@ -165,6 +173,10 @@ BY_SERVICE.mailsend = ['mailsend.setProjectPhrase'];
 EXCEPTIONS['mailsend.setWorkspacePhrase'] = 'phrase d’envoi du compte rendu de l’espace (réglage de l’espace), pas une ligne de projet';
 // Lot atomique de l'écran (DATA-01, D-314) : ouvre, valide ou annule une transaction ; chaque appel du lot passe par son propre garde.
 for (const m of ['batch.begin', 'batch.commit', 'batch.abort']) EXCEPTIONS[m] = 'lot atomique de l’écran : aucune ligne écrite par lui-même, chaque appel du lot est gardé';
+// D-334 : modèle de transcription rangé dans le dossier des réglages du poste (jamais l'espace ni un projet) ; essais réels :
+// `tests/integration/d334-modele-poste.test.ts`.
+for (const m of ['providers.localModelDownload', 'providers.localModelImport', 'providers.localModelCancel'])
+  EXCEPTIONS[m] = 'modèle de transcription du poste (dossier des réglages du poste) : aucune ligne de l’espace ni de projet';
 
 // BAO-21 (ajout seul, étape 3, D-274) : circuit de visa d'un document — chaque écriture passe par `assertWritable` dans le service
 // (`docreviews/service.ts`, `writable`, balayage statique).

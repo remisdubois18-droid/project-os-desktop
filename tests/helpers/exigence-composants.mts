@@ -8,6 +8,9 @@
  *   « tests »), ou posé pour la seule seconde passe des parcours par `scripts/windows/parcours-libreoffice.mjs`.
  * - `PROJECT_OS_REQUIRE_ONE_WASM=1` : composant OneNote WebAssembly (build/one/win32-x64) vérifié par
  *   `scripts/windows/verifier-composant-one.mjs` (tâche « tests »).
+ * - `PROJECT_OS_REQUIRE_ONE=1` (US-025) : lecteur OneNote natif Linux x64 (build/one/linux-x64, sous Bubblewrap), à poser
+ *   par toute vérification qui l'a construit (`scripts/one/build.mjs`). Sans elle, un clone propre ignore ses essais avec
+ *   leur motif au lieu de les faire échouer.
  *
  * Variable absente ou vide : la présence est rendue telle quelle (l'essai s'ignore avec son motif, comme avant). Variable à
  * « 1 » et composant absent : erreur explicite, levée là où la garde est appelée (au chargement du fichier : le fichier
@@ -15,11 +18,14 @@
  * ne doit pas faire croire à une exigence). Aide sans dépendance (modules de Node seulement) : Vitest et Playwright la
  * chargent tels quels.
  */
+import { existsSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 
 export const EXIGER_LIBREOFFICE = 'PROJECT_OS_REQUIRE_LIBREOFFICE';
 export const EXIGER_ONE_WASM = 'PROJECT_OS_REQUIRE_ONE_WASM';
+export const EXIGER_ONE = 'PROJECT_OS_REQUIRE_ONE';
 
-type Variable = typeof EXIGER_LIBREOFFICE | typeof EXIGER_ONE_WASM;
+type Variable = typeof EXIGER_LIBREOFFICE | typeof EXIGER_ONE_WASM | typeof EXIGER_ONE;
 type Environnement = Readonly<Record<string, string | undefined>>;
 
 /** Vrai si la variable vaut « 1 », faux si elle est absente ou vide ; toute autre valeur est une erreur. */
@@ -43,4 +49,24 @@ export function exigerLibreOffice(present: boolean, detail: string, env: Environ
 /** Garde des essais du composant OneNote WebAssembly : même règle que `exigerLibreOffice`. */
 export function exigerComposantOne(present: boolean, detail: string, env: Environnement = process.env): boolean {
   return exiger(EXIGER_ONE_WASM, 'le composant OneNote WebAssembly (build/one/win32-x64)', present, detail, env);
+}
+
+/** Garde des essais du lecteur OneNote natif Linux x64 (build/one/linux-x64, Bubblewrap) : même règle que `exigerLibreOffice`. */
+export function exigerLecteurOne(present: boolean, detail: string, env: Environnement = process.env): boolean {
+  return exiger(EXIGER_ONE, 'le lecteur OneNote natif (build/one/linux-x64, Bubblewrap)', present, detail, env);
+}
+
+/** Motif commun des essais OneNote ignorés quand le lecteur n'est pas préparé. */
+export const MOTIF_LECTEUR_ONE = 'lecteur OneNote facultatif non préparé sur ce poste (Rust 1.90.0 et Bubblewrap : node scripts/one/build.mjs, voir docs/formats/COMPOSANTS_FACULTATIFS.md)';
+
+/**
+ * Lecteur OneNote natif préparé sur ce poste (Linux x64) : `manifest.json` et `project-os-one` là où le produit le cherche
+ * hors paquet (`PROJECT_OS_ONE_DIR`, sinon `build/one/linux-x64` du dossier courant, `src/backend/modules/documents/one.ts`).
+ * Préparé, ses essais tournent (et échouent s'il est inutilisable, par exemple sans Bubblewrap) ; non préparé, ils
+ * s'ignorent avec `MOTIF_LECTEUR_ONE`, sauf sous `PROJECT_OS_REQUIRE_ONE=1` (erreur).
+ */
+export function lecteurOnePret(env: Environnement = process.env): boolean {
+  const dossier = env.PROJECT_OS_ONE_DIR ? resolve(env.PROJECT_OS_ONE_DIR) : join(process.cwd(), 'build', 'one', 'linux-x64');
+  const present = existsSync(join(dossier, 'manifest.json')) && existsSync(join(dossier, 'project-os-one'));
+  return exigerLecteurOne(present, `manifest.json ou project-os-one absent de ${dossier}`, env);
 }

@@ -42,6 +42,8 @@ import { ExpectedMeetings } from './ExpectedMeetings';
 import { StateBadge } from './StateBadge';
 import { findWorkflow } from '../../../core/domain/method-model';
 import { decisionPlace, RESERVES_DECISION_LABEL } from '../../../core/quality/reserve-follow';
+import { milestoneDecisionAnchor } from '../../../core/decisions';
+import { useAnchorFocus } from '../../components/anchor-focus';
 import { useReserveFollow } from '../../components/reserve-follow';
 import { DECISION_WHY_TITLE, exitWhy, pointWhy } from './decision-why';
 
@@ -166,22 +168,27 @@ export function CheckList({ checks, ctx }: { checks: CheckResult[]; ctx: Project
 
 /**
  * Historique des décisions. `follow` (facultatif, mandat D-288, CH-RD) : sous une décision « Validé avec réserves », les réserves
- * suivies et « Suivre ces réserves… » (`useReserveFollow`).
+ * suivies et « Suivre ces réserves… » (`useReserveFollow`). `anchor` (D-332, facultatif) : paramètre d'ouverture de l'onglet qui
+ * porte le repère de la décision ouverte depuis le registre des décisions (`milestoneDecisionAnchor`), montrée à l'arrivée.
  */
 export function DecisionHistory({
   decisions,
   label,
   follow,
+  anchor,
 }: {
   decisions: MilestoneDecision[];
   label: (d: MilestoneDecision) => string;
   follow?: ((d: MilestoneDecision) => ReactNode) | undefined;
+  anchor?: { anchor?: string | undefined } | undefined;
 }) {
+  // Demande d'ouverture (paramètre de l'onglet) : montrée une fois, même si l'écran est remonté par une écriture.
+  useAnchorFocus(anchor?.anchor, decisions.length > 0, anchor);
   if (decisions.length === 0) return <p className="muted small">Aucune décision enregistrée.</p>;
   return (
     <ul className="decision-history">
       {decisions.map((d) => (
-        <li key={d.id}>
+        <li key={d.id} data-anchor={milestoneDecisionAnchor(d.id)}>
           <Badge tone={d.kind === 'rejected' ? 'warning' : d.kind === 'derogation' ? 'warning' : 'success'}>{DECISION_LABELS[d.kind]}</Badge> {label(d)} —{' '}
           {d.decidedBy}, {formatDateTime(d.decidedAt)}
           {d.comment && <div className="small">Motif / commentaire : « {d.comment} »</div>}
@@ -817,7 +824,7 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
       {(o.roles ?? []).length > 0 && <ProjectRoles ctx={ctx} roles={o.roles!} can={can} />}
       <section className="card">
         <h2>Décisions de jalon</h2>
-        <DecisionHistory decisions={o.decisions} label={(d) => decisionPlace(def, d)} follow={follow.summary} />
+        <DecisionHistory decisions={o.decisions} label={(d) => decisionPlace(def, d)} follow={follow.summary} anchor={ctx.opening} />
       </section>
       {decidingPoint && phaseDef && (
         <DecisionDialog

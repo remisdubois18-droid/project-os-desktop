@@ -3,12 +3,14 @@ import type { FieldValue, HistoryEvent, Item, LinkEnd, MethodVersionRecord } fro
 import type { ObjectTypeDef } from '../../../core/contracts/method';
 import { displayValue } from '../../../core/domain/fields';
 import { timingChangeText } from '../../../core/domain/link-timing';
+import { formatDateFr } from '../../../core/domain/dates';
 import { findState, findType, findWorkflow } from '../../../core/domain/method-model';
 import { REPLACEMENT_END_LABEL } from '../../../core/portfolio/dependencies';
 // BAO-8, relance 1 de 4a (D-271, CH-218) : données de l'outil d'une ligne budgétaire, nommées par leur libellé.
 import { budgetToolFieldDef, budgetToolFields } from '../../../core/finance/budget-outlook';
 import { ACTION_LABELS as JOURNAL_ACTION_LABELS, KIND_ACTION_LABELS, journalActionText } from './action-labels';
 import { parentChangeText, parentRefsOf } from './wbs/wbs-history';
+import { isPurgedEventData, PURGED_EVENT_LABEL } from '../../../core/trash';
 
 export const ACTION_LABELS: Record<string, string> = {
   created: 'création',
@@ -103,6 +105,8 @@ export function actionLabel(ev: HistoryEvent): string {
 
 /** Résumé en français fourni par un module dans `data.summary`, s'il existe. */
 export function moduleSummary(ev: HistoryEvent): string | null {
+  // Événement d'un objet supprimé définitivement (D-326) : sa ligne reste, son contenu est effacé.
+  if (isPurgedEventData(ev.data)) return PURGED_EVENT_LABEL;
   const summary = (ev.data as { summary?: unknown } | null)?.summary;
   if (!(typeof summary === 'string' && summary.trim())) return null;
   // T12 : la ligne de la règle (lue par qui lit le projet entier) dit « par la règle … » ; la ligne de la carte, « par une règle » (aucun nom : leçon 1).
@@ -168,6 +172,9 @@ export function linkEventDetail(
 /** Clé de l'outil du budget (`fields.outil_depassement_*`) : sa définition, même hors type budgétaire (CH-232). */
 const toolFieldOf = (field: string) => (field.startsWith('fields.') ? budgetToolFieldDef(field.slice('fields.'.length)) : undefined);
 
+/** Avancement réel d'un élément (D-333) : changements inscrits par `items.setProgress`. */
+const ACTUAL_LABELS: Record<string, string> = { percentComplete: '% achevé', actualStart: 'Début réel', actualEnd: 'Fin réelle' };
+
 /** Détail d'un événement de la fiche d'un objet (historique local ou réponse du point, copies comprises). */
 export function describeItemEvent(ev: HistoryEvent, type: ObjectTypeDef | undefined, method: MethodVersionRecord, typeKey: string): string {
   const summary = moduleSummary(ev);
@@ -176,9 +183,12 @@ export function describeItemEvent(ev: HistoryEvent, type: ObjectTypeDef | undefi
   const defs = [...(type?.fields ?? []), ...budgetToolFields(method.definition, typeKey)];
   // BAO-8, relance 2 de 4a (CH-232) : repli sur la liste unique des clés de l'outil (type qui n'est plus budgétaire).
   const fieldOf = (field: string) => defs.find((f) => `fields.${f.key}` === field) ?? toolFieldOf(field);
-  const label = (field: string) => (field === 'title' ? 'Titre' : fieldOf(field)?.label ?? field);
+  const label = (field: string) => (field === 'title' ? 'Titre' : ACTUAL_LABELS[field] ?? fieldOf(field)?.label ?? field);
   const value = (field: string, v: unknown) => {
-    if (v === null || v === undefined || v === '') return '(vide)';
+    if (v === null || v === undefined || v === '') return field === 'percentComplete' ? '0 %' : '(vide)';
+    // D-333 : avancement réel (`items.setProgress`), hors des champs de la méthode.
+    if (field === 'percentComplete') return `${String(v)} %`;
+    if (field === 'actualStart' || field === 'actualEnd') return formatDateFr(String(v)) || String(v);
     if (field === 'state') return findState(wf, String(v))?.label ?? String(v);
     const def = fieldOf(field);
     return displayValue(def, v as FieldValue) || String(v);

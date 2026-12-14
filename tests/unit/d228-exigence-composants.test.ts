@@ -4,11 +4,12 @@
  * explicite, jamais un essai ignoré ; toute autre valeur : erreur. Environnement passé en paramètre : aucune variable du
  * poste n'est lue ni changée.
  */
-import { readdirSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { fichiersLibreOffice, TEMOINS_VITEST } from '../../scripts/windows/parcours-libreoffice-plan.mjs';
-import { composantExige, EXIGER_LIBREOFFICE, EXIGER_ONE_WASM, exigerComposantOne, exigerLibreOffice } from '../helpers/exigence-composants.mjs';
+import { composantExige, EXIGER_LIBREOFFICE, EXIGER_ONE, EXIGER_ONE_WASM, exigerComposantOne, exigerLecteurOne, exigerLibreOffice, lecteurOnePret } from '../helpers/exigence-composants.mjs';
 
 describe('D-228 — composants exigés par la recette (LibreOffice, OneNote WebAssembly)', () => {
   it('noms des variables : ceux que le flux écrit dans GITHUB_ENV', () => {
@@ -40,6 +41,24 @@ describe('D-228 — composants exigés par la recette (LibreOffice, OneNote WebA
   it('chaque variable n’exige que son composant', () => {
     expect(exigerLibreOffice(false, 'x', { [EXIGER_ONE_WASM]: '1' })).toBe(false);
     expect(exigerComposantOne(false, 'x', { [EXIGER_LIBREOFFICE]: '1' })).toBe(false);
+  });
+
+  it('US-025 — lecteur OneNote natif (PROJECT_OS_REQUIRE_ONE) : ignoré sans la variable, erreur sous elle, prêt dès qu’il est construit', () => {
+    expect(EXIGER_ONE).toBe('PROJECT_OS_REQUIRE_ONE');
+    expect(exigerLecteurOne(false, 'binaire absent', {})).toBe(false);
+    expect(exigerLecteurOne(false, 'x', { [EXIGER_ONE_WASM]: '1', [EXIGER_LIBREOFFICE]: '1' })).toBe(false);
+    expect(() => exigerLecteurOne(false, 'binaire absent', { [EXIGER_ONE]: '1' }))
+      .toThrow(/^PROJECT_OS_REQUIRE_ONE=1 : le lecteur OneNote natif \(build\/one\/linux-x64, Bubblewrap\) exigé par la recette mais absent ou incomplet sur ce poste \(binaire absent\)/);
+    const dossier = mkdtempSync(join(tmpdir(), 'lecteur-one-'));
+    try {
+      expect(lecteurOnePret({ PROJECT_OS_ONE_DIR: dossier })).toBe(false);
+      expect(() => lecteurOnePret({ PROJECT_OS_ONE_DIR: dossier, [EXIGER_ONE]: '1' })).toThrow(/PROJECT_OS_REQUIRE_ONE=1/);
+      writeFileSync(join(dossier, 'manifest.json'), '{}');
+      expect(lecteurOnePret({ PROJECT_OS_ONE_DIR: dossier })).toBe(false);
+      writeFileSync(join(dossier, 'project-os-one'), '');
+      expect(lecteurOnePret({ PROJECT_OS_ONE_DIR: dossier })).toBe(true);
+      expect(lecteurOnePret({ PROJECT_OS_ONE_DIR: dossier, [EXIGER_ONE]: '1' })).toBe(true);
+    } finally { rmSync(dossier, { recursive: true, force: true }); }
   });
 
   it.each(['0', 'true', 'oui', '1 ', ' 1', '1\r', '2'])('valeur %j : refusée (une exigence mal écrite n’est jamais lue comme absente)', (valeur) => {

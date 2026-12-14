@@ -11,6 +11,8 @@ export const ACTION_LABELS: Record<string, string> = {
   reordered: 'Changement de place',
   deleted: 'Suppression',
   restored: 'Restauration',
+  // Corbeille commune (D-326) : suppression définitive depuis la corbeille (événement du projet).
+  purged: 'Suppression définitive',
   accepted: 'Proposition acceptée',
   policy_applied: 'Proposition appliquée par une politique',
   rejected: 'Proposition rejetée',
@@ -106,11 +108,6 @@ export const ACTION_LABELS: Record<string, string> = {
   // Disque monté sans lettre autorisé ou retiré sur ce poste (D233-DISQUE-SANS-LETTRE) : propre au poste (`workspace.`, jamais dans la concordance).
   'workspace.mount_allowed': 'Disque monté sans lettre autorisé sur ce poste',
   'workspace.mount_forgotten': 'Autorisation d’un disque monté sans lettre retirée sur ce poste',
-  // Coffre des secrets du poste (CH-87, SEC-01, décision propriétaire) : acceptation tracée du risque
-  // « sans coffre chiffré », son retrait, et le repli en clair qu'il autorise sur les sauvegardes automatiques.
-  'security.vault.risk_accepted': 'Risque « sans coffre chiffré » accepté',
-  'security.vault.risk_revoked': 'Risque « sans coffre » retiré',
-  'security.vault.cleartext_backup': 'Sauvegarde automatique en clair (poste sans coffre)',
   // Durcissement NTFS des espaces sous Windows (CH-102, SEC-D-5) : droits posés, repli hors NTFS, échec.
   'security.acl.hardened': 'Droits NTFS durcis',
   'security.acl.unsupported': 'Droits NTFS non appliqués (volume sans ACL)',

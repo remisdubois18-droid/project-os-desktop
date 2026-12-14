@@ -413,6 +413,14 @@ export interface Item {
    * (élément créé avant `core.0019`, ou sans parent). Cycle et profondeur (`WBS_MAX_DEPTH`) : `src/core/domain/wbs-tree.ts`.
    */
   parentId?: Id;
+  /**
+   * Avancement réel de l'élément (D-333, comme Microsoft Project) : pourcentage achevé (entier de 0 à 100), début réel et fin réelle (AAAA-MM-JJ).
+   * Absents : rien de saisi (0 %, ni commencé ni fini au réel). Règles (`src/core/domain/actual-progress.ts`) : une fin réelle exige un début réel
+   * et vaut 100 % ; un pourcentage au-dessus de 0 exige un début réel. Écrits par `items.setProgress` seulement.
+   */
+  percentComplete?: number;
+  actualStart?: string;
+  actualEnd?: string;
   /** Rendu d'une copie partielle (voir `Project.copy`) — jamais une ligne réelle. */
   copy?: true;
 }

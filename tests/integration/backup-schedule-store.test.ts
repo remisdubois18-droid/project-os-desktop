@@ -171,15 +171,11 @@ describe('fichier illisible, version plus récente, erreur de lecture', () => {
 });
 
 describe('état du coffre vu par la programmation (SAV-2)', () => {
-  it('aucun, risque accepté, coffre applicatif déverrouillé puis verrouillé, trousseau', async () => {
+  it('aucun, coffre applicatif déverrouillé puis verrouillé, trousseau', async () => {
     env = testEnv();
     const settingsDir = join(env.root, 'reglages-coffre');
     const app = env.makeApp({ settingsDir, vault: new VaultManager({ settingsDir, osStore: new MemorySecretStore(false) }) });
     const read = () => scheduleVaultState((m) => app.call(m), true, () => true);
-    expect(await read()).toBe('none');
-    await app.call('vault.acceptRisk');
-    expect(await read()).toBe('risk-accepted');
-    await app.call('vault.revokeRisk', { plaintext: 'delete' });
     expect(await read()).toBe('none');
     await app.call('vault.create', { path: join(env.root, 'coffre.posvault'), password: 'mot-de-passe-coffre' });
     expect(await read()).toBe('usable');

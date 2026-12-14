@@ -52,6 +52,8 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'connectors.syncs',
   // Registre unique des décisions (D-317) : lecture seule.
   'decisions.register',
+  // Corbeille commune (D-326) : lecture seule.
+  'trash.list',
   'docReview.list',
   'documents.checkFolder',
   'documents.checkMethodVersion',
@@ -103,7 +105,6 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'extensions.panels',
   'extensions.policy',
   'finance.budget',
-  'finance.capacities',
   'finance.config',
   'finance.earnedValue',
   'finance.exportBudget',
@@ -151,7 +152,6 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'planning.workdays',
   // Audit du 2026-12-11 (FUN-02, FUN-03, FUN-08) : lectures des demandes, programmes et arbitrages.
   'portfolio.arbitrations',
-  'portfolio.capacities',
   'portfolio.dependencies',
   'portfolio.exportDependenciesVsdx',
   'portfolio.overview',
@@ -181,6 +181,7 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'providers.get',
   'providers.list',
   'providers.localEngine',
+  'providers.localModelProgress',
   'providers.preview',
   'providers.runs',
   'recordings.audioData',
@@ -203,6 +204,7 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'report.latestByProject',
   'report.list',
   'resources.person',
+  'resources.capacities',
   'resources.project',
   'risks.config',
   'risks.register',

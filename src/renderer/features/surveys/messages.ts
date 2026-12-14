@@ -119,4 +119,5 @@ export const TEAM_REFUSED_ANSWER_NOTE =
 /** Sondage anonyme ouvert, sur le poste de l'urne (réponse du propriétaire du 2026-11-19, D-260 : « Garder et prévenir »). */
 export const BACKUP_OPEN_NOTE =
   'Tant que ce sondage est ouvert, une sauvegarde complète de l’espace faite sur ce poste contient ses bulletins, sans nom ni date ; elle les garde même après la clôture. L’export des données de l’espace ne les contient pas.';
-export const REMOVE_OPEN_ANONYMOUS = 'Les bulletins déjà déposés, sur ce poste ou sur le poste de l’urne, seront supprimés sans être comptés.';
+/** Retrait d'un sondage anonyme ouvert (D-326) : ses bulletins le suivent en corbeille, effacés seulement par la suppression définitive. */
+export const REMOVE_OPEN_ANONYMOUS = 'Les bulletins déjà déposés le suivent dans la corbeille ; ils ne sont effacés qu’à sa suppression définitive.';

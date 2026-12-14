@@ -465,7 +465,7 @@ export function Comparison({ result, columns, period }: { result: WorkloadScenar
           <div className="table-wrap">
             <table className="table portfolio-workload">
               <caption>
-                {person.resource} — capacité partagée {person.figures[0]!.capacity === null ? 'non saisie' : `${formatAmount(person.figures[0]!.capacity)} ${unit} par ${period === 'week' ? 'semaine' : 'mois'}`}
+                {person.resource} — capacité {person.figures[0]!.capacity === null ? 'non saisie' : `${formatAmount(person.figures[0]!.capacity)} ${unit} par ${period === 'week' ? 'semaine' : 'mois'}`}
               </caption>
               <thead>
                 <tr>

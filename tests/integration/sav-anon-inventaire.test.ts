@@ -52,11 +52,11 @@ const TABLES_FIGEES = [
   'connector_m365_accounts', 'connector_m365_sends', 'connector_mail_accounts', 'connector_mail_proposals', 'connector_mail_sends', 'connector_syncs',
   'doc_review_circuits', 'doc_review_reviewers', 'document_details', 'document_template_links', 'document_template_versions', 'document_templates', 'document_versions', 'document_working_copies',
   'events', 'extension_calls', 'extension_contributions', 'extension_grants', 'extension_policy', 'extension_runs', 'extension_schedule_state',
-  'extension_versions', 'extensions', 'finance_capacities', 'import_batches', 'import_mappings', 'import_rows', 'items',
+  'extension_versions', 'extensions', 'import_batches', 'import_mappings', 'import_rows', 'items',
   'label_assignments', 'labels', 'link_ends', 'links', 'meeting_agenda', 'meeting_attachments', 'meeting_details', 'meeting_minutes',
   'meeting_minutes_choice', 'meeting_minutes_drafts', 'meeting_participants', 'meeting_proposals', 'meeting_private_notes', 'meeting_session_log', 'meeting_session_mark_refusals', 'meeting_spoken_marks', 'method_draft_archive',
   'method_versions', 'migration_resolutions', 'milestone_decisions', 'packs_versions', 'people', 'people_aliases', 'people_distinct',
-  'portfolio_capacities', 'project_baselines', 'project_migrations', 'project_phases', 'project_relays', 'project_signers', 'projects', 'proposals',
+  'project_baselines', 'project_migrations', 'project_phases', 'project_relays', 'project_signers', 'projects', 'proposals',
   'provider_answers', 'provider_configs', 'provider_data_consents', 'provider_data_settings', 'provider_fills', 'provider_formula_runs',
   'provider_runs', 'provider_tests', 'recording_audio_purges', 'recording_captures', 'recording_consents', 'recording_excerpts',
   'recording_extractions', 'recording_retention_runs', 'recording_settings',   'recording_transcripts', 'recordings',
@@ -65,9 +65,11 @@ const TABLES_FIGEES = [
   'workcal_team_rhythms', 'workspace_meta',
   // Vagues D-258 et D-259 (intégration D-260).
   'activity_seen', 'analyses', 'portfolio_criteria', 'portfolio_scores', 'progress_reports', 'resources_assignments', 'resources_known_people',
-  'resources_rates', 'survey_ballot_answers', 'survey_ballot_counts', 'survey_defs', 'survey_responses', 'timesheets_entries', 'timesheets_remaining',
+  'resources_rates', 'resources_capacities', 'survey_ballot_answers', 'survey_ballot_counts', 'survey_defs', 'survey_responses', 'timesheets_entries', 'timesheets_remaining',
   // BAO-9 (relance D-264/D-265, R-2) : phrase d'envoi du compte rendu.
   'mailsend_phrases',
+  // Corbeille commune (D-326) : trace minimale des suppressions définitives.
+  'trash_purges',
   // Audit du 2026-12-11 (FUN-02, FUN-03, FUN-08) : demandes, programmes, classement des projets, arbitrages.
   'portfolio_arbitration_projects', 'portfolio_arbitrations', 'portfolio_programs', 'portfolio_project_class', 'portfolio_request_decisions',
   'portfolio_request_scores', 'portfolio_requests',
@@ -341,6 +343,13 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     updated_at: DATE,
     rev: REV,
   },
+  trash_purges: {
+    id: ID,
+    project_id: ID,
+    at: DATE,
+    counts: technique('JSON des genres et nombres d’objets effacés (D-326) : aucun titre, aucune référence'),
+    events: NOMBRE,
+  },
   progress_reports: {
     id: ID,
     project_id: ID,
@@ -352,6 +361,7 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     budget: libre('JSON des totaux du budget au jour du point (devise, montants) : contenu du projet, gardé comme les montants des éléments'),
     deck: limite('JSON des choix du diaporama du point (MANDAT-AUTONOMIE b3-editeur, CH-387) : notes de l’orateur, textes de remplacement et légendes saisis (noms connus et adresses remplacés par le passage général) ; photo ou schéma choisis gardés tels quels : une personne visible sur une photo reste (écrit au guide 02)'),
     annex: libre('JSON de l’annexe du point (MANDAT-AUTONOMIE l3-4b) : éditions diffusées (document, version, nom de fichier, empreinte, taille, date) et pièces ajoutées (références, titres et versions de documents) — titres traités comme ceux des éléments ; aucun nom de personne'),
+    deleted_at: DATE,
     created_at: DATE,
     updated_at: DATE,
     rev: REV,
@@ -365,6 +375,14 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
   },
   resources_known_people: {
     person_id: PERSONNE,
+  },
+  // D-328 (audit US-012) : capacité unique d'une personne, par unité et par période.
+  resources_capacities: {
+    person_id: PERSONNE,
+    unit: technique('unité de charge de la capacité'),
+    period: ETAT,
+    capacity: NOMBRE,
+    updated_at: DATE,
   },
   // Mandat D-288, suites-cr (D-310 Q6) : table entrée à l'inventaire avec l'adresse facultative d'un participant, retirée de
   // l'export anonymisé (`WITHHELD_COLUMNS`) ; le nom est traité par `PERSON_NAME_TABLE_COLUMNS`.
@@ -394,6 +412,7 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     updated_at: DATE,
   },
   survey_defs: {
+    deleted_at: DATE,
     id: ID,
     project_id: ID,
     meeting_id: ID,

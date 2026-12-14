@@ -56,6 +56,7 @@ import { ADDED_PIECES_TITLE, HISTORY_INCOMPLETE, photographTitle, pieceLines, re
 import { call, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { callIfAllowed } from '../../components/permissions';
+import { askConfirm } from '../../components/confirm-dialog';
 import { useToast } from '../../components/toast';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Spinner } from '../../components/ui';
 import { ViewerContentView, ViewerFrame } from '../../components/viewer/DocumentViewer';
@@ -900,6 +901,24 @@ export function ReportsTab({ ctx }: { ctx: ProjectContext }) {
     setEditing(null);
     toast.success('Météo modifiée');
   };
+  /** DATA-03 (D-326) : le point passe à la corbeille, restaurable depuis l'onglet « Éléments supprimés ». */
+  const remove = async (r: ProgressReportSummary) => {
+    const day = formatDateFr(r.reportDate);
+    const ok = await askConfirm({
+      title: 'Mettre ce point à la corbeille ?',
+      message: `Le point d’avancement du ${day} passe à la corbeille avec son contenu : vous pourrez le restaurer depuis l’onglet « Éléments supprimés ».`,
+      confirmLabel: 'Mettre à la corbeille',
+      cancelLabel: 'Garder le point',
+      danger: false,
+    });
+    if (!ok) return;
+    try {
+      await call('report.remove', { id: r.id });
+      toast.success(`Point d’avancement du ${day} mis à la corbeille`);
+    } catch (e) {
+      setExportError(e as ApiError);
+    }
+  };
 
   const [exportError, setExportError] = useState<ApiError | null>(null);
   /** Fichier du rapport d'un point (Word, PDF ou diaporama), au chemin choisi dans la fenêtre du système. */
@@ -1043,6 +1062,11 @@ export function ReportsTab({ ctx }: { ctx: ProjectContext }) {
                     >
                       {shown === r.id ? 'Masquer la photographie' : 'Voir la photographie'}
                     </Button>
+                    {rights?.remove && (
+                      <Button size="sm" variant="ghost" onClick={() => void remove(r)} aria-label={`Mettre à la corbeille le point du ${formatDateFr(r.reportDate)}`}>
+                        Mettre à la corbeille
+                      </Button>
+                    )}
                   </div>
                   {deckOpen === r.id &&
                     (frozenDecks[r.id] ? (

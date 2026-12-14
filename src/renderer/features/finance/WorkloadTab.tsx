@@ -1,47 +1,22 @@
 /**
  * Onglet « Charge » d'un projet (UC-18) : charge par ressource et par période calculée à partir des objets,
- * capacité saisie par ressource, surcharges signalées (texte et marque, jamais la seule couleur).
- * Hypothèse réversible : une ressource est la valeur d'un champ personne (pas de comptes, UC-36 / A5).
- * Capacité appliquée (décision R-12, écart EC-36) : la capacité du projet ; l'écran le dit, et montre à titre
- * d'information la capacité partagée du portefeuille de la même ressource (même unité et période), jamais appliquée ici.
+ * capacité de chaque personne, surcharges signalées (texte et marque, jamais la seule couleur).
+ * Une ressource est la fiche d'une personne (D-319). Capacité (D-328, audit US-012) : une seule par personne, celle de sa fiche, commune à
+ * tous les projets et au portefeuille ; la modifier ici la modifie partout, l'écran le dit.
  */
 import { useId, useState, type FormEvent } from 'react';
 import type { WorkloadContribution, WorkloadResource, WorkloadSummary } from '../../../core/contracts/api/finance';
-import type { SharedCapacity } from '../../../core/contracts/api/portfolio';
 import type { ChangeNotice } from '../../../core/contracts/entities';
 import { formatAmount, roundAmount } from '../../../core/finance/format';
 import { workloadCapacityLabel, workloadDaysLabel } from '../../../core/finance/workload';
-import { call, toApiError, type ApiError } from '../../api/client';
+import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner, Spinner } from '../../components/ui';
-import { useToast } from '../../components/toast';
 import type { ProjectContext } from '../types';
 import { NotConfigured } from './BudgetTab';
-import { NoRightNote, usePilotRights } from '../../components/pilot-rights';
 import { projectWritable } from '../../../core/domain/project-writable';
 import { MergeProposals, usePeopleChanged } from '../../components/people-context';
-import { callIfAllowed } from '../../components/permissions';
-
-function useSaveCapacity(projectId: string) {
-  const toast = useToast();
-  const [error, setError] = useState<ApiError | null>(null);
-  const [busy, setBusy] = useState(false);
-  const save = async (resource: string, capacity: number | null): Promise<boolean> => {
-    setBusy(true);
-    setError(null);
-    try {
-      await call('finance.setCapacity', { projectId, resource, capacity });
-      toast.success(capacity === null ? `Capacité de ${resource.trim()} retirée` : `Capacité de ${resource.trim()} enregistrée`);
-      return true;
-    } catch (e) {
-      setError(toApiError(e));
-      return false;
-    } finally {
-      setBusy(false);
-    }
-  };
-  return { save, error, busy };
-}
+import { capacityChanged, useSavePersonCapacity } from '../../components/person-capacity';
 
 /** Aide du bouton « Enregistrer » sur une valeur inchangée, en espace d'équipe (tranche T6, relecture du second tour). */
 
@@ -74,7 +49,7 @@ function CapacityInput({ r, unit, period, disabled, onSave }: { r: WorkloadResou
   return (
     <form className="finance-capacity" onSubmit={submit}>
       <label htmlFor={id} className="sr-only">
-        Capacité de {r.label} ({unit} par {period})
+        Capacité de {r.label} ({unit} par {period}, pour tous les projets)
       </label>
       <input
         id={id}
@@ -98,33 +73,17 @@ function CapacityInput({ r, unit, period, disabled, onSave }: { r: WorkloadResou
   );
 }
 
-/**
- * Capacité partagée (portefeuille) de chaque ressource, dans l'unité et la période de la méthode du projet ; lue à
- * titre d'information seulement. Illisible (module absent, erreur, droit non acquis) : rien n'est affiché, la charge reste juste.
- */
-function useSharedCapacities(w: WorkloadSummary): Map<string, number> {
-  // Mandat D-288, tranche l4-1b : lue seulement si le droit est acquis (`callIfAllowed`) — un compte qui ne lit que ce projet n'inscrit plus de refus.
-  const q = useQuery<SharedCapacity[] | null>(
-    () => callIfAllowed('portfolio.capacities', undefined),
-    [],
-    (n) => n.some((x) => x.entityKind === 'portfolio_capacity'),
-  );
-  const out = new Map<string, number>();
-  for (const c of q.data ?? []) if (c.unit === w.unit && c.period === w.period) out.set(c.resource.trim(), c.capacity);
-  return out;
-}
-
-function Grid({ w, ctx, writable, canEdit }: { w: WorkloadSummary; ctx: ProjectContext; writable: boolean; canEdit: boolean }) {
-  const { save, error, busy } = useSaveCapacity(ctx.project.id);
-  const shared = useSharedCapacities(w);
+function Grid({ w, writable }: { w: WorkloadSummary; writable: boolean }) {
+  const { save, error, busy } = useSavePersonCapacity();
   const periodWord = w.period === 'week' ? 'semaine' : 'mois';
+  const saveFor = (name: string, v: number | null) => (w.period === null ? Promise.resolve(false) : save({ name }, w.unit, w.period, v));
   return (
     <section className="finance-block" aria-labelledby="finance-workload-title" data-finance="charge">
       <h2 id="finance-workload-title">Charge par ressource et par {periodWord}</h2>
       <p className="finance-applied" role="note" data-finance="capacite-appliquee">
-        <strong>Capacité appliquée ici : la capacité du projet</strong>, saisie dans cet onglet pour chaque ressource. Les surcharges de cet onglet ne
-        tiennent compte que d’elle. La capacité partagée, saisie dans le portefeuille (onglet « Charge partagée ») pour la charge de tous les projets,
-        n’est pas appliquée ici ; elle est rappelée sous la capacité du projet quand elle existe.
+        <strong>Capacité : celle de la personne</strong>, une seule pour tous les projets et pour la charge partagée du portefeuille. La modifier
+        ici la modifie partout. Les surcharges de cet onglet comparent à elle la charge de ce projet seul ; la charge partagée du portefeuille
+        additionne celle de tous les projets.
       </p>
       <ErrorBanner error={error} title="Capacité non enregistrée." />
       {w.resources.length === 0 ? (
@@ -136,7 +95,7 @@ function Grid({ w, ctx, writable, canEdit }: { w: WorkloadSummary; ctx: ProjectC
               <tr>
                 <th scope="col">Ressource</th>
                 <th scope="col">
-                  Capacité du projet, appliquée ici ({w.unit} / {periodWord})
+                  Capacité de la personne ({w.unit} / {periodWord})
                 </th>
                 {w.periods.map((p) => (
                   <th scope="col" key={p.key} className="finance-num">
@@ -169,23 +128,11 @@ function Grid({ w, ctx, writable, canEdit }: { w: WorkloadSummary; ctx: ProjectC
                       <span className="muted small">sans objet</span>
                     ) : (
                       <>
-                        {canEdit ? (
-                          <CapacityInput
-                            key={`${r.label}:${r.capacity}`}
-                            r={r}
-                            unit={w.unit}
-                            period={periodWord}
-                            disabled={!writable || busy}
-                            onSave={(v) => save(r.resource!, v)}
-                          />
+                        {writable ? (
+                          <CapacityInput key={`${r.label}:${r.capacity}`} r={r} unit={w.unit} period={periodWord} disabled={busy} onSave={(v) => saveFor(r.resource!, v)} />
                         ) : (
-                          // Sans le droit de saisir (PIL-B) : la valeur seule, sans champ ni bouton.
+                          // Projet clos, archivé ou emprunté : la valeur seule, sans champ ni bouton.
                           <span data-finance="capacite-lecture">{r.capacity === null ? '—' : `${formatAmount(r.capacity)} ${w.unit}`}</span>
-                        )}
-                        {shared.has(r.resource.trim()) && (
-                          <span className="finance-shared-capacity muted small" data-finance="capacite-partagee">
-                            Capacité partagée (portefeuille) : {formatAmount(shared.get(r.resource.trim())!)} {w.unit} — non appliquée ici
-                          </span>
                         )}
                       </>
                     )}
@@ -228,8 +175,8 @@ function Grid({ w, ctx, writable, canEdit }: { w: WorkloadSummary; ctx: ProjectC
       {w.ignoredCapacities.length > 0 && (
         <div className="finance-ignored" role="note" data-finance="capacites-ignorees">
           <p>
-            <strong>Capacités non appliquées</strong> : saisies dans une autre unité ou pour une autre période que celles de la méthode du projet
-            ({w.unit} par {periodWord}). Elles ne sont jamais converties : saisissez-les de nouveau si elles restent valables.
+            <strong>Capacités non appliquées</strong> : ces personnes n’ont une capacité que dans une autre unité ou pour une autre période que celles
+            de la méthode du projet ({w.unit} par {periodWord}). Elle n’est jamais convertie : saisissez leur capacité en {w.unit} par {periodWord}.
           </p>
           <ul>
             {w.ignoredCapacities.map((c) => (
@@ -240,49 +187,7 @@ function Grid({ w, ctx, writable, canEdit }: { w: WorkloadSummary; ctx: ProjectC
           </ul>
         </div>
       )}
-      {writable && <NewCapacity onSave={save} busy={busy} unit={w.unit} period={periodWord} />}
     </section>
-  );
-}
-
-function NewCapacity({ onSave, busy, unit, period }: { onSave: (r: string, v: number | null) => Promise<boolean>; busy: boolean; unit: string; period: string }) {
-  const [name, setName] = useState('');
-  const [value, setValue] = useState('');
-  const [invalid, setInvalid] = useState<string | null>(null);
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    const n = Number(value.replace(',', '.'));
-    if (!name.trim() || value.trim() === '' || !Number.isFinite(n) || n < 0) {
-      setInvalid('Indiquez une ressource et une capacité positive ou nulle.');
-      return;
-    }
-    setInvalid(null);
-    if (await onSave(name, n)) {
-      setName('');
-      setValue('');
-    }
-  };
-  return (
-    <form className="finance-new-capacity" onSubmit={submit}>
-      <div>
-        <label htmlFor="finance-new-resource">Ressource</label>
-        <input id="finance-new-resource" value={name} onChange={(e) => setName(e.target.value)} maxLength={200} />
-      </div>
-      <div>
-        <label htmlFor="finance-new-capacity">
-          Capacité du projet ({unit} / {period})
-        </label>
-        <input id="finance-new-capacity" type="number" min={0} step="0.5" value={value} onChange={(e) => setValue(e.target.value)} />
-      </div>
-      <Button type="submit" disabled={busy || !name.trim() || value.trim() === ''}>
-        Ajouter une capacité
-      </Button>
-      {invalid && (
-        <span className="field-error" role="alert">
-          {invalid}
-        </span>
-      )}
-    </form>
   );
 }
 
@@ -393,10 +298,8 @@ function Unscheduled({ w, ctx }: { w: WorkloadSummary; ctx: ProjectContext }) {
 }
 
 export function WorkloadTab({ ctx }: { ctx: ProjectContext }) {
-  // Saisie des capacités absente quand le refus est certain (PIL-B, D-UC08-3) ; aucune saisie tant que les droits ne sont pas lus.
-  const can = usePilotRights(ctx.project);
   // La charge se compte avec les jours de travail (CAL-g) : elle se relit aussi quand ils changent.
-  const concerns = (n: ChangeNotice[]) => n.some((x) => x.projectId === ctx.project.id || x.action.startsWith('workcal.') || x.entityKind.startsWith('workcal'));
+  const concerns = (n: ChangeNotice[]) => n.some((x) => x.projectId === ctx.project.id || x.action.startsWith('workcal.') || x.entityKind.startsWith('workcal') || capacityChanged([x]));
   const q = useQuery(() => call('finance.workload', { projectId: ctx.project.id }), [ctx.project.id], concerns);
   const w = q.data;
   // RES-PERS : la charge regroupe par personne ; elle se relit quand la liste des personnes change (fusion confirmée ou défaite).
@@ -404,14 +307,13 @@ export function WorkloadTab({ ctx }: { ctx: ProjectContext }) {
   if (q.error) return <ErrorBanner error={q.error} title="Impossible de calculer la charge." />;
   if (!w) return <Spinner />;
   if (!w.configured) return <NotConfigured what="Charge" text={w.explanations[0] ?? ''} issues={w.issues} testId="charge-non-configure" />;
-  const allowed = !!can?.('finance.setCapacity');
-  const writable = projectWritable(ctx.project) && allowed;
+  const writable = projectWritable(ctx.project);
   return (
     <div className="finance">
       <section className={`finance-block ${w.alerts.length ? 'finance-block-danger' : ''}`} aria-labelledby="finance-overload-title" data-finance="surcharges">
         <h2 id="finance-overload-title">Surcharges ({w.alerts.length})</h2>
         {w.alerts.length === 0 ? (
-          <p className="muted small">Aucune surcharge par rapport aux capacités du projet.</p>
+          <p className="muted small">Aucune surcharge par rapport à la capacité des personnes.</p>
         ) : (
           <ul className="finance-alerts">
             {w.alerts.map((a, k) => (
@@ -422,10 +324,9 @@ export function WorkloadTab({ ctx }: { ctx: ProjectContext }) {
           </ul>
         )}
       </section>
-      {projectWritable(ctx.project) && can && !allowed && <NoRightNote>Vous pouvez consulter la charge ; vous n’avez pas le droit de saisir les capacités du projet.</NoRightNote>}
       {/* RES-PERS : écritures voisines parmi les ressources — fusion proposée, jamais faite sans confirmation. */}
       <MergeProposals names={w.resources.flatMap((r) => (r.resource === null ? [] : [r.resource]))} />
-      <Grid w={w} ctx={ctx} writable={writable} canEdit={allowed} />
+      <Grid w={w} writable={writable} />
       {w.unscheduled.length > 0 && <Unscheduled w={w} ctx={ctx} />}
       <section className="finance-block" aria-labelledby="finance-wexplain-title" data-finance="explications-charge">
         <h2 id="finance-wexplain-title">Comment la charge est calculée</h2>

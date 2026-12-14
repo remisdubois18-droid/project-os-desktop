@@ -3,9 +3,9 @@
  * (`portfolio.workload`) et dans l'onglet « Charge » d'un projet (`finance.workload`).
  *
  * Jour du serveur fixé au mercredi 9 décembre 2026 (horloge simulée, `Date` seulement) : semaine du 7 au 13, sans jour férié.
- * - recette de l'extension C : 4 j de capacité partagée, 3 j prévus cette semaine, 2 j en retard → 1 j disponible ET 2 j à replanifier ;
- * - enveloppe du projet = sa capacité existante (R-12, choix de la session à confirmer) : disponible du projet dans sa cellule ;
- * - panne / donnée manquante : capacité partagée retirée → disponible non calculé, retard toujours dit ; lecture seule (aucun Journal) ;
+ * - recette de l'extension C : 4 j de capacité (fiche de Claire), 3 j prévus cette semaine, 2 j en retard → 1 j disponible ET 2 j à replanifier ;
+ * - D-328 : une seule capacité, celle de la fiche ; l'onglet « Charge » du projet et la charge partagée disent la même ;
+ * - panne / donnée manquante : capacité retirée → disponible non calculé, retard toujours dit ; lecture seule (aucun Journal) ;
  * - accès limité : un compte qui ne lit pas l'élément en retard n'en voit ni le titre, ni la charge, ni le total « en retard »,
  *   et un compte qui ne lit pas l'élément prévu n'en voit pas la charge dans la semaine courante.
  */
@@ -15,6 +15,7 @@ import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { SharedWorkload } from '../../src/core/contracts/api/portfolio';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { setCapacity } from '../helpers/capacite';
 
 const T0 = new Date(2026, 11, 9, 10, 0, 0);
 const TODAY = '2026-12-09';
@@ -44,7 +45,7 @@ async function seeded() {
   const cablage = await action('Câblage', { responsable: 'Claire', charge: 3, echeance: TODAY });
   const ancien = await action('Ancien', { responsable: 'Claire', charge: 2, echeance: '2026-11-27' });
   const sansDate = await action('Sans date', { responsable: 'Claire', charge: 1 });
-  await a.call('portfolio.setCapacity', { resource: 'Claire', unit: 'j', period: 'week', capacity: 4 });
+  await setCapacity((m, p) => a.call(m as never, p as never) as Promise<unknown>, 'Claire', 4);
   return { a, alpha, cablage, ancien, sansDate };
 }
 
@@ -68,21 +69,22 @@ describe('mandat-l4-1 — recette de l’extension C sur le serveur', () => {
     expect(events(s.a)).toBe(before);
   }, 60_000);
 
-  it('onglet « Charge » du projet : même retard ; l’enveloppe du projet (sa capacité, 2 j) donne −1 j disponible', async () => {
+  it('onglet « Charge » du projet : même retard, même capacité que la charge partagée (D-328) ; une capacité changée vaut partout', async () => {
     const s = await seeded();
-    await s.a.call('finance.setCapacity', { projectId: s.alpha.id, resource: 'Claire', capacity: 2 });
     const tab = await s.a.call('finance.workload', { projectId: s.alpha.id });
     const claire = tab.resources.find((r) => r.resource === 'Claire')!;
-    expect(claire.cells.find((c) => c.period === WEEK)).toMatchObject({ load: 3, overload: true, available: -1 });
+    expect(claire.cells.find((c) => c.period === WEEK)).toMatchObject({ load: 3, overload: false, available: 1 });
     expect(claire.late).toBe(2);
     expect(tab.unscheduled.map((x) => x.title)).toEqual(['Ancien', 'Sans date']);
-    // La capacité du projet n'est pas appliquée dans la charge partagée (R-12) : 1 j disponible y reste vrai.
-    expect(claireOf(await s.a.call('portfolio.workload', { period: 'week' }))!.current).toMatchObject({ capacity: 4, available: 1 });
+    await setCapacity((m, p) => s.a.call(m as never, p as never) as Promise<unknown>, 'Claire', 2);
+    const tab2 = await s.a.call('finance.workload', { projectId: s.alpha.id });
+    expect(tab2.resources.find((r) => r.resource === 'Claire')!.cells.find((c) => c.period === WEEK)).toMatchObject({ load: 3, overload: true, available: -1 });
+    expect(claireOf(await s.a.call('portfolio.workload', { period: 'week' }))!.current).toMatchObject({ capacity: 2, available: -1 });
   }, 60_000);
 
-  it('panne : capacité partagée retirée → disponible non calculé, le retard reste dit ; mois : même retard, période du mois', async () => {
+  it('panne : capacité retirée → disponible non calculé, le retard reste dit ; mois : même retard, période du mois', async () => {
     const s = await seeded();
-    await s.a.call('portfolio.setCapacity', { resource: 'Claire', unit: 'j', period: 'week', capacity: null });
+    await setCapacity((m, p) => s.a.call(m as never, p as never) as Promise<unknown>, 'Claire', null);
     const claire = claireOf(await s.a.call('portfolio.workload', { period: 'week' }))!;
     expect(claire.current).toEqual({ label: 'Semaine du 07/12/2026', load: 3, capacity: null, available: null });
     expect(claire.late).toBe(2);
