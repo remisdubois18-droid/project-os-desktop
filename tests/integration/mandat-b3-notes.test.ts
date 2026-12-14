@@ -20,6 +20,7 @@ import { simpleMethod_1_3_0 } from '../../src/core/methods/builtin/simple-1.3.0'
 import { MILESTONE_FRISE_TITLE } from '../../src/core/reports';
 import { STORED_JPEG_PASTED, STORED_PNG_PASTED } from '../fixtures/tableau-blanc/images-rangees';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { pathToFileURL } from 'node:url';
 
 let env: TestEnv;
 afterEach(() => env?.cleanup());
@@ -145,7 +146,7 @@ describe('Mandat b3-notes — diaporama d’un point avec notes, frise et images
     const lo = soffice();
     if (lo) {
       const profile = mkdtempSync(join(tmpdir(), 'mandat-b3-lo-'));
-      execFileSync(lo, [`-env:UserInstallation=file://${profile}`, '--headless', '--convert-to', 'pdf', '--outdir', w.out, r.written.path], { timeout: 120_000, stdio: 'ignore' });
+      execFileSync(lo, [`-env:UserInstallation=${pathToFileURL(profile).href}`, '--headless', '--convert-to', 'pdf', '--outdir', w.out, r.written.path], { timeout: 120_000, stdio: 'ignore' });
       expect(readdirSync(w.out)).toContain('avec.pdf');
     } else t.annotate('LibreOffice absent : ouverture non essayée');
   }, 180_000);

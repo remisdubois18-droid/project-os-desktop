@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pptxAdapter } from '../../src/backend/modules/documents/pptx';
 import { launch, sandbox } from './app';
+import { pathToFileURL } from 'node:url';
 
 async function stubSaveDialog(app: ElectronApplication, path: string): Promise<void> {
   await app.evaluate(({ dialog }, p) => {
@@ -62,7 +63,7 @@ test('diaporama de comité d’un point : écrit, relu, ouvert par LibreOffice s
   const soffice = ['/usr/bin/soffice', '/usr/bin/libreoffice', '/usr/local/bin/soffice'].find((c) => existsSync(c));
   if (soffice) {
     const profile = mkdtempSync(join(tmpdir(), 'bao7-lo-'));
-    execFileSync(soffice, [`-env:UserInstallation=file://${profile}`, '--headless', '--convert-to', 'pdf', '--outdir', dir, out], { timeout: 120_000, stdio: 'ignore' });
+    execFileSync(soffice, [`-env:UserInstallation=${pathToFileURL(profile).href}`, '--headless', '--convert-to', 'pdf', '--outdir', dir, out], { timeout: 120_000, stdio: 'ignore' });
     expect(readdirSync(dir)).toContain('comite.pdf');
   } else {
     test.info().annotations.push({ type: 'LibreOffice', description: 'absent de ce poste : ouverture du diaporama non essayée' });

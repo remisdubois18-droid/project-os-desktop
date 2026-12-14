@@ -188,7 +188,9 @@ describe('runtimeForTest : polices des essais de données et des essais de burea
     const contenu = etat.calls.filter((call) => ['readFileSync', 'writeFileSync', 'unlinkSync'].includes(call.operation));
     expect(contenu.some((call) => call.path.startsWith(tree.fonts) || call.path.startsWith(SYSTEM_FONTS))).toBe(false);
   });
-  it('tous les montages autres que les polices sont identiques dans les deux profils', async () => {
+  // Le lecteur ODB n'existe que sous Linux x64 (Debian 13, Bubblewrap) ; cet essai réécrit deux fois la même configuration
+  // privée, dont les fichiers sont rangés en lecture seule : refusé par Windows (EPERM), sans objet sur cette plate-forme.
+  it.skipIf(process.platform === 'win32')('tous les montages autres que les polices sont identiques dans les deux profils', async () => {
     const { runtime } = await load();
     const configuration = config();
     const data = await runtime.runtimeForTest(configuration, 'data');

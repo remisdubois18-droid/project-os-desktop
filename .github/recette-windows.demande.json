@@ -1,11 +1,12 @@
 {
-  "cost_authorized": true,
+  "cost_authorized": false,
   "scope": "tests",
   "vitest_shards": 1,
+  "note": "Passer cost_authorized à true dans un commit de la branche de travail lance la recette Windows facturable (accord du propriétaire exigé à chaque passage). Remis à false après la recette de décembre 2026.",
+  "demande": "2026-12-13, reprise ciblée : les 3 fichiers encore rouges au run 49091485208 (4 essais sur 948), corrigés, plus les témoins des composants, une part.",
   "vitest_files": [
-    "tests/unit/d233-disque-sans-lettre-windows.test.ts",
-    "tests/unit/d234-changement-dossier-windows.test.ts"
-  ],
-  "note": "Passer cost_authorized à true dans un commit de la branche de travail lance la recette Windows facturable. Accord du propriétaire du 2026-11-17 (réponse au point 1 de la section D-244 des décisions ouvertes, « Fait la recette comme ta recommandation », option (a)) : une seule septième exécution, portée « tests », sur les essais Windows des disques sans lettre ; dernière tentative pour le parcours « Autoriser ».",
-  "demande": "2026-11-17 : septième recette (D-245), ciblée, après D-244 : essais unitaires seulement (ni parcours ni installateur) ; les deux essais Windows des disques sans lettre (parcours « Autoriser » par une jonction vers un disque sans lettre ni point de montage ; chaque disque créé après `automount enable`) ; les témoins des composants sont ajoutés par la recette ; une seule exécution."
+    "tests/integration/mandat-s36a2-relecture.test.ts",
+    "tests/integration/mandat-x-b4-rejeu.test.ts",
+    "tests/unit/mandat-suites-v2.test.ts"
+  ]
 }

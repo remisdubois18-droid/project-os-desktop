@@ -17,7 +17,10 @@ import { coreMigrations } from '../../src/backend/modules/core/migrations';
 
 const ID = 'core.0014_method_draft_archive';
 const dirs: string[] = [];
+// Bases fermées avant le retrait de leur dossier : sous Windows, un fichier SQLite ouvert ne se retire pas (EPERM).
+const bases: SqliteDb[] = [];
 afterEach(() => {
+  for (const b of bases.splice(0)) b.close();
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
 });
 
@@ -25,6 +28,7 @@ function upTo0013(): SqliteDb {
   const dir = mkdtempSync(join(tmpdir(), 'sm11-0014-'));
   dirs.push(dir);
   const db = new SqliteDb(join(dir, 'base.db'));
+  bases.push(db);
   for (const m of coreMigrations) {
     if (m.id === ID) break;
     m.up(db);

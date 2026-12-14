@@ -148,7 +148,10 @@ test('Q26 : après une diffusion, le Portefeuille et un document généré compt
   await gen.getByLabel('Titre du document').fill('Bilan de mai');
   await gen.getByRole('button', { name: 'Générer', exact: true }).click();
   await expect(gen).toBeHidden();
-  const bilan = (await api<{ id: string; title: string }[]>(page, 'items.list', { projectId: project.id })).find((d) => d.title === 'Bilan de mai')!;
+  // Attente de l'élément créé (poste lent, recette Windows du 2026-12-13 : relu avant d'être là).
+  const trouverBilan = async () => (await api<{ id: string; title: string }[]>(page, 'items.list', { projectId: project.id })).find((d) => d.title === 'Bilan de mai');
+  await expect.poll(async () => (await trouverBilan())?.id ?? null, { timeout: 30_000 }).not.toBeNull();
+  const bilan = (await trouverBilan())!;
   const body = (await api<{ paragraphs: string[] }>(page, 'documents.previewFile', { documentId: bilan.id })).paragraphs.join('\n');
   const board = await dashboardCounts(page);
   // Plan et action terminés ; action à faire, cahier et bilan ouverts (avant la tranche : 4 ouverts dans le bilan, l'édition comptée).

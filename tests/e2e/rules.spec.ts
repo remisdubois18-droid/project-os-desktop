@@ -38,7 +38,7 @@ test('durée calculée, contrôle bloquant, alerte au tableau de bord, dérogati
   await page.getByRole('button', { name: '+ Action' }).click();
   await dialog.getByLabel('Titre').fill('Rédiger le cahier des charges');
   await dialog.getByLabel('Début').fill(today);
-  await dialog.getByLabel('Échéance').fill(addDays(today, 4));
+  await dialog.getByLabel('Échéance', { exact: true }).fill(addDays(today, 4));
   await expect(dialog.locator('#item-f-duree')).toContainText('5');
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
@@ -48,7 +48,7 @@ test('durée calculée, contrôle bloquant, alerte au tableau de bord, dérogati
   // Ce clic ouvre le dialogue d'édition : dispatchEvent évite la course où le fond du dialogue intercepte le clic retenté.
   await page.getByRole('button', { name: 'Rédiger le cahier des charges' }).dispatchEvent('click');
   await expect(dialog.locator('#item-f-duree')).toContainText('5');
-  await dialog.getByLabel('Échéance').fill(addDays(today, -2));
+  await dialog.getByLabel('Échéance', { exact: true }).fill(addDays(today, -2));
   await expect(dialog.locator('.rule-error')).toContainText('L’échéance ne peut pas précéder la date de début.');
   await dialog.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(dialog.getByRole('alert').first()).toContainText('L’échéance ne peut pas précéder la date de début.');

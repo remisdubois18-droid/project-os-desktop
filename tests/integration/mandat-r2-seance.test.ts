@@ -334,9 +334,12 @@ describe('Relance 1', () => {
     await granted();
     const [a, b] = await points();
     const ins = db();
-    for (let i = 0; i < SESSION_LOG_MAX_ENTRIES; i++) {
-      ins.run("INSERT INTO meeting_session_log (meeting_id, at, kind, agenda_id) VALUES (?, ?, 'point', ?)", meetingId, new Date(Date.parse('2026-12-01T00:00:00Z') + i * 1000).toISOString(), i % 2 ? a!.id : b!.id);
-    }
+    // Une seule transaction : sous Windows, une validation par ligne (synchronous FULL) dépasse le délai de l'essai.
+    ins.transaction(() => {
+      for (let i = 0; i < SESSION_LOG_MAX_ENTRIES; i++) {
+        ins.run("INSERT INTO meeting_session_log (meeting_id, at, kind, agenda_id) VALUES (?, ?, 'point', ?)", meetingId, new Date(Date.parse('2026-12-01T00:00:00Z') + i * 1000).toISOString(), i % 2 ? a!.id : b!.id);
+      }
+    });
     at('09:00:00');
     expect(await call('meetings.logSession', { meetingId, kind: 'point', agendaId: a!.id })).toEqual({ written: true });
     const rows = ins.all<{ at: string }>('SELECT at FROM meeting_session_log WHERE meeting_id = ? ORDER BY seq', meetingId);
