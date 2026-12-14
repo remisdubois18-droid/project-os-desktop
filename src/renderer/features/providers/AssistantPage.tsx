@@ -268,6 +268,8 @@ function ProjectChooser({ connections }: { connections: readonly ProviderConfig[
           projectId={chosen.id}
           typeKeys={detail.data.method.definition.objectTypes.map((t) => t.key)}
           items={items.data}
+          project={detail.data.project}
+          method={detail.data.method}
           onOpenItem={(itemId) => nav.navigate({ kind: 'project', projectId: chosen.id, tab: 'assistants', itemId })}
           connections={connections}
         />

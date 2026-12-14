@@ -21,7 +21,7 @@ describe('contenu envoyé', () => {
     expect(p.text).toContain('2026-11-30');
     expect(p.text).toContain(base.question);
     expect(p.kinds).toEqual(['project.summary', 'project.items']);
-    expect(p.entries).toEqual([{ ref: 'A-1', itemId: 'A-id-1', line: expect.stringContaining('Titre A 1') }]);
+    expect(p.entries).toEqual([{ ref: 'A-1', itemId: 'A-id-1', typeKey: 'action', line: expect.stringContaining('Titre A 1') }]);
     expect(p.sent).toEqual([{ label: 'Action', count: 1 }]);
     expect(p.notSent).toEqual([]);
     expect(p.partialNotice).toBeNull();

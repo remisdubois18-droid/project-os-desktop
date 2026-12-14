@@ -19,6 +19,8 @@ import { isIsoDate } from '../../../../core/domain/dates';
 import { findState, findType, findWorkflow, roleValue } from '../../../../core/domain/method-model';
 import type { RoleKey } from '../../../../core/contracts/method';
 import type { DataClassKey } from '../../../../core/providers/data-classes';
+import { proposalInstructions } from '../../../../core/providers/ask-proposals';
+import { projectWritable } from '../../../../core/domain/project-writable';
 import { buildContextPack, type PackItem, type PackType } from '../context-pack';
 import { applyDataClasses, classValuesOf, type ClassValue } from './classes';
 import type { AskContext, ContextBuilder, ContextCall, ContextRead } from './types';
@@ -28,7 +30,7 @@ export const PROJECT_WHOLE_MESSAGE = 'L’assistant Projet demande la lecture du
 
 /** Consigne système fixe, montrée à l'aperçu avec le reste de la requête. */
 export const PROJECT_SYSTEM =
-  'Tu es l’assistant « Projet » de Project OS. Tu réponds en français, de façon brève, uniquement à partir des données fournies par l’utilisateur. Tu ne modifies rien et tu ne proposes aucune modification.';
+  'Tu es l’assistant « Projet » de Project OS. Tu réponds en français, de façon brève, uniquement à partir des données fournies par l’utilisateur. Tu ne modifies rien : tu proposes au plus des changements, seulement si les consignes le permettent, et la personne décide de chacun.';
 
 /** Libellés des rôles de date envoyés (la valeur est lue dans le champ que le type désigne). */
 const DATE_ROLES: readonly (readonly [RoleKey, string])[] = [
@@ -101,6 +103,8 @@ export const projectContext: ContextBuilder = {
 
     const phase = method.phases.find((p) => p.key === detail.project.currentPhase)?.label ?? detail.project.currentPhase;
     const classes = [...(options?.classes ?? [])];
+    // Changements proposables (D-324) : seulement pour un projet que la personne peut modifier, et sur les types envoyés.
+    const proposals = projectWritable(detail.project) ? proposalInstructions(method, types.filter((t) => t.readEntire).map((t) => t.key)) : [];
     const { pack } = applyDataClasses(
       buildContextPack({
         project: { name: detail.project.name, phase },
@@ -108,6 +112,7 @@ export const projectContext: ContextBuilder = {
         question: input.question,
         ...(input.history?.length ? { history: input.history } : {}),
         ...(options?.token ? { token: options.token } : {}),
+        ...(proposals.length ? { proposals } : {}),
       }),
       classValues,
       classes,
@@ -124,6 +129,7 @@ export const projectContext: ContextBuilder = {
       notSent: pack.notSent,
       reads,
       classes,
+      ...(proposals.length ? { proposable: { method } } : {}),
     };
   },
 };
