@@ -24,7 +24,7 @@ import { RESERVED_IO, reservedPathOf } from '../../src/backend/modules/projectfi
 import { removeTreeSync } from '../../src/backend/util/files';
 import type { WorkspaceSession } from '../../src/backend/workspace/session';
 import { journalActionText } from '../../src/core/journal/action-labels';
-import { isStationEvent } from '../../src/core/sync/journal';
+import { isStationEvent } from '../../src/core/journal/station-events';
 import { PROJECT_FILES_DIR } from '../../src/core/contracts/project-file';
 import type { Binding, DocumentDetail } from '../../src/core/contracts/api/documents';
 import { PosError } from '../../src/core/contracts/errors';

@@ -7,7 +7,7 @@ import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner, FormField } from '../../components/ui';
 import { useToast } from '../../components/toast';
-import type { AccessScope } from '../../../core/contracts/api/access';
+import type { ExtensionScope } from '../../../core/contracts/api/extensions';
 import { EXTENSION_PERMISSIONS, isUnscopedPermission } from '../../../core/extensions/permissions';
 import { formatFingerprint } from '../../../core/extensions/signature';
 import { EMPTY_SCOPE, ScopeFields, toScope, type ScopeDraft } from './CodePanel';
@@ -24,7 +24,7 @@ export function PolicyPanel() {
   const [ceilPermission, setCeilPermission] = useState('');
   const [ceilScope, setCeilScope] = useState<ScopeDraft>(EMPTY_SCOPE);
   const projectName = (id: string) => projects.data?.find((p) => p.id === id)?.name ?? id;
-  const scopeLabel = (sc: AccessScope) =>
+  const scopeLabel = (sc: ExtensionScope) =>
     sc.kind === 'workspace'
       ? 'tout l’espace'
       : sc.kind === 'project'
@@ -33,14 +33,14 @@ export function PolicyPanel() {
           ? `les objets de type « ${sc.typeKey} »${sc.projectId ? ` du projet « ${projectName(sc.projectId)} »` : ''}`
           : `l’objet ${sc.objectId}`;
   const ceiling = policy.data?.ceiling ?? null;
-  const saveCeiling = (next: { permission: string; scope: AccessScope }[] | null) => save({ requireSignature: require, approvedPublishers: approved, ceiling: next });
+  const saveCeiling = (next: { permission: string; scope: ExtensionScope }[] | null) => save({ requireSignature: require, approvedPublishers: approved, ceiling: next });
   useEffect(() => {
     if (policy.data) {
       setRequire(policy.data.requireSignature);
       setApproved(policy.data.approvedPublishers);
     }
   }, [policy.data]);
-  const save = async (next: { requireSignature: boolean; approvedPublishers: { fingerprint: string; name: string }[]; ceiling?: { permission: string; scope: AccessScope }[] | null }) => {
+  const save = async (next: { requireSignature: boolean; approvedPublishers: { fingerprint: string; name: string }[]; ceiling?: { permission: string; scope: ExtensionScope }[] | null }) => {
     setError(null);
     try {
       await call('extensions.setPolicy', next);
@@ -142,7 +142,7 @@ export function PolicyPanel() {
               size="sm"
               disabled={!ceilPermission || (!isUnscopedPermission(ceilPermission) && !toScope(ceilScope))}
               onClick={() => {
-                const scope: AccessScope = isUnscopedPermission(ceilPermission) ? { kind: 'workspace' } : toScope(ceilScope)!;
+                const scope: ExtensionScope = isUnscopedPermission(ceilPermission) ? { kind: 'workspace' } : toScope(ceilScope)!;
                 void saveCeiling([...ceiling, { permission: ceilPermission, scope }]).then(() => {
                   setCeilPermission('');
                   setCeilScope(EMPTY_SCOPE);

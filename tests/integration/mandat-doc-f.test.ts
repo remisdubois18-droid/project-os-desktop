@@ -16,7 +16,6 @@ import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSyn
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import type { NativeEditBlock, VersionChanges } from '../../src/core/contracts/api/documents';
 import { converterStatus, resetConverterCache } from '../../src/backend/modules/documents/converter';
 import { writeWordLikeDocx } from '../fixtures/documents/docx-builder';

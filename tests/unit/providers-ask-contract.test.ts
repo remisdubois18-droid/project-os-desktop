@@ -11,7 +11,6 @@ import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { providersModule } from '../../src/backend/modules/providers';
 import type { AskContext } from '../../src/backend/modules/providers/contexts/types';
 import { ProviderService } from '../../src/backend/modules/providers/service';
-import { CAPABILITY_PRECISIONS } from '../../src/core/access/catalog';
 import { API_MODULE_PARAMS } from '../../src/core/contracts/api';
 import { providersParams, type AskPreview } from '../../src/core/contracts/api/providers';
 import { assistantSettingsParams } from '../../src/core/contracts/api/assistantSettings';
@@ -118,15 +117,6 @@ describe('catalogue, gestionnaires et précisions d’accès', () => {
     for (const m of ['providers.askPreview', 'providers.ask', 'providers.askRuns']) expect(typeof (handlers as Record<string, unknown>)[m], m).toBe('function');
   });
 
-  it('précisions de catalog.ts : nature, groupe et portée des trois méthodes (jamais la règle par défaut)', () => {
-    const pick = (m: string) => {
-      const p = CAPABILITY_PRECISIONS[m];
-      return p ? [p.nature, p.group, p.target, p.always ?? null] : null;
-    };
-    expect(pick('providers.askPreview')).toEqual(['read', 'providers', { kind: 'project', param: 'projectId' }, null]);
-    expect(pick('providers.ask')).toEqual(['write', 'providers', { kind: 'project', param: 'projectId' }, null]);
-    expect(pick('providers.askRuns')).toEqual(['read', 'providers', { kind: 'optionalProject', param: 'projectId' }, null]);
-  });
 });
 
 describe('notSent : union discriminée par `reason` (tranche T0p)', () => {

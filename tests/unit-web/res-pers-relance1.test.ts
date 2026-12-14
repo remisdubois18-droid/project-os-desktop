@@ -28,12 +28,9 @@ describe('I1 : la liste n’est lue qu’avec le droit', () => {
   });
 });
 
-describe('B2 : lier un compte et renommer', () => {
-  it('la confirmation du lien dit la fusion et comment la défaire ; renommer dit que l’ancien nom n’est plus compté avec la personne', () => {
-    const m = messages as unknown as { linkConfirmText?: (person: string, account: string) => string; RENAME_NOTE?: string };
-    expect(m.linkConfirmText?.('M. Petit', 'Marc Petit')).toBe(
-      '« M. Petit » prendra le nom du compte, « Marc Petit », et « M. Petit » deviendra une autre écriture de ce compte : c’est une fusion de deux écritures. Les éléments des projets ne sont pas modifiés : ceux qui portent « M. Petit » seront comptés avec « Marc Petit ». Pour la défaire : « Aucun compte », en reprenant le nom « M. Petit ».',
-    );
+describe('B2 : renommer', () => {
+  it('renommer dit que l’ancien nom n’est plus compté avec la personne', () => {
+    const m = messages as unknown as { RENAME_NOTE?: string };
     expect(m.RENAME_NOTE).toBe('Renommer ne fusionne rien : les éléments qui portent l’ancien nom ne sont plus comptés avec la personne, sauf fusion confirmée ensuite.');
     expect(pageSource).toContain('RENAME_NOTE');
   });

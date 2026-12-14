@@ -13,7 +13,6 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import { MEASURE_DISTINCT_TEXT, MEASURE_TIMES_UNREAD_TEXT } from '../../src/core/domain/cockpit';
 import { PARTIAL_READ_DASHBOARD_NOTE } from '../../src/core/finance';
 import { readSheet } from '../../src/core/imports/xlsx';

@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { registerExtensionHost } from '../../src/backend/modules/extensions/host-port';
 import { runScheduledTick } from '../../src/backend/modules/extensions/scheduler';
-import type { AccessScope } from '../../src/core/contracts/api/access';
+import type { ExtensionScope } from '../../src/core/contracts/api/extensions';
 import type { ExtensionPanelView } from '../../src/core/contracts/api/extensions';
 import { buildCodeExtension, publisherKey } from '../fixtures/extensions/builder';
 import { FakeHost } from '../fixtures/extensions/fake-host';
@@ -39,10 +39,10 @@ beforeEach(async () => {
 afterEach(() => env.cleanup());
 
 const ID = 'exemple.lecture';
-const WS: AccessScope = { kind: 'workspace' };
+const WS: ExtensionScope = { kind: 'workspace' };
 const file = (n: string) => join(env.root, n);
 type Reply = { ok: boolean; data?: unknown; error?: { code: string; message: string } };
-type Grant = { permission: string; scope: AccessScope; schedule?: { everyMinutes: number } };
+type Grant = { permission: string; scope: ExtensionScope; schedule?: { everyMinutes: number } };
 
 const SIMPLE = { blocks: [{ kind: 'heading', text: 'Suivi' }, { kind: 'paragraph', text: 'Deux actions ouvertes.' }], actions: [{ id: 'relancer', label: 'Relancer' }], fields: [{ kind: 'text', id: 'note', label: 'Note' }, { kind: 'choice', id: 'niveau', label: 'Niveau', options: ['bas', 'haut'] }] };
 

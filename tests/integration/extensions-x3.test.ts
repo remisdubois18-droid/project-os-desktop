@@ -15,7 +15,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { registerExtensionHost } from '../../src/backend/modules/extensions/host-port';
 import { pinnedFetch, registerExtensionFetch } from '../../src/backend/modules/extensions/network';
-import type { AccessScope } from '../../src/core/contracts/api/access';
+import type { ExtensionScope } from '../../src/core/contracts/api/extensions';
 import { buildCodeExtension } from '../fixtures/extensions/builder';
 import { FakeHost } from '../fixtures/extensions/fake-host';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -40,7 +40,7 @@ beforeEach(async () => {
 afterEach(() => env.cleanup());
 
 const file = (name: string) => join(env.root, name);
-type Grant = { permission: string; scope: AccessScope; hosts?: (string | { origin: string; local?: boolean })[] };
+type Grant = { permission: string; scope: ExtensionScope; hosts?: (string | { origin: string; local?: boolean })[] };
 
 async function install(permissions: string[], grants: Grant[], extra: Parameters<typeof buildCodeExtension>[2] = {}) {
   const path = buildCodeExtension(file(`e${Math.random().toString(36).slice(2)}.posext`), 'return 1;', { permissions, ...extra });
@@ -290,9 +290,9 @@ describe('plafond des accords (R-29, scopeContains de K)', () => {
     const path = buildCodeExtension(file('c.posext'), 'return 1;', { permissions: ['data.read', 'data.write'] });
     const i = await app.call('extensions.inspect', { path });
     for (const g of [
-      { permission: 'data.read', scope: { kind: 'workspace' } as AccessScope },
-      { permission: 'data.read', scope: { kind: 'project', projectId: p2 } as AccessScope },
-      { permission: 'data.write', scope: { kind: 'project', projectId: p1 } as AccessScope },
+      { permission: 'data.read', scope: { kind: 'workspace' } as ExtensionScope },
+      { permission: 'data.read', scope: { kind: 'project', projectId: p2 } as ExtensionScope },
+      { permission: 'data.write', scope: { kind: 'project', projectId: p1 } as ExtensionScope },
     ]) {
       await expect(app.call('extensions.install', { path, checksum: i.checksum, acceptUnsigned: true, grants: [g] })).rejects.toMatchObject({
         code: 'VALIDATION',

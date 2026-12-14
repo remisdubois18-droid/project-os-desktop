@@ -12,7 +12,6 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import type { Binding, NativeBlock, NativeDocument, NativeEditBlock } from '../../src/core/contracts/api/documents';
 import { editDocx, readPart, writeDocx } from '../fixtures/documents/docx-builder';
 import { methodePV, PV_BINDINGS } from '../fixtures/bao14/methode';

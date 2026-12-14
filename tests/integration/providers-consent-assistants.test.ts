@@ -17,7 +17,6 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { COSTS_UNKNOWN } from '../../src/backend/modules/providers/service';
-import type { AccessPermission } from '../../src/core/contracts/api/access';
 import { CONSENT_NOT_COVERED, PROVIDER_CATALOG } from '../../src/core/providers';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { startSimulatedAssistantServer, type SimulatedAssistantServer } from '../helpers/simulated/assistant-server';
@@ -292,9 +291,5 @@ describe('prix (REV-IA-5 d) : aucun nombre calculé', () => {
 
 /* ------------------------------------------------------------------ Extraction (mode équipe) */
 
-const WS = { kind: 'workspace' } as const;
-const READ: AccessPermission['grant'] = { kind: 'nature', nature: 'read' };
-const RUN: AccessPermission['grant'] = { kind: 'capability', method: 'providers.run' };
 const project = (projectId: string) => ({ kind: 'project', projectId }) as const;
-const group = (g: string, nature: 'read' | 'write'): AccessPermission['grant'] => ({ kind: 'group', group: g, nature });
 
