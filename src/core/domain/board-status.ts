@@ -21,7 +21,7 @@ export interface StatusColumn {
 
 /** Ce que la règle lit d'un tableau. */
 export interface StatusLayout {
-  /** Choix « Oui » du chef de projet ; faux pour « Non » ou sans réponse. */
+  /** Le statut suit la colonne : vrai par défaut et pour « Oui », faux seulement si le chef de projet a choisi « Non » (`followsStatusOf`). */
   follows: boolean;
   /** Colonnes-statuts **visibles** (non archivées). */
   statusColumns: readonly StatusColumn[];
@@ -138,6 +138,12 @@ export function statusEligibility(def: MethodDefinition, views: readonly ViewDef
   if (fixed.length === 0) return 'no-shared-status';
   return fixed.some((v) => (statusColumnsByView[v.key]?.length ?? 0) > 0) ? 'ok' : 'no-status-column';
 }
+
+/**
+ * Audit US-029 (UX-04) : des colonnes nommées comme les statuts suivent le statut **par défaut**. Sans réponse du chef de projet, déplacer une
+ * carte change son statut ; seul un « Non » explicite fait du tableau un simple rangement. Règle unique, lue par le service et par l'écran.
+ */
+export const followsStatusOf = (choice: { followsStatus: boolean } | null | undefined): boolean => choice?.followsStatus !== false;
 
 /** Phrase du Journal du choix. */
 export function statusChoiceSummary(follows: boolean): string {
