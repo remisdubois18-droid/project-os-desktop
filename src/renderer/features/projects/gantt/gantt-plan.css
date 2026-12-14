@@ -1,0 +1,42 @@
+/*
+ * D-329 : marge totale et planning de référence dessinés dans le Gantt (gabarit de la barre, `GanttBarText`), barre d'outils du planning. Feuille neuve :
+ * aucune valeur d'une feuille plus ancienne n'est changée (`ui-sombre-clair-identique`).
+ */
+.pos-gantt .pos-gantt-float {
+  position: absolute;
+  left: 100%;
+  top: calc(50% - 1px);
+  height: 2px;
+  border-top: 2px dotted var(--text-2);
+  pointer-events: none;
+}
+.pos-gantt .pos-gantt-ref {
+  position: absolute;
+  top: calc(100% + 1px);
+  height: 3px;
+  border-radius: 2px;
+  background: var(--muted);
+  opacity: 0.8;
+  pointer-events: none;
+}
+.gantt-plan-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  margin: var(--space-2) 0;
+}
+.gantt-plan-bar > p {
+  margin: 0;
+  flex-basis: 100%;
+}
+.gantt-ref-capture {
+  margin: var(--space-2) 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+.gantt-ref-capture > p {
+  margin: var(--space-1) 0 0;
+}

@@ -19,7 +19,7 @@ import type { CriticalPathLink } from './critical-path';
  * `parentOf` : parent de chaque tâche (toutes, annulées comprises, pour suivre la chaîne) ; `computed` : tâches calculées (un lien hérité n'est ajouté
  * qu'entre deux d'entre elles ; absent : toutes).
  */
-export function withSummaryLinks(parentOf: ReadonlyMap<string, string | null>, links: readonly CriticalPathLink[], computed?: ReadonlySet<string>): CriticalPathLink[] {
+export function withParentLinks(parentOf: ReadonlyMap<string, string | null>, links: readonly CriticalPathLink[], computed?: ReadonlySet<string>): CriticalPathLink[] {
   const children = new Map<string, string[]>();
   for (const [id, p] of parentOf) if (p !== null && p !== id) children.set(p, [...(children.get(p) ?? []), id]);
   const descendants = (id: string): string[] => {
