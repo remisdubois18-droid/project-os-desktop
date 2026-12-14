@@ -45,9 +45,8 @@ export const canChangeComment = (authorId: string, actorId: string): boolean => 
 /* ------------------------------------------------------------------------------------------------ Pièces jointes */
 
 /**
- * Taille maximale d'une pièce à l'ajout : la borne de transport (128 Mio, `CONTENT_MAX_BYTES`). D-SD-5 : aucune limite de taille
- * d'un document ; accord d'ORCH du 2026-10-28 (réversible). Valeur recopiée ici parce que le noyau pur n'importe pas le protocole :
- * `tests/unit/d2b-notes-coherence.test.ts` vérifie qu'elle ne dépasse pas la borne de transport.
+ * Taille maximale d'une pièce à l'ajout : 128 Mio (ancienne borne de transport de la synchronisation, retirée avec le mode équipe,
+ * D-313). D-SD-5 : aucune limite de taille d'un document ; accord d'ORCH du 2026-10-28 (réversible).
  */
 export const CARD_FILE_MAX_BYTES = 128 * 1024 * 1024;
 /** Nombre maximal de pièces d'une carte : un tableau lisible, un coût d'espace borné, borne contre une entrée fabriquée. */
