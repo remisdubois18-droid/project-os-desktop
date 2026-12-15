@@ -135,7 +135,7 @@ describe('suites-v2 — onglet « Charge » : la marque vient de `finance.worklo
       if (c.late) expect(mixed, c.label).toContain(c.late);
       else expect(mixed, c.label).not.toContain('dont 0');
       expect(mixed, c.label).toContain('ne sont pas distingués ici');
-      expect(mixed, c.label).toContain('listés dans l’onglet « Temps », section « À replanifier »');
+      expect(mixed, c.label).toContain('listés dans la rubrique « Temps », section « À replanifier »');
       expect(mixed, c.label).not.toContain('charge partagée');
       for (const t of ['Migration', 'Bilan', 'Recette']) expect(mixed, c.label).toContain(t);
       expect(block(html, 'a-replanifier'), c.label).toBe('');

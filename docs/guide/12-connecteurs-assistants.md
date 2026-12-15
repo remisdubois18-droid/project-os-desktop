@@ -398,7 +398,7 @@ phrase type** la rétablit. Avec **Ne rien joindre** (Outlook), la phrase ne par
 passe, comme tout texte, par l’aperçu exact et l’accord.
 
 **Phrase réglée par l’espace et par le projet (relance D-265, étape R-2).** La section **Phrase d’envoi du compte rendu
-(espace)**, sur cette page, règle la phrase par défaut de tous les projets ; l’onglet **Communications** d’un projet règle
+(espace)**, sur cette page, règle la phrase par défaut de tous les projets ; la rubrique **Communications** d’un projet règle
 la sienne, qui l’emporte. Ordre : phrase du projet, sinon de l’espace, sinon celle du produit. La phrase choisie est
 préremplie dans les deux panneaux (messagerie du projet et Outlook) et reste modifiable à chaque envoi. Quand rien n’est
 joint (**Ne rien joindre**), c’est toujours la phrase du produit sans pièce jointe qui sert, même si une phrase est réglée.
@@ -564,9 +564,9 @@ adresses fictives, dans la trace de l’envoi (la liste garde sa longueur et son
 partout où il est écrit dans l’export (choix prudent, en attendant la réponse du propriétaire) : un libellé fait d’un
 mot courant (« Outlook ») fait remplacer ce mot dans tout le document ; préférez un libellé distinctif.
 
-## Fournisseurs
+## Services d’IA
 
-La section **Fournisseurs** liste les fournisseurs possibles (stockage, transcription, assistants) avec leur état
+La rubrique **Services d’IA** (partie **Paramètres**, ancien nom « Fournisseurs ») liste les fournisseurs possibles (stockage, transcription, assistants) avec leur état
 **tel que l’application l’affiche** : « conçu », « testé sur serveur simulé »… Aucun n’est « vérifié sur un compte
 réel ».
 
@@ -581,7 +581,7 @@ destination ».
 
 ## Assistant « Réunion — actions » — simulé seulement
 
-Si un assistant est activé, le projet affiche un onglet **Assistant IA**. Collez le texte d’un compte rendu, puis :
+Si un assistant est activé, le projet affiche une rubrique **Assistant IA**. Collez le texte d’un compte rendu, puis :
 
 1. **Voir les données envoyées** : l’aperçu montre la destination et le contenu exact de la requête ;
 
@@ -611,10 +611,10 @@ La rubrique **Assistant IA** du menu branche Claude en une fois, puis ouvre une 
 facturé à part par Anthropic. Collez la clé, puis **Vérifier la clé** : la clé est gardée dans le **coffre du poste**,
 la liste des modèles est lue, le plus récent des modèles Opus est choisi (modifiable dans **Modèle**), puis une demande
 d’essai est faite. Cochez ensuite ce qui peut partir en plus du minimum (textes longs, noms de personnes ; les montants
-restent à cocher dans **Fournisseurs**) et l’accord, puis **Activer l’assistant**. **Changer de clé** et **Désactiver
+restent à cocher dans **Services d’IA**) et l’accord, puis **Activer l’assistant**. **Changer de clé** et **Désactiver
 l’assistant** restent sous **Réglages de la connexion**.
 
-**Converser.** Choisissez le projet (ou ouvrez l’onglet **Assistant IA** du projet), posez une question ou cliquez sur
+**Converser.** Choisissez le projet (ou ouvrez la rubrique **Assistant IA** du projet), posez une question ou cliquez sur
 **Faire le point sur le projet**, **Actions en retard** ou **Décisions en attente**. À la **première question d’une
 conversation**, l’aperçu exact de ce qui part s’affiche et attend **Envoyer à …** ; les questions suivantes de la même
 conversation partent directement, avec les échanges précédents, et **Voir ce qui est parti** reste sous chaque
@@ -637,10 +637,10 @@ plus bas) et sans aucun effet sur vos données : leur réponse n’est jamais of
 | Assistant | Où le trouver | Ce qu’il fait |
 |---|---|---|
 | **Projet — questions et point** | Rubrique **Assistant IA** du menu, ou onglet **Assistant IA** du projet | Conversation sur le projet : questions de suite, **Faire le point sur le projet**, réponses citées |
-| **Administration — configuration** | Section **Fournisseurs** | Répond sur la configuration des méthodes publiées de l’espace : ni comptes, ni rôles, ni journal |
+| **Administration — configuration** | Section **Services d’IA** | Répond sur la configuration des méthodes publiées de l’espace : ni comptes, ni rôles, ni journal |
 | **Réunion — résumé** | Compte rendu d’une réunion, choix « Un résumé rédigé par une IA » | Rédige un résumé de la transcription de la réunion |
 
-**Pour commencer.** Dans **Fournisseurs**, configurez une connexion, testez-la, puis **Activer…** en cochant les
+**Pour commencer.** Dans **Services d’IA**, configurez une connexion, testez-la, puis **Activer…** en cochant les
 assistants autorisés. Un assistant n’apparaît que si une connexion activée lui est accordée. Une connexion déjà
 activée sans l’accord voulu se désactive, puis se réactive en cochant l’assistant. Quand un genre de données est
 ajouté après l’accord, **Renouveler l’accord** apparaît.
@@ -662,7 +662,7 @@ le modèle, la destination, qui l’a repris et la date.
 
 **Choisir les données envoyées à l’IA (administrateur).** Par défaut, l’assistant « Projet » n’envoie que le
 minimum : le nom du projet et son étape ; pour chaque élément des types choisis, sa référence, son type, son titre, son
-état, son étape et ses dates. Dans **Fournisseurs**, le panneau **Données envoyées à l’IA** permet à un administrateur
+état, son étape et ses dates. Dans **Services d’IA**, le panneau **Données envoyées à l’IA** permet à un administrateur
 de cocher ce qui peut partir **en plus** — aucune case n’est cochée d’avance :
 
 | Donnée | Ce qui part quand elle est cochée |
@@ -829,7 +829,7 @@ sans toucher à son titre, la change le plus souvent. La valeur actuelle du cham
 
 Le champ rempli est marqué **à côté de lui**, dans la fiche : « Rempli par l’assistant », avec la connexion et la
 date, et un bouton **Annuler**. La même marque figure dans la liste « Champs remplis par l’assistant » de la fiche et
-de l’onglet **Assistant IA** du projet. **Annuler** rend la valeur d’avant, par une modification ordinaire elle aussi
+de la rubrique **Assistant IA** du projet. **Annuler** rend la valeur d’avant, par une modification ordinaire elle aussi
 visible à l’historique. Si le champ a été modifié depuis, la marque à côté du champ disparaît, « Annuler » n’est plus
 proposé et rien n’est écrasé. La réponse de l’assistant n’est gardée nulle part ailleurs que dans le champ ; la marque
 ne contient aucune valeur. Limites : **tant que la fiche a des modifications non enregistrées, le remplissage et son

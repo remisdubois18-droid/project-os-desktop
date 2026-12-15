@@ -12,7 +12,7 @@
 4. Réglez **Obligation du document** (« Obligatoire » ou « Facultatif ») et, si vous voulez, sa catégorie.
 5. Choisissez le point de validation qui demande ce document (**Point de validation qui demande le document**).
 6. Cliquez sur **Enregistrer le brouillon**.
-7. Dans un projet, l’onglet **Étapes et jalons** liste les **Documents à fournir** ; **Créer ce document** crée le document.
+7. Dans un projet, la rubrique **Étapes et jalons** liste les **Documents à fournir** ; **Créer ce document** crée le document.
 
 Un document est **fourni** seulement quand il est dans un statut « fait », par exemple « Validé ». Rien n’est créé d’office.
 

@@ -36,7 +36,7 @@ import type { TimesheetWeekRow } from '../../../core/contracts/api/timesheets';
 
 const NO_DRAFT: Draft = new Map();
 const NO_PERSON_SOLO =
-  'Aucune personne de la liste des personnes ne porte le nom de votre profil : vos temps ne peuvent pas être rattachés à vous ici. Inscrivez-vous dans la liste des personnes, ou saisissez dans l’onglet « Temps » d’un projet en choisissant la personne. Aucune personne n’est créée automatiquement.';
+  'Aucune personne de la liste des personnes ne porte le nom de votre profil : vos temps ne peuvent pas être rattachés à vous ici. Inscrivez-vous dans la liste des personnes, ou saisissez dans la rubrique « Temps » d’un projet en choisissant la personne. Aucune personne n’est créée automatiquement.';
 const LOST_NOTE = 'Les cases non enregistrées ne sont gardées nulle part : elles sont perdues si vous changez de semaine, quittez « Mon travail », changez de compte ou fermez l’application.';
 
 export interface WeekAllViewProps {
@@ -348,7 +348,7 @@ export function WeekAllView({ ids, data, drafts, open, sticky = false, busy, rep
               )}
               {editable && (
                 <p className="muted small" data-timesheets="tous-brouillon">
-                  {LOST_NOTE} Les notes se saisissent dans l’onglet « Temps » de chaque projet ; les temps ne se visent pas ici.
+                  {LOST_NOTE} Les notes se saisissent dans la rubrique « Temps » de chaque projet ; les temps ne se visent pas ici.
                 </p>
               )}
             </form>

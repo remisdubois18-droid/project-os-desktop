@@ -212,7 +212,7 @@ export function StakeholdersTab({ ctx }: { ctx: ProjectContext }) {
     <div className="stk">
       {state.config.plan && (
         <p className="small muted" data-stk="plan-ailleurs">
-          Le plan de communication se trouve dans l’onglet « Communications », avec les textes à préparer.{' '}
+          Le plan de communication se trouve dans la rubrique « Communications », avec les textes à préparer.{' '}
           <button type="button" className="link-button" onClick={() => ctx.showTab('communications')}>
             Ouvrir les communications
           </button>

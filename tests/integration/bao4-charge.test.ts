@@ -133,7 +133,7 @@ describe('BAO-4 étape 2 : le reste à faire dans la charge du projet', () => {
 });
 
 describe('BAO-4 relance 6 (R5-D1 b) : la charge partagée du portefeuille suit la règle du retard', () => {
-  const PORTFOLIO_LATE = 'est compté « non planifié », comme dans l’onglet « Charge » du projet';
+  const PORTFOLIO_LATE = 'est compté « non planifié », comme dans la rubrique « Charge » du projet';
   /** Cellules (période, charge) et charge non planifiée d'une ressource, onglet « Charge » puis portefeuille. */
   const finCells = (w: WorkloadSummary, name: string) => {
     const r = w.resources.find((x) => x.resource === name);
@@ -157,7 +157,7 @@ describe('BAO-4 relance 6 (R5-D1 b) : la charge partagée du portefeuille suit l
     expect(shared.groups[0]!.unscheduled.map((c) => [c.itemId, c.load])).toEqual([[late.id, 10]]);
     expect(shared.explanations.find((e) => e.includes(PORTFOLIO_LATE))).toContain('avant le 19/11/2026');
     // D15 faite (BAO-5 étape 2, D-267 ; accordé par la coordination, demande D10 de BAO-5) : le portefeuille reprend les restes à faire — la phrase le dit.
-    expect(shared.explanations.some((e) => e.includes('un objet qui a des temps passés ou un reste à faire réestimé (onglet « Temps ») compte pour son reste à faire'))).toBe(true);
+    expect(shared.explanations.some((e) => e.includes('un objet qui a des temps passés ou un reste à faire réestimé (rubrique « Temps ») compte pour son reste à faire'))).toBe(true);
   });
 
 });

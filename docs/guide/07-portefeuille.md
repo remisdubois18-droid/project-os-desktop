@@ -7,13 +7,13 @@ Cas d’usage : UC-21. [Retour au sommaire](README.md)
 | Indicateurs consolidés, remontée au projet source | Vérifié sous Linux (e2e `portfolio.spec.ts`) |
 | Dépendances entre projets, conflits, cycles refusés | Vérifié sous Linux (e2e `portfolio.spec.ts`) |
 | Charge partagée et capacité appliquée | Vérifié sous Linux (e2e `portfolio.spec.ts`) |
-| Export du graphe des dépendances en `.vsdx` (onglet **Dépendances** d’un projet et Portefeuille) | `STATUS.md`, UC-21 : intégré ; fichier relu par le lecteur du produit (test d’intégration) ; e2e `portfolio-export-vsdx.spec.ts` ; ouverture dans Visio et LibreOffice Draw **non vérifiée** ; en mode équipe, un compte exporte les dépendances des projets qu’il lit (déclaré au catalogue des droits) ; depuis le moment C MC20, un élément d’un projet que le compte ne lit pas est masqué (« élément d’un projet non accessible », ni référence, ni titre, ni projet) dans l’onglet et dans le fichier `.vsdx` ; depuis le moment C MC25 (règle définitive), un élément n’est en clair que si le compte peut lire cet élément, ou a « Lire les dépendances » attribué sans condition sur ce projet ; « Lire les dépendances » attribué sur tout l’espace ou sous condition ne lève jamais le masque (lire l’élément, même par une permission sur tout l’espace, le met en clair ; lire seulement son projet ne suffit plus) ; les mêmes éléments sont masqués dans le portefeuille et dans l’onglet d’un projet ; un élément masqué est transmis « sans statut de projet ni « supprimé » » ; depuis le moment C MC26, un élément masqué s’affiche dans l’onglet d’un projet et dans le portefeuille par son seul libellé neutre, sans bouton vers le projet illisible, « ni projet, statut, type, état, dates ou « supprimé » » ; Windows non vérifié |
+| Export du graphe des dépendances en `.vsdx` (rubrique **Dépendances** d’un projet et Portefeuille) | `STATUS.md`, UC-21 : intégré ; fichier relu par le lecteur du produit (test d’intégration) ; e2e `portfolio-export-vsdx.spec.ts` ; ouverture dans Visio et LibreOffice Draw **non vérifiée** ; en mode équipe, un compte exporte les dépendances des projets qu’il lit (déclaré au catalogue des droits) ; depuis le moment C MC20, un élément d’un projet que le compte ne lit pas est masqué (« élément d’un projet non accessible », ni référence, ni titre, ni projet) dans l’onglet et dans le fichier `.vsdx` ; depuis le moment C MC25 (règle définitive), un élément n’est en clair que si le compte peut lire cet élément, ou a « Lire les dépendances » attribué sans condition sur ce projet ; « Lire les dépendances » attribué sur tout l’espace ou sous condition ne lève jamais le masque (lire l’élément, même par une permission sur tout l’espace, le met en clair ; lire seulement son projet ne suffit plus) ; les mêmes éléments sont masqués dans le portefeuille et dans l’onglet d’un projet ; un élément masqué est transmis « sans statut de projet ni « supprimé » » ; depuis le moment C MC26, un élément masqué s’affiche dans l’onglet d’un projet et dans le portefeuille par son seul libellé neutre, sans bouton vers le projet illisible, « ni projet, statut, type, état, dates ou « supprimé » » ; Windows non vérifié |
 | Gains rapides du lot U1 (ergonomie) | `STATUS.md`, paragraphe sur l’ergonomie : « Vérifié sous Linux (e2e `ux-gains-rapides.spec.ts`, `ux-droits-sans-trace.spec.ts`, essais unitaires de U) » ; **Windows non vérifié** |
 | Synthèse « Priorités par projet », recherche et filtres sur les indicateurs (lot UI) | Intégré à l’assemblage local (branche `devin/ui-tranche-d`, tranche C du lot UI) ; vérifié par les tests automatisés du lot (essais unitaires de U) ; état non encore recopié dans STATUS.md ; **Windows non vérifié par la recette humaine** |
 
 ## Indicateurs
 
-Menu **Portefeuille**, onglet **Indicateurs** : la synthèse **Priorités par projet** vient en premier — une ligne
+Rubrique **Portefeuille** (partie **Portefeuille**), onglet **Indicateurs** : la synthèse **Priorités par projet** vient en premier — une ligne
 par projet, cinq colonnes (Projet, Avancement, En retard, Blocages, Prochain jalon) pour repérer une décision sans
 lire douze colonnes. **Chaque valeur ouvre le projet source** sur le bon onglet.
 
@@ -86,7 +86,7 @@ sans la date du point (voir plus haut).
 
 ## Dépendances entre projets
 
-Dans un projet, onglet **Dépendances** : choisissez l’**Élément du projet (aval)**, recherchez la cible dans un autre
+Dans un projet, rubrique **Dépendances** : choisissez l’**Élément du projet (aval)**, recherchez la cible dans un autre
 projet, puis **Ajouter la dépendance**. Un conflit de dates est expliqué (« L’échéance de l’amont … dépasse le début
 de l’aval … ») ; une dépendance circulaire est refusée. Le projet amont voit la dépendance sous « nécessaire à ».
 Les dates se comptent comme dans le Gantt, en jours de travail du responsable de l’amont si votre compte peut lire ses
@@ -95,7 +95,7 @@ un aval qui commence le jour même où l’amont finit est en conflit (« 1 jour
 commence le premier jour de travail suivant (le lundi après un vendredi) ne l’est pas.
 Pour une méthode sans dates, l’onglet l’indique.
 
-**Simuler un glissement.** Dans l’onglet **Dépendances** du projet amont, chaque ligne « Nécessaire à » porte le bouton **« Simuler un
+**Simuler un glissement.** Dans la rubrique **Dépendances** du projet amont, chaque ligne « Nécessaire à » porte le bouton **« Simuler un
 glissement »**. Saisissez de combien de jours de travail l’élément glisse (de 1 à 130) : la fenêtre montre, projet par projet, les éléments
 et les jalons qui en dépendent repoussés juste assez (dates avant et après, comme dans le Gantt, en jours de travail de chaque élément), ceux
 qui ne bougent pas et pourquoi (assez de marge, terminé, annulé, sans dates, supprimé), la fin de chaque projet avant et après, et la source
@@ -112,7 +112,7 @@ charge ne change, dans ce projet comme dans les autres ; les liens entre projets
 
 ### Exporter le graphe des dépendances
 
-Le bouton **Exporter le graphe (.vsdx)…**, dans l’onglet **Dépendances** d’un projet et dans le **Portefeuille**,
+Le bouton **Exporter le graphe (.vsdx)…**, dans la rubrique **Dépendances** d’un projet et dans le **Portefeuille**,
 enregistre un fichier `.vsdx` : une forme par élément, une flèche de l’amont vers l’aval, les conflits comptés. Le
 fichier n’est jamais écrit dans le dossier de l’espace, et un fichier existant n’est remplacé qu’après confirmation.
 Son ouverture dans Visio ou LibreOffice Draw n’est pas encore vérifiée.
@@ -122,7 +122,7 @@ Son ouverture dans Visio ou LibreOffice Draw n’est pas encore vérifiée.
 ## Charge partagée
 
 Onglet **Charge partagée** : la charge de chaque ressource sur **tous les projets**, avec la **capacité** de chaque
-personne : la seule, rangée sur sa fiche (liste des personnes), la même que dans l’onglet « Charge » de chaque projet (D-328). La saisir ou la modifier
+personne : la seule, rangée sur sa fiche (liste des personnes), la même que dans la rubrique « Charge » de chaque projet (D-328). La saisir ou la modifier
 ici la change partout. Un même nom présent dans plusieurs projets est signalé (« homonymie possible ») : le détail permet de
 vérifier.
 
@@ -134,12 +134,12 @@ qui ne lit pas toutes les personnes ne voit, pour une ressource dont il ne lit a
 
 **Élément en retard et temps passés.** Deux règles à connaître dans ce tableau :
 
-- un élément ouvert dont la fin (ou la seule date) est **passée** y est compté **« non planifié »**, comme dans l’onglet « Charge » du projet : son reste n’est reporté sur aucune semaine ni aucun mois. Il est listé à part, sous **« En retard, à replanifier »** (la charge sans date reste sous « Charge non planifiée (sans date) »), et chaque ligne ouvre l’onglet « Temps » du projet, section « À replanifier » ;
-- les **temps passés** et les **restes à faire** saisis dans l’onglet « Temps » sont **repris** ici, comme dans l’onglet « Charge » du projet : un élément qui a des temps compte pour son reste à faire, réparti à partir d’aujourd’hui (voir le [chapitre 6](06-risques-budget.md), « Temps passés »).
+- un élément ouvert dont la fin (ou la seule date) est **passée** y est compté **« non planifié »**, comme dans la rubrique « Charge » du projet : son reste n’est reporté sur aucune semaine ni aucun mois. Il est listé à part, sous **« En retard, à replanifier »** (la charge sans date reste sous « Charge non planifiée (sans date) »), et chaque ligne ouvre la rubrique « Temps » du projet, section « À replanifier » ;
+- les **temps passés** et les **restes à faire** saisis dans la rubrique « Temps » sont **repris** ici, comme dans la rubrique « Charge » du projet : un élément qui a des temps compte pour son reste à faire, réparti à partir d’aujourd’hui (voir le [chapitre 6](06-risques-budget.md), « Temps passés »).
 
 **Disponible de la semaine et reste à replanifier.** Sous chaque nom, l’écran dit le **disponible sur le plan** de la semaine (ou du mois) en cours : la capacité de la période moins la charge prévue, ou la surcharge ; et, à part, le reste **en retard à replanifier**, qui n’entre pas dans ce disponible. Exemple : 4 j de capacité, 3 j prévus cette semaine et 2 j en retard donnent « 1 j disponible sur le plan » et « 2 j à replanifier ». Sans capacité saisie, le disponible n’est pas calculé. Chaque cellule sans surcharge dit aussi son disponible (une cellule en surcharge n’affiche que « ▲ surcharge »).
 
-**Projet emprunté.** Dans ce tableau, un projet que l’on vous a prêté compte sa charge avec les jours de travail portés par le prêt, comme son onglet « Charge » ; l’écran le dit sous le tableau, dans « Règles de calcul » (« Projet emprunté « … » »), et les jours dits sous chaque nom restent ceux de votre espace : ils réduisent la capacité de chaque période, pas la charge de ce projet. Si les jours portés par le prêt ne se lisent pas, la charge de ce projet est répartie en jours du calendrier, jamais avec les jours de votre espace ; un prêt fait avant la mise à jour qui fait voyager les jours de travail (voir le [chapitre 16](16-partage-de-projet.md), « Jours de travail portés par un prêt ») ne porte aucun jour, et le projet compte alors avec les jours de votre espace.
+**Projet emprunté.** Dans ce tableau, un projet que l’on vous a prêté compte sa charge avec les jours de travail portés par le prêt, comme sa rubrique « Charge » ; l’écran le dit sous le tableau, dans « Règles de calcul » (« Projet emprunté « … » »), et les jours dits sous chaque nom restent ceux de votre espace : ils réduisent la capacité de chaque période, pas la charge de ce projet. Si les jours portés par le prêt ne se lisent pas, la charge de ce projet est répartie en jours du calendrier, jamais avec les jours de votre espace ; un prêt fait avant la mise à jour qui fait voyager les jours de travail (voir le [chapitre 16](16-partage-de-projet.md), « Jours de travail portés par un prêt ») ne porte aucun jour, et le projet compte alors avec les jours de votre espace.
 
 **Simuler un arbitrage.** Sous chaque personne chargée, le bouton **« Simuler un arbitrage »** ouvre une fenêtre où l’on compose un ou deux scénarios : reporter un élément de quelques jours de travail (les tâches qui le suivent dans le même projet sont repoussées avec lui, comme dans le Gantt et le lissage), le réaffecter à une autre personne en entier ou en partie (renfort ; la personne se choisit dans la liste des personnes de l’unité, et un nom hors de cette liste est signalé), ou reprendre un reste en retard sur la semaine en cours ou les suivantes. La fenêtre compare côte à côte l’état actuel et chaque scénario : capacité, charge de la période en cours et disponible ou surcharge, reste en retard, charge par période, éléments déplacés, jalons et fin de chaque projet. À côté du reste en retard d’une personne, **« Simuler la reprise cette semaine »** ouvre la même fenêtre avec la reprise de tout ce reste déjà composée. Elle ne porte que sur les éléments que votre compte lit. Simulation : rien n’est écrit. Projets, éléments, personnes et capacités restent inchangés tant que vous n’appliquez pas un scénario.
 
@@ -161,7 +161,7 @@ ne change rien aux projets.
   sans date n’est pas placé. Le trait pointillé est **aujourd’hui**.
 - Les étapes et leurs fins prévues ne sont montrées que pour les projets dont vous lisez la fiche ; sinon la ligne dit
   « Étapes non lues ». Un projet que vous ne voyez pas n’a pas de ligne, et ses dates ne comptent pas dans l’échelle.
-- « ⚠ N dépendances en conflit » reprend le nombre de l’onglet « Dépendances » et y mène d’un clic.
+- « ⚠ N dépendances en conflit » reprend le nombre de la rubrique « Dépendances » et y mène d’un clic.
 - Le nom du projet est un bouton : clic ou Entrée ouvre le projet. Chaque ligne a aussi une phrase lue par le lecteur
   d’écran, qui dit la même chose que le dessin (période, étape en cours, fins prévues, jalons, conflits).
 - La case « Inclure les projets clôturés et archivés » s’applique comme dans les autres onglets.

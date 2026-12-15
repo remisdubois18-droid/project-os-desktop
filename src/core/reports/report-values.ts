@@ -410,9 +410,9 @@ export function committeeIndicators(p: CommitteeIndicatorsInput): CommitteeIndic
         detail: null,
         unit,
         asOf,
-        rule: `somme des temps saisis en « ${unit} » (onglet « Temps »)`,
+        rule: `somme des temps saisis en « ${unit} » (rubrique « Temps »)`,
         exclusions: ['temps saisis dans une autre unité (dits sous les indicateurs)'],
-        sources: [`temps saisis sur les éléments ${whose} (onglet « Temps »)`],
+        sources: [`temps saisis sur les éléments ${whose} (rubrique « Temps »)`],
         missing: unknown ?? (m.actual.status === 'na' ? m.actual.reason : null),
       },
       {
@@ -422,9 +422,9 @@ export function committeeIndicators(p: CommitteeIndicatorsInput): CommitteeIndic
         detail: null,
         unit,
         asOf,
-        rule: 'somme des restes connus : prévu moins temps saisis, ou dernière réestimation (onglet « Temps »)',
+        rule: 'somme des restes connus : prévu moins temps saisis, ou dernière réestimation (rubrique « Temps »)',
         exclusions: m.remaining.status === 'ok' && m.remaining.unknown > 0 ? [unknownRemainingText(m.remaining.unknown)] : [],
-        sources: [`prévus, temps saisis et réestimations des éléments ${whose} (onglet « Temps »)`],
+        sources: [`prévus, temps saisis et réestimations des éléments ${whose} (rubrique « Temps »)`],
         missing: unknown ?? (m.remaining.status === 'na' ? m.remaining.reason : null),
       },
     );

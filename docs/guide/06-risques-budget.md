@@ -15,7 +15,7 @@ Cas d’usage : UC-17, UC-18. [Retour au sommaire](README.md)
 
 ## Risques
 
-Les risques se suivent dans l’onglet **RAID** du projet, section **Risques** (un seul lieu pour les risques) :
+Les risques se suivent dans la rubrique **RAID** du projet, section **Risques** (un seul lieu pour les risques) :
 
 - **Nouvel élément : Risque** : titre, **Probabilité**, **Impact** (listes définies par la méthode), stratégie de
   traitement ;
@@ -34,7 +34,7 @@ le montre. Le niveau de risque peut aussi figurer en colonne dans une liste ou s
 
 ## RAID : risques, actions, problèmes, décisions
 
-L’onglet **RAID** d’un projet (groupe « Pilotage ») montre en un seul endroit les **risques**, les **problèmes**, les
+La rubrique **RAID** d’un projet (famille « Gouverner » du menu du projet) montre en un seul endroit les **risques**, les **problèmes**, les
 **décisions** et les **actions**. Il apparaît si la méthode a un type de risque, d’action ou de décision, ou un réglage
 RAID.
 
@@ -114,7 +114,7 @@ payé). L’onglet affiche les totaux avec **leur règle de calcul**, les écart
 d’alerte de la méthode, enveloppe de la fiche projet, **dépassement du payé au-delà du commandé** tant qu’il n’est pas
 traité) et les ventilations. Une ligne annulée est exclue des totaux, et c’est écrit.
 
-Pour retrouver **pourquoi** le budget a bougé, l’onglet **Impacts et fins réelles** montre le bloc **Écarts au budget et décisions** :
+Pour retrouver **pourquoi** le budget a bougé, la rubrique **Impacts et fins réelles** montre le bloc **Écarts au budget et décisions** :
 montants de la première référence et d’aujourd’hui, part due aux décisions posées depuis (hausses approuvées reportées, prévus baissés par
 une économie), et chaque demande approuvée avec l’effet posé : une économie approuvée reste « à constater plus tard » tant qu’aucun effet
 n’est choisi ; libérée, elle a baissé l’enveloppe, et le prévu d’une ligne si la case a été cochée ; réaffectée, elle a déplacé du prévu
@@ -218,7 +218,7 @@ Intégré au produit assemblé et essayé sous Linux (vérification complète du
 
 ### Dépassements
 
-Sous les alertes de l’onglet « Budget », la section **« Dépassements »** liste les dépassements du payé au-delà du commandé
+Sous les alertes de la rubrique « Budget », la section **« Dépassements »** liste les dépassements du payé au-delà du commandé
 des lignes du budget **que votre compte lit**, par référence de ligne puis par date.
 
 - **Repliée** (à chaque ouverture de l’onglet) : l’état présent seulement — les lignes en dépassement aujourd’hui, avec
@@ -513,11 +513,11 @@ absence, la case « Alsace-Moselle ») sur une date passée recompte aussi la ch
 
 *Section du chantier BAO-26, étape 4 (UC-18) : intégrée et vérifiée sur le produit assemblé (Linux, vérification complète du 2026-11-27) ; Windows non vérifié.*
 
-Onglet **Lissage** (présent quand la méthode configure la charge, comme l’onglet « Charge ») : le bouton **Proposer un lissage** cherche, pour chaque période en
-surcharge de l’onglet « Charge », des éléments à repousser pour que la charge de chaque personne tienne dans sa capacité. Il ne fait que **proposer** :
+Onglet **Lissage** (présent quand la méthode configure la charge, comme la rubrique « Charge ») : le bouton **Proposer un lissage** cherche, pour chaque période en
+surcharge de la rubrique « Charge », des éléments à repousser pour que la charge de chaque personne tienne dans sa capacité. Il ne fait que **proposer** :
 chaque proposition dit l’élément, ses dates avant et après, la raison (« Surcharge de Claire — Semaine du 01/03/2027 : 8 j pour une capacité de 5 j ») et la marge
 employée. Cochez ce que vous acceptez, puis **Appliquer les propositions cochées** : les dates sont écrites en une seule action, qu’un seul **Annuler** défait
-(il reste offert si vous allez voir l’onglet « Charge » puis revenez). Après l’application, la charge est recalculée dans l’onglet « Charge ».
+(il reste offert si vous allez voir la rubrique « Charge » puis revenez). Après l’application, la charge est recalculée dans la rubrique « Charge ».
 
 Les règles, écrites aussi à l’écran :
 
@@ -530,7 +530,7 @@ Les règles, écrites aussi à l’écran :
   assez, la fin du projet ne bouge pas).
 - Au-delà, la proposition repousse la fin du projet : elle est montrée à part et décochée ; vous choisissez.
 - La durée d’un élément repoussé est gardée en jours de travail de sa personne responsable, sinon de l’équipe ; la charge et la capacité sont comptées comme dans
-  l’onglet « Charge ».
+  la rubrique « Charge ».
 
 Parmi les éléments d’une période en surcharge, le moins critique (la plus grande marge totale du Gantt) est essayé d’abord, et repoussé du plus petit nombre de
 jours de travail qui fait tenir la période ; un repoussement n’est retenu que s’il ne crée ni n’aggrave une autre surcharge. Une surcharge qu’aucun repoussement ne
@@ -550,21 +550,21 @@ Limites : le lissage porte sur un projet ; la charge des autres projets n’est 
 une écriture échoue en cours, la phrase dit ce qui est écrit et « Annuler » remet cette partie. Un élément suivi par une tâche d’un autre projet, ou par une tâche sans
 dates, n’est jamais repoussé (le lien ne pourrait pas être vérifié). Les jours de travail sont ceux que lit votre compte : si vous ne lisez pas les jours d’une
 personne, ceux de l’équipe servent au calcul, la ligne le dit (« Calculé sur les jours de l’équipe : ceux de la personne ne sont pas lisibles par votre
-compte. »), et l’onglet « Charge » (compté par le logiciel avec tous les jours) peut alors différer légèrement après application.
+compte. »), et la rubrique « Charge » (compté par le logiciel avec tous les jours) peut alors différer légèrement après application.
 
 ## Ressources : taux, affectations et coût
 
 *Paragraphe du chantier BAO-5 (UC-18) : intégré et vérifié sur le produit assemblé (Linux, vérification complète du 2026-11-20 pour l’onglet, du 2026-11-23 pour la charge partagée du portefeuille) ; Windows non vérifié
 (l’état fait foi dans `STATUS.md`).*
 
-L’onglet **Ressources** d’un projet (à côté de « Budget » et de « Charge », quand la méthode du projet compte une charge) sert à **prévoir une charge et un
+La rubrique **Ressources** d’un projet (à côté de « Budget » et de « Charge », quand la méthode du projet compte une charge) sert à **prévoir une charge et un
 coût** : qui porte quelle part de la charge d’un élément, et ce que cette charge coûte au taux de chaque personne. Il ne note ni ne classe personne, et ne
 compare pas les personnes entre elles.
 
 **Affecter plusieurs personnes à un élément.** Dans « Affectations des éléments », le bouton « Affecter » ouvre la liste des parts d’un élément : une ligne
 par personne, avec sa part en %. Les personnes sont celles de la liste des personnes (voir ci-dessous) : inscrivez-y d’abord un prestataire sans compte. Le
 total ne dépasse pas 100 % ; au-delà, rien n’est enregistré. Le **reste** (100 % moins le total) reste sur la personne du champ « personne » de l’élément,
-sinon il est « sans ressource ». Exemple : 10 jours, Marie à 60 % et Paul à 40 %, donnent 6 jours pour Marie et 4 jours pour Paul. L’onglet « Charge » compte
+sinon il est « sans ressource ». Exemple : 10 jours, Marie à 60 % et Paul à 40 %, donnent 6 jours pour Marie et 4 jours pour Paul. La rubrique « Charge » compte
 alors l’élément par part, chaque part avec les jours de travail de sa personne. Sans affectation, rien ne change : la charge entière va à la personne du
 champ « personne », comme avant. L’élément lui-même n’est pas modifié.
 
@@ -601,7 +601,7 @@ Limites :
 
 - Les taux et les affectations sont enregistrés **sur ce poste seulement** : ils ne sont ni dans le fichier d’un projet ni envoyés aux autres postes. Un
   projet ouvert sur un autre poste n’a ni taux ni affectations.
-- **Charge partagée du portefeuille.** Elle suit les mêmes règles que l’onglet « Charge » de chaque projet : un élément affecté à plusieurs
+- **Charge partagée du portefeuille.** Elle suit les mêmes règles que la rubrique « Charge » de chaque projet : un élément affecté à plusieurs
   personnes est compté par part, chacune sous sa personne ; un élément qui a des temps passés ou un reste réestimé compte pour son reste à
   faire ; un élément ouvert dont la fin est passée est « non planifié ». Un compte qui ne lit qu’une partie d’un projet voit la même
   répartition, sur les seuls éléments qu’il lit. Les parts d’affectation d’un projet n’y sont comptées que pour un compte qui lit « Budget et
@@ -611,7 +611,7 @@ Limites :
 - Dupliquer un élément ou un projet ne copie pas ses affectations.
 - Si une personne est renommée puis fusionnée avant toute nouvelle saisie dans cet onglet, ses affectations peuvent être dites « personne retirée de la
   liste » au lieu de suivre la personne gardée : affectez-la de nouveau.
-- Dans l’onglet « Charge », un élément sans date affecté à deux personnes paraît deux fois dans « Charge non planifiée », une fois par part.
+- Dans la rubrique « Charge », un élément sans date affecté à deux personnes paraît deux fois dans « Charge non planifiée », une fois par part.
 - Le taux d’une personne retirée de la liste n’est plus affiché ni appliqué, mais il reste enregistré sur ce poste : aucun écran ne permet encore de
   l’effacer.
 - Si une personne est retirée de la liste puis que son nom devient l’autre écriture d’une autre personne (par une fusion) avant toute nouvelle saisie dans
@@ -619,7 +619,7 @@ Limites :
 - La charge de chaque part est arrondie au centième. La somme des parts d’un élément peut donc différer de sa charge d’un centième : 1 jour réparti en trois
   parts de 33,33 % donne trois fois 0,33 jour.
 - Un compte dont les droits ne couvrent pas tout le projet (droits sur certains éléments, sur un type d’élément ou sur un autre projet seulement) ne lit pas
-  l’onglet « Ressources » : l’onglet le lui dit. Avec la lecture « Budget et charge » du projet, il lit l’onglet pour les seuls éléments qu’il lit.
+  la rubrique « Ressources » : la rubrique le lui dit. Avec la lecture « Budget et charge » du projet, il lit l’onglet pour les seuls éléments qu’il lit.
 
 ## Personnes : liste, choix et fusion confirmée
 
@@ -736,7 +736,7 @@ différentes » ne vaut que pour les deux noms écrits ainsi ; deux homonymes re
 
 ## Temps passés
 
-L’onglet **Temps** d’un projet est affiché quand la méthode du projet configure la charge. Il sert à suivre l’**avancement** et le **reste à faire** des
+La rubrique **Temps** d’un projet est affichée quand la méthode du projet configure la charge. Elle sert à suivre l’**avancement** et le **reste à faire** des
 éléments, pas à évaluer les personnes : il n’y a ni classement, ni alerte de feuille non remplie, ni total comparé entre personnes.
 
 **Feuille de temps de la semaine.** Une grille : une ligne par élément qui porte une charge, une colonne par jour, du lundi au dimanche. Chaque case reçoit
@@ -853,26 +853,26 @@ mis à la corbeille ne comptent plus ; ils ne sont pas effacés et reviennent si
 Si une personne est **retirée de la liste**, ses temps restent comptés dans le réalisé, sans nom ; un responsable du projet peut les effacer. Si la méthode
 du projet change d’unité de charge, les temps saisis dans l’ancienne unité ne sont ni comptés ni convertis, et l’écran le dit : saisissez-les de nouveau.
 
-**Prévu par personne.** Quand un élément est affecté à plusieurs personnes (onglet « Ressources »), le prévu de chacune est sa part de la charge :
+**Prévu par personne.** Quand un élément est affecté à plusieurs personnes (rubrique « Ressources »), le prévu de chacune est sa part de la charge :
 10 jours, Marie à 60 % et Paul à 40 %, donnent 6 jours prévus pour Marie et 4 pour Paul ; la part non affectée revient à la personne en charge de
 l’élément. Sans affectation, tout le prévu est à la personne en charge. Vous lisez votre propre prévu à côté de vos temps (« 1 sur 6 prévus pour
 moi ») ; un responsable du projet lit, dans « par personne », le réalisé et le prévu de chacun (« 4 j passés, 6 j prévus »). Ce sont deux nombres côte
 à côte, sans classement ni appréciation : l’écart se lit par élément. Le prévu des autres personnes vient des affectations : avec un rôle sur mesure
 qui saisit pour les autres sans lire les ressources du projet, « par personne » ne donne que le réalisé ; votre propre prévu vous reste affiché.
 
-**Le reste à faire dans l’onglet « Charge ».** Dès qu’un élément non terminé a des temps passés ou un reste à faire réestimé, l’onglet « Charge »
+**Le reste à faire dans la rubrique « Charge ».** Dès qu’un élément non terminé a des temps passés ou un reste à faire réestimé, la rubrique « Charge »
 compte son **reste à faire** à la place de sa charge entière : 10 jours prévus et 4 jours passés comptent pour 6 jours. Ce reste est réparti à
 partir d’aujourd’hui, ce jour compris, jusqu’à la fin de l’élément (un début à venir est gardé) : le travail du jour compte au jour même. Il est réparti selon les parts des personnes affectées : 6 jours restants, à 60 % et
 40 %, donnent 3,6 jours et 2,4 jours. Un élément sans aucun temps compte pour sa charge entière, qui est son reste. Un élément **en retard** (sa
 fin, ou sa seule date, est avant aujourd’hui ; une fin aujourd’hui reste planifiée aujourd’hui) qui garde un reste est compté « non planifié » : son reste n’est reporté sur aucune date, et une
-phrase de l’onglet le dit. Il est listé à part, sous **« En retard, à replanifier »**, dont chaque ligne ouvre l’onglet « Temps », section « À replanifier » ; la charge sans date reste sous « Charge non planifiée (sans date) », et la colonne « Non planifiée » dit « dont … en retard » pour chaque personne (la fiche ressource dit aussi ce reste en retard). Chaque élément en retard est marqué par la charge du projet elle-même : l’onglet ne lit jamais la charge partagée du portefeuille, et un compte qui ne lit que ce projet, ou qu’une partie de ses éléments, voit la même séparation sur les éléments qu’il lit. Si ces marques ne redonnent pas la part en retard dite pour chaque personne, l’écran montre une seule liste « Charge non planifiée (en retard ou sans date) » qui dit la part en retard, sans distinguer les éléments. C’est vrai aussi d’un élément en retard **sans aucun temps** : sa charge entière est « non planifiée », et il figure
-dans la section « À replanifier » de l’onglet « Temps » (les deux listent les mêmes éléments). Un reste nul ne compte plus. Un compte qui ne lit qu’une partie des éléments voit la même règle, sur les seuls éléments
-qu’il lit. L’onglet « Charge » montre le travail qui **reste à faire** : un élément terminé n’y compte **jamais**, ni un élément annulé, même si la
-méthode coche « compter les terminés » ; cette case n’a plus d’effet sur l’onglet « Charge », ni sur la charge partagée du portefeuille.
+phrase de l’onglet le dit. Il est listé à part, sous **« En retard, à replanifier »**, dont chaque ligne ouvre la rubrique « Temps », section « À replanifier » ; la charge sans date reste sous « Charge non planifiée (sans date) », et la colonne « Non planifiée » dit « dont … en retard » pour chaque personne (la fiche ressource dit aussi ce reste en retard). Chaque élément en retard est marqué par la charge du projet elle-même : l’onglet ne lit jamais la charge partagée du portefeuille, et un compte qui ne lit que ce projet, ou qu’une partie de ses éléments, voit la même séparation sur les éléments qu’il lit. Si ces marques ne redonnent pas la part en retard dite pour chaque personne, l’écran montre une seule liste « Charge non planifiée (en retard ou sans date) » qui dit la part en retard, sans distinguer les éléments. C’est vrai aussi d’un élément en retard **sans aucun temps** : sa charge entière est « non planifiée », et il figure
+dans la section « À replanifier » de la rubrique « Temps » (les deux listent les mêmes éléments). Un reste nul ne compte plus. Un compte qui ne lit qu’une partie des éléments voit la même règle, sur les seuls éléments
+qu’il lit. La rubrique « Charge » montre le travail qui **reste à faire** : un élément terminé n’y compte **jamais**, ni un élément annulé, même si la
+méthode coche « compter les terminés » ; cette case n’a plus d’effet sur la rubrique « Charge », ni sur la charge partagée du portefeuille.
 
-**À replanifier.** En tête de l’onglet « Temps », la section **À replanifier** liste les éléments ouverts dont la fin (ou la seule date) est
+**À replanifier.** En tête de la rubrique « Temps », la section **À replanifier** liste les éléments ouverts dont la fin (ou la seule date) est
 passée et qui gardent un reste à faire : « 3 éléments à replanifier : leur fin est passée et il leur reste du travail ; mettez leur date à jour
-pour réduire l’écart ». Leur reste reste compté « non planifié » dans l’onglet « Charge », qui renvoie à cette section. L’alerte porte sur un
+pour réduire l’écart ». Leur reste reste compté « non planifié » dans la rubrique « Charge », qui renvoie à cette section. L’alerte porte sur un
 élément, jamais sur une personne. Pour chaque élément, deux **propositions de date de fin**, calculées par le produit — aucune ne vient de
 l’assistant —, avec la règle et les nombres employés :
 
@@ -888,7 +888,7 @@ l’assistant —, avec la règle et les nombres employés :
 
 Une proposition dont le reste ne finit pas dans les **10 ans** à partir d’aujourd’hui n’est pas faite, et la phrase le dit. La personne en
 charge est reconnue sous toutes les écritures de son nom (liste des personnes) ; la mention « affecté à plusieurs personnes » vient des
-affectations de l’onglet « Ressources » (lues à l’ouverture de l’onglet, et de nouveau quand une affectation du projet change).
+affectations de la rubrique « Ressources » (lues à l’ouverture de l’onglet, et de nouveau quand une affectation du projet change).
 
 Les jours de travail sont ceux de la personne en charge, sinon ceux de l’équipe ; s’ils ne sont pas lus, chaque jour du calendrier compte, et la
 phrase le dit. Un élément affecté à plusieurs personnes est calculé avec les jours et la capacité de la personne en charge. Sans prévu, sans date
@@ -923,11 +923,11 @@ Ce que le bloc ne fait pas, et ses limites :
 - il ne montre rien d’un projet ou d’un élément que vous ne lisez pas : ni son nom, ni ses temps dans un total ;
 - la saisie n’est offerte dans un projet que s’il se modifie encore et si l’un de vos rôles porte, sans condition, le droit « Saisir ses propres
   temps passés » dans ce projet ; sinon ses lignes se lisent, avec la raison ;
-- vous ne saisissez que **vos** temps : pour une autre personne, un responsable passe par l’onglet « Temps » du projet ;
+- vous ne saisissez que **vos** temps : pour une autre personne, un responsable passe par la rubrique « Temps » du projet ;
 - **rien ne se vise ici** : personne n’approuve ses propres heures. Un jour couvert par un visa est verrouillé et le bloc le dit ; une période
-  refusée affiche son motif ; viser, refuser ou retirer un visa se fait dans l’onglet « Temps » du projet, par un autre compte ;
+  refusée affiche son motif ; viser, refuser ou retirer un visa se fait dans la rubrique « Temps » du projet, par un autre compte ;
 - les **notes** ne se saisissent pas ici : une case qui en porte une le signale (✎), et vider cette case retire aussi sa note — le bloc le dit
-  avant l’envoi ; pour écrire une note, passez par l’onglet « Temps » du projet ;
+  avant l’envoi ; pour écrire une note, passez par la rubrique « Temps » du projet ;
 - un temps saisi un jour non travaillé est accepté et signalé, comme dans l’onglet ;
 - un compte **rattaché à aucune personne** de la liste des personnes ne peut pas saisir : le bloc le dit une fois, et ne crée aucune personne ;
 - les cases **non enregistrées** ne sont gardées nulle part : elles sont perdues si vous changez de semaine, quittez « Mon travail », changez de
@@ -941,9 +941,9 @@ Ce que le bloc ne fait pas, et ses limites :
 
 Limites : les temps sont **gardés sur ce poste** et ne sont pas encore copiés sur les autres postes de l’équipe — la charge d’un projet peut donc
 différer d’un poste à l’autre tant que les temps n’y sont pas les mêmes ; la **charge partagée du portefeuille** applique la même règle du retard
-(un élément ouvert dont la fin est passée y est « non planifié », comme dans l’onglet « Charge »), et elle reprend les temps et les restes à faire (voir
-« Charge partagée du portefeuille » ci-dessus) ; le Studio propose encore la case « compter les terminés », qui n’a plus d’effet ni sur la charge ni sur le coût ; la **charge totale par personne** de l’onglet « Ressources » compte, elle, les éléments **terminés**
-(c’est la charge totale), alors que l’onglet « Charge » montre le reste à faire, terminés exclus : les deux chiffres diffèrent donc d’autant ; la feuille de temps commune à tous les projets est celle de « Mon travail », pour ses propres temps seulement (voir ci-dessus) ; il n’y a pas
+(un élément ouvert dont la fin est passée y est « non planifié », comme dans la rubrique « Charge »), et elle reprend les temps et les restes à faire (voir
+« Charge partagée du portefeuille » ci-dessus) ; le Studio propose encore la case « compter les terminés », qui n’a plus d’effet ni sur la charge ni sur le coût ; la **charge totale par personne** de la rubrique « Ressources » compte, elle, les éléments **terminés**
+(c’est la charge totale), alors que la rubrique « Charge » montre le reste à faire, terminés exclus : les deux chiffres diffèrent donc d’autant ; la feuille de temps commune à tous les projets est celle de « Mon travail », pour ses propres temps seulement (voir ci-dessus) ; il n’y a pas
 d’export des temps ; après la fusion confirmée de deux personnes de la liste, les temps de la personne absorbée **suivent la personne gardée** (même élément et même
 jour : additionnés ; ni la date ni l’auteur de la saisie ne changent ; un visa dont la période reçoit ainsi des temps est levé, sans ligne au Journal),
 sauf dans un projet clôturé, archivé ou supprimé — rien n’y est réécrit, aucun visa n’y bouge, et rouvrir le projet ensuite ne rattrape rien — et, en
@@ -952,7 +952,7 @@ qu’un temps saisi dans une autre unité le même jour sur le même élément (
 un responsable corrige la grille au besoin ; un compte qui tient la liste peut encore fusionner vers une personne sans compte puis lier son propre
 compte à cette personne, et lire alors ces temps comme les siens (sujet « équipe et droits », non réglé) ; un projet donné à un autre poste (prêt)
 n’est pas traité à part : les temps y suivent comme dans un projet actif ; une personne liée à deux comptes n’est pas reconnue ; les affectations de
-l’onglet « Ressources » suivent une fusion autrement (à la lecture, par le nom), sans ces exceptions ; si un élément et ses sous-tâches portent chacun une charge, le prévu est compté deux fois dans les totaux.
+la rubrique « Ressources » suivent une fusion autrement (à la lecture, par le nom), sans ces exceptions ; si un élément et ses sous-tâches portent chacun une charge, le prévu est compté deux fois dans les totaux.
 
 ## Au tableau de bord
 
@@ -1061,7 +1061,7 @@ illisible n’apparaît nulle part dans la réponse, et les alertes d’un objet
 
 ## Analyses du projet
 
-L’onglet **Analyses** (groupe « Pilotage ») range des analyses du projet, **selon la méthode** du projet. Une analyse est un
+La rubrique **Analyses** (famille « Piloter » du menu du projet) range des analyses du projet, **selon la méthode** du projet. Une analyse est un
 **instantané** saisi par une personne : rien n’y est recalculé seul, rien n’y est décidé, rien n’est écrit dans le registre des décisions.
 
 **Où l’onglet apparaît.** Il est présent :

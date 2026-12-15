@@ -98,7 +98,7 @@ describe('mandat-l4-1 — écran « Charge partagée »', () => {
     expect(late).toContain('En retard, à replanifier');
     expect(late).toContain('Ancien');
     expect(late).not.toContain('Sans date');
-    expect(late).toContain('ouvrir « À replanifier » (onglet « Temps » du projet)');
+    expect(late).toContain('ouvrir « À replanifier » (rubrique « Temps » du projet)');
     expect(undated).toContain('Sans date');
     expect(undated).not.toContain('Ancien');
     expect(undated).toContain('ouvrir la charge du projet');
@@ -148,7 +148,7 @@ describe('mandat-l4-1 — guide 07 corrigé (L4-guide07)', () => {
   const guide = fs.readFileSync(new URL('../../docs/guide/07-portefeuille.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
   it('les temps passés et les restes à faire sont repris dans la charge partagée ; le retard est listé à part', () => {
     expect(guide).not.toContain('ne sont **pas repris** ici');
-    expect(guide).toContain('les **temps passés** et les **restes à faire** saisis dans l’onglet « Temps » sont **repris** ici');
+    expect(guide).toContain('les **temps passés** et les **restes à faire** saisis dans la rubrique « Temps » sont **repris** ici');
     expect(guide).toContain('« En retard, à replanifier »');
     expect(guide).toContain('4 j de capacité, 3 j prévus cette semaine et 2 j en retard donnent « 1 j disponible sur le plan » et « 2 j à replanifier »');
   });

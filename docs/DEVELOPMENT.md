@@ -71,12 +71,15 @@ Pour repartir de zéro sans toucher à vos données : `PROJECT_OS_USER_DATA=/tmp
 - Chaque chantier travaille sur sa branche, ouvre une PR vers `main` et met à jour la ligne de `docs/STATUS.md` qu'il
   change ; les vérifications automatiques (`.github/workflows/verifications.yml`) tournent sur chaque PR.
 - Recette Windows : `.github/workflows/recette-windows.yml`.
-- **Barre du projet dans les e2e** (chantier ONGLETS-PLUS, D-260, D-261) : un essai (e2e, aide de `tests/fixtures/`
-  ou essai de `tests/qualite/` : la règle vaut aussi pour ces deux dossiers) n'ouvre, n'attend ni ne liste un
-  onglet de la barre « Rubriques du projet » que par `ongletProjet(page, nom, { exact })` ou `ongletsProjet(page)`
+- **Navigation dans les e2e** (D-260, D-261, mise à jour pour les cinq parties D-348) : un essai (e2e, aide de
+  `tests/fixtures/` ou essai de `tests/qualite/` : la règle vaut aussi pour ces deux dossiers) n'ouvre, n'attend ni ne
+  liste une rubrique du menu du projet (nav « Menu du projet », familles Piloter / Gouverner / Produire) que par
+  `ongletProjet(page, nom, { exact })`, `rubriqueProjet(page, nom)` ou `ongletsProjet(page)`
   (`tests/e2e/helpers/onglets-projet.ts`) ; jamais par `getByRole('tab', …)`, `getByRole('tablist', …)`, `[role="tab"]`,
-  `[data-tab…]` ou `.tab-group-label`. Les autres barres (Studio, portefeuille, sous-onglets d'un module, étapes d'une
-  réunion) gardent leur clic direct, par le nom écrit de l'onglet (un nom en variable, `[role="tab"]`, `[data-tab…]` ou un
-  `tablist` sans nom y passent par une exception). La garde `tests/unit/onglets-projet-garde.test.ts` (comprise dans `npm test`) le
-  vérifie ; une exception s'y écrit avec son fichier, son motif, son nombre exact et sa raison. Pourquoi : quand la
-  place manquera, les onglets du projet passeront dans un menu « Plus » (étape 2) ; seule l'aide saura les y trouver.
+  `[data-tab…]` ou `.tab-group-label`. Les parties de l'application et leurs rubriques passent par `partie(page, nom)`,
+  `rubrique(page, nom)`, `entreeRubrique` et `ouvrirProjet` (`tests/e2e/helpers/espaces.ts`). Les autres barres (Studio,
+  portefeuille, sous-onglets d'un module, étapes d'une réunion) gardent leur clic direct, par le nom écrit de l'onglet (un
+  nom en variable, `[role="tab"]`, `[data-tab…]` ou un `tablist` sans nom y passent par une exception). La garde
+  `tests/unit/onglets-projet-garde.test.ts` (comprise dans `npm test`) le vérifie ; une exception s'y écrit avec son
+  fichier, son motif, son nombre exact et sa raison. Pourquoi : le rangement des menus peut encore changer ; seules ces
+  aides savent où se trouve une rubrique.
