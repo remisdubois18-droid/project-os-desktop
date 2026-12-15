@@ -37,7 +37,7 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | UC-22 | Clôturer et archiver | vérifié (Linux), archivage du projet compris | `fin-b1-archivage.spec.ts`, `phases.spec.ts` |
 | UC-23 | Modèles documentaires | vérifié (Linux) pour DOCX, ODT, bibliothèque générique et contenu actif ; autres formats partiels selon `docs/formats/MATRICE.md` ; Word non vérifié | `communications.spec.ts`, `scr-seance-compte-rendu.spec.ts`, `formats.spec.ts` |
 | UC-24 | Lier modèle et champs | vérifié (Linux) | `communications.spec.ts` |
-| UC-25 | Générer un document | vérifié (Linux) | `documents-dossier-accueil.spec.ts`, `documents-dossier-poste-neuf.spec.ts`, `documents-dossier-partage.spec.ts` |
+| UC-25 | Générer un document | vérifié (Linux) ; un document par ligne d'une liste XLSX, ODS ou CSV en une action (D-345) | `d345-publipostage.spec.ts`, `documents-dossier-accueil.spec.ts`, `documents-dossier-poste-neuf.spec.ts`, `documents-dossier-partage.spec.ts` |
 | UC-26 | Ouvrir avec un éditeur | vérifié (Linux) avec ouverture système simulée | `fin-b1-editeur.spec.ts`, `documents.spec.ts` |
 | UC-27 | Statut, version, recherche | vérifié (Linux) | `documents-dossier-partage.spec.ts`, `module-data.spec.ts` |
 | UC-28 | Divergence documentaire | vérifié (Linux) pour DOCX, ODT, XLSX et ODS ; présentations : limite dite à l’écran (non prises en charge) | `fin-d-divergence-formats.spec.ts` |

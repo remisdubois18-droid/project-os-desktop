@@ -16,6 +16,8 @@ import { converterStatus } from './converter';
 import { conversionNote, derivePdf, exportPdf, LEGACY_FORMATS, PreviewStore, previewFileText, previewPdf, withImportableSource, withPublisherText } from './conversions';
 import { exportPlanningPdf, exportProjectPlanXml, exportProjectXml } from './planning-export';
 import { exportOfficeFile, exportVersionCopy, identicalVersionCopy } from './office-export';
+import { documentsMergeHandlers } from './merge-list';
+import type { DocumentsMergeApi } from '../../../core/contracts/api/documents-merge';
 import { DocumentService } from './service';
 import { type ExternalChange, type ExternalSyncParams, type ExternalSyncRefusal } from './service-support';
 import { oneBeyondReader, oneStatus, readOne, snapshotOne, type OneSourceSnapshot } from './one';
@@ -214,7 +216,7 @@ async function exportOriginal(ctx: ModuleContext, documents: DocumentService, p:
 }
 
 
-function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsApi & string> {
+function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsApi | keyof DocumentsMergeApi) & string> {
   const d = () => ctx.requireSession().service('documents', (s) => new DocumentService(s));
   /**
    * Relevé d'une copie OneNote avant un import de version : une opération à part (« enregistrer une version », rejouée
@@ -324,6 +326,8 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsAp
     'documents.list': (p) => d().list(p.projectId, p.includeArchived),
     'documents.get': (p) => d().get(p.documentId),
     'documents.generate': (p) => d().generate(p),
+    // D-345 (US-052) : génération par lots depuis une liste, contrat propre (`documents-merge.ts`).
+    ...documentsMergeHandlers(d),
     'documents.importFile': (p) => {
       const documents = d(); // Conserver la session de l’appel pendant la conversion asynchrone.
       if (isProgramFile(p.sourcePath)) throw new PosError('VALIDATION', PROGRAM_IMPORT_REFUSAL); // Avant toute lecture ou conversion.
@@ -573,6 +577,8 @@ export const documentsModule: BackendModule = {
       'documents.reviewTemplate',
       'documents.reusePlan',
       'documents.reuseSources',
+      // D-345 : lecture d'une liste sur le poste, jamais captée (la génération d'une ligne se journalise comme `generate`).
+      'documents.readMergeList',
     ],
   },
   // Portées des tables (R-48, proposées par K au lot L0, transmises par LIV-20261006-1610-L). Modèles : tout l'espace ;
