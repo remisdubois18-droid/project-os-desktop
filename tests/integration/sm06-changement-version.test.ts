@@ -78,7 +78,7 @@ const CAS: { nom: string; decisions: number; mutate: (d: MethodDefinition) => vo
 describe('SM-06 (1) M1 — la date prévue survit à un aller-retour de version', () => {
   it('planned_end retrouvée après migration puis retour arrière', async () => {
     const r = await creerProjet(0, false);
-    await app.call('phases.plan', { projectId: r.p.id, phaseKey: 'cadrage', plannedEnd: '2027-03-01' });
+    await app.call('phases.plan', { projectId: r.p.id, phaseKey: 'cadrage', plannedEnd: '2027-03-01', previousPlannedEnd: null });
     const avant = await r.etat();
     expect(avant.plannedEnds[0]).toEqual(['cadrage', '2027-03-01']);
     const v = await r.v2((d) => void d.phases.push({ key: 'bilan', label: 'Bilan' }));
@@ -191,7 +191,7 @@ describe('SM-06 (6) — méthodes fournies : le plan ne change pas', () => {
 describe('SM-06 (7) — rien d’historique perdu au retour arrière', () => {
   it('décisions, historique, étapes (toutes colonnes) : rien ne disparaît', async () => {
     const r = await creerProjet(1, true);
-    await app.call('phases.plan', { projectId: r.p.id, phaseKey: 'realisation', plannedEnd: '2027-03-01' });
+    await app.call('phases.plan', { projectId: r.p.id, phaseKey: 'realisation', plannedEnd: '2027-03-01', previousPlannedEnd: null });
     const decisionsAvant = (await app.call('phases.overview', { projectId: r.p.id })).decisions;
     const histAvant = (await app.call('history.list', { entityId: r.p.id, limit: 500 })) as unknown[];
     const etatAvant = await r.etat();
