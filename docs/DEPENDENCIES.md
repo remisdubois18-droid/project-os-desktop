@@ -399,8 +399,9 @@ l’installateur Windows : JAR épinglés par SHA-256, source de MPXJ (`sources/
 LGPL-2.1 et Apache-2.0, avis de tiers et `REMPLACER-MPXJ.txt`. Remplaçabilité (LGPL § 6) : un `mpxj.jar` déposé par la
 personne dans `<réglages du poste>/composants/mpp/` remplace le MPXJ livré ; seule son empreinte n’est pas figée (chaque
 lecture qui l’emploie la note au journal technique). Les bibliothèques Java ne sont pas des paquets npm : hors de la liste `SHIPPED` de
-`scripts/licences-lib.mjs`, contrôlées par `scripts/check-package.mjs` (`inspectMppComponent`). Reste au propriétaire :
-la clause de sa licence (D-29) qui permet la modification et l’ingénierie inverse pour déboguer (LGPL 2.1 § 6).
+`scripts/licences-lib.mjs`, contrôlées par `scripts/check-package.mjs` (`inspectMppComponent`). Les droits
+de modification et d’ingénierie inverse pour déboguer (LGPL 2.1 § 6) sont accordés par l’avis `LOGICIELS-LIBRES.txt` livré
+(D-361), à reprendre dans la licence de Project OS (D-29).
 Sans le composant (paquet Linux), le produit refuse un `.mpp` avec la conduite à tenir (enregistrer en XML).
 
 Alternatives : XML de projet et MPX déjà lus sans dépendance ; écarter MPXJ (Q1,
@@ -416,8 +417,8 @@ permise avec les textes, copiés par `jlink` dans `legal/` et contrôlés par `s
 `jdk.charsets`, `jdk.unsupported`, relevés par `jdeps` sur Jackcess, MPXJ et POI), sans compilateur ni débogueur :
 49 Mo sous Windows. **Distribué** dans `resources/java` ; il ne sert qu'aux lecteurs Access et `.mpp`, lancés dans un
 processus séparé. Alternative écartée : réécrire la lecture Access en JavaScript (`mdb-reader`, MIT) : un lecteur à
-requalifier, et `.mpp` aurait gardé besoin de Java. Point ouvert : offre écrite de sources GPLv2 §3 (voir
-`docs/formats/COMPOSANTS_FACULTATIFS.md`, D-341).
+requalifier, et `.mpp` aurait gardé besoin de Java. Sources (GPLv2 § 3) : publiées au même endroit que l'installateur
+(voir « Sources des logiciels libres livrés — D-361 » ci-dessous).
 
 ## Lecteur Access — revue du 2026-10-12
 
@@ -458,5 +459,39 @@ LibreOffice **26.8.3.1** (The Document Foundation), installateur officiel Window
 composants sous d'autres licences libres (textes installés avec LibreOffice). **Distribué** dans `resources/libreoffice`
 de l'installateur Windows avec `LISEZMOI-LIBREOFFICE.txt` (licence, lien des sources, marque « LibreOffice » de la
 Document Foundation, absence d'approbation) ; installé au choix de la personne (case de l'installation), puis le MSI est
-retiré du disque. Contrôlé par `scripts/check-package.mjs` (`inspectLibreOfficeComponent`). Point ouvert : offre écrite
-de sources pour les composants GPL/LGPL de LibreOffice (voir `docs/formats/COMPOSANTS_FACULTATIFS.md`).
+retiré du disque. Contrôlé par `scripts/check-package.mjs` (`inspectLibreOfficeComponent`). Sources : publiées au même
+endroit que l'installateur (D-361, ci-dessous).
+
+## Sources des logiciels libres livrés — D-361 (2026-12-15)
+
+Décision du propriétaire (carte du 2026-12-15, « Oui, fais les deux » ; consigne : « rester dans les règles et ne pas être
+attaquable juridiquement »).
+
+- **Sources publiées avec l'installateur** (GPLv2 § 3 ; LGPL 2.1 § 4 et 6 ; MPL-2.0 § 3.2) :
+  `node scripts/prepare-sources-tierces.mjs` assemble `release/sources-tierces/` (≈ 1,6 Go, 160 fichiers,
+  `SOURCES-TIERCES.txt` et `SHA256SUMS`) :
+  - sources Temurin 21.0.13+9 (empreinte identique au `.sha256.txt` d'Adoptium) ; l'index donne la commande `jlink` ;
+  - sources LibreOffice 26.8.3.1 (programme, dictionnaires, traductions ; empreintes relevées le 2026-12-15) et les 150
+    bibliothèques que nomme `download.lst` de ces sources, à l'empreinte qu'il donne (liste figée
+    `scripts/sources-tierces-libreoffice.json`, revérifiée par un essai quand l'archive est en cache ; outils d'essai
+    odfvalidator, officeotron et veraPDF écartés) ;
+  - FFmpeg d'Electron (`ffmpeg.dll`, LGPL) : arbre `chromium/third_party/ffmpeg` à la révision `2b68d2ba` que fixe le DEPS
+    de Chromium 152.0.7977.169 (configuration de construction comprise), plus le correctif FFmpeg et les réglages de
+    construction d'Electron v44.10.2 ;
+  - dictionnaires Hunspell de Chromium (révision `cccf64a8`) d'où viennent les `.bdic` livrés.
+  Les archives de chromium.googlesource.com changent à l'octet d'un téléchargement à l'autre : elles sont épinglées par
+  l'empreinte de leur contenu (`tarContentDigest`, recoupée avec `tarfile` de Python). Le dossier se dépose **au même
+  endroit** que l'installateur ; `npm run update:sign` refuse de signer sans lui, complet, intact et à l'index de cette
+  version (`checkSourcesTierces`) ; l'aiguillage d'essai `PROJECT_OS_SOURCES_TIERCES_TEST_PINS` est refusé avec une clé
+  inscrite dans `trusted-keys.ts`. Aucun `tar` du système n'est appelé pour préparer ou contrôler (poste Windows).
+- **Avis livré** `resources/LOGICIELS-LIBRES.txt` (racine de `resources` du paquet Windows, exigé au contenu exact par
+  `scripts/check-package.mjs`) : logiciels sous licence à réciprocité livrés, autres avis (Electron, Chromium), où sont
+  les sources, **offre écrite** d'une copie sur demande pendant au moins trois ans (pour qui a reçu Project OS autrement
+  que depuis l'endroit de publication), droits accordés pour les bibliothèques LGPL (remplacement, modification pour son
+  propre usage dans cette mesure, ingénierie inverse pour déboguer : LGPL 2.1 § 6, LGPL 3 § 4). Il prime sur toute
+  stipulation contraire de la future licence de Project OS (D-29), qui devra le reprendre.
+- **À faire au moment de publier** : une adresse de contact de l'éditeur visible là où Project OS est publié (l'offre
+  écrite y renvoie).
+- **Points ouverts** : autres parties de Chromium sous LGPL ou MPL compilées dans `Project OS.exe` (pointeur vers les
+  sources d'Electron et de Chromium dans l'avis, sans copie) : à auditer ; paquet Linux : avis non livré (pas de diffusion
+  Linux prévue) ; texte à faire relire par un professionnel du droit avec la licence de Project OS.
