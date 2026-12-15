@@ -180,8 +180,9 @@ export function CalendarView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
         </p>
       )}
       {/* Cadre défilant (UI-12) : la grille garde ~80 px par jour plutôt que d'écraser le texte ; la barre
-          d'outils au-dessus ne défile pas avec. */}
-      <div className="calendar-wrap">
+          d'outils au-dessus ne défile pas avec. Focalisable (D-336, RGAA 7.3) : en fenêtre étroite, le défilement se fait aussi
+          au clavier quand aucune case n'a de contrôle. */}
+      <div className="calendar-wrap" tabIndex={0} role="region" aria-label="Grille du calendrier">
       <table className={mode === 'week' ? 'calendar-grid calendar-week-grid' : 'calendar-grid'}>
         <thead>
           <tr>

@@ -93,8 +93,10 @@ function Matrix({ register, matrix, rows, shown, ctx }: { register: RiskRegister
                         <span className="risks-cell-level">{c.level ? c.level.label : 'Non classé'}</span>
                         {c.score !== null && <span className="small muted"> · {c.score}</span>}
                       </div>
-                      <div className="risks-cell-count" aria-label={`${plural(n, 'risque', 'risques')} : ${i.label} et ${p.label}`}>
-                        {n === 0 ? '—' : plural(n, 'risque', 'risques')}
+                      {/* D-336 (RGAA 7.1) : un `aria-label` sur un simple `div` n'est pas lu ; le nombre et la case sont dits par du texte. */}
+                      <div className="risks-cell-count">
+                        {n === 0 ? <span aria-hidden="true">—</span> : plural(n, 'risque', 'risques')}
+                        <span className="sr-only">{`${n === 0 ? 'aucun risque' : ''} : ${i.label} et ${p.label}`}</span>
                       </div>
                       {refs.length > 0 && (
                         <ul className="risks-cell-refs">

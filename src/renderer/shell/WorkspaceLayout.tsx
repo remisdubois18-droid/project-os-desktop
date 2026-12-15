@@ -188,6 +188,30 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
   };
   const current = route.kind === 'section' ? sections.find((s) => s.key === route.key) : undefined;
   const activeKey = keyOfRoute(route);
+  // D-336 (RGAA 8.6, WCAG 2.4.2) : le titre de la fenêtre nomme l'écran affiché, puis l'espace.
+  // Projet ouvert hors de la liste des actifs (clôturé, archivé, ouvert depuis « Récents ») : son nom est relu à part.
+  const openProjectId = route.kind === 'project' ? route.projectId : null;
+  const [otherProjectName, setOtherProjectName] = useState<{ id: string; name: string } | null>(null);
+  const listedName = openProjectId ? projects.data?.find((p) => p.id === openProjectId)?.name : undefined;
+  useEffect(() => {
+    if (!openProjectId || listedName || !projects.data) return;
+    let live = true;
+    call('projects.get', { id: openProjectId })
+      .then((p) => live && setOtherProjectName({ id: openProjectId, name: p.project.name }))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [openProjectId, listedName, projects.data]);
+  const screenName = openProjectId
+    ? (listedName ?? (otherProjectName?.id === openProjectId ? otherProjectName.name : undefined))
+    : (menu.groups.flatMap((g) => g.entries).concat(menu.bottom).find((e) => e.key === activeKey)?.label ?? available.find((e) => e.key === activeKey)?.label);
+  useEffect(() => {
+    document.title = [screenName, workspace.name, 'Project OS'].filter(Boolean).join(' — ');
+  }, [screenName, workspace.name]);
+  useEffect(() => () => void (document.title = 'Project OS'), []);
+  // D-336 (RGAA 12.7, WCAG 2.4.1) : lien d'évitement vers la zone principale, premier arrêt de la tabulation.
+  const mainRef = useRef<HTMLElement>(null);
   // Entrée d'où l'on ouvre l'Aide : une rubrique qui correspond à une fonction principale ouvre l'onglet qui l'explique.
   const lastEntryBeforeHelp = useRef<string | null>(null);
   if (activeKey !== SHELL_KEYS.help) lastEntryBeforeHelp.current = activeKey;
@@ -208,6 +232,20 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
     <NavigationContext.Provider value={nav}>
       <PreferencesContext.Provider value={prefs}>
       <div className={navOpen ? 'layout nav-open' : 'layout'}>
+        <button
+          type="button"
+          className="skip-link"
+          onClick={() => {
+            // Focalisable le temps du saut seulement : un clic dans une zone vide ne doit pas lui donner le focus.
+            const main = mainRef.current;
+            if (!main) return;
+            main.setAttribute('tabindex', '-1');
+            main.focus();
+            main.addEventListener('blur', () => main.removeAttribute('tabindex'), { once: true });
+          }}
+        >
+          Aller au contenu
+        </button>
         <nav
           className="sidebar"
           id="workspace-menu"
@@ -321,7 +359,8 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
             </form>
           </Modal>
         )}
-        <div className="content">
+        {/* D-336 (RGAA 12.6) : zone principale identifiée ; focalisable par le lien d'évitement seulement. */}
+        <main className="content" id="contenu" ref={mainRef}>
           {/* Replié sous ~720 px : ouvre la barre latérale par-dessus le contenu (styles.css, `.nav-toggle`). */}
           <button
             type="button"
@@ -370,7 +409,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
           )}
           {route.kind === 'help' && <HelpPage from={lastEntryBeforeHelp.current} />}
           {route.kind === 'section' && current && current.render()}
-        </div>
+        </main>
       </div>
       {customizing && <MenuCustomizer prefs={prefs} available={available} onClose={() => setCustomizing(false)} />}
       {closeAsk && (

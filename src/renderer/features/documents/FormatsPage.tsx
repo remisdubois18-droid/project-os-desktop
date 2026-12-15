@@ -133,7 +133,8 @@ export function FormatsPage() {
         return (
           <section key={f} className="documents-block" aria-label={FAMILY_LABELS[f]}>
             <h3>{FAMILY_LABELS[f]}</h3>
-            <div className="table-wrap">
+            {/* D-336 (RGAA 7.3, WCAG 2.1.1) : tableau qui défile sans contrôle à l'intérieur, donc atteignable au clavier pour défiler. */}
+            <div className="table-wrap" tabIndex={0} role="region" aria-label={`Formats : ${FAMILY_LABELS[f]}`}>
               <table className="documents-formats-table">
                 <thead>
                   <tr>
@@ -166,7 +167,7 @@ export function FormatsPage() {
             <details className="content-review documents-formats-details">
               <summary>Détails techniques</summary>
               <p className="small">Fidélité : {([1, 2, 3] as Fidelity[]).map((f) => `F${f} ${FIDELITY_LABELS[f]}`).join(' · ')}.</p>
-              <div className="table-wrap">
+              <div className="table-wrap" tabIndex={0} role="region" aria-label={`Détails techniques : ${FAMILY_LABELS[f]}`}>
                 <table className="documents-formats-tech">
                   <thead>
                     <tr>
