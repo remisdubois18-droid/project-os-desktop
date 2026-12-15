@@ -20,7 +20,8 @@ import type { ImpactValue } from '../../src/core/changes/impacts';
 import type { FinanceConfigState } from '../../src/core/contracts/api/finance';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { resolveFinanceConfig, withRecommendedFinance } from '../../src/core/finance';
-import { phasesMethod } from '../../src/core/methods/builtin';
+// Méthode par phases 1.6.0 : sans les types d'achat (la 1.7.0 de D-352 a déjà un type « Commande »).
+import { phasesMethod_1_6_0 as phasesMethod } from '../../src/core/methods/builtin';
 
 const DEF = withRecommendedFinance(phasesMethod);
 const FIN = resolveFinanceConfig(DEF);
