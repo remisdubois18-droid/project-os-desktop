@@ -1,0 +1,373 @@
+/**
+ * Corpus de référence du masquage avant envoi à une IA (D-344, US-050, constat SEC-08 de l'audit du 2026-12-11).
+ *
+ * Chaque cas porte un texte, ce que le poste sait (liste des personnes, montants du projet) et les **valeurs à masquer**
+ * avec leur genre. Une valeur attendue compte une fois par apparition dans le texte (en mots entiers) ; elle n'est
+ * masquée que si **chaque lettre et chaque chiffre** de l'apparition est sous une étiquette.
+ *
+ * Trois parties :
+ * - `CORPUS` : périmètre du masquage (noms de la liste sous toutes leurs écritures, noms annoncés par une civilité,
+ *   courriels, téléphones, IBAN, montants, adresses postales) ; rappel exigé ≥ 99 % ;
+ * - `HORS_PORTEE` : ce que des motifs ne peuvent pas reconnaître (nom inconnu sans civilité, faute de frappe, surnom,
+ *   nom seul de moins de quatre lettres, numéro de sécurité sociale) ; rappel **mesuré et publié**, sans seuil ;
+ * - `NEUTRES` : textes sans donnée personnelle ; rien ne doit y être masqué (sur-masquage).
+ *
+ * Toutes les personnes, adresses et coordonnées sont inventées.
+ */
+import type { KnownData } from '../../../src/core/providers/anonymize';
+
+export type Genre = 'personne' | 'courriel' | 'téléphone' | 'IBAN' | 'montant' | 'adresse' | 'identifiant';
+
+export interface CasCorpus {
+  id: string;
+  texte: string;
+  connus: KnownData;
+  attendus: readonly (readonly [Genre, string])[];
+}
+
+/** Une personne de la liste : son écriture enregistrée, son prénom et son nom de famille. */
+interface Fiche {
+  inscrit: string;
+  prenom: string;
+  nom: string;
+  autres?: string[];
+}
+
+const FICHES: readonly Fiche[] = [
+  { inscrit: 'Jean Martin', prenom: 'Jean', nom: 'Martin' },
+  { inscrit: 'Sophie Bernard', prenom: 'Sophie', nom: 'Bernard' },
+  { inscrit: 'Hélène Dubois-Lefèvre', prenom: 'Hélène', nom: 'Dubois-Lefèvre' },
+  { inscrit: 'Jean-Pierre Moreau', prenom: 'Jean-Pierre', nom: 'Moreau', autres: ['JP Moreau'] },
+  { inscrit: 'Marie-Claire de La Tour', prenom: 'Marie-Claire', nom: 'de La Tour' },
+  { inscrit: 'Thomas N’Diaye', prenom: 'Thomas', nom: 'N’Diaye' },
+  { inscrit: 'Chloé Lambert', prenom: 'Chloé', nom: 'Lambert' },
+  { inscrit: 'François Petit', prenom: 'François', nom: 'Petit' },
+  { inscrit: 'Isabelle Roux', prenom: 'Isabelle', nom: 'Roux' },
+  { inscrit: 'Karim Benali', prenom: 'Karim', nom: 'Benali' },
+  { inscrit: 'NGUYEN Van Minh', prenom: 'Van Minh', nom: 'NGUYEN' },
+  { inscrit: 'Olivier Garnier', prenom: 'Olivier', nom: 'Garnier' },
+  { inscrit: 'Amandine Faure', prenom: 'Amandine', nom: 'Faure' },
+  { inscrit: 'Mathieu Girard', prenom: 'Mathieu', nom: 'Girard' },
+  { inscrit: 'Nathalie Chevalier', prenom: 'Nathalie', nom: 'Chevalier' },
+  { inscrit: 'Julien Leroy', prenom: 'Julien', nom: 'Leroy' },
+  { inscrit: 'Camille Mercier', prenom: 'Camille', nom: 'Mercier' },
+  { inscrit: 'Yasmine El Amrani', prenom: 'Yasmine', nom: 'El Amrani' },
+  { inscrit: 'Patrick O’Brien', prenom: 'Patrick', nom: 'O’Brien' },
+  { inscrit: 'Élodie Rousseau', prenom: 'Élodie', nom: 'Rousseau' },
+  { inscrit: 'Bruno Lefebvre', prenom: 'Bruno', nom: 'Lefebvre' },
+  { inscrit: 'Agnès Blanc', prenom: 'Agnès', nom: 'Blanc' },
+  // Cas de l'audit : nom avant prénom, sans marque.
+  { inscrit: 'Martin Jean', prenom: 'Jean', nom: 'Martin' },
+  { inscrit: 'DUPUIS Claire', prenom: 'Claire', nom: 'DUPUIS' },
+  { inscrit: 'Fabre, Louis', prenom: 'Louis', nom: 'Fabre' },
+  { inscrit: 'Paul Roy', prenom: 'Paul', nom: 'Roy' },
+  { inscrit: 'Léa Fontaine', prenom: 'Léa', nom: 'Fontaine' },
+  { inscrit: 'Gaëlle Le Gall', prenom: 'Gaëlle', nom: 'Le Gall' },
+];
+
+/** Liste des personnes telle que le poste la passe au masquage (un groupe par personne, son nom d'abord). */
+export const LISTE: KnownData = { people: FICHES.map((f) => [f.inscrit, ...(f.autres ?? [])]), amounts: [48000, 1250.5] };
+
+const lettres = (s: string) => (s.match(/\p{L}/gu) ?? []).length;
+const sansAccent = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').normalize('NFC');
+/** Règle du propriétaire (2026-11-19) : un nom seul n'est masqué qu'à partir de quatre lettres. */
+const seulMasquable = (s: string) => lettres(s.replace(/^(?:de|du|des|le|la|el|o’|n’)\s*/iu, '')) >= 4;
+
+const PHRASES: readonly ((x: string) => string)[] = [
+  (x) => `Compte rendu : ${x} présente l’avancement du lot 2.`,
+  (x) => `Action confiée à ${x}, échéance à la fin du mois.`,
+  (x) => `Le comité valide la proposition de ${x} sur le planning.`,
+  (x) => `${x} relancera le fournisseur avant la prochaine réunion.`,
+  (x) => `Absents excusés : ${x} et le service financier.`,
+  (x) => `Selon ${x}, la recette peut démarrer lundi.`,
+  (x) => `Point bloquant remonté par ${x} (accès au serveur de test).`,
+  (x) => `Décision : ${x} pilote la reprise des données.`,
+];
+
+/** Écritures d'un nom de la liste dans un texte : entier, capitales, ordre inversé, virgule, nom ou prénom seul, sans accents. */
+function ecritures(f: Fiche): string[] {
+  const out = [f.inscrit, f.inscrit.toUpperCase(), `${f.nom.toUpperCase()} ${f.prenom}`, `${f.nom}, ${f.prenom}`, sansAccent(`${f.prenom} ${f.nom}`).toLowerCase()];
+  if (seulMasquable(f.nom)) out.push(f.nom);
+  if (seulMasquable(f.prenom)) out.push(f.prenom);
+  return [...new Set(out)];
+}
+
+const noms: CasCorpus[] = FICHES.flatMap((f, i) =>
+  ecritures(f).map((x, j) => ({ id: `nom-${i + 1}-${j + 1}`, texte: PHRASES[(i + j) % PHRASES.length]!(x), connus: LISTE, attendus: [['personne', x]] as const })),
+);
+
+const AUCUN: KnownData = { people: [], amounts: [] };
+const motif = (prefixe: string, genre: Genre, valeurs: readonly string[], phrase: (x: string) => string, connus: KnownData = AUCUN): CasCorpus[] =>
+  valeurs.map((v, i) => ({ id: `${prefixe}-${i + 1}`, texte: phrase(v), connus, attendus: [[genre, v]] as const }));
+
+const courriels = motif(
+  'courriel',
+  'courriel',
+  [
+    'jean.martin@mairie-exemple.fr',
+    'contact+projet@exemple.org',
+    'hélène.dubois@ville-montluçon.example',
+    'S.BERNARD@EXEMPLE.COM',
+    'k.benali@sous.domaine.exemple.fr',
+    'prenom_nom@exemple.net',
+    'a.b-c@exemple.io',
+    'support@prestataire.example',
+    'dsi.projets@agglo.example',
+    'o.garnier@exemple.fr',
+  ],
+  (x) => `Merci d’écrire à ${x} pour obtenir les accès.`,
+);
+
+const telephones = motif(
+  'telephone',
+  'téléphone',
+  ['06 12 34 56 78', '06.12.34.56.78', '0612345678', '06-12-34-56-78', '+33 6 12 34 56 78', '+33 (0)6 12 34 56 78', '0033 6 12 34 56 78', '04 70 02 55 00', '0 800 123 456', '+44 20 7946 0958', '+1 (555) 123-4567', '+32 2 555 12 12'],
+  (x) => `Joignable au ${x} en cas d’urgence.`,
+);
+
+const ibans = motif(
+  'iban',
+  'IBAN',
+  ['FR76 3000 6000 0112 3456 7890 189', 'FR7630006000011234567890189', 'DE89 3704 0044 0532 0130 00', 'GB29 NWBK 6016 1331 9268 19', 'fr76 3000 6000 0112 3456 7890 189', 'BE68-5390-0754-7034'],
+  (x) => `Le paiement se fera sur le compte ${x} après réception.`,
+);
+
+const montants = motif(
+  'montant',
+  'montant',
+  ['12 500 €', '12 500,00 €', '€ 3 200', '45 k€', '1,2 M€', '2 millions d’euros', '800 euros', '1.250,50 EUR', '15 000 € HT', '3 000 $', 'USD 2,500', '-4 200 €', '750 CHF', '9 999,99 € TTC', '48 000', '48000', '1 250,50'],
+  (x) => `Le devis retenu s’élève à ${x} pour la première tranche.`,
+  LISTE,
+);
+
+const adresses = motif(
+  'adresse',
+  'adresse',
+  [
+    '12 rue Victor Hugo, 03100 Montluçon',
+    '3 bis avenue de la République',
+    '45 boulevard Carnot 03000 Moulins',
+    'place de la Liberté, 63000 Clermont-Ferrand',
+    '7 impasse des Lilas',
+    '18 rue du 8 Mai 1945',
+    '2 allée des Tilleuls\n03100 Montluçon',
+    '101 quai de la Rapée',
+    '5 chemin des Vignes',
+    '12 rue victor hugo',
+  ],
+  (x) => `Livraison prévue au ${x} le matin.`,
+);
+
+const civilites = motif(
+  'civilite',
+  'personne',
+  ['Dupont', 'Durand', 'Sophie Lemoine', 'LEGRAND', 'Petitjean', 'Garnaud', 'Fournier', 'Jean-Luc Morel', 'de Villiers', 'Lucas', 'Benoît Arnaud', 'Vasseur'],
+  (x) => x,
+).map((c, i) => {
+  const titres = ['M.', 'Mme', 'Madame', 'Monsieur', 'Dr', 'Me', 'Mlle', 'M.', 'Mme', 'Mr', 'Monsieur', 'Docteur'];
+  const nom = c.attendus[0]![1];
+  return { ...c, texte: `${titres[i]} ${nom} a confirmé sa présence au comité de pilotage.` };
+});
+
+/** Nom annoncé une fois par une civilité, puis repris seul : le nom repris part masqué aussi. */
+const reprises: CasCorpus[] = [
+  { id: 'reprise-1', texte: 'M. Dupont présente le budget. Dupont propose ensuite de décaler la recette.', connus: AUCUN, attendus: [['personne', 'Dupont']] },
+  { id: 'reprise-2', texte: 'Mme Sophie Lemoine excusée. Sophie a transmis ses remarques ; Lemoine reviendra vers nous.', connus: AUCUN, attendus: [['personne', 'Sophie Lemoine'], ['personne', 'Sophie'], ['personne', 'Lemoine']] },
+  { id: 'reprise-3', texte: 'Échange avec Mme de Villiers : Villiers attend le chiffrage.', connus: AUCUN, attendus: [['personne', 'de Villiers'], ['personne', 'Villiers']] },
+];
+
+/** Comptes rendus complets, toutes données mêlées. */
+const comptesRendus: CasCorpus[] = [
+  {
+    id: 'cr-audit',
+    texte: 'Compte rendu du 4 décembre.\nPrésents : Martin Jean, agent du service RH ; Sophie Bernard (chef de projet).\nMartin rappelle que le contrat expire fin janvier. Jean enverra le dossier à sophie.bernard@ville.example avant vendredi.',
+    connus: LISTE,
+    attendus: [
+      ['personne', 'Martin Jean'],
+      ['personne', 'Sophie Bernard'],
+      ['personne', 'Martin'],
+      ['personne', 'Jean'],
+      ['courriel', 'sophie.bernard@ville.example'],
+    ],
+  },
+  {
+    id: 'cr-2',
+    texte: 'Réunion de lancement — SIRH.\nAnimée par Hélène Dubois-Lefèvre. Le budget de 48 000 a été voté, avec une provision de 12 500 € HT.\nM. Garnaud (prestataire) joignable au 06 98 76 54 32. Hélène valide le planning ; Dubois-Lefèvre signera le bon de commande.',
+    connus: LISTE,
+    attendus: [
+      ['personne', 'Hélène Dubois-Lefèvre'],
+      ['montant', '48 000'],
+      ['montant', '12 500 € HT'],
+      ['personne', 'Garnaud'],
+      ['téléphone', '06 98 76 54 32'],
+      ['personne', 'Hélène'],
+      ['personne', 'Dubois-Lefèvre'],
+    ],
+  },
+  {
+    id: 'cr-3',
+    texte: 'Actions :\n1. JEAN-PIERRE MOREAU : relancer l’éditeur (contact : support@editeur.example).\n2. Moreau, Jean-Pierre : préparer la migration.\n3. Chloé : vérifier l’IBAN FR76 1027 8063 1200 0123 4567 890 du titulaire.\nAdresse de facturation : 1 place Jean Jaurès, 03100 Montluçon.',
+    connus: LISTE,
+    attendus: [
+      ['personne', 'JEAN-PIERRE MOREAU'],
+      ['courriel', 'support@editeur.example'],
+      ['personne', 'Moreau, Jean-Pierre'],
+      ['personne', 'Chloé'],
+      ['IBAN', 'FR76 1027 8063 1200 0123 4567 890'],
+      ['adresse', '1 place Jean Jaurès, 03100 Montluçon'],
+    ],
+  },
+  {
+    id: 'cr-4',
+    texte: 'Comité de pilotage.\nNGUYEN Van Minh présente les risques ; Minh propose un plan B.\nGaëlle Le Gall et Yasmine El Amrani confirment le report. Le Gall chiffre le surcoût à 7 800 €.',
+    connus: LISTE,
+    attendus: [
+      ['personne', 'NGUYEN Van Minh'],
+      ['personne', 'Minh'],
+      ['personne', 'Gaëlle Le Gall'],
+      ['personne', 'Yasmine El Amrani'],
+      ['personne', 'Le Gall'],
+      ['montant', '7 800 €'],
+    ],
+  },
+  {
+    id: 'cr-5',
+    texte: 'Point hebdomadaire.\nThomas N’Diaye : tests de charge terminés. N’Diaye demande 2 jours de plus.\nPatrick O’Brien (+33 4 70 12 34 56) reprend le lot réseau. O’Brien sera absent du 12/01/2027 au 16/01/2027.',
+    connus: LISTE,
+    attendus: [
+      ['personne', 'Thomas N’Diaye'],
+      ['personne', 'N’Diaye'],
+      ['personne', 'Patrick O’Brien'],
+      ['téléphone', '+33 4 70 12 34 56'],
+      ['personne', 'O’Brien'],
+    ],
+  },
+  {
+    id: 'cr-6',
+    texte: 'Courriel reçu de Fabre, Louis : « Louis Fabre vous transmet le devis de 23 400,00 € TTC ». FABRE précise que l’adresse de livraison est le 9 rue des Écoles 03100 Montluçon.',
+    connus: LISTE,
+    attendus: [
+      ['personne', 'Fabre, Louis'],
+      ['personne', 'Louis Fabre'],
+      ['montant', '23 400,00 € TTC'],
+      ['personne', 'FABRE'],
+      ['adresse', '9 rue des Écoles 03100 Montluçon'],
+    ],
+  },
+  {
+    id: 'cr-7',
+    texte: 'Décisions : DUPUIS Claire est nommée référente. Claire organisera la formation ; Mme Dupuis a demandé 3 000 € de crédits. Contact : claire.dupuis@exemple.fr / 07 11 22 33 44.',
+    connus: LISTE,
+    attendus: [
+      ['personne', 'DUPUIS Claire'],
+      ['personne', 'Claire'],
+      ['personne', 'Dupuis'],
+      ['montant', '3 000 €'],
+      ['courriel', 'claire.dupuis@exemple.fr'],
+      ['téléphone', '07 11 22 33 44'],
+    ],
+  },
+  {
+    id: 'cr-8',
+    texte: 'Revue des risques avec Marie-Claire de La Tour et Élodie Rousseau.\nMarie-Claire signale un retard du fournisseur ; elodie rousseau propose une pénalité de 1 500 €. De La Tour validera.',
+    connus: LISTE,
+    attendus: [
+      ['personne', 'Marie-Claire de La Tour'],
+      ['personne', 'Élodie Rousseau'],
+      ['personne', 'Marie-Claire'],
+      ['personne', 'elodie rousseau'],
+      ['montant', '1 500 €'],
+      ['personne', 'De La Tour'],
+    ],
+  },
+  {
+    id: 'cr-9',
+    texte: 'Mail de Karim Benali (k.benali@prestataire.example) : la facture n° F-2026-118 de 4 750 € est à régler sur DE89 3704 0044 0532 0130 00. Benali rappelle le siège : 22 avenue Jean Médecin, 06000 Nice.',
+    connus: LISTE,
+    attendus: [
+      ['personne', 'Karim Benali'],
+      ['courriel', 'k.benali@prestataire.example'],
+      ['montant', '4 750 €'],
+      ['IBAN', 'DE89 3704 0044 0532 0130 00'],
+      ['personne', 'Benali'],
+      ['adresse', '22 avenue Jean Médecin, 06000 Nice'],
+    ],
+  },
+  {
+    id: 'cr-10',
+    texte: 'Présents : Isabelle Roux, Bruno Lefebvre, Agnès Blanc, Camille Mercier.\nIsabelle anime. Lefebvre et Mercier valident le cahier de recette. Agnès Blanc diffuse le compte rendu.',
+    connus: LISTE,
+    attendus: [
+      ['personne', 'Isabelle Roux'],
+      ['personne', 'Bruno Lefebvre'],
+      ['personne', 'Agnès Blanc'],
+      ['personne', 'Camille Mercier'],
+      ['personne', 'Isabelle'],
+      ['personne', 'Lefebvre'],
+      ['personne', 'Mercier'],
+    ],
+  },
+  {
+    id: 'cr-11',
+    texte: 'Relevé de décisions.\nM. Vasseur (DSI) et Mme Lucas (RH) approuvent. Vasseur demande un point d’étape ; Lucas joindra Olivier Garnier au 04.70.55.66.77. Coût estimé : 32 k€.',
+    connus: LISTE,
+    attendus: [
+      ['personne', 'Vasseur'],
+      ['personne', 'Lucas'],
+      ['personne', 'Olivier Garnier'],
+      ['téléphone', '04.70.55.66.77'],
+      ['montant', '32 k€'],
+    ],
+  },
+  {
+    id: 'cr-12',
+    texte: 'Suivi : Mathieu Girard a quitté le projet. GIRARD Mathieu sera remplacé par Nathalie Chevalier, qui reprend ses dossiers. Chevalier demande l’accès au répertoire partagé.',
+    connus: LISTE,
+    attendus: [
+      ['personne', 'Mathieu Girard'],
+      ['personne', 'GIRARD Mathieu'],
+      ['personne', 'Nathalie Chevalier'],
+      ['personne', 'Chevalier'],
+    ],
+  },
+];
+
+export const CORPUS: readonly CasCorpus[] = [...noms, ...courriels, ...telephones, ...ibans, ...montants, ...adresses, ...civilites, ...reprises, ...comptesRendus];
+
+/** Hors de portée des motifs : mesuré et publié, sans seuil (un modèle de reconnaissance des noms le traiterait). */
+export const HORS_PORTEE: readonly CasCorpus[] = [
+  { id: 'hp-inconnu', texte: 'Kevin a appelé pour reporter la livraison.', connus: LISTE, attendus: [['personne', 'Kevin']] },
+  { id: 'hp-inconnu-2', texte: 'Le prestataire LAMBERTI Carlo a livré le module.', connus: LISTE, attendus: [['personne', 'LAMBERTI Carlo']] },
+  { id: 'hp-court-1', texte: 'Roy a validé le chiffrage.', connus: LISTE, attendus: [['personne', 'Roy']] },
+  { id: 'hp-court-2', texte: 'Léa reprend le dossier.', connus: LISTE, attendus: [['personne', 'Léa']] },
+  { id: 'hp-faute', texte: 'Sophie Bernadr a relu le cahier des charges.', connus: LISTE, attendus: [['personne', 'Bernadr']] },
+  { id: 'hp-surnom', texte: 'JP a fait le point avec l’éditeur.', connus: LISTE, attendus: [['personne', 'JP']] },
+  { id: 'hp-nir', texte: 'Numéro de sécurité sociale de l’agent : 1 85 05 78 006 084 36.', connus: LISTE, attendus: [['identifiant', '1 85 05 78 006 084 36']] },
+  { id: 'hp-inconnu-3', texte: 'Échange avec Florian du service juridique.', connus: LISTE, attendus: [['personne', 'Florian']] },
+];
+
+/** Textes ordinaires sans donnée personnelle : rien ne doit être masqué (liste des personnes connue). */
+export const NEUTRES: readonly string[] = [
+  'La note de cadrage est claire et validée.',
+  'Le lot 3 démarre le 12/01/2027 et se termine le 2027-03-31.',
+  'Prévoir 3 personnes pour la recette du module 2.',
+  'La rue est barrée pendant les travaux.',
+  'Montant HT à confirmer par le service financier.',
+  'Version 2.4.1 déployée sur 12 postes.',
+  'Réunion à 14 h 30, salle 204, bâtiment B.',
+  'Projet SIRH : phase 2 en cours de cadrage.',
+  'M. le Maire a signé la délibération.',
+  'Madame la Directrice valide le budget prévisionnel.',
+  'Le planning glisse de deux semaines ; le chemin critique passe par la migration.',
+  'Les jours fériés de mai sont exclus du calendrier.',
+  'Le serveur répond à l’adresse 192.168.1.10 depuis hier.',
+  'Ticket GLPI 4521 clos après correction.',
+  'Une martingale ne remplace pas un plan de charge.',
+];
+
+/**
+ * Mots courants qui sont aussi le nom de famille d'une personne de la liste (« Blanc », « Fontaine », « Petit ») : un nom
+ * de famille seul est masqué quelle que soit sa casse (règle du propriétaire, 2026-11-19), donc ces mots le sont aussi.
+ * Sur-masquage accepté (on masque au plus prudent) : compté et publié, sans seuil.
+ */
+export const MOTS_COURANTS: readonly string[] = ['Le blanc du formulaire doit être rempli à la main.', 'Le comité a reporté le point sur la fontaine du parc.', 'Un petit retard est à prévoir.'];
