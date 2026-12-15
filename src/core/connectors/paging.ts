@@ -137,6 +137,9 @@ function contentRangeNext(p: DescriptorPagination, page: PageView): { next: stri
   if (cr === null) return { problem: 'En-tête « Content-Range » absent ou illisible dans la réponse de la source : lecture arrêtée, rien n’est conclu ni écrit.' };
   if (cr.start !== start || cr.start >= cr.total) return { problem: 'En-tête « Content-Range » incohérent avec la page demandée : lecture arrêtée, rien n’est conclu ni écrit.' };
   if (cr.total > CONNECTOR_MAX_ROWS) return { problem: `La source annonce ${formatCount(cr.total)} enregistrements : la limite est de ${formatCount(CONNECTOR_MAX_ROWS)}. Lecture arrêtée, rien n’est conclu ni écrit.` };
+  // R4 (D-347) : une page plus courte que la fenêtre demandée (l'outil a pu plafonner sa réponse) n'est jamais une fin
+  // ni un saut : le reste de la fenêtre serait perdu en silence.
+  if (page.records < Math.min(p.pageSize, cr.total - start)) return { problem: 'La source a rendu moins d’enregistrements que la page demandée (plafond d’affichage de l’outil peut-être plus bas que la page, par exemple « list_limit_max » dans GLPI) : la lecture serait incomplète. Lecture arrêtée, rien n’est conclu ni écrit.' };
   const following = start + p.pageSize;
   if (following >= cr.total) return { next: null, token: null };
   return { next: windowUrl(p, page.url, following), token: String(following) };
