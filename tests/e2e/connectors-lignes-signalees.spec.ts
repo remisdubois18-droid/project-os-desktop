@@ -108,7 +108,11 @@ test('lignes signalées et en erreur citées : analyse sans écriture et compte 
       if (before !== null) await expect(report).not.toHaveText(before);
       await expect(report).toContainText('Synchronisation appliquée selon la politique : 1 ligne reportée dans le projet');
       const pending = expected.rows.filter((r) => r.status === 'signal' || r.status === 'error');
-      const shown = parsePending(await report.locator('[data-policy-pending]').innerText());
+      // D-360 : le compte rendu précédent peut reparaître un instant pendant l'application (essai instable, ~1 fois sur 3) :
+      // on attend que le compte rendu affiché porte autant de lignes citées que l'analyse, puis on le compare en détail.
+      const lire = async () => parsePending(await report.locator('[data-policy-pending]').innerText());
+      await expect.poll(async () => (await lire()).cited.length, { timeout: 10_000 }).toBe(pending.length);
+      const shown = await lire();
       return { expected, pending, shown };
     };
 
