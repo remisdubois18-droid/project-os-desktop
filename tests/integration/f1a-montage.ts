@@ -224,7 +224,7 @@ export async function seedExtras(a: BackendApp, s: Seed): Promise<Extras> {
   const phased = await call('projects.create', { name: 'Projet par étapes', code: 'PHA', methodKey: 'builtin.phases' });
   const overview = await call('phases.overview', { projectId: phased.id });
   const phaseKey = (overview.phases?.[0]?.key ?? overview.phases?.[0]?.phase?.key) as string;
-  await call('phases.plan', { projectId: phased.id, phaseKey, plannedEnd: '2026-12-01' });
+  await call('phases.plan', { projectId: phased.id, phaseKey, plannedEnd: '2026-12-01', previousPlannedEnd: null });
   const fresh = await call('projects.get', { id: phased.id });
   await call('phases.decide', { projectId: phased.id, rev: fresh.project.rev, phaseKey, kind: 'rejected', comment: 'Pas prêt' });
   await call('baselines.capture', { projectId: phased.id, label: 'Constat initial' });

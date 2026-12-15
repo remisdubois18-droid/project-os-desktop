@@ -22,7 +22,7 @@ import type { Item, MethodVersionRecord } from '../../../core/contracts/entities
 import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { formatAmount } from '../../../core/finance/format';
 import { SCENARIO_NOTHING_WRITTEN, scenarioFiguresText } from '../../../core/portfolio/workload-scenario';
-import { call, toApiError, type ApiError } from '../../api/client';
+import { atomicWhy, call, toApiError, undoNotSavedSentence, withBatch, type ApiError, type Atomic } from '../../api/client';
 import { PersonInput } from '../../components/PersonInput';
 import { closeChoice, type PersonChoice } from '../../components/people-context';
 import { decisionFor } from '../../components/permissions';
@@ -130,7 +130,7 @@ export function WorkloadScenarioDialog({
     setWriting(true);
     setMessage(null);
     try {
-      const r = await applyScenario(scall, decisionFor, { period, includeClosed, scenario: asked, index, shown, confirmed: confirmed[index] === true });
+      const r = await applyScenario(scall, decisionFor, { period, includeClosed, scenario: asked, index, shown, confirmed: confirmed[index] === true }, withBatch as unknown as Atomic<ScenarioCall>);
       setMessage(r.text);
       if (r.ok) {
         const draft = decisionDraft({ result, index, written: r.written, period, today: toIsoDate(new Date()) });
@@ -153,7 +153,14 @@ export function WorkloadScenarioDialog({
     if (!u || writing) return;
     setWriting(true);
     try {
-      const report = await undoScenario(scall, u);
+      let report: Awaited<ReturnType<typeof undoScenario>>;
+      try {
+        // « Annuler » en un seul lot (DATA-01, D-351) : une coupure ne remet rien à moitié.
+        report = await withBatch((c) => undoScenario(c as unknown as ScenarioCall, u));
+      } catch (e) {
+        setMessage(undoNotSavedSentence(atomicWhy(e)));
+        return;
+      }
       setMessage(`Annulation : ${undoText(report)}`);
       // Annulé : plus d'« Annuler », et plus de décision « retenu et appliqué » à consigner.
       setLast((l) => (l ? afterUndo(l) : l));

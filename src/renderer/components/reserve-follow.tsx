@@ -41,7 +41,7 @@ import {
   reserveFollowDraft,
   type FollowedReserve,
 } from '../../core/quality/reserve-follow';
-import { call, callFor, toApiError, type AccountPin } from '../api/client';
+import { atomicWhy, call, callFor, toApiError, withBatch, type AccountPin, type Atomic } from '../api/client';
 import { decisionFor, type Permission } from './permissions';
 import { plural } from './text';
 import { Button, Modal } from './ui';
@@ -84,7 +84,8 @@ export interface FollowSnapshot {
   phase: FollowPhase;
   rows: FollowRow[];
   /** Ligne et étape de la panne, et son motif. */
-  failed: { index: number; step: 'reserve' | 'action' | 'link'; error: string } | null;
+  /** `rolledBack` : le déroulé était un seul lot (DATA-01, D-351), annulé en entier : rien n'est écrit, « Recommencer » refait tout. */
+  failed: { index: number; step: 'reserve' | 'action' | 'link'; error: string; rolledBack?: true } | null;
   undo: FollowUndo | null;
 }
 
@@ -99,9 +100,14 @@ export class ReserveFollowRun {
   private running: Promise<FollowSnapshot> | null = null;
   private input: FollowInput | null = null;
 
+  /**
+   * `atomic` (l'écran : `withBatch`, DATA-01, D-351) : chaque déroulé (« Suivre », « Recommencer ») est un seul lot ; une panne ou une coupure
+   * n'écrit rien. Sans lui (essais), les écritures se gardent une à une et « Reprendre » continue là où le déroulé s'est arrêté.
+   */
   constructor(
     private readonly call: FollowCall,
     private onChange: (s: FollowSnapshot) => void = () => undefined,
+    private readonly atomic?: Atomic<FollowCall>,
   ) {}
 
   /** Écouteur de l'état (la fenêtre rouverte reprend le même déroulé, gardé par l'écran). */
@@ -138,8 +144,28 @@ export class ReserveFollowRun {
     this.set({ ...this.snap, rows });
   }
 
-  /** Va jusqu'au bout depuis l'état présent ; ne recrée jamais une réserve ni une action déjà créées. */
+  /** Va jusqu'au bout depuis l'état présent, en un seul lot si `atomic` est donné ; ne recrée jamais une réserve ni une action déjà créées. */
   private async proceed(): Promise<FollowSnapshot> {
+    if (!this.atomic) return this.steps(this.call);
+    const before = this.snap.rows;
+    let stopped: FollowSnapshot['failed'] = null;
+    try {
+      await this.atomic(async (c) => {
+        const s = await this.steps(c);
+        if (s.phase !== 'done') {
+          stopped = s.failed;
+          throw new Error(s.failed?.error ?? 'Déroulé incomplet : annulé en entier.');
+        }
+        return s;
+      });
+      return this.snap;
+    } catch (e) {
+      const f = stopped as FollowSnapshot['failed'];
+      return this.set({ ...this.snap, rows: before, phase: 'stopped', failed: f ? { ...f, rolledBack: true } : { index: 0, step: 'reserve', error: atomicWhy(e), rolledBack: true } });
+    }
+  }
+
+  private async steps(call: FollowCall): Promise<FollowSnapshot> {
     const input = this.input!;
     this.set({ ...this.snap, phase: 'running', failed: null });
     for (let i = 0; i < this.snap.rows.length; i++) {
@@ -147,7 +173,7 @@ export class ReserveFollowRun {
       if (!r.reserve) {
         try {
           const d = reserveFollowDraft(input.reserveType, r.line, input.origin, r.source);
-          this.row(i, { reserve: await this.call('items.create', { projectId: input.projectId, typeKey: d.typeKey, title: d.title, fields: d.fields }) });
+          this.row(i, { reserve: await call('items.create', { projectId: input.projectId, typeKey: d.typeKey, title: d.title, fields: d.fields }) });
         } catch (e) {
           return this.set({ ...this.snap, phase: 'stopped', failed: { index: i, step: 'reserve', error: toApiError(e).message } });
         }
@@ -156,7 +182,7 @@ export class ReserveFollowRun {
       if (!this.snap.rows[i]!.action) {
         try {
           const d = actionFollowDraft(input.actionType, reserve.ref, r.line, input.origin);
-          this.row(i, { action: await this.call('items.create', { projectId: input.projectId, typeKey: d.typeKey, title: d.title, fields: d.fields }) });
+          this.row(i, { action: await call('items.create', { projectId: input.projectId, typeKey: d.typeKey, title: d.title, fields: d.fields }) });
         } catch (e) {
           return this.set({ ...this.snap, phase: 'stopped', failed: { index: i, step: 'action', error: toApiError(e).message } });
         }
@@ -164,7 +190,7 @@ export class ReserveFollowRun {
       const action = this.snap.rows[i]!.action!;
       if (!this.snap.rows[i]!.link) {
         try {
-          this.row(i, { link: await this.call('links.create', { projectId: input.projectId, fromId: action.id, toId: reserve.id, kind: CHAIN_LINK_KIND }) });
+          this.row(i, { link: await call('links.create', { projectId: input.projectId, fromId: action.id, toId: reserve.id, kind: CHAIN_LINK_KIND }) });
         } catch (e) {
           return this.set({ ...this.snap, phase: 'stopped', failed: { index: i, step: 'link', error: toApiError(e).message } });
         }
@@ -473,8 +499,10 @@ export function FollowOutcome({
     <div role="alert" data-reserve-follow="panne">
       <p>
         {plural(done.length, 'réserve suivie', 'réserves suivies', 'Aucune réserve suivie')}
-        {f ? ` ; « ${line} » n’a pas abouti : ${f.error}` : ''}
-        {f?.step === 'link'
+        {f ? ` ; « ${line} » n’a pas abouti : ${f.error.replace(/[.\s]+$/, '')}` : ''}
+        {f?.rolledBack
+          ? '. Rien n’a été écrit'
+          : f?.step === 'link'
           ? ` (${s.rows[f.index]!.reserve!.ref} et ${s.rows[f.index]!.action!.ref} sont créées, sans lien)`
           : f?.step === 'action'
             ? ` (${s.rows[f.index]!.reserve!.ref} est créée, sans action)`
@@ -484,7 +512,7 @@ export function FollowOutcome({
       {!s.undo && (
         <>
           <Button size="sm" variant="primary" disabled={busy} onClick={onResume}>
-            {f?.step === 'link' ? 'Relier à nouveau' : 'Reprendre'}
+            {f?.rolledBack ? 'Recommencer' : f?.step === 'link' ? 'Relier à nouveau' : 'Reprendre'}
           </Button>{' '}
         </>
       )}
@@ -636,7 +664,7 @@ export function ReserveFollowDialog(p: ReserveFollowDialogProps) {
     if (!runRef.current) {
       const pin = rights?.account;
       const call: FollowCall = (m, params) => (callFor as (a: AccountPin, m: unknown, p: unknown) => Promise<never>)(pin, m, params);
-      runRef.current = new ReserveFollowRun(call, setSnapshot);
+      runRef.current = new ReserveFollowRun(call, setSnapshot, withBatch as unknown as Atomic<FollowCall>);
     }
     keepRun(p.projectId, p.decision.id, { run: runRef.current, lines, actionTypeKey });
     return runRef.current;

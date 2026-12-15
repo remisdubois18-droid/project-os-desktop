@@ -5,8 +5,9 @@
  * Ordre fixe : (a) lire avant d'écrire (étiquettes et liste à cocher de la carte, **seulement si le droit est acquis**) ;
  * (b) `items.create` ; (c) rangement juste sous l'original (`items.reorder` dans la colonne qui reçoit les cartes nouvelles,
  * `board.placeCard` avec rang sinon) ; (d) `label.attach` pour chaque étiquette ; (e) `checklist.addList` puis `checklist.add` pour chaque liste et chaque case, dans l'ordre (T7a ; cases décochées).
- * Ni commentaires, ni pièces jointes, ni « Terminé », ni archive : la recette (`card-copy.ts`) ne les contient pas. La suite n'est pas
- * atomique : un échec laisse la carte créée et le résultat dit ce qui manque. Elle s'arrête au premier refus d'un lot (étiquettes,
+ * Ni commentaires, ni pièces jointes, ni « Terminé », ni archive : la recette (`card-copy.ts`) ne les contient pas. L'écran l'exécute dans
+ * un lot (`copyCards`, DATA-01, D-314) : une carte incomplète n'écrit rien. Sans lot (essais), un échec laisse la carte créée et le résultat
+ * dit ce qui manque. Elle s'arrête au premier refus d'un groupe d'appels (étiquettes,
  * cases) : un refus de confirmation de prêt se répéterait pour chaque appel.
  */
 import type { Atomic } from '../../../api/atomic';
@@ -177,7 +178,7 @@ export async function runCardCopy(
   }
   if ((recipe.entries.length > 0 || recipe.lists.length > 0) && rights.addEntries) {
     if (rights.addLists) {
-      // Une liste après l'autre : titre, puis ses cases dans l'ordre. Un échec au milieu arrête la suite et se dit (non atomique).
+      // Une liste après l'autre : titre, puis ses cases dans l'ordre. Un échec au milieu arrête la suite et se dit (à l'écran, le lot l'annule en entier).
       lists: for (const list of recipe.lists) {
         let listId: string;
         try {
