@@ -1,7 +1,7 @@
 /**
  * Chantier Q — import d'un fichier texte UTF-16 (UC-06), parcours réel dans l'application assemblée.
  * Cas : « Texte Unicode » d'Excel (UTF-16 LE avec BOM, tabulations) ; UTF-16 BE avec BOM ; UTF-16 LE sans BOM ;
- * cohérence de l'écran « Formats pris en charge ». Données fictives.
+ * cohérence de l'écran « Types de fichiers lus ». Données fictives.
  */
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { writeFileSync } from 'node:fs';
@@ -123,14 +123,14 @@ test('QA-05 UTF-16 LE sans BOM à majorité cyrillique, refusé : l’aperçu ne
   await app.close();
 });
 
-// QA-03 (corrigée par la coordination en `f8de8b3`) : l'écran « Formats pris en charge » annonçait « UTF-16 refusé »
+// QA-03 (corrigée par la coordination en `f8de8b3`) : l'écran « Types de fichiers lus » annonçait « UTF-16 refusé »
 // pour l'import CSV, qui l'accepte (cas 1).
 test('QA-03 écran des formats : la limite affichée pour l’import CSV est cohérente avec l’import UTF-16 accepté', async () => {
   const s = sandbox();
   const { app, page } = await launch(s);
   await createWorkspace(page, s, 'Espace formats UTF16');
-  await nav(page).getByRole('button', { name: 'Formats pris en charge', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Formats pris en charge', exact: true })).toBeVisible();
+  await nav(page).getByRole('button', { name: 'Types de fichiers lus', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Types de fichiers lus', exact: true })).toBeVisible();
   const details = page.locator('details.content-review').filter({ has: page.locator('summary').filter({ hasText: 'Valeurs séparées (CSV)' }) }).filter({ hasText: 'Aperçu sans écriture : encodage et séparateur détectés' });
   await expect(details).toHaveCount(1);
   await details.locator('summary').click();

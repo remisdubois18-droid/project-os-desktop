@@ -18,7 +18,7 @@ import { localFirst } from '../../../core/providers/local-first';
 
 export const SUMMARY_LABEL = 'Proposition rédigée par une IA — non officielle, à relire';
 export const NOT_KEPT_NOTICE = 'Ce résumé n’est pas conservé tant que vous ne le reprenez pas.';
-export const REACTIVATE_HINT = 'Pour une connexion déjà activée : désactivez-la puis réactivez-la en cochant « Réunion — résumé » dans « Fournisseurs » (l’accord est donné assistant par assistant).';
+export const REACTIVATE_HINT = 'Pour une connexion déjà activée : désactivez-la puis réactivez-la en cochant « Réunion — résumé » dans « Services d’IA » (l’accord est donné assistant par assistant).';
 
 /** Connexions d'assistant activées dont l'accord couvre « Réunion — résumé ». */
 export function summaryConnections(configs: readonly (Pick<ProviderConfig, 'id' | 'label' | 'capability' | 'enabled' | 'consent'> & { sendsOutside?: boolean })[]): { id: string; label: string; sendsOutside?: boolean }[] {
@@ -31,7 +31,7 @@ export function summaryConnections(configs: readonly (Pick<ProviderConfig, 'id' 
 /** Raison pour laquelle le résumé n'est pas disponible, `null` s'il l'est. */
 export function aiUnavailableReason(a: { team: boolean; connections: number; hasTranscript: boolean }): string | null {
   if (a.team) return 'Espace d’équipe : le résumé par une IA n’est proposé qu’en espace individuel.';
-  if (a.connections === 0) return 'Aucun service d’IA n’est activé pour les résumés : c’est facultatif, voir « Fournisseurs ».';
+  if (a.connections === 0) return 'Aucun service d’IA n’est activé pour les résumés : c’est facultatif, voir « Services d’IA ».';
   if (!a.hasTranscript) return 'Aucune transcription de cette réunion sur ce poste : rien à résumer.';
   return null;
 }

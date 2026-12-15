@@ -6,7 +6,7 @@
 import { useId, useRef, useState } from 'react';
 import type { ProviderCatalogEntry, ProviderConfig, ProviderModelEntry, ProvidersCatalog, ProviderTestResult } from '../../../core/contracts/api/providers';
 import { MODEL_CAPABILITY_KEYS, type ModelCapabilityKey } from '../../../core/providers/protocols';
-import { call, toApiError, type ApiError } from '../../api/client';
+import { call, requestVaultSetup, toApiError, type ApiError } from '../../api/client';
 import { Badge, Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 import { afterLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
 import { badgeText, splitTechnical } from './technical';
@@ -252,10 +252,26 @@ export function ProviderDialog({
           ) : !current ? (
             <p className="muted small">Enregistrez d’abord le réglage.</p>
           ) : !current.vaultAvailable ? (
-            <p className="providers-error" role="alert">
-              Aucun coffre n’est en service sur ce poste : aucune clé ne peut être enregistrée. Ouvrez « Coffre des secrets » pour
-              créer ou déclarer un coffre chiffré — trousseau du système ou applicatif à mot de passe.
-            </p>
+            <div className="providers-error">
+              <p role="alert">Pour garder la clé, Project OS a besoin d’un coffre à mots de passe sur cet ordinateur. Il n’y en a pas encore.</p>
+              {/* US-045 (D-340) : le coffre se crée ici, au moment où il sert ; la fiche est relue ensuite. */}
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={async () => {
+                  if (!(await requestVaultSetup())) return;
+                  try {
+                    const fresh = await call('providers.get', { id: current.id });
+                    setCurrent(fresh);
+                    onSaved(fresh);
+                  } catch (e) {
+                    setError(toApiError(e));
+                  }
+                }}
+              >
+                Créer le coffre…
+              </Button>
+            </div>
           ) : (
             <>
               <p className="small">
