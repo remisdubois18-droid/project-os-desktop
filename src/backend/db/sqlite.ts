@@ -5,10 +5,13 @@
  * compatible SQLCipher 4 (AES-256 par page, authentifiée par HMAC-SHA512), clé brute de 256 bits, jamais une phrase.
  * Une base ouverte sans clé, ou avec une autre clé, est illisible (« file is not a database »).
  *
+ * Seul moteur de base du logiciel depuis D-342 (US-014, constat ARCH-02 de l'audit) : le module `node:sqlite` de Node, encore
+ * expérimental, n'est plus employé nulle part, et son import est refusé par `npm run lint:boundaries`.
+ *
  * Le module natif est chargé depuis le chemin réglé par `configureSqliteBinding` (processus principal : ressources de
  * l'installateur ou `node_modules` en développement) ; sans réglage (essais sous Node), depuis le paquet installé.
- * Les erreurs du moteur sont rendues sous la forme de celles de `node:sqlite` (`code: 'ERR_SQLITE_ERROR'`, `errcode`
- * numérique étendu, `errstr`), seule forme que connaît le reste du logiciel (`workspace/fs-failure.ts`).
+ * Les erreurs du moteur sont rendues telles quelles (`SqliteError`) : `code` porte le nom du code de résultat étendu de
+ * SQLite (`SQLITE_CANTOPEN`, `SQLITE_IOERR_WRITE`, `SQLITE_NOTADB`…), lu par `workspace/fs-failure.ts`.
  */
 import { closeSync, copyFileSync, fsyncSync, openSync, renameSync, rmSync } from 'node:fs';
 import Database from 'better-sqlite3-multiple-ciphers';
@@ -25,134 +28,6 @@ let bindingPath: string | null = null;
 /** Chemin du module natif de SQLite (`*.node`), réglé une fois par le processus principal avant toute ouverture. */
 export function configureSqliteBinding(path: string | null): void {
   bindingPath = path;
-}
-
-/** Codes de résultat de SQLite (primaires et étendus), d'après `sqlite3.h` de la version embarquée (3.54.1). */
-const SQLITE_RESULT_CODES: Readonly<Record<string, number>> = {
-  SQLITE_OK: 0,
-  SQLITE_ERROR: 1,
-  SQLITE_INTERNAL: 2,
-  SQLITE_PERM: 3,
-  SQLITE_ABORT: 4,
-  SQLITE_BUSY: 5,
-  SQLITE_LOCKED: 6,
-  SQLITE_NOMEM: 7,
-  SQLITE_READONLY: 8,
-  SQLITE_INTERRUPT: 9,
-  SQLITE_IOERR: 10,
-  SQLITE_CORRUPT: 11,
-  SQLITE_NOTFOUND: 12,
-  SQLITE_FULL: 13,
-  SQLITE_CANTOPEN: 14,
-  SQLITE_PROTOCOL: 15,
-  SQLITE_EMPTY: 16,
-  SQLITE_SCHEMA: 17,
-  SQLITE_TOOBIG: 18,
-  SQLITE_CONSTRAINT: 19,
-  SQLITE_MISMATCH: 20,
-  SQLITE_MISUSE: 21,
-  SQLITE_NOLFS: 22,
-  SQLITE_AUTH: 23,
-  SQLITE_FORMAT: 24,
-  SQLITE_RANGE: 25,
-  SQLITE_NOTADB: 26,
-  SQLITE_NOTICE: 27,
-  SQLITE_WARNING: 28,
-  SQLITE_ROW: 100,
-  SQLITE_DONE: 101,
-  SQLITE_OK_LOAD_PERMANENTLY: 256,
-  SQLITE_ERROR_MISSING_COLLSEQ: 257,
-  SQLITE_READONLY_RECOVERY: 264,
-  SQLITE_IOERR_READ: 266,
-  SQLITE_CORRUPT_VTAB: 267,
-  SQLITE_CANTOPEN_NOTEMPDIR: 270,
-  SQLITE_CONSTRAINT_CHECK: 275,
-  SQLITE_AUTH_USER: 279,
-  SQLITE_NOTICE_RECOVER_WAL: 283,
-  SQLITE_WARNING_AUTOINDEX: 284,
-  SQLITE_OK_SYMLINK: 512,
-  SQLITE_ERROR_RETRY: 513,
-  SQLITE_ABORT_ROLLBACK: 516,
-  SQLITE_READONLY_CANTLOCK: 520,
-  SQLITE_IOERR_SHORT_READ: 522,
-  SQLITE_CORRUPT_SEQUENCE: 523,
-  SQLITE_CANTOPEN_ISDIR: 526,
-  SQLITE_CONSTRAINT_COMMITHOOK: 531,
-  SQLITE_NOTICE_RECOVER_ROLLBACK: 539,
-  SQLITE_ERROR_SNAPSHOT: 769,
-  SQLITE_READONLY_ROLLBACK: 776,
-  SQLITE_IOERR_WRITE: 778,
-  SQLITE_CORRUPT_INDEX: 779,
-  SQLITE_CANTOPEN_FULLPATH: 782,
-  SQLITE_CONSTRAINT_FOREIGNKEY: 787,
-  SQLITE_NOTICE_RBU: 795,
-  SQLITE_ERROR_RESERVESIZE: 1025,
-  SQLITE_READONLY_DBMOVED: 1032,
-  SQLITE_IOERR_FSYNC: 1034,
-  SQLITE_CANTOPEN_CONVPATH: 1038,
-  SQLITE_CONSTRAINT_FUNCTION: 1043,
-  SQLITE_ERROR_KEY: 1281,
-  SQLITE_READONLY_CANTINIT: 1288,
-  SQLITE_IOERR_DIR_FSYNC: 1290,
-  SQLITE_CANTOPEN_DIRTYWAL: 1294,
-  SQLITE_CONSTRAINT_NOTNULL: 1299,
-  SQLITE_ERROR_UNABLE: 1537,
-  SQLITE_READONLY_DIRECTORY: 1544,
-  SQLITE_IOERR_TRUNCATE: 1546,
-  SQLITE_CANTOPEN_SYMLINK: 1550,
-  SQLITE_CONSTRAINT_PRIMARYKEY: 1555,
-  SQLITE_IOERR_FSTAT: 1802,
-  SQLITE_CONSTRAINT_TRIGGER: 1811,
-  SQLITE_IOERR_UNLOCK: 2058,
-  SQLITE_CONSTRAINT_UNIQUE: 2067,
-  SQLITE_IOERR_RDLOCK: 2314,
-  SQLITE_CONSTRAINT_VTAB: 2323,
-  SQLITE_IOERR_DELETE: 2570,
-  SQLITE_IOERR_BLOCKED: 2826,
-  SQLITE_IOERR_NOMEM: 3082,
-  SQLITE_IOERR_ACCESS: 3338,
-  SQLITE_IOERR_CHECKRESERVEDLOCK: 3594,
-  SQLITE_IOERR_LOCK: 3850,
-  SQLITE_IOERR_CLOSE: 4106,
-  SQLITE_IOERR_DIR_CLOSE: 4362,
-  SQLITE_IOERR_SHMOPEN: 4618,
-  SQLITE_IOERR_SHMSIZE: 4874,
-  SQLITE_IOERR_SHMLOCK: 5130,
-  SQLITE_IOERR_SHMMAP: 5386,
-  SQLITE_IOERR_SEEK: 5642,
-  SQLITE_IOERR_DELETE_NOENT: 5898,
-  SQLITE_IOERR_MMAP: 6154,
-  SQLITE_IOERR_GETTEMPPATH: 6410,
-  SQLITE_IOERR_CONVPATH: 6666,
-  SQLITE_IOERR_VNODE: 6922,
-  SQLITE_IOERR_AUTH: 7178,
-  SQLITE_IOERR_BEGIN_ATOMIC: 7434,
-  SQLITE_IOERR_COMMIT_ATOMIC: 7690,
-  SQLITE_IOERR_ROLLBACK_ATOMIC: 7946,
-  SQLITE_IOERR_DATA: 8202,
-  SQLITE_IOERR_CORRUPTFS: 8458,
-  SQLITE_IOERR_IN_PAGE: 8714,
-  SQLITE_IOERR_BADKEY: 8970,
-  SQLITE_IOERR_CODEC: 9226
-};
-
-/**
- * Erreur du moteur rendue sous la forme de `node:sqlite` : `code` vaut `ERR_SQLITE_ERROR`, `errcode` le code étendu
- * numérique, `errstr` le nom du code ; le message natif est gardé. Toute autre erreur est rendue telle quelle.
- */
-function normalized(e: unknown): unknown {
-  if (!(e instanceof Error) || e.name !== 'SqliteError') return e;
-  const name = (e as { code?: unknown }).code;
-  const errcode = typeof name === 'string' ? (SQLITE_RESULT_CODES[name] ?? SQLITE_RESULT_CODES[name.replace(/^(SQLITE_[A-Z]+)_.*$/, '$1')] ?? 1) : 1;
-  return Object.assign(new Error(e.message, { cause: e }), { code: 'ERR_SQLITE_ERROR', errcode, errstr: typeof name === 'string' ? name : 'SQLITE_ERROR' });
-}
-
-function guarded<T>(fn: () => T): T {
-  try {
-    return fn();
-  } catch (e) {
-    throw normalized(e);
-  }
 }
 
 export type SqlValue = string | number | bigint | null | Uint8Array;
@@ -204,8 +79,8 @@ export function quoteIdent(name: string): string {
 }
 
 /**
- * Paramètres numérotés (`?1`, `?2`…) : `node:sqlite` les lie par position, le moteur chiffrant les traite comme des noms.
- * L'instruction est réécrite avec des noms (`@p1`, `@p2`…) hors des chaînes, identifiants entre guillemets et
+ * Paramètres numérotés (`?1`, `?2`…), employés par des requêtes qui citent deux fois une même valeur : le moteur les
+ * traite comme des noms et refuserait des valeurs passées par position. L'instruction est réécrite avec des noms (`@p1`, `@p2`…) hors des chaînes, identifiants entre guillemets et
  * commentaires ; `numbered` liste les numéros employés. Le mélange `?` et `?N` est refusé (aucune requête n'en fait).
  */
 function numberedParameters(sql: string): { sql: string; numbered: number[] } | null {
@@ -259,7 +134,7 @@ function numberedParameters(sql: string): { sql: string; numbered: number[] } | 
 
 /**
  * Entiers lus : le moteur les rend en `bigint` (`safeIntegers`), convertis ici en nombres. Au-delà de ±2^53, refus
- * `ERR_OUT_OF_RANGE`, comme `node:sqlite` : jamais d'arrondi silencieux.
+ * `ERR_OUT_OF_RANGE` (lu par `projectfile/select.ts`) : jamais d'arrondi silencieux.
  */
 function safeRow<T>(row: T): T {
   if (row === null || typeof row !== 'object') return row;
@@ -320,28 +195,24 @@ export function encryptPlainDatabase(path: string, key: Uint8Array): void {
   const options = bindingPath ? { nativeBinding: bindingPath, fileMustExist: true } : { fileMustExist: true };
   const temp = `${path}.chiffrement`;
   for (const f of [temp, `${temp}-journal`]) rmSync(f, { force: true });
-  guarded(() => {
-    const plain = new Database(path, options);
-    try {
-      // Lecture complète : rejoue un journal de reprise éventuel et vérifie que la base est saine avant de la copier.
-      const check = plain.pragma('quick_check', { simple: true });
-      if (check !== 'ok') throw Object.assign(new Error(`Base en clair endommagée : ${String(check)}`), { name: 'SqliteError', code: 'SQLITE_CORRUPT' });
-    } finally {
-      plain.close();
-    }
-  });
+  const plain = new Database(path, options);
+  try {
+    // Lecture complète : rejoue un journal de reprise éventuel et vérifie que la base est saine avant de la copier.
+    const check = plain.pragma('quick_check', { simple: true });
+    if (check !== 'ok') throw Object.assign(new Error(`Base en clair endommagée : ${String(check)}`), { name: 'SqliteError', code: 'SQLITE_CORRUPT' });
+  } finally {
+    plain.close();
+  }
   copyFileSync(path, temp);
   try {
-    guarded(() => {
-      const db = new Database(temp, options);
-      try {
-        db.pragma("cipher = 'sqlcipher'");
-        db.pragma('legacy = 4');
-        db.pragma(`rekey = "x'${Buffer.from(key).toString('hex')}'"`);
-      } finally {
-        db.close();
-      }
-    });
+    const db = new Database(temp, options);
+    try {
+      db.pragma("cipher = 'sqlcipher'");
+      db.pragma('legacy = 4');
+      db.pragma(`rekey = "x'${Buffer.from(key).toString('hex')}'"`);
+    } finally {
+      db.close();
+    }
     // La copie chiffrée s'ouvre avec la clé et est saine, avant de remplacer quoi que ce soit.
     const check = new SqliteDb(temp, { key });
     try {
@@ -390,24 +261,22 @@ export class SqliteDb implements Db {
     this.path = path;
     this.#key = options.key ? Buffer.from(options.key) : undefined;
     const readonly = options.readOnly ?? false;
-    // Comme `node:sqlite` : une base absente est créée, sauf en lecture seule (refus « unable to open database file »).
-    this.db = guarded(() => {
-      try {
-        return new Database(path, { readonly, fileMustExist: readonly, ...(bindingPath ? { nativeBinding: bindingPath } : {}) });
-      } catch (e) {
-        // Module natif absent ou refusé par le système : défaut de l'installation, jamais présenté comme une base endommagée.
-        const code = (e as { code?: unknown }).code;
-        if (code === 'MODULE_NOT_FOUND' || code === 'ERR_DLOPEN_FAILED') {
-          throw new PosError('INTERNAL', 'Le moteur de base de données du logiciel est absent ou endommagé : réinstallez Project OS.', { message: e instanceof Error ? e.message : String(e) });
-        }
-        throw e;
+    // Une base absente est créée, sauf en lecture seule (refus `SQLITE_CANTOPEN`, « unable to open database file »).
+    try {
+      this.db = new Database(path, { readonly, fileMustExist: readonly, ...(bindingPath ? { nativeBinding: bindingPath } : {}) });
+    } catch (e) {
+      // Module natif absent ou refusé par le système : défaut de l'installation, jamais présenté comme une base endommagée.
+      const code = (e as { code?: unknown }).code;
+      if (code === 'MODULE_NOT_FOUND' || code === 'ERR_DLOPEN_FAILED') {
+        throw new PosError('INTERNAL', 'Le moteur de base de données du logiciel est absent ou endommagé : réinstallez Project OS.', { message: e instanceof Error ? e.message : String(e) });
       }
-    });
+      throw e;
+    }
     try {
       if (options.key) {
         applyKey(this.db, options.key);
         // Clé contrôlée dès l'ouverture : une clé fausse rend SQLITE_NOTADB ici, jamais à la première requête.
-        guarded(() => this.db.prepare('SELECT count(*) FROM sqlite_master').get());
+        this.db.prepare('SELECT count(*) FROM sqlite_master').get();
       }
       this.db.exec('PRAGMA foreign_keys = ON');
       this.db.exec('PRAGMA busy_timeout = 5000');
@@ -424,7 +293,7 @@ export class SqliteDb implements Db {
       // Le constructeur peut échouer sur une base endommagée : aucun appelant ne possède alors
       // cette connexion. La fermer ici libère immédiatement le fichier, notamment sous Windows.
       this.db.close();
-      throw normalized(error);
+      throw error;
     }
   }
 
@@ -432,7 +301,7 @@ export class SqliteDb implements Db {
     let s = this.cache.get(sql);
     if (!s) {
       const numbered = numberedParameters(sql);
-      s = guarded(() => this.db.prepare(numbered ? numbered.sql : sql));
+      s = this.db.prepare(numbered ? numbered.sql : sql);
       if (s.reader) s.safeIntegers(true);
       if (numbered) this.numbered.set(s, numbered.numbered);
       this.cache.set(sql, s);
@@ -450,42 +319,38 @@ export class SqliteDb implements Db {
   }
 
   exec(sql: string): void {
-    guarded(() => this.db.exec(sql));
+    this.db.exec(sql);
   }
 
   run(sql: string, ...params: unknown[]): RunResult {
     const s = this.stmt(sql);
     const values = this.args(s, params);
-    const r = guarded(() => s.run(...values));
+    const r = s.run(...values);
     return { changes: Number(r.changes), lastInsertRowid: Number(r.lastInsertRowid) };
   }
 
-  /** Lecture d'une ligne ; une instruction qui ne rend rien (écriture, réglage) est exécutée et rend `undefined`, comme `node:sqlite`. */
+  /** Lecture d'une ligne ; une instruction qui ne rend rien (écriture, réglage) est exécutée et rend `undefined`. */
   get<T = Row>(sql: string, ...params: unknown[]): T | undefined {
     const s = this.stmt(sql);
     const values = this.args(s, params);
-    return guarded(() => {
-      if (!s.reader) {
-        s.run(...values);
-        return undefined;
-      }
-      return safeRow(s.get(...values) as T | undefined);
-    });
+    if (!s.reader) {
+      s.run(...values);
+      return undefined;
+    }
+    return safeRow(s.get(...values) as T | undefined);
   }
 
-  /** Lecture de toutes les lignes ; une instruction qui ne rend rien est exécutée et rend `[]`, comme `node:sqlite`. */
+  /** Lecture de toutes les lignes ; une instruction qui ne rend rien est exécutée et rend `[]`. */
   all<T = Row>(sql: string, ...params: unknown[]): T[] {
     const s = this.stmt(sql);
     const values = this.args(s, params);
-    return guarded(() => {
-      if (!s.reader) {
-        s.run(...values);
-        return [];
-      }
-      const rows = s.all(...values) as T[];
-      for (const row of rows) safeRow(row);
-      return rows;
-    });
+    if (!s.reader) {
+      s.run(...values);
+      return [];
+    }
+    const rows = s.all(...values) as T[];
+    for (const row of rows) safeRow(row);
+    return rows;
   }
 
   openWithSameKey(path: string, options: { readOnly?: boolean } = {}): SqliteDb {
@@ -497,7 +362,7 @@ export class SqliteDb implements Db {
     if (this.depth > 0) throw new Error('Changement de clé impossible pendant une transaction.');
     if (key && key.length !== DB_KEY_BYTES) throw new TypeError('La clé d’une base doit faire 32 octets.');
     this.cache.clear();
-    guarded(() => this.db.pragma(key ? `rekey = "x'${Buffer.from(key).toString('hex')}'"` : "rekey = ''"));
+    this.db.pragma(key ? `rekey = "x'${Buffer.from(key).toString('hex')}'"` : "rekey = ''");
   }
 
   get inTransaction(): boolean {
