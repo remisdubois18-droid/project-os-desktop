@@ -129,7 +129,7 @@ test('enregistrements : pas de durée par défaut, notice, accord, import audio,
     await expect(page.getByText('enregistrement : retiré')).toBeVisible();
 
     // 7. Moteur de transcription externe : configurable contre le serveur simulé, jamais activable sans clé.
-    await nav.getByRole('button', { name: 'Fournisseurs', exact: true }).click();
+    await nav.getByRole('button', { name: 'Services d’IA', exact: true }).click();
     // Moteur embarqué (R-34) : implémenté et activable après auto-test ; le parcours local est dans local-stt.spec.ts.
     await expect(page.locator('[data-provider="transcription-local"] .badge')).toHaveText('Testé (tests automatisés du dépôt)');
     await expect(page.locator('[data-provider="transcription-local"]').getByRole('button', { name: 'Configurer…' })).toBeVisible();

@@ -1,6 +1,6 @@
 /**
  * Chantier M — parcours réel des fournisseurs et d'un assistant dans l'application assemblée (UC-40, UC-41), contre
- * un serveur simulé local (aucun identifiant réel, aucun réseau extérieur) : section « Fournisseurs » → fournisseur
+ * un serveur simulé local (aucun identifiant réel, aucun réseau extérieur) : section « Services d’IA » → fournisseur
  * « conçu » non configurable → réglage d'un point d'accès local (Ollama, protocole compatible OpenAI) → test de
  * connexion (liste des modèles lue, puis modèle choisi) → activation après accord explicite sur les données envoyées →
  * onglet de projet « Assistants » → aperçu exact des données envoyées → envoi → propositions à valider (aucun objet
@@ -45,10 +45,10 @@ test('fournisseur local simulé : test, activation consentie, assistant, proposi
     await expect(page.getByRole('heading', { level: 1, name: 'Refonte intranet' })).toBeVisible();
     await expect.poll(async () => (await ongletsProjet(page)).flatMap((f) => f.onglets)).not.toContain('Assistant IA');
 
-    // 1. Section « Fournisseurs » : états affichés ; un fournisseur conçu n'est pas configurable.
+    // 1. Section « Services d’IA » : états affichés ; un fournisseur conçu n'est pas configurable.
     const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-    await nav.getByRole('button', { name: 'Fournisseurs', exact: true }).click();
-    await expect(page.getByRole('heading', { name: 'Fournisseurs', exact: true })).toBeVisible();
+    await nav.getByRole('button', { name: 'Services d’IA', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Services d’IA', exact: true })).toBeVisible();
     // Badges courts (guide du ton, règle 6 ; demande U-4). Moteur local (R-34) : implémenté, « Testé (tests
     // automatisés du dépôt) », configurable — son parcours complet est dans `local-stt.spec.ts` (moteur factice).
     await expect(page.locator('[data-provider="transcription-local"] .badge')).toHaveText('Testé (tests automatisés du dépôt)');

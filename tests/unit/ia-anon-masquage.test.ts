@@ -30,8 +30,8 @@ describe('noms connus', () => {
   it('mots entiers seulement, nom le plus long d’abord', () => {
     const known: KnownData = { people: [['Jean Martin'], ['Jean Martin-Dupont'], ['Martine']], amounts: [] };
     const m = maskText('Jean Martin-Dupont, Jean Martin, Martinez et Jean Martinet.', known);
-    // Relance 3 : le nom de famille seul est le dernier mot du nom ; « Jean » écrit seul devant un nom inconnu reste.
-    expect(m.text).toBe('Personne 1, Personne 2, Martinez et Jean Martinet.');
+    // D-344 : le prénom seul d'un nom connu, écrit avec une capitale, est masqué aussi (« Jean » devant un nom inconnu).
+    expect(m.text).toBe('Personne 1, Personne 2, Martinez et Personne 3 Martinet.');
     expect(m.table.get('Personne 1')).toBe('Jean Martin-Dupont');
   });
 
@@ -39,9 +39,10 @@ describe('noms connus', () => {
     // Relance 1 (réponse du propriétaire : « Oui, 4 lettres et + »), relance 2 (étiquette propre au nom seul, retraduite
     // par le mot écrit) puis relance 3 (le nom de famille seul est le dernier mot : « Jean » seul reste) ; le nom entier
     // ne se recolle toujours pas par-dessus le séparateur ou la fin de ligne.
+    // D-344 : le prénom seul (« Jean ») est masqué aussi, sous sa propre étiquette.
     const m = maskText('Jean | Martin\nJean\nMartin', KNOWN);
-    expect(m.text).toBe('Jean | Personne 1\nJean\nPersonne 1');
-    expect([...m.table.values()]).toEqual(['Martin']);
+    expect(m.text).toBe('Personne 1 | Personne 2\nPersonne 1\nPersonne 2');
+    expect([...m.table.values()]).toEqual(['Jean', 'Martin']);
   });
 
   it('un nom trop court (une ou deux lettres) n’est pas cherché', () => {

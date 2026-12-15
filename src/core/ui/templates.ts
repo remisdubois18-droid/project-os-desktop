@@ -25,7 +25,7 @@ export const OTHER_GROUP = { key: 'autres', label: 'Autres rubriques' } as const
  * Groupe replié du menu : une **convention de clé**, pas un champ du schéma (aucune migration). L'écran rend replié
  * tout groupe de cette clé ; un poste qui ne la connaît pas le lit comme un groupe ordinaire (déplié).
  */
-export const PLUS_GROUP = { key: 'plus', label: 'Plus' } as const;
+export const PLUS_GROUP = { key: 'plus', label: 'Réglages et outils' } as const;
 
 interface GroupDef {
   key: string;
@@ -33,48 +33,40 @@ interface GroupDef {
   entries: string[];
 }
 
-const COMPLET: GroupDef[] = [
-  { key: 'principal', label: 'Travail', entries: [SHELL_KEYS.myWork, SHELL_KEYS.projects, 'assistant-ia', 'requests', 'portfolio', 'decisions', 'people'] },
-  { key: 'reunions', label: 'Réunions', entries: [SHELL_KEYS.meetings, 'recordings'] },
-  { key: 'documents', label: 'Documents', entries: ['documents', 'documents-formats'] },
-  { key: 'calendrier', label: 'Calendrier', entries: ['workdays'] },
-  // Mises à jour de l'application (D-338) : réglage du poste, avec la sauvegarde.
-  { key: 'reglages', label: 'Réglages', entries: ['studio', 'extensions', 'connectors', 'providers', 'imports', 'backup', 'updates', 'journal'] },
+/**
+ * Menu par activité du chef de projet (audit du 2026-12-11, UX-01, D-340) : ce qu'on fait chaque jour d'abord, puis les
+ * projets (avec leurs méthodes), puis les réunions et documents ; les réglages et outils rares en dernier (repliés dans
+ * « Personne seule », dépliés dans « Complet »).
+ */
+const QUOTIDIEN: GroupDef = { key: 'principal', label: 'Au quotidien', entries: [SHELL_KEYS.myWork, 'assistant-ia'] };
+const PROJETS: GroupDef = { key: 'projets', label: 'Projets', entries: [SHELL_KEYS.projects, 'requests', 'portfolio', 'decisions', 'people', 'studio'] };
+const REUNIONS_DOCUMENTS: GroupDef = { key: 'reunions', label: 'Réunions et documents', entries: [SHELL_KEYS.meetings, 'recordings', 'documents'] };
+const REGLAGES_OUTILS = [
+  'backup',
+  'workdays',
+  'providers',
+  'connectors',
+  'imports',
+  'sharing',
+  'extensions',
+  'documents-folder',
+  'documents-formats',
+  'disques-montes',
+  'journal',
+  'vault',
+  // Mises à jour de l'application (D-338).
+  'updates',
 ];
+
+const COMPLET: GroupDef[] = [QUOTIDIEN, PROJETS, REUNIONS_DOCUMENTS, { key: 'reglages', label: 'Réglages et outils', entries: REGLAGES_OUTILS }];
 
 const ESSENTIEL: GroupDef[] = [
-  { key: 'principal', label: 'Travail', entries: [SHELL_KEYS.myWork, SHELL_KEYS.projects, 'assistant-ia'] },
-  { key: 'reunions', label: 'Réunions', entries: [SHELL_KEYS.meetings] },
-  { key: 'documents', label: 'Documents', entries: ['documents'] },
+  { ...QUOTIDIEN },
+  { key: 'projets', label: 'Projets', entries: [SHELL_KEYS.projects] },
+  { key: 'reunions', label: 'Réunions et documents', entries: [SHELL_KEYS.meetings, 'documents'] },
 ];
 
-const PERSONNE_SEULE: GroupDef[] = [
-  // Registre unique des décisions (D-317) : à portée de main pour un chef de projet seul.
-  // Liste des personnes (D-328) : fiches, fusions et capacité de chaque personne.
-  { key: 'principal', label: 'Travail', entries: [SHELL_KEYS.myWork, SHELL_KEYS.projects, 'assistant-ia', 'decisions', 'people'] },
-  { key: 'reunions', label: 'Réunions', entries: [SHELL_KEYS.meetings, 'recordings'] },
-  { key: 'documents', label: 'Documents', entries: ['documents'] },
-  { key: 'reglages', label: 'Réglages', entries: ['studio', 'backup'] },
-  {
-    ...PLUS_GROUP,
-    entries: [
-      'requests',
-      'portfolio',
-      'documents-formats',
-      'documents-folder',
-      'disques-montes',
-      'sharing',
-      'workdays',
-      'extensions',
-      'connectors',
-      'providers',
-      'imports',
-      'journal',
-      'vault',
-      'updates',
-    ],
-  },
-];
+const PERSONNE_SEULE: GroupDef[] = [QUOTIDIEN, PROJETS, REUNIONS_DOCUMENTS, { ...PLUS_GROUP, entries: REGLAGES_OUTILS }];
 
 /** Disposition du menu d'un modèle fourni. */
 export function providedMenu(template: ProvidedTemplate): MenuLayout {

@@ -15,7 +15,7 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { checksumOf } from '../../src/backend/util/hash';
 import { buildPack, serializePack } from '../../src/core/studio/pack';
 import { phasesMethod } from '../../src/core/methods/builtin';
-import { ensureTestVault, launch, sandbox } from './app';
+import { ensureTestVault, launch, sandbox, choisirFichier } from './app';
 import { carte, cartesCompletes } from './helpers/studio-galerie';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
@@ -61,7 +61,7 @@ test('fichier de méthode signé : export par la fenêtre, signataire montré, n
   await c.getByRole('button', { name: /^Exporter la version 1\.0\.0 de « Atelier signé »/ }).click();
   await expect(dialog).toContainText('Facultatif');
   const signe = join(s.root, 'signe.json');
-  await dialog.getByLabel('Fichier de destination').fill(signe);
+  await choisirFichier(dialog, signe, 'save');
   await dialog.getByLabel('Signer avec la clé de ce poste').check();
   await dialog.getByRole('button', { name: 'Exporter', exact: true }).click();
   await expect(dialog).toBeHidden();
@@ -73,8 +73,7 @@ test('fichier de méthode signé : export par la fenêtre, signataire montré, n
     const retour = page.getByRole('button', { name: 'Retour aux méthodes' });
     if (await retour.isVisible()) await retour.click();
     await page.getByRole('button', { name: 'Importer un fichier' }).click();
-    await dialog.getByLabel('Fichier du pack').fill(fichier);
-    await dialog.getByRole('button', { name: 'Lire le pack' }).click();
+    await choisirFichier(dialog, fichier, 'open');
   };
 
   // Le fichier de ce poste : « Signé par cet ordinateur ».
