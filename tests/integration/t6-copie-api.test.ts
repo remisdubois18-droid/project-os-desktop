@@ -9,9 +9,14 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { PosError } from '../../src/core/contracts/errors';
 import { compareFreeColumns } from '../../src/core/domain/board';
-import { copyColumnName } from '../../src/core/domain/board-arrange';
 import { ALL_RIGHTS, callOf, columnCards, copyLikeTheScreen, setupSort, VIEW } from './t6-tri-montage';
 import type { TestEnv } from '../helpers/backend';
+import { lotOf } from '../helpers/lot-ecran';
+import type { Item } from '../../src/core/contracts/entities';
+import type { ObjectTypeDef } from '../../src/core/contracts/method';
+import { displayOrder } from '../../src/core/domain/board-sort';
+import { copyColumnName, rankAfterSource } from '../../src/core/domain/board-arrange';
+import type { CopyCall } from '../../src/renderer/features/projects/views/card-copy-run';
 
 let env: TestEnv | undefined;
 afterEach(() => env?.cleanup());
@@ -136,5 +141,52 @@ describe('T6c : copier la colonne avec ses cartes (moteur de copie d’une carte
     }
     expect(results.map((r) => !!r.item)).toEqual([true, true, false]);
     expect(await columnCards(app, one.project.id, id)).toHaveLength(2);
+  });
+});
+
+describe('copier la colonne avec ses cartes, en un seul lot (DATA-01, D-351)', () => {
+  const RUNTIME = { run: '../../src/renderer/features/projects/views/column-copy-run' };
+  type CopyColumnFn = (call: CopyCall, atomic: unknown, a: unknown) => Promise<{ id: string; results: unknown[] }>;
+  const screenCopy = async (app: BackendApp, projectId: string, sourceId: string, lot: unknown) => {
+    const { copyColumn } = (await import(RUNTIME.run)) as { copyColumn: CopyColumnFn };
+    const board = await app.call('board.get', { projectId, viewKey: VIEW });
+    const rank = rankAfterSource(board.columns, sourceId);
+    if (!rank.ok) throw new Error(rank.message);
+    const detail = await app.call('projects.get', { id: projectId });
+    const types = detail.method.definition.objectTypes as ObjectTypeDef[];
+    const items = (await app.call('items.list', { projectId })) as Item[];
+    const cards = displayOrder(await columnCards(app, projectId, sourceId)).map((c) => {
+      const item = items.find((i) => i.id === c.id)!;
+      return { item, type: types.find((t) => t.key === item.typeKey)!, rank: c.rank };
+    });
+    const source = board.columns.find((c) => c.id === sourceId)!;
+    return copyColumn(callOf(app), lot, { projectId, viewKey: VIEW, sourceId, label: copyColumnName(source.label), rank: rank.rank, cards, rights: ALL_RIGHTS });
+  };
+  const count = (app: BackendApp, sql: string) => app.requireSession().db.get<{ n: number }>(sql)!.n;
+
+  it('une carte refusée au milieu : ni la colonne ni aucune carte ne sont créées, et la phrase nomme la carte', async () => {
+    const { app, one } = await make();
+    const before = { items: count(app, 'SELECT COUNT(*) AS n FROM items'), columns: await labels(app, one.project.id), events: count(app, 'SELECT COUNT(*) AS n FROM events') };
+    let creates = 0;
+    const lot = await lotOf<CopyCall>(app, { fail: (m) => m === 'items.create' && ++creates === 2 });
+    const failed = await screenCopy(app, one.project.id, one.a.id, lot).catch((e: Error) => e);
+    expect(failed).toBeInstanceOf(Error);
+    expect((failed as Error).message).toMatch(/^la carte .+ n’a pas pu être copiée \(Refus simulé\)\. Rien n’a été créé\.$/);
+    expect(count(app, 'SELECT COUNT(*) AS n FROM items')).toBe(before.items);
+    expect(await labels(app, one.project.id)).toEqual(before.columns);
+    expect(count(app, 'SELECT COUNT(*) AS n FROM events')).toBe(before.events);
+  });
+
+  it('coupure avant la validation : rien ; lot validé : la colonne et toutes ses cartes', async () => {
+    const { app, one } = await make();
+    const items = count(app, 'SELECT COUNT(*) AS n FROM items');
+    const cut = await screenCopy(app, one.project.id, one.a.id, await lotOf<CopyCall>(app, { cut: true })).catch((e: Error) => e);
+    expect((cut as Error).message).toBe('L’enregistrement n’a pas abouti (Coupure simulée avant la validation) : rien n’a été écrit. Recommencez.');
+    expect(count(app, 'SELECT COUNT(*) AS n FROM items')).toBe(items);
+    const done = await screenCopy(app, one.project.id, one.a.id, await lotOf<CopyCall>(app));
+    // « À faire » porte trois cartes (Charlie, Alice, Bob) ; la note n'est pas une carte du tableau.
+    expect(await titlesIn(app, one.project.id, done.id)).toEqual(await titlesIn(app, one.project.id, one.a.id));
+    expect(done.results).toHaveLength(3);
+    expect(await labels(app, one.project.id)).toEqual(['À faire', 'Copie de À faire', 'En cours', 'Fait']);
   });
 });

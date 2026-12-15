@@ -1,7 +1,6 @@
 /**
- * Chantier BAO-12 — écriture d'une case de la matrice RACI. Chaque appel (relecture des liens, création, retrait) part
- * **épinglé au compte de la décision de droit** (`callFor`, D-116) : si le compte du poste a changé depuis que l'écran a lu les
- * droits, le noyau refuse sans rien lire ni écrire, et rien n'est fait au nom d'un autre compte.
+ * Chantier BAO-12 — écriture d'une case de la matrice RACI. La relecture des liens part épinglée au compte de la décision de droit
+ * (`callFor`, D-116 ; sans comptes en V1, D-312) ; créations et retraits partent dans un seul lot (`withBatch`, DATA-01, D-351).
  *
  * Le plan part de l'état réel : les liens sont relus, et la case est cherchée dans les éléments que l'écran tient au moment
  * d'écrire. Si l'activité ou la partie prenante n'y est plus (supprimée, type sorti de la matrice, plus lue), **rien n'est
@@ -62,12 +61,13 @@ export async function applyRaciChange(input: RaciWriteInput): Promise<RaciWriteR
       return { done, total, failure: `${NOT_DONE}il demande de retirer une lettre, et il vous manque le droit de supprimer un lien.` };
     }
     // Un seul lot (DATA-01, D-351) : la case change en entier ou pas du tout (jamais deux lettres laissées par une écriture à moitié).
-    await withBatch(async (c) => {
-      for (const s of steps) {
-        if (s.op === 'create') await c('links.create', { projectId, fromId: s.fromId, toId: s.toId, kind: s.kind });
-        else await c('links.delete', { id: s.linkId });
-      }
-    });
+    if (steps.length > 0)
+      await withBatch(async (c) => {
+        for (const s of steps) {
+          if (s.op === 'create') await c('links.create', { projectId, fromId: s.fromId, toId: s.toId, kind: s.kind });
+          else await c('links.delete', { id: s.linkId });
+        }
+      });
     done = steps.length;
     return { done, total, failure: null };
   } catch (e) {

@@ -39,6 +39,7 @@ let canFollow: (r: Rights | null) => boolean;
 let current: BackendApp | null = null;
 const sent: string[] = [];
 let failNext: string | null = null;
+let newScreenRun: () => Run;
 const bridge = {
   platform: process.platform,
   invoke: async (method: string, params: unknown, options?: InvokeOptions) => {
@@ -93,11 +94,12 @@ describe('réserves suivies sur une application réelle', () => {
     const client = (await import(RUNTIME.client)) as { call: typeof call };
     ({ call } = client);
     const f = (await import(RUNTIME.follow)) as {
-      ReserveFollowRun: new (c: unknown) => Run;
+      ReserveFollowRun: new (c: unknown, onChange?: unknown, atomic?: unknown) => Run;
       readFollowRights: typeof readFollowRights;
       canFollow: typeof canFollow;
     };
     newRun = () => new f.ReserveFollowRun(call);
+    newScreenRun = () => new f.ReserveFollowRun(call, undefined, (client as unknown as { withBatch: unknown }).withBatch);
     ({ readFollowRights, canFollow } = f);
     env = testEnv();
     app = env.makeApp();
@@ -166,5 +168,22 @@ describe('réserves suivies sur une application réelle', () => {
     const links = (await relates()).filter((l) => l.toId === s.rows[0]!.reserve!.id);
     expect(links).toHaveLength(1);
     expect(sent.filter((m) => m === 'items.create')).toHaveLength(2);
+  }, 60_000);
+
+  it('à l’écran, un seul lot (DATA-01, D-351) : panne de `links.create`, rien n’est écrit ; « Recommencer » crée une seule paire reliée', async () => {
+    const { input } = await decide('Prévoir un plan de reprise');
+    const before = (await items()).length;
+    const linksBefore = (await relates()).length;
+    failNext = 'links.create';
+    const run = newScreenRun();
+    let s = await run.create(input());
+    expect(s).toMatchObject({ phase: 'stopped', failed: { index: 0, step: 'link', error: 'Coupure simulée.', rolledBack: true } });
+    expect(s.rows[0]).toMatchObject({ reserve: null, action: null, link: null });
+    expect((await items()).length).toBe(before);
+    expect((await relates()).length).toBe(linksBefore);
+    s = await run.resume();
+    expect(s.phase).toBe('done');
+    expect((await items()).length).toBe(before + 2);
+    expect((await relates()).filter((l) => l.toId === s.rows[0]!.reserve!.id)).toHaveLength(1);
   }, 60_000);
 });
