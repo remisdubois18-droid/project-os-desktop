@@ -59,7 +59,7 @@ describe('RAID : traitements dans les deux sens', () => {
       ['A-2', 'l2'],
     ]);
     expect(t.byRisk.get('id-RQ-1')!.problems.map((a) => a.ref)).toEqual(['PB-1']);
-    expect(t.byRisk.get('id-RQ-2')).toEqual({ actions: [], problems: [] });
+    expect(t.byRisk.get('id-RQ-2')).toEqual({ actions: [], problems: [], assumptions: [] });
     expect(t.risksOf.get('id-A-1')!.map((x) => x.ref)).toEqual(['RQ-1']);
     expect(t.risksOf.get('id-A-2')!.map((x) => x.ref)).toEqual(['RQ-1']);
     expect(t.risksOf.get('id-PB-1')!.map((x) => x.ref)).toEqual(['RQ-1']);

@@ -52,7 +52,7 @@ describe('procurementBudgetFeed', () => {
           { itemId: bc2.id, ref: bc2.ref, kind: 'order', amount: 100.5, date: null, paidDate: null },
           { itemId: fa1.id, ref: fa1.ref, kind: 'invoice', amount: 300, date: null, paidDate: null },
         ],
-        explanation: 'Commandé selon les pièces : 2 commandes non annulées liées ; facturé selon les pièces : 300 € (1 facture non annulée liée), dont payé : 0 € ; champ lu : « Montant ». Montants saisis de la ligne inchangés.',
+        explanation: 'Commandé selon les pièces : 2 commandes non annulées liées ; facturé selon les pièces : 300 € (1 facture non annulée liée), dont payé : 0 € ; champ lu : « Montant ». Montants saisis gardés sur la ligne ; les pièces liées comptent à leur place.',
       },
       {
         lineId: l2.id,
@@ -61,7 +61,7 @@ describe('procurementBudgetFeed', () => {
         paid: 0,
         paidUnknownCount: 0,
         sources: [{ itemId: faVide.id, ref: faVide.ref, kind: 'invoice', amount: 0, date: null, paidDate: null }],
-        explanation: 'Commandé selon les pièces : 0 commande non annulée liée ; facturé selon les pièces : 0 € (1 facture non annulée liée), dont payé : 0 € ; champ lu : « Montant » ; 1 pièce sans montant comptée pour 0. Montants saisis de la ligne inchangés.',
+        explanation: 'Commandé selon les pièces : 0 commande non annulée liée ; facturé selon les pièces : 0 € (1 facture non annulée liée), dont payé : 0 € ; champ lu : « Montant » ; 1 pièce sans montant comptée pour 0. Montants saisis gardés sur la ligne ; les pièces liées comptent à leur place.',
       },
     ]);
     expect(feed.unattached.map((s) => s.itemId)).toEqual([sansLigne.id, ligneSupprimee.id, ligneEtrangere.id]);
@@ -139,7 +139,7 @@ describe('étape 4 — dates des pièces et part payée (valeurs à la main)', (
       { itemId: faNonPayee.id, ref: faNonPayee.ref, kind: 'invoice', amount: 1000, date: null, paidDate: null },
     ]);
     expect(l.explanation).toBe(
-      'Commandé selon les pièces : 1 commande non annulée liée ; facturé selon les pièces : 3 000 € (2 factures non annulées liées), dont payé : 2 000 € ; champ lu : « Montant ». Montants saisis de la ligne inchangés.',
+      'Commandé selon les pièces : 1 commande non annulée liée ; facturé selon les pièces : 3 000 € (2 factures non annulées liées), dont payé : 2 000 € ; champ lu : « Montant ». Montants saisis gardés sur la ligne ; les pièces liées comptent à leur place.',
     );
   });
 
@@ -151,7 +151,7 @@ describe('étape 4 — dates des pièces et part payée (valeurs à la main)', (
     expect(l.sources.map((s) => s.paidDate)).toEqual([null, null, null]);
     expect(l.sources.map((s) => s.date)).toEqual(['2026-03-10', '2026-12-20', null]);
     expect(l.explanation).toBe(
-      'Commandé selon les pièces : 1 commande non annulée liée ; facturé selon les pièces : 3 000 € (2 factures non annulées liées), dont payé : non connu ; champ lu : « Montant ». Montants saisis de la ligne inchangés.',
+      'Commandé selon les pièces : 1 commande non annulée liée ; facturé selon les pièces : 3 000 € (2 factures non annulées liées), dont payé : non connu ; champ lu : « Montant ». Montants saisis gardés sur la ligne ; les pièces liées comptent à leur place.',
     );
   });
 
@@ -162,7 +162,7 @@ describe('étape 4 — dates des pièces et part payée (valeurs à la main)', (
     expect(l).toMatchObject({ committed: 6000, actual: 3500, paid: 2000, paidUnknownCount: 1 });
     expect(l.sources.find((s) => s.itemId === ancienne.id)).toEqual({ itemId: ancienne.id, ref: ancienne.ref, kind: 'invoice', amount: 500, date: null, paidDate: null });
     expect(l.explanation).toBe(
-      'Commandé selon les pièces : 1 commande non annulée liée ; facturé selon les pièces : 3 500 € (3 factures non annulées liées), dont payé : 2 000 € ; 1 facture d’un type sans date de paiement ; champ lu : « Montant ». Montants saisis de la ligne inchangés.',
+      'Commandé selon les pièces : 1 commande non annulée liée ; facturé selon les pièces : 3 500 € (3 factures non annulées liées), dont payé : 2 000 € ; 1 facture d’un type sans date de paiement ; champ lu : « Montant ». Montants saisis gardés sur la ligne ; les pièces liées comptent à leur place.',
     );
     const deux = item('facture_ancienne', { ligne_budgetaire: ligne.id, montant: 100 });
     expect(feedOf(d, [...base, ancienne, deux]).lines[0]!.explanation).toContain('dont payé : 2 000 € ; 2 factures d’un type sans date de paiement ;');
@@ -208,7 +208,7 @@ describe('étape 4 — dates des pièces et part payée (valeurs à la main)', (
           actual: 3000,
           paid: 2000,
           paidUnknownCount: 0,
-          explanation: 'Commandé selon les pièces : 1 commande non annulée liée ; facturé selon les pièces : 3 000 € (2 factures non annulées liées), dont payé : 2 000 € ; champ lu : « Montant ». Montants saisis de la ligne inchangés.',
+          explanation: 'Commandé selon les pièces : 1 commande non annulée liée ; facturé selon les pièces : 3 000 € (2 factures non annulées liées), dont payé : 2 000 € ; champ lu : « Montant ». Montants saisis gardés sur la ligne ; les pièces liées comptent à leur place.',
           sources: [
             { itemId: bc.id, kind: 'order', amount: 6000, date: '2026-03-10', paidDate: null },
             { itemId: faPayee.id, kind: 'invoice', amount: 2000, date: '2026-12-20', paidDate: '2027-01-10' },
