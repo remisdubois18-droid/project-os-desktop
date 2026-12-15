@@ -36,6 +36,9 @@ const common = {
 
 // Version du logiciel figée à la construction (app.getVersion() dépend du mode de lancement).
 net.checkMetafile((await build({ ...common, entryPoints: ['src/main/main.ts'], outfile: 'dist/main/main.js', define: { ...common.define, 'process.env.POS_APP_VERSION': JSON.stringify(pkg.version) } })).metafile);
+// Partie locale dans son processus séparé (US-017, D-331) : à côté de main.js, pour que les chemins qu'elle calcule depuis
+// `__dirname` (processus de travail, lecteur PDF) restent ceux d'avant.
+net.checkMetafile((await build({ ...common, entryPoints: ['src/backend/process/entry.ts'], outfile: 'dist/main/backend.js', define: { ...common.define, 'process.env.POS_APP_VERSION': JSON.stringify(pkg.version) } })).metafile);
 net.checkMetafile((await build({ ...common, entryPoints: ['src/preload/preload.ts'], outfile: 'dist/preload/preload.js' })).metafile);
 // Préload de la fenêtre « Écran public » (SCR-E4) : ne contient que `onState`, aucun appel vers le backend.
 net.checkMetafile((await build({ ...common, entryPoints: ['src/preload/preload-public.ts'], outfile: 'dist/preload/preload-public.js' })).metafile);

@@ -8,25 +8,35 @@ responsables dans [CONTRACTS.md](CONTRACTS.md).
 ## 1. Vue d'ensemble
 
 ```
-┌──────────────────────────── Application desktop (un seul processus utilisateur) ───────────────────────────┐
-│                                                                                                            │
-│  Processus de rendu (Chromium, bac à sable)          Processus principal (Node, Electron)                  │
-│  ┌──────────────────────────────────────┐            ┌───────────────────────────────────────────────────┐  │
-│  │ src/renderer  (React, français)      │  IPC       │ src/main    fenêtre, menus, dialogues natifs       │  │
-│  │  shell/ accueil, cadre, navigation   │ un seul    │ src/backend application locale :                   │  │
-│  │  features/projects  vues, fiches     │ canal      │   api/dispatcher  validation zod des paramètres    │  │
-│  │  features/<module>  modules          │◄─────────► │   modules/<id>    services + migrations + API      │  │
-│  │  api/client  appel typé              │ pos:invoke │   workspace/      espace, verrou, session, tx      │  │
-│  └───────────────▲──────────────────────┘ pos:event  │   db/             SQLite chiffré (D-315)           │  │
-│                  │ window.projectOs (preload)         └──────────────────────────┬────────────────────────┘  │
-│                  │                                                               │                           │
-│         src/core  noyau pur TypeScript : contrats, validation, workflow, conditions, méthodes fournies       │
-│         (aucune dépendance à Node, Electron ou au DOM : réutilisable dans un futur serveur de collaboration)  │
-└──────────────────────────────────────────────────────────────────────────────────┼──────────────────────────┘
-                                                                                   ▼
-                                                      Dossier de l'espace de travail (sur le disque)
-                                                      project-os-workspace.json · workspace.sqlite · files/
+┌──────────────────────────── Application desktop (trois sortes de processus) ──────────────────────────────────┐
+│                                                                                                               │
+│  Rendu (Chromium, bac à sable)        Processus principal (Electron)        Partie locale (utilityProcess)    │
+│  ┌───────────────────────────────┐    ┌──────────────────────────────┐     ┌────────────────────────────────┐ │
+│  │ src/renderer (React, français)│IPC │ src/main  fenêtre, menus,    │canal│ src/backend/process (entrée)   │ │
+│  │  shell/ accueil, navigation   │◄──►│  dialogues, notifications,   │◄───►│ src/backend application locale │ │
+│  │  features/<module>            │pos:│  permissions, impression,    │ordon│   api/dispatcher  zod          │ │
+│  │  api/client  appel typé       │invo│  hôte des extensions,        │-né  │   modules/<id>  services       │ │
+│  └──────────────▲────────────────┘ke  │  zone de notification ;      │     │   workspace/  espace, tx       │ │
+│                 │ window.projectOs    │  miroir de la partie locale  │     │   db/  SQLite chiffré (D-315)  │ │
+│                 │ (preload)           └──────────────────────────────┘     └───────────────┬────────────────┘ │
+│        src/core  noyau pur TypeScript : contrats, validation, workflow, conditions, méthodes fournies         │
+└────────────────────────────────────────────────────────────────────────────────────────────┼──────────────────┘
+                                                                                             ▼
+                                                                Dossier de l'espace de travail (sur le disque)
+                                                                project-os-workspace.json · workspace.sqlite · files/
 ```
+
+**Partie locale dans un processus séparé (US-017, D-331).** `src/backend` ne tourne plus dans le processus principal mais
+dans un `utilityProcess` (`dist/main/backend.js`, entrée `src/backend/process/entry.ts`) : une requête longue (import,
+recherche, génération) ne fige plus la fenêtre. Le principal relaie `pos:invoke` sans rien parcourir (une grande réponse
+voyage en octets JSON, `src/core/contracts/bridge-pack.ts`) et garde un **miroir** de ce qu'il doit savoir sans attendre
+(réglages du poste, espace ouvert, ouverture en cours, armement du micro, dossier des documents ;
+`src/main/backend-client.ts`). En retour il sert à la partie locale ce qui n'existe que chez lui : méthodes `shell.*` et
+`communications.copy` (appelées dans la partie locale comme les autres, lot atomique et gardes compris, puis relayées),
+impression en PDF, hôte des extensions à code, lancement des processus Node séparés, et la **clé du poste** ouverte par la
+protection du système (`src/main/station-key.ts`, `src/backend/app/station-cipher.ts`). Échanges : un seul canal ordonné,
+forme tenue par `src/backend/process/protocol.ts` ; essais `tests/integration/us017-processus-separe.test.ts` et
+`tests/e2e/us017-fenetre-reactive.spec.ts`.
 
 Correspondance avec les frontières des garde-fous (`ARCHITECTURE_GUARDRAILS.md`) :
 
@@ -207,7 +217,7 @@ configuré dans le Studio ne demande aucune migration de schéma.
 
 | Sujet | État | Suite prévue |
 |---|---|---|
-| Le backend s'exécute dans le processus principal (SQLite synchrone) | Suffisant à l'échelle visée (quelques milliers d'objets) ; non mesuré à grande échelle | Déplacer le backend dans un `utilityProcess` si nécessaire : le contrat IPC ne change pas |
+| La partie locale reste synchrone dans son processus (SQLite synchrone) : deux appels de l'écran s'y suivent | La fenêtre ne se fige plus (US-017, D-331 : banc de 20 000 éléments, boucle principale < 20 ms) ; un appel long retarde l'appel suivant de l'écran | Traitements lourds en fils de travail dans la partie locale si un écran le demande ; remplacement de `node:sqlite` restant (US-014) |
 | Module natif de SQLite chiffrant (D-315) absent ou différent dans le paquet | Contrôlé par `scripts/check-package.mjs` (`resources/sqlite`) | Version figée dans `package.json` ; module N-API, indépendant de la version d'Electron |
 | Droits et rôles | Non implémentés (mode local individuel) | UC-36, après arbitrage A5 |
 | Glisser-déposer du Kanban | Alternative clavier par la fiche de l'objet (boutons de transition) | Raccourcis clavier dédiés à étudier |
