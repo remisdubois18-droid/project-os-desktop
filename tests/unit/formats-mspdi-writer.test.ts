@@ -55,7 +55,8 @@ describe('export en XML de projet', () => {
     expect(again.tasks.map((t) => [t.uid, t.name, t.durationHours, t.milestone, t.percentComplete, t.outlineLevel, t.outlineNumber, t.notes, t.predecessors])).toEqual([
       ['11', 'Lancement', 0, true, 100, 1, '1', '', []],
       ['12', 'Étude', 40, false, 50, 2, '1.1', 'Note & suite', [{ uid: '11', type: 'FS' }]],
-      ['13', 'Réalisation', 80, false, 0, 2, '1.2', '', [{ uid: '11', type: 'FS' }, { uid: '12', type: 'SS' }]],
+      // D-337 : le décalage d'un lien (« +2d ») est écrit (`LinkLag`) et relu en jours de travail.
+      ['13', 'Réalisation', 80, false, 0, 2, '1.2', '', [{ uid: '11', type: 'FS', lagDays: 2 }, { uid: '12', type: 'SS' }]],
       // Prédécesseur inconnu (N° 9) ignoré.
       ['14', 'Recette', 16, false, null, 1, '2', '', [{ uid: '13', type: 'FF' }]],
     ]);

@@ -12,7 +12,8 @@ par l’application sont des hypothèses : ce que vous noterez les remplace.
 ## 1. Ce qu’il faut avoir
 
 - Le **poste Windows** de l’essai (le vôtre).
-- L’application installée. Depuis D-334, l’installateur ne contient plus le modèle de transcription : au premier usage, le panneau dit
+- L’application installée, de préférence avec l’**installateur complet** (`Project-OS-Setup-…-complet.exe`) : la transcription est
+  prête tout de suite. Avec l’installateur léger, le modèle n’est pas inclus : au premier usage, le panneau dit
   « Transcription sur ce poste : modèle à installer » ; cliquez sur « Télécharger le modèle » (environ 358 Mo, une seule fois, il faut
   internet) ou sur « Copier depuis un dossier… » si on vous a remis le modèle sur une clé. Notez le temps du téléchargement.
   Si l’application vous dit « Moteur de transcription non installé : voici comment faire », l’installation est incomplète : arrêtez-vous et

@@ -43,3 +43,19 @@ describe('US-004 : taux d’erreur de mots (WER) de la mesure du vrai moteur', (
     expect(wordErrorRate('', '').wer).toBe(0);
   });
 });
+
+describe('D-334 : installateur complet — copie du modèle contrôlé avant la construction', () => {
+  it('modèle absent ou différent : rien n’est copié, problèmes nommés', async () => {
+    // @ts-expect-error Script de construction en JavaScript.
+    const { stageModel } = await import('../../scripts/dist-win-complet.mjs');
+    const { mkdtempSync, writeFileSync, existsSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    const { tmpdir } = await import('node:os');
+    const root = mkdtempSync(join(tmpdir(), 'pos-complet-'));
+    writeFileSync(join(root, 'small-tokens.txt'), 'autre');
+    const problems: string[] = stageModel(root, join(root, 'stage'));
+    expect(problems).toHaveLength(3);
+    expect(problems.join(' ')).toContain('taille ou empreinte différente');
+    expect(existsSync(join(root, 'stage'))).toBe(false);
+  });
+});
