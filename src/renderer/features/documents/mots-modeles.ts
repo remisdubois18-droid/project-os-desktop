@@ -14,7 +14,7 @@ export const MOTS = {
   liensEnregistres: 'Liens enregistrés',
   enregistrerLiens: 'Enregistrer les liens',
   liensFiges: 'Version publiée : ses liens sont figés. Importez une nouvelle version pour les modifier.',
-  aucunChamp: 'Aucun champ à remplir détecté dans ce fichier. Ajoutez par exemple {{objectif}} dans le document (Word ou LibreOffice).',
+  aucunChamp: 'Aucun champ à remplir détecté dans ce fichier. Ajoutez par exemple {{objectifs}} dans le document (Word ou LibreOffice).',
   champsDetectes: (n: number) => plural(n, 'champ à remplir détecté', 'champs à remplir détectés'),
   champsListe: 'Champs à remplir',
   placerChamps: 'Placez des champs à remplir {{nom}} dans le texte, et {{liste.colonne}} dans une ligne de tableau à répéter. Le fichier est copié dans l’espace ; l’original n’est jamais modifié.',

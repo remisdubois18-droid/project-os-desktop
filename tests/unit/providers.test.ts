@@ -23,7 +23,7 @@ import {
   parseModelsResponse,
   redactHeaders,
 } from '../../src/core/providers';
-import { mergeModels } from '../../src/backend/modules/providers/service';
+import { mergeModels } from '../../src/backend/modules/providers/service-support';
 import type { ObjectTypeDef } from '../../src/core/contracts/method';
 
 const settings = { baseUrl: 'https://api.exemple/v1/', model: 'modele-x', apiVersion: '2099-01-01' };

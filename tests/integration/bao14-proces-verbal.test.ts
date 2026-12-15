@@ -13,7 +13,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { writeLibraryPackage } from '../../src/backend/modules/documents/docx';
-import { RESTRICTION_REPORT_KEY } from '../../src/backend/modules/documents/service';
+import { RESTRICTION_REPORT_KEY } from '../../src/backend/modules/documents/service-support';
 import type { Binding } from '../../src/core/contracts/api/documents';
 import { libraryTemplate } from '../../src/core/documents/library';
 import { resolveQualityConfig } from '../../src/core/quality/config';

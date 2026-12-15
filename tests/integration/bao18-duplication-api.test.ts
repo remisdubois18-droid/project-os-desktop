@@ -36,7 +36,7 @@ async function setup() {
   await app.call('methods.importDefinition', { definition: method() });
   const p = await app.call('projects.create', { name: 'Refonte', code: 'REF-1', description: 'Le projet modèle', methodKey: 'test.bao18', fields: { objectifs: 'Livrer', date_debut: '2026-01-05' } });
   const projectId = p.id;
-  await app.call('phases.plan', { projectId, phaseKey: 'cadrage', plannedEnd: '2026-02-27' });
+  await app.call('phases.plan', { projectId, phaseKey: 'cadrage', plannedEnd: '2026-02-27', previousPlannedEnd: null });
   const make = (typeKey: string, title: string, extra: Record<string, unknown> = {}) => app.call('items.create', { projectId, typeKey, title, ...extra } as never) as Promise<Item>;
   const L1 = await make('livrable', 'Note de cadrage', { fields: { echeance: '2026-02-20' } });
   const A1 = await make('action', 'Recenser', { fields: { debut: '2026-01-10', echeance: '2026-01-20' }, parentId: L1.id, phase: 'cadrage' });

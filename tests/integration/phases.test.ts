@@ -40,23 +40,51 @@ describe('phases exécutées (UC-09)', () => {
 
 describe('jalons (UC-20)', () => {
   it('planification des jalons (F-3) : date prévue tracée, retirée, refusée pour une phase passée', async () => {
-    let o = await app.call('phases.plan', { projectId, phaseKey: 'cadrage', plannedEnd: '2026-11-15' });
+    let o = await app.call('phases.plan', { projectId, phaseKey: 'cadrage', plannedEnd: '2026-11-15', previousPlannedEnd: null });
     expect(o.phases.find((p) => p.key === 'cadrage')!.plannedEnd).toBe('2026-11-15');
-    o = await app.call('phases.plan', { projectId, phaseKey: 'cadrage', plannedEnd: '2026-11-30' });
+    o = await app.call('phases.plan', { projectId, phaseKey: 'cadrage', plannedEnd: '2026-11-30', previousPlannedEnd: '2026-11-15' });
     expect(o.phases.find((p) => p.key === 'cadrage')!.plannedEnd).toBe('2026-11-30');
     const planned = (await app.call('history.list', { projectId })).filter((e) => e.action === 'milestone_planned');
     expect(planned.map((e) => (e.data as { summary: string }).summary)).toEqual([
       'Jalon « Validation du cadrage » prévu le 30/11/2026 (au lieu du 15/11/2026)',
       'Jalon « Validation du cadrage » prévu le 15/11/2026',
     ]);
-    await app.call('phases.plan', { projectId, phaseKey: 'realisation', plannedEnd: '2027-03-01' });
-    o = await app.call('phases.plan', { projectId, phaseKey: 'realisation', plannedEnd: null });
+    await app.call('phases.plan', { projectId, phaseKey: 'realisation', plannedEnd: '2027-03-01', previousPlannedEnd: null });
+    o = await app.call('phases.plan', { projectId, phaseKey: 'realisation', plannedEnd: null, previousPlannedEnd: '2027-03-01' });
     expect(o.phases.find((p) => p.key === 'realisation')!.plannedEnd).toBeNull();
-    await expect(app.call('phases.plan', { projectId, phaseKey: 'inconnue', plannedEnd: '2026-12-01' })).rejects.toMatchObject({ code: 'VALIDATION' });
+    await expect(app.call('phases.plan', { projectId, phaseKey: 'inconnue', plannedEnd: '2026-12-01', previousPlannedEnd: null })).rejects.toMatchObject({ code: 'VALIDATION' });
     // Une phase passée n'est plus planifiable ; sa date prévue reste consultable.
     await app.call('phases.decide', { projectId, rev: await rev(), phaseKey: 'cadrage', kind: 'derogation', comment: 'Urgence' });
-    await expect(app.call('phases.plan', { projectId, phaseKey: 'cadrage', plannedEnd: '2026-12-01' })).rejects.toMatchObject({ code: 'VALIDATION' });
+    await expect(app.call('phases.plan', { projectId, phaseKey: 'cadrage', plannedEnd: '2026-12-01', previousPlannedEnd: '2026-11-30' })).rejects.toMatchObject({ code: 'VALIDATION' });
     expect((await app.call('phases.overview', { projectId })).phases[0]).toMatchObject({ status: 'passed', plannedEnd: '2026-11-30' });
+  });
+
+  it('contrôle de version du planning des jalons (DATA-08, US-010, D-351) : saisie sur une date périmée refusée et expliquée, rien n’est écrit', async () => {
+    await app.call('phases.plan', { projectId, phaseKey: 'cadrage', plannedEnd: '2026-11-15', previousPlannedEnd: null });
+    // Une seconde fenêtre a déplacé le jalon pendant que la première montrait encore le 15/11.
+    await app.call('phases.plan', { projectId, phaseKey: 'cadrage', plannedEnd: '2026-11-30', previousPlannedEnd: '2026-11-15' });
+    const before = (await app.call('history.list', { projectId })).length;
+    const refused = await app.call('phases.plan', { projectId, phaseKey: 'cadrage', plannedEnd: '2026-12-10', previousPlannedEnd: '2026-11-15' }).catch((e: unknown) => e);
+    expect(refused).toMatchObject({
+      code: 'CONFLICT',
+      message: 'La date du jalon « Validation du cadrage » a été changée entre-temps : il est maintenant prévu le 30/11/2026 (vous le voyiez prévu le 15/11/2026). Votre saisie n’est pas enregistrée ; vérifiez la date affichée puis recommencez si besoin.',
+      details: { plannedEnd: '2026-11-30', previousPlannedEnd: '2026-11-15' },
+    });
+    expect((await app.call('phases.overview', { projectId })).phases.find((p) => p.key === 'cadrage')!.plannedEnd).toBe('2026-11-30');
+    expect((await app.call('history.list', { projectId })).length).toBe(before);
+    // Date retirée entre-temps : dit aussi.
+    await app.call('phases.plan', { projectId, phaseKey: 'cadrage', plannedEnd: null, previousPlannedEnd: '2026-11-30' });
+    await expect(app.call('phases.plan', { projectId, phaseKey: 'cadrage', plannedEnd: '2026-12-10', previousPlannedEnd: '2026-11-30' })).rejects.toMatchObject({
+      code: 'CONFLICT',
+      message: expect.stringContaining('il n’a plus de date prévue (vous le voyiez prévu le 30/11/2026)'),
+    });
+    // Déjà à la date voulue : aucun conflit, rien d'écrit (deux fenêtres qui font la même saisie).
+    await app.call('phases.plan', { projectId, phaseKey: 'cadrage', plannedEnd: '2026-12-10', previousPlannedEnd: null });
+    const n = (await app.call('history.list', { projectId })).length;
+    await app.call('phases.plan', { projectId, phaseKey: 'cadrage', plannedEnd: '2026-12-10', previousPlannedEnd: '2026-11-15' });
+    expect((await app.call('history.list', { projectId })).length).toBe(n);
+    // La date vue est exigée par le contrat.
+    await expect(app.call('phases.plan', { projectId, phaseKey: 'cadrage', plannedEnd: '2026-12-11' } as never)).rejects.toMatchObject({ code: 'VALIDATION' });
   });
 
   it('date suggérée par la méthode (R-11, EC-38) : calculée, jamais appliquée d’office, retenue sur action, libre, tracée', async () => {
@@ -83,10 +111,10 @@ describe('jalons (UC-20)', () => {
     expect((await app.call('history.list', { projectId: id })).some((e) => e.action === 'milestone_planned')).toBe(false);
 
     // Retenue sur action de l'utilisateur, tracée comme suggestion ; la phase suivante part de la date prévue.
-    o = await app.call('phases.plan', { projectId: id, phaseKey: 'cadrage', plannedEnd: cadrage });
+    o = await app.call('phases.plan', { projectId: id, phaseKey: 'cadrage', plannedEnd: cadrage, previousPlannedEnd: null });
     // Puis modifiée librement : la suggestion suivante suit la nouvelle date prévue.
     const moved = addDays(cadrage, 7);
-    o = await app.call('phases.plan', { projectId: id, phaseKey: 'cadrage', plannedEnd: moved });
+    o = await app.call('phases.plan', { projectId: id, phaseKey: 'cadrage', plannedEnd: moved, previousPlannedEnd: cadrage });
     expect(o.phases[0]).toMatchObject({ plannedEnd: moved, suggestedEnd: cadrage });
     expect(o.phases[1]).toMatchObject({ plannedEnd: null, suggestedEnd: addDays(moved, 60) });
     expect(o.phases[1]!.suggestionBasis).toBe(`60 jours après la date prévue du jalon précédent (${formatDateFr(moved)})`);

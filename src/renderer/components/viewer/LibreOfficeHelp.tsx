@@ -26,6 +26,9 @@ export function LibreOfficeSteps({ recheckLabel = 'Vérifier de nouveau' }: { re
       <p>
         LibreOffice est un logiciel libre et gratuit. Project OS s’en sert, sur votre ordinateur, pour afficher les présentations, les textes et les classeurs ; le fichier reste sur votre ordinateur. Les PDF et les images s’affichent sans lui.
       </p>
+      <p data-libreoffice-installer>
+        Sous Windows, le plus simple : relancez l’installation de Project OS et laissez cochée la case « Installer LibreOffice ». Sinon, installez-le vous-même :
+      </p>
       <ol>
         <li>
           Dans votre navigateur, ouvrez cette adresse : <code className="viewer-url" data-libreoffice-url>{LIBREOFFICE_DOWNLOAD_URL}</code>

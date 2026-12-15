@@ -73,6 +73,7 @@ describe('libellés d’historique (MC18-R-3)', () => {
     const helpers = Object.entries(sources).filter(([, t]) => RAW_HELPER.test(t)).map(([f]) => f.replace(/^.*src\/backend\//, ''));
     expect(helpers).toEqual(expect.arrayContaining(['modules/connectors/mail-service.ts', 'modules/providers/service.ts']));
     expect(helpers).not.toContain('modules/meetings/service.ts');
+    expect(helpers).not.toContain('modules/meetings/service-base.ts');
   });
 
   it('toute action inscrite par le backend a un libellé au Journal et dans l’historique du projet', () => {

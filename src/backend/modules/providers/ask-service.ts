@@ -38,7 +38,7 @@ import { contextBuilder, type AskContext, type ContextCall } from './contexts';
 import { ADMIN_SYSTEM } from './contexts/admin';
 import { MEETING_SUMMARY_SYSTEM } from './contexts/meeting';
 import { PROJECT_SYSTEM } from './contexts/project';
-import type { FailedRunBase, LedgerConnection, LedgerRequest, RunLedger } from './service';
+import type { FailedRunBase, LedgerConnection, LedgerRequest, RunLedger } from './service-support';
 import { AnswerStore, ANSWER_NOT_KEPT, ANSWERS_PICK_ACCOUNT } from './answers';
 import { maskIfOutside, type MaskedForSend } from './anonymize';
 import { PreviewMemory } from './preview-memory';
