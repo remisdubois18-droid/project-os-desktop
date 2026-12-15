@@ -28,7 +28,9 @@
     "dist:win:complet": "node scripts/dist-win-complet.mjs",
     "dist:linux": "node scripts/dist-linux.mjs",
     "prepare:access": "node scripts/prepare-access.mjs",
-    "prepare:mpp": "node scripts/prepare-mpp.mjs"
+    "prepare:mpp": "node scripts/prepare-mpp.mjs",
+    "prepare:java": "node scripts/prepare-java.mjs",
+    "prepare:composants": "node scripts/prepare-composants.mjs"
   },
   "engines": {
     "node": ">=22.13"

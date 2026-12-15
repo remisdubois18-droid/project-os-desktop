@@ -28,6 +28,8 @@ import type { ConverterFamily, ConverterStatus } from '../../../core/contracts/a
 import { PosError } from '../../../core/contracts/errors';
 import { appIsPackaged } from '../../app/packaged';
 import { removeWorkDirectory, runInWorkDirectory } from '../../util/files';
+import { isOfficeConverter, locateOffice, officeArgs, officeBaseEnv, officeConvertEnv, officeSaveFormat, officeShell, officeStatusFrom, protectedPresentation } from './office-converter';
+import { openCfb } from '../../../core/documents/cfb';
 
 /** Variable d'environnement qui désigne le convertisseur (`none` : aucun) ; ignorée dans l'application installée (SEC-A-2). */
 export const CONVERTER_ENV = 'PROJECT_OS_CONVERTER';
@@ -74,6 +76,10 @@ export function locateConverter(): { path: string | null; disabled: boolean; con
   const env = appIsPackaged() ? undefined : process.env[CONVERTER_ENV]?.trim();
   if (env) {
     if (env.toLowerCase() === 'none') return { path: null, disabled: true, configured: true };
+    // `office` : Word, Excel et PowerPoint du poste même si LibreOffice est installé ; `office:<programme>` : lanceur
+    // désigné à la place de Windows PowerShell (essais). Sources seulement, comme le reste de la variable (D-341).
+    if (env.toLowerCase() === 'office') return { path: locateOffice(converterProcess.platform, converterProcess.env), disabled: false, configured: true };
+    if (isOfficeConverter(env)) return { path: executable(officeShell(env)) ? env : null, disabled: false, configured: true };
     return { path: executable(env) ? env : null, disabled: false, configured: true };
   }
   const names = process.platform === 'win32' ? ['soffice.exe', 'soffice.com'] : ['soffice', 'libreoffice'];
@@ -81,7 +87,8 @@ export function locateConverter(): { path: string | null; disabled: boolean; con
     for (const n of names) if (executable(join(dir, n))) return { path: join(dir, n), disabled: false, configured: false };
   }
   for (const p of usualPaths()) if (executable(p)) return { path: p, disabled: false, configured: false };
-  return { path: null, disabled: false, configured: false };
+  // D-341 : sans LibreOffice, Word, Excel et PowerPoint du poste (Windows), pilotés par automation (office-converter.ts).
+  return { path: locateOffice(converterProcess.platform, converterProcess.env), disabled: false, configured: false };
 }
 
 /** Port injectable conservé pour les essais historiques du convertisseur. */
@@ -215,7 +222,7 @@ export async function converterStatus(refresh = false): Promise<ConverterStatus>
   let key = `${found.disabled}|${found.path ?? ''}`;
   if (found.path) {
     try {
-      key += `|${statSync(found.path).mtimeMs}`;
+      key += `|${statSync(isOfficeConverter(found.path) ? officeShell(found.path) : found.path).mtimeMs}`;
     } catch {
       /* chemin disparu : clé sans date */
     }
@@ -237,10 +244,17 @@ export async function converterStatus(refresh = false): Promise<ConverterStatus>
         : 'Aucun convertisseur n’a été trouvé sur ce poste (LibreOffice, facultatif) : l’export PDF et l’import des formats binaires anciens sont à faire.',
     };
   } else {
-    status = await probe(found.path);
+    status = isOfficeConverter(found.path) ? await probeOffice(found.path) : await probe(found.path);
   }
-  cache = { key, status };
+  // Office injoignable (PowerShell bloqué, délai) : pas mémorisé, la détection est refaite au prochain appel.
+  if (!(found.path && isOfficeConverter(found.path) && status.state === 'absent')) cache = { key, status };
   return status;
+}
+
+/** Office (D-341) : applications cherchées dans le registre, sans en lancer aucune (`office-converter.ts`). */
+async function probeOffice(path: string): Promise<ConverterStatus> {
+  const r = await runExternal({ executable: officeShell(path), args: officeArgs(), env: { ...officeBaseEnv(converterProcess.env), POS_OFFICE_MODE: 'detect' }, timeoutMs: 30_000, maxStdoutBytes: 16_384, maxStderrBytes: 65_536 }, converterProcess);
+  return officeStatusFrom(path, r.code === 0 && !r.timedOut ? r.stdout : '');
 }
 
 async function probe(exe: string): Promise<ConverterStatus> {
@@ -298,7 +312,10 @@ export function converterFamilyOf(fileName: string): ConverterFamily | null {
 export async function requireConverter(family: ConverterFamily, what: string): Promise<{ path: string; title: string }> {
   const s = await converterStatus();
   if (s.path && s.families[family]) return { path: s.path, title: `${s.name ?? 'LibreOffice'}${s.version ? ` ${s.version}` : ''}` };
-  throw new PosError('UNSUPPORTED', `${what} : à faire sur ce poste, faute de convertisseur pour les ${FAMILY_LABELS[family]}. ${s.detail}`, { converter: s.state, family });
+  // Office sans l'application de cette famille (ou dessin) : la conduite est d'installer LibreOffice (« absent »), jamais
+  // « module de LibreOffice manquant ».
+  const state = s.path && isOfficeConverter(s.path) ? 'absent' : s.state;
+  throw new PosError('UNSUPPORTED', `${what} : à faire sur ce poste, faute de convertisseur pour les ${FAMILY_LABELS[family]}. ${s.detail}`, { converter: state, family });
 }
 
 /**
@@ -309,6 +326,7 @@ export async function requireConverter(family: ConverterFamily, what: string): P
  * l'avertissement.
  */
 export async function convertFile(exe: string, source: string, target: string, what: string): Promise<Buffer> {
+  if (isOfficeConverter(exe)) return convertWithOffice(exe, source, target, what);
   const { value, leftover } = await runInWorkDirectory(
     mkdtempSync(join(tmpdir(), WORK_PREFIX)),
     async (root) => {
@@ -330,6 +348,72 @@ export async function convertFile(exe: string, source: string, target: string, w
       return readFileSync(expected);
     },
     conversionLeftover,
+  );
+  if (leftover) console.warn(`[documents:nettoyage] ${what} : ${leftover}`);
+  return value;
+}
+
+/**
+ * Conversion par Word, Excel ou PowerPoint du poste (D-341) : même contrat que la conversion LibreOffice (copie privée de
+ * l'entrée, dossier de travail retiré avant de rendre la main, délai et taille bornés, résultat contrôlé par l'appelant).
+ */
+async function convertWithOffice(path: string, source: string, target: string, what: string): Promise<Buffer> {
+  const run = officeQueue.then(() => convertWithOfficeNow(path, source, target, what));
+  officeQueue = run.catch(() => undefined);
+  return run;
+}
+
+/** Conversions Office une à la fois : PowerPoint n'a qu'une instance, deux conversions s'y gêneraient. */
+let officeQueue: Promise<unknown> = Promise.resolve();
+
+async function convertWithOfficeNow(path: string, source: string, target: string, what: string): Promise<Buffer> {
+  const family = converterFamilyOf(source);
+  const format = family ? officeSaveFormat(family, target) : null;
+  if (!family || !format) throw new PosError('UNSUPPORTED', `${what} : Microsoft Office ne sait pas produire ce format sur ce poste ; installez LibreOffice pour cette conversion.`, { converter: 'absent', family });
+  const ext = extname(source).toLowerCase();
+  if (family === 'presentation') {
+    let streams: string[] | null = null;
+    try {
+      const bytes = readFileSync(source);
+      if (bytes.subarray(0, 8).equals(Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]))) streams = openCfb(bytes).children.map((c) => c.name);
+    } catch { /* conteneur illisible : PowerPoint en jugera */ }
+    if (protectedPresentation(ext, streams)) throw new PosError('VALIDATION', `${what} : cette présentation est protégée par un mot de passe ; Project OS ne l’ouvre pas. Ouvrez-la dans PowerPoint.`, { protected: true });
+  }
+  const { value, leftover } = await runInWorkDirectory(
+    mkdtempSync(join(tmpdir(), WORK_PREFIX)),
+    async (root) => {
+      const inputDir = join(root, 'entree');
+      const outputDir = join(root, 'sortie');
+      mkdirSync(inputDir);
+      mkdirSync(outputDir);
+      const input = join(inputDir, `source${ext}`);
+      copyFileSync(source, input);
+      makeInputWritable(input);
+      const expected = join(outputDir, `source.${format.ext}`);
+      const pidFile = join(root, 'application.pid');
+      const r = await runExternal({ executable: officeShell(path), args: officeArgs(), env: officeConvertEnv(converterProcess.env, input, expected, family, format, pidFile), timeoutMs: converterLimits.timeoutMs, maxStdoutBytes: 16_384, maxStderrBytes: 65_536 }, converterProcess);
+      if (r.timedOut) {
+        // L'application lancée pour cette conversion (jamais une application qui tournait avant) est arrêtée : sinon
+        // elle resterait cachée avec la copie du document ouverte.
+        try {
+          const pid = Number(readFileSync(pidFile, 'utf8').trim());
+          if (Number.isInteger(pid) && pid > 0) process.kill(pid);
+        } catch { /* aucun programme relevé, ou déjà arrêté */ }
+        throw new PosError('INTERNAL', `${what} : la conversion par Microsoft Office n’a pas abouti dans le délai de ${Math.round(converterLimits.timeoutMs / 1000)} s ; elle a été arrêtée.`);
+      }
+      if (r.code !== 0 || !existsSync(expected)) {
+        let reason = '';
+        try {
+          const error = (JSON.parse(r.stdout.split(/\r?\n/).find((l) => l.trim().startsWith('{')) ?? '{}') as { error?: unknown }).error;
+          if (typeof error === 'string') reason = error.slice(0, 300);
+        } catch { /* sortie illisible */ }
+        throw new PosError('VALIDATION', `${what} : Microsoft Office n’a produit aucun fichier${reason ? ` (${reason})` : ''}.`, { exitCode: r.code });
+      }
+      const size = statSync(expected).size;
+      if (size > converterLimits.maxBytes) throw new PosError('VALIDATION', `${what} : le fichier converti dépasse la taille maximale de ${Math.round(converterLimits.maxBytes / 1024 / 1024)} Mo ; il n’a pas été gardé.`, { size, toolCapacity: true, maxBytes: converterLimits.maxBytes });
+      return readFileSync(expected);
+    },
+    (directory) => `Le dossier de travail temporaire de la conversion n’a pas pu être supprimé : il contient une copie du document, supprimez-le (${directory}).`,
   );
   if (leftover) console.warn(`[documents:nettoyage] ${what} : ${leftover}`);
   return value;

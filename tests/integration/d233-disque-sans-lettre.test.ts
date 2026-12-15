@@ -62,7 +62,7 @@ let shared: string;
 let reserved: string;
 
 const ADVICE =
-  'Retirez ce point de montage et remettez à sa place un dossier ordinaire avec son contenu, ou autorisez ce dossier sur ce poste (Toutes les rubriques > Disques montés dans un dossier)';
+  'Retirez ce point de montage et remettez à sa place un dossier ordinaire avec son contenu, ou autorisez ce dossier sur ce poste (Toutes les rubriques > Dossiers à autoriser)';
 /** Phrase de la décision 14-b, retirée des messages par la session 1c (D-234 : tout compte du poste peut autoriser). */
 const WHO_BEFORE_D234 = 'peut modifier l’espace';
 /** Texte du partage (fiche, section 6), pour tous les comptes. */

@@ -51,7 +51,7 @@ test('audit formats : export Office depuis la version et avertissement MPP visib
     await expect(dialog).toBeHidden();
     expect(readFileSync(destination)).toEqual(readFileSync(join(CORPUS_DIR, 'exports-office/source.dot')));
     await expect(page.locator('.documents-document tr[data-version]')).toHaveCount(1);
-    await nav.getByRole('button', { name: 'Formats pris en charge', exact: true }).click();
+    await nav.getByRole('button', { name: 'Types de fichiers lus', exact: true }).click();
     const cell = page.locator('.documents-formats-table tr[data-format="mpp"][data-module="imports"] td[data-operation="import"]');
     await expect(cell).toContainText('partiellement pris en charge');
     // IMP-MPP (D-253) : l'avertissement dit que le MPP binaire demande le lecteur facultatif préparé sur le poste.

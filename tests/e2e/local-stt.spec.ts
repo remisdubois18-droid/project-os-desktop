@@ -67,7 +67,7 @@ test('transcription locale : contrôle du moteur sans réseau, activation consen
 
     // 1. Fournisseurs : le moteur embarqué est configurable ; son réglage n'a ni adresse ni clé.
     const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-    await nav.getByRole('button', { name: 'Fournisseurs', exact: true }).click();
+    await nav.getByRole('button', { name: 'Services d’IA', exact: true }).click();
     const row = page.locator('[data-provider="transcription-local"]');
     await expect(row.locator('.badge')).toHaveText('Testé (tests automatisés du dépôt)');
     await row.getByRole('button', { name: 'Configurer…' }).click();

@@ -1,7 +1,7 @@
 /**
  * Chantier L, mission 4, FMT-4 — export PDF d'une version de document depuis l'application assemblée, avec un
  * convertisseur **simulé** désigné par `PROJECT_OS_CONVERTER` (jamais une conversion réelle) : état « disponible »
- * dans « Formats pris en charge », action « Exporter en PDF… » d'une version, fichier écrit à l'emplacement choisi
+ * dans « Types de fichiers lus », action « Exporter en PDF… » d'une version, fichier écrit à l'emplacement choisi
  * (boîte de dialogue simulée). Puis sans convertisseur : état « aucun », refus affiché, rien d'écrit.
  */
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
@@ -89,7 +89,7 @@ test('version d’un document : « Exporter en PDF… » avec un convertisseur s
     expect(readFileSync(opened!).subarray(0, 5).toString('latin1')).toBe('%PDF-');
 
     const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-    await nav.getByRole('button', { name: 'Formats pris en charge', exact: true }).click();
+    await nav.getByRole('button', { name: 'Types de fichiers lus', exact: true }).click();
     await expect(page.locator('[data-converter-state="available"]')).toContainText('disponible');
     await expect(page.locator('.documents-formats-table tr[data-format="pdf"][data-module="documents"] td[data-operation="export"]')).toHaveText('pris en charge avec convertisseur');
     await expect(page.locator('.documents-formats-tech tr[data-format="pdf"][data-module="documents"] td[data-operation="export"]')).toHaveText('couvert F3 avec convertisseur');
@@ -109,7 +109,7 @@ test('version d’un document : « Exporter en PDF… » avec un convertisseur s
     await doc2.locator('tr[data-version="1"]').getByRole('button', { name: 'Exporter en PDF…' }).click();
     await expect(doc2.getByText(/Export PDF : à faire sur ce poste, faute de convertisseur pour les textes/)).toBeVisible();
     expect(existsSync(refused)).toBe(false);
-    await second.page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Formats pris en charge', exact: true }).click();
+    await second.page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Types de fichiers lus', exact: true }).click();
     await expect(second.page.locator('[data-converter-state="absent"]')).toContainText('aucun');
     await second.app.close();
   } finally {

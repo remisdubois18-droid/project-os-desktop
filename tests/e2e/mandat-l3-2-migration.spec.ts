@@ -17,7 +17,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { IPC_INVOKE_CHANNEL, type ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { INTERVENTION_RESEAU_KEY } from '../fixtures/methods/intervention-reseau';
-import { launch, sandbox } from './app';
+import { launch, sandbox, choisirFichier } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -139,8 +139,7 @@ test.describe('Mandat D-288, l3-2 — deux projets en 1.0.0, un seul migré vers
     await ouvrirMethodes(page);
     await page.locator('[data-gallery-paths]').getByRole('button', { name: /Importer un fichier/ }).click();
     const dialog = page.getByRole('dialog', { name: 'Importer un pack de méthode' });
-    await dialog.getByLabel('Fichier du pack').fill(join(etat.dir!, fichier));
-    await dialog.getByRole('button', { name: 'Lire le pack' }).click();
+    await choisirFichier(dialog, join(etat.dir!, fichier), 'open');
     return dialog;
   };
 

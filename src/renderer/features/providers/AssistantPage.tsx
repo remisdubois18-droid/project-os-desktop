@@ -8,7 +8,7 @@
  * 2. **Ce qui peut partir** : textes longs, personnes, montants (réglage `assistantSettings`, aucun coché par défaut
  *    côté serveur ; l'écran propose les textes longs et les personnes, décochables avant l'accord).
  * 3. **Accord** : une case explicite, puis `providers.enable` (tous les assistants de l'application) et l'accord par
- *    classe. Les réglages fins restent dans la rubrique « Fournisseurs ».
+ *    classe. Les réglages fins restent dans la rubrique « Services d’IA ».
  * 4. **Conversation** : choix du projet, puis `AssistantConversation` ; une source ouvre la fiche dans le projet.
  */
 import { useId, useState } from 'react';
@@ -236,7 +236,7 @@ function ClaudeSetup({ config, onChanged }: { config: ProviderConfig | null; onC
         </div>
       )}
       <ErrorBanner error={error} />
-      <p className="small muted">Réglages avancés (délai, limite de longueur, autres fournisseurs, IA installée sur ce poste) : rubrique « Fournisseurs ».</p>
+      <p className="small muted">Réglages avancés (délai, limite de longueur, autres fournisseurs, IA installée sur ce poste) : rubrique « Services d’IA ».</p>
     </section>
   );
 }
