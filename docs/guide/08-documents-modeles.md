@@ -44,11 +44,10 @@ Excel, PowerPoint, texte…) :
 - Il n’y a pas de limite de taille d’un document ; au-delà de ce que l’outil de lecture sait lire, le fichier est gardé en
   entier mais son texte n’est pas cherchable (la note de version le dit).
 - Les **anciens formats** (`.doc`, `.dot`, `.xls`, `.xlt`, `.xlsb`, `.ppt`, `.pot`, `.pps`) sont **convertis par LibreOffice**
-  (ou, sous Windows sans LibreOffice, par Word, Excel ou PowerPoint du poste). Sous Windows, l’installation de Project OS
-  propose d’installer LibreOffice avec lui (case « Installer LibreOffice », cochée par défaut) ; décochée, rien n’est
-  installé et la désinstallation de Project OS retire celui qu’elle avait installé
-  avant d’être rangés (en `.docx`, `.xlsx`, `.pptx`) ; sans LibreOffice, l’ajout est refusé avec une explication et rien
-  n’est créé. Ce parcours n’a été essayé qu’avec un convertisseur simulé (et un LibreOffice réel sur un fichier moderne
+  (ou, sous Windows sans LibreOffice, par Word, Excel ou PowerPoint du poste) avant d’être rangés (en `.docx`, `.xlsx`,
+  `.pptx`) ; sans convertisseur, l’ajout est refusé avec une explication et rien n’est créé. Sous Windows, l’installation de
+  Project OS propose d’installer LibreOffice avec lui (case « Installer LibreOffice », cochée par défaut) ; décochée, rien
+  n’est installé. La désinstallation de Project OS retire le LibreOffice qu’elle avait installé. Ce parcours n’a été essayé qu’avec un convertisseur simulé (et un LibreOffice réel sur un fichier moderne
   renommé), jamais avec un vrai ancien fichier de Microsoft Office.
 - **Le fichier d’origine est gardé** (`.doc`, `.xls`, `.ppt`…) : la ligne de la version le dit (« Fichier d’origine gardé :
   « cadrage.doc » ») et **Exporter l’original (.doc)…** le réécrit à l’identique, à l’octet, à l’emplacement choisi (jamais dans
