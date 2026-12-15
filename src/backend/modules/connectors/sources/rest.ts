@@ -16,17 +16,22 @@
  * celle de la source. Jamais un en-tête envoyé, ni le secret, dans un motif.
  *
  * `probeRest` (test de connexion) : un `GET` de la première page, jamais `PROPFIND`.
+ *
+ * Source à session (E7-1, D-347 : GLPI) : la lecture et le test ont lieu dans une session ouverte avec la clé d'accès du
+ * coffre et fermée ensuite, échec compris (`session-key.ts`) ; la fenêtre des paginations `Content-Range` est posée dès la
+ * première page (`firstPageUrl`) et le statut 206 vaut 200 pour elles seulement.
  */
 import { CONNECTOR_MAX_ROWS } from '../../../../core/contracts/api/connectors';
 import { PosError } from '../../../../core/contracts/errors';
 import { descriptorHeaders, recordsOfPage, resourceUrl, sourceTable, type RestSourceDescriptor } from '../../../../core/connectors/descriptor';
-import { nextPage, pagingState } from '../../../../core/connectors/paging';
+import { acceptsPartialContent, firstPageUrl, nextPage, pagingState } from '../../../../core/connectors/paging';
 import { quotaOf, rateDecision } from '../../../../core/connectors/rate-limit';
 import { countText } from '../../../../core/connectors/spreadsheet';
 import { hostOf } from '../../../../core/providers/endpoint';
 import type { BoundedResponse } from '../../../../core/providers/transport';
 import { sha256 } from '../../../util/hash';
 import { exchange, remoteProblems } from '../remote';
+import { knownErrorMessage, withSession } from '../session-key';
 import type { ProbeStep, SourceModule, SourceReadContext, SourceReading } from './index';
 import { plural } from '../../../../core/domain/text';
 
@@ -71,12 +76,32 @@ function jsonOf(res: BoundedResponse, host: string): unknown {
   }
 }
 
+/** Réponse de liste acceptée : 200, ou 206 (réponse partielle) pour une pagination `Content-Range` seulement (E7-1). */
+const listOk = (d: RestSourceDescriptor, status: number) => status === 200 || (status === 206 && acceptsPartialContent(d.pagination));
+
+/** Motif d'une réponse de liste en échec : texte du descripteur pour un code d'erreur connu de l'outil, sinon par statut. */
+function listProblem(res: BoundedResponse, host: string, ctx: Pick<SourceReadContext, 'descriptor' | 'values'>): string {
+  const known = knownErrorMessage(ctx.descriptor, res);
+  return known ? `Lecture de la source « ${host} » refusée (${res.status}) : ${known} Rien n’est conclu ni écrit.` : statusProblem(res.status, host, ctx);
+}
+
+/**
+ * Secret passé à l'échange : aucun pour une source à session (la clé ne part qu'à l'ouverture, `session-key.ts`) ; le
+ * secret du coffre sinon.
+ */
+const exchangeSecret = (ctx: SourceReadContext) => (ctx.descriptor.session ? null : ctx.secret);
+
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 export async function readRest(ctx: SourceReadContext): Promise<SourceReading> {
+  // Source à session (E7-1, D-347) : session ouverte avant la première page, fermée après, échec compris.
+  return withSession(ctx, (access) => readPages(ctx, access));
+}
+
+async function readPages(ctx: SourceReadContext, access: Record<string, string>): Promise<SourceReading> {
   const d = ctx.descriptor;
   const host = hostOf(ctx.remote.url);
-  let url = resourceUrl(ctx.remote.url, d, ctx.values);
+  let url = firstPageUrl(d.pagination, resourceUrl(ctx.remote.url, d, ctx.values));
   const state = pagingState(url);
   const rows: string[][] = [];
   let left = ctx.budget.maxBytes;
@@ -85,7 +110,7 @@ export async function readRest(ctx: SourceReadContext): Promise<SourceReading> {
   let cut = 0;
   for (;;) {
     if (Date.now() >= ctx.budget.deadline) throw new PosError('CONFLICT', `Lecture de la source « ${host} » : temps de lecture épuisé ; ${NOTHING}`);
-    const res = await exchange(ctx.remote, ctx.secret, 'GET', requestHeaders(d), undefined, url, { maxBytes: left, tokenHeader: d.tokenHeader });
+    const res = await exchange(ctx.remote, exchangeSecret(ctx), 'GET', { ...requestHeaders(d), ...access }, undefined, url, { maxBytes: left, tokenHeader: d.tokenHeader });
     const quota = quotaOf(res.status, res.headers, Date.now());
     if (quota.remaining !== null) quotaRemaining = quota.remaining;
     if (quota.limited) {
@@ -97,7 +122,7 @@ export async function readRest(ctx: SourceReadContext): Promise<SourceReading> {
       }
       throw new PosError('CONFLICT', decision.kind === 'stop' ? decision.reason : `Quota de l’outil atteint de nouveau après une attente : lecture arrêtée, ${NOTHING} Réessayez plus tard.`);
     }
-    if (res.status !== 200) throw new PosError('CONFLICT', statusProblem(res.status, host, ctx));
+    if (!listOk(d, res.status)) throw new PosError('CONFLICT', listProblem(res, host, ctx));
     left -= res.body.length;
     const body = jsonOf(res, host);
     const page = recordsOfPage(d, body, ctx.linked);
@@ -124,15 +149,33 @@ export async function probeRest(ctx: SourceReadContext): Promise<ProbeStep[]> {
   steps.push({ label: 'Adresse', ok: problems.length === 0, detail: problems.length ? problems.join(' ') : hostOf(ctx.remote.url) });
   if (problems.length) return steps;
   const host = hostOf(ctx.remote.url);
-  const res = await exchange(ctx.remote, ctx.secret, 'GET', requestHeaders(ctx.descriptor), undefined, resourceUrl(ctx.remote.url, ctx.descriptor, ctx.values), { maxBytes: ctx.budget.maxBytes, tokenHeader: ctx.descriptor.tokenHeader });
+  if (!ctx.descriptor.session) return [...steps, ...(await probeFirstPage(ctx, host, {}))];
+  // Source à session : l'ouverture est une étape du test ; la session est fermée après la première page.
+  let opened = false;
+  try {
+    return await withSession(ctx, async (access) => {
+      opened = true;
+      steps.push({ label: 'Session', ok: true, detail: 'Session ouverte avec la clé d’accès du coffre ; elle est fermée après le test.' });
+      return [...steps, ...(await probeFirstPage(ctx, host, access))];
+    });
+  } catch (e) {
+    if (opened) throw e;
+    steps.push({ label: 'Session', ok: false, detail: e instanceof Error ? e.message : String(e) });
+    return steps;
+  }
+}
+
+async function probeFirstPage(ctx: SourceReadContext, host: string, access: Record<string, string>): Promise<ProbeStep[]> {
+  const steps: ProbeStep[] = [];
+  const res = await exchange(ctx.remote, exchangeSecret(ctx), 'GET', { ...requestHeaders(ctx.descriptor), ...access }, undefined, firstPageUrl(ctx.descriptor.pagination, resourceUrl(ctx.remote.url, ctx.descriptor, ctx.values)), { maxBytes: ctx.budget.maxBytes, tokenHeader: ctx.descriptor.tokenHeader });
   const quota = quotaOf(res.status, res.headers, Date.now());
   if (quota.limited) {
     const d = rateDecision(quota, Number.POSITIVE_INFINITY);
     steps.push({ label: 'Source', ok: false, detail: d.kind === 'stop' ? d.reason : 'Quota de l’outil atteint : réessayez dans quelques secondes.' });
     return steps;
   }
-  if (res.status !== 200) {
-    steps.push({ label: 'Source', ok: false, detail: statusProblem(res.status, host, ctx) });
+  if (!listOk(ctx.descriptor, res.status)) {
+    steps.push({ label: 'Source', ok: false, detail: listProblem(res, host, ctx) });
     return steps;
   }
   try {

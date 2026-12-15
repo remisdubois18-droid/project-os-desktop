@@ -22,9 +22,9 @@ import { assistantConsentKinds, consentAssistants, consentKinds, DATA_KIND_LABEL
 
 /**
  * Assistants dont le moteur est intégré à cette version et qui ont donc une case : « Réunion — actions », Projet,
- * Administration (tranche T7) et « Réunion — résumé » (C1).
+ * Administration (tranche T7), « Réunion — résumé » (C1) et « Tous les projets » (D-354).
  */
-const INTEGRATED_ASSISTANTS: readonly string[] = ['meeting-actions', 'project', 'administration', 'meeting-summary'];
+const INTEGRATED_ASSISTANTS: readonly string[] = ['meeting-actions', 'project', 'administration', 'meeting-summary', 'portfolio'];
 
 export interface ConsentChoice {
   kind: string;

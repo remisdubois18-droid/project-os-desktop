@@ -79,13 +79,13 @@ export interface ContextPack {
 const COLLATOR = new Intl.Collator('en', { numeric: true });
 
 /** Retire les caractères de contrôle (sauts de ligne compris), sans toucher au reste. */
-const flatten = (s: string) => s.replace(/[\u0000-\u001F\u007F\u0085\u2028\u2029]+/g, ' ');
+export const flatten = (s: string) => s.replace(/[\u0000-\u001F\u007F\u0085\u2028\u2029]+/g, ' ');
 
 /**
  * Neutralise une donnée : tronquée d'abord, puis aplatie, chevrons remplacés, jeton retiré jusqu'à ce qu'il n'en reste
  * aucune occurrence (le retrait peut en reformer une). La neutralisation vient en dernier : rien ne la suit.
  */
-function neutralize(value: string, token: string, max: number): string {
+export function neutralize(value: string, token: string, max: number): string {
   let s = flatten(String(value).slice(0, max)).replace(/</g, '‹').replace(/>/g, '›').replace(/[\[\]]/g, '');
   while (s.includes(token)) s = s.split(token).join('');
   return s.trim();
@@ -99,7 +99,7 @@ export const HISTORY_INSTRUCTION =
  * Lignes des échanges précédents qui partent : du plus récent au plus ancien tant que la part réservée n'est pas
  * dépassée, puis remises dans l'ordre. Rien n'est jamais coupé au milieu d'un échange.
  */
-function historyLines(history: readonly { question: string; answer: string }[], clean: (v: string, max: number) => string): string[] {
+export function historyLines(history: readonly { question: string; answer: string }[], clean: (v: string, max: number) => string): string[] {
   const kept: string[][] = [];
   let used = 0;
   for (const h of [...history].reverse()) {

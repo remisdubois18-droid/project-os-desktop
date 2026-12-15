@@ -551,7 +551,8 @@ describe('variantes résolues par une fonction pure (correction 9)', () => {
 describe('descripteurs existants inchangés (ajouts facultatifs)', () => {
   it('chaque descripteur fourni reste valide tel quel, avec ou sans l’origine « fourni »', () => {
     expect(PROVIDED_DESCRIPTORS.length).toBeGreaterThanOrEqual(10);
-    for (const d of PROVIDED_DESCRIPTORS) {
+    // D-347 : GLPI est le premier descripteur fourni à session (essayé à part, `connectors-glpi*.test.ts`).
+    for (const d of PROVIDED_DESCRIPTORS.filter((x) => x.id !== 'glpi-tickets')) {
       expect(parseDescriptor(d), d.id).toEqual(d);
       expect(parseDescriptor(d, FOURNI), d.id).toEqual(d);
       expect(d.session, d.id).toBeUndefined();
@@ -593,8 +594,8 @@ describe('règle d’usage (correction 11)', () => {
     expect(rest('none', 'v2', 'http://127.0.0.1/')).toContain('https');
   });
 
-  it('genres que le moteur ne traite pas encore (E7-1, E7-2) : refusés, rien ne part', () => {
-    expect(rest('session-key', 'historique')).toContain('pas encore traitée par cette version');
+  it('genre que le moteur ne traite pas encore (E7-2) : refusé, rien ne part ; « session-key » traité depuis D-347', () => {
+    expect(rest('session-key', 'historique')).toBeNull();
     expect(rest('oauth2', 'v2')).toContain('pas encore traitée par cette version');
   });
 

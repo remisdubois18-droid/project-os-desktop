@@ -59,12 +59,12 @@ test('accord par assistant : cases non cochées, refus sans case, « Projet » s
     const row = page.locator('tr[data-provider-config="Ollama (local)"]');
     const configs = () => api<Cfg[]>(page, 'providers.list', {});
 
-    // 1. Les cases : une par assistant intégré (quatre depuis C1 : « Réunion — résumé »), aucune cochée, pas d'« Administration », étiquettes et descriptions reliées.
+    // 1. Les cases : une par assistant intégré (cinq depuis D-354 : « Tous les projets »), aucune cochée, pas d'« Administration », étiquettes et descriptions reliées.
     await row.getByRole('button', { name: 'Activer…' }).click();
     const consent = page.getByRole('dialog');
     const meeting = consent.getByLabel('Réunion — actions', { exact: true });
     const projet = consent.getByLabel('Projet — questions et point', { exact: true });
-    await expect(consent.getByRole('checkbox')).toHaveCount(4);
+    await expect(consent.getByRole('checkbox')).toHaveCount(5);
     await expect(meeting).not.toBeChecked();
     await expect(consent.getByLabel('Réunion — résumé', { exact: true })).not.toBeChecked();
     await expect(projet).not.toBeChecked();
@@ -201,7 +201,7 @@ test('« Modifier l’accord » : un ajout redemande l’accord, un retrait est 
     // 1. « Modifier l'accord » rouvre les mêmes cases, cochées comme l'accord en cours.
     await row.getByRole('button', { name: 'Modifier l’accord' }).click();
     const dialog = page.getByRole('dialog');
-    await expect(dialog.getByRole('checkbox')).toHaveCount(4);
+    await expect(dialog.getByRole('checkbox')).toHaveCount(5);
     await expect(dialog.getByLabel('Réunion — actions', { exact: true })).toBeChecked();
     await expect(dialog.getByLabel('Projet — questions et point', { exact: true })).not.toBeChecked();
 
