@@ -687,9 +687,13 @@ dans la mémoire de ce poste le temps de la demande : elle n’est ni envoyée, 
   entier — y compris nom avant prénom (« MARTIN Jean », « Martin, Jean ») — ou par leur **nom de famille seul** de quatre
   lettres ou plus (« Martin » est remplacé ; « Roy » ne l’est pas). Le nom de famille est le **dernier mot** du nom
   inscrit (ou ce qui suit le premier mot : « de La Tour »), sauf si l’écriture inscrite le marque autrement : mots tout
-  en capitales (« MARTIN Jean ») ou partie avant une virgule (« Martin, Jean »). Ce poste ne suppose rien d’autre : un
-  nom inscrit « Martin Jean », nom avant prénom et sans marque, fait prendre « Jean » pour le nom de famille —
-  **inscrivez-le « MARTIN Jean » ou « Martin, Jean »**. Un prénom écrit seul n’est pas remplacé.
+  en capitales (« MARTIN Jean ») ou partie avant une virgule (« Martin, Jean »). Le **prénom écrit seul** (quatre lettres
+  ou plus, écrit avec une capitale initiale : « Sophie », « Jean-Pierre ») est remplacé aussi, mais pas un mot courant
+  écrit en minuscules (« une note claire » pour « Claire Dupuis ») : ainsi un nom inscrit « Martin Jean », nom avant
+  prénom sans marque, ne laisse plus partir « Martin » seul. Un **nom annoncé par une civilité** (« M. Dupont »,
+  « Mme de Villiers », « Madame Sophie Lemoine », « Dr Petit », « Me Garnier ») est remplacé même s’il n’est pas dans la
+  liste des personnes, puis partout où il revient dans le texte (« Dupont » seul plus loin) ; « M. le Maire » ou
+  « Madame la Directrice » ne sont pas des noms.
   Un mot écrit seul reçoit **sa propre étiquette**, et la réponse le rend **tel qu’il était écrit**, sans jamais le
   compléter par le nom entier d’une personne : « Mme Martin » ne revient pas « Mme Jean Martin ». **Sur-masquage
   accepté** : un nom de famille qui est aussi un mot courant (« Blanc », « Petit », « technique » pour un compte
@@ -706,9 +710,9 @@ dans la mémoire de ce poste le temps de la demande : elle n’est ni envoyée, 
   une voie sans numéro quand son code postal la suit (« rue Victor Hugo, 01234 Exempleville ») et une voie écrite sans
   capitales (quatre mots au plus après « rue » : un mot de trop peut alors être remplacé). Un mot comme « Téléphone » ou
   « Adresse » écrit juste avant la donnée n’empêche pas de la masquer.
-- **Ce qui ne l’est pas — relisez l’aperçu.** Un prénom écrit seul, un nom de famille de moins de quatre lettres écrit
-  seul, le nom de famille d’une personne inscrite nom avant prénom sans marque (« Martin Jean » : « Martin » seul n’est
-  pas remplacé), une partie seulement d’un nom composé (« Dupont » pour « Martin-Dupont ») ou d’un nom à particule
+- **Ce qui ne l’est pas — relisez l’aperçu.** Un prénom ou un nom de famille de moins de quatre lettres écrit seul
+  (« Léa », « Roy »), un prénom écrit seul en minuscules, un nom inconnu sans civilité (« Kevin a appelé »), un nom mal
+  orthographié, un surnom, un numéro de sécurité sociale, une partie seulement d’un nom composé (« Dupont » pour « Martin-Dupont ») ou d’un nom à particule
   élidée (« Ormesson » seul pour « Anne d’Ormesson »), un nom que ce poste ne connaît pas, un nom d’une ou deux lettres,
   une voie sans numéro ni code postal (« place de la Mairie »), une adresse de forme inhabituelle. **Formes connues pour
   ne pas être reconnues** : les téléphones « 0044 … », « 001 … », « (04) 70 02 55 00 » et un numéro collé à un mot ; les
