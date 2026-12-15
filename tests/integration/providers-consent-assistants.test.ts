@@ -16,7 +16,7 @@ import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import { COSTS_UNKNOWN } from '../../src/backend/modules/providers/service';
+import { COSTS_UNKNOWN } from '../../src/backend/modules/providers/service-support';
 import { CONSENT_NOT_COVERED, PROVIDER_CATALOG } from '../../src/core/providers';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { startSimulatedAssistantServer, type SimulatedAssistantServer } from '../helpers/simulated/assistant-server';

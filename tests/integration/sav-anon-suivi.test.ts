@@ -10,7 +10,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { newId } from '../../src/core/domain/ids';
-import { columnOnlyWord } from '../../src/backend/modules/backup/anonymize';
+import { columnOnlyWord } from '../../src/backend/modules/backup/anonymize-text';
 import { PSEUDONYM, anonymizerOver, dump, expectAbsent, openSpace, type Space } from './sav-anon-commun';
 
 let sp: Space;
