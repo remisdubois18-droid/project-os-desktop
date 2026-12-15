@@ -23,14 +23,13 @@ import { retentionNotice } from '../../../core/providers/retention';
 import { checksumOf, sha256 } from '../../util/hash';
 import type { WorkspaceSession } from '../../workspace/session';
 import { maskIfOutside, type AnonymizeCall, type MaskedForSend } from './anonymize';
+import { PreviewMemory } from './preview-memory';
 import type { LedgerConnection, LedgerRequest, RunLedger } from './service';
 
 export const FORMULA_STRUCTURE_NOTICE = 'Seule la structure part : la clé, le libellé et le type de chaque champ du type choisi, le champ à calculer et votre consigne. Aucune valeur, aucun élément, aucun titre.';
 export const FORMULA_LOCAL_NOTICE = 'La formule rendue est vérifiée et calculée sur ce poste ; rien n’est publié sans vous.';
 export const FORMULA_CHANGED = 'La connexion ou la demande a changé depuis l’aperçu : rien n’a été envoyé. Revoyez l’aperçu puis confirmez.';
 const FORMULA_FAILED = 'L’envoi à l’assistant a échoué : aucune formule proposée.';
-const PREVIEW_TTL_MS = 15 * 60 * 1000;
-const PREVIEW_MAX = 50;
 const CONSENT = { assistant: 'administration', task: 'admin.question' } as const;
 /** Traces rendues par `runs` : au plus ce nombre, les plus récentes (comme les envois des assistants). */
 const RUNS_MAX = 200;
@@ -57,7 +56,7 @@ interface FormulaInput {
 }
 
 export class FormulaService {
-  readonly #previews = new Map<string, { token: string; at: number }>();
+  readonly #previews = new PreviewMemory<string>();
 
   constructor(
     readonly session: WorkspaceSession,
@@ -101,19 +100,16 @@ export class FormulaService {
   async preview(p: FormulaInput): Promise<FormulaPreview> {
     const token = randomBytes(16).toString('hex');
     const { preview } = await this.#prepare(p, 'preview', token);
-    const now = Date.now();
-    for (const [k, v] of this.#previews) if (now - v.at > PREVIEW_TTL_MS) this.#previews.delete(k);
-    while (this.#previews.size >= PREVIEW_MAX) this.#previews.delete(this.#previews.keys().next().value!);
-    this.#previews.set(preview.fingerprint, { token, at: now });
+    this.#previews.remember(preview.fingerprint, token, this.session.actor.id);
     return preview;
   }
 
   async propose(p: FormulaInput & { fingerprint: string }): Promise<FormulaProposal> {
-    const kept = this.#previews.get(p.fingerprint);
-    this.#previews.delete(p.fingerprint);
-    if (!kept || Date.now() - kept.at > PREVIEW_TTL_MS) throw new PosError('CONFLICT', FORMULA_CHANGED);
-    const { preview, conn, built, masked } = await this.#prepare(p, 'run', kept.token);
+    const token = this.#previews.peek(p.fingerprint, this.session.actor.id);
+    if (token === null) throw new PosError('CONFLICT', FORMULA_CHANGED);
+    const { preview, conn, built, masked } = await this.#prepare(p, 'run', token);
     if (preview.fingerprint !== p.fingerprint) throw new PosError('CONFLICT', FORMULA_CHANGED);
+    if (this.#previews.take(p.fingerprint, this.session.actor.id) !== token) throw new PosError('CONFLICT', FORMULA_CHANGED);
     // Trace de l'envoi, sans contenu : connexion, destination, taille et empreinte du corps, issue.
     const body = built.shown.body;
     const trace = (outcome: 'proposed' | 'unreadable' | 'failed', errorKind: string | null) =>

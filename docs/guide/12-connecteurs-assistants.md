@@ -680,21 +680,29 @@ dans toute la demande, y compris sous une autre écriture fusionnée dans la lis
 « Texte exact qui part vers l’IA en ligne », **mot pour mot** ce qui partira, étiquettes comprises, et dit combien de
 personnes, de courriels, de téléphones, de montants, d’adresses et d’IBAN ont été remplacés. La réponse est **retraduite sur ce
 poste** : elle s’affiche et se garde avec les vrais noms. La correspondance entre étiquettes et vraies valeurs reste
-dans la mémoire de ce poste le temps de la demande : elle n’est ni envoyée, ni enregistrée.
+dans la mémoire de ce poste le temps de la demande : elle n’est ni envoyée, ni enregistrée. Rien ne part sans cet aperçu : un envoi
+n’est accepté que pour un aperçu fait par ce poste sur ces données exactes, il y a moins de quinze minutes, et une seule
+fois (D-344). Une IA d’un autre poste du réseau (adresse 192.168.…, nom de machine) est traitée comme un service en
+ligne et reçoit le texte masqué ; seule une IA de ce poste (localhost, 127.0.0.1) le reçoit tel quel.
 
 - **Ce qui est reconnu.** Les noms connus de ce poste (liste des personnes et leurs autres écritures, comptes, profil du
   poste, champs « personne » du projet et de ses éléments, auteurs des éléments), quelle que soit la casse, écrits en
   entier — y compris nom avant prénom (« MARTIN Jean », « Martin, Jean ») — ou par leur **nom de famille seul** de quatre
   lettres ou plus (« Martin » est remplacé ; « Roy » ne l’est pas). Le nom de famille est le **dernier mot** du nom
   inscrit (ou ce qui suit le premier mot : « de La Tour »), sauf si l’écriture inscrite le marque autrement : mots tout
-  en capitales (« MARTIN Jean ») ou partie avant une virgule (« Martin, Jean »). Ce poste ne suppose rien d’autre : un
-  nom inscrit « Martin Jean », nom avant prénom et sans marque, fait prendre « Jean » pour le nom de famille —
-  **inscrivez-le « MARTIN Jean » ou « Martin, Jean »**. Un prénom écrit seul n’est pas remplacé.
+  en capitales (« MARTIN Jean ») ou partie avant une virgule (« Martin, Jean »). Le **prénom écrit seul** (« Sophie »,
+  « jean-pierre ») et chaque partie d’un nom composé ou élidé (« Lefèvre » pour « Dubois-Lefèvre », « Ormesson » pour
+  « Anne d’Ormesson ») sont remplacés aussi, à partir de quatre lettres et quelle que soit la casse : un nom inscrit
+  « Martin Jean », nom avant prénom sans marque, ne laisse donc plus partir « Martin » seul. Un **nom annoncé par une
+  civilité** (« M. Dupont », « madame Durand », « MME ROUX », « M.Morel », « M. J. Dupont », « Mme de Villiers »,
+  « M. le Maire Jean Dupont », « MM. Faure et Girard ») est remplacé même s’il n’est pas dans la liste des personnes, puis
+  partout où il revient dans le texte **écrit avec une capitale** (« Dupont » seul plus loin) ; un titre seul (« M. le
+  Maire », « Madame la Directrice ») n’est pas un nom.
   Un mot écrit seul reçoit **sa propre étiquette**, et la réponse le rend **tel qu’il était écrit**, sans jamais le
   compléter par le nom entier d’une personne : « Mme Martin » ne revient pas « Mme Jean Martin ». **Sur-masquage
-  accepté** : un nom de famille qui est aussi un mot courant (« Blanc », « Petit », « technique » pour un compte
-  « Service Technique », « projet » pour un compte « Chef Projet ») est remplacé partout où il apparaît, puis rendu tel
-  quel. Sont aussi reconnus les adresses de
+  accepté** : un mot d’un nom qui est aussi un mot courant (« Blanc », « Petit », « claire » pour « Claire Dupuis »,
+  « technique » pour un compte « Service Technique », « chef » et « projet » pour un compte « Chef Projet ») est remplacé
+  partout où il apparaît, puis rendu tel quel. Sont aussi reconnus les adresses de
   courriel ; les téléphones français quel que soit le groupement des chiffres (« 06 12 34 56 78 », « 0612 345 678 »,
   « 0 800 123 456 ») et internationaux (« +32 4 123 45 67 », « +44 (0)20 7946 0958 », « +1 (555) 123-4567 ») ; les
   nombres suivis ou précédés d’une devise, quelle que soit leur écriture (« 12 500 € », « 12.500,00 € »,
@@ -706,10 +714,9 @@ dans la mémoire de ce poste le temps de la demande : elle n’est ni envoyée, 
   une voie sans numéro quand son code postal la suit (« rue Victor Hugo, 03100 Montluçon ») et une voie écrite sans
   capitales (quatre mots au plus après « rue » : un mot de trop peut alors être remplacé). Un mot comme « Téléphone » ou
   « Adresse » écrit juste avant la donnée n’empêche pas de la masquer.
-- **Ce qui ne l’est pas — relisez l’aperçu.** Un prénom écrit seul, un nom de famille de moins de quatre lettres écrit
-  seul, le nom de famille d’une personne inscrite nom avant prénom sans marque (« Martin Jean » : « Martin » seul n’est
-  pas remplacé), une partie seulement d’un nom composé (« Dupont » pour « Martin-Dupont ») ou d’un nom à particule
-  élidée (« Ormesson » seul pour « Anne d’Ormesson »), un nom que ce poste ne connaît pas, un nom d’une ou deux lettres,
+- **Ce qui ne l’est pas — relisez l’aperçu.** Un prénom ou un nom de famille de moins de quatre lettres écrit seul
+  (« Léa », « Roy »), un nom inconnu sans civilité (« Kevin a appelé »), un nom pris après une civilité puis repris en
+  minuscules, un nom mal orthographié, un surnom, un numéro de sécurité sociale, un nom d’une ou deux lettres,
   une voie sans numéro ni code postal (« place de la Mairie »), une adresse de forme inhabituelle. **Formes connues pour
   ne pas être reconnues** : les téléphones « 0044 … », « 001 … », « (04) 70 02 55 00 » et un numéro collé à un mot ; les
   montants « 3 millions € », « 2 milliards € » et « 3 millions » sans devise ; les adresses « 12B rue… » sans code
