@@ -16,7 +16,7 @@ import { closeSync, createReadStream, createWriteStream, existsSync, lstatSync, 
 import { open } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';
 import type { UpdateCheck, UpdateInstallResult, UpdateSettings, UpdateSource, UpdateState } from '../../core/contracts/api/shell';
-import { compareVersions, installerUrlOf, isSafeInstallerName, manifestUrlOf, UPDATE_MANIFEST_MAX_BYTES, UPDATE_MANIFEST_NAME, type UpdatePayload } from '../../core/updates/manifest';
+import { compareVersions, installerUrlOf, isSafeInstallerName, manifestUrlOf, UPDATE_MANIFEST_MAX_BYTES, UPDATE_MANIFEST_NAME, type UpdateEdition, type UpdateInstaller, type UpdatePayload } from '../../core/updates/manifest';
 import type { TrustedUpdateKey } from './trusted-keys';
 import { verifyUpdateManifest } from './verify';
 
@@ -43,6 +43,8 @@ export interface UpdaterDeps {
   windowsThumbprints: readonly string[];
   /** Plateforme de ce poste, à la forme de l'avis (`win32-x64`). */
   platform: string;
+  /** Édition installée sur ce poste (installateur léger ou complet, D-334) : la mise à jour garde la même. */
+  edition: UpdateEdition;
   /**
    * `null` : l'installation automatique est possible (application installée pour ce compte sous Windows). Sinon la phrase qui
    * dit pourquoi elle ne l'est pas (sources lancées en développement, installation pour tous les utilisateurs, autre système).
@@ -179,6 +181,15 @@ async function saveChecked(chunks: AsyncIterable<Uint8Array>, dest: string, expe
   if (h.digest('hex') !== expected.sha256) throw new UpdateError('L’empreinte de l’installateur ne correspond pas à l’avis de version signé : il est refusé.');
 }
 
+const EDITION_LABEL: Record<UpdateEdition, string> = { leger: 'léger', complet: 'complet' };
+
+/** Installateur de l'édition de ce poste, ou refus dit en clair. */
+function installerOf(p: UpdatePayload, edition: UpdateEdition): UpdateInstaller {
+  const i = p.installers[edition];
+  if (!i) throw new UpdateError(`La version ${p.version} n’est pas publiée en installateur ${EDITION_LABEL[edition]} (celui de ce poste) : installez-la à la main si vous voulez changer d’installateur.`);
+  return i;
+}
+
 /** Phrase d'une erreur, sans pile. */
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -280,7 +291,7 @@ export class AppUpdater {
       const p = await this.readManifest(s.source);
       result =
         compareVersions(p.version, currentVersion) > 0
-          ? { outcome: 'available', currentVersion, checkedAt, available: { version: p.version, publishedAt: p.publishedAt, notes: p.notes, size: p.installer.size } }
+          ? { outcome: 'available', currentVersion, checkedAt, available: { version: p.version, publishedAt: p.publishedAt, notes: p.notes, size: installerOf(p, this.deps.edition).size } }
           : { outcome: 'up_to_date', currentVersion, checkedAt };
     } catch (e) {
       result = { outcome: 'failed', currentVersion, checkedAt, message: messageOf(e) };
@@ -300,7 +311,8 @@ export class AppUpdater {
       const p = await this.readManifest(s.source);
       if (p.version !== version) return { outcome: 'failed', message: `L’avis de version a changé (version ${p.version} au lieu de ${version}) : vérifiez de nouveau.` };
       if (compareVersions(p.version, this.deps.currentVersion) <= 0) return { outcome: 'failed', message: `La version ${p.version} n’est pas plus récente que celle-ci (${this.deps.currentVersion}) : rien n’est installé.` };
-      if (!isSafeInstallerName(p.installer.file)) return { outcome: 'failed', message: 'Nom d’installateur refusé.' };
+      const inst = installerOf(p, this.deps.edition);
+      if (!isSafeInstallerName(inst.file)) return { outcome: 'failed', message: 'Nom d’installateur refusé.' };
       if (p.platform !== this.deps.platform) return { outcome: 'failed', message: `Cette version est prévue pour ${p.platform}, ce poste est ${this.deps.platform} : rien n’est installé.` };
 
       const root = this.deps.downloadsDir();
@@ -312,23 +324,23 @@ export class AppUpdater {
       }
       mkdirSync(dir, { recursive: true });
       assertRealDirectory(dir);
-      const dest = join(dir, p.installer.file);
+      const dest = join(dir, inst.file);
       const part = `${dest}.part`;
-      const already = existsSync(dest) && statSync(dest).size === p.installer.size && (await sha256OfFile(dest)) === p.installer.sha256;
+      const already = existsSync(dest) && statSync(dest).size === inst.size && (await sha256OfFile(dest)) === inst.sha256;
       if (!already) {
         rmSync(dest, { force: true });
         let chunks: AsyncIterable<Uint8Array>;
         if (s.source.kind === 'folder') {
-          const src = join(s.source.path, p.installer.file);
-          if (!existsSync(src)) return { outcome: 'failed', message: `L’installateur « ${p.installer.file} » est absent du dossier de mise à jour.` };
+          const src = join(s.source.path, inst.file);
+          if (!existsSync(src)) return { outcome: 'failed', message: `L’installateur « ${inst.file} » est absent du dossier de mise à jour.` };
           chunks = createReadStream(src);
         } else {
-          const url = installerUrlOf(manifestUrlOf(s.source.url)!, p.installer.file);
+          const url = installerUrlOf(manifestUrlOf(s.source.url)!, inst.file);
           if (!url) return { outcome: 'failed', message: 'Adresse de l’installateur refusée (https exigé).' };
           chunks = this.deps.openUrl(url);
         }
         try {
-          await saveChecked(chunks, part, p.installer);
+          await saveChecked(chunks, part, inst);
         } catch (e) {
           rmSync(part, { force: true });
           throw e;
@@ -349,7 +361,7 @@ export class AppUpdater {
       }
 
       if (!(await this.deps.confirm({ version: p.version, notes: p.notes, windowsSigned }))) return { outcome: 'cancelled' };
-      this.pending = { path: dest, sha256: p.installer.sha256 };
+      this.pending = { path: dest, sha256: inst.sha256 };
       rmSync(this.deps.problemFile(), { force: true });
       this.deps.requestQuit();
       return { outcome: 'restarting' };
