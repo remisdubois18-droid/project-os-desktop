@@ -1,11 +1,11 @@
 /**
  * Chantier M, mission 4 (b) — section « Messagerie » de la page « Connecteurs » dans l'application assemblée, contre
- * des serveurs IMAP/SMTP simulés locaux : compte créé depuis l'écran (lecture seule annoncée). Attente selon la
- * disponibilité **réelle** du coffre, lue par l'application (`vaultAvailable`, audit de recette Windows §4.2, MC32),
- * stricte dans les deux cas : sans coffre (Linux sans trousseau), le mot de passe est refusé, jamais écrit en clair, et
- * aucune commande n'atteint les serveurs ; avec coffre (Windows), le mot de passe est enregistré et le test joint le seul
- * serveur IMAP simulé local (boîte ouverte en lecture seule, aucun message lu, rien vers SMTP). La lecture, les
- * propositions et l'envoi sont prouvés par `tests/integration/connectors-mail.test.ts`.
+ * des serveurs IMAP/SMTP simulés locaux : compte créé depuis l'écran (lecture seule annoncée). Le mot de passe n'est
+ * jamais écrit en clair : sans coffre sur le poste (Linux sans trousseau), l'enregistrement ouvre « Créer le coffre à
+ * mots de passe » (création paresseuse, US-045, D-340) et la demande reprend d'elle-même une fois le coffre créé ; avec
+ * coffre (Windows), il est enregistré directement. Dans les deux cas, le test joint le seul serveur IMAP simulé local
+ * (boîte ouverte en lecture seule, aucun message lu, rien vers SMTP). La lecture, les propositions et l'envoi sont
+ * prouvés par `tests/integration/connectors-mail.test.ts`.
  */
 import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
@@ -13,7 +13,7 @@ import { startSimulatedMail } from '../helpers/simulated/mail-server';
 import { launch, sandbox, shot } from './app';
 import { rubrique } from './helpers/espaces';
 
-test('messagerie : compte créé depuis l’écran ; mot de passe selon le coffre du poste ; rien n’est lu ni envoyé', async () => {
+test('messagerie : compte créé depuis l’écran ; mot de passe gardé dans le coffre (créé au besoin) ; rien n’est lu ni envoyé', async () => {
   const mail = await startSimulatedMail();
   const s = sandbox();
   const { app, page } = await launch(s);
@@ -50,29 +50,31 @@ test('messagerie : compte créé depuis l’écran ; mot de passe selon le coffr
     await expect(card).toContainText('Mot de passe à saisir');
     await card.getByLabel('Mot de passe (d’application)').fill(mail.password);
     await card.getByRole('button', { name: 'Enregistrer dans le coffre' }).click();
-    if (vaultAvailable) {
-      const saved = section.locator('[data-mail-account="Boîte du projet"]');
-      await expect(saved).toContainText('Mot de passe enregistré');
-      await expect(saved.getByRole('alert')).toHaveCount(0);
-      await saved.getByRole('button', { name: 'Tester' }).click();
-      await expect(saved.locator('[data-mail-test="oui"]')).toContainText('Boîte « INBOX » ouverte en lecture seule');
-      await expect(saved.locator('[data-mail-test="non"]')).toHaveCount(0);
-      await shot(page, 'm09-messagerie');
-      // Seul le serveur IMAP simulé local est joint : boîte examinée, aucun message lu ; rien vers SMTP (pas d'envoi).
-      // Comme dans le test d'intégration, imapflow peut envoyer INBOX en atome ou entre guillemets.
-      expect(mail.imapLog).toContainEqual(expect.stringMatching(/^\S+ EXAMINE (?:"INBOX"|INBOX)$/));
-      expect(mail.imapLog.some((l) => /^\S+ SELECT\b/i.test(l))).toBe(false);
-      expect(mail.imapLog.some((l) => /FETCH/i.test(l))).toBe(false);
-      // Le serveur simulé remplace le mot de passe reçu par « *** » dans son journal : la présence de « *** » prouve que
-      // le mot de passe enregistré dans le coffre a bien été envoyé, et lui seul (MC33-M-6).
-      expect(mail.imapLog.some((l) => /^\S+ LOGIN "[^"]+" "\*\*\*"$/.test(l))).toBe(true);
-    } else {
-      await expect(card.getByRole('alert')).toContainText('Aucun coffre chiffré n’est en service sur ce poste');
-      await card.getByRole('button', { name: 'Tester' }).click();
-      await expect(card.locator('[data-mail-test="non"]')).toContainText('Aucun mot de passe enregistré');
-      await shot(page, 'm09-messagerie');
+    if (!vaultAvailable) {
+      // Aucun coffre : rien n'est enregistré tant que la personne n'a pas créé le coffre (D-340) ; la demande est rejouée ensuite.
+      const coffre = page.getByRole('dialog', { name: 'Créer le coffre à mots de passe' });
+      await expect(coffre.getByTestId('vault-setup-intro')).toContainText('Pour garder ce mot de passe ou cette clé');
+      await expect(card).toContainText('Mot de passe à saisir');
       expect(mail.imapLog).toEqual([]);
+      await coffre.getByLabel('Mot de passe du coffre (8 caractères au moins)').fill('coffre-messagerie-essai');
+      await coffre.getByRole('button', { name: 'Créer le coffre' }).click();
+      await expect(coffre).toBeHidden();
     }
+    const saved = section.locator('[data-mail-account="Boîte du projet"]');
+    await expect(saved).toContainText('Mot de passe enregistré');
+    await expect(saved.getByRole('alert')).toHaveCount(0);
+    await saved.getByRole('button', { name: 'Tester' }).click();
+    await expect(saved.locator('[data-mail-test="oui"]')).toContainText('Boîte « INBOX » ouverte en lecture seule');
+    await expect(saved.locator('[data-mail-test="non"]')).toHaveCount(0);
+    await shot(page, 'm09-messagerie');
+    // Seul le serveur IMAP simulé local est joint : boîte examinée, aucun message lu ; rien vers SMTP (pas d'envoi).
+    // Comme dans le test d'intégration, imapflow peut envoyer INBOX en atome ou entre guillemets.
+    expect(mail.imapLog).toContainEqual(expect.stringMatching(/^\S+ EXAMINE (?:"INBOX"|INBOX)$/));
+    expect(mail.imapLog.some((l) => /^\S+ SELECT\b/i.test(l))).toBe(false);
+    expect(mail.imapLog.some((l) => /FETCH/i.test(l))).toBe(false);
+    // Le serveur simulé remplace le mot de passe reçu par « *** » dans son journal : la présence de « *** » prouve que
+    // le mot de passe enregistré dans le coffre a bien été envoyé, et lui seul (MC33-M-6).
+    expect(mail.imapLog.some((l) => /^\S+ LOGIN "[^"]+" "\*\*\*"$/.test(l))).toBe(true);
     expect(mail.smtpLog).toEqual([]);
   } finally {
     await app.close();
