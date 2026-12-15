@@ -1,5 +1,5 @@
 /**
- * Familles des connecteurs dans la section « Fournisseurs » (tranche CF0 de la fiche `connecteurs-familles`) : fonctions
+ * Familles des connecteurs dans la section « Services d’IA » (tranche CF0 de la fiche `connecteurs-familles`) : fonctions
  * pures de `src/renderer/features/providers/connector-families.ts` — famille principale et autres familles
  * (`alsoFamilies`), texte de la colonne « Famille », regroupement par famille dans l'ordre de `CONNECTOR_FAMILIES`.
  */

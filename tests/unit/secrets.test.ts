@@ -1,5 +1,5 @@
 /**
- * Coffre des secrets du poste (pré-câblage du 2026-09-28, chantiers K, M, N) : jamais de secret en clair sur le disque,
+ * Coffre à mots de passe du poste (pré-câblage du 2026-09-28, chantiers K, M, N) : jamais de secret en clair sur le disque,
  * refus explicite sans chiffrement, clés contrôlées, liste des clés sans les valeurs.
  */
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';

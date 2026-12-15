@@ -5,7 +5,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
-import { kanbanSansStatut, launch, sandbox, shot } from './app';
+import { kanbanSansStatut, launch, sandbox, shot, choisirFichier } from './app';
 import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
 import { applyHostedDisplay, dragCardToColumn } from './helpers/kanban';
 import { ongletProjet } from './helpers/onglets-projet';
@@ -218,7 +218,7 @@ test('packs : export, import dans un autre espace sans remplacement, persistance
   await dialog.getByRole('button', { name: 'Publier définitivement la version 1.0.0' }).click();
   await expect(page.getByRole('heading', { name: /Méthode partagée v1\.0\.0/ })).toBeVisible();
   await page.getByRole('button', { name: 'Exporter…' }).click();
-  await dialog.getByLabel('Fichier de destination').fill(packFile);
+  await choisirFichier(dialog, packFile, 'save');
   await dialog.getByRole('button', { name: 'Exporter' }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByText(`Pack exporté : ${packFile}`)).toBeVisible();
@@ -228,8 +228,7 @@ test('packs : export, import dans un autre espace sans remplacement, persistance
   await createWorkspace(page, join(s.workspaces, 'Cible'), 'Cible');
   await openMethods(page);
   await page.getByRole('button', { name: 'Importer un fichier' }).click();
-  await dialog.getByLabel('Fichier du pack').fill(packFile);
-  await dialog.getByRole('button', { name: 'Lire le pack' }).click();
+  await choisirFichier(dialog, packFile, 'open');
   await expect(dialog.getByLabel('Aperçu du pack')).toContainText('Méthode partagée');
   await expect(dialog.getByLabel('Aperçu du pack')).toContainText('Types d’éléments : Tâche');
   await expect(dialog).toContainText('Nouvelle version');
@@ -241,8 +240,7 @@ test('packs : export, import dans un autre espace sans remplacement, persistance
 
   await page.getByRole('button', { name: 'Retour aux méthodes' }).click();
   await page.getByRole('button', { name: 'Importer un fichier' }).click();
-  await dialog.getByLabel('Fichier du pack').fill(packFile);
-  await dialog.getByRole('button', { name: 'Lire le pack' }).click();
+  await choisirFichier(dialog, packFile, 'open');
   await expect(dialog).toContainText('Déjà présente');
   await dialog.getByRole('button', { name: 'Annuler' }).click();
   await app.close();

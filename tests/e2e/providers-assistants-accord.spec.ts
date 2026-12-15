@@ -48,7 +48,7 @@ test('accord par assistant : cases non cochées, refus sans case, « Projet » s
     await api(page, 'items.create', { projectId: project.id, typeKey: 'action', title: 'Envoyer le compte rendu aux participants' });
 
     const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-    await nav.getByRole('button', { name: 'Fournisseurs', exact: true }).click();
+    await nav.getByRole('button', { name: 'Services d’IA', exact: true }).click();
     await page.locator('tr[data-provider="ollama"]').getByRole('button', { name: 'Configurer…' }).click();
     const cfg = page.getByRole('dialog');
     await cfg.getByLabel('Adresse du point d’accès').fill(server.base.openai);
@@ -114,7 +114,7 @@ test('accord par assistant : cases non cochées, refus sans case, « Projet » s
     await shot(page, 'ap-t4-03-onglet-projet-seul');
 
     // 4. Désactiver puis activer avec les deux cases : accord complet ; l'onglet propose l'envoi.
-    await nav.getByRole('button', { name: 'Fournisseurs', exact: true }).click();
+    await nav.getByRole('button', { name: 'Services d’IA', exact: true }).click();
     await row.getByRole('button', { name: 'Désactiver' }).click();
     await expect(row).toContainText('Désactivée');
     await row.getByRole('button', { name: 'Activer…' }).click();
@@ -193,7 +193,7 @@ test('« Modifier l’accord » : un ajout redemande l’accord, un retrait est 
     const current = async () => (await api<(Cfg & { consent: { by?: string } | null })[]>(page, 'providers.list', {})).find((c) => c.id === created.id)!;
 
     const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-    await nav.getByRole('button', { name: 'Fournisseurs', exact: true }).click();
+    await nav.getByRole('button', { name: 'Services d’IA', exact: true }).click();
     const row = page.locator('tr[data-provider-config="Mistral"]');
     await expect(row).toContainText('Activée');
     await expect(row.getByRole('button', { name: 'Renouveler l’accord' })).toHaveCount(0);

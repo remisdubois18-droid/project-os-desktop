@@ -13,22 +13,22 @@ const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation de 
 const entry = (page: Page, name: string) => nav(page).getByRole('button', { name, exact: true });
 const plus = (page: Page) => nav(page).locator('details.sidebar-more');
 
-const DIRECTES = ['Mon travail', 'Projets', 'Assistant IA', 'Registre des décisions', 'Liste des personnes', 'Réunions', 'Enregistrements', 'Modèles de documents', 'Méthodes', 'Sauvegarde et restauration'];
+// D-340 (audit UX-01) : menu par activité ; « Plus » devient « Réglages et outils », replié.
+const DIRECTES = ['Mon travail', 'Assistant IA', 'Projets', 'Demandes', 'Portefeuille', 'Registre des décisions', 'Liste des personnes', 'Méthodes', 'Réunions', 'Enregistrements', 'Modèles de documents'];
 const SOUS_PLUS = [
-  'Demandes',
-  'Portefeuille',
-  'Formats pris en charge',
-  'Dossier des documents',
-  'Disques montés dans un dossier', // D233 : rubrique rangée sous « Plus », juste après « Dossier des documents »
-  'Partage de projets', // F2 : rubrique rangée sous « Plus », juste après « Disques montés dans un dossier »
-  'Mes jours de travail', // CAL-c : rubrique rangée sous « Plus », juste après « Partage de projets »
-  'Extensions',
+  'Sauvegarde et restauration',
+  'Mes jours de travail',
+  'Services d’IA',
   'Connecteurs',
-  'Fournisseurs',
   'Import',
+  'Partage de projets',
+  'Extensions',
+  'Dossier des documents',
+  'Types de fichiers lus',
+  'Dossiers à autoriser',
   'Journal',
-  'Coffre des secrets',
-  'Mises à jour', // D-338 : rubrique rangée sous « Plus », après « Coffre des secrets »
+  'Coffre à mots de passe',
+  'Mises à jour',
 ];
 
 async function creerEspace(page: Page, s: { workspaces: string }, nom: string): Promise<void> {
@@ -68,25 +68,25 @@ test('menu « Personne seule », « Plus » replié, accueil replié, menu gard�
   await shot(page, 'a1-03-premier-choix', { hideNotifications: true });
   await choix.getByRole('button', { name: 'Décider plus tard' }).click();
 
-  // Menu par défaut : exactement les huit rubriques (dont « Assistant IA », chantier ASSISTANT-IA-CLAUDE), plus « Plus » replié ; les treize autres n'y sont pas visibles.
+  // Menu par défaut : exactement les onze rubriques directes, plus « Réglages et outils » replié ; les douze autres n'y sont pas visibles.
   await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
   for (const nom of DIRECTES) await expect(entry(page, nom)).toBeVisible();
   await expect(plus(page)).toHaveCount(1);
   await expect(plus(page)).not.toHaveAttribute('open', /.*/);
-  await expect(plus(page).locator('summary')).toHaveText('Plus');
+  await expect(plus(page).locator('summary')).toHaveText('Réglages et outils');
   for (const nom of SOUS_PLUS) await expect(entry(page, nom)).toBeHidden();
   await expect(nav(page).locator('.sidebar-group-entries .nav-item:visible')).toHaveCount(DIRECTES.length);
   await expect(page.getByText('Vous êtes :')).toBeVisible();
   await shot(page, 'a1-04-menu-replie', { hideNotifications: true });
 
-  // « Plus » ouvert : les treize autres rubriques, atteignables d'un clic.
+  // « Réglages et outils » ouvert : les douze autres rubriques, atteignables d'un clic.
   await plus(page).locator('summary').click();
   for (const nom of SOUS_PLUS) await expect(entry(page, nom)).toBeVisible();
   await shot(page, 'a1-05-menu-deplie', { hideNotifications: true });
   await entry(page, 'Journal').click();
   await expect(page.getByRole('heading', { name: 'Journal', exact: true })).toBeVisible();
 
-  // « Toutes les rubriques » les liste toutes (sauf elle-même) : 7 + 13 + Aide.
+  // « Toutes les rubriques » les liste toutes (sauf elle-même) : 11 + 12 + Aide.
   await entry(page, 'Toutes les rubriques').click();
   await expect(page.getByTestId('all-sections').locator('.all-sections-row')).toHaveCount(DIRECTES.length + SOUS_PLUS.length + 1);
   await expect(page.locator('.all-sections-row[data-section="vault"]')).toBeVisible();

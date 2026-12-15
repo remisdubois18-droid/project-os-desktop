@@ -86,7 +86,7 @@ export const API_MODULE_PARAMS: Record<string, ParamSchemas> = {
   packs: packsParams,
   // Squelette du lot de contrat K-14 (coordination, 2026-10-02), puis chantier M ; gestionnaires : module `recordings`.
   ui: uiParams,
-  // Coffre des secrets du poste (CH-87, SEC-01) : méthodes du poste gérées par l'application elle-même.
+  // Coffre à mots de passe du poste (CH-87, SEC-01) : méthodes du poste gérées par l'application elle-même.
   vault: vaultParams,
   // Espace « Communications » (COM-1a, UC-23 à UC-25, UC-32).
   communications: communicationsParams,

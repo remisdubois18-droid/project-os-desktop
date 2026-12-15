@@ -61,7 +61,7 @@ export function ExportPdfAction({ documentId, versionId, version, fileName, titl
   );
 }
 
-/** État du convertisseur facultatif, affiché dans « Formats pris en charge » ; « Détecter de nouveau » refait l'essai. */
+/** État du convertisseur facultatif, affiché dans « Types de fichiers lus » ; « Détecter de nouveau » refait l'essai. */
 export function ConverterStatusBlock() {
   const [refresh, setRefresh] = useState(0);
   const status = useQuery(() => call('documents.converterStatus', refresh ? { refresh: true } : {}), [refresh]);

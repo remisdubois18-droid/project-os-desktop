@@ -1,6 +1,6 @@
 /**
  * Module d'interface « documents » — responsable : Chantier D — Documents (UC-23 à UC-28).
- * Sections d'espace « Modèles de documents » et « Formats pris en charge » (lot FMT-0), et onglet de projet « Documents », disponible si la méthode du projet
+ * Sections d'espace « Modèles de documents » et « Types de fichiers lus » (lot FMT-0), et onglet de projet « Documents », disponible si la méthode du projet
  * a un type d'objet de trait `document`, ou si le projet a déjà des documents (écart EC-21 : méthode qui ne les gère
  * plus après une migration).
  * Fournisseur de la fenêtre de génération (`documentGenerator`, D-274, demande 5 de BAO-14) : la page projet la rend quand un
@@ -25,7 +25,7 @@ export const documentsFeature: FeatureModule = {
   sections: [
     { key: 'documents', label: 'Modèles de documents', order: 20, render: () => <TemplatesPage /> },
     // Lot FMT-0 : matrice des formats en lecture seule (mêmes données que docs/formats/MATRICE.md).
-    { key: 'documents-formats', label: 'Formats pris en charge', order: 21, render: () => <FormatsPage /> },
+    { key: 'documents-formats', label: 'Types de fichiers lus', order: 21, render: () => <FormatsPage /> },
     // P4B : « Dossier des documents » de ce poste (documents rangés dans un dossier partagé de l'entreprise).
     { key: 'documents-folder', label: 'Dossier des documents', order: 22, render: () => <FolderSettings /> },
   ],

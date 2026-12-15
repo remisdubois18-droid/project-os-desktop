@@ -2,7 +2,7 @@
  * CONTRAT DE MODULE « vault » — responsable : coordination (CH-87, SEC-01, décision propriétaire).
  * Les méthodes de ce module sont préfixées par `vault.`.
  *
- * Coffre des secrets du poste : **un coffre chiffré sur tout poste** — trousseau du système quand il
+ * Coffre à mots de passe du poste : **un coffre chiffré sur tout poste** — trousseau du système quand il
  * existe (`safeStorage`), coffre applicatif chiffré par mot de passe (format POSVAULT, `docs/formats/POSVAULT.md`)
  * quand il manque ou par choix. L'utilisateur peut aussi **déclarer ou incorporer un coffre existant**
  * (fichier `.posvault` choisi par lui). Il n'existe **aucun mode sans coffre** (D-325, constat SEC-05 de
