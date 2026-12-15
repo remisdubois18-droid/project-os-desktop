@@ -35,7 +35,7 @@ import { writeFileAtomic } from '../../util/files';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
 import { parseJson } from '../../util/json';
 import type { ImportApplyParams } from '../../../core/contracts/api/imports';
-import { type Analysis, type Applied, type BeforeSnapshot, IMPORT_ENTITY, NOT_APPLIED, NO_BATCH_DOCUMENT_REFUSAL, OUTCOME_OF_STATUS, PARTIAL_DOCUMENT_REFUSAL, type PreparedDatabase, type RowRecord, attachedDocument, keyOfRow, normalizeExternalKey, planKeysOf, removeQuietly, safeFileName, withLeftoverNotice } from './service-support';
+import { type Analysis, type Applied, type BeforeSnapshot, IMPORT_ENTITY, NOT_APPLIED, NO_BATCH_DOCUMENT_REFUSAL, OUTCOME_OF_STATUS, PARTIAL_DOCUMENT_REFUSAL, type PreparedDatabase, type RowRecord, attachedDocument, keyOfRow, normalizeExternalKey, planKeysOf, referenceOf, removeQuietly, safeFileName, withLeftoverNotice } from './service-support';
 import { ImportSources } from './service-sources';
 
 
@@ -232,6 +232,7 @@ export class ImportService extends ImportSources {
       settings: this.confirmedSettings(a),
       decisionConfirmation,
       rows,
+      ...referenceOf(a.plan, source.fileName),
     };
   }
 
@@ -349,6 +350,16 @@ export class ImportService extends ImportSources {
       p.decisionConfirmation ? JSON.stringify(p.decisionConfirmation) : null,
     );
     for (const o of outcomes) this.insertRow(o);
+    // D-337 : dates de référence du fichier, enregistrées comme nouvelle référence du projet (sauf si la plus récente les a déjà).
+    if (p.reference) {
+      const spans = new Map<string, { start: string; end: string }>();
+      for (const r of p.reference.rows) {
+        const row = rowOfIndex.get(r.index);
+        const id = itemOfRow.get(r.index) ?? (row && !notApplied.has(r.index) ? row.itemId : null);
+        if (id) spans.set(id, { start: r.start, end: r.end });
+      }
+      if (spans.size > 0) this.s.baselines.captureWithSpans({ projectId, label: p.reference.label, spans, correlationId: batchId });
+    }
     const confirmation = p.decisionConfirmation;
     this.s.record({
       projectId,

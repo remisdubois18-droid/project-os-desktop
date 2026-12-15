@@ -17,6 +17,7 @@ import { WORK_DIRECTORY_LEFT } from './access';
 import type { OdbResult } from '../../../core/imports/odb';
 import { toErrorData } from '../../util/errors';
 import type { AccessComponentIdentity, OdbComponentIdentity, TypedImportDiagnostic } from '../../../core/contracts/api/imports';
+import type { ImportApplyParams } from '../../../core/contracts/api/imports';
 
 
 export const IMPORT_ENTITY = 'import';
@@ -204,6 +205,9 @@ export function refuseRow(row: PlannedRow): void {
     patch: {},
     phaseValue: undefined,
   } satisfies Partial<PlannedRow>);
+  // D-337 : même forme pour toute ligne refusée (ni avancement ni référence).
+  delete row.progress;
+  delete row.reference;
 }
 
 /** Nom de la copie du fichier importé : règle unique des noms portables (`portableFileName`, revue NOUVEAU-C-1). */
@@ -320,4 +324,18 @@ export function keyOfRow(
 ): { external_key?: string; external_source?: string | null } {
   if (planned) return { external_key: planned.key, external_source: planned.source };
   return write?.externalKey ? { external_key: write.externalKey, external_source: write.externalSource } : {};
+}
+
+/** D-337 : nombre de lignes gardées qui portent des dates de référence (aperçu) ; rien sans elles. */
+export function referenceRowsOf(rows: readonly PlannedRow[]): { referenceRows?: number } {
+  const n = rows.filter((r) => r.reference && (r.status === 'create' || r.status === 'update' || r.status === 'unchanged')).length;
+  return n > 0 ? { referenceRows: n } : {};
+}
+
+/** D-337 : référence transportée par le lot (lignes gardées qui ont des dates de référence) ; rien sans elles. */
+export function referenceOf(rows: readonly PlannedRow[], fileName: string): { reference?: NonNullable<ImportApplyParams['reference']> } {
+  const kept = rows.filter((r) => r.reference && (r.status === 'create' || r.status === 'update' || r.status === 'unchanged'));
+  if (kept.length === 0) return {};
+  const label = `Référence reprise de ${fileName}`.slice(0, 200);
+  return { reference: { label, rows: kept.map((r) => ({ index: r.index, start: r.reference!.start, end: r.reference!.end })) } };
 }

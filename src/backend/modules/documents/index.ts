@@ -14,7 +14,7 @@ import { changeFolder, checkFolderAtOpen, folderState, resolveDocumentPath } fro
 import { exportView } from './export-view';
 import { converterStatus } from './converter';
 import { conversionNote, derivePdf, exportPdf, LEGACY_FORMATS, PreviewStore, previewFileText, previewPdf, withImportableSource, withPublisherText } from './conversions';
-import { exportPlanningPdf, exportProjectXml } from './planning-export';
+import { exportPlanningPdf, exportProjectPlanXml, exportProjectXml } from './planning-export';
 import { exportOfficeFile, exportVersionCopy, identicalVersionCopy } from './office-export';
 import { DocumentService } from './service';
 import { type ExternalChange, type ExternalSyncParams, type ExternalSyncRefusal } from './service-support';
@@ -289,6 +289,7 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsAp
     'documents.exportOfficeFile': (p) => exportOfficeFile(ctx, d(), p),
     'documents.exportPdf': (p) => exportPdf(ctx, d(), p),
     'documents.exportProjectXml': (p) => exportProjectXml(ctx, d(), p),
+    'documents.exportProjectPlanXml': (p) => exportProjectPlanXml(ctx, p),
     'documents.exportPlanningPdf': (p) => exportPlanningPdf(ctx, d(), p),
     'documents.viewVersion': (p) => viewVersion(d(), p),
     'documents.previewPdf': (p) => previewPdf(d(), ctx.requireSession().service('documents.previews', () => new PreviewStore()), p),
@@ -558,6 +559,7 @@ export const documentsModule: BackendModule = {
       'documents.exportDashboard',
       'documents.exportPortfolio',
       'documents.exportProjectXml',
+      'documents.exportProjectPlanXml',
       'documents.exportPlanningPdf',
       'documents.exportTemplateFile',
       'documents.converterStatus',

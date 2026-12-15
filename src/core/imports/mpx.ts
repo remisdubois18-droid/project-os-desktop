@@ -28,6 +28,12 @@ export const MPX_TASK_FIELDS: Readonly<Record<number, string>> = {
   44: '% achevé',
   50: 'Début',
   51: 'Fin',
+  // D-337 : mêmes libellés que la table du XML de projet (l'avancement et la référence se lisent par ces libellés). Numéros vérifiés sur la
+  // correspondance de MPXJ (`MPXTaskField` : 56 et 57 référence, 58 et 59 réel).
+  56: 'Début de référence',
+  57: 'Fin de référence',
+  58: 'Début réel',
+  59: 'Fin réelle',
   70: 'Prédécesseurs',
   71: 'Successeurs',
   72: 'Noms des ressources',
