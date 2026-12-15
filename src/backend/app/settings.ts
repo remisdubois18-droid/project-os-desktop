@@ -137,6 +137,14 @@ export class AppSettingsStore {
     return structuredClone(this.data);
   }
 
+  private readonly listeners = new Set<(settings: AppSettings) => void>();
+
+  /** Avis après chaque écriture réussie (miroir du processus principal, US-017). */
+  onChange(listener: (settings: AppSettings) => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
   /**
    * Remplace les réglages puis les écrit. Si une étape après le remplacement de la mémoire échoue (dossier ou écriture), la valeur
    * en mémoire est rétablie et l'erreur rendue, pour tous les réglages (D-233, décision 12 d'ORCH) : une autorisation ou un autre
@@ -158,6 +166,7 @@ export class AppSettingsStore {
       this.unreadable = wasUnreadable;
       throw e;
     }
+    for (const l of this.listeners) l(this.get());
     return this.get();
   }
 }
