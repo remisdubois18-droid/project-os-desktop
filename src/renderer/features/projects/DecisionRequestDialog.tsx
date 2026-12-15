@@ -202,7 +202,7 @@ export function DecisionRequestView({
               À compléter dans le texte copié : {toComplete.join(', ')}.
             </p>
           )}
-          {/* Aperçu fidèle au texte copié, comme l'onglet « Communications » : objet seulement au format mail. */}
+          {/* Aperçu fidèle au texte copié, comme la rubrique « Communications » : objet seulement au format mail. */}
           <div className="comm-preview" data-decision-request="preview" aria-label="Aperçu de la demande de décision" style={{ userSelect: 'text' }}>
             {rendered.html !== null ? (
               // HTML produit par le noyau : tout texte saisi y est échappé, aucune balise active.

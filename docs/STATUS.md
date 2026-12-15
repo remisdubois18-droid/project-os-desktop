@@ -118,5 +118,6 @@ Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre
 - Accessibilité (D-336) : mesure automatique axe (WCAG 2.1 A/AA) verte sur les écrans principaux, clair et sombre
   (`acc-ecrans-principaux.spec.ts`) ; aucun audit RGAA complet ni parcours avec lecteur d'écran par une personne.
 - Cinq parties (D-348, remplace le menu par activité de D-340) : le critère de l'audit (5 tâches trouvées en moins de 30 s)
-  demande un test avec de vraies personnes, non mené ; les guides 01 et 04 et leurs captures décrivent encore l'ancien menu ;
+  demande un test avec de vraies personnes, non mené ; guides et textes d'aide mis à jour (D-359 : chapitres 1 et 4
+  réécrits, « rubrique » du menu du projet partout ; les captures des autres chapitres montrent encore l'ancienne barre) ;
   les réglages de menu de la partie locale (module `ui`) ne servent plus à l'écran.

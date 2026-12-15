@@ -170,10 +170,10 @@ function byCapacity(input: ProposeInput): DateProposal {
   const label = 'Selon la capacité';
   if (input.owner === null) return { date: null, text: `${label} : pas de proposition, l’élément n’a pas de personne en charge.` };
   if (input.capacity === 'unread') {
-    return { date: null, text: `${label} : pas de proposition, capacité non lue (la charge du projet, onglet « Charge », n’est pas lisible par ce compte).` };
+    return { date: null, text: `${label} : pas de proposition, capacité non lue (la charge du projet, rubrique « Charge », n’est pas lisible par ce compte).` };
   }
   if (input.capacity === null || !(input.capacity.value > 0)) {
-    return { date: null, text: `${label} : pas de proposition, aucune capacité saisie pour ${input.owner} dans l’unité et la période de la méthode (onglet « Charge »).` };
+    return { date: null, text: `${label} : pas de proposition, aucune capacité saisie pour ${input.owner} dans l’unité et la période de la méthode (rubrique « Charge »).` };
   }
   const kind = input.capacity.period;
   const window = rhythmWindow(input.calendar, kind, input.asOf);

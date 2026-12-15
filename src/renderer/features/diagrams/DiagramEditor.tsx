@@ -364,7 +364,7 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
           (newerDiagramFormat(loadError.details) !== null ? (
             <p className="muted small">Ce schéma a été écrit par une version plus récente de l’application ; ce poste ne sait pas le lire. Rien n’a été modifié. Mettez l’application à jour pour l’ouvrir.</p>
           ) : (
-            <p className="muted small">Aucune version récente de ce document n’est un schéma valide ; rien n’a été modifié. Les versions restent dans l’onglet « Documents ».</p>
+            <p className="muted small">Aucune version récente de ce document n’est un schéma valide ; rien n’a été modifié. Les versions restent dans la rubrique « Documents ».</p>
           ))}
       </div>
     );

@@ -27,7 +27,7 @@ export const CALENDAR_UNREAD =
 export const CALENDAR_SENTENCE =
   'Marges et chemin critique comptés en jours de travail de la personne en charge de chaque élément (sinon de l’équipe), dits dans la colonne « Jours comptés » ; jours non travaillés de l’équipe hachurés.';
 export const RULE_SENTENCE =
-  'Le calcul des marges ne déplace aucune date ; « Recalculer le planning… » place les tâches d’après leurs dépendances, après votre accord. Un geste du Gantt qui bouge un élément, ou un lien ajouté ou changé ici, repousse juste assez ses successeurs non terminés et non annulés (jamais avancés) ; un seul « Annuler » remet tout. Éléments annulés : hors du calcul. Éléments terminés : gardés avec leurs dates. Jalons d’étape : en lecture (ils se changent dans l’onglet « Étapes et jalons »).';
+  'Le calcul des marges ne déplace aucune date ; « Recalculer le planning… » place les tâches d’après leurs dépendances, après votre accord. Un geste du Gantt qui bouge un élément, ou un lien ajouté ou changé ici, repousse juste assez ses successeurs non terminés et non annulés (jamais avancés) ; un seul « Annuler » remet tout. Éléments annulés : hors du calcul. Éléments terminés : gardés avec leurs dates. Jalons d’étape : en lecture (ils se changent dans la rubrique « Étapes et jalons »).';
 export const CRITICAL_LEGEND = 'Barre à bord épais et marquée « ! » : élément critique (marge nulle ou négative).';
 
 export const TABLE_CAPTION = 'Éléments du Gantt';
@@ -77,7 +77,7 @@ export const undoRefused = (why: string) => `Impossible d’annuler : ${why}`;
 export const NO_START_ROLE = 'Ce type d’élément n’a pas de date de début : sa barre ne s’allonge pas.';
 export const NO_START_VALUE = 'Renseignez d’abord le début dans la fiche pour allonger cette barre.';
 export const NO_DATE_ROLE = 'Ce type d’élément n’a pas de date modifiable.';
-export const PHASE_READONLY = 'Les jalons d’étape se changent dans l’onglet « Étapes et jalons ».';
+export const PHASE_READONLY = 'Les jalons d’étape se changent dans la rubrique « Étapes et jalons ».';
 export const END_BEFORE_START = 'La fin ne peut pas précéder le début.';
 export const LINK_TYPE_REFUSED = 'Type de lien inconnu : tirez d’un rond au bout d’une barre vers un bout d’une autre.';
 export const LINK_SAME = 'Un élément ne peut pas dépendre de lui-même.';
@@ -235,7 +235,7 @@ export const REF_CAPTURE_TITLE = 'Enregistrer le planning actuel comme référen
 export const REF_CAPTURE_NAME = 'Nom de la référence';
 export const REF_CAPTURE_SUBMIT = 'Enregistrer';
 export const REF_CAPTURE_CLOSE = 'Fermer';
-export const REF_CAPTURE_HINT = 'La référence garde les dates de tous les éléments du projet ; elle ne sera jamais modifiée. Retrouvez-la aussi dans l’onglet « Références ».';
+export const REF_CAPTURE_HINT = 'La référence garde les dates de tous les éléments du projet ; elle ne sera jamais modifiée. Retrouvez-la aussi dans la rubrique « Références ».';
 export const refDefaultName = (today: string): string => `Planning du ${formatDateFr(today)}`;
 export const refCaptured = (number: number, label: string): string => `Référence n° ${number} « ${label} » enregistrée ; le Gantt la montre sous les barres.`;
 export const refCaptureFailed = (why: string): string => `La référence n’a pas été enregistrée : ${why}`;

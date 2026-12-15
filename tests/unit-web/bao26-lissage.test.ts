@@ -66,8 +66,8 @@ describe('écritures d’un lissage', () => {
     expect(levelingWrites(def, [p3], new Set(['id-A-3']), current, () => allDays)).toEqual({ ok: false, why: 'La charge ou les éléments ont changé depuis la proposition : proposez un nouveau lissage.' });
   });
   it('phrases : message d’application et lecture seule', () => {
-    expect(applied(['A-2'])).toBe('1 élément repoussé : A-2. La charge est recalculée dans l’onglet « Charge ».');
-    expect(applied(['A-2', 'A-4'])).toBe('2 éléments repoussés : A-2, A-4. La charge est recalculée dans l’onglet « Charge ».');
+    expect(applied(['A-2'])).toBe('1 élément repoussé : A-2. La charge est recalculée dans la rubrique « Charge ».');
+    expect(applied(['A-2', 'A-4'])).toBe('2 éléments repoussés : A-2, A-4. La charge est recalculée dans la rubrique « Charge ».');
     // m3, m4 (D-274) : sans droit entier, le lissage ne propose rien.
     expect(readOnlySentence(true, true, 'yes')).toBe('Copie partielle : le lissage ne propose rien.');
     expect(readOnlySentence(false, false, 'yes')).toBe('Ce projet n’est pas modifiable : le lissage ne propose rien.');

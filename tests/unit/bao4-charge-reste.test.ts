@@ -67,7 +67,7 @@ describe('BAO-4 étape 2 — le reste à faire dans la charge', () => {
       { itemId: yesterday.id, ref: yesterday.ref, title: yesterday.title, load: 2, late: true },
     ]);
     expect(w.resources.map((r) => [r.resource, r.total, r.unscheduled])).toEqual([['Marie Durand', 8, 8]]);
-    expect(w.explanations).toContain('2 éléments gardent un reste à faire alors que leur fin (ou leur seule date) est avant le 06/10/2026 : ce reste est compté « non planifié », il n’est reporté sur aucune date. Voir l’onglet « Temps », section « À replanifier ».');
+    expect(w.explanations).toContain('2 éléments gardent un reste à faire alors que leur fin (ou leur seule date) est avant le 06/10/2026 : ce reste est compté « non planifié », il n’est reporté sur aucune date. Voir la rubrique « Temps », section « À replanifier ».');
     // Sans le paramètre (aucun jour du serveur), la règle d'avant : charge entière à sa période.
     expect(cellsOf(computeWorkload(def, state, [late], {}, undefined, people), 'Marie Durand')).toEqual({ '2026-09-28': 10 });
   });
@@ -82,7 +82,7 @@ describe('BAO-4 étape 2 — le reste à faire dans la charge', () => {
     expect(w.periods).toEqual([]);
     expect(w.unscheduled).toEqual([{ itemId: late.id, ref: late.ref, title: late.title, load: 10, late: true }]);
     expect(w.resources.map((r) => [r.resource, r.total, r.unscheduled])).toEqual([['Marie Durand', 10, 10]]);
-    expect(w.explanations).toContain('1 élément garde un reste à faire alors que sa fin (ou sa seule date) est avant le 06/10/2026 : ce reste est compté « non planifié », il n’est reporté sur aucune date. Voir l’onglet « Temps », section « À replanifier ».');
+    expect(w.explanations).toContain('1 élément garde un reste à faire alors que sa fin (ou sa seule date) est avant le 06/10/2026 : ce reste est compté « non planifié », il n’est reporté sur aucune date. Voir la rubrique « Temps », section « À replanifier ».');
     // La section « À replanifier » liste le même élément (mêmes lignes du tableau, mêmes dates de la charge).
     const rows = core.rows.map((r) => ({ ...r, ...itemDates(def, workload, late) }));
     expect(lateItems(rows, TODAY).map((r) => r.itemId)).toEqual([late.id]);
@@ -121,7 +121,7 @@ describe('BAO-4 étape 2 — le reste à faire dans la charge', () => {
     expect({ ...none, explanations: [] }).toEqual({ ...before, explanations: [] });
     expect(none.explanations.some((e) => e.includes('pas de « reste à faire » calculé'))).toBe(false);
     expect(none.explanations).toContain(
-      'Un élément non terminé qui a des temps passés ou un reste à faire réestimé (onglet « Temps ») compte pour son reste à faire, réparti à partir du 06/10/2026 inclus jusqu’à sa fin ; les autres éléments non terminés comptent pour leur charge saisie, en entier : éléments terminés et annulés exclus : l’onglet montre le travail qui reste à faire.',
+      'Un élément non terminé qui a des temps passés ou un reste à faire réestimé (rubrique « Temps ») compte pour son reste à faire, réparti à partir du 06/10/2026 inclus jusqu’à sa fin ; les autres éléments non terminés comptent pour leur charge saisie, en entier : éléments terminés et annulés exclus : l’onglet montre le travail qui reste à faire.',
     );
     // Jour du serveur illisible : le reste n'est pas appliqué (aucune date inventée).
     expect(computeWorkload(def, state, [a], {}, undefined, people, null, { asOf: 'demain', byItem: new Map([[a.id, 1]]) })).toEqual(before);
@@ -179,8 +179,8 @@ describe('BAO-4 relance 6 (R5-D1 b) — la charge partagée du portefeuille reç
     expect(cellsOf(tab, 'Marie Durand')).toEqual({ [W1]: 2 });
     expect(tab.resources[0]!.unscheduled).toBe(10);
     expect(shared.groups[0]!.unscheduled.map((c) => [c.itemId, c.load])).toEqual([[late.id, 10]]);
-    expect(shared.explanations.join(' ')).toContain('avant le 06/10/2026 est compté « non planifié », comme dans l’onglet « Charge » du projet');
-    expect(shared.explanations.join(' ')).toContain('un objet qui a des temps passés ou un reste à faire réestimé (onglet « Temps ») compte pour son reste à faire');
+    expect(shared.explanations.join(' ')).toContain('avant le 06/10/2026 est compté « non planifié », comme dans la rubrique « Charge » du projet');
+    expect(shared.explanations.join(' ')).toContain('un objet qui a des temps passés ou un reste à faire réestimé (rubrique « Temps ») compte pour son reste à faire');
   });
 
   it('fin le jour même : planifiée ; sans le jour (absent, `null`, illisible) : résultat et phrases d’avant', () => {

@@ -234,7 +234,7 @@ export function measureUnitMismatchText(timesUnit: string, loadUnit: string): st
  * compris), d'où vient le reste à faire : les deux périmètres sont dits côte à côte.
  */
 export function measureBasisText(sharePlanned: number, timesPlanned: number, unit: string): string {
-  return `La part se compte sur ${formatAmount(sharePlanned)} ${unit} prévus (un parent dont des sous-éléments sont chargés compte pour eux, sans double compte) ; l’onglet « Temps » additionne les prévus de tous les éléments (${formatAmount(timesPlanned)} ${unit}), et le reste à faire se lit sur ce total.`;
+  return `La part se compte sur ${formatAmount(sharePlanned)} ${unit} prévus (un parent dont des sous-éléments sont chargés compte pour eux, sans double compte) ; la rubrique « Temps » additionne les prévus de tous les éléments (${formatAmount(timesPlanned)} ${unit}), et le reste à faire se lit sur ce total.`;
 }
 
 function unloadedText(count: number): string {
