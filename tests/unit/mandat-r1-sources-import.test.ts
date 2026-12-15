@@ -166,8 +166,8 @@ describe('r1-sources — refus généraux et bornes', () => {
   });
 
   it('extension non acceptée : refus qui liste les formats', () => {
-    expect(Object.keys(TRANSCRIPT_IMPORT_TYPES)).toEqual(['.vtt', '.srt', '.txt']);
-    expect(refused('compte-rendu.docx', bytes('x')).message).toMatch(/\.vtt, \.srt, \.txt/);
+    expect(Object.keys(TRANSCRIPT_IMPORT_TYPES)).toEqual(['.vtt', '.srt', '.txt', '.docx']);
+    expect(refused('compte-rendu.odt', bytes('x')).message).toMatch(/\.vtt, \.srt, \.txt/);
   });
 
   it('bornes : 10 Mio, 20 000 passages, 500 000 caractères', () => {
