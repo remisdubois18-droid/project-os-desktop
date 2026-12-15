@@ -12,8 +12,8 @@
  * Toutes les entrées-sorties propres à Electron sont des ports (`UpdaterDeps`) : `electron-ports.ts` les fournit.
  */
 import { createHash } from 'node:crypto';
-import { createReadStream, createWriteStream, existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync, type WriteStream } from 'node:fs';
-import { readFile } from 'node:fs/promises';
+import { closeSync, createReadStream, createWriteStream, existsSync, lstatSync, mkdirSync, openSync, readdirSync, readSync, renameSync, rmSync, statSync, type WriteStream } from 'node:fs';
+import { open } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';
 import type { UpdateCheck, UpdateInstallResult, UpdateSettings, UpdateSource, UpdateState } from '../../core/contracts/api/shell';
 import { compareVersions, installerUrlOf, isSafeInstallerName, manifestUrlOf, UPDATE_MANIFEST_MAX_BYTES, UPDATE_MANIFEST_NAME, type UpdatePayload } from '../../core/updates/manifest';
@@ -23,23 +23,33 @@ import { verifyUpdateManifest } from './verify';
 /** Réglage stocké du poste (`settings.json`, clé `updates`). */
 export interface StoredUpdateSettings extends UpdateSettings {
   lastCheckDay: string | null;
+  /** Installation prévue qui n'a pas pu être lancée à la fermeture (dit au lancement suivant), sinon `null`. */
+  installProblem?: string | null | undefined;
 }
 
 /** Résultat du contrôle Windows d'un fichier signé (Get-AuthenticodeSignature). */
 export interface WindowsSignature {
   /** `Valid` seulement si Windows reconnaît la signature et la chaîne du certificat. */
   status: string;
-  /** Éditeur du certificat (champ « Subject »). */
-  subject: string;
+  /** Empreinte (« Thumbprint ») du certificat de signature, en majuscules ; vide sans signature. */
+  thumbprint: string;
 }
+
+/** Délai de lecture de l'avis dans un dossier (partage réseau figé). */
+const FOLDER_MANIFEST_TIMEOUT_MS = 30_000;
 
 export interface UpdaterDeps {
   currentVersion: string;
   keys: readonly TrustedUpdateKey[];
-  /** Éditeur Windows exigé (`TRUSTED_WINDOWS_PUBLISHER`) ; `null` : installateur non signé, contrôle sauté. */
-  windowsPublisher: string | null;
-  /** Vrai seulement dans l'application installée sous Windows (installateur NSIS). */
-  canInstall: boolean;
+  /** Certificats Windows acceptés (`TRUSTED_WINDOWS_CERT_THUMBPRINTS`) ; liste vide : installateur non signé, contrôle sauté. */
+  windowsThumbprints: readonly string[];
+  /** Plateforme de ce poste, à la forme de l'avis (`win32-x64`). */
+  platform: string;
+  /**
+   * `null` : l'installation automatique est possible (application installée pour ce compte sous Windows). Sinon la phrase qui
+   * dit pourquoi elle ne l'est pas (sources lancées en développement, installation pour tous les utilisateurs, autre système).
+   */
+  cannotInstall: string | null;
   read(): StoredUpdateSettings;
   write(next: StoredUpdateSettings): void;
   today(): string;
@@ -50,9 +60,14 @@ export interface UpdaterDeps {
   openUrl(url: string): AsyncIterable<Uint8Array>;
   /** Dossier de travail des téléchargements, propre au poste (sous le dossier des réglages). */
   downloadsDir(): string;
+  /**
+   * Confirmation native d'une nouvelle source (chemin ou adresse montré en entier) : un écran compromis ne peut pas faire lire
+   * au poste un partage ou une adresse de son choix (authentification automatique de Windows) sans un clic de la personne.
+   */
+  confirmSource(description: string): Promise<boolean>;
   /** Confirmation posée par le processus principal ; vrai = « Installer et redémarrer ». */
   confirm(info: { version: string; notes: string; windowsSigned: boolean }): Promise<boolean>;
-  /** Contrôle de la signature Windows (exigé seulement si `windowsPublisher` est posé). */
+  /** Contrôle de la signature Windows (exigé seulement si `windowsThumbprints` n'est pas vide). */
   windowsSignatureOf?(path: string): Promise<WindowsSignature>;
   /** Demande la fermeture normale de l'application (garde des modifications comprise). */
   requestQuit(): void;
@@ -60,7 +75,71 @@ export interface UpdaterDeps {
   launchInstaller(path: string): void;
 }
 
-class UpdateError extends Error {}
+/** Refus dit à la personne (réglage refusé, source illisible…) : distinct d'une panne. */
+export class UpdateError extends Error {}
+
+/** Empreinte sha256 d'un fichier, lue par morceaux, sans rendre la main (fin de l'application). */
+export function sha256OfFileSync(path: string): string {
+  const h = createHash('sha256');
+  const fd = openSync(path, 'r');
+  try {
+    const buf = Buffer.allocUnsafe(1024 * 1024);
+    for (;;) {
+      const n = readSync(fd, buf, 0, buf.length, null);
+      if (n === 0) break;
+      h.update(buf.subarray(0, n));
+    }
+  } finally {
+    closeSync(fd);
+  }
+  return h.digest('hex');
+}
+
+/** Lit au plus `max` octets d'un fichier ordinaire (ni dossier, ni tube, ni périphérique), sinon refus. */
+async function readSmallRegularFile(path: string, max: number): Promise<string> {
+  const fh = await open(path, 'r');
+  try {
+    const st = await fh.stat();
+    if (!st.isFile()) throw new UpdateError('L’avis de version n’est pas un fichier ordinaire : il est refusé.');
+    const buf = Buffer.alloc(max + 1);
+    let size = 0;
+    for (;;) {
+      const { bytesRead } = await fh.read(buf, size, buf.length - size, null);
+      if (bytesRead === 0) break;
+      size += bytesRead;
+      if (size > max) throw new UpdateError('L’avis de version est trop gros : il est refusé.');
+    }
+    return buf.subarray(0, size).toString('utf8');
+  } finally {
+    await fh.close();
+  }
+}
+
+function withTimeout<T>(p: Promise<T>, ms: number, message: string): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  return Promise.race([p, new Promise<T>((_, reject) => (timer = setTimeout(() => reject(new UpdateError(message)), ms)))]).finally(() => clearTimeout(timer));
+}
+
+/** Renommage avec quelques nouvelles tentatives : sous Windows, l'antivirus garde souvent un .exe tout juste écrit. */
+async function renameWithRetry(from: string, to: string): Promise<void> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      renameSync(from, to);
+      return;
+    } catch (e) {
+      const code = (e as NodeJS.ErrnoException).code;
+      if (attempt >= 9 || (code !== 'EPERM' && code !== 'EBUSY' && code !== 'EACCES')) throw e;
+      await new Promise((r) => setTimeout(r, 300 * (attempt + 1)));
+    }
+  }
+}
+
+/** Refuse un dossier de travail qui serait un lien (jonction) : le nettoyage n'efface jamais hors de lui. */
+function assertRealDirectory(path: string): void {
+  if (!existsSync(path)) return;
+  const st = lstatSync(path);
+  if (st.isSymbolicLink() || !st.isDirectory()) throw new UpdateError(`Le dossier des téléchargements « ${path} » n’est pas un vrai dossier : mise à jour refusée.`);
+}
 
 /** Empreinte sha256 d'un fichier, lue par morceaux. */
 async function sha256OfFile(path: string): Promise<string> {
@@ -118,14 +197,19 @@ export class AppUpdater {
       currentVersion: this.deps.currentVersion,
       enabled: this.enabled,
       settings: { source: s.source, autoCheck: s.autoCheck },
-      canInstall: this.deps.canInstall,
-      windowsSignature: this.deps.windowsPublisher ? 'required' : 'not_yet',
+      canInstall: this.deps.cannotInstall === null,
+      ...(this.deps.cannotInstall !== null ? { cannotInstallReason: this.deps.cannotInstall } : {}),
+      windowsSignature: this.deps.windowsThumbprints.length > 0 ? 'required' : 'not_yet',
       lastCheck: this.lastCheck,
+      installProblem: s.installProblem ?? null,
     };
   }
 
-  /** Règle la source et/ou la vérification au lancement ; une source refusée (chemin relatif, adresse non https) lève une erreur. */
-  setSettings(patch: { source?: UpdateSource | null; autoCheck?: boolean }): UpdateState {
+  /**
+   * Règle la source et/ou la vérification au lancement ; une source refusée (chemin relatif, adresse non https) lève une erreur.
+   * Une source nouvelle n'est gardée qu'après la confirmation native ; « Annuler » laisse tout comme avant.
+   */
+  async setSettings(patch: { source?: UpdateSource | null; autoCheck?: boolean }): Promise<UpdateState> {
     const cur = this.deps.read();
     let source = cur.source;
     if (patch.source !== undefined) {
@@ -140,9 +224,11 @@ export class AppUpdater {
         source = { kind: 'url', url };
       }
     }
+    const changed = JSON.stringify(source) !== JSON.stringify(cur.source);
+    if (changed && source && !(await this.deps.confirmSource(source.kind === 'folder' ? source.path : source.url))) return this.state();
     // Changer de source oublie la dernière vérification (elle portait sur l'ancienne).
-    if (patch.source !== undefined) this.lastCheck = null;
-    this.deps.write({ source, autoCheck: patch.autoCheck ?? cur.autoCheck, lastCheckDay: cur.lastCheckDay });
+    if (changed) this.lastCheck = null;
+    this.deps.write({ ...cur, source, autoCheck: patch.autoCheck ?? cur.autoCheck });
     return this.state();
   }
 
@@ -151,14 +237,8 @@ export class AppUpdater {
     let text: string;
     if (source.kind === 'folder') {
       const path = join(source.path, UPDATE_MANIFEST_NAME);
-      let size: number;
-      try {
-        size = statSync(path).size;
-      } catch {
-        throw new UpdateError(`Aucun avis de version « ${UPDATE_MANIFEST_NAME} » dans le dossier « ${source.path} » (dossier absent, débranché ou vide).`);
-      }
-      if (size > UPDATE_MANIFEST_MAX_BYTES) throw new UpdateError('L’avis de version est trop gros : il est refusé.');
-      text = await readFile(path, 'utf8');
+      if (!existsSync(path)) throw new UpdateError(`Aucun avis de version « ${UPDATE_MANIFEST_NAME} » dans le dossier « ${source.path} » (dossier absent, débranché ou vide).`);
+      text = await withTimeout(readSmallRegularFile(path, UPDATE_MANIFEST_MAX_BYTES), FOLDER_MANIFEST_TIMEOUT_MS, `Le dossier « ${source.path} » ne répond pas (partage réseau injoignable ?).`);
     } else {
       const url = manifestUrlOf(source.url);
       if (!url) throw new UpdateError('Adresse de mise à jour refusée (https exigé).');
@@ -199,7 +279,7 @@ export class AppUpdater {
 
   async install(version: string): Promise<UpdateInstallResult> {
     if (!this.enabled) return { outcome: 'failed', message: 'Les mises à jour ne sont pas encore activées pour cette version de Project OS.' };
-    if (!this.deps.canInstall) return { outcome: 'failed', message: 'L’installation automatique n’est possible que dans l’application installée sous Windows. Lancez l’installateur à la main.' };
+    if (this.deps.cannotInstall !== null) return { outcome: 'failed', message: this.deps.cannotInstall };
     if (this.busy || this.pending) return { outcome: 'failed', message: 'Une installation est déjà en cours.' };
     this.busy = true;
     try {
@@ -209,13 +289,17 @@ export class AppUpdater {
       if (p.version !== version) return { outcome: 'failed', message: `L’avis de version a changé (version ${p.version} au lieu de ${version}) : vérifiez de nouveau.` };
       if (compareVersions(p.version, this.deps.currentVersion) <= 0) return { outcome: 'failed', message: `La version ${p.version} n’est pas plus récente que celle-ci (${this.deps.currentVersion}) : rien n’est installé.` };
       if (!isSafeInstallerName(p.installer.file)) return { outcome: 'failed', message: 'Nom d’installateur refusé.' };
+      if (p.platform !== this.deps.platform) return { outcome: 'failed', message: `Cette version est prévue pour ${p.platform}, ce poste est ${this.deps.platform} : rien n’est installé.` };
 
-      const dir = join(this.deps.downloadsDir(), p.version);
-      // Les téléchargements d'autres versions sont retirés : un seul installateur gardé.
-      if (existsSync(this.deps.downloadsDir())) {
-        for (const name of readdirSync(this.deps.downloadsDir())) if (name !== p.version) rmSync(join(this.deps.downloadsDir(), name), { recursive: true, force: true });
+      const root = this.deps.downloadsDir();
+      const dir = join(root, p.version);
+      assertRealDirectory(root);
+      // Les téléchargements d'autres versions sont retirés : un seul installateur gardé (un lien enfant est retiré sans être suivi).
+      if (existsSync(root)) {
+        for (const name of readdirSync(root)) if (name !== p.version) rmSync(join(root, name), { recursive: true, force: true });
       }
       mkdirSync(dir, { recursive: true });
+      assertRealDirectory(dir);
       const dest = join(dir, p.installer.file);
       const part = `${dest}.part`;
       const already = existsSync(dest) && statSync(dest).size === p.installer.size && (await sha256OfFile(dest)) === p.installer.sha256;
@@ -237,22 +321,24 @@ export class AppUpdater {
           rmSync(part, { force: true });
           throw e;
         }
-        renameSync(part, dest);
+        await renameWithRetry(part, dest);
       }
 
       let windowsSigned = false;
-      if (this.deps.windowsPublisher) {
+      if (this.deps.windowsThumbprints.length > 0) {
         if (!this.deps.windowsSignatureOf) return { outcome: 'failed', message: 'Le contrôle de la signature Windows n’est pas disponible ici : rien n’est installé.' };
         const sig = await this.deps.windowsSignatureOf(dest);
-        if (sig.status !== 'Valid' || sig.subject !== this.deps.windowsPublisher) {
+        const accepted = this.deps.windowsThumbprints.map((t) => t.toUpperCase());
+        if (sig.status !== 'Valid' || !accepted.includes(sig.thumbprint.toUpperCase())) {
           rmSync(dest, { force: true });
-          return { outcome: 'failed', message: `L’installateur n’est pas signé par l’éditeur attendu (Windows indique : ${sig.status || 'aucune signature'}${sig.subject ? `, ${sig.subject}` : ''}). Rien n’est installé.` };
+          return { outcome: 'failed', message: `L’installateur n’est pas signé par le certificat attendu de l’éditeur (Windows indique : ${sig.status || 'aucune signature'}). Rien n’est installé.` };
         }
         windowsSigned = true;
       }
 
       if (!(await this.deps.confirm({ version: p.version, notes: p.notes, windowsSigned }))) return { outcome: 'cancelled' };
       this.pending = { path: dest, sha256: p.installer.sha256 };
+      if (s.installProblem) this.deps.write({ ...this.deps.read(), installProblem: null });
       this.deps.requestQuit();
       return { outcome: 'restarting' };
     } catch (e) {
@@ -274,25 +360,40 @@ export class AppUpdater {
 
   /**
    * À la fin de l'application : relit l'empreinte de l'installateur gardé (il a pu être remplacé entre-temps) et le lance s'il
-   * est intact. Rend vrai s'il a été lancé.
+   * est intact. Rend vrai s'il a été lancé ; sinon la raison est gardée et montrée au lancement suivant.
+   *
+   * Limite connue (comme tout programme de mise à jour qui lance un fichier du profil) : un programme qui tourne déjà sous le
+   * même compte peut remplacer le fichier entre ce contrôle et son lancement. Il a de toute façon déjà la main sur ce compte.
    */
-  launchPendingAtQuit(readBytes: (path: string) => Uint8Array): boolean {
+  launchPendingAtQuit(hashOf: (path: string) => string = sha256OfFileSync): boolean {
     const p = this.pending;
     this.pending = null;
     if (!p) return false;
-    let bytes: Uint8Array;
-    try {
-      bytes = readBytes(p.path);
-    } catch {
+    const fail = (why: string) => {
+      try {
+        this.deps.write({ ...this.deps.read(), installProblem: why });
+      } catch {
+        // Réglages illisibles à la fermeture : rien de plus à faire.
+      }
       return false;
+    };
+    let hash: string;
+    try {
+      hash = hashOf(p.path);
+    } catch {
+      return fail('La mise à jour n’a pas été installée : l’installateur téléchargé a disparu avant d’être lancé. Recommencez depuis « Mises à jour ».');
     }
-    if (createHash('sha256').update(bytes).digest('hex') !== p.sha256) return false;
-    this.deps.launchInstaller(p.path);
+    if (hash !== p.sha256) return fail('La mise à jour n’a pas été installée : l’installateur téléchargé a été modifié avant d’être lancé. Recommencez depuis « Mises à jour ».');
+    try {
+      this.deps.launchInstaller(p.path);
+    } catch (e) {
+      return fail(`La mise à jour n’a pas été installée : l’installateur n’a pas pu être lancé (${messageOf(e)}).`);
+    }
     return true;
   }
 }
 
 /** Réglage lu, avec ses valeurs par défaut : aucune source, vérification au lancement activée dès qu'une source est réglée. */
 export function storedUpdateSettingsOf(raw: StoredUpdateSettings | undefined): StoredUpdateSettings {
-  return raw ?? { source: null, autoCheck: true, lastCheckDay: null };
+  return raw ?? { source: null, autoCheck: true, lastCheckDay: null, installProblem: null };
 }
