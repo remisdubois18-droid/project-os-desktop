@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { addDays } from '../../src/core/domain/dates';
 import { raidMethod } from '../fixtures/raid/projet';
-import { isoToday, launch, sandbox, shot } from './app';
+import { isoToday, launch, reglerRappels, sandbox, shot } from './app';
 
 const REVIEW = { typeKey: 'risque', nextReviewField: 'prochaine_revue', lastReviewField: 'derniere_revue' };
 
@@ -34,6 +34,7 @@ async function api(page: Page, steps: [string, unknown][]): Promise<unknown[]> {
 test('rappels : la revue en retard d’un risque est dans « Échéances des modules »', async () => {
   const s = sandbox();
   let { app, page } = await launch(s);
+  await reglerRappels(page, { frequency: 'launch' }); // ce parcours éprouve le mode « au lancement » (défaut : chaque jour à 9 h, EP-14)
   await page.getByLabel('Nom de l’espace').fill('Rappels RAID');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Rappels RAID'));
   await page.locator('#ws-password').fill('essai-chiffrement');

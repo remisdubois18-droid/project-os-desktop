@@ -16,6 +16,7 @@ import { Badge, Button, EmptyState, ErrorBanner, FormField, Modal, Spinner, form
 import { statutsSansPrefixe } from '../../components/text';
 import { useToast } from '../../components/toast';
 import { plural } from '../../components/text';
+import { FileChoice } from '../../components/file-choice';
 import './element-packs.css';
 
 const FILTERS = [{ name: 'Pack d’éléments Project OS', extensions: ['json'] }];
@@ -242,17 +243,6 @@ function ExportDialog({ pack, onClose }: { pack: PackSummary; onClose: () => voi
       setBusy(false);
     }
   };
-  const choose = async () => {
-    try {
-      const target = await call('shell.chooseSaveTarget', { title: 'Exporter le pack d’éléments', defaultPath: `${pack.key}-${pack.version}.json`, filters: FILTERS });
-      if (target) {
-        setPath(target.path);
-        setConfirmed(target.replaceConfirmed);
-      }
-    } catch (e) {
-      setError(toApiError(e));
-    }
-  };
   return (
     <Modal
       title={`Exporter « ${pack.name} » v${pack.version}`}
@@ -268,18 +258,19 @@ function ExportDialog({ pack, onClose }: { pack: PackSummary; onClose: () => voi
     >
       <ErrorBanner error={error} />
       <p className="muted">Le fichier contient les éléments, les références de modèles (sans leurs fichiers), l’auteur et le code de contrôle d’intégrité.</p>
-      <FormField label="Fichier de destination" htmlFor="packs-export-path" hint={`Chemin complet, par exemple …/${pack.key}-${pack.version}.json`}>
-        <div className="input-row">
-          <input
-            id="packs-export-path"
-            value={path}
-            onChange={(e) => {
-              setPath(e.target.value);
-              setConfirmed(false);
-            }}
-          />
-          <Button onClick={() => void choose()}>Parcourir…</Button>
-        </div>
+      <FormField label="Fichier de destination" htmlFor="packs-export-path">
+        <FileChoice
+          id="packs-export-path"
+          value={path}
+          choose={async () => {
+            const target = await call('shell.chooseSaveTarget', { title: 'Exporter le pack d’éléments', defaultPath: `${pack.key}-${pack.version}.json`, filters: FILTERS });
+            if (!target) return null;
+            setConfirmed(target.replaceConfirmed);
+            return target.path;
+          }}
+          onChosen={setPath}
+          onError={setError}
+        />
       </FormField>
       {confirmed && <p className="banner banner-info">Le fichier choisi existe déjà : vous avez confirmé son remplacement.</p>}
     </Modal>
@@ -293,12 +284,12 @@ function ImportDialog({ onClose }: { onClose: () => void }) {
   const [targetKey, setTargetKey] = useState('');
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
-  const read = async () => {
+  const read = async (chosen: string) => {
     setBusy(true);
     setError(null);
     setPreview(null);
     try {
-      const p = await call('packs.read', { path: path.trim() });
+      const p = await call('packs.read', { path: chosen });
       setPreview(p);
       setTargetKey(p.suggestedKey ?? '');
     } catch (e) {
@@ -340,14 +331,18 @@ function ImportDialog({ onClose }: { onClose: () => void }) {
       }
     >
       <ErrorBanner error={error} />
-      <FormField label="Fichier du pack" htmlFor="packs-import-path">
-        <div className="input-row">
-          <input id="packs-import-path" value={path} onChange={(e) => setPath(e.target.value)} />
-          <Button onClick={() => void browse().then((x) => x && setPath(x))}>Parcourir…</Button>
-          <Button disabled={busy || !path.trim()} onClick={() => void read()}>
-            Lire le pack
-          </Button>
-        </div>
+      <FormField label="Fichier du pack" htmlFor="packs-import-path" hint="Il est lu dès qu’il est choisi.">
+        <FileChoice
+          id="packs-import-path"
+          value={path}
+          disabled={busy}
+          choose={browse}
+          onChosen={(chosen) => {
+            setPath(chosen);
+            void read(chosen);
+          }}
+          onError={setError}
+        />
       </FormField>
       {preview && p && (
         <section className="packs-preview" aria-label="Aperçu du pack d’éléments">

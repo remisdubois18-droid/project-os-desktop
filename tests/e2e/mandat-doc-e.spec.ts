@@ -44,10 +44,10 @@ test('matrice des formats : « Modifier dans Project OS », « Diffuser », éca
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Formats');
 
-  // 1. Écran « Formats pris en charge ».
+  // 1. Écran « Types de fichiers lus ».
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-  await nav.getByRole('button', { name: 'Formats pris en charge', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Formats pris en charge', exact: true })).toBeVisible();
+  await nav.getByRole('button', { name: 'Types de fichiers lus', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Types de fichiers lus', exact: true })).toBeVisible();
   const intro = page.locator('.documents-formats .documents-header');
   await expect(intro).toContainText('modifier dans Project OS, diffuser');
   await expect(intro).toContainText('« écart bloquant »');

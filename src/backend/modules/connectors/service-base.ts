@@ -81,7 +81,7 @@ export abstract class ConnectorServiceBase {
     if (!this.secrets.available())
       throw new PosError(
         'VALIDATION',
-        'Aucun coffre des secrets n’est en service sur ce poste : la comparaison d’une source garde sa clé dans ce coffre. Ouvrez « Coffre des secrets » pour en créer ou en déclarer un, puis relancez l’analyse. Rien n’est comparé ni écrit.',
+        'Aucun coffre à mots de passe n’est en service sur ce poste : la comparaison d’une source garde sa clé dans ce coffre. Ouvrez « Coffre à mots de passe » pour en créer ou en déclarer un, puis relancez l’analyse. Rien n’est comparé ni écrit.',
         { vaultUnavailable: true },
       );
     let key: string | null;

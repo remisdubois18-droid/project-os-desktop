@@ -2,7 +2,7 @@
  * W3-4 (vague 3 de l’audit avant diffusion, D-220), moment C — coffre verrouillé puis déverrouillé, sauvegarde programmée, relance.
  * Poste sans trousseau système (`PROJECT_OS_NO_KEYRING`, aiguillage de développement : le coffre applicatif est créé par l’écran).
  *  1. coffre créé, sauvegarde programmée réglée, « Sauvegarder maintenant » : un fichier chiffré dans le dossier ;
- *  2. coffre verrouillé par l’écran : la programmation dit vrai (rubrique « Coffre des secrets » nommée comme dans le menu),
+ *  2. coffre verrouillé par l’écran : la programmation dit vrai (rubrique « Coffre à mots de passe » nommée comme dans le menu),
  *     « Sauvegarder maintenant » est inactif, les copies déjà écrites ne sont pas déclarées « illisibles », une sauvegarde
  *     manuelle (mot de passe propre) reste possible ;
  *  3. l’application est relancée coffre verrouillé : la bannière le dit encore ; faux mot de passe refusé, Échap rend le focus,
@@ -43,20 +43,22 @@ test('coffre verrouillé puis déverrouillé : sauvegarde programmée honnête, 
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace C');
-  await page.locator('.vault-banner').getByRole('button', { name: 'Coffre des secrets…' }).click();
-  const coffre = page.getByRole('dialog');
-  await coffre.getByLabel('Mot de passe du coffre (8 caractères au moins)').fill(PW);
-  await coffre.getByRole('button', { name: 'Créer le coffre' }).click();
-  await expect(coffre).toContainText('Coffre applicatif — déverrouillé');
-  await coffre.getByRole('button', { name: 'Fermer le panneau' }).click();
+  // US-045 (D-340) : aucune bannière « aucun coffre » d'avance ; le coffre est proposé quand la programmation doit garder
+  // son mot de passe, puis l'enregistrement reprend de lui-même.
   await expect(page.locator('.vault-banner')).toHaveCount(0);
-
   await nav(page, 'Sauvegarde et restauration');
   const carte = page.getByTestId('backup-schedule');
   await carte.getByLabel('Dossier des sauvegardes').fill(cle);
   await carte.getByLabel('Mot de passe de la programmation', { exact: true }).fill(PWP);
   await carte.getByLabel('Confirmer le mot de passe de la programmation').fill(PWP);
   await carte.getByRole('button', { name: 'Enregistrer la programmation' }).click();
+  const coffre = page.getByRole('dialog', { name: 'Créer le coffre à mots de passe' });
+  await expect(coffre.getByTestId('vault-setup-intro')).toContainText('Pour garder ce mot de passe ou cette clé');
+  await coffre.getByLabel('Mot de passe du coffre (8 caractères au moins)').fill(PW);
+  await coffre.getByRole('button', { name: 'Créer le coffre' }).click();
+  // Le coffre créé, la fenêtre se ferme d'elle-même et la programmation est enregistrée par le rejeu.
+  await expect(coffre).toBeHidden();
+  await expect(page.locator('.vault-banner')).toHaveCount(0);
   await expect(carte.getByTestId('backup-schedule-state')).toContainText('chaque vendredi à 12:00');
   await carte.getByRole('button', { name: 'Sauvegarder maintenant' }).click();
   await expect(carte.getByTestId('backup-schedule-last')).toContainText('(programmée).posbackup');
@@ -64,16 +66,16 @@ test('coffre verrouillé puis déverrouillé : sauvegarde programmée honnête, 
   await controlerEcran(page, 'programmation réglée');
 
   // ---------------------------------------------------------------- 2. Coffre verrouillé par l’écran
-  await nav(page, 'Coffre des secrets');
+  await nav(page, 'Coffre à mots de passe');
   await page.getByRole('button', { name: 'Verrouiller', exact: true }).click();
   await expect(page.locator('.vault-banner')).toContainText('Coffre applicatif verrouillé');
   await nav(page, 'Sauvegarde et restauration');
   const verrouille = page.getByTestId('backup-schedule');
-  await expect(verrouille).toContainText('Le coffre du poste est verrouillé : déverrouillez-le (« Coffre des secrets »).');
+  await expect(verrouille).toContainText('Le coffre du poste est verrouillé : déverrouillez-le (« Coffre à mots de passe »).');
   await expect(verrouille).toContainText('Aucune sauvegarde programmée n’est faite tant qu’il l’est ; elle reprend dès son déverrouillage.');
   await expect(verrouille.getByRole('button', { name: 'Sauvegarder maintenant' })).toBeDisabled();
   // La rubrique citée existe bien dans le menu, sous ce nom.
-  await expect(page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Coffre des secrets', exact: true })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Coffre à mots de passe', exact: true })).toBeVisible();
   // Les copies déjà écrites ne sont pas dites illisibles parce que le coffre est verrouillé.
   // Seules les phrases d’avertissement sur le mot de passe (« sans ce mot de passe … illisible ») disent « illisible ».
   const texte = await page.evaluate<string>('document.body.innerText');

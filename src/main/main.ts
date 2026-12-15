@@ -700,7 +700,7 @@ if (!app.requestSingleInstanceLock()) {
         sqliteBinding: sqliteBindingPath(),
         techLogDir: join(app.getPath('userData'), 'logs'),
         stationKey: stationKey.key,
-        // Coffre des secrets du poste (CH-87, SEC-01, décision propriétaire) : trousseau du système (`secrets.json`, chiffré par
+        // Coffre à mots de passe du poste (CH-87, SEC-01, décision propriétaire) : trousseau du système (`secrets.json`, chiffré par
         // la clé du poste), coffre applicatif `.posvault` déclaré/créé ; jamais de clair (D-325).
         // Aiguillage de développement (ignoré en empaqueté) : `PROJECT_OS_NO_KEYRING=1` simule un poste sans trousseau (coffre applicatif seul).
         noKeyring: !app.isPackaged && process.env.PROJECT_OS_NO_KEYRING === '1',
