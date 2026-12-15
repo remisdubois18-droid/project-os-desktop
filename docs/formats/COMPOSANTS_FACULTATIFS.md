@@ -48,11 +48,11 @@ Points ouverts pour le propriétaire :
   poste qui n'a jamais choisi n'en reçoit pas. Taille : installateur léger estimé à environ 540 Mo, complet à environ
   900 Mo, sous la limite de 1,5 Gio des mises à jour (`UPDATE_INSTALLER_MAX_BYTES`) ; estimation, non mesurée sur un
   installateur construit.
-- **Sources de Java et de LibreOffice (D-360, réglé)** : publiées au même endroit que l'installateur, dans
+- **Sources de Java et de LibreOffice (D-361, réglé)** : publiées au même endroit que l'installateur, dans
   `sources-tierces/` (`scripts/prepare-sources-tierces.mjs`, ≈ 1,6 Go : sources Temurin, sources LibreOffice et les 150
   bibliothèques que nomme son `download.lst`, FFmpeg d'Electron, dictionnaires) ; `npm run update:sign` refuse de signer
   une version sans elles. L'avis `LOGICIELS-LIBRES.txt` livré le dit, offre une copie sur demande et accorde les droits
-  LGPL (§ 6). Détail : `docs/DEPENDENCIES.md`, D-360.
+  LGPL (§ 6). Détail : `docs/DEPENDENCIES.md`, D-361.
 
 ## Décisions confirmées (rappel)
 

@@ -9,7 +9,7 @@
 // nom de l'installateur doit la contenir (garde contre la signature d'un ancien fichier). L'avis produit est relu et vérifié
 // avec la clé publique tirée de la clé privée ; un avertissement est affiché si cette clé n'est pas dans trusted-keys.ts.
 // Rien n'est publié : déposez ensuite l'installateur ET l'avis ensemble dans le dossier ou à l'adresse de mise à jour.
-// Sources des logiciels libres livrés (D-360) : la signature est refusée sans le dossier `sources-tierces/` complet à côté
+// Sources des logiciels libres livrés (D-361) : la signature est refusée sans le dossier `sources-tierces/` complet à côté
 // des installateurs (ou désigné par --sources), à publier au même endroit (node scripts/prepare-sources-tierces.mjs).
 // Essais seulement : PROJECT_OS_SOURCES_TIERCES_TEST_PINS désigne un JSON des archives exigées à la place des archives épinglées.
 import { createHash, createPrivateKey, createPublicKey, sign, verify } from 'node:crypto';
