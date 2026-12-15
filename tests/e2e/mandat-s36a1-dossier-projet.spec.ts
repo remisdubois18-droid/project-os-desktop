@@ -221,7 +221,12 @@ test('exporter le dossier d’un projet : chiffré, en clair après l’avertiss
   {
     const { app, page } = await launch(poste);
     try {
-      if (!(await page.locator('.sidebar-ws-name').isVisible().catch(() => false))) await page.getByRole('button', { name: /Services numériques/ }).first().click();
+      // Réouverture au démarrage (en cours pendant l'écran de chargement) ou accueil : attendre l'un des deux avant de choisir
+      // (US-017 : la réouverture ne fige plus le processus principal, l'écran peut donc s'afficher avant sa fin).
+      const reopened = page.locator('.sidebar-ws-name');
+      const home = page.getByRole('button', { name: /Services numériques/ }).first();
+      await expect(reopened.or(home).first()).toBeVisible();
+      if (!(await reopened.isVisible())) await home.click();
       await expect(page.locator('.sidebar-ws-name')).toHaveText('Services numériques');
       const choice = page.getByTestId('menu-model-choice');
       if (await choice.isVisible().catch(() => false)) await choice.getByRole('button', { name: 'Décider plus tard' }).click();

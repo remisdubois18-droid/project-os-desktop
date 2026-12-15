@@ -5,10 +5,12 @@
  * (onglet « Types d'objets »). Les échéances de fin entrent dans les rappels existants par le rôle « échéance » du type.
  */
 import type { FeatureModule } from '../types';
-import { ProcurementCockpitCard } from './ProcurementCockpitCard';
+// Écran chargé à la demande (US-018, D-327) : déclaré à la place de son import, pour garder l'ordre des feuilles de style.
+const ProcurementCockpitCard = lazyScreen(() => import('./ProcurementCockpitCard'), 'ProcurementCockpitCard');
 import { ProcurementStudioInsert } from './ProcurementStudioInsert';
-import { ProcurementTab } from './ProcurementTab';
+const ProcurementTab = lazyScreen(() => import('./ProcurementTab'), 'ProcurementTab');
 import './procurement.css';
+import { lazyScreen } from '../../components/lazy-screen';
 
 const hasBlock = (modules: Record<string, unknown> | undefined): boolean => modules?.procurement !== undefined;
 

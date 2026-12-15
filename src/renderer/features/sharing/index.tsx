@@ -5,9 +5,11 @@
  */
 import type { FeatureModule } from '../types';
 import { RelayBanner } from './RelayBanner';
-import { SharingPage } from './SharingPage';
+// Écran chargé à la demande (US-018, D-327) : déclaré à la place de son import, pour garder l'ordre des feuilles de style.
+const SharingPage = lazyScreen(() => import('./SharingPage'), 'SharingPage');
 import { SHARING_TITLE } from './sharing-messages';
 import './sharing.css';
+import { lazyScreen } from '../../components/lazy-screen';
 
 export const sharingFeature: FeatureModule = {
   id: 'sharing',

@@ -271,3 +271,23 @@ export const progressSaved = (ref: string, p: { percentComplete: number; actualS
 export const ACTUAL_MOVE = 'aligné sur le réel';
 export const REAL_GAP_NOTE = 'L’écart de fin compare la référence à la fin réelle quand elle est saisie, sinon à la fin prévue.';
 export const PROGRESS_LEGEND = 'Trait sombre dans une barre : part achevée.';
+
+/* D-337 : échange avec Microsoft Project et travail en retard. */
+export const RESCHEDULE_LATE = 'Reporter après aujourd’hui le travail en retard (comme « Replanifier le travail inachevé » de Microsoft Project)';
+export const RESCHEDULE_LATE_HINT =
+  'Une tâche commencée garde son début réel ; le reste de sa durée (selon son pourcentage achevé) reprend le premier jour de travail après aujourd’hui. Une tâche non commencée ne commence pas avant ce jour-là.';
+export const LATE_MOVE = 'travail en retard reporté';
+export const EXPORT_MSP = 'Exporter vers MS Project…';
+export const EXPORT_MSP_TITLE = 'Exporter le planning en XML de projet (Microsoft Project)';
+export const EXPORT_MSP_HINT =
+  'Fichier XML de projet que Microsoft Project ouvre (Fichier > Ouvrir, type « Format XML ») : tâches, sous-tâches, liens, avancement réel et, si une référence est montrée, ses dates.';
+export function exportMspDone(r: { tasks: number; unplanned: number; links: number; withReference: number; replaced: boolean; path: string }, referenceNumber: number | null): string {
+  const parts = [
+    `${r.tasks} ${r.tasks > 1 ? 'tâches exportées' : 'tâche exportée'} vers Microsoft Project`,
+    `${r.links} ${r.links > 1 ? 'liens' : 'lien'}`,
+    referenceNumber !== null ? `référence n° ${referenceNumber} pour ${r.withReference} ${r.withReference > 1 ? 'tâches' : 'tâche'}` : 'sans référence',
+    r.unplanned > 0 ? `${r.unplanned} sans date non ${r.unplanned > 1 ? 'exportées' : 'exportée'}` : null,
+    r.replaced ? 'fichier existant remplacé' : null,
+  ].filter((x): x is string => x !== null);
+  return `${parts.join(', ')} — ${r.path}`;
+}

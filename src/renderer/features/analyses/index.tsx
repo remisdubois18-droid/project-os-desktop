@@ -7,8 +7,10 @@
 import { analysesTabAvailable } from '../../../core/analyses/config';
 import type { FeatureModule } from '../types';
 import { AnalysesStudioInsert } from './AnalysesStudioInsert';
-import { AnalysesTab } from './AnalysesTab';
+// Écran chargé à la demande (US-018, D-327) : déclaré à la place de son import, pour garder l'ordre des feuilles de style.
+const AnalysesTab = lazyScreen(() => import('./AnalysesTab'), 'AnalysesTab');
 import './analyses.css';
+import { lazyScreen } from '../../components/lazy-screen';
 
 export const analysesFeature: FeatureModule = {
   id: 'analyses',

@@ -10,7 +10,8 @@ export const FAVORITES_TITLE = 'Favoris';
 export const RECENT_TITLE = 'Récents';
 export const LIST_TITLE = 'Liste des projets';
 export const CLEAR_RECENT = 'Vider les récents';
-export const CLEAR_RECENT_LABEL = 'Vider la liste des projets récents';
+/** Nom lu : commence par le texte du bouton (D-336, WCAG 2.5.3). */
+export const CLEAR_RECENT_LABEL = 'Vider les récents (liste des projets récents)';
 
 /** Phrase sous les blocs : à qui sont les raccourcis, et ce qu'ils ne changent pas. */
 export const MARKS_NOTE = 'Vos favoris et vos récents ne sont vus que par vous. Ils ne changent rien aux projets.';
