@@ -303,7 +303,12 @@ const m365InviteInput = {
   teams: z.boolean().optional(),
 };
 /** Identifiants opaques de Graph (bibliothèque, élément, plan, tâche) : bornés, sans caractère de contrôle. */
-const graphIdParam = z.string().min(1).max(500).regex(/^[^\u0000-\u001F]+$/);
+const graphIdParam = z
+  .string()
+  .min(1)
+  .max(500)
+  .regex(/^[^\u0000-\u001F]+$/)
+  .refine((v) => v !== '.' && v !== '..', 'Identifiant Microsoft 365 invalide.');
 /** D-358 : dépôt d'une version d'un document du projet dans un dossier OneDrive ou SharePoint. */
 const m365DepositInput = {
   id: idSchema,
@@ -314,8 +319,8 @@ const m365DepositInput = {
   driveId: graphIdParam,
   /** Dossier de destination (`root` : racine de la bibliothèque). */
   folderId: graphIdParam,
-  /** Nom du fichier déposé ; par défaut celui de la version. */
-  fileName: z.string().min(1).max(255).optional(),
+  /** Nom donné au fichier dans Microsoft 365 ; par défaut le titre du document suivi de l'extension de la version. */
+  remoteName: z.string().min(1).max(255).optional(),
 };
 const m365PlannerInput = {
   id: idSchema,
@@ -1200,6 +1205,8 @@ export interface M365Deposit {
   webUrl: string | null;
   itemId: string | null;
   at: string;
+  /** `false` : le dépôt a abouti mais sa trace n'a pas pu être écrite dans l'historique du projet. */
+  traced: boolean;
 }
 
 export interface M365Fetched {

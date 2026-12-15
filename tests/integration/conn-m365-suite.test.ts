@@ -240,7 +240,7 @@ describe('OneDrive et SharePoint', () => {
     await expect(app.call('connectors.m365DepositSend', { ...input, fingerprint: 'autre', consent: true })).rejects.toMatchObject({ code: 'CONFLICT' });
     expect(graphCalls('PUT', '/v1.0/drives').length).toBe(0);
     const done = await app.call('connectors.m365DepositSend', { ...input, fingerprint: preview.fingerprint, consent: true });
-    expect(done).toMatchObject({ fileName: 'Note de cadrage.txt', size: 29, sha256: preview.sha256 });
+    expect(done).toMatchObject({ fileName: 'Note de cadrage.txt', size: 29, sha256: preview.sha256, traced: true });
     expect(done.webUrl).toMatch(/^https:\/\/exemple\.sharepoint\.test\//);
     const put = graphCalls('PUT', '/v1.0/drives/bib-dsi/items/dossier-intranet:/Note%20de%20cadrage.txt:/content');
     expect(put).toHaveLength(1);
@@ -260,27 +260,29 @@ describe('OneDrive et SharePoint', () => {
     libraries();
     const a = await connected();
     const doc = await projectDocument('b.txt', 'nouveau b');
-    const input = { id: a.id, projectId, documentId: doc.item.id, driveId: 'bib-dsi', folderId: 'dossier-intranet', fileName: 'b.txt' };
+    const input = { id: a.id, projectId, documentId: doc.item.id, driveId: 'bib-dsi', folderId: 'dossier-intranet', remoteName: 'b.txt' };
     const preview = await app.call('connectors.m365DepositPreview', input);
     expect(preview.nameTaken).toBe(true);
     await expect(app.call('connectors.m365DepositSend', { ...input, fingerprint: preview.fingerprint, consent: true })).rejects.toMatchObject({ code: 'CONFLICT', message: expect.stringMatching(/jamais remplacé/) });
     expect(graphCalls('PUT', '/v1.0/drives').length).toBe(0);
     // Le fichier apparaît entre l'aperçu et l'envoi : le contrôle refait à l'envoi le voit, rien n'est envoyé.
-    const fresh = await app.call('connectors.m365DepositPreview', { ...input, fileName: 'c.txt' });
+    const fresh = await app.call('connectors.m365DepositPreview', { ...input, remoteName: 'c.txt' });
     sim.drives.find((d) => d.id === 'bib-dsi')!.items.push({ id: 'c-9', name: 'c.txt', parent: 'dossier-intranet', folder: false, content: Buffer.from('ancien c') });
-    await expect(app.call('connectors.m365DepositSend', { ...input, fileName: 'c.txt', fingerprint: fresh.fingerprint, consent: true })).rejects.toMatchObject({ code: 'CONFLICT', message: expect.stringMatching(/jamais remplacé/) });
+    await expect(app.call('connectors.m365DepositSend', { ...input, remoteName: 'c.txt', fingerprint: fresh.fingerprint, consent: true })).rejects.toMatchObject({ code: 'CONFLICT', message: expect.stringMatching(/jamais remplacé/) });
     expect(graphCalls('PUT', '/v1.0/drives').length).toBe(0);
     // Il apparaît entre ce contrôle et l'envoi : Microsoft refuse (409, `conflictBehavior=fail`) ; refus dit, rien de remplacé.
-    const d = await app.call('connectors.m365DepositPreview', { ...input, fileName: 'd.txt' });
+    const d = await app.call('connectors.m365DepositPreview', { ...input, remoteName: 'd.txt' });
     sim.options.graphRespond.push(
       { status: 200, body: JSON.stringify({ id: 'dossier-intranet', name: 'Intranet', folder: { childCount: 4 }, parentReference: { id: 'dossier-projets' } }) },
       { status: 404, body: JSON.stringify({ error: { code: 'itemNotFound', message: 'introuvable' } }) },
       { status: 409, body: JSON.stringify({ error: { code: 'nameAlreadyExists', message: 'Un élément de ce nom existe déjà.' } }) },
     );
-    await expect(app.call('connectors.m365DepositSend', { ...input, fileName: 'd.txt', fingerprint: d.fingerprint, consent: true })).rejects.toMatchObject({ code: 'CONFLICT', message: expect.stringMatching(/n’a pas été remplacé/) });
+    await expect(app.call('connectors.m365DepositSend', { ...input, remoteName: 'd.txt', fingerprint: d.fingerprint, consent: true })).rejects.toMatchObject({ code: 'CONFLICT', message: expect.stringMatching(/n’a pas été remplacé/) });
     expect(sim.drives.find((x) => x.id === 'bib-dsi')!.items.find((i) => i.id === 'c-9')!.content!.toString()).toBe('ancien c');
+    // Identifiant qui remonterait l'adresse : refusé avant tout réseau.
+    await expect(app.call('connectors.m365DepositPreview', { ...input, folderId: '..' })).rejects.toMatchObject({ code: 'VALIDATION' });
     // Nom refusé par SharePoint : dit avant tout réseau.
-    await expect(app.call('connectors.m365DepositPreview', { ...input, fileName: 'a:b?.txt' })).rejects.toMatchObject({ code: 'VALIDATION' });
+    await expect(app.call('connectors.m365DepositPreview', { ...input, remoteName: 'a:b?.txt' })).rejects.toMatchObject({ code: 'VALIDATION' });
   });
 
   it('reprise d’un fichier : hors de l’espace, sans jeton vers l’adresse de téléchargement, sans remplacement non demandé', async () => {
@@ -358,6 +360,26 @@ describe('Planner', () => {
     // Tâches terminées sur demande.
     expect((await app.call('connectors.m365PlannerPreview', { ...input, includeDone: true })).tasks.map((t) => t.title)).toContain('Cadrage');
     expectNoTokenIn(JSON.stringify(again));
+  });
+
+  it('deux reprises lancées ensemble : chaque tâche n’entre qu’une fois, et la reprise refusée n’ajoute rien (tout ou rien)', async () => {
+    plan();
+    const a = await connected();
+    const input = { id: a.id, projectId, planId: 'plan-intranet' };
+    const preview = await app.call('connectors.m365PlannerPreview', input);
+    const before = (await app.call('items.list', { projectId })).length;
+    const outcomes = await Promise.allSettled([
+      app.call('connectors.m365PlannerImport', { ...input, taskIds: ['t-1', 't-2'], fingerprint: preview.fingerprint, consent: true }),
+      app.call('connectors.m365PlannerImport', { ...input, taskIds: ['t-2'], fingerprint: preview.fingerprint, consent: true }),
+    ]);
+    const ok = outcomes.flatMap((o) => (o.status === 'fulfilled' ? [o.value] : []));
+    const refused = outcomes.flatMap((o) => (o.status === 'rejected' ? [o.reason as unknown] : []));
+    expect(ok).toHaveLength(1);
+    expect(refused).toHaveLength(1);
+    expect(refused[0]).toMatchObject({ code: 'CONFLICT' });
+    const items = await app.call('items.list', { projectId });
+    expect(items.length - before).toBe(ok[0]!.created.length);
+    expect(items.filter((i) => i.title === 'Recette')).toHaveLength(1);
   });
 
   it('type qui n’est pas une action : refus avant toute lecture', async () => {

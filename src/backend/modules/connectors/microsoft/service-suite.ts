@@ -31,6 +31,7 @@ import { isVaultLockedError } from '../../../app/secrets';
 import { writeFileAtomic } from '../../../util/files';
 import { checksumOf, sha256 } from '../../../util/hash';
 import { isWithinDirectory } from '../../../util/paths';
+import { documentsFolderOf } from '../../../workspace/integrity';
 import { OUTCOME_UNKNOWN } from '../mail-wire';
 import { GraphTransportFailure, downloadPreauthorized, graphJson, graphProblem } from './graph';
 import { MicrosoftService, type AccountRow } from './service';
@@ -50,7 +51,7 @@ interface DepositInput {
   versionId?: string | undefined;
   driveId: string;
   folderId: string;
-  fileName?: string | undefined;
+  remoteName?: string | undefined;
 }
 
 interface PlannerInput {
@@ -201,7 +202,7 @@ export class MicrosoftSuiteService extends MicrosoftService {
     const r = await this.using(p.id, 'files');
     this.s.projects.assertWritable(this.s.projects.get(p.projectId));
     const { version, latest, bytes, title } = await this.versionOf(p);
-    const fileName = p.fileName ?? depositFileName(title, version.fileName);
+    const fileName = p.remoteName ?? depositFileName(title, version.fileName);
     const issues = driveFileNameProblems(fileName);
     if (issues.length) throw new PosError('VALIDATION', `${issues.join(' ')} Rien n’a été envoyé.`);
     const folder = await this.folderMeta(r.id, p.driveId, p.folderId);
@@ -269,17 +270,23 @@ export class MicrosoftSuiteService extends MicrosoftService {
       state = 'sent';
       const at = this.s.now();
       const where = o.folder.name ? `dossier « ${o.folder.name} »` : 'racine de la bibliothèque';
-      this.s.tx(() =>
-        this.s.record({
-          projectId: p.projectId,
-          entityKind: M365_FILE_ENTITY,
-          entityId: p.documentId,
-          action: 'deposited',
-          data: { ref: 'Microsoft 365', title: o.fileName, summary: `Document « ${o.fileName} » (version ${o.version.version}, ${o.bytes.byteLength} octets) déposé dans le ${where} depuis ${o.r.username ?? 'le compte'} par Microsoft 365 (accord explicite ; aucun fichier remplacé)` },
-        }),
-      );
+      // Le dépôt a abouti : une trace qui échoue ne le transforme pas en échec (il serait refait en double).
+      let traced = true;
+      try {
+        this.s.tx(() =>
+          this.s.record({
+            projectId: p.projectId,
+            entityKind: M365_FILE_ENTITY,
+            entityId: p.documentId,
+            action: 'deposited',
+            data: { ref: 'Microsoft 365', title: o.fileName, summary: `Document « ${o.fileName} » (version ${o.version.version}, ${o.bytes.byteLength} octets) déposé dans le ${where} depuis ${o.r.username ?? 'le compte'} par Microsoft 365 (accord explicite ; aucun fichier remplacé)` },
+          }),
+        );
+      } catch {
+        traced = false;
+      }
       const itemId = typeof body.id === 'string' && body.id.length <= 500 ? body.id : null;
-      return { fileName: o.fileName, size: o.bytes.byteLength, sha256: o.digest, webUrl: safeWebUrl(body.webUrl), itemId, at };
+      return { fileName: o.fileName, size: o.bytes.byteLength, sha256: o.digest, webUrl: safeWebUrl(body.webUrl), itemId, at, traced };
     } catch (e) {
       if (isVaultLockedError(e) || !PosError.is(e)) throw e;
       throw new PosError(e.code, scrubSecrets(e.message, this.secretsOf(o.r.id)));
@@ -293,7 +300,8 @@ export class MicrosoftSuiteService extends MicrosoftService {
     const r = await this.using(p.id, 'files');
     // Destination contrôlée avant tout réseau : chemin complet, hors de l'espace, jamais de remplacement sans accord.
     if (!isAbsolute(p.targetPath)) throw new PosError('VALIDATION', 'Choisissez où enregistrer le fichier (chemin complet).');
-    if (isWithinDirectory(this.s.info.directory, p.targetPath)) throw new PosError('VALIDATION', 'Le fichier doit être enregistré hors du dossier de l’espace (celui-ci est géré par Project OS). Ajoutez-le ensuite au projet depuis « Documents ».');
+    const managed = [this.s.info.directory, documentsFolderOf(this.s.db)].filter((d): d is string => !!d);
+    if (managed.some((d) => isWithinDirectory(d, p.targetPath))) throw new PosError('VALIDATION', 'Le fichier doit être enregistré hors du dossier de l’espace et du dossier des documents (ils sont gérés par Project OS). Ajoutez-le ensuite au projet depuis « Documents ».');
     const exists = existsSync(p.targetPath);
     if (exists && !statSync(p.targetPath).isFile()) throw new PosError('VALIDATION', 'Cet emplacement est un dossier : choisissez un nom de fichier.');
     if (exists && !p.overwrite) throw new PosError('CONFLICT', 'Ce fichier existe déjà sur ce poste : confirmez son remplacement, ou choisissez un autre nom. Rien n’a été écrit.');
@@ -401,6 +409,14 @@ export class MicrosoftSuiteService extends MicrosoftService {
     this.s.tx(() => {
       for (const id of chosen) {
         const task = tasks.get(id)!;
+        // Deux reprises lancées ensemble : la seconde voit ici la tâche déjà créée et annule tout.
+        const twin = this.s.db.get<{ ref: string }>(
+          "SELECT ref FROM items WHERE project_id = ? AND json_extract(origin, '$.externalSource') = ? AND json_extract(origin, '$.externalKey') = ?",
+          p.projectId,
+          PLANNER_SOURCE,
+          id,
+        );
+        if (twin) throw new PosError('CONFLICT', `La tâche « ${task.title} » vient d’être reprise dans ce projet (${twin.ref}) : elle n’est pas recréée. Rien n’a été ajouté.`);
         const fields: FieldValues = {};
         if (keys.due && task.due) fields[keys.due] = task.due;
         if (keys.start && task.start) fields[keys.start] = task.start;
