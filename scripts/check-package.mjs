@@ -134,6 +134,7 @@ export function inspectUnpacked(dir, prints) {
   // Accepted ODB files still pass through the same testFingerprints guard as every other resource.
   const odbProblems = inspectOdbComponent(join(dir, 'resources', 'odb'));
   if (odbProblems.length) return [...problems, ...odbProblems];
+  const mppTexts = approvedMppTexts(dir);
   for (const { path: f, link } of walk(dir)) {
     if (link) {
       problems.push(`${posix(relative(dir, f))} : lien symbolique (non suivi ; un paquet n'en contient pas).`);
@@ -141,7 +142,7 @@ export function inspectUnpacked(dir, prints) {
     }
     if (f === asarPath || statSync(f).size < MIN_COMPARED) continue;
     const hit = prints.get(sha256(readFileSync(f)));
-    if (hit && verifiedFormatFiles.get(resolvePackageDir(dir))?.get(f) !== sha256(readFileSync(f))) problems.push(`${posix(relative(dir, f))} a le contenu de ${hit}.`);
+    if (hit && mppTexts.get(f) !== sha256(readFileSync(f)) && verifiedFormatFiles.get(resolvePackageDir(dir))?.get(f) !== sha256(readFileSync(f))) problems.push(`${posix(relative(dir, f))} a le contenu de ${hit}.`);
   }
   // extraResources (SEC-H-3). `win` : paquet Windows (exécutable `.exe` à la racine) — le runtime sherpa-onnx y est
   // embarqué par les extraResources de la clé `win:` et la transcription n'existe pas sans lui. Le moteur est exigé
@@ -152,6 +153,7 @@ export function inspectUnpacked(dir, prints) {
   problems.push(...inspectExtraResources(dir, { win, required: win || basename(dir).endsWith('-unpacked'), model: isCompleteBuild() ? 'required' : 'absent' }));
   problems.push(...inspectAccessComponent(join(dir, 'resources', 'access'), win));
   problems.push(...inspectJavaComponent(join(dir, 'resources', 'java'), { win, required: win }));
+  problems.push(...inspectMppComponent(join(dir, 'resources', 'mpp'), win));
   problems.push(...inspectSqliteComponent(join(dir, 'resources', 'sqlite'), win ? 'win32-x64.node' : 'linux-x64.node', win || basename(dir).endsWith('-unpacked')));
   problems.push(...inspectFuses(dir, basename(dir).endsWith('-unpacked')));
   return problems;
@@ -253,6 +255,10 @@ export async function inspectFormatResources(dir) {
   if (!sheetjsProblems.length && existsSync(sheetjs)) {
     for (const name of ['LICENSE', 'THIRD_PARTY_NOTICES.txt', 'provenance.json']) approved.set(join(sheetjs, name), sha256(readOdbResource(join(sheetjs, name), 64 * 1024, `SheetJS/${name}`)));
   }
+  // Lecteur .mpp (D-341) : ses textes de licence et avis (identiques à ceux des fichiers d'essai tiers de POI) sont
+  // admis une fois le composant entier vérifié.
+  problems.push(...inspectMppComponent(join(dir, 'resources', 'mpp'), win));
+  for (const [f, h] of approvedMppTexts(dir)) approved.set(f, h);
   if (!problems.length) verifiedFormatFiles.set(key, approved);
   return problems;
 }
@@ -437,6 +443,73 @@ export function inspectAccessComponent(dir, required = false) {
   const notices = readFileSync(join(dir, 'THIRD_PARTY_NOTICES.txt'), 'utf8');
   if (!license.includes('Version 2.0, January 2004') || !license.includes('END OF TERMS AND CONDITIONS')) problems.push('access : texte Apache-2.0 incomplet.');
   if (!notices.includes('Jackcess 5.0.3') || !notices.includes('Health Market Science') || !notices.includes('James Ahlborn') || !notices.includes('Markus Spann')) problems.push('access : avis Jackcess incomplets.');
+  return problems;
+}
+
+/**
+ * Empreintes des bibliothèques du lecteur `.mpp` (mêmes valeurs que `MPP_LIBRARY_HASHES` de
+ * `src/backend/modules/imports/mpp.ts` et de `scripts/prepare-mpp.mjs`, comparées par un essai).
+ */
+export const MPP_LIBRARY_HASHES = Object.freeze({
+  'mpxj-16.11.0.jar': '9939a6c4b8f4fd5e7c47e59ab474e86c71b9e559de42bbb41f805ad5da4a765f',
+  'poi-5.5.1.jar': '6c52e876ca75775a11b56e4b36a7541f682827f56406725fcd87560b792ee3d8',
+  'commons-io-2.21.0.jar': '7d643a2afea8b058b762aa6fb90e5b256f6c729739f8b3784c3370ddc609e88d',
+  'commons-collections4-4.5.0.jar': '00f93263c267be201b8ae521b44a7137271b16688435340bf629db1bac0a5845',
+  'commons-math3-3.6.1.jar': '1e56d7b058d28b65abd256b8458e3885b674c1d588fa43cd7d1cbb9c7ef2b308',
+  'SparseBitSet-1.3.jar': 'f76b85adb0c00721ae267b7cfde4da7f71d3121cc2160c9fc00c0c89f8c53c8a',
+  'log4j-api-2.24.3.jar': '5b4a0a0cd0e751ded431c162442bdbdd53328d1f8bb2bae5fc1bbeee0f66d80f',
+  'commons-codec-1.20.0.jar': '6af66595f9f6a7bb58ce66518d6888d40b547c366d2262f06676eee19528ff66',
+  'rtfparserkit-1.16.0.jar': 'aa13625c4a9fc0234caf5e13a6cc3f44ce0d34c5541bb4b1d8ecaf52cb031237',
+});
+/**
+ * Textes figés du lecteur .mpp : licence LGPL (dépôt MPXJ, révision épinglée), licence et avis de POI (tirés du JAR épinglé),
+ * source correspondante de MPXJ (Maven Central, épinglée par scripts/prepare-mpp.mjs).
+ */
+export const MPP_PINNED_FILES = Object.freeze({
+  'LICENSE-LGPL-2.1.txt': '20c17d8b8c48a600800dfd14f95d5cb9ff47066a9641ddeab48dc54aec96e331',
+  'LICENSE-APACHE-2.0-POI.txt': '6e7c918e5a49f677c1b85a9eb2d035cd85c217fc42af6b4a336964a434001a9c',
+  'NOTICE-POI.txt': '8e41ec916a59981a28397e2b46d7fb851eea02f7d179d75f030eb248916a4a09',
+  'sources/mpxj-16.11.0-sources.jar': '08a5378dffd6b4df44bc890acfd3042cdb8f836b90b6438ad55861a4deb113e7',
+});
+/** Textes de licence du lecteur .mpp admis malgré leur double dans les fichiers d'essai : seulement à leur empreinte figée. */
+function approvedMppTexts(dir) {
+  const mpp = join(dir, 'resources', 'mpp');
+  const approved = new Map();
+  if (!existsSync(mpp) || inspectMppComponent(mpp).length) return approved;
+  for (const name of ['LICENSE-LGPL-2.1.txt', 'LICENSE-APACHE-2.0-POI.txt', 'NOTICE-POI.txt']) approved.set(join(mpp, name), MPP_PINNED_FILES[name]);
+  return approved;
+}
+const MPP_FILES = ['project-os-mpp.jar', 'component.json', 'sources/mpxj-16.11.0-sources.jar', 'src/ProjectOsMpp.java', 'LICENSE-LGPL-2.1.txt', 'LICENSE-APACHE-2.0-POI.txt', 'NOTICE-POI.txt', 'THIRD_PARTY_NOTICES.txt', 'REMPLACER-MPXJ.txt', ...Object.keys(MPP_LIBRARY_HASHES).map((f) => `lib/${f}`)];
+
+/**
+ * Lecteur `.mpp` livré (D-341, réponse du propriétaire à IMP-MPP-Q1) : exactement les fichiers attendus, empreintes des
+ * bibliothèques et de la passerelle, source de MPXJ, texte LGPL et notice de remplacement (LGPL-2.1 § 6).
+ * `required` (paquet Windows réel) : absent = refus.
+ */
+export function inspectMppComponent(dir, required = false) {
+  if (!existsSync(dir)) return required ? ['mpp : lecteur .mpp absent du paquet Windows (npm run prepare:mpp, D-341).'] : [];
+  if (!lstatSync(dir).isDirectory() || lstatSync(dir).isSymbolicLink()) return ['mpp : dossier ordinaire attendu.'];
+  const problems = [];
+  for (const { path: f, link } of walk(dir)) {
+    const rel = relative(dir, f).split(sep).join('/');
+    if (link) problems.push(`mpp/${rel} : lien symbolique.`);
+    else if (!MPP_FILES.includes(rel)) problems.push(`mpp/${rel} : entrée inattendue.`);
+  }
+  for (const rel of MPP_FILES) {
+    const path = join(dir, ...rel.split('/'));
+    if (!existsSync(path) || !lstatSync(path).isFile() || statSync(path).size === 0) problems.push(`mpp/${rel} : fichier ordinaire absent.`);
+  }
+  if (problems.length) return problems;
+  for (const [file, hash] of Object.entries(MPP_LIBRARY_HASHES)) if (sha256(readFileSync(join(dir, 'lib', file))) !== hash) problems.push(`mpp/lib/${file} : empreinte incorrecte.`);
+  for (const [rel, hash] of Object.entries(MPP_PINNED_FILES)) if (sha256(readFileSync(join(dir, ...rel.split('/')))) !== hash) problems.push(`mpp/${rel} : empreinte incorrecte.`);
+  let manifest;
+  try { manifest = JSON.parse(readFileSync(join(dir, 'component.json'), 'utf8')); }
+  catch { return [...problems, 'mpp/component.json : manifeste illisible.']; }
+  if (manifest?.protocol !== 1 || manifest.engineVersion !== '16.11.0' || manifest.javaMin !== 21 || !/^[a-f0-9]{64}$/.test(manifest.bridgeSha256 ?? '')) problems.push('mpp/component.json : identité de composant invalide.');
+  else if (sha256(readFileSync(join(dir, 'project-os-mpp.jar'))) !== manifest.bridgeSha256) problems.push('mpp : empreinte de passerelle incorrecte.');
+  if (!readFileSync(join(dir, 'REMPLACER-MPXJ.txt'), 'utf8').includes('composants\\mpp')) problems.push('mpp : notice de remplacement de MPXJ incomplète.');
+  const notices = readFileSync(join(dir, 'THIRD_PARTY_NOTICES.txt'), 'utf8');
+  if (!notices.includes('MPXJ 16.11.0') || !notices.includes('REMPLACER-MPXJ.txt') || notices.includes('empreintes sont figées')) problems.push('mpp : avis de tiers incomplets ou périmés (npm run prepare:mpp).');
   return problems;
 }
 
