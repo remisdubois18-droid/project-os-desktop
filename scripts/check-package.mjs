@@ -24,18 +24,11 @@ const MIN_COMPARED = 64;
 const ASAR_ROOT = new Set(['dist', 'package.json']);
 const verifiedFormatFiles = new Map();
 
-// Fichiers du moteur de transcription attendus dans `resources/engine` (noms et tailles exacts :
-// scripts/fetch-local-stt.mjs ; chemins `extraResources` : electron-builder.yml). Contrôle de présence seulement :
-// l'empreinte sha256 de chaque modèle est déjà vérifiée au téléchargement ; à une montée de version du modèle, les
-// noms sont à reprendre dans fetch-local-stt.mjs.
-const ENGINE_FILES = [
-  'models/whisper-small/small-encoder.int8.onnx',
-  'models/whisper-small/small-decoder.int8.onnx',
-  'models/whisper-small/small-tokens.txt',
-  'vad/silero_vad.onnx',
-  'stt-worker.js',
-  'THIRD_PARTY_NOTICES.txt',
-];
+// Fichiers du moteur de transcription attendus dans `resources/engine` (chemins `extraResources` : electron-builder.yml).
+// Installateur allégé (D-334) : le modèle Whisper n'est plus livré, il est téléchargé au premier usage ou copié depuis
+// un dossier (`src/backend/modules/providers/localModel.ts`, empreintes de `LOCAL_STT_MODEL_MANIFEST`). Un dossier
+// `models/` dans le paquet est donc refusé (contenu exclu par le filtre d'electron-builder, ≈ 358 Mio).
+const ENGINE_FILES = ['vad/silero_vad.onnx', 'stt-worker.js', 'THIRD_PARTY_NOTICES.txt'];
 // Runtime sherpa-onnx embarqué par les `extraResources` propres à Windows (electron-builder.yml, clé `win:`).
 const SHERPA_ADDON = 'node_modules/sherpa-onnx-win-x64/sherpa-onnx.node';
 const SHERPA_MODULE = 'node_modules/sherpa-onnx-node';
@@ -44,10 +37,9 @@ const SHERPA_MODULES = new Set(['sherpa-onnx-node', 'sherpa-onnx-win-x64']);
 // archive brute et WAV de test livrés — ~640 Mio).
 const ARCHIVE = /\.(tar|bz2|tbz2|gz|tgz|zip|7z|rar|part)$/i;
 const MEDIA_SAMPLE = /\.(wav|mp3|ogg|flac|m4a|webm|mp4|mov)$/i;
-// Borne de taille de `resources/engine` : le contenu attendu vaut ≈ 0,4 Gio (modèles ≈ 358 Mio dont décodeur
-// ~250 Mio, runtime sherpa-onnx-win-x64 ≈ 23 Mio, worker) ; la borne (~2,7×) refuse un reliquat de téléchargement
-// volumineux même hors `dl/` tout en laissant de la marge à une montée de version des modèles.
-const ENGINE_MAX_BYTES = 1024 * 1024 * 1024;
+// Borne de taille de `resources/engine` : sans modèle (D-334), le contenu attendu vaut ≈ 25 Mio (runtime
+// sherpa-onnx-win-x64 ≈ 23 Mio, VAD 0,6 Mio, worker) ; la borne refuse un modèle ou un reliquat glissé hors `models/`.
+const ENGINE_MAX_BYTES = 128 * 1024 * 1024;
 
 const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
 const posix = (p) => p.split(sep).join('/');
@@ -399,6 +391,7 @@ export function inspectAccessComponent(dir, required = false) {
 
 /**
  * `resources/engine` du paquet (extraResources du moteur de transcription local, SEC-H-3) :
+ *   - aucun modèle livré (`models/`, D-334) ;
  *   - fichiers attendus présents et non vides (ENGINE_FILES ; sur Windows aussi l'addon sherpa-onnx et le module
  *     JavaScript de liaison, embarqués par les extraResources `win:`) ;
  *   - `engine/node_modules` ne contient que les paquets sherpa-onnx attendus ;
@@ -412,7 +405,7 @@ export function inspectExtraResources(dir, { win = false, required = false, max 
   const problems = [];
   const engine = join(dir, 'resources', 'engine');
   if (!existsSync(engine)) {
-    if (required) problems.push(`resources/engine : dossier absent — moteur de transcription local non embarqué (modèles, VAD, worker${win ? ', runtime sherpa-onnx' : ''} attendus des extraResources).`);
+    if (required) problems.push(`resources/engine : dossier absent — moteur de transcription local non embarqué (VAD, worker${win ? ', runtime sherpa-onnx' : ''} attendus des extraResources).`);
     return problems;
   }
   for (const rel of [...ENGINE_FILES, ...(win ? [SHERPA_ADDON] : [])]) {
@@ -430,6 +423,8 @@ export function inspectExtraResources(dir, { win = false, required = false, max 
       if (!SHERPA_MODULES.has(n)) problems.push(`resources/engine/node_modules/${n} : paquet inattendu (seuls sherpa-onnx-node et sherpa-onnx-win-x64 sont embarqués).`);
     }
   }
+  // Modèle livré dans l'installateur allégé (D-334) : refusé, même vide (il se télécharge au premier usage).
+  if (existsSync(join(engine, 'models'))) problems.push('resources/engine/models/ : modèle de transcription livré dans l’installateur (D-334 : il est téléchargé au premier usage ou copié depuis un dossier ; filtre « !models/** » d’electron-builder.yml).');
   const junkDirs = new Set();
   // `dl/` est refusé même vide (la boucle de fichiers ci-dessous ne voit pas un dossier sans fichier).
   if (existsSync(join(engine, 'dl'))) {
@@ -453,7 +448,7 @@ export function inspectExtraResources(dir, { win = false, required = false, max 
     if (ARCHIVE.test(name)) problems.push(`resources/engine/${segs.join('/')} : archive ou téléchargement brut (n'appartient pas au paquet).`);
     else if (MEDIA_SAMPLE.test(name)) problems.push(`resources/engine/${segs.join('/')} : fichier média d'essai (n'appartient pas au paquet).`);
   }
-  if (total > max) problems.push(`resources/engine : ${total} octets au-delà de la borne de ${max} (contenu attendu ≈ 0,4 Gio) — reliquats ou contenu superflu.`);
+  if (total > max) problems.push(`resources/engine : ${total} octets au-delà de la borne de ${max} (contenu attendu ≈ 25 Mio, sans modèle) — reliquats ou contenu superflu.`);
   return problems;
 }
 

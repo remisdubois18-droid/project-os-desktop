@@ -1,0 +1,80 @@
+/*
+ * D-333 : avancement réel dans le Gantt (part achevée dans la barre, formulaire de saisie), marge et référence d'un jalon et de la barre d'un parent
+ * (limites de D-329 levées). Feuille neuve : aucune valeur d'une feuille plus ancienne n'est changée (`ui-sombre-clair-identique`) ; les règles qui
+ * remplacent celles de `gantt.css` sont plus précises et chargées après elle.
+ */
+
+/* Part achevée : trait sombre en bas de la barre, de son bord gauche à la part achevée (comme la barre d'avancement de Microsoft Project ; en bas
+   plutôt qu'au milieu, pour ne jamais barrer le texte, qui ressemblerait à un élément annulé). */
+.pos-gantt .pos-gantt-done {
+  position: absolute;
+  left: 0;
+  bottom: 2px;
+  height: 4px;
+  background: var(--text);
+  opacity: 0.55;
+  border-radius: 1px;
+  pointer-events: none;
+}
+
+/* Barre d'un parent : la forme en crochet est portée par le texte de la barre, pour que la marge et la barre grise (ajouts de la barre) ne soient plus
+   rognées par le découpage. Même dessin qu'avant (fond sombre, bords en crochet, curseur ordinaire). */
+.pos-gantt .wx-bar.wx-task:has(.pos-gantt-bar.is-parent) {
+  clip-path: none;
+  background: transparent;
+  border-color: transparent;
+}
+.pos-gantt .wx-bar.wx-task:has(.pos-gantt-bar.is-parent) .pos-gantt-bar.is-parent {
+  position: absolute;
+  inset: 0;
+  padding: 0 6px;
+  background: var(--text-2);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, calc(100% - 6px) 70%, 6px 70%, 0 100%);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Jalon : repère posé au centre du losange (la barre du jalon n'est pas tournée : seul son dessin l'est), d'où partent le trait de marge et, sous
+   le losange, le repère gris de la référence. */
+.pos-gantt .pos-gantt-ms {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.pos-gantt .pos-gantt-ms-float {
+  position: absolute;
+  left: 10px;
+  top: -1px;
+  height: 2px;
+  border-top: 2px dotted var(--text-2);
+}
+.pos-gantt .pos-gantt-ms-ref {
+  position: absolute;
+  top: 13px;
+  width: 8px;
+  height: 8px;
+  margin-left: -4px;
+  background: var(--muted);
+  opacity: 0.9;
+  transform: rotate(45deg);
+}
+
+.gantt-progress-form {
+  margin: var(--space-2) 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+.gantt-progress-form > p {
+  margin: var(--space-1) 0 0;
+}
+
+/* Part achevée d'un parent : sur la partie pleine du crochet (le bas n'en garde que les bords). */
+.pos-gantt .wx-bar.wx-task:has(.pos-gantt-bar.is-parent) .pos-gantt-done {
+  bottom: calc(30% + 2px);
+}

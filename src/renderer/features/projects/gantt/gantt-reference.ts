@@ -4,9 +4,12 @@
  * (`DAY_PX` jours civils, la largeur d'une colonne du diagramme).
  *
  * - Marge totale : un trait fin après la barre, jusqu'à la fin au plus tard (`lateFinish` du chemin critique), en jours civils ; aucun trait pour une
- *   marge nulle ou négative, un jalon, un jalon d'étape ou un élément hors du calcul.
- * - Référence : une barre fine sous la barre actuelle, du début à la fin de la référence (fin comprise) ; aucune pour un jalon (sa date est dans la liste),
- *   un élément ajouté depuis la référence ou sans date à la référence.
+ *   marge nulle ou négative, un jalon d'étape ou un élément hors du calcul.
+ * - Référence : une barre fine sous la barre actuelle, du début à la fin de la référence (fin comprise) ; aucune pour un élément ajouté depuis la
+ *   référence ou sans date à la référence.
+ * - Jalon (D-333, limite de D-329 levée) : le trait de marge part du jalon ; la référence est un repère (largeur 0) au jour du jalon à la référence,
+ *   dessiné en losange gris sous le jalon. Barre d'un parent : trait et barre grise comme une tâche (sa forme en crochet est dessinée sans rogner
+ *   ses ajouts, `gantt-actual.css`).
  * - Écart de fin : jours de travail de la personne en charge (sinon de l'équipe) entre la fin de la référence et la fin actuelle, ]référence, actuelle]
  *   comme l'onglet « Références » (`workdayGap`) : positif = retard sur la référence.
  */
@@ -31,8 +34,9 @@ export function barExtras(
   ref: ReferenceSpan | undefined,
   dayPx = DAY_PX,
 ): BarExtras {
-  const floatDays = !row.milestone && !row.phase && cpm && cpm.totalFloat > 0 && cpm.lateFinish ? dayNumber(cpm.lateFinish) - dayNumber(row.end) : 0;
-  const span = !row.milestone && !row.phase && ref && ref !== 'absent' ? ref : null;
+  const floatDays = !row.phase && cpm && cpm.totalFloat > 0 && cpm.lateFinish ? dayNumber(cpm.lateFinish) - dayNumber(row.end) : 0;
+  const span = !row.phase && ref && ref !== 'absent' ? ref : null;
+  if (row.milestone) return { floatPx: Math.max(0, floatDays) * dayPx, ref: span ? { left: (dayNumber(span.end) - dayNumber(row.end)) * dayPx, width: 0 } : null };
   return {
     floatPx: Math.max(0, floatDays) * dayPx,
     ref: span ? { left: (dayNumber(span.start) - dayNumber(row.start)) * dayPx, width: (dayNumber(span.end) - dayNumber(span.start) + 1) * dayPx } : null,

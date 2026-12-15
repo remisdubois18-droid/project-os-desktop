@@ -107,11 +107,12 @@ test('Gantt en arbre : retrait, barre de parent calculée et fixe, plier au clav
   expect(await fields(L)).toMatchObject({ debut: '2031-10-15', echeance: '2031-10-16' });
   expect(await fields(A)).toMatchObject({ debut: '2031-10-15', echeance: '2031-10-17' });
 
-  // Plier et déplier : Tab depuis la ligne précédente atteint le bouton, Entrée plie, Espace déplie.
+  // Plier et déplier : Tab depuis la ligne précédente atteint le bouton, Entrée plie, Espace déplie. D-333 : le dernier bouton de la ligne
+  // précédente est désormais « Avancement » (colonne « % achevé »).
   const fold = row(L).getByTestId('gantt-fold');
   await expect(fold).toHaveAttribute('aria-expanded', 'true');
   await expect(fold).toHaveAccessibleName(`Replier ${L.ref}`);
-  await row(X).getByTestId('gantt-row').focus();
+  await row(X).getByTestId('gantt-progress-open').focus();
   await page.keyboard.press('Tab');
   await expect(fold).toBeFocused();
   await page.keyboard.press('Enter');
@@ -139,8 +140,9 @@ test('Gantt en arbre : retrait, barre de parent calculée et fixe, plier au clav
   await view.getByTestId('gantt-undo').click();
   await expect.poll(() => fields(L)).toMatchObject({ debut: '2031-10-15', echeance: '2031-10-16' });
 
-  // Thème sombre : la barre du lot suit les jetons du produit.
-  const lotColor = () => lotBar.evaluate((el) => (globalThis as unknown as { getComputedStyle(e: unknown): { backgroundColor: string } }).getComputedStyle(el).backgroundColor);
+  // Thème sombre : la barre du lot suit les jetons du produit. D-333 : le crochet du parent est dessiné par le texte de la barre (`.pos-gantt-bar`),
+  // pour ne plus rogner sa marge ni sa barre grise.
+  const lotColor = () => lotBar.locator('.pos-gantt-bar').evaluate((el) => (globalThis as unknown as { getComputedStyle(e: unknown): { backgroundColor: string } }).getComputedStyle(el).backgroundColor);
   const light = await lotColor();
   await page.evaluate(() => (globalThis as unknown as { document: { documentElement: { setAttribute(n: string, v: string): void } } }).document.documentElement.setAttribute('data-theme', 'dark'));
   await expect.poll(lotColor).not.toBe(light);

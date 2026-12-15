@@ -13,7 +13,7 @@ import { useQuery } from '../../api/hooks';
 import { callIfAllowed, permissionFor } from '../../components/permissions';
 import { Button, ErrorBanner, Spinner } from '../../components/ui';
 import type { MeetingPanelContext } from '../types';
-import { EngineStatusView } from './EngineStatus';
+import { EngineStatusView, useOnModelInstalled } from './EngineStatus';
 import { MeasurePanel } from './MeasurePanel';
 import { MeetingRecordingPanel } from './MeetingRecordingPanel';
 import { MIC_TEST_BLOCKS_CAPTURE, MicrophoneTest, useMicrophoneTestActive } from './MicrophoneTest';
@@ -80,6 +80,7 @@ export function TranscriptionPanel({ ctx }: { ctx: MeetingPanelContext }) {
   // Lecture seule, sans refus inscrit : `callIfAllowed` s'abstient quand le droit n'est pas acquis (`null` : état illisible pour ce compte).
   const engineQ = useQuery(() => callIfAllowed('providers.localEngine', {}), [], (n) => n.some((x) => x.entityKind.startsWith('provider')));
   const rightsQ = useQuery(() => transcriptionRights(projectId), [projectId]);
+  useOnModelInstalled(engineQ.reload);
   const [informed, setInformed] = useState(false);
   // Test du micro en cours dans la fenêtre (ce panneau ou « Avant la séance ») : état unique (relance 1, R1).
   const micTesting = useMicrophoneTestActive();

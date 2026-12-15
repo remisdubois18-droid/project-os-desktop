@@ -14,6 +14,7 @@
  * le recréant (le serveur refuse toujours un cycle).
  */
 import type { Item, Link } from '../../../../core/contracts/entities';
+import { progressOf, type ActualProgress } from '../../../../core/domain/actual-progress';
 import { effectiveTiming, type DependencyType } from '../../../../core/domain/link-timing';
 import { DEPENDENCY_KIND } from '../../../../core/portfolio/dependencies';
 import type { Atomic } from '../../../api/atomic';
@@ -29,6 +30,7 @@ export type GanttCall = {
   (method: 'links.delete', params: { id: string }): Promise<null>;
   (method: 'links.update', params: { id: string; dependencyType?: DependencyType; lagDays?: number }): Promise<Link>;
   (method: 'links.list', params: { projectId: string; kind: string }): Promise<Link[]>;
+  (method: 'items.setProgress', params: { id: string; percentComplete: number; actualStart: string | null; actualEnd: string | null }): Promise<Item>;
 };
 
 /** Type et décalage d'un lien du Gantt (absents = « fin → début, 0 jour »). */
@@ -83,7 +85,14 @@ export interface ShiftUndo {
   link?: LinkCreatedUndo | LinkUpdatedUndo;
   steps: DatesUndo[];
 }
-export type GanttUndo = DatesUndo | LinkCreatedUndo | LinkDeletedUndo | LinkUpdatedUndo | ShiftUndo;
+/** D-333 : avancement réel saisi ; l'annulation relit l'élément et ne remet l'avant que s'il porte encore l'après. */
+export interface ProgressUndo {
+  kind: 'progress';
+  itemId: string;
+  before: ActualProgress;
+  after: ActualProgress;
+}
+export type GanttUndo = DatesUndo | LinkCreatedUndo | LinkDeletedUndo | LinkUpdatedUndo | ShiftUndo | ProgressUndo;
 
 /** Compte rendu d'une annulation composée : éléments remis, éléments gardés (changés depuis) et pourquoi. */
 export interface UndoReport {
@@ -284,6 +293,12 @@ export async function undoChange(call: GanttCall, undo: GanttUndo, onSaved?: (sa
       return r.ok ? { ok: true, value: r.value ? { restored: 0, kept: [], linkNote: r.value } : null } : r;
     }
     if (undo.kind === 'link-updated') return await undoLinkUpdate(call, undo);
+    if (undo.kind === 'progress') {
+      const now = progressOf(await call('items.get', { id: undo.itemId }));
+      if (!sameProgress(now, undo.after)) return { ok: false, why: CHANGED_SINCE };
+      await call('items.setProgress', { id: undo.itemId, ...undo.before });
+      return { ok: true, value: null };
+    }
     await call('links.create', {
       projectId: undo.projectId,
       fromId: undo.succ,
@@ -294,6 +309,19 @@ export async function undoChange(call: GanttCall, undo: GanttUndo, onSaved?: (sa
     return { ok: true, value: null };
   } catch (e) {
     return { ok: false, why: undo.kind === 'link-created' ? linkWhyOf(e) : why(e) };
+  }
+}
+
+const sameProgress = (a: ActualProgress, b: ActualProgress): boolean => a.percentComplete === b.percentComplete && a.actualStart === b.actualStart && a.actualEnd === b.actualEnd;
+
+/** Écrit l'avancement réel d'un élément (D-333) ; rend l'annulation, ou la raison du refus (règle du noyau, élément supprimé, projet en lecture). */
+export async function writeProgress(call: GanttCall, item: Item, after: ActualProgress): Promise<Outcome<ProgressUndo>> {
+  try {
+    const before = progressOf(await call('items.get', { id: item.id }));
+    await call('items.setProgress', { id: item.id, ...after });
+    return { ok: true, value: { kind: 'progress', itemId: item.id, before, after } };
+  } catch (e) {
+    return { ok: false, why: why(e) };
   }
 }
 

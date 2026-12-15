@@ -18,7 +18,7 @@ export function inspectSqliteComponent(root: string, expected: string, required:
 /** Ressources ODB ; source=true lit la passerelle canonique sous scripts/odb, absence permise sauf required=true. */
 export function inspectOdbComponent(dir: string, opts?: { required?: boolean; source?: boolean }): string[];
 /** Options de `inspectExtraResources` (garde SEC-H-3) : `win` paquet Windows (sherpa-onnx exigé), `required` moteur
- *  obligatoire (paquet réel), `max` borne de taille de `resources/engine` en octets (défaut : 1 Gio). */
+ *  obligatoire (paquet réel), `max` borne de taille de `resources/engine` en octets (défaut : 128 Mio, sans modèle — D-334). */
 export function inspectExtraResources(dir: string, opts?: { win?: boolean; required?: boolean; max?: number }): string[];
 /** Vrai si `moduleUrl` est le point d'entrée de `node <fichier>`, appelé directement ou par un lien (`argv1` : `process.argv[1]`). */
 export function isEntryPoint(moduleUrl: string, argv1?: string): boolean;
