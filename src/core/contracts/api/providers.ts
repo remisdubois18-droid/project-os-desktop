@@ -23,7 +23,7 @@
  */
 import { z } from 'zod';
 import type { ProviderDescriptor, TranscriptionResult } from '../../providers/catalog';
-import type { ProviderStatus } from '../../providers/status';
+import type { ProviderStatus, RealAccountVerification } from '../../providers/status';
 import type { AssistantDefinition, AssistantKind } from '../../providers/assistants';
 import type { AskAssistantDefinition, AskAssistantKind, AskTaskKey } from '../../providers/ask';
 import type { DataKind } from '../../providers/consent';
@@ -207,6 +207,13 @@ export const providersParams = {
   /** Test de connexion (appel réseau explicite) : liste des modèles si possible, puis courte requête au modèle choisi. */
   'providers.test': z.strictObject({ id: idSchema }),
   /**
+   * Vérification complète sur le service réel (D-346, US-043) : test de connexion, puis trois demandes **fictives**
+   * (aucune donnée de l'espace) qui passent par les mêmes consignes et la même lecture que l'assistant — question avec
+   * sources, changement proposé, actions d'un compte rendu — et contrôlent chaque réponse. Une vérification réussie sur
+   * le réglage courant est la preuve datée qui fait dire « vérifié sur un compte réel ». Connexion d'assistant seulement.
+   */
+  'providers.verify': z.strictObject({ id: idSchema }),
+  /**
    * Activation : état testé, test réussi sur le réglage courant, accord explicite sur les données envoyées.
    * `assistants` (tranche T3, D6) : assistants nommés par l'accord d'une connexion d'assistant (`meeting-actions`,
    * `project`, `administration`), au moins un, sans valeur inconnue (`VALIDATION`) ; absent : « Réunion — actions »
@@ -292,6 +299,11 @@ export const providersParams = {
 
 export interface ProviderCatalogEntry extends ProviderDescriptor {
   statusLabel: string;
+  /**
+   * Dernière vérification complète réussie de ce fournisseur dans cet espace (D-346) : alors `status` vaut `verified` ;
+   * `null` sans preuve (l'état reste celui du catalogue).
+   */
+  verification: RealAccountVerification | null;
   activatable: boolean;
   /** Raison pour laquelle le fournisseur n'est pas activable, sinon `null`. */
   notActivatableReason: string | null;
@@ -312,6 +324,27 @@ export interface ProviderTestResult {
   error: string | null;
   errorKind: AssistantErrorKind | null;
   models: string[];
+  durationMs: number;
+}
+
+/** Vérification complète d'une connexion d'assistant sur le service réel (D-346), gardée sans aucun texte du fournisseur. */
+export interface ProviderVerification {
+  id: string;
+  configId: string;
+  providerId: string;
+  at: string;
+  by: string;
+  /** Tous les contrôles réussis. */
+  ok: boolean;
+  /** Modèle et destination vérifiés. */
+  model: string;
+  destination: string;
+  /** Adresse de ce poste (IA locale) : « vérifié sur ce poste », jamais « sur un compte réel ». */
+  onStation: boolean;
+  /** La vérification porte sur le réglage courant (adresse, modèle, version d'API, liaison). */
+  current: boolean;
+  /** Contrôles, dans l'ordre : textes fixes de Project OS, jamais la réponse du fournisseur. */
+  checks: { label: string; ok: boolean; detail: string }[];
   durationMs: number;
 }
 
@@ -371,6 +404,8 @@ export interface ProviderConfig {
    */
   consent: { by: string; at: string; destination: string; dataSent: string[]; assistants?: string[]; kinds?: string[] } | null;
   lastTest: ProviderTestResult | null;
+  /** Dernière vérification complète (D-346), réussie ou non ; `null` si aucune. */
+  verification: ProviderVerification | null;
   /** Conditions d'activation non remplies (vide : activable). */
   activationBlockers: string[];
   rev: number;
@@ -603,6 +638,7 @@ export interface ProvidersResults {
   'providers.clearKey': ProviderConfig;
   'providers.connectClaude': ClaudeConnection;
   'providers.test': ProviderTestResult;
+  'providers.verify': ProviderVerification;
   'providers.enable': ProviderConfig;
   'providers.disable': ProviderConfig;
   'providers.preview': AssistantPreview;

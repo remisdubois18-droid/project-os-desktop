@@ -31,6 +31,7 @@ async function espace(): Promise<BackendApp> {
   env = testEnv();
   const app = env.makeApp();
   await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'Espace' });
+  await app.call('extensions.setPolicy', { requireSignature: false, approvedPublishers: [] }); // essais d'extensions non signées (D-350 : refusées par défaut)
   return app;
 }
 /** v2 porteuse d'un bloc risques et d'un bloc finance : la méthode prête à l'emploi « cinq temps », sous une clé de l'espace. */
@@ -119,6 +120,7 @@ describe('SM-13 : TÉMOINS — ce qui reste en v1', () => {
     // L'extension mixte s'inspecte et s'installe dans un espace vide : les deux méthodes y arrivent avec leur empreinte.
     const autre = env!.makeApp({ settingsDir: join(env!.root, 'reglages-autre') });
     await autre.call('workspace.create', { directory: join(env!.root, 'autre'), name: 'Autre' });
+    await autre.call('extensions.setPolicy', { requireSignature: false, approvedPublishers: [] }); // essais d'extensions non signées (D-350 : refusées par défaut)
     const vue = await autre.call('extensions.inspect', { path: mixte.path });
     expect(vue.findings.filter((f) => f.severity === 'blocking')).toEqual([]);
   }, 60_000);

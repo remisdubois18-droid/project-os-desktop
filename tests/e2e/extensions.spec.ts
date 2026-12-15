@@ -10,7 +10,7 @@ import { existsSync } from 'node:fs';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { writeDocx } from '../fixtures/documents/docx-builder';
 import { buildExtension, neutralDocx, neutralMethod } from '../fixtures/extensions/builder';
-import { launch, sandbox, shot, choisirFichier } from './app';
+import { launch, sandbox, shot, choisirFichier, autoriserExtensionsNonSignees } from './app';
 
 async function stubOpenDialog(app: ElectronApplication, path: string): Promise<void> {
   await app.evaluate(({ dialog }, p) => {
@@ -41,6 +41,7 @@ test('extension : inspection, installation confirmée, projet, désactivation, d
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await autoriserExtensionsNonSignees(page);
 
   await nav(page, 'Extensions');
   await expect(page.getByRole('heading', { name: 'Extensions', exact: true })).toBeVisible();
@@ -171,6 +172,7 @@ test('créer une extension depuis l’espace puis l’inspecter : contributions 
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await autoriserExtensionsNonSignees(page);
   await expect(page.getByRole('navigation', { name: 'Navigation de l’espace' })).toBeVisible();
   // Méthode publiée de l'espace (import d'une définition par l'API du noyau).
   await page.evaluate(async (definition) => {

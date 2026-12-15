@@ -53,7 +53,7 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | UC-38 | Extensions | vérifié (Linux), code isolé compris (bac à sable réel, compte non root) | `fin-b2-extension-isolee.spec.ts`, `extensions.spec.ts`, `extension-origin.spec.ts` |
 | UC-39 | Connecteurs | vérifié (Linux) | `connectors-sources.spec.ts`, `connectors.spec.ts`, `connectors-webdav.spec.ts` |
 | UC-40 | Fournisseurs | vérifié (Linux) sur serveur simulé | `fin-b2-fournisseurs.spec.ts`, `providers.spec.ts`, `vault.spec.ts` |
-| UC-41 | Assistants IA | vérifié (Linux) sur serveur simulé ; Claude branché (D-318), changements proposés validés un par un (D-324) ; masquage mesuré, rappel 100 % sur 387 cas (77,3 % avant), aperçu exigé avant tout envoi (D-344, `docs/qualite/MESURE_ANONYMISATION.md`) | `assistant-ia-claude.spec.ts`, `assistant-ia-actions.spec.ts`, `fin-b2-fournisseurs.spec.ts` |
+| UC-41 | Assistants IA | vérifié (Linux) sur serveur simulé ; Claude branché (D-318), changements proposés validés un par un (D-324) ; masquage mesuré, rappel 100 % sur 387 cas (77,3 % avant), aperçu exigé avant tout envoi (D-344, `docs/qualite/MESURE_ANONYMISATION.md`) ; vérification complète sur le vrai service, à lancer avec sa clé (D-346) | `d346-verification-reelle.spec.ts`, `assistant-ia-claude.spec.ts`, `assistant-ia-actions.spec.ts`, `fin-b2-fournisseurs.spec.ts` |
 | UC-42 | Collaboration à plusieurs postes | retiré de la V1 (D-312, D-313) | Ni synchronisation ni point partagé ; un projet s'échange par fichier (`projectfile`). |
 
 ## Fusionné depuis l'audit du 2026-12-11
@@ -84,6 +84,7 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | 55 | Générer un document par ligne d'une liste XLSX, ODS ou CSV, en une action | D-345 |
 | 45 | Mise à jour de l'application : avis de version signé, installateur contrôlé (désactivée tant qu'aucune clé n'est posée) | D-338 |
 | 50 | Fichiers de code géants découpés par sous-domaine, garde de taille (1 500 lignes) | D-343 |
+| 57 | Extensions non signées refusées par défaut ; correcteur sans réseau dans toutes les fenêtres | D-350 |
 | 60 | Méthodes fournies complètes : parties prenantes, marchés, recette, note de cadrage remplie, un parcours e2e par méthode | D-352 |
 | 58 | Gestes en plusieurs écritures enregistrés d'un bloc ; date d'un jalon protégée contre l'écrasement | D-351 |
 | — | Transcription Teams téléchargée en Word importée (source de propositions) | D-355 |
@@ -95,8 +96,11 @@ Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre
 
 ## Limites connues
 
-- Rien n'est vérifié sur un service réel : fournisseurs d'IA, transcription, courriel et connecteurs passent par des
-  serveurs simulés dans les essais.
+- Rien n'est encore vérifié sur un service réel : fournisseurs d'IA, transcription, courriel et connecteurs passent par
+  des serveurs simulés dans les essais (aucun compte réel dans les sessions de développement). Pour les IA, la
+  vérification complète (D-346, bouton « Vérifier les réponses ») se lance dans l'application avec sa propre clé : elle
+  seule fait passer un fournisseur à « vérifié sur un compte réel », avec sa date. Courriel, Microsoft 365 et autres
+  connecteurs : pas encore de vérification équivalente.
 - Composants facultatifs : OneNote (lecteur WebAssembly à construire), Access (Jackcess), ODB (Debian 13 seulement),
   LibreOffice. Sans eux, les essais concernés sont **ignorés avec leur motif** ; `docs/DEVELOPMENT.md` dit comment
   les préparer. D-341 : l'installateur Windows embarque le lecteur OneNote, le lecteur Access et un runtime Java réduit
