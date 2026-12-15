@@ -19,6 +19,7 @@ import type { HandoverMessage } from '../../../core/communications/handover-mess
 import type { ProjectDetail } from '../../../core/contracts/entities';
 import { projectWritable } from '../../../core/domain/project-writable';
 import { handoverBefore, handoverFields, refusalWhy, resultText, type HandoverCandidate } from '../../../core/resources/handover';
+import { atomicWhy, notSavedSentence, type Atomic } from '../../api/atomic';
 import { writeShift, type DatesUndo, type GanttCall } from '../projects/gantt/gantt-write';
 import { projectRefused, undoScenario, undoText, WHY_ITEMS, WHY_NOT_WRITABLE, type ScenarioCall, type ScenarioDecide, type ScenarioUndoReport } from './scenario-writes';
 
@@ -71,8 +72,17 @@ async function refusalOf(call: HandoverCall, c: HandoverCandidate, message: stri
   return refusalWhy({ deleted, stale, closed, message });
 }
 
-/** Réaffecte les actions cochées de `from` à `to`, après les contrôles de chaque projet. Ne lève jamais. */
-export async function reassignActions(call: HandoverCall, decide: HandoverDecide, a: { from: string; to: string; candidates: readonly HandoverCandidate[] }): Promise<HandoverOutcome> {
+/**
+ * Réaffecte les actions cochées de `from` à `to`, après les contrôles de chaque projet. Ne lève jamais. `atomic` (l'écran : `withBatch`,
+ * DATA-01, D-351) : contrôles et droits lus avant le lot, écritures dans un seul lot ; un refus d'élément reste dit et n'arrête pas les autres,
+ * mais une coupure ou une validation impossible n'écrit rien.
+ */
+export async function reassignActions(
+  call: HandoverCall,
+  decide: HandoverDecide,
+  a: { from: string; to: string; candidates: readonly HandoverCandidate[] },
+  atomic?: Atomic<HandoverCall>,
+): Promise<HandoverOutcome> {
   const to = a.to.trim();
   if (a.candidates.length === 0) return { ok: false, text: NOTHING_CHECKED };
   if (to === '') return { ok: false, text: NO_REPLACEMENT };
@@ -99,14 +109,24 @@ export async function reassignActions(call: HandoverCall, decide: HandoverDecide
   const undo: HandoverUndo = { steps: [], labels: Object.fromEntries(a.candidates.map((c) => [c.itemId, label(c)])) };
   const written: HandoverCandidate[] = [];
   const refused: { candidate: HandoverCandidate; why: string }[] = [];
-  for (const c of a.candidates) {
-    const r = await writeShift(call, [{ item: { id: c.itemId, rev: c.rev }, fields: handoverFields(c, to), before: handoverBefore(c, a.from) }]);
-    if (r.failed) refused.push({ candidate: c, why: await refusalOf(call, c, r.failed.why) });
-    else {
-      undo.steps.push(...r.steps);
-      written.push(c);
+  const write = async (c0: HandoverCall): Promise<true> => {
+    for (const c of a.candidates) {
+      const r = await writeShift(c0, [{ item: { id: c.itemId, rev: c.rev }, fields: handoverFields(c, to), before: handoverBefore(c, a.from) }]);
+      if (r.failed) refused.push({ candidate: c, why: await refusalOf(c0, c, r.failed.why) });
+      else {
+        undo.steps.push(...r.steps);
+        written.push(c);
+      }
     }
-  }
+    return true;
+  };
+  if (atomic) {
+    try {
+      await atomic(write);
+    } catch (e) {
+      return { ok: false, text: notSavedSentence(atomicWhy(e)) };
+    }
+  } else await write(call);
   const text = resultText({ to, written: written.map((c) => ({ ref: c.ref, projectName: c.projectName })), refused: refused.map((x) => ({ ref: x.candidate.ref, projectName: x.candidate.projectName, why: x.why })) });
   return { ok: true, text, written, refused, undo: undo.steps.length > 0 ? undo : null };
 }
