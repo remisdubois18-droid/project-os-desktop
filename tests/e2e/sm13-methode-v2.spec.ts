@@ -11,7 +11,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
-import { launch, sandbox } from './app';
+import { launch, sandbox, choisirFichier } from './app';
 import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
 
 type Json = Record<string, any>;
@@ -109,7 +109,7 @@ test('méthode v2 : ouverte et enregistrée par l’éditeur sans rien perdre, p
   // Export : le fichier porte l'enveloppe 2.
   const fichier = join(s.workspaces, 'methode-v2.json');
   await page.getByRole('button', { name: 'Exporter…' }).click();
-  await dialog.getByLabel('Fichier de destination').fill(fichier);
+  await choisirFichier(dialog, fichier, 'save');
   await dialog.getByRole('button', { name: 'Exporter' }).click();
   await expect(dialog).toBeHidden();
   const pack = JSON.parse(readFileSync(fichier, 'utf8')) as Json;

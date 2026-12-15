@@ -1457,7 +1457,7 @@ export class RecordingService {
     const recordingConsent = this.recordingConsentState(r.meeting_id);
     const config = await this.call('providers.get', { id: p.configId });
     if (config.capability !== 'transcription') throw new PosError('VALIDATION', `« ${config.label} » n’est pas un moteur de transcription.`);
-    if (!config.enabled) throw new PosError('VALIDATION', `La connexion « ${config.label} » n’est pas activée : activez-la dans « Fournisseurs » avant tout envoi.`);
+    if (!config.enabled) throw new PosError('VALIDATION', `La connexion « ${config.label} » n’est pas activée : activez-la dans « Services d’IA » avant tout envoi.`);
     if (Number(r.size) > TRANSCRIPTION_MAX_UPLOAD_BYTES) throw new PosError('VALIDATION', `L’audio dépasse la taille maximale d’envoi (${TRANSCRIPTION_MAX_UPLOAD_BYTES / 1024 / 1024} Mo) : il ne peut pas être envoyé.`);
     const dataSent = config.embedded
       ? [`le fichier audio « ${r.file_name} » (${Math.ceil(Number(r.size) / 1024)} Ko), préparé et transcrit sur ce poste`, `la langue demandée${p.language ? ` (${p.language})` : ' si elle est choisie'}`, 'aucune donnée ne quitte le poste : le moteur de transcription est inclus dans l’application']

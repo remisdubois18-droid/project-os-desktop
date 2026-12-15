@@ -132,8 +132,8 @@ test('import d’un projet déjà commencé : correspondances, aperçu avec erre
   // D-321 : le Kanban suit le statut par défaut ; cet essai éprouve le rangement libre (K-LIBRE).
   await kanbanSansStatut(page, { name: 'Reprise messagerie' });
   await ongletProjet(page, 'Kanban');
-  // K-LIBRE : une carte importée arrive dans la première colonne, quelle que soit son étape (écrite sur la carte).
-  await expect(page.locator('.kanban-col[aria-label="Colonne À faire"] .kanban-card[data-item-ref="A-3"] [data-testid="kanban-card-step"]')).toHaveText('Statut « Bloquée »');
+  // D-321 : sans réponse du chef de projet, le tableau suit le statut : la carte importée « Bloquée » est dans la colonne de ce statut.
+  await expect(page.locator('.kanban-col[aria-label="Colonne Bloquée"] .kanban-card[data-item-ref="A-3"] [data-testid="kanban-card-step"]')).toHaveText('Statut « Bloquée »');
   await page.locator('.kanban-card[data-item-ref="A-3"] .kanban-card-open').click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toContainText('Importée depuis suivi-projet.csv, ligne 5 (référence d’origine « T-4 »)');

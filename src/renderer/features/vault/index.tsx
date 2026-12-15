@@ -18,10 +18,10 @@ function VaultWelcomeAction() {
     <div className="vault-welcome">
       <p>Voir et régler les accès secrets (mots de passe, clés) gardés sur ce poste.</p>
       <Button variant="secondary" onClick={() => setOpen(true)}>
-        Coffre des secrets…
+        Coffre à mots de passe…
       </Button>
       {open && (
-        <Modal title="Coffre des secrets" onClose={() => setOpen(false)} wide>
+        <Modal title="Coffre à mots de passe" onClose={() => setOpen(false)} wide>
           <VaultPanel onDone={() => setOpen(false)} />
         </Modal>
       )}
@@ -34,7 +34,7 @@ export const vaultFeature: FeatureModule = {
   sections: [
     {
       key: 'vault',
-      label: 'Coffre des secrets',
+      label: 'Coffre à mots de passe',
       order: 91,
       render: () => (
         <>

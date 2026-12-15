@@ -1,7 +1,7 @@
 /**
  * Chantier L, lots FMT-0 et FMT-1 (écran des formats mis à jour par la mission 2 : classeurs et présentations) — parcours réel dans l'application assemblée : importer un modèle ODF texte
  * (`.odt`) par la boîte de dialogue, relier ses emplacements, prévisualiser, publier, générer un document `.odt` pour
- * un projet ; puis l'écran « Formats pris en charge » (lecture seule), fidèle à la matrice.
+ * un projet ; puis l'écran « Types de fichiers lus » (lecture seule), fidèle à la matrice.
  */
 import { expect, test, type Page } from '@playwright/test';
 import { copyFileSync } from 'node:fs';
@@ -102,9 +102,9 @@ test('modèle ODT : import, correspondances, aperçu, génération d’un .odt ;
   expect(readZipPart(generated, 'content.xml')).toContain('<text:bookmark-start text:name="pos:objectif"/>Moderniser l’intranet');
   expect(readZipPart(generated, 'mimetype')).toBe('application/vnd.oasis.opendocument.text');
 
-  // 4. Écran « Formats pris en charge » : lecture seule, fidèle à la matrice.
-  await nav.getByRole('button', { name: 'Formats pris en charge', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Formats pris en charge', exact: true })).toBeVisible();
+  // 4. Écran « Types de fichiers lus » : lecture seule, fidèle à la matrice.
+  await nav.getByRole('button', { name: 'Types de fichiers lus', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Types de fichiers lus', exact: true })).toBeVisible();
   // Demande U-4 (guide du ton) : tableau principal sans module, lot ni fidélité ; état court ; phrase sans « (s) ».
   // Formats distincts, pas les lignes format × module (MC73-L-1) : 31 formats couverts ; MPP/MPX partiel reste visible dans le tableau complet.
   await expect(page.locator('[data-formats-summary]')).toHaveText('31 formats pris en charge.');

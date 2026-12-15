@@ -14,7 +14,7 @@ import { checksumOf } from '../../src/backend/util/hash';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { phasesMethod_1_3_0 } from '../../src/core/methods/builtin';
 import { buildPack, serializePack } from '../../src/core/studio/pack';
-import { launch, sandbox, type Sandbox } from './app';
+import { launch, sandbox, type Sandbox, choisirFichier } from './app';
 import { tabUntilFocused } from './helpers/keyboard';
 import { carte, cartesCompletes, ouvrirToutesLesVersions, rubrique } from './helpers/studio-galerie';
 
@@ -208,8 +208,7 @@ test('(ii) quatre chemins : adapter, assistant, méthode vide, importer un fichi
   // Importer un fichier : le fichier est lu, puis importé.
   const fichier = fichierDeMethode(s, 'user.mairie', 'Méthode Mairie');
   await bouton(band, 'Importer un fichier').click();
-  await dialog.getByLabel('Fichier du pack').fill(fichier);
-  await dialog.getByRole('button', { name: 'Lire le pack' }).click();
+  await choisirFichier(dialog, fichier, 'open');
   await expect(dialog.getByLabel('Aperçu du pack')).toContainText('Méthode Mairie');
   await dialog.getByRole('button', { name: 'Importer', exact: true }).click();
   await expect(dialog).toBeHidden();
@@ -270,7 +269,7 @@ test('(iii) carte : utiliser, ouvrir, copier, plus (nouvelle version, exporter, 
   await expect(menu.getByRole('button')).toHaveText(['Nouvelle version', 'Exporter la version…', 'Archiver…']);
   await bouton(menu, 'Exporter la version 1.0.0 de « Méthode Atelier »').click();
   const cible = join(s.root, 'atelier-export.json');
-  await dialog.getByLabel('Fichier de destination').fill(cible);
+  await choisirFichier(dialog, cible, 'save');
   await dialog.getByRole('button', { name: 'Exporter', exact: true }).click();
   await expect(dialog).toBeHidden();
   expect(existsSync(cible)).toBe(true);
