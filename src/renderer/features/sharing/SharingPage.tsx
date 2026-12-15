@@ -1,7 +1,7 @@
 /**
  * Rubrique « Partage de projets » (F2, UC-42 partiel, UC-03 partiel, UC-37) : de haut en bas, le dossier partagé, les deux gestes
- * (enregistrer un projet, ouvrir un projet) et « Mon nom ». Rangée sous « Plus » : une personne qui ne partage rien ne voit aucun mot
- * nouveau ailleurs. En espace d'équipe, les deux gestes sont remplacés par une phrase (les projets s'y partagent par les droits).
+ * (enregistrer un projet, ouvrir un projet) et « Mon nom ». Rangée dans « Paramètres » (D-348) : une personne qui ne partage
+ * rien ne voit aucun mot nouveau ailleurs. En espace d'équipe, les deux gestes sont remplacés par une phrase (les projets s'y partagent par les droits).
  * Le nom est confirmé au premier geste de partage (fenêtre `NameDialog`) ; sa seule modification passe par la même fenêtre.
  */
 import { useEffect, useRef, useState } from 'react';

@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_SPACE, SPACES, spaceMenu, spaceOfEntry } from '../../src/core/ui/spaces';
 import { SHELL_KEYS } from '../../src/core/ui/templates';
 import { workspaceSections } from '../../src/renderer/features/registry';
-import { keyOfRoute, routeOf, SHELL_ENTRIES, spaceLandingRoute, spaceOfRoute } from '../../src/renderer/shell/menu/model';
+import { keyOfRoute, routeOf, routeToRemember, SHELL_ENTRIES, spaceLandingRoute, spaceOfRoute } from '../../src/renderer/shell/menu/model';
 
 const available = () => [...SHELL_ENTRIES.map((e) => ({ key: e.key, label: e.label })), ...workspaceSections().map((s) => ({ key: s.key, label: s.label }))];
 const help = new Set<string>([SHELL_KEYS.help]);
@@ -70,5 +70,12 @@ describe('D-348 : cinq parties', () => {
     expect(spaceLandingRoute('projet', undefined)).toEqual({ kind: 'project-choice' });
     expect(spaceLandingRoute('studio', 'studio')).toEqual({ kind: 'section', key: 'studio' });
     expect(spaceLandingRoute('portefeuille', SHELL_KEYS.projects)).toEqual({ kind: 'projects' });
+  });
+
+  it('retour dans une partie : l’écran gardé ne rejoue pas le lien direct (fiche, retour, onglet, ancre)', () => {
+    expect(routeToRemember({ kind: 'project', projectId: 'p', tab: 'tab:raid', itemId: 'i', returnTo: 'my-work', anchor: 'a' })).toEqual({ kind: 'project', projectId: 'p' });
+    expect(routeToRemember({ kind: 'section', key: 'decisions', anchor: 'd-1' })).toEqual({ kind: 'section', key: 'decisions' });
+    expect(routeToRemember({ kind: 'my-work' })).toEqual({ kind: 'my-work' });
+    expect(routeToRemember({ kind: 'project-choice' })).toEqual({ kind: 'project-choice' });
   });
 });

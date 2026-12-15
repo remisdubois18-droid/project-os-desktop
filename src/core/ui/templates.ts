@@ -1,8 +1,9 @@
 /**
  * Modèles fournis « Personne seule », « Essentiel » et « Complet » (chantier U, lot U3 ; ADR-U1 v3 §6.1 ; A1, D-59) : dans le code, ils évoluent avec
  * l'application ; une disposition personnelle n'en garde que `base`. Libellés des rubriques inchangés : le menu ne
- * renomme rien, il range. Une rubrique absente d'un modèle reste dans « Toutes les rubriques » (rien n'est retiré de
- * l'application).
+ * renomme rien, il range.
+ * D-348 : l'écran ne lit plus ces modèles (menus fixes des cinq parties, `spaces.ts`) ; ils restent pour la disposition
+ * gardée par la partie locale (module `ui`), à retirer avec elle.
  */
 import type { HomeLayout, MenuLayout, ProvidedTemplate } from './layout';
 
@@ -67,7 +68,7 @@ const PERSONNE_SEULE: GroupDef[] = [QUOTIDIEN, PROJETS, REUNIONS_DOCUMENTS, { ..
 /** Disposition du menu d'un modèle fourni. */
 export function providedMenu(template: ProvidedTemplate): MenuLayout {
   const groups = template === 'complet' ? COMPLET : template === 'personne-seule' ? PERSONNE_SEULE : ESSENTIEL;
-  // Rubriques connues que le modèle ne range pas : retirées du menu, toujours dans « Toutes les rubriques ». Une rubrique
+  // Rubriques connues que le modèle ne range pas : retirées du menu de ce modèle. Une rubrique
   // inconnue des modèles (module nouveau, extension) va dans « Autres rubriques », jamais retirée sans action.
   const placed = new Set(groups.flatMap((g) => g.entries));
   const hidden = COMPLET.flatMap((g) => g.entries).filter((k) => !placed.has(k));
