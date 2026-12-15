@@ -59,11 +59,15 @@ describe('referenceSpans', () => {
 
 describe('dessin et écarts', () => {
   const week = createWorkCalendar({ weekdays: [1, 2, 3, 4, 5] });
-  it('trait de marge en jours civils jusqu’à la fin au plus tard ; aucun pour un jalon ou une marge nulle', () => {
+  it('trait de marge en jours civils jusqu’à la fin au plus tard ; aucun pour une marge nulle ; un jalon aussi (D-333)', () => {
     const row = { start: '2031-10-13', end: '2031-10-17', milestone: false, phase: false };
     expect(barExtras(row, { totalFloat: 1, lateFinish: '2031-10-20' }, undefined).floatPx).toBe(96);
     expect(barExtras(row, { totalFloat: 0, lateFinish: '2031-10-17' }, undefined).floatPx).toBe(0);
-    expect(barExtras({ ...row, milestone: true }, { totalFloat: 3, lateFinish: '2031-10-22' }, undefined).floatPx).toBe(0);
+    // D-333 (limite de D-329 levée) : jalon le 17, au plus tard le 22 → 5 jours civils.
+    expect(barExtras({ ...row, start: '2031-10-17', milestone: true }, { totalFloat: 3, lateFinish: '2031-10-22' }, undefined).floatPx).toBe(160);
+    // Repère de la référence d'un jalon : largeur 0, au jour de la référence (2 jours avant).
+    expect(barExtras({ ...row, start: '2031-10-17', milestone: true }, undefined, { start: '2031-10-15', end: '2031-10-15' }).ref).toEqual({ left: -64, width: 0 });
+    expect(barExtras({ ...row, phase: true, milestone: true }, { totalFloat: 3, lateFinish: '2031-10-22' }, undefined).floatPx).toBe(0);
   });
 
   it('barre de la référence placée depuis le bord gauche de la barre actuelle ; aucune pour un ajouté', () => {
