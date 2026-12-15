@@ -38,7 +38,8 @@ const COMPLET: GroupDef[] = [
   { key: 'reunions', label: 'Réunions', entries: [SHELL_KEYS.meetings, 'recordings'] },
   { key: 'documents', label: 'Documents', entries: ['documents', 'documents-formats'] },
   { key: 'calendrier', label: 'Calendrier', entries: ['workdays'] },
-  { key: 'reglages', label: 'Réglages', entries: ['studio', 'extensions', 'connectors', 'providers', 'imports', 'backup', 'journal'] },
+  // Mises à jour de l'application (D-338) : réglage du poste, avec la sauvegarde.
+  { key: 'reglages', label: 'Réglages', entries: ['studio', 'extensions', 'connectors', 'providers', 'imports', 'backup', 'updates', 'journal'] },
 ];
 
 const ESSENTIEL: GroupDef[] = [
@@ -70,6 +71,7 @@ const PERSONNE_SEULE: GroupDef[] = [
       'imports',
       'journal',
       'vault',
+      'updates',
     ],
   },
 ];

@@ -1,0 +1,395 @@
+/**
+ * D-338 (audit du 2026-12-11, SEC-04, US-006) — mise à jour de l'application : règles pures (versions, noms, adresses), avis de
+ * version signé (Ed25519) et ses refus, parcours du processus principal (vérifier, télécharger, contrôler, confirmer, lancer à la
+ * fin), source dossier et adresse https, signature Windows exigée quand un éditeur est posé, outils de publication
+ * (`update:keygen`, `update:sign`), réglage du poste dans `settings.json` et méthodes `shell.*`.
+ */
+import { execFileSync } from 'node:child_process';
+import { createHash, generateKeyPairSync, sign, type KeyObject } from 'node:crypto';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { AppSettingsStore } from '../../src/backend/app/settings';
+import { shellParams } from '../../src/core/contracts/api/shell';
+import { compareVersions, installerUrlOf, isSafeInstallerName, manifestUrlOf, parseUpdatePayload, UPDATE_MANIFEST_NAME } from '../../src/core/updates/manifest';
+import { SecretClipboard } from '../../src/main/secret-clipboard';
+import { createShellHandlers } from '../../src/main/shell-handlers';
+import type { TrustedUpdateKey } from '../../src/main/updates/trusted-keys';
+import { TRUSTED_UPDATE_KEYS, TRUSTED_WINDOWS_PUBLISHER } from '../../src/main/updates/trusted-keys';
+import { AppUpdater, storedUpdateSettingsOf, type StoredUpdateSettings, type UpdaterDeps } from '../../src/main/updates/updater';
+import { updateKeyIdOf, verifyUpdateManifest } from '../../src/main/updates/verify';
+
+const tmp = (p: string) => mkdtempSync(join(tmpdir(), `pos-d338-${p}-`));
+
+function keyPair(): { privateKey: KeyObject; trusted: TrustedUpdateKey } {
+  const { publicKey, privateKey } = generateKeyPairSync('ed25519');
+  return { privateKey, trusted: { id: updateKeyIdOf(publicKey), publicKeyPem: publicKey.export({ type: 'spki', format: 'pem' }).toString(), label: 'essai' } };
+}
+
+const sha = (b: Uint8Array) => createHash('sha256').update(b).digest('hex');
+
+/** Avis signé pour `installer` (octets), version et clé données ; `mutate` modifie le contenu avant signature. */
+function manifestFor(privateKey: KeyObject, keyId: string, installer: Uint8Array, version: string, opts: { file?: string; mutate?: (p: Record<string, unknown>) => void } = {}): string {
+  const file = opts.file ?? `Project-OS-Setup-${version}.exe`;
+  const p: Record<string, unknown> = { product: 'project-os', version, publishedAt: '2026-12-15', notes: 'Corrections.\nNouveautés.', platform: 'win32-x64', installer: { file, size: installer.byteLength, sha256: sha(installer) } };
+  opts.mutate?.(p);
+  const payload = JSON.stringify(p);
+  return JSON.stringify({ format: 1, keyId, payload, signature: sign(null, Buffer.from(payload), privateKey).toString('base64') });
+}
+
+/** Dossier de mise à jour : installateur + avis. */
+function publishFolder(privateKey: KeyObject, keyId: string, version: string, bytes = Buffer.from(`installateur ${version} `.repeat(5000))) {
+  const dir = tmp('source');
+  const file = `Project-OS-Setup-${version}.exe`;
+  writeFileSync(join(dir, file), bytes);
+  writeFileSync(join(dir, UPDATE_MANIFEST_NAME), manifestFor(privateKey, keyId, bytes, version));
+  return { dir, file, bytes };
+}
+
+function harness(over: Partial<UpdaterDeps> & { stored?: StoredUpdateSettings } = {}) {
+  let stored: StoredUpdateSettings = over.stored ?? { source: null, autoCheck: true, lastCheckDay: null };
+  const launched: string[] = [];
+  const confirms: { version: string; notes: string; windowsSigned: boolean }[] = [];
+  let quits = 0;
+  const downloads = tmp('telechargements');
+  const deps: UpdaterDeps = {
+    currentVersion: '0.9.0',
+    keys: [],
+    windowsPublisher: null,
+    canInstall: true,
+    read: () => stored,
+    write: (n) => void (stored = n),
+    today: () => '2026-12-15',
+    now: () => new Date('2026-12-15T08:00:00Z'),
+    fetchText: () => Promise.reject(new Error('réseau non prévu')),
+    openUrl: () => {
+      throw new Error('réseau non prévu');
+    },
+    downloadsDir: () => downloads,
+    confirm: async (info) => {
+      confirms.push(info);
+      return true;
+    },
+    requestQuit: () => void quits++,
+    launchInstaller: (p) => void launched.push(p),
+    ...over,
+  };
+  return { u: new AppUpdater(deps), stored: () => stored, launched, confirms, quits: () => quits, downloads };
+}
+
+describe('règles pures', () => {
+  it('compare les versions X.Y.Z par nombres, refuse les autres formes', () => {
+    expect(compareVersions('0.10.0', '0.9.0')).toBeGreaterThan(0);
+    expect(compareVersions('1.0.0', '1.0.0')).toBe(0);
+    expect(compareVersions('0.9.1', '0.10.0')).toBeLessThan(0);
+    for (const bad of ['1.0', '1.0.0-beta', 'v1.0.0', '01.0.0', '1.0.0.0']) expect(() => compareVersions(bad, '1.0.0'), bad).toThrow();
+  });
+  it('nom d’installateur : un nom simple en .exe, aucun dossier ni « .. »', () => {
+    expect(isSafeInstallerName('Project-OS-Setup-0.10.0.exe')).toBe(true);
+    expect(isSafeInstallerName('Project OS Setup (1).exe')).toBe(true);
+    for (const bad of ['../x.exe', 'a/b.exe', 'a\\b.exe', 'x.msi', 'x..exe', '.exe', 'C:x.exe', '-x.exe']) expect(isSafeInstallerName(bad), bad).toBe(false);
+  });
+  it('adresse : https seule, sans identifiant ; dossier ou avis ; installateur à côté de l’avis', () => {
+    expect(manifestUrlOf('https://exemple.fr/versions')).toBe('https://exemple.fr/versions/project-os-update.json');
+    expect(manifestUrlOf('https://github.com/o/r/releases/latest/download/')).toBe('https://github.com/o/r/releases/latest/download/project-os-update.json');
+    expect(manifestUrlOf('https://exemple.fr/a/avis.json')).toBe('https://exemple.fr/a/avis.json');
+    for (const bad of ['http://exemple.fr/', 'file:///C:/x', 'https://moi:secret@exemple.fr/', 'pas une adresse', 'javascript:alert(1)']) expect(manifestUrlOf(bad), bad).toBeNull();
+    expect(installerUrlOf('https://exemple.fr/v/project-os-update.json', 'Project OS Setup 1.0.0.exe')).toBe('https://exemple.fr/v/Project%20OS%20Setup%201.0.0.exe');
+    expect(installerUrlOf('https://exemple.fr/v/project-os-update.json', '../x.exe')).toBeNull();
+  });
+  it('contenu signé : forme stricte (produit, plateforme, empreinte, champ inconnu)', () => {
+    const ok = { product: 'project-os', version: '1.0.0', publishedAt: '2026-12-15', notes: '', platform: 'win32-x64', installer: { file: 'Project-OS-Setup-1.0.0.exe', size: 10, sha256: 'a'.repeat(64) } };
+    expect(parseUpdatePayload(JSON.stringify(ok)).version).toBe('1.0.0');
+    for (const bad of [{ ...ok, product: 'autre' }, { ...ok, platform: 'linux-x64' }, { ...ok, installer: { ...ok.installer, sha256: 'A'.repeat(64) } }, { ...ok, extra: 1 }, { ...ok, installer: { ...ok.installer, size: 0 } }]) {
+      expect(() => parseUpdatePayload(JSON.stringify(bad))).toThrow(/refusé/);
+    }
+  });
+});
+
+describe('avis de version signé', () => {
+  const { privateKey, trusted } = keyPair();
+  const bytes = Buffer.from('installateur');
+  it('accepté : signé par une clé connue', () => {
+    expect(verifyUpdateManifest(manifestFor(privateKey, trusted.id, bytes, '1.0.0'), [trusted]).installer.sha256).toBe(sha(bytes));
+  });
+  it('refusé : contenu modifié après signature (empreinte remplacée)', () => {
+    const env = JSON.parse(manifestFor(privateKey, trusted.id, bytes, '1.0.0')) as { payload: string };
+    env.payload = env.payload.replace(sha(bytes), 'b'.repeat(64));
+    expect(() => verifyUpdateManifest(JSON.stringify(env), [trusted])).toThrow(/signature .* fausse/);
+  });
+  it('refusé : clé inconnue de cette version, ou aucune clé', () => {
+    const other = keyPair();
+    expect(() => verifyUpdateManifest(manifestFor(other.privateKey, other.trusted.id, bytes, '1.0.0'), [trusted])).toThrow(/ne connaît pas/);
+    expect(() => verifyUpdateManifest(manifestFor(privateKey, trusted.id, bytes, '1.0.0'), [])).toThrow(/ne connaît pas/);
+  });
+  it('refusé : signature d’une autre clé sous l’empreinte de la clé connue', () => {
+    const other = keyPair();
+    expect(() => verifyUpdateManifest(manifestFor(other.privateKey, trusted.id, bytes, '1.0.0'), [trusted])).toThrow(/signature .* fausse/);
+  });
+  it('refusé : clé enregistrée dont l’empreinte ne correspond pas', () => {
+    const other = keyPair();
+    expect(() => verifyUpdateManifest(manifestFor(privateKey, trusted.id, bytes, '1.0.0'), [{ ...other.trusted, id: trusted.id }])).toThrow(/incohérente/);
+  });
+  it('refusé : forme illisible', () => {
+    expect(() => verifyUpdateManifest('{', [trusted])).toThrow(/JSON/);
+    expect(() => verifyUpdateManifest(JSON.stringify({ format: 2 }), [trusted])).toThrow(/illisible/);
+  });
+});
+
+describe('la version livrée', () => {
+  it('ne connaît encore aucune clé (mises à jour désactivées) et n’exige pas encore de signature Windows', () => {
+    expect(TRUSTED_UPDATE_KEYS).toEqual([]);
+    expect(TRUSTED_WINDOWS_PUBLISHER).toBeNull();
+  });
+});
+
+describe('vérifier', () => {
+  const { privateKey, trusted } = keyPair();
+  it('sans clé : désactivé, rien n’est lu ; sans source : rien n’est lu', async () => {
+    expect((await harness().u.check('manual')).outcome).toBe('disabled');
+    expect((await harness({ keys: [trusted] }).u.check('manual')).outcome).toBe('no_source');
+  });
+  it('dossier : version plus récente annoncée, même version à jour, plus ancienne à jour', async () => {
+    for (const [v, outcome] of [
+      ['0.10.0', 'available'],
+      ['0.9.0', 'up_to_date'],
+      ['0.8.5', 'up_to_date'],
+    ] as const) {
+      const src = publishFolder(privateKey, trusted.id, v);
+      const h = harness({ keys: [trusted], stored: { source: { kind: 'folder', path: src.dir }, autoCheck: true, lastCheckDay: null } });
+      const c = await h.u.check('manual');
+      expect(c.outcome, v).toBe(outcome);
+      if (outcome === 'available') expect(c.available).toEqual({ version: v, publishedAt: '2026-12-15', notes: 'Corrections.\nNouveautés.', size: src.bytes.byteLength });
+      expect(h.u.state().lastCheck).toEqual(c);
+    }
+  });
+  it('dossier vide ou avis falsifié : échec dit en clair, jamais « disponible »', async () => {
+    const empty = tmp('vide');
+    const h = harness({ keys: [trusted], stored: { source: { kind: 'folder', path: empty }, autoCheck: true, lastCheckDay: null } });
+    const c = await h.u.check('manual');
+    expect(c.outcome).toBe('failed');
+    expect(c.message).toMatch(/Aucun avis de version/);
+    const other = keyPair();
+    const src = publishFolder(other.privateKey, trusted.id, '0.10.0');
+    const h2 = harness({ keys: [trusted], stored: { source: { kind: 'folder', path: src.dir }, autoCheck: true, lastCheckDay: null } });
+    expect(await h2.u.check('manual')).toMatchObject({ outcome: 'failed', message: expect.stringMatching(/signature/) });
+  });
+  it('au lancement : seulement si activé et une fois par jour ; jour noté même si la source est injoignable', async () => {
+    const off = harness({ keys: [trusted], stored: { source: { kind: 'folder', path: tmp('x') }, autoCheck: false, lastCheckDay: null } });
+    expect((await off.u.check('startup')).outcome).toBe('skipped');
+    expect(off.stored().lastCheckDay).toBeNull();
+    const on = harness({ keys: [trusted], stored: { source: { kind: 'folder', path: join(tmp('x'), 'absent') }, autoCheck: true, lastCheckDay: null } });
+    expect((await on.u.check('startup')).outcome).toBe('failed');
+    expect(on.stored().lastCheckDay).toBe('2026-12-15');
+    expect((await on.u.check('startup')).outcome).toBe('skipped');
+    // « Vérifier maintenant » ne dépend pas du jour.
+    expect((await on.u.check('manual')).outcome).toBe('failed');
+  });
+  it('adresse https : avis lu par le port réseau, à l’adresse calculée', async () => {
+    const bytes = Buffer.from('x'.repeat(1000));
+    const asked: string[] = [];
+    const h = harness({
+      keys: [trusted],
+      stored: { source: { kind: 'url', url: 'https://exemple.fr/versions/' }, autoCheck: true, lastCheckDay: null },
+      fetchText: async (url) => {
+        asked.push(url);
+        return manifestFor(privateKey, trusted.id, bytes, '1.2.3');
+      },
+    });
+    expect((await h.u.check('manual')).available?.version).toBe('1.2.3');
+    expect(asked).toEqual(['https://exemple.fr/versions/project-os-update.json']);
+  });
+});
+
+describe('réglage de la source', () => {
+  it('dossier complet exigé, adresse https exigée ; changer de source oublie la dernière vérification', async () => {
+    const { trusted } = keyPair();
+    const h = harness({ keys: [trusted] });
+    expect(() => h.u.setSettings({ source: { kind: 'folder', path: 'relatif/dossier' } })).toThrow(/dossier complet/);
+    expect(() => h.u.setSettings({ source: { kind: 'url', url: 'http://exemple.fr' } })).toThrow(/https/);
+    const dir = tmp('src');
+    expect(h.u.setSettings({ source: { kind: 'folder', path: ` ${dir} ` } }).settings).toEqual({ source: { kind: 'folder', path: dir }, autoCheck: true });
+    await h.u.check('manual');
+    expect(h.u.state().lastCheck).not.toBeNull();
+    expect(h.u.setSettings({ autoCheck: false }).lastCheck).not.toBeNull();
+    expect(h.u.setSettings({ source: null }).lastCheck).toBeNull();
+    expect(h.stored()).toEqual({ source: null, autoCheck: false, lastCheckDay: null });
+  });
+});
+
+describe('installer', () => {
+  const { privateKey, trusted } = keyPair();
+  const folderHarness = (version = '0.10.0', over: Partial<UpdaterDeps> = {}) => {
+    const src = publishFolder(privateKey, trusted.id, version);
+    return { src, ...harness({ keys: [trusted], stored: { source: { kind: 'folder', path: src.dir }, autoCheck: true, lastCheckDay: null }, ...over }) };
+  };
+
+  it('parcours complet : copie contrôlée, confirmation, fermeture demandée, lancement à la fin après contrôle de l’empreinte', async () => {
+    const h = folderHarness();
+    expect(await h.u.install('0.10.0')).toEqual({ outcome: 'restarting' });
+    expect(h.confirms).toEqual([{ version: '0.10.0', notes: 'Corrections.\nNouveautés.', windowsSigned: false }]);
+    expect(h.quits()).toBe(1);
+    const dest = join(h.downloads, '0.10.0', h.src.file);
+    expect(readFileSync(dest)).toEqual(h.src.bytes);
+    expect(existsSync(`${dest}.part`)).toBe(false);
+    expect(h.u.hasPending()).toBe(true);
+    expect(h.u.launchPendingAtQuit((p) => readFileSync(p))).toBe(true);
+    expect(h.launched).toEqual([dest]);
+    expect(h.u.hasPending()).toBe(false);
+  });
+
+  it('installateur remplacé après le contrôle : il n’est pas lancé', async () => {
+    const h = folderHarness();
+    await h.u.install('0.10.0');
+    const dest = join(h.downloads, '0.10.0', h.src.file);
+    writeFileSync(dest, Buffer.from('autre programme'));
+    expect(h.u.launchPendingAtQuit((p) => readFileSync(p))).toBe(false);
+    expect(h.launched).toEqual([]);
+  });
+
+  it('« Plus tard » : rien n’est prévu ; « pas maintenant » à la fermeture : l’installation prévue est oubliée', async () => {
+    const h = folderHarness('0.10.0', { confirm: async () => false });
+    expect(await h.u.install('0.10.0')).toEqual({ outcome: 'cancelled' });
+    expect(h.quits()).toBe(0);
+    expect(h.u.hasPending()).toBe(false);
+    const h2 = folderHarness();
+    await h2.u.install('0.10.0');
+    h2.u.cancelPending();
+    expect(h2.u.launchPendingAtQuit((p) => readFileSync(p))).toBe(false);
+  });
+
+  it('installateur modifié dans le dossier (empreinte différente) : refusé, rien n’est gardé ni lancé', async () => {
+    const h = folderHarness();
+    const tampered = Buffer.from(h.src.bytes);
+    tampered[10] = tampered[10]! ^ 0xff;
+    writeFileSync(join(h.src.dir, h.src.file), tampered);
+    const r = await h.u.install('0.10.0');
+    expect(r).toMatchObject({ outcome: 'failed', message: expect.stringMatching(/empreinte/) });
+    expect(h.confirms).toEqual([]);
+    expect(readdirSync(join(h.downloads, '0.10.0'))).toEqual([]);
+  });
+
+  it('installateur plus gros ou incomplet : refusé', async () => {
+    const big = folderHarness();
+    writeFileSync(join(big.src.dir, big.src.file), Buffer.concat([big.src.bytes, Buffer.from('en plus')]));
+    expect(await big.u.install('0.10.0')).toMatchObject({ outcome: 'failed', message: expect.stringMatching(/plus gros/) });
+    const small = folderHarness();
+    writeFileSync(join(small.src.dir, small.src.file), small.src.bytes.subarray(0, 100));
+    expect(await small.u.install('0.10.0')).toMatchObject({ outcome: 'failed', message: expect.stringMatching(/incomplet/) });
+  });
+
+  it('refus : version changée entre-temps, version pas plus récente, application non installée, installateur absent', async () => {
+    expect(await folderHarness().u.install('0.11.0')).toMatchObject({ outcome: 'failed', message: expect.stringMatching(/a changé/) });
+    expect(await folderHarness('0.9.0').u.install('0.9.0')).toMatchObject({ outcome: 'failed', message: expect.stringMatching(/pas plus récente/) });
+    expect(await folderHarness('0.10.0', { canInstall: false }).u.install('0.10.0')).toMatchObject({ outcome: 'failed', message: expect.stringMatching(/installée sous Windows/) });
+    const gone = folderHarness();
+    rmSync(join(gone.src.dir, gone.src.file));
+    expect(await gone.u.install('0.10.0')).toMatchObject({ outcome: 'failed', message: expect.stringMatching(/absent/) });
+  });
+
+  it('téléchargements d’autres versions retirés ; un installateur déjà contrôlé est réutilisé', async () => {
+    const h = folderHarness();
+    mkdirSync(join(h.downloads, '0.9.5'), { recursive: true });
+    writeFileSync(join(h.downloads, '0.9.5', 'vieux.exe'), 'x');
+    await h.u.install('0.10.0');
+    expect(readdirSync(h.downloads)).toEqual(['0.10.0']);
+  });
+
+  it('adresse https : installateur lu à côté de l’avis par le port réseau', async () => {
+    const bytes = Buffer.from('y'.repeat(70_000));
+    const opened: string[] = [];
+    const h = harness({
+      keys: [trusted],
+      stored: { source: { kind: 'url', url: 'https://exemple.fr/v' }, autoCheck: true, lastCheckDay: null },
+      fetchText: async () => manifestFor(privateKey, trusted.id, bytes, '1.0.0'),
+      openUrl: (url) => {
+        opened.push(url);
+        return (async function* () {
+          for (let i = 0; i < bytes.length; i += 16_384) yield bytes.subarray(i, i + 16_384);
+        })();
+      },
+    });
+    expect(await h.u.install('1.0.0')).toEqual({ outcome: 'restarting' });
+    expect(opened).toEqual(['https://exemple.fr/v/Project-OS-Setup-1.0.0.exe']);
+  });
+
+  it('signature Windows exigée : éditeur attendu et statut « Valid », sinon refus', async () => {
+    const publisher = 'CN=Éditeur, C=FR';
+    const bad = folderHarness('0.10.0', { windowsPublisher: publisher, windowsSignatureOf: async () => ({ status: 'NotSigned', subject: '' }) });
+    expect(await bad.u.install('0.10.0')).toMatchObject({ outcome: 'failed', message: expect.stringMatching(/pas signé par l’éditeur attendu/) });
+    expect(bad.confirms).toEqual([]);
+    const wrong = folderHarness('0.10.0', { windowsPublisher: publisher, windowsSignatureOf: async () => ({ status: 'Valid', subject: 'CN=Autre' }) });
+    expect((await wrong.u.install('0.10.0')).outcome).toBe('failed');
+    const missing = folderHarness('0.10.0', { windowsPublisher: publisher, windowsSignatureOf: undefined });
+    expect((await missing.u.install('0.10.0')).outcome).toBe('failed');
+    const ok = folderHarness('0.10.0', { windowsPublisher: publisher, windowsSignatureOf: async () => ({ status: 'Valid', subject: publisher }) });
+    expect(await ok.u.install('0.10.0')).toEqual({ outcome: 'restarting' });
+    expect(ok.confirms[0]?.windowsSigned).toBe(true);
+    expect(ok.u.state().windowsSignature).toBe('required');
+  });
+
+  it('une seule installation à la fois', async () => {
+    const h = folderHarness();
+    await h.u.install('0.10.0');
+    expect(await h.u.install('0.10.0')).toMatchObject({ outcome: 'failed', message: expect.stringMatching(/déjà en cours/) });
+  });
+});
+
+describe('outils de publication', () => {
+  it('keygen puis sign : l’avis produit est accepté par l’application avec la clé affichée ; garde sur le nom', () => {
+    const dir = tmp('publication');
+    const keyFile = join(dir, 'cle', 'update-signing-key.pem');
+    const out = execFileSync(process.execPath, ['scripts/update/keygen.mjs', '--out', keyFile], { encoding: 'utf8' });
+    const id = /id: '([0-9a-f]{16})'/.exec(out)![1]!;
+    const pem = JSON.parse(/publicKeyPem: (".*"),/.exec(out)![1]!) as string;
+    expect(() => execFileSync(process.execPath, ['scripts/update/keygen.mjs', '--out', keyFile], { stdio: 'pipe' })).toThrow();
+    const installer = join(dir, 'Project-OS-Setup-0.10.0.exe');
+    writeFileSync(installer, Buffer.from('installateur de test'));
+    writeFileSync(join(dir, 'notes.txt'), 'Ligne 1\r\nLigne 2\r\n');
+    const signed = execFileSync(process.execPath, ['scripts/update/sign-release.mjs', installer, '--key', keyFile, '--notes', join(dir, 'notes.txt'), '--version', '0.10.0', '--date', '2026-12-15'], { encoding: 'utf8', stdio: 'pipe' });
+    expect(signed).toMatch(/Avis de version écrit/);
+    const p = verifyUpdateManifest(readFileSync(join(dir, UPDATE_MANIFEST_NAME), 'utf8'), [{ id, publicKeyPem: pem, label: 'essai' }]);
+    expect(p).toMatchObject({ version: '0.10.0', notes: 'Ligne 1\nLigne 2', installer: { file: 'Project-OS-Setup-0.10.0.exe', sha256: sha(readFileSync(installer)) } });
+    const wrongName = join(dir, 'Project-OS-Setup-0.8.0.exe');
+    writeFileSync(wrongName, 'x');
+    expect(() => execFileSync(process.execPath, ['scripts/update/sign-release.mjs', wrongName, '--key', keyFile, '--version', '0.10.0'], { stdio: 'pipe' })).toThrow();
+  });
+});
+
+describe('réglage du poste et méthodes shell.*', () => {
+  it('contrat : paramètres stricts', () => {
+    expect(shellParams['shell.getUpdateState'].safeParse({}).success).toBe(true);
+    const set = shellParams['shell.setUpdateSettings'];
+    for (const ok of [{ source: 'none' }, { source: 'folder', folderPath: 'D:\\v' }, { source: 'url', url: 'https://x' }, { autoCheck: false }, {}]) expect(set.safeParse(ok).success, JSON.stringify(ok)).toBe(true);
+    for (const bad of [{ source: 'ftp' }, { source: 'folder' }, { source: 'url' }, { folderPath: 'D:\\v' }, { source: 'url', url: 'https://x', folderPath: 'D:\\v' }, { source: { kind: 'folder', path: 'x' } }, { autoCheck: 'oui' }, { extra: 1 }]) expect(set.safeParse(bad).success, JSON.stringify(bad)).toBe(false);
+    expect(shellParams['shell.checkForUpdate'].safeParse({ trigger: 'startup' }).success).toBe(true);
+    expect(shellParams['shell.checkForUpdate'].safeParse({ trigger: 'souvent' }).success).toBe(false);
+    expect(shellParams['shell.installUpdate'].safeParse({ version: '0.10.0' }).success).toBe(true);
+    expect(shellParams['shell.installUpdate'].safeParse({}).success).toBe(false);
+  });
+
+  it('settings.json : absent = aucune source ; écrit puis relu ; illisible = aucune source sans perdre le reste', () => {
+    const dir = tmp('reglages');
+    const store = new AppSettingsStore(dir);
+    expect(storedUpdateSettingsOf(store.get().updates)).toEqual({ source: null, autoCheck: true, lastCheckDay: null });
+    store.update((d) => void (d.updates = { source: { kind: 'folder', path: '/v' }, autoCheck: false, lastCheckDay: '2026-12-15' }));
+    expect(new AppSettingsStore(dir).get().updates).toEqual({ source: { kind: 'folder', path: '/v' }, autoCheck: false, lastCheckDay: '2026-12-15' });
+    const raw = JSON.parse(readFileSync(join(dir, 'settings.json'), 'utf8')) as Record<string, unknown>;
+    writeFileSync(join(dir, 'settings.json'), JSON.stringify({ ...raw, updates: { source: 42 } }));
+    const again = new AppSettingsStore(dir).get();
+    expect(again.updates).toBeUndefined();
+    expect(again.desktopReminders).toBe(true);
+  });
+
+  it('les méthodes passent par le service du processus principal ; source refusée = VALIDATION ; sans service = UNSUPPORTED', async () => {
+    const { trusted } = keyPair();
+    const h = harness({ keys: [trusted] });
+    const handlers = createShellHandlers(() => null, () => null, new SecretClipboard({ readText: () => '', writeText: () => undefined, clear: () => undefined }), undefined, () => null, undefined, undefined, h.u);
+    expect(await handlers['shell.getUpdateState']!(undefined as never)).toMatchObject({ currentVersion: '0.9.0', enabled: true, canInstall: true, windowsSignature: 'not_yet' });
+    await expect(Promise.resolve().then(() => handlers['shell.setUpdateSettings']!({ source: 'url', url: 'http://x' } as never))).rejects.toMatchObject({ code: 'VALIDATION' });
+    expect(await handlers['shell.checkForUpdate']!({ trigger: 'manual' } as never)).toMatchObject({ outcome: 'no_source' });
+    const bare = createShellHandlers(() => null, () => null, new SecretClipboard({ readText: () => '', writeText: () => undefined, clear: () => undefined }));
+    expect(() => bare['shell.getUpdateState']!(undefined as never)).toThrow(/pas disponible/);
+  });
+});
