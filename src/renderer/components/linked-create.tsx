@@ -4,8 +4,9 @@
  * qu'un module de `features/` n'en importe pas un autre (`scripts/check-boundaries.mjs` ; précédent : `restore-item.tsx`).
  *
  * - Verrou contre le double clic : tant qu'une étape court, un second appel rend la même promesse (aucun second élément).
- * - Lien en panne : l'élément créé est gardé et dit ; « Relier à nouveau » ne rejoue que le lien ; un nouveau « créer » sur ce
- *   geste ne recrée jamais l'élément (reprise).
+ * - À l'écran, créer et relier sont un seul lot (DATA-01, D-351) : un lien refusé n'écrit pas non plus l'élément. Sans lot (essais) :
+ *   lien en panne, l'élément créé est gardé et dit ; « Relier à nouveau » ne rejoue que le lien ; un nouveau « créer » sur ce geste ne
+ *   recrée jamais l'élément (reprise).
  * - « Annuler » : `items.delete` avec la révision de création (corbeille, restaurable ; un élément modifié depuis est refusé par
  *   le noyau et gardé, avec son lien), puis `links.delete` du lien posé.
  * Les écritures passent par la fonction `call` donnée (compte épinglé par l'écran appelant). Le noyau contrôle chaque appel ;
@@ -15,7 +16,7 @@ import { useRef, useState } from 'react';
 import type { ApiParams, ApiResult } from '../../core/contracts/api';
 import type { FieldValue, Item, Link } from '../../core/contracts/entities';
 import { CHAIN_LINK_KIND } from '../../core/raid/treatments';
-import { toApiError } from '../api/client';
+import { atomicWhy, toApiError, undoNotSavedSentence, withBatch, type Atomic } from '../api/client';
 import { plural } from './text';
 import { Button } from './ui';
 
@@ -49,9 +50,14 @@ export class LinkedCreation {
   private running: Promise<LinkedSnapshot> | null = null;
   private input: LinkedInput | null = null;
 
+  /**
+   * `atomic` (l'écran : `withBatch`, DATA-01, D-351) : créer et relier forment un seul lot, de même que « Annuler » (corbeille et retrait du
+   * lien) ; un refus ou une coupure n'écrit rien, jamais un élément sans son lien. Sans lui (essais), les étapes se gardent une à une.
+   */
   constructor(
     private readonly call: LinkedCall,
     private readonly onChange: (s: LinkedSnapshot) => void = () => undefined,
+    private readonly atomic?: Atomic<LinkedCall>,
   ) {}
 
   get snapshot(): LinkedSnapshot {
@@ -95,6 +101,18 @@ export class LinkedCreation {
       if (kept) return this.snap.link ? this.snap : this.linkStep(kept);
       this.input = input;
       this.set({ ...IDLE });
+      if (this.atomic) {
+        try {
+          const made = await this.atomic(async (c) => {
+            const item = await c('items.create', { projectId: input.projectId, typeKey: input.draft.typeKey, title: input.draft.title, fields: input.draft.fields });
+            const link = await c('links.create', { projectId: input.projectId, fromId: item.id, toId: input.sourceId, kind: CHAIN_LINK_KIND });
+            return { item, link };
+          });
+          return this.set({ ...IDLE, phase: 'linked', item: made.item, link: made.link });
+        } catch (e) {
+          return this.set({ ...IDLE, phase: 'failed', error: toApiError(e).message });
+        }
+      }
       let item: Item;
       try {
         item = await this.call('items.create', { projectId: input.projectId, typeKey: input.draft.typeKey, title: input.draft.title, fields: input.draft.fields });
@@ -116,6 +134,25 @@ export class LinkedCreation {
     return this.once(async () => {
       const { item, link } = this.snap;
       if (!item || (this.snap.phase !== 'linked' && this.snap.phase !== 'unlinked')) return this.snap;
+      if (this.atomic) {
+        // Seul un refus de `items.delete` lui-même dit « modifié depuis » : un lot expiré ou refusé à la validation (`CONFLICT` aussi) n'a rien vérifié.
+        let changedSince = false;
+        try {
+          await this.atomic(async (c) => {
+            try {
+              await c('items.delete', { id: item.id, rev: item.rev });
+            } catch (e) {
+              changedSince = toApiError(e).code === 'CONFLICT';
+              throw e;
+            }
+            if (link) await c('links.delete', { id: link.id });
+          });
+          return this.set({ ...this.snap, phase: 'undone', link: null, error: null, removedLinks: link ? 1 : 0 });
+        } catch (e) {
+          if (changedSince) return this.set({ ...this.snap, phase: 'kept', error: null });
+          return this.set({ ...this.snap, error: undoNotSavedSentence(atomicWhy(e)) });
+        }
+      }
       try {
         await this.call('items.delete', { id: item.id, rev: item.rev });
       } catch (e) {
@@ -233,7 +270,7 @@ export function LinkedCreate(p: Omit<LinkedViewProps, 'snapshot' | 'busy' | 'onC
   const [snapshot, setSnapshot] = useState<LinkedSnapshot>(IDLE);
   const [busy, setBusy] = useState(false);
   const ref = useRef<LinkedCreation | null>(null);
-  if (!ref.current) ref.current = new LinkedCreation(p.call, setSnapshot);
+  if (!ref.current) ref.current = new LinkedCreation(p.call, setSnapshot, withBatch as unknown as Atomic<LinkedCall>);
   const g = ref.current;
   const run = (step: () => Promise<LinkedSnapshot>) => {
     if (g.busy) return;

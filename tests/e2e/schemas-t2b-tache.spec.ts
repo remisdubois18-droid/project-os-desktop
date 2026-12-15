@@ -64,12 +64,11 @@ test('créer une tâche depuis une branche : tâche créée et branche reliée ;
   const announce = page.getByTestId('diagram-announce');
   const plan = page.getByTestId('diagram-plan');
 
-  // Branche libre : l'action est proposée ; les deux opérations sont annoncées avant le geste.
+  // Branche libre : l'action est proposée ; le geste « en une seule fois » est annoncé avant (DATA-01, D-351).
   await plan.locator('[data-plan-node="n2"]').click();
   const action = page.getByTestId('diagram-task-from-branch');
   await action.locator('summary').click();
-  await expect(action).toContainText('Deux opérations se suivent');
-  await expect(action).toContainText('Si la seconde échoue, la tâche existe quand même.');
+  await expect(action).toContainText('en une seule fois : si l’un des deux échoue, rien n’est écrit.');
   const type = page.getByLabel('Type de la tâche');
   if ((await type.count()) > 0) await type.selectOption({ label: 'Action' });
   await page.getByTestId('diagram-task-create').click();
@@ -96,20 +95,16 @@ test('créer une tâche depuis une branche : tâche créée et branche reliée ;
   await page.getByTestId('diagram-task-from-branch').locator('summary').click();
   if ((await type.count()) > 0) await type.selectOption({ label: 'Action' });
   await page.getByTestId('diagram-task-create').click();
-  await expect(announce).toHaveText(/^La tâche [A-Z]+-\d+ a été créée, mais le schéma n’a pas pu être enregistré avec son lien : Ce schéma a déjà une version 3, plus récente que la version 2 que vous modifiez : rien n’a été enregistré\. .* La tâche existe dans le projet ; la branche est reliée à l’écran seulement\.$/);
-  // La tâche existe bien ; le schéma rangé (version 3) ne la désigne pas ; l'écran, lui, montre le lien et le dit non enregistré.
-  const after = await tasks();
-  expect(after.map((t) => t.title).sort()).toEqual(['Organiser la recette', 'Préparer le budget']);
-  const second = after.find((t) => t.title === 'Organiser la recette')!;
+  // Un seul lot (D-351) : l'enregistrement refusé annule aussi la création de la tâche ; le schéma rangé (version 3) n'a pas changé.
+  await expect(announce).toHaveText(/^Rien n’a été écrit : le schéma n’a pas pu être enregistré avec le lien de la tâche \(Ce schéma a déjà une version 3, plus récente que la version 2 que vous modifiez : .*\)\. La tâche n’a pas été créée ; le schéma n’a pas changé\.$/);
+  expect((await tasks()).map((t) => t.title)).toEqual(['Préparer le budget']);
   const latest = await api<{ version: number; content: Model }>(page, 'documents.readDiagram', { documentId: doc.item.id });
   expect(latest.version).toBe(3);
   expect(latest.content.nodes.find((n) => n.id === 'n3')!.itemId).toBeUndefined();
-  await expect(canvas.locator('[data-diagram-task="n3"]')).toHaveText(`${second.ref} Organiser la recette`);
-  await expect(editor).toHaveAttribute('data-dirty', 'true');
-  await expect(page.getByTestId('diagram-version')).toContainText('modifié, non enregistré');
-  // Un nouvel essai d'enregistrement est refusé de même, et rien n'est écrasé.
-  await page.getByTestId('diagram-save').click();
-  await expect(announce).toContainText('Enregistrement refusé : Ce schéma a déjà une version 3');
+  await expect(canvas.locator('[data-diagram-task="n3"]')).toHaveCount(0);
+  // Rien n'a été modifié à l'écran non plus : il n'y a rien à enregistrer, donc rien ne peut écraser la version 3.
+  await expect(editor).toHaveAttribute('data-dirty', 'false');
+  await expect(page.getByTestId('diagram-save')).toBeDisabled();
   expect((await api<{ version: number }>(page, 'documents.readDiagram', { documentId: doc.item.id })).version).toBe(3);
   expect(errors).toEqual([]);
   await app.close();

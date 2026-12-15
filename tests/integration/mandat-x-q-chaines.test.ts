@@ -47,6 +47,7 @@ let callIfAllowed: unknown;
 let current: BackendApp | null = null;
 const sent: string[] = [];
 let failNext: string | null = null;
+let newScreenCreation: () => Creation;
 const bridge = {
   platform: process.platform,
   invoke: async (method: string, params: unknown, options?: InvokeOptions) => {
@@ -78,8 +79,9 @@ describe('chaînes X-Q sur une application réelle', () => {
   beforeAll(async () => {
     const client = (await import(RUNTIME.client)) as { call: typeof call };
     ({ call } = client);
-    const linked = (await import(RUNTIME.linked)) as { LinkedCreation: new (c: unknown) => Creation };
+    const linked = (await import(RUNTIME.linked)) as { LinkedCreation: new (c: unknown, onChange?: unknown, atomic?: unknown) => Creation };
     newCreation = () => new linked.LinkedCreation(call);
+    newScreenCreation = () => new linked.LinkedCreation(call, undefined, (client as unknown as { withBatch: unknown }).withBatch);
     ({ loadTreatments } = (await import(RUNTIME.raid)) as never);
     ({ readChainRights } = (await import(RUNTIME.failed)) as never);
     ({ requestProcesVerbal } = (await import(RUNTIME.recette)) as never);
@@ -163,6 +165,25 @@ describe('chaînes X-Q sur une application réelle', () => {
     expect((await items(raidProject)).filter((i) => i.title === draft.title)).toHaveLength(1);
     expect((await relates(raidProject)).filter((l) => l.toId === risk.id)).toHaveLength(1);
     expect(sent.filter((m) => m === 'items.create')).toEqual(['items.create']);
+  }, 60_000);
+
+  it('à l’écran, un seul lot (DATA-01, D-351) : panne de `links.create`, aucun élément créé ; au second essai, un élément et un lien', async () => {
+    const risk = (await app.call('items.create', { projectId: raidProject, typeKey: 'risque', title: 'Panne du serveur de fichiers' })) as Item;
+    const draft = actionDraft(raidDef, risk, 'action');
+    const g = newScreenCreation();
+    failNext = 'links.create';
+    const s = await g.create({ projectId: raidProject, sourceId: risk.id, draft });
+    expect(s).toMatchObject({ phase: 'failed', item: null, link: null });
+    expect(s.error).toContain('Coupure simulée.');
+    expect((await items(raidProject)).filter((i) => i.title === draft.title)).toHaveLength(0);
+    const again = await g.create({ projectId: raidProject, sourceId: risk.id, draft });
+    expect(again.phase).toBe('linked');
+    expect((await items(raidProject)).filter((i) => i.title === draft.title)).toHaveLength(1);
+    expect((await relates(raidProject)).filter((l) => l.toId === risk.id)).toHaveLength(1);
+    // « Annuler » dans un lot : corbeille et lien retirés ensemble.
+    const u = await g.undo();
+    expect(u).toMatchObject({ phase: 'undone', removedLinks: 1 });
+    expect((await relates(raidProject)).filter((l) => l.toId === risk.id)).toHaveLength(0);
   }, 60_000);
 
   it('exécution en échec → réserve (état initial, campagne) → bloquante : procès-verbal refusé ; levée : procès-verbal ouvert ; matrice', async () => {
