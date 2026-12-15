@@ -55,7 +55,8 @@ Le moteur de transcription local (R-34, sherpa-onnx + Whisper small int8) se pr�
 local non suivi — par `npm run fetch:local-stt` (archive officielle GitHub k2-fsa, empreintes sha256 épinglées dans
 `scripts/fetch-local-stt.mjs`). Le VAD est un prérequis de `npm run dist:win` ; le modèle (≈ 358 Mio) ne sert qu'au
 développement et aux essais du vrai moteur : l'installateur ne le contient plus, le poste le télécharge au premier
-usage ou le copie depuis un dossier (D-334). `node scripts/fetch-local-stt.mjs --sans-modele` suffit pour construire.
+usage ou le copie depuis un dossier (D-334). `node scripts/fetch-local-stt.mjs --sans-modele` suffit pour l'installateur
+léger (`npm run dist:win`) ; l'installateur complet (`npm run dist:win:complet`, modèle inclus) demande le modèle.
 Ne pas préparer pendant que des tests, un build ou l'application du même clone utilisent `node_modules` :
 Windows peut verrouiller les composants natifs. Fermer uniquement les processus de ce clone avant de recommencer.
 Les lanceurs partagent un verrou local : une préparation, un démarrage et une vérification ne peuvent pas tourner
