@@ -15,6 +15,7 @@ import { parseCsv } from '../../src/core/imports/csv';
 import { launch, sandbox, shot, type Sandbox } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
 import { ongletProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -40,6 +41,7 @@ async function start(s: Sandbox) {
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   return { app, page };
 }
 async function createBoard(page: Page, name: string, titles = TITLES, fieldsOf: (n: number) => Record<string, string> = () => ({})) {
@@ -309,7 +311,7 @@ test('changement de vue et de projet : le choix, le nombre et la phrase ne garde
   await expect(exportButton(page, 'liste')).toBeFocused();
 
   // Un second projet sans filtre : aucune trace de l'ancien (ni nombre, ni choix, ni filtre).
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Tableau libre/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
@@ -389,13 +391,14 @@ test('Kanban en étapes fixes (méthode simple) : les deux nombres sont ceux de 
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Méthode simple/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Etapes fixes');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   await expect(page.getByText(/Méthode simple · v/)).toBeVisible();
-  await page.getByTestId('menu-model-choice').getByRole('button', { name: 'Décider plus tard' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   const projectId = (await api<{ id: string; name: string }[]>(page, 'projects.list', {})).find((p) => p.name === 'Etapes fixes')!.id;
   for (const title of ['Rapport un', 'Rapport deux', 'Autre chose', 'Encore autre']) await api(page, 'items.create', { projectId, typeKey: 'action', title });
   await ongletProjet(page, 'Kanban', { exact: true });

@@ -61,7 +61,7 @@ describe('BAO-4 étape 3 : garde de route du panneau', () => {
   });
 
   it('sur « Projets », un projet, les réunions, une rubrique : rien de rendu, composant intérieur jamais monté, aucun chargement, aucun appel', () => {
-    for (const route of [{ kind: 'projects' }, { kind: 'project', projectId: 'p' }, { kind: 'meetings' }, { kind: 'section', key: 'x' }, { kind: 'all-sections' }, { kind: 'help' }] as Route[]) {
+    for (const route of [{ kind: 'projects' }, { kind: 'project', projectId: 'p' }, { kind: 'meetings' }, { kind: 'section', key: 'x' }, { kind: 'project-choice' }, { kind: 'help' }] as Route[]) {
       expect(panel(route), route.kind).toBe('');
     }
     expect(witness).toEqual({ inner: 0, queries: 0, calls: [] });

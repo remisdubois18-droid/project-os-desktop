@@ -9,6 +9,7 @@ import { kanbanSansStatut, launch, sandbox, shot, choisirFichier } from './app';
 import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
 import { applyHostedDisplay, dragCardToColumn } from './helpers/kanban';
 import { ongletProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
 
 async function createWorkspace(page: Page, dir: string, name: string) {
   await page.getByLabel('Nom de l’espace').fill(name);
@@ -21,7 +22,7 @@ async function createWorkspace(page: Page, dir: string, name: string) {
 }
 
 async function openMethods(page: Page) {
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await rubrique(page, 'Méthodes');
   await expect(page.getByRole('heading', { name: 'Méthodes', exact: true })).toBeVisible();
 }
 
@@ -121,7 +122,7 @@ test('parcours 2 : méthode personnalisée, de la copie à la nouvelle version',
   await shot(page, 'studio-05-publiee');
 
   // 8. Créer un projet avec cette méthode, puis une action avec une charge.
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Méthode simple \(copie\)/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
@@ -181,7 +182,7 @@ test('parcours 2 : méthode personnalisée, de la copie à la nouvelle version',
   await expect(page.getByRole('heading', { name: /v1\.1\.0/ })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Étapes' })).toContainText('Recette');
 
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projet personnalisé' }).click();
+  await rubrique(page, 'Projet personnalisé');
   await expect(page.getByText('Méthode simple (copie) · v1.0.0')).toBeVisible();
   await openMethods(page);
   await expect(page.locator('tr[data-method="user.methode_simple_copie@1.1.0"]')).toContainText('Publiée');
@@ -306,7 +307,7 @@ test('formules (UC-11) : concevoir, contrôler, prévisualiser, publier, utilise
   await expect(page.getByRole('article', { name: 'Type Action' })).toContainText('calculé : (Charge (j) × Taux journalier)');
 
   // 5. Utilisation dans un projet : le coût est calculé à l'enregistrement.
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Méthode chiffrée/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
@@ -325,7 +326,7 @@ test('formules (UC-11) : concevoir, contrôler, prévisualiser, publier, utilise
   // 6. Redémarrage : valeur conservée, puis recalculée après modification.
   ({ app, page } = await launch(s));
   dialog = page.getByRole('dialog');
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projet chiffré' }).click();
+  await rubrique(page, 'Projet chiffré');
   await ongletProjet(page, 'Actions');
   const row = page.locator('.view-list tr[data-item-ref="A-1"]');
   await expect(row).toContainText('1125');

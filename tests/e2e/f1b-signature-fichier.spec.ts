@@ -20,6 +20,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { ensureTestVault, launch, sandbox, type Sandbox } from './app';
 import { tabUntilFocused } from './helpers/keyboard';
+import { rubrique } from './helpers/espaces';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -29,8 +30,6 @@ const soloBox = sandbox();
 const share = join(paulBox.root, 'partage');
 const reserved = join(share, 'projets-partages');
 
-const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' });
-const section = (page: Page, name: string) => nav(page).getByRole('button', { name, exact: true });
 const inDays = (days: number): string => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
 
 async function stubChoose(app: ElectronApplication, path: string): Promise<void> {
@@ -75,7 +74,7 @@ async function createSpace(page: Page, s: Sandbox, space: string, person: string
 }
 
 async function chooseSharedFolder(app: ElectronApplication, page: Page): Promise<void> {
-  await section(page, 'Dossier des documents').click();
+  await rubrique(page, 'Dossier des documents');
   const screen = page.locator('.documents-folder');
   await expect(screen.getByRole('heading', { name: 'Dossier des documents' })).toBeVisible();
   await stubChoose(app, share);
@@ -105,7 +104,7 @@ test('Paul signe, Marie reconnaît Paul par un clic, Paul reconnaît Marie au cl
     for (const title of ['Réserver le camion', 'Emballer la cuisine']) await invoke(p, 'items.create', { projectId: project.id, typeKey: 'action', title });
     const loan = await invoke(p, 'projects.create', { name: 'Autre chantier', code: 'AUT', methodKey: 'builtin.simple' });
     await invoke(p, 'items.create', { projectId: loan.id, typeKey: 'action', title: 'Louer un garde-meuble' });
-    await section(p, 'Partage de projets').click();
+    await rubrique(p, 'Partage de projets');
     // UC-02 : avant tout geste de partage, ni « Personnes reconnues » ni mot de signature.
     await expect(p.getByRole('heading', { name: 'Personnes reconnues' })).toHaveCount(0);
     await p.getByLabel('Projet à enregistrer').selectOption({ label: 'Déménagement (DEM)' });
@@ -135,7 +134,7 @@ test('Paul signe, Marie reconnaît Paul par un clic, Paul reconnaît Marie au cl
     const forged = header.replace(/"createdAt":"(\d{4})-/, (_s, y) => `"createdAt":"${Number(y) - 1}-`);
     expect(forged).not.toBe(header);
     writeFileSync(join(reserved, '20250101-faux-aaaaaaaa.posprojet'), Buffer.concat([Buffer.from(forged, 'utf8'), original.subarray(eol)]));
-    await section(m, 'Partage de projets').click();
+    await rubrique(m, 'Partage de projets');
     await expect(m.getByRole('heading', { name: 'Personnes reconnues' })).toBeVisible(); // un fichier non reconnu est listé
     await expect(entriesOf(m)).toHaveCount(2);
     const fake = entriesOf(m).filter({ hasText: 'Signature fausse : ce fichier a été modifié ou n’est pas ce qu’il prétend être' });
@@ -207,7 +206,7 @@ test('Paul signe, Marie reconnaît Paul par un clic, Paul reconnaît Marie au cl
     expect(gift.fileName).toBeTruthy();
 
     /* ------------------------------------------------------------------ Paul reconnaît Marie au clavier seul */
-    await section(p, 'Partage de projets').click();
+    await rubrique(p, 'Partage de projets');
     await refresh(p);
     const marieEntry = entriesOf(p).filter({ hasText: 'Autre chantier' }).filter({ hasText: 'Signature d’une personne que cet ordinateur ne connaît pas' });
     await expect(marieEntry).toHaveCount(1);
@@ -265,7 +264,7 @@ test('UC-02 : une personne seule qui ne partage rien ne voit ni personnes reconn
   try {
     const p = solo.page;
     await createSpace(p, soloBox, 'Espace seul', 'Solo');
-    await section(p, 'Partage de projets').click();
+    await rubrique(p, 'Partage de projets');
     await expect(p.getByRole('heading', { name: 'Partage de projets', level: 1 })).toBeVisible();
     await expect(p.getByRole('heading', { name: 'Personnes reconnues' })).toHaveCount(0);
     await expect(p.getByText(/Signé par|Reconnaître cette personne|Signature d’une personne/)).toHaveCount(0);

@@ -15,6 +15,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -41,6 +42,7 @@ test('simuler un glissement : la Fibre du Réseau glisse de 3 jours de travail ;
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await api(page, 'methods.importDefinition', { definition: pilotageSimpleMethod() });
   const create = (name: string) => api<{ id: string }>(page, 'projects.create', { name, methodKey: 'exemple.simple_pilotage', fields: {} });
   const reseau = await create('Réseau');
@@ -70,8 +72,8 @@ test('simuler un glissement : la Fibre du Réseau glisse de 3 jours de travail ;
   const before = await snapshot();
 
   // Geste du chef de projet : projet « Réseau », onglet « Dépendances », ligne « Nécessaire à » des Baies.
-  await page.getByRole('button', { name: 'Projets', exact: true }).click();
-  await page.getByRole('button', { name: 'Réseau' }).first().click();
+  await rubrique(page, 'Projets');
+  await ouvrirProjet(page, 'Réseau');
   await ongletProjet(page, 'Dépendances');
   const incoming = page.locator('[data-portfolio="necessaire-a"]');
   await expect(incoming.getByRole('button', { name: `Simuler un glissement de ${fibre.ref} Fibre` })).toHaveCount(3);

@@ -13,6 +13,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, choisirFichier } from './app';
 import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
+import { rubrique } from './helpers/espaces';
 
 type Json = Record<string, any>;
 
@@ -36,9 +37,8 @@ async function createWorkspace(page: Page, dir: string, name: string) {
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText(name);
 }
-const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' });
 async function openMethods(page: Page) {
-  await nav(page).getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await rubrique(page, 'Méthodes');
   await expect(page.getByRole('heading', { name: 'Méthodes', exact: true })).toBeVisible();
 }
 /** Texte visible de la page : aucun identifiant d'élément, aucune clé de membre neuf, aucun numéro de format. */
@@ -118,7 +118,7 @@ test('méthode v2 : ouverte et enregistrée par l’éditeur sans rien perdre, p
   expect(pack.method).toEqual(enregistre);
 
   // Projet créé sur la version ; première sortie décidée.
-  await nav(page).getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Méthode à points/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();

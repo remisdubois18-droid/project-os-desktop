@@ -15,11 +15,12 @@ import { mkdirSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { launch, sandbox } from './app';
 import { controlerEcran } from './helpers/w3-4-controles';
+import { rubrique } from './helpers/espaces';
 
 const PW = 'mot-de-passe-coffre-w34';
 const PWP = 'mot-de-passe-programme-w34';
 const PWM = 'mot-de-passe-manuel-w34';
-const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name, exact: true }).click();
+const nav = (page: Page, name: string) => rubrique(page, name);
 const copiesProgrammees = (dossier: string) => readdirSync(dossier).filter((n) => n.endsWith('(programmée).posbackup'));
 
 test('coffre verrouillé puis déverrouillé : sauvegarde programmée honnête, reprise au déverrouillage, relance au milieu', async () => {

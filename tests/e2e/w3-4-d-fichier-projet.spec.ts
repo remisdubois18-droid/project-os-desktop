@@ -16,9 +16,8 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { ensureTestVault, launch, sandbox, shot, type Sandbox } from './app';
 import { controlerEcran } from './helpers/w3-4-controles';
 import { ongletProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
 
-const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' });
-const section = (page: Page, name: string) => nav(page).getByRole('button', { name, exact: true });
 
 async function api<T = any>(page: Page, method: string, params: unknown = {}): Promise<T> {
   return page.evaluate(
@@ -79,7 +78,7 @@ const SANS_TROUSSEAU_IGNORE = !!process.env.PROJECT_OS_E2E_EXECUTABLE;
 
 /** Reprend le plus récent fichier d’un auteur dans le dossier partagé, par l’écran. `coffreVerrouille` : la fenêtre du coffre doit s’afficher. */
 async function reprendre(page: Page, auteur: string, coffreVerrouille = false): Promise<void> {
-  await section(page, 'Partage de projets').click();
+  await rubrique(page, 'Partage de projets');
   await page.getByRole('button', { name: 'Actualiser' }).click();
   const fichiers = page.getByRole('list', { name: 'Fichiers de projet du dossier partagé' }).getByRole('listitem');
   await fichiers.filter({ hasText: auteur }).first().getByRole('button', { name: /Voir ce que contient/ }).click();
@@ -106,7 +105,7 @@ async function reprendre(page: Page, auteur: string, coffreVerrouille = false): 
 }
 
 async function ouvrirProjet(page: Page, nom: string): Promise<void> {
-  await section(page, 'Projets').click();
+  await rubrique(page, 'Projets');
   await page.getByRole('button', { name: new RegExp(`^${nom}`) }).first().click();
   await expect(page.getByRole('heading', { name: nom, level: 1 })).toBeVisible();
 }
@@ -142,7 +141,7 @@ test('fichier du projet : exporté, donné, repris, modifié, rendu, repris en r
     for (const titre of ['Réserver le camion', 'Emballer la cuisine']) await api(p, 'items.create', { projectId: projet.id, typeKey: 'action', title: titre });
     await api(p, 'documents.setFolder', { folderPath: partage });
 
-    await section(p, 'Partage de projets').click();
+    await rubrique(p, 'Partage de projets');
     await controlerEcran(p, 'Partage de projets (Paul)');
     const export_ = p.getByTestId('export-project-section');
     await export_.getByLabel('Projet à exporter').selectOption({ label: 'Déménagement' });
@@ -184,7 +183,7 @@ test('fichier du projet : exporté, donné, repris, modifié, rendu, repris en r
     paul = await launch(paulBox, { noKeyring: true });
     p = paul.page;
     await expect(p.locator('.sidebar-ws-name')).toHaveText('Espace de Paul');
-    await section(p, 'Partage de projets').click();
+    await rubrique(p, 'Partage de projets');
     await expect(p.getByRole('button', { name: 'Reprendre la main' }).first()).toBeVisible();
 
     // ------------------------------------------------------------ 3. Marie reprend, modifie à l’écran, rend
@@ -199,7 +198,7 @@ test('fichier du projet : exporté, donné, repris, modifié, rendu, repris en r
     await dialogue.getByLabel('Titre').fill('Réserver le camion de 20 m³');
     await dialogue.getByRole('button', { name: 'Enregistrer' }).click();
     await expect(m.locator('.view-list tr[data-item-ref="A-1"]')).toContainText('Réserver le camion de 20 m³');
-    await section(m, 'Partage de projets').click();
+    await rubrique(m, 'Partage de projets');
     await controlerEcran(m, 'Partage de projets (Marie)');
     const relais = m.getByRole('region', { name: /Projets donnés et prêtés|Dons et prêts/ }).or(m.locator('section').filter({ hasText: 'Rendre le projet' }));
     await relais.getByRole('button', { name: 'Rendre le projet' }).first().click();

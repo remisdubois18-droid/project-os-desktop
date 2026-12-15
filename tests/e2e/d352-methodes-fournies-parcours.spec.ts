@@ -12,6 +12,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox } from './app';
 import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -267,7 +268,7 @@ test('Méthode vierge et Tableau libre : un élément chacun, puis clôture', as
     await expect(dialog).toBeHidden();
     await cloturer(page, 'Inventaire fait.');
 
-    await nav.getByRole('button', { name: 'Projets', exact: true }).click();
+    await rubrique(nav, 'Projets');
     const t = await nouveauProjet(page, /Tableau libre/, 'Idées');
     expect([t.methodKey, t.methodVersion]).toEqual(['builtin.board', '1.2.0']);
     await page.getByRole('button', { name: /^\+ Carte/ }).first().click();

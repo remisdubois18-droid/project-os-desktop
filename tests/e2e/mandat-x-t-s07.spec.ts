@@ -21,6 +21,7 @@ import { methodeJalons, XT_JALONS_KEY } from '../fixtures/mandat-x-t/methode-jal
 import { addDays } from '../../src/core/domain/dates';
 import { isoToday, launch, sandbox, shot, type Sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet as ouvrirLeProjet, rubrique } from './helpers/espaces';
 
 const FERME = '2027-03-03';
 
@@ -35,7 +36,6 @@ async function api<T>(page: Page, method: string, params?: unknown): Promise<T> 
   );
 }
 
-const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' });
 
 /** Espace, méthode d'essai, projet, action, jalon au 1er mars, référence initiale (préparation par le pont). */
 async function prepare(s: Sandbox): Promise<{ app: ElectronApplication; page: Page; projectId: string }> {
@@ -57,8 +57,8 @@ async function prepare(s: Sandbox): Promise<{ app: ElectronApplication; page: Pa
 }
 
 async function fermerLeSite(page: Page, jour = FERME): Promise<void> {
-  await nav(page).getByRole('button', { name: 'Projets', exact: true }).click();
-  await nav(page).getByRole('button', { name: 'Mes jours de travail', exact: true }).click();
+  await rubrique(page, 'Projets');
+  await rubrique(page, 'Mes jours de travail');
   const team = page.getByTestId('workdays-team');
   await team.getByRole('button', { name: 'Ajouter une fermeture' }).click();
   await team.getByLabel('Fermeture de l’équipe : début 1').fill(jour);
@@ -68,8 +68,8 @@ async function fermerLeSite(page: Page, jour = FERME): Promise<void> {
 }
 
 async function ouvrirProjet(page: Page): Promise<void> {
-  await nav(page).getByRole('button', { name: 'Projets', exact: true }).click();
-  await page.getByRole('button', { name: 'Équipement des écoles' }).first().click();
+  await rubrique(page, 'Projets');
+  await ouvrirLeProjet(page, 'Équipement des écoles');
 }
 
 async function glisserLeJalon(page: Page, jour = FERME): Promise<void> {
@@ -111,7 +111,7 @@ test('S07-c, S07-d : site fermé, jalon glissé ; même date au planning, au Gan
     await sw.getByRole('radio', { name: 'Frise' }).check();
 
     // Feuille de route du portefeuille : le même jalon, la même date.
-    await page.getByRole('button', { name: 'Portefeuille', exact: true }).click();
+    await rubrique(page, 'Portefeuille');
     await page.getByRole('tab', { name: 'Feuille de route' }).click();
     await expect(page.locator('[data-roadmap-row="Équipement des écoles"] [data-roadmap-milestone="J-1"]')).toHaveAttribute('title', 'J-1 Livraison du fournisseur : 03/03/2027');
 
@@ -173,7 +173,7 @@ test('S07-c : jalon proche posé sur le jour fermé : « Mon travail » et la fr
     await expect(page.locator('.timeline-off-band, .timeline-bar-off, .timeline-day[data-off]')).toHaveCount(0);
     await page.getByRole('radiogroup', { name: 'Échelle du temps' }).getByRole('radio', { name: 'Automatique' }).check();
     // « Mon travail », « Jalons à surveiller » : la même date est signalée.
-    await nav(page).getByRole('button', { name: 'Mon travail', exact: true }).click();
+    await rubrique(page, 'Mon travail');
     const line = page.locator('[data-cockpit="my-work-milestones"] [data-milestone-ref="J-1"]');
     await expect(line.locator('[data-milestone-due]')).toContainText('tombe un jour non travaillé');
     await shot(page, 'mandat-x-t-s07-mon-travail');

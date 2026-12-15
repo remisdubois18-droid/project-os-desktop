@@ -1,5 +1,6 @@
 /**
- * Page projet : onglets issus des vues de la méthode, des modules et du noyau.
+ * Page projet : rubriques issues des vues de la méthode, des modules et du noyau, choisies dans le menu du projet (D-348 :
+ * posé dans la barre de gauche, espace « Projet » ; en tête de page hors du cadre de l'espace).
  * Toutes les vues partagent la même liste d'objets, rechargée après chaque écriture validée.
  *
  * Copie partielle (`project.copy`, L5-3b ; arbitrage REP-20261009-2200-K-U-VUE-PARTIELLE) : bandeau permanent
@@ -9,6 +10,7 @@
  * transitions, phases, références, propositions). La liste des objets et l'historique restent des lectures.
  */
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { ApiMethod, ApiParams, ApiResult } from '../../../core/contracts/api';
 import type { ChangeNotice } from '../../../core/contracts/entities';
 import type { ViewDef } from '../../../core/contracts/method';
@@ -16,7 +18,8 @@ import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { useNavigation, type Route } from '../../shell/navigation';
 import { Badge, Button, ErrorBanner, Spinner } from '../../components/ui';
-import { ProjectTabBar } from './tab-bar/ProjectTabBar';
+import { ProjectMenu } from './project-menu/ProjectMenu';
+import { useProjectMenuSlot } from '../../shell/project-menu-slot';
 import { afterLeaveGuards } from '../../components/leave-guard';
 import { MenuButton } from '../../components/Menu';
 import { documentGenerator, projectTabs } from '../registry';
@@ -86,6 +89,7 @@ export function ProjectPage({
   initialAnchor?: string | undefined;
 }) {
   const { navigate, route } = useNavigation();
+  const menuSlot = useProjectMenuSlot();
   // Changement de compte ou d'espace : les lectures du projet repartent sous le nouveau compte (UI-10 —
   // aucun résultat de l'ancien compte), et les repères de session sont effacés (plus bas).
   const concerns = (n: ChangeNotice[]) =>
@@ -282,7 +286,7 @@ export function ProjectPage({
     goTab(initialTab ?? rememberedNavTab(projectId), initialTab && initialAnchor ? { anchor: initialAnchor } : undefined);
   }, [projectId, initialTab, initialAnchor]);
 
-  // UI-06 : les onglets affichés sont rangés en six familles par l'adaptateur de présentation — les clés
+  // D-348 : les rubriques sont rangées en trois familles (Piloter, Gouverner, Produire) par l'adaptateur de présentation — les clés
   // restent celles attendues par `showTab`, `showView`, `initialTab` et les liens réunions/portefeuille.
   const copy = ctx ? isCopy(ctx.project) : false;
   const moduleTabs = ctx && !copy ? projectTabs().filter((t) => t.isAvailable(ctx)) : [];
@@ -326,6 +330,24 @@ export function ProjectPage({
   const primaryType =
     (activeView && creatable.find((t) => activeView.typeKeys.includes(t.key))) ?? creatable.find((t) => t.traits.includes('action')) ?? creatable[0];
   const editingItem = editor?.mode === 'edit' ? ctx.items.find((i) => i.id === editor.itemId) : undefined;
+  const projectMenu = (
+    <ProjectMenu
+      groups={groups}
+      // `ctx` non nul : la famille « Gouverner » fournit toujours au moins deux rubriques — `active` est défini.
+      active={active!}
+      onChange={(k) => {
+        // Rubrique changée : un formulaire « sali » (fiche projet, autre panneau) demande d'abord (UI-02) ; le menu replié sur petite
+        // fenêtre ne se ferme qu'une fois le départ accepté.
+        // Reclic sur la rubrique déjà affichée : `setTab` seul, comme avant l3-1b (même valeur, rien ne change) — la rubrique ouverte sur
+        // un point garde son paramètre, donc sa sélection et la saisie non enregistrée (relecture R1 de l3-1b).
+        afterLeaveGuards(() => {
+          menuSlot?.closeNav();
+          if (k === active) setTab(k);
+          else goTab(k);
+        });
+      }}
+    />
+  );
 
   return (
     <div className="page page-project" {...(copy ? { 'data-partial': 'copy' } : {})}>
@@ -350,19 +372,11 @@ export function ProjectPage({
           {itemNotice}
         </p>
       )}
-      <ProjectTabBar
-        label="Rubriques du projet"
-        groups={groups}
-        // `ctx` non nul : la famille « Projet » fournit toujours au moins deux onglets — `active` est défini.
-        active={active!}
-        onChange={(k) => {
-          // Onglet changé : un formulaire « sali » (fiche projet, autre panneau) demande d'abord (UI-02).
-          // Reclic sur l'onglet déjà affiché : `setTab` seul, comme avant l3-1b (même valeur, rien ne change) — l'onglet ouvert sur un
-          // point garde son paramètre, donc sa sélection et la saisie non enregistrée (relecture R1 de l3-1b).
-          afterLeaveGuards(() => (k === active ? setTab(k) : goTab(k)));
-        }}
-        panelClassName="tab-panel"
-      >
+      {menuSlot?.element
+        ? createPortal(projectMenu, menuSlot.element)
+        : // Hors du cadre de l'espace (essais de composants) : le menu en tête de page.
+          projectMenu}
+      <div className="tab-panel" data-project-panel={active ?? ''}>
         {active === 'cockpit' && <CockpitView ctx={ctx} />}
         {active === 'cockpit' && (
           <ModulePanels
@@ -391,7 +405,7 @@ export function ProjectPage({
         {active === 'baselines' && <BaselinesTab ctx={ctx} />}
         {active === 'history' && <ProjectHistory ctx={ctx} />}
         {active === 'proposals' && <ProposalsTab ctx={ctx} />}
-      </ProjectTabBar>
+      </div>
       {editor &&
         (copy || editingItem?.copy === true ? (
           editingItem && <CopyItemView item={editingItem} method={ctx.method} projectId={project.id} onClose={closeEditor} />

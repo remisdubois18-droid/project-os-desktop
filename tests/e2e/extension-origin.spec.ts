@@ -8,8 +8,9 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { EXT_ID, buildExtension, neutralDocx } from '../fixtures/extensions/builder';
 import { launch, sandbox, autoriserExtensionsNonSignees } from './app';
+import { rubrique } from './helpers/espaces';
 
-const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name, exact: true }).click();
+const nav = (page: Page, name: string) => rubrique(page, name);
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -33,6 +34,7 @@ test('origine « extension » visible dans les méthodes, l’assistant de proje
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await autoriserExtensionsNonSignees(page);
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Origines');
 

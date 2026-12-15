@@ -8,20 +8,20 @@
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import { addDays } from '../../src/core/domain/dates';
-import { providedMenu } from '../../src/core/ui/templates';
 import { isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { partie, rubrique } from './helpers/espaces';
 
 async function screens(page: Page): Promise<void> {
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
   // Menu avec ses icônes, sur « Mon travail » (pointeur écarté : aucune entrée survolée).
-  await nav.getByRole('button', { name: 'Mon travail', exact: true }).click();
+  await rubrique(nav, 'Mon travail');
   await page.mouse.move(1200, 780);
   await shot(page, 'u2-charte-0-menu', { hideNotifications: true });
-  await nav.getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(nav, 'Projets');
   await expect(page.locator('.project-card').first()).toBeVisible();
   await shot(page, `u2-charte-1-projets`, { hideNotifications: true });
-  await nav.getByRole('button', { name: 'Projet de démonstration' }).click();
+  await rubrique(nav, 'Projet de démonstration');
   await ongletProjet(page, 'Tableau de bord');
   await shot(page, `u2-charte-2-tableau-de-bord`, { hideNotifications: true });
   await ongletProjet(page, 'Actions');
@@ -43,6 +43,7 @@ test('charte appliquée et icônes du menu : règles des icônes, captures des �
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   // Nom fictif à la place du compte système dans les captures (MC86-U-5), avant toute modification de l'espace.
   await page.getByRole('button', { name: 'Modifier mon nom' }).click();
   await page.getByLabel('Nom affiché dans l’historique').fill('Personne de démonstration');
@@ -66,38 +67,25 @@ test('charte appliquée et icônes du menu : règles des icônes, captures des �
   }
 
   await screens(page);
-  // Règles des icônes (Q-22) : une par entrée principale, cachée aux lecteurs d'écran ; aucune sur les sous-entrées.
+  // Règles des icônes (Q-22) : une par entrée principale de chaque partie (D-348), cachée aux lecteurs d'écran ; aucune sur
+  // les sous-entrées (projets en cours). Libellés courants sur une ligne, icône comprise (MC86-COORD-1).
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-  const entries = nav.locator('.nav-item');
-  const count = await entries.count();
-  expect(count).toBeGreaterThan(10);
-  for (let i = 0; i < count; i++) await expect(entries.nth(i).locator('svg[aria-hidden="true"]')).toHaveCount(1);
-  await expect(nav.locator('.nav-sub svg')).toHaveCount(0);
-  // Libellés courants des entrées principales sur une ligne, icône comprise (MC86-COORD-1).
-  for (let i = 0; i < count; i++) {
-    const label = entries.nth(i).locator('.nav-label');
-    const box = await label.boundingBox();
-    expect(box!.height, await label.innerText()).toBeLessThan(28);
+  let total = 0;
+  for (const p of ['Ma journée', 'Portefeuille', 'Studio', 'Paramètres'] as const) {
+    await partie(page, p);
+    const entries = nav.locator('[data-space-menu] .nav-item, .sidebar-bottom .nav-item');
+    const count = await entries.count();
+    total += count;
+    for (let i = 0; i < count; i++) await expect(entries.nth(i).locator('svg[aria-hidden="true"]')).toHaveCount(1);
+    await expect(nav.locator('.sidebar-sub svg')).toHaveCount(0);
+    for (let i = 0; i < count; i++) {
+      const label = entries.nth(i).locator('.nav-label');
+      const box = await label.boundingBox();
+      expect(box!.height, await label.innerText()).toBeLessThan(28);
+    }
   }
+  expect(total).toBeGreaterThan(10);
+  await partie(page, 'Ma journée');
   await expect(nav.getByRole('button', { name: 'Mon travail', exact: true })).toBeVisible();
-  // « Nouveau » (MC88-U-3) : disposition dont seules les entrées du cadre sont connues ; après relance, les rubriques
-  // portent « Nouveau » sous leur libellé, qui reste sur une ligne.
-  const layout = { ...providedMenu('complet'), known: ['shell:my-work'] };
-  await page.evaluate(async (data) => {
-    const b = (globalThis as unknown as { projectOs: { invoke(m: string, p: unknown): Promise<{ ok: boolean }> } }).projectOs;
-    const r = await b.invoke('ui.setPreferences', { scope: 'menu', data });
-    if (!r.ok) throw new Error('ui.setPreferences refusé');
-  }, layout);
-  await app.close();
-  ({ app, page } = await launch(s));
-  const nav2 = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-  await expect(nav2.locator('.nav-new').first()).toBeVisible();
-  const withNew = nav2.locator('.nav-item:has(.nav-new)');
-  const n = await withNew.count();
-  expect(n).toBeGreaterThan(5);
-  for (let i = 0; i < n; i++) {
-    const label = withNew.nth(i).locator('.nav-label');
-    expect((await label.boundingBox())!.height, await label.innerText()).toBeLessThan(28);
-  }
   await app.close();
 });

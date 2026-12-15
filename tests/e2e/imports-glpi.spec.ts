@@ -9,6 +9,7 @@ import { expect, test, type ElectronApplication, type Page } from '@playwright/t
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot } from './app';
+import { rubrique } from './helpers/espaces';
 
 const FIXTURES = join(__dirname, '..', 'fixtures', 'imports', 'glpi');
 const GLPI = 'GLPI (export CSV d’une recherche de tickets, français ou anglais ; versions 9.5, 10 et 11)';
@@ -31,7 +32,7 @@ async function stubOpenDialog(app: ElectronApplication, path: string): Promise<v
 }
 
 async function openWithGlpi(app: ElectronApplication, page: Page, projectId: string, file: string): Promise<void> {
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Import', exact: true }).click();
+  await rubrique(page, 'Import');
   await page.getByLabel('Projet', { exact: true }).selectOption(projectId);
   await stubOpenDialog(app, file);
   await page.getByRole('button', { name: 'Parcourir…' }).click();

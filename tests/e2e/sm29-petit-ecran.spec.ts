@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { atelier } from '../helpers/sm22-atelier';
 import { launch, sandbox } from './app';
+import { partie } from './helpers/espaces';
 import { fenetre, releveDebordement } from './helpers/sm29-releves';
 import { ouvrirToutesLesVersions } from './helpers/studio-galerie';
 import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
@@ -47,6 +48,8 @@ async function parcours(page: Page, taille: string): Promise<void> {
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
   // Galerie.
   // Fenêtre étroite (zoom 200 %) : le menu de l'espace est replié derrière « Menu ».
+  // D-348 : la partie « Studio » d'abord (barre du haut, toujours visible), puis son menu.
+  await partie(page, 'Studio');
   const entree = nav.getByRole('button', { name: 'Méthodes', exact: true });
   if (!(await entree.isVisible())) await page.getByRole('button', { name: /^Menu/ }).first().click();
   await entree.click();

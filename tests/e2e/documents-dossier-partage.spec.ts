@@ -14,6 +14,7 @@ import { p, writeDocx } from '../fixtures/documents/docx-builder';
 import { documentsSimpleMethod } from '../fixtures/example-methods';
 import { launch, sandbox } from './app';
 import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function stubChoose(app: ElectronApplication, path: string): Promise<void> {
   await app.evaluate(({ dialog }, dir) => {
@@ -66,7 +67,7 @@ test('dossier des documents : réglage, document dans le partage, partage coupé
     // Modèle publié avant le réglage : il sera copié (copie vérifiée) dans le partage.
     const dialog = page.getByRole('dialog');
     const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-    await nav.getByRole('button', { name: 'Modèles de documents', exact: true }).click();
+    await rubrique(nav, 'Modèles de documents');
     await stubChoose(app, template);
     await page.getByRole('button', { name: 'Importer un modèle…' }).click();
     await dialog.getByRole('button', { name: 'Parcourir…' }).click();
@@ -83,7 +84,7 @@ test('dossier des documents : réglage, document dans le partage, partage coupé
     expect(docxUnder(join(wsDir, 'files', 'documents'))).toHaveLength(1);
 
     // 1. Écran de réglage : état par défaut = copie locale.
-    await nav.getByRole('button', { name: 'Dossier des documents', exact: true }).click();
+    await rubrique(nav, 'Dossier des documents');
     const screen = page.locator('.documents-folder');
     await expect(screen.getByRole('heading', { name: 'Dossier des documents' })).toBeVisible();
     await expect(screen).toContainText('Les documents sont rangés dans l’espace (réglage par défaut).');
@@ -106,8 +107,8 @@ test('dossier des documents : réglage, document dans le partage, partage coupé
 
     // 4. Document généré : le fichier est dans le partage, pas dans l'espace.
     const before = docxUnder(join(wsDir, 'files', 'documents')).length;
-    await nav.getByRole('button', { name: 'Projets', exact: true }).click();
-    await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
+    await rubrique(nav, 'Projets');
+    await ouvrirProjet(page, 'Refonte intranet');
     await ongletProjet(page, 'Documents', { exact: true });
     await page.getByRole('button', { name: 'Générer un document' }).click();
     await dialog.getByRole('button', { name: 'Générer' }).click();
@@ -119,7 +120,7 @@ test('dossier des documents : réglage, document dans le partage, partage coupé
     expect(docxUnder(join(wsDir, 'files', 'documents'))).toHaveLength(before);
 
     // L'écran le dit : fichiers rangés dans le dossier, non inclus aux sauvegardes.
-    await nav.getByRole('button', { name: 'Dossier des documents', exact: true }).click();
+    await rubrique(nav, 'Dossier des documents');
     await expect(screen).toContainText('pas inclus dans les sauvegardes de ProjectOS');
 
     // 5. Partage coupé : « dossier injoignable », contrôle à la demande, écriture refusée sans repli local.
@@ -128,8 +129,8 @@ test('dossier des documents : réglage, document dans le partage, partage coupé
     await screen.getByRole('button', { name: 'Contrôler le dossier' }).click();
     await expect(screen.locator('.badge', { hasText: 'dossier injoignable' })).toBeVisible();
     await expect(screen.getByRole('alert')).toContainText('rien n’est écrit dans l’espace à la place');
-    await nav.getByRole('button', { name: 'Projets', exact: true }).click();
-    await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
+    await rubrique(nav, 'Projets');
+    await ouvrirProjet(page, 'Refonte intranet');
     await ongletProjet(page, 'Documents', { exact: true });
     await page.getByRole('button', { name: 'Générer un document' }).click();
     await dialog.getByRole('button', { name: 'Générer' }).click();
@@ -143,7 +144,7 @@ test('dossier des documents : réglage, document dans le partage, partage coupé
     renameSync(coupe, share);
     await dialog.getByRole('button', { name: /Annuler|Fermer/ }).first().click();
     await expect(dialog).toBeHidden();
-    await nav.getByRole('button', { name: 'Dossier des documents', exact: true }).click();
+    await rubrique(nav, 'Dossier des documents');
     await screen.getByRole('button', { name: 'Contrôler le dossier' }).click();
     await expect(screen.locator('.badge', { hasText: 'joignable' })).toBeVisible();
     await screen.getByRole('button', { name: 'Ranger de nouveau les documents dans l’espace' }).click();

@@ -14,6 +14,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { services_2_2_0 } from '../../src/core/methods/library/services-2.2.0';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -30,7 +31,7 @@ const METHODE = `${services_2_2_0.name} (${services_2_2_0.version})`;
 
 /** Depuis l'onglet Documents du projet : « Générer un document » avec le modèle nommé. */
 async function generer(page: Page, modele: string, titre: string) {
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await page.locator('.project-grid:not(.mark-grid) .project-card', { hasText: 'Messagerie fictive' }).click();
   await ongletProjet(page, 'Documents', { exact: true });
   await page.getByRole('button', { name: 'Générer un document' }).click();
@@ -68,7 +69,7 @@ test('relevé de décisions et PV de mise en production : ajout à mes modèles,
   await decision('Arbitrer la formation', {});
 
   // Modèles de documents : les deux nouveaux modèles fournis, aperçu, ajout.
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Modèles de documents', exact: true }).click();
+  await rubrique(page, 'Modèles de documents');
   const lib = page.locator('.documents-library');
   const dialog = page.getByRole('dialog');
   await expect(lib.getByRole('button', { name: 'Aperçu de Procès-verbal de mise en production (modèle générique)' })).toBeVisible();
@@ -104,7 +105,7 @@ test('relevé de décisions et PV de mise en production : ajout à mes modèles,
   expect(releve).toMatch(/D-3\nArbitrer la formation\n\[Valeur absente : D-3 — Décideur\]/);
 
   // Procès-verbal de mise en production : ajout et méthode par l'écran ; correspondances et publication par l'API (comme BAO-13).
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Modèles de documents', exact: true }).click();
+  await rubrique(page, 'Modèles de documents');
   await lib.getByRole('button', { name: 'Aperçu de Procès-verbal de mise en production (modèle générique)' }).click();
   await expect(dialog.locator('.documents-preview')).toContainText('Décision (go / no-go) : ‹decision›');
   await dialog.getByRole('button', { name: 'Ajouter à mes modèles' }).click();

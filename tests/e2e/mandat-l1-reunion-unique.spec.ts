@@ -18,6 +18,7 @@ import { STARTER_MODULE_ID, type MethodDefinition } from '../../src/core/contrac
 import { phasesMethod_1_0_0 } from '../../src/core/methods/builtin';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 const definition: MethodDefinition = {
   ...structuredClone(phasesMethod_1_0_0),
@@ -100,7 +101,7 @@ test('réunion de lancement : panne simulée, « Réessayer », réouverture —
 
   // Création du projet : étape 3, éléments de départ.
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-  await nav.getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(nav, 'Projets');
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Lancement fictif/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
@@ -129,7 +130,7 @@ test('réunion de lancement : panne simulée, « Réessayer », réouverture —
   // Réouverture : application fermée puis relancée ; la liste des réunions du projet n'en montre qu'une.
   await app.close();
   ({ app, page } = await launch(s));
-  await page.getByRole('button', { name: 'Portail fictif' }).first().click();
+  await ouvrirProjet(page, 'Portail fictif');
   await ongletProjet(page, 'Réunions', { exact: true });
   await expect(page.locator('.meetings-row')).toHaveCount(1);
   await expect(page.locator('.meetings-row').first()).toContainText('Réunion de lancement');

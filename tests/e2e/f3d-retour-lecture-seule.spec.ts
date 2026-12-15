@@ -14,6 +14,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { ensureTestVault, launch, sandbox, type Sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -21,8 +22,6 @@ const paulBox = sandbox();
 const marieBox = sandbox();
 const share = join(paulBox.root, 'partage');
 
-const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' });
-const section = (page: Page, name: string) => nav(page).getByRole('button', { name, exact: true });
 
 async function invoke<T = any>(page: Page, method: string, params: unknown = {}): Promise<T> {
   return page.evaluate(
@@ -64,7 +63,7 @@ async function recognizeOnScreen(page: Page): Promise<void> {
 
 /** Marie ou Paul ouvre le plus récent fichier d'un auteur, le reconnaît si besoin, et le reprend (nom gardé). */
 async function openAndTake(page: Page, fromName: string, motive?: string): Promise<void> {
-  await section(page, 'Partage de projets').click();
+  await rubrique(page, 'Partage de projets');
   await page.getByRole('button', { name: 'Actualiser' }).click();
   const entries = page.getByRole('list', { name: 'Fichiers de projet du dossier partagé' }).getByRole('listitem');
   await entries.filter({ hasText: fromName }).first().getByRole('button', { name: /Voir ce que contient/ }).click();
@@ -82,7 +81,7 @@ async function openAndTake(page: Page, fromName: string, motive?: string): Promi
 }
 
 async function openProject(page: Page, name: string): Promise<void> {
-  await section(page, 'Projets').click();
+  await rubrique(page, 'Projets');
   await page.getByRole('link', { name: new RegExp(name) }).or(page.getByRole('button', { name: new RegExp(`^${name}`) })).first().click();
   await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
 }

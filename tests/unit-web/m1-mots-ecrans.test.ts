@@ -349,6 +349,9 @@ void ETAPE_DE;
  * avant de chercher les mots, et échoue si l'un d'eux n'est plus dans le fichier.
  */
 const CONSERVES: Record<string, Record<string, string>> = {
+  'src/renderer/features/help/HelpPage.tsx': {
+    '« Studio »': 'nom de la partie de la barre du haut, choisi par le propriétaire le 2026-12-15 (D-348)',
+  },
   'src/backend/modules/backup/audit.ts': {
     'Type d’objet': 'en-tête de colonne du CSV exporté du Journal : format d’export (EC-59), non renommé (décision d’ORCH du 2026-10-29, « Demandes » 8)',
   },

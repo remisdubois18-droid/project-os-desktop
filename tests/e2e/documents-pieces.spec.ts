@@ -11,6 +11,7 @@ import { noteMethod } from '../fixtures/documents/method';
 import { CORPUS_DIR } from '../fixtures/formats/corpus';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -33,13 +34,14 @@ test('message .eml importé comme pièce : « Aperçu du texte » de la version 
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await api(page, 'methods.importDefinition', { definition: noteMethod() });
   const project = await api<{ id: string }>(page, 'projects.create', { name: 'Refonte intranet', code: 'PRJ', methodKey: 'test.documents' });
   await api(page, 'documents.importFile', { projectId: project.id, typeKey: 'note', sourcePath: join(CORPUS_DIR, 'pieces', 'message.eml'), title: 'Message du comité' });
 
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-  await nav.getByRole('button', { name: 'Projets', exact: true }).click();
-  await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
+  await rubrique(nav, 'Projets');
+  await ouvrirProjet(page, 'Refonte intranet');
   await ongletProjet(page, 'Documents', { exact: true });
   await page.locator('.documents-row[data-item-ref="N-1"]').click();
   const doc = page.locator('.documents-document[data-document-ref="N-1"]');
@@ -50,7 +52,7 @@ test('message .eml importé comme pièce : « Aperçu du texte » de la version 
   await expect(dialog.locator('.documents-preview')).toContainText('Pièces jointes (jamais ouvertes) : compte-rendu.pdf');
   await dialog.getByRole('button', { name: 'Fermer' }).last().click();
 
-  await nav.getByRole('button', { name: 'Types de fichiers lus', exact: true }).click();
+  await rubrique(nav, 'Types de fichiers lus');
   await expect(page.locator('.documents-formats-tech tr[data-format="msg"] td[data-operation="preview"]')).toHaveText('couvert F1');
   await app.close();
 });
@@ -69,13 +71,14 @@ test('planning MPX trop long importé comme pièce : coupure annoncée en tête 
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await api(page, 'methods.importDefinition', { definition: noteMethod() });
   const project = await api<{ id: string }>(page, 'projects.create', { name: 'Refonte intranet', code: 'PRJ', methodKey: 'test.documents' });
   await api(page, 'documents.importFile', { projectId: project.id, typeKey: 'note', sourcePath: file, title: 'Planning long' });
 
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-  await nav.getByRole('button', { name: 'Projets', exact: true }).click();
-  await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
+  await rubrique(nav, 'Projets');
+  await ouvrirProjet(page, 'Refonte intranet');
   await ongletProjet(page, 'Documents', { exact: true });
   await page.locator('.documents-row[data-item-ref="N-1"]').click();
   const doc = page.locator('.documents-document[data-document-ref="N-1"]');
@@ -100,13 +103,14 @@ test('planning coupé par la lecture partagée de R : coupure annoncée dans le 
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await api(page, 'methods.importDefinition', { definition: noteMethod() });
   const project = await api<{ id: string }>(page, 'projects.create', { name: 'Refonte intranet', code: 'PRJ', methodKey: 'test.documents' });
   await api(page, 'documents.importFile', { projectId: project.id, typeKey: 'note', sourcePath: file, title: 'Planning coupé' });
 
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-  await nav.getByRole('button', { name: 'Projets', exact: true }).click();
-  await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
+  await rubrique(nav, 'Projets');
+  await ouvrirProjet(page, 'Refonte intranet');
   await ongletProjet(page, 'Documents', { exact: true });
   await page.locator('.documents-row[data-item-ref="N-1"]').click();
   const doc = page.locator('.documents-document[data-document-ref="N-1"]');
@@ -128,14 +132,15 @@ test('planning MPX importé comme pièce : « Exporter en XML de projet… » é
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await api(page, 'methods.importDefinition', { definition: noteMethod() });
   const project = await api<{ id: string }>(page, 'projects.create', { name: 'Refonte intranet', code: 'PRJ', methodKey: 'test.documents' });
   await api(page, 'documents.importFile', { projectId: project.id, typeKey: 'note', sourcePath: join(CORPUS_DIR, 'pieces', 'planning.mpx'), title: 'Planning' });
   await stubSaveDialog(app, target);
 
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-  await nav.getByRole('button', { name: 'Projets', exact: true }).click();
-  await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
+  await rubrique(nav, 'Projets');
+  await ouvrirProjet(page, 'Refonte intranet');
   await ongletProjet(page, 'Documents', { exact: true });
   await page.locator('.documents-row[data-item-ref="N-1"]').click();
   const doc = page.locator('.documents-document[data-document-ref="N-1"]');
@@ -151,7 +156,7 @@ test('planning MPX importé comme pièce : « Exporter en XML de projet… » é
   await expect(page.getByText(/Version 1 exportée en XML de projet \(2 tâches, 1 ressource, fichier existant remplacé\)/)).toBeVisible();
   expect(readFileSync(target, 'utf8')).toContain('<Name>Étude préalable</Name>');
 
-  await nav.getByRole('button', { name: 'Types de fichiers lus', exact: true }).click();
+  await rubrique(nav, 'Types de fichiers lus');
   await expect(page.locator('.documents-formats-tech tr[data-format="mpp"][data-module="documents"] td[data-operation="export"]')).toHaveText('partiel F2 — MPX et XML de projet seulement ; MPP binaire non pris en charge');
   await app.close();
 });

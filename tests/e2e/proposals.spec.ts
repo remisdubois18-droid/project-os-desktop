@@ -9,6 +9,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox } from './app';
+import { ouvrirProjet } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
@@ -57,7 +58,7 @@ test('propositions de modification et de transition validées dans l’onglet «
     await api(page, 'proposals.create', { projectId: project.id, sourceKind: 'meeting', kind: 'update', itemId: c.id, baseRev: c.rev, payload: { fields: { priorite: 'haute' } } });
     await api(page, 'items.update', { id: c.id, rev: c.rev, fields: { priorite: 'basse' } });
 
-    await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
+    await ouvrirProjet(page, 'Refonte intranet');
     await expect(page.getByRole('heading', { name: /Refonte intranet/ })).toBeVisible();
     await ongletProjet(page, 'Propositions', { exact: true });
     await expect(page.getByRole('heading', { name: 'Propositions à valider (5)' })).toBeVisible();

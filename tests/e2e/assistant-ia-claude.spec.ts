@@ -12,6 +12,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { startSimulatedAssistantServer } from '../helpers/simulated/assistant-server';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -53,7 +54,7 @@ test('assistant IA : brancher Claude, accord, conversation citée, suite sans no
     await api(page, 'providers.create', { providerId: 'anthropic', label: 'Claude', baseUrl: server.base.anthropic });
 
     const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-    await nav.getByRole('button', { name: 'Assistant IA', exact: true }).click();
+    await rubrique(nav, 'Assistant IA');
     const setup = page.locator('[data-claude-setup]');
     await expect(setup.locator('[data-subscription-note]')).toContainText('il ne donne pas accès à l’API');
     await expect(setup.locator('[data-claude-state]')).toContainText('Clé à saisir');
@@ -121,8 +122,8 @@ test('assistant IA : brancher Claude, accord, conversation citée, suite sans no
     expect(chats()).toHaveLength(3);
 
     // 7. Onglet « Assistant IA » du projet : même conversation, source qui ouvre la fiche.
-    await nav.getByRole('button', { name: 'Projets', exact: true }).click();
-    await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
+    await rubrique(nav, 'Projets');
+    await ouvrirProjet(page, 'Refonte intranet');
     await ongletProjet(page, 'Assistant IA', { exact: true });
     const tab = page.locator('[data-project-assistant]');
     await tab.getByLabel('Votre question').fill('Où en est-on ?');

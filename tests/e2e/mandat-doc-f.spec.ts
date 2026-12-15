@@ -20,6 +20,7 @@ import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { exigerLibreOffice } from '../helpers/exigence-composants.mjs';
 import { pathToFileURL } from 'node:url';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -120,8 +121,8 @@ test('original d’un .doc gardé et exporté à l’octet ; relevé partie par 
   await api(page, 'methods.importDefinition', { definition: noteMethod() });
   const projectId = (await api<{ id: string }>(page, 'projects.create', { name: 'Portail agents', code: 'POR', methodKey: NOTE_METHOD_KEY })).id;
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-  await nav.getByRole('button', { name: 'Projets', exact: true }).click();
-  await page.getByRole('button', { name: 'Portail agents' }).first().click();
+  await rubrique(nav, 'Projets');
+  await ouvrirProjet(page, 'Portail agents');
   await ongletProjet(page, 'Documents', { exact: true });
 
   // 1. `.doc` reçu ajouté : converti, original gardé et montré sur la ligne de la version 1 ; export à l'octet.

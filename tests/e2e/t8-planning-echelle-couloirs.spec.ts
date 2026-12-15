@@ -12,6 +12,7 @@ import { BUILTIN_METHODS } from '../../src/core/methods/builtin';
 import { launch, sandbox } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -46,6 +47,7 @@ async function start(name: string) {
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   return { s, app, page };
 }
 async function createBoard(page: Page, name: string) {
@@ -103,7 +105,7 @@ test('Planning : échelle du temps (Automatique = avant), quatre niveaux, date a
   })();
   await card(page, long, 'Long un', { debut: d(0), echeance: d(4) });
   await card(page, long, 'Long deux', { debut: d(100), echeance: d(190) });
-  await page.locator('.sidebar-sub').getByRole('button', { name: 'Long' }).click();
+  await ouvrirProjet(page, 'Long');
   await ongletProjet(page, 'Planning', { exact: true });
   const longDays = Math.max(dayNumber(d(190)) + 7, dayNumber(d(0)) - 3 + 34) - (dayNumber(d(0)) - 3) + 1;
   expect(widthBefore(longDays)).toBe(10);
@@ -122,7 +124,7 @@ test('Planning : échelle du temps (Automatique = avant), quatre niveaux, date a
   const far = await createBoardViaApi(page, 'Lointain');
   await card(page, far, 'Proche', { debut: d(0), echeance: d(2) });
   await card(page, far, 'Très loin', { debut: '2999-01-01', echeance: '2999-01-05' });
-  await page.locator('.sidebar-sub').getByRole('button', { name: 'Lointain' }).click();
+  await ouvrirProjet(page, 'Lointain');
   await ongletProjet(page, 'Planning', { exact: true });
   await expect(scaleRadio(page, 'Par jour')).toHaveAttribute('aria-disabled', 'true');
   await expect(scaleRadio(page, 'Par jour')).not.toHaveAttribute('disabled', /.*/);
@@ -249,11 +251,11 @@ test('Planning : réglages gardés en changeant de vue, remis à zéro en change
   await expect(groupRadio(page, 'Responsable')).toBeChecked();
   const b = await api<{ id: string }>(page, 'projects.create', { name: 'Projet B', methodKey: 'builtin.board' });
   await card(page, b.id, 'Deux', { debut: d(0), echeance: d(3) });
-  await page.locator('.sidebar-sub').getByRole('button', { name: 'Projet B' }).click();
+  await ouvrirProjet(page, 'Projet B');
   await ongletProjet(page, 'Planning', { exact: true });
   await expect(scaleRadio(page, 'Automatique')).toBeChecked();
   await expect(groupRadio(page, 'Aucun regroupement')).toBeChecked();
-  await page.locator('.sidebar-sub').getByRole('button', { name: 'Projet A' }).click();
+  await ouvrirProjet(page, 'Projet A');
   await ongletProjet(page, 'Planning', { exact: true });
   await expect(scaleRadio(page, 'Automatique')).toBeChecked();
   await expect(groupRadio(page, 'Aucun regroupement')).toBeChecked();
@@ -268,7 +270,7 @@ test('Planning : méthode à plusieurs tableaux et projet sans tableau commun : 
   await api(page, 'methods.importDefinition', { definition: { ...base, key: 'essai.deuxtableaux', name: 'Deux tableaux', version: '1.0.0', views: [...base.views, { key: 'kanban2', label: 'Second tableau', kind: 'kanban', typeKeys: ['carte'] }] } });
   const projectId = (await api<{ id: string }>(page, 'projects.create', { name: 'Deux tableaux', methodKey: 'essai.deuxtableaux' })).id;
   await card(page, projectId, 'Un', { debut: d(0), echeance: d(3) });
-  await page.locator('.sidebar-sub').getByRole('button', { name: 'Deux tableaux' }).click();
+  await ouvrirProjet(page, 'Deux tableaux');
   await ongletProjet(page, 'Planning', { exact: true });
   const column = groupRadio(page, 'Colonne');
   await expect(column).toHaveAttribute('aria-disabled', 'true');

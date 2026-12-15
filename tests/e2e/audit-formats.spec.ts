@@ -7,6 +7,7 @@ import { CORPUS_DIR } from '../fixtures/formats/corpus';
 import { writeFakeConverter } from '../fixtures/formats/fake-converter';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(async ([m, p]) => {
@@ -37,8 +38,8 @@ test('audit formats : export Office depuis la version et avertissement MPP visib
     const project = await api<{ id: string }>(page, 'projects.create', { name: 'Projet fictif formats', code: 'F', methodKey: 'test.documents' });
     await api(page, 'documents.importFile', { projectId: project.id, typeKey: 'note', sourcePath: join(CORPUS_DIR, 'texte/note.docx'), title: 'Note à exporter' });
     const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-    await nav.getByRole('button', { name: 'Projets', exact: true }).click();
-    await page.getByRole('button', { name: 'Projet fictif formats' }).first().click();
+    await rubrique(nav, 'Projets');
+    await ouvrirProjet(page, 'Projet fictif formats');
     await ongletProjet(page, 'Documents', { exact: true });
     await page.locator('.documents-row[data-item-ref="N-1"]').click();
     const destination = join(s.root, 'copie.dot');
@@ -51,7 +52,7 @@ test('audit formats : export Office depuis la version et avertissement MPP visib
     await expect(dialog).toBeHidden();
     expect(readFileSync(destination)).toEqual(readFileSync(join(CORPUS_DIR, 'exports-office/source.dot')));
     await expect(page.locator('.documents-document tr[data-version]')).toHaveCount(1);
-    await nav.getByRole('button', { name: 'Types de fichiers lus', exact: true }).click();
+    await rubrique(nav, 'Types de fichiers lus');
     const cell = page.locator('.documents-formats-table tr[data-format="mpp"][data-module="imports"] td[data-operation="import"]');
     await expect(cell).toContainText('partiellement pris en charge');
     // IMP-MPP (D-253) : l'avertissement dit que le MPP binaire demande le lecteur facultatif préparé sur le poste.

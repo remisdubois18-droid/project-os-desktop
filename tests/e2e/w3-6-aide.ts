@@ -7,6 +7,7 @@ import { expect, type ElectronApplication, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { Sandbox } from './app';
+import { rubrique } from './helpers/espaces';
 
 export async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -32,7 +33,7 @@ export async function stubSaveDialog(app: ElectronApplication, path: string): Pr
 }
 
 export const nav = (page: Page, name: string) =>
-  page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name, exact: true }).click();
+  rubrique(page, name);
 
 /** Fenêtre de 1366 × 768 (poste de bureau courant). */
 export async function petiteFenetre(app: ElectronApplication): Promise<void> {

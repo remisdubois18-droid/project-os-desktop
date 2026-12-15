@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { BOARD, OTHER_BOARD, LIST_TODO, TRELLO_KEY, TRELLO_TOKEN, startSimulatedTrello, trelloAuthorization, trelloCards } from '../fixtures/conn-jt2/trello-server';
 import { ensureTestVault, launch, sandbox } from './app';
+import { rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -38,7 +39,7 @@ test('parcours Trello de bout en bout : clé d’API et jeton (UC-39)', async ()
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace Trello');
     await ensureTestVault(page);
     const project = await api<{ id: string }>(page, 'projects.create', { name: 'Intranet', methodKey: 'builtin.simple' });
-    await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Connecteurs', exact: true }).click();
+    await rubrique(page, 'Connecteurs');
     await page.getByRole('button', { name: 'Nouvelle connexion' }).first().click();
     await page.getByLabel('Nom de la connexion').fill('Cartes Trello');
     await page.getByLabel('Depuis un outil').click();

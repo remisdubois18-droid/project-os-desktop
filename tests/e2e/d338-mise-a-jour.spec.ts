@@ -14,6 +14,7 @@ import { createHash, generateKeyPairSync, sign, type KeyObject } from 'node:cryp
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { launch, sandbox, shot, type Sandbox } from './app';
+import { rubrique } from './helpers/espaces';
 
 const EMPAQUETE = !!process.env.PROJECT_OS_E2E_EXECUTABLE;
 const MOTIF = 'aiguillages de développement de la mise à jour ignorés par l’application installée';
@@ -137,7 +138,7 @@ test('au lancement, dans un espace : bandeau « Nouvelle version »', async () =
     await expect(first.page.getByRole('button', { name: 'Nouveau projet' })).toBeVisible();
     // Pas de source au premier lancement : aucun bandeau.
     await expect(first.page.locator('[data-update-banner]')).toHaveCount(0);
-    await first.page.getByRole('button', { name: 'Mises à jour', exact: true }).click();
+    await rubrique(first.page, 'Mises à jour');
     await first.page.getByRole('radio', { name: 'Dans un dossier' }).check();
     await first.page.getByRole('textbox', { name: 'Dossier des nouvelles versions' }).fill(source);
     await first.page.getByRole('button', { name: 'Enregistrer' }).click();

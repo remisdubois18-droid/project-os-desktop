@@ -22,6 +22,7 @@ import { encodeWavPcm16Mono } from '../../src/core/recordings/wav';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
+import { rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -55,7 +56,7 @@ const WATCH = `(() => {
 const seen = (page: Page) => page.evaluate('window.__c2seen || []') as Promise<string[]>;
 
 async function openMeeting(page: Page, ref: string): Promise<void> {
-  await page.getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await page.getByRole('button', { name: 'Méthode simple' }).first().click();
   await ongletProjet(page, 'Réunions', { exact: true });
   await page.getByRole('navigation', { name: 'Réunions du projet' }).getByRole('button', { name: new RegExp(`${ref} `) }).click();
@@ -182,7 +183,7 @@ test('transcription, chemin court : import et micro, moteur préparé en un gest
     await card2.getByRole('button', { name: 'Transcrire', exact: true }).click();
     const bar2 = card2.locator('progress[aria-label="Avancement de la transcription"]');
     await expect.poll(async () => Number(await bar2.getAttribute('value')), { timeout: 20_000 }).toBeGreaterThan(5);
-    await page.getByRole('button', { name: 'Projets', exact: true }).click();
+    await rubrique(page, 'Projets');
     await openMeeting(page, 'R-1');
     const back = page.locator(`[data-recording-panel="${m1}"]`).locator('[data-recording="suite.wav"]');
     const bar3 = back.locator('progress[aria-label="Avancement de la transcription"]');
@@ -205,7 +206,7 @@ test('transcription, chemin court : import et micro, moteur préparé en un gest
     await expect(back.locator('[data-transcript="1"] [data-transcript-text]')).toContainText('transcription locale simulée', { timeout: 40_000 });
 
     // 4. Le Journal montre l'annulation, en français et sans identifiant.
-    await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Journal', exact: true }).click();
+    await rubrique(page, 'Journal');
     await expect(page.getByRole('heading', { name: 'Journal' })).toBeVisible();
     await expect(page.getByText('Transcription annulée', { exact: false }).first()).toBeVisible();
     await shot(page, 'c2-09-journal');
@@ -245,7 +246,7 @@ test('transcription, chemin court : import et micro, moteur préparé en un gest
     expect(JSON.stringify(rows)).not.toMatch(/comite|suite\.wav|Comité|Camille|transcription locale simulée/);
     await measure2.getByRole('button', { name: 'Effacer les mesures' }).click();
     await expect(measure2).toContainText('Aucune mesure pour l’instant.');
-    await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Journal', exact: true }).click();
+    await rubrique(page, 'Journal');
     await expect(page.getByText('Mesure de la transcription réglée').first()).toBeVisible();
 
     // 6. Relance de l'application : transcriptions et accord conservés.

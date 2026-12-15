@@ -13,6 +13,7 @@ import { writeDocx } from '../fixtures/documents/docx-builder';
 import { methodeV2, NOTE_METHOD_KEY } from '../helpers/sm19-modeles';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 type Json = Record<string, any>;
 async function api<T = Json>(page: Page, method: string, params?: unknown): Promise<T> {
@@ -25,7 +26,6 @@ async function api<T = Json>(page: Page, method: string, params?: unknown): Prom
     { method, params },
   ) as Promise<T>;
 }
-const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' });
 
 test('modèle d’origine à la génération après une copie ; modèle d’un document attendu dans le Studio', async () => {
   const s = sandbox();
@@ -52,8 +52,8 @@ test('modèle d’origine à la génération après une copie ; modèle d’un d
   await api(page, 'projects.migrate', { id: projet.id, rev: courant.rev, toVersion: copie.version, toKey: 'user.copie_modeles' });
 
   // 1. Génération : le modèle de la méthode d'origine est proposé et la phrase le dit.
-  await nav(page).getByRole('button', { name: 'Projets', exact: true }).click();
-  await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
+  await rubrique(page, 'Projets');
+  await ouvrirProjet(page, 'Refonte intranet');
   await ongletProjet(page, 'Documents', { exact: true });
   await page.getByRole('button', { name: 'Générer un document' }).click();
   const dialog = page.getByRole('dialog');
@@ -67,7 +67,7 @@ test('modèle d’origine à la génération après une copie ; modèle d’un d
   // 2. Studio : « Modèle de document » sur la fiche d'un document attendu ; le lien se pose et se retire.
   const brouillon = await api(page, 'methods.createDraft', { from: { key: NOTE_METHOD_KEY, version: '1.0.0' }, version: '1.1.0' });
   const definitionAvant = JSON.stringify((await api(page, 'methods.get', { key: NOTE_METHOD_KEY, version: brouillon.version })).definition);
-  await nav(page).getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await rubrique(page, 'Méthodes');
   await page.locator(`tr[data-method="${NOTE_METHOD_KEY}@1.1.0"]`).getByRole('button', { name: /Modifier/ }).click();
   await page.getByRole('region', { name: 'Frise des étapes' }).getByRole('button').last().click();
   const liste = page.getByLabel('Modèle de document du document « Note de lancement »');

@@ -7,6 +7,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot } from './app';
+import { rubriqueProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -29,11 +31,12 @@ test('tableau de bord composé : Studio, publication, projet, lien vers la vue, 
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   const dialog = page.getByRole('dialog');
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
 
   // Studio : copie de la méthode simple, tableau de bord composé.
-  await nav.getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await rubrique(nav, 'Méthodes');
   await page.getByRole('button', { name: 'Copier « Méthode simple » v1.3.0' }).click();
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
   await page.getByRole('tab', { name: 'Tableau de bord' }).click();
@@ -71,7 +74,7 @@ test('tableau de bord composé : Studio, publication, projet, lien vers la vue, 
   await expect(page.locator('ol[data-dashboard="composed"] > li').first()).toContainText('Actions en cours — liste de la vue « Actions », en cours, 6 au plus');
 
   // Projet sur la copie : trois actions, une seule « en cours ».
-  await nav.getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(nav, 'Projets');
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Méthode simple \(copie\)/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
@@ -94,12 +97,12 @@ test('tableau de bord composé : Studio, publication, projet, lien vers la vue, 
   await expect(page.locator('[data-cockpit="retards"]')).toBeVisible();
   await shot(page, 'ec13-02-projet');
   await first.getByRole('button', { name: 'Ouvrir la vue « Actions »' }).click();
-  await expect(page.getByRole('tab', { name: 'Actions', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await expect(rubriqueProjet(page, 'Actions', { exact: true })).toHaveAttribute('aria-current', 'page');
 
   // Relance : même composition.
   await app.close();
   ({ app, page } = await launch(s));
-  await page.getByRole('button', { name: 'Projet piloté' }).first().click();
+  await ouvrirProjet(page, 'Projet piloté');
   await expect(page.locator('[data-dashboard="composed"] .cockpit-card').first().getByRole('heading')).toHaveText('Actions en cours1');
   await app.close();
 });

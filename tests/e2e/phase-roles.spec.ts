@@ -8,6 +8,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
+import { rubrique } from './helpers/espaces';
 
 test('rôles de projet : déclarés au Studio, cités par une phase, attribués dans le projet', async () => {
   const s = sandbox();
@@ -22,7 +23,7 @@ test('rôles de projet : déclarés au Studio, cités par une phase, attribués 
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
 
   // Studio : copie de la méthode par phases, deux rôles, pilote et décideur de la première phase.
-  await nav.getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await rubrique(nav, 'Méthodes');
   await page.getByRole('button', { name: /^Copier « Méthode par phases » v/ }).last().click(); // plusieurs versions fournies : la plus récente
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
@@ -44,7 +45,7 @@ test('rôles de projet : déclarés au Studio, cités par une phase, attribués 
   await expect(dialog).toBeHidden();
 
   // Projet : rôles listés, attribution, rappel dans la phase en cours.
-  await nav.getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(nav, 'Projets');
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Méthode par phases \(copie\)/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
@@ -104,7 +105,7 @@ test('décideur d’un point de validation et de la clôture désigné au Studio
   source.phases[0].points = [{ id: 'pt_revue', label: 'Revue du dossier', level: 'info', deciderRole: 'comite_retire', checks: [] }];
   await api(page, 'methods.createDraft', { key, version: '1.0.0', name: source.name, definition: source });
 
-  await nav.getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await rubrique(nav, 'Méthodes');
   await page.locator(`tr[data-method="${key}@1.0.0"]`).getByRole('button', { name: /Modifier/ }).click();
   await expect(page.getByRole('heading', { name: /Méthode à décideurs v1\.0\.0/ })).toBeVisible();
   const frise = page.getByRole('region', { name: 'Frise des étapes' });
@@ -139,7 +140,7 @@ test('décideur d’un point de validation et de la clôture désigné au Studio
   await expect(dialog).toBeHidden();
 
   // Projet : Sponsor attribué ; clôture rappelée ; décision du point par une autre personne, tracée avec le décideur attendu.
-  await nav.getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(nav, 'Projets');
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Méthode à décideurs/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();

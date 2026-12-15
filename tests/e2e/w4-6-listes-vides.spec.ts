@@ -9,6 +9,7 @@ import { launch, sandbox } from './app';
 import { appelPont as appel } from './helpers/pont';
 import { fenetre } from './helpers/w3-1-ecran';
 import { ACTIFS_RESTENT, AUCUN_ACTIF } from '../helpers/w4-6-textes';
+import { rubrique } from './helpers/espaces';
 
 async function espace(nom: string, avecProjetArchive: boolean) {
   const s = sandbox();
@@ -30,7 +31,7 @@ async function espace(nom: string, avecProjetArchive: boolean) {
   return { app, page };
 }
 const aller = (page: import('@playwright/test').Page, nom: string) =>
-  page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: nom, exact: true }).click();
+  rubrique(page, nom);
 
 test('W4-6 : projets tous clôturés ou archivés, « Mon travail » dit où ils sont', async () => {
   const { app, page } = await espace('Tout archivé', true);

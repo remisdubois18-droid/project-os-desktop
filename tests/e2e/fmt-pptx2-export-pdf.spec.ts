@@ -18,6 +18,7 @@ import { readZipPart } from '../fixtures/formats/odf-builder';
 import { exigerLibreOffice } from '../helpers/exigence-composants.mjs';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 /**
  * LibreOffice du poste (`soffice` du PATH), même garde que `meetings-slides.spec.ts` et `b1-visionneuse.spec.ts` : exigé
@@ -87,6 +88,7 @@ test('présentation générée : « Exporter en PDF… » écrit un PDF sans rep
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
     await api(page, 'methods.importDefinition', { definition: noteMethod() });
     const project = await api<{ id: string }>(page, 'projects.create', { name: 'Refonte intranet', code: 'PRJ', methodKey: NOTE_METHOD_KEY, fields: { objectif: 'Moderniser l’intranet' } });
     const t = await api<{ id: string; versions: { id: string }[] }>(page, 'documents.importTemplate', { sourcePath: join(CORPUS_DIR, 'presentation', 'note.pptx'), name: 'note.pptx', methodKey: NOTE_METHOD_KEY, typeKey: 'note' });
@@ -99,8 +101,8 @@ test('présentation générée : « Exporter en PDF… » écrit un PDF sans rep
     const before = createHash('sha256').update(readFileSync(versionPath)).digest('hex');
 
     const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-    await nav.getByRole('button', { name: 'Projets', exact: true }).click();
-    await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
+    await rubrique(nav, 'Projets');
+    await ouvrirProjet(page, 'Refonte intranet');
     await ongletProjet(page, 'Documents', { exact: true });
     const ref = g.document.item.ref;
     await page.locator(`.documents-row[data-item-ref="${ref}"]`).click();

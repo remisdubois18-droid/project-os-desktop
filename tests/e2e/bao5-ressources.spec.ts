@@ -12,6 +12,7 @@ import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { holidayDates } from '../../src/core/domain/public-holidays';
+import { rubrique } from './helpers/espaces';
 
 /**
  * R5-D1 (a), BAO-4 relance 6 : semaine d'essai calculée à partir du jour, mêmes jours de la semaine qu'avant (lundi à vendredi) :
@@ -66,7 +67,7 @@ async function createSpace(page: Page, dir: string, space: string, profile: stri
 }
 
 const openTab = async (page: Page, tab: string) => {
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await page.locator('.project-card', { hasText: 'Chantier' }).click();
   await ongletProjet(page, tab, { exact: true });
 };
@@ -134,7 +135,7 @@ test('fiche ressource ouverte, taux saisi, affectation à deux personnes, charge
   await expect(page.locator(`tr[data-resource="Paul Petit"] td[data-period="${W.mon}"]`)).toContainText('4 j');
 
   // 5. Étape 2 : la charge partagée du portefeuille compte par part, comme l'onglet « Charge » (et non 10 j à la personne du champ).
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Portefeuille', exact: true }).click();
+  await rubrique(page, 'Portefeuille');
   await page.getByRole('tab', { name: 'Charge partagée' }).click();
   await expect(page.locator('tr[data-resource="Marie Durand"] td').last()).toContainText('6 j');
   await expect(page.locator('tr[data-resource="Paul Petit"] td').last()).toContainText('4 j');

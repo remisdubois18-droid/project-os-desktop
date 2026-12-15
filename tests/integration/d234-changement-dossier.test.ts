@@ -163,7 +163,7 @@ const REAL_FLAG = NO_FOLLOW_OPEN.flag;
 
 /* Textes des refus : section 5 de la fiche (texte figé), écrits ici en toutes lettres, jamais repris du produit. `x` : le libellé. */
 const MOUNT_ADVICE_TEXT =
-  'Retirez ce point de montage et remettez à sa place un dossier ordinaire avec son contenu, ou autorisez ce dossier sur ce poste (Toutes les rubriques > Dossiers à autoriser)';
+  'Retirez ce point de montage et remettez à sa place un dossier ordinaire avec son contenu, ou autorisez ce dossier sur ce poste (Paramètres > Dossiers à autoriser)';
 /** Un libellé placé après « Dans le nouveau dossier, » commence par une minuscule (décision d'ORCH, D-235). */
 const low = (x: string) => x.charAt(0).toLowerCase() + x.slice(1);
 const TEXT = {
@@ -179,7 +179,7 @@ const TEXT = {
   oldMount: (x: string) =>
     `${x} est un disque monté sans lettre de lecteur (ou un lien vers un tel disque) : Project OS ne peut pas vérifier où il mène et ne l’a pas copié. ${MOUNT_ADVICE_TEXT}, puis recommencez le changement.`,
   newMount: (x: string) =>
-    `Dans le nouveau dossier, ${low(x)} est un disque monté sans lettre de lecteur (ou un lien vers un tel disque) : Project OS ne peut pas vérifier où il mène et n’y a rien écrit. Retirez ce point de montage et remettez à sa place un dossier ordinaire, puis recommencez le changement. Vous pouvez aussi changer quand même, puis autoriser ce dossier sur ce poste (Toutes les rubriques > Dossiers à autoriser) : pour y recopier ensuite ses documents, revenez à l’ancien dossier puis à celui-ci.`,
+    `Dans le nouveau dossier, ${low(x)} est un disque monté sans lettre de lecteur (ou un lien vers un tel disque) : Project OS ne peut pas vérifier où il mène et n’y a rien écrit. Retirez ce point de montage et remettez à sa place un dossier ordinaire, puis recommencez le changement. Vous pouvez aussi changer quand même, puis autoriser ce dossier sur ce poste (Paramètres > Dossiers à autoriser) : pour y recopier ensuite ses documents, revenez à l’ancien dossier puis à celui-ci.`,
   newNotFolder: (x: string) => `Dans le nouveau dossier, ${low(x)} n’est pas un dossier : Project OS n’y a rien écrit. Retirez cet élément, puis recommencez.`,
   otherName: (x: string) => `${x} a un autre nom ailleurs sur le disque (lien physique) : Project OS ne l’a pas copié. Retirez l’autre nom, puis recommencez.`,
   newLink: (x: string) => `Dans le nouveau dossier, ${low(x)} est un lien (ou n’est pas un fichier ordinaire) : Project OS ne l’a ni lu ni remplacé. Retirez cet élément, puis recommencez.`,

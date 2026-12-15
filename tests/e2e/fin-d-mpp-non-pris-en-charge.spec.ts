@@ -8,6 +8,7 @@ import { expect, test, type ElectronApplication } from '@playwright/test';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { launch, sandbox } from './app';
+import { rubrique } from './helpers/espaces';
 
 async function stubOpenDialog(app: ElectronApplication, path: string): Promise<void> {
   await app.evaluate(({ dialog }, p) => {
@@ -26,8 +27,9 @@ test('import d’un .mpp binaire : refus expliqué à l’écran, aucune table d
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-  await nav.getByRole('button', { name: 'Import', exact: true }).click();
+  await rubrique(nav, 'Import');
   await page.getByRole('radio', { name: /Nouveau projet/ }).check();
   await page.getByLabel('Nom du nouveau projet').fill('Reprise planning');
   await page.getByLabel('Méthode').selectOption('builtin.simple');

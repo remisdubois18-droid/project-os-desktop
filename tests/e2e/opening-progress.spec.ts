@@ -10,6 +10,7 @@ import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ensureTestVault, launch, sandbox, shot } from './app';
 import { openWorkspaceDbWithPassword } from '../helpers/backend';
+import { rubrique } from './helpers/espaces';
 
 const MIGRATION = 'resources.0002_capacities';
 
@@ -87,7 +88,7 @@ test('mise à jour d’un espace à l’ouverture : progression, annulation sans
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Ancien espace', { timeout: 240_000 });
   await expect(overlay).toHaveCount(0);
   expect(pendingMigrationPresent(dir)).toBe(true);
-  await page.getByRole('button', { name: 'Sauvegarde et restauration' }).click();
+  await rubrique(page, 'Sauvegarde et restauration');
   const autos = page.locator('.backup-autos');
   // La liste valide chaque sauvegarde automatique en entier (30 000 fichiers ici, archive chiffrée dont la clé coûte
   // une dérivation scrypt N = 2^17 depuis la décision 4C) : environ 9,5 s mesurées le 2026-10-15, soit la limite

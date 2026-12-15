@@ -9,6 +9,7 @@ import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox } from './app';
+import { rubrique } from './helpers/espaces';
 
 function hoteDebian13(): boolean {
   try {
@@ -35,7 +36,8 @@ test('hors Debian 13 : conduite XLSX ou CSV, pas de bouton Réessayer, refus san
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Import', exact: true }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
+  await rubrique(page, 'Import');
   const conduite = page.getByText(/Les bases LibreOffice \(\.odb\) ne sont pas lues sur ce poste/);
   await expect(conduite).toBeVisible({ timeout: 30_000 });
   await expect(conduite).toContainText('LibreOffice Base');

@@ -16,6 +16,8 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { formatAmount } from '../../src/core/finance/format';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { isoToday, launch, sandbox, shot } from './app';
+import { rubriqueProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -30,7 +32,7 @@ async function api<T>(page: Page, method: string, params?: unknown): Promise<T> 
 }
 
 async function openSharedWorkload(page: Page) {
-  await page.getByRole('button', { name: 'Portefeuille', exact: true }).click();
+  await rubrique(page, 'Portefeuille');
   await page.getByRole('tab', { name: 'Charge partagée' }).click();
 }
 
@@ -45,6 +47,7 @@ test('dette de charge : 1 j disponible sur le plan ET 2 j à replanifier ; lien 
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await api(page, 'methods.importDefinition', { definition: pilotageSimpleMethod() });
   const alpha = await api<{ id: string }>(page, 'projects.create', { name: 'Alpha', methodKey: 'exemple.simple_pilotage', fields: {} });
   const action = (projectId: string, title: string, fields: Record<string, string | number>) => api<{ id: string; ref: string }>(page, 'items.create', { projectId, typeKey: 'action', title, fields });
@@ -82,7 +85,7 @@ test('dette de charge : 1 j disponible sur le plan ET 2 j à replanifier ; lien 
   // Le lien de la ligne en retard ouvre l'onglet « Temps » du projet, où la section « À replanifier » liste l'élément.
   await late.getByRole('button', { name: /Ancien : 2 j en retard — ouvrir « À replanifier »/ }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Alpha' })).toBeVisible();
-  await expect(page.getByRole('tab', { name: 'Temps', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await expect(rubriqueProjet(page, 'Temps', { exact: true })).toHaveAttribute('aria-current', 'page');
   const replan = page.locator('[data-timesheets="a-replanifier"]');
   await expect(replan.getByRole('heading', { name: 'À replanifier' })).toBeVisible();
   await expect(replan.locator(`li[data-item="${ancien.ref}"]`)).toContainText('Ancien');

@@ -15,6 +15,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { CSV_BOM, csvLines } from '../../src/core/domain/csv';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -53,7 +54,7 @@ test('S35-a et S35-c : cause d’un échec dite en mots dans l’historique, rej
     const items = async () => (await api<{ ref: string; deletedAt: string | null }[]>(page, 'items.list', { projectId: project.id, typeKeys: ['action'] })).filter((i) => !i.deletedAt);
 
     // 1. Panne : fichier protégé au moment de le réécrire.
-    await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Connecteurs', exact: true }).click();
+    await rubrique(page, 'Connecteurs');
     await page.getByRole('button', { name: 'Détail de « Suivi du prestataire »' }).click();
     await page.getByRole('button', { name: 'Analyser la synchronisation' }).click();
     await expect(page.locator('tr[data-status="create"]')).toHaveCount(2);
@@ -76,7 +77,7 @@ test('S35-a et S35-c : cause d’un échec dite en mots dans l’historique, rej
     await expect(history.locator('> li')).toHaveCount(2);
 
     // 3. Fiche d'un élément repris : outil, date, dernière synchronisation.
-    await page.getByRole('button', { name: 'Déménagement des services' }).first().click();
+    await ouvrirProjet(page, 'Déménagement des services');
     await ongletProjet(page, 'Actions');
     await page.locator('.view-list tr[data-item-ref="A-1"]').getByText('Commander les badges').click();
     const dialog = page.getByRole('dialog');

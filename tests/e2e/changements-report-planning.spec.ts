@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -50,8 +51,8 @@ test('report d’une demande approuvée au planning : aperçu, confirmation, ann
   await api(page, 'items.transition', { id: c.id, rev: c.rev, to: 'en_instruction' });
 
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-  await nav.getByRole('button', { name: 'Projets', exact: true }).click();
-  await page.getByRole('button', { name: 'Gymnase' }).first().click();
+  await rubrique(nav, 'Projets');
+  await ouvrirProjet(page, 'Gymnase');
 
   // Approbation : la transition existante, faite par la personne, avec son commentaire.
   const dialog = page.getByRole('dialog');
@@ -109,7 +110,7 @@ test('report d’une demande approuvée au planning : aperçu, confirmation, ann
 
   ({ app, page } = await launch(s));
   try {
-    await page.getByRole('button', { name: 'Gymnase' }).first().click();
+    await ouvrirProjet(page, 'Gymnase');
     await ongletProjet(page, 'Impacts et fins réelles', { exact: true });
     const again = page.locator('[data-changes="report"] [data-report="C-1"]');
     await expect(again.locator('[data-report-done]')).toContainText('Déjà reportée (A-1, A-2)');

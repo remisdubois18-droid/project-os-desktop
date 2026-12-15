@@ -16,6 +16,7 @@ import { toIsoDate } from '../../src/core/domain/dates';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -44,7 +45,7 @@ function hoursMethod(): MethodDefinition {
 const panel = (page: Page) => page.locator('[data-timesheets="semaine-tous-projets"]');
 const cell = (page: Page, project: string, item: string, day: string, unit: string) => panel(page).getByLabel(`${project}, ${item}, ${dayLongName(day)}, temps en ${unit}`, { exact: true });
 const myWork = async (page: Page) => {
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Mon travail', exact: true }).click();
+  await rubrique(page, 'Mon travail');
   await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
 };
 
@@ -128,7 +129,7 @@ test('« Mon travail » : saisir la semaine dans deux projets (h et j), totaux p
   // 4. L'onglet « Temps » de chaque projet montre les mêmes cases ; le panneau est absent de « Projets » et d'un projet.
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
   for (const [name, item, unit, value] of [['Alpha', 'A-1 Migration', 'h', '7'], ['Beta', 'A-1 Cadrage', 'j', '0,5']] as const) {
-    await nav.getByRole('button', { name: 'Projets', exact: true }).click();
+    await rubrique(nav, 'Projets');
     await expect(page.locator('[data-module-panels="workspace"]')).toHaveCount(1);
     await expect(panel(page)).toHaveCount(0);
     await expect(page.getByText('Mes temps de la semaine, tous projets')).toHaveCount(0);

@@ -8,6 +8,7 @@ import { expect, test } from '@playwright/test';
 import { sandbox, shot } from './app';
 import { api, boardOf, col, colId, colMenu, header, live, setupFree } from './helpers/t6-colonnes';
 import { ongletProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
 
 const width = async (loc: ReturnType<typeof col>) => (await loc.boundingBox())!.width;
 
@@ -131,7 +132,7 @@ test('Alt + flèches saute la colonne repliée et le dit ; une colonne repliée 
   // Changement de projet et retour : tout est déplié (état d'écran, jamais gardé).
   await api(page, 'projects.create', { name: 'Autre projet', methodKey: 'essai-inexistant' }).catch(() => undefined);
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-  await nav.getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(nav, 'Projets');
   await page.getByRole('button', { name: /Repli clavier/ }).first().click();
   await ongletProjet(page, 'Kanban', { exact: true });
   await expect(page.locator('.kanban-col')).toHaveCount(3);

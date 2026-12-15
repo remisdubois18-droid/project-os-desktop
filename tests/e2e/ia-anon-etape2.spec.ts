@@ -12,6 +12,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { hybride_1_0_0 } from '../../src/core/methods/library/hybride-1.0.0';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -91,8 +92,8 @@ test('IA du PC en priorité : connexion locale par défaut ; en ligne, l’aper�
     expect(listed.filter((c) => c.enabled).map((c) => c.id).indexOf(online.id)).toBeLessThan(listed.filter((c) => c.enabled).map((c) => c.id).indexOf(local.id));
 
     const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-    await nav.getByRole('button', { name: 'Projets', exact: true }).click();
-    await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
+    await rubrique(nav, 'Projets');
+    await ouvrirProjet(page, 'Refonte intranet');
     await ongletProjet(page, 'Assistant IA', { exact: true });
     const panel = page.locator('[data-project-assistant]');
     const select = panel.getByLabel('Connexion de l’assistant');

@@ -6,6 +6,7 @@ import { expect, test, type ElectronApplication } from '@playwright/test';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { launch, sandbox } from './app';
+import { rubrique } from './helpers/espaces';
 
 async function stubSave(app: ElectronApplication, save: string): Promise<void> {
   await app.evaluate(({ dialog }, p) => {
@@ -26,7 +27,7 @@ test('export chiffré par défaut, export en clair après l’avertissement', as
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace export');
-  await page.getByRole('button', { name: 'Sauvegarde et restauration' }).click();
+  await rubrique(page, 'Sauvegarde et restauration');
 
   // Par défaut : chiffré, mot de passe demandé ; aucun bouton « en clair ».
   await expect(page.getByRole('radio', { name: /Chiffré par un mot de passe/ })).toBeChecked();

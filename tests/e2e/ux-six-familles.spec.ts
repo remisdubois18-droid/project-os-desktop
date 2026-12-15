@@ -1,16 +1,17 @@
 /**
- * CH-70 tranche B.1, application assemblée — UI-06 « Projet en six familles » et UI-10 « Repères de session ».
- * Vérifié : les six familles nommées autour des mêmes onglets (clés conservées, `tab:meetings`, registre au second
- * niveau), l'assistant « Nouveau projet » annonçant « Étape 1 sur 2 » / « Étape 2 sur 2 » avec les champs réellement
- * obligatoires de la méthode, le retour sans perte, et le parcours « liste filtrée → fiche → fermeture → filtre
- * conservé », repris à la réouverture du projet dans la session.
+ * CH-70 tranche B.1 puis D-348, application assemblée — menu du projet en trois familles (Piloter, Gouverner, Produire)
+ * et UI-10 « Repères de session ». Vérifié : les trois familles autour des mêmes rubriques (clés conservées,
+ * `tab:meetings`, registre au second niveau), l'assistant « Nouveau projet » annonçant « Étape 1 sur 2 » / « Étape 2 sur 2 »
+ * avec les champs réellement obligatoires de la méthode, le retour sans perte, et le parcours « liste filtrée → fiche →
+ * fermeture → filtre conservé », repris à la réouverture du projet dans la session.
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { launch, sandbox } from './app';
-import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
+import { ongletProjet, ongletsProjet, rubriqueProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -50,7 +51,7 @@ function requiredFieldMethod(): MethodDefinition {
   };
 }
 
-test('UI-06/UI-10 — six familles, liens directs conservés, liste filtrée reprise dans la session', async () => {
+test('D-348/UI-10 — trois familles du menu du projet, liens directs conservés, liste filtrée reprise dans la session', async () => {
   const s = sandbox();
   const { app, page } = await launch(s);
   await page.getByLabel('Nom de l’espace').fill('Familles');
@@ -59,6 +60,7 @@ test('UI-06/UI-10 — six familles, liens directs conservés, liste filtrée rep
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
 
   // Assistant (UI-07) : étapes annoncées, retour à l'étape 1 sans perdre la saisie.
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
@@ -81,23 +83,19 @@ test('UI-06/UI-10 — six familles, liens directs conservés, liste filtrée rep
   await api(page, 'items.create', { projectId: project.id, typeKey: 'action', title: 'Alpha tâche', fields: {} });
   await api(page, 'items.create', { projectId: project.id, typeKey: 'action', title: 'Bêta tâche', fields: {} });
 
-  // Familles : sept intitulés, « Documents » comprise (la méthode simple a un type « Document » depuis sa version 1.6.0).
-  await expect.poll(async () => (await ongletsProjet(page)).map((f) => f.famille)).toEqual(['Synthèse', 'Travail', 'Pilotage', 'Réunions', 'Documents', 'Projet', 'Suivi']);
-  // Onglets : mêmes clés et libellés, rangés — le lien « tab:meetings » mène à la famille Réunions.
+  // D-348 : menu du projet en trois familles, mêmes clés et libellés — le lien « tab:meetings » mène à « Gouverner ».
+  await expect.poll(async () => (await ongletsProjet(page)).map((f) => f.famille)).toEqual(['Piloter', 'Gouverner', 'Produire']);
   await expect.poll(async () => ongletsProjet(page)).toEqual([
-    { famille: 'Synthèse', onglets: ['Tableau de bord'] },
-    { famille: 'Travail', onglets: ['Actions', 'Kanban', 'Planning', 'Calendrier', 'Mises en production'] }, // D-317 : « Décisions » remplacée par le registre ; D-335 : vue « Mises en production » de la méthode simple 1.8.0
     // Outils offerts à tout projet depuis D-259 (intégration D-260) ; « Analyses » selon la méthode depuis D-264 (BAO-22 R-1).
-    { famille: 'Pilotage', onglets: ['Points d’avancement', 'RAID', 'Parties prenantes', 'Registre des décisions', 'Dépendances', 'Sondages'] }, // D-352 : « Parties prenantes » de la méthode simple 1.9.0
-    { famille: 'Réunions', onglets: ['Réunions', 'Registre des réunions'] },
-    { famille: 'Documents', onglets: ['Documents', 'Schémas'] },
-    { famille: 'Projet', onglets: ['Fiche projet', 'Historique', 'Éléments supprimés', 'Imports'] },
-    { famille: 'Suivi', onglets: ['Communications'] },
+    { famille: 'Piloter', onglets: ['Tableau de bord', 'Planning', 'Points d’avancement', 'Dépendances'] },
+    // D-317 : la vue « Décisions » de la méthode est remplacée par le registre.
+    { famille: 'Gouverner', onglets: ['Fiche projet', 'RAID', 'Registre des décisions', 'Parties prenantes', 'Réunions', 'Registre des réunions', 'Communications', 'Sondages', 'Historique'] },
+    { famille: 'Produire', onglets: ['Actions', 'Kanban', 'Calendrier', 'Mises en production', 'Documents', 'Schémas', 'Imports', 'Éléments supprimés'] },
   ]);
   await ongletProjet(page, 'Réunions', { exact: true });
-  await expect(page.getByRole('tab', { name: 'Réunions', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await expect(rubriqueProjet(page, 'Réunions', { exact: true })).toHaveAttribute('aria-current', 'page');
   await ongletProjet(page, 'Registre des réunions');
-  await expect(page.getByRole('tab', { name: 'Registre des réunions' })).toHaveAttribute('aria-selected', 'true');
+  await expect(rubriqueProjet(page, 'Registre des réunions')).toHaveAttribute('aria-current', 'page');
 
   // UI-10 : liste filtrée → fiche → fermeture → filtre conservé.
   await ongletProjet(page, 'Actions');
@@ -106,14 +104,15 @@ test('UI-06/UI-10 — six familles, liens directs conservés, liste filtrée rep
   await expect(page.locator('.view-list tr[data-item-ref]')).toHaveCount(1);
   await page.getByRole('button', { name: 'Alpha tâche' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Annuler' }).click();
-  await expect(page.getByRole('tab', { name: 'Actions' })).toHaveAttribute('aria-selected', 'true');
+  await expect(rubriqueProjet(page, 'Actions')).toHaveAttribute('aria-current', 'page');
   await expect(search).toHaveValue('Alpha');
   await expect(page.locator('.view-list tr[data-item-ref]')).toHaveCount(1);
 
   // Quitter le projet puis le rouvrir dans la session : même sous-onglet et même filtre (aucun lien demandé).
-  await page.getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await page.getByRole('button', { name: /Projet famille/ }).first().click();
-  await expect(page.getByRole('tab', { name: 'Actions' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('heading', { name: /Projet famille/ })).toBeVisible();
+  await expect(rubriqueProjet(page, 'Actions')).toHaveAttribute('aria-current', 'page');
   await expect(page.getByPlaceholder('Rechercher par titre ou référence')).toHaveValue('Alpha');
   await app.close();
 });
@@ -127,6 +126,7 @@ test('UI-07 — méthode avec champ de fiche obligatoire : la phrase le nomme, l
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await api(page, 'methods.importDefinition', { definition: requiredFieldMethod() });
 
   await page.getByRole('button', { name: 'Nouveau projet' }).click();

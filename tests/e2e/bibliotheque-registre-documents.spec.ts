@@ -15,6 +15,7 @@ import { etapes_2_1_0 } from '../../src/core/methods/library/etapes-2.1.0';
 import { hybride_1_1_0 } from '../../src/core/methods/library/hybride-1.1.0';
 import { launch, sandbox } from './app';
 import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -47,9 +48,9 @@ const combien = (liste: string[], nom: string) => liste.filter((o) => o === nom)
 
 async function ouvrirProjet(page: Page, nom: string) {
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-  await nav.getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(nav, 'Projets');
   // Entrée du projet dans la navigation (toujours là) : la carte des récents, qui paraît plus tard, porte le même nom.
-  await nav.getByRole('button', { name: nom, exact: true }).click();
+  await rubrique(nav, nom);
   await expect(page.getByRole('heading', { name: nom, level: 1 })).toBeVisible();
 }
 
@@ -74,7 +75,7 @@ test('Registre des documents : 46 entrées de bibliothèque, projets neufs et pr
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
 
   // La fenêtre « Méthodes prêtes à l'emploi » : seize versions d'avant D-265, les dix de D-265 et les dix de D-271.
-  await nav.getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await rubrique(nav, 'Méthodes');
   await page.getByRole('button', { name: 'Méthodes prêtes à l’emploi…' }).click();
   const dialog = page.getByRole('dialog');
   const list = dialog.getByRole('list', { name: 'Méthodes prêtes à l’emploi' });

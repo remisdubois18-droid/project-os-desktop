@@ -47,7 +47,10 @@ const VALIDES: [string, string, RegExp][] = [
 ];
 
 /** Exceptions connues et bornées (fichier → mots tolérés). Vide : voir l'en-tête. */
-const EXCEPTIONS: Record<string, string[]> = {};
+const EXCEPTIONS: Record<string, string[]> = {
+  // D-348 : « Studio » est le nom de la partie de la barre du haut, choisi par le propriétaire (2026-12-15) ; l'aide le cite.
+  'src/renderer/features/help/HelpPage.tsx': ['Studio'],
+};
 
 /** Lignes du tableau « Mots remplacés à l'écran » du glossaire dont le statut commence par « validé ». */
 function tableauGlossaire(): [string, string][] {

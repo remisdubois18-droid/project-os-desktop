@@ -24,6 +24,7 @@ import { simpleMethod_1_3_0 } from '../../src/core/methods/builtin/simple-1.3.0'
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -48,6 +49,7 @@ test('charge : séparation par la marque de `finance.workload`', async () => {
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await api(page, 'methods.importDefinition', { definition: pilotageSimpleMethod() });
   const project = await api<{ id: string }>(page, 'projects.create', { name: 'Chantier', methodKey: 'exemple.simple_pilotage', fields: {} });
   const other = await api<{ id: string }>(page, 'projects.create', { name: 'Voisin', methodKey: 'exemple.simple_pilotage', fields: {} });
@@ -58,8 +60,8 @@ test('charge : séparation par la marque de `finance.workload`', async () => {
   await action(other.id, 'Confidentiel', { responsable: 'Claire', charge: 4, echeance: '2020-02-14' });
 
   const openCharge = async () => {
-    await page.getByRole('button', { name: 'Projets', exact: true }).click();
-    await page.getByRole('button', { name: 'Chantier' }).first().click();
+    await rubrique(page, 'Projets');
+    await ouvrirProjet(page, 'Chantier');
     await ongletProjet(page, 'Charge', { exact: true });
   };
   const late = page.locator('[data-finance="a-replanifier"]');
@@ -100,6 +102,7 @@ test('« Mon travail » : échéance en jours de travail à part ; retour à « 
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
   const today = isoToday();
   await api(page, 'methods.importDefinition', { definition: jalonsMethod() });
@@ -113,7 +116,7 @@ test('« Mon travail » : échéance en jours de travail à part ; retour à « 
   const ligne = (titre: string) => encart.locator(':scope > ul > li', { hasText: titre });
   const fiche = page.locator('#item-title');
   const toMyWork = async () => {
-    await nav.getByRole('button', { name: 'Mon travail', exact: true }).click();
+    await rubrique(nav, 'Mon travail');
     await expect(heading).toBeVisible();
     await expect(ligne('Réception du lot 1')).toBeVisible();
   };
@@ -188,8 +191,8 @@ test('« Mon travail » : échéance en jours de travail à part ; retour à « 
   await expect(heading).toHaveCount(0);
 
   // Fiche ouverte depuis « Projets » (le projet, puis son « Historique ») : on reste sur le projet.
-  await nav.getByRole('button', { name: 'Projets', exact: true }).click();
-  await page.getByRole('button', { name: 'Travaux de la médiathèque' }).first().click();
+  await rubrique(nav, 'Projets');
+  await ouvrirProjet(page, 'Travaux de la médiathèque');
   await ongletProjet(page, 'Historique');
   await page.getByRole('button', { name: new RegExp(prep.ref) }).first().click();
   await expect(fiche).toHaveValue('Préparer la visite');
@@ -247,6 +250,7 @@ test('PDF du dossier d’opportunité : montants du rapprochement figé en mode 
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   const draft = await api<{ key: string; version: string; definition: MethodDefinition }>(page, 'methods.createDraft', { from: { key: simpleMethod.key, version: simpleMethod.version }, key: 'test.dossier', name: 'Méthode simple avec analyses' });
   const fin = withRecommendedFinance(draft.definition);
   await api(page, 'methods.updateDraft', { key: draft.key, version: draft.version, definition: { ...fin, modules: { ...(fin.modules ?? {}), analyses: {} } } });
@@ -259,8 +263,8 @@ test('PDF du dossier d’opportunité : montants du rapprochement figé en mode 
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
 
   const exportAs = async (name: string) => {
-    await nav.getByRole('button', { name: 'Projets', exact: true }).click();
-    await page.getByRole('button', { name: 'Projet du portail' }).first().click();
+    await rubrique(nav, 'Projets');
+    await ouvrirProjet(page, 'Projet du portail');
     await ongletProjet(page, 'Analyses', { exact: true });
     await page.locator('[data-analyses="liste"] button').filter({ hasText: 'Dossier du portail' }).click();
     const editor = page.locator('[data-analyses="editeur"]');

@@ -1,0 +1,24 @@
+/**
+ * Module d'interface « appearance » — D-348. Rubrique « Apparence » de la partie « Paramètres » : le choix du thème
+ * (UI-SOMBRE, D-253), gardé sur ce poste et appliqué tout de suite. Il était dans la fenêtre « Personnaliser le menu »,
+ * retirée avec les menus fixes des cinq parties.
+ */
+import type { FeatureModule } from '../types';
+import { ThemeChoicePanel } from '../../shell/theme-panel';
+
+export const APPEARANCE_SECTION_KEY = 'apparence';
+export const APPEARANCE_SECTION_LABEL = 'Apparence';
+
+function AppearancePage() {
+  return (
+    <div className="page appearance-page" data-testid="appearance-page">
+      <h1>{APPEARANCE_SECTION_LABEL}</h1>
+      <ThemeChoicePanel />
+    </div>
+  );
+}
+
+export const appearanceFeature: FeatureModule = {
+  id: 'appearance',
+  sections: [{ key: APPEARANCE_SECTION_KEY, label: APPEARANCE_SECTION_LABEL, order: 25, render: () => <AppearancePage /> }],
+};

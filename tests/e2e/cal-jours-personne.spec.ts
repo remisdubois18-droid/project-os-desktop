@@ -7,13 +7,13 @@
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import { isoToday, launch, sandbox, shot } from './app';
+import { rubrique } from './helpers/espaces';
 
 const addDays = (iso: string, n: number): string => {
   const d = new Date(`${iso}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + n);
   return d.toISOString().slice(0, 10);
 };
-const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' });
 const bridgeCall = <T,>(page: Page, method: string, params?: unknown): Promise<T> =>
   page.evaluate(
     async ([m, p]) => {
@@ -35,8 +35,8 @@ test('espace individuel : mes jours de travail — rythme, demi-journée, retrai
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
-  await page.getByTestId('menu-model-choice').getByRole('button', { name: 'Décider plus tard' }).click();
-  await nav(page).getByRole('button', { name: 'Mes jours de travail', exact: true }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
+  await rubrique(page, 'Mes jours de travail');
   await expect(page.getByRole('heading', { name: 'Mes jours de travail', exact: true })).toBeVisible();
   await expect(page.getByTestId('workdays-only-recorded')).toContainText('seules les règles d’échéance du tableau comptent ces jours');
   // Espace individuel : pas de phrase de copie à l'équipe, et aucun motif demandé.
@@ -64,8 +64,8 @@ test('espace individuel : mes jours de travail — rythme, demi-journée, retrai
   expect(state.self.team).toBe(false);
   expect(state.people).toHaveLength(1);
   expect(state.people[0]).toMatchObject({ account: null, off: [{ from, to, part: 'am' }], rhythms: [{ from: addDays(today, 10) }] });
-  await nav(page).getByRole('button', { name: 'Projets', exact: true }).click();
-  await nav(page).getByRole('button', { name: 'Mes jours de travail', exact: true }).click();
+  await rubrique(page, 'Projets');
+  await rubrique(page, 'Mes jours de travail');
   await expect(page.getByLabel('Jours non travaillés : début 1')).toHaveValue(from);
   await expect(page.getByLabel('Jours non travaillés : partie 1')).toHaveValue('am');
 

@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
 
 type Json = Record<string, any>;
 
@@ -25,7 +26,6 @@ async function api<T = Json>(page: Page, method: string, params?: unknown): Prom
     { method, params },
   ) as Promise<T>;
 }
-const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' });
 const sansDefilementHorizontal = async (page: Page) => expect(await page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')).toBe(true);
 
 test('changer de version avec des éléments restés derrière : liste, choix un par un, validation, reprise ; comparaison de deux projets', async () => {
@@ -73,7 +73,7 @@ test('changer de version avec des éléments restés derrière : liste, choix un
   await api(page, 'methods.publish', { key, version: draft.version });
   await api(page, 'projects.create', { name: 'Projet B', methodKey: key, methodVersion: draft.version });
 
-  await nav(page).getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await page.getByText('Projet A', { exact: true }).first().click();
   await ongletProjet(page, 'Fiche projet');
   await expect(page.getByText(`Ce projet suit la version 1.0.0 de « Méthode Atelier ». La version ${draft.version} existe : rien ne change pour ce projet tant que vous ne changez pas de version.`)).toBeVisible();

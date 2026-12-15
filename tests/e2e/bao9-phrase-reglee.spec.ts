@@ -19,6 +19,7 @@ import { startSimulatedM365, type SimulatedM365 } from '../fixtures/conn-m365/si
 import { startSimulatedMail } from '../helpers/simulated/mail-server';
 import { ensureTestVault, isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -89,7 +90,7 @@ test('phrase réglée par l’espace puis par le projet : refus de la liste ferm
     await api(page, 'connectors.mailSetSecret', { id: account.id, secret: mail.password });
 
     // 1. Page « Connecteurs » : phrase de l'espace. Variable hors liste refusée avant tout appel ; puis phrase enregistrée.
-    await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Connecteurs', exact: true }).click();
+    await rubrique(page, 'Connecteurs');
     await connectM365(page, sim);
     const ws = page.locator('[data-mailsend-phrase="workspace"]');
     await expect(ws.getByRole('heading', { name: 'Phrase d’envoi du compte rendu (espace)' })).toBeVisible();
@@ -109,7 +110,7 @@ test('phrase réglée par l’espace puis par le projet : refus de la liste ferm
     await shot(page, 'bao9-05-phrase-espace', { hideNotifications: true });
 
     // 2. Onglet « Communications » du projet : la phrase de l'espace est celle employée ; phrase du projet enregistrée.
-    await page.locator('.sidebar-sub').getByRole('button', { name: 'Refonte' }).click();
+    await ouvrirProjet(page, 'Refonte');
     await ongletProjet(page, 'Communications', { exact: true });
     const pj = page.locator('[data-mailsend-phrase="project"]');
     await expect(pj.locator('[data-mailsend-phrase-source="workspace"]')).toBeVisible();

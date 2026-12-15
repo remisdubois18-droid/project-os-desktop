@@ -10,6 +10,7 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { withRecommendedRisks } from '../../src/core/risks/recommended';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function publishTestMethod(page: Page): Promise<string> {
   const draft = await page.evaluate(async () => {
@@ -52,6 +53,7 @@ test('niveau de risque dans une vue Liste et sur les cartes Kanban : mis à jour
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   const version = await publishTestMethod(page);
 
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
@@ -61,7 +63,7 @@ test('niveau de risque dans une vue Liste et sur les cartes Kanban : mis à jour
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   const dialog = page.getByRole('dialog');
 
-  await page.getByRole('tab', { name: 'Registre', exact: true }).click();
+  await ongletProjet(page, 'Registre', { exact: true });
   const createRisk = async (title: string, probability?: string, impact?: string) => {
     await page.getByRole('button', { name: 'Créer un autre type d’élément' }).click();
     await page.getByRole('menuitem', { name: 'Risque', exact: true }).click();
@@ -106,7 +108,7 @@ test('niveau de risque dans une vue Liste et sur les cartes Kanban : mis à jour
   await shot(page, 'ec09-kanban-niveau');
 
   // Studio : la colonne calculée n'est proposée que pour les vues qui affichent des risques.
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await rubrique(page, 'Méthodes');
   await page.getByRole('button', { name: `Copier « Méthode de test colonnes » v${version}` }).click();
   await dialog.getByLabel('Nom de la méthode').fill('Méthode colonnes bis');
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
@@ -122,8 +124,8 @@ test('niveau de risque dans une vue Liste et sur les cartes Kanban : mis à jour
   // Fermer et relancer : valeurs recalculées par le module, identiques.
   await app.close();
   ({ app, page } = await launch(s));
-  await page.getByRole('button', { name: 'Projet suivi' }).first().click();
-  await page.getByRole('tab', { name: 'Registre', exact: true }).click();
+  await ouvrirProjet(page, 'Projet suivi');
+  await ongletProjet(page, 'Registre', { exact: true });
   await expect(page.locator('.view-list[data-view="registre"] tr[data-item-ref="RQ-1"] [data-module-column="risks.level"]')).toHaveText('Critique');
   await app.close();
 });

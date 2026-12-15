@@ -9,6 +9,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { QUESTION_CHANGE, QUESTION_SOURCED } from '../../src/backend/modules/providers/verification';
 import { startSimulatedAssistantServer } from '../helpers/simulated/assistant-server';
 import { launch, sandbox, shot } from './app';
+import { rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -49,7 +50,7 @@ test('assistant IA : vérifier les réponses de Claude, échec lisible puis réu
     await api(page, 'providers.create', { providerId: 'anthropic', label: 'Claude', baseUrl: server.base.anthropic });
 
     const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-    await nav.getByRole('button', { name: 'Assistant IA', exact: true }).click();
+    await rubrique(nav, 'Assistant IA');
     const setup = page.locator('[data-claude-setup]');
     await expect(setup.locator('[data-verification-panel]')).toHaveCount(0);
     await setup.getByLabel('Clé API Anthropic').fill(KEY);
@@ -72,7 +73,7 @@ test('assistant IA : vérifier les réponses de Claude, échec lisible puis réu
     await shot(page, 'd346-02-verification-reussie');
 
     // 3. « Services d’IA » : la connexion est « vérifiée sur ce poste » avec la date (adresse locale : jamais « compte réel »).
-    await nav.getByRole('button', { name: 'Services d’IA', exact: true }).click();
+    await rubrique(nav, 'Services d’IA');
     await expect(page.getByText(/Vérifié sur ce poste le \d{2}\/\d{2}\/\d{4}/).first()).toBeVisible();
 
     const sent = JSON.stringify(server.requests.map((r) => r.body));

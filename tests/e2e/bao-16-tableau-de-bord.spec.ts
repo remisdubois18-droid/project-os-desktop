@@ -31,6 +31,7 @@ import { hybride_1_0_0 } from '../../src/core/methods/library/hybride-1.0.0';
 import { readSheet } from '../../src/core/imports/xlsx';
 import { zipEntries } from '../fixtures/formats/odf-builder';
 import { launch, sandbox, shot } from './app';
+import { ouvrirProjet } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
@@ -85,6 +86,7 @@ test('tableau de bord : « Exporter… » en PDF réel et en Excel ; compte sans
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   const draft = await api<{ key: string; version: string; definition: MethodDefinition }>(page, 'methods.createDraft', { from: { key: 'builtin.simple', version: '1.3.0' }, key: 'test.bao16', name: 'Méthode BAO-16' });
   // Étape E5 : tous les encarts (budget, risques, documents, météo, marchés).
   await api(page, 'methods.updateDraft', { key: draft.key, version: draft.version, definition: withRecommendedDocuments(withRecommendedRisks(withRecommendedProcurement(withRecommendedFinance(draft.definition)))) });
@@ -211,7 +213,7 @@ test('tableau de bord : le fichier suit la disposition choisie (encart masqué, 
   await api(page, 'items.create', { projectId: simple.id, typeKey: 'action', title: 'Recenser les besoins', fields: { echeance: '2001-01-10' } });
   await api(page, 'items.create', { projectId: simple.id, typeKey: 'decision', title: 'Choisir l’hébergeur', fields: {} });
   await page.reload();
-  await page.getByRole('button', { name: 'Projet simple' }).first().click();
+  await ouvrirProjet(page, 'Projet simple');
   await ongletProjet(page, 'Tableau de bord');
   await expect(open).toBeVisible();
 
@@ -256,7 +258,7 @@ test('tableau de bord : le fichier suit la disposition choisie (encart masqué, 
   }
   await api(page, 'items.create', { projectId: hy.id, typeKey: 'iteration', title: 'Itération planifiée', fields: {} });
   await page.reload();
-  await page.getByRole('button', { name: 'Projet hybride' }).first().click();
+  await ouvrirProjet(page, 'Projet hybride');
   await ongletProjet(page, 'Tableau de bord');
   await expect(page.locator('[data-dashboard="composed"]')).toBeVisible();
   await expect(open).toBeVisible();

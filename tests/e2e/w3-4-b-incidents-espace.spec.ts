@@ -24,8 +24,9 @@ import { p as paragraphe, writeDocx } from '../fixtures/documents/docx-builder';
 import { noteMethod } from '../fixtures/documents/method';
 import { controlerEcran } from './helpers/w3-4-controles';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
-const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name, exact: true }).click();
+const nav = (page: Page, name: string) => rubrique(page, name);
 
 async function api<T = any>(page: Page, method: string, params: unknown = {}): Promise<T> {
   return page.evaluate(
@@ -43,7 +44,7 @@ async function api<T = any>(page: Page, method: string, params: unknown = {}): P
 async function donneesRetrouvees(page: Page): Promise<void> {
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace B');
   await nav(page, 'Projets');
-  await page.getByRole('button', { name: 'Projet B' }).first().click();
+  await ouvrirProjet(page, 'Projet B');
   await ongletProjet(page, 'Actions');
   await expect(page.locator('.view-list tr[data-item-ref="A-1"]')).toContainText('Appeler le prestataire');
 }

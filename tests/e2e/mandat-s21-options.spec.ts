@@ -18,6 +18,7 @@ import { withRecommendedFinance } from '../../src/core/finance/recommended';
 import { withRecommendedStakeholders } from '../../src/core/stakeholders/recommended';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -75,8 +76,8 @@ test('situation 21 : deux options côte à côte, rien écrit avant la décision
     await api(page, 'links.create', { projectId, fromId: a.id, toId: recette.id, kind: 'changes.affects' });
 
     const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-    await nav.getByRole('button', { name: 'Projets', exact: true }).click();
-    await page.getByRole('button', { name: 'Gymnase' }).first().click();
+    await rubrique(nav, 'Projets');
+    await ouvrirProjet(page, 'Gymnase');
 
     // Qui approuve : la lettre « A » posée par Claire dans la matrice RACI du projet (relance 1, R1), à l'écran.
     await ongletProjet(page, 'Parties prenantes', { exact: true });

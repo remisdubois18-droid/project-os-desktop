@@ -18,6 +18,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { ensureTestVault, launch, sandbox, type Sandbox } from './app';
 import { tabUntilFocused } from './helpers/keyboard';
 import { ongletProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -26,8 +27,6 @@ const marieBox = sandbox();
 const soloBox = sandbox();
 const share = join(paulBox.root, 'partage');
 const reserved = join(share, 'projets-partages');
-const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' });
-const section = (page: Page, name: string) => nav(page).getByRole('button', { name, exact: true });
 
 async function stubChoose(app: ElectronApplication, path: string): Promise<void> {
   await app.evaluate(({ dialog }, dir) => {
@@ -78,7 +77,7 @@ async function createSpace(page: Page, s: Sandbox, space: string, person: string
   await expect(page.locator('.sidebar-ws-name')).toHaveText(space);
 }
 async function chooseSharedFolder(app: ElectronApplication, page: Page): Promise<void> {
-  await section(page, 'Dossier des documents').click();
+  await rubrique(page, 'Dossier des documents');
   const screen = page.locator('.documents-folder');
   await expect(screen.getByRole('heading', { name: 'Dossier des documents' })).toBeVisible();
   await stubChoose(app, share);
@@ -89,7 +88,7 @@ const inDays = (days: number): string => new Date(Date.now() + days * 86_400_000
 const frDay = (iso: string): string => iso.split('-').reverse().join('/');
 
 async function openProject(page: Page, name: string): Promise<void> {
-  await section(page, 'Projets').click();
+  await rubrique(page, 'Projets');
   await page.getByRole('link', { name: new RegExp(name) }).or(page.getByRole('button', { name: new RegExp(`^${name}`) })).first().click();
   await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
 }
