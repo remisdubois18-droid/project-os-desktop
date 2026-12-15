@@ -91,3 +91,5 @@ Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre
   les préparer.
 - `.mpp` binaire non pris en charge (message clair à l'import).
 - Points ouverts de l'audit : signature de l'installateur, recette Windows détaillée par cas d'usage.
+- Accessibilité (D-336) : mesure automatique axe (WCAG 2.1 A/AA) verte sur les écrans principaux, clair et sombre
+  (`acc-ecrans-principaux.spec.ts`) ; aucun audit RGAA complet ni parcours avec lecteur d'écran par une personne.

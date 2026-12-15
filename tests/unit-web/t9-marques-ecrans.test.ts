@@ -78,7 +78,7 @@ describe('blocs « Favoris » et « Récents »', () => {
   it('récents : bouton « Vider les récents » nommé en entier ; pas d’étoile dans ce bloc', () => {
     const out = blocks({ recent: [alpha] });
     expect(out).toContain('>Récents<');
-    expect(out).toContain('aria-label="Vider la liste des projets récents"');
+    expect(out).toContain('aria-label="Vider les récents (liste des projets récents)"');
     expect(out).toContain('Vider les récents');
     expect(out).not.toContain('mark-star');
   });

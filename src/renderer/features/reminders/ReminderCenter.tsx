@@ -36,6 +36,12 @@ import { activityBadgeCount, activityNoticesRelevant, withActivityName } from '.
 import { ActivitySection } from './activity-section';
 import type { ReactNode } from 'react';
 
+const VISIBLE_WORD = 'Rappels';
+/** Suite du nom lu après le mot visible « Rappels » (D-336) ; un nom qui ne commencerait pas par lui est lu en entier, après. */
+export function readNameRest(name: string): string {
+  return name.startsWith(VISIBLE_WORD) ? name.slice(VISIBLE_WORD.length) : ` : ${name}`;
+}
+
 export interface SettingsView {
   /** Faux hors application de bureau (`shell.getReminderSettings` non pris en charge). */
   available: boolean;
@@ -423,11 +429,13 @@ export function ReminderCenter() {
         className="btn btn-secondary btn-sm reminders-button"
         aria-expanded={open}
         aria-controls={panelId}
-        aria-label={withActivityName(boardBadgeName(total, boardAll), forYou)}
         data-testid="reminders-button"
         onClick={() => setOpen((v) => !v)}
       >
-        Rappels
+        {/* D-336 (WCAG 2.5.3, RGAA 11.9) : le nom lu commence par le mot affiché « Rappels » ; la suite du nom est un texte
+            réservé aux lecteurs d'écran (et non un `aria-label` qui remplaçait le mot visible), les compteurs restent masqués. */}
+        {VISIBLE_WORD}
+        <span className="sr-only">{readNameRest(withActivityName(boardBadgeName(total, boardAll), forYou))}</span>
         <span className="reminders-count" aria-hidden="true">
           {total}
         </span>
