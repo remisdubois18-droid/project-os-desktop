@@ -97,8 +97,9 @@ describe('I1 — « NOM Prénom » et « Martin, Jean »', () => {
   it('deux mots séparés par une fin de ligne ne se recollent pas ; le nom de famille seul de 4 lettres et plus est masqué sous sa propre étiquette', () => {
     // Réponse du propriétaire du 2026-11-19 (« Oui, 4 lettres et + ») et relance 3 (le nom de famille seul est le dernier
     // mot du nom : « Jean » seul reste) : voir `ia-anon-relance1-nom-seul.test.ts` et `ia-anon-relance3.test.ts`.
+    // D-344 : le prénom seul est masqué aussi, sous sa propre étiquette.
     const m = maskText('Martin\nJean et Martin seul', known);
-    expect(m.text).toBe('Personne 1\nJean et Personne 1 seul');
+    expect(m.text).toBe('Personne 1\nPersonne 2 et Personne 1 seul');
     expect(m.table.get('Personne 1')).toBe('Martin');
   });
 });

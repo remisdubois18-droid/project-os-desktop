@@ -55,7 +55,7 @@ describe.each(CASES)('$file importé comme pièce', (k) => {
     expect(preview).toMatchObject({ version: 1 });
     expect(preview.paragraphs[0]).toBe(k.first);
     // Ni modèle ni génération pour ces formats.
-    await expect(app.call('documents.importTemplate', { sourcePath: source, name: 'X' })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('Formats pris en charge') });
+    await expect(app.call('documents.importTemplate', { sourcePath: source, name: 'X' })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('Types de fichiers lus') });
   });
 });
 

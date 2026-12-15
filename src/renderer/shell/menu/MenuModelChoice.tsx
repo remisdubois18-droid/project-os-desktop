@@ -114,7 +114,7 @@ export function MenuModelChoice({
         </Button>
       </div>
       <p className="muted">
-        {prefs.team ? '' : '« Personne seule » garde l’essentiel et range le reste sous « Plus » ; '}« Essentiel » ne garde que les rubriques de chaque jour ;
+        {prefs.team ? '' : '« Personne seule » garde l’essentiel et range les réglages sous « Réglages et outils » ; '}« Essentiel » ne garde que les rubriques de chaque jour ;
         « Complet » affiche tout. Vous pourrez changer ce choix par « Personnaliser le menu », en bas du menu.
       </p>
       {!prefs.canSave && prefs.cannotSaveReason && <div className="banner banner-warning">{prefs.cannotSaveReason}</div>}

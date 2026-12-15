@@ -288,7 +288,7 @@ export abstract class DocumentVersions extends DocumentRendering {
         if (extname(v.fileName).toLowerCase() === '.mpp') {
           throw new PosError('UNSUPPORTED', `Aperçu indisponible : le format .mpp (Microsoft Project binaire) n’est pas pris en charge. Enregistrez le planning en XML de projet ou en MPX depuis l’outil de planification, puis ajoutez ce fichier (le fichier « ${v.fileName} » est conservé tel quel).`, { fileName: v.fileName });
         }
-        throw new PosError('UNSUPPORTED', `Aperçu indisponible : le format de « ${v.fileName} » n’est pas lu par Project OS (voir « Formats pris en charge »). Ouvrez le fichier dans l’éditeur du poste.`, { fileName: v.fileName });
+        throw new PosError('UNSUPPORTED', `Aperçu indisponible : le format de « ${v.fileName} » n’est pas lu par Project OS (voir « Types de fichiers lus »). Ouvrez le fichier dans l’éditeur du poste.`, { fileName: v.fileName });
       }
     }
     // Capacité de l'outil de lecture (D-SD-5 : celle de l'outil, jamais celle du document) : aperçu indisponible, dit

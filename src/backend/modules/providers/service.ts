@@ -23,6 +23,7 @@ import { isVaultLockedError, type SecretStore } from '../../app/secrets';
 import { checksumOf, sha256 } from '../../util/hash';
 import { parseJson } from '../../util/json';
 import { retentionNotice, retentionPlan } from '../../../core/providers/retention';
+import { PreviewMemory } from './preview-memory';
 import { citedOnOriginal, maskIfOutside, withoutUnknownLabels, type AnonymizeCall, type MaskedForSend } from './anonymize';
 import type { WorkspaceSession } from '../../workspace/session';
 import { requireRev } from '../core/errors';
@@ -40,6 +41,8 @@ import { plural } from '../../../core/domain/text';
 import { type AssistantInput, CAPABILITY_SOURCE_LABELS, CONSENT_LOST, type ConfigRow, DEFAULT_MAX_TOKENS, DEFAULT_TIMEOUT_SECONDS, type FailedRunBase, type FailedRunRecord, type LedgerRunRow, PROVIDER_ENTITY, PROVIDER_RUN_ENTITY, type Prepared, RUN_TASKS, type RunLedger, type RunRow, TEST_PROMPT, TEST_TIMEOUT_SECONDS, type TestRow, addUsage, catalogEntry, costsOf, mergeModels, scopeOf } from './service-support';
 
 const secretKey = (id: string) => `providers/${id}`;
+/** Envoi sans aperçu fait, ou avec un aperçu déjà utilisé ou expiré (D-344). */
+const NOT_PREVIEWED = 'Aucun aperçu en cours pour cet envoi (jamais fait, déjà confirmé ou vieux de plus de 15 minutes) : rien n’a été envoyé. Revoyez l’aperçu puis confirmez.';
 
 export class ProviderService {
   /**
@@ -49,6 +52,8 @@ export class ProviderService {
    * rendent des requêtes non masquées (`#prepare`). Essai : `tests/integration/providers-private-members.test.ts`.
    */
   readonly #secrets: SecretStore;
+  /** Aperçus faits, à confirmer une fois (D-344, constat SEC-08). */
+  readonly #previews = new PreviewMemory<true>();
 
   constructor(
     private readonly s: WorkspaceSession,
@@ -613,7 +618,7 @@ export class ProviderService {
     const r = this.row(configId);
     const d = this.descriptor(r);
     const o = this.options(r);
-    if (r.archived_at || r.enabled !== 1) throw new PosError('VALIDATION', `La connexion « ${r.label} » n’est pas activée : activez-la dans « Fournisseurs » (données envoyées acceptées) avant tout envoi.`);
+    if (r.archived_at || r.enabled !== 1) throw new PosError('VALIDATION', `La connexion « ${r.label} » n’est pas activée : activez-la dans « Services d’IA » (données envoyées acceptées) avant tout envoi.`);
     if (d.capability !== 'assistant') throw new PosError('VALIDATION', `« ${r.label} » n’est pas un assistant.`);
     if (!d.protocol || !r.base_url || !r.model) throw new PosError('VALIDATION', 'Réglage incomplet : adresse et modèle sont nécessaires.');
     const endpoint = checkEndpoint(r.base_url, o.allowInsecure ?? false);
@@ -717,7 +722,9 @@ export class ProviderService {
   }
 
   async preview(p: AssistantInput): Promise<AssistantPreview> {
-    return this.#prepare(p, 'preview', await this.#maskFor(p)).preview;
+    const { preview } = this.#prepare(p, 'preview', await this.#maskFor(p));
+    this.#previews.remember(preview.fingerprint, true, this.s.actor.id);
+    return preview;
   }
 
   async run(p: AssistantInput & { fingerprint: string }): Promise<AssistantRunResult> {
@@ -725,6 +732,9 @@ export class ProviderService {
     if (prepared.preview.fingerprint !== p.fingerprint) {
       throw new PosError('CONFLICT', 'Les données à envoyer ou le réglage ont changé depuis l’aperçu : rien n’a été envoyé. Revoyez l’aperçu puis confirmez.');
     }
+    // Aperçu exigé (D-344) : l'empreinte, recalculée à l'identique, doit aussi venir d'un aperçu de ce service non encore
+    // confirmé ; les refus d'accord, de réglage et de données changées passent avant (leur message dit quoi faire).
+    if (this.#previews.take(p.fingerprint, this.s.actor.id) !== true) throw new PosError('CONFLICT', NOT_PREVIEWED);
     const { preview, descriptor } = prepared;
     const runId = newId();
     // Une réponse par partie ; tout ou rien : un échec d'une partie n'écrit que sa trace.
@@ -996,7 +1006,7 @@ export class ProviderService {
     const d = this.descriptor(r);
     const o = this.options(r);
     if (d.capability !== 'transcription' || (d.transcriptionProtocol !== 'openai-audio' && d.transcriptionProtocol !== LOCAL_STT_PROTOCOL)) throw new PosError('VALIDATION', `« ${r.label} » n’est pas un moteur de transcription utilisable.`);
-    if (r.archived_at || r.enabled !== 1) throw new PosError('VALIDATION', `La connexion « ${r.label} » n’est pas activée : activez-la dans « Fournisseurs » (données envoyées acceptées) avant tout envoi.`);
+    if (r.archived_at || r.enabled !== 1) throw new PosError('VALIDATION', `La connexion « ${r.label} » n’est pas activée : activez-la dans « Services d’IA » (données envoyées acceptées) avant tout envoi.`);
     // Moteur embarqué (R-34) : aucune adresse ni clé ; l'accord d'envoi est le même, la destination est « ce poste ».
     if (d.transcriptionProtocol === LOCAL_STT_PROTOCOL) return this.transcribeLocal(p, r, d, o);
     if (p.localWavPath !== undefined) throw new PosError('VALIDATION', 'Un WAV décodé ne se remet qu’au moteur embarqué : rien n’a été envoyé.');

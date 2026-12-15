@@ -1,0 +1,70 @@
+# Mesure du masquage avant envoi à une IA (D-344, US-050)
+
+Constat SEC-08 de l'audit du 2026-12-11 : le masquage reposait sur des motifs sans mesure. Ce relevé publie le **taux de
+rappel** mesuré sur un corpus de référence, comme le demande le critère d'acceptation d'US-050.
+
+- Corpus : `tests/fixtures/anonymisation/corpus.ts` (toutes les personnes et coordonnées sont inventées).
+- Mesure : `tests/helpers/mesure-anonymisation.ts`, lancée par `tests/unit/d344-anonymisation-rappel.test.ts`, qui échoue
+  sous 99 % et écrit le relevé à jour dans `test-results/anonymisation/rappel.md` (et `rappel.json`).
+- Règle de comptage : une valeur attendue compte une fois **par apparition** en mots entiers ; elle n'est masquée que si
+  **chaque lettre et chaque chiffre** de l'apparition est sous une étiquette (un masquage partiel, « Personne 1-Pierre »,
+  est une fuite).
+
+Commande : `npx vitest run tests/unit/d344-anonymisation-rappel.test.ts`
+
+## Résultat du 2026-12-15 (Linux)
+
+| Genre | Apparitions | Masquées | Rappel |
+|---|---|---|---|
+| Personne | 309 | 309 | 100 % |
+| Courriel | 15 | 15 | 100 % |
+| Téléphone | 17 | 17 | 100 % |
+| IBAN | 8 | 8 | 100 % |
+| Montant | 25 | 25 | 100 % |
+| Adresse postale | 13 | 13 | 100 % |
+| **Total** | **387** | **387** | **100 %** (seuil 99 %) |
+
+Même corpus, même mesure, avant D-344 : **299 sur 387, 77,3 %** (personnes 221 sur 309, 71,5 %). Toutes les fuites
+étaient des noms : le prénom écrit seul (« Sophie », « Jean-Pierre », qui partait même à moitié : « Personne 1-Pierre »),
+le nom de famille d'une personne inscrite nom avant prénom sans marque (cas de l'audit, « Martin Jean » : « Martin » seul
+partait en clair), une partie d'un nom composé (« Lefèvre » pour « Dubois-Lefèvre ») et les noms annoncés par une
+civilité mais absents de la liste (« M. Dupont », « madame Durand », « MM. Dupont et Durand »).
+
+**Limite de la mesure, à lire avec le chiffre.** Le corpus a été écrit par la session qui a écrit le masquage. La relecture
+indépendante l'a jugé circulaire dans sa première version (écritures générées à partir des règles elles-mêmes : 100 % par
+construction) ; elle a fourni des formes que le masquage laissait passer, ajoutées au corpus sous `libres` (minuscules,
+capitales, initiales, civilité après un titre ou au pluriel, ponctuation serrée, partie d'un nom composé). Sur ces 16
+textes, la première version de D-344 tombait à 95,1 % sur l'ensemble ; le masquage a été corrigé ensuite. Le 100 % dit
+donc que **les formes connues** sont couvertes, pas que tout nom réel le sera : seul un corpus tiré de vrais comptes
+rendus, relu par une personne, le dirait.
+
+## Ce que couvre le corpus
+
+- **Noms de la liste** (28 personnes) sous sept écritures chacune quand elles s'appliquent : nom inscrit, tout en
+  capitales, « NOM Prénom », « Nom, Prénom », sans accents en minuscules, nom de famille seul, prénom seul ; noms
+  composés, à particule (« de La Tour », « Le Gall », « El Amrani »), à apostrophe (« N'Diaye », « O'Brien »), nom inscrit
+  en capitales (« NGUYEN Van Minh »), avec virgule (« Fabre, Louis ») et nom avant prénom sans marque (« Martin Jean »).
+- **Noms hors liste annoncés par une civilité** (M., Mme, Madame, Monsieur, Dr, Docteur, Me, Mlle, Mr) et repris seuls
+  plus loin dans le texte.
+- **Coordonnées et montants** : courriels (accents, capitales, sous-domaines), téléphones français et internationaux sous
+  plusieurs groupements, IBAN (groupés, collés, minuscules, tirets), montants (devises, k€, M€, « millions d'euros », HT,
+  TTC, négatifs, montants du projet écrits sans devise), adresses (avec ou sans code postal, date dans le nom de la voie,
+  code postal à la ligne, voie en minuscules).
+- **Douze comptes rendus complets** mêlant le tout, dont le cas de reproduction de l'audit (« Martin Jean, agent du
+  service RH »).
+- **Seize formes libres** issues de la relecture indépendante (voir plus haut).
+
+## Hors de portée des motifs (mesuré, sans seuil)
+
+0 sur 8 masqués, comme attendu : un nom inconnu sans civilité (« Kevin », « Florian », « LAMBERTI Carlo »), un nom seul de
+moins de quatre lettres (« Roy », « Léa » : règle du propriétaire du 2026-11-19), une faute de frappe (« Bernadr »), un
+surnom (« JP »), un numéro de sécurité sociale. Les reconnaître demanderait un modèle local de reconnaissance des noms,
+hors du périmètre d'US-050 (alternative notée par l'audit). L'aperçu exact, obligatoire avant chaque envoi, reste le
+dernier contrôle : la mention de l'aperçu dit ce qui n'est pas reconnu.
+
+## Sur-masquage
+
+- 14 textes ordinaires (« M. le Maire a signé », « Madame la Directrice valide », « Montant HT à confirmer », dates,
+  versions, adresse IP, « Une martingale… ») : **aucune étiquette**.
+- 4 phrases dont un mot courant est aussi un mot d'un nom de la liste (« blanc », « fontaine », « petit », « claire ») :
+  masquées, comme le veut la règle « au plus prudent » ; la réponse est retraduite telle quelle sur le poste.
