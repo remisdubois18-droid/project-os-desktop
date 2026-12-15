@@ -527,6 +527,7 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     at: DATE,
     ok: ETAT,
     checks: technique('contrôles en textes fixes de Project OS (JSON) : ni question, ni réponse, ni message du fournisseur'),
+    on_station: technique('vrai si l’adresse vérifiée est celle du poste'),
     duration_ms: NOMBRE,
   },
 };
