@@ -37,6 +37,7 @@ import { ItemDoneSection } from './views/KanbanDoneBox';
 import { ItemArchiveSection, focusBoardFallback } from './views/KanbanArchivePanel';
 import { CardReuse } from './CardReuse';
 import { childrenWarning, WbsSection } from './wbs/WbsSection';
+import { ItemProgressSection } from './ItemProgressSection';
 import { DescriptionField } from './DescriptionField';
 import { DeletedItemBanner, useRestoreItem } from '../../components/restore-item';
 import { askConfirm } from '../../components/confirm-dialog';
@@ -659,6 +660,7 @@ export function ItemEditor({
             {type.traits.includes('meeting') && <HeldParticipants meetingId={item.id} projectId={projectId} />}
             {type.traits.includes('action') && <ChecklistPanel key={item.id} itemId={item.id} projectId={projectId} deleted={!!item.deletedAt} convert={{ item, def: method.definition, items, onOpenItem }} />}
             <CardReuse item={item} def={method.definition} projectId={projectId} items={items} dirty={dirty} onOpenItem={onOpenItem} />
+            <ItemProgressSection key={`progress:${item.id}`} item={item} def={method.definition} items={items} />
             <WbsSection item={item} def={method.definition} projectId={projectId} items={items} onOpenItem={onOpenItem} />
             <RelatedItemsSection key={`related:${item.id}`} item={item} def={method.definition} projectId={projectId} items={items} onOpenItem={onOpenItem} onShowDecisions={onShowDecisions} />
             <CardAutomations key={`${projectId}:${item.id}`} item={item} def={method.definition} projectId={projectId} />

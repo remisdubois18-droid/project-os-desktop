@@ -38,7 +38,7 @@ describe('fichiers d’essai tiers repris sous licence libre (R-44)', () => {
     expect(pkg['build'], 'clé build de package.json').toBeUndefined();
     // `extraResources` : transcription, Access, passerelle/sondes ODB et module SQLite chiffrant (D-315), liste exhaustive des
     // seules ressources hors asar autorisées (modèles, worker, runtime sherpa-onnx — aucun fichier d'essai possible).
-    const ALLOWED_EXTRA = new Set(['build/sheetjs', 'build/one/linux-x64', 'build/engine', 'dist/stt-worker.js', 'build/access', 'resources/odb', 'scripts/odb/project_os_odb.py', 'node_modules/sherpa-onnx-node', 'node_modules/sherpa-onnx-win-x64', 'resources/dictionaries', 'node_modules/better-sqlite3-multiple-ciphers/prebuilds/win32-x64.node', 'node_modules/better-sqlite3-multiple-ciphers/prebuilds/linux-x64.node', 'build/one/win32-x64', 'build/java/win32-x64', 'build/java/linux-x64']);
+    const ALLOWED_EXTRA = new Set(['build/sheetjs', 'build/one/linux-x64', 'build/engine', 'build/engine-complet', 'dist/stt-worker.js', 'build/access', 'resources/odb', 'scripts/odb/project_os_odb.py', 'node_modules/sherpa-onnx-node', 'node_modules/sherpa-onnx-win-x64', 'resources/dictionaries', 'node_modules/better-sqlite3-multiple-ciphers/prebuilds/win32-x64.node', 'node_modules/better-sqlite3-multiple-ciphers/prebuilds/linux-x64.node', 'build/one/win32-x64', 'build/java/win32-x64', 'build/java/linux-x64']);
     const extras: unknown[] = [];
     const collectExtras = (value: unknown) => {
       if (Array.isArray(value)) value.forEach(collectExtras);
@@ -61,6 +61,9 @@ describe('fichiers d’essai tiers repris sous licence libre (R-44)', () => {
       { from: 'build/one/win32-x64', to: 'one/win32-x64', filter: ['**/*'] },
       { from: 'build/java/linux-x64', to: 'java' },
     ]);
+    // Installateur complet (D-334) : seuls les trois fichiers du modèle Whisper, jamais d'autre fichier du dossier préparé.
+    const complet = extras.flat().filter((e) => e && typeof e === 'object' && (e as Record<string, unknown>)['from'] === 'build/engine-complet');
+    expect(complet).toEqual([{ from: 'build/engine-complet', to: 'engine', filter: ['models/whisper-small/*.onnx', 'models/whisper-small/*.txt'] }]);
     const access = extras.flat().filter((e) => e && typeof e === 'object' && (e as Record<string, unknown>)['from'] === 'build/access');
     expect(access).toEqual([{ from: 'build/access', to: 'access', filter: ['jackcess-5.0.3.jar', 'project-os-access.jar', 'component.json', 'LICENSE-2.0.txt', 'THIRD_PARTY_NOTICES.txt'] }]);
     const odb = extras.flat().filter((e) => e && typeof e === 'object' && ['resources/odb', 'scripts/odb/project_os_odb.py'].includes(String((e as Record<string, unknown>)['from'])));

@@ -19,6 +19,7 @@ import { constants, existsSync, openSync, readFileSync, readSync, closeSync, fst
 import { basename, join, relative, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { inspectOneComponent, oneManifestPins } from './one-manifest-pins.mjs';
+import { MODEL_FILES } from './fetch-local-stt.mjs';
 
 const MIN_COMPARED = 64;
 const ASAR_ROOT = new Set(['dist', 'package.json']);
@@ -40,6 +41,9 @@ const MEDIA_SAMPLE = /\.(wav|mp3|ogg|flac|m4a|webm|mp4|mov)$/i;
 // Borne de taille de `resources/engine` : sans modèle (D-334), le contenu attendu vaut ≈ 25 Mio (runtime
 // sherpa-onnx-win-x64 ≈ 23 Mio, VAD 0,6 Mio, worker) ; la borne refuse un modèle ou un reliquat glissé hors `models/`.
 const ENGINE_MAX_BYTES = 128 * 1024 * 1024;
+// Installateur complet (D-334, choix du propriétaire du 2026-12-15 : deux installateurs) : modèle exigé, tailles et
+// empreintes de `MODEL_FILES` (scripts/fetch-local-stt.mjs, identiques à LOCAL_STT_MODEL_MANIFEST) ; borne relevée.
+const ENGINE_COMPLETE_MAX_BYTES = 512 * 1024 * 1024;
 
 const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
 const posix = (p) => p.split(sep).join('/');
@@ -145,7 +149,7 @@ export function inspectUnpacked(dir, prints) {
   // absence ici signe un contenu retiré après construction. Un dossier inspecté autrement (essai) n'est contrôlé
   // que s'il contient un `resources/engine`.
   const win = readdirSync(dir).some((n) => n.toLowerCase().endsWith('.exe'));
-  problems.push(...inspectExtraResources(dir, { win, required: win || basename(dir).endsWith('-unpacked') }));
+  problems.push(...inspectExtraResources(dir, { win, required: win || basename(dir).endsWith('-unpacked'), model: isCompleteBuild() ? 'required' : 'absent' }));
   problems.push(...inspectAccessComponent(join(dir, 'resources', 'access'), win));
   problems.push(...inspectJavaComponent(join(dir, 'resources', 'java'), { win, required: win }));
   problems.push(...inspectSqliteComponent(join(dir, 'resources', 'sqlite'), win ? 'win32-x64.node' : 'linux-x64.node', win || basename(dir).endsWith('-unpacked')));
@@ -187,6 +191,8 @@ export const EXPECTED_FUSES = Object.freeze([
 export const RECETTE_FUSES = Object.freeze(EXPECTED_FUSES.map(([name, index, state]) => [name, index, name === 'EnableNodeCliInspectArguments' ? '1' : state]));
 /** Vrai si la construction en cours est un paquet de recette (variable `POS_DIST_RECETTE=1`). */
 export const isRecetteBuild = (env = process.env) => env.POS_DIST_RECETTE === '1';
+/** Installateur complet, modèle de transcription inclus (`POS_DIST_COMPLET=1`, posé par `scripts/dist-win-complet.mjs`, D-334). */
+export const isCompleteBuild = (env = process.env) => env.POS_DIST_COMPLET === '1';
 const FUSE_SENTINEL = Buffer.from('dL7pKGdnNz796PbbjQWNKmHXBZaB9tsX', 'latin1');
 
 /**
@@ -446,7 +452,7 @@ export function inspectAccessComponent(dir, required = false) {
  * `required` : le moteur est obligatoire (paquet réel) ; sinon un `resources/engine` absent n'est pas un constat,
  * mais un moteur présent est toujours contrôlé. Liste vide : conforme.
  */
-export function inspectExtraResources(dir, { win = false, required = false, max = ENGINE_MAX_BYTES } = {}) {
+export function inspectExtraResources(dir, { win = false, required = false, model = 'absent', max = model === 'required' ? ENGINE_COMPLETE_MAX_BYTES : ENGINE_MAX_BYTES } = {}) {
   const problems = [];
   const engine = join(dir, 'resources', 'engine');
   if (!existsSync(engine)) {
@@ -469,7 +475,22 @@ export function inspectExtraResources(dir, { win = false, required = false, max 
     }
   }
   // Modèle livré dans l'installateur allégé (D-334) : refusé, même vide (il se télécharge au premier usage).
-  if (existsSync(join(engine, 'models'))) problems.push('resources/engine/models/ : modèle de transcription livré dans l’installateur (D-334 : il est téléchargé au premier usage ou copié depuis un dossier ; filtre « !models/** » d’electron-builder.yml).');
+  if (model === 'required') {
+    // Installateur complet : les trois fichiers du modèle, tailles et empreintes exactes, et rien d'autre sous models/.
+    const dirModel = join(engine, 'models', 'whisper-small');
+    for (const f of MODEL_FILES) {
+      const p = join(dirModel, f.name);
+      if (!existsSync(p) || !statSync(p).isFile()) problems.push(`resources/engine/models/whisper-small/${f.name} : fichier du modèle absent (installateur complet).`);
+      else if (statSync(p).size !== f.bytes || sha256(readFileSync(p)) !== f.sha256) problems.push(`resources/engine/models/whisper-small/${f.name} : taille ou empreinte différente du modèle attendu.`);
+    }
+    if (existsSync(join(engine, 'models'))) {
+      const expected = new Set(MODEL_FILES.map((f) => `models/whisper-small/${f.name}`));
+      for (const { path: f } of walk(join(engine, 'models'))) {
+        const rel = posix(relative(engine, f));
+        if (!expected.has(rel)) problems.push(`resources/engine/${rel} : fichier inattendu sous models/ (installateur complet).`);
+      }
+    }
+  } else if (existsSync(join(engine, 'models'))) problems.push('resources/engine/models/ : modèle de transcription livré dans l’installateur (D-334 : il est téléchargé au premier usage ou copié depuis un dossier ; filtre « !models/** » d’electron-builder.yml).');
   const junkDirs = new Set();
   // `dl/` est refusé même vide (la boucle de fichiers ci-dessous ne voit pas un dossier sans fichier).
   if (existsSync(join(engine, 'dl'))) {

@@ -9,10 +9,20 @@
  * affectations (par le nom des ressources de chaque tâche). Choix réversibles, à revoir : début à 08:00 et fin à 17:00
  * (les dates lues n'ont pas d'heure) ; UID non numériques, nuls ou en double (dès le second) renumérotés, un lien
  * vers un UID en double visant sa première occurrence ; éléments dans l'ordre du schéma (`WBS` avant `OutlineNumber`).
- * Non écrit : les décalages des liens (`1FS+2d` en MPX ; absents du modèle de R) — limite écrite (MC17-L-5).
+ * D-337 (échange de l'avancement avec Microsoft Project) : écrit aussi le début et la fin réels (`ActualStart` à 08:00, `ActualFinish` à 17:00),
+ * la référence n° 0 (`Baseline` : début, fin, durée), le décalage de chaque lien en jours (`LinkLag` en dixièmes de minute, `LagFormat` 7), la date
+ * de début du projet (`StartDate`) et, quand le modèle la donne, une contrainte « Ne pas commencer avant » (`ConstraintType` 4) : Microsoft Project
+ * recalcule une tâche planifiée automatiquement à l'ouverture du fichier, la contrainte la garde à la date écrite (règle « seulement repousser » du
+ * recalcul de Project OS). Durée : `DurationFormat` 7 (jours) quand le modèle la donne en jours de 8 h.
  */
 import type { MpxProject } from '../imports/mpx';
 import type { MspdiProject, MspdiResource, MspdiTask } from '../imports/mspdi';
+
+/**
+ * Tâche à écrire (D-337) : celle du modèle lu, plus une contrainte « Ne pas commencer avant » (date AAAA-MM-JJ) facultative et une tâche inactive
+ * (`Active` 0, une tâche annulée de Project OS) facultative.
+ */
+export type MspdiWriteTask = MspdiTask & { constraintStart?: string | null; inactive?: boolean; baselineDurationHours?: number | null };
 import { escapeXml } from '../documents/xml';
 
 const NS = 'http://schemas.microsoft.com/project';
@@ -53,8 +63,8 @@ function hours(h: number): string {
   return `PT${Math.floor(total / 60)}H${total % 60}M0S`;
 }
 
-/** Texte XML de projet (MSPDI) d'un planning. */
-export function mspdiXml(p: Pick<MspdiProject, 'name' | 'title' | 'tasks' | 'resources'>): string {
+/** Texte XML de projet (MSPDI) d'un planning. `startDate` (D-337) : début du projet (AAAA-MM-JJ), écrit s'il est donné. */
+export function mspdiXml(p: Pick<MspdiProject, 'name' | 'title' | 'resources'> & { tasks: readonly MspdiWriteTask[]; startDate?: string | null }): string {
   const taskUid = numericUids(p.tasks.map((t) => t.uid));
   const resUid = numericUids(p.resources.map((r) => r.uid));
   const taskUidAt = (k: number) => taskUid.byIndex[k]!;
@@ -63,18 +73,35 @@ export function mspdiXml(p: Pick<MspdiProject, 'name' | 'title' | 'tasks' | 'res
     if (r.name && !resByName.has(r.name)) resByName.set(r.name, resUid.byIndex[k]!);
   });
   const el = (name: string, value: string | number | null | undefined) => (value === null || value === undefined || value === '' ? '' : `<${name}>${escapeXml(String(value))}</${name}>`);
+  const at = (iso: string | null | undefined, time: string) => (iso ? `${iso}T${time}` : null);
+  // Durée en jours de 8 h : format « jours » (7), comme la saisie d'une durée en jours dans Microsoft Project.
+  const inDays = (h: number | null) => h !== null && Number.isInteger(Math.round(h * 1000) / 8000);
   const tasks = p.tasks.map((t, k) => {
     const links = t.predecessors
       .filter((l) => taskUid.first.has(l.uid))
-      .map((l) => `<PredecessorLink><PredecessorUID>${taskUid.first.get(l.uid)}</PredecessorUID><Type>${linkType(l.type)}</Type></PredecessorLink>`)
+      .map(
+        (l) =>
+          `<PredecessorLink><PredecessorUID>${taskUid.first.get(l.uid)}</PredecessorUID><Type>${linkType(l.type)}</Type>` +
+          (l.lagDays ? `<LinkLag>${Math.round(l.lagDays * 4800)}</LinkLag><LagFormat>7</LagFormat>` : '') +
+          '</PredecessorLink>',
+      )
       .join('');
+    const baseline =
+      t.baselineStart || t.baselineFinish
+        ? `<Baseline><Number>0</Number>${el('Start', at(t.baselineStart, '08:00:00'))}${el('Finish', at(t.baselineFinish, '17:00:00'))}` +
+          (t.baselineDurationHours === null || t.baselineDurationHours === undefined ? '' : `<Duration>${hours(t.baselineDurationHours)}</Duration>${inDays(t.baselineDurationHours) ? '<DurationFormat>7</DurationFormat>' : ''}`) +
+          '</Baseline>'
+        : '';
     return (
       '<Task>' +
-      el('UID', taskUidAt(k)) + el('ID', t.id) + el('Name', t.name) + el('WBS', t.wbs) + el('OutlineNumber', t.outlineNumber) + el('OutlineLevel', t.outlineLevel) +
-      el('Start', t.start ? `${t.start}T08:00:00` : null) + el('Finish', t.finish ? `${t.finish}T17:00:00` : null) +
-      el('Duration', t.durationHours === null ? null : hours(t.durationHours)) +
-      el('Milestone', t.milestone ? 1 : 0) + el('Summary', t.summary ? 1 : 0) + el('PercentComplete', t.percentComplete) + el('Notes', t.notes) +
-      links + '</Task>'
+      el('UID', taskUidAt(k)) + el('ID', t.id) + el('Name', t.name) + (t.inactive ? '<Active>0</Active>' : '') + el('WBS', t.wbs) + el('OutlineNumber', t.outlineNumber) + el('OutlineLevel', t.outlineLevel) +
+      el('Start', at(t.start, '08:00:00')) + el('Finish', at(t.finish, '17:00:00')) +
+      el('Duration', t.durationHours === null ? null : hours(t.durationHours)) + (inDays(t.durationHours) ? '<DurationFormat>7</DurationFormat>' : '') +
+      el('Milestone', t.milestone ? 1 : 0) + el('Summary', t.summary ? 1 : 0) + el('PercentComplete', t.percentComplete) +
+      el('ActualStart', at(t.actualStart, '08:00:00')) + el('ActualFinish', at(t.actualFinish, '17:00:00')) +
+      (t.constraintStart ? `<ConstraintType>4</ConstraintType>${el('ConstraintDate', at(t.constraintStart, '08:00:00'))}` : '') +
+      el('Notes', t.notes) +
+      links + baseline + '</Task>'
     );
   });
   const resources = p.resources.map(
@@ -88,7 +115,7 @@ export function mspdiXml(p: Pick<MspdiProject, 'name' | 'title' | 'tasks' | 'res
   );
   return (
     `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Project xmlns="${NS}">` +
-    el('Name', p.name) + el('Title', p.title) +
+    el('Name', p.name) + el('Title', p.title) + (p.startDate ? `<ScheduleFromStart>1</ScheduleFromStart>${el('StartDate', at(p.startDate, '08:00:00'))}` : '') +
     `<Tasks>${tasks.join('')}</Tasks><Resources>${resources.join('')}</Resources><Assignments>${assignments.join('')}</Assignments></Project>\n`
   );
 }
@@ -100,6 +127,15 @@ export function mpxDurationHours(value: string): number | null {
   const per: Record<string, number> = { m: 1 / 60, h: 1, d: 8, w: 40, mo: 160, y: 2080 };
   return Number(m[1]!.replace(',', '.')) * per[m[3]!.toLowerCase()]!;
 }
+
+/** Décalage d'un lien MPX (`+1d`, `-2h`) en jours de travail de 8 h (D-337) ; absent, nul ou illisible : rien. */
+function mpxLag(sign: string | undefined, value: string | undefined): { lagDays?: number } {
+  const h = value ? mpxDurationHours(value) : null;
+  if (!sign || h === null || h === 0) return {};
+  return { lagDays: (sign === '-' ? -1 : 1) * Math.round((h / 8) * 100) / 100 };
+}
+
+const isoOrNull = (v: string): string | null => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
 
 /** Liste d'un champ MPX (prédécesseurs, noms des ressources) : séparée par `,` ou `;`. */
 const listOf = (v: string) => v.split(/[,;]/).map((x) => x.trim()).filter((x) => x !== '');
@@ -128,18 +164,23 @@ export function planningFromMpx(p: MpxProject): Pick<MspdiProject, 'name' | 'tit
     outlineLevel: num(get(3)),
     outlineNumber: get(99),
     wbs: get(2),
-    start: /^\d{4}-\d{2}-\d{2}$/.test(get(50)) ? get(50) : null,
-    finish: /^\d{4}-\d{2}-\d{2}$/.test(get(51)) ? get(51) : null,
+    start: isoOrNull(get(50)),
+    finish: isoOrNull(get(51)),
     durationHours: get(40) ? mpxDurationHours(get(40)) : null,
     milestone: /^(yes|oui|1|true)$/i.test(get(81)),
     summary: false,
     percentComplete: num(get(44)),
     notes: get(14),
     predecessors: listOf(get(70))
-      .map((x) => /^(\d+)\s*(FS|SS|FF|SF)?/i.exec(x))
+      .map((x) => /^(\d+)\s*(FS|SS|FF|SF)?\s*(?:([+-])\s*(.+))?$/i.exec(x))
       .filter((m): m is RegExpExecArray => m !== null && uidById.has(m[1]!))
-      .map((m) => ({ uid: uidById.get(m[1]!)!, type: (m[2] ?? 'FS').toUpperCase() })),
+      .map((m) => ({ uid: uidById.get(m[1]!)!, type: (m[2] ?? 'FS').toUpperCase(), ...mpxLag(m[3], m[4]) })),
     resourceNames: listOf(get(72)),
+    // D-337 : référence (champs 56, 57) et réel (58, 59), numéros de MPXJ (`MPXTaskField`).
+    baselineStart: isoOrNull(get(56)),
+    baselineFinish: isoOrNull(get(57)),
+    actualStart: isoOrNull(get(58)),
+    actualFinish: isoOrNull(get(59)),
   }));
   const rs = p.resources;
   const resources: MspdiResource[] = rs.table.rows.map((r, k) => {

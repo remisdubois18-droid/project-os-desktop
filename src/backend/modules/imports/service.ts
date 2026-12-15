@@ -38,6 +38,7 @@ import { PosError, errorMessages } from '../../../core/contracts/errors';
 import type { MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
 import { portableFileName } from '../../../core/domain/archive-paths';
 import { newId } from '../../../core/domain/ids';
+import { toIsoDate } from '../../../core/domain/dates';
 import { findType, findWorkflow, typesWithTrait } from '../../../core/domain/method-model';
 import { evaluateRules } from '../../../core/domain/rules';
 import { plural } from '../../../core/domain/text';
@@ -279,6 +280,9 @@ function refuseRow(row: PlannedRow): void {
     patch: {},
     phaseValue: undefined,
   } satisfies Partial<PlannedRow>);
+  // D-337 : même forme pour toute ligne refusée (ni avancement ni référence).
+  delete row.progress;
+  delete row.reference;
 }
 
 /** Nom de la copie du fichier importé : règle unique des noms portables (`portableFileName`, revue NOUVEAU-C-1). */
@@ -684,7 +688,18 @@ export class ImportService {
     const account = project ? this.partialAccount(project.id, def) : null;
     const partial = !!account?.partial;
     const existing = partial ? all.filter((i) => account!.reads.row(i)) : all;
-    const planInput: PlanInput = { table, def, type, existing, currentPhase: project?.currentPhase ?? def.phases[0]?.key ?? null, settings, fileName, retainedKeys: project ? this.retainedKeys(project.id) : [] };
+    const planInput: PlanInput = {
+      table,
+      def,
+      type,
+      existing,
+      currentPhase: project?.currentPhase ?? def.phases[0]?.key ?? null,
+      settings,
+      fileName,
+      retainedKeys: project ? this.retainedKeys(project.id) : [],
+      // D-337 : jour local du poste, auquel l'avancement repris est contrôlé (comme `items.setProgress`).
+      ...(settings.keepProgress === true ? { today: toIsoDate(new Date(this.s.now())) } : {}),
+    };
     const plan = partial ? planForPartialAccount(planInput) : buildPlan(planInput);
 
     if (database) {
@@ -794,6 +809,7 @@ export class ImportService {
       counts: countStatuses(rows),
       decisionsTaken: rows.filter((r) => r.decisionTaken).length,
       problems,
+      ...referenceRowsOf(plan.rows),
     };
     // Empreinte : l'aperçu tel qu'affiché + l'état des objets du projet (révisions) au moment de l'aperçu ; pour un
     // compte partiel, des seuls objets qu'il lit (SEC-1 : un objet caché modifié ne provoque pas de `CONFLICT`).
@@ -900,6 +916,7 @@ export class ImportService {
       externalSource: row.externalSource,
       rev,
       ...(row.parentIndex !== undefined ? { parentIndex: row.parentIndex } : {}),
+      ...(row.progress ? { progress: row.progress } : {}),
     };
   }
 
@@ -973,6 +990,8 @@ export class ImportService {
     for (const to of w.steps) {
       item = this.s.items.transition({ id: item.id, rev: item.rev, to, comment: `Import : statut repris de ${w.sourceLabel}`, correlationId: batchId });
     }
+    // D-337 : avancement réel repris du planning, par la seule écriture du noyau (mêmes règles, même événement).
+    if (w.progress) item = this.s.items.setProgress({ id: item.id, ...w.progress, correlationId: batchId });
     const workflow = findWorkflow(def, type.key);
     const category = workflow?.states.find((s) => s.key === item.state)?.category ?? null;
     const warnings = evaluateRules(type, { title: item.title, state: item.state, fields: item.fields, category }).warnings.map((x) => `Alerte de la méthode : ${x.message}`);
@@ -1196,6 +1215,7 @@ export class ImportService {
       settings: this.confirmedSettings(a),
       decisionConfirmation,
       rows,
+      ...referenceOf(a.plan, source.fileName),
     };
   }
 
@@ -1313,6 +1333,16 @@ export class ImportService {
       p.decisionConfirmation ? JSON.stringify(p.decisionConfirmation) : null,
     );
     for (const o of outcomes) this.insertRow(o);
+    // D-337 : dates de référence du fichier, enregistrées comme nouvelle référence du projet (sauf si la plus récente les a déjà).
+    if (p.reference) {
+      const spans = new Map<string, { start: string; end: string }>();
+      for (const r of p.reference.rows) {
+        const row = rowOfIndex.get(r.index);
+        const id = itemOfRow.get(r.index) ?? (row && !notApplied.has(r.index) ? row.itemId : null);
+        if (id) spans.set(id, { start: r.start, end: r.end });
+      }
+      if (spans.size > 0) this.s.baselines.captureWithSpans({ projectId, label: p.reference.label, spans, correlationId: batchId });
+    }
     const confirmation = p.decisionConfirmation;
     this.s.record({
       projectId,
@@ -1990,4 +2020,18 @@ function keyOfRow(
 ): { external_key?: string; external_source?: string | null } {
   if (planned) return { external_key: planned.key, external_source: planned.source };
   return write?.externalKey ? { external_key: write.externalKey, external_source: write.externalSource } : {};
+}
+
+/** D-337 : nombre de lignes gardées qui portent des dates de référence (aperçu) ; rien sans elles. */
+function referenceRowsOf(rows: readonly PlannedRow[]): { referenceRows?: number } {
+  const n = rows.filter((r) => r.reference && (r.status === 'create' || r.status === 'update' || r.status === 'unchanged')).length;
+  return n > 0 ? { referenceRows: n } : {};
+}
+
+/** D-337 : référence transportée par le lot (lignes gardées qui ont des dates de référence) ; rien sans elles. */
+function referenceOf(rows: readonly PlannedRow[], fileName: string): { reference?: NonNullable<ImportApplyParams['reference']> } {
+  const kept = rows.filter((r) => r.reference && (r.status === 'create' || r.status === 'update' || r.status === 'unchanged'));
+  if (kept.length === 0) return {};
+  const label = `Référence reprise de ${fileName}`.slice(0, 200);
+  return { reference: { label, rows: kept.map((r) => ({ index: r.index, start: r.reference!.start, end: r.reference!.end })) } };
 }

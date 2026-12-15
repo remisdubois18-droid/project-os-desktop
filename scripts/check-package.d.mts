@@ -21,8 +21,11 @@ export function inspectOdbComponent(dir: string, opts?: { required?: boolean; so
 export function inspectJavaComponent(dir: string, opts: { win: boolean; required?: boolean }): string[];
 export const JAVA_RUNTIME_MODULES: string;
 /** Options de `inspectExtraResources` (garde SEC-H-3) : `win` paquet Windows (sherpa-onnx exigé), `required` moteur
- *  obligatoire (paquet réel), `max` borne de taille de `resources/engine` en octets (défaut : 128 Mio, sans modèle — D-334). */
-export function inspectExtraResources(dir: string, opts?: { win?: boolean; required?: boolean; max?: number }): string[];
+ *  obligatoire (paquet réel), `model` : modèle absent (installateur léger, défaut) ou exigé avec ses empreintes (complet), `max` borne de taille de
+ *  `resources/engine` en octets (défaut : 128 Mio sans modèle, 512 Mio avec — D-334). */
+export function inspectExtraResources(dir: string, opts?: { win?: boolean; required?: boolean; model?: 'absent' | 'required'; max?: number }): string[];
+/** Vrai si la construction est l'installateur complet, modèle de transcription inclus (`POS_DIST_COMPLET=1`, D-334). */
+export function isCompleteBuild(env?: Record<string, string | undefined>): boolean;
 /** Vrai si `moduleUrl` est le point d'entrée de `node <fichier>`, appelé directement ou par un lien (`argv1` : `process.argv[1]`). */
 export function isEntryPoint(moduleUrl: string, argv1?: string): boolean;
 /** Fusibles Electron attendus du paquet (décision 3B) : [nom, position dans le fil V1, état « 1 » actif / « 0 » coupé]. */
