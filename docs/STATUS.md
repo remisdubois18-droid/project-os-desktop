@@ -1,6 +1,6 @@
 # État — cas d'usage, état, preuve
 
-Mis à jour le 2026-12-15 (US-022 de l'audit du 2026-12-11 ; D-355). Ce tableau se tient à jour **à chaque fusion** qui change
+Mis à jour le 2026-12-15 (US-022 de l'audit du 2026-12-11 ; D-356). Ce tableau se tient à jour **à chaque fusion** qui change
 l'état d'un cas d'usage : la PR modifie la ligne concernée. L'historique détaillé des livraisons de septembre à
 novembre 2026 (l'ancien contenu de ce fichier) est archivé : `git show 36ebb85d1:docs/LIVRAISONS.md`.
 
@@ -16,7 +16,7 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | UC-01 | Installer et lancer | vérifié (Linux) | `tranche1.spec.ts` |
 | UC-02 | Espace local | vérifié (Linux) | `documents-dossier-accueil.spec.ts`, `documents-dossier-poste-neuf.spec.ts`, `documents-dossier-partage.spec.ts` |
 | UC-03 | Sauvegarde, export, restauration | vérifié (Linux) | `documents-dossier-poste-neuf.spec.ts`, `sauvegarde-programmee.spec.ts`, `resilience.spec.ts` |
-| UC-04 | Choisir une méthode | vérifié (Linux) | `tranche1.spec.ts` |
+| UC-04 | Choisir une méthode | vérifié (Linux) ; méthodes prêtes à l’emploi proposées dans « Nouveau projet » (D-356) | `tranche1.spec.ts`, `d356-methodes-nouveau-projet.spec.ts` |
 | UC-05 | Créer un projet guidé/expert | vérifié (Linux) | `ux-six-familles.spec.ts`, `tranche1.spec.ts` |
 | UC-06 | Importer un projet | vérifié (Linux) pour CSV et XLSX ; `.vcf`, `.mpx`, XML de projet, Access `.mdb`/`.accdb` et ODB (Linux Debian 13 seulement) intégrés ; `.mpp` binaire non pris en charge, dit clairement (pièce et assistant d’import, vérifié Linux) | `fin-d-mpp-non-pris-en-charge.spec.ts`, `imports-profils.spec.ts`, `documents-one.spec.ts` |
 | UC-07 | Objets, champs, relations | vérifié (Linux) | `studio.spec.ts` |
@@ -24,7 +24,7 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | UC-09 | Phases, livrables, jalons, rôles | vérifié (Linux), rôles de projet compris | `fin-b1-roles.spec.ts`, `phases.spec.ts`, `milestone-suggestion.spec.ts` |
 | UC-10 | États et transitions | vérifié (Linux), condition « objets liés » comprise | `fin-b1-objets-lies.spec.ts`, `studio.spec.ts`, `transition-scope.spec.ts` |
 | UC-11 | Règles, calculs, dérogations | vérifié (Linux) | `rules.spec.ts`, `studio.spec.ts` |
-| UC-12 | Simuler une méthode | vérifié (Linux) | `studio.spec.ts` |
+| UC-12 | Simuler une méthode | vérifié (Linux) ; rubriques des modèles de documents fournis que la méthode ne remplit pas, montrées au Studio (D-356) | `studio.spec.ts`, `d356-methodes-nouveau-projet.spec.ts` |
 | UC-13 | Publier, versionner, importer | vérifié (Linux) | `stu-brouillon-conflit.spec.ts`, `stu-export-anonyme.spec.ts`, `studio.spec.ts` |
 | UC-14 | Migration de méthode | vérifié (Linux) | `stu-migration-copie.spec.ts`, `migration.spec.ts` |
 | UC-15 | Cockpit | vérifié (Linux) | `cockpit.spec.ts`, `phases.spec.ts`, `risks.spec.ts` |
@@ -91,6 +91,7 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | — | Transcription Teams téléchargée en Word importée (source de propositions) | D-355 |
 | 63 | Assistant pour tous les projets, avec recherche par le sens (22/22 au jeu d’évaluation) | D-354 |
 | — | Cinq parties (Ma journée, Portefeuille, Projet, Studio, Paramètres), menu du projet à gauche en Piloter / Gouverner / Produire | D-348 |
+| — | Méthodes prêtes à l’emploi proposées dans « Nouveau projet » ; modèles de documents fournis face à une méthode, au Studio | D-356 |
 
 Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre-decisions.spec.ts`,
 `recherche-plein-texte.spec.ts`, `ep14-rappels-arriere-plan.spec.ts`, `planning-recalcul.spec.ts`,
