@@ -10,9 +10,10 @@ import { expect, test, type Page } from '@playwright/test';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { launch, sandbox } from './app';
+import { rubrique } from './helpers/espaces';
 
 const PW = 'mot-de-passe-coffre-e2e';
-const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name, exact: true }).click();
+const nav = (page: Page, name: string) => rubrique(page, name);
 
 test('poste sans trousseau : aucun coffre, aucun mode « sans coffre » → coffre applicatif créé puis verrouillé/déverrouillé', async () => {
   // CH-88 : `PROJECT_OS_NO_KEYRING` est un aiguillage de développement ignoré en empaqueté (SEC-A-1) — le
@@ -71,6 +72,7 @@ test('poste sans trousseau : aucun coffre, aucun mode « sans coffre » → coff
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
     await nav(page, 'Coffre à mots de passe');
     await expect(page.getByText('Coffre applicatif — déverrouillé')).toBeVisible();
   } finally {
@@ -153,6 +155,7 @@ test('empaqueté : trousseau du système (DPAPI) en service → coffre applicati
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
     await nav(page, 'Coffre à mots de passe');
     await expect(page.getByText('Coffre applicatif — déverrouillé')).toBeVisible();
   } finally {

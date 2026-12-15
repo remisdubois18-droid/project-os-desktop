@@ -10,6 +10,7 @@ import { p, writeDocx } from '../fixtures/documents/docx-builder';
 import { documentsSimpleMethod } from '../fixtures/example-methods';
 import { launch, sandbox } from './app';
 import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function stubOpenDialog(app: ElectronApplication, path: string): Promise<void> {
   await app.evaluate(({ dialog }, file) => {
@@ -48,7 +49,7 @@ test('méthode d’exemple documentaire : modèle, génération et statut d’un
   // Modèle rattaché à la méthode fournie et à son type « Document ».
   const dialog = page.getByRole('dialog');
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-  await nav.getByRole('button', { name: 'Modèles de documents', exact: true }).click();
+  await rubrique(nav, 'Modèles de documents');
   await stubOpenDialog(app, template);
   await page.getByRole('button', { name: 'Importer un modèle…' }).click();
   await dialog.getByRole('button', { name: 'Parcourir…' }).click();
@@ -66,8 +67,8 @@ test('méthode d’exemple documentaire : modèle, génération et statut d’un
   await expect(tpl.locator('.documents-header')).toContainText('Publiée v1');
 
   // Génération pour le projet : le document suit le cycle documentaire d'exemple de la méthode.
-  await nav.getByRole('button', { name: 'Projets', exact: true }).click();
-  await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
+  await rubrique(nav, 'Projets');
+  await ouvrirProjet(page, 'Refonte intranet');
   await ongletProjet(page, 'Documents', { exact: true });
   await page.getByRole('button', { name: 'Générer un document' }).click();
   await dialog.getByRole('button', { name: 'Générer' }).click();
@@ -86,7 +87,7 @@ test('méthode d’exemple documentaire : modèle, génération et statut d’un
 
   // Relance : document, version et statut conservés.
   ({ app, page } = await launch(s));
-  await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
+  await ouvrirProjet(page, 'Refonte intranet');
   await ongletProjet(page, 'Documents', { exact: true });
   await page.locator('.documents-row[data-item-ref="DOC-1"]').click();
   const again = page.locator('.documents-document[data-document-ref="DOC-1"]');

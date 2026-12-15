@@ -16,8 +16,8 @@ import { callIfAllowed, isAllowed } from '../../components/permissions';
 
 /**
  * Modèle par défaut tant que la personne n'a pas choisi (ADR-U1 §6.1 ; A1, D-59) : **calculé, jamais écrit**. Espace
- * individuel : « Personne seule » (tout reste à un clic, sous « Plus » et dans « Toutes les rubriques ») ; espace
- * d'équipe : « Complet », inchangé. Une disposition enregistrée, quel que soit son modèle, n'est pas touchée.
+ * individuel : « Personne seule » ; espace d'équipe : « Complet ». Une disposition enregistrée, quel que soit son modèle,
+ * n'est pas touchée. D-348 : le menu de l'écran ne lit plus cette disposition (menus fixes des cinq parties).
  */
 export const defaultTemplateFor = (team: boolean): ProvidedTemplate => (team ? 'complet' : 'personne-seule');
 

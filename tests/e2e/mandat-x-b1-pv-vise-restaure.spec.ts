@@ -21,6 +21,7 @@ import { writeDocx } from '../fixtures/documents/docx-builder';
 import { NOTE_BINDINGS, NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -44,7 +45,7 @@ const PASSWORD = 'Claire-sauvegarde-2026';
 
 /** Ouvre le PV dans l'onglet Documents du projet « École des Tilleuls » et rend sa vue. */
 async function openPv(page: Page, ref: string) {
-  await page.getByRole('button', { name: 'École des Tilleuls' }).first().click();
+  await ouvrirProjet(page, 'École des Tilleuls');
   await ongletProjet(page, 'Documents', { exact: true, cle: 'tab:documents' });
   await page.locator(`.documents-row[data-item-ref="${ref}"]`).click();
   return page.locator(`.documents-document[data-document-ref="${ref}"]`);
@@ -104,8 +105,6 @@ test('PV visé rouvert après restauration : diagnostic des pièces, PV et visa 
       const planDetail = await api<{ versions: { absolutePath: string }[] }>(page, 'documents.get', { documentId: plan.item.id });
       planPath = planDetail.versions[0]!.absolutePath;
       expect(planPath.startsWith(share)).toBe(true);
-      const choice = page.getByTestId('menu-model-choice');
-      if (await choice.isVisible().catch(() => false)) await choice.getByRole('button', { name: 'Décider plus tard' }).click();
 
       // Visa « Favorable » reçu, inscrit sur la version 2 depuis la fiche du document.
       const doc = await openPv(page, pvRef);
@@ -176,8 +175,6 @@ test('PV visé rouvert après restauration : diagnostic des pièces, PV et visa 
 
       await dialog.getByRole('button', { name: 'Ouvrir l’espace restauré' }).click();
       await expect(page.locator('.sidebar-ws-name')).toHaveText('Interventions réseau');
-      const choice = page.getByTestId('menu-model-choice');
-      if (await choice.isVisible().catch(() => false)) await choice.getByRole('button', { name: 'Décider plus tard' }).click();
       await expectPvVise(page, pvRef);
     } finally {
       await app.close();
@@ -200,7 +197,7 @@ test('PV visé rouvert après restauration : diagnostic des pièces, PV et visa 
       const cut = `${share}-coupe`;
       renameSync(share, cut);
       try {
-        await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Dossier des documents', exact: true }).click();
+        await rubrique(page, 'Dossier des documents');
         await page.getByRole('button', { name: 'Contrôler le dossier' }).click();
         await expect(page.locator('.badge', { hasText: 'dossier injoignable' })).toBeVisible();
         const doc = await openPv(page, pvRef);
@@ -211,7 +208,7 @@ test('PV visé rouvert après restauration : diagnostic des pièces, PV et visa 
         renameSync(cut, share);
       }
       expect(existsSync(share)).toBe(true);
-      await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Dossier des documents', exact: true }).click();
+      await rubrique(page, 'Dossier des documents');
       await page.getByRole('button', { name: 'Contrôler le dossier' }).click();
       await expect(page.locator('.badge').getByText('joignable', { exact: true })).toBeVisible();
       await expect(page.locator('.badge', { hasText: 'dossier injoignable' })).toHaveCount(0);

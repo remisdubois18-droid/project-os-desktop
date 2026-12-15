@@ -17,6 +17,7 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { methodeVolumineuse } from '../fixtures/studio-volumineuse';
 import { launch, sandbox } from './app';
 import { ouvrirToutesLesVersions } from './helpers/studio-galerie';
+import { rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -70,11 +71,11 @@ test('gestes du Studio sur la méthode volumineuse : ouverture, essai, publicati
   // 1. Ouverture du Studio (sans la grosse méthode : les 11 versions fournies seulement).
   const ouvertures: number[] = [];
   for (let i = 0; i < 5; i++) {
-    await nav.getByRole('button', { name: 'Projets', exact: true }).click();
+    await rubrique(nav, 'Projets');
     await expect(page.getByRole('heading', { name: 'Méthodes', exact: true })).toHaveCount(0);
     ouvertures.push(
       await chrono(async () => {
-        await nav.getByRole('button', { name: 'Méthodes', exact: true }).click();
+        await rubrique(nav, 'Méthodes');
         await expect(page.getByRole('heading', { name: 'Méthodes', exact: true })).toBeVisible();
         await page.locator('[data-gallery-card]').first().waitFor();
       }),
@@ -99,8 +100,8 @@ test('gestes du Studio sur la méthode volumineuse : ouverture, essai, publicati
     const publication: number[] = [];
     const deplacement: number[] = [];
     for (let i = 0; i < 3; i++) {
-      await nav.getByRole('button', { name: 'Projets', exact: true }).click();
-      await nav.getByRole('button', { name: 'Méthodes', exact: true }).click();
+      await rubrique(nav, 'Projets');
+      await rubrique(nav, 'Méthodes');
       await ouvrirToutesLesVersions(page);
       const modifier = page.getByRole('button', { name: new RegExp(`^Modifier « Volumineuse ${nom === '×1' ? 'x1' : 'x3'} » v${brouillon.version.replace(/\./g, '\\.')}`) }).first();
       ouverture.push(
@@ -145,12 +146,12 @@ test('gestes du Studio sur la méthode volumineuse : ouverture, essai, publicati
     // 6. Ouverture d'un projet qui utilise la grosse méthode.
     const projets: number[] = [];
     for (let i = 0; i < 3; i++) {
-      await nav.getByRole('button', { name: 'Méthodes', exact: true }).click();
-      await nav.getByRole('button', { name: 'Projets', exact: true }).click();
+      await rubrique(nav, 'Méthodes');
+      await rubrique(nav, 'Projets');
       projets.push(
         await chrono(async () => {
           await page.getByRole('button', { name: `Projet ${nom}` }).first().click();
-          await expect(page.getByRole('tab').first()).toBeVisible({ timeout: 60_000 });
+          await expect(page.getByRole('navigation', { name: 'Menu du projet' }).locator('[data-tab]').first()).toBeVisible({ timeout: 60_000 });
         }),
       );
     }

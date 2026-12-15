@@ -21,6 +21,7 @@ import { writeRecuPptx, writeRecuXlsx } from '../fixtures/formats/recus-builder'
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { motsInterdits } from './helpers/w4-3-mots';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -70,8 +71,8 @@ test('fichiers reçus : présentation et classeur corrigés dans Project OS, per
   await api(page, 'methods.importDefinition', { definition: noteMethod() });
   const projectId = (await api<{ id: string }>(page, 'projects.create', { name: 'Portail agents', code: 'POR', methodKey: 'test.documents' })).id;
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-  await nav.getByRole('button', { name: 'Projets', exact: true }).click();
-  await page.getByRole('button', { name: 'Portail agents' }).first().click();
+  await rubrique(nav, 'Projets');
+  await ouvrirProjet(page, 'Portail agents');
   await ongletProjet(page, 'Documents', { exact: true });
 
   // 1. La présentation reçue est ajoutée, puis « Modifier dans Project OS ».
@@ -156,7 +157,7 @@ test('fichiers reçus : présentation et classeur corrigés dans Project OS, per
   await sheetEditor.getByRole('button', { name: 'Fermer', exact: true }).click();
 
   // 6. « Types de fichiers lus » : XLSX et PPTX partiellement pris en charge ; aucun écart bloquant.
-  await nav.getByRole('button', { name: 'Types de fichiers lus', exact: true }).click();
+  await rubrique(nav, 'Types de fichiers lus');
   for (const format of ['xlsx', 'pptx']) {
     const edit = page.locator(`.documents-formats-table tr[data-format="${format}"][data-module="documents"] td[data-operation="edit"]`);
     await expect(edit.locator('.badge')).toHaveText('partiellement pris en charge');
@@ -172,8 +173,8 @@ test('fichiers reçus : présentation et classeur corrigés dans Project OS, per
 
   // 7. Fermer puis rouvrir : la V2 de la présentation est retrouvée et relue dans Project OS.
   ({ app, page } = await launch(s));
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
-  await page.getByRole('button', { name: 'Portail agents' }).first().click();
+  await rubrique(page, 'Projets');
+  await ouvrirProjet(page, 'Portail agents');
   await ongletProjet(page, 'Documents', { exact: true });
   await page.locator(`.documents-row[data-item-ref="${support.item.ref}"]`).click();
   const again = page.locator(`.documents-document[data-document-ref="${support.item.ref}"]`);

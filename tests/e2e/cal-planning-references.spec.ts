@@ -14,6 +14,7 @@ import { frenchHolidays } from '../../src/core/domain/public-holidays';
 import { isoToday, launch, sandbox, shot } from './app';
 import { tabUntilFocused } from './helpers/keyboard';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet } from './helpers/espaces';
 
 const METROPOLE_KEYS = frenchHolidays(2000).map((h) => h.key);
 
@@ -48,6 +49,7 @@ test('Planning et Références en jours de travail : en-tête grisé, barres hac
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   const today = isoToday();
   const year = Number(today.slice(0, 4));
   const [j1, j2, j4] = [1, 2, 4].map((n) => addDays(today, n));
@@ -68,7 +70,7 @@ test('Planning et Références en jours de travail : en-tête grisé, barres hac
   await action('Sans responsable');
   const denialsBefore = (await api<{ entityKind: string }[]>(page, 'history.list', { limit: 1000 })).filter((e) => e.entityKind === 'access_denial').length;
 
-  await page.locator('.sidebar-sub').getByRole('button', { name: 'Alpha' }).click();
+  await ouvrirProjet(page, 'Alpha');
   await ongletProjet(page, 'Planning', { exact: true });
   await expect(page.getByRole('radiogroup', { name: 'Échelle du temps' }).getByRole('radio', { name: 'Automatique' })).toBeChecked();
   // En-tête grisé exactement à J+1 et J+2 (ni samedi ni dimanche, ni férié).
@@ -110,7 +112,7 @@ test('Planning et Références en jours de travail : en-tête grisé, barres hac
   await api(page, 'baselines.capture', { projectId: beta.id, label: 'Référence initiale' });
   await api(page, 'items.update', { id: livrable.id, rev: livrable.rev, fields: { echeance: '2031-03-17' } });
   await api(page, 'phases.plan', { projectId: beta.id, phaseKey: 'cadrage', plannedEnd: '2031-01-27', previousPlannedEnd: '2031-01-13' });
-  await page.locator('.sidebar-sub').getByRole('button', { name: 'Portail' }).click();
+  await ouvrirProjet(page, 'Portail');
   await ongletProjet(page, 'Références', { exact: true });
   const dueGap = page.locator('.baseline-compare tr[data-item-ref="L-1"][data-field="due"]');
   await expect(dueGap).toContainText('03/03/2031');

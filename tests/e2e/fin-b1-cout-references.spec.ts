@@ -11,6 +11,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { pilotagePhasesMethod } from '../fixtures/example-methods';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -32,12 +33,12 @@ test('coût dans les références d’un changement majeur : capture, écart, no
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
-  await expect(page.getByRole('button', { name: 'Projets', exact: true })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await api(page, 'methods.importDefinition', { definition: pilotagePhasesMethod() });
   await api(page, 'projects.create', { name: 'Sans budget', methodKey: 'builtin.phases' });
 
   // Projet avec budget : création par l'assistant.
-  await page.getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Méthode par phases — exemple de pilotage/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
@@ -108,7 +109,7 @@ test('coût dans les références d’un changement majeur : capture, écart, no
   await app.close();
   ({ app, page } = await launch(s));
   const dialog2 = page.getByRole('dialog');
-  await page.getByRole('button', { name: 'Refonte réseau' }).first().click();
+  await ouvrirProjet(page, 'Refonte réseau');
   await ongletProjet(page, 'Références');
   await expect(page.locator('.baselines-list tbody tr')).toHaveCount(2);
   await page.getByRole('button', { name: 'Comparer à la référence n° 1' }).click();
@@ -121,7 +122,7 @@ test('coût dans les références d’un changement majeur : capture, écart, no
   await expect(page.locator('[data-baseline="budget"] tr[data-measure="planned"]')).not.toContainText('+');
 
   // Méthode sans budget : aucune valeur de coût inventée (ni 0), ni tableau de coût.
-  await page.getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await page.locator('.project-card', { hasText: 'Sans budget' }).click();
   await ongletProjet(page, 'Références');
   await page.getByRole('button', { name: 'Créer une référence…' }).click();

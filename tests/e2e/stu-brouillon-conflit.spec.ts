@@ -10,6 +10,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import { launch, sandbox } from './app';
+import { rubrique } from './helpers/espaces';
 
 /** Appel de l'API interne par le pont : simule une autre fenêtre qui enregistre le même brouillon. */
 const invoke = <T = unknown>(page: Page, method: string, params?: unknown): Promise<T> =>
@@ -35,7 +36,7 @@ test('brouillon modifié ailleurs : rien d’écrasé ; copier, garder, prendre 
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
   const dialog = page.getByRole('dialog');
 
-  await nav.getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await rubrique(nav, 'Méthodes');
   await page.getByRole('button', { name: 'Copier « Méthode simple » v1.3.0' }).click();
   await dialog.getByLabel('Nom de la méthode').fill('Méthode Mairie');
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
@@ -89,7 +90,7 @@ test('brouillon modifié ailleurs : rien d’écrasé ; copier, garder, prendre 
   // Redémarrage : version publiée et brouillon copié conservés avec leur contenu.
   await app.close();
   ({ app, page } = await launch(s));
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await rubrique(page, 'Méthodes');
   await page.getByRole('button', { name: 'Modifier « Méthode Mairie » v1.1.0' }).click();
   await expect(page.getByLabel('Description')).toHaveValue('Ma version');
   expect((await invoke<Draft>(page, 'methods.get', { key: current.key, version: '1.0.0' })).definition.description).toBe('Troisième version');

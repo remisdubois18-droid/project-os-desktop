@@ -10,6 +10,7 @@ import { BUILTIN_METHODS } from '../../src/core/methods/builtin';
 import { launch, sandbox } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -35,7 +36,7 @@ async function start(name: string) {
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
-  await page.getByTestId('menu-model-choice').getByRole('button', { name: 'Décider plus tard' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   return { app, page };
 }
 async function createBoard(page: Page, name: string) {
@@ -152,7 +153,7 @@ test('la section dit les bons nombres, suit archiver, restaurer, déplacer, supp
   await expect(page.getByTestId('board-spread-toggle')).toHaveAttribute('aria-expanded', 'false');
   const other = await api<{ id: string }>(page, 'projects.create', { name: 'Autre projet', methodKey: 'builtin.board' });
   await card(page, other.id, 'Seule', {});
-  await page.locator('.sidebar-sub').getByRole('button', { name: 'Autre projet' }).click();
+  await ouvrirProjet(page, 'Autre projet');
   await ongletProjet(page, 'Tableau de bord', { exact: true });
   await expect(page.getByTestId('board-spread-toggle')).toHaveAttribute('aria-expanded', 'false');
   await page.getByTestId('board-spread-toggle').click();
@@ -172,12 +173,12 @@ test('méthode sans tableau : aucune section ; méthode à deux tableaux : deux 
   await card(page, empty.id, 'Une', {});
   const two = await api<{ id: string }>(page, 'projects.create', { name: 'Deux tableaux', methodKey: 'essai.deuxtableaux' });
   await card(page, two.id, 'Une', {});
-  await page.locator('.sidebar-sub').getByRole('button', { name: 'Sans tableau' }).click();
+  await ouvrirProjet(page, 'Sans tableau');
   await ongletProjet(page, 'Tableau de bord', { exact: true });
   await expect(page.locator('.cockpit')).toBeVisible();
   await expect(page.getByTestId('board-spread')).toHaveCount(0);
   await expect(page.getByText('Répartition des cartes du tableau')).toHaveCount(0);
-  await page.locator('.sidebar-sub').getByRole('button', { name: 'Deux tableaux' }).click();
+  await ouvrirProjet(page, 'Deux tableaux');
   await ongletProjet(page, 'Tableau de bord', { exact: true });
   await openSpread(page);
   await expect(page.getByTestId('board-spread-block')).toHaveCount(2);

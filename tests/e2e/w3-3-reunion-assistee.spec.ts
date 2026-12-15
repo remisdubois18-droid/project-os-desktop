@@ -15,6 +15,7 @@ import { LOCAL_STT_MODEL_FILES, LOCAL_STT_VAD_FILE } from '../../src/core/provid
 import { isoToday, launch, sandbox, shot, type Sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 // Le saut « application empaquetée » ne porte que sur le premier essai (faux moteur, POS_STT_*) : l'essai de la présence remise à « Présent » (D2) se joue aussi sur le produit empaqueté.
 
@@ -103,8 +104,8 @@ async function focusVisible(page: Page, nom: string): Promise<void> {
 
 /** Rouvre l’écran de la réunion R-1 depuis la liste des projets (après une relance). */
 async function ouvrirReunion(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Projets', exact: true }).click();
-  await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
+  await rubrique(page, 'Projets');
+  await ouvrirProjet(page, 'Refonte intranet');
   await ongletProjet(page, 'Réunions', { exact: true });
   await page.getByRole('navigation', { name: 'Réunions du projet' }).getByRole('button', { name: /R-1 / }).click();
 }
@@ -492,13 +493,12 @@ test('réunion assistée : préparer, tenir, enregistrer, transcrire, rédiger, 
 
     // 14. Traces : le Journal et la rubrique « Enregistrements » parlent français, sans clé technique.
     const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-    await nav.locator('details.sidebar-more > summary').click(); // rubriques rangées sous « Plus »
-    await nav.getByRole('button', { name: 'Journal', exact: true }).click();
+    await rubrique(nav, 'Journal');
     await expect(page.getByRole('heading', { name: 'Journal' })).toBeVisible();
     await expect(page.getByText('D-2 → R-1 (décision prise en réunion)').first()).toBeVisible();
     await expect(page.getByText('R-1 « Comité de suivi »').first()).toBeVisible();
     await ecran(page, 'Journal');
-    await nav.getByRole('button', { name: 'Enregistrements', exact: true }).click();
+    await rubrique(nav, 'Enregistrements');
     await expect(page.getByRole('heading', { name: 'Enregistrements' }).first()).toBeVisible();
     await ecran(page, 'rubrique Enregistrements');
 
@@ -522,6 +522,7 @@ test('tenue : le formulaire d’ajout d’un participant revient à « Présent 
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
     await page.getByRole('button', { name: 'Nouveau projet' }).click();
     await page.getByRole('radio', { name: /Méthode simple/ }).check();
     await page.getByRole('button', { name: 'Continuer' }).click();

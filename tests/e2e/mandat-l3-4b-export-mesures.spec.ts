@@ -16,6 +16,7 @@ import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { zipEntries } from '../fixtures/formats/odf-builder';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -55,6 +56,7 @@ test('tableau de bord exporté (PDF réel et .xlsx) : quatre mesures de l’avan
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await api(page, 'methods.importDefinition', { definition: { ...pilotageSimpleMethod(), key: 'essai.l34b_mesures', name: 'Méthode avec charge' } });
   const project = await api<{ id: string }>(page, 'projects.create', { name: 'Tablettes', methodKey: 'essai.l34b_mesures', fields: {} });
   const action = (title: string, charge: number) => api<{ id: string; rev: number }>(page, 'items.create', { projectId: project.id, typeKey: 'action', title, fields: { charge } });
@@ -64,8 +66,8 @@ test('tableau de bord exporté (PDF réel et .xlsx) : quatre mesures de l’avan
   const claire = (await api<{ people: { id: string; name: string }[] }>(page, 'people.add', { name: 'Claire' })).people.find((x) => x.name === 'Claire')!.id;
   await api(page, 'timesheets.setFor', { projectId: project.id, personId: claire, entries: [{ itemId: a2.id, day: '2027-01-11', quantity: 2 }] });
   const seq = (await api<{ seq: number }[]>(page, 'history.list', { limit: 1 }))[0]?.seq ?? 0;
-  await page.getByRole('button', { name: 'Projets', exact: true }).click();
-  await page.getByRole('button', { name: 'Tablettes' }).first().click();
+  await rubrique(page, 'Projets');
+  await ouvrirProjet(page, 'Tablettes');
   await ongletProjet(page, 'Tableau de bord');
   // L'écran montre les mêmes mesures (encart « Avancement », tranche l3-3).
   await expect(page.locator('[data-cockpit="avancement"] [data-measure="part-charge"]')).toHaveText('10 % (1 j sur 10 j prévus)');

@@ -12,6 +12,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { startSimulatedAssistantServer } from '../helpers/simulated/assistant-server';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -40,14 +41,14 @@ test('fournisseur local simulé : test, activation consentie, assistant, proposi
     const project = await api<{ id: string }>(page, 'projects.create', { name: 'Refonte intranet', methodKey: 'builtin.simple' });
 
     // Sans assistant activé : pas d'onglet « Assistants » (le produit est complet sans IA).
-    await page.getByRole('button', { name: 'Projets', exact: true }).click();
-    await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
+    await rubrique(page, 'Projets');
+    await ouvrirProjet(page, 'Refonte intranet');
     await expect(page.getByRole('heading', { level: 1, name: 'Refonte intranet' })).toBeVisible();
     await expect.poll(async () => (await ongletsProjet(page)).flatMap((f) => f.onglets)).not.toContain('Assistant IA');
 
     // 1. Section « Services d’IA » : états affichés ; un fournisseur conçu n'est pas configurable.
     const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-    await nav.getByRole('button', { name: 'Services d’IA', exact: true }).click();
+    await rubrique(nav, 'Services d’IA');
     await expect(page.getByRole('heading', { name: 'Services d’IA', exact: true })).toBeVisible();
     // Badges courts (guide du ton, règle 6 ; demande U-4). Moteur local (R-34) : implémenté, « Testé (tests
     // automatisés du dépôt) », configurable — son parcours complet est dans `local-stt.spec.ts` (moteur factice).
@@ -110,8 +111,8 @@ test('fournisseur local simulé : test, activation consentie, assistant, proposi
     await expect(row).toContainText('Activée');
 
     // 4. Onglet de projet « Assistants » : aperçu exact, envoi, propositions à valider.
-    await page.getByRole('button', { name: 'Projets', exact: true }).click();
-    await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
+    await rubrique(page, 'Projets');
+    await ouvrirProjet(page, 'Refonte intranet');
     await ongletProjet(page, 'Assistant IA', { exact: true });
     await page.getByLabel('Compte rendu (texte envoyé)').fill('Comité du lundi : Alice envoie le compte rendu avant le 5 octobre.');
     await page.getByRole('button', { name: 'Voir les données envoyées' }).click();
@@ -143,8 +144,8 @@ test('fournisseur local simulé : test, activation consentie, assistant, proposi
     await app.close();
     ({ app, page } = await launch(s));
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace assistants');
-    await page.getByRole('button', { name: 'Projets', exact: true }).click();
-    await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
+    await rubrique(page, 'Projets');
+    await ouvrirProjet(page, 'Refonte intranet');
     await ongletProjet(page, 'Assistant IA', { exact: true });
     await expect(page.getByRole('table')).toContainText('2 propositions');
     await app.close();

@@ -11,6 +11,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { methodeJalons, XT_JALONS_KEY } from '../fixtures/mandat-x-t/methode-jalons';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -53,8 +54,8 @@ test('Planning : avancement réel saisi, écart au réel, recalcul aligné sur l
   await api(page, 'baselines.capture', { projectId, label: 'Planning validé' });
 
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-  await nav.getByRole('button', { name: 'Projets', exact: true }).click();
-  await page.getByRole('button', { name: 'Déménagement' }).first().click();
+  await rubrique(nav, 'Projets');
+  await ouvrirProjet(page, 'Déménagement');
   await ongletProjet(page, 'Planning');
   await page.getByRole('radiogroup', { name: 'Affichage du planning' }).getByRole('radio', { name: 'Gantt' }).check();
   const view = page.getByTestId('gantt-view');

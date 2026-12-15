@@ -18,6 +18,7 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { formatDateFr } from '../../src/core/domain/dates';
 import { phasesMethod } from '../../src/core/methods/builtin';
 import { launch, sandbox } from './app';
+import { rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -56,7 +57,7 @@ test('X-F1 — « Mon travail » : décisions et fin d’étape à décider, dé
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-  await nav.getByRole('button', { name: 'Aide', exact: true }).click();
+  await rubrique(nav, 'Aide');
   await expect(page.getByRole('heading', { name: 'Aide', exact: true })).toBeVisible();
 
   await api(page, 'methods.importDefinition', { definition: rolesMethod() });
@@ -67,7 +68,7 @@ test('X-F1 — « Mon travail » : décisions et fin d’étape à décider, dé
   await api(page, 'items.create', { projectId: travaux.id, typeKey: 'decision', title: 'Valider le budget', fields: { decideur: 'Carla Petit' } });
 
   // 1. Bruno arrive sur ce qui le concerne : il en est le décideur (affichage seulement, aucune désignation ni droit changés).
-  await nav.getByRole('button', { name: 'Mon travail', exact: true }).click();
+  await rubrique(nav, 'Mon travail');
   await expect(page.getByRole('button', { name: 'Ce qui me concerne' })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('my-work-scope-note')).toHaveCount(0);
   const decisions = page.locator('[data-cockpit="my-work-decisions"]');
@@ -94,10 +95,10 @@ test('X-F1 — « Mon travail » : décisions et fin d’étape à décider, dé
   await expect(page.locator('[data-phases="roles-phase"]')).toContainText('Décideur attendu du jalon : Sponsor (Bruno Morel)');
 
   // 2. Donnée manquante : rôle retiré, date prévue effacée — dit sur la ligne.
-  await nav.getByRole('button', { name: 'Aide', exact: true }).click();
+  await rubrique(nav, 'Aide');
   await api(page, 'phases.assignRole', { projectId: travaux.id, roleKey: 'sponsor', person: null });
   await api(page, 'phases.plan', { projectId: travaux.id, phaseKey: 'cadrage', plannedEnd: null, previousPlannedEnd: '2031-03-20' });
-  await nav.getByRole('button', { name: 'Mon travail', exact: true }).click();
+  await rubrique(nav, 'Mon travail');
   await page.getByRole('button', { name: 'Tous mes projets' }).click();
   await expect(decisions.locator('li[data-stage-exit]')).toContainText('décideur : Sponsor, non attribué · date non planifiée');
   await api(page, 'phases.assignRole', { projectId: travaux.id, roleKey: 'sponsor', person: 'Bruno Morel' });

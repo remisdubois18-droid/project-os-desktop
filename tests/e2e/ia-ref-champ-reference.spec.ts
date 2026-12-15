@@ -13,6 +13,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { hybride_1_0_0 } from '../../src/core/methods/library/hybride-1.0.0';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -84,8 +85,8 @@ test('IA-REF — remplir un champ « référence » : liste masquée à l’aper
     const histoire = async () => (await api<{ fields: Record<string, unknown> }>(page, 'items.get', { id: item.id })).fields.histoire ?? null;
 
     const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-    await nav.getByRole('button', { name: 'Projets', exact: true }).click();
-    await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
+    await rubrique(nav, 'Projets');
+    await ouvrirProjet(page, 'Refonte intranet');
     await ongletProjet(page, 'Tableau des tâches', { exact: true });
     await page.getByRole('button', { name: TITLE }).first().click();
     const fill = page.locator('[data-assistant-fill]');

@@ -17,6 +17,7 @@ import { ensureTestVault, launch, sandbox, choisirFichier } from './app';
 import { carte, cartesCompletes } from './helpers/studio-galerie';
 import { focusVisible } from './helpers/w3-1-ecran';
 import { ongletProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -33,7 +34,6 @@ async function lire<T = Json>(page: Page, method: string, params?: unknown): Pro
   ) as Promise<T>;
 }
 
-const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' });
 const frise = (page: Page) => page.getByRole('region', { name: 'Frise des étapes' });
 
 /** Les mots qu’une personne non informaticienne ne doit jamais lire à l’écran. */
@@ -88,7 +88,7 @@ async function ecran(page: Page, nom: string): Promise<void> {
 }
 
 async function ouvrirMethodes(page: Page) {
-  await nav(page).getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await rubrique(page, 'Méthodes');
   await expect(page.getByRole('heading', { name: 'Méthodes', exact: true })).toBeVisible();
 }
 
@@ -406,7 +406,7 @@ test('W3-2 — de « Créer une méthode » au projet migré, par l’écran seu
   let dialog = page.getByRole('dialog');
   const documents = page.locator('[data-expected-documents]');
   await test.step('projet — « Nouveau projet » sur la méthode, document fourni, Demande passée', async () => {
-    await nav(page).getByRole('button', { name: 'Projets', exact: true }).click();
+    await rubrique(page, 'Projets');
     await page.getByRole('button', { name: 'Nouveau projet' }).click();
     await dialog.getByRole('radio', { name: /Méthode Atelier/ }).check();
     await ecran(page, 'nouveau projet, choix de la méthode');
@@ -462,7 +462,7 @@ test('W3-2 — de « Créer une méthode » au projet migré, par l’écran seu
 
   // ---------------------------------------------------------------------------------- guide 08 — migrer un projet
   await test.step('08 — le projet sait qu’une version existe ; examen sans écriture', async () => {
-    await nav(page).getByRole('button', { name: 'Projets', exact: true }).click();
+    await rubrique(page, 'Projets');
     await page.getByText('Projet A', { exact: true }).first().click();
     await ongletProjet(page, 'Fiche projet');
     await expect(page.getByText('Ce projet suit la version 1.0.0 de « Méthode Atelier ». La version 1.1.0 existe : rien ne change pour ce projet tant que vous ne changez pas de version.')).toBeVisible();
@@ -495,7 +495,7 @@ test('W3-2 — de « Créer une méthode » au projet migré, par l’écran seu
     surveiller(page);
     await page.setViewportSize({ width: 1366, height: 768 });
     dialog = page.getByRole('dialog');
-    await nav(page).getByRole('button', { name: 'Projets', exact: true }).click();
+    await rubrique(page, 'Projets');
     await page.getByText('Projet A', { exact: true }).first().click();
     await ongletProjet(page, 'Fiche projet');
     await expect(page.getByText('Méthode Atelier · v1.1.0')).toBeVisible();

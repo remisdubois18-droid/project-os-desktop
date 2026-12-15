@@ -21,6 +21,7 @@ import { services_2_2_0 } from '../../src/core/methods/library/services-2.2.0';
 import { p, writeDocx } from '../fixtures/documents/docx-builder';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -34,7 +35,6 @@ async function api<T = Json>(page: Page, method: string, params?: unknown): Prom
     { method, params },
   ) as Promise<T>;
 }
-const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' });
 
 async function espace(page: Page, dossier: string, nom: string) {
   await page.getByLabel('Nom de l’espace').fill(nom);
@@ -55,7 +55,7 @@ test('C — éditeur de Project OS sur une note de cadrage générée : « Parag
   await espace(page, join(s.workspaces, 'Livrables'), 'Espace livrables');
   await api(page, 'methods.importDefinition', { definition: services_2_2_0 });
   await api(page, 'projects.create', { name: 'Messagerie fictive', code: 'SVC', methodKey: services_2_2_0.key, fields: { chef_projet: 'Camille Exemple' } });
-  await nav(page).getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await page.locator('.project-grid:not(.mark-grid) .project-card', { hasText: 'Messagerie fictive' }).click();
   await ongletProjet(page, 'Documents', { exact: true, cle: 'tab:documents' });
   await page.getByRole('button', { name: 'Créer un livrable…' }).click();
@@ -145,7 +145,7 @@ test('D — demande de décision du Go MEP avec deux porteurs : le message cite 
   const { projet, pv2 } = await goMep(page, dossier);
   const avant = (await api<unknown[]>(page, 'history.list', { projectId: projet.id })).length;
 
-  await nav(page).getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await page.getByRole('button', { name: 'Tous', exact: true }).click();
   await page.locator('.project-card', { hasText: 'Mise en production' }).click();
   await ongletProjet(page, 'Étapes et jalons');

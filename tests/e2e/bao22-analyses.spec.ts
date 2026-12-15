@@ -15,6 +15,7 @@ import { hybride_1_0_0 } from '../../src/core/methods/library/hybride-1.0.0';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
 import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -62,6 +63,7 @@ test('analyses : une SWOT créée, modifiée, archivée, restaurée, relue aprè
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   // Relance D-264 (R-1) : méthode de l'espace avec le bloc « modules.analyses » (règle 1 a). La méthode de la bibliothèque
   // (règle 1 b) est essayée par le dernier essai : sa clôture demande des prérequis que cet essai n'a pas à remplir.
   await publishWithAnalyses(page);
@@ -150,6 +152,7 @@ test('analyses : une Pareto comptée depuis les éléments (corbeille et archiv�
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   // Relance D-264 (R-1) : méthode de l'espace copiée de la méthode simple, avec le bloc « modules.analyses » (règle 1 a).
   await publishWithAnalyses(page);
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
@@ -237,6 +240,7 @@ test('analyses : une matrice de décision saisie, score de l’aide de BAO-17 et
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   // Relance D-264 (R-1) : méthode de l'espace copiée de la méthode simple, avec le bloc « modules.analyses » (règle 1 a).
   await publishWithAnalyses(page);
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
@@ -317,6 +321,7 @@ test('analyses selon la méthode : absent sur la méthode simple, présent sur l
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
 
   // Méthode simple : pas d'onglet « Analyses ».
@@ -331,7 +336,7 @@ test('analyses selon la méthode : absent sur la méthode simple, présent sur l
 
   // Méthode de la bibliothèque (règle 1 b) : onglet présent, sans version nouvelle de la méthode.
   await api(page, 'methods.importDefinition', { definition: hybride_1_0_0 });
-  await nav.getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(nav, 'Projets');
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Hybride : jalons et itérations/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
@@ -343,7 +348,7 @@ test('analyses selon la méthode : absent sur la méthode simple, présent sur l
   await expect.poll(async () => (await tabLabels(page)).includes('Analyses')).toBe(true);
 
   // Studio : copie de la méthode simple, case cochée dans « Types d'éléments », publiée.
-  await nav.getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await rubrique(nav, 'Méthodes');
   await page.getByRole('button', { name: `Copier « ${simpleMethod.name} » v${simpleMethod.version}` }).click();
   await page.getByRole('dialog').getByLabel('Nom de la méthode').fill('Méthode simple choisie');
   await page.getByRole('dialog').getByRole('button', { name: 'Créer le brouillon' }).click();
@@ -364,7 +369,7 @@ test('analyses selon la méthode : absent sur la méthode simple, présent sur l
   expect((await api<{ definition: MethodDefinition }>(page, 'methods.get', { key: draft.key, version: draft.version })).definition.modules!.analyses).toEqual({});
   await api(page, 'methods.publish', { key: draft.key, version: draft.version });
 
-  await nav.getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(nav, 'Projets');
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Méthode simple choisie/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
@@ -374,7 +379,7 @@ test('analyses selon la méthode : absent sur la méthode simple, présent sur l
   await expect.poll(async () => (await tabLabels(page)).includes('Analyses')).toBe(true);
 
   // Copie d'une méthode de la bibliothèque dans le Studio (relance R-1, demande D1) : la case arrive cochée, la copie garde l'onglet.
-  await nav.getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await rubrique(nav, 'Méthodes');
   await page.getByRole('button', { name: `Copier « ${hybride_1_0_0.name} » v${hybride_1_0_0.version}` }).click();
   await page.getByRole('dialog').getByLabel('Nom de la méthode').fill('Hybride copiée');
   await page.getByRole('dialog').getByRole('button', { name: 'Créer le brouillon' }).click();
@@ -386,7 +391,7 @@ test('analyses selon la méthode : absent sur la méthode simple, présent sur l
   const copie = copies.find((d) => d.status === 'draft' && d.name === 'Hybride copiée')!;
   expect((await api<{ definition: MethodDefinition }>(page, 'methods.get', { key: copie.key, version: copie.version })).definition.modules!.analyses).toEqual({});
   await api(page, 'methods.publish', { key: copie.key, version: copie.version });
-  await nav.getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(nav, 'Projets');
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Hybride copiée/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
@@ -401,7 +406,7 @@ test('analyses selon la méthode : absent sur la méthode simple, présent sur l
   await api(page, 'analysis.create', { projectId: simple.id, kind: 'swot', title: 'Faite avant D-264' });
   await app.close();
   ({ app, page } = await launch(s));
-  await page.getByRole('button', { name: 'Projet simple' }).first().click();
+  await ouvrirProjet(page, 'Projet simple');
   await page.locator('[data-cockpit="retards"]').waitFor();
   await openAnalyses(page);
   await expect(page.locator('[data-analyses="liste"]')).toContainText('Faite avant D-264');

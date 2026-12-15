@@ -1,14 +1,16 @@
 /**
- * CH-70, tranche B.1 (UI-06, UI-10) — adaptateur de présentation des rubriques d'un projet et mémoire de
+ * CH-70, tranche B.1 (UI-06, UI-10) ; D-348 — adaptateur de présentation des rubriques d'un projet et mémoire de
  * navigation de la session.
  *
- * UI-06 « Projet en six familles » : la même liste d'onglets (clés, libellés, versions conservées) est rangée
- * en six familles — Synthèse, Travail, Pilotage, Réunions, Documents, Projet. Le contrat partagé
- * `ProjectTabGroup` (pilotage / vues / suivi / projet) n'est pas modifié : la correspondance est faite ici,
- * dans la zone du chantier U. Les familles vides sont masquées. Un onglet de module dont le groupe déclaré
- * n'a pas de famille connue garde un repli visible (« groupe:<groupe> », nommé d'après le groupe). Les clés
- * d'onglets restent celles consommées par `showTab`, `showView`, `initialTab` et les liens réunions/portefeuille
- * (`tab:<clé>` pour les modules, `view:<clé>` pour les vues, clé nue pour les rubriques propres à l'écran).
+ * D-348 « Projet en trois familles » (remplace les six familles d'UI-06) : les rubriques du projet sont rangées dans le menu
+ * de gauche en Piloter (suivre et décider de la marche du projet : tableau de bord, planning, jalons, budget, charge…),
+ * Gouverner (cadre et instances : fiche projet, RAID, décisions, parties prenantes, réunions, communication, recette,
+ * historique) et Produire (le travail et ses livrables : vues de travail de la méthode, documents, schémas, assistant,
+ * imports). Le contrat partagé `ProjectTab.group` n'est pas modifié : la correspondance est faite ici. Les familles vides
+ * sont masquées. Un onglet de module inconnu de ce rangement suit son groupe déclaré (`pilotage` → Piloter, `vues` et
+ * `projet` → Produire) ; tout autre groupe garde un repli visible (« groupe:<groupe> », nommé d'après le groupe). Les clés
+ * restent celles consommées par `showTab`, `showView`, `initialTab` et les liens réunions/portefeuille (`tab:<clé>` pour les
+ * modules, `view:<clé>` pour les vues, clé nue pour les rubriques propres à l'écran).
  *
  * UI-10 « Repères entre vues et fiche » : le dernier sous-onglet ouvert et les options des vues Liste
  * (recherche, masquage des éléments terminés, tri) sont gardés en mémoire **pour la session seulement** —
@@ -26,20 +28,17 @@ import { DEFAULT_VIEW_TABLE_OPTIONS, type ViewTableOptions } from '../../../core
 import type { ProjectTab } from '../types';
 import { EMPTY_FILTER, normalizeFilter, type KanbanFilter } from './views/kanban-filter';
 
-/* ------------------------------------------------------------------ UI-06 : six familles */
+/* ------------------------------------------------------------------ D-348 : trois familles */
 
-/** Familles de présentation de l'écran du projet, dans l'ordre affiché (section 2 du cahier). */
-export type ProjectNavFamily = 'synthese' | 'travail' | 'pilotage' | 'reunions' | 'documents' | 'projet';
+/** Familles du menu du projet, dans l'ordre affiché. */
+export type ProjectNavFamily = 'piloter' | 'gouverner' | 'produire';
 
-const FAMILY_ORDER: readonly ProjectNavFamily[] = ['synthese', 'travail', 'pilotage', 'reunions', 'documents', 'projet'];
+const FAMILY_ORDER: readonly ProjectNavFamily[] = ['piloter', 'gouverner', 'produire'];
 
 export const FAMILY_LABELS: Record<ProjectNavFamily, string> = {
-  synthese: 'Synthèse',
-  travail: 'Travail',
-  pilotage: 'Pilotage',
-  reunions: 'Réunions',
-  documents: 'Documents',
-  projet: 'Projet',
+  piloter: 'Piloter',
+  gouverner: 'Gouverner',
+  produire: 'Produire',
 };
 
 export interface NavTab {
@@ -47,38 +46,50 @@ export interface NavTab {
   label: string;
 }
 
-/** Un groupe d'onglets tel que rendu par `TabGroups` : famille connue ou repli `groupe:<groupe>`. */
+/** Un groupe de rubriques du menu du projet : famille connue ou repli `groupe:<groupe>`. */
 export interface NavGroup {
   key: string;
   label: string;
   tabs: NavTab[];
 }
 
-/** Famille d'une vue de la méthode : réunions / documents quand **tous** ses types déclarés portent le trait,
- *  Travail sinon (vue mixte ou inconnue garde son nom dans Travail). */
-export function viewNavFamily(def: MethodDefinition, view: ViewDef): ProjectNavFamily {
+/** Nature d'une vue de la méthode, d'après les traits de **tous** ses types déclarés et sa forme. */
+type ViewNature = 'planning' | 'reunions' | 'documents' | 'decisions' | 'travail';
+
+function viewNature(def: MethodDefinition, view: ViewDef): ViewNature {
   const types = view.typeKeys.flatMap((k) => {
     const t = findType(def, k);
     return t ? [t] : [];
   });
-  if (types.length > 0 && types.every((t) => t.traits.includes('meeting'))) return 'reunions';
-  if (types.length > 0 && types.every((t) => t.traits.includes('document'))) return 'documents';
+  const all = (trait: (typeof types)[number]['traits'][number]) => types.length > 0 && types.every((t) => t.traits.includes(trait));
+  if (all('meeting')) return 'reunions';
+  if (all('document')) return 'documents';
+  if (all('decision')) return 'decisions';
+  if (view.kind === 'timeline') return 'planning';
   return 'travail';
 }
 
-/**
- * Famille d'un onglet de module : le module réunions et le module documents rejoignent leur famille dédiée ;
- * les groupes déclarés `pilotage` / `vues` / `projet` mènent à Pilotage / Travail / Projet ; tout autre groupe
- * (`suivi` historique ou groupe inconnu) prend une rubrique de repli `groupe:<groupe>` nommée d'après lui.
- */
-function moduleTabGroupKey(tab: ProjectTab): string {
-  if (tab.key === 'meetings') return 'reunions';
-  if (tab.key === 'documents') return 'documents';
-  if (tab.key === 'diagrams') return 'documents';
+/** Famille d'une vue de la méthode : planning → Piloter ; réunions et décisions → Gouverner ; le reste → Produire. */
+export function viewNavFamily(def: MethodDefinition, view: ViewDef): ProjectNavFamily {
+  const nature = viewNature(def, view);
+  if (nature === 'planning') return 'piloter';
+  if (nature === 'reunions' || nature === 'decisions') return 'gouverner';
+  return 'produire';
+}
+
+/** Onglets de modules connus, par famille et dans l'ordre du menu. */
+const PILOTER_MODULES = ['reports', 'changes', 'finance', 'workload', 'resources', 'leveling', 'timesheets', 'procurement', 'agile', 'analyses', 'dependencies'];
+const GOUVERNER_MODULES_HEAD = ['raid', 'decisions'];
+const GOUVERNER_MODULES_TAIL = ['stakeholders', 'meetings'];
+const GOUVERNER_MODULES_END = ['communications', 'surveys', 'quality'];
+const PRODUIRE_MODULES = ['documents', 'diagrams', 'assistants', 'imports', 'connectors', 'trash'];
+const KNOWN_MODULES: ReadonlySet<string> = new Set([...PILOTER_MODULES, ...GOUVERNER_MODULES_HEAD, ...GOUVERNER_MODULES_TAIL, ...GOUVERNER_MODULES_END, ...PRODUIRE_MODULES]);
+
+/** Famille d'un onglet de module inconnu du rangement : d'après son groupe déclaré, sinon repli `groupe:<groupe>`. */
+function declaredGroupFamily(tab: ProjectTab): string {
   const group = tab.group ?? 'suivi';
-  if (group === 'pilotage') return 'pilotage';
-  if (group === 'vues') return 'travail';
-  if (group === 'projet') return 'projet';
+  if (group === 'pilotage') return 'piloter';
+  if (group === 'vues' || group === 'projet') return 'produire';
   return `groupe:${group}`;
 }
 
@@ -113,8 +124,8 @@ export interface ProjectNavInput {
 }
 
 /**
- * Familles d'onglets de l'écran du projet, ordonnées et sans famille vide. La même fonction sert l'écran et
- * les essais : règle unique de rangement, aucun autre calcul de familles ailleurs.
+ * Familles du menu du projet, ordonnées et sans famille vide. La même fonction sert l'écran et les essais : règle unique
+ * de rangement, aucun autre calcul de familles ailleurs.
  */
 export function projectNavGroups(input: ProjectNavInput): NavGroup[] {
   const { def, copy } = input;
@@ -126,43 +137,53 @@ export function projectNavGroups(input: ProjectNavInput): NavGroup[] {
   };
 
   // Copie partielle : les vues kanban sont toujours vides (les éléments d'une copie ne portent pas d'état) —
-  // retirées comme aujourd'hui ; les autres vues restent rangées selon leurs types.
+  // retirées ; les autres vues restent rangées selon leurs types. Jamais d'onglet de module en copie (leurs données
+  // ne sont pas rendues en copie : garde doublée, l'appelant n'en fournit pas).
   // Registre unique des décisions (D-317) : quand son onglet est là, la vue de liste « Décisions » de la méthode (éléments de trait
   // `decision` seuls) fait double emploi et n'est plus proposée ; le registre crée et ouvre aussi ces éléments.
-  const register = input.moduleTabs.some((t) => t.key === 'decisions');
+  const modules = copy ? [] : input.moduleTabs;
+  const register = modules.some((t) => t.key === 'decisions');
   const views = (copy ? def.views.filter((v) => v.kind !== 'kanban') : def.views).filter((v) => !(register && isDecisionListView(def, v)));
-  const viewsByFamily = new Map<ProjectNavFamily, ViewDef[]>();
-  for (const v of views) {
-    const f = viewNavFamily(def, v);
-    viewsByFamily.set(f, [...(viewsByFamily.get(f) ?? []), v]);
-  }
-  const viewTabs = (f: ProjectNavFamily) => (viewsByFamily.get(f) ?? []).map((v) => ({ key: `view:${v.key}`, label: v.label }));
+  const viewTabs = (nature: ViewNature) => views.filter((v) => viewNature(def, v) === nature).map((v) => ({ key: `view:${v.key}`, label: v.label }));
+  const moduleTab = (key: string) => modules.find((t) => t.key === key);
+  const pushModules = (family: ProjectNavFamily, keys: readonly string[]) => {
+    for (const k of keys) {
+      const t = moduleTab(k);
+      if (t) push(family, { key: `tab:${t.key}`, label: t.label });
+    }
+  };
 
-  if (!copy) push('synthese', { key: 'cockpit', label: 'Tableau de bord' });
+  // Piloter : tableau de bord, étapes et jalons, planning, références, puis les modules de pilotage.
+  if (!copy) push('piloter', { key: 'cockpit', label: 'Tableau de bord' });
+  if (!copy && def.phases.length > 0) push('piloter', { key: 'phases', label: 'Étapes et jalons' });
+  for (const t of viewTabs('planning')) push('piloter', t);
+  if (!copy && input.baselines) push('piloter', { key: 'baselines', label: 'Références' });
+  pushModules('piloter', PILOTER_MODULES);
 
-  if (copy && copyNeedsElementsTab(def, input.items)) push('travail', { key: 'elements', label: 'Éléments' });
-  for (const t of viewTabs('travail')) push('travail', t);
+  // Gouverner : fiche projet (aussi pour une copie : lecture seule, côté écran), RAID, décisions, propositions, parties
+  // prenantes, réunions, communication, sondages, recette ; l'historique ferme la famille.
+  push('gouverner', { key: 'sheet', label: 'Fiche projet' });
+  pushModules('gouverner', GOUVERNER_MODULES_HEAD);
+  for (const t of viewTabs('decisions')) push('gouverner', t);
+  if (!copy && input.proposals) push('gouverner', { key: 'proposals', label: 'Propositions' });
+  pushModules('gouverner', GOUVERNER_MODULES_TAIL);
+  for (const t of viewTabs('reunions')) push('gouverner', t);
+  pushModules('gouverner', GOUVERNER_MODULES_END);
 
-  if (!copy) {
-    if (def.phases.length > 0) push('pilotage', { key: 'phases', label: 'Étapes et jalons' });
-    if (input.baselines) push('pilotage', { key: 'baselines', label: 'Références' });
-  }
+  // Produire : liste complète d'une copie, vues de travail de la méthode, documents (module puis vues), schémas, outils.
+  if (copy && copyNeedsElementsTab(def, input.items)) push('produire', { key: 'elements', label: 'Éléments' });
+  for (const t of viewTabs('travail')) push('produire', t);
+  const documentsModule = moduleTab('documents');
+  if (documentsModule) push('produire', { key: 'tab:documents', label: documentsModule.label });
+  for (const t of viewTabs('documents')) push('produire', t);
+  pushModules('produire', PRODUIRE_MODULES.filter((k) => k !== 'documents'));
 
-  // Fiche projet et historique ouvrent la famille Projet (aussi pour une copie : lecture seule, côté écran).
-  push('projet', { key: 'sheet', label: 'Fiche projet' });
-  push('projet', { key: 'history', label: 'Historique' });
+  // Modules inconnus du rangement, dans l'ordre déclaré (registre déjà trié), selon leur groupe déclaré.
+  for (const t of modules) if (!KNOWN_MODULES.has(t.key)) push(declaredGroupFamily(t), { key: `tab:${t.key}`, label: t.label });
 
-  // Onglets de modules dans l'ordre déclaré (registre déjà trié), rangés chacun dans sa famille. Jamais en
-  // copie partielle : leurs données ne sont pas rendues en copie (garde doublée, l'appelant n'en fournit pas).
-  if (!copy) for (const t of input.moduleTabs) push(moduleTabGroupKey(t), { key: `tab:${t.key}`, label: t.label });
+  push('gouverner', { key: 'history', label: 'Historique' });
 
-  if (!copy && input.proposals) push('pilotage', { key: 'proposals', label: 'Propositions' });
-
-  // Registres au second niveau : les vues de réunions et de documents suivent l'onglet du module correspondant.
-  for (const t of viewTabs('reunions')) push('reunions', t);
-  for (const t of viewTabs('documents')) push('documents', t);
-
-  // Six familles dans l'ordre prévu, replis ensuite dans leur ordre d'apparition ; familles vides masquées.
+  // Trois familles dans l'ordre prévu, replis ensuite dans leur ordre d'apparition ; familles vides masquées.
   const fallbacks = [...buckets.keys()].filter((k) => !(FAMILY_ORDER as readonly string[]).includes(k));
   return [...FAMILY_ORDER, ...fallbacks]
     .filter((k) => buckets.has(k))

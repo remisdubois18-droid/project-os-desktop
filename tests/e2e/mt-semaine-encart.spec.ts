@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { addDays } from '../../src/core/domain/dates';
 import { isoToday, launch, sandbox } from './app';
+import { rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -31,8 +32,7 @@ test('« À faire cette semaine » : compté, borné à la semaine, sans doublon
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
-  const choice = page.getByTestId('menu-model-choice');
-  if (await choice.isVisible().catch(() => false)) await choice.getByRole('button', { name: 'Décider plus tard' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
 
   const projet = await api<{ id: string }>(page, 'projects.create', { name: 'Chantier semaine', methodKey: 'builtin.simple' });
@@ -46,8 +46,8 @@ test('« À faire cette semaine » : compté, borné à la semaine, sans doublon
   const fait = await mk('Terminée cette semaine', 'Léa Martin', addDays(today, 2));
   await api(page, 'items.transition', { id: fait.id, rev: fait.rev, to: 'terminee' });
 
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Aide', exact: true }).click();
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Mon travail', exact: true }).click();
+  await rubrique(page, 'Aide');
+  await rubrique(page, 'Mon travail');
 
   const week = page.locator('[data-cockpit="my-work-week"]');
   await page.getByRole('button', { name: 'Tous mes projets' }).click();

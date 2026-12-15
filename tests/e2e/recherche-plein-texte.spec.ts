@@ -8,6 +8,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot } from './app';
+import { rubriqueProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -103,6 +104,6 @@ test('texte d’un PDF de Documents et des pièces jointes d’une carte et d’
   await expect(txt).toContainText('sur la réunion « Réunion de chantier »');
   await txt.click();
   await expect(dialog(page)).toBeHidden();
-  await expect(page.getByRole('tab', { name: 'Réunions', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await expect(rubriqueProjet(page, 'Réunions', { exact: true })).toHaveAttribute('aria-current', 'page');
   await app.close();
 });

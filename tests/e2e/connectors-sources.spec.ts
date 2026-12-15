@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { REDMINE_API_KEY, redmineIssues, startSimulatedRedmine } from '../helpers/simulated/rest-profiles/redmine';
 import { ensureTestVault, launch, sandbox } from './app';
+import { rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -37,7 +38,7 @@ test('parcours Redmine de bout en bout (UC-39)', async () => {
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace sources');
     await ensureTestVault(page);
     const project = await api<{ id: string }>(page, 'projects.create', { name: 'Intranet', methodKey: 'builtin.simple' });
-    await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Connecteurs', exact: true }).click();
+    await rubrique(page, 'Connecteurs');
     await page.getByRole('button', { name: 'Nouvelle connexion' }).first().click();
     const where = page.getByRole('group', { name: 'Emplacement du fichier' });
     // Tableur (genre par défaut) : les emplacements d'avant, plus « Depuis un outil ».
@@ -103,7 +104,7 @@ test('R-12 inversé (agenda) : jamais « Depuis un outil » pour un agenda', asy
     await page.locator('#ws-remember').check();
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace sources');
-    await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Connecteurs', exact: true }).click();
+    await rubrique(page, 'Connecteurs');
     await page.getByRole('button', { name: 'Nouvelle connexion' }).first().click();
     const where = page.getByRole('group', { name: 'Emplacement du fichier' });
     await expect(where.locator('label')).toHaveText(['Sur ce poste', 'Sur un serveur WebDAV (dont Nextcloud)', 'Depuis un outil']);

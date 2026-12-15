@@ -17,6 +17,7 @@ import { launch, sandbox, shot } from './app';
 import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
 import { ongletProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function stubOpenDialog(app: ElectronApplication, path: string): Promise<void> {
   await app.evaluate(({ dialog }, file) => {
@@ -24,10 +25,9 @@ async function stubOpenDialog(app: ElectronApplication, path: string): Promise<v
   }, path);
 }
 
-const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' });
 
 async function openMethods(page: Page) {
-  await nav(page).getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await rubrique(page, 'Méthodes');
   await expect(page.getByRole('heading', { name: 'Méthodes', exact: true })).toBeVisible();
 }
 
@@ -61,7 +61,7 @@ test('Studio 2 : sections, bloc Risques, impact documentaire, projet et relance'
   await expect(page.getByRole('heading', { name: /exemple documentaire \(copie\) v1\.0\.0/ })).toBeVisible();
 
   // 2. Modèle de document relié à la copie (champ « Rédacteur » du type Document).
-  await nav(page).getByRole('button', { name: 'Modèles de documents', exact: true }).click();
+  await rubrique(page, 'Modèles de documents');
   await stubOpenDialog(app, template);
   await page.getByRole('button', { name: 'Importer un modèle…' }).click();
   await dialog.getByRole('button', { name: 'Parcourir…' }).click();
@@ -153,7 +153,7 @@ test('Studio 2 : sections, bloc Risques, impact documentaire, projet et relance'
   await expect(page.getByRole('article', { name: 'Type Action' })).toContainText('Formulaire : Essentiel');
 
   // 9. Projet sur la nouvelle version : formulaire en sections, valeur calculée, niveau de risque personnalisé.
-  await nav(page).getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /exemple documentaire \(copie\)/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
@@ -188,7 +188,7 @@ test('Studio 2 : sections, bloc Risques, impact documentaire, projet et relance'
 
   // 10. Relance : version, sections et valeur calculée conservées.
   ({ app, page } = await launch(s));
-  await page.getByRole('button', { name: 'Projet Studio 2' }).first().click();
+  await ouvrirProjet(page, 'Projet Studio 2');
   await expect(page.getByText('Méthode simple — exemple documentaire (copie) · v1.1.0')).toBeVisible();
   await ongletProjet(page, 'Actions');
   await page.getByRole('button', { name: 'Chiffrer la solution' }).first().click();
@@ -207,6 +207,7 @@ test('Studio 2 : blocs Budget et charge et Réunions saisis sans JSON, conservé
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await openMethods(page);
   await page.getByRole('button', { name: 'Créer une méthode vide' }).click();
   const dialog = page.getByRole('dialog');

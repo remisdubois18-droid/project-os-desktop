@@ -16,6 +16,7 @@ import { p, writeDocx } from '../fixtures/documents/docx-builder';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
+import { rubrique } from './helpers/espaces';
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -30,7 +31,6 @@ async function api<T = Json>(page: Page, method: string, params?: unknown): Prom
     { method, params },
   ) as Promise<T>;
 }
-const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' });
 // Mandat D-288, j4b (D-298, remplace le choix 7 de s24a) : un visa inscrit à l'écran garde le rôle tenu au moment du visa.
 // Avant : « rôle « RSSI » » (rôle d'aujourd'hui) ; après : « rôle « RSSI » au moment du visa ».
 const ROLE_RSSI = 'rôle « RSSI » au moment du visa';
@@ -99,7 +99,7 @@ test('avis SSI puis visa métier : rôle dit dans l’encart, document fourni ; 
     await api(page, 'documents.importVersion', { documentId: dossier.id, sourcePath: writeDocx(join(s.workspaces, 'DOS-v2.docx'), p('Dossier de sécurité corrigé'), 'DOS') });
     await api(page, 'items.transition', { id: dossier.id, rev: (await api(page, 'items.get', { id: dossier.id })).rev, to: 'valide' });
 
-    await nav(page).getByRole('button', { name: 'Projets', exact: true }).click();
+    await rubrique(page, 'Projets');
     await page.locator('.project-card', { hasText: 'Portail des démarches' }).click();
     await ongletProjet(page, 'Étapes et jalons');
 
@@ -145,7 +145,7 @@ test('avis SSI puis visa métier : rôle dit dans l’encart, document fourni ; 
 
     // Réouverture sur le même bac à sable : rôles dits, document fourni, passage possible.
     ({ app, page } = await launch(s));
-    await nav(page).getByRole('button', { name: 'Projets', exact: true }).click();
+    await rubrique(page, 'Projets');
     await page.locator('.project-card', { hasText: 'Portail des démarches' }).click();
     await ongletProjet(page, 'Étapes et jalons');
     const ligne2 = page.locator('[data-expected-documents] [data-evidence-level="visa"]');

@@ -11,6 +11,7 @@ import { readPart, writeDocx } from '../fixtures/documents/docx-builder';
 import { NOTE_BINDINGS, NOTE_METHOD_KEY } from '../fixtures/documents/method';
 import { b4Method, NEW_VERSION, OLD_VERSION } from '../fixtures/b4-reprise/method';
 import { launch, sandbox, shot } from './app';
+import { ouvrirProjet } from './helpers/espaces';
 import { applyHostedDisplay } from './helpers/kanban';
 import { ongletProjet } from './helpers/onglets-projet';
 
@@ -56,7 +57,7 @@ test('cas 3 — document d’un autre projet : deux listes, états, prérempliss
   const sourceSide = async () => JSON.stringify([await api(page, 'items.get', { id: source }), (await api<{ project: { rev: number } }>(page, 'projects.get', { id: old.id })).project.rev, (await api<unknown[]>(page, 'documents.list', { projectId: old.id })).length]);
   const sourceBefore = await sourceSide();
 
-  await page.getByRole('button', { name: 'Plan 2026' }).first().click();
+  await ouvrirProjet(page, 'Plan 2026');
   await ongletProjet(page, 'Documents', { exact: true });
   await page.getByRole('button', { name: 'Générer un document' }).click();
   const dialog = page.getByRole('dialog');
@@ -206,7 +207,7 @@ test('cas 3 — aucune source lisible : la même phrase, annoncée', async () =>
   const tpl = await api<{ id: string; versions: { id: string }[] }>(page, 'documents.importTemplate', { sourcePath: writeDocx(join(s.root, 'Note.docx')), name: 'Note', methodKey: NOTE_METHOD_KEY, typeKey: 'note' });
   await api(page, 'documents.setBindings', { versionId: tpl.versions[0]!.id, bindings: NOTE_BINDINGS });
   await api(page, 'documents.publishTemplateVersion', { versionId: tpl.versions[0]!.id });
-  await page.getByRole('button', { name: 'Seul' }).first().click();
+  await ouvrirProjet(page, 'Seul');
   await ongletProjet(page, 'Documents', { exact: true });
   await page.getByRole('button', { name: 'Générer un document' }).click();
   const dialog = page.getByRole('dialog');

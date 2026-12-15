@@ -55,7 +55,7 @@ export interface KnownForSend extends KnownData {
 }
 
 /** Ce que le poste sait devoir masquer pour une demande sur ce projet (`null` : aucun projet). */
-export async function knownData(session: WorkspaceSession, call: AnonymizeCall, projectId: string | null): Promise<KnownForSend> {
+export async function knownData(session: WorkspaceSession, call: AnonymizeCall, projectId: string | readonly string[] | null): Promise<KnownForSend> {
   // Liste des personnes lue par l'API (`people.list`, ouverte à tout compte qui lit un projet) : ce module ne nomme pas
   // le registre de la session hors de son service propriétaire (règle de confinement des secrets).
   const listed = await optional(() => call('people.list', undefined) as Promise<PeopleState>);
@@ -86,8 +86,9 @@ export async function knownData(session: WorkspaceSession, call: AnonymizeCall, 
   }
   addListed(session.actor.name);
 
-  if (projectId) {
-    const detail = await optional(() => call('projects.get', { id: projectId }) as Promise<ProjectDetail>);
+  // « Tous les projets » (D-354) : les noms de chaque projet dont des données partent.
+  for (const pid of projectId === null ? [] : typeof projectId === 'string' ? [projectId] : projectId) {
+    const detail = await optional(() => call('projects.get', { id: pid }) as Promise<ProjectDetail>);
     if (detail) {
       const method = detail.method.definition;
       for (const f of method.projectFields) if (f.type === 'person') add(detail.project.fields[f.key]);
@@ -95,7 +96,7 @@ export async function knownData(session: WorkspaceSession, call: AnonymizeCall, 
         // EQUIPE-DROITS, relance 1 de 1b, décision (g) (D-256 : « on anonymise au maximum ») : lecture directe du service, hors du dispatcher,
         // donc hors du filtre des droits — depuis 1b, `items.list` ne rend que les éléments lus, et un nom écrit dans un élément non lu
         // partirait en clair. La liste ne sert qu'au masquage : elle n'est jamais rendue au compte.
-        const items: Item[] = session.items.list({ projectId, typeKeys: [type.key] });
+        const items: Item[] = session.items.list({ projectId: pid, typeKeys: [type.key] });
         for (const it of items) {
           add(it.createdBy);
           add(it.updatedBy);
@@ -189,7 +190,7 @@ export function maskForSend(text: string, known: KnownData, protect: readonly st
 export async function maskIfOutside(
   session: WorkspaceSession,
   call: AnonymizeCall,
-  target: { sendsOutside: boolean; projectId: string | null },
+  target: { sendsOutside: boolean; projectId: string | readonly string[] | null },
   text: string,
   protect: readonly string[] = [],
   scope: MaskScope = {},

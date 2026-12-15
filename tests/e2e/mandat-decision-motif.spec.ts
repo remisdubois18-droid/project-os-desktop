@@ -15,6 +15,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { agile_1_3_0 } from '../../src/core/methods/library/agile-1.3.0';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
@@ -52,7 +53,7 @@ test('decision-motif — clôture : étapes non passées, « Validé » non prop
     await api(page, 'methods.importDefinition', { definition: agile_1_3_0 });
     const projet = await api<{ id: string }>(page, 'projects.create', { name: 'Refonte du portail', methodKey: agile_1_3_0.key, methodVersion: agile_1_3_0.version, fields: {} });
 
-    await nav(page).getByRole('button', { name: 'Projets', exact: true }).click();
+    await rubrique(page, 'Projets');
     await page.getByText('Refonte du portail', { exact: true }).first().click();
     await ongletProjet(page, 'Fiche projet');
     const panneau = page.locator('.closure-panel');

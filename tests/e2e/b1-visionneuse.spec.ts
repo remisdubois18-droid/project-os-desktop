@@ -19,6 +19,7 @@ import { CONVERTER_ENV, locateConverter } from '../../src/backend/modules/docume
 import { exigerLibreOffice } from '../helpers/exigence-composants.mjs';
 import { launch, sandbox, shot, type Sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -89,6 +90,7 @@ async function createWorkspace(page: Page, s: Sandbox): Promise<{ projectId: str
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await api(page, 'methods.importDefinition', { definition: noteMethod() });
   const project = await api<{ id: string }>(page, 'projects.create', { name: 'Archives', code: 'ARC', methodKey: 'test.documents' });
   return { projectId: project.id };
@@ -104,8 +106,8 @@ async function importFiles(page: Page, projectId: string, files: Array<[string, 
 }
 
 async function openDocumentsTab(page: Page): Promise<void> {
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
-  await page.getByRole('button', { name: 'Archives' }).first().click();
+  await rubrique(page, 'Projets');
+  await ouvrirProjet(page, 'Archives');
   await ongletProjet(page, 'Documents', { exact: true });
 }
 
@@ -207,8 +209,8 @@ test('PDF et PNG entrés par l’assistant « Importer des documents… » : vig
   mkdirSync(only);
   copyFileSync(f.pdf, join(only, 'rapport.pdf'));
   copyFileSync(f.png, join(only, 'schema.png'));
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
-  await page.getByRole('button', { name: 'Archives' }).first().click();
+  await rubrique(page, 'Projets');
+  await ouvrirProjet(page, 'Archives');
   await ongletProjet(page, 'Imports', { exact: true });
   await page.getByRole('button', { name: 'Importer des documents…' }).click();
   await stubOpenDialog(app, only);
@@ -331,7 +333,7 @@ test('présentation, Word et Excel par LibreOffice réel : diapositives, vignett
     await expect(viewer(page).locator('[data-viewer-notes]')).toHaveCount(0);
     await shotViewer(page, shotName);
   }
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Types de fichiers lus', exact: true }).click();
+  await rubrique(page, 'Types de fichiers lus');
   const block = page.locator('[data-converter-state="available"]');
   await expect(block).toContainText('disponible');
   await expect(block.locator('ol')).toHaveCount(0);
@@ -367,7 +369,7 @@ test('sans LibreOffice : présentation, Word et Excel disent quoi faire ; le PDF
     await voir(page).click();
     await expect(viewer(page).locator('[data-viewer-image]')).toBeVisible({ timeout: 30_000 });
     // « Types de fichiers lus » : l'état dit « aucun » et le même texte d'aide remplace le message technique.
-    await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Types de fichiers lus', exact: true }).click();
+    await rubrique(page, 'Types de fichiers lus');
     const block = page.locator('[data-converter-state="absent"]');
     await expect(block).toContainText('aucun');
     await expect(block.locator('ol > li')).toHaveCount(4);

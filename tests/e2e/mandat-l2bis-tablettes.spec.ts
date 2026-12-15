@@ -45,6 +45,7 @@ import { makePdf } from '../fixtures/visionneuse/pdf-builder';
 import { startSimulatedRelay } from '../helpers/simulated/mandat-envois-relais';
 import { ensureTestVault, isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -222,8 +223,8 @@ test('recette Tablettes sur un poste : deux comités d’un trait, support daté
     await api(page, 'items.create', { projectId, typeKey: 'decision', title: 'Valider le déploiement des tablettes' });
     await api(page, 'report.create', { projectId, reportDate: today, weather: 'watch', weatherNote: 'Recette métier en cours' });
     await api(page, 'connectors.mailCreate', { projectId, label: 'Relais de la mairie', smtp: { host: '127.0.0.1', port: relay.port, security: 'none', username: '', from: 'projet@exemple.test' } });
-    await page.getByRole('button', { name: 'Projets', exact: true }).click();
-    await page.getByRole('button', { name: 'Tablettes' }).first().click();
+    await rubrique(page, 'Projets');
+    await ouvrirProjet(page, 'Tablettes');
 
     // ---- Comité 1. 1. « Préparer la réunion de comité… » depuis le point d'avancement.
     await ongletProjet(page, 'Points d’avancement', { exact: true });

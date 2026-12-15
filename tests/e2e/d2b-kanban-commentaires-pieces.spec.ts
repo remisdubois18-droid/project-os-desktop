@@ -12,6 +12,7 @@ import { truncateSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot, type Sandbox } from './app';
+import { rubrique } from './helpers/espaces';
 import { applyHostedDisplay } from './helpers/kanban';
 import { ongletProjet } from './helpers/onglets-projet';
 
@@ -43,13 +44,14 @@ async function setup(s: Sandbox, projectName: string, count: number) {
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Méthode simple/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill(projectName);
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   await expect(page.getByText(/Méthode simple · v/)).toBeVisible();
-  await page.getByTestId('menu-model-choice').getByRole('button', { name: 'Décider plus tard' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   const projects = await api<{ id: string; name: string }[]>(page, 'projects.list', {});
   const projectId = projects.find((p) => p.name === projectName)!.id;
   for (let n = 1; n <= count; n++) await api(page, 'items.create', { projectId, typeKey: 'action', title: `Carte ${n}` });
@@ -145,9 +147,7 @@ test('commentaires : publier, compteur sans recharger, modifier, supprimer sur p
 
   // Journal : l'ancien et le nouveau texte se lisent à la page Journal.
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-  const journal = nav.getByRole('button', { name: 'Journal', exact: true });
-  if (!(await journal.isVisible())) await nav.locator('details.sidebar-more summary').click();
-  await journal.click();
+  await rubrique(page, 'Journal');
   await page.getByLabel('Texte').fill('Commentaire modifié');
   const row = page.locator('tbody tr').filter({ hasText: 'Commentaire modifié' }).first();
   await expect(row).toBeVisible();

@@ -47,7 +47,7 @@ const TABLES_FIGEES = [
   'method_versions', 'migration_resolutions', 'milestone_decisions', 'packs_versions', 'people', 'people_aliases', 'people_distinct',
   'project_baselines', 'project_migrations', 'project_phases', 'project_relays', 'project_signers', 'projects', 'proposals',
   'provider_answers', 'provider_configs', 'provider_data_consents', 'provider_data_settings', 'provider_fills', 'provider_formula_runs',
-  'provider_runs', 'provider_tests', 'recording_audio_purges', 'recording_captures', 'recording_consents', 'recording_excerpts',
+  'provider_runs', 'provider_tests', 'provider_verifications', 'recording_audio_purges', 'recording_captures', 'recording_consents', 'recording_excerpts',
   'recording_extractions', 'recording_retention_runs', 'recording_settings',   'recording_transcripts', 'recordings',
   'ref_counters', 'rule_fired', 'rule_runs', 'rule_settings',     'ui_meta', 'ui_preferences', 'ui_station_preferences',
   'ui_team_templates', 'workcal_people', 'workcal_person_days', 'workcal_person_rhythms', 'workcal_project_copies', 'workcal_team', 'workcal_team_days',
@@ -506,6 +506,20 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     outcome: ETAT,
     error_kind: ETAT,
     at: DATE,
+  },
+  // Vérification complète d'une connexion d'assistant (US-043, D-346) : contrôles en textes fixes, jamais la réponse du fournisseur.
+  provider_verifications: {
+    id: ID,
+    config_id: ID,
+    provider_id: technique('identifiant du fournisseur au catalogue'),
+    scope: technique('réglage vérifié (adresse du service d’IA, modèle, version d’API), comme provider_tests.scope'),
+    model: technique('nom du modèle du service'),
+    destination: technique('adresse du service d’IA (hôte)'),
+    at: DATE,
+    ok: ETAT,
+    checks: technique('contrôles en textes fixes de Project OS (JSON) : ni question, ni réponse, ni message du fournisseur'),
+    on_station: technique('vrai si l’adresse vérifiée est celle du poste'),
+    duration_ms: NOMBRE,
   },
 };
 

@@ -14,6 +14,7 @@ import { applyHostedDisplay, dragCardToColumn, dragCardToPosition } from './help
 import { tabUntilFocused } from './helpers/keyboard';
 import { boardMenuButton, boardMenuEntries, openColumnsPanel } from './helpers/tl2-menus';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -38,7 +39,7 @@ async function setup(s: Sandbox, projectName: string, method: RegExp = /Méthode
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   // Panneau de premier lancement (UI-08) : écarté pour garder la géométrie du glisser-déposer aux coordonnées.
-  await page.getByTestId('menu-model-choice').getByRole('button', { name: 'Décider plus tard' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   if (prepare) await prepare(page);
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: method }).check();
@@ -286,7 +287,7 @@ test('« Commencer avec les statuts de la méthode » : un tableau à étapes sa
   const published = await api<{ version: string }>(page, 'methods.publish', { key: draft.key, version: draft.version });
   await api(page, 'projects.migrate', { id: projectId, rev: project.rev, toVersion: published.version, toKey: draft.key, acceptDataLoss: true });
   for (const t of ['Une', 'Deux']) await api(page, 'items.create', { projectId, typeKey: 'action', title: t });
-  await page.getByRole('button', { name: 'Projet sans colonne' }).first().click();
+  await ouvrirProjet(page, 'Projet sans colonne');
   await ongletProjet(page, 'Second tableau', { exact: true });
   await expect(page.getByTestId('kanban-add-column')).toContainText('Ce tableau n’a pas encore de colonnes.');
   await expect(page.locator('.kanban-col')).toHaveCount(1);
@@ -309,11 +310,11 @@ test('deux tableaux d’un même projet : un menu, un titre à moitié saisi ou 
   const s = sandbox();
   const { app, page, projectId } = await setup(s, 'Projet hybride', /Hybride : jalons et itérations/, async (pg) => {
     const nav = pg.getByRole('navigation', { name: 'Navigation de l’espace' });
-    await nav.getByRole('button', { name: 'Méthodes', exact: true }).click();
+    await rubrique(nav, 'Méthodes');
     await pg.getByRole('button', { name: 'Méthodes prêtes à l’emploi…' }).click();
     await pg.getByRole('dialog').getByRole('button', { name: 'Ajouter à l’espace « Hybride : jalons et itérations » v1.0.0', exact: true }).click();
     await expect(pg.getByRole('dialog')).toBeHidden();
-    await nav.getByRole('button', { name: 'Projets', exact: true }).click();
+    await rubrique(nav, 'Projets');
   });
   await page.getByRole('button', { name: 'Passer cette étape' }).click(); // éléments de départ proposés par la méthode : aucun
   await ongletProjet(page, 'Tableau des tâches', { exact: true });

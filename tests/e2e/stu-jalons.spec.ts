@@ -8,6 +8,7 @@ import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
 
 test('prérequis de jalon écrits au Studio, simulés, publiés puis appliqués à un projet', async () => {
   const s = sandbox();
@@ -23,7 +24,7 @@ test('prérequis de jalon écrits au Studio, simulés, publiés puis appliqués 
   const dialog = page.getByRole('dialog');
 
   // Studio : copie de la Méthode simple, qui n'a ni phase ni prérequis.
-  await nav.getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await rubrique(nav, 'Méthodes');
   await page.getByRole('button', { name: 'Copier « Méthode simple » v1.3.0' }).click();
   await dialog.getByLabel('Nom de la méthode').fill('Méthode à jalons');
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
@@ -78,7 +79,7 @@ test('prérequis de jalon écrits au Studio, simulés, publiés puis appliqués 
   await expect(viewer).toContainText('« Aucune décision ne reste à instruire. » — Tous les éléments (Décisions) du projet : Catégorie de statut est différent de « À faire »');
 
   // Projet réel : le prérequis manque → pas de validation, dérogation possible ; refus motivé.
-  await nav.getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(nav, 'Projets');
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Méthode à jalons/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
@@ -114,7 +115,7 @@ test('prérequis de jalon écrits au Studio, simulés, publiés puis appliqués 
   // Redémarrage réel : la méthode publiée garde ses prérequis.
   await app.close();
   ({ app, page } = await launch(s));
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await rubrique(page, 'Méthodes');
   await page.getByRole('button', { name: /^Consulter « Méthode à jalons » v/ }).click();
   await expect(page.locator('#sv-phases').locator('..')).toContainText('« Au moins une action du cadrage est terminée. »');
   await expect(page.locator('#sv-phases').locator('..')).toContainText('Jalon de clôture : 1 prérequis contrôlé avant la décision');

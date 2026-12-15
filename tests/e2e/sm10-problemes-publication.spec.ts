@@ -12,6 +12,7 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { buildGuidedDraft, emptyAnswers } from '../../src/core/studio/guided';
 import { launch, sandbox, type Sandbox, reglerRappels } from './app';
 import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
+import { rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -51,7 +52,7 @@ async function draftWithBlocking(page: Page, key: string, name: string): Promise
 }
 
 async function openMethods(page: Page) {
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await rubrique(page, 'Méthodes');
   await expect(page.getByRole('heading', { name: 'Méthodes', exact: true })).toBeVisible();
 }
 

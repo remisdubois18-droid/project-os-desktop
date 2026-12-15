@@ -14,6 +14,7 @@ import { etapes_2_2_0 } from '../../src/core/methods/library/etapes-2.2.0';
 import { hybride_1_2_0 } from '../../src/core/methods/library/hybride-1.2.0';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -27,7 +28,7 @@ async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
 }
 
 async function ouvrirProjet(page: Page, nom: string) {
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await page.getByRole('button', { name: nom, exact: true }).click();
   await expect(page.getByRole('heading', { name: nom, level: 1 })).toBeVisible();
 }
@@ -65,7 +66,7 @@ test('Mots du budget : 46 entrées de bibliothèque, « Montant commandé » et 
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
 
   // La fenêtre « Méthodes prêtes à l'emploi » : vingt-six versions d'avant et les dix nouvelles.
-  await nav.getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await rubrique(nav, 'Méthodes');
   await page.getByRole('button', { name: 'Méthodes prêtes à l’emploi…' }).click();
   const dialog = page.getByRole('dialog');
   const list = dialog.getByRole('list', { name: 'Méthodes prêtes à l’emploi' });

@@ -38,6 +38,7 @@ test('rappels et cartes du tableau en jours de travail : fermeture de l’équip
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   const today = isoToday();
   const year = Number(today.slice(0, 4));
   const [m2, p1, p2, p3, p4, m3] = [-2, 1, 2, 3, 4, -3].map((n) => addDays(today, n));

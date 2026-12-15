@@ -11,6 +11,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { launch, sandbox } from './app';
 import { api, setupFree } from './helpers/t6-colonnes';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet } from './helpers/espaces';
 
 interface Item {
   id: string;
@@ -117,7 +118,7 @@ test('« Mois précédents » : après relance, l’occurrence rangée se lit (c
   await app.close();
   const relaunched = await launch(s);
   const view = relaunched.page;
-  await view.locator('.sidebar-sub').getByRole('button', { name: 'Mois' }).click();
+  await ouvrirProjet(view, 'Mois');
   await ongletProjet(view, 'Kanban', { exact: true });
   await expect(card(view, 'Carte 1')).toHaveCount(1);
   section = await openFiche(view, 'Carte 1');

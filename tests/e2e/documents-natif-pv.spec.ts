@@ -16,6 +16,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { methodePV, PV_BINDINGS } from '../fixtures/bao14/methode';
 import { editDocx, readPart } from '../fixtures/documents/docx-builder';
 import { launch, sandbox, shot } from './app';
+import { ouvrirProjet } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
@@ -84,7 +85,7 @@ test('PV de recette de bout en bout dans Project OS : générer, viser V1, compl
   await mk('reserve', 'Bulletin de décembre à revoir', { campagne: c1.id });
 
   // 1. Onglet Recette → « Procès-verbal » de la campagne → V1.
-  await page.getByRole('button', { name: 'Paie agents' }).first().click();
+  await ouvrirProjet(page, 'Paie agents');
   await ongletProjet(page, 'Recette', { exact: true });
   await page.locator(`tr[data-campaign="${c1.ref}"]`).getByRole('button', { name: `Procès-verbal de la campagne ${c1.ref} — Recette paie` }).click();
   const gen = page.getByRole('dialog', { name: 'Générer un document' });
@@ -258,7 +259,7 @@ test('PV : mise à jour depuis les données, puis copie modifiée dans l’édit
   // La réserve est renommée dans les données du projet après la génération.
   await api(page, 'items.update', { id: r1.id, rev: r1.rev, title: 'Bulletin de décembre corrigé, à revoir' });
 
-  await page.getByRole('button', { name: 'Paie agents' }).first().click();
+  await ouvrirProjet(page, 'Paie agents');
   await ongletProjet(page, 'Documents', { exact: true, cle: 'tab:documents' });
   await page.locator(`.documents-row[data-item-ref="${ref}"]`).click();
   const docView = page.locator(`.documents-document[data-document-ref="${ref}"]`);

@@ -48,7 +48,7 @@ describe('UI-12 — menu repliable au clavier', () => {
 
   it('WorkspaceLayout câble le repli : état nav-open, Échap, focus rendu au bouton, voile et navigation referment', () => {
     expect(layoutSource).toContain("navOpen ? 'layout nav-open' : 'layout'");
-    expect(layoutSource).toContain("e.key === 'Escape' && navOpen");
+    expect(layoutSource).toContain("e.key !== 'Escape' || !navOpenRef.current"); // D-348 : écouteur du DOM (le menu du projet est posé par un portail)
     expect(layoutSource).toContain('navToggleRef.current?.focus()');
     expect(layoutSource).toContain('aria-controls="workspace-menu"');
     expect(layoutSource).toContain('aria-expanded={navOpen}');

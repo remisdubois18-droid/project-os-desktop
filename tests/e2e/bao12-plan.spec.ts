@@ -9,7 +9,8 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { addDays } from '../../src/core/domain/dates';
 import { NOMS, methodeEssai } from '../fixtures/bao12/methode';
 import { isoToday, launch, sandbox, shot } from './app';
-import { ongletProjet } from './helpers/onglets-projet';
+import { ongletProjet, rubriqueProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -49,13 +50,13 @@ test('plan de communication : ligne créée, rappels, lien vers les communicatio
   // Une ligne déjà en retard, posée par l'API (élément ordinaire).
   await api(page, 'items.create', { projectId: project.id, typeKey: 'communication_prevue', title: 'Lettre de lancement', fields: { destinataire: claire.id, echeance: addDays(isoToday(), -1) } });
 
-  await nav.getByRole('button', { name: 'Projets', exact: true }).click();
-  await page.getByRole('button', { name: 'Refonte' }).first().click();
+  await rubrique(nav, 'Projets');
+  await ouvrirProjet(page, 'Refonte');
   // Audit US-020 : le plan est en tête de l'onglet « Communications » ; « Parties prenantes » y renvoie.
   await ongletProjet(page, 'Parties prenantes', { exact: true });
   await expect(page.getByRole('tab', { name: 'Plan de communication', exact: true })).toHaveCount(0);
   await page.locator('[data-stk="plan-ailleurs"]').getByRole('button', { name: 'Ouvrir les communications' }).click();
-  await expect(page.getByRole('tab', { name: 'Communications', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await expect(rubriqueProjet(page, 'Communications', { exact: true })).toHaveAttribute('aria-current', 'page');
   const plan = page.locator('[data-comm-plan="plan"]');
   await expect(plan.locator('[data-comm-plan="plan-avis"]')).toContainText('L’application n’envoie rien');
   await expect(plan.locator('tr[data-item-ref="CP-1"]')).toHaveAttribute('data-late', 'true');

@@ -24,7 +24,7 @@ import { deferQuitForSecret, SecretClipboard } from './secret-clipboard';
 import { devUrlOk, IPC_PARAMS_MAX_BYTES, isTrustedSender as trustedUrl, measureIpcBytes, weakeningSwitchesPresent } from './trust';
 import { choosePublicDisplay, describeDisplays, isMainWindowSender, parseDisplayRequest, parsePublicState, planDisplayChange, PUBLIC_KEY_EVENT, PUBLIC_SCREEN_METHODS, PUBLIC_STATE_CHANNEL, PublicScreenRelay, publicScreenMode, publicWindowKey, type DisplayChoice, type PublicPlacement } from './public-screen';
 import { toIsoDate } from '../core/domain/dates';
-import { useBundledDictionaries } from './spellcheck';
+import { redirectDictionaryDownloads, useBundledDictionaries } from './spellcheck';
 import { electronNodeProcessHost } from './node-process-host';
 import { AppUpdater, storedUpdateSettingsOf } from './updates/updater';
 import { TRUSTED_UPDATE_KEYS, TRUSTED_WINDOWS_CERT_THUMBPRINTS } from './updates/trusted-keys';
@@ -47,6 +47,8 @@ if (rawDevUrl && DEV_ORIGIN === null) {
 // Isolation des tests de bout en bout et des profils portables (développement seulement, SEC-A-1).
 if (!app.isPackaged && process.env.PROJECT_OS_USER_DATA) app.setPath('userData', process.env.PROJECT_OS_USER_DATA);
 app.setName(APP_NAME);
+// Correcteur sans réseau (SEC-03, D-350) : chaque session créée (par défaut ou partition) pointe aussitôt vers le dossier local des dictionnaires.
+redirectDictionaryDownloads(app, () => app.getPath('userData'));
 /**
  * Module natif de SQLite (D-315) : `resources/sqlite/<plateforme>-<architecture>.node` en empaqueté (hors de app.asar :
  * un module natif ne se charge pas depuis l'archive), le binaire précompilé du paquet en développement.

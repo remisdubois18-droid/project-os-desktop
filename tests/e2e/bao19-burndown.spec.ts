@@ -11,6 +11,7 @@ import { addDays, formatDateFr } from '../../src/core/domain/dates';
 import { iterationsCourtes_2_0_0 } from '../../src/core/methods/library/iterations-courtes-2.0.0';
 import { isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -68,7 +69,7 @@ test('Burndown : historique sous les droits, jours de travail, courbe et ligne i
   await mk('histoire', 'Suivre', { ...crit, estimation: 3, sprint: sprint.id });
   await walk(page, a, ['prete', 'en_cours', 'terminee']);
 
-  await nav(page).getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await page.getByRole('button', { name: 'Tous', exact: true }).click();
   await page.locator('.project-card', { hasText: 'Portail' }).click();
   await ongletProjet(page, 'Suivi des sprints', { exact: true });
