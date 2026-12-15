@@ -16,6 +16,7 @@ import { REFUSED_DELETED, REFUSED_STALE, type HandoverPlan } from '../../src/cor
 import { reassignActions, undoHandover, type HandoverCall, type HandoverDecide } from '../../src/renderer/features/portfolio/handover-writes';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { lotOf } from '../helpers/lot-ecran';
 
 let current: BackendApp | null = null;
 const bridge = {
@@ -137,6 +138,18 @@ describe('mandat-l4-5 — relève sur le vrai serveur', () => {
     // Refaire : la relève relue part des révisions fraîches.
     const again = await relieve(s, (await planOf()).plan);
     expect(again.ok && again.written).toHaveLength(3);
+  }, 60_000);
+
+  it('à l’écran, un seul lot (DATA-01, D-351) : une coupure avant la validation n’écrit rien ; le lot validé écrit tout', async () => {
+    const s = await seeded();
+    const before = values(s.a);
+    const plan = (await planOf()).plan;
+    const cut = await reassignActions(callOf(s.a), decideOf(s.a), { from: 'Paul', to: 'Marie Martin', candidates: plan.candidates }, await lotOf<HandoverCall>(s.a, { cut: true }));
+    expect(cut).toEqual({ ok: false, text: 'L’enregistrement n’a pas abouti (Coupure simulée avant la validation) : rien n’a été écrit. Recommencez.' });
+    expect(values(s.a)).toBe(before);
+    const r = await reassignActions(callOf(s.a), decideOf(s.a), { from: 'Paul', to: 'Marie Martin', candidates: plan.candidates }, await lotOf<HandoverCall>(s.a));
+    expect(r.ok && r.text).toBe('3 réaffectées à Marie Martin, aucune refusée. Un seul « Annuler » défait la relève.');
+    for (const it of [s.baies, s.recette, s.fibre]) expect(await assignee(s.a, it.id)).toBe('Marie Martin');
   }, 60_000);
 
   it('révision dépassée et élément supprimé : refusés et dits, les autres écrits ; « Annuler » garde ce qui a changé depuis', async () => {
