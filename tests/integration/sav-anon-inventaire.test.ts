@@ -25,18 +25,7 @@
  */
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import {
-  ADDRESS_COLUMNS,
-  ADDRESS_LIST_COLUMNS,
-  JSON_IDENTIFIER_COLUMNS,
-  LABEL_COLUMNS,
-  PERSON_ID_COLUMN,
-  PERSON_ID_TABLE_COLUMNS,
-  PERSON_NAME_COLUMNS,
-  PERSON_NAME_JSON_COLUMNS,
-  PERSON_NAME_TABLE_COLUMNS,
-  WITHHELD_COLUMNS,
-} from '../../src/backend/modules/backup/anonymize';
+import { ADDRESS_COLUMNS, ADDRESS_LIST_COLUMNS, JSON_IDENTIFIER_COLUMNS, LABEL_COLUMNS, PERSON_ID_COLUMN, PERSON_ID_TABLE_COLUMNS, PERSON_NAME_COLUMNS, PERSON_NAME_JSON_COLUMNS, PERSON_NAME_TABLE_COLUMNS, WITHHELD_COLUMNS } from '../../src/backend/modules/backup/anonymize-columns';
 import { STATION_ONLY_TABLES } from '../../src/backend/modules/backup/export';
 import { testEnv, type TestEnv } from '../helpers/backend';
 

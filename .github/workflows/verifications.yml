@@ -57,6 +57,8 @@ jobs:
         run: npm run typecheck
       - name: Frontières d'architecture
         run: npm run lint:boundaries
+      - name: Taille des fichiers de code
+        run: npm run lint:taille
       - name: Chevauchements entre chantiers (statique)
         run: npm run lint:overlaps
       - name: Licences
