@@ -15,10 +15,12 @@ fidèle des fichiers Office étaient souvent indisponibles faute de composant in
 | OneNote `.one` | inactif sous Windows (W3d) | module WebAssembly (D-57) **actif et livré** (`resources/one/win32-x64`) | même module essayé sous Linux par l'hôte WebAssembly (`one-wasm-component.test.ts`) ; Windows : non exécuté |
 | Aperçu fidèle, export PDF, diapositives d'un `.pptx`, exports 97–2003, import `.doc`/`.xls`/`.ppt` | LibreOffice à installer | LibreOffice s'il est là, **sinon Word, Excel, PowerPoint du poste** (`documents/office-converter.ts`) | chemin du produit prouvé avec un lanceur d'essai (`d341-office-convertisseur.test.ts`, e2e `d341-diapositives-office.spec.ts`) ; script exécuté par PowerShell 7 sous Linux ; Office réel : non exécuté |
 | `.mpp` | lecteur à préparer + Java | lecteur MPXJ **livré** (`resources/mpp`, réponse du propriétaire à IMP-MPP-Q1 le 2026-12-15) avec le runtime Java ; MPXJ remplaçable par la personne (`mpxj.jar` dans `<réglages du poste>/composants/mpp/`, `REMPLACER-MPXJ.txt`) | Linux : `d341-mpp-remplacement.test.ts` (application installée, remplacement, remplacement incompatible, lien refusé), e2e `imp-mpp-import.spec.ts` (composant de `build/mpp`, pas un paquet installé) ; Windows : non exécuté |
-| ODB, dessins (`.odg`, Visio, Publisher) | LibreOffice | inchangé (LibreOffice) | — |
+| LibreOffice (aperçu fidèle, PDF, dessins, Visio, Publisher) | à installer à part | **embarqué** : LibreOffice 26.8.3.1 (MSI officiel) proposé par une case de l'installation (cochée par défaut), installé pour le compte sans droits d'administrateur dans `%LOCALAPPDATA%\Programs\Project OS LibreOffice`, retenu en premier par le convertisseur | script d'installation compilé par makensis (`d341-installateur-libreoffice.test.ts`), MSI vérifié par le contrôle du paquet ; installation réelle : non exécutée (pas de Windows ici, Wine inutilisable) |
+| ODB | LibreOffice | inchangé (Debian 13 seulement) | — |
 
-Préparation avant `npm run dist:win` : `npm run prepare:composants` (runtime Java des deux cibles et lecteur Access,
-compilé avec le JDK téléchargé : aucun Java à installer sur le poste de construction) et `node scripts/one/build.mjs
+Préparation avant `npm run dist:win` : `npm run prepare:composants` (runtime Java des deux cibles, lecteurs Access et
+`.mpp` compilés avec le JDK téléchargé : aucun Java à installer sur le poste de construction ; installateur de
+LibreOffice) et `node scripts/one/build.mjs
 --target wasm` (après `prepare-wasm.mjs`). `scripts/check-package.mjs` refuse un paquet Windows sans runtime Java, sans
 lecteur Access, sans lecteur OneNote ou sans lecteur `.mpp` (`npm run prepare:mpp`).
 
@@ -35,6 +37,11 @@ Points ouverts pour le propriétaire :
   Project OS, ou installer LibreOffice (prioritaire quand il est présent).
 - **Arrêt au-delà du délai** : si la personne ouvre un document dans la même application PowerPoint pendant une
   conversion bloquée, l'arrêt ferme aussi ce document.
+- **LibreOffice** : l'installateur pèse environ 360 Mo de plus, que la case soit cochée ou non. L'installation par
+  extraction administrative du MSI (sans droits d'administrateur) n'a jamais été exécutée sur un vrai Windows ; si une
+  règle de l'organisation interdit `msiexec`, l'installation de Project OS le dit et continue sans LibreOffice.
+  Composants de LibreOffice sous GPL ou LGPL : les sources sont publiées par la Document Foundation (lien dans
+  `LISEZMOI-LIBREOFFICE.txt`) ; une offre écrite de Project OS reste à décider, comme pour Java.
 - **Offre de sources GPLv2 (Java)** : le runtime est un binaire Temurin non modifié dont les sources sont publiées par
   Adoptium ; une offre écrite de sources (GPLv2 §3) ou une copie des sources à côté de l'installateur reste à décider.
 

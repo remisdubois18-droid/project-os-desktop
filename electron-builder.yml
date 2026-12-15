@@ -139,6 +139,15 @@ win:
         - THIRD_PARTY_NOTICES.txt
     - from: resources/mpp/REMPLACER-MPXJ.txt
       to: mpp/REMPLACER-MPXJ.txt
+    # LibreOffice (D-341, décision du propriétaire du 2026-12-15) : MSI officiel non modifié, épinglé par
+    # scripts/prepare-libreoffice.mjs ; la page « LibreOffice » de l'installation (build/installer.nsh) propose de
+    # l'installer pour le compte, puis le MSI est retiré du disque. Exigé par scripts/check-package.mjs.
+    - from: build/libreoffice
+      to: libreoffice
+      filter:
+        - LibreOffice.msi
+        - component.json
+        - LISEZMOI-LIBREOFFICE.txt
   # Pas de signature ni d'édition des métadonnées de l'exécutable tant que la politique de
   # distribution n'est pas décidée (permet aussi la construction depuis Linux sans Wine).
   signAndEditExecutable: false
