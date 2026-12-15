@@ -95,6 +95,7 @@ import { isVaultLockedError, type SecretStore } from '../../app/secrets';
 import { checksumOf, sha256 } from '../../util/hash';
 import { parseJson } from '../../util/json';
 import { retentionNotice, retentionPlan } from '../../../core/providers/retention';
+import { PreviewMemory } from './preview-memory';
 import { citedOnOriginal, maskIfOutside, withoutUnknownLabels, type AnonymizeCall, type MaskedForSend } from './anonymize';
 import type { SourcePart } from '../../../core/providers/anonymize';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -335,6 +336,8 @@ const costsOf = (o: ProviderOptions): string => (o.costNote?.trim() ? o.costNote
 /** Tâche de `consent.ts`/`ask.ts` portée par chaque assistant de `providers.run`. */
 const RUN_TASKS: Record<AssistantKind, string> = { 'meeting-actions': 'meeting.actions' };
 /** Échec tracé quand l'accord ne couvre plus l'envoi après la réponse (T3). */
+/** Envoi sans aperçu fait, ou avec un aperçu déjà utilisé ou expiré (D-344). */
+const NOT_PREVIEWED = 'Aucun aperçu en cours pour cet envoi (jamais fait, déjà confirmé ou vieux de plus de 15 minutes) : rien n’a été envoyé. Revoyez l’aperçu puis confirmez.';
 const CONSENT_LOST = 'L’accord sur les données envoyées a été retiré ou ne couvre plus cette demande pendant l’envoi : reçu après l’arrêt de l’envoi, non conservé ; aucune proposition créée.';
 
 export class ProviderService {
@@ -345,6 +348,8 @@ export class ProviderService {
    * rendent des requêtes non masquées (`#prepare`). Essai : `tests/integration/providers-private-members.test.ts`.
    */
   readonly #secrets: SecretStore;
+  /** Aperçus faits, à confirmer une fois (D-344, constat SEC-08). */
+  readonly #previews = new PreviewMemory<true>();
 
   constructor(
     private readonly s: WorkspaceSession,
@@ -1013,7 +1018,9 @@ export class ProviderService {
   }
 
   async preview(p: AssistantInput): Promise<AssistantPreview> {
-    return this.#prepare(p, 'preview', await this.#maskFor(p)).preview;
+    const { preview } = this.#prepare(p, 'preview', await this.#maskFor(p));
+    this.#previews.remember(preview.fingerprint, true);
+    return preview;
   }
 
   async run(p: AssistantInput & { fingerprint: string }): Promise<AssistantRunResult> {
@@ -1021,6 +1028,9 @@ export class ProviderService {
     if (prepared.preview.fingerprint !== p.fingerprint) {
       throw new PosError('CONFLICT', 'Les données à envoyer ou le réglage ont changé depuis l’aperçu : rien n’a été envoyé. Revoyez l’aperçu puis confirmez.');
     }
+    // Aperçu exigé (D-344) : l'empreinte, recalculée à l'identique, doit aussi venir d'un aperçu de ce service non encore
+    // confirmé ; les refus d'accord, de réglage et de données changées passent avant (leur message dit quoi faire).
+    if (this.#previews.take(p.fingerprint) !== true) throw new PosError('CONFLICT', NOT_PREVIEWED);
     const { preview, descriptor } = prepared;
     const runId = newId();
     // Une réponse par partie ; tout ou rien : un échec d'une partie n'écrit que sa trace.
