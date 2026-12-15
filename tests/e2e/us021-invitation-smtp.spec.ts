@@ -78,7 +78,14 @@ test('invitation par la messagerie du projet : aperçu exact, accord, invitation
     await expect(preview).toContainText('2 destinataires : alice@exemple.test, bruno@exemple.test');
     await expect(preview.locator('[data-send-mail-exact]')).toContainText('Content-Type: multipart/alternative');
     await expect(preview.locator('[data-send-mail-exact]')).toContainText('Content-Type: text/calendar; charset=utf-8; method=REQUEST');
-    await expect(preview.locator('[data-send-mail-readable] pre')).toContainText('Ordre du jour : avancement.');
+    await expect(preview.locator('[data-send-mail-readable]:not([data-send-mail-calendar]) pre')).toContainText('Ordre du jour : avancement.');
+    // L'invitation est lue en clair avant l'accord (heures, lieu, organisateur, invités).
+    const clear = preview.locator('[data-send-mail-calendar] pre');
+    await expect(clear).toContainText('T140000');
+    await expect(clear).toContainText('LOCATION:Salle 2');
+    await expect(clear).toContainText('ORGANIZER:mailto:projet@exemple.test');
+    await expect(clear).toContainText('RSVP=TRUE:mailto:bruno@exemple.test');
+    await expect(clear).not.toContainText('VTIMEZONE');
     await expect(preview.getByRole('button', { name: 'Envoyer', exact: true })).toBeDisabled();
     expect(mail.received).toHaveLength(0);
     const shown = (await preview.locator('[data-send-mail-exact]').textContent()) ?? '';

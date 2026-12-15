@@ -17,6 +17,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { unfoldIcs } from '../../src/core/connectors/ics';
+import { readableCalendar, readableMessage } from '../../src/core/connectors/send-choice';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { startSimulatedMail, type SimulatedMail } from '../helpers/simulated/mail-server';
 
@@ -115,6 +116,10 @@ describe('US-021 — invitation par la messagerie du projet (SMTP)', () => {
     expect(ics).toContain('ATTENDEE;CUTYPE=INDIVIDUAL;ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:bruno@exemple.test');
     expect(ics.filter((l) => l.startsWith('UID:'))).toHaveLength(1);
     expect(ics[ics.length - 1]).toBe('END:VCALENDAR');
+    // Aperçu lisible : texte et invitation en clair, sans les composants de fuseau.
+    expect(readableMessage(shown.message).body).toBe('Ordre du jour : budget, planning.');
+    const clear = readableCalendar(shown.message)!.split('\n');
+    expect(clear).toEqual(ics.filter((l, i) => i < ics.indexOf('BEGIN:VTIMEZONE') || i > ics.indexOf('END:VTIMEZONE')));
 
     const traces = await app.call('connectors.mailSends', { id: boxId });
     expect(traces).toHaveLength(1);
@@ -163,6 +168,7 @@ describe('US-021 — invitation par la messagerie du projet (SMTP)', () => {
     const shown = await preview(input);
     expect(shown.message).toMatch(/^Content-Type: text\/plain; charset=utf-8\r$/m);
     expect(shown.message).not.toMatch(/text\/calendar/);
+    expect(readableCalendar(shown.message)).toBeNull();
     const sent = await send(input, shown.fingerprint);
     expect(sent.kind).toBe('mail');
   });

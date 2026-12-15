@@ -308,6 +308,26 @@ export function readableMessage(message: string): { subject: string | null; body
   return { subject, body: text === null ? null : text.replace(/\r\n/g, '\n') };
 }
 
+/**
+ * Invitation lue dans le message exact (US-021, D-353) : la partie `text/calendar` décodée, lignes dépliées, pour que
+ * l'accord porte sur ce que l'agenda des invités recevra (date, heures, fuseau, lieu, organisateur, invités). `null` si le
+ * message ne porte pas d'invitation lisible. Les composants de fuseau (`VTIMEZONE`) sont omis : techniques, sans choix.
+ */
+export function readableCalendar(message: string): string | null {
+  const part = /(?:^|\r\n)Content-Type: text\/calendar; charset=utf-8; method=REQUEST\r\nContent-Transfer-Encoding: base64\r\n\r\n([A-Za-z0-9+/=\r\n]*?)(?:\r\n)?(?:--|$)/.exec(message);
+  const text = part ? decodeBase64Utf8(part[1]!) : null;
+  if (text === null) return null;
+  const lines = text.replace(/\r\n[ \t]/g, '').split('\r\n').filter((l) => l !== '');
+  const out: string[] = [];
+  let inZone = false;
+  for (const l of lines) {
+    if (l === 'BEGIN:VTIMEZONE') inZone = true;
+    else if (l === 'END:VTIMEZONE') inZone = false;
+    else if (!inZone) out.push(l);
+  }
+  return out.join('\n');
+}
+
 /* ------------------------------------------------------------------ Envois de la réunion (mandat D-288, tranche envois) */
 
 /**

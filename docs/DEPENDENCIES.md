@@ -145,6 +145,7 @@ coordination dans le pré-câblage :
   licence et fichiers `NOTICE` de chaque paquet regroupé (branche MIT pour une double licence), empaqueté avec `dist/`
   (dans `app.asar`) ; Electron et Chromium gardent leurs fichiers à côté de l'exécutable ;
 - `npm audit` : aucune alerte nouvelle (les 10 alertes existantes concernent les outils de construction) ;
+- (revue datée du 2026-10-06 ; nodemailer, cité ci-dessous, a été retiré le 2026-12-15, D-353)
 - publications récentes : lucide-react 2026-10-04, imapflow 2026-10-06, nodemailer 2026-10-05, node-diff3 2026-06-03 ;
 - assemblage : imapflow, nodemailer et node-diff3 regroupés par esbuild dans un essai (format CommonJS, Node 22),
   chargés et appelés sans erreur ; environ 2,2 Mo de plus pour le processus principal quand la messagerie les importe ;
