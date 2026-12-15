@@ -133,22 +133,19 @@ test('notifications d’erreur restées affichées : elles ne couvrent pas les b
   }
 });
 
-test('bandeau « aucun coffre » : écrit pour une personne non informaticienne, rien de l’information perdu', async () => {
+test('aucun coffre : pas de bandeau d’avance, ni à l’accueil ni dans l’espace (US-045, D-340)', async () => {
   test.skip(!!process.env.PROJECT_OS_E2E_EXECUTABLE, 'aiguillage PROJECT_OS_NO_KEYRING ignoré en empaqueté (CH-88)');
   const s = sandbox();
   const { app, page } = await launch(s, { noKeyring: true });
   try {
-    const bandeau = page.locator('.vault-banner');
-    await expect(bandeau).toBeVisible();
-    await expect(bandeau).toContainText('Aucun coffre n’est prêt sur ce poste.');
-    await expect(bandeau).toContainText('Le coffre est l’endroit chiffré où ce logiciel range vos mots de passe et vos accès aux services ; sans lui, il ne peut pas les garder.');
-    // Ce que la personne peut faire : créer un coffre à mot de passe ou rouvrir un fichier de coffre existant (aucun mode sans coffre, D-325).
-    await expect(bandeau).toContainText('Vous pouvez créer un coffre protégé par un mot de passe, ou rouvrir un coffre déjà créé (fichier dont le nom se termine par « .posvault »).');
-    await expect(bandeau).not.toContainText('sans chiffrement');
-    const texte = await bandeau.innerText();
-    expect(texte).not.toMatch(/applicatif|chiffré en service|secrets du poste/);
-    await expect(bandeau.getByRole('button', { name: 'Coffre des secrets…' })).toBeVisible();
-    await controlerEcran(page, 'bandeau du coffre');
+    await expect(page.locator('.vault-welcome')).toBeVisible();
+    await expect(page.locator('.vault-banner')).toHaveCount(0);
+    await creerEspace(page, join(s.workspaces, 'Sans coffre'), 'Sans coffre');
+    await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
+    await expect(page.locator('.vault-banner')).toHaveCount(0);
+    await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
+    await expect(page.locator('.vault-banner')).toHaveCount(0);
+    await controlerEcran(page, 'espace sans coffre');
   } finally {
     await app.close();
   }

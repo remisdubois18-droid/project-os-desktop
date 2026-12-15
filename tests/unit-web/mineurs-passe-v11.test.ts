@@ -22,7 +22,7 @@ describe('UC-10 — carte « Condition sur les objets liés »', () => {
   });
 });
 
-describe('UC-25 — état du lecteur OneNote dans « Formats pris en charge »', () => {
+describe('UC-25 — état du lecteur OneNote dans « Types de fichiers lus »', () => {
   it('disponible, absent, refusé : état et raison courte', () => {
     const ok = renderToStaticMarkup(createElement(OneReaderStatusView, { status: { available: true, reason: 'AVAILABLE', message: 'Lecteur OneNote disponible.', component: {} } as never }));
     expect(ok).toContain('disponible');

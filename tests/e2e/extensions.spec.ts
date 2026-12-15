@@ -10,7 +10,7 @@ import { existsSync } from 'node:fs';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { writeDocx } from '../fixtures/documents/docx-builder';
 import { buildExtension, neutralDocx, neutralMethod } from '../fixtures/extensions/builder';
-import { launch, sandbox, shot } from './app';
+import { launch, sandbox, shot, choisirFichier } from './app';
 
 async function stubOpenDialog(app: ElectronApplication, path: string): Promise<void> {
   await app.evaluate(({ dialog }, p) => {
@@ -204,7 +204,7 @@ test('créer une extension depuis l’espace puis l’inspecter : contributions 
   await dialog.getByRole('checkbox', { name: /Suivi partagé 1\.0\.0/ }).check();
   await expect(dialog).not.toContainText('Méthode simple');
   const target = join(s.root, 'partage.posext');
-  await dialog.getByLabel('Fichier de destination').fill(target);
+  await choisirFichier(dialog, target, 'save');
   await dialog.getByRole('button', { name: 'Créer le fichier' }).click();
   await expect(dialog).toBeHidden();
   expect(existsSync(target)).toBe(true);

@@ -66,7 +66,7 @@ export const FAILURES: Record<string, FailureText> = {
   cancelled: { message: CANCELLED_SENTENCE, advice: '' },
   sound_unreadable: { message: 'Ce fichier audio n’a pas pu être lu sur ce poste.', advice: 'Vérifiez qu’il s’ouvre dans un lecteur ; sinon, importez-le dans un autre format (par exemple MP3).' },
   memory: { message: 'La mémoire du poste n’a pas suffi pour préparer ce son.', advice: 'Fermez les autres applications, ou découpez l’enregistrement en parties plus courtes.' },
-  engine_not_ready: { message: 'Le moteur de transcription n’a pas pu être préparé.', advice: 'Voyez les détails techniques ; la rubrique « Fournisseurs » permet de le vérifier à la main.' },
+  engine_not_ready: { message: 'Le moteur de transcription n’a pas pu être préparé.', advice: 'Voyez les détails techniques ; la rubrique « Services d’IA » permet de le vérifier à la main.' },
   unknown: { message: 'La transcription n’a pas abouti.', advice: 'Recommencez. Si cela se répète, notez le message des détails techniques et signalez-le.' },
 };
 

@@ -15,6 +15,7 @@ const MOTIF_SANS_DOUBLE = 'PROJECT_OS_FAKE_NOTIFICATION ignorée par l’applica
 /** Prépare un espace avec une action en retard, puis ferme l'application (les lancements suivants réouvrent cet espace). */
 async function prepareWorkspaceWithOverdue(s: Sandbox): Promise<void> {
   const { app, page } = await launch(s);
+  await reglerRappels(page, { frequency: 'launch' }); // ce parcours éprouve le mode « au lancement » (défaut : chaque jour à 9 h, EP-14)
   await page.getByLabel('Nom de l’espace').fill('Rappels');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Rappels'));
   await page.locator('#ws-password').fill('essai-chiffrement');
@@ -32,8 +33,6 @@ async function prepareWorkspaceWithOverdue(s: Sandbox): Promise<void> {
   await dialog.getByLabel('Échéance').fill(addDays(isoToday(), -3));
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
-  // EP-14 (D-316) : par défaut, rappel quotidien à 9 h ; ce parcours éprouve le rappel « au lancement ».
-  await reglerRappels(page, { frequency: 'launch', background: false });
   await app.close();
 }
 

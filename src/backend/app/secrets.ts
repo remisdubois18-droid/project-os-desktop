@@ -1,5 +1,5 @@
 /**
- * Coffre des secrets du poste (décision R-27, conception `docs/conception/FOURNISSEURS.md` §3 et §4.3) : clés d'API,
+ * Coffre à mots de passe du poste (décision R-27, conception `docs/conception/FOURNISSEURS.md` §3 et §4.3) : clés d'API,
  * jetons et mots de passe d'application des fournisseurs, connecteurs et, plus tard, points de synchronisation.
  * Jamais dans un espace de travail, une sauvegarde, un export ni le dépôt : le coffre appartient à l'utilisateur du
  * poste (dossier des réglages). Contrat partagé tenu par la coordination (pré-câblage des chantiers K, M, N du

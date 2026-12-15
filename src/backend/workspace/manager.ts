@@ -63,7 +63,7 @@ export interface ManagerOptions {
   modules: BackendModule[];
   clock?: Clock;
   /**
-   * Coffre des secrets du poste, vue limitée au module demandé (même vue que `ModuleContext.secrets`) —
+   * Coffre à mots de passe du poste, vue limitée au module demandé (même vue que `ModuleContext.secrets`) —
    * passée au crochet `beforeMigrate` (`BeforeMigrateInput.secrets`, SEC-01 : clé des sauvegardes automatiques).
    */
   secretsForModule?: (moduleId: string) => SecretStore;
@@ -430,7 +430,7 @@ export class WorkspaceManager {
             entityKind: 'workspace',
             entityId: session.info.id,
             action: 'encrypted',
-            data: { summary: 'Base de l’espace chiffrée sur ce poste (elle était en clair) ; mot de passe de l’espace à choisir dans les réglages (Coffre des secrets)' },
+            data: { summary: 'Base de l’espace chiffrée sur ce poste (elle était en clair) ; mot de passe de l’espace à choisir dans les réglages (Coffre à mots de passe)' },
           }),
         );
       }

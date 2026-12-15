@@ -150,8 +150,9 @@ test('S07-c, S07-d : site fermé, jalon glissé ; même date au planning, au Gan
 
 test('S07-c : jalon proche posé sur le jour fermé : « Mon travail » et la frise le signalent, même règle', async () => {
   test.setTimeout(240_000);
-  // Dates proches d'aujourd'hui (horizon des rappels) : le premier mardi, mercredi ou jeudi à partir de J+3, hors 25 décembre et 1er janvier.
-  let ferme = addDays(isoToday(), 3);
+  // Dates proches d'aujourd'hui (horizon des rappels : SOON_DAYS = 3 jours de travail) : le premier mardi, mercredi ou jeudi à partir de
+  // J+2, hors 25 décembre et 1er janvier. Partir de J+3 menait, un mardi, au mardi suivant : 4 jours de travail, hors de l'horizon.
+  let ferme = addDays(isoToday(), 2);
   while (![2, 3, 4].includes(new Date(`${ferme}T00:00:00Z`).getUTCDay()) || /-(12-25|01-01)$/.test(ferme)) ferme = addDays(ferme, 1);
   const s = sandbox();
   const { app, page } = await prepare(s);

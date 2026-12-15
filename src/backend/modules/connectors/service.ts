@@ -468,7 +468,7 @@ export class ConnectorService {
     if (!this.secrets.available())
       throw new PosError(
         'VALIDATION',
-        'Aucun coffre des secrets n’est en service sur ce poste : la comparaison d’une source garde sa clé dans ce coffre. Ouvrez « Coffre des secrets » pour en créer ou en déclarer un, puis relancez l’analyse. Rien n’est comparé ni écrit.',
+        'Aucun coffre à mots de passe n’est en service sur ce poste : la comparaison d’une source garde sa clé dans ce coffre. Ouvrez « Coffre à mots de passe » pour en créer ou en déclarer un, puis relancez l’analyse. Rien n’est comparé ni écrit.',
         { vaultUnavailable: true },
       );
     let key: string | null;
@@ -712,8 +712,8 @@ export class ConnectorService {
     if (!this.secrets.available())
       throw new PosError(
         'VALIDATION',
-        'Aucun coffre des secrets n’est en service sur ce poste : la comparaison d’une source garde sa clé dans ce coffre. Ouvrez « Coffre des secrets » pour en créer ou en déclarer un. Rien n’est réinitialisé.',
-        { vaultUnavailable: true },
+        'Aucun coffre à mots de passe n’est en service sur ce poste : la comparaison d’une source garde sa clé dans ce coffre. Ouvrez « Coffre à mots de passe » pour en créer ou en déclarer un. Rien n’est réinitialisé.',
+        { vaultUnavailable: true, vaultMissing: true },
       );
     const links = this.s.db.all<LinkRow>('SELECT * FROM connector_links WHERE connection_id = ? ORDER BY entry_key', r.id);
     const hashedBases = links.flatMap((l) => Object.values(parseJson<Record<string, unknown>>(l.base, {})).filter((v): v is string => typeof v === 'string' && v.startsWith(HASHED_PREFIX)));

@@ -103,7 +103,7 @@ function samples(): string[] {
 describe('C2 — vocabulaire du panneau', () => {
   it('le détecteur voit bien chaque mot interdit (garde contre un essai qui ne détecterait rien)', () => {
     for (const [name, re] of FORBIDDEN) {
-      const probe = { sherpa: 'sherpa-onnx', onnx: 'ONNX', whisper: 'Whisper', 'auto-test': 'auto-test', inférence: 'inférence', 'décodé / décodage': 'décodé', WAV: 'un WAV', VAD: 'le VAD', jeton: 'jeton', processus: 'processus', empreinte: 'empreinte', '(s)': 'action(s)', 'section « (pour une rubrique)': 'section « Fournisseurs »', 'moteur embarqué': 'moteur embarqué', segment: 'segment' }[name]!;
+      const probe = { sherpa: 'sherpa-onnx', onnx: 'ONNX', whisper: 'Whisper', 'auto-test': 'auto-test', inférence: 'inférence', 'décodé / décodage': 'décodé', WAV: 'un WAV', VAD: 'le VAD', jeton: 'jeton', processus: 'processus', empreinte: 'empreinte', '(s)': 'action(s)', 'section « (pour une rubrique)': 'section « Services d’IA »', 'moteur embarqué': 'moteur embarqué', segment: 'segment' }[name]!;
       expect(re.test(probe), name).toBe(true);
     }
   });

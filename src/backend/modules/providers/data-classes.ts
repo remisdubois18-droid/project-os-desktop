@@ -144,7 +144,7 @@ export class DataClassStore {
         if (removed) this.#record(config, 'Accord retiré pour les textes longs, les personnes et les montants', []);
         return;
       }
-      if (!config.enabled || config.archivedAt || !config.consent) throw new PosError('VALIDATION', 'Cette connexion n’est pas activée : donnez d’abord son accord général dans « Fournisseurs ».');
+      if (!config.enabled || config.archivedAt || !config.consent) throw new PosError('VALIDATION', 'Cette connexion n’est pas activée : donnez d’abord son accord général dans « Services d’IA ».');
       if (!consentAssistants(config.consent).includes(DATA_CLASS_ASSISTANT)) throw new PosError('VALIDATION', 'L’accord de cette connexion ne nomme pas l’assistant « Projet » : ces données ne le concernent pas.');
       const allowed = this.setting().classes;
       const outside = classes.filter((k) => !allowed.includes(k));

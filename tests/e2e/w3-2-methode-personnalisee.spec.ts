@@ -13,7 +13,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
-import { ensureTestVault, launch, sandbox } from './app';
+import { ensureTestVault, launch, sandbox, choisirFichier } from './app';
 import { carte, cartesCompletes } from './helpers/studio-galerie';
 import { focusVisible } from './helpers/w3-1-ecran';
 import { ongletProjet } from './helpers/onglets-projet';
@@ -545,7 +545,7 @@ test('W3-2 — de « Créer une méthode » au projet migré, par l’écran seu
     await c.getByRole('button', { name: /^Exporter la version 1\.1\.0 de « Méthode Atelier »/ }).click();
     await ecran(page, 'fenêtre d’export');
     const fichier = join(s.root, 'methode-atelier.json');
-    await dialog.getByLabel('Fichier de destination').fill(fichier);
+    await choisirFichier(dialog, fichier, 'save');
     await dialog.getByLabel('Signer avec la clé de ce poste').check();
     await dialog.getByRole('button', { name: 'Exporter', exact: true }).click();
     await expect(dialog).toBeHidden();
@@ -554,8 +554,7 @@ test('W3-2 — de « Créer une méthode » au projet migré, par l’écran seu
     expect(Object.keys(json.signature ?? {}).sort()).toEqual(['alg', 'publicKey', 'signature', 'v']);
 
     await page.getByRole('button', { name: 'Importer un fichier' }).click();
-    await dialog.getByLabel('Fichier du pack').fill(fichier);
-    await dialog.getByRole('button', { name: 'Lire le pack' }).click();
+    await choisirFichier(dialog, fichier, 'open');
     await expect(dialog.getByTestId('pack-signature')).toContainText('Signé par cet ordinateur');
     await ecran(page, 'import : aperçu du fichier signé');
     // La même version existe déjà dans cet espace : l’écran le dit en français, sans rien changer.
@@ -573,8 +572,7 @@ test('W3-2 — de « Créer une méthode » au projet migré, par l’écran seu
       const chemin = join(s.root, `essai-${phrase.length}.json`);
       if (contenu !== null) writeFileSync(chemin, contenu);
       await page.getByRole('button', { name: 'Importer un fichier' }).click();
-      await dialog.getByLabel('Fichier du pack').fill(chemin);
-      await dialog.getByRole('button', { name: 'Lire le pack' }).click();
+      await choisirFichier(dialog, chemin, 'open');
       await expect(dialog).toContainText(phrase);
       await ecran(page, `import : ${phrase}`);
       await dialog.getByRole('button', { name: 'Annuler' }).click();
@@ -590,8 +588,7 @@ test('W3-2 — de « Créer une méthode » au projet migré, par l’écran seu
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Autre atelier');
     await ouvrirMethodes(page);
     await page.getByRole('button', { name: 'Importer un fichier' }).click();
-    await dialog.getByLabel('Fichier du pack').fill(fichier);
-    await dialog.getByRole('button', { name: 'Lire le pack' }).click();
+    await choisirFichier(dialog, fichier, 'open');
     await expect(dialog.getByTestId('pack-signature')).toContainText('Signé par cet ordinateur');
     await ecran(page, 'import dans un autre espace : aperçu');
     await dialog.getByRole('button', { name: 'Importer', exact: true }).click();
