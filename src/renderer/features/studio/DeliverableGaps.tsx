@@ -1,6 +1,6 @@
 /**
- * Modèles de documents fournis face à une méthode (D-356) : pour chaque modèle (note de cadrage, fiche projet, procès-verbaux,
- * bilan, relevé de décisions, dossier d'exploitation), les rubriques que la méthode remplit d'elle-même et celles qui resteront
+ * Modèles de documents fournis face à une méthode (D-356) : pour chaque modèle que « Créer un livrable » propose (note de cadrage,
+ * relevé de décisions, procès-verbal de mise en production, dossier d'exploitation), les rubriques que la méthode remplit d'elle-même et celles qui resteront
  * à rédiger à la main, ou à relier. Avertissement seulement : rien n'est bloqué ni écrit. Règle : `deliverableGaps` (noyau).
  */
 import { useMemo } from 'react';
@@ -10,7 +10,7 @@ import { plural } from '../../components/text';
 
 export const DELIVERABLE_GAPS = {
   title: 'Modèles de documents fournis',
-  lead: 'Ce que chaque modèle de document fourni trouve dans cette méthode. Une rubrique sans information correspondante reste « à rédiger » dans le document créé ; rien n’est bloqué.',
+  lead: 'Ce que chaque document proposé par « Créer un livrable » trouve dans cette méthode. Une rubrique sans information correspondante reste « à rédiger » dans le document créé.',
   noDocumentType: 'Cette méthode n’a aucun type d’élément « document » : les modèles de documents fournis (note de cadrage, procès-verbaux, bilan…) ne pourront pas être créés dans ses projets.',
   complete: 'toutes ses rubriques sont remplies par la méthode.',
 } as const;
@@ -33,7 +33,7 @@ function TemplateLine({ t }: { t: DeliverableGap }) {
         <>
           {filled} rubrique{filled > 1 ? 's' : ''} sur {t.total} remplie{filled > 1 ? 's' : ''} par la méthode.
           {t.toWrite.length > 0 && <> À rédiger à la main : {t.toWrite.join(', ')}.</>}
-          {t.toLink.length > 0 && <> À relier dans « Modèles de documents » (plusieurs informations possibles) : {t.toLink.join(', ')}.</>}
+          {t.toLink.length > 0 && <> À relier dans « Modèles de documents » avant de créer ce document (l’information existe mais ne se relie pas seule) : {t.toLink.join(', ')}.</>}
         </>
       )}
     </li>
