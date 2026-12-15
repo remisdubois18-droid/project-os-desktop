@@ -28,6 +28,7 @@ const SOUS_PLUS = [
   'Import',
   'Journal',
   'Coffre des secrets',
+  'Mises à jour', // D-338 : rubrique rangée sous « Plus », après « Coffre des secrets »
 ];
 
 async function creerEspace(page: Page, s: { workspaces: string }, nom: string): Promise<void> {

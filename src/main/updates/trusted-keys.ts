@@ -20,9 +20,10 @@ export interface TrustedUpdateKey {
 export const TRUSTED_UPDATE_KEYS: readonly TrustedUpdateKey[] = [];
 
 /**
- * Signature Windows (Authenticode) de l'installateur : `null` tant qu'aucun certificat n'est acheté (R-24, R-47 ; l'installateur
- * n'est pas signé). Le jour où il l'est, mettre ici le nom exact de l'éditeur du certificat (champ « Subject », par exemple
- * `CN=Prénom Nom, O=…, C=FR`) : chaque mise à jour exigera alors, **en plus** de l'avis signé, un installateur signé par cet
- * éditeur et reconnu valide par Windows. Rien d'autre à changer.
+ * Signature Windows (Authenticode) de l'installateur : liste vide tant qu'aucun certificat n'est acheté (R-24, R-47 ; l'installateur
+ * n'est pas signé). Le jour où il l'est, mettre ici l'empreinte (« Thumbprint », 40 caractères hexadécimaux) du certificat de
+ * signature : chaque mise à jour exigera alors, **en plus** de l'avis signé, un installateur signé par ce certificat précis et reconnu
+ * valide par Windows. L'empreinte, et non le nom de l'éditeur, est comparée : une autre autorité pourrait délivrer un certificat
+ * homonyme. Au renouvellement du certificat, ajouter la nouvelle empreinte une version avant de retirer l'ancienne.
  */
-export const TRUSTED_WINDOWS_PUBLISHER: string | null = null;
+export const TRUSTED_WINDOWS_CERT_THUMBPRINTS: readonly string[] = [];

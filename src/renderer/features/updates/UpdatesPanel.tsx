@@ -59,6 +59,8 @@ export function UpdatesPanel() {
     void call('shell.setUpdateSettings', params)
       .then((s) => {
         apply(s);
+        const kept = s.settings.source ? s.settings.source.kind : 'none';
+        if (kept !== kind) return; // « Annuler » dans la confirmation : rien n'a changé.
         toast.success(kind !== 'none' ? 'Source des mises à jour enregistrée.' : 'Plus aucune source de mise à jour : rien ne sera vérifié.');
       })
       .catch((err: unknown) => setFailure(toApiError(err).message))
@@ -96,7 +98,7 @@ export function UpdatesPanel() {
     setBusy('install');
     void call('shell.installUpdate', { version })
       .then((r) => {
-        if (r.outcome === 'restarting') toast.success('Installateur vérifié : Project OS se ferme pour installer la nouvelle version.');
+        if (r.outcome === 'restarting') toast.success('Installateur vérifié : Project OS va se fermer pour installer la nouvelle version.');
         else if (r.outcome === 'failed') setFailure(r.message ?? 'La mise à jour n’a pas pu être installée.');
       })
       .catch((err: unknown) => setFailure(toApiError(err).message))
@@ -109,6 +111,11 @@ export function UpdatesPanel() {
       <p>
         Version installée : <strong data-current-version>{state.currentVersion}</strong>
       </p>
+      {state.installProblem && (
+        <p className="banner banner-warning" role="status" data-update-problem>
+          {state.installProblem}
+        </p>
+      )}
       {!state.enabled ? (
         <p className="banner banner-info" role="status" data-updates-disabled>
           Les mises à jour ne sont pas encore activées pour cette version : installez la prochaine version à la main, elle saura ensuite se mettre à jour
@@ -161,7 +168,7 @@ export function UpdatesPanel() {
               {busy === 'check' ? 'Vérification…' : 'Vérifier maintenant'}
             </Button>
           </p>
-          {check && <CheckResult check={check} canInstall={state.canInstall} installing={busy === 'install'} onInstall={install} />}
+          {check && <CheckResult check={check} canInstall={state.canInstall} cannotInstallReason={state.cannotInstallReason} installing={busy === 'install'} onInstall={install} />}
           <p className="muted" data-updates-signature>
             {state.windowsSignature === 'required'
               ? 'Chaque nouvelle version est contrôlée avant d’être installée : avis de version signé par l’éditeur, empreinte de l’installateur et signature Windows de l’éditeur.'
@@ -178,7 +185,19 @@ export function UpdatesPanel() {
   );
 }
 
-function CheckResult({ check, canInstall, installing, onInstall }: { check: UpdateCheck; canInstall: boolean; installing: boolean; onInstall: (version: string) => void }) {
+function CheckResult({
+  check,
+  canInstall,
+  cannotInstallReason,
+  installing,
+  onInstall,
+}: {
+  check: UpdateCheck;
+  canInstall: boolean;
+  cannotInstallReason: string | undefined;
+  installing: boolean;
+  onInstall: (version: string) => void;
+}) {
   if (check.outcome === 'up_to_date') return <p data-update-result="up_to_date"><Badge tone="ok">À jour</Badge> Vous avez la dernière version déposée.</p>;
   if (check.outcome === 'failed')
     return (
@@ -199,7 +218,7 @@ function CheckResult({ check, canInstall, installing, onInstall }: { check: Upda
           {installing ? 'Téléchargement et contrôle…' : 'Installer et redémarrer'}
         </Button>
       ) : (
-        <p className="muted">L’installation automatique n’est possible que dans l’application installée sous Windows : lancez l’installateur à la main.</p>
+        <p className="muted">{cannotInstallReason ?? 'Lancez l’installateur à la main.'}</p>
       )}
     </div>
   );

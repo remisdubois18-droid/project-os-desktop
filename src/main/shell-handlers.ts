@@ -13,7 +13,7 @@ import type { BoardDesktopReminders } from './board-reminders';
 import type { DesktopReminders } from './desktop-reminders';
 import type { KeyShortcuts } from './key-shortcuts';
 import type { SecretClipboard } from './secret-clipboard';
-import type { AppUpdater } from './updates/updater';
+import { UpdateError, type AppUpdater } from './updates/updater';
 import { isProgramFile, PROGRAM_OPEN_REFUSAL } from '../core/documents/program-files';
 import { RICH_LINK_REFUSAL, safeRichLink } from '../core/domain/rich-text-links';
 
@@ -239,13 +239,14 @@ export function createShellHandlers(
       if (!updater) throw new PosError('UNSUPPORTED', 'La mise à jour n’est pas disponible ici.');
       return updater.state();
     },
-    'shell.setUpdateSettings': (p) => {
+    'shell.setUpdateSettings': async (p) => {
       if (!updater) throw new PosError('UNSUPPORTED', 'La mise à jour n’est pas disponible ici.');
       try {
         const source = p.source === undefined ? undefined : p.source === 'none' ? null : p.source === 'folder' ? { kind: 'folder' as const, path: p.folderPath! } : { kind: 'url' as const, url: p.url! };
-        return updater.setSettings({ ...(source !== undefined ? { source } : {}), ...(p.autoCheck !== undefined ? { autoCheck: p.autoCheck } : {}) });
+        return await updater.setSettings({ ...(source !== undefined ? { source } : {}), ...(p.autoCheck !== undefined ? { autoCheck: p.autoCheck } : {}) });
       } catch (e) {
-        throw new PosError('VALIDATION', e instanceof Error ? e.message : String(e));
+        if (e instanceof UpdateError) throw new PosError('VALIDATION', e.message);
+        throw e;
       }
     },
     'shell.checkForUpdate': (p) => {
