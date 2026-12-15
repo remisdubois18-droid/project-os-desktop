@@ -53,8 +53,9 @@ describe('Doc-B3 — source « À rédiger dans le document » et tableau à rem
       'generation.date', 'generation.author', 'generation.version',
       'phases.current', 'phases.milestone', 'stats.overdue', 'stats.done', 'stats.open', 'budget.totals',
     ];
-    expect(cat.scalars.map((s) => s.source)).toEqual([...before, 'redaction.texte']);
-    expect(cat.scalars.at(-1)).toEqual({ source: 'redaction.texte', label: 'À rédiger dans le document', group: 'Rédaction' });
+    // D-345 : « Colonne de la liste » ajoutée après « À rédiger ».
+    expect(cat.scalars.map((s) => s.source)).toEqual([...before, 'redaction.texte', 'liste.colonne']);
+    expect(cat.scalars.at(-2)).toEqual({ source: 'redaction.texte', label: 'À rédiger dans le document', group: 'Rédaction' });
     const types = hyb.objectTypes.filter((t) => t.key !== 'document').map((t) => t.key);
     expect(cat.lists.map((l) => l.typeKey)).toEqual([...types, '@etapes', '@a_remplir']);
     expect(cat.lists.at(-1)).toEqual({ typeKey: '@a_remplir', label: 'Tableau à remplir dans le document', columns: [{ source: 'redaction.texte', label: 'À rédiger dans le document', group: 'Tableau à remplir dans le document' }] });
