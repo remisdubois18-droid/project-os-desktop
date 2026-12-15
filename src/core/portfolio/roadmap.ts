@@ -37,7 +37,7 @@ export const ROADMAP_RULES: readonly string[] = [
   'Période d’un projet : du plus petit début à la plus grande fin de ses éléments datés que vous lisez (même règle que la frise du planning). Un projet sans élément daté n’a pas de barre : « Aucune date ».',
   'Jalons : éléments de type jalon qui ont une date. Un jalon sans date n’est pas placé.',
   'Étapes et fins prévues : seulement pour les projets dont vous lisez la fiche ; sinon « Étapes non lues ». Une fin prévue dépassée de l’étape en cours d’un projet actif est signalée.',
-  'Conflits : nombre de dépendances en conflit du projet, comme dans l’onglet « Dépendances ».',
+  'Conflits : nombre de dépendances en conflit du projet, comme dans la rubrique « Dépendances ».',
   'La feuille de route ne change rien aux projets : elle se lit seulement.',
 ];
 

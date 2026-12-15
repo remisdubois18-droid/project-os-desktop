@@ -88,7 +88,7 @@ function AssignDialog({ projectId, item, people, onClose, onSaved }: { projectId
         </p>
       )}
       {people.length === 0 ? (
-        <NoRightNote>La liste des personnes est vide ou vous ne la lisez pas : inscrivez d’abord les personnes dans la liste des personnes (onglet « Charge »).</NoRightNote>
+        <NoRightNote>La liste des personnes est vide ou vous ne la lisez pas : inscrivez d’abord les personnes dans la liste des personnes (rubrique « Charge »).</NoRightNote>
       ) : (
         <div className="resources-parts" data-resources="parts">
           {draft.map((d, k) => (
@@ -274,7 +274,7 @@ export function ResourcesTab({ ctx }: { ctx: ProjectContext }) {
             </table>
           </div>
         )}
-        <p className="small muted">Le nom d’une personne ouvre sa fiche ressource. Les personnes viennent de la liste des personnes (onglet « Charge »).</p>
+        <p className="small muted">Le nom d’une personne ouvre sa fiche ressource. Les personnes viennent de la liste des personnes (rubrique « Charge »).</p>
       </section>
 
       {r.cost && (

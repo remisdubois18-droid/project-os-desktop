@@ -258,7 +258,7 @@ responsable **lit, en lecture seule**, les projets de son équipe :
 
 ## Jours de travail de chaque personne (rubrique « Mes jours de travail »)
 
-La rubrique **Mes jours de travail** (rangée sous « Plus » dans le menu « Personne seule ») sert à noter, pour chaque personne : son
+La rubrique **Mes jours de travail** (partie **Paramètres**, groupe **Application**) sert à noter, pour chaque personne : son
 **rythme de semaine** (une ou deux semaines, la seconde ancrée sur un lundi ; matin ou après-midi seulement), les **jours où elle ne
 travaille pas**, et les **jours travaillés quand même**. Aucun motif d’absence n’est demandé ni gardé.
 

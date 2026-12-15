@@ -45,7 +45,7 @@ const claireOf = (w: ReturnType<typeof computeSharedWorkload>) => w.groups[0]!.r
 const loads = (w: ReturnType<typeof computeSharedWorkload>) => claireOf(w).cells.map((c) => [c.period, c.load]);
 const shared = (inputs: Input[], days: WorkloadDaysInput | null | undefined, capacities: SharedCapacity[] = []) => computeSharedWorkload(inputs, 'week', capacities, false, days);
 
-const PHRASE_CARRIED = `Projet emprunté « ${NAME} » : sa charge est répartie avec les jours de travail portés par le prêt, comme dans son onglet « Charge » ; les jours dits sous chaque nom sont ceux de votre espace : ils réduisent la capacité de chaque période, pas la charge de ce projet.`;
+const PHRASE_CARRIED = `Projet emprunté « ${NAME} » : sa charge est répartie avec les jours de travail portés par le prêt, comme dans sa rubrique « Charge » ; les jours dits sous chaque nom sont ceux de votre espace : ils réduisent la capacité de chaque période, pas la charge de ce projet.`;
 const PHRASE_UNREADABLE = `Projet emprunté « ${NAME} » : les jours de travail portés par le prêt ne se lisent pas ; sa charge est répartie en jours du calendrier, jamais avec les jours de votre espace.`;
 
 describe('CAL-l 4 : charge partagée d’un projet emprunté (noyau)', () => {
@@ -155,7 +155,7 @@ describe('CAL-l 4.6 : guides de la charge partagée d’un projet emprunté', ()
 
   it('guide 07, « Charge partagée » : un projet emprunté compte avec les jours portés ; les jours dits sous chaque nom restent ceux de l’espace [rouge attendu]', () => {
     expect(g07).not.toBe('');
-    expect(g07).toContain('un projet que l’on vous a prêté compte sa charge avec les jours de travail portés par le prêt, comme son onglet « Charge »');
+    expect(g07).toContain('un projet que l’on vous a prêté compte sa charge avec les jours de travail portés par le prêt, comme sa rubrique « Charge »');
     expect(g07).toContain('les jours dits sous chaque nom restent ceux de votre espace');
     expect(g07).toContain('la capacité de chaque période');
   });

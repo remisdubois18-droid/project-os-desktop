@@ -6,7 +6,7 @@
 
 ## Étapes
 
-1. Ouvrez le projet, onglet **Fiche projet**, section **Version de la méthode**.
+1. Ouvrez le projet, rubrique **Fiche projet**, section **Version de la méthode**.
 2. Cliquez sur **Examiner la migration vers 1.1.0** : rien n’est écrit à ce stade.
 3. Lisez les impacts : nouveaux champs, statuts à faire correspondre, valeurs perdues à confirmer.
 4. Si des éléments restent à trancher, l’écran le dit dans un bandeau bleu (« Avant de migrer, il reste à faire : ») et le bouton **Migrer** reste grisé : choisissez **À compléter** ou **Non applicable** pour chacun, un par un.

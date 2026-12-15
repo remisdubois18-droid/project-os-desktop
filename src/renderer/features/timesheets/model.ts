@@ -207,7 +207,7 @@ export function minePlannedText(planned: number, format: (n: number) => string):
 
 export const DAY_SHORT = ['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'];
 export const NO_PERSON_TEAM =
-  'Votre compte n’est rattaché à aucune personne de la liste des personnes : demandez ce rattachement à un responsable (liste des personnes, ouverte depuis l’onglet « Charge ») pour saisir vos temps. Aucune personne n’est créée automatiquement.';
+  'Votre compte n’est rattaché à aucune personne de la liste des personnes : demandez ce rattachement à un responsable (liste des personnes, ouverte depuis la rubrique « Charge ») pour saisir vos temps. Aucune personne n’est créée automatiquement.';
 
 /** Calendrier de la personne affichée : jours notés sous son nom, sinon sous une de ses autres écritures ; `null` : jours non lus. */
 export function calendarOf(calendars: WorkcalCalendars | null, week: Pick<TimesheetWeek, 'person' | 'personAliases'>): WorkCalendar | null {

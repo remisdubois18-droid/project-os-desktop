@@ -35,7 +35,7 @@ function DependenciesPanel({ includeClosed }: { includeClosed: boolean }) {
         {plural(d.edges.length, 'dépendance', 'dépendances')}, dont <strong>{d.conflictCount} en conflit</strong>.
       </p>
       {d.edges.length === 0 ? (
-        <p className="muted">Aucune dépendance. Ajoutez-en depuis l’onglet « Dépendances » d’un projet.</p>
+        <p className="muted">Aucune dépendance. Ajoutez-en depuis la rubrique « Dépendances » d’un projet.</p>
       ) : (
         <>
           <ExportDependenciesAction today={today} includeClosed={includeClosed} fileName="Dépendances du portefeuille" disabled={false} />

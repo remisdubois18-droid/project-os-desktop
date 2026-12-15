@@ -112,7 +112,7 @@ test('lisser la charge : proposer, cocher, appliquer en une action, « Annuler �
 
   // 2. Appliquer les cochées : A-2 seule est écrite.
   await tab.getByRole('button', { name: 'Appliquer les propositions cochées' }).click();
-  await expect(page.getByTestId('leveling-announce')).toHaveText('1 élément repoussé : A-2. La charge est recalculée dans l’onglet « Charge ».');
+  await expect(page.getByTestId('leveling-announce')).toHaveText('1 élément repoussé : A-2. La charge est recalculée dans la rubrique « Charge ».');
   expect(await dates(page, a2.id)).toEqual([d(7), d(9)]);
   expect(await dates(page, a4.id)).toEqual([d(14), d(18)]);
   await ongletProjet(page, 'Charge', { exact: true });
@@ -134,7 +134,7 @@ test('lisser la charge : proposer, cocher, appliquer en une action, « Annuler �
   await tab.getByRole('button', { name: 'Proposer un lissage' }).click();
   await tab.getByRole('checkbox', { name: 'Appliquer la proposition pour A-4' }).check();
   await tab.getByRole('button', { name: 'Appliquer les propositions cochées' }).click();
-  await expect(page.getByTestId('leveling-announce')).toHaveText('2 éléments repoussés : A-2, A-4. La charge est recalculée dans l’onglet « Charge ».');
+  await expect(page.getByTestId('leveling-announce')).toHaveText('2 éléments repoussés : A-2, A-4. La charge est recalculée dans la rubrique « Charge ».');
   expect(await dates(page, a2.id)).toEqual([d(7), d(9)]);
   expect(await dates(page, a4.id)).toEqual([d(17), d(23)]);
   expect(await dates(page, a1.id)).toEqual([d(0), d(4)]);

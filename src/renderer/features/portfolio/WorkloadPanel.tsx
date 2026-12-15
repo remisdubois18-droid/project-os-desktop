@@ -42,13 +42,13 @@ function LateList({ items, unit }: { items: SharedContribution[]; unit: string }
     <div className="portfolio-unscheduled" data-portfolio="a-replanifier">
       <h4>En retard, à replanifier</h4>
       <p className="muted small">
-        Leur fin est passée : leur reste n’est reporté sur aucune période et n’entre pas dans le disponible. Il attend un arbitrage dans l’onglet « Temps » du
+        Leur fin est passée : leur reste n’est reporté sur aucune période et n’entre pas dans le disponible. Il attend un arbitrage dans la rubrique « Temps » du
         projet, section « À replanifier » ; rien ne change sans votre accord.
       </p>
       <ul>
         {items.map((x, i) => (
           <li key={`${x.projectId}:${x.itemId}:${i}`}>
-            <SourceLink projectId={x.projectId} tab="tab:timesheets" label={`${x.projectName} · ${x.ref} ${x.title} : ${formatAmount(x.load)} ${unit} en retard — ouvrir « À replanifier » (onglet « Temps » du projet)`}>
+            <SourceLink projectId={x.projectId} tab="tab:timesheets" label={`${x.projectName} · ${x.ref} ${x.title} : ${formatAmount(x.load)} ${unit} en retard — ouvrir « À replanifier » (rubrique « Temps » du projet)`}>
               {x.projectName} · {x.ref} {x.title}
             </SourceLink>{' '}
             : {formatAmount(x.load)} {unit}
@@ -341,7 +341,7 @@ export function WorkloadPanel({ includeClosed }: { includeClosed: boolean }) {
   return (
     <div className="portfolio-panel" data-portfolio="charge">
       <p className="portfolio-applied" role="note" data-portfolio="capacite-appliquee">
-        <strong>Capacité : celle de la personne</strong>, une seule par unité et par période, la même que dans l’onglet « Charge » de chaque
+        <strong>Capacité : celle de la personne</strong>, une seule par unité et par période, la même que dans la rubrique « Charge » de chaque
         projet. La modifier ici la modifie partout. Les surcharges de cet écran lui comparent la charge de tous les projets retenus.
       </p>
       <div className="portfolio-toolbar">
