@@ -499,7 +499,7 @@ export function FollowOutcome({
     <div role="alert" data-reserve-follow="panne">
       <p>
         {plural(done.length, 'réserve suivie', 'réserves suivies', 'Aucune réserve suivie')}
-        {f ? ` ; « ${line} » n’a pas abouti : ${f.error.replace(/[.\s]+$/, '')}` : ''}
+        {f ? ` ; « ${line} » n’a pas abouti : ${f.rolledBack ? f.error.replace(/[.\s]+$/, '') : f.error}` : ''}
         {f?.rolledBack
           ? '. Rien n’a été écrit'
           : f?.step === 'link'

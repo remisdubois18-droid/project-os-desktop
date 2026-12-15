@@ -27,6 +27,7 @@ import {
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { setCapacity } from '../helpers/capacite';
+import { lotOf } from '../helpers/lot-ecran';
 
 const T0 = new Date(2026, 11, 9, 10, 0, 0);
 const TODAY = '2026-12-09';
@@ -175,6 +176,23 @@ describe('mandat-l4-3 — pannes : rien n’est écrit, ou tout est défait', ()
     expect(r.text).toContain(`Remis comme avant : ${s.ancien.ref} (École Jaurès)`);
     expect(await fieldsOf(s.a, s.ancien.id)).toMatchObject({ echeance: '2026-11-27' });
     expect(await fieldsOf(s.a, s.baies.id)).toMatchObject({ debut: W1, echeance: '2026-12-11' });
+  }, 60_000);
+
+  it('à l’écran, un seul lot (DATA-01, D-351) : refus sur les parts ou coupure avant la validation, rien n’est écrit ni défait à la main', async () => {
+    const s = await seeded();
+    const a1 = await shown(s.a, ask([{ kind: 'postpone', itemId: s.cablage.id, workdays: 1 }, { kind: 'reassign', itemId: s.baies.id, to: 'Paul', percent: 50 }]));
+    const before = values(s.a);
+    const events = s.a.requireSession().db.get<{ n: number }>('SELECT COUNT(*) AS n FROM events')!.n;
+    const refused = await applyScenario(callOf(s.a), decideOf(s.a), a1, await lotOf<ScenarioCall>(s.a, { fail: (m) => m === 'resources.assign' }));
+    expect(refused).toEqual({ ok: false, text: `Arrêt sur ${s.baies.ref} (École Ferry) : Refus simulé. Rien n’a été écrit.` });
+    const cut = await applyScenario(callOf(s.a), decideOf(s.a), a1, await lotOf<ScenarioCall>(s.a, { cut: true }));
+    expect(cut).toEqual({ ok: false, text: 'L’enregistrement n’a pas abouti (Coupure simulée avant la validation) : rien n’a été écrit. Recommencez.' });
+    expect(values(s.a)).toBe(before);
+    expect(s.a.requireSession().db.get<{ n: number }>('SELECT COUNT(*) AS n FROM events')!.n).toBe(events);
+    // Le même scénario dans un lot qui aboutit : tout est écrit.
+    const done = await applyScenario(callOf(s.a), decideOf(s.a), a1, await lotOf<ScenarioCall>(s.a));
+    expect(done.ok, done.text).toBe(true);
+    expect(values(s.a)).not.toBe(before);
   }, 60_000);
 
   it('échec partiel sur les parts (Paul retiré de la liste au moment d’écrire) : le report déjà écrit sur Jaurès est défait, élément par élément', async () => {
