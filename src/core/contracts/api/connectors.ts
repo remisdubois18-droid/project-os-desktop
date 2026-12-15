@@ -352,6 +352,11 @@ export const connectorsParams = {
     secret: z.string().min(4, 'Le secret fait moins de 4 caractères : il ne pourrait pas être masqué dans les messages du serveur.').max(4000),
     /** Clé d'API d'une connexion « clé et jeton » (`key-token`, CONN-JT2) : exigée pour elle, refusée pour les autres ; `secret` porte alors le jeton. */
     apiKey: z.string().min(4, 'La clé d’API fait moins de 4 caractères : elle ne pourrait pas être masquée dans les messages du serveur.').max(4000).optional(),
+    /**
+     * Jeton d'application d'une connexion « clé d'accès personnelle » (`session-key`, D-347) : facultatif, seulement pour
+     * elle ; `secret` porte alors la clé d'accès de la personne.
+     */
+    appToken: z.string().min(4, 'Le jeton d’application fait moins de 4 caractères : il ne pourrait pas être masqué dans les messages du serveur.').max(4000).optional(),
   }),
   'connectors.clearSecret': z.strictObject({ id: idSchema }),
   /** Test d'une connexion réseau (appel explicite) : accès au serveur, présence du fichier, droits. Aucune écriture. */

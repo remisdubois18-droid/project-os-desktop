@@ -15,6 +15,7 @@
  *   ou le jeton seul dans un message.
  */
 import { PosError } from '../contracts/errors';
+import { unpackSessionKey } from './session-key';
 
 /** Les deux parties d'un secret « clé et jeton ». */
 export interface KeyTokenParts {
@@ -81,5 +82,9 @@ export function keyTokenAuthorization(secret: string | null): string {
 export function secretsToMask(secret: string | null): string[] {
   if (secret === null) return [];
   const parts = unpackKeyToken(secret);
-  return parts ? [parts.apiKey, parts.token] : [secret];
+  if (parts) return [parts.apiKey, parts.token];
+  // « Clé d'accès personnelle » (D-347) : la clé et le jeton d'application, chacun.
+  const session = unpackSessionKey(secret);
+  if (session) return session.appToken !== null ? [session.key, session.appToken] : [session.key];
+  return [secret];
 }

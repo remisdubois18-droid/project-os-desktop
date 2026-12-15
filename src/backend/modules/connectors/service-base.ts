@@ -21,6 +21,7 @@ import type { WorkspaceSession } from '../../workspace/session';
 import { hostOf, originOf } from '../../../core/providers/endpoint';
 import { SECRET_OTHER_ADDRESS, rawSecret, readBoundSecret, type BoundSecret } from '../../../core/providers/secret-binding';
 import { secretsToMask, unpackKeyToken } from '../../../core/connectors/key-token';
+import { unpackSessionKey } from '../../../core/connectors/session-key';
 import { scrubSecrets } from '../../../core/providers/transport';
 import { remoteGet, remoteProblems } from './remote';
 import { plural } from '../../../core/domain/text';
@@ -330,7 +331,8 @@ export abstract class ConnectorServiceBase {
     const secret = this.boundSecret(r);
     // « Clé et jeton » (CONN-JT2, relance 1) : une valeur liée à la bonne adresse mais qui n'a pas la forme attendue (les
     // deux parties) ne serait jamais envoyée : elle est « à ressaisir », jamais « dans le coffre ».
-    const wrongForm = secret.state === 'ok' && this.remoteOf(r)?.auth === 'key-token' && unpackKeyToken(secret.secret) === null;
+    const auth = this.remoteOf(r)?.auth;
+    const wrongForm = secret.state === 'ok' && ((auth === 'key-token' && unpackKeyToken(secret.secret) === null) || (auth === 'session-key' && unpackSessionKey(secret.secret) === null));
     const cfg = this.config(r);
     const spreadsheet = 'spreadsheet' in cfg ? cfg.spreadsheet : null;
     const typeKey = spreadsheet?.typeKey ?? incomingCalendar(cfg)?.typeKey ?? null;

@@ -102,7 +102,8 @@ export function transportHint(transport: ConnectorTransport, isSource: boolean):
 
 /** Authentifications proposées : celles du descripteur de l'outil choisi (jamais « Aucune »), sinon les trois d'un serveur de fichiers. */
 export function authChoices(descriptor: Pick<RestSourceDescriptor, 'auth'> | undefined): WebdavAuth[] {
-  return descriptor ? descriptor.auth.filter((a): a is 'basic' | 'bearer' | 'key-token' => a === 'basic' || a === 'bearer' || a === 'key-token') : ['basic', 'bearer', 'none'];
+  // « Clé d'accès personnelle » (D-347) : traitée par le moteur ; « oauth2 » ne l'est pas encore (jamais proposée).
+  return descriptor ? descriptor.auth.filter((a): a is 'basic' | 'bearer' | 'key-token' | 'session-key' => a === 'basic' || a === 'bearer' || a === 'key-token' || a === 'session-key') : ['basic', 'bearer', 'none'];
 }
 
 /** Le choix de la personne s'il est proposé, sinon la première authentification offerte. */

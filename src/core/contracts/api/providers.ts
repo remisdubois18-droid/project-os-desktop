@@ -30,7 +30,7 @@ import type { DataKind } from '../../providers/consent';
 import type { DataClassKey } from '../../providers/data-classes';
 import type { AssistantErrorKind, AssistantUsage, CapabilitySource, ModelCapabilityKey } from '../../providers/protocols';
 import { ASSISTANT_KINDS } from '../../providers/assistants';
-import { ADMIN_ASK_TASKS, ASK_ASSISTANT_KINDS, ASK_HISTORY_ANSWER_MAX, ASK_HISTORY_MAX, ASK_PERIMETER_TYPES_MAX, ASK_QUESTION_MAX, MEETING_SUMMARY_TASKS, PROJECT_ASK_TASKS } from '../../providers/ask';
+import { ADMIN_ASK_TASKS, ASK_ASSISTANT_KINDS, ASK_HISTORY_ANSWER_MAX, ASK_HISTORY_MAX, ASK_PERIMETER_TYPES_MAX, ASK_QUESTION_MAX, MEETING_SUMMARY_TASKS, PORTFOLIO_ASK_TASKS, PROJECT_ASK_TASKS } from '../../providers/ask';
 import { MODEL_CAPABILITY_KEYS } from '../../providers/protocols';
 import type { FieldValues, Proposal } from '../entities';
 import { idSchema, noParams, revSchema, type ModuleApi } from './common';
@@ -128,6 +128,17 @@ const askMeetingSummaryInput = {
   task: z.enum(MEETING_SUMMARY_TASKS),
   projectId: idSchema,
   meetingId: idSchema,
+};
+/**
+ * Demande à l'assistant « Tous les projets » (US-049, D-354) : l'espace, jamais un projet ; le serveur choisit ce qui part
+ * (état de chaque projet en cours, éléments trouvés pour la question). Conversation comme pour l'assistant Projet.
+ */
+const askPortfolioInput = {
+  configId: idSchema,
+  assistant: z.literal('portfolio'),
+  task: z.enum(PORTFOLIO_ASK_TASKS),
+  question: askQuestion,
+  history: askHistory.optional(),
 };
 const askFingerprint = z.string().min(1).max(128);
 
@@ -259,7 +270,7 @@ export const providersParams = {
    * (contexte assemblé par le serveur selon les droits du compte), éléments non envoyés, empreinte à rendre à
    * `providers.ask`. Union discriminée par `assistant`.
    */
-  'providers.askPreview': z.discriminatedUnion('assistant', [z.strictObject(askProjectInput), z.strictObject(askAdminInput), z.strictObject(askMeetingSummaryInput)]),
+  'providers.askPreview': z.discriminatedUnion('assistant', [z.strictObject(askProjectInput), z.strictObject(askAdminInput), z.strictObject(askMeetingSummaryInput), z.strictObject(askPortfolioInput)]),
   /**
    * Envoi confirmé d'une demande (empreinte de l'aperçu) ; rend une réponse en texte simple avec ses sources vérifiées,
    * jamais une écriture. Données changées depuis l'aperçu : `CONFLICT`, rien n'est envoyé.
@@ -268,6 +279,7 @@ export const providersParams = {
     z.strictObject({ ...askProjectInput, fingerprint: askFingerprint }),
     z.strictObject({ ...askAdminInput, fingerprint: askFingerprint }),
     z.strictObject({ ...askMeetingSummaryInput, fingerprint: askFingerprint }),
+    z.strictObject({ ...askPortfolioInput, fingerprint: askFingerprint }),
   ]),
   /** Traces des demandes de `providers.ask` (sans contenu), du plus récent au plus ancien. */
   'providers.askRuns': z
@@ -545,6 +557,12 @@ export interface AskSourceRef {
   verified: boolean;
   /** Objet du projet ouvrable depuis la réponse (source vérifiée d'un objet), sinon `null`. */
   itemId: string | null;
+  /**
+   * Assistant « Tous les projets » (D-354) seulement, source vérifiée : projet de la source (ouvrable même sans objet) et
+   * désignation lisible (« Refonte · A-12 Relancer le prestataire »). Absents pour les autres assistants.
+   */
+  projectId?: string;
+  label?: string;
 }
 
 /** Réponse de l'assistant : texte simple, non officiel, rendu au seul compte qui a posé la question. */

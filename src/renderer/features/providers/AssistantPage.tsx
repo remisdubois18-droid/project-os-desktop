@@ -9,7 +9,9 @@
  *    côté serveur ; l'écran propose les textes longs et les personnes, décochables avant l'accord).
  * 3. **Accord** : une case explicite, puis `providers.enable` (tous les assistants de l'application) et l'accord par
  *    classe. Les réglages fins restent dans la rubrique « Services d’IA ».
- * 4. **Conversation** : choix du projet, puis `AssistantConversation` ; une source ouvre la fiche dans le projet.
+ * 4. **Conversation** : « Tous mes projets » (US-049, D-354 : `PortfolioConversation`, choisi par défaut) ou un projet
+ *    choisi (`AssistantConversation`) ; une source ouvre le projet ou la fiche. Une connexion activée avant D-354 dont
+ *    l'accord ne nomme pas « Tous les projets » propose d'étendre l'accord (nouvel accord exigé, D6).
  */
 import { useId, useState } from 'react';
 import type { ClaudeConnection, ProviderConfig, ProviderTestResult } from '../../../core/contracts/api/providers';
@@ -21,6 +23,7 @@ import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, FormField } from '../../components/ui';
 import { useNavigation } from '../../shell/navigation';
 import { AssistantConversation } from './AssistantConversation';
+import { PORTFOLIO_ASSISTANT, PortfolioConversation } from './PortfolioConversation';
 import { projectAssistantConnections } from './AssistantsTab';
 import { VerificationPanel } from './VerificationPanel';
 
@@ -62,11 +65,11 @@ export function AssistantPage() {
     <div className="page assistant-page">
       <header className="page-header">
         <h1>Assistant IA</h1>
-        <p className="muted">Posez des questions sur vos projets à Claude : il répond à partir de vos actions, décisions, livrables et réunions, en citant ses sources.</p>
+        <p className="muted">Posez des questions sur tous vos projets ou sur un projet : l’assistant répond à partir de vos actions, décisions, livrables, réunions et documents, en citant ses sources.</p>
       </header>
       {configs.error && <ErrorBanner error={configs.error} />}
       {configs.data !== undefined && <ClaudeSetup config={claude} onChanged={() => configs.reload()} />}
-      {ready.length > 0 && <ProjectChooser connections={ready} />}
+      {ready.length > 0 && <AskChooser connections={ready} onConsentChanged={() => configs.reload()} />}
     </div>
   );
 }
@@ -240,6 +243,95 @@ function ClaudeSetup({ config, onChanged }: { config: ProviderConfig | null; onC
       )}
       <ErrorBanner error={error} />
       <p className="small muted">Réglages avancés (délai, limite de longueur, autres fournisseurs, IA installée sur ce poste) : rubrique « Services d’IA ».</p>
+    </section>
+  );
+}
+
+/** Connexions prêtes dont l'accord nomme aussi « Tous les projets ». */
+export function portfolioConnections(ready: readonly ProviderConfig[]): ProviderConfig[] {
+  return ready.filter((c) => consentAssistants(c.consent).includes(PORTFOLIO_ASSISTANT));
+}
+
+/** Texte de l'extension de l'accord (connexion activée avant l'assistant « Tous les projets »). */
+export const PORTFOLIO_CONSENT_TEXT =
+  'J’accepte que mes questions, l’état de chacun de mes projets en cours et les éléments trouvés pour mes questions dans tous mes projets partent vers la connexion choisie, dans les mêmes conditions que pour un projet (noms de personnes masqués hors de ce poste).';
+
+function AskChooser({ connections, onConsentChanged }: { connections: readonly ProviderConfig[]; onConsentChanged: () => void }) {
+  const uid = useId();
+  const nav = useNavigation();
+  const [scope, setScope] = useState<'all' | 'one'>('all');
+  const portfolio = portfolioConnections(connections);
+  return (
+    <>
+      <fieldset className="assistant-scope" data-assistant-scope>
+        <legend>Interroger</legend>
+        <label className="checkbox-row">
+          <input type="radio" name={`${uid}-scope`} checked={scope === 'all'} onChange={() => setScope('all')} /> Tous mes projets
+        </label>
+        <label className="checkbox-row">
+          <input type="radio" name={`${uid}-scope`} checked={scope === 'one'} onChange={() => setScope('one')} /> Un projet
+        </label>
+      </fieldset>
+      {scope === 'one' ? (
+        <ProjectChooser connections={connections} />
+      ) : portfolio.length > 0 ? (
+        <PortfolioConversation
+          connections={portfolio}
+          onOpenSource={(s) => {
+            if (s.projectId) nav.navigate({ kind: 'project', projectId: s.projectId, ...(s.itemId ? { itemId: s.itemId } : {}) });
+          }}
+        />
+      ) : (
+        <ExtendConsent config={connections[0]!} onDone={onConsentChanged} />
+      )}
+    </>
+  );
+}
+
+/** Accord à étendre : une connexion activée avant D-354 ne couvre pas « Tous les projets » (nouvel accord exigé). */
+function ExtendConsent({ config, onDone }: { config: ProviderConfig; onDone: () => void }) {
+  const [accepted, setAccepted] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<ApiError | null>(null);
+  return (
+    <section className="card" data-portfolio-consent>
+      <h2>Tous mes projets</h2>
+      <p className="small">
+        L’accord donné pour « {config.label} » ne couvre pas encore les questions sur tous vos projets. Pour les poser, donnez cet accord : le reste de votre accord (assistants et données
+        autorisés) est gardé tel quel.
+      </p>
+      <label className="checkbox-row">
+        <input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} /> {PORTFOLIO_CONSENT_TEXT}
+      </label>
+      <div className="providers-actions">
+        <Button
+          variant="primary"
+          disabled={busy || !accepted}
+          onClick={() => {
+            setBusy(true);
+            setError(null);
+            void (async () => {
+              try {
+                // L'accord renouvelé garde exactement les assistants déjà nommés et n'ajoute que « Tous les projets ». L'accord
+                // par classe suit la date de l'accord général : seules les classes que cette connexion couvrait déjà sont
+                // redonnées (lues avant le renouvellement), jamais une classe de plus.
+                const before = await call('assistantSettings.dataClasses', undefined);
+                const covered = before.accords.find((a) => a.configId === config.id)?.covered ?? [];
+                const enabled = await call('providers.enable', { id: config.id, rev: config.rev, consent: true, assistants: [...consentAssistants(config.consent).filter((a) => a !== PORTFOLIO_ASSISTANT), PORTFOLIO_ASSISTANT] });
+                if (covered.length) await call('assistantSettings.acceptDataClasses', { configId: enabled.id, classes: covered, consent: true });
+              } catch (e) {
+                setError(toApiError(e));
+              } finally {
+                setBusy(false);
+                onDone();
+              }
+            })();
+          }}
+        >
+          Donner l’accord
+        </Button>
+      </div>
+      <ErrorBanner error={error} />
     </section>
   );
 }
