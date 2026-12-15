@@ -386,8 +386,10 @@ export interface BudgetAlert {
   /**
    * BAO-8, étape 4 et relance 1 (D-271) : `paid_overrun` = payé au-delà du commandé, cause obligatoire (« dépassement à
    * expliquer ») ; `paid_overrun_optional` = cause facultative (« dépassement de N € »). Seule façon de les reconnaître (jamais par le texte).
+   * D-335 (réponse du propriétaire du 2026-12-15) : `pieces_gap` = le réel des pièces liées, compté, diffère du montant saisi sur la
+   * ligne ; l'alerte reste tant que la saisie n'est pas corrigée ou alignée sur les pièces.
    */
-  kind?: 'paid_overrun' | 'paid_overrun_optional';
+  kind?: 'paid_overrun' | 'paid_overrun_optional' | 'pieces_gap';
 }
 
 export interface BudgetExplanation {
