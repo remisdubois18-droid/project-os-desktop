@@ -58,7 +58,7 @@ import { logTech, type TechEvent } from '../../app/tech-log';
 import { parseJson } from '../../util/json';
 import { readCalendarOf } from '../workcal/read';
 import type { WorkspaceSession } from '../../workspace/session';
-import { requireRev } from './errors';
+import { plannedEndConflict, requireRev } from './errors';
 import { settleRolePerson } from './person-names';
 import { isProjectTrashed, PROJECT_TRASHED_PHRASE } from '../../../core/domain/project-trash';
 import {
@@ -942,8 +942,11 @@ export class PhaseService {
   /**
    * Planification du jalon de sortie d'une phase (demande F-3) : date prévue, modifiable tant que la phase n'est pas
    * passée. Une date égale à la date suggérée par la méthode (EC-38) est tracée comme telle ; la date reste libre.
+   * Contrôle de version (DATA-08, US-010, D-351) : `previousPlannedEnd` est la date que l'appelant voyait. Déjà à la date demandée : rien à
+   * faire (pas de conflit). Sinon, une date actuelle différente de celle vue est refusée (`CONFLICT`, date actuelle dans le message et les
+   * détails), sans écriture ni événement.
    */
-  plan(params: { projectId: string; phaseKey: string; plannedEnd: string | null }): PhaseOverview {
+  plan(params: { projectId: string; phaseKey: string; plannedEnd: string | null; previousPlannedEnd: string | null }): PhaseOverview {
     this.s.tx(() => {
       const project = this.s.projects.get(params.projectId);
       this.s.projects.assertWritable(project);
@@ -956,6 +959,7 @@ export class PhaseService {
       const row = this.rows(project.id).find((r) => r.phase_key === phase.key)!;
       if (row.status === 'passed') throw new PosError('VALIDATION', `L’étape « ${phase.label} » est déjà passée : son jalon n’est plus planifiable.`);
       if (row.planned_end === params.plannedEnd) return;
+      if (row.planned_end !== params.previousPlannedEnd) throw plannedEndConflict(phaseMilestoneLabel(phase.label, phase.exit?.label), row.planned_end, params.previousPlannedEnd);
       const suggested = this.phaseStates(project, def).find((p) => p.key === phase.key)?.suggestedEnd ?? null;
       const fromSuggestion = params.plannedEnd !== null && params.plannedEnd === suggested;
       this.s.db.run('UPDATE project_phases SET planned_end = ? WHERE project_id = ? AND phase_key = ?', params.plannedEnd, project.id, phase.key);

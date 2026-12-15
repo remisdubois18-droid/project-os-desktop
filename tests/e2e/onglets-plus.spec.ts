@@ -34,7 +34,7 @@ async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
 const TOUS = [
   { famille: 'Synthèse', onglets: ['Tableau de bord'] },
   { famille: 'Travail', onglets: ['Actions', 'Kanban', 'Planning', 'Calendrier', 'Mises en production'] }, // D-317 : « Décisions » remplacée par le registre ; D-335 : vue « Mises en production »
-  { famille: 'Pilotage', onglets: ['Points d’avancement', 'RAID', 'Registre des décisions', 'Dépendances', 'Sondages'] }, // « Risques » fusionné dans « RAID » (audit US-020, D-321)
+  { famille: 'Pilotage', onglets: ['Points d’avancement', 'RAID', 'Parties prenantes', 'Registre des décisions', 'Dépendances', 'Sondages'] }, // « Risques » fusionné dans « RAID » (audit US-020, D-321) ; D-352 : « Parties prenantes »
   { famille: 'Réunions', onglets: ['Réunions', 'Registre des réunions'] },
   { famille: 'Documents', onglets: ['Documents', 'Schémas'] },
   { famille: 'Projet', onglets: ['Fiche projet', 'Historique', 'Éléments supprimés', 'Imports'] },
