@@ -308,13 +308,13 @@ test('(iii) carte : utiliser, ouvrir, copier, plus (nouvelle version, exporter, 
 
   // Méthode de référence : l'avertissement se lit avant le clic ; après l'ajout, carte ordinaire, « Utiliser » offert, projet créé.
   await expect(rubrique(page, 'provided').getByText(ADD_NOTE)).toBeVisible();
-  await expect(bouton(page, 'Ajouter « Cycle en V » à l’espace')).toHaveAccessibleDescription(ADD_NOTE);
-  await bouton(page, 'Ajouter « Cycle en V » à l’espace').click();
+  await expect(bouton(page, 'Ajouter à l’espace la méthode « Cycle en V »')).toHaveAccessibleDescription(ADD_NOTE);
+  await bouton(page, 'Ajouter à l’espace la méthode « Cycle en V »').click();
   await expect(bouton(page, 'Utiliser la version 1.0.0 de « Cycle en V »')).toBeVisible();
   await expect(carte(page, 'Cycle en V')).toContainText('Publiée · version 1.0.0');
   await expect(carte(page, 'Cycle en V')).not.toContainText('Pas encore dans l’espace');
   expect(await nomsDesCartes(rubrique(page, 'provided'))).toEqual(['Méthode simple', 'Méthode par phases', 'Méthode vierge', 'Tableau libre', ...REFERENCES]);
-  await expect(bouton(page, 'Ajouter « Cycle en V » à l’espace')).toHaveCount(0);
+  await expect(bouton(page, 'Ajouter à l’espace la méthode « Cycle en V »')).toHaveCount(0);
   await bouton(page, 'Utiliser la version 1.0.0 de « Cycle en V »').click();
   await expect(dialog).toContainText('Méthode : Cycle en V v1.0.0');
   await creerLeProjet(page, 'Projet en V', true);
@@ -538,7 +538,7 @@ test('(vii) clavier seul : chaque sorte d’action de la vue simple, focus rendu
   await expect(carte(page, 'Méthode Clavier')).toContainText('Publiée · version 1.0.0');
 
   // « Ajouter … à l’espace ».
-  await activer(page, bouton(page, 'Ajouter « Kanban : flux continu » à l’espace'));
+  await activer(page, bouton(page, 'Ajouter à l’espace la méthode « Kanban : flux continu »'));
   await expect(bouton(page, 'Utiliser la version 1.0.0 de « Kanban : flux continu »')).toBeVisible();
 
   // Liste « Versions » : « Restaurer », « Ouvrir la version », « Ouvrir le brouillon ».

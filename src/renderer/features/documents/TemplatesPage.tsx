@@ -236,7 +236,7 @@ function LibraryPanel({ onAdded }: { onAdded: (id: string) => void }) {
               <Button size="sm" onClick={() => setOpen(l)} aria-label={`Aperçu de ${l.name}`}>
                 Aperçu
               </Button>
-              <Button size="sm" variant="primary" disabled={busy} onClick={() => void add(l.key)} aria-label={`Ajouter ${l.name} à mes modèles`}>
+              <Button size="sm" variant="primary" disabled={busy} onClick={() => void add(l.key)} aria-label={`Ajouter à mes modèles : ${l.name}`}>
                 Ajouter à mes modèles
               </Button>
             </div>

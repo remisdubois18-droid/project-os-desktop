@@ -1,0 +1,41 @@
+/*
+ * Accessibilité mesurée (US-047, D-336) : corrections de contraste relevées par axe-core sur les écrans principaux
+ * (`tests/e2e/acc-ecrans-principaux.spec.ts`). Feuille neuve : les feuilles antérieures à 990da057 ne changent pas de valeur
+ * (garde `tests/unit-web/ui-sombre-clair-identique.test.ts`). Sélecteurs plus précis que la règle corrigée : l'ordre de
+ * chargement des feuilles n'y change rien. Seuil visé : 4,5:1 pour le texte courant (WCAG 1.4.3, RGAA 3.2), clair et sombre.
+ */
+
+/* Planning, frise : date d'un jour non travaillé sur fond grisé (3,85:1 en clair, 4,43:1 en sombre avec --muted). */
+.timeline-day.off,
+.timeline-day.off-am,
+.timeline-day.off-pm {
+  color: var(--text-2);
+}
+
+/* RAID, matrice des risques : ligne « probabilité × impact » d'une case colorée par niveau (4,25:1 en clair avec --muted). */
+.risks-cell-head > .muted {
+  color: var(--text-2);
+}
+
+/* Lien d'évitement « Aller au contenu » (RGAA 12.7) : hors du flux de la grille, visible seulement quand il a le focus. */
+.skip-link {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  z-index: 1000;
+  transform: translateY(-200%);
+  padding: 6px 12px;
+  border: 2px solid var(--focus);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.skip-link:focus {
+  transform: none;
+}
+/* La zone principale reçoit le focus du lien d'évitement sans se cerner tout entière. */
+main.content:focus {
+  outline: none;
+}

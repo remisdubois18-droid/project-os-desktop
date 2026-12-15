@@ -308,6 +308,7 @@ reconfirmée sur le paquet réellement installé par `npm install --save-dev --s
 | esbuild | MIT | Construction du processus principal et du preload |
 | Vitest | MIT | Tests unitaires et d'intégration |
 | Playwright | Apache-2.0 | Tests de bout en bout Electron |
+| axe-core 4.14.1 | MPL-2.0 | Mesure d'accessibilité dans les e2e (D-336) : injecté dans la fenêtre de l'application pendant les essais seulement (`tests/e2e/helpers/accessibilite.ts`) ; ni regroupé ni livré, aucune dépendance ; la MPL ne vise que ses propres fichiers, non modifiés |
 | electron-builder | MIT | Empaquetage et installateur NSIS |
 | Wine (session Cloud uniquement, paquet Ubuntu) | LGPL-2.1 | Génération du désinstalleur NSIS sous Linux ; non distribué |
 | LibreOffice 24.2.7.2 (MSI officiel, ouvrier jetable de la recette Windows) | MPL-2.0 (parties sous LGPL-3.0 ou ultérieure) | Installé par `scripts/windows/installer-libreoffice.ps1` pour les essais de conversion de la recette (D-227) ; signature et propriétés contrôlées ; ni livré ni redistribué : le produit se sert du LibreOffice déjà installé sur le poste |
