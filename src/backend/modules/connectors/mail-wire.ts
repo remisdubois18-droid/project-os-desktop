@@ -5,8 +5,9 @@
  *   aucun indicateur modifié, aucun message déplacé ni supprimé), `UID SEARCH`, `UID FETCH` avec `BODY.PEEK` (le message
  *   n'est pas marqué lu), `LOGOUT`. La politique (liaison, délai, bornes, secrets) reste écrite ici.
  * - SMTP : écrit par le projet (`node:net`, `node:tls`), gardé sur réponse à la demande M-18 (option (a),
- *   REP-20261006-1630-M-18 : nodemailer remet le message aux destinataires acceptés quand un autre est refusé, ce qui
- *   contredit la règle « tout ou rien » de l'envoi) ; `EHLO`, `STARTTLS` si demandé, `AUTH PLAIN` (ou `AUTH LOGIN` quand le serveur n'annonce que lui, mandat
+ *   REP-20261006-1630-M-18 : la bibliothèque nodemailer remettait le message aux destinataires acceptés quand un autre est
+ *   refusé, ce qui contredit la règle « tout ou rien » de l'envoi ; dépendance retirée, US-021, D-353) ; invitation
+ *   iCalendar jointe en `multipart/alternative` (`buildMessageWithCalendar`, US-021) ; `EHLO`, `STARTTLS` si demandé, `AUTH PLAIN` (ou `AUTH LOGIN` quand le serveur n'annonce que lui, mandat
  *   D-288, tranche envois), `MAIL FROM`, `RCPT TO`, `DATA` (texte UTF-8 en base64, points
  *   doublés), `QUIT`.
  * - Liaison : TLS directe, STARTTLS, ou en clair **seulement vers ce poste** (127.0.0.1, ::1, localhost) ou avec
@@ -664,6 +665,11 @@ export interface OutgoingMail {
   /** BAO-9, étape 2 : pièce jointe et frontière du message `multipart/mixed` ; toujours ensemble, ou aucune des deux. */
   attachment?: OutgoingAttachment | undefined;
   boundary?: string | undefined;
+  /**
+   * US-021 (D-353) : invitation iCalendar (`METHOD:REQUEST`) jointe au texte, en `multipart/alternative` ; exige
+   * `boundary`, exclut `attachment`.
+   */
+  calendar?: string | undefined;
 }
 
 /** Message complet (RFC 5322) : texte UTF-8 en base64, lignes de 76 caractères. */
@@ -732,6 +738,46 @@ export function buildMessageWithAttachment(m: OutgoingMail, a: OutgoingAttachmen
   ].join('\r\n');
 }
 
+/**
+ * Invitation (US-021, D-353 ; RFC 6047, iMIP) : `multipart/alternative` avec le texte, puis la même réunion en
+ * `text/calendar; method=REQUEST` — la forme qu'Outlook, Thunderbird et Gmail montrent comme une invitation à accepter.
+ * Mêmes règles que `buildMessageWithAttachment` : en-têtes encodés, parties en base64, lignes de 76 caractères,
+ * frontière fournie par l'appelant (stable pour que l'aperçu et l'envoi donnent le même message).
+ */
+export function buildMessageWithCalendar(m: OutgoingMail, calendar: string, boundary: string): string {
+  if (!/^[A-Za-z0-9_=.-]{8,70}$/.test(boundary)) throw new PosError('VALIDATION', 'Frontière du message invalide : rien n’a été envoyé.');
+  if (!/^BEGIN:VCALENDAR\r\n/.test(calendar) || !/\r\nMETHOD:REQUEST\r\n/.test(calendar)) throw new PosError('VALIDATION', 'Invitation invalide : rien n’a été envoyé.');
+  const lines = (b: Buffer) => b.toString('base64').replace(/.{1,76}/g, (x) => `${x}\r\n`);
+  return [
+    `From: ${m.from}`,
+    `To: ${m.to.join(', ')}`,
+    `Subject: ${encodeHeader(m.subject)}`,
+    `Date: ${new Date(m.date).toUTCString().replace('GMT', '+0000')}`,
+    `Message-ID: ${m.messageId}`,
+    'MIME-Version: 1.0',
+    `Content-Type: multipart/alternative; boundary="${boundary}"`,
+    'X-Mailer: Project OS',
+    '',
+    `--${boundary}`,
+    'Content-Type: text/plain; charset=utf-8',
+    'Content-Transfer-Encoding: base64',
+    '',
+    `${lines(Buffer.from(m.body.replace(/\r?\n/g, '\r\n'), 'utf8'))}--${boundary}`,
+    'Content-Type: text/calendar; charset=utf-8; method=REQUEST',
+    'Content-Transfer-Encoding: base64',
+    '',
+    `${lines(Buffer.from(calendar, 'utf8'))}--${boundary}--`,
+    '',
+  ].join('\r\n');
+}
+
+/** Message remis pour un envoi : texte seul, texte et pièce jointe, ou texte et invitation (règle unique, aperçu et envoi). */
+export function messageOf(m: OutgoingMail): string {
+  if (m.calendar !== undefined && m.attachment) throw new PosError('VALIDATION', 'Une invitation ne porte pas de pièce jointe : rien n’a été envoyé.');
+  if (m.calendar !== undefined) return buildMessageWithCalendar(m, m.calendar, m.boundary ?? '');
+  return m.attachment ? buildMessageWithAttachment(m, m.attachment, m.boundary ?? '') : buildMessage(m);
+}
+
 /** Préfixe des échecs dont l'issue est inconnue : le texte est parti, la réponse finale manque ou n'est pas un refus 4yz/5yz (MC13-M-1, MC14-M-1). Seule copie dans le noyau (`send-choice.ts`). */
 export { OUTCOME_UNKNOWN };
 
@@ -775,7 +821,8 @@ function smtpSendSession(s: MailServer, password: string | null, m: OutgoingMail
     await smtpExpect(w, 'DATA', [354], 'Début du message');
     // BAO-9, étape 2 : avec une pièce, le message remis est celui de l'aperçu (`multipart/mixed`), jamais le texte seul.
     // Pièce sans frontière : refus (« Frontière du message invalide »), avant que le texte ne parte.
-    const data = (m.attachment ? buildMessageWithAttachment(m, m.attachment, m.boundary ?? '') : buildMessage(m))
+    // US-021 (D-353) : avec une invitation, `multipart/alternative` (texte, puis `text/calendar`), comme à l'aperçu.
+    const data = messageOf(m)
       .split('\r\n')
       .map((l) => (l.startsWith('.') ? `.${l}` : l))
       .join('\r\n');
