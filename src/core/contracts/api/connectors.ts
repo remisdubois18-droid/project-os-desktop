@@ -262,6 +262,19 @@ export const M365_ATTACHMENT_MAX_BYTES = 2 * 1024 * 1024;
 const mailMinutesInput = {
   meetingId: idSchema.optional(),
   minutes: z.strictObject({ version: z.number().int().min(1), format: z.enum(M365_MINUTES_FORMATS) }).optional(),
+  /**
+   * US-021 (D-353) : le message porte une **invitation** iCalendar (`text/calendar; method=REQUEST`) ; `to` sont les
+   * invités, `subject` le titre de la réunion, `body` son texte. Heures civiles `AAAA-MM-JJTHH:MM` dans `timeZone`. Jamais
+   * avec `minutes`. Même valeur à l'aperçu et à l'envoi.
+   */
+  invitation: z
+    .strictObject({
+      start: z.string().min(16).max(16),
+      end: z.string().min(16).max(16),
+      timeZone: z.string().min(1).max(64),
+      location: z.string().max(500).optional(),
+    })
+    .optional(),
 };
 /** Envois Microsoft 365 (CONN-M365) : mêmes bornes que la messagerie, rattachés à un projet (trace) et, s'il y a lieu, à une réunion. */
 const m365MailInput = {
@@ -907,6 +920,11 @@ export interface MailSendTrace {
    * l'exige.
    */
   meetingId?: string | null;
+  /**
+   * US-021 (D-353) : `invitation` pour un message qui porte une invitation iCalendar, `mail` sinon (et pour les envois
+   * d'avant `connectors.0012`). Facultatif dans la forme.
+   */
+  kind?: 'mail' | 'invitation';
 }
 
 /* ------------------------------------------------------------------ Microsoft 365 (CONN-M365) */
