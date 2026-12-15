@@ -136,7 +136,7 @@ configuré dans le Studio ne demande aucune migration de schéma.
   (`format`, `formatVersion`, `id`), base `workspace.sqlite`, dossier `files/` pour les fichiers gérés,
   verrou `.project-os.lock` pendant l'ouverture.
 - SQLite chiffré (SQLite3 Multiple Ciphers via `better-sqlite3-multiple-ciphers`, module natif précompilé, D-315) derrière
-  le port `Db` (`src/backend/db/sqlite.ts`) ; clé par espace : `src/backend/workspace/keys.ts`, `docs/formats/WORKSPACE_KEY.md`.
+  le port `Db` (`src/backend/db/sqlite.ts`), seul moteur de base ; `node:sqlite` est refusé dans `src/` (D-342) ; clé par espace : `src/backend/workspace/keys.ts`, `docs/formats/WORKSPACE_KEY.md`.
 - `journal_mode = DELETE` et `synchronous = FULL` : durabilité maximale et fonctionnement sur lecteur réseau
   (le mode WAL y est déconseillé) ; `foreign_keys = ON` ; `quick_check` à chaque ouverture.
 - **Migrations par module**, identifiants `module.NNNN_nom`, jamais modifiées après livraison. Un espace contenant une
@@ -217,7 +217,7 @@ configuré dans le Studio ne demande aucune migration de schéma.
 
 | Sujet | État | Suite prévue |
 |---|---|---|
-| La partie locale reste synchrone dans son processus (SQLite synchrone) : deux appels de l'écran s'y suivent | La fenêtre ne se fige plus (US-017, D-331 : banc de 20 000 éléments, boucle principale < 20 ms) ; un appel long retarde l'appel suivant de l'écran | Traitements lourds en fils de travail dans la partie locale si un écran le demande ; remplacement de `node:sqlite` restant (US-014) |
+| La partie locale reste synchrone dans son processus (SQLite synchrone) : deux appels de l'écran s'y suivent | La fenêtre ne se fige plus (US-017, D-331 : banc de 20 000 éléments, boucle principale < 20 ms) ; un appel long retarde l'appel suivant de l'écran | Traitements lourds en fils de travail dans la partie locale si un écran le demande |
 | Module natif de SQLite chiffrant (D-315) absent ou différent dans le paquet | Contrôlé par `scripts/check-package.mjs` (`resources/sqlite`) | Version figée dans `package.json` ; module N-API, indépendant de la version d'Electron |
 | Droits et rôles | Non implémentés (mode local individuel) | UC-36, après arbitrage A5 |
 | Glisser-déposer du Kanban | Alternative clavier par la fiche de l'objet (boutons de transition) | Raccourcis clavier dédiés à étudier |

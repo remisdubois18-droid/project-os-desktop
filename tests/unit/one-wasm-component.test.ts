@@ -108,10 +108,19 @@ describe('chargement par plateforme (la plateforme est un paramètre interne, ja
     const status = await oneStatusForTarget(windows, { expectedManifestSha256: realManifestHash() });
     expect(status).toMatchObject({ available: true, reason: 'AVAILABLE', component: { platform: 'win32', arch: 'x64', binarySha256: sha(realModule()) } });
   });
-  it('sous Windows réel le lecteur reste inactif tant que la tranche W3d ne l’a pas levé', async () => {
+  it('D-341 (W3d) : sous Windows le produit active le lecteur ; une autre plateforme reste refusée sans processus lancé', async () => {
     const spy = vi.spyOn(processRunner, 'runNodeModule');
     const original = Object.getOwnPropertyDescriptor(process, 'platform')!;
+    const originalArch = Object.getOwnPropertyDescriptor(process, 'arch')!;
+    // Composant fabriqué sans import (sonde refusée) : prouve que le produit va jusqu'au composant, sans le qualifier.
+    const component = fabricatedComponent(fakeModule({}));
+    vi.stubEnv('PROJECT_OS_ONE_DIR', component.directory);
     Object.defineProperty(process, 'platform', { value: 'win32' });
+    Object.defineProperty(process, 'arch', { value: 'x64' });
+    try { expect(await oneStatus()).not.toMatchObject({ reason: 'UNSUPPORTED_PLATFORM' }); }
+    finally { Object.defineProperty(process, 'platform', original); Object.defineProperty(process, 'arch', originalArch); }
+    Object.defineProperty(process, 'platform', { value: 'darwin' });
+    spy.mockClear();
     try { expect(await oneStatus()).toMatchObject({ available: false, reason: 'UNSUPPORTED_PLATFORM', component: null }); }
     finally { Object.defineProperty(process, 'platform', original); }
     expect(spy).not.toHaveBeenCalled();

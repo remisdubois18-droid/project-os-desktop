@@ -164,3 +164,19 @@ describe('frontières : réexportation nommée des icônes (revue Q23B-4)', () =
     expect(r.status).toBe(1);
   });
 });
+
+describe('frontières : `node:sqlite` refusé (D-342, US-014)', () => {
+  it.each([
+    ['la partie locale', 'src/backend/db/autre.ts'],
+    ['un module backend', 'src/backend/modules/search/x.ts'],
+    ['la couche main', 'src/main/x.ts'],
+  ])('%s : refusé', (_label, path) => {
+    const r = check({ [path]: "import { DatabaseSync } from 'node:sqlite';\nexport const d = DatabaseSync;\n" });
+    expect(r.status).toBe(1);
+    expect(r.out).toMatch(/node:sqlite/);
+  });
+
+  it('les autres modules intégrés de Node restent permis', () => {
+    expect(check({ 'src/backend/db/autre.ts': "import { join } from 'node:path';\nexport const j = join;\n" }).status).toBe(0);
+  });
+});

@@ -28,6 +28,7 @@ npm run dev           # construire et lancer l'application
 npm run test:rapide   # essais rapides (noyau et interface, quelques minutes)
 npm run check         # types, frontières, suite Vitest complète
 npm run test:e2e      # parcours de bout en bout dans l'application réelle
+npm run prepare:composants  # Java réduit et lecteur Access livrés (à faire avant dist:win)
 npm run dist:win      # installateur Windows (release/)
 ```
 
