@@ -51,7 +51,7 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | UC-36 | Comptes, rôles, droits | retiré de la V1 (D-312, D-313) | Un seul utilisateur par poste : comptes, rôles et droits retirés avec le travail en équipe. |
 | UC-37 | Historique | vérifié (Linux) | `resilience.spec.ts`, `history-amont.spec.ts` |
 | UC-38 | Extensions | vérifié (Linux), code isolé compris (bac à sable réel, compte non root) | `fin-b2-extension-isolee.spec.ts`, `extensions.spec.ts`, `extension-origin.spec.ts` |
-| UC-39 | Connecteurs | vérifié (Linux) | `connectors-sources.spec.ts`, `connectors.spec.ts`, `connectors-webdav.spec.ts` |
+| UC-39 | Connecteurs | vérifié (Linux) | `connectors-sources.spec.ts`, `connectors.spec.ts`, `connectors-webdav.spec.ts`, `conn-glpi.spec.ts` |
 | UC-40 | Fournisseurs | vérifié (Linux) sur serveur simulé | `fin-b2-fournisseurs.spec.ts`, `providers.spec.ts`, `vault.spec.ts` |
 | UC-41 | Assistants IA | vérifié (Linux) sur serveur simulé ; Claude branché (D-318), changements proposés validés un par un (D-324) ; masquage mesuré, rappel 100 % sur 387 cas (77,3 % avant), aperçu exigé avant tout envoi (D-344, `docs/qualite/MESURE_ANONYMISATION.md`) | `assistant-ia-claude.spec.ts`, `assistant-ia-actions.spec.ts`, `fin-b2-fournisseurs.spec.ts` |
 | UC-42 | Collaboration à plusieurs postes | retiré de la V1 (D-312, D-313) | Ni synchronisation ni point partagé ; un projet s'échange par fichier (`projectfile`). |
@@ -81,6 +81,7 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | 41 | La fenêtre ne se fige plus : partie locale dans un processus séparé | D-331 |
 | 39 | Planning : avancement et référence échangés avec MS Project, retard reporté, avancement dans la fiche | D-337 |
 | 43 | Menu par activité, mots simples, coffre proposé au premier secret, fichiers choisis par dialogue | D-340 |
+| — | GLPI : tickets d'un projet lus sans fichier (clé d'accès personnelle, GLPI 10 à 12, simulé) | D-347 |
 
 Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre-decisions.spec.ts`,
 `recherche-plein-texte.spec.ts`, `ep14-rappels-arriere-plan.spec.ts`, `planning-recalcul.spec.ts`,
