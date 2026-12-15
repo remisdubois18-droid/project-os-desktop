@@ -22,7 +22,7 @@ import { COPY_PLACE, type MountRefusal, WRITE_FAILURE, isAbsent } from './servic
 
 /** Taille des blocs de la lecture et de l'écriture en flux d'un document (1 Mio). */
 export const DOCUMENT_CHUNK_BYTES = 1024 * 1024;
-export let copyChunk: Buffer | undefined;
+let copyChunk: Buffer | undefined;
 
 /**
  * Lecture et écriture d'un bloc de la copie en flux. Remplaçables par un essai seulement (disque plein simulé, relevé de

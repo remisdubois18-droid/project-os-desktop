@@ -59,8 +59,8 @@ const SOURCES = import.meta.glob(
   [
     '../../src/renderer/features/providers/ProviderDialog.tsx',
     '../../src/renderer/features/providers/ProvidersPage.tsx',
-    '../../src/backend/modules/providers/service.ts',
-    '../../src/backend/modules/recordings/service.ts',
+    '../../src/backend/modules/providers/service*.ts',
+    '../../src/backend/modules/recordings/service*.ts',
     '../../src/backend/modules/providers/localEngine.ts',
     '../../src/backend/stt-worker.ts',
   ],
@@ -150,6 +150,9 @@ describe('C2 — vocabulaire du panneau', () => {
       ['src/renderer/features/providers/ProvidersPage.tsx', /id="providers-transcription"|config\.embedded|dataSent =/],
       ['src/backend/modules/providers/service.ts', /local \? 'Lancez|steps\.push\(\{ label: 'M|Contrôle mené|Moteur de transcription incomplet|préparé et transcrit sur ce poste|contrôle du moteur lors|Transcription locale échouée|Audio préparé absent|Le son préparé|Le fichier de travail/],
       ['src/backend/modules/recordings/service.ts', /préparé et transcrit sur ce poste|moteur de transcription est inclus|moteur de transcription sur ce poste|Le son préparé|Renseignez d’abord la notice|La notice garde un passage|annulée à la demande/],
+      // US-053 (D-343) : phrases passées dans les couches du service des enregistrements.
+      ['src/backend/modules/recordings/service-base.ts', /La notice garde un passage/],
+      ['src/backend/modules/recordings/service-capture.ts', /Renseignez d’abord/],
       ['src/backend/modules/providers/localEngine.ts', /LocalSttError\('|detail: /],
       ['src/backend/stt-worker.ts', /fail\('|Le contrôle du moteur|Le moteur de transcription est introuvable/],
     ];
