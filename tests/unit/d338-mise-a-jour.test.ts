@@ -33,7 +33,7 @@ const sha = (b: Uint8Array) => createHash('sha256').update(b).digest('hex');
 /** Avis signé pour `installer` (octets), version et clé données ; `mutate` modifie le contenu avant signature. */
 function manifestFor(privateKey: KeyObject, keyId: string, installer: Uint8Array, version: string, opts: { file?: string; mutate?: (p: Record<string, unknown>) => void } = {}): string {
   const file = opts.file ?? `Project-OS-Setup-${version}.exe`;
-  const p: Record<string, unknown> = { product: 'project-os', version, publishedAt: '2026-12-15', notes: 'Corrections.\nNouveautés.', platform: 'win32-x64', installer: { file, size: installer.byteLength, sha256: sha(installer) } };
+  const p: Record<string, unknown> = { product: 'project-os', version, publishedAt: '2026-12-15', notes: 'Corrections.\nNouveautés.', platform: 'win32-x64', installers: { leger: { file, size: installer.byteLength, sha256: sha(installer) } } };
   opts.mutate?.(p);
   const payload = JSON.stringify(p);
   return JSON.stringify({ format: 1, keyId, payload, signature: sign(null, Buffer.from(payload), privateKey).toString('base64') });
@@ -61,6 +61,7 @@ function harness(over: Partial<UpdaterDeps> & { stored?: StoredUpdateSettings } 
     keys: [],
     windowsThumbprints: [],
     platform: 'win32-x64',
+    edition: 'leger',
     cannotInstall: null,
     read: () => stored,
     write: (n) => void (stored = n),
@@ -108,9 +109,19 @@ describe('règles pures', () => {
     expect(installerUrlOf('https://exemple.fr/v/project-os-update.json', '../x.exe')).toBeNull();
   });
   it('contenu signé : forme stricte (produit, plateforme, empreinte, champ inconnu)', () => {
-    const ok = { product: 'project-os', version: '1.0.0', publishedAt: '2026-12-15', notes: '', platform: 'win32-x64', installer: { file: 'Project-OS-Setup-1.0.0.exe', size: 10, sha256: 'a'.repeat(64) } };
+    const inst = { file: 'Project-OS-Setup-1.0.0.exe', size: 10, sha256: 'a'.repeat(64) };
+    const ok = { product: 'project-os', version: '1.0.0', publishedAt: '2026-12-15', notes: '', platform: 'win32-x64', installers: { leger: inst } };
     expect(parseUpdatePayload(JSON.stringify(ok)).version).toBe('1.0.0');
-    for (const bad of [{ ...ok, product: 'autre' }, { ...ok, platform: 'linux-x64' }, { ...ok, installer: { ...ok.installer, sha256: 'A'.repeat(64) } }, { ...ok, extra: 1 }, { ...ok, installer: { ...ok.installer, size: 0 } }]) {
+    expect(parseUpdatePayload(JSON.stringify({ ...ok, installers: { complet: inst } })).installers.complet).toEqual(inst);
+    for (const bad of [
+      { ...ok, product: 'autre' },
+      { ...ok, platform: 'linux-x64' },
+      { ...ok, installers: { leger: { ...inst, sha256: 'A'.repeat(64) } } },
+      { ...ok, extra: 1 },
+      { ...ok, installers: { leger: { ...inst, size: 0 } } },
+      { ...ok, installers: {} },
+      { ...ok, installers: { autre: inst } },
+    ]) {
       expect(() => parseUpdatePayload(JSON.stringify(bad))).toThrow(/refusé/);
     }
   });
@@ -120,7 +131,7 @@ describe('avis de version signé', () => {
   const { privateKey, trusted } = keyPair();
   const bytes = Buffer.from('installateur');
   it('accepté : signé par une clé connue', () => {
-    expect(verifyUpdateManifest(manifestFor(privateKey, trusted.id, bytes, '1.0.0'), [trusted]).installer.sha256).toBe(sha(bytes));
+    expect(verifyUpdateManifest(manifestFor(privateKey, trusted.id, bytes, '1.0.0'), [trusted]).installers.leger?.sha256).toBe(sha(bytes));
   });
   it('refusé : contenu modifié après signature (empreinte remplacée)', () => {
     const env = JSON.parse(manifestFor(privateKey, trusted.id, bytes, '1.0.0')) as { payload: string };
@@ -389,6 +400,27 @@ describe('installer', () => {
     expect(ok.u.state().windowsSignature).toBe('required');
   });
 
+  it('édition du poste : un poste « complet » prend l’installateur complet ; édition non publiée : refus dit en clair', async () => {
+    const dir = tmp('deux');
+    const leger = Buffer.from('léger '.repeat(1000));
+    const complet = Buffer.from('complet '.repeat(3000));
+    writeFileSync(join(dir, 'Project-OS-Setup-0.10.0.exe'), leger);
+    writeFileSync(join(dir, 'Project-OS-Setup-0.10.0-complet.exe'), complet);
+    writeFileSync(
+      join(dir, UPDATE_MANIFEST_NAME),
+      manifestFor(privateKey, trusted.id, leger, '0.10.0', {
+        mutate: (p) => void ((p.installers as Record<string, unknown>).complet = { file: 'Project-OS-Setup-0.10.0-complet.exe', size: complet.length, sha256: sha(complet) }),
+      }),
+    );
+    const h = harness({ keys: [trusted], edition: 'complet', stored: { source: { kind: 'folder', path: dir }, autoCheck: true, lastCheckDay: null } });
+    expect((await h.u.check('manual')).available?.size).toBe(complet.length);
+    expect(await h.u.install('0.10.0')).toEqual({ outcome: 'restarting' });
+    expect(readFileSync(join(h.downloads, '0.10.0', 'Project-OS-Setup-0.10.0-complet.exe'))).toEqual(complet);
+    const onlyLeger = folderHarness('0.10.0', { edition: 'complet' });
+    expect(await onlyLeger.u.check('manual')).toMatchObject({ outcome: 'failed', message: expect.stringMatching(/pas publiée en installateur complet/) });
+    expect(await onlyLeger.u.install('0.10.0')).toMatchObject({ outcome: 'failed', message: expect.stringMatching(/pas publiée en installateur complet/) });
+  });
+
   it('une seule installation à la fois', async () => {
     const h = folderHarness();
     await h.u.install('0.10.0');
@@ -423,7 +455,15 @@ describe('outils de publication', () => {
     const signed = execFileSync(process.execPath, ['scripts/update/sign-release.mjs', installer, '--key', keyFile, '--notes', join(dir, 'notes.txt'), '--version', '0.10.0', '--date', '2026-12-15'], { encoding: 'utf8', stdio: 'pipe' });
     expect(signed).toMatch(/Avis de version écrit/);
     const p = verifyUpdateManifest(readFileSync(join(dir, UPDATE_MANIFEST_NAME), 'utf8'), [{ id, publicKeyPem: pem, label: 'essai' }]);
-    expect(p).toMatchObject({ version: '0.10.0', notes: 'Ligne 1\nLigne 2', installer: { file: 'Project-OS-Setup-0.10.0.exe', sha256: sha(readFileSync(installer)) } });
+    expect(p).toMatchObject({ version: '0.10.0', notes: 'Ligne 1\nLigne 2', installers: { leger: { file: 'Project-OS-Setup-0.10.0.exe', sha256: sha(readFileSync(installer)) } } });
+    expect(p.installers.complet).toBeUndefined();
+    // Les deux installateurs (D-334) : chacun dans son édition.
+    const complet = join(dir, 'Project-OS-Setup-0.10.0-complet.exe');
+    writeFileSync(complet, Buffer.from('installateur complet de test'));
+    execFileSync(process.execPath, ['scripts/update/sign-release.mjs', installer, complet, '--key', keyFile, '--version', '0.10.0'], { stdio: 'pipe' });
+    const both = verifyUpdateManifest(readFileSync(join(dir, UPDATE_MANIFEST_NAME), 'utf8'), [{ id, publicKeyPem: pem, label: 'essai' }]);
+    expect(both.installers.leger?.file).toBe('Project-OS-Setup-0.10.0.exe');
+    expect(both.installers.complet).toEqual({ file: 'Project-OS-Setup-0.10.0-complet.exe', size: readFileSync(complet).length, sha256: sha(readFileSync(complet)) });
     const wrongName = join(dir, 'Project-OS-Setup-0.8.0.exe');
     writeFileSync(wrongName, 'x');
     expect(() => execFileSync(process.execPath, ['scripts/update/sign-release.mjs', wrongName, '--key', keyFile, '--version', '0.10.0'], { stdio: 'pipe' })).toThrow();
