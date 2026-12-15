@@ -8,7 +8,7 @@ import { PosError } from '../../../core/contracts/errors';
 import { newId } from '../../../core/domain/ids';
 import { entriesFromColumns } from '../../../core/imports/saved-mappings';
 import type { WorkspaceSession } from '../../workspace/session';
-import { IMPORT_ENTITY } from './service';
+import { IMPORT_ENTITY } from './service-support';
 
 interface Row {
   id: string;

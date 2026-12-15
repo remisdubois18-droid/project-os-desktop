@@ -10,7 +10,8 @@ import type { ExtensionsApi } from '../../../core/contracts/api';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
 import { extensionsMigrations } from './migrations';
 import { codeRuleFor } from './code-rule';
-import { ExtensionService, closeStaleRuns } from './service';
+import { ExtensionService } from './service';
+import { closeStaleRuns } from './service-support';
 import { attachExtensionScheduler } from './scheduler';
 
 const service = (ctx: ModuleContext) => {

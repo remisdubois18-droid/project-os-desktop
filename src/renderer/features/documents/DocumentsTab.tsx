@@ -18,6 +18,7 @@ import { CreateDeliverableDialog } from './CreateDeliverableDialog';
 import { DocumentView } from './DocumentView';
 import { ExampleModelCard } from './ExampleModelCard';
 import { GenerateDialog } from './GenerateDialog';
+import { MergeDialog } from './MergeDialog';
 
 /**
  * x-e (EXT-E3) : après la génération du dossier d'exploitation, le geste de remise au support. L'accusé est un visa reçu daté (D-301)
@@ -101,6 +102,8 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
   const [requested] = useState(() => takeRequestedDocument(ctx.project.id));
   const [selected, setSelected] = useState<string | null>(() => requested?.documentId ?? null);
   const [generating, setGenerating] = useState(false);
+  /** D-345 (US-052) : « Générer depuis une liste » ouvert. */
+  const [merging, setMerging] = useState(false);
   const [adding, setAdding] = useState(false);
   /** Modèle choisi pour ouvrir « Générer un document » directement (modèle d'exemple ajouté). */
   const [generateWith, setGenerateWith] = useState<string | null>(null);
@@ -136,6 +139,11 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
           {writable && (
             <Button variant="primary" onClick={() => setGenerating(true)} className="documents-wide-btn">
               Générer un document
+            </Button>
+          )}
+          {writable && (
+            <Button onClick={() => setMerging(true)} className="documents-wide-btn">
+              Générer depuis une liste…
             </Button>
           )}
           {canAdd && (
@@ -223,6 +231,17 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
             setDeliverable({ step: 'generate', title, key });
             setGenerateWith(templateId);
             setGenerating(true);
+          }}
+        />
+      )}
+      {merging && (
+        <MergeDialog
+          ctx={ctx}
+          onClose={() => setMerging(false)}
+          onDone={(id) => {
+            setMerging(false);
+            setQuery('');
+            setSelected(id);
           }}
         />
       )}
