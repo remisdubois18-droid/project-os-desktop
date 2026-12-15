@@ -12,7 +12,7 @@
 // n'est jamais annoncé comme réussi (« ne pas diffuser »).
 import { spawnSync } from 'node:child_process';
 import { readFileSync, rmSync } from 'node:fs';
-import { isEntryPoint, isRecetteBuild } from './check-package.mjs';
+import { isCompleteBuild, isEntryPoint, isRecetteBuild } from './check-package.mjs';
 import { DISTRIBUTED_VERSIONS } from './distributed-versions.mjs';
 
 export const UNPACKED = 'release/win-unpacked';
@@ -78,7 +78,9 @@ export function distWin({ run, probe, rm, readFile, error, platform, env: baseEn
   }
   if (!passed(r)) return failureCode(r);
 
-  const installer = [`release/Project-OS-Setup-${version}.exe`, `release/Project-OS-Setup-${version}.exe.blockmap`];
+  // Installateur complet (D-334, `POS_DIST_COMPLET=1`) : nom distinct, pour ne jamais le confondre avec le léger.
+  const variant = isCompleteBuild(baseEnv) ? '-complet' : '';
+  const installer = [`release/Project-OS-Setup-${version}${variant}.exe`, `release/Project-OS-Setup-${version}${variant}.exe.blockmap`];
   // Chaque fichier est tenté, même si le précédent résiste (un .exe verrouillé ne doit pas empêcher de retirer son
   // .blockmap) ; chaque refus est signalé avec son exception. Rend `true` si les deux retraits ont réussi (issue #8).
   const removeInstaller = () => {
@@ -117,6 +119,7 @@ export function distWin({ run, probe, rm, readFile, error, platform, env: baseEn
   // Paquet de recette (SEC-02, `POS_DIST_RECETTE=1`, jamais diffusé) : débogueur de Node gardé pour Playwright
   // (parcours sur l'application installée) ; RunAsNode reste coupé. L'inspection attend alors ce seul écart.
   if (isRecetteBuild(env)) args.push('-c.electronFuses.enableNodeCliInspectArguments=true');
+  if (variant) args.push('-c.nsis.artifactName=Project-OS-Setup-${version}-complet.${ext}');
   if (platform !== 'win32') {
     let wine;
     try {
