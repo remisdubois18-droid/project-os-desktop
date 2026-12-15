@@ -621,7 +621,7 @@ if (!app.requestSingleInstanceLock()) {
       // `PROJECT_OS_WORKSPACES_DIR` est un aiguillage de développement (SEC-A-1) : ignoré en empaqueté.
       defaultWorkspacesDir: (app.isPackaged ? undefined : process.env.PROJECT_OS_WORKSPACES_DIR) ?? join(app.getPath('documents'), APP_NAME),
       defaultUserName: safeUserName(),
-      // Coffre des secrets du poste (CH-87, SEC-01, décision propriétaire) : le gestionnaire délègue au
+      // Coffre à mots de passe du poste (CH-87, SEC-01, décision propriétaire) : le gestionnaire délègue au
       // coffre actif — trousseau du système (`secrets.json`, chiffrement safeStorage réel, jamais le
       // repli « texte simple » de Linux), coffre applicatif `.posvault` déclaré/créé ; jamais de clair
       // (D-325). Aiguillage de développement (ignoré en empaqueté) :

@@ -46,7 +46,7 @@ const transcription = (embedded: boolean) =>
     enabled: false,
   }) as unknown as ProviderConfig;
 
-const O22 = 'Votre accord ne couvre pas : la transcription d’une réunion. L’envoi sera refusé tant que l’accord n’est pas renouvelé dans « Fournisseurs ».';
+const O22 = 'Votre accord ne couvre pas : la transcription d’une réunion. L’envoi sera refusé tant que l’accord n’est pas renouvelé dans « Services d’IA ».';
 const text = (html: string) => html.replace(/<[^>]+>/g, '').replace(/&#x27;|&#39;/g, '’').replace(/&quot;/g, '"');
 
 describe('AP-FIN-A — fenêtre d’activation d’une connexion de transcription', () => {

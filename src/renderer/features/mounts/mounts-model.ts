@@ -1,5 +1,5 @@
 /**
- * Rubrique « Disques montés dans un dossier » (D233-DISQUE-SANS-LETTRE, 1b-β) : textes et logique pure, sans écran.
+ * Rubrique « Dossiers à autoriser » (D233-DISQUE-SANS-LETTRE, 1b-β) : textes et logique pure, sans écran.
  * Le chemin d'un dossier (`StationMount.path`) sert au seul geste (autoriser, retirer) : il peut porter un identifiant,
  * mot proscrit à l'écran. Il n'est jamais écrit dans un texte, un titre ou un libellé de cette rubrique.
  */
@@ -7,7 +7,7 @@ import type { StationMount, StationMounts } from '../../../core/contracts/api/co
 import type { call as Call } from '../../api/client';
 
 export const MOUNTS_SECTION_KEY = 'disques-montes';
-export const MOUNTS_SECTION_LABEL = 'Disques montés dans un dossier';
+export const MOUNTS_SECTION_LABEL = 'Dossiers à autoriser';
 
 export const MOUNTS_INTRO =
   'Sous Windows, un disque peut être monté dans un dossier sans lettre de lecteur. Project OS ne peut pas vérifier où mène un tel dossier : il refuse de s’en servir quand c’est un dossier qu’il a créé lui-même. Le reste du logiciel continue de fonctionner.';

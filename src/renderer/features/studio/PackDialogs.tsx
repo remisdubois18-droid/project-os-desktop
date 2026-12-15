@@ -8,6 +8,7 @@ import type { MethodVersionRecord, MethodVersionSummary } from '../../../core/co
 import { METHOD_KEY_PATTERN } from '../../../core/contracts/method';
 import { ApiError, call, toApiError } from '../../api/client';
 import { Badge, Button, ErrorBanner, FormField, Modal, formatDateTime } from '../../components/ui';
+import { FileChoice } from '../../components/file-choice';
 import { useToast } from '../../components/toast';
 import { plural } from '../../components/text';
 import { isAllowed } from '../../components/permissions';
@@ -97,22 +98,17 @@ export function ExportDialog({ method, onClose }: { method: MethodVersionSummary
         <p className="hint small" id="studio-export-sign-hint">
           Facultatif. La signature montre quel ordinateur a fait le fichier, et qu’il n’a pas changé depuis. Elle ne cache rien et n’autorise rien. Un fichier non signé reste importable. Une méthode au format 1 ne se signe pas. Même coché « Exporter sans mon nom », l’identifiant de cet ordinateur est dans le fichier.
         </p>
-        <FormField label="Fichier de destination" htmlFor="studio-export-path" hint={`Chemin complet, par exemple …/${fileName}`}>
-          <div className="input-row">
-            <input id="studio-export-path" value={path} onChange={(e) => { setPath(e.target.value); setExisting(false); }} />
-            <Button
-              onClick={async () => {
-                try {
-                  const chosen = await browse('save', fileName);
-                  if (chosen) setPath(chosen);
-                } catch (e) {
-                  setError(toApiError(e));
-                }
-              }}
-            >
-              Parcourir…
-            </Button>
-          </div>
+        <FormField label="Fichier de destination" htmlFor="studio-export-path">
+          <FileChoice
+            id="studio-export-path"
+            value={path}
+            choose={() => browse('save', fileName)}
+            onChosen={(chosen) => {
+              setPath(chosen);
+              setExisting(false);
+            }}
+            onError={setError}
+          />
         </FormField>
         {existing && (
           <div className="banner banner-warning" role="alert">
@@ -251,13 +247,12 @@ export function ImportDialog({ onClose, onImported }: { onClose: () => void; onI
     };
   }, []);
 
-  const read = async (e?: FormEvent) => {
-    e?.preventDefault();
+  const read = async (chosen: string) => {
     setBusy(true);
     setError(null);
     setPreview(null);
     try {
-      const p = await call('studio.readPack', { path: path.trim() });
+      const p = await call('studio.readPack', { path: chosen });
       setPreview(p);
       setTargetKey(p.suggestedKey ?? p.key);
     } catch (err) {
@@ -318,28 +313,19 @@ export function ImportDialog({ onClose, onImported }: { onClose: () => void; onI
       }
     >
       <ErrorBanner error={error} />
-      <form onSubmit={read}>
-        <FormField label="Fichier du pack" htmlFor="studio-import-path" hint="Chemin complet d’un fichier exporté depuis Project OS.">
-          <div className="input-row">
-            <input id="studio-import-path" value={path} onChange={(e) => setPath(e.target.value)} />
-            <Button
-              onClick={async () => {
-                try {
-                  const chosen = await browse('open');
-                  if (chosen) setPath(chosen);
-                } catch (e) {
-                  setError(toApiError(e));
-                }
-              }}
-            >
-              Parcourir…
-            </Button>
-            <Button type="submit" disabled={busy || !path.trim()}>
-              Lire le pack
-            </Button>
-          </div>
+        <FormField label="Fichier du pack" htmlFor="studio-import-path" hint="Un fichier exporté depuis Project OS ; il est lu dès qu’il est choisi.">
+          <FileChoice
+            id="studio-import-path"
+            value={path}
+            disabled={busy}
+            choose={() => browse('open')}
+            onChosen={(chosen) => {
+              setPath(chosen);
+              void read(chosen);
+            }}
+            onError={setError}
+          />
         </FormField>
-      </form>
       {preview && (
         <>
           <PackPreviewBody preview={preview} sharing={sharing} />

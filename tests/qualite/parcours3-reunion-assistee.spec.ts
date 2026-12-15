@@ -35,7 +35,7 @@ async function preparer(
   await r1.getByRole('button', { name: 'Enregistrer les notes générales' }).click();
 
   // 2. Fournisseur local (protocole compatible OpenAI) vers le serveur simulé ; activation consentie.
-  await nav(page).getByRole('button', { name: 'Fournisseurs', exact: true }).click();
+  await nav(page).getByRole('button', { name: 'Services d’IA', exact: true }).click();
   await page.locator('tr[data-provider="ollama"]').getByRole('button', { name: 'Configurer…' }).click();
   const cfg = page.getByRole('dialog');
   await cfg.getByLabel('Adresse du point d’accès').fill(server.base.openai);

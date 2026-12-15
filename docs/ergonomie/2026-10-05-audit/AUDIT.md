@@ -38,7 +38,7 @@ Gravité : **B** = bloquant pour un débutant ; **G** = gênant ; **C** = cosmé
 
 | N° | Écran | Constat (texte exact entre « ») | Capture | Gravité | Critère enfreint |
 |---|---|---|---|---|---|
-| 1 | Barre latérale | 17 entrées à plat, sans titre de groupe ni icône : « Projets », « Portefeuille », « Import », « Connecteurs », « Méthodes », « Packs d'éléments », « Extensions », « Fournisseurs », « Enregistrements », « Modèles de documents », « Formats pris en charge », « Mise en place de l'équipe », « Membres et rôles », « Point de synchronisation », « Point sur ce poste », « Journal », « Sauvegarde et restauration ». Réglages rares et travail quotidien au même niveau. | 04, 40 | B | Bastien-Scapin (B-S) : groupement par la localisation ; charge de travail. Nielsen 8 (minimalisme) |
+| 1 | Barre latérale | 17 entrées à plat, sans titre de groupe ni icône : « Projets », « Portefeuille », « Import », « Connecteurs », « Méthodes », « Packs d'éléments », « Extensions », « Services d’IA », « Enregistrements », « Modèles de documents », « Types de fichiers lus », « Mise en place de l'équipe », « Membres et rôles », « Point de synchronisation », « Point sur ce poste », « Journal », « Sauvegarde et restauration ». Réglages rares et travail quotidien au même niveau. | 04, 40 | B | Bastien-Scapin (B-S) : groupement par la localisation ; charge de travail. Nielsen 8 (minimalisme) |
 | 2 | Barre latérale | À 1280 × 800, la barre défile dès le premier projet : « Changer d'espace » et le nom du compte sortent de l'écran. Noms de projets tronqués : « Déploiement de la téléph… ». | 11, 61 | G | B-S : lisibilité ; Nielsen 6 |
 | 3 | Après ouverture de l'espace | Aucun écran transversal « Mon travail » : l'écran d'arrivée est la liste des projets. Les cartes projet disent « 1 en cours ou à faire · 0 terminé » mais pas le retard. La vision produit (`docs/PRODUCT_VISION.md`) attend pour le débutant « une prochaine action compréhensible ». | 60, 04 | B | Nielsen 6 (reconnaître plutôt que se souvenir) ; B-S : guidage, incitation |
 | 4 | Toute l'application | Aucune entrée « Aide », aucun lien vers le guide. Le guide existe pourtant (`docs/guide/`, 13 chapitres) mais hors de l'application. | 04 | B | Nielsen 10 (aide et documentation) |
@@ -65,7 +65,7 @@ Gravité : **B** = bloquant pour un débutant ; **G** = gênant ; **C** = cosmé
 | 25 | Portefeuille (tableau) | « Non applicable : La méthode du projet ne définit ni phases ni type de jalon (trait « milestone »). » | 41 (texte) | G | Nielsen 2 ; B-S : signifiance |
 | 26 | Dépendances | Vocabulaire « Élément du projet (aval) », « Dépend de (amont) » ; bouton « Exporter le graphe (.vsdx)… » en tête d'un onglet de pilotage. | 12 | G | Nielsen 2 |
 | 27 | Fournisseurs | Page de 3 144 px (≈ 4 écrans, 1 067 mots). État de test interne affiché : « testé sur serveur simulé », « Compatibilité avec le service réel à vérifier lors d'une recette avec un compte réel (non faite). », colonne « Protocole » (« openai », « anthropic »), code de décision « (R-31) ». | 47 | G | Nielsen 2, 8 |
-| 28 | Formats pris en charge | Page de 5 934 px (≈ 7 écrans, 1 548 mots). Jargon interne : colonnes « Module » (« Documents chantier L »), « Lot » (« FMT-1 », « existant »), pastilles « couvert F3 ». Phrase incohérente pour un lecteur : « 39 format(s) pris en charge sur 34 inventoriés. » ; « L'ouverture réelle dans Word, Excel ou LibreOffice reste à vérifier en recette. » | 50 | G | Nielsen 2, 8 ; B-S : signifiance |
+| 28 | Types de fichiers lus | Page de 5 934 px (≈ 7 écrans, 1 548 mots). Jargon interne : colonnes « Module » (« Documents chantier L »), « Lot » (« FMT-1 », « existant »), pastilles « couvert F3 ». Phrase incohérente pour un lecteur : « 39 format(s) pris en charge sur 34 inventoriés. » ; « L'ouverture réelle dans Word, Excel ou LibreOffice reste à vérifier en recette. » | 50 | G | Nielsen 2, 8 ; B-S : signifiance |
 | 29 | Point de synchronisation | « État : testé sur serveur simulé : entités du noyau, droits de l'équipe et conflits (C3, C4) ; fichiers non synchronisés (C5) ». | 53 | G | Nielsen 2 |
 | 30 | Point sur ce poste | Le menu dit « Point sur ce poste », le titre dit « Point de synchronisation sur ce poste ». Texte : « (testé (tests automatisés du dépôt) ; Windows et installation chez un exploitant : non vérifiés) » ; champ « Port ». | 54 | G | Nielsen 4 ; B-S : homogénéité |
 | 31 | Équipe | Quatre entrées de menu pour un même sujet (« Mise en place de l'équipe », « Membres et rôles », « Point de synchronisation », « Point sur ce poste »), alors qu'en espace individuel trois d'entre elles disent seulement de passer par une autre. | 51 à 54 | G | B-S : groupement ; Nielsen 8 |
@@ -134,7 +134,7 @@ Points forts **vérifiés** (à garder) :
 8. Fournisseurs
 9. Enregistrements
 10. Modèles de documents
-11. Formats pris en charge
+11. Types de fichiers lus
 12. Mise en place de l'équipe
 13. Membres et rôles
 14. Point de synchronisation
@@ -158,10 +158,10 @@ Barre latérale en **6 entrées principales + Aide**, avec des sous-entrées rep
 | **Mon travail** (nouvel écran d'arrivée) | Mes actions en retard ; à échéance cette semaine ; mes prochaines réunions ; décisions attendues ; propositions à valider ; tous projets confondus. | Nouveau (données déjà calculées par le tableau de bord de chaque projet) |
 | **Projets** | Liste des projets (sous-liste dans la barre) ; bouton « Importer un projet » dans l'écran ; onglet « Vue d'ensemble » = Portefeuille. | Projets, Portefeuille, Import |
 | **Réunions** | Toutes les réunions à venir et passées, tous projets ; réglages d'enregistrement dans un onglet « Enregistrement ». | Onglet Réunions des projets (vue transversale nouvelle), Enregistrements |
-| **Documents** | Modèles de documents ; lien « Formats pris en charge » vers l'Aide. | Modèles de documents, Formats pris en charge |
+| **Documents** | Modèles de documents ; lien « Types de fichiers lus » vers l'Aide. | Modèles de documents, Types de fichiers lus |
 | **Équipe** | Un seul écran à onglets : Membres et rôles · Mise en place (assistant) · Synchronisation (point de l'équipe et point sur ce poste). En espace individuel : une seule carte « Travailler à plusieurs » qui lance l'assistant. | Mise en place de l'équipe, Membres et rôles, Point de synchronisation, Point sur ce poste |
 | **Réglages** | Méthodes (Studio) · Packs d'éléments · Extensions · Connecteurs · Assistants et services (Fournisseurs) · Sauvegarde et restauration · Journal. | Méthodes, Packs, Extensions, Connecteurs, Fournisseurs, Sauvegarde, Journal |
-| **Aide** (en bas) | Guide (chapitres de `docs/guide/` embarqués) · Formats pris en charge · État de vérification des fonctions (ce qui est « testé sur serveur simulé ») · À propos. | Nouveau ; Formats ; textes d'état aujourd'hui dispersés |
+| **Aide** (en bas) | Guide (chapitres de `docs/guide/` embarqués) · Types de fichiers lus · État de vérification des fonctions (ce qui est « testé sur serveur simulé ») · À propos. | Nouveau ; Formats ; textes d'état aujourd'hui dispersés |
 
 **Onglets du projet** (proposition) : 6 onglets au lieu de 12 à 20.
 

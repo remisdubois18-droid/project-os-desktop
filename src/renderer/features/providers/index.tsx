@@ -1,6 +1,6 @@
 /**
  * Module d'interface « providers » — responsable : Chantier M — Fournisseurs (UC-39 outils, UC-40, UC-41).
- * Section d'espace « Fournisseurs » (catalogue et états, connexions, clé dans le coffre du poste, test, activation
+ * Section d'espace « Services d’IA » (catalogue et états, connexions, clé dans le coffre du poste, test, activation
  * après accord sur les données envoyées). Onglet de projet « Assistants » seulement si un assistant est activé ou si le
  * projet a déjà des envois (`hasProjectData` du module backend) : la liste des onglets figée par
  * `tests/e2e/tranche1.spec.ts` ne change pas tant qu'aucun assistant n'est activé. Panneau des propositions d'IA de la
@@ -21,7 +21,7 @@ export const providersFeature: FeatureModule = {
   sections: [
     // Chantier ASSISTANT-IA-CLAUDE : brancher Claude et interroger un projet, en une page.
     { key: 'assistant-ia', label: 'Assistant IA', order: 3, render: () => <AssistantPage /> },
-    { key: 'providers', label: 'Fournisseurs', order: 16, render: () => <ProvidersPage /> },
+    { key: 'providers', label: 'Services d’IA', order: 16, render: () => <ProvidersPage /> },
   ],
   projectTabs: [
     {

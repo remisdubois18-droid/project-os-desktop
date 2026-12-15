@@ -1,5 +1,5 @@
 /**
- * Section d'espace « Fournisseurs » (UC-40, UC-41) : catalogue des fournisseurs avec leur état (« conçu », « testé sur
+ * Section d'espace « Services d’IA » (UC-40, UC-41) : catalogue des fournisseurs avec leur état (« conçu », « testé sur
  * serveur simulé », « vérifié sur un compte réel ») ; un fournisseur conçu n'est jamais activable. Connexions de
  * l'espace : réglage, clé dans le coffre du poste, test de connexion, activation après accord explicite sur les
  * données envoyées et leur destination. Catalogue des connecteurs d'outils (configurés dans « Connecteurs »).
@@ -153,7 +153,7 @@ export function ProvidersPage() {
     <div className="page providers">
       <header className="page-header">
         <div>
-          <h1>Fournisseurs</h1>
+          <h1>Services d’IA</h1>
           <p className="muted">
             Assistants, transcription et connecteurs d’outils sont <strong>facultatifs</strong> et <strong>désactivés par défaut</strong>. Project OS fonctionne entièrement sans eux.
           </p>

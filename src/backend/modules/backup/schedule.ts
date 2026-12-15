@@ -787,9 +787,9 @@ export const DEFAULT_RHYTHM: ScheduleRhythm = { kind: 'weekly', day: 5, time: '1
 const DENIAL_RETRACE_MS = 60 * 60 * 1000;
 
 const STATUS_MESSAGES: Record<Exclude<ScheduleStatus, 'off' | 'ready'>, string> = {
-  'vault-locked': 'Le coffre du poste est verrouillé : déverrouillez-le (« Coffre des secrets »). Aucune sauvegarde programmée n’est faite tant qu’il l’est ; elle reprend dès son déverrouillage.',
+  'vault-locked': 'Le coffre du poste est verrouillé : déverrouillez-le (« Coffre à mots de passe »). Aucune sauvegarde programmée n’est faite tant qu’il l’est ; elle reprend dès son déverrouillage.',
   'vault-unusable':
-    'Le mot de passe de la sauvegarde programmée ne peut pas être gardé ni relu : aucun coffre chiffré n’est utilisable sur ce poste (ou le stockage en clair a été accepté). Ouvrez « Coffre des secrets », créez ou déclarez un coffre chiffré, puis refaites le réglage.',
+    'Le mot de passe de la sauvegarde programmée ne peut pas être gardé ni relu : aucun coffre chiffré n’est utilisable sur ce poste (ou le stockage en clair a été accepté). Ouvrez « Coffre à mots de passe », créez ou déclarez un coffre chiffré, puis refaites le réglage.',
   'other-account': 'Cette sauvegarde a été programmée par un autre compte : seul ce compte la déclenche sur ce poste. Refaites le réglage avec votre compte pour la reprendre.',
   'not-allowed': 'Votre compte n’a pas le droit de créer des sauvegardes de cet espace : la sauvegarde programmée est suspendue. Demandez le droit à un administrateur.',
   'other-host': 'Ce réglage a été fait sur un autre poste : il ne sauvegarde pas ici. Refaites le réglage sur ce PC.',
@@ -989,7 +989,7 @@ export class ScheduleRunner {
     const vault = await this.vaultState();
     if (vault === 'locked') throw vaultLockedError();
     if (vault !== 'usable') {
-      throw new PosError('VALIDATION', STATUS_MESSAGES['vault-unusable'], { vaultRequired: true });
+      throw new PosError('VALIDATION', STATUS_MESSAGES['vault-unusable'], { vaultRequired: true, vaultMissing: true });
     }
     const key = schedulePasswordKey(s.info.id);
     if (p.password === undefined && this.ctx.secrets.get(key) === null) {
