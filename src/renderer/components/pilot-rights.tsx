@@ -23,7 +23,6 @@ export const PILOT_WRITES = [
   'projects.archive',
   'projects.unarchive',
   'baselines.capture',
-  'finance.setCapacity',
 ] as const;
 export type PilotWrite = (typeof PILOT_WRITES)[number];
 export type PilotRights = (method: PilotWrite) => boolean;

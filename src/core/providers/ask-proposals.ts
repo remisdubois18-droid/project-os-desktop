@@ -6,14 +6,18 @@
  * - **créer** un élément d'un type proposable (action, décision, risque : traits `PROPOSABLE_TRAITS`) avec un titre et,
  *   si le type les prévoit, une description et une échéance ;
  * - **changer l'état** d'un élément envoyé (référence vérifiée) ;
- * - **changer l'échéance** d'un élément envoyé (référence vérifiée, type qui porte le rôle `due`).
+ * - **changer l'échéance** d'un élément envoyé (référence vérifiée, type qui porte le rôle `due`) ;
+ * - **désigner un responsable** (D-332) : à la création, ou pour un élément envoyé (référence vérifiée), dans le champ
+ *   « personne » du rôle `assignee`, et seulement parmi les fiches de personnes (D-319) dont la liste est partie avec la
+ *   demande (classe « Personnes » cochée). Un nom hors de cette liste n'est jamais repris ni inscrit.
  *
  * Chaque changement retenu devient une proposition du noyau (`proposals.create`, source `ai`, D-08) que la personne
  * accepte ou rejette ; rien n'entre dans le projet sans elle. Une référence qui n'a pas été envoyée, un type ou un état
  * inconnu, une date invalide : le changement est écarté et un avertissement le dit (jamais deviné).
  */
 import type { FieldValues, Proposal } from '../contracts/entities';
-import type { MethodDefinition, ObjectTypeDef, Trait } from '../contracts/method';
+import type { FieldDef, MethodDefinition, ObjectTypeDef, Trait } from '../contracts/method';
+import { PERSON_NAME_MAX } from '../people';
 import { isIsoDate } from '../domain/dates';
 import { findType, findWorkflow, roleField } from '../domain/method-model';
 import { foldText } from '../domain/text';
@@ -26,6 +30,54 @@ export const PROPOSABLE_TRAITS: readonly Trait[] = ['action', 'decision', 'risk'
 const TITLE_MAX = 200;
 const DESCRIPTION_MAX = 2000;
 const REASON_MAX = 500;
+/** Nombre maximal de personnes nommées dans les consignes (D-332) ; au-delà, la liste est coupée et c'est dit au modèle. */
+export const ASK_PEOPLE_MAX = 100;
+/** Longueur maximale de la ligne qui nomme les personnes (sous la borne d'une ligne de consigne du paquet, 4 000 signes). */
+const PEOPLE_LINE_MAX = 3500;
+
+/**
+ * Personne que l'assistant peut désigner comme responsable (D-332) : fiche de la liste des personnes (D-319), avec ses autres
+ * écritures (fusions confirmées). Seules partent les fiches dont le nom figure déjà dans un champ « personne » des éléments
+ * envoyés (ce que couvre la classe « Personnes ») : jamais toute la liste de l'espace.
+ */
+export interface AskPersonChoice {
+  name: string;
+  aliases: readonly string[];
+}
+
+/** Champ « responsable » d'un type : le champ du rôle `assignee`, s'il est de type « personne » ; sinon aucun. */
+export function assigneeField(type: ObjectTypeDef | undefined): FieldDef | undefined {
+  const f = roleField(type, 'assignee');
+  return f && f.type === 'person' ? f : undefined;
+}
+
+/**
+ * Fiche désignée par un nom écrit dans la réponse : nom ou autre écriture identique (espaces de bord retirés, règle `sameName`
+ * de D-319) ; à défaut, une seule fiche dont le nom ou une autre écriture se lit pareil sans casse ni accents. Rien d'autre :
+ * deux fiches possibles, ou aucune, et le nom n'est pas repris (jamais deviné).
+ */
+export function matchPerson(people: readonly AskPersonChoice[], written: string): string | null {
+  const w = written.trim();
+  const exact = people.find((p) => p.name.trim() === w || p.aliases.some((a) => a.trim() === w));
+  if (exact) return exact.name;
+  const near = people.filter((p) => same(p.name, w) || p.aliases.some((a) => same(a, w)));
+  return near.length === 1 ? near[0]!.name : null;
+}
+
+/** Ligne des consignes qui nomme les personnes (au plus `ASK_PEOPLE_MAX`, sous `PEOPLE_LINE_MAX` signes). */
+function peopleLine(people: readonly AskPersonChoice[]): string {
+  const head = 'Personnes que tu peux désigner comme responsable (écris le nom exactement ainsi) : ';
+  const names: string[] = [];
+  let length = head.length;
+  for (const p of people.slice(0, ASK_PEOPLE_MAX)) {
+    const n = p.name.replace(/\s+/g, ' ').trim();
+    if (length + n.length + 2 > PEOPLE_LINE_MAX) break;
+    names.push(n);
+    length += n.length + 2;
+  }
+  const cut = names.length < people.length ? ' Liste coupée : ne désigne personne d’autre.' : '';
+  return `${head}${names.join(', ')}.${cut}`;
+}
 
 /**
  * Début fixe de l'extrait source d'une proposition née d'une conversation : écrit par Project OS seul, il distingue ces
@@ -60,8 +112,10 @@ export function proposableTypes(method: MethodDefinition): ObjectTypeDef[] {
 /**
  * Consignes envoyées au modèle pour proposer des changements (texte fixe et structure de la méthode, aucune donnée d'un
  * élément). `typeKeys` : types dont des éléments partent dans la demande (états et échéances qu'il peut viser).
+ * `people` (D-332, facultatif) : fiches qu'il peut désigner comme responsable — passées seulement quand la classe
+ * « Personnes » part avec la demande ; absentes ou vides, aucune consigne de responsable n'est donnée.
  */
-export function proposalInstructions(method: MethodDefinition, typeKeys: readonly string[]): string[] {
+export function proposalInstructions(method: MethodDefinition, typeKeys: readonly string[], people: readonly AskPersonChoice[] = []): string[] {
   const creatable = proposableTypes(method);
   const withStates = typeKeys
     .map((k) => findType(method, k))
@@ -69,19 +123,33 @@ export function proposalInstructions(method: MethodDefinition, typeKeys: readonl
     .map((t) => ({ t, states: findWorkflow(method, t.key)?.states ?? [] }))
     .filter((x) => x.states.length > 0);
   const withDue = typeKeys.map((k) => findType(method, k)).filter((t): t is ObjectTypeDef => !!t && !!roleField(t, 'due'));
-  if (!creatable.length && !withStates.length && !withDue.length) return [];
+  // Responsable (D-332) : seulement avec une liste de personnes, sur les types dont le rôle `assignee` est un champ « personne ».
+  const assignable = people.length > 0;
+  const createWithAssignee = assignable ? creatable.filter((t) => !!assigneeField(t)) : [];
+  const withAssignee = assignable ? typeKeys.map((k) => findType(method, k)).filter((t): t is ObjectTypeDef => !!t && !!assigneeField(t)) : [];
+  if (!creatable.length && !withStates.length && !withDue.length && !withAssignee.length) return [];
+  const createResponsible = createWithAssignee.length ? ', "responsable": "nom d’une personne de la liste (facultatif)"' : '';
   const natures = [
-    ...(creatable.length ? ['{"nature": "creer", "type": "libellé du type", "titre": "…", "description": "… (facultatif)", "echeance": "AAAA-MM-JJ (facultatif)", "pourquoi": "…"}'] : []),
+    ...(creatable.length ? [`{"nature": "creer", "type": "libellé du type", "titre": "…", "description": "… (facultatif)", "echeance": "AAAA-MM-JJ (facultatif)"${createResponsible}, "pourquoi": "…"}`] : []),
     ...(withStates.length ? ['{"nature": "etat", "reference": "A-12", "etat": "libellé de l’état visé", "pourquoi": "…"}'] : []),
     ...(withDue.length ? ['{"nature": "echeance", "reference": "A-12", "echeance": "AAAA-MM-JJ", "pourquoi": "…"}'] : []),
+    ...(withAssignee.length ? ['{"nature": "responsable", "reference": "A-12", "responsable": "nom d’une personne de la liste", "pourquoi": "…"}'] : []),
   ];
+  const responsibleTypes = [...new Set([...createWithAssignee, ...withAssignee].map((t) => t.label))];
   return [
     `Tu ne modifies rien toi-même. Si la question le demande, ou si un changement découle directement de ta réponse, tu peux proposer au plus ${ASK_PROPOSALS_MAX} changements ; la personne les validera un par un. Sinon, n’en propose aucun.`,
     `Pour cela, ajoute au JSON une clé "changements" : une liste dont chaque entrée est l’une de : ${natures.join(' ; ')}.`,
     ...(creatable.length ? [`Types que tu peux créer : ${creatable.map((t) => t.label).join(', ')}.`] : []),
     ...withStates.map((x) => `États possibles pour « ${x.t.label} » : ${x.states.map((s) => s.label).join(', ')}.`),
     ...(withDue.length ? [`Types qui ont une échéance : ${withDue.map((t) => t.label).join(', ')}.`] : []),
-    'Une référence doit être l’une de celles des données. N’invente ni type, ni état, ni référence.',
+    ...(responsibleTypes.length
+      ? [
+          `Types qui ont un responsable : ${responsibleTypes.join(', ')}.`,
+          peopleLine(people),
+          'Ne propose un responsable que parmi ces personnes, et seulement si les données ou la question le justifient ; sinon, n’en propose pas.',
+        ]
+      : []),
+    'Une référence doit être l’une de celles des données. N’invente ni type, ni état, ni référence, ni personne.',
   ];
 }
 
@@ -95,6 +163,8 @@ export interface ReadAskProposalsOptions {
   method: MethodDefinition;
   /** Éléments envoyés : seule une de ces références peut être visée. */
   entries: readonly { ref: string; itemId: string | null; typeKey?: string | undefined }[];
+  /** Fiches nommées dans les consignes (D-332) : seul un de ces noms peut devenir responsable ; absentes, aucun responsable n'est repris. */
+  people?: readonly AskPersonChoice[] | undefined;
 }
 
 export interface ReadAskProposals {
@@ -129,6 +199,7 @@ export function readAskProposals(raw: string, options: ReadAskProposalsOptions):
   if (list === undefined || list === null) return { drafts: [], warnings: [], dropped: 0 };
   if (!Array.isArray(list)) return { drafts: [], warnings: ['Changements proposés illisibles : aucun n’a été retenu.'], dropped: 1 };
   const { method } = options;
+  const people = options.people ?? [];
   const known = new Map(options.entries.filter((e) => e.itemId).map((e) => [e.ref, e]));
   const creatable = proposableTypes(method);
   const drafts: AskProposalDraft[] = [];
@@ -173,10 +244,17 @@ export function readAskProposals(raw: string, options: ReadAskProposalsOptions):
         if (!isIsoDate(due)) warnings.push(`« ${title} » : échéance « ${due} » illisible, non reprise.`);
         else if (dueField) fields[dueField.key] = due;
       }
+      const who = oneLine(e.responsable, PERSON_NAME_MAX);
+      const whoField = assigneeField(type);
+      if (who && whoField && people.length) {
+        const name = matchPerson(people, who);
+        if (name) fields[whoField.key] = name;
+        else warnings.push(`« ${title} » : responsable « ${who} » absent de la liste des personnes, non repris.`);
+      } else if (who) warnings.push(`« ${title} » : responsable « ${who} » non repris.`);
       drafts.push({ kind: 'create', typeKey: type.key, title, fields, reason });
       continue;
     }
-    if (nature && (same(nature, 'etat') || same(nature, 'echeance'))) {
+    if (nature && (same(nature, 'etat') || same(nature, 'echeance') || same(nature, 'responsable'))) {
       const ref = bareRef(e.reference);
       const target = ref ? known.get(ref) : undefined;
       if (!ref || !target?.itemId || !target.typeKey) {
@@ -192,6 +270,19 @@ export function readAskProposals(raw: string, options: ReadAskProposalsOptions):
           continue;
         }
         drafts.push({ kind: 'transition', ref, itemId: target.itemId, typeKey: target.typeKey, to: state.key, reason });
+      } else if (same(nature, 'responsable')) {
+        const whoField = assigneeField(type);
+        if (!whoField || !people.length) {
+          drop(`Changement n° ${n} : [${ref}] : aucun responsable ne peut être proposé, écarté.`);
+          continue;
+        }
+        const who = oneLine(e.responsable, PERSON_NAME_MAX);
+        const name = who ? matchPerson(people, who) : null;
+        if (!name) {
+          drop(`Changement n° ${n} : responsable « ${who ?? '—'} » absent de la liste des personnes pour [${ref}], écarté.`);
+          continue;
+        }
+        drafts.push({ kind: 'update', ref, itemId: target.itemId, typeKey: target.typeKey, fields: { [whoField.key]: name }, reason });
       } else {
         const due = oneLine(e.echeance, 20);
         const dueField = roleField(type, 'due');

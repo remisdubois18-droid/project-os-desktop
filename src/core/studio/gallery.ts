@@ -221,7 +221,7 @@ const NAMES: Record<CardActionKind, (version: string, who: string) => string> = 
   export: (v, who) => `Exporter la version ${v} de ${who}`,
   archive: (v, who) => `Archiver la version ${v} de ${who}`,
   restore: (v, who) => `Restaurer la version ${v} de ${who}`,
-  add: (_v, who) => `Ajouter ${who} à l’espace`,
+  add: (_v, who) => `Ajouter à l’espace la méthode ${who}`, // D-336 : le nom lu commence par le texte du bouton (WCAG 2.5.3)
 };
 const LABELS: Record<CardActionKind, string> = {
   use: 'Utiliser',

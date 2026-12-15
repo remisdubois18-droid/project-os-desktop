@@ -74,24 +74,6 @@ describe('charge du projet : un alias est compté avec sa personne', () => {
     expect(jean.overloadedPeriods).toBe(1);
     expect(w.alerts.map((a) => a.resource)).toEqual(['Jean Martin']);
   });
-  it('capacité saisie sous un alias seulement : elle vaut pour la personne ; sous le nom et sous un alias : celle du nom, et l’autre est dite non appliquée', () => {
-    const alias = computeWorkload(def, state, items(), { 'J. Martin': 10 }, undefined, people);
-    expect(alias.resources.map((r) => [r.resource, r.capacity])).toEqual([
-      ['J Martin', null],
-      ['Jean Martin', 10],
-    ]);
-    const both = computeWorkload(def, state, items(), { 'J. Martin': 10, 'Jean Martin': 5 }, undefined, people);
-    expect(both.resources.find((r) => r.resource === 'Jean Martin')!.capacity).toBe(5);
-    expect(both.resources.map((r) => r.resource)).toEqual(['J Martin', 'Jean Martin']);
-    expect(both.explanations).toContain('Liste des personnes : la capacité saisie sous « J. Martin » n’est pas appliquée, celle saisie sous « Jean Martin » vaut pour la personne.');
-  });
-  it('capacités saisies sous deux alias, aucune sous le nom : aucune n’est appliquée, et c’est dit', () => {
-    const d: PeopleDirectory = { people: [{ id: 'p1', name: 'Jean Martin', accountId: null, aliases: ['J. Martin', 'Martin J.'] }] };
-    const w = computeWorkload(def, state, items(), { 'J. Martin': 10, 'Martin J.': 4 }, undefined, d);
-    expect(w.resources.find((r) => r.resource === 'Jean Martin')!.capacity).toBeNull();
-    expect(w.alerts).toEqual([]);
-    expect(w.explanations).toContain('Liste des personnes : des capacités sont saisies sous plusieurs écritures de « Jean Martin » (« J. Martin », « Martin J. ») et aucune sous son nom : aucune n’est appliquée ; saisissez la capacité sous « Jean Martin ».');
-  });
   it('jours de travail : ceux notés sous un alias suivent la personne (une fusion suit les jours rattachés au nom)', () => {
     // « J. Martin » ne travaille pas le mercredi 7 ni le jeudi 8 octobre 2026 : sur 5 de capacité saisie, 3 pour la semaine.
     const days = { calendars: cals([person('J. Martin', { off: [{ from: '2026-10-07', to: '2026-10-08', part: 'day' }] })]) };
@@ -130,7 +112,7 @@ describe('charge partagée : regroupement par personne entre projets', () => {
       message: 'Écritures voisines comptées comme des ressources distinctes : « J. Martin », « Jean Martin » (une initiale à la place d’un prénom). Si c’est la même personne, fusionnez-les dans la liste des personnes : rien n’est fusionné sans votre confirmation.',
     });
   });
-  it('avec la liste : une seule ressource, sommée sur les deux projets, capacité partagée appliquée à la somme, plus de signalement d’écritures voisines', () => {
+  it('avec la liste : une seule ressource, sommée sur les deux projets, capacité appliquée à la somme, plus de signalement d’écritures voisines', () => {
     const w = computeSharedWorkload(inputs(), 'week', [{ resource: 'Jean Martin', unit: 'j', period: 'week', capacity: 5, updatedAt: '', updatedBy: '' }], false, undefined, people);
     const [jean] = w.groups[0]!.resources;
     expect(w.groups[0]!.resources).toHaveLength(1);
@@ -141,13 +123,6 @@ describe('charge partagée : regroupement par personne entre projets', () => {
     ]);
     expect(w.nameWarnings.filter((n) => n.kind === 'variants')).toEqual([]);
     expect(w.explanations).toContain('Liste des personnes : « J. Martin » est comptée avec « Jean Martin » (fusion confirmée dans la liste des personnes ; les éléments gardent le nom saisi).');
-  });
-  it('capacité partagée saisie sous un alias : elle vaut pour la personne, dans la même unité et la même période seulement', () => {
-    const w = computeSharedWorkload(inputs(), 'week', [
-      { resource: 'J. Martin', unit: 'j', period: 'week', capacity: 6, updatedAt: '', updatedBy: '' },
-      { resource: 'J. Martin', unit: 'j', period: 'month', capacity: 1, updatedAt: '', updatedBy: '' },
-    ], false, undefined, people);
-    expect(w.groups[0]!.resources.map((r) => [r.resource, r.capacity, r.overloadedPeriods])).toEqual([['Jean Martin', 6, 1]]);
   });
   it('le signalement ancien (casse, accents, espaces) garde son texte', () => {
     const w = computeSharedWorkload(

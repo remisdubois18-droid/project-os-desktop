@@ -3,17 +3,20 @@
 Pour une personne qui n’est pas technicienne. Durée : environ une heure pour l’essai court, davantage pour la variante longue.
 Rien n’est obligatoire : vous pouvez vous arrêter à tout moment.
 
-**Pourquoi cet essai.** Jusqu’ici, la transcription n’a été essayée qu’avec un **faux moteur** et un **faux micro**, sous Linux. Le vrai
-moteur n’a **jamais transcrit un vrai enregistrement** dans l’application. Cet essai dit ce que cela donne pour de vrai, sur votre
+**Pourquoi cet essai.** Le 14 décembre 2026 (D-334), le vrai moteur a transcrit pour la première fois dans l’application, sous Linux :
+une voix humaine en anglais sans aucune erreur, mais un texte français de 2 minutes lu par une **voix de synthèse** avec 57 % de mots
+faux (voix de synthèse peu naturelle). La qualité sur une **vraie voix française**, sur Windows, n’a jamais été mesurée. Cet essai dit ce que cela donne pour de vrai, sur votre
 poste Windows : la qualité du texte, le temps que cela prend, et si l’application reste fluide. Les durées et les seuils affichés
 par l’application sont des hypothèses : ce que vous noterez les remplace.
 
 ## 1. Ce qu’il faut avoir
 
 - Le **poste Windows** de l’essai (le vôtre).
-- La **version de l’application remise avec le moteur de transcription** (l’installateur complet, environ 390 Mo de modèle en plus).
-  Si l’application vous dit « Moteur de transcription non installé : voici comment faire », ce n’est pas la bonne version : arrêtez-vous et
-  demandez-la.
+- L’application installée. Depuis D-334, l’installateur ne contient plus le modèle de transcription : au premier usage, le panneau dit
+  « Transcription sur ce poste : modèle à installer » ; cliquez sur « Télécharger le modèle » (environ 358 Mo, une seule fois, il faut
+  internet) ou sur « Copier depuis un dossier… » si on vous a remis le modèle sur une clé. Notez le temps du téléchargement.
+  Si l’application vous dit « Moteur de transcription non installé : voici comment faire », l’installation est incomplète : arrêtez-vous et
+  demandez une nouvelle version.
 - Un **casque ou un micro** qui fonctionne.
 - **Un enregistrement d’une dizaine de minutes en français**, au choix :
   - vous-même en train de lire un texte à voix haute (le plus simple) ;

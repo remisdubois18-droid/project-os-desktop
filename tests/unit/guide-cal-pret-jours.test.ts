@@ -30,7 +30,7 @@ describe('guide 04 : projet emprunté, après CAL-i et la reprise H1', () => {
   });
   it('dit que la charge partagée du portefeuille compte un projet emprunté avec les jours portés, la capacité restant celle de l’espace (CAL-l)', () => {
     expect(guide04).toContain('la charge partagée du portefeuille compte un projet emprunté avec les jours portés par le prêt');
-    expect(guide04).toContain('la capacité partagée et les jours dits sous chaque nom restent ceux de votre espace');
+    expect(guide04).toContain('la capacité de chaque personne et les jours dits sous chaque nom restent ceux de votre espace');
   });
   it('garde la phrase de transition de CAL-h', () => {
     expect(guide04).toContain('la charge, le planning et les écarts des références comptent aussi ces jours ; les répétitions réglées « tous les N jours de travail » comptent aussi ces jours');

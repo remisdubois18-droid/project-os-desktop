@@ -8,6 +8,7 @@ import * as one from '../../src/backend/modules/documents/one';
 import { sha256 } from '../../src/backend/util/hash';
 import { NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { MOTIF_LECTEUR_ONE, lecteurOnePret } from '../helpers/exigence-composants.mjs';
 import type { OneReadSuccess } from '../../src/core/documents/one';
 
 let env: TestEnv, app: BackendApp, projectId: string, sourcePath: string;
@@ -31,7 +32,11 @@ beforeEach(async () => {
   sourcePath = join(env.root, 'fictif.one'); writeFileSync(sourcePath, 'octets contrôlés');
 });
 
-describe.skipIf(process.platform !== 'linux' || process.arch !== 'x64')('ONE réel : moteur préparé, corpus binaire fictif et API Documents', () => {
+// US-025 : sur Linux x64, le lecteur non préparé (clone propre) ignore ces essais avec leur motif ; PROJECT_OS_REQUIRE_ONE=1
+// (vérification qui l'a construit) les fait échouer à la place.
+const linuxX64 = process.platform === 'linux' && process.arch === 'x64';
+const lecteurReel = linuxX64 && lecteurOnePret();
+describe.skipIf(!lecteurReel)(lecteurReel || !linuxX64 ? 'ONE réel : moteur préparé, corpus binaire fictif et API Documents' : `ONE réel : moteur préparé, corpus binaire fictif et API Documents — ignoré : ${MOTIF_LECTEUR_ONE}`, () => {
   const fixtures = resolve('tests/fixtures/formats/one');
   const expected = (name: string) => JSON.parse(readFileSync(join(fixtures, `${name}.expected.json`), 'utf8')) as { pages: OneReadSuccess['pages'] };
 

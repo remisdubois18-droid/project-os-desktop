@@ -9,15 +9,12 @@ import { describe, expect, it, vi } from 'vitest';
 import { currentPeriodText, lateRemainingText } from '../../src/core/portfolio/workload';
 
 let shared: unknown = null;
-let projectCapacities: unknown[] = [];
 
 vi.mock('../../src/renderer/api/hooks', () => ({
   useQuery: (fn: () => Promise<unknown>) => {
     const src = fn.toString();
     const q = (data: unknown) => ({ data, error: null, loading: false, reload: () => undefined });
-    if (src.includes('portfolio.setCapacity')) return q('yes');
     if (src.includes('portfolio.workload')) return q(shared);
-    if (src.includes('finance.workload') && src.includes('configured')) return q(projectCapacities);
     return q(undefined);
   },
 }));
@@ -73,10 +70,10 @@ function sharedOf(over: { current?: object | null; late?: number; available?: nu
 
 describe('mandat-l4-1 — phrases (une seule source, le calcul)', () => {
   it('disponible, surcharge, capacité absente ; semaine ou mois', () => {
-    expect(currentPeriodText({ label: 'x', load: 3, capacity: 4, available: 1 }, 'j', 'week')).toBe('Cette semaine : 1 j disponible sur le plan (capacité partagée 4 j, charge prévue 3 j).');
-    expect(currentPeriodText({ label: 'x', load: 5, capacity: 4, available: -1 }, 'j', 'week')).toBe('Cette semaine : aucun disponible sur le plan, surcharge de 1 j (capacité partagée 4 j, charge prévue 5 j).');
-    expect(currentPeriodText({ label: 'x', load: 3, capacity: null, available: null }, 'j', 'month')).toBe('Ce mois-ci : charge prévue 3 j ; disponible non calculé, faute de capacité partagée saisie.');
-    expect(currentPeriodText({ label: 'x', load: 4, capacity: 4, available: 0 }, 'h', 'week')).toBe('Cette semaine : 0 h disponible sur le plan (capacité partagée 4 h, charge prévue 4 h).');
+    expect(currentPeriodText({ label: 'x', load: 3, capacity: 4, available: 1 }, 'j', 'week')).toBe('Cette semaine : 1 j disponible sur le plan (capacité 4 j, charge prévue 3 j).');
+    expect(currentPeriodText({ label: 'x', load: 5, capacity: 4, available: -1 }, 'j', 'week')).toBe('Cette semaine : aucun disponible sur le plan, surcharge de 1 j (capacité 4 j, charge prévue 5 j).');
+    expect(currentPeriodText({ label: 'x', load: 3, capacity: null, available: null }, 'j', 'month')).toBe('Ce mois-ci : charge prévue 3 j ; disponible non calculé, faute de capacité saisie.');
+    expect(currentPeriodText({ label: 'x', load: 4, capacity: 4, available: 0 }, 'h', 'week')).toBe('Cette semaine : 0 h disponible sur le plan (capacité 4 h, charge prévue 4 h).');
     expect(lateRemainingText(2, 'j')).toBe('2 j à replanifier : reste en retard (fin passée), compté « non planifié », non inclus dans le disponible.');
     expect(lateRemainingText(undefined, 'j')).toBeNull();
     expect(lateRemainingText(0, 'j')).toBeNull();
@@ -87,7 +84,7 @@ describe('mandat-l4-1 — écran « Charge partagée »', () => {
   it('recette : « 1 j disponible sur le plan » ET « 2 j à replanifier » sur la ligne de Claire ; « dont 2 j en retard » dans « Non planifiée »', () => {
     shared = sharedOf();
     const row = rowOf(render(createElement(WorkloadPanel, { includeClosed: false })), 'Claire');
-    expect(row).toContain('Cette semaine : 1 j disponible sur le plan (capacité partagée 4 j, charge prévue 3 j).');
+    expect(row).toContain('Cette semaine : 1 j disponible sur le plan (capacité 4 j, charge prévue 3 j).');
     expect(row).toContain('2 j à replanifier : reste en retard');
     expect(row).toContain('dont 2 j en retard');
     expect(row).toContain('disponible 1 j');
@@ -135,22 +132,15 @@ describe('mandat-l4-1 — écran « Charge partagée »', () => {
     expect(row).toContain('sans objet');
     expect(row).not.toContain('data-portfolio="disponible-courant"');
     expect(row).not.toContain('disponible non calculé');
-    expect(row).not.toContain('capacité partagée saisie');
+    expect(row).not.toContain('capacité saisie');
     expect(row).toContain('2 j à replanifier : reste en retard');
   });
 
-  it('enveloppe du projet (sa capacité, R-12) : charge du projet et dépassement lus dans l’onglet « Charge » du projet, non appliqués ici', () => {
+  it('D-328 : plus d’« enveloppe » de projet ni de capacités « dans les projets » : une seule capacité, celle de la personne', () => {
     shared = sharedOf();
-    projectCapacities = [{ resource: 'Claire', projectId: 'pa', projectName: 'Alpha', capacity: 2, unit: 'j', period: 'week', cells: [{ period: period.key, load: 3, available: -1 }] }];
     const row = rowOf(render(createElement(WorkloadPanel, { includeClosed: false })), 'Claire');
-    expect(row).toContain('Dans les projets (non appliquées ici) : Alpha 2 j / semaine');
-    expect(row).toContain('Enveloppe de chaque projet, semaine du 07/12/2026 (capacité du projet, non appliquée ici) : Alpha : 3 j prévus pour une enveloppe de 2 j, dépassement de 1 j');
-    // Projet sans charge cette semaine, ou d'une autre période : aucune charge prévue / rien.
-    projectCapacities = [{ resource: 'Claire', projectId: 'pa', projectName: 'Alpha', capacity: 2, unit: 'j', period: 'week', cells: [] }];
-    expect(rowOf(render(createElement(WorkloadPanel, { includeClosed: false })), 'Claire')).toContain('Alpha : enveloppe 2 j, aucune charge prévue');
-    projectCapacities = [{ resource: 'Claire', projectId: 'pa', projectName: 'Alpha', capacity: 8, unit: 'j', period: 'month', cells: [] }];
-    expect(rowOf(render(createElement(WorkloadPanel, { includeClosed: false })), 'Claire')).not.toContain('Enveloppe de chaque projet');
-    projectCapacities = [];
+    expect(row).not.toContain('Dans les projets (non appliquées ici)');
+    expect(row).not.toContain('Enveloppe de chaque projet');
   });
 });
 

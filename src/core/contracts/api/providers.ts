@@ -143,6 +143,16 @@ export const providersParams = {
    * contrôle en échec, cause rendue) ou `ready` (connexion activée, contrôle réussi sur le réglage courant).
    */
   'providers.localEngine': noParams,
+  /**
+   * Modèle de transcription du poste (D-334) : téléchargé une fois par poste depuis les adresses épinglées (empreintes
+   * contrôlées), ou copié depuis un dossier choisi (poste sans internet). Rend l'état du moteur après installation.
+   */
+  'providers.localModelDownload': noParams,
+  'providers.localModelImport': z.strictObject({ directory: z.string().min(1).max(4096) }),
+  /** Avancement de l'installation du modèle en cours (`null` si aucune). */
+  'providers.localModelProgress': noParams,
+  /** Annule l'installation du modèle en cours (rien n'est gardé). */
+  'providers.localModelCancel': noParams,
   /** Nouvelle connexion à un fournisseur du catalogue (désactivée). */
   'providers.create': z.strictObject({
     providerId: z.string().min(1).max(64),
@@ -294,12 +304,26 @@ export interface ProviderTestResult {
 }
 
 /** État du moteur de transcription du poste (C2) : le texte de l'écran se compose côté écran. */
+export interface LocalModelInstall {
+  mode: 'download' | 'import';
+  done: number;
+  of: number;
+}
+
 export interface LocalEngineState {
-  state: 'not_installed' | 'to_prepare' | 'failing' | 'ready';
+  /**
+   * `model_missing` (D-334) : moteur installé, modèle à télécharger ou à copier depuis un dossier (installateur allégé) ;
+   * `not_installed` : moteur lui-même absent (installation incomplète).
+   */
+  state: 'not_installed' | 'model_missing' | 'to_prepare' | 'failing' | 'ready';
   /** Détail technique (fichiers manquants, cause du dernier échec) : pour le bloc « Détails techniques » seulement. */
   detail: string;
   /** Connexion du moteur du poste (la première non retirée, de préférence l'activée), si elle existe. */
   configId: string | null;
+  /** Taille du modèle à installer (octets), annoncée avant le téléchargement. */
+  modelBytes?: number;
+  /** Installation du modèle en cours, s'il y en a une. */
+  modelInstall?: LocalModelInstall | null;
 }
 
 export interface ProviderConfig {
@@ -550,6 +574,10 @@ export interface ProvidersResults {
   'providers.list': ProviderConfig[];
   'providers.get': ProviderConfig;
   'providers.localEngine': LocalEngineState;
+  'providers.localModelDownload': LocalEngineState;
+  'providers.localModelImport': LocalEngineState;
+  'providers.localModelProgress': LocalModelInstall | null;
+  'providers.localModelCancel': { cancelled: boolean };
   'providers.create': ProviderConfig;
   'providers.update': ProviderConfig;
   'providers.archive': ProviderConfig;

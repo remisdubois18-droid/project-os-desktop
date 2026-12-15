@@ -18,6 +18,8 @@
 | `npm run lint:overlaps` | Contrôle statique des chevauchements entre chantiers (registre des responsabilités, fiches, suivi ; sans git) — compris dans `check` |
 | `npm run overlaps` | Contrôle complet des chevauchements (branches, fusions à blanc, symboles), après `git fetch --all --prune` ; procédure : `docs/chantiers/controle/PROCEDURE.md` |
 | `npm test` | Tests unitaires et d'intégration (Vitest, backend réel sur SQLite temporaire) |
+| `npm run test:rapide` | Suite rapide (US-024) : `tests/unit` et `tests/unit-web` sauf les fichiers les plus longs, plus les essais d'API des parcours principaux ; ~4 min 20 s sur 4 cœurs, contre ~26 min pour `npm test`. Liste : `INCLUDE_RAPIDE` et `EXCLURE_RAPIDE` de `tests/helpers/config-essais.mts`. Pour corriger vite ; la suite complète reste la preuve avant fusion |
+| `npx vitest run --shard=1/4` | Une part sur quatre de la suite complète (de même `2/4` à `4/4`), pour la répartir sur plusieurs machines |
 | `npm run test:e2e` | Build + parcours de bout en bout dans l'application Electron réelle (Playwright) |
 | `npm run check` | typecheck + frontières + chevauchements (statique) + tests |
 | `npm run verify` | `check` + e2e — **à passer avant toute demande d'intégration** |
@@ -26,6 +28,12 @@
 | `npm run dist:win` | Installateur Windows `release/Project-OS-Setup-<version>.exe` |
 | `node scripts/split-installer.mjs` | Découpe l'installateur en morceaux < 30 Mo + script Windows de réassemblage vérifié |
 
+Vérifications automatiques (D-325) : `.github/workflows/verifications.yml` passe sous Linux, à chaque PR vers `main` et à chaque
+push sur `main`, types, frontières, chevauchements, `npm audit` (aucune vulnérabilité haute ni critique, aucune dans les
+dépendances livrées), licences puis `tests/unit` et `tests/unit-web` (préparation : `scripts/ci/preparer-linux.sh`). La suite
+Vitest complète (4 parts) se lance à la main depuis l'onglet Actions (« Run workflow », case « complete ») : le dépôt est privé
+et les minutes au-delà du quota gratuit sont facturables. Les parcours e2e restent à lancer en session (`npm run verify`).
+
 Variables utiles :
 - `PROJECT_OS_USER_DATA` : dossier des réglages du poste (isolement des tests, profil portable) ;
 - `PROJECT_OS_WORKSPACES_DIR` : dossier proposé par défaut pour les nouveaux espaces ;
@@ -33,7 +41,7 @@ Variables utiles :
 - `PROJECT_OS_DEV_URL` : charger l'interface depuis un serveur Vite de développement.
 
 Sous Linux en `root` (Cloud), Electron exige `--no-sandbox` : les tests l'ajoutent automatiquement.
-Composants facultatifs (OneNote, Access) : sans eux, 7 essais vitest échouent ou s'ignorent (lecteur OneNote) ; leur préparation en session Cloud (Bubblewrap, Rust 1.90.0, `scripts/one/build.mjs`, `npm run prepare:access`) est décrite dans `docs/formats/COMPOSANTS_FACULTATIFS.md`. L'ODB réel n'est pas préparable en session Cloud.
+Composants facultatifs (OneNote, Access, LibreOffice, ODB) : sur un clone propre, leurs essais **s'ignorent avec leur motif** au lieu d'échouer (US-025) ; une vérification qui a construit un composant pose sa variable d'exigence (`PROJECT_OS_REQUIRE_ONE=1` pour le lecteur OneNote de Linux, `PROJECT_OS_REQUIRE_ONE_WASM`, `PROJECT_OS_REQUIRE_LIBREOFFICE`, `PROJECT_OS_REQUIRE_ACCESS`, `PROJECT_OS_REQUIRE_ODB`), et l’absence du composant devient alors un échec (gardes de `tests/helpers/exigence-composants.mts` et de `tests/unit/formats-matrix.test.ts`) ; leur préparation en session Cloud (Bubblewrap, Rust 1.90.0, `scripts/one/build.mjs`, `npm run prepare:access`) est décrite dans `docs/formats/COMPOSANTS_FACULTATIFS.md`. L'ODB réel n'est pas préparable en session Cloud.
 Le message « SQLite is an experimental feature » de Node 22 est attendu et sans conséquence.
 
 ## Organisation du dépôt

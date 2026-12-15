@@ -152,14 +152,20 @@ describe('arbre : parent puis sous-éléments en retrait, barre calculée', () =
     expect(m.rows.map((r) => r.id)).toEqual(['Q']);
   });
 
-  it('calcul et repoussement inchangés : mêmes entrées qu’avec les mêmes éléments sans parent (dates propres)', () => {
+  it('repoussement inchangé ; chemin critique sur la barre calculée du parent, ses liens valent pour ses sous-éléments (D-329 (2))', () => {
     const m = buildGanttModel(input(tree, { links: [{ id: 'l', projectId: 'p', fromId: 'R', toId: 'P', kind: 'depends_on', createdAt: '', createdBy: '' } as never] }));
     const flat = tree.map((i) => ({ ...i, parentId: undefined }) as unknown as Item);
     const f = buildGanttModel(input(flat, { links: [{ id: 'l', projectId: 'p', fromId: 'R', toId: 'P', kind: 'depends_on', createdAt: '', createdBy: '' } as never] }));
-    expect(m.cpmTasks).toEqual(f.cpmTasks);
     expect(m.cpmLinks).toEqual(f.cpmLinks);
     expect(m.planTasks).toEqual(f.planTasks);
-    expect(m.cpmTasks.find((t) => t.id === 'P')).toMatchObject({ start: '2031-10-13', end: '2031-10-14' });
+    // Barres calculées : P du 13 (A) au 22 (C) ; B (sans date propre) du 16 au 22. Les feuilles gardent leurs dates.
+    expect(m.cpmTasks.find((t) => t.id === 'P')).toMatchObject({ start: '2031-10-13', end: '2031-10-22', milestone: false });
+    expect(m.cpmTasks.find((t) => t.id === 'B')).toMatchObject({ start: '2031-10-16', end: '2031-10-22' });
+    expect(m.cpmTasks.filter((t) => !['P', 'B'].includes(t.id))).toEqual(f.cpmTasks.filter((t) => !['P', 'B'].includes(t.id)));
+    // P précède R (fin → début) : chaque sous-élément de P précède aussi R ; sans arbre, seul le lien écrit.
+    expect(f.cpmTreeLinks).toEqual(f.cpmLinks);
+    expect(m.cpmTreeLinks[0]).toEqual({ pred: 'P', succ: 'R' });
+    expect(m.cpmTreeLinks.slice(1).map((l) => `${l.pred}>${l.succ}`).sort()).toEqual(['A>R', 'B>R', 'C>R']);
     // Un lien vers un parent reste une flèche, comme aujourd'hui.
     expect(m.links).toEqual([{ id: 'l', pred: 'P', succ: 'R' }]);
   });

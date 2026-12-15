@@ -20,6 +20,7 @@ import {
   endMicrophoneTest,
   resolveRecordingsAccessTarget,
 } from './service';
+import { deleteRowsWhere, owned } from '../../util/purge-rows';
 
 type Call = ConstructorParameters<typeof RecordingService>[1];
 type Media = ConstructorParameters<typeof RecordingService>[2];
@@ -66,6 +67,26 @@ export const RECORDINGS_STATION_EVENT_KINDS = [
 
 export const recordingsModule: BackendModule = {
   id: 'recordings',
+  /** Suppression définitive (D-326) : enregistrements d'une réunion effacée (fichiers audio compris), transcriptions, extraits, accords. */
+  purgeItemData: (session, { itemIds }) => {
+    const db = session.db;
+    const recordings = db.all<{ id: string }>(`SELECT id FROM recordings WHERE meeting_id IN (${itemIds.map(() => '?').join(', ')})`, ...itemIds).map((r) => r.id);
+    const transcripts = db.all<{ id: string }>(`SELECT id FROM recording_transcripts WHERE meeting_id IN (${itemIds.map(() => '?').join(', ')})`, ...itemIds).map((r) => r.id);
+    // Une capture interrompue ou en cours garde son audio dans `<fichier>.project-os-partial` (service.ts) : effacé aussi.
+    const partials = db
+      .all<{ file_path: string | null }>(`SELECT file_path FROM recording_captures WHERE meeting_id IN (${itemIds.map(() => '?').join(', ')})`, ...itemIds)
+      .flatMap((c) => (c.file_path ? [`${c.file_path}.project-os-partial`] : []));
+    return owned(
+      { ids: [], files: partials, contents: [] },
+      deleteRowsWhere(db, 'recording_excerpts', 'recording_id', recordings),
+      deleteRowsWhere(db, 'recording_audio_purges', 'recording_id', recordings),
+      deleteRowsWhere(db, 'recording_extractions', 'transcript_id', transcripts),
+      deleteRowsWhere(db, 'recording_transcripts', 'meeting_id', itemIds),
+      deleteRowsWhere(db, 'recording_captures', 'meeting_id', itemIds, { fileColumns: ['file_path'] }),
+      deleteRowsWhere(db, 'recordings', 'meeting_id', itemIds, { fileColumns: ['file_path'], sha256Columns: ['sha256'] }),
+      deleteRowsWhere(db, 'recording_consents', 'meeting_id', itemIds),
+    );
+  },
   migrations: recordingsMigrations,
   replication: {
     stationTables: RECORDINGS_STATION_TABLES,

@@ -3,6 +3,7 @@
  * Utilisée par l'interface via le pont IPC et par les tests d'intégration directement.
  */
 import { z } from 'zod';
+import { isIsoDate } from '../../domain/dates';
 import type {
   Actor,
   AppInfo,
@@ -54,6 +55,12 @@ const rankSchema = z
 const methodDefinition = jsonDocumentSchema(METHOD_DEFINITION_MAX_BYTES);
 /** Clé déclarée dans une méthode — type d'objet, état ou phase (SEC-D-7) : marge des clés de champs (`FIELD_KEY_MAX`). */
 const methodLocalKey = z.string().min(1).max(200);
+/** Date réelle d'un élément (D-333) : AAAA-MM-JJ qui existe (même contrôle que le noyau, `isIsoDate`). */
+const actualDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Date attendue au format AAAA-MM-JJ.')
+  .refine((v) => isIsoDate(v), 'Cette date n’existe pas au calendrier.')
+  .refine((v) => v >= '2000-01-01' && v <= '2999-12-31', 'Une date réelle va du 1er janvier 2000 au 31 décembre 2999.');
 
 /** Longueur maximale du motif de dépréciation d'une version de méthode (`methods.deprecate`) et du motif d'archivage d'un brouillon. */
 export const METHOD_DEPRECATION_REASON_MAX = 1000;
@@ -87,7 +94,6 @@ export const HISTORY_KINDS = [
   'document_template',
   'element_pack',
   'extension',
-  'finance_capacity',
   'import',
   'item',
   'label',
@@ -96,7 +102,6 @@ export const HISTORY_KINDS = [
   'mailsend_phrase',
   'meeting',
   'method',
-  'portfolio_capacity',
   'portfolio_criterion',
   'portfolio_request',
   'portfolio_program',
@@ -123,6 +128,7 @@ export const HISTORY_KINDS = [
   'recording_transcript',
   'report',
   'resource_assignment',
+  'resource_capacity',
   'resource_rate',
   'survey',
   'sync_point',
@@ -579,6 +585,16 @@ export const coreParams = {
   'items.reorder': z.strictObject({ id: idSchema, rank: rankSchema }),
   /** Change le parent d'un élément (BAO-2) : ni `rev`, ni dates, ni auteur, comme `items.reorder` ; `null` : à la racine. */
   'items.setParent': z.strictObject({ id: idSchema, parentId: idSchema.nullable() }),
+  /**
+   * Avancement réel d'un élément (D-333) : pourcentage achevé, début réel, fin réelle, écrits ensemble (les trois valeurs voulues, `null` : vide).
+   * Ni `rev`, ni dates, ni auteur de la fiche, comme `items.setParent` (une fiche ouverte ailleurs s'enregistre encore). Règles : `actual-progress.ts`.
+   */
+  'items.setProgress': z.strictObject({
+    id: idSchema,
+    percentComplete: z.number().int('Le pourcentage achevé est un nombre entier.').min(0, 'Le pourcentage achevé va de 0 à 100.').max(100, 'Le pourcentage achevé va de 0 à 100.'),
+    actualStart: actualDate.nullable(),
+    actualEnd: actualDate.nullable(),
+  }),
   'items.delete': z.strictObject({ id: idSchema, rev: revSchema }),
   'items.restore': z.strictObject({ id: idSchema, rev: revSchema }),
 
@@ -742,6 +758,7 @@ export interface CoreResults {
   'items.transition': Item;
   'items.reorder': Item;
   'items.setParent': Item;
+  'items.setProgress': Item;
   'items.delete': Item;
   'items.restore': Item;
   /** `toEnd` (additif, lot L5) : extrémité de remplacement servie quand l'objet cible est absent de la copie détenue. */

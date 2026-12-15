@@ -37,6 +37,7 @@ import { listDiagrams, readDiagram } from './diagram-store';
 import { exportDiagram, exportDiagramPng } from './diagram-export';
 import { exportDashboard } from './bao16-dashboard';
 import { exportPortfolio } from './bao16-portfolio';
+import { deleteRowsWhere, owned } from '../../util/purge-rows';
 
 /**
  * CR-MODELE (point 7) : rendu d'un compte rendu avec un modèle de l'organisation. Ordre : modèle contrôlé (marque, format,
@@ -469,6 +470,15 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<keyof DocumentsAp
 
 export const documentsModule: BackendModule = {
   id: 'documents',
+  /** Suppression définitive (D-326) : fiche, versions (fichiers et contenus rangés) et copie de travail d'un document effacé. */
+  purgeItemData: (session, { itemIds }) => {
+    const db = session.db;
+    return owned(
+      deleteRowsWhere(db, 'document_working_copies', 'document_id', itemIds),
+      deleteRowsWhere(db, 'document_versions', 'document_id', itemIds, { fileColumns: ['relative_path'], sha256Columns: ['sha256'] }),
+      deleteRowsWhere(db, 'document_details', 'document_id', itemIds, { fileColumns: ['working_path'] }),
+    );
+  },
   // Documents gérés du projet, même si le type a perdu le trait `document` (EC-21).
   hasProjectData: (session, projectId) => !!session.db.get('SELECT 1 FROM document_details WHERE project_id = ? LIMIT 1', projectId),
   // Colonne « À examiner » des vues génériques (EC-16) : même signal que l'encart du tableau de bord.

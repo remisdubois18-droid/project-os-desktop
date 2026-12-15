@@ -122,3 +122,40 @@ export interface PersonNamesPort {
   replace(from: string, to: string, correlationId: string): PersonUsage;
 }
 export const NO_PERSON_NAMES: PersonNamesPort = { usage: () => ({ items: 0, projects: 0 }), replace: () => ({ items: 0, projects: 0 }) };
+
+/**
+ * D-328 (suite de D-319) — un nom de personne tenu **hors** des champs « personne » (personne d'un rôle de projet, responsable d'une case
+ * de liste de contrôle, personne d'une étape de bouton) suit la même règle : nom d'une fiche gardé, autre écriture remplacée par le nom de
+ * la fiche, écriture voisine refusée (`lenient` : rejeu, inscrite), nom nouveau inscrit comme fiche dans la transaction de l'écriture.
+ * `label` : nom de la donnée dans le message de refus. Rend le nom à enregistrer.
+ */
+export function settlePersonName(registry: PeopleRegistry, raw: string, label: string, opts: { lenient?: boolean } = {}): { ok: true; name: string } | { ok: false; message: string } {
+  const plan = settlePersonValues([{ key: 'person', label, type: 'person' } as FieldDef], {}, { person: raw }, registry.directory(), opts);
+  if (!plan.ok) return { ok: false, message: plan.issues[0]?.message ?? `« ${label} » : nom refusé.` };
+  if (plan.register.length) registry.register(plan.register);
+  const value = plan.values.person;
+  return { ok: true, name: typeof value === 'string' ? value : normalizeName(raw) };
+}
+
+/**
+ * D-328 — **autres endroits** où un module garde le nom d'une personne hors des champs « personne » : chacun s'inscrit à l'ouverture de
+ * l'espace dans ce registre (clé de service commune), et le module `people` les compte avant un retrait et les réécrit au renommage et à
+ * la fusion, dans la même transaction, sans importer ces modules.
+ */
+export interface PersonNameHolder {
+  /** Ce que compte `usage`, au singulier et au pluriel (« rôle de projet », « rôles de projet »). */
+  readonly what: readonly [string, string];
+  usage(name: string): number;
+  /** Réécrit `from` en `to` (dans la transaction en cours) ; rend le nombre d'endroits réécrits. */
+  replace(from: string, to: string, correlationId: string): number;
+}
+export const PERSON_NAME_HOLDERS_SERVICE = 'people.nameHolders';
+export class PersonNameHolders {
+  private readonly holders = new Map<string, PersonNameHolder>();
+  add(key: string, holder: PersonNameHolder): void {
+    this.holders.set(key, holder);
+  }
+  all(): PersonNameHolder[] {
+    return [...this.holders.values()];
+  }
+}

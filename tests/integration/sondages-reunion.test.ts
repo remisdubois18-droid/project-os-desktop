@@ -50,13 +50,14 @@ async function setup() {
 }
 
 describe('SONDAGES-REUNIONS — rattacher un sondage à une réunion', () => {
-  it('migration `surveys.0002_meeting` en fin de liste : colonne `meeting_id` et index, rien d’autre', async () => {
+  it('migration `surveys.0002_meeting` : colonne `meeting_id` et index, rien d’autre ; suivie de `surveys.0003_trash` (D-326, corbeille)', async () => {
     const mod = BACKEND_MODULES.find((m) => m.id === 'surveys')!;
-    expect(mod.migrations!.map((m) => m.id)).toEqual(['surveys.0001_init', 'surveys.0002_meeting']);
+    expect(mod.migrations!.map((m) => m.id)).toEqual(['surveys.0001_init', 'surveys.0002_meeting', 'surveys.0003_trash']);
     const { app } = await setup();
     const db = app.requireSession().db;
     const columns = db.all<{ name: string; type: string; notnull: number }>(`PRAGMA table_info(survey_defs)`);
-    expect(columns.at(-1)).toMatchObject({ name: 'meeting_id', type: 'TEXT', notnull: 0 });
+    expect(columns.slice(-3).map((c) => c.name)).toEqual(['meeting_id', 'deleted_at', 'deleted_by']);
+    expect(columns.at(-3)).toMatchObject({ name: 'meeting_id', type: 'TEXT', notnull: 0 });
     expect(db.all<{ name: string }>(`SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'survey_defs' AND name = 'survey_defs_meeting'`)).toHaveLength(1);
     // Les tables de bulletins ne gagnent aucune colonne : rien ne relie un bulletin à une réunion.
     expect(db.all<{ name: string }>(`PRAGMA table_info(survey_ballot_answers)`).map((c) => c.name)).toEqual(['id', 'survey_id', 'question', 'value']);
