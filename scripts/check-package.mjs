@@ -372,12 +372,22 @@ export function inspectOdbComponent(dir, { required = false, source = false } = 
  * version et aux modules attendus, aucun outil de développement (`jdk.compiler`, `jmods`, `include`), taille bornée.
  */
 export const JAVA_RUNTIME_MAX_BYTES = 90 * 1024 * 1024;
+/**
+ * Modules exacts du runtime (ceux de `JAVA_MODULES` dans `scripts/prepare-java.mjs` et leurs dépendances, résolues par
+ * jlink), triés : tout autre ensemble (outil de développement, débogueur, module manquant) est refusé.
+ */
+export const JAVA_RUNTIME_MODULES = 'java.base java.datatransfer java.desktop java.logging java.prefs java.scripting java.sql java.transaction.xa java.xml jdk.charsets jdk.unsupported';
 export function inspectJavaComponent(dir, { win, required = false }) {
-  if (!existsSync(dir)) return required ? ['resources/java : runtime Java absent (lecteurs Access et .mpp indisponibles sans Java installé).'] : [];
+  if (!existsSync(dir)) return required ? ['resources/java : runtime Java absent (lecteur Access indisponible sans Java installé sur le poste).'] : [];
   if (!lstatSync(dir).isDirectory() || lstatSync(dir).isSymbolicLink()) return ['resources/java : dossier ordinaire attendu.'];
   const problems = [];
   const exe = join(dir, 'bin', win ? 'java.exe' : 'java');
   if (!existsSync(exe) || !lstatSync(exe).isFile()) problems.push(`resources/java/bin/${win ? 'java.exe' : 'java'} : exécutable absent.`);
+  // Sans la machine virtuelle ni l'image des modules, `java` ne démarre pas : un dossier réduit à son exécutable ne suffit pas.
+  for (const part of [['lib', 'modules'], win ? ['bin', 'server', 'jvm.dll'] : ['lib', 'server', 'libjvm.so']]) {
+    const f = join(dir, ...part);
+    if (!existsSync(f) || !lstatSync(f).isFile()) problems.push(`resources/java/${part.join('/')} : absent (runtime incomplet).`);
+  }
   if (!existsSync(join(dir, 'legal', 'java.base', 'LICENSE'))) problems.push('resources/java/legal/java.base/LICENSE : texte de licence absent.');
   for (const forbidden of ['jmods', 'include', 'demo']) if (existsSync(join(dir, forbidden))) problems.push(`resources/java/${forbidden} : entrée de développement inattendue.`);
   let manifest;
@@ -386,7 +396,8 @@ export function inspectJavaComponent(dir, { win, required = false }) {
   if (manifest?.protocol !== 1 || manifest.version !== '21.0.13+9' || manifest.target !== (win ? 'win32-x64' : 'linux-x64') || !String(manifest.license ?? '').includes('Classpath-exception')) problems.push('resources/java/component.json : identité du runtime invalide.');
   let release = '';
   try { release = readFileSync(join(dir, 'release'), 'utf8'); } catch { problems.push('resources/java/release : absent.'); }
-  if (release && (!release.includes('JAVA_VERSION="21.0.13"') || /\bjdk\.compiler\b|\bjdk\.jdwp/.test(release))) problems.push('resources/java/release : version ou modules inattendus.');
+  const modules = (/^MODULES="([^"]*)"/m.exec(release)?.[1] ?? '').split(' ').filter(Boolean).sort().join(' ');
+  if (release && (!release.includes('JAVA_VERSION="21.0.13"') || modules !== JAVA_RUNTIME_MODULES)) problems.push('resources/java/release : version ou modules inattendus.');
   let total = 0;
   for (const { path: f, link } of walk(dir)) {
     if (link) { problems.push(`resources/java : lien symbolique ${basename(f)}.`); continue; }

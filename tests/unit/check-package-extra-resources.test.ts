@@ -11,7 +11,7 @@ import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { EXPECTED_FUSES, RECETTE_FUSES, inspectExtraResources, inspectFuses, inspectSqliteComponent, inspectUnpacked, isRecetteBuild, testFingerprints } from '../../scripts/check-package.mjs';
+import { EXPECTED_FUSES, RECETTE_FUSES, inspectExtraResources, inspectFuses, inspectJavaComponent, inspectSqliteComponent, inspectUnpacked, isRecetteBuild, testFingerprints } from '../../scripts/check-package.mjs';
 // @ts-expect-error Script de préparation hors ligne en JavaScript.
 import { prepareSheetjs } from '../../scripts/sheetjs/prepare.mjs';
 
@@ -80,8 +80,10 @@ function unpacked(opts: Opts = {}): string {
     const java = join(dir, 'resources', 'java');
     for (const [p, content] of Object.entries({
       'bin/java.exe': 'exe',
+      'bin/server/jvm.dll': 'jvm',
+      'lib/modules': 'modules',
       'legal/java.base/LICENSE': 'GPLv2 + Classpath',
-      release: 'JAVA_VERSION="21.0.13"\nMODULES="java.base java.sql"\n',
+      release: 'JAVA_VERSION="21.0.13"\nMODULES="java.base java.datatransfer java.xml java.prefs java.desktop java.logging java.scripting java.transaction.xa java.sql jdk.charsets jdk.unsupported"\n',
       'component.json': JSON.stringify({ protocol: 1, version: '21.0.13+9', target: 'win32-x64', license: 'GPL-2.0-only WITH Classpath-exception-2.0' }),
     })) {
       mkdirSync(join(java, p, '..'), { recursive: true });
@@ -235,12 +237,25 @@ describe('D-341 : composants de formats exigés dans un paquet Windows (Java liv
     mkdirSync(join(java, 'jmods'));
     writeFileSync(join(java, 'component.json'), JSON.stringify({ protocol: 1, version: '21.0.13+9', target: 'linux-x64', license: 'GPL-2.0-only WITH Classpath-exception-2.0' }));
     writeFileSync(join(java, 'release'), 'JAVA_VERSION="21.0.13"\nMODULES="java.base jdk.compiler"\n');
+    rmSync(join(java, 'bin', 'server', 'jvm.dll'));
     const problems = inspectUnpacked(dir, prints);
     expect(problems).toEqual(expect.arrayContaining([
       'resources/java/jmods : entrée de développement inattendue.',
       'resources/java/component.json : identité du runtime invalide.',
       'resources/java/release : version ou modules inattendus.',
+      'resources/java/bin/server/jvm.dll : absent (runtime incomplet).',
     ]));
+  });
+
+  it('runtime Java réellement préparé (build/java) : conforme, module manquant refusé', () => {
+    for (const [target, win] of [['win32-x64', true], ['linux-x64', false]] as const) {
+      const prepared = join(root, 'build', 'java', target);
+      if (!existsSync(prepared)) continue;
+      expect(inspectJavaComponent(prepared, { win, required: true })).toEqual([]);
+    }
+    const dir = unpacked({ win: true, real: true });
+    writeFileSync(join(dir, 'resources', 'java', 'release'), 'JAVA_VERSION="21.0.13"\nMODULES="java.base java.sql"\n');
+    expect(inspectJavaComponent(join(dir, 'resources', 'java'), { win: true, required: true })).toContain('resources/java/release : version ou modules inattendus.');
   });
 });
 

@@ -17,6 +17,9 @@ export function inspectAccessComponent(dir: string, required?: boolean): string[
 export function inspectSqliteComponent(root: string, expected: string, required: boolean): string[];
 /** Ressources ODB ; source=true lit la passerelle canonique sous scripts/odb, absence permise sauf required=true. */
 export function inspectOdbComponent(dir: string, opts?: { required?: boolean; source?: boolean }): string[];
+/** Runtime Java livré (D-341) : exécutable, machine virtuelle, modules exacts, manifeste, licence. */
+export function inspectJavaComponent(dir: string, opts: { win: boolean; required?: boolean }): string[];
+export const JAVA_RUNTIME_MODULES: string;
 /** Options de `inspectExtraResources` (garde SEC-H-3) : `win` paquet Windows (sherpa-onnx exigé), `required` moteur
  *  obligatoire (paquet réel), `max` borne de taille de `resources/engine` en octets (défaut : 128 Mio, sans modèle — D-334). */
 export function inspectExtraResources(dir: string, opts?: { win?: boolean; required?: boolean; max?: number }): string[];
