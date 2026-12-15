@@ -4,7 +4,7 @@
  *    l'ajoute à l'espace au moment de « Continuer », puis le projet se crée avec elle. Rouverte, la fenêtre la range avec les
  *    méthodes de l'espace et ne la propose plus dans le groupe.
  * 2. Au Studio, la page d'une méthode dit ce que les modèles de documents fournis y trouvent : la note de cadrage est entièrement
- *    remplie par la Méthode simple ; le procès-verbal de recette attend des vérifications qu'elle ne fournit pas.
+ *    remplie par la Méthode simple ; le procès-verbal de mise en production attend ce qu'elle ne fournit pas.
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
@@ -87,10 +87,11 @@ test('Studio : la page d’une méthode dit ce que les modèles de documents fou
     await expect(panneau.locator('summary')).toHaveText(/^Modèles de documents fournis : \d+ modèles attendent une information que la méthode ne fournit pas$/);
     await panneau.locator('summary').click();
     await expect(panneau.locator('[data-deliverable-gap="generique.note_cadrage"]')).toHaveText('Note de cadrage : toutes ses rubriques sont remplies par la méthode.');
-    await expect(panneau.locator('[data-deliverable-gap="generique.pv_recette"]')).toContainText('À rédiger à la main : ');
-    await expect(panneau.locator('[data-deliverable-gap="generique.pv_recette"]')).toContainText('Vérifications et anomalies');
+    await expect(panneau.locator('[data-deliverable-gap="generique.pv_mep"]')).toContainText('À rédiger à la main : ');
+    await expect(panneau.locator('[data-deliverable-gap="generique.pv_mep"]')).toContainText('Fenêtre de mise en production');
     // Les saisies réservées à une personne ne sont jamais présentées comme manquantes.
-    await expect(panneau.locator('[data-deliverable-gap="generique.pv_recette"]')).not.toContainText('Signataires');
+    await expect(panneau.locator('[data-deliverable-gap="generique.pv_mep"]')).not.toContainText('Signataires');
+    await expect(panneau.locator('[data-deliverable-gap="generique.pv_recette"]')).toHaveCount(0);
   } finally {
     await app.close();
   }

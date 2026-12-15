@@ -9,7 +9,7 @@
 import { describe, expect, it } from 'vitest';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { deliverableGaps } from '../../src/core/documents/deliverable-gaps';
-import { DELIVERABLE_TEMPLATES } from '../../src/core/documents/library-deliverables';
+import { PROJECT_DELIVERABLES } from '../../src/core/documents/library-deliverables';
 import { blankMethod, boardMethod_1_2_0 as boardMethod, phasesMethod, simpleMethod } from '../../src/core/methods/builtin';
 import { METHOD_LIBRARY } from '../../src/core/methods/library';
 import { libraryChoices } from '../../src/core/studio/library';
@@ -41,22 +41,32 @@ const byKey = (def: MethodDefinition) => {
 };
 
 describe('D-356 — modèles de documents fournis face à une méthode', () => {
-  it('Méthode simple : la note de cadrage est entièrement remplie ; le procès-verbal de recette attend ce que la méthode ne fournit pas', () => {
+  it('Méthode simple : la note de cadrage est entièrement remplie ; le procès-verbal de mise en production attend ce que la méthode ne fournit pas', () => {
     const t = byKey(simpleMethod as MethodDefinition);
-    expect(Object.keys(t)).toEqual(DELIVERABLE_TEMPLATES.map((x) => x.key));
+    // Seulement les modèles que « Créer un livrable » sert : les autres (recette, fiche, bilan) se relient à la main.
+    expect(Object.keys(t).sort()).toEqual(PROJECT_DELIVERABLES.map((x) => x.key).sort());
     expect(t['generique.note_cadrage']!.toWrite).toEqual([]);
     expect(t['generique.note_cadrage']!.toLink).toEqual([]);
     expect(t['generique.releve_decisions']!.toWrite).toEqual([]);
-    // Recette absente de la Méthode simple (D-352) : les vérifications restent à rédiger.
-    expect(t['generique.pv_recette']!.toWrite).toContain('Vérifications et anomalies');
+    expect(t['generique.pv_mep']!.toWrite).toContain('Fenêtre de mise en production');
     // Saisies réservées à une personne (décision, date, signataires) : jamais signalées.
     for (const tpl of Object.values(t)) for (const l of [...tpl.toWrite, ...tpl.toLink]) expect(['Décision', 'Date de la décision', 'Signataires']).not.toContain(l);
   });
 
-  it('Méthode par phases : le tableau des étapes du bilan est signalé « à relier » (donnée présente, mais pas reliée seule)', () => {
+  it('Méthode par phases : note de cadrage et relevé de décisions entièrement remplis, rien « à relier »', () => {
     const t = byKey(phasesMethod as MethodDefinition);
     expect(t['generique.note_cadrage']!.toWrite).toEqual([]);
-    expect(t['generique.bilan_projet']!.toLink).toEqual(['Étapes et jalons']);
+    expect(t['generique.releve_decisions']!.toWrite).toEqual([]);
+    for (const tpl of Object.values(t)) expect(tpl.toLink, tpl.key).toEqual([]);
+  });
+
+  it('« à relier » : une donnée de même nom présente deux fois arrête la liaison', () => {
+    const def = structuredClone(phasesMethod) as MethodDefinition;
+    // Deux champs de projet libellés « Contexte » : la rubrique ne se relie plus seule.
+    def.projectFields.push({ ...def.projectFields.find((f) => f.key === 'contexte')!, key: 'contexte_bis' });
+    const note = byKey(def)['generique.note_cadrage']!;
+    expect(note.toLink).toEqual(['Contexte']);
+    expect(note.toWrite).toEqual([]);
   });
 
   it('Méthode vierge : la note de cadrage attend toutes ses rubriques de fond, dans l’ordre du document, sans doublon', () => {
