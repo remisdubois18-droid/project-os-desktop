@@ -16,7 +16,7 @@ import { useRef, useState } from 'react';
 import type { ApiParams, ApiResult } from '../../core/contracts/api';
 import type { FieldValue, Item, Link } from '../../core/contracts/entities';
 import { CHAIN_LINK_KIND } from '../../core/raid/treatments';
-import { toApiError, withBatch, type Atomic } from '../api/client';
+import { atomicWhy, toApiError, undoNotSavedSentence, withBatch, type Atomic } from '../api/client';
 import { plural } from './text';
 import { Button } from './ui';
 
@@ -135,16 +135,22 @@ export class LinkedCreation {
       const { item, link } = this.snap;
       if (!item || (this.snap.phase !== 'linked' && this.snap.phase !== 'unlinked')) return this.snap;
       if (this.atomic) {
+        // Seul un refus de `items.delete` lui-même dit « modifié depuis » : un lot expiré ou refusé à la validation (`CONFLICT` aussi) n'a rien vérifié.
+        let changedSince = false;
         try {
           await this.atomic(async (c) => {
-            await c('items.delete', { id: item.id, rev: item.rev });
+            try {
+              await c('items.delete', { id: item.id, rev: item.rev });
+            } catch (e) {
+              changedSince = toApiError(e).code === 'CONFLICT';
+              throw e;
+            }
             if (link) await c('links.delete', { id: link.id });
           });
           return this.set({ ...this.snap, phase: 'undone', link: null, error: null, removedLinks: link ? 1 : 0 });
         } catch (e) {
-          const err = toApiError(e);
-          if (err.code === 'CONFLICT') return this.set({ ...this.snap, phase: 'kept', error: null });
-          return this.set({ ...this.snap, error: err.message });
+          if (changedSince) return this.set({ ...this.snap, phase: 'kept', error: null });
+          return this.set({ ...this.snap, error: undoNotSavedSentence(atomicWhy(e)) });
         }
       }
       try {

@@ -6,7 +6,7 @@
  */
 import { useEffect, useState } from 'react';
 import type { DiagramModel } from '../../../core/diagrams';
-import { call, notSavedSentence, runAtomically, withBatch, type Atomic } from '../../api/client';
+import { atomicWhy, call, notSavedSentence, runAtomically, withBatch, type Atomic } from '../../api/client';
 import { permissionFor } from '../../components/permissions';
 import { Button, FormField } from '../../components/ui';
 import type { ProjectContext } from '../types';
@@ -74,6 +74,8 @@ export function TaskFromBranch({ ctx, model, selectedId, readOnly, dirty, docume
         if (link) apply(link.op, link.base);
       }
       announce(taskFromBranchSentence(result));
+    } catch (e) {
+      announce(notSavedSentence(atomicWhy(e)));
     } finally {
       setBusy(false);
     }

@@ -36,11 +36,17 @@ export async function runAtomically<C, R>(atomic: Atomic<C> | undefined, call: C
 /** Raison lisible d'un refus ou d'une erreur levée par un lot (ouverture, validation). */
 export const atomicWhy = (e: unknown): string => (typeof (e as { message?: unknown })?.message === 'string' && (e as { message: string }).message !== '' ? (e as { message: string }).message : 'échec inattendu');
 
+/** Lot disparu (délai, espace fermé) : le message du service dit déjà que rien n'est enregistré (`BATCH_GONE_MESSAGE`). */
+const BATCH_GONE = /rien n’a été enregistré/;
+
 /**
  * Geste annulé en entier sans refus nommé (validation du lot impossible, délai dépassé…) : rien n'est écrit (D-314, D-351). La raison est
  * dite sans le point final de son message.
  */
-export const notSavedSentence = (why: string): string => `L’enregistrement n’a pas abouti (${why.replace(/[.\s]+$/, '')}) : rien n’a été écrit. Recommencez.`;
+export const notSavedSentence = (why: string): string =>
+  BATCH_GONE.test(why) ? why : `L’enregistrement n’a pas abouti (${why.replace(/[.\s]+$/, '')}) : rien n’a été écrit. Recommencez.`;
+
 
 /** Annulation (« Annuler ») elle-même passée en lot et refusée : rien n'a été remis, l'annulation reste offerte. */
-export const undoNotSavedSentence = (why: string): string => `L’annulation n’a pas abouti (${why.replace(/[.\s]+$/, '')}) : rien n’a été remis. Vous pouvez réessayer.`;
+export const undoNotSavedSentence = (why: string): string =>
+  BATCH_GONE.test(why) ? `${why.replace(/\s*Recommencez\.?$/, '')} L’annulation reste offerte.` : `L’annulation n’a pas abouti (${why.replace(/[.\s]+$/, '')}) : rien n’a été remis. Vous pouvez réessayer.`;

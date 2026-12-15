@@ -31,7 +31,7 @@ import { resolveQualityConfig, type QualityConfig } from '../../../core/quality/
 import { failedExecutions, linkedReserveCounts, pvBlockingReserves } from '../../../core/quality/chains';
 import { pvDialogProps, pvTemplateChoice } from '../../../core/quality/proces-verbal';
 import { CHAIN_LINK_KIND } from '../../../core/raid/treatments';
-import { callFor, notSavedSentence, runAtomically, withBatch, type Atomic } from '../../api/client';
+import { atomicWhy, callFor, notSavedSentence, runAtomically, undoNotSavedSentence, withBatch, type Atomic } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import type { LinkedCall } from '../../components/linked-create';
 import { useReserveFollow } from '../../components/reserve-follow';
@@ -389,25 +389,41 @@ export function PreparePanel(p: { projectId: string; config: QualityConfig; camp
   const prepare = async () => {
     setBusy(true);
     setUndone(null);
-    // Un seul lot (DATA-01, D-351) : toutes les exécutions sont créées, ou aucune.
-    const { result: r, rolledBack, why } = await runAtomically(
-      withBatch as unknown as Atomic<QualityCall>,
-      call,
-      (c) => prepareCampaign(c, decision, { projectId, config, campaignId, tests: tests.filter((t) => chosen.includes(t.id)), executions }),
-      (x) => x.error === null,
-    );
-    setDone(rolledBack ? { created: [], skipped: r.skipped, error: r.error ? `${r.error} Rien n’a été créé.` : notSavedSentence(why ?? 'échec inattendu') } : r);
-    setChosen([]);
-    setBusy(false);
+    const chosenTests = tests.filter((t) => chosen.includes(t.id));
+    try {
+      // Un seul lot (DATA-01, D-351) : toutes les exécutions sont créées, ou aucune (droit déjà lu : le panneau n'est montré qu'avec lui).
+      const { result: r, rolledBack, why } = await runAtomically(
+        withBatch as unknown as Atomic<QualityCall>,
+        call,
+        (c) => prepareCampaign(c, decision, { projectId, config, campaignId, tests: chosenTests, executions }),
+        (x) => x.error === null,
+      );
+      setDone(rolledBack ? { created: [], skipped: r.skipped, error: r.error ? `${r.error} Rien n’a été créé.` : notSavedSentence(why ?? 'échec inattendu') } : r);
+      setChosen([]);
+    } catch (e) {
+      setDone({ created: [], skipped: [], error: notSavedSentence(atomicWhy(e)) });
+    } finally {
+      setBusy(false);
+    }
   };
   const undo = async () => {
     if (!done) return;
     setBusy(true);
-    // « Annuler » aussi en un lot : une coupure ne retire rien à moitié ; refusé, « Annuler » reste offert.
-    const { result: u, rolledBack, why } = await runAtomically(withBatch as unknown as Atomic<QualityCall>, call, (c) => undoPreparation(c, deleteDecision, done.created), (x) => x.error === null);
-    setUndone(rolledBack ? { removed: [], kept: [], error: `${u.error ?? notSavedSentence(why ?? 'échec inattendu')} Rien n’a été retiré.` } : u);
-    if (!rolledBack) setDone(null);
-    setBusy(false);
+    try {
+      // « Annuler » aussi en un lot : une coupure ne retire rien à moitié ; refusé, « Annuler » reste offert. Sans droit : aucun lot ouvert.
+      const u =
+        deleteDecision.permission !== 'yes'
+          ? await undoPreparation(call, deleteDecision, done.created)
+          : await runAtomically(withBatch as unknown as Atomic<QualityCall>, call, (c) => undoPreparation(c, deleteDecision, done.created), (x) => x.error === null).then(({ result, rolledBack, why }) =>
+              rolledBack ? { removed: [], kept: [], error: `${result.error ?? notSavedSentence(why ?? 'échec inattendu')} Rien n’a été retiré.` } : result,
+            );
+      setUndone(u);
+      if (u.removed.length > 0 || u.error === null) setDone(null);
+    } catch (e) {
+      setUndone({ removed: [], kept: [], error: undoNotSavedSentence(atomicWhy(e)) });
+    } finally {
+      setBusy(false);
+    }
   };
   return (
     <section className="quality-block" aria-labelledby="quality-prepare-title" data-quality="preparer">

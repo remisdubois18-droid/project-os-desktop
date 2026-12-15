@@ -32,7 +32,7 @@ import { projectWritable } from '../../../core/domain/project-writable';
 import { scenarioFiguresText } from '../../../core/portfolio/workload-scenario';
 import { undoChange, writeShift, type DatesUndo, type GanttCall, type ShiftWrite } from '../projects/gantt/gantt-write';
 import { CHANGED_BY_HAND } from '../projects/gantt/gantt-messages';
-import { notSavedSentence, runAtomically, type Atomic } from '../../api/atomic';
+import { atomicWhy, notSavedSentence, runAtomically, type Atomic } from '../../api/atomic';
 
 /** Sous-ensemble de `call` employé ici (essais : un faux). */
 export type ScenarioCall = GanttCall & {
@@ -276,7 +276,14 @@ export async function applyScenario(call: ScenarioCall, decide: ScenarioDecide, 
     return null;
   };
   if (atomic) {
-    const { result: failed, rolledBack, why: lost } = await runAtomically(atomic, call, write, (f) => f === null);
+    let run: Awaited<ReturnType<typeof runAtomically<ScenarioCall, { label: string; why: string } | null>>>;
+    try {
+      run = await runAtomically(atomic, call, write, (f) => f === null);
+    } catch (e) {
+      // Lot qui n'a pas pu s'ouvrir : rien n'est écrit (« ne lève jamais »).
+      return { ok: false, text: notSavedSentence(atomicWhy(e)) };
+    }
+    const { result: failed, rolledBack, why: lost } = run;
     if (rolledBack) return { ok: false, text: failed ? `Arrêt sur ${failed.label} : ${failed.why.replace(/[.\s]+$/, '')}. Rien n’a été écrit.` : notSavedSentence(lost ?? 'échec inattendu') };
     return { ok: true, text: appliedText(ask.index, writes), undo, written: writes };
   }

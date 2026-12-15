@@ -2,7 +2,7 @@
  * Phases et jalons (UC-09, UC-20) : phase courante, livrables attendus, prérequis contrôlés avec explications,
  * décision humaine (validation, réserves, refus, dérogation motivée) et historique des décisions.
  */
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type {
   CheckResult,
   MilestoneApprovalView,
@@ -347,10 +347,17 @@ function MilestonePlanning({ ctx, overview, can, reload }: { ctx: ProjectContext
   const writable = ctx.project.status === 'active' && allowed;
   // Contrôle de version (DATA-08, US-010, D-351) : la date montrée part avec la saisie ; changée entre-temps, le refus dit la date actuelle
   // et le tableau est relu (la saisie suivante part de la date à jour).
-  const plan = async (phaseKey: string, plannedEnd: string | null, previousPlannedEnd: string | null, suggested = false) => {
+  // Dernière date écrite par cet écran pour une étape, tant que le tableau n'est pas relu : deux saisies rapides de suite ne se heurtent pas à
+  // leur propre écriture.
+  const written = useRef<{ overview: PhaseOverview; dates: Record<string, string | null> }>({ overview, dates: {} });
+  if (written.current.overview !== overview) written.current = { overview, dates: {} };
+  const plan = async (phaseKey: string, plannedEnd: string | null, shown: string | null, suggested = false) => {
     setError(null);
+    const mine = written.current.dates;
+    const previousPlannedEnd = phaseKey in mine ? mine[phaseKey]! : shown;
     try {
       await call('phases.plan', { projectId: ctx.project.id, phaseKey, plannedEnd, previousPlannedEnd });
+      if (written.current.dates === mine) mine[phaseKey] = plannedEnd;
       toast.success(plannedEnd ? `Jalon prévu le ${formatDateFr(plannedEnd)}${suggested ? ' (date suggérée par la méthode)' : ''}` : 'Date prévue retirée');
     } catch (e) {
       const err = toApiError(e);

@@ -117,7 +117,14 @@ export function KanbanLabelsDialog({ item, projectId, state, access, onClose, on
       withBatch(async (c) => {
         const created = await c('label.create', { projectId, name: check.name, color });
         made = created.labels.find((l) => l.name === check.name && !state.labels.some((o) => o.id === l.id));
-        return attach && item && made ? c('label.attach', { itemId: item.id, labelId: made.id }) : created;
+        if (!(attach && item && made)) return created;
+        try {
+          return await c('label.attach', { itemId: item.id, labelId: made.id });
+        } catch (e) {
+          // Le lot est annulé : l'étiquette n'est pas créée non plus, et c'est dit.
+          const err = toApiError(e);
+          throw new Error(`${(err.reasons?.[0] ?? err.message).replace(/[.\s]+$/, '')}. L’étiquette n’a pas été créée.`);
+        }
       }),
     );
     if (!next) return;
