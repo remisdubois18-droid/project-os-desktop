@@ -22,6 +22,7 @@ import { plural } from '../../components/text';
 import { Button, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
 import { StateBadge } from '../projects/StateBadge';
 import type { ProjectContext } from '../types';
+import { RegisterTabs } from '../projects/RegisterTabs';
 
 export const KIND_LABELS: Record<PieceKind, string> = { quote: 'Devis', order: 'Commande', invoice: 'Facture' };
 
@@ -184,7 +185,16 @@ export function ContractCard({ c, s, ctx, writable, notice }: { c: ProcurementCo
   );
 }
 
+/** Rubrique « Marchés et achats » ; D-363 : la vue liste des marchés de la méthode (« Registre des marchés ») y est un onglet. */
 export function ProcurementTab({ ctx }: { ctx: ProjectContext }) {
+  return (
+    <RegisterTabs ctx={ctx} holder="procurement" mainLabel="Suivi des marchés" label="Marchés et achats du projet">
+      <ProcurementScreen ctx={ctx} />
+    </RegisterTabs>
+  );
+}
+
+function ProcurementScreen({ ctx }: { ctx: ProjectContext }) {
   const q = useProcurement(ctx);
   const noticeText = useNoticeText(ctx);
   // Droit de créer (`items.create`) lu sans appel « pour voir » ; « selon le type » (`partial`) vaut refus : aucun bouton.
@@ -242,7 +252,7 @@ export function ProcurementTab({ ctx }: { ctx: ProjectContext }) {
             ))}
       </div>
       <p className="small muted">
-        Le registre, l’impression et l’export des marchés sont ceux de la vue liste du type (onglets de vues). Montants additionnés tels que saisis (aucune
+        Le registre des marchés (liste, impression, export) est l’onglet voisin quand la méthode le prévoit. Montants additionnés tels que saisis (aucune
         conversion HT ou TTC). Les seuils et ratios sont ceux saisis par la méthode : une alerte de seuil est « à vérifier par une personne ».
         {!s.budgetLinked && ' Aucune pièce n’est rattachée à une ligne budgétaire (pas de budget dans la méthode, ou champ non désigné).'}
       </p>
