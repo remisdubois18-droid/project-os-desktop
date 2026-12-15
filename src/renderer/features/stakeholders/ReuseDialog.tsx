@@ -12,7 +12,7 @@
  */
 import { useMemo, useState } from 'react';
 import { buildReuseCreations, planStakeholderReuse, reuseSourceTypes, type ReuseDropped, type StakeholderTypeConfig } from '../../../core/stakeholders';
-import { callFor } from '../../api/client';
+import { withBatch } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { callIfAllowed, type Decision } from '../../components/permissions';
 import { plural } from '../../components/text';
@@ -83,10 +83,11 @@ export function ReuseDialog({ ctx, config, create, onClose }: { ctx: ProjectCont
     let created = 0;
     let failure: string | null = null;
     try {
-      for (const c of creations) {
-        await callFor(create.account, 'items.create', { projectId, typeKey: c.typeKey, title: c.title, fields: c.fields });
-        created++;
-      }
+      // Un seul lot (DATA-01, D-351) : toutes les parties prenantes sont reprises, ou aucune.
+      await withBatch(async (call) => {
+        for (const c of creations) await call('items.create', { projectId, typeKey: c.typeKey, title: c.title, fields: c.fields });
+      });
+      created = creations.length;
     } catch (e) {
       failure = (e as { message?: string }).message ?? 'erreur inconnue';
     }
@@ -103,7 +104,7 @@ export function ReuseDialog({ ctx, config, create, onClose }: { ctx: ProjectCont
               {plural(outcome.created, 'partie prenante créée', 'parties prenantes créées')} sur {outcome.wanted}.
             </strong>
           </p>
-          {outcome.failure && <p className="banner banner-error">La reprise s’est arrêtée : {outcome.failure} Ce qui a été créé avant reste en place.</p>}
+          {outcome.failure && <p className="banner banner-error">La reprise s’est arrêtée : {outcome.failure} Rien n’a été créé.</p>}
           {outcome.dropped.length > 0 && (
             <>
               <p>Valeurs non reprises :</p>

@@ -65,7 +65,7 @@ extraResources:
       - 'models/whisper-small/*.txt'
   - from: dist/stt-worker.js
     to: engine/stt-worker.js
-  # Composant facultatif préparé par npm run prepare:access ; Java installé séparément.
+  # Lecteur Access préparé par npm run prepare:composants (D-341) ; Java fourni par le runtime livré (resources/java).
   # Seuls le moteur, la passerelle et leurs avis sont livrés, aucun corpus de bases.
   - from: build/access
     to: access
@@ -93,8 +93,9 @@ extraResources:
       - en-US-10-1.bdic
       - NOTICE.txt
       - LICENSES-hunspell_dictionaries.txt
-# Aucune publication ni fichier de mise à jour (latest.yml) : pas de mise à jour automatique (aucune dépendance à un
-# serveur). La construction ne dépend donc plus des métadonnées git (copie de travail liée, archive ZIP des sources).
+# Aucune publication ni fichier latest.yml d'electron-updater (aucune dépendance à un serveur). La mise à jour de
+# l'application (D-338) passe par un avis de version signé, écrit à côté de l'installateur par `npm run update:sign`
+# (docs/exploitation/MISES_A_JOUR.md). La construction ne dépend donc pas des métadonnées git.
 publish: null
 win:
   target:
@@ -111,6 +112,43 @@ win:
     # SQLite chiffrant (D-315) : module natif N-API de better-sqlite3-multiple-ciphers, chargé par src/main/main.ts.
     - from: node_modules/better-sqlite3-multiple-ciphers/prebuilds/win32-x64.node
       to: sqlite/win32-x64.node
+    # Runtime Java 21 réduit (D-341, scripts/prepare-java.mjs : Temurin 21.0.13+9, jlink, textes de licence dans legal/) :
+    # lecteurs Access et .mpp sans Java installé sur le poste. Exigé par scripts/check-package.mjs dans un paquet Windows.
+    - from: build/java/win32-x64
+      to: java
+    # Lecteur OneNote WebAssembly (décision D-57, activé par D-341) : module sans import, sources, licences, sonde ;
+    # préparé par scripts/one/build.mjs --target wasm. Exigé par scripts/check-package.mjs dans un paquet Windows.
+    - from: build/one/win32-x64
+      to: one/win32-x64
+      filter:
+        - '**/*'
+    # Lecteur .mpp (IMP-MPP, livré depuis D-341 : réponse du propriétaire à IMP-MPP-Q1, 2026-12-15) : MPXJ 16.11.0 non
+    # modifié (LGPL-2.1) avec sa source, la passerelle et sa source, les bibliothèques Apache et leurs avis ; MPXJ
+    # remplaçable par la personne (src/backend/modules/imports/mpp.ts, REMPLACER-MPXJ.txt). Préparé par
+    # scripts/prepare-mpp.mjs ; exigé par scripts/check-package.mjs dans un paquet Windows.
+    - from: build/mpp
+      to: mpp
+      filter:
+        - project-os-mpp.jar
+        - component.json
+        - lib/*.jar
+        - sources/mpxj-16.11.0-sources.jar
+        - src/ProjectOsMpp.java
+        - LICENSE-LGPL-2.1.txt
+        - LICENSE-APACHE-2.0-POI.txt
+        - NOTICE-POI.txt
+        - THIRD_PARTY_NOTICES.txt
+    - from: resources/mpp/REMPLACER-MPXJ.txt
+      to: mpp/REMPLACER-MPXJ.txt
+    # LibreOffice (D-341, décision du propriétaire du 2026-12-15) : MSI officiel non modifié, épinglé par
+    # scripts/prepare-libreoffice.mjs ; la page « LibreOffice » de l'installation (build/installer.nsh) propose de
+    # l'installer pour le compte, puis le MSI est retiré du disque. Exigé par scripts/check-package.mjs.
+    - from: build/libreoffice
+      to: libreoffice
+      filter:
+        - LibreOffice.msi
+        - component.json
+        - LISEZMOI-LIBREOFFICE.txt
   # Pas de signature ni d'édition des métadonnées de l'exécutable tant que la politique de
   # distribution n'est pas décidée (permet aussi la construction depuis Linux sans Wine).
   signAndEditExecutable: false
@@ -137,3 +175,5 @@ linux:
         - '**/*'
     - from: node_modules/better-sqlite3-multiple-ciphers/prebuilds/linux-x64.node
       to: sqlite/linux-x64.node
+    - from: build/java/linux-x64
+      to: java

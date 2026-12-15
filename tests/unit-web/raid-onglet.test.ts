@@ -69,7 +69,7 @@ describe('onglet RAID', () => {
   it('quatre sections, nombres « affichés sur total », un élément une fois', () => {
     state.query.data = { status: 'denied' };
     const h = html();
-    expect([...h.matchAll(/data-raid-section="(\w+)"/g)].map((m) => m[1])).toEqual(['risks', 'problems', 'decisions', 'actions']);
+    expect([...h.matchAll(/data-raid-section="(\w+)"/g)].map((m) => m[1])).toEqual(['risks', 'assumptions', 'problems', 'dependencies', 'decisions', 'actions']);
     expect(h).toContain('Risques <span class="muted small">(3 sur 4)</span>');
     expect(h).toContain('Problèmes <span class="muted small">(2 sur 3)</span>');
     expect(h).toContain('Décisions <span class="muted small">(1 sur 2)</span>');

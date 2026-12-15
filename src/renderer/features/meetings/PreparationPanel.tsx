@@ -23,7 +23,7 @@ import type { ProgressReport } from '../../../core/contracts/api/reports';
 import type { AppEventName } from '../../../core/contracts/bridge';
 import { portableFileName } from '../../../core/domain/archive-paths';
 import { formatDateFr } from '../../../core/domain/dates';
-import { ApiError, call } from '../../api/client';
+import { atomicWhy, withBatch, ApiError, call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { callIfAllowed } from '../../components/permissions';
 import { Badge, Button, ErrorBanner, Spinner } from '../../components/ui';
@@ -272,7 +272,12 @@ function SeanceDossier({ detail, ctx, previousMeetingId }: { detail: MeetingDeta
 
   const addDecisions = () =>
     run(async () => {
-      for (const itemId of pending) await call('meetings.addAgendaPoint', { meetingId, itemId });
+      // Un seul lot (DATA-01, D-351) : toutes les décisions entrent à l'ordre du jour, ou aucune.
+      await withBatch(async (c) => {
+        for (const itemId of pending) await c('meetings.addAgendaPoint', { meetingId, itemId });
+      }).catch((e: unknown) => {
+        throw new Error(`${atomicWhy(e).replace(/[.\s]+$/, '')}. Aucune décision n’a été ajoutée à l’ordre du jour.`);
+      });
       return pending.length;
     }, (n) => `${plural(n, 'décision attendue ajoutée', 'décisions attendues ajoutées')} à l’ordre du jour`);
   const attachDeck = () =>
@@ -293,7 +298,13 @@ function SeanceDossier({ detail, ctx, previousMeetingId }: { detail: MeetingDeta
       if (!previousMeetingId) return 0;
       const previous = await call('meetings.get', { meetingId: previousMeetingId });
       const toAdd = participantsToCopy(previous.participants, detail.participants);
-      for (const p of toAdd) await call('meetings.addParticipant', { meetingId, ...p });
+      // Un seul lot (DATA-01, D-351) : tous les participants sont repris, ou aucun.
+      if (toAdd.length > 0)
+        await withBatch(async (c) => {
+          for (const p of toAdd) await c('meetings.addParticipant', { meetingId, ...p });
+        }).catch((e: unknown) => {
+          throw new Error(`${atomicWhy(e).replace(/[.\s]+$/, '')}. Aucun participant n’a été repris.`);
+        });
       return toAdd.length;
     }, (n) => (n ? `${plural(n, 'participant repris', 'participants repris')} de la réunion précédente` : 'Tous les participants de la réunion précédente sont déjà inscrits'));
   const attachVersion = () =>

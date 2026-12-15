@@ -13,7 +13,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import { WITHHELD_COLUMNS } from '../../src/backend/modules/backup/anonymize';
+import { WITHHELD_COLUMNS } from '../../src/backend/modules/backup/anonymize-columns';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { formatDateFr, toIsoDate } from '../../src/core/domain/dates';
 import { testEnv, type TestEnv } from '../helpers/backend';

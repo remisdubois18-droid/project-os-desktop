@@ -29,6 +29,7 @@ import {
 import { newId } from '../../../core/domain/ids';
 import { isBlankText } from '../../../core/domain/text';
 import { findType } from '../../../core/domain/method-model';
+import { checklistTemplateOf } from '../../../core/domain/checklist-templates';
 import type { WorkspaceSession } from '../../workspace/session';
 import { NO_PEOPLE_REGISTRY, PEOPLE_REGISTRY_SERVICE, settlePersonName, type PeopleRegistry, type PersonNameHolder } from '../../../core/people/fields';
 import { sameName } from '../../../core/domain/workcal-resolve';
@@ -133,18 +134,26 @@ export class ChecklistService {
     return { itemId, lists, entries, done: entries.filter((e) => e.done).length, total: entries.length };
   }
 
-  /** Action concernée : élément existant de trait `action`. La lecture accepte un élément supprimé (consultation). */
+  /**
+   * Élément concerné : existant, de trait `action`, ou d'un type qui a un modèle de listes dans la méthode (`modules.checklists`, audit
+   * US-037), ou qui porte déjà une liste (le modèle retiré d'une version suivante de la méthode ne rend pas ses cases illisibles).
+   * La lecture accepte un élément supprimé (consultation).
+   */
   private action(itemId: string): { item: Item; project: Project } {
     const item = this.s.items.get(itemId);
     const project = this.s.projects.get(item.projectId);
-    const type = findType(this.s.projects.methodOf(project), item.typeKey);
-    if (!type?.traits.includes('action')) throw new PosError('VALIDATION', 'Une liste à cocher se pose sur une action : cet élément n’en est pas une.');
+    const def = this.s.projects.methodOf(project);
+    const type = findType(def, item.typeKey);
+    const hasLists = () => this.s.db.get<{ n: number }>('SELECT 1 AS n FROM checklist_lists WHERE item_id = ? UNION SELECT 1 FROM checklist_items WHERE item_id = ? LIMIT 1', itemId, itemId) !== undefined;
+    if (!type?.traits.includes('action') && !checklistTemplateOf(def, item.typeKey) && !hasLists()) {
+      throw new PosError('VALIDATION', 'Une liste à cocher se pose sur une action, ou sur un élément dont la méthode prévoit des listes : cet élément n’en est pas un.');
+    }
     return { item, project };
   }
 
   private writable(itemId: string): { item: Item; project: Project } {
     const a = this.action(itemId);
-    if (a.item.deletedAt) throw new PosError('IMMUTABLE', 'Cette action a été supprimée : restaurez-la avant de modifier sa liste à cocher.');
+    if (a.item.deletedAt) throw new PosError('IMMUTABLE', 'Cet élément a été supprimé : restaurez-le avant de modifier sa liste à cocher.');
     this.s.projects.assertWritable(a.project);
     return a;
   }

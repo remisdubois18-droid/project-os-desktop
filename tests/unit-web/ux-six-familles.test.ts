@@ -55,7 +55,7 @@ describe('UI-06 — six familles', () => {
     const groups = groupsOf(simpleMethod, { moduleTabs: [MEETINGS, DEPENDENCIES, IMPORTS] });
     const travail = groups.find((g) => g.key === 'travail')!;
     // Vue mixte (actions + réunions) : garde son nom dans Travail.
-    expect(keys(travail)).toEqual(['view:actions', 'view:kanban', 'view:planning', 'view:calendrier', 'view:decisions']);
+    expect(keys(travail)).toEqual(['view:actions', 'view:kanban', 'view:planning', 'view:calendrier', 'view:decisions', 'view:mises_en_production']);
     const reunions = groups.find((g) => g.key === 'reunions')!;
     expect(reunions.label).toBe('Réunions');
     expect(keys(reunions)).toEqual(['tab:meetings', 'view:reunions']);
@@ -146,7 +146,7 @@ describe('UI-06 — six familles', () => {
     });
     const covered = groupsOf(simpleMethod, { copy: true, items: [item('action'), item('reunion')] });
     expect(covered.map((g) => g.key)).toEqual(['travail', 'reunions', 'projet']);
-    expect(keys(covered.find((g) => g.key === 'travail')!)).toEqual(['view:actions', 'view:planning', 'view:calendrier', 'view:decisions']);
+    expect(keys(covered.find((g) => g.key === 'travail')!)).toEqual(['view:actions', 'view:planning', 'view:calendrier', 'view:decisions', 'view:mises_en_production']);
     expect(keys(covered.find((g) => g.key === 'reunions')!)).toEqual(['view:reunions']);
     expect(keys(covered.find((g) => g.key === 'projet')!)).toEqual(['sheet', 'history']);
     // Un élément d'un type sans vue retenue fait apparaître « Éléments » en tête de Travail.

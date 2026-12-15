@@ -6,12 +6,12 @@
  * `validateBindings`, règle déjà écrite dans le noyau).
  * (Les essais du mode équipe — comptes, rôles, droits, postes, point — ont été retirés avec le mode équipe, D-313.)
  */
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { writeLibraryPackage } from '../../src/backend/modules/documents/docx';
-import { RESTRICTION_REPORT_KEY } from '../../src/backend/modules/documents/service';
+import { RESTRICTION_REPORT_KEY } from '../../src/backend/modules/documents/service-support';
 import type { Binding } from '../../src/core/contracts/api/documents';
 import { libraryTemplate } from '../../src/core/documents/library';
 import { resolveQualityConfig } from '../../src/core/quality/config';
@@ -184,7 +184,11 @@ describe('aperçu (Rose)', () => {
 
 describe('source (CH-12) : une seule règle de filtre', () => {
   it('le service n’écrit aucun filtre à la main ; `keptBindings` n’est déclarée qu’une fois', () => {
-    const service = readFileSync(join(__dirname, '../../src/backend/modules/documents/service.ts'), 'utf8');
+    const dir = join(__dirname, '../../src/backend/modules/documents');
+    const service = readdirSync(dir)
+      .filter((f) => /^(service.*|copy-io)\.ts$/.test(f))
+      .map((f) => readFileSync(join(dir, f), 'utf8'))
+      .join('\n');
     expect(service).not.toMatch(/slots\.some\(\(s\) => s\.slot === b\.slot/);
     expect(service).not.toMatch(/function keptBindings/);
     const helper = readFileSync(join(__dirname, '../../src/core/documents/auto-bindings.ts'), 'utf8');

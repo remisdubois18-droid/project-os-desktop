@@ -1,10 +1,10 @@
 /**
  * BAO-12, relance 1 — écriture d'une case de la matrice RACI (`applyRaciChange`), client d'API simulé.
- * - chaque appel (relecture des liens, création, retrait) part **épinglé au compte de la décision de droit** (`callFor`), jamais
- *   par `call` : après un changement de compte, le noyau refuse sans rien lire ni écrire ;
+ * - la relecture part épinglée au compte de la décision de droit (`callFor`), jamais par `call` ; créations et retraits partent
+ *   dans **un seul lot** (`withBatch`, DATA-01, D-351 : compte « lot » dans les relevés ci-dessous) ;
  * - l'activité ou la partie prenante disparue entre le choix et l'écriture : rien n'est écrit, et c'est **dit** ;
  * - un plan qui demande un retrait n'est pas lancé sans le droit de retirer ;
- * - un échec en chemin est dit avec le décompte des écritures faites.
+ * - un échec en chemin annule le lot : rien n'est écrit, et c'est dit.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { RACI_KINDS, resolveStakeholdersConfig } from '../../src/core/stakeholders';
@@ -26,9 +26,18 @@ vi.mock('../../src/renderer/api/client', () => ({
   accountOfStatus: () => undefined,
   onAppEvent: () => () => undefined,
   toApiError: (e: unknown) => e,
+  withBatch: vi.fn(async (fn: (c: (m: string, p?: Record<string, unknown>) => Promise<unknown>) => Promise<unknown>) => {
+    batches.push(1);
+    return fn(async (method, params) => {
+      pinned.push({ account: 'lot', method, params });
+      return impl(method, params);
+    });
+  }),
 }));
+const batches: number[] = [];
 
 beforeEach(() => {
+  batches.length = 0;
   pinned.length = 0;
   unpinned.length = 0;
 });
@@ -42,16 +51,17 @@ const base = { projectId: 'p', def, config, items: [claire, action], cell: { sta
 const load = async () => (await import('../../src/renderer/features/stakeholders/raci-write')).applyRaciChange;
 
 describe('écriture d’une case de la matrice RACI', () => {
-  it('relecture, création et retrait partent épinglés au compte de la décision ; création d’abord', async () => {
+  it('relecture épinglée au compte de la décision ; création puis retrait dans un seul lot', async () => {
     const applyRaciChange = await load();
     impl = (method) => (method === 'links.list' ? [lien('l-c', RACI_KINDS.C), lien('l-autre', 'depends_on')] : null);
     const r = await applyRaciChange({ ...base, target: 'A', mayRemove: true });
     expect(r).toEqual({ done: 2, total: 2, failure: null });
     expect(pinned).toEqual([
       { account: 'compte-1', method: 'links.list', params: { projectId: 'p' } },
-      { account: 'compte-1', method: 'links.create', params: { projectId: 'p', fromId: claire.id, toId: action.id, kind: RACI_KINDS.A } },
-      { account: 'compte-1', method: 'links.delete', params: { id: 'l-c' } },
+      { account: 'lot', method: 'links.create', params: { projectId: 'p', fromId: claire.id, toId: action.id, kind: RACI_KINDS.A } },
+      { account: 'lot', method: 'links.delete', params: { id: 'l-c' } },
     ]);
+    expect(batches).toHaveLength(1);
     expect(unpinned).toEqual([]);
   });
 
@@ -61,7 +71,7 @@ describe('écriture d’une case de la matrice RACI', () => {
     expect(await applyRaciChange({ ...base, account: undefined, target: 'R', mayRemove: false })).toEqual({ done: 1, total: 1, failure: null });
     expect(pinned.map((c) => [c.account, c.method])).toEqual([
       [undefined, 'links.list'],
-      [undefined, 'links.create'],
+      ['lot', 'links.create'],
     ]);
   });
 
@@ -90,7 +100,7 @@ describe('écriture d’une case de la matrice RACI', () => {
     expect(pinned.map((c) => c.method)).toEqual(['links.list']);
   });
 
-  it('retrait refusé après la création : dit avec le décompte, l’erreur du noyau citée', async () => {
+  it('retrait refusé après la création : le lot est annulé, rien n’est écrit, l’erreur du noyau citée', async () => {
     const applyRaciChange = await load();
     impl = (method) => {
       if (method === 'links.list') return [lien('l-c', RACI_KINDS.C)];
@@ -98,9 +108,10 @@ describe('écriture d’une case de la matrice RACI', () => {
       return null;
     };
     const r = await applyRaciChange({ ...base, target: 'A', mayRemove: true });
-    expect(r.done).toBe(1);
+    expect(r.done).toBe(0);
     expect(r.total).toBe(2);
-    expect(r.failure).toBe('Le changement n’a été fait qu’en partie (1 écriture sur 2) : Lien introuvable. La matrice montre l’état réel ; une case peut porter deux lettres, à corriger.');
+    expect(r.failure).toBe('Le changement n’a pas été fait : Lien introuvable.');
+    expect(batches).toHaveLength(1);
   });
 
   it('doublon : garder la lettre retire le lien en trop, sans rien créer', async () => {
@@ -118,5 +129,6 @@ describe('écriture d’une case de la matrice RACI', () => {
     impl = (method) => (method === 'links.list' ? [lien('l-c', RACI_KINDS.C)] : null);
     expect(await applyRaciChange({ ...base, target: 'C', mayRemove: false })).toEqual({ done: 0, total: 0, failure: null });
     expect(pinned.map((c) => c.method)).toEqual(['links.list']);
+    expect(batches).toEqual([]);
   });
 });

@@ -15,7 +15,8 @@
  * 5. parts : les parts lues par `resources.project` doivent être celles d'avant de la simulation, et chaque personne d'après doit être dans la liste.
  *
  * Écritures : les champs par `writeShift` (`items.update` avec le `rev` de la simulation, un élément à la fois), puis les parts par `resources.assign`.
- * Au premier échec, tout ce qui a été écrit est défait (même règle que « Annuler ») et la phrase le dit élément par élément. Un seul « Annuler »
+ * À l'écran, les écritures forment un seul lot (DATA-01, D-351) : au premier échec ou à une coupure, rien n'est écrit. Sans lot (essais), au
+ * premier échec, tout ce qui a été écrit est défait (même règle que « Annuler ») et la phrase le dit élément par élément. Un seul « Annuler »
  * défait l'ensemble : chaque élément relu ; un élément changé depuis est gardé, et dit.
  *
  * Décision du comité (S10-c) : `decisionDraft` prépare le titre et le texte d'une décision (scénario, chiffres avant et après, projets et éléments
@@ -31,6 +32,7 @@ import { projectWritable } from '../../../core/domain/project-writable';
 import { scenarioFiguresText } from '../../../core/portfolio/workload-scenario';
 import { undoChange, writeShift, type DatesUndo, type GanttCall, type ShiftWrite } from '../projects/gantt/gantt-write';
 import { CHANGED_BY_HAND } from '../projects/gantt/gantt-messages';
+import { atomicWhy, notSavedSentence, runAtomically, type Atomic } from '../../api/atomic';
 
 /** Sous-ensemble de `call` employé ici (essais : un faux). */
 export type ScenarioCall = GanttCall & {
@@ -193,8 +195,12 @@ export type ApplyOutcome =
 
 const writesKey = (w: readonly WorkloadScenarioWrite[]): string => JSON.stringify(w);
 
-/** Applique un scénario montré, après toutes les vérifications ; au premier échec, défait ce qui a été écrit. Ne lève jamais. */
-export async function applyScenario(call: ScenarioCall, decide: ScenarioDecide, ask: ApplyAsk): Promise<ApplyOutcome> {
+/**
+ * Applique un scénario montré, après toutes les vérifications ; au premier échec, défait ce qui a été écrit. Ne lève jamais.
+ * `atomic` (l'écran : `withBatch`, DATA-01, D-351) : les vérifications se font avant le lot (droits lus hors lot), les écritures dans un seul lot ;
+ * un échec ou une coupure annule tout, sans défaire à la main. Sans `atomic` (essais), défaite à la main comme « Annuler ».
+ */
+export async function applyScenario(call: ScenarioCall, decide: ScenarioDecide, ask: ApplyAsk, atomic?: Atomic<ScenarioCall>): Promise<ApplyOutcome> {
   const blocked = notApplicable(ask.shown);
   if (blocked) return { ok: false, text: blocked };
   // 2. Nouvelle simulation, même demande : elle doit dire exactement les mêmes écritures.
@@ -255,20 +261,33 @@ export async function applyScenario(call: ScenarioCall, decide: ScenarioDecide, 
   const labels = Object.fromEntries(writes.map((w) => [w.itemId, writeLabel(w)]));
   const shift: ShiftWrite[] = writes.filter((w) => Object.keys(w.fields).length > 0).map((w) => ({ item: { id: w.itemId, rev: w.rev }, fields: w.fields, before: w.before }));
   const undo: ScenarioUndo = { steps: [], assigns: [], labels };
-  const r = await writeShift(call, shift);
-  undo.steps = r.steps;
-  let failed: { label: string; why: string } | null = r.failed ? { label: labels[r.failed.itemId] ?? r.failed.itemId, why: r.failed.why } : null;
-  if (!failed) {
+  const write = async (c: ScenarioCall): Promise<{ label: string; why: string } | null> => {
+    const r = await writeShift(c, shift);
+    undo.steps = r.steps;
+    if (r.failed) return { label: labels[r.failed.itemId] ?? r.failed.itemId, why: r.failed.why };
     for (const a of assigns) {
       try {
-        await call('resources.assign', { projectId: a.w.projectId, itemId: a.w.itemId, parts: a.written });
+        await c('resources.assign', { projectId: a.w.projectId, itemId: a.w.itemId, parts: a.written });
         undo.assigns.push({ projectId: a.w.projectId, itemId: a.w.itemId, label: writeLabel(a.w), written: a.written, before: a.before });
       } catch (e) {
-        failed = { label: writeLabel(a.w), why: why(e) };
-        break;
+        return { label: writeLabel(a.w), why: why(e) };
       }
     }
+    return null;
+  };
+  if (atomic) {
+    let run: Awaited<ReturnType<typeof runAtomically<ScenarioCall, { label: string; why: string } | null>>>;
+    try {
+      run = await runAtomically(atomic, call, write, (f) => f === null);
+    } catch (e) {
+      // Lot qui n'a pas pu s'ouvrir : rien n'est écrit (« ne lève jamais »).
+      return { ok: false, text: notSavedSentence(atomicWhy(e)) };
+    }
+    const { result: failed, rolledBack, why: lost } = run;
+    if (rolledBack) return { ok: false, text: failed ? `Arrêt sur ${failed.label} : ${failed.why.replace(/[.\s]+$/, '')}. Rien n’a été écrit.` : notSavedSentence(lost ?? 'échec inattendu') };
+    return { ok: true, text: appliedText(ask.index, writes), undo, written: writes };
   }
+  const failed = await write(call);
   if (failed) {
     const undone = await undoScenario(call, undo);
     const nothing = undo.steps.length === 0 && undo.assigns.length === 0;

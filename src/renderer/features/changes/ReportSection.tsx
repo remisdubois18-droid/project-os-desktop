@@ -15,7 +15,7 @@ import type { Item, Link } from '../../../core/contracts/entities';
 import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { findState, findWorkflow } from '../../../core/domain/method-model';
 import { projectWritable } from '../../../core/domain/project-writable';
-import { call } from '../../api/client';
+import { call, notSavedSentence, runAtomically, undoNotSavedSentence, withBatch, atomicWhy, type Atomic } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner, Spinner } from '../../components/ui';
 import * as G from '../projects/gantt/gantt-messages';
@@ -27,7 +27,7 @@ import type { ProjectContext } from '../types';
 import { days } from './format';
 import { loadDependencyLinks, loadReportedLinks, loadReportRights } from './load';
 import { budgetReportSetup, budgetTraces, envelopePreviewSentence, loadBudgetReportRights, money, planningTraces } from './report-budget';
-import { applyReport, approveLabelOf, compareOf, loadApproverLinks, reportPlanOf, reportRowDays, reportWrites, undoReport, type ReportCall, type ReportData, type ReportUndo, type ReportUndoResult, type ReportWrite } from './report';
+import { applyReport, approveLabelOf, compareOf, loadApproverLinks, reportPlanOf, reportRowDays, reportWrites, undoReport, type ReportCall, type ReportData, type ReportOutcome, type ReportUndo, type ReportUndoResult, type ReportWrite } from './report';
 
 export const REPORT_RULE_NOTE =
   'Une demande approuvée dont l’impact sur le délai est positif peut être reportée : chaque élément concerné, non terminé et non annulé, est repoussé (début et échéance ensemble) de ce nombre de jours de travail de sa personne en charge (sinon de l’équipe), puis ses successeurs juste assez, comme dans le Gantt. Rien n’est avancé ; les jalons d’étape ne bougent pas ; l’état de la demande et les références ne changent pas. Un seul « Annuler » remet tout.';
@@ -56,6 +56,13 @@ export const undoLinksSentence = (r: Pick<ReportUndoResult, 'linksKept' | 'links
     : r.linksKept.length > 0
       ? `${r.linksKept.length} trace${r.linksKept.length > 1 ? 's' : ''} du report non retirée${r.linksKept.length > 1 ? 's' : ''} (${r.linksKept[0]!.why}).`
       : 'Traces du report retirées.';
+/** Report annulé en entier (lot, D-351) : l'élément ou la trace refusés, et rien n'est écrit. */
+export const reportRolledBack = (r: Pick<ReportOutcome, 'failed' | 'traceFailed'>, why: string | undefined): string =>
+  r.failed
+    ? G.shiftRefused(r.failed.ref, r.failed.why)
+    : r.traceFailed.length > 0
+      ? `Trace du report non posée pour : ${r.traceFailed.map((t) => `${t.ref} (${t.why})`).join(', ')}. Rien n’a été écrit.`
+      : notSavedSentence(why ?? 'échec inattendu');
 export const reportDone = (n: number) => `${n} ${n > 1 ? 'éléments repoussés' : 'élément repoussé'}.`;
 
 function planSentence(plan: ReportPlan): string | null {
@@ -210,11 +217,18 @@ export function ReportSection({ ctx, rows, affects }: { ctx: ProjectContext; row
     busyRef.current = true;
     setBusy(true);
     try {
-      const r = await applyReport(rcall, {
-        projectId,
-        changeId: preview.change.id,
-        writes: preview.writes,
-      });
+      // Lot (DATA-01, D-314, D-351) : dates et traces écrites en entier ou pas du tout ; un refus ou une coupure n'écrit rien.
+      const { result: r, rolledBack, why } = await runAtomically(
+        withBatch as unknown as Atomic<ReportCall>,
+        rcall,
+        (c) => applyReport(c, { projectId, changeId: preview.change.id, writes: preview.writes }),
+        (x) => x.failed === null && x.traceFailed.length === 0,
+      );
+      if (rolledBack) {
+        setMessage({ text: reportRolledBack(r, why), undo: null });
+        setPreview(null);
+        return;
+      }
       const parts = [
         r.written.length > 0 ? `${reportDone(r.written.length)} ${G.shiftedSentence(r.written)}` : '',
         r.failed ? G.shiftStopped(r.failed.ref, r.failed.why, r.failed.notWritten) : '',
@@ -226,6 +240,9 @@ export function ReportSection({ ctx, rows, affects }: { ctx: ProjectContext; row
         undo: nothing ? null : r.undo,
       });
       setPreview(null);
+    } catch (e) {
+      // Lot qui n'a pas pu s'ouvrir (espace fermé…) : rien n'est écrit.
+      setMessage({ text: notSavedSentence(atomicWhy(e)), undo: null });
     } finally {
       busyRef.current = false;
       setBusy(false);
@@ -238,7 +255,14 @@ export function ReportSection({ ctx, rows, affects }: { ctx: ProjectContext; row
     busyRef.current = true;
     setBusy(true);
     try {
-      const r = await undoReport(rcall, u, { unlink: can.unlink });
+      let r: ReportUndoResult;
+      try {
+        // « Annuler » aussi en un lot : une coupure en cours d'annulation ne remet rien à moitié.
+        r = await withBatch((c) => undoReport(c as unknown as ReportCall, u, { unlink: can.unlink }));
+      } catch (e) {
+        setMessage({ text: undoNotSavedSentence(atomicWhy(e)), undo: u });
+        return;
+      }
       const dates = r.datesWhy
         ? G.undoRefused(r.datesWhy)
         : u.shift.steps.length > 0

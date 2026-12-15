@@ -31,6 +31,9 @@ import { progressTypeFilter } from '../domain/cockpit';
 import { isIsoDate } from '../domain/dates';
 import { plural } from '../domain/text';
 import { formatAmount, linePaidOverrun, paidOverrunAlertKind, paidOverrunMessage, resolveFinanceConfig, roundAmount } from '../finance';
+import { countedAmounts } from '../finance/budget';
+import { procurementBudgetFeed, toBudgetExtra } from '../procurement/budget-feed';
+import { resolveProcurementConfig } from '../procurement/config';
 import { levelOf, resolveRisksConfig } from '../risks';
 
 /**
@@ -387,6 +390,8 @@ export function computeProjectRow(input: ProjectInput, today: string): Portfolio
   const { project, def, items } = input;
   const live = items.filter((i) => !i.deletedAt);
   const prep = prepare(def);
+  // Audit US-036 (D-335) : mêmes montants comptés que le budget du projet (pièces d'achat liées à la place de la saisie).
+  const pieces = prep.budgetCfgByType.size ? toBudgetExtra(procurementBudgetFeed(def, resolveProcurementConfig(def), items)).lines : undefined;
 
   const progressBuckets = new Map<string, { total: number; done: number; cancelled: number }>();
   const overdue: PortfolioItemRef[] = [];
@@ -445,8 +450,7 @@ export function computeProjectRow(input: ProjectInput, today: string): Portfolio
     const bc = prep.budgetCfgByType.get(i.typeKey);
     if (bc && category !== 'cancelled') {
       const planned = numOf(i.fields, bc.plannedField);
-      const committed = numOf(i.fields, bc.committedField);
-      const actual = numOf(i.fields, bc.actualField);
+      const { committed, actual } = countedAmounts(pieces?.[i.id], bc, { committed: numOf(i.fields, bc.committedField), actual: numOf(i.fields, bc.actualField) });
       const overruns: BudgetMeasure[] = [];
       if (planned !== null && committed !== null && committed > planned) overruns.push('committed');
       if (planned !== null && actual !== null && actual > planned) overruns.push('actual');

@@ -2,8 +2,9 @@
 // d'import) et par `bundle-net.mjs` (nom du paquet regroupé, revue Q23B-2).
 export const LAYER_EXTERNAL = {
   core: [/^zod$/],
-  backend: [/^zod$/, /^node:/],
-  main: [/^electron$/, /^node:/, /^zod$/],
+  // `node:sqlite` (expérimental) est refusé partout : la base passe par `backend/db/sqlite.ts` seulement (D-342, US-014).
+  backend: [/^zod$/, /^node:(?!sqlite$)/],
+  main: [/^electron$/, /^node:(?!sqlite$)/, /^zod$/],
   preload: [/^electron$/],
   renderer: [/^react$/, /^react-dom(\/client)?$/, /^react\/jsx-runtime$/],
 };

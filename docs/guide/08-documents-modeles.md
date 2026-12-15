@@ -44,8 +44,10 @@ Excel, PowerPoint, texte…) :
 - Il n’y a pas de limite de taille d’un document ; au-delà de ce que l’outil de lecture sait lire, le fichier est gardé en
   entier mais son texte n’est pas cherchable (la note de version le dit).
 - Les **anciens formats** (`.doc`, `.dot`, `.xls`, `.xlt`, `.xlsb`, `.ppt`, `.pot`, `.pps`) sont **convertis par LibreOffice**
-  avant d’être rangés (en `.docx`, `.xlsx`, `.pptx`) ; sans LibreOffice, l’ajout est refusé avec une explication et rien
-  n’est créé. Ce parcours n’a été essayé qu’avec un convertisseur simulé (et un LibreOffice réel sur un fichier moderne
+  (ou, sous Windows sans LibreOffice, par Word, Excel ou PowerPoint du poste) avant d’être rangés (en `.docx`, `.xlsx`,
+  `.pptx`) ; sans convertisseur, l’ajout est refusé avec une explication et rien n’est créé. Sous Windows, l’installation de
+  Project OS propose d’installer LibreOffice avec lui (case « Installer LibreOffice », cochée par défaut) ; décochée, rien
+  n’est installé. La désinstallation de Project OS retire le LibreOffice qu’elle avait installé. Ce parcours n’a été essayé qu’avec un convertisseur simulé (et un LibreOffice réel sur un fichier moderne
   renommé), jamais avec un vrai ancien fichier de Microsoft Office.
 - **Le fichier d’origine est gardé** (`.doc`, `.xls`, `.ppt`…) : la ligne de la version le dit (« Fichier d’origine gardé :
   « cadrage.doc » ») et **Exporter l’original (.doc)…** le réécrit à l’identique, à l’octet, à l’emplacement choisi (jamais dans
@@ -61,8 +63,11 @@ Excel, PowerPoint, texte…) :
   et rien n’est créé. Un double clic ne crée qu’un document.
 - L’assistant **Importer des documents…** de l’onglet **Imports** est lui aussi disponible pour les méthodes fournies (il
   range un dossier entier, sans formulaire de valeurs).
-- Pour voir un fichier Word, Excel ou PowerPoint dans l’application, LibreOffice doit être installé ; un PDF ou une image
-  s’affichent sans lui. Sans LibreOffice, ouvrez le fichier dans l’éditeur de votre poste.
+- Pour voir un fichier Word, Excel ou PowerPoint dans l’application, il faut un convertisseur sur le poste : LibreOffice
+  s’il est installé, sinon (sous Windows) Word, Excel et PowerPoint du poste, utilisés sans fenêtre et en lecture seule
+  (D-341). Un PDF ou une image s’affichent sans eux. Les dessins (`.odg`, Visio, Publisher) demandent LibreOffice. Sans
+  convertisseur, ouvrez le fichier dans l’éditeur de votre poste. Word, Excel et PowerPoint réels ne sont pas encore
+  essayés : à vérifier sur un poste Windows.
 
 ## Essayer avec le modèle d’exemple
 

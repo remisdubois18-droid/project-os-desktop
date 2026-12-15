@@ -3,7 +3,7 @@
  * (Les essais de génération par des comptes à lecture partielle ont été retirés avec le mode équipe, D-313.)
  */
 import { describe, expect, it } from 'vitest';
-import { UNRESOLVED_REFERENCE } from '../../src/backend/modules/documents/service';
+import { UNRESOLVED_REFERENCE } from '../../src/backend/modules/documents/service-support';
 import { idSchema } from '../../src/core/contracts/api/common';
 
 describe('uc08-REGEN — sentinelle du raccourci', () => {

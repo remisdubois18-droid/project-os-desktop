@@ -79,7 +79,7 @@ describe('liste à cocher libre (P3b)', () => {
     await rejected(app.call('checklist.add', { itemId: action.id, text: '   ' }), 'VALIDATION');
     const decision = await app.call('items.create', { projectId: alpha.id, typeKey: 'decision', title: 'Une décision' });
     const e = await rejected(app.call('checklist.add', { itemId: decision.id, text: 'Case' }), 'VALIDATION');
-    expect(e.message).toMatch(/n’en est pas une/);
+    expect(e.message).toMatch(/prévoit des listes/);
     await rejected(app.call('checklist.list', { itemId: '01990000-0000-7000-8000-00000000000c' }), 'NOT_FOUND');
     for (let i = 0; i < CHECKLIST_MAX_ENTRIES; i++) await app.call('checklist.add', { itemId: action.id, text: `Case ${i}` });
     await rejected(app.call('checklist.add', { itemId: action.id, text: 'Une de trop' }), 'VALIDATION');

@@ -7,13 +7,15 @@
  * seulement s'il est présent, pour garder les usages ad hoc du script).
  */
 import { spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, linkSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { EXPECTED_FUSES, RECETTE_FUSES, inspectExtraResources, inspectFuses, inspectSqliteComponent, inspectUnpacked, isRecetteBuild, testFingerprints } from '../../scripts/check-package.mjs';
+import { EXPECTED_FUSES, RECETTE_FUSES, inspectExtraResources, inspectFuses, inspectJavaComponent, inspectLibreOfficeComponent, inspectMppComponent, MPP_LIBRARY_HASHES, inspectSqliteComponent, inspectUnpacked, isRecetteBuild, testFingerprints } from '../../scripts/check-package.mjs';
 // @ts-expect-error Script de préparation hors ligne en JavaScript.
 import { prepareSheetjs } from '../../scripts/sheetjs/prepare.mjs';
+import { LIBREOFFICE } from '../../scripts/prepare-libreoffice.mjs';
+import { MPP_LIBRARY_HASHES as SRC_MPP_HASHES } from '../../src/backend/modules/imports/mpp';
 
 const root = join(__dirname, '..', '..');
 const prints = testFingerprints(join(root, 'tests'));
@@ -36,7 +38,34 @@ function asar(): Buffer {
   return Buffer.concat([size, header, Buffer.alloc(8, 1)]);
 }
 
-type Opts = { win?: boolean; engine?: boolean; real?: boolean; sqlite?: boolean; extra?: Record<string, Buffer> };
+type Opts = { win?: boolean; engine?: boolean; real?: boolean; sqlite?: boolean; components?: boolean; extra?: Record<string, Buffer> };
+
+/** Lecteur Access préparé ici (`npm run prepare:composants`) : exigé dans un paquet Windows (D-341). */
+const preparedAccess = join(root, 'build', 'access');
+/**
+ * Sans lecteur Access préparé sur ce poste, un paquet Windows factice ne peut pas le contenir (moteur à empreinte figée) :
+ * seul ce constat est alors retiré de la liste comparée ; l'essai « D-341 » plus bas le prouve à part, et la CI le
+ * prépare (`scripts/ci/preparer-linux.sh`).
+ */
+const ACCESS_ABSENT = 'access : composant absent.';
+const preparedMpp = join(root, 'build', 'mpp');
+const MPP_ABSENT = 'mpp : lecteur .mpp absent du paquet Windows (npm run prepare:mpp, D-341).';
+const preparedLibreOffice = join(root, 'build', 'libreoffice');
+const LO_ABSENT = 'libreoffice : installateur de LibreOffice absent du paquet Windows (node scripts/prepare-libreoffice.mjs, D-341).';
+const sansAccessNonPrepare = (problems: string[]) => problems.filter((p) => (p !== ACCESS_ABSENT || existsSync(preparedAccess)) && (p !== MPP_ABSENT || existsSync(preparedMpp)) && (p !== LO_ABSENT || existsSync(preparedLibreOffice)));
+/** LibreOffice préparé, relié (lien physique : fichier ordinaire, sans copier ≈ 360 Mio) dans un paquet d'essai. */
+function linkLibreOffice(target: string): void {
+  mkdirSync(target, { recursive: true });
+  for (const name of ['LibreOffice.msi', 'component.json', 'LISEZMOI-LIBREOFFICE.txt']) linkSync(join(preparedLibreOffice, name), join(target, name));
+}
+/** Copie du lecteur .mpp préparé telle qu'electron-builder la fait (filtre de `electron-builder.yml`, D-341). */
+function copyMpp(target: string): void {
+  for (const rel of ['project-os-mpp.jar', 'component.json', 'sources/mpxj-16.11.0-sources.jar', 'src/ProjectOsMpp.java', 'LICENSE-LGPL-2.1.txt', 'LICENSE-APACHE-2.0-POI.txt', 'NOTICE-POI.txt', 'THIRD_PARTY_NOTICES.txt', ...Object.keys(MPP_LIBRARY_HASHES).map((f) => `lib/${f}`)]) {
+    mkdirSync(join(target, rel, '..'), { recursive: true });
+    cpSync(join(preparedMpp, rel), join(target, rel));
+  }
+  cpSync(join(root, 'resources/mpp/REMPLACER-MPXJ.txt'), join(target, 'REMPLACER-MPXJ.txt'));
+}
 
 /**
  * Dossier dépaqueté factice : resources/app.asar (+ `Project OS.exe` si `win`, ce qui marque un paquet Windows)
@@ -64,6 +93,24 @@ function unpacked(opts: Opts = {}): string {
     const name = opts.win ? 'win32-x64.node' : 'linux-x64.node';
     mkdirSync(join(dir, 'resources', 'sqlite'), { recursive: true });
     cpSync(join(root, 'node_modules/better-sqlite3-multiple-ciphers/prebuilds', name), join(dir, 'resources', 'sqlite', name));
+  }
+  // Composants de formats d'un paquet Windows (D-341) : runtime Java factice conforme, lecteur Access s'il est préparé.
+  if (opts.win && opts.components !== false) {
+    const java = join(dir, 'resources', 'java');
+    for (const [p, content] of Object.entries({
+      'bin/java.exe': 'exe',
+      'bin/server/jvm.dll': 'jvm',
+      'lib/modules': 'modules',
+      'legal/java.base/LICENSE': 'GPLv2 + Classpath',
+      release: 'JAVA_VERSION="21.0.13"\nMODULES="java.base java.datatransfer java.xml java.prefs java.desktop java.logging java.scripting java.transaction.xa java.sql jdk.charsets jdk.unsupported"\n',
+      'component.json': JSON.stringify({ protocol: 1, version: '21.0.13+9', target: 'win32-x64', license: 'GPL-2.0-only WITH Classpath-exception-2.0' }),
+    })) {
+      mkdirSync(join(java, p, '..'), { recursive: true });
+      writeFileSync(join(java, p), content);
+    }
+    if (existsSync(preparedAccess)) cpSync(preparedAccess, join(dir, 'resources', 'access'), { recursive: true });
+    if (existsSync(preparedMpp)) copyMpp(join(dir, 'resources', 'mpp'));
+    if (existsSync(preparedLibreOffice)) linkLibreOffice(join(dir, 'resources', 'libreoffice'));
   }
   if (opts.engine !== false) {
     const engine: Record<string, Buffer> = {
@@ -105,21 +152,29 @@ describe('SEC-H-3 : garde des extraResources (resources/engine)', () => {
   it('paquet Windows complet : moteur, VAD, worker et runtime sherpa-onnx acceptés, sortie 0', () => {
     const dir = unpacked({ win: true, real: true });
     expect(inspectExtraResources(dir, { win: true, required: true })).toEqual([]);
-    expect(inspectUnpacked(dir, prints)).toEqual([]);
-    expect(run(dir).status).toBe(0);
+    expect(sansAccessNonPrepare(inspectUnpacked(dir, prints))).toEqual([]);
+    // Contrôle complet (CLI) : exige aussi le lecteur OneNote WebAssembly préparé (D-341), copié par `run`.
+    if (existsSync(preparedAccess) && existsSync(preparedMpp) && existsSync(preparedLibreOffice) && existsSync(join(root, 'build/one/win32-x64'))) expect(run(dir).status).toBe(0);
   });
 
   it('paquet Windows sans runtime sherpa-onnx : refusé (addon .node et module JS exigés), sortie 1', () => {
     const dir = unpacked({ win: true, real: true });
     rmSync(join(dir, 'resources', 'engine', 'node_modules'), { recursive: true, force: true });
-    const problems = inspectUnpacked(dir, prints);
+    const problems = sansAccessNonPrepare(inspectUnpacked(dir, prints));
     expect(problems).toEqual([
       'resources/engine/node_modules/sherpa-onnx-win-x64/sherpa-onnx.node : fichier absent ou vide (produit par fetch-local-stt / la construction, embarqué par extraResources).',
       "resources/engine/node_modules/sherpa-onnx-node : module JavaScript sherpa-onnx absent ou vide (liaison de l'addon natif non embarquée).",
     ]);
     const r = run(dir);
     expect(r.status).toBe(1);
-    expect(r.stderr).toContain('sherpa-onnx');
+    // Le contrôle complet (CLI) n'inspecte le reste du paquet qu'après un inventaire des formats valide : sans lecteur
+    // OneNote WebAssembly préparé ici (D-341), il refuse d'abord pour ce motif (D-349).
+    // Composants préparés ailleurs (Access, .mpp, LibreOffice ; D-341) : un composant non préparé ici est refusé à son tour,
+    // avec son propre motif, avant l'inspection du moteur de transcription.
+    const absent = ([[preparedAccess, ACCESS_ABSENT], [preparedMpp, MPP_ABSENT], [preparedLibreOffice, LO_ABSENT]] as const).filter(([d]) => !existsSync(d)).map(([, m]) => m);
+    if (!existsSync(join(root, 'build/one/win32-x64'))) expect(r.stderr).toContain('ONE : lecteur OneNote absent du paquet Windows');
+    else if (absent.length === 0) expect(r.stderr).toContain('sherpa-onnx');
+    else expect(absent.some((m) => r.stderr.includes(m)), r.stderr).toBe(true);
   });
 
   it('reliquats de téléchargement : dossier dl/, archive tar.bz2 et WAV de test refusés, sortie 1', () => {
@@ -134,7 +189,7 @@ describe('SEC-H-3 : garde des extraResources (resources/engine)', () => {
     });
     // `dl/` est signalé avant la boucle de fichiers (un dossier vide serait déjà refusé) ; les fichiers suivent
     // ensuite l'ordre de `walk` (noms triés : autre.tar.bz2, puis le contenu de dl/).
-    const problems = inspectUnpacked(dir, prints);
+    const problems = sansAccessNonPrepare(inspectUnpacked(dir, prints));
     expect(problems).toEqual([
       'resources/engine/dl/ : dossier de téléchargement brut livré (reliquat à supprimer de build/engine avant la construction).',
       "resources/engine/autre.tar.bz2 : archive ou téléchargement brut (n'appartient pas au paquet).",
@@ -160,7 +215,7 @@ describe('SEC-H-3 : garde des extraResources (resources/engine)', () => {
     const dir = unpacked({ win: true, real: true });
     rmSync(join(dir, 'resources', 'engine', 'stt-worker.js'));
     writeFileSync(join(dir, 'resources', 'engine', 'vad', 'silero_vad.onnx'), Buffer.alloc(0));
-    expect(inspectUnpacked(dir, prints)).toEqual([
+    expect(sansAccessNonPrepare(inspectUnpacked(dir, prints))).toEqual([
       'resources/engine/vad/silero_vad.onnx : fichier absent ou vide (produit par fetch-local-stt / la construction, embarqué par extraResources).',
       'resources/engine/stt-worker.js : fichier absent ou vide (produit par fetch-local-stt / la construction, embarqué par extraResources).',
     ]);
@@ -198,9 +253,96 @@ describe('SEC-H-3 : garde des extraResources (resources/engine)', () => {
 
   it('paquet inattendu sous engine/node_modules : refusé (seuls les deux sherpa-onnx sont embarqués)', () => {
     const dir = unpacked({ win: true, real: true, extra: { 'node_modules/autre/index.js': Buffer.from('x') } });
-    expect(inspectUnpacked(dir, prints)).toEqual([
+    expect(sansAccessNonPrepare(inspectUnpacked(dir, prints))).toEqual([
       'resources/engine/node_modules/autre : paquet inattendu (seuls sherpa-onnx-node et sherpa-onnx-win-x64 sont embarqués).',
     ]);
+  });
+});
+
+describe('D-341 : composants de formats exigés dans un paquet Windows (Java livré, lecteur Access)', () => {
+  it('sans runtime Java ni lecteur Access : refusé et nommé ; un paquet Linux d’essai ne les exige pas', () => {
+    const win = unpacked({ win: true, real: true, components: false });
+    const problems = inspectUnpacked(win, prints);
+    expect(problems).toContain(ACCESS_ABSENT);
+    expect(problems).toContain(MPP_ABSENT);
+    expect(problems).toContain(LO_ABSENT);
+    expect(problems).toContainEqual(expect.stringContaining('resources/java : runtime Java absent'));
+    expect(run(win).status).toBe(1);
+    // Paquet Windows complet sauf le lecteur OneNote (non copié) : refusé et nommé.
+    const sansOne = unpacked({ win: true, real: true });
+    prepareSheetjs(join(sansOne, 'resources/sheetjs'));
+    const r = spawnSync(process.execPath, [join(root, 'scripts/check-package.mjs'), sansOne], { encoding: 'utf8' });
+    expect(r.status).toBe(1);
+    expect(r.stderr).toMatch(/lecteur OneNote absent du paquet Windows|ONE : composant préparé absent du paquet/);
+    expect(inspectUnpacked(unpacked({ real: true }), prints).filter((p) => p.startsWith('access') || p.startsWith('mpp') || p.startsWith('libreoffice') || p.startsWith('resources/java'))).toEqual([]);
+  });
+
+  it('lecteur .mpp : empreintes identiques à celles du lecteur ; bibliothèque altérée, entrée en trop ou notice de remplacement absente refusées', () => {
+    expect(MPP_LIBRARY_HASHES).toEqual(SRC_MPP_HASHES);
+    if (!existsSync(preparedMpp)) return;
+    const dir = mkdtempSync(join(tmpdir(), 'mpp-paquet-'));
+    dirs.push(dir);
+    copyMpp(dir);
+    expect(inspectMppComponent(dir, true)).toEqual([]);
+    writeFileSync(join(dir, 'lib', 'poi-5.5.1.jar'), 'autre');
+    writeFileSync(join(dir, 'build.gradle'), 'x');
+    rmSync(join(dir, 'REMPLACER-MPXJ.txt'));
+    expect(inspectMppComponent(dir, true)).toEqual(expect.arrayContaining([
+      'mpp/build.gradle : entrée inattendue.',
+      'mpp/REMPLACER-MPXJ.txt : fichier ordinaire absent.',
+    ]));
+    rmSync(join(dir, 'build.gradle'));
+    cpSync(join(root, 'resources/mpp/REMPLACER-MPXJ.txt'), join(dir, 'REMPLACER-MPXJ.txt'));
+    expect(inspectMppComponent(dir, true)).toEqual(['mpp/lib/poi-5.5.1.jar : empreinte incorrecte.']);
+    // Textes de licence et source de MPXJ figés : un autre contenu (fichier d'essai glissé à leur place) est refusé.
+    cpSync(join(preparedMpp, 'lib', 'poi-5.5.1.jar'), join(dir, 'lib', 'poi-5.5.1.jar'));
+    cpSync(join(root, 'tests/fixtures/formats/tiers/apache-poi/LICENSE'), join(dir, 'NOTICE-POI.txt'));
+    writeFileSync(join(dir, 'sources', 'mpxj-16.11.0-sources.jar'), 'pas la source');
+    expect(inspectMppComponent(dir, true)).toEqual(['mpp/NOTICE-POI.txt : empreinte incorrecte.', 'mpp/sources/mpxj-16.11.0-sources.jar : empreinte incorrecte.']);
+  });
+
+  it('LibreOffice : MSI officiel exigé à son empreinte ; autre fichier, entrée en trop ou avis sans licence refusés', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'lo-paquet-'));
+    dirs.push(dir);
+    writeFileSync(join(dir, 'LibreOffice.msi'), 'pas le MSI officiel');
+    writeFileSync(join(dir, 'component.json'), JSON.stringify({ protocol: 1, version: LIBREOFFICE.version, sha256: LIBREOFFICE.sha256, license: 'MPL-2.0' }));
+    writeFileSync(join(dir, 'LISEZMOI-LIBREOFFICE.txt'), 'sans licence');
+    expect(inspectLibreOfficeComponent(dir, true)).toEqual([
+      'libreoffice/LibreOffice.msi : empreinte incorrecte (installateur officiel attendu).',
+      'libreoffice/LISEZMOI-LIBREOFFICE.txt : licence ou sources non dites.',
+    ]);
+    writeFileSync(join(dir, 'setup.exe'), 'x');
+    expect(inspectLibreOfficeComponent(dir, true)).toEqual(['libreoffice/setup.exe : entrée inattendue.']);
+    expect(inspectLibreOfficeComponent(join(dir, 'absent'), false)).toEqual([]);
+    expect(inspectLibreOfficeComponent(join(dir, 'absent'), true)).toEqual([LO_ABSENT]);
+    if (existsSync(preparedLibreOffice)) expect(inspectLibreOfficeComponent(preparedLibreOffice, true)).toEqual([]);
+  });
+
+  it('runtime Java : outil de développement, manifeste d’une autre cible ou lien symbolique refusés', () => {
+    const dir = unpacked({ win: true, real: true });
+    const java = join(dir, 'resources', 'java');
+    mkdirSync(join(java, 'jmods'));
+    writeFileSync(join(java, 'component.json'), JSON.stringify({ protocol: 1, version: '21.0.13+9', target: 'linux-x64', license: 'GPL-2.0-only WITH Classpath-exception-2.0' }));
+    writeFileSync(join(java, 'release'), 'JAVA_VERSION="21.0.13"\nMODULES="java.base jdk.compiler"\n');
+    rmSync(join(java, 'bin', 'server', 'jvm.dll'));
+    const problems = inspectUnpacked(dir, prints);
+    expect(problems).toEqual(expect.arrayContaining([
+      'resources/java/jmods : entrée de développement inattendue.',
+      'resources/java/component.json : identité du runtime invalide.',
+      'resources/java/release : version ou modules inattendus.',
+      'resources/java/bin/server/jvm.dll : absent (runtime incomplet).',
+    ]));
+  });
+
+  it('runtime Java réellement préparé (build/java) : conforme, module manquant refusé', () => {
+    for (const [target, win] of [['win32-x64', true], ['linux-x64', false]] as const) {
+      const prepared = join(root, 'build', 'java', target);
+      if (!existsSync(prepared)) continue;
+      expect(inspectJavaComponent(prepared, { win, required: true })).toEqual([]);
+    }
+    const dir = unpacked({ win: true, real: true });
+    writeFileSync(join(dir, 'resources', 'java', 'release'), 'JAVA_VERSION="21.0.13"\nMODULES="java.base java.sql"\n');
+    expect(inspectJavaComponent(join(dir, 'resources', 'java'), { win: true, required: true })).toContain('resources/java/release : version ou modules inattendus.');
   });
 });
 
