@@ -27,6 +27,7 @@
     "verify": "npm run check && npm run test:e2e",
     "fetch:local-stt": "node scripts/fetch-local-stt.mjs",
     "dist:win": "node scripts/dist-win.mjs",
+    "dist:win:complet": "node scripts/dist-win-complet.mjs",
     "dist:linux": "node scripts/dist-linux.mjs",
     "update:keygen": "node scripts/update/keygen.mjs",
     "update:sign": "node scripts/update/sign-release.mjs",
