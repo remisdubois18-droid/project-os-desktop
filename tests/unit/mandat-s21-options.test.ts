@@ -185,7 +185,8 @@ describe('décision : lue de la décision existante (statut de la demande), jama
 
 describe('relance 1 (R1) : l’exemple recommandé des parties prenantes couvre les demandes de changement', () => {
   it('« Méthode par phases » : la matrice RACI a une ligne pour les demandes de changement ; la phrase des ajouts le dit ; aucune lettre posée', async () => {
-    const { phasesMethod } = await import('../../src/core/methods/builtin');
+    // Méthode par phases 1.6.0 : sans parties prenantes (la 1.7.0 de D-352 porte déjà l'exemple).
+    const { phasesMethod_1_6_0: phasesMethod } = await import('../../src/core/methods/builtin');
     const { withRecommendedStakeholders, recommendedStakeholderAdditions, resolveStakeholdersConfig } = await import('../../src/core/stakeholders');
     const after = withRecommendedStakeholders(phasesMethod);
     expect(resolveStakeholdersConfig(after).config!.raci).toEqual({ activityTypes: ['livrable', 'action', 'changement'] });

@@ -6,7 +6,8 @@ import { describe, expect, it } from 'vitest';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { projectFormSections } from '../../src/core/domain/method-model';
 import { validateMethodDefinition } from '../../src/core/domain/method-validation';
-import { simpleMethod } from '../../src/core/methods/builtin';
+// Fiche à quatre champs sans mise en page : la Méthode simple 1.8.0 (la 1.9.0 de D-352 a une section « Cadrage »).
+import { simpleMethod_1_8_0 as simpleMethod } from '../../src/core/methods/builtin';
 import { addSection, disableForm, enableForm, projectLayoutType, withProjectFields, withProjectForm } from '../../src/core/studio/form-layout';
 
 const withForm = (projectForm: MethodDefinition['projectForm']): MethodDefinition => ({ ...simpleMethod, key: 'user.fiche', ...(projectForm ? { projectForm } : {}) });
