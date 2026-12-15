@@ -240,3 +240,17 @@ export async function reglerRappels(page: Page, patch: { enabled?: boolean; freq
     if (!r.ok) throw new Error(r.error.message);
   }, patch);
 }
+
+/**
+ * D-350 (US-056) : un espace neuf refuse toute extension non signée. Les parcours qui installent une extension de test
+ * non signée lèvent cette exigence explicitement, comme le ferait la personne dans « Politique de signature de l’espace ».
+ * À appeler une fois l'espace ouvert.
+ */
+export async function autoriserExtensionsNonSignees(page: Page): Promise<void> {
+  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).waitFor();
+  await page.evaluate(async () => {
+    const bridge = (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs;
+    const r = await bridge.invoke('extensions.setPolicy', { requireSignature: false, approvedPublishers: [] });
+    if (!r.ok) throw new Error(r.error.message);
+  });
+}

@@ -94,7 +94,7 @@ describe('paramètres de providers.ask et providers.askRuns', () => {
 
 describe('catalogue, gestionnaires et précisions d’accès', () => {
   it('providers.catalog rend les assistants Projet, Administration, « Réunion — résumé » et « Tous les projets », leurs tâches et genres', () => {
-    const catalog = new ProviderService({} as never, new MemorySecretStore()).catalog();
+    const catalog = new ProviderService({ db: { all: () => [] } } as never, new MemorySecretStore()).catalog();
     expect(catalog.assistants.map((a) => a.kind)).toEqual(['meeting-actions']);
     expect(catalog.askAssistants.map((a) => [a.kind, a.label, a.scope])).toEqual([
       ['project', 'Projet — questions et point', 'project'],
