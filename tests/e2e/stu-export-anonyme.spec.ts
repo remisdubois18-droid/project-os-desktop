@@ -5,7 +5,7 @@
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { launch, sandbox } from './app';
+import { launch, sandbox, choisirFichier } from './app';
 
 test('export d’un pack avec puis sans mon nom', async () => {
   const s = sandbox();
@@ -26,7 +26,7 @@ test('export d’un pack avec puis sans mon nom', async () => {
     await page.getByRole('button', { name: 'Exporter…' }).click();
     await expect(dialog.getByLabel('Exporter sans mon nom')).not.toBeChecked();
     if (anonymous) await dialog.getByLabel('Exporter sans mon nom').check();
-    await dialog.getByLabel('Fichier de destination').fill(file);
+    await choisirFichier(dialog, file, 'save');
     await dialog.getByRole('button', { name: 'Exporter' }).click();
     await expect(dialog).toBeHidden();
     return readFileSync(file, 'utf8');
@@ -40,7 +40,7 @@ test('export d’un pack avec puis sans mon nom', async () => {
   await page.getByRole('button', { name: 'Exporter…' }).click();
   await dialog.getByLabel('Exporter sans mon nom').check();
   await expect(dialog.getByLabel('Exporter sans mon nom')).toHaveAccessibleDescription(/le nom reste vide dans le fichier/);
-  await dialog.getByLabel('Fichier de destination').fill(join(s.root, 'avec-nom.json'));
+  await choisirFichier(dialog, join(s.root, 'avec-nom.json'), 'save');
   await dialog.getByRole('button', { name: 'Exporter' }).click();
   await dialog.getByRole('button', { name: 'Remplacer le fichier existant' }).click();
   await expect(dialog).toBeHidden();

@@ -1,7 +1,7 @@
 /**
  * SEC-01 (audit du 2026-12-11), décision D-315 : chiffrement des données de l'espace, parcours sur l'application construite.
  * 1. Claire crée un espace avec son mot de passe : la base `workspace.sqlite` n'est pas une base SQLite lisible en clair.
- * 2. Rubrique « Coffre des secrets » : base chiffrée, mot de passe choisi ; un mauvais mot de passe actuel est refusé, le bon
+ * 2. Rubrique « Coffre à mots de passe » : base chiffrée, mot de passe choisi ; un mauvais mot de passe actuel est refusé, le bon
  *    permet de le changer.
  * 3. Autre poste (réglages vierges, même dossier) : l'ouverture demande le mot de passe de l'espace ; l'ancien est refusé,
  *    le nouveau ouvre l'espace. Case « Se souvenir sur ce poste » décochée par défaut : relancé, le mot de passe est
@@ -40,7 +40,7 @@ test('espace chiffré : base illisible, mot de passe changé, ouverture sur un a
   // La base n'a pas l'en-tête d'une base SQLite en clair.
   expect(readFileSync(join(dir, 'workspace.sqlite')).subarray(0, 16).toString('latin1')).not.toBe('SQLite format 3\0');
 
-  await nav(page, 'Coffre des secrets');
+  await nav(page, 'Coffre à mots de passe');
   const panel = page.locator('[data-encryption-panel]');
   await expect(panel.getByText('Base chiffrée')).toBeVisible();
   await expect(panel.getByText('Mot de passe choisi')).toBeVisible();
@@ -72,7 +72,7 @@ test('espace chiffré : base illisible, mot de passe changé, ouverture sur un a
   await expect(prompt.getByLabel('Se souvenir sur ce poste')).not.toBeChecked();
   await prompt.getByRole('button', { name: 'Ouvrir l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace chiffré');
-  await nav(page, 'Coffre des secrets');
+  await nav(page, 'Coffre à mots de passe');
   await expect(page.locator('[data-remember-station]').getByText('Mot de passe à chaque ouverture')).toBeVisible();
   await app.close();
 
@@ -88,7 +88,7 @@ test('espace chiffré : base illisible, mot de passe changé, ouverture sur un a
   // Relance : le poste se souvient, l'espace se rouvre sans rien demander ; puis « Oublier ce poste ».
   ({ app, page } = await launch(autre));
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace chiffré');
-  await nav(page, 'Coffre des secrets');
+  await nav(page, 'Coffre à mots de passe');
   const station = page.locator('[data-remember-station]');
   await expect(station.getByText('Se souvient de l’espace')).toBeVisible();
   // Oublier exige le mot de passe (vérifie qu'on le connaît encore).

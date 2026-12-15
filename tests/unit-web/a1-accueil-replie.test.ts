@@ -46,6 +46,6 @@ describe('accueil : « Autres façons de commencer » replié', () => {
     const phrase = /<p>([^<]+)<\/p>/.exec(src)?.[1] ?? '';
     expect(phrase.length).toBeGreaterThan(10);
     expect(phrase).not.toMatch(/chiffr|risque|trac/i);
-    expect(src).toContain('Coffre des secrets…');
+    expect(src).toContain('Coffre à mots de passe…');
   });
 });

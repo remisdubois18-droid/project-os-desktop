@@ -50,7 +50,7 @@ test('données envoyées à l’IA : minimum par défaut, case cochée refusée 
     await api(page, 'items.create', { projectId: project.id, typeKey: 'ligne_budgetaire', title: 'Serveurs', fields: { montant_prevu: AMOUNT, categorie: 'materiel' } });
 
     const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-    await nav.getByRole('button', { name: 'Fournisseurs', exact: true }).click();
+    await nav.getByRole('button', { name: 'Services d’IA', exact: true }).click();
     await page.locator('tr[data-provider="ollama"]').getByRole('button', { name: 'Configurer…' }).click();
     const cfg = page.getByRole('dialog');
     await cfg.getByLabel('Adresse du point d’accès').fill(server.base.openai);
@@ -110,7 +110,7 @@ test('données envoyées à l’IA : minimum par défaut, case cochée refusée 
     await shot(page, 'ap-t15-02-apercu-minimum');
 
     // 3. « Montants » coché et enregistré : sans accord de la connexion, la demande est refusée, rien ne part.
-    await nav.getByRole('button', { name: 'Fournisseurs', exact: true }).click();
+    await nav.getByRole('button', { name: 'Services d’IA', exact: true }).click();
     await settings.locator('input[data-class="project.amounts"]').check();
     await expect(settings).toContainText('Réglage modifié, non enregistré.');
     await settings.getByRole('button', { name: 'Enregistrer le réglage' }).click();
@@ -127,7 +127,7 @@ test('données envoyées à l’IA : minimum par défaut, case cochée refusée 
     expect(chats()).toHaveLength(0);
 
     // 4. Accord donné : le montant part, le texte long et la personne non ; corps reçu = aperçu.
-    await nav.getByRole('button', { name: 'Fournisseurs', exact: true }).click();
+    await nav.getByRole('button', { name: 'Services d’IA', exact: true }).click();
     await accord.getByRole('checkbox').check();
     await accord.getByRole('button', { name: 'Donner l’accord' }).click();
     await expect(accord.locator('[data-accord-state="covered"]')).toContainText('Accord donné (montants)');
