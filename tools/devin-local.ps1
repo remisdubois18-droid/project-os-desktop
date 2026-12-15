@@ -62,7 +62,6 @@ try {
     if ($LASTEXITCODE -ne 0 -or [version]$versionText -lt [version]'22.13.0') {
         throw 'Node.js 22.13 ou plus est requis. La preparation a ete verifiee avec Node.js 24.21.0.'
     }
-    Invoke-Checked -Executable $nodePath -Arguments @('-e', "require('node:sqlite'); console.log('Node.js et SQLite disponibles.');")
 
     $env:npm_config_cache = Join-Path $localRoot 'cache/npm'
     $env:ELECTRON_CACHE = Join-Path $localRoot 'cache/electron'
@@ -72,6 +71,8 @@ try {
 
     if ($Action -eq 'Preparation') {
         Invoke-Checked -Executable $npmPath -Arguments @('ci', '--no-audit', '--no-fund')
+        # Moteur SQLite chiffrant (D-315, D-342) : module natif precompile livre par npm ci.
+        Invoke-Checked -Executable $nodePath -Arguments @('-e', "const D = require('better-sqlite3-multiple-ciphers'); new D(':memory:').close(); console.log('Moteur SQLite disponible.');")
         # Electron 44 fournit un installateur explicite ; npm ci seul ne telecharge pas son executable.
         Invoke-Checked -Executable $nodePath -Arguments @($electronInstaller)
         Invoke-Checked -Executable $npmPath -Arguments @('run', 'build')

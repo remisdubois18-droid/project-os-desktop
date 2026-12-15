@@ -110,6 +110,7 @@ const AIDE = "from '../helpers/exigence-composants.mjs'";
 const SANS_AIDE: Record<string, string> = {
   'tests/unit/formats-reels.test.ts': 'modèles livrés avec LibreOffice (share/template du LibreOffice retenu par le produit) : robustesse hors matrice, non exigés tant qu’une recette n’a pas observé ce dossier sous Windows (proposition D-228)',
   'tests/unit/formats-robustesse-7.test.ts': 'même motif : modèle Candy.otp livré avec LibreOffice, non exigé',
+  'tests/integration/d341-office-convertisseur.test.ts': 'convertisseur Microsoft Office par lanceur d’essai (D-341) ; aucune garde LibreOffice : la seule condition est la présence de PowerShell 7 (pwsh), le texte « LibreOffice » est celui des messages attendus',
   'tests/unit/recette-windows-flux.test.ts': 'gardes d’outils (bash et jq, chaîne Rust de Linux x64, création de lien) ; aucune garde LibreOffice : le texte cité est celui du flux et du script d’installation',
 };
 /** Gardes LibreOffice limitées à Linux par conception (ignorées sous Windows même sous l'exigence), avec leur motif. */

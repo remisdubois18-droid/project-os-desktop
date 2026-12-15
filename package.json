@@ -27,8 +27,12 @@
     "dist:win": "node scripts/dist-win.mjs",
     "dist:win:complet": "node scripts/dist-win-complet.mjs",
     "dist:linux": "node scripts/dist-linux.mjs",
+    "update:keygen": "node scripts/update/keygen.mjs",
+    "update:sign": "node scripts/update/sign-release.mjs",
     "prepare:access": "node scripts/prepare-access.mjs",
-    "prepare:mpp": "node scripts/prepare-mpp.mjs"
+    "prepare:mpp": "node scripts/prepare-mpp.mjs",
+    "prepare:java": "node scripts/prepare-java.mjs",
+    "prepare:composants": "node scripts/prepare-composants.mjs"
   },
   "engines": {
     "node": ">=22.13"
