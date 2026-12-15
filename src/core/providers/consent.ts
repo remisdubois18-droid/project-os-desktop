@@ -36,8 +36,10 @@ export const DATA_KIND_LABELS: Readonly<Record<DataKind, string>> = {
   'project.summary': 'le nom du projet et son étape en cours',
   'project.items': 'les éléments des types choisis à l’envoi : référence, type, titre, état, étape et dates',
   'methods.published': 'les versions publiées des méthodes de l’espace (types, champs, états, étapes)',
-  'portfolio.projects': 'pour chaque projet en cours : nom, étape, avancement, prochain jalon, éléments en retard ou bloqués, décisions en attente, risques les plus élevés et dépassement de budget',
-  'portfolio.found': 'les éléments de vos projets trouvés pour votre question : projet, référence, type, titre, état et dates',
+  'portfolio.projects':
+    'pour chaque projet en cours : nom, code, programme, direction, étape, avancement, prochain jalon, nombre de dépendances en conflit, éléments en retard, bloqués, décisions en attente et risques les plus élevés (référence et titre), dépassement de budget (sans montant)',
+  'portfolio.found':
+    'les éléments de vos projets trouvés pour votre question : projet, référence, type, titre, état et dates (pour un commentaire, une case, un document ou une pièce jointe : l’élément qui le porte, ou le titre du document et le nom du fichier)',
 };
 
 /**

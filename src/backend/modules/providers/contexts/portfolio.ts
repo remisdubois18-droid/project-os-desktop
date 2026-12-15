@@ -11,7 +11,12 @@
  * 3. **Éléments trouvés pour la question** `[T-n]` : la recherche par le sens (`question-terms.ts`) tire les idées de la
  *    question, cherche chacune dans tous les projets par la recherche plein texte (`search.run`, index en mémoire), puis
  *    classe ce qui est trouvé. Pour une carte ou une réunion, son état et ses dates sont relus ; l'extrait du passage
- *    trouvé (description, compte rendu, document, pièce jointe) ne part que si la classe « Textes longs » est cochée.
+ *    trouvé ne part que d'une description ou des notes d'une réunion, et seulement si la classe « Textes longs » est cochée ;
+ *    jamais le contenu d'un document ou d'une pièce jointe, ni un commentaire, une case ou un responsable (seul leur
+ *    élément est nommé). Aucun champ « personne » ne part.
+ *
+ * La date du jour (retards, jalons) entre dans le texte envoyé : un aperçu fait avant minuit et confirmé après est refusé
+ * comme « changé depuis l'aperçu » (comportement sûr).
  *
  * Chaque entrée garde son projet et sa désignation : une source vérifiée ouvre le projet ou l'élément depuis la réponse.
  * Les bornes coupent d'abord les éléments trouvés les moins bien classés, puis les éléments à surveiller, jamais un
@@ -24,6 +29,7 @@ import type { SearchHit, SearchResult } from '../../../../core/contracts/api/sea
 import type { Item, ProjectDetail } from '../../../../core/contracts/entities';
 import type { MethodDefinition, RoleKey } from '../../../../core/contracts/method';
 import { isIsoDate } from '../../../../core/domain/dates';
+import type { SearchField } from '../../../../core/domain/search-rank';
 import { findState, findType, findWorkflow, roleValue } from '../../../../core/domain/method-model';
 import type { DataClassKey } from '../../../../core/providers/data-classes';
 import { questionConcepts, rankFound, type FoundHit } from '../../../../core/providers/question-terms';
@@ -39,7 +45,8 @@ export const PORTFOLIO_SYSTEM =
 export const PORTFOLIO_NO_PROJECT = 'Aucun projet en cours : l’assistant « Tous les projets » n’a rien sur quoi répondre. Rien n’a été envoyé.';
 /** Mention de l'aperçu quand les extraits ne partent pas (classe « Textes longs » non cochée). */
 export const PORTFOLIO_NO_EXTRACTS =
-  'Les extraits des textes trouvés (descriptions, comptes rendus, documents, pièces jointes) ne partent pas : seuls le titre, l’état et les dates des éléments trouvés partent. Cochez « Descriptions et textes longs » dans le réglage des données pour les joindre.';
+  'Les extraits des descriptions et notes trouvées ne partent pas : seuls le titre, l’état et les dates des éléments trouvés partent. Cochez « Descriptions et textes longs » dans le réglage des données pour les joindre.';
+export const PORTFOLIO_TOO_LONG = 'La demande est trop longue, même réduite au premier projet : commencez une nouvelle conversation. Rien n’a été envoyé.';
 export const PORTFOLIO_FOUND_NOTICE = 'Les éléments trouvés pour la question le sont par les mots de la question et leurs voisins (recherche dans tous les projets, sur ce poste).';
 
 /** Bornes (hypothèses, faciles à changer). */
@@ -52,6 +59,8 @@ export const PORTFOLIO_FOUND_MAX = 40;
 /** Lignes demandées à la recherche pour chaque mot cherché. */
 const SEARCH_LIMIT = 100;
 const TITLE_MAX = 300;
+/** Champs dont l'extrait trouvé peut partir (classe « Textes longs ») : textes longs des éléments seulement. */
+const EXTRACT_FIELDS: ReadonlySet<SearchField> = new Set<SearchField>(['description', 'note']);
 const FIELD_MAX = 200;
 
 const DATE_ROLES: readonly (readonly [RoleKey, string])[] = [
@@ -152,6 +161,7 @@ export const portfolioContext: ContextBuilder = {
     const today = options?.today;
     if (!today || !isIsoDate(today)) throw new PosError('INTERNAL', 'Date du jour indisponible pour l’assistant « Tous les projets ».');
     const classes = [...(options?.classes ?? [])];
+    // Extraits des textes longs (descriptions, notes) et montants : seulement les classes cochées et couvertes par l'accord.
     const extracts = classes.includes('project.long-text');
     const amounts = classes.includes('project.amounts');
     const token = options?.token ?? randomBytes(16).toString('hex');
@@ -253,7 +263,9 @@ export const portfolioContext: ContextBuilder = {
       }
       if (h.kind === 'comment') parts.push('commentaire');
       if (h.kind === 'case') parts.push('case d’une liste à cocher');
-      if (extracts && h.snippet) parts.push(`extrait : ${clean(h.snippet, 200)}`);
+      // Extrait : seulement d'un texte long d'élément (description, notes d'une réunion), classe « Textes longs » cochée.
+      // Jamais le contenu d'un document ou d'une pièce jointe, ni un commentaire, une case ou un responsable (relecture D-354).
+      if (extracts && h.snippet && h.snippetField !== null && EXTRACT_FIELDS.has(h.snippetField)) parts.push(`extrait : ${clean(h.snippet, 200)}`);
       const project = projectName.get(h.projectId) ?? '';
       foundSection.entries.push({ ref, itemId: h.itemId, projectId: h.projectId, label: `${project} · ${[h.ref, h.title].filter(Boolean).join(' ')}`, line: parts.join(' | ') });
     }
@@ -276,17 +288,23 @@ export const portfolioContext: ContextBuilder = {
         ...pastBlock,
         `Question : ${question}`,
       ].join('\n');
-    const cutBySize = { signals: 0, found: 0 };
-    while (render(true).length > CONTEXT_MAX_CHARS && (foundSection.entries.length || signals.entries.length)) {
+    const cutBySize = { projects: 0, signals: 0, found: 0 };
+    // Dernier recours : les derniers projets (sans couper une ligne). Un seul projet trop long avec l'historique : refus.
+    while (render(true).length > CONTEXT_MAX_CHARS) {
       if (foundSection.entries.length) {
         foundSection.entries.pop();
         cutBySize.found++;
-      } else {
+      } else if (signals.entries.length) {
         signals.entries.pop();
         cutBySize.signals++;
+      } else if (projects.entries.length > 1) {
+        projects.entries.pop();
+        cutBySize.projects++;
+      } else {
+        throw new PosError('VALIDATION', PORTFOLIO_TOO_LONG);
       }
     }
-    const projectsCut = rows.length - shownProjects.length;
+    const projectsCut = rows.length - shownProjects.length + cutBySize.projects;
     const notSent: AskContext['notSent'] = [
       ...(projectsCut ? [{ label: 'Projets en cours', reason: 'limit' as const, count: projectsCut }] : []),
       ...(signalsCut + cutBySize.signals ? [{ label: 'Éléments à surveiller', reason: 'limit' as const, count: signalsCut + cutBySize.signals }] : []),
