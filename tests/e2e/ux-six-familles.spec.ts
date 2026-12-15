@@ -90,7 +90,7 @@ test('D-348/UI-10 — trois familles du menu du projet, liens directs conservés
     { famille: 'Piloter', onglets: ['Tableau de bord', 'Planning', 'Points d’avancement', 'Dépendances'] },
     // D-317 : la vue « Décisions » de la méthode est remplacée par le registre.
     { famille: 'Gouverner', onglets: ['Fiche projet', 'RAID', 'Registre des décisions', 'Réunions', 'Registre des réunions', 'Communications', 'Sondages', 'Historique'] },
-    { famille: 'Produire', onglets: ['Actions', 'Kanban', 'Calendrier', 'Documents', 'Schémas', 'Imports', 'Éléments supprimés'] },
+    { famille: 'Produire', onglets: ['Actions', 'Kanban', 'Calendrier', 'Mises en production', 'Documents', 'Schémas', 'Imports', 'Éléments supprimés'] },
   ]);
   await ongletProjet(page, 'Réunions', { exact: true });
   await expect(rubriqueProjet(page, 'Réunions', { exact: true })).toHaveAttribute('aria-current', 'page');
