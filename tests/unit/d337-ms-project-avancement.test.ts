@@ -76,9 +76,9 @@ describe('lecture du XML de projet : réel, référence n° 0, décalages', () =
 
 describe('MPX : réel et référence (champs 56 à 59)', () => {
   it('lus par numéro de champ, écrits en XML de projet', () => {
-    const mpx = ['MPX,Microsoft Project for Windows,4.0,ANSI', '61,90,98,1,50,51,44,56,57,58,59', '70,1,1,A,2027-01-04,2027-01-08,40%,2027-01-05,,2027-01-04,2027-01-06'].join('\r\n');
+    const mpx = ['MPX,Microsoft Project for Windows,4.0,ANSI', '61,90,98,1,50,51,44,56,57,58,59', '70,1,1,A,2027-01-04,2027-01-08,40%,2027-01-04,2027-01-06,2027-01-05,'].join('\r\n');
     const p = parseMpx(mpx);
-    expect(p.tasks.table.headers.slice(-4)).toEqual(['Début réel', 'Fin réelle', 'Début de référence', 'Fin de référence']);
+    expect(p.tasks.table.headers.slice(-4)).toEqual(['Début de référence', 'Fin de référence', 'Début réel', 'Fin réelle']);
     const t = planningFromMpx(p).tasks[0]!;
     expect(t).toMatchObject({ percentComplete: 40, actualStart: '2027-01-05', actualFinish: null, baselineStart: '2027-01-04', baselineFinish: '2027-01-06' });
   });
@@ -133,6 +133,13 @@ describe('planning d’un projet → XML de projet (planningToMspdi)', () => {
     expect(t('Tâche 1')).toMatchObject({ percentComplete: null, actualStart: null, resourceNames: [] });
     expect(r.resources).toEqual([{ uid: '1', id: '1', name: 'Alice', initials: '', group: '', email: '' }]);
   });
+  it('avec calendrier : durée de référence en heures de travail (jalon : 0), écrite dans la référence n° 0', () => {
+    const r = run(week, new Map<string, { start: string; end: string } | null | 'absent'>([['3', { start: '2027-01-08', end: '2027-01-11' }], ['4', { start: '2027-01-14', end: '2027-01-14' }]]));
+    const t = (name: string) => r.tasks.find((x) => x.name === name)!;
+    expect([t('Tâche 3').baselineDurationHours, t('Fin').baselineDurationHours, t('Tâche 2').baselineDurationHours]).toEqual([16, 0, null]);
+    const xml = mspdiXml({ name: 'p.xml', title: 'p', resources: r.resources, tasks: r.tasks, startDate: r.startDate });
+    expect(xml).toContain('<Baseline><Number>0</Number><Start>2027-01-08T08:00:00</Start><Finish>2027-01-11T17:00:00</Finish><Duration>PT16H0M0S</Duration><DurationFormat>7</DurationFormat></Baseline>');
+  });
   it('sans calendrier : aucune durée (sauf un jalon) ; référence écrite en référence n° 0 (jalon : sa date)', () => {
     const r = run(null as never, new Map<string, { start: string; end: string } | null | 'absent'>([['3', { start: '2027-01-08', end: '2027-01-11' }], ['4', { start: '2027-01-14', end: '2027-01-14' }], ['2', 'absent']]));
     const t = (name: string) => r.tasks.find((x) => x.name === name)!;
@@ -183,6 +190,26 @@ describe('avancement repris à l’import (assignProgress)', () => {
     assignProgress(same, table([['a', '20', 'Non', '2027-01-04', '', '', '']]), () => current, TODAY);
     expect(same[0]).toMatchObject({ status: 'unchanged', changes: [] });
     expect(same[0]!.progress).toBeUndefined();
+  });
+  it('relecture : cellules d’avancement vides n’effacent rien ; date illisible ou hors 2000-2999 dite ; tâche parente (déjà ou par l’import) : non reprise', () => {
+    const c = progressColumns({ headers })!;
+    expect(readProgressCells(['a', '', 'Non', '', '', '2027-01-06', ''], c)).toBeNull();
+    expect(readProgressCells(['a', '40', 'Non', '2027-02-30', '', '', ''], c)).toEqual({ why: 'la date « 2027-02-30 » de la colonne « Début réel » n’est pas une date lisible (2000 à 2999).' });
+    expect(readProgressCells(['a', '100', 'Non', '2027-01-04', '1999-12-31', '', ''], c)).toMatchObject({ why: expect.stringContaining('Fin réelle') });
+    const current = { id: 'x', percentComplete: 20, actualStart: '2027-01-04' } as unknown as Item;
+    const empty = [row('unchanged', 'x')];
+    assignProgress(empty, table([['a', '', 'Non', '', '', '', '']]), () => current, TODAY);
+    expect(empty[0]).toMatchObject({ status: 'unchanged', changes: [], warnings: [] });
+    expect(empty[0]!.progress).toBeUndefined();
+    const parent = [row('unchanged', 'x')];
+    assignProgress(parent, table([['a', '60', 'Non', '2027-01-04', '', '', '']]), () => current, TODAY, (id) => id === 'x');
+    expect(parent[0]!.progress).toBeUndefined();
+    expect(parent[0]!.warnings).toEqual(['Avancement non repris : cette tâche a des sous-tâches : son avancement se calcule depuis elles.']);
+    const planned = [row('create'), { ...row('create'), parentIndex: 0 } as ImportRowPreview];
+    assignProgress(planned, table([['p', '50', 'Non', '2027-01-04', '', '', ''], ['f', '50', 'Non', '2027-01-04', '', '', '']]), () => undefined, TODAY);
+    expect(planned[0]!.progress).toBeUndefined();
+    expect(planned[0]!.warnings).toHaveLength(1);
+    expect(planned[1]).toMatchObject({ progress: { percentComplete: 50 } });
   });
 });
 

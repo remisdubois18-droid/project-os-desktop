@@ -280,6 +280,9 @@ function refuseRow(row: PlannedRow): void {
     patch: {},
     phaseValue: undefined,
   } satisfies Partial<PlannedRow>);
+  // D-337 : même forme pour toute ligne refusée (ni avancement ni référence).
+  delete row.progress;
+  delete row.reference;
 }
 
 /** Nom de la copie du fichier importé : règle unique des noms portables (`portableFileName`, revue NOUVEAU-C-1). */
