@@ -10,7 +10,7 @@
  * part au remplissage. Outlook : même phrase ; « Ne rien joindre » donne la variante sans pièce jointe, envoyée telle
  * quelle. Envois en page web (demande D8 de la fiche : l'export Word n'est pas reproductible d'une seconde à l'autre).
  */
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { readableMessage } from '../../src/core/connectors/send-choice';
@@ -18,6 +18,7 @@ import { startSimulatedM365, type SimulatedM365 } from '../fixtures/conn-m365/si
 import { startSimulatedMail } from '../helpers/simulated/mail-server';
 import { ensureTestVault, isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { stubBrowser } from './helpers/navigateur-m365';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
@@ -149,7 +150,7 @@ test('phrase type préremplie et modifiable : messagerie du projet, du remplissa
 });
 
 /** Compte Microsoft 365 créé à l'écran (page « Connecteurs ») et connecté par l'adresse d'autorisation du faux service. */
-async function addAndConnect(page: Page, sim: SimulatedM365) {
+async function addAndConnect(app: ElectronApplication, page: Page, sim: SimulatedM365) {
   await rubrique(page, 'Connecteurs');
   const panel = page.locator('[data-m365-panel]');
   await panel.getByRole('button', { name: 'Ajouter un compte Microsoft 365' }).click();
@@ -162,6 +163,9 @@ async function addAndConnect(page: Page, sim: SimulatedM365) {
   await panel.getByLabel('Adresse de Microsoft Graph').fill(sim.graph);
   await panel.getByRole('button', { name: 'Créer le compte' }).click();
   const card = panel.locator('[data-m365-account="Compte de Camille"]');
+  // D-360 : depuis D-358, « Se connecter » pose « Ouvrir <hôte> ? » puis ouvre le navigateur du système ; sans remplaçant, la fenêtre
+  // attend une réponse que personne ne donne et la connexion n'aboutit jamais.
+  await stubBrowser(app);
   await card.getByRole('button', { name: 'Se connecter' }).click();
   const url = await card.getByLabel('Adresse de connexion à ouvrir dans le navigateur').inputValue();
   expect((await sim.approve(url)).status).toBe(200);
@@ -175,7 +179,7 @@ test('phrase type préremplie et modifiable : Outlook, même phrase ; « Ne rien
   try {
     await createSpace(page, join(s.workspaces, 'Phrase Outlook'), 'Espace phrase Outlook');
     const { dayOf } = await projectWithTwoVersions(page);
-    await addAndConnect(page, sim);
+    await addAndConnect(app, page, sim);
     await openMeeting(page);
     const outlook = page.locator('[data-m365-meeting]');
     await expect(outlook.getByRole('heading', { name: 'Outlook' })).toBeVisible();
