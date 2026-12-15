@@ -16,7 +16,7 @@ import { useEffect, useState } from 'react';
 import type { BudgetLine, BudgetTypeConfig } from '../../../core/contracts/api/finance';
 import type { Item } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
-import { itemPaidOverrun, paidOverrunAlertKind, paidOverrunGesture, type BudgetPaidOverrun, type PaidOverrunGesture } from '../../../core/finance/budget-outlook';
+import { countedFromLine, itemPaidOverrun, paidOverrunAlertKind, paidOverrunGesture, type BudgetPaidOverrun, type PaidOverrunGesture } from '../../../core/finance/budget-outlook';
 import { PAID_OVERRUN_COST_SOURCE, PAID_OVERRUN_OLD_CAUSE_HINT, paidOverrunLabel } from '../../../core/finance/budget-export';
 import { formatAmount } from '../../../core/finance/format';
 import { ApiError, call } from '../../api/client';
@@ -32,10 +32,10 @@ interface Deps {
   cfgs: readonly BudgetTypeConfig[];
 }
 
-/** Relit la ligne et son dépassement (même aide que le budget). */
-async function reread(id: string, deps: Deps): Promise<{ item: Item; paid: BudgetPaidOverrun | null }> {
-  const item = (await call('items.get', { id })) as Item;
-  return { item, paid: itemPaidOverrun(deps.def, deps.cfgs, item) };
+/** Relit la ligne et son dépassement (même aide que le budget ; montants comptés d'après les pièces liées de la ligne, D-335). */
+async function reread(line: Pick<BudgetLine, 'id' | 'linked'>, deps: Deps): Promise<{ item: Item; paid: BudgetPaidOverrun | null }> {
+  const item = (await call('items.get', { id: line.id })) as Item;
+  return { item, paid: itemPaidOverrun(deps.def, deps.cfgs, item, countedFromLine(line)) };
 }
 
 /** Écrit un geste sur une ligne relue ; rend le message d'erreur à dire, ou `null` si c'est fait. */
@@ -86,7 +86,7 @@ export function BudgetOverrunActions({ line, currency, canWrite, deps, onDone }:
     setBusy(true);
     setError(null);
     try {
-      const { item, paid } = await reread(line.id, deps);
+      const { item, paid } = await reread(line, deps);
       if (!paid) return setError(OVERRUN_GONE);
       const err = await writeGesture(item, paid, { kind: 'seen' });
       if (err) setError(err);
@@ -145,7 +145,7 @@ export function BudgetOverrunDialog({ line, currency, deps, onClose, onSaved }: 
 
   const load = async () => {
     try {
-      setFresh(await reread(line.id, deps));
+      setFresh(await reread(line, deps));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }

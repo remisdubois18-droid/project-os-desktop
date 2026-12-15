@@ -1,9 +1,9 @@
 /**
- * Vue RAID d'un projet (BAO-11 ; UC-17, UC-15) : risques, problèmes, décisions et actions en un seul endroit. Calcul pur
+ * Vue RAID d'un projet (BAO-11 ; UC-17, UC-15 ; audit US-035) : risques, hypothèses, problèmes, décisions et actions en un seul endroit. Calcul pur
  * sur les éléments du projet et la définition de sa méthode, sans lecture ni écriture, sans date courante.
  *
- * Un élément n'apparaît qu'une fois, dans la première section qui le concerne : risque (trait `risk`), problème (type
- * désigné par `modules.raid.problems`), décision (trait `decision`), action (trait `action`). Colonnes tirées des rôles du
+ * Un élément n'apparaît qu'une fois, dans la première section qui le concerne : risque (trait `risk`), hypothèse (type désigné
+ * par `modules.raid.assumptions`), problème (type désigné par `modules.raid.problems`), décision (trait `decision`), action (trait `action`). Colonnes tirées des rôles du
  * type (`assignee`, `due` sinon `date`, `priority`) ; état et catégorie par le workflow du type.
  */
 import type { Item } from '../contracts/entities';
@@ -13,11 +13,17 @@ import { displayValue, isEmpty } from '../domain/fields';
 import { findState, findWorkflow, roleDate, roleField, roleValue } from '../domain/method-model';
 import type { RaidConfigState } from './config';
 
-export const RAID_SECTIONS = ['risks', 'problems', 'decisions', 'actions'] as const;
+/**
+ * Sections d'éléments, dans l'ordre de l'écran (audit US-035, FUN-06 : RAID au sens courant — Risques, Hypothèses, Problèmes,
+ * Dépendances —, puis décisions et actions). Les dépendances ne sont pas des éléments : elles se calculent à part
+ * (`computeRaidDependencies`, `dependencies.ts`) et l'écran les place après les problèmes.
+ */
+export const RAID_SECTIONS = ['risks', 'assumptions', 'problems', 'decisions', 'actions'] as const;
 export type RaidSectionKey = (typeof RAID_SECTIONS)[number];
 
 export const RAID_SECTION_LABELS: Record<RaidSectionKey, string> = {
   risks: 'Risques',
+  assumptions: 'Hypothèses',
   problems: 'Problèmes',
   decisions: 'Décisions',
   actions: 'Actions',
@@ -66,9 +72,13 @@ export interface RaidOverview {
 
 const REF_ORDER = new Intl.Collator('fr', { numeric: true });
 
-/** Section d'un type, dans l'ordre risque, problème, décision, action ; `null` : le type n'entre pas dans la vue. */
-export function sectionOfType(type: ObjectTypeDef, problemTypes: ReadonlySet<string>): RaidSectionKey | null {
+/**
+ * Section d'un type, dans l'ordre risque, hypothèse, problème, décision, action ; `null` : le type n'entre pas dans la vue.
+ * `assumptionTypes` : types désignés par `modules.raid.assumptions` (absent : aucun).
+ */
+export function sectionOfType(type: ObjectTypeDef, problemTypes: ReadonlySet<string>, assumptionTypes: ReadonlySet<string> = new Set()): RaidSectionKey | null {
   if (type.traits.includes('risk')) return 'risks';
+  if (assumptionTypes.has(type.key)) return 'assumptions';
   if (problemTypes.has(type.key)) return 'problems';
   if (type.traits.includes('decision')) return 'decisions';
   if (type.traits.includes('action')) return 'actions';
@@ -77,6 +87,10 @@ export function sectionOfType(type: ObjectTypeDef, problemTypes: ReadonlySet<str
 
 export function problemTypeKeys(state: RaidConfigState): Set<string> {
   return new Set((state.config?.problems ?? []).map((p) => p.typeKey));
+}
+
+export function assumptionTypeKeys(state: RaidConfigState): Set<string> {
+  return new Set((state.config?.assumptions ?? []).map((p) => p.typeKey));
 }
 
 function rowOf(def: MethodDefinition, type: ObjectTypeDef, it: Item): RaidRow {
@@ -117,6 +131,10 @@ export function compareRows(sort: RaidSort): (a: RaidRow, b: RaidRow) => number 
 
 function noteOf(key: RaidSectionKey, configured: boolean, state: RaidConfigState): string | null {
   if (configured) return null;
+  if (key === 'assumptions') {
+    if (state.issues.length) return 'Le bloc « modules.raid » de la méthode est invalide : aucun type d’hypothèse n’est reconnu (corrigez-le dans Méthodes).';
+    return 'La méthode ne désigne aucun type d’hypothèse (bloc « modules.raid ») : la section « Hypothèses » est vide.';
+  }
   if (key !== 'problems') return `La méthode de ce projet n’a aucun type « ${RAID_SECTION_LABELS[key].toLowerCase()} ».`;
   if (state.issues.length) return 'Le bloc « modules.raid » de la méthode est invalide : aucun type de problème n’est reconnu (corrigez-le dans Méthodes).';
   return 'La méthode ne désigne aucun type de problème (bloc « modules.raid ») : la section « Problèmes » est vide.';
@@ -131,12 +149,13 @@ export function computeRaidOverview(
   const scope = options.scope ?? 'open';
   const sort = options.sort ?? 'date';
   const problems = problemTypeKeys(state);
+  const assumptions = assumptionTypeKeys(state);
   const sectionOf = new Map<string, RaidSectionKey>();
   for (const t of def.objectTypes) {
-    const s = sectionOfType(t, problems);
+    const s = sectionOfType(t, problems, assumptions);
     if (s) sectionOf.set(t.key, s);
   }
-  const all: Record<RaidSectionKey, RaidRow[]> = { risks: [], problems: [], decisions: [], actions: [] };
+  const all: Record<RaidSectionKey, RaidRow[]> = { risks: [], assumptions: [], problems: [], decisions: [], actions: [] };
   for (const it of items) {
     if (it.deletedAt || it.copy) continue; // une copie partielle n'est jamais une ligne réelle (comme les revues, les décisions et les rappels)
     const key = sectionOf.get(it.typeKey);
