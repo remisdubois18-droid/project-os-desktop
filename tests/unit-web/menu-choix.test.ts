@@ -26,11 +26,11 @@ const AVAILABLE: AvailableEntry[] = [
   { key: 'portfolio', label: 'Portefeuille' },
   { key: 'recordings', label: 'Enregistrements' },
   { key: 'documents', label: 'Modèles de documents' },
-  { key: 'documents-formats', label: 'Formats pris en charge' },
+  { key: 'documents-formats', label: 'Types de fichiers lus' },
   { key: 'studio', label: 'Méthodes' },
   { key: 'extensions', label: 'Extensions' },
   { key: 'connectors', label: 'Connecteurs' },
-  { key: 'providers', label: 'Fournisseurs' },
+  { key: 'providers', label: 'Services d’IA' },
   { key: 'imports', label: 'Import' },
   { key: 'backup', label: 'Sauvegarde et restauration' },
   { key: 'journal', label: 'Journal' },
@@ -118,13 +118,14 @@ describe('modèles proposés (UI-08)', () => {
 describe('aperçu des rubriques (UI-08)', () => {
   it('les rubriques réelles du modèle, pas un texte en dur', () => {
     const essentiel = previewOf(providedMenu('essentiel'), AVAILABLE, yes);
-    expect(essentiel.map((g) => g.label)).toEqual(['Travail', 'Réunions', 'Documents']);
+    expect(essentiel.map((g) => g.label)).toEqual(['Au quotidien', 'Projets', 'Réunions et documents']);
     expect(essentiel.flatMap((g) => g.entries.map((e) => e.label))).toEqual(['Mon travail', 'Projets', 'Réunions', 'Modèles de documents']);
     const complet = previewOf(providedMenu('complet'), AVAILABLE, yes);
     expect(complet.flatMap((g) => g.entries.map((e) => e.label))).toContain('Méthodes');
+    // D-340 : 7 des 12 rubriques de « Réglages et outils » existent dans cette liste d'essai.
     expect(complet.find((g) => g.key === 'reglages')!.entries).toHaveLength(7);
     const seule = previewOf(providedMenu('personne-seule'), AVAILABLE, yes);
-    expect(seule.map((g) => g.label)).toEqual(['Travail', 'Réunions', 'Documents', 'Réglages', 'Plus']);
+    expect(seule.map((g) => g.label)).toEqual(['Au quotidien', 'Projets', 'Réunions et documents', 'Réglages et outils']);
   });
 
   it('« Toutes les rubriques » et « Aide » ne sont pas dans l’aperçu des groupes (fixes en bas)', () => {

@@ -141,7 +141,7 @@ export function classAccordCovers(accord: ClassAccord | null | undefined, conn: 
 /** Début fixe du refus d'un envoi dont une classe cochée n'a pas l'accord de la connexion. */
 export const CLASS_ACCORD_NOT_COVERED = 'L’accord donné pour cette connexion ne couvre pas les données cochées par l’administrateur : rien n’a été envoyé.';
 /** Fin fixe : ce que la personne peut faire. */
-export const CLASS_ACCORD_HOW = 'Un administrateur donne cet accord dans « Fournisseurs », « Données envoyées à l’IA ».';
+export const CLASS_ACCORD_HOW = 'Un administrateur donne cet accord dans « Services d’IA », « Données envoyées à l’IA ».';
 
 /** Refus (`VALIDATION`, raison `consent`) si une classe voulue n'est pas couverte ; ne lit rien et n'envoie rien. */
 export function checkClassAccord(accord: ClassAccord | null | undefined, conn: ClassAccordConnection, wanted: readonly DataClassKey[]): void {

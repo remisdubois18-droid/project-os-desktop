@@ -156,7 +156,7 @@ Ce que l'application fait déjà — le cahier s'appuie dessus, il ne le réinve
 | A4 | Provenance complète par version | colonne Origine présente pour génération/import/modification externe ; auteur + date |
 | A5 | Fidélité signalée | « fichier altéré » sur empreinte invalide ; « modifié hors application » → nouvelle version proposée ; copie supprimée → recréation annoncée |
 | A6 | Génération : compte rendu complet | modèle+version, méthode+version, remplis, chaque valeur absente (libellé+raison), notices, correspondances à revoir |
-| A7 | Convertisseur absent/incomplet : explication, pas de grisé muet | refus affiché tel quel ; état visible dans « Formats pris en charge » ; aucune autre fonction bloquée |
+| A7 | Convertisseur absent/incomplet : explication, pas de grisé muet | refus affiché tel quel ; état visible dans « Types de fichiers lus » ; aucune autre fonction bloquée |
 | A8 | Export : hors espace, remplacement confirmé, dossier absent refusé | e2e existant reconduit (règle R-41) |
 | A9 | Lecture seule respectée | projet clôturé/archivé, document archivé, copie invitée : aucune action d'écriture proposée |
 | A10 | Relais Studio : catalogue → copie → simuler → publier → projet enchaîné sans impasse | e2e : depuis le catalogue, copier un brouillon, simuler, publier, créer un projet sur la version publiée |

@@ -8,7 +8,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { MethodDefinition } from '../../src/core/contracts/method';
-import { launch, sandbox, shot } from './app';
+import { launch, sandbox, shot, choisirFichier } from './app';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -119,7 +119,7 @@ test('packs d’éléments : créer, exporter, importer dans un autre espace, in
 
   // 2. Exporter vers un fichier choisi.
   await detail.getByRole('button', { name: 'Exporter…' }).click();
-  await dialog.getByLabel('Fichier de destination').fill(file);
+  await choisirFichier(dialog, file, 'save');
   await dialog.getByRole('button', { name: 'Exporter', exact: true }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByText(`Pack exporté : ${file}`)).toBeVisible();
@@ -141,8 +141,7 @@ test('packs d’éléments : créer, exporter, importer dans un autre espace, in
   await createWorkspace(page, join(s.workspaces, 'Cible'), 'Cible');
   await openElementPacks(page);
   await page.getByRole('button', { name: 'Importer un pack…' }).click();
-  await dialog.getByLabel('Fichier du pack').fill(file);
-  await dialog.getByRole('button', { name: 'Lire le pack' }).click();
+  await choisirFichier(dialog, file, 'open');
   const preview = dialog.getByRole('region', { name: 'Aperçu du pack d’éléments' });
   await expect(preview).toContainText('Suivi des tâches');
   await expect(preview).toContainText('sera ajoutée à la bibliothèque');

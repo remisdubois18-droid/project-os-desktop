@@ -1,7 +1,7 @@
 /**
  * Adaptateurs de formats du module Documents (un par famille, lot FMT-0) : interface commune, registre, choix par
  * extension ou par format. Chaque adaptateur référence ses déclarations de formats (`src/core/formats/documents.ts`) :
- * la matrice et l'écran « Formats pris en charge » en sont déduits ; le test de la matrice vérifie la correspondance.
+ * la matrice et l'écran « Types de fichiers lus » en sont déduits ; le test de la matrice vérifie la correspondance.
  */
 import type { ContentReview, TemplateFormat, TemplateRemark, TemplateSlot, UnreadablePart } from '../../../core/contracts/api/documents';
 import { PosError } from '../../../core/contracts/errors';
@@ -68,7 +68,7 @@ export function adapterFor(fileName: string): DocumentFormatAdapter {
   if (!a) {
     throw new PosError(
       'VALIDATION',
-      `Format de fichier non pris en charge pour un modèle : formats acceptés ${ADAPTERS.map((x) => `${x.label} (${x.extensions.join(', ')})`).join(', ')}. Les autres formats sont listés, avec leur état, dans « Formats pris en charge ».`,
+      `Format de fichier non pris en charge pour un modèle : formats acceptés ${ADAPTERS.map((x) => `${x.label} (${x.extensions.join(', ')})`).join(', ')}. Les autres formats sont listés, avec leur état, dans « Types de fichiers lus ».`,
     );
   }
   return a;

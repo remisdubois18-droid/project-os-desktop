@@ -346,7 +346,7 @@ relance ; ailleurs, la garde §4.3 envoie déjà la disposition dans la table du
 |---|---|---|
 | (haut) | Mon travail, Projets | Mon travail, Projets, Portefeuille |
 | Réunions | Réunions (rubrique transversale, U5) | Réunions, Enregistrements |
-| Documents | Modèles de documents | Modèles de documents, Formats pris en charge |
+| Documents | Modèles de documents | Modèles de documents, Types de fichiers lus |
 | Équipe | (espace d'équipe seulement) Membres et rôles | Mise en place de l'équipe, Membres et rôles, Point de synchronisation, Point sur ce poste |
 | Réglages | — | Méthodes, Packs d'éléments, Extensions, Connecteurs, Fournisseurs, Import, Sauvegarde et restauration, Journal |
 | Autres rubriques | toute clé inconnue | toute clé inconnue |

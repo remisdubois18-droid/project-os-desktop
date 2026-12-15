@@ -106,15 +106,15 @@ test('personnalisation : Mon travail, menu rangé, modèles, Toutes les rubrique
   await page.locator('.all-sections-row[data-section="studio"]').getByRole('button', { name: 'Remettre dans mon menu' }).click();
   await expect(entry(page, 'Méthodes')).toBeVisible();
 
-  // Retour au modèle par défaut (« Personne seule », A1) : « Journal » revient, sous « Plus » (ouvert par le harnais).
+  // Retour au modèle par défaut (« Personne seule », A1) : « Journal » revient, sous « Réglages et outils » (ouvert par le harnais).
   await nav(page).getByRole('button', { name: 'Personnaliser le menu' }).click();
   await dialog.getByRole('button', { name: 'Revenir au modèle' }).click();
   await expect(entry(page, 'Journal')).toBeVisible();
 
-  // Menu personnalisé : « Journal » retiré, groupe « Réglages » renommé, arrivée sur « Projets » (autre que le défaut).
+  // Menu personnalisé : « Journal » retiré, groupe « Réglages et outils » renommé, arrivée sur « Projets » (autre que le défaut).
   await nav(page).getByRole('button', { name: 'Personnaliser le menu' }).click();
   await dialog.locator('li[data-entry="journal"]').getByLabel('Retirer du menu').check();
-  await dialog.locator('fieldset[data-group="reglages"]').getByLabel('Nom du groupe').fill('Outils');
+  await dialog.locator('fieldset[data-group="plus"]').getByLabel('Nom du groupe').fill('Outils');
   await dialog.locator('#menu-landing').selectOption({ label: 'Projets' });
   await shot(page, 'u3-05-personnaliser-le-menu', { hideNotifications: true });
   await dialog.getByRole('button', { name: 'Enregistrer le menu' }).click();
