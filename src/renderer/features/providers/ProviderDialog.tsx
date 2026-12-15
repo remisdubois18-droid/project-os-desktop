@@ -10,6 +10,7 @@ import { call, requestVaultSetup, toApiError, type ApiError } from '../../api/cl
 import { Badge, Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 import { afterLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
 import { badgeText, splitTechnical } from './technical';
+import { VerificationPanel } from './VerificationPanel';
 
 export function TestSteps({ test }: { test: ProviderTestResult }) {
   return (
@@ -69,6 +70,7 @@ export function ProviderDialog({
   const [test, setTest] = useState<ProviderTestResult | null>(config?.lastTest ?? null);
   const snapshot = JSON.stringify([label, baseUrl, model, apiVersion, allowInsecure, timeoutSeconds, maxTokens, costNote]);
   const savedSnapshot = useRef(snapshot);
+  const dirty = snapshot !== savedSnapshot.current || key.length > 0;
   useDirtyGuard(() => snapshot !== savedSnapshot.current || key.length > 0);
   const close = () => { if (!busy) afterLeaveGuards(onClose); };
   const models = current?.options.models ?? [];
@@ -345,6 +347,19 @@ export function ProviderDialog({
           </Button>
           {test && <TestSteps test={test} />}
         </fieldset>
+        {current && descriptor.protocol && !current.archivedAt && (
+          <VerificationPanel
+            config={current}
+            disabled={busy || dirty}
+            disabledReason={dirty ? 'Enregistrez d’abord le réglage : la vérification porte sur le réglage enregistré.' : null}
+            onBusy={setBusy}
+            onDone={(fresh) => {
+              setCurrent(fresh);
+              if (fresh.lastTest) setTest(fresh.lastTest);
+              onSaved(fresh);
+            }}
+          />
+        )}
       </div>
     </Modal>
   );

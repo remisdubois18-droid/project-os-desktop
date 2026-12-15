@@ -25,6 +25,7 @@ import { useNavigation } from '../../shell/navigation';
 import { AssistantConversation } from './AssistantConversation';
 import { PORTFOLIO_ASSISTANT, PortfolioConversation } from './PortfolioConversation';
 import { projectAssistantConnections } from './AssistantsTab';
+import { VerificationPanel } from './VerificationPanel';
 
 /** Explication de la clé : l'abonnement Claude n'est pas l'API. */
 export const SUBSCRIPTION_NOTE =
@@ -217,6 +218,8 @@ function ClaudeSetup({ config, onChanged }: { config: ProviderConfig | null; onC
           </div>
         </div>
       )}
+
+      {config && testOk && <VerificationPanel config={config} disabled={busy} onBusy={setBusy} onDone={() => onChanged()} />}
 
       {active && (
         <details className="providers-details" data-claude-settings>

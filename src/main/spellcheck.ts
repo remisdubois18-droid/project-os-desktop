@@ -59,9 +59,24 @@ export function installBundledDictionaries(sourceDir: string, targetDir: string)
  * langues fixées. `sourceDir` : `resources/dictionaries` de l'application installée, ou celui du dépôt en développement.
  */
 export function useBundledDictionaries(ses: SpellcheckSession, sourceDir: string, userDataDir: string): void {
-  const target = join(userDataDir, 'Dictionaries');
-  installBundledDictionaries(sourceDir, target);
-  // Barre oblique finale exigée par Electron (adresse formée par `${url}${fichier}`).
-  ses.setSpellCheckerDictionaryDownloadURL(`${pathToFileURL(target).href}/`);
+  installBundledDictionaries(sourceDir, join(userDataDir, 'Dictionaries'));
+  ses.setSpellCheckerDictionaryDownloadURL(localDictionaryUrl(userDataDir));
   ses.setSpellCheckerLanguages([...SPELLCHECK_LANGUAGES]);
+}
+
+/**
+ * Adresse locale de téléchargement des dictionnaires (`<userData>/Dictionaries/`). Barre oblique finale exigée par
+ * Electron (adresse formée par `${url}${fichier}`).
+ */
+export function localDictionaryUrl(userDataDir: string): string {
+  return `${pathToFileURL(join(userDataDir, 'Dictionaries')).href}/`;
+}
+
+/**
+ * Toute session, dès sa création, cherche ses dictionnaires dans le dossier local (D-350) : celle par défaut et chaque
+ * partition (écran public, impression, hôte des extensions), y compris avant que son correcteur soit coupé. Aucune ne
+ * garde l'adresse de Google, même un instant.
+ */
+export function redirectDictionaryDownloads(events: { on(event: 'session-created', listener: (ses: SpellcheckSession) => void): unknown }, userDataDir: () => string): void {
+  events.on('session-created', (ses) => ses.setSpellCheckerDictionaryDownloadURL(localDictionaryUrl(userDataDir())));
 }
