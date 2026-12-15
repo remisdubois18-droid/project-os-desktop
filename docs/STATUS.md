@@ -78,6 +78,7 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | 32 | Une seule capacité par personne, sur sa fiche | D-328 |
 | 33 | Registre : ouvrir la décision elle-même ; responsable proposé par l'assistant | D-332 |
 | 37 | Accessibilité mesurée des écrans principaux (axe, clair et sombre) | D-336 |
+| 41 | La fenêtre ne se fige plus : partie locale dans un processus séparé | D-331 |
 
 Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre-decisions.spec.ts`,
 `recherche-plein-texte.spec.ts`, `ep14-rappels-arriere-plan.spec.ts`, `planning-recalcul.spec.ts`,
@@ -92,5 +93,6 @@ Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre
   les préparer.
 - `.mpp` binaire non pris en charge (message clair à l'import).
 - Points ouverts de l'audit : signature de l'installateur, recette Windows détaillée par cas d'usage.
+- Partie locale séparée (D-331) : processus séparé et clé du poste (DPAPI) non encore éprouvés sur un vrai poste Windows.
 - Accessibilité (D-336) : mesure automatique axe (WCAG 2.1 A/AA) verte sur les écrans principaux, clair et sombre
   (`acc-ecrans-principaux.spec.ts`) ; aucun audit RGAA complet ni parcours avec lecteur d'écran par une personne.
