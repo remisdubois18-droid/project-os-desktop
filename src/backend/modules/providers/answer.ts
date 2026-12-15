@@ -22,6 +22,8 @@ export const NOTICE_SOURCE_NOT_PROOF = 'Une source citée montre d’où vient l
 export const NOTICE_NO_VERIFIED_SOURCE = 'Aucune source vérifiée : cette réponse ne s’appuie sur aucun élément du projet envoyé.';
 /** Mention propre à l'Administration (AP-FIN-B1) : ses sources sont des méthodes publiées, pas des éléments d'un projet. */
 export const NOTICE_NO_VERIFIED_SOURCE_ADMIN = 'Aucune source vérifiée : cette réponse ne s’appuie sur aucune méthode publiée envoyée.';
+/** Mention propre à « Tous les projets » (D-354) : ses sources sont des projets et des éléments trouvés dans plusieurs projets. */
+export const NOTICE_NO_VERIFIED_SOURCE_PORTFOLIO = 'Aucune source vérifiée : cette réponse ne s’appuie sur aucun projet ni élément envoyé.';
 export const WARNING_OFF_FORMAT = 'Réponse hors du format attendu.';
 const WARNING_MAYBE_CUT = 'Réponse peut-être coupée avant sa fin.';
 const WARNING_TRUNCATED = 'Réponse raccourcie à 20 000 caractères.';
@@ -30,7 +32,7 @@ export const FAILURE_NOT_KEPT = 'Échec de la demande à l’assistant : détail
 
 export interface ReadAnswerOptions {
   /** Références envoyées (`ContextEntry`) : seules ces références peuvent être vérifiées. */
-  entries: readonly Pick<ContextEntry, 'ref' | 'itemId'>[];
+  entries: readonly (Pick<ContextEntry, 'ref' | 'itemId'> & Partial<Pick<ContextEntry, 'projectId' | 'label'>>)[];
   /** Mention de contexte partiel, ajoutée au texte de la réponse. */
   partialNotice?: string | null;
   /**
@@ -39,12 +41,12 @@ export interface ReadAnswerOptions {
    */
   plain?: boolean;
   /** Assistant interrogé : `administration` change seulement la mention « aucune source vérifiée » ; autrement, mention du Projet. */
-  assistant?: 'project' | 'administration' | 'meeting-summary';
+  assistant?: 'project' | 'administration' | 'meeting-summary' | 'portfolio';
 }
 
 export interface ReadAnswer {
   text: string;
-  sources: { ref: string; verified: boolean; itemId: string | null }[];
+  sources: { ref: string; verified: boolean; itemId: string | null; projectId?: string; label?: string }[];
   notices: string[];
   warnings: string[];
   noVerifiedSource: boolean;
@@ -86,7 +88,7 @@ export function readAnswer(raw: string, options: ReadAnswerOptions): ReadAnswerR
     }
     return { ok: true, answer: { text, sources: [], notices: [], warnings, noVerifiedSource: false } };
   }
-  const known = new Map<string, string | null>(options.entries.map((e) => [e.ref, e.itemId]));
+  const known = new Map(options.entries.map((e) => [e.ref, e]));
   const warnings: string[] = [];
   let text: string;
   let refs: string[];
@@ -116,11 +118,13 @@ export function readAnswer(raw: string, options: ReadAnswerOptions): ReadAnswerR
   if (options.partialNotice) text = `${text}\n\n${options.partialNotice}`;
 
   const sources = [...new Set(refs)].slice(0, SOURCES_MAX).map((ref) => {
-    const verified = known.has(ref);
-    return { ref, verified, itemId: verified ? (known.get(ref) ?? null) : null };
+    const entry = known.get(ref);
+    if (!entry) return { ref, verified: false, itemId: null };
+    // Sources de l'assistant « Tous les projets » (D-354) : projet et désignation de l'entrée envoyée, jamais tirés de la réponse.
+    return { ref, verified: true, itemId: entry.itemId ?? null, ...(entry.projectId ? { projectId: entry.projectId } : {}), ...(entry.label ? { label: entry.label } : {}) };
   });
   const noVerifiedSource = !sources.some((s) => s.verified);
-  const notices = [NOTICE_SOURCE_NOT_PROOF, ...(noVerifiedSource ? [options.assistant === 'administration' ? NOTICE_NO_VERIFIED_SOURCE_ADMIN : NOTICE_NO_VERIFIED_SOURCE] : [])];
+  const notices = [NOTICE_SOURCE_NOT_PROOF, ...(noVerifiedSource ? [options.assistant === 'administration' ? NOTICE_NO_VERIFIED_SOURCE_ADMIN : options.assistant === 'portfolio' ? NOTICE_NO_VERIFIED_SOURCE_PORTFOLIO : NOTICE_NO_VERIFIED_SOURCE] : [])];
   return { ok: true, answer: { text, sources, notices, warnings, noVerifiedSource } };
 }
 
