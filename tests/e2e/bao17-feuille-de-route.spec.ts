@@ -11,7 +11,6 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { addDays } from '../../src/core/domain/dates';
 import { ROADMAP_METHOD_KEY, roadmapMethod } from '../fixtures/bao17/methods';
 import { isoToday, launch, sandbox, shot } from './app';
-import { rubriqueProjet } from './helpers/onglets-projet';
 import { rubrique } from './helpers/espaces';
 
 async function invoke<T>(page: Page, method: string, params: unknown): Promise<T> {
@@ -100,7 +99,7 @@ test('feuille de route : lignes, marques, aujourd’hui, conflit, ouverture du p
 
   // Le conflit renvoie à l'onglet « Dépendances ».
   await page.locator('[data-roadmap-row="Travaux"]').getByRole('button', { name: /dépendance en conflit/ }).click();
-  await expect(rubriqueProjet(page, 'Dépendances')).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('tab', { name: 'Dépendances' })).toHaveAttribute('aria-selected', 'true');
 
   // Clavier : Entrée sur le nom du projet l'ouvre.
   await page.getByRole('tab', { name: 'Feuille de route' }).click();
