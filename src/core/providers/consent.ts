@@ -137,7 +137,7 @@ export function assistantConsentKinds(assistant: string): DataKind[] | null {
 /** Début fixe du refus d'un envoi que l'accord ne couvre pas (les écrans et les essais s'y fient). */
 export const CONSENT_NOT_COVERED = 'L’accord donné pour cette connexion ne couvre pas cette demande : rien n’a été envoyé.';
 /** Fin fixe : ce que la personne peut faire. */
-export const CONSENT_RENEW = 'Renouvelez l’accord de la connexion dans « Fournisseurs ».';
+export const CONSENT_RENEW = 'Renouvelez l’accord de la connexion dans « Services d’IA ».';
 
 /** Demande à contrôler : assistant, tâche et, pour une tâche à sources, la source choisie. */
 export interface ConsentRequest {

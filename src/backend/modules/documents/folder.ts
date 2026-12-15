@@ -287,7 +287,7 @@ function adviceOf(r: Refused, x: string, note: AdviceNote): string {
   if (r.cause === 'otherName') return `Dans le nouveau dossier, ${y} a un autre nom ailleurs sur le disque (lien physique) : Project OS ne l’a ni lu ni remplacé. Retirez l’autre nom, puis recommencez.`;
   if (r.cause === 'elsewhere') return `Dans le nouveau dossier, ${y} ne mène pas à l’endroit attendu : Project OS n’y a rien écrit. ${BACK}`;
   if (r.cause === 'unletteredMount') {
-    return `Dans le nouveau dossier, ${y} est un disque monté sans lettre de lecteur (ou un lien vers un tel disque) : Project OS ne peut pas vérifier où il mène et n’y a rien écrit. Retirez ce point de montage et remettez à sa place un dossier ordinaire, puis recommencez le changement. Vous pouvez aussi changer quand même, puis autoriser ce dossier sur ce poste (Toutes les rubriques > Disques montés dans un dossier) : pour y recopier ensuite ses documents, revenez à l’ancien dossier puis à celui-ci.`;
+    return `Dans le nouveau dossier, ${y} est un disque monté sans lettre de lecteur (ou un lien vers un tel disque) : Project OS ne peut pas vérifier où il mène et n’y a rien écrit. Retirez ce point de montage et remettez à sa place un dossier ordinaire, puis recommencez le changement. Vous pouvez aussi changer quand même, puis autoriser ce dossier sur ce poste (Toutes les rubriques > Dossiers à autoriser) : pour y recopier ensuite ses documents, revenez à l’ancien dossier puis à celui-ci.`;
   }
   if (r.cause === 'notRegular' && r.directory) return `Dans le nouveau dossier, ${y} n’est pas un dossier : Project OS n’y a rien écrit. ${REMOVE}`;
   if (r.cause === 'link' && r.directory) return `Dans le nouveau dossier, ${y} est un lien : Project OS ne le suit pas et n’y a rien écrit. Retirez ce lien et remettez à sa place un dossier ordinaire, puis recommencez.`;
@@ -816,7 +816,7 @@ class FolderCopy {
 
   /**
    * Après le changement, la nouvelle racine est en usage : chaque disque monté sans lettre qui y a été refusé est relevé une fois
-   * par `placeInUse`, qui le note ; la rubrique « Disques montés dans un dossier » propose alors de l'autoriser, et le geste réussit.
+   * par `placeInUse`, qui le note ; la rubrique « Dossiers à autoriser » propose alors de l'autoriser, et le geste réussit.
    */
   noteMounts(): void {
     for (const r of this.refused.values()) if (r.side === 'new' && r.cause === 'unletteredMount') this.guard.placeInUse(`${DOCUMENTS_DIR}/${r.rel}`);

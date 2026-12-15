@@ -66,7 +66,7 @@ test('(a) RAID : risque → action de traitement → risque réalisé, applicati
   await page.getByRole('button', { name: 'Chantier fictif' }).first().click();
   await ongletProjet(page, 'RAID', { exact: true });
   const risks = page.locator('[data-raid-section="risks"]');
-  await expect(risks.getByRole('columnheader', { name: 'Traitement' })).toBeVisible();
+  await expect(risks.getByRole('columnheader', { name: 'Traitement', exact: true })).toBeVisible();
   const row = risks.locator(`tr[data-item-ref="${risk.ref}"]`);
   await expect(row.locator('[data-raid="traitement"]')).toContainText('Aucun traitement relié');
 

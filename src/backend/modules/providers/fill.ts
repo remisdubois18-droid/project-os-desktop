@@ -49,6 +49,7 @@ import { retentionNotice } from '../../../core/providers/retention';
 import { checksumOf, sha256 } from '../../util/hash';
 import type { WorkspaceSession } from '../../workspace/session';
 import { checkedWithoutMask, knownData, maskIfOutside, type AnonymizeCall, type MaskedForSend } from './anonymize';
+import { PreviewMemory } from './preview-memory';
 import { buildFillContext, cutListLines, FILLABLE_TYPES, FILL_LIST_HEADING, FILL_LIST_MAX, FILL_OPTIONS_HEADING, FILL_SYSTEM, fillText, sentListLines, sentOptions } from './contexts/fill';
 import { convertFillReply, currentAsText, currentReference, FILL_CURRENT_OUTSIDE, optionReply, referenceReply, type SentCandidate } from './fill-value';
 import type { LedgerConnection, LedgerRequest, RunLedger } from './service-support';
@@ -83,8 +84,6 @@ export const FILL_EMPTY = 'La réponse de l’assistant est vide : rien n’a é
 export const FILL_WRITTEN_NOTICE = 'Après votre confirmation, le champ est rempli tout de suite, marqué « rempli par l’assistant » ; « Annuler » rend la valeur d’avant. La réponse de l’assistant n’est gardée nulle part ailleurs que dans le champ.';
 const FILL_FAILED = 'L’envoi à l’assistant a échoué : rien n’a été écrit dans le champ.';
 const FILL_NOT_WRITTEN = 'La réponse a été reçue mais le champ n’a pas pu être écrit (élément modifié pendant l’envoi, ou valeur refusée par la méthode) : rien n’a été écrit.';
-const PREVIEW_TTL_MS = 15 * 60 * 1000;
-const PREVIEW_MAX = 50;
 /** Accord demandé : celui de l'assistant « Projet » (tâche de question), dont cette demande n'envoie qu'un sous-ensemble. */
 const CONSENT = { assistant: 'project', task: 'project.question' } as const;
 
@@ -130,7 +129,7 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stri
 
 export class FillService {
   /** Jetons de délimiteur des aperçus faits, par empreinte (usage unique) ; jamais la table des étiquettes. */
-  readonly #previews = new Map<string, { token: string; at: number }>();
+  readonly #previews = new PreviewMemory<string>();
   readonly #inFlight = new Set<string>();
 
   constructor(
@@ -241,10 +240,7 @@ export class FillService {
 
   async preview(p: FillInput): Promise<FillPreview> {
     const prepared = await this.#prepare(p, 'preview');
-    const now = Date.now();
-    for (const [k, v] of this.#previews) if (now - v.at > PREVIEW_TTL_MS) this.#previews.delete(k);
-    while (this.#previews.size >= PREVIEW_MAX) this.#previews.delete(this.#previews.keys().next().value!);
-    this.#previews.set(prepared.preview.fingerprint, { token: prepared.token, at: now });
+    this.#previews.remember(prepared.preview.fingerprint, prepared.token, this.session.actor.id);
     return prepared.preview;
   }
 
@@ -260,11 +256,10 @@ export class FillService {
   }
 
   async #fill(p: FillInput & { fingerprint: string }): Promise<FillResult> {
-    const kept = this.#previews.get(p.fingerprint);
-    this.#previews.delete(p.fingerprint);
-    const token = kept && Date.now() - kept.at <= PREVIEW_TTL_MS ? kept.token : undefined;
+    const token = this.#previews.peek(p.fingerprint, this.session.actor.id) ?? undefined;
     const prepared = await this.#prepare(p, 'run', token);
     if (!token || prepared.preview.fingerprint !== p.fingerprint) throw new PosError('CONFLICT', FILL_CHANGED);
+    if (this.#previews.take(p.fingerprint, this.session.actor.id) !== token) throw new PosError('CONFLICT', FILL_CHANGED);
     const { preview, conn, built, item, masked } = prepared;
     const body = built.shown.body;
     const id = newId();

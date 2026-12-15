@@ -41,6 +41,7 @@ import { PROJECT_SYSTEM } from './contexts/project';
 import type { FailedRunBase, LedgerConnection, LedgerRequest, RunLedger } from './service-support';
 import { AnswerStore, ANSWER_NOT_KEPT, ANSWERS_PICK_ACCOUNT } from './answers';
 import { maskIfOutside, type MaskedForSend } from './anonymize';
+import { PreviewMemory } from './preview-memory';
 import { retentionNotice } from '../../../core/providers/retention';
 import { classNouns, DATA_CLASS_KEYS, sameClasses, type DataClassKey } from '../../../core/providers/data-classes';
 import { DATA_CLASS_ASSISTANT, DataClassStore, SETTING_CHANGED_DURING_SEND, type AccordTarget } from './data-classes';
@@ -57,9 +58,6 @@ const ACCOUNT_CHANGED = 'Le compte de ce poste a changé pendant l’envoi : ré
 const READ_LOST = 'Un droit de lecture a été retiré pendant l’envoi : réponse reçue après l’arrêt de l’envoi, non conservée.';
 const RECORDING_CONSENT_LOST = 'L’accord d’enregistrement a été retiré, ou la transcription supprimée, pendant l’envoi : réponse reçue après l’arrêt de l’envoi, non conservée.';
 const NOT_KEPT = 'aucune réponse gardée';
-/** Un aperçu non confirmé est oublié au bout de ce délai (mémoire du serveur seulement). */
-const PREVIEW_TTL_MS = 15 * 60 * 1000;
-const PREVIEW_MAX = 50;
 const RUNS_MAX = 200;
 
 /** Consigne système fixe de chaque assistant. */
@@ -147,7 +145,8 @@ export class AskService {
   readonly answers: AnswerStore;
   /** Réglage des données envoyées à l'IA et accords par classe (T15) : lus ici, jamais écrits. */
   readonly dataClasses: DataClassStore;
-  readonly #previews = new Map<string, { token: string; accountId: string | null; at: number }>();
+  /** Jetons de délimiteur des aperçus faits, par empreinte et par compte (usage unique, D-344). */
+  readonly #previews = new PreviewMemory<string>();
 
   constructor(
     readonly session: WorkspaceSession,
@@ -208,7 +207,7 @@ export class AskService {
   async askPreview(p: AskInput): Promise<AskPreview> {
     const actor = await this.#actor();
     const prepared = await this.#prepare(p, 'preview');
-    this.#remember(prepared.preview.fingerprint, prepared.token, actor);
+    this.#previews.remember(prepared.preview.fingerprint, prepared.token, this.session.actor.id);
     return prepared.preview;
   }
 
@@ -226,10 +225,12 @@ export class AskService {
   }
 
   async #send(p: AskSendInput, actor: Actor): Promise<AskResult> {
-    const token = this.#recall(p.fingerprint, actor);
-    // Les refus d'accord et de droits passent avant le constat d'un aperçu inconnu : leur message dit quoi faire.
+    const token = this.#previews.peek(p.fingerprint, this.session.actor.id);
+    // Les refus d'accord et de droits passent avant le constat d'un aperçu inconnu : leur message dit quoi faire ; ils ne
+    // consomment pas l'aperçu (D-344).
     const prepared = await this.#prepare(p, 'run', token ?? undefined);
     if (!token || prepared.preview.fingerprint !== p.fingerprint) throw new PosError('CONFLICT', CHANGED_SINCE_PREVIEW);
+    if (this.#previews.take(p.fingerprint, this.session.actor.id) !== token) throw new PosError('CONFLICT', CHANGED_SINCE_PREVIEW);
     const { preview, conn, built, context, masked } = prepared;
     // Garde d'envoi propre à l'assistant (accord d'enregistrement), avant tout réseau.
     const stopBefore = context.sendGuard ? await context.sendGuard(this.call as unknown as ContextCall) : null;
@@ -506,20 +507,5 @@ export class AskService {
       counts: { sentChars: row.sent_chars, warnings, proposals: countIds(row.proposal_ids) },
       classes: runClasses(row.classes),
     };
-  }
-
-  #remember(fingerprint: string, token: string, actor: Actor): void {
-    const now = Date.now();
-    for (const [k, v] of this.#previews) if (now - v.at > PREVIEW_TTL_MS) this.#previews.delete(k);
-    while (this.#previews.size >= PREVIEW_MAX) this.#previews.delete(this.#previews.keys().next().value!);
-    this.#previews.set(fingerprint, { token, accountId: actor.accountId, at: now });
-  }
-
-  /** Jeton de l'aperçu confirmé (usage unique) ; `null` si inconnu, expiré ou fait par un autre compte. */
-  #recall(fingerprint: string, actor: Actor): string | null {
-    const kept = this.#previews.get(fingerprint);
-    this.#previews.delete(fingerprint);
-    if (!kept || Date.now() - kept.at > PREVIEW_TTL_MS || kept.accountId !== actor.accountId) return null;
-    return kept.token;
   }
 }

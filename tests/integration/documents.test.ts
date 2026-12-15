@@ -88,7 +88,7 @@ describe('modèles (UC-23, UC-24)', () => {
     // Format encore « à faire » (FMT-6 ; le .rtf est pris en charge depuis la mission 4) : refus explicite qui renvoie à l'écran des formats.
     await expect(app.call('documents.importTemplate', { sourcePath: join(env.root, 'x.one'), name: 'X', methodKey: NOTE_METHOD_KEY, typeKey: 'note' })).rejects.toMatchObject({
       code: 'VALIDATION',
-      message: expect.stringContaining('Formats pris en charge'),
+      message: expect.stringContaining('Types de fichiers lus'),
     });
     await expect(app.call('documents.importTemplate', { sourcePath: templatePath, name: 'X', methodKey: NOTE_METHOD_KEY, typeKey: 'action' })).rejects.toMatchObject({
       message: expect.stringContaining('n’est pas un type de document'),

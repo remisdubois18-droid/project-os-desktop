@@ -40,7 +40,7 @@ export interface BeforeMigrateInput {
   /** Annulation demandée par l'utilisateur : un crochet asynchrone s'arrête et lève `CANCELLED` (EC-25). */
   signal?: AbortSignal;
   /**
-   * Coffre des secrets du poste, **vue limitée au module** (même vue que `ModuleContext.secrets`,
+   * Coffre à mots de passe du poste, **vue limitée au module** (même vue que `ModuleContext.secrets`,
    * clés `<id>/…`) : SEC-01 l'utilise pour la clé des sauvegardes automatiques. Absent quand le
    * lanceur n'a pas branché le coffre (le crochet applique alors son repli documenté).
    */
@@ -94,7 +94,7 @@ export interface ModuleContext {
   /** Session de l'espace ouvert ; lève WORKSPACE_NOT_OPEN sinon. */
   requireSession(): WorkspaceSession;
   /**
-   * Coffre des secrets du poste, **vue propre au module** : seules les clés `<id du module>/…` sont lisibles ou
+   * Coffre à mots de passe du poste, **vue propre au module** : seules les clés `<id du module>/…` sont lisibles ou
    * modifiables (`FORBIDDEN` sinon). Chaque module reçoit son propre contexte ; le coffre complet n'est exposé par
    * aucune API (revue du moment A du 2026-09-28, NOUVEAU-KLMN-10).
    */

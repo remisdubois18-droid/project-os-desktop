@@ -7,6 +7,7 @@ import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 import { useToast } from '../../components/toast';
+import { FileChoice } from '../../components/file-choice';
 import { FILE_FILTERS } from './labels';
 import { ContentReviewDetails } from '../projects/content-review';
 
@@ -158,32 +159,19 @@ export function CreateDialog({ onClose }: { onClose: () => void }) {
             );
           })}
         </fieldset>
-        <FormField label="Fichier de destination" htmlFor="ext-target" required hint={`Chemin complet, par exemple …/${id || 'extension'}-${version}.posext`}>
-          <div className="input-row">
-            <input
-              id="ext-target"
-              value={target}
-              onChange={(e) => {
-                setTarget(e.target.value);
-                setReplaceConfirmed(false);
-              }}
-            />
-            <Button
-              onClick={async () => {
-                try {
-                  const chosen = await call('shell.chooseSaveTarget', { title: 'Enregistrer l’extension', filters: FILE_FILTERS, defaultPath: `${id || 'extension'}-${version}.posext` });
-                  if (chosen) {
-                    setTarget(chosen.path);
-                    setReplaceConfirmed(chosen.replaceConfirmed);
-                  }
-                } catch (err) {
-                  setError(toApiError(err));
-                }
-              }}
-            >
-              Parcourir…
-            </Button>
-          </div>
+        <FormField label="Fichier de destination" htmlFor="ext-target" required>
+          <FileChoice
+            id="ext-target"
+            value={target}
+            choose={async () => {
+              const chosen = await call('shell.chooseSaveTarget', { title: 'Enregistrer l’extension', filters: FILE_FILTERS, defaultPath: `${id || 'extension'}-${version}.posext` });
+              if (!chosen) return null;
+              setReplaceConfirmed(chosen.replaceConfirmed);
+              return chosen.path;
+            }}
+            onChosen={setTarget}
+            onError={setError}
+          />
         </FormField>
         {replaceConfirmed && <p className="banner banner-info">Le fichier choisi existe déjà : vous avez confirmé son remplacement.</p>}
       </form>

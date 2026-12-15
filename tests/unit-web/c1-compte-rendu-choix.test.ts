@@ -128,7 +128,7 @@ describe('résumé par une IA : fonctions pures', () => {
   });
   it('raisons de l’indisponibilité : équipe, sans service d’IA, sans transcription', () => {
     expect(aiUnavailableReason({ team: true, connections: 1, hasTranscript: true })).toMatch(/Espace d’équipe/);
-    expect(aiUnavailableReason({ team: false, connections: 0, hasTranscript: true })).toBe('Aucun service d’IA n’est activé pour les résumés : c’est facultatif, voir « Fournisseurs ».');
+    expect(aiUnavailableReason({ team: false, connections: 0, hasTranscript: true })).toBe('Aucun service d’IA n’est activé pour les résumés : c’est facultatif, voir « Services d’IA ».');
     expect(aiUnavailableReason({ team: false, connections: 1, hasTranscript: false })).toMatch(/Aucune transcription/);
     expect(aiUnavailableReason({ team: false, connections: 1, hasTranscript: true })).toBeNull();
   });

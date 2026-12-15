@@ -21,20 +21,19 @@ describe('modèle « Personne seule »', () => {
     expect(m.base).toBe('personne-seule');
     expect(m.landing).toBe(SHELL_KEYS.myWork);
     expect(m.hidden).toEqual([]);
-    expect(PLUS_GROUP).toEqual({ key: 'plus', label: 'Plus' });
+    expect(PLUS_GROUP).toEqual({ key: 'plus', label: 'Réglages et outils' });
+    // D-340 (audit UX-01) : menu par activité ; les réglages et outils rares repliés en dernier.
     expect(m.groups.map((g) => [g.key, g.label])).toEqual([
-      ['principal', 'Travail'],
-      ['reunions', 'Réunions'],
-      ['documents', 'Documents'],
-      ['reglages', 'Réglages'],
-      ['plus', 'Plus'],
+      ['principal', 'Au quotidien'],
+      ['projets', 'Projets'],
+      ['reunions', 'Réunions et documents'],
+      ['plus', 'Réglages et outils'],
     ]);
     expect(m.groups.map((g) => g.entries)).toEqual([
-      [SHELL_KEYS.myWork, SHELL_KEYS.projects, 'assistant-ia', 'decisions', 'people'], // D-317 : registre des décisions ; D-318 : assistant IA ; D-328 : liste des personnes
-      [SHELL_KEYS.meetings, 'recordings'],
-      ['documents'],
-      ['studio', 'backup'],
-      ['requests', 'portfolio', 'documents-formats', 'documents-folder', 'disques-montes', 'sharing', 'workdays', 'extensions', 'connectors', 'providers', 'imports', 'journal', 'vault'],
+      [SHELL_KEYS.myWork, 'assistant-ia'],
+      [SHELL_KEYS.projects, 'requests', 'portfolio', 'decisions', 'people', 'studio'],
+      [SHELL_KEYS.meetings, 'recordings', 'documents'],
+      ['backup', 'workdays', 'providers', 'connectors', 'imports', 'sharing', 'extensions', 'documents-folder', 'documents-formats', 'disques-montes', 'journal', 'vault'],
     ]);
   });
 
@@ -58,8 +57,12 @@ describe('modèle « Personne seule »', () => {
     expect(providedHome('personne-seule').encarts).toEqual(providedHome('complet').encarts);
   });
 
-  it('« Essentiel » et « Complet » : « Assistant IA » ajouté dans « Travail » (ASSISTANT-IA-CLAUDE)', () => {
-    expect(providedMenu('complet').groups.flatMap((g) => g.entries)).toHaveLength(19); // D-328 : « Liste des personnes » ; D-317 : registre des décisions ; D-318 : assistant IA ; D-321 : packs dans « Méthodes » ; D-320 : « Demandes »
-    expect(providedMenu('essentiel').groups.flatMap((g) => g.entries)).toEqual([SHELL_KEYS.myWork, SHELL_KEYS.projects, 'assistant-ia', SHELL_KEYS.meetings, 'documents']);
+  it('« Essentiel » et « Complet » : mêmes groupes par activité (D-340) ; « Complet » range les 23 rubriques, dépliées', () => {
+    const complet = providedMenu('complet');
+    expect(complet.groups.flatMap((g) => g.entries)).toHaveLength(23);
+    expect(complet.hidden).toEqual([]);
+    expect(complet.groups.map((g) => g.label)).toEqual(['Au quotidien', 'Projets', 'Réunions et documents', 'Réglages et outils']);
+    expect(complet.groups.some((g) => g.key === PLUS_GROUP.key)).toBe(false);
+    expect(providedMenu('essentiel').groups.flatMap((g) => g.entries)).toEqual([SHELL_KEYS.myWork, 'assistant-ia', SHELL_KEYS.projects, SHELL_KEYS.meetings, 'documents']);
   });
 });

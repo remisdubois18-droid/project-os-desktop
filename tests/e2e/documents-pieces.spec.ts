@@ -1,7 +1,7 @@
 /**
  * Chantier L, mission 4, part de L dans FMT-6 — message `.eml` importé comme pièce d'un projet, depuis l'application
  * assemblée : document géré, « Aperçu du texte » de sa version (en-têtes, texte, pièces jointes listées) ; écran
- * « Formats pris en charge » fidèle à la matrice. Planning trop long : coupure annoncée en tête de l'aperçu (MC14-L-3).
+ * « Types de fichiers lus » fidèle à la matrice. Planning trop long : coupure annoncée en tête de l'aperçu (MC14-L-3).
  */
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
@@ -50,7 +50,7 @@ test('message .eml importé comme pièce : « Aperçu du texte » de la version 
   await expect(dialog.locator('.documents-preview')).toContainText('Pièces jointes (jamais ouvertes) : compte-rendu.pdf');
   await dialog.getByRole('button', { name: 'Fermer' }).last().click();
 
-  await nav.getByRole('button', { name: 'Formats pris en charge', exact: true }).click();
+  await nav.getByRole('button', { name: 'Types de fichiers lus', exact: true }).click();
   await expect(page.locator('.documents-formats-tech tr[data-format="msg"] td[data-operation="preview"]')).toHaveText('couvert F1');
   await app.close();
 });
@@ -151,7 +151,7 @@ test('planning MPX importé comme pièce : « Exporter en XML de projet… » é
   await expect(page.getByText(/Version 1 exportée en XML de projet \(2 tâches, 1 ressource, fichier existant remplacé\)/)).toBeVisible();
   expect(readFileSync(target, 'utf8')).toContain('<Name>Étude préalable</Name>');
 
-  await nav.getByRole('button', { name: 'Formats pris en charge', exact: true }).click();
+  await nav.getByRole('button', { name: 'Types de fichiers lus', exact: true }).click();
   await expect(page.locator('.documents-formats-tech tr[data-format="mpp"][data-module="documents"] td[data-operation="export"]')).toHaveText('partiel F2 — MPX et XML de projet seulement ; MPP binaire non pris en charge');
   await app.close();
 });

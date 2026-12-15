@@ -286,7 +286,7 @@ export const MODULE_ACTION_LABELS: Record<string, string> = {
   imports: 'Import',
   extensions: 'Extension',
   access: 'Comptes et droits',
-  providers: 'Fournisseurs',
+  providers: 'Services d’IA',
   sync: 'Point de synchronisation',
   recordings: 'Enregistrements',
   communications: 'Communication',

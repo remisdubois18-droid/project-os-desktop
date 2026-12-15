@@ -1,5 +1,5 @@
 /**
- * Coffre des secrets dans l'application (revue du moment A du 2026-09-28, NOUVEAU-KLMN-10, contre-revue) : chaque
+ * Coffre à mots de passe dans l'application (revue du moment A du 2026-09-28, NOUVEAU-KLMN-10, contre-revue) : chaque
  * module reçoit dans son contexte une vue limitée à ses clés ; le coffre complet n'est conservé ni exposé par
  * l'application (ni champ, ni options, ni méthode).
  */

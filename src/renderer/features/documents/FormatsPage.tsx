@@ -1,5 +1,5 @@
 /**
- * Écran « Formats pris en charge » (lot FMT-0, lecture seule) : la matrice format × opération × fidélité calculée par
+ * Écran « Types de fichiers lus » (lot FMT-0, lecture seule) : la matrice format × opération × fidélité calculée par
  * la même fonction que `docs/formats/MATRICE.md` (`core/formats/matrix.ts`). Aucun format n'y est affiché pris en
  * charge sans preuve (test automatisé du dépôt) ; aucun format de l'inventaire n'est masqué (R-02, R-20).
  *
@@ -86,7 +86,7 @@ export function FormatsPage() {
     <div className="page documents-formats">
       <header className="documents-header">
         <div>
-          <h1>Formats pris en charge</h1>
+          <h1>Types de fichiers lus</h1>
           <p className="muted">
             Pour chaque format : ce que Project OS sait faire (importer, prévisualiser, générer, exporter, modifier dans Project OS,
             diffuser) et avec quelle fidélité. Un format n’est indiqué « pris en charge » que si un test automatisé le prouve. Les

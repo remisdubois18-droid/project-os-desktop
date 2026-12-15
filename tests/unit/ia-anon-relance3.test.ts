@@ -66,35 +66,37 @@ describe('I2 — clé technique : « _ » ne relie pas les mots d’un nom', () 
 });
 
 describe('3 — nom de famille seul : le dernier mot, sauf écriture marquée', () => {
-  it('« Chef Projet », « Camille Test » : le premier mot écrit seul reste lisible', () => {
-    expect(alone('Le chef valide le projet.', { people: [['Chef Projet']], amounts: [] })).toBe('Le chef valide le Personne 1.');
-    expect(alone('Camille relit.', { people: [['Camille Test']], amounts: [] })).toBe('Camille relit.');
+  it('« Chef Projet », « Camille Test » : chaque mot de quatre lettres et plus est masqué seul, quelle que soit sa casse (D-344)', () => {
+    expect(alone('Le chef valide le projet.', { people: [['Chef Projet']], amounts: [] })).toBe('Le Personne 1 valide le Personne 2.');
+    expect(alone('Camille relit.', { people: [['Camille Test']], amounts: [] })).toBe('Personne 1 relit.');
   });
 
-  it('une consigne reste lisible : compte « Hybride Action », seul « Action » (dernier mot) est masqué', () => {
+  it('compte « Hybride Action » : « Action » et « Hybride » masqués seuls, quelle que soit la casse (D-344, sur-masquage accepté)', () => {
     const known: KnownData = { people: [['Hybride Action']], amounts: [] };
-    expect(alone('le type Action de la méthode Hybride', known)).toBe('le type Personne 1 de la méthode Hybride');
+    expect(alone('le type Action de la méthode Hybride', known)).toBe('le type Personne 1 de la méthode Personne 2');
+    expect(alone('le type action de la méthode hybride', known)).toBe('le type Personne 1 de la méthode Personne 2');
   });
 
-  it('« Jean Martin » : « Martin » masqué, « Jean » seul reste ; « de La Tour » et « Tour » masqués', () => {
-    expect(alone('Jean a vu Martin.', JEAN)).toBe('Jean a vu Personne 1.');
+  it('« Jean Martin » : « Martin » et « Jean » masqués seuls (D-344) ; « de La Tour » et « Tour » masqués', () => {
+    expect(alone('Jean a vu Martin.', JEAN)).toBe('Personne 1 a vu Personne 2.');
     const tour: KnownData = { people: [['Anne-Sophie de La Tour']], amounts: [] };
     expect(alone('Mme de La Tour a signé.', tour)).toBe('Mme Personne 1 a signé.');
     expect(alone('Voir Tour demain.', tour)).toBe('Voir Personne 1 demain.');
   });
 
   it('écriture marquée : capitales (« MARTIN Jean ») ou virgule (« Martin, Jean ») désignent le nom de famille', () => {
-    expect(alone('Jean a vu Martin.', { people: [['MARTIN Jean']], amounts: [] })).toBe('Jean a vu Personne 1.');
-    expect(alone('Jean a vu Martin.', { people: [['Martin, Jean']], amounts: [] })).toBe('Jean a vu Personne 1.');
+    // Prénom et nom de famille désignés sont masqués seuls quelle que soit leur casse (D-344).
+    expect(alone('jean a vu martin.', { people: [['MARTIN Jean']], amounts: [] })).toBe('Personne 1 a vu Personne 2.');
+    expect(alone('jean a vu martin.', { people: [['Martin, Jean']], amounts: [] })).toBe('Personne 1 a vu Personne 2.');
   });
 
-  it('limite écrite : « Martin Jean » sans marque — « Jean » est pris pour le nom de famille, « Martin » seul reste', () => {
-    expect(alone('Jean a vu Martin.', { people: [['Martin Jean']], amounts: [] })).toBe('Personne 1 a vu Martin.');
+  it('limite levée (D-344) : « Martin Jean » sans marque — « Martin » seul part masqué aussi', () => {
+    expect(alone('Jean a vu Martin.', { people: [['Martin Jean']], amounts: [] })).toBe('Personne 1 a vu Personne 2.');
   });
 
-  it('la mention de l’aperçu ne dit plus que le prénom est masqué', () => {
-    expect(MASK_NOTICE_LIMIT).not.toContain('prénom aussi');
-    expect(MASK_NOTICE_LIMIT).toContain('dernier mot du nom');
+  it('la mention de l’aperçu dit qu’un seul mot d’un nom est masqué et que d’autres noms partent tels quels (D-344)', () => {
+    expect(MASK_NOTICE_LIMIT).toContain('un seul de leurs mots de quatre lettres et plus');
+    expect(MASK_NOTICE_LIMIT).toContain('sans civilité');
   });
 });
 

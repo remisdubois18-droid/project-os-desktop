@@ -2,7 +2,7 @@
  * B1-VISIONNEUSE-DOCUMENTS, étape 5 : aide LibreOffice — rendu statique. Le titre est la phrase unique ; la marche à suivre
  * est une liste numérotée de quatre pas ; l'adresse s'écrit en clair, **sans lien** (l'application n'ouvre jamais de site) ;
  * LibreOffice incomplet : phrase du module manquant ; boutons « Vérifier de nouveau » et, si fourni, « Ouvrir dans l’éditeur
- * du poste » ; aucun mot interne ; le bloc « Formats pris en charge » garde ses repères.
+ * du poste » ; aucun mot interne ; le bloc « Types de fichiers lus » garde ses repères.
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -81,7 +81,7 @@ describe('après « Vérifier de nouveau »', () => {
   });
 });
 
-describe('bloc de « Formats pris en charge »', () => {
+describe('bloc de « Types de fichiers lus »', () => {
   const html = renderToStaticMarkup(createElement(ConverterStatusBlock));
   it('garde son repère d’état et son bouton ; plus de message technique ni de mot interne dans son texte', () => {
     expect(html).toMatch(/data-converter-state="pending"/);
