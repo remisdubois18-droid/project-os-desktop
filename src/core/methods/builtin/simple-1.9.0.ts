@@ -9,7 +9,8 @@
  *   « Pour vous » reconnaît) ;
  * - fiche du projet alignée sur la Méthode par phases : « objectif » devient « objectifs », « responsable » devient
  *   « chef_projet » (libellé inchangé), et la section repliée « Cadrage » porte les champs que la note de cadrage reprend ;
- *   un projet qui passe de la 1.8.0 à la 1.9.0 voit ces deux renommages annoncés par le plan de passage.
+ *   un projet qui passe de la 1.8.0 à la 1.9.0 voit la perte de ces deux valeurs annoncée par le plan de passage (confirmation
+ *   demandée, valeurs gardées dans l'historique), comme pour la Méthode par phases 1.5.0.
  * Rien d'autre ne change. Aucune règle propre à une organisation.
  */
 import type { MethodDefinition } from '../../contracts/method';
