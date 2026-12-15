@@ -8,8 +8,9 @@ jamais vu l’application.
 > **Piloter**, **Gouverner** et **Produire**. Les chapitres 1 et 4 décrivent cette navigation (captures `d348-*` du parcours
 > `d348-cinq-parties.spec.ts`) ; dans tous les chapitres, une ancienne « onglet » d’un projet est devenue une **rubrique**
 > du menu du projet, et chaque rubrique générale est située dans sa partie. Le menu personnalisable, « Toutes les
-> rubriques » et le menu « Plus », décrits par les versions précédentes, n’existent plus. Les captures des autres chapitres,
-> faites avant D-348, montrent encore l’ancienne barre latérale ; le contenu des écrans qu’elles illustrent n’a pas changé.
+> rubriques » et le menu « Plus », décrits par les versions précédentes, n’existent plus. Toutes les captures produites par les
+> parcours actuels ont été refaites le même jour (103 images) ; seules celles du chapitre 13 (travail en équipe, parcours
+> retirés) datent d’avant et montrent l’ancienne barre latérale.
 >
 > **Version du guide** : états recopiés de `docs/STATUS.md` au commit `a7e7ec32` de l’assemblage
 > `claude/scr-integration`, le 2026-11-13 ; texte relu et mis à jour sur cet assemblage, qui comprend les lots U1
