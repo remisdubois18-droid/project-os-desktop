@@ -487,11 +487,16 @@ export const coreParams = {
     comment: shortText(5000).optional(),
     reserves: shortText(5000).optional(),
   }),
-  /** Planifie (ou déplanifie avec `null`) la date prévue du jalon de sortie d'une phase non passée. */
+  /**
+   * Planifie (ou déplanifie avec `null`) la date prévue du jalon de sortie d'une phase non passée. Contrôle de version (audit du 2026-12-11,
+   * DATA-08, US-010, D-351) : `previousPlannedEnd` est la date prévue que l'écran montrait ; si elle a changé entre-temps, refus `CONFLICT`
+   * qui dit la date actuelle, sans rien écrire (jamais « la dernière écriture gagne »).
+   */
   'phases.plan': z.strictObject({
     projectId: idSchema,
     phaseKey: methodLocalKey,
     plannedEnd: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date attendue au format AAAA-MM-JJ.').nullable(),
+    previousPlannedEnd: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date attendue au format AAAA-MM-JJ.').nullable(),
   }),
   /**
    * Attribue (ou retire avec `person: null`) un rôle de projet de la méthode (ADR-R7, chantier R) : information

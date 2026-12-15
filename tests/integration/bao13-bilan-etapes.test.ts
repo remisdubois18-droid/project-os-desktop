@@ -50,10 +50,10 @@ async function world(): Promise<World> {
   await app.call('items.transition', { id: done.id, rev: done.rev, to: 'terminee' });
   await app.call('items.create', { projectId: p.id, typeKey: 'tache', title: 'Tâche ouverte' });
   // Étape « Cadrage » passée par une décision ; fin prévue de « Conception générale » planifiée.
-  await app.call('phases.plan', { projectId: p.id, phaseKey: 'cadrage', plannedEnd: '2026-10-01' });
+  await app.call('phases.plan', { projectId: p.id, phaseKey: 'cadrage', plannedEnd: '2026-10-01', previousPlannedEnd: null });
   const rev = (await app.call('projects.get', { id: p.id })).project.rev;
   await app.call('phases.decide', { projectId: p.id, rev, phaseKey: 'cadrage', kind: 'derogation', comment: 'Décision de l’essai' });
-  await app.call('phases.plan', { projectId: p.id, phaseKey: 'conception', plannedEnd: '2026-12-15' });
+  await app.call('phases.plan', { projectId: p.id, phaseKey: 'conception', plannedEnd: '2026-12-15', previousPlannedEnd: null });
   return { app, projectId: p.id, lines, adminId: null };
 }
 

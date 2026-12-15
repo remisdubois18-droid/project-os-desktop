@@ -100,7 +100,7 @@ describe('AUD-2 : accord des nombres dans les phrases du serveur', () => {
     for (const state of ['en_redaction', 'a_valider', 'valide']) await app.call('items.transition', { id: it.id, rev: (await app.call('items.get', { id: it.id })).rev, to: state });
     const rev = (await app.call('projects.get', { id: p.id })).project.rev;
     await app.call('phases.decide', { projectId: p.id, rev, phaseKey: 'cadrage', kind: 'approved', comment: 'ok' });
-    const refused = (await app.call('phases.plan', { projectId: p.id, phaseKey: 'cadrage', plannedEnd: '2031-01-05' }).catch((e: Error) => e)) as Error;
+    const refused = (await app.call('phases.plan', { projectId: p.id, phaseKey: 'cadrage', plannedEnd: '2031-01-05', previousPlannedEnd: null }).catch((e: Error) => e)) as Error;
     expect(refused.message).toBe('L’étape « Cadrage » est déjà passée : son jalon n’est plus planifiable.');
   }, 60_000);
 
