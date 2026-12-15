@@ -117,14 +117,14 @@ describe('R-d — P2 « selon la capacité »', () => {
   });
 
   it('sans capacité, ou sans personne en charge : pas de proposition, la phrase dit pourquoi', () => {
-    expect(proposeEnd(base).capacity).toEqual({ date: null, text: 'Selon la capacité : pas de proposition, aucune capacité saisie pour Claire dans l’unité et la période de la méthode (onglet « Charge »).' });
+    expect(proposeEnd(base).capacity).toEqual({ date: null, text: 'Selon la capacité : pas de proposition, aucune capacité saisie pour Claire dans l’unité et la période de la méthode (rubrique « Charge »).' });
     expect(proposeEnd({ ...base, owner: null }).capacity).toEqual({ date: null, text: 'Selon la capacité : pas de proposition, l’élément n’a pas de personne en charge.' });
   });
 
   it('relecture m5 — charge du projet non lue : « capacité non lue », jamais « aucune capacité saisie »', () => {
     expect(proposeEnd({ ...base, capacity: 'unread' }).capacity).toEqual({
       date: null,
-      text: 'Selon la capacité : pas de proposition, capacité non lue (la charge du projet, onglet « Charge », n’est pas lisible par ce compte).',
+      text: 'Selon la capacité : pas de proposition, capacité non lue (la charge du projet, rubrique « Charge », n’est pas lisible par ce compte).',
     });
   });
 

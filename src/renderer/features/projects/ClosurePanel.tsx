@@ -29,7 +29,7 @@ export function closureKinds(o: Pick<ClosureOverview, 'canClose' | 'derogable' |
 }
 
 /** Phrases d'indisponibilité de la clôture (mêmes mots dans la fiche et dans le menu). */
-export const PHASES_FIRST_NOTE = 'Toutes les étapes doivent d’abord avoir passé leur jalon (onglet « Étapes et jalons »).';
+export const PHASES_FIRST_NOTE = 'Toutes les étapes doivent d’abord avoir passé leur jalon (rubrique « Étapes et jalons »).';
 export const CLOSE_BLOCKED_NOTE = 'Clôture impossible tant que les prérequis ne sont pas remplis.';
 
 /**

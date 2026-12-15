@@ -65,7 +65,7 @@ test('sondage nominatif d’une réunion : présents proposés, réponses, clôt
   // Relance 1 (B2) : c'est la fenêtre de l'onglet « Sondages », avec son titre et sa note.
   await expect(dialog).toContainText('Nouveau sondage pour cette réunion');
   await expect(dialog).toContainText('Le mode est figé à l’ouverture du sondage.');
-  await expect(dialog).toContainText('se font dans l’onglet « Sondages » du projet');
+  await expect(dialog).toContainText('se font dans la rubrique « Sondages » du projet');
   await expect(dialog.getByLabel('Nominatif')).toBeChecked();
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
   await expect(dialog).toBeHidden();
@@ -162,7 +162,7 @@ test('sondage nominatif d’une réunion : présents proposés, réponses, clôt
   await expect(view.getByRole('button', { name: /Proposer comme décision/ })).toHaveCount(0);
 
   // 9. Le panneau renvoie à l'onglet « Sondages », où le sondage est listé.
-  await panel.getByRole('button', { name: 'Ouvrir l’onglet « Sondages »' }).click();
+  await panel.getByRole('button', { name: 'Ouvrir la rubrique « Sondages »' }).click();
   await expect(page.locator('[data-survey="racine"]')).toBeVisible();
   await expect(page.locator('[data-survey="liste"] button')).toHaveCount(1);
   await app.close();

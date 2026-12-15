@@ -101,7 +101,7 @@ const LEVEL_WORDS: Record<PhraseLevel, { title: string; save: string; back: stri
     save: 'Régler pour l’espace',
     back: 'Revenir à la phrase du produit',
     right: 'Régler la phrase de l’espace demande l’administration de l’espace.',
-    scope: 'Phrase par défaut de tous les projets ; un projet peut régler la sienne dans son onglet « Communications ».',
+    scope: 'Phrase par défaut de tous les projets ; un projet peut régler la sienne dans sa rubrique « Communications ».',
   },
   project: {
     title: 'Phrase d’envoi du compte rendu (projet)',

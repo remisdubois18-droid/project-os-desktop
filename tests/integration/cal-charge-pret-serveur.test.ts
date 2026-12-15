@@ -35,7 +35,7 @@ const COPIES = 'workcal_project_copies';
 const dbOf = (s: Station) => s.app.requireSession().db;
 const NAME = 'Déménagement';
 
-const PHRASE_CARRIED = `Projet emprunté « ${NAME} » : sa charge est répartie avec les jours de travail portés par le prêt, comme dans son onglet « Charge » ; les jours dits sous chaque nom sont ceux de votre espace : ils réduisent la capacité de chaque période, pas la charge de ce projet.`;
+const PHRASE_CARRIED = `Projet emprunté « ${NAME} » : sa charge est répartie avec les jours de travail portés par le prêt, comme dans sa rubrique « Charge » ; les jours dits sous chaque nom sont ceux de votre espace : ils réduisent la capacité de chaque période, pas la charge de ce projet.`;
 const PHRASE_UNREADABLE = `Projet emprunté « ${NAME} » : les jours de travail portés par le prêt ne se lisent pas ; sa charge est répartie en jours du calendrier, jamais avec les jours de votre espace.`;
 
 /** Paul : équipe lundi à vendredi (fermée le mercredi 19), Claire absente du 10 au 14 août, un élément de 10 j du vendredi 7 au lundi 10 août confié à Claire. */

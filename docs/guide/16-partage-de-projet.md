@@ -25,7 +25,7 @@ ne travaillent pas en même temps sur le même projet. C’est un passage de mai
 
 ## Où le trouver
 
-La rubrique **Partage de projets** se trouve sous **Plus**, juste après **Dossier des documents** (menu « Personne seule »).
+La rubrique **Partage de projets** se trouve dans la partie **Paramètres**, groupe **Fichiers**, juste après **Types de fichiers lus**.
 Elle a trois blocs, de haut en bas : **Dossier partagé**, les deux gestes (**Enregistrer un projet dans le dossier partagé**
 et **Ouvrir un projet du dossier partagé**), puis **Mon nom**. Si vous ne partagez rien, vous ne voyez aucun mot nouveau
 ailleurs : ni dans l’écran d’un projet, ni sur l’accueil, ni dans le menu principal.
@@ -170,7 +170,7 @@ L’échéance d’un prêt et son retard se comptent aussi en jours de travail 
   retard refuse le fichier (« Ce fichier et votre logiciel ne sont pas à la même version »).
 - **Après « Rendre le projet »** la copie reste lisible chez celui qui a rendu, en lecture seule ; chez celui qui a prêté, le retour n’y change rien.
 - **En espace d’équipe**, rien de tout cela : un espace d’équipe ne donne, ne prête, ne reprend ni ne rend aucun projet par le dossier partagé, et la copie n’est jamais envoyée au point de synchronisation ni aux autres postes.
-- **La charge partagée (portefeuille)** compte la charge d’un projet emprunté avec les jours de travail portés par le prêt, comme l’onglet « Charge » du projet ; la capacité
+- **La charge partagée (portefeuille)** compte la charge d’un projet emprunté avec les jours de travail portés par le prêt, comme la rubrique « Charge » du projet ; la capacité
   de chaque personne et les jours dits sous chaque nom restent ceux de votre espace (la capacité, rangée sur la fiche de la personne, ne voyage pas avec le projet).
 
 ## Reprendre la main

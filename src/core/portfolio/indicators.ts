@@ -490,7 +490,7 @@ export function computeProjectRow(input: ProjectInput, today: string): Portfolio
       overdue: 'cockpit',
       blocked: 'cockpit',
       pendingDecisions: 'cockpit',
-      risks: 'tab:raid', // D-321 : les risques sont dans l'onglet « RAID »
+      risks: 'tab:raid', // D-321 : les risques sont dans la rubrique « RAID »
       budget: 'tab:finance',
       dependencies: 'tab:dependencies',
       lastActivity: 'history',

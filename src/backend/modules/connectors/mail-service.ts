@@ -321,7 +321,7 @@ export class MailService {
   async propose(p: { id: string; key: string; targetTypeKey: string; title?: string | undefined }): Promise<MailProposalResult> {
     const r = this.active(p.id);
     if (this.s.db.get('SELECT 1 FROM connector_mail_proposals WHERE account_id = ? AND message_key = ?', r.id, p.key)) {
-      throw new PosError('CONFLICT', 'Ce message a déjà été proposé : voyez l’onglet « Propositions » du projet.');
+      throw new PosError('CONFLICT', 'Ce message a déjà été proposé : voyez la rubrique « Propositions » du projet.');
     }
     // Relecture du message au moment de la demande : jamais une copie gardée.
     const listing = await this.messages({ id: p.id, limit: 200 });

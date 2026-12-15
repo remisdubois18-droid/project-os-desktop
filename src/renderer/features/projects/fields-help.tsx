@@ -255,7 +255,7 @@ export function FieldsHelp({ type, method }: { type?: ObjectTypeDef | undefined;
                 <p className="small">Seuil d’alerte de votre méthode : {Math.round(budget.warningRatio * 100)} % du prévu.</p>
               )}
               {envelope && <p className="small">Enveloppe du projet : champ « {envelope.label} » de la fiche projet.</p>}
-              <p className="small muted">Totaux, écarts et alertes : calculés et expliqués dans l’onglet « Budget ».</p>
+              <p className="small muted">Totaux, écarts et alertes : calculés et expliqués dans la rubrique « Budget ».</p>
             </>
           )}
           <h4>Champs de la fiche</h4>

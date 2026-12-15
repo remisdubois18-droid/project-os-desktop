@@ -33,7 +33,7 @@ export function ReplanView({ ids, text, entries, canApply, unit, asOf, busy, err
         {text}
       </p>
       <p className="muted small">
-        Leur reste à faire est compté « non planifié » dans l’onglet « Charge ». Les dates proposées sont calculées par le produit (aucun assistant), à partir
+        Leur reste à faire est compté « non planifié » dans la rubrique « Charge ». Les dates proposées sont calculées par le produit (aucun assistant), à partir
         d’aujourd’hui ({formatDateFr(asOf)}) inclus ; la règle et les nombres employés sont écrits sous chaque proposition. Rien ne change sans votre
         accord.
       </p>

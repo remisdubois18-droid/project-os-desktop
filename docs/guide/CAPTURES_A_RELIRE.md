@@ -57,7 +57,7 @@ Aucune capture n'a été prise pour ce lot (parcours non rejoué à l'écran). �
 
 # Captures qui montrent encore « Phase », « Phases et jalons » ou « Jalon » — à refaire par une personne (SM-34, D-211, D-208 D3)
 
-**Pourquoi.** Au lot SM-27, l’écran a changé de mots : « Phase » devient **Étape** (onglet **Étapes et jalons**, **Étape en cours**, colonne **Étape**), et les états d’une carte disent **Statut**. Le texte du guide a suivi ; **les images n’ont pas été refaites** (elles sont produites par les parcours e2e et réduites en WebP). Ce lot ne les refait pas : une capture refaite sans relecture humaine ne prouverait rien de plus.
+**Pourquoi.** Au lot SM-27, l’écran a changé de mots : « Phase » devient **Étape** (rubrique **Étapes et jalons**, **Étape en cours**, colonne **Étape**), et les états d’une carte disent **Statut**. Le texte du guide a suivi ; **les images n’ont pas été refaites** (elles sont produites par les parcours e2e et réduites en WebP). Ce lot ne les refait pas : une capture refaite sans relecture humaine ne prouverait rien de plus.
 
 **Ce qui est constaté (lu à l’image) et ce qui reste à relire.**
 

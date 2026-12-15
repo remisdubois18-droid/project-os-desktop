@@ -77,7 +77,7 @@ function workloadOf(over: { claireLate?: number; claireUnscheduled?: number; dan
     periods: [period],
     resources: [res('Claire', over.claireUnscheduled ?? 3, over.claireLate ?? 2), res('Dan', over.danUnscheduled ?? 3)],
     unscheduled: over.unscheduled ?? [item('Migration', 2, true), item('Bilan', 1), item('Recette', 3)],
-    explanations: ['1 élément garde un reste à faire alors que sa fin (ou sa seule date) est avant le 07/12/2026 : ce reste est compté « non planifié », il n’est reporté sur aucune date. Voir l’onglet « Temps », section « À replanifier ».'],
+    explanations: ['1 élément garde un reste à faire alors que sa fin (ou sa seule date) est avant le 07/12/2026 : ce reste est compté « non planifié », il n’est reporté sur aucune date. Voir la rubrique « Temps », section « À replanifier ».'],
     alerts: [],
     ignoredCapacities: [],
   };
@@ -121,9 +121,9 @@ describe('mandat-l4-1b — onglet « Charge » du projet', () => {
     expect(late).toContain('Migration');
     expect(late).toContain('2 j');
     expect(late).not.toContain('Bilan');
-    expect(late).toContain('Ouvrir « À replanifier » (onglet « Temps »)');
+    expect(late).toContain('Ouvrir « À replanifier » (rubrique « Temps »)');
     // Chaque ligne en retard mène elle aussi à l'onglet « Temps ».
-    expect(late).toContain('aria-label="A-9 Migration : 2 j en retard — ouvrir « À replanifier » (onglet « Temps »)"');
+    expect(late).toContain('aria-label="A-9 Migration : 2 j en retard — ouvrir « À replanifier » (rubrique « Temps »)"');
     const undated = block(html, 'non-planifiee');
     expect(undated).toContain('Charge non planifiée (sans date)');
     expect(undated).toContain('Bilan');
@@ -163,8 +163,8 @@ describe('mandat-l4-1b — onglet « Charge » du projet', () => {
     const mixed = block(html, 'non-planifiee-melee');
     expect(mixed).toContain('Charge non planifiée (en retard ou sans date)');
     expect(mixed).toContain('dont 2 j en retard');
-    expect(mixed).toContain('Ouvrir « À replanifier » (onglet « Temps »)');
-    expect(mixed).toContain('Les éléments en retard ne sont pas distingués ici : ils sont listés dans l’onglet « Temps », section « À replanifier ».');
+    expect(mixed).toContain('Ouvrir « À replanifier » (rubrique « Temps »)');
+    expect(mixed).toContain('Les éléments en retard ne sont pas distingués ici : ils sont listés dans la rubrique « Temps », section « À replanifier ».');
     for (const t of ['Migration', 'Bilan', 'Recette']) expect(mixed).toContain(t);
     expect(block(html, 'a-replanifier')).toBe('');
     expect(block(html, 'non-planifiee')).toBe('');
@@ -193,7 +193,7 @@ describe('mandat-l4-1b — fiche ressource', () => {
     const html = open();
     expect(html).toContain('Reste en retard dans « Travaux »');
     expect(dd(html)).toContain('2 j à replanifier');
-    expect(dd(html)).toContain('onglet « Temps » du projet, section « À replanifier »');
+    expect(dd(html)).toContain('rubrique « Temps » du projet, section « À replanifier »');
   });
   it('aucun retard : « aucun reste en retard » ; charge non lue : « non lu »', () => {
     card = cardOf();
@@ -223,7 +223,7 @@ describe('mandat-l4-1b — guide 06', () => {
     const nodeFs = 'node:fs';
     const fs = (await import(nodeFs)) as { readFileSync(p: URL, e: string): string };
     const guide = fs.readFileSync(new URL('../../docs/guide/06-risques-budget.md', import.meta.url), 'utf8').replace(/\s+/g, ' ');
-    expect(guide).toContain('Il est listé à part, sous **« En retard, à replanifier »**, dont chaque ligne ouvre l’onglet « Temps », section « À replanifier »');
+    expect(guide).toContain('Il est listé à part, sous **« En retard, à replanifier »**, dont chaque ligne ouvre la rubrique « Temps », section « À replanifier »');
     expect(guide).toContain('« Charge non planifiée (en retard ou sans date) »');
     expect(guide).not.toContain('garde son titre « éléments sans date »');
     // Suites-v2 : la marque vient de la charge du projet ; la phrase sur la charge partagée « non permise » est retirée.

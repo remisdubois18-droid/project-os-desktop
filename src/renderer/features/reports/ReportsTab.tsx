@@ -906,7 +906,7 @@ export function ReportsTab({ ctx }: { ctx: ProjectContext }) {
     const day = formatDateFr(r.reportDate);
     const ok = await askConfirm({
       title: 'Mettre ce point à la corbeille ?',
-      message: `Le point d’avancement du ${day} passe à la corbeille avec son contenu : vous pourrez le restaurer depuis l’onglet « Éléments supprimés ».`,
+      message: `Le point d’avancement du ${day} passe à la corbeille avec son contenu : vous pourrez le restaurer depuis la rubrique « Éléments supprimés ».`,
       confirmLabel: 'Mettre à la corbeille',
       cancelLabel: 'Garder le point',
       danger: false,

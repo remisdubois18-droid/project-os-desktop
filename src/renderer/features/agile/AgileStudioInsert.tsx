@@ -42,12 +42,12 @@ export function AgileStudioInsert({ draft, apply }: StudioDraftContext) {
       {open && (
         <div className="studio-panel">
           <p className="muted small">
-            Déclarez quel type est le sprint et quels éléments portent des points : l’onglet « Suivi des sprints » des projets de cette méthode affichera les totaux, la
+            Déclarez quel type est le sprint et quels éléments portent des points : la rubrique « Suivi des sprints » des projets de cette méthode affichera les totaux, la
             vélocité et le burndown. Rien n’est enregistré avant « Enregistrer ».
           </p>
           {state.source === 'method' && state.issues.length > 0 && (
             <div className="banner banner-error" role="alert">
-              <strong>Le bloc actuel est invalide : l’onglet « Suivi des sprints » reste masqué.</strong>
+              <strong>Le bloc actuel est invalide : la rubrique « Suivi des sprints » reste masquée.</strong>
               <ul>
                 {state.issues.map((i, n) => (
                   <li key={n}>{i.message}</li>

@@ -605,7 +605,7 @@ describe('CH-RD-M : avis non modal d’une méthode non éligible', () => {
     );
     const hint = await rf.readUpgradeHint(p130, r.read);
     expect(hint).toBe(
-      'La version 1.4.0 de cette méthode a un type « Réserve » : changez de version depuis l’onglet « Fiche projet », section « Version de la méthode », bouton « Examiner la migration vers 1.4.0 », pour suivre vos réserves.',
+      'La version 1.4.0 de cette méthode a un type « Réserve » : changez de version depuis la rubrique « Fiche projet », section « Version de la méthode », bouton « Examiner la migration vers 1.4.0 », pour suivre vos réserves.',
     );
     // Seules les versions plus récentes de la même clé sont lues.
     expect(r.calls).toEqual(['methods.list', 'methods.get builtin.phases@1.4.0']);

@@ -226,7 +226,7 @@ export function splitUnscheduled(w: Pick<WorkloadSummary, 'resources' | 'unsched
   return { split: false, all: [...w.unscheduled], late };
 }
 
-const OPEN_REPLAN = 'Ouvrir « À replanifier » (onglet « Temps »)';
+const OPEN_REPLAN = 'Ouvrir « À replanifier » (rubrique « Temps »)';
 
 /** Bouton qui mène à l'onglet « Temps » du projet, où la section « À replanifier » propose des dates (rien ne change sans accord). */
 function OpenReplan({ ctx }: { ctx: ProjectContext }) {
@@ -244,7 +244,7 @@ function UnscheduledList({ items, unit, ctx, late }: { items: WorkloadContributi
         // Un élément partagé entre deux personnes paraît une fois par part : la clé tient compte du rang.
         <li key={`${u.itemId}:${i}`}>
           {late ? (
-            <button type="button" className="link-button" onClick={() => ctx.showTab('timesheets')} aria-label={`${u.ref} ${u.title} : ${formatAmount(u.load)} ${unit} en retard — ouvrir « À replanifier » (onglet « Temps »)`}>
+            <button type="button" className="link-button" onClick={() => ctx.showTab('timesheets')} aria-label={`${u.ref} ${u.title} : ${formatAmount(u.load)} ${unit} en retard — ouvrir « À replanifier » (rubrique « Temps »)`}>
               <span className="ref">{u.ref}</span> {u.title}
             </button>
           ) : (
@@ -267,7 +267,7 @@ function Unscheduled({ w, ctx }: { w: WorkloadSummary; ctx: ProjectContext }) {
         <h2 id="finance-unscheduled-title">Charge non planifiée (en retard ou sans date)</h2>
         <p className="muted small" data-finance="non-planifiee-melee-phrase">
           {lists.late > 0 ? `dont ${formatAmount(lists.late)} ${w.unit} en retard (fin passée), à replanifier ; le reste n’a pas de date. ` : ''}
-          Les éléments en retard ne sont pas distingués ici : ils sont listés dans l’onglet « Temps », section « À replanifier ».
+          Les éléments en retard ne sont pas distingués ici : ils sont listés dans la rubrique « Temps », section « À replanifier ».
         </p>
         <UnscheduledList items={lists.all} unit={w.unit} ctx={ctx} late={false} />
         <OpenReplan ctx={ctx} />
@@ -281,7 +281,7 @@ function Unscheduled({ w, ctx }: { w: WorkloadSummary; ctx: ProjectContext }) {
           <h2 id="finance-late-title">En retard, à replanifier</h2>
           <p className="muted small">
             Leur fin (ou leur seule date) est passée : leur reste est compté « non planifié », il n’est reporté sur aucune période. Il attend un arbitrage
-            dans l’onglet « Temps », section « À replanifier » ; rien ne change sans votre accord.
+            dans la rubrique « Temps », section « À replanifier » ; rien ne change sans votre accord.
           </p>
           <UnscheduledList items={lists.late} unit={w.unit} ctx={ctx} late />
           <OpenReplan ctx={ctx} />
