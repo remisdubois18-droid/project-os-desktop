@@ -51,6 +51,14 @@ const FAMILIES: readonly ConverterFamily[] = ['text', 'spreadsheet', 'presentati
 
 const FAMILY_LABELS: Record<ConverterFamily, string> = { text: 'textes', spreadsheet: 'classeurs', presentation: 'présentations', drawing: 'dessins, diagrammes et publications' };
 
+/**
+ * LibreOffice installé par l'installateur de Project OS pour le compte (D-341, `build/installer.nsh`) : extraction du MSI
+ * officiel dans `%LOCALAPPDATA%\\Programs\\Project OS LibreOffice`. Retenu avant un LibreOffice installé à part ou trouvé dans le PATH.
+ */
+export function bundledLibreOffice(env: NodeJS.ProcessEnv = process.env): string | null {
+  return env['LOCALAPPDATA'] ? join(env['LOCALAPPDATA'], 'Programs', 'Project OS LibreOffice', 'LibreOffice', 'program', 'soffice.exe') : null;
+}
+
 /** Chemins usuels, dans l'ordre (le premier exécutable trouvé est retenu). */
 function usualPaths(): string[] {
   if (process.platform === 'win32') {
@@ -82,6 +90,9 @@ export function locateConverter(): { path: string | null; disabled: boolean; con
     if (isOfficeConverter(env)) return { path: executable(officeShell(env)) ? env : null, disabled: false, configured: true };
     return { path: executable(env) ? env : null, disabled: false, configured: true };
   }
+  // LibreOffice installé avec Project OS (D-341) : version connue, retenue avant tout autre.
+  const bundled = process.platform === 'win32' ? bundledLibreOffice() : null;
+  if (bundled && executable(bundled)) return { path: bundled, disabled: false, configured: false };
   const names = process.platform === 'win32' ? ['soffice.exe', 'soffice.com'] : ['soffice', 'libreoffice'];
   for (const dir of (process.env['PATH'] ?? '').split(delimiter).filter(Boolean)) {
     for (const n of names) if (executable(join(dir, n))) return { path: join(dir, n), disabled: false, configured: false };

@@ -44,7 +44,9 @@ Excel, PowerPoint, texte…) :
 - Il n’y a pas de limite de taille d’un document ; au-delà de ce que l’outil de lecture sait lire, le fichier est gardé en
   entier mais son texte n’est pas cherchable (la note de version le dit).
 - Les **anciens formats** (`.doc`, `.dot`, `.xls`, `.xlt`, `.xlsb`, `.ppt`, `.pot`, `.pps`) sont **convertis par LibreOffice**
-  (ou, sous Windows sans LibreOffice, par Word, Excel ou PowerPoint du poste)
+  (ou, sous Windows sans LibreOffice, par Word, Excel ou PowerPoint du poste). Sous Windows, l’installation de Project OS
+  propose d’installer LibreOffice avec lui (case « Installer LibreOffice », cochée par défaut) ; décochée, rien n’est
+  installé et la désinstallation de Project OS retire celui qu’elle avait installé
   avant d’être rangés (en `.docx`, `.xlsx`, `.pptx`) ; sans LibreOffice, l’ajout est refusé avec une explication et rien
   n’est créé. Ce parcours n’a été essayé qu’avec un convertisseur simulé (et un LibreOffice réel sur un fichier moderne
   renommé), jamais avec un vrai ancien fichier de Microsoft Office.

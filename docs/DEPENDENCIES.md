@@ -448,3 +448,14 @@ Composant non préparé ou Java absent : import Access indisponible, affiché co
 par le diagnostic de capacité. Aucun téléchargement ni installation à l’import.
 Les bases vides techniques du JAR officiel sont conservées ; aucun corpus Project OS
 ni générateur de fixture n’est embarqué. Essais Windows encore non réalisés.
+
+## LibreOffice livré — D-341 (2026-12-15)
+
+LibreOffice **26.8.3.1** (The Document Foundation), installateur officiel Windows x64 (`LibreOffice_26.8.3.1_Win_x86-64.msi`,
+376 311 808 octets), **non modifié**, épinglé par SHA-256 (`0e6918c2…e015bf94`, identique au `.sha256` publié) par
+`scripts/prepare-libreoffice.mjs` (source : downloadarchive.documentfoundation.org). Licence : MPL-2.0, avec des
+composants sous d'autres licences libres (textes installés avec LibreOffice). **Distribué** dans `resources/libreoffice`
+de l'installateur Windows avec `LISEZMOI-LIBREOFFICE.txt` (licence, lien des sources, marque « LibreOffice » de la
+Document Foundation, absence d'approbation) ; installé au choix de la personne (case de l'installation), puis le MSI est
+retiré du disque. Contrôlé par `scripts/check-package.mjs` (`inspectLibreOfficeComponent`). Point ouvert : offre écrite
+de sources pour les composants GPL/LGPL de LibreOffice (voir `docs/formats/COMPOSANTS_FACULTATIFS.md`).
