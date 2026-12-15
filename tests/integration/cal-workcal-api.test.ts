@@ -140,10 +140,11 @@ describe('CAL-b : workcal.setTeam', () => {
 describe('CAL-b : lecteur serveur unique', () => {
   const files = (dir: string): string[] => readdirSync(dir).flatMap((f) => (statSync(join(dir, f)).isDirectory() ? files(join(dir, f)) : /\.ts$/.test(f) ? [join(dir, f)] : []));
   it('aucune autre source du serveur ne lit une table workcal_* : tout passe par workcal/read.ts', () => {
-    // Exceptions nominatives (CAL-c) : `backup/audit.ts` (libellés des genres d'événement) et `backup/anonymize.ts` (liste des colonnes de noms) nomment
+    // Exceptions nominatives (CAL-c) : `backup/audit.ts` (libellés des genres d'événement) et `backup/anonymize.ts` avec `backup/anonymize-columns.ts` (liste des colonnes de noms,
+    // sortie d'`anonymize.ts` par US-053) nomment
     // une table ou un genre sans jamais la lire.
     // CAL-i : `projectfile/select.ts` nomme la table de copie dans sa règle des fichiers (`LENT_COPY_TABLES`) sans jamais la lire.
-    const naming = [join('backup', 'audit.ts'), join('backup', 'anonymize.ts'), join('projectfile', 'select.ts')];
+    const naming = [join('backup', 'audit.ts'), join('backup', 'anonymize.ts'), join('backup', 'anonymize-columns.ts'), join('projectfile', 'select.ts')];
     const offenders = files('src/backend').filter((f) => !f.includes(join('modules', 'workcal')) && !naming.some((n) => f.endsWith(n)) && /\bworkcal_(team|team_days|people|person_days|person_rhythms|project_copies)\b/.test(readFileSync(f, 'utf8')));
     expect(offenders).toEqual([]);
   });

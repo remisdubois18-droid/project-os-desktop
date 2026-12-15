@@ -18,7 +18,8 @@ import { exportPlanningPdf, exportProjectPlanXml, exportProjectXml } from './pla
 import { exportOfficeFile, exportVersionCopy, identicalVersionCopy } from './office-export';
 import { documentsMergeHandlers } from './merge-list';
 import type { DocumentsMergeApi } from '../../../core/contracts/api/documents-merge';
-import { DocumentService, type ExternalChange, type ExternalSyncParams, type ExternalSyncRefusal } from './service';
+import { DocumentService } from './service';
+import { type ExternalChange, type ExternalSyncParams, type ExternalSyncRefusal } from './service-support';
 import { oneBeyondReader, oneStatus, readOne, snapshotOne, type OneSourceSnapshot } from './one';
 import { previewTooLarge } from './package';
 import { MAX_ONE_INPUT_BYTES } from '../../../core/documents/one';
