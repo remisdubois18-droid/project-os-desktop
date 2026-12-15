@@ -16,7 +16,10 @@ export function GanttProgressForm(props: {
   busy: boolean;
   onSubmit: (value: ActualProgress) => void;
   onClose: () => void;
+  /** D-337 : préfixe des repères d'essai (la fiche de la tâche emploie le même formulaire) ; absent : `gantt-progress`. */
+  testPrefix?: string;
 }) {
+  const tp = props.testPrefix ?? 'gantt-progress';
   const [draft, setDraft] = useState<ProgressDraft>(props.initial);
   /** Dates remplies par la proposition (jamais tapées) : refaites à chaque changement du pourcentage, retirées si elles ne sont plus exigées. */
   const [auto, setAuto] = useState<ReadonlySet<'actualStart' | 'actualEnd'>>(new Set());
@@ -49,7 +52,7 @@ export function GanttProgressForm(props: {
         value={draft[key]}
         onChange={(e) => change(key, e.target.value)}
         aria-invalid={error?.field === key ? true : undefined}
-        aria-describedby={error?.field === key ? `gantt-progress-error-${testId}` : undefined}
+        aria-describedby={error?.field === key ? `${tp}-error-${testId}` : undefined}
         data-testid={testId}
         {...extra}
       />
@@ -59,7 +62,7 @@ export function GanttProgressForm(props: {
     <form
       className="gantt-progress-form"
       aria-label={M.progressTitle(props.refText)}
-      data-testid="gantt-progress-form"
+      data-testid={`${tp}-form`}
       onSubmit={(e) => {
         e.preventDefault();
         const full = completeDraft(draft, props.planned, props.today);
@@ -75,17 +78,17 @@ export function GanttProgressForm(props: {
         }
       }}
     >
-      {field('percent', M.PROGRESS_PERCENT, 'gantt-progress-percent', { inputMode: 'numeric', size: 4 })}{' '}
-      {field('actualStart', M.PROGRESS_START, 'gantt-progress-start', { size: 11, placeholder: 'AAAA-MM-JJ' })}{' '}
-      {field('actualEnd', M.PROGRESS_END, 'gantt-progress-end', { size: 11, placeholder: 'AAAA-MM-JJ' })}{' '}
-      <button type="submit" className="btn btn-secondary btn-sm" disabled={props.busy} data-testid="gantt-progress-submit">
+      {field('percent', M.PROGRESS_PERCENT, `${tp}-percent`, { inputMode: 'numeric', size: 4 })}{' '}
+      {field('actualStart', M.PROGRESS_START, `${tp}-start`, { size: 11, placeholder: 'AAAA-MM-JJ' })}{' '}
+      {field('actualEnd', M.PROGRESS_END, `${tp}-end`, { size: 11, placeholder: 'AAAA-MM-JJ' })}{' '}
+      <button type="submit" className="btn btn-secondary btn-sm" disabled={props.busy} data-testid={`${tp}-submit`}>
         {M.PROGRESS_SUBMIT}
       </button>{' '}
       <button type="button" className="btn btn-link btn-sm" onClick={props.onClose}>
         {M.PROGRESS_CLOSE}
       </button>
       {error && (
-        <p role="alert" className="small" id={`gantt-progress-error-${error.field === 'percent' ? 'gantt-progress-percent' : error.field === 'actualStart' ? 'gantt-progress-start' : 'gantt-progress-end'}`} data-testid="gantt-progress-error">
+        <p role="alert" className="small" id={`${tp}-error-${tp}-${error.field === 'percent' ? 'percent' : error.field === 'actualStart' ? 'start' : 'end'}`} data-testid={`${tp}-error`}>
           {error.message}
         </p>
       )}

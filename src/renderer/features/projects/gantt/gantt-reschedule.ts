@@ -30,6 +30,8 @@ export interface RescheduleLine {
   after: { start: string; end: string };
   /** Dates alignées sur l'avancement réel (D-333). */
   actual?: true;
+  /** Travail en retard reporté après aujourd'hui (D-337). */
+  late?: true;
 }
 
 export type RescheduleProposal =
@@ -50,7 +52,11 @@ export type RescheduleProposal =
 /** Les dates d'un élément `from` deviennent `to` (début et fin, chacun sur sa clé réelle). */
 const moveTo = (from: { start: string; end: string }, to: { start: string; end: string }) => (iso: string) => (iso === from.start ? to.start : iso === from.end ? to.end : null);
 
-export function proposeReschedule(ctx: ShiftContext & { parentIds: ReadonlySet<string> }, mode: RescheduleMode): RescheduleProposal {
+/**
+ * `late` (D-337, « Replanifier le travail inachevé » de Microsoft Project) : le jour du poste `today` sert de jour d'état ; le reste d'une tâche
+ * commencée en retard et le début d'une tâche non commencée en retard sont reportés au premier jour de travail qui suit (`reschedule.ts`).
+ */
+export function proposeReschedule(ctx: ShiftContext & { parentIds: ReadonlySet<string> }, mode: RescheduleMode, late: { today: string } | null = null): RescheduleProposal {
   if (ctx.team === null) return { ok: false, why: M.RESCHEDULE_NO_CALENDAR };
   // Dates fraîches : l'élément le plus récent plutôt que la ligne du modèle (comme `successorWrites`).
   const fresh = new Map<string, Item | undefined>(ctx.model.planTasks.map((t) => [t.id, ctx.currentItem(t.id)]));
@@ -76,11 +82,12 @@ export function proposeReschedule(ctx: ShiftContext & { parentIds: ReadonlySet<s
       // Avancement réel (D-333) : le réel fait foi (dates alignées, successeurs repoussés d'après lui).
       actualStart: ctx.parentIds.has(t.id) ? null : (item?.actualStart ?? null),
       actualEnd: ctx.parentIds.has(t.id) ? null : (item?.actualEnd ?? null),
+      percentComplete: ctx.parentIds.has(t.id) ? 0 : (item?.percentComplete ?? 0),
     };
   });
   // « Dès que possible » : la première date du planning tient lieu de début du projet (aucune tâche ne passe avant).
   const firstDay = tasks.reduce<string | null>((m, t) => (t.category === 'cancelled' || !t.start || !t.end ? m : [t.start, t.end].reduce((x, y) => (x === null || y < x ? y : x), m)), null);
-  const plan = reschedule({ tasks, links: ctx.model.cpmLinks, calendar: ctx.team, projectStart: mode === 'asap' ? firstDay : null });
+  const plan = reschedule({ tasks, links: ctx.model.cpmLinks, calendar: ctx.team, projectStart: mode === 'asap' ? firstDay : null, statusDate: late?.today ?? null });
   if (plan.status === 'no_calendar') return { ok: false, why: M.RESCHEDULE_NO_CALENDAR };
   if (plan.status === 'cycle') return { ok: false, why: M.rescheduleCycle(plan.ids.map(ctx.refOf)) };
   const writes: Extract<RescheduleProposal, { ok: true }>['writes'] = [];
@@ -92,7 +99,7 @@ export function proposeReschedule(ctx: ShiftContext & { parentIds: ReadonlySet<s
     // Vérifié avant le calcul : un refus ici serait une incohérence ; il est dit, jamais écrit à moitié.
     if (!p.ok) return { ok: false, why: `${ctx.refOf(m.id)} : ${p.why}` };
     writes.push({ item, fields: p.fields, before: p.before, ref: ctx.refOf(m.id), days: m.days });
-    lines.push({ id: m.id, ref: ctx.refOf(m.id), days: m.days, before: m.before, after: { start: m.start, end: m.end }, ...(m.actual ? { actual: true as const } : {}) });
+    lines.push({ id: m.id, ref: ctx.refOf(m.id), days: m.days, before: m.before, after: { start: m.start, end: m.end }, ...(m.actual ? { actual: true as const } : {}), ...(m.late ? { late: true as const } : {}) });
   }
   const mentions = plan.moves.map((m) => ({ mention: ctx.rowDays.get(m.id)?.mention ?? null }));
   return { ok: true, mode, writes, lines, kept, ignoredLinks: plan.ignoredLinks, finishBefore: plan.finishBefore, finishAfter: plan.finishAfter, note: daysNote(mentions) };
