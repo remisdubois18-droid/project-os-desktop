@@ -20,6 +20,7 @@ import { budgetLineYearsText, plannedSplitSignal } from '../../../core/finance/b
 import { permissionFor } from '../../components/permissions';
 import { BudgetOverrunActions, BudgetOverrunState } from './BudgetOverrunDialog';
 import { BudgetOverrunSection } from './BudgetOverrunSection';
+import { BudgetPiecesAlign } from './BudgetPiecesAlign';
 import { findWorkflow } from '../../../core/domain/method-model';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -307,6 +308,7 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
                             {pieces(l)!.gap}
                           </p>
                         )}
+                        <BudgetPiecesAlign line={l} cfgs={overrunDeps.cfgs} canWrite={canWriteOverrun} onDone={q.reload} />
                       </td>
                     </tr>
                   )}

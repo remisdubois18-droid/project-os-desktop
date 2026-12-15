@@ -28,7 +28,8 @@ describe('emplacement RAID du Studio', () => {
   it('bouton de l’exemple ; types proposables sans risque ni décision ; rien appliqué ni appelé au rendu', () => {
     const { h, apply } = render(structuredClone(simpleMethod_1_3_0));
     expect(h).toContain('Ajouter un registre des problèmes (exemple à valider)');
-    const proposed = [...h.matchAll(/<label class="raid-check"><input type="checkbox"[^>]*\/> ([^<]+)<\/label>/g)].map((m) => m[1]);
+    // Types de problème seulement (la liste des types d'hypothèse, audit US-035, vient après).
+    const proposed = [...h.slice(0, h.indexOf('raid-studio-assumptions')).matchAll(/<label class="raid-check"><input type="checkbox"[^>]*\/> ([^<]+)<\/label>/g)].map((m) => m[1]);
     expect(proposed).toEqual(['Action', 'Réunion']);
     expect(apply).not.toHaveBeenCalled();
     expect(calls).toEqual([]);
