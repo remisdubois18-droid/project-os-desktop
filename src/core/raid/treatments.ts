@@ -16,7 +16,7 @@ import { displayValue, isEmpty } from '../domain/fields';
 import { findType, roleField, roleValue } from '../domain/method-model';
 import { resolveRisksConfig } from '../risks/config';
 import type { RaidConfigState } from './config';
-import { problemTypeKeys, sectionOfType, type RaidSectionKey } from './overview';
+import { assumptionTypeKeys, problemTypeKeys, sectionOfType, type RaidSectionKey } from './overview';
 
 /**
  * Genre du lien de toutes les chaînes X-Q (risque ↔ action ou problème, exécution ↔ réserve) : le lien simple existant (aucun
@@ -44,12 +44,14 @@ export interface RiskTreatment {
   actions: TreatmentRef[];
   /** Problèmes reliés au risque (risque réalisé). */
   problems: TreatmentRef[];
+  /** Hypothèses reliées au risque (hypothèse invalidée transformée en risque, audit US-035). */
+  assumptions: TreatmentRef[];
 }
 
 export interface RaidTreatments {
   /** Par risque visible : ses actions et ses problèmes reliés (entrée présente, vide, pour chaque risque). */
   byRisk: Map<string, RiskTreatment>;
-  /** Par action ou problème relié à au moins un risque : ces risques. */
+  /** Par action, problème ou hypothèse relié à au moins un risque : ces risques. */
   risksOf: Map<string, TreatmentRef[]>;
 }
 
@@ -64,23 +66,30 @@ const REF_ORDER = new Intl.Collator('fr', { numeric: true });
 const byRef = (a: TreatmentRef, b: TreatmentRef) => REF_ORDER.compare(a.ref, b.ref) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
 /** Types proposés par les gestes : actions (section « Actions » de la vue) et problèmes (types cochés au Studio). */
-export function treatmentTypes(def: MethodDefinition, state: RaidConfigState): { actions: ObjectTypeDef[]; problems: ObjectTypeDef[] } {
+function sectionsOf(def: MethodDefinition, state: RaidConfigState): Map<string, RaidSectionKey> {
   const problems = problemTypeKeys(state);
-  const of = (key: RaidSectionKey) => def.objectTypes.filter((t) => sectionOfType(t, problems) === key);
-  return { actions: of('actions'), problems: of('problems') };
-}
-
-/** Risques, actions et problèmes reliés par `relates`, lus dans les deux sens ; autres genres et éléments non réels ignorés. */
-export function computeTreatments(def: MethodDefinition, state: RaidConfigState, items: readonly Item[], links: readonly Link[]): RaidTreatments {
-  const problems = problemTypeKeys(state);
+  const assumptions = assumptionTypeKeys(state);
   const sectionOf = new Map<string, RaidSectionKey>();
   for (const t of def.objectTypes) {
-    const s = sectionOfType(t, problems);
+    const s = sectionOfType(t, problems, assumptions);
     if (s) sectionOf.set(t.key, s);
   }
+  return sectionOf;
+}
+
+/** Types proposés par les gestes : actions (section « Actions » de la vue), problèmes (types cochés au Studio) et risques (hypothèse transformée). */
+export function treatmentTypes(def: MethodDefinition, state: RaidConfigState): { actions: ObjectTypeDef[]; problems: ObjectTypeDef[]; risks: ObjectTypeDef[] } {
+  const sectionOf = sectionsOf(def, state);
+  const of = (key: RaidSectionKey) => def.objectTypes.filter((t) => sectionOf.get(t.key) === key);
+  return { actions: of('actions'), problems: of('problems'), risks: of('risks') };
+}
+
+/** Risques, actions, problèmes et hypothèses reliés par `relates`, lus dans les deux sens ; autres genres et éléments non réels ignorés. */
+export function computeTreatments(def: MethodDefinition, state: RaidConfigState, items: readonly Item[], links: readonly Link[]): RaidTreatments {
+  const sectionOf = sectionsOf(def, state);
   const live = new Map(items.filter((i) => !i.deletedAt && !i.copy && sectionOf.has(i.typeKey)).map((i) => [i.id, i]));
   const byRisk = new Map<string, RiskTreatment>();
-  for (const i of live.values()) if (sectionOf.get(i.typeKey) === 'risks') byRisk.set(i.id, { actions: [], problems: [] });
+  for (const i of live.values()) if (sectionOf.get(i.typeKey) === 'risks') byRisk.set(i.id, { actions: [], problems: [], assumptions: [] });
   const risksOf = new Map<string, TreatmentRef[]>();
   const refOf = (i: Item, linkId: string): TreatmentRef => ({ id: i.id, ref: i.ref, title: i.title, typeKey: i.typeKey, linkId });
   for (const l of links) {
@@ -91,9 +100,9 @@ export function computeTreatments(def: MethodDefinition, state: RaidConfigState,
     const [risk, other] = sectionOf.get(a.typeKey) === 'risks' ? [a, b] : sectionOf.get(b.typeKey) === 'risks' ? [b, a] : [null, null];
     if (!risk || !other) continue;
     const section = sectionOf.get(other.typeKey);
-    if (section !== 'actions' && section !== 'problems') continue;
+    if (section !== 'actions' && section !== 'problems' && section !== 'assumptions') continue;
     const entry = byRisk.get(risk.id)!;
-    const list = section === 'actions' ? entry.actions : entry.problems;
+    const list = section === 'actions' ? entry.actions : section === 'problems' ? entry.problems : entry.assumptions;
     if (!list.some((x) => x.id === other.id)) list.push(refOf(other, l.id));
     const back = risksOf.get(other.id) ?? [];
     if (!back.some((x) => x.id === risk.id)) back.push(refOf(risk, l.id));
@@ -102,6 +111,7 @@ export function computeTreatments(def: MethodDefinition, state: RaidConfigState,
   for (const e of byRisk.values()) {
     e.actions.sort(byRef);
     e.problems.sort(byRef);
+    e.assumptions.sort(byRef);
   }
   for (const v of risksOf.values()) v.sort(byRef);
   return { byRisk, risksOf };
@@ -160,4 +170,28 @@ export function problemDraft(def: MethodDefinition, risk: Item, typeKey: string)
     title: boundedTitle(risk.title),
     fields: describeInto(findType(def, typeKey), [`Risque réalisé : ${risk.ref} « ${risk.title} ».`, description, ...measureLines(def, risk)]),
   };
+}
+
+/** Phrase dite après « Transformer en risque » : l'hypothèse garde son statut (la personne le change dans sa fiche). */
+export const ASSUMPTION_RISK_NOTE = 'L’hypothèse garde son statut : passez-la vous-même à l’état voulu dans sa fiche, puis cotez le risque.';
+
+/**
+ * Risque proposé depuis une hypothèse invalidée (audit US-035, FUN-06) : titre de l'hypothèse ; description = origine, description de
+ * l'hypothèse. Ni probabilité, ni impact, ni personne ne sont préremplis : la personne cote le risque dans sa fiche.
+ */
+export function riskFromAssumptionDraft(def: MethodDefinition, assumption: Item, typeKey: string): ItemDraft {
+  const said = roleValue(findType(def, assumption.typeKey), 'description', assumption.fields);
+  const description = typeof said === 'string' ? said.trim() : '';
+  return {
+    typeKey,
+    title: boundedTitle(assumption.title),
+    fields: describeInto(findType(def, typeKey), [`Hypothèse invalidée : ${assumption.ref} « ${assumption.title} ».`, description]),
+  };
+}
+
+/** Le geste « Transformer en risque » est-il proposé pour cette hypothèse ? Statut « invalidée » réglé : seulement dans ce statut ; sinon toujours. */
+export function assumptionCanBecomeRisk(state: RaidConfigState, assumption: Pick<Item, 'typeKey' | 'state'>): boolean {
+  const cfg = state.config?.assumptions?.find((a) => a.typeKey === assumption.typeKey);
+  if (!cfg) return false;
+  return cfg.invalidState === undefined || assumption.state === cfg.invalidState;
 }

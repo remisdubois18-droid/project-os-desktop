@@ -82,7 +82,7 @@ export function procurementBudgetFeed(def: MethodDefinition, state: ProcurementC
       `champ lu : « ${[...e.labels].join(' / ')} »`,
     ];
     if (e.empty) parts.push(`${plural(e.empty, 'pièce sans montant comptée', 'pièces sans montant comptées')} pour 0`);
-    return { lineId, committed, actual, paid, paidUnknownCount: e.unknown, sources, explanation: `${parts.join(' ; ')}. Montants saisis de la ligne inchangés.` };
+    return { lineId, committed, actual, paid, paidUnknownCount: e.unknown, sources, explanation: `${parts.join(' ; ')}. Montants saisis gardés sur la ligne ; les pièces liées comptent à leur place.` };
   });
   out.sort((a, b) => (byId.get(a.lineId)?.ref ?? '').localeCompare(byId.get(b.lineId)?.ref ?? '', 'fr', { numeric: true }));
   unattached.sort((a, b) => a.ref.localeCompare(b.ref, 'fr', { numeric: true }));

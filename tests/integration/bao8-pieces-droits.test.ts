@@ -106,10 +106,11 @@ describe('BAO-8 4c-3 — `finance.budget` et son export : pièces liées', () =>
       ['2026', 0, 0, 6000, 0],
       ['2027', 0, 0, 0, 2000],
       ['Non réparti', 0, 10000, 0, 0],
-      ['Année non connue', 1, 0, 0, 1000],
+      ['Année non connue', 1, 0, 0, 0],
     ]);
-    expect(s.totals).toEqual({ planned: 10000, committed: 6000, actual: 3000 });
-    expect(line(s, 'Licences').linked).toMatchObject({ committed: 6000, actual: 3000, paid: 2000, paidUnknownCount: 0, gap: { committed: null, paid: 1000 } });
+    // Audit US-036 (D-335) : les pièces comptent à la place de la saisie (payé 2 000 d'après la facture payée, saisi 3 000 non compté).
+    expect(s.totals).toEqual({ planned: 10000, committed: 6000, actual: 2000 });
+    expect(line(s, 'Licences').linked).toMatchObject({ committed: 6000, actual: 3000, paid: 2000, paidUnknownCount: 0, gap: { committed: null, paid: 1000 }, counted: { committed: true, paid: true } });
     expect(line(s, 'Licences').linked!.explanation).toContain('2 factures non annulées liées');
     expect(sourceIds(s)).toEqual(sorted([w.ids.commande, w.ids.secrete, w.ids.ouverte]));
     const [sheet] = await exported(w);
