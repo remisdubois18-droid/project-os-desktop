@@ -31,7 +31,7 @@ export type ProposalScope = Pick<ProjectContext, 'project' | 'method' | 'items'>
 /** Sources dont les propositions de **création** se valident dans un écran dédié (alertes de doublon, contexte). */
 const OWN_SCREEN: Record<string, string> = {
   meeting: 'À valider dans l’écran de la réunion.',
-  ai: 'À valider dans l’onglet « Assistant IA ».',
+  ai: 'À valider dans la rubrique « Assistant IA ».',
 };
 
 function stateLabel(ctx: ProposalScope, typeKey: string, state: string | null | undefined): string {

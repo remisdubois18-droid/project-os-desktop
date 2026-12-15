@@ -74,25 +74,25 @@ test('onglet « Charge » : « En retard, à replanifier » séparé de la charg
   const row = (name: string) => page.locator(`table.finance-workload tr[data-resource="${name}"]`);
   await expect(row('Claire').locator('[data-finance="dont-retard"]')).toHaveText('dont 10 j en retard');
   await expect(row('Paul').locator('[data-finance="dont-retard"]')).toHaveCount(0);
-  await expect(page.locator('[data-finance="explications-charge"]')).toContainText('Voir l’onglet « Temps », section « À replanifier ».');
+  await expect(page.locator('[data-finance="explications-charge"]')).toContainText('Voir la rubrique « Temps », section « À replanifier ».');
   await late.scrollIntoViewIfNeeded();
   await shot(page, 'mandat-l4-1b-01-charge-retard-separe', { hideNotifications: true });
 
   // La ligne en retard ouvre l'onglet « Temps », où la section « À replanifier » liste le même élément.
-  await late.getByRole('button', { name: `${migration.ref} Migration : 10 j en retard — ouvrir « À replanifier » (onglet « Temps »)` }).click();
+  await late.getByRole('button', { name: `${migration.ref} Migration : 10 j en retard — ouvrir « À replanifier » (rubrique « Temps »)` }).click();
   const replan = page.locator('[data-timesheets="a-replanifier"]');
   await expect(replan.getByRole('heading', { name: 'À replanifier' })).toBeVisible();
   await expect(replan.locator(`li[data-item="${migration.ref}"]`)).toContainText('reste 10 j');
   // Le bouton de la section mène au même endroit.
   await ongletProjet(page, 'Charge', { exact: true });
-  await late.getByRole('button', { name: 'Ouvrir « À replanifier » (onglet « Temps »)', exact: true }).click();
+  await late.getByRole('button', { name: 'Ouvrir « À replanifier » (rubrique « Temps »)', exact: true }).click();
   await expect(replan.locator(`li[data-item="${migration.ref}"]`)).toBeVisible();
 
   // Fiche ressource de Claire (onglet « Ressources ») : son reste en retard dans ce projet.
   await ongletProjet(page, 'Ressources', { exact: true });
   await page.getByRole('button', { name: 'Ouvrir la fiche ressource de Claire' }).first().click();
   await expect(page.locator('[data-resources="reste-retard"]')).toContainText('10 j à replanifier');
-  await expect(page.locator('[data-resources="reste-retard"]')).toContainText('onglet « Temps » du projet, section « À replanifier »');
+  await expect(page.locator('[data-resources="reste-retard"]')).toContainText('rubrique « Temps » du projet, section « À replanifier »');
   await shot(page, 'mandat-l4-1b-02-fiche-ressource-retard', { hideNotifications: true });
   await page.getByRole('button', { name: 'Fermer' }).click();
   // Fiche de Paul : le retard dit est celui de la personne, pas celui du projet (Claire en a, Paul non).

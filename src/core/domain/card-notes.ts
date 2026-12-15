@@ -55,7 +55,7 @@ export const CARD_FILE_MAX_PER_ITEM = 20;
 export const CARD_FILE_NAME_MAX = 80;
 
 export const CARD_FILE_MEETING_MESSAGE = 'Les fichiers d’une réunion se joignent dans l’onglet « Tenue » de la réunion.';
-export const CARD_FILE_DOCUMENT_MESSAGE = 'Un document garde ses fichiers dans l’onglet « Documents ».';
+export const CARD_FILE_DOCUMENT_MESSAGE = 'Un document garde ses fichiers dans la rubrique « Documents ».';
 export const CARD_FILE_INVALID_MESSAGE = 'Cette carte ou cette pièce jointe n’est pas valide : rien n’a été appliqué.';
 export const CARD_FILE_CARD_DELETED_MESSAGE = 'Cette carte a été supprimée : restaurez-la avant de modifier ses pièces jointes.';
 export const CARD_FILE_NOT_FOUND_MESSAGE = 'Cette pièce jointe n’existe plus : rouvrez la carte et recommencez.';
