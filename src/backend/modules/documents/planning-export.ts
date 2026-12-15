@@ -7,6 +7,15 @@ import type { ApiParams, ApiResult } from '../../../core/contracts/api';
 import { PosError } from '../../../core/contracts/errors';
 import { planningPrintDocument, printedBy, printHtml } from '../../../core/documents/print-html';
 import { mspdiXml } from '../../../core/formats/mspdi-writer';
+import { planningToMspdi } from '../../../core/formats/planning-mspdi';
+import { parseMspdi } from '../../../core/imports/mspdi';
+import { portableFileName } from '../../../core/domain/archive-paths';
+import { referenceSpans } from '../../../core/domain/reference-spans';
+import { calendarsForProject } from '../../../core/domain/workcal-lent';
+import { calendarFor } from '../../../core/domain/workcal-resolve';
+import type { WorkCalendar } from '../../../core/domain/workdays';
+import { DEPENDENCY_KIND } from '../../../core/portfolio/dependencies';
+import { checkFileName } from './export-board';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
 import type { ModuleContext } from '../types';
 import { planningOf } from './readers';
@@ -40,4 +49,54 @@ export async function exportPlanningPdf(ctx: ModuleContext, d: DocumentService, 
   if (pdf.subarray(0, 5).toString('latin1') !== '%PDF-') throw new PosError('VALIDATION', `${what} : l’impression n’a pas produit un PDF ; rien n’a été écrit.`);
   const w = writeExportFile(target, pdf, 'Le fichier PDF du planning n’a pas pu être écrit à cet emplacement.');
   return { path: w.path, sha256: w.sha256, size: w.size, version: v.version, tasks: model.tasks.length, resources: model.resources.length, replaced: w.replaced };
+}
+
+/**
+ * Export du planning d'un projet vers Microsoft Project (XML de projet ; D-337) : `documents.exportProjectPlanXml`. Lecture seule sous les droits du
+ * compte (`ctx.app.call`) : projet et vue, éléments de la vue, dépendances du projet, jours de l'équipe (`workcal.get`, facultatif : sans lui, aucune
+ * durée écrite), comparaison à la référence choisie (`baselines.compare`, seulement si `baselineId`). Modèle par la règle pure `planningToMspdi`, texte
+ * par `mspdiXml`, **relu par la lecture unique de l'import** avant toute écriture (un fichier qu'elle ne relit pas n'est jamais écrit).
+ */
+export async function exportProjectPlanXml(ctx: ModuleContext, p: ApiParams<'documents.exportProjectPlanXml'>): Promise<ApiResult<'documents.exportProjectPlanXml'>> {
+  const session = ctx.requireSession();
+  // Destination d'abord : rien n'est lu si elle est refusée.
+  checkFileName(p.targetPath);
+  const target = prepareExportTarget(p.targetPath, { workspaceDir: session.info.directory, overwrite: p.overwrite, what: 'Le fichier XML de projet exporté', example: 'C:\\Users\\vous\\Documents\\planning.xml', extension: '.xml', refuseTypedDirectory: true });
+  checkFileName(target.path);
+
+  const detail = await ctx.app.call('projects.get', { id: p.projectId });
+  const def = detail.method.definition;
+  const view = def.views.find((v) => v.key === p.viewKey);
+  if (!view) throw new PosError('NOT_FOUND', `La vue « ${p.viewKey} » n’existe pas dans la méthode du projet.`, { viewKey: p.viewKey });
+  const projectItems = (await ctx.app.call('items.list', { projectId: p.projectId })).filter((i) => !i.deletedAt);
+  const viewItems = projectItems.filter((i) => view.typeKeys.includes(i.typeKey));
+  const links = await ctx.app.call('links.list', { projectId: p.projectId, kind: DEPENDENCY_KIND });
+  let calendar: WorkCalendar | null = null;
+  try {
+    calendar = calendarFor(null, calendarsForProject(await ctx.app.call('workcal.get'), p.projectId)).calendar;
+  } catch {
+    calendar = null;
+  }
+  const reference = p.baselineId ? referenceSpans(def, await ctx.app.call('baselines.compare', { projectId: p.projectId, baselineId: p.baselineId }), projectItems) : null;
+  const plan = planningToMspdi({ def, viewItems, projectItems, links, calendar, reference });
+  if (plan.tasks.length === 0) throw new PosError('VALIDATION', 'Aucune tâche datée à exporter.');
+  const xml = mspdiXml({ name: `${portableFileName(detail.project.name, 'Planning', 120)}.xml`, title: detail.project.name, tasks: plan.tasks, resources: plan.resources, startDate: plan.startDate });
+  // Relecture par la lecture de l'import : le fichier écrit est celui que Project OS sait relire, tâche pour tâche.
+  const reread = parseMspdi(xml);
+  if (reread.issues.length > 0 || reread.tasks.length !== plan.tasks.length) {
+    throw new PosError('INTERNAL', 'Le fichier XML de projet produit ne se relit pas : rien n’a été écrit.', { issues: reread.issues.map((i) => i.message).slice(0, 5) });
+  }
+  const w = writeExportFile(target, xml, 'Le fichier XML de projet n’a pas pu être écrit à cet emplacement.');
+  return {
+    path: w.path,
+    sha256: w.sha256,
+    size: w.size,
+    tasks: plan.tasks.length,
+    unplanned: plan.unplanned,
+    links: plan.links,
+    ignoredLinks: plan.ignoredLinks,
+    resources: plan.resources.length,
+    withReference: plan.withReference,
+    replaced: w.replaced,
+  };
 }
