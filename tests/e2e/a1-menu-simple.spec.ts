@@ -28,6 +28,7 @@ const SOUS_PLUS = [
   'Dossiers à autoriser',
   'Journal',
   'Coffre à mots de passe',
+  'Mises à jour',
 ];
 
 async function creerEspace(page: Page, s: { workspaces: string }, nom: string): Promise<void> {
