@@ -5,7 +5,9 @@
  */
 import type { FeatureModule } from '../types';
 import { ExtensionPanels } from './ExtensionPanels';
-import { ExtensionsPage } from './ExtensionsPage';
+import { lazyScreen } from '../../components/lazy-screen';
+// Écran chargé à la demande (US-018, D-327) : déclaré à la place de son import, pour garder l'ordre des feuilles de style.
+const ExtensionsPage = lazyScreen(() => import('./ExtensionsPage'), 'ExtensionsPage');
 
 export const extensionsFeature: FeatureModule = {
   id: 'extensions',

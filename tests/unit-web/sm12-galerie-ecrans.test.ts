@@ -181,7 +181,7 @@ describe('méthodes de référence : avertissement d’avant l’ajout', () => {
     const html = decode(gallery(BUILTINS, ADMIN));
     expect(count(plain(html), ADD_NOTE)).toBe(1);
     const id = /<p[^>]*id="([^"]+)"[^>]*>L’ajout est définitif/.exec(html)![1]!;
-    const adds = [...html.matchAll(/<button[^>]*aria-label="Ajouter « [^"]+ » à l’espace"[^>]*>/g)].map((m) => m[0]);
+    const adds = [...html.matchAll(/<button[^>]*aria-label="Ajouter à l’espace la méthode « [^"]+ »"[^>]*>/g)].map((m) => m[0]);
     expect(adds).toHaveLength(6);
     for (const b of adds) expect(b).toContain(`aria-describedby="${id}"`);
     expect(count(plain(html), 'Pas encore dans l’espace')).toBe(6);
