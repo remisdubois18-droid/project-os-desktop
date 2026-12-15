@@ -77,7 +77,7 @@ export const SCENARIO_NOTHING_WRITTEN = 'Simulation : rien n’est écrit. Proje
 export const SCENARIO_UNKNOWN_ITEM = 'élément introuvable ou non lu par votre compte';
 export const SCENARIO_RULES: readonly string[] = [
   SCENARIO_NOTHING_WRITTEN,
-  'Chaque scénario est recalculé par la règle de la charge partagée (celle de l’onglet « Charge » de chaque projet) : mêmes capacités, mêmes jours de travail, même règle du retard.',
+  'Chaque scénario est recalculé par la règle de la charge partagée (celle de la rubrique « Charge » de chaque projet) : mêmes capacités, mêmes jours de travail, même règle du retard.',
   'Report : l’élément est repoussé d’un nombre de jours de travail de sa personne responsable (sinon de l’équipe), comme dans le Gantt et le lissage ; les tâches qui le suivent dans le même projet sont repoussées juste assez ; un lien vers un autre projet n’est jamais suivi et l’élément de l’autre projet est signalé.',
   'Réaffectation : la part que la personne porte sur l’élément passe à une autre personne, en entier ou en partie (renfort, part d’affectation) ; elle est comptée avec les jours de la nouvelle personne.',
   'Reprise du retard : le reste d’un élément en retard est replacé du jour du serveur à la fin de la période en cours (ou des suivantes) ; la surcharge qui en résulte tient compte des autres charges de la personne.',

@@ -108,7 +108,7 @@ function NewLineDialog({
           submit();
         }}
       >
-        <FormField label={audienceField?.label ?? 'Destinataire'} htmlFor="comm-plan-audience" hint={stakeholders.length === 0 ? 'Aucune partie prenante : ajoutez-en dans l’onglet « Parties prenantes ».' : undefined}>
+        <FormField label={audienceField?.label ?? 'Destinataire'} htmlFor="comm-plan-audience" hint={stakeholders.length === 0 ? 'Aucune partie prenante : ajoutez-en dans la rubrique « Parties prenantes ».' : undefined}>
           <select id="comm-plan-audience" value={audience} onChange={(e) => setAudience(e.target.value)} data-autofocus>
             <option value="">— aucun —</option>
             {stakeholders.map((i) => (

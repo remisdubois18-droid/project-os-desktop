@@ -45,7 +45,7 @@ fonctionne sans réseau.
 
 ## Sauvegarder
 
-Menu **Sauvegarde et restauration**, choisissez un **mot de passe de la sauvegarde** (8 caractères minimum,
+Rubrique **Sauvegarde et restauration** (partie **Paramètres**), choisissez un **mot de passe de la sauvegarde** (8 caractères minimum,
 confirmé), **Créer une sauvegarde…**, puis l’emplacement (hors du dossier de l’espace). L’application vérifie la
 sauvegarde aussitôt : « Sauvegarde créée et vérifiée ». La sauvegarde est **toujours chiffrée** (format POSENC,
 `docs/formats/POSENC.md`) : sans ce mot de passe le fichier est illisible et **aucune récupération n’est
@@ -146,7 +146,7 @@ sauvegarde). Il invite à brancher le support puis à ouvrir **Sauvegarde et res
 
 ## Restaurer
 
-Depuis l’accueil (nouvelle installation) ou le menu **Sauvegarde et restauration** : **Restaurer une sauvegarde…**,
+Depuis l’accueil (nouvelle installation) ou le rubrique **Sauvegarde et restauration** (partie **Paramètres**) : **Restaurer une sauvegarde…**,
 **Parcourir…**, saisissez le **mot de passe de la sauvegarde** si le fichier est chiffré, vérifiez, puis choisissez
 le **Dossier du nouvel espace** (un dossier synchronisé y est signalé, avec un dossier du PC proposé : voir
 [L’espace de travail](#lespace-de-travail)) et le mode :
@@ -192,7 +192,7 @@ documents, l’écran le signale : à l’ouverture, les pièces sont lues dans 
 Rejouez alors le diagnostic (ci-dessous) pour les contrôler.
 
 **Rejouer le diagnostic des pièces.** Une fois l’espace ouvert, par exemple après que la DSI a rétabli ou restauré le
-dossier partagé : menu **Sauvegarde et restauration**, carte **Pièces des documents**, **Rejouer le diagnostic des
+dossier partagé : rubrique **Sauvegarde et restauration** (partie **Paramètres**), carte **Pièces des documents**, **Rejouer le diagnostic des
 pièces**. Chaque pièce rangée dans le dossier partagé est de nouveau comparée à son empreinte enregistrée, avec la même
 liste et la même date à demander. Le contrôle ne change rien, ni dans l’espace ni dans le dossier partagé, et il peut être
 annulé. Si le dossier partagé est encore injoignable, l’écran le dit, sans rien d’autre : rétablissez l’accès, puis
@@ -204,7 +204,7 @@ rejouez le diagnostic. La carte n’apparaît qu’avec le droit de sauvegarder 
 
 ## Exporter
 
-Menu **Sauvegarde et restauration**, carte **Exporter les données** : fichier JSON reprenant tout l’espace (méthodes,
+Rubrique **Sauvegarde et restauration** (partie **Paramètres**), carte **Exporter les données** : fichier JSON reprenant tout l’espace (méthodes,
 projets, éléments, liens, propositions, historique et tables des modules) **ainsi que les journaux du poste**
 (opérations de synchronisation, tests et exécutions des assistants, envois des connecteurs, appels d’extensions —
 aucun secret de coffre n’y figure jamais). Un export, complet ou anonymisé, ne contient ni les réponses brutes d’un

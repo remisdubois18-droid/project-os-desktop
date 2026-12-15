@@ -157,7 +157,7 @@ describe('types de carte, carte supprimée, projet clos (d)', () => {
     const m = await rejected(app.call('cardfile.add', { itemId: meeting.id, sourcePath: src('a.txt') }), 'VALIDATION');
     expect(m.message).toBe('Les fichiers d’une réunion se joignent dans l’onglet « Tenue » de la réunion.');
     const d = await rejected(app.call('cardfile.add', { itemId: doc.id, sourcePath: src('b.txt') }), 'VALIDATION');
-    expect(d.message).toBe('Un document garde ses fichiers dans l’onglet « Documents ».');
+    expect(d.message).toBe('Un document garde ses fichiers dans la rubrique « Documents ».');
     const cur = await app.call('items.get', { id: a1.id });
     const deleted = await app.call('items.delete', { id: a1.id, rev: cur.rev });
     const e = await rejected(app.call('cardfile.add', { itemId: a1.id, sourcePath: src('c.txt') }), 'IMMUTABLE');

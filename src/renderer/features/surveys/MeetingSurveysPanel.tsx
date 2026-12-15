@@ -47,8 +47,8 @@ import type { MeetingPanelContext, MeetingProposalSource } from '../types';
 import { SummaryView, summaryExcerpt, type SummaryPick } from './SummaryView';
 import { EntryForm, NewSurveyDialog } from './SurveysTab';
 
-export const TAB_NOTE = 'Régler le questionnaire, ouvrir, clore et lire la synthèse d’un sondage se font dans l’onglet « Sondages » du projet.';
-export const ANONYMOUS_NOTE = 'Sondage anonyme : aucun nom n’est montré ici, et rien n’indique qui s’est exprimé. L’urne, la recopie d’un bulletin et la clôture se font dans l’onglet « Sondages ».';
+export const TAB_NOTE = 'Régler le questionnaire, ouvrir, clore et lire la synthèse d’un sondage se font dans la rubrique « Sondages » du projet.';
+export const ANONYMOUS_NOTE = 'Sondage anonyme : aucun nom n’est montré ici, et rien n’indique qui s’est exprimé. L’urne, la recopie d’un bulletin et la clôture se font dans la rubrique « Sondages ».';
 export const NO_DRAFT_NOTE = 'Pour ajouter la synthèse de ce sondage au compte rendu, générez d’abord le brouillon du compte rendu de cette réunion.';
 export const NO_PRESENT_NOTE = 'Aucun participant n’est noté présent à cette réunion : la saisie d’une réponse reste possible sous un nom libre.';
 export const UNREADABLE_NOTE = 'La synthèse de ce sondage ne vous est pas lisible : rien n’est ajouté.';
@@ -477,7 +477,7 @@ export function MeetingSurveysPanel({ ctx }: { ctx: MeetingPanelContext }) {
           </Button>
         )}
         <Button size="sm" variant="ghost" onClick={() => nav?.navigate({ kind: 'project', projectId, tab: 'tab:surveys' })} data-survey="vers-onglet">
-          Ouvrir l’onglet « Sondages »
+          Ouvrir la rubrique « Sondages »
         </Button>
       </p>
       <p className="small muted" role="note">

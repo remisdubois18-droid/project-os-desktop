@@ -96,7 +96,7 @@ export const RECOMMENDED_PLAN_TYPE: ObjectTypeDef = {
   workflow: 'communication_prevue',
   fields: [
     { key: 'destinataire', label: 'Destinataire', type: 'reference', refType: 'partie_prenante', description: 'La partie prenante à qui la communication s’adresse.' },
-    { key: 'communication', label: 'Communication', type: 'text', description: 'Titre d’une communication du projet (onglet « Communications »), à copier le moment venu.' },
+    { key: 'communication', label: 'Communication', type: 'text', description: 'Titre d’une communication du projet (rubrique « Communications »), à copier le moment venu.' },
     { key: 'echeance', label: 'Échéance', type: 'date', description: 'Date à laquelle la communication doit être faite. Elle apparaît dans les rappels.' },
     {
       key: 'frequence',

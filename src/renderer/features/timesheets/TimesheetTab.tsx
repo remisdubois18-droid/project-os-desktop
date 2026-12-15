@@ -742,7 +742,7 @@ export function TimesheetTab({ ctx }: { ctx: ProjectContext }) {
             {week.team && !week.canManage
               ? NO_PERSON_TEAM
               : week.people.length === 0
-                ? 'La liste des personnes est vide : inscrivez d’abord les personnes (liste des personnes, ouverte depuis l’onglet « Charge »), puis choisissez pour qui saisir.'
+                ? 'La liste des personnes est vide : inscrivez d’abord les personnes (liste des personnes, ouverte depuis la rubrique « Charge »), puis choisissez pour qui saisir.'
                 : 'Choisissez la personne dont vous saisissez les temps.'}
           </p>
         )}

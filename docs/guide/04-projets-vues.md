@@ -11,31 +11,37 @@ Cas d’usage : UC-05, UC-08, UC-15, UC-16. [Retour au sommaire](README.md)
 | Export d’une vue en `.xlsx`, `.ods`, `.csv` — UC-16 | Vérifié sous Linux (e2e `documents-export-vues.spec.ts`) ; ouverture réelle dans Excel et Calc non vérifiée |
 | Gains rapides du lot U1 (ergonomie) | `STATUS.md`, paragraphe sur l’ergonomie : « Vérifié sous Linux (e2e `ux-gains-rapides.spec.ts`, `ux-droits-sans-trace.spec.ts`, essais unitaires de U) » ; **Windows non vérifié** |
 | Tableau de bord du projet personnalisable (lot U3) | `STATUS.md`, paragraphe sur l’ergonomie : « tableau de bord du projet personnalisable » ; vérifié sous Linux seulement (e2e `ux-personnalisation.spec.ts`) ; **Windows non vérifié** |
-| Onglets du projet rangés en six familles, repères de session entre les vues, aide « Comprendre les champs » (lot UI) | Intégré à l’assemblage local (branche `devin/ui-tranche-d`, tranches A–C du lot UI) ; vérifié par les tests automatisés du lot (e2e `ux-six-familles.spec.ts`, essais unitaires) ; état non encore recopié dans STATUS.md ; **Windows non vérifié par la recette humaine** |
+| Menu du projet rangé en Piloter, Gouverner et Produire (D-348, remplace la barre d’onglets, ses six familles et le menu « Plus ») ; repères de session entre les vues, aide « Comprendre les champs » | Vérifié sous Linux (e2e `d348-cinq-parties.spec.ts`, essais unitaires `projectNavAdapter`) ; aucun test avec de vraies personnes ; **Windows non vérifié** |
 
 La création d’un projet est décrite au [chapitre 1](01-installer-demarrer.md).
 
-Dans l’écran d’un projet, les onglets sont rangés sous **six familles nommées** : **Synthèse** (Tableau de bord),
-**Travail** (les vues de la méthode : Liste, Kanban, Planning, Calendrier…), **Pilotage** (Étapes et jalons,
-Références, Dépendances, Propositions selon la méthode), **Réunions** (Réunions, Registre des réunions),
-**Documents** (quand la méthode prévoit un type documentaire — famille masquée sinon) et **Projet** (Fiche projet,
-Historique…). Une famille vide n’est pas affichée. L’onglet **Actions** du texte ci-dessous est la vue qui liste les
-actions — son nom exact vient de la méthode.
+## Le menu du projet
 
-**Le menu « Plus ».** La barre d'onglets du projet tient toujours sur **une seule ligne**. Quand la place manque
-(écran de portable, fenêtre réduite, zoom), les onglets qui ne tiennent pas vont dans le bouton **« Plus (N) ▾ »** au
-bout de la barre, N étant le nombre d'onglets rangés ; le nom de chaque famille devient alors un simple trait pour
-laisser plus de place aux onglets. Restent visibles en priorité : l'onglet ouvert, puis le Tableau de bord, les vues de
-travail (Liste, Kanban…), Réunions, Documents, Fiche projet, Étapes et jalons, Historique, puis les autres, tant que ça
-tient. Choisir un onglet dans « Plus » l'ouvre comme un clic : il apparaît dans la barre, et un autre onglet peut passer
-dans « Plus » à sa place. Aucun onglet ne disparaît : les liens vers un onglet (une réunion, un encart du tableau de bord…)
-ouvrent l'onglet demandé même s'il était rangé. Au clavier, Tab mène de la barre au bouton « Plus » ; Entrée, Espace ou
-flèche bas l'ouvrent, les flèches parcourent les onglets rangés et Échap le referme.
+Un projet s’ouvre dans la partie **Projet** de l’application (voir le [chapitre 1](01-installer-demarrer.md#les-cinq-parties-de-lapplication)).
+Il n’a plus de barre d’onglets : ses rubriques forment le **menu de gauche**, sous le nom du projet ouvert et le lien
+**Changer de projet**. Elles sont rangées en trois familles, dans cet ordre :
 
-![Projet rangé en six familles d’onglets](images/ui-d-02-six-familles.webp)
+| Famille | Ce qu’elle réunit | Rubriques possibles (selon la méthode et les modules du projet) |
+|---|---|---|
+| **Piloter** | Suivre et décider de la marche du projet. | **Tableau de bord**, **Étapes et jalons** (si la méthode a des étapes), les vues de planning de la méthode (**Planning**…), **Références**, puis **Points d’avancement**, **Impacts et fins réelles**, **Budget**, **Charge**, **Ressources**, **Lissage**, **Temps**, **Marchés et achats**, **Suivi des sprints**, **Analyses**, **Dépendances** |
+| **Gouverner** | Le cadre et les instances du projet. | **Fiche projet**, **RAID**, **Registre des décisions**, **Propositions** (quand des propositions attendent), **Parties prenantes**, **Réunions** et les vues de réunions de la méthode (**Registre des réunions**…), **Communications**, **Sondages**, **Recette**, et **Historique**, toujours en dernier |
+| **Produire** | Le travail et ses livrables. | Les vues de travail de la méthode (**Actions**, **Kanban**, **Calendrier**…), **Documents** et les vues de documents, **Schémas**, **Assistant IA**, **Imports**, **Connecteurs**, **Éléments supprimés** |
+
+Une famille vide n’est pas affichée, et une rubrique n’apparaît que si la méthode du projet la prévoit : un projet de la
+**Méthode simple** montre par exemple **Tableau de bord**, **Planning**, **Points d’avancement** et **Dépendances** sous
+« Piloter ». Le nom des vues (**Actions**, **Kanban**…) vient de la méthode ; la rubrique **Actions** du texte ci-dessous
+est la vue qui liste les actions. Une rubrique ajoutée par une extension suit la famille qu’elle déclare.
+
+Cliquer une rubrique l’affiche à droite ; la rubrique affichée est marquée dans le menu (elle est annoncée comme « page
+actuelle » par les lecteurs d’écran). Si vous avez une saisie commencée et pas enregistrée, l’application demande avant de
+changer de rubrique. Les liens qui mènent à une rubrique (une ligne de « Mon travail », un encart du tableau de bord, un
+résultat de recherche, une réunion du portefeuille…) ouvrent le projet sur cette rubrique. Dans ce guide, « la rubrique
+« Charge » du projet » désigne toujours une entrée de ce menu.
+
+![Un projet ouvert : son menu Piloter, Gouverner, Produire](images/d348-03-projet-menu.webp)
 
 Les **repères de session** vous évitent de repartir de zéro : quand vous rouvrez le même projet dans la même session,
-l’application reprend le dernier sous-onglet ouvert et les options de la vue en cours (recherche, éléments terminés
+l’application reprend la dernière rubrique ouverte et les options de la vue en cours (recherche, éléments terminés
 masqués, tri). Ces repères sont gardés **en mémoire seulement** : ils sont effacés au changement de projet ou de
 compte, et ne sont **pas** retrouvés après une fermeture complète de l’application.
 
@@ -113,7 +119,7 @@ parent, marqué « parent supprimé ou hors de votre vue » ; restaurer le paren
   tous les postes, rangé à la racine avec « parent supprimé » ; restaurer le parent le remet à sa place.
 - En équipe, le parent d'un élément peut être un élément que votre compte ne lit pas : l'élément est alors rangé à la
   racine (« parent supprimé ou hors de votre vue ») ; l'historique cite la référence du parent.
-- L'onglet **Charge** compte encore la charge d'un parent **et** celle de ses sous-éléments (double compte possible).
+- La rubrique **Charge** compte encore la charge d'un parent **et** celle de ses sous-éléments (double compte possible).
 - L'historique du tableau de bord et le Journal écrivent encore le changement de parent avec un identifiant ; l'historique
   de la fiche l'écrit en clair (« Parent : A-3 → A-7 »).
 
@@ -303,7 +309,7 @@ barre du tableau et celle de la vue.
   **Choisir des cartes** (voir « Copier une carte, choisir plusieurs cartes » ; absent d’un projet clôturé ou archivé, d’une copie reçue et d’un
   compte qui ne peut rien faire sur plusieurs cartes), **Modèles de carte…** (voir « Coller des lignes, modèles de carte » ; absente d’un projet clôturé ou archivé,
   d’une copie reçue et d’un compte qui ne lit pas tout le projet), **Automatisations…** (les boutons du tableau, voir « Boutons de carte et de tableau » ; offerte aussi en lecture seule, absente d’une copie reçue et d’un compte qui ne lit pas les boutons), **Règles automatiques…** (les règles « Quand… alors… », voir « Règles automatiques » ; la mention « (en pause) » s’ajoute quand les automatisations sont en pause ; offerte aussi en lecture seule, absente d’une copie reçue et d’un compte qui ne lit pas les règles), **Éléments archivés (N)…** (le panneau des cartes archivées, voir « Archiver une carte » ; absent d’un projet clôturé ou archivé, d’une
-  copie reçue et d’un compte qui ne lit pas l’archive), **Historique du projet** (ouvre l’onglet Historique), **Clôturer le projet…** ou **Rouvrir le projet…**.
+  copie reçue et d’un compte qui ne lit pas l’archive), **Historique du projet** (ouvre la rubrique Historique), **Clôturer le projet…** ou **Rouvrir le projet…**.
 
 **Clôturer et rouvrir depuis le tableau.** Ces deux entrées ouvrent **les mêmes fenêtres que la fiche du projet**, avec les
 mêmes règles : le bilan de clôture est obligatoire, toutes les étapes doivent être passées, les prérequis de la méthode doivent
@@ -506,7 +512,7 @@ retire un fichier sensible doit donc savoir que son contenu reste dans le dossie
 raccourcis…). Mais un fichier **à macros** (.docm, .xlsm, .pptm) joint par un autre membre **s’ouvre sans l’avertissement** que
 l’application donne pour une version de document : « jamais un programme ouvert » ne dit pas « pièce inoffensive ». Une réunion et
 un document n’ont pas de pièces jointes de carte : la réunion garde les siennes dans l’onglet « Tenue », le document ses versions
-dans l’onglet « Documents ». Un fichier modifié sur votre poste depuis son ajout le dit ; **les autres postes gardent la version
+dans la rubrique « Documents ». Un fichier modifié sur votre poste depuis son ajout le dit ; **les autres postes gardent la version
 jointe**. Il n’y a pas de « Voir » dans l’application pour une pièce de carte (prévu plus tard) : seulement « Ouvrir ».
 
 **Ce que ces deux blocs ne font pas.** Les compteurs ne se voient **que sur le tableau** (ni la Liste, ni le Planning, ni le
@@ -990,7 +996,7 @@ Une **règle automatique** fait toute seule, à votre place, un petit geste que 
 
 **Règles d'échéance.** Une règle dont le « Quand… » est « l'échéance d'une carte est dans N jours de travail ou moins », « est aujourd'hui » ou « est dépassée » agit **quand vous ouvrez l'application sur le projet**, puis si le jour change pendant qu'elle reste ouverte : **un seul tour par projet et par jour**, jamais en tâche de fond. Elle agit **une seule fois par carte et par échéance** : une marque (l'échéance de la carte et le seuil de la règle) est posée, et la règle ne refait rien tant que l'échéance de la carte et le seuil de la règle ne changent pas ; si l'échéance de la carte change, ou si le nombre de jours de la règle change, elle peut agir de nouveau. Une carte sans échéance, une carte à étapes, archivée ou supprimée est ignorée. Une règle d'échéance **ne change jamais l'échéance elle-même** et **ne réveille aucune règle d'événement**. Elle n'agit pas — et la phrase « Règles d'échéance non appliquées sur N cartes » le dit à l'écran, sans rien écrire au Journal — quand les automatisations sont en pause, quand le projet est clos, archivé ou reçu en lecture seule, ou quand le projet est **prêté depuis ce poste** : une règle d'échéance ne confirme **jamais** à votre place un projet prêté, et ne vous ouvre aucune fenêtre ; elle reprend dès que le projet est revenu, à la prochaine ouverture de son tableau. Quand vous levez la pause, les règles d'échéance font leur tour tout de suite. Un compte qui ne peut pas écrire la carte n'a ni phrase ni ligne de refus. Les actions d'une règle d'échéance comptent dans les 100 actions par heure ; si le plafond coupe le tour, les cartes restantes seront traitées à la prochaine ouverture. Application fermée, rien ne se passe : à l'ouverture suivante, une règle « est dépassée » traite une seule fois les cartes devenues en retard entre-temps, alors qu'une règle « est aujourd'hui » ne voit que les cartes dont l'échéance tombe ce jour-là (une journée où l'application n'a pas été ouverte est donc manquée). Deux postes qui ouvrent le projet avant de s'être reçus l'un l'autre peuvent chacun agir une fois : les marques se rejoignent en une seule, mais un commentaire ajouté par la règle peut alors exister en double (à ranger à la main).
 
-**Règles d'échéance : « dans N jours de travail ».** Cette règle compte les **jours de travail** qui restent, du jour de la carte au jour d'échéance, **les deux compris**, selon les jours de la **personne nommée responsable de la carte** (rubrique « Mes jours de travail »), sinon ceux de l'équipe. Exemple : semaine du lundi au vendredi, échéance un lundi : « dans 3 jours » agit le **jeudi**. La règle agit dès que ce nombre vaut N **ou moins**, y compris 0 (échéance un jour non travaillé) : une règle n'est donc jamais manquée un jour où l'application est fermée. « Dans 1 jour » n'agit ainsi que le jour d'échéance, s'il est travaillé, comme « aujourd'hui ». La règle agit aussi **après l'échéance**, une seule fois, si elle existait déjà avant l'échéance (une règle créée après n'agit pas sur les cartes déjà en retard) : elle peut donc agir au même tour qu'une règle « est dépassée ». « Est aujourd'hui » et « est dépassée » restent des comparaisons de dates. C'est le **serveur** qui refait le compte, avec les jours qu'il lit lui-même : un calendrier venu de l'écran n'est jamais cru. Si les jours de travail ne se lisent pas depuis ce poste, la règle « dans N jours » n'agit pas et la phrase « Les règles « dans N jours » n'ont pas agi » le dit. **Limites actuelles** : chaque jour compté prend le rythme en vigueur ce jour-là (celui d'une personne comme celui de l'équipe, tous deux datés) ; un compte limité à un projet ne lit que ses propres jours (pour les cartes confiées à d'autres, son écran propose avec ceux de l'équipe et le serveur décide) ; les rappels, les messages, les boutons d’échéance, l'échéance d'un prêt (jamais avec les jours d'une personne : voir le chapitre 16), la charge, le planning et les écarts des références comptent aussi ces jours ; les répétitions réglées « tous les N jours de travail » comptent aussi ces jours ; les répétitions « tous les N jours », « toutes les N semaines » ou « tous les N mois », dont celles réglées avant cette mise à jour tant qu’on ne change pas leur façon de compter, restent en jours du calendrier. **Projet emprunté** : un projet que l'on vous a prêté compte avec les jours de travail portés par le prêt (ceux de l'équipe qui prête et des personnes nommées dans le projet), et avec eux seuls : aucun jour noté sur votre poste n'y sert, pas même les vôtres (un prêt fait avant cette mise à jour n'en porte aucun : voir le chapitre 16). Cela vaut pour les règles d'échéance, les rappels, les messages, les boutons, l'échéance qui se répète, l'échéance des cartes qui se répètent, la charge du projet, le planning (en-tête, colonnes et barres) et les écarts des références ; la charge partagée du portefeuille compte un projet emprunté avec les jours portés par le prêt, comme son onglet « Charge » (la capacité de chaque personne et les jours dits sous chaque nom restent ceux de votre espace ; voir le [chapitre 16](16-partage-de-projet.md), « Jours de travail portés par un prêt »).
+**Règles d'échéance : « dans N jours de travail ».** Cette règle compte les **jours de travail** qui restent, du jour de la carte au jour d'échéance, **les deux compris**, selon les jours de la **personne nommée responsable de la carte** (rubrique « Mes jours de travail »), sinon ceux de l'équipe. Exemple : semaine du lundi au vendredi, échéance un lundi : « dans 3 jours » agit le **jeudi**. La règle agit dès que ce nombre vaut N **ou moins**, y compris 0 (échéance un jour non travaillé) : une règle n'est donc jamais manquée un jour où l'application est fermée. « Dans 1 jour » n'agit ainsi que le jour d'échéance, s'il est travaillé, comme « aujourd'hui ». La règle agit aussi **après l'échéance**, une seule fois, si elle existait déjà avant l'échéance (une règle créée après n'agit pas sur les cartes déjà en retard) : elle peut donc agir au même tour qu'une règle « est dépassée ». « Est aujourd'hui » et « est dépassée » restent des comparaisons de dates. C'est le **serveur** qui refait le compte, avec les jours qu'il lit lui-même : un calendrier venu de l'écran n'est jamais cru. Si les jours de travail ne se lisent pas depuis ce poste, la règle « dans N jours » n'agit pas et la phrase « Les règles « dans N jours » n'ont pas agi » le dit. **Limites actuelles** : chaque jour compté prend le rythme en vigueur ce jour-là (celui d'une personne comme celui de l'équipe, tous deux datés) ; un compte limité à un projet ne lit que ses propres jours (pour les cartes confiées à d'autres, son écran propose avec ceux de l'équipe et le serveur décide) ; les rappels, les messages, les boutons d’échéance, l'échéance d'un prêt (jamais avec les jours d'une personne : voir le chapitre 16), la charge, le planning et les écarts des références comptent aussi ces jours ; les répétitions réglées « tous les N jours de travail » comptent aussi ces jours ; les répétitions « tous les N jours », « toutes les N semaines » ou « tous les N mois », dont celles réglées avant cette mise à jour tant qu’on ne change pas leur façon de compter, restent en jours du calendrier. **Projet emprunté** : un projet que l'on vous a prêté compte avec les jours de travail portés par le prêt (ceux de l'équipe qui prête et des personnes nommées dans le projet), et avec eux seuls : aucun jour noté sur votre poste n'y sert, pas même les vôtres (un prêt fait avant cette mise à jour n'en porte aucun : voir le chapitre 16). Cela vaut pour les règles d'échéance, les rappels, les messages, les boutons, l'échéance qui se répète, l'échéance des cartes qui se répètent, la charge du projet, le planning (en-tête, colonnes et barres) et les écarts des références ; la charge partagée du portefeuille compte un projet emprunté avec les jours portés par le prêt, comme sa rubrique « Charge » (la capacité de chaque personne et les jours dits sous chaque nom restent ceux de votre espace ; voir le [chapitre 16](16-partage-de-projet.md), « Jours de travail portés par un prêt »).
 
 **Au Journal.** Chaque exécution laisse deux lignes : sur la carte, « Une règle automatique a agi sur cette carte » (lue par qui lit la carte, sans nom ni nombre) ; sur la règle, « Une règle automatique a été appliquée » avec **le nom de la règle** (lue par qui lit le projet entier). Les écritures ordinaires que la règle fait (déplacer, étiqueter, cocher) restent des écritures de **votre** compte. Écrire, changer, désactiver, mettre de côté ou remettre une règle laisse aussi une ligne.
 
@@ -1100,7 +1106,7 @@ Ces nouveautés ne changent que ce que vous voyez : rien n'est écrit dans le pr
 
 **Tableau de bord : répartition des cartes du tableau.** Sous les encarts, une section (un bloc par tableau Kanban de la méthode ; rien si la méthode n'en a pas) compte les cartes du tableau par colonne, par responsable et par étiquette. Ces nombres sont propres au tableau : ils ne changent ni l'avancement, ni les rappels, ni les nombres du projet, et aucun nombre des encarts n'est modifié. Pour un compte qui lit l'archive, les cartes archivées ne sont pas comptées ; un compte qui ne la lit pas les voit comptées et une phrase le dit. Le filtre commun des vues ne restreint pas cette section. Une carte à plusieurs étiquettes compte dans chacune. Un compte qui ne lit pas les colonnes ou les étiquettes voit une phrase à leur place, sans aucun nom. La section est **repliée** quand vous ouvrez le tableau de bord, et ne lit rien tant qu'elle l'est : le bouton « Afficher la répartition des cartes du tableau » la déplie, « Replier la répartition des cartes » la replie.
 
-**Tableau de bord : quatre mesures de l'encart « Avancement ».** Quand la méthode suit la charge, l'encart donne sous quatre libellés distincts les **éléments terminés (en nombre)**, la **part de la charge prévue portée par les actions terminées** (deux actions prévues à 1 j et 9 j, la première terminée : 50 % des actions, 10 % de la charge ; ce n'est pas la valeur acquise en euros du budget ; une action découpée compte pour ses sous-actions chargées, ou pour sa propre charge si aucune ne l'est), la **charge réalisée** (somme des temps saisis dans l'onglet « Temps », qui ne fait jamais avancer le projet) et le **reste à faire** ; un élément sans charge prévue, un reste inconnu, un temps d'une autre unité ou une méthode qui ne suit pas la charge sont dits par une phrase, jamais comptés comme un zéro ; une phrase dit aussi quand la part ne se compte pas sur le même prévu que l'onglet « Temps », d'où vient le reste à faire. Vérifié sous Linux seulement (e2e `mandat-l3-3-kpi.spec.ts`) ; **Windows non vérifié**.
+**Tableau de bord : quatre mesures de l'encart « Avancement ».** Quand la méthode suit la charge, l'encart donne sous quatre libellés distincts les **éléments terminés (en nombre)**, la **part de la charge prévue portée par les actions terminées** (deux actions prévues à 1 j et 9 j, la première terminée : 50 % des actions, 10 % de la charge ; ce n'est pas la valeur acquise en euros du budget ; une action découpée compte pour ses sous-actions chargées, ou pour sa propre charge si aucune ne l'est), la **charge réalisée** (somme des temps saisis dans la rubrique « Temps », qui ne fait jamais avancer le projet) et le **reste à faire** ; un élément sans charge prévue, un reste inconnu, un temps d'une autre unité ou une méthode qui ne suit pas la charge sont dits par une phrase, jamais comptés comme un zéro ; une phrase dit aussi quand la part ne se compte pas sur le même prévu que la rubrique « Temps », d'où vient le reste à faire. Vérifié sous Linux seulement (e2e `mandat-l3-3-kpi.spec.ts`) ; **Windows non vérifié**.
 
 **Ce qui est gardé.** Le mode et le jour du Calendrier, l'échelle et le regroupement du Planning, le repli de la section sont gardés tant que l'application reste ouverte et que vous restez dans ce projet (changer de vue puis revenir les retrouve). Changer de projet ou de compte les remet à zéro ; ils ne sont jamais écrits sur le disque ni partagés.
 
@@ -1123,7 +1129,7 @@ Dans la vue **Calendrier**, une pastille se change de jour **à la souris** ou *
 
 Chaque vue **Planning** propose deux affichages, au choix par les boutons « Frise » et « Gantt » à droite du bouton « Filtrer ». La **frise reste l'affichage de départ** et ne change pas. Le choix est gardé tant que l'application reste ouverte, pour ce projet et cette vue ; il n'est jamais écrit sur le disque.
 
-**Ce que montre le Gantt.** Une barre par élément daté (sa période est la même que sur la frise : début, échéance, date) ; un **jalon** (losange) pour un élément qui n'a qu'une date ou dont le type est un jalon ; les **jalons d'étape** prévus, en lecture (leurs dates se changent dans l'onglet « Étapes et jalons ») ; une **flèche** pour chaque dépendance (« dépend de ») entre deux éléments du projet. Les jours non travaillés de l'**équipe** sont hachurés (une demi-journée plus légèrement). Les éléments sans date sont listés sous « Non planifiés ». Le filtre commun des vues s'applique aussi au Gantt.
+**Ce que montre le Gantt.** Une barre par élément daté (sa période est la même que sur la frise : début, échéance, date) ; un **jalon** (losange) pour un élément qui n'a qu'une date ou dont le type est un jalon ; les **jalons d'étape** prévus, en lecture (leurs dates se changent dans la rubrique « Étapes et jalons ») ; une **flèche** pour chaque dépendance (« dépend de ») entre deux éléments du projet. Les jours non travaillés de l'**équipe** sont hachurés (une demi-journée plus légèrement). Les éléments sans date sont listés sous « Non planifiés ». Le filtre commun des vues s'applique aussi au Gantt.
 
 **Chemin critique et marges.** Sous le diagramme, une liste donne pour chaque ligne le début, la fin, la durée en jours de travail, la **marge totale**, la **marge libre**, « critique » (oui ou non) et les prédécesseurs. Un élément **critique** (marge nulle ou négative) a une barre à bord épais marquée « ! », pas seulement une couleur. Les marges se comptent en **jours de travail de la personne en charge** de chaque élément (son responsable), au plus près de la réalité : ses jours de la semaine, ses absences, ses demi-journées et ses changements de rythme datés. La colonne **« Jours comptés »** dit d'où viennent les jours de chaque ligne (« jours de Paule », « jours de l'équipe », « jours du projet » pour un projet prêté). Un élément sans responsable, ou dont le responsable n'a pas de jours renseignés, compte sur les jours de l'équipe. Si votre compte ne peut pas lire les jours de cette personne, la ligne compte sur les jours de l'équipe et le dit (« jours de l'équipe : jours de Paule non lus »). Dans une chaîne, la marge de chaque élément se compte sur ses propres jours, et un retard sur une dépendance se compte sur les jours de l'élément dont on dépend. Si les jours de l'équipe ne se lisent pas depuis ce poste, aucune marge n'est affichée et une phrase le dit. Les hachures du diagramme restent celles de l'équipe. Le calcul **ne déplace aucune date** : il compare les dates prévues. Une marge négative veut dire qu'un élément commence avant la fin de celui dont il dépend : la section « Retards sur une dépendance » le dit. Règles proposées, écrites aussi à l'écran : les éléments **annulés** sont hors du calcul ; les éléments **terminés** gardent leurs dates et comptent ; une dépendance vers un autre projet, dans un sens comme dans l'autre (« dépend de » un élément d'ailleurs, ou un élément d'ailleurs en dépend), est montrée comme une mention sous la liste et n'entre pas dans le calcul ; des dépendances en boucle sont écartées et listées.
 
@@ -1139,13 +1145,13 @@ Chaque vue **Planning** propose deux affichages, au choix par les boutons « Fri
 
 **Lien posé sur une tâche qui a des sous-éléments (comme Microsoft Project).** Un lien « fin → début » ou « début → début » posé sur un parent vaut pour **chacun de ses sous-éléments**, à toute profondeur : au recalcul, ceux qui commencent trop tôt sont repoussés (le parent, lui, n'est jamais écrit : sa barre suit ses sous-éléments). Un parent placé **avant** un autre élément finit avec son dernier sous-élément : son successeur part de là, et la marge de chaque sous-élément en tient compte. Un lien « fin → fin » ou « début → fin » vers un parent ne contraint que sa barre ; s'il n'est pas tenu, la proposition le dit. Un lien entre un parent et l'un de ses propres sous-éléments est ignoré, de même qu'un lien posé sur un élément annulé. Un **jalon relié au début** d'une tâche (« début → début » ou « début → fin ») se place le jour où elle commence, et non plus la veille. Dans « Retards sur une dépendance », seul le lien écrit sur le parent est listé.
 
-**Marges, chemin critique et référence dans le diagramme.** Au-dessus du diagramme, une phrase donne la **fin du planning** et le nombre d'éléments critiques. Un **trait pointillé** après une barre montre sa marge totale (jusqu'à sa fin au plus tard). La case **« Chemin critique seulement »** ne montre que les éléments critiques, dans le diagramme et dans la liste (un élément sous un parent replié reste caché : dépliez-le). **« Enregistrer une référence… »** garde l'état actuel du projet comme référence (planning de référence de Microsoft Project), sous le nom de votre choix ; elle n'est jamais modifiée et se retrouve dans l'onglet « Références » quand il existe. Dès qu'une référence existe, **« Comparer à la référence »** (la plus récente par défaut, ou « aucune ») dessine une **barre grise** sous chaque barre aux dates de la référence, ajoute à la liste les colonnes **« Début réf. »**, **« Fin réf. »** et **« Écart de fin »** (en jours de travail : « 2 jours de retard », « à l'heure », « 1 jour d'avance » ; « ajouté depuis » pour un élément créé après la référence), et la phrase du haut dit la fin à la référence et l'écart. La barre grise d'un parent va de son premier à son dernier sous-élément à la référence. Un **jalon** a lui aussi son trait de marge et, sous le losange, un petit **repère gris** au jour du jalon à la référence ; la barre d'un parent montre sa barre grise et son trait comme une tâche.
+**Marges, chemin critique et référence dans le diagramme.** Au-dessus du diagramme, une phrase donne la **fin du planning** et le nombre d'éléments critiques. Un **trait pointillé** après une barre montre sa marge totale (jusqu'à sa fin au plus tard). La case **« Chemin critique seulement »** ne montre que les éléments critiques, dans le diagramme et dans la liste (un élément sous un parent replié reste caché : dépliez-le). **« Enregistrer une référence… »** garde l'état actuel du projet comme référence (planning de référence de Microsoft Project), sous le nom de votre choix ; elle n'est jamais modifiée et se retrouve dans la rubrique « Références » quand elle existe. Dès qu'une référence existe, **« Comparer à la référence »** (la plus récente par défaut, ou « aucune ») dessine une **barre grise** sous chaque barre aux dates de la référence, ajoute à la liste les colonnes **« Début réf. »**, **« Fin réf. »** et **« Écart de fin »** (en jours de travail : « 2 jours de retard », « à l'heure », « 1 jour d'avance » ; « ajouté depuis » pour un élément créé après la référence), et la phrase du haut dit la fin à la référence et l'écart. La barre grise d'un parent va de son premier à son dernier sous-élément à la référence. Un **jalon** a lui aussi son trait de marge et, sous le losange, un petit **repère gris** au jour du jalon à la référence ; la barre d'un parent montre sa barre grise et son trait comme une tâche.
 
-**Suivre le réel (comme Microsoft Project).** Dans la liste sous le diagramme, les colonnes **« % achevé »**, **« Début réel »** et **« Fin réelle »** donnent l'avancement de chaque élément. Le bouton **« Avancement »** de la colonne « % achevé » ouvre la saisie : pourcentage achevé (0 à 100), début réel, fin réelle (AAAA-MM-JJ). Dès que vous tapez un pourcentage, les dates exigées sont **proposées**, comme Microsoft Project : au-dessus de 0 %, le début réel au début prévu ; à 100 %, la fin réelle à la fin prévue (jamais après aujourd'hui) ; changez-les si la réalité est autre (une date que vous tapez n'est jamais remplacée). Règles, dites au bon champ : une fin réelle exige un début réel, le même jour ou avant, et vaut 100 % ; 100 % exige une fin réelle ; un pourcentage au-dessus de 0 exige un début réel ; aucune date réelle après aujourd'hui ni hors de 2000 à 2999. « Annuler » remet l'avancement d'avant (si personne ne l'a changé entre-temps). Dans le diagramme, un **trait sombre en bas de la barre** montre la part achevée. L'avancement d'une tâche qui a des **sous-éléments** n'est pas saisi : il est **calculé** (pondéré par la durée en jours de travail de chacun, annulés exclus), avec le début réel le plus tôt et la fin réelle quand tous sont finis. Avec une référence, **« Écart de fin »** compare la référence à la **fin réelle** quand elle est saisie (sinon à la fin prévue). **« Recalculer le planning… »** respecte le réel, quel que soit le mode : une tâche qui a un début réel est placée à ses dates réelles (« aligné sur le réel » dans la proposition, même vers le passé) — avec sa fin réelle si elle est finie, sinon avec sa durée en jours de travail depuis son début réel — et ses successeurs partent de là ; un lien qui voudrait la repousser ne la déplace pas, la proposition le dit. L'avancement saisi n'est jamais changé par le recalcul ni par les gestes du Gantt. Limites : le reste d'une tâche en retard n'est pas reporté après aujourd'hui (comme Microsoft Project par défaut) ; la saisie se fait dans la liste du Gantt, pas dans la fiche de l'élément ; l'avancement d'un fichier MS Project importé n'est pas repris ; la valeur acquise de l'onglet Budget ne lit pas encore le pourcentage achevé ; glisser une barre au Gantt peut encore repousser une tâche commencée qui n'est pas « terminée » (le recalcul la remet sur son réel) ; la phrase « Référence n° … : fin le … » compare la fin prévue du planning.
+**Suivre le réel (comme Microsoft Project).** Dans la liste sous le diagramme, les colonnes **« % achevé »**, **« Début réel »** et **« Fin réelle »** donnent l'avancement de chaque élément. Le bouton **« Avancement »** de la colonne « % achevé » ouvre la saisie : pourcentage achevé (0 à 100), début réel, fin réelle (AAAA-MM-JJ). Dès que vous tapez un pourcentage, les dates exigées sont **proposées**, comme Microsoft Project : au-dessus de 0 %, le début réel au début prévu ; à 100 %, la fin réelle à la fin prévue (jamais après aujourd'hui) ; changez-les si la réalité est autre (une date que vous tapez n'est jamais remplacée). Règles, dites au bon champ : une fin réelle exige un début réel, le même jour ou avant, et vaut 100 % ; 100 % exige une fin réelle ; un pourcentage au-dessus de 0 exige un début réel ; aucune date réelle après aujourd'hui ni hors de 2000 à 2999. « Annuler » remet l'avancement d'avant (si personne ne l'a changé entre-temps). Dans le diagramme, un **trait sombre en bas de la barre** montre la part achevée. L'avancement d'une tâche qui a des **sous-éléments** n'est pas saisi : il est **calculé** (pondéré par la durée en jours de travail de chacun, annulés exclus), avec le début réel le plus tôt et la fin réelle quand tous sont finis. Avec une référence, **« Écart de fin »** compare la référence à la **fin réelle** quand elle est saisie (sinon à la fin prévue). **« Recalculer le planning… »** respecte le réel, quel que soit le mode : une tâche qui a un début réel est placée à ses dates réelles (« aligné sur le réel » dans la proposition, même vers le passé) — avec sa fin réelle si elle est finie, sinon avec sa durée en jours de travail depuis son début réel — et ses successeurs partent de là ; un lien qui voudrait la repousser ne la déplace pas, la proposition le dit. L'avancement saisi n'est jamais changé par le recalcul ni par les gestes du Gantt. Limites : le reste d'une tâche en retard n'est pas reporté après aujourd'hui (comme Microsoft Project par défaut) ; la saisie se fait dans la liste du Gantt, pas dans la fiche de l'élément ; l'avancement d'un fichier MS Project importé n'est pas repris ; la valeur acquise de la rubrique Budget ne lit pas encore le pourcentage achevé ; glisser une barre au Gantt peut encore repousser une tâche commencée qui n'est pas « terminée » (le recalcul la remet sur son réel) ; la phrase « Référence n° … : fin le … » compare la fin prévue du planning.
 
 **Un seul « Annuler ».** Un geste et ses successeurs repoussés (ou un lien ajouté ou changé et ses successeurs repoussés) forment **une seule action** : un seul « Annuler » remet toutes les dates, en commençant par le dernier élément écrit, puis le lien. Un élément que quelqu'un a changé entre-temps n'est pas touché, et la phrase le dit (« 3 remis, 1 gardé : R-15 changé à la main depuis. »). Les éléments s'écrivent un par un ; si une écriture échoue en cours de route (élément changé entre-temps, droit), l'écriture s'arrête, la phrase dit ce qui n'a pas été écrit et pourquoi, et « Annuler » remet ce qui a été écrit.
 
-**Limites des liens typés.** Un type ou un décalage ne se donne qu'à une dépendance entre deux éléments du **même projet** : une dépendance vers un autre projet reste « fin → début, 0 jour ». L'onglet « Dépendances » et le portefeuille ne comparent pas les dates d'un lien typé (« dates contrôlées dans le Gantt du projet ») ; ils signalent toujours un amont supprimé, annulé ou en retard. La fiche d'un élément ne montre pas le type d'un lien. Les « types » et « décalages » des liens d'un fichier MS Project importé restent des colonnes de texte : ils ne deviennent pas des liens typés. Un compte qui n'a reçu que le droit « Créer un lien » ne peut pas changer un type (droit « Modifier un lien »). Deux liens de types différents entre les deux mêmes éléments sont impossibles.
+**Limites des liens typés.** Un type ou un décalage ne se donne qu'à une dépendance entre deux éléments du **même projet** : une dépendance vers un autre projet reste « fin → début, 0 jour ». La rubrique « Dépendances » et le portefeuille ne comparent pas les dates d'un lien typé (« dates contrôlées dans le Gantt du projet ») ; ils signalent toujours un amont supprimé, annulé ou en retard. La fiche d'un élément ne montre pas le type d'un lien. Les « types » et « décalages » des liens d'un fichier MS Project importé restent des colonnes de texte : ils ne deviennent pas des liens typés. Un compte qui n'a reçu que le droit « Créer un lien » ne peut pas changer un type (droit « Modifier un lien »). Deux liens de types différents entre les deux mêmes éléments sont impossibles.
 
 **Même lien sur deux postes.** Si deux personnes posent, chacune sur son poste et avant de synchroniser, une dépendance entre les deux mêmes éléments, un seul lien reste après la synchronisation, le même sur tous les postes ; s'ils n'avaient pas le même type ou le même décalage, c'est celui de l'un des deux postes qui est gardé (le logiciel le choisit, pas la date) : relisez-le dans la liste et changez-le par « Changer… » au besoin. Une modification faite hors ligne sur le lien qui n'est pas gardé peut être refusée à la synchronisation : refaites-la sur le lien gardé. Un même lien retiré sur deux postes est simplement retiré.
 
@@ -1167,9 +1173,9 @@ Le Gantt fonctionne sans réseau : il n'appelle aucun serveur et n'emploie que l
 
 ### Les sprints
 
-L'onglet **« Suivi des sprints »** (groupe « Pilotage ») apparaît seulement si la méthode du projet déclare son **suivi agile**. Aucune méthode n'est agile « par défaut » : c'est la méthode qui dit quel type d'élément est le sprint, quel type porte des points, par quel champ, et quel champ range un élément dans un sprint. Les méthodes fournies ne le déclarent pas d'office : pour l'ajouter, créez un brouillon de la méthode dans **Méthodes**, ouvrez l'onglet « Types d'éléments », dépliez **« Suivi agile (sprints et points) »**, choisissez le type du sprint (il doit avoir une date de début, une date de fin et des statuts), le type qui porte les points, son champ de points (un nombre) et son champ « Sprint » (une référence vers le type du sprint). L'unité affichée (« points », « jours »…) et le nombre de sprints terminés pris dans la vélocité moyenne sont des **valeurs d'exemple, modifiables**. « Écrire le suivi agile dans le brouillon » ne fait que modifier le brouillon : rien n'est enregistré avant « Enregistrer le brouillon », et une méthode dont le suivi agile est incohérent ne se publie pas (« Vérifier » dit pourquoi). Si une méthode reçue d'ailleurs porte un suivi agile incohérent, l'onglet reste masqué, sans erreur.
+La rubrique **« Suivi des sprints »** (famille « Piloter » du menu du projet) apparaît seulement si la méthode du projet déclare son **suivi agile**. Aucune méthode n'est agile « par défaut » : c'est la méthode qui dit quel type d'élément est le sprint, quel type porte des points, par quel champ, et quel champ range un élément dans un sprint. Les méthodes fournies ne le déclarent pas d'office : pour l'ajouter, créez un brouillon de la méthode dans **Méthodes**, ouvrez l'onglet « Types d'éléments », dépliez **« Suivi agile (sprints et points) »**, choisissez le type du sprint (il doit avoir une date de début, une date de fin et des statuts), le type qui porte les points, son champ de points (un nombre) et son champ « Sprint » (une référence vers le type du sprint). L'unité affichée (« points », « jours »…) et le nombre de sprints terminés pris dans la vélocité moyenne sont des **valeurs d'exemple, modifiables**. « Écrire le suivi agile dans le brouillon » ne fait que modifier le brouillon : rien n'est enregistré avant « Enregistrer le brouillon », et une méthode dont le suivi agile est incohérent ne se publie pas (« Vérifier » dit pourquoi). Si une méthode reçue d'ailleurs porte un suivi agile incohérent, la rubrique reste masquée, sans erreur.
 
-**Totaux.** Pour chaque sprint : ses dates, son avancement, les points **engagés** (éléments rangés dans le sprint), **faits** (statut de catégorie « terminé ») et **restants**, et le nombre d'éléments sans points. Un élément **annulé** sort des totaux, et une phrase le dit. Sous le tableau, la liste des éléments de chaque sprint ; un clic sur un sprint ou un élément ouvre sa fiche. Pour ranger un élément dans un sprint, remplissez son champ « Sprint » dans sa fiche : l'onglet ne modifie rien. **Carnet hors sprint** : les points des éléments ni faits ni annulés qui ne sont rangés dans aucun sprint.
+**Totaux.** Pour chaque sprint : ses dates, son avancement, les points **engagés** (éléments rangés dans le sprint), **faits** (statut de catégorie « terminé ») et **restants**, et le nombre d'éléments sans points. Un élément **annulé** sort des totaux, et une phrase le dit. Sous le tableau, la liste des éléments de chaque sprint ; un clic sur un sprint ou un élément ouvre sa fiche. Pour ranger un élément dans un sprint, remplissez son champ « Sprint » dans sa fiche : la rubrique ne modifie rien. **Carnet hors sprint** : les points des éléments ni faits ni annulés qui ne sont rangés dans aucun sprint.
 
 **Vélocité.** Points faits des sprints **terminés** (statut de catégorie « terminé »), en tableau et en barres « engagé / fait » (avec le tableau équivalent sous « Voir les données du graphique »), et la moyenne des derniers sprints terminés (leur nombre vient de la méthode). La vélocité se calcule d'après l'appartenance **actuelle** des éléments aux sprints.
 
@@ -1177,7 +1183,7 @@ L'onglet **« Suivi des sprints »** (groupe « Pilotage ») apparaît seulement
 
 **Droits et copies.** Le burndown n'est lu que par un compte qui lit tout l'historique et tous les éléments du projet ; sinon, la phrase « Burndown indisponible : historique partiel » s'affiche et rien n'est demandé. Dans une copie partielle, les totaux ne portent que sur les éléments visibles dans votre périmètre, et une phrase le dit.
 
-L'onglet fonctionne sans réseau et suit le thème clair ou sombre ; à l'impression, les tableaux des graphiques sont ouverts.
+La rubrique fonctionne sans réseau et suit le thème clair ou sombre ; à l'impression, les tableaux des graphiques sont ouverts.
 
 ## Exporter une vue
 
@@ -1227,7 +1233,7 @@ dit.
 L’encart **Météo du projet** montre la météo du dernier **point d’avancement** : un symbole et un mot — « ☀ Bon »,
 « ⛅ À surveiller » ou « ⛈ En difficulté » —, la date du point, la dernière personne qui l’a modifié (à défaut, celle qui
 l’a fait) et son commentaire. Sans point, il affiche
-« Aucun point d’avancement. ». Le bouton **Points d’avancement** ouvre l’onglet du même nom (groupe Pilotage).
+« Aucun point d’avancement. ». Le bouton **Points d’avancement** ouvre la rubrique du même nom (famille « Piloter » du menu du projet).
 
 La météo est **choisie par la personne** qui fait le point : le logiciel ne la calcule jamais et n’en propose aucune
 d’avance ; les retards et l’avancement restent à côté, dans les autres encarts. Pour faire un point : **Nouveau point**,
@@ -1245,10 +1251,10 @@ s’il n’y a rien de comparable, ou si vous ne lisez aucun élément du projet
 Faire ou modifier un point demande le droit de modifier le projet ; un projet clos ne reçoit plus de point, mais ses
 points se lisent. En équipe, un point fait sur un poste arrive sur les autres avec son cliché, tel qu’il a été pris.
 
-Chaque point propose **Préparer le rapport** : l’onglet « Communications » (voir le [chapitre 15](15-communications.md)) s’ouvre
+Chaque point propose **Préparer le rapport** : la rubrique « Communications » (voir le [chapitre 15](15-communications.md)) s’ouvre
 sur ce point et en reprend seulement les valeurs, avec le bandeau « Rapport du point du JJ/MM/AAAA » et le texte « Rapport d’avancement
 ou de comité » déjà choisi (ou prêt à ajouter) ; ouvert directement, il reprend le dernier point. Les retards, éléments bloqués, décisions attendues, risques ouverts et écarts à la référence
-(en jours de travail de l’équipe, comme l’onglet « Références ») sont gardés au jour du point et ne changent plus ; un point plus
+(en jours de travail de l’équipe, comme la rubrique « Références ») sont gardés au jour du point et ne changent plus ; un point plus
 ancien qui ne les a pas porte la mention **Historique incomplet** et ces parties restent « à compléter », jamais remplies avec les
 données du jour. Un point fait par une personne qui ne lisait pas tout le projet laisse de même « à compléter » les parties qu’elle
 ne pouvait pas voir entières, pour tout lecteur, et le rapport le dit. Le point garde un seul nom : celui de la **personne
@@ -1263,7 +1269,7 @@ dans l’export anonymisé, comme il le reste déjà dans l’historique de l’
 logiciel, avec les mêmes données que le rapport, une diapositive par partie : titre et météo, fait depuis le dernier point,
 avancement, retards (tableau), éléments bloqués, écarts, risques ouverts, décisions attendues, prochaines échéances. Il
 n’utilise pas le modèle PowerPoint de votre organisation : pour cela, la génération de documents depuis un modèle reste
-disponible (onglet « Documents »). Le fichier est enregistré à l’endroit choisi, hors du dossier de l’espace ; il ne contient
+disponible (rubrique « Documents »). Le fichier est enregistré à l’endroit choisi, hors du dossier de l’espace ; il ne contient
 ni lien ni macro, et des images seulement si vous en ajoutez (ci-dessous). L’avancement y est une tuile datée : « Arrêté au » jour du point (valeur de ce jour-là), avec sa
 source.
 
@@ -1276,7 +1282,7 @@ rouvrant « Notes et images du diaporama… ». Une fois le point diffusé en di
 seulement ; corrigez alors le diaporama diffusé dans « Documents », « Modifier dans Project OS » (ordre des diapositives, notes, texte).
 Un compte qui ne lit pas tout le projet et ses totaux du budget ne voit pas ces choix et ne peut pas les changer.
 
-**Préparer la réunion de comité…** ouvre l’onglet « Réunions » sur ce point : la prochaine réunion ouverte à venir est proposée (choisissez-en
+**Préparer la réunion de comité…** ouvre la rubrique « Réunions » sur ce point : la prochaine réunion ouverte à venir est proposée (choisissez-en
 une autre, ou une nouvelle réunion). Les décisions attendues du point sont ajoutées à l’ordre du jour, et ses pièces sont jointes au
 dossier de séance à leur version du point (d’un document diffusé plusieurs fois, la dernière édition diffusée, à sa version). Voir le
 [chapitre 9](09-reunions-enregistrements.md).
@@ -1344,7 +1350,7 @@ existant n’est remplacé que si vous l’avez confirmé. Le bouton n’appara�
 
 **Imprimer**, à côté, imprime l’écran du tableau de bord par la fenêtre d’impression de votre système (choix de
 l’imprimante, ou « Enregistrer au format PDF ») : seule la partie du tableau de bord est imprimée, sous un titre avec le
-nom du projet et la date ; le menu, les onglets du projet et les boutons ne sortent pas. Les graphiques sont imprimés,
+nom du projet et la date ; le menu, la barre des parties et les boutons ne sortent pas. Les graphiques sont imprimés,
 avec leurs tableaux de données ouverts. En thème sombre, le texte est imprimé en foncé sur la page claire. Un tableau de
 bord plus long qu’une page continue sur les pages suivantes. L’impression ne lit et n’écrit rien. Essayé sous Linux par le
 chantier (fenêtre d’impression remplacée par une sonde, rendu imprimé de Chromium relu) ; la fenêtre d’impression réelle
@@ -1352,8 +1358,8 @@ sous Windows n’est pas encore vérifiée.
 
 ## Fiche projet et historique
 
-L’onglet **Fiche projet** regroupe les informations du projet (code, objectif, dates…), éventuellement en sections, et
-les commandes de migration, de clôture et de suppression. L’onglet **Historique** retrace chaque modification avec son auteur ; il
+La rubrique **Fiche projet** regroupe les informations du projet (code, objectif, dates…), éventuellement en sections, et
+les commandes de migration, de clôture et de suppression. La rubrique **Historique** retrace chaque modification avec son auteur ; cet historique
 est conservé après redémarrage. Dans l’Historique, la case **Commentaires uniquement** n’affiche que les commentaires et le bouton
 **Afficher plus** lit plus loin dans le passé (voir le guide de l’historique).
 
@@ -1364,8 +1370,8 @@ est conservé après redémarrage. Dans l’Historique, la case **Commentaires u
 ## Éléments supprimés
 
 Quand vous supprimez un élément depuis sa fiche, rien n’est effacé : il quitte les vues et le tableau de bord, et se
-retrouve dans l’onglet **Éléments supprimés** du projet (famille « Projet », après « Historique »). Le message de
-confirmation de la suppression le rappelle : « Vous pourrez le restaurer depuis l’onglet « Éléments supprimés » du
+retrouve dans la rubrique **Éléments supprimés** du projet (famille « Produire » du menu du projet). Le message de
+confirmation de la suppression le rappelle : « Vous pourrez le restaurer depuis la rubrique « Éléments supprimés » du
 projet. »
 
 Chaque ligne indique la référence, le titre, le type, puis « le … par … » (la date et le nom de la personne qui l’a
@@ -1375,16 +1381,16 @@ reparaît dans toutes ses vues. Un message dit où il est revenu : « A-1 « Tit
 Les boutons **Ce projet** et **Tous les projets** choisissent l’étendue de la liste.
 
 **Ouvrir la fiche d’un élément supprimé.** Trois chemins mènent à sa fiche, qui montre « Cet élément a été supprimé le … »
-et le bouton **Restaurer** (« Restaurer A-1 »). Depuis l’onglet, le bouton **Ouvrir** (« Ouvrir A-1 ») de la ligne.
+et le bouton **Restaurer** (« Restaurer A-1 »). Depuis la rubrique, le bouton **Ouvrir** (« Ouvrir A-1 ») de la ligne.
 Depuis l’**Historique** du projet, la ligne de l’élément supprimé est un bouton. Par un lien direct (une référence ouverte
 depuis un autre écran), la fiche s’ouvre si l’élément appartient au projet demandé. Restaurer depuis la fiche remet
-l’élément en place : la ligne disparaît de l’onglet et le focus passe à la ligne suivante, ou au titre de l’onglet
+l’élément en place : la ligne disparaît de la rubrique et le focus passe à la ligne suivante, ou au titre de la rubrique
 quand il n’en reste plus. Ouvrir une fiche n’écrit rien. Dans la fiche d’un élément supprimé, enregistrer un changement
 est refusé : « Cet élément est supprimé : restaurez-le avant de le modifier. »
 
 - Dans un projet clôturé ou archivé, « Restaurer » est désactivé et l’écran en dit la raison : rouvrez ou désarchivez le
   projet d’abord.
-- Si votre compte n’a pas le droit de restaurer, le bouton est désactivé et l’écran le dit ; la lecture de l’onglet
+- Si votre compte n’a pas le droit de restaurer, le bouton est désactivé et l’écran le dit ; la lecture de la rubrique
   n’inscrit aucun refus au Journal. Dans la fiche d’un élément supprimé, un compte qui ne peut pas restaurer voit la phrase
   « Votre compte ne peut pas restaurer d’élément dans ce projet. » et n’a pas le bouton.
 - Seul un compte qui lit **tout le projet** peut ouvrir la fiche d’un élément supprimé. Un compte à lecture partielle ou
@@ -1395,7 +1401,7 @@ est refusé : « Cet élément est supprimé : restaurez-le avant de le modifier
   est supprimé est fermée et ne se rouvre pas toute seule.
 - Seuls les éléments supprimés depuis leur fiche se retrouvent ici. Les dépendances retirées, les cases à cocher
   retirées, les points d’ordre du jour, les participants et les pièces jointes d’une réunion supprimés ne passent pas
-  par cet onglet.
+  par cette rubrique.
 - Rien ne se vide et rien ne s’efface tout seul : aucune suppression définitive n’est proposée. Un projet entier se
   retire autrement : voir « Supprimer un projet » ci-dessous.
 - L’Historique du projet garde la suppression puis la restauration.
@@ -1435,7 +1441,7 @@ d’employer la suppression d’un projet : un poste plus ancien ne sait pas la 
 **Ce qui n’est pas fait.** Aucune suppression définitive, aucun vidage, aucun délai : un projet supprimé reste supprimé
 jusqu’à ce que vous le restauriez. Les dépendances d’autres projets vers ce projet ne sont pas retirées. Tant que le projet est
 supprimé, la fiche d’un de ses éléments supprimés ne s’ouvre pas (restaurez d’abord le projet) ; ensuite, elle s’ouvre par
-l’Historique, l’onglet « Éléments supprimés » ou un lien direct, comme décrit dans « Éléments supprimés ».
+l’Historique, la rubrique « Éléments supprimés » ou un lien direct, comme décrit dans « Éléments supprimés ».
 
 **Ce qui n’est pas essayé.** Windows, une vraie personne devant l’écran, un lecteur d’écran, deux postes réels (les
 essais simulent deux postes et un point dans un seul processus) et la migration de la base d’un espace réel : seuls des
@@ -1474,7 +1480,7 @@ On imprime 30 colonnes, 500 cartes par colonne et 2 000 cartes au plus à la foi
 
 ## Les schémas
 
-L’onglet **Schémas** d’un projet sert à dessiner, au choix :
+La rubrique **Schémas** d’un projet sert à dessiner, au choix :
 
 - une **carte d’idées** : une idée centrale et ses branches ;
 - une **procédure** : des étapes, des décisions, un début et une fin, rangés par acteur ;
@@ -1483,12 +1489,12 @@ L’onglet **Schémas** d’un projet sert à dessiner, au choix :
 
 Il est présent dès que la méthode du projet a un type de document.
 
-Un schéma est un **document du projet**. Il se retrouve donc aussi dans l’onglet « Documents », avec ses versions.
+Un schéma est un **document du projet**. Il se retrouve donc aussi dans la rubrique « Documents », avec ses versions.
 **Chaque enregistrement fait une nouvelle version** ; les versions précédentes sont gardées.
 
 ### Créer un schéma
 
-1. Ouvrez l’onglet **Schémas**, puis cliquez sur **Nouveau schéma**.
+1. Ouvrez la rubrique **Schémas**, puis cliquez sur **Nouveau schéma**.
 2. Donnez un titre et choisissez la sorte : **Carte d’idées**, **Procédure** ou **Tableau blanc**. Si la méthode a
    plusieurs types de document, choisissez-en un.
 3. Cliquez sur **Créer le schéma** : il s’ouvre avec son premier nœud (le titre, pour une carte ; « Début », pour une
@@ -1682,7 +1688,7 @@ choix ; un fichier existant n’est remplacé qu’après votre confirmation.
   et le dit en haut de l’éditeur ; rien n’est considéré comme modifié. Pour repartir de cette version, choisissez
   **Repartir de cette version** : **Enregistrer** fait alors la version suivante à partir d’elle, rien d’ancien n’est
   réécrit. Les exports reviennent après cet enregistrement. Si aucune n’est valide, ou si le fichier a été altéré sur le
-  disque, l’application refuse de l’ouvrir et dit pourquoi ; les versions restent dans l’onglet « Documents ».
+  disque, l’application refuse de l’ouvrir et dit pourquoi ; les versions restent dans la rubrique « Documents ».
 - Un schéma **écrit par une version plus récente de l’application** (sur un autre poste, par exemple) n’est pas lu par
   une version plus ancienne. L’application le dit, ouvre la dernière version qu’elle sait lire **en lecture seule** et
   n’enregistre rien : le travail fait sur l’autre poste n’est jamais masqué. Mettez l’application à jour pour modifier ce
@@ -1696,7 +1702,7 @@ choix ; un fichier existant n’est remplacé qu’après votre confirmation.
   « Enregistrer une version d’un schéma » ne suffit pas à cette reprise : la personne doit aussi avoir le droit
   d’importer un document (ou d’en générer un) pour une création, et d’importer une version (ou de générer le
   document) pour une nouvelle version. Sinon, la reprise est refusée sur les autres postes.
-- Dans l’onglet « Documents », le bouton **Ouvrir dans Schémas** mène au schéma. « Ouvrir pour modifier » lancerait un
+- Dans la rubrique « Documents », le bouton **Ouvrir dans Schémas** mène au schéma. « Ouvrir pour modifier » lancerait un
   programme du poste, qui ne connaît pas ce format.
 - La mention « React Flow », en bas du dessin, nomme la bibliothèque qui l’affiche. Un clic dessus n’ouvre rien.
 
@@ -1716,7 +1722,7 @@ n’est pas affiché) :
 Ces cinq groupes sont ceux **du projet** ; les cartes d’un tableau ont leur propre groupe, sous eux (voir « Rappels des cartes du
 tableau »). Un élément n’apparaît qu’une fois, dans le premier groupe qui le concerne. Chaque ligne donne la référence, le titre, le
 projet et l’échéance en toutes lettres (« en retard de 3 jours de travail », « aujourd’hui », « demain », « dans 3 jours de travail ») ; un clic
-ouvre l’élément (ou l’onglet « Étapes et jalons »). Échap ferme le panneau. Un élément supprimé n’est pas compté ; restauré,
+ouvre l’élément (ou la rubrique « Étapes et jalons »). Échap ferme le panneau. Un élément supprimé n’est pas compté ; restauré,
 il l’est de nouveau. Les copies partielles reçues n’ont pas de rappel. Quand votre compte ne lit pas un projet, le panneau
 le dit au lieu d’afficher une liste vide.
 
@@ -1805,7 +1811,7 @@ concerne » y montre aussi les décisions dont vous êtes le décideur : c’est
 
 L’encart **Jalons à surveiller**, placé juste après « Décisions à prendre », dit quel jalon risque de glisser : jalon **dépassé**, jalon
 **proche** (mêmes jours que le centre « Rappels »), fin d’étape dépassée ou proche, et jalon **menacé par un prédécesseur en retard**
-(même conflit que l’onglet « Dépendances ») ; chaque ligne donne le projet et le responsable, et le prédécesseur s’ouvre depuis la ligne.
+(même conflit que la rubrique « Dépendances ») ; chaque ligne donne le projet et le responsable, et le prédécesseur s’ouvre depuis la ligne.
 Un objet que votre compte ne lit pas n’y apparaît jamais ; si votre compte ne lit pas les dépendances, l’encart le dit.
 Chaque ligne dit aussi l’échéance en toutes lettres, comme le centre « Rappels » : « dans 3 jours de travail », « demain », « au prochain
 jour de travail », « en retard de 2 jours de travail »… Ce sont les jours de travail de la personne responsable du jalon, sinon ceux de
@@ -1870,7 +1876,7 @@ archivés** qui suivent la **même méthode** (toutes versions), les plus récen
 et le titre du document, et sa version. Un document y figure quand son titre ou son modèle contient « bilan », « REX » ou « retour
 d’expérience », et qu’il a au moins une version. Seuls les bilans et les retours d’expérience sont listés.
 
-**Ouvrir** mène à l’onglet **Documents** du projet clos, sur ce document et sa dernière version. Si vous aviez commencé à remplir le
+**Ouvrir** mène à la rubrique **Documents** du projet clos, sur ce document et sa dernière version. Si vous aviez commencé à remplir le
 nouveau projet, Project OS vous demande d’abord si vous gardez votre saisie. Rien n’est recopié dans le nouveau projet : l’encart
 sert à lire avant de démarrer.
 

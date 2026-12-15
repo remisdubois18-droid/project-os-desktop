@@ -329,7 +329,7 @@ function SeanceDossier({ detail, ctx, previousMeetingId }: { detail: MeetingDeta
       ) : reports.data === null ? (
         <p className="small muted" data-seance-no-reports>Vous ne pouvez pas lire les points d’avancement de ce projet.</p>
       ) : reports.data.length === 0 ? (
-        <p className="small muted">Aucun point d’avancement : faites-en un dans l’onglet « Points d’avancement ».</p>
+        <p className="small muted">Aucun point d’avancement : faites-en un dans la rubrique « Points d’avancement ».</p>
       ) : (
         <>
           <label>

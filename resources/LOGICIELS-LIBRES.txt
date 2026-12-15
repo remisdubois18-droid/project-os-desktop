@@ -1,0 +1,45 @@
+Project OS — logiciels libres livrés avec l'application
+
+Project OS est un logiciel sous licence propriétaire. Il est livré avec des logiciels libres, programmes ou bibliothèques
+distincts, qui restent chacun sous sa propre licence. Pour ces logiciels, leur licence s'applique et l'emporte sur toute
+stipulation contraire de la licence de Project OS ; la licence de Project OS ne retire aucun des droits qu'elle accorde.
+
+1. Logiciels livrés sous une licence qui impose de fournir leur code source
+
+- Runtime Java : Eclipse Temurin 21.0.13+9 (OpenJDK), produit depuis le JDK officiel par jlink, sans modification du
+  code source — GPLv2 avec l'exception « Classpath ». Textes : resources\java\legal.
+- LibreOffice 26.8.3.1 (installateur officiel, installé seulement si la case de l'installation est cochée) — MPL-2.0,
+  avec des parties sous LGPL et GPL et des bibliothèques tierces sous leurs propres licences.
+  Textes : resources\libreoffice\LISEZMOI-LIBREOFFICE.txt et, une fois installé, le dossier de LibreOffice.
+- FFmpeg, livré avec Electron dans ffmpeg.dll — LGPL-2.1 ou ultérieure.
+- MPXJ 16.11.0 (lecteur des plannings .mpp) — LGPL-2.1 ou ultérieure. Texte : resources\mpp.
+- Lecteur OneNote (onenote_parser et ses dépendances sous MPL-2.0). Textes : resources\one\win32-x64\licenses.
+- Dictionnaires du correcteur (fr-FR, en-US) — licences : resources\dictionaries\LICENSES-hunspell_dictionaries.txt.
+
+2. Autres logiciels libres
+
+Electron et Chromium : licences et avis dans LICENSES.chromium.html et LICENSE.electron.txt, à la racine du dossier de
+l'application. Code source : https://github.com/electron/electron (version 44.10.2) et https://chromium.googlesource.com
+(Chromium 152.0.7977.169). Autres composants : avis dans les dossiers de resources.
+
+3. Où trouver le code source
+
+Le code source correspondant du runtime Java, de LibreOffice, de FFmpeg et des dictionnaires est publié avec
+l'installateur de cette version de Project OS, au même endroit, dans le dossier « sources-tierces » (index :
+SOURCES-TIERCES.txt ; empreintes : SHA256SUMS). Les sources de MPXJ et du lecteur OneNote sont dans l'installateur
+lui-même (resources\mpp\sources et resources\one\win32-x64\sources).
+
+Si vous avez reçu Project OS autrement (copie, clé USB, partage), vous pouvez aussi obtenir ces sources sur simple
+demande écrite à l'éditeur de Project OS, à l'adresse indiquée là où Project OS est publié : une copie complète vous est
+fournie, pour le seul coût de sa reproduction et de son envoi. Cette offre vaut pendant au moins trois ans après la
+dernière diffusion de cette version.
+
+4. Droits accordés pour les bibliothèques sous LGPL
+
+Pour chaque bibliothèque livrée sous la licence GNU LGPL (version 2.1 ou 3, notamment MPXJ et FFmpeg), et par
+dérogation à toute stipulation contraire de la licence de Project OS, vous êtes autorisé à :
+- remplacer cette bibliothèque par une version modifiée, et modifier Project OS pour votre propre usage dans la mesure
+  nécessaire pour qu'il emploie cette version modifiée ;
+- pratiquer l'ingénierie inverse de Project OS dans la seule mesure nécessaire pour déboguer ces modifications.
+Ces droits ne s'étendent à aucun autre usage de Project OS. Pour MPXJ, la marche à suivre est dans
+resources\mpp\REMPLACER-MPXJ.txt.

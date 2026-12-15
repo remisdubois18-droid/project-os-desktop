@@ -124,7 +124,7 @@ export function invitationText(title: string, format: CommunicationFormat): { te
     '',
     'Pour répondre :',
     '- enregistrez le fichier de questionnaire joint à ce message ;',
-    '- dans l’application, ouvrez l’onglet « Sondages » d’un projet, puis « Répondre à un questionnaire reçu » ;',
+    '- dans l’application, ouvrez la rubrique « Sondages » d’un projet, puis « Répondre à un questionnaire reçu » ;',
     '- répondez, enregistrez votre fichier de réponse, et renvoyez-le-moi.',
     '',
     'Votre réponse est nominative : elle porte votre nom.',

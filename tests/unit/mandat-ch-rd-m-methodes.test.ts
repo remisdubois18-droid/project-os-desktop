@@ -179,10 +179,10 @@ describe('CH-RD-M : onze versions neuves, type « Réserve » (D-294)', () => {
     expect(BUILTIN_METHODS.some((m) => m.key.startsWith('pret.'))).toBe(false);
   });
 
-  it('`builtin.phases` : la 1.4.0 reste fournie (la 1.7.0, audit US-026, est la version courante), la 1.3.0 reste fournie et intacte', () => {
-    expect(builtin.phasesMethod.version).toBe('1.7.0');
+  it('`builtin.phases` : la 1.4.0 reste fournie (la 1.8.0, D-362, est la version courante), la 1.3.0 reste fournie et intacte', () => {
+    expect(builtin.phasesMethod.version).toBe('1.8.0');
     const phases = BUILTIN_METHODS.filter((m) => m.key === 'builtin.phases').map((m) => m.version).sort();
-    expect(phases).toEqual(['1.0.0', '1.3.0', '1.4.0', '1.5.0', '1.6.0', '1.7.0']);
+    expect(phases).toEqual(['1.0.0', '1.3.0', '1.4.0', '1.5.0', '1.6.0', '1.7.0', '1.8.0']);
     expect(empreinte(builtin.phasesMethod_1_3_0)).toBe('dc820aa5d818b2bdbcb9298cc185b23f4347221a517ed643b0e8aa44e9c3c251');
   });
 
@@ -195,8 +195,8 @@ describe('CH-RD-M : onze versions neuves, type « Réserve » (D-294)', () => {
   });
 
   it('aucune version plus ancienne n’est éligible : le motif est l’absence de type réserve', () => {
-    // builtin.phases 1.5.0, 1.6.0 et 1.7.0 (audit du 2026-12-11) reprennent le type « Réserve » de la 1.4.0 : ni anciennes, ni de ce lot.
-    const anciennes = [...METHOD_LIBRARY.map((e) => e.definition), ...BUILTIN_METHODS].filter((d) => !NOUVEAUX.has(id(d)) && id(d) !== 'builtin.phases@1.5.0' && id(d) !== 'builtin.phases@1.6.0' && id(d) !== 'builtin.phases@1.7.0');
+    // builtin.phases 1.5.0, 1.6.0, 1.7.0 et 1.8.0 (audit du 2026-12-11, D-362) reprennent le type « Réserve » de la 1.4.0 : ni anciennes, ni de ce lot.
+    const anciennes = [...METHOD_LIBRARY.map((e) => e.definition), ...BUILTIN_METHODS].filter((d) => !NOUVEAUX.has(id(d)) && id(d) !== 'builtin.phases@1.5.0' && id(d) !== 'builtin.phases@1.6.0' && id(d) !== 'builtin.phases@1.7.0' && id(d) !== 'builtin.phases@1.8.0');
     expect(anciennes.length).toBeGreaterThan(40);
     for (const d of anciennes) {
       const t = followTypes(d);
@@ -250,7 +250,7 @@ describe('CH-RD-M étape 3 : version éligible d’un projet existant', () => {
     expect(followUpgradeHint).toBeTypeOf('function');
     const publiee = followUpgradeHint!(p130(), [p100(), p130(), p140()], []);
     expect(publiee).toBe(
-      'La version 1.4.0 de cette méthode a un type « Réserve » : changez de version depuis l’onglet « Fiche projet », section « Version de la méthode », bouton « Examiner la migration vers 1.4.0 », pour suivre vos réserves.',
+      'La version 1.4.0 de cette méthode a un type « Réserve » : changez de version depuis la rubrique « Fiche projet », section « Version de la méthode », bouton « Examiner la migration vers 1.4.0 », pour suivre vos réserves.',
     );
     // Publiée d'abord, même si la bibliothèque en a une.
     expect(followUpgradeHint!(e220(), [e220(), e230()], [e230()])).toContain('La version 2.3.0 de cette méthode');

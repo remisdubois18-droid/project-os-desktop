@@ -76,7 +76,7 @@ test('« À replanifier » : alerte, propositions, « Appliquer cette date », �
   const unscheduled = page.locator('[data-finance="a-replanifier"] li');
   await expect(unscheduled.filter({ hasText: 'Migration' })).toContainText(': 6 j');
   await expect(page.locator('[data-finance="non-planifiee"]')).toHaveCount(0);
-  await expect(page.locator('[data-finance="explications-charge"]')).toContainText('Voir l’onglet « Temps », section « À replanifier ».');
+  await expect(page.locator('[data-finance="explications-charge"]')).toContainText('Voir la rubrique « Temps », section « À replanifier ».');
 
   // « Appliquer cette date » : la fin proposée au rythme prévu est écrite par la modification ordinaire de l'élément.
   await ongletProjet(page, 'Temps', { exact: true });

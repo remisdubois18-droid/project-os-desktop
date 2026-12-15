@@ -113,7 +113,7 @@ export function AllMeetingsPage() {
       <header className="page-header">
         <div>
           <h1>Réunions</h1>
-          <p className="muted">Les réunions de vos projets actifs. Pour planifier une réunion, ouvrez l’onglet « Réunions » de son projet.</p>
+          <p className="muted">Les réunions de vos projets actifs. Pour planifier une réunion, ouvrez la rubrique « Réunions » de son projet.</p>
         </div>
       </header>
       <div className="view-toolbar" role="group" aria-label="Période">

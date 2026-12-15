@@ -193,7 +193,7 @@ describe('mandat-l3-3 — part de la charge au niveau du projet : règle unique 
     expect(m.remaining).toEqual({ status: 'ok', value: 59, unknown: 0 });
     expect(m.notes).toEqual([measureBasisText(10, 60, 'j')]);
     expect(measureBasisText(10, 60, 'j')).toBe(
-      'La part se compte sur 10 j prévus (un parent dont des sous-éléments sont chargés compte pour eux, sans double compte) ; l’onglet « Temps » additionne les prévus de tous les éléments (60 j), et le reste à faire se lit sur ce total.',
+      'La part se compte sur 10 j prévus (un parent dont des sous-éléments sont chargés compte pour eux, sans double compte) ; la rubrique « Temps » additionne les prévus de tous les éléments (60 j), et le reste à faire se lit sur ce total.',
     );
   });
 
