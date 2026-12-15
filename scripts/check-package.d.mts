@@ -20,6 +20,12 @@ export function inspectOdbComponent(dir: string, opts?: { required?: boolean; so
 /** Runtime Java livré (D-341) : exécutable, machine virtuelle, modules exacts, manifeste, licence. */
 export function inspectJavaComponent(dir: string, opts: { win: boolean; required?: boolean }): string[];
 export const JAVA_RUNTIME_MODULES: string;
+/** Lecteur .mpp livré (D-341) : fichiers exacts, empreintes, LGPL et notice de remplacement. */
+export function inspectMppComponent(dir: string, required?: boolean): string[];
+export const MPP_LIBRARY_HASHES: Readonly<Record<string, string>>;
+export const MPP_PINNED_FILES: Readonly<Record<string, string>>;
+/** LibreOffice livré (D-341) : MSI officiel épinglé, manifeste et avis. */
+export function inspectLibreOfficeComponent(dir: string, required?: boolean): string[];
 /** Options de `inspectExtraResources` (garde SEC-H-3) : `win` paquet Windows (sherpa-onnx exigé), `required` moteur
  *  obligatoire (paquet réel), `model` : modèle absent (installateur léger, défaut) ou exigé avec ses empreintes (complet), `max` borne de taille de
  *  `resources/engine` en octets (défaut : 128 Mio sans modèle, 512 Mio avec — D-334). */
