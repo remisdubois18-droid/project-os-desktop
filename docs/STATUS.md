@@ -1,6 +1,6 @@
 # État — cas d'usage, état, preuve
 
-Mis à jour le 2026-12-14 (US-022 de l'audit du 2026-12-11). Ce tableau se tient à jour **à chaque fusion** qui change
+Mis à jour le 2026-12-15 (US-022 de l'audit du 2026-12-11 ; D-352). Ce tableau se tient à jour **à chaque fusion** qui change
 l'état d'un cas d'usage : la PR modifie la ligne concernée. L'historique détaillé des livraisons de septembre à
 novembre 2026 (l'ancien contenu de ce fichier) est archivé : `git show 36ebb85d1:docs/LIVRAISONS.md`.
 
@@ -29,8 +29,8 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | UC-14 | Migration de méthode | vérifié (Linux) | `stu-migration-copie.spec.ts`, `migration.spec.ts` |
 | UC-15 | Cockpit | vérifié (Linux) | `cockpit.spec.ts`, `phases.spec.ts`, `risks.spec.ts` |
 | UC-16 | Actions multi-vues | vérifié (Linux) | `kanban-scroll.spec.ts` |
-| UC-17 | Risques, RAID (hypothèses, dépendances) | vérifié (Linux), sur méthode configurée | `view-columns.spec.ts`, `risks.spec.ts`, `d335-raid-mep.spec.ts` |
-| UC-18 | Budget, achats, ressources | vérifié (Linux), sur méthode configurée | `budget-import.spec.ts`, `finance.spec.ts`, `finance-capacity-unit.spec.ts` |
+| UC-17 | Risques, RAID (hypothèses, dépendances) | vérifié (Linux), sur les méthodes fournies simple et par phases (D-352) | `view-columns.spec.ts`, `risks.spec.ts`, `d335-raid-mep.spec.ts`, `d352-methodes-fournies-parcours.spec.ts` |
+| UC-18 | Budget, achats, ressources | vérifié (Linux) ; marchés et achats dans la Méthode par phases fournie (D-352), budget sur méthode configurée | `budget-import.spec.ts`, `finance.spec.ts`, `finance-capacity-unit.spec.ts`, `d352-methodes-fournies-parcours.spec.ts` |
 | UC-19 | Changement majeur | vérifié (Linux), coût dans les références compris | `fin-b1-cout-references.spec.ts`, `baselines.spec.ts`, `baselines-cost.spec.ts` |
 | UC-20 | Valider un jalon | vérifié (Linux) | `mandat-l2-preuve-jalon.spec.ts`, `bao26-jalons.spec.ts` |
 | UC-21 | Portefeuille | vérifié (Linux) | `portfolio.spec.ts`, `history-amont.spec.ts`, `portfolio-export-vsdx.spec.ts` |
@@ -84,6 +84,7 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | 55 | Générer un document par ligne d'une liste XLSX, ODS ou CSV, en une action | D-345 |
 | 45 | Mise à jour de l'application : avis de version signé, installateur contrôlé (désactivée tant qu'aucune clé n'est posée) | D-338 |
 | 50 | Fichiers de code géants découpés par sous-domaine, garde de taille (1 500 lignes) | D-343 |
+| — | Méthodes fournies complètes : parties prenantes, marchés, recette, note de cadrage remplie, un parcours e2e par méthode | D-352 |
 
 Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre-decisions.spec.ts`,
 `recherche-plein-texte.spec.ts`, `ep14-rappels-arriere-plan.spec.ts`, `planning-recalcul.spec.ts`,
