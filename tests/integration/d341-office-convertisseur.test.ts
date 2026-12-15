@@ -7,19 +7,21 @@
  * complet du produit (détection, choix du format, copie, contrôle du résultat, messages). Ce qui ne l'est pas : le
  * comportement réel de Word, Excel et PowerPoint, à éprouver sur un poste Windows avec Office (recette du propriétaire).
  */
-import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { CONVERTER_ENV, converterStatus, resetConverterCache } from '../../src/backend/modules/documents/converter';
-import { locateOffice, OFFICE_SCRIPT, officeSaveFormat, officeStatusFrom } from '../../src/backend/modules/documents/office-converter';
+import { locateOffice, officeArgs, OFFICE_SCRIPT, officeSaveFormat, officeStatusFrom } from '../../src/backend/modules/documents/office-converter';
 import { LIBREOFFICE_MISSING } from '../../src/core/documents/view-formats';
 import { PosError } from '../../src/core/contracts/errors';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { writePptx } from '../fixtures/formats/pptx-builder';
 import { makePdf } from '../fixtures/visionneuse/pdf-builder';
+import { writeFakeOffice } from '../fixtures/formats/fake-office';
 
 let env: TestEnv;
 let app: BackendApp;
@@ -27,29 +29,7 @@ let projectId: string;
 let scratch: string;
 let journal: string;
 
-/** Lanceur d'essai : mêmes entrées que Windows PowerShell ; trace de chaque appel dans `journal`. */
-function fakeOffice(): string {
-  const path = join(scratch, 'faux-powershell');
-  writeFileSync(path, `#!${process.execPath}
-const fs = require('node:fs');
-const e = process.env;
-const at = process.argv.indexOf('-EncodedCommand');
-const script = at > 0 ? Buffer.from(process.argv[at + 1], 'base64').toString('utf16le') : '';
-fs.appendFileSync(${JSON.stringify(join(scratch, 'journal.jsonl'))}, JSON.stringify({ args: process.argv.slice(2, at), script, mode: e.POS_OFFICE_MODE, input: e.POS_OFFICE_IN, output: e.POS_OFFICE_OUT, family: e.POS_OFFICE_FAMILY, format: e.POS_OFFICE_FORMAT, pdf: e.POS_OFFICE_PDF, inputExists: !!e.POS_OFFICE_IN && fs.existsSync(e.POS_OFFICE_IN) }) + '\\n');
-if (e.POS_OFFICE_MODE === 'detect') {
-  const apps = (e.FAKE_OFFICE_APPS ?? 'text,spreadsheet,presentation').split(',');
-  const out = {};
-  for (const [f, id] of [['text', 'Word.Application.16'], ['spreadsheet', 'Excel.Application.16'], ['presentation', 'PowerPoint.Application.16']]) out[f] = { present: apps.includes(f), version: apps.includes(f) ? id : null };
-  console.log(JSON.stringify(out));
-  process.exit(0);
-}
-if (e.FAKE_OFFICE_FAIL) { console.log(JSON.stringify({ ok: false, error: e.FAKE_OFFICE_FAIL })); process.exit(1); }
-fs.copyFileSync(e.POS_OFFICE_PDF === '1' ? e.FAKE_OFFICE_PDF : e.FAKE_OFFICE_OOXML, e.POS_OFFICE_OUT);
-console.log(JSON.stringify({ ok: true }));
-`);
-  chmodSync(path, 0o755);
-  return path;
-}
+const fakeOffice = () => writeFakeOffice(scratch);
 const calls = () => (existsSync(journal) ? readFileSync(journal, 'utf8').trim().split('\n').map((l) => JSON.parse(l) as Record<string, unknown>) : []);
 
 beforeEach(async () => {
@@ -106,6 +86,20 @@ describe('détection et choix du format (fonctions pures)', () => {
     expect(OFFICE_SCRIPT).toContain("Get-Process -Name POWERPNT");
     expect(OFFICE_SCRIPT).toContain('$quit = (-not $running) -and ($app.Presentations.Count -eq 0)');
     expect(OFFICE_SCRIPT).not.toMatch(/\$env:POS_OFFICE_IN.*Invoke-Expression|iex /i);
+  });
+
+  // PowerShell 7 (pwsh), quand il est installé sur le poste d'essai : le vrai interpréteur lit le script encodé (syntaxe),
+  // exécute la détection et refuse proprement une conversion sans Office. Absent : essai ignoré, rien n'est prouvé.
+  const pwsh = spawnSync('pwsh', ['-v'], { encoding: 'utf8' }).status === 0;
+  it.skipIf(!pwsh)('script exécuté par PowerShell : détection en une ligne JSON, conversion sans Office refusée en JSON', () => {
+    const run = (extra: Record<string, string>) => spawnSync('pwsh', officeArgs(), { encoding: 'utf8', env: { ...process.env, ...extra } });
+    const detect = run({ POS_OFFICE_MODE: 'detect' });
+    expect(detect.status, detect.stderr).toBe(0);
+    expect(officeStatusFrom('office:x', detect.stdout).state).toBe('absent');
+    const convert = run({ POS_OFFICE_MODE: 'convert', POS_OFFICE_FAMILY: 'text', POS_OFFICE_IN: join(scratch, 'x.docx'), POS_OFFICE_OUT: join(scratch, 'x.pdf'), POS_OFFICE_FORMAT: '17', POS_OFFICE_PDF: '1' });
+    expect(convert.status).toBe(1);
+    expect(JSON.parse(convert.stdout.trim())).toMatchObject({ ok: false });
+    expect(existsSync(join(scratch, 'x.pdf'))).toBe(false);
   });
 
   it('état : applications trouvées, versions, applications manquantes nommées', () => {
