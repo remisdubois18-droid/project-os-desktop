@@ -168,6 +168,33 @@ describe('assistant « Tous les projets »', () => {
     expect(chats()).toHaveLength(0);
   });
 
+  it('extraits : jamais un commentaire ni un responsable, même avec « Textes longs »', async () => {
+    const { ids } = await seed();
+    await app.call('people.add', { name: 'Paul Granier' });
+    await app.call('items.update', { id: ids.formation!, rev: (await app.call('items.get', { id: ids.formation! })).rev, fields: { responsable: 'Paul Granier' } });
+    const c = await connect();
+    await app.call('assistantSettings.setDataClasses', { classes: ['project.long-text'] });
+    await app.call('assistantSettings.acceptDataClasses', { configId: c.id, classes: ['project.long-text'], consent: true });
+    const cablage = foundLines(bodyOf(await app.call('providers.askPreview', input(c.id, 'Quand est prévu le câblage ?'))));
+    expect(cablage.join('\n')).toContain('Tirer la fibre');
+    expect(cablage.join('\n')).not.toContain('bâtiment B');
+    const granier = bodyOf(await app.call('providers.askPreview', input(c.id, 'Que fait Granier ?')));
+    expect(foundLines(granier).join('\n')).toContain('Former les agents');
+    expect(foundLines(granier).join('\n')).not.toContain('Paul Granier');
+  });
+
+  it('connexion accordée à « Tous les projets » seul : accord par classe possible ; « Personnes » cochée ne la bloque pas', async () => {
+    await seed();
+    const c = await connect(['portfolio']);
+    await app.call('assistantSettings.setDataClasses', { classes: ['project.long-text', 'project.people'] });
+    // « Personnes » ne concerne pas cet assistant : aucune donnée de personne ne part, la demande passe sans cet accord.
+    await app.call('assistantSettings.acceptDataClasses', { configId: c.id, classes: ['project.long-text'], consent: true });
+    const preview = await app.call('providers.askPreview', input(c.id, 'Qui doit signer le bon de commande ?'));
+    expect(foundLines(bodyOf(preview)).join('\n')).toMatch(/extrait : .*signer par la direction/);
+    const r = await app.call('providers.ask', { ...input(c.id, 'Qui doit signer le bon de commande ?'), fingerprint: preview.fingerprint });
+    expect(r.run.classes).toEqual(['project.long-text']);
+  });
+
   it('une classe cochée que l’accord de la connexion ne couvre pas refuse la demande', async () => {
     await seed();
     const c = await connect();

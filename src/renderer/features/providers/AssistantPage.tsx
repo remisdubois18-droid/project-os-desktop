@@ -293,7 +293,10 @@ function ExtendConsent({ config, onDone }: { config: ProviderConfig; onDone: () 
   return (
     <section className="card" data-portfolio-consent>
       <h2>Tous mes projets</h2>
-      <p className="small">L’accord donné pour « {config.label} » ne couvre pas encore les questions sur tous vos projets. Pour les poser, donnez cet accord :</p>
+      <p className="small">
+        L’accord donné pour « {config.label} » ne couvre pas encore les questions sur tous vos projets. Pour les poser, donnez cet accord : le reste de votre accord (assistants et données
+        autorisés) est gardé tel quel.
+      </p>
       <label className="checkbox-row">
         <input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} /> {PORTFOLIO_CONSENT_TEXT}
       </label>
@@ -306,12 +309,13 @@ function ExtendConsent({ config, onDone }: { config: ProviderConfig; onDone: () 
             setError(null);
             void (async () => {
               try {
-                // L'accord renouvelé garde les assistants déjà nommés et y ajoute les autres ; les classes déjà réglées sont
-                // de nouveau acceptées pour cette connexion (leur accord suit la date de l'accord général).
-                const settings = await call('assistantSettings.dataClasses', undefined);
-                const enabled = await call('providers.enable', { id: config.id, rev: config.rev, consent: true, assistants: [...new Set([...consentAssistants(config.consent), ...CONSENT_ASSISTANTS])] });
-                const allowed = settings.classes.filter((c) => c.allowed).map((c) => c.key);
-                if (allowed.length) await call('assistantSettings.acceptDataClasses', { configId: enabled.id, classes: allowed, consent: true });
+                // L'accord renouvelé garde exactement les assistants déjà nommés et n'ajoute que « Tous les projets ». L'accord
+                // par classe suit la date de l'accord général : seules les classes que cette connexion couvrait déjà sont
+                // redonnées (lues avant le renouvellement), jamais une classe de plus.
+                const before = await call('assistantSettings.dataClasses', undefined);
+                const covered = before.accords.find((a) => a.configId === config.id)?.covered ?? [];
+                const enabled = await call('providers.enable', { id: config.id, rev: config.rev, consent: true, assistants: [...consentAssistants(config.consent).filter((a) => a !== PORTFOLIO_ASSISTANT), PORTFOLIO_ASSISTANT] });
+                if (covered.length) await call('assistantSettings.acceptDataClasses', { configId: enabled.id, classes: covered, consent: true });
               } catch (e) {
                 setError(toApiError(e));
               } finally {
