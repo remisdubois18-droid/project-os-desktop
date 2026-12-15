@@ -135,7 +135,9 @@ test('r1-public (c) : fermeture brutale pendant la capture → « Enregistrement
     for (const geste of ['Supprimer', 'Conserver la partie enregistrée'] as const) {
       const panel = page.locator(`[data-recording-panel="${meetingId}"]`);
       await panel.getByRole('button', { name: 'Démarrer l’enregistrement' }).click();
-      await expect.poll(async () => (await caps()).at(-1)?.bytes ?? 0, { timeout: 20_000 }).toBeGreaterThan(0);
+      // D-360 : au second tour, la capture supprimée du premier (8 Ko) restait la dernière de la liste tant que la nouvelle
+      // n'était pas créée : l'attente passait aussitôt et l'arrêt brutal tombait avant tout son écrit (« 0 Ko », pas de « Conserver »).
+      await expect.poll(async () => (await caps()).find((c) => c.status === 'active')?.bytes ?? 0, { timeout: 20_000 }).toBeGreaterThan(0);
 
       // Panne : processus tué, sans fermeture propre.
       await arretBrutal(app);
