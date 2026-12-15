@@ -10,6 +10,8 @@ import { phasesMethod, simpleMethod } from '../../src/core/methods/builtin';
 import { computeRaidDependencies, isBlockingDependency, resolveRaidConfig, validateRaidBlock } from '../../src/core/raid';
 import { assumptionCanBecomeRisk, riskFromAssumptionDraft } from '../../src/core/raid/treatments';
 import { withAssumptionExample } from '../../src/core/raid/recommended';
+import { resolveFinanceConfig, withRecommendedFinance } from '../../src/core/finance';
+import { countedFromLine, itemPaidOverrun } from '../../src/core/finance/budget-outlook';
 
 const item = (over: Partial<Item>): Item => ({ id: 'i1', projectId: 'p1', typeKey: 'hypothese', ref: 'HYP-1', title: 'Le réseau suffit', state: 'a_verifier', fields: {}, rev: 1, createdAt: '', updatedAt: '', deletedAt: null, ...over }) as Item;
 
@@ -120,5 +122,19 @@ describe('D-335 — modèle de listes à cocher', () => {
     const big = Array.from({ length: 20 }, (_, i) => ({ title: `L${i}`, entries: Array.from({ length: 11 }, (_, j) => `c${j}`) }));
     expect(msg({ templates: [{ typeKey: 'action', lists: big }] })).toMatch(/220 cases/);
     expect(msg({ templates: [{ typeKey: 'action', lists: [{ title: 'L', entries: ['a'] }], extra: 1 }] })).not.toBe('');
+  });
+});
+
+describe('D-335 — dépassement du payé traité d’après les montants comptés (relecture)', () => {
+  it('la boîte de dialogue voit le dépassement que la ligne montre quand les pièces liées font foi', () => {
+    const def = withRecommendedFinance(structuredClone(simpleMethod) as MethodDefinition);
+    const cfgs = resolveFinanceConfig(def).config!.budget!.types;
+    const item = { typeKey: cfgs[0]!.typeKey, fields: { montant_prevu: 5000, montant_engage: 0, montant_realise: 0 } };
+    expect(itemPaidOverrun(def, cfgs, item)).toBeNull();
+    const counted = countedFromLine({ linked: { committed: 1000, actual: 1500, paid: 1500, counted: { committed: true, paid: true }, sources: [] } });
+    expect(counted).toEqual({ committed: 1000, actual: 1500 });
+    expect(itemPaidOverrun(def, cfgs, item, counted)?.computed).toBe(500);
+    // Pièces non comptées (payé non connu) : la saisie reste la source.
+    expect(countedFromLine({ linked: { committed: 1000, actual: 1500, paid: 0, counted: { committed: true, paid: false }, sources: [] } })).toEqual({ committed: 1000 });
   });
 });

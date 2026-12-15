@@ -319,7 +319,10 @@ export function computeBudget(def: MethodDefinition, state: FinanceConfigState, 
       alerts.push({
         level: 'warning',
         itemId: l.id,
-        message: `${l.ref} « ${l.title} » : payé non connu d’après les factures liées (type sans date de paiement) ; le payé saisi sur la ligne (${money(l.actual ?? 0)}) est compté.`,
+        message:
+          l.actual === null
+            ? `${l.ref} « ${l.title} » : payé non connu d’après les factures liées (type sans date de paiement), et aucun payé n’est saisi sur la ligne.`
+            : `${l.ref} « ${l.title} » : payé non connu d’après les factures liées (type sans date de paiement) ; le payé saisi sur la ligne (${money(l.actual)}) est compté.`,
       });
     }
     // BAO-8, étape 4 et relance 1 (D-270, D-271) : payé au-delà du commandé non traité, toujours en alerte ; reconnue par `kind`, jamais par son texte.
