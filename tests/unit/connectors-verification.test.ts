@@ -152,6 +152,7 @@ describe('CF-V : attribut de vérification et libellé qualifié', () => {
       ['gitlab', TESTED_NETWORK],
       ['confluence-notion', 'conçu'],
       ['redmine', TESTED_NETWORK],
+      ['glpi', TESTED_NETWORK],
       ['openproject', TESTED_NETWORK],
       ['azure-devops-server', TESTED_NETWORK],
     ]);
