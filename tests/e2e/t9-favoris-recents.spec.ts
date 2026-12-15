@@ -151,7 +151,7 @@ test('favoris et récents : mettre, retirer, relancer, ordre, vider, supprimer e
   await expect(recents(page).locator('.mark-card', { hasText: 'Bêta' })).toContainText('Clôturé');
 
   // Vider les récents : le bloc part, le focus va au titre « Projets » ; les favoris restent.
-  await recents(page).getByRole('button', { name: 'Vider la liste des projets récents' }).click();
+  await recents(page).getByRole('button', { name: 'Vider les récents (liste des projets récents)' }).click();
   await expect(recents(page)).toHaveCount(0);
   await expect(title(page)).toBeFocused();
   await expect(page.getByTestId('project-marks-announce')).toHaveText('La liste des récents est vide.');

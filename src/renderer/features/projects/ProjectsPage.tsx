@@ -11,7 +11,8 @@ import { plural } from '../../components/text';
 import { projectsFilterOf, useNavigation } from '../../shell/navigation';
 import { copyScopeCount, isCopy, neutralDateTime } from './copy-text';
 import { ModulePanels } from './module-panels';
-import { NewProjectWizard } from './NewProjectWizard';
+// Écran chargé à la demande (US-018, D-327) : déclaré à la place de son import, pour garder l'ordre des feuilles de style.
+const NewProjectWizard = lazyScreen(() => import('./NewProjectWizard'), 'NewProjectWizard');
 import { ListErrorNotice } from './partial-read-notice';
 import { TrashedProjects, ProjectsNoticeRegion, takeProjectsNotice } from './TrashedProjects';
 import { trashedChipLabel, trashedProjects, TRASHED_LIST_TITLE } from './project-trash-model';
@@ -26,6 +27,7 @@ import { FAVORITE_FAILED, FAVORITES_FULL, LIST_TITLE, RECENT_CLEARED, cutName, f
 import { useProjectMarks } from './use-project-marks';
 import { ProjectCopyDialog } from './project-copy/ProjectCopyDialog';
 import { PROJECT_COPY_ENTRY } from './project-copy/project-copy-messages';
+import { lazyScreen } from '../../components/lazy-screen';
 
 const STATUS_LABEL = { active: 'Actif', closed: 'Clôturé', archived: 'Archivé' } as const;
 
