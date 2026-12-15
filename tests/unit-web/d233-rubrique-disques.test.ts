@@ -1,5 +1,5 @@
 /**
- * D233-DISQUE-SANS-LETTRE, 1b-β (UC-42, UC-26) : la rubrique « Disques montés dans un dossier ». Rendu statique des deux
+ * D233-DISQUE-SANS-LETTRE, 1b-β (UC-42, UC-26) : la rubrique « Dossiers à autoriser ». Rendu statique des deux
  * listes (pas de DOM ici : le geste réel est prouvé par le serveur réel, `tests/integration/d233-disque-sans-lettre.test.ts`,
  * et l'e2e `d233-rubrique-disques.spec.ts` n'en est que le témoin sous Linux), logique pure de la fenêtre, appels exacts, rang
  * dans les menus.
@@ -279,27 +279,27 @@ describe('rang dans le menu', () => {
 
   it('la rubrique est inscrite au registre sous son nom', () => {
     expect(MOUNTS_SECTION_KEY).toBe('disques-montes');
-    expect(MOUNTS_SECTION_LABEL).toBe('Disques montés dans un dossier');
-    expect(workspaceSections().filter((s) => s.key === 'disques-montes').map((s) => s.label)).toEqual(['Disques montés dans un dossier']);
+    expect(MOUNTS_SECTION_LABEL).toBe('Dossiers à autoriser');
+    expect(workspaceSections().filter((s) => s.key === 'disques-montes').map((s) => s.label)).toEqual(['Dossiers à autoriser']);
   });
 
-  it('« Personne seule » : sous « Plus », juste après « Dossier des documents » ; individuel comme équipe', () => {
+  it('« Personne seule » : sous « Réglages et outils » (replié), juste après « Types de fichiers lus » ; individuel comme équipe', () => {
     for (const team of [false, true]) {
       const plus = providedMenu('personne-seule').groups.find((g) => g.key === 'plus')!;
-      const i = plus.entries.indexOf('documents-folder');
+      const i = plus.entries.indexOf('documents-formats');
       expect(i, `team=${team}`).toBeGreaterThanOrEqual(0);
       expect(plus.entries[i + 1], `team=${team}`).toBe('disques-montes');
     }
   });
 
-  it('« Complet » : pas rangée, donc dans « Autres rubriques », comme « Dossier des documents »', () => {
+  it('« Complet » : rangée dans « Réglages et outils », juste après « Types de fichiers lus » (D-340, plus rien dans « Autres rubriques »)', () => {
     const complet = providedMenu('complet');
-    expect(complet.groups.flatMap((g) => g.entries)).not.toContain('disques-montes');
+    const reglages = complet.groups.find((g) => g.key === 'reglages')!;
+    expect(reglages.label).toBe('Réglages et outils');
+    expect(reglages.entries[reglages.entries.indexOf('documents-formats') + 1]).toBe('disques-montes');
     const r = resolveMenu(complet, available(), () => 'yes');
-    const autres = r.groups.find((g) => g.key === OTHER_GROUP.key);
-    expect(autres?.entries.map((e) => e.key)).toContain('disques-montes');
-    expect(autres?.entries.map((e) => e.key)).toContain('documents-folder');
-    expect(autres?.entries.find((e) => e.key === 'disques-montes')?.label).toBe('Disques montés dans un dossier');
+    expect(r.groups.find((g) => g.key === OTHER_GROUP.key)).toBeUndefined();
+    expect(r.groups.flatMap((g) => g.entries).find((e) => e.key === 'disques-montes')?.label).toBe('Dossiers à autoriser');
   });
 
   it('« Essentiel » : pas rangée non plus ; elle reste atteignable par « Toutes les rubriques » (masquée ou non, jamais perdue)', () => {

@@ -1,5 +1,5 @@
 /**
- * Familles des connecteurs d'outils dans la section « Fournisseurs » (tranche CF0 de la fiche `connecteurs-familles`) :
+ * Familles des connecteurs d'outils dans la section « Services d’IA » (tranche CF0 de la fiche `connecteurs-familles`) :
  * fonctions pures, sans texte inventé. Un connecteur est rangé sous sa famille principale (`family`) ; les autres
  * familles qu'il couvre (`alsoFamilies`) sont dites dans sa colonne « Famille », sans le répéter dans un autre groupe.
  * Les groupes suivent l'ordre de `CONNECTOR_FAMILIES` ; dans un groupe, l'ordre du catalogue est gardé. Une famille sans

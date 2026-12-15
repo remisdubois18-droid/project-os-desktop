@@ -26,7 +26,7 @@
 | Personne qui utilise un espace d'équipe | **compte** | utilisateur, profil | « profil » : nom du poste en espace individuel (« Modifier mon nom ») |
 | Serveur de l'équipe | **point de synchronisation** (« le point ») | serveur, nœud | |
 | Ordinateur | **poste** | machine, PC, nœud | |
-| Coffre des secrets du poste | **coffre de ce poste** | keychain, stockage sécurisé | |
+| Coffre à mots de passe du poste | **coffre de ce poste** | keychain, stockage sécurisé | |
 | Proposition d'un assistant ou d'un import à valider | **proposition** | suggestion | |
 | Trace des actions | **historique** (d'un projet), **journal** (de l'espace) | log, audit | |
 | Copie de sauvegarde de l'espace | **sauvegarde** | backup, export complet | « .posbackup » seulement dans « Détails techniques » |
@@ -63,6 +63,11 @@ par le chantier de cet écran ; « poste » reste le mot de l'ordinateur (tablea
 | capacité | droit | aide | validé (provisoire) |
 | disposition (du menu) | réglages d'affichage | menu, aide | validé (provisoire) |
 | Connecté localement | Vous êtes | pied du menu | validé (provisoire) |
+| Fournisseurs (rubrique) | Services d’IA | menu, messages qui citent la rubrique (D-340) | proposé |
+| Coffre des secrets | Coffre à mots de passe | menu, accueil, messages (D-340) | proposé |
+| Formats pris en charge | Types de fichiers lus | menu, messages (D-340) | proposé |
+| Disques montés dans un dossier | Dossiers à autoriser | menu, messages (D-340) | proposé |
+| Plus (groupe du menu) | Réglages et outils | menu « Personne seule » (D-340) | proposé |
 
 
 ## Mots du partage de projet (F2-DEPOT-DOSSIER, rubrique « Partage de projets »)

@@ -1,5 +1,5 @@
 /**
- * Coffre des secrets du poste — sélection et états (CH-87, SEC-01, décision propriétaire).
+ * Coffre à mots de passe du poste — sélection et états (CH-87, SEC-01, décision propriétaire).
  *
  * Un **coffre chiffré sur tout poste** : trousseau du système (`safeStorage`, coffre `secrets.json`
  * existant) quand il existe ; sinon — ou par choix — un **coffre applicatif** `.posvault` chiffré par
@@ -536,7 +536,9 @@ export const refusedSecrets = (): SecretStore => ({
   set: () => {
     throw new PosError(
       'UNSUPPORTED',
-      'Aucun coffre chiffré n’est en service sur ce poste : créez un coffre protégé par mot de passe, ou rouvrez un coffre existant, dans « Coffre des secrets ». Rien n’a été enregistré.',
+      'Aucun coffre chiffré n’est en service sur ce poste : créez un coffre protégé par mot de passe, ou rouvrez un coffre existant, dans « Coffre à mots de passe ». Rien n’a été enregistré.',
+      // US-045 (D-340) : l'interface propose alors de créer le coffre, puis rejoue l'appel (aucune bannière d'avance).
+      { vaultMissing: true },
     );
   },
   get: () => null,

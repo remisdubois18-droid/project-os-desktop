@@ -1,5 +1,5 @@
 /** Lancement de l'application Electron réelle avec un profil et des espaces isolés. */
-import { _electron as electron, type ElectronApplication, type Page } from '@playwright/test';
+import { _electron as electron, type ElectronApplication, type Locator, type Page } from '@playwright/test';
 import type { VaultStatusInfo } from '../../src/core/contracts/api/vault';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { spawnSync } from 'node:child_process';
@@ -87,6 +87,27 @@ const DEPLIER_LES_REPLIABLES = `(() => {
   else document.addEventListener('DOMContentLoaded', demarrer, { once: true });
 })();`;
 
+/** Application de chaque fenêtre lancée par `launch` : `choisirFichier` en a besoin pour remplacer le dialogue du système. */
+const APPS = new WeakMap<Page, ElectronApplication>();
+
+/**
+ * US-046 (D-340) : un fichier ne se tape plus au clavier, il se choisit par le dialogue du système. L'essai remplace ce
+ * dialogue (ouverture ou enregistrement) par une réponse fixe, puis clique « Choisir le fichier… » dans `scope`.
+ */
+export async function choisirFichier(scope: Locator, path: string, mode: 'open' | 'save'): Promise<void> {
+  const app = APPS.get(scope.page());
+  if (!app) throw new Error('choisirFichier : fenêtre non lancée par launch().');
+  await app.evaluate(
+    ({ dialog }, [p, m]) => {
+      const d = dialog as unknown as Record<string, unknown>;
+      if (m === 'open') d.showOpenDialog = async () => ({ canceled: false, filePaths: [p] });
+      else d.showSaveDialog = async () => ({ canceled: false, filePath: p });
+    },
+    [path, mode] as const,
+  );
+  await scope.getByRole('button', { name: 'Choisir le fichier…' }).click();
+}
+
 export async function launch(s: Sandbox, opts: LaunchOptions = {}): Promise<{ app: ElectronApplication; page: Page }> {
   // PROJECT_OS_E2E_EXECUTABLE : tester l'application empaquetée plutôt que les sources construites.
   const executablePath = process.env.PROJECT_OS_E2E_EXECUTABLE;
@@ -127,6 +148,7 @@ export async function launch(s: Sandbox, opts: LaunchOptions = {}): Promise<{ ap
     if (m.type() === 'error') console.error('[renderer console]', m.text());
   });
   await page.waitForLoadState('domcontentloaded');
+  APPS.set(page, app);
   return { app, page };
 }
 

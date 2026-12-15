@@ -1,5 +1,5 @@
 /**
- * D233-DISQUE-SANS-LETTRE, 1b-β (UC-42, UC-26) — la rubrique « Disques montés dans un dossier » dans l'application assemblée
+ * D233-DISQUE-SANS-LETTRE, 1b-β (UC-42, UC-26) — la rubrique « Dossiers à autoriser » dans l'application assemblée
  * (Linux). C'est un TÉMOIN : un disque monté sans lettre de lecteur n'existe pas sous Linux, le refus et sa levée à l'écran ne
  * peuvent donc pas être produits ici sans injection (le serveur réel les prouve par `tests/integration/d233-disque-sans-lettre.test.ts`,
  * l'écran rendu par `tests/unit-web/d233-rubrique-disques.test.ts`). Parcours : un geste de document (importer et publier un modèle)
@@ -22,7 +22,7 @@ async function stubChoose(app: ElectronApplication, path: string): Promise<void>
   }, path);
 }
 
-test('rubrique « Disques montés dans un dossier » : s’ouvre depuis « Plus », listes vides, un geste de document marche', async () => {
+test('rubrique « Dossiers à autoriser » : s’ouvre depuis « Plus », listes vides, un geste de document marche', async () => {
   const s = sandbox();
   const template = writeDocx(join(s.root, 'Compte rendu.docx'), [p('Projet : {{projet}}')].join(''));
   let { app, page } = await launch(s);
@@ -59,11 +59,11 @@ test('rubrique « Disques montés dans un dossier » : s’ouvre depuis « Plus 
     await expect(tpl.locator('.documents-header')).toContainText('Publiée v1');
 
     // La rubrique : depuis « Plus » (le harnais l'ouvre ; son repliement réel est éprouvé par a1-menu-simple).
-    const entree = nav.getByRole('button', { name: 'Disques montés dans un dossier', exact: true });
+    const entree = nav.getByRole('button', { name: 'Dossiers à autoriser', exact: true });
     await expect(entree).toBeVisible();
     await entree.click();
     const ecran = page.getByTestId('mounts-page');
-    await expect(ecran.getByRole('heading', { name: 'Disques montés dans un dossier', level: 1 })).toBeVisible();
+    await expect(ecran.getByRole('heading', { name: 'Dossiers à autoriser', level: 1 })).toBeVisible();
     await expect(ecran).toContainText(
       'Sous Windows, un disque peut être monté dans un dossier sans lettre de lecteur. Project OS ne peut pas vérifier où mène un tel dossier : il refuse de s’en servir quand c’est un dossier qu’il a créé lui-même. Le reste du logiciel continue de fonctionner.',
     );
@@ -96,7 +96,7 @@ test('rubrique « Disques montés dans un dossier » : s’ouvre depuis « Plus 
     await app.close();
     ({ app, page } = await launch(s));
     const nav2 = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-    await nav2.getByRole('button', { name: 'Disques montés dans un dossier', exact: true }).click();
+    await nav2.getByRole('button', { name: 'Dossiers à autoriser', exact: true }).click();
     await expect(page.getByTestId('mounts-refused')).toContainText('Aucun dossier refusé depuis le lancement de Project OS.');
     await expect(page.getByTestId('mounts-allowed')).toContainText('Aucun dossier autorisé sur ce poste.');
   } finally {
@@ -112,7 +112,7 @@ test('rubrique « Disques montés dans un dossier » : s’ouvre depuis « Plus 
  * Prouvé ici : l'écran réel, sans aucune donnée de droit, laisse les deux boutons actifs et envoie les paramètres exacts.
  * Non prouvé ici : le serveur (essais d'intégration `d233-disque-sans-lettre.test.ts`) et Windows.
  */
-test('rubrique « Disques montés dans un dossier » : « Autoriser » puis « Retirer » sont cliquables, jamais inactifs pour un compte actif', async () => {
+test('rubrique « Dossiers à autoriser » : « Autoriser » puis « Retirer » sont cliquables, jamais inactifs pour un compte actif', async () => {
   const s = sandbox();
   const { app, page } = await launch(s);
   try {
@@ -155,7 +155,7 @@ test('rubrique « Disques montés dans un dossier » : « Autoriser » puis « R
     }, IPC_INVOKE_CHANNEL);
 
     const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-    await nav.getByRole('button', { name: 'Disques montés dans un dossier', exact: true }).click();
+    await nav.getByRole('button', { name: 'Dossiers à autoriser', exact: true }).click();
     const ecran = page.getByTestId('mounts-page');
     const refuses = page.getByTestId('mounts-refused');
     const autorises = page.getByTestId('mounts-allowed');
