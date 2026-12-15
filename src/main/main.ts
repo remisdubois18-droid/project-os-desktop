@@ -26,6 +26,11 @@ import { choosePublicDisplay, describeDisplays, isMainWindowSender, parseDisplay
 import { toIsoDate } from '../core/domain/dates';
 import { useBundledDictionaries } from './spellcheck';
 import { electronNodeProcessHost } from './node-process-host';
+import { AppUpdater, storedUpdateSettingsOf } from './updates/updater';
+import { TRUSTED_UPDATE_KEYS, TRUSTED_WINDOWS_CERT_THUMBPRINTS } from './updates/trusted-keys';
+import { cannotInstallReason, confirmUpdate, confirmUpdateSource, fetchTextHttps, launchNsisInstaller, openHttps, windowsSignatureOf } from './updates/electron-ports';
+import { recordFakeInstall, updateDevSwitches } from './updates/dev-switches';
+import { existsSync } from 'node:fs';
 
 const APP_NAME = 'Project OS';
 // En mode empaqueté, aucune variable d'environnement n'aiguille la page chargée ni les dossiers de données
@@ -133,6 +138,8 @@ function requestQuit(): void {
  */
 let backend: BackendClient | null = null;
 let backendProcess: BackendProcess | null = null;
+/** Mise à jour de l'application (D-338) : l'installateur contrôlé est lancé à la fin de l'application (événement `quit`). */
+let updater: AppUpdater | null = null;
 /** Hôte isolé des extensions à code (chantier N, demande N-1) : sans lui, toute exécution échoue explicitement. */
 let extensionHost: ReturnType<typeof createExtensionHost> | null = null;
 /** Secret copié dans le presse-papiers du poste (`shell.copySecret`, P-8) : effacé s'il y est encore. */
@@ -623,6 +630,32 @@ if (!app.requestSingleInstanceLock()) {
       if (!backend) throw new Error('Partie locale arrêtée.');
       return backend;
     };
+    // Aiguillages d'essai de la mise à jour (ignorés en empaqueté) : `src/main/updates/dev-switches.ts`.
+    const updateDev = updateDevSwitches(process.env, app.isPackaged);
+    const fakeInstallLog = updateDev.fakeInstallLog;
+    updater = new AppUpdater({
+      currentVersion: process.env.POS_APP_VERSION ?? app.getVersion(),
+      keys: [...TRUSTED_UPDATE_KEYS, ...updateDev.extraKeys],
+      windowsThumbprints: TRUSTED_WINDOWS_CERT_THUMBPRINTS,
+      // Installation simulée (essais) : le poste se présente comme le Windows 64 bits de l'installateur.
+      platform: fakeInstallLog !== null ? 'win32-x64' : `${process.platform}-${process.arch}`,
+      // Édition installée (D-334) : l'installateur complet livre le modèle de transcription dans resources/engine/models.
+      edition: app.isPackaged && existsSync(join(process.resourcesPath, 'engine', 'models', 'whisper-small')) ? 'complet' : 'leger',
+      cannotInstall: fakeInstallLog !== null ? null : cannotInstallReason(app.isPackaged, process.platform, process.arch, process.execPath, process.env),
+      read: () => storedUpdateSettingsOf(client().settings.get().updates),
+      write: (next) => void client().settings.update((draft) => void (draft.updates = next)),
+      today: () => toIsoDate(new Date()),
+      now: () => new Date(),
+      fetchText: fetchTextHttps,
+      openUrl: openHttps,
+      downloadsDir: () => join(app.getPath('userData'), 'updates'),
+      problemFile: () => join(app.getPath('userData'), 'update-problem.txt'),
+      confirmSource: (location) => (fakeInstallLog ? Promise.resolve(true) : confirmUpdateSource(mainWindow, APP_NAME, location)),
+      confirm: (info) => (fakeInstallLog ? Promise.resolve(true) : confirmUpdate(mainWindow, APP_NAME, info)),
+      windowsSignatureOf,
+      requestQuit,
+      launchInstaller: (path) => (fakeInstallLog ? recordFakeInstall(fakeInstallLog, path) : launchNsisInstaller(path)),
+    });
     const hostHandlers = {
       ...createShellHandlers(
         () => mainWindow,
@@ -667,6 +700,7 @@ if (!app.requestSingleInstanceLock()) {
         }),
         // Touches f et x du filtre (TL3) : réglage de ce poste.
         new KeyShortcuts({ read: () => readShortcutSettings(client().settings), write: (patch) => writeShortcutSettings(client().settings, patch) }),
+        updater,
       ),
       // Copie des communications (COM-1a) : seule `communications.copy` est servie ici, les autres méthodes restent à la partie locale.
       ...createCommunicationsHandlers(),
@@ -782,6 +816,8 @@ if (!app.requestSingleInstanceLock()) {
       if (answer) closeMainWindowNow();
       else {
         quitRequested = false;
+        // « Pas maintenant » : une mise à jour qui attendait la fermeture est oubliée (D-338).
+        updater?.cancelPending();
         clearCloseAskTimer();
         // La fermeture venait peut-être de la barre des tâches : fenêtre réduite ou en arrière-plan, le dialogue serait invisible.
         if (mainWindow && !mainWindow.isDestroyed()) {
@@ -856,6 +892,10 @@ if (!app.requestSingleInstanceLock()) {
     appQuitting = true;
   });
   app.on('window-all-closed', () => app.quit());
+  // Mise à jour (D-338) : l'installateur contrôlé s'exécute quand l'application a fini de se fermer (base et verrous libérés).
+  app.on('quit', () => {
+    updater?.launchPendingAtQuit();
+  });
   app.on('will-quit', (event) => {
     // Secret copié par `shell.copySecret` (P-8) : retiré du presse-papiers s'il y est encore (lecture asynchrone
     // attendue au plus 2 s, puis nouvelle demande de fermeture au tour suivant ; une seule fois, MC17-P8-2).

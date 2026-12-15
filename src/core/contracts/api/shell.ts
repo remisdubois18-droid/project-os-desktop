@@ -66,6 +66,57 @@ export interface ShortcutSettings {
   enabled: boolean;
 }
 
+/**
+ * Mise à jour de l'application (SEC-04, US-006 ; D-338). Source réglée sur ce poste : un dossier (réseau, synchronisé, clé
+ * USB) ou une adresse https où sont déposés l'avis de version signé et l'installateur. Réglage du poste, jamais dans l'espace.
+ */
+export type UpdateSource = { kind: 'folder'; path: string } | { kind: 'url'; url: string };
+export interface UpdateSettings {
+  /** `null` : aucune source réglée, rien n'est jamais lu. */
+  source: UpdateSource | null;
+  /** Regarder au lancement, une fois par jour au plus, si une nouvelle version est déposée. */
+  autoCheck: boolean;
+}
+export interface UpdateState {
+  currentVersion: string;
+  /** Faux : cette version ne connaît aucune clé de publication (mises à jour pas encore activées pour ce logiciel). */
+  enabled: boolean;
+  settings: UpdateSettings;
+  /** Faux hors de l'application installée pour ce compte sous Windows : la vérification marche, l'installation est faite à la main. */
+  canInstall: boolean;
+  /** Pourquoi l'installation automatique n'est pas possible ici (`canInstall` faux). */
+  cannotInstallReason?: string;
+  /** Installation prévue qui n'a pas pu être lancée à la dernière fermeture, sinon `null`. */
+  installProblem: string | null;
+  /**
+   * Contrôle de la signature Windows de l'installateur : `required` quand cette version attend un éditeur signé (certificat
+   * acheté, empreinte du certificat épinglée), `not_yet` tant que l'installateur n'est pas signé (l'avis de version signé reste exigé dans les deux cas).
+   */
+  windowsSignature: 'required' | 'not_yet';
+  /** Dernière vérification de ce lancement, s'il y en a eu une. */
+  lastCheck: UpdateCheck | null;
+}
+export const UPDATE_CHECK_OUTCOMES = ['disabled', 'no_source', 'skipped', 'up_to_date', 'available', 'failed'] as const;
+export type UpdateCheckOutcome = (typeof UPDATE_CHECK_OUTCOMES)[number];
+export interface UpdateCheck {
+  outcome: UpdateCheckOutcome;
+  currentVersion: string;
+  /** Instant de la vérification (ISO) ; absent si rien n'a été lu (`disabled`, `no_source`, `skipped`). */
+  checkedAt?: string;
+  /** Version trouvée, plus récente que celle-ci (`available`), avis signé vérifié. */
+  available?: { version: string; publishedAt: string; notes: string; size: number };
+  /** Phrase à montrer (`failed` surtout). */
+  message?: string;
+}
+export interface UpdateInstallResult {
+  /**
+   * `restarting` : installateur vérifié, l'application se ferme puis il s'exécute et relance la nouvelle version ;
+   * `cancelled` : la personne a répondu « Plus tard » ; `failed` : rien n'est installé, `message` dit pourquoi.
+   */
+  outcome: 'restarting' | 'cancelled' | 'failed';
+  message?: string;
+}
+
 export const shellParams = {
   'shell.chooseDirectory': z.strictObject({ title: dialogText, defaultPath: dialogText }).optional(),
   'shell.chooseFile': z
@@ -136,6 +187,32 @@ export const shellParams = {
    * confirmation à la fois. Rien n'est écrit ni journalisé.
    */
   'shell.openExternal': z.strictObject({ url: z.string().min(1).max(2048) }),
+  /** Mise à jour de l'application (D-338) : état, version, réglage du poste. */
+  'shell.getUpdateState': noParams,
+  /**
+   * Règle la source (`none`, `folder` avec `folderPath`, `url` avec `url` https) et/ou la vérification au lancement. Rien n'est
+   * lu ici. Paramètres à plat : un chemin local n'est jamais imbriqué (règle commune des paramètres, P3-1).
+   */
+  'shell.setUpdateSettings': z
+    .strictObject({
+      source: z.enum(['none', 'folder', 'url']).optional(),
+      folderPath: z.string().min(1).max(4096).optional(),
+      url: z.string().min(1).max(2048).optional(),
+      autoCheck: z.boolean().optional(),
+    })
+    .refine((p) => (p.source === 'folder' ? p.folderPath !== undefined : p.folderPath === undefined), { message: 'folderPath va avec source « folder », et seulement avec elle' })
+    .refine((p) => (p.source === 'url' ? p.url !== undefined : p.url === undefined), { message: 'url va avec source « url », et seulement avec elle' }),
+  /**
+   * Lit l'avis de version de la source réglée, vérifie sa signature et compare la version. `startup` : seulement si la
+   * vérification au lancement est active et pas déjà faite aujourd'hui (sinon `skipped`). Rien n'est téléchargé ni installé.
+   */
+  'shell.checkForUpdate': z.strictObject({ trigger: z.enum(['manual', 'startup']) }),
+  /**
+   * Installe la version annoncée : l'avis est relu et revérifié, l'installateur copié puis contrôlé (taille, empreinte, et
+   * signature Windows quand elle sera exigée), puis le processus principal pose lui-même la confirmation. Sur « Installer »,
+   * l'application se ferme normalement (garde des modifications comprise) et l'installateur s'exécute.
+   */
+  'shell.installUpdate': z.strictObject({ version: z.string().min(5).max(20) }),
 } as const;
 
 /** Destination choisie ; `replaceConfirmed` : la cible existe et son remplacement a été confirmé (EC-51). */
@@ -169,6 +246,10 @@ export interface ShellResults {
   'shell.notifyBoardCards': { shown: boolean; reason?: DesktopReminderSkip };
   /** `opened` faux : la personne a répondu « Ne pas ouvrir », ou une confirmation était déjà ouverte. */
   'shell.openExternal': { opened: boolean };
+  'shell.getUpdateState': UpdateState;
+  'shell.setUpdateSettings': UpdateState;
+  'shell.checkForUpdate': UpdateCheck;
+  'shell.installUpdate': UpdateInstallResult;
 }
 
 export type ShellApi = ModuleApi<typeof shellParams, ShellResults>;
