@@ -89,7 +89,9 @@ Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre
   serveurs simulés dans les essais.
 - Composants facultatifs : OneNote (lecteur WebAssembly à construire), Access (Jackcess), ODB (Debian 13 seulement),
   LibreOffice. Sans eux, les essais concernés sont **ignorés avec leur motif** ; `docs/DEVELOPMENT.md` dit comment
-  les préparer.
+  les préparer. D-341 : l'installateur Windows embarque le lecteur OneNote, le lecteur Access et un runtime Java réduit
+  (le paquet est refusé s'ils manquent) ; sans LibreOffice, Word, Excel et PowerPoint du poste font l'aperçu fidèle et
+  l'export PDF (lanceur d'essai, jamais essayé avec un vrai Office). Rien de cela n'est encore essayé sous Windows.
 - `.mpp` binaire non pris en charge (message clair à l'import).
 - Points ouverts de l'audit : signature de l'installateur, recette Windows détaillée par cas d'usage.
 - Accessibilité (D-336) : mesure automatique axe (WCAG 2.1 A/AA) verte sur les écrans principaux, clair et sombre

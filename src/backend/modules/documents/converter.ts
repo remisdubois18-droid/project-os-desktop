@@ -28,7 +28,8 @@ import type { ConverterFamily, ConverterStatus } from '../../../core/contracts/a
 import { PosError } from '../../../core/contracts/errors';
 import { appIsPackaged } from '../../app/packaged';
 import { removeWorkDirectory, runInWorkDirectory } from '../../util/files';
-import { isOfficeConverter, locateOffice, officeArgs, officeConvertEnv, officeSaveFormat, officeShell, officeStatusFrom } from './office-converter';
+import { isOfficeConverter, locateOffice, officeArgs, officeBaseEnv, officeConvertEnv, officeSaveFormat, officeShell, officeStatusFrom, protectedPresentation } from './office-converter';
+import { openCfb } from '../../../core/documents/cfb';
 
 /** Variable d'environnement qui désigne le convertisseur (`none` : aucun) ; ignorée dans l'application installée (SEC-A-2). */
 export const CONVERTER_ENV = 'PROJECT_OS_CONVERTER';
@@ -245,13 +246,14 @@ export async function converterStatus(refresh = false): Promise<ConverterStatus>
   } else {
     status = isOfficeConverter(found.path) ? await probeOffice(found.path) : await probe(found.path);
   }
-  cache = { key, status };
+  // Office injoignable (PowerShell bloqué, délai) : pas mémorisé, la détection est refaite au prochain appel.
+  if (!(found.path && isOfficeConverter(found.path) && status.state === 'absent')) cache = { key, status };
   return status;
 }
 
 /** Office (D-341) : applications cherchées dans le registre, sans en lancer aucune (`office-converter.ts`). */
 async function probeOffice(path: string): Promise<ConverterStatus> {
-  const r = await runExternal({ executable: officeShell(path), args: officeArgs(), env: { ...converterProcess.env, POS_OFFICE_MODE: 'detect' }, timeoutMs: 30_000, maxStdoutBytes: 16_384, maxStderrBytes: 16_384 }, converterProcess);
+  const r = await runExternal({ executable: officeShell(path), args: officeArgs(), env: { ...officeBaseEnv(converterProcess.env), POS_OFFICE_MODE: 'detect' }, timeoutMs: 30_000, maxStdoutBytes: 16_384, maxStderrBytes: 65_536 }, converterProcess);
   return officeStatusFrom(path, r.code === 0 && !r.timedOut ? r.stdout : '');
 }
 
@@ -356,9 +358,27 @@ export async function convertFile(exe: string, source: string, target: string, w
  * l'entrée, dossier de travail retiré avant de rendre la main, délai et taille bornés, résultat contrôlé par l'appelant).
  */
 async function convertWithOffice(path: string, source: string, target: string, what: string): Promise<Buffer> {
+  const run = officeQueue.then(() => convertWithOfficeNow(path, source, target, what));
+  officeQueue = run.catch(() => undefined);
+  return run;
+}
+
+/** Conversions Office une à la fois : PowerPoint n'a qu'une instance, deux conversions s'y gêneraient. */
+let officeQueue: Promise<unknown> = Promise.resolve();
+
+async function convertWithOfficeNow(path: string, source: string, target: string, what: string): Promise<Buffer> {
   const family = converterFamilyOf(source);
   const format = family ? officeSaveFormat(family, target) : null;
-  if (!family || !format) throw new PosError('UNSUPPORTED', `${what} : Microsoft Office ne sait pas produire ce format sur ce poste ; installez LibreOffice pour cette conversion.`, { converter: 'incomplete', family });
+  if (!family || !format) throw new PosError('UNSUPPORTED', `${what} : Microsoft Office ne sait pas produire ce format sur ce poste ; installez LibreOffice pour cette conversion.`, { converter: 'absent', family });
+  const ext = extname(source).toLowerCase();
+  if (family === 'presentation') {
+    let streams: string[] | null = null;
+    try {
+      const bytes = readFileSync(source);
+      if (bytes.subarray(0, 8).equals(Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]))) streams = openCfb(bytes).children.map((c) => c.name);
+    } catch { /* conteneur illisible : PowerPoint en jugera */ }
+    if (protectedPresentation(ext, streams)) throw new PosError('VALIDATION', `${what} : cette présentation est protégée par un mot de passe ; Project OS ne l’ouvre pas. Ouvrez-la dans PowerPoint.`, { protected: true });
+  }
   const { value, leftover } = await runInWorkDirectory(
     mkdtempSync(join(tmpdir(), WORK_PREFIX)),
     async (root) => {
@@ -366,13 +386,22 @@ async function convertWithOffice(path: string, source: string, target: string, w
       const outputDir = join(root, 'sortie');
       mkdirSync(inputDir);
       mkdirSync(outputDir);
-      const input = join(inputDir, `source${extname(source).toLowerCase()}`);
+      const input = join(inputDir, `source${ext}`);
       copyFileSync(source, input);
       makeInputWritable(input);
       const expected = join(outputDir, `source.${format.ext}`);
-      const r = await runExternal({ executable: officeShell(path), args: officeArgs(), env: officeConvertEnv(converterProcess.env, input, expected, family, format), timeoutMs: converterLimits.timeoutMs, maxStdoutBytes: 16_384, maxStderrBytes: 16_384 }, converterProcess);
-      if (r.timedOut) throw new PosError('INTERNAL', `${what} : la conversion par Microsoft Office n’a pas abouti dans le délai de ${Math.round(converterLimits.timeoutMs / 1000)} s ; elle a été arrêtée.`);
-      if (!existsSync(expected)) {
+      const pidFile = join(root, 'application.pid');
+      const r = await runExternal({ executable: officeShell(path), args: officeArgs(), env: officeConvertEnv(converterProcess.env, input, expected, family, format, pidFile), timeoutMs: converterLimits.timeoutMs, maxStdoutBytes: 16_384, maxStderrBytes: 65_536 }, converterProcess);
+      if (r.timedOut) {
+        // L'application lancée pour cette conversion (jamais une application qui tournait avant) est arrêtée : sinon
+        // elle resterait cachée avec la copie du document ouverte.
+        try {
+          const pid = Number(readFileSync(pidFile, 'utf8').trim());
+          if (Number.isInteger(pid) && pid > 0) process.kill(pid);
+        } catch { /* aucun programme relevé, ou déjà arrêté */ }
+        throw new PosError('INTERNAL', `${what} : la conversion par Microsoft Office n’a pas abouti dans le délai de ${Math.round(converterLimits.timeoutMs / 1000)} s ; elle a été arrêtée.`);
+      }
+      if (r.code !== 0 || !existsSync(expected)) {
         let reason = '';
         try {
           const error = (JSON.parse(r.stdout.split(/\r?\n/).find((l) => l.trim().startsWith('{')) ?? '{}') as { error?: unknown }).error;

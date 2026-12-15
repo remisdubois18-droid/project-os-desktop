@@ -14,7 +14,7 @@ import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { CONVERTER_ENV, converterStatus, resetConverterCache } from '../../src/backend/modules/documents/converter';
-import { locateOffice, officeArgs, OFFICE_SCRIPT, officeSaveFormat, officeStatusFrom } from '../../src/backend/modules/documents/office-converter';
+import { locateOffice, officeArgs, officeBaseEnv, OFFICE_SCRIPT, officeSaveFormat, officeStatusFrom, protectedPresentation } from '../../src/backend/modules/documents/office-converter';
 import { LIBREOFFICE_MISSING } from '../../src/core/documents/view-formats';
 import { PosError } from '../../src/core/contracts/errors';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -22,6 +22,7 @@ import { NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { writePptx } from '../fixtures/formats/pptx-builder';
 import { makePdf } from '../fixtures/visionneuse/pdf-builder';
 import { writeFakeOffice } from '../fixtures/formats/fake-office';
+import { writeCfb } from '../fixtures/formats/cfb-writer';
 
 let env: TestEnv;
 let app: BackendApp;
@@ -30,7 +31,7 @@ let scratch: string;
 let journal: string;
 
 const fakeOffice = () => writeFakeOffice(scratch);
-const calls = () => (existsSync(journal) ? readFileSync(journal, 'utf8').trim().split('\n').map((l) => JSON.parse(l) as Record<string, unknown>) : []);
+const calls = (): Record<string, unknown>[] => (existsSync(journal) ? readFileSync(journal, 'utf8').trim().split('\n').map((l) => JSON.parse(l) as Record<string, unknown>) : []);
 
 beforeEach(async () => {
   scratch = mkdtempSync(join(tmpdir(), 'd341-office-'));
@@ -83,8 +84,13 @@ describe('détection et choix du format (fonctions pures)', () => {
     expect(OFFICE_SCRIPT).toContain('$app.Documents.Open($in, $false, $true, $false,');
     expect(OFFICE_SCRIPT).toContain('$app.Workbooks.Open($in, 0, $true,');
     expect(OFFICE_SCRIPT).toContain('$app.Presentations.Open($in, -1, 0, 0)');
-    expect(OFFICE_SCRIPT).toContain("Get-Process -Name POWERPNT");
-    expect(OFFICE_SCRIPT).toContain('$quit = (-not $running) -and ($app.Presentations.Count -eq 0)');
+    // Seule l'application lancée par la conversion (nouveau processus de la session Windows de la personne) est fermée,
+    // et seulement si aucun document n'y est ouvert, en cas de réussite comme d'échec ; ses réglages sont remis.
+    expect(OFFICE_SCRIPT).toContain('Where-Object { $_.SessionId -eq $session }');
+    expect(OFFICE_SCRIPT).toContain('$mine = @(Get-AppIds | Where-Object { $before -notcontains $_ })');
+    expect(OFFICE_SCRIPT).toContain('if (($mine.Count -gt 0 -or $before.Count -eq 0) -and $open -eq 0) { try { $app.Quit() } catch {} }');
+    expect(OFFICE_SCRIPT).toContain('$env:POS_OFFICE_PIDFILE');
+    expect(OFFICE_SCRIPT).not.toContain('Stop-Process');
     expect(OFFICE_SCRIPT).not.toMatch(/\$env:POS_OFFICE_IN.*Invoke-Expression|iex /i);
   });
 
@@ -166,5 +172,25 @@ describe('formats:pptx:preview et formats:docx:preview par Microsoft Office du p
     expect(e.message).toBe(LIBREOFFICE_MISSING);
     const odg = await importPath(resolve('tests/fixtures/formats/exports-office/source.odg'), 'source.odg');
     expect((await rejects(app.call('documents.viewVersion', { documentId: odg.item.id }), 'UNSUPPORTED')).message).toBe(LIBREOFFICE_MISSING);
+  });
+
+  it('présentation protégée par mot de passe : refusée avant tout lancement de PowerPoint (aucune fenêtre cachée)', async () => {
+    expect(protectedPresentation('.pptx', null)).toBe(false);
+    expect(protectedPresentation('.pptx', ['EncryptionInfo', 'EncryptedPackage'])).toBe(true);
+    expect(protectedPresentation('.ppt', ['PowerPoint Document', 'EncryptedSummary'])).toBe(true);
+    expect(protectedPresentation('.ppt', ['PowerPoint Document', 'Current User'])).toBe(false);
+    // .ppt protégé : flux EncryptedSummary dans le conteneur OLE. (Un .pptx chiffré, conteneur OLE et non ZIP, est déjà
+    // refusé plus tôt comme présentation illisible.)
+    const cfb = join(scratch, 'chiffre.ppt');
+    writeFileSync(cfb, writeCfb([{ name: 'Current User', data: new Uint8Array(64) }, { name: 'PowerPoint Document', data: new Uint8Array(1024) }, { name: 'EncryptedSummary', data: new Uint8Array(128) }]));
+    const doc = await importPath(cfb, 'chiffre.ppt').catch((e: unknown) => e);
+    expect(doc).toBeInstanceOf(PosError);
+    expect((doc as PosError).message).toMatch(/protégée par un mot de passe/);
+    expect(calls().filter((c) => c.mode === 'convert')).toHaveLength(0);
+  });
+
+  it('environnement de PowerShell : réglages de modules et de stratégie de la personne écartés', () => {
+    const env = officeBaseEnv({ PATH: '/x', PSModulePath: '/m', PSExecutionPolicyPreference: 'Bypass' });
+    expect(env).toEqual({ PATH: '/x' });
   });
 });

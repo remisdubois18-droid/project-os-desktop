@@ -404,7 +404,24 @@ la conduite à tenir (enregistrer en XML depuis MS Project).
 Alternatives : XML de projet et MPX déjà lus sans dépendance ; écarter MPXJ (Q1,
 option c). Détail : `docs/formats/MPP.md`, § 1.
 
+## Runtime Java livré — D-341 (2026-12-15)
+
+Eclipse Temurin **21.0.13+9** (Adoptium), binaires officiels non modifiés puis réduits par `jlink` (sélection de modules), archives Windows x64 et Linux x64 téléchargées depuis
+les publications GitHub d'Adoptium et épinglées par SHA-256 (`scripts/prepare-java.mjs`, identiques aux `.sha256.txt`
+publiés). Licence : GPLv2 avec l'exception « Classpath » (et l'« Assembly Exception » d'OpenJDK) : redistribution
+permise avec les textes, copiés par `jlink` dans `legal/` et contrôlés par `scripts/check-package.mjs`. Runtime réduit à
+9 modules (`java.base`, `java.desktop`, `java.logging`, `java.prefs`, `java.scripting`, `java.sql`, `java.xml`,
+`jdk.charsets`, `jdk.unsupported`, relevés par `jdeps` sur Jackcess, MPXJ et POI), sans compilateur ni débogueur :
+49 Mo sous Windows. **Distribué** dans `resources/java` ; il ne sert qu'aux lecteurs Access et `.mpp`, lancés dans un
+processus séparé. Alternative écartée : réécrire la lecture Access en JavaScript (`mdb-reader`, MIT) : un lecteur à
+requalifier, et `.mpp` aurait gardé besoin de Java. Point ouvert : offre écrite de sources GPLv2 §3 (voir
+`docs/formats/COMPOSANTS_FACULTATIFS.md`, D-341).
+
 ## Lecteur Access — revue du 2026-10-12
+
+**Depuis D-341** : le lecteur est livré dans l'installateur Windows avec le runtime Java ci-dessus ; « Java installé
+séparément » ci-dessous ne vaut plus que pour les sources sans `npm run prepare:composants`.
+
 
 Jackcess **5.0.3**, Apache-2.0, JAR officiel Maven Central inchangé (1 383 603 octets),
 est le composant facultatif retenu pour lire les tables locales MDB/ACCDB. Java 21+
