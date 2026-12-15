@@ -150,6 +150,7 @@ import type { MeetingDetail } from '../../../core/contracts/api/meetings';
 import { ZipReader, ZipWriter } from '../../util/zip';
 import { generationStartValues } from '../../../core/documents/generation-fields';
 import { applyCarriedValues, carryOverEventSuffix, carryOverSentence, checkOtherProjectSource, OTHER_PROJECT_NOTE, parseCarryOver, planFields, planSlots, REUSE_LIMITS, slotsAvailability, UNSAVED_SOURCE_NOTE, unsavedCopySentence, isOtherProjectTrace, type CarryOverTrace, type CarryOverValue } from '../../../core/documents/reuse';
+import { applyMergedValues, MERGE_REPORT_KEY, mergeNotice, storedMerge, type StoredMerge } from '../../../core/documents/merge-list';
 import { normalizeFieldValue } from '../../../core/domain/fields';
 import type { ReusePlan, ReuseSourceProject, ReuseSources } from '../../../core/contracts/api/documents';
 import type { ListRestriction } from '../../../core/contracts/api/documents';
@@ -330,8 +331,9 @@ function writtenIds(bindings: readonly Binding[], ctx: DataContext, typeKey: str
 
 /** Compte rendu tel que rendu par une réponse : sans la clé interne de la restriction. */
 function publicReport(report: GenerationReport | null): GenerationReport | null {
-  if (!report || !(RESTRICTION_REPORT_KEY in report)) return report;
-  const { [RESTRICTION_REPORT_KEY]: _kept, ...rest } = report as GenerationReport & Record<string, unknown>;
+  if (!report || !(RESTRICTION_REPORT_KEY in report || MERGE_REPORT_KEY in report)) return report;
+  // D-345 : les valeurs d'une ligne de liste (publipostage) restent rangées, jamais rendues.
+  const { [RESTRICTION_REPORT_KEY]: _kept, [MERGE_REPORT_KEY]: _merged, ...rest } = report as GenerationReport & Record<string, unknown>;
   return rest as GenerationReport;
 }
 
@@ -3381,7 +3383,34 @@ export class DocumentService {
     return { version: v.version, fileName: v.fileName, paragraphs };
   }
 
-  generate(p: { projectId: string; templateId: string; documentId?: string | undefined; title?: string | undefined; fields?: FieldValues | undefined; templateVersion?: number | undefined; carryOver?: CarryOverParam | undefined; restrictLists?: ListRestriction[] | undefined }): {
+  /**
+   * D-345 : contrôles de `generate` pour un nouveau document, sans rien écrire (lecture d'une liste avant un lot) : modèle non
+   * archivé, rattaché, publié et servant la méthode du projet ; projet modifiable. Rend la dernière version publiée.
+   */
+  checkNewGeneration(projectId: string, templateId: string): { name: string; version: number; slots: TemplateSlot[]; bindings: Binding[] } {
+    const t = this.templateRow(templateId);
+    if (t.archived_at) throw new PosError('IMMUTABLE', 'Ce modèle est archivé : désarchivez-le pour l’utiliser de nouveau.');
+    this.requireAssociation(t, 'générer un document');
+    const tv = this.templateVersions(t.id).filter((v) => v.status === 'published').pop();
+    if (!tv) throw new PosError('VALIDATION', `Le modèle « ${t.name} » n’a aucune version publiée.`);
+    const project = this.s.projects.get(projectId);
+    this.s.projects.assertWritable(project);
+    if (!this.serving(t, project)) throw new PosError('VALIDATION', `Le modèle « ${t.name} » est rattaché à une autre méthode que celle du projet.`);
+    return { name: t.name, version: Number(tv.version), slots: parseJson<TemplateSlot[]>(tv.slots, []), bindings: parseJson<Binding[]>(tv.bindings, []) };
+  }
+
+  generate(p: {
+    projectId: string;
+    templateId: string;
+    documentId?: string | undefined;
+    title?: string | undefined;
+    fields?: FieldValues | undefined;
+    templateVersion?: number | undefined;
+    carryOver?: CarryOverParam | undefined;
+    restrictLists?: ListRestriction[] | undefined;
+    /** D-345 (`documents.generateMerged`) : valeurs d'une ligne de liste, nouveau document seulement. */
+    merge?: StoredMerge | undefined;
+  }): {
     document: DocumentDetail;
     version: DocumentVersion;
     report: GenerationReport;
@@ -3395,6 +3424,7 @@ export class DocumentService {
     // conservation (qui peut enregistrer une version) ; sources non résolues ici : décidée dans la transaction.
     // Restriction des listes (BAO-14 étape 4) : toujours un nouveau document ; une régénération reprend la restriction rangée.
     if (p.restrictLists && p.documentId) throw new PosError('VALIDATION', 'Une génération restreinte crée toujours un nouveau document.');
+    if (p.merge && p.documentId) throw new PosError('VALIDATION', 'Une génération depuis une liste crée toujours un nouveau document.');
     // Reprise (B3) : décidée et vérifiée avant toute écriture ; le serveur refait le calcul, le client n'envoie que des clés.
     const carry = p.carryOver ? this.prepareCarryOver(p, p.carryOver) : null;
     let readsChecked = false;
@@ -3469,7 +3499,17 @@ export class DocumentService {
           if (restriction) restrictedFrom = Number(last!.version);
         }
         const ctx = this.dataContext(project, def, type, item, version, restrictionMap(restriction));
-        const built = buildRenderModel(bindings, ctx);
+        // D-345 : valeurs d'une ligne de liste, reçues (nouveau document) ou rangées avec la dernière version générée (régénération).
+        let merge: StoredMerge | null = p.merge ?? null;
+        if (merge) {
+          const unknown = Object.keys(merge.values).filter((k) => !slots.some((s) => s.kind === 'scalar' && s.slot === k));
+          if (unknown.length) throw new PosError('VALIDATION', `Le modèle « ${t.name} » n’a pas d’emplacement simple nommé ${unknown.map((k) => `« ${k} »`).join(', ')}.`);
+        } else if (p.documentId) {
+          const last = this.versionRows(item.id).filter((r) => r.source === 'generated').pop();
+          merge = last ? storedMerge(parseJson<Record<string, unknown> | null>(last.report, null)) : null;
+        }
+        const linked = buildRenderModel(bindings, ctx);
+        const built = merge ? applyMergedValues(linked, slots, merge, bindings) : linked;
         // UC08-REGEN : création (document créé dans cette transaction, annulé avec elle) ou régénération dont les
         // sources n'ont pas été résolues avant la conservation — avant le premier fichier écrit.
         if (!readsChecked) this.assertReadsEveryUsedItem(bindings, ctx);
@@ -3491,6 +3531,8 @@ export class DocumentService {
           report.carryOver = carry.trace;
           report.notices = [...(report.notices ?? []), carryOverSentence(carry.trace)];
         }
+        const mergedSlots = merge ? slots.filter((s) => s.kind === 'scalar' && s.slot in merge!.values).map((s) => s.slot) : [];
+        if (merge && mergedSlots.length) report.notices = [...(report.notices ?? []), mergeNotice(merge, mergedSlots)];
         // Rangés : identifiants des lignes écrites, par type restreint (au plus le nombre de lignes du document).
         const kept = restriction ? restriction.map((r) => ({ typeKey: r.typeKey, itemIds: writtenIds(bindings, ctx, r.typeKey) })) : null;
         if (kept) {
@@ -3513,7 +3555,7 @@ export class DocumentService {
           templateVersionId: tv.id,
           bindings,
           referenceValues: built.values,
-          report: kept ? ({ ...report, [RESTRICTION_REPORT_KEY]: kept } as GenerationReport) : report,
+          report: kept || merge ? ({ ...report, ...(kept ? { [RESTRICTION_REPORT_KEY]: kept } : {}), ...(merge ? { [MERGE_REPORT_KEY]: merge } : {}) } as GenerationReport) : report,
           text: readBack.text,
           state: item.state,
           note: null,
@@ -3546,8 +3588,14 @@ export class DocumentService {
         }
         // D4 (BAO-13, D-274 réponse 6) : totaux demandés par le modèle et non repris pour ce compte (droit du compte, jamais l'existence d'une ligne).
         const budgetUnread = bindings.some((b) => b.kind === 'scalar' && parseDerivedSource(b.source)?.scope === 'budget') && ctx.budget?.() === null;
-        return { documentId: item.id, versionId, report, budgetUnread };
+        // D-345 : dossier du document créé, retiré si le lot qui l'a créé est annulé (la ligne disparaît avec la base).
+        const createdDir = creating ? dirname(this.abs(details.working_path)) : null;
+        return { documentId: item.id, versionId, report, budgetUnread, createdDir };
       });
+      if (result.createdDir) {
+        const dir = result.createdDir;
+        this.s.onBatchAbort(() => rmSync(dir, { recursive: true, force: true }));
+      }
       const document = this.get(result.documentId);
       // Phrase dite au seul compte qui génère : sur une copie du compte rendu de la réponse, jamais dans le compte rendu rangé (`plans[].report`).
       const report = result.budgetUnread ? { ...result.report, notices: [...(result.report.notices ?? []), 'Totaux du budget non repris : votre compte ne lit pas tout le budget du projet.'] } : result.report;
@@ -5635,7 +5683,9 @@ export class DocumentService {
       else {
         divergences = report.divergences;
         const base = rows.filter((r) => r.source === 'generated' && Number(r.version) <= Number(row.version)).pop();
-        sourceBindings = parseJson<Binding[]>(base?.bindings ?? null, []);
+        // D-345 : un emplacement rempli par une ligne de liste ne porte pas la donnée du projet : jamais « déjà identique ».
+        const merged = storedMerge(parseJson<Record<string, unknown> | null>(base?.report ?? null, null));
+        sourceBindings = parseJson<Binding[]>(base?.bindings ?? null, []).filter((b) => !(merged && b.slot in merged.values));
       }
     }
     const slots = planSlots({ targetBindings: bindings, sourceBindings, divergences, availability });
