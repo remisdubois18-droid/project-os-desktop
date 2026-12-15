@@ -30,7 +30,7 @@ import { STATION_ONLY_TABLES } from '../../src/backend/modules/backup/export';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 const ICI = 'tests/integration/sav-anon-inventaire.test.ts';
-const AIDE = 'src/backend/modules/backup/anonymize.ts';
+const AIDE = 'src/backend/modules/backup/anonymize-columns.ts';
 
 /** Tables d'un espace neuf, toutes migrations appliquées (relevé du 2026-11-19, tête de `claude/scr-integration` ; puis `integ-g54`, D-260). */
 const TABLES_FIGEES = [
