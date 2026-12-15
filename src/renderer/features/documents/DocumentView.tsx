@@ -452,7 +452,7 @@ export function DocumentView({ documentId, ctx, openNative, initialVersionId }: 
                 requestOpenDiagram(ctx.project.id, d.item.id);
                 ctx.showTab('diagrams');
               }}
-              title="Ce document est un schéma : il se dessine et se lit dans l’onglet « Schémas »"
+              title="Ce document est un schéma : il se dessine et se lit dans la rubrique « Schémas »"
               data-testid="document-open-diagram"
             >
               Ouvrir dans Schémas

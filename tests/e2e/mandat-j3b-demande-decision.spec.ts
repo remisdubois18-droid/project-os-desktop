@@ -146,7 +146,7 @@ test('demande de décision du Go MEP : message prêt à copier, presse-papiers r
   const apercuCloture = dialog.locator('[data-decision-request="preview"]');
   await expect(apercuCloture).toContainText('Objet : Mise en production — Décision attendue : clôture du projet');
   await expect(apercuCloture).toContainText('- Jalon : clôture du projet');
-  await expect(apercuCloture).toContainText('- Toutes les étapes doivent d’abord avoir passé leur jalon (onglet « Étapes et jalons »).');
+  await expect(apercuCloture).toContainText('- Toutes les étapes doivent d’abord avoir passé leur jalon (rubrique « Étapes et jalons »).');
   await expect(apercuCloture).not.toContainText('Aucun prérequis non rempli');
   // Format choisi gardé malgré un avis du projet (une écriture ailleurs relit les vues) : la fenêtre n'est pas remontée.
   await dialog.getByRole('radio', { name: 'Texte brut' }).check();
