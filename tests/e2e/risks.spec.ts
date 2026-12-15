@@ -142,13 +142,13 @@ test('exemple de pilotage appliqué explicitement : risques, budget et charge, s
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
 
-  // La méthode simple fournie (1.7.0) a le registre des risques, échelles d'exemple (FUN-01, D-312), mais pas de budget.
+  // La méthode simple fournie (depuis la 1.7.0) a le registre des risques, échelles d'exemple (FUN-01, D-312), mais pas de budget.
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Méthode simple/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet fourni');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
-  await expect(page.getByText('Méthode simple · v1.8.0')).toBeVisible();
+  await expect(page.getByText('Méthode simple · v1.9.0')).toBeVisible();
   // Audit US-020 : les risques sont dans l'onglet « RAID » (l'onglet « Risques » y est fusionné).
   await expect.poll(async () => (await ongletsProjet(page)).flatMap((f) => f.onglets)).toContain('RAID');
   await expect.poll(async () => (await ongletsProjet(page)).flatMap((f) => f.onglets)).not.toContain('Risques');

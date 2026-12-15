@@ -19,7 +19,7 @@ import { cardHasDoneBox, countedCards, doneAnnouncement } from '../../../../core
 import { addWouldExceed, limitAnnouncement, limitState, reachedByAdding } from '../../../../core/domain/board-limits';
 import { toIsoDate } from '../../../../core/domain/dates';
 import { moduleColumnsFor } from '../../../../core/domain/view-columns';
-import { call, toApiError } from '../../../api/client';
+import { call, toApiError, withBatch, type Atomic } from '../../../api/client';
 import { useToast } from '../../../components/toast';
 import type { ProjectContext, ViewExportScope } from '../../types';
 import { isCopy } from '../copy-text';
@@ -66,9 +66,10 @@ import { useArchiveState } from './use-archive-state';
 import { pruneSelection } from '../../../../core/domain/board-selection';
 import { KanbanSelectionLayer } from './KanbanSelectionBar';
 import { useSelectionRights, useSelectionState } from './use-selection-state';
-import { copyCards, useCopyRights } from './use-card-copy';
-import { reasonOf } from './kanban-card-copy-messages';
-import { copiedIncomplete, copiedMessage, copyStopped } from './kanban-select-messages';
+import { useCopyRights } from './use-card-copy';
+import type { CopyCall } from './card-copy-run';
+import { copyColumn } from './column-copy-run';
+import { copiedMessage } from './kanban-select-messages';
 import { KanbanTemplateLayer, type TemplateLayerOpen } from './KanbanTemplatesDialog';
 import { fromTemplateLimit } from './kanban-template-messages';
 import { useTemplatesState } from './use-templates-state';
@@ -87,7 +88,7 @@ import { useDueRules } from './use-due-rules';
 import { useRulesState } from './use-rules-state';
 import { KanbanRulesDialog } from './KanbanRulesDialog';
 import './kanban-select.css';
-import { CREATED, copyCardRanks, dragCarriesColumn, effectiveFolded, foldRules, intakeAfterSteps, neighbourPlacement, planArrangement, rankAfterSource, runArrangement, type ArrangeAction } from '../../../../core/domain/board-arrange';
+import { CREATED, dragCarriesColumn, effectiveFolded, foldRules, intakeAfterSteps, neighbourPlacement, planArrangement, rankAfterSource, runArrangement, type ArrangeAction } from '../../../../core/domain/board-arrange';
 import { columnArrowKey, useColumnDrag } from './use-column-drag';
 import { useFoldState } from './use-fold-state';
 import { InsertColumnDialog, KanbanFoldedColumn } from './KanbanFoldedColumn';
@@ -95,7 +96,7 @@ import { KanbanSortBar, KanbanSortDialog } from './KanbanSortDialog';
 import { useReadsEachItem, wholeColumnGestures } from '../reads-each-item';
 import { BOARD_PARTIAL_READ, readColumn, useSortRights, useSortState } from './use-sort-state';
 import { KanbanCopyColumnDialog } from './KanbanCopyColumnDialog';
-import { COPY_PARTIAL, columnCopied, columnCopyFailed } from './kanban-copy-messages';
+import { columnCopied, columnCopyFailed } from './kanban-copy-messages';
 import { SORT_ALREADY, SORT_BAR_CLOSE, SORT_UNDO, sortBarText, sortFailed, sortedAnnouncement, undoDone, undoFailed, undoSortName } from './kanban-sort-messages';
 import { planRestore, planSort, type SortKind } from '../../../../core/domain/board-sort';
 import { findType, roleDate } from '../../../../core/domain/method-model';
@@ -1015,11 +1016,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     setCopyError(null);
     if (id) focusColumnMenu(id);
   };
-  /**
-   * Copie la colonne : `board.copyColumn` (la colonne seule : nom, rang à droite de la source, limite), puis, pour « avec ses cartes », le moteur de
-   * copie d'une carte de T5 (`copyCards`), carte par carte, vers la colonne neuve. Aucune règle de copie de carte à part (bornes, non-atomicité,
-   * contenu copié : ceux de T5) ; un échec au milieu laisse les cartes déjà copiées, et la phrase le dit comme celle de T5.
-   */
+  /** Copie la colonne, avec ou sans ses cartes, en entier ou pas du tout (`column-copy-run.ts`, DATA-01, D-351). */
   const confirmCopy = async (col: DoneColumn, choice: { name: string; withCards: boolean }) => {
     if (!columnAll.copy) return;
     setCopyBusy(true);
@@ -1028,26 +1025,12 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     try {
       const rank = rankAfterSource(board.board?.columns ?? [], col.key);
       if (!rank.ok) throw new Error(rank.message);
-      newId = (await call('board.copyColumn', { projectId: ctx.project.id, viewKey: view.key, sourceId: col.key, label: choice.name, rank: rank.rank })).id;
-      let text = columnCopied(col.label, choice.name);
-      let bad = false;
-      if (choice.withCards) {
-        const ranks = copyCardRanks(col.cards.map((c) => ({ id: c.id, rank: c.rank })));
-        const entries = col.cards.map((item) => ({ item, type: def.objectTypes.find((t) => t.key === item.typeKey)! }));
-        const plan = { byOriginal: new Map(col.cards.map((c) => [c.id, { viewKey: view.key, columnId: newId, rank: ranks.get(c.id) ?? null }])), overLimit: [] };
-        const results = await copyCards(entries, plan, copyRights.rights);
-        const done = results.filter((r) => r.item).length;
-        const last = results[results.length - 1];
-        const stoppedAt = last && !last.item ? entries[results.length - 1] : undefined;
-        const incomplete = results.filter((r) => r.item && r.failures.length > 0).length;
-        const parts = [text, stoppedAt ? copyStopped(done, entries.length, stoppedAt.item.ref, last?.failures[0] ? reasonOf(last.failures[0]) : 'échec inattendu') : copiedMessage(done, entries.length)];
-        if (incomplete > 0) parts.push(copiedIncomplete(incomplete));
-        bad = !!stoppedAt || incomplete > 0;
-        if (bad) parts.push(COPY_PARTIAL);
-        text = parts.join(' ');
-      }
+      const cards = choice.withCards ? col.cards.map((item) => ({ item, type: def.objectTypes.find((t) => t.key === item.typeKey)!, rank: item.rank })) : [];
+      const base: CopyCall = (m, p) => (call as (m: string, p: unknown) => Promise<unknown>)(m, p);
+      const result = await copyColumn(base, withBatch as unknown as Atomic<CopyCall>, { projectId: ctx.project.id, viewKey: view.key, sourceId: col.key, label: choice.name, rank: rank.rank, cards, rights: copyRights.rights });
+      newId = result.id;
+      const text = choice.withCards ? `${columnCopied(col.label, choice.name)} ${copiedMessage(result.results.length, cards.length)}` : columnCopied(col.label, choice.name);
       setLive(text);
-      if (bad) toast.error(text);
       focusUi(`.kanban-col[data-column-id="${newId}"] .kanban-col-header`);
       sort.closeCopy();
       setCopyError(null);

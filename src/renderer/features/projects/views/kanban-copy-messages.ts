@@ -26,5 +26,3 @@ export const COPY_NO_CREATE = 'Vous ne pouvez pas créer de cartes.';
 
 export const columnCopied = (source: string, copy: string): string => `Colonne « ${cutColumnName(source)} » copiée : « ${cutColumnName(copy)} ».`;
 export const columnCopyFailed = (reason: string): string => `La colonne n’a pas été copiée : ${reason}`;
-/** La colonne est copiée mais ses cartes ne l'ont pas toutes été (la phrase de T5 suit, `copyStopped`). */
-export const COPY_PARTIAL = 'La colonne est copiée, mais la copie des cartes est incomplète.';
