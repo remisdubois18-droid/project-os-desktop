@@ -10,7 +10,7 @@ import { FIXED_BOTTOM, OTHER_GROUP, PLUS_GROUP, providedHome, providedMenu, SHEL
 // contrôlé dans `tests/unit-web/a1-menu-defaut.test.ts` (le projet TypeScript « node » n'a pas la bibliothèque DOM).
 const KNOWN = [
   SHELL_KEYS.myWork, SHELL_KEYS.projects, 'assistant-ia', 'decisions', 'people', SHELL_KEYS.meetings, 'requests', 'portfolio', 'recordings', 'documents', 'documents-formats', 'documents-folder', 'disques-montes', 'sharing', 'workdays',
-  'studio', 'extensions', 'connectors', 'providers', 'imports', 'backup', 'journal', 'vault',
+  'studio', 'extensions', 'connectors', 'providers', 'imports', 'backup', 'journal', 'vault', 'updates',
 ];
 const available = () => [...KNOWN, ...FIXED_BOTTOM].map((key) => ({ key, label: key }));
 
@@ -33,7 +33,7 @@ describe('modèle « Personne seule »', () => {
       [SHELL_KEYS.myWork, 'assistant-ia'],
       [SHELL_KEYS.projects, 'requests', 'portfolio', 'decisions', 'people', 'studio'],
       [SHELL_KEYS.meetings, 'recordings', 'documents'],
-      ['backup', 'workdays', 'providers', 'connectors', 'imports', 'sharing', 'extensions', 'documents-folder', 'documents-formats', 'disques-montes', 'journal', 'vault'],
+      ['backup', 'workdays', 'providers', 'connectors', 'imports', 'sharing', 'extensions', 'documents-folder', 'documents-formats', 'disques-montes', 'journal', 'vault', 'updates'],
     ]);
   });
 
@@ -46,7 +46,7 @@ describe('modèle « Personne seule »', () => {
     const r = resolveMenu(m, available(), () => 'yes');
     expect(r.groups.find((g) => g.key === OTHER_GROUP.key)).toBeUndefined();
     const placed = r.groups.flatMap((g) => g.entries.map((e) => e.key));
-    expect(placed).toHaveLength(23);
+    expect(placed).toHaveLength(24);
     for (const e of available().filter((x) => !(FIXED_BOTTOM as readonly string[]).includes(x.key))) expect(placed, e.key).toContain(e.key);
     expect(r.bottom.map((e) => e.key)).toEqual([...FIXED_BOTTOM]);
     expect(r.outOfMenu).toEqual([]);
@@ -59,7 +59,7 @@ describe('modèle « Personne seule »', () => {
 
   it('« Essentiel » et « Complet » : mêmes groupes par activité (D-340) ; « Complet » range les 23 rubriques, dépliées', () => {
     const complet = providedMenu('complet');
-    expect(complet.groups.flatMap((g) => g.entries)).toHaveLength(23);
+    expect(complet.groups.flatMap((g) => g.entries)).toHaveLength(24);
     expect(complet.hidden).toEqual([]);
     expect(complet.groups.map((g) => g.label)).toEqual(['Au quotidien', 'Projets', 'Réunions et documents', 'Réglages et outils']);
     expect(complet.groups.some((g) => g.key === PLUS_GROUP.key)).toBe(false);
