@@ -15,9 +15,11 @@
  * 3. une trace en ajout seul (`provider_verifications`) : contrôles en **textes fixes** de Project OS, jamais la
  *    question, la réponse ni un message du fournisseur.
  *
- * Une vérification réussie sur le réglage courant fait dire à la connexion, et au fournisseur dans le catalogue,
- * « vérifié sur un compte réel le JJ/MM/AAAA » (`status: 'verified'`). Le catalogue du dépôt n'est jamais réécrit :
- * la preuve vit dans l'espace qui l'a faite, datée et attribuée.
+ * Une vérification réussie sur le réglage courant fait dire à la connexion « vérifié sur un compte réel le JJ/MM/AAAA »
+ * (`status: 'verified'`), ou « vérifié sur ce poste » si son adresse est celle du poste (IA locale, serveur d'essai). Au
+ * catalogue de l'espace, un fournisseur est « vérifié sur un compte réel » quand sa dernière vérification faite hors du
+ * poste a réussi (`verifiedProviders`). Le catalogue du dépôt n'est jamais réécrit : la preuve vit dans l'espace qui l'a
+ * faite, datée et attribuée.
  */
 import type { ProviderVerification } from '../../../core/contracts/api/providers';
 import { PosError } from '../../../core/contracts/errors';
@@ -79,8 +81,13 @@ export const FICTIVE_MINUTES = [
 export const QUESTION_SOURCED = 'Quelle est l’échéance de la livraison du module de paie ? Ne propose aucun changement.';
 export const QUESTION_CHANGE = 'Le prestataire de paie a été relancé ce matin : propose de passer l’action [A-1] à l’état « Terminée ».';
 
-/** Formes admises de la date attendue dans la réponse (14 mars 2027). */
-const EXPECTED_DATE = [/2027-03-14/, /14\s*\/\s*0?3\s*\/\s*2027/, /14\s+mars\s+2027/i];
+/**
+ * Formes admises de la date attendue (14 mars 2027), sur le texte replié (casse et accents) : ISO, chiffres séparés par
+ * « / », « . », « - » ou une espace, année sur deux ou quatre chiffres ou absente, mois en lettres.
+ */
+const EXPECTED_DATE = [/2027-03-14/, /(^|\D)14\s*[./-]\s*0?3(\s*[./-]\s*(20)?27)?(\D|$)/, /(^|\D)14\s*(er\s*)?mars/];
+/** Mots admis dans le titre de l'action relevée (« envoyer le planning révisé »). */
+const PLANNING_WORDS = ['planning', 'calendrier', 'retroplanning', 'echeancier'];
 
 /** Demande de l'assistant Projet sur le projet fictif (consignes de changements comprises, comme pour un projet modifiable). */
 function projectRequest(question: string, maxTokens: number): { request: AssistantRequest; entries: ReturnType<typeof buildContextPack>['entries'] } {
@@ -98,7 +105,8 @@ export function checkSourcedAnswer(raw: string, entries: readonly { ref: string;
   const formatOk = !answer.warnings.includes(WARNING_OFF_FORMAT);
   const invented = answer.sources.filter((s) => !s.verified).length;
   const cited = answer.sources.some((s) => s.verified && s.ref === 'A-2');
-  const dated = EXPECTED_DATE.some((r) => r.test(answer.text));
+  const folded = foldText(answer.text);
+  const dated = EXPECTED_DATE.some((r) => r.test(folded));
   return [
     {
       label: 'Question avec sources : format',
@@ -136,7 +144,7 @@ export function checkProposedChange(raw: string, entries: readonly { ref: string
 /** Contrôles des actions tirées du compte rendu fictif : format et action « planning » relevée. */
 export function checkMeetingActions(raw: string): VerificationCheck[] {
   const parsed = parseMeetingActions(raw, natureTypes(METHOD, 'action'));
-  const planning = !!parsed?.actions.some((a) => (a.nature ?? 'action') === 'action' && foldText(a.title).includes('planning'));
+  const planning = !!parsed?.actions.some((a) => (a.nature ?? 'action') !== 'decision' && PLANNING_WORDS.some((w) => foldText(a.title).includes(w)));
   return [
     {
       label: 'Compte rendu : format',
@@ -152,11 +160,17 @@ export function checkMeetingActions(raw: string): VerificationCheck[] {
 /** Ce que le service fournit à la vérification (la clé ne sort jamais du service). */
 export interface VerificationDeps {
   session: WorkspaceSession;
-  config: { id: string; providerId: string; label: string; model: string; destination: string; scope: string; maxTokens: number };
+  config: { id: string; providerId: string; label: string; model: string; destination: string; scope: string; maxTokens: number; onStation: boolean };
   /** Test de connexion enregistré (`providers.test`) : `ok` et, en échec, son texte. */
   test: () => Promise<{ ok: boolean; error: string | null }>;
   /** Envoi d'une demande fixe au modèle de la connexion : texte de la réponse (erreur : `AssistantError`). */
   send: (request: AssistantRequest) => Promise<string>;
+  /** Vrai si le réglage de la connexion est toujours celui du début (adresse, modèle, version d'API, liaison). */
+  unchanged: () => boolean;
+  /** Retire la clé et tout fragment de clé d'un texte gardé. */
+  scrub: (text: string) => string;
+  /** Erreur du poste à remonter telle quelle (coffre verrouillé : invite de déverrouillage), rien n'est enregistré. */
+  rethrow: (e: unknown) => boolean;
   /** Écrit l'historique de la connexion (dans la transaction de la vérification). */
   record: (summary: string, data: Record<string, unknown>) => void;
 }
@@ -164,14 +178,25 @@ export interface VerificationDeps {
 /** Erreurs qui rendent inutiles les demandes suivantes (accès, réseau, délai, quota). */
 const STOPPING: readonly string[] = ['auth', 'network', 'timeout', 'rate_limit', 'redirect', 'not_found'];
 const inFlight = new Set<string>();
+const SETTING_CHANGED = 'Réglage de la connexion modifié pendant la vérification : relancez-la.';
+const STATION_ERROR = 'Erreur du poste pendant l’envoi : vérification arrêtée.';
 
 export async function runVerification(deps: VerificationDeps): Promise<ProviderVerification> {
   const { config } = deps;
   if (inFlight.has(config.id)) throw new PosError('CONFLICT', 'Une vérification de cette connexion est déjà en cours.');
   inFlight.add(config.id);
+  try {
+    return await verifyOnce(deps);
+  } finally {
+    inFlight.delete(config.id);
+  }
+}
+
+async function verifyOnce(deps: VerificationDeps): Promise<ProviderVerification> {
+  const { config } = deps;
   const started = Date.now();
   const checks: VerificationCheck[] = [];
-  try {
+  {
     const test = await deps.test();
     checks.push({ label: 'Test de connexion', ok: test.ok, detail: test.ok ? 'Le service répond au message fixe de test.' : `Échec du test de connexion${test.error ? ` : ${test.error}` : '.'}` });
     if (test.ok) {
@@ -183,36 +208,39 @@ export async function runVerification(deps: VerificationDeps): Promise<ProviderV
       scenarios.push({ name: 'Compte rendu', request: meetingActionsRequest(FICTIVE_MINUTES, config.maxTokens), check: checkMeetingActions });
       for (const s of scenarios) {
         try {
+          // Réglage changé pendant la vérification : la suite irait à un autre modèle ou une autre adresse.
+          if (!deps.unchanged()) {
+            checks.push({ label: 'Réglage', ok: false, detail: SETTING_CHANGED });
+            break;
+          }
           checks.push(...s.check(await deps.send(s.request)));
         } catch (e) {
-          // Coffre verrouillé ou autre erreur du poste : remontée telle quelle, rien n'est enregistré.
-          if (!(e instanceof AssistantError)) throw e;
-          // Seul le texte fixe de l'erreur (`kept`) est gardé : jamais le message du fournisseur.
-          const err = e;
-          checks.push({ label: `${s.name} : envoi`, ok: false, detail: err.kept });
-          if (STOPPING.includes(err.kind)) break;
+          if (deps.rethrow(e)) throw e;
+          // Seul un texte fixe est gardé : le `kept` d'une erreur du fournisseur, jamais son message.
+          const err = e instanceof AssistantError ? e : null;
+          checks.push({ label: `${s.name} : envoi`, ok: false, detail: err ? err.kept : STATION_ERROR });
+          if (!err || STOPPING.includes(err.kind)) break;
         }
       }
     }
-  } finally {
-    inFlight.delete(config.id);
   }
   const ok = checks.length > 1 && checks.every((c) => c.ok);
   const id = newId();
   const s = deps.session;
   s.tx(() => {
     s.db.run(
-      `INSERT INTO provider_verifications (id, config_id, provider_id, scope, model, destination, at, by_name, ok, checks, duration_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO provider_verifications (id, config_id, provider_id, scope, model, destination, on_station, at, by_name, ok, checks, duration_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       id,
       config.id,
       config.providerId,
       config.scope,
       config.model,
       config.destination,
+      config.onStation ? 1 : 0,
       s.now(),
       s.actor.name,
       ok ? 1 : 0,
-      JSON.stringify(checks),
+      JSON.stringify(checks.map((c) => ({ ...c, detail: deps.scrub(c.detail) }))),
       Date.now() - started,
     );
     const failed = checks.filter((c) => !c.ok).length;
@@ -230,6 +258,7 @@ interface VerificationRow {
   scope: string;
   model: string;
   destination: string;
+  on_station: number;
   at: string;
   by_name: string;
   ok: number;
@@ -246,6 +275,7 @@ const toVerification = (r: VerificationRow, scope: string): ProviderVerification
   ok: r.ok === 1,
   model: r.model,
   destination: r.destination,
+  onStation: r.on_station === 1,
   current: r.scope === scope,
   checks: parseJson<VerificationCheck[]>(r.checks, []),
   durationMs: Number(r.duration_ms),
@@ -257,10 +287,16 @@ export function lastVerification(s: WorkspaceSession, configId: string, scope: s
   return r ? toVerification(r, scope) : null;
 }
 
-/** Dernière vérification réussie de chaque fournisseur dans l'espace (preuve datée du catalogue). */
+/**
+ * Fournisseurs « vérifiés sur un compte réel » du catalogue de l'espace : ceux dont la **dernière** vérification faite
+ * hors de ce poste a réussi. Une vérification sur ce poste (IA locale, ou serveur simulé d'un essai) ne promeut jamais le
+ * catalogue : elle ne prouve rien d'un compte chez le fournisseur. Une vérification échouée plus récente retire l'état.
+ */
 export function verifiedProviders(s: WorkspaceSession): Map<string, RealAccountVerification> {
-  const rows = s.db.all<VerificationRow>('SELECT * FROM provider_verifications WHERE ok = 1 ORDER BY at, rowid');
+  const rows = s.db.all<VerificationRow>('SELECT * FROM provider_verifications WHERE on_station = 0 ORDER BY at, rowid');
+  const latest = new Map<string, VerificationRow>();
+  for (const r of rows) latest.set(r.provider_id, r);
   const out = new Map<string, RealAccountVerification>();
-  for (const r of rows) out.set(r.provider_id, { date: r.at, by: r.by_name, note: `modèle « ${r.model} », ${r.destination}` });
+  for (const [provider, r] of latest) if (r.ok === 1) out.set(provider, { date: r.at, by: r.by_name, note: `modèle « ${r.model} », ${r.destination}` });
   return out;
 }

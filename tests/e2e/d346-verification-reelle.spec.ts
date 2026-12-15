@@ -1,7 +1,7 @@
 /**
  * US-043 (D-346), dans l'application assemblée, contre le serveur simulé du protocole Anthropic (aucune clé réelle,
  * aucun réseau extérieur) : rubrique « Assistant IA » → « Vérifier les réponses » ; contrôles affichés un à un,
- * connexion indiquée « vérifiée sur un compte réel » dans « Services d’IA » ; aucune donnée de l'espace envoyée.
+ * connexion indiquée « vérifiée sur ce poste » (serveur simulé local) dans « Services d’IA » ; aucune donnée de l'espace envoyée.
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
@@ -71,9 +71,9 @@ test('assistant IA : vérifier les réponses de Claude, échec lisible puis réu
     await expect(panel.locator('[data-verification="ok"]')).toContainText('modèle « claude-opus-simule »');
     await shot(page, 'd346-02-verification-reussie');
 
-    // 3. « Services d’IA » : la connexion et le fournisseur sont « vérifiés sur un compte réel » avec la date.
+    // 3. « Services d’IA » : la connexion est « vérifiée sur ce poste » avec la date (adresse locale : jamais « compte réel »).
     await nav.getByRole('button', { name: 'Services d’IA', exact: true }).click();
-    await expect(page.getByText(/Vérifié sur un compte réel le \d{2}\/\d{2}\/\d{4}/).first()).toBeVisible();
+    await expect(page.getByText(/Vérifié sur ce poste le \d{2}\/\d{2}\/\d{4}/).first()).toBeVisible();
 
     const sent = JSON.stringify(server.requests.map((r) => r.body));
     expect(sent).toContain('Projet fictif de vérification');

@@ -276,6 +276,8 @@ export const providersMigrations: Migration[] = [
           scope TEXT NOT NULL,
           model TEXT NOT NULL,
           destination TEXT NOT NULL,
+          -- 1 : adresse de ce poste (IA locale ou serveur d'essai) — jamais « vérifié sur un compte réel » au catalogue.
+          on_station INTEGER NOT NULL CHECK (on_station IN (0, 1)),
           at TEXT NOT NULL,
           by_name TEXT NOT NULL,
           ok INTEGER NOT NULL CHECK (ok IN (0, 1)),
@@ -283,7 +285,7 @@ export const providersMigrations: Migration[] = [
           duration_ms INTEGER NOT NULL
         );
         CREATE INDEX provider_verifications_config ON provider_verifications (config_id, at);
-        CREATE INDEX provider_verifications_provider ON provider_verifications (provider_id, ok, at);
+        CREATE INDEX provider_verifications_provider ON provider_verifications (provider_id, on_station, at);
       `);
     },
   },

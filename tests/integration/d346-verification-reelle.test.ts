@@ -67,7 +67,7 @@ const userTexts = () =>
     .map((q) => (JSON.parse(q.body) as { messages: { content: string | { text: string }[] }[] }).messages.map((m) => (typeof m.content === 'string' ? m.content : m.content.map((c) => c.text).join(''))).join('\n'));
 
 describe('vérification complète d’une connexion d’assistant (D-346)', () => {
-  it('réponses justes : tous les contrôles passent, la connexion et le fournisseur deviennent « vérifiés » avec la date', async () => {
+  it('réponses justes : tous les contrôles passent, la connexion est « vérifiée » avec la date ; un serveur de ce poste ne promeut pas le catalogue', async () => {
     const { app, config } = await claude();
     expect(config.status).toBe('simulated');
     const v = await app.call('providers.verify', { id: config.id });
@@ -88,13 +88,13 @@ describe('vérification complète d’une connexion d’assistant (D-346)', () =
     ]);
     const after = await app.call('providers.get', { id: config.id });
     expect(after.status).toBe('verified');
-    expect(after.statusLabel).toMatch(/^vérifié sur un compte réel le \d{2}\/\d{2}\/\d{4}$/);
+    // Serveur simulé sur 127.0.0.1 : « vérifié sur ce poste », jamais « sur un compte réel ».
+    expect(v.onStation).toBe(true);
+    expect(after.statusLabel).toMatch(/^vérifié sur ce poste le \d{2}\/\d{2}\/\d{4}$/);
     expect(after.verification?.id).toBe(v.id);
     const entry = (await app.call('providers.catalog', undefined)).providers.find((p) => p.id === 'anthropic')!;
-    expect(entry.status).toBe('verified');
-    expect(entry.verification?.note).toContain('claude-opus-simule');
-    // Les autres fournisseurs gardent l'état du catalogue.
-    expect((await app.call('providers.catalog', undefined)).providers.find((p) => p.id === 'openai')!.status).toBe('simulated');
+    expect(entry.status).toBe('simulated');
+    expect(entry.verification).toBeNull();
     // Rien n'est activé : la vérification n'est pas un accord.
     expect(after.enabled).toBe(false);
   });
@@ -148,7 +148,53 @@ describe('vérification complète d’une connexion d’assistant (D-346)', () =
     const changed = await app.call('providers.get', { id: config.id });
     expect(changed.status).toBe('simulated');
     expect(changed.verification?.current).toBe(false);
-    expect((await app.call('providers.catalog', undefined)).providers.find((p) => p.id === 'anthropic')!.status).toBe('verified');
+  });
+
+  it('catalogue : la dernière vérification faite hors de ce poste décide, réussie « vérifié sur un compte réel » avec la date, échouée non', async () => {
+    const { app, config } = await claude();
+    const db = app.requireSession().db;
+    const insert = (id: string, at: string, ok: number, onStation: number) =>
+      db.run(
+        `INSERT INTO provider_verifications (id, config_id, provider_id, scope, model, destination, on_station, at, by_name, ok, checks, duration_ms) VALUES (?, ?, 'anthropic', '[]', 'claude-opus-simule', 'api.anthropic.com', ?, ?, 'Camille', ?, '[]', 1)`,
+        id,
+        config.id,
+        onStation,
+        at,
+        ok,
+      );
+    const anthropic = async () => (await app.call('providers.catalog', undefined)).providers.find((p) => p.id === 'anthropic')!;
+    insert('v1', '2026-12-10T10:00:00.000Z', 1, 0);
+    let entry = await anthropic();
+    expect(entry.status).toBe('verified');
+    expect(entry.statusLabel).toMatch(/^vérifié sur un compte réel le \d{2}\/12\/2026$/);
+    expect(entry.verification?.note).toContain('api.anthropic.com');
+    // Une réussite sur ce poste, plus récente, ne change rien ; un échec hors du poste, plus récent, retire l'état.
+    insert('v2', '2026-12-11T10:00:00.000Z', 1, 1);
+    expect((await anthropic()).verification?.date).toBe('2026-12-10T10:00:00.000Z');
+    insert('v3', '2026-12-12T10:00:00.000Z', 0, 0);
+    entry = await anthropic();
+    expect(entry.status).toBe('simulated');
+    // Les autres fournisseurs gardent l'état du catalogue.
+    expect((await app.call('providers.catalog', undefined)).providers.find((p) => p.id === 'openai')!.status).toBe('simulated');
+  });
+
+  it('réglage changé pendant la vérification : arrêt, rien n’est crédité au nouveau modèle', async () => {
+    const { app, config } = await claude();
+    let changed = false;
+    server.set({
+      reply: (t) => {
+        if (!changed && t.includes(QUESTION_SOURCED)) {
+          changed = true;
+          const db = app.requireSession().db;
+          db.run('UPDATE provider_configs SET model = ? WHERE id = ?', 'claude-sonnet-simule', config.id);
+        }
+        return GOOD(t);
+      },
+    });
+    const v = await app.call('providers.verify', { id: config.id });
+    expect(v.ok).toBe(false);
+    expect(v.checks.at(-1)).toEqual({ label: 'Réglage', ok: false, detail: 'Réglage de la connexion modifié pendant la vérification : relancez-la.' });
+    expect(v.checks.some((c) => c.label.startsWith('Changement proposé'))).toBe(false);
   });
 
   it('clé refusée : le test échoue, aucune demande fictive ne part', async () => {
@@ -182,6 +228,8 @@ describe('vérification complète d’une connexion d’assistant (D-346)', () =
     const c = await app.call('providers.create', { providerId: 'ollama', baseUrl: server.base.openai, model: 'claude-opus-simule' });
     const v = await app.call('providers.verify', { id: c.id });
     expect(v.checks.filter((x) => !x.ok)).toEqual([]);
-    expect((await app.call('providers.get', { id: c.id })).status).toBe('verified');
+    const got = await app.call('providers.get', { id: c.id });
+    expect(got.status).toBe('verified');
+    expect(got.statusLabel).toMatch(/^vérifié sur ce poste le /);
   });
 });

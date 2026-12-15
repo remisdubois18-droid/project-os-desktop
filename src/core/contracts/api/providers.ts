@@ -327,6 +327,8 @@ export interface ProviderVerification {
   /** Modèle et destination vérifiés. */
   model: string;
   destination: string;
+  /** Adresse de ce poste (IA locale) : « vérifié sur ce poste », jamais « sur un compte réel ». */
+  onStation: boolean;
   /** La vérification porte sur le réglage courant (adresse, modèle, version d'API, liaison). */
   current: boolean;
   /** Contrôles, dans l'ordre : textes fixes de Project OS, jamais la réponse du fournisseur. */

@@ -23,12 +23,15 @@ export const PROVIDER_STATUS_LABELS: Record<ProviderStatus, string> = {
 /** Libellé de l'état testé d'un connecteur sans serveur (fichier local). */
 export const LOCAL_TESTED_LABEL = 'testé (tests automatisés du dépôt)';
 
-/** Libellé de l'état vérifié avec sa date, au jour du poste (JJ/MM/AAAA). */
-export function verifiedLabel(at: string): string {
+/** Libellé d'une IA vérifiée sur ce poste (adresse locale : aucun compte chez un fournisseur). */
+export const VERIFIED_ON_STATION_LABEL = 'vérifié sur ce poste';
+
+/** Libellé de l'état vérifié avec sa date, au jour du poste (JJ/MM/AAAA) ; `onStation` : IA de ce poste. */
+export function verifiedLabel(at: string, onStation = false): string {
   const t = new Date(at);
   const two = (n: number) => String(n).padStart(2, '0');
   const day = Number.isNaN(t.getTime()) ? at.slice(0, 10) : `${two(t.getDate())}/${two(t.getMonth() + 1)}/${t.getFullYear()}`;
-  return `${PROVIDER_STATUS_LABELS.verified} le ${day}`;
+  return `${onStation ? VERIFIED_ON_STATION_LABEL : PROVIDER_STATUS_LABELS.verified} le ${day}`;
 }
 
 /** Seul un état testé permet l'activation ; un fournisseur « conçu » ne l'est jamais. */

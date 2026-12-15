@@ -478,7 +478,7 @@ export class ProviderService {
       providerLabel: d.label,
       capability: d.capability,
       status: verified ? 'verified' : d.status,
-      statusLabel: verified ? verifiedLabel(verification.at) : embedded ? LOCAL_TESTED_LABEL : PROVIDER_STATUS_LABELS[d.status],
+      statusLabel: verified ? verifiedLabel(verification.at, verification.onStation) : embedded ? LOCAL_TESTED_LABEL : PROVIDER_STATUS_LABELS[d.status],
       label: r.label,
       baseUrl: r.base_url,
       model: r.model,
@@ -805,14 +805,30 @@ export class ProviderService {
     if (!r.model) throw new PosError('VALIDATION', 'Choisissez un modèle, puis lancez la vérification.');
     const o = this.options(r);
     const endpoint = r.base_url ? checkEndpoint(r.base_url, o.allowInsecure ?? false) : null;
+    const scope = scopeOf(r, o);
     return runVerification({
       session: this.s,
-      config: { id, providerId: d.id, label: r.label, model: r.model, destination: endpoint ? destinationLabel(endpoint) : 'adresse à saisir', scope: scopeOf(r, o), maxTokens: o.maxTokens ?? DEFAULT_MAX_TOKENS },
+      config: {
+        id,
+        providerId: d.id,
+        label: r.label,
+        model: r.model,
+        destination: endpoint ? destinationLabel(endpoint) : 'adresse à saisir',
+        scope,
+        maxTokens: o.maxTokens ?? DEFAULT_MAX_TOKENS,
+        onStation: endpoint?.loopback ?? false,
+      },
       test: async () => {
         const t = await this.test(id);
         return { ok: t.ok, error: this.lastTest(this.row(id))?.error ?? null };
       },
       send: (request) => this.#sendFixed(id, request),
+      unchanged: () => {
+        const now = this.row(id);
+        return !now.archived_at && scopeOf(now, this.options(now)) === scope;
+      },
+      scrub: (text) => this.#scrub(id, text),
+      rethrow: (e) => isVaultLockedError(e),
       record: (summary, data) => this.record(id, 'verified', summary, data),
     });
   }
