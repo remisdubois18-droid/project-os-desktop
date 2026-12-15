@@ -66,7 +66,7 @@ test('libellé du jalon : même texte dans « Étapes et jalons » et sur la feu
   await invoke(page, 'methods.importDefinition', { definition: method() });
   const p = await invoke<{ id: string }>(page, 'projects.create', { name: 'Travaux', methodKey: KEY, code: 'TRV' });
   await invoke(page, 'items.create', { projectId: p.id, typeKey: 'action', title: 'Terrassement', fields: { debut: addDays(today, -10), echeance: addDays(today, 40) } });
-  await invoke(page, 'phases.plan', { projectId: p.id, phaseKey: 'cadrage', plannedEnd: planned });
+  await invoke(page, 'phases.plan', { projectId: p.id, phaseKey: 'cadrage', plannedEnd: planned, previousPlannedEnd: null });
 
   // Feuille de route : le repère de fin d'étape porte le libellé.
   await openRoadmap(page);

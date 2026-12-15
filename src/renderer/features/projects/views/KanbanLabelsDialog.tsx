@@ -7,7 +7,7 @@
 import { useState, type FormEvent } from 'react';
 import type { LabelState } from '../../../../core/contracts/api/labels';
 import { LABEL_COLORS, cardsWithLabel, displayColor, labelsOfItem, validateLabelName, type LabelRecord } from '../../../../core/domain/labels';
-import { call, toApiError } from '../../../api/client';
+import { withBatch, call, toApiError } from '../../../api/client';
 import { Button, FormField, Modal } from '../../../components/ui';
 import './kanban-labels.css';
 import { KanbanLabelChip } from './KanbanLabelChips';
@@ -110,14 +110,29 @@ export function KanbanLabelsDialog({ item, projectId, state, access, onClose, on
       setError(check.message);
       return;
     }
-    const next = await run(() => call('label.create', { projectId, name: check.name, color }));
+    // Créer puis poser sur la carte ouverte : un seul lot (DATA-01, D-351) ; un refus de la pose n'écrit pas non plus l'étiquette.
+    let made: LabelRecord | undefined;
+    const attach = !!item && access.canAttach;
+    const next = await run(() =>
+      withBatch(async (c) => {
+        const created = await c('label.create', { projectId, name: check.name, color });
+        made = created.labels.find((l) => l.name === check.name && !state.labels.some((o) => o.id === l.id));
+        if (!(attach && item && made)) return created;
+        try {
+          return await c('label.attach', { itemId: item.id, labelId: made.id });
+        } catch (e) {
+          // Le lot est annulé : l'étiquette n'est pas créée non plus, et c'est dit.
+          const err = toApiError(e);
+          throw new Error(`${(err.reasons?.[0] ?? err.message).replace(/[.\s]+$/, '')}. L’étiquette n’a pas été créée.`);
+        }
+      }),
+    );
     if (!next) return;
     setName('');
-    const made = next.labels.find((l) => l.name === check.name && !state.labels.some((o) => o.id === l.id));
-    if (item && access.canAttach && made) {
-      const attached = await run(() => call('label.attach', { itemId: item.id, labelId: made.id }));
-      if (attached) publishLabelPosed(projectId, item.id, made.id);
-      if (attached) onAnnounce?.(attachedAnnounce(item.ref, made.name));
+    const posed = made as LabelRecord | undefined;
+    if (attach && item && posed) {
+      publishLabelPosed(projectId, item.id, posed.id);
+      onAnnounce?.(attachedAnnounce(item.ref, posed.name));
     }
   };
 
