@@ -12,6 +12,7 @@ import { noteMethod } from '../fixtures/documents/method';
 import { writeXlsx } from '../fixtures/imports/xlsx-builder';
 import { choisirFichier, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -47,7 +48,7 @@ test('générer 20 courriers depuis une liste Excel, en une action', async () =>
 
   // Modèle : deux champs reliés à des données, les autres « depuis une liste » en un clic, puis publié.
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-  await nav.getByRole('button', { name: 'Modèles de documents', exact: true }).click();
+  await rubrique(nav, 'Modèles de documents');
   await page.locator('.documents-row[data-template="Courrier"]').click();
   const tpl = page.locator('.documents-template[data-template="Courrier"]');
   await tpl.getByLabel('Donnée pour « projet »').selectOption({ label: 'Projet — Nom' });
@@ -60,8 +61,8 @@ test('générer 20 courriers depuis une liste Excel, en une action', async () =>
   await expect(tpl.locator('.documents-header')).toContainText('Publiée v1');
 
   // Projet → Documents → Générer depuis une liste.
-  await nav.getByRole('button', { name: 'Projets', exact: true }).click();
-  await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
+  await rubrique(nav, 'Projets');
+  await ouvrirProjet(page, 'Refonte intranet');
   await ongletProjet(page, 'Documents', { exact: true });
   await page.getByRole('button', { name: 'Générer depuis une liste…' }).click();
   const dialog = page.getByRole('dialog', { name: 'Générer depuis une liste' });
