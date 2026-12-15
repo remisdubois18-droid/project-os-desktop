@@ -58,7 +58,9 @@ export abstract class ExtensionServiceBase {
           updatedAt: r.updated_at,
           updatedBy: r.updated_by,
         }
-      : { ceiling: null, requireSignature: false, approvedPublishers: [], updatedAt: null, updatedBy: null };
+      : // Aucune politique enregistrée : signature exigée par défaut (US-056, D-350). Seul un changement explicite et
+        // tracé de la politique (setPolicy) autorise une extension non signée.
+        { ceiling: null, requireSignature: true, approvedPublishers: [], updatedAt: null, updatedBy: null };
   }
 
   protected async currentMethods(): Promise<Map<string, { status: MethodStatus; projectCount: number }>> {
