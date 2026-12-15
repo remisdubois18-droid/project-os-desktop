@@ -15,9 +15,9 @@ const catalog = { assistants: [...ASSISTANTS], askAssistants: ASK_ASSISTANTS.map
 const cfg = (assistants: string[]) => ({ id: 'c', rev: 1, consent: { by: 'A', at: 'x', destination: 'ce poste', dataSent: [], assistants, kinds: [] } }) as unknown as ProviderConfig;
 
 describe('accord : la case « Administration » (ap-T7)', () => {
-  it('quatre cases dans l’ordre Réunion — actions, Projet, Administration, Réunion — résumé', () => {
+  it('cinq cases dans l’ordre Réunion — actions, Projet, Administration, Réunion — résumé, Tous les projets', () => {
     const choices = consentChoices(catalog);
-    expect(choices.map((c) => c.kind)).toEqual(['meeting-actions', 'project', 'administration', 'meeting-summary']);
+    expect(choices.map((c) => c.kind)).toEqual(['meeting-actions', 'project', 'administration', 'meeting-summary', 'portfolio']);
     expect(choices[2]!.label).toBe('Administration — configuration');
     expect(choices[2]!.dataSent.length).toBeGreaterThan(0);
   });
@@ -25,7 +25,7 @@ describe('accord : la case « Administration » (ap-T7)', () => {
   it('aucune case cochée d’avance ; la case Administration a sa description reliée', () => {
     const html = renderToStaticMarkup(createElement(AssistantConsentChoices, { choices: consentChoices(catalog), checked: new Set<string>(), onToggle: () => undefined, idPrefix: 'acc' }));
     expect(html).not.toMatch(/checked/);
-    expect(html.match(/<input/g)).toHaveLength(4);
+    expect(html.match(/<input/g)).toHaveLength(5);
     expect(html).toContain('acc-administration');
     expect(html).toContain('acc-administration-desc');
   });
