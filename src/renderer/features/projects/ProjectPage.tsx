@@ -336,11 +336,15 @@ export function ProjectPage({
       // `ctx` non nul : la famille « Gouverner » fournit toujours au moins deux rubriques — `active` est défini.
       active={active!}
       onChange={(k) => {
-        menuSlot?.closeNav();
-        // Rubrique changée : un formulaire « sali » (fiche projet, autre panneau) demande d'abord (UI-02).
+        // Rubrique changée : un formulaire « sali » (fiche projet, autre panneau) demande d'abord (UI-02) ; le menu replié sur petite
+        // fenêtre ne se ferme qu'une fois le départ accepté.
         // Reclic sur la rubrique déjà affichée : `setTab` seul, comme avant l3-1b (même valeur, rien ne change) — la rubrique ouverte sur
         // un point garde son paramètre, donc sa sélection et la saisie non enregistrée (relecture R1 de l3-1b).
-        afterLeaveGuards(() => (k === active ? setTab(k) : goTab(k)));
+        afterLeaveGuards(() => {
+          menuSlot?.closeNav();
+          if (k === active) setTab(k);
+          else goTab(k);
+        });
       }}
     />
   );

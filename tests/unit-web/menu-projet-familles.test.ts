@@ -58,7 +58,7 @@ describe('D-348 — Piloter, Gouverner, Produire', () => {
     const groups = groupsOf(simpleMethod, { moduleTabs: [MEETINGS, DEPENDENCIES, IMPORTS, RAID, FINANCE, DOCUMENTS, TRASH] });
     expect(keys(family(groups, 'piloter'))).toEqual(['cockpit', 'view:planning', 'tab:finance', 'tab:dependencies']);
     expect(keys(family(groups, 'gouverner'))).toEqual(['sheet', 'tab:raid', 'view:decisions', 'tab:meetings', 'view:reunions', 'history']);
-    expect(keys(family(groups, 'produire'))).toEqual(['view:actions', 'view:kanban', 'view:calendrier', 'tab:documents', 'tab:imports', 'tab:trash']);
+    expect(keys(family(groups, 'produire'))).toEqual(['view:actions', 'view:kanban', 'view:calendrier', 'view:mises_en_production', 'tab:documents', 'tab:imports', 'tab:trash']);
     // Liens existants conservés : les clés ne changent pas, seule la famille.
     expect(familyOfTab(groups, 'tab:meetings')).toBe('gouverner');
     expect(familyOfTab(groups, 'tab:dependencies')).toBe('piloter');
@@ -138,7 +138,7 @@ describe('D-348 — Piloter, Gouverner, Produire', () => {
     const covered = groupsOf(simpleMethod, { copy: true, items: [item('action'), item('reunion')] });
     expect(keys(family(covered, 'piloter'))).toEqual(['view:planning']);
     expect(keys(family(covered, 'gouverner'))).toEqual(['sheet', 'view:decisions', 'view:reunions', 'history']);
-    expect(keys(family(covered, 'produire'))).toEqual(['view:actions', 'view:calendrier']);
+    expect(keys(family(covered, 'produire'))).toEqual(['view:actions', 'view:calendrier', 'view:mises_en_production']);
     // Un élément d'un type sans vue retenue fait apparaître « Éléments » en tête de Produire.
     const uncovered = groupsOf(simpleMethod, { copy: true, items: [item('action'), item('fantome')] });
     expect(keys(family(uncovered, 'produire'))[0]).toBe('elements');

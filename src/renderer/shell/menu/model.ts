@@ -49,6 +49,17 @@ export function spaceOfRoute(route: Route): SpaceKey | null {
   return key === null ? null : spaceOfEntry(key);
 }
 
+/**
+ * Écran gardé pour rouvrir un espace (D-348) : l'écran lui-même, sans ce qu'un lien direct y avait ajouté (fiche ouverte,
+ * retour à « Mon travail », onglet imposé, ancre) — sinon revenir dans l'espace rejouerait le lien. Le projet se rouvre sur
+ * sa dernière rubrique vue (mémoire UI-10).
+ */
+export function routeToRemember(route: Route): Route {
+  if (route.kind === 'project') return { kind: 'project', projectId: route.projectId };
+  if (route.kind === 'section') return { kind: 'section', key: route.key };
+  return route;
+}
+
 /** Écran d'arrivée d'un espace ouvert pour la première fois : sa première rubrique ; « Projet » : le choix d'un projet. */
 export function spaceLandingRoute(space: SpaceKey, firstEntry: string | undefined): Route {
   if (space === 'projet') return { kind: 'project-choice' };
