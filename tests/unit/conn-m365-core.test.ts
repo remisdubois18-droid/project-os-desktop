@@ -56,8 +56,9 @@ describe('Microsoft 365 : configuration et permissions', () => {
     const d = CONNECTOR_CATALOG.find((c) => c.id === 'microsoft-graph')!;
     expect(d.verification).toBeUndefined();
     expect(d.status).not.toBe('verified');
-    expect(d.capabilities.join(' ')).toMatch(/agenda Outlook.*invitation Outlook et courriel.*PKCE/);
-    expect(d.capabilities.join(' ')).not.toMatch(/Planner|OneDrive|SharePoint/);
+    expect(d.capabilities.join(' ')).toMatch(/agenda Outlook.*invitation Outlook.*Teams.*courriel.*PKCE/);
+    // D-358 (US-039) : Teams, OneDrive/SharePoint et Planner rejoignent le connecteur.
+    expect(d.capabilities.join(' ')).toMatch(/Teams.*OneDrive.*SharePoint.*Planner/s);
     expect(d.alsoFamilies).toEqual(['Messagerie']);
     expect([d.status, d.evidence, connectorStatusLabel(d)]).toEqual(['simulated', 'tests/integration/conn-m365-outlook.test.ts', 'testé sur serveur simulé']);
     expect(existsSync(d.evidence!)).toBe(true);
