@@ -614,14 +614,16 @@ describe('R-3 — la dérogation de qualification ne peut venir d’aucune donn�
     }
   });
 
-  it('NJ4 paquet construit du processus principal (mêmes options que `scripts/build.mjs`) : aucune déclaration possible ; témoin : la recette X4 la contient', async () => {
+  it('NJ4 paquets construits du processus principal et de la partie locale (mêmes options que `scripts/build.mjs`) : aucune déclaration possible ; témoin : la recette X4 la contient', async () => {
     const { build } = await import('esbuild');
     const bundle = async (entry: string) =>
       (await build({ entryPoints: [entry], bundle: true, platform: 'node', format: 'cjs', target: 'node22', external: ['electron'], write: false, outfile: 'paquet.js', logLevel: 'silent' })).outputFiles!.find((o) => o.path.endsWith('paquet.js'))!.text;
     const declares = (js: string) => /declareQualificationHost|qualificationHosts\d*\.add\s*\(/.test(js);
-    const product = await bundle('src/main/main.ts');
+    // Depuis US-017 (D-331), la règle vit dans le processus séparé de la partie locale (`dist/main/backend.js`).
+    const product = await bundle('src/backend/process/entry.ts');
     expect(product).toMatch(/qualificationHosts\d*\.has\s*\(/); // la règle est bien dans le paquet (témoin de lecture)
     expect(declares(product)).toBe(false);
+    expect(declares(await bundle('src/main/main.ts'))).toBe(false);
     expect(declares(await bundle('tests/fixtures/extensions/windows-qualification/main.ts'))).toBe(true);
   }, 120_000);
 });
