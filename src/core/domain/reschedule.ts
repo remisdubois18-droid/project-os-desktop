@@ -21,6 +21,10 @@
  *   réelle**, elle finit ce jour-là ; sans fin réelle, elle garde sa durée en jours de travail depuis son début réel. Ses dates écrites sont alignées
  *   sur le réel (déplacement `actual`, même vers le passé) et ses successeurs partent du réel ; un lien ne la repousse jamais (dite `actual` s'il
  *   voudrait). Une tâche dont les dates ne s'écrivent pas (`locked`) n'est pas déplacée, mais ses successeurs partent aussi de son réel ;
+ * - travail en retard (D-337, « Replanifier le travail » de Microsoft Project), seulement avec un jour d'état `statusDate` : une tâche commencée non
+ *   finie (ni « terminée ») dont le reste, `ceil(durée × (1 − % / 100))` jours de travail, ne tient plus avant sa fin finit le jour de travail qui suit
+ *   le jour d'état + ce reste ; une tâche non commencée dont le début est passé part du jour de travail qui suit le jour d'état (durée gardée) ;
+ *   déplacements marqués `late`, successeurs qui suivent ; une tâche à venir n'est jamais avancée ;
  * - tâche annulée ou sans dates : hors du calcul (comme le chemin critique) ; liens vers un autre projet, vers une tâche hors du calcul, ou en double
  *   entre les deux mêmes tâches : ignorés et comptés ;
  * - placement : le jour qui porte la tâche est calé sur un jour de travail de son calendrier, sa durée en jours de travail est gardée (au moins 1) ;
@@ -55,6 +59,8 @@ export interface RescheduleTask {
   actualStart?: string | null;
   /** Fin réelle (D-333), seulement avec un début réel ; `null` ou absent : pas finie au réel. */
   actualEnd?: string | null;
+  /** Pourcentage achevé (D-333), 0 à 100 ; absent : 0. Sert au report du travail en retard (D-337). */
+  percentComplete?: number;
 }
 
 export interface RescheduleLink {
@@ -73,6 +79,13 @@ export interface RescheduleInput {
   calendar: WorkCalendar | null;
   /** Début du projet : aucune tâche ne commence avant ; absent : pas de borne commune. */
   projectStart?: string | null;
+  /**
+   * D-337, « Replanifier le travail inachevé » de Microsoft Project : jour d'état (AAAA-MM-JJ, le jour du poste) après lequel le travail en retard est
+   * reporté. Une tâche commencée et non finie garde son début réel, et le reste de sa durée (`1 − pourcentage achevé`, en jours de travail, au moins 1)
+   * reprend le premier jour de travail **après** ce jour : sa fin est repoussée si elle tombait avant. Une tâche non commencée (ni début réel, ni
+   * terminée, ni commencée par son état) ne commence pas avant ce même jour. Absent : rien n'est reporté (comme avant).
+   */
+  statusDate?: string | null;
 }
 
 export type FixedReason = 'done' | 'started' | 'parent' | 'locked' | 'out_of_range' | 'actual';
@@ -81,6 +94,8 @@ export interface RescheduleMove {
   id: string;
   /** Déplacement qui aligne les dates écrites sur l'avancement réel (D-333) ; absent : déplacement par les liens ou les bornes. */
   actual?: true;
+  /** D-337 : travail en retard reporté après le jour d'état (`statusDate`). */
+  late?: true;
   /** Jours de travail de la tâche (son calendrier) : positif = repoussée, négatif = avancée. */
   days: number;
   before: { start: string; end: string };
@@ -293,6 +308,9 @@ export function reschedule(a: RescheduleInput): ReschedulePlan {
   const moves: RescheduleMove[] = [];
   const fixed: { id: string; reason: FixedReason; days: number }[] = [];
   const projectStart = isIsoDate(a.projectStart) ? a.projectStart : null;
+  // D-337 : jour d'état ; le travail en retard reprend le premier jour de travail (du calendrier de la tâche) qui le suit.
+  const resume = isIsoDate(a.statusDate) && a.statusDate >= MIN_DATE && a.statusDate < MAX_DATE ? a.statusDate : null;
+  const calResume = (cal: WorkCalendar): string | null => (resume === null ? null : shiftWorkdays(cal, resume, 1));
 
   /** Jour qui porte une tâche : son début, ou la date d'un jalon. */
   const anchorOf = (t: TimedTask): string => (t.milestone ? t.end : t.start);
@@ -318,7 +336,19 @@ export function reschedule(a: RescheduleInput): ReschedulePlan {
     const linksIn = [...(incoming.get(id) ?? []), ...inherited(id)];
     // Avancement réel (D-333) : le réel fait foi, avant toute borne (« début au plus tôt » et début du projet ne comptent pas, comme une contrainte que
     // Microsoft Project ignore pour une tâche commencée) ; un lien qui voudrait la repousser est dit (`actual`, jours manquants), jamais appliqué.
-    const real = actualSpan(task, d, cal, d.milestone ? 0 : Math.max(1, countWorkdays(cal, d.start, d.end)));
+    let real = actualSpan(task, d, cal, d.milestone ? 0 : Math.max(1, countWorkdays(cal, d.start, d.end)));
+    // D-337 : reste d'une tâche commencée, non finie, reporté après le jour d'état (la fin seule bouge : le début réel est acquis).
+    let late = false;
+    if (real !== null && resume !== null && !real.milestone && task.category !== 'done' && !(isIsoDate(task.actualEnd) && task.actualEnd >= real.start)) {
+      const days = Math.max(1, countWorkdays(cal, d.start, d.end));
+      const remaining = Math.max(1, Math.ceil(days * (1 - Math.min(99, Math.max(0, task.percentComplete ?? 0)) / 100)));
+      const from = calResume(cal);
+      const end = from === null ? null : remaining === 1 ? from : shiftWorkdays(cal, from, remaining - 1);
+      if (end !== null && end > real.end) {
+        real = { start: real.start, end, milestone: false };
+        late = true;
+      }
+    }
     if (real !== null) {
       let worst = 0;
       for (const e of linksIn) {
@@ -333,10 +363,23 @@ export function reschedule(a: RescheduleInput): ReschedulePlan {
         fixed.push({ id, reason: 'locked', days: 0 });
         continue;
       }
-      moves.push({ id, actual: true, days: workdayGap(cal, anchorOf(d), anchorOf(real)) ?? 0, before: { start: d.start, end: d.end }, start: real.start, end: real.end });
+      moves.push({
+        id,
+        actual: true,
+        ...(late ? { late: true as const } : {}),
+        // Jours de travail du déplacement : ceux du début, ou ceux de la fin quand seul le reste est reporté (le début réel ne bouge pas).
+        days: (late && real.start === d.start ? workdayGap(cal, d.end, real.end) : workdayGap(cal, anchorOf(d), anchorOf(real))) ?? 0,
+        before: { start: d.start, end: d.end },
+        start: real.start,
+        end: real.end,
+      });
       continue;
     }
-    const floors = [task.notBefore, projectStart].filter((f): f is string => isIsoDate(f));
+    // D-337 : une tâche non commencée (ni réel, ni état commencé ou terminé) ne commence pas avant le premier jour de travail après le jour d'état.
+    // Seulement une tâche en retard (son jour avant la reprise) : une tâche à venir n'en reçoit aucune borne (elle ne serait jamais avancée par elle).
+    const resumeDay = resume !== null && fixedReason(task) === null ? calResume(cal) : null;
+    const lateFloor = resumeDay !== null && anchorOf(d) < resumeDay ? resumeDay : null;
+    const floors = [task.notBefore, projectStart, lateFloor].filter((f): f is string => isIsoDate(f));
     // Aucune borne (ni lien entrant, ni contrainte, ni début du projet) : la tâche reste où elle est.
     if (linksIn.length === 0 && floors.length === 0) continue;
     /** Toutes les bornes respectées par ces dates ? `null` : une date hors de 2000 à 2999. */
@@ -365,10 +408,10 @@ export function reschedule(a: RescheduleInput): ReschedulePlan {
       return t === null ? null : fits(t);
     });
     const target = k === null ? null : placed(k);
-    const late = (t: TimedTask) => workdayGap(cal, anchorOf(d), anchorOf(t)) ?? 0;
+    const lateBy = (t: TimedTask) => workdayGap(cal, anchorOf(d), anchorOf(t)) ?? 0;
     const why = fixedReason(task);
     if (why !== null) {
-      if (asWritten !== true) fixed.push({ id, reason: why, days: target ? Math.max(late(target), 1) : 0 });
+      if (asWritten !== true) fixed.push({ id, reason: why, days: target ? Math.max(lateBy(target), 1) : 0 });
       continue;
     }
     if (target === null) {
@@ -379,7 +422,14 @@ export function reschedule(a: RescheduleInput): ReschedulePlan {
     if (asWritten === true && anchorOf(target) >= anchorOf(d)) continue;
     if (target.start === d.start && target.end === d.end) continue;
     dates.set(id, target);
-    moves.push({ id, days: late(target), before: { start: d.start, end: d.end }, start: target.start, end: target.end });
+    moves.push({
+      id,
+      ...(lateFloor !== null && anchorOf(d) < lateFloor && anchorOf(target) === lateFloor ? { late: true as const } : {}),
+      days: lateBy(target),
+      before: { start: d.start, end: d.end },
+      start: target.start,
+      end: target.end,
+    });
   }
   return { status: 'ok', moves, fixed, ignoredLinks, finishBefore, finishAfter: finishOf() };
 }
