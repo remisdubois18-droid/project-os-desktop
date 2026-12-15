@@ -14,12 +14,11 @@ import { DB_FILE } from './layout';
 export const LONG_WORKSPACE_PATH = 200;
 
 /**
- * Codes SQLite (octet bas d'`errcode`) qui viennent du système et non du logiciel : base impossible à ouvrir, en lecture
- * seule, disque plein, erreur d'entrée-sortie (revue MC78-CO-1). Une base lue mais endommagée (`SQLITE_CORRUPT`,
- * `SQLITE_NOTADB`) n'en fait pas partie.
+ * Codes SQLite primaires qui viennent du système et non du logiciel : base impossible à ouvrir, en lecture seule, disque
+ * plein, erreur d'entrée-sortie (revue MC78-CO-1). Une base lue mais endommagée (`SQLITE_CORRUPT`, `SQLITE_NOTADB`) n'en
+ * fait pas partie.
  */
-const SQLITE_SYSTEM: Readonly<Record<number, string>> = { 8: 'SQLITE_READONLY', 10: 'SQLITE_IOERR', 13: 'SQLITE_FULL', 14: 'SQLITE_CANTOPEN' };
-const SQLITE_IOERR_NOMEM = 3082;
+const SQLITE_SYSTEM: ReadonlySet<string> = new Set(['SQLITE_READONLY', 'SQLITE_IOERR', 'SQLITE_FULL', 'SQLITE_CANTOPEN']);
 
 /**
  * Code du système (`ENAMETOOLONG`…), y compris celui porté par une `SystemError` de Node (`ERR_FS_EISDIR` →
@@ -44,13 +43,18 @@ function componentTooLong(directory: string): boolean {
   return parts.some((c) => (windows ? c.length : Buffer.byteLength(c, 'utf8')) > 255);
 }
 
-/** Nom du refus du système rendu par SQLite (`SQLITE_CANTOPEN`, `SQLITE_READONLY`, `SQLITE_FULL`, `SQLITE_IOERR`), sinon `null`. */
+/**
+ * Nom du refus du système rendu par SQLite (`SQLITE_CANTOPEN`, `SQLITE_READONLY`, `SQLITE_FULL`, `SQLITE_IOERR`), sinon
+ * `null`. Le moteur (`db/sqlite.ts`) porte dans `code` le nom du code étendu (`SQLITE_CANTOPEN_ISDIR`, `SQLITE_IOERR_WRITE`…),
+ * ramené ici à son code primaire.
+ */
 export function sqliteSystemCode(e: unknown): string | null {
-  const x = e as { code?: unknown; errcode?: unknown } | null;
-  if (x?.code !== 'ERR_SQLITE_ERROR' || typeof x.errcode !== 'number') return null;
+  const code = (e as { code?: unknown } | null)?.code;
+  if (typeof code !== 'string') return null;
   // Manque de mémoire (SQLITE_IOERR_NOMEM) : pas une faute du support (revue MC79-CO-7).
-  if (x.errcode === SQLITE_IOERR_NOMEM) return null;
-  return SQLITE_SYSTEM[x.errcode & 0xff] ?? null;
+  if (code === 'SQLITE_IOERR_NOMEM') return null;
+  const primary = /^SQLITE_[A-Z]+/.exec(code)?.[0];
+  return primary && SQLITE_SYSTEM.has(primary) ? primary : null;
 }
 
 /** Cause système d'un échec : code retenu, code d'origine et phrase d'explication ; `null` pour une autre erreur. */
