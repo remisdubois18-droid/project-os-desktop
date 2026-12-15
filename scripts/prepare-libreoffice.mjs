@@ -26,7 +26,7 @@ export const LIBREOFFICE = Object.freeze({
   url: 'https://downloadarchive.documentfoundation.org/libreoffice/old/26.8.3.1/win/x86_64/LibreOffice_26.8.3.1_Win_x86-64.msi',
   size: 376_311_808,
   sha256: '0e6918c273eabbdbbd800ee0dacbbf130a14c13c2e4cec861b06dd59e015bf94',
-  sources: 'https://download.documentfoundation.org/libreoffice/src/26.8.3/',
+  sources: 'https://downloadarchive.documentfoundation.org/libreoffice/old/26.8.3.1/src/',
 });
 /** Fichiers livrés dans `resources/libreoffice` (contrôlés par scripts/check-package.mjs). */
 export const LIBREOFFICE_FILES = ['LibreOffice.msi', 'component.json', 'LISEZMOI-LIBREOFFICE.txt'];
@@ -44,7 +44,7 @@ export function readme() {
     '',
     'Installateur officiel Windows x64, non modifié (LibreOffice.msi). LibreOffice est distribué sous Mozilla Public License 2.0 ;',
     'certains de ses composants le sont sous d\'autres licences libres, dont les textes sont installés avec LibreOffice',
-    '(dossiers readmes et share\\licenses du dossier de LibreOffice).',
+    '(fichiers LICENSE.html, license.txt et NOTICE, et dossier readmes, à la racine du dossier de LibreOffice).',
     `Sources correspondantes : ${LIBREOFFICE.sources}`,
     '',
     'L\'installation de Project OS propose de l\'installer pour votre compte, sans droits d\'administrateur, dans',
