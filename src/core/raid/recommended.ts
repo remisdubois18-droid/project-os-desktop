@@ -84,3 +84,72 @@ export function withProblemExample(def: MethodDefinition): ProblemExampleResult 
     refusal: null,
   };
 }
+
+/* ------------------------------------------------------------------ Audit US-035 (FUN-06) : registre des hypothèses */
+
+/**
+ * EXEMPLE de registre des hypothèses (audit US-035), générique : ce qui est tenu pour vrai sans être encore vérifié. Une hypothèse
+ * invalidée se transforme en risque depuis l'onglet RAID. Même type que dans les méthodes fournies (simple 1.8.0, par phases 1.6.0).
+ */
+export const RECOMMENDED_ASSUMPTION_TYPE: ObjectTypeDef = {
+  key: 'hypothese',
+  label: 'Hypothèse',
+  pluralLabel: 'Hypothèses',
+  refPrefix: 'HYP',
+  description: 'Ce que le projet tient pour vrai sans l’avoir encore vérifié (par exemple, « les données de l’ancien outil sont reprenables »). Invalidée, elle se transforme en risque.',
+  traits: [],
+  workflow: 'hypothese',
+  fields: [
+    { key: 'description', label: 'Description', type: 'longtext', description: 'Ce qui est supposé, et sur quoi on s’appuie.' },
+    { key: 'consequence', label: 'Conséquence si elle est fausse', type: 'longtext', description: 'Ce qui arriverait au projet si l’hypothèse se révélait fausse.' },
+    { key: 'verificateur', label: 'Personne qui vérifie', type: 'person' },
+    { key: 'date_verification', label: 'À vérifier avant le', type: 'date' },
+  ],
+  roles: { assignee: 'verificateur', due: 'date_verification', description: 'description' },
+};
+
+export const RECOMMENDED_ASSUMPTION_WORKFLOW: WorkflowDef = {
+  key: 'hypothese',
+  label: 'Suivi des hypothèses',
+  initial: 'a_verifier',
+  states: [
+    { key: 'a_verifier', label: 'À vérifier', category: 'todo' },
+    { key: 'confirmee', label: 'Confirmée', category: 'done' },
+    { key: 'invalidee', label: 'Invalidée', category: 'active', color: '#b45309' },
+    { key: 'traitee', label: 'Traitée', category: 'done' },
+  ],
+  transitions: [
+    { from: ['a_verifier'], to: 'confirmee', label: 'Confirmer' },
+    { from: ['a_verifier'], to: 'invalidee', label: 'Invalider', commentRequired: true },
+    { from: ['invalidee'], to: 'traitee', label: 'Marquer traitée' },
+    { from: ['confirmee', 'invalidee', 'traitee'], to: 'a_verifier', label: 'Rouvrir', commentRequired: true },
+  ],
+};
+
+/** Ajoute au brouillon le type « Hypothèse », son suivi et sa ligne dans `modules.raid` (statut « invalidée » réglé). Même règle que `withProblemExample`. */
+export function withAssumptionExample(def: MethodDefinition): ProblemExampleResult {
+  const refuse = (refusal: string): ProblemExampleResult => ({ definition: null, additions: [], refusal });
+  const t = RECOMMENDED_ASSUMPTION_TYPE;
+  const w = RECOMMENDED_ASSUMPTION_WORKFLOW;
+  if (def.objectTypes.some((x) => x.key === t.key)) return refuse(`Un type d’élément de clé « ${t.key} » existe déjà : rien n’est remplacé. Réglez-le comme hypothèse ci-dessous, ou renommez-le d’abord.`);
+  if (def.workflows.some((x) => x.key === w.key)) return refuse(`Des statuts de clé « ${w.key} » existent déjà : rien n’est remplacé.`);
+  const block = def.modules?.[RAID_MODULE_ID];
+  if (block !== undefined && (typeof block !== 'object' || block === null || Array.isArray(block))) return refuse('Le bloc « modules.raid » du brouillon n’est pas un objet : corrigez-le d’abord.');
+  const prefix = uniqueRefPrefix(t.label, def.objectTypes.map((x) => x.refPrefix));
+  const type: ObjectTypeDef = { ...structuredClone(t), refPrefix: def.objectTypes.some((x) => x.refPrefix === t.refPrefix) ? prefix : t.refPrefix };
+  const current = (block ?? {}) as RaidConfig;
+  const raid: RaidConfig = { ...current, assumptions: [...(current.assumptions ?? []), { typeKey: t.key, invalidState: 'invalidee' }] };
+  const next: MethodDefinition = {
+    ...def,
+    objectTypes: [...def.objectTypes, type],
+    workflows: [...def.workflows, structuredClone(w)],
+    modules: { ...(def.modules ?? {}), [RAID_MODULE_ID]: raid },
+  };
+  const checked = validateMethodDraft(next);
+  if (!checked.ok) return refuse(`Le brouillon deviendrait invalide : ${checked.issues.map((i) => i.message).join(' ; ')}`);
+  return {
+    definition: next,
+    additions: [`type d’élément « ${type.label} » (références ${type.refPrefix}-…)`, `statuts « ${w.label} »`, 'registre des hypothèses (bloc « modules.raid »)'],
+    refusal: null,
+  };
+}

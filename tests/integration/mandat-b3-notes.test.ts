@@ -79,7 +79,7 @@ async function setup(method: 'jalons' | 'simple' = 'jalons') {
   const app = env.makeApp();
   await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'Équipe' });
   if (method === 'jalons') await app.call('methods.importDefinition', { definition: jalonsMethod() });
-  const p = await app.call('projects.create', method === 'jalons' ? { name: 'Tablettes', methodKey: 'exemple.jalons', methodVersion: '1.0.0', fields: {} } : { name: 'Tablettes', methodKey: 'builtin.simple' });
+  const p = await app.call('projects.create', method === 'jalons' ? { name: 'Tablettes', methodKey: 'exemple.jalons', methodVersion: '1.0.0', fields: {} } : { name: 'Tablettes', methodKey: 'builtin.simple', methodVersion: '1.7.0' });
   await app.call('items.create', { projectId: p.id, typeKey: 'action', title: 'Relancer le fournisseur', fields: { echeance: '2020-01-06' } });
   if (method === 'jalons') {
     const recette = await app.call('items.create', { projectId: p.id, typeKey: 'jalon', title: 'Recette', fields: { date_jalon: '2026-11-10' } });
@@ -160,7 +160,7 @@ describe('Mandat b3-notes — diaporama d’un point avec notes, frise et images
     expect(existsSync(target)).toBe(false);
   }, 120_000);
 
-  it('donnée manquante : méthode sans type « Jalon », la frise le dit', async (t) => {
+  it('donnée manquante : méthode sans type « Jalon » (simple 1.7.0 ; la 1.8.0 a la mise en production), la frise le dit', async (t) => {
     const bin = python();
     if (!bin) return t.skip();
     const w = await setup('simple');

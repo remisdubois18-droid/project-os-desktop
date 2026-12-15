@@ -16,9 +16,11 @@ import { prepareExportTarget, writeExportFile } from '../../util/export-target';
 import { readPdfText } from '../../util/pdf-text';
 import type { ModuleContext } from '../types';
 import { convertFile, converterFamilyOf, requireConverter } from './converter';
+import { isOfficeConverter } from './office-converter';
 import { readerFor } from './readers';
 import { isToolCapacityError, previewTooLarge, READ_TOOL_MAX_BYTES, textTooLargeNote } from './package';
-import type { ConvertedPieceText, DocumentService } from './service';
+import type { ConvertedPieceText } from './service-support';
+import type { DocumentService } from './service';
 import { slideNotes } from './pptx';
 import { withOutboundSource } from './pptx-outbound';
 import { LIBREOFFICE_MISSING, libreOfficeModuleMissing } from '../../../core/documents/view-formats';
@@ -145,6 +147,9 @@ export interface DerivedPdf {
  * LibreOffice ou avec un module manquant : `UNSUPPORTED` en une phrase (`details.converter` : `absent` ou `incomplete`,
  * `details.family`).
  */
+/** Nom de l'outil dans les phrases d'échec : Microsoft Office du poste (D-341) ou LibreOffice. */
+const engineName = (path: string): string => (isOfficeConverter(path) ? 'Microsoft Office' : 'LibreOffice');
+
 export async function derivePdf(source: { path: string; fileName: string }, what: string, only?: ConverterFamily): Promise<DerivedPdf> {
   const family = converterFamilyOf(source.fileName);
   if (!family || (only && family !== only)) {
@@ -172,14 +177,14 @@ export async function derivePdf(source: { path: string; fileName: string }, what
       throw new PosError(
         e.code,
         slow
-          ? `${what} : la conversion par LibreOffice a pris trop de temps et a été arrêtée. Ouvrez le fichier dans l’éditeur du poste.`
-          : `${what} : LibreOffice n’a pas réussi à convertir ce fichier. Ouvrez-le dans l’éditeur du poste.`,
+          ? `${what} : la conversion par ${engineName(converter.path)} a pris trop de temps et a été arrêtée. Ouvrez le fichier dans l’éditeur du poste.`
+          : `${what} : ${engineName(converter.path)} n’a pas réussi à convertir ce fichier. Ouvrez-le dans l’éditeur du poste.`,
         { fileName: source.fileName, cause: e.message },
       );
     }
     throw e;
   }
-  if (pdf.subarray(0, 5).toString('latin1') !== '%PDF-') throw new PosError('VALIDATION', `${what} : LibreOffice n’a pas produit un PDF lisible pour ce fichier ; rien n’a été gardé. Ouvrez-le dans l’éditeur du poste.`);
+  if (pdf.subarray(0, 5).toString('latin1') !== '%PDF-') throw new PosError('VALIDATION', `${what} : ${engineName(converter.path)} n’a pas produit un PDF lisible pour ce fichier ; rien n’a été gardé. Ouvrez-le dans l’éditeur du poste.`);
   // La fenêtre est isolée du disque : elle reçoit les octets du PDF (plafond du lecteur, comme la pièce source).
   if (pdf.length > READ_TOOL_MAX_BYTES) throw previewTooLarge(source.fileName);
   return { pdf, converter: converter.title, family };

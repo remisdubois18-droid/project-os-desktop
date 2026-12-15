@@ -5,3 +5,4 @@ export * from './recommended';
 export * from './edit';
 export * from './review';
 export * from './decisions';
+export * from './dependencies';
