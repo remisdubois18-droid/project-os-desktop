@@ -347,6 +347,9 @@ export function BudgetReportSection({ ctx, rows }: { ctx: ProjectContext; rows: 
           : `${budgetDoneSentence(preview.amount, preview.currency, r.envelopeRaised ? envelope!.after : null)}${note}${r.traceWhy ? ` Trace du report non posée (${r.traceWhy}).` : ''}`;
       setMessage({ text, undo: r.undo });
       setPreview(null);
+    } catch (e) {
+      // Lot qui n'a pas pu s'ouvrir (espace fermé…) : rien n'est écrit.
+      setMessage({ text: notSavedSentence(atomicWhy(e)), undo: null });
     } finally {
       busyRef.current = false;
       setBusy(false);
@@ -393,6 +396,8 @@ export function BudgetReportSection({ ctx, rows }: { ctx: ProjectContext; rows: 
       }
       setSavingMessage({ text: savingDoneSentence(r, w.write, saving.preview.currency), undo: r.undo });
       setSaving(null);
+    } catch (e) {
+      setSavingMessage({ text: notSavedSentence(atomicWhy(e)), undo: null });
     } finally {
       busyRef.current = false;
       setBusy(false);

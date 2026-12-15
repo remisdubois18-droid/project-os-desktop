@@ -240,6 +240,9 @@ export function ReportSection({ ctx, rows, affects }: { ctx: ProjectContext; row
         undo: nothing ? null : r.undo,
       });
       setPreview(null);
+    } catch (e) {
+      // Lot qui n'a pas pu s'ouvrir (espace fermé…) : rien n'est écrit.
+      setMessage({ text: notSavedSentence(atomicWhy(e)), undo: null });
     } finally {
       busyRef.current = false;
       setBusy(false);
