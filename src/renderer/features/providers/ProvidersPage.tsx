@@ -314,10 +314,10 @@ export function ProvidersPage() {
         <table className="table providers-table">
           <thead>
             <tr>
-              <th>Connecteur</th>
-              <th>Famille</th>
-              <th>Capacités</th>
-              <th>État</th>
+              <th scope="col">Connecteur</th>
+              <th scope="col">Famille</th>
+              <th scope="col">Capacités</th>
+              <th scope="col">État</th>
             </tr>
           </thead>
           {/* Regroupement par famille (tranche CF0) : un groupe par famille principale, ordre du catalogue gardé. */}

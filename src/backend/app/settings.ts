@@ -72,8 +72,6 @@ const SettingsSchema = z.object({
         .nullable(),
       autoCheck: z.boolean(),
       lastCheckDay: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
-      /** Installation prévue qui n'a pas pu être lancée à la fermeture : dite au lancement suivant. */
-      installProblem: z.string().max(1000).nullable().optional().catch(null),
     })
     .optional()
     .catch(undefined),
@@ -157,6 +155,14 @@ export class AppSettingsStore {
     return structuredClone(this.data);
   }
 
+  private readonly listeners = new Set<(settings: AppSettings) => void>();
+
+  /** Avis après chaque écriture réussie (miroir du processus principal, US-017). */
+  onChange(listener: (settings: AppSettings) => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
   /**
    * Remplace les réglages puis les écrit. Si une étape après le remplacement de la mémoire échoue (dossier ou écriture), la valeur
    * en mémoire est rétablie et l'erreur rendue, pour tous les réglages (D-233, décision 12 d'ORCH) : une autorisation ou un autre
@@ -178,6 +184,7 @@ export class AppSettingsStore {
       this.unreadable = wasUnreadable;
       throw e;
     }
+    for (const l of this.listeners) l(this.get());
     return this.get();
   }
 }

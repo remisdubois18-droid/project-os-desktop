@@ -17,12 +17,18 @@ import { PeopleContext, peopleFrom } from '../components/people-context';
 import { PeopleListProvider } from '../features/people/PeopleListProvider'; // RES-PERS
 import { FEATURES, workspaceSections } from '../features/registry';
 import { PanelBoundary } from '../features/projects/module-panel-list';
-import { ProjectPage } from '../features/projects/ProjectPage';
-import { ProjectsPage } from '../features/projects/ProjectsPage';
-import { AllMeetingsPage } from '../features/meetings/AllMeetingsPage';
+// Écrans chargés à la demande (US-018, D-327) : déclarés à la place de leur import, pour garder l'ordre des feuilles de style.
+const ProjectPage = lazyScreen(() => import('../features/projects/ProjectPage'), 'ProjectPage');
+const ProjectsPage = lazyScreen(() => import('../features/projects/ProjectsPage'), 'ProjectsPage');
+const AllMeetingsPage = lazyScreen(() => import('../features/meetings/AllMeetingsPage'), 'AllMeetingsPage');
 import { loadRemindersShared, localToday } from '../features/reminders/data';
-import { MyWorkPage } from '../features/my-work/MyWorkPage';
-import { HelpPage } from '../features/help/HelpPage';
+const MyWorkPage = lazyScreen(() => import('../features/my-work/MyWorkPage'), 'MyWorkPage');
+const HelpPage = lazyScreen(() => import('../features/help/HelpPage'), 'HelpPage');
+// Écran d'arrivée par défaut (`DEFAULT_LANDING`, « Mon travail ») et pages des projets : lus avec le cadre, sans attendre leur
+// premier affichage ni la lecture en tâche de fond (ouvrir un projet est le geste le plus courant).
+preloadScreen(MyWorkPage);
+preloadScreen(ProjectsPage);
+preloadScreen(ProjectPage);
 import { resolveMenu } from '../../core/ui/resolve';
 import { SHELL_KEYS } from '../../core/ui/templates';
 import { AllSectionsPage } from './menu/AllSectionsPage';
@@ -40,6 +46,7 @@ import { LentConfirmGate } from '../features/sharing/LentConfirmGate';
 import { RelayEndNotices } from '../features/sharing/RelayEndNotices';
 import { SearchButton, SearchDialog } from '../features/search/SearchDialog';
 import { otherDialogOpen, shortcutOpensSearch } from '../features/search/use-search';
+import { lazyScreen, preloadLazyScreens, preloadScreen } from '../components/lazy-screen';
 
 export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
   // Fermeture de la fenêtre (V2-6, D-9 d'AUD-8) : une saisie non enregistrée gardée par `dirtyGuards()` pose la question
@@ -47,6 +54,8 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
   const [closeAsk, setCloseAsk] = useState(false);
   const [closeBusy, setCloseBusy] = useState(false);
   useEffect(() => registerGeneralClosePresenter(() => setCloseAsk(true)), []);
+  // Premier écran monté : les morceaux des autres écrans sont lus en tâche de fond (US-018), la navigation reste immédiate.
+  useEffect(() => preloadLazyScreens(), []);
   // Écran d'arrivée : celui de la disposition du compte ; sans disposition enregistrée, « Mon travail »
   // (`DEFAULT_LANDING`, R-50 Q2). Le premier écran monté est celui de `DEFAULT_LANDING` (MC73-UB-11).
   const [route, setRoute] = useState<Route>(() => routeOf(DEFAULT_LANDING));
@@ -188,6 +197,30 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
   };
   const current = route.kind === 'section' ? sections.find((s) => s.key === route.key) : undefined;
   const activeKey = keyOfRoute(route);
+  // D-336 (RGAA 8.6, WCAG 2.4.2) : le titre de la fenêtre nomme l'écran affiché, puis l'espace.
+  // Projet ouvert hors de la liste des actifs (clôturé, archivé, ouvert depuis « Récents ») : son nom est relu à part.
+  const openProjectId = route.kind === 'project' ? route.projectId : null;
+  const [otherProjectName, setOtherProjectName] = useState<{ id: string; name: string } | null>(null);
+  const listedName = openProjectId ? projects.data?.find((p) => p.id === openProjectId)?.name : undefined;
+  useEffect(() => {
+    if (!openProjectId || listedName || !projects.data) return;
+    let live = true;
+    call('projects.get', { id: openProjectId })
+      .then((p) => live && setOtherProjectName({ id: openProjectId, name: p.project.name }))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [openProjectId, listedName, projects.data]);
+  const screenName = openProjectId
+    ? (listedName ?? (otherProjectName?.id === openProjectId ? otherProjectName.name : undefined))
+    : (menu.groups.flatMap((g) => g.entries).concat(menu.bottom).find((e) => e.key === activeKey)?.label ?? available.find((e) => e.key === activeKey)?.label);
+  useEffect(() => {
+    document.title = [screenName, workspace.name, 'Project OS'].filter(Boolean).join(' — ');
+  }, [screenName, workspace.name]);
+  useEffect(() => () => void (document.title = 'Project OS'), []);
+  // D-336 (RGAA 12.7, WCAG 2.4.1) : lien d'évitement vers la zone principale, premier arrêt de la tabulation.
+  const mainRef = useRef<HTMLElement>(null);
   // Entrée d'où l'on ouvre l'Aide : une rubrique qui correspond à une fonction principale ouvre l'onglet qui l'explique.
   const lastEntryBeforeHelp = useRef<string | null>(null);
   if (activeKey !== SHELL_KEYS.help) lastEntryBeforeHelp.current = activeKey;
@@ -208,6 +241,20 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
     <NavigationContext.Provider value={nav}>
       <PreferencesContext.Provider value={prefs}>
       <div className={navOpen ? 'layout nav-open' : 'layout'}>
+        <button
+          type="button"
+          className="skip-link"
+          onClick={() => {
+            // Focalisable le temps du saut seulement : un clic dans une zone vide ne doit pas lui donner le focus.
+            const main = mainRef.current;
+            if (!main) return;
+            main.setAttribute('tabindex', '-1');
+            main.focus();
+            main.addEventListener('blur', () => main.removeAttribute('tabindex'), { once: true });
+          }}
+        >
+          Aller au contenu
+        </button>
         <nav
           className="sidebar"
           id="workspace-menu"
@@ -321,7 +368,8 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
             </form>
           </Modal>
         )}
-        <div className="content">
+        {/* D-336 (RGAA 12.6) : zone principale identifiée ; focalisable par le lien d'évitement seulement. */}
+        <main className="content" id="contenu" ref={mainRef}>
           {/* Replié sous ~720 px : ouvre la barre latérale par-dessus le contenu (styles.css, `.nav-toggle`). */}
           <button
             type="button"
@@ -370,7 +418,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
           )}
           {route.kind === 'help' && <HelpPage from={lastEntryBeforeHelp.current} />}
           {route.kind === 'section' && current && current.render()}
-        </div>
+        </main>
       </div>
       {customizing && <MenuCustomizer prefs={prefs} available={available} onClose={() => setCustomizing(false)} />}
       {closeAsk && (

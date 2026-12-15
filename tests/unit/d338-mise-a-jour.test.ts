@@ -55,6 +55,7 @@ function harness(over: Partial<UpdaterDeps> & { stored?: StoredUpdateSettings } 
   const confirms: { version: string; notes: string; windowsSigned: boolean }[] = [];
   let quits = 0;
   const downloads = tmp('telechargements');
+  const problem = join(tmp('reglages-poste'), 'update-problem.txt');
   const deps: UpdaterDeps = {
     currentVersion: '0.9.0',
     keys: [],
@@ -70,6 +71,7 @@ function harness(over: Partial<UpdaterDeps> & { stored?: StoredUpdateSettings } 
       throw new Error('réseau non prévu');
     },
     downloadsDir: () => downloads,
+    problemFile: () => problem,
     confirmSource: async (location) => {
       sources.push(location);
       return true;
@@ -443,7 +445,7 @@ describe('réglage du poste et méthodes shell.*', () => {
   it('settings.json : absent = aucune source ; écrit puis relu ; illisible = aucune source sans perdre le reste', () => {
     const dir = tmp('reglages');
     const store = new AppSettingsStore(dir);
-    expect(storedUpdateSettingsOf(store.get().updates)).toEqual({ source: null, autoCheck: true, lastCheckDay: null, installProblem: null });
+    expect(storedUpdateSettingsOf(store.get().updates)).toEqual({ source: null, autoCheck: true, lastCheckDay: null });
     store.update((d) => void (d.updates = { source: { kind: 'folder', path: '/v' }, autoCheck: false, lastCheckDay: '2026-12-15' }));
     expect(new AppSettingsStore(dir).get().updates).toEqual({ source: { kind: 'folder', path: '/v' }, autoCheck: false, lastCheckDay: '2026-12-15' });
     const raw = JSON.parse(readFileSync(join(dir, 'settings.json'), 'utf8')) as Record<string, unknown>;
