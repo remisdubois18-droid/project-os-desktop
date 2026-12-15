@@ -61,9 +61,9 @@ describe('BAO-13 étape 2 — catalogue', () => {
       ...docType.fields.map((f) => `doc.fields.${f.key}`),
       'generation.date', 'generation.author', 'generation.version',
     ];
-    // Doc-B3 : « À rédiger dans le document » ajoutée après (dernière entrée).
-    expect(cat.scalars.map((s) => s.source)).toEqual([...before, 'phases.current', 'phases.milestone', 'stats.overdue', 'stats.done', 'stats.open', 'budget.totals', 'redaction.texte']);
-    expect(cat.scalars.slice(-7, -1).map((s) => s.label)).toEqual([
+    // Doc-B3 : « À rédiger dans le document » ajoutée après ; D-345 : « Colonne de la liste » en dernier.
+    expect(cat.scalars.map((s) => s.source)).toEqual([...before, 'phases.current', 'phases.milestone', 'stats.overdue', 'stats.done', 'stats.open', 'budget.totals', 'redaction.texte', 'liste.colonne']);
+    expect(cat.scalars.slice(-8, -2).map((s) => s.label)).toEqual([
       'Étapes — Étape actuelle', 'Étapes — Jalon à franchir',
       'Nombre d’éléments — En retard', 'Nombre d’éléments — Terminés', 'Nombre d’éléments — Ouverts',
       'Budget — Totaux du budget',
@@ -85,7 +85,7 @@ describe('BAO-13 étape 2 — catalogue', () => {
     const cat = sourceCatalog(def, def.objectTypes.find((t) => t.key === 'note')!);
     expect(cat.lists.map((l) => l.typeKey)).toEqual(['action', 'decision', 'reunion', '@a_remplir']);
     expect(cat.scalars.map((s) => s.source).filter((s) => s.startsWith('phases.'))).toEqual([]);
-    expect(cat.scalars.slice(-5).map((s) => s.source)).toEqual(['stats.overdue', 'stats.done', 'stats.open', 'budget.totals', 'redaction.texte']);
+    expect(cat.scalars.slice(-6).map((s) => s.source)).toEqual(['stats.overdue', 'stats.done', 'stats.open', 'budget.totals', 'redaction.texte', 'liste.colonne']);
   });
 });
 

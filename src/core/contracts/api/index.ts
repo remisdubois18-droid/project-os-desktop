@@ -16,6 +16,7 @@ import { procurementParams, type ProcurementApi } from './procurement';
 import { portfolioParams, type PortfolioApi } from './portfolio';
 // Audit du 2026-12-11 (FUN-02, FUN-03, FUN-08) : demandes, programmes et arbitrages du portefeuille (même module).
 import { portfolioDemandParams, type PortfolioDemandApi } from './portfolio-demand';
+import { documentsMergeParams, type DocumentsMergeApi } from './documents-merge';
 import { importsParams, type ImportsApi } from './imports';
 import { extensionsParams, type ExtensionsApi } from './extensions';
 import { connectorsParams, type ConnectorsApi } from './connectors';
@@ -58,7 +59,7 @@ import { decisionsParams, type DecisionsApi } from './decisions';
 // Corbeille commune et suppression définitive (audit du 2026-12-11, DATA-03, DATA-05, D-326).
 import { trashParams, type TrashApi } from './trash';
 
-export type ApiSpec = CoreApi & ShellApi & BackupApi & StudioApi & MeetingsApi & DocumentsApi & RisksApi & FinanceApi & PortfolioApi & PortfolioDemandApi & ImportsApi & ExtensionsApi & ConnectorsApi & ProvidersApi & RecordingsApi & PacksApi & UiApi & VaultApi & CommunicationsApi & ChecklistApi & BoardApi & LabelApi & CommentApi & CardFileApi & AutomationApi & ProjectFileApi & SearchApi & BoardModelApi & RulesApi & WorkcalApi & PlanningApi & PeopleApi & TechlogApi & AssistantSettingsApi & AssistantFillApi & SurveysApi & TimesheetsApi & ResourcesApi & ReportsApi & ProcurementApi & ActivityApi & AnalysesApi & MailsendApi & DocReviewsApi & BatchApi & DecisionsApi & TrashApi;
+export type ApiSpec = CoreApi & ShellApi & BackupApi & StudioApi & MeetingsApi & DocumentsApi & DocumentsMergeApi & RisksApi & FinanceApi & PortfolioApi & PortfolioDemandApi & ImportsApi & ExtensionsApi & ConnectorsApi & ProvidersApi & RecordingsApi & PacksApi & UiApi & VaultApi & CommunicationsApi & ChecklistApi & BoardApi & LabelApi & CommentApi & CardFileApi & AutomationApi & ProjectFileApi & SearchApi & BoardModelApi & RulesApi & WorkcalApi & PlanningApi & PeopleApi & TechlogApi & AssistantSettingsApi & AssistantFillApi & SurveysApi & TimesheetsApi & ResourcesApi & ReportsApi & ProcurementApi & ActivityApi & AnalysesApi & MailsendApi & DocReviewsApi & BatchApi & DecisionsApi & TrashApi;
 export type ApiMethod = keyof ApiSpec & string;
 export type ApiParams<M extends ApiMethod> = ApiSpec[M]['params'];
 export type ApiParsedParams<M extends ApiMethod> = ApiSpec[M]['parsed'];
@@ -73,7 +74,8 @@ export const API_MODULE_PARAMS: Record<string, ParamSchemas> = {
   backup: backupParams,
   studio: studioParams,
   meetings: meetingsParams,
-  documents: documentsParams,
+  // Génération par lots depuis une liste (audit du 2026-12-11, US-052, D-345) : fichier de contrat propre, module `documents`.
+  documents: { ...documentsParams, ...documentsMergeParams },
   risks: risksParams,
   finance: financeParams,
   procurement: procurementParams,
@@ -148,5 +150,5 @@ export const API_MODULE_PARAMS: Record<string, ParamSchemas> = {
 /** Toutes les méthodes connues → schéma de paramètres. */
 export const API_PARAM_SCHEMAS: ParamSchemas = Object.assign({}, ...Object.values(API_MODULE_PARAMS));
 
-export { coreParams, shellParams, backupParams, studioParams, meetingsParams, documentsParams, risksParams, financeParams, portfolioParams, importsParams, extensionsParams, connectorsParams, providersParams, recordingsParams, packsParams, uiParams, vaultParams, communicationsParams, checklistParams, boardParams, labelParams, commentParams, cardfileParams, automationParams, projectfileParams, searchParams, boardModelParams, ruleParams, workcalParams, planningParams, peopleParams, techlogParams, assistantSettingsParams, assistantFillParams, surveyParams, timesheetsParams, resourcesParams, reportParams, procurementParams, activityParams, analysisParams, mailsendParams, docReviewParams, portfolioDemandParams };
-export type { CoreApi, ShellApi, BackupApi, StudioApi, MeetingsApi, DocumentsApi, RisksApi, FinanceApi, PortfolioApi, ImportsApi, ExtensionsApi, ConnectorsApi, ProvidersApi, RecordingsApi, PacksApi, UiApi, VaultApi, CommunicationsApi, ChecklistApi, BoardApi, LabelApi, CommentApi, CardFileApi, AutomationApi, ProjectFileApi, SearchApi, BoardModelApi, RulesApi, WorkcalApi, PlanningApi, PeopleApi, TechlogApi, AssistantSettingsApi, AssistantFillApi, SurveysApi, TimesheetsApi, ResourcesApi, ReportsApi, ProcurementApi, ActivityApi, AnalysesApi, MailsendApi, DocReviewsApi, PortfolioDemandApi };
+export { coreParams, shellParams, backupParams, studioParams, meetingsParams, documentsParams, risksParams, financeParams, portfolioParams, importsParams, extensionsParams, connectorsParams, providersParams, recordingsParams, packsParams, uiParams, vaultParams, communicationsParams, checklistParams, boardParams, labelParams, commentParams, cardfileParams, automationParams, projectfileParams, searchParams, boardModelParams, ruleParams, workcalParams, planningParams, peopleParams, techlogParams, assistantSettingsParams, assistantFillParams, surveyParams, timesheetsParams, resourcesParams, reportParams, procurementParams, activityParams, analysisParams, mailsendParams, docReviewParams, portfolioDemandParams, documentsMergeParams };
+export type { CoreApi, ShellApi, BackupApi, StudioApi, MeetingsApi, DocumentsApi, RisksApi, FinanceApi, PortfolioApi, ImportsApi, ExtensionsApi, ConnectorsApi, ProvidersApi, RecordingsApi, PacksApi, UiApi, VaultApi, CommunicationsApi, ChecklistApi, BoardApi, LabelApi, CommentApi, CardFileApi, AutomationApi, ProjectFileApi, SearchApi, BoardModelApi, RulesApi, WorkcalApi, PlanningApi, PeopleApi, TechlogApi, AssistantSettingsApi, AssistantFillApi, SurveysApi, TimesheetsApi, ResourcesApi, ReportsApi, ProcurementApi, ActivityApi, AnalysesApi, MailsendApi, DocReviewsApi, PortfolioDemandApi, DocumentsMergeApi };

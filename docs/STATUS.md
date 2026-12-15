@@ -29,7 +29,7 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | UC-14 | Migration de méthode | vérifié (Linux) | `stu-migration-copie.spec.ts`, `migration.spec.ts` |
 | UC-15 | Cockpit | vérifié (Linux) | `cockpit.spec.ts`, `phases.spec.ts`, `risks.spec.ts` |
 | UC-16 | Actions multi-vues | vérifié (Linux) | `kanban-scroll.spec.ts` |
-| UC-17 | Risques | vérifié (Linux), sur méthode configurée | `view-columns.spec.ts`, `risks.spec.ts` |
+| UC-17 | Risques, RAID (hypothèses, dépendances) | vérifié (Linux), sur méthode configurée | `view-columns.spec.ts`, `risks.spec.ts`, `d335-raid-mep.spec.ts` |
 | UC-18 | Budget, achats, ressources | vérifié (Linux), sur méthode configurée | `budget-import.spec.ts`, `finance.spec.ts`, `finance-capacity-unit.spec.ts` |
 | UC-19 | Changement majeur | vérifié (Linux), coût dans les références compris | `fin-b1-cout-references.spec.ts`, `baselines.spec.ts`, `baselines-cost.spec.ts` |
 | UC-20 | Valider un jalon | vérifié (Linux) | `mandat-l2-preuve-jalon.spec.ts`, `bao26-jalons.spec.ts` |
@@ -37,7 +37,7 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | UC-22 | Clôturer et archiver | vérifié (Linux), archivage du projet compris | `fin-b1-archivage.spec.ts`, `phases.spec.ts` |
 | UC-23 | Modèles documentaires | vérifié (Linux) pour DOCX, ODT, bibliothèque générique et contenu actif ; autres formats partiels selon `docs/formats/MATRICE.md` ; Word non vérifié | `communications.spec.ts`, `scr-seance-compte-rendu.spec.ts`, `formats.spec.ts` |
 | UC-24 | Lier modèle et champs | vérifié (Linux) | `communications.spec.ts` |
-| UC-25 | Générer un document | vérifié (Linux) | `documents-dossier-accueil.spec.ts`, `documents-dossier-poste-neuf.spec.ts`, `documents-dossier-partage.spec.ts` |
+| UC-25 | Générer un document | vérifié (Linux) ; un document par ligne d'une liste XLSX, ODS ou CSV en une action (D-345) | `d345-publipostage.spec.ts`, `documents-dossier-accueil.spec.ts`, `documents-dossier-poste-neuf.spec.ts`, `documents-dossier-partage.spec.ts` |
 | UC-26 | Ouvrir avec un éditeur | vérifié (Linux) avec ouverture système simulée | `fin-b1-editeur.spec.ts`, `documents.spec.ts` |
 | UC-27 | Statut, version, recherche | vérifié (Linux) | `documents-dossier-partage.spec.ts`, `module-data.spec.ts` |
 | UC-28 | Divergence documentaire | vérifié (Linux) pour DOCX, ODT, XLSX et ODS ; présentations : limite dite à l’écran (non prises en charge) | `fin-d-divergence-formats.spec.ts` |
@@ -81,6 +81,9 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | 41 | La fenêtre ne se fige plus : partie locale dans un processus séparé | D-331 |
 | 39 | Planning : avancement et référence échangés avec MS Project, retard reporté, avancement dans la fiche | D-337 |
 | 43 | Menu par activité, mots simples, coffre proposé au premier secret, fichiers choisis par dialogue | D-340 |
+| 55 | Générer un document par ligne d'une liste XLSX, ODS ou CSV, en une action | D-345 |
+| 45 | Mise à jour de l'application : avis de version signé, installateur contrôlé (désactivée tant qu'aucune clé n'est posée) | D-338 |
+| 50 | Fichiers de code géants découpés par sous-domaine, garde de taille (1 500 lignes) | D-343 |
 | — | Cinq parties (Ma journée, Portefeuille, Projet, Studio, Paramètres), menu du projet à gauche en Piloter / Gouverner / Produire | D-348 |
 
 Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre-decisions.spec.ts`,
@@ -95,10 +98,12 @@ Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre
   LibreOffice. Sans eux, les essais concernés sont **ignorés avec leur motif** ; `docs/DEVELOPMENT.md` dit comment
   les préparer. D-341 : l'installateur Windows embarque le lecteur OneNote, le lecteur Access et un runtime Java réduit
   (le paquet est refusé s'ils manquent) ; sans LibreOffice, Word, Excel et PowerPoint du poste font l'aperçu fidèle et
-  l'export PDF (lanceur d'essai, jamais essayé avec un vrai Office). Rien de cela n'est encore essayé sous Windows.
-- `.mpp` binaire non pris en charge (message clair à l'import) ; l'échange de l'avancement avec MS Project passe par le XML
+  l'export PDF (lanceur d'essai, jamais essayé avec un vrai Office) ; LibreOffice 26.8.3 est embarqué et proposé par une
+  case de l'installation. Rien de cela n'est encore essayé sous Windows.
+- `.mpp` binaire : lecteur MPXJ livré dans l'installateur Windows (D-341, MPXJ remplaçable), jamais essayé sous
+  Windows ; sans lui (paquet Linux), message clair à l'import ; l'échange de l'avancement avec MS Project passe par le XML
   de projet ou le MPX (D-337).
-- Points ouverts de l'audit : signature de l'installateur, recette Windows détaillée par cas d'usage.
+- Points ouverts de l'audit : signature de l'installateur, recette Windows détaillée par cas d'usage ; mise à jour de l'application (D-338) à activer (clé de publication) et à éprouver sous Windows.
 - Partie locale séparée (D-331) : processus séparé et clé du poste (DPAPI) non encore éprouvés sur un vrai poste Windows.
 - Accessibilité (D-336) : mesure automatique axe (WCAG 2.1 A/AA) verte sur les écrans principaux, clair et sombre
   (`acc-ecrans-principaux.spec.ts`) ; aucun audit RGAA complet ni parcours avec lecteur d'écran par une personne.

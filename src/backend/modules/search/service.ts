@@ -8,8 +8,8 @@
  * de la méthode** — jamais en parcourant toutes les valeurs) ; réunion (titre, référence, type, notes générales et points de
  * l'ordre du jour) ; commentaire (texte non supprimé) ; case d'une liste à cocher (texte de la case, aidé du titre de sa liste) ;
  * version d'un document (texte de **chaque** version, aidé du titre du document ; mandat D-288, X-S ; jamais en espace d'équipe). Un
- * élément est carte ou réunion, jamais les deux. Cède la main entre deux pages et deux projets (`setImmediate`) : `node:sqlite` est
- * synchrone.
+ * élément est carte ou réunion, jamais les deux. Cède la main entre deux pages et deux projets (`setImmediate`) : le moteur SQLite
+ * est synchrone.
  */
 import { PosError } from '../../../core/contracts/errors';
 import type { SearchKind, SearchRawResult, SearchRawRow, SearchRawField, SearchState } from '../../../core/contracts/api/search';

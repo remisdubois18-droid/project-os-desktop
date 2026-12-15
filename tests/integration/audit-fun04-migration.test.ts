@@ -20,8 +20,8 @@ beforeEach(async () => {
 afterEach(() => env.cleanup());
 
 describe('Audit FUN-04 — passage de la Méthode par phases à la 1.5.0', () => {
-  it('projet neuf : 1.5.0, champs de cadrage enregistrés, risques créables', async () => {
-    const p = await app.call('projects.create', { name: 'Neuf', methodKey: 'builtin.phases' });
+  it('projet neuf en 1.5.0 (la 1.6.0 de D-335 garde ces champs), champs de cadrage enregistrés, risques créables', async () => {
+    const p = await app.call('projects.create', { name: 'Neuf', methodKey: 'builtin.phases', methodVersion: '1.5.0' });
     expect(p.methodVersion).toBe('1.5.0');
     const u = await app.call('projects.update', { id: p.id, rev: p.rev, fields: { contexte: 'Messagerie vieillissante', perimetre: 'Services centraux', enveloppe_budgetaire: 12000 } });
     expect(u.fields).toMatchObject({ contexte: 'Messagerie vieillissante', perimetre: 'Services centraux', enveloppe_budgetaire: 12000 });

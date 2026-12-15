@@ -5,7 +5,7 @@
  * Mêmes remplacements qu'avant ; si un nom porte un signe hors des signes sûrs (`CASE_UNSAFE`), l'ancienne lecture est gardée.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { CASE_UNSAFE, loweredForNames } from '../../src/backend/modules/backup/anonymize';
+import { CASE_UNSAFE, loweredForNames } from '../../src/backend/modules/backup/anonymize-text';
 import { newId } from '../../src/core/domain/ids';
 import { methodeEssai } from '../fixtures/bao12/methode';
 import { PSEUDONYM, anonymizerOver, openSpace, type Space } from './sav-anon-commun';

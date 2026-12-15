@@ -2,7 +2,8 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DocumentService, type PreparedPieceContent } from '../../src/backend/modules/documents/service';
+import { DocumentService } from '../../src/backend/modules/documents/service';
+import { type PreparedPieceContent } from '../../src/backend/modules/documents/service-support';
 import { sha256 } from '../../src/backend/util/hash';
 import { noteMethod, NOTE_METHOD_KEY } from '../fixtures/documents/method';
 import { testEnv, type TestEnv } from '../helpers/backend';
