@@ -213,6 +213,7 @@ export interface Prepared {
 
 export const catalogEntry = (d: ProviderDescriptor): ProviderCatalogEntry => ({
   ...d,
+  verification: null,
   // Moteur embarqué sans serveur : son état testé se lit « testé (tests automatisés du dépôt) » (status.ts).
   statusLabel: d.transcriptionProtocol === LOCAL_STT_PROTOCOL && d.status === 'simulated' ? LOCAL_TESTED_LABEL : PROVIDER_STATUS_LABELS[d.status],
   activatable: isActivatable(d.status),
