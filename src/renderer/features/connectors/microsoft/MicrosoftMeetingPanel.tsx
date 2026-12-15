@@ -40,6 +40,9 @@ function Invite({ ctx, account }: { ctx: MeetingPanelContext; account: M365Accou
   const [location, setLocation] = useState('');
   const [attendees, setAttendees] = useState('');
   const [body, setBody] = useState('');
+  // D-358 : réunion Teams créée avec l'événement (lien pour rejoindre ajouté par Microsoft à l'invitation).
+  const [teams, setTeams] = useState(false);
+  const [joinUrl, setJoinUrl] = useState<string | null>(null);
   const [preview, setPreview] = useState<M365InvitePreview | null>(null);
   const [consent, setConsent] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -56,6 +59,7 @@ function Invite({ ctx, account }: { ctx: MeetingPanelContext; account: M365Accou
     timeZone,
     ...(location.trim() ? { location: location.trim() } : {}),
     attendees: recipientsOf(attendees),
+    ...(teams ? { teams: true } : {}),
   };
   const edit = <T,>(set: (v: T) => void) => (v: T) => {
     set(v);
@@ -88,6 +92,9 @@ function Invite({ ctx, account }: { ctx: MeetingPanelContext; account: M365Accou
       <FormField label="Texte de l’invitation" htmlFor={`${uid}-body`}>
         <textarea id={`${uid}-body`} rows={4} value={body} onChange={(e) => edit(setBody)(e.target.value)} />
       </FormField>
+      <label className="connectors-check">
+        <input type="checkbox" checked={teams} onChange={(e) => edit(setTeams)(e.target.checked)} /> Réunion Teams (Microsoft ajoute le lien pour rejoindre à l’invitation de chaque invité)
+      </label>
       <Button disabled={busy || !subject.trim() || !date || !start || !end || !attendees.trim()} onClick={() => void run(async () => { setConsent(false); setNotice(null); setPreview(await call('connectors.m365InvitePreview', input)); })}>
         Voir l’invitation exacte
       </Button>
@@ -95,6 +102,7 @@ function Invite({ ctx, account }: { ctx: MeetingPanelContext; account: M365Accou
         <div aria-label="Invitation exacte" className="connectors-mail-preview">
           <p className="small">
             Envoyée depuis {preview.from} par {preview.destination} — {plural(preview.attendees.length, 'invité', 'invités')} : {preview.attendees.join(', ')} — le {preview.start.replace('T', ' de ')} à {preview.end.slice(11)} ({preview.timeZone}) — {preview.size} octets. Outlook crée l’événement dans votre agenda et envoie l’invitation.
+            {preview.teams ? ' Avec une réunion Teams : le lien pour la rejoindre sera créé par Microsoft à l’envoi.' : ''}
           </p>
           <pre className="small">{preview.request}</pre>
           <label className="connectors-check">
@@ -105,10 +113,11 @@ function Invite({ ctx, account }: { ctx: MeetingPanelContext; account: M365Accou
             disabled={busy || !consent}
             onClick={() =>
               void run(async () => {
-                await call('connectors.m365InviteSend', { ...input, fingerprint: preview.fingerprint, consent: true });
+                const trace = await call('connectors.m365InviteSend', { ...input, fingerprint: preview.fingerprint, consent: true });
                 setPreview(null);
                 setConsent(false);
-                setNotice(`Invitation « ${preview.subject} » envoyée.`);
+                setJoinUrl(trace.joinUrl);
+                setNotice(`Invitation « ${preview.subject} » envoyée.${preview.teams && !trace.joinUrl ? ' Microsoft n’a pas rendu de lien Teams : vérifiez l’événement dans Outlook.' : ''}`);
               })
             }
           >
@@ -120,6 +129,11 @@ function Invite({ ctx, account }: { ctx: MeetingPanelContext; account: M365Accou
         <p role="status" className="small">
           {notice}
         </p>
+      )}
+      {joinUrl && (
+        <FormField label="Lien pour rejoindre la réunion Teams" htmlFor={`${uid}-join`} hint="Déjà envoyé aux invités dans l’invitation.">
+          <input id={`${uid}-join`} readOnly value={joinUrl} onFocus={(e) => e.currentTarget.select()} data-m365-join />
+        </FormField>
       )}
       <ErrorBanner error={error} />
     </fieldset>

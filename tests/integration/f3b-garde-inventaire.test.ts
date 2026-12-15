@@ -85,6 +85,10 @@ const BY_SERVICE: Record<string, string[]> = {
 // CONN-M365 (2026-11-18, ajout seul) : envois par Microsoft 365 — la trace d'envoi entre dans l'historique du projet ; le service
 // (`connectors/microsoft/service.ts`, `deliver`) passe par `assertWritable` avant tout envoi (balayage statique, comme `connectors.mailSend`).
 BY_SERVICE.connectors!.push('connectors.m365InviteSend', 'connectors.m365MailSend');
+// D-358 (ajout seul) : dépôt d'un document dans OneDrive ou SharePoint (résumé dans l'historique du projet) et reprise de tâches
+// Planner comme actions — `microsoft/service-suite.ts` passe par `assertWritable` avant tout envoi ou toute création (essais réels :
+// `conn-m365-suite.test.ts`).
+BY_SERVICE.connectors!.push('connectors.m365DepositSend', 'connectors.m365PlannerImport');
 
 // SONDAGES (ajout seul) : sondages d'un projet — chaque écriture du service (`surveys/service.ts`) passe par `assertWritable`
 // (`writableProject`), bulletin anonyme compris (classé « propre au poste », donc sauté ici ; essai propre du projet prêté).
@@ -214,6 +218,10 @@ const NO_PROJECT_EFFECT: ReadonlySet<string> = new Set([
   'connectors.m365Agenda',
   'connectors.m365InvitePreview',
   'connectors.m365MailPreview',
+  // D-358 : aperçus (dépôt, tâches Planner) sans écriture ; reprise d'un fichier écrite hors de l'espace, sur ce poste.
+  'connectors.m365DepositPreview',
+  'connectors.m365PlannerPreview',
+  'connectors.m365Fetch',
   'providers.create',
   'providers.update',
   'providers.archive',

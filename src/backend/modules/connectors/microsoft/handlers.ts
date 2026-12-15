@@ -7,7 +7,8 @@ import type { ConnectorsApi } from '../../../../core/contracts/api';
 import type { SecretStore } from '../../../app/secrets';
 import type { WorkspaceSession } from '../../../workspace/session';
 import type { Handlers, ModuleContext } from '../../types';
-import { M365_ENTITY, MicrosoftService, type MicrosoftPorts } from './service';
+import { M365_ENTITY, type MicrosoftPorts } from './service';
+import { MicrosoftSuiteService } from './service-suite';
 
 /**
  * Genres d'historique **propres au poste** du connecteur (`replication.stationEventKinds` de `connectors/index.ts`) :
@@ -29,10 +30,14 @@ export function ports(ctx: ModuleContext): MicrosoftPorts {
     administers: () => Promise.resolve(true),
     meeting: (meetingId) => ctx.app.call('meetings.get', { meetingId }),
     exportMinutes: (p) => ctx.app.call('meetings.exportMinutes', p),
+    document: (documentId) => ctx.app.call('documents.get', { documentId }),
+    // D-358 : le processus principal ouvre le navigateur après sa confirmation ; hors application de bureau, l'appel est
+    // refusé et l'adresse reste montrée, à ouvrir ou à copier.
+    browser: { open: async (url) => (await ctx.app.call('shell.openExternal', { url })).opened },
   };
 }
 
-const service = (s: WorkspaceSession, secrets: SecretStore, p: MicrosoftPorts) => s.service('connectors.m365', (x) => new MicrosoftService(x, secrets, p));
+const service = (s: WorkspaceSession, secrets: SecretStore, p: MicrosoftPorts) => s.service('connectors.m365', (x) => new MicrosoftSuiteService(x, secrets, p));
 
 export function microsoftHandlers(ctx: ModuleContext): Handlers<M365Method> {
   const links = ports(ctx);
@@ -50,5 +55,13 @@ export function microsoftHandlers(ctx: ModuleContext): Handlers<M365Method> {
     'connectors.m365MailPreview': (p) => svc().mailPreview(p),
     'connectors.m365MailSend': (p) => svc().mailSend(p),
     'connectors.m365Sends': (p) => svc().sends(p),
+    'connectors.m365Places': (p) => svc().places(p),
+    'connectors.m365Folder': (p) => svc().folder(p),
+    'connectors.m365DepositPreview': (p) => svc().depositPreview(p),
+    'connectors.m365DepositSend': (p) => svc().depositSend(p),
+    'connectors.m365Fetch': (p) => svc().fetchFile(p),
+    'connectors.m365Plans': (p) => svc().plans(p.id),
+    'connectors.m365PlannerPreview': (p) => svc().plannerPreview(p),
+    'connectors.m365PlannerImport': (p) => svc().plannerImport(p),
   };
 }

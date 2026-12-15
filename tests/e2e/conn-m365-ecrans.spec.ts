@@ -4,8 +4,8 @@
  * réel : ce parcours ne prouve pas le service de Microsoft, seulement les écrans et le circuit du produit.
  *
  * Premier parcours (espace individuel) : page « Connecteurs » → panneau « Outlook et Microsoft 365 » → compte créé
- * (adresses du faux serveur saisies dans le formulaire) → connexion (l'adresse d'autorisation est lue à l'écran et
- * ouverte par l'essai : le produit n'ouvre pas encore le navigateur, demande M365-D1) → test → relevé d'agenda, choix
+ * (adresses du faux serveur saisies dans le formulaire) → connexion (D-358 : le produit ouvre le navigateur du système
+ * après la confirmation du processus principal, simulés ici ; aucune adresse à copier) → test → relevé d'agenda, choix
  * ligne à ligne, réunion créée → écran d'une réunion, panneau « Outlook » : invitation, courriel, courriel avec le
  * compte rendu publié joint → déconnexion, retrait.
  *
@@ -19,6 +19,7 @@ import { startSimulatedM365, type SimulatedM365 } from '../fixtures/conn-m365/si
 import { ensureTestVault, isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { browserSeen, stubBrowser } from './helpers/navigateur-m365';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -59,8 +60,8 @@ async function projectWithPublishedMinutes(page: Page, name: string) {
   return { project, meeting };
 }
 
-/** Compte créé à l'écran, connecté en ouvrant depuis l'essai l'adresse d'autorisation montrée par le produit. */
-async function addAndConnect(page: Page, sim: SimulatedM365, label: string) {
+/** Compte créé à l'écran, connecté : le produit ouvre le navigateur ; l'essai joue la page de Microsoft avec l'adresse remise. */
+async function addAndConnect(app: ElectronApplication, page: Page, sim: SimulatedM365, label: string) {
   const panel = page.locator('[data-m365-panel]');
   await panel.getByRole('button', { name: 'Ajouter un compte Microsoft 365' }).click();
   await panel.getByLabel('Nom du compte').fill(label);
@@ -77,10 +78,14 @@ async function addAndConnect(page: Page, sim: SimulatedM365, label: string) {
   await panel.getByRole('button', { name: 'Créer le compte' }).click();
   const card = panel.locator(`[data-m365-account="${label}"]`);
   await expect(card).toContainText('Non connecté');
+  await stubBrowser(app);
   await card.getByRole('button', { name: 'Se connecter' }).click();
-  // Le produit n'ouvre pas le navigateur (M365-D1) : l'adresse est montrée, à ouvrir ou à copier.
-  await expect(card.locator('[data-m365-pending]')).toContainText('Ouvrez l’adresse ci-dessous dans votre navigateur');
-  const url = await card.getByLabel('Adresse de connexion à ouvrir dans le navigateur').inputValue();
+  // D-358 : navigateur ouvert par le produit (confirmation du processus principal), aucune adresse à copier.
+  await expect(card.locator('[data-m365-pending]')).toContainText('Votre navigateur a été ouvert sur la page de connexion de Microsoft');
+  const seen = await browserSeen(app);
+  expect(seen.boxes).toEqual([`Ouvrir ${new URL(sim.authority).host} ?`]);
+  const url = seen.opened[0]!;
+  expect(url).toBe(await card.getByLabel('Adresse de connexion à ouvrir dans le navigateur').inputValue());
   expect(url.startsWith(`${sim.authority}/${sim.tenant}/oauth2/v2.0/authorize?`)).toBe(true);
   expect((await sim.approve(url)).status).toBe(200);
   await expect(card).toContainText('Connecté', { timeout: 15_000 });
@@ -143,7 +148,7 @@ test('Microsoft 365 à l’écran : connexion, agenda, invitation, courriel et c
     expect(sim.idpLog).toHaveLength(0);
 
     // 2. Création, connexion, test.
-    const card = await addAndConnect(page, sim, 'Compte de Camille');
+    const card = await addAndConnect(app, page, sim, 'Compte de Camille');
     await card.scrollIntoViewIfNeeded();
     await shot(page, 'conn-m365-01-compte-connecte', { hideNotifications: true });
     await card.getByRole('button', { name: 'Tester' }).click();
@@ -191,6 +196,8 @@ test('Microsoft 365 à l’écran : connexion, agenda, invitation, courriel et c
     await invite.getByLabel('Début').fill('14:00');
     await invite.getByLabel('Fin', { exact: true }).fill('15:00');
     await invite.getByLabel('Invités').fill('alice@exemple.test, bruno@exemple.test');
+    // D-358 : réunion Teams, lien rendu par Microsoft montré après l'envoi.
+    await invite.getByLabel('Réunion Teams (Microsoft ajoute le lien pour rejoindre à l’invitation de chaque invité)').check();
     await awayFromMinuteEnd();
     await invite.getByRole('button', { name: 'Voir l’invitation exacte' }).click();
     const invitation = invite.getByLabel('Invitation exacte');
@@ -200,7 +207,8 @@ test('Microsoft 365 à l’écran : connexion, agenda, invitation, courriel et c
     await invitation.getByRole('button', { name: 'Envoyer l’invitation' }).click();
     await expect(invite.getByRole('status').filter({ hasText: 'Invitation « Comité Intranet » envoyée.' })).toBeVisible();
     expect(sim.created).toHaveLength(1);
-    expect(sim.created[0]).toMatchObject({ subject: 'Comité Intranet' });
+    expect(sim.created[0]).toMatchObject({ subject: 'Comité Intranet', isOnlineMeeting: true, onlineMeetingProvider: 'teamsForBusiness' });
+    await expect(invite.locator('[data-m365-join]')).toHaveValue('https://teams.exemple.test/l/meetup-join/reunion-1');
 
     // 5. Courriel en texte seul (pièce écartée), puis courriel avec le compte rendu publié joint.
     const mail = outlook.locator('[data-m365-mail]');
