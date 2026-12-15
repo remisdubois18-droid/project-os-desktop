@@ -13,6 +13,7 @@ import type { BoardDesktopReminders } from './board-reminders';
 import type { DesktopReminders } from './desktop-reminders';
 import type { KeyShortcuts } from './key-shortcuts';
 import type { SecretClipboard } from './secret-clipboard';
+import { UpdateError, type AppUpdater } from './updates/updater';
 import { isProgramFile, PROGRAM_OPEN_REFUSAL } from '../core/documents/program-files';
 import { RICH_LINK_REFUSAL, safeRichLink } from '../core/domain/rich-text-links';
 
@@ -145,6 +146,7 @@ export function createShellHandlers(
   getDocumentsDir: () => string | null = () => null,
   boardReminders?: BoardDesktopReminders,
   keyShortcuts?: KeyShortcuts,
+  updater?: AppUpdater,
 ): Handlers<keyof ShellApi & string> {
   const withWindow = <T>(fn: (w: BrowserWindow | undefined) => Promise<T>) => fn(getWindow() ?? undefined);
   // Une seule confirmation de lien à la fois pour toute la fenêtre : l'état est tenu ici, dans le processus principal.
@@ -231,6 +233,29 @@ export function createShellHandlers(
     'shell.setShortcutSettings': (p) => {
       if (!keyShortcuts) throw new PosError('UNSUPPORTED', 'Le réglage des touches n’est pas disponible ici.');
       return keyShortcuts.setSettings({ enabled: p.enabled });
+    },
+    // Mise à jour de l'application (D-338) : avis signé vérifié, installateur contrôlé, confirmation posée ici.
+    'shell.getUpdateState': () => {
+      if (!updater) throw new PosError('UNSUPPORTED', 'La mise à jour n’est pas disponible ici.');
+      return updater.state();
+    },
+    'shell.setUpdateSettings': async (p) => {
+      if (!updater) throw new PosError('UNSUPPORTED', 'La mise à jour n’est pas disponible ici.');
+      try {
+        const source = p.source === undefined ? undefined : p.source === 'none' ? null : p.source === 'folder' ? { kind: 'folder' as const, path: p.folderPath! } : { kind: 'url' as const, url: p.url! };
+        return await updater.setSettings({ ...(source !== undefined ? { source } : {}), ...(p.autoCheck !== undefined ? { autoCheck: p.autoCheck } : {}) });
+      } catch (e) {
+        if (e instanceof UpdateError) throw new PosError('VALIDATION', e.message);
+        throw e;
+      }
+    },
+    'shell.checkForUpdate': (p) => {
+      if (!updater) throw new PosError('UNSUPPORTED', 'La mise à jour n’est pas disponible ici.');
+      return updater.check(p.trigger);
+    },
+    'shell.installUpdate': (p) => {
+      if (!updater) throw new PosError('UNSUPPORTED', 'La mise à jour n’est pas disponible ici.');
+      return updater.install(p.version);
     },
   };
 }
