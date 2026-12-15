@@ -28,8 +28,10 @@ describe('méthodes fournies et choix de méthode (UC-04)', () => {
       'builtin.phases@1.5.0:published',
       'builtin.phases@1.6.0:published',
       'builtin.phases@1.7.0:published',
+      'builtin.phases@1.8.0:published',
       'builtin.simple@1.0.0:published',
       'builtin.simple@1.1.0:published',
+      'builtin.simple@1.10.0:published', // tri alphabétique : « 1.10.0 » se range après « 1.1.0 »
       'builtin.simple@1.2.0:published',
       'builtin.simple@1.3.0:published',
       'builtin.simple@1.6.0:published',

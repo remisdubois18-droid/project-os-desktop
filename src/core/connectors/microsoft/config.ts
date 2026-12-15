@@ -10,10 +10,21 @@
  */
 import { checkEndpoint } from '../../providers/endpoint';
 
-/** Usages d'un compte : lecture de l'agenda (toujours), invitation à une réunion, envoi d'un courriel. */
+/**
+ * Usages d'un compte : lecture de l'agenda (toujours), invitation à une réunion (réunion Teams comprise), envoi d'un
+ * courriel ; D-358 (US-039) : documents OneDrive et SharePoint (parcourir, déposer, reprendre un fichier), tâches Planner
+ * (lecture, proposées comme actions d'un projet).
+ */
 export interface M365Uses {
   invitation: boolean;
   mail: boolean;
+  files: boolean;
+  planner: boolean;
+}
+
+/** Usages lus d'une valeur enregistrée ou reçue : tout usage absent vaut « non ». */
+export function m365UsesOf(raw: Partial<Record<keyof M365Uses, unknown>> | null | undefined): M365Uses {
+  return { invitation: raw?.invitation === true, mail: raw?.mail === true, files: raw?.files === true, planner: raw?.planner === true };
 }
 
 export const M365_DEFAULT_AUTHORITY = 'https://login.microsoftonline.com';
@@ -36,7 +47,8 @@ export interface M365Permission {
 }
 
 /** Permissions déléguées demandées, selon les usages (au plus juste). */
-export function m365Permissions(uses: M365Uses): M365Permission[] {
+export function m365Permissions(given: Partial<M365Uses>): M365Permission[] {
+  const uses = m365UsesOf(given);
   return [
     { scope: 'offline_access', purpose: 'rester connecté sans redemander le mot de passe (jeton renouvelé, gardé dans le coffre du poste)' },
     { scope: 'User.Read', purpose: 'lire le nom et l’adresse du compte connecté' },
@@ -44,10 +56,17 @@ export function m365Permissions(uses: M365Uses): M365Permission[] {
       ? { scope: 'Calendars.ReadWrite', purpose: 'lire l’agenda d’une période et créer l’événement d’une invitation (jamais de modification ni de suppression par le produit)' }
       : { scope: 'Calendars.Read', purpose: 'lire l’agenda d’une période' },
     ...(uses.mail ? [{ scope: 'Mail.Send', purpose: 'envoyer un courriel depuis le compte, après aperçu et accord' }] : []),
+    ...(uses.files
+      ? [
+          { scope: 'Files.ReadWrite.All', purpose: 'parcourir les dossiers OneDrive et SharePoint auxquels la personne a déjà accès, y déposer un document du projet (après aperçu et accord, sans jamais remplacer un fichier) et reprendre un fichier sur ce poste' },
+          { scope: 'Sites.Read.All', purpose: 'trouver un site SharePoint par son nom et lister ses bibliothèques de documents (lecture seule)' },
+        ]
+      : []),
+    ...(uses.planner ? [{ scope: 'Tasks.Read', purpose: 'lire les plans et les tâches Planner de la personne, proposés comme actions d’un projet (lecture seule : rien n’est écrit dans Planner)' }] : []),
   ];
 }
 
-export const m365Scopes = (uses: M365Uses): string[] => m365Permissions(uses).map((p) => p.scope);
+export const m365Scopes = (uses: Partial<M365Uses>): string[] => m365Permissions(uses).map((p) => p.scope);
 
 /** Liste exacte de ce que le service informatique déclare dans Microsoft Entra, pour les usages choisis. */
 export interface M365Requirements {
@@ -60,7 +79,8 @@ export interface M365Requirements {
   notes: string[];
 }
 
-export function m365Requirements(uses: M365Uses): M365Requirements {
+export function m365Requirements(given: Partial<M365Uses>): M365Requirements {
+  const uses = m365UsesOf(given);
   return {
     platform: 'Applications mobiles et de bureau (client public, sans secret d’application)',
     redirectUri: M365_REDIRECT_URI,
@@ -71,6 +91,8 @@ export function m365Requirements(uses: M365Uses): M365Requirements {
       'Permissions déléguées seulement : le produit agit au nom de la personne connectée, avec ses seuls droits ; aucune permission d’application.',
       'Aucun secret d’application n’est demandé ni conservé : la connexion utilise le code d’autorisation avec PKCE (S256).',
       'Selon les réglages de l’organisation, un administrateur peut devoir accorder le consentement pour ces permissions.',
+      ...(uses.invitation ? ['Réunion Teams : l’organisation doit autoriser Teams comme fournisseur de réunion en ligne des agendas (réglage par défaut de Microsoft 365) ; aucune permission de plus n’est demandée.'] : []),
+      ...(uses.files ? ['Documents : seuls les dossiers déjà ouverts à la personne sont visibles ; « Files.ReadWrite.All » et « Sites.Read.All » déléguées ne donnent aucun droit de plus que les siens.'] : []),
     ],
   };
 }

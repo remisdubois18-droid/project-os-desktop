@@ -299,6 +299,37 @@ const m365InviteInput = {
   timeZone: z.string().min(1).max(64),
   location: z.string().trim().max(500).optional(),
   attendees: z.array(z.string().trim().min(3).max(320)).min(1).max(50),
+  /** D-358 (US-039) : réunion Teams créée avec l'événement ; le lien pour rejoindre part dans l'invitation de chaque invité. */
+  teams: z.boolean().optional(),
+};
+/** Identifiants opaques de Graph (bibliothèque, élément, plan, tâche) : bornés, sans caractère de contrôle. */
+const graphIdParam = z
+  .string()
+  .min(1)
+  .max(500)
+  .regex(/^[^\u0000-\u001F]+$/)
+  .refine((v) => v !== '.' && v !== '..', 'Identifiant Microsoft 365 invalide.');
+/** D-358 : dépôt d'une version d'un document du projet dans un dossier OneDrive ou SharePoint. */
+const m365DepositInput = {
+  id: idSchema,
+  projectId: idSchema,
+  documentId: idSchema,
+  /** Version déposée ; par défaut la version courante. */
+  versionId: idSchema.optional(),
+  driveId: graphIdParam,
+  /** Dossier de destination (`root` : racine de la bibliothèque). */
+  folderId: graphIdParam,
+  /** Nom donné au fichier dans Microsoft 365 ; par défaut le titre du document suivi de l'extension de la version. */
+  remoteName: z.string().min(1).max(255).optional(),
+};
+const m365PlannerInput = {
+  id: idSchema,
+  projectId: idSchema,
+  planId: graphIdParam,
+  /** Type d'élément des actions créées ; par défaut le premier type « action » de la méthode du projet. */
+  typeKey: z.string().min(1).max(80).optional(),
+  /** Proposer aussi les tâches terminées dans Planner (écartées par défaut). */
+  includeDone: z.boolean().optional(),
 };
 
 export const connectorsParams = {
@@ -441,7 +472,8 @@ export const connectorsParams = {
     clientId: z.string().trim().min(1).max(100),
     /** Annuaire (locataire) : identifiant ou nom de domaine. */
     tenant: z.string().trim().min(1).max(253),
-    uses: z.strictObject({ invitation: z.boolean(), mail: z.boolean() }),
+    /** D-358 : `files` (OneDrive et SharePoint) et `planner` (lecture des tâches) facultatifs, « non » par défaut. */
+    uses: z.strictObject({ invitation: z.boolean(), mail: z.boolean(), files: z.boolean().optional(), planner: z.boolean().optional() }),
     /** Origine du point de connexion et de Graph : celles de Microsoft par défaut (nuage national : les siennes). */
     authority: z.string().trim().min(1).max(500).optional(),
     graph: z.string().trim().min(1).max(500).optional(),
@@ -490,6 +522,32 @@ export const connectorsParams = {
   'connectors.m365MailSend': z.strictObject({ ...m365MailInput, fingerprint: z.string().min(1).max(128), consent: z.literal(true) }),
   /** Traces des envois (invitations et courriels) d'un projet, sans le texte. */
   'connectors.m365Sends': z.strictObject({ projectId: idSchema }),
+
+  /*
+   * D-358 (US-039) : documents OneDrive et SharePoint (usage `files`) et tâches Planner (usage `planner`), au nom de la
+   * personne connectée et avec ses seuls droits. Lecture sans écriture ; un dépôt ne part qu'après aperçu exact et accord
+   * (`consent: true`, empreinte) et ne remplace jamais un fichier ; une reprise de tâches n'entre dans le projet qu'après
+   * accord, tout ou rien.
+   */
+  /** Bibliothèques proposées : le OneDrive de la personne, et celles des sites SharePoint trouvés par `siteSearch`. */
+  'connectors.m365Places': z.strictObject({ id: idSchema, siteSearch: z.string().trim().min(2).max(100).optional() }),
+  /** Éléments d'un dossier (dossiers d'abord) ; `folderId` absent ou `root` : racine de la bibliothèque. */
+  'connectors.m365Folder': z.strictObject({ id: idSchema, driveId: graphIdParam, folderId: graphIdParam.optional() }),
+  /** Aperçu exact du dépôt (rien n'est envoyé) ; l'empreinte est à rendre à `connectors.m365DepositSend`. */
+  'connectors.m365DepositPreview': z.strictObject(m365DepositInput),
+  /** Dépôt confirmé : accord explicite et empreinte de l'aperçu ; un fichier du même nom n'est jamais remplacé. */
+  'connectors.m365DepositSend': z.strictObject({ ...m365DepositInput, fingerprint: z.string().min(1).max(128), consent: z.literal(true) }),
+  /**
+   * Reprise d'un fichier sur ce poste : écrit à `targetPath` (chemin complet, hors du dossier de l'espace) ; un fichier
+   * existant n'est remplacé qu'avec `overwrite`. Rien n'est écrit dans Microsoft 365.
+   */
+  'connectors.m365Fetch': z.strictObject({ id: idSchema, driveId: graphIdParam, itemId: graphIdParam, targetPath: pathParam, overwrite: z.boolean().optional() }),
+  /** Plans Planner de la personne (lecture seule). */
+  'connectors.m365Plans': z.strictObject({ id: idSchema }),
+  /** Tâches d'un plan proposées comme actions du projet ; rien n'est écrit. L'empreinte est à rendre à `m365PlannerImport`. */
+  'connectors.m365PlannerPreview': z.strictObject(m365PlannerInput),
+  /** Reprise confirmée des tâches retenues : actions créées tout ou rien ; une tâche déjà reprise dans ce projet est refusée. */
+  'connectors.m365PlannerImport': z.strictObject({ ...m365PlannerInput, taskIds: z.array(graphIdParam).min(1).max(500), fingerprint: z.string().min(1).max(128), consent: z.literal(true) }),
 } as const;
 
 /* ------------------------------------------------------------------ Résultats */
@@ -833,6 +891,14 @@ export interface ConnectorsResults {
   'connectors.m365MailPreview': M365MailPreview;
   'connectors.m365MailSend': M365SendTrace;
   'connectors.m365Sends': M365SendTrace[];
+  'connectors.m365Places': M365Places;
+  'connectors.m365Folder': M365Folder;
+  'connectors.m365DepositPreview': M365DepositPreview;
+  'connectors.m365DepositSend': M365Deposit;
+  'connectors.m365Fetch': M365Fetched;
+  'connectors.m365Plans': M365PlannerPlan[];
+  'connectors.m365PlannerPreview': M365PlannerPreview;
+  'connectors.m365PlannerImport': M365PlannerImport;
 }
 
 export interface MailServerSummary {
@@ -945,7 +1011,8 @@ export interface M365Account {
   tenant: string;
   authority: string;
   graph: string;
-  uses: { invitation: boolean; mail: boolean };
+  /** Usages cochés à la création ; `files` et `planner` depuis D-358. */
+  uses: { invitation: boolean; mail: boolean; files: boolean; planner: boolean };
   /** Permissions déléguées demandées à la connexion (au plus juste, selon les usages). */
   scopes: string[];
   state: M365State;
@@ -1023,6 +1090,8 @@ export interface M365InvitePreview {
   start: string;
   end: string;
   timeZone: string;
+  /** D-358 : réunion Teams demandée (lien pour rejoindre créé par Microsoft à l'envoi). */
+  teams: boolean;
   /** Corps exact de la requête remise à Graph (création de l'événement ; Outlook envoie les invitations). */
   request: string;
   size: number;
@@ -1066,6 +1135,121 @@ export interface M365SendTrace extends MailSendTrace {
   eventICalUId: string | null;
   /** Courriel avec pièce jointe (CONN-M365-2) : nom, taille et empreinte du fichier joint — jamais son contenu ; `null` sinon. */
   attachment: { fileName: string; size: number; sha256: string } | null;
+  /** D-358 : invitation Teams aboutie, lien pour rejoindre rendu par Microsoft (https) ; `null` sinon. */
+  joinUrl: string | null;
+}
+
+/* ------------------------------------------------------------------ Microsoft 365 : documents et Planner (D-358) */
+
+export interface M365Place {
+  driveId: string;
+  /** « OneDrive » ou « <site> — <bibliothèque> ». */
+  label: string;
+  kind: 'onedrive' | 'sharepoint';
+  webUrl: string | null;
+}
+
+export interface M365Places {
+  places: M365Place[];
+  /** Sites trouvés au-delà de la borne, ou bibliothèques illisibles : dit, jamais deviné. */
+  problems: string[];
+}
+
+export interface M365FolderEntry {
+  id: string;
+  name: string;
+  folder: boolean;
+  size: number | null;
+  modifiedAt: string | null;
+  webUrl: string | null;
+}
+
+export interface M365Folder {
+  driveId: string;
+  folderId: string;
+  /** Nom du dossier lu (`null` pour la racine) et adresse de son dossier parent (`null` à la racine). */
+  name: string | null;
+  parentId: string | null;
+  webUrl: string | null;
+  entries: M365FolderEntry[];
+  /** Éléments illisibles écartés, ou dossier trop grand (lecture arrêtée à la borne). */
+  problems: string[];
+}
+
+export interface M365DepositPreview {
+  destination: string;
+  from: string;
+  /** Bibliothèque et dossier de destination, tels que lus dans Microsoft 365. */
+  driveId: string;
+  folderId: string;
+  folderName: string;
+  folderWebUrl: string | null;
+  documentId: string;
+  versionId: string;
+  /** Numéro de la version déposée et dernière version du document à l'instant de l'aperçu. */
+  version: number;
+  latestVersion: number;
+  fileName: string;
+  size: number;
+  sha256: string;
+  /** Un fichier du même nom existe déjà dans ce dossier : le dépôt sera refusé (jamais de remplacement). */
+  nameTaken: boolean;
+  fingerprint: string;
+}
+
+export interface M365Deposit {
+  fileName: string;
+  size: number;
+  sha256: string;
+  /** Adresse du fichier déposé (https), `null` si Microsoft n'en rend pas. */
+  webUrl: string | null;
+  itemId: string | null;
+  at: string;
+  /** `false` : le dépôt a abouti mais sa trace n'a pas pu être écrite dans l'historique du projet. */
+  traced: boolean;
+}
+
+export interface M365Fetched {
+  filePath: string;
+  fileName: string;
+  size: number;
+  sha256: string;
+  replaced: boolean;
+}
+
+export interface M365PlannerPlan {
+  id: string;
+  title: string;
+}
+
+export interface M365PlannerTaskProposal {
+  taskId: string;
+  title: string;
+  bucket: string | null;
+  /** Échéance et début (jour civil du poste), `null` s'ils manquent. */
+  due: string | null;
+  start: string | null;
+  progress: 'non commencée' | 'en cours' | 'terminée';
+  /** Déjà reprise dans ce projet : référence de l'action (`inTrash` si elle est à la corbeille) ; jamais reproposée. */
+  already: { itemId: string; ref: string; inTrash: boolean } | null;
+}
+
+export interface M365PlannerPreview {
+  planId: string;
+  planTitle: string;
+  typeKey: string;
+  typeLabel: string;
+  /** Champs de l'action remplis : échéance, début, description — selon ceux que porte le type. */
+  filled: string[];
+  tasks: M365PlannerTaskProposal[];
+  /** Tâches terminées écartées (sauf `includeDone`), tâches illisibles écartées. */
+  doneWithheld: number;
+  problems: string[];
+  fingerprint: string;
+}
+
+export interface M365PlannerImport {
+  created: { taskId: string; itemId: string; ref: string; title: string }[];
 }
 
 export type ConnectorsApi = ModuleApi<typeof connectorsParams, ConnectorsResults>;

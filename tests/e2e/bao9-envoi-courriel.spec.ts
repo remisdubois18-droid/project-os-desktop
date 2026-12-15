@@ -12,13 +12,14 @@
  * Second parcours (Outlook) : communication « Compte rendu de réunion » qui cite une réunion publiée ; envoi sans pièce,
  * puis avec le compte rendu publié joint (Word).
  */
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { startSimulatedMail } from '../helpers/simulated/mail-server';
 import { startSimulatedM365, type SimulatedM365 } from '../fixtures/conn-m365/simulated-m365';
 import { ensureTestVault, isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { stubBrowser } from './helpers/navigateur-m365';
 import { ouvrirProjet } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
@@ -154,8 +155,11 @@ test('envoi par la messagerie du projet : sans compte, la boîte le dit ; aperç
   }
 });
 
-async function connectOutlook(page: Page, sim: SimulatedM365) {
+async function connectOutlook(app: ElectronApplication, page: Page, sim: SimulatedM365) {
   const a = await api<{ id: string }>(page, 'connectors.m365Create', { label: 'Compte de Camille', clientId: sim.clientId, tenant: sim.tenant, uses: { invitation: false, mail: true }, authority: sim.authority, graph: sim.graph });
+  // D-360 : depuis D-358, « Se connecter » pose « Ouvrir <hôte> ? » puis ouvre le navigateur du système ; sans remplaçant, la fenêtre
+  // attend une réponse que personne ne donne et la connexion n'aboutit jamais.
+  await stubBrowser(app);
   const pending = await api<{ pending: { authorizationUrl: string } }>(page, 'connectors.m365Connect', { id: a.id });
   expect((await sim.approve(pending.pending.authorizationUrl)).status).toBe(200);
   await expect.poll(async () => (await api<{ id: string; state: string }[]>(page, 'connectors.m365Accounts', {})).find((x) => x.id === a.id)?.state, { timeout: 15_000 }).toBe('connected');
@@ -171,7 +175,7 @@ test('envoi par Outlook : communication de compte rendu, sans pièce puis avec l
     const { meeting } = await api<{ meeting: { id: string } }>(page, 'meetings.schedule', { projectId: project.id, title: 'Comité de suivi', date: isoToday() });
     await api(page, 'meetings.generateMinutes', { meetingId: meeting.id });
     await api(page, 'meetings.publishMinutes', { meetingId: meeting.id });
-    await connectOutlook(page, sim);
+    await connectOutlook(app, page, sim);
 
     await openCommunications(page, 'Intranet');
     await page.getByLabel('Modèle standard').selectOption({ label: 'Compte rendu de réunion' });
