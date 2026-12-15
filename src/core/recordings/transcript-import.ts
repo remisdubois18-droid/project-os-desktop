@@ -3,6 +3,9 @@
  * horodaté ou non. Aucune lecture de disque, aucune bibliothèque : le nom et les octets du fichier entrent, le format et
  * les passages `{ startMs, endMs, text, speaker }` sortent, ou un refus qui nomme la ligne fautive.
  *
+ * Transcription Teams en Word (`.docx`, US-041, D-355) : lue par `transcript-docx.ts`, l'archive étant ouverte par
+ * l'appelant (`readDocxBody`).
+ *
  * Règles (choix prudents de la coordination, à confirmer) :
  * - codage UTF-8 seulement (marque BOM acceptée) ;
  * - locuteur retenu seulement quand le format le marque sans doute possible : la balise `<v Nom>` du WebVTT (une seule
@@ -12,18 +15,19 @@
  * - bornes de la correction d'un texte (20 000 passages, 500 000 caractères) et 10 Mio par fichier.
  */
 import type { TranscriptionSegment } from '../providers/catalog';
+import { DocxTranscriptError, docxParagraphs, parseTeamsDocxParagraphs } from './transcript-docx';
+import { TRANSCRIPT_IMPORT_MAX_BYTES, TRANSCRIPT_IMPORT_TYPES } from './transcript-import-types';
 
-export type TranscriptFormat = 'vtt' | 'srt' | 'txt';
+export { TRANSCRIPT_IMPORT_MAX_BYTES, TRANSCRIPT_IMPORT_TYPES };
 
-/** Extensions acceptées et type du fichier gardé avec la ligne de l'enregistrement. */
-export const TRANSCRIPT_IMPORT_TYPES: Record<string, string> = {
-  '.vtt': 'text/vtt',
-  '.srt': 'application/x-subrip',
-  '.txt': 'text/plain',
-};
+export type TranscriptFormat = 'vtt' | 'srt' | 'txt' | 'docx';
 
-/** Taille maximale d'un fichier importé (choix à confirmer). */
-export const TRANSCRIPT_IMPORT_MAX_BYTES = 10 * 1024 * 1024;
+/**
+ * Lecture du corps d'une archive Word, fournie par l'appelant (le noyau n'ouvre pas d'archive) : texte XML du corps,
+ * `null` s'il manque ; une exception si l'archive est illisible.
+ */
+export type DocxBodyReader = (bytes: Uint8Array) => string | null;
+
 /** Bornes de la correction d'un texte transcrit (`recordings.correctTranscript`). */
 export const TRANSCRIPT_IMPORT_MAX_SEGMENTS = 20_000;
 export const TRANSCRIPT_IMPORT_MAX_CHARS = 500_000;
@@ -190,13 +194,48 @@ function parseTxt(lines: string[]): TranscriptionSegment[] {
   return out;
 }
 
+/** Contrôles communs aux formats : texte présent, bornes, passages trop longs découpés, rangement par début. */
+function finish(format: TranscriptFormat, mimeType: string, parsed: TranscriptionSegment[]): TranscriptImportResult {
+  if (!parsed.length) throw new Refusal(null, 'Aucun passage de texte dans ce fichier : rien n’a été importé.');
+  const chars0 = parsed.reduce((n, s) => n + s.text.length, 0);
+  if (chars0 > TRANSCRIPT_IMPORT_MAX_CHARS) throw new Refusal(null, `Le texte dépasse 500 000 caractères : rien n’a été importé.`);
+  // Passage trop long pour la correction : découpé (texte inchangé, mêmes instants) ; la correction reste possible.
+  parsed.splice(0, parsed.length, ...parsed.flatMap(splitLong));
+  if (parsed.length > TRANSCRIPT_IMPORT_MAX_SEGMENTS) throw new Refusal(null, `Le fichier compte plus de 20 000 passages : rien n’a été importé.`);
+  const chars = parsed.reduce((n, s) => n + s.text.length, 0);
+  if (chars > TRANSCRIPT_IMPORT_MAX_CHARS) throw new Refusal(null, `Le texte dépasse 500 000 caractères : rien n’a été importé.`);
+  // Passages rangés par début (tri stable : l'ordre du fichier départage).
+  const segments = parsed.map((s, i) => ({ s, i })).sort((a, b) => a.s.startMs - b.s.startMs || a.i - b.i).map((x) => x.s);
+  const text = segments.map((s) => s.text.trim()).filter(Boolean).join(' ');
+  return { ok: true, format, mimeType, segments, text };
+}
+
+/** Passages d'une transcription Teams en Word ; refus si l'archive ou son texte est illisible. */
+function readDocx(bytes: Uint8Array, readPart: DocxBodyReader | undefined): TranscriptionSegment[] {
+  if (!readPart) throw new Refusal(null, 'La lecture des fichiers Word n’est pas disponible ici : rien n’a été importé.');
+  let xml: string | null;
+  try {
+    xml = readPart(bytes);
+  } catch {
+    throw new Refusal(null, 'Ce fichier n’est pas un document Word lisible (archive endommagée) : rien n’a été importé.');
+  }
+  if (xml === null) throw new Refusal(null, 'Ce fichier n’est pas un document Word (corps du document absent) : rien n’a été importé.');
+  try {
+    return parseTeamsDocxParagraphs(docxParagraphs(xml, TRANSCRIPT_IMPORT_MAX_CHARS));
+  } catch (e) {
+    if (e instanceof DocxTranscriptError) throw new Refusal(null, e.message);
+    throw e;
+  }
+}
+
 /** Lit un fichier de transcription : format et passages, ou refus (la ligne fautive est nommée quand elle est connue). */
-export function parseTranscriptFile(name: string, bytes: Uint8Array): TranscriptImportResult {
+export function parseTranscriptFile(name: string, bytes: Uint8Array, readDocxBody?: DocxBodyReader): TranscriptImportResult {
   try {
     const ext = extOf(name);
     const mimeType = TRANSCRIPT_IMPORT_TYPES[ext];
     if (!mimeType) throw new Refusal(null, `Format non accepté (${ext || 'sans extension'}) : ${Object.keys(TRANSCRIPT_IMPORT_TYPES).join(', ')}.`);
     if (bytes.byteLength > TRANSCRIPT_IMPORT_MAX_BYTES) throw new Refusal(null, `Le fichier dépasse ${TRANSCRIPT_IMPORT_MAX_BYTES / 1024 / 1024} Mio : rien n’a été importé.`);
+    if (ext === '.docx') return finish('docx', mimeType, readDocx(bytes, readDocxBody));
     if (bytes.byteLength >= 2 && ((bytes[0] === 0xff && bytes[1] === 0xfe) || (bytes[0] === 0xfe && bytes[1] === 0xff))) {
       throw new Refusal(null, 'Le fichier n’est pas codé en UTF-8 (UTF-16 détecté) : enregistrez-le en UTF-8 puis recommencez.');
     }
@@ -216,18 +255,7 @@ export function parseTranscriptFile(name: string, bytes: Uint8Array): Transcript
     const lines = content.replace(/\r\n?/g, '\n').split('\n');
     const format: TranscriptFormat = ext === '.vtt' ? 'vtt' : ext === '.srt' ? 'srt' : 'txt';
     const parsed = format === 'vtt' ? parseVtt(lines) : format === 'srt' ? parseSrt(lines) : parseTxt(lines);
-    if (!parsed.length) throw new Refusal(null, 'Aucun passage de texte dans ce fichier : rien n’a été importé.');
-    const chars0 = parsed.reduce((n, s) => n + s.text.length, 0);
-    if (chars0 > TRANSCRIPT_IMPORT_MAX_CHARS) throw new Refusal(null, `Le texte dépasse 500 000 caractères : rien n’a été importé.`);
-    // Passage trop long pour la correction : découpé (texte inchangé, mêmes instants) ; la correction reste possible.
-    parsed.splice(0, parsed.length, ...parsed.flatMap(splitLong));
-    if (parsed.length > TRANSCRIPT_IMPORT_MAX_SEGMENTS) throw new Refusal(null, `Le fichier compte plus de 20 000 passages : rien n’a été importé.`);
-    const chars = parsed.reduce((n, s) => n + s.text.length, 0);
-    if (chars > TRANSCRIPT_IMPORT_MAX_CHARS) throw new Refusal(null, `Le texte dépasse 500 000 caractères : rien n’a été importé.`);
-    // Passages rangés par début (tri stable : l'ordre du fichier départage).
-    const segments = parsed.map((s, i) => ({ s, i })).sort((a, b) => a.s.startMs - b.s.startMs || a.i - b.i).map((x) => x.s);
-    const text = segments.map((s) => s.text.trim()).filter(Boolean).join(' ');
-    return { ok: true, format, mimeType, segments, text };
+    return finish(format, mimeType, parsed);
   } catch (e) {
     if (e instanceof Refusal) return { ok: false, line: e.line, message: e.message };
     throw e;
