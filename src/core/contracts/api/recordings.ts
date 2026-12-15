@@ -133,7 +133,7 @@ export const recordingsParams = {
   /** Import d'un fichier audio existant (pas de capture dans ce lot) : exige un accord d'enregistrement en vigueur. */
   'recordings.importAudio': z.strictObject({ meetingId: idSchema, sourcePath: z.string().min(1).max(4096) }),
   /**
-   * Import d'une transcription fournie par un tiers (mandat D-288, point 1 ; RD-1e) : `.vtt`, `.srt` ou `.txt`, lue par
+   * Import d'une transcription fournie par un tiers (mandat D-288, point 1 ; RD-1e) : `.vtt`, `.srt`, `.txt` ou `.docx` Teams (US-041, D-355), lue par
    * `core/recordings/transcript-import.ts`. Exige l'accord d'enregistrement en vigueur de la réunion **et** la provenance
    * saisie (plateforme, qui a autorisé la collecte, date facultative). Aucune copie du fichier : son nom, sa taille et son
    * empreinte seulement ; une ligne `recordings` sans son (`source: 'transcript'`) et sa transcription version 1.
