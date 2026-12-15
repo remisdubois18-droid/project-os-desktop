@@ -54,6 +54,7 @@ import { draftOf, endForGap, progressByItem } from './gantt-progress';
 import { GanttProgressForm } from './GanttProgressForm';
 import { progressOf } from '../../../../core/domain/actual-progress';
 import { capturePlanReference, loadPlanReferences, loadReferenceSpans } from '../views/use-plan-reference';
+import { exportPlanToMsProject } from '../views/plan-ms-project';
 import './gantt.css';
 
 export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) {
@@ -268,7 +269,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
   };
 
   // Recalcul du planning (D-323) : proposé d'abord, écrit en un seul lot sur « Appliquer », un seul « Annuler ».
-  const [recalc, setRecalc] = useState<{ mode: RescheduleMode; proposal: RescheduleProposal; changed?: boolean } | null>(null);
+  const [recalc, setRecalc] = useState<{ mode: RescheduleMode; late: boolean; proposal: RescheduleProposal; changed?: boolean } | null>(null);
   const recalcTitle = useRef<HTMLHeadingElement>(null);
   const recalcOpen = useRef<HTMLButtonElement>(null);
   const recalcWasOpen = useRef(false);
@@ -278,13 +279,14 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
     if (recalc === null && recalcWasOpen.current) recalcOpen.current?.focus();
     recalcWasOpen.current = recalc !== null;
   }, [recalc]);
-  const proposeNow = (mode: RescheduleMode) => proposeReschedule({ ...shiftCtx(), parentIds: model.parentIds }, mode);
-  const openRecalc = (mode: RescheduleMode) => setRecalc({ mode, proposal: proposeNow(mode) });
+  // D-337 : « travail en retard » reporté après le jour du poste, au choix de la personne (décoché par défaut, comme Microsoft Project).
+  const proposeNow = (mode: RescheduleMode, late: boolean) => proposeReschedule({ ...shiftCtx(), parentIds: model.parentIds }, mode, late ? { today: toIsoDate(new Date()) } : null);
+  const openRecalc = (mode: RescheduleMode, late = recalc?.late ?? false) => setRecalc({ mode, late, proposal: proposeNow(mode, late) });
   const applyRecalc = () => {
     if (!recalc) return;
     // Relue au moment d'appliquer : si elle diffère de ce qui est montré, elle est remontrée et rien n'est écrit.
-    const p = proposeNow(recalc.mode);
-    if (!sameProposal(p, recalc.proposal)) return setRecalc({ mode: recalc.mode, proposal: p, changed: true });
+    const p = proposeNow(recalc.mode, recalc.late);
+    if (!sameProposal(p, recalc.proposal)) return setRecalc({ mode: recalc.mode, late: recalc.late, proposal: p, changed: true });
     if (!p.ok) return say(p.why);
     setRecalc(null);
     if (p.writes.length === 0) return say(M.RESCHEDULE_NOTHING);
@@ -485,6 +487,21 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
     if (before.type === after.type && before.lag === after.lag) return;
     changeLink(l.id, l.pred, l.succ, before, after);
   };
+  // D-337 : export vers Microsoft Project (données relues par le serveur ; la référence montrée, s'il y en a une, est écrite en référence n° 0).
+  const exportMsp = async () => {
+    if (busyRef.current) return say(M.BUSY);
+    busyRef.current = true;
+    setBusy(true);
+    try {
+      const r = await exportPlanToMsProject({ projectId, projectName: ctx.project.name, viewKey: view.key, referenceId: refShown?.id ?? null, title: M.EXPORT_MSP_TITLE });
+      if (r) say(M.exportMspDone(r, refShown?.number ?? null));
+    } catch (e) {
+      say(M.announceFailed(e instanceof Error ? e.message : String(e)));
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
+  };
   const submitCapture = async () => {
     const name = (capture ?? '').trim();
     if (!name || busyRef.current) return;
@@ -577,6 +594,9 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
             </select>
           </label>
         )}
+        <button type="button" className="btn btn-link btn-sm" onClick={() => void exportMsp()} disabled={busy} title={M.EXPORT_MSP_HINT} data-testid="gantt-export-msp">
+          {M.EXPORT_MSP}
+        </button>
         {!copy && writableProject && references.data !== null && capture === null && (
           <button type="button" className="btn btn-link btn-sm" onClick={() => setCapture(M.refDefaultName(toIsoDate(new Date())))} disabled={busy} data-testid="gantt-ref-capture">
             {M.REF_CAPTURE}
@@ -638,6 +658,15 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
                   </label>
                 ))}
               </fieldset>
+              <p className="small">
+                <label>
+                  <input type="checkbox" checked={recalc.late} disabled={busy} onChange={(e) => openRecalc(recalc.mode, e.target.checked)} aria-describedby={`gantt-recalc-late-hint-${view.key}`} data-testid="gantt-recalc-late" />{' '}
+                  {M.RESCHEDULE_LATE}
+                </label>{' '}
+                <span className="muted" id={`gantt-recalc-late-hint-${view.key}`}>
+                  {M.RESCHEDULE_LATE_HINT}
+                </span>
+              </p>
               <p className="muted small">{M.RESCHEDULE_FIXED_RULE}</p>
               {recalc.changed && (
                 <p role="alert" data-testid="gantt-recalc-changed">
@@ -672,7 +701,8 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
                             <td>{M.rescheduleSpan(l.after)}</td>
                             <td>
                               {M.rescheduleShift(l.days)}
-                              {l.actual && <span className="muted"> ({M.ACTUAL_MOVE})</span>}
+                              {l.actual && !l.late && <span className="muted"> ({M.ACTUAL_MOVE})</span>}
+                              {l.late && <span className="muted"> ({M.LATE_MOVE})</span>}
                             </td>
                           </tr>
                         ))}

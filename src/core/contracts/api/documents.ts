@@ -1408,6 +1408,14 @@ export const documentsParams = {
    */
   'documents.exportProjectXml': z.strictObject({ documentId: idSchema, versionId: idSchema.optional(), targetPath: pathParam, overwrite: z.boolean().optional() }),
   /**
+   * Export du planning d'un projet vers Microsoft Project (XML de projet, MSPDI ; D-337) depuis le Gantt : éléments de la vue `viewKey` que le compte lit,
+   * arbre, dates, dépendances (type et décalage), avancement réel (D-333) et, si `baselineId` est donné, les dates de cette référence du projet en
+   * référence n° 0 (règle pure `core/formats/planning-mspdi.ts`). **Les données viennent du serveur**, jamais de l'écran. Fichier relu par la lecture
+   * unique de l'import avant d'être écrit ; destination : aide commune R-41 (`.xml`, remplacement seulement s'il est confirmé, jamais dans l'espace).
+   * Aucun élément daté : refus « Aucune tâche datée à exporter. ». Lecture seule : rien n'est écrit dans l'espace, aucun événement.
+   */
+  'documents.exportProjectPlanXml': z.strictObject({ projectId: idSchema, viewKey: z.string().min(1).max(120), baselineId: idSchema.optional(), targetPath: pathParam, overwrite: z.boolean().optional() }),
+  /**
    * Export en PDF d'une version de planning importée comme pièce (`.mpx`, XML de projet ; décision Q-23, demande L-17) :
    * planning lu par la lecture unique de R, document imprimable de Project OS (`core/documents/print-html.ts`), imprimé
    * par le port d'impression (`ctx.print`, aucun convertisseur) ; fichier dérivé écrit par l'aide commune R-41
@@ -1732,6 +1740,7 @@ export interface DocumentsResults extends DocumentsExportsResults {
   'documents.viewVersion': { fileName: string; version: number; kind: 'pdf' | 'image'; imageType?: 'image/png' | 'image/jpeg' | 'image/gif' | 'image/webp'; converted: boolean; converter?: string; dataBase64: string; notes?: Array<string | null> };
   /** Fichier écrit, empreinte, taille, numéro de la version exportée ; nombre de tâches et de ressources écrites. */
   'documents.exportProjectXml': { path: string; sha256: string; size: number; version: number; tasks: number; resources: number; replaced: boolean };
+  'documents.exportProjectPlanXml': { path: string; sha256: string; size: number; tasks: number; unplanned: number; links: number; ignoredLinks: number; resources: number; withReference: number; replaced: boolean };
   'documents.exportPlanningPdf': { path: string; sha256: string; size: number; version: number; tasks: number; resources: number; replaced: boolean };
   'documents.library': LibraryEntry[];
   'documents.addFromLibrary': TemplateDetail;
