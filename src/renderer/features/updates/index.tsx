@@ -7,8 +7,11 @@ import { useEffect, useState } from 'react';
 import type { UpdateCheck } from '../../../core/contracts/api/shell';
 import { Button, Modal } from '../../components/ui';
 import type { FeatureModule } from '../types';
-import { UpdatesPanel } from './UpdatesPanel';
+import { lazyScreen } from '../../components/lazy-screen';
 import { currentUpdateCheck, onUpdateCheck, startupUpdateCheck } from './update-check';
+
+// Écran chargé à la demande (D-327) ; le bandeau, toujours monté, ne dépend que de `update-check.ts`.
+const UpdatesPanel = lazyScreen(() => import('./UpdatesPanel'), 'UpdatesPanel');
 
 export const UPDATES_SECTION_KEY = 'updates';
 

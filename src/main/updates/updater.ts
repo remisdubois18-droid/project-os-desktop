@@ -12,7 +12,7 @@
  * Toutes les entrées-sorties propres à Electron sont des ports (`UpdaterDeps`) : `electron-ports.ts` les fournit.
  */
 import { createHash } from 'node:crypto';
-import { closeSync, createReadStream, createWriteStream, existsSync, lstatSync, mkdirSync, openSync, readdirSync, readSync, renameSync, rmSync, statSync, type WriteStream } from 'node:fs';
+import { closeSync, createReadStream, createWriteStream, existsSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, renameSync, rmSync, statSync, writeFileSync, type WriteStream } from 'node:fs';
 import { open } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';
 import type { UpdateCheck, UpdateInstallResult, UpdateSettings, UpdateSource, UpdateState } from '../../core/contracts/api/shell';
@@ -23,8 +23,6 @@ import { verifyUpdateManifest } from './verify';
 /** Réglage stocké du poste (`settings.json`, clé `updates`). */
 export interface StoredUpdateSettings extends UpdateSettings {
   lastCheckDay: string | null;
-  /** Installation prévue qui n'a pas pu être lancée à la fermeture (dit au lancement suivant), sinon `null`. */
-  installProblem?: string | null | undefined;
 }
 
 /** Résultat du contrôle Windows d'un fichier signé (Get-AuthenticodeSignature). */
@@ -60,6 +58,11 @@ export interface UpdaterDeps {
   openUrl(url: string): AsyncIterable<Uint8Array>;
   /** Dossier de travail des téléchargements, propre au poste (sous le dossier des réglages). */
   downloadsDir(): string;
+  /**
+   * Fichier où une installation manquée à la fermeture est notée (dite au lancement suivant). Écrit par ce processus, hors de
+   * `downloadsDir` : à la fermeture, la partie locale qui tient les réglages est déjà arrêtée.
+   */
+  problemFile(): string;
   /**
    * Confirmation native d'une nouvelle source (chemin ou adresse montré en entier) : un écran compromis ne peut pas faire lire
    * au poste un partage ou une adresse de son choix (authentification automatique de Windows) sans un clic de la personne.
@@ -187,6 +190,15 @@ export class AppUpdater {
 
   constructor(private readonly deps: UpdaterDeps) {}
 
+  private readProblem(): string | null {
+    try {
+      const t = readFileSync(this.deps.problemFile(), 'utf8').trim();
+      return t ? t.slice(0, 1000) : null;
+    } catch {
+      return null;
+    }
+  }
+
   private get enabled(): boolean {
     return this.deps.keys.length > 0;
   }
@@ -201,7 +213,7 @@ export class AppUpdater {
       ...(this.deps.cannotInstall !== null ? { cannotInstallReason: this.deps.cannotInstall } : {}),
       windowsSignature: this.deps.windowsThumbprints.length > 0 ? 'required' : 'not_yet',
       lastCheck: this.lastCheck,
-      installProblem: s.installProblem ?? null,
+      installProblem: this.readProblem(),
     };
   }
 
@@ -338,7 +350,7 @@ export class AppUpdater {
 
       if (!(await this.deps.confirm({ version: p.version, notes: p.notes, windowsSigned }))) return { outcome: 'cancelled' };
       this.pending = { path: dest, sha256: p.installer.sha256 };
-      if (s.installProblem) this.deps.write({ ...this.deps.read(), installProblem: null });
+      rmSync(this.deps.problemFile(), { force: true });
       this.deps.requestQuit();
       return { outcome: 'restarting' };
     } catch (e) {
@@ -371,9 +383,9 @@ export class AppUpdater {
     if (!p) return false;
     const fail = (why: string) => {
       try {
-        this.deps.write({ ...this.deps.read(), installProblem: why });
+        writeFileSync(this.deps.problemFile(), why);
       } catch {
-        // Réglages illisibles à la fermeture : rien de plus à faire.
+        // Dossier des réglages inaccessible à la fermeture : rien de plus à faire.
       }
       return false;
     };
@@ -395,5 +407,5 @@ export class AppUpdater {
 
 /** Réglage lu, avec ses valeurs par défaut : aucune source, vérification au lancement activée dès qu'une source est réglée. */
 export function storedUpdateSettingsOf(raw: StoredUpdateSettings | undefined): StoredUpdateSettings {
-  return raw ?? { source: null, autoCheck: true, lastCheckDay: null, installProblem: null };
+  return raw ?? { source: null, autoCheck: true, lastCheckDay: null };
 }

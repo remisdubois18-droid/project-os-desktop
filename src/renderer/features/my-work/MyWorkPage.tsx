@@ -27,7 +27,8 @@ import { usePrefs } from '../../shell/menu/usePreferences';
 import { useNavigation } from '../../shell/navigation';
 import { requestMeeting } from '../../shell/menu/meeting-request';
 import { ModulePanels } from '../projects/module-panels';
-import { NewProjectWizard } from '../projects/NewProjectWizard';
+// Écran chargé à la demande (US-018, D-327) : déclaré à la place de son import, pour garder l'ordre des feuilles de style.
+const NewProjectWizard = lazyScreen(() => import('../projects/NewProjectWizard'), 'NewProjectWizard');
 import { ListErrorNotice } from '../projects/partial-read-notice';
 import {
   cancelMyWork,
@@ -59,6 +60,7 @@ import {
   type ScopeMemory,
 } from './data';
 import { MyWorkFullList } from './MyWorkFullList';
+import { lazyScreen } from '../../components/lazy-screen';
 
 const ENCART_LABELS: Record<string, string> = {
   overdue: 'En retard',
