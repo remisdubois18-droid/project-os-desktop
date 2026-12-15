@@ -23,7 +23,7 @@ import { retentionNotice } from '../../../core/providers/retention';
 import { checksumOf, sha256 } from '../../util/hash';
 import type { WorkspaceSession } from '../../workspace/session';
 import { maskIfOutside, type AnonymizeCall, type MaskedForSend } from './anonymize';
-import type { LedgerConnection, LedgerRequest, RunLedger } from './service';
+import type { LedgerConnection, LedgerRequest, RunLedger } from './service-support';
 
 export const FORMULA_STRUCTURE_NOTICE = 'Seule la structure part : la clé, le libellé et le type de chaque champ du type choisi, le champ à calculer et votre consigne. Aucune valeur, aucun élément, aucun titre.';
 export const FORMULA_LOCAL_NOTICE = 'La formule rendue est vérifiée et calculée sur ce poste ; rien n’est publié sans vous.';
