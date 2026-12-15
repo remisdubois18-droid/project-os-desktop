@@ -21,6 +21,7 @@ beforeEach(async () => {
   env = testEnv();
   app = env.makeApp();
   await app.call('workspace.create', { directory: join(env.workspacesDir, 'source'), name: 'Source' });
+  await app.call('extensions.setPolicy', { requireSignature: false, approvedPublishers: [] }); // essais d'extensions non signées (D-350 : refusées par défaut)
 });
 afterEach(() => env.cleanup());
 
@@ -49,6 +50,7 @@ describe('modèles ODT, OTT et DOTX dans une extension (L-1)', () => {
     }
 
     await app.call('workspace.create', { directory: join(env.workspacesDir, 'cible'), name: 'Cible' });
+    await app.call('extensions.setPolicy', { requireSignature: false, approvedPublishers: [] }); // essais d'extensions non signées (D-350 : refusées par défaut)
     const inspection = await app.call('extensions.inspect', { path: target });
     expect(inspection.findings.filter((f) => f.severity === 'blocking')).toEqual([]);
     expect(inspection.contributions.map((c) => c.action)).toEqual(['add', 'add']);
@@ -83,6 +85,7 @@ describe('modèles ODT, OTT et DOTX dans une extension (L-1)', () => {
     const created = await app.call('extensions.create', { targetPath: target, id: 'partage.dotx', name: 'DOTX', version: '1.0.0', methods: [], templates: [{ templateId: t.id, anonymize: true }] });
     expect(created.manifest.contributions.map((c) => c.file)).toEqual(['templates/gabarit_dotx.dotx']);
     await app.call('workspace.create', { directory: join(env.workspacesDir, 'cible'), name: 'Cible' });
+    await app.call('extensions.setPolicy', { requireSignature: false, approvedPublishers: [] }); // essais d'extensions non signées (D-350 : refusées par défaut)
     const inspection = await app.call('extensions.inspect', { path: target });
     expect(inspection.installable).toBe(true);
     expect((await app.call('extensions.install', { path: target, checksum: inspection.checksum })).added).toBe(1);
