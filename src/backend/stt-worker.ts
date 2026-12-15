@@ -4,8 +4,8 @@
  * l'application (SEC-02 : aucun recours à `ELECTRON_RUN_AS_NODE`) ; processus séparé : une lenteur ou un plantage du moteur
  * ne touche pas l'application. Aucune importation d'`electron`, aucun réseau.
  *
- * Entrée : `POS_STT_JOB` (JSON) — `{ mode: 'selftest' | 'transcribe', engineDir, wavPath?, language?, maxSeconds,
- * threads }`. Le module `sherpa-onnx-node` est résolu depuis `engineDir/node_modules` (installateur) puis les
+ * Entrée : `POS_STT_JOB` (JSON) — `{ mode: 'selftest' | 'transcribe', engineDir, modelDir?, wavPath?, language?,
+ * maxSeconds, threads }` ; `modelDir` (D-334) : dossier du modèle Whisper, par défaut `engineDir/models/whisper-small`. Le module `sherpa-onnx-node` est résolu depuis `engineDir/node_modules` (installateur) puis les
  * `node_modules` parents (développement).
  *
  * Sortie : lignes JSON sur la sortie standard — `{progress:{phase?,done,of}}` (phases `loading` puis `vad` avant la première
@@ -22,6 +22,7 @@ import { LOCAL_STT_MODEL_FILES, LOCAL_STT_SAMPLE_RATE, LOCAL_STT_VAD_FILE } from
 interface SttJob {
   mode: 'selftest' | 'transcribe';
   engineDir: string;
+  modelDir?: string | null;
   wavPath?: string;
   language?: string | null;
   maxSeconds: number;
@@ -56,8 +57,8 @@ const fail = (kind: string, message: string): never => {
 };
 
 /** Modèle attendu du moteur embarqué : chemins et présence/taille, lisibles. */
-function modelPaths(engineDir: string) {
-  const dir = join(engineDir, 'models', 'whisper-small');
+function modelPaths(engineDir: string, modelDir?: string | null) {
+  const dir = modelDir || join(engineDir, 'models', 'whisper-small');
   return {
     encoder: join(dir, LOCAL_STT_MODEL_FILES.encoder),
     decoder: join(dir, LOCAL_STT_MODEL_FILES.decoder),
@@ -75,8 +76,8 @@ function loadSherpa(engineDir: string): SherpaModule {
   }
 }
 
-function checkModelFiles(engineDir: string): { paths: ReturnType<typeof modelPaths>; problems: string[] } {
-  const paths = modelPaths(engineDir);
+function checkModelFiles(engineDir: string, modelDir?: string | null): { paths: ReturnType<typeof modelPaths>; problems: string[] } {
+  const paths = modelPaths(engineDir, modelDir);
   const problems: string[] = [];
   for (const [name, p] of Object.entries(paths)) {
     if (!existsSync(p)) problems.push(`${name} absent (${p})`);
@@ -212,7 +213,7 @@ function main() {
     return fail('bad_job', 'POS_STT_JOB illisible (JSON attendu).');
   }
   const sherpa = loadSherpa(job.engineDir);
-  const { paths, problems } = checkModelFiles(job.engineDir);
+  const { paths, problems } = checkModelFiles(job.engineDir, job.modelDir);
   if (job.mode === 'selftest') {
     if (problems.length) return fail('model_missing', `Fichiers du modèle de transcription : ${problems.join(' ; ')}`);
     try {

@@ -182,6 +182,7 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'providers.get',
   'providers.list',
   'providers.localEngine',
+  'providers.localModelProgress',
   'providers.preview',
   'providers.runs',
   'recordings.audioData',
