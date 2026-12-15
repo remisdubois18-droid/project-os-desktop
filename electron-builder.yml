@@ -56,6 +56,13 @@ extraResources:
       - '**/*'
       - '!dl/**'
       - '!models/**'
+  # Installateur complet seulement (D-334, deux installateurs) : `scripts/dist-win-complet.mjs` copie le modèle vérifié
+  # dans build/engine-complet/ le temps de la construction puis l'efface ; absent (installateur léger), rien n'est copié.
+  - from: build/engine-complet
+    to: engine
+    filter:
+      - 'models/whisper-small/*.onnx'
+      - 'models/whisper-small/*.txt'
   - from: dist/stt-worker.js
     to: engine/stt-worker.js
   # Composant facultatif préparé par npm run prepare:access ; Java installé séparément.
