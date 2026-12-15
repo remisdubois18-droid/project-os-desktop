@@ -230,7 +230,7 @@ export function ExtractionGapsNotice({ gaps }: { gaps: readonly DataKind[] }) {
   if (gaps.length === 0) return null;
   return (
     <div className="banner banner-warning" role="alert">
-      Votre accord ne couvre pas : {gaps.map((k) => GAP_LABELS[k] ?? DATA_KIND_LABELS[k]).join(', ')}. L’envoi sera refusé tant que l’accord n’est pas renouvelé dans « {rubriqueLabel('providers', 'Fournisseurs')} ».
+      Votre accord ne couvre pas : {gaps.map((k) => GAP_LABELS[k] ?? DATA_KIND_LABELS[k]).join(', ')}. L’envoi sera refusé tant que l’accord n’est pas renouvelé dans « {rubriqueLabel('providers', 'Services d’IA')} ».
     </div>
   );
 }
@@ -337,7 +337,7 @@ export function TranscriptPanel({ transcriptId, projectId, recordingId, afterTex
           <legend>Extraire des actions (propositions à valider)</legend>
           {readOnly && <ReadOnlyNote />}
           {assistants.length === 0 ? (
-            <p className="small muted">Aucun assistant activé (rubrique « {rubriqueLabel('providers', 'Fournisseurs')} »).</p>
+            <p className="small muted">Aucun assistant activé (rubrique « {rubriqueLabel('providers', 'Services d’IA')} »).</p>
           ) : (
             <>
               <ErrorBanner error={error} />

@@ -331,7 +331,7 @@ test('présentation, Word et Excel par LibreOffice réel : diapositives, vignett
     await expect(viewer(page).locator('[data-viewer-notes]')).toHaveCount(0);
     await shotViewer(page, shotName);
   }
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Formats pris en charge', exact: true }).click();
+  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Types de fichiers lus', exact: true }).click();
   const block = page.locator('[data-converter-state="available"]');
   await expect(block).toContainText('disponible');
   await expect(block.locator('ol')).toHaveCount(0);
@@ -366,8 +366,8 @@ test('sans LibreOffice : présentation, Word et Excel disent quoi faire ; le PDF
     await row(page, 'schema').click();
     await voir(page).click();
     await expect(viewer(page).locator('[data-viewer-image]')).toBeVisible({ timeout: 30_000 });
-    // « Formats pris en charge » : l'état dit « aucun » et le même texte d'aide remplace le message technique.
-    await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Formats pris en charge', exact: true }).click();
+    // « Types de fichiers lus » : l'état dit « aucun » et le même texte d'aide remplace le message technique.
+    await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Types de fichiers lus', exact: true }).click();
     const block = page.locator('[data-converter-state="absent"]');
     await expect(block).toContainText('aucun');
     await expect(block.locator('ol > li')).toHaveCount(4);

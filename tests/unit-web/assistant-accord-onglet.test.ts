@@ -24,7 +24,7 @@ describe('onglet Assistants : connexions accordées à « Réunion — actions �
   it('dit pourquoi aucune connexion n’est offerte quand seule une connexion « Projet » est activée', () => {
     const html = renderToStaticMarkup(createElement(MeetingActionsConnections, { configs: [cfg('projet', { consent: { by: 'A', at: 'x', destination: 'd', dataSent: [], assistants: ['project'], kinds: [] } })] }));
     expect(html).toContain('Aucune connexion activée n’est accordée à « Réunion — actions »');
-    expect(html).toContain('Fournisseurs');
+    expect(html).toContain('Services d’IA');
   });
 
   it('ne dit rien de plus quand aucune connexion n’est activée (l’état vide existant suffit)', () => {

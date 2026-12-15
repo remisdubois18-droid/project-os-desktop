@@ -909,7 +909,7 @@ export class ProviderService {
     const r = this.row(configId);
     const d = this.descriptor(r);
     const o = this.options(r);
-    if (r.archived_at || r.enabled !== 1) throw new PosError('VALIDATION', `La connexion « ${r.label} » n’est pas activée : activez-la dans « Fournisseurs » (données envoyées acceptées) avant tout envoi.`);
+    if (r.archived_at || r.enabled !== 1) throw new PosError('VALIDATION', `La connexion « ${r.label} » n’est pas activée : activez-la dans « Services d’IA » (données envoyées acceptées) avant tout envoi.`);
     if (d.capability !== 'assistant') throw new PosError('VALIDATION', `« ${r.label} » n’est pas un assistant.`);
     if (!d.protocol || !r.base_url || !r.model) throw new PosError('VALIDATION', 'Réglage incomplet : adresse et modèle sont nécessaires.');
     const endpoint = checkEndpoint(r.base_url, o.allowInsecure ?? false);
@@ -1292,7 +1292,7 @@ export class ProviderService {
     const d = this.descriptor(r);
     const o = this.options(r);
     if (d.capability !== 'transcription' || (d.transcriptionProtocol !== 'openai-audio' && d.transcriptionProtocol !== LOCAL_STT_PROTOCOL)) throw new PosError('VALIDATION', `« ${r.label} » n’est pas un moteur de transcription utilisable.`);
-    if (r.archived_at || r.enabled !== 1) throw new PosError('VALIDATION', `La connexion « ${r.label} » n’est pas activée : activez-la dans « Fournisseurs » (données envoyées acceptées) avant tout envoi.`);
+    if (r.archived_at || r.enabled !== 1) throw new PosError('VALIDATION', `La connexion « ${r.label} » n’est pas activée : activez-la dans « Services d’IA » (données envoyées acceptées) avant tout envoi.`);
     // Moteur embarqué (R-34) : aucune adresse ni clé ; l'accord d'envoi est le même, la destination est « ce poste ».
     if (d.transcriptionProtocol === LOCAL_STT_PROTOCOL) return this.transcribeLocal(p, r, d, o);
     if (p.localWavPath !== undefined) throw new PosError('VALIDATION', 'Un WAV décodé ne se remet qu’au moteur embarqué : rien n’a été envoyé.');

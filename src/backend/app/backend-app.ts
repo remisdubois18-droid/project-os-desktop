@@ -51,7 +51,7 @@ export interface BackendAppOptions {
   modules?: BackendModule[];
   clock?: Clock;
   /**
-   * Coffre des secrets du poste (`secrets.ts`) : le processus principal fournit un coffre chiffré ; sans lui (tests,
+   * Coffre à mots de passe du poste (`secrets.ts`) : le processus principal fournit un coffre chiffré ; sans lui (tests,
    * environnement sans poste), un coffre en mémoire, non persistant. Jamais conservé sur l'application : chaque module
    * n'en reçoit que sa vue (`ModuleContext.secrets`). Ignoré quand `vault` est fourni (le gestionnaire délègue déjà
    * au coffre actif : trousseau OS, applicatif ou clair accepté).
