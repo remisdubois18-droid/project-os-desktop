@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { addDays } from '../../src/core/domain/dates';
-import { isoToday, launch, sandbox, type Sandbox } from './app';
+import { isoToday, launch, reglerRappels, sandbox, type Sandbox } from './app';
 
 // D228-PORT-7 : l'application installée ignore PROJECT_OS_FAKE_NOTIFICATION (src/main/main.ts, `app.isPackaged`) ; les parcours qui lisent
 // le fichier du double de notification n'y ont rien à lire. Ils ne sont donc joués que sur l'application construite depuis les sources.
@@ -15,6 +15,7 @@ const MOTIF_SANS_DOUBLE = 'PROJECT_OS_FAKE_NOTIFICATION ignorée par l’applica
 /** Prépare un espace avec une action en retard, puis ferme l'application (les lancements suivants réouvrent cet espace). */
 async function prepareWorkspaceWithOverdue(s: Sandbox): Promise<void> {
   const { app, page } = await launch(s);
+  await reglerRappels(page, { frequency: 'launch' }); // ce parcours éprouve le mode « au lancement » (défaut : chaque jour à 9 h, EP-14)
   await page.getByLabel('Nom de l’espace').fill('Rappels');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Rappels'));
   await page.locator('#ws-password').fill('essai-chiffrement');
