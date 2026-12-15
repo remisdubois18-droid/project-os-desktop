@@ -80,11 +80,12 @@ async function readout(page: Page): Promise<{ avancement: string; retards: strin
   await ongletProjet(page, 'Tableau de bord');
   const avancement = (await page.locator('[data-cockpit="avancement"]').textContent()) ?? '';
   const retards = (await page.locator('[data-cockpit="retards"]').textContent()) ?? '';
+  // Nom lu du bouton porté par son texte depuis D-336 (plus d'aria-label).
   // Le centre de rappels se charge après l'écran : on attend deux lectures identiques à 700 ms d'intervalle.
-  let rappels = (await page.getByTestId('reminders-button').getAttribute('aria-label')) ?? '';
+  let rappels = await page.getByTestId('reminders-button').evaluate((el) => `Rappels${el.querySelector('.sr-only')?.textContent ?? ''}`);
   for (let i = 0; i < 12; i++) {
     await page.waitForTimeout(700);
-    const again = (await page.getByTestId('reminders-button').getAttribute('aria-label')) ?? '';
+    const again = await page.getByTestId('reminders-button').evaluate((el) => `Rappels${el.querySelector('.sr-only')?.textContent ?? ''}`);
     if (again === rappels) break;
     rappels = again;
   }

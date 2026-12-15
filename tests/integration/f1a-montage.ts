@@ -136,8 +136,6 @@ export async function seedDemenagement(a: BackendApp, env: TestEnv): Promise<See
   const doc = await call('documents.importFile', { projectId, typeKey: 'document', sourcePath: f1, title: 'Plan du camion' });
   const docId = (doc.document?.item?.id ?? doc.item?.id ?? doc.id) as string;
   await call('documents.importVersion', { documentId: docId, sourcePath: f2 });
-  // Budget : une capacité de ressource.
-  await call('finance.setCapacity', { projectId, resource: 'Claire', capacity: 2 });
   // Élément supprimé logiquement.
   const dm = await call('items.get', { id: doomed });
   await call('items.delete', { id: doomed, rev: dm.rev });

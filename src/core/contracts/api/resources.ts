@@ -16,13 +16,17 @@
  *   `cost: null` — jamais un refus, jamais une trace. Les affectations et les éléments rendus sont les seuls que le compte lit ;
  * - **journal** : l'événement d'un taux dit qui l'a changé et pour qui, jamais le montant ; l'événement d'une affectation dit les
  *   parts, jamais un taux ni un coût ;
+ * - **capacité** (D-328, audit US-012) : une seule par personne, par unité de charge et par période (« 4 j par semaine »), saisie ici
+ *   et lue telle quelle par l'onglet « Charge » de chaque projet et par la charge du portefeuille ; jamais convertie ; une capacité
+ *   saisie dans une autre unité ou pour une autre période ne s'applique pas ;
  * - tant que le partage en équipe est en pause, les tables du module sont **propres au poste** (comme la liste des personnes) : ni
  *   répliquées, ni dans le fichier d'un projet ; aucune méthode n'est captée ni rejouée.
  */
 import { z } from 'zod';
-import { ASSIGNMENT_PARTS_MAX, RATE_AMOUNT_MAX, RATE_CURRENCY_MAX, RATE_UNIT_MAX } from '../../resources';
+import { WORKLOAD_PERIODS } from './finance';
+import { ASSIGNMENT_PARTS_MAX, CAPACITY_MAX, RATE_AMOUNT_MAX, RATE_CURRENCY_MAX, RATE_UNIT_MAX } from '../../resources';
 import type { ResourceCost } from '../../resources/cost';
-import { idSchema, type ModuleApi } from './common';
+import { idSchema, noParams, type ModuleApi } from './common';
 
 /** Taux enregistré, tel qu'un compte qui a le droit le lit. */
 export interface RateEntry {
@@ -124,12 +128,26 @@ export interface PersonProject {
   cost: { cost: number; unratedLoad: number; rateNote: string | null } | null;
 }
 
+/** Capacité d'une personne de la liste (D-328) : la seule, lue par les projets et le portefeuille. */
+export interface PersonCapacity {
+  personId: string;
+  /** Nom d'aujourd'hui de la personne. */
+  name: string;
+  unit: string;
+  period: (typeof WORKLOAD_PERIODS)[number];
+  capacity: number;
+  updatedAt: string;
+  updatedBy: string;
+}
+
 /** Fiche ressource : ce que le module sait d'une personne de la liste. Ni classement, ni note, ni comparaison entre personnes. */
 export interface ResourceCard {
   person: { id: string; name: string; aliases: string[]; accountId: string | null };
   rateAccess: boolean;
   /** Taux de la personne ; `null` sans le droit. */
   rate: PersonRate | null;
+  /** Capacités de la personne (une par unité et par période), triées par unité puis période. */
+  capacities: PersonCapacity[];
   /** Projets que le compte lit et où la personne a une charge prévue ou une affectation, triés par nom. */
   projects: PersonProject[];
 }
@@ -160,6 +178,18 @@ export const resourcesParams = {
    * projet clos, archivé, supprimé ou prêté.
    */
   'resources.assign': z.strictObject({ projectId: idSchema, itemId: idSchema, parts: z.array(part).max(ASSIGNMENT_PARTS_MAX) }),
+  /** D-328 : capacités de toutes les personnes de la liste, triées par nom, unité et période. */
+  'resources.capacities': noParams,
+  /**
+   * D-328 : saisit (ou retire avec `null`) la capacité d'une personne de la liste, dans une unité de charge et par période. La même valeur
+   * vaut pour tous les projets et pour le portefeuille. Même valeur que l'existante : rien n'est inscrit au journal.
+   */
+  'resources.setCapacity': z.strictObject({
+    personId: idSchema,
+    unit: z.string().trim().min(1, 'Unité obligatoire.').max(RATE_UNIT_MAX),
+    period: z.enum(WORKLOAD_PERIODS),
+    capacity: z.number().finite().min(0, 'La capacité ne peut pas être négative.').max(CAPACITY_MAX).nullable(),
+  }),
 };
 
 export interface ResourcesResults {
@@ -167,6 +197,8 @@ export interface ResourcesResults {
   'resources.person': ResourceCard;
   'resources.setRate': PersonRate;
   'resources.assign': ResourceItem;
+  'resources.capacities': PersonCapacity[];
+  'resources.setCapacity': PersonCapacity[];
 }
 
 export type ResourcesApi = ModuleApi<typeof resourcesParams, ResourcesResults>;

@@ -14,17 +14,17 @@ n'est jamais synchronisé, exporté ni embarqué dans une sauvegarde de l'espace
 ## Choix du poste (`vault.json`, réglages, mode 0o600)
 
 ```json
-{ "version": 1, "vault": { "kind": "app-vault", "path": "<chemin du .posvault>" }, "risk": { "acceptedAt": "<ISO 8601>" } }
+{ "version": 1, "vault": { "kind": "app-vault", "path": "<chemin du .posvault>" } }
 ```
 
 - `vault` : déclaration du coffre applicatif (créé par l'application ou **déclaré/incorporé** depuis
   un fichier existant choisi par l'utilisateur — changer de coffre = retirer la déclaration puis en
   déclarer un autre ; le fichier déclaré n'est jamais copié ni déplacé).
-- `risk` : acceptation explicite et tracée du risque « sans coffre chiffré » — présente, les secrets
-  sont gardés non chiffrés dans `secrets.plaintext.json` (même dossier, mode 0o600) et les
-  sauvegardes automatiques sont écrites en clair ; absente, tout poste sans coffre chiffré
-  **utilisable** refuse les écritures de secrets et la sauvegarde automatique échoue
-  (`details.vaultRequired`).
+- Aucun mode « sans coffre » (D-325, constat SEC-05 de l'audit du 2026-12-11) : un poste sans coffre
+  chiffré **utilisable** refuse les écritures de secrets et la sauvegarde automatique échoue
+  (`details.vaultRequired`) ; aucun secret ni aucune sauvegarde n'est jamais écrit en clair. Un champ
+  `risk` laissé par une version antérieure est ignoré (jamais relu), et un ancien fichier
+  `secrets.plaintext.json` n'est jamais relu.
 
 ## Contenu
 
@@ -131,8 +131,6 @@ automatiquement** : la bascule est proposée puis exécutée seulement sur conse
 
 ## Traçabilité
 
-L'acceptation du risque et sa révocation vivent à deux endroits : `vault.json` (poste) et le journal
-de l'espace (`security.vault.risk_accepted`, `security.vault.risk_revoked` — inscrits par l'appelant
-`vault.acceptRisk`/`vault.revokeRisk` ; sans espace ouvert, au premier espace ouvert ensuite). Une
-sauvegarde automatique produite en clair sous acceptation est relevée :
-`security.vault.cleartext_backup`.
+Les méthodes `vault.acceptRisk` et `vault.revokeRisk`, et les événements `security.vault.risk_accepted`,
+`security.vault.risk_revoked` et `security.vault.cleartext_backup`, sont retirés avec le mode « sans
+coffre » (D-325).

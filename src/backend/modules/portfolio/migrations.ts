@@ -161,4 +161,11 @@ export const portfolioMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'portfolio.0004_drop_capacities',
+    description: 'Audit US-012 (D-328) : la capacité partagée est retirée ; la capacité unique de chaque personne est sur sa fiche (module resources)',
+    up(db) {
+      db.exec('DROP TABLE IF EXISTS portfolio_capacities;');
+    },
+  },
 ];

@@ -93,9 +93,14 @@ describe('mise en forme des sources', () => {
     const phase = def.phases[0];
     const base: MilestoneDecision = { id: 'm1', projectId: 'p1', phaseKey: phase?.key ?? null, kind: 'approved_with_reserves', comment: '  ', reserves: 'Recette partielle', checks: [], decidedBy: 'Lou', decidedAt: '2026-12-01T10:00:00.000Z' };
     const [withReserves, closure] = milestoneDecisionEntries(def, 'p1', [base, { ...base, id: 'm2', phaseKey: null, kind: 'rejected', comment: 'Budget dépassé', reserves: null }]);
-    expect(withReserves).toMatchObject({ key: 'milestone:m1', outcome: 'reserves', outcomeLabel: 'Validé avec réserves', reason: null, reserves: 'Recette partielle', decidedBy: 'Lou', target: { kind: 'tab', tab: 'phases' } });
+    expect(withReserves).toMatchObject({ key: 'milestone:m1', outcome: 'reserves', outcomeLabel: 'Validé avec réserves', reason: null, reserves: 'Recette partielle', decidedBy: 'Lou' });
     expect(withReserves!.date).toMatch(/^2026-12-0[12]$/);
     expect(closure).toMatchObject({ sourceLabel: 'Clôture', title: 'Clôture du projet', outcome: 'refused', reason: 'Budget dépassé' });
+    // D-332 : la ligne s'ouvre sur la décision elle-même (repère), la clôture dans « Fiche projet ».
+    expect(withReserves!.target).toEqual({ kind: 'tab', tab: phase ? 'phases' : 'sheet', anchor: 'milestone:m1' });
+    expect(closure!.target).toEqual({ kind: 'tab', tab: 'sheet', anchor: 'milestone:m2' });
+    const [atPhase] = milestoneDecisionEntries(def, 'p1', [{ ...base, id: 'm3', phaseKey: 'etude' }]);
+    expect(atPhase!.target).toEqual({ kind: 'tab', tab: 'phases', anchor: 'milestone:m3' });
   });
 
   it('visa : le motif d’un avis « avec réserves » devient les réserves ; date déclarée d’un visa reçu prioritaire', () => {

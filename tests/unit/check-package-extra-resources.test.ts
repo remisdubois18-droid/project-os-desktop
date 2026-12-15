@@ -67,9 +67,6 @@ function unpacked(opts: Opts = {}): string {
   }
   if (opts.engine !== false) {
     const engine: Record<string, Buffer> = {
-      'models/whisper-small/small-encoder.int8.onnx': Buffer.from('encodeur'),
-      'models/whisper-small/small-decoder.int8.onnx': Buffer.from('décodeur'),
-      'models/whisper-small/small-tokens.txt': Buffer.from('jetons'),
       'vad/silero_vad.onnx': Buffer.from('vad'),
       'stt-worker.js': Buffer.from('worker'),
       'THIRD_PARTY_NOTICES.txt': Buffer.from('avis'),
@@ -150,7 +147,7 @@ describe('SEC-H-3 : garde des extraResources (resources/engine)', () => {
   it('resources/engine absent : refusé pour un paquet réel (-unpacked ou .exe), ignoré pour un dossier d’essai', () => {
     const linux = unpacked({ engine: false, real: true });
     expect(inspectUnpacked(linux, prints)).toEqual([
-      'resources/engine : dossier absent — moteur de transcription local non embarqué (modèles, VAD, worker attendus des extraResources).',
+      'resources/engine : dossier absent — moteur de transcription local non embarqué (VAD, worker attendus des extraResources).',
     ]);
     const win = unpacked({ engine: false, win: true });
     expect(inspectUnpacked(win, prints)[0]).toContain('runtime sherpa-onnx');
@@ -159,20 +156,27 @@ describe('SEC-H-3 : garde des extraResources (resources/engine)', () => {
     expect(inspectUnpacked(essai, prints)).toEqual([]);
   });
 
-  it('fichier attendu présent mais vide ou manquant : refusé (modèle tronqué ou non copié)', () => {
+  it('fichier attendu présent mais vide ou manquant : refusé (VAD tronqué, worker non copié)', () => {
     const dir = unpacked({ win: true, real: true });
-    rmSync(join(dir, 'resources', 'engine', 'models', 'whisper-small', 'small-decoder.int8.onnx'));
+    rmSync(join(dir, 'resources', 'engine', 'stt-worker.js'));
     writeFileSync(join(dir, 'resources', 'engine', 'vad', 'silero_vad.onnx'), Buffer.alloc(0));
     expect(inspectUnpacked(dir, prints)).toEqual([
-      'resources/engine/models/whisper-small/small-decoder.int8.onnx : fichier absent ou vide (produit par fetch-local-stt / la construction, embarqué par extraResources).',
       'resources/engine/vad/silero_vad.onnx : fichier absent ou vide (produit par fetch-local-stt / la construction, embarqué par extraResources).',
+      'resources/engine/stt-worker.js : fichier absent ou vide (produit par fetch-local-stt / la construction, embarqué par extraResources).',
+    ]);
+  });
+
+  it('D-334 : modèle livré dans l’installateur allégé refusé (il se télécharge au premier usage)', () => {
+    const dir = unpacked({ win: true, real: true, extra: { 'models/whisper-small/small-tokens.txt': Buffer.from('jetons') } });
+    expect(inspectExtraResources(dir, { win: true, required: true })).toEqual([
+      'resources/engine/models/ : modèle de transcription livré dans l’installateur (D-334 : il est téléchargé au premier usage ou copié depuis un dossier ; filtre « !models/** » d’electron-builder.yml).',
     ]);
   });
 
   it('borne de taille des extraResources : dépassement refusé (seuil injectable pour l’essai)', () => {
     const dir = unpacked({ win: true, real: true, extra: { 'volumineux.bin': Buffer.alloc(2048, 1) } });
     const problems = inspectExtraResources(dir, { win: true, required: true, max: 1024 });
-    expect(problems).toEqual([expect.stringMatching(/^resources\/engine : \d+ octets au-delà de la borne de 1024 \(contenu attendu ≈ 0,4 Gio\) — reliquats ou contenu superflu\.$/)]);
+    expect(problems).toEqual([expect.stringMatching(/^resources\/engine : \d+ octets au-delà de la borne de 1024 \(contenu attendu ≈ 25 Mio, sans modèle\) — reliquats ou contenu superflu\.$/)]);
     expect(inspectExtraResources(dir, { win: true, required: true })).toEqual([]);
   });
 

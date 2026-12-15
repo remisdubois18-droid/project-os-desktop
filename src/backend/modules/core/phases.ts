@@ -59,6 +59,7 @@ import { parseJson } from '../../util/json';
 import { readCalendarOf } from '../workcal/read';
 import type { WorkspaceSession } from '../../workspace/session';
 import { requireRev } from './errors';
+import { settleRolePerson } from './person-names';
 import { isProjectTrashed, PROJECT_TRASHED_PHRASE } from '../../../core/domain/project-trash';
 import {
   absenceChangeValue,
@@ -656,15 +657,17 @@ export class PhaseService {
       const held = this.assignments(project.id);
       const before = held[params.roleKey] ?? null;
       const entry = assigned[params.roleKey] ?? null;
-      const person = params.person?.trim() || null;
+      const raw = params.person?.trim() || null;
       // Absence datée du titulaire (j4a) : l'appel n'écrit que l'absence, jamais l'attribution.
-      if (params.absence) return this.writeAbsence(project, def, params.roleKey, role?.label ?? null, assigned, held, person, params.accountId, params.absence, record, params.absenceRecord);
+      if (params.absence) return this.writeAbsence(project, def, params.roleKey, role?.label ?? null, assigned, held, raw, params.accountId, params.absence, record, params.absenceRecord);
       // Compte associé : V1 individuelle (D-313), l'espace n'a aucun compte.
-      if (person !== null && params.accountId) {
+      if (raw !== null && params.accountId) {
         throw new PosError('VALIDATION', `Compte inconnu dans cet espace : ${params.accountId}.`);
       }
-      if (!role && (person !== null || !before)) throw new PosError('VALIDATION', `Rôle inconnu pour la méthode du projet : ${params.roleKey}.`);
+      if (!role && (raw !== null || !before)) throw new PosError('VALIDATION', `Rôle inconnu pour la méthode du projet : ${params.roleKey}.`);
       const label = role?.label ?? before!.label;
+      // D-328 : la personne du rôle est une fiche de la liste des personnes (comme un champ « personne », D-319).
+      const person = raw === null ? null : settleRolePerson(this.s, raw, `Rôle « ${label} »`);
       // Absences gardées quand la personne change, et quand le rôle est vidé (j4a, relance 1, C4 ; D-64) : elles restent sans effet tant
       // que leur titulaire relevé ne tient pas le rôle.
       const kept = entry?.absences?.length ? { absences: entry.absences } : {};

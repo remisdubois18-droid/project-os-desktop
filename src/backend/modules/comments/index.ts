@@ -7,6 +7,7 @@ import type { BackendModule, Handlers, ModuleContext } from '../types';
 import { resolveCommentAccessTarget } from './access';
 import { commentsMigrations } from './migrations';
 import { CommentService } from './service';
+import { deleteRowsWhere, owned } from '../../util/purge-rows';
 
 function createCommentHandlers(ctx: ModuleContext): Handlers<keyof CommentApi & string> {
   const c = () => ctx.requireSession().service('comments', (s) => new CommentService(s));
@@ -21,6 +22,8 @@ function createCommentHandlers(ctx: ModuleContext): Handlers<keyof CommentApi & 
 
 export const commentsModule: BackendModule = {
   id: 'comments',
+  /** Suppression définitive (D-326) : commentaires d'un élément effacé. */
+  purgeItemData: (session, { itemIds }) => owned(deleteRowsWhere(session.db, 'card_comments', 'item_id', itemIds)),
   migrations: commentsMigrations,
   createHandlers: createCommentHandlers,
   resolveAccessTarget: resolveCommentAccessTarget,

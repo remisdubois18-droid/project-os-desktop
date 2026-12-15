@@ -13,6 +13,14 @@
  * - une tâche sans aucune borne (ni lien entrant, ni contrainte, ni début du projet) reste où elle est ;
  * - jamais déplacées, et dites quand un lien voudrait les repousser : tâche terminée, commencée (son début réel est acquis, comme dans
  *   Microsoft Project), récapitulative (sa barre suit ses sous-tâches) ; leurs dates réelles servent à leurs successeurs ;
+ * - tâche récapitulative (D-329 (2), comme Microsoft Project) : un lien « fin → début » ou « début → début » posé sur elle contraint **chacune de ses
+ *   sous-tâches** (à toute profondeur) ; vue comme prédécesseur, elle va du début le plus tôt à la fin la plus tardive de ses sous-tâches calculées
+ *   (sans sous-tâche calculée : ses dates propres). Un lien « fin → fin » ou « début → fin » vers elle (refusé par Microsoft Project) ne contraint
+ *   que sa barre : s'il n'est pas tenu, elle est dite. Un lien entre une tâche et l'une de ses sous-tâches (refusé par Microsoft Project) est ignoré ;
+ * - avancement réel (D-333, comme Microsoft Project) : une tâche qui a un **début réel** commence ce jour-là, quel que soit le mode ; avec une **fin
+ *   réelle**, elle finit ce jour-là ; sans fin réelle, elle garde sa durée en jours de travail depuis son début réel. Ses dates écrites sont alignées
+ *   sur le réel (déplacement `actual`, même vers le passé) et ses successeurs partent du réel ; un lien ne la repousse jamais (dite `actual` s'il
+ *   voudrait). Une tâche dont les dates ne s'écrivent pas (`locked`) n'est pas déplacée, mais ses successeurs partent aussi de son réel ;
  * - tâche annulée ou sans dates : hors du calcul (comme le chemin critique) ; liens vers un autre projet, vers une tâche hors du calcul, ou en double
  *   entre les deux mêmes tâches : ignorés et comptés ;
  * - placement : le jour qui porte la tâche est calé sur un jour de travail de son calendrier, sa durée en jours de travail est gardée (au moins 1) ;
@@ -24,7 +32,7 @@ import { cycleMembers } from './critical-path';
 import { isIsoDate } from './dates';
 import { effectiveTiming, linkCalendar, linkGap, shiftWorkdays, type DependencyType, type TimedTask } from './link-timing';
 import { workdayGap } from './workday-spans';
-import { countWorkdays, isWorkday, type WorkCalendar } from './workdays';
+import { countWorkdays, isWorkday, MAX_DATE, MIN_DATE, type WorkCalendar } from './workdays';
 
 export interface RescheduleTask {
   id: string;
@@ -37,10 +45,16 @@ export interface RescheduleTask {
   calendar: WorkCalendar | null;
   /** Tâche récapitulative (ses sous-tâches portent le travail) : jamais déplacée. */
   hasChildren?: boolean;
+  /** Tâche récapitulative qui la contient (D-329 (2)) ; `null` ou absent : à la racine. Un parent inconnu du calcul est ignoré. */
+  parentId?: string | null;
   /** Dates qui ne peuvent pas être écrites (type sans date modifiable, élément introuvable) : jamais déplacée, ses successeurs partent de ses dates. */
   locked?: boolean;
   /** « Début au plus tôt le » (AAAA-MM-JJ) ; `null` ou absent : aucune. */
   notBefore?: string | null;
+  /** Début réel (D-333) ; `null` ou absent : pas commencée au réel. */
+  actualStart?: string | null;
+  /** Fin réelle (D-333), seulement avec un début réel ; `null` ou absent : pas finie au réel. */
+  actualEnd?: string | null;
 }
 
 export interface RescheduleLink {
@@ -61,10 +75,12 @@ export interface RescheduleInput {
   projectStart?: string | null;
 }
 
-export type FixedReason = 'done' | 'started' | 'parent' | 'locked' | 'out_of_range';
+export type FixedReason = 'done' | 'started' | 'parent' | 'locked' | 'out_of_range' | 'actual';
 
 export interface RescheduleMove {
   id: string;
+  /** Déplacement qui aligne les dates écrites sur l'avancement réel (D-333) ; absent : déplacement par les liens ou les bornes. */
+  actual?: true;
   /** Jours de travail de la tâche (son calendrier) : positif = repoussée, négatif = avancée. */
   days: number;
   before: { start: string; end: string };
@@ -143,8 +159,33 @@ const ordered = (t: RescheduleTask): TimedTask | null => {
   return { start: t.milestone ? end : start, end, milestone: t.milestone };
 };
 
+/** Début le plus tôt, fin la plus tardive ; `null` sans période. */
+const rollup = (spans: readonly TimedTask[]): TimedTask | null =>
+  spans.length === 0
+    ? null
+    : { start: spans.reduce((m, x) => (x.start < m ? x.start : m), spans[0]!.start), end: spans.reduce((m, x) => (x.end > m ? x.end : m), spans[0]!.end), milestone: false };
+
 const fixedReason = (t: RescheduleTask): FixedReason | null =>
   t.hasChildren ? 'parent' : t.locked ? 'locked' : t.category === 'done' ? 'done' : t.category === 'active' ? 'started' : null;
+
+/**
+ * Dates d'une tâche d'après son avancement réel (D-333) ; `null` : aucun début réel (ou date invalide). Jalon : la fin réelle, sinon le début réel.
+ * Sans fin réelle, la durée écrite (`days` jours de travail, au moins 1) est gardée depuis le début réel ; une date hors de 2000 à 2999 : `null`.
+ */
+function actualSpan(t: RescheduleTask, d: TimedTask, cal: WorkCalendar, days: number): TimedTask | null {
+  // Une tâche récapitulative n'a pas de réel propre (sa barre suit ses sous-tâches, jamais écrite ; relecture D-333).
+  if (t.hasChildren) return null;
+  const inBounds = (x: string | null | undefined): x is string => isIsoDate(x) && x >= MIN_DATE && x <= MAX_DATE;
+  const s = inBounds(t.actualStart) ? t.actualStart : null;
+  if (s === null) return null;
+  const e = inBounds(t.actualEnd) && t.actualEnd >= s ? t.actualEnd : null;
+  if (d.milestone) return { start: e ?? s, end: e ?? s, milestone: true };
+  if (e !== null) return { start: s, end: e, milestone: false };
+  // Le jour réel est gardé tel quel (même un jour non travaillé : c'est ce qui s'est passé) ; la fin compte les jours de travail qui suivent.
+  const first = isWorkday(cal, s) ? s : shiftWorkdays(cal, s, 1);
+  const end = first === null ? null : days <= 1 ? first : shiftWorkdays(cal, first, days - 1);
+  return end === null ? null : { start: s, end, milestone: false };
+}
 
 export function reschedule(a: RescheduleInput): ReschedulePlan {
   if (a.calendar === null) return { status: 'no_calendar' };
@@ -152,24 +193,55 @@ export function reschedule(a: RescheduleInput): ReschedulePlan {
   const byId = new Map<string, RescheduleTask>();
   const order: string[] = [];
   const dates = new Map<string, TimedTask>();
-  for (const t of a.tasks) {
-    if (byId.has(t.id)) continue;
-    byId.set(t.id, t);
-    // Annulée : hors du calcul, comme pour le chemin critique (et comme une tâche inactive de Microsoft Project) ; ses liens sont ignorés.
+  for (const t of a.tasks) if (!byId.has(t.id)) byId.set(t.id, t);
+  const calOf = (id: string): WorkCalendar => byId.get(id)?.calendar ?? team;
+
+  // Arbre (D-329 (2)) : parent connu du calcul, sans boucle (une chaîne qui reboucle est coupée).
+  const parentOf = (id: string): string | null => {
+    const p = byId.get(id)?.parentId;
+    return p && p !== id && byId.has(p) ? p : null;
+  };
+  const ancestorsOf = (id: string): string[] => {
+    const out: string[] = [];
+    const seenUp = new Set<string>([id]);
+    for (let p = parentOf(id); p !== null && !seenUp.has(p); p = parentOf(p)) {
+      seenUp.add(p);
+      out.push(p);
+    }
+    return out;
+  };
+  const ancestors = new Map<string, string[]>([...byId.keys()].map((id) => [id, ancestorsOf(id)]));
+  // Annulée : hors du calcul, comme pour le chemin critique (et comme une tâche inactive de Microsoft Project) ; ses liens sont ignorés. Une tâche
+  // récapitulative sans dates propres entre au calcul par le cumul de ses sous-tâches datées (à toute profondeur, annulées exclues ; relecture D-329).
+  const own = new Map<string, TimedTask>();
+  for (const [id, t] of byId) {
     const d = t.category === 'cancelled' ? null : ordered(t);
+    if (d) own.set(id, d);
+  }
+  const datedBelow = new Map<string, TimedTask[]>();
+  for (const [id, d] of own) for (const anc of ancestors.get(id)!) datedBelow.set(anc, [...(datedBelow.get(anc) ?? []), d]);
+  for (const [id, t] of byId) {
+    if (t.category === 'cancelled') continue;
+    const d = own.get(id) ?? rollup(datedBelow.get(id) ?? []);
     if (d) {
-      dates.set(t.id, d);
-      order.push(t.id);
+      dates.set(id, d);
+      order.push(id);
     }
   }
-  const calOf = (id: string): WorkCalendar => byId.get(id)?.calendar ?? team;
+  /** Sous-tâches calculées de chaque tâche : rattachées au plus proche ancêtre calculé (un parent annulé est sauté). */
+  const kids = new Map<string, string[]>();
+  for (const id of order) {
+    const p = ancestors.get(id)!.find((x) => dates.has(x));
+    if (p !== undefined) kids.set(p, [...(kids.get(p) ?? []), id]);
+  }
+  const related = (a: string, b: string): boolean => (ancestors.get(a) ?? []).includes(b) || (ancestors.get(b) ?? []).includes(a);
 
   type Edge = { pred: string; succ: string; type: DependencyType; lag: number };
   const edges: Edge[] = [];
   const seen = new Set<string>();
   let ignoredLinks = 0;
   for (const l of a.links) {
-    if (l.external || !dates.has(l.pred) || !dates.has(l.succ)) {
+    if (l.external || !dates.has(l.pred) || !dates.has(l.succ) || related(l.pred, l.succ)) {
       ignoredLinks += 1;
       continue;
     }
@@ -182,18 +254,24 @@ export function reschedule(a: RescheduleInput): ReschedulePlan {
     edges.push({ pred: l.pred, succ: l.succ, ...effectiveTiming({ type: l.type, lag: l.lag }) });
   }
 
+  // Contraintes de chaque tâche : ses liens entrants, plus les liens « fin → début » et « début → début » posés sur chacun de ses parents (D-329 (2)).
+  const incoming = new Map<string, Edge[]>();
+  for (const e of edges) incoming.set(e.succ, [...(incoming.get(e.succ) ?? []), e]);
+  const inherited = (id: string): Edge[] => (ancestors.get(id) ?? []).flatMap((a) => (incoming.get(a) ?? []).filter((e) => e.type === 'fs' || e.type === 'ss'));
+  // Ordre de calcul : chaque contrainte (propre ou héritée) après son prédécesseur, chaque parent après ses sous-tâches (sa barre en dépend).
   const succ = new Map<string, string[]>();
-  for (const e of edges) succ.set(e.pred, [...(succ.get(e.pred) ?? []), e.succ]);
+  const order2 = (from: string, to: string) => succ.set(from, [...(succ.get(from) ?? []), to]);
+  for (const e of edges) order2(e.pred, e.succ);
+  for (const id of order) {
+    for (const e of inherited(id)) order2(e.pred, id);
+    for (const k of kids.get(id) ?? []) order2(k, id);
+  }
   const inCycle = cycleMembers(order, succ);
   if (inCycle.size > 0) return { status: 'cycle', ids: order.filter((id) => inCycle.has(id)) };
 
-  // Ordre des liens (Kahn), stable sur l'ordre reçu.
-  const incoming = new Map<string, Edge[]>();
+  // Ordre (Kahn), stable sur l'ordre reçu.
   const indeg = new Map<string, number>(order.map((id) => [id, 0]));
-  for (const e of edges) {
-    incoming.set(e.succ, [...(incoming.get(e.succ) ?? []), e]);
-    indeg.set(e.succ, indeg.get(e.succ)! + 1);
-  }
+  for (const tos of succ.values()) for (const to of tos) indeg.set(to, indeg.get(to)! + 1);
   const queue = order.filter((id) => indeg.get(id) === 0);
   const topo: string[] = [];
   while (queue.length > 0) {
@@ -207,7 +285,8 @@ export function reschedule(a: RescheduleInput): ReschedulePlan {
 
   const finishOf = (): string | null => {
     let f: string | null = null;
-    for (const d of dates.values()) if (f === null || d.end > f) f = d.end;
+    // Une tâche récapitulative calculée ne compte que par ses sous-tâches (ses dates propres ne sont pas montrées).
+    for (const [id, d] of dates) if (!kids.has(id) && (f === null || d.end > f)) f = d.end;
     return f;
   };
   const finishBefore = finishOf();
@@ -221,7 +300,42 @@ export function reschedule(a: RescheduleInput): ReschedulePlan {
     const task = byId.get(id)!;
     const d = dates.get(id)!;
     const cal = calOf(id);
-    const linksIn = incoming.get(id) ?? [];
+    const children = kids.get(id) ?? [];
+    if (children.length > 0) {
+      // Tâche récapitulative calculée (D-329 (2)) : sa barre va du début le plus tôt à la fin la plus tardive de ses sous-tâches, jamais écrite. Un lien
+      // « fin → fin » ou « début → fin » posé sur elle, qui ne contraint pas ses sous-tâches, est dit s'il n'est pas tenu.
+      const roll = rollup(children.map((k) => dates.get(k)!))!;
+      dates.set(id, roll);
+      let worst = 0;
+      // Seuls « fin → fin » et « début → fin » : les autres liens sont portés par les sous-tâches (dites elles-mêmes si elles ne bougent pas).
+      for (const e of (incoming.get(id) ?? []).filter((x) => x.type === 'ff' || x.type === 'sf')) {
+        const g = linkGap(linkCalendar(e, calOf(e.pred), cal), e.type, e.lag, dates.get(e.pred)!, roll);
+        if (g !== null && g < worst) worst = g;
+      }
+      if (worst < 0) fixed.push({ id, reason: 'parent', days: -worst });
+      continue;
+    }
+    const linksIn = [...(incoming.get(id) ?? []), ...inherited(id)];
+    // Avancement réel (D-333) : le réel fait foi, avant toute borne (« début au plus tôt » et début du projet ne comptent pas, comme une contrainte que
+    // Microsoft Project ignore pour une tâche commencée) ; un lien qui voudrait la repousser est dit (`actual`, jours manquants), jamais appliqué.
+    const real = actualSpan(task, d, cal, d.milestone ? 0 : Math.max(1, countWorkdays(cal, d.start, d.end)));
+    if (real !== null) {
+      let worst = 0;
+      for (const e of linksIn) {
+        const g = linkGap(linkCalendar(e, calOf(e.pred), cal), e.type, e.lag, dates.get(e.pred)!, real);
+        if (g !== null && g < worst) worst = g;
+      }
+      if (worst < 0) fixed.push({ id, reason: 'actual', days: -worst });
+      if (real.start === d.start && real.end === d.end) continue;
+      dates.set(id, real);
+      // Dates non modifiables : non écrite, mais dite (ses successeurs partent de son réel ; relecture D-333).
+      if (task.locked) {
+        fixed.push({ id, reason: 'locked', days: 0 });
+        continue;
+      }
+      moves.push({ id, actual: true, days: workdayGap(cal, anchorOf(d), anchorOf(real)) ?? 0, before: { start: d.start, end: d.end }, start: real.start, end: real.end });
+      continue;
+    }
     const floors = [task.notBefore, projectStart].filter((f): f is string => isIsoDate(f));
     // Aucune borne (ni lien entrant, ni contrainte, ni début du projet) : la tâche reste où elle est.
     if (linksIn.length === 0 && floors.length === 0) continue;

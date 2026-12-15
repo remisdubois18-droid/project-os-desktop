@@ -11,11 +11,12 @@
  * valorisé (BAO-4) ; aucune méthode de l'API ni aucun écran ne l'expose et il ne contrôle **aucun droit** : seul son consommateur filtre.
  */
 import type { ResourcesApi } from '../../../core/contracts/api';
-import { RESOURCE_ASSIGNMENTS_SERVICE, RESOURCE_RATES_SERVICE, type ResourceAssignmentsSource, type ResourceRatesSource } from '../../../core/resources';
+import { RESOURCE_ASSIGNMENTS_SERVICE, RESOURCE_CAPACITIES_SERVICE, RESOURCE_RATES_SERVICE, type ResourceAssignmentsSource, type ResourceCapacitiesSource, type ResourceRatesSource } from '../../../core/resources';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
 import type { WorkspaceSession } from '../../workspace/session';
 import { resourcesMigrations } from './migrations';
 import { ResourcesService } from './service';
+import { deleteRowsWhere, owned } from '../../util/purge-rows';
 
 const service = (s: WorkspaceSession): ResourcesService => s.service('resources', (x) => new ResourcesService(x));
 
@@ -26,11 +27,15 @@ function createResourcesHandlers(ctx: ModuleContext): Handlers<keyof ResourcesAp
     'resources.person': (p) => svc().person(p.personId),
     'resources.setRate': (p) => svc().setRate(p.personId, p.amount, p.currency, p.unit),
     'resources.assign': (p) => svc().assign(p.projectId, p.itemId, p.parts),
+    'resources.capacities': () => svc().capacities(),
+    'resources.setCapacity': (p) => svc().setCapacity(p.personId, p.unit, p.period, p.capacity),
   };
 }
 
 export const resourcesModule: BackendModule = {
   id: 'resources',
+  /** Suppression définitive (D-326) : affectations de personnes à un élément effacé. */
+  purgeItemData: (session, { itemIds }) => owned(deleteRowsWhere(session.db, 'resources_assignments', 'item_id', itemIds)),
   migrations: resourcesMigrations,
   createHandlers: createResourcesHandlers,
   /**
@@ -43,10 +48,12 @@ export const resourcesModule: BackendModule = {
       forProjectIfReadable: (projectId) => service(s).readableWorkloadAssignments(projectId),
     }));
     session.service<ResourceRatesSource>(RESOURCE_RATES_SERVICE, (s) => ({ stored: () => service(s).storedRates() }));
+    // D-328 : la capacité unique de chaque personne, lue par la charge des projets et du portefeuille.
+    session.service<ResourceCapacitiesSource>(RESOURCE_CAPACITIES_SERVICE, (s) => ({ list: () => service(s).workloadCapacities() }));
   },
   replication: {
-    stationTables: ['resources_rates', 'resources_assignments', 'resources_known_people'],
+    stationTables: ['resources_rates', 'resources_assignments', 'resources_known_people', 'resources_capacities'],
     uncapturedMethods: ['resources.*'],
-    stationEventKinds: ['resource_rate', 'resource_assignment'],
+    stationEventKinds: ['resource_rate', 'resource_assignment', 'resource_capacity'],
   },
 };

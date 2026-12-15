@@ -5,10 +5,9 @@
  * Coffre des secrets du poste : **un coffre chiffré sur tout poste** — trousseau du système quand il
  * existe (`safeStorage`), coffre applicatif chiffré par mot de passe (format POSVAULT, `docs/formats/POSVAULT.md`)
  * quand il manque ou par choix. L'utilisateur peut aussi **déclarer ou incorporer un coffre existant**
- * (fichier `.posvault` choisi par lui). Quand aucune solution n'est retenue, l'utilisateur peut
- * **accepter explicitement le risque** de fonctionner sans coffre chiffré : secrets gardés non chiffrés
- * au repos et sauvegardes automatiques en clair — cette acceptation est tracée dans le journal
- * (`security.vault.risk_accepted` / `security.vault.risk_revoked`) et dans les réglages du poste.
+ * (fichier `.posvault` choisi par lui). Il n'existe **aucun mode sans coffre** (D-325, constat SEC-05 de
+ * l'audit du 2026-12-11) : les secrets ne sont jamais gardés en clair et les sauvegardes automatiques ne
+ * sont jamais écrites en clair ; le coffre applicatif, disponible sur tout poste, est la seule issue.
  *
  * Principes :
  * - aucune valeur de secret ne traverse jamais l'API : `vault.*` ne rend que l'état du coffre ;
@@ -16,8 +15,8 @@
  *   gardé qu'en mémoire (jamais dans les réglages, les journaux ni l'espace) ;
  * - un coffre applicatif déclaré mais verrouillé rend sur les opérations de secret l'erreur
  *   `VALIDATION` avec `details.vaultLocked` : l'interface invite à déverrouiller puis réessaie
- *   (déverrouillage paresseux) ; jamais de repli en clair silencieux ;
- * - sans coffre utilisable et sans acceptation : la sauvegarde automatique avant mise à jour échoue
+ *   (déverrouillage paresseux) ; jamais de repli en clair ;
+ * - sans coffre utilisable : la sauvegarde automatique avant mise à jour échoue
  *   explicitement (`details.vaultRequired`), l'ouverture guide vers le réglage du coffre ;
  * - méthodes du poste : jamais captées ni rejouées (`STATION_METHOD_PATTERNS`) ; le mot de passe
  *   (`password`) et le chemin déclaré (`path`) sont exclus de la capture par les règles communes ;
@@ -53,8 +52,6 @@ export const vaultParams = {
      */
     path: vaultPath.optional(),
     password: vaultPassword,
-    /** Migrer les secrets gardés en clair (poste sous acceptation de risque) vers le nouveau coffre. */
-    migratePlaintext: z.boolean().optional(),
   }),
   /** Incorporer un fichier coffre existant choisi par l'utilisateur (déverrouillage à part, `vault.unlock`). */
   'vault.declare': z.strictObject({ path: vaultPath }),
@@ -70,24 +67,12 @@ export const vaultParams = {
    * `remainingKeys`, `failedKeys` (masquées) et `backupFile`.
    */
   'vault.migrateSecrets': noParams,
-  /**
-   * Accepter explicitement le risque « sans coffre chiffré » : secrets gardés non chiffrés au repos et
-   * sauvegardes automatiques en clair. Tracée (journal `security.vault.risk_accepted` si un espace est
-   * ouvert, et réglages du poste). Refusée quand un coffre chiffré est disponible ou déclaré.
-   */
-  'vault.acceptRisk': noParams,
-  /**
-   * Retirer l'acceptation du risque (tracée, `security.vault.risk_revoked`) et couper le stockage en
-   * clair : les secrets gardés en clair sont migrés vers le coffre (`migrate`, refuse sans coffre
-   * déverrouillé) ou supprimés (`delete`).
-   */
-  'vault.revokeRisk': z.strictObject({ plaintext: z.enum(['migrate', 'delete']) }),
 };
 
 /* ------------------------------------------------------------------ résultats */
 
-/** État du coffre actif : trousseau OS, coffre applicatif (verrouillé ou non), aucun, ou risque accepté. */
-export type VaultStatus = 'os-keyring' | 'app-vault-locked' | 'app-vault-unlocked' | 'none' | 'risk-accepted';
+/** État du coffre actif : trousseau OS, coffre applicatif (verrouillé ou non), ou aucun (écritures de secret refusées). */
+export type VaultStatus = 'os-keyring' | 'app-vault-locked' | 'app-vault-unlocked' | 'none';
 
 export interface VaultStatusInfo {
   /** Coffre en charge des secrets du poste en ce moment. */
@@ -98,18 +83,13 @@ export interface VaultStatusInfo {
   vaultPath: string | null;
   /** Le fichier du coffre déclaré existe-t-il encore (faux : déclaration vers un fichier disparu). */
   vaultExists: boolean;
-  /** Horodatage de l'acceptation du risque enregistrée, `null` s'il n'y en a pas ; une acceptation
-   *  enregistrée est **inactive** tant qu'un coffre chiffré est utilisable ou déclaré. */
-  riskAcceptedAt: string | null;
-  /** Nombre de secrets gardés en clair sur le poste (migration ou suppression proposables) ; -1 : fichier illisible. */
-  plaintextKeys: number;
   /**
    * Nombre de secrets encore gardés dans le fichier historique `secrets.json` (migration guidée
    * `vault.migrateSecrets` proposable vers le coffre applicatif déverrouillé — l'invitation du
    * panneau du coffre s'affiche quand > 0) ; -1 : fichier illisible.
    */
   legacyKeys: number;
-  /** Secrets migrés vers le coffre par l'appel (`vault.create` avec `migratePlaintext`, `vault.revokeRisk` migrate, `vault.migrateSecrets`). */
+  /** Secrets migrés vers le coffre par l'appel (`vault.migrateSecrets`). */
   migratedKeys?: number;
   /** Entrées de `secrets.json` restées en place après `vault.migrateSecrets` (0 : fichier vidé). */
   remainingKeys?: number;
@@ -134,7 +114,5 @@ export type VaultApi = ModuleApi<
     'vault.lock': VaultStatusInfo;
     'vault.forget': VaultStatusInfo;
     'vault.migrateSecrets': VaultStatusInfo;
-    'vault.acceptRisk': VaultStatusInfo;
-    'vault.revokeRisk': VaultStatusInfo;
   }
 >;
