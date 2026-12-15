@@ -9,9 +9,9 @@
  * (durée, mémoire, sortie). Absent : refus clair avec la conduite (XML de projet), le reste de l'import n'est pas gêné.
  * Aucune variable d'environnement d'essai n'est lue : les essais passent `MppReaderOptions`.
  */
-import { accessSync, constants, existsSync, mkdtempSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { delimiter, dirname, isAbsolute, join } from 'node:path';
+import { delimiter, dirname, join } from 'node:path';
 import { z } from 'zod';
 import { IMPORT_MAX_BYTES } from '../../../core/contracts/api/imports';
 import { PosError } from '../../../core/contracts/errors';
@@ -21,6 +21,7 @@ import { sha256 } from '../../util/hash';
 import { runExternal } from '../../util/external-process';
 import { readBoundedFile } from '../../util/bounded-file';
 import { runInWorkDirectory } from '../../util/files';
+import { locateJava } from '../../util/java-runtime';
 
 /** Bibliothèques attendues et leurs empreintes (mêmes valeurs que `scripts/prepare-mpp.mjs`) : un manifeste réécrit ne qualifie rien. */
 export const MPP_LIBRARY_HASHES: Readonly<Record<string, string>> = {
@@ -48,7 +49,7 @@ export const MPP_FALLBACK = 'En attendant, enregistrez le planning en XML de pro
 export interface MppReaderOptions {
   /** Dossier du composant ; par défaut `resources/mpp` (installé) ou `build/mpp` (sources). */
   componentDirectory?: string;
-  /** Java à employer ; `null` : aucun Java sur le poste. Par défaut : JAVA_HOME, puis le PATH. */
+  /** Java à employer ; `null` : aucun Java sur le poste. Par défaut : runtime livré, puis JAVA_HOME et le PATH. */
   java?: string | null;
 }
 export interface MppReaderStatus {
@@ -101,14 +102,7 @@ function loadComponent(options: MppReaderOptions): Component {
 
 function javaExecutable(options: MppReaderOptions): string | null {
   if (options.java !== undefined) return options.java;
-  const names = process.platform === 'win32' ? ['java.exe'] : ['java'];
-  const candidates = [
-    ...(process.env.JAVA_HOME ? names.map((n) => join(process.env.JAVA_HOME!, 'bin', n)) : []),
-    ...(process.env.PATH ?? '').split(delimiter).filter((d) => d && isAbsolute(d)).flatMap((d) => names.map((n) => join(d, n))),
-    ...(process.platform === 'win32' ? [] : ['/usr/bin/java', '/usr/local/bin/java']),
-  ];
-  for (const path of candidates) try { if (isAbsolute(path) && statSync(path).isFile()) { accessSync(path, process.platform === 'win32' ? constants.F_OK : constants.X_OK); return path; } } catch { /* emplacement suivant */ }
-  return null;
+  return locateJava(); // runtime livré d'abord, puis Java du poste (D-341)
 }
 function javaEnvironment(): NodeJS.ProcessEnv {
   return Object.fromEntries(Object.entries(process.env).filter(([key]) => !['CLASSPATH', 'JAVA_TOOL_OPTIONS', 'JDK_JAVA_OPTIONS', '_JAVA_OPTIONS'].includes(key.toUpperCase())));
