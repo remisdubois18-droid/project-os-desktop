@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot } from './app';
 import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
+import { rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -42,7 +43,7 @@ async function createWorkspace(page: Page, dir: string, name: string) {
   await expect(page.locator('.sidebar-ws-name')).toHaveText(name);
 }
 async function openMethods(page: Page) {
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await rubrique(page, 'Méthodes');
   await expect(page.getByRole('heading', { name: 'Méthodes', exact: true })).toBeVisible();
 }
 /** Clavier seul : le texte du motif est tapé, puis Tab jusqu'au bouton de confirmation, puis Entrée. */
@@ -189,7 +190,7 @@ test('publier avec une note, nouvelle version, archiver et restaurer une version
   expect(keys).not.toContain('user.reprise');
 
   // Journal : Archivage, Restauration, Brouillon archivé.
-  await page.getByRole('button', { name: 'Journal', exact: true }).click();
+  await rubrique(page, 'Journal');
   await expect(page.locator('.history-audit-table')).toContainText('Archivage');
   await expect(page.locator('.history-audit-table')).toContainText('Restauration');
   await expect(page.locator('.history-audit-table')).toContainText('Brouillon archivé');

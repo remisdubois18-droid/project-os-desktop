@@ -12,6 +12,7 @@ import { IPC_INVOKE_CHANNEL } from '../../src/core/contracts/bridge';
 import { kanbanSansStatut, launch, sandbox, shot, type Sandbox } from './app';
 import { applyHostedDisplay, dragCardToPosition } from './helpers/kanban';
 import { ongletProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
 
 /** Mots remplacés à l'écran (liste de l'essai de lecture `m1-mots-ecrans`, lue dans les glossaires). */
 const MOTS = /(?<![\p{L}\p{N}_])(workflows?|objets?|traits?|Studio|dérogations?|déroger)(?![\p{L}\p{N}_])/iu;
@@ -63,7 +64,7 @@ async function createWorkspace(s: Sandbox, page: Page): Promise<void> {
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
-  await page.getByTestId('menu-model-choice').getByRole('button', { name: 'Décider plus tard' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
 }
 
 const texte = async (l: Locator): Promise<string> => (await l.allInnerTexts()).join('\n');
@@ -143,7 +144,7 @@ test('l’essai d’une méthode : la raison du moteur dit « élément », aucu
   const { app, page } = await launch(s);
   await createWorkspace(s, page);
   const m = await createRefusMethod(page, false);
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await rubrique(page, 'Méthodes');
   await page.getByRole('button', { name: `Modifier « ${m.name} » v${m.version}` }).click();
   const projetsAvant = await api<unknown[]>(page, 'projects.list', {});
   await spy(app);

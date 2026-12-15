@@ -18,6 +18,7 @@ import { p, writeDocx } from '../fixtures/documents/docx-builder';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { overwriteFile } from '../helpers/remplacer-fichier';
+import { rubrique } from './helpers/espaces';
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -32,7 +33,6 @@ async function api<T = Json>(page: Page, method: string, params?: unknown): Prom
     { method, params },
   ) as Promise<T>;
 }
-const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' });
 const frise = (page: Page) => page.getByRole('region', { name: 'Frise des étapes' });
 const CASE = 'Un visa « Favorable avec réserves » ne suffit pas';
 const SECTIONS = Array.from({ length: 13 }, (_, i) => `section_${i + 1}`);
@@ -76,7 +76,7 @@ test('visa avec réserves exclu par la méthode, sections « à rédiger » mont
   // 1. Studio, à l'écran : l'auteur coche la case dans une version 1.1.0, puis la publie.
   const brouillon = await api(page, 'methods.createDraft', { from: { key, version: '1.0.0' } });
   expect(brouillon.version).toBe('1.1.0');
-  await nav(page).getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await rubrique(page, 'Méthodes');
   await page.locator(`tr[data-method="${key}@1.1.0"]`).getByRole('button', { name: /Modifier/ }).click();
   await frise(page).getByRole('button', { name: /^1\. Cadrage/ }).click();
   const panneau = page.getByRole('region', { name: 'Étape Cadrage' });
@@ -95,7 +95,7 @@ test('visa avec réserves exclu par la méthode, sections « à rédiger » mont
   await api(page, 'projects.migrate', { id: projet.id, rev, toVersion: '1.1.0' });
 
   // 2. Claire : la ligne dit l'option ; circuit de visa sur la version 1 (13 sections à rédiger, le visa reste possible).
-  await nav(page).getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await page.locator('.project-card', { hasText: 'Portail usagers fictif' }).click();
   await ongletProjet(page, 'Étapes et jalons');
   const ligne = page.locator('[data-expected-documents] [data-evidence-level="visa"]');

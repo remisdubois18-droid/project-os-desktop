@@ -15,6 +15,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { p, writeDocx } from '../fixtures/documents/docx-builder';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -29,7 +30,6 @@ async function api<T = Json>(page: Page, method: string, params?: unknown): Prom
     { method, params },
   ) as Promise<T>;
 }
-const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' });
 const readClipboard = (app: ElectronApplication) => app.evaluate(({ clipboard }) => clipboard.readText());
 
 /** Espace, méthode « Go MEP strict » avec preuve exigée, projet, rôles nommés, PV visé en V1 puis V2 arrivée. */
@@ -69,7 +69,7 @@ async function preparer(page: Page, dossier: string) {
 }
 
 async function ouvrir(page: Page) {
-  await nav(page).getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await page.getByRole('button', { name: 'Tous', exact: true }).click();
   await page.locator('.project-card', { hasText: 'Mise en production' }).click();
   await ongletProjet(page, 'Étapes et jalons');

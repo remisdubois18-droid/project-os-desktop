@@ -9,6 +9,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { NOMS, methodeEssai } from '../fixtures/bao12/methode';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -46,8 +47,8 @@ test('matrice RACI : lettres posées, changées, retirées ; avertissements ; ca
   await item('action', 'Valider le budget');
   const liens = async () => (await api<LinkRow[]>(page, 'links.list', { projectId: project.id })).filter((l) => l.kind.startsWith('stakeholders.raci_'));
 
-  await nav.getByRole('button', { name: 'Projets', exact: true }).click();
-  await page.getByRole('button', { name: 'Refonte' }).first().click();
+  await rubrique(nav, 'Projets');
+  await ouvrirProjet(page, 'Refonte');
   await ongletProjet(page, 'Parties prenantes', { exact: true });
   await page.getByRole('tab', { name: 'Matrice RACI', exact: true }).click();
   const raci = page.locator('[data-stk="raci"]');

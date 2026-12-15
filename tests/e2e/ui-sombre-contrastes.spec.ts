@@ -6,6 +6,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import { launch, sandbox } from './app';
+import { partie, type Partie } from './helpers/espaces';
 import { releveContraste } from './helpers/sm29-releves';
 
 const KEY = 'projectos.ui.theme';
@@ -63,15 +64,21 @@ test('trois choix de thème, gardés par poste, contrastes AA écran par écran'
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Sombre');
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-  const rubriques = (await nav.locator('.nav-item .nav-label').allInnerTexts()).map((t) => t.trim()).filter(Boolean);
+  // D-348 : les rubriques de chaque partie (la partie « Projet » est éprouvée par les écrans du projet).
+  const rubriques: { p: Partie; nom: string }[] = [];
+  for (const p of ['Ma journée', 'Portefeuille', 'Studio', 'Paramètres'] as const) {
+    await partie(page, p);
+    for (const t of await nav.locator('[data-space-menu] .nav-item .nav-label, .sidebar-bottom .nav-item .nav-label').allInnerTexts()) if (t.trim()) rubriques.push({ p, nom: t.trim() });
+  }
   expect(rubriques.length, 'le menu a des rubriques').toBeGreaterThan(3);
 
   for (const mode of ['sombre', 'clair'] as const) {
     await page.evaluate(`localStorage.setItem('${KEY}', '${mode}')`);
     await page.reload();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Sombre', { timeout: 30_000 });
-    for (const nom of rubriques) {
-      await nav.locator('.nav-item', { hasText: nom }).first().click();
+    for (const { p, nom } of rubriques) {
+      await partie(page, p);
+      await nav.locator('[data-space-menu] .nav-item, .sidebar-bottom .nav-item').filter({ hasText: nom }).first().click();
       await expect(page.locator('main, .page').first()).toBeVisible();
       await verifier(`rubrique « ${nom} »`);
     }

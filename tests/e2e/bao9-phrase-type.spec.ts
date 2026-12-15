@@ -18,6 +18,7 @@ import { startSimulatedM365, type SimulatedM365 } from '../fixtures/conn-m365/si
 import { startSimulatedMail } from '../helpers/simulated/mail-server';
 import { ensureTestVault, isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -68,7 +69,7 @@ async function projectWithTwoVersions(page: Page) {
 }
 
 async function openMeeting(page: Page) {
-  await page.locator('.sidebar-sub').getByRole('button', { name: 'Refonte' }).click();
+  await ouvrirProjet(page, 'Refonte');
   await ongletProjet(page, 'Réunions', { exact: true });
   await page.locator('.meetings-row[data-item-ref="R-1"]').click();
   await expect(page.locator('.meetings-meeting[data-meeting-ref="R-1"]')).toBeVisible();
@@ -149,7 +150,7 @@ test('phrase type préremplie et modifiable : messagerie du projet, du remplissa
 
 /** Compte Microsoft 365 créé à l'écran (page « Connecteurs ») et connecté par l'adresse d'autorisation du faux service. */
 async function addAndConnect(page: Page, sim: SimulatedM365) {
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Connecteurs', exact: true }).click();
+  await rubrique(page, 'Connecteurs');
   const panel = page.locator('[data-m365-panel]');
   await panel.getByRole('button', { name: 'Ajouter un compte Microsoft 365' }).click();
   await panel.getByLabel('Nom du compte').fill('Compte de Camille');

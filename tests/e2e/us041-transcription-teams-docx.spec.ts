@@ -10,6 +10,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { TEAMS_RECENT, teamsDocx } from '../helpers/teams-docx';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 const NOTICE = { purpose: 'Rédiger le compte rendu.', controller: 'Direction de projet', recipients: 'Équipe projet', contact: 'Claire', other: '' };
 
@@ -52,8 +53,8 @@ test('transcription Teams en Word : importée, intervenants repris, brouillon pa
     const { meeting } = await api<{ meeting: { id: string } }>(page, 'meetings.schedule', { projectId: project.id, title: 'COPIL du partenaire', date: '2026-12-08' });
     await api(page, 'meetings.addAgendaPoint', { meetingId: meeting.id, title: 'Ouverture' });
     await api(page, 'recordings.setNotice', { notice: NOTICE });
-    await page.getByRole('button', { name: 'Projets', exact: true }).click();
-    await page.getByRole('button', { name: 'Partenariat' }).first().click();
+    await rubrique(page, 'Projets');
+    await ouvrirProjet(page, 'Partenariat');
     await ongletProjet(page, 'Réunions', { exact: true });
     await page.getByRole('navigation', { name: 'Réunions du projet' }).getByRole('button', { name: /R-1 / }).click();
     const panel = page.locator(`[data-recording-panel="${meeting.id}"]`);

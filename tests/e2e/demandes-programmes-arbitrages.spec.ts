@@ -11,6 +11,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot } from './app';
+import { rubrique } from './helpers/espaces';
 
 async function invoke<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -25,9 +26,7 @@ async function invoke<T>(page: Page, method: string, params: unknown): Promise<T
 }
 
 async function openSection(page: Page, label: string): Promise<void> {
-  const entry = page.getByRole('button', { name: label, exact: true });
-  if (!(await entry.isVisible())) await page.getByRole('button', { name: 'Toutes les rubriques' }).click();
-  await page.getByRole('button', { name: label, exact: true }).first().click();
+  await rubrique(page, label);
   await expect(page.getByRole('heading', { level: 1, name: label })).toBeVisible();
 }
 

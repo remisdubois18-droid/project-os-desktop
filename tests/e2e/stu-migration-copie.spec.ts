@@ -10,6 +10,7 @@ import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
 
 test('passage d’un projet à une copie de sa méthode, puis annulation', async () => {
   const s = sandbox();
@@ -44,7 +45,7 @@ test('passage d’un projet à une copie de sa méthode, puis annulation', async
   await expect(page.locator('[data-cockpit="activite"]')).toHaveCount(0);
 
   // Copie publiée au Studio.
-  await nav.getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await rubrique(nav, 'Méthodes');
   await page.getByRole('button', { name: 'Copier « Méthode simple » v1.3.0' }).click();
   await dialog.getByLabel('Nom de la méthode').fill('Méthode Mairie');
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
@@ -53,7 +54,7 @@ test('passage d’un projet à une copie de sa méthode, puis annulation', async
   await expect(dialog).toBeHidden();
 
   // Fiche du projet : copie proposée, examen, passage.
-  await nav.getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(nav, 'Projets');
   await page.getByRole('button', { name: /Travaux/ }).first().click();
   await ongletProjet(page, 'Fiche projet');
   const copies = page.getByRole('list', { name: 'Copies de la méthode du projet' });
@@ -86,7 +87,7 @@ test('passage d’un projet à une copie de sa méthode, puis annulation', async
   // Redémarrage : état conservé, l'action est toujours là.
   await app.close();
   ({ app, page } = await launch(s));
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await page.getByRole('button', { name: /Travaux/ }).first().click();
   await expect(page.getByText('Méthode simple · v1.9.0')).toBeVisible();
   await ongletProjet(page, 'Actions');
@@ -120,7 +121,7 @@ test('copie déjà utilisée par un projet : disposition non reprise, tableau de
   await page.getByRole('button', { name: 'Enregistrer le tableau de bord' }).click();
   await expect(page.locator('[data-cockpit="activite"]')).toHaveCount(0);
 
-  await nav.getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await rubrique(nav, 'Méthodes');
   await page.getByRole('button', { name: 'Copier « Méthode simple » v1.3.0' }).click();
   await dialog.getByLabel('Nom de la méthode').fill('Méthode Mairie');
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
@@ -129,7 +130,7 @@ test('copie déjà utilisée par un projet : disposition non reprise, tableau de
   await expect(dialog).toBeHidden();
 
   // Un projet utilise déjà la copie, avec le tableau de bord de la méthode.
-  await nav.getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(nav, 'Projets');
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Méthode Mairie/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
@@ -137,7 +138,7 @@ test('copie déjà utilisée par un projet : disposition non reprise, tableau de
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   await expect(page.getByText('Méthode Mairie · v1.0.0')).toBeVisible();
 
-  await nav.getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(nav, 'Projets');
   await page.getByRole('button', { name: /Travaux/ }).first().click();
   await ongletProjet(page, 'Fiche projet');
   await page.getByRole('list', { name: 'Copies de la méthode du projet' }).getByRole('button', { name: 'Examiner le passage à « Méthode Mairie »' }).click();
@@ -148,7 +149,7 @@ test('copie déjà utilisée par un projet : disposition non reprise, tableau de
   await expect(page.getByText('Méthode Mairie · v1.0.0')).toBeVisible();
 
   // Voirie garde le tableau de bord de la méthode : l'encart n'a pas été masqué par la disposition de Travaux.
-  await nav.getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(nav, 'Projets');
   await page.getByRole('button', { name: /Voirie/ }).first().click();
   await ongletProjet(page, 'Tableau de bord');
   await expect(page.locator('[data-cockpit="activite"]')).toBeVisible();

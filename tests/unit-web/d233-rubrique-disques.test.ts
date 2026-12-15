@@ -10,8 +10,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import type { StationMount, StationMounts } from '../../src/core/contracts/api/core';
-import { resolveMenu } from '../../src/core/ui/resolve';
-import { OTHER_GROUP, providedMenu } from '../../src/core/ui/templates';
+import { spaceMenu, spaceOfEntry } from '../../src/core/ui/spaces';
 import { AllowDialog, MountsView } from '../../src/renderer/features/mounts/MountsPage';
 import {
   allowMount,
@@ -283,28 +282,13 @@ describe('rang dans le menu', () => {
     expect(workspaceSections().filter((s) => s.key === 'disques-montes').map((s) => s.label)).toEqual(['Dossiers à autoriser']);
   });
 
-  it('« Personne seule » : sous « Réglages et outils » (replié), juste après « Types de fichiers lus » ; individuel comme équipe', () => {
-    for (const team of [false, true]) {
-      const plus = providedMenu('personne-seule').groups.find((g) => g.key === 'plus')!;
-      const i = plus.entries.indexOf('documents-formats');
-      expect(i, `team=${team}`).toBeGreaterThanOrEqual(0);
-      expect(plus.entries[i + 1], `team=${team}`).toBe('disques-montes');
-    }
-  });
-
-  it('« Complet » : rangée dans « Réglages et outils », juste après « Types de fichiers lus » (D-340, plus rien dans « Autres rubriques »)', () => {
-    const complet = providedMenu('complet');
-    const reglages = complet.groups.find((g) => g.key === 'reglages')!;
-    expect(reglages.label).toBe('Réglages et outils');
-    expect(reglages.entries[reglages.entries.indexOf('documents-formats') + 1]).toBe('disques-montes');
-    const r = resolveMenu(complet, available(), () => 'yes');
-    expect(r.groups.find((g) => g.key === OTHER_GROUP.key)).toBeUndefined();
-    expect(r.groups.flatMap((g) => g.entries).find((e) => e.key === 'disques-montes')?.label).toBe('Dossiers à autoriser');
-  });
-
-  it('« Essentiel » : pas rangée non plus ; elle reste atteignable par « Toutes les rubriques » (masquée ou non, jamais perdue)', () => {
-    const r = resolveMenu(providedMenu('essentiel'), available(), () => 'yes');
-    const quelquePart = [...r.groups.flatMap((g) => g.entries.map((e) => e.key)), ...r.outOfMenu.map((e) => e.key)];
-    expect(quelquePart).toContain('disques-montes');
+  it('D-348 : dans « Paramètres », groupe « Fichiers », juste après « Dossier des documents » ; jamais dans « Autres rubriques »', () => {
+    expect(spaceOfEntry('disques-montes')).toBe('parametres');
+    const groups = spaceMenu('parametres', available());
+    expect(groups.find((g) => g.key === 'autres')).toBeUndefined();
+    const fichiers = groups.find((g) => g.key === 'fichiers')!;
+    const keys = fichiers.entries.map((e) => e.key);
+    expect(keys[keys.indexOf('documents-folder') + 1]).toBe('disques-montes');
+    expect(fichiers.entries.find((e) => e.key === 'disques-montes')?.label).toBe('Dossiers à autoriser');
   });
 });

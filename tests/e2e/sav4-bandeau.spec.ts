@@ -15,6 +15,7 @@ import type { BackupProgress } from '../../src/core/contracts/api/backup';
 import { IPC_INVOKE_CHANNEL, type ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { ensureTestVault, launch, sandbox, type Sandbox } from './app';
 import { stubSaveDialog } from './w3-6-aide';
+import { rubrique } from './helpers/espaces';
 
 const PW = 'mot-de-passe-programme-e2e';
 /** Réglages du poste : `userData` de l'essai sur les sources ; en empaqueté, le profil simulé (CH-88). */
@@ -39,7 +40,7 @@ async function zoneEnPlace(page: Page): Promise<void> {
 }
 /** Retire le poste d'essai (lest compris) après la fermeture de l'application (précédent : `opening-progress.spec.ts`). */
 const retirerPoste = (p: Sandbox): void => rmSync(p.root, { recursive: true, force: true, maxRetries: 3 });
-const nav = (page: Page, name: string) => menu(page).getByRole('button', { name, exact: true }).click();
+const nav = (page: Page, name: string) => rubrique(page, name);
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(

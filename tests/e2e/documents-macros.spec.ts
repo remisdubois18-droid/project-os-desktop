@@ -10,6 +10,7 @@ import { NOTE_BINDINGS, noteMethod } from '../fixtures/documents/method';
 import { CORPUS_DIR } from '../fixtures/formats/corpus';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -32,6 +33,7 @@ test('modèle .docm : le document généré signale qu’il contient les macros 
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await api(page, 'methods.importDefinition', { definition: noteMethod() });
   await api(page, 'projects.create', { name: 'Refonte intranet', code: 'PRJ', methodKey: 'test.documents', fields: { objectif: 'Moderniser l’intranet' } });
   const t = await api<{ versions: { id: string }[] }>(page, 'documents.importTemplate', { sourcePath: join(CORPUS_DIR, 'texte', 'note.docm'), name: 'Note à macros', methodKey: 'test.documents', typeKey: 'note', metadata: 'keep', acceptActiveContent: true });
@@ -39,8 +41,8 @@ test('modèle .docm : le document généré signale qu’il contient les macros 
   await api(page, 'documents.publishTemplateVersion', { versionId: t.versions[0]!.id });
 
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-  await nav.getByRole('button', { name: 'Projets', exact: true }).click();
-  await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
+  await rubrique(nav, 'Projets');
+  await ouvrirProjet(page, 'Refonte intranet');
   await ongletProjet(page, 'Documents', { exact: true });
   await page.getByRole('button', { name: 'Générer un document' }).click();
   const dialog = page.getByRole('dialog');

@@ -10,6 +10,7 @@ import { launch, sandbox } from './app';
 import { tabUntilFocused } from './helpers/keyboard';
 import { ouvrirToutesLesVersions } from './helpers/studio-galerie';
 import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
+import { rubrique } from './helpers/espaces';
 
 async function ouvrirBrouillon(copie: string | RegExp, nom: string, options: { depliages?: boolean; pret?: RegExp } = {}) {
   const s = sandbox();
@@ -21,7 +22,7 @@ async function ouvrirBrouillon(copie: string | RegExp, nom: string, options: { d
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Frise');
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await rubrique(page, 'Méthodes');
   if (options.pret) {
     await page.getByRole('button', { name: 'Méthodes prêtes à l’emploi…' }).click();
     await page.getByRole('dialog').getByRole('button', { name: options.pret }).last().click();

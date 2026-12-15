@@ -7,6 +7,7 @@ import type { DocumentDetail } from '../../src/core/contracts/api/documents';
 import { NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(async ([method, params]) => {
@@ -33,13 +34,14 @@ test('ONE réel : import de dossier, refus, pages et pertes visibles, original e
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
     await api(page, 'methods.importDefinition', { definition: noteMethod() });
     const project = await api<{ id: string }>(page, 'projects.create', { name: 'Carnets du projet', methodKey: NOTE_METHOD_KEY });
     const status = await api<{ available: boolean; message: string }>(page, 'documents.oneStatus', { refresh: true });
     expect(status.available, status.message).toBe(true);
     const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-    await nav.getByRole('button', { name: 'Projets', exact: true }).click();
-    await page.getByRole('button', { name: 'Carnets du projet' }).first().click();
+    await rubrique(nav, 'Projets');
+    await ouvrirProjet(page, 'Carnets du projet');
     await ongletProjet(page, 'Imports', { exact: true });
     await page.getByRole('button', { name: 'Importer des documents…' }).click();
     await page.getByRole('textbox', { name: /^Dossier/ }).fill(directory);
@@ -71,7 +73,7 @@ test('ONE réel : import de dossier, refus, pages et pertes visibles, original e
     expect(readFileSync(source)).toEqual(original);
     await app.close();
     ({ app, page } = await launch(s));
-    await page.getByRole('button', { name: 'Carnets du projet' }).first().click();
+    await ouvrirProjet(page, 'Carnets du projet');
     await ongletProjet(page, 'Documents', { exact: true });
     await page.getByLabel('Rechercher (titre, statut, texte)').fill('Deuxième page');
     await expect(page.locator('.documents-row[data-item-ref="N-1"]')).toBeVisible();

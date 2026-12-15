@@ -5,22 +5,8 @@
 import { describe, expect, it } from 'vitest';
 import { existedBeforeModule } from '../../src/backend/modules/ui/service';
 import { documentFitsScope, readDocument, uiScopeSchema } from '../../src/core/ui/layout';
-import { resolveMenu, type EntryRight } from '../../src/core/ui/resolve';
-import { FIXED_BOTTOM, providedHome, providedMenu, SHELL_KEYS } from '../../src/core/ui/templates';
+import { providedHome, providedMenu, SHELL_KEYS } from '../../src/core/ui/templates';
 
-const SECTIONS = [
-  { key: SHELL_KEYS.myWork, label: 'Mon travail' },
-  { key: SHELL_KEYS.projects, label: 'Projets' },
-  { key: SHELL_KEYS.meetings, label: 'Réunions' },
-  { key: 'portfolio', label: 'Portefeuille' },
-  { key: 'studio', label: 'Méthodes' },
-  { key: 'workdays', label: 'Mes jours de travail' },
-  { key: 'journal', label: 'Journal' },
-  { key: 'extension.demo', label: 'Rubrique d’une extension' },
-  { key: SHELL_KEYS.all, label: 'Toutes les rubriques' },
-  { key: SHELL_KEYS.help, label: 'Aide' },
-];
-const all = (): EntryRight => 'yes';
 
 describe('documents de disposition', () => {
   it('portée : menu, home, dashboard:<clé de méthode> seulement (MC71-UC-13)', () => {
@@ -50,59 +36,6 @@ describe('documents de disposition', () => {
     expect(complet.groups.flatMap((g) => g.entries)).toEqual(expect.arrayContaining(['portfolio', 'studio', 'workdays', 'journal', 'backup']));
     expect(essentiel.groups.flatMap((g) => g.entries)).not.toContain('workdays');
     expect(providedHome('essentiel').encarts.map((e) => e.key)).toEqual(['overdue', 'meetings-week', 'decisions', 'proposals']);
-  });
-});
-
-describe('résolution du menu', () => {
-  it('rubrique inconnue des modèles : « Autres rubriques » ; Toutes les rubriques et Aide toujours en bas', () => {
-    const r = resolveMenu(providedMenu('complet'), SECTIONS, all);
-    expect(r.groups.at(-1)).toMatchObject({ key: 'autres', entries: [{ key: 'extension.demo' }] });
-    expect(r.bottom.map((e) => e.key)).toEqual([...FIXED_BOTTOM]);
-    expect(r.groups.flatMap((g) => g.entries.map((e) => e.key))).not.toContain(SHELL_KEYS.help);
-  });
-
-  it('« Essentiel » : rubrique connue non rangée hors du menu mais dans « Toutes les rubriques » ; inconnue dans « Autres »', () => {
-    const r = resolveMenu(providedMenu('essentiel'), SECTIONS, all);
-    const keys = r.groups.flatMap((g) => g.entries.map((e) => e.key));
-    expect(keys).toEqual(expect.arrayContaining([SHELL_KEYS.myWork, SHELL_KEYS.projects, SHELL_KEYS.meetings, 'extension.demo']));
-    expect(keys).not.toContain('studio');
-    expect(r.outOfMenu).toEqual(expect.arrayContaining([{ key: 'studio', label: 'Méthodes', reason: 'hidden' }, { key: 'journal', label: 'Journal', reason: 'hidden' }]));
-    // Rien n'est perdu : chaque rubrique est soit dans le menu, soit dans « Toutes les rubriques ».
-    const out = r.outOfMenu.map((e) => e.key);
-    for (const s of SECTIONS.filter((x) => !(FIXED_BOTTOM as readonly string[]).includes(x.key))) expect([...keys, ...out]).toContain(s.key);
-  });
-
-  it('les clés réservées « Toutes les rubriques » et « Aide » ne peuvent pas être masquées ni déplacées', () => {
-    const layout = { ...providedMenu('complet'), hidden: [SHELL_KEYS.all, SHELL_KEYS.help], groups: [{ key: 'x', label: 'X', entries: [SHELL_KEYS.help] }] };
-    const r = resolveMenu(layout, SECTIONS, all);
-    expect(r.bottom.map((e) => e.key)).toEqual([...FIXED_BOTTOM]);
-    expect(r.outOfMenu.map((e) => e.key)).not.toContain(SHELL_KEYS.help);
-  });
-
-  it('masquée par la personne : hors du menu, raison « hidden » ; clé disparue de l’application : ignorée', () => {
-    const layout = { ...providedMenu('complet'), hidden: ['journal'], groups: [{ key: 'g', label: 'G', entries: ['ancienne.rubrique', 'studio'] }] };
-    const r = resolveMenu(layout, SECTIONS, all);
-    expect(r.outOfMenu).toContainEqual({ key: 'journal', label: 'Journal', reason: 'hidden' });
-    expect(r.groups[0]!.entries.map((e) => e.key)).toEqual(['studio']);
-  });
-
-  it('droits : refusée → hors du menu (raison « denied ») sauf « afficher quand même » ; partielle → affichée', () => {
-    const rights = (k: string): EntryRight => (k === 'workdays' ? 'no' : k === 'portfolio' ? 'partial' : 'yes');
-    const r = resolveMenu(providedMenu('complet'), SECTIONS, rights);
-    const keys = r.groups.flatMap((g) => g.entries.map((e) => e.key));
-    expect(keys).toContain('portfolio');
-    expect(keys).not.toContain('workdays');
-    expect(r.outOfMenu).toContainEqual({ key: 'workdays', label: 'Mes jours de travail', reason: 'denied' });
-    const forced = resolveMenu({ ...providedMenu('complet'), shownDespiteDenied: ['workdays'] }, SECTIONS, rights);
-    expect(forced.groups.flatMap((g) => g.entries.map((e) => e.key))).toContain('workdays');
-  });
-
-  it('rubrique nouvelle (absente de `known`) marquée « nouvelle »', () => {
-    const layout = { ...providedMenu('complet'), known: SECTIONS.filter((s) => s.key !== 'extension.demo').map((s) => s.key) };
-    const r = resolveMenu(layout, SECTIONS, all);
-    const entries = r.groups.flatMap((g) => g.entries);
-    expect(entries.find((e) => e.key === 'extension.demo')?.isNew).toBe(true);
-    expect(entries.find((e) => e.key === 'studio')?.isNew).toBe(false);
   });
 });
 

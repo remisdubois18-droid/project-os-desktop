@@ -13,6 +13,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { hybride_1_1_0 } from '../../src/core/methods/library/hybride-1.1.0';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -38,7 +39,7 @@ test('modèles de livrables : dix modèles, aperçu, ajout, méthode, générati
   await api(page, 'methods.importDefinition', { definition: hybride_1_1_0 });
   const project = await api<{ id: string }>(page, 'projects.create', { name: 'Projet livrables', methodKey: hybride_1_1_0.key, fields: { objectifs: 'Objectifs du projet livrables' } });
 
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Modèles de documents', exact: true }).click();
+  await rubrique(page, 'Modèles de documents');
   const dialog = page.getByRole('dialog');
   const lib = page.locator('.documents-library');
   await expect(lib.locator('[data-library]')).toHaveCount(10); // x-e (mandat D-288) : dossier d'exploitation ajouté (essai recalé, note x-e).
@@ -94,7 +95,7 @@ test('modèles de livrables : dix modèles, aperçu, ajout, méthode, générati
   expect(absents).not.toContain('nom');
   expect(absents).not.toContain('objectifs');
 
-  await page.getByRole('button', { name: 'Projet livrables' }).first().click();
+  await ouvrirProjet(page, 'Projet livrables');
   // Méthode 1.1.0 : le type Document a son propre onglet « Registre des documents » (sans homonyme, aucune clé) ; le
   // document généré y est un élément.
   await ongletProjet(page, 'Registre des documents', { exact: true });
@@ -119,7 +120,7 @@ test('bilan de projet v2 : étapes, jalon, nombres d’éléments et totaux du b
   const detail = await api<{ project: { rev: number } }>(page, 'projects.get', { id: project.id });
   await api(page, 'phases.decide', { projectId: project.id, rev: detail.project.rev, phaseKey: 'cadrage', kind: 'derogation', comment: 'Décision du parcours' });
 
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Modèles de documents', exact: true }).click();
+  await rubrique(page, 'Modèles de documents');
   const lib = page.locator('.documents-library');
   await lib.getByRole('button', { name: 'Aperçu de Bilan de projet (modèle générique)' }).click();
   const dialog = page.getByRole('dialog');

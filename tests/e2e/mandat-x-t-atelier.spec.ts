@@ -12,6 +12,7 @@ import { launch } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { api, ouvrirSondages, type SurveyLite } from '../fixtures/sondages/e2e';
 import { fromTemplate } from '../../src/core/surveys';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 const PRESENTS = ['Marie Martin', 'Paul Durand'];
 const IDEE = 'Afficher les horaires à l’entrée';
@@ -75,8 +76,8 @@ test('atelier : sondage créé et répondu depuis la réunion, action proposée 
     // 3. Coupure avant l'examen : fermeture, relance ; la proposition attend, aucune action créée.
     await app.close();
     ({ app, page } = await launch(s));
-    await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
-    await page.getByRole('button', { name: 'Chantier' }).first().click();
+    await rubrique(page, 'Projets');
+    await ouvrirProjet(page, 'Chantier');
     expect((await api<{ status: string }[]>(page, 'proposals.list', { projectId })).map((p) => p.status)).toEqual(['pending']);
     const actions = async () => (await api<{ title: string; deletedAt: string | null }[]>(page, 'items.list', { projectId, typeKeys: ['action'] })).filter((i) => !i.deletedAt).map((i) => i.title);
     expect(await actions()).toEqual([]);

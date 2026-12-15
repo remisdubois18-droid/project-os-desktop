@@ -14,6 +14,7 @@ import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { isoToday, launch, sandbox, shot } from './app';
 import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -27,7 +28,6 @@ async function api<T>(page: Page, method: string, params?: unknown): Promise<T> 
   ) as Promise<T>;
 }
 
-const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' });
 
 test('estimation à trois points : aide du Studio, publication, saisie 2-4-12 → charge estimée 5, comptée dans l’onglet Charge', async () => {
   test.setTimeout(300_000);
@@ -40,11 +40,12 @@ test('estimation à trois points : aide du Studio, publication, saisie 2-4-12 �
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   const method = pilotageSimpleMethod();
   await api(page, 'methods.importDefinition', { definition: method });
 
   // 1. Studio : nouvelle version, aide « Estimation à trois points » sur « Action », case cochée.
-  await nav(page).getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await rubrique(page, 'Méthodes');
   await page.getByRole('button', { name: `Nouvelle version de « ${method.name} » v${method.version}` }).click();
   const next = await dialog.getByLabel('Version').inputValue();
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
@@ -79,8 +80,8 @@ test('estimation à trois points : aide du Studio, publication, saisie 2-4-12 �
   await api(page, 'items.create', { projectId: project.id, typeKey: 'action', title: 'Une seule', fields: { optimiste: 3 } });
 
   // 3. Saisie dans la carte : ordre faux refusé avec la phrase, puis 2, 4, 12 → 5.
-  await nav(page).getByRole('button', { name: 'Projets', exact: true }).click();
-  await page.getByRole('button', { name: 'Chantier' }).first().click();
+  await rubrique(page, 'Projets');
+  await ouvrirProjet(page, 'Chantier');
   await page.getByRole('button', { name: 'Recette' }).first().click();
   await dialog.getByLabel('Optimiste').fill('5');
   await dialog.getByLabel('Probable').fill('4');

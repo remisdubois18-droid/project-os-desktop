@@ -12,6 +12,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { CSV_BOM, csvLines } from '../../src/core/domain/csv';
 import { launch, sandbox, shot } from './app';
+import { rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -51,7 +52,7 @@ test('S35-b : reprise coupée au milieu d’« Appliquer », rejeu sans doublon,
     const items = async () => (await api<{ ref: string; title: string; deletedAt: string | null }[]>(page, 'items.list', { projectId: project.id, typeKeys: ['action'] })).filter((i) => !i.deletedAt).map((i) => [i.ref, i.title]);
     const before = fileText();
 
-    await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Connecteurs', exact: true }).click();
+    await rubrique(page, 'Connecteurs');
     await page.getByRole('button', { name: 'Détail de « Suivi du prestataire »' }).click();
     await page.getByRole('button', { name: 'Analyser la synchronisation' }).click();
     await expect(page.locator('tr[data-status="create"]')).toHaveCount(3);

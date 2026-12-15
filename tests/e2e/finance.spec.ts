@@ -9,6 +9,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { withRecommendedFinance } from '../../src/core/finance/recommended';
 import { launch, sandbox, shot } from './app';
+import { ouvrirProjet } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
 import { holidayDates } from '../../src/core/domain/public-holidays';
 import { pickPerson } from './helpers/personne';
@@ -67,6 +68,7 @@ test('budget expliqué, dépassements, annulation, charge au-delà de la capacit
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await publishTestMethod(page);
 
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
@@ -157,7 +159,7 @@ test('budget expliqué, dépassements, annulation, charge au-delà de la capacit
   // Fermer et relancer : budget, capacité et surcharge conservés.
   await app.close();
   ({ app, page } = await launch(s));
-  await page.getByRole('button', { name: 'Projet chiffré' }).first().click();
+  await ouvrirProjet(page, 'Projet chiffré');
   await ongletProjet(page, 'Budget', { exact: true });
   await expect(page.locator('[data-finance="total-planned"]')).toContainText(eur('10 000'));
   await expect(page.locator('[data-finance="alertes"]')).toContainText('B-1 « Serveurs » : commandé');
@@ -176,6 +178,7 @@ test('capacité : deux ressources dont les noms ne diffèrent que par un accent 
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   // Les méthodes fournies n'ont plus de charge d'exemple (retrait avant diffusion) : méthode de test publiée explicitement.
   await publishTestMethod(page);
   await page.getByRole('button', { name: 'Nouveau projet' }).click();

@@ -90,6 +90,7 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | 52 | GLPI : tickets d'un projet lus sans fichier (clé d'accès personnelle, GLPI 10 à 12, simulé) | D-347 |
 | — | Transcription Teams téléchargée en Word importée (source de propositions) | D-355 |
 | 63 | Assistant pour tous les projets, avec recherche par le sens (22/22 au jeu d’évaluation) | D-354 |
+| — | Cinq parties (Ma journée, Portefeuille, Projet, Studio, Paramètres), menu du projet à gauche en Piloter / Gouverner / Produire | D-348 |
 | — | Méthodes prêtes à l’emploi proposées dans « Nouveau projet » ; modèles de documents fournis face à une méthode, au Studio | D-356 |
 
 Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre-decisions.spec.ts`,
@@ -116,5 +117,6 @@ Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre
 - Partie locale séparée (D-331) : processus séparé et clé du poste (DPAPI) non encore éprouvés sur un vrai poste Windows.
 - Accessibilité (D-336) : mesure automatique axe (WCAG 2.1 A/AA) verte sur les écrans principaux, clair et sombre
   (`acc-ecrans-principaux.spec.ts`) ; aucun audit RGAA complet ni parcours avec lecteur d'écran par une personne.
-- Menu par activité (D-340) : le critère de l'audit (5 tâches trouvées en moins de 30 s) demande un test avec de vraies
-  personnes, non mené.
+- Cinq parties (D-348, remplace le menu par activité de D-340) : le critère de l'audit (5 tâches trouvées en moins de 30 s)
+  demande un test avec de vraies personnes, non mené ; les guides 01 et 04 et leurs captures décrivent encore l'ancien menu ;
+  les réglages de menu de la partie locale (module `ui`) ne servent plus à l'écran.

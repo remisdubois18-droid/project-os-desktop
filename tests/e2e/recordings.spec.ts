@@ -15,6 +15,7 @@ import { startSimulatedAssistantServer } from '../helpers/simulated/assistant-se
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -55,7 +56,7 @@ test('enregistrements : pas de durée par défaut, notice, accord, import audio,
 
     // 1. Section « Enregistrements » : aucune règle de conservation, aucune notice.
     const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-    await nav.getByRole('button', { name: 'Enregistrements', exact: true }).click();
+    await rubrique(nav, 'Enregistrements');
     await expect(page.getByRole('heading', { level: 1, name: 'Enregistrements' })).toBeVisible();
     await expect(page.getByText('Aucune durée de conservation n’est réglée par défaut', { exact: false }).first()).toBeVisible();
     for (const k of ['audio', 'transcript']) await expect(page.locator(`[data-retention="${k}"]`)).toContainText('aucune (rien n’est supprimé)');
@@ -129,7 +130,7 @@ test('enregistrements : pas de durée par défaut, notice, accord, import audio,
     await expect(page.getByText('enregistrement : retiré')).toBeVisible();
 
     // 7. Moteur de transcription externe : configurable contre le serveur simulé, jamais activable sans clé.
-    await nav.getByRole('button', { name: 'Services d’IA', exact: true }).click();
+    await rubrique(nav, 'Services d’IA');
     // Moteur embarqué (R-34) : implémenté et activable après auto-test ; le parcours local est dans local-stt.spec.ts.
     await expect(page.locator('[data-provider="transcription-local"] .badge')).toHaveText('Testé (tests automatisés du dépôt)');
     await expect(page.locator('[data-provider="transcription-local"]').getByRole('button', { name: 'Configurer…' })).toBeVisible();
@@ -183,8 +184,8 @@ test('capture du micro depuis l’écran de la réunion (source audio simulée) 
     const { meeting } = await api<{ meeting: { id: string } }>(page, 'meetings.schedule', { projectId: project.id, title: 'Comité de pilotage', date: '2026-10-01' });
     await api(page, 'recordings.setNotice', { notice: { purpose: 'Rédiger le compte rendu.', controller: 'Direction de projet', recipients: 'Équipe projet', contact: 'Camille Test', other: '' } });
     // Sans accord : le micro n'est jamais armé, le bouton est inactif.
-    await page.getByRole('button', { name: 'Projets', exact: true }).click();
-    await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
+    await rubrique(page, 'Projets');
+    await ouvrirProjet(page, 'Refonte intranet');
     await ongletProjet(page, 'Réunions', { exact: true });
     await page.getByRole('navigation', { name: 'Réunions du projet' }).getByRole('button', { name: /R-1 Comité de pilotage/ }).click();
     const panel = page.locator(`[data-recording-panel="${meeting.id}"]`);

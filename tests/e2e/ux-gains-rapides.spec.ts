@@ -9,8 +9,9 @@ import { expect, test, type Locator } from '@playwright/test';
 import { join } from 'node:path';
 import { addDays } from '../../src/core/domain/dates';
 import { isoToday, launch, sandbox, shot } from './app';
-import { ongletProjet } from './helpers/onglets-projet';
+import { ongletProjet, rubriqueProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
+import { rubrique } from './helpers/espaces';
 
 /** L'élément est visible et entièrement dans son conteneur (pas coupé par une ellipse). */
 async function expectInside(inner: Locator, outer: Locator): Promise<void> {
@@ -32,6 +33,7 @@ test('gains rapides U1 : retard visible, décision, réunion tenue, menu, tablea
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
 
   // R4 : la méthode simple est proposée d'abord ; Objectif et Responsable visibles sans « Paramètres avancés ».
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
@@ -52,7 +54,7 @@ test('gains rapides U1 : retard visible, décision, réunion tenue, menu, tablea
   await expect(start).toContainText('Commencez par');
   await shot(page, 'u1-r11-tableau-de-bord-vide');
   await start.getByRole('button', { name: 'compléter la fiche du projet' }).click();
-  await expect(page.getByRole('tab', { name: 'Fiche projet' })).toHaveAttribute('aria-selected', 'true');
+  await expect(rubriqueProjet(page, 'Fiche projet')).toHaveAttribute('aria-current', 'page');
   await expect(page.getByText(/Méthode : Méthode simple, version 1\.9\.0/)).toBeVisible();
   await expect(page.getByText('Méthode Méthode')).toHaveCount(0);
   await ongletProjet(page, 'Tableau de bord');
@@ -155,13 +157,13 @@ test('gains rapides U1 : retard visible, décision, réunion tenue, menu, tablea
   await dialog.getByRole('button', { name: 'Annuler' }).click();
 
   // R1 : la carte du projet signale le retard.
-  await page.getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await expect(page.locator('.project-card [data-overdue="true"]')).toContainText('1 élément en retard');
   await shot(page, 'u1-r1-carte-projet', { hideNotifications: true });
 
   // Portefeuille (MC73-UB-10) : la Méthode simple (1.7.0 et suivantes) a le registre des risques (FUN-01, D-312), son projet n'est donc
   // plus exclu de la synthèse des risques (l'exclusion elle-même reste éprouvée par les essais du portefeuille).
-  await page.getByRole('button', { name: 'Portefeuille', exact: true }).click();
+  await rubrique(page, 'Portefeuille');
   await expect(page.locator('.portfolio-total .portfolio-exclusion', { hasText: '1 projet est exclu' })).toHaveCount(0);
 
   // R12 et garde du Studio (U-11 fait par la coordination ; U11-3, U11-1) : dialogue explicite, jamais le refus implicite
@@ -181,13 +183,13 @@ test('gains rapides U1 : retard visible, décision, réunion tenue, menu, tablea
     await garde.getByRole('button', { name: bouton }).click();
     await expect(garde).toBeHidden();
   };
-  await page.getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await rubrique(page, 'Méthodes');
   await page.getByRole('button', { name: 'Copier « Méthode simple » v1.3.0' }).click();
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
   await expect(page.getByRole('heading', { name: /Méthode simple \(copie\)/ })).toBeVisible();
   await page.getByLabel('Nom de la méthode').fill('Méthode de démonstration');
   await expect(page.getByText('Modifications non enregistrées')).toBeVisible();
-  await page.getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await rubrique(page, 'Méthodes');
   await repondre('Continuer à modifier');
   expect(dialogs).toHaveLength(1);
   await expect(page.getByLabel('Nom de la méthode')).toHaveValue('Méthode de démonstration');
@@ -197,7 +199,7 @@ test('gains rapides U1 : retard visible, décision, réunion tenue, menu, tablea
   expect(dialogs).toHaveLength(2);
   expect(dialogs[1]).toBe(dialogs[0]);
   await expect(page.getByLabel('Nom de la méthode')).toHaveValue('Méthode de démonstration');
-  await page.getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await rubrique(page, 'Méthodes');
   await repondre('Quitter sans enregistrer');
   expect(dialogs).toHaveLength(3);
   expect(natives, 'aucune boîte du système').toEqual([]);

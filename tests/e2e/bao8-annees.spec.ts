@@ -17,8 +17,8 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { withRecommendedFinance } from '../../src/core/finance/recommended';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
 
-const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' });
 const eur = (s: string) => new RegExp(s.replace(' ', '\\s') + '\\s€');
 
 const api = async <T>(page: Page, method: string, params: unknown): Promise<T> =>
@@ -42,6 +42,7 @@ test('plusieurs années : fin et répartition saisies sur la ligne, rangées par
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
 
   // Méthode : l'exemple du budget, qui désigne « Fin de la ligne » et « Répartition prévue » ; publiée.
   const draft = await api<{ key: string; version: string; definition: MethodDefinition }>(page, 'methods.createDraft', { from: { key: 'builtin.simple', version: '1.3.0' }, key: 'test.annees', name: 'Méthode années' });
@@ -51,7 +52,7 @@ test('plusieurs années : fin et répartition saisies sur la ligne, rangées par
   await api(page, 'methods.updateDraft', { key: draft.key, version: draft.version, definition });
   await api(page, 'methods.publish', { key: draft.key, version: draft.version });
 
-  await nav(page).getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Méthode années/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();

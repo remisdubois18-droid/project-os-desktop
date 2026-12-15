@@ -6,6 +6,7 @@ import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
 import { writeDocx } from '../fixtures/documents/docx-builder';
 import { launch, sandbox } from './app';
+import { rubrique } from './helpers/espaces';
 
 const R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 
@@ -27,7 +28,7 @@ test('modèle avec contenu actif : signalé, import sur confirmation explicite, 
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Contenu actif');
 
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Modèles de documents', exact: true }).click();
+  await rubrique(page, 'Modèles de documents');
   await page.getByRole('button', { name: 'Importer un modèle…' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel(/^Fichier modèle/).fill(file);

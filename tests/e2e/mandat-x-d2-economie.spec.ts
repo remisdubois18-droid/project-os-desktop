@@ -19,6 +19,7 @@ import { formatAmount } from '../../src/core/finance/format';
 import { withRecommendedFinance } from '../../src/core/finance/recommended';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -82,8 +83,8 @@ test('économie approuvée : constater plus tard, libérer, annuler, réaffecter
     await approve('Marché renégocié', -500);
 
     const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-    await nav.getByRole('button', { name: 'Projets', exact: true }).click();
-    await page.getByRole('button', { name: 'Médiathèque' }).first().click();
+    await rubrique(nav, 'Projets');
+    await ouvrirProjet(page, 'Médiathèque');
     await ongletProjet(page, 'Impacts et fins réelles', { exact: true });
 
     const section = page.locator('[data-changes="budget"]');
@@ -187,7 +188,7 @@ test('économie approuvée : constater plus tard, libérer, annuler, réaffecter
 
     // Relance : la trace est gardée, un second effet est refusé.
     ({ app, page } = await launch(s));
-    await page.getByRole('button', { name: 'Médiathèque' }).first().click();
+    await ouvrirProjet(page, 'Médiathèque');
     await ongletProjet(page, 'Impacts et fins réelles', { exact: true });
     const again = page.locator('[data-changes="budget"] [data-budget-report="C-2"]');
     await expect(again).toContainText('Effet déjà posé (économie réaffectée : de B-1 vers B-2) : un second effet est refusé tant que cette trace existe.');
