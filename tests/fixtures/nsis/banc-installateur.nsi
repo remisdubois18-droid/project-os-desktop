@@ -3,13 +3,13 @@
 ; Compilé par tests/unit/d341-installateur-libreoffice.test.ts avec le makensis du cache d'electron-builder.
 Unicode true
 !pragma warning error all
-!include MUI2.nsh
 !define PRODUCT_NAME "Project OS"
 !define APP_EXECUTABLE_FILENAME "Project OS.exe"
 Var hasPerUserInstallation
 Var hasPerMachineInstallation
 Var perUserInstallationFolder
 Var perMachineInstallationFolder
+Var installMode
 !macro _isUpdated _a _b _t _f
   StrCmp "" "x" `${_t}` `${_f}`
 !macroend
@@ -22,7 +22,9 @@ Var perMachineInstallationFolder
 Var oldDesktopLink
 Var oldStartMenuLink
 !endif
+; Même ordre qu'electron-builder : le fichier inclus vient avant MUI2 (en-tête commun), les pages après.
 !include "${POS_INSTALLER_NSH}"
+!include MUI2.nsh
 OutFile "${POS_OUT}"
 InstallDir "C:\\posinst"
 RequestExecutionLevel user
@@ -40,6 +42,7 @@ Function .onInit
   StrCpy $hasPerMachineInstallation "0"
   StrCpy $perUserInstallationFolder ""
   StrCpy $perMachineInstallationFolder ""
+  StrCpy $installMode CurrentUser
   !insertmacro customInit
 FunctionEnd
 !ifndef BUILD_UNINSTALLER

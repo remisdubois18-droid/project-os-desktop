@@ -40,6 +40,14 @@ Points ouverts pour le propriétaire :
 - **LibreOffice** : l'installateur pèse environ 360 Mo de plus, que la case soit cochée ou non. L'installation par
   extraction administrative du MSI (sans droits d'administrateur) n'a jamais été exécutée sur un vrai Windows ; si une
   règle de l'organisation interdit `msiexec`, l'installation de Project OS le dit et continue sans LibreOffice.
+  À vérifier à la recette Windows (journal `%TEMP%\project-os-libreoffice.log`) : que l'extraction range bien le runtime
+  Visual C++ dans `System64` (copies x64 seules recopiées à côté de `soffice.exe`, les copies ARM64 de même nom sont
+  écartées) et ses polices dans `Fonts` (rangées dans `LibreOffice\share\fonts\truetype`), puis que LibreOffice démarre
+  et convertit sur un poste sans runtime Visual C++ installé. Installation « pour tous les utilisateurs » : la page n'est
+  pas proposée (LibreOffice s'installe par compte). Mise à jour silencieuse (D-338) : le dernier choix est gardé ; un
+  poste qui n'a jamais choisi n'en reçoit pas. Taille : installateur léger estimé à environ 540 Mo, complet à environ
+  900 Mo, sous la limite de 1,5 Gio des mises à jour (`UPDATE_INSTALLER_MAX_BYTES`) ; estimation, non mesurée sur un
+  installateur construit.
   Composants de LibreOffice sous GPL ou LGPL : les sources sont publiées par la Document Foundation (lien dans
   `LISEZMOI-LIBREOFFICE.txt`) ; une offre écrite de Project OS reste à décider, comme pour Java.
 - **Offre de sources GPLv2 (Java)** : le runtime est un binaire Temurin non modifié dont les sources sont publiées par

@@ -91,7 +91,7 @@ export function locateConverter(): { path: string | null; disabled: boolean; con
     return { path: executable(env) ? env : null, disabled: false, configured: true };
   }
   // LibreOffice installé avec Project OS (D-341) : version connue, retenue avant tout autre.
-  const bundled = process.platform === 'win32' ? bundledLibreOffice() : null;
+  const bundled = converterProcess.platform === 'win32' ? bundledLibreOffice(converterProcess.env) : null;
   if (bundled && executable(bundled)) return { path: bundled, disabled: false, configured: false };
   const names = process.platform === 'win32' ? ['soffice.exe', 'soffice.com'] : ['soffice', 'libreoffice'];
   for (const dir of (process.env['PATH'] ?? '').split(delimiter).filter(Boolean)) {

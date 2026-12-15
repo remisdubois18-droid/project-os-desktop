@@ -52,39 +52,58 @@
 !define POS_LO_MARK "${POS_LO_DIR}\project-os-libreoffice.txt"
 !define POS_LO_REG "Software\Project OS"
 
-!ifndef BUILD_UNINSTALLER
+; Les fonctions de la page sont définies DANS la macro customPageAfterChangeDir : electron-builder insère ce fichier
+; avant `!include MUI2.nsh` (en-tête commun), mais développe cette macro après, au niveau des pages de l'installateur
+; (assistedInstaller.nsh) ; MUI_HEADER_TEXT n'existe qu'à partir de là. Le désinstallateur ne la développe pas.
+!macro customPageAfterChangeDir
 Var posLoChoice
 Var posLoCheckbox
 
-; Choix initial : option de ligne de commande, sinon le dernier choix gardé, sinon « oui ».
+; Choix initial : option de ligne de commande, sinon le dernier choix gardé, sinon « oui » à une installation et « non »
+; à une mise à jour silencieuse d'un poste qui n'a jamais eu à choisir (aucun LibreOffice imposé par une mise à jour).
+; Installation « pour tous les utilisateurs » : LibreOffice n'est pas proposé (il s'installe par compte).
 Function posLibreOfficeInitChoice
-  StrCpy $posLoChoice "1"
+  Push $0
+  Push $1
+  Push $2
   ReadRegStr $0 HKCU "${POS_LO_REG}" "LibreOffice"
   ${If} $0 == "0"
+  ${OrIf} $0 == "1"
+    StrCpy $posLoChoice $0
+  ${ElseIf} ${Silent}
+  ${AndIf} ${isUpdated}
     StrCpy $posLoChoice "0"
+  ${Else}
+    StrCpy $posLoChoice "1"
   ${EndIf}
   ${GetParameters} $1
   ClearErrors
   ${GetOptions} $1 "/LIBREOFFICE=" $2
   ${IfNot} ${Errors}
     ${If} $2 == "0"
-      StrCpy $posLoChoice "0"
-    ${ElseIf} $2 == "1"
-      StrCpy $posLoChoice "1"
+    ${OrIf} $2 == "1"
+      StrCpy $posLoChoice $2
     ${EndIf}
   ${EndIf}
+  Pop $2
+  Pop $1
+  Pop $0
 FunctionEnd
 
 Function posLibreOfficePage
+  ${If} $installMode == "all"
+    StrCpy $posLoChoice "0"
+    Abort
+  ${EndIf}
   !insertmacro MUI_HEADER_TEXT "LibreOffice" "Aperçu fidèle des documents, export PDF et diapositives en séance"
   nsDialogs::Create 1018
   Pop $0
   ${If} $0 == error
     Abort
   ${EndIf}
-  ${NSD_CreateLabel} 0 0 100% 64u "Project OS emploie LibreOffice pour afficher fidèlement les documents Word, Excel et PowerPoint, les exporter en PDF et projeter les diapositives en séance. Sans LibreOffice, Word, Excel et PowerPoint du poste prennent le relais s'ils sont installés.$\r$\n$\r$\nLibreOffice ${POS_LO_VERSION} est fourni avec cette installation ; il s'installe pour votre compte seulement, sans droits d'administrateur (environ 1 Go sur le disque). La désinstallation de Project OS le retire."
+  ${NSD_CreateLabel} 0 0 100% 96u "Project OS emploie LibreOffice pour afficher fidèlement les documents Word, Excel et PowerPoint, les exporter en PDF et projeter les diapositives en séance. Sans LibreOffice, Word, Excel et PowerPoint du poste prennent le relais s'ils sont installés.$\r$\n$\r$\nLibreOffice ${POS_LO_VERSION} est fourni avec cette installation. Il s'installe pour votre compte seulement, sans droits d'administrateur (environ 1,5 Go sur le disque, quelques minutes). La désinstallation de Project OS le retire."
   Pop $0
-  ${NSD_CreateCheckbox} 0 74u 100% 12u "Installer LibreOffice ${POS_LO_VERSION}"
+  ${NSD_CreateCheckbox} 0 104u 100% 12u "Installer LibreOffice ${POS_LO_VERSION}"
   Pop $posLoCheckbox
   ${If} $posLoChoice == "1"
     ${NSD_Check} $posLoCheckbox
@@ -93,16 +112,20 @@ Function posLibreOfficePage
 FunctionEnd
 
 Function posLibreOfficeLeave
+  Push $0
   ${NSD_GetState} $posLoCheckbox $0
   ${If} $0 == ${BST_CHECKED}
     StrCpy $posLoChoice "1"
   ${Else}
     StrCpy $posLoChoice "0"
   ${EndIf}
+  Pop $0
 FunctionEnd
 
-; Rend dans $0 la version inscrite par une installation précédente ("" sinon).
+; Version inscrite par une installation précédente, sur la pile ("" sinon).
 Function posLibreOfficeInstalledVersion
+  Push $0
+  Push $1
   StrCpy $0 ""
   ${If} ${FileExists} "${POS_LO_SOFFICE}"
   ${AndIf} ${FileExists} "${POS_LO_MARK}"
@@ -113,23 +136,94 @@ Function posLibreOfficeInstalledVersion
       FileClose $1
     ${EndIf}
   ${EndIf}
+  Pop $1
+  Exch $0
+FunctionEnd
+
+; Machine d'un fichier PE (chemin sur la pile) : "8664" pour x64, autre valeur ou "" sinon. Le MSI dépose dans le dossier
+; System64 les copies x64 ET ARM64 du runtime Visual C++ (mêmes noms) : seules les copies x64 sont gardées.
+Function posPeMachine
+  Exch $0
+  Push $1
+  Push $2
+  Push $3
+  Push $4
+  StrCpy $4 ""
+  ClearErrors
+  FileOpen $1 $0 r
+  ${IfNot} ${Errors}
+    FileSeek $1 60
+    FileReadByte $1 $2
+    FileReadByte $1 $3
+    IntOp $3 $3 << 8
+    IntOp $2 $2 + $3
+    FileReadByte $1 $3
+    IntOp $3 $3 << 16
+    IntOp $2 $2 + $3
+    FileSeek $1 $2
+    FileReadByte $1 $3
+    ${If} $3 == 80 ; « P » de « PE\0\0 »
+      FileSeek $1 4 CUR
+      FileReadByte $1 $2
+      FileReadByte $1 $3
+      IntOp $3 $3 << 8
+      IntOp $2 $2 + $3
+      IntFmt $4 "%X" $2
+    ${EndIf}
+    FileClose $1
+  ${EndIf}
+  StrCpy $0 $4
+  Pop $4
+  Pop $3
+  Pop $2
+  Pop $1
+  Exch $0
 FunctionEnd
 
 Function posLibreOfficeInstall
+  Push $0
+  Push $1
+  Push $2
+  Push $3
+  Push $R0
   StrCpy $R0 "$INSTDIR\resources\libreoffice\LibreOffice.msi"
-  ${If} $posLoChoice == "1"
+  ${If} $installMode == "all"
+    StrCpy $posLoChoice "0"
+    DetailPrint "Installation pour tous les utilisateurs : LibreOffice n'est pas installé (il s'installe pour un compte)."
+  ${ElseIf} $posLoChoice == "1"
     Call posLibreOfficeInstalledVersion
+    Pop $0
     ${If} $0 == "${POS_LO_VERSION}"
       DetailPrint "LibreOffice ${POS_LO_VERSION} déjà installé pour ce compte : conservé."
     ${ElseIf} ${FileExists} $R0
       RMDir /r "${POS_LO_DIR}"
       CreateDirectory "${POS_LO_DIR}"
       DetailPrint "Installation de LibreOffice ${POS_LO_VERSION} pour ce compte (quelques minutes)…"
-      ExecWait '"$SYSDIR\msiexec.exe" /a "$R0" /qn TARGETDIR="${POS_LO_DIR}"' $1
+      ExecWait '"$SYSDIR\msiexec.exe" /a "$R0" /qn /l*v "$TEMP\project-os-libreoffice.log" TARGETDIR="${POS_LO_DIR}"' $1
       ${If} $1 == 0
       ${AndIf} ${FileExists} "${POS_LO_SOFFICE}"
-        ; Runtime Visual C++ fourni par le MSI pour System32 : déployé à côté de soffice.exe (déploiement local).
-        CopyFiles /SILENT "${POS_LO_DIR}\System64\*.dll" "${POS_LO_DIR}\LibreOffice\program"
+        ; Runtime Visual C++ (prévu pour System32 par le MSI) : copies x64 seulement, à côté de soffice.exe.
+        FindFirst $2 $3 "${POS_LO_DIR}\System64\*.dll"
+        ${DoWhile} $3 != ""
+          Push "${POS_LO_DIR}\System64\$3"
+          Call posPeMachine
+          Pop $0
+          ${If} $0 == "8664"
+            CopyFiles /SILENT "${POS_LO_DIR}\System64\$3" "${POS_LO_DIR}\LibreOffice\program"
+          ${Else}
+            DetailPrint "Runtime Visual C++ : $3 ignoré (machine $0, pas x64)."
+          ${EndIf}
+          FindNext $2 $3
+        ${Loop}
+        FindClose $2
+        ${IfNot} ${FileExists} "${POS_LO_DIR}\LibreOffice\program\vcruntime140.dll"
+        ${AndIfNot} ${FileExists} "$SYSDIR\vcruntime140.dll"
+          DetailPrint "Runtime Visual C++ x64 introuvable : LibreOffice pourrait ne pas démarrer (journal : $TEMP\project-os-libreoffice.log)."
+        ${EndIf}
+        ; Polices fournies par LibreOffice (prévues pour le dossier Fonts de Windows) : rangées dans ses polices propres.
+        CreateDirectory "${POS_LO_DIR}\LibreOffice\share\fonts\truetype"
+        CopyFiles /SILENT "${POS_LO_DIR}\Fonts\*.*" "${POS_LO_DIR}\LibreOffice\share\fonts\truetype"
+        RMDir /r "${POS_LO_DIR}\Fonts"
         RMDir /r "${POS_LO_DIR}\System64"
         RMDir /r "${POS_LO_DIR}\System"
         Delete "${POS_LO_DIR}\*.msi"
@@ -139,7 +233,7 @@ Function posLibreOfficeInstall
         DetailPrint "LibreOffice ${POS_LO_VERSION} installé : ${POS_LO_DIR}"
       ${Else}
         RMDir /r "${POS_LO_DIR}"
-        DetailPrint "LibreOffice n'a pas pu être installé (code $1) ; Project OS fonctionne sans lui."
+        DetailPrint "LibreOffice n'a pas pu être installé (code $1, journal : $TEMP\project-os-libreoffice.log) ; Project OS fonctionne sans lui."
         ${IfNot} ${Silent}
           MessageBox MB_OK|MB_ICONEXCLAMATION "LibreOffice n'a pas pu être installé (code $1).$\r$\n$\r$\nProject OS est installé et fonctionne sans lui : Word, Excel et PowerPoint du poste prennent le relais s'ils sont présents. Vous pourrez relancer cette installation plus tard."
         ${EndIf}
@@ -151,13 +245,18 @@ Function posLibreOfficeInstall
       RMDir /r "${POS_LO_DIR}"
     ${EndIf}
   ${EndIf}
-  WriteRegStr HKCU "${POS_LO_REG}" "LibreOffice" $posLoChoice
+  ${If} $installMode != "all"
+    WriteRegStr HKCU "${POS_LO_REG}" "LibreOffice" $posLoChoice
+  ${EndIf}
   ; L'installateur de LibreOffice ne sert plus une fois le choix appliqué : il ne reste pas sur le disque.
   Delete $R0
+  Pop $R0
+  Pop $3
+  Pop $2
+  Pop $1
+  Pop $0
 FunctionEnd
-!endif
 
-!macro customPageAfterChangeDir
   Page custom posLibreOfficePage posLibreOfficeLeave
 !macroend
 
