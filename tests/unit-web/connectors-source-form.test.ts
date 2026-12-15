@@ -64,9 +64,9 @@ const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, 
 const form = (catalog: ConnectorCatalogEntry[]) => renderToStaticMarkup(createElement(RestSourceForm, { catalog, value: null, onChange: () => undefined, idBase: 's' }));
 
 describe('R-11 a : le choix suit les entrées activables du catalogue', () => {
-  it('catalogue de la version : seuls les descripteurs fournis (Redmine, GitLab, OpenProject, Azure DevOps Server, Jira Cloud, Jira par requête, Trello, GitHub) sont offerts ; le descripteur d’essai, absent du catalogue, ne l’est pas ; entrée « conçue » : rien', async () => {
+  it('catalogue de la version : seuls les descripteurs fournis (Redmine, GitLab, OpenProject, Azure DevOps Server, Jira Cloud, Jira par requête, Trello, GitHub, GLPI) sont offerts ; le descripteur d’essai, absent du catalogue, ne l’est pas ; entrée « conçue » : rien', async () => {
     const { PROVIDED_DESCRIPTORS: real } = await vi.importActual<typeof import('../../src/core/connectors/descriptors/index')>('../../src/core/connectors/descriptors/index');
-    const provided = ['redmine-issues', 'gitlab-project-issues', 'openproject-work-packages', 'azure-devops-server-work-items', 'jira-cloud-issues', 'jira-cloud-issues-jql', 'trello-board-cards', 'trello-board-lists', 'trello-boards', 'github-repo-issues'];
+    const provided = ['redmine-issues', 'gitlab-project-issues', 'openproject-work-packages', 'azure-devops-server-work-items', 'jira-cloud-issues', 'jira-cloud-issues-jql', 'trello-board-cards', 'trello-board-lists', 'trello-boards', 'github-repo-issues', 'glpi-tickets'];
     const without = (...ids: string[]) => versionCatalog.map((e) => (ids.includes(e.id) ? { ...e, activatable: false } : e));
     expect(real.map((d) => d.id)).toEqual(provided);
     expect(offeredSourceKinds(versionCatalog, real)).toEqual(['rest']);
@@ -74,8 +74,8 @@ describe('R-11 a : le choix suit les entrées activables du catalogue', () => {
     expect(offeredSourceKinds(versionCatalog, [ESSAI])).toEqual([]);
     expect(offeredSourceKinds([designed()], [ESSAI])).toEqual([]);
     expect(offeredSourceKinds(without('redmine'), real)).toEqual(['rest']);
-    expect(restDescriptorsOffered(without('redmine'), real).map((d) => d.id)).toEqual(['gitlab-project-issues', 'openproject-work-packages', 'azure-devops-server-work-items', 'jira-cloud-issues', 'jira-cloud-issues-jql', 'trello-board-cards', 'trello-board-lists', 'trello-boards', 'github-repo-issues']);
-    expect(offeredSourceKinds(without('redmine', 'gitlab', 'openproject', 'azure-devops-server', 'jira', 'jira-jql', 'trello', 'trello-lists', 'trello-boards', 'github'), real)).toEqual([]);
+    expect(restDescriptorsOffered(without('redmine'), real).map((d) => d.id)).toEqual(['gitlab-project-issues', 'openproject-work-packages', 'azure-devops-server-work-items', 'jira-cloud-issues', 'jira-cloud-issues-jql', 'trello-board-cards', 'trello-board-lists', 'trello-boards', 'github-repo-issues', 'glpi-tickets']);
+    expect(offeredSourceKinds(without('redmine', 'gitlab', 'openproject', 'azure-devops-server', 'jira', 'jira-jql', 'trello', 'trello-lists', 'trello-boards', 'github', 'glpi'), real)).toEqual([]);
     // Genres standard : leur entrée est « conçue » dans la version, donc rien.
     expect(offeredSourceKinds([designed({ id: 'carddav', descriptor: undefined })], [ESSAI])).toEqual([]);
   });
@@ -241,14 +241,14 @@ describe('CORR-UC39-ECRAN défauts 1 et 2 : vocabulaire d’un outil', () => {
 });
 
 describe('CORR-UC39-ECRAN défaut 3 : correspondances proposées d’office', () => {
-  it('pour chacun des dix descripteurs fournis, toute colonne cochée d’office est lue par le descripteur (« Description », « Priorité », « Début », « Échéance » décochées si absentes)', () => {
+  it('pour chacun des onze descripteurs fournis, toute colonne cochée d’office est lue par le descripteur (« Description », « Priorité », « Début », « Échéance » décochées si absentes)', () => {
     const labels = ['Titre', 'Description', 'Statut', 'Priorité', 'Début', 'Échéance', 'Responsable'];
     const inspection = {
       targets: labels.map((l) => ({ key: l, label: l })),
       suggestion: { idColumn: 'Référence', fields: labels.map((l) => ({ target: l, column: l, master: 'project' })) },
       problems: [],
     } as never;
-    expect(REAL_DESCRIPTORS).toHaveLength(10);
+    expect(REAL_DESCRIPTORS).toHaveLength(11);
     for (const d of REAL_DESCRIPTORS) {
       const headers = descriptorHeaders(d);
       const rows = rowsFrom(inspection, null, headers);
