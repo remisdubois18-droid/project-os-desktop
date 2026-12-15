@@ -27,7 +27,7 @@ import { isPlacePart, placeReads, walkPlaceSync, type PlaceLevel, type PlaceRead
 import { isWithinDirectory } from '../../util/paths';
 import { PROJECT_FILES_DIR } from '../../../core/contracts/project-file';
 import { UUID_PATTERN } from '../../../core/domain/ids';
-import type { ChosenSourceOptions, ChosenSourceRefusal, ChosenSourceUse } from './service';
+import type { ChosenSourceOptions, ChosenSourceRefusal, ChosenSourceUse } from './copy-io';
 
 /** Délai maximal d'un contrôle asynchrone du dossier (partage coupé ou lent). */
 export const PROBE_TIMEOUT_MS = 5000;

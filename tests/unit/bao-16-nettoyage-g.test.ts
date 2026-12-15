@@ -89,7 +89,7 @@ describe('lot G : liste unique des caractères invisibles (CH-246)', () => {
 });
 
 describe('lot G : aucun caractère invisible brut (B1)', () => {
-  it.each(['tests/unit/bao-16-nettoyage-g.test.ts', 'tests/integration/bao-16-nettoyage-g.test.ts', 'src/core/extensions/panel.ts', 'src/renderer/features/extensions/ExtensionPanels.tsx', 'src/backend/modules/extensions/service.ts'])('%s', (path) => {
+  it.each(['tests/unit/bao-16-nettoyage-g.test.ts', 'tests/integration/bao-16-nettoyage-g.test.ts', 'src/core/extensions/panel.ts', 'src/renderer/features/extensions/ExtensionPanels.tsx', 'src/backend/modules/extensions/service.ts', 'src/backend/modules/extensions/service-base.ts', 'src/backend/modules/extensions/service-install.ts', 'src/backend/modules/extensions/service-support.ts'])('%s', (path) => {
     expect(firstInvisibleChar(readFileSync(path, 'utf8'), { tab: true, lineBreaks: true })).toBeNull();
     expect(readFileSync(path, 'utf8').includes(String.fromCharCode(13))).toBe(false);
   });
