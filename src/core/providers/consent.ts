@@ -25,7 +25,7 @@ import { PosError } from '../contracts/errors';
 import { askTask, ASK_TASKS } from './ask';
 
 /** Genres de données de cette version, à clé stable (jamais réutilisée). */
-export const DATA_KINDS = ['meeting.text', 'meeting.transcription', 'instructions.fixed', 'project.summary', 'project.items', 'methods.published'] as const;
+export const DATA_KINDS = ['meeting.text', 'meeting.transcription', 'instructions.fixed', 'project.summary', 'project.items', 'methods.published', 'portfolio.projects', 'portfolio.found'] as const;
 export type DataKind = (typeof DATA_KINDS)[number];
 
 /** Libellés lisibles des genres (retouchables sans nouvel accord : le sens reste celui de la clé). */
@@ -36,6 +36,8 @@ export const DATA_KIND_LABELS: Readonly<Record<DataKind, string>> = {
   'project.summary': 'le nom du projet et son étape en cours',
   'project.items': 'les éléments des types choisis à l’envoi : référence, type, titre, état, étape et dates',
   'methods.published': 'les versions publiées des méthodes de l’espace (types, champs, états, étapes)',
+  'portfolio.projects': 'pour chaque projet en cours : nom, étape, avancement, prochain jalon, éléments en retard ou bloqués, décisions en attente, risques les plus élevés et dépassement de budget',
+  'portfolio.found': 'les éléments de vos projets trouvés pour votre question : projet, référence, type, titre, état et dates',
 };
 
 /**

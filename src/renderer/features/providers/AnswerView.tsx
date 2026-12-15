@@ -23,6 +23,14 @@ export interface AnswerViewProps {
    * **refusée** à l'écran (critère du constat AI-02) ; son texte reste consultable sous un dépli, signalé comme tel.
    */
   refuseUnsourced?: boolean;
+  /**
+   * Assistant « Tous les projets » (D-354) : une source vérifiée porte son projet et sa désignation (fournis par le
+   * serveur depuis ce qui a été envoyé) ; elle est ouverte par cette fonction, dans n'importe quel projet. Sans elle,
+   * seule une source d'un objet du projet affiché s'ouvre.
+   */
+  onOpenSource?: (source: AskSourceRef) => void;
+  /** Texte du refus d'une réponse sans source vérifiée ; par défaut, celui d'un projet. */
+  refusalText?: string;
 }
 
 /** Texte de la réponse refusée faute de source vérifiée. */
@@ -31,9 +39,10 @@ export const UNSOURCED_REFUSAL = 'Je ne trouve aucun élément de ce projet qui 
 /** Source tenue pour vérifiée à l'écran : vérifiée par le serveur et, si elle porte un objet, un objet du projet affiché. */
 const effectivelyVerified = (s: AskSourceRef, known: ReadonlySet<string>) => s.verified && (s.itemId === null || known.has(s.itemId));
 
-export function AnswerView({ text, sources, notices, warnings, knownItemIds, onOpenItem, titleOf, refuseUnsourced }: AnswerViewProps) {
+export function AnswerView({ text, sources, notices, warnings, knownItemIds, onOpenItem, titleOf, refuseUnsourced, onOpenSource, refusalText }: AnswerViewProps) {
   const known = new Set(knownItemIds);
-  const noVerified = !sources.some((s) => effectivelyVerified(s, known));
+  const isVerified = (s: AskSourceRef) => (onOpenSource ? s.verified : effectivelyVerified(s, known));
+  const noVerified = !sources.some(isVerified);
   const body = (
     <p className="providers-answer-text" data-answer-text style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
       {text}
@@ -48,7 +57,7 @@ export function AnswerView({ text, sources, notices, warnings, knownItemIds, onO
       )}
       {noVerified && refuseUnsourced ? (
         <>
-          <p data-unsourced-refusal>{UNSOURCED_REFUSAL}</p>
+          <p data-unsourced-refusal>{refusalText ?? UNSOURCED_REFUSAL}</p>
           <details className="providers-details">
             <summary>Voir quand même la réponse non sourcée</summary>
             {body}
@@ -62,7 +71,23 @@ export function AnswerView({ text, sources, notices, warnings, knownItemIds, onO
           <strong className="small">Sources citées</strong>
           <ul className="small providers-sources">
             {sources.map((s) => {
-              const verified = effectivelyVerified(s, known);
+              const verified = onOpenSource ? s.verified : effectivelyVerified(s, known);
+              if (onOpenSource) {
+                return (
+                  <li key={s.ref} data-source={s.ref}>
+                    {s.ref}
+                    {verified && s.label ? ` · ${s.label}` : ''} — {verified ? 'vérifiée' : 'non vérifiée'}
+                    {verified && (s.projectId ?? s.itemId) && (
+                      <>
+                        {' '}
+                        <button type="button" className="link-button" onClick={() => onOpenSource({ ...s })}>
+                          {s.itemId ? `Voir ${s.ref}` : `Ouvrir le projet (${s.ref})`}
+                        </button>
+                      </>
+                    )}
+                  </li>
+                );
+              }
               return (
                 <li key={s.ref} data-source={s.ref}>
                   {s.ref}

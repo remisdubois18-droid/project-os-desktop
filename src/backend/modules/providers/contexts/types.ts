@@ -29,6 +29,10 @@ export interface ContextEntry {
   typeKey?: string;
   /** Ligne envoyée (données entre balises, ordre stable). */
   line: string;
+  /** Assistant « Tous les projets » (D-354) : projet de l'élément, ouvrable depuis une source vérifiée. */
+  projectId?: string;
+  /** Assistant « Tous les projets » (D-354) : désignation lisible montrée à côté de la source vérifiée. */
+  label?: string;
 }
 
 /** Contexte assemblé pour une demande (rien n'est envoyé par le constructeur). */
@@ -36,6 +40,8 @@ export interface AskContext {
   assistant: AskAssistantKind;
   /** Projet de la demande ; `null` pour l'Administration. */
   projectId: string | null;
+  /** Assistant « Tous les projets » (D-354) : projets dont des données partent (masquage des noms de chacun). */
+  projectIds?: string[];
   /** Genres de données que le contexte contient (relus contre l'accord avant tout réseau). */
   kinds: DataKind[];
   entries: ContextEntry[];
@@ -78,7 +84,8 @@ export interface ContextBuilder {
   /**
    * `options.token` : jeton du délimiteur d'un aperçu, repris à l'envoi pour que le corps envoyé soit celui de l'aperçu.
    * `options.classes` (T15) : classes de données cochées par l'administrateur et couvertes par l'accord de la connexion ;
-   * absent : aucune (le minimum seul). Un constructeur qui ne lit pas de champs d'éléments l'ignore.
+   * absent : aucune (le minimum seul). Un constructeur qui ne lit pas de champs d'éléments l'ignore. `options.today` : jour
+   * local du poste (AAAA-MM-JJ), utilisé par l'assistant « Tous les projets » (retards, jalons).
    */
-  build(input: AskInput, call: ContextCall, options?: { token?: string; classes?: readonly DataClassKey[] }): Promise<AskContext>;
+  build(input: AskInput, call: ContextCall, options?: { token?: string; classes?: readonly DataClassKey[]; today?: string }): Promise<AskContext>;
 }
