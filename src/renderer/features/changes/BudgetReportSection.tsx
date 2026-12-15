@@ -30,7 +30,7 @@ import type { ChangeRow } from '../../../core/changes/impacts';
 import type { BaselineComparison, FieldValue, FieldValues } from '../../../core/contracts/entities';
 import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { projectWritable } from '../../../core/domain/project-writable';
-import { call } from '../../api/client';
+import { atomicWhy, call, notSavedSentence, runAtomically, undoNotSavedSentence, withBatch, type Atomic } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { FieldInput } from '../../components/FieldInput';
 import { Button, Spinner } from '../../components/ui';
@@ -318,13 +318,25 @@ export function BudgetReportSection({ ctx, rows }: { ctx: ProjectContext; rows: 
     try {
       const e = preview.envelope;
       const envelope = e.kind === 'raise' ? { field: e.field, before: e.before, after: e.after } : null;
-      const r = await applyBudgetReport(bcall, {
-        projectId,
-        changeId: preview.change.id,
-        params: budgetLineParams(projectId, preview.change, type, preview.amount, answers),
-        envelope,
-        projectRev: preview.projectRev,
-      });
+      // Lot (DATA-01, D-351) : enveloppe, ligne et trace en entier ou pas du tout.
+      const { result: r, rolledBack, why } = await runAtomically(
+        withBatch as unknown as Atomic<BudgetCall>,
+        bcall,
+        (c) =>
+          applyBudgetReport(c, {
+            projectId,
+            changeId: preview.change.id,
+            params: budgetLineParams(projectId, preview.change, type, preview.amount, answers),
+            envelope,
+            projectRev: preview.projectRev,
+          }),
+        (x) => x.why === null && x.traceWhy === null,
+      );
+      if (rolledBack) {
+        setMessage({ text: r.stale && r.why ? r.why : r.why || r.traceWhy ? `Rien n’a été écrit (${r.why ?? `trace du report non posée : ${r.traceWhy}`}).` : notSavedSentence(why ?? 'échec inattendu'), undo: null });
+        setPreview(null);
+        return;
+      }
       const note = e.kind === 'raise' ? '' : ` ${envelopePreviewSentence(e, preview.currency)}`;
       const text = r.stale
         ? r.why!
@@ -366,7 +378,19 @@ export function BudgetReportSection({ ctx, rows }: { ctx: ProjectContext; rows: 
     busyRef.current = true;
     setBusy(true);
     try {
-      const r = await applySavingEffect(bcall, w.write);
+      // Lot (DATA-01, D-351) : l'effet et ses traces en entier ou pas du tout.
+      const { result: r, rolledBack, why } = await runAtomically(
+        withBatch as unknown as Atomic<BudgetCall>,
+        bcall,
+        (c) => applySavingEffect(c, w.write),
+        (x) => x.why === null && x.partialWhy === null && x.traceWhy === null,
+      );
+      if (rolledBack) {
+        const reason = r.why ?? r.partialWhy ?? (r.traceWhy !== null ? `trace de l’effet non posée : ${r.traceWhy}` : null);
+        setSavingMessage({ text: r.stale && r.why ? r.why : reason !== null ? `Rien n’a été écrit (${reason}).` : notSavedSentence(why ?? 'échec inattendu'), undo: null });
+        setSaving(null);
+        return;
+      }
       setSavingMessage({ text: savingDoneSentence(r, w.write, saving.preview.currency), undo: r.undo });
       setSaving(null);
     } finally {
@@ -381,7 +405,13 @@ export function BudgetReportSection({ ctx, rows }: { ctx: ProjectContext; rows: 
     busyRef.current = true;
     setBusy(true);
     try {
-      const r = await undoSavingEffect(bcall, u, savingCan);
+      let r: Awaited<ReturnType<typeof undoSavingEffect>>;
+      try {
+        r = await withBatch((c) => undoSavingEffect(c as unknown as BudgetCall, u, savingCan));
+      } catch (e) {
+        setSavingMessage({ text: undoNotSavedSentence(atomicWhy(e)), undo: u });
+        return;
+      }
       setSavingMessage({ text: savingUndoSentence(r, setup.currency), undo: null });
     } finally {
       busyRef.current = false;
@@ -395,7 +425,13 @@ export function BudgetReportSection({ ctx, rows }: { ctx: ProjectContext; rows: 
     busyRef.current = true;
     setBusy(true);
     try {
-      const r = await undoBudgetReport(bcall, u, { unlink: can.unlink, remove: can.remove, envelope: can.envelope });
+      let r: Awaited<ReturnType<typeof undoBudgetReport>>;
+      try {
+        r = await withBatch((c) => undoBudgetReport(c as unknown as BudgetCall, u, { unlink: can.unlink, remove: can.remove, envelope: can.envelope }));
+      } catch (e) {
+        setMessage({ text: undoNotSavedSentence(atomicWhy(e)), undo: u });
+        return;
+      }
       setMessage({ text: budgetUndoSentence(r, u.line?.ref ?? '', setup.currency), undo: null });
     } finally {
       busyRef.current = false;

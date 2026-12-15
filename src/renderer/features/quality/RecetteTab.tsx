@@ -31,7 +31,7 @@ import { resolveQualityConfig, type QualityConfig } from '../../../core/quality/
 import { failedExecutions, linkedReserveCounts, pvBlockingReserves } from '../../../core/quality/chains';
 import { pvDialogProps, pvTemplateChoice } from '../../../core/quality/proces-verbal';
 import { CHAIN_LINK_KIND } from '../../../core/raid/treatments';
-import { callFor } from '../../api/client';
+import { callFor, notSavedSentence, runAtomically, withBatch, type Atomic } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import type { LinkedCall } from '../../components/linked-create';
 import { useReserveFollow } from '../../components/reserve-follow';
@@ -389,16 +389,24 @@ export function PreparePanel(p: { projectId: string; config: QualityConfig; camp
   const prepare = async () => {
     setBusy(true);
     setUndone(null);
-    const r = await prepareCampaign(call, decision, { projectId, config, campaignId, tests: tests.filter((t) => chosen.includes(t.id)), executions });
-    setDone(r);
+    // Un seul lot (DATA-01, D-351) : toutes les exécutions sont créées, ou aucune.
+    const { result: r, rolledBack, why } = await runAtomically(
+      withBatch as unknown as Atomic<QualityCall>,
+      call,
+      (c) => prepareCampaign(c, decision, { projectId, config, campaignId, tests: tests.filter((t) => chosen.includes(t.id)), executions }),
+      (x) => x.error === null,
+    );
+    setDone(rolledBack ? { created: [], skipped: r.skipped, error: r.error ? `${r.error} Rien n’a été créé.` : notSavedSentence(why ?? 'échec inattendu') } : r);
     setChosen([]);
     setBusy(false);
   };
   const undo = async () => {
     if (!done) return;
     setBusy(true);
-    setUndone(await undoPreparation(call, deleteDecision, done.created));
-    setDone(null);
+    // « Annuler » aussi en un lot : une coupure ne retire rien à moitié ; refusé, « Annuler » reste offert.
+    const { result: u, rolledBack, why } = await runAtomically(withBatch as unknown as Atomic<QualityCall>, call, (c) => undoPreparation(c, deleteDecision, done.created), (x) => x.error === null);
+    setUndone(rolledBack ? { removed: [], kept: [], error: `${u.error ?? notSavedSentence(why ?? 'échec inattendu')} Rien n’a été retiré.` } : u);
+    if (!rolledBack) setDone(null);
     setBusy(false);
   };
   return (

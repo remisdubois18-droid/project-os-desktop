@@ -30,10 +30,10 @@ async function world() {
   await app.call('items.create', { projectId: travaux.id, typeKey: 'action', title: 'Enrobé', fields: { debut: '2026-05-04', echeance: '2026-09-30' } });
   const j1 = await app.call('items.create', { projectId: travaux.id, typeKey: 'jalon', title: 'Réception', fields: { date_jalon: '2026-10-15' } });
   await app.call('items.create', { projectId: travaux.id, typeKey: 'jalon', title: 'Jalon sans date' });
-  await app.call('phases.plan', { projectId: travaux.id, phaseKey: 'cadrage', plannedEnd: '2026-03-31' });
+  await app.call('phases.plan', { projectId: travaux.id, phaseKey: 'cadrage', plannedEnd: '2026-03-31', previousPlannedEnd: null });
   const v1 = await app.call('items.create', { projectId: voirie.id, typeKey: 'action', title: 'Action SECRET-V', fields: { debut: '2025-11-03', echeance: '2026-02-27' } });
   await app.call('items.create', { projectId: voirie.id, typeKey: 'jalon', title: 'Jalon SECRET-J', fields: { date_jalon: '2027-01-15' } });
-  await app.call('phases.plan', { projectId: voirie.id, phaseKey: 'cadrage', plannedEnd: '2027-03-31' });
+  await app.call('phases.plan', { projectId: voirie.id, phaseKey: 'cadrage', plannedEnd: '2027-03-31', previousPlannedEnd: null });
   // A-1 (Travaux) dépend de l'action de Voirie, qui finit après son début : conflit.
   await app.call('links.create', { projectId: travaux.id, fromId: a1.id, toId: v1.id, kind: 'depends_on' });
   await app.call('items.create', { projectId: clos.id, typeKey: 'action', title: 'Bilan', fields: { echeance: '2026-01-15' } });
