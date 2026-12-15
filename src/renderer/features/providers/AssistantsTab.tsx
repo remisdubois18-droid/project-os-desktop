@@ -58,7 +58,7 @@ export function MeetingActionsConnections({ configs }: { configs: readonly Provi
   if (active.length === 0 || meetingActionsConnections(configs).length > 0) return null;
   return (
     <EmptyState title="Aucune connexion accordée à cet assistant">
-      Aucune connexion activée n’est accordée à « Réunion — actions » (accordée seulement à : {[...new Set(active.flatMap((c) => consentAssistants(c.consent)))].map((a) => ASSISTANT_NAMES[a] ?? a).join(', ')}). Dans la section « Fournisseurs », désactivez la connexion puis activez-la en cochant « Réunion — actions ».
+      Aucune connexion activée n’est accordée à « Réunion — actions » (accordée seulement à : {[...new Set(active.flatMap((c) => consentAssistants(c.consent)))].map((a) => ASSISTANT_NAMES[a] ?? a).join(', ')}). Dans la section « Services d’IA », désactivez la connexion puis activez-la en cochant « Réunion — actions ».
     </EmptyState>
   );
 }
@@ -236,7 +236,7 @@ export function AssistantsTab({ ctx }: { ctx: ProjectContext }) {
           (configs.data ?? []).some((c) => c.enabled && c.capability !== 'transcription') ? (
             <MeetingActionsConnections configs={configs.data ?? []} />
           ) : (
-            <EmptyState title="Aucun assistant activé">Activez une connexion dans la section « Fournisseurs » (données envoyées acceptées).</EmptyState>
+            <EmptyState title="Aucun assistant activé">Activez une connexion dans la section « Services d’IA » (données envoyées acceptées).</EmptyState>
           )
         ) : actionTypes.length === 0 ? (
           <EmptyState title="Aucun type d’action">La méthode de ce projet ne définit pas de type d’action.</EmptyState>

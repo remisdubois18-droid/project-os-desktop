@@ -58,7 +58,7 @@ async function prepare(s: ReturnType<typeof sandbox>) {
 
   // Moteur embarqué : auto-test, activation consentie (comme tests/e2e/local-stt.spec.ts).
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-  await nav.getByRole('button', { name: 'Fournisseurs', exact: true }).click();
+  await nav.getByRole('button', { name: 'Services d’IA', exact: true }).click();
   await page.locator('[data-provider="transcription-local"]').getByRole('button', { name: 'Configurer…' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Vérifier le moteur' }).click();
@@ -185,7 +185,7 @@ test('résumé par une IA (assistant simulé) : accord par assistant, aperçu ex
     await shot(page, 'c1-05-resume-grise-sans-ia');
 
     // Connexion Ollama (serveur simulé) activée avec « Réunion — résumé » (accord par assistant, jamais coché d'avance).
-    await nav.getByRole('button', { name: 'Fournisseurs', exact: true }).click();
+    await nav.getByRole('button', { name: 'Services d’IA', exact: true }).click();
     await page.locator('tr[data-provider="ollama"]').getByRole('button', { name: 'Configurer…' }).click();
     const cfg = page.getByRole('dialog');
     await cfg.getByLabel('Adresse du point d’accès').fill(server.base.openai);

@@ -19,7 +19,7 @@ export const MODE_HINTS: Record<Mode, string> = {
   ia: 'Facultatif. Une section « Résumé proposé par une IA » est ajoutée, vide : rien n’est envoyé sans votre geste.',
 };
 
-export const NO_AI_REASON = 'Aucun service d’IA n’est activé pour les résumés : c’est facultatif, voir « Fournisseurs ».';
+export const NO_AI_REASON = 'Aucun service d’IA n’est activé pour les résumés : c’est facultatif, voir « Services d’IA ».';
 export const NO_TRANSCRIPT_REASON = 'Aucune transcription de cette réunion sur ce poste.';
 
 /** Raison pour laquelle un choix est grisé, `null` s'il est possible. */

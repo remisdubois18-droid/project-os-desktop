@@ -113,10 +113,9 @@ describe('1 — assistant « Administration » : seule la question est masquée'
     expect(beforeQuestion(body)).toBe(beforeQuestion(plain.request.body));
     expect(beforeQuestion(body)).toContain('"key":"action","label":"Action"');
     const question = userText(body).split('\nQuestion : ')[1]!;
-    // Relance 3 : le nom de famille seul est le dernier mot du nom (« Action ») ; « Hybride » seul reste, la consigne
-    // reste lisible pour l'IA (la relance 2 masquait chaque mot de quatre lettres ou plus).
-    for (const secret of [MIA, 'Durand', 'Action']) expect(question, secret).not.toContain(secret);
-    expect(question).toContain('de la méthode Hybride ?');
+    // D-344 : le nom de famille seul (« Action ») et le prénom seul écrit avec une capitale (« Hybride ») sont masqués ;
+    // le paquet de méthode, lui, part intact (vérifié ci-dessus).
+    for (const secret of [MIA, 'Durand', 'Action', 'Hybride']) expect(question, secret).not.toContain(secret);
     expect(JSON.stringify(result)).toContain(`Oui pour ${MIA}.`);
   });
 });

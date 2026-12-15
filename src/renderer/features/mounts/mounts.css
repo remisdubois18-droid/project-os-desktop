@@ -1,4 +1,4 @@
-/* Module « Disques montés dans un dossier » — classes préfixées « mounts- » (ne pas modifier styles.css). */
+/* Module « Dossiers à autoriser » — classes préfixées « mounts- » (ne pas modifier styles.css). */
 .mounts-header { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; margin-bottom: 10px; }
 .mounts-header > div:first-child { min-width: 0; flex: 1; }
 .mounts-page section { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; margin-bottom: 14px; }
