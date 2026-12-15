@@ -15,13 +15,11 @@
 | `npm start` | Lance l'application construite (`npm run dev` = build + lancement) |
 | `npm run typecheck` | Contrôle des types (Node et interface) |
 | `npm run lint:boundaries` | Frontières d'architecture et isolement des modules |
-| `npm run lint:overlaps` | Contrôle statique des chevauchements entre chantiers (registre des responsabilités, fiches, suivi ; sans git) — compris dans `check` |
-| `npm run overlaps` | Contrôle complet des chevauchements (branches, fusions à blanc, symboles), après `git fetch --all --prune` ; procédure : `docs/chantiers/controle/PROCEDURE.md` |
 | `npm test` | Tests unitaires et d'intégration (Vitest, backend réel sur SQLite temporaire) |
 | `npm run test:rapide` | Suite rapide (US-024) : `tests/unit` et `tests/unit-web` sauf les fichiers les plus longs, plus les essais d'API des parcours principaux ; ~4 min 20 s sur 4 cœurs, contre ~26 min pour `npm test`. Liste : `INCLUDE_RAPIDE` et `EXCLURE_RAPIDE` de `tests/helpers/config-essais.mts`. Pour corriger vite ; la suite complète reste la preuve avant fusion |
 | `npx vitest run --shard=1/4` | Une part sur quatre de la suite complète (de même `2/4` à `4/4`), pour la répartir sur plusieurs machines |
 | `npm run test:e2e` | Build + parcours de bout en bout dans l'application Electron réelle (Playwright) |
-| `npm run check` | typecheck + frontières + chevauchements (statique) + tests |
+| `npm run check` | typecheck + frontières + tests |
 | `npm run verify` | `check` + e2e — **à passer avant toute demande d'intégration** |
 | `npm run licenses` | Inventaire des licences ; échoue si un composant distribué n'est pas permissif |
 | `npm run dist:linux` | Application empaquetée Linux (`release/linux-unpacked`) |
@@ -56,7 +54,7 @@ tests/unit/     tests du noyau pur
 tests/integration/ tests du backend réel (API complète, SQLite temporaire)
 tests/e2e/      parcours dans l'application Electron réelle
 scripts/        build, e2e, frontières, licences, installateur, outils Cloud et Windows
-docs/           référentiel, architecture, contrats, statut, chantiers
+docs/           référentiel, architecture, contrats, statut, formats, guide de l'utilisateur
 ```
 
 ## Vérifier un parcours à la main
@@ -70,9 +68,9 @@ Pour repartir de zéro sans toucher à vos données : `PROJECT_OS_USER_DATA=/tmp
 - Code et commentaires en français pour le métier ; identifiants techniques en anglais.
 - Interface entièrement en français ; dates au format français ; libellés neutres pour les types configurés.
 - Un commit = un changement cohérent ; message en français décrivant le *pourquoi*.
-- Chaque chantier travaille sur sa branche, ne modifie que ses fichiers (`docs/chantiers/`) et fusionne régulièrement
-  la branche de coordination `claude/cool-curie-c6snmd`.
-- Vérification sur Windows : `docs/VERIFICATION_WINDOWS.md` (pas de GitHub Actions).
+- Chaque chantier travaille sur sa branche, ouvre une PR vers `main` et met à jour la ligne de `docs/STATUS.md` qu'il
+  change ; les vérifications automatiques (`.github/workflows/verifications.yml`) tournent sur chaque PR.
+- Recette Windows : `.github/workflows/recette-windows.yml`.
 - **Barre du projet dans les e2e** (chantier ONGLETS-PLUS, D-260, D-261) : un essai (e2e, aide de `tests/fixtures/`
   ou essai de `tests/qualite/` : la règle vaut aussi pour ces deux dossiers) n'ouvre, n'attend ni ne liste un
   onglet de la barre « Rubriques du projet » que par `ongletProjet(page, nom, { exact })` ou `ongletsProjet(page)`

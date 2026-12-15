@@ -42,7 +42,6 @@ export const EXCLURE_RAPIDE: readonly string[] = [
   'tests/unit/formats-matrix.test.ts',
   'tests/unit/formats-robustesse-7.test.ts',
   'tests/unit/formats-robustesse-8.test.ts',
-  'tests/unit/controle-chevauchements-portee.test.ts',
   'tests/unit/appvault.test.ts',
   'tests/unit/backup-posenc.test.ts',
   'tests/unit/vault-migration.test.ts',
