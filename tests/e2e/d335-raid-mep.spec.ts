@@ -1,5 +1,5 @@
 /**
- * Audit EP-10 (D-335), parcours sur le produit construit, méthode simple fournie (1.8.0, gardée en 1.9.0 de D-352) :
+ * Audit EP-10 (D-335), parcours sur le produit construit, méthode simple fournie (1.8.0, gardée en 1.9.0 de D-352 et en 1.10.0 de D-362) :
  *  (a) US-035 : une hypothèse invalidée est transformée en risque relié depuis l'onglet « RAID » ; une dépendance bloquante
  *      apparaît dans la section « Dépendances » du RAID, puis n'est plus bloquante quand l'élément attendu est terminé ;
  *  (b) US-037 : la fiche d'une mise en production (jalon) propose la liste de bascule de la méthode, l'ajoute, et en montre l'état.
@@ -29,7 +29,7 @@ test('(a) RAID : hypothèse invalidée transformée en risque ; dépendance bloq
   const { app, page } = await launch(s);
   await espace(page, s, 'RAID complet');
   const project = await api<{ id: string; methodVersion: string }>(page, 'projects.create', { name: 'Bascule messagerie', methodKey: 'builtin.simple' });
-  expect(project.methodVersion).toBe('1.9.0');
+  expect(project.methodVersion).toBe('1.10.0');
   const projectId = project.id;
   const hyp = await api<ItemLite>(page, 'items.create', { projectId, typeKey: 'hypothese', title: 'Le débit réseau suffit', fields: { description: 'Mesuré en 2025 sur le site principal.' } });
   const attendue = await api<ItemLite>(page, 'items.create', { projectId, typeKey: 'action', title: 'Livrer les serveurs', fields: {} });
