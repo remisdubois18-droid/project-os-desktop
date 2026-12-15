@@ -166,6 +166,22 @@ describe('SEC-H-3 : garde des extraResources (resources/engine)', () => {
     ]);
   });
 
+  it('D-334 : installateur complet : modèle exigé, empreintes contrôlées, rien d’autre sous models/', () => {
+    const missing = unpacked({ win: true, real: true });
+    expect(inspectExtraResources(missing, { win: true, required: true, model: 'required' })).toEqual([
+      'resources/engine/models/whisper-small/small-encoder.int8.onnx : fichier du modèle absent (installateur complet).',
+      'resources/engine/models/whisper-small/small-decoder.int8.onnx : fichier du modèle absent (installateur complet).',
+      'resources/engine/models/whisper-small/small-tokens.txt : fichier du modèle absent (installateur complet).',
+    ]);
+    const wrong = unpacked({ win: true, real: true, extra: { 'models/whisper-small/small-tokens.txt': Buffer.from('jetons'), 'models/autre.bin': Buffer.from('x') } });
+    expect(inspectExtraResources(wrong, { win: true, required: true, model: 'required' })).toEqual([
+      'resources/engine/models/whisper-small/small-encoder.int8.onnx : fichier du modèle absent (installateur complet).',
+      'resources/engine/models/whisper-small/small-decoder.int8.onnx : fichier du modèle absent (installateur complet).',
+      'resources/engine/models/whisper-small/small-tokens.txt : taille ou empreinte différente du modèle attendu.',
+      'resources/engine/models/autre.bin : fichier inattendu sous models/ (installateur complet).',
+    ]);
+  });
+
   it('D-334 : modèle livré dans l’installateur allégé refusé (il se télécharge au premier usage)', () => {
     const dir = unpacked({ win: true, real: true, extra: { 'models/whisper-small/small-tokens.txt': Buffer.from('jetons') } });
     expect(inspectExtraResources(dir, { win: true, required: true })).toEqual([
