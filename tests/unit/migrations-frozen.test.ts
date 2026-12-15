@@ -396,6 +396,8 @@ const INTEGRATED: Record<string, string> = {
   'resources.0002_capacities': '7b9a56f6fe150839501d7545f07236b309434c74c581627c923b19392d3bd61e',
   'finance.0003_drop_capacities': '349edbf21203e628fc3aabe5d291f8e3808805b329007fac449f798b4c39b736',
   'portfolio.0004_drop_capacities': '6b7f1e785d58e1dbaade26b934ee0ceba99b1c94b0d333a6b24093429796a8c1',
+  // Audit du 2026-12-11, INT-04 (US-021, D-353) : nature d'un envoi par la messagerie du projet (`kind`, valeur par défaut 'mail'), DDL seul.
+  'connectors.0012_mail_invitation': '5fa22f1b4d1cfe9c175496f513dd463cafca7003502d56285e3b5c7a6737d432',
 };
 
 /**

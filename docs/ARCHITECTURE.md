@@ -63,7 +63,7 @@ signale par `INEFFECTIVE_DYNAMIC_IMPORT`).
 | Couche | Peut importer | Dépendances externes autorisées |
 |---|---|---|
 | `src/core` | `core` | `zod` ; `node-diff3` |
-| `src/backend` | `core`, `backend` | `zod`, modules `node:*` ; `node-diff3` ; `imapflow` et `nodemailer` dans `backend/modules/connectors/` seulement |
+| `src/backend` | `core`, `backend` | `zod`, modules `node:*` ; `node-diff3` ; `imapflow` dans `backend/modules/connectors/` seulement (nodemailer retiré, D-353) |
 | `src/main` | `core`, `backend`, `main` | `electron`, `node:*`, `zod` |
 | `src/preload` | `core` (contrat du pont) | `electron` |
 | `src/renderer` | `core`, `renderer` | `react`, `react-dom` ; `lucide-react` dans `renderer/components/icons.tsx` seulement |

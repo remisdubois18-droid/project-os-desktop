@@ -29,8 +29,10 @@ export interface SmtpInput {
   /** Étape 2 : compte rendu publié joint (`minutes`) de la réunion `meetingId` ; mêmes champs pour les deux voies. */
   meetingId?: string;
   minutes?: { version: number; format: 'docx' | 'html' };
+  /** US-021 (D-353) : invitation iCalendar portée par le message (messagerie du projet seulement), jamais avec `minutes`. */
+  invitation?: { start: string; end: string; timeZone: string; location?: string };
 }
-export interface OutlookInput extends SmtpInput {
+export interface OutlookInput extends Omit<SmtpInput, 'invitation'> {
   projectId: string;
 }
 /** Ce qui sera envoyé, par la voie choisie. */
