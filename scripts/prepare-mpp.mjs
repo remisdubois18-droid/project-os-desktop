@@ -151,16 +151,19 @@ async function prepareSamples() {
   console.log(`Fichiers d'essai .mpp de MPXJ (révision ${MPXJ_COMMIT.slice(0, 8)}) : build/mpp-echantillons (${MPP_SAMPLES.length} fichiers, jamais livrés).`);
 }
 
-function notices() {
+/** Bibliothèques Apache dont le JAR officiel contient son propre avis NOTICE (relevé le 2026-12-15). */
+const NOTICE_IN_JAR = new Set(['commons-io-2.21.0.jar', 'commons-collections4-4.5.0.jar', 'commons-math3-3.6.1.jar', 'log4j-api-2.24.3.jar', 'commons-codec-1.20.0.jar']);
+/** Avis de tiers du lecteur (livré dans l'installateur Windows depuis D-341) ; contrôlé par scripts/check-package.mjs. */
+export function notices() {
   return [
-    'Lecteur .mpp facultatif de Project OS — composants tiers',
+    'Lecteur .mpp de Project OS — composants tiers',
     '',
     `MPXJ ${ENGINE} — https://www.mpxj.org — (c) Packwood Software — GNU Lesser General Public License 2.1 ou ultérieure`,
     '  (LICENSE-LGPL-2.1.txt). JAR officiel de Maven Central, non modifié. Source correspondante : sources/mpxj-16.11.0-sources.jar.',
     '  Project OS l\'emploie dans un processus Java séparé par une passerelle (project-os-mpp.jar, source dans src/) ;',
-    '  ses empreintes sont figées par Project OS (voir docs/formats/MPP.md, § 1.3).',
+    '  vous pouvez le remplacer par votre propre version de MPXJ : voir REMPLACER-MPXJ.txt.',
     '',
-    ...MPP_LIBRARIES.filter((l) => l.license === 'Apache-2.0').map((l) => `${l.file} — Apache License 2.0 (LICENSE-APACHE-2.0-POI.txt ; avis de POI : NOTICE-POI.txt) — sha256 ${l.sha256}`),
+    ...MPP_LIBRARIES.filter((l) => l.license === 'Apache-2.0').map((l) => `${l.file} — Apache License 2.0 (texte : LICENSE-APACHE-2.0-POI.txt ; ${l.file.startsWith('poi-') ? 'avis : NOTICE-POI.txt' : NOTICE_IN_JAR.has(l.file) ? 'avis : fichier NOTICE de META-INF/ dans le JAR' : 'aucun fichier NOTICE publié'}) — sha256 ${l.sha256}`),
     '',
   ].join('\n');
 }
@@ -363,9 +366,12 @@ public final class ProjectOsMpp {
 }
 `;
 
-const wantSamples = process.argv.includes('--echantillons');
-const unknown = process.argv.slice(2).filter((a) => a !== '--echantillons');
-if (unknown.length) throw new Error(`Option inconnue : ${unknown.join(' ')} (seule option : --echantillons).`);
-requireJdk21();
-await prepareComponent();
-if (wantSamples) await prepareSamples();
+// Lancé comme script seulement : importé (essais, scripts/check-package.mjs), le module ne prépare rien.
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const wantSamples = process.argv.includes('--echantillons');
+  const unknown = process.argv.slice(2).filter((a) => a !== '--echantillons');
+  if (unknown.length) throw new Error(`Option inconnue : ${unknown.join(' ')} (seule option : --echantillons).`);
+  requireJdk21();
+  await prepareComponent();
+  if (wantSamples) await prepareSamples();
+}
