@@ -83,6 +83,7 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | 43 | Menu par activité, mots simples, coffre proposé au premier secret, fichiers choisis par dialogue | D-340 |
 | 55 | Générer un document par ligne d'une liste XLSX, ODS ou CSV, en une action | D-345 |
 | 45 | Mise à jour de l'application : avis de version signé, installateur contrôlé (désactivée tant qu'aucune clé n'est posée) | D-338 |
+| 50 | Fichiers de code géants découpés par sous-domaine, garde de taille (1 500 lignes) | D-343 |
 
 Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre-decisions.spec.ts`,
 `recherche-plein-texte.spec.ts`, `ep14-rappels-arriere-plan.spec.ts`, `planning-recalcul.spec.ts`,

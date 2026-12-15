@@ -42,7 +42,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { AppSettingsStore } from '../../src/backend/app/settings';
 import { FOLDER_CHANGE } from '../../src/backend/modules/documents/folder';
-import { COPY_PLACE } from '../../src/backend/modules/documents/service';
+import { COPY_PLACE } from '../../src/backend/modules/documents/service-support';
 import { NO_FOLLOW_OPEN } from '../../src/backend/util/bounded-file';
 import { placeReads, type PlaceStat } from '../../src/backend/util/place';
 import type { Binding, DocumentsFolderRefusal } from '../../src/core/contracts/api/documents';
