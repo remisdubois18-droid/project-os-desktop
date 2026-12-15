@@ -29,7 +29,7 @@ describe('invitationIcs', () => {
   it('UTC : heures en Z, sans VTIMEZONE ; texte échappé ; lieu absent omis ; CRLF et fin de fichier', () => {
     const text = invitationIcs(base);
     expect(text.endsWith('END:VCALENDAR\r\n')).toBe(true);
-    expect(text.split('\r\n').every((l) => Buffer.byteLength(l, 'utf8') <= 75)).toBe(true);
+    expect(text.split('\r\n').every((l) => new TextEncoder().encode(l).length <= 75)).toBe(true);
     const lines = unfoldIcs(text);
     expect(lines.slice(0, 5)).toEqual(['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Project OS//Invitation//FR', 'CALSCALE:GREGORIAN', 'METHOD:REQUEST']);
     expect(lines).not.toContain('BEGIN:VTIMEZONE');
@@ -44,7 +44,7 @@ describe('invitationIcs', () => {
 
   it('long texte replié à 75 octets sans couper un caractère', () => {
     const lines = invitationIcs({ ...base, body: 'é'.repeat(200) }).split('\r\n');
-    expect(lines.every((l) => Buffer.byteLength(l, 'utf8') <= 75)).toBe(true);
+    expect(lines.every((l) => new TextEncoder().encode(l).length <= 75)).toBe(true);
     expect(unfoldIcs(lines.join('\r\n'))).toContain(`DESCRIPTION:${'é'.repeat(200)}`);
   });
 

@@ -6,7 +6,7 @@
  * (`features/mailsend/`) : un seul rendu de l'aperçu, quelle que soit la voie.
  */
 import { mimeForDisplay } from '../../../core/connectors/microsoft/mime';
-import { MINUTES_FORMAT_NAMES, readableMessage } from '../../../core/connectors/send-choice';
+import { MINUTES_FORMAT_NAMES, readableCalendar, readableMessage } from '../../../core/connectors/send-choice';
 import { plural } from '../text';
 import { Button } from '../ui';
 import type { Shown } from './consent';
@@ -15,6 +15,8 @@ export function ExactPreview(props: { preview: Shown; consent: boolean; busy: bo
   const data = props.preview.data;
   const piece = data.attachment ?? null;
   const readable = readableMessage(data.message);
+  // US-021 (D-353) : invitation portée par le message, montrée en clair avant l'accord.
+  const calendar = readableCalendar(data.message);
   return (
     <div aria-label="Message exact" className="send-mail-preview" data-send-mail-preview>
       <p className="small">
@@ -26,6 +28,14 @@ export function ExactPreview(props: { preview: Shown; consent: boolean; busy: bo
           <strong>Pièce jointe</strong> : {piece.fileName} — {MINUTES_FORMAT_NAMES[piece.format]}, version {piece.version} du compte rendu publié, {piece.size.toLocaleString('fr-FR')} octets, empreinte SHA-256 {piece.sha256}.
           {piece.latestVersion > piece.version ? ` Attention : une version plus récente (version ${piece.latestVersion}) est publiée.` : ''}
         </p>
+      )}
+      {calendar !== null && (
+        <div className="send-mail-readable" data-send-mail-calendar>
+          <p className="small">
+            <strong>Invitation lue dans le message exact</strong> — ce que l’agenda des invités recevra
+          </p>
+          <pre className="small">{calendar}</pre>
+        </div>
       )}
       {readable.body !== null && (
         <div className="send-mail-readable" data-send-mail-readable>
