@@ -20,6 +20,7 @@ import { writeDocx } from '../fixtures/documents/docx-builder';
 import { NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { launch, sandbox } from './app';
 import { overwriteFile } from '../helpers/remplacer-fichier';
+import { rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -122,10 +123,8 @@ test('rejouer le diagnostic des pièces : partage injoignable, rétabli incomple
     await expect(dialog.getByTestId('restore-diagnostic-station-folder')).toHaveCount(0);
     await dialog.getByRole('button', { name: 'Ouvrir l’espace restauré' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Interventions réseau');
-    const choice = page.getByTestId('menu-model-choice');
-    if (await choice.isVisible().catch(() => false)) await choice.getByRole('button', { name: 'Décider plus tard' }).click();
 
-    await page.getByRole('button', { name: 'Sauvegarde et restauration' }).click();
+    await rubrique(page, 'Sauvegarde et restauration');
     const card = page.getByTestId('backup-documents-replay');
     const replay = card.getByRole('button', { name: 'Rejouer le diagnostic des pièces' });
 

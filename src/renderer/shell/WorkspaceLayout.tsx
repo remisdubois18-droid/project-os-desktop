@@ -1,8 +1,8 @@
 /**
- * Cadre de l'espace ouvert : menu latéral et contenu. Menu rangé par groupes selon la disposition du compte courant
- * (chantier U, lot U3 ; ADR-U1 v3) : modèle par défaut calculé (« Personne seule » pour une personne seule,
- * « Complet » en équipe), personnalisable ; groupe « Plus » replié (A1) ; rubrique inconnue des modèles dans « Autres rubriques » ; rubrique refusée masquée par défaut, toujours dans « Toutes les rubriques » ;
- * « Toutes les rubriques » et « Aide » toujours en bas ; compte, changement d'espace et bandeaux jamais masqués.
+ * Cadre de l'espace ouvert (D-348, cinq espaces) : en haut, le choix de l'espace (Ma journée, Portefeuille, Projet, Studio,
+ * Paramètres) ; à gauche, le menu de l'espace ouvert (`spaceMenu`) ; dans l'espace « Projet », le menu du projet ouvert, que
+ * la page du projet pose dans la barre (`ProjectMenuSlotContext`). Chaque espace rouvre le dernier écran qu'on y a vu pendant
+ * la session. « Aide » toujours en bas ; compte, changement d'espace et bandeaux jamais masqués.
  */
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { WorkspaceInfo } from '../../core/contracts/entities';
@@ -29,15 +29,13 @@ const HelpPage = lazyScreen(() => import('../features/help/HelpPage'), 'HelpPage
 preloadScreen(MyWorkPage);
 preloadScreen(ProjectsPage);
 preloadScreen(ProjectPage);
-import { resolveMenu } from '../../core/ui/resolve';
 import { SHELL_KEYS } from '../../core/ui/templates';
-import { AllSectionsPage } from './menu/AllSectionsPage';
-import { MenuCustomizer } from './menu/MenuCustomizer';
-import { MenuModelChoice, showModelChoice } from './menu/MenuModelChoice';
-import { groupsToShow, isPlusGroup, PlusGroup } from './menu/PlusGroup';
-import { closeWorkspaceGuarded, guardedNavigator, keyOfRoute, routeOf, SHELL_ENTRIES, type GuardedNavigator } from './menu/model';
-import { useMenuRights } from './menu/rights';
-import { DEFAULT_LANDING, PreferencesContext, usePreferences } from './menu/usePreferences';
+import { DEFAULT_SPACE, SPACES, spaceMenu, type SpaceKey } from '../../core/ui/spaces';
+import { closeWorkspaceGuarded, guardedNavigator, keyOfRoute, routeOf, SHELL_ENTRIES, routeToRemember, spaceLandingRoute, spaceOfRoute, type GuardedNavigator } from './menu/model';
+import { PreferencesContext, usePreferences } from './menu/usePreferences';
+import { ProjectMenuSlotContext } from './project-menu-slot';
+import { ProjectChoicePage } from './ProjectChoicePage';
+import './espaces.css';
 import { startLaunchReminder } from './launch-reminder';
 import { NavigationContext, type LeaveGuard, type Route } from './navigation';
 import { ReminderCenter } from '../features/reminders/ReminderCenter';
@@ -56,9 +54,8 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
   useEffect(() => registerGeneralClosePresenter(() => setCloseAsk(true)), []);
   // Premier écran monté : les morceaux des autres écrans sont lus en tâche de fond (US-018), la navigation reste immédiate.
   useEffect(() => preloadLazyScreens(), []);
-  // Écran d'arrivée : celui de la disposition du compte ; sans disposition enregistrée, « Mon travail »
-  // (`DEFAULT_LANDING`, R-50 Q2). Le premier écran monté est celui de `DEFAULT_LANDING` (MC73-UB-11).
-  const [route, setRoute] = useState<Route>(() => routeOf(DEFAULT_LANDING));
+  // Écran d'arrivée : « Mon travail », dans « Ma journée » (R-50 Q2 ; D-348).
+  const [route, setRoute] = useState<Route>({ kind: 'my-work' });
   const routeRef = useRef(route);
   routeRef.current = route;
   // R12 : un clic sur la rubrique déjà ouverte est seulement signalé (`reselected`) ; la rubrique décide, sans perte.
@@ -83,6 +80,22 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
   useEffect(() => {
     if (navOpen) sidebarRef.current?.querySelector<HTMLElement>('.nav-item')?.focus();
   }, [navOpen]);
+  const navOpenRef = useRef(navOpen);
+  navOpenRef.current = navOpen;
+  // Échap replie le menu ouvert (petite fenêtre) et rend le focus au bouton « Menu ». Écouteur du DOM, pas de React : le menu
+  // du projet est posé dans la barre par un portail, dont les événements React remontent à la page du projet, pas ici.
+  useEffect(() => {
+    const bar = sidebarRef.current;
+    if (!bar) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || !navOpenRef.current) return;
+      e.stopPropagation();
+      setNavOpen(false);
+      navToggleRef.current?.focus();
+    };
+    bar.addEventListener('keydown', onKey);
+    return () => bar.removeEventListener('keydown', onKey);
+  }, []);
   const go = (next: Route) => {
     setNavOpen(false);
     void navigator.current!.go(next);
@@ -99,31 +112,40 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
     go(next);
   };
   const prefs = usePreferences();
-  const rights = useMenuRights();
-  const [customizing, setCustomizing] = useState(false);
-  // Premier choix du modèle de menu (UI-08) : proposé tant que le compte n'a pas de disposition de menu enregistrée ;
-  // « Décider plus tard » l'écarte pour ce compte sur cette ouverture (le modèle par défaut s'applique, rien d'écrit).
-  const [choiceDismissed, setChoiceDismissed] = useState<ReadonlySet<string>>(new Set());
-  const dismissModelChoice = () => {
-    const key = prefs.accountKey;
-    if (key) setChoiceDismissed((s) => (s.has(key) ? s : new Set(s).add(key)));
-  };
   const sections = useMemo(() => workspaceSections(), []);
   const available = useMemo(
     () => [...SHELL_ENTRIES.map((e) => ({ key: e.key, label: e.label })), ...sections.map((x) => ({ key: x.key, label: x.label }))],
     [sections],
   );
-  const menu = resolveMenu(prefs.menu, available, rights.right);
-  // Écran d'arrivée personnel, appliqué une fois quand la disposition est lue, sauf si la personne a déjà changé
-  // d'écran entre-temps (MC73-UB-11 : son choix n'est jamais remplacé).
-  const landingApplied = useRef(false);
-  useEffect(() => {
-    if (landingApplied.current || prefs.loading) return;
-    landingApplied.current = true;
-    const landing = prefs.menu.landing;
-    if (navigator.current!.navigated || !landing || landing === DEFAULT_LANDING || !available.some((e) => e.key === landing)) return;
-    setRoute(routeOf(landing));
-  }, [prefs.loading, prefs.menu.landing, available]);
+  // Espace affiché (D-348) : celui de l'écran ; « Aide » garde l'espace d'où l'on vient.
+  const lastSpace = useRef<SpaceKey>(DEFAULT_SPACE);
+  const space = spaceOfRoute(route) ?? lastSpace.current;
+  lastSpace.current = space;
+  // Dernier écran vu dans chaque espace, pour la session : un espace se rouvre là où on l'a laissé.
+  const lastRouteOf = useRef(new Map<SpaceKey, Route>());
+  const routeSpace = spaceOfRoute(route);
+  if (routeSpace) lastRouteOf.current.set(routeSpace, routeToRemember(route));
+  const menuGroups = spaceMenu(space, available);
+  const help = available.find((e) => e.key === SHELL_KEYS.help);
+  const openSpace = (target: SpaceKey) => {
+    const remembered = lastRouteOf.current.get(target);
+    go(remembered ?? spaceLandingRoute(target, spaceMenu(target, available)[0]?.entries[0]?.key));
+  };
+  // Place du menu du projet dans la barre de gauche (espace « Projet ») : un état, pour que la page du projet s'y pose dès
+  // qu'elle est en page.
+  const [projectSlot, setProjectSlot] = useState<HTMLElement | null>(null);
+  // Rubrique du projet choisie : sur petite fenêtre, le menu se replie et le focus va au contenu (il ne tombe pas sur la page).
+  const projectMenuSlot = useMemo(
+    () => ({
+      element: projectSlot,
+      closeNav: () => {
+        if (!navOpenRef.current) return;
+        setNavOpen(false);
+        focusMain();
+      },
+    }),
+    [projectSlot],
+  );
   const profile = useQuery(() => call('profile.get'), []);
   // Projets actifs, relus à chaque changement de projet ou d'espace.
   const projects = useQuery(
@@ -214,60 +236,84 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
   }, [openProjectId, listedName, projects.data]);
   const screenName = openProjectId
     ? (listedName ?? (otherProjectName?.id === openProjectId ? otherProjectName.name : undefined))
-    : (menu.groups.flatMap((g) => g.entries).concat(menu.bottom).find((e) => e.key === activeKey)?.label ?? available.find((e) => e.key === activeKey)?.label);
+    : route.kind === 'project-choice'
+      ? 'Choisir un projet'
+      : available.find((e) => e.key === activeKey)?.label;
   useEffect(() => {
     document.title = [screenName, workspace.name, 'Project OS'].filter(Boolean).join(' — ');
   }, [screenName, workspace.name]);
   useEffect(() => () => void (document.title = 'Project OS'), []);
   // D-336 (RGAA 12.7, WCAG 2.4.1) : lien d'évitement vers la zone principale, premier arrêt de la tabulation.
   const mainRef = useRef<HTMLElement>(null);
+  // Focalisable le temps du saut seulement : un clic dans une zone vide ne doit pas lui donner le focus.
+  function focusMain(): void {
+    const main = mainRef.current;
+    if (!main) return;
+    main.setAttribute('tabindex', '-1');
+    main.focus();
+    main.addEventListener('blur', () => main.removeAttribute('tabindex'), { once: true });
+  }
   // Entrée d'où l'on ouvre l'Aide : une rubrique qui correspond à une fonction principale ouvre l'onglet qui l'explique.
   const lastEntryBeforeHelp = useRef<string | null>(null);
   if (activeKey !== SHELL_KEYS.help) lastEntryBeforeHelp.current = activeKey;
-  const entryButton = (key: string, label: string, isNew = false) => (
-    <button
-      type="button"
-      className={activeKey === key ? 'nav-item active' : 'nav-item'}
-      aria-current={activeKey === key && route.kind !== 'project' ? 'page' : undefined}
-      onClick={() => openEntry(key)}
-    >
+  const entryButton = (key: string, label: string) => (
+    <button type="button" className={activeKey === key ? 'nav-item active' : 'nav-item'} aria-current={activeKey === key ? 'page' : undefined} onClick={() => openEntry(key)}>
       <MenuIcon entryKey={key} />
       <span className="nav-label">{label}</span>
-      {isNew && <span className="nav-new"> Nouveau</span>}
     </button>
+  );
+  // Projets actifs (12 au plus) : dans « Ma journée », sous « Projets » dans le portefeuille, et à choisir dans l'espace « Projet »
+  // sans projet ouvert.
+  const projectLinks = !projects.error && projects.data && projects.data.length > 0 && (
+    // Lecture refusée (aucun compte choisi, droits retirés) : rien de la liste précédente (MC26-COORD-12).
+    <ul className="sidebar-sub">
+      {projects.data.slice(0, 12).map((p) => (
+        <li key={p.id}>
+          <button
+            type="button"
+            className={route.kind === 'project' && route.projectId === p.id ? 'nav-sub active' : 'nav-sub'}
+            aria-current={route.kind === 'project' && route.projectId === p.id ? 'page' : undefined}
+            onClick={() => go({ kind: 'project', projectId: p.id })}
+          >
+            {p.name}
+          </button>
+        </li>
+      ))}
+    </ul>
   );
 
   return (
     <NavigationContext.Provider value={nav}>
       <PreferencesContext.Provider value={prefs}>
+      <ProjectMenuSlotContext.Provider value={projectMenuSlot}>
       <div className={navOpen ? 'layout nav-open' : 'layout'}>
         <button
           type="button"
           className="skip-link"
           onClick={() => {
             // Focalisable le temps du saut seulement : un clic dans une zone vide ne doit pas lui donner le focus.
-            const main = mainRef.current;
-            if (!main) return;
-            main.setAttribute('tabindex', '-1');
-            main.focus();
-            main.addEventListener('blur', () => main.removeAttribute('tabindex'), { once: true });
+            focusMain();
           }}
         >
           Aller au contenu
         </button>
+        {/* D-348 : choix de la partie de l'application (« espace » dans le code), en haut de l'écran ; le menu de gauche suit. */}
+        <nav className="spaces-bar" aria-label="Parties de l’application">
+          <ul className="spaces-list">
+            {SPACES.map((s) => (
+              <li key={s.key}>
+                <button type="button" className={s.key === space ? 'space-tab active' : 'space-tab'} aria-current={s.key === space ? 'true' : undefined} data-space={s.key} onClick={() => openSpace(s.key)}>
+                  {s.label}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </nav>
         <nav
           className="sidebar"
           id="workspace-menu"
           aria-label="Navigation de l’espace"
           ref={sidebarRef}
-          onKeyDown={(e) => {
-            // Échap replie le menu ouvert (petite fenêtre) et rend le focus au bouton « Menu ».
-            if (e.key === 'Escape' && navOpen) {
-              e.stopPropagation();
-              setNavOpen(false);
-              navToggleRef.current?.focus();
-            }
-          }}
         >
           <div className="sidebar-ws">
             <div className="sidebar-ws-head">
@@ -278,62 +324,64 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
               {workspace.name}
             </strong>
           </div>
-          <ul className="sidebar-nav">
-            {groupsToShow(menu.groups, prefs.loading).map((g) => (
-              <li key={g.key} className="sidebar-group">
-                {isPlusGroup(g) ? (
-                  <PlusGroup group={g} activeKey={activeKey} entryButton={entryButton} />
-                ) : (
-                  <>
+          {space === 'projet' ? (
+            // Espace « Projet » : le projet ouvert pose ici son menu ; sans projet ouvert, les projets actifs à choisir.
+            <div className="sidebar-project">
+              {route.kind !== 'project' && (
+                <div className="sidebar-group">
+                  <span className="sidebar-group-label" id="menu-group-choix-projet">
+                    Projets actifs
+                  </span>
+                  {projectLinks || <p className="sidebar-empty">Aucun projet actif.</p>}
+                </div>
+              )}
+              {route.kind === 'project' && (
+                <div className="project-menu-head">
+                  <span className="sidebar-ws-label">Projet ouvert</span>
+                  <strong className="project-menu-name">{screenName ?? '…'}</strong>
+                  <button type="button" className="sidebar-link" onClick={() => go({ kind: 'project-choice' })}>
+                    Changer de projet
+                  </button>
+                </div>
+              )}
+              {/* Place vide, réservée au portail du menu du projet : React n'y rend rien lui-même. */}
+              <div ref={setProjectSlot} />
+            </div>
+          ) : (
+            <ul className="sidebar-nav" data-space-menu={space}>
+              {menuGroups.map((g) => (
+                <li key={g.key} className="sidebar-group">
+                  {g.label && (
                     <span className="sidebar-group-label" id={`menu-group-${g.key}`}>
                       {g.label}
                     </span>
-                    <ul className="sidebar-group-entries" aria-labelledby={`menu-group-${g.key}`}>
-                      {g.entries.map((e) => (
-                        <li key={e.key}>
-                          {entryButton(e.key, e.label, e.isNew)}
-                          {e.key === SHELL_KEYS.projects && !projects.error && projects.data && projects.data.length > 0 && (
-                            // Lecture refusée (aucun compte choisi, droits retirés) : rien de la liste précédente (MC26-COORD-12).
-                            <ul className="sidebar-sub">
-                              {projects.data.slice(0, 12).map((p) => (
-                                <li key={p.id}>
-                                  <button
-                                    type="button"
-                                    className={route.kind === 'project' && route.projectId === p.id ? 'nav-sub active' : 'nav-sub'}
-                                    aria-current={route.kind === 'project' && route.projectId === p.id ? 'page' : undefined}
-                                    onClick={() => go({ kind: 'project', projectId: p.id })}
-                                  >
-                                    {p.name}
-                                  </button>
-                                </li>
-                              ))}
-                            </ul>
-                          )}
-                        </li>
-                      ))}
-                    </ul>
-                  </>
-                )}
-              </li>
-            ))}
-          </ul>
-          <ul className="sidebar-nav sidebar-bottom">
-            {menu.bottom.map((e) => (
-              <li key={e.key}>{entryButton(e.key, e.label)}</li>
-            ))}
-            <li>
-              <button
-                type="button"
-                className="sidebar-link sidebar-customize"
-                onClick={() => {
-                  setNavOpen(false);
-                  setCustomizing(true);
-                }}
-              >
-                Personnaliser le menu
-              </button>
-            </li>
-          </ul>
+                  )}
+                  <ul className="sidebar-group-entries" {...(g.label ? { 'aria-labelledby': `menu-group-${g.key}` } : {})}>
+                    {g.entries.map((e) => (
+                      <li key={e.key}>
+                        {entryButton(e.key, e.label)}
+                        {e.key === SHELL_KEYS.projects && projectLinks}
+                      </li>
+                    ))}
+                  </ul>
+                </li>
+              ))}
+              {space === 'journee' && projectLinks && (
+                // Accès direct aux projets en cours depuis la journée (le même accès que sous « Projets » du portefeuille).
+                <li className="sidebar-group">
+                  <span className="sidebar-group-label" id="menu-group-projets-en-cours">
+                    Projets en cours
+                  </span>
+                  {projectLinks}
+                </li>
+              )}
+            </ul>
+          )}
+          {help && (
+            <ul className="sidebar-nav sidebar-bottom">
+              <li>{entryButton(help.key, help.label)}</li>
+            </ul>
+          )}
           <div className="sidebar-footer">
             <div className="muted small">
               Vous êtes : {profile.data?.name ?? '…'}{' '}
@@ -395,7 +443,6 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
           <RelayEndNotices />
           {searchOpen && <SearchDialog onClose={() => setSearchOpen(false)} />}
           <LentConfirmGate />
-          {showModelChoice(prefs, choiceDismissed) && <MenuModelChoice prefs={prefs} available={available} right={rights.right} onClose={dismissModelChoice} />}
           {/* Liste des personnes : écrans des projets, de « Mon travail » et des réunions seulement ; les rubriques (Studio
               compris) ne la reçoivent pas (D-PIL-13). */}
           <PeopleContext.Provider value={people}>
@@ -407,20 +454,11 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
             {route.kind === 'project' && <ProjectPage key={route.projectId} projectId={route.projectId} initialTab={route.tab} initialItemId={route.itemId} initialAnchor={route.anchor} />}
             </PeopleListProvider>
           </PeopleContext.Provider>
-          {route.kind === 'all-sections' && (
-            <AllSectionsPage
-              entries={available.filter((e) => e.key !== SHELL_KEYS.all)}
-              menu={menu}
-              rights={rights}
-              prefs={prefs}
-              onOpen={openEntry}
-            />
-          )}
+          {route.kind === 'project-choice' && <ProjectChoicePage projects={projects.data} error={projects.error} onOpen={(projectId) => go({ kind: 'project', projectId })} onAll={() => go({ kind: 'projects' })} />}
           {route.kind === 'help' && <HelpPage from={lastEntryBeforeHelp.current} />}
           {route.kind === 'section' && current && current.render()}
         </main>
       </div>
-      {customizing && <MenuCustomizer prefs={prefs} available={available} onClose={() => setCustomizing(false)} />}
       {closeAsk && (
         <ConfirmClose
           busy={closeBusy}
@@ -445,6 +483,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
           }
         />
       )}
+      </ProjectMenuSlotContext.Provider>
       </PreferencesContext.Provider>
     </NavigationContext.Provider>
   );

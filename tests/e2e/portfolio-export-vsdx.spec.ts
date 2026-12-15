@@ -13,6 +13,7 @@ import { pilotagePhasesMethod, pilotageSimpleMethod } from '../fixtures/example-
 import { isoToday, launch, sandbox, shot } from './app';
 import { addDays } from '../../src/core/domain/dates';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -40,7 +41,7 @@ test('graphe des dépendances exporté en .vsdx depuis un projet et depuis le po
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
-  await expect(page.getByRole('button', { name: 'Projets', exact: true })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
 
   for (const definition of [pilotageSimpleMethod(), pilotagePhasesMethod()]) await api(page, 'methods.importDefinition', { definition });
   const infra = await api<{ id: string }>(page, 'projects.create', { name: 'Infrastructure', methodKey: 'exemple.simple_pilotage' });
@@ -51,8 +52,8 @@ test('graphe des dépendances exporté en .vsdx depuis un projet et depuis le po
   await api(page, 'links.create', { projectId: mess.id, fromId: down.id, toId: up.id, kind: 'depends_on' });
 
   // Onglet « Dépendances » du projet aval.
-  await page.getByRole('button', { name: 'Projets', exact: true }).click();
-  await page.getByRole('button', { name: 'Messagerie' }).first().click();
+  await rubrique(page, 'Projets');
+  await ouvrirProjet(page, 'Messagerie');
   await ongletProjet(page, 'Dépendances');
   const projectFile = join(s.root, 'messagerie.vsdx');
   await answerSaveDialog(app, projectFile);
@@ -62,15 +63,15 @@ test('graphe des dépendances exporté en .vsdx depuis un projet et depuis le po
   await shot(page, 'l13-export-vsdx-projet');
 
   // Projet sans dépendance : bouton désactivé.
-  await page.getByRole('button', { name: 'Projets', exact: true }).click();
-  await page.getByRole('button', { name: 'Isolé' }).first().click();
+  await rubrique(page, 'Projets');
+  await ouvrirProjet(page, 'Isolé');
   await ongletProjet(page, 'Dépendances');
   await expect(page.locator('[data-portfolio="export-vsdx"]')).toBeDisabled();
 
   // Panneau « Dépendances » du Portefeuille : un fichier existant, remplacement confirmé par la fenêtre.
   const portfolioFile = join(s.root, 'portefeuille.vsdx');
   writeFileSync(portfolioFile, 'ancien');
-  await page.getByRole('button', { name: 'Portefeuille', exact: true }).click();
+  await rubrique(page, 'Portefeuille');
   await page.getByRole('tab', { name: 'Dépendances' }).click();
   await answerSaveDialog(app, portfolioFile);
   await page.locator('[data-portfolio="export-vsdx"]').click();

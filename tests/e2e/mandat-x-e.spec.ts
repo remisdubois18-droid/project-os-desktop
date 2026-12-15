@@ -14,6 +14,7 @@ import { services_2_3_0 } from '../../src/core/methods/library/services-2.3.0';
 import { p, writeDocx } from '../fixtures/documents/docx-builder';
 import { launch, sandbox, shot, type Sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -45,7 +46,7 @@ async function espace(page: Page, s: Sandbox, nom: string): Promise<void> {
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText(nom);
 }
-const projets = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
+const projets = (page: Page) => rubrique(page, 'Projets');
 
 test('(a) dossier d’exploitation : créé, complété, V2 remise ; accusé du support inscrit comme visa reçu daté ; date future refusée', async () => {
   test.setTimeout(300_000);
@@ -137,8 +138,6 @@ test('(b) nouveau projet : enseignements des projets clos de la méthode, ouvert
   };
   await clos('Paie fictive', ['Cahier des charges', 'Bilan de projet']);
   await api(page, 'projects.create', { name: 'Projet en cours', methodKey: 'builtin.simple' });
-  const choice = page.getByTestId('menu-model-choice');
-  if (await choice.isVisible()) await choice.getByRole('button', { name: 'Décider plus tard' }).click();
 
   await projets(page);
   await page.getByRole('button', { name: 'Nouveau projet' }).click();

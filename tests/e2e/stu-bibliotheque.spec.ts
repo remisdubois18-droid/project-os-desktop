@@ -9,6 +9,7 @@ import { expect, test, type Locator } from '@playwright/test';
 import { join } from 'node:path';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
 
 /** Carte d'une version précise de la fenêtre « Méthodes prêtes à l'emploi » : un seul élément (mode strict). */
 const carte = (list: Locator, cle: string, version: string) =>
@@ -28,12 +29,12 @@ test('ajout de méthodes prêtes à l’emploi, projet réel, redémarrage', asy
   const dialog = page.getByRole('dialog');
 
   // Rien d'office : aucune méthode prête à l'emploi au catalogue ni dans l'assistant de création.
-  await nav.getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(nav, 'Projets');
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await expect(page.getByRole('radio', { name: /Méthode simple/ })).toBeVisible();
   await expect(page.getByRole('radio', { name: /Scrum : itérations courtes|Kanban : flux continu|Cycle en V|Étapes contrôlées/ })).toHaveCount(0);
   await dialog.getByRole('button', { name: 'Annuler' }).click();
-  await nav.getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await rubrique(nav, 'Méthodes');
   await expect(page.locator('[data-method^="pret."]')).toHaveCount(0);
   // SM-12 : le tableau reste sans ligne de méthode prête à l'emploi ; la galerie montre les six méthodes de référence, pas encore dans l'espace.
   await expect(page.locator('[data-gallery-card]').filter({ hasText: 'Pas encore dans l’espace' })).toHaveCount(6);
@@ -75,7 +76,7 @@ test('ajout de méthodes prêtes à l’emploi, projet réel, redémarrage', asy
   await page.getByRole('button', { name: 'Retour aux méthodes' }).click();
 
   // Projet Scrum : onglets des modules alimentés par la méthode.
-  await nav.getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(nav, 'Projets');
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Scrum : itérations courtes/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
@@ -107,7 +108,7 @@ test('ajout de méthodes prêtes à l’emploi, projet réel, redémarrage', asy
   await expect(page.locator('.check-ko').first()).toContainText('La vision du produit est écrite.');
 
   // Projet Cycle en V : première phase Exigences, prérequis de la méthode.
-  await nav.getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(nav, 'Projets');
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Cycle en V/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
@@ -119,7 +120,7 @@ test('ajout de méthodes prêtes à l’emploi, projet réel, redémarrage', asy
   await expect(page.locator('.check-ko').first()).toContainText('Au moins une exigence est validée.');
 
   // Projet Hybride (stu-T3b) : cadrage par jalon, prérequis de la méthode.
-  await nav.getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(nav, 'Projets');
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Hybride : jalons et itérations/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
@@ -133,7 +134,7 @@ test('ajout de méthodes prêtes à l’emploi, projet réel, redémarrage', asy
   // Redémarrage : méthodes et projet conservés.
   await app.close();
   ({ app, page } = await launch(s));
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await rubrique(page, 'Méthodes');
   await expect(page.locator('[data-origin="pret"]')).toHaveCount(3);
 
   await app.close();

@@ -12,6 +12,7 @@ import { CORPUS_DIR } from '../fixtures/formats/corpus';
 import { readZipPart, writeOdt } from '../fixtures/formats/odf-builder';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -44,7 +45,7 @@ test('modèle ODT : import, correspondances, aperçu, génération d’un .odt ;
 
   // 1. Import d'un modèle .odt (chemin saisi) : inspection préalable, association, import.
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-  await nav.getByRole('button', { name: 'Modèles de documents', exact: true }).click();
+  await rubrique(nav, 'Modèles de documents');
   await page.getByRole('button', { name: 'Importer un modèle…' }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByLabel(/^Fichier modèle/)).toBeVisible();
@@ -86,8 +87,8 @@ test('modèle ODT : import, correspondances, aperçu, génération d’un .odt ;
   await expect(tpl.locator('.documents-header')).toContainText('Publiée v1');
 
   // 3. Génération pour le projet : document .odt, version 1, valeur absente signalée.
-  await nav.getByRole('button', { name: 'Projets', exact: true }).click();
-  await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
+  await rubrique(nav, 'Projets');
+  await ouvrirProjet(page, 'Refonte intranet');
   await ongletProjet(page, 'Documents', { exact: true });
   await page.getByRole('button', { name: 'Générer un document' }).click();
   await dialog.getByRole('button', { name: 'Générer' }).click();
@@ -103,7 +104,7 @@ test('modèle ODT : import, correspondances, aperçu, génération d’un .odt ;
   expect(readZipPart(generated, 'mimetype')).toBe('application/vnd.oasis.opendocument.text');
 
   // 4. Écran « Types de fichiers lus » : lecture seule, fidèle à la matrice.
-  await nav.getByRole('button', { name: 'Types de fichiers lus', exact: true }).click();
+  await rubrique(nav, 'Types de fichiers lus');
   await expect(page.getByRole('heading', { name: 'Types de fichiers lus', exact: true })).toBeVisible();
   // Demande U-4 (guide du ton) : tableau principal sans module, lot ni fidélité ; état court ; phrase sans « (s) ».
   // Formats distincts, pas les lignes format × module (MC73-L-1) : 31 formats couverts ; MPP/MPX partiel reste visible dans le tableau complet.

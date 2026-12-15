@@ -33,13 +33,14 @@ async function setup(s: Sandbox, name: string) {
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Méthode simple/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill(name);
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   await expect(page.getByText(/Méthode simple · v/)).toBeVisible();
-  await page.getByTestId('menu-model-choice').getByRole('button', { name: 'Décider plus tard' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   const projects = await api<{ id: string; name: string }[]>(page, 'projects.list', {});
   const projectId = projects.find((p) => p.name === name)!.id;
   const items: Item[] = [];
@@ -442,6 +443,7 @@ test('éditeur : description obligatoire dans une section repliée — l’erreu
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   // Même montage que `forms.spec.ts` : la description devient obligatoire, dans une section repliée.
   const draft = await api<{ key: string; version: string; definition: { objectTypes: { key: string; fields: { key: string; required?: boolean }[]; form?: unknown }[] } }>(page, 'methods.createDraft', {
     from: { key: 'builtin.simple', version: '1.3.0' },

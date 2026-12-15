@@ -12,6 +12,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { hybride_1_0_0 } from '../../src/core/methods/library/hybride-1.0.0';
 import { launch, sandbox, shot } from './app';
+import { rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -80,7 +81,7 @@ test('formule proposée par l’assistant : structure seule envoyée, formule va
     const published = JSON.stringify(await api(page, 'methods.list'));
 
     const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-    await nav.getByRole('button', { name: 'Méthodes', exact: true }).click();
+    await rubrique(nav, 'Méthodes');
     await page.getByRole('button', { name: new RegExp(`^Copier « ${hybride_1_0_0.name} » v`) }).last().click();
     await page.getByRole('dialog').getByRole('button', { name: 'Créer le brouillon' }).click();
     await page.getByRole('tab', { name: 'Types d’éléments' }).click();

@@ -12,6 +12,7 @@ import { phasesMethod_1_0_0 as phasesMethod } from '../../src/core/methods/built
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
+import { rubrique } from './helpers/espaces';
 
 function methode(version: string, avecSponsor: boolean): MethodDefinition {
   const d = structuredClone(phasesMethod);
@@ -48,12 +49,12 @@ test('rôles de projet : attribuer, retirer, relancer, rôle absent de la versio
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
-  await expect(page.getByRole('button', { name: 'Projets', exact: true })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await api(page, 'methods.importDefinition', { definition: methode('1.0.0', true) });
   await api(page, 'methods.importDefinition', { definition: methode('1.1.0', false) });
   const projet = await api<{ id: string }>(page, 'projects.create', { name: 'Projet à rôles', methodKey: 'exemple.fin_b1_roles', methodVersion: '1.0.0' });
 
-  await page.getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await page.locator('.project-card', { hasText: 'Projet à rôles' }).click();
   await ongletProjet(page, 'Étapes et jalons');
 
@@ -75,7 +76,7 @@ test('rôles de projet : attribuer, retirer, relancer, rôle absent de la versio
   // Relance : l'attribution du sponsor est conservée, celle du chef reste retirée.
   await app.close();
   ({ app, page } = await launch(s));
-  await page.getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await page.locator('.project-card', { hasText: 'Projet à rôles' }).click();
   await ongletProjet(page, 'Étapes et jalons');
   await expect(page.getByLabel('Personne du rôle « Sponsor »')).toHaveValue('Dominique Durand');

@@ -19,6 +19,7 @@ import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
 import { setPersonCapacity } from './helpers/capacite';
+import { rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -35,7 +36,7 @@ type Item = { id: string; ref: string; rev: number; fields: Record<string, unkno
 const responsable = async (page: Page, id: string) => (await api<Item>(page, 'items.get', { id })).fields.responsable;
 
 async function openPortfolio(page: Page) {
-  await page.getByRole('button', { name: 'Portefeuille', exact: true }).click();
+  await rubrique(page, 'Portefeuille');
   await page.getByRole('tab', { name: 'Charge partagée' }).click();
 }
 
@@ -50,6 +51,7 @@ test('relève de Paul par Marie Martin : révision dépassée, « Annuler », re
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await api(page, 'methods.importDefinition', { definition: pilotageSimpleMethod() });
   const project = (name: string) => api<{ id: string; rev: number }>(page, 'projects.create', { name, methodKey: 'exemple.simple_pilotage', fields: {} });
   const ferry = await project('École Ferry');
@@ -162,7 +164,7 @@ test('relève de Paul par Marie Martin : révision dépassée, « Annuler », re
   expect(await responsable(page, fibre.id)).toBe('Marie Martin');
   const history = await api<{ changes: { key?: string; field?: string; before?: unknown; after?: unknown }[] }[]>(page, 'history.list', { entityId: baies.id });
   expect(JSON.stringify(history)).toContain('Marie Martin');
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await page.locator('.project-card', { hasText: 'École Ferry' }).click();
   await ongletProjet(page, 'Kanban');
   await page.locator('.kanban-card[data-item-ref="A-3"] .kanban-card-open').click();

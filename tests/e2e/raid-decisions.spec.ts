@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { raidMethod } from '../fixtures/raid/projet';
 import { launch, sandbox, shot } from './app';
+import { ouvrirProjet } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
 
 async function api(page: Page, steps: [string, unknown][]): Promise<unknown[]> {
@@ -45,7 +46,7 @@ test('décisions : pourquoi signalé, réunion liée puis déliée', async () =>
     ['items.create', { projectId: project.id, typeKey: 'reunion', title: 'Comité de pilotage', fields: { date_reunion: '2026-11-27' } }],
   ]);
 
-  await page.getByRole('button', { name: 'Projet décisions' }).first().click();
+  await ouvrirProjet(page, 'Projet décisions');
   await ongletProjet(page, 'RAID', { exact: true });
   const section = page.locator('[data-raid-section="decisions"]');
   const row = section.locator('tr[data-item-ref="D-1"]');
@@ -75,7 +76,7 @@ test('décisions : pourquoi signalé, réunion liée puis déliée', async () =>
   // Relance : le lien est conservé ; puis délier.
   await app.close();
   ({ app, page } = await launch(s));
-  await page.getByRole('button', { name: 'Projet décisions' }).first().click();
+  await ouvrirProjet(page, 'Projet décisions');
   await ongletProjet(page, 'RAID', { exact: true });
   const again = page.locator('[data-raid-section="decisions"] tr[data-item-ref="D-1"]');
   await expect(again.locator('[data-raid="reunion"]')).toContainText('R-1 Comité de pilotage');

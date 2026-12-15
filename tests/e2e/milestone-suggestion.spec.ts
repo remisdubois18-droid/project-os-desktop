@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { addDays, formatDateFr } from '../../src/core/domain/dates';
 import { isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
 
 test('durée indicative au Studio, date suggérée retenue sur action puis modifiée, historique', async () => {
   const s = sandbox();
@@ -21,7 +22,7 @@ test('durée indicative au Studio, date suggérée retenue sur action puis modif
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Jalons');
 
   // Studio : copie de la méthode par phases, durée indicative de 20 jours pour le cadrage.
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await rubrique(page, 'Méthodes');
   await page.getByRole('button', { name: /^Copier « Méthode par phases » v/ }).last().click(); // plusieurs versions fournies : la plus récente
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
@@ -39,7 +40,7 @@ test('durée indicative au Studio, date suggérée retenue sur action puis modif
   await expect(page.locator('#sv-phases').locator('..')).toContainText('durée indicative : 20 jours');
 
   // Projet : la date suggérée est affichée, rien n'est planifié d'office.
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Méthode par phases \(copie\)/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();

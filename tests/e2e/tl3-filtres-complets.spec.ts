@@ -10,7 +10,8 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { isoToday, launch, sandbox, shot, type Sandbox } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
-import { ongletProjet } from './helpers/onglets-projet';
+import { ongletProjet, rubriqueProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -72,7 +73,7 @@ async function start(s: Sandbox) {
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
-  await page.getByTestId('menu-model-choice').getByRole('button', { name: 'Décider plus tard' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   return { app, page };
 }
 
@@ -195,13 +196,13 @@ test('filtres complets : mots, échéances, mes cartes, terminées ; gardé d’
   expect(JSON.stringify(await doneRowsOf(page, projectId))).toBe(doneMarks);
 
   // 7. Un autre projet efface le filtre : le retour dans le premier le trouve vide.
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   const second = await createBoard(page, 'Autre projet', [{ title: 'Seule carte' }]);
   await ongletProjet(page, 'Kanban', { exact: true });
   await expect(page.locator('.kanban-card')).toHaveCount(1);
   await expect(banner(page)).toHaveCount(0);
   expect(second).not.toBe(projectId);
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await page.locator('.project-card', { hasText: 'Plan d’été' }).click();
   await ongletProjet(page, 'Kanban', { exact: true });
   await expect(page.locator('.kanban-card')).toHaveCount(5);
@@ -453,7 +454,7 @@ test('touches f et x : ouvrent et effacent le filtre dans chaque vue, jamais dan
   for (const tab of ['Liste', 'Calendrier', 'Planning']) {
     await ongletProjet(page, tab, { exact: true });
     await expect(page.locator('[data-filter-frame]').first()).toBeVisible();
-    await page.getByRole('tab', { name: tab, exact: true, selected: true }).focus();
+    await rubriqueProjet(page, tab, { exact: true }).focus();
     await page.keyboard.press('f');
     await expect(dialogs(page), `${tab} : focus hors de la vue`).toHaveCount(0);
     await focusFrame(page);

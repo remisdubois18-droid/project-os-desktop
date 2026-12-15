@@ -23,14 +23,14 @@
  */
 import { z } from 'zod';
 import type { ProviderDescriptor, TranscriptionResult } from '../../providers/catalog';
-import type { ProviderStatus } from '../../providers/status';
+import type { ProviderStatus, RealAccountVerification } from '../../providers/status';
 import type { AssistantDefinition, AssistantKind } from '../../providers/assistants';
 import type { AskAssistantDefinition, AskAssistantKind, AskTaskKey } from '../../providers/ask';
 import type { DataKind } from '../../providers/consent';
 import type { DataClassKey } from '../../providers/data-classes';
 import type { AssistantErrorKind, AssistantUsage, CapabilitySource, ModelCapabilityKey } from '../../providers/protocols';
 import { ASSISTANT_KINDS } from '../../providers/assistants';
-import { ADMIN_ASK_TASKS, ASK_ASSISTANT_KINDS, ASK_HISTORY_ANSWER_MAX, ASK_HISTORY_MAX, ASK_PERIMETER_TYPES_MAX, ASK_QUESTION_MAX, MEETING_SUMMARY_TASKS, PROJECT_ASK_TASKS } from '../../providers/ask';
+import { ADMIN_ASK_TASKS, ASK_ASSISTANT_KINDS, ASK_HISTORY_ANSWER_MAX, ASK_HISTORY_MAX, ASK_PERIMETER_TYPES_MAX, ASK_QUESTION_MAX, MEETING_SUMMARY_TASKS, PORTFOLIO_ASK_TASKS, PROJECT_ASK_TASKS } from '../../providers/ask';
 import { MODEL_CAPABILITY_KEYS } from '../../providers/protocols';
 import type { FieldValues, Proposal } from '../entities';
 import { idSchema, noParams, revSchema, type ModuleApi } from './common';
@@ -129,6 +129,17 @@ const askMeetingSummaryInput = {
   projectId: idSchema,
   meetingId: idSchema,
 };
+/**
+ * Demande à l'assistant « Tous les projets » (US-049, D-354) : l'espace, jamais un projet ; le serveur choisit ce qui part
+ * (état de chaque projet en cours, éléments trouvés pour la question). Conversation comme pour l'assistant Projet.
+ */
+const askPortfolioInput = {
+  configId: idSchema,
+  assistant: z.literal('portfolio'),
+  task: z.enum(PORTFOLIO_ASK_TASKS),
+  question: askQuestion,
+  history: askHistory.optional(),
+};
 const askFingerprint = z.string().min(1).max(128);
 
 export const providersParams = {
@@ -196,6 +207,13 @@ export const providersParams = {
   /** Test de connexion (appel réseau explicite) : liste des modèles si possible, puis courte requête au modèle choisi. */
   'providers.test': z.strictObject({ id: idSchema }),
   /**
+   * Vérification complète sur le service réel (D-346, US-043) : test de connexion, puis trois demandes **fictives**
+   * (aucune donnée de l'espace) qui passent par les mêmes consignes et la même lecture que l'assistant — question avec
+   * sources, changement proposé, actions d'un compte rendu — et contrôlent chaque réponse. Une vérification réussie sur
+   * le réglage courant est la preuve datée qui fait dire « vérifié sur un compte réel ». Connexion d'assistant seulement.
+   */
+  'providers.verify': z.strictObject({ id: idSchema }),
+  /**
    * Activation : état testé, test réussi sur le réglage courant, accord explicite sur les données envoyées.
    * `assistants` (tranche T3, D6) : assistants nommés par l'accord d'une connexion d'assistant (`meeting-actions`,
    * `project`, `administration`), au moins un, sans valeur inconnue (`VALIDATION`) ; absent : « Réunion — actions »
@@ -252,7 +270,7 @@ export const providersParams = {
    * (contexte assemblé par le serveur selon les droits du compte), éléments non envoyés, empreinte à rendre à
    * `providers.ask`. Union discriminée par `assistant`.
    */
-  'providers.askPreview': z.discriminatedUnion('assistant', [z.strictObject(askProjectInput), z.strictObject(askAdminInput), z.strictObject(askMeetingSummaryInput)]),
+  'providers.askPreview': z.discriminatedUnion('assistant', [z.strictObject(askProjectInput), z.strictObject(askAdminInput), z.strictObject(askMeetingSummaryInput), z.strictObject(askPortfolioInput)]),
   /**
    * Envoi confirmé d'une demande (empreinte de l'aperçu) ; rend une réponse en texte simple avec ses sources vérifiées,
    * jamais une écriture. Données changées depuis l'aperçu : `CONFLICT`, rien n'est envoyé.
@@ -261,6 +279,7 @@ export const providersParams = {
     z.strictObject({ ...askProjectInput, fingerprint: askFingerprint }),
     z.strictObject({ ...askAdminInput, fingerprint: askFingerprint }),
     z.strictObject({ ...askMeetingSummaryInput, fingerprint: askFingerprint }),
+    z.strictObject({ ...askPortfolioInput, fingerprint: askFingerprint }),
   ]),
   /** Traces des demandes de `providers.ask` (sans contenu), du plus récent au plus ancien. */
   'providers.askRuns': z
@@ -280,6 +299,11 @@ export const providersParams = {
 
 export interface ProviderCatalogEntry extends ProviderDescriptor {
   statusLabel: string;
+  /**
+   * Dernière vérification complète réussie de ce fournisseur dans cet espace (D-346) : alors `status` vaut `verified` ;
+   * `null` sans preuve (l'état reste celui du catalogue).
+   */
+  verification: RealAccountVerification | null;
   activatable: boolean;
   /** Raison pour laquelle le fournisseur n'est pas activable, sinon `null`. */
   notActivatableReason: string | null;
@@ -300,6 +324,27 @@ export interface ProviderTestResult {
   error: string | null;
   errorKind: AssistantErrorKind | null;
   models: string[];
+  durationMs: number;
+}
+
+/** Vérification complète d'une connexion d'assistant sur le service réel (D-346), gardée sans aucun texte du fournisseur. */
+export interface ProviderVerification {
+  id: string;
+  configId: string;
+  providerId: string;
+  at: string;
+  by: string;
+  /** Tous les contrôles réussis. */
+  ok: boolean;
+  /** Modèle et destination vérifiés. */
+  model: string;
+  destination: string;
+  /** Adresse de ce poste (IA locale) : « vérifié sur ce poste », jamais « sur un compte réel ». */
+  onStation: boolean;
+  /** La vérification porte sur le réglage courant (adresse, modèle, version d'API, liaison). */
+  current: boolean;
+  /** Contrôles, dans l'ordre : textes fixes de Project OS, jamais la réponse du fournisseur. */
+  checks: { label: string; ok: boolean; detail: string }[];
   durationMs: number;
 }
 
@@ -359,6 +404,8 @@ export interface ProviderConfig {
    */
   consent: { by: string; at: string; destination: string; dataSent: string[]; assistants?: string[]; kinds?: string[] } | null;
   lastTest: ProviderTestResult | null;
+  /** Dernière vérification complète (D-346), réussie ou non ; `null` si aucune. */
+  verification: ProviderVerification | null;
   /** Conditions d'activation non remplies (vide : activable). */
   activationBlockers: string[];
   rev: number;
@@ -510,6 +557,12 @@ export interface AskSourceRef {
   verified: boolean;
   /** Objet du projet ouvrable depuis la réponse (source vérifiée d'un objet), sinon `null`. */
   itemId: string | null;
+  /**
+   * Assistant « Tous les projets » (D-354) seulement, source vérifiée : projet de la source (ouvrable même sans objet) et
+   * désignation lisible (« Refonte · A-12 Relancer le prestataire »). Absents pour les autres assistants.
+   */
+  projectId?: string;
+  label?: string;
 }
 
 /** Réponse de l'assistant : texte simple, non officiel, rendu au seul compte qui a posé la question. */
@@ -585,6 +638,7 @@ export interface ProvidersResults {
   'providers.clearKey': ProviderConfig;
   'providers.connectClaude': ClaudeConnection;
   'providers.test': ProviderTestResult;
+  'providers.verify': ProviderVerification;
   'providers.enable': ProviderConfig;
   'providers.disable': ProviderConfig;
   'providers.preview': AssistantPreview;

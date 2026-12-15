@@ -20,6 +20,7 @@ import type { ConnectorAnalysis } from '../../src/core/contracts/api/connectors'
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { CSV_BOM, csvLines } from '../../src/core/domain/csv';
 import { launch, sandbox, shot } from './app';
+import { rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -75,7 +76,7 @@ test('lignes signalées et en erreur citées : analyse sans écriture et compte 
     expect(first.first).toBe(true);
     await api(page, 'connectors.apply', { id: c.id, fingerprint: first.fingerprint, choices: {} });
 
-    await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Connecteurs', exact: true }).click();
+    await rubrique(page, 'Connecteurs');
     await page.getByRole('button', { name: 'Synchroniser « Suivi partagé »' }).click();
     await expect(page.getByText('Rien à synchroniser : Project OS et le fichier sont à jour.')).toBeVisible();
     // Espace individuel : aucun bandeau d'équipe, ni dans la synchronisation, ni près de la politique, ni en messagerie.
@@ -100,8 +101,11 @@ test('lignes signalées et en erreur citées : analyse sans écriture et compte 
 
     const applyByPolicy = async () => {
       const expected = await api<ConnectorAnalysis>(page, 'connectors.analyse', { id: c.id });
-      await page.getByRole('button', { name: 'Appliquer selon la politique' }).click();
       const report = page.locator('[data-policy-run="applied"]');
+      // Le compte rendu de l'application précédente peut encore être affiché : attendre le nouveau.
+      const before = (await report.count()) > 0 ? await report.innerText() : null;
+      await page.getByRole('button', { name: 'Appliquer selon la politique' }).click();
+      if (before !== null) await expect(report).not.toHaveText(before);
       await expect(report).toContainText('Synchronisation appliquée selon la politique : 1 ligne reportée dans le projet');
       const pending = expected.rows.filter((r) => r.status === 'signal' || r.status === 'error');
       const shown = parsePending(await report.locator('[data-policy-pending]').innerText());

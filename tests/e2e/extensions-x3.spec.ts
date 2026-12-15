@@ -16,7 +16,8 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { codeExtensionsDisabledMessage } from '../../src/core/extensions/platform';
 import { buildCodeExtension, publisherKey } from '../fixtures/extensions/builder';
-import { launch, sandbox, shot } from './app';
+import { launch, sandbox, shot, autoriserExtensionsNonSignees } from './app';
+import { rubrique } from './helpers/espaces';
 
 /** Refus de la règle du produit pour ce poste, ou `null` là où le code est admis (Linux). */
 const codeRefusal = codeExtensionsDisabledMessage(process.platform);
@@ -38,7 +39,7 @@ async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   );
 }
 
-const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name, exact: true }).click();
+const nav = (page: Page, name: string) => rubrique(page, name);
 
 test('lot X3 : accord des propositions, du fichier choisi et des hôtes ; plafond et avertissement réseau', async () => {
   const s = sandbox();
@@ -56,6 +57,8 @@ test('lot X3 : accord des propositions, du fichier choisi et des hôtes ; plafon
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
+  await autoriserExtensionsNonSignees(page);
   await api(page, 'projects.create', { name: 'Projet de démonstration', methodKey: 'builtin.simple' });
 
   await nav(page, 'Extensions');
@@ -150,6 +153,8 @@ test('M2R1-N-2 : « déjà accordée » et « Reconduire » affichent « origine
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
+  await autoriserExtensionsNonSignees(page);
   const hosts = ['https://api.exemple.org', { origin: 'https://nas.exemple.lan', local: true }];
   const i1 = await api<{ checksum: string }>(page, 'extensions.inspect', { path: v1 });
   await api(page, 'extensions.install', { path: v1, checksum: i1.checksum, grants: [{ permission: 'network.hosts', scope: { kind: 'workspace' }, hosts }] });

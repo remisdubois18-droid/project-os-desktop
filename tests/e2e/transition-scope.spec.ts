@@ -10,6 +10,7 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
+import { rubrique } from './helpers/espaces';
 
 const METHOD: MethodDefinition = {
   format: 'project-os/method',
@@ -52,6 +53,7 @@ test('transition limitée à un type dans le Studio, puis appliquée aux éléme
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await page.evaluate(async (definition) => {
     const b = (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs;
     const r = await b.invoke('methods.importDefinition', { definition });
@@ -60,7 +62,7 @@ test('transition limitée à un type dans le Studio, puis appliquée aux éléme
   const dialog = page.getByRole('dialog');
 
   // Studio : copie de la méthode, la condition « Responsable » est impossible pour une décision (simulation).
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await rubrique(page, 'Méthodes');
   await page.getByRole('button', { name: 'Copier « Portée des transitions » v1.0.0' }).click();
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
   await page.getByRole('tab', { name: 'Simulation' }).click();
@@ -91,7 +93,7 @@ test('transition limitée à un type dans le Studio, puis appliquée aux éléme
   await expect(page.getByRole('heading', { name: /Portée des transitions \(copie\) v1\.0\.0/ })).toBeVisible();
 
   // Projet sur la copie : une décision ne se voit plus proposer « Terminé » ; une action si.
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Portée des transitions \(copie\)/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();

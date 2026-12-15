@@ -25,6 +25,7 @@ import { writeDocx } from '../fixtures/documents/docx-builder';
 import { NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
 
 async function invoke(page: Page, method: string, params?: unknown): Promise<{ ok: boolean; data?: any; error?: { code: string; message: string } }> {
   return page.evaluate(
@@ -48,8 +49,7 @@ async function stubOpen(app: ElectronApplication, file: string): Promise<void> {
   }, file);
 }
 async function laterChoice(page: Page): Promise<void> {
-  const choice = page.getByTestId('menu-model-choice');
-  if (await choice.isVisible().catch(() => false)) await choice.getByRole('button', { name: 'Décider plus tard' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
 }
 async function createSpace(page: Page, dir: string, name: string, user: string): Promise<void> {
   await page.getByLabel('Nom de l’espace').fill(name);
@@ -111,7 +111,7 @@ test('dossier relu sur un second poste : raccourci de la fiche, pièce jointe, s
       await api(page, 'meetings.addAttachment', { meetingId: meeting.meeting.id, sourcePath: plan });
       await laterChoice(page);
 
-      await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
+      await rubrique(page, 'Projets');
       await page.locator('.project-card', { hasText: 'Intranet' }).click();
       await ongletProjet(page, 'Fiche projet');
       const shortcut = page.getByTestId('project-dossier-shortcut');

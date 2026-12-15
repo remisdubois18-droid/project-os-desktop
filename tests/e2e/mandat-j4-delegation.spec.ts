@@ -18,6 +18,7 @@ import { p, writeDocx } from '../fixtures/documents/docx-builder';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
+import { rubrique } from './helpers/espaces';
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -49,7 +50,7 @@ const ligneRole = (page: Page, cle: string) => roles(page).locator(`tr[data-role
 const document = (page: Page) => page.locator('[data-expected-documents] [data-evidence-level="visa"]');
 
 async function ouvrirProjet(page: Page) {
-  await page.getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await page.locator('.project-card', { hasText: 'Square des Tilleuls' }).click();
   await ongletProjet(page, 'Étapes et jalons');
 }

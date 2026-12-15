@@ -11,6 +11,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -27,8 +28,8 @@ async function api<T>(page: Page, method: string, params?: unknown): Promise<T> 
 const isoOf = (fr: string) => fr.split('/').reverse().join('-');
 
 async function openProject(page: Page) {
-  await page.getByRole('button', { name: 'Projets', exact: true }).click();
-  await page.getByRole('button', { name: 'Chantier' }).first().click();
+  await rubrique(page, 'Projets');
+  await ouvrirProjet(page, 'Chantier');
 }
 
 test('« À replanifier » : alerte, propositions, « Appliquer cette date », « Ne pas appliquer » ; la date est gardée après relance', async () => {
@@ -42,6 +43,7 @@ test('« À replanifier » : alerte, propositions, « Appliquer cette date », �
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await api(page, 'methods.importDefinition', { definition: pilotageSimpleMethod() });
   const project = await api<{ id: string }>(page, 'projects.create', { name: 'Chantier', methodKey: 'exemple.simple_pilotage', fields: {} });
   const claire = (await api<{ people: { id: string; name: string }[] }>(page, 'people.add', { name: 'Claire' })).people.find((p) => p.name === 'Claire')!.id;

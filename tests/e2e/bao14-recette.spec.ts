@@ -12,6 +12,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { methodePV, methodeRecette, PV_BINDINGS } from '../fixtures/bao14/methode';
 import { readPart } from '../fixtures/documents/docx-builder';
 import { launch, sandbox, shot } from './app';
+import { ouvrirProjet } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
@@ -56,7 +57,7 @@ test('Recette : préparer et annuler une campagne, réserve levée dans sa fiche
   const r1 = await mk('reserve', 'Fiche serveur absente', { campagne: c1.id });
   await api(page, 'items.transition', { id: r1.id, rev: r1.rev, to: 'bloquante' });
 
-  await page.getByRole('button', { name: 'Portail usagers' }).first().click();
+  await ouvrirProjet(page, 'Portail usagers');
   await ongletProjet(page, 'Recette', { exact: true });
   const tabPanel = page.locator('[data-quality="onglet"]');
   await expect(tabPanel).toBeVisible();
@@ -144,7 +145,7 @@ test('Matrice de traçabilité : lue à l’écran, tableau accessible, exigence
   const act = await mk('action', 'Corriger l’ordre des colonnes');
   await api(page, 'links.create', { projectId, fromId: act.id, toId: e1.id, kind: 'relates' });
 
-  await page.getByRole('button', { name: 'Portail agents' }).first().click();
+  await ouvrirProjet(page, 'Portail agents');
   await ongletProjet(page, 'Recette', { exact: true });
   const matrix = page.locator('[data-quality="matrice"]');
   const table = matrix.getByRole('table', { name: /Matrice de traçabilité/ });
@@ -205,7 +206,7 @@ test('Procès-verbal d’une campagne : bouton par campagne, fenêtre de génér
   await mk('anomalie', 'Solde négatif', { cas_test: t2.id, gravite: 'majeure' });
   await mk('reserve', 'Report non repris', { campagne: c2.id });
 
-  await page.getByRole('button', { name: 'Paie agents' }).first().click();
+  await ouvrirProjet(page, 'Paie agents');
   await ongletProjet(page, 'Recette', { exact: true });
   const tabPanel = page.locator('[data-quality="onglet"]');
   await expect(tabPanel).toBeVisible();

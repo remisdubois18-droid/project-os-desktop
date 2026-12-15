@@ -20,6 +20,7 @@ import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { ensureTestVault, isoToday, launch, sandbox, type Sandbox } from './app';
 import { chargePretCalendars } from './helpers/cal-l-calendriers';
 import { ongletProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -27,8 +28,6 @@ const paulBox = sandbox();
 const marieBox = sandbox();
 const share = join(paulBox.root, 'partage');
 
-const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' });
-const section = (page: Page, name: string) => nav(page).getByRole('button', { name, exact: true });
 
 async function invoke<T = any>(page: Page, method: string, params: unknown = {}): Promise<T> {
   return page.evaluate(
@@ -60,7 +59,7 @@ async function createSpace(page: Page, s: Sandbox, space: string, person: string
 }
 
 async function chooseSharedFolder(app: ElectronApplication, page: Page): Promise<void> {
-  await section(page, 'Dossier des documents').click();
+  await rubrique(page, 'Dossier des documents');
   const screen = page.locator('.documents-folder');
   await expect(screen.getByRole('heading', { name: 'Dossier des documents' })).toBeVisible();
   await stubChoose(app, share);
@@ -106,7 +105,7 @@ test('charge partagée d’un projet emprunté : chez Marie, 10 et 0 comme dans 
     await invoke(p, 'methods.importDefinition', { definition: pilotageSimpleMethod() });
     const project = await invoke(p, 'projects.create', { name: 'Déménagement', code: 'DEM', methodKey: 'exemple.simple_pilotage', fields: {} });
     await invoke(p, 'items.create', { projectId: project.id, typeKey: 'action', title: 'Migration des postes', fields: { responsable: 'Claire', charge: 10, debut: w1, echeance: end } });
-    await p.getByRole('button', { name: 'Projets', exact: true }).click();
+    await rubrique(p, 'Projets');
     await p.getByRole('button', { name: 'Déménagement' }).first().click();
     await ongletProjet(p, 'Charge', { exact: true });
     const paulClaire = p.locator('tr[data-resource="Claire"]');
@@ -117,7 +116,7 @@ test('charge partagée d’un projet emprunté : chez Marie, 10 et 0 comme dans 
     await expect(paulClaire.locator(`td[data-period="${w1}"]`)).toContainText('10 j');
     sameDay(j);
     await chooseSharedFolder(paul.app, p);
-    await section(p, 'Partage de projets').click();
+    await rubrique(p, 'Partage de projets');
     await p.getByLabel('Projet à donner').selectOption({ label: 'Déménagement (DEM)' });
     await p.getByLabel('À qui ? (facultatif)').fill('Marie');
     await p.getByLabel(/Jusqu’au/).fill(until);
@@ -134,7 +133,7 @@ test('charge partagée d’un projet emprunté : chez Marie, 10 et 0 comme dans 
     await ensureTestVault(m);
     await invoke(m, 'workcal.setTeam', cal.marie);
     await chooseSharedFolder(marie.app, m);
-    await section(m, 'Partage de projets').click();
+    await rubrique(m, 'Partage de projets');
     await m.getByRole('button', { name: 'Actualiser' }).click();
     await m.getByRole('button', { name: 'Voir ce que contient le fichier du projet Déménagement' }).click();
     await recognizeOnScreen(m);
@@ -155,7 +154,7 @@ test('charge partagée d’un projet emprunté : chez Marie, 10 et 0 comme dans 
     await expect(marieClaire.locator(`td[data-period="${w2}"]`)).not.toContainText('5 j');
 
     // Charge partagée du portefeuille : la même charge, par semaine ; l'explication du projet emprunté.
-    await m.getByRole('button', { name: 'Portefeuille', exact: true }).click();
+    await rubrique(m, 'Portefeuille');
     await m.getByRole('tab', { name: 'Charge partagée' }).click();
     const shared = m.locator('[data-portfolio="charge"]');
     const sClaire = shared.locator('tr[data-resource="Claire"]');

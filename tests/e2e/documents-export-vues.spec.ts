@@ -40,6 +40,7 @@ test('vue Liste : « Exporter… » en .csv puis .xlsx, avec la recherche et le 
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   const definition = noteMethod();
   // Vue avec la description (texte long) : troncature à 32 767 caractères affichée (R1-L-8).
   definition.views.push({ key: 'actions_detail', label: 'Actions détaillées', kind: 'list', typeKeys: ['action'], columns: ['ref', 'title', 'description'] });

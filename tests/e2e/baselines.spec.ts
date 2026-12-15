@@ -6,6 +6,7 @@
 import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
 import { launch, sandbox, shot } from './app';
+import { ouvrirProjet } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
 
 test('changement majeur : nouvelle référence sans écraser l’état initial', async () => {
@@ -17,6 +18,7 @@ test('changement majeur : nouvelle référence sans écraser l’état initial',
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Méthode par phases/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
@@ -118,7 +120,7 @@ test('changement majeur : nouvelle référence sans écraser l’état initial',
 
   // Relance : les deux références sont conservées, la référence initiale reste comparable.
   ({ app, page } = await launch(s));
-  await page.getByRole('button', { name: 'Portail usagers' }).first().click();
+  await ouvrirProjet(page, 'Portail usagers');
   await ongletProjet(page, 'Références');
   await expect(page.locator('.baselines-list tbody tr')).toHaveCount(2);
   await page.getByRole('button', { name: 'Comparer à la référence n° 1' }).click();

@@ -9,8 +9,9 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { isoToday, launch, sandbox, shot, type Sandbox } from './app';
+import { rubrique } from './helpers/espaces';
 import { applyHostedDisplay } from './helpers/kanban';
-import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
+import { ongletProjet, ongletsProjet, rubriqueProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
 
 // D228-PORT-7 : l'application installée ignore PROJECT_OS_FAKE_NOTIFICATION (src/main/main.ts, `app.isPackaged`) ; les parcours qui lisent
@@ -61,7 +62,7 @@ async function start(s: Sandbox) {
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
-  await page.getByTestId('menu-model-choice').getByRole('button', { name: 'Décider plus tard' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   return { app, page };
 }
 
@@ -158,7 +159,7 @@ test('deux tableaux : aucun filtre ni état de l’un ne subsiste dans l’autre
   await page.getByRole('dialog', { name: 'Filtrer les cartes' }).getByTestId('kanban-filter-overdue').check();
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('kanban-date-passed-note')).toBeVisible();
-  await page.getByRole('link', { name: 'Projets' }).first().click().catch(() => page.getByRole('button', { name: 'Projets' }).first().click());
+  await rubrique(page, 'Projets');
   await createBoard(page, 'Tableau B', 2);
   await ongletProjet(page, 'Kanban', { exact: true });
   await expect(page.getByTestId('kanban-date-passed-note')).toHaveCount(0);
@@ -190,7 +191,7 @@ test('rappels : une carte à échéance dépassée ne déclenche pas la notifica
   await next.app.close();
 });
 
-const projectsPage = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets' }).first();
+const projectsPage = (page: Page) => ({ click: () => rubrique(page, 'Projets') });
 
 test('« Nouveau tableau » : un nom, Entrée ; un seul tableau malgré les doubles envois ; nom vide ou trop long refusé ; focus rendu ; clavier seul', async () => {
   test.setTimeout(240_000);
@@ -236,7 +237,7 @@ test('« Nouveau tableau » : un nom, Entrée ; un seul tableau malgré les doub
   await field.fill('  Plan d’été  ');
   await field.press('Enter');
   await field.press('Enter').catch(() => undefined);
-  await expect(page.getByRole('tab', { name: 'Kanban', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await expect(rubriqueProjet(page, 'Kanban', { exact: true })).toHaveAttribute('aria-current', 'page');
   await expect(page.getByTestId('kanban-start-columns')).toBeVisible();
   await expect(page.locator('.kanban-card')).toHaveCount(0);
   const created = await names();
@@ -257,6 +258,6 @@ test('« Nouveau tableau » : un nom, Entrée ; un seul tableau malgré les doub
   await expect(page.getByRole('button', { name: 'Annuler' })).toBeFocused();
   await page.keyboard.press('Shift+Tab');
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('tab', { name: 'Kanban', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await expect(rubriqueProjet(page, 'Kanban', { exact: true })).toHaveAttribute('aria-current', 'page');
   expect((await names()).filter((p) => p.name === 'Plan d’été')).toHaveLength(2);
 });

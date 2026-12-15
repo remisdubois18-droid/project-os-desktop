@@ -15,6 +15,7 @@ import { CORPUS_DIR } from '../fixtures/formats/corpus';
 import { editZip } from '../fixtures/formats/odf-builder';
 import { isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 
 async function stubOpenDialog(app: ElectronApplication, path: string): Promise<void> {
@@ -78,7 +79,7 @@ async function generated(c: Case) {
 
   // Import du modèle, correspondances et publication par l'écran.
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-  await nav.getByRole('button', { name: 'Modèles de documents', exact: true }).click();
+  await rubrique(nav, 'Modèles de documents');
   await stubOpenDialog(app, template);
   await page.getByRole('button', { name: 'Importer un modèle…' }).click();
   await dialog.getByRole('button', { name: 'Parcourir…' }).click();
@@ -108,8 +109,8 @@ async function generated(c: Case) {
   await expect(tpl.locator('.documents-header')).toContainText('Publiée v1');
 
   // Génération pour le projet.
-  await nav.getByRole('button', { name: 'Projets', exact: true }).click();
-  await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
+  await rubrique(nav, 'Projets');
+  await ouvrirProjet(page, 'Refonte intranet');
   await ongletProjet(page, 'Documents', { exact: true });
   await page.getByRole('button', { name: 'Générer un document' }).click();
   await dialog.getByRole('button', { name: 'Générer' }).click();

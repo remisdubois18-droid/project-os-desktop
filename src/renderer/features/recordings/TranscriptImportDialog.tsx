@@ -5,7 +5,7 @@
  * (`ensureConsent`). Un refus est dit dans le dialogue, qui reste ouvert.
  */
 import { useId, useState } from 'react';
-import { TRANSCRIPT_IMPORT_MAX_BYTES, TRANSCRIPT_IMPORT_TYPES } from '../../../core/recordings/transcript-import';
+import { TRANSCRIPT_IMPORT_MAX_BYTES, TRANSCRIPT_IMPORT_TYPES } from '../../../core/recordings/transcript-import-types';
 import { isIsoDate } from '../../../core/domain/dates';
 import { call, toApiError } from '../../api/client';
 import { Button, FormField, Modal } from '../../components/ui';

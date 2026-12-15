@@ -16,6 +16,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { methodePV, PV_BINDINGS } from '../fixtures/bao14/methode';
 import { raidMethod } from '../fixtures/raid/projet';
 import { launch, sandbox, shot } from './app';
+import { ouvrirProjet } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
@@ -63,7 +64,7 @@ test('(a) RAID : risque → action de traitement → risque réalisé, applicati
     fields: { description: 'Le fournisseur annonce trois semaines.', strategie: 'reduire', plan_traitement: 'Commander deux semaines plus tôt.' },
   });
 
-  await page.getByRole('button', { name: 'Chantier fictif' }).first().click();
+  await ouvrirProjet(page, 'Chantier fictif');
   await ongletProjet(page, 'RAID', { exact: true });
   const risks = page.locator('[data-raid-section="risks"]');
   await expect(risks.getByRole('columnheader', { name: 'Traitement', exact: true })).toBeVisible();
@@ -126,7 +127,7 @@ test('(a) RAID : risque → action de traitement → risque réalisé, applicati
   // Relance : liens et éléments gardés ; « réalisé » n'est plus proposé (un problème est déjà relié).
   await app.close();
   ({ app, page } = await launch(s));
-  await page.getByRole('button', { name: 'Chantier fictif' }).first().click();
+  await ouvrirProjet(page, 'Chantier fictif');
   await ongletProjet(page, 'RAID', { exact: true });
   const again = page.locator(`[data-raid-section="risks"] tr[data-item-ref="${risk.ref}"] [data-raid="traitement"]`);
   await expect(again).toContainText(`${action.ref} ${action.title}`);
@@ -155,7 +156,7 @@ test('(b) S23 : contre-test en échec → réserve → bloquante → procès-ver
   const x1 = await mk('execution', 'Contre-test du calcul du net', { cas_test: t1.id, campagne: c1.id });
   await api(page, 'items.transition', { id: x1.id, rev: x1.rev, to: 'en_echec' });
 
-  await page.getByRole('button', { name: 'Paie fictive' }).first().click();
+  await ouvrirProjet(page, 'Paie fictive');
   await ongletProjet(page, 'Recette', { exact: true });
   const tab = page.locator('[data-quality="onglet"]');
   const failed = tab.locator('[data-quality="echecs"]');
@@ -236,7 +237,7 @@ test('(d) méthode sans champ de campagne des réserves : réserve reliée par l
   const x1 = await mk('execution', 'Contre-test du calcul du net', { cas_test: t1.id, campagne: c1.id });
   await api(page, 'items.transition', { id: x1.id, rev: x1.rev, to: 'en_echec' });
 
-  await page.getByRole('button', { name: 'Paie sans champ' }).first().click();
+  await ouvrirProjet(page, 'Paie sans champ');
   await ongletProjet(page, 'Recette', { exact: true });
   const tab = page.locator('[data-quality="onglet"]');
   const failed = tab.locator('[data-quality="echecs"]');
@@ -285,7 +286,7 @@ test('(c) projet clôturé ou archivé : aucun bouton de chaîne', async () => {
   const rev = async (id: string) => (await api<{ project: { rev: number } }>(page, 'projects.get', { id })).project.rev;
 
   // RAID : boutons présents tant que le projet est actif, absents une fois clôturé, puis archivé.
-  await page.getByRole('button', { name: 'Chantier clos' }).first().click();
+  await ouvrirProjet(page, 'Chantier clos');
   await ongletProjet(page, 'RAID', { exact: true });
   const cell = page.locator(`[data-raid-section="risks"] tr[data-item-ref="${risk.ref}"] [data-raid="traitement"]`);
   await expect(cell.getByRole('button', { name: `Créer une action de traitement pour ${risk.ref}` })).toBeVisible();
@@ -295,7 +296,7 @@ test('(c) projet clôturé ou archivé : aucun bouton de chaîne', async () => {
   await expect(page.locator('[data-raid-section="risks"]').getByRole('button', { name: /Créer une action de traitement|le risque s’est réalisé/ })).toHaveCount(0);
 
   // Recette : « Ouvrir une réserve » présent tant que le projet est actif, absent une fois clôturé puis archivé.
-  await page.getByRole('button', { name: 'Recette close' }).first().click();
+  await ouvrirProjet(page, 'Recette close');
   await ongletProjet(page, 'Recette', { exact: true });
   const failed = page.locator('[data-quality="echecs"]');
   await expect(failed.getByRole('button', { name: `Ouvrir une réserve pour ${x1.ref}` })).toBeVisible();

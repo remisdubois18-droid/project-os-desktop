@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { addDays } from '../../src/core/domain/dates';
 import { isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
 
 test('phases, jalons (refus, réserves, dérogation), clôture en lecture seule puis réouverture', async () => {
   const s = sandbox();
@@ -14,6 +15,7 @@ test('phases, jalons (refus, réserves, dérogation), clôture en lecture seule 
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Méthode par phases/ }).check();
   await expect(page.getByText('Étapes : Cadrage → Réalisation → Clôture')).toBeVisible();
@@ -116,7 +118,7 @@ test('phases, jalons (refus, réserves, dérogation), clôture en lecture seule 
   // Relance : état conservé ; réouverture motivée.
   await app.close();
   ({ app, page } = await launch(s));
-  await page.getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await page.getByRole('button', { name: 'Clôturés' }).click();
   await page.locator('.project-card', { hasText: 'Déploiement messagerie' }).click();
   await expect(page.getByRole('list', { name: 'Étapes du projet' }).locator('.phase-passed')).toHaveCount(3);

@@ -1,9 +1,0 @@
-/* ONGLETS-PLUS — barre d'onglets du projet sur une ligne, menu « Plus » (D-260). Classes nouvelles seulement, dans une feuille à part
-   (la garde du thème clair compare `styles.css` à sa base, D-262) ; `.tabs`, `.tab`, `.tab-groups`, `.tab-group-label`, `.tab-group-next` inchangées. */
-.tab-bar { position: relative; display: flex; align-items: center; gap: 6px; border-bottom: 1px solid var(--border); margin-bottom: 16px; min-width: 0; }
-.tab-bar > .tab-bar-list { flex: 1 1 auto; min-width: 0; flex-wrap: nowrap; overflow: hidden; border-bottom: none; margin-bottom: 0; }
-.tab-bar-more { flex: 0 0 auto; }
-.tab-bar-more .btn { color: var(--text-2); white-space: nowrap; }
-.tab-bar-trait { flex: 0 0 auto; align-self: center; width: 1px; height: 18px; margin: 0 6px; background: var(--border); }
-.tabs.tab-bar-measure { position: absolute; left: -10000px; top: 0; width: max-content; flex-wrap: nowrap; overflow: visible; visibility: hidden; pointer-events: none; border-bottom: none; margin-bottom: 0; }
-.tabs.tab-bar-measure [data-libelle]::before { content: attr(data-libelle); }

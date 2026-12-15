@@ -18,6 +18,7 @@ import { CORPUS_DIR } from '../fixtures/formats/corpus';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { motsInterdits } from './helpers/w4-3-mots';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -46,7 +47,7 @@ test('matrice des formats : « Modifier dans Project OS », « Diffuser », éca
 
   // 1. Écran « Types de fichiers lus ».
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-  await nav.getByRole('button', { name: 'Types de fichiers lus', exact: true }).click();
+  await rubrique(nav, 'Types de fichiers lus');
   await expect(page.getByRole('heading', { name: 'Types de fichiers lus', exact: true })).toBeVisible();
   const intro = page.locator('.documents-formats .documents-header');
   await expect(intro).toContainText('modifier dans Project OS, diffuser');
@@ -103,8 +104,8 @@ test('matrice des formats : « Modifier dans Project OS », « Diffuser », éca
   const projectId = (await api<{ id: string }>(page, 'projects.create', { name: 'Archives', code: 'ARC', methodKey: 'test.documents' })).id;
   const budget = await api<DocumentDetail>(page, 'documents.importFile', { projectId, typeKey: 'note', sourcePath: join(CORPUS_DIR, 'tableur', 'note.xlsx'), title: 'Budget' });
   const courrier = await api<DocumentDetail>(page, 'documents.importFile', { projectId, typeKey: 'note', sourcePath: join(CORPUS_DIR, 'texte', 'note.docx'), title: 'Courrier' });
-  await nav.getByRole('button', { name: 'Projets', exact: true }).click();
-  await page.getByRole('button', { name: 'Archives' }).first().click();
+  await rubrique(nav, 'Projets');
+  await ouvrirProjet(page, 'Archives');
   await ongletProjet(page, 'Documents', { exact: true });
   await page.locator(`.documents-row[data-item-ref="${budget.item.ref}"]`).click();
   const sheetView = page.locator(`.documents-document[data-document-ref="${budget.item.ref}"]`);

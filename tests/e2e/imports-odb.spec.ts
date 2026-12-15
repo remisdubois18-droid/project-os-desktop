@@ -5,6 +5,7 @@ import { mkdirSync } from 'node:fs';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot } from './app';
 import { prepareE2eInstallation } from '../fixtures/imports/odb/e2e-installation';
+import { rubrique } from './helpers/espaces';
 
 test.skip(process.platform !== 'linux' || !process.env.PROJECT_OS_ODB_TEST_RUNTIME, 'Requires the separately qualified Linux Base runtime');
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
@@ -22,7 +23,7 @@ async function openSpace(page: Page, directory: string) {
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('ODB fictif');
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Import', exact: true }).click();
+  await rubrique(page, 'Import');
 }
 for (const unavailable of [false, true]) test(unavailable ? 'ODB refuses when the real inner bwrap is absent' : 'ODB table choice, visible NULL, explicit exclusions, import and revert in Electron', async () => {
   test.setTimeout(180_000);

@@ -14,6 +14,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
 
 const FIX = join(__dirname, '..', 'fixtures', 'mandat-x-t');
 const GLPI = 'GLPI (export CSV d’une recherche de tickets, français ou anglais ; versions 9.5, 10 et 11)';
@@ -30,7 +31,7 @@ async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
 }
 
 async function importGlpi(app: ElectronApplication, page: Page, projectId: string, file: string): Promise<void> {
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Import', exact: true }).click();
+  await rubrique(page, 'Import');
   await page.getByLabel('Projet', { exact: true }).selectOption(projectId);
   await app.evaluate(({ dialog }, p) => {
     (dialog as unknown as Record<string, unknown>).showOpenDialog = async () => ({ canceled: false, filePaths: [p] });

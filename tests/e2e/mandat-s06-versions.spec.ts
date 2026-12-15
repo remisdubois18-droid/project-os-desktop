@@ -17,6 +17,7 @@ import { writeWordLikeDocx } from '../fixtures/documents/docx-builder';
 import { documentsSimpleMethod } from '../fixtures/example-methods';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -60,7 +61,7 @@ test('versions d’un PV importées comme un seul document : ordre, conflit de d
   const beta = await api<{ id: string }>(page, 'projects.create', { name: 'Recette Beta', methodKey: 'exemple.simple_documents' });
 
   const openImports = async (project: string) => {
-    await page.locator('.sidebar-sub').getByRole('button', { name: project }).click();
+    await ouvrirProjet(page, project);
     await ongletProjet(page, 'Imports');
     await expect(page.getByRole('button', { name: 'Importer un fichier…' })).toBeVisible();
   };

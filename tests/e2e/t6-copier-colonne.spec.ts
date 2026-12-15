@@ -9,6 +9,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { launch, sandbox, shot } from './app';
 import { api, col, colId, colMenu, header, live, orderOf, setupFree } from './helpers/t6-colonnes';
 import { ongletProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
 
 const titles = (page: Page, columnId: string) => col(page, columnId).locator('.kanban-card .kanban-card-title').allTextContents();
 async function openCopy(page: Page, columnId: string) {
@@ -52,7 +53,7 @@ test('copier seulement la colonne : à droite de l’originale, « Copie de … 
   // Relancer l'application : la copie est là, à sa place.
   await app.close();
   ({ app, page } = await launch(s));
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await page.getByRole('button', { name: /Copier/ }).first().click();
   await ongletProjet(page, 'Kanban', { exact: true });
   await expect.poll(() => orderOf(page, projectId)).toEqual(['À faire', sixty, 'En cours', 'Fait']);

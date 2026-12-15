@@ -15,6 +15,7 @@ import { isoToday, launch, sandbox, shot, type Sandbox, reglerRappels } from './
 import { applyHostedDisplay } from './helpers/kanban';
 import { tabUntilFocused } from './helpers/keyboard';
 import { ongletProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
 
 // D228-PORT-7 : l'application installée ignore PROJECT_OS_FAKE_NOTIFICATION (src/main/main.ts, `app.isPackaged`) ; les parcours qui lisent
 // le fichier du double de notification n'y ont rien à lire. Ils ne sont donc joués que sur l'application construite depuis les sources.
@@ -75,7 +76,7 @@ async function start(s: Sandbox, name = 'Cartes') {
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
-  await page.getByTestId('menu-model-choice').getByRole('button', { name: 'Décider plus tard' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await sevenDays(page);
   return { app, page };
 }
@@ -139,14 +140,14 @@ test('« Cartes du tableau » : groupe, second nombre, ligne qui ouvre la fiche,
 
   // Un clic sur une ligne ouvre la fiche de la carte (depuis un autre écran : le centre est ouvert partout).
   await page.keyboard.press('Escape');
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Mon travail', exact: true }).click();
+  await rubrique(page, 'Mon travail');
   await button(page).click();
   await section(page).getByRole('button', { name: /Carte 1/ }).click();
   await expect(page.getByRole('dialog').getByRole('heading', { name: /Carte 1/ })).toBeVisible();
   await page.keyboard.press('Escape');
 
   // Case « Terminé » cliquée sur le tableau : la carte quitte le centre ; décochée, elle revient.
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets' }).first().click().catch(() => undefined);
+  await rubrique(page, 'Projets');
   await api(page, 'projects.get', { id: projectId });
   await page.getByText('Tableau en retard', { exact: true }).first().click();
   await ongletProjet(page, 'Kanban', { exact: true });

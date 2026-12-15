@@ -13,7 +13,8 @@ import { expect, test, type ElectronApplication } from '@playwright/test';
 import { join } from 'node:path';
 import { codeExtensionsDisabledMessage } from '../../src/core/extensions/platform';
 import { buildCodeExtension, publisherKey } from '../fixtures/extensions/builder';
-import { launch, sandbox, shot } from './app';
+import { launch, sandbox, shot, autoriserExtensionsNonSignees } from './app';
+import { rubrique } from './helpers/espaces';
 
 /** Refus de la règle du produit pour ce poste, ou `null` là où le code est admis (Linux). */
 const codeRefusal = codeExtensionsDisabledMessage(process.platform);
@@ -40,7 +41,9 @@ test('extension déclarant « Appliquer sans confirmation » + réseau : constat
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Extensions', exact: true }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
+  await autoriserExtensionsNonSignees(page);
+  await rubrique(page, 'Extensions');
   await stubOpenDialog(app, ext);
   await page.getByRole('button', { name: 'Installer une extension…' }).click();
   const dialog = page.getByRole('dialog');
@@ -77,6 +80,8 @@ test('mise à jour non signée vers une version qui relaie une IA : « Reconduir
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
+  await autoriserExtensionsNonSignees(page);
   await page.evaluate(
     async ([path]) => {
       type Reply = { ok: true; data: { checksum: string } } | { ok: false; error: { code: string; message: string } };
@@ -95,7 +100,7 @@ test('mise à jour non signée vers une version qui relaie une IA : « Reconduir
     },
     [v1] as const,
   );
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Extensions', exact: true }).click();
+  await rubrique(page, 'Extensions');
   await stubOpenDialog(app, v2);
   await page.getByRole('button', { name: 'Installer une extension…' }).click();
   const dialog = page.getByRole('dialog');

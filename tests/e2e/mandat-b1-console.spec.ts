@@ -19,6 +19,7 @@ import type { DocumentDetail } from '../../src/core/contracts/api/documents';
 import { makePng } from '../fixtures/visionneuse/image-builder';
 import { makePdf } from '../fixtures/visionneuse/pdf-builder';
 import { isoToday, launch, sandbox, shot, type Sandbox, arretBrutal } from './app';
+import { ouvrirProjet } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
@@ -43,6 +44,7 @@ async function preparer(page: Page, s: Sandbox): Promise<{ pdfId: string; pngId:
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Méthode simple/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
@@ -303,7 +305,7 @@ test('mandat-b1 : reprise après un arrêt brutal au même point, au même minut
 
   ({ app, page } = await launch(s));
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace séance');
-  await page.getByRole('button', { name: 'Tablettes' }).first().click();
+  await ouvrirProjet(page, 'Tablettes');
   await ongletProjet(page, 'Réunions', { exact: true });
   await page.locator('.meetings-row[data-item-ref="R-1"]').click();
   r1 = reunion(page);

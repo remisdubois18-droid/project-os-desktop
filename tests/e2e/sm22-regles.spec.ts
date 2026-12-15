@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
 
 type Json = Record<string, any>;
 
@@ -25,7 +26,6 @@ async function api<T = Json>(page: Page, method: string, params?: unknown): Prom
     { method, params },
   ) as Promise<T>;
 }
-const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' });
 const sansDefilementHorizontal = async (page: Page) => expect(await page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')).toBe(true);
 const attendre = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -65,7 +65,7 @@ test('règles de la méthode : composées sans syntaxe, enregistrées, publiées
   ];
   await api(page, 'methods.createDraft', { key, version: '1.0.0', name: source.name, definition: source });
 
-  await nav(page).getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await rubrique(page, 'Méthodes');
   await page.locator(`tr[data-method="${key}@1.0.0"]`).getByRole('button', { name: /Modifier/ }).click();
   await expect(page.getByRole('heading', { name: /Méthode à règles v1\.0\.0/ })).toBeVisible();
   // SM-29 (Demande D2 de SM-22) : les règles de la méthode ont leur onglet.
@@ -133,7 +133,7 @@ test('règles de la méthode : composées sans syntaxe, enregistrées, publiées
   await expect(dialog).toBeHidden();
 
   // Projet « données personnelles Oui » : l'analyse est demandée à la sortie de l'Étude.
-  await nav(page).getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Méthode à règles/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
@@ -142,7 +142,7 @@ test('règles de la méthode : composées sans syntaxe, enregistrées, publiées
   const projet = ((await api<Json[]>(page, 'projects.list')) as Json[]).find((p) => p.name === 'Projet Atelier')!;
   await api(page, 'projects.update', { id: projet.id, rev: projet.rev, fields: { criticite: 'standard', donnees_perso: 'oui' } });
   await ongletProjet(page, 'Étapes et jalons');
-  await nav(page).getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await page.getByText('Projet Atelier', { exact: true }).first().click();
   await ongletProjet(page, 'Étapes et jalons');
   await expect(page.getByText('Manquants : « Dossier d’étude », « Analyse des données personnelles ».')).toBeVisible();
@@ -159,7 +159,7 @@ test('règles de la méthode : composées sans syntaxe, enregistrées, publiées
   // « Critique » après coup : le passé est gardé ; la fiche de risques s'ajoute au prochain point.
   const p2 = (await api(page, 'projects.get', { id: projet.id })).project as Json;
   await api(page, 'projects.update', { id: projet.id, rev: p2.rev, fields: { criticite: 'critique' } });
-  await nav(page).getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await page.getByText('Projet Atelier', { exact: true }).first().click();
   await ongletProjet(page, 'Étapes et jalons');
   await expect(page.getByText(/« Fiche de risques » \(manquant, devenu obligatoire le \d{2}\/\d{2}\/\d{4}\)/)).toBeVisible();

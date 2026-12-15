@@ -16,6 +16,7 @@ import { LOCAL_STT_MODEL_FILES, LOCAL_STT_SAMPLE_RATE, LOCAL_STT_VAD_FILE } from
 import { encodeWavPcm16Mono } from '../../src/core/recordings/wav';
 import { arretBrutal, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
 
 const FIX = resolve('tests/fixtures/mandat-r1-sources');
 const NOTICE = { purpose: 'Rédiger le compte rendu.', controller: 'Direction de projet', recipients: 'Équipe projet', contact: 'Claire', other: '' };
@@ -50,7 +51,7 @@ async function createSpace(page: Page, name: string, dir: string): Promise<void>
 }
 
 async function openMeeting(page: Page, projectName: string, ref: string): Promise<void> {
-  await page.getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await page.getByRole('button', { name: projectName }).first().click();
   await ongletProjet(page, 'Réunions', { exact: true });
   await page.getByRole('navigation', { name: 'Réunions du projet' }).getByRole('button', { name: new RegExp(`${ref} `) }).click();
@@ -134,7 +135,7 @@ test('(a)(b)(d)(f) transcription d’un tiers importée avec sa provenance, repr
 
     // (f) « Réglages » de la rubrique « Enregistrements » : la ligne du compte rendu publié, en lecture seule.
     const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-    await nav.getByRole('button', { name: 'Enregistrements', exact: true }).click();
+    await rubrique(nav, 'Enregistrements');
     const line = page.locator('[data-retention="published-minutes"]');
     await expect(line).toHaveText('Compte rendu publié : conservé, jamais supprimé par Project OS. Ses versions publiées sont figées.');
     await expect(line.locator('input, button, select')).toHaveCount(0);

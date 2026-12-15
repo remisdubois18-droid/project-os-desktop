@@ -7,6 +7,7 @@
 import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
 import { ensureTestVault, launch, sandbox } from './app';
+import { rubrique } from './helpers/espaces';
 
 test('clic d’un bouton « Insérer une valeur » : le jeton exact est inséré au curseur du champ « Phrase », pas le libellé', async () => {
   const s = sandbox();
@@ -21,7 +22,7 @@ test('clic d’un bouton « Insérer une valeur » : le jeton exact est inséré
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace variables');
     await ensureTestVault(page);
-    await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Connecteurs', exact: true }).click();
+    await rubrique(page, 'Connecteurs');
 
     const ws = page.locator('[data-mailsend-phrase="workspace"]');
     const field = ws.getByLabel('Phrase', { exact: true });

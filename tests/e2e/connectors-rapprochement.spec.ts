@@ -14,6 +14,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { ConnectorPolicyRun } from '../../src/core/contracts/api/connectors';
 import { CSV_BOM, csvLines } from '../../src/core/domain/csv';
 import { launch, sandbox, shot } from './app';
+import { rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -62,7 +63,7 @@ test('rapprochement sûr : rien d’écrit par défaut, liaison et création sur
     const items = async () => (await api<It[]>(page, 'items.list', { projectId: project.id, typeKeys: ['action'] })).map((i) => [i.ref, i.title]);
 
     const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-    await nav.getByRole('button', { name: 'Connecteurs', exact: true }).click();
+    await rubrique(nav, 'Connecteurs');
     await page.getByRole('button', { name: 'Détail de « Suivi rapprochement »' }).click();
     await page.getByRole('button', { name: 'Analyser la synchronisation' }).click();
     const matched = page.locator('tr[data-row="A-2"]');
@@ -124,7 +125,7 @@ test('rapprochement sûr : rien d’écrit par défaut, liaison et création sur
     await api(page, 'connectors.setPolicy', { id: conn.id, rev: cur.rev, policy: { mode: 'policy', toProject: true, toFile: true, createItems: true } });
     writeFileSync(sheet, '﻿' + fileText() + 'T-9;Ticket d’un autre outil\r\n');
     const withTicket = fileText();
-    await nav.getByRole('button', { name: 'Connecteurs', exact: true }).click();
+    await rubrique(nav, 'Connecteurs');
     await page.getByRole('button', { name: 'Détail de « Suivi rapprochement »' }).click();
     await page.getByRole('button', { name: 'Appliquer selon la politique' }).click();
     const refused = page.getByRole('status').filter({ hasText: 'Rien n’a été appliqué par la politique' });

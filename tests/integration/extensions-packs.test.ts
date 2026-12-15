@@ -21,11 +21,13 @@ beforeEach(async () => {
   app = env.makeApp();
   // Pack de référence créé et exporté par les fonctions de G dans un premier espace.
   await app.call('workspace.create', { directory: join(env.workspacesDir, 'source'), name: 'Source' });
+  await app.call('extensions.setPolicy', { requireSignature: false, approvedPublishers: [] }); // essais d'extensions non signées (D-350 : refusées par défaut)
   await app.call('packs.create', { methodKey: 'builtin.simple', methodVersion: '1.3.0', key: 'suivi_actions', version: '1.0.0', name: 'Suivi des actions', workflows: ['action'], forms: [], templates: [] });
   const out = join(env.root, 'suivi.json');
   await app.call('packs.export', { key: 'suivi_actions', version: '1.0.0', path: out });
   packText = readFileSync(out, 'utf8');
   await app.call('workspace.create', { directory: join(env.workspacesDir, 'cible'), name: 'Cible' });
+  await app.call('extensions.setPolicy', { requireSignature: false, approvedPublishers: [] }); // essais d'extensions non signées (D-350 : refusées par défaut)
 });
 afterEach(() => env.cleanup());
 

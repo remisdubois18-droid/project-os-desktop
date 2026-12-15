@@ -11,8 +11,9 @@ import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { launch, sandbox, shot } from './app';
+import { rubrique } from './helpers/espaces';
 
-const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name, exact: true }).click();
+const nav = (page: Page, name: string) => rubrique(page, name);
 
 test('espace chiffré : base illisible, mot de passe changé, ouverture sur un autre poste avec le mot de passe', async () => {
   const s = sandbox();

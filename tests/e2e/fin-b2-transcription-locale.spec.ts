@@ -12,6 +12,7 @@ import { LOCAL_STT_MODEL_FILES, LOCAL_STT_SAMPLE_RATE, LOCAL_STT_VAD_FILE } from
 import { encodeWavPcm16Mono } from '../../src/core/recordings/wav';
 import { launch, sandbox } from './app';
 import { ok } from './helpers/fin-b2-api';
+import { rubrique } from './helpers/espaces';
 
 test.skip(!!process.env.PROJECT_OS_E2E_EXECUTABLE, 'aiguillages POS_STT_* ignorés en empaqueté : moteur factice non injectable (CH-88)');
 
@@ -52,7 +53,7 @@ test('UC-31 moteur local factice : accord retiré → aucun texte ; accord redon
 
     // Accord d'enregistrement retiré : « Transcrire » refuse, aucun texte n'existe.
     await ok(page, 'recordings.recordConsent', { meetingId: meeting.id, decision: 'withdrawn', participantsInformed: true });
-    await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Enregistrements', exact: true }).click();
+    await rubrique(page, 'Enregistrements');
     await page.getByLabel('Projet', { exact: true }).selectOption({ label: 'Refonte' });
     await page.getByLabel('Réunion', { exact: true }).selectOption({ index: 1 });
     const card = page.locator('[data-recording="comite.wav"]');
@@ -65,7 +66,7 @@ test('UC-31 moteur local factice : accord retiré → aucun texte ; accord redon
     // Accord redonné : la transcription se fait, sur ce poste.
     await ok(page, 'recordings.recordConsent', { meetingId: meeting.id, decision: 'granted', participantsInformed: true });
     await page.reload();
-    await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Enregistrements', exact: true }).click();
+    await rubrique(page, 'Enregistrements');
     await page.getByLabel('Projet', { exact: true }).selectOption({ label: 'Refonte' });
     await page.getByLabel('Réunion', { exact: true }).selectOption({ index: 1 });
     await page.locator('[data-recording="comite.wav"]').getByRole('button', { name: 'Transcrire', exact: true }).click();

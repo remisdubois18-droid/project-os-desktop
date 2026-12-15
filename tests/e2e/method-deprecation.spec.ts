@@ -5,14 +5,15 @@
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import { launch, sandbox, shot } from './app';
+import { rubrique } from './helpers/espaces';
 
 async function openMethods(page: Page) {
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await rubrique(page, 'Méthodes');
   await expect(page.getByRole('heading', { name: 'Méthodes', exact: true })).toBeVisible();
 }
 
 async function wizardChoices(page: Page) {
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   return page.getByRole('dialog');
 }
@@ -26,6 +27,7 @@ test('archiver puis restaurer une version de méthode', async () => {
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
 
   // Archiver la méthode vierge fournie (ses deux versions), avec un motif obligatoire.
   await openMethods(page);
@@ -58,7 +60,7 @@ test('archiver puis restaurer une version de méthode', async () => {
   await wizard.getByRole('button', { name: 'Annuler' }).click();
 
   // Journal : archivage tracé avec son motif.
-  await page.getByRole('button', { name: 'Journal', exact: true }).click();
+  await rubrique(page, 'Journal');
   await expect(page.locator('.history-audit-table')).toContainText('Archivage');
   await app.close();
 

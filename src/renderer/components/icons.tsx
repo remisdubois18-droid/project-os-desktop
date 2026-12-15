@@ -56,7 +56,6 @@ const MENU_ICONS: Record<string, LucideIcon> = {
   'shell:my-work': ListChecks,
   'shell:projects': FolderKanban,
   'shell:meetings': CalendarDays,
-  'shell:all': LayoutGrid,
   'shell:help': CircleHelp,
   portfolio: Briefcase,
   // Audit du 2026-12-11 (FUN-02) : rubrique « Demandes ».

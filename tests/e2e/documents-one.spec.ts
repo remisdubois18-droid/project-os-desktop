@@ -5,8 +5,10 @@ import { join, resolve } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { DocumentDetail } from '../../src/core/contracts/api/documents';
 import { NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
+import { MOTIF_LECTEUR_ONE, lecteurOnePret } from '../helpers/exigence-composants.mjs';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(async ([method, params]) => {
@@ -18,6 +20,10 @@ async function api<T>(page: Page, method: string, params?: unknown): Promise<T> 
 
 test('ONE réel : import de dossier, refus, pages et pertes visibles, original et recherche après relance', async () => {
   test.skip(process.platform !== 'linux' || process.arch !== 'x64', 'Le composant ONE de ce parcours n’est qualifié que sous Linux x64.');
+  // US-025 (même garde que tests/integration/documents-one.test.ts) : lecteur non préparé (clone propre), le parcours s'ignore
+  // avec son motif ; PROJECT_OS_REQUIRE_ONE=1 (vérification qui l'a construit) le fait échouer à la place. Le lecteur doit
+  // être construit AVANT l'application (`node scripts/build.mjs`), qui en embarque l'empreinte de confiance.
+  test.skip(!lecteurOnePret(), MOTIF_LECTEUR_ONE);
   const s = sandbox(), directory = join(s.root, 'Notes fictives');
   mkdirSync(directory);
   const source = resolve('tests/fixtures/formats/one/multipage.one');
@@ -33,13 +39,14 @@ test('ONE réel : import de dossier, refus, pages et pertes visibles, original e
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
     await api(page, 'methods.importDefinition', { definition: noteMethod() });
     const project = await api<{ id: string }>(page, 'projects.create', { name: 'Carnets du projet', methodKey: NOTE_METHOD_KEY });
     const status = await api<{ available: boolean; message: string }>(page, 'documents.oneStatus', { refresh: true });
     expect(status.available, status.message).toBe(true);
     const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-    await nav.getByRole('button', { name: 'Projets', exact: true }).click();
-    await page.getByRole('button', { name: 'Carnets du projet' }).first().click();
+    await rubrique(nav, 'Projets');
+    await ouvrirProjet(page, 'Carnets du projet');
     await ongletProjet(page, 'Imports', { exact: true });
     await page.getByRole('button', { name: 'Importer des documents…' }).click();
     await page.getByRole('textbox', { name: /^Dossier/ }).fill(directory);
@@ -71,7 +78,7 @@ test('ONE réel : import de dossier, refus, pages et pertes visibles, original e
     expect(readFileSync(source)).toEqual(original);
     await app.close();
     ({ app, page } = await launch(s));
-    await page.getByRole('button', { name: 'Carnets du projet' }).first().click();
+    await ouvrirProjet(page, 'Carnets du projet');
     await ongletProjet(page, 'Documents', { exact: true });
     await page.getByLabel('Rechercher (titre, statut, texte)').fill('Deuxième page');
     await expect(page.locator('.documents-row[data-item-ref="N-1"]')).toBeVisible();

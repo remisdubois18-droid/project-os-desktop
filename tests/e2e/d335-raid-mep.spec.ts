@@ -7,6 +7,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import { launch, sandbox, shot } from './app';
+import { ouvrirProjet } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
 import { api } from './helpers/tl2-menus';
 
@@ -35,7 +36,7 @@ test('(a) RAID : hypothèse invalidée transformée en risque ; dépendance bloq
   const attend = await api<ItemLite>(page, 'items.create', { projectId, typeKey: 'action', title: 'Installer la messagerie', fields: {} });
   await api(page, 'links.create', { projectId, fromId: attend.id, toId: attendue.id, kind: 'depends_on' });
 
-  await page.getByRole('button', { name: 'Bascule messagerie' }).first().click();
+  await ouvrirProjet(page, 'Bascule messagerie');
   await ongletProjet(page, 'RAID', { exact: true });
   const assumptions = page.locator('[data-raid-section="assumptions"]');
   const row = assumptions.locator(`tr[data-item-ref="${hyp.ref}"]`);
@@ -88,7 +89,7 @@ test('(b) mise en production : la liste de bascule de la méthode est ajoutée e
   const projectId = (await api<{ id: string }>(page, 'projects.create', { name: 'Bascule messagerie', methodKey: 'builtin.simple' })).id;
   await api<ItemLite>(page, 'items.create', { projectId, typeKey: 'mise_en_production', title: 'Go MEP messagerie', fields: { debut: '2027-03-06' } });
 
-  await page.getByRole('button', { name: 'Bascule messagerie' }).first().click();
+  await ouvrirProjet(page, 'Bascule messagerie');
   await ongletProjet(page, 'Mises en production');
   await page.getByRole('button', { name: 'Go MEP messagerie' }).click();
   const dialog = page.getByRole('dialog');

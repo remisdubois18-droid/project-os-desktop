@@ -10,9 +10,9 @@ import { join } from 'node:path';
 import { ensureTestVault, sandbox, shot } from './app';
 import { api, setupFree } from './helpers/t6-colonnes';
 import { ongletProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
 
 const menu = (page: Page) => page.getByTestId('kanban-board-menu');
-const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' });
 
 async function stubSave(app: ElectronApplication, path: string): Promise<void> {
   await app.evaluate(({ dialog }, p) => {
@@ -73,7 +73,7 @@ test('depuis la page Partage : pour tout projet, avertissement avant le clic, fi
   await ensureTestVault(page);
   const out = join(s.root, 'sorties');
   mkdirSync(out);
-  await nav(page).getByRole('button', { name: 'Partage de projets', exact: true }).click();
+  await rubrique(page, 'Partage de projets');
   const section = page.getByTestId('export-project-section');
   await expect(section.getByRole('heading', { name: 'Exporter un projet dans un fichier' })).toBeVisible();
   // Aucun bouton avant d'avoir choisi un projet ; l'avertissement apparaît avec le projet.
@@ -101,14 +101,14 @@ test('projet prêté : l’entrée du menu n’est pas offerte et la page Partag
   await api(page, 'documents.setFolder', { folderPath: shared });
   await api(page, 'projectfile.give', { projectId, plain: true, to: 'Marie', until: null });
   await page.reload();
-  await nav(page).getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await page.getByRole('button', { name: /Prêté/ }).first().click();
   await ongletProjet(page, 'Kanban', { exact: true });
   await menu(page).click();
   await expect(page.getByRole('menuitem', { name: 'Historique du projet' })).toBeVisible();
   await expect(page.getByRole('menuitem', { name: 'Exporter le projet…' })).toHaveCount(0);
   await page.keyboard.press('Escape');
-  await nav(page).getByRole('button', { name: 'Partage de projets', exact: true }).click();
+  await rubrique(page, 'Partage de projets');
   const section = page.getByTestId('export-project-section');
   await section.getByLabel('Projet à exporter').selectOption({ label: 'Prêté' });
   await expect(section.getByTestId('export-project-lent')).toContainText('Ce projet est prêté ou donné');

@@ -18,6 +18,7 @@ import { mimeForDisplay } from '../../src/core/connectors/microsoft/mime';
 import { startSimulatedMail } from '../helpers/simulated/mail-server';
 import { ensureTestVault, isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -49,7 +50,7 @@ async function awayFromMinuteEnd(): Promise<void> {
 }
 
 async function openMeeting(page: Page, projectName: string) {
-  await page.locator('.sidebar-sub').getByRole('button', { name: projectName }).click();
+  await ouvrirProjet(page, projectName);
   await ongletProjet(page, 'Réunions', { exact: true });
   await page.locator('.meetings-row[data-item-ref="R-1"]').click();
   await expect(page.locator('.meetings-meeting[data-meeting-ref="R-1"]')).toBeVisible();

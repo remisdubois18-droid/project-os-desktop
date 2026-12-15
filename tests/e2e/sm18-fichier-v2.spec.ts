@@ -13,6 +13,7 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { phasesMethod } from '../../src/core/methods/builtin';
 import { launch, sandbox, choisirFichier } from './app';
 import { carte, cartesCompletes } from './helpers/studio-galerie';
+import { rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -56,7 +57,7 @@ test('fichier de méthode v2 : texte d’export, aperçu « Ce qui change », im
   const abime = join(s.root, 'atelier-abime.json');
   writeFileSync(abime, readFileSync(f2, 'utf8').replace('Ajout du plan de charge', 'Autre note'));
 
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await rubrique(page, 'Méthodes');
   const dialog = page.getByRole('dialog');
   const lire = async (fichier: string) => {
     // Après un import, l'écran ouvre la méthode importée : retour à la galerie d'abord.

@@ -15,6 +15,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { phasesMethod_1_3_0 } from '../../src/core/methods/builtin';
 import { methodeVolumineuse } from '../fixtures/studio-volumineuse';
 import { launch, sandbox } from './app';
+import { rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -72,7 +73,8 @@ const chrono = (page: Page, clic: string, cartes: number): Promise<number> => pa
 async function ouverturesDeLaGalerie(page: Page, cartes: number, fois = 5): Promise<number[]> {
   const out: number[] = [];
   for (let i = 0; i < fois; i++) {
-    await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
+    // D-348 : « Méthodes » est dans la partie « Studio » ; on en sort par l'autre rubrique de la même partie.
+    await rubrique(page, 'Modèles de documents');
     await expect(page.getByRole('heading', { name: 'Méthodes', exact: true })).toHaveCount(0);
     out.push(await chrono(page, 'Méthodes', cartes));
     await expect(page.getByRole('heading', { name: 'Méthodes', exact: true })).toBeVisible();
@@ -110,7 +112,7 @@ test('galerie : espace neuf, 30 méthodes, grosse méthode ×1 et ×3 (mesures �
   const ouvrir = async (nom: string): Promise<number[]> => {
     const out: number[] = [];
     for (let i = 0; i < 5; i++) {
-      await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
+      await rubrique(page, 'Modèles de documents');
       await expect(page.getByRole('heading', { name: 'Méthodes', exact: true })).toHaveCount(0);
       await chrono(page, 'Méthodes', 41);
       out.push(await chrono(page, `Ouvrir la version 1.0.0 de « ${nom} »`, 0));

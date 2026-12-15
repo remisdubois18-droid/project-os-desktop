@@ -17,6 +17,7 @@ import { encodeWavPcm16Mono } from '../../src/core/recordings/wav';
 import { launch, sandbox, shot } from './app';
 import { ok } from './helpers/fin-b2-api';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 const lanAddress = (): string | null =>
   Object.values(networkInterfaces())
@@ -73,8 +74,8 @@ test('transcription en ligne : « la voix part telle quelle » est dit avant la 
     const config = await ok<{ id: string; sendsOutside: boolean }>(page, 'providers.enable', { id: tested.id, rev: tested.rev, consent: true });
     expect(config.sendsOutside).toBe(true);
 
-    await page.getByRole('button', { name: 'Projets', exact: true }).click();
-    await page.getByRole('button', { name: 'Projet voix' }).first().click();
+    await rubrique(page, 'Projets');
+    await ouvrirProjet(page, 'Projet voix');
     await ongletProjet(page, 'Réunions', { exact: true });
     await page.getByRole('navigation', { name: 'Réunions du projet' }).getByRole('button', { name: /Comité de pilotage/ }).click();
     const card = page.locator(`[data-recording-panel="${meeting.id}"]`).locator('[data-recording="comite.wav"]');

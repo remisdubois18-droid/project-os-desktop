@@ -50,10 +50,10 @@ export const TREATED_SOURCE_DIRECTIONS: readonly string[] = ['incoming'];
 /** Authentifications d'une source REST seulement (jamais un fichier WebDAV ni un agenda CalDAV). */
 export const SOURCE_ONLY_AUTHS: readonly string[] = ['key-token', 'session-key', 'oauth2'];
 /**
- * Authentifications du contrat que le moteur ne traite pas encore (E7-0) : refusées avant toute requête. E7-1 retire
- * `session-key` (voie à session), E7-2 retire `oauth2` (voie OAuth), chacune avec son moteur et ses essais.
+ * Authentifications du contrat que le moteur ne traite pas encore (E7-0) : refusées avant toute requête. `session-key`
+ * (voie à session) est traité depuis D-347 (E7-1, `session-key.ts`) ; E7-2 retirera `oauth2` (voie OAuth) avec son moteur.
  */
-export const UNTREATED_SOURCE_AUTHS: readonly string[] = ['session-key', 'oauth2'];
+export const UNTREATED_SOURCE_AUTHS: readonly string[] = ['oauth2'];
 
 /** Règle 1 : genre réseau traité par la version (fichier WebDAV, agenda CalDAV, ou source dont le module est traité). */
 export function treatedRemoteKind(kind: string): boolean {

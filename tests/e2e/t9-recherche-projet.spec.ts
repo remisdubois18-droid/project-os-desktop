@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
+import { rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -23,10 +24,9 @@ async function api<T>(page: Page, method: string, params?: unknown): Promise<T> 
   ) as Promise<T>;
 }
 
-const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' });
 const title = (page: Page) => page.getByRole('heading', { name: 'Projets', level: 1 });
 const goProjects = async (page: Page) => {
-  await nav(page).getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await expect(title(page)).toBeVisible();
 };
 const field = (page: Page) => page.getByRole('searchbox', { name: 'Chercher un projet' });
@@ -41,6 +41,7 @@ async function createSpace(page: Page, dir: string, name: string) {
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
 }
 const create = (page: Page, name: string, code?: string) =>
   api<{ id: string; rev: number }>(page, 'projects.create', { name, ...(code ? { code } : {}), methodKey: 'builtin.simple', methodVersion: '1.3.0', fields: {} });
@@ -134,7 +135,7 @@ test('chercher un projet : seuil, accents, mots, code, aucun résultat, filtres,
   // Le texte cherché n'est jamais gardé d'une page à l'autre.
   await field(page).fill('budget');
   await expect(names(page)).toHaveCount(1);
-  await nav(page).getByRole('button', { name: 'Mon travail', exact: true }).click();
+  await rubrique(page, 'Mon travail');
   await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
   await goProjects(page);
   await expect(field(page)).toHaveValue('');

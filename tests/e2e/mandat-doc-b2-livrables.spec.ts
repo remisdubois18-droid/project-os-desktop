@@ -20,6 +20,7 @@ import { services_2_2_0 } from '../../src/core/methods/library/services-2.2.0';
 import { methodeLivrables } from '../fixtures/mandat-doc-b2/methode-livrables';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -45,7 +46,7 @@ async function observerOuverture(app: ElectronApplication): Promise<void> {
 const ouvertures = (app: ElectronApplication) => app.evaluate(() => (globalThis as unknown as { __opened: string[] }).__opened);
 
 async function documentsDuProjet(page: Page, nom: string) {
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await page.locator('.project-grid:not(.mark-grid) .project-card', { hasText: nom }).click();
   await ongletProjet(page, 'Documents', { exact: true });
 }

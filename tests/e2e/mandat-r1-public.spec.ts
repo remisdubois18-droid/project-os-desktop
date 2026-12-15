@@ -13,6 +13,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot, type Sandbox, arretBrutal } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(async ([m, p]) => {
@@ -45,8 +46,8 @@ async function preparer(page: Page, s: Sandbox, accord: boolean): Promise<string
 }
 
 async function ouvrirTenue(page: Page): Promise<Locator> {
-  await page.getByRole('button', { name: 'Projets', exact: true }).click();
-  await page.getByRole('button', { name: 'Tablettes', exact: true }).first().click();
+  await rubrique(page, 'Projets');
+  await ouvrirProjet(page, 'Tablettes', { exact: true });
   await ongletProjet(page, 'Réunions', { exact: true });
   await page.locator('.meetings-row[data-item-ref="R-1"]').click();
   const r1 = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');

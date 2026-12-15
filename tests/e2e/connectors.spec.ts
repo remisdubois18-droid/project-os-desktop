@@ -18,6 +18,7 @@ import { dateStyles, readSheet as readXlsxSheet, sharedStrings, workbookSheets }
 import { excelSerial, writeXlsx, type XlsxSheet } from '../fixtures/imports/xlsx-builder';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function stubSaveDialog(app: ElectronApplication, path: string): Promise<void> {
   await app.evaluate(({ dialog }, p) => {
@@ -81,7 +82,7 @@ test('agenda entrant : configuration, import réel, mises à jour, conflit et re
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace agenda');
     const project = await api<{ id: string }>(page, 'projects.create', { name: 'Projet agenda', methodKey: 'builtin.simple' });
-    await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Connecteurs', exact: true }).click();
+    await rubrique(page, 'Connecteurs');
     await page.getByRole('button', { name: 'Nouvelle connexion' }).first().click();
     await page.getByLabel('Nom de la connexion').fill('Agenda entrant fictif');
     await page.getByRole('radio', { name: 'Agenda (ICS)', exact: true }).check();
@@ -126,7 +127,7 @@ test('agenda entrant : configuration, import réel, mises à jour, conflit et re
     expect(await api<Item>(page, 'items.get', { id: item.id })).toMatchObject({ title: 'Titre de l’agenda', fields: { debut: '2026-10-20' } });
     expect(readFileSync(source, 'utf8')).toBe(changed);
     await app.close(); ({ app, page } = await launch(s));
-    await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Connecteurs', exact: true }).click();
+    await rubrique(page, 'Connecteurs');
     const row = page.locator('tr[data-connection="Agenda entrant fictif"]'); await expect(row).toBeVisible();
     await row.getByRole('button', { name: 'Détail de « Agenda entrant fictif »', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Historique des synchronisations' })).toBeVisible();
@@ -160,7 +161,7 @@ test('tableur d’échange : export, modifications des deux côtés, conflit tra
 
   // 1. Section « Connecteurs » : nouvelle connexion, fichier choisi par le dialogue natif, maître par champ.
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-  await nav.getByRole('button', { name: 'Connecteurs', exact: true }).click();
+  await rubrique(nav, 'Connecteurs');
   await expect(page.getByRole('heading', { name: 'Connecteurs', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Nouvelle connexion' }).first().click();
   await expect(page.getByRole('combobox', { name: 'Projet' })).toHaveValue(project.id);
@@ -251,7 +252,7 @@ test('tableur d’échange : export, modifications des deux côtés, conflit tra
   expect(rows[3]!.slice(1)).toEqual(['Former les agents', '02/11/2026', 'Suspendue', 'nouvelle']);
 
   // 6. Vues du projet à jour ; provenance de l'objet créé ; historique lisible.
-  await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
+  await ouvrirProjet(page, 'Refonte intranet');
   await ongletProjet(page, 'Actions');
   await expect(page.locator(`.view-list tr[data-item-ref="${a1.ref}"]`)).toContainText('En cours');
   await expect(page.locator(`.view-list tr[data-item-ref="${a1.ref}"]`)).toContainText('15/10/2026');
@@ -266,7 +267,7 @@ test('tableur d’échange : export, modifications des deux côtés, conflit tra
   await expect(page.locator('.project-history')).toContainText('Synchronisation « Suivi partagé » (suivi-partage.csv) : 3 lignes reportées dans le projet');
 
   // 7. Agenda : export ICS des échéances, jalons et réunions (Project OS maître).
-  await nav.getByRole('button', { name: 'Connecteurs', exact: true }).click();
+  await rubrique(nav, 'Connecteurs');
   await page.getByRole('button', { name: 'Nouvelle connexion' }).first().click();
   await page.getByLabel('Nom de la connexion').fill('Agenda du projet');
   await page.getByRole('radio', { name: 'Agenda (ICS)' }).check();
@@ -286,7 +287,7 @@ test('tableur d’échange : export, modifications des deux côtés, conflit tra
   // 8. Fermer, relancer : connexions, état et historique conservés ; rien à synchroniser.
   await app.close();
   ({ app, page } = await launch(s));
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Connecteurs', exact: true }).click();
+  await rubrique(page, 'Connecteurs');
   await expect(page.locator('tr[data-connection="Suivi partagé"]')).toContainText('Appliquée');
   await expect(page.locator('tr[data-connection="Agenda du projet"]')).toContainText('Appliquée');
   await page.getByRole('button', { name: 'Détail de « Suivi partagé »' }).click();
@@ -306,7 +307,7 @@ test('tableur d’échange : export, modifications des deux côtés, conflit tra
   await shot(page, 'j04-apres-redemarrage');
 
   // 9. Onglet de projet « Connecteurs » (écart EC-21) : présent parce que le projet a des connexions.
-  await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
+  await ouvrirProjet(page, 'Refonte intranet');
   await ongletProjet(page, 'Connecteurs');
   const tab = page.getByRole('list', { name: 'Connexions du projet' });
   await expect(tab.locator('li[data-connection="Suivi partagé"]')).toContainText('Appliquée');
@@ -338,7 +339,7 @@ test('classeur XLSX : feuille choisie, seules les cellules synchronisées change
 
   // Connexion au classeur existant : feuille choisie parmi celles du classeur, colonnes relues.
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-  await nav.getByRole('button', { name: 'Connecteurs', exact: true }).click();
+  await rubrique(nav, 'Connecteurs');
   await page.getByRole('button', { name: 'Nouvelle connexion' }).first().click();
   await page.getByLabel('Nom de la connexion').fill('Classeur partagé');
   await stubOpenDialog(app, book);

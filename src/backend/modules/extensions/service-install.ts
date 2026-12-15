@@ -297,7 +297,7 @@ export abstract class ExtensionInstall extends ExtensionServiceBase {
     const policy = this.policy();
     if (info.status === 'invalid') findings.push({ severity: 'blocking', code: 'signature_invalid', message: `${info.message} L’extension est refusée.` });
     else if (info.status === 'unsigned') {
-      if (policy.requireSignature) findings.push({ severity: 'blocking', code: 'signature_required', message: 'La politique de cet espace exige une extension signée : cette extension non signée est refusée.' });
+      if (policy.requireSignature) findings.push({ severity: 'blocking', code: 'signature_required', message: 'La politique de cet espace exige une extension signée : cette extension non signée est refusée. Pour l’accepter, décochez « Exiger une signature valide » dans la politique de signature de l’espace.' });
       // Extension déclarative non signée : inchangée (aucun constat nouveau) ; son statut « non signée » est affiché.
       else if (hasCode) findings.push({ severity: 'warning', code: 'unsigned', message: `${info.message} Son installation exige votre consentement explicite ; elle reste isolée et n’obtient que les permissions accordées.` });
     } else {

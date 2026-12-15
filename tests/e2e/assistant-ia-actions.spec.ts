@@ -10,6 +10,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { startSimulatedAssistantServer } from '../helpers/simulated/assistant-server';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -54,8 +55,8 @@ test('assistant IA : changements proposés dans la conversation, validés un par
     await api(page, 'providers.enable', { id: r.config.id, rev: r.config.rev, consent: true, assistants: ['project', 'administration', 'meeting-actions', 'meeting-summary'] });
 
     const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-    await nav.getByRole('button', { name: 'Projets', exact: true }).click();
-    await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
+    await rubrique(nav, 'Projets');
+    await ouvrirProjet(page, 'Refonte intranet');
     await ongletProjet(page, 'Assistant IA', { exact: true });
     const conv = page.locator('[data-project-assistant]');
     await conv.getByRole('button', { name: 'Proposer les prochaines actions' }).click();

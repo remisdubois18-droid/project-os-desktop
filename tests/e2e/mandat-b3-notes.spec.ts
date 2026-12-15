@@ -23,6 +23,7 @@ import { readZipPart } from '../fixtures/formats/odf-builder';
 import { STORED_PNG_PASTED } from '../fixtures/tableau-blanc/images-rangees';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -81,6 +82,7 @@ test('diaporama d’un point avec notes, frise, graphique et photo : diffusé, p
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await api(page, 'methods.importDefinition', { definition: comiteMethod() });
   const project = await api<{ id: string }>(page, 'projects.create', { name: 'Tablettes', methodKey: 'essai.b3notes', fields: {} });
   await api(page, 'items.create', { projectId: project.id, typeKey: 'action', title: 'Relancer le fournisseur', fields: { echeance: '2027-06-01' } });
@@ -89,8 +91,8 @@ test('diaporama d’un point avec notes, frise, graphique et photo : diffusé, p
   await api(page, 'items.transition', { id: recette.id, rev: recette.rev, to: 'terminee' });
   await api(page, 'items.create', { projectId: project.id, typeKey: 'jalon', title: 'Mise en service', fields: { date_jalon: '2027-09-01' } });
   const point = await api<{ id: string }>(page, 'report.create', { projectId: project.id, reportDate: '2027-06-15', weather: 'watch', weatherNote: 'Comité de juin' });
-  await page.getByRole('button', { name: 'Projets', exact: true }).click();
-  await page.getByRole('button', { name: 'Tablettes' }).first().click();
+  await rubrique(page, 'Projets');
+  await ouvrirProjet(page, 'Tablettes');
   await ongletProjet(page, 'Points d’avancement');
 
   // 1. Notes et images du diaporama.

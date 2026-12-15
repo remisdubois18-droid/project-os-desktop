@@ -24,6 +24,7 @@ import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { readZipPart } from '../fixtures/formats/odf-builder';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -63,14 +64,15 @@ test('diaporama d’un point diffusé puis corrigé dans Project OS : V2, origin
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await api(page, 'methods.importDefinition', { definition: { ...withRecommendedDocuments(pilotageSimpleMethod()), key: 'essai.deckdocg', name: 'Méthode du comité' } });
   const project = await api<{ id: string }>(page, 'projects.create', { name: 'Tablettes', methodKey: 'essai.deckdocg', fields: {} });
   await api(page, 'people.add', { name: 'Marie Martin' });
   await api(page, 'items.create', { projectId: project.id, typeKey: 'action', title: 'Relancer le fournisseur', fields: { responsable: 'Marie Martin', echeance: '2027-06-01' } });
   const [open, close] = valueMarkers('pos:projet', 'abcdef012345');
   const point = await api<{ id: string }>(page, 'report.create', { projectId: project.id, reportDate: '2027-06-15', weather: 'watch', weatherNote: `${open}Comité de juin${close}` });
-  await page.getByRole('button', { name: 'Projets', exact: true }).click();
-  await page.getByRole('button', { name: 'Tablettes' }).first().click();
+  await rubrique(page, 'Projets');
+  await ouvrirProjet(page, 'Tablettes');
   await ongletProjet(page, 'Points d’avancement');
 
   // 1. « Diffuser… » en diaporama.

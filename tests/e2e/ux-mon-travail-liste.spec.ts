@@ -15,6 +15,7 @@ import { addDays } from '../../src/core/domain/dates';
 import { documentsSimpleMethod } from '../fixtures/example-methods';
 import { isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -35,7 +36,7 @@ async function freshWorkspace(page: Page, name: string, dir: string): Promise<vo
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
-  await page.getByTestId('menu-model-choice').getByRole('button', { name: 'Décider plus tard' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
 }
 
@@ -167,25 +168,11 @@ test('UI-16 — captures du guide : panneau compact, six familles, liste complè
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
 
-  // Panneau de premier choix compacté : choix visibles, aperçus repliés par défaut, hauteur bornée.
-  const choix = page.getByTestId('menu-model-choice');
-  await expect(choix).toBeVisible();
-  await expect(choix.getByRole('button', { name: 'Choisir « Essentiel »' })).toBeVisible();
-  await expect(choix.getByRole('button', { name: 'Choisir « Complet »' })).toBeVisible();
-  await expect(choix.getByText('Conseillé pour débuter')).toBeVisible();
-  const box = await choix.boundingBox();
-  console.log(`[capture] hauteur du panneau replié : ${box?.height}px (cible ~200 px)`);
-  // ~189 px mesuré sous Windows ; garde-fou contre la régression (~500 px avant la compaction).
-  expect(box!.height).toBeLessThan(280);
-  // L'aperçu réel reste atteignable : ouverture au clic, rubriques du modèle affichées.
-  await choix.locator('[data-model="essentiel"] summary').click();
-  await expect(choix.locator('[data-model="essentiel"]')).toContainText('Mon travail');
-  await shot(page, 'ui-d-01-premier-choix-menu', { hideNotifications: true });
-  await choix.getByRole('button', { name: 'Décider plus tard' }).click();
   await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
 
-  // Méthode d'exemple documentaire : les six familles sont toutes présentes (dont « Documents »).
+  // Méthode d'exemple documentaire : les trois familles du menu du projet sont présentes (D-348).
   await api(page, 'methods.importDefinition', { definition: documentsSimpleMethod() });
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   const wizard = page.getByRole('dialog', { name: /Nouveau projet/ });
@@ -194,7 +181,7 @@ test('UI-16 — captures du guide : panneau compact, six familles, liste complè
   await wizard.getByLabel('Nom du projet').fill('Refonte intranet');
   await wizard.getByRole('button', { name: 'Créer le projet' }).click();
   await expect(page.getByRole('heading', { name: /Refonte intranet/ })).toBeVisible();
-  await expect.poll(async () => (await ongletsProjet(page)).map((f) => f.famille)).toEqual(['Synthèse', 'Travail', 'Pilotage', 'Réunions', 'Documents', 'Projet', 'Suivi']);
+  await expect.poll(async () => (await ongletsProjet(page)).map((f) => f.famille)).toEqual(['Piloter', 'Gouverner', 'Produire']);
   await shot(page, 'ui-d-02-six-familles', { hideNotifications: true });
 
   // Réunion en trois zones nommées : avant / pendant / après.
@@ -213,7 +200,7 @@ test('UI-16 — captures du guide : panneau compact, six familles, liste complè
   for (let i = 1; i <= 13; i++)
     await api(page, 'items.create', { projectId: projet.id, typeKey: 'action', title: `Relance fournisseur ${i}`, fields: { echeance: addDays(today, -i) } });
   for (let i = 1; i <= 3; i++) await api(page, 'items.create', { projectId: projet.id, typeKey: 'decision', title: `Arbitrage ${i}` });
-  await page.getByRole('button', { name: 'Mon travail', exact: true }).click();
+  await rubrique(page, 'Mon travail');
   const card = page.locator('[data-cockpit="my-work-overdue"]');
   await card.getByRole('button', { name: 'Voir les 13 éléments' }).click();
   const full = page.getByRole('dialog', { name: 'En retard' });
@@ -224,7 +211,7 @@ test('UI-16 — captures du guide : panneau compact, six familles, liste complè
   await expect(full).toHaveCount(0);
 
   // Portefeuille : synthèse « Priorités par projet » en premier, recherche et filtres visibles.
-  await page.getByRole('button', { name: 'Portefeuille', exact: true }).click();
+  await rubrique(page, 'Portefeuille');
   await expect(page.getByRole('heading', { name: 'Priorités par projet' })).toBeVisible();
   await expect(page.locator('[data-portfolio="priorites"] [data-synthese]')).toHaveCount(1);
   await shot(page, 'ui-d-05-portefeuille-priorites', { hideNotifications: true });

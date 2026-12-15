@@ -9,9 +9,10 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ensureTestVault, launch, sandbox } from './app';
 import { api, setupFree } from './helpers/t6-colonnes';
+import { rubrique } from './helpers/espaces';
 
 const menu = (page: Page) => page.getByTestId('kanban-board-menu');
-const toProjects = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
+const toProjects = (page: Page) => rubrique(page, 'Projets');
 async function keepModel(page: Page, name: string, withCards: boolean) {
   await menu(page).click();
   await page.getByRole('menuitem', { name: 'Garder comme modèle de tableau…' }).click();

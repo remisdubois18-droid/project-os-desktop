@@ -13,6 +13,7 @@ import { addDays } from '../../src/core/domain/dates';
 import { isoToday, launch, sandbox, shot } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
 import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -29,7 +30,7 @@ async function api<T>(page: Page, method: string, params?: unknown): Promise<T> 
 const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' });
 const title = (page: Page) => page.getByRole('heading', { name: 'Projets', level: 1 });
 const goProjects = async (page: Page) => {
-  await nav(page).getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await expect(title(page)).toBeVisible();
 };
 const reminders = (page: Page) =>
@@ -43,6 +44,7 @@ async function createSpace(page: Page, dir: string, name: string) {
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
 }
 
 interface Seeded {
@@ -108,7 +110,7 @@ test('supprimer à la souris et au clavier, retrouver, restaurer, relancer, avis
   await expect(page.locator('.project-card', { hasText: 'Bêta' })).toHaveCount(1);
   await expect(nav(page).getByRole('button', { name: 'Alpha' })).toHaveCount(0);
   await expect.poll(() => reminders(page)).not.toContain('2');
-  await nav(page).getByRole('button', { name: 'Mon travail', exact: true }).click();
+  await rubrique(page, 'Mon travail');
   await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
   await expect(page.getByText('Relancer le fournisseur')).toHaveCount(0);
   const overview = await api<{ rows: { projectId: string }[] }>(page, 'portfolio.overview', { today: isoToday(), includeClosed: true });

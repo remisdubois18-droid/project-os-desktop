@@ -9,6 +9,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { isoToday, launch, sandbox } from './app';
 import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
 import { ongletProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
 
 /** Une boîte du système serait un défaut : elle est refusée et l'essai échoue à la fin. */
 function surveillerBoitesNatives(page: Page): string[] {
@@ -27,6 +28,7 @@ async function creerEspace(page: Page, dossier: string, nom: string): Promise<vo
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
 }
 
 async function lire<T>(page: Page, method: string, params?: unknown): Promise<T> {
@@ -124,7 +126,7 @@ test('Studio : retirer la configuration d’un module et archiver un brouillon, 
   const { app, page } = await launch(s);
   const natives = surveillerBoitesNatives(page);
   await creerEspace(page, s.workspaces, 'Confirmations Studio');
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await rubrique(page, 'Méthodes');
   await page.getByRole('button', { name: 'Créer une méthode vide' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Nom de la méthode').fill('Méthode confirmations');

@@ -18,6 +18,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { startSimulatedM365, type SimulatedM365 } from '../fixtures/conn-m365/simulated-m365';
 import { ensureTestVault, isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -36,7 +37,6 @@ async function stubSaveDialog(app: ElectronApplication, path: string): Promise<v
   }, path);
 }
 
-const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' });
 
 async function createSpace(page: Page, folder: string, name: string) {
   await page.getByLabel('Nom de l’espace').fill(name);
@@ -99,7 +99,7 @@ async function awayFromMinuteEnd(): Promise<void> {
 }
 
 async function openMeeting(page: Page, projectName: string) {
-  await page.locator('.sidebar-sub').getByRole('button', { name: projectName }).click();
+  await ouvrirProjet(page, projectName);
   await ongletProjet(page, 'Réunions', { exact: true });
   await page.locator('.meetings-row[data-item-ref="R-1"]').click();
   const outlook = page.locator('[data-m365-meeting]');
@@ -136,7 +136,7 @@ test('Microsoft 365 à l’écran : connexion, agenda, invitation, courriel et c
     const { project } = await projectWithPublishedMinutes(page, 'Intranet');
 
     // 1. Page « Connecteurs » : le panneau est visible, vide.
-    await nav(page).getByRole('button', { name: 'Connecteurs', exact: true }).click();
+    await rubrique(page, 'Connecteurs');
     const panel = page.locator('[data-m365-panel]');
     await expect(panel.getByRole('heading', { name: 'Outlook et Microsoft 365' })).toBeVisible();
     await expect(panel).toContainText('Aucun compte Microsoft 365 sur ce poste');
@@ -239,14 +239,14 @@ test('Microsoft 365 à l’écran : connexion, agenda, invitation, courriel et c
     await expect(bare.getByLabel('Compte rendu à joindre')).toHaveCount(0);
 
     // 6. Déconnexion puis retrait, depuis « Connecteurs ».
-    await nav(page).getByRole('button', { name: 'Connecteurs', exact: true }).click();
+    await rubrique(page, 'Connecteurs');
     const again = page.locator('[data-m365-account="Compte de Camille"]');
     await again.getByRole('button', { name: 'Déconnecter' }).click();
     await expect(again).toContainText('Non connecté');
     await again.getByRole('button', { name: 'Retirer le compte' }).click();
     await expect(page.locator('[data-m365-panel]')).toContainText('Aucun compte Microsoft 365 sur ce poste');
     // Compte retiré : le panneau « Outlook » de la réunion ne rend plus rien.
-    await page.locator('.sidebar-sub').getByRole('button', { name: 'Intranet' }).click();
+    await ouvrirProjet(page, 'Intranet');
     await ongletProjet(page, 'Réunions', { exact: true });
     await page.locator('.meetings-row[data-item-ref="R-1"]').click();
     await expect(page.locator('.meetings-meeting[data-meeting-ref="R-1"]')).toBeVisible();

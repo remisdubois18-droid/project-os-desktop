@@ -9,6 +9,7 @@ import { mkdirSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { ensureTestVault, launch, sandbox, type Sandbox } from './app';
+import { rubrique } from './helpers/espaces';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -23,8 +24,6 @@ const reserved = join(share, 'projets-partages');
  */
 const SANS_TROUSSEAU_IGNORE = !!process.env.PROJECT_OS_E2E_EXECUTABLE;
 const MARIE = { noKeyring: !SANS_TROUSSEAU_IGNORE };
-const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' });
-const section = (page: Page, name: string) => nav(page).getByRole('button', { name, exact: true });
 const NEUTRAL = 'Un fichier d’une personne non reconnue est dans le dossier partagé.';
 
 async function stubChoose(app: ElectronApplication, path: string): Promise<void> {
@@ -54,7 +53,7 @@ async function createSpace(page: Page, s: Sandbox, space: string, person: string
   await expect(page.locator('.sidebar-ws-name')).toHaveText(space);
 }
 async function chooseSharedFolder(app: ElectronApplication, page: Page): Promise<void> {
-  await section(page, 'Dossier des documents').click();
+  await rubrique(page, 'Dossier des documents');
   const screen = page.locator('.documents-folder');
   await expect(screen.getByRole('heading', { name: 'Dossier des documents' })).toBeVisible();
   await stubChoose(app, share);

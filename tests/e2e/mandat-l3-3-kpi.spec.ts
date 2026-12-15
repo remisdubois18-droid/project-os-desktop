@@ -14,6 +14,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -40,6 +41,7 @@ test('mandat-l3-3 : quatre mesures distinctes au tableau de bord — 50 % des ac
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await api(page, 'methods.importDefinition', { definition: pilotageSimpleMethod() });
   const project = await api<{ id: string }>(page, 'projects.create', { name: 'Recette KPI', methodKey: 'exemple.simple_pilotage', fields: {} });
   const action = (title: string, fields: Record<string, string | number>) => api<{ id: string }>(page, 'items.create', { projectId: project.id, typeKey: 'action', title, fields });
@@ -47,8 +49,8 @@ test('mandat-l3-3 : quatre mesures distinctes au tableau de bord — 50 % des ac
   await action('Réaliser', { responsable: 'Claire', charge: 9 });
   await api(page, 'people.add', { name: 'Claire' });
 
-  await page.getByRole('button', { name: 'Projets', exact: true }).click();
-  await page.getByRole('button', { name: 'Recette KPI' }).first().click();
+  await rubrique(page, 'Projets');
+  await ouvrirProjet(page, 'Recette KPI');
   await ongletProjet(page, 'Tableau de bord');
   const card = page.locator('[data-cockpit="avancement"]');
   const measure = (key: string) => card.locator(`[data-measure="${key}"]`);

@@ -12,6 +12,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { hybride_1_0_0 } from '../../src/core/methods/library/hybride-1.0.0';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -82,8 +83,8 @@ test('Réunion — actions en ligne : aperçu masqué, corps reçu = aperçu, pr
     await api(page, 'providers.enable', { id: config.id, rev: config.rev, consent: true, assistants: ['meeting-actions'] });
 
     const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-    await nav.getByRole('button', { name: 'Projets', exact: true }).click();
-    await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
+    await rubrique(nav, 'Projets');
+    await ouvrirProjet(page, 'Refonte intranet');
     await ongletProjet(page, 'Assistant IA', { exact: true });
     await page.getByLabel('Compte rendu (texte envoyé)').fill(NOTES);
     await page.getByRole('button', { name: 'Voir les données envoyées' }).first().click();

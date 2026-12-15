@@ -13,6 +13,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -64,7 +65,7 @@ test('jalon réservé : averti à l’essai, dit dans « Rôles du projet » et 
   await api(page, 'methods.createDraft', { key, version: '1.0.0', name: source.name, definition: source });
 
   // 1. Studio : l'essai avertit, sans bloquer.
-  await nav.getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await rubrique(nav, 'Méthodes');
   await page.getByRole('button', { name: 'Modifier « Aménagement réservé » v1.0.0' }).click();
   const problemes = page.getByRole('region', { name: 'Problèmes de la méthode' });
   await expect(problemes).toContainText(AVERTISSEMENT);
@@ -80,7 +81,7 @@ test('jalon réservé : averti à l’essai, dit dans « Rôles du projet » et 
   await api(page, 'phases.assignRole', { projectId: projet.id, roleKey: 'suppleant', person: 'Luc Petit' });
 
   // 2. « Rôles du projet » : ce que chaque rôle décide, et la réserve.
-  await nav.getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(nav, 'Projets');
   await page.locator('.project-card', { hasText: 'Square des Tilleuls' }).click();
   await ongletProjet(page, 'Étapes et jalons');
   const ligne = (cle: string) => page.locator(`[data-phases="roles"] tr[data-role="${cle}"]`);
@@ -115,7 +116,7 @@ test('jalon réservé : averti à l’essai, dit dans « Rôles du projet » et 
   await expect(ligne('resp_budget').locator('[data-absence-state="current"]')).toContainText(`absence de Marie Martin ${period(from, to)} — délégataire prévu : Luc Petit (« Suppléant »)`);
 
   // 4. « Mon travail → Décisions à prendre » : la fin d'étape réservée, et qui peut décider pendant l'absence.
-  await nav.getByRole('button', { name: 'Mon travail', exact: true }).click();
+  await rubrique(nav, 'Mon travail');
   const tous = page.getByRole('button', { name: 'Tous mes projets' });
   if ((await tous.getAttribute('aria-pressed')) !== 'true') await tous.click();
   const sortie = page.locator('[data-cockpit="my-work-decisions"] li[data-stage-exit]');

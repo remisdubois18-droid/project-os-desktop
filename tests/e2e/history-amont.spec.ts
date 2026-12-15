@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -28,7 +29,7 @@ test('dépendance entre projets visible dans l’historique du projet amont, cr�
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
-  await expect(page.getByRole('button', { name: 'Projets', exact: true })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
 
   const amont = await api<{ id: string }>(page, 'projects.create', { name: 'Infrastructure', methodKey: 'builtin.simple' });
   const aval = await api<{ id: string }>(page, 'projects.create', { name: 'Messagerie', methodKey: 'builtin.simple' });
@@ -37,7 +38,7 @@ test('dépendance entre projets visible dans l’historique du projet amont, cr�
   const link = await api<{ id: string }>(page, 'links.create', { projectId: aval.id, fromId: bascule.id, toId: serveurs.id, kind: 'depends_on' });
   await api(page, 'links.delete', { id: link.id });
 
-  await page.getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await page.getByRole('button', { name: /Infrastructure/ }).first().click();
   await expect(page.getByRole('heading', { level: 1, name: 'Infrastructure' })).toBeVisible();
   await ongletProjet(page, 'Historique');

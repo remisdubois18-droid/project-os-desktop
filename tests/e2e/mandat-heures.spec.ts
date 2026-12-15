@@ -14,6 +14,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { parseIcs, unfoldIcs } from '../../src/core/connectors/ics';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -47,8 +48,8 @@ test('heures de réunion : fin avant le début refusée ; heure dans la liste et
   try {
     await createSpace(page, 'Espace de Claire', wsDir);
     const project = await api<{ id: string }>(page, 'projects.create', { name: 'Partenariat', methodKey: 'builtin.simple' });
-    await page.getByRole('button', { name: 'Projets', exact: true }).click();
-    await page.getByRole('button', { name: 'Partenariat' }).first().click();
+    await rubrique(page, 'Projets');
+    await ouvrirProjet(page, 'Partenariat');
     await ongletProjet(page, 'Réunions', { exact: true });
 
     await page.getByRole('button', { name: 'Planifier une réunion' }).click();
