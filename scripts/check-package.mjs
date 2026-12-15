@@ -238,6 +238,8 @@ export async function inspectFormatResources(dir) {
         if (['license', 'source', 'patch', 'probe', 'probe-expected'].includes(file.role)) approved.set(join(one, file.path), file.sha256);
       }
     } else if (pins[target]) throw new Error('ONE : composant préparé absent du paquet.');
+    // D-341 : le lecteur OneNote WebAssembly est livré dans tout installateur Windows (sections .one sans rien installer).
+    else if (win) throw new Error('ONE : lecteur OneNote absent du paquet Windows (node scripts/one/build.mjs --target wasm, D-341).');
   } catch (error) { problems.push(error instanceof Error ? error.message : 'ONE : inspection impossible.'); }
   const sheetjs = join(dir, 'resources', 'sheetjs');
   const sheetjsProblems = inspectSheetjsComponent(sheetjs, true);
