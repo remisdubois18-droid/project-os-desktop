@@ -100,7 +100,7 @@ export function construireConfig(profil: ProfilEssais, options: OptionsConfig): 
     maxWorkers: profil.maxWorkers,
     // `--expose-gc` : les essais de borne mémoire (CH-100, exports en flux) forcent la collecte entre
     // deux mesures pour lire l'ensemble vivant réel au lieu du déchet non encore recyclé.
-    execArgv: ['--disable-warning=ExperimentalWarning', '--expose-gc'],
+    execArgv: ['--expose-gc'],
   };
   if (profil.nom === 'normal') return { test: commun };
   return {
