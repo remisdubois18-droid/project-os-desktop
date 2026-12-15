@@ -12,6 +12,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { p, readPart, writeDocx } from '../fixtures/documents/docx-builder';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -50,7 +51,7 @@ test('Léa : modèle de compte rendu importé, publié, Word créé avec le mod�
 
   // 1. Écran des modèles : import d'un modèle de compte rendu (sans méthode), puis modèle neutre proposé à côté.
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-  await nav.getByRole('button', { name: 'Modèles de documents', exact: true }).click();
+  await rubrique(nav, 'Modèles de documents');
   const section = page.locator('[data-minutes-templates]');
   await expect(section).toContainText('Aucun modèle de compte rendu');
   await section.getByRole('button', { name: 'Importer un modèle de compte rendu…' }).click();
@@ -75,7 +76,7 @@ test('Léa : modèle de compte rendu importé, publié, Word créé avec le mod�
     bindings: detail.versions[0]!.slots.map((x) => ({ slot: x.slot, kind: 'scalar', source: (sources[x.slot] ?? sources.ref!)[0], label: (sources[x.slot] ?? sources.ref!)[1] })),
   });
   // La fiche (ouverte à l'import avec le catalogue du compte rendu) se relit : publication à l'écran.
-  await nav.getByRole('button', { name: 'Modèles de documents', exact: true }).click();
+  await rubrique(nav, 'Modèles de documents');
   await section.locator('[data-minutes-template="CR Mairie"]').click();
   await expect(page.locator('[data-minutes-note]')).toBeVisible();
   await page.getByLabel('Réunion de l’aperçu').selectOption({ index: 1 });
@@ -90,7 +91,7 @@ test('Léa : modèle de compte rendu importé, publié, Word créé avec le mod�
   await expect(section.locator('li')).toHaveCount(2);
 
   // 2. Compte rendu publié : l'export sans modèle reste proposé ; avec le modèle, le Word est créé et rangé.
-  await page.locator('.sidebar-sub').getByRole('button', { name: 'Refonte' }).click();
+  await ouvrirProjet(page, 'Refonte');
   await ongletProjet(page, 'Réunions', { exact: true });
   await page.locator('.meetings-row[data-item-ref="R-1"]').click();
   const r1 = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');

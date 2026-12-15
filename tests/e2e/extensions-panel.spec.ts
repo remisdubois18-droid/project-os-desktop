@@ -20,6 +20,7 @@ import { buildCodeExtension, publisherKey } from '../fixtures/extensions/builder
 import { FakeHost } from '../fixtures/extensions/fake-host';
 import { testEnv } from '../helpers/backend';
 import { launch, sandbox, shot, autoriserExtensionsNonSignees } from './app';
+import { rubrique } from './helpers/espaces';
 
 /** Refus de la règle du produit pour ce poste, ou `null` là où le code est admis (Linux). */
 const codeRefusal = codeExtensionsDisabledMessage(process.platform);
@@ -75,6 +76,7 @@ test('panneau d’extension dans l’accueil : cadre de l’application, rien av
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
     await autoriserExtensionsNonSignees(page);
     const i = await api<{ checksum: string }>(page, 'extensions.inspect', { path: ext });
     await api(page, 'extensions.install', { path: ext, checksum: i.checksum, grants });
@@ -90,7 +92,7 @@ test('panneau d’extension dans l’accueil : cadre de l’application, rien av
     expect(ib.installable).toBe(false);
     expect(await invoke(page, 'extensions.install', { path: other, checksum: ib.checksum, grants })).toMatchObject({ ok: false, error: { code: 'UNSUPPORTED', message: expect.stringContaining(codeRefusal) } });
   }
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   const panel = page.getByRole('article', { name: 'Panneau de l’extension exemple.panneau' });
   await expect(panel).toBeVisible();
   // Cadre : nom affiché comme texte, identifiant, éditeur vérifié, « contenu fourni par l'extension ».

@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { addDays } from '../../src/core/domain/dates';
 import { isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
 
 test('captures du guide : Réunions de tous les projets, Aide « Pour commencer »', async () => {
   const s = sandbox();
@@ -42,7 +43,7 @@ test('captures du guide : Réunions de tous les projets, Aide « Pour commencer 
   }
 
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-  await nav.getByRole('button', { name: 'Réunions', exact: true }).click();
+  await rubrique(nav, 'Réunions');
   const table = page.getByTestId('meetings-all');
   await expect(table).toContainText('Comité de suivi');
   await expect(table).toContainText('Point d’avancement');
@@ -50,7 +51,7 @@ test('captures du guide : Réunions de tous les projets, Aide « Pour commencer 
   await shot(page, 's-01-reunions-globales', { hideNotifications: true });
 
   // Aide : « Pour commencer » est le panneau affiché à l'ouverture.
-  await nav.getByRole('button', { name: 'Aide', exact: true }).click();
+  await rubrique(nav, 'Aide');
   await expect(page.getByRole('heading', { name: 'Aide', exact: true })).toBeVisible();
   await expect(page.getByRole('tab', { name: 'Pour commencer' })).toBeVisible();
   await shot(page, 's-02-aide-pour-commencer', { hideNotifications: true });

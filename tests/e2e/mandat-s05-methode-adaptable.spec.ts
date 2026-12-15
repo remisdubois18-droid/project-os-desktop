@@ -31,6 +31,7 @@ import { p, writeDocx } from '../fixtures/documents/docx-builder';
 import { launch, sandbox } from './app';
 import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
+import { rubrique } from './helpers/espaces';
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -63,17 +64,16 @@ async function installerEspion(app: ElectronApplication): Promise<void> {
 }
 const appels = (app: ElectronApplication): Promise<string[]> => app.evaluate(() => (globalThis as unknown as { __appels: string[] }).__appels.slice());
 
-const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' });
 const frise = (page: Page) => page.getByRole('region', { name: 'Frise des étapes' });
 const sansDefilementHorizontal = async (page: Page) => expect(await page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')).toBe(true);
 const NOM = 'Aménagement de quartier';
 
 async function ouvrirMethodes(page: Page) {
-  await nav(page).getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await rubrique(page, 'Méthodes');
   await expect(page.getByRole('heading', { name: 'Méthodes', exact: true })).toBeVisible();
 }
 async function ouvrirProjets(page: Page) {
-  await nav(page).getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
 }
 async function ouvrirProjet(page: Page, nom: string) {
   await ouvrirProjets(page);
@@ -348,8 +348,7 @@ test.describe('Mandat D-288, s05 — un jalon budgétaire et une consultation aj
     await expect(regles).toContainText('En clair : Si « Montant estimé » est inférieur à « 40 000 », alors « Arbitrage budgétaire » est retiré et « Délibération budgétaire » est retiré.');
     await expect(regles).toContainText('Sans réponse à « Montant estimé », la comparaison « est inférieur à » est fausse.');
 
-    // Onglet « Tableau de bord » du Studio, au clavier depuis « Vues » (libellé partagé avec la barre du projet : la garde
-    // `onglets-projet-garde` refuse son clic direct sans exception écrite ; le geste au clavier est celui d'une personne).
+    // Onglet « Tableau de bord » du Studio, au clavier depuis « Vues ».
     await page.getByRole('tab', { name: 'Vues', exact: true }).click();
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('Enter');

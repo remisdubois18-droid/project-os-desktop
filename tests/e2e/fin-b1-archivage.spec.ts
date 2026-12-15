@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -20,7 +21,7 @@ async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
 }
 
 async function ouvrirProjet(page: Page, filtre: 'Actifs' | 'Clôturés' | 'Archivés', nom: string): Promise<void> {
-  await page.getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await page.getByRole('button', { name: filtre, exact: true }).click();
   await page.locator('.project-card', { hasText: nom }).click();
   await ongletProjet(page, 'Fiche projet');
@@ -71,7 +72,7 @@ test('archivage du projet : archiver, retrouver, lire, relancer, sortir des arch
   await expect(api(page, 'items.create', { projectId: archive.id, typeKey: 'action', title: 'Écriture refusée' })).rejects.toThrow();
 
   // Retrouver : absent de « Actifs » et de « Clôturés », présent dans « Archivés ».
-  await page.getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await expect(page.locator('.project-card', { hasText: 'Migration messagerie' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Clôturés', exact: true }).click();
   await expect(page.locator('.project-card', { hasText: 'Migration messagerie' })).toHaveCount(0);
@@ -94,7 +95,7 @@ test('archivage du projet : archiver, retrouver, lire, relancer, sortir des arch
   await expect(page.locator('.closure-panel').getByRole('button', { name: 'Rouvrir le projet…' })).toBeVisible();
   await ongletProjet(page, 'Historique');
   await expect(page.locator('.project-history')).toContainText(/archiv/i);
-  await page.getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await page.getByRole('button', { name: 'Archivés', exact: true }).click();
   await expect(page.locator('.project-card', { hasText: 'Migration messagerie' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Clôturés', exact: true }).click();

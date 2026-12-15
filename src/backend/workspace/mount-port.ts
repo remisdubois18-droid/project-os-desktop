@@ -63,7 +63,7 @@ export function mountPermitted(db: Db, key: MountKey, seenIn: MountSeenIn, label
 
 /** Fin des messages de refus : ce qu'il faut faire, et où (chemin valable dans les trois modèles de menu). Ne conseille jamais la lettre seule. */
 export const MOUNT_ADVICE =
-  'Retirez ce point de montage et remettez à sa place un dossier ordinaire avec son contenu, ou autorisez ce dossier sur ce poste (Toutes les rubriques > Dossiers à autoriser)';
+  'Retirez ce point de montage et remettez à sa place un dossier ordinaire avec son contenu, ou autorisez ce dossier sur ce poste (Paramètres > Dossiers à autoriser)';
 
 /** Libellé d'un dossier de document à défaut de titre. */
 export const MOUNT_LABEL_DOCUMENTS = 'Un dossier des documents';

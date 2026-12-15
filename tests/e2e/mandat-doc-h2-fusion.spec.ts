@@ -15,6 +15,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { methodePV, PV_BINDINGS } from '../fixtures/bao14/methode';
 import { readPart } from '../fixtures/documents/docx-builder';
 import { launch, sandbox, shot } from './app';
+import { ouvrirProjet } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
@@ -105,7 +106,7 @@ test('mandat-doc-h2 — deux versions quelconques comparées, puis V2 et V3 fusi
   expect(before.versions.map((v) => v.version)).toEqual([1, 2, 3, 4]);
 
   // 1. Page du document : deux versions quelconques (V1 et V3) comparées en lecture seule.
-  await page.getByRole('button', { name: 'Paie agents' }).first().click();
+  await ouvrirProjet(page, 'Paie agents');
   await ongletProjet(page, 'Documents', { exact: true, cle: 'tab:documents' });
   await page.locator(`.documents-row[data-item-ref="${ref}"]`).click();
   const docView = page.locator(`.documents-document[data-document-ref="${ref}"]`);

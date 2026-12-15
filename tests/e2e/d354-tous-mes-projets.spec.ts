@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { startSimulatedAssistantServer } from '../helpers/simulated/assistant-server';
 import { launch, sandbox, shot } from './app';
+import { rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -53,7 +54,7 @@ test('assistant « Tous mes projets » : aperçu, réponse citée, source ouvert
     await api(page, 'providers.create', { providerId: 'anthropic', label: 'Claude', baseUrl: server.base.anthropic });
 
     const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-    await nav.getByRole('button', { name: 'Assistant IA', exact: true }).click();
+    await rubrique(nav, 'Assistant IA');
     const setup = page.locator('[data-claude-setup]');
     await setup.getByLabel('Clé API Anthropic').fill(KEY);
     await setup.getByRole('button', { name: 'Vérifier la clé' }).click();
@@ -91,7 +92,7 @@ test('assistant « Tous mes projets » : aperçu, réponse citée, source ouvert
     // Connexion dont l'accord ne nomme pas « Tous les projets » (activée avant D-354) : accord demandé, puis conversation.
     const cfg = (await api<{ id: string; rev: number; providerId: string }[]>(page, 'providers.list', {})).find((c) => c.providerId === 'anthropic')!;
     await api(page, 'providers.enable', { id: cfg.id, rev: cfg.rev, consent: true, assistants: ['project'] });
-    await nav.getByRole('button', { name: 'Assistant IA', exact: true }).click();
+    await rubrique(nav, 'Assistant IA');
     const extend = page.locator('[data-portfolio-consent]');
     await expect(extend).toContainText('ne couvre pas encore');
     await expect(extend.getByRole('button', { name: 'Donner l’accord' })).toBeDisabled();

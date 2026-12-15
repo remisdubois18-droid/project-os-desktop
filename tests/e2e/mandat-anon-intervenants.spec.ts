@@ -11,6 +11,7 @@ import { join, resolve } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 const FIX = resolve('tests/fixtures/mandat-r1-sources');
 const NOTICE = { purpose: 'Rédiger le compte rendu.', controller: 'Direction de projet', recipients: 'Équipe projet', contact: 'Claire', other: '' };
@@ -68,8 +69,8 @@ test('VTT d’un partenaire, compte rendu publié, export anonymisé : « Paul D
     await api(page, 'recordings.setNotice', { notice: NOTICE });
     await api(page, 'recordings.recordConsent', { meetingId: meeting.id, decision: 'granted', participantsInformed: true });
 
-    await page.getByRole('button', { name: 'Projets', exact: true }).click();
-    await page.getByRole('button', { name: 'Partenariat' }).first().click();
+    await rubrique(page, 'Projets');
+    await ouvrirProjet(page, 'Partenariat');
     await ongletProjet(page, 'Réunions', { exact: true });
     await page.getByRole('navigation', { name: 'Réunions du projet' }).getByRole('button', { name: /R-1 / }).click();
     const r1 = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
@@ -100,7 +101,7 @@ test('VTT d’un partenaire, compte rendu publié, export anonymisé : « Paul D
     await expect(r1.locator('[data-publish-info]')).toContainText('La version 1 est publiée');
 
     // Export anonymisé par l'écran de sauvegarde.
-    await page.getByRole('button', { name: 'Sauvegarde et restauration' }).click();
+    await rubrique(page, 'Sauvegarde et restauration');
     await page.getByRole('checkbox', { name: /Anonymiser les données des autres comptes/ }).check();
     await page.getByRole('radio', { name: /En clair/ }).check();
     // Panne : fenêtre d'enregistrement annulée → rien n'est écrit, aucune erreur.

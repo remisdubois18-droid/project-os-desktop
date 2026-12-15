@@ -14,6 +14,7 @@ import { hybride_1_3_0 } from '../../src/core/methods/library/hybride-1.3.0';
 import { startSimulatedAssistantServer } from '../helpers/simulated/assistant-server';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 const CR = [
   'Livraison des tablettes',
@@ -79,7 +80,7 @@ test('r4-propositions : propositions par point, refus d’une réponse mal form�
 
     // Fournisseur local simulé, activé avec l'accord de Claire pour « Réunion — actions ».
     const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-    await nav.getByRole('button', { name: 'Services d’IA', exact: true }).click();
+    await rubrique(nav, 'Services d’IA');
     await page.locator('tr[data-provider="ollama"]').getByRole('button', { name: 'Configurer…' }).click();
     const cfg = page.getByRole('dialog');
     await cfg.getByLabel('Adresse du point d’accès').fill(server.base.openai);
@@ -95,8 +96,8 @@ test('r4-propositions : propositions par point, refus d’une réponse mal form�
     await expect(row).toContainText('Activée');
 
     // Assistant : la réunion source remplit le texte envoyé.
-    await nav.getByRole('button', { name: 'Projets', exact: true }).click();
-    await page.getByRole('button', { name: 'Déploiement des tablettes' }).first().click();
+    await rubrique(nav, 'Projets');
+    await ouvrirProjet(page, 'Déploiement des tablettes');
     await ongletProjet(page, 'Assistant IA', { exact: true });
     await page.getByLabel('Réunion source (facultatif)').selectOption({ label: 'R-1 — Comité tablettes' });
     await expect(page.getByLabel('Compte rendu (texte envoyé)')).toHaveValue(CR);

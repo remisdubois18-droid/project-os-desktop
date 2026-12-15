@@ -11,6 +11,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
 import { ongletsProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -24,10 +25,9 @@ async function api<T>(page: Page, method: string, params?: unknown): Promise<T> 
   ) as Promise<T>;
 }
 
-const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' });
 const title = (page: Page) => page.getByRole('heading', { name: 'Projets', level: 1 });
 const goProjects = async (page: Page) => {
-  await nav(page).getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await expect(title(page)).toBeVisible();
 };
 const favorites = (page: Page) => page.getByRole('region', { name: 'Favoris' });
@@ -44,6 +44,7 @@ async function createSpace(page: Page, dir: string, name: string) {
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
 }
 const create = (page: Page, name: string) => api<{ id: string; rev: number }>(page, 'projects.create', { name, methodKey: 'builtin.simple', methodVersion: '1.3.0', fields: {} });
 const rev = async (page: Page, id: string) => (await api<{ project: { rev: number } }>(page, 'projects.get', { id })).project.rev;

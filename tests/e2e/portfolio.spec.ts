@@ -11,11 +11,12 @@ import { addDays, formatDateFr } from '../../src/core/domain/dates';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { pilotagePhasesMethod, pilotageSimpleMethod, sansDatesMethod } from '../fixtures/example-methods';
 import { isoToday, launch, sandbox, shot } from './app';
-import { ongletProjet } from './helpers/onglets-projet';
+import { ongletProjet, rubriqueProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function createProject(page: Page, method: RegExp, name: string): Promise<void> {
-  await page.getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: method }).first().check();
   await page.getByRole('button', { name: 'Continuer' }).click();
@@ -48,6 +49,7 @@ test('portefeuille : dépendance entre projets en conflit, indicateurs, remonté
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
 
   // Méthodes d'exemple (risques, budget et charge non validés) importées explicitement : les méthodes fournies ne les
   // contiennent pas tant qu'un humain n'a pas décidé des échelles et seuils.
@@ -96,7 +98,7 @@ test('portefeuille : dépendance entre projets en conflit, indicateurs, remonté
   }, pastEnd);
 
   // Le portefeuille : indicateurs par projet, non applicable, dépendance en conflit.
-  await page.getByRole('button', { name: 'Portefeuille', exact: true }).click();
+  await rubrique(page, 'Portefeuille');
   await expect(page.getByRole('heading', { level: 1, name: 'Portefeuille' })).toBeVisible();
   const infra = page.locator('tr[data-project="Infrastructure"]');
   const mess = page.locator('tr[data-project="Messagerie"]');
@@ -141,17 +143,17 @@ test('portefeuille : dépendance entre projets en conflit, indicateurs, remonté
   await page.getByRole('tab', { name: 'Indicateurs' }).click();
   await infra.locator('[data-portfolio-link="budget"]').click();
   await expect(page.getByRole('heading', { level: 1, name: 'Infrastructure' })).toBeVisible();
-  await expect(page.getByRole('tab', { name: 'Budget', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await expect(rubriqueProjet(page, 'Budget', { exact: true })).toHaveAttribute('aria-current', 'page');
   // … et le conflit de Messagerie ouvre ses dépendances.
-  await page.getByRole('button', { name: 'Portefeuille', exact: true }).click();
+  await rubrique(page, 'Portefeuille');
   await mess.locator('[data-portfolio-link="dependencies"]').click();
   await expect(page.getByRole('heading', { level: 1, name: 'Messagerie' })).toBeVisible();
-  await expect(page.getByRole('tab', { name: 'Dépendances' })).toHaveAttribute('aria-selected', 'true');
+  await expect(rubriqueProjet(page, 'Dépendances')).toHaveAttribute('aria-current', 'page');
   await expect(page.locator('[data-portfolio="depend-de"]')).toContainText('⚠ Conflit');
 
   // Le projet amont voit la dépendance entrante ; résoudre le conflit en avançant l'échéance amont.
-  await page.getByRole('button', { name: 'Projets', exact: true }).click();
-  await page.getByRole('button', { name: 'Infrastructure' }).first().click();
+  await rubrique(page, 'Projets');
+  await ouvrirProjet(page, 'Infrastructure');
   // Onglet « Charge » du projet (D-328) : la même capacité, saisie une fois au portefeuille ; la changer ici la change partout.
   await ongletProjet(page, 'Charge', { exact: true });
   await expect(page.locator('[data-finance="capacite-appliquee"]')).toContainText('Capacité : celle de la personne');
@@ -163,13 +165,13 @@ test('portefeuille : dépendance entre projets en conflit, indicateurs, remonté
   await expect(page.locator('[data-finance="surcharges"]')).toContainText('Aucune surcharge');
   await shot(page, 'f04-capacite-appliquee-projet');
   // Retour à la charge partagée : la même capacité, 5 j.
-  await page.getByRole('button', { name: 'Portefeuille', exact: true }).click();
+  await rubrique(page, 'Portefeuille');
   await page.getByRole('tab', { name: 'Charge partagée' }).click();
   await expect(claire.getByLabel('Capacité de Claire (j par semaine, pour tous les projets)')).toHaveValue('5');
   await expect(claire.locator('[data-portfolio="capacites-projet"]')).toHaveCount(0);
   await shot(page, 'f05-capacite-appliquee-portefeuille');
-  await page.getByRole('button', { name: 'Projets', exact: true }).click();
-  await page.getByRole('button', { name: 'Infrastructure' }).first().click();
+  await rubrique(page, 'Projets');
+  await ouvrirProjet(page, 'Infrastructure');
   await ongletProjet(page, 'Dépendances');
   await expect(page.locator('[data-portfolio="necessaire-a"]')).toContainText('Basculer la messagerie');
   await expect(page.locator('[data-portfolio="sans-dates"]')).toHaveCount(0);
@@ -192,7 +194,7 @@ test('portefeuille : dépendance entre projets en conflit, indicateurs, remonté
   // Fermer et relancer : dépendance, conflit, capacité et indicateurs conservés.
   await app.close();
   ({ app, page } = await launch(s));
-  await page.getByRole('button', { name: 'Portefeuille', exact: true }).click();
+  await rubrique(page, 'Portefeuille');
   await expect(page.locator('tr[data-project="Messagerie"] [data-portfolio-link="dependencies"]')).toContainText('⚠ 1');
   await expect(page.locator('tr[data-project="Infrastructure"]')).toContainText('Méthode simple');
   await page.getByRole('tab', { name: 'Charge partagée' }).click();

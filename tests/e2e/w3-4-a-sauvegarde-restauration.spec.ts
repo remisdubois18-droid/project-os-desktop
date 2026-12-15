@@ -17,6 +17,7 @@ import { p, writeDocx } from '../fixtures/documents/docx-builder';
 import { launch, sandbox, shot } from './app';
 import { controlerEcran } from './helpers/w3-4-controles';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function stubDialogs(app: ElectronApplication, paths: { save?: string; open?: string }): Promise<void> {
   await app.evaluate(({ dialog }, q) => {
@@ -38,7 +39,7 @@ async function api<T = any>(page: Page, method: string, params: unknown = {}): P
   ) as Promise<T>;
 }
 
-const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name, exact: true }).click();
+const nav = (page: Page, name: string) => rubrique(page, name);
 
 test('sauvegarde chiffrée, installation propre, restauration : données, relation, versions et historique retrouvés', async () => {
   test.setTimeout(300_000);
@@ -159,7 +160,7 @@ test('sauvegarde chiffrée, installation propre, restauration : données, relati
   // Données retrouvées par l’écran.
   const verifier = async (): Promise<void> => {
     await nav(page, 'Projets');
-    await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
+    await ouvrirProjet(page, 'Refonte intranet');
     await ongletProjet(page, 'Actions');
     await expect(page.locator('.view-list tr[data-item-ref="A-1"]')).toContainText('Recenser les besoins des services');
     await expect(page.locator('.view-list tr[data-item-ref="A-2"]')).toContainText('Former les équipes');
@@ -175,7 +176,7 @@ test('sauvegarde chiffrée, installation propre, restauration : données, relati
     expect(detail.versions).toHaveLength(2);
     expect(detail.versions.every((v) => v.intact)).toBe(true);
     await nav(page, 'Projets');
-    await page.getByRole('button', { name: 'Archives' }).first().click();
+    await ouvrirProjet(page, 'Archives');
     await ongletProjet(page, 'Documents', { exact: true });
     await expect(page.locator('.documents-row').filter({ hasText: 'Note de cadrage' }).first()).toBeVisible();
     await controlerEcran(page, 'Documents restaurés');

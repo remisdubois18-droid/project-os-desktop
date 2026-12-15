@@ -18,6 +18,7 @@ import { addDays } from '../../src/core/domain/dates';
 import { frenchHolidays } from '../../src/core/domain/public-holidays';
 import { ensureTestVault, isoToday, launch, sandbox, type Sandbox } from './app';
 import { tabUntilFocused } from './helpers/keyboard';
+import { rubrique } from './helpers/espaces';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -26,8 +27,6 @@ const paulBox = sandbox();
 const marieBox = sandbox();
 const share = join(paulBox.root, 'partage');
 
-const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' });
-const section = (page: Page, name: string) => nav(page).getByRole('button', { name, exact: true });
 const frDay = (iso: string): string => iso.split('-').reverse().join('/');
 const SEVEN = { weeks: [[1, 2, 3, 4, 5, 6, 7].map((day) => ({ day, part: 'day' as const }))], anchor: null };
 
@@ -61,7 +60,7 @@ async function createSpace(page: Page, s: Sandbox, space: string, person: string
 }
 
 async function chooseSharedFolder(app: ElectronApplication, page: Page): Promise<void> {
-  await section(page, 'Dossier des documents').click();
+  await rubrique(page, 'Dossier des documents');
   const screen = page.locator('.documents-folder');
   await expect(screen.getByRole('heading', { name: 'Dossier des documents' })).toBeVisible();
   await stubChoose(app, share);
@@ -98,7 +97,7 @@ test('un projet prêté se compte avec les jours portés par le prêt : dates mo
     const project = await invoke(p, 'projects.create', { name: 'Déménagement', code: 'DEM', methodKey: 'builtin.simple' });
     await invoke(p, 'items.create', { projectId: project.id, typeKey: 'action', title: 'Commander les licences', fields: { echeance: j5, responsable: 'Claire' } });
     await chooseSharedFolder(paul.app, p);
-    await section(p, 'Partage de projets').click();
+    await rubrique(p, 'Partage de projets');
     await p.getByLabel('Projet à donner').selectOption({ label: 'Déménagement (DEM)' });
     await p.getByLabel('À qui ? (facultatif)').fill('Marie');
     // Sans date de fin : don définitif, rien ne voyage.
@@ -133,7 +132,7 @@ test('un projet prêté se compte avec les jours portés par le prêt : dates mo
     await ensureTestVault(m);
     await invoke(m, 'workcal.setTeam', { rhythm: SEVEN, closed: [], worked: [], alsaceMoselle: false, holidaysOff: holidaysOff(year) });
     await chooseSharedFolder(marie.app, m);
-    await section(m, 'Partage de projets').click();
+    await rubrique(m, 'Partage de projets');
     await m.getByRole('button', { name: 'Actualiser' }).click();
     await m.getByRole('button', { name: 'Voir ce que contient le fichier du projet Déménagement' }).click();
     await recognizeOnScreen(m);

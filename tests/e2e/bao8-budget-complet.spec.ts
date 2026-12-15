@@ -21,8 +21,8 @@ import { withRecommendedFinance } from '../../src/core/finance/recommended';
 import { launch, sandbox, shot } from './app';
 import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
 import { ongletProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
 
-const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' });
 /** Montant tel qu'affiché (séparateur de milliers : espace insécable). */
 const eur = (s: string) => new RegExp(s.replace(' ', '\\s') + '\\s€');
 
@@ -69,10 +69,11 @@ test('prévision du budget : champs choisis au Studio, coût final estimé, rest
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   const draft = await draftWithoutNature(page);
 
   // Studio : la date et la nature des lignes se choisissent dans le bloc Finance.
-  await nav(page).getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await rubrique(page, 'Méthodes');
   await expect(page.getByRole('heading', { name: 'Méthodes', exact: true })).toBeVisible();
   await page.getByRole('button', { name: /^Modifier .*Méthode budget complet/ }).click();
   await ouvrirReglagesDetailles(page);
@@ -99,7 +100,7 @@ test('prévision du budget : champs choisis au Studio, coût final estimé, rest
   expect(saved).toMatchObject({ natureField: 'nature', dateField: 'date_commande', quoteAmountField: 'montant_devis', overrunCauseRequired: true });
 
   // Projet et lignes.
-  await nav(page).getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Méthode budget complet/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();

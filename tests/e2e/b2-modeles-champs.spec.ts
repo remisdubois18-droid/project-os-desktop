@@ -11,6 +11,7 @@ import { CHAMPS_BINDINGS, champsMethod, NOTE_METHOD_KEY } from '../fixtures/mode
 import { writeChampsDocx } from '../fixtures/modeles-champs/docx';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -46,7 +47,7 @@ test('génération : un seul formulaire pour les champs du document, refus au cl
   await api(page, 'documents.setBindings', { versionId: tpl.versions[0]!.id, bindings: CHAMPS_BINDINGS });
   await api(page, 'documents.publishTemplateVersion', { versionId: tpl.versions[0]!.id });
 
-  await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
+  await ouvrirProjet(page, 'Refonte intranet');
   await ongletProjet(page, 'Documents', { exact: true });
   await page.getByRole('button', { name: 'Générer un document' }).click();
   const dialog = page.getByRole('dialog');
@@ -109,7 +110,7 @@ test('le fichier d’un modèle : récupérer, renommer, remplacer le fichier d�
   await api(page, 'documents.setBindings', { versionId: tpl.versions[0]!.id, bindings: CHAMPS_BINDINGS });
 
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-  await nav.getByRole('button', { name: 'Modèles de documents', exact: true }).click();
+  await rubrique(nav, 'Modèles de documents');
   await page.getByRole('button', { name: /Note à corriger/ }).first().click();
   const view = page.locator('.documents-template[data-template="Note à corriger"]');
   await expect(view).toBeVisible();
@@ -189,7 +190,7 @@ test('les champs et leur contrôle : panneau, lien vers Méthodes, garde de sort
   await api(page, 'methods.publish', { key: NOTE_METHOD_KEY, version: '1.1.0' });
 
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-  await nav.getByRole('button', { name: 'Modèles de documents', exact: true }).click();
+  await rubrique(nav, 'Modèles de documents');
 
   // Brouillon : la dernière version publiée de la méthode (1.1.0) — l'échéance y est obligatoire.
   await page.getByRole('button', { name: /Modèle brouillon/ }).first().click();
@@ -233,7 +234,7 @@ test('les champs et leur contrôle : panneau, lien vers Méthodes, garde de sort
   expect(natives, 'aucune boîte du système').toEqual([]);
 
   // Une fois les liens enregistrés, la sortie ne demande rien.
-  await nav.getByRole('button', { name: 'Modèles de documents', exact: true }).click();
+  await rubrique(nav, 'Modèles de documents');
   await page.getByRole('button', { name: /Modèle brouillon/ }).first().click();
   const saved = page.locator('.documents-template[data-template="Modèle brouillon"]');
   await saved.getByLabel('Donnée pour « montant »').selectOption({ label: 'Projet — Nom' });
@@ -251,7 +252,7 @@ test('relier automatiquement les champs de même nom : proposition visible, enre
   const body = ['{{projet}}', '{{nature}}', '{{échéance}}', '{{ÉCHÉANCE}}', '{{redacteur}}', '{{reference}}', '{{日本語}}'].map((x) => `<w:p><w:r><w:t>${x}</w:t></w:r></w:p>`).join('') + '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/></w:sectPr>';
   await api(page, 'documents.importTemplate', { sourcePath: writeDocx(join(s.root, 'Liens.docx'), body, 'x'), name: 'Modèle à relier', methodKey: NOTE_METHOD_KEY, typeKey: 'note' });
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-  await nav.getByRole('button', { name: 'Modèles de documents', exact: true }).click();
+  await rubrique(nav, 'Modèles de documents');
   await page.getByRole('button', { name: /Modèle à relier/ }).first().click();
   const view = page.locator('.documents-template[data-template="Modèle à relier"]');
   await expect(view.locator('.documents-slot')).toHaveCount(7);

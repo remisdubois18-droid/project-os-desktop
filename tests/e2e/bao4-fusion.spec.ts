@@ -10,6 +10,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -43,6 +44,7 @@ test('temps saisis pour Claire, fusion confirmée « garder Paul » : la fenêtr
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await api(page, 'methods.importDefinition', { definition: pilotageSimpleMethod() });
   const project = await api<{ id: string }>(page, 'projects.create', { name: 'Chantier', methodKey: 'exemple.simple_pilotage', fields: {} });
   await api(page, 'items.create', { projectId: project.id, typeKey: 'action', title: 'Migration', fields: { charge: 10 } });
@@ -50,8 +52,8 @@ test('temps saisis pour Claire, fusion confirmée « garder Paul » : la fenêtr
   const people = (await api<{ people: { id: string; name: string }[] }>(page, 'people.add', { name: 'Paul' })).people;
   const paul = people.find((p) => p.name === 'Paul')!.id;
 
-  await page.getByRole('button', { name: 'Projets', exact: true }).click();
-  await page.getByRole('button', { name: 'Chantier' }).first().click();
+  await rubrique(page, 'Projets');
+  await ouvrirProjet(page, 'Chantier');
   await openTimes(page);
   // Paul : 1 j le lundi ; Claire : 4 j le lundi et 1 j le mardi — saisis dans la grille.
   const person = page.getByLabel('Personne', { exact: true });

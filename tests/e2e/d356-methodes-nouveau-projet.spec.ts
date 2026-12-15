@@ -10,6 +10,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox } from './app';
+import { rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -30,6 +31,7 @@ async function espace(page: Page, dossier: string, workspaces: string): Promise<
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText(dossier);
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
 }
 
 test('« Nouveau projet » : une méthode prête à l’emploi choisie est ajoutée à l’espace puis employée', async () => {
@@ -64,7 +66,7 @@ test('« Nouveau projet » : une méthode prête à l’emploi choisie est ajout
     expect(methodes.filter((m) => m.key === 'pret.cycle_v').map((m) => [m.version, m.status])).toEqual([['2.3.0', 'published']]);
 
     // Rouverte : la méthode est rangée avec celles de l'espace, plus dans le groupe.
-    await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
+    await rubrique(page, 'Projets');
     await page.getByRole('button', { name: 'Nouveau projet' }).click();
     await expect(dialog.getByRole('radio', { name: /Cycle en V/ })).toBeVisible();
     await expect(dialog.getByTestId('wizard-library').locator('summary')).toHaveText('Plus de méthodes prêtes à l’emploi (9)');
@@ -81,7 +83,7 @@ test('Studio : la page d’une méthode dit ce que les modèles de documents fou
   const { app, page } = await launch(s);
   try {
     await espace(page, 'Modeles', s.workspaces);
-    await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Méthodes', exact: true }).click();
+    await rubrique(page, 'Méthodes');
     await page.getByRole('button', { name: 'Ouvrir la version 1.9.0 de « Méthode simple »' }).click();
     const panneau = page.locator('details[data-deliverable-gaps]');
     await expect(panneau.locator('summary')).toHaveText(/^Modèles de documents fournis : \d+ modèles attendent une information que la méthode ne fournit pas$/);

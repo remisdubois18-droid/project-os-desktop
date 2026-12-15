@@ -1,8 +1,0 @@
-/* A1-MENU-SIMPLE — groupe « Plus » replié du menu : même apparence que l'étiquette d'un groupe, avec un repère
-   d'ouverture. Couleurs de la charte (barre latérale), jamais de couleur seule : le triangle double le texte. */
-.sidebar-more > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 6px; }
-.sidebar-more > summary::-webkit-details-marker { display: none; }
-.sidebar-more > summary::before { content: '▸'; font-size: 0.86rem; color: var(--sidebar-subtext); }
-.sidebar-more[open] > summary::before { content: '▾'; }
-.sidebar-more > summary:hover { color: var(--sidebar-text); }
-.sidebar-more > summary:focus-visible { outline: 2px solid var(--sidebar-accent); outline-offset: 2px; }

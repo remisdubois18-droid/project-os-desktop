@@ -13,6 +13,7 @@ import { editDocx, IDENTIFYING_PROPS, readPart, setControlText, writeDocx } from
 import { NOTE_BINDINGS, noteMethod } from '../fixtures/documents/method';
 import { isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 
 async function stubOpenDialog(app: ElectronApplication, path: string): Promise<void> {
@@ -81,7 +82,7 @@ test('document géré : modèle, génération, ouverture, modification externe, 
 
   // 1. UC-23 : importer le modèle (dialogue natif simulé).
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-  await nav.getByRole('button', { name: 'Modèles de documents', exact: true }).click();
+  await rubrique(nav, 'Modèles de documents');
   await expect(page.getByRole('heading', { name: 'Modèles de documents', exact: true })).toBeVisible();
   await stubOpenDialog(app, template);
   await page.getByRole('button', { name: 'Importer un modèle…' }).click();
@@ -125,8 +126,8 @@ test('document géré : modèle, génération, ouverture, modification externe, 
   await expect(tpl.getByLabel('Donnée pour « objectif »')).toBeDisabled();
 
   // 3. UC-25 : générer pour le projet.
-  await nav.getByRole('button', { name: 'Projets', exact: true }).click();
-  await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
+  await rubrique(nav, 'Projets');
+  await ouvrirProjet(page, 'Refonte intranet');
   await ongletProjet(page, 'Documents', { exact: true });
   await expect(page.getByText('Aucun document pour l’instant').first()).toBeVisible();
   await page.getByRole('button', { name: 'Générer un document' }).click();
@@ -194,7 +195,7 @@ test('document géré : modèle, génération, ouverture, modification externe, 
   // 7. Fermer, relancer : tout est conservé.
   await app.close();
   ({ app, page } = await launch(s));
-  await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
+  await ouvrirProjet(page, 'Refonte intranet');
   await ongletProjet(page, 'Documents', { exact: true });
   await page.locator('.documents-row[data-item-ref="N-1"]').click();
   const again = page.locator('.documents-document[data-document-ref="N-1"]');
@@ -205,7 +206,7 @@ test('document géré : modèle, génération, ouverture, modification externe, 
   await expect(again.locator('tr[data-divergence="statut"]')).toContainText('Donnée de référence modifiée');
   await expect(again.locator('tr[data-divergence="statut"]')).toContainText('À valider');
   await expect(again.locator('tr[data-divergence="objectif"]')).toHaveCount(0);
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Modèles de documents', exact: true }).click();
+  await rubrique(page, 'Modèles de documents');
   await page.locator('.documents-row[data-template="Note de lancement"]').click();
   await expect(page.locator('.documents-template .documents-header')).toContainText('Publiée v1');
   await shot(page, 'd04-apres-redemarrage');
@@ -225,7 +226,7 @@ test('bibliothèque générique : aperçu, ajout sans association, copie, associ
   await api(page, 'methods.importDefinition', { definition: noteMethod() });
 
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-  await nav.getByRole('button', { name: 'Modèles de documents', exact: true }).click();
+  await rubrique(nav, 'Modèles de documents');
   const dialog = page.getByRole('dialog');
   const lib = page.locator('.documents-library');
   await expect(lib.locator('[data-library]')).toHaveCount(10); // x-e (mandat D-288) : dossier d'exploitation ajouté (essai recalé, note x-e).
@@ -280,7 +281,7 @@ test('bibliothèque générique : aperçu, ajout sans association, copie, associ
 
   await app.close();
   ({ app, page } = await launch(s));
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Modèles de documents', exact: true }).click();
+  await rubrique(page, 'Modèles de documents');
   await expect(page.locator('.documents-row[data-template="Note (modèle générique)"]')).toContainText('Sans méthode');
   await expect(page.locator('.documents-row[data-template="Note adaptée"]')).toContainText('Sans méthode');
   await app.close();
@@ -307,7 +308,7 @@ test('tableau de bord : encart « Documents à examiner » pour une nouvelle ver
   item = await api<{ id: string; rev: number }>(page, 'items.transition', { id: item.id, rev: item.rev, to: 'validee' });
   await api(page, 'documents.generate', { projectId: project.id, templateId: t.id, documentId: item.id });
 
-  await page.getByRole('button', { name: 'Projet examen' }).first().click();
+  await ouvrirProjet(page, 'Projet examen');
   const card = page.locator('[data-cockpit="documents"]');
   await expect(card).toContainText('Documents à examiner');
   await expect(card.locator('li[data-item-ref="N-1"]')).toContainText('version 2 postérieure à la version au statut « Validée »');
@@ -320,7 +321,7 @@ test('tableau de bord : encart « Documents à examiner » pour une nouvelle ver
   await shot(page, 'd06-a-examiner');
 
   // Import : la liste de ce qui sera retiré s'affiche avant l'import ; case cochée par défaut.
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Modèles de documents', exact: true }).click();
+  await rubrique(page, 'Modèles de documents');
   await page.getByRole('button', { name: 'Importer un modèle…' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel(/^Fichier modèle/).fill(tpl);

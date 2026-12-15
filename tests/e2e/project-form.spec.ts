@@ -7,6 +7,7 @@ import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 test('fiche projet en sections : Studio, publication, projet, relance', async () => {
   const s = sandbox();
@@ -17,11 +18,12 @@ test('fiche projet en sections : Studio, publication, projet, relance', async ()
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   const dialog = page.getByRole('dialog');
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
 
   // Studio : copie de la méthode simple, fiche projet organisée en deux sections.
-  await nav.getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await rubrique(nav, 'Méthodes');
   await page.getByRole('button', { name: 'Copier « Méthode simple » v1.3.0' }).click();
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
   await page.getByRole('tab', { name: 'Champs du projet' }).click();
@@ -43,7 +45,7 @@ test('fiche projet en sections : Studio, publication, projet, relance', async ()
   await expect(page.getByRole('heading', { name: /Méthode simple \(copie\) v1\.0\.0/ })).toBeVisible();
 
   // Projet sur la copie : la fiche projet présente les sections ; la section repliée reste lisible.
-  await nav.getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(nav, 'Projets');
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Méthode simple \(copie\)/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
@@ -65,7 +67,7 @@ test('fiche projet en sections : Studio, publication, projet, relance', async ()
 
   // Relance : mise en page et valeur conservées.
   ({ app, page } = await launch(s));
-  await page.getByRole('button', { name: 'Projet en sections' }).first().click();
+  await ouvrirProjet(page, 'Projet en sections');
   await ongletProjet(page, 'Fiche projet');
   const again = page.locator('details.form-section[data-section="calendrier"]');
   await again.locator('summary').click();

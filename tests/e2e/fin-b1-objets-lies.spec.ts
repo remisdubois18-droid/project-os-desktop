@@ -10,6 +10,7 @@ import { launch, sandbox } from './app';
 import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
 import { ongletProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
+import { rubrique } from './helpers/espaces';
 
 test('objets liés : transition refusée et expliquée tant qu’une décision liée reste à instruire, puis accordée', async () => {
   const s = sandbox();
@@ -25,7 +26,7 @@ test('objets liés : transition refusée et expliquée tant qu’une décision l
   const dialog = page.getByRole('dialog');
 
   // Studio : condition « éléments liés » sur « Tout statut → Terminée ».
-  await nav.getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await rubrique(nav, 'Méthodes');
   await page.getByRole('button', { name: /^Copier « Méthode simple » v/ }).last().click();
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
   await ouvrirReglagesDetailles(page);
@@ -45,7 +46,7 @@ test('objets liés : transition refusée et expliquée tant qu’une décision l
   await expect(dialog).toBeHidden();
 
   // Projet : une action, une décision, la dépendance.
-  await nav.getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(nav, 'Projets');
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Méthode simple \(copie\)/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
@@ -82,7 +83,7 @@ test('objets liés : transition refusée et expliquée tant qu’une décision l
   await app.close();
   ({ app, page } = await launch(s));
   const dialog2 = page.getByRole('dialog');
-  await page.getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await page.locator('.project-card', { hasText: 'Projet à décisions' }).click();
   await ongletProjet(page, 'Actions');
   await page.locator('tr[data-item-ref="A-1"]').getByRole('button', { name: 'Déployer' }).click();

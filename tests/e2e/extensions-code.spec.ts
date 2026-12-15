@@ -17,6 +17,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { codeExtensionsDisabledMessage } from '../../src/core/extensions/platform';
 import { buildCodeExtension, publisherKey } from '../fixtures/extensions/builder';
 import { launch, sandbox, shot, autoriserExtensionsNonSignees } from './app';
+import { rubrique } from './helpers/espaces';
 
 /** Refus de la règle du produit pour ce poste, ou `null` là où le code est admis (Linux). */
 const codeRefusal = codeExtensionsDisabledMessage(process.platform);
@@ -49,7 +50,7 @@ async function invoke(page: Page, method: string, params: unknown): Promise<{ ok
   );
 }
 
-const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name, exact: true }).click();
+const nav = (page: Page, name: string) => rubrique(page, name);
 const CODE = 'return (await pos.call("items.list", { projectId: input.projectId })).map((i) => i.title);';
 
 test('extension à code : signature affichée, accord explicite, échec explicite sans isolation vérifiée, retrait', async () => {
@@ -64,6 +65,7 @@ test('extension à code : signature affichée, accord explicite, échec explicit
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await autoriserExtensionsNonSignees(page);
   const project = await api<{ id: string }>(page, 'projects.create', { name: 'Projet de démonstration', methodKey: 'builtin.simple' });
   await api(page, 'items.create', { projectId: project.id, typeKey: 'action', title: 'Action de démonstration' });

@@ -13,6 +13,7 @@ import { noteMethod } from '../fixtures/documents/method';
 import { CORPUS_DIR } from '../fixtures/formats/corpus';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -43,6 +44,7 @@ test('vue et planning exportés en PDF par l’impression intégrée de l’appl
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await api(page, 'methods.importDefinition', { definition: noteMethod() });
   const project = await api<{ id: string }>(page, 'projects.create', { name: 'Refonte intranet', code: 'PRJ', methodKey: 'test.documents' });
   await api(page, 'items.create', { projectId: project.id, typeKey: 'action', title: 'Recenser les besoins', fields: {} });
@@ -50,8 +52,8 @@ test('vue et planning exportés en PDF par l’impression intégrée de l’appl
 
   // 1. Vue en PDF par l'action « Exporter… » de la vue.
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-  await nav.getByRole('button', { name: 'Projets', exact: true }).click();
-  await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
+  await rubrique(nav, 'Projets');
+  await ouvrirProjet(page, 'Refonte intranet');
   await ongletProjet(page, 'Actions', { exact: true });
   const viewPdf = join(s.root, 'actions.pdf');
   await stubSaveDialog(app, viewPdf);

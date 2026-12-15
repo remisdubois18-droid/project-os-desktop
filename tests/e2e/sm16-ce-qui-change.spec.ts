@@ -11,6 +11,7 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { launch, sandbox } from './app';
 import { tabUntilFocused } from './helpers/keyboard';
 import { carte, cartesCompletes } from './helpers/studio-galerie';
+import { rubrique } from './helpers/espaces';
 
 type Rec = { key: string; version: string; checksum: string; definition: MethodDefinition };
 
@@ -47,7 +48,7 @@ test('« Ce qui change » à la publication et sur la page d’une version', asy
   await api(page, 'methods.updateDraft', { key: d1.key, version: d1.version, definition: def });
   const avant = (await api<Rec>(page, 'methods.get', { key: 'user.atelier', version: '1.0.0' })).checksum;
 
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await rubrique(page, 'Méthodes');
   await cartesCompletes(page);
   // Version 1.0.0 : première version, rien à comparer ; le brouillon 1.1.0 s'ouvre depuis la liste « Versions ».
   await carte(page, 'Méthode Atelier').getByRole('button', { name: 'Ouvrir la version 1.0.0 de « Méthode Atelier »' }).click();

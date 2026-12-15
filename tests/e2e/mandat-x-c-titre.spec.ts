@@ -13,6 +13,7 @@ import { OPENPROJECT_API_KEY, OPENPROJECT_USER, OP_DONE, openProjectWorkPackages
 import { REDMINE_API_KEY, redmineIssues, startSimulatedRedmine } from '../helpers/simulated/rest-profiles/redmine';
 import { ensureTestVault, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -72,7 +73,7 @@ test('outil connecté remplacé : rapprochement par le titre montré puis appliq
     await api(page, 'connectors.setSecret', { id: o.id, secret: OPENPROJECT_API_KEY });
 
     // Claire ouvre la nouvelle connexion et analyse le premier échange.
-    await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Connecteurs', exact: true }).click();
+    await rubrique(page, 'Connecteurs');
     await page.getByRole('button', { name: 'Détail de « Lots OpenProject »' }).click();
     await expect(page.getByRole('heading', { name: 'Connexion « Lots OpenProject »' })).toBeVisible();
     await page.getByRole('button', { name: 'Analyser la synchronisation' }).click();
@@ -91,7 +92,7 @@ test('outil connecté remplacé : rapprochement par le titre montré puis appliq
     expect(new Set([...redmine.log, ...op.log].map((l) => l.method))).toEqual(new Set(['GET']));
 
     // Fiche de l'élément retrouvé : reprise d'origine gardée, et l'outil qui le suit aujourd'hui avec son numéro.
-    await page.getByRole('button', { name: 'Intranet' }).first().click();
+    await ouvrirProjet(page, 'Intranet');
     await ongletProjet(page, 'Actions');
     await page.locator(`.view-list tr[data-item-ref="${badges.ref}"]`).getByText('Commander les badges').click();
     const dialog = page.getByRole('dialog');
