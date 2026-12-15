@@ -36,8 +36,12 @@ export interface MediaGate {
   disarmMicrophone(captureId: string): void;
 }
 
+/** État d'armement transmis au processus principal (US-017, D-331), qui décide seul des permissions du navigateur. */
+export type MicrophoneState = { captureId: string; until: number; systemAudio: boolean } | null;
+
 export class MicrophoneGate implements MediaGate {
-  private armed: { captureId: string; until: number; systemAudio: boolean } | null = null;
+  private armed: MicrophoneState = null;
+  private readonly listeners = new Set<(state: MicrophoneState) => void>();
   /** Captures dont la demande d'écran (usage unique) a déjà été accordée. */
   private readonly displayUsed = new Set<string>();
 
@@ -52,10 +56,34 @@ export class MicrophoneGate implements MediaGate {
       throw new PosError('CONFLICT', 'Une autre capture utilise déjà le micro.');
     }
     this.armed = { captureId, until: this.now() + ttlMs, systemAudio: options.systemAudio === true };
+    this.changed();
   }
 
   disarmMicrophone(captureId: string): void {
-    if (this.armed?.captureId === captureId) this.armed = null;
+    if (this.armed?.captureId !== captureId) return;
+    this.armed = null;
+    this.changed();
+  }
+
+  /** Armement en cours (copie), pour le processus principal (US-017). */
+  snapshot(): MicrophoneState {
+    return this.armed ? { ...this.armed } : null;
+  }
+
+  /** Reprend l'armement décidé par la partie locale (processus principal, US-017) ; l'expiration reste comptée ici. */
+  adopt(state: MicrophoneState): void {
+    this.armed = state ? { ...state } : null;
+  }
+
+  /** Avis à chaque armement ou désarmement (pas à l'expiration, que chaque côté compte lui-même). */
+  onChange(listener: (state: MicrophoneState) => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  private changed(): void {
+    const s = this.snapshot();
+    for (const l of this.listeners) l(s);
   }
 
   /** Vrai tant qu'une capture est armée et non expirée. */
