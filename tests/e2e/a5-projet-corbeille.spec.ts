@@ -33,7 +33,8 @@ const goProjects = async (page: Page) => {
   await expect(title(page)).toBeVisible();
 };
 const reminders = (page: Page) =>
-  page.getByTestId('reminders-button').evaluate((el) => el.getAttribute('aria-label') ?? el.textContent ?? '').catch(() => 'absent');
+  // Nom lu du bouton (D-336 : mot visible « Rappels » suivi d'un texte réservé aux lecteurs d'écran, compteurs masqués exclus).
+  page.getByTestId('reminders-button').evaluate((el) => `Rappels${el.querySelector('.sr-only')?.textContent ?? ''}`).catch(() => 'absent');
 
 async function createSpace(page: Page, dir: string, name: string) {
   await page.getByLabel('Nom de l’espace').fill(name);
