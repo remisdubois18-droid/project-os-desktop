@@ -6,8 +6,8 @@
  */
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
-import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { DocumentDetail } from '../../src/core/contracts/api/documents';
 import { noteMethod } from '../fixtures/documents/method';
@@ -462,7 +462,8 @@ test('LibreOffice installé pendant que l’application tourne : « Vérifier de
   const real = sofficeDuProduit();
   const saved = process.env['PROJECT_OS_CONVERTER'];
   // Départ : la variable de développement désigne un chemin qui n’existe pas (LibreOffice « pas encore installé »).
-  process.env['PROJECT_OS_CONVERTER'] = join(sandbox().root, 'pas-installe', 'soffice');
+  const fakeSoffice = join(sandbox().root, 'pas-installe', 'soffice');
+  process.env['PROJECT_OS_CONVERTER'] = fakeSoffice;
   const s = sandbox();
   const f = fixtures(s);
   try {
@@ -476,10 +477,10 @@ test('LibreOffice installé pendant que l’application tourne : « Vérifier de
     // Toujours absent : la phrase de la suite possible, l’aide reste.
     await help.getByRole('button', { name: 'Vérifier de nouveau' }).click();
     await expect(help.locator('[data-libreoffice-still]')).toHaveText('LibreOffice n’est toujours pas trouvé sur ce poste. S’il vient d’être installé, vérifiez qu’il l’est dans le dossier habituel (Program Files).');
-    // « Installation faite » : le processus principal voit maintenant le vrai soffice, sans redémarrage de l’application.
-    await app.evaluate((_, path) => {
-      process.env['PROJECT_OS_CONVERTER'] = path;
-    }, real);
+    // « Installation faite » : le vrai soffice apparaît au chemin attendu, sans redémarrage de l’application. Lien posé sur
+    // le disque, et non variable changée dans le processus principal : la partie locale vit dans son propre processus (US-017).
+    mkdirSync(dirname(fakeSoffice), { recursive: true });
+    symlinkSync(real, fakeSoffice);
     await help.getByRole('button', { name: 'Vérifier de nouveau' }).click();
     await expect(viewer(page).locator('[data-viewer-number]')).toHaveText(/^Page 1 sur \d+$/, { timeout: 90_000 });
     await expect(viewer(page).locator('[data-libreoffice-help]')).toHaveCount(0);

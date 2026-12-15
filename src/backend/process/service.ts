@@ -1,0 +1,293 @@
+/**
+ * Partie locale servie dans son processus séparé (US-017, D-331) : construit `BackendApp` à la demande `init` du
+ * processus principal, puis répond à ses appels. Ce qui n'existe que dans le processus principal (dialogues,
+ * notifications, impression, hôte des extensions, lancement d'autres processus, protection du système) y est demandé par
+ * le canal ; le reste vit ici, base chiffrée comprise. Sans Electron : essayé sous Node avec un `MessageChannel`.
+ */
+import { EventEmitter } from 'node:events';
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
+import { PassThrough } from 'node:stream';
+import type { ApiResponse } from '../../core/contracts/api';
+import { packResponse, type PackedResponse } from '../../core/contracts/bridge-pack';
+import { BackendApp } from '../app/backend-app';
+import { declarePackaged } from '../app/packaged';
+import type { HtmlPrinter } from '../app/print-gate';
+import { FileSecretStore } from '../app/secrets';
+import { stationCipher } from '../app/station-cipher';
+import { configureTechLog } from '../app/tech-log';
+import { refusedSecrets, VaultManager } from '../app/vault';
+import { configureSqliteBinding } from '../db/sqlite';
+import { registerExtensionHost, type ExtensionHost, type HostCall, type HostReply, type HostRunOutcome, type HostRunRequest, type RunClock } from '../modules/extensions/host-port';
+import type { HandlerTable } from '../modules/types';
+import { registerNodeProcessHost, type NodeChild, type NodeProcessHost } from '../util/node-process';
+import { documentsFolderOf } from '../workspace/integrity';
+import type { BackendInit, BackendMirror, InvokeRequest, NodeForkRequest, NodeOut, SettingsPatch } from './protocol';
+import type { RpcPeer } from './rpc';
+
+export interface BackendService {
+  /** Application construite (après `init`) ; `null` avant. */
+  readonly app: BackendApp | null;
+}
+
+/** Options des essais : construction de l'application remplaçable (modules, horloge…). */
+export interface ServeOptions {
+  build?: (init: BackendInit, deps: { printer: HtmlPrinter; vault: VaultManager; keyCipher: ReturnType<typeof stationCipher> }) => BackendApp;
+  /** Fin du processus (`dispose` du principal) ; par défaut `process.exit(0)`. */
+  exit?: () => void;
+  /** Le processus donné est-il encore en vie ? (essais) */
+  alive?: (pid: number) => boolean;
+  /** Intervalle de surveillance du processus principal, en ms (défaut 250). */
+  watchMs?: number;
+}
+
+/** Processus en vie (signal 0 : rien n'est envoyé) ; un refus de droits veut dire qu'il existe. */
+function processAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === 'EPERM';
+  }
+}
+
+export function serveBackend(peer: RpcPeer, options: ServeOptions = {}): BackendService {
+  let app: BackendApp | null = null;
+  let settingsAck = 0;
+  let lastMirror = '';
+
+  const mirror = (): BackendMirror | null => {
+    if (!app) return null;
+    const session = app.currentSession;
+    return {
+      settings: app.settings.get(),
+      settingsAck,
+      workspace: app.currentInfo(),
+      opening: app.isOpening,
+      documentsDir: session ? documentsFolderOf(session.db) : null,
+      microphone: app.microphone.snapshot(),
+    };
+  };
+  /** Recopie l'état au principal s'il a changé ; toujours avant la réponse de l'appel en cours (ordre du canal). */
+  const pushMirror = (): void => {
+    const m = mirror();
+    if (!m) return;
+    const json = JSON.stringify(m);
+    if (json === lastMirror) return;
+    lastMirror = json;
+    peer.emit('mirror', m);
+  };
+
+  peer.handle<BackendInit, BackendMirror>('init', (init) => {
+    if (app) throw new Error('Partie locale déjà démarrée.');
+    declarePackaged(init.packaged);
+    if (init.testRequire && !init.packaged) createRequire(__filename)(init.testRequire);
+    configureTechLog(init.techLogDir);
+    configureSqliteBinding(init.sqliteBinding);
+    registerNodeProcessHost(relayedNodeHost(peer));
+    const keyCipher = stationCipher(init.stationKey ? Uint8Array.from(init.stationKey) : null);
+    const keyringStore = new FileSecretStore(join(init.settingsDir, 'secrets.json'), keyCipher);
+    const vault = new VaultManager({
+      settingsDir: init.settingsDir,
+      osStore: init.noKeyring ? refusedSecrets() : keyringStore,
+      legacyStore: keyringStore,
+      storageWarnings: [...init.storageWarnings],
+    });
+    const printer: HtmlPrinter = { htmlToPdf: (html, opts) => peer.request<Uint8Array>('print', { html, options: opts }).then((b) => Uint8Array.from(b)) };
+    const built = options.build
+      ? options.build(init, { printer, vault, keyCipher })
+      : new BackendApp({
+          settingsDir: init.settingsDir,
+          appName: init.appName,
+          appVersion: init.appVersion,
+          platform: init.platform,
+          desktop: init.desktop,
+          defaultWorkspacesDir: init.defaultWorkspacesDir,
+          defaultUserName: init.defaultUserName,
+          vault,
+          printer,
+          keyCipher,
+        });
+    app = built;
+    // Méthodes servies par le principal : appelées ici comme les autres (lot atomique, gardes, filtres compris), puis relayées.
+    const host: HandlerTable = {};
+    for (const method of init.hostMethods) host[method] = (params: unknown) => peer.request('host', { method, params });
+    built.registerHandlers(host, { override: true });
+    registerExtensionHost(built, relayedExtensionHost(peer, init.extensionStatus));
+    built.settings.onChange(pushMirror);
+    built.microphone.onChange(pushMirror);
+    built.onChange((notices) => {
+      pushMirror();
+      peer.emit('data.changed', notices);
+    });
+    built.onWorkspaceChanged((info) => {
+      pushMirror();
+      peer.emit('workspace.changed', info);
+    });
+    built.onWorkspaceOpening((opening) => {
+      pushMirror();
+      peer.emit('workspace.opening', opening);
+    });
+    // Processus principal disparu sans prévenir (arrêt brutal ; sous Linux, un processus utilitaire lui survit) : l'espace
+    // est fermé, verrou et base libérés, puis ce processus s'arrête ; une relance rouvre l'espace aussitôt.
+    if (init.parentPid !== null) {
+      const parent = init.parentPid;
+      // Sous Linux, un principal tué reste un moment « zombie » (le signal 0 le dit vivant) ; ce processus-ci est alors aussitôt
+      // rattaché à un autre parent : le changement de parent suffit à conclure.
+      const ownParent = process.ppid === parent;
+      const alive = options.alive ?? ((pid: number) => (!ownParent || process.ppid === pid) && processAlive(pid));
+      const watch = setInterval(() => {
+        if (alive(parent)) return;
+        clearInterval(watch);
+        try {
+          built.dispose();
+        } finally {
+          (options.exit ?? (() => process.exit(0)))();
+        }
+      }, options.watchMs ?? 250);
+      watch.unref();
+    }
+    const m = mirror()!;
+    lastMirror = JSON.stringify(m);
+    return m;
+  });
+
+  const need = (): BackendApp => {
+    if (!app) throw new Error('Partie locale pas encore démarrée.');
+    return app;
+  };
+
+  peer.handle<InvokeRequest, ApiResponse | PackedResponse>('invoke', async (r) => {
+    const res = await need().invoke(r.method, r.params, r.batch === undefined ? undefined : { batch: r.batch });
+    pushMirror();
+    // Grande réponse emballée en un texte : le principal la relaie sans la recopier champ par champ (bridge-pack.ts).
+    return packResponse(res);
+  });
+  peer.handle('prepareReopen', () => {
+    const r = need().prepareReopen();
+    pushMirror();
+    return r;
+  });
+  peer.handle('reopenLast', async () => {
+    const r = await need().reopenLast();
+    pushMirror();
+    return r;
+  });
+  peer.handle('shutdown', async () => {
+    if (!app) return null;
+    await app.shutdown();
+    return null;
+  });
+  peer.on('dispose', () => {
+    try {
+      app?.dispose();
+    } finally {
+      (options.exit ?? (() => process.exit(0)))();
+    }
+  });
+  peer.on('abortBatch', () => app?.abortOpenBatch());
+  // Réglage écrit par le principal : enregistré ici (seul écrivain de `settings.json`). Refusé (schéma, disque plein, fichier
+  // en lecture seule) : l'erreur est rendue au principal, qui la rend à l'appel de l'écran, et il reprend la valeur d'ici.
+  peer.handle<SettingsPatch, null>('settings.patch', ({ seq, patch }) => {
+    const a = need();
+    try {
+      a.settings.update((draft) => void Object.assign(draft, patch));
+      return null;
+    } finally {
+      settingsAck = Math.max(settingsAck, seq);
+      lastMirror = '';
+      pushMirror();
+    }
+  });
+
+  return {
+    get app() {
+      return app;
+    },
+  };
+}
+
+/* ------------------------------------------------------------------ hôte des extensions, relayé */
+
+/**
+ * Hôte des extensions à code vu d'ici (ADR-N2) : l'exécution isolée a lieu dans le processus principal (fenêtre cachée
+ * sur une session dédiée) ; chaque appel du code revient ici au courtier par `ext.broker`, et la pause du décompte
+ * (`RunClock.pause`, choix d'un fichier) repart là-bas par `ext.pause` / `ext.resume`.
+ */
+function relayedExtensionHost(peer: RpcPeer, status: BackendInit['extensionStatus']): ExtensionHost {
+  const brokers = new Map<string, (call: HostCall, clock: RunClock) => Promise<HostReply>>();
+  let pauses = 0;
+  const clockOf = (runId: string): RunClock => ({
+    pause: () => {
+      const pauseId = ++pauses;
+      peer.emit('ext.pause', { runId, pauseId });
+      let resumed = false;
+      return () => {
+        if (resumed) return;
+        resumed = true;
+        peer.emit('ext.resume', { pauseId });
+      };
+    },
+  });
+  peer.handle<{ runId: string; call: HostCall }, HostReply>('ext.broker', async ({ runId, call }) => {
+    const broker = brokers.get(runId);
+    if (!broker) return { ok: false, error: { code: 'FORBIDDEN', message: 'Exécution terminée.' } };
+    return broker(call, clockOf(runId));
+  });
+  return {
+    status: () => status,
+    run: async (request: HostRunRequest, broker) => {
+      brokers.set(request.runId, broker);
+      try {
+        return await peer.request<HostRunOutcome>('ext.run', request);
+      } finally {
+        brokers.delete(request.runId);
+      }
+    },
+    stop: (runId, reason) => {
+      peer.emit('ext.stop', { runId, reason });
+      return brokers.has(runId);
+    },
+    dispose: () => undefined,
+  };
+}
+
+/* ------------------------------------------------------------------ processus Node séparés, relayés */
+
+/**
+ * Processus Node séparés (transcription, XLSB, lecteur ONE, texte des PDF) : seul le processus principal peut en lancer
+ * (`utilityProcess`, SEC-02) ; il les lance à la demande d'ici et relaie leurs sorties dans l'ordre, puis leur fin.
+ */
+function relayedNodeHost(peer: RpcPeer): NodeProcessHost {
+  let seq = 0;
+  const children = new Map<number, { stdout: PassThrough; stderr: PassThrough; events: EventEmitter }>();
+  const finish = (id: number, emit: (events: EventEmitter) => void) => {
+    const c = children.get(id);
+    if (!c) return;
+    children.delete(id);
+    c.stdout.end();
+    c.stderr.end();
+    // Sorties terminées d'abord : leurs dernières lignes sont lues avant la fin (comme les hôtes directs).
+    setImmediate(() => emit(c.events));
+  };
+  peer.on<NodeOut>('node.out', ({ id, stream, chunk }) => children.get(id)?.[stream].write(Buffer.from(chunk)));
+  peer.on<{ id: number; code: number | null }>('node.exit', ({ id, code }) => finish(id, (e) => e.emit('exit', code)));
+  peer.on<{ id: number; message: string }>('node.error', ({ id, message }) => finish(id, (e) => e.emit('error', new Error(message))));
+  return {
+    fork(modulePath, args, options) {
+      const id = ++seq;
+      const stdout = new PassThrough();
+      const stderr = new PassThrough();
+      const events = new EventEmitter();
+      children.set(id, { stdout, stderr, events });
+      peer.emit('node.fork', { id, modulePath, args: [...args], options: { ...options, env: { ...options.env }, ...(options.execArgv ? { execArgv: [...options.execArgv] } : {}) } } satisfies NodeForkRequest);
+      return Object.assign(events, {
+        stdout,
+        stderr,
+        kill: () => {
+          if (children.has(id)) peer.emit('node.kill', { id });
+        },
+      }) as EventEmitter & NodeChild;
+    },
+  };
+}

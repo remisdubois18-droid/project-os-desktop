@@ -322,6 +322,8 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   // Détail des événements du parcours (jalons, clôture, archivage, document, réunion) : mots lisibles, rien de technique.
   // Les détails s'ouvrent sur place : on ouvre les trente plus récents d'un coup, puis on lit l'écran.
   const lignes = page.locator('tbody tr').filter({ has: page.getByRole('button', { name: /Détail/ }) });
+  // Lignes chargées après le titre (appel asynchrone) : attendre la première avant de compter.
+  await expect(lignes.first()).toBeVisible();
   const n = Math.min(await lignes.count(), 30);
   for (let i = n - 1; i >= 0; i--) await lignes.nth(i).getByRole('button', { name: /Détail/ }).click();
   // Le bloc « Données de l’événement » du Journal est un JSON brut voulu (audit technique) : voir Demande 2 de la fiche.
