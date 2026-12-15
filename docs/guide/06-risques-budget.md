@@ -1003,8 +1003,9 @@ tableau de bord reprend les marchés ouverts, le consommé et les alertes. Proje
 bouton de création. Sans le droit de lecture, l’onglet et l’encart le disent sans rien demander (aucun refus inscrit au
 Journal).
 
-**Registre, impression et export.** L’exemple ajoute la vue liste « Registre des marchés » : on l’imprime et on l’exporte
-comme toute vue. Il n’existe pas d’export PDF ou Excel propre aux marchés.
+**Registre, impression et export.** L’exemple ajoute la vue liste « Registre des marchés ». Elle est un onglet de la
+rubrique « Marchés et achats », à côté de « Suivi des marchés » (elle n’a plus de rubrique à elle) : on l’y imprime et on
+l’exporte comme toute vue. Il n’existe pas d’export PDF ou Excel propre aux marchés.
 
 **Échéances dans les rappels.** La date de fin du marché d’exemple est son « échéance » : un marché ouvert dont la fin
 approche entre dans « Échéances proches » du centre « Rappels », puis « En retard ». **Passez un marché terminé à l’état
