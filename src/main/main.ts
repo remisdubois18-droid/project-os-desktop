@@ -30,6 +30,7 @@ import { AppUpdater, storedUpdateSettingsOf } from './updates/updater';
 import { TRUSTED_UPDATE_KEYS, TRUSTED_WINDOWS_CERT_THUMBPRINTS } from './updates/trusted-keys';
 import { cannotInstallReason, confirmUpdate, confirmUpdateSource, fetchTextHttps, launchNsisInstaller, openHttps, windowsSignatureOf } from './updates/electron-ports';
 import { recordFakeInstall, updateDevSwitches } from './updates/dev-switches';
+import { existsSync } from 'node:fs';
 
 const APP_NAME = 'Project OS';
 // En mode empaqueté, aucune variable d'environnement n'aiguille la page chargée ni les dossiers de données
@@ -638,6 +639,8 @@ if (!app.requestSingleInstanceLock()) {
       windowsThumbprints: TRUSTED_WINDOWS_CERT_THUMBPRINTS,
       // Installation simulée (essais) : le poste se présente comme le Windows 64 bits de l'installateur.
       platform: fakeInstallLog !== null ? 'win32-x64' : `${process.platform}-${process.arch}`,
+      // Édition installée (D-334) : l'installateur complet livre le modèle de transcription dans resources/engine/models.
+      edition: app.isPackaged && existsSync(join(process.resourcesPath, 'engine', 'models', 'whisper-small')) ? 'complet' : 'leger',
       cannotInstall: fakeInstallLog !== null ? null : cannotInstallReason(app.isPackaged, process.platform, process.arch, process.execPath, process.env),
       read: () => storedUpdateSettingsOf(client().settings.get().updates),
       write: (next) => void client().settings.update((draft) => void (draft.updates = next)),

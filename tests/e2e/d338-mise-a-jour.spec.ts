@@ -23,7 +23,7 @@ function publish(dir: string, privateKey: KeyObject, keyId: string, version: str
   const file = `Project-OS-Setup-${version}.exe`;
   const bytes = Buffer.from(`installateur d'essai ${version}\n`.repeat(2000));
   writeFileSync(join(dir, file), bytes);
-  const payload = JSON.stringify({ product: 'project-os', version, publishedAt: '2026-12-15', notes: 'Nouveautés de l’essai.', platform: 'win32-x64', installer: { file, size: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') } });
+  const payload = JSON.stringify({ product: 'project-os', version, publishedAt: '2026-12-15', notes: 'Nouveautés de l’essai.', platform: 'win32-x64', installers: { leger: { file, size: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') } } });
   const signature = sign(null, Buffer.from(payload), privateKey).toString('base64');
   writeFileSync(join(dir, 'project-os-update.json'), JSON.stringify({ format: 1, keyId, payload: opts.tamper ? payload.replace('Nouveautés', 'Piège') : payload, signature }));
   return { file, bytes };

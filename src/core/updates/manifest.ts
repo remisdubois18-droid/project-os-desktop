@@ -22,6 +22,14 @@ export const UPDATE_PRODUCT = 'project-os';
 export const UPDATE_PLATFORMS = ['win32-x64'] as const;
 export type UpdatePlatform = (typeof UPDATE_PLATFORMS)[number];
 
+/**
+ * Éditions de l'installateur (D-334, deux installateurs) : `leger` sans le modèle de transcription, `complet` avec. Un poste
+ * se met à jour dans son édition : un poste « complet » garde son modèle livré, un poste « léger » ne télécharge pas 400 Mo
+ * de trop. Un avis peut annoncer l'une, l'autre ou les deux.
+ */
+export const UPDATE_EDITIONS = ['leger', 'complet'] as const;
+export type UpdateEdition = (typeof UPDATE_EDITIONS)[number];
+
 /** Taille maximale de l'avis lu (octets) : au-delà, il est refusé sans être analysé. */
 export const UPDATE_MANIFEST_MAX_BYTES = 64 * 1024;
 /** Taille maximale d'un installateur annoncé (octets). */
@@ -75,6 +83,13 @@ export const updateEnvelopeSchema = z.strictObject({
 });
 export type UpdateEnvelope = z.infer<typeof updateEnvelopeSchema>;
 
+const installerSchema = z.strictObject({
+  file: z.string().refine(isSafeInstallerName, 'nom de fichier d’installateur refusé'),
+  size: z.number().int().positive().max(UPDATE_INSTALLER_MAX_BYTES),
+  sha256: sha256Hex,
+});
+export type UpdateInstaller = z.infer<typeof installerSchema>;
+
 /** Contenu signé de l'avis. */
 export const updatePayloadSchema = z.strictObject({
   product: z.literal(UPDATE_PRODUCT),
@@ -84,11 +99,10 @@ export const updatePayloadSchema = z.strictObject({
   /** Nouveautés, en texte simple, montrées telles quelles (jamais interprétées comme du HTML). */
   notes: z.string().max(UPDATE_NOTES_MAX),
   platform: z.enum(UPDATE_PLATFORMS),
-  installer: z.strictObject({
-    file: z.string().refine(isSafeInstallerName, 'nom de fichier d’installateur refusé'),
-    size: z.number().int().positive().max(UPDATE_INSTALLER_MAX_BYTES),
-    sha256: sha256Hex,
-  }),
+  /** Installateur de chaque édition publiée (au moins une). */
+  installers: z
+    .strictObject({ leger: installerSchema.optional(), complet: installerSchema.optional() })
+    .refine((i) => i.leger !== undefined || i.complet !== undefined, 'au moins un installateur attendu'),
 });
 export type UpdatePayload = z.infer<typeof updatePayloadSchema>;
 
