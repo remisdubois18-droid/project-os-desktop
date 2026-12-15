@@ -29,6 +29,7 @@ const RUNTIME = {
   report: '../../src/renderer/features/changes/report',
   load: '../../src/renderer/features/changes/load',
   client: '../../src/renderer/api/client',
+  section: '../../src/renderer/features/changes/ReportSection',
   plan: '../../src/renderer/features/projects/views/use-plan-days',
 };
 type AnyFn = (...a: never[]) => unknown;
@@ -144,6 +145,29 @@ describe('report au planning', () => {
     expect(u.restored).toBe(1);
     expect(await datesOf(app, a.id)).toEqual(['2031-10-13', '2031-10-17']);
     expect(await reportedOf(project.id, change.id)).toEqual([]);
+  });
+
+  it('à l’écran, un seul lot (DATA-01, D-351) : élément changé depuis l’aperçu, rien n’est écrit (ni dates ni traces) ; la phrase le dit', async () => {
+    const { app, project, a, b, change } = await setup();
+    const p = await preview(app, project.id, change.id);
+    const fresh = await app.call('items.get', { id: b.id });
+    await app.call('items.update', { id: b.id, rev: fresh.rev, fields: { echeance: '2031-10-22' } });
+    const events = app.requireSession().db.get<{ n: number }>('SELECT COUNT(*) AS n FROM events')!.n;
+    const client = (await import(RUNTIME.client)) as { withBatch: AnyFn; runAtomically: AnyFn };
+    const run = (await client.runAtomically(
+      client.withBatch as never,
+      call as never,
+      ((c: never) => (R.applyReport as AnyFn)(c, { projectId: project.id, changeId: change.id, writes: p.writes } as never)) as never,
+      ((x: { failed: unknown; traceFailed: unknown[] }) => x.failed === null && x.traceFailed.length === 0) as never,
+    )) as { result: { failed: { ref: string; why: string } | null; traceFailed: unknown[] }; rolledBack: boolean };
+    expect(run.rolledBack).toBe(true);
+    expect(run.result.failed?.ref).toBe(b.ref);
+    expect(await datesOf(app, a.id)).toEqual(['2031-10-13', '2031-10-17']);
+    expect(await datesOf(app, b.id)).toEqual(['2031-10-20', '2031-10-22']);
+    expect(await reportedOf(project.id, change.id)).toEqual([]);
+    expect(app.requireSession().db.get<{ n: number }>('SELECT COUNT(*) AS n FROM events')!.n).toBe(events);
+    const S = (await import(RUNTIME.section)) as { reportRolledBack: AnyFn };
+    expect(S.reportRolledBack(run.result as never, undefined as never)).toBe(`Arrêt : ${b.ref} n’a pas pu être repoussé (${run.result.failed!.why}). Rien n’a été écrit.`);
   });
 
   it('demande non approuvée : aucun plan ; « Annuler » garde un élément changé à la main depuis le report', async () => {
