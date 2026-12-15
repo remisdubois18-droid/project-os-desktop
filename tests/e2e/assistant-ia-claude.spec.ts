@@ -78,7 +78,9 @@ test('assistant IA : brancher Claude, accord, conversation citée, suite sans no
     expect(cfg.enabled).toBe(true);
     expect(cfg.consent?.assistants).toContain('project');
 
-    // 3. Première question : aperçu exact, rien ne part avant « Envoyer à Claude ».
+    // 3. Première question : aperçu exact, rien ne part avant « Envoyer à Claude ». « Tous mes projets » est choisi par
+    //    défaut (D-354) : on interroge ici un projet.
+    await page.locator('[data-assistant-scope]').getByLabel('Un projet').check();
     const conv = page.locator('[data-project-assistant]');
     await conv.getByRole('button', { name: 'Faire le point sur le projet' }).click();
     const pending = conv.locator('[data-pending-preview]');

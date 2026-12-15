@@ -6,6 +6,7 @@ import { PosError } from '../../../../core/contracts/errors';
 import type { AskAssistantKind } from '../../../../core/providers';
 import { adminContext } from './admin';
 import { meetingContext } from './meeting';
+import { portfolioContext } from './portfolio';
 import { projectContext } from './project';
 import type { ContextBuilder } from './types';
 
@@ -13,6 +14,7 @@ const BUILDERS: Readonly<Record<AskAssistantKind, ContextBuilder>> = {
   project: projectContext,
   administration: adminContext,
   'meeting-summary': meetingContext,
+  portfolio: portfolioContext,
 };
 
 export function contextBuilder(assistant: string): ContextBuilder {
