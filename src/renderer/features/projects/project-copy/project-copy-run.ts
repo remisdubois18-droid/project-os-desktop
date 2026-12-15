@@ -135,7 +135,8 @@ export async function runProjectCopy(call: CopyCall, target: ProjectCopyTarget, 
     progress();
     for (const p of plan.phases) {
       check('phases.plan');
-      await call('phases.plan', { projectId, phaseKey: p.phaseKey, plannedEnd: p.plannedEnd });
+      // Projet neuf : aucune date prévue encore (contrôle de version D-351).
+      await call('phases.plan', { projectId, phaseKey: p.phaseKey, plannedEnd: p.plannedEnd, previousPlannedEnd: null });
       result.phasesDone += 1;
     }
 

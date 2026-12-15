@@ -305,7 +305,7 @@ describe('SM-26 (2e) — clôture avec un « non applicable » validé : compte 
 describe('SM-26 (3) — retour arrière identique, dates prévues comprises', () => {
   it('étapes, étape courante et dates prévues rendues telles quelles ; les décisions restent, plus comptées', async () => {
     const { id, rev } = await projetApresCadrage();
-    await app.call('phases.plan', { projectId: id, phaseKey: 'realisation', plannedEnd: '2027-03-01' } as never);
+    await app.call('phases.plan', { projectId: id, phaseKey: 'realisation', plannedEnd: '2027-03-01', previousPlannedEnd: null } as never);
     const avant = await etat(id);
     const v = await publier((d) => AJOUTS_DERRIERE(d));
     const m = await migrer(id, await rev(), v, TOUT('complete'));

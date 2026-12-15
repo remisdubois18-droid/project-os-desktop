@@ -2,7 +2,7 @@
  * Phases et jalons (UC-09, UC-20) : phase courante, livrables attendus, prérequis contrôlés avec explications,
  * décision humaine (validation, réserves, refus, dérogation motivée) et historique des décisions.
  */
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type {
   CheckResult,
   MilestoneApprovalView,
@@ -339,19 +339,30 @@ function PlannedDateInput({ label, value, onCommit }: { label: string; value: st
  * Date suggérée par la méthode (durée indicative, décision R-11, écart EC-38) : affichée avec son calcul, appliquée
  * seulement sur action de l'utilisateur, puis libre de changer ; chaque modification est tracée.
  */
-function MilestonePlanning({ ctx, overview, can }: { ctx: ProjectContext; overview: PhaseOverview; can: PilotRights | null }) {
+function MilestonePlanning({ ctx, overview, can, reload }: { ctx: ProjectContext; overview: PhaseOverview; can: PilotRights | null; reload: () => void }) {
   const toast = useToast();
   const [error, setError] = useState<ApiError | null>(null);
   const def = ctx.method.definition;
   const allowed = !!can?.('phases.plan');
   const writable = ctx.project.status === 'active' && allowed;
-  const plan = async (phaseKey: string, plannedEnd: string | null, suggested = false) => {
+  // Contrôle de version (DATA-08, US-010, D-351) : la date montrée part avec la saisie ; changée entre-temps, le refus dit la date actuelle
+  // et le tableau est relu (la saisie suivante part de la date à jour).
+  // Dernière date écrite par cet écran pour une étape, tant que le tableau n'est pas relu : deux saisies rapides de suite ne se heurtent pas à
+  // leur propre écriture.
+  const written = useRef<{ overview: PhaseOverview; dates: Record<string, string | null> }>({ overview, dates: {} });
+  if (written.current.overview !== overview) written.current = { overview, dates: {} };
+  const plan = async (phaseKey: string, plannedEnd: string | null, shown: string | null, suggested = false) => {
     setError(null);
+    const mine = written.current.dates;
+    const previousPlannedEnd = phaseKey in mine ? mine[phaseKey]! : shown;
     try {
-      await call('phases.plan', { projectId: ctx.project.id, phaseKey, plannedEnd });
+      await call('phases.plan', { projectId: ctx.project.id, phaseKey, plannedEnd, previousPlannedEnd });
+      if (written.current.dates === mine) mine[phaseKey] = plannedEnd;
       toast.success(plannedEnd ? `Jalon prévu le ${formatDateFr(plannedEnd)}${suggested ? ' (date suggérée par la méthode)' : ''}` : 'Date prévue retirée');
     } catch (e) {
-      setError(toApiError(e));
+      const err = toApiError(e);
+      setError(err);
+      if (err.code === 'CONFLICT') reload();
     }
   };
   return (
@@ -380,7 +391,7 @@ function MilestonePlanning({ ctx, overview, can }: { ctx: ProjectContext; overvi
                     {p.status === 'passed' || !writable ? (
                       p.plannedEnd ? formatDateFr(p.plannedEnd) : <span className="muted">—</span>
                     ) : (
-                      <PlannedDateInput label={`Date prévue du jalon « ${label} »`} value={p.plannedEnd} onCommit={(v) => void plan(p.key, v)} />
+                      <PlannedDateInput label={`Date prévue du jalon « ${label} »`} value={p.plannedEnd} onCommit={(v) => void plan(p.key, v, p.plannedEnd)} />
                     )}
                     {p.status === 'passed' && <span className="small muted"> (étape passée)</span>}
                     {p.status !== 'passed' && p.suggestedEnd && (
@@ -390,7 +401,7 @@ function MilestonePlanning({ ctx, overview, can }: { ctx: ProjectContext; overvi
                           {p.plannedEnd === p.suggestedEnd ? ' — retenue' : ''}
                         </span>
                         {writable && p.plannedEnd !== p.suggestedEnd && (
-                          <Button size="sm" onClick={() => void plan(p.key, p.suggestedEnd!, true)} aria-label={`Utiliser la date suggérée pour le jalon « ${label} »`}>
+                          <Button size="sm" onClick={() => void plan(p.key, p.suggestedEnd!, p.plannedEnd, true)} aria-label={`Utiliser la date suggérée pour le jalon « ${label} »`}>
                             Utiliser cette date
                           </Button>
                         )}
@@ -820,7 +831,7 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
           )}
         </section>
       )}
-      <MilestonePlanning ctx={ctx} overview={o} can={can} />
+      <MilestonePlanning ctx={ctx} overview={o} can={can} reload={overview.reload} />
       {(o.roles ?? []).length > 0 && <ProjectRoles ctx={ctx} roles={o.roles!} can={can} />}
       <section className="card">
         <h2>Décisions de jalon</h2>

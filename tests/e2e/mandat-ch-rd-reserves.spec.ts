@@ -188,7 +188,7 @@ test('(a)(d)(f) validé avec réserves → fenêtre d’office → deux réserve
   await app.close();
 });
 
-test('(c)(b) panne de `links.create` → « Relier à nouveau » ; « Annuler » : tout à la corbeille', async () => {
+test('(c)(b) panne de `links.create` : rien n’est écrit (un seul lot, D-351) → « Recommencer » ; « Annuler » : tout à la corbeille', async () => {
   test.setTimeout(300_000);
   const s = sandbox();
   const { app, page } = await launch(s);
@@ -206,9 +206,10 @@ test('(c)(b) panne de `links.create` → « Relier à nouveau » ; « Annuler »
   await follow.getByRole('button', { name: 'Suivre les 2 réserves' }).click();
   const alert = follow.getByRole('alert');
   await expect(alert).toContainText('Aucune réserve suivie ; « Former les agents » n’a pas abouti : Coupure simulée.');
-  await expect(alert).toContainText('sont créées, sans lien');
+  await expect(alert).toContainText('Rien n’a été écrit');
+  expect((await all()).filter((i) => i.typeKey === 'reserve' || i.typeKey === 'action')).toHaveLength(0);
   await shot(page, 'mandat-ch-rd-panne');
-  await alert.getByRole('button', { name: 'Relier à nouveau' }).click();
+  await alert.getByRole('button', { name: 'Recommencer' }).click();
   await expect(follow.getByRole('status')).toContainText('2 réserves suivies : RS-1, RS-2');
   let items = await all();
   expect(items.filter((i) => i.typeKey === 'reserve')).toHaveLength(2);
@@ -253,7 +254,7 @@ test('(e)(g) méthode sans type réserve : avis non modal ; clôture avec réser
   await dialog.getByRole('button', { name: 'Enregistrer la décision' }).click();
   const notice = page.locator('[data-reserve-follow="avis"]');
   await expect(notice).toContainText('La méthode de ce projet n’a pas de type de réserve suivie');
-  await expect(notice).toContainText('La version 1.6.0 de cette méthode a un type « Réserve »'); // CH-RD-M (D-294)
+  await expect(notice).toContainText('La version 1.7.0 de cette méthode a un type « Réserve »'); // CH-RD-M (D-294)
   await expect(page.getByRole('dialog', { name: 'Suivre ces réserves ?' })).toHaveCount(0);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await shot(page, 'mandat-ch-rd-avis');
