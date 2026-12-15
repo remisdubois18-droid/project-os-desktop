@@ -48,10 +48,11 @@ Points ouverts pour le propriétaire :
   poste qui n'a jamais choisi n'en reçoit pas. Taille : installateur léger estimé à environ 540 Mo, complet à environ
   900 Mo, sous la limite de 1,5 Gio des mises à jour (`UPDATE_INSTALLER_MAX_BYTES`) ; estimation, non mesurée sur un
   installateur construit.
-  Composants de LibreOffice sous GPL ou LGPL : les sources sont publiées par la Document Foundation (lien dans
-  `LISEZMOI-LIBREOFFICE.txt`) ; une offre écrite de Project OS reste à décider, comme pour Java.
-- **Offre de sources GPLv2 (Java)** : le runtime est un binaire Temurin non modifié dont les sources sont publiées par
-  Adoptium ; une offre écrite de sources (GPLv2 §3) ou une copie des sources à côté de l'installateur reste à décider.
+- **Sources de Java et de LibreOffice (D-360, réglé)** : publiées au même endroit que l'installateur, dans
+  `sources-tierces/` (`scripts/prepare-sources-tierces.mjs`, ≈ 1,6 Go : sources Temurin, sources LibreOffice et les 150
+  bibliothèques que nomme son `download.lst`, FFmpeg d'Electron, dictionnaires) ; `npm run update:sign` refuse de signer
+  une version sans elles. L'avis `LOGICIELS-LIBRES.txt` livré le dit, offre une copie sur demande et accorde les droits
+  LGPL (§ 6). Détail : `docs/DEPENDENCIES.md`, D-360.
 
 ## Décisions confirmées (rappel)
 

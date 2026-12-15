@@ -156,6 +156,7 @@ export function inspectUnpacked(dir, prints) {
   problems.push(...inspectJavaComponent(join(dir, 'resources', 'java'), { win, required: win }));
   problems.push(...inspectMppComponent(join(dir, 'resources', 'mpp'), win));
   problems.push(...inspectLibreOfficeComponent(join(dir, 'resources', 'libreoffice'), win));
+  problems.push(...inspectFreeSoftwareNotice(join(dir, 'resources'), win));
   problems.push(...inspectSqliteComponent(join(dir, 'resources', 'sqlite'), win ? 'win32-x64.node' : 'linux-x64.node', win || basename(dir).endsWith('-unpacked')));
   problems.push(...inspectFuses(dir, basename(dir).endsWith('-unpacked')));
   return problems;
@@ -539,6 +540,16 @@ export function inspectLibreOfficeComponent(dir, required = false) {
   const readme = readFileSync(join(dir, 'LISEZMOI-LIBREOFFICE.txt'), 'utf8');
   if (!readme.includes('Mozilla Public License 2.0') || !readme.includes(LIBREOFFICE.sources)) problems.push('libreoffice/LISEZMOI-LIBREOFFICE.txt : licence ou sources non dites.');
   return problems;
+}
+
+/** Avis des logiciels libres (D-360) : à la racine de `resources`, au contenu exact de `resources/LOGICIELS-LIBRES.txt` du dépôt. */
+export const FREE_SOFTWARE_NOTICE = 'LOGICIELS-LIBRES.txt';
+export function inspectFreeSoftwareNotice(resourcesDir, required = false) {
+  const f = join(resourcesDir, FREE_SOFTWARE_NOTICE);
+  if (!existsSync(f)) return required ? [`${FREE_SOFTWARE_NOTICE} : avis des logiciels libres absent du paquet Windows (sources et droits LGPL, D-360).`] : [];
+  if (!lstatSync(f).isFile() || lstatSync(f).isSymbolicLink()) return [`${FREE_SOFTWARE_NOTICE} : fichier ordinaire attendu.`];
+  const expected = readFileSync(fileURLToPath(new URL(`../resources/${FREE_SOFTWARE_NOTICE}`, import.meta.url)));
+  return readFileSync(f).equals(expected) ? [] : [`${FREE_SOFTWARE_NOTICE} : contenu différent de resources/${FREE_SOFTWARE_NOTICE} du dépôt.`];
 }
 
 /** Empreinte d'un gros fichier sans le charger en entier. */
