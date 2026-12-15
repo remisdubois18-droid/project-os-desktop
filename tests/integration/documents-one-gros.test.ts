@@ -43,7 +43,7 @@ import type { DocumentDetail } from '../../src/core/contracts/api/documents';
 import type { PosError } from '../../src/core/contracts/errors';
 import * as one from '../../src/backend/modules/documents/one';
 import * as bounded from '../../src/backend/util/bounded-file';
-import * as service from '../../src/backend/modules/documents/service';
+import * as service from '../../src/backend/modules/documents/copy-io';
 import { DocumentService } from '../../src/backend/modules/documents/service';
 import type { WorkspaceSession } from '../../src/backend/workspace/session';
 import { NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';

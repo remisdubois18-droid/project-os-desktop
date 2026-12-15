@@ -1,0 +1,220 @@
+/**
+ * Anonymisation de l'export — colonnes et champs qui portent une personne, une adresse, un identifiant ou un libellé ; pseudonymes (voir `anonymize.ts`, US-053).
+ */
+import { UUID_PATTERN } from '../../../core/domain/ids';
+import type { FieldValue } from '../../../core/contracts/entities';
+import type { WorkspaceSession } from '../../workspace/session';
+
+/** Forme des tables ligne à ligne telles que produites par `exportData` (écart EC-28). */
+export interface TableDumpLike {
+  name: string;
+  columns: string[];
+  rows: Record<string, unknown>[];
+}
+
+/** Colonnes « nom d'une personne » quelle que soit la table (rédaction, décision, application…). */
+export const PERSON_NAME_COLUMNS: ReadonlySet<string> = new Set([
+  'actor_name',
+  'account_name',
+  'by_name',
+  'author',
+  'created_by',
+  'updated_by',
+  'decided_by',
+  'archived_by',
+  'reverted_by',
+  'captured_by',
+  'added_by',
+  'started_by',
+  'installed_by',
+  'granted_by',
+  'revoked_by',
+  'deleted_by',
+  'audio_deleted_by',
+  'retired_by',
+  'published_by_name',
+  'by',
+  'set_by',
+  'enabled_by',
+  'requested_by',
+  'removed_by',
+]);
+
+/**
+ * Colonnes « nom d'une personne » propres à une table (le nom y désigne une personne — pas un rôle,
+ * un modèle ou une extension). `meeting_participants` : participants, comptes ou extérieurs.
+ */
+export const PERSON_NAME_TABLE_COLUMNS: Readonly<Record<string, ReadonlySet<string>>> = {
+  meeting_participants: new Set(['name']),
+  // Compte Microsoft 365 d'une personne : son nom. Son adresse, son libellé et ses destinataires ont leurs propres listes plus bas.
+  connector_m365_accounts: new Set(['display_name']),
+  // CAL-c : personne sans compte des jours de travail (nom libre ; les personnes à compte n'ont pas de nom propre, vu par le compte).
+  workcal_people: new Set(['name']),
+  // CAL-i (Demande I3) : copie des jours portés par un prêt, une ligne par personne nommée (nom seul ; `data` ne porte que des dates).
+  workcal_project_copies: new Set(['name']),
+  // RES-PERS (relance 1, B1) : liste des personnes — nom d'une personne (souvent sans compte, citée dans aucun élément), ses autres écritures,
+  // et qui a confirmé une fusion. `people.account_id` est déjà reconnu comme identifiant de compte (`PERSON_ID_COLUMN`).
+  people: new Set(['name']),
+  people_aliases: new Set(['alias', 'confirmed_by']),
+  // RES-PERS2 : refus mémorisés (« deux personnes différentes ») — les deux noms de la paire (souvent cités dans aucun élément) et qui a décidé.
+  people_distinct: new Set(['name_a', 'name_b', 'decided_by']),
+  // SONDAGES (D1, D11) : nom saisi du répondant d'un sondage nominatif (souvent écrit nulle part ailleurs).
+  survey_responses: new Set(['respondent_name']),
+  // BAO-21 étape 3 (D8, CH-242, D-274) : nom du relecteur d'un circuit de visa, souvent une personne sans compte (« Maître Durand »).
+  // Relevé ici, il est aussi remplacé par le passage général dans les données et le résumé des événements `document_review`.
+  doc_review_reviewers: new Set(['reviewer_name']),
+  // Mandat D-288, r1-sources (CH-345) : nom saisi de la personne qui a autorisé la collecte d'une transcription importée.
+  recordings: new Set(['authorized_by']),
+  // Audit du 2026-12-11 (FUN-02) : demandeur et sponsor pressenti d'une demande, saisis (souvent une personne sans compte).
+  portfolio_requests: new Set(['requester', 'sponsor']),
+};
+
+/**
+ * Colonnes JSON (rangées en texte) qui portent des noms de personnes : table → colonne → **chemins** des valeurs à relever.
+ * Un chemin lit le JSON pas à pas, séparés par « . » : une clé ; « * » : chaque valeur d'un objet ; « [] » collé derrière (ou
+ * seul) : chaque élément d'une liste. Chaque valeur trouvée est relevée comme une colonne de personnes (même boucle), puis
+ * remplacée par le passage général partout où elle est écrite — sauf un libellé (relance 1) : valeur vide, mot gardé, nombre ou
+ * date (`loggedName`), moins de deux lettres ou libellé générique d'un outil de réunion (`speakerLabel`).
+ * - Mandat D-288, anon-intervenants (CH-360) : intervenant d'un passage de transcription (`segments[].speaker`, balise `<v Nom>`
+ *   d'un VTT importé), souvent ni un compte ni un participant (« Paul Durand » d'un COPIL d'un partenaire) ; il est aussi recopié
+ *   dans les brouillons et les versions publiées (« Nom : » du texte parlé).
+ * - Mandat D-288, anon-v2 (CH-362) : les mêmes intervenants, gardés avec le brouillon et les versions publiées (`speakers`,
+ *   migration `meetings.0009`), restent relevés quand la conservation a vidé la transcription ; titulaires des rôles du projet,
+ *   titulaire et délégataires relevés dans une absence (`projects.role_assignments`, j4a) ; titulaire absent nommé par le rôle
+ *   au moment d'un visa (`doc_review_reviewers.given_as`, j4b, D-298). Les libellés des rôles (`label`, `asLabel`) ne sont pas
+ *   relevés. `projects` n'est pas une table ligne à ligne de l'export (section structurée) : sa colonne est lue en base.
+ */
+export const PERSON_NAME_JSON_COLUMNS: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>> = {
+  recording_transcripts: { segments: ['[].speaker'] },
+  meeting_minutes_drafts: { speakers: ['[].speaker'] },
+  meeting_minutes: { speakers: ['[].speaker'] },
+  projects: { role_assignments: ['*.person', '*.absences[].holder.person', '*.absences[].delegates[].person'] },
+  doc_review_reviewers: { given_as: ['delegations[].holder'] },
+};
+
+/** Valeurs d'un JSON au chemin donné (forme de `PERSON_NAME_JSON_COLUMNS`) ; une forme inattendue ne rend rien. */
+export function jsonPathValues(value: unknown, path: string): unknown[] {
+  let current: unknown[] = [value];
+  for (const part of path.split('.')) {
+    const each = part.endsWith('[]');
+    const key = each ? part.slice(0, -2) : part;
+    const objects = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v);
+    let next: unknown[] = key === '' ? current : key === '*' ? current.filter(objects).flatMap((v) => Object.values(v)) : current.filter(objects).map((v) => v[key]);
+    if (each) next = next.filter(Array.isArray).flat();
+    current = next;
+  }
+  return current;
+}
+
+/**
+ * Libellés génériques des outils de réunion (Teams, Zoom, Meet, Webex…), en français et en anglais, seuls ou suivis d'un
+ * numéro (collé ou non : « Speaker1 », « Intervenant 1 ») ou d'une lettre seule **après un séparateur** (« Salle B »,
+ * « Guest B ») : ce ne sont pas des noms. Une lettre collée fait un autre mot, qui reste un nom (« Salles », « Hoste »).
+ */
+export const GENERIC_SPEAKER_LABEL =
+  /^(?:intervenant|intervenante|participant|participante|orateur|oratrice|locuteur|locutrice|interlocuteur|interlocutrice|invité|invitée|hôte|hote|co-hôte|co-hote|organisateur|organisatrice|présentateur|présentatrice|presentateur|presentatrice|animateur|animatrice|salle|inconnu|inconnue|anonyme|utilisateur|utilisatrice|speaker|attendee|guest|host|co-host|cohost|organizer|organiser|presenter|moderator|room|unknown|anonymous|user|caller)(?:[\s_#.\-]*\p{N}+|[\s_#.\-]+\p{L})?$/iu;
+
+/**
+ * Intervenant d'une transcription qui n'est pas un nom (anon-intervenants, relance 1, R1) : moins de deux lettres
+ * (« 1 », « A », « B2 ») ou libellé générique d'un outil de réunion (`GENERIC_SPEAKER_LABEL`).
+ */
+export const speakerLabel = (v: string): boolean => {
+  const t = v.trim();
+  return (t.match(/\p{L}/gu) ?? []).length < 2 || GENERIC_SPEAKER_LABEL.test(t);
+};
+
+/** Colonnes « identifiant d'un compte » : la valeur est un identifiant, pas un nom. */
+export const PERSON_ID_COLUMN = /(^|_)(account_id|profile_id|actor_id|account_key|granted_by_id)$|^published_by$/;
+
+/**
+ * Colonnes « identifiant d'un compte » propres à une table, que le motif général ne reconnaît pas. `owner_id` : le compte
+ * Project OS qui a relié un compte Microsoft 365 — relevé même si ce compte a été retiré de l'annuaire.
+ */
+export const PERSON_ID_TABLE_COLUMNS: Readonly<Record<string, ReadonlySet<string>>> = {
+  connector_m365_accounts: new Set(['owner_id']),
+};
+
+/** Colonnes « adresse ou identifiant de connexion » : une adresse devient une adresse fictive, un autre identifiant « Personne N ». */
+export const ADDRESS_COLUMNS: Readonly<Record<string, ReadonlySet<string>>> = {
+  connector_m365_accounts: new Set(['username']),
+};
+
+/**
+ * Colonnes « liste JSON d'adresses » (destinataires d'un envoi) : chaque élément est relevé tel quel, quelle que soit sa
+ * forme, et remplacé à sa place — la colonne reste une liste JSON d'autant d'adresses, dans le même ordre.
+ */
+export const ADDRESS_LIST_COLUMNS: Readonly<Record<string, ReadonlySet<string>>> = {
+  connector_m365_sends: new Set(['recipients']),
+  connector_mail_sends: new Set(['recipients']),
+};
+
+/**
+ * Colonnes JSON qui rangent un identifiant de connexion ou une adresse : clés lues dans l'objet (jamais un secret, qui
+ * reste dans le coffre du poste). Les autres clés (hôte, port, adresse du serveur) ne sont pas des données de personne.
+ */
+export const JSON_IDENTIFIER_COLUMNS: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>> = {
+  connector_connections: { remote: ['username'] },
+  connector_mail_accounts: { imap: ['username'], smtp: ['username', 'from'] },
+};
+
+/** Colonnes « libellé d'un compte ou d'une connexion » (souvent un nom ou une adresse) : remplacé partout dans le document. */
+export const LABEL_COLUMNS: Readonly<Record<string, ReadonlySet<string>>> = {
+  connector_m365_accounts: new Set(['label']),
+  connector_mail_accounts: new Set(['label']),
+  connector_connections: new Set(['label']),
+};
+
+/**
+ * Colonnes **retirées** de l'export anonymisé (valeur rendue `null` par `row`) : ni un nom ni une adresse, mais une donnée
+ * que ce fichier ne doit pas emporter.
+ * - `resources_rates.amount` (BAO-5 D1) : montant du taux d'une personne ;
+ * - `resources_known_people.name_key` (BAO-5 D1) : empreinte du nom d'une personne (retrouvable par essais sur des noms) ;
+ */
+export const WITHHELD_COLUMNS: Readonly<Record<string, ReadonlySet<string>>> = {
+  resources_rates: new Set(['amount']),
+  resources_known_people: new Set(['name_key']),
+  // BAO-4, relance D-264 R-b1 (passage borné) : note facultative d'un temps, texte libre qui peut citer un nom inconnu de l'espace.
+  timesheets_entries: new Set(['note']),
+  // BAO-4, relance D-264 R-c1 (passage borné) : motif d'un refus de visa, texte libre lu par la personne et le viseur seulement.
+  timesheets_visas: new Set(['reason']),
+  // Mandat D-288, r3-avant (RD-1a) : lien d'accès d'une réunion à distance ; il peut porter un code de réunion (passage de la
+  // coordination). La modalité (« À distance »…) est technique et reste.
+  meeting_details: new Set(['access_link']),
+  // Mandat D-288, suites-cr (D-310 Q6) : adresse facultative d'un participant de réunion, donnée personnelle.
+  meeting_participants: new Set(['email']),
+};
+
+/** Domaine des adresses fictives : `.invalid` est réservé (RFC 2606), une telle adresse n'est jamais joignable. */
+export const FICTITIOUS_DOMAIN = 'anonyme.invalid';
+export const fictitiousAddress = (n: number): string => `personne-${n}@${FICTITIOUS_DOMAIN}`;
+export const pseudonym = (n: number): string => `Personne ${n}`;
+export const numberOf = (pseudo: string): number => Number(pseudo.slice('Personne '.length));
+
+/**
+ * Couples (colonne d'identifiant, colonne de nom) d'une même ligne : le nom est un alias du compte
+ * (le nom actuel du compte peut avoir changé depuis).
+ */
+export const ID_NAME_BINDINGS: readonly [table: string, idColumn: string, nameColumn: string][] = [
+  ['meeting_participants', 'account_id', 'name'],
+  ['ui_team_templates', 'published_by', 'published_by_name'],
+  ['recordings', 'created_by_account_id', 'created_by'],
+  ['recording_transcripts', 'created_by_account_id', 'created_by'],
+];
+
+/** Étiquettes qui ne sont pas des personnes (auteur des éléments fournis : le logiciel lui-même). */
+export const NON_PERSON_LABELS = new Set(['Project OS']);
+
+export const norm = (v: string) => v.trim().toLocaleLowerCase('fr');
+
+export const isIdentityId = (v: unknown): v is string => typeof v === 'string' && UUID_PATTERN.test(v);
+
+export function tableExists(s: WorkspaceSession, name: string): boolean {
+  return !!s.db.get("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", name);
+}
+
+/** Valeurs d'un champ `person` (nom libre, possiblement plusieurs). */
+export function personFieldValues(v: FieldValue | undefined): string[] {
+  if (typeof v === 'string') return v.trim() ? [v] : [];
+  if (Array.isArray(v)) return v.filter((x): x is string => typeof x === 'string' && x.trim() !== '');
+  return [];
+}

@@ -15,7 +15,8 @@ import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
-import type { FailedRunBase, ProviderService, RunLedger } from '../../src/backend/modules/providers/service';
+import type { FailedRunBase, RunLedger } from '../../src/backend/modules/providers/service-support';
+import type { ProviderService } from '../../src/backend/modules/providers/service';
 import { PosError } from '../../src/core/contracts/errors';
 import { AssistantError } from '../../src/core/providers';
 
