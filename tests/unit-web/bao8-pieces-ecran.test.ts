@@ -103,11 +103,11 @@ describe('BAO-8 4c-3 — pièces d’achat sous la ligne, à l’écran', () => 
     expect(row(html, 'B-5')).not.toContain('data-finance="ecart-pieces"');
   });
 
-  it('aucune alerte nouvelle : alertes du budget et de la prévision égales à celles du même budget sans pièce', () => {
-    expect(summary.alerts).toEqual(bare.alerts);
+  it('D-335 : seule alerte nouvelle, l’écart entre le réel des pièces et la saisie (B-1 et B-2) ; prévision inchangée', () => {
+    expect(summary.alerts.filter((a) => a.kind !== 'pieces_gap')).toEqual(bare.alerts.filter((a) => a.kind !== 'pieces_gap'));
+    expect(summary.alerts.filter((a) => a.kind === 'pieces_gap').map((a) => a.message.slice(0, 3))).toEqual(['B-1', 'B-2']);
     expect(summary.outlook!.alerts).toEqual(bare.outlook!.alerts);
-    expect(section(html, 'alertes')).toBe(section(render(bare), 'alertes'));
-    expect(plain(section(html, 'alertes'))).not.toMatch(/Écart avec les pièces|pièce/);
+    expect(plain(section(html, 'alertes'))).toMatch(/corrigez la saisie ou reprenez le montant des pièces/);
   });
 
   it('la phrase « Le réel par année des pièces d’achat viendra… » est retirée ; la règle des pièces datées est dite', () => {
@@ -147,6 +147,9 @@ describe('BAO-8 4c-3 — pièces d’achat à l’export : mêmes mots qu’à l
     expect(t.columns).not.toContain('Écart avec les pièces');
     expect(t.columns[t.columns.length - 1]).toBe('Alerte');
     const alerts = (s: typeof summary) => budgetExportDocument({ ...input, summary: s }).doc.tables.find((x) => /^Alertes/.test(x.heading ?? ''));
-    expect(alerts(summary)).toEqual(alerts(bare));
+    // D-335 : les seules lignes d'alerte en plus sont les écarts avec les pièces.
+    const rows = (s: typeof summary) => JSON.stringify(alerts(s)?.rows ?? []);
+    expect(rows(summary)).toMatch(/d’après les pièces/);
+    expect(rows(bare)).not.toMatch(/d’après les pièces/);
   });
 });

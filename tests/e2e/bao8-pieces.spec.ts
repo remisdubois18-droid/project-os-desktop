@@ -110,8 +110,9 @@ test('facture payée saisie dans « Marchés et achats », relue dans l’onglet
     'Commandé selon les pièces : 1 commande non annulée liée ; facturé selon les pièces : 3 000 € (2 factures non annulées liées), dont payé : 2 000 € ; champ lu : « Montant ». Montants saisis gardés sur la ligne ; les pièces liées comptent à leur place.',
   );
   expect(plain(await row.locator('[data-finance="ecart-pieces"]').innerText())).toBe('Écart avec les pièces : payé compté d’après les factures liées 2 000 € (saisi sur la ligne 3 000 €, non compté)');
-  // D-335 : l'écart reste dit sur la ligne ; aucune alerte du projet ; le total du payé est la somme des factures payées.
-  await expect(page.locator('[data-finance="alertes"]')).toContainText('Alertes (0)');
+  // D-335 (réponse du propriétaire du 2026-12-15) : le réel des pièces compte, l'écart avec la saisie est une alerte du projet.
+  await expect(page.locator('[data-finance="alertes"]')).toContainText('Alertes (1)');
+  await expect(page.locator('[data-finance="alertes"]')).toContainText('payé d’après les pièces');
   await expect(page.locator('[data-finance="total-committed"]')).toContainText(eur('6 000'));
   await expect(page.locator('[data-finance="total-actual"]')).toContainText(eur('2 000'));
   await row.scrollIntoViewIfNeeded();
@@ -134,6 +135,14 @@ test('facture payée saisie dans « Marchés et achats », relue dans l’onglet
   const cell = (col: string) => plain(String(rows.find((r, i) => i > head && r[0] === line.ref)![rows[head]!.indexOf(col)]));
   expect(cell('Pièces d’achat')).toContain('dont payé : 2 000 €');
   expect(cell('Écart avec les pièces')).toBe('Écart avec les pièces : payé compté d’après les factures liées 2 000 € (saisi sur la ligne 3 000 €, non compté)');
-  expect(cell('Alerte')).toBe('—');
+  expect(cell('Alerte')).toBe('—'); // colonne des dépassements du prévu ; l'écart avec les pièces est dans le tableau « Alertes » du classeur
+
+  // Geste « Reprendre le montant des pièces » : la saisie prend le payé des factures (2 000), l'écart et l'alerte disparaissent.
+  await row.getByRole('button', { name: 'Reprendre le montant des pièces' }).click();
+  await expect(page.locator('[data-finance="alertes"]')).toContainText('Alertes (0)');
+  await expect(page.locator(`[data-finance="lignes"] tr[data-pieces-of="${line.ref}"] [data-finance="ecart-pieces"]`)).toHaveCount(0);
+  await expect(page.locator('[data-finance="total-actual"]')).toContainText(eur('2 000'));
+  const after = await api<{ fields: Record<string, unknown> }>(page, 'items.get', { id: line.id });
+  expect(after.fields.montant_realise).toBe(2000);
   await app.close();
 });

@@ -172,6 +172,34 @@ export function linkedPiecesText(l: Pick<BudgetLine, 'linked' | 'committed' | 'a
 }
 
 /**
+ * D-335 (réponse du propriétaire du 2026-12-15) : écart entre le réel des pièces liées (compté) et le montant saisi sur la ligne, dit
+ * en une phrase ; `null` sans écart, sans pièce comptée ou sur une ligne annulée.
+ */
+export function piecesGapText(l: Pick<BudgetLine, 'linked' | 'excluded'>, money: (n: number) => string): string | null {
+  const x = l.linked;
+  if (!x || l.excluded || !x.gap) return null;
+  const entered = x.entered ?? { committed: null, actual: null };
+  const parts: string[] = [];
+  if (x.counted?.committed && x.gap.committed !== null && x.committed !== null) {
+    parts.push(`commandé d’après les pièces ${money(x.committed)}, saisi ${money(entered.committed ?? 0)} (écart ${money(Math.abs(x.gap.committed))})`);
+  }
+  if (x.counted?.paid && x.gap.paid !== null && x.paid !== undefined) {
+    parts.push(`payé d’après les pièces ${money(x.paid)}, saisi ${money(entered.actual ?? 0)} (écart ${money(Math.abs(x.gap.paid))})`);
+  }
+  return parts.length ? `${parts.join(' ; ')}. Les pièces sont comptées : corrigez la saisie ou reprenez le montant des pièces.` : null;
+}
+
+/** Valeurs à écrire pour aligner la saisie de la ligne sur les pièces comptées (geste « Reprendre le montant des pièces ») ; `{}` sans écart. */
+export function alignWithPiecesFields(l: Pick<BudgetLine, 'linked' | 'excluded'>, cfg: Pick<BudgetTypeConfig, 'committedField' | 'actualField'>): Record<string, number> {
+  const x = l.linked;
+  const out: Record<string, number> = {};
+  if (!x || l.excluded || !x.gap) return out;
+  if (cfg.committedField && x.counted?.committed && x.gap.committed !== null && x.committed !== null) out[cfg.committedField] = x.committed;
+  if (cfg.actualField && x.counted?.paid && x.gap.paid !== null && x.paid !== undefined) out[cfg.actualField] = x.paid;
+  return out;
+}
+
+/**
  * `extra` (BAO-8, demande BAO-10-1) : montants venus d'ailleurs, par identifiant de ligne ; montrés à côté de la ligne
  * (`linked`), jamais à la place d'une valeur saisie ni dans un total. Absent : résultat identique.
  */
@@ -325,6 +353,9 @@ export function computeBudget(def: MethodDefinition, state: FinanceConfigState, 
             : `${l.ref} « ${l.title} » : payé non connu d’après les factures liées (type sans date de paiement) ; le payé saisi sur la ligne (${money(l.actual)}) est compté.`,
       });
     }
+    // D-335 (réponse du propriétaire, 2026-12-15) : le réel des pièces compte ; tout écart avec la saisie est une alerte, à corriger ou à valider.
+    const gapText = piecesGapText(l, money);
+    if (gapText) alerts.push({ level: 'warning', itemId: l.id, kind: 'pieces_gap', message: `${l.ref} « ${l.title} » : ${gapText}` });
     // BAO-8, étape 4 et relance 1 (D-270, D-271) : payé au-delà du commandé non traité, toujours en alerte ; reconnue par `kind`, jamais par son texte.
     const paidKind = paidOverrunAlertKind(l.paidOverrun);
     if (l.paidOverrun && paidKind) alerts.push({ level: 'warning', itemId: l.id, kind: paidKind, message: paidOverrunMessage(l, l.paidOverrun, money) });

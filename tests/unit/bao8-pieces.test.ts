@@ -13,6 +13,7 @@ import type { FinanceConfig } from '../../src/core/contracts/api/finance';
 import type { FieldValues, Item } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { computeBudget, resolveFinanceConfig, withRecommendedFinance } from '../../src/core/finance';
+import { alignWithPiecesFields } from '../../src/core/finance/budget';
 import { projectBudget } from '../../src/core/finance/project-budget';
 import { simpleMethod } from '../../src/core/methods/builtin';
 import { withRecommendedProcurement } from '../../src/core/procurement';
@@ -79,7 +80,9 @@ describe('BAO-8 4c-3 — branchement des pièces dans `projectBudget`', () => {
     // Totaux d'après les pièces ; sans pièce (calcul sans `extra`), la saisie compte.
     expect(summary.totals).toEqual({ planned: 10000, committed: 6000, actual: 2000 });
     expect(without(def, items).totals).toEqual({ planned: 10000, committed: 6000, actual: 3000 });
-    expect(summary.alerts).toEqual([]);
+    // D-335 (réponse du propriétaire du 2026-12-15) : l'écart entre le réel des pièces et la saisie est une alerte, à corriger ou valider.
+    expect(summary.alerts.map((a) => [a.kind, a.level, a.itemId])).toEqual([['pieces_gap', 'warning', items[0]!.id]]);
+    expect(summary.alerts[0]!.message.replace(/[\u00a0\u202f]/g, ' ')).toContain('payé d’après les pièces 2 000 €, saisi 3 000 € (écart 1 000 €). Les pièces sont comptées : corrigez la saisie ou reprenez le montant des pièces.');
   });
 
   it('les éléments ne sont pas modifiés ; une pièce annulée ou supprimée ne compte pas', () => {
@@ -174,7 +177,15 @@ describe('BAO-8 4c-3 — `linked` d’une ligne : sources entières, part payée
     expect(s.alerts.map((a) => a.message.replace(/[\u00a0\u202f]/g, ' '))).toEqual([
       'Dépassement : le total commandé (12 000 €) dépasse le total prévu (10 000 €) de 2 000 €.',
       'R-' + l.ref.slice(2) + ' « ' + l.title + ' » : commandé 12 000 € supérieur au prévu 10 000 €.',
+      'R-' + l.ref.slice(2) + ' « ' + l.title + ' » : commandé d’après les pièces 12 000 €, saisi 10 000 € (écart 2 000 €). Les pièces sont comptées : corrigez la saisie ou reprenez le montant des pièces.',
     ]);
+    // Geste « Reprendre le montant des pièces » : la saisie prend 12 000 €, l'alerte d'écart disparaît.
+    const cfg = resolveFinanceConfig(def).config!.budget!.types.find((c) => c.typeKey === l.typeKey)!;
+    const patch = alignWithPiecesFields(s.lines[0]!, cfg);
+    expect(patch).toEqual({ [cfg.committedField!]: 12000 });
+    const aligned = projectBudget(def, [{ ...l, fields: { ...l.fields, ...patch } }, c1], {});
+    expect(aligned.alerts.filter((a) => a.kind === 'pieces_gap')).toEqual([]);
+    expect(alignWithPiecesFields(aligned.lines[0]!, cfg)).toEqual({});
     // Aucun total ne diffère de la somme des pièces liées : la saisie de 10 000 € n'entre nulle part.
     expect(s.byState.reduce((n, g) => n + g.totals.committed, 0)).toBe(12000);
   });
