@@ -11,6 +11,7 @@ import { useContext, useEffect, useMemo, useRef, useState, type FormEvent } from
 import type { FieldValue, MethodVersionRecord, MethodVersionSummary } from '../../../core/contracts/entities';
 import type { FieldDef, MethodDefinition, StarterItemDef } from '../../../core/contracts/method';
 import { methodToUse } from '../../../core/studio/gallery';
+import { libraryChoices } from '../../../core/studio/library';
 import { findStarterMeeting, isStarterMeeting, starterCheckedByDefault, starterFailureUncertain, starterFieldsToAsk, starterItems, starterRequest } from '../../../core/studio/starter-items';
 import { applyFormulas } from '../../../core/domain/expressions';
 import { initialFieldValues, isEmpty, missingRequired } from '../../../core/domain/fields';
@@ -20,7 +21,7 @@ import { ApiError, call, toApiError, withBatch, type CallFn } from '../../api/cl
 import { useQuery } from '../../api/hooks';
 import { FieldInput } from '../../components/FieldInput';
 import { Button, ConfirmClose, ErrorBanner, FormField, Modal, Spinner } from '../../components/ui';
-import { callIfAllowed, permissionFor, type Permission } from '../../components/permissions';
+import { callIfAllowed, isAllowed, permissionFor, type Permission } from '../../components/permissions';
 import { NavigationContext } from '../../shell/navigation';
 import { requestDocument } from '../../shell/menu/document-request';
 import { fieldDiffers, focusField, issueTargetId, useDirtyGuard } from '../../components/leave-guard';
@@ -30,6 +31,10 @@ import { readClosedLessons, type ClosedLesson, type LessonReads } from './closed
 export { isLessonDocument, LESSONS_MAX, readClosedLessons, type ClosedLesson, type LessonReads } from './closed-lessons';
 import { latestPublishedMethods } from './method-choices';
 import { askConfirm } from '../../components/confirm-dialog';
+
+/** D-356 : phrase du groupe des méthodes prêtes à l'emploi de « Nouveau projet ». */
+export const WIZARD_LIBRARY_NOTE =
+  'Choisie ici, une méthode est ajoutée à l’espace quand vous continuez ; elle sera ensuite proposée pour vos autres projets. Ses valeurs sont des exemples, modifiables en copiant la méthode.';
 
 /** Méthode proposée par défaut pour un nouveau projet (R4). */
 const RECOMMENDED_FIRST_METHOD = 'builtin.simple';
@@ -68,9 +73,9 @@ export function WizardProjectField({ def, value, onChange, error }: { def: Field
   );
 }
 
-function MethodSummary({ record }: { record: MethodVersionRecord | undefined }) {
-  if (!record) return null;
-  const d = record.definition;
+function MethodSummary({ definition }: { definition: MethodDefinition | undefined }) {
+  if (!definition) return null;
+  const d = definition;
   return (
     <div className="method-summary">
       <div>
@@ -444,6 +449,30 @@ export function NewProjectWizard({
   const [busy, setBusy] = useState(false);
 
   const choices = useMemo(() => latestPublishedMethods(methods.data ?? []), [methods.data]);
+  /**
+   * D-356 : méthodes prêtes à l'emploi pas encore dans l'espace, proposées dans un groupe replié ; choisie, l'une d'elles est
+   * ajoutée à l'espace (`methods.importDefinition`, même ajout que « Méthodes prêtes à l’emploi… » du Studio) au moment de
+   * « Continuer ». Seulement si le compte a le droit d'ajouter une méthode.
+   */
+  const [canAddLibrary, setCanAddLibrary] = useState(false);
+  useEffect(() => {
+    let live = true;
+    isAllowed('methods.importDefinition').then(
+      (ok) => live && setCanAddLibrary(ok),
+      () => live && setCanAddLibrary(false),
+    );
+    return () => {
+      live = false;
+    };
+  }, []);
+  /** Catalogue avec brouillons : une méthode de la bibliothèque présente seulement en brouillon n'est pas reproposée. */
+  const allMethods = useQuery(() => (canAddLibrary ? call('methods.list', { includeDrafts: true }) : Promise.resolve([])), [canAddLibrary, methods.data]);
+  const library = useMemo(() => (canAddLibrary && allMethods.data ? libraryChoices(allMethods.data) : []), [canAddLibrary, allMethods.data]);
+  const [libraryPick, setLibraryPick] = useState<string | null>(null);
+  const picked = library.find((e) => e.definition.key === libraryPick) ?? null;
+  const [libraryError, setLibraryError] = useState<ApiError | null>(null);
+  const [adding, setAdding] = useState(false);
+  const addingRef = useRef(false);
   const origins = useExtensionOrigins();
   // R4 (chantier U, constat 15) : la méthode simple fournie est proposée d'abord (« Pour démarrer vite ») ; choix
   // réversible en attendant une règle partagée dans `method-choices.ts` (demande U-7).
@@ -540,16 +569,59 @@ export function NewProjectWizard({
 
   /** Méthode changée à l'étape 1 : les champs que la nouvelle méthode ne connaît pas sont perdus — averti d'abord. */
   const chooseMethod = (key: string) => {
+    // Retour à la méthode déjà retenue (après un choix dans le groupe des prêtes à l'emploi) : rien ne change, ni version ni champs.
+    if (key === selectedKey) {
+      setLibraryPick(null);
+      setLibraryError(null);
+      return;
+    }
     const filled = Object.keys(fields).some((k) => fieldDiffers(undefined, fields[k]));
     const apply = () => {
       setMethodKey(key);
       setVersion(null);
+      setLibraryPick(null);
+      setLibraryError(null);
     };
     if (!filled) return apply();
     void askConfirm({ title: 'Changer de méthode ?', message: 'Changer de méthode : les valeurs saisies dans des champs que la nouvelle méthode ne connaît pas seront perdues. Continuer ?', confirmLabel: 'Changer de méthode', cancelLabel: 'Garder la méthode' }).then((yes) => {
       if (yes) apply();
     });
   };
+  /** Méthode prête à l'emploi choisie : même avertissement que `chooseMethod` si des champs sont déjà remplis. */
+  const chooseLibrary = (key: string) => {
+    const filled = Object.keys(fields).some((k) => fieldDiffers(undefined, fields[k]));
+    const apply = () => {
+      setLibraryPick(key);
+      setLibraryError(null);
+    };
+    if (!filled) return apply();
+    void askConfirm({ title: 'Changer de méthode ?', message: 'Changer de méthode : les valeurs saisies dans des champs que la nouvelle méthode ne connaît pas seront perdues. Continuer ?', confirmLabel: 'Changer de méthode', cancelLabel: 'Garder la méthode' }).then((yes) => {
+      if (yes) apply();
+    });
+  };
+
+  /** « Continuer » : une méthode prête à l'emploi est d'abord ajoutée à l'espace, puis choisie ; un refus est montré, rien d'autre ne change. */
+  const next = async () => {
+    if (!picked) return setStep(2);
+    if (addingRef.current) return; // double clic : l'ajout en cours suffit
+    addingRef.current = true;
+    setAdding(true);
+    setLibraryError(null);
+    try {
+      const r = await call('methods.importDefinition', { definition: picked.definition });
+      methods.reload();
+      setMethodKey(r.record.key);
+      setVersion(r.record.version);
+      setLibraryPick(null);
+      setStep(2);
+    } catch (e) {
+      setLibraryError(toApiError(e));
+    } finally {
+      addingRef.current = false;
+      setAdding(false);
+    }
+  };
+
   // Champs gardés au changement de méthode : seulement ceux que la nouvelle version connaît (les autres, signalés,
   // sont retirés dès que la version choisie est lue).
   const prunedFor = useRef<string | null>(null);
@@ -574,8 +646,8 @@ export function NewProjectWizard({
         step === 1 ? (
           <>
             <Button onClick={requestClose}>Annuler</Button>
-            <Button variant="primary" disabled={!selectedKey} onClick={() => setStep(2)}>
-              Continuer
+            <Button variant="primary" disabled={(!selectedKey && !picked) || adding} onClick={() => void next()}>
+              {adding ? 'Ajout de la méthode…' : picked ? 'Ajouter la méthode et continuer' : 'Continuer'}
             </Button>
           </>
         ) : (
@@ -607,7 +679,8 @@ export function NewProjectWizard({
                 type="radio"
                 name="method"
                 value={m.key}
-                checked={m.key === selectedKey}
+                checked={m.key === selectedKey && !libraryPick}
+                disabled={adding}
                 onChange={() => chooseMethod(m.key)}
               />
               <span className="method-choice-body">
@@ -617,13 +690,36 @@ export function NewProjectWizard({
                   {origins.method(m.key, m.version) && <span className="muted" data-origin="extension"> · {origins.method(m.key, m.version)}</span>}
                 </span>
                 <span className="muted">{m.description}</span>
-                {m.key === selectedKey && <MethodSummary record={record.data} />}
+                {m.key === selectedKey && !libraryPick && <MethodSummary definition={record.data?.definition} />}
               </span>
             </label>
           ))}
         </fieldset>
       )}
-      {step === 1 && selectedKey && <ClosedLessons methodKey={selectedKey} />}
+      {step === 1 && library.length > 0 && (
+        <details className="method-library" data-testid="wizard-library" open={libraryPick !== null || undefined}>
+          <summary>Plus de méthodes prêtes à l’emploi ({library.length})</summary>
+          <p className="muted small">{WIZARD_LIBRARY_NOTE}</p>
+          <ErrorBanner error={libraryError} />
+          <fieldset className="method-choices">
+            <legend className="sr-only">Méthodes prêtes à l’emploi, pas encore dans l’espace</legend>
+            {library.map((e) => (
+              <label key={e.definition.key} className={e.definition.key === libraryPick ? 'method-choice selected' : 'method-choice'} data-library-choice={e.definition.key}>
+                <input type="radio" name="method" value={e.definition.key} checked={e.definition.key === libraryPick} disabled={adding} onChange={() => chooseLibrary(e.definition.key)} />
+                <span className="method-choice-body">
+                  <span className="method-choice-title">
+                    {e.definition.name} <span className="muted">v{e.definition.version}</span>
+                    <span className="muted"> · prête à l’emploi, pas encore dans l’espace</span>
+                  </span>
+                  <span className="muted">{e.idea}</span>
+                  {e.definition.key === libraryPick && <MethodSummary definition={e.definition} />}
+                </span>
+              </label>
+            ))}
+          </fieldset>
+        </details>
+      )}
+      {step === 1 && selectedKey && !libraryPick && <ClosedLessons methodKey={selectedKey} />}
       {step === 2 && (
         <form id="new-project-form" onSubmit={submit}>
           <ErrorBanner error={error} />

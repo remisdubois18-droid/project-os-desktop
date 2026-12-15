@@ -6,6 +6,7 @@ import type { MethodVersionSummary } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { METHOD_LIBRARY, METHOD_LIBRARY_PREFIX, type MethodLibraryEntry } from '../methods/library';
 import { canonicalJson } from '../domain/canonical';
+import { compareSemver } from '../domain/semver';
 import { starterItems } from './starter-items';
 
 /** La clé appartient-elle à l'espace réservé de la bibliothèque ? */
@@ -61,4 +62,22 @@ export function librarySummary(def: MethodDefinition): { types: string[]; phases
     meetings: meetings.map((m) => String(m.label ?? '')).filter(Boolean),
     starters: starterItems(def).length,
   };
+}
+
+/**
+ * Méthodes prêtes à l'emploi proposées dans « Nouveau projet » (D-356) : la **dernière version** de chaque méthode de la
+ * bibliothèque dont l'espace ne connaît **aucune** version (ni publiée, ni archivée, ni en brouillon). Une méthode déjà dans
+ * l'espace est déjà proposée par ses versions publiées ; une méthode archivée l'a été volontairement ; un nom court pris par une
+ * méthode de l'espace ne peut pas être ajouté. Ordre : celui de la bibliothèque (première apparition de chaque clé).
+ */
+export function libraryChoices(methods: readonly Pick<MethodVersionSummary, 'key'>[]): MethodLibraryEntry[] {
+  const known = new Set(methods.map((m) => m.key));
+  const latest = new Map<string, MethodLibraryEntry>();
+  for (const entry of METHOD_LIBRARY) {
+    const key = entry.definition.key;
+    if (known.has(key)) continue;
+    const cur = latest.get(key);
+    if (!cur || compareSemver(entry.definition.version, cur.definition.version) > 0) latest.set(key, entry);
+  }
+  return [...latest.values()];
 }

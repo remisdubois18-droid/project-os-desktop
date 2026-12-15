@@ -12,6 +12,7 @@ import { moduleColumns } from '../../../core/domain/view-columns';
 import { Badge, formatDateTime } from '../../components/ui';
 import { useExtensionOrigins } from '../projects/extension-origins';
 import { FindingsList } from './SimulationPanel';
+import { DeliverableGaps } from './DeliverableGaps';
 import { DEFAULT_VIEW_CARD_LIMIT, dashboardCardLabel, defaultDashboard } from '../../../core/domain/dashboard';
 import { BUILTIN_COLUMNS, CATEGORY_LABELS, FIELD_TYPE_LABELS, ORIGIN_LABELS, ROLE_LABELS, STATUS_LABELS, STATUS_TONES, VIEW_KIND_LABELS } from './labels';
 import { MOTS, statutsSansPrefixe } from './mots-methodes';
@@ -293,6 +294,8 @@ export function MethodViewer({ record }: { record: MethodVersionRecord }) {
         <summary>Simulation : {report.warnings === 0 ? 'aucune alerte' : plural(report.warnings, 'alerte', 'alertes')}</summary>
         <FindingsList findings={report.findings} />
       </details>
+      {/* D-356 : modèles de documents fournis qui attendent une information que la méthode ne fournit pas. */}
+      <DeliverableGaps def={record.definition} />
       <MethodDefinitionView def={record.definition} />
     </>
   );
