@@ -17,7 +17,7 @@ function VerificationResult({ verification }: { verification: ProviderVerificati
       <p>
         {verification.ok ? <Badge tone="success">Vérification réussie</Badge> : <Badge tone="danger">Vérification échouée</Badge>}{' '}
         <span className="small muted">
-          {new Date(verification.at).toLocaleString('fr-FR')} par {verification.by} · modèle « {verification.model} »{!verification.current ? ' · réglage modifié depuis : à refaire' : ''}
+          {new Date(verification.at).toLocaleString('fr-FR')} par {verification.by} · modèle « {verification.model} »{verification.onStation ? ' · IA de ce poste' : ''}{!verification.current ? ' · réglage modifié depuis : à refaire' : ''}
         </span>
       </p>
       <ul className="providers-steps">
@@ -34,8 +34,26 @@ function VerificationResult({ verification }: { verification: ProviderVerificati
   );
 }
 
-export function VerificationPanel({ config, disabled, onDone }: { config: ProviderConfig; disabled?: boolean; onDone: (fresh: ProviderConfig) => void }) {
-  const [busy, setBusy] = useState(false);
+export function VerificationPanel({
+  config,
+  disabled,
+  disabledReason,
+  onBusy,
+  onDone,
+}: {
+  config: ProviderConfig;
+  disabled?: boolean;
+  /** Raison affichée quand le bouton est désactivé (réglage non enregistré…). */
+  disabledReason?: string | null;
+  /** Prévient l'écran parent pendant la vérification (ses réglages restent figés). */
+  onBusy?: (busy: boolean) => void;
+  onDone: (fresh: ProviderConfig) => void;
+}) {
+  const [busy, setBusyState] = useState(false);
+  const setBusy = (b: boolean) => {
+    setBusyState(b);
+    onBusy?.(b);
+  };
   const [error, setError] = useState<ApiError | null>(null);
   const shown = config.verification;
   return (
@@ -59,8 +77,9 @@ export function VerificationPanel({ config, disabled, onDone }: { config: Provid
       >
         {busy ? 'Vérification en cours…' : shown ? 'Vérifier de nouveau' : 'Vérifier les réponses'}
       </Button>
+      {disabled && disabledReason && <p className="small muted">{disabledReason}</p>}
       <ErrorBanner error={error} />
-      {shown && <VerificationResult verification={shown} />}
+      <div role="status">{shown && <VerificationResult verification={shown} />}</div>
     </section>
   );
 }
