@@ -8,7 +8,7 @@
  * T5b : « Garder comme modèle de carte » (un modèle de carte garde le titre, les champs saisis, les noms d'étiquettes et les cases ; il appartient
  * au projet) ; absent sans le droit d'en enregistrer ; le focus revient au bouton après l'enregistrement.
  */
-import { useRef, useState, type RefObject } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import './views/kanban-select.css';
 import type { Item } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
@@ -46,6 +46,14 @@ export function CardReuse({ item, def, projectId, items, dirty, onOpenItem }: { 
   const focusCopy = () => actions.current?.querySelector<HTMLElement>('[data-testid="card-reuse-copy"]')?.focus();
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState<{ text: string; copyId: string | null; ref: string } | null>(null);
+  // D-360 : le bouton est désactivé pendant la copie ; le focus lui est rendu une fois réactivé (après le rendu), pas sur un
+  // délai fixe qui, sur un poste chargé, tombait encore sur le bouton désactivé (focus perdu).
+  const refocusCopy = useRef(false);
+  useEffect(() => {
+    if (busy || !refocusCopy.current) return;
+    refocusCopy.current = false;
+    focusCopy();
+  }, [busy]);
   if (!writable || !rights.ready || !rights.create || !type) return null;
 
   const archived = archive.archivedCards.has(item.id);
@@ -63,8 +71,8 @@ export function CardReuse({ item, def, projectId, items, dirty, onOpenItem }: { 
     } catch (e) {
       setOutcome({ text: e instanceof Error ? e.message : 'La carte n’a pas été copiée.', copyId: null, ref: '' });
     } finally {
+      refocusCopy.current = true;
       setBusy(false);
-      window.setTimeout(focusCopy, 0);
     }
   };
   const focusSave = () => actions.current?.querySelector<HTMLElement>('[data-testid="card-reuse-save"]')?.focus();
