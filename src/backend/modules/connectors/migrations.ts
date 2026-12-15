@@ -285,4 +285,15 @@ export const connectorsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'connectors.0012_mail_invitation',
+    description: 'Connecteurs (audit du 2026-12-11, US-021, D-353) : nature d’un envoi par la messagerie du projet (message ou invitation), gardée dans la trace',
+    up(db) {
+      db.exec(`
+        -- Invitation iCalendar envoyée par la messagerie du projet (INT-04). 'mail' pour toute ligne d'avant : colonne
+        -- ajoutée avec sa valeur par défaut, aucune ligne réécrite, déclencheurs inchangés (trace non modifiable).
+        ALTER TABLE connector_mail_sends ADD COLUMN kind TEXT NOT NULL DEFAULT 'mail' CHECK (kind IN ('mail', 'invitation'));
+      `);
+    },
+  },
 ];

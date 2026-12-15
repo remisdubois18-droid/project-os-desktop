@@ -86,7 +86,7 @@ describe('migration connectors.0010_mail_piece_jointe', () => {
 
     migrate(db, modules(), '0.0.0-test', AT);
     const after = db.all<Record<string, unknown>>('SELECT * FROM connector_mail_sends ORDER BY id');
-    expect(after).toEqual(before.map((r) => ({ ...r, attachment_name: null, attachment_size: null, attachment_sha256: null, meeting_id: null })));
+    expect(after).toEqual(before.map((r) => ({ ...r, attachment_name: null, attachment_size: null, attachment_sha256: null, meeting_id: null, kind: 'mail' })));
     // Toujours en ajout seul : ni modification (pas même pour remplir la pièce après coup) ni suppression.
     expect(triggersOf(db)).toEqual(['connector_mail_sends_no_delete', 'connector_mail_sends_no_update']);
     expect(() => db.run("UPDATE connector_mail_sends SET attachment_name = 'x.docx' WHERE id = 's1'")).toThrow(/IMMUTABLE/);

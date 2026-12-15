@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { M365_ATTACHMENT_MAX_BYTES, M365_MINUTES_FORMATS } from '../../src/core/contracts/api/connectors';
 import { MINUTES_CONTENT_TYPES, minutesPiece, type MinutesPiecePorts } from '../../src/backend/modules/connectors/minutes-piece';
-import { buildMessage, buildMessageWithAttachment, type OutgoingMail } from '../../src/backend/modules/connectors/mail-wire';
+import { buildMessage, buildMessageWithAttachment, messageOf, type OutgoingMail } from '../../src/backend/modules/connectors/mail-wire';
 
 const workFolders = () => readdirSync(tmpdir()).filter((f) => f.startsWith('pos-m365-cr-'));
 
@@ -120,7 +120,8 @@ describe('BAO-9 étape 2 — une seule fabrication, gardée dans les sources', (
     expect(microsoft).toMatch(/minutesPiece\(this\.ports, /);
     expect(mailService).toMatch(/minutesPiece\(this\.ports, /);
     expect(microsoft).toContain('buildMessageWithAttachment(');
-    expect(mailService).toContain('buildMessageWithAttachment(');
+    // US-021 (D-353) : la messagerie passe par `messageOf` (texte seul, pièce ou invitation), qui appelle la même fabrique.
+    expect(mailService).toContain('messageOf(mail)');
     // Les ports de lecture de la messagerie sont ceux de Microsoft 365 (appels imbriqués, droits du compte compris).
     expect(index).toMatch(/import \{[^}]*\bports\b[^}]*\} from '\.\/microsoft\/handlers'/);
     expect(index).not.toMatch(/ctx\.app\.call\('meetings\./);
@@ -134,6 +135,11 @@ describe('BAO-9 étape 2 — une seule fabrication, gardée dans les sources', (
     expect(buildMessage(mail)).not.toMatch(/multipart/);
     // Session SMTP : la pièce choisit la fabrique ; une pièce sans frontière est une erreur, jamais un texte seul.
     expect(() => buildMessageWithAttachment(mail, attachment, '')).toThrow(/Frontière du message invalide/);
-    expect(wire).toContain("const data = (m.attachment ? buildMessageWithAttachment(m, m.attachment, m.boundary ?? '') : buildMessage(m))");
+    // US-021 (D-353) : une seule règle de choix (`messageOf`), à l'aperçu comme dans la session SMTP.
+    expect(wire).toContain('const data = messageOf(m)');
+    expect(wire).toContain("return m.attachment ? buildMessageWithAttachment(m, m.attachment, m.boundary ?? '') : buildMessage(m);");
+    expect(messageOf(withPiece)).toBe(buildMessageWithAttachment(withPiece, attachment, withPiece.boundary!));
+    expect(messageOf(mail)).toBe(buildMessage(mail));
+    expect(() => messageOf({ ...withPiece, calendar: 'BEGIN:VCALENDAR\r\nMETHOD:REQUEST\r\nEND:VCALENDAR\r\n' })).toThrow(/ne porte pas de pièce jointe/);
   });
 });
