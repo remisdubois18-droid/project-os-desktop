@@ -76,6 +76,11 @@ export const importSettingsSchema = z.strictObject({
   decisions: z.record(z.string().regex(/^\d+$/), z.enum(IMPORT_DECISIONS)).refine((m) => Object.keys(m).length <= IMPORT_MAX_ROWS, 'Trop de décisions de lignes.').optional(),
   /** BAO-2 : garder la hiérarchie d'un planning (colonne « Niveau hiérarchique ») ; absent ou faux : import à plat, comme avant. */
   keepHierarchy: z.boolean().optional(),
+  /**
+   * D-337 : reprendre l'avancement réel (colonnes « % achevé », « Début réel », « Fin réelle ») et la référence (« Début de référence », « Fin de
+   * référence ») d'un planning ; absent ou faux : rien de cela n'est repris, comme avant.
+   */
+  keepProgress: z.boolean().optional(),
 });
 export type ImportSettings = z.infer<typeof importSettingsSchema>;
 
@@ -122,6 +127,11 @@ const savedMappingParams = z.strictObject({
 export const IMPORT_APPLY_LIMITS = { externalKey: 500, sourceLabel: 2000, message: 20_000 } as const;
 
 /** Ligne d'un lot à appliquer : résultat à consigner et, pour une ligne écrite, ce que l'écriture doit contenir. */
+const isoDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+/** D-337 : avancement réel repris d'un planning (mêmes valeurs que `items.setProgress`). */
+const importProgressSchema = z.strictObject({ percentComplete: z.number().int().min(0).max(100), actualStart: isoDay.nullable(), actualEnd: isoDay.nullable() });
+export type ImportProgress = z.infer<typeof importProgressSchema>;
+
 const applyRowSchema = z.strictObject({
   index: z.number().int().min(0).max(IMPORT_MAX_ROWS),
   line: z.number().int().min(1).max(10_000_000),
@@ -146,6 +156,8 @@ const applyRowSchema = z.strictObject({
       rev: z.number().int().min(0).nullable(),
       /** BAO-2 : création sous l'élément de la ligne d'index donné du même lot (créé ou rapproché) ; absent : à la racine. */
       parentIndex: z.number().int().min(0).max(IMPORT_MAX_ROWS).optional(),
+      /** D-337 (`keepProgress`) : avancement réel écrit après la ligne (`items.setProgress`) ; absent : inchangé. */
+      progress: importProgressSchema.optional(),
     })
     .optional(),
 });
@@ -166,6 +178,13 @@ const applyParams = z.strictObject({
   settings: importSettingsSchema,
   decisionConfirmation: z.strictObject({ count: z.number().int().min(1), confirmedBy: z.string().max(200), confirmedAt: z.string().max(40) }).nullable(),
   rows: z.array(applyRowSchema).min(1).max(IMPORT_MAX_ROWS),
+  /**
+   * D-337 (`keepProgress`) : dates de référence du fichier, par index de ligne (créée, mise à jour ou inchangée) ; enregistrées comme nouvelle référence
+   * du projet (`label`) après les lignes, sauf si la plus récente a déjà ces dates pour ces éléments. Absent : aucune référence.
+   */
+  reference: z
+    .strictObject({ label: z.string().min(1).max(200), rows: z.array(z.strictObject({ index: z.number().int().min(0).max(IMPORT_MAX_ROWS), start: isoDay, end: isoDay })).max(IMPORT_MAX_ROWS) })
+    .optional(),
 });
 export type ImportApplyParams = z.infer<typeof applyParams>;
 
@@ -351,6 +370,10 @@ export interface ImportRowPreview {
   decisionTaken: boolean;
   /** BAO-2 (`keepHierarchy`) : ligne du fichier sous laquelle l'élément créé sera rangé ; absent : à la racine. */
   parentLine?: number;
+  /** D-337 (`keepProgress`) : avancement réel qui sera écrit (création, ou mise à jour qui le change) ; absent : aucun. */
+  progress?: ImportProgress;
+  /** D-337 (`keepProgress`) : dates de la référence du fichier pour cette ligne ; absent : aucune. */
+  reference?: { start: string; end: string };
 }
 
 export type TypedImportSourceKind = 'null' | 'text' | 'integer' | 'decimal' | 'float' | 'boolean' | 'local-datetime' | 'unsupported' | 'excluded';
@@ -468,6 +491,8 @@ export interface ImportPreview {
   decisionsTaken: number;
   /** Problèmes qui empêchent toute exécution (ex. aucune colonne pour le titre). */
   problems: string[];
+  /** D-337 (`keepProgress`) : lignes gardées qui portent des dates de référence (enregistrées comme nouvelle référence) ; absent : aucune. */
+  referenceRows?: number;
   /** Empreinte de l'aperçu : à renvoyer à `imports.execute`. */
   fingerprint: string;
 }
