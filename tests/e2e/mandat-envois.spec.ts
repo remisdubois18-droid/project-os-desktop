@@ -14,6 +14,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { startSimulatedRelay } from '../helpers/simulated/mandat-envois-relais';
 import { ensureTestVault, isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -53,7 +54,7 @@ test('messagerie d’envoi seul (AUTH LOGIN) ; envois de la réunion ; relais re
     await api(page, 'meetings.publishMinutes', { meetingId: meeting.id });
 
     // 1. Messagerie d'envoi seul reliée depuis l'écran : aucune boîte demandée.
-    await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Connecteurs', exact: true }).click();
+    await rubrique(page, 'Connecteurs');
     const section = page.getByRole('region', { name: 'Messagerie' });
     await section.getByRole('button', { name: 'Nouveau compte de messagerie' }).click();
     await section.getByLabel('Nom du compte').fill('Relais de la mairie');
@@ -92,7 +93,7 @@ test('messagerie d’envoi seul (AUTH LOGIN) ; envois de la réunion ; relais re
     await api(page, 'connectors.mailArchive', { id: (await api<{ id: string; label: string; rev: number }[]>(page, 'connectors.mailAccounts', { projectId: project.id })).find((x) => x.label === 'Relais ouvert')!.id, rev: 1 });
 
     // 2. Dans la réunion : envoi du compte rendu par ce relais.
-    await page.locator('.sidebar-sub').getByRole('button', { name: 'Intranet' }).click();
+    await ouvrirProjet(page, 'Intranet');
     await ongletProjet(page, 'Réunions', { exact: true });
     await page.locator('.meetings-row[data-item-ref="R-1"]').click();
     await expect(page.locator('.meetings-meeting[data-meeting-ref="R-1"]')).toBeVisible();

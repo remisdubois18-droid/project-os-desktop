@@ -8,6 +8,7 @@ import { launch, sandbox, shot } from './app';
 import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
 import { ongletProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
+import { rubrique } from './helpers/espaces';
 
 test('RAID : bloc réglé dans le Studio, problème créé et vu dans l’onglet RAID', async () => {
   const s = sandbox();
@@ -21,7 +22,7 @@ test('RAID : bloc réglé dans le Studio, problème créé et vu dans l’onglet
   await expect(page.locator('.sidebar-ws-name')).toHaveText('RAID');
 
   // Studio : copie de la méthode simple, exemple « Problème » ajouté au brouillon par l'emplacement du module.
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await rubrique(page, 'Méthodes');
   await page.getByRole('button', { name: 'Copier « Méthode simple » v1.2.0' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Nom de la méthode').fill('Méthode RAID');
@@ -46,7 +47,7 @@ test('RAID : bloc réglé dans le Studio, problème créé et vu dans l’onglet
   await expect(dialog).toBeHidden();
 
   // Projet de cette méthode : onglet RAID, problème créé, vu une fois.
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Méthode RAID/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();

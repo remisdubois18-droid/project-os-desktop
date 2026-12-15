@@ -19,9 +19,10 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { buildCodeExtension, publisherKey } from '../fixtures/extensions/builder';
 import { sandbox } from './app';
 import { launchIsolated } from './helpers/fin-b2-lancement';
+import { rubrique } from './helpers/espaces';
 
 const isRoot = typeof process.getuid === 'function' && process.getuid() === 0;
-const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name, exact: true }).click();
+const nav = (page: Page, name: string) => rubrique(page, name);
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(

@@ -19,6 +19,7 @@ import { ensureTestVault, launch, sandbox } from './app';
 import { openWorkspaceDbWithPassword } from '../helpers/backend';
 import { controlerEcran } from './helpers/w3-4-controles';
 import { ongletProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
 
 async function creerEspace(page: Page, dossier: string, nom: string): Promise<void> {
   await page.getByLabel('Nom de l’espace').fill(nom);
@@ -35,7 +36,7 @@ test('« Nouveau projet » depuis une méthode : le champ du nom a le focus, Éc
   const { app, page } = await launch(s);
   try {
     await creerEspace(page, join(s.workspaces, 'Fenêtres'), 'Fenêtres');
-    await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Méthodes', exact: true }).click();
+    await rubrique(page, 'Méthodes');
     const utiliser = page.locator('[data-gallery-focus^="use:"]').first();
     await utiliser.focus();
     const jeton = await utiliser.getAttribute('data-gallery-focus');
@@ -143,7 +144,7 @@ test('aucun coffre : pas de bandeau d’avance, ni à l’accueil ni dans l’es
     await creerEspace(page, join(s.workspaces, 'Sans coffre'), 'Sans coffre');
     await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
     await expect(page.locator('.vault-banner')).toHaveCount(0);
-    await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
+    await rubrique(page, 'Projets');
     await expect(page.locator('.vault-banner')).toHaveCount(0);
     await controlerEcran(page, 'espace sans coffre');
   } finally {

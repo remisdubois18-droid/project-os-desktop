@@ -18,6 +18,7 @@ import { noteMethod, NOTE_METHOD_KEY } from '../fixtures/documents/method';
 import { EN, englishBody, mark, MIXED, run, runsOf } from '../fixtures/documents/word-langue';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -55,8 +56,8 @@ test('DOCX en anglais (langue notée par Word) : modifiable dans Project OS, lan
   await api(page, 'methods.importDefinition', { definition: noteMethod() });
   const projectId = (await api<{ id: string }>(page, 'projects.create', { name: 'Portail agents', code: 'POR', methodKey: NOTE_METHOD_KEY })).id;
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-  await nav.getByRole('button', { name: 'Projets', exact: true }).click();
-  await page.getByRole('button', { name: 'Portail agents' }).first().click();
+  await rubrique(nav, 'Projets');
+  await ouvrirProjet(page, 'Portail agents');
   await ongletProjet(page, 'Documents', { exact: true });
 
   // 1. Ajout par le geste réel, ouverture dans Project OS.

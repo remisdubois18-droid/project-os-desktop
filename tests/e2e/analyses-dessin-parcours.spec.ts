@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { hybride_1_0_0 } from '../../src/core/methods/library/hybride-1.0.0';
 import { launch, sandbox, shot } from './app';
+import { ouvrirProjet } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
@@ -79,6 +80,7 @@ test('analyses dessinées : Ishikawa en dessin, matrice en barres puis en grille
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await api(page, 'methods.importDefinition', { definition: hybride_1_0_0 });
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Hybride : jalons et itérations/ }).check();
@@ -159,7 +161,7 @@ test('analyses dessinées : Ishikawa en dessin, matrice en barres puis en grille
   await app.close();
   ({ app, page } = await launch(s));
   seen = await watch(page);
-  await page.getByRole('button', { name: 'Projet dessiné' }).first().click();
+  await ouvrirProjet(page, 'Projet dessiné');
   await openAnalysis(page, 'Causes des retards');
   await expect(page.locator('[data-analyses="editeur"] [data-ishikawa="dessin"] img')).toBeVisible();
   await page.locator('[data-analyses="liste"]').getByRole('button', { name: /Choix du logiciel/ }).click();

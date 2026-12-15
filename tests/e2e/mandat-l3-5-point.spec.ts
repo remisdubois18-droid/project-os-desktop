@@ -20,6 +20,7 @@ import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { makePdf } from '../fixtures/visionneuse/pdf-builder';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -47,6 +48,7 @@ async function start(page: Page, s: ReturnType<typeof sandbox>) {
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await api(page, 'methods.importDefinition', { definition: { ...withRecommendedDocuments(pilotageSimpleMethod()), key: 'essai.l35', name: 'Méthode du comité' } });
   const project = await api<{ id: string }>(page, 'projects.create', { name: 'Tablettes', methodKey: 'essai.l35', fields: {} });
   await api(page, 'people.add', { name: 'Marie Martin' });
@@ -61,8 +63,8 @@ async function start(page: Page, s: ReturnType<typeof sandbox>) {
   await api(page, 'items.transition', { id: planItem.id, rev: planItem.rev, to: 'valide' });
   await api(page, 'documents.importFile', { projectId: project.id, typeKey: 'document', sourcePath: pdf('recette.pdf'), title: 'Cahier de recette' });
   await api(page, 'report.create', { projectId: project.id, reportDate: '2027-05-14', weather: 'watch', weatherNote: 'Comité de mai' });
-  await page.getByRole('button', { name: 'Projets', exact: true }).click();
-  await page.getByRole('button', { name: 'Tablettes' }).first().click();
+  await rubrique(page, 'Projets');
+  await ouvrirProjet(page, 'Tablettes');
   return { project, late };
 }
 
@@ -137,8 +139,8 @@ test('Q26 et Q13 : point diffusé hors de l’avancement ; point de juin avec «
   ({ app, page } = await launch(s));
   await page.setViewportSize({ width: 1440, height: 900 });
   page.on('pageerror', (e) => erreurs.push(e.message));
-  await page.getByRole('button', { name: 'Projets', exact: true }).click();
-  await page.getByRole('button', { name: 'Tablettes' }).first().click();
+  await rubrique(page, 'Projets');
+  await ouvrirProjet(page, 'Tablettes');
   await ongletProjet(page, 'Tableau de bord');
   await expect(documentsLine(page)).toHaveText('1 terminé sur 2');
   await expect(page.getByTestId('avancement-editions')).toBeVisible();

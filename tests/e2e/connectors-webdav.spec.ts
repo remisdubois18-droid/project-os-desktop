@@ -14,6 +14,7 @@ import { CSV_BOM, csvLines, readCsvCell } from '../../src/core/domain/csv';
 import { decodeBytes, readTable } from '../../src/core/imports';
 import { startSimulatedWebdav } from '../helpers/simulated/webdav-server';
 import { launch, sandbox, shot } from './app';
+import { rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -50,7 +51,7 @@ test('fichier sur un serveur WebDAV : test, première synchronisation, conflit t
     const a2 = await api<It>(page, 'items.create', { projectId: project.id, typeKey: 'action', title: 'Choisir le prestataire', fields: { echeance: '2026-10-10' } });
 
     // 1. Nouvelle connexion : fichier sur un serveur WebDAV.
-    await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Connecteurs', exact: true }).click();
+    await rubrique(page, 'Connecteurs');
     await page.getByRole('button', { name: 'Nouvelle connexion' }).first().click();
     await page.getByLabel('Nom de la connexion').fill('Suivi sur le serveur');
     await page.getByLabel('Sur un serveur WebDAV (dont Nextcloud)').check();

@@ -11,6 +11,8 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { addDays } from '../../src/core/domain/dates';
 import { ROADMAP_METHOD_KEY, roadmapMethod } from '../fixtures/bao17/methods';
 import { isoToday, launch, sandbox, shot } from './app';
+import { rubriqueProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
 
 async function invoke<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -50,7 +52,7 @@ test('feuille de route : lignes, marques, aujourd’hui, conflit, ouverture du p
   const rev = (await invoke<{ project: { rev: number } }>(page, 'projects.get', { id: clos.id })).project.rev;
   await invoke(page, 'projects.close', { id: clos.id, rev, kind: 'approved', comment: 'Clôture pour l’essai.' });
 
-  await page.getByRole('button', { name: 'Portefeuille', exact: true }).click();
+  await rubrique(page, 'Portefeuille');
   await expect(page.getByRole('heading', { level: 1, name: 'Portefeuille' })).toBeVisible();
   // Les trois onglets d'avant gardent leur nom et leur ordre ; le nouveau vient après.
   await expect(page.getByRole('tab')).toHaveText(['Indicateurs', 'Dépendances', 'Charge partagée', 'Feuille de route', 'Priorités', 'Programmes', 'Arbitrages']);
@@ -78,7 +80,7 @@ test('feuille de route : lignes, marques, aujourd’hui, conflit, ouverture du p
   await page.evaluate(`localStorage.setItem('projectos.ui.theme', 'sombre')`);
   await page.reload();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Feuille de route', { timeout: 30_000 });
-  await page.getByRole('button', { name: 'Portefeuille', exact: true }).click();
+  await rubrique(page, 'Portefeuille');
   await page.getByRole('tab', { name: 'Feuille de route' }).click();
   await expect(page.locator('[data-roadmap-row]')).toHaveCount(3);
   expect(await page.evaluate('document.documentElement.dataset.theme')).toBe('dark');
@@ -86,7 +88,7 @@ test('feuille de route : lignes, marques, aujourd’hui, conflit, ouverture du p
   await page.evaluate(`localStorage.setItem('projectos.ui.theme', 'clair')`);
   await page.reload();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Feuille de route', { timeout: 30_000 });
-  await page.getByRole('button', { name: 'Portefeuille', exact: true }).click();
+  await rubrique(page, 'Portefeuille');
   await page.getByRole('tab', { name: 'Feuille de route' }).click();
 
   // Case commune : le projet clôturé apparaît.
@@ -98,7 +100,7 @@ test('feuille de route : lignes, marques, aujourd’hui, conflit, ouverture du p
 
   // Le conflit renvoie à l'onglet « Dépendances ».
   await page.locator('[data-roadmap-row="Travaux"]').getByRole('button', { name: /dépendance en conflit/ }).click();
-  await expect(page.getByRole('tab', { name: 'Dépendances' })).toHaveAttribute('aria-selected', 'true');
+  await expect(rubriqueProjet(page, 'Dépendances')).toHaveAttribute('aria-current', 'page');
 
   // Clavier : Entrée sur le nom du projet l'ouvre.
   await page.getByRole('tab', { name: 'Feuille de route' }).click();

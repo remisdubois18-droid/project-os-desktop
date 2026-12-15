@@ -14,6 +14,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { p, writeDocx } from '../fixtures/documents/docx-builder';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -28,7 +29,6 @@ async function api<T = Json>(page: Page, method: string, params?: unknown): Prom
     { method, params },
   ) as Promise<T>;
 }
-const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' });
 const frise = (page: Page) => page.getByRole('region', { name: 'Frise des étapes' });
 
 test('preuve exigée au jalon : visas nominatifs réglés au Studio, manque expliqué, visa reçu inscrit, V2 arrivée, passage', async () => {
@@ -67,7 +67,7 @@ test('preuve exigée au jalon : visas nominatifs réglés au Studio, manque expl
   await api(page, 'methods.createDraft', { key, version: '1.0.0', name: source.name, definition: source });
 
   // Studio, à l'écran : « Preuve exigée au jalon ».
-  await nav(page).getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await rubrique(page, 'Méthodes');
   await page.locator(`tr[data-method="${key}@1.0.0"]`).getByRole('button', { name: /Modifier/ }).click();
   await frise(page).getByRole('button', { name: /^1\. Cadrage/ }).click();
   const panneau = page.getByRole('region', { name: 'Étape Cadrage' });
@@ -96,7 +96,7 @@ test('preuve exigée au jalon : visas nominatifs réglés au Studio, manque expl
   const brouillon = await api(page, 'items.get', { id: pv.id });
   await api(page, 'items.transition', { id: pv.id, rev: brouillon.rev, to: 'valide' });
 
-  await nav(page).getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await page.locator('.project-card', { hasText: 'Recette réseau école' }).click();
   await ongletProjet(page, 'Étapes et jalons');
   const ligne = page.locator('[data-expected-documents] [data-evidence-level="visa"]');

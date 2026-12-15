@@ -6,9 +6,10 @@
 import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
 import { isoToday, kanbanSansStatut, launch, sandbox, shot } from './app';
+import { ouvrirProjet } from './helpers/espaces';
 import { applyHostedDisplay, dragCardToColumn } from './helpers/kanban';
 import { tabUntilFocused } from './helpers/keyboard';
-import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
+import { ongletProjet, ongletsProjet, rubriqueProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
 
 test('parcours complet de la tranche 1 avec redémarrage réel', async () => {
@@ -47,7 +48,7 @@ test('parcours complet de la tranche 1 avec redémarrage réel', async () => {
   await expect(page.getByRole('heading', { name: /Refonte intranet/ })).toBeVisible();
   await expect(page.getByText('Méthode simple · v1.7.0')).toBeVisible();
   await kanbanSansStatut(page, { name: 'Refonte intranet' }); // le parcours vérifie le rangement libre (K-LIBRE) ; le mode « Oui », par défaut depuis D-321, a ses propres essais
-  await expect(page.getByRole('tab', { name: 'Tableau de bord', selected: true })).toBeVisible();
+  await expect(rubriqueProjet(page, 'Tableau de bord').and(page.locator('[aria-current="page"]'))).toBeVisible();
   await ongletProjet(page, 'Actions');
 
   // 4. Création d'une action.
@@ -132,7 +133,7 @@ test('parcours complet de la tranche 1 avec redémarrage réel', async () => {
   ({ app, page } = await launch(s));
   await applyHostedDisplay(app);
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace DSI');
-  await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
+  await ouvrirProjet(page, 'Refonte intranet');
   await expect(page.getByText('Méthode simple · v1.7.0')).toBeVisible();
   await ongletProjet(page, 'Actions');
   const rowAfter = page.locator('.view-list tr[data-item-ref="A-1"]');
@@ -193,6 +194,7 @@ test('méthode vierge : projet utilisable sans configuration (UC-04)', async () 
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Méthode vierge/ }).check();
   await expect(page.getByText('Étapes : aucune étape imposée')).toBeVisible();
@@ -204,12 +206,10 @@ test('méthode vierge : projet utilisable sans configuration (UC-04)', async () 
   // Outils offerts à tout projet depuis D-259 (intégration D-260) : Points d'avancement, RAID, Sondages, Schémas ; « Analyses »
   // selon la méthode depuis D-264 (absent d'une méthode fournie sans le bloc, passage borné BAO-22 R-1).
   await expect.poll(async () => ongletsProjet(page)).toEqual([
-    { famille: 'Synthèse', onglets: ['Tableau de bord'] },
-    { famille: 'Travail', onglets: ['Liste', 'Kanban', 'Calendrier'] },
-    { famille: 'Pilotage', onglets: ['Points d’avancement', 'RAID', 'Registre des décisions', 'Dépendances', 'Sondages'] }, // D-317 : visas de documents
-    { famille: 'Documents', onglets: ['Documents', 'Schémas'] },
-    { famille: 'Projet', onglets: ['Fiche projet', 'Historique', 'Éléments supprimés', 'Imports'] },
-    { famille: 'Suivi', onglets: ['Communications'] },
+    // D-348 : trois familles ; D-317 : registre des décisions (visas de documents).
+    { famille: 'Piloter', onglets: ['Tableau de bord', 'Points d’avancement', 'Dépendances'] },
+    { famille: 'Gouverner', onglets: ['Fiche projet', 'RAID', 'Registre des décisions', 'Communications', 'Sondages', 'Historique'] },
+    { famille: 'Produire', onglets: ['Liste', 'Kanban', 'Calendrier', 'Documents', 'Schémas', 'Imports', 'Éléments supprimés'] },
   ]);
   await page.getByRole('button', { name: '+ Action' }).click();
   await page.getByRole('dialog').getByLabel('Titre').fill('Première action');
@@ -228,7 +228,7 @@ test('méthode vierge : projet utilisable sans configuration (UC-04)', async () 
   await app.close();
   ({ app, page } = await launch(s));
   await applyHostedDisplay(app);
-  await page.getByRole('button', { name: 'Projet minimal' }).first().click();
+  await ouvrirProjet(page, 'Projet minimal');
   await ongletProjet(page, 'Liste');
   await expect(page.locator('.view-list tr[data-item-ref="A-1"]')).toContainText('À faire');
   await ongletProjet(page, 'Kanban');
@@ -252,6 +252,7 @@ test('Kanban : changer l’étape d’une carte au clavier seul par la fiche, sa
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Méthode vierge/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
@@ -290,7 +291,7 @@ test('Kanban : changer l’étape d’une carte au clavier seul par la fiche, sa
   await app.close();
   ({ app, page } = await launch(s));
   await applyHostedDisplay(app);
-  await page.getByRole('button', { name: 'Projet clavier' }).first().click();
+  await ouvrirProjet(page, 'Projet clavier');
   await ongletProjet(page, 'Kanban');
   await expect(page.locator('.kanban-col[aria-label="Colonne À faire"] .kanban-card[data-item-ref="A-1"] [data-testid="kanban-card-step"]')).toHaveText('Statut « Fait »');
   await ongletProjet(page, 'Historique');

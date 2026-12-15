@@ -9,6 +9,7 @@ import { launch, sandbox, shot } from './app';
 import { dragCardToPosition } from './helpers/kanban';
 import { api, col, colId, colMenu, live, setupFree } from './helpers/t6-colonnes';
 import { ongletProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
 
 /** Titres des cartes affichées d'une colonne, de haut en bas. */
 const titles = (page: Page, columnId: string) => col(page, columnId).locator('.kanban-card .kanban-card-title').allTextContents();
@@ -94,7 +95,7 @@ test('trier par échéance, par titre, par création ; annuler ; relancer retrou
   // L'ordre est celui du disque : relancer l'application le retrouve.
   await app.close();
   ({ app, page } = await launch(s));
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await page.getByRole('button', { name: /Trier/ }).first().click();
   await ongletProjet(page, 'Kanban', { exact: true });
   await expect.poll(() => titles(page, todo)).toEqual(['Abeille', 'Mouton', 'Carte 1', 'Carte 2', 'Éléphant']);
@@ -153,7 +154,7 @@ test('leçon 6 : changer de projet remet à zéro la fenêtre « Trier » et le 
   await dialog.getByTestId('kanban-sort-submit').click();
   await expect(bar(page)).toBeVisible();
   // Un autre projet, puis retour : plus de message. Une fenêtre ouverte ne survit pas non plus.
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Tableau libre/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
@@ -162,7 +163,7 @@ test('leçon 6 : changer de projet remet à zéro la fenêtre « Trier » et le 
   await ongletProjet(page, 'Kanban', { exact: true });
   await expect(bar(page)).toHaveCount(0);
   await expect(page.getByRole('dialog', { name: /^Trier la colonne/ })).toHaveCount(0);
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await page.getByRole('button', { name: /Trier un/ }).first().click();
   await ongletProjet(page, 'Kanban', { exact: true });
   await expect(bar(page)).toHaveCount(0);

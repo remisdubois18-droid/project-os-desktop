@@ -17,6 +17,7 @@ import { ongletProjet } from './helpers/onglets-projet';
 import { api, type SurveyLite } from '../fixtures/sondages/e2e';
 import { cycleV_2_3_0 } from '../../src/core/methods/library';
 import { fromTemplate } from '../../src/core/surveys';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 interface ProposalLite {
   id: string;
@@ -47,8 +48,8 @@ test('atelier-exigence : depuis la synthèse d’un sondage, proposer une exigen
   const project = await api<{ id: string }>(page, 'projects.create', { name: 'Projet en V', methodKey: 'pret.cycle_v', fields: {} });
   const projectId = project.id;
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-  await nav.getByRole('button', { name: 'Projets', exact: true }).click();
-  await page.getByRole('button', { name: 'Projet en V' }).first().click();
+  await rubrique(nav, 'Projets');
+  await ouvrirProjet(page, 'Projet en V');
 
   const m = await api<{ meeting: { id: string; ref: string } }>(page, 'meetings.schedule', { projectId, title: 'Atelier des besoins', date: '2026-12-10' });
   const meetingId = m.meeting.id;

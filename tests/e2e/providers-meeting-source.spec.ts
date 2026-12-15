@@ -9,6 +9,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { startSimulatedAssistantServer } from '../helpers/simulated/assistant-server';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 const NOTES = 'Comité du lundi : Alice envoie le compte rendu avant le 5 octobre. Bob prépare le budget révisé.';
 
@@ -42,7 +43,7 @@ test('QA-04 : réunion source choisie dans « Assistants » → notes reprises, 
 
     // Fournisseur local vers le serveur simulé ; activation consentie.
     const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-    await nav.getByRole('button', { name: 'Services d’IA', exact: true }).click();
+    await rubrique(nav, 'Services d’IA');
     await page.locator('tr[data-provider="ollama"]').getByRole('button', { name: 'Configurer…' }).click();
     const cfg = page.getByRole('dialog');
     await cfg.getByLabel('Adresse du point d’accès').fill(server.base.openai);
@@ -58,8 +59,8 @@ test('QA-04 : réunion source choisie dans « Assistants » → notes reprises, 
     await expect(row).toContainText('Activée');
 
     // Assistant : réunion source choisie ; ses notes remplissent le texte ; envoi ; validation humaine.
-    await nav.getByRole('button', { name: 'Projets', exact: true }).click();
-    await page.getByRole('button', { name: 'Réunion assistée' }).first().click();
+    await rubrique(nav, 'Projets');
+    await ouvrirProjet(page, 'Réunion assistée');
     await ongletProjet(page, 'Assistant IA', { exact: true });
     await page.getByLabel('Réunion source (facultatif)').selectOption({ label: 'R-1 — Comité du lundi' });
     await expect(page.getByLabel('Compte rendu (texte envoyé)')).toHaveValue(NOTES);

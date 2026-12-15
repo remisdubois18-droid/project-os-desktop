@@ -19,6 +19,7 @@ import { addDays } from '../../src/core/domain/dates';
 import { ensureTestVault, isoToday, launch, sandbox, type Sandbox } from './app';
 import { pretCalendars } from './helpers/cal-pret-calendrier';
 import { tabUntilFocused } from './helpers/keyboard';
+import { rubrique } from './helpers/espaces';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -27,8 +28,6 @@ const marieBox = sandbox();
 const share = join(paulBox.root, 'partage');
 const reserved = join(share, 'projets-partages');
 
-const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' });
-const section = (page: Page, name: string) => nav(page).getByRole('button', { name, exact: true });
 
 async function stubChoose(app: ElectronApplication, path: string): Promise<void> {
   await app.evaluate(({ dialog }, dir) => {
@@ -96,7 +95,7 @@ async function recognizeOnScreen(page: Page): Promise<void> {
 }
 
 async function chooseSharedFolder(app: ElectronApplication, page: Page): Promise<void> {
-  await section(page, 'Dossier des documents').click();
+  await rubrique(page, 'Dossier des documents');
   const screen = page.locator('.documents-folder');
   await expect(screen.getByRole('heading', { name: 'Dossier des documents' })).toBeVisible();
   await stubChoose(app, share);
@@ -110,7 +109,7 @@ const frDay = (iso: string): string => iso.split('-').reverse().join('/');
 
 /** Ouvre la fiche d'un projet par l'accueil des projets. */
 async function openProject(page: Page, name: string): Promise<void> {
-  await section(page, 'Projets').click();
+  await rubrique(page, 'Projets');
   await page.getByRole('link', { name: new RegExp(name) }).or(page.getByRole('button', { name: new RegExp(`^${name}`) })).first().click();
   await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
 }
@@ -132,7 +131,7 @@ test('Paul donne un projet à Marie, Marie le reprend, le modifie et le rend, Pa
     const titles = ['Réserver le camion', 'Emballer la cuisine', 'Prévenir le voisin'];
     for (const title of titles) await invoke(p, 'items.create', { projectId: project.id, typeKey: 'action', title });
     await chooseSharedFolder(paul.app, p);
-    await section(p, 'Partage de projets').click();
+    await rubrique(p, 'Partage de projets');
     await expect(p.getByRole('heading', { name: 'Donner un projet', level: 2 })).toBeVisible();
     await expect(p.getByText('Aucun prêt ni don en cours sur ce poste.')).toBeVisible();
 
@@ -170,7 +169,7 @@ test('Paul donne un projet à Marie, Marie le reprend, le modifie et le rend, Pa
     await createSpace(m, marieBox, 'Espace de Marie', 'Marie');
     await ensureTestVault(m);
     await chooseSharedFolder(marie.app, m);
-    await section(m, 'Partage de projets').click();
+    await rubrique(m, 'Partage de projets');
     await m.getByRole('button', { name: 'Actualiser' }).click();
     const open = m.getByRole('button', { name: 'Voir ce que contient le fichier du projet Déménagement' });
     await expect(open).toBeVisible();
@@ -207,7 +206,7 @@ test('Paul donne un projet à Marie, Marie le reprend, le modifie et le rend, Pa
     for (const it of items) await invoke(m, 'items.update', { id: it.id, rev: it.rev, title: `${it.title} (Marie)` });
 
     /* ------------------------------------------------------------------ Marie rend */
-    await section(m, 'Partage de projets').click();
+    await rubrique(m, 'Partage de projets');
     const handBack = m.getByRole('button', { name: 'Rendre le projet Déménagement' });
     await expect(handBack).toBeVisible();
     await tabUntilFocused(m, handBack);
@@ -218,7 +217,7 @@ test('Paul donne un projet à Marie, Marie le reprend, le modifie et le rend, Pa
     expect(readdirSync(reserved).filter((f) => f.endsWith('.posprojet'))).toHaveLength(2);
 
     /* ------------------------------------------------------------------ Paul reprend la mise à jour */
-    await section(p, 'Partage de projets').click();
+    await rubrique(p, 'Partage de projets');
     await p.getByRole('button', { name: 'Actualiser' }).click();
     const entries = p.getByRole('list', { name: 'Fichiers de projet du dossier partagé' }).getByRole('listitem');
     await expect(entries).toHaveCount(2);
@@ -260,7 +259,7 @@ test('refus et divergence : le retour est refusé si Paul a écrit ; Prolonger, 
   const paul = await launch(paul2Box);
   const marie = await launch(marie2Box);
   const choose = async (app: ElectronApplication, page: Page): Promise<void> => {
-    await section(page, 'Dossier des documents').click();
+    await rubrique(page, 'Dossier des documents');
     const screen = page.locator('.documents-folder');
     await stubChoose(app, share2);
     await screen.getByRole('button', { name: 'Choisir un dossier…' }).click();
@@ -294,7 +293,7 @@ test('refus et divergence : le retour est refusé si Paul a écrit ; Prolonger, 
     await invokeConfirmed(p, 'items.update', { id: a.id, rev: a.rev, title: 'Réserver le camion (Paul)' });
 
     // Paul ouvre le retour de Marie : refusé, « a changé sur ce poste », rien n'est écrit.
-    await section(p, 'Partage de projets').click();
+    await rubrique(p, 'Partage de projets');
     await p.getByRole('button', { name: 'Actualiser' }).click();
     const list = p.getByRole('list', { name: 'Fichiers de projet du dossier partagé' }).getByRole('listitem');
     await expect(list).toHaveCount(2);
@@ -352,7 +351,7 @@ test('refus et divergence : le retour est refusé si Paul a écrit ; Prolonger, 
     const other2 = await invoke(p, 'projects.create', { name: 'Troisième chantier', code: 'TRO', methodKey: 'builtin.simple' });
     await invoke(p, 'projectfile.deposit', { projectId: other1.id, plain: true });
     await invoke(p, 'projectfile.deposit', { projectId: other2.id, plain: true });
-    await section(m, 'Partage de projets').click();
+    await rubrique(m, 'Partage de projets');
     await m.getByRole('button', { name: 'Actualiser' }).click();
     await m.getByRole('button', { name: 'Voir ce que contient le fichier du projet Autre chantier' }).click();
     const reason = m.getByLabel(/Pourquoi reprenez-vous ce projet/);

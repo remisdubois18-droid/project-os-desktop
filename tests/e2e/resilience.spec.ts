@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 /** Remplace les dialogues natifs du processus principal (enregistrement, ouverture de fichier ou dossier). */
 async function stubDialogs(app: ElectronApplication, paths: { save?: string; open?: string }): Promise<void> {
@@ -60,7 +61,7 @@ test('sauvegarde, restauration sur une nouvelle installation et journal filtré'
 
   // Sauvegarde depuis l'écran, avec le dialogue d'enregistrement simulé : mot de passe + confirmation (SEC-01).
   const PW = 'mot-de-passe-e2e';
-  await page.getByRole('button', { name: 'Sauvegarde et restauration' }).click();
+  await rubrique(page, 'Sauvegarde et restauration');
   await expect(page.getByRole('heading', { name: 'Sauvegarde et restauration', level: 1 })).toBeVisible();
   await stubDialogs(app, { save: archive });
   const saveCard = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Sauvegarder cet espace' }) });
@@ -90,7 +91,7 @@ test('sauvegarde, restauration sur une nouvelle installation et journal filtré'
   await expect(page.getByRole('alert')).toContainText('n’est pas une sauvegarde Project OS');
 
   // Le journal trace la sauvegarde et la modification (avant/après).
-  await page.getByRole('button', { name: 'Journal', exact: true }).click();
+  await rubrique(page, 'Journal');
   await expect(page.getByRole('heading', { name: 'Journal', level: 1 })).toBeVisible();
   await expect(page.getByText('Intégrité vérifiée')).toBeVisible();
   const journal = page.locator('.history-audit-table');
@@ -131,7 +132,7 @@ test('sauvegarde, restauration sur une nouvelle installation et journal filtré'
   await expect(page.locator('.sidebar-footer')).toContainText('Dominique Test');
 
   // Données visibles dans les vues.
-  await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
+  await ouvrirProjet(page, 'Refonte intranet');
   await ongletProjet(page, 'Actions');
   const restoredRow = page.locator('.view-list tr[data-item-ref="A-1"]');
   await expect(restoredRow).toContainText('Recenser les besoins des services');
@@ -149,7 +150,7 @@ test('sauvegarde, restauration sur une nouvelle installation et journal filtré'
   await expect(page.locator('.view-list tr[data-item-ref="A-2"]')).toContainText('Action de Dominique');
 
   // Journal : filtre par projet puis par auteur ; détail avant/après.
-  await page.getByRole('button', { name: 'Journal', exact: true }).click();
+  await rubrique(page, 'Journal');
   const journal2 = page.locator('.history-audit-table');
   await page.getByLabel('Projet', { exact: true }).selectOption({ label: 'Refonte intranet' });
   await expect(page.getByText('4 événements')).toBeVisible();
@@ -191,13 +192,13 @@ test('sauvegarde, restauration sur une nouvelle installation et journal filtré'
   await keyPrompt.getByLabel('Se souvenir sur ce poste').check();
   await keyPrompt.getByRole('button', { name: 'Ouvrir l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace DSI');
-  await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
+  await ouvrirProjet(page, 'Refonte intranet');
   await ongletProjet(page, 'Actions');
   await expect(page.locator('.view-list tr[data-item-ref="A-2"]')).toContainText('Action de Dominique');
 
   // Restauration comme copie (R-14, EC-35) de la même sauvegarde, l'espace restauré restant connu du poste :
   // nom choisi, nouvel identifiant, historique conservé et copie inscrite au journal.
-  await page.getByRole('button', { name: 'Sauvegarde et restauration' }).click();
+  await rubrique(page, 'Sauvegarde et restauration');
   await page.getByRole('button', { name: 'Restaurer une sauvegarde…' }).click();
   const restoreCopy = page.getByRole('dialog', { name: 'Restaurer une sauvegarde' });
   await stubDialogs(app, { open: archive });
@@ -215,11 +216,11 @@ test('sauvegarde, restauration sur une nouvelle installation et journal filtré'
   await expect(copyDone).toContainText(copyTarget);
   await copyDone.getByRole('button', { name: 'Ouvrir l’espace restauré' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace DSI — essai');
-  await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
+  await ouvrirProjet(page, 'Refonte intranet');
   await ongletProjet(page, 'Actions');
   await expect(page.locator('.view-list tr[data-item-ref="A-1"]')).toContainText('Recenser les besoins des services');
   await expect(page.locator('.view-list tr[data-item-ref="A-2"]')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Journal', exact: true }).click();
+  await rubrique(page, 'Journal');
   const journal3 = page.locator('.history-audit-table');
   const copied = journal3.locator('tr', { hasText: 'Restauration comme copie' });
   await expect(copied).toContainText('Dominique Test');

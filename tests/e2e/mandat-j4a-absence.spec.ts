@@ -11,6 +11,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
+import { rubrique } from './helpers/espaces';
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -40,7 +41,7 @@ const roles = (page: Page) => page.locator('[data-phases="roles"]');
 const ligne = (page: Page, cle: string) => roles(page).locator(`tr[data-role="${cle}"]`);
 
 async function ouvrirProjet(page: Page) {
-  await page.getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await page.locator('.project-card', { hasText: 'Square des Tilleuls' }).click();
   await ongletProjet(page, 'Étapes et jalons');
 }

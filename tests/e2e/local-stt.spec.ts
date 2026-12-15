@@ -12,6 +12,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { LOCAL_STT_MODEL_FILES, LOCAL_STT_SAMPLE_RATE, LOCAL_STT_VAD_FILE } from '../../src/core/providers/localStt';
 import { encodeWavPcm16Mono } from '../../src/core/recordings/wav';
 import { launch, sandbox, shot } from './app';
+import { rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -67,7 +68,7 @@ test('transcription locale : contrôle du moteur sans réseau, activation consen
 
     // 1. Fournisseurs : le moteur embarqué est configurable ; son réglage n'a ni adresse ni clé.
     const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-    await nav.getByRole('button', { name: 'Services d’IA', exact: true }).click();
+    await rubrique(nav, 'Services d’IA');
     const row = page.locator('[data-provider="transcription-local"]');
     await expect(row.locator('.badge')).toHaveText('Testé (tests automatisés du dépôt)');
     await row.getByRole('button', { name: 'Configurer…' }).click();
@@ -91,7 +92,7 @@ test('transcription locale : contrôle du moteur sans réseau, activation consen
     await expect(configRow).toContainText('Activée');
 
     // 3. Enregistrement : import de l'audio, puis transcription locale — aperçu « aucune donnée ne quitte le poste ».
-    await nav.getByRole('button', { name: 'Enregistrements', exact: true }).click();
+    await rubrique(nav, 'Enregistrements');
     await page.getByLabel('Projet', { exact: true }).selectOption({ label: 'Refonte' });
     await page.getByLabel('Réunion', { exact: true }).selectOption({ index: 1 });
     await stubOpenDialog(app, audio);

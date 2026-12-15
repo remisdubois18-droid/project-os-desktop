@@ -12,6 +12,7 @@ import { addDays, formatDateFr } from '../../src/core/domain/dates';
 import { roadmapMethod } from '../fixtures/bao17/methods';
 import { isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
 
 const EXPECTED = 'Fin de l’étape « Cadrage »';
 const KEY = 'essai.bao13_libelle_jalon';
@@ -43,7 +44,7 @@ function method(): MethodDefinition {
 }
 
 async function openRoadmap(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Portefeuille', exact: true }).click();
+  await rubrique(page, 'Portefeuille');
   await page.getByRole('tab', { name: 'Feuille de route' }).click();
   await expect(page.locator('[data-roadmap-row="Travaux"]')).toBeVisible();
 }

@@ -13,6 +13,7 @@ import type { TimesheetWeek } from '../../src/core/contracts/api/timesheets';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -37,6 +38,7 @@ async function openSpace(page: Page, s: { workspaces: string }, name: string) {
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await api(page, 'methods.importDefinition', { definition: pilotageSimpleMethod() });
   const project = await api<{ id: string }>(page, 'projects.create', { name: 'Chantier', methodKey: 'exemple.simple_pilotage', fields: {} });
   const action = (title: string, fields: Record<string, string | number>) => api<{ id: string; ref: string }>(page, 'items.create', { projectId: project.id, typeKey: 'action', title, fields });
@@ -48,8 +50,8 @@ async function openSpace(page: Page, s: { workspaces: string }, name: string) {
 }
 
 async function openTab(page: Page) {
-  await page.getByRole('button', { name: 'Projets', exact: true }).click();
-  await page.getByRole('button', { name: 'Chantier' }).first().click();
+  await rubrique(page, 'Projets');
+  await ouvrirProjet(page, 'Chantier');
   await ongletProjet(page, 'Temps', { exact: true });
   await page.getByLabel('Aller à la semaine du').fill(WED);
   await expect(page.locator('[data-timesheets="titre-semaine"]')).toContainText('Semaine du 16 au 22 novembre 2026');
@@ -226,6 +228,7 @@ test('R-a (D-265, question 14) : méthode qui coche « compter les terminés » 
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   const def = structuredClone(pilotageSimpleMethod()) as ReturnType<typeof pilotageSimpleMethod> & { modules: { finance: { workload: { includeDone?: boolean } } } };
   def.key = 'exemple.simple_pilotage_termines';
   def.name = 'Méthode simple — terminés comptés';
@@ -236,8 +239,8 @@ test('R-a (D-265, question 14) : méthode qui coche « compter les terminés » 
   await api(page, 'items.create', { projectId: project.id, typeKey: 'action', title: 'Ouvert', fields: { responsable: 'Claire', charge: 1 } });
   const started = await api<{ rev: number }>(page, 'items.transition', { id: livre.id, rev: livre.rev, to: 'en_cours' });
   await api(page, 'items.transition', { id: livre.id, rev: started.rev, to: 'terminee' });
-  await page.getByRole('button', { name: 'Projets', exact: true }).click();
-  await page.getByRole('button', { name: 'Chantier' }).first().click();
+  await rubrique(page, 'Projets');
+  await ouvrirProjet(page, 'Chantier');
   await ongletProjet(page, 'Charge', { exact: true });
   const unscheduled = page.locator('[data-finance="non-planifiee"] li');
   // Mandat D-288, tranche l4-1b : élément sans date, sous « Charge non planifiée (sans date) ».

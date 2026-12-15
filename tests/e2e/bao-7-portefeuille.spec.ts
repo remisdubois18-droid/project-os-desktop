@@ -8,6 +8,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox } from './app';
+import { rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -33,12 +34,13 @@ test('portefeuille : colonne « Météo » lue, « — » sans point, lien vers 
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   const alpha = (await api<{ id: string }>(page, 'projects.create', { name: 'Alpha', code: 'ALP', methodKey: 'builtin.simple' })).id;
   await api(page, 'projects.create', { name: 'Bêta', code: 'BET', methodKey: 'builtin.simple' });
   await api(page, 'report.create', { projectId: alpha, reportDate: '2026-11-01', weather: 'good', weatherNote: 'Ancien point' });
   await api(page, 'report.create', { projectId: alpha, reportDate: '2026-11-19', weather: 'watch', weatherNote: 'Comité jeudi' });
 
-  await page.getByRole('button', { name: 'Portefeuille', exact: true }).click();
+  await rubrique(page, 'Portefeuille');
   await expect(page.getByRole('heading', { level: 1, name: 'Portefeuille' })).toBeVisible();
   const table = page.locator('[data-portfolio="projets"]');
   await expect(table.locator('thead th').nth(1)).toHaveText('Météo');

@@ -1,9 +1,9 @@
 /**
- * Modèle de menu tenu par U (chantier U, lot U3 ; ADR-U1 v3 §6, §8) : entrées propres au cadre de l'espace et capacité
- * témoin de chaque rubrique connue (méthode de lecture principale de l'écran), pour le masquage par défaut des rubriques
- * refusées. Ce tableau ne crée aucun droit ; une rubrique sans témoin (module nouveau, extension) n'est jamais masquée.
+ * Modèle du menu (chantier U, lot U3 ; D-348, cinq espaces) : entrées propres au cadre de l'espace, route de chaque entrée,
+ * espace de chaque écran.
  */
 import { SHELL_KEYS } from '../../../core/ui/templates';
+import { spaceOfEntry, type SpaceKey } from '../../../core/ui/spaces';
 import type { LeaveGuard, Route } from '../navigation';
 
 /** Entrées du cadre de l'espace, avec leur libellé et leur écran. */
@@ -11,50 +11,48 @@ export const SHELL_ENTRIES: { key: string; label: string; route: Route }[] = [
   { key: SHELL_KEYS.myWork, label: 'Mon travail', route: { kind: 'my-work' } },
   { key: SHELL_KEYS.projects, label: 'Projets', route: { kind: 'projects' } },
   { key: SHELL_KEYS.meetings, label: 'Réunions', route: { kind: 'meetings' } },
-  { key: SHELL_KEYS.all, label: 'Toutes les rubriques', route: { kind: 'all-sections' } },
   { key: SHELL_KEYS.help, label: 'Aide', route: { kind: 'help' } },
 ];
-
-/**
- * Capacité témoin des rubriques connues (clé de rubrique → méthode d'API lue par l'écran). « Membres et rôles »
- * (`access`) n'en a pas : elle porte « Choisir mon compte », jamais masqué (R-51 ; ADR-U1 §9, point 1).
- */
-export const WITNESS: Readonly<Record<string, string>> = {
-  portfolio: 'portfolio.overview',
-  imports: 'imports.list',
-  connectors: 'connectors.list',
-  studio: 'methods.list',
-  extensions: 'extensions.list',
-  providers: 'providers.list',
-  'assistant-ia': 'providers.list',
-  recordings: 'recordings.list',
-  documents: 'documents.listTemplates',
-  journal: 'history.list',
-  backup: 'backup.listAutomatic',
-};
 
 /** Route d'une entrée du menu (entrée du cadre ou rubrique d'un module). */
 export function routeOf(key: string): Route {
   return SHELL_ENTRIES.find((e) => e.key === key)?.route ?? { kind: 'section', key };
 }
 
-/** Clé de l'entrée du menu correspondant à l'écran affiché (pour la marquer « active »). */
+/** Clé de l'entrée du menu correspondant à l'écran affiché (pour la marquer « active ») ; `null` dans l'espace « Projet ». */
 export function keyOfRoute(route: Route): string | null {
   switch (route.kind) {
     case 'my-work':
       return SHELL_KEYS.myWork;
     case 'projects':
-    case 'project':
       return SHELL_KEYS.projects;
+    case 'project':
+    case 'project-choice':
+      return null;
     case 'meetings':
       return SHELL_KEYS.meetings;
-    case 'all-sections':
-      return SHELL_KEYS.all;
     case 'help':
       return SHELL_KEYS.help;
     case 'section':
       return route.key;
   }
+}
+
+/**
+ * Espace d'un écran (D-348). Un projet ouvert, ou le choix d'un projet, est dans « Projet » ; « Aide » n'appartient à aucun
+ * espace : `null` (l'espace d'où l'on vient reste marqué par l'appelant).
+ */
+export function spaceOfRoute(route: Route): SpaceKey | null {
+  if (route.kind === 'project' || route.kind === 'project-choice') return 'projet';
+  if (route.kind === 'help') return null;
+  const key = keyOfRoute(route);
+  return key === null ? null : spaceOfEntry(key);
+}
+
+/** Écran d'arrivée d'un espace ouvert pour la première fois : sa première rubrique ; « Projet » : le choix d'un projet. */
+export function spaceLandingRoute(space: SpaceKey, firstEntry: string | undefined): Route {
+  if (space === 'projet') return { kind: 'project-choice' };
+  return firstEntry ? routeOf(firstEntry) : { kind: 'my-work' };
 }
 
 /**

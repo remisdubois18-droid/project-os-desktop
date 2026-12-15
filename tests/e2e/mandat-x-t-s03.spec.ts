@@ -12,6 +12,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -41,8 +42,8 @@ test('S03 : demande rejetée avec son motif, sans écart ; reprise approuvée ; 
     const project = await api<{ id: string }>(page, 'projects.create', { name: 'Portail des usagers', methodKey: 'builtin.phases' });
     await api(page, 'items.create', { projectId: project.id, typeKey: 'livrable', title: 'Paiement en ligne', fields: { echeance: '2027-04-15' } });
     const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-    await nav.getByRole('button', { name: 'Projets', exact: true }).click();
-    await page.getByRole('button', { name: 'Portail des usagers' }).first().click();
+    await rubrique(nav, 'Projets');
+    await ouvrirProjet(page, 'Portail des usagers');
     const dialog = page.getByRole('dialog');
 
     // Référence initiale.

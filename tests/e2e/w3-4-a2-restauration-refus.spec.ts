@@ -9,6 +9,7 @@ import { copyFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } fro
 import { join } from 'node:path';
 import { launch, sandbox, shot } from './app';
 import { controlerEcran } from './helpers/w3-4-controles';
+import { rubrique } from './helpers/espaces';
 
 async function stub(app: ElectronApplication, p: { save?: string; open?: string }): Promise<void> {
   await app.evaluate(({ dialog }, q) => {
@@ -36,7 +37,7 @@ test('restauration : sauvegarde tronquée et dossier non vide refusés avec un m
     await page.locator('#ws-remember').check();
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace');
-    await page.getByRole('button', { name: 'Sauvegarde et restauration' }).click();
+    await rubrique(page, 'Sauvegarde et restauration');
     await stub(app, { save: archive });
     const carte = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Sauvegarder cet espace' }) });
     await carte.getByLabel('Mot de passe de la sauvegarde').fill(PW);

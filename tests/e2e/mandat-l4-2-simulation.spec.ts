@@ -18,6 +18,7 @@ import { periodOf } from '../../src/core/finance/workload';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { isoToday, launch, sandbox, shot } from './app';
 import { setPersonCapacity } from './helpers/capacite';
+import { rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -42,6 +43,7 @@ test('simuler un arbitrage : report et reprise du retard (A) contre réaffectati
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await api(page, 'methods.importDefinition', { definition: pilotageSimpleMethod() });
   const jaures = await api<{ id: string }>(page, 'projects.create', { name: 'École Jaurès', methodKey: 'exemple.simple_pilotage', fields: {} });
   const ferry = await api<{ id: string }>(page, 'projects.create', { name: 'École Ferry', methodKey: 'exemple.simple_pilotage', fields: {} });
@@ -61,7 +63,7 @@ test('simuler un arbitrage : report et reprise du retard (A) contre réaffectati
   const itemsBefore = JSON.stringify(await Promise.all([cablage, ancien, baies, point].map((x) => api<{ fields: unknown; rev: number }>(page, 'items.get', { id: x.id }))));
 
   // Geste du chef de projet : Claire est en surcharge ; il ouvre la simulation depuis sa ligne.
-  await page.getByRole('button', { name: 'Portefeuille', exact: true }).click();
+  await rubrique(page, 'Portefeuille');
   await page.getByRole('tab', { name: 'Charge partagée' }).click();
   const claire = page.locator('tr[data-resource="Claire"]');
   await expect(page.locator('[data-portfolio="surcharges"]')).toContainText('Surcharge : Claire');

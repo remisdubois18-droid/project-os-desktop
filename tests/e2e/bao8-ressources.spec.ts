@@ -19,6 +19,7 @@ import { withRecommendedFinance } from '../../src/core/finance/recommended';
 import { readSheet } from '../../src/core/imports/xlsx';
 import { zipEntries } from '../fixtures/formats/odf-builder';
 import { launch, sandbox, shot } from './app';
+import { ouvrirProjet } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
@@ -52,6 +53,7 @@ test('budget : coût des ressources en totaux (sans taux, avec taux, compte sans
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   const draft = await api<{ key: string; version: string; definition: MethodDefinition }>(page, 'methods.createDraft', { from: { key: 'builtin.simple', version: '1.3.0' }, key: 'test.bao8r', name: 'Méthode budget et ressources' });
   await api(page, 'methods.updateDraft', { key: draft.key, version: draft.version, definition: withRecommendedFinance(draft.definition) });
   await api(page, 'methods.publish', { key: draft.key, version: draft.version });
@@ -89,7 +91,7 @@ test('budget : coût des ressources en totaux (sans taux, avec taux, compte sans
   await api(page, 'resources.setRate', { personId: marie, amount: 450, currency: '€', unit: 'j' });
   await api(page, 'resources.setRate', { personId: paul, amount: 300, currency: '€', unit: 'j' });
   await page.reload();
-  await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
+  await ouvrirProjet(page, 'Refonte intranet');
   await ongletProjet(page, 'Budget');
   await expect(section).toHaveAttribute('data-finance-resources', 'shown');
   await expect(section.locator('[data-finance="cout-ressources-resources_cost"] .finance-kpi-value')).toHaveText(/^4\s800\s€$/);

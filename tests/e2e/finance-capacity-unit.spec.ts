@@ -8,6 +8,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { withRecommendedFinance } from '../../src/core/finance/recommended';
 import { launch, sandbox } from './app';
+import { ouvrirProjet } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
 import { setPersonCapacity } from './helpers/capacite';
 
@@ -54,7 +55,7 @@ test('capacité saisie dans une autre unité : signalée, non appliquée, ressai
   const detail = await api<{ project: { rev: number } }>(page, 'projects.get', { id: project.id });
   await api(page, 'projects.migrate', { id: project.id, rev: detail.project.rev, toVersion: v2.version });
 
-  await page.getByRole('button', { name: 'Projet chargé' }).first().click();
+  await ouvrirProjet(page, 'Projet chargé');
   await ongletProjet(page, 'Charge', { exact: true });
   const ignored = page.locator('[data-finance="capacites-ignorees"]');
   await expect(ignored).toContainText('Capacités non appliquées');

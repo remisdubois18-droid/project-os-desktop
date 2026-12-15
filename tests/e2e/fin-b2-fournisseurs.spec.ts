@@ -10,6 +10,7 @@ import { startSimulatedAssistantServer } from '../helpers/simulated/assistant-se
 import { launch, sandbox } from './app';
 import { call, ok, refused } from './helpers/fin-b2-api';
 import { ongletsProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 interface Config { id: string; rev: number; enabled: boolean; consent: { assistants?: string[] } | null; lastTest: { ok?: boolean } | null }
 interface Preview { fingerprint: string }
@@ -35,8 +36,8 @@ test('UC-40, UC-41 : essentiel intact sans fournisseur ; aucun appel sans test, 
     const item = await ok<{ id: string }>(page, 'items.create', { projectId: project.id, typeKey: 'action', title: 'Action sans IA' });
     await ok(page, 'meetings.schedule', { projectId: project.id, title: 'Comité', date: '2026-10-01' });
     expect(await ok<unknown[]>(page, 'providers.list', {})).toEqual([]);
-    await page.getByRole('button', { name: 'Projets', exact: true }).click();
-    await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
+    await rubrique(page, 'Projets');
+    await ouvrirProjet(page, 'Refonte intranet');
     await expect(page.getByRole('heading', { level: 1, name: 'Refonte intranet' })).toBeVisible();
     await expect.poll(async () => (await ongletsProjet(page)).flatMap((f) => f.onglets)).not.toContain('Assistant IA');
     // Sans connexion, aucun envoi n'est possible : refus du serveur de l'application.
