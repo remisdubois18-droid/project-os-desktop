@@ -10,7 +10,7 @@
  * l'export reste un geste distinct ; la fenêtre d'enregistrement annulée n'écrit rien et n'affiche aucune erreur.
  */
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
-import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { MethodDefinition } from '../../src/core/contracts/method';
@@ -46,20 +46,13 @@ async function stubSave(app: ElectronApplication, save: string | null): Promise<
 }
 
 /** Le temps passe : l'horloge du processus principal (celle du service) avance de `days` jours. Harnais seulement. */
-async function avancer(app: ElectronApplication, days: number): Promise<void> {
-  await app.evaluate((_e, ms) => {
-    const Real = Date;
-    class Later extends Real {
-      constructor(...a: unknown[]) {
-        if (a.length === 0) super(Real.now() + ms);
-        else super(...(a as [string]));
-      }
-      static override now(): number {
-        return Real.now() + ms;
-      }
-    }
-    (globalThis as unknown as { Date: DateConstructor }).Date = Later as unknown as DateConstructor;
-  }, days * 86_400_000);
+/**
+ * Horloge avancée de `days` jours dans le processus principal et dans celui de la partie locale (US-017) : le décalage est écrit
+ * dans le fichier lu par `helpers/horloge-decalee.cjs`, chargé dans la partie locale par `PROJECT_OS_E2E_BACKEND_REQUIRE`.
+ */
+async function avancer(clockFile: string, days: number): Promise<void> {
+  writeFileSync(clockFile, String(days * 86_400_000));
+  await new Promise((r) => setTimeout(r, 300));
 }
 
 function methodeRoles(): MethodDefinition {
@@ -85,7 +78,11 @@ test('COPIL publié, transcription effacée par la conservation, rôles du proje
   mkdirSync(join(s.root, 'sorties'), { recursive: true });
   const vtt = join(s.root, 'recus', 'copil-partenaire.vtt');
   copyFileSync(join(FIX, 'copil-partenaire.vtt'), vtt);
-  const { app, page } = await launch(s);
+  // Horloge décalable (US-017) : l'aiguillage d'essai est ignoré par l'application installée.
+  test.skip(!!process.env.PROJECT_OS_E2E_EXECUTABLE, 'application installée : l’horloge des essais ne peut pas y être décalée (aiguillage d’essai ignoré)');
+  const clockFile = join(s.root, 'decalage-horloge.txt');
+  writeFileSync(clockFile, '0');
+  const { app, page } = await launch(s, { env: { PROJECT_OS_E2E_BACKEND_REQUIRE: join(__dirname, 'helpers', 'horloge-decalee.cjs'), POS_E2E_CLOCK_FILE: clockFile } });
   try {
     await page.getByLabel('Nom de l’espace').fill('Espace partenaire');
     await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace partenaire'));
@@ -160,7 +157,7 @@ test('COPIL publié, transcription effacée par la conservation, rôles du proje
     await page.locator('[data-retention="transcript"]').getByRole('button', { name: 'Aperçu de ce qui serait supprimé' }).click();
     await expect(page.getByLabel('Aperçu de la conservation : Transcriptions')).toContainText('Rien ne serait supprimé maintenant.');
     // Trois jours plus tard : la règle s'applique.
-    await avancer(app, 3);
+    await avancer(clockFile, 3);
     await page.locator('[data-retention="transcript"]').getByRole('button', { name: 'Aperçu de ce qui serait supprimé' }).click();
     const apply = page.locator('[data-retention="transcript"]').getByRole('button', { name: /^Appliquer la règle \(1 élément\)$/ });
     await apply.click();

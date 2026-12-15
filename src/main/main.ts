@@ -5,14 +5,13 @@
 import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeImage, Notification, safeStorage, screen, session, Tray, type MenuItemConstructorOptions } from 'electron';
 import { userInfo } from 'node:os';
 import { join } from 'node:path';
-import { BackendApp } from '../backend/app/backend-app';
+import { BackendClient } from './backend-client';
+import { forkBackendProcess, type BackendProcess } from './backend-host';
+import { loadStationKey } from './station-key';
 import { displayMediaGrant } from '../backend/app/media-gate';
 import { configureTechLog, logTech } from '../backend/app/tech-log';
-import { FileSecretStore, safeStorageCipher } from '../backend/app/secrets';
-import { configureSqliteBinding } from '../backend/db/sqlite';
+import { safeStorageCipher } from '../backend/app/secrets';
 import { aclStatusMessage, hardenStationStorage, stationAclNotices } from '../backend/util/acl';
-import { refusedSecrets, VaultManager } from '../backend/app/vault';
-import { registerExtensionHost } from '../backend/modules/extensions/host-port';
 import { IPC_EVENT_CHANNEL, IPC_INVOKE_CHANNEL, type AppEventMap } from '../core/contracts/bridge';
 import { createExtensionHost } from './extension-host';
 import { BoardDesktopReminders, readBoardSettings, writeBoardSettings } from './board-reminders';
@@ -21,14 +20,12 @@ import { DesktopReminders, electronNotificationPort, recordingNotificationPort }
 import { BackgroundMode, electronLoginItem, LOCKED_REMINDER_TEXT, lockedReminderDue, recordingLoginItem, startedInBackground, TRAY_ICON_16, TRAY_ICON_32, type LoginItemPort, type TrayFactory } from './background';
 import { ElectronHtmlPrinter } from './print-host';
 import { createCommunicationsHandlers, createShellHandlers } from './shell-handlers';
-import { documentsFolderOf } from '../backend/workspace/integrity';
 import { deferQuitForSecret, SecretClipboard } from './secret-clipboard';
 import { devUrlOk, IPC_PARAMS_MAX_BYTES, isTrustedSender as trustedUrl, measureIpcBytes, weakeningSwitchesPresent } from './trust';
 import { choosePublicDisplay, describeDisplays, isMainWindowSender, parseDisplayRequest, parsePublicState, planDisplayChange, PUBLIC_KEY_EVENT, PUBLIC_SCREEN_METHODS, PUBLIC_STATE_CHANNEL, PublicScreenRelay, publicScreenMode, publicWindowKey, type DisplayChoice, type PublicPlacement } from './public-screen';
 import { toIsoDate } from '../core/domain/dates';
 import { useBundledDictionaries } from './spellcheck';
 import { electronNodeProcessHost } from './node-process-host';
-import { registerNodeProcessHost } from '../backend/util/node-process';
 
 const APP_NAME = 'Project OS';
 // En mode empaqueté, aucune variable d'environnement n'aiguille la page chargée ni les dossiers de données
@@ -81,6 +78,8 @@ let mainWindow: BrowserWindow | null = null;
 const CLOSE_REQUEST_CHANNEL = 'pos:window-close-request';
 const CLOSE_ANSWER_CHANNEL = 'pos:window-close-answer';
 const CLOSE_ANSWER_TIMEOUT_MS = 3000;
+/** Attente au plus de la fermeture propre de la partie locale avant de quitter (US-017). */
+const SHUTDOWN_WAIT_MS = 15_000;
 let closeConfirmed = false;
 // Arrêt demandé au niveau de l'application (`app.quit()` : arrêt système, relance, harnais d'essai) : la fenêtre se ferme sans question.
 // La croix, Alt+F4 et « Fichier > Quitter » ferment la fenêtre d'abord : ils passent par la garde.
@@ -128,7 +127,12 @@ function requestQuit(): void {
   if (!mainWindow.isVisible()) showMainWindow();
   mainWindow.close();
 }
-let backend: BackendApp | null = null;
+/**
+ * Partie locale (réglages, espace, base chiffrée, modules) : dans un processus séparé depuis US-017 (D-331), pour que la
+ * fenêtre ne se fige jamais pendant une requête longue. Le principal n'en garde qu'un miroir et relaie les appels.
+ */
+let backend: BackendClient | null = null;
+let backendProcess: BackendProcess | null = null;
 /** Hôte isolé des extensions à code (chantier N, demande N-1) : sans lui, toute exécution échoue explicitement. */
 let extensionHost: ReturnType<typeof createExtensionHost> | null = null;
 /** Secret copié dans le presse-papiers du poste (`shell.copySecret`, P-8) : effacé s'il y est encore. */
@@ -541,7 +545,7 @@ if (!app.requestSingleInstanceLock()) {
     }
   });
 
-  app.whenReady().then(() => {
+  app.whenReady().then(async () => {
     // Écran de projection débranché ou rebranché pendant la séance (L2bis-D8).
     screen.on('display-removed', onDisplaysChanged);
     screen.on('display-added', onDisplaysChanged);
@@ -581,9 +585,6 @@ if (!app.requestSingleInstanceLock()) {
     });
     // Périphériques (USB, série, HID, Bluetooth…) et téléchargements : jamais depuis l'interface (SEC-A-4).
     session.defaultSession.setDevicePermissionHandler(() => false);
-    // Processus Node séparés (transcription, XLSB, lecteur ONE) par `utilityProcess` : aucun ne dépend du fusible
-    // RunAsNode, coupé à la construction (SEC-02).
-    registerNodeProcessHost(electronNodeProcessHost);
     // Correcteur orthographique sans réseau (SEC-03) : dictionnaires livrés (`resources/dictionaries`), jamais téléchargés.
     useBundledDictionaries(
       session.defaultSession,
@@ -608,38 +609,121 @@ if (!app.requestSingleInstanceLock()) {
     if (!app.isPackaged && process.env.PROJECT_OS_SIMULATE_ACL_FAILURE === '1') {
       storageWarnings.push(aclStatusMessage(app.getPath('userData'), { kind: 'failed', reason: 'échec simulé (aiguillage de développement)' }));
     }
-    const keyringStore = new FileSecretStore(join(app.getPath('userData'), 'secrets.json'), safeStorageCipher(safeStorage, process.platform));
-    // Moteur SQLite chiffré (D-315) : module natif N-API livré hors de l'archive (`resources/sqlite/`, electron-builder.yml),
-    // ou pris dans node_modules en développement.
-    configureSqliteBinding(sqliteBindingPath());
-    backend = new BackendApp({
-      settingsDir: app.getPath('userData'),
-      appName: APP_NAME,
-      appVersion: process.env.POS_APP_VERSION ?? app.getVersion(),
-      platform: process.platform,
-      desktop: true,
-      // `PROJECT_OS_WORKSPACES_DIR` est un aiguillage de développement (SEC-A-1) : ignoré en empaqueté.
-      defaultWorkspacesDir: (app.isPackaged ? undefined : process.env.PROJECT_OS_WORKSPACES_DIR) ?? join(app.getPath('documents'), APP_NAME),
-      defaultUserName: safeUserName(),
-      // Coffre des secrets du poste (CH-87, SEC-01, décision propriétaire) : le gestionnaire délègue au
-      // coffre actif — trousseau du système (`secrets.json`, chiffrement safeStorage réel, jamais le
-      // repli « texte simple » de Linux), coffre applicatif `.posvault` déclaré/créé ; jamais de clair
-      // (D-325). Aiguillage de développement (ignoré en empaqueté) :
-      // `PROJECT_OS_NO_KEYRING=1` simule un poste sans trousseau (coffre applicatif seul).
-      // `keyringStore` est aussi le magasin historique (`legacyStore`, CH-101) : même simulé absent, un
-      // `secrets.json` existant peut être basculé — sur consentement — dans le coffre applicatif.
-      vault: new VaultManager({
-        settingsDir: app.getPath('userData'),
-        osStore: !app.isPackaged && process.env.PROJECT_OS_NO_KEYRING === '1' ? refusedSecrets() : keyringStore,
-        legacyStore: keyringStore,
-        storageWarnings,
-      }),
+    // Clé du poste (D-331) : ouverte ici par la protection du système (DPAPI sous Windows), remise à la partie locale qui en
+    // chiffre les secrets du poste et les clés des espaces gardées ici (`station-cipher.ts`).
+    const stationKey = loadStationKey(app.getPath('userData'), safeStorageCipher(safeStorage, process.platform));
+    if (stationKey.warning) {
+      console.warn(`[securite] ${stationKey.warning}`);
+      storageWarnings.push(stationKey.warning);
+    }
+    extensionHost = createExtensionHost();
+    // Méthodes servies par ce processus (dialogues, presse-papiers, rappels, raccourcis) : la partie locale les reçoit
+    // comme les autres (lot atomique, gardes) puis les renvoie ici. `backend` est lu au moment de l'appel.
+    const client = (): BackendClient => {
+      if (!backend) throw new Error('Partie locale arrêtée.');
+      return backend;
+    };
+    const hostHandlers = {
+      ...createShellHandlers(
+        () => mainWindow,
+        () => backend?.currentInfo?.directory ?? null,
+        secretClipboard,
+        // Rappel de bureau au lancement (P3a). Aiguillage de développement (ignoré en empaqueté) : `PROJECT_OS_FAKE_NOTIFICATION=<fichier>`
+        // remplace la notification du système par une ligne JSON écrite dans ce fichier (`…:unsupported` simule un poste sans notification).
+        new DesktopReminders({
+          port: fakeNotificationPort() ?? electronNotificationPort(Notification),
+          read: () => reminderSettingsOf(client().settings.get()),
+          write: (patch) => {
+            const next = client().settings.update((draft) => {
+              if (patch.enabled !== undefined) draft.desktopReminders = patch.enabled;
+              if (patch.frequency !== undefined) draft.reminderFrequency = patch.frequency;
+              if (patch.hour !== undefined) draft.reminderHour = patch.hour;
+              if (patch.background !== undefined) draft.backgroundMode = patch.background;
+            });
+            // Icône et démarrage avec la session suivent le réglage aussitôt (EP-14).
+            if (patch.background !== undefined) background?.apply();
+            return reminderSettingsOf(next);
+          },
+          today: () => toIsoDate(new Date()),
+          workspaceId: () => backend?.currentInfo?.id ?? null,
+          lastDay: (id) => client().settings.get().reminderDays[id] ?? null,
+          setLastDay: (id, day) => void client().settings.update((draft) => void (draft.reminderDays[id] = day)),
+          focusWindow: showMainWindow,
+          title: APP_NAME,
+        }),
+        // Dossier des documents réglé sur ce poste (P4B) : ses fichiers s'ouvrent comme ceux de l'espace.
+        () => backend?.documentsDir ?? null,
+        // Rappels des cartes du tableau (TL1B, D-69) : service séparé de celui ci-dessus (ses réglages, sa garde, son texte).
+        new BoardDesktopReminders({
+          read: () => readBoardSettings(client().settings),
+          write: (patch) => writeBoardSettings(client().settings, patch),
+          port: fakeNotificationPort() ?? electronNotificationPort(Notification),
+          today: () => toIsoDate(new Date()),
+          workspaceId: () => backend?.currentInfo?.id ?? null,
+          lastDay: (id) => client().settings.get().boardReminderDays[id] ?? null,
+          setLastDay: (id, day) => void client().settings.update((draft) => void (draft.boardReminderDays[id] = day)),
+          focusWindow: showMainWindow,
+          title: `${APP_NAME} · Cartes du tableau`,
+        }),
+        // Touches f et x du filtre (TL3) : réglage de ce poste.
+        new KeyShortcuts({ read: () => readShortcutSettings(client().settings), write: (patch) => writeShortcutSettings(client().settings, patch) }),
+      ),
+      // Copie des communications (COM-1a) : seule `communications.copy` est servie ici, les autres méthodes restent à la partie locale.
+      ...createCommunicationsHandlers(),
+    };
+    // Partie locale dans son processus séparé (US-017, D-331) : base chiffrée, coffre, modules ; ce processus garde la
+    // fenêtre, les permissions, l'impression, l'hôte des extensions et le lancement des autres processus.
+    const proc = forkBackendProcess();
+    backendProcess = proc;
+    const started = new BackendClient(proc.peer, {
+      hostHandlers,
       // Impression en PDF des documents produits en HTML (L-17) : fenêtre cachée sur une session dédiée, sans réseau.
       printer: new ElectronHtmlPrinter(),
-      // Clés des espaces gardées sur ce poste (D-315) : protégées par le chiffrement du système (DPAPI sous Windows).
-      keyCipher: safeStorageCipher(safeStorage, process.platform),
+      extensionHost,
+      // Processus Node séparés (transcription, XLSB, lecteur ONE, texte des PDF) par `utilityProcess` : aucun ne dépend
+      // du fusible RunAsNode, coupé à la construction (SEC-02).
+      nodeHost: electronNodeProcessHost,
     });
-    const b = backend;
+    await started.start(
+      {
+        settingsDir: app.getPath('userData'),
+        appName: APP_NAME,
+        appVersion: process.env.POS_APP_VERSION ?? app.getVersion(),
+        platform: process.platform,
+        desktop: true,
+        // `PROJECT_OS_WORKSPACES_DIR` est un aiguillage de développement (SEC-A-1) : ignoré en empaqueté.
+        defaultWorkspacesDir: (app.isPackaged ? undefined : process.env.PROJECT_OS_WORKSPACES_DIR) ?? join(app.getPath('documents'), APP_NAME),
+        defaultUserName: safeUserName(),
+        packaged: app.isPackaged,
+        // Moteur SQLite chiffré (D-315) : module natif N-API livré hors de l'archive (`resources/sqlite/`, electron-builder.yml),
+        // ou pris dans node_modules en développement.
+        sqliteBinding: sqliteBindingPath(),
+        techLogDir: join(app.getPath('userData'), 'logs'),
+        stationKey: stationKey.key,
+        // Coffre des secrets du poste (CH-87, SEC-01, décision propriétaire) : trousseau du système (`secrets.json`, chiffré par
+        // la clé du poste), coffre applicatif `.posvault` déclaré/créé ; jamais de clair (D-325).
+        // Aiguillage de développement (ignoré en empaqueté) : `PROJECT_OS_NO_KEYRING=1` simule un poste sans trousseau (coffre applicatif seul).
+        noKeyring: !app.isPackaged && process.env.PROJECT_OS_NO_KEYRING === '1',
+        storageWarnings,
+        extensionStatus: extensionHost.status(),
+        parentPid: process.pid,
+        // Aiguillage d'essai (ignoré en empaqueté, comme `PROJECT_OS_NO_KEYRING`) : module chargé dans la partie locale.
+        testRequire: app.isPackaged ? null : process.env.PROJECT_OS_E2E_BACKEND_REQUIRE || null,
+      },
+      Object.keys(hostHandlers),
+    );
+    backend = started;
+    const b = started;
+    // Arrêt inattendu de la partie locale : dit, puis l'application se ferme (rien n'est réparé à la place de la personne).
+    void proc.exited.then((code) => {
+      started.closed();
+      if (backend === started) backend = null;
+      backendProcess = null;
+      if (appQuitting) return;
+      console.error(`[partie-locale] arrêt inattendu (code ${code ?? 'inconnu'}).`);
+      dialog.showErrorBox(`${APP_NAME} doit se fermer`, `La partie de ${APP_NAME} qui garde vos données s’est arrêtée de façon inattendue (code ${code ?? 'inconnu'}).\n\nLes modifications enregistrées sont conservées. Relancez ${APP_NAME}.`);
+      app.quit();
+    });
     // Arrière-plan des rappels (EP-14, US-048) : icône de la zone de notification et démarrage avec la session Windows.
     background = new BackgroundMode({
       enabled: () => b.settings.get().backgroundMode,
@@ -671,7 +755,7 @@ if (!app.requestSingleInstanceLock()) {
         daily: st.reminderFrequency === 'daily',
         hour: st.reminderHour,
         lastWorkspace: st.lastWorkspace !== null,
-        workspaceOpen: b.currentSession !== null,
+        workspaceOpen: b.currentInfo !== null,
         opening: b.isOpening,
         nowHour: now.getHours(),
         today,
@@ -690,57 +774,6 @@ if (!app.requestSingleInstanceLock()) {
       }
     }, 60_000);
     app.once('will-quit', () => clearInterval(lockedTimer));
-    extensionHost = createExtensionHost();
-    registerExtensionHost(b, extensionHost);
-    b.registerHandlers(
-      createShellHandlers(
-        () => mainWindow,
-        () => b.currentSession?.info.directory ?? null,
-        secretClipboard,
-        // Rappel de bureau au lancement (P3a). Aiguillage de développement (ignoré en empaqueté) : `PROJECT_OS_FAKE_NOTIFICATION=<fichier>`
-        // remplace la notification du système par une ligne JSON écrite dans ce fichier (`…:unsupported` simule un poste sans notification).
-        new DesktopReminders({
-          port: fakeNotificationPort() ?? electronNotificationPort(Notification),
-          read: () => reminderSettingsOf(b.settings.get()),
-          write: (patch) => {
-            const next = b.settings.update((draft) => {
-              if (patch.enabled !== undefined) draft.desktopReminders = patch.enabled;
-              if (patch.frequency !== undefined) draft.reminderFrequency = patch.frequency;
-              if (patch.hour !== undefined) draft.reminderHour = patch.hour;
-              if (patch.background !== undefined) draft.backgroundMode = patch.background;
-            });
-            // Icône et démarrage avec la session suivent le réglage aussitôt (EP-14).
-            if (patch.background !== undefined) background?.apply();
-            return reminderSettingsOf(next);
-          },
-          today: () => toIsoDate(new Date()),
-          workspaceId: () => b.currentSession?.info.id ?? null,
-          lastDay: (id) => b.settings.get().reminderDays[id] ?? null,
-          setLastDay: (id, day) => void b.settings.update((draft) => void (draft.reminderDays[id] = day)),
-          focusWindow: showMainWindow,
-          title: APP_NAME,
-        }),
-        // Dossier des documents réglé sur ce poste (P4B) : ses fichiers s'ouvrent comme ceux de l'espace.
-        () => (b.currentSession ? documentsFolderOf(b.currentSession.db) : null),
-        // Rappels des cartes du tableau (TL1B, D-69) : service séparé de celui ci-dessus (ses réglages, sa garde, son texte).
-        new BoardDesktopReminders({
-          read: () => readBoardSettings(b.settings),
-          write: (patch) => writeBoardSettings(b.settings, patch),
-          port: fakeNotificationPort() ?? electronNotificationPort(Notification),
-          today: () => toIsoDate(new Date()),
-          workspaceId: () => b.currentSession?.info.id ?? null,
-          lastDay: (id) => b.settings.get().boardReminderDays[id] ?? null,
-          setLastDay: (id, day) => void b.settings.update((draft) => void (draft.boardReminderDays[id] = day)),
-          focusWindow: showMainWindow,
-          title: `${APP_NAME} · Cartes du tableau`,
-        }),
-        // Touches f et x du filtre (TL3) : réglage de ce poste.
-        new KeyShortcuts({ read: () => readShortcutSettings(b.settings), write: (patch) => writeShortcutSettings(b.settings, patch) }),
-      ),
-      { override: true },
-    );
-    // Copie des communications (COM-1a) : seule `communications.copy` est remplacée, les autres méthodes restent au backend.
-    b.registerHandlers(createCommunicationsHandlers(), { override: true });
     // Réponse de la garde de fermeture (SM-10) : seule la fenêtre principale, de confiance, et seulement un booléen.
     ipcMain.on(CLOSE_ANSWER_CHANNEL, (event, answer: unknown) => {
       if (typeof answer !== 'boolean') return;
@@ -793,7 +826,7 @@ if (!app.requestSingleInstanceLock()) {
     b.onWorkspaceOpening((opening) => send('workspace.opening', opening));
     // Réouverture annoncée avant la fenêtre, lancée une fois la fenêtre affichée (EC-25, revue NOUVEAU-C-5) : son
     // premier pas synchrone (contrôle et instantané de la base) ne retarde plus l'affichage.
-    const reopen = b.prepareReopen() !== null;
+    const reopen = (await b.prepareReopen()) !== null;
     startHidden = hiddenStart && reopen && background.hidesOnClose(false);
     buildMenu();
     createWindow();
@@ -833,18 +866,19 @@ if (!app.requestSingleInstanceLock()) {
     extensionHost?.dispose();
     background?.dispose();
     const b = backend;
-    if (!b) return;
-    if (b.isOpening && !shuttingDown) {
-      // Ouverture en cours (revue NOUVEAU-C-6) : annulée puis attendue, pour libérer verrou et base avant de quitter.
-      event.preventDefault();
-      shuttingDown = true;
-      void b.shutdown().finally(() => {
-        backend = null;
-        app.quit();
-      });
-      return;
-    }
-    b.dispose();
-    backend = null;
+    if (!b || shuttingDown) return;
+    // Partie locale arrêtée proprement avant de quitter (revue NOUVEAU-C-6, US-017) : une ouverture en cours est annulée
+    // puis attendue, l'espace est fermé (verrou et base libérés), puis son processus s'arrête. Au plus 15 s d'attente.
+    event.preventDefault();
+    shuttingDown = true;
+    const proc = backendProcess;
+    let timer: NodeJS.Timeout | undefined;
+    const limit = new Promise<void>((resolve) => (timer = setTimeout(resolve, SHUTDOWN_WAIT_MS)));
+    void Promise.race([b.shutdown().catch(() => undefined), limit]).finally(() => {
+      clearTimeout(timer);
+      backend = null;
+      proc?.kill();
+      app.quit();
+    });
   });
 }
