@@ -22,7 +22,7 @@ import type { MspdiProject, MspdiResource, MspdiTask } from '../imports/mspdi';
  * Tâche à écrire (D-337) : celle du modèle lu, plus une contrainte « Ne pas commencer avant » (date AAAA-MM-JJ) facultative et une tâche inactive
  * (`Active` 0, une tâche annulée de Project OS) facultative.
  */
-export type MspdiWriteTask = MspdiTask & { constraintStart?: string | null; inactive?: boolean };
+export type MspdiWriteTask = MspdiTask & { constraintStart?: string | null; inactive?: boolean; baselineDurationHours?: number | null };
 import { escapeXml } from '../documents/xml';
 
 const NS = 'http://schemas.microsoft.com/project';
@@ -88,7 +88,9 @@ export function mspdiXml(p: Pick<MspdiProject, 'name' | 'title' | 'resources'> &
       .join('');
     const baseline =
       t.baselineStart || t.baselineFinish
-        ? `<Baseline><Number>0</Number>${el('Start', at(t.baselineStart, '08:00:00'))}${el('Finish', at(t.baselineFinish, '17:00:00'))}</Baseline>`
+        ? `<Baseline><Number>0</Number>${el('Start', at(t.baselineStart, '08:00:00'))}${el('Finish', at(t.baselineFinish, '17:00:00'))}` +
+          (t.baselineDurationHours === null || t.baselineDurationHours === undefined ? '' : `<Duration>${hours(t.baselineDurationHours)}</Duration>${inDays(t.baselineDurationHours) ? '<DurationFormat>7</DurationFormat>' : ''}`) +
+          '</Baseline>'
         : '';
     return (
       '<Task>' +
@@ -97,7 +99,7 @@ export function mspdiXml(p: Pick<MspdiProject, 'name' | 'title' | 'resources'> &
       el('Duration', t.durationHours === null ? null : hours(t.durationHours)) + (inDays(t.durationHours) ? '<DurationFormat>7</DurationFormat>' : '') +
       el('Milestone', t.milestone ? 1 : 0) + el('Summary', t.summary ? 1 : 0) + el('PercentComplete', t.percentComplete) +
       el('ActualStart', at(t.actualStart, '08:00:00')) + el('ActualFinish', at(t.actualFinish, '17:00:00')) +
-      (t.constraintStart ? `<ConstraintType>4</ConstraintType><ConstraintDate>${t.constraintStart}T08:00:00</ConstraintDate>` : '') +
+      (t.constraintStart ? `<ConstraintType>4</ConstraintType>${el('ConstraintDate', at(t.constraintStart, '08:00:00'))}` : '') +
       el('Notes', t.notes) +
       links + baseline + '</Task>'
     );
@@ -113,7 +115,7 @@ export function mspdiXml(p: Pick<MspdiProject, 'name' | 'title' | 'resources'> &
   );
   return (
     `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Project xmlns="${NS}">` +
-    el('Name', p.name) + el('Title', p.title) + (p.startDate ? `<ScheduleFromStart>1</ScheduleFromStart><StartDate>${p.startDate}T08:00:00</StartDate>` : '') +
+    el('Name', p.name) + el('Title', p.title) + (p.startDate ? `<ScheduleFromStart>1</ScheduleFromStart>${el('StartDate', at(p.startDate, '08:00:00'))}` : '') +
     `<Tasks>${tasks.join('')}</Tasks><Resources>${resources.join('')}</Resources><Assignments>${assignments.join('')}</Assignments></Project>\n`
   );
 }
@@ -174,11 +176,11 @@ export function planningFromMpx(p: MpxProject): Pick<MspdiProject, 'name' | 'tit
       .filter((m): m is RegExpExecArray => m !== null && uidById.has(m[1]!))
       .map((m) => ({ uid: uidById.get(m[1]!)!, type: (m[2] ?? 'FS').toUpperCase(), ...mpxLag(m[3], m[4]) })),
     resourceNames: listOf(get(72)),
-    // D-337 : réel et référence (champs 56 à 59).
-    actualStart: isoOrNull(get(56)),
-    actualFinish: isoOrNull(get(57)),
-    baselineStart: isoOrNull(get(58)),
-    baselineFinish: isoOrNull(get(59)),
+    // D-337 : référence (champs 56, 57) et réel (58, 59), numéros de MPXJ (`MPXTaskField`).
+    baselineStart: isoOrNull(get(56)),
+    baselineFinish: isoOrNull(get(57)),
+    actualStart: isoOrNull(get(58)),
+    actualFinish: isoOrNull(get(59)),
   }));
   const rs = p.resources;
   const resources: MspdiResource[] = rs.table.rows.map((r, k) => {

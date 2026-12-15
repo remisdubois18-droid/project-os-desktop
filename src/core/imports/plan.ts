@@ -450,7 +450,8 @@ export function buildPlan(input: PlanInput): Plan {
   // D-337 : avancement réel et référence (réglage explicite seulement ; sans lui, rien ne change, ni le plan ni l'empreinte).
   if (settings.keepProgress === true && input.today) {
     const byId = new Map(input.existing.map((i) => [i.id, i]));
-    assignProgress(rows, table, (id) => byId.get(id), input.today);
+    const parents = new Set(input.existing.filter((i) => !i.deletedAt && i.parentId).map((i) => i.parentId!));
+    assignProgress(rows, table, (id) => byId.get(id), input.today, (id) => parents.has(id));
   }
 
   return { columns, targets, valueChoices, rows, problems };
