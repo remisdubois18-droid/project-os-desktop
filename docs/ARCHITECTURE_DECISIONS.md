@@ -44,6 +44,8 @@ Statuts : **Proposée** (hypothèse de travail de la coordination, réversible, 
   un fichier).
 - Révision du 2026-12-14 (D-315, constat SEC-01 de l'audit) : `node:sqlite` ne chiffre pas ; le port `Db` passe à
   `better-sqlite3-multiple-ciphers` (module N-API précompilé, embarqué dans `resources/sqlite`), base chiffrée par espace.
+- Révision du 2026-12-15 (D-342, constat ARCH-02 de l'audit, US-014) : plus aucune trace de `node:sqlite` ; les erreurs du
+  moteur gardent leur forme native (`code` = nom du code SQLite) et `npm run lint:boundaries` refuse `node:sqlite` dans `src/`.
 
 ## ADR-0003 — Métamodèle : types configurables + traits + rôles + conditions déclaratives
 
