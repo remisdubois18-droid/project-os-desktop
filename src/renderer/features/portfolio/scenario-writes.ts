@@ -277,7 +277,7 @@ export async function applyScenario(call: ScenarioCall, decide: ScenarioDecide, 
   };
   if (atomic) {
     const { result: failed, rolledBack, why: lost } = await runAtomically(atomic, call, write, (f) => f === null);
-    if (rolledBack) return { ok: false, text: failed ? `Arrêt sur ${failed.label} : ${failed.why}. Rien n’a été écrit.` : notSavedSentence(lost ?? 'échec inattendu') };
+    if (rolledBack) return { ok: false, text: failed ? `Arrêt sur ${failed.label} : ${failed.why.replace(/[.\s]+$/, '')}. Rien n’a été écrit.` : notSavedSentence(lost ?? 'échec inattendu') };
     return { ok: true, text: appliedText(ask.index, writes), undo, written: writes };
   }
   const failed = await write(call);
