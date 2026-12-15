@@ -33,6 +33,7 @@ beforeEach(async () => {
   env = testEnv();
   app = env.makeApp();
   await app.call('workspace.create', { directory: join(env.workspacesDir, 'espace'), name: 'Espace' });
+  await app.call('extensions.setPolicy', { requireSignature: false, approvedPublishers: [] }); // essais d'extensions non signées (D-350 : refusées par défaut)
   p1 = (await app.call('projects.create', { name: 'Projet accordé', methodKey: 'builtin.simple' })).id;
   host = new FakeHost();
   registerExtensionHost(app, host);
@@ -323,6 +324,7 @@ describe('M2-N-8 : fichier choisi', () => {
     const other = join(env.workspacesDir, 'espace', 'donnees.txt');
     writeFileSync(other, 'AUTRE-ESPACE');
     await app.call('workspace.create', { directory: join(env.workspacesDir, 'second'), name: 'Second' });
+    await app.call('extensions.setPolicy', { requireSignature: false, approvedPublishers: [] }); // essais d'extensions non signées (D-350 : refusées par défaut)
     registerExtensionHost(app, host);
     await install(['files.choose'], [{ permission: 'files.choose', scope: { kind: 'workspace' } }]);
     const attempts = process.platform === 'linux' ? ['/proc/self/status', '/proc/self/environ', '/sys/kernel/uevent_seqnum', '/dev/null', '/dev/zero', other] : [other];

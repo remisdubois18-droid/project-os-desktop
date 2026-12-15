@@ -84,6 +84,7 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | 55 | Générer un document par ligne d'une liste XLSX, ODS ou CSV, en une action | D-345 |
 | 45 | Mise à jour de l'application : avis de version signé, installateur contrôlé (désactivée tant qu'aucune clé n'est posée) | D-338 |
 | 50 | Fichiers de code géants découpés par sous-domaine, garde de taille (1 500 lignes) | D-343 |
+| 57 | Extensions non signées refusées par défaut ; correcteur sans réseau dans toutes les fenêtres | D-350 |
 | 60 | Méthodes fournies complètes : parties prenantes, marchés, recette, note de cadrage remplie, un parcours e2e par méthode | D-352 |
 | 58 | Gestes en plusieurs écritures enregistrés d'un bloc ; date d'un jalon protégée contre l'écrasement | D-351 |
 | — | Transcription Teams téléchargée en Word importée (source de propositions) | D-355 |

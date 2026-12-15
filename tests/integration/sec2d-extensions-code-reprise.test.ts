@@ -96,6 +96,7 @@ async function setup(appPlatform: string, host: FakeHost | null) {
   const app = env.makeApp({ platform: appPlatform });
   const dir = join(env.workspacesDir, 'espace');
   await app.call('workspace.create', { directory: dir, name: 'Espace' });
+  await app.call('extensions.setPolicy', { requireSignature: false, approvedPublishers: [] }); // essais d'extensions non signées (D-350 : refusées par défaut)
   const projectId = (await app.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' })).id;
   if (host) registerExtensionHost(app, host);
   const file = (n: string) => join(env!.root, n);

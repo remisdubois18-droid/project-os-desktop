@@ -15,7 +15,7 @@ import { EMPTY_SCOPE, ScopeFields, toScope, type ScopeDraft } from './CodePanel'
 export function PolicyPanel() {
   const toast = useToast();
   const policy = useQuery(() => call('extensions.policy'), [], (n) => n.some((x) => x.entityKind === 'extension'));
-  const [require, setRequire] = useState(false);
+  const [require, setRequire] = useState(true);
   const [approved, setApproved] = useState<{ fingerprint: string; name: string }[]>([]);
   const [fingerprint, setFingerprint] = useState('');
   const [name, setName] = useState('');
@@ -55,8 +55,9 @@ export function PolicyPanel() {
       <summary>Politique de signature de l’espace</summary>
       <ErrorBanner error={error ?? policy.error} />
       <p className="small muted">
-        La signature atteste l’identité de la clé de l’éditeur et l’intégrité du paquet ; elle n’accorde aucune permission. Sans politique, une extension
-        à code non signée s’installe seulement sur votre consentement explicite et reste marquée « non vérifiée ».
+        La signature atteste l’identité de la clé de l’éditeur et l’intégrité du paquet ; elle n’accorde aucune permission. Par défaut, toute extension
+        non signée est refusée. Si vous décochez la case, une extension non signée s’installe seulement sur votre consentement explicite et reste
+        marquée « non vérifiée ».
       </p>
       <label>
         <input

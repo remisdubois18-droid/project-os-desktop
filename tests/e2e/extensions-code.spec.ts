@@ -16,7 +16,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { codeExtensionsDisabledMessage } from '../../src/core/extensions/platform';
 import { buildCodeExtension, publisherKey } from '../fixtures/extensions/builder';
-import { launch, sandbox, shot } from './app';
+import { launch, sandbox, shot, autoriserExtensionsNonSignees } from './app';
 
 /** Refus de la règle du produit pour ce poste, ou `null` là où le code est admis (Linux). */
 const codeRefusal = codeExtensionsDisabledMessage(process.platform);
@@ -64,6 +64,7 @@ test('extension à code : signature affichée, accord explicite, échec explicit
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await autoriserExtensionsNonSignees(page);
   const project = await api<{ id: string }>(page, 'projects.create', { name: 'Projet de démonstration', methodKey: 'builtin.simple' });
   await api(page, 'items.create', { projectId: project.id, typeKey: 'action', title: 'Action de démonstration' });
 
