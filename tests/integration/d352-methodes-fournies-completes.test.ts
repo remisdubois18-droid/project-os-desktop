@@ -7,7 +7,8 @@
  *    recette compte une exécution réussie, une en échec et l'anomalie qui en découle ;
  *  - la note de cadrage générée pour un projet dont la fiche est remplie ne porte aucune « [Valeur absente : …] » ni section
  *    « À rédiger », pour les deux méthodes ;
- *  - un projet resté en Méthode simple 1.8.0 qui passe en 1.9.0 voit les deux champs renommés annoncés par le plan.
+ *  - un projet resté en Méthode simple 1.8.0 qui passe en 1.9.0 voit la perte des deux anciens champs annoncée par le plan
+ *    (confirmation demandée ; valeurs gardées dans l'historique), comme pour la Méthode par phases 1.5.0 (D-312).
  * Valeurs attendues écrites à la main.
  */
 import { join } from 'node:path';
@@ -98,7 +99,10 @@ describe('D-352 — Méthode par phases 1.7.0 : marchés et recette', () => {
     const bc = await app.call('items.create', { projectId: p.id, typeKey: 'commande', title: 'Postes', fields: { marche: mc.id, fournisseur: fo.id, montant: 8000, date_piece: '2027-01-10' } });
     await app.call('items.create', { projectId: p.id, typeKey: 'facture', title: 'Facture postes', fields: { marche: mc.id, commande: bc.id, fournisseur: fo.id, montant: 8000, date_piece: '2027-02-01' } });
     const s = await app.call('procurement.summary', { projectId: p.id });
-    expect(JSON.stringify(s)).toContain('M-2027-01');
+    expect(s.configured).toBe(true);
+    const row = s.contracts.find((c) => c.id === mc.id)!;
+    expect(row).toMatchObject({ number: 'M-2027-01', initial: 20000, ordered: 8000, invoiced: 8000 });
+    expect(row.pieceIds).toHaveLength(2);
 
     const ct1 = await app.call('items.create', { projectId: p.id, typeKey: 'cas_de_test', title: 'Appel sortant', fields: { resultat_attendu: 'Tonalité' } });
     const ct2 = await app.call('items.create', { projectId: p.id, typeKey: 'cas_de_test', title: 'Messagerie vocale', fields: { resultat_attendu: 'Message déposé' } });
@@ -127,7 +131,7 @@ describe('D-352 — Méthode par phases 1.7.0 : marchés et recette', () => {
 });
 
 describe('D-352 — passage de la Méthode simple 1.8.0 à la 1.9.0', () => {
-  it('le plan annonce « objectif » et « responsable » renommés, valeurs comprises ; les types ajoutés sont dits', async () => {
+  it('le plan annonce la perte de « objectif » et « responsable » (devenus « objectifs » et « chef_projet »), valeurs comprises ; les types ajoutés sont dits', async () => {
     const p0 = await app.call('projects.create', { name: 'Ancien', methodKey: 'builtin.simple', methodVersion: '1.8.0' });
     const p1 = await app.call('projects.update', { id: p0.id, rev: p0.rev, fields: { objectif: 'Un objectif', responsable: 'Camille Exemple' } });
     const plan = await app.call('projects.migrationPlan', { id: p1.id, toVersion: '1.9.0' });
