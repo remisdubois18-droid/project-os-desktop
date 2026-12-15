@@ -97,7 +97,7 @@ export function rapport(dans: Mesure, hors: Mesure, neutres: ReturnType<typeof s
     ...hors.fuites.map((f) => `- non masqué : ${f.id} (${f.genre}) « ${f.valeur} »`),
     '',
     `Textes neutres : ${neutres.filter((n) => n.etiquettes > 0).length} sur ${neutres.length} portent une étiquette.`,
-    `Mots courants qui sont aussi un nom de famille de la liste : ${courants.filter((n) => n.etiquettes > 0).length} sur ${courants.length} masqués (accepté).`,
+    `Mots courants qui sont aussi un mot d’un nom de la liste : ${courants.filter((n) => n.etiquettes > 0).length} sur ${courants.length} masqués (accepté).`,
     '',
   ].join('\n');
 }

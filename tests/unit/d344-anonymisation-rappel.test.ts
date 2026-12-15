@@ -58,10 +58,25 @@ describe('D-344 — prénom seul et noms annoncés par une civilité', () => {
     expect(unmaskText(m.text, m).text).toBe('Martin Jean, agent du service RH. Martin rappelle l’échéance ; Jean confirme.');
   });
 
-  it('un prénom seul n’est masqué qu’écrit avec une capitale initiale', () => {
+  it('un prénom seul de la liste est masqué quelle que soit sa casse, comme le nom de famille', () => {
     const known: KnownData = { people: [['Claire Dupuis']], amounts: [] };
     expect(maskText('Claire valide.', known).text).toBe('Personne 1 valide.');
-    expect(maskText('La note est claire.', known).text).toBe('La note est claire.');
+    expect(maskText('vu avec claire.', known).text).toBe('vu avec Personne 1.');
+  });
+
+  it('partie d’un nom composé ou élidé de la liste', () => {
+    expect(maskText('Voir Lefèvre puis Dubois.', { people: [['Hélène Dubois-Lefèvre']], amounts: [] }).text).toBe('Voir Personne 1 puis Personne 2.');
+    expect(maskText('Ormesson signe.', { people: [['Anne d’Ormesson']], amounts: [] }).text).toBe('Personne 1 signe.');
+  });
+
+  it('nom pris après une civilité : reconnu ensuite seulement avec une capitale ; titres, jours et mois sautés', () => {
+    const none: KnownData = { people: [], amounts: [] };
+    expect(maskText('Mme Claire. La note est claire.', none).text).toBe('Mme Personne 1. La note est claire.');
+    expect(maskText('M. Dupont Lundi, puis le lundi suivant.', none).text).toBe('M. Personne 1 Lundi, puis le lundi suivant.');
+    expect(civilityNames('Monsieur le Professeur Bernard et M. le Maire Jean Dupont')).toEqual(['Bernard', 'Jean Dupont']);
+    expect(civilityNames('madame Durand, MME ROUX, Mme. Petit, M.Morel, M. J. Dupont, MM. Faure et Girard, Mesdames Blanc, Roux et Petit')).toEqual([
+      'Durand', 'ROUX', 'Petit', 'Morel', 'J. Dupont', 'Faure', 'Girard', 'Blanc', 'Roux',
+    ]);
   });
 
   it('un prénom de moins de quatre lettres ne part pas seul (règle du propriétaire)', () => {

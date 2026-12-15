@@ -27,7 +27,7 @@ describe('nom de famille seul', () => {
   it('mots entiers : « Martinez » n’est pas « Martin » ; le prénom seul est masqué aussi (D-344)', () => {
     expect(maskText('Martinez arrive avec Jean.', { people: [['MARTIN Jean']], amounts: [] }).text).toBe('Martinez arrive avec Personne 1.');
     expect(maskText('Martinez arrive avec Jean.', KNOWN).text).toBe('Martinez arrive avec Personne 1.');
-    expect(maskText('Martinez arrive avec jean.', KNOWN).text).toBe('Martinez arrive avec jean.');
+    expect(maskText('Martinez arrive avec jean.', KNOWN).text).toBe('Martinez arrive avec Personne 1.');
   });
 
   it('nom à particule : « de La Tour » seul est masqué entier, sous sa propre étiquette', () => {

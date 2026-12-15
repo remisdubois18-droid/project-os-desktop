@@ -240,7 +240,7 @@ export class FillService {
 
   async preview(p: FillInput): Promise<FillPreview> {
     const prepared = await this.#prepare(p, 'preview');
-    this.#previews.remember(prepared.preview.fingerprint, prepared.token);
+    this.#previews.remember(prepared.preview.fingerprint, prepared.token, this.session.actor.id);
     return prepared.preview;
   }
 
@@ -256,9 +256,10 @@ export class FillService {
   }
 
   async #fill(p: FillInput & { fingerprint: string }): Promise<FillResult> {
-    const token = this.#previews.take(p.fingerprint) ?? undefined;
+    const token = this.#previews.peek(p.fingerprint, this.session.actor.id) ?? undefined;
     const prepared = await this.#prepare(p, 'run', token);
     if (!token || prepared.preview.fingerprint !== p.fingerprint) throw new PosError('CONFLICT', FILL_CHANGED);
+    if (this.#previews.take(p.fingerprint, this.session.actor.id) !== token) throw new PosError('CONFLICT', FILL_CHANGED);
     const { preview, conn, built, item, masked } = prepared;
     const body = built.shown.body;
     const id = newId();

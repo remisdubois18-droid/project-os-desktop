@@ -207,7 +207,7 @@ export class AskService {
   async askPreview(p: AskInput): Promise<AskPreview> {
     const actor = await this.#actor();
     const prepared = await this.#prepare(p, 'preview');
-    this.#previews.remember(prepared.preview.fingerprint, prepared.token, actor.accountId);
+    this.#previews.remember(prepared.preview.fingerprint, prepared.token, this.session.actor.id);
     return prepared.preview;
   }
 
@@ -225,10 +225,12 @@ export class AskService {
   }
 
   async #send(p: AskSendInput, actor: Actor): Promise<AskResult> {
-    const token = this.#previews.take(p.fingerprint, actor.accountId);
-    // Les refus d'accord et de droits passent avant le constat d'un aperçu inconnu : leur message dit quoi faire.
+    const token = this.#previews.peek(p.fingerprint, this.session.actor.id);
+    // Les refus d'accord et de droits passent avant le constat d'un aperçu inconnu : leur message dit quoi faire ; ils ne
+    // consomment pas l'aperçu (D-344).
     const prepared = await this.#prepare(p, 'run', token ?? undefined);
     if (!token || prepared.preview.fingerprint !== p.fingerprint) throw new PosError('CONFLICT', CHANGED_SINCE_PREVIEW);
+    if (this.#previews.take(p.fingerprint, this.session.actor.id) !== token) throw new PosError('CONFLICT', CHANGED_SINCE_PREVIEW);
     const { preview, conn, built, context, masked } = prepared;
     // Garde d'envoi propre à l'assistant (accord d'enregistrement), avant tout réseau.
     const stopBefore = context.sendGuard ? await context.sendGuard(this.call as unknown as ContextCall) : null;

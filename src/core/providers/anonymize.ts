@@ -25,10 +25,11 @@
  *   marque fait prendre « Jean » pour le nom de famille — limite écrite au guide). Un mot seul reçoit **sa propre
  *   étiquette**, retraduite par le mot **tel qu'il était écrit**, jamais par le nom entier d'une personne (relance 2) ;
  * - **D-344** (constat SEC-08, US-050) : le **prénom** seul (le premier mot, ou les mots non marqués comme nom de famille,
- *   et chaque partie d'un prénom composé) est masqué aussi à partir de quatre lettres, **écrit avec une capitale
- *   initiale** (« Claire » oui, « une note claire » non) : « Martin » de « Martin Jean » inscrit sans marque ne part plus
- *   en clair. Un nom **annoncé par une civilité** (« M. Dupont », « Mme de Villiers ») est tenu pour une personne même hors
- *   liste, puis cherché partout dans le texte (`civilityNames`). Rappel mesuré sur un corpus de référence
+ *   et chaque partie d'un prénom composé) est masqué aussi à partir de quatre lettres, quelle que soit sa casse, comme le
+ *   nom de famille : « Martin » de « Martin Jean » inscrit sans marque ne part plus en clair (sur-masquage accepté :
+ *   « claire » pour « Claire Dupuis »). Un nom **annoncé par une civilité** (« M. Dupont », « madame de Villiers »,
+ *   « MM. Dupont et Durand ») est tenu pour une personne même hors liste, puis cherché partout dans le texte, écrit avec
+ *   une capitale (`civilityNames`). Rappel mesuré sur un corpus de référence
  *   (`tests/fixtures/anonymisation/corpus.ts`, `docs/qualite/MESURE_ANONYMISATION.md`) ;
  * - montants : tout nombre suivi ou précédé d'une devise (casse indifférente ; milliers séparés par une espace, un point,
  *   une virgule ou une apostrophe), et tout nombre égal à un montant connu du projet ; un autre nombre (date, quantité,
@@ -348,49 +349,101 @@ function givenNamesOf(name: string): string[] {
 }
 
 /**
- * Civilités qui annoncent un nom (D-344) : « M. Dupont », « Mme Durand », « Madame Sophie Bernard », « Dr Petit »,
- * « Me Garnier ». Le nom qui suit (un à quatre mots, le premier avec une capitale initiale) est tenu pour une personne
- * **même s'il n'est pas dans la liste** ; il est alors cherché partout dans le texte comme un nom connu (« Dupont » seul,
- * plus loin, part masqué aussi). « M. le Maire », « Madame la Directrice » (mot suivant sans capitale) ne sont pas des noms.
+ * Civilités qui annoncent un nom (D-344) : « M. Dupont », « Mme Durand », « madame Sophie Bernard », « MME DURAND »,
+ * « M.Dupont », « Mme. Durand », « Dr Petit », « Me Garnier », « M. J. Dupont », « M. le Maire Jean Dupont »,
+ * « MM. Dupont et Durand ». Le nom qui suit (initiales permises, puis un à quatre mots à capitale initiale, particule
+ * permise) est tenu pour une personne **même s'il n'est pas dans la liste** ; il est alors cherché partout dans le texte,
+ * **écrit avec une capitale** (« Dupont » seul plus loin ; jamais « lundi » ni « claire » en minuscules). Un titre ou une
+ * fonction après la civilité est sauté (« M. le Maire Jean Dupont ») ; seul, il n'est pas un nom (« M. le Maire a signé »).
  */
-const CIVILITY = /(?<![\p{L}\p{N}])(?:M\.|MM\.|Mr\.?|Mrs\.?|Ms\.?|Mme|Mmes|Mlle|Mlles|Monsieur|Madame|Mademoiselle|Messieurs|Mesdames|Dr\.?|Docteur|Docteure|Me|Maître|Pr\.?|Professeur|Professeure)[ \u00A0\u202F]+/gu;
-const CIVILITY_GAP = String.raw`[   ]+`;
-const CIVILITY_WORD = String.raw`(?:d['’])?\p{Lu}[\p{L}'’-]*`;
-const CIVILITY_PARTICLE = String.raw`(?:de|du|des|la|le|van|von|der|da|di|del|el|ben)${CIVILITY_GAP}`;
-/** Un à quatre mots à capitale initiale, une particule permise avant chacun (« de Villiers », « Jean-Luc MOREL »). */
-const CIVILITY_NAME = new RegExp(String.raw`^(?:${CIVILITY_PARTICLE})?${CIVILITY_WORD}(?:${CIVILITY_GAP}(?:${CIVILITY_PARTICLE})?${CIVILITY_WORD}){0,3}`, 'u');
+const SPACE = String.raw`[   ]`;
+/** Abréviations : point facultatif, puis une espace (ou rien après un point : « M.Dupont ») ; en capitales aussi. */
+const CIVILITY_ABBR = String.raw`MM|Mr|Mrs|Ms|Mme|Mmes|Mlle|Mlles|Dr|Pr|Me|MR|MRS|MS|MME|MMES|MLLE|MLLES|DR|PR|ME`;
+const CIVILITY_WORDS = String.raw`monsieur|madame|mademoiselle|messieurs|mesdames|docteur|docteure|ma[iî]tre|professeur|professeure`;
+const CIVILITY = new RegExp(
+  String.raw`(?<![\p{L}\p{N}])(?:(M|MM)\.${SPACE}*|(${CIVILITY_ABBR})(?:\.${SPACE}*|${SPACE}+)|((?:[Mm]onsieur|[Mm]adame|[Mm]ademoiselle|[Mm]essieurs|[Mm]esdames|[Dd]octeure?|[Mm]a[iî]tre|[Pp]rofesseure?)|(?:MONSIEUR|MADAME|MADEMOISELLE|MESSIEURS|MESDAMES|DOCTEURE?|MA[IÎ]TRE|PROFESSEURE?))${SPACE}+)`,
+  'gu',
+);
+const PLURAL_CIVILITY = /^(?:mm|mmes|mlles|messieurs|mesdames)$/i;
+const CIVILITY_PARTICLE = String.raw`(?:de|du|des|la|le|van|von|der|da|di|del|el|ben|De|Du|Des|La|Le|Van|Von|DE|DU|DES|LA|LE)${SPACE}+`;
+const CIVILITY_INITIAL = String.raw`\p{Lu}\.(?:${SPACE}|-)?`;
+const CIVILITY_WORD = String.raw`(?:${CIVILITY_PARTICLE})?(?:[dDlL]['’])?\p{Lu}[\p{L}'’-]*`;
+/** Initiales (deux au plus) puis un à quatre mots. */
+const CIVILITY_NAME = new RegExp(String.raw`^(?:${CIVILITY_INITIAL}){0,2}${CIVILITY_WORD}(?:${SPACE}+${CIVILITY_WORD}){0,3}`, 'u');
+/** Article et titre sautés après une civilité (« le Maire », « la Directrice générale »). */
+const CIVILITY_TITLE = new RegExp(String.raw`^(?:(?:le|la|les)${SPACE}+|l['’])?([\p{L}-]+)${SPACE}+`, 'iu');
+const CIVILITY_NEXT = new RegExp(String.raw`^(?:${SPACE}*,${SPACE}*|${SPACE}+(?:et|&)${SPACE}+)`, 'u');
 /** Titres et fonctions qui suivent une civilité sans être un nom (« M. le Maire », « Madame la Directrice »). */
 const NOT_A_NAME = new Set([
   'maire', 'directeur', 'directrice', 'president', 'presidente', 'adjoint', 'adjointe', 'chef', 'responsable', 'personne', 'prefet', 'prefete', 'ministre',
   'depute', 'deputee', 'senateur', 'senatrice', 'conseiller', 'conseillere', 'delegue', 'deleguee', 'secretaire', 'gerant', 'gerante', 'juge', 'tresorier',
   'tresoriere', 'vice', 'sous', 'general', 'generale', 'rapporteur', 'rapporteure', 'administrateur', 'administratrice', 'commissaire', 'recteur', 'rectrice',
+  'professeur', 'professeure', 'docteur', 'docteure', 'maitre', 'ingenieur', 'ingenieure', 'inspecteur', 'inspectrice', 'capitaine', 'commandant', 'colonel',
+  'lieutenant', 'abbe', 'pere', 'soeur', 'frere', 'cure', 'chef', 'premier', 'premiere', 'haut', 'grand', 'conservateur', 'conservatrice', 'proviseur', 'principal',
+  'principale', 'medecin', 'notaire', 'avocat', 'avocate', 'huissier', 'expert', 'experte', 'architecte', 'agent', 'technicien', 'technicienne', 'charge', 'chargee',
+  // Une autre civilité n'est pas un nom (« MM. Faure, Mesdames Blanc… »).
+  'monsieur', 'madame', 'mademoiselle', 'messieurs', 'mesdames', 'mme', 'mmes', 'mlle', 'mlles', 'mm', 'mr', 'mrs', 'ms', 'dr', 'pr',
 ]);
+/** Mots à capitale qui terminent un nom pris après une civilité (« M. Dupont Lundi… »). */
+const NAME_STOP = new Set(['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche', 'janvier', 'fevrier', 'mars', 'avril', 'mai', 'juin', 'juillet', 'aout', 'septembre', 'octobre', 'novembre', 'decembre', 'et', 'ou']);
+
+/** Nom écrit après une civilité, à partir de `at` ; titres sautés, mots d'arrêt retirés. */
+function nameAt(text: string, at: number): { written: string; end: number } | null {
+  let pos = at;
+  // Article et titres sautés (trois au plus) : « le Maire », « la Directrice générale », « le Professeur ».
+  for (let n = 0; n < 3; n += 1) {
+    const t = CIVILITY_TITLE.exec(text.slice(pos));
+    if (!t || !NOT_A_NAME.has(normalizeLabel(t[1]!).split(' ')[0] ?? '')) break;
+    pos += t[0].length;
+  }
+  const m = CIVILITY_NAME.exec(text.slice(pos));
+  if (!m) return null;
+  let written = m[0].replace(/['’-]+$/u, '');
+  // Un mot d'arrêt (jour, mois) termine le nom : « M. Dupont Lundi » → « Dupont ».
+  const parts = written.split(new RegExp(`(?<=\\S)${SPACE}+`, 'u'));
+  const keep = parts.findIndex((w) => NAME_STOP.has(normalizeLabel(w)));
+  if (keep === 0) return null;
+  if (keep > 0) written = parts.slice(0, keep).join(' ');
+  const words = normalizeLabel(written).split(' ').filter((w) => w && !NAME_PARTICLES.has(w));
+  if (words.length === 0 || NOT_A_NAME.has(words[0]!)) return null;
+  return { written, end: pos + written.length };
+}
 
 /** Noms annoncés par une civilité dans un texte, tels qu'écrits (sans la civilité). */
 export function civilityNames(text: string): string[] {
-  const out: string[] = [];
+  const out = new Set<string>();
   for (const m of text.matchAll(CIVILITY)) {
-    const name = CIVILITY_NAME.exec(text.slice(m.index + m[0].length));
-    if (!name) continue;
-    const written = name[0].replace(/['’-]+$/u, '');
-    const words = normalizeLabel(written).split(' ').filter((w) => w && !NAME_PARTICLES.has(w));
-    if (words.length === 0 || NOT_A_NAME.has(words[0]!)) continue;
-    if (!out.includes(written)) out.push(written);
+    const civility = m[1] ?? m[2] ?? m[3] ?? '';
+    let found = nameAt(text, m.index + m[0].length);
+    if (found) out.add(found.written);
+    // Civilité au pluriel : « MM. Dupont et Durand », « Mesdames Petit, Roux et Blanc ».
+    while (found && PLURAL_CIVILITY.test(civility)) {
+      const next = CIVILITY_NEXT.exec(text.slice(found.end));
+      found = next ? nameAt(text, found.end + next[0].length) : null;
+      if (found) out.add(found.written);
+    }
   }
-  return out;
+  return [...out];
 }
 
-function personHits(text: string, people: KnownData['people']): Hit[] {
+/**
+ * Noms connus dans un texte. Les groupes à partir de `discoveredFrom` sont des noms pris après une civilité (D-344) :
+ * jamais reconnus en minuscules seulement, et chacun de leurs mots (parties d'un mot composé comprises) est cherché seul
+ * avec une capitale initiale.
+ */
+function personHits(text: string, people: KnownData['people'], discoveredFrom = people.length): Hit[] {
   interface Candidate {
     words: string[];
     group: number;
     original: string;
+    /** Reconnu seulement si un de ses mots est écrit avec une capitale initiale (nom pris après une civilité). */
+    capital: boolean;
   }
   /** Nombre de mots → mots triés (un nom et ses permutations) → noms connus, dans l'ordre de la liste. */
   const bySize = new Map<number, Map<string, Candidate[]>>();
   /** Nom seul : nombre de mots → mots dans l'ordre écrit. */
   const surnames = new Map<number, Set<string>>();
-  /** Prénom seul (D-344) : nombre de mots → mots dans l'ordre écrit ; reconnu seulement écrit avec une capitale initiale. */
+  /** Mot seul d'un nom pris après une civilité (D-344) : nombre de mots → mots ; reconnu seulement écrit avec une capitale initiale. */
   const givens = new Map<number, Set<string>>();
   people.forEach((group, index) => {
     const original = (group[0] ?? '').trim();
@@ -400,19 +453,31 @@ function personHits(text: string, people: KnownData['people']): Hit[] {
       if (key.replace(/ /g, '').length < NAME_MIN_CHARS || words.length > NAME_MAX_WORDS) continue;
       const sized = bySize.get(words.length) ?? new Map<string, Candidate[]>();
       const sorted = [...words].sort().join(' ');
-      sized.set(sorted, [...(sized.get(sorted) ?? []), { words, group: index, original: original || name.trim() }]);
+      const discovered = index >= discoveredFrom;
+      sized.set(sorted, [...(sized.get(sorted) ?? []), { words, group: index, original: original || name.trim(), capital: discovered }]);
       bySize.set(words.length, sized);
-      for (const surname of surnamesOf(name)) {
+      if (discovered) {
+        for (const word of new Set(name.split(/[\s'’-]+/u))) {
+          const folded = normalizeLabel(word);
+          if (!folded || folded.includes(' ') || lettersCount(folded) < SURNAME_MIN_LETTERS || NAME_PARTICLES.has(folded)) continue;
+          givens.set(1, (givens.get(1) ?? new Set<string>()).add(folded));
+        }
+        continue;
+      }
+      // Nom de famille, et chaque partie d'un nom composé ou élidé (« Lefèvre » de « Dubois-Lefèvre », « Ormesson » de
+      // « Anne d’Ormesson », D-344).
+      for (const surname of surnamesOf(name).flatMap((x) => [x, ...x.split(/[\s'’-]+/u)])) {
         const folded = normalizeLabel(surname);
-        if (!folded || lettersCount(folded) < SURNAME_MIN_LETTERS) continue;
+        if (!folded || lettersCount(folded) < SURNAME_MIN_LETTERS || NAME_PARTICLES.has(folded)) continue;
         const n = folded.split(' ').length;
         surnames.set(n, (surnames.get(n) ?? new Set<string>()).add(folded));
       }
+      // Prénom seul d'un nom de la liste (D-344) : comme le nom de famille, quelle que soit sa casse (« sophie a validé »).
       for (const given of givenNamesOf(name)) {
         const folded = normalizeLabel(given);
         if (!folded || lettersCount(folded) < SURNAME_MIN_LETTERS || NAME_PARTICLES.has(folded)) continue;
         const n = folded.split(' ').length;
-        givens.set(n, (givens.get(n) ?? new Set<string>()).add(folded));
+        surnames.set(n, (surnames.get(n) ?? new Set<string>()).add(folded));
       }
     }
   });
@@ -440,7 +505,9 @@ function personHits(text: string, people: KnownData['people']): Hit[] {
       const end = tokens[i + size - 1]!.end;
       const candidates = bySize.get(size)?.get([...written].sort().join(' '));
       // L'ordre exact l'emporte ; sinon les mots d'un nom connu dans un autre ordre (« MARTIN Jean », « Martin, Jean »).
-      const c = candidates && (candidates.find((x) => x.words.join(' ') === written.join(' ')) ?? (gaps.every((g) => PERMUTED_GAP.test(g)) ? candidates[0] : undefined));
+      const capitalWritten = tokens.slice(i, i + size).some((t) => /^\p{Lu}/u.test(text[t.start]!));
+      const usable = candidates?.filter((x) => !x.capital || capitalWritten);
+      const c = usable && (usable.find((x) => x.words.join(' ') === written.join(' ')) ?? (gaps.every((g) => PERMUTED_GAP.test(g)) ? usable[0] : undefined));
       if (c) {
         hits.push({ start: tokens[i]!.start, end, kind: 'person', key: `p:${c.group}`, original: c.original });
         fullEnd = Math.max(fullEnd, end);
@@ -451,7 +518,7 @@ function personHits(text: string, people: KnownData['people']): Hit[] {
       // (Sophie) » ne revient pas « Mme Jean Martin », et un compte « Service Technique » n'altère pas « étude technique ».
       const surname = written.join(' ');
       if (tokens[i]!.start < fullEnd) continue;
-      // Prénom seul (D-344) : seulement écrit avec une capitale initiale (« Claire » oui, « une note claire » non).
+      // Mot seul d'un nom pris après une civilité (D-344) : seulement écrit avec une capitale initiale (« Lundi » non plus : mot d'arrêt).
       const alone = surnames.get(size)?.has(surname) || (givens.get(size)?.has(surname) && /^\p{Lu}/u.test(text[tokens[i]!.start]!));
       if (!alone) continue;
       hits.push({ start: tokens[i]!.start, end, kind: 'person', key: `s:${surname}` });
@@ -568,7 +635,7 @@ export function maskText(raw: string, known: KnownData, options: MaskOptions = {
   const from = options.from ?? 0;
   // Noms annoncés par une civilité (D-344) : après la liste, pour qu'un nom de la liste garde l'étiquette de sa personne.
   const people = [...known.people, ...civilityNames(text).map((name) => [name])];
-  const hits = [...patterns, ...personHits(text, people)]
+  const hits = [...patterns, ...personHits(text, people, known.people.length)]
     .filter((h) => h.start >= from)
     .flatMap((h) => outsideGuards(text, h, guarded))
     .sort((a, b) => a.start - b.start || b.end - a.end);
@@ -846,7 +913,7 @@ const NOUNS: Readonly<Record<MaskKind, [string, string]>> = {
 
 export const MASK_NOTICE_KEPT_HERE = 'La correspondance entre les étiquettes et les vraies valeurs reste dans la mémoire de ce poste le temps de la demande : elle n’est ni envoyée ni enregistrée. La réponse est retraduite sur ce poste.';
 export const MASK_NOTICE_LIMIT =
-  'Ne sont reconnus que les noms connus de ce poste (liste des personnes, comptes, champs « personne » du projet) et les noms annoncés par une civilité (« M. Dupont »), écrits en entier ou par un seul de leurs mots de quatre lettres et plus (le nom de famille, dernier mot du nom sauf marque par des capitales ou une virgule, quelle que soit sa casse ; le prénom s’il est écrit avec une capitale — un mot courant peut donc être masqué), les adresses de courriel, les téléphones, les montants, les IBAN et les adresses postales de forme courante ; un nom inconnu sans civilité ou mal orthographié part tel quel : relisez le texte exact ci-dessous avant de confirmer.';
+  'Ne sont reconnus que les noms connus de ce poste (liste des personnes, comptes, champs « personne » du projet) et les noms annoncés par une civilité (« M. Dupont »), écrits en entier ou par un seul de leurs mots de quatre lettres et plus (quelle que soit leur casse — un mot courant peut donc être masqué), les adresses de courriel, les téléphones, les montants, les IBAN et les adresses postales de forme courante ; un nom inconnu sans civilité ou mal orthographié part tel quel : relisez le texte exact ci-dessous avant de confirmer.';
 
 /** Mentions de l'aperçu : ce qui a été remplacé (nombres seulement, jamais une valeur). */
 export function maskNotices(mask: Pick<TextMask, 'counts'>): string[] {

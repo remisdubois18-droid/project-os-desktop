@@ -100,15 +100,16 @@ export class FormulaService {
   async preview(p: FormulaInput): Promise<FormulaPreview> {
     const token = randomBytes(16).toString('hex');
     const { preview } = await this.#prepare(p, 'preview', token);
-    this.#previews.remember(preview.fingerprint, token);
+    this.#previews.remember(preview.fingerprint, token, this.session.actor.id);
     return preview;
   }
 
   async propose(p: FormulaInput & { fingerprint: string }): Promise<FormulaProposal> {
-    const token = this.#previews.take(p.fingerprint);
+    const token = this.#previews.peek(p.fingerprint, this.session.actor.id);
     if (token === null) throw new PosError('CONFLICT', FORMULA_CHANGED);
     const { preview, conn, built, masked } = await this.#prepare(p, 'run', token);
     if (preview.fingerprint !== p.fingerprint) throw new PosError('CONFLICT', FORMULA_CHANGED);
+    if (this.#previews.take(p.fingerprint, this.session.actor.id) !== token) throw new PosError('CONFLICT', FORMULA_CHANGED);
     // Trace de l'envoi, sans contenu : connexion, destination, taille et empreinte du corps, issue.
     const body = built.shown.body;
     const trace = (outcome: 'proposed' | 'unreadable' | 'failed', errorKind: string | null) =>

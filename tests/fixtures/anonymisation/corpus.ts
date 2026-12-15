@@ -332,7 +332,31 @@ const comptesRendus: CasCorpus[] = [
   },
 ];
 
-export const CORPUS: readonly CasCorpus[] = [...noms, ...courriels, ...telephones, ...ibans, ...montants, ...adresses, ...civilites, ...reprises, ...comptesRendus];
+/**
+ * Formes libres, écrites comme on les trouve dans des notes prises vite, **sans partir des règles du masquage** (relecture
+ * indépendante de D-344) : minuscules, capitales, initiales, civilité après un titre ou au pluriel, partie d'un nom
+ * composé, ponctuation serrée. Elles comptent dans le rappel exigé.
+ */
+const libres: CasCorpus[] = [
+  { id: 'libre-1', texte: 'vu avec sophie ce matin, ok pour la recette', connus: LISTE, attendus: [['personne', 'sophie']] },
+  { id: 'libre-2', texte: 'RAPPEL : THOMAS ENVOIE LE PLANNING À ISABELLE AVANT JEUDI', connus: LISTE, attendus: [['personne', 'THOMAS'], ['personne', 'ISABELLE']] },
+  { id: 'libre-3', texte: 'J’ai vu madame Durand hier ; le docteur Petitjean confirme.', connus: AUCUN, attendus: [['personne', 'Durand'], ['personne', 'Petitjean']] },
+  { id: 'libre-4', texte: 'MME DURAND ET MONSIEUR PETIT SONT CONVOQUÉS.', connus: AUCUN, attendus: [['personne', 'DURAND'], ['personne', 'PETIT']] },
+  { id: 'libre-5', texte: 'Mme. Durand et M.Dupont ont signé.', connus: AUCUN, attendus: [['personne', 'Durand'], ['personne', 'Dupont']] },
+  { id: 'libre-6', texte: 'Présents : M. J. Dupont, Mme S. Bernard-Lemoine.', connus: AUCUN, attendus: [['personne', 'J. Dupont'], ['personne', 'S. Bernard-Lemoine']] },
+  { id: 'libre-7', texte: 'M. le Maire Jean Dupont a signé ; Madame la Directrice Sophie Arnaud valide.', connus: AUCUN, attendus: [['personne', 'Jean Dupont'], ['personne', 'Sophie Arnaud']] },
+  { id: 'libre-8', texte: 'MM. Dupont et Durand représentent le prestataire.', connus: AUCUN, attendus: [['personne', 'Dupont'], ['personne', 'Durand']] },
+  { id: 'libre-9', texte: 'Mme Durand-Martin excusée ; Durand transmettra ses remarques.', connus: AUCUN, attendus: [['personne', 'Durand-Martin'], ['personne', 'Durand']] },
+  { id: 'libre-10', texte: 'Voir avec Dubois pour le devis ; Lefèvre est en congé.', connus: LISTE, attendus: [['personne', 'Dubois'], ['personne', 'Lefèvre']] },
+  { id: 'libre-11', texte: 'jp moreau absent, jean-pierre rappellera.', connus: LISTE, attendus: [['personne', 'jp moreau'], ['personne', 'jean-pierre']] },
+  { id: 'libre-12', texte: 'Le Professeur Garnaud et Maître Vasseur sont d’accord.', connus: AUCUN, attendus: [['personne', 'Garnaud'], ['personne', 'Vasseur']] },
+  { id: 'libre-13', texte: 'M. Dupont Lundi prochain présentera le budget à Dupont fils.', connus: AUCUN, attendus: [['personne', 'Dupont']] },
+  { id: 'libre-14', texte: 'Mesdames Petit, Roux et Blanchard sont désignées.', connus: AUCUN, attendus: [['personne', 'Petit'], ['personne', 'Roux'], ['personne', 'Blanchard']] },
+  { id: 'libre-15', texte: 'tél. de karim : 06 11 22 33 44, mail karim.benali@exemple.fr', connus: LISTE, attendus: [['personne', 'karim'], ['téléphone', '06 11 22 33 44'], ['courriel', 'karim.benali@exemple.fr']] },
+  { id: 'libre-16', texte: 'nathalie.chevalier et Mathieu G. en copie.', connus: LISTE, attendus: [['personne', 'Mathieu']] },
+];
+
+export const CORPUS: readonly CasCorpus[] = [...noms, ...courriels, ...telephones, ...ibans, ...montants, ...adresses, ...civilites, ...reprises, ...comptesRendus, ...libres];
 
 /** Hors de portée des motifs : mesuré et publié, sans seuil (un modèle de reconnaissance des noms le traiterait). */
 export const HORS_PORTEE: readonly CasCorpus[] = [
@@ -348,7 +372,6 @@ export const HORS_PORTEE: readonly CasCorpus[] = [
 
 /** Textes ordinaires sans donnée personnelle : rien ne doit être masqué (liste des personnes connue). */
 export const NEUTRES: readonly string[] = [
-  'La note de cadrage est claire et validée.',
   'Le lot 3 démarre le 12/01/2027 et se termine le 2027-03-31.',
   'Prévoir 3 personnes pour la recette du module 2.',
   'La rue est barrée pendant les travaux.',
@@ -366,8 +389,13 @@ export const NEUTRES: readonly string[] = [
 ];
 
 /**
- * Mots courants qui sont aussi le nom de famille d'une personne de la liste (« Blanc », « Fontaine », « Petit ») : un nom
- * de famille seul est masqué quelle que soit sa casse (règle du propriétaire, 2026-11-19), donc ces mots le sont aussi.
+ * Mots courants qui sont aussi un mot de quatre lettres et plus du nom d'une personne de la liste (« Blanc », « Fontaine »,
+ * « Petit », « Claire ») : un tel mot seul est masqué quelle que soit sa casse, donc ces mots le sont aussi.
  * Sur-masquage accepté (on masque au plus prudent) : compté et publié, sans seuil.
  */
-export const MOTS_COURANTS: readonly string[] = ['Le blanc du formulaire doit être rempli à la main.', 'Le comité a reporté le point sur la fontaine du parc.', 'Un petit retard est à prévoir.'];
+export const MOTS_COURANTS: readonly string[] = [
+  'Le blanc du formulaire doit être rempli à la main.',
+  'Le comité a reporté le point sur la fontaine du parc.',
+  'Un petit retard est à prévoir.',
+  'La note de cadrage est claire et validée.',
+];

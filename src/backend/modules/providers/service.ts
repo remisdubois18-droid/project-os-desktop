@@ -1019,7 +1019,7 @@ export class ProviderService {
 
   async preview(p: AssistantInput): Promise<AssistantPreview> {
     const { preview } = this.#prepare(p, 'preview', await this.#maskFor(p));
-    this.#previews.remember(preview.fingerprint, true);
+    this.#previews.remember(preview.fingerprint, true, this.s.actor.id);
     return preview;
   }
 
@@ -1030,7 +1030,7 @@ export class ProviderService {
     }
     // Aperçu exigé (D-344) : l'empreinte, recalculée à l'identique, doit aussi venir d'un aperçu de ce service non encore
     // confirmé ; les refus d'accord, de réglage et de données changées passent avant (leur message dit quoi faire).
-    if (this.#previews.take(p.fingerprint) !== true) throw new PosError('CONFLICT', NOT_PREVIEWED);
+    if (this.#previews.take(p.fingerprint, this.s.actor.id) !== true) throw new PosError('CONFLICT', NOT_PREVIEWED);
     const { preview, descriptor } = prepared;
     const runId = newId();
     // Une réponse par partie ; tout ou rien : un échec d'une partie n'écrit que sa trace.

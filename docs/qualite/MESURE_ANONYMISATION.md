@@ -16,18 +16,27 @@ Commande : `npx vitest run tests/unit/d344-anonymisation-rappel.test.ts`
 
 | Genre | Apparitions | Masquées | Rappel |
 |---|---|---|---|
-| Personne | 277 | 277 | 100 % |
-| Courriel | 14 | 14 | 100 % |
-| Téléphone | 16 | 16 | 100 % |
+| Personne | 309 | 309 | 100 % |
+| Courriel | 15 | 15 | 100 % |
+| Téléphone | 17 | 17 | 100 % |
 | IBAN | 8 | 8 | 100 % |
 | Montant | 25 | 25 | 100 % |
 | Adresse postale | 13 | 13 | 100 % |
-| **Total** | **353** | **353** | **100 %** (seuil 99 %) |
+| **Total** | **387** | **387** | **100 %** (seuil 99 %) |
 
-Avant D-344, même corpus, même mesure : **295 sur 353, 83,6 %** (personnes 219 sur 277, 79,1 %). Les 58 fuites étaient
-toutes des noms : le prénom écrit seul (« Sophie », « Jean-Pierre », qui partait même à moitié : « Personne 1-Pierre »),
+Même corpus, même mesure, avant D-344 : **299 sur 387, 77,3 %** (personnes 221 sur 309, 71,5 %). Toutes les fuites
+étaient des noms : le prénom écrit seul (« Sophie », « Jean-Pierre », qui partait même à moitié : « Personne 1-Pierre »),
 le nom de famille d'une personne inscrite nom avant prénom sans marque (cas de l'audit, « Martin Jean » : « Martin » seul
-partait en clair) et les noms annoncés par une civilité mais absents de la liste (« M. Dupont », « Mme de Villiers »).
+partait en clair), une partie d'un nom composé (« Lefèvre » pour « Dubois-Lefèvre ») et les noms annoncés par une
+civilité mais absents de la liste (« M. Dupont », « madame Durand », « MM. Dupont et Durand »).
+
+**Limite de la mesure, à lire avec le chiffre.** Le corpus a été écrit par la session qui a écrit le masquage. La relecture
+indépendante l'a jugé circulaire dans sa première version (écritures générées à partir des règles elles-mêmes : 100 % par
+construction) ; elle a fourni des formes que le masquage laissait passer, ajoutées au corpus sous `libres` (minuscules,
+capitales, initiales, civilité après un titre ou au pluriel, ponctuation serrée, partie d'un nom composé). Sur ces 16
+textes, la première version de D-344 tombait à 95,1 % sur l'ensemble ; le masquage a été corrigé ensuite. Le 100 % dit
+donc que **les formes connues** sont couvertes, pas que tout nom réel le sera : seul un corpus tiré de vrais comptes
+rendus, relu par une personne, le dirait.
 
 ## Ce que couvre le corpus
 
@@ -43,6 +52,7 @@ partait en clair) et les noms annoncés par une civilité mais absents de la lis
   code postal à la ligne, voie en minuscules).
 - **Douze comptes rendus complets** mêlant le tout, dont le cas de reproduction de l'audit (« Martin Jean, agent du
   service RH »).
+- **Seize formes libres** issues de la relecture indépendante (voir plus haut).
 
 ## Hors de portée des motifs (mesuré, sans seuil)
 
@@ -54,7 +64,7 @@ dernier contrôle : la mention de l'aperçu dit ce qui n'est pas reconnu.
 
 ## Sur-masquage
 
-- 15 textes ordinaires (« La note de cadrage est claire », « M. le Maire a signé », « Montant HT à confirmer », dates,
-  versions, adresse IP) : **aucune étiquette**.
-- 3 phrases dont un mot courant est aussi le nom de famille d'une personne de la liste (« blanc », « fontaine », « petit ») :
+- 14 textes ordinaires (« M. le Maire a signé », « Madame la Directrice valide », « Montant HT à confirmer », dates,
+  versions, adresse IP, « Une martingale… ») : **aucune étiquette**.
+- 4 phrases dont un mot courant est aussi un mot d'un nom de la liste (« blanc », « fontaine », « petit », « claire ») :
   masquées, comme le veut la règle « au plus prudent » ; la réponse est retraduite telle quelle sur le poste.
