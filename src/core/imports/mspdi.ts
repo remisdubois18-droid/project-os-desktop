@@ -6,7 +6,8 @@
  * profondeur et de nombre d'éléments.
  *
  * Lu : nom et titre du projet ; tâches (identifiants, nom, niveau et numéro hiérarchique, WBS, début, fin, durée en
- * heures, jalon, récapitulative, % achevé, notes, prédécesseurs) ; ressources (nom, initiales, groupe, courriel) ;
+ * heures, jalon, récapitulative, % achevé, notes, prédécesseurs avec leur décalage) ; D-337 : début et fin réels, début et
+ * fin de la référence n° 0 (`Baseline` de numéro 0, le « planning de référence » de Microsoft Project) ; ressources (nom, initiales, groupe, courriel) ;
  * affectations (noms des ressources de chaque tâche). La tâche récapitulative du projet (`UID` 0) et les tâches
  * vides (`IsNull`) ne sont pas des lignes. Rien n'est calculé au-delà du fichier (aucun calendrier appliqué).
  */
@@ -31,9 +32,18 @@ export interface MspdiTask {
   summary: boolean;
   percentComplete: number | null;
   notes: string;
-  /** UID des prédécesseurs, avec le type de lien (`FS`, `SS`, `FF`, `SF`). */
-  predecessors: { uid: string; type: string }[];
+  /**
+   * UID des prédécesseurs, avec le type de lien (`FS`, `SS`, `FF`, `SF`) ; D-337 : `lagDays`, décalage en jours de travail (8 h) quand le fichier en
+   * donne un non nul (`LinkLag` en dixièmes de minute ; un décalage en pourcentage, `LagFormat` 19 ou 20, n'est pas lu).
+   */
+  predecessors: { uid: string; type: string; lagDays?: number }[];
   resourceNames: string[];
+  /** D-337 : début et fin réels (`ActualStart`, `ActualFinish`) ; `null` ou absent : non commencée, non finie. */
+  actualStart?: string | null;
+  actualFinish?: string | null;
+  /** D-337 : dates de la référence n° 0 (`Baseline`) ; `null` ou absent : tâche non enregistrée dans la référence. */
+  baselineStart?: string | null;
+  baselineFinish?: string | null;
 }
 
 export interface MspdiResource {
@@ -77,6 +87,21 @@ const text = (e: XmlElement | undefined, name: string) => {
 };
 const dateOf = (v: string) => (/^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : null);
 const numOf = (v: string) => (v !== '' && Number.isFinite(Number(v)) ? Number(v) : null);
+
+/** Décalage d'un lien en jours de travail de 8 h (D-337) : `LinkLag` en dixièmes de minute ; absent, nul, illisible ou en pourcentage : rien. */
+function lagOf(l: XmlElement): { lagDays?: number } {
+  const raw = numOf(text(l, 'LinkLag'));
+  const format = text(l, 'LagFormat');
+  if (raw === null || raw === 0 || format === '19' || format === '20') return {};
+  // 4 800 dixièmes de minute = 8 h = 1 jour de travail ; arrondi au centième de jour.
+  return { lagDays: Math.round((raw / 4800) * 100) / 100 };
+}
+
+/** Dates de la référence n° 0 d'une tâche (D-337) : élément `Baseline` dont `Number` vaut 0 (ou est absent). */
+function baselineOf(t: XmlElement): { baselineStart: string | null; baselineFinish: string | null } {
+  const b = elements(t, 'Baseline').find((x) => (text(x, 'Number') || '0') === '0');
+  return { baselineStart: dateOf(text(b, 'Start')), baselineFinish: dateOf(text(b, 'Finish')) };
+}
 
 export function parseMspdi(xml: string, limits: Readonly<PlanningLimits> = PLANNING_LIMITS): MspdiProject {
   const out: MspdiProject = { name: '', title: '', tasks: [], resources: [], issues: [], cut: [] };
@@ -162,9 +187,12 @@ function readProject(root: XmlElement, out: MspdiProject, limits: Readonly<Plann
       percentComplete: numOf(text(t, 'PercentComplete')),
       notes: textC(t, 'Notes', at),
       predecessors: elements(t, 'PredecessorLink')
-        .map((l) => ({ uid: text(l, 'PredecessorUID'), type: LINK_TYPES[Number(text(l, 'Type') || 1)] ?? 'FS' }))
+        .map((l) => ({ uid: text(l, 'PredecessorUID'), type: LINK_TYPES[Number(text(l, 'Type') || 1)] ?? 'FS', ...lagOf(l) }))
         .filter((l) => l.uid),
       resourceNames: [...(assigned.get(uid) ?? [])],
+      actualStart: dateOf(text(t, 'ActualStart')),
+      actualFinish: dateOf(text(t, 'ActualFinish')),
+      ...baselineOf(t),
     });
   }
 }
@@ -185,6 +213,11 @@ export const MSPDI_TASK_HEADERS = [
   'Prédécesseurs',
   'Noms des ressources',
   'Notes',
+  // D-337 : avancement réel et référence n° 0 (en fin de table : les colonnes d'avant gardent leur place).
+  'Début réel',
+  'Fin réelle',
+  'Début de référence',
+  'Fin de référence',
 ] as const;
 
 /** Tableau d'import des tâches (une tâche = une ligne), au même format que la lecture CSV. */
@@ -230,6 +263,10 @@ export function mspdiTaskTable(p: MspdiProject, limits: Readonly<PlanningLimits>
       ),
       list(t.resourceNames, ', ', 'ressources'),
       t.notes,
+      t.actualStart ?? '',
+      t.actualFinish ?? '',
+      t.baselineStart ?? '',
+      t.baselineFinish ?? '',
     ].map((c) => clipValue(c, limits.maxValueChars, (n) => cut(`cell-${line}`, line, valueCutMessage(where, n, limits.maxValueChars))));
     const size = cells.reduce((n, c) => n + c.length, 0);
     if (chars + size > limits.maxTableChars) {

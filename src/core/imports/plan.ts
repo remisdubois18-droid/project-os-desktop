@@ -25,6 +25,7 @@ import { formatCount, type CsvTable } from './csv';
 import { importTargets, statePath, suggestMapping } from './mapping';
 import { isAmbiguousSlashDate, parseDate } from '../domain/values';
 import { hierarchyOf, OUTLINE_LEVEL_HEADER, readOutlineLevel } from './hierarchy';
+import { assignProgress } from './progress';
 import { TOOL_PROFILES } from './profiles';
 
 /**
@@ -51,6 +52,8 @@ export interface PlanInput {
    * ligne déjà appliquée, y compris rapprochée par son titre. Ils rapprochent comme la clé externe de la provenance.
    */
   retainedKeys?: readonly { itemId: string; key: string; source: string | null }[];
+  /** D-337 (`keepProgress`) : jour du poste (AAAA-MM-JJ) auquel l'avancement repris est contrôlé ; absent : aucun avancement repris. */
+  today?: string;
 }
 
 /** Ligne planifiée : aperçu + ce que l'exécution doit écrire. */
@@ -444,6 +447,11 @@ export function buildPlan(input: PlanInput): Plan {
 
   // BAO-2 : hiérarchie gardée (réglage explicite seulement ; sans lui, rien ne change, ni le plan ni l'empreinte).
   assignHierarchy(rows, table, settings);
+  // D-337 : avancement réel et référence (réglage explicite seulement ; sans lui, rien ne change, ni le plan ni l'empreinte).
+  if (settings.keepProgress === true && input.today) {
+    const byId = new Map(input.existing.map((i) => [i.id, i]));
+    assignProgress(rows, table, (id) => byId.get(id), input.today);
+  }
 
   return { columns, targets, valueChoices, rows, problems };
 }
