@@ -55,7 +55,7 @@ describe('D-335 — budget : les pièces liées font foi (US-036)', () => {
 describe('D-335 — mise en production et hypothèses (méthode simple 1.8.0)', () => {
   it('liste à cocher sur une mise en production ; hypothèse invalidée transformée en risque relié', async () => {
     const app = await start();
-    const p = await app.call('projects.create', { name: 'Bascule messagerie', methodKey: 'builtin.simple' });
+    const p = await app.call('projects.create', { name: 'Bascule messagerie', methodKey: 'builtin.simple', methodVersion: '1.8.0' });
     expect(p.methodVersion).toBe('1.8.0');
 
     const mep = await app.call('items.create', { projectId: p.id, typeKey: 'mise_en_production', title: 'Bascule de la messagerie', fields: { debut: '2027-03-06' } } as never);
