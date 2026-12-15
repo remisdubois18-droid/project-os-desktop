@@ -77,7 +77,8 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | 31 | Planning : chemin critique, marges et planning de référence | D-329 |
 | 32 | Une seule capacité par personne, sur sa fiche | D-328 |
 | 33 | Registre : ouvrir la décision elle-même ; responsable proposé par l'assistant | D-332 |
-| — | Planning : avancement et référence échangés avec MS Project, retard reporté, avancement dans la fiche | D-337 |
+| 37 | Accessibilité mesurée des écrans principaux (axe, clair et sombre) | D-336 |
+| 39 | Planning : avancement et référence échangés avec MS Project, retard reporté, avancement dans la fiche | D-337 |
 
 Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre-decisions.spec.ts`,
 `recherche-plein-texte.spec.ts`, `ep14-rappels-arriere-plan.spec.ts`, `planning-recalcul.spec.ts`,
@@ -93,3 +94,5 @@ Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre
 - `.mpp` binaire non pris en charge (message clair à l'import) ; l'échange de l'avancement avec MS Project passe par le XML
   de projet ou le MPX (D-337).
 - Points ouverts de l'audit : signature de l'installateur, recette Windows détaillée par cas d'usage.
+- Accessibilité (D-336) : mesure automatique axe (WCAG 2.1 A/AA) verte sur les écrans principaux, clair et sombre
+  (`acc-ecrans-principaux.spec.ts`) ; aucun audit RGAA complet ni parcours avec lecteur d'écran par une personne.
