@@ -169,8 +169,12 @@ describe('SEC-H-3 : garde des extraResources (resources/engine)', () => {
     expect(r.status).toBe(1);
     // Le contrôle complet (CLI) n'inspecte le reste du paquet qu'après un inventaire des formats valide : sans lecteur
     // OneNote WebAssembly préparé ici (D-341), il refuse d'abord pour ce motif (D-349).
-    if (existsSync(join(root, 'build/one/win32-x64'))) expect(r.stderr).toContain('sherpa-onnx');
-    else expect(r.stderr).toContain('ONE : lecteur OneNote absent du paquet Windows');
+    // Composants préparés ailleurs (Access, .mpp, LibreOffice ; D-341) : un composant non préparé ici est refusé à son tour,
+    // avec son propre motif, avant l'inspection du moteur de transcription.
+    const absent = [[preparedAccess, ACCESS_ABSENT], [preparedMpp, MPP_ABSENT], [preparedLibreOffice, LO_ABSENT]].filter(([d]) => !existsSync(d)).map(([, m]) => m);
+    if (!existsSync(join(root, 'build/one/win32-x64'))) expect(r.stderr).toContain('ONE : lecteur OneNote absent du paquet Windows');
+    else if (absent.length === 0) expect(r.stderr).toContain('sherpa-onnx');
+    else expect(absent.some((m) => r.stderr.includes(m)), r.stderr).toBe(true);
   });
 
   it('reliquats de téléchargement : dossier dl/, archive tar.bz2 et WAV de test refusés, sortie 1', () => {
