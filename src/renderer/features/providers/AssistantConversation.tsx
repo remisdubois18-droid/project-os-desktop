@@ -262,7 +262,7 @@ export function AssistantConversation({ projectId, typeKeys, items, project, met
                 {t.result.proposals.length > 0 && (
                   <section className="assistant-proposals" aria-label="Changements proposés par l’assistant" data-turn-proposals>
                     <p className="small">
-                      <strong>Changements proposés</strong> : rien n’est appliqué sans vous. Acceptez ou rejetez chacun ; ils restent aussi dans l’onglet « Propositions ».
+                      <strong>Changements proposés</strong> : rien n’est appliqué sans vous. Acceptez ou rejetez chacun ; ils restent aussi dans la rubrique « Propositions ».
                     </p>
                     <ul className="cockpit-list">
                       {t.result.proposals.map((p) => (

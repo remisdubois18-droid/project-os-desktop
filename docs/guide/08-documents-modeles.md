@@ -21,18 +21,18 @@ Cas d’usage : UC-23 à UC-28. [Retour au sommaire](README.md)
 | Règle des exports de Documents (modèle, vue, PDF, XML de projet) — décision R-41 | `STATUS.md`, UC-23 et UC-25 (MC17-L-2 levé) : jamais dans le dossier de l’espace ; un fichier existant n’est remplacé qu’après confirmation ; dossier de destination absent refusé |
 
 > Les méthodes fournies ont un type « Document » depuis leurs versions **1.6.0** (méthode simple), **1.3.0** (méthode par
-> étapes) et **1.1.0** (méthode vierge) : un projet créé avec ces versions a l’onglet **Documents**, sans rien configurer.
+> étapes) et **1.1.0** (méthode vierge) : un projet créé avec ces versions a la rubrique **Documents**, sans rien configurer.
 > Un projet créé **avant** garde sa version, ses données et l’absence de cet onglet jusqu’à ce que vous examiniez puis
 > confirmiez la migration dans **Fiche projet**, **Version de la méthode** (« Examiner la migration vers 1.6.0 ») : rien
 > n’est migré tout seul, et la migration n’enlève aucune donnée du projet.
 
 Le type « Document » des méthodes fournies a trois champs facultatifs (rédacteur, échéance, description) et **deux états**,
 « En cours » et « Terminé » : aucun cycle de validation n’est imposé. Vous pouvez en construire un autre dans votre propre
-méthode (menu **Méthodes**).
+méthode (rubrique **Méthodes** (partie **Studio**)).
 
 ## Ajouter un document
 
-Dans l’onglet **Documents** du projet, **Ajouter un document…** range un fichier que vous avez déjà (PDF, image, Word,
+Dans la rubrique **Documents** du projet, **Ajouter un document…** range un fichier que vous avez déjà (PDF, image, Word,
 Excel, PowerPoint, texte…) :
 
 1. Désignez le fichier (champ ou **Parcourir…**). Le titre est proposé d’après le nom du fichier ; vous pouvez le changer
@@ -61,7 +61,7 @@ Excel, PowerPoint, texte…) :
   lancerait. Il n’est jamais ouvert non plus par l’application.
 - Un fichier absent, un dossier ou un projet archivé donnent un message clair ; la fenêtre reste ouverte avec votre saisie
   et rien n’est créé. Un double clic ne crée qu’un document.
-- L’assistant **Importer des documents…** de l’onglet **Imports** est lui aussi disponible pour les méthodes fournies (il
+- L’assistant **Importer des documents…** de la rubrique **Imports** est lui aussi disponible pour les méthodes fournies (il
   range un dossier entier, sans formulaire de valeurs).
 - Pour voir un fichier Word, Excel ou PowerPoint dans l’application, il faut un convertisseur sur le poste : LibreOffice
   s’il est installé, sinon (sous Windows) Word, Excel et PowerPoint du poste, utilisés sans fenêtre et en lecture seule
@@ -71,7 +71,7 @@ Excel, PowerPoint, texte…) :
 
 ## Essayer avec le modèle d’exemple
 
-Tant qu’aucun modèle n’est publié pour la méthode du projet, l’onglet **Documents** propose **Ajouter le modèle d’exemple**.
+Tant qu’aucun modèle n’est publié pour la méthode du projet, la rubrique **Documents** propose **Ajouter le modèle d’exemple**.
 Il ajoute à l’espace une copie du « Tableau de suivi » (modèle générique), le relie aux données du projet, le publie, puis
 ouvre **Générer un document** avec ce modèle : vous obtenez un Word qui liste les actions du projet avec leur
 responsable, leur échéance et leur statut (une ligne « Aucun élément » s’il n’y a pas d’action).
@@ -223,7 +223,7 @@ méthode a ces champs de projet, sinon le document généré indique « [Valeur 
 bilan est prérempli par la fiche projet et par les listes d’éléments terminés et ouverts ; le reste est à rédiger. Le
 procès-verbal fournit le modèle seulement : la **décision**, les **réserves**, les **signataires** et la **date de la
 décision** sont saisis par une personne (jamais préremplis) ; la préparation et le suivi de la recette sont l’objet de
-l’onglet **Recette** (chantier BAO-14), qui ouvre la génération du procès-verbal depuis une campagne (guide 05). Aucune
+la rubrique **Recette** (chantier BAO-14), qui ouvre la génération du procès-verbal depuis une campagne (guide 05). Aucune
 signature électronique. La version 2 du procès-verbal ajoute la liste « Réserves » de la campagne (emplacement
 `reserves_campagne` : référence, intitulé, statut) ; une copie déjà ajoutée garde sa version.
 
@@ -243,7 +243,7 @@ méthode). Parmi les méthodes fournies, seule « Services et changements » a u
 *Paragraphe du mandat D-288, tranche Doc-B2 (L2.3-a, L2.3-l) : livré sur sa branche et vérifié sous Linux ; pas encore
 intégré au produit assemblé ; Windows non vérifié.*
 
-Depuis le projet, onglet **Documents**, **Créer un livrable…** puis **Créer ce livrable** (note de cadrage, relevé de
+Depuis le projet, rubrique **Documents**, **Créer un livrable…** puis **Créer ce livrable** (note de cadrage, relevé de
 décisions, procès-verbal de mise en production) : la copie du modèle fourni est ajoutée à vos modèles si elle manque,
 associée au type Document, reliée **par le nom** (valeurs simples, puis liste et colonnes) sans jamais remplacer un lien déjà
 choisi, publiée, puis générée ; le document généré est sélectionné et **Modifier dans Project OS** permet de le compléter et
@@ -316,7 +316,7 @@ choisir une. Le champ **Afficher** de la liste, à « Bibliothèque générique 
 
 ## Générer un document
 
-Dans le projet, onglet **Documents**, **Générer un document**. La fenêtre demande, **en un seul formulaire**, les
+Dans le projet, rubrique **Documents**, **Générer un document**. La fenêtre demande, **en un seul formulaire**, les
 champs du document que la méthode du projet exige (marqués d’une étoile) et ceux que le modèle utilise ; les autres sont
 rangés dans « Autres informations (facultatif) », et un champ calculé n’est jamais demandé. Un champ obligatoire resté
 vide **ne désactive pas le bouton en silence** : la fenêtre reste ouverte, chaque champ à corriger dit « Ce champ est
@@ -563,7 +563,7 @@ dit si la version n’est pas un document Word lisible ou si votre compte ne la 
 
 **Avis de nature différente (avis SSI, visa métier…).** La nature d’un avis est le **rôle du projet** de la personne qui le
 donne : la méthode déclare un rôle par nature d’avis (par exemple « RSSI » et « Référent métier ») et peut exiger leurs visas
-sur un document (« Visas nominatifs »). Nommez chaque personne dans **Rôles du projet** (onglet **Étapes et jalons**), puis
+sur un document (« Visas nominatifs »). Nommez chaque personne dans **Rôles du projet** (rubrique **Étapes et jalons**), puis
 suivez les avis de l’une de ces deux façons : deux circuits successifs sur la même version (un circuit pour l’avis SSI, clos
 une fois l’avis inscrit, puis un second pour le visa métier), ou un seul circuit à deux relecteurs. Sur chaque ligne de
 relecteur, l’encart dit le rôle à côté de son visa, y compris dans les circuits précédents. **Rôle au moment du visa** (mandat
@@ -606,7 +606,7 @@ Limites connues :
 
 ## Ranger les documents dans un dossier partagé de l’entreprise
 
-Menu **Dossier des documents** (réglage de **ce poste**, UC-25 et UC-27). Par défaut, les fichiers des documents et des
+Rubrique **Dossier des documents** (partie **Paramètres**) (réglage de **ce poste**, UC-25 et UC-27). Par défaut, les fichiers des documents et des
 modèles sont dans l’espace. Vous pouvez les ranger dans un dossier partagé de l’entreprise :
 
 1. **Choisir un dossier…** : un dossier **vide** (ou déjà rempli par ProjectOS à partir d’un autre poste), en dehors du
@@ -627,7 +627,7 @@ modèles sont dans l’espace. Vous pouvez les ranger dans un dossier partagé d
      copie de travail qui s’y trouve peut-être.
    - **Disque monté sans lettre de lecteur dans le nouveau dossier** : tant que ce dossier n’est pas en usage, il ne peut
      pas y être autorisé. Retirez le point de montage et remettez un dossier ordinaire ; ou changez quand même, autorisez
-     ce dossier sur ce poste (**Toutes les rubriques > Disques montés dans un dossier**), revenez à l’ancien dossier, puis
+     ce dossier sur ce poste (partie **Paramètres**, rubrique **Dossiers à autoriser**), revenez à l’ancien dossier, puis
      au nouveau : ses documents y sont alors copiés.
 2. Les documents générés, importés ou versionnés sont ensuite écrits dans ce dossier, et lus depuis lui.
 3. **Ranger de nouveau les documents dans l’espace** : les fichiers sont recopiés dans l’espace, avec les mêmes contrôles.
@@ -677,7 +677,7 @@ n’est jamais écrit dans l’espace à la place.
 
 ## Formats pris en charge
 
-Menu **Formats pris en charge** : ce que l’application sait importer, prévisualiser, générer, exporter, modifier dans
+Rubrique **Types de fichiers lus** (partie **Paramètres**, ancien nom « Formats pris en charge ») : ce que l’application sait importer, prévisualiser, générer, exporter, modifier dans
 Project OS et diffuser, format par format, avec son état (« pris en charge », « partiellement pris en charge », « à faire »,
 « écart bloquant »). Une opération indispensable que Project OS ne sait pas encore faire serait marquée « écart bloquant » ; la
 ligne au-dessus des tableaux dit aujourd’hui « Aucun écart bloquant » : modifier un classeur Excel et une présentation

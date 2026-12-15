@@ -17,7 +17,7 @@ Une extension n’est **jamais obligatoire** : l’application fonctionne sans.
 
 Une extension de contenu apporte des méthodes et des modèles de documents, sans code.
 
-1. Section **Extensions** du menu latéral, **Installer une extension…**, puis **Parcourir…** (fichier `.posext`).
+1. Rubrique **Extensions** (partie **Paramètres**), **Installer une extension…**, puis **Parcourir…** (fichier `.posext`).
 2. L’application inspecte le fichier **sans rien écrire** et affiche le rapport d’inspection : nom, version,
    « Permissions demandées : aucune », « Code exécutable : aucun signalé », contenu ajouté.
 

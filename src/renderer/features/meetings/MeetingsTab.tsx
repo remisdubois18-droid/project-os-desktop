@@ -169,7 +169,7 @@ function PrepareFromReportDialog({
           </p>
           <FormField label="Réunion" htmlFor="meetings-prepare-target" hint={
               meetingsFailed
-                ? 'Les réunions du projet n’ont pas pu être lues : rien n’est proposé. Fermez cette fenêtre et rouvrez l’onglet « Réunions ».'
+                ? 'Les réunions du projet n’ont pas pu être lues : rien n’est proposé. Fermez cette fenêtre et rouvrez la rubrique « Réunions ».'
                 : !meetingsLoaded
                   ? 'Lecture des réunions du projet…'
                   : proposed
