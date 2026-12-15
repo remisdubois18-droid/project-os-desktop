@@ -11,7 +11,7 @@
  * relance 1 (m4) : une phrase réglée ailleurs pendant une modification garde le brouillon et propose de reprendre la reçue.
  * Envoi en page web (demande D8 : l'export Word n'est pas reproductible d'une seconde à l'autre).
  */
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { readableMessage } from '../../src/core/connectors/send-choice';
@@ -19,6 +19,7 @@ import { startSimulatedM365, type SimulatedM365 } from '../fixtures/conn-m365/si
 import { startSimulatedMail } from '../helpers/simulated/mail-server';
 import { ensureTestVault, isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { stubBrowser } from './helpers/navigateur-m365';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
@@ -37,7 +38,7 @@ async function awayFromMinuteEnd(): Promise<void> {
   if (seconds >= 45) await new Promise((r) => setTimeout(r, (61 - seconds) * 1000));
 }
 
-async function connectM365(page: Page, sim: SimulatedM365) {
+async function connectM365(app: ElectronApplication, page: Page, sim: SimulatedM365) {
   const panel = page.locator('[data-m365-panel]');
   await panel.getByRole('button', { name: 'Ajouter un compte Microsoft 365' }).click();
   await panel.getByLabel('Nom du compte').fill('Compte de Camille');
@@ -49,6 +50,9 @@ async function connectM365(page: Page, sim: SimulatedM365) {
   await panel.getByLabel('Adresse de Microsoft Graph').fill(sim.graph);
   await panel.getByRole('button', { name: 'Créer le compte' }).click();
   const card = panel.locator('[data-m365-account="Compte de Camille"]');
+  // D-360 : depuis D-358, « Se connecter » pose « Ouvrir <hôte> ? » puis ouvre le navigateur du système ; sans remplaçant, la fenêtre
+  // attend une réponse que personne ne donne et la connexion n'aboutit jamais.
+  await stubBrowser(app);
   await card.getByRole('button', { name: 'Se connecter' }).click();
   const url = await card.getByLabel('Adresse de connexion à ouvrir dans le navigateur').inputValue();
   expect((await sim.approve(url)).status).toBe(200);
@@ -91,7 +95,7 @@ test('phrase réglée par l’espace puis par le projet : refus de la liste ferm
 
     // 1. Page « Connecteurs » : phrase de l'espace. Variable hors liste refusée avant tout appel ; puis phrase enregistrée.
     await rubrique(page, 'Connecteurs');
-    await connectM365(page, sim);
+    await connectM365(app, page, sim);
     const ws = page.locator('[data-mailsend-phrase="workspace"]');
     await expect(ws.getByRole('heading', { name: 'Phrase d’envoi du compte rendu (espace)' })).toBeVisible();
     await expect(ws).toContainText('les crochets qui entourent une variable ne sont jamais envoyés');
