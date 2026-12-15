@@ -16,12 +16,14 @@ import { call } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, formatDateTime } from '../../../components/ui';
 import { plural } from '../../../components/text';
+import { MicrosoftDocuments } from './MicrosoftDocuments';
+import { MicrosoftPlanner } from './MicrosoftPlanner';
 import { M365_STATE_LABELS, M365_STATE_TONES, useRun } from './shared';
 
 const SENSITIVITY_LABELS: Record<M365AgendaEntry['sensitivity'], string> = { normal: 'normal', personal: 'personnel', private: 'privé', confidential: 'confidentiel' };
 
 /** Ce que le service informatique déclare dans Microsoft Entra pour les usages cochés. */
-export function Requirements({ uses }: { uses: { invitation: boolean; mail: boolean } }) {
+export function Requirements({ uses }: { uses: { invitation: boolean; mail: boolean; files?: boolean; planner?: boolean } }) {
   const r = m365Requirements(uses);
   return (
     <div className="small" aria-label="À déclarer par le service informatique" data-m365-requirements>
@@ -62,6 +64,8 @@ function NewAccount({ onDone, onCancel }: { onDone: () => void; onCancel: () => 
   const [tenant, setTenant] = useState('');
   const [invitation, setInvitation] = useState(true);
   const [mail, setMail] = useState(true);
+  const [files, setFiles] = useState(false);
+  const [planner, setPlanner] = useState(false);
   const [authority, setAuthority] = useState('');
   const [graph, setGraph] = useState('');
   const [busy, error, run] = useRun();
@@ -71,7 +75,7 @@ function NewAccount({ onDone, onCancel }: { onDone: () => void; onCancel: () => 
         label: label.trim(),
         clientId: clientId.trim(),
         tenant: tenant.trim(),
-        uses: { invitation, mail },
+        uses: { invitation, mail, files, planner },
         ...(authority.trim() ? { authority: authority.trim() } : {}),
         ...(graph.trim() ? { graph: graph.trim() } : {}),
       });
@@ -96,6 +100,12 @@ function NewAccount({ onDone, onCancel }: { onDone: () => void; onCancel: () => 
       <label className="connectors-check">
         <input type="checkbox" checked={mail} onChange={(e) => setMail(e.target.checked)} /> Envoyer un courriel depuis mon compte
       </label>
+      <label className="connectors-check">
+        <input type="checkbox" checked={files} onChange={(e) => setFiles(e.target.checked)} /> Documents OneDrive et SharePoint (déposer un document du projet, reprendre un fichier)
+      </label>
+      <label className="connectors-check">
+        <input type="checkbox" checked={planner} onChange={(e) => setPlanner(e.target.checked)} /> Tâches Planner (les proposer comme actions d’un projet)
+      </label>
       <details>
         <summary>Adresses (nuage national ou souverain)</summary>
         <FormField label="Adresse de connexion" htmlFor={`${uid}-authority`} hint="Vide : https://login.microsoftonline.com">
@@ -105,7 +115,7 @@ function NewAccount({ onDone, onCancel }: { onDone: () => void; onCancel: () => 
           <input id={`${uid}-graph`} value={graph} onChange={(e) => setGraph(e.target.value)} />
         </FormField>
       </details>
-      <Requirements uses={{ invitation, mail }} />
+      <Requirements uses={{ invitation, mail, files, planner }} />
       <ErrorBanner error={error} />
       <div className="connectors-actions">
         <Button variant="primary" disabled={busy || !label.trim() || !clientId.trim() || !tenant.trim()} onClick={() => void submit()}>
@@ -336,7 +346,7 @@ function AccountCard({ account, onChange }: { account: M365Account; onChange: ()
         <div aria-label="Connexion en cours" data-m365-pending>
           <p className="small">
             {pending.opened
-              ? 'Votre navigateur a été ouvert à l’adresse ci-dessous. Terminez-y la connexion, puis revenez ici.'
+              ? 'Votre navigateur a été ouvert sur la page de connexion de Microsoft. Terminez-y la connexion : cette page se met à jour toute seule.'
               : 'Ouvrez l’adresse ci-dessous dans votre navigateur (copiez-la), terminez-y la connexion, puis revenez ici.'}{' '}
             Vérifiez qu’elle commence bien par <code>{account.authority}</code>. Valable jusqu’à {formatDateTime(pending.expiresAt)}.
           </p>
@@ -379,6 +389,8 @@ function AccountCard({ account, onChange }: { account: M365Account; onChange: ()
       )}
       <ErrorBanner error={error} />
       {account.mine && account.state === 'connected' && <Agenda account={account} />}
+      {account.mine && account.state === 'connected' && account.uses.files && <MicrosoftDocuments account={account} />}
+      {account.mine && account.state === 'connected' && account.uses.planner && <MicrosoftPlanner account={account} />}
     </li>
   );
 }
@@ -390,7 +402,7 @@ export function MicrosoftPanel() {
     <section aria-label="Outlook et Microsoft 365" data-m365-panel>
       <h2>Outlook et Microsoft 365</h2>
       <p className="small">
-        Lire votre agenda Outlook pour proposer des réunions à un projet, inviter à une réunion et envoyer un courriel depuis votre compte — toujours après un aperçu exact et votre accord. Les jetons de connexion restent dans le coffre de ce poste ; ce compte n’est pas partagé avec l’équipe.
+        Lire votre agenda Outlook pour proposer des réunions à un projet, inviter à une réunion (Teams compris) et envoyer un courriel depuis votre compte, déposer un document dans OneDrive ou SharePoint, reprendre des tâches Planner — toujours après un aperçu exact et votre accord. Les jetons de connexion restent dans le coffre de ce poste ; ce compte n’est pas partagé avec l’équipe.
       </p>
       <ErrorBanner error={accounts.error} />
       {(accounts.data ?? []).length === 0 && !creating && (
