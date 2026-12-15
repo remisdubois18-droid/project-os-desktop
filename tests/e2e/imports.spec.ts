@@ -12,7 +12,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { documentsSimpleMethod } from '../fixtures/example-methods';
 import { writeLegacyCsv } from '../fixtures/imports/legacy';
 import { excelSerial, writeXlsx } from '../fixtures/imports/xlsx-builder';
-import { launch, sandbox, shot } from './app';
+import { kanbanSansStatut, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 
 async function stubOpenDialog(app: ElectronApplication, path: string): Promise<void> {
@@ -129,6 +129,8 @@ test('import d’un projet déjà commencé : correspondances, aperçu avec erre
   await expect(page.locator('.view-list tr[data-item-ref="A-2"]')).toContainText('En cours');
   await expect(page.locator('.view-list tr[data-item-ref="A-3"]')).toContainText('Bloquée');
   await expect(page.locator('.view-list tr[data-item-ref="A-4"]')).toContainText('Préparer la communication');
+  // D-321 : le Kanban suit le statut par défaut ; cet essai éprouve le rangement libre (K-LIBRE).
+  await kanbanSansStatut(page, { name: 'Reprise messagerie' });
   await ongletProjet(page, 'Kanban');
   // K-LIBRE : une carte importée arrive dans la première colonne, quelle que soit son étape (écrite sur la carte).
   await expect(page.locator('.kanban-col[aria-label="Colonne À faire"] .kanban-card[data-item-ref="A-3"] [data-testid="kanban-card-step"]')).toHaveText('Statut « Bloquée »');
