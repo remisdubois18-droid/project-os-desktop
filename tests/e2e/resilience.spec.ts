@@ -153,10 +153,10 @@ test('sauvegarde, restauration sur une nouvelle installation et journal filtré'
   await rubrique(page, 'Journal');
   const journal2 = page.locator('.history-audit-table');
   await page.getByLabel('Projet', { exact: true }).selectOption({ label: 'Refonte intranet' });
-  await expect(page.getByText('4 événements')).toBeVisible();
+  await expect(page.getByText('4 événements', { exact: true })).toBeVisible();
   await expect(journal2).not.toContainText('Sauvegarde');
   await page.getByLabel('Auteur').selectOption({ label: 'Camille Test' });
-  await expect(page.getByText('3 événements')).toBeVisible();
+  await expect(page.getByText('3 événements', { exact: true })).toBeVisible();
   await expect(journal2).not.toContainText('Action de Dominique');
   await expect(journal2).toContainText('Recenser les besoins des services');
   const updated = journal2.locator('tr', { hasText: 'Modification' });
