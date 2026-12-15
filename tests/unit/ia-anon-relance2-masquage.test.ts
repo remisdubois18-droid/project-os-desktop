@@ -41,18 +41,18 @@ describe('1 — nom seul : sa propre étiquette, retraduite par le mot écrit', 
 });
 
 describe('6 — nom écrit sans marque (ni capitales, ni virgule)', () => {
-  it('« Martin Jean » : le dernier mot est pris pour le nom de famille (relance 3 ; limite écrite au guide)', () => {
-    // La relance 2 masquait chaque mot de quatre lettres ou plus ; décision de l'orchestrateur à la relance 3 : le dernier
-    // mot seulement, sauf écriture marquée (« MARTIN Jean », « Martin, Jean »).
+  it('« Martin Jean » : les deux mots sont masqués seuls, quel que soit l’ordre (D-344, constat SEC-08)', () => {
+    // Relance 3 : seul le dernier mot l'était (« Martin » seul partait en clair) ; D-344 masque aussi le prénom écrit
+    // avec une capitale initiale.
     const known: KnownData = { people: [['Martin Jean']], amounts: [] };
     const m = maskText('Jean a vu Martin.', known);
-    expect(m.text).toBe('Personne 1 a vu Martin.');
+    expect(m.text).toBe('Personne 1 a vu Personne 2.');
     expect(unmaskText(m.text, m).text).toBe('Jean a vu Martin.');
   });
 
-  it('ordre connu (« MARTIN Jean », « Martin, Jean ») : le prénom seul reste ; un mot de moins de quatre lettres reste', () => {
-    expect(alone('Jean a vu Martin.', { people: [['MARTIN Jean']], amounts: [] })).toBe('Jean a vu Personne 1.');
-    expect(alone('Jean a vu Martin.', { people: [['Martin, Jean']], amounts: [] })).toBe('Jean a vu Personne 1.');
+  it('ordre connu (« MARTIN Jean », « Martin, Jean ») : prénom et nom masqués seuls ; un mot de moins de quatre lettres reste', () => {
+    expect(alone('Jean a vu Martin.', { people: [['MARTIN Jean']], amounts: [] })).toBe('Personne 1 a vu Personne 2.');
+    expect(alone('Jean a vu Martin.', { people: [['Martin, Jean']], amounts: [] })).toBe('Personne 1 a vu Personne 2.');
     expect(alone('Luc et Roy.', { people: [['Luc Roy']], amounts: [] })).toBe('Luc et Roy.');
   });
 });
