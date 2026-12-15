@@ -57,7 +57,7 @@ test('decision-motif — clôture : étapes non passées, « Validé » non prop
     await page.getByText('Refonte du portail', { exact: true }).first().click();
     await ongletProjet(page, 'Fiche projet');
     const panneau = page.locator('.closure-panel');
-    await expect(panneau).toContainText('Toutes les étapes doivent d’abord avoir passé leur jalon (onglet « Étapes et jalons »).');
+    await expect(panneau).toContainText('Toutes les étapes doivent d’abord avoir passé leur jalon (rubrique « Étapes et jalons »).');
     const avant = await instantane(page, projet.id);
 
     await panneau.getByRole('button', { name: 'Clôturer le projet…' }).click();
@@ -67,7 +67,7 @@ test('decision-motif — clôture : étapes non passées, « Validé » non prop
     await expect(fenetre.getByRole('radio', { name: 'Validé', exact: true })).toHaveCount(0);
     const motif = fenetre.locator('#decision-why');
     await expect(motif).toContainText('Pourquoi « Validé » n’est pas proposé');
-    await expect(motif).toContainText('Toutes les étapes doivent d’abord avoir passé leur jalon (onglet « Étapes et jalons »).');
+    await expect(motif).toContainText('Toutes les étapes doivent d’abord avoir passé leur jalon (rubrique « Étapes et jalons »).');
     const groupe = fenetre.getByRole('group', { name: 'Décision' });
     await expect(groupe).toHaveAttribute('aria-describedby', 'decision-why');
     await expect(groupe).toHaveAccessibleDescription(/Pourquoi « Validé » n’est pas proposé/);

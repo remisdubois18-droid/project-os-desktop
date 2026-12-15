@@ -308,7 +308,7 @@ function AccountCard({ a, onChanged }: { a: MailAccount; onChanged: () => void }
                           onClick={() =>
                             void run(async () => {
                               await call('connectors.mailPropose', { id: a.id, key: m.key, targetTypeKey: actionTypes[0]!.key });
-                              setNotice(`« ${m.subject} » proposé comme ${actionTypes[0]!.label.toLowerCase()} : à valider dans l’onglet « Propositions » du projet.`);
+                              setNotice(`« ${m.subject} » proposé comme ${actionTypes[0]!.label.toLowerCase()} : à valider dans la rubrique « Propositions » du projet.`);
                               setListing(await call('connectors.mailMessages', { id: a.id }));
                             })
                           }

@@ -393,8 +393,8 @@ export type WorkloadRemainingParam = { asOf: string; byItem: ReadonlyMap<string,
 export function workloadLateRemainingText(count: number, asOf: string): string | null {
   if (count <= 0) return null;
   return count === 1
-    ? `1 élément garde un reste à faire alors que sa fin (ou sa seule date) est avant le ${formatDateFr(asOf)} : ce reste est compté « non planifié », il n’est reporté sur aucune date. Voir l’onglet « Temps », section « À replanifier ».`
-    : `${count} éléments gardent un reste à faire alors que leur fin (ou leur seule date) est avant le ${formatDateFr(asOf)} : ce reste est compté « non planifié », il n’est reporté sur aucune date. Voir l’onglet « Temps », section « À replanifier ».`;
+    ? `1 élément garde un reste à faire alors que sa fin (ou sa seule date) est avant le ${formatDateFr(asOf)} : ce reste est compté « non planifié », il n’est reporté sur aucune date. Voir la rubrique « Temps », section « À replanifier ».`
+    : `${count} éléments gardent un reste à faire alors que leur fin (ou leur seule date) est avant le ${formatDateFr(asOf)} : ce reste est compté « non planifié », il n’est reporté sur aucune date. Voir la rubrique « Temps », section « À replanifier ».`;
 }
 
 /**
@@ -621,7 +621,7 @@ export function computeWorkloadDetailed(
   const unusableText = workloadUnusableDatesText(unusableDates);
   const lateText = asOf !== null ? workloadLateRemainingText(lateRemaining, asOf) : null;
   const doneText = `éléments terminés et annulés exclus : l’onglet montre le travail qui reste à faire${skippedDone ? ` (${plural(skippedDone, 'élément terminé ignoré', 'éléments terminés ignorés')})` : ''}.`;
-  const remainingRule = asOf !== null ? `Un élément non terminé qui a des temps passés ou un reste à faire réestimé (onglet « Temps ») compte pour son reste à faire, réparti à partir du ${formatDateFr(asOf)} inclus jusqu’à sa fin` : null;
+  const remainingRule = asOf !== null ? `Un élément non terminé qui a des temps passés ou un reste à faire réestimé (rubrique « Temps ») compte pour son reste à faire, réparti à partir du ${formatDateFr(asOf)} inclus jusqu’à sa fin` : null;
   const summary: WorkloadSummary = {
     configured: true,
     issues: [],

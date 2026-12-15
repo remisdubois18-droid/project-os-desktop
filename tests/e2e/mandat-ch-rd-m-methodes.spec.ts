@@ -138,7 +138,7 @@ test('(a)(c) méthode par phases : fenêtre d’office dans un projet neuf ; pro
   const notice = page.locator('[data-reserve-follow="avis"]');
   await expect(notice).toContainText('La méthode de ce projet n’a pas de type de réserve suivie');
   await expect(notice).toContainText(
-    'La version 1.7.0 de cette méthode a un type « Réserve » : changez de version depuis l’onglet « Fiche projet », section « Version de la méthode », bouton « Examiner la migration vers 1.7.0 », pour suivre vos réserves.',
+    'La version 1.7.0 de cette méthode a un type « Réserve » : changez de version depuis la rubrique « Fiche projet », section « Version de la méthode », bouton « Examiner la migration vers 1.7.0 », pour suivre vos réserves.',
   );
   await expect(page.getByRole('dialog', { name: 'Suivre ces réserves ?' })).toHaveCount(0);
   await shot(page, 'mandat-ch-rd-m-avis');

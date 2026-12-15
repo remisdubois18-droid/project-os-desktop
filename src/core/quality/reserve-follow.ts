@@ -77,7 +77,7 @@ export function newerFollowable(def: MethodDefinition, candidates: readonly Meth
 
 /** Phrase de l'avis quand l'espace a déjà la version éligible : la version, le type et le geste exact de changement de version. */
 export const followableVersionHint = (version: string, typeLabel: string): string =>
-  `La version ${version} de cette méthode a un type « ${typeLabel} » : changez de version depuis l’onglet « Fiche projet », section « Version de la méthode », bouton « Examiner la migration vers ${version} », pour suivre vos réserves.`;
+  `La version ${version} de cette méthode a un type « ${typeLabel} » : changez de version depuis la rubrique « Fiche projet », section « Version de la méthode », bouton « Examiner la migration vers ${version} », pour suivre vos réserves.`;
 
 /** Phrase de l'avis quand seule la bibliothèque fournie avec Project OS a une version éligible (jamais installée d'office, Q-STU-6). */
 export const LIBRARY_FOLLOWABLE_HINT =
