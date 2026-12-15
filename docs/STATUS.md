@@ -2,7 +2,7 @@
 
 Mis à jour le 2026-12-14 (US-022 de l'audit du 2026-12-11). Ce tableau se tient à jour **à chaque fusion** qui change
 l'état d'un cas d'usage : la PR modifie la ligne concernée. L'historique détaillé des livraisons de septembre à
-novembre 2026 (l'ancien contenu de ce fichier) est dans [LIVRAISONS.md](LIVRAISONS.md).
+novembre 2026 (l'ancien contenu de ce fichier) est archivé : `git show 36ebb85d1:docs/LIVRAISONS.md`.
 
 **Lire « vérifié (Linux) »** comme : parcours de bout en bout réussi dans l'application assemblée sous Linux, avec
 données réelles sur disque et relance de l'application. Ce n'est ni une validation par une personne ni une preuve sous
