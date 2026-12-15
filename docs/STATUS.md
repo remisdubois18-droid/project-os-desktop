@@ -29,7 +29,7 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | UC-14 | Migration de méthode | vérifié (Linux) | `stu-migration-copie.spec.ts`, `migration.spec.ts` |
 | UC-15 | Cockpit | vérifié (Linux) | `cockpit.spec.ts`, `phases.spec.ts`, `risks.spec.ts` |
 | UC-16 | Actions multi-vues | vérifié (Linux) | `kanban-scroll.spec.ts` |
-| UC-17 | Risques | vérifié (Linux), sur méthode configurée | `view-columns.spec.ts`, `risks.spec.ts` |
+| UC-17 | Risques, RAID (hypothèses, dépendances) | vérifié (Linux), sur méthode configurée | `view-columns.spec.ts`, `risks.spec.ts`, `d335-raid-mep.spec.ts` |
 | UC-18 | Budget, achats, ressources | vérifié (Linux), sur méthode configurée | `budget-import.spec.ts`, `finance.spec.ts`, `finance-capacity-unit.spec.ts` |
 | UC-19 | Changement majeur | vérifié (Linux), coût dans les références compris | `fin-b1-cout-references.spec.ts`, `baselines.spec.ts`, `baselines-cost.spec.ts` |
 | UC-20 | Valider un jalon | vérifié (Linux) | `mandat-l2-preuve-jalon.spec.ts`, `bao26-jalons.spec.ts` |
