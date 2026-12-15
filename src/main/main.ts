@@ -28,6 +28,11 @@ import { choosePublicDisplay, describeDisplays, isMainWindowSender, parseDisplay
 import { toIsoDate } from '../core/domain/dates';
 import { useBundledDictionaries } from './spellcheck';
 import { electronNodeProcessHost } from './node-process-host';
+import { AppUpdater, storedUpdateSettingsOf } from './updates/updater';
+import { TRUSTED_UPDATE_KEYS, TRUSTED_WINDOWS_PUBLISHER } from './updates/trusted-keys';
+import { confirmUpdate, fetchTextHttps, launchNsisInstaller, openHttps, windowsSignatureOf } from './updates/electron-ports';
+import { recordFakeInstall, updateDevSwitches } from './updates/dev-switches';
+import { readFileSync } from 'node:fs';
 import { registerNodeProcessHost } from '../backend/util/node-process';
 
 const APP_NAME = 'Project OS';
@@ -129,6 +134,8 @@ function requestQuit(): void {
   mainWindow.close();
 }
 let backend: BackendApp | null = null;
+/** Mise à jour de l'application (D-338) : l'installateur contrôlé est lancé à la fin de l'application (événement `quit`). */
+let updater: AppUpdater | null = null;
 /** Hôte isolé des extensions à code (chantier N, demande N-1) : sans lui, toute exécution échoue explicitement. */
 let extensionHost: ReturnType<typeof createExtensionHost> | null = null;
 /** Secret copié dans le presse-papiers du poste (`shell.copySecret`, P-8) : effacé s'il y est encore. */
@@ -692,6 +699,26 @@ if (!app.requestSingleInstanceLock()) {
     app.once('will-quit', () => clearInterval(lockedTimer));
     extensionHost = createExtensionHost();
     registerExtensionHost(b, extensionHost);
+    // Aiguillages d'essai de la mise à jour (ignorés en empaqueté) : `src/main/updates/dev-switches.ts`.
+    const updateDev = updateDevSwitches(process.env, app.isPackaged);
+    const fakeInstallLog = updateDev.fakeInstallLog;
+    updater = new AppUpdater({
+      currentVersion: process.env.POS_APP_VERSION ?? app.getVersion(),
+      keys: [...TRUSTED_UPDATE_KEYS, ...updateDev.extraKeys],
+      windowsPublisher: TRUSTED_WINDOWS_PUBLISHER,
+      canInstall: fakeInstallLog !== null || (app.isPackaged && process.platform === 'win32'),
+      read: () => storedUpdateSettingsOf(b.settings.get().updates),
+      write: (next) => void b.settings.update((draft) => void (draft.updates = next)),
+      today: () => toIsoDate(new Date()),
+      now: () => new Date(),
+      fetchText: fetchTextHttps,
+      openUrl: openHttps,
+      downloadsDir: () => join(app.getPath('userData'), 'updates'),
+      confirm: (info) => (fakeInstallLog ? Promise.resolve(true) : confirmUpdate(mainWindow, APP_NAME, info)),
+      windowsSignatureOf,
+      requestQuit,
+      launchInstaller: (path) => (fakeInstallLog ? recordFakeInstall(fakeInstallLog, path) : launchNsisInstaller(path)),
+    });
     b.registerHandlers(
       createShellHandlers(
         () => mainWindow,
@@ -736,6 +763,7 @@ if (!app.requestSingleInstanceLock()) {
         }),
         // Touches f et x du filtre (TL3) : réglage de ce poste.
         new KeyShortcuts({ read: () => readShortcutSettings(b.settings), write: (patch) => writeShortcutSettings(b.settings, patch) }),
+        updater,
       ),
       { override: true },
     );
@@ -749,6 +777,8 @@ if (!app.requestSingleInstanceLock()) {
       if (answer) closeMainWindowNow();
       else {
         quitRequested = false;
+        // « Pas maintenant » : une mise à jour qui attendait la fermeture est oubliée (D-338).
+        updater?.cancelPending();
         clearCloseAskTimer();
         // La fermeture venait peut-être de la barre des tâches : fenêtre réduite ou en arrière-plan, le dialogue serait invisible.
         if (mainWindow && !mainWindow.isDestroyed()) {
@@ -823,6 +853,10 @@ if (!app.requestSingleInstanceLock()) {
     appQuitting = true;
   });
   app.on('window-all-closed', () => app.quit());
+  // Mise à jour (D-338) : l'installateur contrôlé s'exécute quand l'application a fini de se fermer (base et verrous libérés).
+  app.on('quit', () => {
+    updater?.launchPendingAtQuit((path) => readFileSync(path));
+  });
   app.on('will-quit', (event) => {
     // Secret copié par `shell.copySecret` (P-8) : retiré du presse-papiers s'il y est encore (lecture asynchrone
     // attendue au plus 2 s, puis nouvelle demande de fermeture au tour suivant ; une seule fois, MC17-P8-2).
