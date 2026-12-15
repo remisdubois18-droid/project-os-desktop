@@ -111,6 +111,8 @@ function unpacked(opts: Opts = {}): string {
     if (existsSync(preparedAccess)) cpSync(preparedAccess, join(dir, 'resources', 'access'), { recursive: true });
     if (existsSync(preparedMpp)) copyMpp(join(dir, 'resources', 'mpp'));
     if (existsSync(preparedLibreOffice)) linkLibreOffice(join(dir, 'resources', 'libreoffice'));
+    // Avis des logiciels libres (D-360), copié tel quel du dépôt comme le fait electron-builder.
+    cpSync(join(root, 'resources/LOGICIELS-LIBRES.txt'), join(dir, 'resources', 'LOGICIELS-LIBRES.txt'));
   }
   if (opts.engine !== false) {
     const engine: Record<string, Buffer> = {

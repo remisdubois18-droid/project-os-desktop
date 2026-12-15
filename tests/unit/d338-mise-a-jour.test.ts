@@ -4,7 +4,7 @@
  * fin), source dossier et adresse https, signature Windows exigée quand un éditeur est posé, outils de publication
  * (`update:keygen`, `update:sign`), réglage du poste dans `settings.json` et méthodes `shell.*`.
  */
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash, generateKeyPairSync, sign, type KeyObject } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -452,7 +452,21 @@ describe('outils de publication', () => {
     const installer = join(dir, 'Project-OS-Setup-0.10.0.exe');
     writeFileSync(installer, Buffer.from('installateur de test'));
     writeFileSync(join(dir, 'notes.txt'), 'Ligne 1\r\nLigne 2\r\n');
-    const signed = execFileSync(process.execPath, ['scripts/update/sign-release.mjs', installer, '--key', keyFile, '--notes', join(dir, 'notes.txt'), '--version', '0.10.0', '--date', '2026-12-15'], { encoding: 'utf8', stdio: 'pipe' });
+    // Sources des logiciels libres (D-360) : signature refusée sans le dossier sources-tierces à côté des installateurs.
+    const refused = spawnSync(process.execPath, ['scripts/update/sign-release.mjs', installer, '--key', keyFile, '--version', '0.10.0'], { encoding: 'utf8' });
+    expect(refused.status).toBe(1);
+    expect(refused.stderr).toMatch(/Sources des logiciels libres incomplètes[\s\S]*dossier des sources tierces absent/);
+    expect(existsSync(join(dir, UPDATE_MANIFEST_NAME))).toBe(false);
+    // Dossier d'essai : une archive factice exigée à la place des archives épinglées (aiguillage réservé aux essais).
+    const sources = join(dir, 'sources-tierces');
+    mkdirSync(join(sources, 'java'), { recursive: true });
+    writeFileSync(join(sources, 'java', 'jdk-src.tar.gz'), 'sources');
+    writeFileSync(join(sources, 'SOURCES-TIERCES.txt'), 'index');
+    writeFileSync(join(sources, 'SHA256SUMS'), `${sha(Buffer.from('sources'))}  java/jdk-src.tar.gz\n`);
+    const pins = join(dir, 'pins.json');
+    writeFileSync(pins, JSON.stringify([{ path: 'java/jdk-src.tar.gz', sha256: sha(Buffer.from('sources')) }]));
+    const signEnv = { ...process.env, PROJECT_OS_SOURCES_TIERCES_TEST_PINS: pins };
+    const signed = execFileSync(process.execPath, ['scripts/update/sign-release.mjs', installer, '--key', keyFile, '--notes', join(dir, 'notes.txt'), '--version', '0.10.0', '--date', '2026-12-15'], { encoding: 'utf8', stdio: 'pipe', env: signEnv });
     expect(signed).toMatch(/Avis de version écrit/);
     const p = verifyUpdateManifest(readFileSync(join(dir, UPDATE_MANIFEST_NAME), 'utf8'), [{ id, publicKeyPem: pem, label: 'essai' }]);
     expect(p).toMatchObject({ version: '0.10.0', notes: 'Ligne 1\nLigne 2', installers: { leger: { file: 'Project-OS-Setup-0.10.0.exe', sha256: sha(readFileSync(installer)) } } });
@@ -460,7 +474,13 @@ describe('outils de publication', () => {
     // Les deux installateurs (D-334) : chacun dans son édition.
     const complet = join(dir, 'Project-OS-Setup-0.10.0-complet.exe');
     writeFileSync(complet, Buffer.from('installateur complet de test'));
-    execFileSync(process.execPath, ['scripts/update/sign-release.mjs', installer, complet, '--key', keyFile, '--version', '0.10.0'], { stdio: 'pipe' });
+    execFileSync(process.execPath, ['scripts/update/sign-release.mjs', installer, complet, '--key', keyFile, '--version', '0.10.0'], { stdio: 'pipe', env: signEnv });
+    // Une archive altérée après préparation : refusée.
+    writeFileSync(join(sources, 'java', 'jdk-src.tar.gz'), 'sources modifiées');
+    const altered = spawnSync(process.execPath, ['scripts/update/sign-release.mjs', installer, '--key', keyFile, '--version', '0.10.0'], { encoding: 'utf8', env: signEnv });
+    expect(altered.status).toBe(1);
+    expect(altered.stderr).toContain('java/jdk-src.tar.gz : empreinte différente de SHA256SUMS.');
+    writeFileSync(join(sources, 'java', 'jdk-src.tar.gz'), 'sources');
     const both = verifyUpdateManifest(readFileSync(join(dir, UPDATE_MANIFEST_NAME), 'utf8'), [{ id, publicKeyPem: pem, label: 'essai' }]);
     expect(both.installers.leger?.file).toBe('Project-OS-Setup-0.10.0.exe');
     expect(both.installers.complet).toEqual({ file: 'Project-OS-Setup-0.10.0-complet.exe', size: readFileSync(complet).length, sha256: sha(readFileSync(complet)) });

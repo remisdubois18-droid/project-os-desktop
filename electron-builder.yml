@@ -149,6 +149,10 @@ win:
         - LibreOffice.msi
         - component.json
         - LISEZMOI-LIBREOFFICE.txt
+    # Logiciels libres livrés, où trouver leurs sources, droits accordés pour les bibliothèques LGPL (D-360). Exigé par
+    # scripts/check-package.mjs, au contenu du dépôt.
+    - from: resources/LOGICIELS-LIBRES.txt
+      to: LOGICIELS-LIBRES.txt
   # Pas de signature ni d'édition des métadonnées de l'exécutable tant que la politique de
   # distribution n'est pas décidée (permet aussi la construction depuis Linux sans Wine).
   signAndEditExecutable: false
