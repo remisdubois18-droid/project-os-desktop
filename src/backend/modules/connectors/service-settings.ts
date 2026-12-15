@@ -20,6 +20,7 @@ import { requireRev } from '../core/errors';
 import { hostOf, originOf } from '../../../core/providers/endpoint';
 import { bindSecret } from '../../../core/providers/secret-binding';
 import { keyTokenPartsProblem, packKeyToken } from '../../../core/connectors/key-token';
+import { packSessionKey, sessionKeyPartsProblem } from '../../../core/connectors/session-key';
 import { remoteProbe, remoteProblems } from './remote';
 import { DEFAULT_SHEET_NAME, EXCHANGE_FORMAT_MESSAGE, exchangeFormat, readExchange } from './files';
 import { plural } from '../../../core/domain/text';
@@ -28,7 +29,7 @@ import { ConnectorServiceBase } from './service-base';
 
 /** Couche des réglages du service des connecteurs (voir `service.ts`). */
 export abstract class ConnectorSettings extends ConnectorServiceBase {
-  setSecret(p: { id: string; secret: string; apiKey?: string | undefined }): ConnectorSummary {
+  setSecret(p: { id: string; secret: string; apiKey?: string | undefined; appToken?: string | undefined }): ConnectorSummary {
     const r = this.row(p.id);
     if (r.transport !== 'webdav') throw new PosError('VALIDATION', 'Seule une connexion réseau a un secret.');
     if (r.archived_at) throw new PosError('IMMUTABLE', 'Cette connexion est retirée.');
@@ -40,9 +41,12 @@ export abstract class ConnectorSettings extends ConnectorServiceBase {
     const keyToken = remote.auth === 'key-token';
     if (keyToken && p.apiKey === undefined) throw new PosError('VALIDATION', 'Cette connexion attend deux secrets : la clé d’API et le jeton. Saisissez les deux. Rien n’est enregistré.');
     if (!keyToken && p.apiKey !== undefined) throw new PosError('VALIDATION', 'Seule une connexion « clé d’API et jeton » reçoit une clé d’API. Rien n’est enregistré.');
-    const partsProblem = keyToken ? keyTokenPartsProblem(p.apiKey!, p.secret) : null;
+    // « Clé d'accès personnelle » (D-347) : la clé (`secret`) et le jeton d'application facultatif, en une valeur.
+    const sessionKey = remote.auth === 'session-key';
+    if (!sessionKey && p.appToken !== undefined) throw new PosError('VALIDATION', 'Seule une connexion « clé d’accès personnelle » reçoit un jeton d’application. Rien n’est enregistré.');
+    const partsProblem = keyToken ? keyTokenPartsProblem(p.apiKey!, p.secret) : sessionKey ? sessionKeyPartsProblem(p.secret, p.appToken ?? null) : null;
     if (partsProblem) throw new PosError('VALIDATION', `${partsProblem} Rien n’est enregistré.`);
-    const value = keyToken ? packKeyToken(p.apiKey!, p.secret) : p.secret;
+    const value = keyToken ? packKeyToken(p.apiKey!, p.secret) : sessionKey ? packSessionKey(p.secret, p.appToken ?? null) : p.secret;
     // Refus explicite si le poste ne chiffre pas (coffre du poste) : jamais écrit en clair. Lié à l'origine et à
     // l'identifiant (R1-M-1) : jamais envoyé à un autre serveur ni pour un autre compte.
     this.secrets.set(`connectors/${r.id}`, bindSecret(value, origin, accountOf(remote)));

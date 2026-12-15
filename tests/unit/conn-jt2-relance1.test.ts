@@ -54,7 +54,7 @@ describe('pagination : une page pleine sans page suivante n’est pas une fin s�
   it('le drapeau est porté par les trois descripteurs Trello, et par eux seuls ; les descripteurs fournis restent valides', () => {
     const withFlag = PROVIDED_DESCRIPTORS.filter((d) => d.pagination.fullPageIsNotEnd === true).map((d) => d.id).sort();
     expect(withFlag).toEqual(['trello-board-cards', 'trello-board-lists', 'trello-boards']);
-    for (const d of PROVIDED_DESCRIPTORS) expect(parseDescriptor(d).id, d.id).toBe(d.id);
+    for (const d of PROVIDED_DESCRIPTORS) expect(parseDescriptor(d, { origin: 'fourni' }).id, d.id).toBe(d.id);
   });
 
   it('le drapeau est un booléen facultatif du descripteur : toute autre valeur est refusée', () => {
