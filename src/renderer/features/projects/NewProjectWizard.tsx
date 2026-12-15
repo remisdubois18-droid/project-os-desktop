@@ -465,11 +465,14 @@ export function NewProjectWizard({
       live = false;
     };
   }, []);
-  const library = useMemo(() => (canAddLibrary && methods.data ? libraryChoices(methods.data) : []), [canAddLibrary, methods.data]);
+  /** Catalogue avec brouillons : une méthode de la bibliothèque présente seulement en brouillon n'est pas reproposée. */
+  const allMethods = useQuery(() => (canAddLibrary ? call('methods.list', { includeDrafts: true }) : Promise.resolve([])), [canAddLibrary, methods.data]);
+  const library = useMemo(() => (canAddLibrary && allMethods.data ? libraryChoices(allMethods.data) : []), [canAddLibrary, allMethods.data]);
   const [libraryPick, setLibraryPick] = useState<string | null>(null);
   const picked = library.find((e) => e.definition.key === libraryPick) ?? null;
   const [libraryError, setLibraryError] = useState<ApiError | null>(null);
   const [adding, setAdding] = useState(false);
+  const addingRef = useRef(false);
   const origins = useExtensionOrigins();
   // R4 (chantier U, constat 15) : la méthode simple fournie est proposée d'abord (« Pour démarrer vite ») ; choix
   // réversible en attendant une règle partagée dans `method-choices.ts` (demande U-7).
@@ -566,6 +569,12 @@ export function NewProjectWizard({
 
   /** Méthode changée à l'étape 1 : les champs que la nouvelle méthode ne connaît pas sont perdus — averti d'abord. */
   const chooseMethod = (key: string) => {
+    // Retour à la méthode déjà retenue (après un choix dans le groupe des prêtes à l'emploi) : rien ne change, ni version ni champs.
+    if (key === selectedKey) {
+      setLibraryPick(null);
+      setLibraryError(null);
+      return;
+    }
     const filled = Object.keys(fields).some((k) => fieldDiffers(undefined, fields[k]));
     const apply = () => {
       setMethodKey(key);
@@ -594,7 +603,8 @@ export function NewProjectWizard({
   /** « Continuer » : une méthode prête à l'emploi est d'abord ajoutée à l'espace, puis choisie ; un refus est montré, rien d'autre ne change. */
   const next = async () => {
     if (!picked) return setStep(2);
-    if (adding) return;
+    if (addingRef.current) return; // double clic : l'ajout en cours suffit
+    addingRef.current = true;
     setAdding(true);
     setLibraryError(null);
     try {
@@ -607,6 +617,7 @@ export function NewProjectWizard({
     } catch (e) {
       setLibraryError(toApiError(e));
     } finally {
+      addingRef.current = false;
       setAdding(false);
     }
   };
@@ -669,6 +680,7 @@ export function NewProjectWizard({
                 name="method"
                 value={m.key}
                 checked={m.key === selectedKey && !libraryPick}
+                disabled={adding}
                 onChange={() => chooseMethod(m.key)}
               />
               <span className="method-choice-body">
@@ -693,7 +705,7 @@ export function NewProjectWizard({
             <legend className="sr-only">Méthodes prêtes à l’emploi, pas encore dans l’espace</legend>
             {library.map((e) => (
               <label key={e.definition.key} className={e.definition.key === libraryPick ? 'method-choice selected' : 'method-choice'} data-library-choice={e.definition.key}>
-                <input type="radio" name="method" value={e.definition.key} checked={e.definition.key === libraryPick} onChange={() => chooseLibrary(e.definition.key)} />
+                <input type="radio" name="method" value={e.definition.key} checked={e.definition.key === libraryPick} disabled={adding} onChange={() => chooseLibrary(e.definition.key)} />
                 <span className="method-choice-body">
                   <span className="method-choice-title">
                     {e.definition.name} <span className="muted">v{e.definition.version}</span>
