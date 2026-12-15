@@ -5,8 +5,10 @@
  */
 import type { FeatureModule } from '../types';
 import { ReportsCockpitCard } from './ReportsCockpitCard';
-import { ReportsTab } from './ReportsTab';
+// Écran chargé à la demande (US-018, D-327) : déclaré à la place de son import, pour garder l'ordre des feuilles de style.
+const ReportsTab = lazyScreen(() => import('./ReportsTab'), 'ReportsTab');
 import './reports.css';
+import { lazyScreen } from '../../components/lazy-screen';
 
 export const reportsFeature: FeatureModule = {
   id: 'reports',

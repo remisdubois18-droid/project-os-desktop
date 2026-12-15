@@ -38,6 +38,16 @@ Correspondance avec les frontières des garde-fous (`ARCHITECTURE_GUARDRAILS.md`
 | Modules de présentation | `src/renderer/features/*` (vues Liste, Kanban, Planning, Calendrier ; modules à venir) |
 | Fournisseurs et connecteurs | contrat `shell.*` (capacités natives) ; contrat de capacités à définir (vague 5) |
 
+**Chargement de l'interface (US-018, D-327).** L'interface n'est plus un paquet unique : chaque écran d'une rubrique ou d'un
+onglet (et le cadre de l'espace lui-même) est déclaré par `lazyScreen(() => import('./X'), 'X')`
+(`src/renderer/components/lazy-screen.tsx`) **à la place de son ancien import**, et devient un morceau lu à son premier
+affichage (« Chargement… » le temps de la lecture ; « Réessayer » si la lecture échoue). Une fois le premier écran monté, les
+autres morceaux sont lus en tâche de fond, un à un, quand l'interface est au repos. Les feuilles de style, elles, restent
+lues au démarrage dans l'ordre du paquet unique : le greffon `project-os-lazy-screen-styles` de `vite.config.mts` importe, à
+la ligne de chaque déclaration, les seules feuilles de l'écran et de ses modules. Un nouvel écran lourd suit la même forme ;
+un module partagé importé de façon statique depuis le registre ou le cadre revient dans le démarrage (la construction le
+signale par `INEFFECTIVE_DYNAMIC_IMPORT`).
+
 ## 2. Couches et règles de dépendance
 
 | Couche | Peut importer | Dépendances externes autorisées |

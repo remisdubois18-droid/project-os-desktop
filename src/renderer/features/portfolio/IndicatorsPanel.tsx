@@ -227,7 +227,8 @@ function DetailRow({ row, weather }: { row: PortfolioProjectRow; weather: Portfo
             <SourceLink
               projectId={row.projectId}
               tab={row.tabs.risks}
-              label={`${plural(r.open, 'risque ouvert', 'risques ouverts')}${r.highest ? `, niveau le plus élevé ${r.highest.label}` : ''} — ouvrir les risques du projet ${row.name}`}
+              // D-336 (WCAG 2.5.3) : le nom lu reprend mot pour mot le texte affiché, puis dit où mène le lien.
+              label={`${r.highest ? `${r.highest.label} × ${r.highest.count}` : 'Aucun coté'} · ${plural(r.open, 'ouvert', 'ouverts')} — niveau de risque le plus élevé et risques ouverts ; ouvrir les risques du projet ${row.name}`}
               title={r.items.length ? refsTitle(r.items) : undefined}
               testId="risks"
             >
@@ -279,7 +280,7 @@ function DetailRow({ row, weather }: { row: PortfolioProjectRow; weather: Portfo
       </td>
       <td className="small">
         {row.lastActivity ? (
-          <SourceLink projectId={row.projectId} tab={row.tabs.lastActivity} label={`Dernière activité : ${row.lastActivity.summary} — ouvrir l’historique du projet ${row.name}`} testId="activity">
+          <SourceLink projectId={row.projectId} tab={row.tabs.lastActivity} label={`Dernière activité : ${formatDateTime(row.lastActivity.at)} · ${row.lastActivity.summary} — ouvrir l’historique du projet ${row.name}`} testId="activity">
             {formatDateTime(row.lastActivity.at)}
             <span className="muted"> · {row.lastActivity.summary}</span>
           </SourceLink>

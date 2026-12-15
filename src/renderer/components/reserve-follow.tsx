@@ -23,7 +23,6 @@ import type { Item, Link, MilestoneDecision, Project } from '../../core/contract
 import type { MethodDefinition, ObjectTypeDef } from '../../core/contracts/method';
 import { projectWritable } from '../../core/domain/project-writable';
 import { compareSemver } from '../../core/domain/semver';
-import { METHOD_LIBRARY } from '../../core/methods/library';
 import { CHAIN_LINK_KIND } from '../../core/raid/treatments';
 import {
   actionFollowDraft,
@@ -716,7 +715,14 @@ const methodsReader: MethodsReader = {
   list: () => call('methods.list'),
   get: async (key, version) => (await call('methods.get', { key, version })).definition,
 };
-const LIBRARY_DEFINITIONS: readonly MethodDefinition[] = METHOD_LIBRARY.map((e) => e.definition);
+/** Bibliothèque des méthodes prêtes à l'emploi (~1 Mo) : lue à la première demande, hors du démarrage (US-018). */
+const libraryDefinitions = async (): Promise<readonly MethodDefinition[]> => {
+  try {
+    return (await import('../../core/methods/library')).METHOD_LIBRARY.map((e) => e.definition);
+  } catch {
+    return []; // Bibliothèque illisible : l'avis reste, sans proposition de la bibliothèque (jamais d'erreur à l'écran).
+  }
+};
 
 /**
  * Complément de l'avis (CH-RD-M) : versions publiées de la même clé, plus récentes que celle du projet, lues une fois après la
@@ -729,13 +735,13 @@ export async function readUpgradeHint(def: MethodDefinition, read: MethodsReader
   try {
     rows = await read.list();
   } catch {
-    return followUpgradeHint(def, [], LIBRARY_DEFINITIONS);
+    return followUpgradeHint(def, [], await libraryDefinitions());
   }
   const newer = rows.filter((m) => m.key === def.key && compareSemver(m.version, def.version) > 0);
   const present = new Set(newer.map((m) => m.version));
   const got = await Promise.allSettled(newer.filter((m) => m.status === 'published').map((m) => read.get(m.key, m.version)));
   const published = got.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []));
-  const library = got.some((r) => r.status === 'rejected') ? [] : LIBRARY_DEFINITIONS.filter((d) => !present.has(d.version) || d.key !== def.key);
+  const library = got.some((r) => r.status === 'rejected') ? [] : (await libraryDefinitions()).filter((d) => !present.has(d.version) || d.key !== def.key);
   return followUpgradeHint(def, published, library);
 }
 
